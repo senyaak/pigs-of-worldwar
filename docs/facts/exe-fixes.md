@@ -355,11 +355,17 @@ and a mistake in it stops it. The remake handles every defect the same way
   each effect at the yaw `0x1000 − h` plus its arm's add, where `h` is the
   pig's heading (0x47552B..0x475535); a direction that turned with the pig
   would take `h`. So a puff leaves the pig at the right angle only when it
-  faces along the map's x axis, and at the mirrored one otherwise. Source:
-  `effects/coloured-puffs.md` § The point and the direction. Built as the exe
-  has it for the breath a pig lets out as it throws on a cold map:
-  `emitterYaw` in `lib/game/snoutBreath.ts`
-  ([weapons/throw.md](weapons/throw.md)).
+  faces along the map's x axis, and at the mirrored one otherwise: a fart
+  drifts back from a pig facing along x and forward, through its body, from one
+  facing along z. A mad pig's two ear streams cross over its head facing along
+  x, go outward facing along z, and one goes forward and one back on the
+  diagonals. Source: `effects/coloured-puffs.md` § The point and the direction,
+  § The drift is mirrored. Built as the exe has it for the breath a pig lets
+  out as it throws on a cold map ([weapons/throw.md](weapons/throw.md)), the
+  ears' steam and the fart ([weapons/gas.md](weapons/gas.md) § 25 MADNESS):
+  `emitterYaw` in `lib/game/emitter.ts`. A patch that only put `h` back would
+  right the fart, but the ears' adds would then cross their streams at every
+  heading: they want swapping too.
 - **The menus stay dead after a minimise.** Code was written to stop the
   menus' frame while the window is minimised: the minimise clears a byte of
   the host (0x47EA4D) and the menus' loop runs its frame only while the byte

@@ -44,7 +44,7 @@
 // pant, gated on the fatigue counter `[pig+0x1B8]` being over 201
 // (lib/game/panting.ts), so a fresh pig is silent there;
 // and phase 2310 event 43, a COIN-FLIP FART (P_FART1-3, half the plays
-// silent) — `strained` below, the gag the gesture is. And the GAS washes
+// silent) and its green puff (lib/game/fart.ts), the gag the gesture is. And the GAS washes
 // over a disguise onto the pig directly — whether the exe's cloud sweep
 // catches the decoy body first is unread. `[gap]`.
 //
@@ -57,6 +57,8 @@ import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { MapObject } from '../formats/pog'
 import type { Emit, PigId } from './events'
+import { strain } from './fart'
+import type { StrainParts } from './fart'
 import type { Pig } from './game'
 
 /**
@@ -177,7 +179,7 @@ export interface Hides {
   clear(): void
 }
 
-export interface HideWorld {
+export interface HideWorld extends StrainParts {
   pigs: () => Pig[]
   /** The map's own records — where the disguise scout looks. */
   objects: MapObject[]
@@ -264,7 +266,7 @@ export function createHide(world: HideWorld, emit: Emit): Hides {
         strainIn -= delta
         if (strainIn <= 0) {
           strainIn = 0
-          emit({ kind: 'strained', pig: actor.id })
+          strain(world, actor, emit)
         }
       }
       playing -= delta

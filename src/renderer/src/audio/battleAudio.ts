@@ -423,12 +423,10 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // …and the tiptoe clip's own keyframe: the innocent whistle, P_WHIST1
       // at phase 640 (lib/game/pickpocket.ts).
       whistled: () => playCue(bank(), BATTLE_SOUNDS.whistle),
-      // Key-frame event 43, the disguise's strain and the doorway's: the exe's
-      // own coin flip — half the plays are silent, the other half one of the
-      // three farts, `rand % 3` (0x474432; audio/battle.ts; the flip is
-      // presentation, like the laugh's roll).
+      // Key-frame event 43, the disguise's strain and the doorway's, once its
+      // coin has come up (lib/game/fart.ts): one of the three farts, `rand % 3`
+      // (0x474480; audio/battle.ts).
       strained: () => {
-        if (Math.random() < 0.5) return
         const farts = [BATTLE_SOUNDS.fart1, BATTLE_SOUNDS.fart2, BATTLE_SOUNDS.fart3]
         playCue(bank(), farts[Math.floor(Math.random() * farts.length)])
       },

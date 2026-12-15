@@ -23,6 +23,7 @@ import { createMadRun } from '../src/lib/game/madRun'
 import { walkSpeed } from '../src/lib/game/movement'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { createPoison } from '../src/lib/game/poison'
+import { NO_POSE } from '../src/lib/game/pose'
 import type { Random } from '../src/lib/game/random'
 import { createTumbles } from '../src/lib/game/tumble'
 import { walkGrantFor } from '../src/lib/game/walkGrant'
@@ -81,6 +82,7 @@ const field = (random: Random = CALM): Field => {
     riding: () => false,
     tumbles: { has: (pig) => aloft.includes(pig), adopt: (pig) => void aloft.push(pig) },
     random,
+    pose: NO_POSE,
     wear: (pig, clip) => worn.set(pig.id, clip),
     emit: (event) => heard.push(event)
   })
@@ -340,6 +342,7 @@ test.describe('#537: thrown out of a wall, a mad pig faces the throw', () => {
       riding: () => false,
       tumbles: { has: (one) => aloft.includes(one), adopt: (one) => void aloft.push(one) },
       random: CALM,
+      pose: NO_POSE,
       wear: () => {},
       emit: () => {}
     })

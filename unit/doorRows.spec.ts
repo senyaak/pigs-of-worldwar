@@ -49,13 +49,15 @@ type Heard = [number, BattleEvent['kind'] | 'scuff']
  * the clips burned down first, then the pumps (lib/game/engine.ts) — and say on
  * which frame each event came, frame 1 being the first frame the clip runs.
  * The scuff is the footsteps' own row (lib/game/footsteps.ts, `FOOTFALLS[7]`).
+ * `coin` is what the stream hands the fart's flip: 0 comes up, 0.5 does not
+ * (exe: 0x474437, `rand & 1` set leaves the arm).
  */
-const run = (pig: Pig, fromPhase: number, cold = false): Heard[] => {
+const run = (pig: Pig, fromPhase: number, cold = false, coin = 0): Heard[] => {
   const anim: Anim = createAnim(CLIPS)
   anim.playOnce(pig, INOUT_CLIP, fromPhase)
   const out: Heard[] = []
   let frame = 0
-  const rows = createDoorRows({ pigs: () => [pig], anim, clips: CLIPS, pose: POSE, cold }, (event) =>
+  const rows = createDoorRows({ pigs: () => [pig], anim, clips: CLIPS, pose: POSE, cold, random: () => coin }, (event) =>
     out.push([frame, event.kind])
   )
   const steps = createKeyCursor(anim, CLIPS, footfallsOf)
@@ -91,12 +93,23 @@ test('R1 going in: the snort at frame 4, the effort at 13, the coin flip at 24, 
   expect(run(pig, 0)).toEqual([
     [4, 'snorted'],
     [13, 'exerted'],
+    [24, 'puffed'],
     [24, 'strained'],
     [44, 'scuff']
   ])
   // exe: 0x473C0F — event 22's arm adds 50 to the fatigue, here as on the throw
   expect(HEAVE_EXERTION).toBe(50)
   expect(pig.exertion).toBe(50)
+})
+
+test('#682 R3 the coin that does not come up leaves frame 24 with no fart and no puff', { tag: '@nodata' }, () => {
+  // exe: effects/coloured-puffs.md § Who makes them, 0x474432..0x474439 — the arm
+  // is left before the emitter and the sound on the half where `rand & 1` is set
+  expect(run(onePig(), 0, false, 0.5)).toEqual([
+    [4, 'snorted'],
+    [13, 'exerted'],
+    [44, 'scuff']
+  ])
 })
 
 test('R2 coming out: the snort, the effort and the coin flip on the first three frames', { tag: '@nodata' }, () => {
@@ -106,6 +119,7 @@ test('R2 coming out: the snort, the effort and the coin flip on the first three 
   expect(run(onePig(), DOOR_FROM)).toEqual([
     [1, 'snorted'],
     [2, 'exerted'],
+    [3, 'puffed'],
     [3, 'strained'],
     [18, 'scuff']
   ])
@@ -119,6 +133,7 @@ test('R1 on a cold map the snort and the effort each breathe at the snout first'
     [4, 'snorted'],
     [13, 'breathed'],
     [13, 'exerted'],
+    [24, 'puffed'],
     [24, 'strained'],
     [44, 'scuff']
   ])
@@ -130,7 +145,7 @@ test('R1 the snort plays at the body on a warm map and at the snout on a cold on
     const anim = createAnim(CLIPS)
     anim.playOnce(pig, INOUT_CLIP, DOOR_FROM)
     const out: BattleEvent[] = []
-    const rows = createDoorRows({ pigs: () => [pig], anim, clips: CLIPS, pose: POSE, cold }, (event) =>
+    const rows = createDoorRows({ pigs: () => [pig], anim, clips: CLIPS, pose: POSE, cold, random: () => 0 }, (event) =>
       out.push(event)
     )
     anim.update(FRAME)
