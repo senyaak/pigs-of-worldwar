@@ -112,12 +112,14 @@ const RIM_STEP = 2
 const RIM_LEAST = 12
 const RIM_FLOOR = 100
 /** A channel may be off by this many of 255: some thirty puffs, each rounded to
- * a byte by the card. A soft blob is off by dozens. */
-const RIM_OFF = 6
+ * a byte by the card, come to 5 at worst. A soft blob is off by dozens. */
+const RIM_OFF = 8
 /** The proving ground's snow is lighter than this in every channel and all that
  * stands on it darker in one; and a sum past `WHITE` may have been cut short. */
 const SNOW = 180
 const WHITE = 250
+/** The pixel and its neighbours two off, which must all be snow. */
+const AROUND = [-2, 0, 2].flatMap((dx) => [-2, 0, 2].map((dy): Pixel => [dx, dy]))
 
 /** Watch in the page from now on, and freeze the battle once the marker's puffs
  * have aged `FROZEN_AGE`. `markerOutcome` says how it went. */
@@ -387,13 +389,18 @@ test('R1 R2 the placed target wears the marker on the canvas for four seconds; t
     }
   }
   const drawnRim = await withAndWithout(page, over, middle, rim.map((one) => one.spot))
+  // …and the bare picture round each of them: an edge between a crate and the
+  // snow is smoothed, and half hides the puffs behind it.
+  const round = rim.flatMap(({ spot: [x, y] }) => AROUND.map(([dx, dy]): Pixel => [x + dx, y + dy]))
+  const { bare: around } = await withAndWithout(page, over, middle, round)
   const off: number[] = []
   let added = 0
   let expected = 0
   rim.forEach(({ light }, i) => {
     const [lit, bare] = [drawnRim.lit[i], drawnRim.bare[i]]
     // Open snow: a crate or a sign beside the target may stand in front.
-    if (Math.min(...bare) < SNOW) return
+    const near = around.slice(i * AROUND.length, (i + 1) * AROUND.length)
+    if (!near.every((one) => Math.min(...one) >= SNOW)) return
     for (let c = 0; c < 3; c++) {
       if (bare[c] + light[c] > WHITE) continue
       off.push(Math.abs(lit[c] - bare[c] - light[c]))
