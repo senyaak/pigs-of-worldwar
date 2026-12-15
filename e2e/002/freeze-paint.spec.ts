@@ -121,6 +121,14 @@ test('the side whose next pig is frozen misses its turn, and the card says so', 
   expect(app.errors()).toEqual([])
 })
 
+/** The frames of the other side's turn, and how many had either card up. */
+interface SeenOfTurn {
+  frames: number
+  missing: number
+  starting: number
+  over: boolean
+}
+
 test('a pig the poison kills as its turn comes shows no card: the turn walks away', async ({ app }) => {
   test.setTimeout(60_000)
   const { page } = app
@@ -144,7 +152,7 @@ test('a pig the poison kills as its turn comes shows no card: the turn walks awa
   // Every frame of the other side's turn, for a card of any kind.
   await page.evaluate((acting) => {
     const debug = window.pow!.debug!
-    const seen = { frames: 0, missing: 0, starting: 0, over: false }
+    const seen: SeenOfTurn = { frames: 0, missing: 0, starting: 0, over: false }
     Object.assign(window, { seenOfTurn: seen })
     const look = (): void => {
       const now = debug.hud()
@@ -167,8 +175,8 @@ test('a pig the poison kills as its turn comes shows no card: the turn walks awa
   // card: the band is as bare as it was in play.
   const ink = await cardInk(page)
   expect(ink, `the card's ink: ${ink} against ${quiet} in play`).toBeLessThanOrEqual(quiet)
-  const seen = (): Promise<{ frames: number; missing: number; starting: number; over: boolean }> =>
-    page.evaluate(() => (window as unknown as { seenOfTurn: { frames: number; missing: number; starting: number; over: boolean } }).seenOfTurn)
+  const seen = (): Promise<SeenOfTurn> =>
+    page.evaluate(() => (window as unknown as { seenOfTurn: SeenOfTurn }).seenOfTurn)
   await expect.poll(async () => (await seen()).over, { timeout: 20_000, message: 'our turn again' }).toBe(true)
   expect(await seen()).toMatchObject({ missing: 0, starting: 0 })
 })
