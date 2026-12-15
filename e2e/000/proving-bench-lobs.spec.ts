@@ -402,18 +402,16 @@ test('19 GRENADE: 300 a frame, a 153-frame fuse, 30 points at the core', async (
   expect(core.throws[0].up / 2).toBeLessThan(2600 / 30 - 5)
 
   const { inside, outside } = await atTheRim(GRENADE, flight, 1109)
-  // DIFFERS, #212: the remake's divisor is 1024 + 85 - 512, and it rounds. exe:
-  // weapons/fire/blast-range-and-rim.md, 0x48CC46, 0x405710: a pig's term is 147, so
-  // 659; 0x477C4A: the points are cut, so 9 at this distance.
-  expect(inside.damage).toEqual([8])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x466F19, 0x4056E2, 0x48CC4F: a pig's
+  // term is 195.96, so the divisor is 707; 0x477C4A: the points are cut, 11.04 to 11.
+  expect(inside.damage).toEqual([11])
   // exe: weapons/fire/phantom-sweep.md, 0x40A500: the same falloff from the burst,
   // about 16.3 at this distance, where the whole force would be 86.7.
   expect(inside.throws).toHaveLength(1)
   expectThrow(inside.throws[0], inside.from[0], 2600, 1024)
   expect(inside.throws[0].up / 2).toBeLessThan(20)
-  // The remake's rim. exe: weapons/fire/phantom-sweep.md, 0x409EF0: a sphere of the row's
-  // radius; weapons/fire/blast-range-and-rim.md, 0x405710: a pig is 85 across its axes.
-  // That the two add is inferred: the sweep's fine test is not read.
+  // The remake's rim, the row's radius and 85 past it: the exe's is a square of the
+  // radius and 80, #677.
   expect(outside.damage).toEqual([])
   expect(outside.throws).toEqual([])
 })
@@ -473,8 +471,8 @@ test('20 CLUSTER GRENADE: the grenade, then five bomblets of 15 points at 250 a 
   }
 
   const { inside, outside } = await atTheRim(CLUSTER_GRENADE, flight, 1109)
-  // DIFFERS, #212: as 19. exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 9.
-  expect(inside.damage).toEqual([8])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F, 0x477C4A: as 19, 11.
+  expect(inside.damage).toEqual([11])
   expect(outside.damage).toEqual([])
 })
 
@@ -499,9 +497,9 @@ test('21 HIGH EXPLOSIVE: 300 a frame, 60 points at the core over a 1536 field', 
   expectThrow(core.throws[0], core.from[0], 3900, 1536)
 
   const { inside, outside } = await atTheRim(HIGH_EXPLOSIVE, flight, 1621)
-  // DIFFERS, #212: the remake's divisor is 1536 + 85 - 512, and it rounds. exe:
-  // weapons/fire/blast-range-and-rim.md, 0x48CC46, 0x405710: 1171; 0x477C4A: 17 here.
-  expect(inside.damage).toEqual([15])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 1536 + 195.96 - 512 is 1219, cut;
+  // 0x477C4A: 19.10 here, cut to 19.
+  expect(inside.damage).toEqual([19])
   expect(outside.damage).toEqual([])
   expect(outside.throws).toEqual([])
 })
@@ -527,8 +525,9 @@ test('22 ROLLER: 300 a frame, 40 points at the core over a 1024 field', async ()
   expectThrow(core.throws[0], core.from[0], 2600, 1024)
 
   const { inside, outside } = await atTheRim(ROLLER, flight, 1109)
-  // DIFFERS, #212: as 19. exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 12.
-  expect(inside.damage).toEqual([10])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 707, as 19; 0x477C4A: 14.71 here,
+  // cut to 14.
+  expect(inside.damage).toEqual([14])
   expect(outside.damage).toEqual([])
   expect(outside.throws).toEqual([])
 })
@@ -592,8 +591,8 @@ test('27 SUPER GRENADE: 300 a frame, 30 points at the core over a 1024 field', a
   expectThrow(core.throws[0], core.from[0], 2600, 1024)
 
   const { inside, outside } = await atTheRim(SUPER_GRENADE, flight, 1109)
-  // DIFFERS, #212: as 19. exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 9.
-  expect(inside.damage).toEqual([8])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F, 0x477C4A: as 19, 11.
+  expect(inside.damage).toEqual([11])
   expect(outside.damage).toEqual([])
   expect(outside.throws).toEqual([])
 })
@@ -642,9 +641,9 @@ test('28 MORTAR: no gauge, 45° at its floor, 50 points at the core, then three 
   }
 
   const { inside, outside } = await atTheRim(MORTAR, flight, 2133)
-  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 1683, so 13 here; the remake's
-  // 1621 rounds to the same 13.
-  expect(inside.damage).toEqual([13])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 2048 + 195.96 - 512 is 1731, cut;
+  // 0x477C4A: 14.91 here, cut to 14.
+  expect(inside.damage).toEqual([14])
   expect(outside.damage).toEqual([])
   expect(outside.throws).toEqual([])
 })
@@ -719,9 +718,9 @@ test('29 BAZOOKA: 500 a frame, no fuse, 40 points at the core over a 2048 field'
   expectThrow(core.throws[0], core.from[0], 3900, 2048)
 
   const { inside, outside } = await atTheRim(BAZOOKA, flight, 2133)
-  // DIFFERS, #212: the remake's divisor is 2048 + 85 - 512, and it rounds. exe:
-  // weapons/fire/blast-range-and-rim.md, 0x48CC46, 0x405710: 1683; 0x477C4A: 11 here.
-  expect(inside.damage).toEqual([10])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 1731, as 28; 0x477C4A: 11.93
+  // here, cut to 11.
+  expect(inside.damage).toEqual([11])
   expect(outside.damage).toEqual([])
   expect(outside.throws).toEqual([])
 })
@@ -756,9 +755,8 @@ test('33 MEDICINE BALL: 300 a frame, a 152-frame fuse, 40 points put back and no
   expect(nearlyWhole.health).toBe(ceiling)
 
   const { inside, outside } = await atTheRim(MEDICINE_BALL, flight, 2133, 1)
-  // DIFFERS, #212: the remake's divisor is 2048 + 85 - 512, and it rounds. exe:
-  // weapons/fire/blast-range-and-rim.md, 0x48CC46, 0x405710: 1683; weapons/medic.md,
-  // 0x4778C6: the falloff, cut to whole points at 0x47790A: 11 here.
-  expect(inside.healed).toEqual([10])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 1731, as 28; weapons/medic.md,
+  // 0x4778C6: the falloff, cut to whole points at 0x47790A: 11.93 here, 11.
+  expect(inside.healed).toEqual([11])
   expect(outside.healed).toEqual([])
 })

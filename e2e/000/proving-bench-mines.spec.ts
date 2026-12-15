@@ -267,16 +267,15 @@ test('35 MINE refused: clicks in 25 frames, blows 25 frames after the turn, 20 p
   expectThrow(line.target.throws[0], line.target.from[0], 3900, 1024)
   expect(line.target.throws[0].up / 2).toBeLessThan(3900 / 30 - 5)
 
-  // DIFFERS, #212: the remake's divisor is 1024 + 85 - 512, and it rounds. exe:
-  // weapons/fire/blast-range-and-rim.md, 0x48CC46, 0x405710: a pig's term is 147, so
-  // 659; 0x477C4A: the points are cut, so 6 at this distance.
-  expect(line.inside.damage).toEqual([5])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x466F19, 0x4056E2, 0x48CC4F: a pig's
+  // term is 195.96, so the divisor is 707; 0x477C4A: the points are cut, 7.36 to 7.
+  expect(line.inside.damage).toEqual([7])
   // exe: weapons/fire/phantom-sweep.md, 0x40A500: the same falloff from the burst,
   // about 24.5 at this distance.
   expect(line.inside.throws).toHaveLength(1)
   expectThrow(line.inside.throws[0], line.inside.from[0], 3900, 1024)
-  // The remake's rim. exe: weapons/fire/phantom-sweep.md, 0x409EF0: a sphere of the row's
-  // radius; weapons/fire/blast-range-and-rim.md, 0x405710: a pig is 85 across its axes.
+  // The remake's rim, the row's radius and 85 past it: the exe's is a square of the
+  // radius and 80, #677.
   expect(line.outside.damage).toEqual([])
   expect(line.outside.throws).toEqual([])
 })
@@ -296,9 +295,8 @@ test('35 MINE trodden: it plants at the turn end, and a foot on its tile sets of
   expect(line.target.throws).toHaveLength(1)
   expectThrow(line.target.throws[0], line.target.from[0], 3900, 1024)
 
-  // DIFFERS, #212: as the refused one. exe: weapons/fire/blast-range-and-rim.md,
-  // 0x48CC46: 6 at this distance.
-  expect(line.inside.damage).toEqual([5])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F, 0x477C4A: as the refused one, 7.
+  expect(line.inside.damage).toEqual([7])
   expect(line.outside.damage).toEqual([])
   expect(line.outside.throws).toEqual([])
 })
@@ -320,9 +318,9 @@ test('36 ANTI-PERSONNEL refused: the same clicks, 25 points where a trodden tile
   expect(line.target.throws).toHaveLength(1)
   expectThrow(line.target.throws[0], line.target.from[0], 3900, 1024)
 
-  // DIFFERS, #212: the remake's divisor is 1024 + 85 - 512, and it rounds. exe:
-  // weapons/fire/blast-range-and-rim.md, 0x48CC46: 659, cut, so 8 at this distance.
-  expect(line.inside.damage).toEqual([6])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 707, as 35; 0x477C4A: 9.20 here,
+  // cut to 9.
+  expect(line.inside.damage).toEqual([9])
   expect(line.outside.damage).toEqual([])
   expect(line.outside.throws).toEqual([])
 })
@@ -344,8 +342,8 @@ test('36 ANTI-PERSONNEL trodden: its own flavour of tile, 20 points, and a softe
   expectThrow(line.target.throws[0], line.target.from[0], 2600, 1024)
   expect(line.target.throws[0].up / 2).toBeLessThan(throwAt(3900, 1024, line.target.from[0].d) - 30)
 
-  // DIFFERS, #212: as 35. exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 6.
-  expect(line.inside.damage).toEqual([5])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F, 0x477C4A: as 35, 7.
+  expect(line.inside.damage).toEqual([7])
   expect(line.outside.damage).toEqual([])
   expect(line.outside.throws).toEqual([])
 })
@@ -385,9 +383,9 @@ test('37 TNT: a 175-frame fuse, 50 points over a 2048 field', async () => {
   expectThrow(target.throws[0], target.from[0], 5200, 2048)
   expect(target.throws[0].up / 2).toBeLessThan(5200 / 30 - 5)
 
-  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 2048 + 147 - 512 is 1683, so 13
-  // here; the remake's 1621, rounded, comes to the same 13.
-  expect(inside.damage).toEqual([13])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 2048 + 195.96 - 512 is 1731, cut;
+  // 0x477C4A: 14.91 here, cut to 14.
+  expect(inside.damage).toEqual([14])
   // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R from the burst, 38.0 here.
   expect(inside.throws).toHaveLength(1)
   expectThrow(inside.throws[0], inside.from[0], 5200, 2048)

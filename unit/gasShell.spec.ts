@@ -22,7 +22,7 @@ import { GasCloud } from '../src/lib/game/gasCloud'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
-import { BLAST_CORE, blastRange, blastShare, lobOf } from '../src/lib/game/grenade'
+import { blastCatches, blastRange, blastRim, lobOf } from '../src/lib/game/grenade'
 import type { Lob, Lobbed } from '../src/lib/game/grenade'
 import { createLobs } from '../src/lib/game/lobs'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
@@ -107,13 +107,13 @@ const count = (heard: BattleEvent[], kind: BattleEvent['kind']): number =>
   heard.filter((one) => one.kind === kind).length
 
 /** Where the canister's cloud no longer reaches and the shell's last one still
- * does: just past the 512-cloud's rim, which is its range out from the core. */
+ * does: just past the 512-cloud's rim, which is where it stops catching. */
 const between = (): number => {
   const small = blastRange(rowOf(SKILL.POISON_GAS))
   const big = blastRange(rowOf(SHELL))
-  const at = BLAST_CORE + small + 100
-  expect(blastShare(at, small)).toBe(0)
-  expect(blastShare(at, big)).toBeGreaterThan(0)
+  const at = blastRim(small) + 100
+  expect(blastCatches(at, small)).toBe(false)
+  expect(blastCatches(at, big)).toBe(true)
   return at
 }
 

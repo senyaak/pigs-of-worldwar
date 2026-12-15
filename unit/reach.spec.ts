@@ -6,19 +6,17 @@
 // дальность взрывов?" There were specs on the throw's geometry and none on
 // the damage-over-distance, so 21 points could not be told from a bug.
 //
-// The limiter IS read and IS built, and the two ends meet: the exe's WHO is
-// the phantom sweep at the row's own radius (+0x04 — `weapons/fire.md` in the
-// disasm repo, the force-column read), and its edge — radius + the body's own
-// — lands on the SAME spot as the falloff's quarter-rim, which is the rim
-// `blastShare` clamps at (lib/game/grenade.ts). So the numbers below are both
-// engines' answer: TNT genuinely deals double digits at three tiles and a
-// quarter of its core at four — "standing back helps", all the way to the rim,
-// and then nothing.
+// The numbers are the exe's own arithmetic (weapons/fire/blast-past-r.md § The
+// damage past the falloff's zero, 0x48CBA0): the distance cut to a whole number
+// (0x48CC2A), 512 off it, the divisor the row's radius + 195.96 − 512 cut
+// (0x48CC4F), three quarters of the core lost over it (0x48CC5D), and what is
+// left cut to whole points (0x477C3C..0x477C4D). Where it stops, the row's radius
+// and the pig's 85 past it, is the remake's own edge: the exe's square is #677.
 
 import { test, expect } from '@playwright/test'
 
 import { burst } from '../src/lib/game/blast'
-import { blastReach, blastShare } from '../src/lib/game/grenade'
+import { blastReach } from '../src/lib/game/grenade'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
@@ -53,28 +51,40 @@ const dealt = (charge: { damage: number; reach: number }, x: number): number => 
   return 1000 - pig.health
 }
 
-test('TNT over distance: 50 at the core, 21 at three and a half tiles, 13 at the rim, 0 past it', { tag: '@nodata' }, () => {
-  // Row 37: 6400 = fifty points over a 2048 field; reach = 2048 + 85 − 512.
-  const tnt = { damage: 6400, reach: blastReach(2048) }
-  expect(tnt.reach).toBe(1621)
-  // Inside the 512 core: the whole fifty.
-  expect(dealt(tnt, 512)).toBe(50)
-  // Two tiles out: still thirty-eight — TNT is a heavy charge, not a grenade.
-  expect(dealt(tnt, 1024)).toBe(38)
-  // Three tiles and a half — play's own 21 (2026-08-27, "на 21 надамажил"):
-  // that hit means standing 1766 out, no more and no less.
-  expect(dealt(tnt, 1766)).toBe(21)
-  // The rim, 512 + reach = 2133 — the exe's own sweep edge: a quarter of the
-  // core, and the last point the blast can touch at all.
-  expect(dealt(tnt, 2133)).toBe(13)
-  expect(dealt(tnt, 2140)).toBe(0)
-  expect(blastShare(2140, tnt.reach)).toBe(0)
+test('a GRENADE falls off over 707, its points cut', { tag: '@nodata' }, () => {
+  const grenade = { damage: 3840, reach: blastReach(1024) }
+  // exe: weapons/fire/blast-range-and-rim.md, 0x466F19, 0x4056E2, 0x48CC4F — a pig's
+  // term is its box's corner radius, 195.96: 1024 + 195.96 − 512 is 707.96, cut.
+  expect(grenade.reach).toBe(707)
+  // exe: 0x48CC33 — whole inside 512.
+  expect(dealt(grenade, 512)).toBe(30)
+  // exe: 0x477C4A — 24.02 is 24, and 20.84 is 20, not 21.
+  expect(dealt(grenade, 700)).toBe(24)
+  expect(dealt(grenade, 800)).toBe(20)
+  // exe: 0x48CC5D — 11.01 here: the quarter is at 512 + 707 = 1219, farther out.
+  expect(dealt(grenade, 1109)).toBe(11)
+  // The remake's edge, #677.
+  expect(dealt(grenade, 1110)).toBe(0)
 })
 
-test('a GRENADE over distance: 30 at the core, 8 at its own rim of 1109, 0 past', { tag: '@nodata' }, () => {
-  const grenade = { damage: 3840, reach: blastReach(1024) }
-  expect(grenade.reach).toBe(597)
-  expect(dealt(grenade, 512)).toBe(30)
-  expect(dealt(grenade, 1109)).toBe(8)
-  expect(dealt(grenade, 1115)).toBe(0)
+test('TNT falls off over 1731: 50 at the core, 38 at two tiles, 22 at three and a half', { tag: '@nodata' }, () => {
+  // Row 37: 6400 is fifty points over a 2048 field.
+  const tnt = { damage: 6400, reach: blastReach(2048) }
+  // exe: weapons/fire/blast-past-r.md, its table: "TNT, 50 pts, range 1731".
+  expect(tnt.reach).toBe(1731)
+  expect(dealt(tnt, 512)).toBe(50)
+  // exe: 0x477C4A — 38.91 is 38.
+  expect(dealt(tnt, 1024)).toBe(38)
+  // exe: 0x48CC5D — 22.84: play's honest twenty-odd at three and a half tiles.
+  expect(dealt(tnt, 1766)).toBe(22)
+  // exe: 14.89 at the remake's edge (#677), and nothing past it.
+  expect(dealt(tnt, 2133)).toBe(14)
+  expect(dealt(tnt, 2134)).toBe(0)
+})
+
+test('the falloff is the exe\'s whole-number one: what it loses is cut first', { tag: '@nodata' }, () => {
+  // exe: 0x48CC5D..0x48CC6F — a whole-number division toward zero, so the loss drops
+  // its fraction and the hit keeps it: at 795 a grenade loses 1152.81 of 3840, taken as
+  // 1152, and the 2688 left is twenty-one points; the plain division would leave 20.99.
+  expect(dealt({ damage: 3840, reach: blastReach(1024) }, 795)).toBe(21)
 })

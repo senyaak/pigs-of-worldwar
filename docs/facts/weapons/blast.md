@@ -2,13 +2,22 @@
 
 `e2e/000/proving-bench-lobs.spec.ts` pins each of these as it stands today.
 
-- `[exe]` **The damage falls off over the row's radius + 147 − 512.** A pig's term is
-  85√3, its collider's bounding radius (`weapons/fire/blast-range-and-rim.md`, 0x48CC46,
-  0x405710). The remake has 85 there (`blastReach`, `lib/game/grenade.ts`), so it falls
-  off a little faster: open, #212.
+- `[exe]` **The damage falls off over the row's radius + 195.96 − 512, cut to a whole
+  number.** Whole inside 512 units, then down in a line to a quarter at 512 and that
+  divisor: 707 for a grenade, its quarter at 1219. A pig's term is the corner radius of
+  the box it is given, 160 × 320 × 160 (`weapons/fire/blast-range-and-rim.md`,
+  0x466F19, 0x4056E2, 0x48CC4F), and not `PIG_RADIUS`. The distance and what the hit
+  loses are cut to whole numbers as well (0x48CC2A, 0x48CC5D). `blastReach` and
+  `blastFalloff` in `lib/game/grenade.ts`; `unit/reach.spec.ts` pins the points at a
+  distance. The exe's term is the
+  struck body's own collider's; the remake measures every body with the pig's.
 - `[exe]` **Blast points are cut to whole points, not rounded**
-  (`weapons/fire/blast-range-and-rim.md`, 0x477C4A; the heal the same, 0x47790A). The
-  remake rounds (`lib/game/blast.ts`): open, #212.
+  (`weapons/fire/blast-range-and-rim.md`, 0x477C4A; the heal the same, 0x47790A; a
+  building's blow, `objects/buildings.md`, 0x4406F4). `pointsAt` in `lib/game/blast.ts`.
+- **A blast catches a pig out to the row's radius + 85, in a circle**, 1109 for a
+  grenade, where it still deals eleven of its thirty (`blastRim`,
+  `lib/game/grenade.ts`). The exe's edge is a square of the radius and 80 (0x404200):
+  open, #677; what it does in that square's far corners, #865.
 - `[exe]` **A blast's throw has no core.** It falls off from the burst itself, as
   1 − 3d/4R over the row's radius, d to the body's centre (`weapons/fire/phantom-sweep.md`,
   0x40A500; `weapons/fire/blast-push-projectile.md`, 0x40A726..0x40A7D5): a grenade

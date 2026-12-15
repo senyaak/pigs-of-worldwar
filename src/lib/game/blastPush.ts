@@ -27,7 +27,7 @@ import type { Sweep } from './blastSweep'
  * the row's +0x04 (`M = F − 3·F·d / 4R`, 0x40A726..0x40A7D5;
  * `weapons/fire/blast-push-projectile.md`). The whole force at the burst
  * itself and a quarter at the radius, with NO core: the damage's 512 of full
- * points (0x48CC33, `blastShare` in lib/game/grenade.ts) is not in it.
+ * points (0x48CC33, `blastFalloff` in lib/game/grenade.ts) is not in it.
  */
 export const sweepFalloff = (distance: number, radius: Sweep['radius']): number => 1 - (3 * distance) / (4 * radius)
 
