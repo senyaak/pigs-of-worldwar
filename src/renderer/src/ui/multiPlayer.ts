@@ -17,12 +17,10 @@
 //   opens on A and B PLAYER, C CPU, D OFF (0x41AA70) and SELECT on a TEAM row
 //   steps it PLAYER → CPU → OFF (0x42B738); DONE refuses, with a sound, when
 //   the slots make no game (0x42BFCD). Here the four stand at two PLAYERs and
-//   two OFF, because the battle DONE opens fields two sides:
+//   two OFF, because the battle fields two sides:
 //   senyaak/pigs-of-worldwar#693.
 // - **NETWORK leads nowhere yet** — record 47 and the screens after it:
 //   senyaak/pigs-of-worldwar#701.
-// - **DONE goes straight to a battle on LIBERATE.** The exe's DONE is action
-//   11 to record 28, MULTI-PLAYER SELECT LEVEL: senyaak/pigs-of-worldwar#694.
 // - **Record 16's own furniture** — the four team slots' art and the sine
 //   wobble the furniture arm draws from 0x41D099, on the four slot springs
 //   the update steps (0x4242AD..0x42432F): senyaak/pigs-disasm#643.
@@ -31,6 +29,7 @@ import { byId } from './dom'
 import { feText } from './barScreen'
 import { initKindTwo } from './kindTwo'
 import type { KindTwoScreen } from './kindTwo'
+import type { Game } from '../../../lib/game/game'
 import {
   MULTI_PLAYER_TITLE,
   MultiPlayerRow,
@@ -48,27 +47,6 @@ import type { RowWords, Slots } from '../../../lib/game/multiPlayerRows'
  */
 const SLOTS: Slots = [SlotState.Player, SlotState.Player, SlotState.Off, SlotState.Off]
 
-/**
- * Which map DONE opens.
- *
- * The original goes to MULTI-PLAYER SELECT LEVEL (105) from here — SURVIVAL
- * and DEATH MATCH over its own list of arena names (720-744) — and that
- * screen is not built, so there is nowhere to choose from. LIBERATE is picked
- * because it is a shipped map that fields two real squads: a saboteur, a hero
- * and three grunts against four spies and a gunner, off its own spawn
- * markers. The training ground the ONE PLAYER bar opens carries one side of
- * one pig and so cannot be taken in turns.
- */
-const DEFAULT_MAP = 'LIBERATE'
-
-/**
- * Whether DONE's battle is a DEATH MATCH: no. The death match is record 28's
- * item 3 (`[0x5207A9]`, 0x4282BC; senyaak/pigs-of-worldwar#694) and its score
- * game is senyaak/pigs-of-worldwar#542; until then every game off this screen
- * is a survival game, and ends on the skirmish table (ui/battleResults.ts).
- */
-const DEATH_MATCH = false
-
 export type MultiPlayerScreen = KindTwoScreen
 
 /**
@@ -80,7 +58,7 @@ export type MultiPlayerScreen = KindTwoScreen
  * commando is spared the water (lib/game/drowning.ts) and the pause's abort
  * row (lib/game/pauseMenu.ts).
  */
-export const playersFielded = (): number => fielded(SLOTS)
+export const playersFielded = (): Game['playerCount'] => fielded(SLOTS)
 
 /** A row's words as they read: the fetext word, and its number after a space
  * — the exe appends `" %d"` (0x4C0E74). Nothing until the strings are in. */
@@ -90,8 +68,9 @@ const read = (row: RowWords): string => {
 }
 
 export function initMultiPlayer(handlers: {
-  /** Start the battle on a map, for this many players, a death match or not. */
-  onStart: (map: string, players: number, deathMatch: boolean) => void
+  /** DONE: on to MULTI-PLAYER SELECT LEVEL, record 28 (action 11), with a game
+   * for this many players. */
+  onDone: (players: Game['playerCount']) => void
   /** Back to the main menu. */
   onBack: () => void
 }): MultiPlayerScreen {
@@ -110,7 +89,7 @@ export function initMultiPlayer(handlers: {
     underlay: () => {},
     onStep: () => {},
     // Only DONE leads anywhere yet; a TEAM row and NETWORK stay (the header).
-    choose: (row) => (row === MultiPlayerRow.Done ? () => handlers.onStart(DEFAULT_MAP, playersFielded(), DEATH_MATCH) : null),
+    choose: (row) => (row === MultiPlayerRow.Done ? () => handlers.onDone(playersFielded()) : null),
     onBack: handlers.onBack
   })
 }

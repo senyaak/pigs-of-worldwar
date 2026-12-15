@@ -25,5 +25,9 @@ export enum FrontendKind {
    * APP?, records 39, 24 and 43 (`frontend/confirm-box.md`). */
   Confirm = 12,
   /** CAREER PATH over the squad: record 25 (`frontend/career-path.md`). */
-  CareerPath = 13
+  CareerPath = 13,
+  /** The record beside MULTI-PLAYER SELECT LEVEL: the level list, 31, and
+   * GENERATE's and LEVEL SETUP's, 29 and 17. It is linked over record 28, kind
+   * 20, for as long as that stands (`frontend/skirmish-level-select.md`). */
+  LevelList = 21
 }
