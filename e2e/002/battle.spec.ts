@@ -21,7 +21,8 @@ import {
   skipTurn,
   tap,
   swapMap,
-  warp
+  warp,
+  weaponOut
 } from '../controller'
 import { TEST_TEAM, choose, startGame, startMission, toBattle } from '../menu'
 import { TILE_STEP, TILE_WALL, TILE_WATER, parsePmg } from '../../src/lib/formats/pmg'
@@ -294,7 +295,7 @@ test('USING A WEAPON ends the turn — one shot and the pig hands over', async (
   await expect.poll(async () => holdingOf(page)).toBe(RIFLE)
   // Getting it out is a clip of its own and the pig is held for it, so the shot
   // waits for the rifle to be in the hand rather than on the way to it.
-  await page.waitForTimeout(800)
+  await weaponOut(page)
 
   // ONE press. Play: "использование оружия заканчивает ход — у нас нет."
   await press(page, 'fire')
@@ -563,7 +564,7 @@ test('NOTHING IS FIRED FROM THE AIR — a jump swallows the fire key', async ({ 
   await page.evaluate(() => {
     ;(window as unknown as { pow: { give(s: number, a?: number): boolean } }).pow.give(19, 5)
   })
-  await page.waitForTimeout(900)
+  await weaponOut(page)
   const charging = (): Promise<number | null> =>
     page.evaluate(
       () =>

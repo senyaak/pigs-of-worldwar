@@ -35,10 +35,10 @@ the pitch percentages of nominal. The corpse's own noises are
   as the clip of the skill in hand crosses its row. Specs
   `unit/weaponDraw.spec.ts`, `unit/momentSounds.spec.ts`,
   `e2e/002/audio.spec.ts`.
-- `[gap]` **53, 55 and 56 still show their draw clip.** The remake plays
-  every skill's `readyClip` as it changes hands (`lib/game/battle/hands.ts`),
-  byte +8 or not; their draw is silent, as the exe's is absent. #979 owns
-  it.
+- `[exe]` **A skill whose byte +8 is clear plays no draw clip** (0x493BC8):
+  53, 55 and 56 are in hand at once, and a press need not wait
+  ([weapons/may-act.md](weapons/may-act.md)). `drawSeconds`,
+  `lib/game/weaponDraw.ts`; `unit/pressGate.spec.ts`.
 - `[gap]` **The menu's cursor and cancel are still name picks.** Each of the
   four cursor moves plays 97 `S_SELECT` at 90, pan 100 (0x4930BF, 0x493164,
   0x4931EB, 0x49328E), and the cancel 96 `S_OPEN` at 90 (0x4934D8); the

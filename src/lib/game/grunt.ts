@@ -1104,6 +1104,8 @@ export function createGruntBrain(): Brain {
         // (0x444F82..0x444F96), then the blow (0x444FA5..0x444FB8).
         if (blowTooHigh(me, target)) return dropPlan('blow-too-high')
         if (me.holding !== skill) return say('hold', { kind: 'hold', skill })
+        // No `Pig::MayAct`, no FIRE this step (0x444FA8 → 0x444FC7).
+        if (!world.mayAct) return say('strike-wait', { kind: 'watch' })
         // 52's FIRE counts `[ai+0x45C]` (0x446C7F..0x446C8D).
         if (byHand) presses++
         return pressFire('strike', { kind: 'fire' })

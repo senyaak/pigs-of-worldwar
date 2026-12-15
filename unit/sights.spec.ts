@@ -157,10 +157,14 @@ test('the VIEW key opens a camera for ANY hand, and the scope only over a gun', 
     [SKILL.GRENADE, 'a grenade']
   ] as const) {
     expect(sights.sighting(skill), `${what} answered the view key`).toBe(true)
-    expect(sights.scoped(skill), `${what} went first person`).toBe(false)
+    expect(sights.scoped(skill, true), `${what} went first person`).toBe(false)
   }
   expect(sights.sighting(SKILL.RIFLE), 'a rifle').toBe(true)
-  expect(sights.scoped(SKILL.RIFLE), 'a rifle goes first person').toBe(true)
+  expect(sights.scoped(SKILL.RIFLE, true), 'a rifle goes first person').toBe(true)
+  // exe: weapons/fire/may-act.md, 0x492DF1 → 0x492E7A — a gun the pig may not
+  // act with yet is shown by the throw camera, not down the barrel.
+  expect(sights.sighting(SKILL.RIFLE), 'a refused rifle keeps the aim view').toBe(true)
+  expect(sights.scoped(SKILL.RIFLE, false), 'a refused rifle stays out of first person').toBe(false)
   // …and letting go is letting go, whatever was held.
   sights.setHeld(false)
   expect(sights.sighting(null)).toBe(false)

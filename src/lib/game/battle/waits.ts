@@ -5,24 +5,12 @@ import type { BattleCore } from './core'
 import { hullsAloft } from './toss'
 
 /**
- * Whether the pig has COMMITTED to a blow, and so cannot be driven at all.
- *
- * Everything from the frame the FIRE button goes down to the frame the last
- * thing it threw has gone: the gauge charging, the fuse and the flight, the
- * swing itself, and anything still in the air. The exe's walk refuses from
- * the moment the button goes down until the clip is spent (0x46afd5 tests
- * both the pending flag and the animation one), and `Pig::MayAct` is false
- * through the whole of a shot (lib/game/shot.ts).
- *
- * **`sighting` is deliberately NOT in here**, and it was for one commit.
- * Going down the sights does not take control away — it hands over a
- * DIFFERENT control set, which is the exe's own branch at 0x4928dc. Play
- * named the distinction: "там должен включаться другой контрол сет;
- * выключаться должно когда выстрел нажал, не прицел."
+ * Whether a skill that answers the press itself is being acted out: its own
+ * fuse, or its attack clip — `[pig+0x230]` and `[pig+0x2FC]`, which hold the
+ * pig's next press as a shot's do (`Pig::MayAct`, 0x467AA4, 0x467AAC;
+ * lib/game/battle/mayAct.ts).
  */
-export const committed = ({
-  shots,
-  grenades,
+export const gesturing = ({
   swings,
   heals,
   pockets,
@@ -30,15 +18,8 @@ export const committed = ({
   sacrifice,
   firstAid,
   shockwave,
-  airStrike,
-  homingAim,
-  attack
+  airStrike
 }: BattleCore): boolean =>
-  attack.busy() ||
-  // …and 34's TARGETING VIEW while it is up: the battle runs its input arm
-  // instead of the ordinary handler (0x4916DA), so nothing of the pig's own
-  // is driven — the walk keys are the view's pad (lib/game/homingAim.ts).
-  homingAim.open() ||
   swings.running() ||
   // …and the laying-on of hands, for the length of its own clip — the same
   // hold `[pig+0x2FF]` puts on any attack animation (lib/game/healing.ts).
@@ -58,13 +39,38 @@ export const committed = ({
   shockwave.running() ||
   // …and an air strike's call, whose end is where the airship is sent
   // (lib/game/airStrike.ts).
-  airStrike.running() ||
+  airStrike.running()
+
+/**
+ * Whether the pig has COMMITTED to a blow, and so cannot be driven at all.
+ *
+ * Everything from the frame the FIRE button goes down to the frame the last
+ * thing it threw has gone: the gauge charging, the fuse and the flight, the
+ * swing itself, and anything still in the air. The exe's walk refuses from
+ * the moment the button goes down until the clip is spent (0x46afd5 tests
+ * both the pending flag and the animation one). It is not `Pig::MayAct`,
+ * which asks the pig alone and neither the gauge nor what is in the air
+ * (lib/game/battle/mayAct.ts).
+ *
+ * **`sighting` is deliberately NOT in here**, and it was for one commit.
+ * Going down the sights does not take control away — it hands over a
+ * DIFFERENT control set, which is the exe's own branch at 0x4928dc. Play
+ * named the distinction: "там должен включаться другой контрол сет;
+ * выключаться должно когда выстрел нажал, не прицел."
+ */
+export const committed = (core: BattleCore): boolean =>
+  core.attack.busy() ||
+  // …and 34's TARGETING VIEW while it is up: the battle runs its input arm
+  // instead of the ordinary handler (0x4916DA), so nothing of the pig's own
+  // is driven — the walk keys are the view's pad (lib/game/homingAim.ts).
+  core.homingAim.open() ||
+  gesturing(core) ||
   // THROWN, not planted: a charge lying at the pig's feet is exactly what it
   // has to be able to run away from (lib/game/lobs.ts `thrown`).
-  grenades.thrown() > 0 ||
+  core.grenades.thrown() > 0 ||
   // …and a gun still shooting: a round in the air, or a burst between two
   // rounds (lib/game/bullets.ts `busy`).
-  shots.busy()
+  core.shots.busy()
 
 /**
  * Whether the WORLD is still doing something — what every one of the exe's

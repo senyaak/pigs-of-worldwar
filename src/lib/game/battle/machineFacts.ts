@@ -19,8 +19,7 @@ import { feetDownAt, swimClip } from '../locomotion'
 import { cellsOf, cornerOf, isOpen } from '../mapCells'
 import { pathFieldOf } from '../pathField'
 import type { BattleCore } from './core'
-import { BINOCULARS } from '../mayAct'
-import { committed } from './waits'
+import { pigMayAct } from './mayAct'
 
 /** The tile the scorer's probe reads on both axes, 32 (`ai/scorer.md`
  * § The probe), and half a tile, its middle. */
@@ -123,14 +122,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
       mapId: core.mapId ?? 0,
       patches: core.patches,
       previous,
-      // `Pig::MayAct` 0x467A10 (`weapons/fire/may-act.md`): a hand that holds
-      // something but 64 (0x467A49), feet not in the air (0x467A28), no press
-      // or clip it committed to (0x467AA4).
-      mayAct:
-        acting.holding !== null &&
-        acting.holding !== BINOCULARS &&
-        state.loco.airborne === null &&
-        !committed(core),
+      mayAct: pigMayAct(core),
       acting: {
         id: acting.id,
         x: acting.position.x,

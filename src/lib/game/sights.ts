@@ -30,8 +30,10 @@ import { weaponOf } from './weapons'
 export interface SightsFrame {
   /** What the acting pig has in hand. */
   holding: number | null
-  /** Whether the pig has committed to a blow — nothing moves the aim then. */
-  committed: boolean
+  /** `Pig::MayAct` on the acting pig (lib/game/battle/mayAct.ts): refused,
+   * nothing moves the aim (0x46A803) and a gun is not looked down
+   * (0x492DF1). */
+  mayAct: boolean
   /** Whether a shot is in progress: the tremor FREEZES for the fuse rather
    * than being reset. */
   firing: boolean
@@ -92,8 +94,10 @@ export interface Sights {
    * (lib/game/gunMotor.ts). 0 when nothing moved it. The tremor is not in it.
    */
   handed(): number
-  /** Whether the view is actually down the barrel. */
-  scoped(holding: number | null): boolean
+  /** Whether the view is actually down the barrel: a gun in hand, and a pig
+   * that may act (0x492DF1, 0x492E3D). One that may not gets the throw camera
+   * instead (0x492E7A), which is `sighting` without this. */
+  scoped(holding: number | null, mayAct: boolean): boolean
   /**
    * Whether the aim view is up AT ALL, whatever is in hand.
    *
@@ -158,8 +162,8 @@ export function createSights(random: Random = Math.random): Sights {
     rearm(holding, barrel = null) {
       aim = createAim(holding, barrel)
     },
-    turnStep({ holding, firing, turning, delta }) {
-      const sighted = held && isGun(holding)
+    turnStep({ holding, mayAct, firing, turning, delta }) {
+      const sighted = held && mayAct && isGun(holding)
       // Down the sights the two axes move together, which means running the
       // turn through the aim's own ramp: the pad gives the turn a flat 0x40 the
       // moment the key goes down and the aim a ramp to 0x20, so sideways would
@@ -174,17 +178,18 @@ export function createSights(random: Random = Math.random): Sights {
       // …and the tremor's other axis, as the LAST frame left it.
       return swung + shivered
     },
-    advance({ holding, committed, firing, delta, barrel = null }) {
-      const sighted = held && isGun(holding)
-      // NOTHING moves the sights once the trigger is down. `Pig::Aim`
+    advance({ holding, mayAct, firing, delta, barrel = null }) {
+      const sighted = held && mayAct && isGun(holding)
+      // NOTHING moves the sights of a pig that may not act. `Pig::ChangeAimAngle`
       // (0x46a7f0) calls `Pig::MayAct` before it does anything and bails when
-      // it is false, and it is false from the press until the attack — play:
-      // "будто секунду в сторону движения прицела продолжал двигаться".
+      // it is false: through a draw, a landing, the water, and from the press
+      // until the attack — play: "будто секунду в сторону движения прицела
+      // продолжал двигаться".
       const weapon = weaponOf(holding)
       handed = updateAim(
         aim,
         holding,
-        committed ? 0 : weapon.aims ? push : 0,
+        mayAct && weapon.aims ? push : 0,
         delta,
         (step) => (zoomsIn(holding) ? zoomedStep(zoom, step, SIGHT_RAMP) : step),
         // Down the sights the aim view's own arm drives it, and it is slower.
@@ -192,9 +197,8 @@ export function createSights(random: Random = Math.random): Sights {
         sighted ? SIGHT_TOP : AIM_TOP,
         barrel
       )
-      // …and the analogue byte, on the same terms as the keys: nothing moves
-      // it once the trigger is down or for a weapon that does not aim.
-      if (nudged !== 0 && !committed && weapon.aims) {
+      // …and the analogue byte, on the same terms as the keys.
+      if (nudged !== 0 && mayAct && weapon.aims) {
         aim.angle = clampAim(holding, aim.angle + nudged, barrel)
         handed += nudged
       }
@@ -219,7 +223,7 @@ export function createSights(random: Random = Math.random): Sights {
     },
     angle: () => aim.angle,
     handed: () => handed,
-    scoped: (holding) => held && isGun(holding),
+    scoped: (holding, mayAct) => held && mayAct && isGun(holding),
     // Held is enough. The exe's aim branch is entered on the pad bit alone
     // (0x4928dc); `Pig::MayAct` — false with an empty hand, false from the
     // press to the attack — only picks WHICH arm, and the last arm is the TR
