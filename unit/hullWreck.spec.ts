@@ -94,12 +94,12 @@ test('TakeDamage: the number over a point, and a wreck under one', { tag: '@noda
   expect(last.health).toBe(0)
 })
 
-test('a blast\'s share on a hull is cut to whole points', { tag: '@nodata' }, () => {
+test('what a blast takes off a hull is cut to whole points', { tag: '@nodata' }, () => {
   // exe: 0x49C69E — cdq; and edx,7F; add; sar 7; shl 7: the fraction dropped.
-  expect(blastOnHull(0x1400, 1)).toBe(0x1400)
-  expect(blastOnHull(30 * DAMAGE_UNIT, 0.5)).toBe(15 * DAMAGE_UNIT)
-  expect(blastOnHull(30 * DAMAGE_UNIT, 0.49)).toBe(14 * DAMAGE_UNIT)
-  expect(blastOnHull(30 * DAMAGE_UNIT, 0.03)).toBe(0)
+  expect(blastOnHull(0x1400)).toBe(0x1400)
+  expect(blastOnHull(15.5 * DAMAGE_UNIT)).toBe(15 * DAMAGE_UNIT)
+  expect(blastOnHull(15 * DAMAGE_UNIT - 1)).toBe(14 * DAMAGE_UNIT)
+  expect(blastOnHull(DAMAGE_UNIT - 1)).toBe(0)
 })
 
 test('a round takes its row\'s whole damage off a hull, for the gun kinds only', { tag: '@nodata' }, () => {

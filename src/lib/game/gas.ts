@@ -55,7 +55,7 @@
 //
 // Pure, game space (Y-down), like the rest of lib/game.
 
-import { blastRange, blastShare, lobOf } from './grenade'
+import { blastCatches, blastRange, lobOf } from './grenade'
 import type { Lob, Lobbed } from './grenade'
 import { GasCloud } from './gasCloud'
 import { fromExeFrames } from './ballistics'
@@ -169,7 +169,7 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
     // Fifteen points FLAT for the poison and the madness, twenty for the
     // freeze — the row's damage over the health unit. The poison's falloff is only the gate, and
     // the freeze's arm calls none at all; the sweep's own sphere, radius plus
-    // body, is where both stop, and that is the rim `blastShare` ends on
+    // body, is where both stop, and that is the rim `blastCatches` ends on
     // (lib/game/grenade.ts). So no share in the amount, and one gate for both.
     const points = row.damage / DAMAGE_UNIT
     const status = statusOf(cloud)
@@ -186,7 +186,7 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
       if (pig.hidden) continue
       const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
       const away = Math.hypot(body.x - at.x, body.y - at.y, body.z - at.z)
-      if (blastShare(away, reach) <= 0) continue
+      if (!blastCatches(away, reach)) continue
       // The points are paid once per throw…
       if (!paid.has(pig.id)) {
         paid.add(pig.id)

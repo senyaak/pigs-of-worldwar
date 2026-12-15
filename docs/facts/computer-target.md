@@ -26,9 +26,15 @@ strays is [computer-aim.md](computer-aim.md).
   [exe-fixes.md](exe-fixes.md)). `onField` in `lib/game/targetPick.ts`, the
   computer's field in `lib/game/battle/machineFacts.ts`; specs
   `unit/lostTurnCorpse.spec.ts`, `e2e/002/freeze.spec.ts`.
-- `[gap]` The sort is the C runtime's `qsort` (0x4AEBE0), whose order for two
-  enemies at exactly the same flat distance was not read; the remake keeps the
-  pig list's order between them. The read is senyaak/pigs-disasm#264.
+- `[exe]` **Two enemies at one distance have no order of their own.** They tie
+  when their squared flat distances in whole units are equal (0x44A500), and
+  the sort is the C runtime's `qsort` (0x44A87B, 0x4AEBE0), which does not keep
+  the pig list's order between them. With only those two the later in the pig
+  list comes first; with more, it depends on every other enemy's place and
+  distance, and the same battle from the same places always gives the same
+  one (`ai/qsort.md` § The order of a tie, `ai/enemy-sort.py`).
+  `lib/game/qsort.ts`, the sort the plan list shares
+  ([computer-plan.md](computer-plan.md)); spec `unit/targetPick.spec.ts`.
 
 ## The pick
 

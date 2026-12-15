@@ -21,7 +21,7 @@ import {
 } from '../src/lib/game/shockwave'
 import { SACRIFICE_BLAST } from '../src/lib/game/suicide'
 import { SUICIDE_EFFECT_ID } from '../src/lib/game/blast'
-import { BLAST_CORE, blastReach, lobOf } from '../src/lib/game/grenade'
+import { blastReach, blastRim, lobOf } from '../src/lib/game/grenade'
 import { amountOf, give, UNLIMITED } from '../src/lib/game/inventory'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { SKILL } from '../src/lib/game/skills'
@@ -139,8 +139,8 @@ test('the user is neither hurt nor thrown by its own burst', { tag: '@nodata' },
 test('everything in reach is thrown with it, and it is the suicide burst', { tag: '@nodata' }, () => {
   const [ace, near, far] = squad([
     { x: 1000, z: 0 },
-    // The rim is the core's 512 past the reach (lib/game/grenade.ts, `blastShare`).
-    { x: BLAST_CORE + blastReach(SHOCKWAVE_BLAST) + 500, z: 0 }
+    // Past where the blast catches anybody (lib/game/grenade.ts, `blastRim`).
+    { x: blastRim(blastReach(SHOCKWAVE_BLAST)) + 500, z: 0 }
   ])
   const world = field([ace, near, far])
   const nearBefore = near.health
