@@ -71,9 +71,15 @@ const rig = (grunt: { x: number; z: number }) => {
   const step = (): void => {
     expect(engine.update(STEP_SECONDS)).toBe(1)
   }
-  // Out of the pocket first: the press does nothing while 52 is being drawn.
+  // Out of the pocket first: the gate loses a press made while 52 is being
+  // drawn (exe: weapons/fire/may-act.md, 0x467A92..0x467AA2), so the draw is
+  // waited out by the gate's own answer. Every clip here is 74 frames long, and
+  // twice that is a draw that never ends.
   medic.holding = SKILL.HEALING_HANDS
-  for (let drawn = 0; drawn < 80; drawn++) step()
+  for (let last = (2 * 74 * FRAME_SECONDS) / STEP_SECONDS; !engine.battle.view().mayAct; last--) {
+    if (last <= 0) throw new Error('the pig never may act with 52 in hand')
+    step()
+  }
   heard.length = 0
 
   /** Press FIRE on one engine step, and then run up to `frame` exe frames
