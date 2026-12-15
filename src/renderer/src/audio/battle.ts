@@ -427,7 +427,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   healed: { sound: 'P_SIGH', volume: 100, pitch: 100 },
   /**
-   * The HEALING HANDS going on, and a press that had nothing to lay on.
+   * The HEALING HANDS going on, and the hands landing on nothing to heal.
    *
    * The FIRST is decoded, mix and all: the skill-52 arm plays index **0x43
    * at 100/100** right at the charge's own decrement (0x47be0f) — index 67

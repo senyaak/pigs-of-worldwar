@@ -78,8 +78,8 @@ export interface Sacrifice {
   running(): boolean
   /** Count the clip down, and blow up at the end of it. */
   update(delta: number): void
-  /** A new turn, or a warp. A gesture cut short still goes off: the charge was
-   * spent at the press, the same rule the heal's `reset` follows. */
+  /** A new turn, or a warp. A gesture cut short still goes off: the press was
+   * answered, the same rule the heal's `reset` follows. */
   reset(): void
 }
 

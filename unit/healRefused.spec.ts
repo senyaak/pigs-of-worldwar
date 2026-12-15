@@ -1,5 +1,6 @@
-// A HEAL THAT FINDS NOTHING TO HEAL, end to end: the engine's healing hands on a bus, the
-// battle's audio and the briefing bar listening to it. Pure, no Electron.
+// A HEAL THAT FINDS NOTHING TO HEAL, end to end: the engine's healing hands on
+// a bus, the battle's audio and the briefing bar listening to it. Pure, no
+// Electron.
 //
 // Both failure exits of the skill-52 arm reach the piece it shares with PICK
 // POCKET past the pickpocket's bar call: it plays sound 0x4F, P_OWW, at the

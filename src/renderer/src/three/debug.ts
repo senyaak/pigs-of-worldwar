@@ -621,7 +621,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * `gap.x`/`gap.z` against 170, `gap.y` against 360, `degrees` against
        * 67.5. Whichever is over is the reason nothing was hit. */
       strike: () => parts.strike(),
-      /** Who the healing hands measured on their last press, who they took
+      /** Who the healing hands measured when they last landed, who they took
        * and what went back on — `distance` against 1024, `degrees` against
        * 45, `amount` 0 for a body already at its ceiling. */
       heal: () => parts.heal(),

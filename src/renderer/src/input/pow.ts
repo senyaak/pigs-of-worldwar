@@ -92,7 +92,7 @@ export interface DebugHooks {
   /** What the last hand-to-hand strike measured — the blade's three points
    * and how near every other pig came, per axis (three/swing.ts). */
   strike(): unknown
-  /** What the healing hands measured on their last press — who stood where
+  /** What the healing hands measured when they last landed — who stood where
    * against the cone, who was taken and what went back on
    * (lib/game/healing.ts). */
   heal(): unknown

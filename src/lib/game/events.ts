@@ -409,8 +409,9 @@ export type BattleEvent =
    * `weapons/fire/throw-sounds.md`; lib/game/pressVoice.ts). `at` is the pig. */
   | { kind: 'sniffed'; pig: PigId; at: Point }
   /**
-   * …and a press with nothing to lay on: no body in the cone at all, or the
-   * nearest one at its ceiling with no status on it (lib/game/healing.ts).
+   * …and the HEALING HANDS landing on nothing to heal: no body in the cone at
+   * all, or the nearest one at its ceiling with no status on it. Found at clip
+   * 78's event 65 like `healBegan`, never at the press (lib/game/healing.ts).
    *
    * The pig only says "oww": both of the skill-52 arm's failure exits play
    * sound 0x4F, P_OWW, at the healer — nobody chosen 0x47C6D2, the one

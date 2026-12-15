@@ -41,8 +41,8 @@ test.describe('ORDERLY — class 11, medic step 0', () => {
     expect(routes(ORDERLY)).toEqual({
       '2 knife': 'melee',
       '7 rifle': 'gun',
-      // Its own door: the exe's arm reads the pig list and puts the points
-      // back on the spot (lib/game/healing.ts).
+      // Its own door: no gauge and no flight, and the exe's arm reads the pig
+      // list when the hands land (lib/game/healing.ts).
       '52 healhand': 'heal',
       '19 grenade': 'gauge'
     })

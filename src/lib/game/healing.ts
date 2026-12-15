@@ -10,7 +10,7 @@
 // One file for both halves where the melee needed two (melee.ts/strikes.ts):
 // the rules are three constants and the act is a dozen lines.
 //
-// A body with no deficit is refused only when it is CLEAN: the deficit test
+// A body with no deficit is passed over only when it is CLEAN: the deficit test
 // (0x47bd53) is followed by a status test (0x47bd57) that sends a body with
 // any bit of `[pig+0x3A4]` up to the heal path all the same (0x47bd70) — so
 // a poisoned, frozen or mad friend at full health is healed for nothing, the
