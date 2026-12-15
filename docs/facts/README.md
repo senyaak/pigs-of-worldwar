@@ -58,7 +58,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [films.md](films.md) — the eleven Bink files: nine films and two one-byte placeholders, seven opening on black, the audio exactly each film's length; the decoder from the public description with binkw32.dll's own tables, FFmpeg's output to the bit; the player, how a film is left, and the films after a won mission
 - [frontend-particles.md](frontend-particles.md) — the frontend's one particle list, its art, the steam clouds on the menus and the squad, the machinery's sparks, the sparkles and the coin's trail
 - [generated-level.md](generated-level.md) — a GEN map made from a level code as the exe's generator makes it: the heights, the flood, the bands, the interior, the large sites, the tiles and mines, the objects, the pigs' drop, the crates
-- [heal.md](heal.md) — the first-aid kit heals and cures its user, a refused heal only says "oww", the medicine ball's ring
+- [heal.md](heal.md) — the first-aid kit heals and cures its user, the healing hands with nobody to heal act it out and only say "oww", the medicine ball's ring
 - [hud.md](hud.md) — the name plates' font, the dashboard's own numbers, the gauge and icons
 - [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the joystick's stick
 - [knock-and-throw.md](knock-and-throw.md) — a flight bowls a pig over, a bullet's knock, damage throws
@@ -68,7 +68,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names
 - [moment-sounds.md](moment-sounds.md) — a skill chosen clicks twice on the right, a weapon drawn sounds S_UNHOLS, a promotion point whoops, a break is silent but for the outhouse, a bouncing grenade clicks, a parachute is heard only at the ground
 - [movement.md](movement.md) — contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
-- [music.md](music.md) — the CD plays one track a cue at its level; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
+- [music.md](music.md) — the CD plays one track a cue at its level; Track31 at 80 for a won battle, silence for any other end; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints
 - [newspaper.md](newspaper.md) — the page a campaign win prints: the own front page opaque, the story and photo keyed on their own corner, no tint
 - [objectives.md](objectives.md) — a finished object's command: opcodes 1 and 13 make a supply or medical crate at its tile, and the sergeant says so
@@ -89,7 +89,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [sprites.md](sprites.md) — a sprite TIM is drawn whole, its alignment padding included
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte
 - [time.md](time.md) — the battle's step: 40 ms, 25 a second, one clock
-- [turns.md](turns.md) — the second pig opens, a kept turn counts no uses, the skip-turn ladder hands a passing computer pig crates, two sides fielded, who drops in and from how high, the off-field computer pigs who arrive later, one FIRE cuts every canopy on every side
+- [turns.md](turns.md) — the second pig opens, a kept turn counts no uses, the skip-turn ladder hands a passing computer pig crates, two sides fielded, who drops in and from how high, the off-field computer pigs who arrive later, one FIRE cuts every canopy on every side, a battle ends only at a handover, with nobody left too
 - [tutorial.md](tutorial.md) — clip 22's building is no building in particular
 - [vehicles.md](vehicles.md) — a tank drives 32 a frame and a carrier 64, half on water, a hull's one box, turned and leaned with it, a contact takes the frame back, the ground never stops it, a tank's magazine (47 once and 48, or 48 and 49 once), a carrier's EJECT puts its last passenger out
 - [wall-art.md](wall-art.md) — a wall piece's corner stones, which the original never draws, and a model's faces, drawn from one side only, their texture sampled bilinearly and cut at alpha 8, blended, drawn before the water and the effects in front of them

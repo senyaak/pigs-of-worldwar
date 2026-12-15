@@ -40,6 +40,7 @@
 // is the same rule the sample bank keeps.
 
 import { createCdPlayer, trackFile } from './cdPlayer'
+import type { CdLevel } from './cdPlayer'
 import type { BattleEvent } from '../../../lib/game/events'
 import { skinOf } from '../../../lib/game/nations'
 
@@ -50,7 +51,7 @@ export const MUSIC_CLIPS = 30
 /** How many clips a side's set holds, and how far its counter counts. */
 export const SET_SIZE = 4
 /**
- * The volume the exe pushes at every level music site (`push 0x46`), on the
+ * The volume the exe pushes at every sting's site (`push 0x46`), on the
  * same 0..100 scale its speech calls use — so the track sits well under the
  * effects rather than level with them.
  */
@@ -106,6 +107,9 @@ export const eventClip = (roll: number): number =>
  * caller anywhere in the image.
  */
 export const END_CLIP = 28
+/** …and how loud: `push 0x50` at 0x48FB04, where every sting pushes
+ * `MUSIC_VOLUME`. */
+export const END_VOLUME = 0x50
 
 export interface Music {
   /**
@@ -117,8 +121,9 @@ export interface Music {
    * opens on the first of its set.
    */
   turn(side: number, skin?: number): void
-  /** Play one clip and stop at its end — the console's door. */
-  play(clip: number): void
+  /** Play one clip and stop at its end, at `level` (0..100) — the stings'
+   * unless it says another. */
+  play(clip: number, level?: CdLevel): void
   /** Cut the track. */
   stop(): void
   /** Which clip is sounding, or null. */
@@ -139,11 +144,11 @@ export function createMusic(): Music {
   // the counter on regardless, exactly as a played one would. And NOTHING
   // follows a finished one: the exe does not chase it with the next, the turn
   // is what asks for music, and the rest of a turn is quiet.
-  const play = (clip: number): void => {
+  const play = (clip: number, level: CdLevel = MUSIC_VOLUME): void => {
     if (disposed) return
     const wanted = Math.max(0, Math.min(MUSIC_CLIPS - 1, Math.trunc(clip)))
     heard.push(wanted)
-    cd.play(wanted + 3, MUSIC_VOLUME)
+    cd.play(wanted + 3, level)
   }
 
   return {

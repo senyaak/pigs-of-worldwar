@@ -8,7 +8,8 @@
 // (lib/game/gas.ts), the run every frame (lib/game/madRun.ts), the post-blow
 // wait that holds on it (lib/game/battle/waits.ts) — on a real map. What it
 // looks like is e2e/002/madness-paint.spec.ts, its clouds
-// e2e/002/gas-cloud.spec.ts.
+// e2e/002/gas-cloud.spec.ts, its puffs on the canvas e2e/002/madness-puffs.spec.ts;
+// here the puffs are held to the real skeleton's head and hip.
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'
@@ -26,6 +27,8 @@ import { bodyExtent } from '../../src/lib/game/body'
 import type { Game } from '../../src/lib/game/game'
 import { MAD_FRAMES } from '../../src/lib/game/madness'
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
+import { PuffId } from '../../src/lib/game/colouredPuffs'
+import type { Point } from '../../src/lib/game/pose'
 
 const MAP = 'TRENCH'
 const FRAME = 1 / 15
@@ -36,6 +39,13 @@ interface Built {
   engine: Engine
   game: Game
   heard: BattleEvent[]
+  /** Every coloured puff, with where its pig stood when it went. */
+  puffed: Puffed[]
+}
+
+interface Puffed {
+  event: Extract<BattleEvent, { kind: 'puffed' }>
+  from: Point
 }
 
 const build = async (): Promise<Built> => {
@@ -57,6 +67,13 @@ const build = async (): Promise<Built> => {
   const heard: BattleEvent[] = []
   const bus = createBus()
   bus.on((event) => heard.push(event))
+  const puffed: Puffed[] = []
+  bus.on((event) => {
+    if (event.kind !== 'puffed') return
+    const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === event.pig)
+    if (pig === undefined) throw new Error(`puffed pig ${event.pig} is not on the map`)
+    puffed.push({ event, from: { ...pig.position } })
+  })
   // A hotseat: nobody's brain moves anybody, so whatever moves is the madness.
   const engine = createEngine({
     world: {
@@ -75,7 +92,7 @@ const build = async (): Promise<Built> => {
     bus
   })
   while (engine.dropIn.running()) engine.update(FRAME)
-  return { engine, game, heard }
+  return { engine, game, heard, puffed }
 }
 
 test.beforeEach(() => {
@@ -136,3 +153,79 @@ test('R4: a madness canister at the thrower\'s feet sets it running, and no turn
   // …and only after it did the turn hand over.
   expect(handedAt, 'the turn handed over').toBeGreaterThanOrEqual(stoppedAt)
 })
+
+/** Facing the map's +x, the exe's h = 0, and its +z, h = 0x400. */
+const FACINGS = [
+  { name: 'along x', heading: Math.PI / 2, along: 'x', aside: 'z' },
+  { name: 'along z', heading: 0, along: 'z', aside: 'x' }
+] as const
+
+for (const { name, heading, along, aside } of FACINGS) {
+  test(`#682 R1 R2 R3 R4: a mad pig facing ${name} steams, snorts and farts off its own head and rump`, async () => {
+    test.setTimeout(120_000)
+    const { engine, game, puffed } = await build()
+    for (let f = 0; f < 5 / FRAME && game.starting; f++) {
+      engine.battle.beginTurn()
+      engine.update(FRAME)
+    }
+    const pig = game.currentPig
+    /** The sorts of puff it lets go over so many steps from this facing. */
+    const puffsOver = (steps: number): Puffed[] => {
+      engine.battle.warp(pig.position.x, pig.position.z, heading)
+      puffed.length = 0
+      for (let i = 0; i < steps; i++) engine.update(FRAME_SECONDS)
+      return puffed.filter((one) => one.event.pig === pig.id)
+    }
+    const of = (all: Puffed[], puff: PuffId): Puffed[] => all.filter((one) => one.event.puff === puff)
+    const off = (one: Puffed): Point => ({
+      x: one.event.at.x - one.from.x,
+      y: one.from.y - one.event.at.y,
+      z: one.event.at.z - one.from.z
+    })
+
+    // Caught, the canister still flying: it twitches where it stands.
+    engine.madness.afflict(pig)
+    // The first step's steam comes off whatever the idle clip has the head at, a
+    // glance over the shoulder included; the twitch has put its own clip on by the
+    // next.
+    puffsOver(1)
+    const ears = of(puffsOver(3), PuffId.EarSteam)
+    // exe: effects/coloured-puffs.md § When the madness makes them, 0x46D466 — both
+    // ears, every step.
+    expect(ears).toHaveLength(6)
+    for (const ear of ears) {
+      const { event } = ear
+      // exe: § The point and the direction — off the head, on its own side.
+      expect(off(ear).y, 'over the hooves by most of a pig').toBeGreaterThan(150)
+      expect(Math.abs(off(ear)[aside]), 'out to the side').toBeGreaterThan(15)
+      // exe: § The drift is mirrored, 0x47552B..0x475535 — past the OTHER ear
+      // facing along x, outward on its own side facing along z.
+      const outward = Math.sign(off(ear)[aside]) === Math.sign(event.drift[aside])
+      expect(outward, `outward, ${name}`).toBe(along === 'z')
+      expect(Math.abs(event.drift[aside])).toBeGreaterThanOrEqual(9)
+    }
+    // …one ear on each side.
+    expect(new Set(ears.slice(0, 2).map((one) => Math.sign(off(one)[aside]))).size).toBe(2)
+
+    // Let loose, it runs; each time it is turned back to its facing, and the first
+    // of each puff that comes while it still faces that way is the one looked at.
+    let snort: Puffed | undefined
+    let fart: Puffed | undefined
+    for (let turn = 0; turn < 60 && (snort === undefined || fart === undefined); turn++) {
+      engine.madness.afflict(pig)
+      engine.madness.release([pig])
+      const all = puffsOver(3)
+      snort ??= of(all, PuffId.Snort)[0]
+      fart ??= of(all, PuffId.Fart)[0]
+    }
+    if (snort === undefined || fart === undefined) throw new Error('180 frames with no snort or no fart')
+    // exe: 0x46D3F0, 0x46D415 — in front of the head and straight ahead.
+    expect(off(snort)[along]).toBeGreaterThan(75)
+    expect(snort.event.drift[along]).toBeGreaterThanOrEqual(9)
+    // exe: 0x475682 — behind the hip. 0x47552B..0x475535 — back facing along x,
+    // and forward, through the pig, along z.
+    expect(off(fart)[along]).toBeLessThan(0)
+    if (along === 'x') expect(fart.event.drift.x).toBeLessThanOrEqual(-9)
+    else expect(fart.event.drift.z).toBeGreaterThanOrEqual(9)
+  })
+}

@@ -13,17 +13,18 @@
 // speaks into the beat after it. That timing is the original's and it is worth
 // keeping: it is what gives the blow room to play out.
 //
-// That function is **0x4966A0**, and it returns 0 (carry on), 1 (a score limit
-// reached — not modelled), 2 (over, and not won) or 3 (won). Its two halves:
+// That function is **0x4966A0**, and it returns 0 (carry on) or one of the three
+// `EndCode`s below. Its two halves:
 //
 //  - **a TRAINING level** (`[game+0x329]`) walks the whole object list at
 //    `[0x537FBC]` for a breakable — body type 0x135A — whose `[obj+0x84]` is
 //    `0x43..0x47` or `0x4B`, and the win is finding none. There is no other way
 //    for one to end, and NO WAY TO LOSE: the training ground floors a pig at one
 //    point (lib/game/health.ts), so the only answer it can give is 0 or 3;
-//  - **anything else** counts sides: `[+0x348] == 1` with `[+0x34C]` empty is the
-//    win, both empty is 2, and one side left holding the field with the other at
-//    one is 2 as well.
+//  - **anything else** counts the human sides still in (`[+0x348]`) and the
+//    computer's (`[+0x34C]`): one human side alone is the win, one computer side
+//    alone is 2, and nobody left is 2 in a game of one player and 1 in a game
+//    of more (`turns/game-over-counters.md`).
 //
 // `[obj+0x84]` is the object name table's index **minus 0x1C** — the same
 // subtraction the breakable health table takes (`lea eax,[edi-1Ch]` at 0x48D070,
@@ -33,6 +34,7 @@
 // handed.
 
 import type { MapObject } from '../formats/pog'
+import type { Game } from './game'
 
 /**
  * The models whose loss ENDS a training mission — kinds 0x43..0x47 and 0x4B of
@@ -87,6 +89,40 @@ export function outcomeOf(
   if (training) return targetsLeft > 0 ? 'playing' : 'won'
   if (!ownStanding) return 'lost'
   return othersStanding === 0 ? 'won' : 'playing'
+}
+
+/**
+ * How the game ended — what 0x4966A0 answers when it is not 0, and what
+ * `Game::NextTurn` forks on (0x48FC90): the win's music against silence
+ * (audio/battleSound.ts).
+ */
+export enum EndCode {
+  /** Nobody is left in a game of more players than one. The score game's limit
+   * reached answers the same (senyaak/pigs-of-worldwar#542). */
+  Emptied = 1,
+  /** The player's side is down in a game of one player. */
+  Lost = 2,
+  /** One human side is left and no computer's: in a game of one player, ours. */
+  Won = 3
+}
+
+/**
+ * The code of a game `outcomeOf` has called over, `[exe]`
+ * `turns/game-over-counters.md` (0x496733..0x496788).
+ *
+ * It is not `outcome` under another name: that is side 0's own verdict, and in
+ * a game of several players the win is whichever side's is left alone, the
+ * second as much as the first. Every side of such a game is a player's, since
+ * MULTI-PLAYER fields no CPU slot yet (ui/multiPlayer.ts;
+ * senyaak/pigs-of-worldwar#693), though the machine drives the second.
+ */
+export function endCodeOf(
+  outcome: Exclude<Outcome, 'playing'>,
+  players: Game['playerCount'],
+  sidesUp: readonly boolean[]
+): EndCode {
+  if (players === 1) return outcome === 'won' ? EndCode.Won : EndCode.Lost
+  return sidesUp.includes(true) ? EndCode.Won : EndCode.Emptied
 }
 
 /**

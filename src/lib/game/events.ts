@@ -19,7 +19,9 @@ import type { Thought } from './ai'
 import type { Outcome, Refusal } from './actuator'
 import type { HitBy } from './face/hit'
 import type { GasCloud } from './gasCloud'
+import type { PuffId } from './colouredPuffs'
 import type { DeathKind } from './corpses'
+import type { EndCode } from './endOfGame'
 import type { Target } from './targets'
 import type { MotorAxis } from './gunMotor'
 import type { Building } from './indoors'
@@ -298,8 +300,13 @@ export type BattleEvent =
    * (0x46D371..0x46D3AD). The pick and the slot are the sound's. */
   | { kind: 'madShriek'; pig: PigId }
   /** …and a running one's fart, one frame in sixteen (0x46D486): `P_FART1..3`
-   * at 50..65, pitch 100..115 (0x46D4A5..0x46D533), with a hop after it. */
+   * at 50..65, pitch 100..115 (0x46D4A5..0x46D533), with a hop after it. `at`
+   * is the rump, or a hidden pig's middle (lib/game/fart.ts). */
   | { kind: 'madFart'; pig: PigId; at: Point }
+  /** A pig let a coloured puff go here, drifting `drift` a frame: a mad one's
+   * ear steam or snort (0x46D466, 0x46D440; lib/game/madPuffs.ts) or a fart
+   * (0x4754F0(4, 0, 6); lib/game/fart.ts). */
+  | { kind: 'puffed'; pig: PigId; puff: PuffId; at: Point; drift: Point }
   /**
    * MODE 3, "CAN'T SELECT ANY PIGS THIS TURN": the handover reached a frozen
    * pig, or a poisoned one on ten points or fewer, and its side loses the
@@ -320,8 +327,8 @@ export type BattleEvent =
    * reach that far...") or a victim with nothing left (`nothing`). P_OWW,
    * the exe's own two exits. */
   | { kind: 'stealFailed'; pig: PigId; at: Point; reason: 'reach' | 'nothing' }
-  /** Key-frame event 43, where the exe rolls a coin and FARTS (0x474432:
-   * P_FART1-3 half the time, anim/audio-events.md): the DISGUISE gesture's
+  /** A FART off key-frame event 43, whose coin has come up (0x474432:
+   * P_FART1-3 half the time, anim/audio-events.md; lib/game/fart.ts): the DISGUISE gesture's
    * clip 81 at phase 2310 (lib/game/hide.ts), and the doorway's clip 7 at
    * phase 1800 (lib/game/doorRows.ts). Clip 81's other keyframe, event 25 at
    * phase 1078, is the winded pant, silent for a fresh pig (`panted`,
@@ -408,8 +415,9 @@ export type BattleEvent =
    * `weapons/fire/throw-sounds.md`; lib/game/pressVoice.ts). `at` is the pig. */
   | { kind: 'sniffed'; pig: PigId; at: Point }
   /**
-   * …and a press with nothing to lay on: no body in the cone at all, or the
-   * nearest one at its ceiling with no status on it (lib/game/healing.ts).
+   * …and the HEALING HANDS landing on nothing to heal: no body in the cone at
+   * all, or the nearest one at its ceiling with no status on it. Found at clip
+   * 78's event 65 like `healBegan`, never at the press (lib/game/healing.ts).
    *
    * The pig only says "oww": both of the skill-52 arm's failure exits play
    * sound 0x4F, P_OWW, at the healer — nobody chosen 0x47C6D2, the one
@@ -563,9 +571,11 @@ export type BattleEvent =
   /**
    * THE MISSION IS OVER — asked at the handover and nowhere else, which is where
    * the exe asks it (lib/game/endOfGame.ts). `turns` is how many were played, and
-   * the training ground's sergeant picks his closing line by it.
+   * the training ground's sergeant picks his closing line by it. `won` is side
+   * 0's own verdict; `end` is the exe's code, whose win is any player's left
+   * alone, and what the music goes by (audio/battleSound.ts).
    */
-  | { kind: 'missionOver'; won: boolean; turns: number }
+  | { kind: 'missionOver'; won: boolean; end: EndCode; turns: number }
   /** …and the beat that showed it has run out: put the battle away. */
   | { kind: 'missionEnded' }
   /**

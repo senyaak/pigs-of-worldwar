@@ -30,6 +30,7 @@ import type { EndOfGame } from './endOfGame'
 import type { LocomotionState } from './locomotion'
 import type { BirthPose } from './projectilePose'
 import type { Effect } from './effects'
+import type { HurtPuff } from './hurtPuff'
 import type { FloatingDamage } from './damage'
 import type { ProjectileMark } from './projectileMark'
 import type { JetpackState } from './jetpack'
@@ -287,6 +288,8 @@ export interface BattleSnapshot {
   /** The rings, smoke and clouds a blow threw (lib/game/effects.ts) — already
    * plain numbers, so they travel as they are. */
   effects: Effect[]
+  /** The coloured puffs the pigs let go (lib/game/colouredPuffs.ts), as plain. */
+  puffs: HurtPuff[]
   /** The damage floating off whatever was hit. */
   numbers: FloatingDamage[]
   /** The "!" over a laid mine and the countdown over a burning fuse

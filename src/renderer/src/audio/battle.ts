@@ -404,8 +404,8 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * P_FART1-3, volume `0x32 + (rand & 0xF)`, 50..65, pitch `0x64 + (rand &
    * 0xF)`, 100..115, silent half the time (0x474432, anim/audio-events.md).
    * The doorway's clip 7 carries the same event at phase 1800
-   * (lib/game/doorRows.ts). The flip lives in battleAudio and the rolls on
-   * the cue, because sound is presentation.
+   * (lib/game/doorRows.ts). The flip is the engine's (lib/game/fart.ts), the
+   * rolls the cue's, because sound is presentation.
    */
   fart1: { sound: 'P_FART1', volume: 65, pitch: 100, jitter: 15, duck: 15 },
   fart2: { sound: 'P_FART2', volume: 65, pitch: 100, jitter: 15, duck: 15 },
@@ -427,7 +427,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   healed: { sound: 'P_SIGH', volume: 100, pitch: 100 },
   /**
-   * The HEALING HANDS going on, and a press that had nothing to lay on.
+   * The HEALING HANDS going on, and the hands landing on nothing to heal.
    *
    * The FIRST is decoded, mix and all: the skill-52 arm plays index **0x43
    * at 100/100** right at the charge's own decrement (0x47be0f) — index 67
