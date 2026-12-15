@@ -16,7 +16,7 @@ import path from 'node:path'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, hold, warp } from '../controller'
+import { beginTurn, hold, warp, weaponOut } from '../controller'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { fromExeY } from '../../src/lib/game/terrain'
@@ -109,6 +109,7 @@ test('dropped in the drink it SINKS, 800 in 25 frames, and never goes off', asyn
       })
     )
     .toBe(GRENADE)
+    await weaponOut(page)
 
   // Over the rim and into the water — the measured hold, and not a tap: a tap
   // drops it at the pig's own feet, which is now dry ground and a blast.

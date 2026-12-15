@@ -44,7 +44,8 @@ import {
   skipTurn,
   swapMap,
   tap,
-  warp
+  warp,
+  weaponOut
 } from '../controller'
 import { openBattle } from '../load'
 
@@ -395,6 +396,7 @@ test('R1 a thrown grenade is heard as the pig: its line, a grunt, its steps — 
   await expect.poll(() => bankArrived(page)).toBe(true)
   expect(await page.evaluate(() => window.pow!.give!(19))).toBe(true)
   await expect.poll(() => page.evaluate(() => window.pow!.debug!.holding())).toBe(19)
+  await weaponOut(page)
 
   const before = (await heard()).length
   const lines = await barks()

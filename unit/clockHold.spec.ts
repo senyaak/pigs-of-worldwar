@@ -39,6 +39,7 @@ import { SKILL } from '../src/lib/game/skills'
 import { PLANTED_SECONDS } from '../src/lib/game/spend'
 import type { Strikes } from '../src/lib/game/strikes'
 import { terrain } from './fixture'
+import { quietGate } from './quietGate'
 
 /** The COMMANDO, whose kit carries the jetpack (lib/game/kits.ts). */
 const COMMANDO = 4
@@ -131,6 +132,7 @@ const scene = (skill: number, pigClass = COMMANDO, other = false): Scene => {
   const attack = createAttack(parts)
   const quiet = { running: () => false }
   const core = {
+    ...quietGate(),
     game,
     query,
     bus,
@@ -151,11 +153,8 @@ const scene = (skill: number, pigClass = COMMANDO, other = false): Scene => {
     shots: { busy: () => false, bursting: () => false },
     // The pack is on the back until a let-go pilot lands (lib/game/jetpack.ts
     // `worn`); nobody lets go here.
-    jetpack: { bailable: () => false, live: () => up, worn: () => true },
+    jetpack: { bailable: () => false, live: () => up, worn: () => true, holds: () => up },
     guided: { live: () => false },
-    // Dry ground: nobody is in the water, so `Pig::MayAct`'s water test
-    // refuses nothing (lib/game/battle/firing.ts).
-    drowning: { soaked: () => 0 },
     skipLadder: { used: () => {} },
     scenery: { obstacles: NO_OBSTACLES },
     walkHome: { struck: () => {}, hurt: () => {} },

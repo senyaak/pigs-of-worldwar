@@ -16,7 +16,7 @@ import { GAME_DIR } from '../launch'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { beginTurn, press, release, warp } from '../controller'
+import { beginTurn, press, release, warp, weaponOut } from '../controller'
 import { parsePog } from '../../src/lib/formats/pog'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { GAUGE_SECONDS } from '../../src/lib/game/gauge'
@@ -86,6 +86,7 @@ const armed = async (page: Page, backBy: number): Promise<void> => {
   await beginTurn(page)
   expect(await give(page, GRENADE)).toBe(true)
   await expect.poll(async () => (await look(page)).holding).toBe(GRENADE)
+  await weaponOut(page)
 }
 
 test('the gauge fills while F is held and the throw comes on the release', async ({ app }) => {

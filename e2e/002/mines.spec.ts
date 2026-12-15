@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { GAME_DIR } from '../launch'
-import { debugState, hold, hud, warp } from '../controller'
+import { debugState, hold, hud, warp, weaponOut } from '../controller'
 import { parsePmg, TILE_MINE, TILE_STEP } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import {
@@ -535,7 +535,7 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   expect(before.seconds, 'CAMP gives 99 seconds').toBeGreaterThan(50)
 
   expect(await give(page, TNT)).toBe(true)
-  await page.waitForTimeout(800) // the getting-it-out clip
+  await weaponOut(page)
   const quiet = (await sounds(page)).length
 
   // One press. There is no gauge to hold and no aim view to enter — the record's

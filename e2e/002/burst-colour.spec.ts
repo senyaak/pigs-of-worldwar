@@ -16,7 +16,7 @@ import { existsSync } from 'node:fs'
 
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { beginTurn, holding, swapMap, tap, warp } from '../controller'
+import { beginTurn, holding, swapMap, tap, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { cloudChannel } from '../../src/lib/game/cloud'
 import { hitEffectOf } from '../../src/lib/game/effects'
@@ -156,6 +156,7 @@ test("#411 R1: a cattle prod's burst is drawn in row 9's colour, not the one gre
   const [dummy] = DUMMIES_AT
   await warp(page, dummy.x, dummy.z - ARMS_LENGTH, 0)
   await beginTurn(page)
+  await weaponOut(page)
   await watchThePuffs(page, colour)
   await tap(page, 'fire')
   const frame = await puffFrame(page)

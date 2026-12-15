@@ -15,6 +15,7 @@ import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
 import { turnGun } from './gun'
 import { driveHull } from './hull'
+import { pigMayAct } from './mayAct'
 import { committed } from './waits'
 import { walkGrantFor } from '../walkGrant'
 
@@ -80,16 +81,18 @@ export const drivePig = (
   // The SIGHTS are a different control set, not a locked one. The one thing
   // the aim view does take away is the JUMP: the exe routes input through its
   // own branch while the aim bit is down (0x4928dc).
-  if (sights.scoped(state.holding)) state.jumpRequested = false
+  const mayAct = pigMayAct(core)
+  const scoped = sights.scoped(state.holding, mayAct)
+  if (scoped) state.jumpRequested = false
 
   // Down the sights the turn drives the SCOPE, and the tremor's other axis
   // turns the pig — both come back out of the sights as one number, so the
   // camera, the model and the shot read it off the heading and cannot
   // disagree (lib/game/sights.ts).
-  const scoping = sights.scoped(state.holding) && attack.firing() === null
+  const scoping = scoped && attack.firing() === null
   const swung = sights.turnStep({
     holding: state.holding,
-    committed: committed(core),
+    mayAct,
     firing: attack.firing() !== null,
     turning,
     barrel,

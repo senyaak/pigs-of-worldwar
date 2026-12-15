@@ -165,7 +165,7 @@ function fireFrom({ indoors, gun }: Scene, pig: Pig): void {
   })
   attack.press()
   attack.hold(true)
-  expect(attack.begin(pig, SHELL)).toBe('used')
+  expect(attack.begin(pig, SHELL)).toBe('charging')
   for (let i = 0; i < 1200 && thrown === 0; i++) attack.update(1 / 60, pig, SHELL)
   expect(thrown).toBe(1)
 }

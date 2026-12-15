@@ -40,7 +40,7 @@ import { fallenCount } from '../../../lib/game/roster'
 import { RowFace, debriefRows } from './debriefRows'
 import type { SaveGame } from '../../../lib/game/save'
 import type { Pig } from '../../../lib/game/roster'
-import { survivalBonus } from '../../../lib/game/save'
+import { specialsWon, survivalBonus } from '../../../lib/game/save'
 import { bonusPoints, fieldedAt } from '../../../lib/game/missions'
 import { careerOf, stepOf } from '../../../lib/game/ranks'
 import { reportFailure } from '../failures/report'
@@ -156,8 +156,9 @@ export interface DebriefScreen {
   leave(): void
   enter(): void
   /** The mission's outcome and the save AS THE MISSION FOUND IT — position
-   * still on the played mission, the squad carrying its `fell` marks. */
-  show(won: boolean, save: SaveGame, earned: number): void
+   * still on the played mission, the squad carrying its `fell` marks — and
+   * the PROPOINTs picked up, by the record each is named by. */
+  show(won: boolean, save: SaveGame, points: readonly number[]): void
   /** Draw the page now with the tokens at `angle`, or with none, and with the
    * five rows or without — a spec's way to read the tokens or the rows off
    * the canvas against the page without them. */
@@ -197,7 +198,8 @@ export function initDebrief(handlers: {
 
   let won = false
   let save: SaveGame | null = null
-  /** Promotion points actually picked up on the field this mission. */
+  /** The special bonus medals a win is paid: the ones picked up, and BAY's
+   * free one (`specialsWon`, lib/game/save.ts). */
   let earned = 0
   let selection = 0
 
@@ -340,10 +342,10 @@ export function initDebrief(handlers: {
       if (!survived) write(context, small, gameText(NONE_TEXT), centre, layout.column.none)
       // SPECIAL BONUS: the level's own tokens, the unearned greyed — and what
       // earns one is a PROMOTION POINT walked into on the field
-      // (lib/game/scenery.ts). `bonusPoints` is the exe's own table and is
-      // DISPLAY ONLY: the award counts what was actually picked up, so a row
-      // is as long as the greater of the two and a point that was taken is
-      // never left off it.
+      // (lib/game/scenery.ts), or BAY's free one. `bonusPoints` is the exe's
+      // own table and is DISPLAY ONLY: the award counts what was actually
+      // earned, so a row is as long as the greater of the two and a point
+      // that was taken is never left off it.
       const available = Math.max(bonusPoints(save.position), earned)
       if (available > 0) {
         write(context, small, gameText(SPECIAL_TEXT), centre, layout.column.special)
@@ -433,7 +435,7 @@ export function initDebrief(handlers: {
     show(outcome, state, points) {
       won = outcome
       save = state
-      earned = points
+      earned = specialsWon(state.position, points).length
     },
     paintAt(angle, withTokens, withRows) {
       draw(angle, withTokens, withRows)

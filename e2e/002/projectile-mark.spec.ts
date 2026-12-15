@@ -15,7 +15,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
-import { beginTurn, holding, press, release, tap, warp } from '../controller'
+import { beginTurn, holding, press, release, tap, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 
 const GRENADE = 19
@@ -166,6 +166,7 @@ test('R1, R4: a laid mine wears a white "!", one size near and far', async ({ ap
   await beginTurn(page)
   expect(await give(page, MINE)).toBe(true)
   await expect.poll(() => holding(page), { message: 'the mine in hand' }).toBe(MINE)
+  await weaponOut(page)
   await tap(page, 'fire')
   // exe: 0x4369C6 — the "!" a second after the mine goes down. The turn ends
   // four seconds after the lay (lib/game/spend.ts) and the mine plants then,
@@ -205,6 +206,7 @@ test('R2: a thrown grenade wears its countdown', async ({ app }) => {
   await beginTurn(page)
   expect(await give(page, GRENADE)).toBe(true)
   await expect.poll(() => holding(page)).toBe(GRENADE)
+  await weaponOut(page)
   await press(page, 'fire')
   try {
     await expect
@@ -252,6 +254,7 @@ test('R4: a pig standing in front of the point covers the mark', async ({ app })
   await beginTurn(page)
   expect(await give(page, TNT)).toBe(true)
   await expect.poll(() => holding(page)).toBe(TNT)
+  await weaponOut(page)
   await tap(page, 'fire')
   // TNT counts 6 down to 1 after its fifty frames of arming (lib/game/grenade.ts).
   await expect

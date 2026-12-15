@@ -16,7 +16,7 @@ import { existsSync } from 'node:fs'
 
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { debugState, holding, press, release, swapMap, warp } from '../controller'
+import { debugState, holding, press, release, swapMap, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { HEAL_EFFECT } from '../../src/lib/game/effects'
 
@@ -186,6 +186,7 @@ test('R1: a medicine ball bursts as a blue-violet ring on the canvas, and no clo
     )
   ).toBe(true)
   await expect.poll(() => holding(page)).toBe(MEDICINE_BALL)
+  await weaponOut(page)
   // A third of the gauge: out of the thrower's reach (e2e/002/grenade-model.spec.ts).
   await press(page, 'fire')
   try {

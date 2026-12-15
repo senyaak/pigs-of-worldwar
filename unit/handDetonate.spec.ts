@@ -190,7 +190,7 @@ function fireAndPress(
   pig.holding = skill
   attack.press()
   attack.hold(true)
-  expect(attack.begin(pig, skill)).toBe('used')
+  expect(attack.begin(pig, skill), 'the press is answered').not.toBe('none')
   let second = 'not pressed'
   let settled = false
   for (; frame < 2400 && !settled; frame++) {

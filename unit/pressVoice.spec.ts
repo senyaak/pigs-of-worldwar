@@ -92,7 +92,7 @@ test('R1 the throw\'s release hands the skill in hand to the press\'s voice', { 
     const pig = pigHolding(skill)
     attack.press()
     attack.hold(true)
-    expect(attack.begin(pig, skill)).toBe('used')
+    expect(attack.begin(pig, skill)).toBe('charging')
     expect(asked, 'the press only starts the gauge').toEqual([])
     attack.hold(false)
     attack.update(FRAME_SECONDS, pig, skill)

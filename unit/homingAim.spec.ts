@@ -351,7 +351,7 @@ test.describe('R2 the presses in the fire ladder', () => {
     // The second press is the gauge's: it fills while held…
     attack.press()
     attack.hold(true)
-    expect(attack.begin(shooter, HOMING)).toBe('used')
+    expect(attack.begin(shooter, HOMING)).toBe('charging')
     expect(attack.charging()).toBe(true)
     for (let k = 0; k < 20; k++) attack.update(FRAME_SECONDS, shooter, HOMING)
     expect(fired).toEqual([])

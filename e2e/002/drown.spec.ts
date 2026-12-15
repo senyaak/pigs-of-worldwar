@@ -20,7 +20,7 @@ import path from 'node:path'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, debugState, hud, press, release, tap, warp } from '../controller'
+import { beginTurn, debugState, hud, press, release, tap, warp, weaponOut } from '../controller'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { TRAINING_FLOOR } from '../../src/lib/game/health'
@@ -39,6 +39,7 @@ type Page = import('@playwright/test').Page
  */
 const endTurn = async (page: Page): Promise<void> => {
   await tap(page, 'endTurn')
+  await weaponOut(page)
   await press(page, 'fire')
   await release(page, 'fire')
 }
@@ -210,9 +211,15 @@ test('standing in the water, the skill menu does not open and FIRE does nothing'
 
   // exe: weapons/fire/may-act.md, 0x467A88 — `Pig::MayAct` refuses the press
   // in the water, SKIP TURN's included (`Pig::Attack`, 0x46963A): the turn
-  // does not end.
-  await endTurn(page)
-  await page.waitForTimeout(1500)
+  // does not end. The skill's draw, clip 17's 12 frames, is over first
+  // (anim/audio-events.md), so it is the water that refuses. Both waits
+  // are short: the water takes a grunt's fifty points in about three seconds
+  // (lib/game/drowning.ts), and a pig out of health ends its turn by itself.
+  await tap(page, 'endTurn')
+  await page.waitForTimeout(600)
+  await press(page, 'fire')
+  await release(page, 'fire')
+  await page.waitForTimeout(600)
   const still = await hud(page)
   expect(still.swimming, 'still in the water').toBe(true)
   expect(still.turn, 'SKIP TURN ended the turn from the water').toBe(turn)
