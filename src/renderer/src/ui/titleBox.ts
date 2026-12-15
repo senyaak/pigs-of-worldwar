@@ -40,7 +40,9 @@ export enum TitledKind {
   /** CAREER PATH. */
   Career = 13,
   /** CONTROLLER SETUP. */
-  Controls = 15
+  Controls = 15,
+  /** MULTI-PLAYER SELECT LEVEL. */
+  LevelSelect = 20
 }
 
 /** A box and an origin in the frontend's own 1024×820, as the exe holds them. */
@@ -75,7 +77,10 @@ const TITLES: Record<TitledKind, TitleSource> = {
   // (0x424E8E..0x424EB1).
   [TitledKind.Career]: { box: { x: 335, y: 580, width: 300 }, stretch: TABLE_STRETCH, origin: { x: 0, y: 0 } },
   // (370, 94) 400; the origin is the poster's x (0x425197..0x4251CF).
-  [TitledKind.Controls]: { box: { x: 370, y: 94, width: 400 }, stretch: TABLE_STRETCH, origin: { x: 0, y: 0 } }
+  [TitledKind.Controls]: { box: { x: 370, y: 94, width: 400 }, stretch: TABLE_STRETCH, origin: { x: 0, y: 0 } },
+  // (201, 65) 600, SELECT TEAM's row; the origin's x is 0, fixed, and its y
+  // the plate's own travel, 0 at rest (0x4252D8).
+  [TitledKind.LevelSelect]: { box: { x: 201, y: 65, width: 600 }, stretch: TABLE_STRETCH, origin: { x: 0, y: 0 } }
 }
 
 /** A title's box on the 640×480 canvas: its words are centred across

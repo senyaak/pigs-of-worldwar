@@ -227,25 +227,12 @@ the player sees there:
 - **The panel shuts itself when that player's turn starts** (0x48FB82).
 - **ABORT ends the battle at that machine as a loss** (mode 17, 0x4922CD).
 
-## A lead nobody has followed: which map is which ARENA
+## Which map is which ARENA
 
-Measured off the shipped `.POG`s, filtered by the player-count byte:
-**exactly 25 maps field three or four sides** — ARCHI ARTGUN BHILL BOOM BUTE
-CMASS CREEPY2 DBOWL DVAL2 FINAL HELL2 HELL3 ICE ICEFLOW ISLAND LAKE LECPROD
-LUNAR1 MAZE MLAKE ONEWAY PLAY1 PLAY2 RIDGE SEPIA1 — and fetext carries
-**exactly 25 arena names** at 720–744. Fifty-three maps field two.
-
-Several pairs are obvious (DBOWL→DEATH BOWL, CMASS→CRATERMASS,
-ONEWAY→ONE WAY SYSTEM, DVAL2→DEATH VALLEY 2, MAZE→HEDGE MAZE), but the
-bijection does not close: FINAL is the campaign's six-sided last level, and
-BRIDGE THE GAP and DEATH VALLEY want BRIDGE and DVAL, which field two. **So it
-is a lead, not a reading, and it is not applied anywhere.** The answer is the
-exe's own map-name array — the same gap `ui/titleCard.ts` has for the
-campaign, where only CAMP is answered.
-
-Until it is read there is no honest **MULTI-PLAYER SELECT LEVEL** (fetext 105):
-a level list would show `DBOWL` in the original's font, and 53 entries want a
-scrolling column this art does not have. Deliberately not built.
+The exe's own level tables pair every arena name with its map and its side
+counts: [facts/menu.md](facts/menu.md), MULTI-PLAYER SELECT LEVEL. A network
+game's list keeps to the levels two sides can play, whatever the number of
+players (`frontend/skirmish-level-select.md`, 0x428360..0x4283B5).
 
 ## Order of work
 
@@ -279,9 +266,9 @@ code a signalling server hands out).
   this are the same furniture; a bar may now carry a setting, and left/right
   change it, which is the original's own instruction (fetext 780). Three of
   its seven bars are dark and the module says what each waits on. DONE opens
-  LIBERATE — a shipped map with two real squads — because the level select is
-  not built, which makes two people on one keyboard the rung under all of
-  this. Pinned by `e2e/001/multiplayer.spec.ts`.
+  MULTI-PLAYER SELECT LEVEL, and a level picked there is two people on one
+  keyboard, the rung under all of this. Pinned by
+  `e2e/001/multiplayer.spec.ts`.
 - **Two bugs found while trying to build FIELD CONDITIONS, and both older than
   it.** Screens share one controller and tell themselves apart by a `visible`
   flag, so a synchronous view swap delivered the same key press to the screen

@@ -36,6 +36,7 @@ export type Screen =
   | 'pigMenu'
   | 'careerPath'
   | 'multiPlayer'
+  | 'levelSelect'
 
 interface ScreenHooks {
   selected(): number
@@ -175,6 +176,17 @@ export async function choose(
 ): Promise<void> {
   await lightBar(page, label, screen)
   await tap(page, 'menuSelect')
+}
+
+/** From MULTI-PLAYER into a battle: DONE, an item of MULTI-PLAYER SELECT LEVEL,
+ * and a level of its list. */
+export async function startSkirmish(page: Page, item: string, level: string): Promise<void> {
+  await expect(page.locator('#multiplayer')).toBeVisible()
+  await choose(page, 'DONE', 'multiPlayer')
+  await expect(page.locator('#levelselect')).toBeVisible()
+  await choose(page, item, 'levelSelect')
+  await choose(page, level, 'levelSelect')
+  await expect(page.locator('#battle')).toBeVisible({ timeout: 15_000 })
 }
 
 /** How many battle opens have begun since the app started (`pow.opens`). */

@@ -85,16 +85,17 @@
   dead, never below 0 (0x499240; 0x467DFF..0x467E5B), and the box names the
   highest, the first listed on a tie, with WINS!! unless the outcome is −1 or
   −2 (`debrief/death-match-page.md`, 0x484F70). `lib/game/deathMatchPage.ts`;
-  `unit/deathMatchPage.spec.ts`, `e2e/001/battle-results.spec.ts`. No battle
-  is a death match yet: senyaak/pigs-of-worldwar#694 and #542.
+  `unit/deathMatchPage.spec.ts`, `e2e/001/battle-results.spec.ts`. A battle
+  picked under DEATH MATCH ends on it ([menu.md](menu.md)); its own rules are
+  senyaak/pigs-of-worldwar#542.
 - `[exe]` **Both pages close the same way**: SPACE or FIRE held → the level
   select; ESC or the pad's ACTION held → the same level again; BACKSPACE does
   nothing and refuses ACTION for the rest of the page (`debrief/close-keys.md`,
   0x47ED88, 0x485230; 0x4845AB, 0x4851FF). The teams are rolled back either
   way (0x482B95..0x482BF0), which in the remake is nothing to do: a
-  skirmish's teams are mustered afresh for every battle. The level select,
-  record 28, is not built: the MULTI-PLAYER screen stands in
-  (senyaak/pigs-of-worldwar#694). `lib/game/resultsKeys.ts`;
+  skirmish's teams are mustered afresh for every battle. The level select is
+  lit on the item the skirmish was started from ([menu.md](menu.md)).
+  `lib/game/resultsKeys.ts`;
   `unit/resultsKeys.spec.ts`.
 
 ## The spinning tokens

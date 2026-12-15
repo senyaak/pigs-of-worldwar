@@ -35,6 +35,7 @@ import { initTeamScreen } from './ui/teamScreen'
 import { initNameScreen } from './ui/nameScreen'
 import { initPlayerScreen } from './ui/playerScreen'
 import { initMultiPlayer } from './ui/multiPlayer'
+import { initLevelSelect } from './ui/levelSelect'
 import { initFileBrowser } from './ui/fileBrowser'
 import { initArchiveView } from './ui/archiveView'
 import { initModelViewer } from './ui/modelViewer'
@@ -136,6 +137,7 @@ type View =
   | 'name'
   | 'player'
   | 'multiplayer'
+  | 'levelselect'
   | 'battle'
   | 'browser'
   | 'archive'
@@ -166,6 +168,7 @@ const panels: Record<View, HTMLElement[]> = {
   name: [byId('name')],
   player: [byId('player')],
   multiplayer: [byId('multiplayer')],
+  levelselect: [byId('levelselect')],
   battle: [byId('battle')],
   browser: [byId('browser'), byId('file-list')],
   archive: [byId('archive-view')],
@@ -790,8 +793,8 @@ const debrief = initDebrief({
 // the same muster builds them again (the rollback, 0x482B95..0x482BF0), and a
 // game of more than one player opens with no load screen
 // (`beforeMission`, 0x47E8AC); SPACE goes back over `pigbkpc1` to the level
-// select. Record 28, MULTI-PLAYER SELECT LEVEL, is not built: MULTI-PLAYER,
-// whose DONE stands in for it, opens instead (senyaak/pigs-of-worldwar#694).
+// select, lit on the item the skirmish was started from
+// (`frontend/generate-cursor.md` § Back from a skirmish, 0x42721D).
 /** Every way a results page was left, for the debug surface. */
 const resultsExits: PageExit[] = []
 const battleResults = initBattleResults({
@@ -803,8 +806,8 @@ const battleResults = initBattleResults({
       return
     }
     backToFrontend(() => {
-      show('multiplayer')
-      void multiPlayer.load()
+      levelSelect.reopen()
+      showLevelSelect()
     })
   }
 })
@@ -1135,7 +1138,7 @@ async function startCampaign(name: string, nation: number): Promise<void> {
   toSquad()
 }
 
-/** A skirmish as MULTI-PLAYER started it: what ESC on its page plays again. */
+/** A skirmish as the level select started it: what ESC on its page plays again. */
 interface Skirmish {
   map: string
   players: number
@@ -1152,9 +1155,24 @@ function startSkirmish(skirmish: Skirmish): void {
 }
 
 const multiPlayer = initMultiPlayer({
-  onStart: (map, players, deathMatch) => startSkirmish({ map, players, deathMatch }),
+  onDone: (players) => {
+    levelSelect.open(players)
+    showLevelSelect()
+  },
   onBack: () => show('menu')
 })
+
+// MULTI-PLAYER SELECT LEVEL — record 28 and its level list, record 31. A level
+// picked opens its battle at once; the PLAYER screen the exe shows once for
+// every side in between is senyaak/pigs-of-worldwar#693.
+const levelSelect = initLevelSelect({
+  onPick: ({ map, deathMatch }, players) => startSkirmish({ map, players, deathMatch }),
+  onBack: () => show('menu')
+})
+const showLevelSelect = (): void => {
+  show('levelselect')
+  void levelSelect.load()
+}
 
 /**
  * How long opening a battle may keep the person waiting: the map's files, the
@@ -1209,7 +1227,8 @@ const screens = {
   team: teamScreen,
   name: nameScreen,
   player: playerScreen,
-  multiplayer: multiPlayer
+  multiplayer: multiPlayer,
+  levelselect: levelSelect
 }
 /**
  * …and the mission chain's four, which have no bars to read. The DEBRIEF
@@ -1333,12 +1352,13 @@ if (window.pow) {
     close: () => show('menu')
   }
   // BATTLE RESULTS over results a spec hands in, put up directly as a
-  // skirmish's end puts it up — on the last skirmish's map, or LIBERATE.
+  // skirmish's end puts it up — on the last skirmish's map, or the
+  // level select's first.
   window.pow.results = {
     open: async (page, results: BattleResults) => {
       skirmishBattle = true
       campaignBattle = false
-      lastSkirmish = lastSkirmish ?? { map: 'LIBERATE', players: results.sides.length, deathMatch: page === ResultsPage.DeathMatch }
+      lastSkirmish = lastSkirmish ?? { map: 'PLAY1', players: results.sides.length, deathMatch: page === ResultsPage.DeathMatch }
       resultsExits.length = 0
       battleResults.show(page, results)
       show('results')
@@ -1390,6 +1410,17 @@ if (window.pow) {
   window.pow.pigMenu = playerScreen.menu
   window.pow.careerPath = playerScreen.career
   window.pow.multiPlayer = view(multiPlayer)
+  // `open` puts the level select up for a game of `sides`, which MULTI-PLAYER's
+  // fixed slots make two of (senyaak/pigs-of-worldwar#693).
+  window.pow.levelSelect = {
+    ...view(levelSelect),
+    focus: levelSelect.focus,
+    rows: levelSelect.rows,
+    open: (sides) => {
+      levelSelect.open(sides)
+      showLevelSelect()
+    }
+  }
   // The frontend's particle list: what is on it, and a cloud, a burst or a
   // sparkle on demand.
   window.pow.frontendParticles = {

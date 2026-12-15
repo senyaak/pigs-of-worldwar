@@ -187,7 +187,7 @@ export async function loadSky(gameDir: string, archive: string): Promise<LoadedS
 }
 
 export interface FrontendImage {
-  /** The FEBMP.MAD entry name, without its `.mgl` extension. */
+  /** The name the image was asked for by. */
   name: string
   width: number
   height: number
@@ -201,7 +201,8 @@ export interface FrontendImage {
  * the archive, so ask for every sprite at once.
  *
  * A name matches with or without its extension: the archive spells some
- * entries `.mgl` and a handful `.mgl1`.
+ * entries `.mgl` and a handful `.mgl1`, and three stems, `lit1..lit3`, name an
+ * entry of each, which only the whole name tells apart.
  */
 export async function loadFrontendImages(
   gameDir: string,
@@ -210,12 +211,16 @@ export async function loadFrontendImages(
   const madPath = path.join(gameDir, 'FEBmps', 'FEBMP.MAD')
   const data = await fs.readFile(madPath)
   const stem = (name: string): string => name.replace(/\.mgl1?$/i, '').toLowerCase()
-  const byName = new Map(parseArchive(data).entries.map((entry) => [stem(entry.name), entry]))
+  const { entries } = parseArchive(data)
+  const byName = new Map(entries.map((entry) => [stem(entry.name), entry]))
+  // A whole name picks between two entries of one stem: `lit1.mgl1` is another
+  // picture than `lit1.mgl`.
+  for (const entry of entries) byName.set(entry.name.toLowerCase(), entry)
   return entryNames.map((wanted) => {
-    const entry = byName.get(stem(wanted))
+    const entry = byName.get(wanted.toLowerCase())
     if (!entry) throw new Error(`no ${wanted} in FEBMP.MAD`)
     const bmp = parseBmp(decodeMgl(data.subarray(entry.offset, entry.offset + entry.size)))
-    return { name: stem(wanted), width: bmp.width, height: bmp.height, rgba: punchMagenta(bmp) }
+    return { name: wanted, width: bmp.width, height: bmp.height, rgba: punchMagenta(bmp) }
   })
 }
 

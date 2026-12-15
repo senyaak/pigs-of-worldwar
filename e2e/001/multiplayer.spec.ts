@@ -5,8 +5,9 @@
 // same carriage, the same brackets, and different words in the same boxes.
 // The words are the exe's — six rows, a TEAM row printing its slot's word
 // and its running number (`frontend/multi-player-rows.md`) — and DONE is the
-// one row that leads anywhere today, to a battle with two real squads in it
-// (ui/multiPlayer.ts says what the others wait on).
+// one row that leads anywhere today, to MULTI-PLAYER SELECT LEVEL
+// (ui/multiPlayer.ts says what the others wait on). What a level picked there
+// opens is here too: a battle with two real squads in it.
 
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -14,13 +15,13 @@ import type { Page } from '@playwright/test'
 
 import { GAME_DIR, PHASE_ENV } from '../launch'
 import { existsForPlayers, parsePog } from '../../src/lib/formats/pog'
-import { isPlayerSpawn, isSpawnMarker, startsInsideAt } from '../../src/lib/game/spawns'
+import { isPlayerSpawn, isSpawnMarker } from '../../src/lib/game/spawns'
 import { recordFor } from '../../src/lib/game/classRecords'
 import { FAMILY_HEALTH } from '../../src/lib/game/health'
 import { FAMILY_KIT } from '../../src/lib/game/kits'
 import { expect, leaveBattle, test } from '../app'
 import { beginTurn, debugState, hud, landed, press, release, tap } from '../controller'
-import { FIRST_ARMY, choose, doubleClick, labels, lightBar, opens, selection } from '../menu'
+import { FIRST_ARMY, choose, doubleClick, labels, lightBar, selection, startSkirmish } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -185,13 +186,12 @@ test('NETWORK lit darkens the TEAM rows; a TEAM row and NETWORK stay; BACK retur
   expect(app.errors()).toEqual([])
 })
 
-test('DONE opens a battle with two real squads in it', async ({ app }) => {
+test('a level picked opens a battle with two real squads in it', async ({ app }) => {
   const { page } = app
   await open(page)
-  await choose(page, 'DONE', 'multiPlayer')
-  await expect(page.locator('#battle')).toBeVisible()
+  await startSkirmish(page, 'SURVIVAL-NOVICE', 'PLAY PEN')
 
-  // The point of the screen: two sides, each fielded off the map's own spawn
+  // The point of the screens: two sides, each fielded off the map's own spawn
   // markers, so a turn can actually be handed from one player to another.
   const squads = await page.evaluate(() =>
     (
@@ -208,7 +208,7 @@ test('DONE opens a battle with two real squads in it', async ({ app }) => {
   expect(app.errors()).toEqual([])
 })
 
-test('the mouse works the screen: hovering lights DONE, a click opens the battle', async ({ app }) => {
+test('the mouse works the screen: hovering lights DONE, a click opens the level select', async ({ app }) => {
   const { page } = app
   await open(page)
   await lightBar(page, 'PLAYER 1', 'multiPlayer')
@@ -220,15 +220,12 @@ test('the mouse works the screen: hovering lights DONE, a click opens the battle
   await page.mouse.move(at.x, at.y)
   await expect.poll(() => selection(page, 'multiPlayer')).toBe(4)
   await page.mouse.click(at.x, at.y)
-  await expect(page.locator('#battle')).toBeVisible()
+  await expect(page.locator('#levelselect')).toBeVisible()
   await page.mouse.move(0, 0)
-
-  await leaveBattle(page)
-  await expect(page.locator('#menu')).toBeVisible()
   expect(app.errors()).toEqual([])
 })
 
-test('a double click on DONE opens one battle', async ({ app }) => {
+test('a double click on DONE opens the level select and goes no further', async ({ app }) => {
   const { page } = app
   await open(page)
   await lightBar(page, 'DONE', 'multiPlayer')
@@ -239,26 +236,22 @@ test('a double click on DONE opens one battle', async ({ app }) => {
   await page.mouse.move(at.x - 3, at.y)
   await page.mouse.move(at.x, at.y)
   await expect.poll(() => selection(page, 'multiPlayer')).toBe(4)
-  const before = await opens(page)
 
   await doubleClick(page, at)
-  await expect(page.locator('#battle')).toBeVisible({ timeout: 15_000 })
-  // exe: pigmap/notes.md, 0x42C5A0 — a battle is launched by navigating to
-  // the frontend's exit door, which the navigate arm moves away from no more
-  // and where the frontend loop exits. One choice, one battle.
-  expect(await opens(page), 'battles the double click began').toBe(before + 1)
+  await expect(page.locator('#levelselect')).toBeVisible()
+  // exe: 0x42DCA0 — a navigation lights the first item of the record it goes
+  // to; one choice, one screen, and the cursor is among its items.
+  await lightBar(page, 'SURVIVAL-NOVICE', 'levelSelect')
+  expect(await labels(page, 'levelSelect')).toHaveLength(6)
 
   await page.mouse.move(0, 0)
-  await leaveBattle(page)
-  await expect(page.locator('#menu')).toBeVisible()
   expect(app.errors()).toEqual([])
 })
 
-test('DONE s battle is for two players: every pig is built from its family', async ({ app }) => {
+test('the battle is for two players: every pig is built from its family', async ({ app }) => {
   const { page } = app
   await open(page)
-  await choose(page, 'DONE', 'multiPlayer')
-  await expect(page.locator('#battle')).toBeVisible()
+  await startSkirmish(page, 'SURVIVAL-NOVICE', 'PLAY PEN')
 
   // exe: skills/class-records.md, `Pig::Pig` 0x4669DE..0x466A65 — in a game of
   // more than one player every pig's record is its class's family, 17..22, and
@@ -300,58 +293,48 @@ test('DONE s battle is for two players: every pig is built from its family', asy
   expect(app.errors()).toEqual([])
 })
 
-test('DONE s battle fields LIBERATE s two-player records, and every player pig drops in', async ({ app }) => {
+test('FRIENDLY FIRE fields BOOM s two-player records, and every pig of both players drops in', async ({ app }) => {
   const { page } = app
   await open(page)
-  await choose(page, 'DONE', 'multiPlayer')
-  await expect(page.locator('#battle')).toBeVisible()
+  await startSkirmish(page, 'SURVIVAL-STRATEGY', 'FRIENDLY FIRE')
 
   // exe: 0x4a58cb — the loader builds a record only in the player counts its
   // flags' low byte names, asked with the game's `[0x5206F0]`: two off DONE
-  // (frontend/multi-player-slots.md, 0x42BFB6). Measured over LIBERATE.POG,
-  // its one- and two-player sets are the same records, so this pins the
-  // count reaching the map; the unit spec (unit/twoPlayerBattle.spec.ts)
-  // pins the filter on a map where they differ.
-  const all = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'LIBERATE.POG')))
+  // (frontend/multi-player-slots.md, 0x42BFB6). BOOM is the map whose sets
+  // differ: its one-player records are not all in the two-player game.
+  const all = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'BOOM.POG')))
   const forTwo = all.filter((object) => existsForPlayers(object, 2))
-  const ownMarkers = forTwo.filter((object) => isSpawnMarker(object) && isPlayerSpawn(object))
-  expect(ownMarkers).toHaveLength(5)
-  // …one of them starts inside with one player (field 28 bit 5, 0x4A5D0F).
-  expect(ownMarkers.filter((object) => startsInsideAt(object))).toHaveLength(1)
+  expect(forTwo.length).toBeLessThan(all.length)
+  const markers = forTwo.filter((object) => isSpawnMarker(object))
+  // …and every spawn marker that is left is a player's (field 28 bit 0,
+  // 0x4A5D2A): four sides of five, of which the battle fields two.
+  expect(markers).toHaveLength(20)
+  expect(markers.every((object) => isPlayerSpawn(object))).toBe(true)
 
-  const debug = (): Promise<{
-    objects: number
-    squads: { pigs: { name: string }[] }[]
-    dropping: { name: string; canopy: boolean }[]
-  }> =>
-    page.evaluate(() => {
-      const pow = (
-        window as unknown as {
-          pow: {
-            debug: {
-              props(): { objects: number }
-              squads(): { pigs: { name: string }[] }[]
-              dropIn(): { pigs: { name: string; canopy: boolean }[] }
-            }
+  const seen = await page.evaluate(() => {
+    const pow = (
+      window as unknown as {
+        pow: {
+          debug: {
+            props(): { objects: number }
+            squads(): { pigs: { name: string }[] }[]
+            dropIn(): { pigs: { name: string; canopy: boolean }[] }
           }
         }
-      ).pow.debug
-      return { objects: pow.props().objects, squads: pow.squads(), dropping: pow.dropIn().pigs }
-    })
-  const seen = await debug()
+      }
+    ).pow.debug
+    return { objects: pow.props().objects, squads: pow.squads(), dropping: pow.dropIn().pigs }
+  })
   expect(seen.objects).toBe(forTwo.length)
 
-  // exe: parachute/drop-heights.md § Who passes the gate, 0x4A6462 and
-  // 0x4A644C — with two players every pig of a player's side is added with
-  // the drop pushed as 1 and the start-inside as 0: all five come down under
-  // a canopy, the one whose marker says inside among them, and nobody is
-  // seated. The computer's markers carry no parachute bit (0x4A60C0), so its
-  // side stands.
-  const [own, other] = seen.squads
-  expect(own.pigs).toHaveLength(ownMarkers.length)
+  // exe: parachute/drop-heights.md § Who passes the gate, 0x4A6462 — with two
+  // players every pig of a player's side is added with the drop pushed as 1:
+  // all ten come down under a canopy.
+  expect(seen.squads.map((squad) => squad.pigs.length)).toEqual([5, 5])
   expect(seen.dropping.every((pig) => pig.canopy)).toBe(true)
-  expect(seen.dropping.map((pig) => pig.name).sort()).toEqual(own.pigs.map((pig) => pig.name).sort())
-  expect(seen.dropping.some((pig) => other.pigs.some((one) => one.name === pig.name))).toBe(false)
+  expect(seen.dropping.map((pig) => pig.name).sort()).toEqual(
+    seen.squads.flatMap((squad) => squad.pigs.map((pig) => pig.name)).sort()
+  )
 
   await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()
@@ -361,8 +344,7 @@ test('DONE s battle fields LIBERATE s two-player records, and every player pig d
 test('the pause button pauses a MULTI-PLAYER battle on one machine, as in single player', async ({ app }) => {
   const { page } = app
   await open(page)
-  await choose(page, 'DONE', 'multiPlayer')
-  await expect(page.locator('#battle')).toBeVisible()
+  await startSkirmish(page, 'SURVIVAL-NOVICE', 'PLAY PEN')
   await landed(page)
   await beginTurn(page)
 
