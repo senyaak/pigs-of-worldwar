@@ -15,7 +15,7 @@
 // Pure: numbers in, numbers out, and `hurtPig`'s two announcements.
 
 import type { ClassRecord } from './classRecords'
-import type { Emit, PigId } from './events'
+import type { BattleEvent, Emit, PigId } from './events'
 
 /**
  * What a pig of each class starts with, and its ceiling.
@@ -142,7 +142,8 @@ const spares = (cause: Cause): boolean => cause === Cause.Blow || cause === Caus
 export type HitOutcome =
   /** Still alive, under one point or not. */
   | 'hurt'
-  /** It died of it, health gone. */
+  /** It dies of it: the caller announces that (`kill`), which takes the
+   * health away. */
   | 'died'
   /** Sixty points past it (GIB_BELOW): the body comes apart at the hit. */
   | 'gibbed'
@@ -158,10 +159,10 @@ export interface Body {
  * Take `damage` points off, and say what became of it.
  *
  * The order is the exe's: subtract first, then the training floor, then the
- * two death tests. Health is left where it fell, under zero included, for a
- * pig that lives on and for one that comes apart — the kill handler adds what
- * is left to the acting pig's tally (0x467E33; lib/game/scoreboard.ts). Only
- * the dying arm zeroes it (0x467d96).
+ * two death tests. Health is left where it fell, under zero included, whatever
+ * comes of it: the kill handler adds what is left to the acting pig's tally
+ * (0x467E33; lib/game/scoreboard.ts), and only after that does the dying arm
+ * zero it (0x467D34, then 0x467D96; `kill`).
  */
 export function hurt(body: Body, damage: number, training: boolean, cause = Cause.Blow): HitOutcome {
   body.health -= damage
@@ -170,11 +171,7 @@ export function hurt(body: Body, damage: number, training: boolean, cause = Caus
     return 'spared'
   }
   if (spares(cause)) return body.health < GIB_BELOW ? 'gibbed' : 'hurt'
-  if (body.health < DEAD_BELOW) {
-    body.health = 0
-    return 'died'
-  }
-  return 'hurt'
+  return body.health < DEAD_BELOW ? 'died' : 'hurt'
 }
 
 /**
@@ -205,8 +202,24 @@ export function hurtPig(
   return outcome
 }
 
-/** Dead by an arm that is no `TakeDamage`: crushed, off the map, with no shore
- * in reach. Its health goes with it. */
+/**
+ * A pig's DEATH, in the exe's order: the kill handler first, with the health the
+ * pig has at that moment, under zero included, and the zero after it (0x467D34,
+ * 0x467D96; `damage/kill-handler.md`). The `killed` is that handler's call, and
+ * the battle's listener reads the health off the pig as it hears it.
+ */
+export const kill = (
+  pig: Body & Mortal & { id: PigId },
+  emit: Emit,
+  how: Omit<Extract<BattleEvent, { kind: 'killed' }>, 'kind' | 'pig'> = {}
+): void => {
+  pig.dead = true
+  emit({ kind: 'killed', pig: pig.id, ...how })
+  pig.health = 0
+}
+
+/** Dead by an arm that credits nobody with its health: no shore in reach, or
+ * its own hand. The health goes with it. */
 export const die = (pig: Body & Mortal): void => {
   pig.health = 0
   pig.dead = true
@@ -222,7 +235,7 @@ export const bleedOut = (pig: Body & Mortal & { id: PigId }, emit: Emit): boolea
   if (pig.health < 0) pig.health = 0
   // No floor to ask: the training ground never leaves a pig under a point.
   if (hurtPig(pig, 0, false, emit, Cause.Pass) !== 'died') return false
-  emit({ kind: 'killed', pig: pig.id })
+  kill(pig, emit)
   return true
 }
 

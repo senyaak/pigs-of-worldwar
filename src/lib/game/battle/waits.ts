@@ -1,5 +1,5 @@
 // What the battle's waits ask: whether the acting pig has COMMITTED to a blow,
-// whether the WORLD is still doing something, and whether the STAGE is still.
+// and whether the WORLD is still doing something.
 
 import type { BattleCore } from './core'
 import { hullsAloft } from './toss'
@@ -147,8 +147,8 @@ export const settling = ({
   // …and a DEATH whose dying is actually PLAYING — the clip, the sink, the
   // boots (lib/game/corpses.ts). The exe's list asks the same (`0x47D800`,
   // no pig still busy), and it is what keeps the camera on a kill until the
-  // body has finished coming apart. A RIDING corpse is NOT in it: it lies
-  // still, and what it waits for is the turn-end pass that comes after this
+  // body has finished coming apart. A corpse still LYING is NOT in it: it
+  // is at rest, and what it waits for is the turn-end pass that comes after this
   // very wait (`damage/dying-body.md` § Who kills it, and when).
   corpses.playing() > 0 ||
   state.loco.airborne !== null ||
@@ -158,60 +158,3 @@ export const settling = ({
   state.climbing !== null ||
   numbers.live() > 0 ||
   airDrops.falling() > 0
-
-/**
- * Whether the STAGE IS STILL: nothing left in flight, nobody swimming for
- * the shore. It is `settling`'s list LESS the deaths that are playing and the
- * PICTURES — the smoke and the floating numbers are not motion — with the
- * blow's own theatre in it: the swing, the firing clip, the crate a broken
- * thing still owes.
- *
- * Nothing in the battle waits on it: a death waits for the turn-end pass
- * (lib/game/battle/hurtWatch.ts). It is what the specs ask the field.
- */
-export const stageStill = ({
-  game,
-  anim,
-  shots,
-  grenades,
-  mines,
-  swings,
-  tumbles,
-  airDrops,
-  walkHome,
-  madRun,
-  jetpack,
-  guided,
-  homing,
-  indoors,
-  scenery,
-  state
-}: BattleCore): boolean =>
-  walkHome.waiting() === 0 &&
-  !hullsAloft(indoors) &&
-  !madRun.holding() &&
-  !jetpack.live() &&
-  !guided.live() &&
-  !homing.live() &&
-  !shots.busy() &&
-  grenades.live() === 0 &&
-  mines.live() === 0 &&
-  tumbles.live() === 0 &&
-  state.loco.airborne === null &&
-  state.climbing === null &&
-  airDrops.falling() === 0 &&
-  // …nor while the blow's own theatre is still on — the swing's arc, the
-  // firing clip on the acting pig, a crate still owed to a broken thing.
-  // Play's second report said why these belong here: a plain shot mid-turn
-  // had NOTHING in the list above by the time the damage landed, so the
-  // stage read still in the very step of the hit ("умирание происходит
-  // сразу же после попадания").
-  !swings.running() &&
-  !anim.animating(game.currentPig) &&
-  state.pending.length === 0 &&
-  // …and a crate a command made, still waiting for the crate turn: the turn
-  // is on mode 13's list (0x4952DD), and a death is marked only by the pass
-  // that comes after it (`turns/aftermath.md`), so the crate comes down first.
-  !scenery.holding() &&
-  (state.walkAway === null || state.walkAway.swimming() === 0) &&
-  (state.wade === null || state.wade.swimming() === 0)

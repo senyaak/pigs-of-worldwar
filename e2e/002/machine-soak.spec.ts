@@ -146,7 +146,7 @@ const stateAt = (engine: Engine, game: Game, heard: BattleEvent[], battleSeconds
     `battle ${battleSeconds.toFixed(1)} s, this turn ${turnSeconds.toFixed(1)} s, clock ${game.turnSeconds} s with ${game.timeLeft.toFixed(1)} left${game.starting ? ' (card up)' : ''}`,
     `acting: side ${game.players.indexOf(game.currentPlayer)}, ${pig.name} (pig ${pig.id}, hp ${pig.health}) at ${Math.round(pig.position.x)},${Math.round(pig.position.y)},${Math.round(pig.position.z)}, holding ${pig.holding}`,
     `beats: aftermath ${view.aftermath !== null}, walk away ${view.walkAway !== null}, sergeant ${view.sergeant}, missed turn ${view.missing}, firing ${view.firing === null ? 'none' : view.firing.phase}`,
-    `world: stage still ${engine.battle.stageStill()}, lobs ${engine.grenades.all().length}, rounds ${engine.shots.live().length}, thrown ${engine.tumbles.live()}, acting pig in the air ${view.loco.airborne !== null}`,
+    `world: outside the line ${engine.walkHome.waiting()}, lobs ${engine.grenades.all().length}, rounds ${engine.shots.live().length}, thrown ${engine.tumbles.live()}, acting pig in the air ${view.loco.airborne !== null}`,
     ...flights,
     `last order: ${decided === undefined || decided.kind !== 'aiDecided' ? 'none' : JSON.stringify(decided.order)}`,
     `last events: ${heard

@@ -23,7 +23,7 @@
 //
 // Pure, like the rest of lib/game.
 
-import { Cause, hurtPig } from './health'
+import { Cause, hurtPig, kill } from './health'
 import { originY } from './body'
 import type { Emit, PigId } from './events'
 import type { Pig } from './game'
@@ -72,7 +72,7 @@ export function createPoison(world: { training: boolean }, emit: Emit): Poison {
       emit({ kind: 'damaged', at, amount: POISON_PER_TURN, pig: pig.id })
       // Nobody is credited: the exe's per-turn pass carries no attacker. Cause
       // 3 kills at once and never gibs (0x467CA8, 0x467D1F).
-      if (outcome === 'died') emit({ kind: 'killed', pig: pig.id })
+      if (outcome === 'died') kill(pig, emit)
     },
     clear: () => bitten.clear()
   }

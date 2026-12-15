@@ -110,8 +110,8 @@ export function sweepTurn(swept: Obstacle, world: GunSweepWorld, emit: Emit): Ba
   for (const pig of world.pigs()) {
     if (world.outOfReach(pig) || !batReaches(swept, pig)) continue
     const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-    // A corpse still riding its blow (state 6) is in the sweep like any pig —
-    // the loop tests no state — but loses nothing: TakeDamage returns at once
+    // A corpse still lying (state 6), the one a lost turn left, is in the sweep
+    // like any pig — the loop tests no state — but loses nothing: TakeDamage returns at once
     // in states 6..8 (`damage/notes.md`, 0x467AC9), so it is thrown and
     // squeals, and no number rises.
     if (!world.flying(pig) && !isDead(pig)) {

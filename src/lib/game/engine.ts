@@ -693,14 +693,14 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the SPIN a blast gives a pig it throws (lib/game/spin.ts): its sign off
    * the battle's own stream, the spin onto whichever flight the throw started. */
   const spin: BlastWorld['spin'] = { coin: random, add: (pig, amount) => battle.spin(pig, amount) }
-  /** …and what a blast's sweep does to a corpse still riding: wakes it
+  /** …and what a blast's sweep does to a corpse still lying: wakes it
    * (lib/game/corpses.ts, `wake`). The corpses are built below and a blast only
    * goes off inside a step, by which time they exist. */
   const wake = (pig: Pig): boolean => corpses.wake(pig)
   /** Which side fields a pig: the index of the player whose squad it is in. */
   const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   /** What becomes of a body once it is killed: the dying clip, the corpse
-   * blast, the boots (lib/game/corpses.ts). After the tumbles, because a body
+   * blast, the boots (lib/game/corpses.ts). After the tumbles, because a corpse
    * a blast threw finishes its flight before it finishes its death. */
   const corpses = createCorpses(
     {

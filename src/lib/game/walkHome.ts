@@ -43,7 +43,7 @@ import { TILE_STEP, TILE_WALL, TILE_WATER } from '../formats/pmg'
 import type { Emit } from './events'
 import { standsWounded, winded } from './exertion'
 import type { Pig } from './game'
-import { die, isDead, woundBand } from './health'
+import { isDead, kill, woundBand } from './health'
 import {
   ANIM,
   createLocomotion,
@@ -332,8 +332,8 @@ export function createWalkHome(world: {
       return
     }
     flies()
-    die(pig)
-    world.emit({ kind: 'killed', pig: pig.id, gibbed: true })
+    // The kill handler is called with its whole health (0x46D044).
+    kill(pig, world.emit, { gibbed: true })
   }
 
   /**

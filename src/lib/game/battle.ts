@@ -48,7 +48,6 @@ import { clockLine } from './battle/sargeMultiplayer'
 import { clockBeat, spentBeat, walkAwayBeat } from './battle/turnEnd'
 import { wadeBeat, walkingAway } from './battle/wade'
 import { situationOf, viewOf } from './battle/view'
-import { stageStill } from './battle/waits'
 import type { BrainPort } from './brainPort'
 import type { Patches } from './patches'
 import type { Bullets } from './bullets'
@@ -326,9 +325,6 @@ export interface Battle {
    * damage dealt and the sides' scores — for the pages after a skirmish
    * (lib/game/battleResults.ts). */
   tally: ScoreboardTally
-  /** Whether the stage is STILL — nothing in flight, nobody swimming for the
-   * shore (lib/game/battle/waits.ts). For the specs. */
-  stageStill(): boolean
   /** Tank controls: walk -1|0|1 (back/stop/forward), turn -1|0|1, and
    * whether a walk key is down at all (`Intent['walkKeys']`). */
   setIntent(walk: Intent['walk'], turn: Intent['turn'], walkKeys: Intent['walkKeys']): void
@@ -683,7 +679,6 @@ export function createBattle(parts: BattleParts): Battle {
   return {
     update,
     focus: (pig) => focus(core, pig),
-    stageStill: () => stageStill(core),
     view: () => viewOf(core),
     kills: (pig) => core.scoreboard.kills(pig),
     tally: core.scoreboard,

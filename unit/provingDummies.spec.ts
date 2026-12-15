@@ -98,7 +98,7 @@ test('a finished death stands up as it started: its place, its facing, its class
 
 test('one whose death is still playing, or that is still in the air, waits', { tag: '@nodata' }, () => {
   const { dummy, flying, heard, standUp } = bench()
-  // Dead and not gone: riding the blow out, or on its dying clip (lib/game/corpses.ts).
+  // Dead and not gone: lying unmarked, or on its dying clip (lib/game/corpses.ts).
   die(dummy)
   standUp()
   expect(dummy.health).toBe(0)

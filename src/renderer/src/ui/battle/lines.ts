@@ -61,6 +61,7 @@ export const lensFor = (holding: number | null): 1 | null => {
 /** ">S MISSES A TURN!" — `gtext 167`, what SKIP TURN says. Also the game's own,
  * and also a line an invented one stood in for. */
 export const MISSES_TURN = 167
+
 /**
  * **What a finished mission says, and it is the game's own card.** Play: "при
  * выигрыше не написано победа."

@@ -19,10 +19,12 @@ import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { blastReach } from '../src/lib/game/grenade'
+import { crushWedged } from '../src/lib/game/crush'
 import { createDrowning } from '../src/lib/game/drowning'
 import { GIB_BELOW, hurtPig, isDead } from '../src/lib/game/health'
-import { TerrainQuery } from '../src/lib/game/terrain'
+import { THROWN_LIMIT, TerrainQuery } from '../src/lib/game/terrain'
 import { buildWaterMask } from '../src/lib/game/watermask'
+import { CRUSH_FRAMES } from '../src/lib/game/wedge'
 import { terrain, terrainBlocks } from './fixture'
 
 /** The exe's frames, as this engine's steps. */
@@ -324,4 +326,63 @@ test('R4 a blast’s corpse in the water lies where it settled while its dying p
   }
   expect(playing, 'the clip’s whole length').toBeGreaterThanOrEqual(frames(69) - 1)
   expect(charlie.position).toEqual(settled)
+})
+
+// The credit: every kill hands the acting pig the health the dead one had at
+// that moment (exe: damage/kill-handler.md, 0x467E33..0x467E38), and only then
+// is it zeroed (0x467D34 before 0x467D96).
+
+test('a pig that dies in the water credits what it had, not all the blow took', { tag: '@nodata' }, () => {
+  const on = field(true)
+  const [able] = on.ours
+  const [charlie, dog] = on.theirs
+  const dogHad = dog.health
+  charlie.health = 50
+  blow(on, charlie, -15)
+  expect(on.engine.battle.tally.dealt(able.id)).toBe(65)
+  on.step(2)
+  expect(isDead(charlie)).toBe(true)
+  // exe: 0x467E33..0x467E38 — 65 for the blow (0x467C38), the bite's own share,
+  // and then the health below nought it dies on: the 50 it had. The field is
+  // all water, so the other enemy's bites are credited beside it.
+  expect(on.engine.battle.tally.dealt(able.id)).toBeCloseTo(50 + (dogHad - dog.health), 9)
+  // exe: 0x467D96 — and the health goes after it.
+  expect(charlie.health).toBe(0)
+})
+
+test('the same blow on land credits the whole of it: the pass puts the health up to nought first', { tag: '@nodata' }, () => {
+  const on = field()
+  const [able] = on.ours
+  const [charlie] = on.theirs
+  charlie.health = 50
+  blow(on, charlie, -15)
+  outOfTime(on.game)
+  until(on, 'the death', () => isDead(charlie))
+  // exe: damage/dying-body.md, 0x467ECE..0x467EED, then cause 5 (0x467EF2).
+  expect(on.engine.battle.tally.dealt(able.id)).toBe(65)
+})
+
+test('a pig thrown off the map credits its whole health', { tag: '@nodata' }, () => {
+  const on = field()
+  const [able] = on.ours
+  const [charlie] = on.theirs
+  charlie.health = 40
+  charlie.position = { ...charlie.position, x: THROWN_LIMIT + 100 }
+  on.step()
+  expect(isDead(charlie)).toBe(true)
+  // exe: terrain/boundary.md, 0x46D044 — the kill handler with its whole health.
+  expect(on.engine.battle.tally.dealt(able.id)).toBe(40)
+})
+
+test('a crushed pig credits its whole health', { tag: '@nodata' }, () => {
+  const on = field()
+  const [able] = on.ours
+  const [charlie, dog] = on.theirs
+  // Out of the reach of the crushed body's bang, which would add its own.
+  dog.position = { ...dog.position, x: -6144 }
+  charlie.health = 40
+  crushWedged(charlie, { wedgedFrames: CRUSH_FRAMES + 1, wedgeCarry: 0 }, on.bus.emit)
+  expect(isDead(charlie)).toBe(true)
+  // exe: damage/kill-handler.md § Its five callers, 0x46D85F — no hurt before it.
+  expect(on.engine.battle.tally.dealt(able.id)).toBe(40)
 })

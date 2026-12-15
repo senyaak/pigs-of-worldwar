@@ -19,6 +19,7 @@ import {
   hurt,
   hurtPig,
   isDead,
+  kill,
   maxHealthFor
 } from '../src/lib/game/health'
 import { meleeOf } from '../src/lib/game/melee'
@@ -97,10 +98,19 @@ test('R1 which causes kill a pig left under a point, and which leave it alive', 
   expect(left(Cause.Water), 'the water, cause 1').toBe(false)
   expect(left(Cause.Poison), 'the poison, cause 3').toBe(false)
   // exe: 0x467CA8 — only causes 0 and 4 can gib: the water's overkill is the
-  // ordinary death, its health zeroed (0x467D96).
+  // ordinary death.
   const drowned = someone(1)
   expect(hurtPig(drowned.pig, 100, false, drowned.heard.push, Cause.Water)).toBe('died')
-  expect(drowned.pig.health).toBe(0)
+})
+
+test('a death is announced with the health the pig died on, and zeroed after', { tag: '@nodata' }, () => {
+  // exe: damage/kill-handler.md, 0x467D34 — the kill handler is called first, and
+  // adds the health as it stands (0x467E33); 0x467D96 — the zero comes after it.
+  const { pig } = someone(-15)
+  const heard: [dead: boolean, health: number][] = []
+  kill(pig, () => heard.push([isDead(pig), pig.health]), { drowned: true })
+  expect(heard).toEqual([[true, -15]])
+  expect(pig.health).toBe(0)
 })
 
 test('R1 the wound pass kills a pig under a point, and nobody at one', { tag: '@nodata' }, () => {

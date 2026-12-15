@@ -43,7 +43,7 @@
 // Pure, like the rest of lib/game: pigs and a terrain query in, damage out.
 
 import { FRAME_SECONDS } from './ballistics'
-import { Cause, DEAD_BELOW, hurtPig, isDead } from './health'
+import { Cause, DEAD_BELOW, hurtPig, isDead, kill } from './health'
 import { inWater } from './locomotion'
 import type { Emit } from './events'
 import type { Game, Pig } from './game'
@@ -134,8 +134,7 @@ export function createDrowning(
 
   /** The bite: cause 1, which kills a pig it leaves under a point. */
   const bite = (pig: Pig, damage: number): void => {
-    if (hurtPig(pig, damage, world.training, emit, Cause.Water) === 'died')
-      emit({ kind: 'killed', pig: pig.id, drowned: true })
+    if (hurtPig(pig, damage, world.training, emit, Cause.Water) === 'died') kill(pig, emit, { drowned: true })
   }
 
   return {

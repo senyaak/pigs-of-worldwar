@@ -14,7 +14,7 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   ground.** The pig update's crush arm ([walls-and-slopes.md](walls-and-slopes.md))
   pushes the 2 (0x46D88A / 0x46D89C) and jumps straight to the state-7 arm's
   call of the dispatcher (0x46D892 / 0x46D8A4 → 0x46FB86), so the body never
-  rides its blow or plays a dying clip: it burns on the spot, with kind 2's
+  lies waiting or plays a dying clip: it burns on the spot, with kind 2's
   blast, flame, squeal and streamers below, and leaves no boots
   (`damage/remains.md` § Who calls it). The `killed` it raises carries
   `crushed`, and `dispatchedAtOnce` (`lib/game/corpses.ts`) hands the corpse

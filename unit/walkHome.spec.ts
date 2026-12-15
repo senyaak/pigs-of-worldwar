@@ -1093,7 +1093,7 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
       }
     })
   )
-  // Its first death: it rides its blow out.
+  // Its first death: it lies there unmarked.
   die(theirs)
   bus.emit({ kind: 'killed', pig: theirs.id })
   expect(core.state.tally.kills).toBe(1)
@@ -1120,8 +1120,8 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
   // …and 0x46D044, the kill handler, which credits the acting pig
   // (damage/kill-handler.md, 0x467DB9..0x467DC5) a second time.
   expect(credited).toEqual([ours.id, ours.id])
-  // exe: 0x46D076 — the dispatcher's kind 3 on the corpse: it comes apart, its ride cut
-  // short.
+  // exe: 0x46D076 — the dispatcher's kind 3 on the corpse: it comes apart, its wait
+  // cut short.
   expect(corpses.live()).toBe(0)
   expect(theirs.gone).toBe(true)
   expect(heard.filter((event) => event.kind === 'remains')).toMatchObject([

@@ -125,7 +125,7 @@ export const deathKind = (query: TerrainQuery, x: number, z: number, wet: boolea
 /**
  * The kind a death that SKIPS THE DYING hands the dispatcher at once, or null
  * for one that plays out and takes its kind from the ground (`deathKind`).
- * Neither of the two passes through states 6 and 7, so neither rides its blow
+ * Neither of the two passes through states 6 and 7, so neither lies waiting
  * nor plays a clip (`damage/remains.md` § Who calls it):
  *
  * - an overkill calls it with kind 3 (0x467D10);
@@ -281,7 +281,7 @@ interface Corpse {
   kind: DeathKind
   /** Lying dead with its dying clip not started — the exe's state 6, in the
    * WOUNDED pose. */
-  riding: boolean
+  lying: boolean
   /** Whether the pass has marked it: the exe's `[pig+0x233]`, without which a
    * corpse on land lies on (0x46F62B). */
   marked: boolean
@@ -303,9 +303,9 @@ export interface Corpses {
    */
   claim(pig: Pig, atOnce: DeathKind | null): void
   /**
-   * A blast's sweep has reached this body: a corpse still RIDING (the exe's
-   * state 6) is woken like a living pig, and the answer is true. The sweep's candidates are the bodies without bit 0 of
-   * `[body+0x44]`, which only the 6 → 7 edge sets (0x46F6F4), and the sweep
+   * A blast's sweep has reached this body: a corpse still LYING (the exe's
+   * state 6) is woken like a living pig, and the answer is true. The sweep's
+   * candidates are the bodies without bit 0 of `[body+0x44]`, which only the 6 → 7 edge sets (0x46F6F4), and the sweep
    * wakes each (0x40A309) whatever the pig's state (`damage/dying-body.md`,
    * `weapons/fire/phantom-sweep.md`). A corpse whose dying is on is out of
    * the sweep, and anything else is not a corpse here: false.
@@ -333,8 +333,8 @@ export interface Corpses {
   /** How many bodies are still playing out — what a spec can wait on. */
   live(): number
   /**
-   * How many of those have their DYING actually ON — riding corpses excluded.
-   * A RIDING corpse is motionless by definition and waits for the pass, so it
+   * How many of those have their DYING actually ON — corpses still lying excluded.
+   * A LYING corpse waits for the pass, so it
    * must not hold the beats that lead there (`settling`,
    * lib/game/battle/waits.ts), while a PLAYING one holds them: the state-7 arm
    * raises `[0x537FC0]` on every update (0x46FA64, `turns/pass-state-7.md`).
@@ -346,7 +346,8 @@ export interface Corpses {
    * 0x46F6F4, once the body is at rest (0x46F638..0x46F6E9) and just before it
    * writes the 7 (0x46F732), and a body out of the physics is never among a
    * sweep's candidates (`movement/sweep.md` § The candidates,
-   * 0x406A3C..0x406A42). A corpse still riding its blow (state 6) is in it.
+   * 0x406A3C..0x406A42). A corpse still lying (state 6),
+   * the one a lost turn left, is in it.
    */
   playingOut(pig: Pig): boolean
   /**
@@ -442,7 +443,7 @@ export function createCorpses(
    * `TakeDamage(amount, 0)`. Kind 0, so a corpse's blast can overkill the
    * next pig and GIB it in turn. It cannot hurt the dead: `TakeDamage`
    * returns at once for states 6, 7 and 8 (`0x467ac9`), and `burst` deals
-   * them nothing; a corpse still riding is only woken and thrown (`wake`).
+   * them nothing; a corpse still lying is only woken and thrown (`wake`).
    *
    * Two things are NOT the exe's and both are already this engine's rule.
    * The exe's corpse blast writes no impulse at all — neither velocity
@@ -509,7 +510,7 @@ export function createCorpses(
       if (already >= 0) {
         // A body already dying takes a death that skips the dying: the map's bound, whose
         // arm asks no health and calls the dispatcher at once, kind 3, on a corpse in
-        // state 6 or 7 (`terrain/boundary.md`, 0x46CEB6, 0x46D076). Its ride or its clip
+        // state 6 or 7 (`terrain/boundary.md`, 0x46CEB6, 0x46D076). Its wait or its clip
         // is cut short and it comes apart where it was put.
         if (atOnce === null) return
         dying.splice(already, 1)
@@ -536,7 +537,7 @@ export function createCorpses(
         pig,
         wet: false,
         kind: DeathKind.Land,
-        riding: true,
+        lying: true,
         marked: false,
         woken: false,
         fall: null
@@ -547,7 +548,7 @@ export function createCorpses(
       for (let i = dying.length - 1; i >= 0; i--) {
         const one = dying[i]
         const { pig } = one
-        if (one.riding) {
+        if (one.lying) {
           const { x, y, z } = pig.position
           // IN THE WATER the corpse marks itself: the state-6 arm, finding the
           // feet down (`feetDownAt`, 0x479B30's flag) on a wet tile, sets
@@ -566,7 +567,7 @@ export function createCorpses(
             // corpse must be at rest (0x46F638..0x46F6E9).
             continue
           }
-          one.riding = false
+          one.lying = false
           // WHERE it ended is what it dies in: a body thrown off a deck
           // drowns in the bay, not on the bridge it was hit on.
           one.wet = inWater(world.query, pig.position.x, pig.position.z, pig.position.y)
@@ -615,7 +616,7 @@ export function createCorpses(
 
     wake(pig) {
       const one = dying.find((corpse) => corpse.pig === pig)
-      if (one === undefined || !one.riding) return false
+      if (one === undefined || !one.lying) return false
       one.woken = true
       return true
     },
@@ -627,10 +628,10 @@ export function createCorpses(
     },
 
     live: () => dying.length,
-    playing: () => dying.reduce((count, one) => count + (one.riding ? 0 : 1), 0),
-    playingOut: (pig) => dying.some((one) => one.pig === pig && !one.riding),
+    playing: () => dying.reduce((count, one) => count + (one.lying ? 0 : 1), 0),
+    playingOut: (pig) => dying.some((one) => one.pig === pig && !one.lying),
     watching: () => {
-      const one = dying.find((corpse) => !corpse.riding)
+      const one = dying.find((corpse) => !corpse.lying)
       return one
         ? { x: one.pig.position.x, y: one.pig.position.y, z: one.pig.position.z }
         : null
