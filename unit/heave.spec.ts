@@ -16,7 +16,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { HEAVES, HEAVE_EXERTION, createHeave } from '../src/lib/game/heave'
-import { SNOUT_BONE, SNOUT_ROW, emitterYaw } from '../src/lib/game/snoutBreath'
+import { SNOUT, emitterYaw } from '../src/lib/game/emitter'
 import { puffDrift } from '../src/lib/game/hurtPuff'
 import type { Point, Pose } from '../src/lib/game/pose'
 
@@ -97,7 +97,7 @@ test('R3 on a cold map it breathes a puff at the snout first, and grunts there',
     [10, 'exerted']
   ])
   // exe: effects/coloured-puffs.md — a1 = 0 is bone 2 and row 7 of 0x4D0EE0, (150, 0, 0)
-  expect([SNOUT_BONE, SNOUT_ROW]).toEqual([2, { x: 150, y: 0, z: 0 }])
+  expect(SNOUT).toEqual({ bone: 2, row: { x: 150, y: 0, z: 0 }, add: 0 })
   expect(asked).toEqual([{ bone: 2, offset: { x: 150, y: 0, z: 0 } }])
   const breath = events[0].event
   const grunt = events[1].event

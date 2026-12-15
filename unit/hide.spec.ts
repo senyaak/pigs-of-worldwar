@@ -19,6 +19,7 @@ import {
 import { UNLIMITED } from '../src/lib/game/inventory'
 import { SKILL } from '../src/lib/game/skills'
 import { NO_BODY } from '../src/lib/game/body'
+import { NO_POSE } from '../src/lib/game/pose'
 import type { MapObject } from '../src/lib/formats/pog'
 import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -63,7 +64,7 @@ test('taking it hides the pig and stands the decoy; shedding it does the reverse
   const heard: BattleEvent[] = []
   // No clips to time: the disguise lands at the press, which is what a bare
   // spec wants.
-  const hides = createHide({ pigs: () => [scout], objects: [prop('BUSH1', 150, 200)], clips: [], claimId: () => 1 }, (event) =>
+  const hides = createHide({ pigs: () => [scout], objects: [prop('BUSH1', 150, 200)], clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0 }, (event) =>
     heard.push(event)
   )
   expect(hides.begin(scout)).toBe(true)
@@ -86,7 +87,7 @@ test('taking it hides the pig and stands the decoy; shedding it does the reverse
 test('the cover SOAKS a round — what you hide as is what you can take', { tag: '@nodata' }, () => {
   const scout = pigAt(0, 0)
   const heard: BattleEvent[] = []
-  const hides = createHide({ pigs: () => [scout], objects: [prop('BUSH1', 10, 0)], clips: [], claimId: () => 1 }, (event) =>
+  const hides = createHide({ pigs: () => [scout], objects: [prop('BUSH1', 10, 0)], clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0 }, (event) =>
     heard.push(event)
   )
   hides.begin(scout)
@@ -106,7 +107,7 @@ test('the cover SOAKS a round — what you hide as is what you can take', { tag:
 
 test('the cover lasts one round: the pig\'s own turn starting drops it', { tag: '@nodata' }, () => {
   const scout = pigAt(0, 0)
-  const hides = createHide({ pigs: () => [scout], objects: [], clips: [], claimId: () => 1 }, () => {})
+  const hides = createHide({ pigs: () => [scout], objects: [], clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0 }, () => {})
   hides.begin(scout)
   hides.turnStarted(scout)
   expect(scout.hidden).toBe(false)

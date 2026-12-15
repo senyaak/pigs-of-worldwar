@@ -69,7 +69,7 @@ export const listenBar = (core: UiCore, bus: BattleBus): void => {
       stealFailed: ({ reason }) => {
         hud.say(reason === 'reach' ? STEAL_NO_REACH : STEAL_NOTHING)
       },
-      // A refused HEALING HANDS prints nothing: the skill-52 arm's failure
+      // HEALING HANDS with nothing to heal print nothing: the skill-52 arm's failure
       // exits only play P_OWW (0x47C6D2, 0x47C6DC; lib/game/events.ts,
       // `healFailed`), so the bar has no line for it.
     })

@@ -8,12 +8,6 @@ build; 24 FREEZE and 25 MADNESS are `docs/facts/weapons/gas.md` § 24 FREEZE and
 § 25 MADNESS). Still open,
 smallest first:
 
-- **MADNESS's three effects**: 0x11 on the body every frame a mad pig is on
-  the ground, 0x12 off its head with each shriek, and the fart's 0x24
-  (0x46D3F0, 0x46D466, 0x46D4A0). What they look like is not read — both Init
-  arms are 0x488C57 and 0x4890A6, unfollowed (`weapons/gas.md` § Not
-  established; [senyaak/pigs-disasm#309](https://github.com/senyaak/pigs-disasm/issues/309)).
-  The run, the sounds and the face are built.
 - **A mad pig riding a mount** drives it: `Pig::Walk` and `Pig::Turn` hand
   over to the carrier in states 3 and 4 (0x46AA4D, 0x46AA68, 0x46AF56).
   Whether a cloud's sweep reaches a riding body at all is not read; the
