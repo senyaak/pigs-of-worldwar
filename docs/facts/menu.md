@@ -261,12 +261,53 @@
   move**, where the exe opens on A and B PLAYER, C CPU, D OFF (0x41AA70) and a
   TEAM row's SELECT steps it PLAYER → CPU → OFF (0x42B738), with DONE refusing
   on a sound when the slots make no game (0x42BFCD):
-  senyaak/pigs-of-worldwar#693. **DONE opens a battle on LIBERATE** where the
-  exe goes to MULTI-PLAYER SELECT LEVEL, record 28:
-  senyaak/pigs-of-worldwar#694. **NETWORK leads nowhere**:
+  senyaak/pigs-of-worldwar#693. **NETWORK leads nowhere**:
   senyaak/pigs-of-worldwar#701. **Record 16's own furniture** — the block the
   draw arm runs from 0x41D099, the four team slots' art and a sine wobble on
   the slot springs (0x4242AD..0x42432F) — is unread: senyaak/pigs-disasm#643.
+- `[exe]` **DONE opens MULTI-PLAYER SELECT LEVEL**, record 28: fetext 105
+  over SURVIVAL-NOVICE, SURVIVAL-EXPERT, SURVIVAL-STRATEGY, DEATH MATCH,
+  GENERATE and LEVEL SETUP, with a record of its own beside each item before
+  anything is chosen: the level list, 31, beside the first four, 29 beside
+  GENERATE and 17 beside LEVEL SETUP (0x42823B..0x42826E;
+  `frontend/skirmish-level-select.md`). SELECT moves the cursor into the list,
+  ESC out of it again (0x42C890, 0x42D9A2); ESC on the items is the MAIN MENU.
+  SELECT in the list starts the lit level, a death match under DEATH MATCH and
+  a survival game under the rest (0x42CA07, 0x4282BC). One lit row is carried
+  from record to record as the item moves, cut to the last row of the one that
+  comes (0x42822C..0x4282CF).
+  **The lists**: NOVICE is PLAY1, PLAY2, LUNAR1, HELL3, HELL2, CREEPY2; EXPERT
+  and DEATH MATCH are the same ten, ICEFLOW, ARCHI, DBOWL, MLAKE, LAKE, ICE,
+  SEPIA1, ONEWAY, RIDGE, ISLAND; STRATEGY is BOOM, LECPROD, BHILL, BUTE, MAZE,
+  CMASS, ARTGUN, DVAL2 (0x4D2B10..0x4D2ED0). Twenty-four maps: DEMO, DVAL and
+  DEMO2 are in none.
+  **A level the game's sides cannot play is written dark and the cursor jumps
+  it**, the way it was going, round the ends (0x429B05..0x429B39,
+  0x4282FB..0x428469): BOOM, LECPROD and BHILL are for two sides only, ARTGUN
+  and DVAL2 for two or four, and the empty rows for nobody.
+  **The picture** (`frontend/level-select-drawing.md`): the title on its plate
+  from the first frame, the machine `lselpc` coming up under it at half the
+  entrance (0x41E579..0x41E726), a lamp at each end of every item and a marker
+  from the lit one to the list, and a bracket on a turning wheel that rides the
+  list with its lit row, 8.56 px a frame (0x41EFF4..0x41F0D2). The lamps of the
+  lit item blink while the cursor is among the items, the bracket while it is
+  in the list, and the column the cursor is not in is dark. A move of the light
+  is `click4` at 40.
+  **The end of a skirmish comes back here**, lit on the item it was started
+  from, the list on its row (0x42721D, `frontend/generate-cursor.md` § Back from
+  a skirmish); from MULTI-PLAYER the first item is lit (0x42DCA0).
+  `lib/game/skirmishLevels.ts`, `lib/game/levelSelect.ts`, `ui/levelSelect.ts`,
+  `ui/levelSelectDraw.ts`; specs `unit/skirmishLevels.spec.ts`,
+  `unit/levelSelect.spec.ts`, `e2e/001/level-select.spec.ts`.
+- `[gap]` **What MULTI-PLAYER SELECT LEVEL does not do yet.** GENERATE lights
+  and stays, with nothing beside it: senyaak/pigs-of-worldwar#545. LEVEL SETUP
+  the same: senyaak/pigs-of-worldwar#695. A level picked opens its battle at
+  once, where the exe shows the PLAYER screen for every side in between:
+  senyaak/pigs-of-worldwar#693. DEATH MATCH ends on the death match's page but
+  is played by the survival game's rules: senyaak/pigs-of-worldwar#542. The
+  exe's BACKSPACE goes back to MULTI-PLAYER:
+  senyaak/pigs-of-worldwar#697. The network game's list, which keeps to the
+  two-sided levels whatever the sides: senyaak/pigs-of-worldwar#701.
 - `[exe]` **QUIT asks first, on the kind-12 confirm box.** QUIT APPLICATION
   (record 1's item 3, action 1 to screen 43) and ESC on the main menu
   (0x47ECFC) open record 43, fetext 148 REALLY QUIT APP? over 149 YES / 150

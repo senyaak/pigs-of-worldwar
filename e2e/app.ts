@@ -50,7 +50,7 @@ const EXITS: [string, { click: string } | { fire: string } | { key: Action } | {
   // on its own key rather than relying on this.
   ['#debrief', { key: 'menuSelect' }],
   // BATTLE RESULTS after a skirmish: SPACE goes over the load screen to the
-  // MULTI-PLAYER screen, which the row below leaves (ui/battleResults.ts).
+  // level select, which a row below leaves (ui/battleResults.ts).
   ['#results', { key: 'menuSelect' }],
   // The LOAD SCREEN takes no key: it runs its crossing out and hands on to
   // whatever follows it (src/renderer/src/ui/loadingPig.ts).
@@ -76,7 +76,9 @@ const EXITS: [string, { click: string } | { fire: string } | { key: Action } | {
   ['#team', { key: 'menuBack' }],
   ['#name', { key: 'menuBack' }],
   ['#player', { key: 'menuBack' }],
-  ['#multiplayer', { key: 'menuBack' }]
+  ['#multiplayer', { key: 'menuBack' }],
+  // ESC in the level list is back to the items, and on those the MAIN MENU.
+  ['#levelselect', { key: 'menuBack' }]
 ]
 
 /**

@@ -43,3 +43,10 @@ test('LOAD GAME, CAREER PATH and CONTROLLER SETUP have no −25 either', { tag: 
   expect(titleBox(TitledKind.Career)).toEqual({ x: 209, y: 339, width: 237 })
   expect(titleBox(TitledKind.Controls)).toEqual({ x: 231, y: 55, width: 300 })
 })
+
+test('MULTI-PLAYER SELECT LEVEL has SELECT TEAM s box and no −50', { tag: '@nodata' }, () => {
+  // exe: frontend/level-select-drawing.md — kind 20's row of the table is
+  // (201, 65) 600 + 80, kind 2's own; its update gives the title an origin of
+  // x 0 (0x4252D8), so it centres on 337.5.
+  expect(titleBox(TitledKind.LevelSelect)).toEqual({ x: 125, y: 38, width: 425 })
+})

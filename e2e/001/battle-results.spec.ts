@@ -200,6 +200,6 @@ test('the death match page shows no winner after an abort; SPACE goes to the lev
   await expect.poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.results?.exits())).toEqual([2])
   // …over the load screen's crossing on `pigbkpc1` (0x47E7DC..0x47E809),
   // which takes its few seconds.
-  await expect(page.locator('#multiplayer')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('#levelselect')).toBeVisible({ timeout: 30_000 })
   expect(app.errors()).toEqual([])
 })

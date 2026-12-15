@@ -11,8 +11,7 @@
   MULTI-PLAYER battle asks with its own count, two: the battle opens through
   `fieldMap` in `lib/game/muster.ts`, which hands the one count to the record
   filter and to the squads (`unit/twoPlayerBattle.spec.ts`,
-  `e2e/001/multiplayer.spec.ts`). On LIBERATE, the map DONE opens, the one-
-  and two-player records are the same. `[exe]`; `[measured]` for LIBERATE.
+  `e2e/001/multiplayer.spec.ts`, on BOOM, FRIENDLY FIRE). `[exe]`
 
 - **The POG stores true world coordinates**, paired to geometry in the map's own
   `.MAD` by NAME, with y an ELEVATION of the model's CENTRE — so props hover

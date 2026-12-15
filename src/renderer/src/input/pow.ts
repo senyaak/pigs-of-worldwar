@@ -3,7 +3,8 @@
 // commands. The controller module puts it on the window (input/controller.ts);
 // every view hangs its own part off it.
 
-import type { Pig } from '../../../lib/game/game'
+import type { Game, Pig } from '../../../lib/game/game'
+import type { Focus, SelectRow } from '../../../lib/game/levelSelect'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
 import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
@@ -749,6 +750,14 @@ declare global {
       }
       /** The MULTI-PLAYER screen, read the same way (ui/multiPlayer.ts). */
       multiPlayer?: BarScreenView
+      /** MULTI-PLAYER SELECT LEVEL (ui/levelSelect.ts): `selected` and `labels`
+       * are the record's the cursor is in, the six items or the level list;
+       * `rows` is both. `open` puts it up for a game of that many sides. */
+      levelSelect?: BarScreenView & {
+        focus(): Focus
+        rows(): { items: SelectRow[]; list: SelectRow[] }
+        open(sides: Game['playerCount']): void
+      }
       /** Where the frontend's furniture sits, live: nudge a piece in the
        * console and `print()` it back out to paste into ui/barScreen.ts.
        * Placing this art is eyework, the same as `pow.hud`. */
