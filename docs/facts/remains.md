@@ -80,8 +80,8 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   0x43..0x45 and 0x4B (0x476319; `weapons/melee.md` § The training dummy gets
   the same test), the boots being kind 1. The battle puts them on the one
   target list the barrel, the blade and the blast share, with the next id it
-  makes (`bootsTarget`, `lib/game/targets.ts`; `hiddenFromBlast`,
-  `lib/game/breakableBox.ts`; the blade's skip, `lib/game/strikes.ts`), and
+  makes (`bootsTarget`, `lib/game/targets.ts`, which gives them no
+  box for a blast to meet; the blade's skip, `lib/game/strikes.ts`), and
   the `remains` carries that id, so the scene takes the pair down on the
   break's `taken` (`three/remains.ts`). Spec `unit/bootsProp.spec.ts` (#591).
 - `[gap]` **The boots have no box in this engine**: the exe's 64 × 64 × 128

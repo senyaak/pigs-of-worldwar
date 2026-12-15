@@ -613,6 +613,7 @@ export function createEngine(parts: EngineParts): Engine {
     // …or on a JETPACK's ride, out of the physics as well (0x47C877) and so out
     // of every blast's sweep (0x406A3F; lib/game/jetpack.ts, `rides`).
     inside: (pig) => indoors.inside(pig) !== null || jetpack.rides(pig),
+    mounts: () => indoors.all(),
     evict: (id) => indoors.remove(id),
     // Put out where the exe puts it, awake and free to fall: a throw with
     // nothing in it, from that spot (lib/game/battle/flight.ts).

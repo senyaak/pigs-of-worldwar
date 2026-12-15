@@ -24,6 +24,9 @@ import { caught, strikeGap } from './melee'
 import type { Point } from './melee'
 import { healBackOf } from './pieceDamage'
 import type { Piece } from './pieceDamage'
+import { boxOf, orientedOf } from './obstacles'
+import type { Oriented } from './orientedBox'
+import { exeBox } from './projectileBody'
 import { HEIGHT_SCALE } from './terrain'
 
 /** What the training ground's dummies are called in a map's own `.MAD`. */
@@ -74,6 +77,14 @@ export interface Target extends Piece {
   /** …and whether it has no BODY (lib/game/bodiless.ts): the flowers and the
    * grass, which no blast and no round meets. */
   bodiless: boolean
+  /**
+   * Its collider as a blast's sweep meets it (lib/game/blastCatch.ts), in the
+   * exe's space: its record's box, turned as it stands (0x4A6245,
+   * `objects/pog-format.md`). A TILTED piece — a ramp, a step, a roof — is the
+   * record's whole box here, where the exe's is a thin plank turned inside it
+   * (0x4AAB4A): #393. Null for a piece no blast meets, the boots (`bootsTarget`).
+   */
+  box: Oriented | null
   /** The model of a piece the BATTLE built rather than the map — a dead pig's
    * boots (`bootsTarget`) — which keeps the box its kind is built with
    * (lib/game/breakableBox.ts); absent for a map's record. */
@@ -99,6 +110,11 @@ export const BOOTS_MODEL = 'BOOTS'
  * get the heal-back once (0x48D260..0x48D2B9, 0x48DBAE..0x48DBF8; § The
  * heal-back names "the boots"). They are never fixed: that bit is a map
  * record's field 13, and the boots have no record.
+ *
+ * No blast meets them: their arm of the constructor, 0 alone, sets bit 1 of
+ * `[body+0x44]`, which hides a body from a blast's sweep, its candidates and its
+ * hits alike, and from nothing else (0x48D2FE, `objects/breakable-box.md`;
+ * 0x406A44, 0x40A11B, `movement/pairing.md` § The bits a body carries).
  */
 export function bootsTarget(id: Target['id'], at: Point): Target {
   const health = breakableHealth(BOOTS_MODEL)
@@ -116,6 +132,7 @@ export function bootsTarget(id: Target['id'], at: Point): Target {
     metal: isMetal(BOOTS_MODEL),
     bog: isBog(BOOTS_MODEL),
     bodiless: isBodiless(BOOTS_MODEL),
+    box: null,
     built: BOOTS_MODEL
   }
 }
@@ -149,7 +166,8 @@ export function targetsOf(objects: MapObject[]): Target[] {
       structure: isStructure(object.name),
       metal: isMetal(object.name),
       bog: isBog(object.name),
-      bodiless: isBodiless(object.name)
+      bodiless: isBodiless(object.name),
+      box: exeBox(orientedOf(boxOf(object)))
     })
   }
   return out

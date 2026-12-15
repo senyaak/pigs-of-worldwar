@@ -163,15 +163,18 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   canopy loses it at the touch and drops (the pickup class's slot 0x4664F0,
   0x4665B1..0x46664E; `lib/game/airDrop.ts`, `touched`).
 - `[exe]` **A blast sets it off at any age.** A blast's effect sweeps once, at
-  its first update, and finds the flying pack while the two centres are within
-  the blast's radius and the pack's corner radius, √(32² + 64² + 32²) ≈ 78.4,
-  its collider being the box resized to 64 × 128 × 64
-  (`weapons/projectile-contacts.md` § Meeting a blast, 0x4322A2, 0x409EF0;
-  the candidate reach, `movement/sweep.md`, 0x406940). The distance is the
-  exe's: the height between the two is taken in its doubled space
-  (0x406985..0x406A2D, 0x40A539..0x40A718; `toExeY`,
-  [space-and-scale.md](../space-and-scale.md)), so a pack 600 of our units
-  above a grenade's burst is 1200 off and out of its reach. Its push goes onto
+  its first update, and finds the flying pack when its sphere meets the pack's
+  box, 64 × 128 × 64 and turned to its flight
+  (`weapons/projectile-contacts.md` § Meeting a blast, 0x4322A2, 0x409EF0): 64
+  past the blast's radius ahead of the pack and behind it, 32 beside it, and
+  farther between two of those. For a grenade that is 1088, 1056, 1490.6 between
+  the two short sides, 1492.7 between a long and a short one and 1200.1 toward a
+  corner (`movement/box-sphere.md` § The flying jetpack's box, 0x404200;
+  `catches`, `lib/game/blastCatch.ts`; `unit/blastCatch.spec.ts`). The distance
+  is the exe's: the height between the two is taken in its doubled space
+  (0x40438F, 0x40A539..0x40A718; `toExeY`,
+  [space-and-scale.md](../space-and-scale.md)), so a pack 800 of our units
+  above a grenade's burst is 1600 off and out of its reach. Its push goes onto
   the pack's velocity — across by `F·(1 − 3d/4R)` from the centre, along the
   bearing in that same space, up by twice that whatever the side, over the
   mass 30 (`weapons/fire/blast-push-projectile.md`, 0x40A500, 0x4321D7) —
@@ -205,10 +208,6 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   by the ground or a box leave it unpushed and not set off; a gas cloud skips
   them (`weapons/fire/blast-sight-rays.md`, 0x40A125..0x40A274;
   `lib/game/blastSight.ts`, [blast.md](blast.md)).
-- `[gap]` **The reach is the candidate's.** The sphere-against-box test that
-  follows (0x404200) narrows it at the rim by up to the box's own size, as the
-  pack's pose lies; its face routine 0x405C80 is unread
-  (`movement/collision-box.md` § Open; senyaak/pigs-disasm#324).
 - `[gap]` **A blown pack whose last move ends in water** bursts: whether that
   frame's douse (0x437CCE, which asks no state) reaches the pack before the
   blast's state 6 is not read (senyaak/pigs-disasm#325).

@@ -155,7 +155,7 @@ test('R4 the BOG breaks with E_1 at 100/100, then P_SQUEA1 at 100/100', { tag: '
 })
 
 const record = (name: string, id: number): MapObject =>
-  ({ name, id, type: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, fields: Array(16).fill(0xff) }) as unknown as MapObject
+  ({ name, id, type: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, box: { x: 64, y: 64, z: 64 }, fields: Array(16).fill(0xff) }) as unknown as MapObject
 
 test('R4 the BOG is the one breakable whose break is the outhouse’s', { tag: '@nodata' }, () => {
   // exe: anim/moment-sounds.md § A thing breaking — the switch on [+0x84] at 0x48D842;

@@ -59,11 +59,12 @@ it (`three/battle/watch.ts`).
   `shellTouching`): a grenade's sphere of 64 sets it off 96 out from its
   path, level and square to it.
   A blast sets it off at any age. A blast's effect sweeps once, at its
-  first update, and finds the flying missile while the two centres are
-  within the blast's radius and the missile's corner radius,
-  √(32² + 32² + 32²) ≈ 55.4, its collider being the box resized to 64 on
-  every side (`weapons/projectile-contacts.md` § Meeting a blast, 0x43225C,
-  0x409EF0; the candidate reach, `movement/sweep.md`, 0x406940), the height
+  first update, and finds the flying missile when its sphere meets the
+  missile's box, 64 on every side and turned to its flight
+  (`weapons/projectile-contacts.md` § Meeting a blast, 0x43225C, 0x409EF0):
+  32 past the blast's radius square to a face, farther on a diagonal
+  (`movement/box-sphere.md` § When it hits, 0x404200; `catches`,
+  `lib/game/blastCatch.ts`), the height
   between the two taken in the exe's doubled space as for the jetpack
   ([jetpack.md](jetpack.md)). Its push goes onto the missile's velocity —
   across by `F·(1 − 3d/4R)`, up by twice that whatever the side, over the
@@ -79,8 +80,8 @@ it (`three/battle/watch.ts`).
   `lib/game/guided.ts`. Once a blast has it, a FIRE press no longer sets it
   off: the hand-detonate turns state 6 away (0x435BB3..0x435BCD).
 - `[exe]` **A gas cloud sets it off too**, with no push, out to the cloud's
-  row radius (512 for a canister, 2048 for the GAS SHELL's pop) and the
-  missile's corner radius, and only at the cloud's first moment
+  row radius (512 for a canister, 2048 for the GAS SHELL's pop) past the
+  missile's box, as a blast does, and only at the cloud's first moment
   (`weapons/projectile-contacts.md` § Meeting a blast, 0x489AAA..0x489AB3,
   0x40A30E, 0x48A579..0x48A593). `lib/game/gas.ts` says each cloud as
   `gasPuffed` with its radius, and `lib/game/flightSweeps.ts` hands it on with

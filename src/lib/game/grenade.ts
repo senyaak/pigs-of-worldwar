@@ -34,7 +34,6 @@ import {
 import type { Bounciness, Velocity } from './ballistics'
 import { launchSpeed } from './gauge'
 import { AIM_UNITS } from './aim'
-import { PIG_RADIUS } from './obstacles'
 import { GasCloud } from './gasCloud'
 import { respondToSurface } from './contactResponse'
 import type { Touch } from './contactResponse'
@@ -1031,25 +1030,11 @@ export const blastRadius = (reach: number): number => reach - Math.floor(BLAST_P
 export const blastRange = (row: Lob): number => blastReach(row.blast)
 
 /**
- * **How far from its burst a blast of this reach CATCHES a pig**: the row's radius
- * and `PIG_RADIUS` past it. WHO is caught is the sweep's question and not the
- * falloff's, which is still above its quarter here: a grenade stops at 1109, its
- * quarter is at 1219.
- *
- * The exe's edge is a square of the radius and 80 each way
- * (`weapons/fire/blast-range-and-rim.md`, 0x404200); this circle is the remake's
- * until #677.
- */
-export const blastRim = (reach: number): number => blastRadius(reach) + PIG_RADIUS
-
-/** Whether a body this far from the burst is caught by it at all. */
-export const blastCatches = (distance: number, reach: number): boolean => distance <= blastRim(reach)
-
-/**
  * What is left of `damage` this far from the burst, in 128ths: the exe's own
  * whole-number arithmetic (0x48CBA0). The distance is cut to a whole number
  * (0x48CC2A) and so is what the hit loses, the division going toward zero
- * (0x48CC5D..0x48CC6F). Whether the body is caught is `blastCatches`; the points
+ * (0x48CC5D..0x48CC6F). Whether the body is caught is `catches`
+ * (lib/game/blastCatch.ts); the points
  * are cut from this by whoever deals them (lib/game/blast.ts).
  */
 export function blastFalloff(damage: number, distance: number, reach: number): number {
