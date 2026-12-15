@@ -254,6 +254,9 @@ export interface BattleView {
   /** Seconds left of the getting-it-out clip — the model is not in the hand
    * until it has run (`[pig+0x2fd]`, exe 0x4702c3). */
   readying: number
+  /** Whether a press of FIRE would be the acting pig's now: `Pig::MayAct`
+   * (lib/game/battle/mayAct.ts). */
+  mayAct: boolean
   /** What the acting pig has chosen, as of this frame. */
   holding: number | null
   /** Seconds the acting pig has stood still: the name plates come back with

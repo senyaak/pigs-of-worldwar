@@ -21,7 +21,7 @@ arms all ask that one answer.
   - it has pressed FIRE and the shot has not gone, or the attack's clip still
     plays (0x467AA4, 0x467AAC).
 
-  `unit/mayAct.spec.ts`, `unit/pressGate.spec.ts`.
+  `unit/mayAct.spec.ts`, `unit/pressGate.spec.ts`, `e2e/002/may-act.spec.ts`.
 - `[exe]` **The pause is not a test of ours**: the exe's first one is the game
   state 8 (0x467A1A), and here nothing presses, aims or thinks in the pause.
 - `[exe]` **A refused press is lost.** The key held through the refusal starts

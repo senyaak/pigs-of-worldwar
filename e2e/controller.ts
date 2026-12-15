@@ -266,27 +266,22 @@ export const warp = (page: Page, x: number, z: number, heading: number): Promise
   )
 
 /**
- * Wait until the weapon in hand is OUT, its draw clip over.
+ * Wait until the weapon in hand is OUT and the pig may use it.
  *
- * exe: weapons/fire/may-act.md, 0x467A67..0x467AA2 — `Pig::MayAct` is false
+ * exe: weapons/fire/may-act.md, 0x467A10..0x467ABD — `Pig::MayAct` is false
  * from the pick to the end of the draw, SKIP TURN's included, and a press
  * before that is lost (lib/game/mayAct.ts). So a spec that takes a skill and
  * presses FIRE waits here in between, as a player does. The turn has to be
  * running: nothing is drawn behind the card.
- *
- * The two frames first are the hands seeing the new skill; until then the old
- * one's draw is what the battle answers with.
  */
 export const weaponOut = (page: Page, ms = 10_000): Promise<void> =>
   page.evaluate(async (limit) => {
-    const pow = (window as unknown as { pow?: { debug?: { readying(): number } } }).pow
+    const pow = (window as unknown as { pow?: { debug?: { mayAct(): boolean } } }).pow
     if (!pow?.debug) throw new Error('no battle scene is up — window.pow.debug is missing')
     const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
     const deadline = performance.now() + limit
-    await frame()
-    await frame()
-    while (pow.debug.readying() > 0) {
-      if (performance.now() >= deadline) throw new Error('the weapon never came out')
+    while (!pow.debug.mayAct()) {
+      if (performance.now() >= deadline) throw new Error('the weapon never came out: the pig may not act')
       await frame()
     }
   }, ms)

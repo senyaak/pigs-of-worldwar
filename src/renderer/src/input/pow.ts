@@ -338,9 +338,9 @@ export interface DebugHooks {
   /** How full the power gauge is, 0..1, or null when nothing is charging
    * (lib/game/gauge.ts). */
   charging(): number | null
-  /** Seconds left of the draw of the weapon in hand, 0 once it is out: FIRE
-   * does nothing before (three/debug.ts). */
-  readying(): number
+  /** Whether the acting pig may act: FIRE does nothing while it may not
+   * (lib/game/mayAct.ts). */
+  mayAct(): boolean
   /** Where the shot sequence has got to — 'fuse', 'wind' (a throw's clip is
    * on and the grenade not yet out), 'flight', or null when the pig is its
    * own again (lib/game/shot.ts). */

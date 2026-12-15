@@ -11,13 +11,15 @@ import { committed } from './waits'
 export const viewOf = (core: BattleCore): BattleView => {
   const { game, indoors, dropIn, intent, sights, attack, homingAim, state } = core
   const inside = indoors.inside(game.currentPig)
+  const mayAct = pigMayAct(core)
   return {
     loco: state.loco,
     aimAngle: sights.angle(),
-    scoped: sights.scoped(state.holding, pigMayAct(core)) && !dropIn.running(),
+    scoped: sights.scoped(state.holding, mayAct) && !dropIn.running(),
     sighting: sights.sighting(state.holding) && !dropIn.running(),
     zoom: sights.zoom(),
     readying: state.readying,
+    mayAct,
     holding: state.holding,
     still: state.still,
     driving: intent.walk !== 0 || intent.turn !== 0,

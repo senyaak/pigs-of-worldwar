@@ -394,9 +394,9 @@ export interface DebugParts {
   decoys: () => number
   /** How full the power gauge is, 0..1, or null when nothing charges. */
   charging: () => number | null
-  /** Seconds left of the weapon in hand being drawn: FIRE does nothing until
-   * it is out (lib/game/mayAct.ts). */
-  readying: () => number
+  /** Whether the acting pig may act: FIRE does nothing while it may not
+   * (lib/game/mayAct.ts). */
+  mayAct: () => boolean
   /** Where the shot SEQUENCE has got to: the fuse, the flight, or nothing at
    * all (lib/game/shot.ts). */
   firing: () => string | null
@@ -751,7 +751,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       remains: () => parts.remains(),
       decoys: () => parts.decoys(),
       charging: () => parts.charging(),
-      readying: () => parts.readying(),
+      mayAct: () => parts.mayAct(),
       /** Where the shot sequence is: 'fuse' while the ten frames run down,
        * 'wind' while a throw's clip runs up to its release event,
        * 'flight' while the camera rides the bullet, null when the pig is its
