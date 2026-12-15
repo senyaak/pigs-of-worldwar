@@ -22,7 +22,7 @@ import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { createLobs } from '../src/lib/game/lobs'
 import { createMines } from '../src/lib/game/mines'
 import { ObstacleField } from '../src/lib/game/obstacles'
-import { settling, stageStill } from '../src/lib/game/battle/waits'
+import { settling } from '../src/lib/game/battle/waits'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import type { Bullets } from '../src/lib/game/bullets'
 import type { Lobs } from '../src/lib/game/lobs'
@@ -75,7 +75,7 @@ const pond = (from: { x: number; y: number; z: number }) => {
 }
 
 /** The battle's core with nothing moving in it but `shots` and `grenades`:
- * every other thing either wait asks is still. */
+ * every other thing the wait asks is still. */
 const stillBut = (shots: Bullets, grenades: Lobs): BattleCore => {
   const no = { live: () => 0, running: () => false, holding: () => false, waiting: () => 0 }
   return {
@@ -110,27 +110,25 @@ const stillBut = (shots: Bullets, grenades: Lobs): BattleCore => {
   } as unknown as BattleCore
 }
 
-/** Step until the water puts it out, then count the steps the battle's two
- * world waits hold while it sinks, and say whether they let go once it is gone. */
+/** Step until the water puts it out, then count the steps the battle's world
+ * wait holds while it sinks, and say whether it lets go once it is gone. */
 const holdThroughSink = (
   step: () => void,
   there: () => boolean,
   heard: BattleEvent[],
   core: BattleCore
-): { settling: number; unstill: number; sinking: number; after: { settling: boolean; still: boolean } } => {
+): { settling: number; sinking: number; after: boolean } => {
   for (let k = 0; !heard.some((one) => one.kind === 'doused'); k++) {
     if (k > 600) throw new Error('it never met the water')
     step()
   }
   let held = 0
-  let unstill = 0
   let sinking = 0
   for (; there() && sinking < 600; sinking++) {
     if (settling(core)) held++
-    if (!stageStill(core)) unstill++
     step()
   }
-  return { settling: held, unstill, sinking, after: { settling: settling(core), still: stageStill(core) } }
+  return { settling: held, sinking, after: settling(core) }
 }
 
 test('R1: a doused grenade holds the beat after the blow for its 25 sink frames, as a doused round does', { tag: '@nodata' }, () => {
@@ -149,13 +147,12 @@ test('R1: a doused grenade holds the beat after the blow for its 25 sink frames,
   // sinks for 25 frames…
   expect(grenade.sinking).toBe(SINK_STEPS)
   // exe: weapons/fire/water-douse.md, 0x435F97 — …every one of them raising
-  // `[0x537FC0]`; turns/aftermath.md, 0x495288 and 0x49537E — and both of the
-  // beat's waits stay while that is up: the world is still settling, and the
-  // stage is not still, on every step of the sink.
+  // `[0x537FC0]`; turns/aftermath.md, 0x495288 and 0x49537E — and the beat
+  // stays while that is up: the world is still settling on every step of the
+  // sink.
   expect(grenade.settling).toBe(SINK_STEPS)
-  expect(grenade.unstill).toBe(SINK_STEPS)
-  // …and once it is gone, nothing of it holds either.
-  expect(grenade.after).toEqual({ settling: false, still: true })
+  // …and once it is gone, nothing of it holds it.
+  expect(grenade.after).toBe(false)
 
   // The round, the same update and the same arm (0x435F8E): what the lob's
   // hold is measured against.
@@ -199,7 +196,7 @@ test('R1: the shot a doused grenade ends is not over until its sink is', { tag: 
   pig.holding = GRENADE
   attack.press()
   attack.hold(true)
-  expect(attack.begin(pig, GRENADE)).toBe('used')
+  expect(attack.begin(pig, GRENADE)).toBe('charging')
   for (let k = 0; lobs.all().length === 0; k++) {
     if (k > 600) throw new Error('it never left the hand')
     if (k === 30) attack.hold(false)

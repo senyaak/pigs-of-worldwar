@@ -1,0 +1,56 @@
+# When a pig may act
+
+One gate stands before every press of every pig, the player's and the
+computer's: `Pig::MayAct` (`weapons/fire/may-act.md`, 0x467A10..0x467ABD).
+`lib/game/mayAct.ts` is the gate and `lib/game/battle/mayAct.ts` reads it off
+the battle; the player's press, the aim keys, the aim view and the computer's
+arms all ask that one answer.
+
+- `[exe]` **A pig may not act** while:
+  - it is in the air: a jump from its crouch on, a fall, a flight, a jetpack's
+    ride, a canopy (0x467A28, the crouch 0x46C243);
+  - its landing's clip plays, or its get-up's after a flight (0x467A35,
+    0x467A41). A move key ends either at once, a turn key too (0x46AF7F);
+  - it holds nothing, or 64, which nothing gives (0x467A49..0x467A56);
+  - it holds 50 JETPACK with no pack on its back (0x467A58..0x467A65);
+  - on foot, its weapon is still being drawn, from the pick to the draw
+    clip's end (0x467A67..0x467A7C, 0x467A92..0x467AA2). A skill that plays
+    no draw, 53, 55, 56, 60, 61, 63 and 66, has nothing to wait for
+    (`anim/draw-clips.py`, 0x493BC8);
+  - it is wedged in a wall (0x467A7E) or in water (0x467A88);
+  - it has pressed FIRE and the shot has not gone, or the attack's clip still
+    plays (0x467AA4, 0x467AAC).
+
+  `unit/mayAct.spec.ts`, `unit/pressGate.spec.ts`, `e2e/002/may-act.spec.ts`.
+- `[exe]` **The pause is not a test of ours**: the exe's first one is the game
+  state 8 (0x467A1A), and here nothing presses, aims or thinks in the pause.
+- `[exe]` **A refused press is lost.** The key held through the refusal starts
+  nothing when it ends; it has to come up and go down again (0x493739).
+  `fireButton`, `lib/game/battle/firing.ts`.
+- `[exe]` **And so is the charge.** The press handler asks the gate on every
+  frame the gauge fills, before it looks at the button: a pig thrown off its
+  feet mid-charge throws nothing, its gauge empties (0x49376D), the turn's
+  clock runs again (0x493752) and the turn is still its own, the fire routine
+  (0x493E40) never having run. `refuseCharge`, `lib/game/battle/firing.ts`;
+  a gauge weapon is counted as used at the release, `useWeapon`.
+- `[exe]` **The gauge itself holds nobody.** No test reads it, and the shot
+  pending rises at `Pig::Fire` (0x469374), which the release calls.
+- `[exe]` **A press that goes to what the pig has out is not asked.** A parked
+  grenade, a ridden jetpack, a guided missile in flight take the press before
+  the pig does (0x494829, 0x494839). `elsewhere`, `lib/game/attack.ts`.
+- `[exe]` **The aim keys do nothing** for a pig that may not act (0x46A803),
+  and **the aim view stays off the sights**: the view key then shows the throw
+  camera whatever the gun (0x492DF1, 0x492E3D → 0x492E7A;
+  `weapons/fire/aim-camera-held.md`). `lib/game/sights.ts`.
+- `[exe]` **The computer waits.** An arm refused answers no FIRE that frame and
+  asks again on the next: the shot ([../computer-aim.md](../computer-aim.md)),
+  the blow (0x444FA5), the mine and the charge (0x446367), the step after a
+  heal and the give-up ([../computer-walk.md](../computer-walk.md),
+  [../computer-plan.md](../computer-plan.md)). `mayAct` in `lib/game/ai.ts`.
+- `[gap]` **Putting a weapon away has no clip here**: the exe plays the draw
+  backwards and refuses to its end, the remake empties the hand at once and
+  refuses by the empty hand. When the weapon goes away is
+  [#1009](https://github.com/senyaak/pigs-of-worldwar/issues/1009).
+- `[gap]` **The get-up is clip 10's length after every landing**: after a
+  flight the exe has clip 40 too, which is
+  [#903](https://github.com/senyaak/pigs-of-worldwar/issues/903).

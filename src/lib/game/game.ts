@@ -87,11 +87,15 @@ export interface Pig {
   voice: number
   /**
    * Points, and its RECORD says how many it started with — a grunt fifty, a
-   * heavy a hundred and twenty (lib/game/health.ts). At or below zero the pig
-   * is dead; nothing here caps it above, because the original's heal does
+   * heavy a hundred and twenty (lib/game/health.ts). A blow can leave a LIVING
+   * pig at nought or under, so it says nothing of whether the pig is dead
+   * (`dead`); nothing here caps it above, because the original's heal does
    * not either.
    */
   health: number
+  /** Whether it has died: the exe's states 6, 7 and 8 (lib/game/health.ts,
+   * `Mortal`). Absent while it lives. */
+  dead?: boolean
   /**
    * How winded it is: the exe's `[pig+0x1b8]`, nought when it steps in
    * (0x466b7b). Its legs raise and drain it a frame at a time and at 250 it

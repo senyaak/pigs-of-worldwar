@@ -37,6 +37,7 @@ import { TerrainQuery } from '../src/lib/game/terrain'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
+import { die } from '../src/lib/game/health'
 import { terrain, terrainBlocks } from './fixture'
 
 const MINE = 35
@@ -181,7 +182,7 @@ test('a detector lights the tile it can see, and a corpse still does until it is
   expect(mines.revealed([eyes])).toEqual([{ col: 32, row: 32, x: 256, z: 256 }])
   // exe: scanner/visibility.md, 0x4768D5 — the gate refuses state 8 and lets
   // DEAD's 6 through, and 0x468232 writes 8 only when the body leaves the map.
-  eyes.health = 0
+  die(eyes)
   expect(mines.revealed([eyes]), 'a body on the map still sees').toHaveLength(1)
   eyes.gone = true
   expect(mines.revealed([eyes]), 'a gone pig sees nothing').toEqual([])

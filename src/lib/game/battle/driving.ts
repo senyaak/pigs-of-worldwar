@@ -15,6 +15,7 @@ import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
 import { turnGun } from './gun'
 import { driveHull } from './hull'
+import { pigMayAct } from './mayAct'
 import { committed } from './waits'
 import { walkGrantFor } from '../walkGrant'
 
@@ -80,16 +81,18 @@ export const drivePig = (
   // The SIGHTS are a different control set, not a locked one. The one thing
   // the aim view does take away is the JUMP: the exe routes input through its
   // own branch while the aim bit is down (0x4928dc).
-  if (sights.scoped(state.holding)) state.jumpRequested = false
+  const mayAct = pigMayAct(core)
+  const scoped = sights.scoped(state.holding, mayAct)
+  if (scoped) state.jumpRequested = false
 
   // Down the sights the turn drives the SCOPE, and the tremor's other axis
   // turns the pig — both come back out of the sights as one number, so the
   // camera, the model and the shot read it off the heading and cannot
   // disagree (lib/game/sights.ts).
-  const scoping = sights.scoped(state.holding) && attack.firing() === null
+  const scoping = scoped && attack.firing() === null
   const swung = sights.turnStep({
     holding: state.holding,
-    committed: committed(core),
+    mayAct,
     firing: attack.firing() !== null,
     turning,
     barrel,
@@ -121,8 +124,8 @@ export const drivePig = (
     // **…but not the dead.** `Pig::TryMove`'s sweep meets no body with bit 0
     // of `[body+0x44]` (`movement/sweep.md`, 0x406A3F), and a death sets it on
     // the way into the dying clip and again on the way off the map
-    // (`outByDeath`, lib/game/battle/bodies.ts). A corpse still riding its
-    // blow is in the way like anyone.
+    // (`outByDeath`, lib/game/battle/bodies.ts). A corpse still lying,
+    // the one a lost turn left, is in the way like anyone.
     //
     // **WALKING ONLY.** A body in the air has the map's objects in its way
     // and nothing else — another pig is something to knock over up there, not

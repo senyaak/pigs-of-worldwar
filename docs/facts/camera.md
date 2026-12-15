@@ -71,9 +71,10 @@
   `e2e/002/hurt-visit.spec.ts`. As for the press view, the body is the pig's
   origin, the hip (`lib/game/body.ts`). Not built: the extra distance a pig on
   a parachute adds, 25 a step (0x4A1E31..0x4A1E5E), which no pig carries at
-  the end of a turn; and the same mode on a dying pig, which drifts back
-  (`damage/dying-camera.md`), for which the remake keeps its own death view
-  (`three/chase.ts` `DYING_DRIFT`, senyaak/pigs-of-worldwar#748).
+  the end of a turn. **A dying pig gets the same cut once**, as its dying
+  starts (0x4A1AB9, settled at 0x4A1C7F; spec `e2e/002/death-at-turn-end.spec.ts`);
+  the slow drift back after it (`damage/dying-camera.md`) is still the remake's
+  own death view (`three/chase.ts` `DYING_DRIFT`, senyaak/pigs-of-worldwar#849).
 
 - `[exe]` **THE BARREL CAM, mode 0x11.** Holding the aim view with a
   pillbox's 45 HEAVY M-GUN or 46 FLAME THROWER takes the camera off the

@@ -38,8 +38,8 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   § What marks a cell, 0x461D43, 0x461D82). `unit/searchGrid.spec.ts`, on a
   river with one piece over it.
 - `[exe]` On a field the battle has changed, a pig is in the way while it is
-  drawn: alive, and also while dying, the corpse riding its blow and then
-  playing out its death. Dead, gibbed, hidden, inside a vehicle or building
+  drawn: alive, and also while dying, the corpse lying until it is marked and
+  then playing out its death. Dead, gibbed, hidden, inside a vehicle or building
   or aboard the airship it is not; a hidden pig's decoy fences the grid like
   any scenery, at the box its kind is built with, and a dead pig's crates do
   not (`ai/path-search.md` § The other pigs, 0x462530, 0x4682C0;
@@ -325,18 +325,17 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe]` **After 52's strike the turn goes on**: the heal's arm counts the
   press, `[ai+0x45C]`, and clears the blow's `[ai+0x460]` (0x446C77..0x446C98).
   From then on, each exe frame: while the pig may not act (`Pig::MayAct`
-  0x467A10: nothing in hand or 64, in the air, a press or a clip it committed
-  to) it stands (0x446C08..0x446C18); under 1536 (0x600) from the friend,
+  0x467A10, [weapons/may-act.md](weapons/may-act.md)) it stands (0x446C08..0x446C18); under 1536 (0x600) from the friend,
   measured in 3-D, it steps back (0x446C1B..0x446C32); from 1536 it takes the
   head of the enemy list as its target and thinks again with 0x2053, the
   shots, blows, heals, crates and special kit (0x446C3C..0x446C54;
   `ai/executor-arms.md` § The arms, 0x446BF0). `lib/game/healArm.ts`, the
   heal's rung of `lib/game/grunt.ts`, `mayAct` in
   `lib/game/battle/machineFacts.ts`.
-- `[gap]` `mayAct` asks only the hand, the air and the committed hold; the
-  rest of `Pig::MayAct`'s tests (the game state 8, `[pig+0x1FE]`,
-  `[pig+0x21D]`, `[pig+0x58]`, `[pig+0x384..0x388]`, 0x471FA0) are not
-  modelled (#666).
+- `[exe]` **Every arm's `mayAct` is the whole gate**, the one the player's
+  press asks: the hand, its draw, the air, the landing, the wall, the water
+  and the attack under way (0x467A10..0x467ABD;
+  [weapons/may-act.md](weapons/may-act.md)).
 - `[exe]` The arm's test of the count for a third press (0x446C93) is never
   met: the arm reaches the blow only with the count at 0 (0x446BFE..0x446C00)
   and every reset clears it (0x444409), so the hands are laid on once a plan.

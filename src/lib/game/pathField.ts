@@ -41,7 +41,7 @@ export interface PathField {
  * **Whether a pig is drawn** — its `[pig+0x30]`, the one thing the loop
  * 0x462530 asks a pig besides its body type (`ai/path-search.md` § The other
  * pigs, the table of the byte's writers). Drawn alive, and drawn while DYING:
- * nothing on the way from the hit (state 6) through the dying clip (state 7)
+ * nothing on the way from the death (state 6) through the dying clip (state 7)
  * writes the byte. Not drawn once `gone` (the death dispatcher's 0 at
  * 0x4682C0, which an overkill reaches from the same hit), hidden by HIDE
  * (0x47D3AC), inside a vehicle or building (0x47CAB0, 0x47CB64, 0x47D723) or

@@ -11,11 +11,11 @@ import { isPlanted } from '../grenade'
 import { isDead } from '../health'
 import { ANIM, inWater } from '../locomotion'
 import { CLOCK_WARNING } from '../turns'
-import { WALK_AWAY_QUIET, beginWalkAway } from '../walkAway'
 import type { WalkAway } from '../walkAway'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
 import { turnEndPass } from './hurtWatch'
+import { beginStillness } from './stillness'
 import { committed, settling } from './waits'
 
 /**
@@ -38,7 +38,6 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
     grenades,
     mines,
     tumbles,
-    drowning,
     walkHome,
     emit,
     everyone,
@@ -47,11 +46,6 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
   } = core
   // Mode 13: the line holds nobody from here on (`terrain/boundary.md`).
   state.loco.heldAtLimit = false
-  // …and this turn ends through the pass, which finds a corpse a lost turn
-  // left lying and marks it (0x49772F, 0x49778A): it dies inside this beat
-  // like any other, which holds for it (`walkAwayBeat`; lib/game/corpses.ts,
-  // `mark`).
-  core.corpses.mark()
   // …and `Game::EndTurn` raises the turn clock's hold (0x4944B0): the clock
   // stands through the beat (lib/game/clockHold.ts).
   state.clockHold = ClockHold.Up
@@ -118,27 +112,15 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
   // been read. This is the aftermath camera a broken object already uses.
   const burning = grenades.all().find((one) => isPlanted(one.skill) && !one.doused)
   if (burning) state.aftermath = beginAftermath({ x: burning.x, y: burning.y, z: burning.z })
-  state.walkAway =
-    carry ??
-    beginWalkAway(
-      {
-        pigs: everyone,
-        query,
-        soaked: drowning.soaked,
-        outside: walkHome.outside,
-        wear: (pig, clip) => anim.setClip(pig, clip),
-        emit
-      },
-      // The end of a turn waits its fifteen quiet frames (lib/game/walkAway.ts).
-      WALK_AWAY_QUIET
-    )
+  if (carry === undefined) beginStillness(core)
+  else state.walkAway = carry
   state.jumpRequested = false
   attack.swallow()
 }
 
 /** The WALK AWAY beat, while it runs; true while it has the frame. */
 export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
-  const { game, query, corpses, attack, state } = core
+  const { game, query, attack, state } = core
   // The beat at the END of a turn: mode 13, WALK AWAY. Nobody is driving, the
   // clock does not run, and everyone still in the water makes for the nearest
   // shore (lib/game/walkAway.ts). It holds until they are all out and the
@@ -151,22 +133,14 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
     // …and it holds for an unpaid script step too, so the turn cannot be handed
     // over on top of one. `focus` clears the debt, which is right for a warp and
     // fatal here.
-    // A corpse holds this beat WHOLE — riding or playing — where `settling`
-    // deliberately counts only the playing ones. The riding corpse must not
-    // block the beat from STARTING (that was the deadlock, see `settling`),
-    // but once the beat runs it may not END under one either: the corpse's
-    // own DEATH_QUIET and this beat's quiet are the same fifteen frames counted
-    // from the same stillness, and a beat that could finish first would
-    // hand the turn over in the very step the dying was due to start.
-    // Once the corpse is gone this is the exe's mode 14 after the death:
-    // fifteen quiet steps from the step its boots appear, held only by what
-    // its blast threw. The BOOTS hold nothing — their update never runs and
-    // their body is born asleep (`turns/aftermath.md` § After a death,
-    // 0x495340, 0x49539C; `damage/remains.md` § The boots' body).
-    const done = state.walkAway.update(
-      delta,
-      settling(core) || state.pending.length > 0 || corpses.live() > 0
-    )
+    // A corpse whose dying PLAYS holds it (`settling`); one that lies waiting
+    // does not, because what it waits for is the pass this beat ends in.
+    // After a death this same beat is the exe's mode 14: fifteen quiet steps
+    // from the step the boots appear, held only by what the corpse's blast
+    // threw. The BOOTS hold nothing — their update never runs and their body
+    // is born asleep (`turns/aftermath.md` § After a death, 0x495340,
+    // 0x49539C; `damage/remains.md` § The boots' body).
+    const done = state.walkAway.update(delta, settling(core) || state.pending.length > 0)
     // A pig thrown by the charge it planted is still in the air, and the beat is
     // waiting for it (`settling`). Its flight owns its position for as long as it
     // lasts; the swim to shore is what the beat does with pigs on the ground.
@@ -185,9 +159,9 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
     if (done) {
       state.walkAway = null
       // The mode machine goes on from mode 13 to the pass over who was hurt
-      // (0x494570, `[game+0x518]` -> 0x497760): the camera to each pig left
-      // badly hurt, then the sergeant or the handover
-      // (lib/game/battle/hurtWatch.ts).
+      // (0x494570, `[game+0x518]` -> 0x497760): each pig brought to nothing
+      // dies, the camera goes to each left badly hurt, then the sergeant or
+      // the handover (lib/game/battle/hurtWatch.ts).
       // Its per-pig arm also zeroes the madness timer and released (0x467EC0,
       // 0x467EDE): nobody stays released into the next turn.
       core.madness.settle()

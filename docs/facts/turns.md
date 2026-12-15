@@ -17,7 +17,7 @@
 
 - **A blow on the pig being played ends its turn.** A bullet, a blade or a
   blast that lands on the acting pig hands the turn on once the world is quiet,
-  on any number of points and whether or not it dies; a blow on any other pig
+  on any number of points and whatever health it is left on; a blow on any other pig
   leaves the turn running. The water, a fall and the poison are not blows.
   `turns/notes.md` (0x467C56..0x467C6B → 0x494430), `damage/dying-body.md`
   § No blow kills on the spot (the bullet 0x478835 / 0x4788AC, the blade
@@ -26,8 +26,10 @@
 
 - **The turn's end looks at each pig it left badly hurt.** Once everything has
   stopped, the game goes over the pigs, side by side and each side's in order:
-  every pig hurt since the last look sneezes or brushes itself off, and the
-  first one that was hurt and is now under twenty points is looked at. The
+  every pig hurt since the last look sneezes or brushes itself off, the first
+  one a blow brought to nothing dies there and is watched to its end
+  ([remains.md](remains.md)), and the first one that was hurt and is now under
+  twenty points is looked at. The
   camera stays on it for 2.98 s, or from 1.49 s on until any key; on the
   computer's turn 1.49 s. Then the game goes on from that pig to the next one
   hurt under twenty, and only when none is left to the sergeant's remark or
@@ -42,11 +44,9 @@
   stands is [camera.md](camera.md). `[exe]`
 - `[gap]` **What is not built of that look.** Mode 16 also waits for the hurt
   pig's own line to end before it looks again (0x491A5B); the remake keeps no
-  line for a pig other than the acting one, and the look says none. The walk
-  also stops on a dying pig, in its order among the hurt (mode 15, 0x4977FC);
-  the remake's dying plays out on its own before the end-of-turn beat lets go
-  (`lib/game/corpses.ts`), so every death is seen before any hurt pig is
-  (senyaak/pigs-of-worldwar#748).
+  line for a pig other than the acting one, and the look says none. A dying
+  pig is watched through its clip and its bang, not for mode 15's own seconds,
+  and no key cuts that (senyaak/pigs-of-worldwar#748).
 
 - **The turn clock is held from the press to the shot.** It stops the moment
   FIRE is pressed — at once for a skill with no gauge, from the first frame of
@@ -80,12 +80,12 @@
   `lib/game/battle/firing.ts`, `menuShut` in `lib/game/battle/view.ts`;
   `unit/keptTurnLimits.spec.ts`. `[exe]`
 
-- **The beats wait fifteen quiet frames, 0.6 s.** The end of a turn, the
-  aftermath of a blow and a dead pig's wait before its dying all hold until
-  everything has been still for fifteen frames; anything that moves again
-  starts the count over. `turns/aftermath.md` (0x4952BC, 0x415420),
-  `damage/dying-body.md` (0x46F62B); `BEAT_QUIET_FRAMES` in
-  `lib/game/aftermath.ts`, `WALK_AWAY_QUIET`, `DEATH_QUIET`. `[exe]`
+- **The beats wait fifteen quiet frames, 0.6 s.** The end of a turn, each
+  dying at its end and the aftermath of a blow all hold until everything has
+  been still for fifteen frames; anything that moves again starts the count
+  over. `turns/aftermath.md` (0x4952BC, 0x495340, 0x415420);
+  `BEAT_QUIET_FRAMES` in `lib/game/aftermath.ts`, `WALK_AWAY_QUIET`,
+  `lib/game/battle/stillness.ts`. `[exe]`
 
 - **After a death the boots hold nothing.** Once the dying pig goes off, the
   end of the turn waits the same fifteen quiet frames from the step its boots

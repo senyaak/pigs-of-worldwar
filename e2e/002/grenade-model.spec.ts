@@ -22,7 +22,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, holding, nextTurn, press, release, warp } from '../controller'
+import { beginTurn, holding, nextTurn, press, release, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
@@ -250,6 +250,7 @@ const throwAndLook = async (
     await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), skill)
   ).toBe(true)
   await expect.poll(() => holding(page)).toBe(skill)
+  await weaponOut(page)
 
   // A third of the gauge: out of the pig's reach, short of the dummy.
   await press(page, 'fire')

@@ -29,6 +29,7 @@ import { FRAME_SECONDS } from './ballistics'
 import { skinOf } from './nations'
 import type { MapObject } from '../formats/pog'
 import type { Pig, Player } from './game'
+import { isDead } from './health'
 
 /** Resting size — `afSetScannerSizeSmall(0)`, `[0x1002C680]` (0x1000FFA0). */
 export const SCANNER_SCALE = 0.151072
@@ -357,7 +358,7 @@ export function pigBlips(
     for (const pig of players[team].pigs) {
       // A dead pig never reaches the sort list at all: `Pig::Draw` returns at
       // 0x440A44 on state 8 before it touches the model.
-      if (pig.health <= 0) continue
+      if (isDead(pig)) continue
       if (away(pig)) continue
       if (HIDDEN_CLASSES.has(pig.pigClass) && !own) continue
       // A DISGUISED pig is off the board for EVERYONE, its own side included

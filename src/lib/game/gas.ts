@@ -199,8 +199,7 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
         // sneezes and goes back to standing about. The madness arm plays no
         // clip (0x477A40..0x477B09).
         if (cloud !== GasCloud.Madness) emit({ kind: 'clip', pig: pig.id, index: SNEEZE_CLIP, once: true })
-        if (outcome === 'died' || outcome === 'gibbed')
-          emit({ kind: 'killed', pig: pig.id, by: shot.owner, gibbed: outcome === 'gibbed' })
+        if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by: shot.owner, gibbed: true })
       }
       // …and the bit goes on (or is refreshed) for EVERYONE the cloud reaches,
       // AFTER the points, as each arm writes it (0x4779FA, 0x477B09, and the

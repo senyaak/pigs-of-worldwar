@@ -19,7 +19,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
-import { press, release } from '../controller'
+import { press, release, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { AUTHORED_HEIGHT, LAYOUT } from '../../src/renderer/src/ui/hud/layout'
 
@@ -94,7 +94,7 @@ async function chargedLens(page: Page, skill: number): Promise<number> {
   await expect.poll(async () => holdingOf(page), { message: `skill ${skill} in hand` }).toBe(skill)
   // The getting-it-out clip, as e2e/002/bazooka.spec.ts waits it out: gestures
   // are not actions yet (docs/todo/failures-and-actions.md).
-  await page.waitForTimeout(900)
+  await weaponOut(page)
   await press(page, 'fire')
   // The gauge is drawn only while it charges (lib/game/gauge.ts); the lens rides on it.
   await expect.poll(async () => charging(page), { message: 'the gauge up', timeout: 4000 }).not.toBeNull()

@@ -28,6 +28,7 @@ import { TILE_WATER } from '../formats/pmg'
 import { DeathKind } from './corpses'
 import type { BattleEvent } from './events'
 import type { Pig } from './game'
+import { die } from './health'
 import { SWAMP_TILE } from './terrain'
 import type { TerrainQuery } from './terrain'
 
@@ -72,6 +73,6 @@ export const noShoreKind = (query: TerrainQuery, x: number, z: number): DeathKin
  * corpse list its kind and the tally that it is nobody's kill (`noShore`,
  * lib/game/events.ts). */
 export const noShoreDeath = (query: TerrainQuery, pig: Pig): Extract<BattleEvent, { kind: 'killed' }> => {
-  pig.health = 0
+  die(pig)
   return { kind: 'killed', pig: pig.id, noShore: noShoreKind(query, pig.position.x, pig.position.z) }
 }

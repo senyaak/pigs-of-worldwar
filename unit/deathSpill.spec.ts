@@ -11,7 +11,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { createCorpses, DeathKind, DEATH_CHARGES, DEATH_QUIET } from '../src/lib/game/corpses'
+import { createCorpses, DeathKind, DEATH_CHARGES } from '../src/lib/game/corpses'
 import { createScenery } from '../src/lib/game/scenery'
 import type { Scenery } from '../src/lib/game/scenery'
 import { createPockets } from '../src/lib/game/pickpocket'
@@ -27,8 +27,6 @@ import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
-
-const QUIET_STEPS = Math.round(DEATH_QUIET / STEP_SECONDS)
 
 /**
  * 0x84 along a quarter, a half or three quarters of a turn comes out at 131,
@@ -98,7 +96,6 @@ const die = (pig: Pig, scenery: Scenery, heard: BattleEvent[], query: TerrainQue
       query,
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -109,8 +106,10 @@ const die = (pig: Pig, scenery: Scenery, heard: BattleEvent[], query: TerrainQue
     },
     (event) => heard.push(event)
   )
-  corpses.claim(pig, null, false)
-  for (let step = 0; step <= QUIET_STEPS + 2 && corpses.live() > 0; step++) corpses.update(STEP_SECONDS)
+  corpses.claim(pig, null)
+  // Marked as the turn-end pass marks it (exe: damage/dying-body.md, 0x49778A).
+  corpses.mark(pig)
+  for (let step = 0; step < 4 && corpses.live() > 0; step++) corpses.update(STEP_SECONDS)
   expect(pig.gone, 'the death played out').toBe(true)
   const spilled = scenery
     .remaining()

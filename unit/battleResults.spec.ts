@@ -6,6 +6,7 @@ import { test, expect } from '@playwright/test'
 
 import { Game } from '../src/lib/game/game'
 import { ABORTED, BattleEnd, NO_LEADER, battleResults, strictLeader } from '../src/lib/game/battleResults'
+import { die } from '../src/lib/game/health'
 import { createScoreboard } from '../src/lib/game/scoreboard'
 
 const game = (): Game =>
@@ -27,17 +28,18 @@ test('R1: the outcome is the side with strictly the most health left', { tag: '@
   const [tommy, fritz] = battle.players
   // exe: debrief/skirmish-table.md, 0x45F26A..0x45F286 — strictly the largest
   // [side+0xE4], the health of its pigs still in (0x4991B9..0x4991CE).
-  for (const pig of fritz.pigs) pig.health = -5
+  for (const pig of fritz.pigs) die(pig)
   tommy.pigs[0].health = 20
   const board = createScoreboard()
   expect(battleResults(battle.players, board, BattleEnd.Itself).outcome).toBe(0)
   // turns/game-over-counters.md — with human sides only, the second side left
   // alone is an end code 3 too, and the outcome is it.
-  for (const pig of tommy.pigs) pig.health = -1
+  for (const pig of tommy.pigs) die(pig)
+  fritz.pigs[1].dead = false
   fritz.pigs[1].health = 7
   expect(battleResults(battle.players, board, BattleEnd.Itself).outcome).toBe(1)
   // Nobody left: end code 1, the outcome −1 (0x47E531).
-  fritz.pigs[1].health = -1
+  die(fritz.pigs[1])
   expect(battleResults(battle.players, board, BattleEnd.Itself).outcome).toBe(NO_LEADER)
 })
 

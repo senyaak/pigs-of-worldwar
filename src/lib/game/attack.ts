@@ -44,11 +44,16 @@ import { HOMING_SKILL, STRIKES, TargetPress } from './targeting'
 export type Answered =
   /** Nothing, or something that carries on inside this state. */
   | 'none'
+  /** The gauge has started filling. Nothing is used yet: the fire routine runs
+   * when the button comes up or the gauge tops out (0x493B57 → 0x493E40),
+   * which `update` says, and a charge lost on the way never gets there
+   * (`loseCharge`). */
+  | 'charging'
   /** SKIP TURN was used, and the caller has to end the turn. */
   | 'skip'
   /**
-   * A WEAPON was used — the blade began its swing, the gun's fuse was lit, the
-   * gauge started filling. Which is what SPENDS the turn (lib/game/spend.ts), so
+   * A WEAPON was used — the blade began its swing, the gun's fuse was lit.
+   * Which is what SPENDS the turn (lib/game/spend.ts), so
    * it has to be told apart from a press that came to nothing: a second press
    * inside a shot is refused, and a press that only sets off a grenade already
    * lying about is not a fresh use of anything.
@@ -148,6 +153,13 @@ export interface AttackParts {
 }
 
 export interface Attack {
+  /**
+   * The FIRE button this frame — the one write, the player's and the
+   * computer's alike: `down` is the whole hold, `pressed` the frame it went
+   * down. Whether the pig may act on it is asked where the press is answered
+   * (lib/game/battle/firing.ts).
+   */
+  button(down: boolean, pressed: boolean): void
   /** The button went down this frame. */
   press(): void
   /** …and whether it is still down: the gauge wants the whole hold, and the
@@ -157,13 +169,26 @@ export interface Attack {
    * a blow both swallow the button — nothing is answered while either runs. */
   swallow(): void
   /**
+   * Whether a press now goes to something this pig already has out — a shot
+   * parked on it, a jetpack it rides, a guided missile in flight — and not to
+   * the pig's own hand. The battle input handler hands it there first
+   * (0x494829, 0x494839), and `Pig::MayAct` is asked only by the pig's own
+   * press (0x493739).
+   */
+  elsewhere(acting: Pig): boolean
+  /** `Pig::MayAct` refused with the gauge filling: the charge is gone
+   * (`[game+0x4E4]` = 0, 0x49376D), nothing is thrown, and the button still
+   * down starts nothing. True when there was a charge to lose. */
+  loseCharge(): boolean
+  /**
    * Answer the press, for the pig acting with `holding` in hand. Call once a
    * frame, before the walk.
    */
   begin(acting: Pig, holding: number | null): Answered
   /** Fill the gauge, run the fuse, and loose whatever it was. After the pig
-   * has been placed: the muzzle comes off the HAND bone. */
-  update(delta: number, acting: Pig, holding: number | null): void
+   * has been placed: the muzzle comes off the HAND bone. True on the frame a
+   * gauge is let go or tops out: the weapon is USED there (`Answered`). */
+  update(delta: number, acting: Pig, holding: number | null): boolean
   /** The shot in progress, or null. */
   firing(): Firing | null
   /**
@@ -181,6 +206,10 @@ export interface Attack {
   gauge(holding: number | null): number | null
   /** Whether the pig is committed on this state's account. */
   busy(): boolean
+  /** Whether a shot is pending or its attack clip still plays — `[pig+0x230]`
+   * and `[pig+0x2FC]`, what `Pig::MayAct` reads of a press (0x467AA4,
+   * 0x467AAC). A gauge filling is neither, nor is a round in the air. */
+  striking(): boolean
   /**
    * Whether the acting pig is still SAYING its firing line — the shot waits for
    * it (play's rule, lib/game/shot.ts). Polled once a frame from wherever the
@@ -243,6 +272,10 @@ export function createAttack(parts: AttackParts): Attack {
    * animation is over.
    */
   let laying: { untilDown: number; untilDone: number } | null = null
+  /** Seconds left of a throw's attack clip, which plays on past the event the
+   * thing leaves the hand at: `[pig+0x2FC]` is up to the clip's end
+   * (0x46E3F4, 0x46E70F). */
+  let throwing = 0
 
   /** Tell the battle the skill has acted (`AttackParts.shot`). */
   const acted = (pig: Pig, skill: number | null): void => {
@@ -265,7 +298,22 @@ export function createAttack(parts: AttackParts): Attack {
     parts.bark(skill)
   }
 
+  const elsewhere = (acting: Pig): boolean =>
+    grenades.parked(acting.id) || parts.jetpack.bailable() || parts.guided.live()
+
   return {
+    elsewhere,
+    loseCharge() {
+      if (gauge === null) return false
+      gauge = null
+      return true
+    },
+    button(down, pressed) {
+      // The PRESS is what a gun and a blade answer to; the gauge wants the
+      // whole hold, and the frame it ends.
+      if (pressed) requested = true
+      held = down
+    },
     press() {
       requested = true
     },
@@ -407,7 +455,7 @@ export function createAttack(parts: AttackParts): Attack {
         }
         if (which === TargetPress.None || gauge || firing) return 'none'
         gauge = beginGauge()
-        return 'used'
+        return 'charging'
       }
       // A MINE takes the lobbed family's door: it is `isPlanted` like TNT,
       // has no gauge (record +0x14 is 0), and its charge goes down at the
@@ -438,7 +486,7 @@ export function createAttack(parts: AttackParts): Attack {
         // The press starts it CHARGING and the throw comes on the release, or on
         // its own if it tops out first (0x493b39, lib/game/gauge.ts).
         gauge = beginGauge()
-        return 'used'
+        return 'charging'
       }
       if (isGun(holding)) {
         // **AN EMPLACED GUN IS THE BUILDING'S, and a pig on its feet holding
@@ -453,9 +501,9 @@ export function createAttack(parts: AttackParts): Attack {
         // (lib/game/skills.ts), so a pig really can be stood in a field with a
         // pillbox gun in its trotters.
         if (isEmplaced(holding) && !parts.mount?.(acting)) return 'none'
-        // A gun is a SEQUENCE, and a press while one is running is refused —
-        // `Pig::MayAct` is false from `Pig::Fire` until `Pig::Attack`. That
-        // refusal is the whole of why a rifle is not a machine gun.
+        // A gun is a SEQUENCE. `Pig::MayAct` refuses a press from `Pig::Fire`
+        // until `Pig::Attack` (lib/game/battle/firing.ts), and past it, while
+        // the round flies, the exe is in a wait that reads no press at all.
         if (firing) return 'none'
         arm(holding)
         return 'used'
@@ -473,6 +521,8 @@ export function createAttack(parts: AttackParts): Attack {
       return 'used'
     },
     update(delta, acting, holding) {
+      let used = false
+      throwing = Math.max(0, throwing - delta)
       if (gauge) {
         // A release adds nothing: the button up, the gauge fires as it stands
         // (0x4937a5..0x4937b7 → 0x493b46; lib/game/gauge.ts).
@@ -484,6 +534,7 @@ export function createAttack(parts: AttackParts): Attack {
           thrownWith = leavesWith(gauge.power)
           gauge = null
           arm(holding)
+          used = true
         }
       }
       // A CHARGE BEING LAID: the clip is running and the thing is owed. Play:
@@ -549,7 +600,8 @@ export function createAttack(parts: AttackParts): Attack {
           // sequence is still `firing` is what `busy` and `settled` read, so it
           // stays one — in its wind-up — and the camera has nothing to ride yet.
           anim.playOnce(acting, firearm.attackClip)
-          windUp(firing, (clipSeconds(parts.clips[firearm.attackClip]) * THROW_PHASE) / PHASE_UNITS)
+          throwing = clipSeconds(parts.clips[firearm.attackClip])
+          windUp(firing, (throwing * THROW_PHASE) / PHASE_UNITS)
         } else {
           // Where the sights were actually pointing — the drift is part of the
           // aim, not a decoration over it.
@@ -609,6 +661,7 @@ export function createAttack(parts: AttackParts): Attack {
           }
         }
       }
+      return used
     },
     firing: () => firing,
     settled() {
@@ -636,6 +689,7 @@ export function createAttack(parts: AttackParts): Attack {
     // …and a charge being laid holds the pig for the whole of its clip: the exe's
     // own `[pig+0x2FF]` is up from `Pig::Attack` until the animation is spent.
     busy: () => gauge !== null || firing !== null || laying !== null,
+    striking: () => firing?.phase === 'fuse' || firing?.phase === 'wind' || laying !== null || throwing > 0,
     setSpeaking(saying) {
       speaking = saying
     },
@@ -656,6 +710,7 @@ export function createAttack(parts: AttackParts): Attack {
       thrownWith = 0
       firing = null
       laying = null
+      throwing = 0
       speaking = false
     }
   }

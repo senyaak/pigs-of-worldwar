@@ -16,7 +16,7 @@ import { test, expect } from '@playwright/test'
 
 import { FIELD_COUNT, objectFromFields } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
-import { createCorpses, DeathKind, DEATH_QUIET } from '../src/lib/game/corpses'
+import { createCorpses, DeathKind } from '../src/lib/game/corpses'
 import { createScenery } from '../src/lib/game/scenery'
 import type { Scenery } from '../src/lib/game/scenery'
 import { tileCentre } from '../src/lib/game/scriptDrop'
@@ -28,8 +28,6 @@ import type { Anim } from '../src/lib/game/anim'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { terrain } from './fixture'
-
-const QUIET_STEPS = Math.round(DEATH_QUIET / STEP_SECONDS)
 
 /** A spawn marker carrying one command: field 14 the opcode, field 15 the
  * wait label low and the value high, field 16 the amount, 25/27 the drop point
@@ -105,7 +103,6 @@ const bench = (record: MapObject): Bench => {
       query: terrain(() => 0),
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -118,8 +115,10 @@ const bench = (record: MapObject): Bench => {
     (event) => log.push(event)
   )
   const die = (pig: Pig, atOnce: DeathKind | null): void => {
-    corpses.claim(pig, atOnce, false)
-    for (let step = 0; step <= QUIET_STEPS + 2 && corpses.live() > 0; step++) corpses.update(STEP_SECONDS)
+    corpses.claim(pig, atOnce)
+    // Marked as the turn-end pass marks it (exe: damage/dying-body.md, 0x49778A).
+    if (atOnce === null) corpses.mark(pig)
+    for (let step = 0; step < 4 && corpses.live() > 0; step++) corpses.update(STEP_SECONDS)
     expect(pig.gone, 'the death played out').toBe(true)
   }
   return { log, sent, scenery, die }

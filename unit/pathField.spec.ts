@@ -11,6 +11,7 @@ import type { MapObject } from '../src/lib/formats/pog'
 import { BUILT_SIDES, builtHalves } from '../src/lib/game/breakableBox'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { die } from '../src/lib/game/health'
 import { DISGUISE_MODELS } from '../src/lib/game/hide'
 import { createMines } from '../src/lib/game/mines'
 import { drawn, loose, pathFieldOf } from '../src/lib/game/pathField'
@@ -51,8 +52,8 @@ test('R1: a pig is drawn alive and while dying; not once gone, hidden or inside'
   // writers — dying (states 6 and 7) nothing writes it; the dispatcher's 0 at
   // 0x4682C0 (dead or gibbed), Pig::SetHidden's at 0x47D3AC, and the climb-in's
   // at 0x47CAB0, 0x47CB64 and 0x47D723 take it away.
-  dying.health = 0
-  dead.health = 0
+  die(dying)
+  die(dead)
   dead.gone = true
   hidden.hidden = true
   expect(drawn(acting, false)).toBe(true)

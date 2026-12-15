@@ -265,6 +265,27 @@ export const warp = (page: Page, x: number, z: number, heading: number): Promise
     { x, z, heading }
   )
 
+/**
+ * Wait until the weapon in hand is OUT and the pig may use it.
+ *
+ * exe: weapons/fire/may-act.md, 0x467A10..0x467ABD — `Pig::MayAct` is false
+ * from the pick to the end of the draw, SKIP TURN's included, and a press
+ * before that is lost (lib/game/mayAct.ts). So a spec that takes a skill and
+ * presses FIRE waits here in between, as a player does. The turn has to be
+ * running: nothing is drawn behind the card.
+ */
+export const weaponOut = (page: Page, ms = 10_000): Promise<void> =>
+  page.evaluate(async (limit) => {
+    const pow = (window as unknown as { pow?: { debug?: { mayAct(): boolean } } }).pow
+    if (!pow?.debug) throw new Error('no battle scene is up — window.pow.debug is missing')
+    const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+    const deadline = performance.now() + limit
+    while (!pow.debug.mayAct()) {
+      if (performance.now() >= deadline) throw new Error('the weapon never came out: the pig may not act')
+      await frame()
+    }
+  }, ms)
+
 /** What the acting pig has chosen out of the skill menu, or null. */
 export const holding = (page: Page): Promise<number | null> =>
   page.evaluate(() => {
@@ -287,7 +308,10 @@ export async function chooseSkill(page: Page, skill: number, cells = 12): Promis
   await press(page, 'skills')
   for (let step = 0; step < cells; step++) {
     await press(page, 'jump')
-    if ((await holding(page)) === skill) return true
+    if ((await holding(page)) === skill) {
+      await weaponOut(page)
+      return true
+    }
     await press(page, 'skills')
     await tap(page, 'turnRight')
   }
@@ -309,6 +333,7 @@ export async function chooseSkill(page: Page, skill: number, cells = 12): Promis
  */
 export async function skipTurn(page: Page, options: { beat?: boolean } = {}): Promise<void> {
   await tap(page, 'endTurn')
+  await weaponOut(page)
   await press(page, 'fire')
   await release(page, 'fire')
   // …and then the BEAT at the end of the turn is cut short, unless the caller

@@ -20,7 +20,7 @@ import { GAME_DIR } from '../launch'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { beginTurn, press, release, warp } from '../controller'
+import { beginTurn, press, release, warp, weaponOut } from '../controller'
 import { parsePog } from '../../src/lib/formats/pog'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { Opening, openBattle } from '../load'
@@ -185,6 +185,7 @@ test('the view rides a grenade smoothly — no step in what it is pointed at', a
   await warp(page, FIRST.x, FIRST.z - 900, 0)
   await beginTurn(page)
   expect(await give(page, GRENADE)).toBe(true)
+  await weaponOut(page)
 
   // Charge and let go: the camera leaves the pig and rides the throw
   // (three/battle.ts, `watch`).

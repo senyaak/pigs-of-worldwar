@@ -14,6 +14,7 @@ import { SKILL } from '../src/lib/game/skills'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
+import { die } from '../src/lib/game/health'
 
 const pigAt = (x: number, z: number, id = 1): Pig =>
   ({
@@ -82,7 +83,7 @@ test('nobody in the cone, and a victim with empty pockets — the two refusals',
 test('a DEAD pig is fair game — the exe screens nothing but distance and bearing', { tag: '@nodata' }, () => {
   const thief = pigAt(0, 0, 1)
   const corpse = pigAt(0, 600, 2)
-  corpse.health = 0
+  die(corpse)
   corpse.carrying.push({ skill: SKILL.TNT, amount: 1 })
   expect(stealTarget(thief, [thief, corpse])).toBe(corpse)
 })

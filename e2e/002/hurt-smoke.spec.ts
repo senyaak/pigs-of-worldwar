@@ -29,7 +29,7 @@
 import { existsSync } from 'node:fs'
 
 import { expect, test } from '../app'
-import { press, release, warp } from '../controller'
+import { press, release, warp, weaponOut } from '../controller'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 
@@ -259,6 +259,7 @@ test('a pig a grenade hurts lets grey puffs go, on the canvas', async ({ app }) 
   await warp(page, spot.x, spot.z, 0)
   expect(await page.evaluate((s) => (window as unknown as { pow: Pow }).pow.give(s), GRENADE)).toBe(true)
   await expect.poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.holding())).toBe(GRENADE)
+  await weaponOut(page)
 
   // A bare tap drops it at the pig's feet, and a second press sets it off where
   // it lies (e2e/002/grenade.spec.ts).
@@ -310,6 +311,7 @@ test('R3 a pig throwing on a cold map breathes a grey puff, on the canvas', asyn
   await openBattle(page, 'CAMP')
   expect(await page.evaluate((s) => (window as unknown as { pow: Pow }).pow.give(s), GRENADE)).toBe(true)
   await expect.poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.holding())).toBe(GRENADE)
+  await weaponOut(page)
   expect(await puffsUp(page), 'nothing smokes before the throw').toBe(0)
 
   // A bare tap throws it at the pig's feet; the breath comes at frame 10 of the

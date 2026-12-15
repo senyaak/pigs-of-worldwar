@@ -1,5 +1,7 @@
-// PHASE 002 (domain) — `Pig::MayAct` 0x467A10 as the computer's fire asks it
-// (lib/game/mayAct.ts; `weapons/fire/may-act.md`). Pure, no Electron.
+// PHASE 002 (domain) — `Pig::MayAct` 0x467A10, the gate of every press, the
+// player's and the computer's (lib/game/mayAct.ts; read whole in
+// `weapons/fire/may-act.md`): one scenario per test. Pure, no Electron. What
+// the battle hands it and what a refusal does is `pressGate.spec.ts`.
 
 import { test, expect } from '@playwright/test'
 
@@ -14,38 +16,56 @@ const ready: MayActReadings = {
   gettingUp: false,
   packOn: false,
   drawing: false,
+  wedged: false,
   soaked: false,
-  committed: false,
-  charging: false
+  attacking: false
 }
 
-test('#574: Pig::MayAct is true only when every test passes', { tag: '@nodata' }, () => {
-  // exe: weapons/fire/may-act.md — `al` is 1 only if every test passes
-  // (0x467AB4), 0 at the first that fails (0x467AB9).
+test('a pig on its feet with its weapon drawn may act', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/may-act.md, 0x467AB4 — 1 only when every test passes.
   expect(mayAct(ready)).toBe(true)
-  // 0x467A49..0x467A56: nothing in hand, or 64.
+})
+
+test('R1 WHEN the pig is in the air THEN it may not act', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/may-act.md, 0x467A28 — state 5.
+  expect(mayAct({ ...ready, airborne: true })).toBe(false)
+})
+
+test('R1 WHEN the pig stands in water THEN it may not act', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/may-act.md, 0x467A88 — `[pig+0x384]` above 0.
+  expect(mayAct({ ...ready, soaked: true })).toBe(false)
+})
+
+test('R1 WHEN the pig is wedged in a wall THEN it may not act', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/may-act.md, 0x467A7E — `[pig+0x388]` above 0.
+  expect(mayAct({ ...ready, wedged: true })).toBe(false)
+})
+
+test('R2 WHEN a landing or a get-up is playing THEN the pig may not act', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/may-act.md, 0x467A35 `[pig+0x1FE]`, 0x467A41 `[pig+0x21D]`.
+  expect(mayAct({ ...ready, gettingUp: true })).toBe(false)
+})
+
+test('R3 WHEN nothing is in hand, or 64 THEN the pig may not act', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/may-act.md, 0x467A49..0x467A56.
   expect(mayAct({ ...ready, holding: null })).toBe(false)
   expect(BINOCULARS).toBe(0x40)
   expect(mayAct({ ...ready, holding: BINOCULARS })).toBe(false)
-  // 0x467A28: in the air; 0x467A35, 0x467A41: landing, getting up.
-  expect(mayAct({ ...ready, airborne: true })).toBe(false)
-  expect(mayAct({ ...ready, gettingUp: true })).toBe(false)
-  // 0x467A67..0x467A7C, 0x467A92..0x467AA2: the draw.
-  expect(mayAct({ ...ready, drawing: true })).toBe(false)
-  // 0x467A88: frames in water above 0.
-  expect(mayAct({ ...ready, soaked: true })).toBe(false)
-  // 0x467AA4, 0x467AAC: a shot pending, an attack clip running.
-  expect(mayAct({ ...ready, committed: true })).toBe(false)
 })
 
-test('#574: 50 needs its pack; a filling gauge does not hold the pig', { tag: '@nodata' }, () => {
-  // exe: weapons/fire/may-act.md, 0x467A58..0x467A65 — 50 JETPACK asks for
-  // its pack, `[pig+0x5C]` = 0x19, and skips the hand-model test.
+test('R3 WHEN 50 JETPACK is in hand THEN the pig may act only with the pack on', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/may-act.md, 0x467A58..0x467A65 — `[pig+0x5C]` = 0x19.
   expect(mayAct({ ...ready, holding: SKILL.JETPACK })).toBe(false)
   expect(mayAct({ ...ready, holding: SKILL.JETPACK, packOn: true })).toBe(true)
-  // No test reads the gauge, and the shot pending `[pig+0x230]` rises at
-  // Pig::Fire (0x469374), after the release: the computer's FIRE is asked
-  // again on every held frame and keeps the hold (ai/fire.md § 6, 0x448E97).
-  expect(mayAct({ ...ready, committed: true, charging: true })).toBe(true)
-  expect(mayAct({ ...ready, charging: true, drawing: true })).toBe(false)
+})
+
+test('R3 WHEN the weapon is still being drawn THEN the pig may not act', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/may-act.md, 0x467A67..0x467A7C (no model in the hand)
+  // and 0x467A92..0x467AA2 (the channel on a clip 12..18).
+  expect(mayAct({ ...ready, drawing: true })).toBe(false)
+})
+
+test('R4 WHEN a shot is pending or its attack clip plays THEN the pig may not act', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/may-act.md, 0x467AA4 `[pig+0x230]`, 0x467AAC `[pig+0x2FC]`.
+  expect(mayAct({ ...ready, attacking: true })).toBe(false)
 })

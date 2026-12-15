@@ -14,6 +14,7 @@
 // Pure, like the rest of lib/game: clips and the pigs in, events out.
 
 import type { Anim } from './anim'
+import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Emit } from './events'
 import type { Pig } from './game'
@@ -43,6 +44,14 @@ export const UNDRAWN: ReadonlySet<number> = new Set([53, 55, 56, 60, 61, 63, 66]
 
 /** Whether taking this skill in hand draws it (0x493BC8). */
 export const drawsWeapon = (skill: number): boolean => !UNDRAWN.has(skill)
+
+/** How long taking this skill in hand draws for: its draw clip's length, and
+ * nothing for an empty hand or a skill that is not drawn (0x493BC8). */
+export const drawSeconds = (skill: Pig['holding'], clips: readonly ClipTiming[]): number => {
+  const { readyClip } = weaponOf(skill)
+  if (skill === null || readyClip === 0 || !drawsWeapon(skill)) return 0
+  return clipSeconds(clips[readyClip])
+}
 
 export interface WeaponDraw {
   /** Advance every pig's cursor and announce the draws its clip crossed. Once

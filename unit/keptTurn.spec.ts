@@ -54,6 +54,7 @@ import type { Strikes } from '../src/lib/game/strikes'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
+import { quietGate } from './quietGate'
 
 /** The COMMANDO, whose kit carries one jetpack (lib/game/kits.ts). */
 const COMMANDO = 4
@@ -158,6 +159,7 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
   const attack = createAttack(parts)
   const quiet = { running: () => false }
   core = {
+    ...quietGate(),
     game,
     query,
     bus,
@@ -190,7 +192,6 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
     homing: { live: () => false },
     airships: { holding: () => false },
     hullWater: { holding: () => false },
-    indoors: { all: () => [] },
     ejects: { live: () => 0 },
     effects: { busy: () => false },
     shots: { busy: () => false },
@@ -216,7 +217,7 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
     drowning.update(STEP_SECONDS, {
       acting: pig,
       walkAway: walkingAway(state),
-      aloft: state.loco.airborne !== null
+      aloft: () => state.loco.airborne !== null
     })
     steerCanopy(battle)
     const had =

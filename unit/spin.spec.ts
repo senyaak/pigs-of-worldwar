@@ -26,6 +26,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { NO_BODY } from '../src/lib/game/body'
 import { createBus } from '../src/lib/game/events'
+import { die } from '../src/lib/game/health'
 import { createChase } from '../src/renderer/src/three/chase'
 import { FIELD_OF_VIEW } from '../src/renderer/src/three/fieldOfView'
 import { terrain } from './fixture'
@@ -77,7 +78,7 @@ function spun(
     spawns: [{ x: 0, z: 0, y: 0, body: BODY }]
   })
   const pig = game.currentPig
-  if (dead) pig.health = 0
+  if (dead) die(pig)
   const spins: Spin[] = []
   let rolls = 0
   let flung = 0

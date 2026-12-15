@@ -15,6 +15,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { blastReach } from '../src/lib/game/grenade'
+import { die } from '../src/lib/game/health'
 import { ROUND_SMOKE, blastSmoke, createHurtSmoke, puffSpot } from '../src/lib/game/hurtSmoke'
 import type { HurtSmoke } from '../src/lib/game/hurtSmoke'
 import { ObstacleField } from '../src/lib/game/obstacles'
@@ -257,7 +258,7 @@ test.describe('R3 the removed stop smoking', () => {
     smoke.raise(pig, 125)
     // exe: effects/hurt-smoke.md § The block — only state 8 skips it; states 6
     // and 7, dead and dying, still run it.
-    pig.health = 0
+    die(pig)
     for (let frame = 0; frame < 5; frame++) smoke.update(EXE_FRAME)
     expect(puffs).toHaveLength(5)
     expect(smoke.left(pig)).toBe(120)
