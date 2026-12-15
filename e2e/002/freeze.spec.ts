@@ -10,7 +10,7 @@
 // nothing but pass. The bit's other setter, 18 TRANQUILLISER DART, is fired
 // through the engine's own guns here too (`weapons/medic.md` § 18
 // TRANQUILLISER DART; unit/bullets.spec.ts). What it looks like is
-// e2e/002/freeze-paint.spec.ts. Mode 3's other door, a poisoned pig on ten
+// e2e/002/freeze-paint.spec.ts, its clouds e2e/002/gas-cloud.spec.ts. Mode 3's other door, a poisoned pig on ten
 // points or fewer (0x48F8F2..0x48F902), is wired through the same handover and
 // is the last test here.
 

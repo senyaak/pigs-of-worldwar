@@ -13,13 +13,18 @@ import { SPRITE_FOCAL } from './cloud'
 export const PARTICLE_DEAD = 100
 
 /**
- * How wide a particle is drawn, world units, edge to edge, for the size law's
- * value `size` — `a1·10 + a2·age/10`, a1 the size at birth and a2 its signed
- * growth: the draw takes it `× 6000` (0x489D01..0x489D16) in the size unit every
- * effect sprite shares, a 480th of a world unit (`library/notes.md`, § The SIZE
- * unit). So 12.5 world units for each of the law's.
+ * How wide a particle is drawn, world units, edge to edge, on a screen `height`
+ * pixels tall, for the size law's value `size` — `a1·10 + a2·age/10`, a1 the size
+ * at birth and a2 its signed growth: the draw takes it `× 6000`
+ * (0x489D01..0x489D16) and the library divides by the depth alone, so in world
+ * units it is over the focal length, the screen's height (`library/notes.md`,
+ * § The SIZE unit). A taller screen draws the same particle smaller in the world.
  */
-export const particleWidth = (size: number): number => (size * 6000) / SPRITE_FOCAL
+export const particleWidthOn = (size: number, height: number): number => (size * 6000) / height
+
+/** …and at the battle's 640x480, whatever the screen: 12.5 world units for each
+ * of the law's. */
+export const particleWidth = (size: number): number => particleWidthOn(size, SPRITE_FOCAL)
 
 /**
  * A colour channel as the draw makes it, 0..255: `c × a10 × (100 − age) / 256`
