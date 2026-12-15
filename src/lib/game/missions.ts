@@ -129,3 +129,14 @@ export function bonusPoints(position: number): number {
   if (position <= 22) return 3
   return position === 23 ? 4 : 5
 }
+
+/** The map whose debrief starts its special bonus at one (0x484846). */
+const FREE_BONUS_MAP = 'BAY'
+
+/**
+ * Whether a position's debrief starts the special bonus at ONE — `[exe]`
+ * BAY's does, whatever happened on it, and no other's (0x484846,
+ * `debrief/notes.md` § The award). It is earned like a medal picked up: it
+ * lights the first token of the row and pays a promotion point.
+ */
+export const freeBonus = (position: number): boolean => CAMPAIGN[position] === mapId(FREE_BONUS_MAP)

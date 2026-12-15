@@ -86,6 +86,9 @@ const ONE_BONUS = 9
 // exe: 0x484D05 with n = 1 — the lone token stands at x 1950.
 const LONE = { x: 1950, y: -1700, z: 7000 }
 
+/** BAY's position (the order at 0x4D17F0, `army/notes.md`), one bonus too. */
+const BAY = 15
+
 /** The box around both. */
 const union = (a: Box, b: Box): Box => ({
   left: Math.min(a.left, b.left),
@@ -187,6 +190,30 @@ test('the tokens stand where the exe projects them, about 53 px tall', async ({ 
     })
   }
   await page.evaluate(() => (window as unknown as { pow: Pow }).pow.debrief?.close())
+})
+
+test("BAY's special token is lit with nothing picked up", async ({ app }) => {
+  const { page } = app
+  const angle = 0x300
+  const token = async (position: number, earned: number): Promise<Pixel[]> => {
+    await page.evaluate(
+      ({ position, earned }) =>
+        (window as unknown as { pow: Pow }).pow.debrief?.open(position, earned),
+      { position, earned }
+    )
+    const [seen] = await painted(page, angle, [boxOf(LONE, angle)])
+    return seen.pixels
+  }
+  const lit = await token(ONE_BONUS, 1)
+  const dim = await token(ONE_BONUS, 0)
+  const bay = await token(BAY, 0)
+  await page.evaluate(() => (window as unknown as { pow: Pow }).pow.debrief?.close())
+
+  // exe: debrief/notes.md § The award, 0x484846 — BAY's sum starts at one, so
+  // the first token of its row is earned (0x484CEB) whoever took what.
+  expect(lit.length).toBeGreaterThan(100)
+  expect(dim).not.toEqual(lit)
+  expect(bay).toEqual(lit)
 })
 
 test('an unearned special token is see-through, its colours unchanged', async ({ app }) => {
