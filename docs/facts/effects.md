@@ -51,16 +51,13 @@
   `[exe]` Every cloud record is drawn at `cloudWidth`, the reading above: row 0's
   are 21 units across at birth and 11 at the end, against a pig of 320
   (`library/notes.md`, § The SIZE unit; `effects/cloud.md`, 0x489FA0). A record is a
-  flat quad in its own colour with nothing to thin it (0x489FED), so a cloud that is
-  not matter is drawn whole, opacity 1 (`three/cloudSprite.ts`). At that size
+  flat quad in its own colour with nothing to thin it (0x489FED), so it is drawn
+  whole, opacity 1 (`three/cloudSprite.ts`). At that size
   seventy red records no longer pile into a ball, and the near-black cloud, laid
   over rather than added (`LIT`, the remake's split), shows dark among them from
   its first frames (`e2e/002/black-smoke.spec.ts`). A record is drawn as far from
   the blast as it has flown, world units with no scale
   ([space-and-scale.md](space-and-scale.md); `unit/cloudSprite.spec.ts`).
-  The gas's and the heal's records keep the width play ruled on ("чуть побольше"):
-  their size is carried into the exe's unit, 67.5 for the 18 they had under the
-  remake's old sixty-fourth, and matter stays thin (`MATTER_ALPHA`).
 - **A bazooka's blast is row 1: a black cloud and five jets of grey smoke, no
   red.** `[exe]` Kind 10's destructor arm (0x433220, off the table at 0x435A6C)
   spawns effect 0x53 where the grenade's spawns 0x54, and 0x53 reads parameter row

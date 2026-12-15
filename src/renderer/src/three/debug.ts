@@ -184,6 +184,9 @@ export interface DebugParts {
    * child, its particle type (6 the head, 0x1E the trail), its age and drawn
    * width (e2e/002/swamp-streamers.spec.ts). */
   streamers: () => { x: number; y: number; z: number; child: number; type: number; age: number; width: number }[]
+  /** …and where each puff of a gas cloud was last drawn, WORLD space, with its
+   * authored colour, age and drawn width (e2e/002/gas-cloud.spec.ts). */
+  gasPuffs: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
   /** Lay the hooves' puffs out as they are, or as if none were up: in a pause,
    * the same frozen world with them and without them (three/hoofPuffs.ts). */
   paintHoofPuffs: (live: boolean) => void
@@ -647,6 +650,9 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * and a trail of up to thirty particles each (lib/game/streamers.ts). */
       paintStreamers: (live) => parts.paintStreamers(live),
       streamers: () => parts.streamers(),
+      /** The puffs of the gas clouds: up to seventeen a cloud
+       * (lib/game/gasPuffs.ts). */
+      gasPuffs: () => parts.gasPuffs(),
       /** The puffs the hooves throw: twenty sprites a step on grass, sand,
        * water, snow or ice, for five frames (lib/game/hoofPuff.ts). */
       paintHoofPuffs: (live) => parts.paintHoofPuffs(live),

@@ -107,14 +107,6 @@ export interface CloudStage {
   gravity: number
   /** What scales the sprite — `param(base+7)`, `[child+0x7e]`. */
   size: number
-  /**
-   * This cloud is MATTER, never light: drawn covering whatever its colour,
-   * where the fireball's bright-colour-is-light rule would add it
-   * (three/cloudSprite.ts, `LIT`). The gas is the case that forced the field —
-   * its saturated green is brighter than the rule's line, and drawn additive
-   * it read as sparks: "там какие-то искры - а должно быть облако".
-   */
-  matter?: boolean
 }
 
 /** One sprite. Game space, Y-DOWN, and exe units a frame. */
@@ -143,8 +135,6 @@ export interface CloudRecords {
 /** A stage's cloud in flight: the records and the one colour they all wear. */
 export interface Cloud extends CloudRecords {
   colour: [number, number, number]
-  /** Matter, not light — carried off the stage (see `CloudStage.matter`). */
-  matter?: boolean
 }
 
 /** The angle a raw count means, in radians: the engine takes `n * 5 / 2` and
@@ -207,7 +197,6 @@ export function spawnCloud(
     gravity: stage.gravity,
     size: stage.size,
     colour: stage.colour,
-    matter: stage.matter,
     blobs
   }
 }

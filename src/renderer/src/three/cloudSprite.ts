@@ -24,19 +24,6 @@ import { CLOUD_DEAD, cloudChannel, cloudWidth } from '../../../lib/game/cloud'
 import type { Blob, Cloud } from '../../../lib/game/cloud'
 
 /**
- * How solid a MATTER cloud's record is drawn: thin layers. It went to 0.8 chasing
- * the original's solid mass and play sent it back — "дым должен быть прозрачнее…
- * не накладываться": the mass comes from many soft blobs overlapping, not from each
- * one being paint. The remake's own.
- *
- * A cloud that is not matter is drawn whole, 1: the exe's record is a flat quad in
- * its own colour with nothing in the struct to thin it (`effects/cloud.md`,
- * 0x489FA0, 0x489FED), which is how the fuse draws the same records
- * (`three/fuse.ts`).
- */
-export const MATTER_ALPHA = 0.5
-
-/**
  * The line between a cloud that is LIGHT and one that COVERS: a cloud whose
  * brightest authored channel is this or more is added, a darker one is laid over.
  *
@@ -74,13 +61,8 @@ export interface CloudSprite {
   lit: boolean
 }
 
-/**
- * Whether a cloud adds light (`LIT`). MATTER never glows, whatever its colour —
- * the gas's green is past the brightness line and added it read as sparks
- * (`lib/game/cloud.ts`, `CloudStage.matter`).
- */
-export const cloudLit = (cloud: Pick<Cloud, 'colour' | 'matter'>): boolean =>
-  cloud.matter !== true && Math.max(...cloud.colour) >= LIT
+/** Whether a cloud adds light (`LIT`). */
+export const cloudLit = (cloud: Pick<Cloud, 'colour'>): boolean => Math.max(...cloud.colour) >= LIT
 
 /**
  * Lay one record out.
@@ -89,7 +71,10 @@ export const cloudLit = (cloud: Pick<Cloud, 'colour' | 'matter'>): boolean =>
  * dividing by the age — so unlike a ring a cloud does not flash and does not fade.
  * What it does is SHRINK, from twice its final size to it. The last tenth of the
  * life takes the alpha out for the same reason the ring's does (`three/effects.ts`,
- * `shape`), and like the ring's that line is the remake's own.
+ * `shape`), and like the ring's that line is the remake's own. Until then a record
+ * is drawn whole: it is a flat quad in its own colour with nothing in the struct
+ * to thin it (`effects/cloud.md`, 0x489FA0, 0x489FED), which is how the fuse draws
+ * the same records (`three/fuse.ts`).
  */
 export function cloudSprite(cloud: Cloud, blob: Blob): CloudSprite {
   const fade = Math.min(1, (CLOUD_DEAD - cloud.age) / (CLOUD_DEAD * 0.1))
@@ -103,7 +88,7 @@ export function cloudSprite(cloud: Cloud, blob: Blob): CloudSprite {
       cloudChannel(cloud.colour[1]) / 255,
       cloudChannel(cloud.colour[2]) / 255
     ],
-    opacity: (cloud.matter === true ? MATTER_ALPHA : 1) * fade,
+    opacity: fade,
     lit: cloudLit(cloud)
   }
 }
