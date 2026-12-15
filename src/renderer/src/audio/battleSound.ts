@@ -20,11 +20,12 @@ import type { Sarge } from './sarge'
 import type { PigVoice } from './pigVoice'
 import { createSoundConsole } from './console'
 import { createAmbience } from './ambience'
-import { createMusic, eventClip, trackFor, turnMusic, END_CLIP } from './music'
+import { createMusic, eventClip, trackFor, turnMusic, END_CLIP, END_VOLUME } from './music'
 import type { Music } from './music'
 import { playCue } from './battle'
 import { deathNoise, turnNoise } from './pigNoise'
 import type { Cue } from './battle'
+import { EndCode } from '../../../lib/game/endOfGame'
 import { handling } from '../../../lib/game/events'
 import type { BattleBus, PigId } from '../../../lib/game/events'
 import type { VoiceRotations } from '../../../lib/game/voiceRotations'
@@ -192,10 +193,15 @@ export function createBattleSound(
       // WALL CLOCK's, not the battle's stream: music is not simulation and
       // must never touch the lockstep rng (docs/ai.md).
       crateSent: () => music.play(eventClip(Math.random())),
-      // …and the MISSION'S OWN end: Track31, where the training ground
-      // plays the sergeant's sign-off instead (0x48fb08, ui/battle.ts).
-      missionOver: () => {
-        if (!parts.training) music.play(END_CLIP)
+      // …and the END OF THE GAME. Only a win has music: Track31, where the
+      // training ground plays the sergeant's sign-off instead (0x48FB08,
+      // ui/battle/record.ts). The loss, and a game of several players with
+      // nobody left, play the empty range 2..2 (0x48FA6F): what was playing
+      // stops (0x43C605) and nothing follows (`anim/cd-music.md` § Every
+      // play).
+      missionOver: ({ end }) => {
+        if (end !== EndCode.Won) music.stop()
+        else if (!parts.training) music.play(END_CLIP, END_VOLUME)
       }
     })
   )
