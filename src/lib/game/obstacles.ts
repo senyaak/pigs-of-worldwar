@@ -22,6 +22,7 @@ import { BOX_UNIT, SHAPE_BOX } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import { colliderSpan } from './hullCollider'
 import type { Velocity } from './ballistics'
+import { isBodiless } from './bodiless'
 import { buildingKind } from './buildings'
 import type { HullTilt } from './hullFrame'
 import { mountCentre } from './mountCentre'
@@ -133,31 +134,13 @@ export const isPickup = (object: MapObject): boolean =>
   (CRATE_TYPES.has(object.type) || object.type === PROPOINT_TYPE) && object.contents !== null
 
 /**
- * **What is too small to stop a pig — measured on the FOOTPRINT, not on the
- * thinnest side.**
+ * Whether a record is something a pig can run into at all — whatever its box's
+ * size: every kind-0 record gets its box and the sweep walks every box
+ * (`movement/sweep.md`, 0x406BB0), but for the kinds whose constructor takes
+ * the body out of the physics, the flowers, the grass and the animals
+ * (lib/game/bodiless.ts).
  *
- * Play: "дом бестелесен." He could walk through the house, and this line was
- * why: it asked that BOTH horizontal extents reach two box units, and every wall
- * piece in the game is **one unit thick** (STW04PPP is 64×512×512, STW07PWW
- * 64×512×2048). A wall is thin — that is what a wall is.
- *
- * So the test is now on the footprint as a whole: a box stops a pig unless it is
- * a single unit square, which over the shipped data is exactly the tufts and the
- * livestock — GRASS, GRASS1, GRASS2, FLOWERS, FLOWERS2 all 64×128×64, FISH
- * 64×64×64, LAMP 64×320×64, CHIM 64×128×64 — while everything with any real
- * footprint keeps its collider, down to a SIGN's 64×512×256 and a DUMMY's
- * 128×512×256.
- *
- * Which records are in the exe's collision world is still NOT decoded — the test
- * itself (0x406bb0) is an open thread — so the line is the remake's own, drawn
- * where the data draws one.
- */
-export const MIN_SOLID = BOX_UNIT
-
-/**
- * Whether a record is something a pig can run into at all.
- *
- * The first test is field 11, the collision shape: kind 0 is a box. Kind 1 —
+ * Field 11 is the collision shape: kind 0 is a box. Kind 1 —
  * every bridge, ramp, step and roof piece, 94 records of nine models — is a
  * box in the exe too, a thin turned plank for the tilted kinds
  * (objects/ramps.md § How a pig walks on one); building that is the rest of
@@ -169,11 +152,9 @@ export const MIN_SOLID = BOX_UNIT
 export function isSolid(object: MapObject): boolean {
   if (isSpawnMarker(object)) return false
   if (isPickup(object)) return false
+  if (isBodiless(object.name)) return false
   if (object.shape !== SHAPE_BOX && !isWalkway(object.name)) return false
-  // A single unit SQUARE is scenery to walk through; anything longer than it is
-  // wide in either direction is not.
-  if (object.box.y <= 0) return false
-  return object.box.x > MIN_SOLID || object.box.z > MIN_SOLID
+  return object.box.y > 0
 }
 
 /** One thing in the way — an oriented box, game space, Y-down. */

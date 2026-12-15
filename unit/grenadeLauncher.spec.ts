@@ -165,7 +165,8 @@ function fire(skill: number, detonateAfter: number | null = null): Shot {
     healBack: null,
     structure: false,
     metal: false,
-    bog: false
+    bog: false,
+    bodiless: false
   })
   let stood: { core: Target; rim: Target; past: Target } | null = null
   let leftAt: number | null = null

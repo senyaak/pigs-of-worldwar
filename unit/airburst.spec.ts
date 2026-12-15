@@ -115,7 +115,8 @@ function fireOne(aim: number): {
     healBack: null,
     structure: false,
     metal: false,
-    bog: false
+    bog: false,
+    bodiless: false
   })
   let stood: { core: Target; rim: Target; past: Target } | null = null
   const lobs = createLobs(
