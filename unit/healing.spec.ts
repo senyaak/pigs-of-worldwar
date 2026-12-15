@@ -91,7 +91,7 @@ test('the hands put back the missing health, twenty at most', { tag: '@nodata' }
   expect(healableAmount(grunt)).toBe(0)
 })
 
-test('a heal that lands spends the charge; a refused press spends nothing', { tag: '@nodata' }, () => {
+test('a heal that lands spends the charge; hands with nothing to heal spend nothing', { tag: '@nodata' }, () => {
   const pigs = field([
     { x: 0, z: 0, pigClass: 11 },
     { x: 0, z: 200, pigClass: 0 }
@@ -101,10 +101,13 @@ test('a heal that lands spends the charge; a refused press spends nothing', { ta
   const clips = Array.from({ length: 83 }, () => ({ frameCount: 25 }))
   const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false }, (event) => events.push(event))
 
-  // A body at its ceiling refuses the press: no points, no charge, the pig
-  // complains (P_OWW rides `healFailed`) and the report says why (exe: the
-  // failure exit past 0x47bd42 debits nothing).
-  expect(heals.begin(medic)).toBe(false)
+  // A body at its ceiling is found at event 65 like any other, and passed
+  // over: no points, no charge, the pig complains (P_OWW rides `healFailed`)
+  // and the report says why (exe: the failure exit past 0x47bd42 debits
+  // nothing). The press itself looks for nobody (unit/healPress.spec.ts).
+  expect(heals.begin(medic)).toBe(true)
+  heals.update(2, medic)
+  expect(heals.running()).toBe(false)
   expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(3)
   expect(heals.lastAttempt()?.amount).toBe(0)
   // exe: weapons/healing-hands.md, 0x47BD61..0x47BD6B → 0x47C6DC — the
@@ -204,8 +207,10 @@ test('R2 the pig healed is the one in reach and cone where the pigs stand at eve
   const { pigs, medic, grunt, events, heals, stepTo } = pressed([{ x: 0, z: -200, pigClass: 0 }])
   const behind = pigs[2]
   behind.health = 25
-  // At the press the grunt ahead is the one in the cone…
-  expect(heals.lastAttempt()?.chosen).toBe(grunt.name)
+  // At the press the grunt ahead is the one in the cone, and nobody is
+  // looked for yet…
+  expect(healTarget(medic, pigs).chosen).toBe(grunt)
+  expect(heals.lastAttempt()).toBeNull()
   stepTo(30)
   // …but during the clip it steps off behind the healer and the other comes
   // round in front: the hands take the one in front at event 65.
@@ -255,10 +260,10 @@ test('the last charge puts the hands away, and none of it spends the turn', { ta
   expect(endsTurn(SKILL.HEALING_HANDS)).toBe(false)
 })
 
-test('a poisoned pig at full health is healed for nothing; a clean one is still refused', { tag: '@nodata' }, () => {
+test('a poisoned pig at full health is healed for nothing; a clean one is passed over', { tag: '@nodata' }, () => {
   // Regression for #317. The arm passes a body with no deficit through to the
   // heal path when ANY status bit is on it — the deficit test 0x47BD53, then
-  // the status test 0x47BD57 into 0x47BD70 — and refuses only a clean one
+  // the status test 0x47BD57 into 0x47BD70 — and passes over only a clean one
   // (`weapons/medic.md`, the readers of `[pig+0x3A4]`; `weapons/gas.md`).
   const pigs = field([
     { x: 0, z: 0, pigClass: 11 },
@@ -274,9 +279,10 @@ test('a poisoned pig at full health is healed for nothing; a clean one is still 
     (event) => events.push(event)
   )
 
-  // Clean, at its ceiling: refused as before, the charge kept.
+  // Clean, at its ceiling: the gesture comes to nothing, the charge kept.
   // exe: 0x47BD57 — no status bit, so the failure exit, which debits nothing.
-  expect(heals.begin(medic)).toBe(false)
+  expect(heals.begin(medic)).toBe(true)
+  heals.update(2, medic)
   expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(3)
   expect(events).toContainEqual(expect.objectContaining({ kind: 'healFailed', pig: medic.id }))
 

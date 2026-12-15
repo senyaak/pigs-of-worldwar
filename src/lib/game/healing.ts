@@ -54,13 +54,13 @@ export const HEAL_ARC = (0x200 / 4096) * 2 * Math.PI
  */
 export const HEAL_POINTS = 20
 
-/** What the hands can put back on this body. Zero is a refusal unless a
+/** What the hands can put back on this body. Zero is nothing to heal unless a
  * status is on it (0x47bd57): then the hands go on, for nothing. */
 export const healableAmount = (target: Pig): number =>
   Math.max(0, Math.min(HEAL_POINTS, maxHealthFor(target.record) - target.health))
 
 /**
- * What the last press measured — the reason a heal that did nothing can be
+ * What the last laying-on measured — the reason a heal that did nothing can be
  * READ rather than guessed at, the same rule the blade's report is
  * (lib/game/strikes.ts, StrikeReport).
  */
@@ -77,7 +77,7 @@ export interface HealReport {
   }[]
   /** Who the hands took, or null when nobody stood in the cone. */
   chosen: string | null
-  /** What went back on — 0 is a body already at its ceiling: refused when
+  /** What went back on — 0 is a body already at its ceiling: passed over when
    * clean, healed for nothing when a status is on it. */
   amount: number
 }
@@ -140,14 +140,11 @@ export interface Heals {
    * chosen, spent or played here — the arm that does all three runs at clip
    * 78's event 65 (HEAL_PHASE).
    *
-   * Refused — an "oww" and no line — when nobody stands in the cone, or
-   * the nearest body is at its ceiling with no status on it (0x47bd57): the
-   * press comes to nothing and the CHARGE STAYS, which is the exe's own
-   * bookkeeping (the generic spend skips skill 52 outright, 0x469751, and the
-   * arm's own debit sits behind the missing-health test, 0x47bd70). That refusal is a look
-   * ahead of the arm, made at the press: the exe plays the clip and finds
-   * nobody at its event 65 (`weapons/healing-hands.md` § The arm 0x47B894) —
-   * the departure #341 owns.
+   * So every press is answered, one with nobody to heal too: the press asks
+   * about nobody, and the pig acts the whole gesture out under the press view
+   * (lib/game/pressView.ts) before the arm comes to nothing
+   * (`weapons/healing-hands.md` § From FIRE to the heal). False only while a
+   * laying-on is already under way.
    */
   begin(pig: Pig): boolean
   /** Whether a laying-on is under way — the fuse or the Heal clip. The pig
@@ -216,19 +213,7 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
     return { chosen, amount }
   }
 
-  /** Whether the body a search chose is one the hands pass over: at its
-   * ceiling and CLEAN — a status sends it to the heal path anyway
-   * (0x47bd57 → 0x47bd70). */
-  const passedOver = (chosen: Pig, amount: number): boolean => amount <= 0 && !world.afflicted(chosen)
-
   const at = (pig: Pig) => ({ x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z })
-
-  /** Nothing is spent and the healer says "oww": both failure exits play
-   * P_OWW at the healer and print no line (0x47C6D2, 0x47C6DC;
-   * lib/game/events.ts, `healFailed`). */
-  const fail = (healer: Pig): void => {
-    emit({ kind: 'healFailed', pig: healer.id, at: at(healer) })
-  }
 
   /** The fuse is out: `Pig::Attack` puts clip 78 — "Heal", the record's own
    * attack clip (lib/game/weapons.ts) — on, and spends nothing: its spend
@@ -245,15 +230,19 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
    * whose head lets the turn clock go before any arm runs (0x479FAF,
    * lib/game/clockHold.ts) — and then the arm searches from where the pigs
    * stand NOW (0x47B8C4), spends the charge (0x47BD70), plays P_HEAL
-   * (0x47BE11) and puts the points on (0x47BF40). A body that walked out of
-   * the cone, or was healed, while the fuse burned is refused here, with
-   * nothing spent.
+   * (0x47BE11) and puts the points on (0x47BF40).
+   *
+   * Nobody in the cone (0x47BD3C), or the one chosen at its ceiling and CLEAN
+   * — a status sends it to the heal path anyway (0x47BD57 → 0x47BD70): both
+   * failure exits play P_OWW at the healer and print no line (0x47C6D2,
+   * 0x47C6DC; lib/game/events.ts, `healFailed`), and the charge STAYS, since
+   * the debit is the heal path's own and the generic spend skips 52 (0x469751).
    */
   const act = (healer: Pig): void => {
     emit({ kind: 'shot', pig: healer.id, skill: SKILL.HEALING_HANDS })
     const { chosen, amount } = search(healer)
-    if (!chosen || passedOver(chosen, amount)) {
-      fail(healer)
+    if (!chosen || (amount <= 0 && !world.afflicted(chosen))) {
+      emit({ kind: 'healFailed', pig: healer.id, at: at(healer) })
       return
     }
     spend(healer.carrying, SKILL.HEALING_HANDS)
@@ -280,11 +269,6 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
       // and the cone is searched only by the skill's own arm after it, so a
       // press that finds nobody mutters too (lib/game/pressMutter.ts).
       pressMutter(pig, emit)
-      const { chosen, amount } = search(pig)
-      if (!chosen || passedOver(chosen, amount)) {
-        fail(pig)
-        return false
-      }
       pending = { healer: pig, stage: Stage.Fuse, left: FIRE_FUSE, total: 0, acted: false }
       return true
     },
