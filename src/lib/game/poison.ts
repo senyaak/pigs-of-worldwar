@@ -9,12 +9,12 @@
 // deals 0x500 of damage, kind 3 — ten points, at the pig's own turn (0x470413)
 // — so a poisoned pig pays ten at the start of every turn it takes, for ever,
 // with no floor: under eleven it dies the moment its turn comes round, which
-// is how the fan FAQ describes it too — and its side misses that turn, the
-// card ">S MISSES A TURN!" up while it dies (0x48F8F2, lib/game/missedTurn.ts
-// `missesTurn`). What ends it is `Pig::Heal` (0x467fd0),
-// whose tail zeroes the whole status word (0x4680a6) — a medic dart, a health
-// crate, the healing hands, any of them. The engine cures on the `healed`
-// event, which every heal path already announces (lib/game/engine.ts).
+// is how the fan FAQ describes it too — and its side misses that turn, which
+// ends on the death (0x48F8F2, lib/game/missedTurn.ts `missesTurn`). What ends
+// the poison is `Pig::Heal` (0x467fd0), whose tail zeroes the whole status word
+// (0x4680a6) — a medic dart, a health crate, the healing hands, any of them. The
+// engine cures on the `healed` event, which every heal path already announces
+// (lib/game/engine.ts).
 //
 // The read is `weapons/gas.md` in the disasm repo. Per-pig state lives in a
 // Set OUT of the Pig type, the way the drowning counter does

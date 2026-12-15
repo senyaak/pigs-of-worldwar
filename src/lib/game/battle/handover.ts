@@ -23,6 +23,7 @@ import { hintField } from './hintField'
 import { enterMissedTurn } from './missedTurn'
 import { standing } from './sargeBeat'
 import { nationAtTurnStart } from './sargeMultiplayer'
+import { endTurnBeat } from './turnEnd'
 
 /**
  * **THE CARD GOES UP** — the exe's mode 4 entry (0x4911e0), run once a turn,
@@ -165,7 +166,7 @@ export const handOver = (core: BattleCore): void => {
   // the card, and the next side (lib/game/battle/missedTurn.ts). The pass
   // still runs on the frozen pig, and it is the pass that thaws it. A pig
   // that can act goes the same way when it is poisoned on ten points or
-  // fewer (0x48F8F2..0x48F902): the card, and the pass below kills it.
+  // fewer (0x48F8F2..0x48F902), and the pass below kills it.
   const next = game.currentPig
   const missing = missesTurn(freeze.frozen(next), poison.poisoned(next), next.health)
   // …and whether NOBODY on the side can act, asked before the pig is
@@ -192,9 +193,8 @@ export const handOver = (core: BattleCore): void => {
   // **THE POISON BITES AT THE TOP OF THE PIG'S OWN TURN** — the exe's
   // per-turn pass (0x4703A0, lib/game/poison.ts): ten points, before the
   // card, so the health the announcement reads is the health the turn
-  // starts on. Under eleven it dies right here, under the MISSES A TURN card
-  // `missing` has already decided on — the FAQ's "dies the moment it takes
-  // its turn".
+  // starts on. Under eleven it dies right here — the FAQ's "dies the moment
+  // it takes its turn".
   poison.turnStarted(game.currentPig)
   // **A LOST TURN'S POISON LEAVES ITS CORPSE LYING** — on land, through the
   // turns after, until one ends the ordinary way (`turns/lost-turn-corpse.md`;
@@ -204,8 +204,20 @@ export const handOver = (core: BattleCore): void => {
   // A side with every pig gone loses its turn too (0x499131..0x49915E). The
   // game is over before that everywhere but on the training ground, which
   // carries on while a dummy stands: its one pig crushed is handed no turn.
-  if (missing || lost) {
-    enterMissedTurn(core, !lost && isDead(next))
+  if (lost) {
+    enterMissedTurn(core)
+    return
+  }
+  if (missing) {
+    // **A PIG THE PASS KILLED SHOWS NO CARD**: mode 3 was written before the
+    // pass (0x48F916), and the death's `Game::EndTurn` (0x467D4F) writes mode
+    // 13 over it (0x4944DA). The turn ends like any other, and no turn starts,
+    // so there is no GET READY over it either (`turns/lost-turn-corpse.md`,
+    // way 1; `turns/poison-death-turn-start.md`).
+    if (isDead(next)) {
+      game.cutTurnStart()
+      endTurnBeat(core)
+    } else enterMissedTurn(core)
     return
   }
   ladderAtTurnStart(core)

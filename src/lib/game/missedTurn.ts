@@ -5,7 +5,10 @@
 // and a frozen pig cannot act (lib/game/freeze.ts): the game goes to mode 3
 // (0x48F904..0x48F91F) instead of mode 4's GET READY. A pig that CAN act still
 // goes there when it is poisoned and on ten points or fewer (0x48F8F2..0x48F902,
-// `missesTurn` below): the pass mode 3 runs on it is where the poison kills it. The card is gtext 167
+// `missesTurn` below), and the pass run there kills it. That death is the turn's
+// own end, mode 13 over mode 3, so its card is never drawn (0x467D4F,
+// 0x4944DA; `turns/lost-turn-corpse.md`, way 1; lib/game/battle/handover.ts) —
+// unless nobody on the side can act (`nobodyCanAct` below). The card is gtext 167
 // with the side's name in it (0x45BD43). Its arm (0x491004) counts hundredths
 // from the mode's start: past **0xC8 = 200** (0x491079) any input but the pause
 // bit leaves, and past the mode's own limit, **498** hundredths, it leaves by
@@ -56,19 +59,15 @@ export const MISSED_TURN_SECONDS = 498 / 100
 export const MISSED_TURN_FLOOR_SECONDS = 0xc8 / 100
 
 export interface MissedTurn {
-  /** The pig whose slot it was: frozen, or poisoned on ten points or fewer. */
+  /** The pig whose slot it was. */
   readonly pig: PigId
   /** Seconds since the card went up. */
   seconds: number
   /** A key cut it short, past the floor. */
   cut: boolean
-  /** Whether the turn ends through the pass when the card goes: the poison
-   * killed the pig, and not on a LOST turn, so mode 13 is what the death left
-   * the game in (0x467D4F, 0x4944DA; `turns/lost-turn-corpse.md`, way 1). */
-  readonly died: boolean
 }
 
-export const missTurn = (pig: PigId, died = false): MissedTurn => ({ pig, seconds: 0, cut: false, died })
+export const missTurn = (pig: PigId): MissedTurn => ({ pig, seconds: 0, cut: false })
 
 /** Any key: true when it counts — past the floor — and the card is to go. */
 export const cutMissedTurn = (missed: MissedTurn): boolean => {
