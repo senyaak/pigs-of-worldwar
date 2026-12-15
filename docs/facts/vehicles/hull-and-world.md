@@ -152,10 +152,10 @@
 - `[gap]` **Whether a pig's own step meets a hull already in the air** hangs on
   which of the two shapes was built later (0x406F2F..0x406F3D), not read
   (`objects/hull-wake.md` § Open). The remake always meets it, a point; if the exe
-  does not, the hull's two sweeps find the pig, two points a frame.
+  does not, the hull's two sweeps find the pig, two points a frame: open, senyaak/pigs-disasm#928.
 - `[gap]` **Two bodies in the air**, the hull and a flying pig or another hull,
   pass through each other: the two-body answer between them is not worked in the
-  notes.
+  notes: open, senyaak/pigs-disasm#928.
 
 ## Not built yet
 
