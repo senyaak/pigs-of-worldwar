@@ -19,11 +19,10 @@
 // moves the plan's point onto the gun but keeps the crate's price
 // (0x443D1F..0x443DA3).
 //
-// The think asks the price of the charges (lib/game/plan.ts, `priceCharge`)
-// and of the jetpack (`priceJetpack`), whose arms are built
-// (lib/game/chargeArm.ts, lib/game/jetpackArm.ts): a kept plan of kind 0x2000
-// needs its arm, and the others' are not — 34 and 57..59's targeting view
-// #687, and SUICIDE's walk #976.
+// The think asks the price of every one but SUICIDE (lib/game/plan.ts): a kept
+// plan of kind 0x2000 needs its arm (lib/game/chargeArm.ts,
+// lib/game/jetpackArm.ts, lib/game/targetingArm.ts), and SUICIDE's walk is not
+// built (#976).
 //
 // Pure: the pig, its target, the field and the game's few flags in, a price
 // and the plan's point out.
@@ -37,7 +36,8 @@ import type { CrateSpot } from './lister'
 import { isMine, laidDamage } from './mines'
 import { BIG_GUN } from './shotPrice'
 import { SKILL } from './skills'
-import { crowd, exeDistance } from './targetPick'
+import { HOMING_SKILL } from './targeting'
+import { crowd, crowdMiddle, exeDistance } from './targetPick'
 
 /** A building on the map as the spot search reads it, from the list
  * `[0x51BC00]` in its order (lib/game/ai.ts, `MountFact`): its place, its
@@ -93,18 +93,16 @@ export interface SpecialPrice {
   /** 0 or less is not kept (0x443F7F). */
   price: number
   /** The record's packed point `+0x14`, with bit 3 of `+0x10` set: where the
-   * arm goes, or null for the target. Only the spot search of 50 and 57
-   * writes it here; 34's, the middle of the target's group that 0x447640
-   * packs, is #830's and #687's. */
+   * arm goes, or null for the target: the spot of 50 and 57, and for 34 the
+   * middle of the target's group that 0x447640 packs (lib/game/targetPick.ts,
+   * `crowdMiddle`). */
   point: { x: number; z: number } | null
   /** The record's `+8` when the spot search took a crate in a game of
    * several players (0x443AD3), or null when it stays the target. */
   crate: CrateSpot | null
 }
 
-/** 34 HOMING MISSILE, and the charges 35 MINE .. 38 (lib/game/skills.ts names
- * none of them but 37 TNT). */
-const HOMING_MISSILE = 34
+/** The charges, 35 MINE .. 38 (lib/game/skills.ts names only 37 TNT). */
 const FIRST_CHARGE = 35
 const LAST_CHARGE = 38
 
@@ -236,7 +234,7 @@ const priceStrike = (ask: SpecialAsk): number => {
  * price, the point the arm goes for, and, in a game of several players, the
  * crate the record is now about.
  */
-const priceSpot = (ask: SpotPriceAsk): SpecialPrice => {
+const priceSpot = (ask: SpecialAsk): SpecialPrice => {
   const none: SpecialPrice = { price: 0, point: null, crate: null }
   if (ask.skill === SKILL.SPECIAL_OPS && ask.round <= SPECIAL_OPS_HELD) return none
   // ([game+0x490] − [game+0x4CC]) / 100 against 10, the division unsigned
@@ -307,12 +305,6 @@ const priceSpot = (ask: SpotPriceAsk): SpecialPrice => {
   return { price, point, crate }
 }
 
-/** What the spot search and the just-picked-up term read of `SpecialAsk`. */
-export type SpotPriceAsk = Pick<
-  SpecialAsk,
-  'skill' | 'me' | 'round' | 'players' | 'picked' | 'timeLeft' | 'flown' | 'crates' | 'buildings' | 'rand'
->
-
 /** Just picked up, +5000, but not for a jetpack priced 0
  * (0x443DE9..0x443E17). */
 const justPicked = (ask: Pick<SpecialAsk, 'skill' | 'picked'>, price: number): number =>
@@ -328,23 +320,12 @@ export function priceCharge(ask: ChargePriceAsk): number {
   return justPicked(ask, priceChargeCase(ask))
 }
 
-/**
- * **The price of 50 JETPACK**: case 2, the spot search, and the
- * just-picked-up term (0x443916..0x443DA6, 0x443DE9..0x443E17). The point is
- * where the arm flies to (lib/game/jetpackArm.ts); 0 or less is not kept.
- */
-export function priceJetpack(ask: SpotPriceAsk): SpecialPrice {
-  if (ask.skill !== SKILL.JETPACK) throw new RangeError(`skill ${ask.skill} is no jetpack`)
-  const priced = priceSpot(ask)
-  return { ...priced, price: justPicked(ask, priced.price) }
-}
-
 /** **The price of kind 0x2000**, 0x4436EC..0x443E17. 0 or less is not kept. */
 export function priceSpecial(ask: SpecialAsk): SpecialPrice {
   const { skill } = ask
   if (isCharge(skill)) return { price: priceCharge(ask), point: null, crate: null }
   let priced: SpecialPrice = { price: 0, point: null, crate: null }
-  if (skill === HOMING_MISSILE) priced.price = priceHoming(ask)
+  if (skill === HOMING_SKILL) priced = { price: priceHoming(ask), point: crowdMiddle(ask.field, ask.me, ask.target), crate: null }
   else if (skill === SKILL.SUICIDE) priced.price = priceSuicide(ask)
   else if (skill === SKILL.AIR_STRIKE || skill === SKILL.CLUSTER_AIR_STRIKE) priced.price = priceStrike(ask)
   else if (skill === SKILL.JETPACK || skill === SKILL.SPECIAL_OPS) priced = priceSpot(ask)

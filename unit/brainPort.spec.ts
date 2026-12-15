@@ -54,6 +54,7 @@ const FACTS = {
   swims: false,
   thrown: null,
   chargeWait: false,
+  airCalled: false,
   jet: null,
   clock: 0,
   crates: [],

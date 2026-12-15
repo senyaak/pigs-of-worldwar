@@ -244,6 +244,7 @@ const world = (over: {
   solids: () => over.solids ?? [],
   thrown: over.thrown ?? null,
   chargeWait: over.chargeWait ?? false,
+  airCalled: false,
   jet: over.jet ?? null,
   clock: over.hundredths ?? 0,
   crates: over.crates ?? [],

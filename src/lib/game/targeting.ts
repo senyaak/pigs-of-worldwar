@@ -31,7 +31,7 @@ export const HOMING_SKILL = 34
 /** The skills that take the targeting view: 34, 57 SPECIAL OPS, 58 AIR
  * STRIKE and 59 CLUSTER AIR STRIKE (byte map 0x493DC4,
  * `weapons/fire/airstrike-press.md`). */
-const TARGETED: ReadonlySet<number> = new Set([
+export const TARGETED: ReadonlySet<number> = new Set([
   HOMING_SKILL,
   SKILL.SPECIAL_OPS,
   SKILL.AIR_STRIKE,

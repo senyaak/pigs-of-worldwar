@@ -53,7 +53,7 @@ import {
 import type { Placement, StrikeOrder, TargetPress } from './targeting'
 import { HAND_ROWS } from './handRow'
 import type { HandRow } from './handRow'
-import { groundPoint, openTargetView, padTargetView, restingCamera, stepTargetView } from './targetView'
+import { groundPoint, openTargetView, padTargetView, restingCamera, stepTargetView, word } from './targetView'
 import type { Pad, TargetView } from './targetView'
 
 export interface HomingAimWorld {
@@ -99,6 +99,15 @@ export interface HomingAim {
    * view closed. Null when the view is not up. The caller turns the pig to
    * `facing` and sends the airship. */
   strike(pig: Pig): StrikeOrder | null
+  /** What a pig's hands are told of the view while it is up: the ground point
+   * it looks at now (0x4A0380) and the strike's bearing, or null. */
+  sight(): { x: number; z: number; bearing: number } | null
+  /** The cursor moved by the computer, past the pad's slots and their bounds
+   * (0x49F2A0, 0x49F2B0; lib/game/targetingArm.ts). */
+  slide(x: number, z: number): void
+  /** Whether `update(delta)` will step the view: the computer's word is asked
+   * once for each of the view's own frames. */
+  due(delta: number): boolean
   /** Where the missile will go, or null while nothing is placed. */
   target(): Point | null
   /** Whether the view is up. */
@@ -185,6 +194,16 @@ export function createHomingAim(world: HomingAimWorld, emit: Emit): HomingAim {
       emit({ kind: 'targetPlaced', at: order.target, pig: null })
       return order
     },
+    sight() {
+      if (view === null) return null
+      const at = groundPoint(view, ground)
+      return { x: at.x, z: at.z, bearing: targeting.bearing }
+    },
+    slide(x, z) {
+      if (view === null) return
+      view.cursor = { x: word(view.cursor.x + x), z: word(view.cursor.z + z) }
+    },
+    due: (delta) => view !== null && carry + delta >= FRAME_SECONDS,
     target: () => targeting.target,
     open: () => view !== null,
     pose: () => (view === null ? null : { camera: { ...view.camera }, yaw: view.yaw, pitch: view.pitch }),

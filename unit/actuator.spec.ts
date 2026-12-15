@@ -9,6 +9,7 @@
 import { test, expect } from '@playwright/test'
 
 import { ARRIVE_WITHIN, STUCK_SECONDS, createActuator, turnRadius } from '../src/lib/game/actuator'
+import { NO_VIEW } from './noView'
 import type { Order } from '../src/lib/game/orders'
 import { TURN_SPEED } from '../src/lib/game/locomotion'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -74,6 +75,7 @@ function bench(
       doors.push(skill)
     },
     doorNamed: () => (options.doorNamed ?? (() => false))(pig),
+    view: NO_VIEW,
     cells: () => ({ flags: () => 0, height: () => 0 })
   })
 

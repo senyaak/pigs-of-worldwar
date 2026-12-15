@@ -108,6 +108,8 @@ export const listenTelemetry = (core: UiCore, bus: BattleBus): void => {
               return `turnTo ${order.heading.toFixed(2)}`
             case 'shoot':
               return `shoot ${skillTag(order.aim.skill)} bearing ${order.aim.bearing} pitch ${order.aim.pitch} charge ${order.aim.charge}`
+            case 'target':
+              return `target ${skillTag(order.skill)} at ${order.point.x.toFixed(0)},${order.point.z.toFixed(0)}`
             case 'fire':
               return 'fire'
             case 'watch':

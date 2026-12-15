@@ -23,7 +23,8 @@
 //      (lib/game/healArm.ts); a mine or a charge, its walk, its press and the
 //      step back after it (lib/game/chargeArm.ts); the jetpack, its walk to
 //      the take-off, the flight, the let-go and the canopy's steering
-//      (lib/game/jetpackArm.ts).
+//      (lib/game/jetpackArm.ts); 34 and 57..59, the targeting view worked to
+//      the press, one order of the hands (lib/game/targetingArm.ts).
 //   3. a friend on a GUN's firing line — step aside instead of shooting
 //      through him.
 //   4. the aim, once a plan: a GUN's line tested (lib/game/gunLine.ts), a
@@ -87,6 +88,10 @@ import { FailedAim, afterFailedAim } from './heavyFamily'
 import { TARGET_SCRIPT_MASK, shotRethinkMask } from './scriptPoint'
 import { walkOrder } from './walkOrder'
 import { SKILL } from './skills'
+import { exeBodyY } from './aiGround'
+import { sampleHeight } from './mapCells'
+import { TARGETED } from './targeting'
+import type { TargetPoint } from './targetingArm'
 import { solverBearing } from './shotLine'
 import { TurnBit, turnCoin } from './stepBack'
 import { asideOf, createWalkMemory, dealtBy, fallbackNow, thought as rethought } from './walkMemory'
@@ -280,6 +285,15 @@ export function createGruntBrain(): Brain {
   /** The take-off's fire handed to the hands: carried out to its end it has
    * pressed FIRE, `[ai+0x45C]` = 1 and `[ai+0x51C]` = 1 (0x446BC6..0x446BD1). */
   let launching = false
+  /** The targeting view handed to the hands since the last reset: from then on
+   * the same order is taken up again, not started over
+   * (lib/game/targetingArm.ts). */
+  let viewed = false
+  /** …carried out to its end, the arm's press is made, byte `[ai+0x458]`, and
+   * it answers nothing more (0x44654D → 0x446824). */
+  let called = false
+  /** …and out with the hands now. */
+  let viewing = false
   /** **WHOM THE TURN IS FOR** (lib/game/targetPick.ts): the enemy list built
    * at the turn's first think, and the target `[ai+0x3C4]`. Held to the
    * handover; the give-up moves it down the list. */
@@ -392,6 +406,10 @@ export function createGruntBrain(): Brain {
         }
         launching = false
       }
+      if (viewing) {
+        if (world.previous === 'done') called = true
+        viewing = false
+      }
 
       // IN THE WATER a non-swimmer has exactly one thought: THE SHORE.
       if (world.swimming && !world.swims) return say('shore', shore(world))
@@ -469,6 +487,8 @@ export function createGruntBrain(): Brain {
         coin = null
         stamped = false
         jet = freshJetMemory()
+        viewed = false
+        called = false
         return listed(mask)
       }
       /** The list-and-sort alone, with no reset and no count: the think
@@ -1040,6 +1060,31 @@ export function createGruntBrain(): Brain {
         return say('jet-rethink', { kind: 'watch' })
       }
 
+      // **34, 57, 58 and 59, kind 0x2000** (lib/game/targetingArm.ts;
+      // `ai/targeting-arm.md`): the targeting view worked as a player works
+      // it, whatever the pig sits in, one order of the hands from the taking
+      // of the weapon to the press, or to 34's gauge let go. It never gives the
+      // plan up, and answers nothing after it.
+      if (entry.deed.kind === Kind.Special && TARGETED.has(entry.deed.skill)) {
+        if (called) return say('view-called', { kind: 'watch' })
+        // Hands in the water hold nothing (lib/game/battle/driving.ts), and
+        // FIRE is refused there (0x467A88).
+        if (world.swimming) return say('shore', shore(world))
+        // G (0x44646C..0x44652F): the record's packed point, on the ground
+        // there, or the target's own body.
+        const spot = entry.deed.point
+        let point: TargetPoint
+        if (spot !== null) point = { x: spot.x, z: spot.z, height: sampleHeight(world.cells(), spot.x, spot.z) }
+        else {
+          const body = bodyOf(pigOf(entry))
+          point = { x: Math.trunc(body.x), z: Math.trunc(body.z), height: exeBodyY(body.y) }
+        }
+        const fresh = !viewed
+        viewed = true
+        viewing = true
+        return say('target-view', { kind: 'target', skill: entry.deed.skill, point, fresh })
+      }
+
       const target = pigOf(entry)
       const skill = entry.deed.skill
       const dx = target.x - me.x
@@ -1461,6 +1506,9 @@ export function createGruntBrain(): Brain {
       flown = false
       jet = freshJetMemory()
       launching = false
+      viewed = false
+      called = false
+      viewing = false
       list = null
       chosen = null
       bodies.clear()
