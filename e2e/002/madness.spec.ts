@@ -7,7 +7,8 @@
 // canister through the engine's own lobs, the release at its pop
 // (lib/game/gas.ts), the run every frame (lib/game/madRun.ts), the post-blow
 // wait that holds on it (lib/game/battle/waits.ts) — on a real map. What it
-// looks like is e2e/002/madness-paint.spec.ts.
+// looks like is e2e/002/madness-paint.spec.ts, its clouds
+// e2e/002/gas-cloud.spec.ts.
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'

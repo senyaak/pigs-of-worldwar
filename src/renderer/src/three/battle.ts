@@ -401,7 +401,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   const weapons = createHeldWeapons(HAND)
   /** The bands, puffs and sprites that show what the engine's effect field is
    * running (three/effects.ts). */
-  const effectArt = createEffectArt(root)
+  const effectArt = createEffectArt(root, () => host.canvas.height)
   /** The field of view the camera had before anything magnified it. */
   const openFov = FIELD_OF_VIEW
   /** The spheres that show the bullets (three/shots.ts). */

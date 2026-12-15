@@ -10,7 +10,7 @@ import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { CLOUD_DEAD } from '../src/lib/game/cloud'
-import { BLAST_EFFECT, GAS_EFFECT, advanceEffect, beginEffect } from '../src/lib/game/effects'
+import { BLAST_EFFECT, advanceEffect, beginEffect } from '../src/lib/game/effects'
 import { cloudSprite } from '../src/renderer/src/three/cloudSprite'
 
 /** A seeded stream, so the spread is the same every run. */
@@ -88,16 +88,4 @@ test("a fireball's records are drawn whole, the red adding and the black coverin
   expect(cloudSprite(black, black.blobs[0]).lit).toBe(false)
   // exe: effects/cloud.md, 0x48A04A..0x48A086 — `c × 400 >> 6`: 4 → 25, 3 → 18.
   expect(cloudSprite(black, black.blobs[0]).colour.map((c) => Math.round(c * 255))).toEqual([25, 18, 0])
-})
-
-test('the gas keeps the width play ruled on, in the exe unit', { tag: '@nodata' }, () => {
-  // [play] "чуть побольше": the gas's records were set a little over the exe's 15
-  // and approved at 18 under the remake's old unit, a sixty-fourth halved by the
-  // model scale — 18 × 200 × 12.5 / 128 = 351.5625 across at birth. Moving to the
-  // exe's unit must not move what play saw.
-  const live = beginEffect(GAS_EFFECT, AT)
-  advanceEffect(live, FRAME_SECONDS, seeded())
-  const [cloud] = live.clouds
-  const born = { ...cloud, age: 0 }
-  expect(cloudSprite(born, cloud.blobs[0]).width).toBeCloseTo((18 * 200 * 12.5) / 128, 9)
 })

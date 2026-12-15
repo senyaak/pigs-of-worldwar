@@ -24,6 +24,7 @@ import type { Cloud } from '../../../lib/game/cloud'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { cloudSprite } from './cloudSprite'
 import type { CloudSprite } from './cloudSprite'
+import { gasSprite } from './gasSprite'
 import { jetSprite } from './jetSprite'
 import { moteSprite } from './moteSprite'
 import type { MoteSprite } from './moteSprite'
@@ -99,6 +100,15 @@ export interface DrawnStreamer {
   width: number
 }
 
+/** One puff of a gas cloud as the last draw left it: where its node stands, game
+ * space under the battle's root, its authored colour, age and drawn width. */
+export interface DrawnGas {
+  at: Spot
+  colour: Mote['kind']['colour']
+  age: Mote['age']
+  width: number
+}
+
 export interface EffectArt {
   /** Shape exactly what the engine says is running, and hide the rest. Once a
    * frame (lib/game/effectField.ts). */
@@ -124,6 +134,8 @@ export interface EffectArt {
   /** Show the streamers the last draw laid out, or hide them: in a pause, the
    * same frozen world with them and without them, and nothing else changed. */
   paintStreamers(live: boolean): void
+  /** …and every puff of a gas cloud it put up (e2e/002/gas-cloud.spec.ts). */
+  gas(): readonly DrawnGas[]
   dispose(): void
 }
 
@@ -219,7 +231,9 @@ export function buildPuffTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas)
 }
 
-export function createEffectArt(root: THREE.Object3D): EffectArt {
+/** The effects under `root`, on a screen `height()` pixels tall: a gas puff's
+ * size goes by it (`three/gasSprite.ts`). */
+export function createEffectArt(root: THREE.Object3D, height: () => number): EffectArt {
   /** One band per ring on screen, kept and reused: a hit makes two or three
    * and a battle never has many at once. */
   const bands: Band[] = []
@@ -239,6 +253,10 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
    * three to seven children. */
   const streamerPuffs: THREE.Sprite[] = []
   let drawnStreamers: DrawnStreamer[] = []
+  /** …and one per puff of a gas cloud: up to seventeen a cloud, six clouds a
+   * stream. */
+  const gasPuffs: THREE.Sprite[] = []
+  let drawnGas: DrawnGas[] = []
   const puffTexture = buildPuffTexture()
 
   const bandAt = (i: number): Band => {
@@ -280,6 +298,13 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
   const streamerAt = (i: number): THREE.Sprite => {
     while (streamerPuffs.length <= i) streamerPuffs.push(newSprite(THREE.NormalBlending))
     return streamerPuffs[i]
+  }
+
+  /** A gas cloud's puff is added to the map, as the exe adds it
+   * (`three/gasSprite.ts`). */
+  const gasAt = (i: number): THREE.Sprite => {
+    while (gasPuffs.length <= i) gasPuffs.push(newSprite(THREE.AdditiveBlending))
+    return gasPuffs[i]
   }
 
   /** One of a fireball's sprites, blending the way its cloud asks
@@ -331,8 +356,8 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     sprite.material.opacity = shown.opacity
   }
 
-  /** Lay one setter particle out, a streamer's as `moteSprite` has it or a smoke
-   * jet's as `jetSprite` has it. */
+  /** Lay one setter particle out, a streamer's as `moteSprite` has it, a smoke
+   * jet's as `jetSprite` has it or a gas puff's as `gasSprite` has it. */
   const streak = (sprite: THREE.Sprite, shown: MoteSprite): void => {
     sprite.position.set(shown.x, shown.y, shown.z)
     sprite.scale.set(shown.width, shown.width, shown.width)
@@ -348,10 +373,12 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     let s = 0
     let child = 0
     let jet = 0
+    let g = 0
     drawn = []
     drawnJets = []
     drawnPuffs = []
     drawnStreamers = []
+    drawnGas = []
     for (const effect of live) {
       for (const one of effect.rings) {
         const band = bandAt(i++)
@@ -408,12 +435,25 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
         }
         child++
       }
+      for (const one of effect.gas?.motes ?? []) {
+        const shown = gasSprite(one, height())
+        const sprite = gasAt(g++)
+        sprite.visible = true
+        streak(sprite, shown)
+        drawnGas.push({
+          at: { x: shown.x, y: shown.y, z: shown.z },
+          colour: one.kind.colour,
+          age: one.age,
+          width: shown.width
+        })
+      }
     }
     for (let rest = i; rest < bands.length; rest++) bands[rest].mesh.visible = false
     for (let rest = p; rest < puffs.length; rest++) puffs[rest].visible = false
     for (let rest = b; rest < blobs.length; rest++) blobs[rest].visible = false
     for (let rest = j; rest < jetPuffs.length; rest++) jetPuffs[rest].visible = false
     for (let rest = s; rest < streamerPuffs.length; rest++) streamerPuffs[rest].visible = false
+    for (let rest = g; rest < gasPuffs.length; rest++) gasPuffs[rest].visible = false
   }
 
   return {
@@ -433,7 +473,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
         sprite.visible = n < drawnPuffs.length && listed(drawnPuffs[n].colour)
       })
       for (const band of bands) band.mesh.visible = false
-      for (const sprite of [...blobs, ...jetPuffs, ...streamerPuffs]) sprite.visible = false
+      for (const sprite of [...blobs, ...jetPuffs, ...streamerPuffs, ...gasPuffs]) sprite.visible = false
     },
     streamers: () => drawnStreamers,
     paintStreamers(live) {
@@ -441,13 +481,14 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
         sprite.visible = live && n < drawnStreamers.length
       })
     },
+    gas: () => drawnGas,
     dispose() {
       for (const band of bands) {
         root.remove(band.mesh)
         band.geometry.dispose()
         band.material.dispose()
       }
-      for (const sprite of [...puffs, ...blobs, ...jetPuffs, ...streamerPuffs]) {
+      for (const sprite of [...puffs, ...blobs, ...jetPuffs, ...streamerPuffs, ...gasPuffs]) {
         root.remove(sprite)
         sprite.material.dispose()
       }
@@ -457,10 +498,12 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
       blobs.length = 0
       jetPuffs.length = 0
       streamerPuffs.length = 0
+      gasPuffs.length = 0
       drawn = []
       drawnJets = []
       drawnPuffs = []
       drawnStreamers = []
+      drawnGas = []
     }
   }
 }
