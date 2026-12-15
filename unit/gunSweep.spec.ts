@@ -13,13 +13,14 @@ import { turnGun } from '../src/lib/game/battle/gun'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import type { Anim } from '../src/lib/game/anim'
-import { DEATH_QUIET, createCorpses } from '../src/lib/game/corpses'
+import { createCorpses } from '../src/lib/game/corpses'
 import type { Corpses } from '../src/lib/game/corpses'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { GUN_TURN, buildingTurns } from '../src/lib/game/gunTurn'
 import { batReaches, boxesOverlap } from '../src/lib/game/gunSweep'
+import { die } from '../src/lib/game/health'
 import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
 import { createLocomotion } from '../src/lib/game/locomotion'
@@ -116,7 +117,7 @@ const scene = (more: (spot: { x: number; z: number }) => MapObject[] = () => [])
   const flung: Scene['flung'] = []
   const flying = new Set<Pig['id']>()
   const pickups = pickupsOf(objects)
-  // The real deaths (lib/game/corpses.ts), on a still stage, with a dying clip
+  // The real deaths (lib/game/corpses.ts), with a dying clip
   // that never runs out: what state a corpse is in is theirs to say.
   const corpses = createCorpses(
     {
@@ -129,7 +130,6 @@ const scene = (more: (spot: { x: number; z: number }) => MapObject[] = () => [])
       query,
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -238,12 +238,13 @@ test.describe('R1 the bat', () => {
 })
 
 test.describe('R1 the bat, on the dead', () => {
-  test('a corpse still riding its blow is thrown and squeals, and loses nothing', { tag: '@nodata' }, () => {
+  test('a corpse still lying is thrown and squeals, and loses nothing', { tag: '@nodata' }, () => {
     const { core, gun, target, heard, flung, corpses } = scene()
-    target.health = 0
-    // Killed and not yet at rest: the exe's state 6 (lib/game/corpses.ts).
-    corpses.claim(target, null, false)
-    expect(corpses.playingOut(target), 'still riding').toBe(false)
+    die(target)
+    // Dead and unmarked, as a lost turn leaves it (turns/lost-turn-corpse.md):
+    // the exe's state 6 (lib/game/corpses.ts).
+    corpses.claim(target, null)
+    expect(corpses.playingOut(target), 'still lying').toBe(false)
     turnGun(core, gun, DELTA)
     // exe: objects/buildings.md § It turns whole, damage/notes.md — TakeDamage
     // returns at once in states 6..8 (0x467AC9): no points off, no number.
@@ -258,10 +259,11 @@ test.describe('R1 the bat, on the dead', () => {
 
   test('a corpse at rest whose dying plays is out of the physics and not swept', { tag: '@nodata' }, () => {
     const { core, gun, target, heard, flung, corpses } = scene()
-    target.health = 0
-    corpses.claim(target, null, false)
-    // The stage is still, so one DEATH_QUIET on, the dying starts: state 7.
-    corpses.update(DEATH_QUIET)
+    die(target)
+    corpses.claim(target, null)
+    // The turn-end pass marks it and the dying starts: state 7.
+    corpses.mark(target)
+    corpses.update(DELTA)
     expect(corpses.playingOut(target), 'its dying plays').toBe(true)
     turnGun(core, gun, DELTA)
     // exe: objects/buildings.md § It turns whole — the state-6 arm sets
@@ -273,7 +275,7 @@ test.describe('R1 the bat, on the dead', () => {
 
   test('a pig gone from the map is not swept', { tag: '@nodata' }, () => {
     const { core, gun, target, heard, flung } = scene()
-    target.health = 0
+    die(target)
     target.gone = true
     turnGun(core, gun, DELTA)
     // exe: damage/remains.md — the death dispatcher sets [body+0x44] bit 0 as

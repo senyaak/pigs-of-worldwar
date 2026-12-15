@@ -98,14 +98,15 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   (`movement/sweep.md` § The candidates, 0x406A3C..0x406A42). Built in
   `lib/game/gunSweep.ts`.
 
-- `[exe]` **A corpse still riding its blow is batted but not hurt; one whose
+- `[exe]` **A corpse still lying is batted but not hurt; one whose
   dying plays, or that is gone, is not swept** (`objects/buildings.md` § It
-  turns whole). The sweep's loop tests no state (0x440405..0x440554), so a pig
-  that has died but not yet come to rest (state 6) is thrown and squeals like
-  any other, and loses nothing, since TakeDamage
-  returns at once in states 6..8 (`damage/notes.md`, 0x467AC9). Once the body is
-  at rest the state-6 arm takes it out of the physics, `[body+0x44] |= 1` at
-  0x46F6F4, just before it writes state 7 (0x46F732); the death dispatcher does
+  turns whole). The sweep's loop tests no state (0x440405..0x440554), so a
+  dead pig whose dying has not started (state 6: the one a lost turn left
+  lying, [remains.md](remains.md)) is thrown and squeals like any other, and
+  loses nothing, since TakeDamage returns at once in states 6..8
+  (`damage/notes.md`, 0x467AC9). Once the corpse is marked and at rest the
+  state-6 arm takes it out of the physics, `[body+0x44] |= 1` at 0x46F6F4,
+  just before it writes state 7 (0x46F732); the death dispatcher does
   it again with state 8 (`damage/remains.md`, 0x4682D5). From then on the
   candidate builder drops it (0x406A3C..0x406A42). In the remake that is a
   corpse whose dying clip plays (`playingOut`, `lib/game/corpses.ts`) and a pig

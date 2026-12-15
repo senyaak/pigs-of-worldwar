@@ -26,6 +26,7 @@ import { fromExeSpeed } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
+import { isDead, die } from '../src/lib/game/health'
 import { SILENT } from '../src/renderer/src/audio/bank'
 import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
@@ -130,8 +131,9 @@ test('the gate is the exe\'s 200 a frame, and under it nothing is owed', { tag: 
 /** One flying contact at `speed` on tile 7 — or on an object's top over it —
  * charged, and everything it emits played through the real battle audio into
  * a bank that records. */
-function slamAt(speed: number, health = 75, onObject = false) {
+function slamAt(speed: number, health = 75, onObject = false, dead = false) {
   const pig = pigAt(health)
+  if (dead) die(pig)
   const heard: BattleEvent[] = []
   const state = createLocomotion(terrain(() => 0), 0, 0, 0)
   state.impact = { speed, flying: true, onObject, surface: 7 }
@@ -181,10 +183,19 @@ test('a soft landing plays what it played before, and no P_LAND1', { tag: '@noda
   expect(soft.played[0].name).toBe('I_PICKUP')
 })
 
+test('R1 a landing that takes a pig under a point leaves it alive', { tag: '@nodata' }, () => {
+  // exe: damage/dying-body.md § No blow kills on the spot, 0x467D1F — the
+  // landing is cause 4 (0x4AA0A4), out with the pig alive.
+  const { pig, heard } = slamAt(OVER_THE_GATE, 3)
+  expect(pig.health).toBeLessThan(1)
+  expect(isDead(pig)).toBe(false)
+  expect(heard).not.toContain('killed')
+})
+
 test('a corpse slammed down makes the noise and pays nothing', { tag: '@nodata' }, () => {
   // exe: movement/falling.md, 0x4aa08f — the sound is played before the arm
   // looks at the body at all (0x4aa094); what spares a corpse is TakeDamage's.
-  const { pig, heard, played } = slamAt(OVER_THE_GATE, 0)
+  const { pig, heard, played } = slamAt(OVER_THE_GATE, 0, false, true)
   expect(heard).toEqual(['slammed', 'thudded'])
   expect(pig.health).toBe(0)
   expect(played[0]).toEqual({ name: 'P_LAND1', gain: 0.9, rate: 1 })

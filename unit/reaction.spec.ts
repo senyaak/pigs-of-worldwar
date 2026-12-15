@@ -18,6 +18,7 @@ import { NO_BODY } from '../src/lib/game/body'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { SNEEZE_CLIP } from '../src/lib/game/gas'
+import { isDead } from '../src/lib/game/health'
 import { ANIM } from '../src/lib/game/locomotion'
 import { seeded } from '../src/lib/game/random'
 import { BRUSHOFF_CLIP, BRUSHOFFS, WATCHED_BELOW, createReaction } from '../src/lib/game/reaction'
@@ -141,7 +142,11 @@ test('the brushoff rolls in the pass order, and only for the pigs it plays on', 
   const last = pigAt(5)
   const { reaction, played, rolled } = field([first, sick, spared, dead, last], (pig) => pig === sick, [4, 2])
   for (const pig of [first, sick, dead, last]) reaction.hurt(pig.id)
-  reaction.settle()
+  // exe: damage/dying-body.md, 0x49772F — the walk stops on the dead one; the
+  // next pass, once it is gone (0x491A8E), goes on past it.
+  expect(reaction.settle()).toEqual({ pig: dead, dead: true })
+  dead.gone = true
+  expect(reaction.settle()).toBe(null)
   // exe: anim/idle.md, 0x4723c3 — the rand() is drawn inside the brushoff arm,
   // so the sneeze (0x4726dc) and the pigs passed over draw none; 0x4976e0
   // walks the pigs in their order.
@@ -196,11 +201,11 @@ test('the walk stops on the first pig hurt and left under twenty points', { tag:
   // under `[pig+0x4C]` 0xA00, twenty points; 0x497760 hands that pig to mode 16
   // (0x497868).
   expect(WATCHED_BELOW).toBe(20)
-  expect(reaction.settle(), 'the pig under twenty').toBe(badly.id)
+  expect(reaction.settle(), 'the pig under twenty').toEqual({ pig: badly, dead: false })
   // …and the pigs after it are not walked yet: their reaction waits for the
   // next pass, which mode 16 runs once its watch is over (0x491A67).
   expect(played().map((one) => one.pig), 'the walk so far').toEqual([1, 2])
-  expect(reaction.settle(), 'the next pass finds the next one').toBe(after.id)
+  expect(reaction.settle(), 'the next pass finds the next one').toEqual({ pig: after, dead: false })
   expect(played().map((one) => one.pig)).toEqual([3])
   // exe: 0x497777 — the walk to the end finds nobody, and the turn goes on.
   expect(reaction.settle(), 'nobody left').toBe(null)
@@ -231,8 +236,29 @@ test('a pig the poison has hurt is stopped on as well, after its sneeze', { tag:
   reaction.hurt(sick.id)
   // exe: turns/sarge-multiplayer.md, 0x49771A..0x497725 — the stop asks the
   // damage and the health, not what the wound pass played (0x467F77).
-  expect(reaction.settle()).toBe(sick.id)
+  expect(reaction.settle()).toEqual({ pig: sick, dead: false })
   expect(sneezed()).toEqual([1])
+})
+
+test('R1 the pass kills the pigs a blow brought to nothing, one at a time, in the walk’s order', { tag: '@nodata' }, () => {
+  const deep = pigAt(1, -30)
+  const well = pigAt(2, 40)
+  const spent = pigAt(3, 0)
+  const { reaction, played } = field([deep, well, spent], () => false, [0])
+  for (const pig of [deep, well, spent]) reaction.hurt(pig.id)
+  expect([deep, spent].some(isDead), 'alive until the pass').toBe(false)
+  // exe: damage/dying-body.md § Who kills it, and when — 0x497760's walk runs
+  // the wound pass 0x467EC0 on each pig (0x497714), whose TakeDamage(0, 5)
+  // kills one under a point (0x467F03), and stops on the corpse (0x49772F).
+  expect(reaction.settle()).toEqual({ pig: deep, dead: true })
+  expect(isDead(deep)).toBe(true)
+  expect(isDead(spent), 'the walk has not come to it').toBe(false)
+  expect(played(), 'nor to the one after').toEqual([])
+  // exe: 0x4976FE, 0x491A8E — the next pass is run once the corpse is in state
+  // 8, which the walk skips.
+  deep.gone = true
+  expect(reaction.settle()).toEqual({ pig: spent, dead: true })
+  expect(played().map((one) => one.pig)).toEqual([2])
 })
 
 test('a dead pig does not brush itself off', { tag: '@nodata' }, () => {

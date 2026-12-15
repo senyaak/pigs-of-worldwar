@@ -113,8 +113,7 @@ export function ramOver(
     }
     const outcome = hurtPig(pig, RAM_DAMAGE / 128, world.training, emit)
     emit({ kind: 'damaged', at, amount: RAM_DAMAGE / 128, pig: pig.id, blow: true })
-    if (outcome === 'died' || outcome === 'gibbed')
-      emit({ kind: 'killed', pig: pig.id, by: driver.id, gibbed: outcome === 'gibbed' })
+    if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by: driver.id, gibbed: true })
     // Away from the hull, at forty-five degrees — the bearing the exe takes
     // from the vehicle to the pig.
     const dx = pig.position.x - from.x

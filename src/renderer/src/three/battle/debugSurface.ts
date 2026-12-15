@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { flingSpeed } from '../../../../lib/game/blast'
 import { originY } from '../../../../lib/game/body'
-import { hurtPig } from '../../../../lib/game/health'
+import { die, hurtPig, isDead } from '../../../../lib/game/health'
 import { DROPLET, lobOf } from '../../../../lib/game/grenade'
 import { flingVelocity } from '../../../../lib/game/tumble'
 import { colliderBox } from '../../../../lib/game/hullCollider'
@@ -81,7 +81,7 @@ export const exposeDebug = (core: SceneCore): void => {
       )
       const other = game.players
         .flatMap((player) => player.pigs)
-        .find((pig) => pig !== game.currentPig && pig.health > 0 && !sheltered.has(pig.id))
+        .find((pig) => pig !== game.currentPig && !isDead(pig) && !sheltered.has(pig.id))
       if (!other) return null
       const from = { pig: other.id, x: other.position.x, z: other.position.z }
       battle.fling(other, flingVelocity(speed, 0))
@@ -110,8 +110,10 @@ export const exposeDebug = (core: SceneCore): void => {
     fell: (id) => {
       const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === id)
       if (!pig) throw new Error(`no pig ${id} to fell`)
-      pig.health = 0
+      die(pig)
       battle.announce({ kind: 'killed', pig: id })
+      // …and marked there, as the turn-end pass would.
+      engine.corpses.mark(pig)
     },
     // Hurt with no blow behind it, the fall's own shape (lib/game/falling.ts):
     // the `hurt` and the `damaged` the turn's end reads (lib/game/reaction.ts).
@@ -125,7 +127,7 @@ export const exposeDebug = (core: SceneCore): void => {
         amount: points,
         pig: id
       })
-      if (outcome === 'died') battle.announce({ kind: 'killed', pig: id })
+      if (outcome === 'gibbed') battle.announce({ kind: 'killed', pig: id, gibbed: true })
     },
     poison: (id) => {
       const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === id)

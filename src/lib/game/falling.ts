@@ -30,7 +30,7 @@
 // Pure: a pig, a locomotion state, an emit.
 
 import { fromExeSpeed } from './ballistics'
-import { hurtPig, isDead } from './health'
+import { Cause, hurtPig, isDead } from './health'
 import { originY } from './body'
 import { answerLanding, answerPlain, answerWater } from './landing'
 import type { LocomotionState } from './locomotion'
@@ -124,14 +124,14 @@ function chargeFall(
   // the exe's own arm goes through TakeDamage, which a dead pig's death path
   // has already run.
   if (isDead(pig)) return
-  const outcome = hurtPig(pig, points, training, emit)
+  const outcome = hurtPig(pig, points, training, emit, Cause.Landing)
   emit({
     kind: 'damaged',
     at: { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z },
     amount: Math.round(points),
     pig: pig.id
   })
-  // Kind 4 is gib-capable in the exe, and four or five points never reach the
-  // line.
-  if (outcome === 'died') emit({ kind: 'killed', pig: pig.id })
+  // Cause 4 kills nobody (0x467D1F, `damage/dying-body.md`), but it can gib: a
+  // pig a blow left just over the line comes apart on the ground it meets.
+  if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, gibbed: true })
 }

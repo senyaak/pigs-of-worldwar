@@ -203,9 +203,7 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
       // …and the routine's tail sets the face: shut eyes, a yelp's mouth
       // (0x4786D1, 0x4786E9; lib/game/face/hit.ts).
       emit({ kind: 'hit', pig: target.id, by: HitBy.HandToHand })
-      if (outcome === 'died' || outcome === 'gibbed') {
-        emit({ kind: 'killed', pig: target.id, by: attacker.id, gibbed: outcome === 'gibbed' })
-      }
+      if (outcome === 'gibbed') emit({ kind: 'killed', pig: target.id, by: attacker.id, gibbed: true })
     }
 
     // …and the dummies, through the identical test. The exe runs it as a

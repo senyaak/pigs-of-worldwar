@@ -182,8 +182,8 @@ disasm repo.
   `unit/madness.spec.ts`.
 - `[exe]` **No turn starts while any pig is mad**: every frame a timer is up
   raises `[0x537FC0]` (0x46D207), the post-blow wait's first test (0x495288).
-  The camera stays on the caught pig through the run. `settling` and
-  `stageStill` in `lib/game/battle/waits.ts`, `madLoose` in
+  The camera stays on the caught pig through the run. `settling` in
+  `lib/game/battle/waits.ts`, `madLoose` in
   `lib/game/battle/listeners.ts`; `e2e/002/madness.spec.ts`,
   `e2e/002/madness-paint.spec.ts`.
 - `[exe]` **Any damage above zero leaves 25 frames at most** (`Pig::TakeDamage`,

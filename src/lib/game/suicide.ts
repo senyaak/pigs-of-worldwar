@@ -29,7 +29,7 @@
 import { SUICIDE_EFFECT_ID, burst } from './blast'
 import { blastReach } from './grenade'
 import type { BlastWorld } from './blast'
-import { hurtPig, isDead } from './health'
+import { die, hurtPig, isDead } from './health'
 import { originY } from './body'
 import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
@@ -101,8 +101,12 @@ export function createSacrifice(world: SacrificeWorld, emit: Emit): Sacrifice {
       // walks away from it (lib/game/health.ts, TRAINING_FLOOR).
       const outcome = hurtPig(pig, pig.health, world.training, emit)
       emit({ kind: 'damaged', at, amount: pig.health, pig: pig.id, blow: true })
-      if (outcome === 'died' || outcome === 'gibbed')
-        emit({ kind: 'killed', pig: pig.id, by: pig.id, gibbed: outcome === 'gibbed' })
+      // The gesture is no `TakeDamage` in the exe: the arm takes the pig out of
+      // the world itself (`weapons/suicide.md`, 0x47CBD7..0x47CC01).
+      if (outcome !== 'spared') {
+        die(pig)
+        emit({ kind: 'killed', pig: pig.id, by: pig.id })
+      }
     }
     burst(
       at,

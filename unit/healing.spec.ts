@@ -18,7 +18,7 @@ import {
   healTarget,
   healableAmount
 } from '../src/lib/game/healing'
-import { maxHealthFor } from '../src/lib/game/health'
+import { die, maxHealthFor } from '../src/lib/game/health'
 import { amountOf } from '../src/lib/game/inventory'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
@@ -69,7 +69,7 @@ test('past 1024 units nobody is reached, and a corpse never is', { tag: '@nodata
     { x: 0, z: 300 }
   ])
   // The near one is dead: the far one is out of range, so nobody is taken.
-  pigs[2].health = 0
+  die(pigs[2])
   const { chosen, candidates } = healTarget(pigs[0], pigs)
   expect(chosen).toBeNull()
   expect(candidates.find((one) => one.name === pigs[1].name)?.inRange).toBe(false)

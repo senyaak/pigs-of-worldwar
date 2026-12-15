@@ -124,8 +124,8 @@ export const drivePig = (
     // **…but not the dead.** `Pig::TryMove`'s sweep meets no body with bit 0
     // of `[body+0x44]` (`movement/sweep.md`, 0x406A3F), and a death sets it on
     // the way into the dying clip and again on the way off the map
-    // (`outByDeath`, lib/game/battle/bodies.ts). A corpse still riding its
-    // blow is in the way like anyone.
+    // (`outByDeath`, lib/game/battle/bodies.ts). A corpse still lying,
+    // the one a lost turn left, is in the way like anyone.
     //
     // **WALKING ONLY.** A body in the air has the map's objects in its way
     // and nothing else — another pig is something to knock over up there, not

@@ -14,7 +14,7 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   ground.** The pig update's crush arm ([walls-and-slopes.md](walls-and-slopes.md))
   pushes the 2 (0x46D88A / 0x46D89C) and jumps straight to the state-7 arm's
   call of the dispatcher (0x46D892 / 0x46D8A4 → 0x46FB86), so the body never
-  rides its blow or plays a dying clip: it burns on the spot, with kind 2's
+  lies waiting or plays a dying clip: it burns on the spot, with kind 2's
   blast, flame, squeal and streamers below, and leaves no boots
   (`damage/remains.md` § Who calls it). The `killed` it raises carries
   `crushed`, and `dispatchedAtOnce` (`lib/game/corpses.ts`) hands the corpse
@@ -137,41 +137,67 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   table's sounds off (`audio/battle.ts`, `deathLand` … `gibFart`). Specs
   `unit/momentSounds.spec.ts` (R3), `unit/corpses.spec.ts`.
 
+- `[exe]` **A blow does not kill: the pig dies at the turn's end, or in the
+  water.** A bullet, a blade, a hull, a blast (cause 0) and a hard landing
+  (cause 4) leave a pig under one point alive at that health, nought and below
+  included (0x467D1F, 0x467D23). It flies, settles and stands there, its plate
+  saying RIP in place of the heart and the number (`scanner/name-plate.md`,
+  0x45A88E). The one blow that kills on the spot is the overkill, more than
+  sixty points past nought, and that is the gib (0x467CB1..0x467D10).
+  Everything else waits for a cause that kills: the water's bite, its first
+  with the pig's feet down and never while it flies (cause 1,
+  0x4700E5..0x4700FF, 0x470012..0x47003F; the classes a one-player game's water
+  spares take a token 128th there, 0x4700BC..0x4700CE); the poison at the top of
+  its turn (cause 3, 0x47041E); or the pass at the end of the turn (cause 5).
+  The pass goes over the pigs once the field has been quiet for fifteen frames,
+  puts a health under nought up to nought, kills the first one under a point,
+  marks it and watches it die, and looks again after fifteen more quiet frames:
+  so they die one at a time, in the pigs' order and not the blows' (0x497760,
+  0x4976E0, 0x467EC0, 0x49778A). The kill counts for the pig whose turn is
+  ending, and the battle is decided only after it. `damage/dying-body.md` § No
+  blow kills on the spot and § Who kills it, and when. `Cause`, `hurtPig` and
+  `bleedOut` in `lib/game/health.ts`, `settle` in `lib/game/reaction.ts`,
+  `turnEndPass` in `lib/game/battle/hurtWatch.ts`, `lib/game/drowning.ts`;
+  whether a pig is dead is its own mark (`isDead`), never its health. Specs
+  `unit/deathAtTurnEnd.spec.ts`, `unit/health.spec.ts`, `unit/reaction.spec.ts`.
 - `[exe]` **Where the dying body is.** No pig code moves a corpse while its
   dying clip plays: state 7 writes no position, and its clip's events move
-  nothing (`damage/dying-body.md`, 0x46F9ED..0x46FB88). But the 6 → 7 edge takes
-  the body out of the sweeps (0x46F6F4), and the physics still integrates a body
-  that is awake (0x4167DD..0x4167F5). A pig killed by a BLAST is one: the
-  phantom sweep woke it (0x40A309), the kill came before it could be made to
-  fly, and no landing settles it. In wet water its dying starts on the first
-  update with its feet down, with the velocity zeroed (0x46F614). Then it
-  **falls straight down through the bed for the whole clip** under the pig's
-  own force, about 11,700 exe units by the time the dispatcher reads its point
-  (`damage/dying-body.py`). So its bang, and on the swamp its streamers, go off
-  down there. Every other corpse lies where it came to rest, and its bang goes
-  off there (the dispatcher's `P`, 0x46824B). The wet death of type 4 alone
-  puts its blast 1000 exe units under the BED at the body's x and z, wherever
-  the body is (`damage/remains.md`, 0x4688E0..0x4688EF; `WET_DEATH_DEPTH`).
-  The engine carries it as `woken` on a blast's `killed`, and `lib/game/corpses.ts`
-  integrates the fall (`CorpseFall`). Spec `unit/corpses.spec.ts`.
+  nothing (`damage/dying-body.md`, 0x46F9ED..0x46FB88). Its body is asleep when
+  the pass or the bite kills it, a blast's victim included, so a corpse lies
+  where it settled, in wet water too, and its bang goes off there (the
+  dispatcher's `P`, 0x46824B). The wet death of type 4 alone puts its blast
+  1000 exe units under the BED at the body's x and z (`damage/remains.md`,
+  0x4688E0..0x4688EF; `WET_DEATH_DEPTH`).
+- `[exe]` **One corpse falls through the bed: a lost turn's, thrown into wet
+  water.** A corpse a lost turn left lying (below) is still in the sweeps, so
+  another pig's blast wakes it and throws it (0x40A309). It does not fly and no
+  landing settles it: in wet water its dying starts on the first update with
+  its feet down, with the velocity zeroed (0x46F614), and the physics, which
+  still integrates a body that is awake (0x4167DD..0x4167F5), takes it straight
+  down through the bed for the whole clip, about 11,700 exe units by the time
+  the dispatcher reads its point (`damage/dying-body.py`). So its bang, and on
+  the swamp its streamers, go off down there. `damage/dying-body.md` § The one
+  awake corpse found, `turns/lost-turn-corpse.md`; `wake` and `CorpseFall` in
+  `lib/game/corpses.ts`. Spec `unit/corpses.spec.ts`, R4.
 - `[exe]` **In wet water the dying starts as soon as the feet are down.** The
   state-6 arm, finding the corpse's feet down (within 0x20 of the ground,
   0x479B30) on a wet tile, marks the corpse itself and zeroes its velocity
   (`damage/dying-body.md`, 0x46F5C7..0x46F614). So the dying starts on that
-  update, whatever the rest of the field is doing: no stage-still wait and no
-  quiet, which stay the land's (0x46F62B). The branch asks nothing of how the
+  update, whatever the rest of the field is doing: no pass and no quiet, which
+  stay the land's (0x46F62B). The branch asks nothing of how the
   pig died, so this holds for every corpse in the water. A FLYING corpse waits
   for its landing first (0x46F4EF..0x46F4F7); a woken one is not flying, so it
   starts mid-throw, and its fall starts from that point. `lib/game/corpses.ts`
-  (`feetDownAt` and `inWater` on a riding corpse; the battle's `still` stops
-  its flight). Spec `unit/corpses.spec.ts`, R1.
+  (`feetDownAt` and `inWater` on a corpse not yet dying; the battle's `still`
+  stops its flight). Spec `unit/corpses.spec.ts`, R1.
 - `[exe]` **A blast wakes a corpse still lying in state 6.** The phantom sweep's
   candidates are the bodies without bit 0 of `[body+0x44]`, which only the
   6 → 7 edge sets (0x46F6F4), and it wakes and pushes each one whatever the
   pig's state (0x40A309, `weapons/fire/phantom-sweep.md`). `TakeDamage`
-  returns at once for states 6, 7 and 8 (0x467AC9). So a corpse still riding
-  its blow is woken and thrown like a living pig the blast kills, and takes no
-  damage; a corpse whose dying clip plays is out of reach. `burst`
+  returns at once for states 6, 7 and 8 (0x467AC9). So the corpse a lost turn
+  left, the one that lies in state 6 while anything moves, is woken and thrown
+  like a living pig, and takes no damage; a corpse whose dying clip plays is out
+  of reach. `burst`
   (`lib/game/blast.ts`) asks `Corpses.wake`. Spec `unit/corpses.spec.ts`, R2.
 - `[exe]` **A lost turn's poison leaves its corpse lying on dry ground.** When
   every pig of a side is frozen, the side loses its turn, and the pass at the
@@ -181,12 +207,9 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   ordinary way marks it and runs its dying (0x49772F, 0x49778A). In wet water
   it marks itself as any corpse does (0x46F60D). The exe's defect, built as it
   has it ([exe-fixes.md](exe-fixes.md)): `turns/lost-turn-corpse.md`;
-  `leave` and `mark` in `lib/game/corpses.ts`, `lib/game/battle/handover.ts`,
-  `lib/game/battle/turnEnd.ts`. Specs `unit/lostTurnCorpse.spec.ts`,
+  `mark` in `lib/game/corpses.ts`, `died` in `lib/game/missedTurn.ts`,
+  `lib/game/battle/handover.ts`. Specs `unit/lostTurnCorpse.spec.ts`,
   `e2e/002/freeze.spec.ts`.
-- `[gap]` **The cases `damage/dying-body.md` leaves open**, a bullet's or a
-  blade's kill and a woken corpse on land. Their read is
-  senyaak/pigs-disasm#299.
 - `[exe]` **A pig that dies in the swamp's wet BURNS.** Its dying is the
   water's (the drown clip, as on type 4), and then its bang is
   kind 2's: id 0x42, which reads the grenade's picture, parameter row 0
@@ -196,8 +219,8 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   the shipped maps carry the water bit and wet art ([terrain.md](terrain.md)).
 - `[exe]` **The burning body throws three to seven grey STREAMERS.** Kind 2's
   second effect, id 3, goes off at the same point as its blast (0x4689DD), the
-  body's (above: where it came to rest, or deep under the map for a corpse a
-  blast woke, where every streamer particle is retired at once), and
+  body's (above: where it came to rest, or deep under the map for a lost turn's
+  corpse a blast threw in, where every streamer particle is retired at once), and
   draws nothing itself: its Init throws `rand() % 5 + 3` children of id 2
   (0x48831D) and it is gone on its first update (`effects/streamers.md`). Each
   child is a head of three grey (0x4210) particles on one launch, `rand() % 800

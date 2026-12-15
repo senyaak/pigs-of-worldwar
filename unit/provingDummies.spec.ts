@@ -10,7 +10,7 @@ import { createAnim } from '../src/lib/game/anim'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { maxHealthFor } from '../src/lib/game/health'
+import { die, maxHealthFor } from '../src/lib/game/health'
 import { outfit } from '../src/lib/game/kits'
 import { ANIM } from '../src/lib/game/locomotion'
 import { createPoison } from '../src/lib/game/poison'
@@ -66,7 +66,7 @@ function bench(): Bench {
 /** What a finished death leaves (lib/game/corpses.ts), somewhere it was thrown,
  * with a stolen kit and a weapon still in hand. */
 const lay = (pig: Pig): void => {
-  pig.health = -12
+  die(pig)
   pig.gone = true
   pig.position = { x: 5000, y: 300, z: -700 }
   pig.heading = 0.25
@@ -98,8 +98,8 @@ test('a finished death stands up as it started: its place, its facing, its class
 
 test('one whose death is still playing, or that is still in the air, waits', { tag: '@nodata' }, () => {
   const { dummy, flying, heard, standUp } = bench()
-  // Dead and not gone: riding the blow out, or on its dying clip (lib/game/corpses.ts).
-  dummy.health = 0
+  // Dead and not gone: lying unmarked, or on its dying clip (lib/game/corpses.ts).
+  die(dummy)
   standUp()
   expect(dummy.health).toBe(0)
 

@@ -23,7 +23,7 @@
 //
 // Pure, like the rest of lib/game.
 
-import { hurtPig } from './health'
+import { Cause, hurtPig, kill } from './health'
 import { originY } from './body'
 import type { Emit, PigId } from './events'
 import type { Pig } from './game'
@@ -66,13 +66,13 @@ export function createPoison(world: { training: boolean }, emit: Emit): Poison {
     turnStarted(pig) {
       if (!bitten.has(pig.id)) return
       const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-      const outcome = hurtPig(pig, POISON_PER_TURN, world.training, emit)
+      const outcome = hurtPig(pig, POISON_PER_TURN, world.training, emit, Cause.Poison)
       // The number floats and the pig squeals off the same event every other
       // hit rides; the exe's 0x500 is over its own show-it threshold too.
       emit({ kind: 'damaged', at, amount: POISON_PER_TURN, pig: pig.id })
-      // Nobody is credited: the exe's per-turn pass carries no attacker, and
-      // ten from full can never reach the gib line.
-      if (outcome === 'died') emit({ kind: 'killed', pig: pig.id })
+      // Nobody is credited: the exe's per-turn pass carries no attacker. Cause
+      // 3 kills at once and never gibs (0x467CA8, 0x467D1F).
+      if (outcome === 'died') kill(pig, emit)
     },
     clear: () => bitten.clear()
   }

@@ -14,7 +14,7 @@ import type { BattleCore } from '../src/lib/game/battle/core'
 import { driveHull } from '../src/lib/game/battle/hull'
 import { leanHulls } from '../src/lib/game/battle/lean'
 import { flyHulls, hullsAloft, runIntoHull } from '../src/lib/game/battle/toss'
-import { settling, stageStill } from '../src/lib/game/battle/waits'
+import { settling } from '../src/lib/game/battle/waits'
 import { contactNormal } from '../src/lib/game/boxContact'
 import { hullTurn } from '../src/lib/game/drive'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -401,7 +401,6 @@ test.describe('R3 in the air', () => {
       walkHome: { waiting: () => 0 }
     } as unknown as BattleCore
     expect(settling(idle)).toBe(true)
-    expect(stageStill(idle)).toBe(false)
     flyOut(one)
     expect(hullsAloft(one.core.indoors)).toBe(false)
   })

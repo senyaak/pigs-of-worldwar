@@ -217,7 +217,7 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
     drowning.update(STEP_SECONDS, {
       acting: pig,
       walkAway: walkingAway(state),
-      aloft: state.loco.airborne !== null
+      aloft: () => state.loco.airborne !== null
     })
     steerCanopy(battle)
     const had =
