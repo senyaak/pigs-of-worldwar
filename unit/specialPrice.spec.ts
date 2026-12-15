@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test'
 
 import type { FieldPig } from '../src/lib/game/ai'
 import type { CrateSpot } from '../src/lib/game/lister'
-import { CHARGE_PROBE, chargeDamage, isCharge, priceCharge, priceJetpack, priceSpecial, spotRange } from '../src/lib/game/specialPrice'
+import { CHARGE_PROBE, chargeDamage, isCharge, priceCharge, priceSpecial, spotRange } from '../src/lib/game/specialPrice'
 import type { GunSpot, SpecialAsk, SpecialPrice } from '../src/lib/game/specialPrice'
 import { SKILL } from '../src/lib/game/skills'
 import { fieldPig } from './scorerPig'
@@ -342,19 +342,26 @@ test('#439: the think asks the charges’ price alone, the same as the whole cas
   expect(() => priceCharge(ask({ skill: JETPACK }))).toThrow(RangeError)
 })
 
-test('#440: the think asks the jetpack’s price alone, the same as the whole case', { tag: '@nodata' }, () => {
-  // exe: ai/scorer-kind-2000.md § Case 2 (0x443916..0x443DA6) and the end of
-  // every case (0x443DE9..0x443E17): 50, the spot search and the
-  // just-picked-up term, the point written with it.
-  for (const picked of [null, JETPACK]) {
-    for (const over of [{}, { buildings: [gun(8192)] }, { buildings: [gun(8192)], flown: true }, { timeLeft: 10 }]) {
-      const one = ask({ skill: JETPACK, picked, ...over })
-      expect(priceJetpack(one), `${picked} ${JSON.stringify(over)}`).toEqual(priceSpecial(one))
-    }
-  }
-  // Several sides, the crate the record turns to (0x443AD3).
+test('#440: in a game of several players the jetpack’s record turns to the crate its spot search took', { tag: '@nodata' }, () => {
+  // exe: ai/scorer-kind-2000.md § Case 2 (0x443916..0x443DA6): the crate in
+  // `+8` (0x443AD3), and a BIG_GUN's point over it (0x443D41).
   const lying = crate(4096, RIFLE)
   const several = ask({ skill: JETPACK, players: 2, crates: [lying], buildings: [gun(8192)], rand: draws(0).rand })
-  expect(priceJetpack(several)).toEqual({ price: 3072 + 2000, point: { x: 0, z: 8192 }, crate: lying })
-  expect(() => priceJetpack(ask({ skill: TNT }))).toThrow(RangeError)
+  expect(priceSpecial(several)).toEqual({ price: 3072 + 2000, point: { x: 0, z: 8192 }, crate: lying })
+})
+
+test('#687 R1: 34’s point is the middle of the target’s group, or none when it stands alone', { tag: '@nodata' }, () => {
+  // exe: ai/targeting-arm.md § The point the arm aims at — 0x447640 packs the
+  // mean x and z of the target and the pigs not on the controller's side
+  // within 1536 of it, divided with truncation (0x4478E0..0x447914).
+  const me = ME()
+  const target = TARGET({ x: 100, z: 3000 })
+  const mate = TARGET({ id: 3, x: 600, z: 3501 })
+  const far = TARGET({ id: 4, x: 100, z: 3000 + 1536 })
+  const own = ME({ id: 5, x: 200, z: 2900 })
+  const point = (field: FieldPig[]): unknown => priceSpecial(ask({ skill: 34, me, target, field })).point
+  expect(point([me, target, mate])).toEqual({ x: 350, z: 3250 })
+  // One of the computer's own and one 1536 off are not of the group.
+  expect(point([me, target, mate, far, own])).toEqual({ x: 350, z: 3250 })
+  expect(point([me, target, far, own])).toBeNull()
 })

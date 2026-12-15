@@ -17,9 +17,11 @@ import type { BUILDING_DOOR, VEHICLE_DOOR } from './boardArm'
 import type { FireAim } from './fireStep'
 import type { Pig } from './game'
 import type { Building } from './indoors'
+import type { Slot } from './inventory'
 import type { MountClass } from './mounts'
 import { SKILL } from './skills'
 import type { TurnBit } from './stepBack'
+import type { TargetPoint } from './targetingArm'
 
 /** The two door requests (lib/game/boardArm.ts). */
 export type DoorSkill = typeof BUILDING_DOOR | typeof VEHICLE_DOOR
@@ -125,6 +127,16 @@ export type Order =
       target: { x: number; y: number; z: number } | null
       coin: TurnBit | null
     }
+  /**
+   * **The computer works the targeting view** (lib/game/targetingArm.ts;
+   * `ai/targeting-arm.md`) with 34, 57, 58 or 59: the weapon taken, the view
+   * slid onto `point`, the strike's bearing turned, a second's wait and the
+   * press; for 34, then, the launcher raised and the gauge let go. Done once
+   * the strike is called, or 34's gauge is let go. `fresh` is whether a think's
+   * reset came since the last one, which clears the arm's stamp and its press;
+   * an order taken up again without one goes on from where it was.
+   */
+  | { kind: 'target'; skill: Slot['skill']; point: TargetPoint; fresh: boolean }
   /** Press fire and let go: a SKIP TURN, a blow, a laid charge, a
    * hand-detonation — none of them charges a gauge. Firing SKIP TURN is the
    * pass, and firing over a grenade ALREADY IN THE AIR is the

@@ -110,6 +110,7 @@ const world = (over: {
     players: over.players ?? 1,
     thrown: null,
     chargeWait: false,
+    airCalled: false,
     jet: null,
     clock: 0,
     crates: [],
