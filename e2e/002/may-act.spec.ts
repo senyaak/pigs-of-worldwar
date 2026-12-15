@@ -115,6 +115,9 @@ test('#666 R4: FIRE pressed again while the throw plays does nothing, and one gr
   })
   await still(page, 'one-grenade-out')
   await release(page, 'fire')
+  // The app stops this press three times over: the control set of a pig in the
+  // middle of a blow (lib/game/controls.ts), the gate, and the attack's own
+  // sequence. The gate alone is `unit/pressGate.spec.ts`'s.
   // exe: weapons/fire/may-act.md, 0x467AA4 and 0x467AAC — the press whose shot has
   // not gone yet and the attack's clip both hold the pig.
   expect(seen.during.phase, 'pressed in the middle of the throw').toBe('wind')
