@@ -344,6 +344,9 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     // blast's sweep: no blast meets it, so none hurts it
     // (lib/game/breakableBox.ts, `hiddenFromBlast`).
     if (dummy.built !== undefined && hiddenFromBlast(dummy.built)) continue
+    // The flowers and the grass are out of the physics, so no sweep finds them
+    // (bit 0, 0x406A3F; lib/game/bodiless.ts).
+    if (dummy.bodiless) continue
     if (unseen(dummy, dummy.id)) continue
     const amount = took(dummy.x - at.x, dummy.y - at.y, dummy.z - at.z)
     if (amount <= 0) continue

@@ -537,12 +537,13 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       knockOver(pig, shot, row)
       return 'flesh'
     }
-    // …and a target with NO collider at all — a bush, a low prop, anything the
-    // solidity rule leaves out — is still shot by the point test. That is what
-    // this loop was always for; it simply is not what a dummy needs.
+    // …and a target whose collider the remake does not have yet — the kind-1
+    // roofs (`isSolid`, lib/game/obstacles.ts) — is shot by the point test. The
+    // flowers and the grass have no body in the exe either, so a round flies
+    // through them (bit 0, 0x406A3F; lib/game/bodiless.ts).
     for (let i = standing.length - 1; i >= 0; i--) {
       const dummy = standing[i]
-      if (!world.present(dummy.id)) continue
+      if (dummy.bodiless || !world.present(dummy.id)) continue
       if (!inside(shot, dummy)) continue
       if (touchHurts) breakInto(i, shot.skill)
       return 'hard'
