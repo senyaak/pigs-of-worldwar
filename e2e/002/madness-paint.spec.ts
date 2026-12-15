@@ -1,150 +1,24 @@
-// PHASE 002 (app) — 25 MADNESS ON THE SCREEN: the canister's RED clouds, and
-// the camera on the pig it sets running.
+// PHASE 002 (app) — 25 MADNESS ON THE SCREEN: the camera on the pig it sets
+// running. The canister's red clouds are gas-cloud.spec.ts.
 //
 // `weapons/gas.md` § MADNESS in the disasm repo. The rules are
 // unit/madness.spec.ts, unit/gas.spec.ts and e2e/002/madness.spec.ts; a debug
 // read says what the view thinks and the canvas says what was laid down
-// (docs/testing.md), so the clouds are read off pixels and the run off the
-// DRAWN node and the live camera.
+// (docs/testing.md), so the run is read off the DRAWN node and the live camera.
 
 import { existsSync } from 'node:fs'
 
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { beginTurn, hud, press, release } from '../controller'
+import { beginTurn, hud } from '../controller'
 import { openBattle } from '../load'
-import { cloudChannel } from '../../src/lib/game/cloud'
 
 type Page = import('@playwright/test').Page
-
-const MADNESS = 25
-
-/** exe: weapons/gas.md § The cloud itself and § MADNESS — effect 0x5F is
- * particle type 0x21, colour (22,3,0) five-bit (0x48B3B4). */
-const RED: [number, number, number] = [22, 3, 0]
-
-/** Cloud sprites that must show red over the bare picture on one frozen frame. */
-const RED_FLOOR = 5
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
     throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
   }
-})
-
-const give = (page: Page, skill: number): Promise<boolean> =>
-  page.evaluate((s) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(s), skill)
-
-/** Give the acting pig the canister and drop it at its own trotters: a bare tap.
- * From frame 15 it streams over the pig that threw it. */
-const dropAtFeet = async (page: Page): Promise<void> => {
-  expect(await give(page, MADNESS)).toBe(true)
-  await expect.poll(() => page.evaluate(() => window.pow!.debug!.holding())).toBe(MADNESS)
-  await press(page, 'fire')
-  await release(page, 'fire')
-  await expect
-    .poll(() => page.evaluate(() => window.pow!.debug!.grenades().length), {
-      timeout: 4000,
-      message: 'the canister to leave the hand'
-    })
-    .toBeGreaterThan(0)
-}
-
-/**
- * Watch the battle until the madness's clouds are up, then freeze it on one
- * frame and draw the same look, from a fixed eye, with the effects and without
- * them: the two differ by the effects and nothing else. Resolves with how many
- * red sprites, of how many shown, moved their pixel toward the cloud's colour.
- */
-const redShown = (page: Page, drawn: [number, number, number]): Promise<{ shown: number; red: number }> =>
-  page.evaluate(
-    ({ authored, drawn }) =>
-      new Promise<{ shown: number; red: number }>((resolve, reject) => {
-        const { pow } = window
-        if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
-        const { debug, battle } = pow
-        const deadline = performance.now() + 20_000
-        let best = { shown: 0, red: 0 }
-        let frames = 0
-        const sample = (): void => {
-          if (performance.now() >= deadline) {
-            const colours = [...new Set(debug.fireball().map((one) => one.colour.join(',')))]
-            reject(
-              new Error(
-                `no red cloud in 20 s; best ${JSON.stringify(best)}; clouds drawn ${colours.join(' / ')}; live ${debug.grenades().length}`
-              )
-            )
-            return
-          }
-          battle.pause(true)
-          debug.paintEffects(true)
-          const sprites = debug
-            .fireball()
-            .filter((one) => one.colour.every((channel, i) => channel === authored[i]))
-          if (sprites.length === 0) {
-            battle.pause(false)
-            requestAnimationFrame(sample)
-            return
-          }
-          const n = sprites.length
-          const at = {
-            x: sprites.reduce((s, one) => s + one.x, 0) / n,
-            y: sprites.reduce((s, one) => s + one.y, 0) / n,
-            z: sprites.reduce((s, one) => s + one.z, 0) / n
-          }
-          const eye = { x: at.x, y: at.y + 600, z: at.z + 1100 }
-          const { view, projection, width, height } = debug.lensFrom(eye, at)
-          const through = (m: number[], v: number[]): number[] =>
-            [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
-          const spots: [number, number][] = []
-          for (const sprite of sprites) {
-            const clip = through(projection, through(view, [sprite.x, sprite.y, sprite.z, 1]))
-            if (clip[3] <= 0) continue
-            const x = Math.floor(((clip[0] / clip[3] + 1) / 2) * width)
-            const y = Math.floor(((1 - clip[1] / clip[3]) / 2) * height)
-            if (x < 0 || y < 0 || x >= width || y >= height) continue
-            spots.push([x, y])
-          }
-          const lit = debug.pixelsFrom(eye, at, spots)
-          debug.paintEffects(false)
-          const bare = debug.pixelsFrom(eye, at, spots)
-          debug.paintEffects(true)
-          battle.pause(false)
-          const away = (pixel: number[]): number =>
-            Math.hypot(pixel[0] - drawn[0], pixel[1] - drawn[1], pixel[2] - drawn[2])
-          let red = 0
-          spots.forEach((_, i) => {
-            // Toward the cloud's colour by a fifth of the way at least, green
-            // falling and red rising against it: red, not merely darker.
-            const [r, g] = lit[i]
-            const [br, bg] = bare[i]
-            if (away(lit[i]) <= 0.8 * away(bare[i]) && g < bg && r - g > br - bg) red++
-          })
-          if (red > best.red) best = { shown: spots.length, red }
-          if (best.red >= 5 || ++frames >= 40) {
-            resolve(best)
-            return
-          }
-          requestAnimationFrame(sample)
-        }
-        requestAnimationFrame(sample)
-      }),
-    { authored: RED, drawn }
-  )
-
-test('R1: the madness canister trails RED clouds on the canvas', async ({ app }) => {
-  test.setTimeout(90_000)
-  const { page } = app
-  // CAMP's snow: a pale floor, so the red laid over it stands out.
-  await openBattle(page)
-  await dropAtFeet(page)
-  // exe: weapons/gas.md § MADNESS — 0x5F, drawn through the cloud channel the
-  // way every five-bit cloud colour is (lib/game/cloud.ts).
-  const drawn: [number, number, number] = [cloudChannel(RED[0]), cloudChannel(RED[1]), cloudChannel(RED[2])]
-  const seen = await redShown(page, drawn)
-  console.log(`red sprites ${seen.red} of ${seen.shown} shown`)
-  expect(seen.red, `red over the bare picture: ${JSON.stringify(seen)}`).toBeGreaterThanOrEqual(RED_FLOOR)
-  expect(app.errors()).toEqual([])
 })
 
 /** What the run looked like from the live camera: how far the DRAWN pig went,

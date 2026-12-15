@@ -37,8 +37,9 @@ export function particleLook(colour: readonly [number, number, number], brightne
  * …and the exe's own blend, for a particle the remake ADDS as the exe does
  * (flags 0x5A, 0x489D9D; `effects/particle-setter.md`): the draw's colour at
  * this age, fading to nothing, whole. Added, a colour going to black is a
- * particle going away, so nothing is put on the opacity. The fire-rain flame is
- * drawn this way (three/dropletFlames.ts).
+ * particle going away, so nothing is put on the opacity. The fire-rain flame
+ * (three/dropletFlames.ts) and the gas clouds (three/gasSprite.ts) are drawn this
+ * way.
  */
 export function particleGlow(colour: readonly [number, number, number], brightness: number, age: number): ParticleLook {
   return {

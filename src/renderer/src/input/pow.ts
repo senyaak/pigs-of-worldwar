@@ -142,6 +142,9 @@ export interface DebugHooks {
   /** …and each streamer particle as last drawn: WORLD space, its child, its
    * particle type (6 the head, 0x1E the trail), age and drawn width. */
   streamers(): { x: number; y: number; z: number; child: number; type: number; age: number; width: number }[]
+  /** …and each puff of a gas cloud as last drawn: WORLD space, its authored
+   * colour, age and drawn width (three/effects.ts). */
+  gasPuffs(): { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
   /** Lay the hooves' puffs out as they are, or as if none were up
    * (three/hoofPuffs.ts). */
   paintHoofPuffs(live: boolean): void
