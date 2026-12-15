@@ -276,9 +276,10 @@ What the prices above make of a computer pig's turn in a building
   19..34 with an amount, and climbs out at 10000 (§ When a plan cannot be
   done); without one it tries the late drop's list and then skips. Out, it
   fights on foot the same turn ([computer-walk.md](computer-walk.md)).
-- `[gap]` From inside, the air strikes 57..59 of its own kit are not asked
-  until their arm is
-  ([#687](https://github.com/senyaak/pigs-of-worldwar/issues/687)); the
+- `[exe]` From inside it is offered the air calls 57..59 of its own kit, and
+  nothing else of the special kit (0x4422B8..0x4422D4;
+  [computer-targeting.md](computer-targeting.md)).
+- `[gap]` The
   climb-out when its target stands on a roof is
   [#897](https://github.com/senyaak/pigs-of-worldwar/issues/897); where a
   shell is aimed, the group's middle or one tile off the target on the
@@ -381,15 +382,12 @@ What the prices above make of a computer pig's turn in a building
   (`priceCharge`; [computer-walk.md](computer-walk.md) § A blow's walk and a
   crate's), and the jetpack's, 50, its spot written into the plan, with the
   brain's flight this think and the spot search's `rand` off the brain's
-  stream (`priceJetpack`; [computer-jetpack.md](computer-jetpack.md)).
-- `[gap]` **The think does not ask the rest yet**: a kept plan needs its
-  arm. Each skill is asked with its own: 34 and
-  57..59 [#687](https://github.com/senyaak/pigs-of-worldwar/issues/687), and
-  51 with its walk to the target (0x445EAB,
-  [#976](https://github.com/senyaak/pigs-of-worldwar/issues/976)). What the
-  price reads that the brain is not told yet goes with them: the campaign's
-  second lap (the remake has none), the air-call flag
-  ([turns.md](turns.md)), and 34's aim point,
-  the middle of the target's group
-  ([#830](https://github.com/senyaak/pigs-of-worldwar/issues/830)).
+  stream ([computer-jetpack.md](computer-jetpack.md)). And 34's and 57..59's,
+  34's and 57's point written into the plan, with the flag of an air strike
+  called (`priceSpecial`; [computer-targeting.md](computer-targeting.md)). The
+  campaign's second lap the remake does not have
+  ([computer-aim.md](computer-aim.md)).
+- `[gap]` **The think does not ask 51 SUICIDE yet**: a kept plan needs its
+  arm, and its walk to the target (0x445EAB) is
+  [#976](https://github.com/senyaak/pigs-of-worldwar/issues/976).
 

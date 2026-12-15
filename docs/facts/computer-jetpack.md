@@ -13,7 +13,7 @@ jetpack itself, its ride, its let-go and its canopy are the player's
   players the crate it chose as the plan's `+8` (`ai/scorer-kind-2000.md`
   § Case 4, 57, and case 2, 50 JETPACK, 0x443979..0x443DA6). The search's
   `rand()` is drawn off the brain's own stream; the flight this think,
-  `[ai+0x51C]`, is the brain's `flown`. `priceJetpack` in
+  `[ai+0x51C]`, is the brain's `flown`. `priceSpecial` in
   `lib/game/specialPrice.ts`, its call in `lib/game/plan.ts`.
 - `[exe]` **The walk to the take-off**, until the walk is behind it or the
   side has been handed a crate this turn (`[ai+0x4EC]`, `[ai+0x4E0]`): to the

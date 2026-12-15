@@ -14,6 +14,7 @@ import { mountBarrel } from '../mounts'
 import { isDummySide } from '../provingDummies'
 import { sargeAtTurnStart, sargeHint } from '../sergeant'
 import { pickupCap } from '../skipLadder'
+import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
 import { letIn } from './arrival'
 import type { BattleCore } from './core'
@@ -244,7 +245,10 @@ const ladderAtTurnStart = (core: BattleCore): void => {
   })
   // At the pig's own position (0x496F4A..0x496FA0 hand the constructor its
   // coordinates), its soles the ground the crate stands on.
-  if (rung !== null) scenery.handOut(rung.skill, rung.amount, pig.position)
+  if (rung === null) return
+  scenery.handOut(rung.skill, rung.amount, pig.position)
+  // The air strikes' rung raises `[game+0x536]` with its crate (0x4972F9).
+  if (rung.skill === SKILL.AIR_STRIKE) core.state.airCalled = true
 }
 
 /**
