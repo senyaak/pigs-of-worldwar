@@ -282,7 +282,7 @@ test('#548 the walk home’s no-shore death is nobody’s kill either', { tag: '
     emit: death.core.emit
   })
   for (let step = 0; step < 300 && !isDead(death.victim); step++) {
-    home.update(STEP_SECONDS, { acting, walkAway: false, loco: createLocomotion(query, 0, 0, 0), fall: () => {} })
+    home.update(STEP_SECONDS, { acting, walkAway: false, loco: createLocomotion(query, 0, 0, 0), fall: () => {}, stepsTo: () => {} })
   }
   // exe: terrain/boundary.md — past fifty frames the search, and no ray found a tile:
   // the same arm (0x4730D5..0x47320F). The wrong tile, column 56 row 44, is dry and the

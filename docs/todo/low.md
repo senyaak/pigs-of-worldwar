@@ -18,10 +18,10 @@ the ruling changes what the work IS.
   about is behind the exe's own "Choosing idle anim from scratch" string and
   nobody has followed it.
 - **The FISH do not swim** — `[play]`: "они вроде не плавают а стоят на 1
-  месте." 292 records across 13 maps at heights 160..432. They are dropped from
-  the collision world by the two-unit rule (lib/game/obstacles.ts) and drawn
-  like any other prop, so if they are standing still that is already faithful.
-  Nothing to do unless play sees them moving in the original.
+  месте." 292 records across 13 maps at heights 160..432. They have no
+  body (lib/game/bodiless.ts) and are drawn like any other prop; in the exe
+  they mark where two unseen fish leap from (`objects/animals.md`), which is
+  #728's.
 - **The three specs the CLASS KITS turned red are MINE** — `[play]`: "ну это
   ты сломал спеки когдато - тыж весь код пишешь." They were handed back as an
   open question and should not have been. `CLASS_KIT[0]` gives a grunt the

@@ -159,7 +159,7 @@ const scene = (training = false): Scene => {
     step: (count = 1) => {
       for (let k = 0; k < count; k++) {
         attack.update(STEP_SECONDS, shooter, SKILL.RIFLE)
-        home.update(STEP_SECONDS, { acting: shooter, walkAway: false, loco, fall: () => {} })
+        home.update(STEP_SECONDS, { acting: shooter, walkAway: false, loco, fall: () => {}, stepsTo: () => {} })
       }
     },
     hurt: (pig, amount) => void hurtPig(pig, amount, training, bus.emit)

@@ -515,6 +515,12 @@ export interface DebugParts {
    * demand. Returns who was thrown and from where, or null on a one-pig
    * map. */
   flingOther: (speed?: number, spin?: number) => { pig: number; x: number; z: number } | null
+  /** Stand this pig on the ground at (x, z), past the map's edge included, as a
+   * throw leaves one (e2e/002/hull-toss.spec.ts). Staging, like `fell`. */
+  standPig: (pig: Pig['id'], x: number, z: number) => void
+  /** Park this hull at (x, z) at this box yaw, set down on the ground there: near
+   * the edge is a long drive from where any map puts one. Staging. */
+  parkHull: (id: number, x: number, z: number, turn: number) => void
   /** Bring this pig down with nobody's blow behind it: the turn is not spent, so
    * a paint spec can look at the empty spot from the view it had
    * (e2e/002/proving-dummies.spec.ts). */
@@ -555,6 +561,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
       currentPig: () => ({ x: game.currentPig.position.x, z: game.currentPig.position.z }),
       currentHeading: () => game.currentPig.heading,
       flingOther: parts.flingOther,
+      standPig: parts.standPig,
+      parkHull: parts.parkHull,
       fell: parts.fell,
       wound: parts.wound,
       poison: parts.poison,
