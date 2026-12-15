@@ -44,6 +44,6 @@ and which point (`lib/game/grunt.ts`). What each is priced at is
   does the skip-turn ladder's last crate (0x4972F9, [turns.md](turns.md)). Only
   a new battle lowers it. The price of 58 and 59 reads it.
 - `[gap]` **Under its canopy a dropped 57 pig drifts toward the point**
-  (0x446560, 0x494945). The remake's 57 has no canopy yet, and the drift has
-  nothing to steer until it does:
-  [#828](https://github.com/senyaak/pigs-of-worldwar/issues/828).
+  (0x446560, 0x494945). Not built:
+  [#1290](https://github.com/senyaak/pigs-of-worldwar/issues/1290), after the
+  canopy itself, [#828](https://github.com/senyaak/pigs-of-worldwar/issues/828).
