@@ -10,9 +10,9 @@
 // nothing but pass. The bit's other setter, 18 TRANQUILLISER DART, is fired
 // through the engine's own guns here too (`weapons/medic.md` § 18
 // TRANQUILLISER DART; unit/bullets.spec.ts). What it looks like is
-// e2e/002/freeze-paint.spec.ts, its clouds e2e/002/gas-cloud.spec.ts. Mode 3's other door, a poisoned pig on ten
-// points or fewer (0x48F8F2..0x48F902), is wired through the same handover and
-// is the last test here.
+// e2e/002/freeze-paint.spec.ts, its clouds e2e/002/gas-cloud.spec.ts. A poisoned
+// pig on ten points or fewer (0x48F8F2..0x48F902) loses the turn at the same
+// handover, with no card, and is here too.
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'
@@ -266,7 +266,7 @@ test("18 TRANQUILLISER DART from the engine's gun freezes the pig it hits; a med
   expect(engine.freeze.frozen(target)).toBe(false)
 })
 
-test('a poisoned pig on ten points or fewer: its side misses the turn and it dies under the card', async () => {
+test('a poisoned pig on ten points or fewer dies as its turn comes, with no card, and the turn walks away', async () => {
   test.setTimeout(120_000)
   const { engine, game, heard } = await build()
   // Every pig of side 1 is poisoned on exactly ten points, none frozen.
@@ -276,37 +276,34 @@ test('a poisoned pig on ten points or fewer: its side misses the turn and it die
     pig.health = POISON_PER_TURN
   }
   const from = heard.length
-  const missedAt = (): number => heard.findIndex((event, at) => at >= from && event.kind === 'turnMissed')
-  expect(stepUntil(engine, () => missedAt() >= 0, 60), 'side 1 missed a turn').toBe(true)
-  const missed = heard[missedAt()]
-  if (missed.kind !== 'turnMissed') throw new Error('not the missed turn')
+  const killedAt = (): number => heard.findIndex((event, at) => at >= from && event.kind === 'killed')
+  expect(stepUntil(engine, () => killedAt() >= 0, 60), 'the poison killed one').toBe(true)
+  const killed = heard[killedAt()]
+  if (killed.kind !== 'killed') throw new Error('not the death')
   // exe: weapons/gas.md § FREEZE, 0x48F8F2..0x48F902 — the poison's bit and
-  // health at or under 0x500 (ten points) send the turn to mode 3 though the
-  // pig can act: side 1's turn, that pig's slot, and no turn begins for it.
-  expect(missed.player).toBe(1)
-  expect(game.currentPig.id).toBe(missed.pig)
-  expect(heard.slice(from).some((event) => event.kind === 'turnBegan' && event.player === 1)).toBe(false)
-  // exe: 0x48F91F — mode 3 runs the per-turn pass on it, whose poison arm takes
-  // the ten (0x47040A): it dies there, with the card up.
+  // health at or under 0x500 (ten points) lose the turn though the pig can act,
+  // and the pass on it takes the ten (0x48F91F, 0x47040A): side 1's turn, that
+  // pig's slot.
   const pig = game.currentPig
+  expect(game.currentPlayer).toBe(side)
+  expect(killed.pig).toBe(pig.id)
   expect(isDead(pig), 'the pass killed it').toBe(true)
-  expect(heard.slice(from).some((event) => event.kind === 'killed' && event.pig === pig.id)).toBe(true)
-  expect(engine.battle.view().missing).toBe(true)
+  // exe: turns/lost-turn-corpse.md § The lost turn, way 1 (0x467D4F,
+  // 0x4944B6..0x4944DA) — the death writes mode 13 over mode 3: no card, and
+  // the walk-away of any turn's end.
+  expect(engine.battle.view()).toMatchObject({ missing: false, walkAway: {} })
+  expect(engine.battle.situation()).toMatchObject({ missing: false, starting: false })
 
-  // exe: 0x491093, 0x4910A1 — the card runs its 498 hundredths, its death does
-  // not cut it short, and the NEXT SIDE plays: the whole side lost its turn.
-  const cardAt = missedAt()
-  const began = (): boolean => heard.slice(cardAt).some((event) => event.kind === 'turnBegan')
-  let waited = 0
-  while (!began() && waited < 10) {
-    engine.update(FRAME)
-    waited += FRAME
-  }
-  expect(began(), 'a turn began after the card').toBe(true)
-  expect(waited).toBeGreaterThan(MISSED_TURN_SECONDS - FRAME)
-  const next = heard.slice(cardAt).find((event) => event.kind === 'turnBegan')
-  if (next?.kind !== 'turnBegan') throw new Error('no turn began')
-  expect(next.player, 'the whole side lost its turn').toBe(2 % game.players.length)
+  // exe: 0x49772F, 0x49778A, 0x4978B1 — that beat's pass marks the corpse, it
+  // dies, and the NEXT SIDE plays: the side never had its turn, nor a card.
+  const diedAt = killedAt()
+  const began = (): boolean => heard.slice(diedAt).some((event) => event.kind === 'turnBegan')
+  expect(stepUntil(engine, began, 30), 'the next side began').toBe(true)
+  const since = heard.slice(diedAt)
+  expect(since.some((event) => event.kind === 'turnMissed')).toBe(false)
+  expect(since.find((event) => event.kind === 'turnBegan')).toMatchObject({ player: 2 % game.players.length })
+  expect(since.some((event) => event.kind === 'remains' && event.pig === pig.id), 'its death played out').toBe(true)
+  expect(pig.gone).toBe(true)
 })
 
 test('a poisoned pig over ten points plays its turn, the ten taken', async () => {
