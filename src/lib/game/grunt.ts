@@ -997,7 +997,7 @@ export function createGruntBrain(): Brain {
       if (entry.deed.kind === Kind.Special && entry.deed.skill === SKILL.JETPACK) {
         const point = entry.deed.point
         // The scorer keeps a jetpack only with a spot, which writes the point
-        // (lib/game/specialPrice.ts, `priceJetpack`).
+        // (lib/game/specialPrice.ts, `priceSpecial`).
         if (point === null) throw new Error('a jetpack plan carries no point')
         const ask = (): JetAsk => ({
           took: jetTook,

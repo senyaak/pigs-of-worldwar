@@ -116,6 +116,8 @@ const world = (over: {
   thrown?: AiWorld['thrown']
   /** `[game+0x519]`: a planted charge's wait, down unless a test raises it. */
   chargeWait?: boolean
+  /** `[game+0x536]`: nobody has called an air strike unless a test says so. */
+  airCalled?: boolean
   /** The jetpack's hold on the acting pig, and the battle clock in hundredths. */
   jet?: AiWorld['jet']
   hundredths?: number
@@ -244,7 +246,7 @@ const world = (over: {
   solids: () => over.solids ?? [],
   thrown: over.thrown ?? null,
   chargeWait: over.chargeWait ?? false,
-  airCalled: false,
+  airCalled: over.airCalled ?? false,
   jet: over.jet ?? null,
   clock: over.hundredths ?? 0,
   crates: over.crates ?? [],
@@ -3075,4 +3077,60 @@ test('#656 R2: the skill a crate gave is the one the re-think on arriving prices
     [Kind.Shot, SKILL.SNIPER_RIFLE, 2280],
     [Kind.Shot, SKILL.RIFLE, 1640]
   ])
+})
+
+// **#687: THE TARGETING VIEW, kind 0x2000's arm 0x4463E0** for 34 and 57..59
+// (lib/game/targetingArm.ts).
+
+/** One slot of `skill` and nothing else, foes where the test puts them. */
+const caller = (skill: number, foes: Seen[], over: Parameters<typeof world>[0] = {}): Parameters<typeof world>[0] => ({
+  carrying: [{ skill, amount: 1 }],
+  foes,
+  ...over
+})
+
+test('#687: 58 at a lone target waits for the round or for a strike called, and is then one order onto the target', { tag: '@nodata' }, () => {
+  // exe: ai/scorer-kind-2000.md § Cases 5 and 6 — 0x443885: `[game+0x536]`
+  // clear in an early round prices a lone target at nothing.
+  const alone = caller(SKILL.AIR_STRIKE, [foe({ x: -700, y: 0, z: 3000.9 })])
+  const early = createGruntBrain()
+  early.decide(world(alone))
+  expect(early.explain?.()?.rung).not.toBe('target-view')
+  const brain = createGruntBrain()
+  // exe: ai/targeting-arm.md, 0x44646C..0x44652F — no packed point: the
+  // target's own position, whole words.
+  expect(brain.decide(world({ ...alone, airCalled: true }))).toEqual({
+    kind: 'target',
+    skill: SKILL.AIR_STRIKE,
+    point: { x: -700, z: 3000, height: 160 },
+    fresh: true
+  })
+  // Cut short it is taken up again, the arm's stamp and press kept: only a
+  // re-think's reset clears them (0x4443F0, 0x4443FD).
+  expect(brain.decide(world({ ...alone, airCalled: true }))).toMatchObject({ kind: 'target', fresh: false })
+  // Carried out, it answers nothing more (0x44654D → 0x446824).
+  expect(brain.decide(world({ ...alone, airCalled: true, previous: 'done' }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('view-called')
+  expect(brain.decide(world({ ...alone, airCalled: true, previous: 'done' }))).toEqual({ kind: 'watch' })
+  // A new turn starts it afresh.
+  brain.reset()
+  expect(brain.decide(world({ ...alone, airCalled: true }))).toMatchObject({ kind: 'target', fresh: true })
+})
+
+test('#687 R1: 34 goes for the middle of the target’s group, on the ground there', { tag: '@nodata' }, () => {
+  // exe: ai/targeting-arm.md, 0x44646C..0x44652F — the packed point, its y
+  // `Map::SampleHeight` there, which doubles the stored cell (0x4A5140).
+  const brain = createGruntBrain()
+  const hill: MapCells = { flags: () => 0, height: () => 640 }
+  const order = brain.decide(world(caller(34, [foe({ x: 0, z: 6000 }), foe({ x: 1200, z: 6000 })], { cells: hill })))
+  expect(order).toEqual({ kind: 'target', skill: 34, point: { x: 600, z: 6000, height: 1280 }, fresh: true })
+})
+
+test('#687 R5: a pig inside a building is offered the strike there, with no getting out first', { tag: '@nodata' }, () => {
+  // exe: ai/targeting-arm.md § A pig inside a building — the lister offers
+  // 57..59 inside (0x4422B8..0x4422D4) and the arm reads nothing of the seat.
+  const inside = { id: 9, mount: 'building', kind: 4, magazine: [] } as AiWorld['acting']['inside']
+  const brain = createGruntBrain()
+  const order = brain.decide(world(caller(SKILL.CLUSTER_AIR_STRIKE, [foe({ x: 0, z: 6000 }), foe({ x: 500, z: 6000 })], { inside })))
+  expect(order).toMatchObject({ kind: 'target', skill: SKILL.CLUSTER_AIR_STRIKE })
 })
