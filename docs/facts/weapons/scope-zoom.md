@@ -69,4 +69,4 @@
   box on the grid, but the remake's collision world has no box for either:
   the ambient airship's is [#671](https://github.com/senyaak/pigs-of-worldwar/issues/671),
   and once it is in the collision world the ray meets it; the strike's
-  airship has no issue yet.
+  airship is [#1386](https://github.com/senyaak/pigs-of-worldwar/issues/1386).
