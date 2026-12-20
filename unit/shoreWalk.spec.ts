@@ -26,6 +26,7 @@ import { isDead } from '../src/lib/game/health'
 import { ANIM, createLocomotion, inWater } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Order } from '../src/lib/game/orders'
+import { SKILL } from '../src/lib/game/skills'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { createWalkHome } from '../src/lib/game/walkHome'
 import type { Bone } from '../src/lib/formats/hir'
@@ -237,4 +238,36 @@ test('#1002 R1: the computer’s shore order walks its acting pig out mid-turn, 
   expect(isDead(pig)).toBe(false)
   // …and the brain is asked on through it and after.
   expect(one.asked.length).toBeGreaterThan(1)
+})
+
+test('#574: the computer’s fire in the water walks its acting pig out mid-turn, then hands the shot back to aim again', { tag: '@nodata' }, () => {
+  // A rifle's shot given while the pig swims, its bearing behind it.
+  const one = battle([
+    {
+      kind: 'shoot',
+      aim: { bearing: 0, pitch: 0, charge: 0xfff, skill: SKILL.RIFLE, aimed: false, mount: null },
+      wait: true,
+      target: null,
+      coin: null
+    }
+  ])
+  const pig = one.game.currentPig
+  const query = lake()
+  expect(inWater(query, pig.position.x, pig.position.z, pig.position.y)).toBe(true)
+  one.steps(240)
+  // exe: ai/fire.md § 1, 0x448ACC — the fire's first step in a swimming clip
+  // is Pig::MakeForShore on the controller's pig: water/notes.md,
+  // 0x4732C4..0x473302, and terrain/boundary.md, state 2 — out on the first
+  // dry step past the edge, the turn the same pig's.
+  expect(pig.position.x).toBeGreaterThanOrEqual(EDGE)
+  expect(pig.position.x).toBeLessThan(EDGE + 100)
+  expect(inWater(query, pig.position.x, pig.position.z, pig.position.y)).toBe(false)
+  expect(one.game.handovers).toBe(0)
+  expect(one.game.currentPig).toBe(pig)
+  expect(isDead(pig)).toBe(false)
+  // Nothing else asked while it swam: no weapon taken (0x448AC1 → 0x448EB6).
+  expect(pig.holding).toBeNull()
+  // The first frame out: [ai+0x111] cleared and 0 (0x448AE4..0x448AFF), the
+  // shot handed back to the arm, which aims again.
+  expect(one.asked[1]?.previous).toBe('reaim')
 })

@@ -265,7 +265,12 @@ export function createGruntBrain(): Brain {
   let laid = false
   /** `[ai+0x500]`, the shore's latch the charge arm sets with
    * `Pig::MakeForShore` (0x446305) and clears once the pig faces again
-   * (0x44632D); every reset clears it (0x4446E7). */
+   * (0x44632D); every reset clears it (0x4446E7). The fire raises and lowers
+   * the same byte (0x448AD1, 0x448AE8), kept by the hands with the rest of the
+   * fire's fields (lib/game/fireStep.ts, `FireMemory`). The two never meet:
+   * each arm answers 0 in the water while it is up, so the plan does not pass
+   * from one to the other until the arm that raised it has let it down, and
+   * a reset clears both. */
   let ashore = false
   /** `[ai+0x504]`, the turn bit the step back adds when the tile behind is
    * shut (lib/game/stepBack.ts). The exe tosses it at every reset
@@ -1324,8 +1329,10 @@ export function createGruntBrain(): Brain {
         return say('shot-script-rethink', { kind: 'watch' })
       }
 
-      // A SWIMMER with no walk to make: nothing is done IN the water.
-      if (world.swimming) return say('shore', shore(world))
+      // A pig in the water aims from there like anywhere: the arms test no
+      // clip before the aim (`ai/shot-arm.md` § The walk, and the aim), and
+      // the fire's first step sends it for the shore and aims again once it
+      // is out (lib/game/fireStep.ts; `ai/fire.md` § 1).
 
       /**
        * **The kind-1 arm's aim found no solution** (lib/game/heavyFamily.ts):

@@ -55,6 +55,9 @@ interface BenchOptions {
    * of the aim puts it back to 0 (exe: ai/late-drop.md § The fire's pitch
    * step, `Pig::ChangeAimAngle` 0x46A8D8..0x46A942). */
   aimless?: boolean
+  /** The pig starts in the water, wearing a swimming clip, and is out this
+   * many exe frames after the hands make for the shore. */
+  swim?: number
 }
 
 /** A backward step, the request clamped to −32: 26 a frame for a grunt
@@ -81,6 +84,12 @@ function bench(options: BenchOptions) {
   const holds: number[] = []
   /** Exe frames of the draw still to run. */
   let drawing = 0
+  /** In the water, and the frames of the swim still to run once the shore is
+   * made for (null before it). */
+  let swimming = options.swim !== undefined
+  let swimLeft: number | null = null
+  let shores = 0
+  const turns: number[] = []
 
   const actuator = createActuator({
     at: () => ({ ...pig }),
@@ -118,10 +127,14 @@ function bench(options: BenchOptions) {
       drawing = options.draw ?? 0
     },
     door() {},
-    shore() {},
+    shore() {
+      shores++
+      swimLeft = options.swim ?? 0
+    },
     doorNamed: () => false,
     view: NO_VIEW,
-    cells: () => options.cells ?? { flags: () => 0, height: () => 0 }
+    cells: () => options.cells ?? { flags: () => 0, height: () => 0 },
+    swimming: () => swimming
   })
 
   /** One engine step: the hands write, then the toy pig answers. */
@@ -131,6 +144,8 @@ function bench(options: BenchOptions) {
     actuator.step(step)
     if (drew > 0) drawing--
     walks.push(walk)
+    turns.push(turn)
+    if (swimLeft !== null && swimLeft > 0 && --swimLeft === 0) swimming = false
     if (options.stuck !== true) pig.heading += turn * TURN_SPEED * step
     // BACK: the heading's way round, +z at heading 0 (lib/game/movement.ts).
     if (walk < 0) {
@@ -159,7 +174,21 @@ function bench(options: BenchOptions) {
     return frames
   }
 
-  return { pig, fires, holds, walks, actuator, run, tick, left: () => left, aim: () => aim, holding: () => holding }
+  return {
+    pig,
+    fires,
+    holds,
+    walks,
+    turns,
+    actuator,
+    run,
+    tick,
+    left: () => left,
+    aim: () => aim,
+    holding: () => holding,
+    shores: () => shores,
+    swimming: () => swimming
+  }
 }
 
 /** A rifle's aim straight up +z, level: yaw 1024 (exe: the solver's bearing,
@@ -241,6 +270,7 @@ const waited = (over: Partial<FireMemory> = {}): FireMemory => ({
   lastYaw: null,
   still: 0,
   backing: false,
+  ashore: false,
   ...over
 })
 
@@ -248,7 +278,7 @@ const waited = (over: Partial<FireMemory> = {}): FireMemory => ({
 const word = (aim: FireAim, sight: Partial<FireSight>, memory: FireMemory = waited()) =>
   fireStep(
     aim,
-    { yaw: aim.bearing, aim: aim.pitch, holding: aim.skill, gauge: 0, frame: 0, pigYaw: aim.bearing, near: false, mayAct: true, ...sight },
+    { yaw: aim.bearing, aim: aim.pitch, holding: aim.skill, gauge: 0, frame: 0, pigYaw: aim.bearing, near: false, mayAct: true, swimming: false, ...sight },
     memory
   )
 
@@ -502,7 +532,8 @@ test('#574 R4: at the engine’s 60 steps a second the shot still leaves on the 
       shore() {},
       doorNamed: () => false,
       view: NO_VIEW,
-      cells: () => ({ flags: () => 0, height: () => 0 })
+      cells: () => ({ flags: () => 0, height: () => 0 }),
+      swimming: () => false
     })
     actuator.take(shoot({ ...GRENADE, charge: wanted }))
     for (let ticks = 0; !actuator.idle() && ticks < 600; ticks++) {
@@ -640,4 +671,73 @@ test('#574: the second is counted from the end of the draw, and nothing is press
   expect(gun.fires.map((one) => one.pressed)).toEqual([true, false])
   const pressedAt = shots.length - 2
   expect(pressedAt, 'the take, then the draw').toBe(1 + DRAW)
+})
+
+// ——— the swim to the shore ———
+
+test('#574: swimming, the fire makes for the shore once, answers nothing while it swims, and aims again out of it', { tag: '@nodata' }, () => {
+  // exe: ai/fire.md § 1, 0x448AB2..0x448AFF — the swimming test comes first,
+  // before the bearing: off the bearing by half a turn and FIRE held, a
+  // swimming pig still only makes for the shore (0x448ACC, the latch
+  // [ai+0x500] raised at 0x448AD1), then answers 0 while the latch is up
+  // (0x448AC1 → 0x448EB6); the first frame out lets the latch down and
+  // clears the aimed flag, 0 (0x448AE4..0x448AFF).
+  const memory = waited({ held: true })
+  const off = { yaw: RIFLE.bearing + 2048, pigYaw: RIFLE.bearing + 2048, holding: null }
+  expect(word(RIFLE, { ...off, swimming: true }, memory)).toEqual({ kind: 'shore' })
+  expect(memory.ashore).toBe(true)
+  expect(word(RIFLE, { ...off, swimming: true }, memory)).toEqual({ kind: 'swim' })
+  expect(word(RIFLE, { ...off, swimming: true }, memory)).toEqual({ kind: 'swim' })
+  expect(word(RIFLE, off, memory)).toEqual({ kind: 'reaim' })
+  expect(memory.ashore).toBe(false)
+  // Out with the latch down, the fire runs from the bearing on.
+  expect(word(RIFLE, off, memory).kind).toBe('turn')
+})
+
+test('#574: the hands make for the shore with no key pressed, end the shot out of the water, and the next fire waits its second', { tag: '@nodata' }, () => {
+  // exe: ai/fire.md § 1 — Pig::MakeForShore once (0x448ACC), every frame
+  // after it 0 (0x448AC1): no turn, no walk, no aim, no weapon, no FIRE,
+  // though the pig is off its bearing; the first frame out answers 0 with
+  // [ai+0x111] cleared (0x448AE4..0x448AFF), and its callers aim again
+  // (0x445710, 0x445BE5, 0x445CFA).
+  const SWIM = 30
+  const b = bench({ yaw: 1024 + 500, swim: SWIM })
+  const frames = b.run(shoot(RIFLE, true))
+  expect(b.shores()).toBe(1)
+  expect(b.swimming()).toBe(false)
+  expect(b.actuator.outcome()).toBe('reaim')
+  // The shore made on the first frame, SWIM frames in the water after it,
+  // and the first frame out.
+  expect(frames.length).toBe(SWIM + 1)
+  expect(b.turns.every((turn) => turn === 0)).toBe(true)
+  expect(b.walks.every((walk) => walk === 0)).toBe(true)
+  expect(frames.every((frame) => frame.aim === 0 && Math.abs(frame.yaw - (1024 + 500)) < 1e-9)).toBe(true)
+  expect(b.holds).toEqual([])
+  expect(b.fires).toEqual([])
+  // The swim set no stamp: the second's wait is stamped only past the
+  // bearing and the weapon (0x448D0B..0x448D1A), so the fire given again in
+  // the same decision (`wait` false) turns, takes the rifle and still stands
+  // one second before FIRE (0x448D2C).
+  const again = b.run(shoot(RIFLE))
+  expect(b.shores(), 'out of the water the shore is not made for again').toBe(1)
+  const taken = again.findIndex((frame) => frame.holding === SKILL.RIFLE)
+  expect(b.fires.map((one) => one.pressed)).toEqual([true, false])
+  expect(again.length - 2 - taken, 'the stamp and 24 frames more, then FIRE').toBe(26)
+})
+
+test('#574: a think’s reset lets the shore’s latch down, so a pig still swimming makes for the shore again', { tag: '@nodata' }, () => {
+  // exe: the reset's tail clears [ai+0x500] (0x4446E7; ai/fire.md § 1), and
+  // every think and re-think runs the reset (0x441882, 0x44475A): the next
+  // fire, `wait` set, finds the latch down and calls Pig::MakeForShore again
+  // (0x448ACC). Without one, the latch stays up and the fire only waits
+  // (0x448AC1).
+  const b = bench({ yaw: 1024, swim: 1000 })
+  b.run(shoot(RIFLE, true), 5)
+  expect(b.shores()).toBe(1)
+  b.actuator.reset()
+  b.run(shoot(RIFLE), 5)
+  expect(b.shores(), 'the same decision: the latch is still up').toBe(1)
+  b.actuator.reset()
+  b.run(shoot(RIFLE, true), 5)
+  expect(b.shores(), 'a think’s reset since: the latch is down').toBe(2)
 })
