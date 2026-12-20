@@ -85,7 +85,7 @@ import { buildTerrain } from './terrain'
 import type { Terrain } from './terrain'
 import { createTween } from './tween'
 import { createWear } from './wear'
-import { buildWeather } from './weather'
+import { WEATHER_DEFAULTS, buildWeather } from './weather'
 import * as THREE from 'three'
 
 export type { SoldierArt } from './squad'
@@ -274,7 +274,13 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   // effect and lives on the camera's own plane, so the game-space flip has
   // nothing to say about it (three/weather.ts).
   const weather = assets.weather
-    ? buildWeather({ scene: host.scene, camera: host.camera, ...assets.weather })
+    ? buildWeather({
+        scene: host.scene,
+        camera: host.camera,
+        ...assets.weather,
+        screen: { width: host.canvas.width, height: host.canvas.height },
+        ...WEATHER_DEFAULTS
+      })
     : null
 
   const terrain: Terrain = buildTerrain(assets.blocks, assets.terrainTextures)
