@@ -201,8 +201,8 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
    * air is a rigid body in the physics world (`Pig::StartFalling` pushes it
    * there, 0x4707F0 → 0x4A9720), and what its contact with another pig does is
    * KNOCK THAT ONE OVER (`BARGE_SPEED` — 0x477842). Wearing both, the barge can
-   * never fire: the wall stops the flyer at 2·PIG_RADIUS and the contact test
-   * is the same distance, so the bodies never meet and a flight into a mate is
+   * never fire: the wall stops the flyer at the other's box and the contact test
+   * is the same box, so the bodies never meet and a flight into a mate is
    * a pig rising on the spot until it clears his head. That was measured, not
    * reasoned — the barge fired zero times with the wall in.
    *

@@ -1,7 +1,8 @@
 // WHAT STANDS BETWEEN THE CAMERA AND THE PIG: the boxes that could, grown to
 // the art the player sees, and the fade of the ones that do.
 
-import { PIG_HEIGHT, PIG_HOLD, PIG_RADIUS } from '../../../../lib/game/obstacles'
+import { PIG_HEIGHT, PIG_HOLD } from '../../../../lib/game/obstacles'
+import { PIG_HALF } from '../../../../lib/game/pigBox'
 import type { Obstacle } from '../../../../lib/game/obstacles'
 import { MODEL_SCALE } from '../../../../lib/game/scale'
 import { crossedTowards, sightBlockers, silhouetteOf } from '../../../../lib/game/seeThrough'
@@ -52,7 +53,7 @@ export const fadeBlockers = (core: SceneCore): void => {
         // NEAR SIDE, and a box has to cover half of them to be in the way
         // (lib/game/seeThrough.ts). Nothing is grown before the test: the
         // margin that used to be here faded whatever stood BESIDE him.
-        silhouetteOf(state.eyeInGame, { x, y, z }, PIG_HEIGHT, PIG_RADIUS, PIG_HOLD / 2)
+        silhouetteOf(state.eyeInGame, { x, y, z }, PIG_HEIGHT, PIG_HALF[0], PIG_HOLD / 2)
       )
     )
   }

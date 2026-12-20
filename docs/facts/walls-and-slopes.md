@@ -7,6 +7,14 @@
   `lib/game/locomotion.ts`, pinned by `e2e/002/locomotion.spec.ts`. `[exe]` for
   the constants, `[play]` for walls not being ladders.
 
+- `[exe]` **What meets an object, or another pig, is the pig's box: 160 × 320 ×
+  160 from its feet up, along the world's axes whichever way it looks.** So it
+  stops with 80 to a face square to the world, with its corner, 113 out, on one
+  at 45 degrees, and at two pigs' 160 from another. It is the one box a pig has,
+  whatever meets it: a round, a blast, a vehicle, a crate, the shadow's size.
+  `movement/collision-box.md` § A pig's box, § Where the box stands, § A pig's
+  box is not turned (0x466F19, 0x479860, 0x4065FA). `lib/game/pigBox.ts`, spec
+  `unit/pigBox.spec.ts`.
 - `[exe]` **The wall envelope is a STAND-IN for a known original, no longer
   an inference.** The sweep is read (0x406bb0, 2026-09-15, `movement/sweep.md`):
   wall geometry is NOT in the exe's collision world — a wall is a face of the

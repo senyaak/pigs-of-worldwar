@@ -9,7 +9,7 @@
   `[pig+0x1FD]` and the FLYING `[pig+0x21C]`), gated on the other body being
   type 0x1357. `BARGE_SPEED` in `lib/game/tumble.ts`, 960 a second against the
   2700 a core hit throws; the map's objects keep their boxes. **The two cannot
-  both be there** — a flight held off at 2·PIG_RADIUS can never reach a
+  both be there** — a flight held off at the other's box can never reach a
   contact tested at the same distance, which is what the first build measured.
   It covers the pig's own JUMP as much as a knock: same call, same contact.
   **Two things about it are `[CHECK — remake]`, and both are the same trap.**

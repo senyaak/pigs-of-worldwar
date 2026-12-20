@@ -182,7 +182,7 @@ test('every signpost shows its board to the side the pig walks along', { tag: '@
 test('a pig fits between any two neighbouring signposts', { tag: '@nodata' }, () => {
   // [deliberate] docs/facts/proving-ground.md: the sign's collider turns with it,
   // and the row must stay something to walk through. `blocks` carries the pig's
-  // own body (PIG_RADIUS, lib/game/obstacles.ts), so a spot it leaves free is a
+  // own body (lib/game/pigBox.ts), so a spot it leaves free is a
   // spot the whole pig stands on. WALL_CLIMB is the walking pig's envelope
   // (lib/game/locomotion.ts).
   const field = new ObstacleField(objects)

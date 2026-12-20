@@ -19,8 +19,8 @@
 - `[exe]` **The airship flies the air strike's flight, and lets the pig go
   instead of bombs.** In, the stop dead over the point, the turn held while it
   is inbound and hovering, and out are 58's. On the fifth hover frame it puts
-  the pig with the bottom of its box 1024 + 32 under the airship's centre —
-  its body its own half-height (85) higher — squealing (`P_SQUEA1`, 90/100),
+  the pig with the top of its box 1024 + 32 under the airship's centre — its
+  middle its own half-height (160) lower, its feet 160 under that — squealing (`P_SQUEA1`, 90/100),
   facing the hull's own angle, which is the airship's course negated; ten
   frames later the hover ends and it flies on. `objects/airship.md` § Over
   the target, cargo 4 (0x49B05F), 0x49B140, 0x49B190..0x49B1A6, 0x49B268.

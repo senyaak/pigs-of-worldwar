@@ -29,6 +29,7 @@ import type { PathObject } from './pathSearch'
 import type { SearchClock } from './searchClock'
 import { PIG_CORNER, builtMarks, gridMarks, searchRings } from './searchMarks'
 import type { PathField } from './pathField'
+import { PIG_HALF } from './pigBox'
 
 /**
  * One battle's world model, as the searches need it.
@@ -49,10 +50,9 @@ export interface AiGround {
 }
 
 /** A standing pig's body centre over the ground under it: `Pig::GetGroundY`
- * adds its box's half-height, 160 (0x479878; the box resized to 160 × 320 ×
- * 160 at 0x466F19), to `Map::SampleHeight` (`movement/collision-box.md`
- * § Where the box stands). */
-export const BODY_OVER_FEET = 160
+ * adds its box's half-height, 160 (0x479878; lib/game/pigBox.ts), to
+ * `Map::SampleHeight` (`movement/collision-box.md` § Where the box stands). */
+export const BODY_OVER_FEET = PIG_HALF[1]
 
 /**
  * **A pig's height as the exe holds it**: its body's, in the records'

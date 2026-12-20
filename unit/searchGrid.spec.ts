@@ -88,17 +88,18 @@ const across = (grid: SearchGrid): ReturnType<typeof searchFrom> =>
 
 test('the pig is the size the bridge test compares with', { tag: '@nodata' }, () => {
   // exe: ai/path-search.md § Building it: 0x461B80, 0x461C1D..0x461C33 — the
-  // pig's size is its `[shape+0xC]`, 147 for its box of 170
-  // (movement/collision-box.md).
-  expect(PIG_CORNER).toBe(147)
+  // pig's size is its `[shape+0xC]`, 195: its box of
+  // 160 × 320 × 160 has a corner radius of 195.96 (movement/collision-box.md,
+  // 0x4056E2), made whole.
+  expect(PIG_CORNER).toBe(195)
 })
 
 test('a span the pig stands above is ground under its middle, even over water', { tag: '@nodata' }, () => {
   // exe: ai/path-search.md § What marks a cell, 0x461D43..0x461D68 — BRIDGE_S
-  // and BRID2_S: a deck under the piece's origin when `pig y − 147 ≥ piece y`
+  // and BRID2_S: a deck under the piece's origin when `pig y − 195 ≥ piece y`
   // (0x461D4B..0x461D57), and no ring.
   for (const name of ['BRIDGE_S', 'BRID2_S']) {
-    const grid = gridWith(name, 100, 247)
+    const grid = gridWith(name, 100, 295)
     expect(decks(grid)).toEqual(['30,30'])
     expect(marked(grid)).toEqual([])
     // exe: ai/path-search.md, the bit table — a deck passes whatever its low
@@ -113,10 +114,10 @@ test('a span the pig stands above is ground under its middle, even over water', 
 
 test('a span the pig is under rings the grid, and the river stays water', { tag: '@nodata' }, () => {
   // exe: ai/path-search.md § What marks a cell, 0x461D75 — one unit too low
-  // (`246 − 147 < 100`): a ring of `[shape+0xC]`, R = 183 + 0x80 = 311, which
+  // (`294 − 195 < 100`): a ring of `[shape+0xC]`, R = 183 + 0x80 = 311, which
   // under 512 marks only the four points on its axes (§ One object's mark).
   for (const name of ['BRIDGE_S', 'BRID2_S']) {
-    const grid = gridWith(name, 100, 246)
+    const grid = gridWith(name, 100, 294)
     expect(decks(grid)).toEqual([])
     expect(marked(grid)).toEqual(['29,30', '30,29', '30,31', '31,30'])
     // The river is whole: no way across it in two legs and a line.
@@ -131,7 +132,7 @@ test('an end or middle piece (_C, D_BRID) is ground under it and still fences a 
   // (0x461D86..0x461DAB), then a ring of `[shape+0xC]` + 0x100
   // (0x461DC5..0x461DDF): R = 183 + 0x100 + 0x80 = 567.
   for (const name of ['BRIDG_C2', 'BRID2_C1', 'BRID2_C2', 'D_BRID']) {
-    const grid = gridWith(name, 100, 247)
+    const grid = gridWith(name, 100, 295)
     expect(decks(grid)).toEqual(['30,30'])
     const ringed = marked(grid)
     // Its four axis points, 567 out: the tiles either side along x and z.
@@ -139,7 +140,7 @@ test('an end or middle piece (_C, D_BRID) is ground under it and still fences a 
     // The + 0x100 is what reaches the tile beyond: 200 east of the middle, a
     // ring of 567 reaches tile 29 to the west (15816 − 567 = 15249), where a
     // ring of the bare corner, 311, would end in the piece's own tile.
-    expect(marked(gridWith(name, 100, 247, 200))).toContain('29,30')
+    expect(marked(gridWith(name, 100, 295, 200))).toContain('29,30')
     // The piece's own tile is the deck, never marked: the line over it runs
     // into the ring on both banks.
     expect(ringed).not.toContain('30,30')
@@ -148,19 +149,19 @@ test('an end or middle piece (_C, D_BRID) is ground under it and still fences a 
   }
 })
 
-test('an end piece more than 147 over the pig is no obstacle; every other bridge piece is', { tag: '@nodata' }, () => {
+test('an end piece more than 195 over the pig is no obstacle; every other bridge piece is', { tag: '@nodata' }, () => {
   // exe: ai/path-search.md § What marks a cell, 0x461DB3..0x461DBF — the ring
   // only "unless the piece is higher than the pig's y + size": 400 against
-  // 253 + 147 rings, against 252 + 147 marks nothing at all.
-  expect(marked(gridWith('D_BRID', 400, 253)).length).toBeGreaterThan(0)
-  const under = gridWith('D_BRID', 400, 252)
+  // 205 + 195 rings, against 204 + 195 marks nothing at all.
+  expect(marked(gridWith('D_BRID', 400, 205)).length).toBeGreaterThan(0)
+  const under = gridWith('D_BRID', 400, 204)
   expect(marked(under)).toEqual([])
   expect(decks(under)).toEqual([])
   // exe: the same note, "Every other object marks whatever its height": a
   // span far over the pig rings (0x461D75), and BRIDGE_C, an "any other"
   // piece, rings at 1.4 × its larger half-extent (0x461DE4..0x461E38),
   // R = ⌊1.4 × 128⌋ + 0x80 = 307 — the four axis points.
-  expect(marked(gridWith('BRIDGE_S', 2000, 252))).toEqual(['29,30', '30,29', '30,31', '31,30'])
-  expect(marked(gridWith('BRIDGE_C', 2000, 252))).toEqual(['29,30', '30,29', '30,31', '31,30'])
+  expect(marked(gridWith('BRIDGE_S', 2000, 204))).toEqual(['29,30', '30,29', '30,31', '31,30'])
+  expect(marked(gridWith('BRIDGE_C', 2000, 204))).toEqual(['29,30', '30,29', '30,31', '31,30'])
   expect(CORNER + 0x100 + 0x80).toBe(567)
 })

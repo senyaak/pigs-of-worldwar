@@ -22,7 +22,8 @@ import { ROUND_SMOKE, roundSmokes } from './hurtSmoke'
 import { roundFreezes } from './freeze'
 import type { Freeze } from './freeze'
 import type { Cadence, Projectile, Shot } from './projectile'
-import { PIG_RADIUS } from './obstacles'
+import { contains } from './orientedBox'
+import { PIG_HALF, pigBoxOn } from './pigBox'
 import type { Obstruction } from './obstacles'
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { AIM_UNITS } from './aim'
@@ -86,17 +87,18 @@ const MUZZLE: Record<number, Point> = {
 export const muzzleOffset = (skill: number): Point | null => MUZZLE[skill] ?? null
 
 /**
- * How near a bullet has to pass A PIG. The exe gives every gun's projectile a
- * collision box of ZERO in its table, so this is the BODY's size rather than the
- * bullet's, and it is the remake's reading of a hit rather than a decoded one.
- *
- * It is the pig's own collision radius because a pig is what it is asking about.
- * **It used to be the test for a DUMMY as well, and that is the bug play found**
- * — see `land` below.
+ * The furthest a round moves between two tests, half the width of the pig's box
+ * (lib/game/pigBox.ts): a round flying at its middle is tested inside it.
  */
-const HIT_RADIUS = PIG_RADIUS
-const HIT_RISE = 320
+const SUBSTEP = PIG_HALF[0]
 
+/**
+ * How near a round has to pass the middle of a target whose collider the remake
+ * does not have yet (`meets` below, the kind-1 roofs): the remake's stand-in,
+ * borrowed from the pig's box.
+ */
+const TARGET_REACH = PIG_HALF[0]
+const TARGET_RISE = 320
 
 /**
  * **A bullet KNOCKS the body it hits FLYING, along its own line.**
@@ -312,11 +314,11 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     }
   }
 
-  /** Whether this bullet is inside that body. */
-  const inside = (shot: Shot, body: Point): boolean =>
-    Math.abs(shot.x - body.x) < HIT_RADIUS &&
-    Math.abs(shot.z - body.z) < HIT_RADIUS &&
-    Math.abs(shot.y - body.y) < HIT_RISE
+  /** Whether this bullet is inside the stand-in for a target with no collider. */
+  const nearTarget = (shot: Shot, target: Point): boolean =>
+    Math.abs(shot.x - target.x) < TARGET_REACH &&
+    Math.abs(shot.z - target.z) < TARGET_REACH &&
+    Math.abs(shot.y - target.y) < TARGET_RISE
 
   /** The ground and the water under a round that is not a dart. */
   const landscape = (shot: Shot): ShotEnd | null => {
@@ -406,24 +408,11 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
      * that breaks.**
      *
      * Play: "пуля врезается в манекен и ничего не происходит — там что-то с
-     * регистрацией попаданий." Exactly right, and the cause is a coupling that
-     * had no business existing: this used to be a flat `solid()` that spent the
-     * bullet, and the dummy was then looked for by the POINT test below — whose
-     * window was `HIT_RADIUS`, which is `PIG_RADIUS`.
-     *
-     * A DUMMY is BOTH a collision box (128 × 512 × 256) and a target. So which of
-     * the two tests fires first is pure geometry: at the old `PIG_RADIUS` of 170
-     * the point window was wider than the box's own 128 of half-depth, so a bullet
-     * flying at a dummy entered the window a step BEFORE the box and the target
-     * loop caught it. Halving the pig to 85 — for a completely different reason,
-     * how near a pig may stand to a wall — pulled the window inside the box, and
-     * from then on every shot was swallowed by the collider one step before it
-     * could ever reach the target. The dummy is hit and nothing happens.
-     *
-     * Asking the box WHICH record it was removes the coincidence: a bullet is
-     * stopped by geometry, and the geometry's owner takes the damage. A record's
-     * own box is a better hit shape than a radius borrowed from a pig, and the two
-     * numbers can now move without silently disarming each other.
+     * регистрацией попаданий." A DUMMY is BOTH a collision box (128 × 512 × 256)
+     * and a target, and a box that only stopped the round left the dummy to the
+     * point test below, which the round never reached. So the box is asked WHICH
+     * record it is: a bullet is stopped by geometry, and the geometry's owner
+     * takes the damage.
      */
     const stopper = world.obstacles.stopper(shot.x, shot.y, shot.z)
     if (stopper !== null && !clearsCarrier(shot.carrier, stopper, shot.age)) {
@@ -462,7 +451,11 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (pig.id === shot.owner) continue
       if (isDead(pig)) continue
       const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-      if (!inside(shot, body)) continue
+      // The round's point in the pig's box or on a face of it (0x466F19,
+      // 0x479860; the point test 0x4063A2..0x40640C, `movement/box-point.md`).
+      // A flame and the 15 ROCKET are still asked at their point too: their own
+      // colliders are #881.
+      if (!contains(pigBoxOn(pig.position), shot)) continue
       // The ROCKET: `Pig::HitByProjectile` refuses kind 0x2E
       // (0x47872F..0x478756), so no damage, no knock and no face from the
       // touch; the object contact sets it off (0x43847B).
@@ -544,7 +537,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     for (let i = standing.length - 1; i >= 0; i--) {
       const dummy = standing[i]
       if (dummy.bodiless || !world.present(dummy.id)) continue
-      if (!inside(shot, dummy)) continue
+      if (!nearTarget(shot, dummy)) continue
       if (touchHurts) breakInto(i, shot.skill)
       return 'hard'
     }
@@ -571,7 +564,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   }
 
   /** A dart's air test and ground, for lib/game/dart.ts. */
-  const dartWorld: DartWorld = { query: world.query, mines: world.mines, meets, reach: HIT_RADIUS }
+  const dartWorld: DartWorld = { query: world.query, mines: world.mines, meets, reach: SUBSTEP }
 
   /** Where this pig's barrel is now — or null when it cannot be found. A
    * burst asks again for every round: the exe works the muzzle out of bone 5
@@ -672,7 +665,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // hand rides forward in the firing pose, so fired point-blank the
       // round is BORN inside the target's own box — sometimes at its far
       // wall. The update below only ever tests positions AFTER a substep,
-      // and a substep is HIT_RADIUS long, so everything deeper than the
+      // and a substep is SUBSTEP long, so everything deeper than the
       // first 75-odd units used to be a dead zone the shot sailed clean
       // through (play, mission 2: "пистолет в плотную использованый както
       // мимо стрельнул").
@@ -766,9 +759,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           done = ended === 'ground' ? 'hard' : ended
         } else {
           // Substep so a slow frame cannot carry a bullet clean THROUGH a body:
-          // a rifle covers 7500 units a second and a pig is 320 across.
+          // a rifle covers 7500 units a second and a pig's box is 160 across.
           const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
-          const steps = Math.max(1, Math.ceil((speed * delta) / HIT_RADIUS))
+          const steps = Math.max(1, Math.ceil((speed * delta) / SUBSTEP))
           for (let step = 0; step < steps && !done; step++) {
             advanceShot(shot, delta / steps)
             done = land(shot) ?? (spentShot(shot) ? 'air' : null)

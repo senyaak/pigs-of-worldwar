@@ -7,8 +7,8 @@
 // The shapes come out of the .POG, which stores a collision box on every
 // record — counts of BOX_UNIT in the order (z, y, x), a COLLIDER rather than the
 // art, since a tree's is its trunk (docs/formats.md). The PIG's is not in there:
-// the loader jumps the box build for a pig outright (0x4a61ad), and its body
-// comes off the engine's own shape table instead (`PIG_RADIUS`).
+// the loader jumps the box build for a pig outright (0x4a61ad), and the pig's
+// own constructor sizes its box (lib/game/pigBox.ts).
 //
 // The BEHAVIOUR is the one the disassembly already gave up. `TryMove`'s
 // dispatch (0x478e78) reads "hitting only the landscape is the successful
@@ -18,7 +18,7 @@
 // a full stop either: its top is ground when it is within the envelope, and
 // a wall only above that.
 
-import { BOX_UNIT, SHAPE_BOX } from '../formats/pog'
+import { SHAPE_BOX } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import { colliderSpan } from './hullCollider'
 import type { Velocity } from './ballistics'
@@ -28,62 +28,20 @@ import type { HullTilt } from './hullFrame'
 import { mountCentre } from './mountCentre'
 import { contains, overlap, turnedBox } from './orientedBox'
 import type { Oriented } from './orientedBox'
+import { PIG_HALF, pigBoxOn } from './pigBox'
 import { isTilted, isWalkway } from './ramps'
 import { recordTurn } from './recordTurn'
-import { MODEL_SCALE } from './scale'
 import { isSpawnMarker } from './spawns'
 import { HEIGHT_SCALE, fromExeY } from './terrain'
 import { HULL_SHAPES, vehicleKind } from './vehicles'
 
 /**
- * **The pig's own body: a SPHERE of radius 0xAA = 170, and it is READ.**
+ * **How far past an EDGE a pig is still held up: half its own LENGTH, 196.**
  *
- * This was half the spawn marker's 5×5×5 — a guess, and one the loader
- * contradicts: `if ([obj+0x38] == 0x1357) goto` past the box build (0x4a61ad)
- * means a pig NEVER takes a collider from its record, so that 5×5×5 is not a
- * collider anywhere in the original.
- *
- * What a body's shape actually is comes off the type-keyed table at 0x4a90cc,
- * entered at 0x4a8ece with `type - 0x1357`. Slot 0 is the pig: shape kind 2,
- * a sphere (0x4a8f02), of radius 170 (0x4a8f07) (movement/collision-box.md).
- *
- * The same table's slot 7 gives the blast effect the radius 35 this engine
- * already uses (`weapons/fire.md`), which is the check that the units are the
- * world's.
- *
- * **And it is a MODEL-space length, so it halves** — the same conversion the
- * bayonet's 460 takes to 230 (`lib/game/melee.ts`), and two measurements agree on
- * it. The pig as DRAWN, bone offsets resolved and `MODEL_SCALE` applied, is
- * **182 across the shoulders** (`pcgru_hi`; 185 for `gr_hi`, 195 for the heavy) by
- * 326 tall and 393 nose to tail. Half its width is 91, and 170 × ½ is 85: the
- * exe's own sphere and the visible pig come out the same size.
- *
- * Which is what play was feeling with the raw 170: "надо что-то делать с раздутой
- * свиньёй — очень сильно заметно что цепляет всё невидимыми боками." A radius of
- * 170 round a body 182 wide is a cylinder twice the pig, and every wall in the
- * game stood that far off it.
- *
- * The WIDTH and not the length: a cylinder cannot fit both, and 393 of snout and
- * tail poking a few units into a wall is nothing beside being held 170 away from
- * it.
- *
- * Used as a CYLINDER of that radius rather than a sphere: the vertical is the
- * step-up's business, and a walking body's contact is rounded off in the
- * original's solver anyway.
- */
-export const PIG_RADIUS = 0xaa * MODEL_SCALE
-
-/**
- * **…and how far past an EDGE it is still held up: half its own LENGTH, 196.**
- *
- * One cylinder cannot be a pig. The drawn body is 182 across and **393 nose to
- * tail** (`pcgru_hi`, bone offsets resolved and halved), and the two numbers answer
- * two different questions:
- *
- * - **How near a wall may it stand?** Its SIDES — `PIG_RADIUS`, and taking the
- *   length here is what play felt: "цепляет всё невидимыми боками."
- * - **How far over a drop is it still standing?** Its LENGTH along the ground,
- *   because a body is held while any part of it is over the edge.
+ * The drawn body is 182 across and **393 nose to tail** (`pcgru_hi`, bone offsets
+ * resolved and halved). How near a WALL it may stand is its box
+ * (lib/game/pigBox.ts); how far over a drop it still stands is here its length
+ * along the ground, a body being held while any part of it is over the edge.
  *
  * The tutorial is what forces the second one, and it is the same argument this
  * class was built on: the GAP in CAMP's first bridge is 512 and a running jump
@@ -92,7 +50,8 @@ export const PIG_RADIUS = 0xaa * MODEL_SCALE
  * clears it; half its width is 91, which cannot.
  */
 export const PIG_HOLD = 393 / 2
-export const PIG_HEIGHT = 5 * BOX_UNIT
+/** How tall a pig is: its box, from its feet (lib/game/pigBox.ts). */
+export const PIG_HEIGHT = 2 * PIG_HALF[1]
 
 /**
  * The crate models: CRATE1, CRATE2, CRATE4.
@@ -331,36 +290,18 @@ export function orientedOf(box: Obstacle): Oriented {
   return bodyBox(box, UPRIGHT)
 }
 
-/** The world's axes: a box along them is not turned at all. */
-const WORLD_AXES = [
-  { x: 1, y: 0, z: 0 },
-  { x: 0, y: 1, z: 0 },
-  { x: 0, y: 0, z: 1 }
-] as const
+/** How far the corner of the pig's box is from its middle, across the ground:
+ * 113 (`movement/collision-box.md` § Where the box stands). */
+const PIG_CORNER_ACROSS = Math.hypot(PIG_HALF[0], PIG_HALF[2])
 
-/**
- * **The walking pig, as a vehicle's body and the way home's probe meet it**
- * (lib/game/homeProbe.ts): a box never turned, as
- * the exe's pig's is (`movement/collision-box.md` § A pig's box is not turned,
- * the identity 3×3, 0x4065FA). Its size is the remake's, not yet the exe's
- * 160 × 320 × 160 (0x466F19): `PIG_RADIUS` each side of its middle, and its
- * feet to `PIG_HEIGHT` over them, the walking body every wall here is asked
- * over (`blocks`). Bringing `PIG_RADIUS` to the exe's 80 is #575
- * (docs/facts/vehicles/hull-and-world.md, the `[gap]`).
- */
-export const walkingPig = (x: number, z: number, footY: number): Oriented => ({
-  centre: { x, y: footY - PIG_HEIGHT / 2, z },
-  axes: WORLD_AXES,
-  half: [PIG_RADIUS, PIG_HEIGHT / 2, PIG_RADIUS]
-})
-
-/** How far round a box it is filed: anything a pig's body at that distance
- * could touch. A vehicle's body may lean and the pig meets it with a square's
- * corner, so its reach is both corner radii. */
+/** How far round a box it is filed: anything a pig's box about that spot could
+ * touch, both corner radii — a vehicle's body may lean, so its own is the whole
+ * box's. */
 const spanOf = (box: Obstacle): number =>
-  box.tilt === undefined
-    ? Math.hypot(box.halfX, box.halfZ) + PIG_RADIUS
-    : Math.hypot(box.halfX, (box.bottom - box.top) / 2, box.halfZ) + Math.SQRT2 * PIG_RADIUS
+  PIG_CORNER_ACROSS +
+  (box.tilt === undefined
+    ? Math.hypot(box.halfX, box.halfZ)
+    : Math.hypot(box.halfX, (box.bottom - box.top) / 2, box.halfZ))
 
 /**
  * The box a record describes, whether or not it is in the collision world —
@@ -488,20 +429,26 @@ function bodyTopAt(body: Obstacle, tilt: HullTilt, x: number, z: number): number
 }
 
 /**
- * How wide the pig is against a WALL: its own radius, so a body is stopped
- * before it is inside one.
+ * Whether the pig's box, its feet at `footY`, is in an upright box of the map:
+ * box against box (`movement/collision-box.md`, 0x402610), so a pig is stopped
+ * with its side 80 from its middle on a face square to the world and with its
+ * corner, 113 out, on one at 45 degrees. The circle through its corners is asked
+ * first, because the routes ask this thousands of times.
  *
- * A ramp gets none of it. Measured on CAMP's own bridge: with the cylinder, a
- * pig climbing the lower ramp stalls 212 units short of the join, because its
- * body reaches 160 ahead and at x 3744 that touches the upper ramp's footprint
- * while the feet are still below the low end of it — a clamped top 212 above
- * the feet is a wall by the envelope. A slope has no side to be shouldered
- * into; walk at the high side of one and the envelope still refuses it, off
- * the centre.
+ * A RAMP is asked at the feet alone. Measured on CAMP's own bridge: with the
+ * body's width, a pig climbing the lower ramp stalls short of the join, because
+ * the body ahead of it touches the upper ramp's footprint while the feet are
+ * still below the low end of it — a clamped top that far above the feet is a
+ * wall by the envelope. A slope has no side to be shouldered into; walk at the
+ * high side of one and the envelope still refuses it, off the centre.
  */
-const wallReachOf = (obstacle: Obstacle): number => (obstacle.sloped ? 0 : PIG_RADIUS)
+function bodyIn(obstacle: Obstacle, x: number, z: number, footY: number): boolean {
+  if (obstacle.sloped) return penetrates(obstacle, x, z, 0)
+  if (!penetrates(obstacle, x, z, PIG_CORNER_ACROSS)) return false
+  return overlap(pigBoxOn({ x, y: footY, z }), orientedOf(obstacle))
+}
 
-/** …and how far out it is HELD UP by one: its own length rather than its width
+/** How far out a pig is HELD UP by a box: its own length rather than its width
  * (`PIG_HOLD`). A slope still holds a pig by the feet alone. */
 const holdReachOf = (obstacle: Obstacle): number => (obstacle.sloped ? 0 : PIG_HOLD)
 
@@ -709,7 +656,7 @@ export class ObstacleField implements Obstruction {
    * before it falls, and that is what a box on a ledge does in a solver that cannot
    * tip it.
    *
-   * A RAMP still gets none of it — see `wallReachOf` for why a slope has to
+   * A RAMP still gets none of it — see `bodyIn` for why a slope has to
    * hold a pig by its feet.
    */
   standOn(x: number, z: number, footY: number, reach: number): number | null {
@@ -749,7 +696,7 @@ export class ObstacleField implements Obstruction {
       }
       if (topAt(obstacle, x, z) >= footY - reach) continue // a step, not a wall
       if (obstacle.bottom <= footY - PIG_HEIGHT) continue // the pig walks under
-      if (!penetrates(obstacle, x, z, wallReachOf(obstacle))) continue
+      if (!bodyIn(obstacle, x, z, footY)) continue
       if (rampLeadsTo(here, obstacle, x, z)) continue
       return true
     }
@@ -761,12 +708,11 @@ export class ObstacleField implements Obstruction {
    * which case the box is where the ramp GOES and not a wall across it.
    *
    * The envelope is measured from the pig's feet, and a pig on a slope has its
-   * feet PIG_RADIUS behind its own body: 160 further up a 45° ramp is 160
-   * higher, which no step-up allows. So everything flush with a ramp reads as
-   * a wall from a stride away — measured on CAMP, a pig stalls 96 units short
-   * of the join between the two ramp pieces and again 204 short of the deck at
-   * the top, both times against something exactly level with the ramp under
-   * its own feet. The test is therefore the surface at the box's own EDGE,
+   * feet half its box behind its front: 80 further up a 45° ramp is 80 higher.
+   * So what is flush with a ramp reads as a wall from a stride away — measured
+   * on CAMP, a pig stalls short of the join between the two ramp pieces and
+   * again short of the deck at the top, both times against something exactly
+   * level with the ramp under its own feet. The test is therefore the surface at the box's own EDGE,
    * where the pig will be standing when it touches: level with the box's top
    * or above it, and the box is the end of the climb.
    *
@@ -809,13 +755,13 @@ export function holds(obstacle: Obstacle, x: number, y: number, z: number): bool
 /**
  * Whether a vehicle's body is a WALL to a pig whose step ends at (x, z): its
  * top over that spot within the step-up is a step onto it (`standOn`), as any
- * object's is; otherwise the walking pig (`walkingPig`) inside its box, turned
+ * object's is; otherwise the pig's box (lib/game/pigBox.ts) in its own, turned
  * and leaned, is refused. No ramp leads onto one: a ramp's exception is for the
  * walkways' pieces (`rampLeadsTo`).
  */
 function bodyBlocks(body: Obstacle, tilt: HullTilt, x: number, z: number, footY: number, reach: number): boolean {
   if (topAt(body, x, z) >= footY - reach) return false
-  return overlap(walkingPig(x, z, footY), bodyBox(body, tilt))
+  return overlap(pigBoxOn({ x, y: footY, z }), bodyBox(body, tilt))
 }
 
 function rampLeadsTo(near: Obstacle[], box: Obstacle, x: number, z: number): boolean {
@@ -826,7 +772,7 @@ function rampLeadsTo(near: Obstacle[], box: Obstacle, x: number, z: number): boo
   )
 }
 
-/** Where another pig is standing — a cylinder of the pig's own box. */
+/** Where another pig is standing: its feet, its box over them (lib/game/pigBox.ts). */
 export interface PigBody {
   x: number
   z: number
@@ -834,14 +780,14 @@ export interface PigBody {
   y: number
 }
 
-/** Whether two bodies are standing in each other — the same test `withPigs`
- * blocks a step by, asked about a pair rather than about a destination. */
-export const bodiesOverlap = (a: PigBody, b: PigBody): boolean => {
-  if (a.y - PIG_HEIGHT >= b.y || a.y <= b.y - PIG_HEIGHT) return false
-  const dx = a.x - b.x
-  const dz = a.z - b.z
-  return dx * dx + dz * dz <= (PIG_RADIUS * 2) * (PIG_RADIUS * 2)
-}
+/** Whether two pigs are standing in each other — the same test `withPigs`
+ * blocks a step by, asked about a pair rather than about a destination. Two
+ * boxes along the same axes, so they share an inner point when they do on every
+ * axis (`movement/collision-box.md`, 0x402610). */
+export const bodiesOverlap = (a: PigBody, b: PigBody): boolean =>
+  Math.abs(a.x - b.x) < 2 * PIG_HALF[0] &&
+  Math.abs(a.y - b.y) < 2 * PIG_HALF[1] &&
+  Math.abs(a.z - b.z) < 2 * PIG_HALF[2]
 
 /**
  * The static field plus the pigs that are not the one moving. A pig is
@@ -855,8 +801,8 @@ export const bodiesOverlap = (a: PigBody, b: PigBody): boolean => {
  * (lib/game/locomotion.ts), and every direction out of an overlap is still
  * inside it. Play found what that costs on a BAYONET — "свинья будто на месте
  * летит пол секунды вместо настоящего отбрасывания" — and the arithmetic says
- * it could never have worked: a walking pig is stopped at exactly `2·
- * PIG_RADIUS` from the one it is walking at, which is the same distance this
+ * it could never have worked: a walking pig is stopped with its box on the box
+ * of the one it is walking at, which is the same distance this
  * blocks at, so a body struck at melee range starts its flight already on the
  * boundary. A blast catching two pigs shoulder to shoulder is the same trap,
  * which is the other half of what play saw ("граната тоже както странно
@@ -872,15 +818,7 @@ export function withPigs(field: Obstruction, pigs: PigBody[], at?: PigBody): Obs
     standOn: (x, z, footY, reach) => field.standOn(x, z, footY, reach),
     blocks(x, z, footY, reach) {
       if (field.blocks(x, z, footY, reach)) return true
-      for (const pig of inTheWay) {
-        // Feet far enough apart in height and they miss each other entirely.
-        if (pig.y - PIG_HEIGHT >= footY || pig.y <= footY - PIG_HEIGHT) continue
-        const dx = x - pig.x
-        const dz = z - pig.z
-        const reachSquared = (PIG_RADIUS * 2) * (PIG_RADIUS * 2)
-        if (dx * dx + dz * dz <= reachSquared) return true
-      }
-      return false
+      return inTheWay.some((pig) => bodiesOverlap(pig, { x, y: footY, z }))
     },
     // The pigs are not part of this one: a bullet resolves a body itself, so
     // that it can hurt it (three/shots.ts).
