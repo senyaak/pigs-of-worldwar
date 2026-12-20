@@ -5,6 +5,7 @@
 
 import type { Game, Pig } from '../../../lib/game/game'
 import type { Focus, SelectRow } from '../../../lib/game/levelSelect'
+import type { SetUpSide } from '../../../lib/game/multiPlayerSetup'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
 import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
@@ -756,8 +757,9 @@ declare global {
         sparks(x: number, y: number, vx: number, vy: number): void
         sparkle(x: number, y: number): void
       }
-      /** The MULTI-PLAYER screen, read the same way (ui/multiPlayer.ts). */
-      multiPlayer?: BarScreenView
+      /** The MULTI-PLAYER screen, read the same way (ui/multiPlayer.ts), and
+       * every front-end sound played so far. */
+      multiPlayer?: BarScreenView & { heard(): string[] }
       /** MULTI-PLAYER SELECT LEVEL (ui/levelSelect.ts): `selected` and `labels`
        * are the record's the cursor is in, the six items or the level list;
        * `rows` is both. `open` puts it up for a game of that many sides. */
@@ -765,6 +767,17 @@ declare global {
         focus(): Focus
         rows(): { items: SelectRow[]; list: SelectRow[] }
         open(sides: Game['playerCount']): void
+      }
+      /** A MULTI-PLAYER side's PLAYER screen (ui/sideScreen.ts): `selected` is
+       * 0..3 an action, then the five pigs; `board` the lit pig's lines;
+       * `side` the side it is for; `sides` every side as it is set up;
+       * `arrows` whether the lit pig's arrows are drawn. */
+      sideScreen?: BarScreenView & {
+        board(): string[]
+        side(): number
+        sides(): SetUpSide[]
+        arrows(): boolean
+        menu: BarScreenView & { open(): boolean }
       }
       /** Where the frontend's furniture sits, live: nudge a piece in the
        * console and `print()` it back out to paste into ui/barScreen.ts.

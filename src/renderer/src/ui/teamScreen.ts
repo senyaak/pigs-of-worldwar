@@ -141,6 +141,7 @@ export function initTeamScreen(handlers: {
     title: TITLE_TEXT,
     count: NATIONS,
     scroll: null,
+    opens: 0,
     // Record 3 switches the pig display on, in its selection change
     // (0x427E0F..0x427E3A, `frontend/multi-player-rows.md`).
     pig: true,
@@ -152,6 +153,7 @@ export function initTeamScreen(handlers: {
     underlay,
     onStep: (nation) => void dress(nation),
     choose: (nation) => () => handlers.onPick(nation),
+    sideways: () => {},
     onBack: handlers.onBack,
     onEscape: handlers.onEscape
   })

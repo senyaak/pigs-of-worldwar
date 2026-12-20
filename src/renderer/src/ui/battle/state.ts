@@ -2,6 +2,7 @@
 // counters, the training ground's step, the pause, and what the battle will
 // hand back when it is put away.
 
+import type { EndCode } from '../../../../lib/game/endOfGame'
 import type { Game } from '../../../../lib/game/game'
 import type { PauseState } from '../../../../lib/game/pauseMenu'
 import type { TerrainQuery } from '../../../../lib/game/terrain'
@@ -97,10 +98,10 @@ export interface UiState {
   /** The engine's verdict, once it has given one. The LEAVE button before
    * that is an ABORT — the player walking out, not an outcome. */
   verdict: Extract<BattleExit, 'won' | 'lost'> | null
-  /** Whether the battle ENDED ITSELF — the game-over test's answer at a
-   * handover, not the pause menu's ABORT, which leaves a verdict too: the
-   * pages after a skirmish tell the two apart (lib/game/battleResults.ts). */
-  endedItself: boolean
+  /** The code the battle ENDED ITSELF with — the game-over test's answer at a
+   * handover — or null: the pause menu's ABORT leaves a verdict and no code, and
+   * the pages after a skirmish tell the two apart (lib/game/battleResults.ts). */
+  ended: EndCode | null
   /** Side 0's dead, as roster slots in the order they went down — collected
    * off the bus's own `killed` and handed out with the verdict, because the
    * campaign's fall marks are exactly this list (lib/game/roster.ts). */
@@ -135,7 +136,7 @@ export const createUiState = (): UiState => ({
   paused: false,
   pause: null,
   verdict: null,
-  endedItself: false,
+  ended: null,
   fallen: [],
   points: [],
   lastScreen: null

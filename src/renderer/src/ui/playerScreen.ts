@@ -58,7 +58,7 @@ import { SILENT } from '../audio/bank'
 import type { Bank } from '../audio/bank'
 import { trackRows } from './mouseRows'
 import { mapId } from '../../../lib/game/missions'
-import { initPigMenu } from './pigMenu'
+import { SQUAD_PIG_MENU, initPigMenu } from './pigMenu'
 import type { PromoteResult } from './pigMenu'
 import { initCareerPath } from './careerPath'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
@@ -468,8 +468,7 @@ export function initPlayerScreen(handlers: {
     for (const spawn of SQUAD_STEAM) spawnSteam(spawn)
   }
 
-  const menu = initPigMenu({
-    promote: (slot) => handlers.promote(slot),
+  const menu = initPigMenu(SQUAD_PIG_MENU, {
     onSwap: (slot) => {
       armed = slot
     },
@@ -477,13 +476,16 @@ export function initPlayerScreen(handlers: {
       steamPair()
       handlers.rename(slot)
     },
-    onSpent: (cost) => {
-      spent = { cost, ticks: SPENT.ticks }
-      spendCoins(cost)
-    },
-    onCareer: (slot) => {
-      steamPair()
-      career.open(slot)
+    promotion: {
+      promote: (slot) => handlers.promote(slot),
+      onSpent: (cost) => {
+        spent = { cost, ticks: SPENT.ticks }
+        spendCoins(cost)
+      },
+      onCareer: (slot) => {
+        steamPair()
+        career.open(slot)
+      }
     }
   })
   const career = initCareerPath({

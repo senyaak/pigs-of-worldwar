@@ -667,9 +667,9 @@ export function createEngine(parts: EngineParts): Engine {
   const soak = (pig: Pig, amount: number): number => hides.absorb(pig, amount)
   // **THE ENEMY'S SPIES START HIDDEN** — the exe's own Map::Load tail sweep
   // (0x47D790): every machine-side pig holding the skill takes the disguise
-  // before the first turn. Side 0 is the player's, always (lib/game/spawns.ts).
+  // before the first turn.
   for (const [side, player] of game.players.entries()) {
-    if (side === 0) continue
+    if (parts.computer === undefined || !parts.computer(side)) continue
     for (const one of player.pigs)
       if (startsHidden(one, true, game.startingInside.has(one.id))) hides.concealNow(one)
   }

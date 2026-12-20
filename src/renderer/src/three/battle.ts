@@ -200,6 +200,8 @@ export interface BattleSceneParts {
    * a pig's starting height comes off the same ground (lib/game/muster.ts). */
   query: TerrainQuery
   game: Game
+  /** Which sides the MACHINE plays (lib/game/ai.ts). */
+  computer: (side: number) => boolean
   /** Called whenever the game state changed this frame (HUD refresh). */
   onGameChanged: () => void
   /** Which map this is — the training ground hands out its crates on its own
@@ -241,6 +243,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     assets,
     query,
     game,
+    computer,
     onGameChanged,
     map,
     drop,
@@ -373,13 +376,10 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     query,
     onChanged: onGameChanged,
     bus,
-    // The MACHINE plays everyone but side 0 — the campaign's own, which the
-    // spawn order puts first (lib/game/muster.ts). Today its brain only
-    // passes (lib/game/ai.ts); multiplayer will rewire this seam. The battle
-    // latches the answer at each turn's start, so `pow.hotseat()` above
-    // lands on the NEXT handover (play's call: "достаточно только на начале
-    // хода").
-    computer: (side) => side > 0 && !link.hotseat,
+    // The battle latches the answer at each turn's start, so `pow.hotseat()`
+    // above lands on the NEXT handover (play's call: "достаточно только на
+    // начале хода").
+    computer: (side) => computer(side) && !link.hotseat,
     brain
   })
   const { battle, scenery, obstacles, anim, swings, heals, shots, grenades, mines, effects, numbers, airDrops, dropIn } =

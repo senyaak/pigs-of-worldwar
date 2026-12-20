@@ -36,6 +36,7 @@ import { initNameScreen } from './ui/nameScreen'
 import { initPlayerScreen } from './ui/playerScreen'
 import { initMultiPlayer } from './ui/multiPlayer'
 import { initLevelSelect } from './ui/levelSelect'
+import { initSideScreen } from './ui/sideScreen'
 import { initFileBrowser } from './ui/fileBrowser'
 import { initArchiveView } from './ui/archiveView'
 import { initModelViewer } from './ui/modelViewer'
@@ -47,7 +48,7 @@ import { normalizeMap } from './ui/battle/open'
 import { animationFrames, filter, firstValueFrom } from 'rxjs'
 import { ActionName, runAction } from './actions/actions'
 import type { ActionEnd } from './actions/actions'
-import { SCREEN, feText } from './ui/barScreen'
+import { SCREEN, feText, loadFrontend } from './ui/barScreen'
 import { installSargeConsole, sarge } from './audio/sarge'
 import { createFrontMusic } from './audio/frontMusic'
 import { MusicStage } from '../../lib/game/frontMusic'
@@ -75,6 +76,20 @@ import {
 } from '../../lib/game/save'
 import { isTrainingGround } from '../../lib/game/tutorial'
 import { createBackLinks } from '../../lib/game/backLinks'
+import type { LevelPick } from '../../lib/game/levelSelect'
+import {
+  changeTeam,
+  newSides,
+  openSide,
+  renameSetUpPig,
+  renameSide,
+  stepRank,
+  swapSetUpPigs
+} from '../../lib/game/multiPlayerSetup'
+import type { PigSlot, SetUpSide, SideNumber } from '../../lib/game/multiPlayerSetup'
+import { SlotState } from '../../lib/game/multiPlayerSlots'
+import { nations } from '../../lib/game/teams'
+import type { Team } from '../../lib/game/teams'
 import type { FrontendRecord } from '../../lib/game/backLinks'
 import { NAUGHTY_PIGS_TEXT, cheatPick, isNaughtyPigs } from '../../lib/game/cheatLevelSelect'
 import {
@@ -162,6 +177,7 @@ const panels: Record<View, HTMLElement[]> = {
   player: [byId('player')],
   multiplayer: [byId('multiplayer')],
   levelselect: [byId('levelselect')],
+  sides: [byId('sides')],
   battle: [byId('battle')],
   browser: [byId('browser'), byId('file-list')],
   archive: [byId('archive-view')],
@@ -1079,6 +1095,12 @@ const closeRename = (): void => {
 // roster and straight back to the squad, the exe's own path (0x42B118).
 const nameScreen = initNameScreen({
   onName: (name) => {
+    if (sideNaming !== null) {
+      const { what, slot } = sideNaming
+      setUp = what === SideNaming.Team ? renameSide(setUp, sideAt, name) : renameSetUpPig(setUp, sideAt, slot, name)
+      closeSideNaming()
+      return
+    }
     if (renaming !== null) {
       const slot = renaming
       campaign.amend((save) => renamePig(save, slot, name))
@@ -1093,10 +1115,10 @@ const nameScreen = initNameScreen({
     chosenBegun = true
     startCampaign(name, chosenNation)
   },
-  onBack: () => (renaming === null ? goBack() : closeRename()),
-  // Over the squad it closes, as every overlay does (0x47ED39..0x47ED54); the
-  // team's own goes to the main menu.
-  onEscape: () => (renaming === null ? toMainMenu() : closeRename())
+  onBack: () => (sideNaming !== null ? closeSideNaming() : renaming === null ? goBack() : closeRename()),
+  // Over the squad or a side's screen it closes, as every overlay does
+  // (0x47ED39..0x47ED54); the team's own goes to the main menu.
+  onEscape: () => (sideNaming !== null ? closeSideNaming() : renaming === null ? toMainMenu() : closeRename())
 })
 
 /** An edit went through: the squad screen shows the moved save. */
@@ -1202,8 +1224,9 @@ function startCampaign(name: string, nation: number): void {
 /** A skirmish as the level select started it: what ESC on its page plays again. */
 interface Skirmish {
   map: string
-  players: number
   deathMatch: boolean
+  /** The sides as their PLAYER screens left them. */
+  sides: SetUpSide[]
 }
 /** The last skirmish started, or null before one. */
 let lastSkirmish: Skirmish | null = null
@@ -1212,12 +1235,30 @@ function startSkirmish(skirmish: Skirmish): void {
   campaignBattle = false
   skirmishBattle = true
   lastSkirmish = skirmish
-  void battle.open(skirmish.map, true, [], undefined, skirmish.players).then((opened) => opened.ok && show('battle'))
+  const { map, sides } = skirmish
+  void battle
+    .open(map, true, sides.map((side) => side.nation), undefined, sides.length, undefined, sides)
+    .then((opened) => opened.ok && show('battle'))
 }
 
+/** The six nations' team and pig names, out of `fetext` (lib/game/teams.ts). */
+const teams = (): Team[] => nations(Array.from({ length: TEXTS_READ }, (_, at) => feText(at)))
+const TEXTS_READ = 226
+
+// A MULTI-PLAYER game's sides as they are set up (lib/game/multiPlayerSetup.ts):
+// made at DONE, dressed and changed on their PLAYER screens, kept over the
+// battles until DONE makes them again. Each side's random nation is the front
+// end's own roll, `Math.random` here, not the battle's.
+let setUp: SetUpSide[] = []
+/** The side whose PLAYER screen is up. */
+let sideAt: SideNumber = 0
+/** The level picked, which START GAME opens. */
+let picked: LevelPick | null = null
+
 const multiPlayer = initMultiPlayer({
-  onDone: (players) => {
-    levelSelect.open(players)
+  onDone: (playedBy) => {
+    setUp = newSides(playedBy, teams(), Math.random)
+    levelSelect.open(setUp.length)
     openRecord('levelselect')
   },
   onBack: goBack,
@@ -1225,12 +1266,78 @@ const multiPlayer = initMultiPlayer({
 })
 
 // MULTI-PLAYER SELECT LEVEL — record 28 and its level list, record 31. A level
-// picked opens its battle at once; the PLAYER screen the exe shows once for
-// every side in between is senyaak/pigs-of-worldwar#693.
+// picked opens the first side's PLAYER screen, record 34, which is arrived at
+// with no way back but its own (0x42C60F..0x42C621).
 const levelSelect = initLevelSelect({
-  onPick: ({ map, deathMatch }, players) => startSkirmish({ map, players, deathMatch }),
+  onPick: (pick) => {
+    picked = pick
+    toSide(0)
+  },
   onBack: goBack,
   onEscape: toMainMenu
+})
+
+/** Side `at`'s PLAYER screen, dressed the first time it opens. */
+function toSide(at: SideNumber): void {
+  sideAt = at
+  setUp = openSide(setUp, at, teams(), Math.random)
+  sideScreen.show(setUp, at)
+  show('sides', Way.Unlinked)
+  void sideScreen.load()
+}
+
+/** Whose name the entry over a side's screen is, while it is up. */
+enum SideNaming {
+  Team,
+  Pig
+}
+let sideNaming: { what: SideNaming; slot: PigSlot } | null = null
+
+/** The name entry closing back onto the side's screen, the light where it was. */
+const closeSideNaming = (): void => {
+  sideNaming = null
+  renameClosing = true
+  sideScreen.returning()
+  sideScreen.show(setUp, sideAt)
+  show('sides', Way.Unlinked)
+}
+
+const openSideNaming = (what: SideNaming, slot: PigSlot): void => {
+  sideNaming = { what, slot }
+  nameScreen.use(what === SideNaming.Team ? 'team' : 'pig')
+  show('name', Way.Unlinked)
+  void nameScreen.load()
+}
+
+/** A change on the side's screen: the screen shows the moved sides. */
+const amendSides = (next: SetUpSide[]): void => {
+  setUp = next
+  sideScreen.show(setUp, sideAt)
+}
+
+const sideScreen = initSideScreen({
+  renameTeam: () => openSideNaming(SideNaming.Team, 0),
+  changeTeam: () => amendSides(changeTeam(setUp, sideAt, teams(), Math.random)),
+  stepRank: (slot, by) => amendSides(stepRank(setUp, sideAt, slot, by)),
+  renamePig: (slot) => openSideNaming(SideNaming.Pig, slot),
+  swap: (a, b) => amendSides(swapSetUpPigs(setUp, sideAt, a, b)),
+  onNext: () => {
+    if (sideAt < setUp.length - 1) {
+      toSide(sideAt + 1)
+      return
+    }
+    if (picked === null) {
+      console.warn('START GAME with no level picked: back to the level select')
+      openRecord('levelselect', Way.Unlinked)
+      return
+    }
+    startSkirmish({ map: picked.map, deathMatch: picked.deathMatch, sides: setUp })
+  },
+  // The first side's BACK goes to the level list (0x42DA8F..0x42DAD2): the
+  // level select keeps the cursor where the pick left it, in the list.
+  onBack: () => (sideAt > 0 ? toSide(sideAt - 1) : openRecord('levelselect', Way.Unlinked)),
+  onEscape: toMainMenu,
+  afterRecord: () => recordLeft
 })
 
 /**
@@ -1289,7 +1396,8 @@ const screens = {
   name: nameScreen,
   player: playerScreen,
   multiplayer: multiPlayer,
-  levelselect: levelSelect
+  levelselect: levelSelect,
+  sides: sideScreen
 } satisfies Record<FrontendRecord, unknown>
 /**
  * …and the mission chain's four, which have no bars to read. The DEBRIEF
@@ -1421,7 +1529,11 @@ if (window.pow) {
     open: async (page, results: BattleResults) => {
       skirmishBattle = true
       campaignBattle = false
-      lastSkirmish = lastSkirmish ?? { map: 'PLAY1', players: results.sides.length, deathMatch: page === ResultsPage.DeathMatch }
+      lastSkirmish = lastSkirmish ?? {
+        map: 'PLAY1',
+        deathMatch: page === ResultsPage.DeathMatch,
+        sides: newSides(results.sides.map(() => SlotState.Player), teams(), Math.random)
+      }
       resultsExits.length = 0
       battleResults.show(page, results)
       show('results')
@@ -1472,17 +1584,35 @@ if (window.pow) {
   // is up at all.
   window.pow.pigMenu = playerScreen.menu
   window.pow.careerPath = playerScreen.career
-  window.pow.multiPlayer = view(multiPlayer)
-  // `open` puts the level select up for a game of `sides`, which MULTI-PLAYER's
-  // fixed slots make two of (senyaak/pigs-of-worldwar#693).
+  // …and what the front end's bank has played, the one way a spec hears
+  // MULTI-PLAYER's steps and DONE's refusal.
+  let frontendHeard: () => string[] = () => []
+  loadFrontend().then(
+    (shared) => {
+      frontendHeard = () => shared.bank.played()
+    },
+    (error: unknown) => reportFailure("opening the front end's bank for the spec window", error)
+  )
+  window.pow.multiPlayer = { ...view(multiPlayer), heard: () => frontendHeard() }
+  // `open` puts the level select up for a game of `sides`, every one a player's,
+  // as DONE would have made them.
   window.pow.levelSelect = {
     ...view(levelSelect),
     focus: levelSelect.focus,
     rows: levelSelect.rows,
     open: (sides) => {
+      setUp = newSides(Array.from({ length: sides }, () => SlotState.Player), teams(), Math.random)
       levelSelect.open(sides)
       openRecord('levelselect')
     }
+  }
+  window.pow.sideScreen = {
+    ...view(sideScreen),
+    board: sideScreen.board,
+    side: sideScreen.side,
+    sides: () => [...setUp],
+    arrows: sideScreen.arrows,
+    menu: sideScreen.menu
   }
   // The frontend's particle list: what is on it, and a cloud, a burst or a
   // sparkle on demand.

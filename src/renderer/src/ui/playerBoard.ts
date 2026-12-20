@@ -116,6 +116,26 @@ export function pigRows(canPromote: boolean): PigRows {
   return { tokens, name, rank, promote, counts: walk.at() }
 }
 
+/** A lit pig's lines in a game of more teams than one: no tokens above them
+ * (0x428916) and no price among them (0x4289F3). */
+export interface SidePigRows {
+  name: number
+  rank: number
+  counts: number
+}
+export function sidePigRows(): SidePigRows {
+  const walk = pen()
+  // `/S/S` (0x428978), the name and a line, the class and a line, then the
+  // counts' own `/S` (0x428A59).
+  walk.nudge(2)
+  const name = walk.at()
+  walk.line()
+  const rank = walk.at()
+  walk.line()
+  walk.nudge()
+  return { name, rank, counts: walk.at() }
+}
+
 /** The NEXT MISSION lines (0x428AA7..0x428AEF, the name printed at
  * 0x428B6E). */
 export function missionRows(nameLines: number): MissionRows {
