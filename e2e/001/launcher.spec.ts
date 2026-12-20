@@ -49,8 +49,12 @@ async function shown(page: Page): Promise<string[]> {
 /** Press `key` on the box and wait for the game's own window, on its menu. */
 async function startsTheGame({ app, page }: Launched, key: string): Promise<Page> {
   const opened = app.waitForEvent('window')
-  await page.keyboard.press(key)
+  // Pressed and not let go: the box is gone before the key comes up.
+  await page.keyboard.down(key)
   const game = await opened
+  // The page of a second copy of the app, beside the suite's shared one, can take
+  // five seconds to load (a plain launch waits for that in `firstWindow`).
+  await game.waitForLoadState('load')
   await expect(game.locator('#menu')).toBeVisible()
   return game
 }
