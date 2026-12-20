@@ -421,6 +421,43 @@ test('a v2 save migrates: same campaign, every pig starting its lines fresh', { 
   expect(parse(JSON.stringify({ ...old, version: 1 }))).toBeNull()
 })
 
+/** A save as a v3 build wrote it: no word of a career chosen. */
+const asV3 = (save: SaveGame): string => {
+  const old = JSON.parse(serialise(save)) as Partial<SaveGame>
+  old.version = 3
+  delete old.careerChosen
+  return JSON.stringify(old)
+}
+
+test('#91 a v3 save migrates: a career was chosen where a pig wears one', { tag: '@nodata' }, () => {
+  // exe: frontend/help-box.md § The hint - the team's bit is "has ever chosen
+  // a career" (0x42C63F..0x42C644), and a career's choice is a grunt's only
+  // way out of class 0 (army/notes.md), so a rank above it is the bit's proof.
+  const grunts = newGame('GRUNTS', 0, squadOf(), '2026-08-13T00:00:00.000Z')
+  expect(reread(asV3(grunts))).toEqual(grunts)
+  expect(reread(asV3(grunts)).careerChosen).toBe(false)
+
+  const sapper = { ...grunts, squad: grunts.squad.map((pig, slot) => (slot === 4 ? { ...pig, rank: 5 } : pig)) }
+  expect(reread(asV3(sapper)).careerChosen).toBe(true)
+
+  // The sapper has died since and a mission's record still names its class.
+  const lost = { ...grunts, position: 2, fought: [[], [{ name: 'DEN', identity: 2, rank: 5 }]] }
+  expect(reread(asV3(lost)).careerChosen).toBe(true)
+  const plain = { ...grunts, position: 2, fought: [[], [{ name: 'DEN', identity: 2, rank: 0 }]] }
+  expect(reread(asV3(plain)).careerChosen).toBe(false)
+})
+
+test('#91 a career chosen goes through a write and a read, and is a yes or a no', { tag: '@nodata' }, () => {
+  const save = newGame('CHOOSY', 0, squadOf(), '2026-12-20T00:00:00.000Z')
+  // exe: 0x4822B5 - a new team is born without it.
+  expect(save.careerChosen).toBe(false)
+  expect(reread(serialise(save)).careerChosen).toBe(false)
+  expect(reread(serialise({ ...save, careerChosen: true })).careerChosen).toBe(true)
+  const { careerChosen, ...without } = save
+  expect(careerChosen).toBe(false)
+  expect(parse(JSON.stringify(without))).toBeNull()
+})
+
 test("a won mission puts each fielded pig's rotations on the roster, by slot", { tag: '@nodata' }, () => {
   const save = newGame('CHATTY', 0, squadOf(), '2026-12-08T00:00:00.000Z')
   const after = finishMission(save, voiced(save.squad, [SPOKEN]), 2, 0, '2026-12-08T00:30:00.000Z')
