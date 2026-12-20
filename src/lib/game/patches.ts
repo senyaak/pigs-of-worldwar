@@ -8,7 +8,8 @@
 // it to the brain with every decision's facts (lib/game/ai.ts, `AiFacts`); the
 // pause menu's draw reads it for its bars (lib/game/pauseMenu.ts, `barPasses`);
 // the skirmish table for its awards (lib/game/skirmishTable.ts); the map's load
-// for its trees (lib/game/treeSwap.ts).
+// for its trees (lib/game/treeSwap.ts) and for where the squad stands
+// (lib/game/careerMarkers.ts, through lib/game/muster.ts).
 
 /** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
 export interface Patches {
@@ -37,7 +38,13 @@ export interface Patches {
    * no model at all.
    */
   readonly treeModels: boolean
+  /**
+   * **A career's marker takes a pig of that career** (lib/game/careerMarkers.ts):
+   * the one-player pass walks a career key's three ranks down from its top
+   * class, where the exe walks them up into the next career.
+   */
+  readonly careerRanks: boolean
 }
 
 /** The shipped game: every patch off, the exe as it is. */
-export const SHIPPED_PATCHES: Patches = { walk: false, pauseBar: false, awardSide: false, treeModels: false }
+export const SHIPPED_PATCHES: Patches = { walk: false, pauseBar: false, awardSide: false, treeModels: false, careerRanks: false }
