@@ -15,6 +15,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { test } from '../app'
 import { tap } from '../controller'
+import { changedCentre, readRegion } from '../ink'
 import { choose, labels, lightBar, selection, values } from '../menu'
 
 test.beforeAll(() => {
@@ -141,6 +142,9 @@ test('CONTROLLER SETUP: CONTROLS opens it, it lists and rebinds, the swap holds,
   await lightRow(page, 5)
   const keyBox = await ask(page, 'keyBox')
   const drawnBefore = await band(page, keyBox)
+  // Row 5's keys, where the poster is its own blank paper round them.
+  const keyLine = { x: 320, y: keyBox.y, width: 230, height: 16 }
+  const spaceDrawn = await readRegion(page, 'controls-screen', keyLine)
   await rebind(page, 'Enter')
   const keys = await values(page, 'controllerSetup')
   expect(keys[5]).toBe('RETURN')
@@ -151,6 +155,10 @@ test('CONTROLLER SETUP: CONTROLS opens it, it lists and rebinds, the swap holds,
       message: 'the new key is not drawn'
     })
     .toBe(true)
+  // exe: 0x423E97 — kind 15's items stand on their boxes, nothing taken off:
+  // SPACE and RETURN are both centred across 331..549 (unit/itemBox.spec.ts).
+  const keyAt = changedCentre(spaceDrawn, await readRegion(page, 'controls-screen', keyLine), keyLine)
+  expect(Math.abs((keyAt ?? 0) - 440), `FIRE's key is off its box, at ${keyAt}`).toBeLessThan(3)
   await page.locator('#controls-screen').screenshot({ path: test.info().outputPath('controller-setup.png') })
 
   // THE POINTER: hovering a row walks the light to it, a click on the lit row

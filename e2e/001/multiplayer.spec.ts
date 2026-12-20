@@ -21,6 +21,7 @@ import { FAMILY_HEALTH } from '../../src/lib/game/health'
 import { FAMILY_KIT } from '../../src/lib/game/kits'
 import { expect, leaveBattle, test } from '../app'
 import { beginTurn, debugState, hud, landed, press, release, tap } from '../controller'
+import { changedCentre, readRegion } from '../ink'
 import { FIRST_ARMY, choose, doubleClick, labels, lightBar, selection, startSkirmish } from '../menu'
 
 test.beforeAll(() => {
@@ -61,8 +62,8 @@ const pixels = (page: Page, canvas: string, box: Box): Promise<number[]> =>
 /** How many pixels two equal-sized reads disagree on. */
 const differing = (a: number[], b: number[]): number => a.filter((pixel, i) => pixel !== b[i]).length
 
-/** The kind's item box `row`, as both screens draw it — the exe's y and
- * width, x play's (ui/kindTwo.ts), the letters' 16 rows. Cut at x 536 so the
+/** The kind's item box `row`, as both screens draw it (ui/itemBox.ts),
+ * the letters' 16 rows. Cut at x 536 so the
  * lamp's blink (x 537) is never in it. */
 const rowBox = (page: Page, row: number): Promise<Box> =>
   page.evaluate((i) => {
@@ -100,7 +101,7 @@ const SCREEN: Box = { x: 0, y: 0, width: 640, height: 480 }
 const OWN: Box[] = [
   { x: 0, y: 0, width: 290, height: 480 },
   { x: 101, y: 30, width: 425, height: 32 },
-  { x: 380, y: 214, width: 164, height: 142 }
+  { x: 379, y: 214, width: 165, height: 142 }
 ]
 
 /** The pixels of a whole-screen read that lie outside every box in `OWN`. */
@@ -168,10 +169,17 @@ test('NETWORK lit darkens the TEAM rows; a TEAM row and NETWORK stay; BACK retur
   // for (30, 30, 25), the dark atlas. Read on the canvas: PLAYER 1's letters
   // change when the light goes from DONE (plain) to NETWORK (dark).
   await lightBar(page, 'DONE', 'multiPlayer')
-  const plain = await pixels(page, 'mp-screen', await rowBox(page, 0))
+  // The console's whole width between its brackets, so the words are found
+  // wherever they stand in it.
+  const row = { x: 345, y: 216, width: 190, height: 16 }
+  const plain = await readRegion(page, 'mp-screen', row)
   await lightBar(page, 'NETWORK', 'multiPlayer')
-  const dark = await pixels(page, 'mp-screen', await rowBox(page, 0))
+  const dark = await readRegion(page, 'mp-screen', row)
   expect(differing(plain, dark), 'PLAYER 1 in the dark shade').toBeGreaterThan(20)
+  // exe: 0x424131 — kind 2's items stand 50 pixels left of their boxes, so
+  // PLAYER 1 is centred across 379..541 (unit/itemBox.spec.ts).
+  expect(Math.abs((changedCentre(plain, dark, row) ?? 0) - 460), 'PLAYER 1 is off its box').toBeLessThan(3)
+  await page.locator('#mp-screen').screenshot({ path: test.info().outputPath('multi-player.png') })
 
   // NETWORK has nothing behind it yet (senyaak/pigs-of-worldwar#701), nor a
   // TEAM row (#693): choosing either stays on the screen.

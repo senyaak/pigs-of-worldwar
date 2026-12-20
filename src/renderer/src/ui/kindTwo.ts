@@ -60,6 +60,7 @@ import { Shade } from '../../../lib/game/textShade'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
+import { ItemKind, itemBoxes } from './itemBox'
 import { TitledKind, titleBox } from './titleBox'
 
 /** What the kind-2 loader arm (0x422270) decompresses, less the pieces this
@@ -140,52 +141,24 @@ const LAYOUT = {
   widgets: WIDGET_LAYOUT
 }
 
-/**
- * The WORDS, out of the per-kind tables at 0x4C1548/0x4C15A8/0x4C1608. The
- * TITLE is folded with this kind's own origin, a constant −50 on the x that
- * does not ride the screen, and the arms' drop on the y (`ui/titleBox.ts`,
- * `frontend/title-origin.md`). The rows are still folded with the main
- * menu's −25, which is not this kind's either (`frontend/title-origin.md`
- * § What is still open). The item boxes are the
- * KIND's, not the record's: the row drawer indexes 0x4C1728 by a running
- * total of the per-kind counts at 0x4C16C8 (0x428D09..0x428D18), so record 3
- * and record 16 write in the same boxes. Kind 2 carries EIGHT though no kind-2
- * screen has more than six items — the layout is shared with the scrolling
- * lists (records 44 and 46), which clamp the lit row to four and carry the
- * surplus as an offset (0x427d96).
- */
-/**
- * Where the list's words start. The exe's own table says **404** — records
- * 5..12 at 0x4C1728, raw 687 through the same `x·640/1024 − 25` the main
- * menu's boxes go through — and every other box on this screen comes out of
- * those tables and lands right. But `counsele` is 179 wide and the console
- * spans 335..564 with the global 50 in it, so a 163-wide box at 404 runs to
- * 567 and the longest name goes past the console's own right edge, which is
- * what play saw. Centring on the console gave 368; play looked at that and
- * asked for **+12**. `[play]`, and the exe's number is kept below because the
- * disagreement is real and unexplained.
- *
- * The boxes are in the screen's live layout too —
- * `pow.screen.layout.team.text.rows[0].x` — so the next nudge is a console
- * line and a `print()`, not an edit.
- */
-const ROW_X = 380
-
 /** How tall a row's own hit band is where the letters have not loaded — the
  * pitch of the exe's own boxes (216 → 238), and only the mouse reads it. */
 const ROW_HEIGHT = 22
 
-/** What the exe's own table says row x is, kept so the divergence is visible. */
-export const EXE_ROW_X = 404
-
+/**
+ * The WORDS, out of the exe's tables. The TITLE is folded with this kind's own
+ * origin, a constant −50 on the x that does not ride the screen, and the arms'
+ * drop on the y (`ui/titleBox.ts`); the ROWS with the items' origin, the same
+ * −50 (`ui/itemBox.ts`, `frontend/title-origin.md`): x 379, 162 wide, inside
+ * the console's 335..564. The boxes are the KIND's, not the record's, so
+ * record 3 and record 16 write in the same ones. Kind 2 carries EIGHT though
+ * no kind-2 screen has more than six items — the layout is shared with the
+ * scrolling lists (records 44 and 46), which clamp the lit row to four and
+ * carry the surplus as an offset (0x427d96).
+ */
 const TEXT = {
   title: titleBox(TitledKind.Team),
-  /** The pitch is the exe's; the x is `ROW_X`, which is play's. */
-  rows: [216, 238, 262, 286, 308, 332, 355, 379].map((y) => ({
-    x: ROW_X,
-    y,
-    width: 163
-  }))
+  rows: itemBoxes(ItemKind.Team)
 }
 
 /** Widget 0 walks five frames for every row it moves (0x41F34F, asked for
@@ -209,9 +182,6 @@ const cloneLayout = (): KindTwoLayout => ({
   band: { ...LAYOUT.band },
   track: { ...LAYOUT.track },
   widgets: cloneWidgetLayout(),
-  // The WORDS come along, because `rowX` is the one number here play has
-  // already had to correct — `pow.screen.layout.team.text.rows[0].x -= 4`,
-  // watch, `pow.screen.print()`.
   text: {
     title: { ...TEXT.title },
     rows: TEXT.rows.map((row) => ({ ...row }))

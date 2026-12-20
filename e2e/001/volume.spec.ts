@@ -142,6 +142,16 @@ test('VOLUME CONTROL: AUDIO opens it, keys and the pointer work it, the knob is 
   await page.mouse.move(0, 0)
   await settled(page)
 
+  // exe: 0x425048 — kind 7's update writes the items' x as 0, so MODE is
+  // printed from its box's own edge, 208 (unit/itemBox.spec.ts): the first
+  // column of near-white on the panel's orange.
+  const label = { x: 170, y: 317, width: 70, height: 16 }
+  const letters = await band(page, label)
+  const inked = letters.flatMap((red, i) =>
+    i % 4 === 0 && red + letters[i + 1] + letters[i + 2] > 3 * 170 ? [(i / 4) % label.width] : []
+  )
+  expect(Math.abs(label.x + Math.min(...inked) - 208), 'MODE is off its box').toBeLessThan(3)
+
   // THE KEYS. MASTER is row 1: LEFT and RIGHT step it, and every step is
   // handed to the engine ten times over (0x42B43E).
   await lightRow(page, 1)

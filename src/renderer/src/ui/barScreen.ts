@@ -56,6 +56,7 @@ import { trackRows } from './mouseRows'
 import { reportFailure } from '../failures/report'
 import { drawParticles, loadParticles, spawnSparks, tickParticles } from './particles/list'
 import { menuSparks } from './particles/sparks'
+import { ItemKind, itemBoxes } from './itemBox'
 import { TitledKind, titleBox } from './titleBox'
 import type { FrontendKind } from './particles/kinds'
 
@@ -166,7 +167,8 @@ export const LAYOUT = {
  * numbers are in the frontend's 1024×820, squeezed here to pixels, and every
  * box is shifted by the main menu's own text origin (the screen's x offset
  * less 50/2 in the wide space, which is -25 at rest and is folded in). The
- * −25 is this kind's: the other kinds' titles are folded in `ui/titleBox.ts`.
+ * −25 is this kind's: the other kinds' titles are folded in `ui/titleBox.ts`
+ * and their items in `ui/itemBox.ts`.
  *
  * The rows do NOT carry the plates' stagger: all four boxes are the same x,
  * while rows 1 and 2 sit twelve pixels in. The words stay put and the plate
@@ -178,12 +180,7 @@ export const MENU_TEXT = {
   /** exe (528, 329/398/468/537) 205+80 wide. The pitch is 40, 41, 41 — the
    * plates' own is a flat 40 with two rows nudged, so the two only agree at
    * the ends. */
-  rows: [
-    { x: 305, y: 192, width: 178 },
-    { x: 305, y: 232, width: 178 },
-    { x: 305, y: 273, width: 178 },
-    { x: 305, y: 314, width: 178 }
-  ]
+  rows: itemBoxes(ItemKind.Machine)
 }
 
 /**
