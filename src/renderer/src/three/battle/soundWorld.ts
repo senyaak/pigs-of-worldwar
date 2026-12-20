@@ -21,8 +21,11 @@ export const soundWorld = (core: SceneCore): SoundWorld => {
         }
         case ThingKind.Mount:
           return engine.snapshot().mounts.find((one) => one.id === id) ?? null
-        case ThingKind.Airship:
-          return engine.snapshot().airships.find((one) => one.id === id) ?? null
+        case ThingKind.Airship: {
+          // A strike airship, or the ambient one, named apart from them (lib/game/ambientAirships.ts).
+          const { airships, ambient } = engine.snapshot()
+          return airships.find((one) => one.id === id) ?? (ambient !== null && ambient.id === id ? ambient : null)
+        }
         case ThingKind.Lob:
           return engine.snapshot().lobs.find((one) => one.id === id) ?? null
       }
