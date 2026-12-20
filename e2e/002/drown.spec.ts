@@ -191,9 +191,17 @@ test('standing in the water, the skill menu does not open and FIRE does nothing'
   const { page } = app
   const at = camp()
   await openBattle(page)
+  const dry = (await hud(page)).health
   await warp(page, at.wet.x, at.wet.z, 0)
-  await beginTurn(page)
   expect((await hud(page)).swimming, 'the warp put it in the water').toBe(true)
+  // The refusals below go by its FRAMES in the water and not by where it stands
+  // (exe: `[pig+0x384]` above 0, turns/kept-turn.md, 0x468B90), and the warp has
+  // counted none: until the battle's next step the menu would still open. The
+  // first frame it counts is the first that costs health (exe: water/notes.md,
+  // 0x470000, 0x4700E5), so the bite is what says it is counted.
+  await expect
+    .poll(async () => (await hud(page)).health, { intervals: [20], message: 'the first frame in the water' })
+    .toBeLessThan(dry)
   const turn = (await hud(page)).turn
 
   // exe: turns/kept-turn.md § The skill menu opens again — the opening asks

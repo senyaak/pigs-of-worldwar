@@ -285,6 +285,27 @@ export const weaponOut = (page: Page, ms = 10_000): Promise<void> =>
     }
   }, ms)
 
+/**
+ * Wait until the training instructor has finished what he is saying.
+ *
+ * exe: speech/line-handle.md § When no line starts (0x43AF85..0x43AF98) — a
+ * pig's line asked for while he talks is not said at all, and the pig's next
+ * one is the line after it (0x469449, 0x4694A1). So a spec that listens for a
+ * line on the training ground waits here before the press that asks for it.
+ * The limit is past his longest clip, 30.6 s (Speech/Sku1/Train1, tr1_en24).
+ */
+export const instructorDone = (page: Page, ms = 35_000): Promise<void> =>
+  page.evaluate(async (limit) => {
+    const { pow } = window
+    if (!pow || !pow.saying) throw new Error('no battle scene is up — window.pow.saying is missing')
+    const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+    const deadline = performance.now() + limit
+    while (pow.saying() !== 0) {
+      if (performance.now() >= deadline) throw new Error(`the instructor is still on clip ${pow.saying()}`)
+      await frame()
+    }
+  }, ms)
+
 /** What the acting pig has chosen out of the skill menu, or null. */
 export const holding = (page: Page): Promise<number | null> =>
   page.evaluate(() => {

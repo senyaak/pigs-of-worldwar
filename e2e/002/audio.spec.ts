@@ -25,11 +25,13 @@ import {
   SURFACE_DEFAULT,
   SURFACE_SOUNDS
 } from '../../src/renderer/src/audio/battle'
+import { FAMILIES } from '../../src/renderer/src/audio/ambience'
 import { DEFAULT_ARM } from '../../src/lib/game/footsteps'
 import { turnSecondsFor } from '../../src/lib/game/turns'
 import { AI_START_SECONDS } from '../../src/lib/game/ai'
 import { parsePog } from '../../src/lib/formats/pog'
 import { boxOf } from '../../src/lib/game/obstacles'
+import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { SKILL } from '../../src/lib/game/skills'
 import {
   beginTurn,
@@ -129,8 +131,12 @@ test('the pig is heard jumping and landing', async ({ app }) => {
   // The bank loads beside the scene, so the first sounds may be silence.
   await expect.poll(async () => (await heard()) !== null).toBe(true)
 
-  // Somewhere flat, so the jump is a jump and not a fall.
-  await warp(page, -4352, 8448, 0)
+  // Somewhere flat, so the jump is a jump and not a fall — and ALONG the flat:
+  // the jump carries the pig on by its facing, and the next tile that way, +z,
+  // is a wall, which a pig that lands on it is thrown off again, slip and
+  // second landing and all (exe: movement/walls.md, 0x46D8A9; 0x46FBD0).
+  await warp(page, -4352, 8448, Math.PI / 2)
+  const surface = await page.evaluate(() => window.pow!.debug!.surface())
 
   // From a BASELINE, not against the whole list: the level opens with a
   // parachute drop that has already made its own noises (002/parachute), and
@@ -144,9 +150,23 @@ test('the pig is heard jumping and landing', async ({ app }) => {
   await expect.poll(() => bankArrived(page)).toBe(true)
   const beforeJump = (await heard()).length
   await tap(page, 'jump')
+  // The war going on behind the hill comes when it comes and is nobody's on the
+  // field (exe: anim/ambience.md; audio/ambience.ts): it is not the pig's.
+  const elsewhere = new Set(FAMILIES.flatMap((family) => family.sounds))
+  // exe: movement/landing.md § A plain landing is another routine — `Pig::Land`
+  // plays I_PICKUP (0x470B0C) and then a footstep on the tile (0x470B19), which
+  // is the ground's own file over the sand layer (anim/audio-events.md § THE
+  // FOOTSTEP ITSELF, 0x475010).
   await expect
-    .poll(async () => (await heard()).slice(beforeJump), { message: 'the jump and the landing' })
-    .toEqual([BATTLE_SOUNDS.jump.sound, BATTLE_SOUNDS.land.sound])
+    .poll(async () => (await heard()).slice(beforeJump).filter((sound) => !elsewhere.has(sound)), {
+      message: 'the jump and the landing'
+    })
+    .toEqual([
+      BATTLE_SOUNDS.jump.sound,
+      BATTLE_SOUNDS.land.sound,
+      SURFACE_SOUNDS[surface] ?? SURFACE_DEFAULT,
+      STEP_UNDERLAY
+    ])
 
   expect(app.errors()).toEqual([])
 })
@@ -387,12 +407,15 @@ test('R1 a thrown grenade is heard as the pig: its line, a grunt, its steps — 
   // exe: weapons/fire/throw-sounds.md — the fire arm 0x47B1CA plays nothing; the
   // press says the attack line (0x46949C), clip 19's event 22 grunts P_EXERT at
   // frame 10 (0x473C0A), and its footsteps fall at frames 14, 27, 31 and 34.
+  //
+  // On the proving ground and not on CAMP, whose instructor opens the battle
+  // with sixteen seconds of talk: a pig's line asked for under him is refused
+  // (exe: speech/line-handle.md § When no line starts, 0x43AF85..0x43AF98).
   const { page } = app
-  await openBattle(page)
+  await openBattle(page, PROVING_GROUND)
   await expect(page.locator('#battle')).toBeVisible()
   const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
   const barks = (): Promise<number> => page.evaluate(() => window.pow!.debug!.barks().length)
-  await warp(page, -4352, 8448, 0)
   // The bank first, so the throw's noises are heard.
   await expect.poll(() => bankArrived(page)).toBe(true)
   expect(await page.evaluate(() => window.pow!.give!(19))).toBe(true)

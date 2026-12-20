@@ -11,7 +11,7 @@ import { GAME_DIR } from '../launch'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { beginTurn, chooseSkill, nextTurn, warp } from '../controller'
+import { beginTurn, chooseSkill, instructorDone, nextTurn, warp } from '../controller'
 import { parsePog } from '../../src/lib/formats/pog'
 import { targetsOf } from '../../src/lib/game/targets'
 import { pickupsOf } from '../../src/lib/game/pickups'
@@ -173,6 +173,8 @@ test("a bullet that a TARGET's own box stops knocks that target down", () => {
 })
 
 test('a rifle shot knocks a dummy down from across the yard', async ({ app }) => {
+  // The instructor is waited out twice below, a step's whole clip each time.
+  test.setTimeout(90_000)
   const { page } = app
   await openBattle(page)
 
@@ -187,13 +189,17 @@ test('a rifle shot knocks a dummy down from across the yard', async ({ app }) =>
   const first = targetsOf(CAMP)[0]
   await warp(page, first.x, first.z - 220, 0)
   await beginTurn(page)
+  await instructorDone(page)
+  // The pig has spoken already, at the turn's opening (exe: anim/idle.md row 7,
+  // 0x4724E2), so what it says from HERE is the swing's.
+  const opened = (await look(page)).barks.length
   await push(page, 'fire')
   await expect.poll(async () => (await look(page)).dummies, { timeout: 9000 }).toBe(before - 1)
   // …and the swing went in with a BATTLE CRY: the melee arm of `Pig::Fire`
   // makes the gun arm's own call on the pig's own counter (0x469444 against
   // 0x46949C, `speech/pigs.md`), so a fresh pig's first swing says line 1 of
   // the twelve — category 1 makes it file 02, variant 01 (audio/pigVoice.ts).
-  const cried = (await look(page)).barks
+  const cried = (await look(page)).barks.slice(opened)
   expect(cried, 'the pig swung without a word').toHaveLength(1)
   const folder = /^Speech\/Sku1\/Pig(0\d)\//.exec(cried[0])
   expect(folder, `not a pig's own line: ${cried[0]}`).not.toBeNull()
@@ -227,6 +233,9 @@ test('a rifle shot knocks a dummy down from across the yard', async ({ app }) =>
   await warp(page, target.x, target.z - 1200, 0)
   await beginTurn(page)
   await watchShots(page)
+  // The crate's own clip over, and the second turn's opening line said.
+  await instructorDone(page)
+  const said = (await look(page)).barks.length
   await push(page, 'aimMode')
   await push(page, 'fire')
 
@@ -238,16 +247,16 @@ test('a rifle shot knocks a dummy down from across the yard', async ({ app }) =>
   // can say WHICH line without hearing it: the NEXT of the same twelve the
   // swing started on, because both arms step the one `[slot+5]` counter
   // (0x46949C, 0x469444) — line 2, file 02 variant 02, in the same voice.
-  const barks = (await look(page)).barks
-  expect(barks, 'the pig fired without a word').toHaveLength(2)
-  expect(barks[1]).toBe(`Speech/Sku1/Pig${voice}/${voice}EN0202.wav`)
+  const barks = (await look(page)).barks.slice(said)
+  expect(barks, 'the pig fired without a word').toHaveLength(1)
+  expect(barks[0]).toBe(`Speech/Sku1/Pig${voice}/${voice}EN0202.wav`)
 
   // Leaning on the trigger must NOT loose a second bullet: `Pig::MayAct`
   // refuses for the whole window between the press and the shot (0x467a10),
   // which is what stops a rifle behaving like a machine gun.
   for (let again = 0; again < 5; again++) await push(page, 'fire')
   await expect.poll(async () => peakShots(page), { timeout: 9000 }).toBe(1)
-  expect((await look(page)).barks, 'a spammed trigger said more than one line').toHaveLength(2)
+  expect((await look(page)).barks.slice(said), 'a spammed trigger said more than one line').toHaveLength(1)
 
   await expect.poll(async () => (await look(page)).dummies, { timeout: 9000 }).toBe(standing - 1)
   // …and the sequence lets go once the bullet is gone.
