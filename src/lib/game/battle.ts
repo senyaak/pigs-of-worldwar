@@ -83,6 +83,7 @@ import type { LocomotionState } from './locomotion'
 import { tripOnContact } from './mineContact'
 import type { Mines } from './mines'
 import type { Point } from './pose'
+import type { Visited } from './passCamera'
 import type { Pockets } from './pickpocket'
 import type { Poison } from './poison'
 import type { Freeze } from './freeze'
@@ -295,6 +296,9 @@ export interface BattleView {
   /** The pig the turn's end has the camera on, left under twenty points — the
    * exe's mode 16 (lib/game/battle/hurtWatch.ts). Null when there is none. */
   hurtWatch: PigId | null
+  /** The pig the turn's end has put the camera on, dead or badly hurt, as camera
+   * mode 3 reads it (lib/game/passCamera.ts). Null when mode 3 has no pig. */
+  visited: Visited | null
   /** The MISSION being over, and which pig the tour is on — the exe's mode 2
    * (lib/game/endOfGame.ts). Null for as long as there is a game to play. */
   ending: EndOfGame | null
