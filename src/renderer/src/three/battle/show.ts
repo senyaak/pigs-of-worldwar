@@ -39,14 +39,14 @@ export const show = (core: SceneCore, delta: number): void => {
   // …and a GAS canister streaming, poison or freeze: the hiss runs while one
   // is live and a doused one (fuse −1) has gone quiet (lib/game/gas.ts).
   sounds.gasHissing(
-    state.now.lobs.some((one) => lobOf(one.skill)?.gas !== undefined && one.fuse >= 0),
-    delta
+    state.now.lobs.filter((one) => lobOf(one.skill)?.gas !== undefined && one.fuse >= 0).map((one) => one.id)
   )
-  // …and the war beyond the map's edge, which nothing on the field causes
-  // and so nothing announces (audio/ambience.ts). It counts the battle's own
-  // steps, so it holds while they do — and it runs on through the end of
-  // the game's beat, as the exe's mode 2 does.
-  sounds.ambient(state.now.step)
+  // …and the battle's own steps, which is what places the sounds that move
+  // again (audio/ears.ts) and what the war beyond the map's edge counts, that
+  // nothing on the field causes and so nothing announces (audio/ambience.ts).
+  // They hold while the battle does — and run on through the end of the
+  // game's beat, as the exe's mode 2 does.
+  sounds.stepped(state.now.step)
   const active = squad.of(state.now.acting)
   if (!active) return
   // The acting pig stands where the locomotion state says, through the START OF

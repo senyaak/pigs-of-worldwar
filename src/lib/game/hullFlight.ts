@@ -19,7 +19,8 @@
 import { FIXED, groundMaterial } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
 import { contactNormal } from './boxContact'
-import { groundBox } from './boxGround'
+import { groundBox, underBox } from './boxGround'
+import { stepFree } from './freeBody'
 import { hullBoxOf } from './hullBody'
 import type { HullPose } from './hullBody'
 import type { HullTilt } from './hullFrame'
@@ -28,18 +29,11 @@ import type { Oriented, Vec } from './orientedBox'
 import { MetKind, contactPair, respondToStill } from './pigContact'
 import type { Met } from './pigContact'
 import type { Random } from './random'
-import { fromExeY } from './terrain'
 import type { HullShape } from './vehicles'
 
 /** The toss: 0x40 a frame at 0x200 of a 4096 turn up, 45 degrees (0x47751F). */
 export const TOSS_SPEED = 0x40
 export const TOSS_PITCH = (0x200 / FIXED) * 2 * Math.PI
-
-/** The plain gravity of `[world+0x10]`, a frame squared: a ground hull's body
- * gets it at birth (0x499AB6, 0x4AA0EC). */
-const GRAVITY = 10
-/** The integrator's linear drag, a share of the velocity a frame (0x410DF3). */
-const DRAG = 1 / 128
 
 /** A ground hull's own pair: friction 1.0, restitution 0.4 (0x499AF4). */
 export const HULL_MATERIAL: Bounciness = { friction: 1, restitution: 0.4 }
@@ -126,14 +120,6 @@ export interface FlightGround {
   tileType(x: number, z: number): number
 }
 
-/** The ground as the box test takes it. `groundBox` doubles what it is handed
- * into the exe's heights (lib/game/boxGround.ts), and a hull's box is world
- * units one to one, so the ground goes in halved. */
-const underBox =
-  (ground: Ground): Ground =>
-  (x, z) =>
-    fromExeY(ground(x, z))
-
 /** The hull's box where its flight has it, leaning by `lean`. */
 export const flightPose = (flight: HullFlight, lean: HullTilt): HullPose => ({
   x: flight.x,
@@ -175,13 +161,11 @@ export function stepHullFlight(
   ground: FlightGround
 ): boolean {
   const before = { x: flight.x, y: flight.y, z: flight.z }
-  const { velocity } = flight
-  const kept = 1 - DRAG
-  let v: Velocity = { x: velocity.x * kept, y: velocity.y * kept, z: velocity.z * kept }
-  flight.x += v.x
-  flight.y += v.y
-  flight.z += v.z
-  v = { x: v.x, y: v.y + GRAVITY, z: v.z }
+  const free = stepFree(before, flight.velocity)
+  flight.x = free.at.x
+  flight.y = free.at.y
+  flight.z = free.at.z
+  let v: Velocity = free.velocity
   const answer = (normal: Vec, met: Met): void => {
     v = respondToStill(v, normal, contactPair(HULL_MATERIAL, met))
   }

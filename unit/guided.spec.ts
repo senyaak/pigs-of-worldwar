@@ -54,6 +54,7 @@ import type { Heals } from '../src/lib/game/healing'
 import type { Sights } from '../src/lib/game/sights'
 import type { Anim } from '../src/lib/game/anim'
 import { BARREL_SOUND, BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
+import { Place } from '../src/renderer/src/audio/ears'
 import { terrain } from './fixture'
 import { press } from './weapons/kit'
 
@@ -685,7 +686,7 @@ test('it leaves with the ROCKET sample a tenth higher', { tag: '@nodata' }, () =
   // exe: weapons/missiles.md, the fire arm 0x47AB08 — Sound::Play(0x2C, 100,
   // 110), index 44 of Audio/sfxday.srl, L_ROC.
   expect(BARREL_SOUND[SKILL.GUIDED_MISSILE]).toBe('guided')
-  expect(BATTLE_SOUNDS.guided).toEqual({ sound: 'L_ROC', volume: 100, pitch: 110 })
+  expect(BATTLE_SOUNDS.guided).toEqual({ sound: 'L_ROC', volume: 100, pitch: 110, place: Place.World })
 })
 
 // ——— What it MEETS besides the ground: both contact handlers ask only the

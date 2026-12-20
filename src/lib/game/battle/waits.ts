@@ -100,6 +100,7 @@ export const settling = ({
   airships,
   hullWater,
   indoors,
+  woken,
   ejects,
   state
 }: BattleCore): boolean =>
@@ -117,6 +118,9 @@ export const settling = ({
   // …and a hull a pig has tossed, on the awake list until it rests (0x415420's
   // second test; lib/game/battle/toss.ts).
   hullsAloft(indoors) ||
+  // …and a breakable knocked loose, which stays on that list until it wears out
+  // (lib/game/wokenPieces.ts).
+  woken.awake() > 0 ||
   // …and a passenger still on his way out of a carrier (lib/game/ejectPig.ts):
   // the door's glide is the pig's own, and a turn handed to him mid-air would
   // start from wherever it had got to.

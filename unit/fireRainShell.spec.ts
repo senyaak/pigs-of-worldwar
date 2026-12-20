@@ -32,12 +32,12 @@ import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
 import { ANGLE_UNITS, headingOfYaw, yawOfHeading } from '../src/lib/game/targeting'
 import { weaponOf } from '../src/lib/game/weapons'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
+import { Place } from '../src/renderer/src/audio/ears'
 import { terrain } from './fixture'
 import { press } from './weapons/kit'
+import { earsThat } from './listening'
 
 const SHELL = SKILL.FIRE_RAIN_SHELL
 
@@ -108,8 +108,8 @@ const until = (lobs: Field['lobs'], done: () => boolean): void => {
 /** The sounds one event asks the bank for. */
 const heardOf = (event: BattleEvent): string[] => {
   const played: string[] = []
-  const bank: Bank = { ...SILENT, play: (name) => void played.push(name) }
-  createBattleAudio(() => bank).listen(event)
+  const ears = earsThat((ask) => void played.push(ask.sound))
+  createBattleAudio(ears).listen(event)
   return played
 }
 
@@ -323,6 +323,6 @@ test.describe('what is seen and heard', () => {
     // 0x54 + (rand & 0x20)), 13 E_1000P.
     const at = { x: 0, y: 0, z: 0 }
     expect(heardOf({ kind: 'blasted', at, effect: 0x4d, radius: 1, force: 2600 })).toEqual(['E_1000P'])
-    expect(BATTLE_SOUNDS.fireRainShellBlast).toEqual({ sound: 'E_1000P', volume: 100, pitch: 0x54, jitter: 0x20 })
+    expect(BATTLE_SOUNDS.fireRainShellBlast).toEqual({ sound: 'E_1000P', volume: 100, pitch: 0x54, jitter: 0x20, place: Place.World })
   })
 })

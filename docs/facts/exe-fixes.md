@@ -377,6 +377,16 @@ and a mistake in it stops it. The remake handles every defect the same way
   Source: `movement/pig-contact.md` § The friction cap with a second body; #194.
   Built as the exe has it: `respondPigToBody` in `lib/game/pigContact.ts`,
   which nothing calls yet (#769).
+- **A box met on a z face is touched on the opposite face.** 0x403320 works out
+  where the line to the overlap goes through the met box, and for a z face
+  writes the point with the sign of z turned round (0x403C46..0x403C52,
+  0x403D33), so it lies the box's whole depth away; the normal is right. A body
+  that meets a thing along that thing's z is turned as if it had been touched on
+  the far side. Source: `movement/box-box.md` § `0x403320`; #1228. Built as the
+  exe has it for a piece of scenery knocked loose: `boxContact` in
+  `lib/game/boxContact.ts`, pinned by `unit/boxContact.spec.ts`. The value a
+  patch would take: the point where the line passes the face it was tested
+  against. No patch is written.
 - **The emitter's puffs drift mirrored.** The puff emitter 0x4754F0 builds
   each effect at the yaw `0x1000 − h` plus its arm's add, where `h` is the
   pig's heading (0x47552B..0x475535); a direction that turned with the pig

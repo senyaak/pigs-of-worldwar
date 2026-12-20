@@ -16,7 +16,7 @@ import { GAME_DIR } from '../launch'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { beginTurn, press, release, warp, weaponOut } from '../controller'
+import { beginTurn, chooseSkill, press, release, tap, warp, weaponOut } from '../controller'
 import { parsePog } from '../../src/lib/formats/pog'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { GAUGE_SECONDS } from '../../src/lib/game/gauge'
@@ -232,6 +232,16 @@ test('what it drops at its feet flattens a dummy inside the blast', async ({ app
 test('a thrown weapon has a camera of its own, and two of them', async ({ app }) => {
   const { page } = app
   await armed(page, 900)
+  // The console's `give` puts the grenade in the hand by re-seating the battle
+  // on the pig, and it is TAKING a weapon in hand that the view follows: the
+  // pick stamps mode 4's thrown row, where the turn opens on the blade's (exe:
+  // weapons/fire/weapon-in-hand-stamp.md, 0x493BB0 at 0x49339E, 0x493C89;
+  // 0x48FB2E). So the hand is emptied with ACTION (exe: 0x4936D1..0x49372B)
+  // and the grenade taken out of the menu the way a player takes it.
+  await tap(page, 'action')
+  await expect.poll(async () => (await look(page)).holding, { message: 'the hand emptied' }).toBeNull()
+  expect(await chooseSkill(page, GRENADE), 'the grenade is not in the menu').toBe(true)
+  await weaponOut(page)
 
   // Play: "когда в руки берёшь оружие — меняется камера", and "есть отдельная
   // кнопка, которая меняет вид пока держишь (у нас G)". Both are the exe's own

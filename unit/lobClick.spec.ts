@@ -27,10 +27,9 @@ import type { Lobs } from '../src/lib/game/lobs'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
+import { earsThat, noted } from './listening'
 
 /** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
  * 0x466F19, 0x40568F). */
@@ -276,11 +275,8 @@ test('the click is I_PICKUP at the event\'s volume and a pitch of 100 to 163', {
   // I_PICKUP, volume, 100 + (rand & 63))`; index 30 is I_PICKUP
   // (anim/audio-events.md).
   const played: { name: string; gain: number; rate: number }[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-  }
-  const audio = createBattleAudio(() => bank)
+  const ears = earsThat((ask) => void played.push(noted(ask)))
+  const audio = createBattleAudio(ears)
   audio.listen({ kind: 'lobBounced', at: { x: 0, y: 0, z: 0 }, volume: 40 })
   expect(played.map((one) => one.name)).toEqual(['I_PICKUP'])
   expect(played[0].gain).toBeCloseTo(0.4, 6)

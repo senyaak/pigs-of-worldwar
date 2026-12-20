@@ -138,8 +138,8 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   0x469307) and the level then takes the arm that raises no bit (0x440202).
   `lib/game/gunMotor.ts`, `lib/game/motorRamp.ts`, `lib/game/battle/gun.ts`
   (`readyBarrel`); spec `unit/gunMotor.spec.ts`.
-  Heard without the fall-off and pan from the camera, like every battle sound
-  but the ambience ([battle-sound.md](battle-sound.md), #711). Open: a gun
+  It rides the gun, falling off and panned from the camera
+  ([battle-sound.md](battle-sound.md)). Open: a gun
   gone while its loop sounds. Nothing in the building's class stops the loop
   (`[+0x138]` and `[+0x13C]` searched over 0x43E500..0x4407DF: the constructor
   0x43F270, 0x43F276 and the update only), so the remake leaves it sounding

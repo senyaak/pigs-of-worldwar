@@ -28,12 +28,12 @@ import { rowDamage } from '../src/lib/game/shotPrice'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
 import { weaponOf } from '../src/lib/game/weapons'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
+import { Place } from '../src/renderer/src/audio/ears'
 import { terrain } from './fixture'
 import { press } from './weapons/kit'
+import { earsThat } from './listening'
 
 const THOUSAND = SKILL.THOUSAND_LBS_SHELL
 const SHOCK = SKILL.SHOCK_SHELL
@@ -65,8 +65,8 @@ const pigAt = (x: number, z: number, id: number): Pig =>
 /** The sounds one event asks the bank for. */
 const heardOf = (event: BattleEvent): string[] => {
   const played: string[] = []
-  const bank: Bank = { ...SILENT, play: (name) => void played.push(name) }
-  createBattleAudio(() => bank).listen(event)
+  const ears = earsThat((ask) => void played.push(ask.sound))
+  createBattleAudio(ears).listen(event)
   return played
 }
 
@@ -289,7 +289,7 @@ test.describe('what is seen and heard', () => {
     // exe: 0x434CDE — Sound::Play(0x2E, 100, 100), 46 P_BOUNCE, after 0x50;
     // then 0x434CE5 → the same tail's E_1000P at 0x434D69.
     expect(heardOf({ kind: 'blasted', at, effect: 0x50, radius: 1, force: 6500 })).toEqual(['P_BOUNCE', 'E_1000P'])
-    expect(BATTLE_SOUNDS.shockBounce).toEqual({ sound: 'P_BOUNCE', volume: 100, pitch: 100 })
-    expect(BATTLE_SOUNDS.shellBlast).toEqual({ sound: 'E_1000P', volume: 100, pitch: 100 })
+    expect(BATTLE_SOUNDS.shockBounce).toEqual({ sound: 'P_BOUNCE', volume: 100, pitch: 100, place: Place.World })
+    expect(BATTLE_SOUNDS.shellBlast).toEqual({ sound: 'E_1000P', volume: 100, pitch: 100, place: Place.World })
   })
 })

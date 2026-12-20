@@ -12,8 +12,63 @@
 import type { ClockTickView } from '../../../lib/game/battle/clockTick'
 import type { PigId } from '../../../lib/game/events'
 import type { LocomotionState } from '../../../lib/game/locomotion'
+import type { Point } from '../../../lib/game/pose'
+
+/** Who hears: the CAMERA, in game space. */
+export interface Listener {
+  at: Point
+  /** The way it looks, radians, `atan2(z, x)` of its look on the map — the
+   * exe's yaw (0x44E8E0). */
+  yaw: number
+}
+
+/** What can make a sound and go on moving. */
+export enum ThingKind {
+  Pig,
+  /** A building or a vehicle, by its record's id. */
+  Mount,
+  Airship,
+  /** A projectile lying or flying, by its own id (lib/game/lobs.ts). */
+  Lob
+}
+
+export interface Thing {
+  kind: ThingKind
+  id: number
+}
+
+/**
+ * The field as SOUND needs it: where the camera is, and where a thing is now.
+ * The scene answers, because both are its to know; sound asks at the moment a
+ * sound starts and again at every battle step for one that rides.
+ */
+export interface SoundWorld {
+  listener(): Listener
+  acting(): PigId
+  /** Where it stands, or null once it is off the field. */
+  where(thing: Thing): Point | null
+}
+
+/** One sound the battle asked for, as it was last placed: what a SPEC reads,
+ * since nothing can hear one (`SceneSound.heard`). */
+export interface HeardSound {
+  sound: string
+  /** The volume asked for, and the one it is played at: ducked, and cut by
+   * the distance. The knobs and the curve come after (audio/mixer.ts). */
+  asked: number
+  volume: number
+  pitch: number
+  /** −100..100. */
+  pan: number
+  /** Which of the twenty-four it took, or null: dropped, none was free. */
+  channel: number | null
+  /** Whether it is placed anew each battle step. */
+  riding: boolean
+}
 
 export interface SceneSound {
+  /** The scene stands: whose ears these are from now on. */
+  attend(world: SoundWorld): void
   /**
    * The pig's own noises, fired off the CHANGES in its locomotion state —
    * landing, splashing, scrabbling at a wall. A poll because it is a diff
@@ -31,21 +86,19 @@ export interface SceneSound {
    */
   clockTick(view: ClockTickView | null): void
   /**
-   * A GAS canister streaming its cloud — the hiss, for as long as one is
-   * live. A poll, because it is a running noise with no single moment to fire
-   * on (audio/battleAudio.ts, `gasHissing`).
+   * The GAS canisters streaming their cloud, by id — each hisses for as long
+   * as it does. A poll, because it is a running noise with no single moment to
+   * fire on (audio/battleAudio.ts, `gasHissing`).
    */
-  gasHissing(streaming: boolean, delta: number): void
+  gasHissing(canisters: readonly number[]): void
   /**
-   * The war going on somewhere ELSE — the distant battle and the birds
-   * (audio/ambience.ts).
-   *
-   * A poll for the plainest reason of all: nothing in the battle causes it,
-   * so there is no event to hang it on. Its clock is the BATTLE's: it is
-   * handed how many steps the engine has run (`snapshot.step`), so whatever
-   * stops the battle stepping — a pause — holds it where it is.
+   * How many steps the engine has run (`snapshot.step`): what makes a noise
+   * by the battle's own clock and no event of it — the war going on somewhere
+   * else (audio/ambience.ts) — and where everything that rides a moving thing
+   * is placed anew (audio/ears.ts). Whatever stops the battle stepping, a
+   * pause, holds both where they are.
    */
-  ambient(engineSteps: number): void
+  stepped(engineSteps: number): void
   /**
    * What a SPEC listens to: the cues played, and the lines the pigs have
    * spoken. A sound is a file being decoded and nothing an assertion can hear,
@@ -53,6 +106,8 @@ export interface SceneSound {
    */
   played(): string[]
   spoken(): string[]
+  /** …and how each cue was placed: its volume, its pan and its channel. */
+  heard(): HeardSound[]
   /**
    * Whether the acting pig is still SAYING its firing line.
    *

@@ -25,12 +25,15 @@ import {
   SURFACE_DEFAULT,
   SURFACE_SOUNDS
 } from '../../src/renderer/src/audio/battle'
+import { FAMILIES } from '../../src/renderer/src/audio/ambience'
 import { DEFAULT_ARM } from '../../src/lib/game/footsteps'
 import { turnSecondsFor } from '../../src/lib/game/turns'
 import { AI_START_SECONDS } from '../../src/lib/game/ai'
 import { parsePog } from '../../src/lib/formats/pog'
 import { boxOf } from '../../src/lib/game/obstacles'
+import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { SKILL } from '../../src/lib/game/skills'
+import type { HeardSound } from '../../src/renderer/src/contracts/sound'
 import {
   beginTurn,
   chooseSkill,
@@ -129,8 +132,12 @@ test('the pig is heard jumping and landing', async ({ app }) => {
   // The bank loads beside the scene, so the first sounds may be silence.
   await expect.poll(async () => (await heard()) !== null).toBe(true)
 
-  // Somewhere flat, so the jump is a jump and not a fall.
-  await warp(page, -4352, 8448, 0)
+  // Somewhere flat, so the jump is a jump and not a fall — and ALONG the flat:
+  // the jump carries the pig on by its facing, and the next tile that way, +z,
+  // is a wall, which a pig that lands on it is thrown off again, slip and
+  // second landing and all (exe: movement/walls.md, 0x46D8A9; 0x46FBD0).
+  await warp(page, -4352, 8448, Math.PI / 2)
+  const surface = await page.evaluate(() => window.pow!.debug!.surface())
 
   // From a BASELINE, not against the whole list: the level opens with a
   // parachute drop that has already made its own noises (002/parachute), and
@@ -144,9 +151,23 @@ test('the pig is heard jumping and landing', async ({ app }) => {
   await expect.poll(() => bankArrived(page)).toBe(true)
   const beforeJump = (await heard()).length
   await tap(page, 'jump')
+  // The war going on behind the hill comes when it comes and is nobody's on the
+  // field (exe: anim/ambience.md; audio/ambience.ts): it is not the pig's.
+  const elsewhere = new Set(FAMILIES.flatMap((family) => family.sounds))
+  // exe: movement/landing.md § A plain landing is another routine — `Pig::Land`
+  // plays I_PICKUP (0x470B0C) and then a footstep on the tile (0x470B19), which
+  // is the ground's own file over the sand layer (anim/audio-events.md § THE
+  // FOOTSTEP ITSELF, 0x475010).
   await expect
-    .poll(async () => (await heard()).slice(beforeJump), { message: 'the jump and the landing' })
-    .toEqual([BATTLE_SOUNDS.jump.sound, BATTLE_SOUNDS.land.sound])
+    .poll(async () => (await heard()).slice(beforeJump).filter((sound) => !elsewhere.has(sound)), {
+      message: 'the jump and the landing'
+    })
+    .toEqual([
+      BATTLE_SOUNDS.jump.sound,
+      BATTLE_SOUNDS.land.sound,
+      SURFACE_SOUNDS[surface] ?? SURFACE_DEFAULT,
+      STEP_UNDERLAY
+    ])
 
   expect(app.errors()).toEqual([])
 })
@@ -291,6 +312,58 @@ test('#457 R1 R2 the computer\'s turn opens on a hum and the MUSIC; the player\'
   expect(app.errors()).toEqual([])
 })
 
+test('#711 a pig hurt to one side of the camera squeals on that side, and quieter from farther off', async ({ app }) => {
+  // exe: anim/audio-events.md § Where the sound is — the volume falls off with
+  // the square of the distance from the camera (0x43ADA5..0x43ADDA), and the pan
+  // is −100 sin(bearing − the camera's yaw) (0x43AE51..0x43AE86). The arithmetic
+  // is unit/soundPlacing.spec.ts's; this is the wiring: that the camera which
+  // hears is the battle's own, and the squeal is where the pig is.
+  const { page } = app
+  await openBattle(page, 'LIBERATE')
+  await expect(page.locator('#battle')).toBeVisible()
+  await beginTurn(page)
+  await expect.poll(() => bankArrived(page)).toBe(true)
+
+  // All in one go, so that no frame moves the camera and nobody starts or
+  // stops speaking between one squeal and the next.
+  const [near, ahead, right, left] = await page.evaluate(() => {
+    const { debug } = window.pow!
+    if (debug === undefined) throw new Error('no battle stands')
+    const acting = debug.hud().pig
+    const other = debug.faces().find((face) => face.name !== acting)
+    if (other === undefined) throw new Error('one pig only')
+    const { eye } = debug.map()
+    // Looking along (cos, sin), the right hand is (sin, −cos) (library/handedness.md).
+    const [cos, sin] = [Math.cos(eye.heading), Math.sin(eye.heading)]
+    const hurt = (forward: number, aside: number): HeardSound => {
+      debug.standPig(other.id, eye.x + cos * forward + sin * aside, eye.z + sin * forward - cos * aside)
+      const before = debug.heard().length
+      debug.wound(other.id, 1)
+      return debug.heard()[before]
+    }
+    return [hurt(300, 0), hurt(8000, 0), hurt(0, 3000), hurt(0, -3000)]
+  })
+  for (const squeal of [near, ahead, right, left]) {
+    // exe: 0x477D87 — argument 7 is the pig: it rides, on channels 4 to 11.
+    expect(squeal).toMatchObject({ asked: BATTLE_SOUNDS.squeal.volume, riding: true })
+    expect([4, 5, 6, 7, 8, 9, 10, 11]).toContain(squeal.channel)
+  }
+  // 8000 off is 76% of the volume on the flat, and a camera over the pig's head
+  // makes it a little farther yet. What it is 76% of is the squeal's own 70, or
+  // 52 with a line up (0x43AB2D): close by, hardly any of it is gone.
+  const asked = near.volume > 52 ? 70 : 52
+  expect(near.volume / asked).toBeGreaterThan(0.85)
+  expect(ahead.volume / asked).toBeGreaterThan(0.65)
+  expect(ahead.volume / asked).toBeLessThanOrEqual(0.76)
+  expect(Math.abs(near.pan)).toBeLessThanOrEqual(2)
+  expect(Math.abs(ahead.pan)).toBeLessThanOrEqual(2)
+  expect(right.pan).toBeGreaterThanOrEqual(98)
+  expect(left.pan).toBeLessThanOrEqual(-98)
+  console.log(`[sound placing] ${JSON.stringify({ near, ahead, right, left })}`)
+
+  expect(app.errors()).toEqual([])
+})
+
 test('the bank SURVIVES a mission restart — the second battle still sounds', async ({ app }) => {
   // Play: "перезапуск миссии ломает звуки." The bank is ONE promise for the
   // whole app (`sharedBank`, audio/bank.ts) and the first battle's dispose
@@ -387,12 +460,15 @@ test('R1 a thrown grenade is heard as the pig: its line, a grunt, its steps — 
   // exe: weapons/fire/throw-sounds.md — the fire arm 0x47B1CA plays nothing; the
   // press says the attack line (0x46949C), clip 19's event 22 grunts P_EXERT at
   // frame 10 (0x473C0A), and its footsteps fall at frames 14, 27, 31 and 34.
+  //
+  // On the proving ground and not on CAMP, whose instructor opens the battle
+  // with sixteen seconds of talk: a pig's line asked for under him is refused
+  // (exe: speech/line-handle.md § When no line starts, 0x43AF85..0x43AF98).
   const { page } = app
-  await openBattle(page)
+  await openBattle(page, PROVING_GROUND)
   await expect(page.locator('#battle')).toBeVisible()
   const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
   const barks = (): Promise<number> => page.evaluate(() => window.pow!.debug!.barks().length)
-  await warp(page, -4352, 8448, 0)
   // The bank first, so the throw's noises are heard.
   await expect.poll(() => bankArrived(page)).toBe(true)
   expect(await page.evaluate(() => window.pow!.give!(19))).toBe(true)
