@@ -53,6 +53,7 @@ import { createChase } from './chase'
 import { projectDamage } from './damageNumbers'
 import { createDecoyArt } from './decoyArt'
 import { createMountArt } from './mountArt'
+import { createAnimalArt } from './animalArt'
 import { createAirshipArt } from './airshipArt'
 import { createDropInArt } from './dropIn'
 import { createEffectArt } from './effects'
@@ -455,6 +456,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   const airshipArt = createAirshipArt(root, (name) => props.spawn(name))
   /** …and the airship the battle sends by itself (three/airshipArt.ts). */
   const ambientArt = createAirshipArt(root, (name) => props.spawn(name))
+  /** …and the birds, bees, butterflies and leaping fish (three/animalArt.ts). */
+  const animalArt = createAnimalArt(root, (name) => props.spawn(name))
   /**
    * …and everything else the engine moves that has an IDENTITY: what is in the
    * air, what is coming down under a canopy, and the spot a blow left behind
@@ -520,6 +523,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     mountArt,
     airshipArt,
     ambientArt,
+    animalArt,
     tween,
     state
   }
@@ -636,6 +640,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       (ship) => drawnAt(core, `ambient:${ship.id}`, ship),
       (ship) => ship.roll
     )
+    // …and the animals, each as its draw shows it now (lib/game/animalFlock.ts).
+    animalArt.draw(state.now.animals, (animal) => drawnAt(core, `animal:${animal.id}`, animal))
     // **AND WHATEVER STANDS BETWEEN THE CAMERA AND THE PIG GOES SEE-THROUGH.**
     // Play: "здание не просвечивает когда свинья внутри." Indoors the camera has
     // nowhere to swing to — every heading is a wall (lib/game/sightline.ts) — so
@@ -724,6 +730,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       mountArt.dispose()
       airshipArt.dispose()
       ambientArt.dispose()
+      animalArt.dispose()
       airDropArt.dispose()
       weapons.dispose()
       squad.dispose()

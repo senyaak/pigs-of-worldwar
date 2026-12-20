@@ -14,6 +14,8 @@ import type * as THREE from 'three'
 import type { Game, Pig } from '../../../lib/game/game'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
+import type { Animal } from '../../../lib/game/animals'
+import type { LeapPoint } from '../../../lib/game/fishLeap'
 import type { AmbientView } from '../../../lib/game/ambientAirships'
 import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
 import type { PigPlate } from '../contracts/overlay'
@@ -64,6 +66,15 @@ export interface DrawnAirship {
   z: number
   radius: number
   along: { x: number; y: number; z: number }
+}
+
+/** An animal as the scene draws it (`DebugParts.animalsDrawn`). */
+export interface DrawnAnimal {
+  name: string
+  x: number
+  y: number
+  z: number
+  radius: number
 }
 
 /** The ambient airship as the scene draws it (`DebugParts.ambientDrawn`): a
@@ -367,6 +378,15 @@ export interface DebugParts {
   paintAmbient: (live: boolean) => void
   /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
   ambient: () => AmbientView | null
+  /** The animals as drawn (three/animalArt.ts): the model and the centre and
+   * radius of its bounds, game space. */
+  animalsDrawn: () => DrawnAnimal[]
+  /** Take them off the picture, or put them back. */
+  paintAnimals: (live: boolean) => void
+  /** …and as the engine has them, every one, drawn or not (lib/game/animalFlock.ts). */
+  animals: () => Animal[]
+  /** …and the fish's leap points (lib/game/fishLeap.ts). */
+  leapPoints: () => LeapPoint[]
   /** Mines that have been trodden on and are counting down. Nothing is DRAWN for
    * a buried one unless somebody can SEE it, so this is the only way a spec can
    * find one at all (lib/game/mines.ts). */
@@ -776,6 +796,11 @@ export function exposeBattleDebug(parts: DebugParts): void {
       ambientDrawn: () => parts.ambientDrawn(),
       paintAmbient: (live: boolean) => parts.paintAmbient(live),
       ambient: () => parts.ambient(),
+      /** The animals, read off what the scene draws, and the engine's. */
+      animalsDrawn: () => parts.animalsDrawn(),
+      paintAnimals: (live: boolean) => parts.paintAnimals(live),
+      animals: () => parts.animals(),
+      leapPoints: () => parts.leapPoints(),
       /** Every mine counting down under somebody's feet (lib/game/mines.ts). */
       mines: () => parts.mines(),
       /** …and how many mine MODELS are on the scene, which a buried one is not. */
