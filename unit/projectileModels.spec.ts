@@ -1,5 +1,6 @@
 // PHASE 002 (domain) — what the ROLLER, the gas grenades, the two hand-fired
-// rockets and the two airbursts fly as. Pure.
+// rockets, the two airbursts, the BIG_GUN's six shells and the tank's three
+// fly as. Pure.
 //
 // exe: objects/name-table.md — a projectile's id (skill record +0x10 at
 // 0x4D7900 + 0x50·(skill − 19)) indexes the object name table at 0x4D9680, and
@@ -12,6 +13,7 @@ import { test, expect } from '@playwright/test'
 import { PROJECTILE_MODEL, SPAWNED_MODELS, projectileModel } from '../src/lib/game/ammo'
 import { BOMBLET, SUB_SHELL, lobOf } from '../src/lib/game/grenade'
 import { projectileOf } from '../src/lib/game/projectile'
+import { turnsToFlight } from '../src/lib/game/projectilePose'
 import { weaponModelName } from '../src/lib/game/weapons'
 
 const ROLLER = 22
@@ -96,4 +98,62 @@ test('the projectile models already wired are unchanged by the airbursts', { tag
   expect(projectileModel(33)).toBe('WE_BALL')
   expect(projectileModel(BOMBLET)).toBe('WE_SU_GR')
   expect(projectileModel(SUB_SHELL)).toBe('WESUBB')
+})
+
+/** The BIG_GUN's six shells, by skill, with their projectile ids. */
+const BIG_GUN_SHELLS: readonly [number, number][] = [
+  [39, 394],
+  [40, 395],
+  [41, 392],
+  [42, 393],
+  [43, 397],
+  [44, 396]
+]
+
+test('R1: the BIG_GUN\'s six shells fly as WE_REMO, rows 392..397, turned to their flight', { tag: '@nodata' }, () => {
+  // exe: weapons/artillery.md — the shells' records +0x10 (0x4D7310 + 80·skill,
+  // re-read at 0x4D7F40..0x4D80D0): 39 is 394, 40 395, 41 392, 42 393, 43 397,
+  // 44 396; objects/name-table.md — rows 392..397 of 0x4D9680 all point at the
+  // one string `WE_REMO` (0x4D9F84).
+  for (const [skill, id] of BIG_GUN_SHELLS) {
+    expect(lobOf(skill)?.id, `skill ${skill}`).toBe(id)
+    expect(projectileModel(skill), `skill ${skill}`).toBe('WE_REMO')
+    // exe: weapons/artillery.md, the shells' table — +0x26 = 1 on every shell
+    // (row 0x4C2030 + 40·kind, read at 0x4361F2), so each is turned to its
+    // movement every frame it moves (weapons/fire/projectile-pose.md).
+    const row = lobOf(skill)
+    expect(row === null ? null : turnsToFlight(row.kind), `skill ${skill}`).toBe(true)
+    // …and nothing is in a HAND for any of them: the gun holds them
+    // (weapons/artillery.md § The gun owns the shells), so without the entry
+    // there was nothing to draw at all.
+    expect(weaponModelName(skill), `skill ${skill}`).toBeNull()
+  }
+  // It comes off the map, like every projectile's (weapons/laid-mine-draw.md,
+  // 0x45E3D3 → 0x4A6D00); no POG record places one. `WE_REMO` is in all 61
+  // `Maps/*.MAD` and not in `Chars/WEAPONS.MAD` (measured,
+  // e2e/002/shell-model.spec.ts).
+  expect(SPAWNED_MODELS).toContain('WE_REMO')
+})
+
+test('R2: the tank\'s 47, 48 and 49 fly as the models of rows 436, 437 and 439', { tag: '@nodata' }, () => {
+  // exe: weapons/emplaced.md, the rows table — 47 TANK AIRBURST is id 436
+  // (kind 48), 48 TANK BAZOOKA id 437 (kind 49), 49 TANK MORTAR id 439
+  // (kind 51); record +0x10 at 0x4D81C0, 0x4D8210 and 0x4D8260.
+  expect([47, 48, 49].map((skill) => lobOf(skill)?.id)).toEqual([436, 437, 439])
+  // exe: objects/name-table.md — row 436 of 0x4D9680 is `WE_SUPAB` (0x4D9F9C),
+  // rows 437 and 439 are `WE_BAZZ` (0x4D9F7C).
+  expect(projectileModel(47)).toBe('WE_SUPAB')
+  expect(projectileModel(48)).toBe('WE_BAZZ')
+  expect(projectileModel(49)).toBe('WE_BAZZ')
+  for (const skill of [47, 48, 49]) {
+    // exe: weapons/fire/projectile-pose.md — +0x26 is 1 on the tank's rounds,
+    // so each turns to its flight.
+    const row = lobOf(skill)
+    expect(row === null ? null : turnsToFlight(row.kind), `skill ${skill}`).toBe(true)
+    // The tank holds them (docs/facts/vehicles/magazine-and-eject.md); no hand.
+    expect(weaponModelName(skill), `skill ${skill}`).toBeNull()
+  }
+  // Both names are the map's, already loaded for the airbursts and the bazooka.
+  expect(SPAWNED_MODELS).toContain('WE_SUPAB')
+  expect(SPAWNED_MODELS).toContain('WE_BAZZ')
 })

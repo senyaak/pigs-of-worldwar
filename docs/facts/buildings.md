@@ -47,8 +47,8 @@ whole, for 40 `weapons/cluster.md` § 40 ARTILLERY CLUSTER, and for 42
   MINE SHELL, 41 GAS SHELL, 42 FIRE RAIN SHELL, 43 1000 LBS SHELL and 44 SHOCK
   SHELL (the constructor's arm, 0x43F4B1). No class kit carries them and no
   shipped crate hands one over; the gun is the only source. All six are
-  built; none is drawn in flight yet
-  ([b16-read-not-built.md](../todo/b16-read-not-built.md)).
+  built, each drawn in flight as `WE_REMO`
+  ([weapons/projectile-models.md](weapons/projectile-models.md)).
 - `[exe]` **The shells are the gun's**, like a pillbox's rounds: its cells come
   first on the menu of the pig inside, then the pig's own 57..59, then SKIP
   TURN (0x468CA0), and a shot takes one off the gun's cell (0x469857), so the
