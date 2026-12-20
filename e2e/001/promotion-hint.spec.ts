@@ -7,11 +7,11 @@
 // A launch of its own: the hint is given once a launch, and it stops the
 // ambient particles other specs of the phase look at.
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import { expect, test } from '../app'
 import { PHASE_ENV, TMP, launchApp } from '../launch'
 import { tap } from '../controller'
 import { openBattle } from '../load'
@@ -24,6 +24,12 @@ const SAVES = path.join(TMP, 'promotion-hint-saves')
 const LINE = 'Speech/Sku1/Sarge/SGEN2201.wav'
 /** Place 8 of the squad's list: where it opens (ui/playerScreen.ts). */
 const START_MISSION = 8
+
+test.beforeAll(() => {
+  if (!existsSync(PHASE_ENV)) {
+    throw new Error('phase 001 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
+  }
+})
 
 interface HintHooks {
   sarge: { saying(): boolean; spoken(): string[]; stop(): void }
