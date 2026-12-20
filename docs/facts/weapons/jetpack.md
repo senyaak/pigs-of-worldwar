@@ -131,9 +131,13 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   it**, lifted clear and landing dry over water, as the drop-in's does
   ([../turns.md](../turns.md); `parachute/object-landing.md` § Landed,
   0x4718B1). `unit/jetpack.spec.ts` (#660).
-- `[gap]` **Which objects it lands on is not told apart** — a side or a
-  moving body losing the canopy, a pig landed on, the crates — behind the gate
-  0x479AD0: senyaak/pigs-of-worldwar#659.
+- `[exe]` **On a side, a moving body or a pig it is another landing**, told
+  apart as the drop-in's is ([../turns.md](../turns.md);
+  `parachute/object-landing.md`, the gate 0x479AD0), and the turn goes on after
+  each. Off a pig the pilot is thrown with the pack back on its back, a round
+  left or not (0x477652); with the canopy lost, the pack is back only with 50
+  drawn and a round left (0x471BA4..0x471BBE); stood on an object, the back
+  stays bare (0x4717D0). `unit/keptTurn.spec.ts`.
 - `[exe]` **The doused pack sinks 32 a frame for 25 frames** (16 in this
   world, `fromExeY`) and is gone with no burst, no hit camera and no ground
   mark (0x435FA8..0x435FF0, 0x4357F9, 0x435975). The turn's wait holds for it

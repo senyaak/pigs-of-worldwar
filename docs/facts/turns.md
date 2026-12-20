@@ -218,8 +218,8 @@
   action that key is in the remake's bindings is
   senyaak/pigs-of-worldwar#697's.
 
-- `[exe]` **A canopy that comes down on an object stands on it.** On the
-  top of a deck, a roof or a prop the landing is 0x4717D0's, but the pig is
+- `[exe]` **A canopy that comes down on the still top of an object stands on
+  it.** On the top of a deck, a roof or a prop the landing is 0x4717D0's, but the pig is
   not put at the ground's height under the object: it is lifted clear of
   whatever its body touches, 32 at a time and at most 128 (16 and 64 in this
   world, `fromExeY`), and stays at the first height that touches nothing
@@ -228,8 +228,7 @@
   the landing is still the dry one: the water's 0x471BE0 is the landscape
   callback's pick alone (0x477186, `parachute/notes.md` § Landing). So
   ZULUS's pig on marker 45 comes down on its bridge deck
-  (`movement/born-off-height.md`). The object met is the one a falling body
-  lands on (`Obstruction.roof`). The same holds for 50 JETPACK's let-go canopy
+  (`movement/born-off-height.md`). The same holds for 50 JETPACK's let-go canopy
   ([weapons/jetpack.md](weapons/jetpack.md)). `descendPig` in
   lib/game/canopyLanding.ts, `liftClear` in lib/game/liftClear.ts;
   `unit/canopyLanding.spec.ts`, `e2e/002/canopy-on-deck.spec.ts`.
@@ -239,9 +238,41 @@
   arrival), and the engine adds them to the landscape's height. A marker on a
   deck higher than the lift, MEDIX's 26, starts its pig under the deck, and it
   comes down on the ground beneath. #1248.
-- `[gap]` **Which objects a canopy lands on is not told apart**: a side or a
-  moving body losing the canopy, a pig landed on and the crates passed through
-  are senyaak/pigs-of-worldwar#659 (`parachute/object-landing.md`).
+- `[exe]` **What else a canopy touches is another landing.** The pig's box, 80
+  each way and 320 tall (0x466F19), against every body it overlaps: the gate
+  0x479AD0 passes a body that is not moving (0x479AD4..0x479B01) and is met on
+  a face that looks up by 0.65 or more (0x479B04..0x479B1D, the float at
+  0x4BD344). All of it in `parachute/object-landing.md`; `touchOf` in
+  lib/game/canopyContact.ts, the bodies in lib/game/canopyBodies.ts, what
+  follows in lib/game/canopyLanding.ts; `unit/canopyTouch.spec.ts`,
+  `unit/canopyDropPhase.spec.ts`:
+  - **a side, or anything moving**, a pig included: the canopy is lost and the
+    pig falls on as a thrown one, at the speed it had (0x471A10, 0x470C70;
+    0x47788A..0x477893);
+  - **a pig standing still**: landed on, and left at once — thrown up at 45°
+    and 64 a frame on a random bearing (0x477695). The pig under loses one
+    point, dealt by the ACTING pig, whoever came down (0x4776AC,
+    0x467C17..0x467C38); one dead or gone loses nothing (0x467AC9..0x467AE4);
+  - **a drum**: landed on (0x477608..0x477611), and its side is passed;
+  - **CRATE1 and CRATE4**: taken in passing, the canopy as it was (0x4776B4),
+    unless all fifteen slots are full: then landed on (0x4775EF..0x477606), and
+    its side passed with nothing taken. A crate under a canopy of its own is
+    handed over with no look at the slots, and is gone (0x466690);
+  - **CRATE2 and the promotion point**: never landed on, taken in passing.
+
+  The first turn waits for a pig thrown off another to lie still, as modes 1
+  and 4 wait for the world (0x490C50, 0x491198): `dropHolds`,
+  lib/game/battle/waits.ts. EYRIE's markers 33 and 34, 112 and more off the
+  walls, come down on the ground (`e2e/002/canopy-on-deck.spec.ts`).
+- `[gap]` **The shove of a sail, a swill arm, a piston or a water wheel is not
+  built**: one touched on its SIDE also throws the pig off at 64 and 45°, from
+  the point of contact (WIN_SH, WIN_SV, WIND2H, WIND2V, SWILLARM, SW2ARM, PIST
+  and WATWHE, 0x47844E..0x478553).
+- `[gap]` **A pig stood on a crate it could not take has no crate under it
+  afterwards**: the collision world holds no pickups, so its first step is
+  taken from the ground's height.
+- `[gap]` **Which of two bodies touched in one frame counts is not read.** The
+  engine takes the one that is a landing.
 
 - `[gap]` **What else the walker does for an arrival is not built**: it puts
   the camera on the arriving pig (0x4973FE, camera mode 3 at 0x49740C) and
