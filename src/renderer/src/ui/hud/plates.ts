@@ -1,17 +1,22 @@
 // THE PLATES over the pigs: name and health beside a beating heart, in the
-// team's colour, outlined, unstacked, and shown only when the pig stands still
-// or somebody is hurt.
+// team's colour, with an arrow back to the pig for one that stands beside it.
+// When they are up is lib/game/platesUp.ts and where each stands is
+// lib/game/plateSpread.ts; this paints them.
 
 import { FRAME_SECONDS } from '../../../../lib/game/ballistics'
 import { healthLine } from '../healthLine'
 import { BATTLE_STRETCH, loadFont } from '../font'
 import type { Font } from '../font'
-import { stackPlates } from '../plateStack'
+import { tinted } from '../sprites'
 import type { Sprite } from '../sprites'
-import type { DashFrame, HudCore } from './frame'
-import { LAYOUT, PLATE_FONT } from './layout'
+import type { DashFrame, HudCore, TeamPaint } from './frame'
+import { AUTHORED_HEIGHT, LAYOUT, PLATE_FONT } from './layout'
 import type { DashState } from './dash'
 import { HeartTint, heartTintOf } from '../../../../lib/game/heartTint'
+import { PLATE_WIDTH, POINTER_HEIGHT, POINTER_WIDTH, placePlates } from '../../../../lib/game/plateSpread'
+import type { PlacedPlate } from '../../../../lib/game/plateSpread'
+import { FULLY_IN } from '../../../../lib/game/platesUp'
+import type { PigPlate } from '../../contracts/overlay'
 
 /** The bake a plate's heart is drawn in — the plain one until the tinted ones
  * are ready. */
@@ -55,91 +60,43 @@ const aroundBy = (radius: number): readonly (readonly [number, number])[] => {
 const PULSE_STEP = (100 / 4096) * Math.PI * 2
 const PULSE_DEPTH = 0.12
 
-export const teamFontFor = (
-  core: HudCore,
-  colour: readonly [number, number, number]
-): Font | null => {
-  const { teamFonts, teamLoads, dash } = core
+/** The letters and the arrow in a team's colour, null until they are painted. */
+const paintFor = (core: HudCore, colour: readonly [number, number, number]): TeamPaint | null => {
+  const { teamPaint, teamLoads, dash } = core
   const key = colour.join(',')
-  const had = teamFonts.get(key)
+  const had = teamPaint.get(key)
   if (had) return had
-  if (!teamLoads.has(key)) {
+  if (!teamLoads.has(key) && dash.white) {
     teamLoads.add(key)
     // No metrics: the battle's letters carry no tracking — the exe's
     // frontend flag is CLEAR in a mission (ui/font.ts, Metrics).
-    void loadFont(PLATE_FONT, {
-      colour: [colour[0], colour[1], colour[2]],
-      stretch: BATTLE_STRETCH
-    }).then((painted) => {
-      teamFonts.set(key, painted)
+    void Promise.all([
+      loadFont(PLATE_FONT, { colour: [colour[0], colour[1], colour[2]], stretch: BATTLE_STRETCH }),
+      tinted(dash.white.pointer, [colour[0], colour[1], colour[2]])
+    ]).then(([font, pointer]) => {
+      teamPaint.set(key, { font, pointer })
     })
   }
-  return dash.plateFont
+  return null
 }
 
-// THE PLATES ARE A FUNCTION because they can REFUSE to draw, and what
-// follows them must not be refused with them. This used to be a bare
-// `return` in the middle of `draw`, and the pause menu was added after
-// it: ESCAPE froze the game, the menu answered its keys and made its
-// noises, and nothing was ever painted, because a pig that had not been
-// standing still long enough took the whole rest of the frame with it.
-// Play saw exactly that.
 export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: Sprite): void => {
-  const { canvas, wasHealth, dash } = core
-  const { context, scale, delta, state } = frame
+  const { dash } = core
+  const { context, scale, delta, state, viewWidth } = frame
   const { plate: PLATE } = LAYOUT
-  // A pig's name, and its health beside a heart under it — once it has
-  // stood still long enough. Drawn in the widget's own units, with the
-  // scene's screen positions brought back into them. The letters are
-  // PLATE_FONT at PLATE.scale, painted the pig's TEAM colour; the heart
-  // keeps its own pink — green while poisoned, blue while frozen
-  // (lib/game/heartTint.ts).
-  //
-  // …or the moment anybody's number goes DOWN, standing still or not: the
-  // water hurts silently and invisibly, and without this nothing on screen
-  // says so (`PLATE.hurt`).
-  dash.hurtFor = Math.max(0, dash.hurtFor - delta)
-  for (const plate of state.pigs) {
-    const before = wasHealth.get(plate.name)
-    if (before !== undefined && plate.health < before) dash.hurtFor = PLATE.hurt
-    wasHealth.set(plate.name, plate.health)
-  }
   // The beat runs while the plates are hidden too — a heart that
   // restarts from zero every time the plate comes back would visibly
   // hiccup — and it counts the exe's frames the way the portrait's
   // swell does (25 a second, ui/playerScreen.ts).
   dash.heartBeat += (delta / FRAME_SECONDS) * PULSE_STEP
-  if (state.still < PLATE.delay && dash.hurtFor <= 0) {
-    dash.shownFor = 0
-    return
-  }
-  dash.shownFor += delta
-  const factor = PLATE.scale
-  const line = base.height * factor
-  const gap = base.measure(' ') * factor
-  context.save()
-  context.scale(scale, scale)
-  // The FADE-IN: the whole plate rides one alpha from the moment the
-  // gate opened. Play, with the original beside it: "имена вейдятся
-  // не просто показываются".
-  context.globalAlpha = PLATE.fade > 0 ? Math.min(1, dash.shownFor / PLATE.fade) : 1
+  const line = base.height
+  const gap = base.measure(' ')
   const heartSize = {
     width: heart.width * PLATE.heart.scale,
     height: heart.height * PLATE.heart.scale
   }
-  /** One run of glyphs at the plate's own factor, at a screen position —
-   * the glyphs stay the atlas's pixels, only resized, which is what keeps
-   * them the original's shapes rather than a resample. */
-  const run = (font: Font, text: string, x: number, y: number): void => {
-    context.save()
-    context.translate(x, y)
-    context.scale(factor, factor)
-    font.draw(context, text, 0, 0)
-    context.restore()
-  }
   /**
-   * …and a line of the plate: the BLACK OUTLINE first, then the letters
-   * over it.
+   * A line of the plate: the BLACK OUTLINE first, then the letters over it.
    *
    * **Every offset within the radius, not a ring of eight.** A ring alone
    * is right at one pixel and wrong at any more: the eight points become
@@ -147,74 +104,28 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
    * play asked for a thicker outline rather than a spikier one
    * ("обводка имён слишком тонкая - надо больше"). At two that is
    * twenty-four passes a line, which is why it is built once and kept.
-   *
-   * The offsets are applied OUTSIDE the plate's own scale (see
-   * `LAYOUT.plate.outline`), so the outline is the same weight in screen
-   * pixels whatever `scale` is doing to the glyphs.
    */
   const letters = (font: Font, text: string, x: number, y: number): void => {
     const off = PLATE.outline
     if (off > 0 && dash.plateOutline) {
-      for (const [dx, dy] of aroundBy(off)) run(dash.plateOutline, text, x + dx, y + dy)
+      for (const [dx, dy] of aroundBy(off)) dash.plateOutline.draw(context, text, x + dx, y + dy)
     }
-    run(font, text, x, y)
+    font.draw(context, text, x, y)
   }
-  // Lay every block out FIRST, then unstack: two pigs shoulder to
-  // shoulder put their plates on top of each other, and neither the exe
-  // nor its notes say what the original does about it
-  // (scanner/notes.md), so the remake's own answer is the plain one —
-  // the later block climbs above the one it landed on.
-  interface Block {
-    x: number
-    top: number
-    left: number
-    width: number
-    height: number
-    font: Font
-    name: string
-    nameWidth: number
-    health: string
-    healthWidth: number
-    /** Null for a pig at nought: its line is words, with no heart. */
-    tint: HeartTint | null
-  }
-  const blocks: Block[] = []
-  for (const plate of state.pigs) {
-    const at = { x: plate.x / scale, y: plate.y / scale }
-    if (at.y > canvas.height / scale) continue
-    const { words: health, heart: beats } = healthLine(plate.health, state.strings)
-    const nameWidth = base.measure(plate.name) * factor
-    const healthWidth = (beats ? heartSize.width + gap : 0) + base.measure(health) * factor
-    const width = Math.max(nameWidth, healthWidth)
-    const height = line * 2 + PLATE.gap
-    blocks.push({
-      x: at.x,
-      // Two lines are drawn UPWARD from the anchor, so a pig near the top
-      // of the view puts them off it. Slide the block down to the edge
-      // rather than dropping it: a name that vanishes reads as a bug, and
-      // did.
-      top: Math.max(0, at.y - height),
-      left: at.x - width / 2,
-      width,
-      height,
-      font: teamFontFor(core, plate.colour) ?? base,
-      name: plate.name,
-      nameWidth,
-      health,
-      healthWidth,
-      tint: beats ? heartTintOf(plate.frozen, plate.poisoned) : null
-    })
-  }
-  // Stacked so none sits on another — a bounded pass of its own
-  // (ui/plateStack.ts), because this is a loop on a draw path.
-  const placed = stackPlates(blocks, PLATE.gap)
-  for (const block of placed) {
-    letters(block.font, block.name, Math.round(block.x - block.nameWidth / 2), Math.round(block.top))
-    const healthLeft = Math.round(block.x - block.healthWidth / 2)
-    const healthTop = Math.round(block.top + line + PLATE.gap)
-    if (block.tint === null) {
-      letters(block.font, block.health, healthLeft, healthTop)
-      continue
+
+  /** The two lines, centred across the plate's box, the second a letter's
+   * height under the first (0x45A700, 0x45A800, 0x45A878). */
+  const words = (pig: PigPlate, at: PlacedPlate, font: Font): void => {
+    const middle = at.x + PLATE_WIDTH / 2
+    letters(font, pig.name, Math.round(middle - base.measure(pig.name) / 2), Math.round(at.y))
+    const health = healthLine(pig.health, state.strings)
+    if (health === null) return
+    const wide = (health.heart ? heartSize.width + gap : 0) + base.measure(health.words)
+    const left = Math.round(middle - wide / 2)
+    const top = Math.round(at.y + line)
+    if (!health.heart) {
+      letters(font, health.words, left, top)
+      return
     }
     // The BEAT: a swell about the heart's own centre. The line is laid
     // out on the resting size, so the letters beside it hold still.
@@ -222,15 +133,42 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
     const beatWidth = heartSize.width * swell
     const beatHeight = heartSize.height * swell
     context.drawImage(
-      // The poisoned pig's heart is the GREEN bake and the frozen one's the
-      // BLUE — same art, same beat, only the tint says the gas has it.
-      heartFor(dash, block.tint, heart).image,
-      healthLeft + (heartSize.width - beatWidth) / 2,
-      healthTop + Math.round((line - heartSize.height) / 2) + (heartSize.height - beatHeight) / 2,
+      heartFor(dash, heartTintOf(pig.frozen, pig.poisoned), heart).image,
+      left + (heartSize.width - beatWidth) / 2,
+      top + Math.round((line - heartSize.height) / 2) + (heartSize.height - beatHeight) / 2,
       beatWidth,
       beatHeight
     )
-    letters(block.font, block.health, healthLeft + heartSize.width + gap, healthTop)
+    letters(font, health.words, left + heartSize.width + gap, top)
   }
+
+  /** The arrow back to the pig, turned so that its head is toward it. */
+  const pointer = ({ x, y, mirrored, flipped }: NonNullable<PlacedPlate['pointer']>, art: Sprite): void => {
+    context.save()
+    context.translate(x + (mirrored ? POINTER_WIDTH : 0), y + (flipped ? POINTER_HEIGHT : 0))
+    context.scale(mirrored ? -1 : 1, flipped ? -1 : 1)
+    context.drawImage(art.image, 0, 0, POINTER_WIDTH, POINTER_HEIGHT)
+    context.restore()
+  }
+
+  const screen = { width: viewWidth, height: AUTHORED_HEIGHT }
+  const plated = state.pigs.map((pig) => ({ x: pig.x / scale, y: pig.y / scale, depth: pig.depth }))
+  const { level, spread } = state.plates
+  const stand = (at: PlacedPlate, pig: PigPlate, full: boolean): void => {
+    const paint = paintFor(core, pig.colour)
+    context.globalAlpha = full ? 1 : level / FULLY_IN
+    words(pig, at, paint?.font ?? base)
+    if (!full && at.pointer !== null && level === FULLY_IN && paint) pointer(at.pointer, paint.pointer)
+  }
+  context.save()
+  context.scale(scale, scale)
+  // A SWIMMER's own plate, at full strength whatever the rest are and over the
+  // pig, with no other there to move it off (0x440D50)…
+  for (const [index, pig] of state.pigs.entries()) {
+    if (!pig.swimming) continue
+    for (const at of placePlates([plated[index]], screen, false)) stand(at, pig, true)
+  }
+  // …and everybody's, the swimmers' again among them, at the fade.
+  if (level > 0) for (const at of placePlates(plated, screen, spread)) stand(at, state.pigs[at.pig], false)
   context.restore()
 }

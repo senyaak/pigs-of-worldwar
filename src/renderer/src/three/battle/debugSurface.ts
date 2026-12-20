@@ -17,6 +17,7 @@ import { HEAD } from '../heldWeapon'
 import type { SceneCore } from './core'
 import { warp } from './jumps'
 import { blips, eye } from './mapReadout'
+import { plates, platesFade } from './plates'
 
 /** How far over the ground the debug surface sows a fire-rain droplet, game
  * units: under a pig's height, so it lands at once. */
@@ -156,11 +157,7 @@ export const exposeDebug = (core: SceneCore): void => {
       const held = engine.madness.release(everyone)
       if (held !== null) battle.announce({ kind: 'madLoose', pig: held.id })
     },
-    plates: (width, height) =>
-      squad.plates(host.camera, width, height, 0, game.players.indexOf(game.currentPlayer), (pig) => ({
-        poisoned: engine.poison.poisoned(pig),
-        frozen: engine.freeze.frozen(pig)
-      })),
+    plates: (width, height) => plates(core, width, height),
     hotseat: (on) => {
       link.hotseat = on ?? !link.hotseat
       console.info(
@@ -180,7 +177,7 @@ export const exposeDebug = (core: SceneCore): void => {
     weather: () => weather?.state() ?? null,
     sounds: () => sounds.played(),
     barks: () => sounds.spoken(),
-    still: () => battle.view().still,
+    platesUp: () => platesFade(core).level,
     missing: () => battle.view().missing,
     strings: () => assets.strings,
     swinging: () => swings.running(),

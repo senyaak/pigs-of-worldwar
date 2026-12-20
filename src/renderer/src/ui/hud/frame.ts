@@ -10,15 +10,21 @@ import type { SkillMenu } from '../skillMenu'
 import type { Sprite, SpriteSet } from '../sprites'
 import type { DashState } from './dash'
 
+export interface TeamPaint {
+  font: Font
+  pointer: Sprite
+}
+
 export interface HudCore {
   canvas: HTMLCanvasElement
   bar: BriefingBar
   battleMap: BattleMap
   skills: SkillMenu
   pauseMenu: PauseMenu
-  teamFonts: Map<string, Font>
+  /** The plates' letters and arrow painted each TEAM colour seen, made the
+   * frame a plate first arrives in it (contracts/overlay.ts). */
+  teamPaint: Map<string, TeamPaint>
   teamLoads: Set<string>
-  wasHealth: Map<string, number>
   dash: DashState
 }
 

@@ -31,7 +31,7 @@ const PISTOL = 6
 /** The pistol's round, the null point (exe: 0x432243). */
 const PISTOL_KIND = 12
 /** The model's hip over its soles, what `originY` takes off: a drawn pig's. */
-const BODY = { footOffset: 100, crownRise: 200 }
+const BODY = { footOffset: 100 }
 
 const pigAt = (x: number, z: number, y = 0, id = 1): Pig =>
   ({

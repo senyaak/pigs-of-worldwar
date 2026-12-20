@@ -273,18 +273,6 @@ test('R2: each contact of the flight steps the pair the next one uses', { tag: '
   expect(bounced(free).up).toBeCloseTo((0x8cd / FIXED) * TILE_MATERIALS[0].restitution * 100 + kick, 0)
 })
 
-test('R2: a flight meeting an object\'s side is one contact, and steps the pair once', { tag: '@nodata' }, () => {
-  // exe: movement/pig-contact.md, 0x477718..0x47777A — `Pig::OnHit`'s FLYING arm
-  // steps it at every object contact; the remake's meeting is one contact
-  // (the bounce off the side itself is #771).
-  const wall: Obstruction = { ...NO_OBSTACLES, blocks: () => true }
-  const state = createLocomotion(FREE_GROUND, 0, 0, 0)
-  state.y = -1000
-  state.airborne = { vx: fromExeSpeed(100), vy: 0, vz: 0, bouncing: false, pushIn: null, hurled: true }
-  for (let frame = 0; frame < 3; frame++) updateLocomotion(state, FREE_GROUND, { walk: 0, turn: 0, jump: false }, 1 / 600, wall)
-  expect(fixed(state.bounciness)).toEqual([0x55e, 0x8cd])
-})
-
 // ——— R5: two bodies, and the friction cap's sign ———
 
 test('R5: between two pigs the friction cap never acts, and the full mu J is taken', { tag: '@nodata' }, () => {

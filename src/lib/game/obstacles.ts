@@ -21,12 +21,13 @@ import { SHAPE_BOX } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import { colliderSpan } from './hullCollider'
 import type { Velocity } from './ballistics'
+import { contactNormal } from './boxContact'
 import { isBodiless } from './bodiless'
 import { buildingKind } from './buildings'
 import type { HullTilt } from './hullFrame'
 import { mountCentre } from './mountCentre'
 import { contains, overlap, turnedBox } from './orientedBox'
-import type { Oriented } from './orientedBox'
+import type { Oriented, Vec } from './orientedBox'
 import { PIG_HALF, pigBoxOn } from './pigBox'
 import { isTilted, isWalkway } from './ramps'
 import { recordTurn } from './recordTurn'
@@ -206,11 +207,20 @@ export interface Obstruction {
    * (lib/game/pigContact.ts), off the face's own normal.
    */
   roof(x: number, z: number, footY: number): Roof | null
+  /**
+   * Every box that stops a body in the AIR with its feet at `feet`, one per
+   * box — the ones `blocks` answers for with no reach — and the face each is
+   * met on (lib/game/flightContact.ts). `from` is where the feet came from,
+   * which only a ramp asks (`rampNormal`).
+   */
+  touches(feet: Vec, from: Vec): Roof[]
 }
 
-/** What a falling body lands on (`Obstruction.roof`). */
+/** The face of an object a body in the air meets: what a falling one lands on
+ * (`Obstruction.roof`), or whatever a flight has run into
+ * (`Obstruction.touches`). */
 export interface Roof {
-  /** The face's height over the spot, game Y-down. */
+  /** The object's upper face's height over the spot, game Y-down. */
   top: number
   /** The face's normal, out of it: up is −y. */
   normal: Velocity
@@ -225,7 +235,8 @@ export const NO_OBSTACLES: Obstruction = {
   blocks: () => false,
   solid: () => false,
   stopper: () => null,
-  roof: () => null
+  roof: () => null,
+  touches: () => []
 }
 
 /** The obstacle a POG record makes, or null when it is not solid: a vehicle's
@@ -416,6 +427,23 @@ export function faceNormal(obstacle: Obstacle): Velocity {
   const rise = (obstacle.top - obstacle.bottom) / (2 * obstacle.halfX)
   const size = Math.hypot(rise, 1)
   return { x: (rise * Math.cos(obstacle.turn)) / size, y: -1 / size, z: (-rise * Math.sin(obstacle.turn)) / size }
+}
+
+/**
+ * Which face of a RAMP a body in the air is met on, its feet now at `feet` and
+ * come from `from`: the slope itself when they came down or across onto it from
+ * over it, and otherwise the side of its footprint nearest them. The exe's
+ * turned plank is met by its own box; this slope is the remake's stand-in for
+ * it, held under the feet alone (`bodyIn`), so its faces are asked there too.
+ */
+function rampNormal(ramp: Obstacle, feet: Vec, from: Vec): Velocity {
+  if (penetrates(ramp, from.x, from.z, 0) && from.y <= topAt(ramp, from.x, from.z) + STANDING_ON) return faceNormal(ramp)
+  const at = local(ramp, feet.x, feet.z)
+  const along = ramp.halfX - Math.abs(at.x) < ramp.halfZ - Math.abs(at.z)
+  const out = along ? { x: Math.sign(at.x), z: 0 } : { x: 0, z: Math.sign(at.z) }
+  const cos = Math.cos(ramp.turn)
+  const sin = Math.sin(ramp.turn)
+  return { x: out.x * cos + out.z * sin, y: 0, z: -out.x * sin + out.z * cos }
 }
 
 /**
@@ -695,18 +723,27 @@ export class ObstacleField implements Obstruction {
 
   blocks(x: number, z: number, footY: number, reach: number): boolean {
     const here = this.near(x, z)
-    for (const obstacle of here) {
-      if (obstacle.tilt !== undefined) {
-        if (bodyBlocks(obstacle, obstacle.tilt, x, z, footY, reach)) return true
-        continue
-      }
-      if (topAt(obstacle, x, z) >= footY - reach) continue // a step, not a wall
-      if (obstacle.bottom <= footY - PIG_HEIGHT) continue // the pig walks under
-      if (!bodyIn(obstacle, x, z, footY)) continue
-      if (rampLeadsTo(here, obstacle, x, z)) continue
-      return true
-    }
-    return false
+    return here.some((obstacle) => this.inTheWay(here, obstacle, x, z, footY, reach))
+  }
+
+  /** Whether this one box, of those `here`, is in the way (`blocks`). */
+  private inTheWay(here: Obstacle[], obstacle: Obstacle, x: number, z: number, footY: number, reach: number): boolean {
+    if (obstacle.tilt !== undefined) return bodyBlocks(obstacle, obstacle.tilt, x, z, footY, reach)
+    if (topAt(obstacle, x, z) >= footY - reach) return false // a step, not a wall
+    if (obstacle.bottom <= footY - PIG_HEIGHT) return false // the pig walks under
+    if (!bodyIn(obstacle, x, z, footY)) return false
+    return !rampLeadsTo(here, obstacle, x, z)
+  }
+
+  touches(feet: Vec, from: Vec): Roof[] {
+    const { x, y, z } = feet
+    const here = this.near(x, z)
+    return here
+      .filter((obstacle) => this.inTheWay(here, obstacle, x, z, y, 0))
+      .flatMap((obstacle) => {
+        const normal = obstacle.sloped ? rampNormal(obstacle, feet, from) : contactNormal(pigBoxOn(feet), orientedOf(obstacle))
+        return normal === null ? [] : [{ top: topAt(obstacle, x, z), normal, building: this.buildings.has(obstacle.id) }]
+      })
   }
 
   /**
@@ -832,6 +869,9 @@ export function withPigs(field: Obstruction, pigs: PigBody[], at?: PigBody): Obs
     // A PIG is not a record and has no id, so it can never be the stopper: a
     // bullet is resolved against bodies by its own test (lib/game/bullets.ts).
     stopper: (x, y, z) => field.stopper(x, y, z),
-    roof: (x, z, footY) => field.roof(x, z, footY)
+    roof: (x, z, footY) => field.roof(x, z, footY),
+    // …nor is one a wall in the AIR: what a flight makes of another pig is
+    // lib/game/tumble.ts's (`around`, `barge`).
+    touches: (feet, from) => field.touches(feet, from)
   }
 }

@@ -83,23 +83,26 @@ export const SKIN_ARCHIVES: readonly string[] = [
 export const SKIN_HATS: readonly string[] = ['br_hat', 'am_h', 'frhelm', 'germh', 'rus_h', 'ja_ban', 'pur_hat']
 
 /**
- * The marker colour a pig's side is drawn in, **indexed by SKIN** — the exe's
- * table at 0x4C2E78, six entries of three `int16`, whose one reader is
- * `Pig::Draw` at 0x440BD8 through `[pig+0x1E4]`, and that field holds the skin.
+ * The colour a side's WORDS are in, **indexed by SKIN**, Team Lard's included:
+ * the exe's seven 16-byte records at 0x4CF1E0 (`turns/strength-strip.md`, the
+ * table measured). A name plate's letters, number and arrow take it
+ * (0x45A3F9..0x45A405, 0x45A937..0x45A950).
  *
- * **There are six and there is no Lard colour**; reading a seventh would pull
- * the padding after the table. The library keeps its own copy for the map's
- * blips (`lib/game/scanner.ts`) which agrees hue for hue and differs only in
- * being brighter for British and German.
+ * It is not the table the MAP's marks are drawn from (0x4C2E78, darker and with
+ * no Lard), whose copy in the library is `BLIP_COLOURS` (lib/game/scanner.ts).
  */
-export const SKIN_COLOURS: readonly (readonly [number, number, number])[] = [
-  [0, 128, 0],
-  [96, 255, 255],
-  [0, 0, 255],
-  [128, 128, 128],
-  [255, 0, 0],
-  [255, 255, 0]
+export const TEAM_COLOURS: readonly (readonly [number, number, number])[] = [
+  [70, 240, 70],
+  [70, 240, 240],
+  [70, 70, 240],
+  [255, 255, 255],
+  [240, 70, 70],
+  [240, 240, 70],
+  [255, 32, 255]
 ]
+
+/** The colour of this NATION's words. */
+export const teamColour = (nation: number): readonly [number, number, number] => TEAM_COLOURS[skinOf(nation)]
 
 /** Where the seven nation hats live — one triple each, in SKIN order. */
 export const HAT_ARCHIVE = 'Chars/FHATS.MAD'

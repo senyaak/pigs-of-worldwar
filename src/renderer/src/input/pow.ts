@@ -70,7 +70,8 @@ export interface DebugHooks {
   /** Every drawn pig's FACE: the names of the textures its eyes and mouth groups
    * wear right now, off the materials themselves (three/faces.ts). */
   faces(): { id: Pig['id']; name: string; eyes: string[]; gob: string[] }[]
-  /** Each living pig's plate in a view this big, with no lift over the crown. */
+  /** Every pig with a name plate, in a view this big: where its body's centre is
+   * and what the plate says. */
   plates(width: number, height: number): PigPlate[]
   /** The terrain TYPE the acting pig is standing on — the tile byte's low five
    * bits (lib/game/terrain.ts). What its footsteps are picked by, and the only
@@ -84,7 +85,8 @@ export interface DebugHooks {
     health: number
     seconds: number
     swimming: boolean
-    still: number
+    /** How far the name plates are faded in, 0 to 255. */
+    plates: number
     /** Whether the turn has not begun yet — the beat before the clock
      * starts, which any input ends (lib/game/game.ts). */
     starting: boolean
