@@ -75,7 +75,7 @@ const withAndWithout = (
   page.evaluate(
     ({ at, radius }) => {
       const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
-      const canvas = document.querySelector<HTMLCanvasElement>('#battle-canvas canvas')
+      const canvas = document.querySelector<HTMLCanvasElement>('#battle-canvas canvas:not(#battle-hud)')
       if (canvas === null) throw new Error('no battle canvas')
       const distance = radius * 4
       const through = (m: number[], v: number[]): number[] =>
