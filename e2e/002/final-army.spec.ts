@@ -122,17 +122,12 @@ test('the last mission as it is played: IZZY, then five uniforms, and RETRY meet
   expect(await page.evaluate(() => window.pow?.map?.())).toBe(FINAL_MAP)
 
   // exe: army/final-army.md § 4 — a British player's: IZZY in Lard's skin and
-  // Lard's hat, each ACE in its own nation's (0x4A60E1), speaking for it.
+  // Lard's hat, the five speaking for their own nations and not on the field.
   const army = await enemy(page)
-  expect(army.map(({ name, wears, art, hat }) => ({ name, wears, art, hat }))).toEqual([
-    { name: 'IZZY', wears: LARD, art: 'pchvy_me', hat: true },
-    { name: 'LE RENARD', wears: 1, art: 'pcace_me', hat: false },
-    { name: 'BIG-MAT', wears: 2, art: 'pcace_me', hat: false },
-    { name: 'YAKOBSKI', wears: 3, art: 'pcace_me', hat: false },
-    { name: 'TAPAZUKI', wears: 4, art: 'pcace_me', hat: false },
-    { name: 'HERR GUERIN', wears: 5, art: 'pcace_me', hat: false }
-  ])
+  expect(army.map((pig) => pig.name)).toEqual(['IZZY', 'LE RENARD', 'BIG-MAT', 'YAKOBSKI', 'TAPAZUKI', 'HERR GUERIN'])
+  expect(army[0]).toMatchObject({ wears: LARD, art: 'pchvy_me', hat: true })
   expect(army.slice(1).map((pig) => pig.origin)).toEqual([1, 2, 3, 4, 5])
+  expect(army.slice(1).map((pig) => pig.wears)).toEqual([null, null, null, null, null])
 
   // exe: § 5 — handover 1 is IZZY's and nobody comes; handover 3 is IZZY's
   // again, and the five come down together.
@@ -146,6 +141,7 @@ test('the last mission as it is played: IZZY, then five uniforms, and RETRY meet
   await expect.poll(async () => (await hud(page)).pig).toBe('IZZY')
   expect(await coming()).toEqual([])
   await beginTurn(page)
+  await page.screenshot({ path: 'test-results/final-izzy.png' })
   await handOver(page)
   await expect.poll(async () => (await hud(page)).pig).not.toBe('IZZY')
   await beginTurn(page)
@@ -153,6 +149,21 @@ test('the last mission as it is played: IZZY, then five uniforms, and RETRY meet
   await expect.poll(coming).toEqual(['LE RENARD', 'BIG-MAT', 'YAKOBSKI', 'TAPAZUKI', 'HERR GUERIN'])
   expect((await hud(page)).pig).toBe('IZZY')
   await landed(page)
+  // exe: 0x4A60E1 — each ACE is drawn in its own nation's uniform.
+  expect((await enemy(page)).slice(1).map(({ wears, art, hat }) => ({ wears, art, hat }))).toEqual(
+    [1, 2, 3, 4, 5].map((nation) => ({ wears: nation, art: 'pcace_me', hat: false }))
+  )
+  // …and handover 5 is the first ACE's.
+  await beginTurn(page)
+  await page.screenshot({ path: 'test-results/final-arrived.png' })
+  await handOver(page)
+  await beginTurn(page)
+  await handOver(page)
+  await expect.poll(async () => (await hud(page)).pig).toBe('LE RENARD')
+  await beginTurn(page)
+  await page.screenshot({ path: 'test-results/final-ace.png' })
+  await handOver(page)
+  await beginTurn(page)
 
   // Out through the pause menu's ABORT, a loss, whose debrief's SPACE is RETRY.
   await tap(page, 'pause')

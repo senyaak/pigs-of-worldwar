@@ -45,9 +45,13 @@ test('the sides are one bit each, and every map partitions along them', () => {
 })
 
 test('a map does not field the same squad in every game', () => {
-  // BOOM stacks two sets of markers on one side — and the low byte of the
-  // flags is what tells them apart. Read whole, side 2 looks like ten pigs.
-  expect(spawnTeams(pog('BOOM')).map((side) => side.length)).toEqual([5, 10, 5, 5])
+  // BOOM stacks two sets of markers on one side bit — and the low byte of the
+  // flags is what tells them apart. Read whole, bit 2 names ten pigs: five of
+  // a player's and five of the computer's, which are a side of their own (exe:
+  // 0x4A6052..0x4A6110, army/final-army.md § 2).
+  const onBits = mapSpawns(pog('BOOM')).map((spawn) => spawn.team)
+  expect([...new Set(onBits)].map((bit) => onBits.filter((one) => one === bit).length).sort((a, b) => b - a)).toEqual([10, 5, 5, 5])
+  expect(spawnTeams(pog('BOOM')).map((side) => side.length)).toEqual([5, 5, 5, 5, 5])
 
   // The loader's own test sorts them out, and what falls out is the
   // campaign against the skirmish: ONE player gets two sides, a squad
