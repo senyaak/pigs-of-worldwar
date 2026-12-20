@@ -19,7 +19,8 @@
 // what it lands on.
 
 import type { LocomotionState } from '../../../lib/game/locomotion'
-import type { Bank } from './bank'
+import { Place } from './ears'
+import type { Ask, Ears, From, Sounding } from './ears'
 
 /** One moment's sound, on the exe's own scales. */
 export interface Cue {
@@ -36,10 +37,18 @@ export interface Cue {
    * which is what the footstep handler does (`45 − (rand & 15)`, 0x4753b3)
    * where the jump jitters its pitch instead. */
   duck?: number
-  /** Where between the speakers, −100..100 — only a sound the exe plays
-   * through its PANNED entry, 0x43A780, has one; every other is in the middle
-   * (audio/placing.ts, `panGains`). */
+  /** How it stands in the world, and which channels are its own: the call
+   * site's arguments 4..8, read for every one of them (audio/ears.ts,
+   * `anim/sound-placement.md`). */
+  place: Place
+  /** The call site's priority on the ring, where it passes one. */
+  priority?: number
+  /** Where between the speakers, −100..100 — only a FLAT sound, one the exe
+   * plays through its panned entry 0x43A780, has one; any other's is where it
+   * is (audio/placing.ts). */
   pan?: number
+  /** Round and round until it is stopped. */
+  loop?: boolean
 }
 
 /**
@@ -71,8 +80,8 @@ export interface Cue {
  *  7 BATT_S3  0.83  …duller again
  *  8 BG_GAS   0.38  THE GAS GRENADE
  *  9 BG_PLANE 1.08  (wired: the plane overhead)
- * 10 EN_BIP   1.15  (wired: the air strike's airship, `DRONE_SOUND`)
- * 11 EN_TANK  1.34  (wired: a turning gun's motor, `MOTOR_SOUND`)
+ * 10 EN_BIP   1.15  (wired: the air strike's airship, `DRONE`)
+ * 11 EN_TANK  1.34  (wired: a turning gun's motor, `MOTOR`)
  * 12 E_1      1.48  (wired: the blast)
  * 13 E_1000P  2.05  a blast with echo
  * 27 I_BUILD  0.80  a round hitting a WALL
@@ -81,7 +90,7 @@ export interface Cue {
  * 30 I_PICKUP 0.29  (wired: landing, a grenade's bounce)
  * 31 I_SPLASH 1.80  (wired: water)
  * 32 I_STAB   0.66  into meat
- * 33 I_SWMISS 0.30  a swing that MISSED
+ * 33 I_SWMISS 0.30  a swing that MISSED (wired: every swing, hit or miss)
  * 34 I_SWORD  0.65  (wired: the blade)
  * 35 L_ARTIL  2.06  a tank or something like it firing
  * 36 L_BAZOO  1.74  (wired: the bazooka)
@@ -96,7 +105,7 @@ export interface Cue {
  * 45 L_SHOTG  0.81  a shotgun
  * 95 S_CLOCK  1.06  (wired: the turn clock's last fifteen seconds, audio/clockTick.ts)
  * 96 S_OPEN   0.83  (wired: the weapon menu, and a skill chosen out of it)
- * 97 S_SELECT 0.46  (wired: a skill used, and a skill chosen)
+ * 97 S_SELECT 0.46  (wired: the menu's cursor, and a skill chosen)
  * 98 S_UNHOLS 0.60  (wired: the turn's end puts the weapon away; a draw takes it out)
  * ```
  *
@@ -158,8 +167,7 @@ export interface Cue {
  * The work list that used to sit here is nearly spent. WIRED since:
  * `I_BUILD`/`I_BULIT1` (a round on a wall against a round in meat,
  * `shotLanded`), `S_UNHOLS` (the turn's end holsters), `S_CLOCK` over the turn
- * clock's last fifteen seconds (audio/clockTick.ts), `I_SWMISS` at the
- * blade's own miss as well as the throw's whoosh (`swungWide`), and
+ * clock's last fifteen seconds (audio/clockTick.ts), and
  * `BATT_L1..3`/`BATT_S1..3`/`AMB_1D`/`AMB_2D` as the war beyond the map's
  * edge (audio/ambience.ts).
  *
@@ -215,7 +223,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * volume 60 and a pitch of `90 + (rand() & 15)`, and its three callers are
    * the jump dispatcher and the launch (0x46b969, 0x46c22f, 0x46e8fa).
    */
-  jump: { sound: 'P_SNORT1', volume: 60, pitch: 90, jitter: 15 },
+  jump: { sound: 'P_SNORT1', volume: 60, pitch: 90, jitter: 15, place: Place.Riding },
   /**
    * THE TOP OF THE COMPUTER'S TURN. DECODED, and it is the whole of what
    * its pig says: `Pig::React(7)` splits on the side's kind (0x4724e5) and
@@ -224,7 +232,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * hum and no voice line at all. A human's pig speaks instead
    * (audio/pigVoice.ts).
    */
-  ready: { sound: 'P_HMMM', volume: 60, pitch: 90, jitter: 15 },
+  ready: { sound: 'P_HMMM', volume: 60, pitch: 90, jitter: 15, place: Place.Riding },
   /**
    * THE TOP OF A POISONED PIG'S TURN. DECODED: with the gas's bit up,
    * `Pig::React(7)` plays **82 P_SICK** in place of whatever the pig would
@@ -232,11 +240,11 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * pitch of `0x5A + (rand & 0xF)` (0x47262C, `anim/faces.md`). The rotation
    * of turn lines is not stepped (audio/pigNoise.ts).
    */
-  sick: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15 },
+  sick: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15, place: Place.Riding },
   /** …and the same noise from inside a vehicle or a building, quieter: volume
    * 0x3C, the same pitch (0x4725B4). Only the arm that would have SPOKEN
    * tests the shelter; the one that would have hummed is 0x5A wherever. */
-  sickSheltered: { sound: 'P_SICK', volume: 60, pitch: 90, jitter: 15 },
+  sickSheltered: { sound: 'P_SICK', volume: 60, pitch: 90, jitter: 15, place: Place.Riding },
   /**
    * Coming to rest after a jump or a short fall. DECODED, and it is NOT the
    * file called P_LAND1: `Pig::Land` (0x470910) plays **30 I_PICKUP** at volume
@@ -245,7 +253,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    *
    * P_LAND1 is a different moment: `slammed` below.
    */
-  land: { sound: 'I_PICKUP', volume: 40, pitch: 150 },
+  land: { sound: 'I_PICKUP', volume: 40, pitch: 150, place: Place.Riding },
   /**
    * THE IMPACT THAT HURTS. DECODED: fall damage's arm (0x4aa010) plays index
    * **0x47 = 71 P_LAND1** at volume **0x5A = 90** and pitch 100 (0x4aa089..
@@ -253,7 +261,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * (lib/game/falling.ts; `movement/falling.md`). The flying contact's thud
    * comes after it, from the impact handler the call site runs next.
    */
-  slammed: { sound: 'P_LAND1', volume: 90, pitch: 100 },
+  slammed: { sound: 'P_LAND1', volume: 90, pitch: 100, place: Place.Riding },
   /**
    * A FLYING pig meeting the ground, which is the impact handler's and not
    * `Pig::Land`'s: the same 30 I_PICKUP at `100 + (rand() & 63)`, with the volume
@@ -261,7 +269,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * here is that ceiling; the event brings the one this landing earned
    * (lib/game/landing.ts).
    */
-  thud: { sound: 'I_PICKUP', volume: 60, pitch: 100, jitter: 63 },
+  thud: { sound: 'I_PICKUP', volume: 60, pitch: 100, jitter: 63, place: Place.Point },
   /**
    * A GRENADE BOUNCING, off the ground or an object: the projectile handlers'
    * bounce arm, 30 I_PICKUP at `100 + (rand() & 63)`, the volume a tenth of
@@ -269,19 +277,19 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * § The grenade's bounce). The `volume` here is that ceiling; the event
    * brings the one this bounce earned (lib/game/lobClick.ts).
    */
-  lobBounce: { sound: 'I_PICKUP', volume: 60, pitch: 100, jitter: 63 },
+  lobBounce: { sound: 'I_PICKUP', volume: 60, pitch: 100, jitter: 63, place: Place.Point },
   /**
    * A FLYING pig skipping off the water — the impact handler's water arm, not
    * the projectile's: index **0x12**, FT_MUD (the `skim` cue's index), at
    * volume 0x3C and a flat pitch of 0x64 = 100 (0x470f34..0x470f42).
    */
-  pigSkip: { sound: 'FT_MUD', volume: 60, pitch: 100 },
+  pigSkip: { sound: 'FT_MUD', volume: 60, pitch: 100, place: Place.Point },
   /**
    * …and going in instead: the squeal pair `0x59 + (rand & 1)` at volume 0x3C
    * and pitch 0x64 (0x470fa3..0x470fb9), quieter than a damage arm's 70.
    */
-  wetSqueal: { sound: 'P_SQUEA1', volume: 60, pitch: 100 },
-  wetSqueal2: { sound: 'P_SQUEA2', volume: 60, pitch: 100 },
+  wetSqueal: { sound: 'P_SQUEA1', volume: 60, pitch: 100, place: Place.Riding },
+  wetSqueal2: { sound: 'P_SQUEA2', volume: 60, pitch: 100, place: Place.Riding },
   /**
    * Losing your footing. DECODED: the eject handler (0x470c70) plays **84
    * P_SLIP** at 100/100 when `Map::IsBlocked` says the pig's feet are in a
@@ -290,22 +298,22 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * sits in the impact handler's low-speed branch (0x46d901). Play asked for
    * it by name: "слип для соскальзывания".
    */
-  ejected: { sound: 'P_SLIP', volume: 100, pitch: 100 },
-  /** Going into the water, and coming out of it. A NAME pick — the mix is
-   * the nominal one, which is what most of the binary asks for. */
-  splash: { sound: 'I_SPLASH', volume: 100, pitch: 100 },
+  ejected: { sound: 'P_SLIP', volume: 100, pitch: 100, place: Place.Riding },
+  /** Going into the water, and coming out of it. `[gap]` A NAME pick: the
+   * exe's is FT_WATER at 100/100 (0x46BE16, 0x46BF86), #1333. */
+  splash: { sound: 'I_SPLASH', volume: 100, pitch: 100, place: Place.Point },
   /** Putting the weapon AWAY — the turn's end holsters whatever was still in
    * hand (`holstered`, lib/game/battle.ts). A NAME pick off the ear survey
    * ("S_UNHOLS 0.60 putting a weapon AWAY"); the exe's own call site for it
    * is unread, so the mix is the nominal one. */
-  holster: { sound: 'S_UNHOLS', volume: 100, pitch: 100 },
+  holster: { sound: 'S_UNHOLS', volume: 100, pitch: 100, place: Place.Point },
   /**
    * **THE TURN CLOCK RUNNING OUT**: 0x2E, P_BOUNCE, at volume 100, pan 50 and
    * pitch 130, once (0x490033..0x490049, `anim/clock-tick.md`). The tick it
    * ends, S_CLOCK, is a loop and has its own player (audio/clockTick.ts), which
    * plays this one too.
    */
-  clockOut: { sound: 'P_BOUNCE', volume: 100, pitch: 130, pan: 50 },
+  clockOut: { sound: 'P_BOUNCE', volume: 100, pitch: 130, pan: 50, place: Place.Flat },
   /**
    * A thrown thing being DOUSED by water. DECODED, mix and all: the projectile's
    * water arm plays index **25** at volume **0x50** with a pitch of
@@ -316,31 +324,28 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * The same arm sets the projectile's quiet flag, so this is the LAST noise a
    * grenade in water makes — there is no blast after it (lib/game/grenade.ts).
    */
-  doused: { sound: 'FT_WATER', volume: 80, pitch: 95, jitter: 31 },
+  doused: { sound: 'FT_WATER', volume: 80, pitch: 95, jitter: 31, place: Place.Point },
   /**
    * A thrown thing SKIMMING off the water instead of going in. DECODED with its
    * mix: the fast arm plays index **0x12** at volume **0x3C** with a pitch of
    * `0x5A + (rand & 0x3F)` (0x437e99), and index 18 of `Audio/sfxday.srl` is
    * `FT_MUD` — the wet slap of a hoof, which is what skimming water sounds like.
    */
-  skim: { sound: 'FT_MUD', volume: 60, pitch: 90, jitter: 63 },
+  skim: { sound: 'FT_MUD', volume: 60, pitch: 90, jitter: 63, place: Place.Point },
   /**
-   * The GAS canister streaming. DECODED as far as the exe goes: the
-   * projectile's every-5th-frame arm starts sound **8 = BG_GAS** on the
-   * canister at frame 15 of the flight (0x4365e8) — play had already named
-   * the sample cold: "газовая граната так делает". The exe's is a sound
-   * attached to a body for as long as it lives; this bank is fire-and-forget,
-   * so the 0.38-second sample is laid end to end by the `gasHissing` poll
-   * (audio/battleAudio.ts, HISS_TICK) — the same shape the fuse's tick takes.
-   * The MIX is not read; full, like the fuse's.
+   * The GAS canister streaming. DECODED: the projectile's every-5th-frame arm
+   * starts sound **8 = BG_GAS** on the canister at frame 15 of the flight, at
+   * 100/100, looping and riding it for as long as it lives (0x4365e8) — play
+   * had already named the sample cold: "газовая граната так делает". Which
+   * canisters stream is the `gasHissing` poll's (audio/battleAudio.ts).
    */
-  gasHiss: { sound: 'BG_GAS', volume: 100, pitch: 100 },
+  gasHiss: { sound: 'BG_GAS', volume: 100, pitch: 100, place: Place.RidingKept, loop: true },
   /**
    * …and its POP: no blast — the destructor arm of the gas kind plays
    * **I_BULIT1 at volume 50** and spawns one last cloud (0x432d83,
    * `weapons/gas.md` in the disasm repo). Half volume is the exe's own mix.
    */
-  gasPop: { sound: 'I_BULIT1', volume: 50, pitch: 100 },
+  gasPop: { sound: 'I_BULIT1', volume: 50, pitch: 100, place: Place.Point },
   /**
    * Collecting a crate, and being refused one. These two are DECODED rather
    * than picked by name: `Pig::GiveSkill` plays 0x5E at the pig's own
@@ -350,17 +355,17 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * or complains (skills/notes.md). Both go out at HALF
    * volume, which is the exe's own mix.
    */
-  pickup: { sound: 'P_WHOOPE', volume: 50, pitch: 100 },
-  tooMany: { sound: 'P_OWW', volume: 50, pitch: 100 },
+  pickup: { sound: 'P_WHOOPE', volume: 50, pitch: 100, place: Place.Point },
+  tooMany: { sound: 'P_OWW', volume: 50, pitch: 100, place: Place.Point },
   /**
    * The PICKPOCKET's snigger — DECODED: the steal arm rolls `rand % 3` over
    * sounds 72/73/74 P_LAUGH1-3 at volume 60 (0x47C480,
    * `weapons/espionage.md` in the disasm repo). The roll is out here because
    * sound is presentation, like the squeal pair's.
    */
-  laugh1: { sound: 'P_LAUGH1', volume: 60, pitch: 100 },
-  laugh2: { sound: 'P_LAUGH2', volume: 60, pitch: 100 },
-  laugh3: { sound: 'P_LAUGH3', volume: 60, pitch: 100 },
+  laugh1: { sound: 'P_LAUGH1', volume: 60, pitch: 100, place: Place.World },
+  laugh2: { sound: 'P_LAUGH2', volume: 60, pitch: 100, place: Place.World },
+  laugh3: { sound: 'P_LAUGH3', volume: 60, pitch: 100, place: Place.World },
   /**
    * The thief's INNOCENT WHISTLE — DECODED to the mix: clip 79's keyframe
    * at phase 640 dispatches event 35, whose arm plays sound 91 P_WHIST1 at
@@ -369,7 +374,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * phase (lib/game/pickpocket.ts, WHISTLE_PHASE); the volume roll is out
    * here, mid-range, like the squeal pair's.
    */
-  whistle: { sound: 'P_WHIST1', volume: 47, pitch: 105 },
+  whistle: { sound: 'P_WHIST1', volume: 47, pitch: 105, place: Place.Point },
   /**
    * The DISGUISE gesture's own gag — DECODED: clip 81's phase-2310 keyframe
    * dispatches event 43, which flips a coin and FARTS — sound 62/63/64
@@ -379,9 +384,9 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * (lib/game/doorRows.ts). The flip is the engine's (lib/game/fart.ts), the
    * rolls the cue's, because sound is presentation.
    */
-  fart1: { sound: 'P_FART1', volume: 65, pitch: 100, jitter: 15, duck: 15 },
-  fart2: { sound: 'P_FART2', volume: 65, pitch: 100, jitter: 15, duck: 15 },
-  fart3: { sound: 'P_FART3', volume: 65, pitch: 100, jitter: 15, duck: 15 },
+  fart1: { sound: 'P_FART1', volume: 65, pitch: 100, jitter: 15, duck: 15, place: Place.Point },
+  fart2: { sound: 'P_FART2', volume: 65, pitch: 100, jitter: 15, duck: 15, place: Place.Point },
+  fart3: { sound: 'P_FART3', volume: 65, pitch: 100, jitter: 15, duck: 15, place: Place.Point },
   /**
    * A blade meeting a DISGUISE — DECODED: the strike on a hidden pig diverts
    * whole to a knock on wood, sound 26 = FT_WOOD (0x4760F1,
@@ -389,7 +394,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * that plays this sample: no shipped map has a wood tile underfoot
    * (`anim/audio-events.md`), so the footstep never reaches it.
    */
-  knockWood: { sound: 'FT_WOOD', volume: 100, pitch: 100 },
+  knockWood: { sound: 'FT_WOOD', volume: 100, pitch: 100, place: Place.Point },
   /**
    * Points going back IN — a health crate. DECODED, mix and all: `Pig::Heal`
    * (0x467fd0) ends by playing index **0x53 at volume 100 and pitch 100** at
@@ -397,7 +402,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * of `Audio/sfxday.srl` is **P_SIGH**. The pig sighs with relief; it does not
    * cheer the way collecting a weapon does (damage/notes.md).
    */
-  healed: { sound: 'P_SIGH', volume: 100, pitch: 100 },
+  healed: { sound: 'P_SIGH', volume: 100, pitch: 100, place: Place.Point },
   /**
    * The HEALING HANDS going on, and the hands landing on nothing to heal.
    *
@@ -411,8 +416,8 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * the one chosen unhurt and clean 0x47C6DC) and prints nothing
    * (`weapons/healing-hands.md` § The arm 0x47B894).
    */
-  healHands: { sound: 'P_HEAL', volume: 100, pitch: 100 },
-  healRefused: { sound: 'P_OWW', volume: 100, pitch: 100 },
+  healHands: { sound: 'P_HEAL', volume: 100, pitch: 100, place: Place.World },
+  healRefused: { sound: 'P_OWW', volume: 100, pitch: 100, place: Place.Point },
   /**
    * The PRESS of 51 SUICIDE, 52 HEALING HANDS and 53 MEDIC. Decoded, mix and
    * all: `Pig::Fire`'s arm for the three (0x469518) plays index **0x4E at
@@ -421,7 +426,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * **P_MUTTER**, "swearing under its breath" — the same sample the idle
    * cycle's mutter names for that index (`anim/idle.md`).
    */
-  pressMutter: { sound: 'P_MUTTER', volume: 100, pitch: 100 },
+  pressMutter: { sound: 'P_MUTTER', volume: 100, pitch: 100, place: Place.Point },
   /**
    * A pig of the acting pig's own side, facing it close by, mutters as its
    * clip 0x36 starts, one time in eight (lib/game/flinch.ts). DECODED:
@@ -430,14 +435,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * 100..115 (0x47267B..0x472699, `anim/idle.md`). The volume's spread is
    * sixteen steps taken off its top.
    */
-  flinchMutter: { sound: 'P_MUTTER', volume: 55, pitch: 100, jitter: 15, duck: 15 },
+  flinchMutter: { sound: 'P_MUTTER', volume: 55, pitch: 100, jitter: 15, duck: 15, place: Place.Point },
   /**
    * The PRESS of 33 MEDICINE BALL: `Pig::Fire`'s arm for it, 0x4694C5, plays
    * index **0x56 at 100/100** at the pig (0x4694F4) and says no line
    * (`weapons/fire/throw-sounds.md`) — 86 of `Audio/sfxday.srl` is
    * **P_SNIFF**.
    */
-  sniff: { sound: 'P_SNIFF', volume: 100, pitch: 100 },
+  sniff: { sound: 'P_SNIFF', volume: 100, pitch: 100, place: Place.Point },
   /**
    * A pig HEAVING into a throw — clip 19's key-frame event 22, at frame 10
    * (lib/game/heave.ts). DECODED, mix and all: the arm plays index **0x3D**,
@@ -446,7 +451,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * `weapons/fire/throw-sounds.md`). The volume's spread is sixteen steps taken
    * off its top.
    */
-  exert: { sound: 'P_EXERT', volume: 55, pitch: 90, jitter: 31, duck: 15 },
+  exert: { sound: 'P_EXERT', volume: 55, pitch: 90, jitter: 31, duck: 15, place: Place.Point },
   /**
    * A WINDED pig panting — key-frame event 25 on the run cycle and four clips
    * more, once its fatigue is over 201 (lib/game/panting.ts). DECODED: the arm
@@ -455,7 +460,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * up to 40, and `0x61 + (rand & 7)` off the battle's stream — so the 40 and
    * 97 here are only the loudest and the lowest of them.
    */
-  pant: { sound: 'P_BREAT2', volume: 40, pitch: 97 },
+  pant: { sound: 'P_BREAT2', volume: 40, pitch: 97, place: Place.Point },
   /**
    * A pig SNORTING as it goes through a door — clip 7's event 16, at frame 4
    * going in and on the first frame coming out (lib/game/doorRows.ts).
@@ -464,7 +469,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * 90..121 (0x473999 → 0x473DEB..0x473E49, `anim/moment-sounds.md` § Going in
    * and coming out).
    */
-  doorSnort: { sound: 'P_SNORT2', volume: 55, pitch: 90, jitter: 31, duck: 15 },
+  doorSnort: { sound: 'P_SNORT2', volume: 55, pitch: 90, jitter: 31, duck: 15, place: Place.Point },
   /**
    * A HIDDEN pig sneezing in its bush: one pick of its idle in 32
    * (`Pig::ChooseIdleAnim`'s first arm, 0x47204D..0x472098, `anim/idle.md`)
@@ -472,7 +477,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * volume of `0x46 + (rand & 0xF)` and a pitch of `0x64 + (rand & 0xF)`.
    * The volume's spread is the same sixteen steps taken off its top.
    */
-  bushSneeze: { sound: 'P_SNEEZE', volume: 85, pitch: 100, jitter: 15, duck: 15 },
+  bushSneeze: { sound: 'P_SNEEZE', volume: 85, pitch: 100, jitter: 15, duck: 15, place: Place.Point },
   /**
    * 34 HOMING MISSILE's target snapping onto a pig: the snap 0x497B40 plays
    * index **0x59 at 90/120** at the new target (0x497EEA..0x497F06), and
@@ -480,12 +485,11 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * (`weapons/targeting.md` § The snap). Nothing when it snaps onto nothing
    * or onto a thing.
    */
-  targetSqueal: { sound: 'P_SQUEA1', volume: 90, pitch: 120 },
-  /** The skill menu driving in. A name pick, like the movement ones: the
-   * bank's own S_OPEN sits beside S_SELECT and S_CLOCK, which is the family
-   * of interface noises, and the exe's menu mode is not decoded far enough
-   * to say which index it asks for. */
-  menuOpen: { sound: 'S_OPEN', volume: 100, pitch: 100 },
+  targetSqueal: { sound: 'P_SQUEA1', volume: 90, pitch: 120, place: Place.Riding },
+  /** The skill menu driving in: 96 S_OPEN on the right-hand speaker, through
+   * the panned entry (0x492A5F). `[gap]` The volume and the pitch are still the
+   * pick that was made by name; the exe's own, 90 and 130, are #1333's. */
+  menuOpen: { sound: 'S_OPEN', volume: 100, pitch: 100, pan: 100, place: Place.FlatWorld },
   /**
    * A skill CHOSEN out of the menu. DECODED: the menu's handler 0x493020, on a
    * fresh SELECT over a cell that holds a skill and passes its state test,
@@ -494,35 +498,24 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * hard right, the side the menu sits on (0x493355, 0x49336E;
    * `anim/moment-sounds.md` § A skill chosen).
    */
-  choseOpen: { sound: 'S_OPEN', volume: 90, pitch: 100, pan: 100 },
-  choseSelect: { sound: 'S_SELECT', volume: 90, pitch: 100, pan: 100 },
+  choseOpen: { sound: 'S_OPEN', volume: 90, pitch: 100, pan: 100, place: Place.FlatWorld },
+  choseSelect: { sound: 'S_SELECT', volume: 90, pitch: 100, pan: 100, place: Place.FlatWorld },
   /**
    * …and the weapon coming OUT: the draw clip's key-frame event 45 plays
    * **98 S_UNHOLS at volume 60, pitch 130** (0x474662; `anim/audio-events.md`,
    * id 45) — the holster sound pitched up (lib/game/weaponDraw.ts).
    */
-  unholster: { sound: 'S_UNHOLS', volume: 60, pitch: 130 },
+  unholster: { sound: 'S_UNHOLS', volume: 60, pitch: 130, place: Place.Point },
   /**
    * The cursor STEPPING inside the menu — the tick the highlight moves on,
    * which played nothing at all until play said so ("нет звука когда в
    * инвентаре перемещаешь выделение вообще"). A NAME PICK like both its
-   * neighbours, from the same S_ interface family: S_SELECT again, but
-   * quicker and quieter than the skillUsed confirmation below so a walk
-   * along the grid does not sound like eight things going off. Correct it
-   * by ear from `pow.sfx`.
+   * neighbours, from the same S_ interface family: S_SELECT, quicker and
+   * quieter than as recorded so a walk along the grid does not sound like
+   * eight things going off. Correct it by ear from `pow.sfx`. WHERE it is is
+   * the exe's: on the right, like the rest of the menu (0x4930BF).
    */
-  menuMove: { sound: 'S_SELECT', volume: 55, pitch: 135 },
-  /**
-   * A skill being USED confirms itself — at the moment SKIP TURN there was
-   * nothing at all, and play noticed: "нет подтверждения хода при пропуске хода."
-   *
-   * `S_SELECT` out of the same interface family, and it is a NAME PICK like its
-   * neighbour above: the exe's menu mode is not decoded far enough to say what it
-   * plays when a skill goes off, and skills 63/65/66 are out of range of
-   * `Pig::Fire`'s dispatch entirely (it covers 1..62, 0x469408), so there is no
-   * arm to read one off. Correct it by ear from `pow.sfx`.
-   */
-  skillUsed: { sound: 'S_SELECT', volume: 100, pitch: 100 },
+  menuMove: { sound: 'S_SELECT', volume: 55, pitch: 135, pan: 100, place: Place.FlatWorld },
   /**
    * A hand-to-hand swing, and what it lands with. All four are DECODED:
    * `Pig::HandToHandStrike` plays 0x21 as the blade goes live (event id 61,
@@ -532,19 +525,16 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * `Audio/sfxday.srl` are I_SWMISS, I_STAB, I_SWORD and P_PUNCH: the whoosh
    * and the three ways of connecting (weapons/melee.md).
    *
-   * The whoosh's mix is the exe's own 100/100. The three impacts take their
-   * index out of a register at 0x476712, so their volume and pitch are not
-   * immediates and have not been chased; the nominal mix stands in.
+   * The whoosh's mix is the exe's own 100/100, and it is all a swing that
+   * catches nothing plays (`anim/moment-sounds.md` § Three moments that play
+   * nothing). The three impacts take their index out of a register at
+   * 0x476712, so their volume and pitch are not immediates and have not been
+   * chased; the nominal mix stands in.
    */
-  whoosh: { sound: 'I_SWMISS', volume: 100, pitch: 100 },
-  /** …and the SWING'S OWN MISS, which is what the sample was placed as
-   * ("I_SWMISS 0.30 a swing that MISSED") and which was going unplayed while
-   * the throw's whoosh borrowed it. Two moments, one sound — the blade's
-   * comes off `swungWide` (lib/game/strikes.ts). */
-  swingWide: { sound: 'I_SWMISS', volume: 100, pitch: 95, jitter: 15 },
-  stab: { sound: 'I_STAB', volume: 100, pitch: 100 },
-  sword: { sound: 'I_SWORD', volume: 100, pitch: 100 },
-  punch: { sound: 'P_PUNCH', volume: 100, pitch: 100 },
+  whoosh: { sound: 'I_SWMISS', volume: 100, pitch: 100, place: Place.Point },
+  stab: { sound: 'I_STAB', volume: 100, pitch: 100, place: Place.Point },
+  sword: { sound: 'I_SWORD', volume: 100, pitch: 100, place: Place.Point },
+  punch: { sound: 'P_PUNCH', volume: 100, pitch: 100, place: Place.Point },
   /**
    * **A ROUND ARRIVING** — the pair `docs/todo.md` asked for by name: "a
    * round hitting a WALL against a round hitting MEAT. The engine already
@@ -552,8 +542,8 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * carries the verdict (lib/game/bullets.ts). NAME PICKS from the `I_`
    * impact family; correct by ear through `pow.sfx`.
    */
-  hitFlesh: { sound: 'I_BULIT1', volume: 100, pitch: 100 },
-  hitHard: { sound: 'I_BUILD', volume: 80, pitch: 100, jitter: 15 },
+  hitFlesh: { sound: 'I_BULIT1', volume: 100, pitch: 100, place: Place.Point },
+  hitHard: { sound: 'I_BUILD', volume: 80, pitch: 100, jitter: 15, place: Place.Point },
   /**
    * A DART ending on dry ground. DECODED with its mix: the landscape handler's
    * second per-kind switch sends both darts' kinds to the arm that plays index
@@ -561,7 +551,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * 0x43806C..0x4380FC; `weapons/fire/water-skip.md` § What ends it), and index
    * 28 of `Audio/sfxday.srl` is `I_BULIT1`.
    */
-  dartGround: { sound: 'I_BULIT1', volume: 100, pitch: 100 },
+  dartGround: { sound: 'I_BULIT1', volume: 100, pitch: 100, place: Place.Point },
   /**
    * **SOMETHING METAL TAKING IT** — a gun, a machine, a drum, an iron gate.
    *
@@ -574,7 +564,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * word: their contact handler plays this index, 0x1D, on half the blasts
    * (0x44070A..0x4407BA, lib/game/wreck.ts `ringsMetal`).
    */
-  metal: { sound: 'I_METAL', volume: 90, pitch: 100, jitter: 15 },
+  metal: { sound: 'I_METAL', volume: 90, pitch: 100, jitter: 15, place: Place.Point },
   /**
    * **A PIG TAKING POINTS — the squeal — and a pig GOING DOWN, which is a
    * PHRASE, not a cue.** All read now, and play called both halves first
@@ -593,9 +583,9 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * DROWNED pig, whose arm plays `P_DROWN` at pitch 0x5A = 90 instead
    * (0x46f854), with the clip and the sink it belongs to.
    */
-  squeal: { sound: 'P_SQUEA1', volume: 70, pitch: 100 },
-  squeal2: { sound: 'P_SQUEA2', volume: 70, pitch: 100 },
-  drown: { sound: 'P_DROWN', volume: 100, pitch: 90 },
+  squeal: { sound: 'P_SQUEA1', volume: 70, pitch: 100, place: Place.Riding },
+  squeal2: { sound: 'P_SQUEA2', volume: 70, pitch: 100, place: Place.Riding },
+  drown: { sound: 'P_DROWN', volume: 100, pitch: 90, place: Place.Point },
   /**
    * **A MAD PIG's shriek** — DECODED: one frame in sixteen of the madness arm,
    * sound 0x4B `P_MAD1` or 0x4C `P_MAD2` on `rand & 1` (0x46D38B..0x46D3AD), at
@@ -603,17 +593,17 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * nothing is sounding on the pig's own slot (0x46D371). `weapons/gas.md`
    * § MADNESS in the disasm repo.
    */
-  mad1: { sound: 'P_MAD1', volume: 40, pitch: 90, jitter: 15 },
-  mad2: { sound: 'P_MAD2', volume: 40, pitch: 90, jitter: 15 },
+  mad1: { sound: 'P_MAD1', volume: 40, pitch: 90, jitter: 15, place: Place.Riding },
+  mad2: { sound: 'P_MAD2', volume: 40, pitch: 90, jitter: 15, place: Place.Riding },
   /**
    * …and a running one's FART, one frame in sixteen (0x46D486): sound 0x3E
    * `P_FART1` on `rand & 3` nil, 0x3F `P_FART2` on one and 0x40 `P_FART3`
    * otherwise (0x46D4A5..0x46D52B), at volume `0x32 + (rand & 0xF)`, 50..65,
    * and pitch `0x64 + (rand & 0xF)`, 100..115.
    */
-  madFart1: { sound: 'P_FART1', volume: 65, pitch: 100, jitter: 15, duck: 15 },
-  madFart2: { sound: 'P_FART2', volume: 65, pitch: 100, jitter: 15, duck: 15 },
-  madFart3: { sound: 'P_FART3', volume: 65, pitch: 100, jitter: 15, duck: 15 },
+  madFart1: { sound: 'P_FART1', volume: 65, pitch: 100, jitter: 15, duck: 15, place: Place.Point },
+  madFart2: { sound: 'P_FART2', volume: 65, pitch: 100, jitter: 15, duck: 15, place: Place.Point },
+  madFart3: { sound: 'P_FART3', volume: 65, pitch: 100, jitter: 15, duck: 15, place: Place.Point },
   /**
    * **A PASSENGER PUT OUT of a troop carrier** — 62 EJECT PIG. DECODED: the arm
    * plays bank index **46** (0x46A4A3; `skills/menu.md` § 62 EJECT PIG), which
@@ -621,7 +611,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * 116, each a coin of its own (0x46A485..0x46A49D). These are the low ends;
    * the listener adds the coins (audio/battleAudio.ts).
    */
-  passengerOut: { sound: 'P_BOUNCE', volume: 60, pitch: 100 },
+  passengerOut: { sound: 'P_BOUNCE', volume: 60, pitch: 100, place: Place.Point },
   /**
    * …and a POISONED pig dying dry: **82 P_SICK** at volume 0x64 and pitch
    * 0x64, IN PLACE OF the death line — the arm jumps past the line's call and
@@ -629,7 +619,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * drown's arm comes first and skips the test, so a poisoned pig that drowns
    * only gurgles (audio/pigNoise.ts).
    */
-  sickDying: { sound: 'P_SICK', volume: 100, pitch: 100 },
+  sickDying: { sound: 'P_SICK', volume: 100, pitch: 100, place: Place.Riding },
   /**
    * A gun going off. DECODED, and it is the pair that proves the shot's
    * per-weapon jump table is indexed by `weapon − 6`: its first arm plays
@@ -637,15 +627,18 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * 43 of `Audio/sfxday.srl` are `L_PISTOL` and `L_RIFLE` — which is exactly
    * skills 6 and 7. `weapons/fire.md`.
    */
-  pistol: { sound: 'L_PISTOL', volume: 100, pitch: 100 },
-  rifle: { sound: 'L_RIFLE', volume: 100, pitch: 100 },
+  pistol: { sound: 'L_PISTOL', volume: 100, pitch: 100, place: Place.World },
+  rifle: { sound: 'L_RIFLE', volume: 100, pitch: 100, place: Place.World },
+  /** …and the 8 RIFLE BURST's, the same sample on the 2D ring like every
+   * gun's that fires a burst: its call passes no argument 6 (0x47A41F). */
+  rifleBurst: { sound: 'L_RIFLE', volume: 100, pitch: 100, place: Place.Point },
   /**
    * The SNIPER RIFLE going off: the rifle's own `L_RIFLE`, played DEEPER. Skill
    * 11's arm (0x47a4cc, entry 5 of the table at 0x47cf8c) pushes index **0x2B**
    * at volume 100 and pitch **0x5A = 90** into `Sound::Play` at 0x47a501 — the
    * same file as the rifle at nine tenths of the rate. `weapons/fire/bazooka.md`.
    */
-  sniper: { sound: 'L_RIFLE', volume: 100, pitch: 90 },
+  sniper: { sound: 'L_RIFLE', volume: 100, pitch: 90, place: Place.World },
   /**
    * The MACHINE GUN going off, once a ROUND of its burst. Skill 9's arm
    * (0x47A588, entry 0x47CF98 of the table at 0x47cf8c) plays index **0x27**
@@ -653,21 +646,21 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * `Audio/sfxday.srl` is **`L_MGUN`**: the PILLBOX's sample, at full pitch
    * where the pillbox plays it at 85. `weapons/fire/burst.md`.
    */
-  machineGun: { sound: 'L_MGUN', volume: 100, pitch: 100 },
+  machineGun: { sound: 'L_MGUN', volume: 100, pitch: 100, place: Place.Point },
   /**
    * The HEAVY M-GUN going off, once a ROUND of its burst. Skill 10's arm
    * (0x47A67D, entry 0x47CF9C of the table at 0x47cf8c) plays index **0x26**
    * at volume 100 and pitch **0x55 = 85** at 0x47A6B2 — and index 38 of
    * `Audio/sfxday.srl` is **`L_HVYMG`**. `weapons/fire/burst.md`.
    */
-  heavyMg: { sound: 'L_HVYMG', volume: 100, pitch: 85 },
+  heavyMg: { sound: 'L_HVYMG', volume: 100, pitch: 85, place: Place.Point },
   /**
    * The SHOTGUN going off, once a VOLLEY. Skills 12 and 13 share the arm at
    * 0x47a776 (entries 6 and 7 of the table at 0x47cf8c), which plays index
    * **0x2D** at 100/100 at 0x47a7ab, BEFORE its loop of ten pellets — and
    * index 45 of `Audio/sfxday.srl` is **`L_SHOTG`**. `weapons/fire/shotgun.md`.
    */
-  shotgun: { sound: 'L_SHOTG', volume: 100, pitch: 100 },
+  shotgun: { sound: 'L_SHOTG', volume: 100, pitch: 100, place: Place.World },
   /**
    * The ROCKET leaving the launcher. Skill 15's arm (0x47AA14, entry 9 of the
    * table at 0x47cf8c) plays index **0x2C** at 100/100 at 0x47AA49, and index
@@ -675,7 +668,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * 110 and the HOMING MISSILE's 90 sit either side of.
    * `weapons/missiles/fire-arms.md`.
    */
-  rocket: { sound: 'L_ROC', volume: 100, pitch: 100 },
+  rocket: { sound: 'L_ROC', volume: 100, pitch: 100, place: Place.World },
   /**
    * The PILLBOX's HEAVY M-GUN going off, once a ROUND of its burst. Skill 45's
    * arm (0x47B5EC, entry 39 of the table at 0x47cf8c) plays index **0x27** at
@@ -683,7 +676,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * `Audio/sfxday.srl` is **`L_MGUN`**, not the hand HEAVY M-GUN's
    * `L_HVYMG`, though at the same pitch. `weapons/emplaced.md`.
    */
-  pillboxMg: { sound: 'L_MGUN', volume: 100, pitch: 85 },
+  pillboxMg: { sound: 'L_MGUN', volume: 100, pitch: 85, place: Place.Point },
   /**
    * The FLAME THROWER's burst — the BURST's noise, not a round's: its arm plays
    * nothing a round (0x47A951..0x47AA0F), and the burst routine plays index
@@ -691,7 +684,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * at 0x479E3C); index 37 of `Audio/sfxday.srl` is **`L_FLAME`**.
    * `weapons/fire/burst.md`.
    */
-  flame: { sound: 'L_FLAME', volume: 100, pitch: 100 },
+  flame: { sound: 'L_FLAME', volume: 100, pitch: 100, place: Place.Riding },
   /**
    * **A CORPSE GOING OFF**, by the death dispatcher's kind (0x4680E0, its arms
    * the table at 0x468B78; `damage/remains.md`, `anim/moment-sounds.md` § The
@@ -701,36 +694,37 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    *
    * Kind 0, on LAND: **12 `E_1` at 80/100** (0x4688B2..0x4688C9).
    */
-  deathLand: { sound: 'E_1', volume: 80, pitch: 100 },
+  deathLand: { sound: 'E_1', volume: 80, pitch: 100, place: Place.Point },
   /** Kind 1, in WATER: **12 `E_1` at 100/100** (0x46894B), then **31
    * `I_SPLASH` at 100/100** (0x468AA3). */
-  deathWet: { sound: 'E_1', volume: 100, pitch: 100 },
-  deathSplash: { sound: 'I_SPLASH', volume: 100, pitch: 100 },
+  deathWet: { sound: 'E_1', volume: 100, pitch: 100, place: Place.Point },
+  deathSplash: { sound: 'I_SPLASH', volume: 100, pitch: 100, place: Place.World },
   /** Kind 3, GIBBED: **32 `I_STAB` at 80/130** (0x468A86), then **63
    * `P_FART2` at 100/120** (0x468AA3). */
-  gibStab: { sound: 'I_STAB', volume: 80, pitch: 130 },
-  gibFart: { sound: 'P_FART2', volume: 100, pitch: 120 },
+  gibStab: { sound: 'I_STAB', volume: 80, pitch: 130, place: Place.Point, priority: 1 },
+  gibFart: { sound: 'P_FART2', volume: 100, pitch: 120, place: Place.Point, priority: 1 },
   /**
    * Kind 2, a body BURNING in the swamp — the arm at 0x468967. Index **37
    * `L_FLAME` at 100/110** (0x468A01), then **89 or 90, `P_SQUEA1` or
    * `P_SQUEA2` by `rand() & 1`, at 90/120** (0x468AA3). No `E_1`: the arm
    * plays only these two.
    */
-  swampFlame: { sound: 'L_FLAME', volume: 100, pitch: 110 },
-  swampSqueal: { sound: 'P_SQUEA1', volume: 90, pitch: 120 },
-  swampSqueal2: { sound: 'P_SQUEA2', volume: 90, pitch: 120 },
+  swampFlame: { sound: 'L_FLAME', volume: 100, pitch: 110, place: Place.Point },
+  swampSqueal: { sound: 'P_SQUEA1', volume: 90, pitch: 120, place: Place.Riding },
+  swampSqueal2: { sound: 'P_SQUEA2', volume: 90, pitch: 120, place: Place.Riding },
   // …and which barrel makes which noise is `BARREL_SOUND` below; a gun it does
   // not name borrows the rifle's, and says so here rather than in the engine,
   // because a sound NAME is this file's business.
   /**
-   * A canopy opening. DECODED, and it settles a question this field used to
-   * carry: `StartParachuting` calls `Sound::Play` directly at 0x471777 with
+   * A PIG's canopy opening; a crate's plays nothing
+   * (`anim/moment-sounds.md` § Three moments that play nothing). DECODED, and
+   * it settles a question this field used to carry: `StartParachuting` calls `Sound::Play` directly at 0x471777 with
    * **53 P_CHUTE** at volume 80. The note that had it going to "an effect
    * spawner", and so being a coincidence, was wrong — it is the play call,
    * and the 0x1e the landing pushes through the same call is the landing
    * sound rather than a collision of numbers.
    */
-  chute: { sound: 'P_CHUTE', volume: 80, pitch: 100 },
+  chute: { sound: 'P_CHUTE', volume: 80, pitch: 100, place: Place.Point },
   /**
    * A pig's canopy ending in WATER. DECODED: the water's touchdown 0x471BE0
    * calls 0x470190 (0x471C19), which plays **25 FT_WATER** at volume 100 and
@@ -739,7 +733,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * `land` and the footstep at `LAND_SCUFF_VOLUME` instead (0x4719DC,
    * 0x4719E9).
    */
-  chuteSplash: { sound: 'FT_WATER', volume: 100, pitch: 100 },
+  chuteSplash: { sound: 'FT_WATER', volume: 100, pitch: 100, place: Place.Point },
   /**
    * The aeroplane that brings a crate, heard before the canopy opens. Play
    * named it — "там ещё звук самолёта перед парашютом" — and the switch-on
@@ -751,7 +745,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * the field is brought by the same call with the same arguments (the
    * arrival, 0x4678D6).
    */
-  plane: { sound: 'BG_PLANE', volume: 70, pitch: 100 },
+  plane: { sound: 'BG_PLANE', volume: 70, pitch: 100, place: Place.Flat },
   /**
    * A grenade going off. DECODED, out of the projectile's own DESTRUCTOR
    * (0x432730, which writes the projectile vtable 0x4BC468 over itself): its
@@ -765,14 +759,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * 12 with a pitch of `0x54 + (rand & 0x20)`, so some of the family jitter
    * it; kind 24's is flat.
    */
-  blast: { sound: 'E_1', volume: 100, pitch: 100 },
+  blast: { sound: 'E_1', volume: 100, pitch: 100, place: Place.World },
   /**
    * 16 GUIDED MISSILE leaving the launcher. DECODED: its fire arm plays
    * `Sound::Play(0x2C, 100, 110)` (0x47AB08, `weapons/missiles.md`) — index 44
    * of `Audio/sfxday.srl`, L_ROC, a tenth over the pitch the ROCKET's own arm
    * gives the same sample.
    */
-  guided: { sound: 'L_ROC', volume: 100, pitch: 110 },
+  guided: { sound: 'L_ROC', volume: 100, pitch: 110, place: Place.World },
   /**
    * 34 HOMING MISSILE leaving the launcher. DECODED: its fire arm plays
    * `Sound::Play(0x2C, 100, 90)` (0x47AFE6, `weapons/missiles.md` § The fire
@@ -780,27 +774,27 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * are told apart by ear. Its burst is the shared tail's E_1 at 100/100
    * (0x43338A), `blast` above.
    */
-  homing: { sound: 'L_ROC', volume: 100, pitch: 90 },
+  homing: { sound: 'L_ROC', volume: 100, pitch: 90, place: Place.World },
   /**
    * 50 JETPACK taking off. DECODED: its fire arm opens with
    * `Sound::Play(0x2C, 100, 100)` (0x47C70A, `weapons/jetpack.md` § The fire
    * arm) — the ROCKET's own L_ROC, flat.
    */
-  jetpack: { sound: 'L_ROC', volume: 100, pitch: 100 },
+  jetpack: { sound: 'L_ROC', volume: 100, pitch: 100, place: Place.World },
   /**
    * …and its pack BURSTING, ridden or let go: the destructor 0x434E48 plays
    * index 13, `E_1000P`, at 100/100 (0x434E66, `weapons/jetpack.md` § Coming
    * down) before its blast, effect 0x52, which plays nothing of its own. A
    * doused pack never reaches the destructor and plays none of it.
    */
-  jetpackBurst: { sound: 'E_1000P', volume: 100, pitch: 100 },
+  jetpackBurst: { sound: 'E_1000P', volume: 100, pitch: 100, place: Place.World },
   /**
    * A pig CRUSHED in a wall (lib/game/crush.ts). Decoded, mix and all: the pig
    * update's crush arm plays index **0x0C at 100/100** at the pig (0x46d851..
    * 0x46d857, `movement/walls.md`) — the same 12, `E_1`, a grenade goes off
    * with.
    */
-  crushed: { sound: 'E_1', volume: 100, pitch: 100 },
+  crushed: { sound: 'E_1', volume: 100, pitch: 100, place: Place.Point },
   /**
    * A BUILDING going up (lib/game/wreck.ts). Decoded, mix and all: the
    * building's dead arm plays index **0x0C at volume 100, pitch 90**
@@ -809,7 +803,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * VEHICLE's wreck arm plays the very same (0x49AC56,
    * `objects/vehicle-wreck.md`, lib/game/hullWreck.ts).
    */
-  wreck: { sound: 'E_1', volume: 100, pitch: 90 },
+  wreck: { sound: 'E_1', volume: 100, pitch: 90, place: Place.Point },
   /**
    * The OUTHOUSE going up. A thing on the map breaking plays nothing of its
    * own — the break handler 0x48D750's arms for a dummy, a target, a tree or a
@@ -817,8 +811,8 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * **12 `E_1` at 100/100, then 89 `P_SQUEA1` at 100/100** (0x48D8AC,
    * 0x48D8C9; `anim/moment-sounds.md` § A thing breaking).
    */
-  bogBang: { sound: 'E_1', volume: 100, pitch: 100 },
-  bogSqueal: { sound: 'P_SQUEA1', volume: 100, pitch: 100 },
+  bogBang: { sound: 'E_1', volume: 100, pitch: 100, place: Place.Point },
+  bogSqueal: { sound: 'P_SQUEA1', volume: 100, pitch: 100, place: Place.Point },
   /**
    * A blast reaching a ground VEHICLE (lib/game/hullDamage.ts). Decoded, mix
    * and all: `Vehicle::OnHit` plays index **0x1D at volume 80, pitch 100** at
@@ -826,14 +820,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * `objects/vehicle-wreck.md` § A blast) — `I_METAL`, softer than the
    * buildings' clang and on every blow rather than half.
    */
-  hullClang: { sound: 'I_METAL', volume: 80, pitch: 100 },
+  hullClang: { sound: 'I_METAL', volume: 80, pitch: 100, place: Place.World },
   /**
    * A pig a turning gun swings into (lib/game/gunSweep.ts). Decoded, mix and
    * all: the building's turn plays index **0x5A at 100/100** at the pig
    * (0x44052B..0x440531, `objects/buildings.md`), P_SQUEA2 — the louder twin
    * of the pain squeal, and the bat's only noise, standing pig or flying.
    */
-  batted: { sound: 'P_SQUEA2', volume: 100, pitch: 100 },
+  batted: { sound: 'P_SQUEA2', volume: 100, pitch: 100, place: Place.Point },
   /**
    * A MINE found by a foot. DECODED, mix and all, and the bank NAMES it: the
    * trigger plays index **0x28 at 100/100** (0x46c072, and the same call from the
@@ -845,20 +839,20 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * What goes off afterwards is `blast` above — the mine's own destructor arm
    * funnels into the very same `E_1` a grenade plays (0x433d1a → 0x435375).
    */
-  mine: { sound: 'L_MINETR', volume: 100, pitch: 100 },
+  mine: { sound: 'L_MINETR', volume: 100, pitch: 100, place: Place.Point },
   /**
    * The BAZOOKA going off. Decoded, mix and all: its fire arm plays index
    * **0x24 at 100/100** (0x47ae9d), and index 36 of `Audio/sfxday.srl` is
    * `L_BAZOO`. Nothing here is a name pick.
    */
-  bazooka: { sound: 'L_BAZOO', volume: 100, pitch: 100 },
+  bazooka: { sound: 'L_BAZOO', volume: 100, pitch: 100, place: Place.World },
   /**
    * The MORTAR going off, and it is decoded down to the index: skill 28's own
    * arm plays `Sound::Play(0x29, 100, 100)` at 0x47ade5, and index 41 of
    * `Audio/sfxday.srl` is **`L_MORT`** — which lands exactly where the column
    * puts it, one past the 40 `L_MINETR` the mine trigger already pins.
    */
-  mortar: { sound: 'L_MORT', volume: 100, pitch: 100 },
+  mortar: { sound: 'L_MORT', volume: 100, pitch: 100, place: Place.World },
   /**
    * 31 AIRBURST and 32 SUPER AIRBURST leaving the hand. DECODED: the two share
    * one fire arm, 0x47AF2A, and it plays `Sound::Play(0x29, 100, 95)`
@@ -866,7 +860,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * a touch lower. Once a throw: the super's two airburst children are made
    * by its destructor (0x433763), not by the fire arm, and are not heard here.
    */
-  airburst: { sound: 'L_MORT', volume: 100, pitch: 95 },
+  airburst: { sound: 'L_MORT', volume: 100, pitch: 95, place: Place.World },
   /**
    * A pig SPENDING ITSELF (lib/game/suicide.ts). Decoded, mix and all: skill
    * 51's arm plays index **0x0D at 100/100** (0x47cbcd), and 13 of
@@ -875,20 +869,20 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * (effect 0x56) plays nothing of its own, so this is the whole noise and
    * `blasted` has to stand out of its way.
    */
-  sacrifice: { sound: 'E_1000P', volume: 100, pitch: 100 },
+  sacrifice: { sound: 'E_1000P', volume: 100, pitch: 100, place: Place.World },
   /**
    * The pig WHISTLING for its air strike as the attack clip starts.
    * Decoded: `Pig::Attack`'s arm for 58 and 59, 0x469BC9, plays index **0x5C**
    * at volume **0x5A** and a pitch of 100 + (rand & 0xF), and 92 of
    * `Audio/sfxday.srl` is **`P_WHISTL`** (`weapons/fire/airstrike-press.md`).
    */
-  strikeWhistle: { sound: 'P_WHISTL', volume: 90, pitch: 100, jitter: 15 },
+  strikeWhistle: { sound: 'P_WHISTL', volume: 90, pitch: 100, jitter: 15, place: Place.Point },
   /**
    * A strike airship letting a BOMB go: `Sound::Play(0x29, 100, 100)` at
    * 0x49B6BD, the mortar's `L_MORT` (`objects/airship.md`, cargo 1; cargo
    * 2's arm jumps into the same call, 0x49B489).
    */
-  bombAway: { sound: 'L_MORT', volume: 100, pitch: 100 },
+  bombAway: { sound: 'L_MORT', volume: 100, pitch: 100, place: Place.Point },
   /**
    * 59's FIRE BOMB bursting in the air: its destructor 0x434248 plays index
    * 13, `E_1000P`, at 100 and a pitch of 0x54 + (rand & 0x20)
@@ -896,63 +890,64 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * § The bombs). cargo 2's drops share cargo 1's `L_MORT` (0x49B489 →
    * 0x49B693).
    */
-  fireBombBurst: { sound: 'E_1000P', volume: 100, pitch: 0x54, jitter: 0x20 },
+  fireBombBurst: { sound: 'E_1000P', volume: 100, pitch: 0x54, jitter: 0x20, place: Place.World },
   /**
    * …and the bomb GOING OFF: its destructor 0x434115 plays index 13,
    * `E_1000P`, at 100 and a pitch of 0x5E + (rand & 0x20) before it spawns
    * its 0x57 (`objects/airship.md` § The bombs); the effect is silent.
    */
-  bombBlast: { sound: 'E_1000P', volume: 100, pitch: 0x5e, jitter: 0x20 },
+  bombBlast: { sound: 'E_1000P', volume: 100, pitch: 0x5e, jitter: 0x20, place: Place.World },
   /**
    * The BIG_GUN firing its 39 LONG RANGE SHELL: the arm plays index **0x23**,
    * `L_ARTIL`, at 100/100 (0x47B483..0x47B499, `weapons/artillery.md` § The
    * fire arm).
    */
-  artillery: { sound: 'L_ARTIL', volume: 100, pitch: 100 },
+  artillery: { sound: 'L_ARTIL', volume: 100, pitch: 100, place: Place.World },
   /**
    * …and the shell GOING OFF: its destructor's tail plays index 13,
    * `E_1000P`, at 100/100 (0x434D5D..0x434D69), after its 0x4E
    * (`weapons/artillery.md` § The six shells); the effect is silent. The GAS
    * SHELL's destructor (0x4344F4) jumps into the same tail after its 0x5E.
    */
-  shellBlast: { sound: 'E_1000P', volume: 100, pitch: 100 },
+  shellBlast: { sound: 'E_1000P', volume: 100, pitch: 100, place: Place.World },
   /**
    * …and the SHOCK SHELL's first: its destructor plays index **0x2E**,
    * `P_BOUNCE`, at 100/100 after its 0x50 (0x434CD1..0x434CDE), then goes on
    * into the same tail for `E_1000P` (`weapons/artillery.md` § The six
    * shells).
    */
-  shockBounce: { sound: 'P_BOUNCE', volume: 100, pitch: 100 },
+  shockBounce: { sound: 'P_BOUNCE', volume: 100, pitch: 100, place: Place.World },
   /**
    * …and the FIRE RAIN SHELL going off: kind 5's destructor arm plays index
    * 13, `E_1000P`, at 100 and a pitch of 0x54 + (rand & 0x20) after its 0x4D
    * (0x4345B9..0x4345CD, `weapons/artillery.md` § The six shells) — the
    * jitter the other shells' shared tail does not have.
    */
-  fireRainShellBlast: { sound: 'E_1000P', volume: 100, pitch: 0x54, jitter: 0x20 },
+  fireRainShellBlast: { sound: 'E_1000P', volume: 100, pitch: 0x54, jitter: 0x20, place: Place.World },
   /**
    * The pig WHISTLING for its SPECIAL OPS airship at the press: `Pig::Fire`'s
    * arm for 57, 0x469554, plays index **0x5C** — `P_WHISTL` — at 100 and 100,
    * no jitter (`objects/airship.md`).
    */
-  airliftWhistle: { sound: 'P_WHISTL', volume: 100, pitch: 100 },
+  airliftWhistle: { sound: 'P_WHISTL', volume: 100, pitch: 100, place: Place.World },
   /**
    * …and SQUEALING as the airship lets it go: the cargo-4 arm plays index
    * **0x59** at **0x5A** and **100** (0x49B250..0x49B268), and 89 of
    * `Audio/sfxday.srl` is **`P_SQUEA1`** (`objects/airship.md`).
    */
-  airliftSqueal: { sound: 'P_SQUEA1', volume: 90, pitch: 100 }
+  airliftSqueal: { sound: 'P_SQUEA1', volume: 90, pitch: 100, place: Place.Point }
 }
 
 /** A strike airship's engine: `EN_BIP`, index 0x0A, looping on the vehicle
- * (0x49D001, `objects/airship.md` § The flight). Its volume and pitch are the
- * flight's own (lib/game/airship.ts). */
-export const DRONE_SOUND = 'EN_BIP'
+ * (0x49D001, `objects/airship.md` § The flight), on one of the four kept
+ * channels. Its volume and pitch are the flight's own (lib/game/airship.ts). */
+export const DRONE = { sound: 'EN_BIP', place: Place.RidingKept, loop: true }
 
 /** A turning gun's motor: `EN_TANK`, index 0x0B, looping on the building
- * (0x43FADC, 0x43FCFB; `objects/buildings.md` § The motor). Its volume and
+ * (0x43FADC, 0x43FCFB; `objects/buildings.md` § The motor), on one of the
+ * eight world channels: its argument 5 is 0xFFFF and not −1. Its volume and
  * pitch are the ramp's own (lib/game/motorRamp.ts). */
-export const MOTOR_SOUND = 'EN_TANK'
+export const MOTOR = { sound: 'EN_TANK', place: Place.Riding, loop: true }
 
 /**
  * Which barrel makes which noise, by skill.
@@ -993,6 +988,7 @@ export const BARREL_SOUND: Record<
   number,
   | 'pistol'
   | 'rifle'
+  | 'rifleBurst'
   | 'sniper'
   | 'machineGun'
   | 'heavyMg'
@@ -1013,7 +1009,7 @@ export const BARREL_SOUND: Record<
   // 8 and 9, the two bursts with a report a round: 8's arm plays the rifle's
   // own 0x2B at 100/100 (0x47A41F), 9's the pillbox's 0x27 at 100/100
   // (0x47A5BD), each once a round of its burst.
-  8: 'rifle',
+  8: 'rifleBurst',
   9: 'machineGun',
   10: 'heavyMg',
   11: 'sniper',
@@ -1071,20 +1067,21 @@ export const BURST_SOUND: Record<number, 'flame'> = {
 }
 
 /**
- * Play a cue the way the exe would: both scales are percentages of nominal,
- * and the jitter is added to the pitch.
+ * A cue with its rolls made, the way the exe makes them at the call site: the
+ * jitter goes onto the pitch, the duck comes off the volume.
  *
  * `random` is injectable so a spec can pin it.
  */
-export function playCue(bank: Bank, cue: Cue, random: () => number = Math.random): void {
-  const spread = cue.jitter ? Math.floor(random() * (cue.jitter + 1)) : 0
-  const off = cue.duck ? Math.floor(random() * (cue.duck + 1)) : 0
-  bank.play(cue.sound, {
-    gain: Math.max(0, cue.volume - off) / 100,
-    rate: (cue.pitch + spread) / 100,
-    ...(cue.pan === undefined ? {} : { pan: cue.pan })
-  })
+export function askOf(cue: Cue, random: () => number = Math.random): Ask {
+  const { jitter, duck, ...said } = cue
+  const spread = jitter ? Math.floor(random() * (jitter + 1)) : 0
+  const off = duck ? Math.floor(random() * (duck + 1)) : 0
+  return { ...said, volume: Math.max(0, cue.volume - off), pitch: cue.pitch + spread }
 }
+
+/** Play a cue from where its moment happens. */
+export const playCue = (ears: Ears, cue: Cue, from: From, random: () => number = Math.random): Sounding =>
+  ears.play(askOf(cue, random), from)
 
 /**
  * WHAT THE GROUND SOUNDS LIKE — the tile's terrain type to one of the bank's
@@ -1155,7 +1152,9 @@ export const stepCue = (surface: number, foot: number, soft: boolean): Cue => ({
   sound: SURFACE_SOUNDS[surface] ?? SURFACE_DEFAULT,
   volume: soft ? STEP_VOLUME.soft : STEP_VOLUME.loud,
   pitch: FOOT_PITCH[foot] ?? 100,
-  duck: STEP_DUCK
+  duck: STEP_DUCK,
+  // Both calls place it at the pig and leave it there (0x4753C0, 0x4753FF).
+  place: Place.Point
 })
 
 /** …and the sand under it, at the same mix. */
@@ -1179,13 +1178,14 @@ export const scuffCues = (surface: number, volume: number = SCUFF_VOLUME): Cue[]
 ]
 
 export interface BattleSounds {
-  /** Call once per frame with the acting pig's state. */
+  /** Call once per frame with the acting pig's state: every noise of it is
+   * that pig's. */
   follow(state: LocomotionState, swimming: boolean): void
   /** Start again on a new pig, without firing anything for the change. */
   reset(): void
 }
 
-export function createBattleSounds(bank: Bank): BattleSounds {
+export function createBattleSounds(ears: Ears): BattleSounds {
   let airborne = false
   let ejected = false
   let wet = false
@@ -1203,12 +1203,12 @@ export function createBattleSounds(bank: Bank): BattleSounds {
         // A new pig starts wherever it starts; only CHANGES make a noise.
         fresh = false
       } else {
-        if (thrown && !ejected) playCue(bank, BATTLE_SOUNDS.ejected)
-        else if (flying && !airborne) playCue(bank, BATTLE_SOUNDS.jump)
+        if (thrown && !ejected) playCue(ears, BATTLE_SOUNDS.ejected, ears.acting())
+        else if (flying && !airborne) playCue(ears, BATTLE_SOUNDS.jump, ears.acting())
         // Coming to rest plays nothing here: a FLYING body settles through
         // 0x471350, which plays nothing, and a plain landing's sound is the
         // engine's `landed` (audio/battleAudio.ts), every pig's and not only this one.
-        if (swimming !== wet) playCue(bank, BATTLE_SOUNDS.splash)
+        if (swimming !== wet) playCue(ears, BATTLE_SOUNDS.splash, ears.acting())
       }
 
       airborne = flying

@@ -35,11 +35,10 @@ import { TrailId } from '../src/lib/game/trail'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
 import { weaponOf } from '../src/lib/game/weapons'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
 import { press } from './weapons/kit'
+import { earsThat, noted } from './listening'
 
 const SHELL = SKILL.GAS_SHELL
 
@@ -123,11 +122,8 @@ const between = (): number => {
 /** The sounds one event asks the bank for. */
 const heardOf = (event: BattleEvent): { name: string; gain: number; rate: number }[] => {
   const played: { name: string; gain: number; rate: number }[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-  }
-  createBattleAudio(() => bank).listen(event)
+  const ears = earsThat((ask) => void played.push(noted(ask)))
+  createBattleAudio(ears).listen(event)
   return played
 }
 

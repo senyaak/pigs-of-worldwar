@@ -39,7 +39,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [ambient-airship.md](ambient-airship.md) — the airship the battle sends by itself: the gate, the way in, the one-way banking cruise, the drone
 - [animation.md](animation.md) — the library, clip indices from call sites, clip events, the slide, the idle cycle, the face
 - [barrels.md](barrels.md) — the gun hung on a big gun, a pillbox and a tank: its hinge, its tilt, the carrier's turn, the round from its tip
-- [battle-sound.md](battle-sound.md) — where a sound is: the speech duck, the falloff, the pan; the ambience's three counters, its plays, what cuts them
+- [battle-sound.md](battle-sound.md) — where a sound is: the speech duck, the falloff, the pan, the twenty-four channels, the loudness, and which sound is placed how; the ambience's three counters, its plays, what cuts them
 - [bridges-and-ramps.md](bridges-and-ramps.md) — tilted ramps and roofs, walking them, bridges, their sound, CAMP's gap
 - [buildings.md](buildings.md) — the two hospitals among the six buildings, a pillbox's magazine (45 and 46, three rounds each), a building broken by a blast: its pigs put out, then its own blast
 - [camera.md](camera.md) — the press view of 35..38 and 51..56, a flight's aim point, which may leave it out of the top of the frame
@@ -64,11 +64,12 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the battle's keys, the joystick's stick
 - [knock-and-throw.md](knock-and-throw.md) — a flight bowls a pig over, a bullet's knock, damage throws
 - [load-screen.md](load-screen.md) — the grunt that crosses the screen after every battle, before a one-player mission and back to the squad: its two branches, the nation, the overlay pig
+- [loose-scenery.md](loose-scenery.md) — a breakable knocked loose: how it falls, turns and lands, that only the boots come back to rest, what wears it out, its box and its model
 - [map-limit.md](map-limit.md) — who the line holds, a thrown pig's walk home, the turn waiting for it
 - [map-records.md](map-records.md) — player counts, true world coordinates, spawn slots, solidity
 - [menu-back-keys.md](menu-back-keys.md) — BACKSPACE goes back to where the player came from, ESC to the main menu or the question whether to quit
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names
-- [moment-sounds.md](moment-sounds.md) — a skill chosen clicks twice on the right, a weapon drawn sounds S_UNHOLS, a promotion point whoops, a break is silent but for the outhouse, a bouncing grenade clicks, a parachute is heard only at the ground
+- [moment-sounds.md](moment-sounds.md) — a skill chosen clicks twice on the right, a weapon drawn sounds S_UNHOLS, a promotion point whoops, a break is silent but for the outhouse, a bouncing grenade clicks, a parachute is heard only at the ground; a crate's canopy, a missed swing and SKIP TURN have no sound
 - [movement.md](movement.md) — contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
 - [music.md](music.md) — the CD plays one track a cue at its level; Track31 at 80 for a won battle, silence for any other end; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints

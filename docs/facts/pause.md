@@ -73,7 +73,7 @@ goes silent and plays on.** `[exe]`, `library/window-focus.md`
   keep PLAYING, unheard, and on return each is heard from where it has got
   to. `audio/focus.ts` follows the window's focus and holds a FOCUS gain at
   zero meanwhile: the bank's effects and speech pass through it
-  (`audio/bank.ts`), and so does the pause menu's click
+  (`audio/mixer.ts`), and so does the pause menu's click
   (`audio/menuClick.ts`). A gain and not a suspend, because a suspended
   context stops its clock and would bring every line back from where it was
   cut.

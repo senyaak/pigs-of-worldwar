@@ -32,9 +32,8 @@ import type { Strikes } from '../src/lib/game/strikes'
 import type { Heals } from '../src/lib/game/healing'
 import type { Sights } from '../src/lib/game/sights'
 import type { Anim } from '../src/lib/game/anim'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
+import { earsThat, noted } from './listening'
 
 const HOMING = 34
 const GRENADE = 24
@@ -280,11 +279,8 @@ test.describe('R2 place, then fire — the first press puts the target down', ()
 
 test('R2 the pig the target snaps onto squeals: P_SQUEA1 at 90/120; a bare point is silent', { tag: '@nodata' }, () => {
   const played: { name: string; gain: number; rate: number }[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-  }
-  const audio = createBattleAudio(() => bank)
+  const ears = earsThat((ask) => void played.push(noted(ask)))
+  const audio = createBattleAudio(ears)
   audio.listen({ kind: 'targetPlaced', at: { x: 0, y: 0, z: 0 }, pig: null })
   expect(played).toEqual([])
   audio.listen({ kind: 'targetPlaced', at: { x: 0, y: 0, z: 500 }, pig: 1 })

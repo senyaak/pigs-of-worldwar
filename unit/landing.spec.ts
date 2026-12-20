@@ -36,11 +36,12 @@ import {
 import { ANIM, EJECT_SPEED, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
+import type { Ears } from '../src/renderer/src/audio/ears'
 import { createBattleSounds } from '../src/renderer/src/audio/battle'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
+import { earsThat, noted } from './listening'
+import type { Noted } from './listening'
 
 const FREE_GROUND = terrain(() => 0)
 const WALL_GROUND = terrain(
@@ -381,8 +382,8 @@ function climb(obstruction: Obstruction) {
   const pig = pigAt()
   const heard: BattleEvent[] = []
   chargeLanding(pig, state, false, (event) => void heard.push(event))
-  const { bank, played } = listening()
-  const audio = createBattleAudio(() => bank)
+  const { ears, played } = listening()
+  const audio = createBattleAudio(ears)
   for (const event of heard) audio.listen(event)
   return { pig, state, thuds: heard.filter((one) => one.kind === 'thudded'), played: played.map((one) => one.name) }
 }
@@ -416,23 +417,17 @@ test('the thud, the dust, the fork and the fatigue do not ask which contact it w
 
 // ——— what is heard ———
 
-const listening = (): { bank: Bank; played: { name: string; gain: number; rate: number }[] } => {
-  const played: { name: string; gain: number; rate: number }[] = []
-  return {
-    played,
-    bank: {
-      ...SILENT,
-      play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-    }
-  }
+const listening = (): { ears: Ears; played: Noted[] } => {
+  const played: Noted[] = []
+  return { played, ears: earsThat((ask) => void played.push(noted(ask))) }
 }
 
 test('a thud is I_PICKUP at the event\'s volume, over the ground\'s scuff at 40', { tag: '@nodata' }, () => {
   // exe: anim/audio-events.md, index 30 is I_PICKUP; movement/landing.md 0x4711aa
   // plays it at `100 + (rand & 63)` and 0x4711b8 is `Pig::Footstep(0, 40, 0, 0)`:
   // foot 0, the ground's file over the sand, each at 40 less `rand & 15`.
-  const { bank, played } = listening()
-  const audio = createBattleAudio(() => bank)
+  const { ears, played } = listening()
+  const audio = createBattleAudio(ears)
   audio.listen({ kind: 'thudded', at: { x: 0, y: 0, z: 0 }, volume: 37, surface: 7, dust: false })
   expect(played.map((one) => one.name)).toEqual(['I_PICKUP', 'FT_SAND', 'FT_SAND'])
   expect(played[0].gain).toBeCloseTo(0.37, 6)
@@ -449,8 +444,8 @@ test('coming to rest makes no sound of the follower\'s own, plain or flying', { 
   // landing's I_PICKUP is `Pig::Land`'s (0x470b0c), heard through `landed` below
   // for every pig, so the acting pig's follower must not play it a second time.
   const rests = (hurled: boolean): string[] => {
-    const { bank, played } = listening()
-    const sounds = createBattleSounds(bank)
+    const { ears, played } = listening()
+    const sounds = createBattleSounds(ears)
     const state = createLocomotion(FREE_GROUND, 0, 0, 0)
     sounds.follow(state, false)
     state.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null, hurled }
@@ -481,8 +476,8 @@ function plainLanding(state: ReturnType<typeof plainContact>) {
   const pig = pigAt()
   const heard: BattleEvent[] = []
   chargeLanding(pig, state, false, (event) => void heard.push(event))
-  const { bank, played } = listening()
-  const audio = createBattleAudio(() => bank)
+  const { ears, played } = listening()
+  const audio = createBattleAudio(ears)
   for (const event of heard) audio.listen(event)
   return { pig, heard, played }
 }
@@ -651,8 +646,8 @@ function splashOf(across: number, down: number) {
   const heard: BattleEvent[] = []
   chargeLanding(pig, state, false, (event) => void heard.push(event))
   expect(state.waterArm, 'the answer clears the record').toBeNull()
-  const { bank, played } = listening()
-  const audio = createBattleAudio(() => bank)
+  const { ears, played } = listening()
+  const audio = createBattleAudio(ears)
   for (const event of heard) audio.listen(event)
   return { pig, heard, played }
 }

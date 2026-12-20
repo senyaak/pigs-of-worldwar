@@ -27,10 +27,9 @@ import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
 import { isDead, die } from '../src/lib/game/health'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
+import { earsThat, noted } from './listening'
 
 const STEP = 1 / 60
 
@@ -139,11 +138,8 @@ function slamAt(speed: number, health = 75, onObject = false, dead = false) {
   state.impact = { speed, flying: true, onObject, surface: 7 }
   chargeLanding(pig, state, false, (event) => void heard.push(event))
   const played: { name: string; gain: number; rate: number }[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-  }
-  const audio = createBattleAudio(() => bank)
+  const ears = earsThat((ask) => void played.push(noted(ask)))
+  const audio = createBattleAudio(ears)
   for (const event of heard) audio.listen(event)
   // What these specs order is what is HEARD and SHOWN — the landing's sound,
   // the floating number, the thud. `hurt` is neither: it is TakeDamage's arm

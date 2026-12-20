@@ -459,7 +459,7 @@
   VOICES as the speech flag. BACK slides the knobs home, then the panel
   drops away and the machine falls back (0x4261C5). `lib/game/volumeControl.ts`,
   `ui/volumeControl.ts`. **The pause opens on the engine's levels**, which
-  this writes too (`audio/bank.ts`, `engineMix`).
+  this writes too (`audio/mixer.ts`, `engineMix`).
 - `[exe]` **VOLUME CONTROL's knobs are the army's own four bytes**, saved
   and loaded with it ([saves.md](saves.md)). `[gap]` Not built: the frontend's cold start handing the engine 80 / 80 / STEREO / speech on
   (0x426E05) and re-entry handing it the team's bytes TIMES EIGHT (0x426E43),

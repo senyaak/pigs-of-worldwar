@@ -16,6 +16,7 @@ import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
 import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
 import type { PigPlate } from '../contracts/overlay'
+import type { HeardSound } from '../contracts/sound'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import { controller } from '../input/controller'
 import { inWater } from '../../../lib/game/locomotion'
@@ -113,6 +114,8 @@ export interface DebugParts {
   /** Every sound the battle has played, in order — out of the sound domain
    * (contracts/sound.ts), because a spec cannot listen. */
   sounds: () => string[]
+  /** …and where each one was: its volume, its pan, its channel. */
+  heard: () => HeardSound[]
   /** How far the name plates are faded in, 0 to 255 (lib/game/platesUp.ts). */
   platesUp: () => number
   /** Whether a side is MISSING its turn — the card ">S MISSES A TURN!" is up
@@ -303,8 +306,8 @@ export interface DebugParts {
   /** Take the barrels off the picture, or put them back — drawn with and
    * without, as `paintLobs` does for the lobs. */
   paintBarrels: (live: boolean) => void
-  /** A vehicle record's hull as the scene draws it (three/mountArt.ts), or null
-   * where the record is not drawn. */
+  /** A vehicle record's hull as the scene draws it (three/mountArt.ts), or any
+   * other record's model the same way, or null where the record is not drawn. */
   hull: (id: number) => DrawnHull | null
   /** Draw every hull level, or leaning again — drawn with and without, until
    * it is put back. */
@@ -529,6 +532,13 @@ export interface DebugParts {
   /** Park this hull at (x, z) at this box yaw, set down on the ground there: near
    * the edge is a long drive from where any map puts one. Staging. */
   parkHull: (id: number, x: number, z: number, turn: number) => void
+  /** Knock this breakable loose with this motion, world units a frame and a spin
+   * (lib/game/wokenPieces.ts). Staging: no blow does it yet, #590. */
+  wakePiece: (
+    id: number,
+    velocity: { x: number; y: number; z: number },
+    spin: { x: number; y: number; z: number }
+  ) => void
   /** Bring this pig down with nobody's blow behind it: the turn is not spent, so
    * a paint spec can look at the empty spot from the view it had
    * (e2e/002/proving-dummies.spec.ts). */
@@ -571,6 +581,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       flingOther: parts.flingOther,
       standPig: parts.standPig,
       parkHull: parts.parkHull,
+      wakePiece: parts.wakePiece,
       fell: parts.fell,
       wound: parts.wound,
       poison: parts.poison,
@@ -812,6 +823,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** Every sound the battle has played, in order — a spec cannot listen,
        * so this is what it asserts on instead. */
       sounds: () => parts.sounds(),
+      /** …and how each was placed (contracts/sound.ts, `HeardSound`). */
+      heard: () => parts.heard(),
       /** The squads as they were fielded — where each pig started, what class
        * the map called it, which record it was built from, what it carries,
        * and which art it actually wears. */

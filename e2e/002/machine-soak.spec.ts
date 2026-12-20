@@ -1,4 +1,4 @@
-// PHASE 002 (domain) — THE FREEZE SOAK: machine against machine on three
+// PHASE 002 (domain) — THE FREEZE SOAK: machine against machine on four
 // shipped maps, seeded, stepped until a side wins, and EVERY TURN must hand
 // over. No app, no renderer: the battle is built out of real map data in plain
 // Node, as `machine-mission.spec.ts` builds ESTU.
@@ -15,10 +15,13 @@
 // What it found (#135): a body thrown against an object on a slope never
 // landed, held on one spot while the slope bounced it for ever. The bounce off
 // the object's side ended that (#771, unit/sideBounce.spec.ts); the seeds it
-// hung are in the list below.
+// hung are in the list below. And a step that never ended (#1335): the path
+// grid of a pig standing on the grid's rim, filled for ever
+// (unit/searchGridRim.spec.ts).
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { expect, test } from '@playwright/test'
 
 import { GAME_DIR } from '../launch'
@@ -64,8 +67,16 @@ const SOAK: readonly { map: string; seeds: readonly number[] }[] = [
   // Positions 7 and 8, 45 s a turn: the two maps a seed hung on before #771,
   // TWIN's 4 and 8 and SNIPER's 3.
   { map: 'TWIN', seeds: [1, 3, 4, 5, 6, 8] },
-  { map: 'SNIPER', seeds: [2, 3, 4, 7, 8] }
+  { map: 'SNIPER', seeds: [2, 3, 4, 7, 8] },
+  // Position 12, 45 s a turn: in its sixteenth turn M. CHIEN thinks on tile
+  // (10, 7), the path grid's first row, where the battle froze before #1335.
+  { map: 'OASIS', seeds: [2] }
 ]
+
+/** How long one battle may run on this machine before it is stopped: a step
+ * that never ends is no turn to time, and would hang the run instead of
+ * failing it. The longest here takes about five seconds. */
+const BATTLE_MS = 60_000
 
 /** What one map is built from: read once, a battle built from it per seed. */
 interface MapData {
@@ -229,7 +240,7 @@ for (const { map, seeds } of SOAK) {
     skipWithoutGame()
     const data = await loadMap(map)
     for (const seed of seeds) {
-      const battle = soak(data, seed)
+      const battle = runInNewContext('work()', { work: () => soak(data, seed) }, { timeout: BATTLE_MS }) as Soaked
       const survivors = battle.game.players.map((player) => player.pigs.filter((pig) => !isDead(pig)).length)
       console.log(
         `${map} seed ${seed}: ${battle.outcome} after ${battle.turns} turns, ${Math.round(battle.battleSeconds)} s of battle; worst turn ${battle.worstOver.toFixed(1)} s past its clock; standing ${survivors.join(' v ')}`
