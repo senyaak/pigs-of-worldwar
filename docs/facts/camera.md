@@ -108,7 +108,8 @@
   branch 0x4A4181..0x4A43BF, asked for as `0x49F740(0x11, 0)` (0x492EC8).
   Code: `lib/game/barrelCam.ts`, `lib/game/barrel.ts` `barrelHinge`,
   `three/chase.ts` `barrel`; specs `unit/barrelCam.spec.ts`,
-  `e2e/002/camera.spec.ts`.
+  `e2e/002/camera.spec.ts`. Its two black side bars and crosshair, and the
+  rifle cam's mask, are the dashboard's ([hud.md](hud.md)).
 - `[gap]` **The barrel is not hidden while the barrel cam is up.** The exe
   clears the barrel's draw byte on entering the view and sets it again the
   frame the aim key goes up (`weapons/fire/barrel-cam.md` § The barrel is
@@ -187,7 +188,8 @@
   Code: `lib/game/targetView.ts`, spec `unit/targetView.spec.ts`. The battle opens it when 34 is taken in hand
   and the renderer stands its camera where the engine's view is
   (`lib/game/homingAim.ts`, `three/chase.ts` `target`,
-  `e2e/002/homing-view.spec.ts`).
+  `e2e/002/homing-view.spec.ts`). While it is up the sky dims to black and the haze
+  lifts ([sky.md](sky.md)).
 
 - `[exe]` **THE BLAST VIEW, mode 2**, which 51 SUICIDE asks for once the
   blast is made. The camera does not cut or pull back: it stays where the

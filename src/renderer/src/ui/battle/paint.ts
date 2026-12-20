@@ -3,6 +3,7 @@
 
 import { SKILL } from '../../../../lib/game/skills'
 import type { UiCore } from './core'
+import { overlayFor } from '../hud/sights'
 import { GET_READY, MISSES_TURN, MISSION_ACCOMPLISHED, MISSION_FAILED, lensFor } from './lines'
 import { applyStep } from './steps'
 import { cue } from './tutorial'
@@ -74,7 +75,9 @@ export const paint = (core: UiCore, now: number): void => {
     // …and whether the gauge's red lens is lit for the thing in hand
     // (`lensFor`, library/lens.md).
     lens: lensFor(state.game.currentPig.holding),
-    scope: state.scene.scoped(),
+    // The rifle cam and the barrel cam lay the sights overlay: the side bars in
+    // a building or a vehicle, the mask on foot (ui/hud/sights.ts).
+    sights: overlayFor(state.scene.scoped(), state.scene.battle.view().inside !== null),
     // The map is centred on the camera and turned by it, and it shows what
     // the side whose turn it is can see (lib/game/scanner.ts).
     eye: state.scene.eye(),

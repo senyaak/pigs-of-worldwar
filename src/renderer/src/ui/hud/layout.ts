@@ -164,30 +164,6 @@ export const LAYOUT = {
     /** The pair above the left end, `newpow1` then `newpow2`. */
     cap: { x: 0, y: -18 }
   },
-  /**
-   * The scope the aim view looks through. Both numbers are EYEWORK, like the
-   * rest of this object — nudge them in the console against the real screen
-   * and `pow.hud.print()` the result back out.
-   *
-   * `surround` is not eyework: rgb(8,8,8) is the colour of the `sights`
-   * quadrant's own outer corner, read out of the TIM, so the fill beyond the
-   * four pieces matches the art exactly rather than nearly.
-   */
-  scope: {
-    /** How wide the hole is, of the authored 480-tall view. */
-    size: 400,
-    surround: 'rgb(8,8,8)',
-    /**
-     * How far each piece runs PAST its own edge, in authored pixels.
-     *
-     * The four quadrants and the surround around them are drawn through a
-     * fractional `scale`, so an edge that ends exactly where its neighbour
-     * begins lands between two device pixels and the join shows as a seam.
-     * Everything at a join is the same solid rgb(8,8,8), so a pixel of
-     * overlap costs nothing and closes all five of them.
-     */
-    overlap: 1
-  },
   plate: {
     /**
      * How far the BLACK OUTLINE stands off the letters, in screen pixels.
