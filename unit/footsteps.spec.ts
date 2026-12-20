@@ -10,7 +10,7 @@ import { test, expect } from '@playwright/test'
 import { createAnim } from '../src/lib/game/anim'
 import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
-import { DEFAULT_ARM, createFootsteps, surfaceUnder } from '../src/lib/game/footsteps'
+import { DEFAULT_ARM, createFootsteps, footfallsOf, surfaceUnder } from '../src/lib/game/footsteps'
 import type { Pig } from '../src/lib/game/game'
 import { throwHoofPuff } from '../src/lib/game/hoofPuff'
 import { THUD_SPEED, answerLanding } from '../src/lib/game/landing'
@@ -33,7 +33,7 @@ const pigAt = (id: number, y = 0): Pig =>
   ({ id, health: 75, exertion: 0, position: { x: 100, y, z: 300 }, body: { height: 0 } }) as unknown as Pig
 
 /** Every clip a second long, so one second is one lap of any of them. */
-const CLIPS = Array.from({ length: 8 }, () => ({ frameCount: 25 }))
+const CLIPS = Array.from({ length: 12 }, () => ({ frameCount: 25 }))
 
 /** One lap of `clip` on each pig, with `acting` the pig whose turn it is:
  * every step the routine made. */
@@ -134,4 +134,34 @@ test('R3: a deck that holds the feet more than 32 over the grass takes the defau
   expect(stepCue(step.surface, step.foot, step.soft).sound).toBe(SURFACE_DEFAULT)
   expect(SURFACE_DEFAULT).toBe('FT_STONE')
   expect(throwHoofPuff(step.surface, step.at, () => 0.5)).toBeNull()
+})
+
+// ——— #710 R9: the bare steps, ids 11 and 12 ———
+
+test('#710 R9: the scramble steps twice a pass, foot 2 then foot 1, at 45 with no sand under them', { tag: '@nodata' }, () => {
+  const pig = pigAt(1)
+  // anim/clip-event-sounds.md § Which clips carry them — "Clip 11's row at frame 2 is
+  // events 52 + 12 and at frame 6 events 53 + 11"; exe: 0x47381F, 0x473842 —
+  // `Pig::Footstep(1 or 2, 45, 0, 1)`, the fourth argument suppressing the FT_SAND
+  // layer (anim/audio-events.md § The mix, 0x4753C5)
+  const steps = lap([{ pig, clip: ANIM.SCRAMBLE }], pig)
+  expect(steps.map(({ foot, soft, bare }) => ({ foot, soft, bare }))).toEqual([
+    { foot: 2, soft: false, bare: true },
+    { foot: 1, soft: false, bare: true }
+  ])
+  // …and every other footstep id passes 0: the run's two steps keep their sand
+  expect(lap([{ pig, clip: ANIM.RUN }], pig).every(({ bare }) => !bare)).toBe(true)
+})
+
+test('#710 R9: clip 55 and clip 28 carry the bare steps too', { tag: '@nodata' }, () => {
+  // anim/audio-events.md § Where the events are — "clip 55 the same pair at frames 5
+  // and 8, and clip 28 a 12 at frame 23.8 besides its 2" (phases 455, 728; 2376, 3465)
+  expect(footfallsOf(55)).toEqual([
+    { phase: 455, foot: 2, soft: false, bare: true },
+    { phase: 728, foot: 1, soft: false, bare: true }
+  ])
+  expect(footfallsOf(28)).toEqual([
+    { phase: 2376, foot: 2, soft: false, bare: true },
+    { phase: 3465, foot: 2, soft: false, bare: false }
+  ])
 })
