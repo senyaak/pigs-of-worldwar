@@ -631,8 +631,8 @@ function toBriefing(replayAt?: number, fought?: FoughtPig[]): void {
   const level = (save && mapAt(position)) || NO_CAMPAIGN_MAP
   // WHO takes the field is the SAVE's: the first `fieldedAt` of the roster,
   // under the team's own name — one pig on the training ground, three at
-  // ESTU, five from then on. The roster is packed standing-first by
-  // `regroup`, so the front slots are the front line (lib/game/roster.ts).
+  // ESTU, five from then on. `regroup` fills every hole a win leaves from the
+  // bench, so the front slots are the front line (lib/game/roster.ts).
   //
   // A REPLAY hands in the squad that FINISHED the mission instead — the
   // save's own record, with the ranks they wore then (`[play]`, 2026-08-26:
@@ -747,7 +747,7 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
     // holds those slots today.
     const shown = (pig: FoughtPig): Pig => ({
       name: pig.name, identity: pig.identity, rank: pig.rank,
-      missions: 0, score: 0, fell: -1, rotations: freshRotations()
+      missions: 0, score: 0, fell: -1, rotations: freshRotations(), lossMark: false
     })
     const bench = save.squad.filter((pig) => !replaySquad.some((one) => one.name === pig.name))
     const squad = [...replaySquad, ...bench].slice(0, SQUAD_SIZE).map(shown)
@@ -761,8 +761,8 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
   // The battle's dead land on the ROSTER first, in the order they went down —
   // the original writes `pig+0x2C` on the live team the same way — so the
   // debrief's fates and `missionWonResult`'s losses both read the truth.
-  // Not for good yet: CONTINUE settles it through `acceptMission`, and every
-  // other way out stands the squad back up (`discardMission`).
+  // Not for good yet: CONTINUE and EDIT SQUAD settle it through
+  // `acceptMission`, and RETRY stands the squad back up (`discardMission`).
   for (const slot of fallen) fall(save.squad, slot)
   // BOOT CAMP NEVER SEES THE DEBRIEF (`showsDebrief`, 0x47E61F): a win is
   // settled at once — `EndOfMission` and no award (0x47E69A..0x47E6B1) — and
@@ -779,9 +779,11 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
     return
   }
   if (exit === 'won') campaign.missionWonResult(kills, points, rotations)
+  else campaign.missionLostResult(rotations)
   // The debrief reads the save AS THE MISSION FOUND IT — the position still
   // naming the played mission, the squad carrying its fell marks; the settled
-  // result waits in `campaign.afterMission()` for CONTINUE to take it.
+  // result waits in `campaign.afterMission()` for CONTINUE (a win) or EDIT
+  // SQUAD (a loss) to take it.
   debrief.show(exit === 'won', save, points)
   show('debrief')
   void debrief.load()
@@ -834,9 +836,12 @@ function settleMission(): void {
 // position, tokens — prints the NEWSPAPER (a campaign win only —
 // never the training ground, a loss or a retry, the exe's own gates) and
 // stands on the squad; ESCAPE is RETRY, which throws the result away and
-// takes the field again. A LOSS, and an ABORT with it: SPACE is RETRY (there
-// is nothing to take — the manual's "do the level all over again"), ESCAPE is
-// EDIT SQUAD, which walks away to the squad with the mission still waiting.
+// takes the field again. A LOSS, and an ABORT with it: SPACE is RETRY, the
+// rollback to the record START MISSION backed up (the manual's "do the level
+// all over again"); ESCAPE is EDIT SQUAD, which takes what the loss page left
+// — all eight pigs, the dead stood up and marked, no step, no reward — and
+// walks to the squad with the mission still waiting (`debrief/edit-squad.md`;
+// `campaign.missionLostResult`).
 const debrief = initDebrief({
   onContinue: () => {
     // A REPLAY's CONTINUE banks the record instead of accepting a step:
@@ -865,7 +870,10 @@ const debrief = initDebrief({
     startMission()
   },
   onEditSquad: () => {
-    campaign.discardMission()
+    // A replay's battle never touched the live roster, so there is nothing
+    // of it to keep (the replay is the remake's own; #703 removes it).
+    if (replaying !== null) campaign.discardMission()
+    else campaign.acceptMission()
     replaying = null
     replaySquad = []
     backToFrontend()

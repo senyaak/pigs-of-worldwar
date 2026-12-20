@@ -12,9 +12,10 @@
 //  - `Team::EndOfMission` (0x450970) puts a couple of the fallen back on their
 //    feet, name and stats intact, and records the slots at `team+0x290`;
 //  - `0x482810` drafts a fresh Grunt into every slot still empty and swaps it
-//    to the TAIL, so the survivors stay packed at the front in the order they
-//    already had and the newcomers line up behind them. `0x482720` names one
-//    `DRAFT` + a per-team counter (`team+0x28F`, `fetext` 0x113).
+//    with the TAIL, so the bench pigs from the bottom step into the holes and
+//    the newcomers stand at the bottom (`debrief/edit-squad.md` § Compaction).
+//    `0x482720` names one `DRAFT` + a per-team counter (`team+0x28F`,
+//    `fetext` 0x113).
 //
 // A pig keeps its slot while it is down — the original keeps the whole 64-byte
 // record and only zeroes the byte at +0x00 — which is why `fell` lives on the
@@ -75,13 +76,28 @@ export interface Pig {
    *  death's: the slot's `+0x04..+0x06`, stepped on the roster during a battle
    *  and saved with it (lib/game/voiceRotations.ts). */
   rotations: VoiceRotations
+  /**
+   * Whether the slot's byte `+0x00` holds the LOSS PAGE's 1 rather than the 2
+   * a pig is born, drafted or got up with (`debrief/edit-squad.md` § Byte
+   * `+0x00` = 1): the loss page writes 1 into all five front slots
+   * (0x4848DB) and only RETRY's rollback undoes it. To everything but the
+   * newspaper's count 1 is "here" (lib/game/lossMark.ts).
+   */
+  lossMark: boolean
 }
 
 /** Is this pig on the roster? The original asks the same of one byte. */
 export const standing = (pig: Pig): boolean => pig.fell < 0
 
+/**
+ * Does this downed pig get up after a WON mission? `Team::EndOfMission`
+ * keeps a pig whose order of death is `>= holes - RETURNING` (0x4509F1),
+ * where `holes` is how many went down; the rest are gone for good.
+ */
+export const getsUp = (pig: Pig, holes: number): boolean => !standing(pig) && pig.fell >= holes - RETURNING
+
 /** How many of the eight are still up (`team+0x01`, recounted at 0x450930). */
-export const standingCount = (squad: Pig[]): number => squad.filter(standing).length
+export const standingCount = (squad: readonly Pig[]): number => squad.filter(standing).length
 
 /**
  * How many of the five front slots the DEBRIEF counts fallen — `[exe]`
@@ -126,7 +142,9 @@ export function newSquad(names: string[], identities: number[]): Pig[] {
     missions: 0,
     score: 0,
     fell: -1,
-    rotations: freshRotations()
+    rotations: freshRotations(),
+    // `Team::Create` writes 2 into every slot it fills (0x4826C5).
+    lossMark: false
   }))
 }
 
@@ -182,8 +200,8 @@ export const voiced = (squad: Pig[], rotations: readonly VoiceRotations[]): Pig[
   )
 
 /** The lowest identity nobody in the squad is using. */
-function freeIdentity(squad: Pig[]): number {
-  const taken = new Set(squad.map((pig) => pig.identity))
+function freeIdentity(squad: readonly (Pig | null)[]): number {
+  const taken = new Set(squad.flatMap((pig) => (pig ? [pig.identity] : [])))
   for (let id = 0; ; id++) if (!taken.has(id)) return id
 }
 
@@ -206,38 +224,50 @@ export interface Regrouped {
 export function regroup(squad: Pig[], drafts: number, word = 'DRAFT'): Regrouped {
   const holes = squad.length - standingCount(squad)
   const returned: number[] = []
-  const out: Pig[] = []
 
-  // 0x450970 then 0x482810, in one walk because the second only compacts what
-  // the first left: the last few to fall get up in their own slots with
-  // everything they had, everyone still down is gone, and what is left closes
-  // up at the FRONT in the order it already had. Nothing here writes to the
-  // squad it was handed — the pigs that carry on are copies.
-  for (let slot = 0; slot < squad.length; slot++) {
-    const pig = squad[slot]
-    if (standing(pig)) {
-      out.push({ ...pig })
-      continue
-    }
-    if (pig.fell < holes - RETURNING) continue
+  // 0x450970: the last few to fall get up in their own slots with everything
+  // they had and the 2 a returning pig is given (0x4509F5); everyone still
+  // down leaves the slot EMPTY. Nothing here writes to the squad it was
+  // handed — the pigs that carry on are copies.
+  const slots: (Pig | null)[] = squad.map((pig, slot) => {
+    if (standing(pig)) return { ...pig }
+    if (!getsUp(pig, holes)) return null
     returned.push(slot)
-    out.push({ ...pig, fell: -1 })
-  }
+    return { ...pig, fell: -1, lossMark: false }
+  })
+  while (slots.length < SQUAD_SIZE) slots.push(null)
 
-  // …and a draft fills every place that left, at the BACK.
+  // 0x482810, slot for slot (`debrief/edit-squad.md` § Compaction): k empty
+  // slots point a tail at slot 8 − k (0x482833..0x482843); each empty slot in
+  // order takes a DRAFT (0x48284D), swaps it with the tail slot
+  // (0x482852..0x48287C) and moves the tail on (0x482879). So the bench pigs
+  // from the bottom step into the holes and the drafts stand at the bottom.
+  let tail = SQUAD_SIZE - slots.filter((pig) => pig === null).length
   let count = drafts
-  while (out.length < SQUAD_SIZE) {
-    out.push({
+  for (let slot = 0; slot < SQUAD_SIZE; slot++) {
+    if (slots[slot] !== null) continue
+    const draft: Pig = {
       name: `${word}${++count}`,
-      identity: freeIdentity(out),
+      identity: freeIdentity(slots),
       rank: 0,
       missions: 0,
       score: 0,
       fell: -1,
       // `Recruit` starts it off `Pig::Init`, which zeroes the rotations too
-      // (0x48273B, lib/game/voiceRotations.ts).
-      rotations: freshRotations()
-    })
+      // (0x48273B, lib/game/voiceRotations.ts), and writes 2 (0x482762).
+      rotations: freshRotations(),
+      lossMark: false
+    }
+    slots[slot] = slots[tail]
+    slots[tail] = draft
+    tail++
+  }
+  // The swap leaves a slot empty only when it meets an empty tail slot, which
+  // needs a hole at or past slot 8 − k; a win's holes all lie among the five
+  // fielded, at most three (`army/roster-fill.py` walks all 256 patterns).
+  const out = slots.filter((pig): pig is Pig => pig !== null)
+  if (out.length !== SQUAD_SIZE) {
+    throw new Error(`the fill left ${SQUAD_SIZE - out.length} slot(s) empty: holes no won mission leaves`)
   }
   return { squad: out, drafts: count, returned }
 }
