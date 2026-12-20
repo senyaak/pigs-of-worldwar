@@ -32,8 +32,8 @@ export const PHASE_ENV = path.join(TMP, 'phase', '.env')
 
 /**
  * Where a launched app keeps its saves. The app's own default is `saves/` at
- * the root of the checkout, which is a real player's real campaign — a run
- * autosaves at the end of every mission it plays, so the suite points
+ * the root of the checkout, which is a real player's real campaign — a spec
+ * that saves an army writes over a slot without asking, so the suite points
  * `POW_SAVE_DIR` here instead (src/main/saves.ts).
  */
 export const SAVE_DIR = path.join(TMP, 'saves')

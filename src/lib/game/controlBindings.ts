@@ -87,6 +87,19 @@ export interface Bindings {
   rebound: boolean
 }
 
+/**
+ * A saved team is loaded: its bindings come into force, unless anything has
+ * been rebound since the exe started. That is the exe's own defect: the flag
+ * `[0x51AC54]` is never cleared, so one rebind keeps every later LOAD from
+ * restoring keys, and the team takes the ones in force instead (0x42C4A5,
+ * 0x42C4E2..0x42C503; docs/facts/exe-fixes.md).
+ */
+export function loadBindings(bindings: Bindings, saved: Pick<Bindings, 'keys' | 'pad'>): void {
+  if (bindings.rebound) return
+  bindings.keys = [...saved.keys]
+  bindings.pad = [...saved.pad]
+}
+
 /** The bindings as the frontend's cold entry leaves them (0x482340). */
 export function defaultBindings(): Bindings {
   return { keys: [...KEY_DEFAULTS], pad: [...PAD_DEFAULTS], rebound: false }

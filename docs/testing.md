@@ -309,9 +309,15 @@ puts the skill in the acting pig's kit, writes it straight into the pig's
 skill at once, but nothing a player's take does has happened: what opens
 on taking a skill — the homing missile's targeting view, for one — stays
 shut. A spec that needs the skill IN HAND (its view, its presses) gives it,
-empties the hand through the menu (`tap(page, 'skills')` twice: cancelling
-puts the weapon away), then takes it the player's way with `chooseSkill`
-from `e2e/controller.ts` (`e2e/002/homing-view.spec.ts`).
+empties the hand (`tap(page, 'action')`, the put-away), then takes it the
+player's way with `chooseSkill` from `e2e/controller.ts`
+(`e2e/002/homing-view.spec.ts`).
+
+**A pig says nothing over CAMP's instructor.** A line asked for while he talks
+is refused and the next one is the line after it (`speech/line-handle.md`,
+0x43AF85), and his opening is sixteen seconds long. A spec that listens for a
+pig's line opens another map, or waits with `instructorDone` from
+`e2e/controller.ts` (`pow.saying()`, the clip he is on, or 0).
 
 ## Native dialogs are undrivable
 
@@ -334,8 +340,8 @@ same commit as the dialog.
 - `POW_SAVE_DIR=<path>` redirects where the app keeps its campaign saves.
   `e2e/launch.ts` points every launch at `_tmp/saves` (`SAVE_DIR`), because
   the app's own default is `saves/` at the root of the checkout — a developer's
-  real campaign, which a run would autosave over at the end of every mission
-  it plays.
+  real campaign, which a spec that saves an army would write over: SAVE ARMY
+  asks nothing.
 - The real game installation is resolved by `e2e/launch.ts` as
   `POW_GAME_DIR`, falling back to the repo's parent folder (this repo lives
   inside the game directory). Specs treat it as **read-only**.

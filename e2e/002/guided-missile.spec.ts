@@ -9,11 +9,13 @@
 // rides behind the missile with it in the picture, the controller's own walk
 // keys turn it, and FIRE ends it.
 //
-// The ride LOOKS AT THE MISSILE ITSELF, from either of mode 4's rows: the
-// thrown branch's 1536 look-ahead is computed and thrown away in the PC
-// build, and both branches aim at the subject's own position
-// (`weapons/fire/weapon-in-hand-stamp.md`, 0x4A230C, 0x4A2281,
-// 0x4A2311..0x4A2366). Which row is unit/handRow.spec.ts.
+// The ride AIMS AT THE MISSILE'S OWN POSITION, from either of mode 4's rows:
+// the thrown branch's 1536 look-ahead is computed and thrown away in the PC
+// build (`weapons/fire/weapon-in-hand-stamp.md`, 0x4A230C, 0x4A2281,
+// 0x4A2311..0x4A2366) — and the tail turns that aim up by the mode's own look,
+// 0xAC over its subject in mode 4 (`weapons/fire/targeting-camera.md` item 5,
+// 0x49FCED; 0x4A0DC7..0x4A0E35). So it rides dead ahead and under the middle.
+// Which row is unit/handRow.spec.ts.
 //
 // A PAINT check (docs/testing.md): the missile's body, `WE_ROCKT`
 // (e2e/002/rocket-model.spec.ts), is in the picture
@@ -117,6 +119,13 @@ const look = (page: Page): Promise<Look | null> =>
     return { behind, above: eye.y - drawn.y, ndc, shown, hidden }
   })
 
+/** How far under the middle the missile rides, in normalised device
+ * coordinates: the tangent of mode 4's look, 0xAC of 4096ths (exe:
+ * weapons/fire/targeting-camera.md item 5, 0x49FCED), through the battle's
+ * lens, a focal length of 480 over a picture 480 high (library/notes.md § The
+ * SIZE unit, 0x44E0FE). */
+const UNDER_THE_MIDDLE = -Math.tan((0xac / 4096) * 2 * Math.PI) / (240 / 480)
+
 /** How far apart two pixels may be, over the three channels, and still be
  * the same thing drawn. */
 const SAME = 24
@@ -185,9 +194,13 @@ test('fired, the camera rides the missile, the walk keys fly it and FIRE blows i
   expect(taken.behind, 'the lens is not behind the missile').toBeLessThan(30)
   expect(taken.above, 'the lens is not above the missile').toBeGreaterThan(0)
   // exe: weapon-in-hand-stamp.md, 0x4A2277..0x4A2366 — aimed at the missile,
-  // never past it: it sits at the middle of the picture.
+  // never past it, and then 0xAC above it (targeting-camera.md item 5): it sits
+  // at the middle of the picture across, and that much under it.
   expect(Math.abs(taken.ndc.x), 'the missile is not in the middle of the picture across').toBeLessThan(0.05)
-  expect(Math.abs(taken.ndc.y), 'the missile is not in the middle of the picture up and down').toBeLessThan(0.05)
+  expect(
+    Math.abs(taken.ndc.y - UNDER_THE_MIDDLE),
+    `the missile rides at ${taken.ndc.y.toFixed(3)} up and down, not ${UNDER_THE_MIDDLE.toFixed(3)}`
+  ).toBeLessThan(0.05)
 
   // THE WALK KEYS FLY IT. Forward is the pad's UP, which noses it DOWN
   // (0x49489D, −0x40 a frame); left adds to the yaw (0x4948C7, +0x40).

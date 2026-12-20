@@ -46,14 +46,20 @@ interface Sample {
 }
 
 /**
- * One reading: the angle between the camera's own facing and the direction
- * from the camera to the newest grenade.
+ * The whole flight, a reading a frame from the first one the grenade exists on
+ * to the last: the angle between the camera's own facing and the direction from
+ * the camera to the grenade.
+ *
+ * Taken in the page and armed before the release, because WHEN it leaves the
+ * hand is the pig's to say and not the clock's: the throw waits for the line
+ * the press started to be over (exe: speech/line-handle.md § How long the shot
+ * waits, 0x46DBD6 — 0.33 s to 5.83 s of it).
  *
  * The engine's list is GAME space (Y-down, z as the engine keeps it) and the
  * camera is three space, so the direction is built the way `three/battle.ts`
  * places everything else — x through, y and z negated.
  */
-const aimOff = (page: Page): Promise<Sample | null> =>
+const watchFlight = (page: Page): Promise<Sample[]> =>
   page.evaluate(() => {
     const pow = (window as unknown as { pow: Record<string, never> }).pow as unknown as {
       debug: {
@@ -62,22 +68,44 @@ const aimOff = (page: Page): Promise<Sample | null> =>
         facing(): { x: number; y: number; z: number }
       }
     }
-    const shot = pow.debug.grenades()[0]
-    if (!shot) return null
-    const eye = pow.debug.camera()
-    const look = pow.debug.facing()
-    const to = { x: shot.x - eye.x, y: -shot.y - eye.y, z: -shot.z - eye.z }
-    const len = Math.hypot(to.x, to.y, to.z)
-    if (len < 1) return null
-    const unit = { x: to.x / len, y: to.y / len, z: to.z / len }
-    const dot = Math.min(1, Math.max(-1, unit.x * look.x + unit.y * look.y + unit.z * look.z))
-    const degrees = (radians: number): number => (radians * 180) / Math.PI
-    return {
-      off: degrees(Math.acos(dot)),
-      // Elevation of each direction, so "above" is a signed answer rather than
-      // a magnitude: the grenade is higher in frame than the lens is aimed.
-      above: degrees(Math.asin(unit.y) - Math.asin(look.y))
+    const read = (shot: { x: number; y: number; z: number }): Sample | null => {
+      const eye = pow.debug.camera()
+      const look = pow.debug.facing()
+      const to = { x: shot.x - eye.x, y: -shot.y - eye.y, z: -shot.z - eye.z }
+      const len = Math.hypot(to.x, to.y, to.z)
+      if (len < 1) return null
+      const unit = { x: to.x / len, y: to.y / len, z: to.z / len }
+      const dot = Math.min(1, Math.max(-1, unit.x * look.x + unit.y * look.y + unit.z * look.z))
+      const degrees = (radians: number): number => (radians * 180) / Math.PI
+      return {
+        off: degrees(Math.acos(dot)),
+        // Elevation of each direction, so "above" is a signed answer rather than
+        // a magnitude: the grenade is higher in frame than the lens is aimed.
+        above: degrees(Math.asin(unit.y) - Math.asin(look.y))
+      }
     }
+    return new Promise<Sample[]>((resolve, reject) => {
+      const seen: Sample[] = []
+      let flown = false
+      const deadline = performance.now() + 20_000
+      const frame = (): void => {
+        const live = pow.debug.grenades()
+        if (live.length > 0) {
+          flown = true
+          const one = read(live[0])
+          if (one !== null) seen.push(one)
+        } else if (flown) {
+          resolve(seen)
+          return
+        }
+        if (performance.now() >= deadline) {
+          reject(new Error(flown ? 'the grenade never went off' : 'the grenade never left the hand'))
+          return
+        }
+        requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    })
   })
 
 test('a thrown grenade rides ABOVE the middle of the frame, not in it', async ({ app }) => {
@@ -89,19 +117,11 @@ test('a thrown grenade rides ABOVE the middle of the frame, not in it', async ({
   await weaponOut(page)
 
   // A full charge, so the arc is high enough for the lag to show.
+  const flight = watchFlight(page)
   await press(page, 'fire')
   await page.waitForTimeout(900)
   await release(page, 'fire')
-  await expect.poll(() => page.evaluate(() => 1), { timeout: 4000 }).toBe(1)
-
-  const seen: Sample[] = []
-  const until = Date.now() + 2500
-  while (Date.now() < until) {
-    const one = await aimOff(page)
-    if (one) seen.push(one)
-    else if (seen.length > 0) break
-    await page.waitForTimeout(16)
-  }
+  const seen = await flight
 
   expect(seen.length, 'the sampler actually saw a grenade in the air').toBeGreaterThan(20)
   const worst = Math.max(...seen.map((one) => one.off))

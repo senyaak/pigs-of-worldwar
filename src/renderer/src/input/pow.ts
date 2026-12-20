@@ -588,7 +588,7 @@ declare global {
       volumeControl?: BarScreenView & {
         open(): boolean
         knobs(): { master: { x: number; y: number }; sfx: { x: number; y: number } }
-        engine(): { master: number; sfx: number; speech: boolean }
+        engine(): { master: number; sfx: number; speech: boolean; mode: number }
         heard(): string[]
       }
       /** CONTROLLER SETUP (ui/controllerSetup.ts): the twelve rows, their keys
@@ -611,8 +611,9 @@ declare global {
         scroll(): FrontendUnits
         drawn(): DrawnCredit[]
       }
-      /** LOAD GAME — the eight slots (ui/loadScreen.ts). */
+      /** LOAD GAME and SAVE ARMY — the eight slots (ui/slotScreen.ts). */
       loadScreen?: BarScreenView
+      saveScreen?: BarScreenView
       /** MISSION SELECT — the completed missions and their PP records
        * (ui/missionSelect.ts). */
       missionSelect?: BarScreenView
@@ -895,6 +896,9 @@ declare global {
       /** Every training clip spoken this battle, in order — the tutorial
        * script runs on speech, so this is how it is watched (ui/battle.ts). */
       spoken?(): number[]
+      /** Which training clip the instructor is saying now, or 0 — no pig line
+       * starts while he talks (audio/pigLines.ts). */
+      saying?(): number
       /** Console command: put a skill in the acting pig's hands —
        * `pow.give(19)` for a grenade. The remake's own: no crate on the
        * training ground carries one, so nothing else can reach it. */

@@ -70,6 +70,7 @@ export const exposeConsole = (core: UiCore): void => {
     // `002/tutorial.spec.ts` a red the day the spec ahead of it stopped failing
     // half way through and started speaking into the list.
     spoken: () => speech.spoken(),
+    saying: () => speech.saying(),
     /**
      * **The training ground, step by step.** `pow.step()` says where it stands,
      * `pow.step(9)` goes to the bazooka (lib/game/training.ts). The nine steps are CAMP's own chain: the bayonet,

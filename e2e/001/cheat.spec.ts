@@ -4,16 +4,15 @@
 // the screen the way a player reaches it, reads its words off the canvas, and
 // follows SELECT into the mission chain and the save.
 
-import fs from 'node:fs'
+import fs, { existsSync } from 'node:fs'
 import path from 'node:path'
-import { existsSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 
 import { PHASE_ENV, SAVE_DIR } from '../launch'
-import { expect, test } from '../app'
+import { expect, leaveBattle, test } from '../app'
 import { passLoadingPig } from '../loadingPig'
 import { tap } from '../controller'
-import { FIRST_ARMY, TEST_TEAM, choose, labels, nameTeam, nudge, selection } from '../menu'
+import { FIRST_ARMY, TEST_TEAM, choose, labels, nameTeam, nudge, saveArmy, selection } from '../menu'
 import { parse } from '../../src/lib/game/save'
 
 test.beforeAll(() => {
@@ -108,16 +107,34 @@ const clientPoint = (page: Page, box: Box): Promise<{ x: number; y: number }> =>
     }
   }, box)
 
-/** The position the newest NAUGHTY PIGS campaign on disk stands at. */
-function savedPosition(): number {
-  const saves = fs
-    .readdirSync(SAVE_DIR)
-    .map((file) => parse(fs.readFileSync(path.join(SAVE_DIR, file), 'utf-8')))
-    .filter((save) => save !== null && save.name === NAUGHTY)
-    .sort((a, b) => (a && b ? b.savedAt.localeCompare(a.savedAt) : 0))
-  const newest = saves[0]
-  if (!newest) throw new Error(`no ${NAUGHTY} campaign was written to ${SAVE_DIR}`)
-  return newest.position
+/**
+ * The position the campaign stands at, off the mission chain the list opened:
+ * through the map and the briefing into the battle, out of it by the toolbar
+ * to the squad, and the army saved, whose file says it.
+ */
+async function positionAfter(page: Page): Promise<number> {
+  // A key on the pig map skips one phase of its three.
+  const map = page.locator('#pigmap')
+  for (let phase = 0; phase < 3 && (await map.isVisible()); phase++) await tap(page, 'menuSelect')
+  await expect(page.locator('#briefing')).toBeVisible()
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const pow = (window as unknown as { pow?: { briefing?: { ready(): boolean } } }).pow
+          return pow?.briefing ? pow.briefing.ready() : false
+        }),
+      { message: 'the briefing is still loading the level', timeout: 15_000 }
+    )
+    .toBe(true)
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#battle')).toBeVisible()
+  await leaveBattle(page)
+  await expect(page.locator('#player')).toBeVisible()
+  await saveArmy(page, 0)
+  const army = parse(fs.readFileSync(path.join(SAVE_DIR, 'savearmy0.json'), 'utf-8'))
+  if (army?.name !== NAUGHTY) throw new Error(`savearmy0 holds ${army?.name ?? 'no army'}, not ${NAUGHTY}`)
+  return army.position
 }
 
 test('NAUGHTY PIGS gets the level select, and SELECT plays the lit mission', async ({ app }) => {
@@ -144,8 +161,10 @@ test('NAUGHTY PIGS gets the level select, and SELECT plays the lit mission', asy
   expect(await labels(page, 'cheatLevelSelect')).toEqual(['CAMP', 'ESTU', 'ROAD', 'TRENCH', 'DEVI', 'RUMBLE', 'ZULUS'])
   await settled(page)
   // The PAINT: box 0 was empty and now carries CAMP; box 3 carried CAMP and
-  // now carries TRENCH.
-  expect(differing(await pixels(page, await rowBox(page, 0)), emptyTop), 'box 0 is written').toBeGreaterThan(20)
+  // now carries TRENCH. The canvas follows on the screen's next tick.
+  await expect
+    .poll(async () => differing(await pixels(page, await rowBox(page, 0)), emptyTop), { message: 'box 0 is written' })
+    .toBeGreaterThan(20)
   expect(differing(await pixels(page, await rowBox(page, 3)), campLit), 'box 3 is rewritten').toBeGreaterThan(20)
 
   // exe: 0x42BC0C..0x42BC15, 0x41A2DE..0x41A2F7 — SELECT launches the lit
@@ -155,7 +174,7 @@ test('NAUGHTY PIGS gets the level select, and SELECT plays the lit mission', asy
   await tap(page, 'menuSelect')
   await passLoadingPig(page)
   await expect(page.locator('#pigmap')).toBeVisible()
-  expect(savedPosition()).toBe(3)
+  expect(await positionAfter(page)).toBe(3)
 
   expect(app.errors()).toEqual([])
 })
@@ -207,7 +226,7 @@ test('the mouse works the list: the wheel scrolls it, a click plays the item', a
   await passLoadingPig(page)
   await expect(page.locator('#pigmap')).toBeVisible()
   await page.mouse.move(0, 0)
-  expect(savedPosition()).toBe(2)
+  expect(await positionAfter(page)).toBe(2)
 
   expect(app.errors()).toEqual([])
 })

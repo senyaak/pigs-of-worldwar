@@ -12,8 +12,9 @@
 //
 // Two records ask before they go:
 //
-// - the squad come to from LOAD GAME goes to REALLY QUIT? and not back to the
-//   list (0x42DB2C..0x42DB62), the box linked to the squad;
+// - the squad come to from LOAD GAME or from SAVE ARMY goes to REALLY QUIT? and
+//   not back to the slots (0x42DB2C..0x42DB62), the box linked to the squad. The
+//   same arm takes the box ESC opened over SAVE ARMY to the squad;
 // - the squad and the level select with no link — after a battle, whose end
 //   opens the front end on them — ask ARE YOU SURE YOU WANT TO QUIT?, record 0
 //   (0x42DB6D..0x42DB80). Any other record without a link stays.
@@ -26,6 +27,7 @@ export type FrontendRecord =
   | 'options'
   | 'team'
   | 'load'
+  | 'save'
   | 'player'
   | 'oneplayer'
   | 'name'
@@ -71,10 +73,11 @@ export function createBackLinks(): BackLinks {
         links.set('surequit', current)
         return 'surequit'
       }
-      if (current === 'player' && link === 'load') {
+      if (current === 'player' && (link === 'load' || link === 'save')) {
         links.set('reallyquit', current)
         return 'reallyquit'
       }
+      if (current === 'reallyquit' && link === 'save') return 'player'
       // The main menu's entry zeroes its own link (0x42CE1F).
       if (link === 'menu') links.delete('menu')
       return link

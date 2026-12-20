@@ -26,8 +26,10 @@ import {
   SAVE_VERSION,
   serialise,
   TrainingAnswer,
-  type SaveGame
+  type SaveGame,
+  type SavedArmy
 } from '../src/lib/game/save'
+import { newArmySettings } from '../src/lib/game/armySettings'
 import { Rotation, freshRotations, type VoiceRotations } from '../src/lib/game/voiceRotations'
 import { LARD, drawEnemies, fillEnemies } from '../src/lib/game/enemies'
 
@@ -141,21 +143,21 @@ test('a campaign ends at 26 and the position stops there', { tag: '@nodata' }, (
 
 test('a save goes out and comes back, and rubbish comes back as nothing', { tag: '@nodata' }, () => {
   const save = newGame("TOMMY'S TROTTERS", 3, squadOf(), '2026-08-13T00:00:00.000Z')
-  expect(parse(serialise(save))).toEqual(save)
+  expect(parse(serialise(save, newArmySettings()))).toEqual({ ...save, settings: newArmySettings() })
 
   expect(parse('')).toBeNull()
   expect(parse('null')).toBeNull()
   expect(parse('{"version":99}')).toBeNull()
-  expect(parse(serialise({ ...save, nation: 6 }))).toBeNull()
-  expect(parse(serialise({ ...save, position: CAMPAIGN_LENGTH + 1 }))).toBeNull()
-  expect(parse(serialise({ ...save, squad: save.squad.slice(1) }))).toBeNull()
+  expect(parse(serialise({ ...save, nation: 6 }, newArmySettings()))).toBeNull()
+  expect(parse(serialise({ ...save, position: CAMPAIGN_LENGTH + 1 }, newArmySettings()))).toBeNull()
+  expect(parse(serialise({ ...save, squad: save.squad.slice(1) }, newArmySettings()))).toBeNull()
 })
 
 test('a save from before the tutorial question answers "not played"', { tag: '@nodata' }, () => {
   const save = newGame('OLD GUARD', 0, squadOf(), '2026-08-13T00:00:00.000Z')
-  const aged = JSON.parse(serialise(save)) as Record<string, unknown>
+  const aged = JSON.parse(serialise(save, newArmySettings())) as Record<string, unknown>
   delete aged.tutorial
-  expect(parse(JSON.stringify(aged))).toEqual({ ...save, tutorial: false })
+  expect(parse(JSON.stringify(aged))).toEqual({ ...save, tutorial: false, settings: newArmySettings() })
 })
 
 test('the award is the debrief adder: finish, five through, fifths - CAMP pays zero', { tag: '@nodata' }, () => {
@@ -220,7 +222,7 @@ test('a save with a SHORT enemy table is repaired at the door', { tag: '@nodata'
   // a file was allowed past the parser describing a campaign that cannot
   // exist, so no guard downstream is the answer — this is.
   const save = newGame('OLD GUARD', 0, squadOf(), '2026-08-13T00:00:00.000Z')
-  const aged = JSON.parse(serialise(save)) as Record<string, unknown>
+  const aged = JSON.parse(serialise(save, newArmySettings())) as Record<string, unknown>
   aged.enemies = []
   const read = parse(JSON.stringify(aged))
   expect(read).not.toBeNull()
@@ -235,7 +237,7 @@ test('a save with a SHORT enemy table is repaired at the door', { tag: '@nodata'
   // nations already fought.
   const played = { ...save, enemies: save.enemies.slice() }
   played.enemies[0] = 4
-  expect(parse(serialise(played))!.enemies).toEqual(played.enemies)
+  expect(parse(serialise(played, newArmySettings()))!.enemies).toEqual(played.enemies)
 })
 
 test('the table is filled where it is short, and kept where it is not', { tag: '@nodata' }, () => {
@@ -304,7 +306,7 @@ test('a medal is tied to WHAT it was for, and a replay fetches the missing one',
 
 test('a save from before the medals is read as holding NONE', { tag: '@nodata' }, () => {
   const save = newGame('PIGS', 0, squadOf(), '2026-08-26T00:00:00Z')
-  const old = JSON.parse(serialise({ ...save, position: 3 }))
+  const old = JSON.parse(serialise({ ...save, position: 3 }, newArmySettings()))
   delete old.medals
   const read = parse(JSON.stringify(old))!
   // Nothing is counted back up from the old `best` number: which medal a
@@ -312,7 +314,7 @@ test('a save from before the medals is read as holding NONE', { tag: '@nodata' }
   expect(read.medals).toEqual([])
   expect(medalsAt(read, 1)).toBeNull()
   // A malformed row reads as no record and costs no other row.
-  const holed = JSON.parse(serialise({ ...save, position: 3 }))
+  const holed = JSON.parse(serialise({ ...save, position: 3 }, newArmySettings()))
   holed.medals = [null, { completed: true, survived: true, specials: [4, 4, 2] }, 'nonsense']
   const mixed = parse(JSON.stringify(holed))!
   expect(medalsAt(mixed, 1)).toEqual({ completed: true, survived: true, specials: [2, 4] })
@@ -338,12 +340,12 @@ test('finishMission records WHO fought, with the ranks they wore', { tag: '@noda
   // A position never finished has no record to field.
   expect(foughtAt(won, 2)).toBeNull()
   // …and the record reads the same off a round trip through the file.
-  expect(foughtAt(parse(serialise(won))!, 1)).toEqual(foughtAt(won, 1))
+  expect(foughtAt(parse(serialise(won, newArmySettings()))!, 1)).toEqual(foughtAt(won, 1))
 })
 
 test('a save from before `fought` gets NOTHING invented', { tag: '@nodata' }, () => {
   const save = newGame('PIGS', 0, squadOf(), '2026-08-26T00:00:00Z')
-  const old = JSON.parse(serialise({ ...save, position: 3 }))
+  const old = JSON.parse(serialise({ ...save, position: 3 }, newArmySettings()))
   delete old.fought
   const read = parse(JSON.stringify(old))!
   // The record is READ, never worked out: the live roster is a different
@@ -353,7 +355,7 @@ test('a save from before `fought` gets NOTHING invented', { tag: '@nodata' }, ()
   expect(foughtAt(read, 1)).toBeNull()
   expect(foughtAt(read, 2)).toBeNull()
   // Rubbish in a row reads the same as absent, and costs no other row.
-  const holed = JSON.parse(serialise({ ...save, position: 3 }))
+  const holed = JSON.parse(serialise({ ...save, position: 3 }, newArmySettings()))
   holed.fought = [null, [{ name: 'JONES', identity: 8, rank: 2 }], ['nonsense']]
   const mixed = parse(JSON.stringify(holed))!
   expect(foughtAt(mixed, 1)).toEqual([{ name: 'JONES', identity: 8, rank: 2 }])
@@ -371,7 +373,7 @@ test('a save from before `fought` gets NOTHING invented', { tag: '@nodata' }, ()
 const SPOKEN: VoiceRotations = { [Rotation.Turn]: 0, [Rotation.Fire]: 5, [Rotation.Death]: 0 }
 
 /** A file read back that must be a save. */
-const reread = (text: string): SaveGame => {
+const reread = (text: string): SavedArmy => {
   const save = parse(text)
   if (!save) throw new Error('the file did not read back as a save')
   return save
@@ -383,8 +385,8 @@ test("a save carries every pig's voice rotations through a write and a read", { 
   // (0x482221..0x482227) for the eight a team is born with (0x4826B5).
   for (const pig of save.squad) expect(pig.rotations).toEqual(freshRotations())
   const spoken = { ...save, squad: voiced(save.squad, [SPOKEN, { ...SPOKEN, [Rotation.Turn]: 1 }]) }
-  const read = reread(serialise(spoken))
-  expect(read).toEqual(spoken)
+  const read = reread(serialise(spoken, newArmySettings()))
+  expect(read).toEqual({ ...spoken, settings: newArmySettings() })
   expect(read.version).toBe(SAVE_VERSION)
   expect(read.squad[0].rotations).toEqual(SPOKEN)
   expect(read.squad[1].rotations).toEqual({ ...SPOKEN, [Rotation.Turn]: 1 })
@@ -395,7 +397,7 @@ test("a save carries every pig's voice rotations through a write and a read", { 
 test('a rotation out of its range is no save at all', { tag: '@nodata' }, () => {
   const save = newGame('CHATTY', 0, squadOf(), '2026-12-08T00:00:00.000Z')
   const withLines = (rotations: VoiceRotations): string =>
-    serialise({ ...save, squad: voiced(save.squad, [rotations]) })
+    serialise({ ...save, squad: voiced(save.squad, [rotations]) }, newArmySettings())
   // The attack's and the death's wrap past 11 (0x4694b1, 0x46f95c); the
   // turn's above 1 (0x472580..0x472589). One past each is no counter the exe
   // can hold.
@@ -408,23 +410,32 @@ test('a rotation out of its range is no save at all', { tag: '@nodata' }, () => 
 
 test('a v2 save migrates: same campaign, every pig starting its lines fresh', { tag: '@nodata' }, () => {
   const save = newGame('OLD GUARD', 2, squadOf(), '2026-08-13T00:00:00.000Z')
-  // The v2 shape: the version, and pigs with no rotations at all.
-  const old = JSON.parse(serialise(save)) as { version: number; squad: Record<string, unknown>[] }
+  // The v2 shape: the version, no settings, no word of a career, and pigs with
+  // no rotations at all.
+  const old = JSON.parse(serialise(save, newArmySettings())) as {
+    version: number
+    settings?: unknown
+    careerChosen?: unknown
+    squad: Record<string, unknown>[]
+  }
   old.version = 2
+  delete old.settings
+  delete old.careerChosen
   for (const pig of old.squad) delete pig.rotations
   const read = reread(JSON.stringify(old))
   // A v2 build kept no rotations and opened every mission on each pig's
   // first lines, so nought is what the file's pigs had said.
-  expect(read).toEqual(save)
+  expect(read).toEqual({ ...save, settings: newArmySettings() })
   expect(read.version).toBe(SAVE_VERSION)
   // …and the version before that still has no way up.
   expect(parse(JSON.stringify({ ...old, version: 1 }))).toBeNull()
 })
 
-/** A save as a v3 build wrote it: no word of a career chosen. */
+/** A save as a v3 build wrote it: no settings, no word of a career chosen. */
 const asV3 = (save: SaveGame): string => {
-  const old = JSON.parse(serialise(save)) as Partial<SaveGame>
+  const old = JSON.parse(serialise(save, newArmySettings())) as Partial<SavedArmy>
   old.version = 3
+  delete old.settings
   delete old.careerChosen
   return JSON.stringify(old)
 }
@@ -434,7 +445,7 @@ test('#91 a v3 save migrates: a career was chosen where a pig wears one', { tag:
   // a career" (0x42C63F..0x42C644), and a career's choice is a grunt's only
   // way out of class 0 (army/notes.md), so a rank above it is the bit's proof.
   const grunts = newGame('GRUNTS', 0, squadOf(), '2026-08-13T00:00:00.000Z')
-  expect(reread(asV3(grunts))).toEqual(grunts)
+  expect(reread(asV3(grunts))).toEqual({ ...grunts, settings: newArmySettings() })
   expect(reread(asV3(grunts)).careerChosen).toBe(false)
 
   const sapper = { ...grunts, squad: grunts.squad.map((pig, slot) => (slot === 4 ? { ...pig, rank: 5 } : pig)) }
@@ -451,9 +462,9 @@ test('#91 a career chosen goes through a write and a read, and is a yes or a no'
   const save = newGame('CHOOSY', 0, squadOf(), '2026-12-20T00:00:00.000Z')
   // exe: 0x4822B5 - a new team is born without it.
   expect(save.careerChosen).toBe(false)
-  expect(reread(serialise(save)).careerChosen).toBe(false)
-  expect(reread(serialise({ ...save, careerChosen: true })).careerChosen).toBe(true)
-  const { careerChosen, ...without } = save
+  expect(reread(serialise(save, newArmySettings())).careerChosen).toBe(false)
+  expect(reread(serialise({ ...save, careerChosen: true }, newArmySettings())).careerChosen).toBe(true)
+  const { careerChosen, ...without } = reread(serialise(save, newArmySettings()))
   expect(careerChosen).toBe(false)
   expect(parse(JSON.stringify(without))).toBeNull()
 })
@@ -462,7 +473,7 @@ test("a won mission puts each fielded pig's rotations on the roster, by slot", {
   const save = newGame('CHATTY', 0, squadOf(), '2026-12-08T00:00:00.000Z')
   const after = finishMission(save, voiced(save.squad, [SPOKEN]), 2, 0, '2026-12-08T00:30:00.000Z')
   expect(after.squad[0].rotations).toEqual(SPOKEN)
-  expect(reread(serialise(after)).squad[0].rotations).toEqual(SPOKEN)
+  expect(reread(serialise(after, newArmySettings())).squad[0].rotations).toEqual(SPOKEN)
 })
 
 test('a pig that gets up keeps its rotations; a DRAFT starts fresh', { tag: '@nodata' }, () => {
