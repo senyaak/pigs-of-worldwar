@@ -46,8 +46,13 @@ import { freshRotations, isRotations } from './voiceRotations'
  *
  * **5 added the army's `settings`**, its sound and its keys
  * (lib/game/armySettings.ts). A v4 file IS read.
+ *
+ * **6 added each pig's `lossMark`**, the loss page's 1 in the slot's byte
+ * `+0x00`, which the exe's save holds because it writes the record whole
+ * (`debrief/edit-squad.md` § What the save holds; lib/game/lossMark.ts). A
+ * v5 file IS read.
  */
-export const SAVE_VERSION = 5
+export const SAVE_VERSION = 6
 
 /** One fielded pig as a finished mission recorded it — enough to stand the
  * same squad up again for a replay and to draw its debrief row. */
@@ -478,6 +483,17 @@ function upgrade(save: Partial<SavedArmy>): void {
     save.settings = newArmySettings()
     save.version = 5
   }
+  if (save.version === 5) {
+    // v5 → v6: every pig gets its loss mark. A v5 build marked nobody — its
+    // EDIT SQUAD wrote nothing on the roster — so every pig holds the 2 it was
+    // born, drafted or got up with, as far as the file ever knew.
+    if (Array.isArray(save.squad)) {
+      for (const pig of save.squad as unknown[]) {
+        if (typeof pig === 'object' && pig !== null) (pig as Partial<Pig>).lossMark = false
+      }
+    }
+    save.version = 6
+  }
 }
 
 /** Whether a list off the disk holds a pig past GRUNT, class 0. A list or a
@@ -535,6 +551,7 @@ function isPig(value: unknown): value is Pig {
     isCount(pig.score) &&
     typeof pig.fell === 'number' &&
     Number.isInteger(pig.fell) &&
-    isRotations(pig.rotations)
+    isRotations(pig.rotations) &&
+    typeof pig.lossMark === 'boolean'
   )
 }
