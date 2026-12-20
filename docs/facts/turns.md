@@ -39,7 +39,8 @@
     sets it.
   - `[gap]` **The countdown text** mode 5 writes each pass, "Select a Pig. %d
     seconds remaining" (0x4D8C48, into 0x537E08), is not drawn: where that
-    buffer reaches the screen is not read (`turns/start-waits.md`).
+    buffer reaches the screen is not read (`turns/start-waits.md`;
+    senyaak/pigs-disasm#960).
 
 - **On the training ground the floor costs the turn.** A pig cannot die on
   CAMP: whatever would take it under one point leaves it on one, and if it is
