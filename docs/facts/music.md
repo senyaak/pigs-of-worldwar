@@ -72,10 +72,10 @@ file holds the disc itself, the end of a battle and the front end's piece.
   called by `show` in `src/renderer/src/main.ts` for each view.
 - Specs: `unit/frontMusic.spec.ts`; end to end in
   `e2e/002/front-music.spec.ts`.
-- `[gap]` **The squad screen's promotion hint is not built.** It stops the
-  music and the sergeant speaks `SGEN2201`. The keeper already waits for his
-  line and brings the piece back after it. `frontend/help-box.md` § The hint,
-  0x42CD4A, 0x42CD5E.
+- **The squad screen's promotion hint stops the music** and the sergeant
+  speaks over the silence; the keeper brings the piece back after his line.
+  `[exe]` `frontend/help-box.md` § The hint, 0x42CD4A
+  ([sergeant-promotion-hint.md](sergeant-promotion-hint.md)).
 - `[gap]` **MASTER moved on the VOLUME screen does not put the piece at
   100.** In the exe the playing piece then plays at full × MASTER until the
   keeper next restarts it. `anim/cd-music.md` § The level, 0x42B451.
