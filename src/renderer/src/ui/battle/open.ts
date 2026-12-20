@@ -158,7 +158,8 @@ export const start = async (
     own,
     players,
     roll,
-    finalNames(name, textResult.strings)
+    finalNames(name, textResult.strings),
+    SHIPPED_PATCHES
   )
   // …and its bushes and trees as the Detail Level has them, over the records
   // this game really has, which is when the exe's loader swaps them

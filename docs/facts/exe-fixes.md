@@ -124,6 +124,27 @@ and a mistake in it stops it. The remake handles every defect the same way
   `[exe-fix]` A tree whose "H" version the archive has no model for stays the
   plain one the map placed, where it placed it.
 
+- **A career's marker takes the next career's pigs.** In a game of one, the
+  loader moves the player's pigs onto markers of their careers
+  ([map-records.md](map-records.md)). A heavy's, an engineer's, a spy's or a
+  medic's marker is keyed by its career's top class — PYROTECH 3, SABOTEUR 7,
+  SPY 10, SURGEON 13 — and asks for three ranks from the key, stepping UP with
+  `inc edi` (0x4A65DD; `turns/notes.md` § Who acts FIRST). So an HV_ME takes a
+  PYROTECH, then a COMMANDO or a SAPPER, and never a GUNNER or a BOMBARDIER;
+  an ME_ME passes an ORDERLY and a MEDIC by for a HERO. The code is written to
+  match a career: each key is a career's top class, and the order table
+  beside it lists every career top first, `13 12 11, 10 9 8, 3 2 1, 7 6 5`
+  (0x4D9648) — the walk a step DOWN takes. TRENCH's squad markers, an HV_ME
+  and an ME_ME among three GR_ME, show it (`e2e/002/career-markers.spec.ts`).
+
+  The core builds it as the exe has it: `careerMarkers` in
+  `lib/game/careerMarkers.ts`, pinned by `unit/careerMarkers.spec.ts` and
+  `e2e/002/career-markers.spec.ts`.
+
+  The patch is built, switched off: `careerRanks` in `lib/game/patches.ts`.
+  `[exe-fix]` A career marker asks for its key and the two ranks below it,
+  the career's own three top first.
+
 ## Defects built as the exe has them
 
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes
