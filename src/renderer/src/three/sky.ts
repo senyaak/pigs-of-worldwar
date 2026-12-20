@@ -7,7 +7,9 @@
 
 import * as THREE from 'three'
 import type { Model, Sky, Texture } from '../api'
+import { FOG_SCALE } from '../../../lib/game/sky'
 import type { SkyFog } from '../../../lib/game/sky'
+import { advanceSkyFade, createSkyFade, fogPush, FADE_FULL } from './skyFade'
 
 /**
  * The dome's radius across, in world units, and the height it is squashed to.
@@ -39,13 +41,20 @@ export interface SkyState {
    * the map. */
   offEye: number
   radius: number
+  /** The targeting view's fade, 0..255 (three/skyFade.ts), and the haze it
+   * leaves: where the fog starts and where it is total, world units. */
+  fade: number
+  fogNear: number
+  fogFar: number
 }
 
 export interface SkyArt {
   /** Bring the dome to the eye. Once a frame, before the scene is drawn —
    * `eye` is the camera in GAME space, which is what the battle already
-   * carries for the see-through test. */
-  follow(eye: THREE.Vector3): void
+   * carries for the see-through test. `overhead` is whether the targeting
+   * view has the camera, and `delta` the frame's seconds: the fade moves by
+   * them (three/skyFade.ts). */
+  follow(eye: THREE.Vector3, overhead: boolean, delta: number): void
   /** What a spec can hold the dome to (three/debug.ts). */
   state(eye: THREE.Vector3): SkyState
   dispose(): void
@@ -141,7 +150,12 @@ export function buildSky({ root, scene, sky, fog }: SkyParts): SkyArt {
     fog.color[2] / 255,
     THREE.SRGBColorSpace
   )
-  scene.fog = new THREE.Fog(haze, fog.near, fog.far)
+  const hazeFog = new THREE.Fog(haze, fog.near, fog.far)
+  scene.fog = hazeFog
+  // What the fade dims: the dome's own colours and whatever the background is,
+  // kept as they were built so a level is always laid on the originals.
+  const background = scene.background instanceof THREE.Color ? scene.background.clone() : null
+  const fade = createSkyFade()
   const group = new THREE.Group()
   const scale = SKY_RADIUS / 15778
   group.scale.set(scale, scale * SQUASH, scale)
@@ -154,22 +168,50 @@ export function buildSky({ root, scene, sky, fog }: SkyParts): SkyArt {
     group.add(half)
   }
   root.add(group)
+  const domeColours = halves.flatMap((half) =>
+    (half.material as THREE.MeshBasicMaterial[]).map((material) => ({ material, base: material.color.clone() }))
+  )
+  /** One level of the fade laid on the picture. The exe greys the dome's
+   * vertices to `level` and its texture stage MODULATEs the art by them
+   * (`library/sky-fade.md` § The sky, 0x1000841D..0x1000843C), lays black at
+   * an alpha of 255 less it over the background (0x1000B809..0x1000B841) —
+   * both the art times level/255 on the screen, so the factor goes in as an
+   * sRGB grey, the way terrain.ts takes its shade bytes — and pushes both fog
+   * distances out by `(255 − level) × 30` of `afSetFog`'s units
+   * (0x100033C2..0x10003463), `FOG_SCALE` world units each. */
+  let shown = FADE_FULL
+  const shade = (level: number): void => {
+    if (level === shown) return
+    shown = level
+    const grey = new THREE.Color().setRGB(level / FADE_FULL, level / FADE_FULL, level / FADE_FULL, THREE.SRGBColorSpace)
+    for (const { material, base } of domeColours) material.color.copy(base).multiply(grey)
+    if (background !== null && scene.background instanceof THREE.Color) scene.background.copy(background).multiply(grey)
+    const push = fogPush(level) * FOG_SCALE
+    hazeFog.near = fog.near + push
+    hazeFog.far = fog.far + push
+  }
 
   return {
-    follow(eye) {
+    follow(eye, overhead, delta) {
       group.position.copy(eye)
+      shade(advanceSkyFade(fade, overhead, delta))
     },
     state: (eye) => ({
       mood: sky.name,
       triangles: sky.above.triangleCount,
       skins: maps.length,
       offEye: group.position.distanceTo(eye),
-      radius: SKY_RADIUS
+      radius: SKY_RADIUS,
+      fade: fade.level,
+      fogNear: hazeFog.near,
+      fogFar: hazeFog.far
     }),
     dispose() {
       // The scene outlives the battle — the asset viewers draw in it too, and
       // a haze left behind would follow them in.
       scene.fog = null
+      // …and the background the fade may have dimmed goes back as it was.
+      if (background !== null && scene.background instanceof THREE.Color) scene.background.copy(background)
       root.remove(group)
       for (const half of halves) {
         half.geometry.dispose()

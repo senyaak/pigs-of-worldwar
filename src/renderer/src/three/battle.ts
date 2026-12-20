@@ -171,7 +171,8 @@ export interface BattleScene {
    * which is what the dashboard hides it on. */
   charging(): number | null
   /** Whether the view is actually down the barrel — held AND holding a gun,
-   * which is what the scope's ring is drawn over (ui/hud.ts). */
+   * the rifle cam or the barrel cam, which the sights overlay is drawn over
+   * (ui/hud/sights.ts). */
   scoped(): boolean
   /** Where the weapon in hand points, in the game's own angle units, or null
    * when the pig is holding nothing that aims (lib/game/aim.ts). */
@@ -639,9 +640,10 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // The eye in GAME space, wanted twice below: the sky is centred on it —
     // an infinite dome drawn at a size a depth buffer can hold (three/sky.ts) —
     // and the see-through test measures from it. AFTER `show`, which is what
-    // moved the camera this frame.
+    // moved the camera this frame. The targeting view, mode 9, dims it and
+    // lifts the haze (three/skyFade.ts); the pause's flight changes nothing.
     root.worldToLocal(state.eyeInGame.copy(host.camera.position))
-    sky?.follow(state.eyeInGame)
+    sky?.follow(state.eyeInGame, state.now.target !== null, delta)
     // The weather rides the camera the same way, and takes its own drift off
     // how far the camera turned this frame — so it goes after `show` too.
     weather?.draw(delta)
