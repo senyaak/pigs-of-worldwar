@@ -7,13 +7,15 @@
 // 0x1002c778 + clip*88), the exe's pump fires every row the cursor has passed
 // this frame (0x4733d0) and a 74-way switch (0x4736a0) turns the id into a
 // call. **Ids 1..6, and 9/10 as aliases of 4/5, are all one function** —
-// 0x475010, the footstep — and what the arm pushes is which hoof and how loud:
+// 0x475010, the footstep — and so are 11 and 12 (0x47381F, 0x473842,
+// `anim/clip-event-sounds.md`); what the arm pushes is which hoof and how loud:
 //
 // | ids | hoof | volume |
 // | --- | ---- | ------ |
 // | 1, 4, 9 | 1 | 45, 30 |
 // | 2, 5, 10 | 2 | 45, 30 |
 // | 3, 6 | 0 | 45, 30 |
+// | 12, 11 | 2, 1 | 45, with no sand under it |
 //
 // So the run cycle steps twice a lap, the swim kicks four times quietly, and a
 // pig laying a charge scuffs once on the way down and once on the way up — all
@@ -67,6 +69,13 @@ export interface Footfall {
   foot: number
   /** The quiet arm: volume 30 against 45 for the loud one. */
   soft: boolean
+  /**
+   * Ids 11 and 12, `Pig::Footstep(foot, 45, 0, 1)` (0x47381F, 0x473842): the
+   * fourth argument set, so the ground's sound alone, with no `FT_SAND` under
+   * it (0x4753C5..0x4753CB jumps past the second play to the puff, 0x475404;
+   * `anim/audio-events.md` § The mix). Every other footstep id passes 0.
+   */
+  bare: boolean
 }
 
 /**
@@ -82,82 +91,96 @@ export interface Footfall {
  */
 export const FOOTFALLS: Readonly<Record<number, readonly Footfall[]>> = {
   0: [
-    { phase: 0, foot: 2, soft: false },
-    { phase: 1920, foot: 1, soft: false }
+    { phase: 0, foot: 2, soft: false, bare: false },
+    { phase: 1920, foot: 1, soft: false, bare: false }
   ],
   1: [
-    { phase: 1020, foot: 1, soft: true },
-    { phase: 3672, foot: 2, soft: false }
+    { phase: 1020, foot: 1, soft: true, bare: false },
+    { phase: 3672, foot: 2, soft: false, bare: false }
   ],
   2: [
-    { phase: 720, foot: 1, soft: true },
-    { phase: 2160, foot: 2, soft: false }
+    { phase: 720, foot: 1, soft: true, bare: false },
+    { phase: 2160, foot: 2, soft: false, bare: false }
   ],
   3: [
-    { phase: 1224, foot: 1, soft: false },
-    { phase: 3264, foot: 2, soft: false }
+    { phase: 1224, foot: 1, soft: false, bare: false },
+    { phase: 3264, foot: 2, soft: false, bare: false }
   ],
   4: [
-    { phase: 1890, foot: 2, soft: false },
-    { phase: 3780, foot: 1, soft: false }
+    { phase: 1890, foot: 2, soft: false, bare: false },
+    { phase: 3780, foot: 1, soft: false, bare: false }
   ],
   5: [
-    { phase: 0, foot: 1, soft: true },
-    { phase: 1020, foot: 2, soft: true },
-    { phase: 2040, foot: 1, soft: true },
-    { phase: 3060, foot: 2, soft: true }
+    { phase: 0, foot: 1, soft: true, bare: false },
+    { phase: 1020, foot: 2, soft: true, bare: false },
+    { phase: 2040, foot: 1, soft: true, bare: false },
+    { phase: 3060, foot: 2, soft: true, bare: false }
   ],
   6: [
-    { phase: 816, foot: 2, soft: true },
-    { phase: 2244, foot: 1, soft: true },
-    { phase: 3060, foot: 2, soft: true }
+    { phase: 816, foot: 2, soft: true, bare: false },
+    { phase: 2244, foot: 1, soft: true, bare: false },
+    { phase: 3060, foot: 2, soft: true, bare: false }
   ],
-  7: [{ phase: 3300, foot: 0, soft: false }],
+  7: [{ phase: 3300, foot: 0, soft: false, bare: false }],
+  // 11 SCRAMBLE, events 12 and 11 at frames 2 and 6 of 8, each in the row of a
+  // hand's scrape (events 52 and 53, lib/game/clipNoises.ts).
+  11: [
+    { phase: 1024, foot: 2, soft: false, bare: true },
+    { phase: 3072, foot: 1, soft: false, bare: true }
+  ],
   19: [
-    { phase: 1638, foot: 2, soft: false },
-    { phase: 3159, foot: 2, soft: true },
-    { phase: 3627, foot: 1, soft: false },
-    { phase: 3978, foot: 2, soft: true }
+    { phase: 1638, foot: 2, soft: false, bare: false },
+    { phase: 3159, foot: 2, soft: true, bare: false },
+    { phase: 3627, foot: 1, soft: false, bare: false },
+    { phase: 3978, foot: 2, soft: true, bare: false }
   ],
   20: [
-    { phase: 1692, foot: 1, soft: false },
-    { phase: 3807, foot: 1, soft: false }
+    { phase: 1692, foot: 1, soft: false, bare: false },
+    { phase: 3807, foot: 1, soft: false, bare: false }
   ],
   21: [
-    { phase: 2975, foot: 1, soft: true },
-    { phase: 3400, foot: 2, soft: false }
+    { phase: 2975, foot: 1, soft: true, bare: false },
+    { phase: 3400, foot: 2, soft: false, bare: false }
   ],
-  22: [{ phase: 3164, foot: 1, soft: false }],
-  28: [{ phase: 3465, foot: 2, soft: false }],
-  35: [{ phase: 1130, foot: 2, soft: false }],
+  22: [{ phase: 3164, foot: 1, soft: false, bare: false }],
+  28: [
+    { phase: 2376, foot: 2, soft: false, bare: true },
+    { phase: 3465, foot: 2, soft: false, bare: false }
+  ],
+  35: [{ phase: 1130, foot: 2, soft: false, bare: false }],
   40: [
-    { phase: 240, foot: 1, soft: false },
-    { phase: 640, foot: 2, soft: false },
-    { phase: 2640, foot: 2, soft: false },
-    { phase: 4000, foot: 2, soft: false }
+    { phase: 240, foot: 1, soft: false, bare: false },
+    { phase: 640, foot: 2, soft: false, bare: false },
+    { phase: 2640, foot: 2, soft: false, bare: false },
+    { phase: 4000, foot: 2, soft: false, bare: false }
   ],
-  42: [{ phase: 2772, foot: 0, soft: false }],
-  43: [{ phase: 2640, foot: 0, soft: false }],
+  42: [{ phase: 2772, foot: 0, soft: false, bare: false }],
+  43: [{ phase: 2640, foot: 0, soft: false, bare: false }],
   54: [
-    { phase: 1358, foot: 2, soft: false },
-    { phase: 1843, foot: 1, soft: false },
-    { phase: 3977, foot: 2, soft: false }
+    { phase: 1358, foot: 2, soft: false, bare: false },
+    { phase: 1843, foot: 1, soft: false, bare: false },
+    { phase: 3977, foot: 2, soft: false, bare: false }
+  ],
+  // 55, the human pig's turn opening: events 12 and 11 at frames 5 and 8 of 45.
+  55: [
+    { phase: 455, foot: 2, soft: false, bare: true },
+    { phase: 728, foot: 1, soft: false, bare: true }
   ],
   57: [
-    { phase: 3696, foot: 1, soft: false },
-    { phase: 3920, foot: 2, soft: false }
+    { phase: 3696, foot: 1, soft: false, bare: false },
+    { phase: 3920, foot: 2, soft: false, bare: false }
   ],
   58: [
-    { phase: 990, foot: 0, soft: false },
-    { phase: 2871, foot: 0, soft: true }
+    { phase: 990, foot: 0, soft: false, bare: false },
+    { phase: 2871, foot: 0, soft: true, bare: false }
   ],
   77: [
-    { phase: 584, foot: 2, soft: false },
-    { phase: 3796, foot: 2, soft: false }
+    { phase: 584, foot: 2, soft: false, bare: false },
+    { phase: 3796, foot: 2, soft: false, bare: false }
   ],
   79: [
-    { phase: 560, foot: 1, soft: true },
-    { phase: 4000, foot: 1, soft: true }
+    { phase: 560, foot: 1, soft: true, bare: false },
+    { phase: 4000, foot: 1, soft: true, bare: false }
   ]
 }
 
@@ -259,7 +282,8 @@ export function createFootsteps(
         at: hoofAt(pose, pig, fall.foot),
         surface,
         foot: fall.foot,
-        soft: fall.soft
+        soft: fall.soft,
+        bare: fall.bare
       })
     }
   }

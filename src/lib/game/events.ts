@@ -20,6 +20,7 @@ import type { Outcome, Refusal } from './actuator'
 import type { HitBy } from './face/hit'
 import type { GasCloud } from './gasCloud'
 import type { PuffId } from './colouredPuffs'
+import type { ClipNoise } from './clipNoises'
 import type { DeathKind } from './corpses'
 import type { EndCode } from './endOfGame'
 import type { Target } from './targets'
@@ -136,6 +137,18 @@ export type BattleEvent =
    * effect 0x10, drifting `drift` a frame (0x4754F0; lib/game/snoutBreath.ts,
    * lib/game/hurtPuff.ts). */
   | { kind: 'breathed'; pig: PigId; at: Point; drift: Point }
+  /** A pig's CLIP made one of its own noises: a key-frame event of 20..66,
+   * `noise` the bank's index, at the volume and pitch the arm rolled off the
+   * battle's stream, at the point its emitter handed back
+   * (`anim/clip-event-sounds.md`; lib/game/clipNoises.ts). */
+  | { kind: 'clipNoise'; pig: PigId; noise: ClipNoise; volume: number; pitch: number; at: Point }
+  /** …and let a dust puff go at a hand, effect 0x26, drifting `drift` a frame
+   * (`0x4754F0(3, n, 2)`; lib/game/clipNoises.ts, lib/game/hurtPuff.ts). */
+  | { kind: 'dusted'; pig: PigId; at: Point; drift: Point }
+  /** …or thudded on the ground (events 44 and 66): the ring of dust a plain
+   * landing raises, effect 0x1E, at `at` under the body (0x47457A, 0x474E45 —
+   * the spawner 0x487620, id and arguments of `Pig::Land`'s 0x470AE9). */
+  | { kind: 'thudDust'; pig: PigId; at: Point }
   /** This pig has just gone down. `by` is the pig whose weapon did it — the
    * bullet's firer, the lob's thrower, the blade's swinger; water, a
    * minefield and the no-shore death have no attacker and carry none.
@@ -521,9 +534,10 @@ export type BattleEvent =
    * The mix is on the event because the exe authors it per row: `foot` 0/1/2
    * is which hoof and pitches it, `soft` is the quiet arm. `at` is the hoof
    * itself, where the exe plays the sound and throws the puff
-   * (lib/game/hoofPuff.ts).
+   * (lib/game/hoofPuff.ts). `bare` is the step with no `FT_SAND` under it,
+   * ids 11 and 12 (0x47381F, 0x473842).
    */
-  | { kind: 'stepped'; at: Point; surface: number; foot: number; soft: boolean }
+  | { kind: 'stepped'; at: Point; surface: number; foot: number; soft: boolean; bare: boolean }
   /** Put the camera behind the pig NOW — it teleports rather than flying. */
   | { kind: 'cameraReset' }
   /** SKIP TURN was used — in silence, but for the card put away after it. */
