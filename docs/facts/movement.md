@@ -151,11 +151,23 @@
   so a pig that ran to 260 stands winded for eleven frames. The exe re-picks its
   idle one frame in eight and plays the clip it picks; here the stand is worn
   for as long as the test holds, as test 8's always was.
-- `[gap]` **The counter's other writers are not built**: a blow's twice its
-  damage, the melee's knockback, event 22 on clips 8, 15, 21, 40, 42 and 43,
-  and event 36 — #254. Event 22's 50 (0x473C0F) is built on the throw's clip 19
-  (`lib/game/heave.ts`) and the doorway's clip 7 (`lib/game/doorRows.ts`,
-  [doors.md](doors.md)).
+- `[exe]` **A blow winds the pig it lands on** (`weapons/fire/blast-fatigue-retraction.md`,
+  `lib/game/exertion.ts`). A blast adds twice the damage it deals, counted in
+  the 128ths `TakeDamage` is handed (0x477C54): a blow of one point gives 256,
+  already winded, and two points or more meet the 300. A disguised pig is
+  winded by the whole share, the arm shedding the disguise first
+  (0x477C22..0x477C2F). A round that hits a pig directly adds twice its damage
+  the same way (0x47883E, and 0x4788B5 for a later pellet that pays its own); an
+  absorbed pellet adds nothing (0x478893), and a round into a disguised pig
+  winds nobody, the decoy handing what breaks through to `TakeDamage` alone
+  (0x48DB4E, `weapons/espionage.md`). A blade adds its weapon's knockback,
+  100, 125, 75, 150 or 200 for weapons 1 to 5 (0x478621, the table 0x4786F4).
+- `[gap]` **Two clip events' writes are not built everywhere.** Event 22's 50
+  (0x473C0F) is built on the throw's clip 19 (`lib/game/heave.ts`) and the
+  doorway's clip 7 (`lib/game/doorRows.ts`, [doors.md](doors.md)); on clips 8,
+  15, 21, 40, 42 and 43 it is #773. Event 36's 8 (0x474243), on the
+  celebrations 41 to 43 behind the same mode gate as its whoop (0x4741BA..0x4741E5),
+  is the arm #710 builds.
 - `[gap]` **The turn ramp is not modelled.** The original accelerates a turn
   over eight frames to the 32/4096-of-a-circle cap that `TURN_SPEED` now is;
   here the cap applies from the first frame. A tenth of a second. Only the

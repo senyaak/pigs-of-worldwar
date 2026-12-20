@@ -1,4 +1,6 @@
-// THE PIG MENU — record 19, kind 6: PROMOTE / SWAP POSITION / RENAME.
+// THE PIG MENU — kind 6: record 19 over the campaign's squad, PROMOTE / SWAP
+// POSITION / RENAME, and record 32 over a MULTI-PLAYER side's, RENAME / SWAP
+// POSITION (`frontend/pig-menu.md`).
 //
 // It is an OVERLAY, not a screen: the squad screen stays up and DIMS behind it
 // (120 → 80 at 4 a tick in the exe) while the `swap` plaque — a sign on two
@@ -25,8 +27,26 @@ import { SILENT, type Bank } from '../audio/bank'
 import { feText } from './barScreen'
 import { promotionsFrom } from '../../../lib/game/ranks'
 
-/** fetext: the three rows. The title (70) is blank and the exe draws none. */
-const ROW_TEXT = [71, 72, 73]
+/** What a row of the menu does. */
+export enum PigMenuChoice {
+  Promote,
+  Swap,
+  Rename
+}
+/** A record of the kind: its rows, top to bottom, each a fetext id. The titles
+ * are blank and the exe draws none. */
+export type PigMenuRecord = readonly { text: number; does: PigMenuChoice }[]
+/** Record 19, the campaign's. */
+export const SQUAD_PIG_MENU: PigMenuRecord = [
+  { text: 71, does: PigMenuChoice.Promote },
+  { text: 72, does: PigMenuChoice.Swap },
+  { text: 73, does: PigMenuChoice.Rename }
+]
+/** Record 32, a MULTI-PLAYER side's (0x42BC83..0x42BCE5 picks it). */
+export const SIDE_PIG_MENU: PigMenuRecord = [
+  { text: 125, does: PigMenuChoice.Rename },
+  { text: 126, does: PigMenuChoice.Swap }
+]
 
 /** What answering PROMOTE did — decided by the composition root, which holds
  * the save. `cost` rides `promoted` for the floating spend number. */
@@ -54,8 +74,8 @@ const PLAQUE = { x: 180, y: 260, rows: 245 }
  * 2·selected one step a tick — so a move slides it in two visible steps. */
 const MEDALLION = { x: 230, y: 347, step: 16 }
 
-/** The three words' boxes, folded to pixels (kind 6's item boxes 32..34). */
-const ROWS = [
+/** The words' boxes, folded to pixels (kind 6's item boxes 32..34). */
+const BOXES = [
   { x: 232, y: 357, width: 206 },
   { x: 232, y: 389, width: 206 },
   { x: 232, y: 422, width: 206 }
@@ -82,7 +102,7 @@ const CRUNCH = { name: 'CRUNCH', gain: 1.0 }
 const HISS = { name: 'HISS2', gain: 1.0 }
 
 export interface PigMenu {
-  /** Open over the squad, always on PROMOTE — `[+0x0C]=0`, the exe's reset. */
+  /** Open over the squad, always on its first row — `[+0x0C]=0`, the exe's reset. */
   open(slot: number, rank: number): void
   /** Gone at once, no leave and no handler — the squad screen re-entering. */
   reset(): void
@@ -92,28 +112,36 @@ export interface PigMenu {
   tick(): void
   draw(context: CanvasRenderingContext2D, sprites: SpriteSet, plain: Font): void
   use(bank: Bank): void
-  /** The e2e window: the three rows, PROMOTE's price on the first. */
+  /** The e2e window: the rows, PROMOTE's price on its own. */
   selected(): number
   labels(): string[]
   values(): (string | null)[]
   flipping(): boolean
-  /** The three rows as mouse boxes, for the squad screen's own hit test
+  /** The rows as mouse boxes, for the squad screen's own hit test
    * (ui/mouseRows.ts) — the words stand still, so the boxes do too. Empty
    * until the plaque is at rest: nothing half-arrived is clicked. */
   rows(): { x: number; y: number; width: number; height: number }[]
 }
 
-export function initPigMenu(handlers: {
+/** What PROMOTE needs of the screen under a menu that has the row. */
+export interface PigPromotion {
   promote: (slot: number) => PromoteResult
-  /** The menu has left on SWAP POSITION: the squad arms the second pick. */
-  onSwap: (slot: number) => void
-  /** The menu has left on RENAME: the name entry opens. */
-  onRename: (slot: number) => void
   /** A promotion was paid — the squad shows the floating spend. */
   onSpent: (cost: number) => void
   /** GRUNT's four ways: the menu has left and CAREER PATH takes its place. */
   onCareer: (slot: number) => void
+}
+
+export function initPigMenu(record: PigMenuRecord, handlers: {
+  /** The menu has left on SWAP POSITION: the squad arms the second pick. */
+  onSwap: (slot: number) => void
+  /** The menu has left on RENAME: the name entry opens. */
+  onRename: (slot: number) => void
+  /** Null under a record with no PROMOTE. */
+  promotion: PigPromotion | null
 }): PigMenu {
+  /** Each row and the box it stands in. */
+  const rows = record.map((row, at) => ({ ...row, box: BOXES[at] }))
   let bank: Bank = SILENT
   let slot = 0
   let rank = 0
@@ -140,21 +168,23 @@ export function initPigMenu(handlers: {
   }
 
   const choose = (): void => {
-    if (selection === 0) {
-      const result = handlers.promote(slot)
+    const { does } = record[selection]
+    const { promotion } = handlers
+    if (does === PigMenuChoice.Promote && promotion !== null) {
+      const result = promotion.promote(slot)
       if (result.kind === 'refused') bank.play(CRUNCH.name, { gain: CRUNCH.gain })
       else if (result.kind === 'promoted') {
         bank.play(PROMO.name, { gain: PROMO.gain })
-        handlers.onSpent(result.cost)
+        promotion.onSpent(result.cost)
         close(null)
       } else if (result.kind === 'career') {
         bank.play(HISS.name, { gain: HISS.gain })
-        close(() => handlers.onCareer(slot))
+        close(() => promotion.onCareer(slot))
       }
       // 'none' — a HERO: the exe's arm falls through to nothing at all.
       return
     }
-    if (selection === 1) {
+    if (does === PigMenuChoice.Swap) {
       // The action's own steam over the close's, the exe's double.
       bank.play(STEAM, { gain: 1.0 })
       close(() => handlers.onSwap(slot))
@@ -165,12 +195,12 @@ export function initPigMenu(handlers: {
   }
 
   const step = (by: number): void => {
-    selection = (selection + by + ROWS.length) % ROWS.length
+    selection = (selection + by + record.length) % record.length
     row.goTo(2 * selection)
     shade.set(0)
   }
 
-  /** The plaque's furniture — the medallion and the three words — kept a
+  /** The plaque's furniture — the medallion and the words — kept a
    * function of its own so a refusal to draw part of a frame can never take
    * the rest with it (CLAUDE.md's bare-return trap). */
   const furniture = (
@@ -186,12 +216,12 @@ export function initPigMenu(handlers: {
       MEDALLION.y + MEDALLION.step * row.frame() + ride
     )
 
-    // The words stand still — they do not ride the box. All three wear the
+    // The words stand still — they do not ride the box. All of them wear the
     // plain shade; the medallion is the highlight.
-    ROWS.forEach((box, i) => {
-      if (i === 0) {
+    rows.forEach(({ text, does, box }) => {
+      const label = feText(text)
+      if (does === PigMenuChoice.Promote) {
         const cost = price()
-        const label = feText(ROW_TEXT[0])
         const tail = cost === null ? '-' : String(cost)
         const icon = cost === null ? null : sprites.get('vp')
         const width =
@@ -209,7 +239,6 @@ export function initPigMenu(handlers: {
         plain.draw(context, tail, x, box.y)
         return
       }
-      const label = feText(ROW_TEXT[i])
       plain.draw(
         context,
         label,
@@ -283,12 +312,12 @@ export function initPigMenu(handlers: {
     selected: () => selection,
     rows: () =>
       phase === 'here'
-        ? ROWS.map((box) => ({ x: box.x, y: box.y - 6, width: box.width, height: 30 }))
+        ? rows.map(({ box }) => ({ x: box.x, y: box.y - 6, width: box.width, height: 30 }))
         : [],
-    labels: () => ROW_TEXT.map((id) => feText(id)),
+    labels: () => record.map((row) => feText(row.text)),
     values: () => {
       const cost = price()
-      return [cost === null ? '-' : String(cost), null, null]
+      return record.map((row) => (row.does === PigMenuChoice.Promote ? (cost === null ? '-' : String(cost)) : null))
     },
     flipping: () => phase !== 'here'
   }

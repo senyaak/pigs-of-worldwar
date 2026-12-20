@@ -16,6 +16,8 @@
 //
 // Pure: slots in, words out. No canvas, no fonts, no Electron.
 
+import { SlotState, startable } from './multiPlayerSlots'
+import type { Slots } from './multiPlayerSlots'
 import { shadeOf } from './textShade'
 import type { Shade, TextColour } from './textShade'
 
@@ -36,15 +38,6 @@ export const ROW_COUNT = 6
 /** fetext: the record's first item, TEAM A; the rest follow it, 60..65. */
 export const ROW_TEXT = 60
 
-/** A slot's state, the dword the TEAM row's select steps (0x42B738..0x42B757). */
-export enum SlotState {
-  Player = 0,
-  Cpu = 1,
-  Off = 2
-}
-/** The four TEAM rows' slots, A..D — the four dwords at 0x520784. */
-export type Slots = readonly [SlotState, SlotState, SlotState, SlotState]
-
 /** fetext: a slot's word is 330 + its state — PLAYER, CPU, OFF (0x429325). */
 export const SLOT_TEXT = 330
 
@@ -62,18 +55,6 @@ export interface RowWords {
   number: number | null
   shade: Shade
 }
-
-/** How many slots are not OFF — the battle's player count, a CPU slot
- * included (`frontend/multi-player-slots.md`, 0x42BFB6). */
-export const fielded = (slots: Slots): number => slots.filter((slot) => slot !== SlotState.Off).length
-
-/**
- * Whether the slots make a game: at least one PLAYER and at least two not
- * OFF. The drawer darkens DONE and NETWORK on the same two counts
- * (0x429422..0x42944A) that DONE's select refuses on (0x42BFCD).
- */
-export const startable = (slots: Slots): boolean =>
-  slots.some((slot) => slot === SlotState.Player) && fielded(slots) >= 2
 
 /**
  * What the six rows print, with `lit` the lit row.

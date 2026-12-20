@@ -30,6 +30,7 @@ import { AIM_UNITS } from './aim'
 import type { Random } from './random'
 import type { Velocity } from './tumble'
 import { heal, hurtPig, isDead, maxHealthFor } from './health'
+import { blowExertion, exert } from './exertion'
 import { PieceHit, takeDamage } from './pieceDamage'
 import { originY } from './body'
 import { HAND_BONE } from './pose'
@@ -503,6 +504,13 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // and reveals. A round the cover ate whole stopped in wood, not
       // flesh, and moves nobody.
       const covered = pig.hidden
+      // …and the round WINDS the pig it reaches: twice what it deals, in
+      // 128ths, right after the `TakeDamage` it pays — the first hit's
+      // (0x47883E) and a later pellet's that pays its own (0x4788B5); an
+      // absorbed pellet jumps past both (0x478893). A disguised pig is not
+      // reached: the decoy hands its remainder to `TakeDamage` alone
+      // (0x48DB4E, `weapons/espionage.md`), past this write.
+      if (!covered) exert(pig, blowExertion(amount))
       if (world.soak && amount > 0) amount = world.soak(pig, amount)
       if (amount > 0) {
         const outcome = hurtPig(pig, amount, world.training, emit)

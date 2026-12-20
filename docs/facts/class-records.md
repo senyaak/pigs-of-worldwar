@@ -37,6 +37,6 @@ record a pig is built from depends on how many players the game is for.
   set).
 - `[exe]` **How many players a MULTI-PLAYER battle is for**: every slot of
   the screen that is not OFF, a computer slot included — DONE adds one per
-  slot not OFF (`frontend/multi-player-slots.md`, 0x42BFB6). Today that is
-  two, both PLAYER (`src/renderer/src/ui/multiPlayer.ts`, `playersFielded`,
-  over `fielded` in `src/lib/game/multiPlayerRows.ts`).
+  slot not OFF (`frontend/multi-player-slots.md`, 0x42BFB6): `fielded` in
+  `src/lib/game/multiPlayerSlots.ts`, the count of the sides DONE makes
+  ([multi-player-setup.md](multi-player-setup.md)).

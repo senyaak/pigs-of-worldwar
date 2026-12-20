@@ -111,10 +111,12 @@
   clears it (0x41A9D3). What is in the air then lives its life out, and the
   squad's pair, the sparks and the coin's trail go on (`frontend/help-box.md`
   § The gate 0x419630). `setAmbient` in `ui/particles/list.ts`.
-- `[gap]` **The squad's other table.** The remake's frontend runs with one
-  team in play throughout: MULTI-PLAYER's team count and its PLAYER screen
-  (record 34), where the squad's second table glints, are
-  [#693](https://github.com/senyaak/pigs-of-worldwar/issues/693).
+- `[exe]` **The squad's other table glints on a MULTI-PLAYER side's PLAYER
+  screen.** The table is picked by `[0x51C568]`, the teams in play (0x4193B5):
+  every one-player path sets it to 1 (0x426F8E, 0x426FA4, 0x42CE2E), and record
+  34 is the one kind-5 screen of more teams than one
+  ([multi-player-setup.md](multi-player-setup.md)). Its screen hands its side
+  count to the pump (`teams` in `ui/particles/list.ts`, from `ui/sideScreen.ts`).
 - `[gap]` **The settled flag's one-tick drops.** The exe also clears
   `[0x512E48]` for a tick whenever a screen's update asks a widget for a
   frame other than the one it is on (0x423E60); the remake's screens settle

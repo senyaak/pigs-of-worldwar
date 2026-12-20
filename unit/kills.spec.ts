@@ -203,8 +203,10 @@ test('R1: a pig that gets up after a mission carries no deaths count', { tag: '@
   const { squad: after } = regroup(squad, 0)
   // exe: debrief/notes.md § What it draws, 0x4848A2 (the complement of
   // 0x4509F1) — with three down, a pig whose order is under fallen − 2 is
-  // gone, so the first to fall stays down and the last two get up.
-  expect(after.map((pig) => pig.name).slice(0, 2)).toEqual(['B', 'C'])
+  // gone, so the first to fall stays down and the last two get up, in their
+  // own slots (the fill puts the bench's last pig into slot 0,
+  // debrief/edit-squad.md § Compaction).
+  expect(after.map((pig) => pig.name).slice(0, 3)).toEqual(['H', 'B', 'C'])
   // The two that got up, and everyone else, carry no count of it.
   expect(after.every((pig) => !('deaths' in pig))).toBe(true)
   // A fresh squad has no such field either.

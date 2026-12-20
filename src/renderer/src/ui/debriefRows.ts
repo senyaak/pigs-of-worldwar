@@ -25,8 +25,10 @@ export interface DebriefRow {
 /** A slot's state on the page — 0 came through, 1 down but gets up, 2 gone
  * for good (0x48486F on a win, 0x4848CF on a loss). */
 const stateOf = (pig: Pig, won: boolean, fallen: number): RowFace => {
-  // A LOSS gives every occupied slot the wounded state (0x4848DE..0x4848EB).
-  if (!won) return RowFace.Wounded
+  // A LOSS gives every occupied slot the wounded state and an emptied one,
+  // a pig the battle killed, R.I.P. (0x4848DE..0x4848EB, `neg / sbb / add 2`);
+  // the same loop then marks every slot occupied again (lib/game/lossMark.ts).
+  if (!won) return standing(pig) ? RowFace.Wounded : RowFace.Rip
   if (standing(pig)) return RowFace.Plain
   // On a win a downed pig is gone when more than RETURNING fell and it fell
   // early (`fell < fallen − 2`, 0x4848A2..0x4848BE, the complement of 0x4509F1).
