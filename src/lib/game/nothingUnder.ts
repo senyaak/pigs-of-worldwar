@@ -24,11 +24,8 @@
 import { groundBox } from './boxGround'
 import type { GroundUnder } from './boxGround'
 import { STEP_DOWN } from './movement'
+import { PIG_HALF } from './pigBox'
 import { toExeY } from './terrain'
-
-/** A pig's box, half-extents in the exe's units: 80 across, 160 tall, 80 deep
- * (0x4BC070, `movement/pig-ground-step.md`; 0x47D8A1, `turns/drop-and-shove.md`). */
-export const PIG_BOX_HALF: readonly [number, number, number] = [80, 160, 80]
 
 /** The exe's 32 a sweep looks lower (0x4BD340), in its own units. */
 const SWEEP_LOWER = toExeY(STEP_DOWN)
@@ -46,6 +43,6 @@ const UNTURNED = [
 export function groundWithin(ground: GroundUnder, x: number, z: number, footY: number): boolean {
   // The box lives in the exe's space, heights doubled, Y-down (lib/game/boxGround.ts).
   const bottom = toExeY(footY) + SWEEP_LOWER
-  const box = { centre: { x, y: bottom - PIG_BOX_HALF[1], z }, axes: UNTURNED, half: PIG_BOX_HALF }
+  const box = { centre: { x, y: bottom - PIG_HALF[1], z }, axes: UNTURNED, half: PIG_HALF }
   return groundBox(box, ground, false) !== null
 }

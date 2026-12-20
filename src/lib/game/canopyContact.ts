@@ -27,11 +27,12 @@
 
 import { contactNormal } from './boxContact'
 import type { Pig } from './game'
-import { PIG_BOX_HALF, PIG_HEIGHT, faceNormal, orientedOf, penetrates, topAt } from './obstacles'
+import { PIG_HEIGHT, faceNormal, orientedOf, penetrates, topAt } from './obstacles'
 import type { Obstacle } from './obstacles'
 import { overlap } from './orientedBox'
 import type { Oriented, Vec } from './orientedBox'
 import type { Pickup } from './pickups'
+import { pigBoxOn } from './pigBox'
 import type { Point } from './pose'
 
 /** The least of "up" a face may look and be landed on (0x4BD344). */
@@ -78,21 +79,9 @@ export enum CanopyTouch {
   Passed = 'passed'
 }
 
-/** The pig's own box with its feet here: 80 each way across, never turned, and
- * 320 tall (0x466F19, 0x4065FA). */
-export const canopyPigBox = (at: Point): Oriented => ({
-  centre: { x: at.x, y: at.y - PIG_HEIGHT / 2, z: at.z },
-  axes: [
-    { x: 1, y: 0, z: 0 },
-    { x: 0, y: 1, z: 0 },
-    { x: 0, y: 0, z: 1 }
-  ],
-  half: [PIG_BOX_HALF, PIG_HEIGHT / 2, PIG_BOX_HALF]
-})
-
 /** A body's box. */
 const boxOfBody = (body: CanopyBody): Oriented =>
-  body.kind === CanopyBodyKind.Pig ? canopyPigBox(body.pig.position) : orientedOf(body.box)
+  body.kind === CanopyBodyKind.Pig ? pigBoxOn(body.pig.position) : orientedOf(body.box)
 
 /** The slope of a ramp, or null for a body that is none. */
 const slopeOf = (body: CanopyBody): Obstacle | null =>
@@ -110,7 +99,7 @@ const HAIR = 1e-6
 export function touches(body: CanopyBody, at: Point): boolean {
   const raised = { ...at, y: at.y - HAIR }
   const slope = slopeOf(body)
-  if (slope === null) return overlap(canopyPigBox(raised), boxOfBody(body))
+  if (slope === null) return overlap(pigBoxOn(raised), boxOfBody(body))
   return penetrates(slope, at.x, at.z, 0) && raised.y > topAt(slope, at.x, at.z) && at.y - PIG_HEIGHT < slope.bottom
 }
 
@@ -121,7 +110,7 @@ export function touches(body: CanopyBody, at: Point): boolean {
  */
 function normalOf(body: CanopyBody, was: Point, at: Point): Vec | null {
   const slope = slopeOf(body)
-  if (slope === null) return contactNormal(canopyPigBox(at), boxOfBody(body))
+  if (slope === null) return contactNormal(pigBoxOn(at), boxOfBody(body))
   const over = was.y <= topAt(slope, was.x, was.z) + HAIR
   return over ? faceNormal(slope) : { x: 1, y: 0, z: 0 }
 }

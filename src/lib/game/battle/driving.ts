@@ -129,7 +129,7 @@ export const drivePig = (
     //
     // **WALKING ONLY.** A body in the air has the map's objects in its way
     // and nothing else — another pig is something to knock over up there, not
-    // something to stop at, and holding a flyer off at 2·PIG_RADIUS is what
+    // something to stop at, and holding a flyer off at the other's box is what
     // makes the contact unreachable (lib/game/tumble.ts, `around`). The same
     // call serves both states, so the choice is here: this is the pig's OWN
     // jump as much as it is a knock, and the two must not behave differently.

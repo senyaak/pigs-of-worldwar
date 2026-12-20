@@ -16,7 +16,7 @@ import { parsePog } from '../../src/lib/formats/pog'
 import { targetsOf } from '../../src/lib/game/targets'
 import { pickupsOf } from '../../src/lib/game/pickups'
 import { createScript } from '../../src/lib/game/script'
-import { ObstacleField, PIG_RADIUS, boxOf, isSolid } from '../../src/lib/game/obstacles'
+import { ObstacleField, boxOf, isSolid } from '../../src/lib/game/obstacles'
 import { createBullets } from '../../src/lib/game/bullets'
 import { createBus } from '../../src/lib/game/events'
 import type { BattleEvent } from '../../src/lib/game/events'
@@ -25,6 +25,10 @@ import { TerrainQuery } from '../../src/lib/game/terrain'
 import { Game } from '../../src/lib/game/game'
 import { NO_BODY } from '../../src/lib/game/body'
 import { openBattle } from '../load'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 const campQuery = (): TerrainQuery =>
   new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.PMG'))))
@@ -108,10 +112,10 @@ test("a bullet that a TARGET's own box stops knocks that target down", () => {
   // происходит — там что-то с регистрацией попаданий." Right, and the cause was a
   // coupling with no business existing: a bullet was spent by `obstacles.solid()`
   // and the dummy was then looked for by a POINT test whose window was
-  // `HIT_RADIUS`, which was `PIG_RADIUS`.
+  // the pig's own radius.
   //
   // A DUMMY is BOTH — a 128 × 512 × 256 collision box AND a target — so which
-  // test fired first was pure geometry. At the old `PIG_RADIUS` of 170 the point
+  // test fired first was pure geometry. At the old radius of 170 the point
   // window was wider than the box's 128 of half-depth and the target loop caught
   // the bullet a step before the collider did. Halving the pig to 85 for an
   // unrelated reason — how near it may stand to a wall — pulled that window inside
@@ -123,7 +127,7 @@ test("a bullet that a TARGET's own box stops knocks that target down", () => {
   const box = boxOf(dummy)
   // …and the box is DEEPER than the pig's radius, which is the whole geometry of
   // the bug: the collider is reached first.
-  expect(box.halfZ).toBeGreaterThan(PIG_RADIUS)
+  expect(box.halfZ).toBeGreaterThan(PIG_SIDE)
 
   const field = new ObstacleField([dummy])
   const middle = { x: dummy.x, y: (box.top + box.bottom) / 2, z: dummy.z }

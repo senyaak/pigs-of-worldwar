@@ -32,7 +32,8 @@ import type { Pig } from '../../src/lib/game/game'
 import { bodyExtent } from '../../src/lib/game/body'
 import { LIFT_MOST } from '../../src/lib/game/liftClear'
 import { restingY } from '../../src/lib/game/locomotion'
-import { PIG_BOX_HALF, boxOf, isSolid, penetrates } from '../../src/lib/game/obstacles'
+import { PIG_HALF } from '../../src/lib/game/pigBox'
+import { boxOf, isSolid, penetrates } from '../../src/lib/game/obstacles'
 
 const FRAME = 1 / 25
 
@@ -150,7 +151,7 @@ test('EYRIE: the pigs on markers 33 and 34 come down on the ground beside the wa
     // measured: their POG records against the walls' boxes — none within the
     // pig's own 80 (movement/collision-box.md, 0x466F19).
     const { x, z } = pig.position
-    expect(one.objects.filter(isSolid).some((object) => penetrates(boxOf(object), x, z, PIG_BOX_HALF))).toBe(false)
+    expect(one.objects.filter(isSolid).some((object) => penetrates(boxOf(object), x, z, PIG_HALF[0]))).toBe(false)
   }
   allDown(one)
   for (const pig of beside) {

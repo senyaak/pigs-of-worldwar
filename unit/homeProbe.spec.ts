@@ -10,8 +10,12 @@ import { expect, test } from '@playwright/test'
 
 import { FILING_CELL } from '../src/lib/game/filingGrid'
 import { PROBE_ACROSS, probeAccepts } from '../src/lib/game/homeProbe'
-import { PIG_HEIGHT, PIG_RADIUS } from '../src/lib/game/obstacles'
+import { PIG_HEIGHT } from '../src/lib/game/obstacles'
 import type { Obstacle, PigBody } from '../src/lib/game/obstacles'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 /** A spot in the middle of a grid cell, and the pig searching from the same cell. */
 const SPOT = { x: -11000, z: 1000 }
@@ -46,8 +50,8 @@ test('R1 the probe is 256 across, not the pig', { tag: '@nodata' }, () => {
   // 0x405650 (0x4BC08C): 128 each side of the tile's centre.
   expect(PROBE_ACROSS / 2).toBe(128)
   // A rock whose face is 120 from the centre: inside the probe's 128, outside the
-  // walking pig's own side (PIG_RADIUS, 85), which the search used to ask.
-  expect(PIG_RADIUS).toBeLessThan(120)
+  // walking pig's own side (80, 0x466F19), which the search used to ask.
+  expect(PIG_SIDE).toBeLessThan(120)
   expect(accepts([box(SPOT.x + 170, SPOT.z, 50)])).toBe(false)
   expect(accepts([box(SPOT.x, SPOT.z - 170, 50)])).toBe(false)
   // R2: 140 off, past the probe's face, the tile is taken.
@@ -78,9 +82,9 @@ test('R1 the probe stands on the tile’s ground, the pig’s height tall', { ta
 
 test('R1 another pig in the probe’s box refuses the tile', { tag: '@nodata' }, () => {
   // exe: movement/walk-off.md, 0x478B80 — it answers 0 for an object in the box,
-  // another pig among them. 200 off, the pig's side (85) is 115 from the centre.
+  // another pig among them. 200 off, the pig's side (80) is 120 from the centre.
   expect(accepts([], [{ x: SPOT.x + 200, z: SPOT.z, y: 0 }])).toBe(false)
-  // R2: 220 off it is 135, past the probe's 128.
+  // R2: 220 off it is 140, past the probe's 128.
   expect(accepts([], [{ x: SPOT.x + 220, z: SPOT.z, y: 0 }])).toBe(true)
   // A pig standing on a roof far over the tile is not in it either.
   expect(accepts([], [{ x: SPOT.x, z: SPOT.z, y: -PIG_HEIGHT - 10 }])).toBe(true)

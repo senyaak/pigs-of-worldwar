@@ -17,8 +17,8 @@ import { CanopyBodyKind } from './canopyContact'
 import type { CanopyBody } from './canopyContact'
 import type { Pig } from './game'
 import { MAX_SLOTS } from './inventory'
-import { PIG_BOX_HALF } from './obstacles'
 import type { Obstacle, ObstacleField } from './obstacles'
+import { PIG_HALF } from './pigBox'
 import type { Pickup } from './pickups'
 import { pickupModelOf } from './shadow'
 import type { MapObject } from '../formats/pog'
@@ -53,7 +53,7 @@ export function createCanopyBodies(world: CanopyBodiesWorld): (pig: Pig, x: numb
   const pickupBoxes = new Set(world.objects.filter(({ name }) => pickupModelOf(name) !== null).map(({ id }) => id))
 
   return (pig, x, z) => [
-    ...world.obstacles.around(x, z, PIG_BOX_HALF).map(
+    ...world.obstacles.around(x, z, PIG_HALF[0]).map(
       (box): CanopyBody => ({
         kind: CanopyBodyKind.Object,
         box,

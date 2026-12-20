@@ -8,7 +8,8 @@
 
 import { test, expect } from '@playwright/test'
 
-import { PIG_BOX_HALF, groundWithin } from '../src/lib/game/nothingUnder'
+import { groundWithin } from '../src/lib/game/nothingUnder'
+import { PIG_HALF } from '../src/lib/game/pigBox'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
@@ -28,7 +29,7 @@ const PEAK = terrain((x, z) => (x === 0 && z === 0 ? 1000 : 0))
 test('the box is the exe’s pig box', { tag: '@nodata' }, () => {
   // exe: movement/pig-ground-step.md, 0x4BC070 — half-extents 80, 160, 80;
   // turns/drop-and-shove.md, 0x47D8A1 — the same box 0x47D800 sweeps.
-  expect(PIG_BOX_HALF).toEqual([80, 160, 80])
+  expect(PIG_HALF).toEqual([80, 160, 80])
 })
 
 test('on a plane at any grade the box meets the ground: its uphill corners touch', { tag: '@nodata' }, () => {

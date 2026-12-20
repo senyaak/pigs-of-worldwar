@@ -20,7 +20,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { LIFT_MOST, LIFT_STEP, liftClear } from '../src/lib/game/liftClear'
 import { restingY } from '../src/lib/game/locomotion'
-import { PIG_BOX_HALF } from '../src/lib/game/obstacles'
+import { PIG_HALF } from '../src/lib/game/pigBox'
 import { DropLift } from '../src/lib/game/parachute'
 import type { DropState } from '../src/lib/game/parachute'
 import { fromExeY } from '../src/lib/game/terrain'
@@ -102,7 +102,7 @@ test('R1 landed on an object, the canopy\'s landing ends in the lift', { tag: '@
   // is 5 into as it lands.
   const objects = [
     standing(1, AT, { across: 512, tall: 300 }),
-    standing(2, { x: AT.x + PIG_BOX_HALF - 5 + 20, z: AT.z }, { across: 40, tall: 340 })
+    standing(2, { x: AT.x + PIG_HALF[0] - 5 + 20, z: AT.z }, { across: 40, tall: 340 })
   ]
   const bodies = bodiesOf({ objects })
   const pig = onePig()

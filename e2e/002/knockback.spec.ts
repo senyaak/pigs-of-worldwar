@@ -37,7 +37,10 @@ import { bodyExtent, originY } from '../../src/lib/game/body'
 import { give } from '../../src/lib/game/inventory'
 import { PLAIN_GRAVITY, fromExeSpeed } from '../../src/lib/game/ballistics'
 import type { Pig } from '../../src/lib/game/game'
-import { PIG_RADIUS } from '../../src/lib/game/obstacles'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 /** Skill 19 — the plain grenade (lib/game/grenade.ts). */
 const GRENADE = 19
@@ -161,7 +164,7 @@ test('a grenade bursting at a hillside pig SENDS IT FLYING — displacement, not
   // UNITS, which is play's own "он на месте катился" from the report this spec
   // was written for. What ate it was the flight's own blocked step: it zeroed
   // the horizontal on any contact, for good, and `withPigs` blocks at
-  // 2·PIG_RADIUS = 170, which the victim's very first substep crossed. `lib/game/locomotion.ts` carries
+  // the other's box, which the victim's very first substep crossed. `lib/game/locomotion.ts` carries
   // the read that replaced it; the mechanism has a spec of its own in
   // `e2e/002/tumble.spec.ts`.
   const maps = path.join(GAME_DIR, 'Maps')
@@ -218,7 +221,7 @@ test('a grenade bursting at a hillside pig SENDS IT FLYING — displacement, not
     // displacement but not the horizontal kind this spec is about (that case
     // is `unit/blast.spec.ts`'s).
     const flat = Math.hypot(stood.x - burst.x, stood.z - burst.z)
-    if (flat < PIG_RADIUS) continue
+    if (flat < PIG_SIDE) continue
     landed++
 
     // **THE FLOOR IS DERIVED FROM THE THROW, and the throw is the row's
