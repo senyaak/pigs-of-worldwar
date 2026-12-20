@@ -4,9 +4,12 @@
 
 import type { Pig } from '../game'
 import { switchedRow } from '../handRow'
+import { NOTHING_HIT, scopeAnswer } from '../scopeRay'
+import { yawOfHeading } from '../targeting'
 import { drawSeconds } from '../weaponDraw'
 import { weaponOf } from '../weapons'
 import type { Weapon } from '../weapons'
+import { zoomsIn } from '../zoom'
 import type { BattleCore } from './core'
 import { useWeapon } from './firing'
 import { readyBarrel } from './gun'
@@ -85,15 +88,30 @@ export const advanceHands = (
   }
   state.readying = Math.max(0, state.readying - delta)
 
+  // The rifle camera follows the hand while the view is down the barrel
+  // (lib/game/scopeEye.ts)…
+  const mayAct = pigMayAct(core)
+  core.scopeEye.update(acting, sights.scoped(state.holding, mayAct) && !core.dropIn.running())
+  // …and the zooming two ask how far down the sights they may zoom: a ray from
+  // the camera along its pitch and yaw, the aim and the pig's heading the
+  // camera is drawn along (lib/game/scopeRay.ts, 0x495E64..0x495E75 →
+  // 0x44F790 → 0x4A0550). No camera, no ray: the answer a miss gives.
+  const eye = core.scopeEye.at()
+  const ray =
+    eye !== null && zoomsIn(state.holding)
+      ? scopeAnswer(core.scopeWorld, { eye, pitch: sights.angle(), yaw: yawOfHeading(acting.heading) })
+      : NOTHING_HIT
+
   // The aim, the tremor and the zoom, at the END of the frame — so a shot
   // fired above left along the angle the player last saw (lib/game/sights.ts).
   sights.advance({
     holding: state.holding,
-    mayAct: pigMayAct(core),
+    mayAct,
     firing: attack.firing() !== null,
     turning,
     barrel,
-    delta
+    delta,
+    ray
   })
   return weapon
 }

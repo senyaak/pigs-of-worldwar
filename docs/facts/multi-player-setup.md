@@ -126,9 +126,12 @@ is picked (record 34). The two records' pictures and motion are in
 
 ## The battle the sides field
 
-- `[exe]` **Each side fields its slots 0, 1, … in order**, under the nation,
-  names and classes its screen left (0x4A6390..0x4A64C3), the voice the
-  slot's identity + 1 and the tongue its row's nation (`speech/pigs.md`). `mapSquads` in `lib/game/muster.ts`.
+- `[exe]` **Every side set up takes the field** and fields its slots 0, 1, …
+  in order, `row − sides + 5` of them (0x4A6328), under the nation, names and
+  classes its screen left (0x4A6390..0x4A64C3), the voice the slot's identity
+  + 1 and the tongue its row's nation (`speech/pigs.md`), each pig on a
+  random marker of its side ([turns.md](turns.md)). `mapSquads` in
+  `lib/game/muster.ts`.
 - `[exe]` **The machine plays the CPU sides and no other**: the side's human
   flag is the slot's, read by the battle's build alone (0x485A7F, 0x485C02). With
   A and B both PLAYER neither side is the computer's. `computer` in
@@ -141,10 +144,9 @@ is picked (record 34). The two records' pictures and motion are in
   (0x49675F..0x49676E): the music stops ([music.md](music.md)) and the results
   page leads nobody (0x47E50D..0x47E531). `endCodeOf` in
   `lib/game/endOfGame.ts`, `battleResults` in `lib/game/battleResults.ts`.
-- `[gap]` **Only two sides take the field**: a third or fourth side set up here
-  is left out of the battle, and so are the pig counts of three and four sides
-  (`row − teams + 5`, 0x4A6328): senyaak/pigs-of-worldwar#323. The disguise's
-  own defect is senyaak/pigs-of-worldwar#870.
+- `[gap]` **The field conditions' row is always the default, 1**: the PIGS
+  row that steps it is senyaak/pigs-of-worldwar#695. The disguise's own defect
+  is senyaak/pigs-of-worldwar#870.
 - `[gap]` **BACK from the first side never goes to RANDOM GENERATED LEVEL**,
   where the exe goes for a generated map (0x42DA8F..0x42DAD2): GENERATE leads
   nowhere yet, senyaak/pigs-of-worldwar#545.

@@ -306,16 +306,16 @@ test('R4: back from a skirmish a Lard side keeps 6 as its nation', { tag: '@noda
 
 test('R4: a Lard side fields its pigs under skin 6 with their rows\' voices', { tag: '@nodata' }, () => {
   const sides = mardySide(renameSide(twoSides(), 0, 'MARDY PIGS'), 0, WORDS, seeded(4))
-  const markers = [0, 0, 1, 1].map((side, at) => {
-    const one = marker(side, true, at + 1)
-    return one
-  })
+  // Two sides field four pigs each, row 1 − 2 + 5 (0x4A6328), and an odd slot
+  // draws from side + 2's markers (0x4A6395..0x4A63A9): two markers on each of
+  // sides 0..3 are enough.
+  const markers = [0, 0, 1, 1, 2, 2, 3, 3].map((side, at) => marker(side, true, at + 1))
   const [ours] = mapSquads(markers, TEAMS, [], undefined, 2, seeded(1), null, sides)
   // exe: a side fields its first slots under its own nation (0x4A6390..0x4A64C3),
   // the voice `[slot+2]` + 1 and the tongue `[slot+3]` (speech/pigs.md).
   expect(ours.nation).toBe(LARD)
-  expect(ours.pigVoices).toEqual(sides[0].pigs.slice(0, 2).map((pig) => pig.identity + 1))
-  expect(ours.pigOrigins).toEqual(sides[0].pigs.slice(0, 2).map((pig) => pig.origin))
+  expect(ours.pigVoices).toEqual(sides[0].pigs.slice(0, 4).map((pig) => pig.identity + 1))
+  expect(ours.pigOrigins).toEqual(sides[0].pigs.slice(0, 4).map((pig) => pig.origin))
 })
 
 test('R5: a side already Lard typed MARDY PIGS again stays as it is', { tag: '@nodata' }, () => {

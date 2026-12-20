@@ -80,13 +80,14 @@ import { createRocketArt } from './rocketArt'
 import { createJetpackArt } from './jetpackArt'
 import { buildFog } from './fog'
 import { buildSky } from './sky'
+import { advanceSkyFade, createSkyFadeClock } from './skyFade'
 import { fieldSquad } from './squad'
 import type { SoldierArt } from './squad'
 import { buildTerrain } from './terrain'
 import type { Terrain } from './terrain'
 import { createTween } from './tween'
 import { createWear } from './wear'
-import { buildWeather } from './weather'
+import { WEATHER_DEFAULTS, buildWeather } from './weather'
 import * as THREE from 'three'
 
 export type { SoldierArt } from './squad'
@@ -172,7 +173,8 @@ export interface BattleScene {
    * which is what the dashboard hides it on. */
   charging(): number | null
   /** Whether the view is actually down the barrel — held AND holding a gun,
-   * which is what the scope's ring is drawn over (ui/hud.ts). */
+   * the rifle cam or the barrel cam, which the sights overlay is drawn over
+   * (ui/hud/sights.ts). */
   scoped(): boolean
   /** Where the weapon in hand points, in the game's own angle units, or null
    * when the pig is holding nothing that aims (lib/game/aim.ts). */
@@ -270,11 +272,20 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   // The mood's fog is a table, not an asset: it is set whether the dome
   // loaded or not, as the exe's `afSetFog` is once every battle (three/fog.ts).
   const fog = buildFog({ scene: host.scene, fog: skyFogFor(map) })
+  /** Where the targeting view's sky fade stands, and the time toward its next
+   * step (three/skyFade.ts). */
+  const skyFade = createSkyFadeClock()
   // …and what falls out of it. NOT under `root`: the weather is a SCREEN
   // effect and lives on the camera's own plane, so the game-space flip has
   // nothing to say about it (three/weather.ts).
   const weather = assets.weather
-    ? buildWeather({ scene: host.scene, camera: host.camera, ...assets.weather })
+    ? buildWeather({
+        scene: host.scene,
+        camera: host.camera,
+        ...assets.weather,
+        screen: { width: host.canvas.width, height: host.canvas.height },
+        ...WEATHER_DEFAULTS
+      })
     : null
 
   const terrain: Terrain = buildTerrain(assets.blocks, assets.terrainTextures)
@@ -642,6 +653,12 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // moved the camera this frame.
     root.worldToLocal(state.eyeInGame.copy(host.camera.position))
     sky?.follow(state.eyeInGame)
+    // The targeting view, mode 9, steps the sky fade down and every other view
+    // back up; the pause's flight changes nothing (three/skyFade.ts). The level
+    // dims the dome and the background and lifts the haze.
+    const skyLevel = advanceSkyFade(skyFade, state.now.target !== null, delta)
+    sky?.fade(skyLevel)
+    fog.fade(skyLevel)
     // The weather rides the camera the same way, and takes its own drift off
     // how far the camera turned this frame — so it goes after `show` too.
     weather?.draw(delta)

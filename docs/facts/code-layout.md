@@ -17,7 +17,7 @@ every breach the repo has had compiled cleanly.
   `e2e/000/engine-headless.spec.ts` runs in plain Node to prove;
   `battle.ts` is one frame's order of events, and `battle/` its phases — one
   module each, sharing one core and one state; `attack.ts` the fire button, the gauge and the
-  fuse; `sights.ts` the aim, the tremor and the zoom; `bullets.ts`, `lobs.ts`,
+  fuse; `sights.ts` the aim, the tremor and the zoom, `scopeRay.ts` how far the zoom may go; `bullets.ts`, `lobs.ts`,
   `strikes.ts` the weapons and every verdict about what they hit; `scenery.ts`
   the crates, the map script and the collision world; `airDrop.ts`/`dropIn.ts`
   the descents, `canopyContact.ts` what a canopy touches on the way; `effectField.ts`, `damage.ts`, `anim.ts` the lists the battle
