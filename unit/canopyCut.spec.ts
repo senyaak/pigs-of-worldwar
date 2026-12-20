@@ -98,7 +98,7 @@ test('R1: one FIRE in the opening drop cuts every canopy, the player\'s and the 
   expect(canopies(engine)).toEqual({ a: true, b0: true, b1: true })
   // exe: 0x490C14..0x490C2D — one fresh FIRE walks the whole pig list, no
   // test of side: every canopy up goes at once.
-  engine.battle.jump()
+  engine.battle.cutCanopies()
   engine.update(STEP_SECONDS)
   expect(canopies(engine)).toEqual({ a: false, b0: false, b1: false })
 })
@@ -119,7 +119,7 @@ test('R1: on MEDIX\'s shape, the player standing and two computer pigs coming do
   expect(canopies(engine)).toEqual({ b0: true, b1: true })
   // exe: parachute/notes.md § When the flag is up — `StartGame` finds one of
   // the two (0x496965..0x4969A0) and the mode-1 cut takes both.
-  engine.battle.jump()
+  engine.battle.cutCanopies()
   engine.update(STEP_SECONDS)
   expect(canopies(engine)).toEqual({ b0: false, b1: false })
 })
@@ -141,7 +141,7 @@ test('R1: with the machine acting first, the opening\'s canopies stay up until t
   expect(canopies(engine)).toEqual({ a: true, b0: true, b1: true })
   // exe: 0x4902FC..0x490325, 0x490BFA..0x490C12 — the player's word, read
   // while the computer acts, cuts them all.
-  engine.battle.jump()
+  engine.battle.cutCanopies()
   engine.update(STEP_SECONDS)
   expect(canopies(engine)).toEqual({ a: false, b0: false, b1: false })
 })
@@ -194,20 +194,21 @@ test('R2: the player\'s FIRE at the top of the computer\'s turn cuts every arriv
   expect(canopies(engine)).toEqual({ b1: true, b2: true })
   // exe: 0x49113A..0x491152 tests the player's word `[game+0x450]` for a
   // fresh FIRE, and 0x491154..0x49116D walks the whole pig list.
-  engine.battle.jump()
+  engine.battle.cutCanopies()
   engine.update(STEP_SECONDS)
   expect(canopies(engine)).toEqual({ b1: false, b2: false })
 })
 
-test('R1, R2: on the machine\'s turn the player\'s one key that still answers is the canopy cut, while something comes down', { tag: '@nodata' }, () => {
+test('R1, R2: on the machine\'s turn the player\'s one key that still answers is FIRE, the canopy cut, while something comes down', { tag: '@nodata' }, () => {
   // exe: parachute/cut-inputs.md § 1 and § 2 — the player's word reaches
   // the cut of mode 1 and mode 4 while the computer acts (0x4902F0,
   // 0x4902FC..0x490325; 0x490BFA..0x490C12, 0x49113A..0x491152). The cut key
-  // is the one the drop's own set answers (lib/game/controls.ts `verbOf`).
-  expect(machineTurnVerb('dropping', 'jump')).toBe('cutChute')
-  expect(machineTurnVerb('dropping', 'jump')).toBe(verbOf('dropping', 'jump'))
+  // is FIRE // SELECT, bit 0x20, the one the drop's own set answers
+  // (lib/game/controls.ts `verbOf`).
+  expect(machineTurnVerb('dropping', 'fire')).toBe('cutChute')
+  expect(machineTurnVerb('dropping', 'fire')).toBe(verbOf('dropping', 'fire'))
   for (const action of ACTIONS) {
-    if (action === 'jump') continue
+    if (action === 'fire') continue
     expect(machineTurnVerb('dropping', action), action).toBe(null)
   }
   // Everything else on the machine's turn stays the machine's: no set but the

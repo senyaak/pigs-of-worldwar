@@ -11,13 +11,13 @@
 // pig, veil — and keeps the one pig object, which lives until a battle frees
 // it (0x4864C0; frontend/display-overlay.md § The object).
 //
-// The key latch `[0x520840]` that cuts the look-around short is any menu key
+// The key latch `[0x520840]` that cuts the look-around short is any key at all
 // and, since the mouse works every screen here, a click.
 
 import { byId } from './dom'
 import { SCREEN } from './barScreen'
 import { controller } from '../input/controller'
-import { MENU_BINDINGS } from '../input/actions'
+import { anyKey } from '../input/bindings'
 import { reportFailure } from '../failures/report'
 import { SKIN_ARCHIVES } from '../../../lib/game/nations'
 import {
@@ -87,7 +87,7 @@ export function initLoadingPig(): LoadingPig {
   let last: CrossingDraw | null = null
   let latched = false
 
-  controller.bindKeyboard(() => visible, MENU_BINDINGS)
+  controller.bindKeyboard(() => visible, anyKey)
   controller.onAction(() => {
     if (visible) latched = true
   })

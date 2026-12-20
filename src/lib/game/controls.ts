@@ -60,6 +60,10 @@ export interface Held {
   aim: number
   /** Whether the aim-view key is down. */
   sighting: boolean
+  /** Whether a bound key that drives nothing is down — words 9, 13 and 15. It
+   * ends the waits any key ends and does nothing else
+   * (`frontend/battle-input-bits.md` § What the player sees). */
+  idle: boolean
   /** Whether the fire key is down. Held, because that is what the power gauge
    * is (lib/game/gauge.ts). */
   firing: boolean
@@ -70,7 +74,7 @@ export interface Held {
    * A gun goes off on the EDGE, and deriving that edge from `firing` rising is
    * wrong once the sets are polled: a mode that does not read the fire key
    * reports it as up while the player is still holding it, so LEAVING that mode
-   * looks exactly like a fresh press. Holding F through a shot then set off the
+   * looks exactly like a fresh press. Holding FIRE through a shot then set off the
    * next grenade the frame it appeared, which is what caught it.
    */
   fired: boolean
@@ -179,7 +183,7 @@ export interface Situation {
  * which extra controls exist at all — and the one that matters here is the AIM
  * VIEW, because entering a set drops the driving keys, so a layer that has no aim
  * view must leave the key inert rather than stopping the pig for nothing. Play
- * found the bayonet doing exactly that: "G всё ещё стопорит на оружии штык."
+ * found the bayonet doing exactly that, when the key was G: "G всё ещё стопорит на оружии штык."
  *
  * The engine agrees about the bayonet from the other end: 0x46a891 forces the aim
  * angle to zero for skills 3 BAYONET and 5 CATTLE PROD, so there is nothing for an
@@ -202,8 +206,8 @@ export const layerSights = (layer: WeaponLayer): boolean => layer === 'gun' || l
  *
  * `none` is the empty hand and nothing else, and play drew the line there: "пропуск
  * хода это не none — там есть реакция на f, а без оружия нет!" Right. SKIP TURN has
- * no weapon behind it and no aim view, but it is a skill in the hands and F uses it,
- * exactly as F uses anything else in them — so it gets a layer of its own rather
+ * no weapon behind it and no aim view, but it is a skill in the hands and FIRE uses
+ * it, exactly as FIRE uses anything else in them — so it gets a layer of its own rather
  * than being lumped in with holding nothing.
  */
 export const layerFires = (layer: WeaponLayer): boolean => layer !== 'none'
@@ -225,7 +229,7 @@ export function weaponLayer(skill: number | null): WeaponLayer {
   if (isPlanted(skill)) return 'charge'
   if (isLobbed(skill)) return 'lob'
   if (isGun(skill)) return 'gun'
-  // A skill with no weapon behind it is still IN THE HANDS, and F uses it: SKIP
+  // A skill with no weapon behind it is still IN THE HANDS, and FIRE uses it: SKIP
   // TURN is the one the game always offers. Empty hands are the only `none`.
   return 'skill'
 }
@@ -290,7 +294,8 @@ export function wakes(held: Held, verbs: number): boolean {
     held.turn !== 0 ||
     held.aim !== 0 ||
     held.firing ||
-    held.sighting
+    held.sighting ||
+    held.idle
   )
 }
 
@@ -310,11 +315,13 @@ const STILL: Intent = {
  *
  * Every row is behaviour that already existed — gathered rather than invented:
  *
- * - **battle**: W/S walk, A/D turn, Q/E point the weapon — and with none of
- *   the walk keys down, the stick walks and turns.
- * - **sights**: W/S POINT rather than walk, because the aim view is where the
- *   original puts the elevation, and A/D still turn the pig — which is what the
- *   exe leaves them doing. Q/E keep working and win over W/S when both are down.
+ * - **battle**: FORWARD and BACK walk, LEFT and RIGHT turn, ANGLE UP and ANGLE
+ *   DOWN point the weapon — and with none of the walk keys down, the stick
+ *   walks and turns.
+ * - **sights**: FORWARD and BACK POINT rather than walk, because the aim view is
+ *   where the original puts the elevation, and LEFT and RIGHT still turn the pig
+ *   — which is what the exe leaves them doing. The angle keys keep working and
+ *   win over the walk keys when both are down.
  * - **charging**: the fire key and NOTHING else. This set exists to watch the
  *   button come UP, which is the whole of what the gauge's own split needs
  *   (0x493796). It is not a lock with a hole in it.
@@ -438,8 +445,15 @@ export type Verb =
   | 'cutMissedTurn'
   | 'cutHurtWatch'
   | 'holdSkipTurn'
-  | 'enterBuilding'
+  | 'action'
+  | 'putAway'
 
+/**
+ * What a key does on its press. FIRE comes through here as well as through
+ * `readControls`: a held key's press is a verb in the two sets where it is
+ * one — SELECT in the skill menu and the knife of a canopy — and there the
+ * caller spends it, so the weapon does not hear it (input/battleInput.ts).
+ */
 export function verbOf(mode: ControlMode, action: string): Verb | null {
   // The mission is over: ANY key puts the battle away, and there is nothing else
   // left to do. The engine still decides whether it is early enough to ignore
@@ -455,29 +469,36 @@ export function verbOf(mode: ControlMode, action: string): Verb | null {
   // The camera on a hurt pig: ANY key offers to end the watch, as mode 16's arm
   // takes any input but the pause bit (0x491A37..0x491A43).
   if (mode === 'watching') return 'cutHurtWatch'
-  // Coming down: the jump key cuts the canopy and NOTHING else answers. It is
-  // deliberately not 'beginTurn' — the card belongs to the ground.
-  if (mode === 'dropping') return action === 'jump' ? 'cutChute' : null
+  // Coming down: FIRE cuts every canopy in the air and NOTHING else answers
+  // (0x490BEC, 0x49112C; `parachute/cut-inputs.md`). It is deliberately not
+  // 'beginTurn' — the card belongs to the ground.
+  if (mode === 'dropping') return action === 'fire' ? 'cutChute' : null
   if (mode === 'inventory') {
-    // SPACE is the SELECT key here, as it is in the original: it takes the skill
-    // under the cursor and puts the menu away. Nothing fires it.
-    if (action === 'jump') return 'choose'
-    if (action === 'skills') return 'closeInventory'
+    // FIRE // SELECT takes the skill under the cursor and puts the menu away;
+    // nothing fires it (0x4932E4..0x4934A6). ACTION // CANCEL shuts the menu
+    // and leaves the pig the skill it had (0x4934B7..0x4934F3). WEAPONS MENU
+    // itself does nothing once the menu is up: it opens only from another mode
+    // (0x4929E3..0x492A1A), and the menu's own handler never tests its bit
+    // (0x493020 read whole; `turns/kept-turn.md` § Choosing from the menu).
+    if (action === 'fire') return 'choose'
+    if (action === 'action') return 'closeInventory'
     return null
   }
-  if (mode === 'locked' || mode === 'charging' || mode === 'steering' || mode === 'armed' || mode === 'looking') {
-    // The one thing either of them answers, and it is the level's opening drop:
-    // the jump key cuts the canopy and brings the crate down now.
-    if (action === 'jump') return 'cutChute'
-    return null
-  }
+  // A targeting view's walk keys are its pad, and ACTION still puts the weapon
+  // away, which closes the view (0x4936D1..0x4936FD; `weapons/targeting.md`).
+  if (mode === 'steering') return action === 'action' ? 'putAway' : null
+  // The canopies are cut in START OF GAME and START OF TURN alone
+  // (`parachute/notes.md` § The player can cut the canopy): a press in any of
+  // these cuts nothing, a pig's canopy or a crate's.
+  if (mode === 'locked' || mode === 'charging' || mode === 'armed' || mode === 'looking') return null
   // The aim view takes the jump away and nothing else: the exe reaches no jump
   // from its own input branch while the bit is down (0x4928dc).
   if (action === 'jump') return mode === 'sights' ? null : 'jump'
-  // …and the DOOR of a building is its own key, which is the point of it having
-  // one: SPACE stays a jump wherever the pig is standing (lib/game/indoors.ts).
-  // Down the sights it is refused along with everything else that moves the pig.
-  if (action === 'enter') return mode === 'sights' ? null : 'enterBuilding'
+  // …and ACTION is the door and the put-away on one key, which of the two being
+  // where the pig stands (lib/game/battle/actionKey.ts). Down the sights only
+  // the second is left: the door is the walking handler's (0x49293C), the
+  // put-away the press handler's, which runs in either (0x491580 → 0x4936D1).
+  if (action === 'action') return mode === 'sights' ? 'putAway' : 'action'
   // The inventory cannot be opened from the aim view — play: "инвентарь работает
   // во время прицеливания", and it should not.
   if (action === 'skills') return mode === 'sights' ? null : 'openInventory'
@@ -490,8 +511,8 @@ export function verbOf(mode: ControlMode, action: string): Verb | null {
    * about it — and the FIRE key is what applies it. Which also gives it a pose
    * like a weapon's, since that is what holding a skill means here.
    *
-   * The Enter key is gone with it: nothing but the menu and the dashboard's own
-   * button reaches this now.
+   * No key is bound to it: nothing but the menu and the dashboard's own button
+   * reaches this.
    */
   if (action === 'endTurn') return 'holdSkipTurn'
   return null

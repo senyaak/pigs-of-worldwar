@@ -152,7 +152,10 @@ export interface LoadScreen {
 export function initLoadScreen(handlers: {
   /** A slot was chosen — the caller adopts it as the campaign. */
   onLoaded: (entry: { slot: string; save: SaveGame }) => void
+  /** BACKSPACE, the back routine. */
   onBack: () => void
+  /** ESC: the main menu (0x47ED5F). */
+  onEscape: () => void
 }): LoadScreen {
   const canvas = byId<HTMLCanvasElement>('load-screen')
   const layout = cloneLayout()
@@ -200,16 +203,16 @@ export function initLoadScreen(handlers: {
     // An empty press is SWALLOWED while any save exists; with all eight empty
     // it backs out (0x42C52D). The skip above makes the first case rare.
     if (!entry) {
-      if (!entries.some(Boolean)) goBack()
+      if (!entries.some(Boolean)) leaveBy(handlers.onBack)
       return
     }
     leavingTo = () => handlers.onLoaded(entry)
     phase = 'leaving'
   }
 
-  const goBack = (): void => {
+  const leaveBy = (go: () => void): void => {
     if (phase === 'leaving') return
-    leavingTo = handlers.onBack
+    leavingTo = go
     phase = 'leaving'
   }
 
@@ -218,7 +221,10 @@ export function initLoadScreen(handlers: {
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
     else if (action === 'menuSelect') choose()
-    else if (action === 'menuBack') goBack()
+    else if (action === 'menuBack') {
+      // Refused until the screen stands (`[0x512E48]`).
+      if (phase === 'here') leaveBy(handlers.onBack)
+    } else if (action === 'menuEscape') leaveBy(handlers.onEscape)
   })
   controller.bindKeyboard(() => visible, MENU_BINDINGS)
 

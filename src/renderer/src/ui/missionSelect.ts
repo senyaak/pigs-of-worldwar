@@ -208,7 +208,7 @@ export function initMissionSelect(handlers: {
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
     else if (action === 'menuSelect') choose()
-    else if (action === 'menuBack') goBack()
+    else if (action === 'menuBack' || action === 'menuEscape') goBack()
   })
   controller.bindKeyboard(() => visible, MENU_BINDINGS)
 

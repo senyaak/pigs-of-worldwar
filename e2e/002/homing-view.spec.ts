@@ -148,11 +148,10 @@ test('34 in hand sends the camera up over the pig, and FIRE places the target an
       HOMING_MISSILE
     )
   ).toBe(true)
-  // …so the hand is emptied through the menu (R twice: cancelling puts the
-  // weapon away) and 34 taken out of it the way a player takes it. Taking it
-  // in hand is the whole of what opens the view: no key pressed after.
-  await tap(page, 'skills')
-  await tap(page, 'skills')
+  // …so the hand is emptied with ACTION (exe: 0x4936D1..0x49372B) and 34 taken
+  // out of the menu the way a player takes it. Taking it in hand is the whole
+  // of what opens the view: no key pressed after.
+  await tap(page, 'action')
   await expect.poll(() => holding(page), { message: 'the hand emptied' }).toBeNull()
   expect(await chooseSkill(page, HOMING_MISSILE), '34 is not in the menu').toBe(true)
   await expect.poll(() => debugView(page), { timeout: 5000, message: 'the targeting view to take the camera' }).toBe('target')

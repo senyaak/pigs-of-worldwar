@@ -33,46 +33,48 @@ Double-click `play.bat` — it installs dependencies if needed, builds, and
 launches. Add `--windowed` to play in a desktop window instead of fullscreen.
 
 It opens on the game's own main menu. `↑`/`↓` move the lit bar and `Enter`
-chooses it, `Esc` goes back — or use the mouse, which the original has no time
-for. ONE PLAYER opens the screen of that name, NEW GAME on it opens SELECT
+chooses it, `Backspace` goes back to the screen you came from, and `Esc` goes to
+the main menu — or asks whether to quit, on the main menu itself and on the
+squad. ONE PLAYER opens the screen of that name, NEW GAME on it opens SELECT
 TEAM, and an army chosen there opens the training ground; LOAD GAME waits on a
 screen to list saves from. `F1` opens the asset browsers, which are the
 remake's own debug screens.
 
-Controls in the battle (tank-style, as in the original):
+Controls in the battle (tank-style), which are the original's own defaults;
+OPTIONS → CONTROLS rebinds them, and the battle answers what is set there:
 
 | key | action |
 | --- | ------ |
-| `W` / `↑` | walk forward |
-| `S` / `↓` | walk back |
-| `A` / `←` | turn left |
-| `D` / `→` | turn right |
-| `Space` | jump — and, in the skill menu, take what is under the cursor |
-| `R` | open the skill menu (the original's own key is Return) |
-| `Q` / `E` | aim up / down (the original's are Page Up and Page Down) |
-| `F` | use what is in hand (the original fires with the select button) |
-| `C` | get into the building you are standing at, or come back out |
-| `Enter` | end turn |
+| `↑` / `↓` | walk forward / back |
+| `←` / `→` | turn left / right |
+| `Space` | FIRE // SELECT: use what is in hand — and, in the skill menu, take what is under the cursor; under the parachutes, cut them |
+| `Right Shift` | jump |
+| `Enter` | the weapons menu |
+| `Backspace` | ACTION // CANCEL: get into the building or vehicle you are standing at, or come back out; away from a door, put away what is in hand; in the skill menu, close it |
+| `Right Ctrl`, `Keypad /` | aim / look, while held |
+| `Page Up` / `Page Down` | angle up / down |
+| `Esc` | pause |
 
-A pig standing against a BOMB SHELTER can get in with `C`. Inside it is out of
-sight and cannot be driven, and the only thing its menu offers is SKIP TURN;
-`C` again puts it back on the spot it came from. Three fit in a shelter.
+A pig standing against a BOMB SHELTER can get in with `Backspace`. Inside it is
+out of sight and cannot be driven, and the only thing its menu offers is SKIP
+TURN; `Backspace` again puts it back on the spot it came from. Three fit in a
+shelter. A turn is ended early the same way, with SKIP TURN out of the menu.
 
 Walk into a crate to collect it: what is inside goes into the pig's
 inventory — fifteen slots, as in the original, and everything is unlimited on
-the training ground — or straight into its health. `R` opens the menu over
+the training ground — or straight into its health. `Enter` opens the menu over
 what it is carrying; the same walk/turn keys move the cursor while it is up,
 and the pig stands still.
 
 `Space` in that menu takes the skill in hand: the pig reaches for it, comes
 up holding its model out of `Chars/WEAPONS.MAD`, and stands in the weapon's
 own aiming pose — which is a second animation channel over the walking one,
-so it can carry a rifle at a run. `Q` and `E` point it, ±90° and accelerating
+so it can carry a rifle at a run. `Page Up` and `Page Down` point it, ±90° and accelerating
 while held; the brass dial top right turns with the angle and its slot shows
 what is in hand. A rifle comes up level and a grenade already lobbing at 45°,
 which is the weapon's own record talking.
 
-`F` uses it — and it is HELD now, because that is what the original's power
+`Space` uses it — and it is HELD now, because that is what the original's power
 gauge is. A weapon whose record asks for one charges while the button is down
 and throws when it comes up, or by itself if it fills first; everything else
 goes off on the press. The gauge shows along the bottom of the dashboard while
@@ -82,7 +84,7 @@ A **grenade** is what that gauge is for. It leaves the hand on a parabola —
 the engine's own plain gravity, ten units a frame squared — arcs, bounces off
 the ground on the same per-surface friction a pig lands with, and goes off
 where it stops. No crate on the training ground carries one, so reach it from
-the console: `pow.give(19)`, then `R` to take it in hand. Its fuse and blast
+the console: `pow.give(19)`, then `Enter` to take it in hand. Its fuse and blast
 radius are the remake's guesses and want correcting by eye.
 
 Five skills still answer the old way — the ones the original resolves by
@@ -132,8 +134,7 @@ pow.sfx.print()                                // paste into audio/battle.ts
 ```
 
 The training ground is a chain nine dummies long, and whatever is being worked
-on is usually at the far end of it. **`F12` goes on a step, `F11` goes back
-one** — or name one from the console:
+on is usually at the far end of it. Name a step from the console:
 
 ```js
 pow.step()   // where it stands, and what the ten steps are

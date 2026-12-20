@@ -30,6 +30,7 @@ import { controller } from './controller'
 import { readPad } from './pad'
 import { machineTurnVerb, modeOf, readControls, verbOf, wakes } from '../../../lib/game/controls'
 import type { ControlMode, Held } from '../../../lib/game/controls'
+import { ActionPress } from '../../../lib/game/battle/actionKey'
 import { SKILL } from '../../../lib/game/skills'
 import { PadBit, STILL_STICK, readStick, stickIsDpad } from '../../../lib/game/stick'
 import type { StickBytes, StickRead } from '../../../lib/game/stick'
@@ -68,11 +69,8 @@ export interface BattleInput {
 
 /**
  * The battle's own keys, while the PAUSE MENU has them: the walking pair for
- * the cursor, the turning pair for a slider, FIRE to choose.
- *
- * FIRE rather than jump because the exe's SELECT is the button that fires
- * (bit 0x20, 0x493796) and the remake split those two apart — so the menu
- * follows the meaning, not the key.
+ * the cursor, the turning pair for a slider, FIRE // SELECT to choose (bit
+ * 0x20, 0x493796).
  */
 const PAUSED_KEYS: readonly [Action, PauseVerb][] = [
   ['walkForward', 'up'],
@@ -81,18 +79,6 @@ const PAUSED_KEYS: readonly [Action, PauseVerb][] = [
   ['turnRight', 'right'],
   ['fire', 'select']
 ]
-
-/**
- * …and SPACE chooses as well, which is the remake's own.
- *
- * The exe's SELECT is one button — bit 0x20, the one that fires — and this
- * remake split firing off onto F because SPACE already jumps (input/actions.ts).
- * That is fine in a battle and wrong in a menu: a player looking at CONTINUE
- * presses the key every other screen in the game chooses with, and nothing
- * happened. Play found it in one sitting. Jumping means nothing while the
- * world is stopped, so the key is free.
- */
-const PAUSED_ALSO_SELECTS: readonly Action[] = ['jump']
 
 /**
  * The stick as the D-PAD: each of the walk keys' bits it sets is that key held
@@ -111,15 +97,14 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
    * One-shot presses waiting for the next poll, IN ORDER.
    *
    * A queue and not a set of "what went down", because the order is
-   * load-bearing: R and then SPACE opens the inventory and takes what is under
-   * the cursor, and two presses land in one frame easily. A set cannot say which
-   * came first.
+   * load-bearing: two presses land in one frame easily, and a set cannot say
+   * which came first.
    */
   const pending: Action[] = []
   controller.onAction((action) => {
     // The remake's own keys are not input to the RULES and must not be queued as
-    // one: `wakes` counts a queued verb, so F12 would end the beat at the top of
-    // the turn it jumped into (input/actions.ts, `DEBUG_ACTIONS`).
+    // one: `wakes` counts a queued verb, and a tool's key would end the beat at
+    // the top of a turn (input/actions.ts, `DEBUG_ACTIONS`).
     if (!host.up()) return
     if (DEBUG_ACTIONS.includes(action) || MENU_ACTIONS.includes(action)) return
     pending.push(action)
@@ -190,17 +175,18 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     walkKeys: test('walkForward') || test('walkBack') || test('turnLeft') || test('turnRight'),
     stick: stickNow,
     aim: (test('aimUp') ? 1 : 0) - (test('aimDown') ? 1 : 0),
-    // G is the AIM VIEW and it is HELD — the original tests its two pad bits
+    // AIM // LOOK is the aim view and it is HELD — the original tests its two pad bits
     // every frame and puts the remembered camera mode back the frame they go up
     // (`weapons/fire.md`).
     sighting: test('aimMode'),
-    // …and so is F, because that is what the power gauge is (lib/game/gauge.ts).
+    // …and so is FIRE, because that is what the power gauge is (lib/game/gauge.ts).
     firing: test('fire'),
     // The PRESS goes separately and always comes off the latch: an edge worked
     // out from the held state rising is a different thing and a wrong one, since
     // a set that does not read the fire key reports it up while the player holds
     // it — so leaving that set read as a fresh press.
-    fired: pressed.has('fire')
+    fired: pressed.has('fire'),
+    idle: test('idle') || (test('idleOwnTurn') && host.battle()?.situation().computerTurn !== true)
   })
   const readHeld = (): Held => heldBy(down)
   /** What went down THIS frame, which is what the beat at the top of a turn ends
@@ -211,7 +197,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
   const ask = (sighting: boolean): ControlMode => {
     // `sights` is whether the aim view is REACHABLE — the scene's to answer,
     // because it is the record in the pig's hands that decides. The key alone
-    // is not enough: a set change drops the driving keys, so G with nothing
+    // is not enough: a set change drops the driving keys, so the aim key with nothing
     // that points used to stop the pig for no reason at all.
     const { sights, ...situation } = host.battle()?.situation() ?? blank
     return modeOf({
@@ -265,7 +251,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
        * inside the game's step, which runs AFTER this poll. So the frame that
        * sees the mode change is one frame LATER than the frame the drop
        * finished, and anything pressed in between was wiped: a pig stood on the
-       * landing frame with W down and never walked, which is two specs
+       * landing frame with FORWARD down and never walked, which is two specs
        * (`002/walkcycle.spec.ts`, `002/ramp.spec.ts`) and would have been the
        * next thing play reported.
        *
@@ -304,14 +290,14 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     return choosableIn(game.currentPig.carrying, inside, aboard)
   }
 
-  /** What a one-shot key DOES, which is the mode's to say: SPACE is a jump in
-   * the battle, SELECT in the inventory, the canopy's knife while a crate is
-   * coming down, and nothing at all down the sights. */
+  /** What a press DOES, which is the mode's to say: FIRE is SELECT in the
+   * inventory and the canopies' knife while somebody is coming down, and
+   * ACTION is the door, the put-away or the menu's CANCEL. */
   const runVerb = (mode: ControlMode, action: Action): void => {
     const game = host.game()
     switch (verbOf(mode, action)) {
       case 'openInventory': {
-        // R opens what the pig is carrying — plus what it can always do. It
+        // It opens what the pig is carrying — plus what it can always do. It
         // drives in from the right, with a noise.
         // …but not for a pig standing in the water, nor once a planted
         // charge's wait has run this turn (0x492A29, 0x492A36;
@@ -327,18 +313,19 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
         }
         return
       }
-      case 'enterBuilding':
-        // Its OWN key, and never the jump's: play asked for that in as many words
-        // (input/actions.ts). The engine answers it inside the step.
-        host.battle()?.enterBuilding()
+      case 'action':
+        // Which of the two it is, the engine answers inside the step: it
+        // knows whether the pig stands at a door.
+        host.battle()?.action(ActionPress.DoorOrPutAway)
+        return
+      case 'putAway':
+        host.battle()?.action(ActionPress.PutAway)
         return
       case 'closeInventory':
         if (game) {
           host.skills.toggle(choosable())
-          // R is CANCEL, and cancelling puts the weapon away — play asked for it
-          // twice, the second time in capitals. SPACE is the only thing that
-          // leaves a skill in the pig's hands.
-          game.currentPig.holding = null
+          // The pig keeps the skill it had and draws it again (0x4934F3).
+          host.battle()?.drawAgain()
         }
         return
       case 'choose':
@@ -364,9 +351,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
         host.battle()?.jump()
         return
       case 'cutChute':
-        // The scene owns the drop and reads the same jump request — passing it
-        // on is all this has to do.
-        host.battle()?.jump()
+        host.battle()?.cutCanopies()
         return
       case 'leaveMission':
         // Same shape as `beginTurn` below: `liveMode` has already offered the
@@ -384,13 +369,27 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
         // total.
         return
       case 'holdSkipTurn':
-        // The dashboard's own button, and nothing else now that Enter is gone:
+        // The dashboard's own button, and nothing else:
         // it takes the skill in hand rather than applying it. FIRE applies it.
         if (game) game.currentPig.holding = SKILL.SKIP_TURN
         return
       default:
         return
     }
+  }
+
+  /**
+   * FIRE as a verb, in the two sets where its press is one: SELECT in the
+   * skill menu and the canopies' knife (lib/game/controls.ts, `verbOf`). The
+   * press is SPENT there, or the same one would go on to fire the weapon it
+   * has just chosen — the exe's press handler tests for a fresh bit, and by
+   * the pass after the menu's it is not one (0x493796).
+   */
+  const runFire = (mode: ControlMode): boolean => {
+    if (!pressed.has('fire') || (mode !== 'inventory' && mode !== 'dropping')) return false
+    pressed.delete('fire')
+    runVerb(mode, 'fire')
+    return true
   }
 
   /**
@@ -435,11 +434,11 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       // THE MENU TAKES THE PIG'S OWN KEYS. The exe reads one pad and the same
       // buttons mean the menu's rows while the pause is up; here the walking
       // pair steps the cursor, the turning pair works a slider, and FIRE
-      // chooses — exactly the way the skill menu borrows them. Escape steps
+      // chooses — exactly the way the skill menu borrows them. PAUSE steps
       // back out.
       //
       // Everything is read on the EDGE. `tookPress` consumes the latch a held
-      // key sets, so holding W walks the cursor one row and no more.
+      // key sets, so holding FORWARD walks the cursor one row and no more.
       const held = pending.splice(0, pending.length)
       for (const action of held) {
         if (action === 'pause') host.pauseVerb('back')
@@ -447,9 +446,6 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       for (const [action, verb] of PAUSED_KEYS) {
         if (controller.tookPress(action) || stickPressed.has(action)) host.pauseVerb(verb)
       }
-      // SPACE arrives as a queued one-shot rather than a latch, so it is read
-      // out of the same list the pause key came from.
-      if (held.some((action) => PAUSED_ALSO_SELECTS.includes(action))) host.pauseVerb('select')
       pressed = new Set()
       stepped = { x: 0, y: 0 }
       return
@@ -459,7 +455,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       ...stickPressed
     ])
     const queued = pending.splice(0, pending.length)
-    // ESCAPE never reaches the rules. It is not a thing a pig does and it has
+    // PAUSE never reaches the rules. It is not a thing a pig does and it has
     // no mode: whatever the control set, whatever is in hand, it freezes the
     // game (ui/battle.ts). Taken out here rather than added to `verbOf`,
     // which is the ENGINE's table of what a control MEANS.
@@ -474,7 +470,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     // THE MACHINE'S TURN IS NOT THE PLAYER'S. Every verb and every axis is
     // dropped rather than banked — the same rule the pause takes — so nothing
     // here opens the enemy's menu, arms its weapon or cuts its GET READY
-    // short. ESCAPE was taken out above and still pauses; the battle answers
+    // short. PAUSE was taken out above and still pauses; the battle answers
     // the machine's turn itself (lib/game/ai.ts).
     //
     // …but THE ENDING OUTRANKS IT. A mission that ends on the machine's own
@@ -511,9 +507,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       // comes down at the start of the battle or of a turn cuts every canopy
       // in the air (lib/game/controls.ts, `machineTurnVerb`).
       const live = ask(false)
-      for (const action of verbs) {
-        if (machineTurnVerb(live, action) !== null) runVerb(live, action)
-      }
+      if (machineTurnVerb(live, 'fire') !== null) runFire(live)
       return
     }
     stilledFor = null
@@ -524,12 +518,16 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     // (0x491A37, `frontend/battle-input-bits.md` § The readers that take any
     // key; lib/game/hurtWatch.ts).
     if (mode === 'watching' && wakes(readHeld(), verbs.length)) battle.cutHurtWatch()
-    // The VERBS go first, because one of them hands over a different set — R
-    // opens the inventory — and the axes belong to the set that is live after it
-    // rather than to the one before. Then ask again: the change is what drops
+    // The VERBS go first, because some of them hand over a different set — the
+    // menu opens, or shuts on the skill chosen — and the axes belong to the set
+    // that is live after it rather than to the one before. Then ask again: the change is what drops
     // the driving keys, so what follows reads them as let go.
+    // FIRE is read in the set that stood at the head of the pass, as the exe
+    // dispatches a pass by the mode it opened in: pressed with the menu's own
+    // key it chooses nothing from a menu that was not up yet.
+    const fireSpent = runFire(mode)
     for (const action of verbs) runVerb(mode, action)
-    if (verbs.length > 0) mode = liveMode(down('aimMode'), false)
+    if (fireSpent || verbs.length > 0) mode = liveMode(down('aimMode'), false)
 
     const intent = readControls(mode, readHeld())
     if (mode === 'inventory') {
