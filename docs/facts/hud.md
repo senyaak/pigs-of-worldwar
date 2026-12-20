@@ -110,6 +110,38 @@
   (`LAYOUT.gauge.lens`) is still play's eyework. `unit/lens.spec.ts`,
   `e2e/002/weapon-lens.spec.ts`.
 
+- `[exe]` **THE SIGHTS OVERLAY: the rifle cam and the barrel cam black out the
+  screen round the aim.** Entering camera mode 0x0E or 0x11 raises the HUD's
+  sights flag and leaving either drops it (`library/sights-switches.md`,
+  0x49F8D6..0x49F8DE, 0x49F87D..0x49F8A9); while it is up the overlay 0x457EB0
+  lays, in screen pixels, the same at every Display Mode: on foot, the black
+  screen with a round hole of `chars\sight.mad` — its 46 triangles laid at 0.8
+  of the model's units a pixel about a centre 9 above the screen's, a
+  42-sided hole 190.5 to 192 pixels open (`library/sights-art.md`,
+  0x454A14..0x454C1B); in a building or a vehicle (the acting pig's state 3 or
+  4), two opaque black bars 240 wide and the screen's height at its left and
+  right edges, never the hole, which is the barrel cam's case
+  (`weapons/fire/barrel-cam-sights.md`, 0x457EEB..0x457F85); and in both, last,
+  `target` (dashtims entry 24, 48 by 48, at its own size and in its own
+  colours) at W/2 − 24, H/2 − 24 (0x457F8E..0x457F95, 0x454641..0x454675). The
+  four `sights` quarters the HUD builds are never drawn (`sights-art.md` § The
+  four `sights` records), and the remake no longer draws them. Leaving, the
+  overlay goes and the zoom is back to none on the next frame with no glide
+  (`afResetZoom`, dll 0x1000FB90; the remake's zoom drops to 0 the frame the
+  sights are let go, `lib/game/zoom.ts`). `src/renderer/src/ui/hud/sights.ts`,
+  the mask loaded with the dashboard; `unit/sightsOverlay.spec.ts`,
+  `unit/sights.spec.ts`, `e2e/002/sights-overlay.spec.ts`. Where the overlay
+  stacks against the dial and the clock is not read (`sights-art.md` § What is
+  still open): the remake lays it over the briefing bar and under the dial,
+  the clock and the map.
+- `[gap]` Not built: **the ground cut finer near the eye in the two sights modes**
+  (`afSetGroundSubDiv`, `library/sights-switches.md` § afSetGroundSubDiv;
+  the read is senyaak/pigs-disasm#952). The
+  note leaves open whether the finer cut shows at all — its pieces' corners are
+  averages of the corners already projected, so only how the texture and the
+  colour spread inside a cell can differ (§ What is still open); the remake's
+  ground is drawn as it always is in these views.
+
 - `[CHECK — remake]` **One number on the dashboard is the remake's own**: the
   GREEN the dial's face is filled in (the archive ships the beaded RIM and no disc
   behind it, so the face is a filled ellipse matched to play). Correct it against

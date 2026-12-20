@@ -17,6 +17,7 @@ import { rollLard } from './lardRoll'
 import { LARD } from './nations'
 import { DEFAULT_SEED, seeded } from './random'
 import type { Random } from './random'
+import type { Pig as RosterPig } from './roster'
 import { battleSides } from './spawns'
 import { careerMarkers } from './careerMarkers'
 import { SHIPPED_PATCHES } from './patches'
@@ -85,7 +86,16 @@ export interface OwnSquad {
    * muster's business, but the battle's sound seeds itself off it so a
    * campaign pig picks up its lines where the last mission left them
    * (lib/game/voiceRotations.ts). */
-  pigs: { name: string; pigClass: number; rotations: VoiceRotations }[]
+  pigs: {
+    name: string
+    pigClass: number
+    rotations: VoiceRotations
+    /** Its name row's identity, the roster's `[slot+2]`: the voice is one
+     * more (`speech/pigs.md`), whatever the name now reads. */
+    identity: RosterPig['identity']
+    /** The nation its name row comes from, the roster's (lib/game/roster.ts). */
+    origin: RosterPig['origin']
+  }[]
 }
 
 /**
@@ -256,10 +266,13 @@ export function mapSquads(
         name: own.name,
         nation,
         pigNames: names,
-        // The ROSTER's names came out of this same nation's list at NEW GAME,
-        // so a campaign pig keeps the voice its name has always had.
-        pigVoices: voicesFor(names, teams[nation] ?? teams[index]),
-        pigOrigins: names.map(() => nation),
+        // The ROSTER's own row: a pig speaks with its identity's voice in its
+        // origin's tongue, as the exe reads `[slot+2]` and `[slot+3]`
+        // (`speech/pigs.md`) — the same voice a renamed pig or a draft has
+        // always had, and a Team Lard pig its row's
+        // (`frontend/mardy-pigs.md` § The pigs).
+        pigVoices: own.pigs.slice(0, pigs.length).map((pig) => pig.identity + 1),
+        pigOrigins: own.pigs.slice(0, pigs.length).map((pig) => pig.origin),
         pigNations: names.map(() => nation),
         // The CLASS is the pig's own rank, not the marker's; where it stands
         // is the marker the pass moved it onto.

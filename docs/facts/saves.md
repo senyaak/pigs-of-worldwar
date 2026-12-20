@@ -17,7 +17,14 @@
   carries because SAVE TEAM writes the record whole (`[exe]`
   `debrief/edit-squad.md` § What the save holds, 0x42C414..0x42C41B,
   0x42C425; [debrief.md](debrief.md)): a version 5 file reads with every pig
-  unmarked, as a version 5 build never marked one. Version 1 has no way up:
+  unmarked, as a version 5 build never marked one. Version 7 added each
+  pig's `face`, the portrait of its name's row, and `origin`, the row's
+  nation, whose tongue it speaks (`[exe]` `frontend/mardy-pigs.md` § The
+  pigs, the roster slot's `+0x3C` and `[slot+3]`), in its squad slot and in a
+  mission's record: a Team Lard pig's differ from its identity and its team's
+  nation. A version 6 file reads with every pig's face its identity and its
+  origin the team's nation, the only rows a version 6 build fielded
+  (0x4D3040). A saved nation may be 6, Team Lard. Version 1 has no way up:
   its medal count cannot be turned back into medals. Specs:
   `unit/save.spec.ts`, `unit/armySettings.spec.ts`, `unit/editSquad.spec.ts`.
 

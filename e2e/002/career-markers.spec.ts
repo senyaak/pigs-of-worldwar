@@ -40,7 +40,8 @@ test.beforeAll(() => {
 async function intoTrench(page: Page): Promise<void> {
   const squad = newSquad(
     ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY'],
-    [0, 1, 2, 3, 4, 5, 6, 7]
+    [0, 1, 2, 3, 4, 5, 6, 7],
+    0
   ).map((pig, slot) => ({ ...pig, rank: RANKS[slot] ?? 0 }))
   const save = { ...newGame(TEAM, 0, squad, new Date().toISOString()), position: POSITION, tutorial: true }
   fs.mkdirSync(SAVE_DIR, { recursive: true })

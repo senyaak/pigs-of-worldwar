@@ -16,7 +16,7 @@ import { SAVE_VERSION, newGame, parse, serialise } from '../src/lib/game/save'
 import { settingsOf } from '../src/lib/game/volumeControl'
 
 const pigs = Array.from({ length: SQUAD_SIZE }, (_, i) => `PIG ${i + 1}`)
-const campaign = newGame('LOUD', 2, newSquad(pigs, []), '2026-12-20T00:00:00.000Z')
+const campaign = newGame('LOUD', 2, newSquad(pigs, [], 2), '2026-12-20T00:00:00.000Z')
 
 /** Settings no default agrees with: each byte its own value, a key and a
  * button rebound. `Z` is scan code 0x2C; FORWARD is the screen's first row and

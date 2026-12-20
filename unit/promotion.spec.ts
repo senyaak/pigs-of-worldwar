@@ -13,7 +13,7 @@ import { PIG_NAME_LENGTH, promote, renamePig, swapPigs } from '../src/lib/game/p
 
 const NAMES = ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY']
 const saveOf = (tokens = 0): ReturnType<typeof newGame> => ({
-  ...newGame('TEST', 0, newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6]), '2026-08-18T00:00:00Z'),
+  ...newGame('TEST', 0, newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6], 0), '2026-08-18T00:00:00Z'),
   tokens
 })
 
