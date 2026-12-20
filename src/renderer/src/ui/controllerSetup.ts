@@ -53,6 +53,7 @@ import type { Spring } from './springs'
 import { loadSprites } from './sprites'
 import type { SpriteSet } from './sprites'
 import { reportFailure } from '../failures/report'
+import { ItemKind, itemBoxes } from './itemBox'
 import { TitledKind, titleBox } from './titleBox'
 
 /** The frontend's 1024×820 squeezed to 640×480 (0x41ADB0, 0x41ADD0). */
@@ -72,6 +73,11 @@ const LEAVES_TO = 500
 const ROLLS_UP_PAST = 400
 const SLIDE: Spring = { gain: 2, damping: 11, cap: 20 }
 
+/** The window's six label boxes, then its six key boxes. */
+const BOXES = itemBoxes(ItemKind.Controls)
+const LABELS = BOXES.slice(0, 6)
+const KEYS = BOXES.slice(6)
+
 /**
  * Where the pieces sit, in pixels at rest. The poster's blit is
  * `156 + scaleX(x)`, y 25 (0x41DF2C, 0x41DF32). The words are the exe's boxes
@@ -81,18 +87,17 @@ const SLIDE: Spring = { gain: 2, damping: 11, cap: 20 }
  *   that is the poster's x and no more — no −25 on this kind
  *   (`ui/titleBox.ts`);
  * - the six labels, item records 66..71 at x 280, the six keys 72..77 at
- *   x 530, y 250 stepping 85, all 270 + 80 wide — still folded with the main
- *   menu's −25, which kind 15's items do not carry either
- *   (`frontend/title-origin.md` § What is still open);
+ *   x 530, y 250 stepping 85, all 270 + 80 wide, at that same origin
+ *   (`ui/itemBox.ts`);
  * - a key with a pad line under it starts 15 higher (0x42E030), and the pad
  *   line is one line down, 17 pixels in CHARS2 (0x431AC0).
  */
 const LAYOUT = {
   poster: { x: 156, y: 25 },
   title: titleBox(TitledKind.Controls),
-  label: { x: scaleX(280) - 25, width: scaleX(270 + 80) },
-  key: { x: scaleX(530) - 25, width: scaleX(270 + 80) },
-  rowsY: [250, 335, 420, 505, 590, 675].map(scaleY),
+  label: { x: LABELS[0].x, width: LABELS[0].width },
+  key: { x: KEYS[0].x, width: KEYS[0].width },
+  rowsY: LABELS.map((box) => box.y),
   raisedY: [250, 335, 420, 505, 590, 675].map((y) => scaleY(y - 15)),
   padLine: 17
 }
@@ -227,7 +232,7 @@ export function initControllerSetup(handlers: {
   // and a click off the poster is ESC. None of it is the exe's,
   // which has no pointer.
   const rowTop = (i: number, raised: boolean): number => (raised ? layout.raisedY[i] : layout.rowsY[i])
-  const shift = (): number => scaleX(x.value - 40) + 25
+  const shift = (): number => scaleX(x.value)
   const rowBands = (): { x: number; y: number; width: number; height: number }[] => {
     if (!wordsShown || setup.armed) return []
     return layout.rowsY.map((y, i) => ({

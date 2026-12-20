@@ -31,6 +31,7 @@ import type { PackState } from '../../src/lib/game/jetpack'
 import { restingY } from '../../src/lib/game/locomotion'
 import { ObstacleField } from '../../src/lib/game/obstacles'
 import { TerrainQuery } from '../../src/lib/game/terrain'
+import { canopyOver } from '../../unit/canopyFixture'
 
 const JETPACK = 50
 /** 45° in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
@@ -161,7 +162,8 @@ const ride = (from: { x: number; z: number; heading: number }): BattleEvent[] =>
       mines: { tread: () => false },
       knock: () => {},
       obstacles: field,
-      crates: { touching: () => null, touched: () => {} }
+      crates: { touching: () => null, touched: () => {} },
+      canopy: canopyOver(query)
     },
     (event) => heard.push(event)
   )

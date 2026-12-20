@@ -37,6 +37,7 @@ import { createPoison } from '../src/lib/game/poison'
 import type { Point } from '../src/lib/game/pose'
 import { SKILL } from '../src/lib/game/skills'
 import { toExeY } from '../src/lib/game/terrain'
+import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 
 /** 45° up in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
@@ -96,7 +97,7 @@ const battle = () => {
     crates: NO_CRATES,
     mines: { tread: () => false }
   }
-  const jetpack = createJetpack({ ...blast, knock: () => {} }, bus.emit)
+  const jetpack = createJetpack({ ...blast, knock: () => {}, canopy: canopyOver(blast.query) }, bus.emit)
   const missile = { ...blast, random: () => 0, pose: { boneToWorld: () => ({ ...MUZZLE }) }, shells: () => [] }
   const guided = createGuided(missile, bus.emit)
   const homing = createHoming(missile, bus.emit)

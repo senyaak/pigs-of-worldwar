@@ -58,7 +58,8 @@ export const walkingAway = (state: BattleState): boolean => state.walkAway !== n
 
 /**
  * The pack is out and its pilot thrown (`pilotDoused`, lib/game/jetpack.ts),
- * or a let-go pilot is down on dry ground (`pilotLanded`): the wade begins,
+ * or a let-go pilot is down on dry ground (`pilotLanded`) or off its canopy
+ * and falling (`pilotFallen`): the wade begins,
  * and lasts until the doused pilot lands in the water (`wadeBeat`) or the wait
  * hands the pig back. Neither calls `Game::EndTurn` (0x437E58; 0x4717D0 calls
  * no turn routine) and

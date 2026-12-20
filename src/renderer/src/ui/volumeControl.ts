@@ -49,6 +49,7 @@ import type { Action } from '../input/actions'
 import { feText } from './barScreen'
 import type { MachineOverlay, OverlayFonts } from './barScreen'
 import { BLINK_1006, widget } from './frames'
+import { ItemKind, itemBoxes } from './itemBox'
 import { canvasPoint, trackRows } from './mouseRows'
 import type { RowBox } from './mouseRows'
 import { launch, spring, still } from './springs'
@@ -80,23 +81,20 @@ const SHADES = ['vollit01', 'vollit02', 'vollit03']
 /**
  * The words' boxes, in pixels at rest, and they ride `scaleY(y)` — the
  * update writes the panel's cell as the box origin (0x425048..0x425058).
- * Out of `.data` in the frontend's 1024×820, squeezed, with the frontend's
- * text origin of −25 folded into the x (`frontend/words-and-boxes.md`):
+ * Out of `.data` in the frontend's 1024×820, squeezed:
  *
  * - the TITLE is kind 7's own string box, (380, 510) 160+80 wide (0x4C1548,
  *   0x4C15A8, 0x4C1608 at index 7), and is CENTRED across it, the
- *   frontend's alignment mode 2;
- * - the ROWS are kind 7's item records 35..38 at 0x4C1728 — x 334, y 542,
- *   587, 637, 687 — whose drawer switches the printer to mode 0, LEFT at the
- *   box's edge, before it prints the label (0x429598 → 0x431B90).
+ *   frontend's alignment mode 2. The exe's title printer never prints it
+ *   (`docs/facts/menu.md`, the `[gap]` on this screen), and the x still
+ *   carries the main menu's −25;
+ * - the ROWS are kind 7's item records 35..38 at 0x4C1728, at an origin of x
+ *   0 (0x425048, `ui/itemBox.ts`): x 208. Their drawer switches the printer
+ *   to mode 0, LEFT at the box's edge, before it prints the label
+ *   (0x429598 → 0x431B90).
  */
 const TITLE_BOX = { x: 212, y: 298, width: 150 }
-const ROW_BOXES = [
-  { x: 183, y: 317 },
-  { x: 183, y: 343 },
-  { x: 183, y: 372 },
-  { x: 183, y: 402 }
-]
+const ROW_BOXES = itemBoxes(ItemKind.Volume)
 /**
  * A row's VALUE is printed after its label on the same line, seven spaces on:
  * the string at 0x4C0E54, then the value's fetext, each carrying on from the

@@ -31,6 +31,7 @@ import { SINK_FRAMES, SINK_STEP } from '../src/lib/game/waterSink'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
+import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 
 /** 45° in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
@@ -60,7 +61,8 @@ const rig = (pigs: Pig[], query: TerrainQuery) => {
       mines: { tread: () => false },
       knock: () => {},
       obstacles: NO_OBSTACLES,
-      crates: { touching: () => null, touched: () => {} }
+      crates: { touching: () => null, touched: () => {} },
+      canopy: canopyOver(query)
     },
     (event) => events.push(event)
   )

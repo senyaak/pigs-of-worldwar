@@ -90,6 +90,8 @@ function rig(skill: number, wet = false): Rig {
   pig.holding = skill
   const state = createState(game, query, () => false)
   state.holding = skill
+  // No opening drop (lib/game/battle/waits.ts, `dropHolds`).
+  state.wasDropping = false
   const real = { game, grenades: lobs, state }
   const view = new Proxy(real, {
     get: (target, key) => (Reflect.has(target, key) ? Reflect.get(target, key) : inert)

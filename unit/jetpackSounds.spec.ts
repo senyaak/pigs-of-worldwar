@@ -19,6 +19,7 @@ import type { Pig } from '../src/lib/game/game'
 import { ARMING_FRAMES, createJetpack } from '../src/lib/game/jetpack'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { BattleEvent } from '../src/lib/game/events'
+import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 import { earsThat, noted } from './listening'
 
@@ -51,7 +52,8 @@ function rig(): { pig: Pig; jetpack: ReturnType<typeof createJetpack>; events: B
       mines: { tread: () => false },
       knock: () => {},
       obstacles: NO_OBSTACLES,
-      crates: { touching: () => null, touched: () => {} }
+      crates: { touching: () => null, touched: () => {} },
+      canopy: canopyOver(terrain(() => 0))
     },
     (event) => events.push(event)
   )
