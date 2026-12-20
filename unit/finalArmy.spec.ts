@@ -301,6 +301,17 @@ test('RETRY meets the same six pigs: the army is its launch\'s roll and nothing 
   expect(roster(7)).not.toEqual(roster(8))
 })
 
+test('RETRY against any Team Lard side meets the same pigs, and a fresh start rolls others (#1284)', { tag: '@nodata' }, () => {
+  // exe: 0x41A320 rolls them, and RETRY's road never runs it (0x47E712,
+  // 0x47E8DA). That the app keeps the roll is e2e/002/final-army.spec.ts's.
+  const side = (launchRoll: number) => {
+    const [, theirs] = mapSquads(FINAL, TEAMS, [0, LARD], undefined, 1, seeded(launchRoll), finalNames('DEVI', STRINGS))
+    return { voices: theirs.pigVoices, origins: theirs.pigOrigins }
+  }
+  expect(side(7), 'R1').toEqual(side(7))
+  expect(side(8), 'R2').not.toEqual(side(7))
+})
+
 test('UNCHANGED: off FINAL the names are nobody\'s, and a Lard side stays the rolled one', { tag: '@nodata' }, () => {
   // exe: `cmp eax, 0x18` on the map id, 0x41A580.
   expect(finalNames('DEVI', STRINGS)).toBeNull()
