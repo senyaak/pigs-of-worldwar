@@ -29,7 +29,8 @@
 //   lib/game/strikes.ts).
 //
 // And the key-frame events: 22, the heave, adds 50 (0x473C0F,
-// lib/game/heave.ts).
+// lib/game/heave.ts); 36, the celebrations' whoop, adds 8 behind its gate and
+// roll (0x474243, 0x4741BA..0x4741E5; lib/game/clipNoises.ts).
 //
 // Pure: pigs in, their counters out.
 
