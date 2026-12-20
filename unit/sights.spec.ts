@@ -1,8 +1,9 @@
 // PHASE 002 (domain) - down the SIGHTS: the zoom, and the tremor that lives IN THE
 // AIM.
 //
-// The ZOOM is the exe's: 0x20 a frame to a cap of 0x1000, for skills 11 and 64 only,
-// and the aim STEP is divided by `(0x1000 - zoom) >> 12` on the way out of
+// The ZOOM is the exe's: 0x20 a frame, for skills 11 and 64 only, to the limit the
+// scope's ray sets (0x1000 with nothing down the sights; unit/scopeZoom.spec.ts), and
+// the aim STEP is divided by `(0x1000 - zoom) >> 12` on the way out of
 // `[game+0x300]` so the sights get finer as they close in (0x495ecc, 0x495bc1).
 //
 // The TREMOR is a STEP added into the aim itself, every engine frame - the exe feeds
@@ -16,7 +17,8 @@
 
 import { test, expect } from '@playwright/test'
 
-import { ZOOM_CAP, ZOOM_STEP, createZoom, updateZoom, zoomFraction, zoomsIn } from '../src/lib/game/zoom'
+import { NOTHING_HIT } from '../src/lib/game/scopeRay'
+import { ZOOM_FULL, ZOOM_STEP, createZoom, updateZoom, zoomFraction, zoomsIn } from '../src/lib/game/zoom'
 import { createWobble, resetWobble, wobbleStep } from '../src/lib/game/wobble'
 import { layerFires, layerSights, weaponLayer } from '../src/lib/game/controls'
 import { SKILL } from '../src/lib/game/skills'
@@ -56,14 +58,15 @@ test('only the two zooming skills zoom, and they creep to the cap', { tag: '@nod
   expect(zoomsIn(null)).toBe(false)
 
   const zoom = createZoom()
-  updateZoom(zoom, 1, true)
+  updateZoom(zoom, 1, true, NOTHING_HIT)
   expect(zoom.value).toBe(ZOOM_STEP)
-  // 0x20 a frame to 0x1000 - 128 engine frames, and it stops there.
-  updateZoom(zoom, 1000, true)
-  expect(zoom.value).toBe(ZOOM_CAP)
+  // 0x20 a frame to 0x1000 with nothing down the sights - 128 engine frames, and it
+  // stops there (exe: weapons/fire/scope-zoom-limit.md, 0x44F79E).
+  updateZoom(zoom, 1000, true, NOTHING_HIT)
+  expect(zoom.value).toBe(ZOOM_FULL)
   expect(zoomFraction(zoom)).toBe(1)
   // Letting the sights go winds it back out.
-  updateZoom(zoom, 1000, false)
+  updateZoom(zoom, 1000, false, NOTHING_HIT)
   expect(zoom.value).toBe(0)
 })
 
@@ -168,4 +171,25 @@ test('the VIEW key opens a camera for ANY hand, and the scope only over a gun', 
   // …and letting go is letting go, whatever was held.
   sights.setHeld(false)
   expect(sights.sighting(null)).toBe(false)
+})
+
+test('letting the sights go puts the zoom back to none on the next frame, with no glide', { tag: '@nodata' }, () => {
+  // exe: library/sights-switches.md — leaving mode 0x0E calls `afResetZoom`
+  // (0x49F8AE), which writes 15 into both the live zoom and its target
+  // (dll 0x1000FB90..0x1000FB9F): nothing is left to glide, the view is ×1 on
+  // the next frame. The remake's zoom is the 0..0x1000 creep, and the field of
+  // view is laid off it each frame (three/battle/show.ts).
+  const sights = createSights(() => 0.5)
+  // Nothing down the sights: the ray misses, so the zoom creeps to 0x1000
+  // (0x4A0550 answers -1, taken as 0x1000 at 0x44F79E).
+  const frame = { holding: SKILL.SNIPER_RIFLE, mayAct: true, firing: false, turning: 0, delta: 1 / 25, ray: NOTHING_HIT }
+  sights.rearm(SKILL.SNIPER_RIFLE)
+  sights.setHeld(true)
+  for (let step = 0; step < 40; step++) sights.advance(frame)
+  expect(sights.zoom()).toBeGreaterThan(0.25)
+  expect(sights.magnify()).toBeGreaterThan(1)
+  sights.setHeld(false)
+  sights.advance(frame)
+  expect(sights.zoom()).toBe(0)
+  expect(sights.magnify(), 'the focal is back at rest, nothing left to glide').toBe(1)
 })

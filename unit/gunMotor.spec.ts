@@ -27,6 +27,7 @@ import type { Building } from '../src/lib/game/indoors'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import { mountBarrel } from '../src/lib/game/mounts'
 import { ObstacleField } from '../src/lib/game/obstacles'
+import { NOTHING_HIT } from '../src/lib/game/scopeRay'
 import { createSights } from '../src/lib/game/sights'
 import { SKILL } from '../src/lib/game/skills'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
@@ -220,7 +221,7 @@ test.describe('R1 the motor', () => {
     one.sights.rearm(holding, [-0x200, 0x200])
     const aimFrame = (push: number): void => {
       one.sights.push(push)
-      one.sights.advance({ holding, mayAct: true, firing: false, turning: 0, delta: FRAME_SECONDS, barrel: [-0x200, 0x200] })
+      one.sights.advance({ holding, mayAct: true, firing: false, turning: 0, delta: FRAME_SECONDS, barrel: [-0x200, 0x200], ray: NOTHING_HIT })
       tiltBarrel(one.core, one.gunner)
       one.motors.update(FRAME_SECONDS)
     }
@@ -242,7 +243,7 @@ test.describe('R1 the motor', () => {
     const one = scene('PILLBOX')
     one.core.state.holding = SKILL.SKIP_TURN
     one.sights.push(1)
-    one.sights.advance({ holding: SKILL.SKIP_TURN, mayAct: true, firing: false, turning: 0, delta: FRAME_SECONDS })
+    one.sights.advance({ holding: SKILL.SKIP_TURN, mayAct: true, firing: false, turning: 0, delta: FRAME_SECONDS, ray: NOTHING_HIT })
     tiltBarrel(one.core, one.gunner)
     one.motors.update(FRAME_SECONDS)
     // exe: weapons/emplaced.md, 0x4401F8..0x440200 — record +0x15 nought: the angle
@@ -275,6 +276,8 @@ const handsFrame = (one: Scene, holding: Pig['holding'], push = 0): void => {
     homingAim: idle,
     grenades: idle,
     shots: idle,
+    scopeEye: idle,
+    dropIn: idle,
     computerTurn: () => false,
     clips: []
   })

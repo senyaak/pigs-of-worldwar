@@ -63,7 +63,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [frontend-particles.md](frontend-particles.md) — the frontend's one particle list, its art, the steam clouds on the menus and the squad, the machinery's sparks, the sparkles and the coin's trail
 - [generated-level.md](generated-level.md) — a GEN map made from a level code as the exe's generator makes it: the heights, the flood, the bands, the interior, the large sites, the tiles and mines, the objects, the pigs' drop, the crates
 - [heal.md](heal.md) — the first-aid kit heals and cures its user, the healing hands with nobody to heal act it out and only say "oww", the medicine ball's ring
-- [hud.md](hud.md) — the name plates: when they are up, where they stand, what they say; the dashboard's own numbers, the gauge and icons
+- [hud.md](hud.md) — the name plates: when they are up, where they stand, what they say; the dashboard's own numbers, the gauge and icons; the sights overlay of the rifle cam and the barrel cam
 - [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the battle's keys, the joystick's stick
 - [knock-and-throw.md](knock-and-throw.md) — a flight bowls a pig over, a bullet's knock, damage throws
 - [launcher.md](launcher.md) — the dialog every start opens with, its three lists, what is remembered, its keys; the battle drawn at the mode's size, the rest at 640x480
@@ -93,7 +93,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [sergeant-promotion-hint.md](sergeant-promotion-hint.md) — what he says on the squad screen, once a launch, to a team with points and no career: file 22, with the light on the first pig and the music stopped; no help box is ever drawn
 - [sergeant-turn-start.md](sergeant-turn-start.md) — what he says as the player's turn starts: the two once-a-battle hints when the enemy is down to its last pig, files 11 and 12, then the goad
 - [shadow.md](shadow.md) — the round spot under a pig, a pickup and a projectile: its size, its shrink, its pieces on the terrain, who casts none
-- [sky.md](sky.md) — the sky dome, its size, snow and rain
+- [sky.md](sky.md) — the sky dome, its size, snow and rain; the targeting view's fade to black and lifted haze
 - [space-and-scale.md](space-and-scale.md) — Y-down models, rotations, half-size models, height scale, +X facing, +y up
 - [sprites.md](sprites.md) — a sprite TIM is drawn whole, its alignment padding included
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte
@@ -124,9 +124,10 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/mines.md](weapons/mines.md) — what a projectile, or a thrown pig, does to a mine in the ground
 - [weapons/mortar.md](weapons/mortar.md) — a lob with no gauge fires at full charge
 - [weapons/projectile-mark.md](weapons/projectile-mark.md) — a white "!" over a laid mine, a countdown over a burning fuse
-- [weapons/projectile-models.md](weapons/projectile-models.md) — a thrown grenade is drawn as `WE_GRE2`, a roller as `WE_ROLL`, a gas grenade as `WE_SMOK2`, a rocket or guided missile as `WE_ROCKT`, an airburst as `WE_SUPAB`, all off the map
+- [weapons/projectile-models.md](weapons/projectile-models.md) — a thrown grenade is drawn as `WE_GRE2`, a roller as `WE_ROLL`, a gas grenade as `WE_SMOK2`, a rocket or guided missile as `WE_ROCKT`, an airburst as `WE_SUPAB`, a BIG_GUN's shell as `WE_REMO`, the tank's as `WE_SUPAB` or `WE_BAZZ`, all off the map
 - [weapons/reachable.md](weapons/reachable.md) — which skills a player can get, and where: kits, crates, mounts and every drop
 - [weapons/rocket.md](weapons/rocket.md) — the rocket leaves with `L_ROC` at 100/100, goes off on whatever it touches in effect 0x4B, three orange rings, 50 points over a radius of 1024, and its touch hurts nothing
+- [weapons/scope-zoom.md](weapons/scope-zoom.md) — the scope creeps in to ×4, or to the first body down an 8192 ray, past ×4 if it is farther; the ground alone never stops it
 - [weapons/shell-contacts.md](weapons/shell-contacts.md) — an explosion shoves the rocket and the grenades in flight, never the airburst's shells; a round ends on a laid mine
 - [weapons/shockwave.md](weapons/shockwave.md) — the ace's shockwave throws every pig near it, never the ace
 - [weapons/shotgun.md](weapons/shotgun.md) — ten pellets, capped and multiplied

@@ -286,8 +286,10 @@ const THROW_AHEAD = 200
 /** 1024, and `elevationOf` makes that 0.0°: level with what it looks at. */
 const THROW_CEILING = 1024
 
-/**
- * The SCOPE: the view down the weapon, and it is BOLTED TO THE HAND.
+/*
+ * The SCOPE: the view down the weapon, and it is BOLTED TO THE HAND. Its
+ * mount and its eye are the engine's now (lib/game/scopeEye.ts,
+ * `SCOPE_MOUNT`), since the zoom's ray starts there too.
  *
  * The mode's own handler was read properly the second time round and it
  * settles the argument the table could not. 0x4a2e30 does not build a
@@ -315,19 +317,6 @@ const THROW_CEILING = 1024
  * result — because it does not need to. `lib/game/wobble.ts` is what the
  * remake adds ON TOP, and says so.
  */
-export const SCOPE_MOUNT = { x: 44, y: 32, z: 230 }
-/**
- * How much closer a full sniper zoom brings things.
- *
- * The exe hands `afSetZoom` a number from 0 to 0x1000 (lib/game/zoom.ts) and
- * `afSetZoom` lives in a library that is NOT in the install, so what 0x1000
- * does to a field of view cannot be read. Four times is the remake's pick:
- * play calls it a sniper scope and the weapon's only other distinction is
- * three times the rifle's range.
- */
-export const SCOPE_MAGNIFY = 4
-/** The bone it hangs off. The same one a barrel and a blade do. */
-export const SCOPE_BONE = 5
 
 /**
  * **WHICH WEAPONS HAND THE CAMERA THEIR PROJECTILE — and "a grenade is not a
@@ -751,9 +740,9 @@ export interface Chase {
      * Only the scope reads it, and only the sights move — the model stands
      * where it stands (lib/game/wobble.ts). */
     yaw?: number,
-    /** Where the scope's eye is: the world point the pig's HAND bone puts
-     * `SCOPE_MOUNT` at, handed in because only the scene can pose a
-     * skeleton. Game space, Y-down. Ignored by every other view. */
+    /** Where the scope's eye is: the engine's rifle camera, the HAND bone's
+     * `SCOPE_MOUNT` with its height lagging (lib/game/scopeEye.ts). Game
+     * space, Y-down. Ignored by every other view. */
     eye?: { x: number; y: number; z: number } | null
   ): void
   /**

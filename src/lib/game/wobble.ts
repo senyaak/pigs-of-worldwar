@@ -9,7 +9,7 @@
 //   that field exactly (0x47a2b6).
 // - **The rifle cam (0x4a2e30) is bolted to the HAND** — row 14 of 0x4d0ee0,
 //   `(44, 32, 230)`, through bone 5. So the view rides a breathing chest, and
-//   that motion is real and free (`three/chase.ts`, `SCOPE_MOUNT`). Measured
+//   that motion is real and free (lib/game/scopeEye.ts, `SCOPE_MOUNT`). Measured
 //   off the shipped `mcap.mad` it is about 32 model units across per breath —
 //   under a degree at the range a dummy stands.
 // - **The camera has a shake, and it is the wrong kind**: 0x49fea0 jitters

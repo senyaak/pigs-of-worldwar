@@ -49,7 +49,8 @@ import {
 import { markLettersOf } from './hud/markLetters'
 import { drawNumbers } from './hud/numbers'
 import { drawPlates } from './hud/plates'
-import { drawScope } from './hud/scope'
+import { SIGHT_ARCHIVE, SIGHT_MODEL, drawSights, maskTriangles } from './hud/sights'
+import type { SightsOverlay } from './hud/sights'
 import { createPauseMenu } from './pauseMenu'
 import { createSkillMenu } from './skillMenu'
 import type { SkillMenu } from './skillMenu'
@@ -84,9 +85,9 @@ export interface HudState {
   /** The damage floating off whatever was just hit, projected by the scene
    * (contracts/overlay.ts). */
   numbers: FloatingNumber[]
-  /** Whether the aim view is up: the scope's ring, its black surround and
-   * its mark go over the whole screen while it is (three/chase.ts). */
-  scope: boolean
+  /** Which sights overlay the rifle cam or the barrel cam lays over the
+   * screen, or null outside them (ui/hud/sights.ts). */
+  sights: SightsOverlay | null
   /** `gtext`, for naming the skill under the menu's cursor. */
   strings: string[]
   /** Where the weapon in hand points, in the game's own angle units, or null
@@ -202,14 +203,19 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
     async load() {
       if (dash.loaded) return
       try {
-        const [dashboard, markers, pointers, big, small, outline] = await Promise.all([
+        const [dashboard, markers, pointers, big, small, outline, sight] = await Promise.all([
           loadTims(DASHBOARD),
           loadTims(MARKERS),
           loadTims(POINTERS),
           loadFont(TEXT_FONT),
           loadFont(PLATE_FONT, { stretch: BATTLE_STRETCH }),
-          loadFont(PLATE_FONT, { colour: [0, 0, 0], stretch: BATTLE_STRETCH })
+          loadFont(PLATE_FONT, { colour: [0, 0, 0], stretch: BATTLE_STRETCH }),
+          window.api.loadModel(SIGHT_ARCHIVE, SIGHT_MODEL)
         ])
+        if (!sight.ok) throw new Error(`the sights mask ${SIGHT_ARCHIVE}: ${sight.error}`)
+        // Laid out once at the battle's own size, as the HUD's constructor
+        // lays it (ui/hud/sights.ts).
+        dash.mask = maskTriangles(sight.model.positions, canvas.width, canvas.height)
         art = dashboard
         font = big
         dash.plateFont = small
@@ -292,7 +298,7 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       }
       const frame: DashFrame = { context, scale, viewWidth, delta, state, art, font, heart, blit }
 
-      drawScope(core, frame)
+      drawSights(core, frame)
       // The level's opening card, in the same units as everything else here.
       if (state.title) {
         context.save()

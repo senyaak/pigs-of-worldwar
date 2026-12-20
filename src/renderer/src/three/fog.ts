@@ -16,7 +16,7 @@
 
 import * as THREE from 'three'
 import type { SkyFog } from '../../../lib/game/sky'
-import { fogAtFade, type SkyFadeLevel } from '../../../lib/game/skyFade'
+import { SKY_FADE_CLEAR, fogAtFade, type SkyFadeLevel } from '../../../lib/game/skyFade'
 import { setByteColour } from './byteColour'
 
 export interface FogParts {
@@ -29,7 +29,8 @@ export interface FogParts {
 export interface FogArt {
   /** Set the fog at a sky-fade level (lib/game/skyFade.ts): both ends pushed
    * out as the targeting view's fade steps, back where the mood put them at
-   * 255. Once a drawn frame, by whatever steps the level. */
+   * 255, and the background dimmed to black on the same level. Once a drawn
+   * frame, by whatever steps the level. */
   fade(level: SkyFadeLevel): void
   dispose(): void
 }
@@ -43,12 +44,20 @@ export function buildFog({ scene, fog }: FogParts): FogArt {
   scene.fog = sceneFog
   // The background the scene had before the battle: the asset viewers' own.
   const before = scene.background
-  scene.background = haze.clone()
+  const background = haze.clone()
+  scene.background = background
   return {
     fade(level) {
       const now = fogAtFade(fog, level)
       sceneFog.near = now.near
       sceneFog.far = now.far
+      // While the level is under 255 the backdrop routine lays its quad a
+      // second time, black at an alpha of 255 less the level
+      // (`library/sky-fade.md` § L's other readers, 0x1000B809..0x1000B841):
+      // the fog colour times level/255 on the screen, which is the byte times
+      // it (three/byteColour.ts).
+      const lit = level / SKY_FADE_CLEAR
+      setByteColour(background, [(fog.color[0] / 255) * lit, (fog.color[1] / 255) * lit, (fog.color[2] / 255) * lit])
     },
     dispose() {
       // The scene outlives the battle — the asset viewers draw in it too, and

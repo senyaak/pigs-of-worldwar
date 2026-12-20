@@ -13,7 +13,6 @@ import type { View } from '../chase'
 import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
 import { drawnAt, drawnStance, pigShot } from './drawn'
-import { scopeEye } from './scopeEye'
 import { inFlight } from './subject'
 
 /**
@@ -186,7 +185,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     // sight, which is what play asked for and what makes it honest.
     aimRadians(state.now.aimAngle),
     0,
-    view === 'scope' ? scopeEye(core, soldier) : null
+    view === 'scope' ? state.now.eye : null
   )
   // The pig's own body is IN the way of its own eye. Hide the acting model
   // while the scope is up — every other pig stays, because those are what

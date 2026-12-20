@@ -83,6 +83,9 @@ import { AIRSHIP_BOMB, BOMBLET, FIRE_BOMB, MINE_LAYER, SUB_SHELL } from './grena
 // …and WE_SUPAB, the AIRBURST's and the SUPER AIRBURST's shell (rows 388 and
 // 389, `objects/name-table.md`) — in all 61 and not in `Chars/WEAPONS.MAD`
 // (measured, `grep -l WE_SUPAB.VTX` over `Maps/*.MAD`, 2026-12-11, #246).
+// …and WE_REMO, the BIG_GUN's six shells in flight (rows 392..397,
+// `objects/name-table.md`) — in all 61 and not in `Chars/WEAPONS.MAD`
+// (measured, e2e/002/shell-model.spec.ts).
 export const SPAWNED_MODELS = [
   'AIRSHIP1',
   'WE_APMIN',
@@ -97,6 +100,7 @@ export const SPAWNED_MODELS = [
   'WE_BOMB',
   'WE_FIRB',
   'WE_GRE2',
+  'WE_REMO',
   'WE_ROCKT',
   'WE_ROLL',
   'WE_SMOK2',
@@ -173,6 +177,15 @@ export const REMAINS_MODEL = 'BOOTS'
 // model 19, `airbrst` (their one fire arm 0x47AF2A, `weapons/cluster.md`), so
 // without this a fired shell flew as the hand's copy. The super's two children
 // are the airburst's own row 388 (0x433986), so they fly as `WE_SUPAB` too.
+// The BIG_GUN's six shells are rows **392..397, all `WE_REMO`**
+// (`objects/name-table.md`; record +0x10 at 0x4D7310 + 80·skill: 39 is 394,
+// 40 395, 41 392, 42 393, 43 397, 44 396, `weapons/artillery.md`). No pig
+// holds them — the gun does (lib/game/buildings.ts) — so without this a fired
+// shell was seen as its trail only, and 41, which lays none, as its clouds.
+// The tank's three are rows **436 `WE_SUPAB`** (47 TANK AIRBURST), **437
+// `WE_BAZZ`** (48 TANK BAZOOKA) and **439 `WE_BAZZ`** (49 TANK MORTAR)
+// (`weapons/emplaced.md`, the rows table; record +0x10 at 0x4D81C0, 0x4D8210,
+// 0x4D8260), held by no pig either, so they flew undrawn.
 export const PROJECTILE_MODEL: Record<number, string> = {
   15: 'WE_ROCKT',
   16: 'WE_ROCKT',
@@ -194,6 +207,15 @@ export const PROJECTILE_MODEL: Record<number, string> = {
   34: 'WE_ROCKT',
   35: 'WE_APMIN',
   36: 'WE_APMIN',
+  39: 'WE_REMO',
+  40: 'WE_REMO',
+  41: 'WE_REMO',
+  42: 'WE_REMO',
+  43: 'WE_REMO',
+  44: 'WE_REMO',
+  47: 'WE_SUPAB',
+  48: 'WE_BAZZ',
+  49: 'WE_BAZZ',
   50: 'RPACK',
   [BOMBLET]: 'WE_SU_GR',
   [SUB_SHELL]: 'WESUBB',

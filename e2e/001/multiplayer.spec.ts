@@ -351,8 +351,9 @@ test('FRIENDLY FIRE fields BOOM s two-player records, and every pig of both play
 
   // exe: parachute/drop-heights.md § Who passes the gate, 0x4A6462 — with two
   // players every pig of a player's side is added with the drop pushed as 1:
-  // all ten come down under a canopy.
-  expect(seen.squads.map((squad) => squad.pigs.length)).toEqual([5, 5])
+  // all eight come down under a canopy, four a side at the default field
+  // conditions (`row − teams + 5`, 0x4A6328; objects/multi-player-fielding.md).
+  expect(seen.squads.map((squad) => squad.pigs.length)).toEqual([4, 4])
   expect(seen.dropping.every((pig) => pig.canopy)).toBe(true)
   expect(seen.dropping.map((pig) => pig.name).sort()).toEqual(
     seen.squads.flatMap((squad) => squad.pigs.map((pig) => pig.name)).sort()

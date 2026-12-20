@@ -30,12 +30,27 @@
 - **The moods' two colour triples paint nothing.** They go only to
   `afSetWeatherValues`, which brightens and stores them, and nothing reads
   them: there is no sky gradient. `sky/weather-values.md`. `[exe]`
-- **The targeting view lifts the fog over 16 frames.** Its sky fade steps a
-  level 16 a drawn frame from 255 to 0 and back, and moves the fog's start and
-  end `(255 − level)·30` further out: at 0 that is 61200 world units, no fog.
-  `lib/game/skyFade.ts` is the step and `three/fog.ts` its `fade`; switching
-  it with the view, and the dome dimming to black on the same level, are the
-  camera's. `library/sky-fade.md`. `[exe]`
+- **The targeting view dims the sky to black and lifts the fog over 16
+  frames.** Entering camera mode 9 raises the sky fade and every other mode
+  but 7 lowers it; the pause's flight, mode 7, changes none of it (0x44E9F0,
+  its callers 0x49FCD7 and 0x49FD9B; mode 7 makes no call,
+  0x49FAF9..0x49FC1D). The fade steps a level 16 a drawn frame from 255 to 0
+  and back, and a drawn frame is a battle step: the driver draws once a pass,
+  only on a pass that ran a step (`scale/frame-rate.md`, 0x47FC49). The level
+  moves the fog's start and end `(255 − level)·30` further out — at 0 that is
+  61200 world units, no fog — and dims the dome's art and the fog-coloured
+  background to times level/255 on the screen (the dome's grey
+  0x1000841D..0x1000843C, the background's black 0x1000B809..0x1000B841).
+  `lib/game/skyFade.ts` is the step; `three/skyFade.ts` counts whole steps
+  out of the frames' time, driven by the engine's targeting view
+  (`state.now.target`); `three/fog.ts`'s `fade` lays the fog and the
+  background, `three/sky.ts`'s `fade` the dome. The same mode draws the whole
+  field — the ground of cells 2..62 each way and every object, unculled
+  (`afSetMapFlag`); the remake draws the whole ground mesh and every object in
+  every view, so nothing changes for it there. Not read: whether rows and
+  columns 0, 1 and 63 are drawn in mode 9, and what the usual pass leaves out
+  that this one draws (`library/sky-fade.md` § What is still open; the read
+  is senyaak/pigs-disasm#953). `library/sky-fade.md`. `[exe]`
 - `[gap]` **Which depth D3D7's table fog reads with the library's
   projection** (`_34` = 0.3827): read as the vertex's z there would be no fog
   at all. The exe's numbers make sense only as the eye distance, which is
