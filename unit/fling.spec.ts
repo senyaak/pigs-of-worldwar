@@ -100,7 +100,7 @@ test('a BLAST up the hill of a pig on a slope sends it away DOWN the slope', { t
   const hill = terrain((x) => -x * Math.tan(Math.PI / 6))
   const game = new Game({
     players: [{ name: 'Tommy', pigNames: ['Nobby'] }],
-    spawns: [{ x: 0, z: 0, y: 0, body: { footOffset: 100, crownRise: 80 } }]
+    spawns: [{ x: 0, z: 0, y: 0, body: { footOffset: 100 } }]
   })
   const pig = game.currentPig
   let velocity: Velocity | null = null

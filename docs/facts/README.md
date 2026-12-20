@@ -60,7 +60,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [frontend-particles.md](frontend-particles.md) — the frontend's one particle list, its art, the steam clouds on the menus and the squad, the machinery's sparks, the sparkles and the coin's trail
 - [generated-level.md](generated-level.md) — a GEN map made from a level code as the exe's generator makes it: the heights, the flood, the bands, the interior, the large sites, the tiles and mines, the objects, the pigs' drop, the crates
 - [heal.md](heal.md) — the first-aid kit heals and cures its user, the healing hands with nobody to heal act it out and only say "oww", the medicine ball's ring
-- [hud.md](hud.md) — the name plates' font, the dashboard's own numbers, the gauge and icons
+- [hud.md](hud.md) — the name plates: when they are up, where they stand, what they say; the dashboard's own numbers, the gauge and icons
 - [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the battle's keys, the joystick's stick
 - [knock-and-throw.md](knock-and-throw.md) — a flight bowls a pig over, a bullet's knock, damage throws
 - [load-screen.md](load-screen.md) — the grunt that crosses the screen after every battle, before a one-player mission and back to the squad: its two branches, the nation, the overlay pig

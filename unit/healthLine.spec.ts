@@ -13,4 +13,7 @@ test('a plate shows a heart and the number above nought, and one word at nought 
   expect(healthLine(1, strings)).toEqual({ words: '1', heart: true })
   expect(healthLine(0, strings)).toEqual({ words: 'RIP', heart: false })
   expect(healthLine(-30, strings)).toEqual({ words: 'RIP', heart: false })
+  // exe: 0x45A805..0x45A815 → 0x45A8C9 — where the plates are the name alone, the
+  // heart, the number and RIP are all stepped over.
+  expect(healthLine(null, strings)).toBeNull()
 })

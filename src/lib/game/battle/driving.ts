@@ -1,5 +1,5 @@
 // THE ACTING PIG PLACED: walked, turned with a gun or carried by a hull, then
-// crates collected and mines found underfoot — and how long it has stood still.
+// crates collected and mines found underfoot.
 
 import { aimRadians } from '../aim'
 import { weaponLayer } from '../controls'
@@ -210,19 +210,4 @@ export const drivePig = (
     }
   }
   return { turning, barrel }
-}
-
-/** Seconds the acting pig has done nothing — what brings its name plate back. */
-export const countStill = (core: BattleCore, delta: number): void => {
-  const { intent, state } = core
-  // How long the pig has done nothing: what brings its name plate back.
-  // Being driven, being in the air or being pushed all count as moving.
-  const busy =
-    intent.walk !== 0 ||
-    intent.turn !== 0 ||
-    state.loco.airborne !== null ||
-    Math.hypot(state.loco.x - state.stillAt.x, state.loco.z - state.stillAt.z) > 1 ||
-    Math.abs(state.loco.heading - state.stillAt.heading) > 1e-3
-  state.still = busy ? 0 : state.still + delta
-  state.stillAt = { x: state.loco.x, z: state.loco.z, heading: state.loco.heading }
 }

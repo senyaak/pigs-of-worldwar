@@ -48,6 +48,8 @@ export interface SceneCore {
   assets: BattleAssets
   query: TerrainQuery
   game: Game
+  /** Which map this is, by name. */
+  map: string
   onGameChanged: () => void
   sounds: SceneSound
   root: THREE.Group

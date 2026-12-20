@@ -190,9 +190,6 @@ export interface BattleState {
   weaponUses: number
   /** Seconds left of the getting-it-out clip. */
   readying: number
-  /** Seconds the acting pig has stood still, and where it stood. */
-  still: number
-  stillAt: { x: number; z: number; heading: number }
   /** The acting pig's frame-by-frame state. Reset whenever the acting pig
    * changes or is warped. */
   loco: LocomotionState
@@ -311,8 +308,6 @@ export const createState = (
   handRow: TURN_ROW,
   weaponUses: 0,
   readying: 0,
-  still: 0,
-  stillAt: { x: 0, z: 0, heading: 0 },
   loco: createLocomotion(query, 0, 0, 0),
   tally: noTally(),
   sargeLines: new Map<number, number>(),
