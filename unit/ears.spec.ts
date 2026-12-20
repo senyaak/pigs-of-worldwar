@@ -168,6 +168,49 @@ test('a mad pig\'s shriek waits for whatever is riding the pig', { tag: '@nodata
   expect(one.told).toHaveLength(3)
 })
 
+test('a pig\'s handle is free once any sound riding it is over, another still sounding', { tag: '@nodata' }, () => {
+  const one = field()
+  const { listen } = createBattleAudio(one.ears)
+  const shriek = (): void => listen({ kind: 'madShriek', pig: 0 })
+  listen({ kind: 'damaged', at: { x: 0, y: 0, z: 0 }, amount: 10, pig: 0, blow: true })
+  listen({ kind: 'slammed', pig: 0, at: { x: 0, y: 0, z: 0 } })
+  shriek()
+  expect(one.told, 'both still sound').toHaveLength(2)
+  // exe: 0x43C912..0x43C919 — a channel let go puts −1 into its object's
+  // `[obj+0x20]` without asking whose handle stands there, and the shriek asks
+  // for that −1 alone (0x46D371..0x46D37B): the squeal ends, the thud goes on.
+  one.told[0].ended = true
+  shriek()
+  expect(one.told).toHaveLength(3)
+  // …the shriek has taken it again, and the older thud's end frees it again.
+  shriek()
+  expect(one.told, 'the shriek rides it now').toHaveLength(3)
+  one.told[1].ended = true
+  shriek()
+  expect(one.told).toHaveLength(4)
+})
+
+test('a riding sound dropped for want of a channel neither takes the handle nor frees it', { tag: '@nodata' }, () => {
+  let channel: number | null = null
+  const one = field(() => channel)
+  const { listen } = createBattleAudio(one.ears)
+  const slam = (): void => listen({ kind: 'slammed', pig: 0, at: { x: 0, y: 0, z: 0 } })
+  const shriek = (): void => listen({ kind: 'madShriek', pig: 0 })
+  // exe: 0x43AAF5 — it leaves before 0x43AD01 writes the handle on the object.
+  slam()
+  expect(one.ears.ridden(ofPig(0))).toBe(false)
+  channel = 4
+  slam()
+  channel = null
+  slam()
+  channel = 5
+  shriek()
+  expect(one.told, 'the second thud still rides the pig').toHaveLength(3)
+  one.told[1].ended = true
+  shriek()
+  expect(one.told).toHaveLength(4)
+})
+
 test('a streaming canister hisses round and round, and stops with it', { tag: '@nodata' }, () => {
   const one = field()
   const audio = createBattleAudio(one.ears)

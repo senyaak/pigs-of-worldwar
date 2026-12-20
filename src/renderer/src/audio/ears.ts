@@ -94,8 +94,9 @@ export interface Ears {
   play(ask: Ask, from: From): Sounding
   /** The acting pig, as it is now. */
   acting(): Thing
-  /** Whether a sound is still riding this thing — the handle the exe keeps on
-   * the object (`[obj+0x20]`). */
+  /** Whether this thing's handle is taken (`[obj+0x20]` not −1): a sound that
+   * rides it takes it as it starts (0x43AD01), and the end of ANY that does
+   * frees it, whichever of them took it last (0x43C912..0x43C919). */
   ridden(thing: Thing): boolean
   /** The battle has got to this step of the engine's: everything that rides is
    * placed anew, once a battle step. */
@@ -133,6 +134,8 @@ export function createEars(
 ): Ears {
   let world: SoundWorld | null = null
   let playing: Playing[] = []
+  /** The things whose handle is taken (`ridden`). */
+  let held: Thing[] = []
   const heard: HeardSound[] = []
   let step = 0
 
@@ -150,6 +153,19 @@ export function createEars(
     one.entry.volume = volume
     one.entry.pan = pan
     one.voice.tune({ gain: volume / 100, pan })
+  }
+
+  const free = (thing: Thing): void => {
+    held = held.filter((other) => !sameThing(other, thing))
+  }
+
+  /** Let go of everything that has run out or been cut (0x43C3F0), each
+   * freeing the handle of what it rode. */
+  const sweep = (): void => {
+    for (const { voice, ask, from } of playing) {
+      if (voice.done() && rides(ask.place) && from !== null && isThing(from)) free(from)
+    }
+    playing = playing.filter((one) => !one.voice.done())
   }
 
   return {
@@ -188,8 +204,15 @@ export function createEars(
       }
       heard.push(entry)
       const one: Playing = { voice, ask, from, volume: kept, entry }
-      playing = playing.filter((other) => !other.voice.done())
-      playing.push(one)
+      sweep()
+      // One with no channel is dropped before it touches anything (0x43AAF5).
+      if (voice.channel !== null) {
+        playing.push(one)
+        if (rides(ask.place) && from !== null && isThing(from)) {
+          free(from)
+          held.push(from)
+        }
+      }
       return {
         tune(to, pitch) {
           one.volume = ducked(to, parts.speaking())
@@ -213,20 +236,14 @@ export function createEars(
       return { kind: ThingKind.Pig, id: world.acting() }
     },
     ridden(thing) {
-      // The handle is the LATEST sound's: the one that took it over from an
-      // older one gives it back when it ends.
-      let latest: Playing | null = null
-      for (const one of playing) {
-        const { from } = one
-        if (rides(one.ask.place) && from !== null && isThing(from) && sameThing(from, thing)) latest = one
-      }
-      return latest !== null && !latest.voice.done()
+      sweep()
+      return held.some((other) => sameThing(other, thing))
     },
     update(engineSteps) {
       const to = battleSteps(engineSteps)
       if (to === step) return
       step = to
-      playing = playing.filter((one) => !one.voice.done())
+      sweep()
       for (const one of playing) {
         if (!rides(one.ask.place)) continue
         // A thing that has left the field leaves its sound where it last was.
@@ -240,6 +257,7 @@ export function createEars(
     silence() {
       for (const one of playing) one.voice.stop()
       playing = []
+      held = []
     },
     heard: () => heard.map((one) => ({ ...one }))
   }
