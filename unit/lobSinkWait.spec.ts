@@ -33,6 +33,7 @@ import type { Anim } from '../src/lib/game/anim'
 import type { BattleEvent } from '../src/lib/game/events'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
+import { stillCore } from './stillCore'
 import { pigOf } from './weapons/kit'
 
 const ROCKET = 15
@@ -76,40 +77,7 @@ const pond = (from: { x: number; y: number; z: number }) => {
 
 /** The battle's core with nothing moving in it but `shots` and `grenades`:
  * every other thing the wait asks is still. */
-const stillBut = (shots: Bullets, grenades: Lobs): BattleCore => {
-  const no = { live: () => 0, running: () => false, holding: () => false, waiting: () => 0 }
-  return {
-    game: { currentPig: null },
-    anim: { animating: () => false },
-    shots,
-    grenades,
-    mines: { live: () => 0 },
-    swings: { running: () => false },
-    effects: { busy: () => false },
-    numbers: no,
-    tumbles: no,
-    corpses: { playing: () => 0 },
-    airDrops: { falling: () => 0 },
-    scenery: { holding: () => false },
-    walkHome: no,
-    madRun: no,
-    jetpack: { live: () => false },
-    guided: { live: () => false },
-    homing: { live: () => false },
-    airships: no,
-    hullWater: no,
-    indoors: { all: () => [] },
-    woken: { awake: () => 0 },
-    ejects: no,
-    state: {
-      loco: { airborne: null, getUp: 0 },
-      climbing: null,
-      pending: [],
-      walkAway: null,
-      wade: null
-    }
-  } as unknown as BattleCore
-}
+const stillBut = (shots: Bullets, grenades: Lobs): BattleCore => stillCore({ shots, grenades })
 
 /** Step until the water puts it out, then count the steps the battle's world
  * wait holds while it sinks, and say whether it lets go once it is gone. */
