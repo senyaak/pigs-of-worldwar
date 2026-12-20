@@ -420,7 +420,7 @@ export interface PlayerScreen {
   /** How many coins are in the air — what a spec waits on. */
   coins(): number
   /** Which of the eleven places is lit: 0..7 a pig, 8 START MISSION, 9 SAVE TEAM,
-   * 9 MISSION SELECT. */
+   * 10 MISSION SELECT. */
   selected(): number
   labels(): string[]
   values(): (string | null)[]

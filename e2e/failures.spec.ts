@@ -108,8 +108,6 @@ test('a main-process failure reaches the screen, the console, stderr and the log
   try {
     const listed = await launched.page.evaluate(() => window.api.listSaves())
     expect(listed.ok && listed.saves.map((save) => save.name)).toEqual(['GOOD'])
-    // …and named, so a new game knows its slot is not free (#200).
-
     await expect(line(launched.page, 'reading the save BROKEN')).toBeVisible()
     await expect.poll(() => launched.errors.filter((e) => expected.test(e)).length).toBe(1)
     await expect.poll(() => launched.log.filter((l) => expected.test(l)).length).toBe(1)
