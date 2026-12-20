@@ -2,18 +2,20 @@
 // change it goes through between the menu and a mission.
 //
 // The rules are `lib/game/save.ts` and `lib/game/roster.ts`; this module is
-// the STATE — which slot the campaign writes, what the save says right now,
-// and the one mission result that is waiting to be accepted or thrown away.
-// `main.ts` stays the composition root: it decides which screen to show, this
-// decides what is true when it asks.
+// the STATE — what the campaign is right now, and the one mission result that
+// is waiting to be accepted or thrown away. `main.ts` stays the composition
+// root: it decides which screen to show, this decides what is true when it
+// asks.
 //
-// **The original keeps EIGHT slots**, `savearmy0..7` (`army/notes.md`); their
-// names and which one a new campaign takes are `lib/game/saveSlots.ts`.
+// **Only `saveTo` writes a file**, and only SAVE ARMY calls it: the exe's one
+// writer of a team is that screen's action (0x42C399), so a campaign left
+// without it is as it was last saved, or gone. A campaign belongs to no slot
+// (`lib/game/saveSlots.ts` has the eight): the player picks one each time.
 //
-// **A won mission is not written until it is ACCEPTED** (`[play]`): the
+// **A won mission is not the campaign's until it is ACCEPTED** (`[play]`): the
 // debrief offers REPLAY to a player unhappy with the result, and a replay must
 // find the squad as the mission found it — so `finishMission` runs into
-// `pending` and only `acceptMission` writes it over the live save.
+// `pending` and only `acceptMission` puts it in the campaign's place.
 
 import {
   answerTraining as answered,
@@ -26,6 +28,7 @@ import {
   serialise,
   type Medals,
   type SaveGame,
+  type SavedArmy,
   type TrainingAnswer
 } from '../../lib/game/save'
 import { drawEnemies } from '../../lib/game/enemies'
@@ -33,30 +36,47 @@ import { bootCampEnemy } from '../../lib/game/nations'
 import { credit, fallenCount, voiced, type Pig } from '../../lib/game/roster'
 import type { VoiceRotations } from '../../lib/game/voiceRotations'
 import { fieldedAt } from '../../lib/game/missions'
-import { SLOTS, slotForNewGame, type SaveName } from '../../lib/game/saveSlots'
+import { SLOTS, type SaveName } from '../../lib/game/saveSlots'
+import { armySettings } from '../../lib/game/armySettings'
+import { loadBindings } from '../../lib/game/controlBindings'
+import { armySound, loadArmySound, takeEngineSound } from './audio/armySound'
+import { bindings } from './input/bindings'
 import { reportFailure } from './failures/report'
 
-let slot: SaveName | null = null
 let save: SaveGame | null = null
 let pending: SaveGame | null = null
 
-/** The save as it stands, or null outside a campaign. */
+/** The campaign as it stands, or null outside one. */
 export const current = (): SaveGame | null => save
 
 /** The result waiting on the debrief, or null when nothing is. */
 export const afterMission = (): SaveGame | null => pending
 
-const write = async (): Promise<void> => {
-  if (!slot || !save) return
-  const wrote = await window.api.writeSave(slot, serialise(save))
-  // A save that will not write does NOT stop the game — the player asked to
-  // play, not to write files — but what is being lost is their progress, so
-  // they are told.
-  if (!wrote.ok) reportFailure('saving the campaign, so your progress is not being kept', wrote.error)
+/**
+ * SAVE ARMY: the campaign goes into `slot` with the army's sound and keys,
+ * over whatever the slot held and with no question asked (0x42C399). The exe
+ * never looks at whether the write went through (0x450490) and neither does
+ * the screen, which goes back to the squad either way; here the player is told
+ * as well.
+ */
+export async function saveTo(slot: SaveName): Promise<void> {
+  if (!save) {
+    console.warn(`nothing to save into ${slot}: there is no campaign`)
+    return
+  }
+  const army = serialise({ ...save, savedAt: new Date().toISOString() }, armySettings(armySound, bindings))
+  const wrote = await window.api.writeSave(slot, army)
+  if (!wrote.ok) reportFailure('saving the army, so it is not kept', wrote.error)
 }
 
-/** Every slot that holds a readable save, newest first — LOAD GAME's list. */
-export async function listCampaigns(): Promise<{ slot: string; save: SaveGame }[]> {
+/** A slot and the army in it. */
+export interface ArmyInSlot {
+  slot: SaveName
+  save: SavedArmy
+}
+
+/** Every slot that holds a readable army: what LOAD GAME and SAVE ARMY show. */
+export async function listCampaigns(): Promise<ArmyInSlot[]> {
   const listed = await window.api.listSaves()
   if (!listed.ok) {
     reportFailure('listing the saves', listed.error)
@@ -65,51 +85,28 @@ export async function listCampaigns(): Promise<{ slot: string; save: SaveGame }[
   return listed.saves
     .filter((file) => SLOTS.includes(file.name))
     .map((file) => ({ slot: file.name, save: parse(file.text) }))
-    .filter((entry): entry is { slot: string; save: SaveGame } => entry.save !== null)
+    .filter((entry): entry is ArmyInSlot => entry.save !== null)
 }
 
-/**
- * Start a fresh campaign in the slot `slotForNewGame` picks: the first FREE
- * one or, all eight taken, the oldest — never a stray file in the folder, never
- * a save the listing could not read (`lib/game/saveSlots.ts`).
- *
- * **A listing that failed picks no slot.** It says nothing about which slots
- * are free, and any slot picked blind could be a save the player has. So the
- * campaign goes on with none, `write` skips it, and the report says that this
- * campaign is not being saved (.claude/rules/failures.md, "Where a loop meets a
- * bad item"). So does a folder whose eight slots all hold saves it could not
- * read: there is no slot to take without writing over one of them.
- */
-export async function begin(name: string, nation: number, squad: Pig[]): Promise<SaveGame> {
-  const listed = await window.api.listSaves()
-  if (listed.ok) {
-    slot = slotForNewGame(
-      listed.saves.map((file) => file.name),
-      listed.unreadable
-    )
-    if (!slot) {
-      reportFailure(
-        'finding a save slot, so this campaign is not being saved',
-        'every slot holds a save that could not be read'
-      )
-    }
-  } else {
-    reportFailure('listing the saves, so this campaign is not being saved', listed.error)
-    slot = null
-  }
+/** Start a fresh campaign. A new team takes the sound the engine stands at
+ * (0x4822C6..0x48231B), and the bindings in force stay. */
+export function begin(name: string, nation: number, squad: Pig[]): SaveGame {
   // The whole campaign's enemies are decided HERE, the original's own way —
   // rolled at the team's birth, balanced, FINAL always Team Lard.
   save = newGame(name, nation, squad, new Date().toISOString(), drawEnemies(nation, Math.random))
   pending = null
-  await write()
+  takeEngineSound()
   return save
 }
 
-/** Take up a loaded save: LOAD GAME chose it, this is now the campaign. */
-export function adopt(from: { slot: string; save: SaveGame }): SaveGame {
-  slot = from.slot
-  save = from.save
+/** LOAD GAME chose an army: it is the campaign now, and its sound and keys come
+ * with it, the keys as `loadBindings` lets them. */
+export function adopt(army: SavedArmy): SaveGame {
+  const { settings, ...campaign } = army
+  save = campaign
   pending = null
+  loadArmySound(settings.sound)
+  loadBindings(bindings, settings)
   return save
 }
 
@@ -117,12 +114,10 @@ export function adopt(from: { slot: string; save: SaveGame }): SaveGame {
  * The mission was WON: work out what that RESULT is — the settled roster, the
  * stepped campaign, the tokens — and hold it for the debrief.
  *
- * **It is named for what it returns because it writes nothing.** `save` is not
- * touched and the disk is not touched; the result waits in `pending` until
- * CONTINUE takes it through `acceptMission`, which is the only reason RETRY
- * and EDIT SQUAD have nothing to undo (`docs/history/turns.md`). The four
- * writers in this file are `begin`, `acceptMission`, `amend` and
- * `answerTraining`, and this is not one of them.
+ * **It is named for what it returns because it changes nothing.** `save` is
+ * not touched; the result waits in `pending` until CONTINUE takes it through
+ * `acceptMission`, which is the only reason RETRY and EDIT SQUAD have nothing
+ * to undo (`docs/history/turns.md`).
  *
  * The tokens earned are the manual's own rule; the
  * enemy nation comes off the table the campaign was born with (`enemies.ts`),
@@ -164,19 +159,18 @@ export function missionWonResult(
   return pending
 }
 
-/** The debrief took the result: it becomes the save and goes to disk. */
-export async function acceptMission(): Promise<SaveGame | null> {
+/** The debrief took the result: it is the campaign now. */
+export function acceptMission(): SaveGame | null {
   if (!pending) return save
   save = pending
   pending = null
-  await write()
   return save
 }
 
 /** The debrief chose REPLAY (or the mission was lost): the result is thrown
  * away and the save stands as the mission found it — the battle's fall marks
  * included, because a replay fields the whole front line again and a lost
- * mission writes nothing (the manual's "do the level all over again"). */
+ * mission changes nothing (the manual's "do the level all over again"). */
 export const discardMission = (): void => {
   pending = null
   if (save) save = { ...save, squad: save.squad.map((pig) => ({ ...pig, fell: -1 })) }
@@ -191,47 +185,34 @@ export const discardMission = (): void => {
  * 2026-08-26 - the medals are held apart precisely so a second run can go
  * and fetch the one that is still missing.
  */
-export async function bankReplayResult(
-  position: number,
-  won: Medals
-): Promise<SaveGame | null> {
+export function bankReplayResult(position: number, won: Medals): SaveGame | null {
   discardMission()
   if (!save) return null
   const banked = bankReplay(save, position, won, new Date().toISOString())
   if (!banked) return save
   save = banked
-  await write()
   return save
 }
 
 /**
  * A squad edit off the pig menu — promote, rename, swap (`lib/game/promotion`)
- * — applied to the live save and AUTOSAVED at once: the original waits for
- * SAVE TEAM, which the remake deliberately does not have, and an edit is a
- * decision the same way declining the tutorial is. A refused edit (null from
- * the rule) writes nothing and returns null so the screen can say no.
+ * — or the cheat's jump, applied to the live campaign. A refused edit (null
+ * from the rule) changes nothing and returns null so the screen can say no.
  */
-export async function amend(edit: (save: SaveGame) => SaveGame | null): Promise<SaveGame | null> {
+export function amend(edit: (save: SaveGame) => SaveGame | null): SaveGame | null {
   if (!save) return null
   const changed = edit(save)
   if (!changed) return null
-  save = { ...changed, savedAt: new Date().toISOString() }
-  await write()
+  save = changed
   return save
 }
 
 /**
  * PLAY TRAINING MISSION? was answered: the campaign takes the answer before
  * the launch (`answerTraining` in lib/game/save.ts holds the rule — YES leaves
- * position 0, NO steps it to 1, the exe's own write at 0x42C37E). A step is
- * written at once because a decline is a decision, which the original cannot
- * do — it has no autosave; YES changes nothing and writes nothing.
+ * position 0, NO steps it to 1, the exe's own write at 0x42C37E).
  */
-export async function answerTraining(answer: TrainingAnswer): Promise<SaveGame | null> {
-  if (!save) return save
-  const next = answered(save, answer, new Date().toISOString())
-  if (next === save) return save
-  save = next
-  await write()
+export function answerTraining(answer: TrainingAnswer): SaveGame | null {
+  if (save) save = answered(save, answer, new Date().toISOString())
   return save
 }

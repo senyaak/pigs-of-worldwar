@@ -39,8 +39,9 @@ import { BODY_OVER_FEET } from './aiGround'
 import type { TerrainQuery } from './terrain'
 import { Effort } from './exertion'
 import { WaterArm, bounceKick, skipsOffWater, waterSkipKick } from './landing'
+import { sweepFlight } from './flightContact'
 import { NO_OBSTACLES, STANDING_ON } from './obstacles'
-import type { Obstruction } from './obstacles'
+import type { Obstruction, Roof } from './obstacles'
 import { MetKind, contactPair, respondToStill, touched } from './pigContact'
 import { GRUNT_WALK_GRANT } from './walkGrant'
 import { halveSpin, spinTurn } from './spin'
@@ -398,12 +399,6 @@ export interface Airborne {
    * leaves it unset and stays harmless until the 25 frames are up.
    */
   hurled?: boolean
-  /**
-   * Whether last frame's step was refused by an object: the flight is held
-   * against it, and the contact that halved its spin is already counted
-   * (lib/game/spin.ts). Absent on a flight that has met nothing.
-   */
-  against?: boolean
   /**
    * Let go by a SPECIAL OPS airship (`Pig::DropFromAirship`, 0x471640): the
    * exe's `[pig+0x224]`, which the landscape callback sends down the FLYING
@@ -858,6 +853,32 @@ function heightHold(state: LocomotionState, a: Airborne, y: number): number {
   return fromExeY(BODY_OVER_FEET - put)
 }
 
+/**
+ * A flight off the sides it has met (lib/game/flightContact.ts), each answered
+ * by the pig body's own response with the pair of what it belongs to: a
+ * building's, or the pig's own squared for anything at rest (slots 8, 9 and 10,
+ * 0x411CC2..0x411D1F, 0x412070, 0x411652..0x4116AF). The object does not move.
+ *
+ * A side is not a landing: the gate 0x479AD0 refuses a face that does not look
+ * up (0x479B04..0x479B1A), so the impact handler never hears of it — no clip 39,
+ * no thud, and no settle however slow it was.
+ *
+ * Every contact halves the spin (0x4776D2..0x4776DF) and, of a FLYING pig, steps
+ * its own pair as an object does, with no test of the map (`Pig::OnHit`'s FLYING
+ * arm, 0x477718..0x47777A).
+ */
+function bounceOff(state: LocomotionState, a: Airborne, sides: readonly Roof[], flying: boolean): void {
+  for (const { normal, building } of sides) {
+    const pair = contactPair(state.bounciness, { kind: building ? MetKind.Building : MetKind.Resting })
+    const hit = respondToStill({ x: a.vx, y: a.vy, z: a.vz }, normal, pair)
+    a.vx = hit.x
+    a.vy = hit.y
+    a.vz = hit.z
+    state.spin = halveSpin(state.spin)
+    if (flying) state.bounciness = touched(state.bounciness, false)
+  }
+}
+
 /** Momentum carries; gravity does the rest. */
 function fly(
   state: LocomotionState,
@@ -902,72 +923,6 @@ function fly(
     }
   }
   const to = flightStep(state, a, delta)
-  // A body in the air is STILL A BODY. The exe's own sweep (0x406AD0) has two
-  // callers: the walking dispatch (0x478e73, whose result word of 1 — "only the
-  // landscape was hit" — is the successful step) and the physics library's own
-  // integration of a live body (0x40a0dd, the same `[body+0x4C]` proxy, which
-  // then walks the hit list it comes back with). The pig is a live body for the
-  // whole flight — its movement update is skipped outright in state 5
-  // (0x46b205) — so an object's box stops a JUMP the way it stops a step, and
-  // this engine, whose obstacles were only ever consulted while walking, flew
-  // straight through the training ground's dummies and its barbed wire.
-  //
-  // No step-up reach in the air: a box whose top is above the feet is a wall,
-  // and one below them is what `standOn` lands on further down.
-  //
-  // **THE STEP IS REFUSED, NOT PAID FOR — the speed survives a contact.** This
-  // used to zero the horizontal outright, and that is one arm of the exe's fork
-  // applied to every contact in the game. A non-landscape hit goes through the
-  // SAME impact handler a landing does — 0x470d10, whose two callers are
-  // 0x4772bb for the landscape and 0x4777e2 for an object — and the handler
-  // forks on the arrival speed alone (`cmp di,19h`, 0x4711d8, `di` being
-  // `[hit+0x14]`, the LENGTH of the relative velocity): at or over 25 a frame it
-  // bounces, and the bounce's kick rides the ADD primitive (0x4712e0), so
-  // whatever the solver left survives the contact; only UNDER 25 does 0x471350
-  // build zero vectors and kill the velocity. The `Map::IsBlocked` re-test on
-  // that fork is the landscape arm's alone.
-  //
-  // No knock in this game is that slow. `BOUNCE_CUTOFF` is 625 a second and the
-  // weakest fling a blast hands out — nine points at a grenade's rim — is 1350,
-  // so the dead stop fired on every one of them. What it cost is what play
-  // reported and this engine could not reproduce for a long time: a pig thrown
-  // at a mate 185 away crossed the two-radius boundary on its FIRST substep —
-  // 32 units of the 1909 at a sixtieth, against the 15 it had to spare — lost
-  // the throw for good, because nothing ever writes a horizontal back, and went
-  // straight up and down on the spot. "Он на месте катился" (docs/todo.md B15).
-  //
-  // So the body presses on: blocked, it does not move this frame and it keeps
-  // what it was given, which is re-tested next frame — and a 45° knock RIDES
-  // OVER the body it was thrown at: a pig is 320 tall, and a throw of 1900 up
-  // clears that in a sixth of a second.
-  //
-  // The under-cutoff arm is deliberately NOT built. It would have to kill the
-  // whole velocity, vertical included — 0x4a9ee0 builds zero vectors — which in
-  // the air is a body hanging on the side of a crate until gravity refills it,
-  // and nothing that slow ever gets thrown at one. Neither is what an object's
-  // own surface throws BACK — a GAP (docs/facts/movement.md, #771): the pig body
-  // class's contact methods (0x411c90/0x412070/0x411620, movement/pig-contact.md)
-  // bounce it off the face, a body at rest with the pig's own pair squared, and
-  // none of that is built here — so a body meeting a box simply STALLS against
-  // it, with no slide along the face and no bounce off it, until it clears the
-  // thing or comes down beside it.
-  const refused = obstruction.blocks(to.x, to.z, state.y, 0)
-  if (!refused) {
-    state.x = to.x
-    state.z = to.z
-  } else if (a.against !== true) {
-    // A step first refused is the flight MEETING an object, and every contact
-    // with an object in flight halves the spin (0x4776D2..0x4776DF). In the exe
-    // that meeting is one contact — the pig bounces off the face
-    // (movement/pig-contact.md) — so it is one halving; the stall that follows
-    // is the gap above, and its frames are not contacts.
-    state.spin = halveSpin(state.spin)
-    // …and every object contact in flight steps the pig's own pair, with no
-    // test of the map (`Pig::OnHit`'s FLYING arm, 0x477718..0x47777A;
-    // lib/game/pigContact.ts).
-    if (flying) state.bounciness = touched(state.bounciness, false)
-  }
-  a.against = refused
   // Towards the terminal velocity rather than away from rest, with the
   // integrator's own drag on top — and the horizontal bleeds by the same
   // two, because the force's target has no sideways component.
@@ -975,15 +930,29 @@ function fly(
   const bleed = Math.max(0, 1 - delta * (1 / FALL_TAU + 1 / DRAG_TAU))
   a.vx *= bleed
   a.vz *= bleed
-  const y = heightHold(state, a, state.y + a.vy * delta)
+  // A body in the air is STILL A BODY: the world step sweeps it where the
+  // integration left it and answers what it met (0x416896, 0x4168B6), so the
+  // velocity an object is met with is the one above. Across first, then up.
+  const across = sweepFlight({ x: state.x, y: state.y, z: state.z }, { x: to.x, y: state.y, z: to.z }, a, obstruction)
+  state.x = across.at.x
+  state.z = across.at.z
+  bounceOff(state, a, across.sides, flying)
+  let y = heightHold(state, a, state.y + a.vy * delta)
+  if (y < state.y) {
+    const up = sweepFlight({ x: state.x, y: state.y, z: state.z }, { x: state.x, y, z: state.z }, a, obstruction)
+    y = up.at.y
+    bounceOff(state, a, up.sides, flying)
+  }
   // A roof to land on: the highest object top still BELOW the falling pig.
   // `standOn`'s reach is what makes it that — nothing above the feet counts.
   const ground = restingY(query, state.x, state.z)
-  const met = obstruction.roof(state.x, state.z, state.y)
+  // …or the top the step across ran into from under its edge.
+  const met = across.top ?? obstruction.roof(state.x, state.z, state.y)
   const roof = met !== null && met.top < ground ? met : null
   const onObject = roof !== null
   const floor = roof !== null ? roof.top : ground
-  if (!(a.vy > 0 && y >= floor)) {
+  const ontoTop = roof !== null && roof === across.top
+  if (!ontoTop && !(a.vy > 0 && y >= floor)) {
     state.y = y
     return
   }

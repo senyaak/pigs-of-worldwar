@@ -582,7 +582,7 @@ declare global {
       volumeControl?: BarScreenView & {
         open(): boolean
         knobs(): { master: { x: number; y: number }; sfx: { x: number; y: number } }
-        engine(): { master: number; sfx: number; speech: boolean }
+        engine(): { master: number; sfx: number; speech: boolean; mode: number }
         heard(): string[]
       }
       /** CONTROLLER SETUP (ui/controllerSetup.ts): the twelve rows, their keys
@@ -605,8 +605,9 @@ declare global {
         scroll(): FrontendUnits
         drawn(): DrawnCredit[]
       }
-      /** LOAD GAME — the eight slots (ui/loadScreen.ts). */
+      /** LOAD GAME and SAVE ARMY — the eight slots (ui/slotScreen.ts). */
       loadScreen?: BarScreenView
+      saveScreen?: BarScreenView
       /** MISSION SELECT — the completed missions and their PP records
        * (ui/missionSelect.ts). */
       missionSelect?: BarScreenView
