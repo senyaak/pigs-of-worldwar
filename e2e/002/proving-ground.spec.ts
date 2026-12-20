@@ -18,6 +18,7 @@ import { openBattle } from '../load'
 import { pickupsOf } from '../../src/lib/game/pickups'
 import { CRATE_PITCH, provingGroundObjects, provingGroundSigns } from '../../src/lib/game/provingGround'
 import { SKILL_ICON } from '../../src/lib/game/skills'
+import { skyFogFor } from '../../src/lib/game/sky'
 
 /** Everything the map places that has art: 48 crates, a sign by each, four
  * vehicles and two emplacements — the five pig markers have none
@@ -45,10 +46,19 @@ const drawnProps = (page: Page): Promise<Drawn> =>
  * clear colour, and how many distinct colours there are — `docs/testing.md`
  * § A debug read is not a paint check. The renderer keeps its drawing buffer
  * (three/scene.ts), so the frame can be read back.
+ *
+ * The clear colour is the map's fog colour: the battle's background is the
+ * library's backdrop quad in the colour `afSetFog` keeps (exe: _d3d.dll
+ * 0x1000B6E0, `sky/fog-distance.md`; three/fog.ts). PROVING is in no mission
+ * record, so it takes the mood table's fallback (lib/game/sky.ts, `skyFogFor`).
  */
+const CLEAR = skyFogFor('PROVING').color
+
 const paint = (page: Page): Promise<{ foreground: number; colours: number }> =>
-  page.evaluate(() => {
-    const canvas = document.querySelector('#battle-canvas canvas') as HTMLCanvasElement | null
+  page.evaluate((clear) => {
+    // The scene's canvas, not the dashboard's laid over it: a transparent HUD
+    // pixel reads back as black and would count as drawn.
+    const canvas = document.querySelector('#battle-canvas canvas:not(#battle-hud)') as HTMLCanvasElement | null
     if (!canvas) return { foreground: -1, colours: -1 }
     const probe = document.createElement('canvas')
     probe.width = canvas.width
@@ -62,15 +72,15 @@ const paint = (page: Page): Promise<{ foreground: number; colours: number }> =>
     for (let i = 0; i < pixels.length; i += 4) {
       seen.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2])
       if (
-        Math.abs(pixels[i] - 0x23) > 32 ||
-        Math.abs(pixels[i + 1] - 0x27) > 32 ||
-        Math.abs(pixels[i + 2] - 0x1d) > 32
+        Math.abs(pixels[i] - clear[0]) > 32 ||
+        Math.abs(pixels[i + 1] - clear[1]) > 32 ||
+        Math.abs(pixels[i + 2] - clear[2]) > 32
       ) {
         foreground++
       }
     }
     return { foreground, colours: seen.size }
-  })
+  }, CLEAR)
 
 /** The skill menu's own art: an icon's sum of colour bytes, by entry name —
  * the same read `pow.debug.props()` makes of a drawn board. */

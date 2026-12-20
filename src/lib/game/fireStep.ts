@@ -5,7 +5,10 @@
 // solver and the error left — the bearing `[ai+0x116]`, the pitch `[ai+0x114]`
 // and the charge `[ai+0x112]` — it answers that frame's input word:
 //
-//   1. the bearing first, on every frame, FIRE held or not: a turn key while
+//   0. swimming, the shore first: `Pig::MakeForShore` on the first such frame,
+//      the latch `[ai+0x500]` up, and nothing else until the pig is out; the
+//      first frame out lets the latch down and aims again from there;
+//   1. the bearing, on every frame, FIRE held or not: a turn key while
 //      the pig is off by more than its tolerance, then on foot one exact
 //      analogue step when it is 4..31 off; a gun or a hull whose pig's yaw
 //      stays put through twelve such frames gives the shot up and gets out;
@@ -22,9 +25,8 @@
 // the pig in the water — 3 and 4 are skipped and 6 answers no FIRE
 // (lib/game/mayAct.ts).
 //
-// The routine's swim to the shore is not here (docs/facts/computer-aim.md
-// § The fire). The hands carry the word out (lib/game/actuator.ts, the
-// `shoot` order). Pure: numbers in, a word out.
+// The hands carry the word out (lib/game/actuator.ts, the `shoot` order).
+// Pure: numbers in, a word out.
 
 import type { MountClass } from './mounts'
 import { TurnBit } from './stepBack'
@@ -119,6 +121,9 @@ export interface FireSight {
   /** `Pig::MayAct` 0x467A10 on the controller's pig (lib/game/mayAct.ts),
    * asked with the skill in hand (0x448CF4) and before FIRE (0x448E97). */
   mayAct: boolean
+  /** 0x470160 on the controller's pig's clip: 5, 6 or 0x4A, swimming
+   * (0x448AB2; lib/game/locomotion.ts, `swimClip`). */
+  swimming: boolean
 }
 
 /** The controller's fields the fire keeps across frames. */
@@ -137,10 +142,20 @@ export interface FireMemory {
   /** Byte `[ai+0x508]`, the step back's latch (0x448E02), cleared by the
    * first frame out past 300 (0x448E22) and by the reset (0x44445F). */
   backing: boolean
+  /** Byte `[ai+0x500]`, the shore's latch: raised with `Pig::MakeForShore`
+   * (0x448AD1), let down by the first frame out of the water (0x448AE8) and
+   * by every reset (0x4446E7). */
+  ashore: boolean
 }
 
 /** One frame's input word. */
 export type FireWord =
+  /** Swimming, the latch down: `Pig::MakeForShore` 0x472DD0 on the
+   * controller's pig, the latch raised, 0 (0x448ACC..0x448AE1). */
+  | { kind: 'shore' }
+  /** Swimming with the latch up: 0, nothing else asked (0x448AC1 →
+   * 0x448EB6). */
+  | { kind: 'swim' }
   /** Turn bit 4 or 8, the turn key held (0x448BB1). */
   | { kind: 'turn'; bit: TurnBit }
   /** The turn byte `D · 4` (0x448C38): `Pig::Turn` by exactly `units`, which
@@ -166,9 +181,10 @@ export type FireWord =
   /** The step back 0x44A9E0(record, 0), under 300 from the target
    * (0x448E02..0x448E15; lib/game/stepBack.ts). */
   | { kind: 'back' }
-  /** Out past 300 after stepping back: the latch and the aimed flag
-   * `[ai+0x111]` cleared, 0 answered, so the arm aims again from here
-   * (0x448E18..0x448E39). */
+  /** The aimed flag `[ai+0x111]` cleared and 0 answered, so the arm aims
+   * again from here: out past 300 after stepping back, the step back's latch
+   * let down (0x448E18..0x448E39), or the first frame out of the water, the
+   * shore's latch let down (0x448AE4..0x448AFF). */
   | { kind: 'reaim' }
 
 /** How far off the bearing the pig may be before it turns (0x448B18). */
@@ -176,11 +192,24 @@ export const bearingWithin = (mount: MountClass | null): number =>
   mount === 'building' ? BUILDING_WITHIN : mount === 'vehicle' ? VEHICLE_WITHIN : FOOT_WITHIN
 
 /**
- * **0x448A60, one frame**, from the bearing on. `memory` is the controller's
- * and is written as the exe writes it: the stamp on the wait's first frame,
- * the FIRE byte with each FIRE and its release.
+ * **0x448A60, one frame.** `memory` is the controller's and is written as the
+ * exe writes it: the shore's latch, the stamp on the wait's first frame, the
+ * FIRE byte with each FIRE and its release.
  */
 export function fireStep(aim: FireAim, sight: FireSight, memory: FireMemory): FireWord {
+  // Swimming: the shore once, then nothing until the pig is out
+  // (0x448AB2..0x448AE1); the first frame out lets the latch down and the
+  // aimed flag with it (0x448AE4..0x448AFF).
+  if (sight.swimming) {
+    if (memory.ashore) return { kind: 'swim' }
+    memory.ashore = true
+    return { kind: 'shore' }
+  }
+  if (memory.ashore) {
+    memory.ashore = false
+    return { kind: 'reaim' }
+  }
+
   // The bearing. A vehicle's both sides are shifted by a quarter and masked
   // (0x448B33); anything else is compared as it is, with no wrap (0x448B99).
   const off =

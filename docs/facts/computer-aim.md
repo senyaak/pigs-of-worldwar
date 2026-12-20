@@ -206,7 +206,25 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   `[ai+0x116]`, the solver's word less the error's push, masked to 0xFFF
   (0x446D6B); the pitch `[ai+0x114]`; the charge `[ai+0x112]`, a throw's
   solved one or the aim step's preset 0xFFF (0x446D3D), pushed.
-- `[exe]` **It turns first.** Off by more than 31 of 4096 on foot, 1 in a
+- `[exe]` **Swimming, it makes for the shore before anything else.** The
+  fire's first test is the pig's clip, 5, 6 or 0x4A (0x448AB2, 0x470160):
+  in the water, off its bearing or not, with FIRE held or not, the first
+  frame runs `Pig::MakeForShore` on the pig and raises the latch
+  `[ai+0x500]` (0x448ACC..0x448AE1), and every frame after it answers
+  nothing while the pig swims (0x448AC1). The first frame out lets the latch
+  down and clears the aimed flag (0x448AE4..0x448AFF), so the arm aims again
+  from the shore (0x445710, 0x445BE5, 0x445CFA; `ai/fire.md` § 1): the
+  gun's test flights fly again, a throw is searched again. The swim set no
+  stamp, so the fire after it still stands its second. Every reset lets the
+  latch down (0x4446E7). The arms test no clip before the aim
+  (`ai/shot-arm.md` § The walk, and the aim), so a pig in the water aims
+  from there and the fire swims. The walk is the one the charge arm and the
+  line use (`lib/game/walkHome.ts`, `makeForShore`). `lib/game/fireStep.ts`;
+  the `shoot` order (`lib/game/actuator.ts`), its `reaim` end;
+  `unit/computerFire.spec.ts`, `unit/shoreWalk.spec.ts`. A pig whose class
+  drowns never reaches it: the brain's own shore rung runs first (#1354,
+  [computer-walk.md](computer-walk.md)).
+- `[exe]` **Then it turns.** Off by more than 31 of 4096 on foot, 1 in a
   building and 5 in a vehicle, it holds the turn key the shorter way round
   (0x448B18..0x448BD7), and the key's accumulator turns it 4 on the first
   frame and 4 more each frame to 32 (0x4929DE, 0x492BF5); a frame without the
@@ -241,7 +259,9 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
 - `[exe]` **Then it stands one second**: 25 frames from the stamp `[ai+0x44C]`
   (0x448D0B..0x448D3A). Only a think's or a re-think's reset clears the stamp
   (0x4443FD), so the second is waited once a decision; a fire given again in
-  the same decision does not wait (`wait` on the order). While FIRE is held
+  the same decision does not wait (`wait` on the order), unless no fire of it
+  got as far as the stamp — a swim, a mount that did not turn — and then the
+  hands stamp and wait as the exe does (`lib/game/actuator.ts`). While FIRE is held
   it is skipped (0x448D01).
 - `[exe]` **Not while it may not act.** With the weapon in hand and
   `Pig::MayAct` false, the wait and the pitch are skipped (0x448CF4 →
@@ -293,13 +313,6 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   inside the engine's 60 steps a second ([weapons/gauge.md](weapons/gauge.md)),
   and the hands read it once theirs, one step apart at most, so every reading
   is the last one plus 80.
-- `[gap]` **Not built in the fire**: the swim to the shore
-  (0x448AB2..0x448AFF; the brain's own shore rung stands in). It sends the
-  acting pig ashore with `Pig::MakeForShore` mid-turn; the brain can order
-  that walk (`shore`, `lib/game/orders.ts`; built for the charge arm by
-  [#1002](https://github.com/senyaak/pigs-of-worldwar/issues/1002)), but the
-  fire does not order it yet. The rest of
-  [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574).
 
 ## Not built
 

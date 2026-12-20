@@ -24,6 +24,7 @@ import { createGruntBrain } from '../grunt'
 import { createHomingAim } from '../homingAim'
 import { TargetPress } from '../targeting'
 import type { HomingAim } from '../homingAim'
+import { swimClip } from '../locomotion'
 import { mountArmed } from '../mounts'
 import { mountCentre } from '../mountCentre'
 import { walkSpeed } from '../movement'
@@ -321,6 +322,9 @@ export function createCore(parts: BattleParts): BattleCore {
     // `Pig::MayAct` as the computer's fire asks it (`ai/fire.md` § 3,
     // 0x448CF4). `core` is built below and only asked inside a step.
     mayAct: () => pigMayAct(core),
+    // 0x470160 on the acting pig's clip, the fire's first test (`ai/fire.md`
+    // § 1, 0x448AB2): the clip the pig wears, as the brain's facts read it.
+    swimming: () => swimClip(anim.wornBy(game.currentPig).index),
     gauge: () => attack.gauge(game.currentPig.holding),
     intent(walk, turn) {
       intent.walk = walk
@@ -355,8 +359,9 @@ export function createCore(parts: BattleParts): BattleCore {
     // (lib/game/indoors.ts, `doorScan`). `core` is built below and only asked
     // inside a step.
     door: (skill) => askDoor(core, game.currentPig, skill),
-    // The arm's swim to the shore: the search and state 2 the water and the line
-    // use (lib/game/walkHome.ts), on the acting pig mid-turn.
+    // The charge arm's and the fire's swim to the shore: the search and state 2
+    // the water and the line use (lib/game/walkHome.ts), on the acting pig
+    // mid-turn.
     shore: () => parts.walkHome.makeForShore(game.currentPig),
     // The ground the computer's step back looks at (lib/game/stepBack.ts):
     // the live flag byte, mines as they now stand, as the brain's own

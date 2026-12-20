@@ -26,6 +26,7 @@ import {
   SURFACE_DEFAULT,
   SURFACE_SOUNDS
 } from '../../src/renderer/src/audio/battle'
+import { CLIP_NOISE_SOUNDS } from '../../src/renderer/src/audio/clipNoiseSounds'
 import { FAMILIES } from '../../src/renderer/src/audio/ambience'
 import { DEFAULT_ARM } from '../../src/lib/game/footsteps'
 import { turnSecondsFor } from '../../src/lib/game/turns'
@@ -114,6 +115,10 @@ test('the sound banks are numbered lists of files', () => {
   // exe: anim/audio-events.md, 0x473D31 — key-frame event 25, the winded
   // pant, plays 0x30.
   expect(battle.entries[0x30].name).toBe(BATTLE_SOUNDS.pant.sound)
+  // exe: anim/clip-event-sounds.md § The arms — every index a clip event's arm
+  // plays (#710) is the bank's entry of the name the renderer gives it.
+  for (const [index, sound] of Object.entries(CLIP_NOISE_SOUNDS))
+    expect(battle.entries[Number(index)].name, `index ${index}`).toBe(sound)
 
   // The night bank ships too and is the same list — the PC release has no
   // separate night set, whatever the two file names promise.
