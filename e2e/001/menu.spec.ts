@@ -135,6 +135,7 @@ test('ONE PLAYER is a screen of its own — NEW GAME, LOAD GAME, PROVING GROUND'
   // ESC goes straight there instead, from however deep (0x47ED5F), and then
   // BACKSPACE on it opens the record ESC left (0x42DE60).
   await choose(page, 'ONE PLAYER')
+  await expect(page.locator('#oneplayer')).toBeVisible()
   await choose(page, 'LOAD GAME', 'onePlayer')
   await expect(page.locator('#load')).toBeVisible()
   await tap(page, 'menuEscape')

@@ -39,6 +39,17 @@ test('after ESC to the main menu BACKSPACE opens the record ESC left', { tag: '@
   expect(links.back('controls')).toBe('options')
 })
 
+test('a record opened off the main menu takes the main menu its own way back', { tag: '@nodata' }, () => {
+  const links = createBackLinks()
+  // ESC on LOAD GAME, then ONE PLAYER chosen and left again.
+  links.navigate('load', 'menu')
+  links.navigate('menu', 'oneplayer')
+  expect(links.back('oneplayer')).toBe('menu')
+  // exe: 0x42CE1F — the main menu's SELECT zeroes its own link first.
+  expect(links.leadsBack('menu')).toBe(false)
+  expect(links.back('menu')).toBeNull()
+})
+
 test('a squad loaded from LOAD GAME asks REALLY QUIT?, and NO comes back to it', { tag: '@nodata' }, () => {
   const links = walked('menu', 'oneplayer', 'load', 'player')
   // exe: 0x42DB2C..0x42DB62 — record 24, linked to the squad and not to the list.
