@@ -6,7 +6,7 @@ import { BodyModel } from '../../../lib/game/detailLevel'
 import { SKIN_ARCHIVES } from '../../../lib/game/nations'
 import type { skinOf } from '../../../lib/game/nations'
 import type { Bone, LoadModelResult } from '../api'
-import type { BodyArt, BodyArts } from '../three/pigBodies'
+import type { BodyArts } from '../three/pigBodies'
 import { bodyNames } from '../three/soldiers'
 import type { Dress } from '../three/soldiers'
 
@@ -30,13 +30,14 @@ export async function loadBodies(base: Dress, skin: ReturnType<typeof skinOf>): 
   if (!finest.ok) return finest
   if (!middle.ok) return middle
   if (!coarsest.ok) return coarsest
-  const art = ({ model, textures }: BodyArt): BodyArt => ({ model, textures })
+  // One archive of skins dresses all three, so one copy of it is kept.
+  const { textures } = middle
   return {
     ok: true,
     arts: {
-      [BodyModel.Finest]: art(finest),
-      [BodyModel.Middle]: art(middle),
-      [BodyModel.Coarsest]: art(coarsest)
+      [BodyModel.Finest]: { model: finest.model, textures },
+      [BodyModel.Middle]: { model: middle.model, textures },
+      [BodyModel.Coarsest]: { model: coarsest.model, textures }
     },
     // One skeleton for the whole archive.
     skeleton: middle.skeleton

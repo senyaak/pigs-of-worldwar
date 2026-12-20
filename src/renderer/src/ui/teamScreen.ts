@@ -21,8 +21,8 @@ import { NATIONS } from '../../../lib/game/teams'
 import { Shade } from '../../../lib/game/textShade'
 import { buildFrontendPig, HAT_ARCHIVE, IDLE_CLIP, NATION_SKINS, PIG_ART, PIG_DEPTH } from '../three/frontendPig'
 import type { FrontendPig, Outfit } from '../three/frontendPig'
-import { bodyModel } from '../../../lib/game/detailLevel'
-import type { BodyModel, DetailInForce } from '../../../lib/game/detailLevel'
+import { BodyModel, bodyModel } from '../../../lib/game/detailLevel'
+import type { DetailInForce } from '../../../lib/game/detailLevel'
 import { reportFailure } from '../failures/report'
 import { CHAR_ARCHIVE, loadBodies } from './bodyArts'
 
@@ -199,7 +199,7 @@ export function initTeamScreen(detail: DetailInForce, handlers: {
         if (!britishHat.ok) reportFailure(`loading the hat ${SKIN_HATS[0]}`, britishHat.error)
         if (!clips.ok) reportFailure("loading the team screen pig's animations", clips.error)
         outfits.set(0, {
-          textures: built.arts[model()].textures,
+          textures: built.arts[BodyModel.Finest].textures,
           hat: britishHat.ok ? { model: britishHat.model, textures: britishHat.textures } : null
         })
         pig = buildFrontendPig(

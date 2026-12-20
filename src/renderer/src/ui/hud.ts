@@ -16,11 +16,10 @@
 // needle and the white `wedge` fans for its face — and the heart out of
 // `MAPICONS.MTD`, which ships its markers white for the game to paint.
 //
-// It is all authored for a 640×480 screen, drawn at native resolution and
-// scaled by the window's height against that 480, so the brass keeps its
-// proportions and its size relative to the view whatever the window is.
-// Anything anchored right or bottom is placed against the view's own edge,
-// since a wide window is wider than 640 of these units.
+// It is all authored for a 640×480 screen and drawn into a picture of the
+// battle's own size, the launcher's Display Mode, scaled by its height against
+// that 480: the brass keeps its size relative to the view at every mode. What
+// the original does with it at a larger one is senyaak/pigs-of-worldwar#873.
 //
 // Its parts live in `hud/`, sharing one core and one frame (`hud/frame.ts`).
 
