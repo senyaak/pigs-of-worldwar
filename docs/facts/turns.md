@@ -8,6 +8,39 @@
   slot 0, 1, 2… and every other side goes 1, 2, 3, …, 0. `lib/game/game.ts`,
   `NO_CURSOR`. `[exe]`
 
+- **Under SELECT PIG a side picks which pig plays.** The custom game's option
+  is `[game+0x321]`: zeroed by the game record's constructor (0x48F050) and
+  copied from FIELD CONDITIONS' row byte `[0x52077E]` (OFF from the program's
+  start, 0x41AAC1) only for a game of more than one side (0x430862,
+  0x43093A..0x430943). With it set, the handover keeps the side's last pig and
+  moves the cursor only off one that is dead or cannot act
+  (0x48F870..0x48F8BB, 0x499400); a side never seated gets its head, the first
+  pig of its list (0x49662A..0x49664F, 0x498FA0); no missed-turn test is made
+  (0x48F86E), but a side nobody of which can act still loses the turn
+  (0x48F830). Once the turn's card is over the turn goes to PIG SELECTION,
+  mode 5, instead of NORMAL (0x48FE4B..0x48FE61; the first turn's too,
+  0x490D05..0x490D0F), and the per-turn pass waits for the pick. In it ANGLE
+  DOWN and ANGLE UP step the cursor back and on over the side's standing pigs
+  (0x492660, `Team::PrevPig` 0x499300, `Team::NextPig` 0x499370); a walk key
+  held, the stick past 64, or a fresh FIRE takes the cursor's pig
+  (0x492741..0x49276E); AIM held is the camera's alone (0x492684). Left
+  alone, the pig is taken once the turn has run past 998 hundredths
+  (0x4913F3), since the turn clock runs in mode 5; a cursor on a pig that
+  cannot act moves on every two seconds (0x49145B). The pick moves off a pig
+  that cannot act (0x49277D), goes to NORMAL (0x4927B8), says the turn's line
+  (`React(7)`, 0x4927EF) and runs the per-turn pass (0x4927FD). A computer
+  side answers FIRE in mode 5 (0x441640..0x441650), so it takes at once the pig
+  its cursor is on. `turns/notes.md` § The cursor; `lib/game/selectPig.ts`,
+  `lib/game/selectPigOption.ts`, `lib/game/battle/selection.ts`. `[exe]`
+  - `[gap]` **FIELD CONDITIONS, the screen that offers the row** (fetext 302,
+    values 306 OFF / 307 ON), is not built:
+    [#695](https://github.com/senyaak/pigs-of-worldwar/issues/695). Until it
+    is, the row keeps its default and the console's `pow.selectPig(true)`
+    sets it.
+  - `[gap]` **The countdown text** mode 5 writes each pass, "Select a Pig. %d
+    seconds remaining" (0x4D8C48, into 0x537E08), is not drawn: where that
+    buffer reaches the screen is not read (`turns/start-waits.md`).
+
 - **On the training ground the floor costs the turn.** A pig cannot die on
   CAMP: whatever would take it under one point leaves it on one, and if it is
   the pig being played its turn ends, whatever hurt it — a blow, a fall, the

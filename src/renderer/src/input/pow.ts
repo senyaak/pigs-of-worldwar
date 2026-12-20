@@ -96,6 +96,9 @@ export interface DebugHooks {
     /** Whether a side is missing its turn, the card ">S MISSES A TURN!" up
      * (lib/game/battle/missedTurn.ts). */
     missing: boolean
+    /** Whether PIG SELECTION stands, under the SELECT PIG option
+     * (lib/game/battle/selection.ts). */
+    selecting: boolean
   }
   /** What the acting pig is carrying, in pickup order — skill id, name and
    * amount, where −1 means unlimited (lib/game/inventory.ts). */
