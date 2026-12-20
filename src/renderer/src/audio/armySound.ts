@@ -1,7 +1,7 @@
 // THE ARMY'S SOUND: the team's four bytes, MODE, MASTER, SFX and VOICES
 // (`army/header-fields.md`), one live copy for the app. VOLUME CONTROL works
 // it, SAVE ARMY writes it and LOAD GAME puts a saved one here. The engine
-// (./bank.ts) holds levels of its own, and the two meet at four moments: a
+// (./mixer.ts) holds levels of its own, and the two meet at four moments: a
 // step of VOLUME CONTROL, a new team, a battle's start and a battle's end.
 
 import { engineLevels, settingsOf } from '../../../lib/game/volumeControl'
