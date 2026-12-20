@@ -32,7 +32,11 @@ gitignored, so a save belongs to the checkout it was played in.
 Double-click `play.bat` — it installs dependencies if needed, builds, and
 launches. Add `--windowed` to play in a desktop window instead of fullscreen.
 
-It opens on the game's own main menu. `↑`/`↓` move the lit bar and `Enter`
+It opens on the original's launcher: the display, the size the battles are drawn
+at and the detail level, remembered for the next time. `Enter` starts the game,
+`Esc` quits, `Tab` and the arrows work the lists.
+
+The game itself opens on its own main menu. `↑`/`↓` move the lit bar and `Enter`
 chooses it, `Backspace` goes back to the screen you came from, and `Esc` goes to
 the main menu — or asks whether to quit, on the main menu itself and on the
 squad. ONE PLAYER opens the screen of that name, NEW GAME on it opens SELECT
@@ -179,6 +183,9 @@ whatever is fullscreen. Background throttling goes off with it, since the
 window still has to draw where nobody can see it. The one exception is the
 spec that checks the real fullscreen launch — a fullscreen window cannot be
 moved off the display it fills, and that spec is about exactly that.
+
+`POW_LAUNCHER=0` walks past the start-up launcher on what it was last left on,
+and `POW_COLD_START=0` past the films.
 
 ## Builds and releases
 

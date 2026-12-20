@@ -197,6 +197,13 @@ expires.**
   `e2e/001/coldStart.spec.ts`, launches with `coldStart: true` and leaves it
   the player's way, through the controller: a bound control, and ESC as the
   two things it is, `skipRest` and a bound control.
+- **Every launch walks past the start-up launcher**
+  ([facts/launcher.md](facts/launcher.md)) and runs at what a first start has,
+  640x480 and High Detail: `launchApp` sets `POW_LAUNCHER=0` and points
+  `POW_LAUNCH_FILE` at a file that is not there. A spec of another mode or level
+  leaves a file of its own (`writeLaunch`) and passes it as `launchFile`. The one
+  about the box itself, `e2e/001/launcher.spec.ts`, launches with
+  `launcher: true`, and the `page` it gets is the box's.
 
   Playwright groups the specs sharing a worker fixture, so they no longer run
   strictly in phase order. Nothing depends on that beyond `PHASE_ENV` having

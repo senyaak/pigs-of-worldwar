@@ -48,7 +48,7 @@ overlay 0x4808C0 (`frontend/display-overlay.md`). The timing is in
 
 ## The pig
 
-- `[exe]` A grunt (`pcgru_hi`) in its nation's own `.mtd`, no weapon, no
+- `[exe]` A grunt in its nation's own `.mtd`, no weapon, no
   separate hat; its model origin at the overlay's (x, y, z), seen from a
   level camera 50 up whose focal length is the screen's height — the debrief
   token's (`frontend/display-overlay.md` § Where the pig stands). At z 1000
@@ -64,10 +64,9 @@ overlay 0x4808C0 (`frontend/display-overlay.md`). The timing is in
 - `[gap]` The face (`eyes001`, `gobs001`, `pigmap/load-screen.md` § The
   overlay call) is not drawn:
   [#1037](https://github.com/senyaak/pigs-of-worldwar/issues/1037).
-- `[gap]` Medium and Low Detail models are not drawn: the finest model
-  always. The library's two distances cut the overlay pig as they cut a
-  battle pig (`frontend/detail-level.md`):
-  [#702](https://github.com/senyaak/pigs-of-worldwar/issues/702).
+- `[exe]` Its model is picked as a battle pig's is: the finest, `pcgru_hi`,
+  until a battle has ended, and after that the launcher's Detail Level decides:
+  `pcgru_hi`, `pcgru_me` or `gr_hi` ([detail-level.md](detail-level.md)).
 - `[gap]` The visibility test is on the origin alone and only its `z > 0`
   half is built: the slopes are not read (senyaak/pigs-disasm#888). It is
   reached: the origin crosses the screen's sides as the grunt runs in and
