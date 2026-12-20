@@ -1,0 +1,158 @@
+// PHASE 002 — A BREAKABLE KNOCKED LOOSE IS DRAWN WHERE IT IS.
+//
+// `[exe]` `objects/woken-matrix.md` and `objects/woken-life.md` in the disasm repo:
+// a piece the wake 0x4A9720 put on the awake list falls, turns and lies where it
+// landed until it wears out. Every number is unit/wokenPiece.spec.ts's. Here is what
+// only the whole battle can show, on CAMP's signpost: its mesh goes with the body,
+// turned as it is, and the picture has it there and no longer where it stood.
+//
+// Nothing in a battle knocks a piece loose yet (senyaak/pigs-of-worldwar#590), so the
+// spec wakes it through the debug surface.
+
+import path from 'node:path'
+import { existsSync } from 'node:fs'
+
+import { GAME_DIR, PHASE_ENV } from '../launch'
+import { expect, test } from '../app'
+import { warp } from '../controller'
+import { openBattle } from '../load'
+import { loadMapObjects } from '../../src/main/assets'
+
+type Page = import('@playwright/test').Page
+type Rgb = [number, number, number]
+
+interface Spot {
+  x: number
+  y: number
+  z: number
+}
+
+interface Drawn {
+  centre: Spot
+  centreWorld: Spot
+  alongWorld: Spot
+  along: Spot
+  across: Spot
+}
+
+interface LooseDebug {
+  wakePiece(id: number, velocity: Spot, spin: Spot): void
+  hull(id: number): Drawn | null
+  propDrawn(id: number): boolean
+  lensFrom(eye: Spot, at: Spot): { width: number; height: number }
+  pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[], without?: readonly number[]): Rgb[]
+}
+
+const MAP = 'CAMP'
+/** CAMP's two signposts, 100 points each, standing in the open. */
+const PIECE = 'SIGN'
+
+/** How far apart two pixels may be, over the three channels, and still be the same
+ * thing drawn (e2e/002/hull-toss.spec.ts). */
+const SAME = 24
+
+test.beforeAll(() => {
+  expect(existsSync(PHASE_ENV), 'run e2e/000/foundation.spec.ts first').toBe(true)
+})
+
+const drawn = (page: Page, id: number): Promise<Drawn | null> =>
+  page.evaluate(
+    (id) => (window as unknown as { pow: { debug: LooseDebug } }).pow.debug.hull(id),
+    id
+  )
+
+/** The share of the pixels round the middle of a look at `at`, world space, that are
+ * the piece's: drawn with it and without. */
+const share = (page: Page, id: number, at: Spot): Promise<number> =>
+  page.evaluate(
+    ({ id, at, same }) => {
+      const { debug } = (window as unknown as { pow: { debug: LooseDebug } }).pow
+      const eye = { x: at.x + 500, y: at.y + 600, z: at.z + 500 }
+      const { width, height } = debug.lensFrom(eye, at)
+      const spots: [number, number][] = []
+      for (let across = -4; across <= 4; across++) {
+        for (let down = -4; down <= 4; down++) {
+          spots.push([
+            Math.floor(width / 2 + (across * height) / 100),
+            Math.floor(height / 2 + (down * height) / 100)
+          ])
+        }
+      }
+      const whole = debug.pixelsFrom(eye, at, spots)
+      const without = debug.pixelsFrom(eye, at, spots, [id])
+      const other = whole.filter(
+        (pixel, i) => pixel.reduce((sum, channel, c) => sum + Math.abs(channel - without[i][c]), 0) > same
+      )
+      return other.length / whole.length
+    },
+    { id, at, same: SAME }
+  )
+
+test('a signpost knocked loose flies, lies down where it lands and wears out', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  const { objects } = await loadMapObjects(path.join(GAME_DIR, 'Maps', `${MAP}.POG`))
+  const sign = objects.find((one) => one.name === PIECE)
+  if (sign === undefined) throw new Error(`${MAP} places no ${PIECE}`)
+
+  await openBattle(page, MAP)
+  await warp(page, sign.x - 900, sign.z - 900, Math.PI / 4)
+  const stood = await drawn(page, sign.id)
+  if (stood === null) throw new Error(`the ${PIECE} is not drawn`)
+  expect(await share(page, sign.id, stood.centreWorld)).toBeGreaterThan(0.3)
+
+  await page.evaluate(
+    ([id]) => {
+      const { debug } = (window as unknown as { pow: { debug: LooseDebug } }).pow
+      debug.wakePiece(id, { x: 25, y: -70, z: 0 }, { x: 0, y: 0, z: 0.12 })
+    },
+    [sign.id] as const
+  )
+  // Drawn off the ground, Y-down, and turned about the axis it spins on.
+  await expect
+    .poll(async () => stood.centre.y - ((await drawn(page, sign.id))?.centre.y ?? stood.centre.y), {
+      timeout: 10_000,
+      intervals: [15],
+      message: 'the sign was never drawn in the air'
+    })
+    .toBeGreaterThan(150)
+  await page.screenshot({ path: test.info().outputPath('sign-in-the-air.png') })
+
+  // Down again: drawn near the ground, away from where it stood, no longer upright.
+  let last = stood
+  await expect
+    .poll(
+      async () => {
+        const now = (await drawn(page, sign.id)) ?? last
+        const moved = Math.hypot(
+          now.centre.x - last.centre.x,
+          now.centre.y - last.centre.y,
+          now.centre.z - last.centre.z
+        )
+        last = now
+        return moved
+      },
+      { timeout: 10_000, intervals: [100], message: 'the sign never came down' }
+    )
+    .toBeLessThan(8)
+  expect(await page.evaluate((id) => (window as unknown as { pow: { debug: LooseDebug } }).pow.debug.propDrawn(id), sign.id)).toBe(true)
+  expect(Math.hypot(last.centre.x - stood.centre.x, last.centre.z - stood.centre.z)).toBeGreaterThan(150)
+  // Its own up, off its two drawn axes: straight up at first.
+  const up = ({ along, across }: Drawn): number => Math.abs(across.z * along.x - across.x * along.z)
+  expect(up(stood)).toBeCloseTo(1, 2)
+  expect(up(last)).toBeLessThan(0.9)
+
+  // On the canvas: there where it lies, and not where it stood.
+  expect(await share(page, sign.id, last.centreWorld), 'the sign is not in the picture where it lies').toBeGreaterThan(0.2)
+  expect(await share(page, sign.id, stood.centreWorld), 'the sign is still in the picture where it stood').toBeLessThan(0.1)
+  await page.screenshot({ path: test.info().outputPath('sign-on-the-ground.png') })
+
+  // exe: 0x48EA59..0x48EA6D — past 100 frames awake, 4 s, its next contact breaks it.
+  await expect
+    .poll(
+      () => page.evaluate((id) => (window as unknown as { pow: { debug: LooseDebug } }).pow.debug.propDrawn(id), sign.id),
+      { timeout: 20_000, message: 'the sign never wore out' }
+    )
+    .toBe(false)
+  expect(app.errors()).toEqual([])
+})
