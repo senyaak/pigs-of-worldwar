@@ -22,6 +22,7 @@
 import { isArmySettings, newArmySettings } from './armySettings'
 import type { ArmySettings } from './armySettings'
 import { fillEnemies } from './enemies'
+import { LARD } from './nations'
 import { CAMPAIGN_LENGTH, fieldedAt, freeBonus, mapAt, showsDebrief } from './missions'
 import { seeded } from './random'
 import { regroup, SQUAD_SIZE, type Pig } from './roster'
@@ -51,15 +52,23 @@ import { freshRotations, isRotations } from './voiceRotations'
  * `+0x00`, which the exe's save holds because it writes the record whole
  * (`debrief/edit-squad.md` § What the save holds; lib/game/lossMark.ts). A
  * v5 file IS read.
+ *
+ * **7 added each pig's `face` and `origin`**, the slot's portrait `+0x3C` and
+ * the nation its name row comes from, `+0x03`'s, on the roster and on every
+ * finished mission's record: a Team Lard pig's differ from its identity and
+ * its team's nation (`frontend/mardy-pigs.md` § The pigs; lib/game/mardyPigs.ts).
+ * A v6 file IS read.
  */
-export const SAVE_VERSION = 6
+export const SAVE_VERSION = 7
 
 /** One fielded pig as a finished mission recorded it — enough to stand the
  * same squad up again for a replay and to draw its debrief row. */
 export interface FoughtPig {
-  name: string
-  identity: number
-  rank: number
+  name: Pig['name']
+  identity: Pig['identity']
+  face: Pig['face']
+  origin: Pig['origin']
+  rank: Pig['rank']
 }
 
 /**
@@ -79,7 +88,9 @@ export interface SaveGame {
   version: number
   /** The team's own name, as the player typed it. */
   name: string
-  /** Which of the six nations, 0..5 — the index `lib/game/teams.ts` counts by. */
+  /** Which nation, 0..5 as SELECT TEAM picked it — the index
+   * `lib/game/teams.ts` counts by — or 6, Team Lard, once the team was named
+   * MARDY PIGS (lib/game/mardyPigs.ts). */
   nation: number
   /**
    * How far down `CAMPAIGN` the team has got: the position of the mission to
@@ -338,7 +349,7 @@ export function finishMission(
    * position already held (`unionMedals`). */
   won: Medals = { completed: false, survived: false, specials: [] }
 ): SaveGame {
-  const { squad: next, drafts } = regroup(squad, save.drafts)
+  const { squad: next, drafts } = regroup(squad, save.drafts, save.nation)
   const enemies = save.enemies.slice()
   enemies[save.position] = enemy
   const medals = save.medals.slice()
@@ -349,7 +360,7 @@ export function finishMission(
   const fought = save.fought.slice()
   fought[save.position] = squad
     .slice(0, fieldedAt(save.position))
-    .map(({ name, identity, rank }) => ({ name, identity, rank }))
+    .map(({ name, identity, face, origin, rank }) => ({ name, identity, face, origin, rank }))
   return {
     ...save,
     position: Math.min(save.position + 1, CAMPAIGN_LENGTH),
@@ -391,7 +402,7 @@ export function parse(text: string): SavedArmy | null {
   upgrade(save)
   if (save.version !== SAVE_VERSION) return null
   if (typeof save.name !== 'string' || typeof save.savedAt !== 'string') return null
-  if (!isCount(save.nation) || save.nation > 5) return null
+  if (!isCount(save.nation) || save.nation > LARD) return null
   if (!isCount(save.position) || save.position > CAMPAIGN_LENGTH) return null
   if (!isCount(save.drafts) || !isCount(save.tokens)) return null
   if (typeof save.careerChosen !== 'boolean') return null
@@ -425,7 +436,7 @@ export function parse(text: string): SavedArmy | null {
   const recorded = Array.isArray(save.fought) ? save.fought : []
   save.fought = recorded.map((one) =>
     Array.isArray(one) && one.every(isFoughtPig)
-      ? one.map(({ name, identity, rank }) => ({ name, identity, rank }))
+      ? one.map(({ name, identity, face, origin, rank }) => ({ name, identity, face, origin, rank }))
       : []
   )
   /**
@@ -494,6 +505,26 @@ function upgrade(save: Partial<SavedArmy>): void {
     }
     save.version = 6
   }
+  if (save.version === 6) {
+    // v6 → v7: every pig gets its face and its origin, on the roster and on
+    // each finished mission's record. A v6 build had only the six nations,
+    // whose rows are `{k, k, k, nation}` (0x4D3040): the face is the
+    // identity and the origin the team's nation. Lists and pigs that are not
+    // ones are left for the checks to refuse.
+    const nation = save.nation
+    const stamp = (pigs: unknown): void => {
+      if (!Array.isArray(pigs)) return
+      for (const pig of pigs as unknown[]) {
+        if (typeof pig !== 'object' || pig === null) continue
+        const one = pig as Partial<Pig>
+        one.face = one.identity
+        one.origin = nation
+      }
+    }
+    stamp(save.squad)
+    if (Array.isArray(save.fought)) for (const record of save.fought as unknown[]) stamp(record)
+    save.version = 7
+  }
 }
 
 /** Whether a list off the disk holds a pig past GRUNT, class 0. A list or a
@@ -537,7 +568,13 @@ const tidyMedals = (medals: Medals): Medals => ({
 function isFoughtPig(value: unknown): value is FoughtPig {
   if (typeof value !== 'object' || value === null) return false
   const pig = value as Partial<FoughtPig>
-  return typeof pig.name === 'string' && isCount(pig.identity) && isCount(pig.rank)
+  return (
+    typeof pig.name === 'string' &&
+    isCount(pig.identity) &&
+    isCount(pig.face) &&
+    isCount(pig.origin) &&
+    isCount(pig.rank)
+  )
 }
 
 function isPig(value: unknown): value is Pig {
@@ -546,6 +583,8 @@ function isPig(value: unknown): value is Pig {
   return (
     typeof pig.name === 'string' &&
     isCount(pig.identity) &&
+    isCount(pig.face) &&
+    isCount(pig.origin) &&
     isCount(pig.rank) &&
     isCount(pig.missions) &&
     isCount(pig.score) &&

@@ -113,8 +113,8 @@ const OBJECTS = [mine(1, 1, { inside: true }), mine(2, 0, { parachute: true }), 
 const OWN = {
   name: 'MINE',
   pigs: [
-    { name: 'GUNNY', pigClass: 1, rotations: freshRotations() },
-    { name: 'DOC', pigClass: 13, rotations: freshRotations() }
+    { name: 'GUNNY', pigClass: 1, rotations: freshRotations(), identity: 0, origin: 0 },
+    { name: 'DOC', pigClass: 13, rotations: freshRotations(), identity: 1, origin: 0 }
   ]
 }
 

@@ -26,7 +26,8 @@ test('the completed missions are listed, name left and record right', async ({ a
       0,
       newSquad(
         ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY'],
-        [0, 1, 2, 3, 4, 5, 6, 7]
+        [0, 1, 2, 3, 4, 5, 6, 7],
+        0
       ),
       new Date().toISOString()
     ),
@@ -52,16 +53,16 @@ test('the completed missions are listed, name left and record right', async ({ a
     fought: [
       [],
       [
-        { name: 'JONES', identity: 0, rank: 0 },
-        { name: 'DEN', identity: 1, rank: 0 },
-        { name: 'BASIL', identity: 2, rank: 0 }
+        { name: 'JONES', identity: 0, face: 0, origin: 0, rank: 0 },
+        { name: 'DEN', identity: 1, face: 1, origin: 0, rank: 0 },
+        { name: 'BASIL', identity: 2, face: 2, origin: 0, rank: 0 }
       ],
       [
-        { name: 'JONES', identity: 0, rank: 0 },
-        { name: 'DEN', identity: 1, rank: 0 },
-        { name: 'BASIL', identity: 2, rank: 0 },
-        { name: 'GINGER', identity: 3, rank: 0 },
-        { name: 'MONTY', identity: 4, rank: 0 }
+        { name: 'JONES', identity: 0, face: 0, origin: 0, rank: 0 },
+        { name: 'DEN', identity: 1, face: 1, origin: 0, rank: 0 },
+        { name: 'BASIL', identity: 2, face: 2, origin: 0, rank: 0 },
+        { name: 'GINGER', identity: 3, face: 3, origin: 0, rank: 0 },
+        { name: 'MONTY', identity: 4, face: 4, origin: 0, rank: 0 }
       ]
     ]
   }

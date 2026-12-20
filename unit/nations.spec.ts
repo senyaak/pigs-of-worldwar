@@ -163,8 +163,8 @@ test('the SAVE\'s squad takes the field: side 0 wears its names and RANKS', { ta
   const own = {
     name: 'MY TEAM',
     pigs: [
-      { name: 'ALPHA', pigClass: 9, rotations: freshRotations() },
-      { name: 'BRAVO', pigClass: 0, rotations: freshRotations() }
+      { name: 'ALPHA', pigClass: 9, rotations: freshRotations(), identity: 0, origin: 0 },
+      { name: 'BRAVO', pigClass: 0, rotations: freshRotations(), identity: 1, origin: 0 }
     ]
   }
   const squads = mapSquads(road, teamList(), [0, 5], own)
