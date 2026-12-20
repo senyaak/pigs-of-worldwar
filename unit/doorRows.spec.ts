@@ -65,8 +65,9 @@ const run = (pig: Pig, fromPhase: number, cold = false, coin = 0): Heard[] => {
     anim.update(FRAME)
     rows.update()
     for (const fall of steps.crossed(pig)) {
-      // exe: anim/moment-sounds.md — event 3 is `Pig::Footstep(foot 0, 45)`, the loud arm
-      expect(fall).toEqual({ phase: 3300, foot: 0, soft: false })
+      // exe: anim/moment-sounds.md — event 3 is `Pig::Footstep(foot 0, 45)`, the loud arm,
+      // its fourth argument 0, sand under it (0x473789, anim/audio-events.md)
+      expect(fall).toEqual({ phase: 3300, foot: 0, soft: false, bare: false })
       out.push([frame, 'scuff'])
     }
   }
@@ -82,7 +83,7 @@ test('clip 7 carries events 16, 22, 43 and 68 before its scuff, at 300, 975, 180
     { phase: 1950, event: DoorEvent.Leap }
   ])
   expect(DOOR_FROM).toBe(1950)
-  expect(footfallsOf(INOUT_CLIP)).toEqual([{ phase: 3300, foot: 0, soft: false }])
+  expect(footfallsOf(INOUT_CLIP)).toEqual([{ phase: 3300, foot: 0, soft: false, bare: false }])
 })
 
 test('R1 going in: the snort at frame 4, the effort at 13, the coin flip at 24, the scuff at 44', { tag: '@nodata' }, () => {

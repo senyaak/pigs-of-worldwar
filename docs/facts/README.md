@@ -45,6 +45,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [buildings.md](buildings.md) — the two hospitals among the six buildings, a pillbox's magazine (45 and 46, three rounds each), a building broken by a blast: its pigs put out, then its own blast
 - [camera.md](camera.md) — the press view of 35..38 and 51..56, a flight's aim point, which may leave it out of the top of the frame
 - [class-records.md](class-records.md) — which record of the class table a pig is built from: its class with one player, its family 17..22 with more
+- [clip-sounds.md](clip-sounds.md) — a pig's clips make their own noises: groans, the brush-off, the sneeze, cowering, the cold and hot idles, the itch, a tired pig's sigh, the wall scramble's scrapes and bare steps, flight, death, the clap, the winners' whoop; never the canopy
 - [code-layout.md](code-layout.md) — the domains, fixed steps and one random stream, the brain's process, the snapshot, the bus
 - [computer-aim.md](computer-aim.md) — a gun aimed straight and taken only on the exe's clear line; no level to choose: the computer's one skill is its aim error, sized by rank tier, sides, range and map id
 - [computer-jetpack.md](computer-jetpack.md) — how a computer pig flies its jetpack: the walk to the take-off, the turn onto the spot and FIRE, the let-go, the canopy steered to the spot and the landing
@@ -69,7 +70,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [load-screen.md](load-screen.md) — the grunt that crosses the screen after every battle, before a one-player mission and back to the squad: its two branches, the nation, the overlay pig
 - [loose-scenery.md](loose-scenery.md) — a breakable knocked loose: how it falls, turns and lands, that only the boots come back to rest, what wears it out, its box and its model
 - [map-limit.md](map-limit.md) — who the line holds, a thrown pig's walk home, the turn waiting for it
-- [map-records.md](map-records.md) — player counts, true world coordinates, spawn slots, solidity
+- [map-records.md](map-records.md) — player counts, true world coordinates, spawn slots, the squad on its careers' markers, solidity
 - [menu-back-keys.md](menu-back-keys.md) — BACKSPACE goes back to where the player came from, ESC to the main menu or the question whether to quit
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names
 - [moment-sounds.md](moment-sounds.md) — a skill chosen clicks twice on the right, a weapon drawn sounds S_UNHOLS, a promotion point whoops, a break is silent but for the outhouse, a bouncing grenade clicks, a parachute is heard only at the ground; a crate's canopy, a missed swing and SKIP TURN have no sound

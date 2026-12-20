@@ -188,7 +188,7 @@ and death lines are written up where they are built,
   The random draw is the battle's own stream, taken only past the gate.
   Code: `src/lib/game/panting.ts`, the `panted` event, the cue `pant` in
   `src/renderer/src/audio/battle.ts`. Spec: `unit/panting.spec.ts`.
-- `[gap]` **Its twin, event 26, is not built**: the same gate and volume,
-  with the snout's emitter first and 47 `P_BREAT1` at a pitch of 95..110
-  (`anim/clip-event-sounds.md`, 0x473D4A), on clips 0, 18, 27 and 30 and
-  seven more.
+- `[exe]` **Its twin, event 26**: the same gate and volume, with the snout's
+  emitter first and 47 `P_BREAT1` at a pitch of 95..110
+  (`anim/clip-event-sounds.md`, 0x473D4A), on clips 0, 3, 16, 18, 27, 30, the
+  deaths and the cold idle: [clip-sounds.md](clip-sounds.md).

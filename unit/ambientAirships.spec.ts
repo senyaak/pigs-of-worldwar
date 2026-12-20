@@ -340,6 +340,41 @@ test('#668 R1: out of NORMAL MODE until a carrier’s passenger is out', { tag: 
   expect(passes).toBe(1)
 })
 
+test('#669 R1: none is sent while the skill menu is up, and the gate is back the step it shuts', { tag: '@nodata' }, () => {
+  const one = inPlay()
+  one.step(5)
+  expect(one.asked()).toHaveLength(5)
+  // exe: objects/airship.md § Who builds it — the skill menu is mode 10
+  // (opened at 0x492A7B, turns/kept-turn.md), and its arm 0x491700..0x491837
+  // has no gate: only mode 6's 0x491699 sends one. The renderer tells the
+  // battle the menu is up (lib/game/battle.ts, `setSkillMenu`).
+  one.engine.battle.setSkillMenu(true)
+  one.step(1200)
+  // Sixteen steps are the average wait in NORMAL MODE (0x4916AD); not one
+  // pass in twelve hundred, and so no airship.
+  expect(one.asked()).toEqual([])
+  expect(one.engine.ambient.flight()).toBeNull()
+  // UNCHANGED: shut, it is mode 6 again, and the gate is put to every step of it.
+  one.engine.battle.setSkillMenu(false)
+  one.step(5)
+  expect(one.asked()).toHaveLength(5)
+  one.until(() => one.engine.ambient.flight() !== null, 'the ambient airship after the menu')
+})
+
+test('#669: one already in the air flies on while the skill menu is up', { tag: '@nodata' }, () => {
+  const one = inPlay()
+  one.until(() => one.engine.ambient.flight() !== null, 'the ambient airship')
+  one.engine.battle.setSkillMenu(true)
+  one.asked()
+  const before = flightOf(one)
+  one.step(60)
+  // exe: 0x49ABA1 → 0x49C850 — the vehicle's own update, in the world's half of
+  // the step (0x47FBD4), whatever mode the battle is in.
+  const after = flightOf(one)
+  expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(20 * AMBIENT_SPEED)
+  expect(one.asked()).toEqual([])
+})
+
 test('#668 R1: a blow on the pig in hand ends NORMAL MODE at once, whatever is still in the air', { tag: '@nodata' }, () => {
   const one = inPlay()
   // Something in the air for the turn to wait on: a strike's airship inbound.
