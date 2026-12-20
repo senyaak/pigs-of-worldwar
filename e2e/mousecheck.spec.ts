@@ -6,11 +6,11 @@
 // pow.* state probes because they lived in geometry and in tick order:
 // - the squad's option plates are drawn with art TALLER than the rows'
 //   pitch, so START's hit box swallowed REPLAY MISSIONS whole and the
-//   pointer could never light row 9 (playerScreen.ts clamps the band);
+//   pointer could never light its row (playerScreen.ts clamps the band);
 // - a click chosen INSIDE `advance` was undone by the same tick's
 //   settled-screen latch — `phase = 'here'` ran right after `choose()` set
 //   'leaving', and the LOAD screen's click died without a trace
-//   (loadScreen/missionSelect/askTraining now latch from 'arriving' only);
+//   (slotScreen/missionSelect/askTraining now latch from 'arriving' only);
 // - and the whole click queue only matters if a parked pointer wakes a
 //   screen at all, which is the menu leg.
 //
@@ -24,7 +24,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 
 import { GAME_DIR, launchApp, TMP } from './launch'
-import { choose, FIRST_ARMY, nameTeam } from './menu'
+import { choose, FIRST_ARMY, nameTeam, saveArmy } from './menu'
 
 const ENV_DIR = path.join(TMP, 'mousecheck')
 
@@ -77,8 +77,7 @@ test('the mouse drives menu, squad options and the load slots', async () => {
       )
       .toBe(false)
 
-    // 3. REPLAY MISSIONS: hover ON ITS VISIBLE LETTERS (443..468 — the
-    // content sits a full pitch below the layout row) lights row 9, the
+    // 3. REPLAY MISSIONS: hover ON ITS VISIBLE LETTERS lights row 10, the
     // click opens the list — and the same point must NEVER read as START.
     const lit = (): Promise<number> =>
       page.evaluate(() =>
@@ -87,20 +86,22 @@ test('the mouse drives menu, squad options and the load slots', async () => {
     const missions = await point('player-screen', 528, 455)
     await page.mouse.move(missions.x - 3, missions.y)
     await page.mouse.move(missions.x, missions.y)
-    await expect.poll(lit).toBe(9)
-    // …and the middle of START's own word walks the light BACK — the band
-    // boundary no longer cuts through the letters.
-    const startWord = await point('player-screen', 528, 421)
+    await expect.poll(lit).toBe(10)
+    // …and the middle of START's own word walks the light BACK: its letters
+    // stand on 364..380 (ui/playerScreen.ts).
+    const startWord = await point('player-screen', 528, 372)
     await page.mouse.move(startWord.x, startWord.y)
     await expect.poll(lit).toBe(8)
     await page.mouse.move(missions.x, missions.y)
-    await expect.poll(lit).toBe(9)
+    await expect.poll(lit).toBe(10)
     await page.mouse.click(missions.x, missions.y)
     await expect(page.locator('#missions')).toBeVisible({ timeout: 10_000 })
     await page.keyboard.press('Escape')
     await expect(page.locator('#player')).toBeVisible({ timeout: 10_000 })
 
-    // 4. The LOAD screen: the click on the lit occupied slot loads it.
+    // 4. The LOAD screen: the click on the lit occupied slot loads it, the
+    // first one, saved there by keys.
+    await saveArmy(page, 0)
     for (let hop = 0; hop < 6; hop++) {
       if (await page.locator('#menu').isVisible()) break
       await page.keyboard.press('Escape')

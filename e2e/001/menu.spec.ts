@@ -115,7 +115,7 @@ test('ONE PLAYER is a screen of its own — NEW GAME, LOAD GAME, PROVING GROUND'
   await nudge(page, 'menuUp', 'onePlayer')
   expect(await selection(page, 'onePlayer')).toBe(1)
 
-  // LOAD GAME opens screen 10 — the slot list (ui/loadScreen.ts) — and its
+  // LOAD GAME opens screen 10 — the slot list (ui/slotScreen.ts) — and its
   // back key returns here.
   await tap(page, 'menuSelect')
   await expect(page.locator('#load')).toBeVisible()

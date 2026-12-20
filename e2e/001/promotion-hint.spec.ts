@@ -16,6 +16,7 @@ import { PHASE_ENV, TMP, launchApp } from '../launch'
 import { tap } from '../controller'
 import { openBattle } from '../load'
 import { choose, leaveSquad, selection } from '../menu'
+import { newArmySettings } from '../../src/lib/game/armySettings'
 import { newGame, serialise } from '../../src/lib/game/save'
 import type { SaveGame } from '../../src/lib/game/save'
 import { newSquad } from '../../src/lib/game/roster'
@@ -105,8 +106,8 @@ test('#91 #698 the squad hints at a promotion once, and the menus are quiet afte
   test.setTimeout(90_000)
   rmSync(SAVES, { recursive: true, force: true })
   mkdirSync(SAVES, { recursive: true })
-  writeFileSync(path.join(SAVES, 'savearmy0.json'), serialise(team('HINTED')))
-  writeFileSync(path.join(SAVES, 'savearmy1.json'), serialise(team('SECOND')))
+  writeFileSync(path.join(SAVES, 'savearmy0.json'), serialise(team('HINTED'), newArmySettings()))
+  writeFileSync(path.join(SAVES, 'savearmy1.json'), serialise(team('SECOND'), newArmySettings()))
   const launched = await launchApp({ envFile: PHASE_ENV, saveDir: SAVES })
   const { page } = launched
   try {

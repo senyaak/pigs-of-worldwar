@@ -110,6 +110,16 @@ and a mistake in it stops it. The remake handles every defect the same way
 
 ## Defects built as the exe has them
 
+- **A saved army's keys are lost once anything was rebound.** LOAD GAME makes
+  the loaded team's keys and pad buttons the ones in force only while the
+  rebound flag `[0x51AC54]` is clear (0x42C4E2); with it set the copy runs the
+  other way, the keys in force over the team's. CONTROLLER SETUP raises the
+  flag on a rebind and nothing in the exe ever clears it. So one key bound
+  since the program started, and every army loaded after it plays, and is
+  next saved, with the keys in force. Source: `frontend/control-bindings.md`;
+  #696. Built as the exe has it: `loadBindings` in
+  `lib/game/controlBindings.ts`, pinned by `unit/armySettings.spec.ts`. No
+  patch is written.
 - **The water stays green after a swamp map.** The grid's colour byte is
   written 0x1F only on a map with a tile of masked type 11 (dll 0x1000B3CB, its
   one writer) and nothing clears it, the DLL living until the program ends:
