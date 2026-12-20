@@ -24,6 +24,12 @@ strike airships' `drone` event (`unit/ambientAirships.spec.ts`,
   one machine and the training ground all get one; **a network game gets
   none** (below). `objects/airship.md` § Who builds it, 0x491699..0x4916D5.
   `sendsAmbient`.
+- `[exe]` **Not while the skill menu is up**, and the roll is not drawn
+  then: the menu is mode 10 (its opening writes it, 0x492A7B), whose arm
+  0x491700..0x491837 has no gate (`objects/airship.md` § Who builds it;
+  `turns/kept-turn.md` § Mode 10 and its speech). One already in the air flies
+  on under the menu. The battle is told the menu is up by the renderer
+  (`Battle.setSkillMenu`); `lib/game/battle/ambientGate.ts`.
 - `[exe]` **Not while the fire gauge charges**, and the roll is not drawn
   then (`[game+0x4E4]`, 0x491699).
 - `[exe]` **Never in a network game**, and the roll is not drawn there
@@ -174,5 +180,5 @@ The whole of 0x49C850..0x49CBD7, every frame (`stepAmbient`).
 
 ## Not built yet
 
-- `[gap]` None sent while the skill menu is up, the hits that down it and
-  its wreck with its crate: [../todo/ambient-airship.md](../todo/ambient-airship.md).
+- `[gap]` The hits that down it and its wreck with its crate:
+  [../todo/ambient-airship.md](../todo/ambient-airship.md).
