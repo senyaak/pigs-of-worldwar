@@ -7,7 +7,8 @@ something WAKES it. From then on it is a moving body. The build is
 a blow does to a piece that stands is [scenery-damage.md](scenery-damage.md).
 
 - `[gap]` **Nothing in a battle wakes one yet.** What does, and the pieces it
-  wakes beside it, is #590; what a tenth body awake does, #1229. A spec wakes
+  wakes beside it, and what a tenth body awake does, is #590; the count of
+  bodies awake is [awake-bodies.md](awake-bodies.md). A spec wakes
   one itself, `pow.debug.wakePiece` in the app.
 - `[exe]` **The wake** puts the body on the awake list and takes the piece's
   heal-back from it (0x4A9720, 0x4A97EC; `objects/breakable-wake.md`). It

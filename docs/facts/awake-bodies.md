@@ -40,18 +40,22 @@ The count is read off those modules, one counter a kind
   0x466037) to its landing (0x46640E), or until it is taken out of the air and
   finished (0x466717) (`weapons/jetpack-shove-airborne.md` § 3,
   senyaak/pigs-disasm#541).
+- `[exe]` **A breakable piece knocked loose**, from its wake (0x4A97CE) until
+  it is gone: broken or worn out, it is deleted (0x4A8985) and its body's
+  destructor unlinks it. The rest rule never puts it to sleep, its first awake
+  update clearing its rest bit (0x48E77E), so one lying still where it fell is
+  still counted (`objects/woken-life.md`; [loose-scenery.md](loose-scenery.md)).
 
-Not counted, because the exe never wakes them: an effect (the wake refuses
-type 0x135E, 0x4A97A6), a vehicle at rest or driving, a building, a breakable
-never knocked loose, the boots (`turns/aftermath.md` § After a death).
+Not counted, because they are not on the list: an effect, which the wake
+refuses (type 0x135E, 0x4A97A6); a vehicle at rest or driving, and a building
+(`objects/hull-wake.md` § The ways onto the awake list); a breakable never
+knocked loose (`objects/breakable-wake.md`).
 
 ## Not counted yet
 
-- `[gap]` **A breakable piece knocked loose** joins the list at its wake
-  (0x4A97CE) and, but for the boots, never leaves it: its first awake update
-  clears its rest bit (0x48E77E) (`objects/woken-life.md`). Its body is #1228,
-  not on master yet; it joins the count as one more counter in
-  `lib/game/battle/awake.ts` once it is.
+- `[gap]` **A dead pig's boots**, which the exe can wake and the ground puts
+  back to sleep (0x48EA42..0x48EA54, `objects/woken-life.md`), are not woken
+  in the remake: #1344.
 - `[gap]` **A corpse lying where a lost turn left it, which a blast wakes**,
   stays on the list: it does not fly, so no landing takes it off
   (`damage/dying-body.md` § The one awake corpse found). The remake keeps that

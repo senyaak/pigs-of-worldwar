@@ -33,8 +33,13 @@ import { createMines } from '../src/lib/game/mines'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
 import { SKILL } from '../src/lib/game/skills'
 import { STILL_STICK } from '../src/lib/game/stick'
+import { setDownGround } from '../src/lib/game/hullSetDown'
+import { cellsOf } from '../src/lib/game/mapCells'
+import { targetsOf } from '../src/lib/game/targets'
 import { createTumbles } from '../src/lib/game/tumble'
+import { createWokenPieces } from '../src/lib/game/wokenPieces'
 import { TILE_WATER } from '../src/lib/formats/pmg'
+import type { MapObject } from '../src/lib/formats/pog'
 import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 
@@ -50,8 +55,34 @@ const COMMANDO = 4
 /** Within this of the ground at 0, a lob's centre is down on it: more than
  * any lob's half-height. */
 const GROUNDED = 64
+/** Frames well past the rest rule's twelve quiet ones (0x4154C4) and short of
+ * a loose piece's 100 frames awake (0x48EA59). */
+const QUIET_PAST = 50
 /** Long enough for anything here to come down or run out: a minute. */
 const MINUTE = 25 * 60
+
+/** A breakable record of `name` resting on flat ground at 0 at (x, z), with
+ * `health` points of its own (field 12, `objects/name-table.md`). */
+const piece = (id: number, name: string, x: number, z: number, health: number): MapObject => {
+  const fields = new Int16Array(31)
+  fields[12] = health
+  return {
+    id,
+    name,
+    type: 0,
+    x,
+    y: 64,
+    z,
+    yaw: Math.PI / 2,
+    pitch: 0,
+    roll: 0,
+    shape: 0,
+    box: { x: 128, y: 128, z: 128 },
+    flags: 0,
+    contents: null,
+    fields
+  }
+}
 
 /** Pigs of one side standing at these points, heading 0. */
 const field = (...at: { x: number; z: number }[]): { game: Game; pigs: Pig[] } => {
@@ -67,7 +98,13 @@ const field = (...at: { x: number; z: number }[]): { game: Game; pigs: Pig[] } =
  * when `wet` — with the pigs of `game` on it. `hulls` are the hull flights a
  * spec hands in. Answers the parts, and the events they said.
  */
-const world = (game: Game, pigs: Pig[], wet = false, hulls: { flight: HullFlight | null }[] = []) => {
+const world = (
+  game: Game,
+  pigs: Pig[],
+  wet = false,
+  hulls: { flight: HullFlight | null }[] = [],
+  pieces: MapObject[] = []
+) => {
   const events: BattleEvent[] = []
   const emit = (event: BattleEvent): void => {
     events.push(event)
@@ -93,7 +130,23 @@ const world = (game: Game, pigs: Pig[], wet = false, hulls: { flight: HullFlight
     guided: createGuided(missileWorld, emit),
     homing: createHoming(missileWorld, emit),
     indoors: { all: () => hulls as unknown as Building[] },
-    airDrops: createAirDrops({ groundOf: () => 0, at: () => ({ x: 0, y: 0, z: 0 }) }, emit)
+    airDrops: createAirDrops({ groundOf: () => 0, at: () => ({ x: 0, y: 0, z: 0 }) }, emit),
+    woken: createWokenPieces(
+      {
+        targets: targetsOf(pieces),
+        objects: pieces,
+        obstacles: new ObstacleField(pieces),
+        ground: {
+          height: setDownGround(cellsOf(query)),
+          normal: (x: number, z: number) => query.normal(x, z),
+          tileType: (x: number, z: number) => query.tileType(x, z)
+        },
+        crates: () => [],
+        vehicles: () => new Set(),
+        buildings: () => new Set()
+      },
+      emit
+    )
   }
   return { parts: parts as unknown as AwakeParts & BattleCore, events }
 }
@@ -352,10 +405,39 @@ test('R1: a crate under its canopy is on the list until it lands, or is taken', 
   expect(awakeCount(parts)).toBe(0)
 })
 
+test('R1: a piece knocked loose is on the list, lying still or not, until it breaks', { tag: '@nodata' }, () => {
+  const { game, pigs } = field({ x: 0, z: 0 })
+  // A wall of a building set, which has the heal-back and so lives past its
+  // first update (`objects/breakable-wake.md` § The heal-back); and the dummy of
+  // one point, which the first contact breaks (0x48DB23).
+  const { parts } = world(game, pigs, false, [], [piece(1, 'STW04PPP', 2000, 0, 60), piece(2, 'DUMMY', -2000, 0, 1)])
+  // exe: objects/breakable-wake.md — a breakable is born asleep, never on the
+  // list until the wake.
+  expect(awakeCount(parts)).toBe(0)
+  // exe: objects/breakable-wake.md § The wake, 0x4A97CE — the wake links it.
+  expect(parts.woken.wake(1)).not.toBeNull()
+  expect(awakeCount(parts)).toBe(1)
+  // exe: objects/woken-life.md, 0x48E77E and 0x415477 — the rest rule never puts
+  // it to sleep: lying where it fell for longer than the rest rule's 12 quiet
+  // frames, it is still on the list.
+  let frames = 0
+  const lying = countWhile(parts, () => frames++ < QUIET_PAST, () => parts.woken.update(FRAME_SECONDS))
+  expect(lying.length).toBe(QUIET_PAST)
+  expect(lying.every((count) => count === 1)).toBe(true)
+  expect(parts.woken.wake(2)).not.toBeNull()
+  expect(awakeCount(parts)).toBe(2)
+  for (let frame = 0; frame < 3; frame++) parts.woken.update(FRAME_SECONDS)
+  // exe: objects/woken-life.md § What ends it, 0x4A8985 — broken at its first
+  // contact, it is deleted, and its body's destructor unlinks it (0x410BA5).
+  expect(parts.woken.drawn().map((one) => one.id)).toEqual([1])
+  expect(awakeCount(parts)).toBe(1)
+})
+
 test('R1: bodies of every kind at once add up, one each', { tag: '@nodata' }, () => {
   const { game, pigs } = field({ x: 0, z: 0 }, { x: 2000, z: 0 }, { x: -2000, z: 0 })
   const hull = { flight: startHullFlight({ x: 4000, y: -96, z: 0, turn: 0 }) }
-  const { parts } = world(game, pigs, false, [hull])
+  const { parts } = world(game, pigs, false, [hull], [piece(1, 'STW04PPP', 0, 4000, 60)])
+  parts.woken.wake(1)
   parts.tumbles.fling(pigs[1], { vx: 0, vy: -fromExeSpeed(64), vz: 0 })
   parts.dropIn.arrive(pigs[2])
   pigs[0].holding = SKILL.RIFLE
@@ -363,7 +445,7 @@ test('R1: bodies of every kind at once add up, one each', { tag: '@nodata' }, ()
   pigs[0].holding = SKILL.GRENADE
   parts.grenades.throwOne(pigs[0], AIM_45, GAUGE_FULL)
   parts.airDrops.send(7, 0, 3072)
-  // exe: 0x410BD0 — one up for each link, whatever the body: a pig, a round, a
-  // grenade, a hull and a crate.
-  expect(awakeCount(parts)).toBe(6)
+  // exe: 0x410BD0 — one up for each link, whatever the body: two pigs, a round,
+  // a grenade, a hull, a crate and a piece of scenery.
+  expect(awakeCount(parts)).toBe(7)
 })

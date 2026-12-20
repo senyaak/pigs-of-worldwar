@@ -30,6 +30,7 @@ export type AwakeParts = Pick<
   | 'homing'
   | 'indoors'
   | 'airDrops'
+  | 'woken'
 >
 
 /**
@@ -94,12 +95,22 @@ const hullsInTheAir = ({ indoors }: AwakeParts): number => indoors.all().filter(
  */
 const cratesUnderCanopy = ({ airDrops }: AwakeParts): number => airDrops.falling()
 
+/**
+ * **A breakable piece knocked loose**, from its wake (0x4A97CE) until it is gone:
+ * broken or worn out, it is deleted (0x4A8985) and its body's destructor unlinks
+ * it (0x410BA5). The rest rule never puts it to sleep, its first awake update
+ * clearing its bit 0x20 (0x48E77E) (`objects/woken-life.md`;
+ * lib/game/wokenPieces.ts).
+ */
+const piecesKnockedLoose = ({ woken }: AwakeParts): number => woken.awake()
+
 /** Every kind of body the remake has on the list. */
 const KINDS: readonly ((parts: AwakeParts) => number)[] = [
   pigsInTheAir,
   projectilesInFlight,
   hullsInTheAir,
-  cratesUnderCanopy
+  cratesUnderCanopy,
+  piecesKnockedLoose
 ]
 
 /** How many bodies are on the physics' awake list now: `[0x4DE944]`. */
