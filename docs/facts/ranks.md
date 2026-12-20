@@ -38,7 +38,7 @@
   {4, 1, 8, 5, 11, 0} (0x42B7C6, `frontend/multi-player-setup.md`), whose
   results are the skirmish table, not this page (0x4845E0 runs only when
   `[0x5206F0]` is 1, `debrief/notes.md`). A saved army carries back what
-  these wrote. The only class-16 pig is FINAL's enemy ACE
+  these wrote. The only class-16 pigs are FINAL's five enemy ACEs
   ([weapons/reachable.md](weapons/reachable.md)), never on the player's
   debrief. Over 0..15 the page's table gives what 0x4D29C0 gives, so
   `ui/debrief.ts` draws off `careerOf`/`stepOf` (a GRUNT bare) and matches the

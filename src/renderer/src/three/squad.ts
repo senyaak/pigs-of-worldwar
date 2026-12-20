@@ -132,9 +132,6 @@ export interface SquadAssets {
    * fielded. The first is the fallback for a class nothing loaded art for. */
   soldiers: SoldierArt[]
   skeleton: Bone[]
-  /** Which nation each side wears, by side index — what picks between two
-   * `SoldierArt`s that share a base. */
-  nations: readonly number[]
   /**
    * The nation HATS, by nation — `Chars/FHATS.MAD`, one triple each.
    *
@@ -177,8 +174,7 @@ function wearHat(
  */
 export function fieldSquad(
   assets: SquadAssets,
-  /** Every pig, side by side — the outer array's index is the side, which is
-   * what says which nation's skins its pigs wear. */
+  /** Every pig, side by side — the outer array's index is the side. */
   squads: Pig[][],
   query: TerrainQuery,
   root: THREE.Object3D
@@ -193,17 +189,13 @@ export function fieldSquad(
   }
 
   const pigs = squads.flat()
-  const nationOf = new Map<number, number>()
   const sideOf = new Map<number, number>()
   squads.forEach((side, index) => {
-    for (const pig of side) {
-      nationOf.set(pig.id, assets.nations[index] ?? index)
-      sideOf.set(pig.id, index)
-    }
+    for (const pig of side) sideOf.set(pig.id, index)
   })
 
   const members = pigs.map((pig) => {
-    const nation = nationOf.get(pig.id) ?? 0
+    const { nation } = pig
     const art = artFor(pig.pigClass, nation)
     const mesh = buildPig(art.model, art.textures, assets.skeleton)
     const hat = wearHat(mesh, assets.hats.get(nation) ?? null, pig.pigClass)
@@ -232,7 +224,7 @@ export function fieldSquad(
       mesh,
       node,
       art: art.base,
-      nation,
+      nation: art.nation,
       hat,
       side: sideOf.get(pig.id) ?? 0,
       pose(turns, root) {

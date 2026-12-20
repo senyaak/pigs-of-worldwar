@@ -195,8 +195,10 @@ ORDERLY, MEDIC or SURGEON lists a heal.
 by the think for every building but the pig's own (`lib/game/plan.ts`, the map's
 buildings in `mounts`).
 
-- `[exe]` **Never a full building, one another side holds, or one the target
-  stands on** (0x443013, 0x44302E, 0x443044). The roof test 0x44A310 is the
+- `[exe]` **Never a full building, one another uniform holds, or one the target
+  stands on** (0x443013, 0x44302E, 0x443044). Who holds it is asked by the skin
+  of the pig in it longest (0x43F8F0), not by its side: an ACE of FINAL's never
+  makes for the PILLBOX its own side's IZZY sits in. The roof test 0x44A310 is the
   target no lower than the building's place and within its shape's radius,
   squared + 100, on the flat (`ai/inside.md`; `lib/game/roofTest.ts`).
 - `[exe]` **10 × (the building's points − the pig's health + its ceiling)**,

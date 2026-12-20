@@ -43,7 +43,13 @@ const NONE_AWAY = (): boolean => false
 const pig = (name: string, pigClass: number, x = 0, z = 0, health = 50): Pig =>
   ({ id: name.length, name, index: 0, health, carrying: [], holding: null, position: { x, y: 0, z }, heading: 0, pigClass, record: pigClass, drop: null }) as unknown as Pig
 
-const team = (name: string, pigs: Pig[], activePig = 0, nation = 0): Player => ({ name, nation, pigs, activePig })
+/** A side whose pigs all wear its own nation. */
+const team = (name: string, pigs: Pig[], activePig = 0, nation = 0): Player => ({
+  name,
+  nation,
+  pigs: pigs.map((one) => Object.assign(one, { nation })),
+  activePig
+})
 
 const object = (name: string, id: number, x = 0, z = 0): MapObject =>
   ({ name, id, type: 0, x, y: 0, z, yaw: 0, pitch: 0, roll: 0 }) as unknown as MapObject
@@ -84,7 +90,7 @@ test('the acting pig flashes white, once every two seconds, and nobody else does
   expect(lit[1].colour).toEqual(BLIP_COLOURS[0])
 })
 
-test("a blip takes its side's NATION colour, through the skin", { tag: '@nodata' }, () => {
+test("a blip takes its pig's NATION colour, through the skin", { tag: '@nodata' }, () => {
   // Nation 1 is French and skin 2 is blue; nation 2 is American and skin 1 is
   // cyan — so the pair proves the remap rather than the ordering
   // (lib/game/nations.ts, `Team::SkinOf` 0x4508E0).

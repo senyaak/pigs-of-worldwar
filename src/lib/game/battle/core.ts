@@ -270,7 +270,8 @@ export function createCore(parts: BattleParts): BattleCore {
             kind: 'bark',
             pig: game.currentPig.id,
             player: game.players.indexOf(game.currentPlayer),
-            voice: game.currentPig.voice
+            voice: game.currentPig.voice,
+            origin: game.currentPig.origin
           }),
         emit
       ),
