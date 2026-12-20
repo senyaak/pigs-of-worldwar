@@ -34,7 +34,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 
 ## New, from play — 2026-11-02
 
-- [ambient-airship.md](todo/ambient-airship.md) — the airship over the map that can be shot down; sent, flown, drawn and heard; the skill menu, the hits and the wreck are open
+- [ambient-airship.md](todo/ambient-airship.md) — the airship over the map that can be shot down; sent, flown, drawn and heard; the hits and the wreck are open
 
 ## Build — read in the exe, not built
 

@@ -39,8 +39,10 @@ import { freshTargetingMemory, targetingStep } from './targetingArm'
  *   the shot's record (0x448C72..0x448CA0);
  * - `rethink`: the step back found the pig's own tile water, a wall or a
  *   mine, and re-thinks with the blows (0x44A9F5..0x44AACC);
- * - `reaim`: out past 300 after stepping back, the aimed flag cleared, so the
- *   arm aims again from there (0x448E18..0x448E39).
+ * - `reaim`: out past 300 after stepping back (0x448E18..0x448E39), or the
+ *   first frame out of the water after the swim to the shore
+ *   (0x448AE4..0x448AFF): the aimed flag cleared, so the arm aims again from
+ *   there.
  */
 export type FireEnd = 'getOut' | 'rethink' | 'reaim'
 
@@ -86,6 +88,10 @@ export interface Rig {
   /** `Pig::MayAct` on the acting pig (lib/game/mayAct.ts): whether a press
    * would be taken now — the weapon drawn, the pig out of the water. */
   mayAct(): boolean
+  /** Whether the acting pig wears a swimming clip, 5, 6 or 0x4A — 0x470160,
+   * what the fire tests first (`ai/fire.md` § 1; lib/game/locomotion.ts,
+   * `swimClip`). */
+  swimming(): boolean
   /** The power gauge, 0..1 while one is filling, null otherwise. */
   gauge(): number | null
   /** Tank controls: walk -1|0|1, turn -1|0|1 — `Battle.setIntent`. */
@@ -110,8 +116,9 @@ export interface Rig {
   /** The computer's door request, 60 or 61 (lib/game/battle/doors.ts,
    * `askDoor`). */
   door(skill: DoorSkill): void
-  /** `Pig::MakeForShore` on the acting pig, the computer's arm's own call
-   * (0x446300; lib/game/walkHome.ts, `makeForShore`). */
+  /** `Pig::MakeForShore` on the acting pig, the computer's own call: the
+   * charge arm's (0x446300) and the fire's (0x448ACC; lib/game/walkHome.ts,
+   * `makeForShore`). */
   shore(): void
   /** Whether the acting pig's door scan names this mount — the door the HUD
    * offers a player standing there (lib/game/indoors.ts, `doorScan`). */
@@ -258,10 +265,12 @@ export function createActuator(rig: Rig): Actuator {
   /** The step back's keys, or a `keys` order's, are down for this order. */
   let backing = false
   /** The fire's own fields (lib/game/fireStep.ts), its exe frames counted,
-   * and the turn key held and its accumulator. The still count and the yaw
-   * it compares outlive the order: only a think's reset clears them
-   * (0x44446B, 0x444475), as it clears the stamp, so they go with `wait`. */
-  const fire: FireMemory = { stamp: null, held: false, lastYaw: null, still: 0, backing: false }
+   * and the turn key held and its accumulator. The stamp, the still count and
+   * the yaw it compares, and the shore's latch outlive the order: only a
+   * think's reset clears them (0x4443FD, 0x44446B, 0x444475, 0x4446E7), so
+   * they go with `wait`. Before the first fire with `wait` the hands have no
+   * stamp of their own and take the order's word that the second is spent. */
+  const fire: FireMemory = { stamp: -Infinity, held: false, lastYaw: null, still: 0, backing: false, ashore: false }
   let fireFrames = 0
   /** The targeting arm's own fields and its exe frames counted
    * (lib/game/targetingArm.ts). They outlive the order: only a think's reset
@@ -567,11 +576,16 @@ export function createActuator(rig: Rig): Actuator {
             frame: fireFrames,
             pigYaw: me.heading,
             near: target !== null && exeDistance(me, target) < ROOM,
-            mayAct: rig.mayAct()
+            mayAct: rig.mayAct(),
+            swimming: rig.swimming()
           },
           fire
         )
         fireFrames++
+        // The swim to the shore: the pig's own walk, state 2, which no key
+        // drives (lib/game/walkHome.ts); the frame's word is 0, so the keys
+        // below are all let go.
+        if (word.kind === 'shore') rig.shore()
         // The fire's answers for the arm end the order, the controls stilled.
         const end = (how: FireEnd): void => {
           rig.intent(0, 0)
@@ -654,7 +668,6 @@ export function createActuator(rig: Rig): Actuator {
     frame = 0
     walked = 0
     backing = false
-    fire.stamp = null
     fire.held = false
     fire.backing = false
     fireFrames = 0
@@ -668,11 +681,18 @@ export function createActuator(rig: Rig): Actuator {
     take(next) {
       order = next
       clear()
-      // A think's reset since the last fire: the still count and its yaw go
-      // with the stamp (0x44446B, 0x444475).
-      if (next.kind === 'shoot' && next.wait) {
-        fire.lastYaw = null
-        fire.still = 0
+      // A think's reset since the last fire: the stamp, the still count and
+      // its yaw, and the shore's latch go (0x4443FD, 0x44446B, 0x444475,
+      // 0x4446E7). Without one, a stamp an earlier fire of the decision set
+      // is long past; a fire that never reached the wait — a swim, a mount
+      // that did not turn — set none, and the next one stamps and waits.
+      if (next.kind === 'shoot') {
+        if (next.wait) {
+          fire.stamp = null
+          fire.lastYaw = null
+          fire.still = 0
+          fire.ashore = false
+        } else if (fire.stamp !== null) fire.stamp = -Infinity
       }
       // The same reset clears the targeting arm's two (0x4443F0, 0x4443FD).
       if (next.kind === 'target' && next.fresh) targeting = freshTargetingMemory()
@@ -680,9 +700,6 @@ export function createActuator(rig: Rig): Actuator {
       // the step back's, is let go here (the next order's own step, the same
       // engine step, sets them again when it walks).
       rig.intent(0, 0)
-      // A shoot order whose decision has had its second's wait finds the
-      // stamp long past (`[ai+0x44C]` is cleared only by a think's reset).
-      if (next.kind === 'shoot' && !next.wait) fire.stamp = -Infinity
     },
     step,
     outcome: () => ended,

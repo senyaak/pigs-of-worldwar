@@ -19,6 +19,9 @@ import { DEFAULT_SEED, seeded } from './random'
 import type { Random } from './random'
 import { FIELDED } from './roster'
 import { battleSides } from './spawns'
+import { careerMarkers } from './careerMarkers'
+import { SHIPPED_PATCHES } from './patches'
+import type { Patches } from './patches'
 import type { OffField, SpawnPoint } from './spawns'
 import type { Team } from './teams'
 import { turnSecondsFor } from './turns'
@@ -172,8 +175,10 @@ const opening = (
  *
  * `own` is the campaign's squad off the SAVE, and it replaces side 0's names
  * AND classes — side 0 is the player's, because `battleSides` orders the side
- * carrying the map's player bit first. Without it every side is dressed from
- * `fetext`, which is what the console gets.
+ * carrying the map's player bit first. In a game of one it also decides which
+ * of the side's markers each of its pigs stands on: one of its career
+ * (lib/game/careerMarkers.ts). Without it every side is dressed from
+ * `fetext`, which is what the console gets, each pig on its own marker.
  *
  * `setUp` is a MULTI-PLAYER game's sides as their PLAYER screens left them
  * (lib/game/multiPlayerSetup.ts), computer sides included: each fields its
@@ -188,6 +193,9 @@ const opening = (
  *
  * `final` is the last mission's names, on that map alone: its computer side is
  * written over with them (lib/game/finalArmy.ts).
+ *
+ * `patches` says whether the career markers' ranks are walked the way the exe
+ * walks them or the way it was written to (lib/game/patches.ts, `careerRanks`).
  */
 export function mapSquads(
   objects: MapObject[],
@@ -197,19 +205,22 @@ export function mapSquads(
   players: number = PLAYERS,
   random: Random = seeded(DEFAULT_SEED),
   final: FinalNames | null = null,
-  setUp: readonly SetUpSide[] = []
+  setUp: readonly SetUpSide[] = [],
+  patches: Pick<Patches, 'careerRanks'> = SHIPPED_PATCHES
 ): Squad[] {
   const sides = battleSides(objects, SIDES_FIELDED)
-  /** The marker says where a pig stands; `pigClass` says what stands there. */
-  const standing = (at: SpawnPoint, pigClass: SpawnPoint['pigClass']): PigSpawn => ({
-    x: at.x,
-    z: at.z,
+  /** The marker says where a pig stands; `pigClass` says what stands there.
+   * `on` is the marker it stands on when the one-player pass moved it there:
+   * its position and its two bits, and nothing else (`careerMarkers` below). */
+  const standing = (at: SpawnPoint, pigClass: SpawnPoint['pigClass'], on: SpawnPoint = at): PigSpawn => ({
+    x: on.x,
+    z: on.z,
     heading: at.heading,
     pigClass,
     listed: at.listed,
     fallback: at.fallback,
     record: at.record,
-    ...opening(at, players)
+    ...opening(on, players)
   })
   return sides.map((side, index) => {
     const mine = setUp[index]
@@ -236,7 +247,19 @@ export function mapSquads(
       // whichever is shorter — one on the training ground, three at ESTU,
       // five from then on (lib/game/missions.ts, `fieldedAt`).
       const pigs = side.slice(0, own.pigs.length)
-      const names = own.pigs.slice(0, pigs.length).map((pig) => pig.name)
+      const roster = own.pigs.slice(0, pigs.length)
+      const names = roster.map((pig) => pig.name)
+      // …and in a game of one, the loader's pass moves each pig onto a marker
+      // of its career (lib/game/careerMarkers.ts, 0x4A64E5..0x4A6802). It
+      // writes the pig that marker's position, its inside bit and its
+      // parachute bit (0x4A6704..0x4A6802), and nothing else: the facing, the
+      // record and its fallback spot stay those of the marker the pig was
+      // built on, in file order (0x4A5E2F..0x4A6224). With more players the
+      // pass is not run (0x4A633A).
+      const onto =
+        players === 1
+          ? careerMarkers(pigs.map((at) => at.pigClass), roster.map((pig) => pig.pigClass), patches)
+          : pigs.map((_, slot) => slot)
       return {
         name: own.name,
         nation,
@@ -246,8 +269,9 @@ export function mapSquads(
         pigVoices: voicesFor(names, teams[nation] ?? teams[index]),
         pigOrigins: names.map(() => nation),
         pigNations: names.map(() => nation),
-        // The CLASS is the pig's own rank, not the marker's.
-        spawns: pigs.map((at, slot) => standing(at, own.pigs[slot].pigClass))
+        // The CLASS is the pig's own rank, not the marker's; where it stands
+        // is the marker the pass moved it onto.
+        spawns: pigs.map((at, slot) => standing(at, roster[slot].pigClass, pigs[onto[slot]]))
       }
     }
     const team = teams[nation] ?? teams[index] ?? teams[0]
@@ -285,10 +309,11 @@ export function fieldMap(
   players: number,
   random?: Random,
   final: FinalNames | null = null,
-  setUp: readonly SetUpSide[] = []
+  setUp: readonly SetUpSide[] = [],
+  patches: Pick<Patches, 'careerRanks'> = SHIPPED_PATCHES
 ): { objects: MapObject[]; squads: Squad[] } {
   const placed = fielded(objects, players)
-  return { objects: placed, squads: mapSquads(placed, teams, nations, own, players, random, final, setUp) }
+  return { objects: placed, squads: mapSquads(placed, teams, nations, own, players, random, final, setUp, patches) }
 }
 
 export interface MusterParts {

@@ -22,11 +22,13 @@ import { detonatorShot, factsFor } from './machineFacts'
  * HERE — the outcome and the refusal — because the seat only ever waits
  * with the hands idle, so neither can have changed, and one reading is
  * one story for the brain and the telemetry both.
+ *
+ * True when a decision was taken.
  */
-export const takeAnswer = (core: BattleCore, pig: Pig, step: number): void => {
+export const takeAnswer = (core: BattleCore, pig: Pig, step: number): boolean => {
   const { emit, actuator, brain, state } = core
   const decision = brain.answer()
-  if (decision === null) return
+  if (decision === null) return false
   const decided = decision.order
   const previous = actuator.outcome()
   const refusal = actuator.refusal()
@@ -58,6 +60,7 @@ export const takeAnswer = (core: BattleCore, pig: Pig, step: number): void => {
   // 904 decisions in a 185-second battle, measured before the reset.
   state.mullSeconds = 0
   actuator.step(step)
+  return true
 }
 
 /**
@@ -195,6 +198,12 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     (state.mullSeconds += delta) >=
     mullBefore(state.lastOrder, actuator.outcome(), detonatorShot(grenades, acting) !== null, jetGoing(core, acting))
   ) {
+    // An answer already in the post — a far brain's, landed since the last
+    // step — is TAKEN before anything is asked: an ask now would carry how
+    // the order before it ended, and its answer would be taken after the
+    // answer's own order had ended, a decision about a world one order old.
+    // The next ask waits for that order's end, as a near brain's does.
+    if (takeAnswer(core, acting, delta)) return
     const facts = factsFor(core, acting)
     brain.ask(facts)
     takeAnswer(core, acting, delta)

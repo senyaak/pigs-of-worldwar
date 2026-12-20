@@ -2870,6 +2870,21 @@ test('#574 R2: out past 300 after the step back the gun’s line is tested again
   expect(shut.explain?.()?.candidates.every((one) => one.kind === Kind.Blow)).toBe(true)
 })
 
+test('#574: a swimmer in the water aims its shot from there and hands it to the fire, which swims; out of it, it aims again', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § The walk, and the aim — kind 1's arm tests no clip
+  // before the aim (0x445B53..0x445CCD): from the water it aims and calls
+  // the fire, whose first step is the swim to the shore (ai/fire.md § 1,
+  // 0x448AB2..0x448AE1). The first frame out clears [ai+0x111]
+  // (0x448AE4..0x448AFF), and the arm aims again (0x445BE5): the gun's test
+  // flights fly once more from the shore.
+  const wet = { holding: SKILL.RIFLE, swims: true, swimming: true, swimClip: true, foes: [foe({ z: 3000 })] }
+  const brain = createGruntBrain()
+  expect(shot(afterWalk(brain, world(wet)))).toBe(SKILL.RIFLE)
+  const ashore = { holding: SKILL.RIFLE, swims: true, foes: [foe({ z: 3000 })], solids: [ON_THE_LINE] }
+  expect(brain.decide(world({ ...ashore, previous: 'reaim' }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('gun-no-line')
+})
+
 test('#574 R1: a gun that will not turn sends the pig out through the door, or holds it while its hand is full', { tag: '@nodata' }, () => {
   // exe: ai/fire.md § 2 — the get-out arm with the shot's record, 0x445130
   // from a building (0x448C72..0x448C8A): with nothing in hand it asks for

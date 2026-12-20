@@ -78,7 +78,9 @@ import { createBulletArt } from './shots'
 import { createMissileTrails } from './missileTrails'
 import { createRocketArt } from './rocketArt'
 import { createJetpackArt } from './jetpackArt'
+import { buildFog } from './fog'
 import { buildSky } from './sky'
+import { advanceSkyFade, createSkyFadeClock } from './skyFade'
 import { fieldSquad } from './squad'
 import type { SoldierArt } from './squad'
 import { buildTerrain } from './terrain'
@@ -128,8 +130,8 @@ export interface BattleAssets {
    * (three/faces.ts). Empty is fine: every pig keeps the pair its head bakes in. */
   faces: TimImage[]
   /** The dome the map stands under, already skinned with its own mood
-   * (lib/game/sky.ts). Null is fine: the battle falls back on the flat clear
-   * colour it had before there was a sky at all. */
+   * (lib/game/sky.ts). Null is fine: the battle shows the flat background
+   * behind it (three/fog.ts). */
   sky: Sky | null
   /** `Snow0..3` or `Rain0..3`, and which of the two — null on the forty-odd
    * maps whose mood draws no weather at all (lib/game/sky.ts). */
@@ -266,11 +268,13 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
 
   // The sky goes in FIRST so it is the scene's first child, though what
   // actually keeps it behind everything is its own render order (three/sky.ts).
-  // The mood's HAZE rides with it: same record, same failure — a map whose dome
-  // will not load gets neither, which is the one case where the two are tied.
-  const sky = assets.sky
-    ? buildSky({ root, scene: host.scene, sky: assets.sky, fog: skyFogFor(map) })
-    : null
+  const sky = assets.sky ? buildSky({ root, sky: assets.sky }) : null
+  // The mood's fog is a table, not an asset: it is set whether the dome
+  // loaded or not, as the exe's `afSetFog` is once every battle (three/fog.ts).
+  const fog = buildFog({ scene: host.scene, fog: skyFogFor(map) })
+  /** Where the targeting view's sky fade stands, and the time toward its next
+   * step (three/skyFade.ts). */
+  const skyFade = createSkyFadeClock()
   // …and what falls out of it. NOT under `root`: the weather is a SCREEN
   // effect and lives on the camera's own plane, so the game-space flip has
   // nothing to say about it (three/weather.ts).
@@ -640,10 +644,15 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // The eye in GAME space, wanted twice below: the sky is centred on it —
     // an infinite dome drawn at a size a depth buffer can hold (three/sky.ts) —
     // and the see-through test measures from it. AFTER `show`, which is what
-    // moved the camera this frame. The targeting view, mode 9, dims it and
-    // lifts the haze (three/skyFade.ts); the pause's flight changes nothing.
+    // moved the camera this frame.
     root.worldToLocal(state.eyeInGame.copy(host.camera.position))
-    sky?.follow(state.eyeInGame, state.now.target !== null, delta)
+    sky?.follow(state.eyeInGame)
+    // The targeting view, mode 9, steps the sky fade down and every other view
+    // back up; the pause's flight changes nothing (three/skyFade.ts). The level
+    // dims the dome and the background and lifts the haze.
+    const skyLevel = advanceSkyFade(skyFade, state.now.target !== null, delta)
+    sky?.fade(skyLevel)
+    fog.fade(skyLevel)
     // The weather rides the camera the same way, and takes its own drift off
     // how far the camera turned this frame — so it goes after `show` too.
     weather?.draw(delta)
@@ -686,6 +695,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       brain.close()
       host.scene.remove(root)
       sky?.dispose()
+      fog.dispose()
       weather?.dispose()
       terrain.dispose()
       props.dispose()
