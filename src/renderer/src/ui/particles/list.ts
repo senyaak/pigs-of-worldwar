@@ -132,6 +132,19 @@ export function spawnCoinTrail(x: number, y: number): void {
   spawnSparkle(coinSparkle(x, y, rand))
 }
 
+/** Whether the menus still puff and glint by themselves — the exe's
+ * `[0x51ABA0]`, clear (0x419630, whose two callers are the ambient arms'
+ * alone: 0x41935F and 0x419426). */
+let ambient = true
+
+/** The menus' ambient steam and glints, on or off. The promotion hint turns
+ * them off and nothing in the game turns them on again
+ * (lib/game/promotionHint.ts, 0x42CD36). What is already on the list lives
+ * its life out, and a screen's own clouds, sparks and coins are not ambient. */
+export function setAmbient(on: boolean): void {
+  ambient = on
+}
+
 /** One frontend tick of the whole list: every particle's own update, the
  * dead dropped, then the ambient spawner (0x419280, 0x419320). */
 export function tickParticles(tick: FrontendTick): void {
@@ -141,11 +154,11 @@ export function tickParticles(tick: FrontendTick): void {
   bursts = bursts.filter((burst) => !burst.dead)
   sparkles = tickSparkles(sparkles, born)
   born = []
-  // The ambient arms' own gate is 0x419630: the screen settled (and a flag
-  // of its own, `[0x51ABA0]`, not yet read — docs/facts/frontend-particles.md).
-  // The sparkles' arm runs first (0x419320), then the steam's (0x419414); a
-  // sparkle born here is on the list already, behind this tick's walk.
-  if (!tick.settled) return
+  // The ambient arms' own gate is 0x419630: the screen settled, and the
+  // promotion hint not yet given this launch. The sparkles' arm runs first
+  // (0x419320), then the steam's (0x419414); a sparkle born here is on the
+  // list already, behind this tick's walk.
+  if (!tick.settled || !ambient) return
   const glint = ambientSparkle(tick.kind, TEAMS_IN_PLAY, rand)
   if (glint) sparkles.push(sparkle(glint))
   if (tick.kind === FrontendKind.Machine) {
