@@ -20,17 +20,21 @@ import { createAmbientAirships } from '../src/lib/game/ambientAirships'
 import type { AmbientAirships, AmbientSky } from '../src/lib/game/ambientAirships'
 import { Cargo } from '../src/lib/game/airship'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { ambientGate } from '../src/lib/game/battle/ambientGate'
+import type { BattleCore } from '../src/lib/game/battle/core'
 import { NO_BODY } from '../src/lib/game/body'
 import type { ClipFrames } from '../src/lib/game/clipPose'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
+import type { BattleBus } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { give } from '../src/lib/game/inventory'
 import { SKILL } from '../src/lib/game/skills'
 import type { Bone } from '../src/lib/formats/hir'
 import { terrain, terrainBlocks } from './fixture'
+import { quietGate } from './quietGate'
 
 const CEILING = -300
 /** 35 MINE, laid with the turn kept: its record's `+0x1c` is 0
@@ -134,6 +138,7 @@ const flat = (): number => 0
 interface Scene {
   game: Game
   engine: Engine
+  bus: BattleBus
   pig: Pig
   /** Every time the gate was asked since the last look: the gauge it was told. */
   asked: () => boolean[]
@@ -157,9 +162,10 @@ const battle = ({ seed, networkGame }: { seed?: number; networkGame?: boolean } 
     ]
   })
   const [pig] = game.players[0].pigs
+  const bus = createBus()
   const engine = createEngine({
     world: { game, blocks: terrainBlocks(flat), terrainArt: [], objects: [], clips: STILL, skeleton: SKELETON, map: 'SPEC', parachutes: false },
-    bus: createBus(),
+    bus,
     onChanged: () => {},
     query: terrain(flat),
     ...(seed === undefined ? {} : { seed }),
@@ -183,6 +189,7 @@ const battle = ({ seed, networkGame }: { seed?: number; networkGame?: boolean } 
   return {
     game,
     engine,
+    bus,
     pig,
     asked: () => {
       const seen = gate
@@ -270,27 +277,65 @@ test('#668 R1: NORMAL MODE is the pig in hand: not under the card, nor once the 
   expect(one.asked()).toEqual([])
 })
 
-test('#668 R1: a skill that keeps the turn is out of NORMAL MODE while it is acted out, then back in', { tag: '@nodata' }, () => {
+for (const [skill, name] of [
+  [MINE, 'a mine going down'],
+  [SKILL.HEALING_HANDS, 'the healing hands']
+] as const) {
+  test(`#668 R1: a skill that keeps the turn is out of NORMAL MODE while it is acted out, then back in: ${name}`, { tag: '@nodata' }, () => {
+    const one = inPlay()
+    one.drawn(skill)
+    one.press()
+    one.release()
+    one.asked()
+    // exe: turns/press-flag.md — mode 11 until the pig's clip has run, the
+    // ten-frame fuse in front of it (0x46937B)…
+    let shut = 0
+    while (one.asked().length === 0) {
+      shut++
+      expect(shut, 'it is over within a minute').toBeLessThan(3600)
+      one.step()
+    }
+    expect(shut * STEP_SECONDS).toBeGreaterThan(10 * FRAME_SECONDS)
+    // …and 0x494570 → 0x494729 hands the same pig back to mode 6.
+    expect(one.game.currentPig).toBe(one.pig)
+    one.asked()
+    one.step(5)
+    expect(one.asked()).toHaveLength(5)
+  })
+}
+
+test('#668 R1: out of NORMAL MODE until a carrier’s passenger is out', { tag: '@nodata' }, () => {
+  // exe: turns/clock-hold.md § 62 EJECT PIG, 0x47CAFE..0x47CB09 — the
+  // passenger's climb is what lets mode 11 go. The battle stubbed quiet around
+  // the gate, a passenger gliding and then down.
+  let gliding = 1
+  let passes = 0
+  const core = {
+    ...quietGate(),
+    state: { spent: false },
+    attack: { firing: () => null, striking: () => false, charging: () => false },
+    ejects: { live: () => gliding },
+    ambient: { pass: () => passes++ }
+  } as unknown as BattleCore
+  ambientGate(core, STEP_SECONDS)
+  expect(passes).toBe(0)
+  gliding = 0
+  ambientGate(core, STEP_SECONDS)
+  expect(passes).toBe(1)
+})
+
+test('#668 R1: a blow on the pig in hand ends NORMAL MODE at once, whatever is still in the air', { tag: '@nodata' }, () => {
   const one = inPlay()
-  one.drawn(MINE)
-  one.asked()
-  one.press()
-  one.release()
-  expect(one.engine.battle.view().firing).not.toBeNull()
-  one.asked()
-  // exe: turns/press-flag.md — mode 11 until the laying clip has run…
-  let shut = 0
-  while (one.asked().length === 0) {
-    shut++
-    expect(shut, 'the mine is down within a minute').toBeLessThan(3600)
-    one.step()
-  }
-  expect(shut).toBeGreaterThan(1)
-  // …and 0x494570 → 0x494729 hands the same pig back to mode 6.
-  expect(one.game.currentPig).toBe(one.pig)
-  one.asked()
+  // Something in the air for the turn to wait on: a strike's airship inbound.
+  one.engine.airships.launch({ x: 0, y: 0, z: 0 }, 0, Cargo.Bombs)
   one.step(5)
   expect(one.asked()).toHaveLength(5)
+  // exe: 0x467D4F → `Game::EndTurn` 0x494430, which writes mode 13.
+  one.bus.emit({ kind: 'damaged', at: { x: 0, y: 0, z: 0 }, pig: one.pig.id, amount: 1, blow: true })
+  one.step(5)
+  expect(one.engine.airships.holding()).toBe(true)
+  expect(one.game.currentPig).toBe(one.pig)
+  expect(one.asked()).toEqual([])
 })
 
 test('#668 R1: the ambient airship holds nothing: the turn passes under it, and it flies on', { tag: '@nodata' }, () => {

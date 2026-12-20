@@ -4,11 +4,13 @@ The airship the battle sends over the map by itself, with no skill behind it
 and nothing aboard. The reading is `objects/airship.md` § "The ambient airship
 — 0x470630, sent by nobody" in the disasm repo; the strike airship the skills
 send is [weapons/air-strike.md](weapons/air-strike.md).
-`lib/game/ambientAirship.ts`; spec `unit/ambientAirship.spec.ts`.
+`lib/game/ambientAirship.ts` is the gate, the way in and the flight, a frame
+at a time (`unit/ambientAirship.spec.ts`); `lib/game/ambientAirships.ts` holds
+the one in the air, and `lib/game/battle/ambientGate.ts` says when the battle
+is in NORMAL MODE (`unit/ambientAirships.spec.ts`).
 
-What is built so far is the flight as a pure engine module: nothing sends one
-in a battle yet, nothing draws it and nothing can hit it
-([../todo/ambient-airship.md](../todo/ambient-airship.md)).
+The battle sends it and flies it. Nothing draws it, sounds it or can hit it
+yet ([../todo/ambient-airship.md](../todo/ambient-airship.md)).
 
 ## When one is sent
 
@@ -34,6 +36,40 @@ in a battle yet, nothing draws it and nothing can hit it
   a SPECIAL OPS's included: the counts of AIRSHIP1 and PP1 the vehicle's
   constructor and destructor keep (0x4916B6, 0x4916BF; 0x4998F8, 0x49A102).
   The roll is drawn before this test.
+
+## NORMAL MODE in the remake
+
+The exe's mode 6 is the stretch of a turn with a pig in hand and nothing of
+its own being played out; every battle step of it reaches the gate, after the
+press and the sergeant's clock line and before the walk keys (0x491560..0x4916DA,
+`turns/kept-turn.md` § Mode 6). `ambientGate` runs at that place of the
+battle's frame. What is not NORMAL MODE:
+
+- `[exe]` The level's opening, the card at the top of a turn, a lost turn, the
+  beat after a blow, the watch over the hurt and the end of a turn: modes 1 to
+  4 and 13 to 16 (`turns/notes.md`). The frame has returned before the gate.
+- `[exe]` **From the shot to the turn's end, or to the pig handed back.** A
+  skill used goes to mode 11 until its clip has run and then to 13 until
+  everything is still (0x494570); one that keeps the turn comes back to mode 6
+  from there (0x494729). So does the jetpack's whole ride
+  (`weapons/jetpack-let-go.md`), and a carrier's passenger on the way out
+  holds mode 11 (0x47CAFE).
+- `[exe]` A blow on the acting pig: `Game::EndTurn` writes mode 13 at once
+  (0x467D4F, 0x494430).
+
+The gauge filling and the targeting view of 34 and 57 to 59 ARE mode 6; the
+gate asks after the gauge itself (0x491699), and the view's input is handed
+over only after the gate (0x4916DA).
+
+## What it leaves alone
+
+- `[exe]` **Nothing waits for it and nothing else counts it.** It raises no
+  hold on the turn, takes no camera and carries nobody; the counts of airships
+  alive have one reader besides the constructor and destructor, and that is
+  the gate (`[0x537F78]` at 0x4916B7, `[0x537F7C]` at 0x4916C0). So a strike or
+  a SPECIAL OPS can be called under it, and it flies on from one turn into the
+  next. It is kept apart from the strike airships (`lib/game/airships.ts`) for
+  that reason.
 
 ## Where it comes in
 
@@ -85,10 +121,22 @@ The whole of 0x49C850..0x49CBD7, every frame (`stepAmbient`).
 
 - **The exe's `rand()` is handed in**, a whole number in
   0..0x7FFF (`exeRand`, off a `Random`), so the module draws in the exe's
-  order and a spec can script each draw.
+  order and a spec can script each draw. In a battle it is the battle's one
+  seeded stream (`lib/game/random.ts`), the gate's roll included: a battle
+  replays the same from its seed, and one more roll a NORMAL MODE frame stands
+  between any two others.
+- **One pass an exe frame.** The engine steps at a sixtieth; the gate and the
+  flight each run once per 40 ms of it ([time.md](time.md)), and the frame that
+  sends one flies it too, the exe's mode machine running before its world step
+  (0x47FB35, 0x47FBD4).
+- **Two single frames differ.** The exe's press that puts 57, 58, 59 away, or
+  any skill put away inside a vehicle or a building, leaves the arm before the
+  gate on that one frame (0x491592..0x4915C9), and the remake's does not; the
+  remake's door press leaves before the gate, and the exe's comes after it.
+  Either is one roll in sixteen taken or missed, once.
 
 ## Not built yet
 
-- `[gap]` Sending it in a battle, drawing it, its drone in the mixer, the hits
-  that down it and its wreck with its crate:
+- `[gap]` None sent while the skill menu is up, drawing it, its drone in the
+  mixer, the hits that down it and its wreck with its crate:
   [../todo/ambient-airship.md](../todo/ambient-airship.md).
