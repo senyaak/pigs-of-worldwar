@@ -2,8 +2,7 @@
 // domain fielded, and the handful of things the battle asks of them.
 //
 // Everything here is game-space (Y-down) and goes under the battle's own
-// converted root — this module never sees three's Y-up world except in
-// `plates`, which is a projection and says so.
+// converted root — this module never sees three's Y-up world.
 //
 // A soldier knows nothing about how it got here: the opening parachute drop
 // keeps its own state beside this list (`three/dropIn.ts`), so nothing about
@@ -13,7 +12,6 @@ import * as THREE from 'three'
 import type { Bone, Model, Texture } from '../api'
 import type { Pig } from '../../../lib/game/game'
 import { restingY } from '../../../lib/game/locomotion'
-import { isDead } from '../../../lib/game/health'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import { buildPig } from './pig'
 import type { Pig as PigMesh } from './pig'
@@ -21,9 +19,7 @@ import type { Quat } from '../../../lib/game/quaternion'
 import { classArt } from './soldiers'
 import { HEAD, unresolve } from './heldWeapon'
 import { buildModelGeometry, buildTextureMaterials } from './modelMesh'
-import { HAT_CLASSES, SKIN_COLOURS, skinOf } from '../../../lib/game/nations'
-import { HIDDEN_CLASSES } from '../../../lib/game/scanner'
-import type { PigPlate } from '../contracts/overlay'
+import { HAT_CLASSES, skinOf } from '../../../lib/game/nations'
 
 /**
  * One dressed soldier model: the geometry out of `Chars/british.mad` and the
@@ -99,21 +95,6 @@ export interface Squad {
   of(pig: number): Soldier | undefined
   /** Every pig but `except`, as bodies to walk into (lib/game/obstacles). */
   bodies(except: Soldier): { x: number; y: number; z: number }[]
-  /** Where each living pig's name hangs, in a view this big. `lift` is how far
-   * over the crown the name floats — the dashboard's own number, passed in
-   * rather than read, so this module owes `ui/` nothing. `acting` is the SIDE
-   * whose turn it is: an espionage pig of any other side goes unlabelled, the
-   * same test that takes its blip off the map (lib/game/scanner.ts).
-   * `status` is the gases' bits, asked of the engine — this module holds no
-   * status of its own, it only projects. */
-  plates(
-    camera: THREE.Camera,
-    width: number,
-    height: number,
-    lift: number,
-    acting: number,
-    status: (pig: Pig) => { poisoned: boolean; frozen: boolean }
-  ): PigPlate[]
   /**
    * This pig's body is GONE — its death has finished playing out
    * (lib/game/corpses.ts, `remains`) — so its model comes off the scene. What
@@ -288,48 +269,6 @@ export function fieldSquad(
       members
         .filter((soldier) => soldier !== except)
         .map((soldier) => ({ ...soldier.pig.position })),
-    plates(camera, width, height, lift, acting, status) {
-      const at = new THREE.Vector3()
-      const out: PigPlate[] = []
-      for (const soldier of members) {
-        if (isDead(soldier.pig)) continue
-        // A scout, a sniper or a spy is unlabelled whenever it is not its own
-        // team's turn — the exe's one rule about the plate, the identical test
-        // its blip takes, and it cuts both ways (0x459BA7, lib/game/scanner.ts).
-        if (HIDDEN_CLASSES.has(soldier.pig.pigClass) && soldier.side !== acting) continue
-        // A DISGUISED pig carries no plate at all — a bush with a name over
-        // it is not a disguise (lib/game/hide.ts).
-        if (soldier.pig.hidden) continue
-        soldier.node.getWorldPosition(at)
-        // World space is Y-up, so the plate hangs above by ADDING to y. The
-        // node sits at the model's ORIGIN — the hip — so clear the rise to
-        // the crown and let the caller's `lift` say only how far over the head
-        // the name floats, which keeps meaning the same thing whatever the
-        // model's scale does.
-        at.y += soldier.mesh.crownRise + lift
-        at.project(camera)
-        if (at.z > 1) continue // behind the camera
-        // …and a point ON the camera plane divides by zero on the way
-        // through the projection. It has no place on the screen, and a
-        // plate with NaN for a place is not something the HUD can stack.
-        if (!Number.isFinite(at.x) || !Number.isFinite(at.y)) continue
-        out.push({
-          x: (at.x * 0.5 + 0.5) * width,
-          y: (-at.y * 0.5 + 0.5) * height,
-          name: soldier.pig.name,
-          // WHOLE points, the way the dashboard's own number is: the exe hands
-          // its plate `health >> 7` and drops the 128ths. Water takes fractions
-          // of a point (lib/game/drowning.ts), so without this the plate would
-          // read 43.7265625.
-          health: Math.floor(soldier.pig.health),
-          // The team's colour by SKIN, not nation — the art's own index, the
-          // way every table of the exe's is keyed (lib/game/nations.ts).
-          colour: SKIN_COLOURS[skinOf(soldier.nation)] ?? [255, 255, 255],
-          ...status(soldier.pig)
-        })
-      }
-      return out
-    },
     bury(pig) {
       const at = members.findIndex((soldier) => soldier.pig.id === pig)
       if (at < 0) return

@@ -28,7 +28,7 @@ import { answerAction, drawAgain } from './battle/actionKey'
 import type { ActionPress } from './battle/actionKey'
 import { doorBeat } from './battle/doors'
 import { dressActing, dressBystanders, startingBeat } from './battle/dress'
-import { countStill, drivePig } from './battle/driving'
+import { drivePig } from './battle/driving'
 import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton, refuseCharge } from './battle/firing'
@@ -266,9 +266,6 @@ export interface BattleView {
   mayAct: boolean
   /** What the acting pig has chosen, as of this frame. */
   holding: number | null
-  /** Seconds the acting pig has stood still: the name plates come back with
-   * it. */
-  still: number
   /** The turn clock's tick, or null while none sounds
    * (lib/game/battle/clockTick.ts). */
   clockTick: ClockTickView | null
@@ -677,7 +674,6 @@ export function createBattle(parts: BattleParts): Battle {
     const weapon = advanceHands(core, acting, delta, turning, barrel)
     tiltBarrel(core, acting)
     dressActing(core, acting, weapon)
-    countStill(core, delta)
   }
 
   const update = (delta: number): void => {

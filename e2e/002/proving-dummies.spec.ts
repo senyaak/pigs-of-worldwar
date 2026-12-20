@@ -15,7 +15,7 @@ import type { HudState } from '../controller'
 import { openBattle } from '../load'
 import { DUMMIES_AT, PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { SKILL } from '../../src/lib/game/skills'
-import { PLATE_DELAY } from '../../src/renderer/src/ui/hud/layout'
+import { FULLY_IN } from '../../src/lib/game/platesUp'
 
 type Page = import('@playwright/test').Page
 
@@ -176,12 +176,13 @@ const dummyName = (page: Page): Promise<string> =>
     return window.pow!.debug!.squads()[1].pigs[id - 1].name
   }, DUMMY)
 
-/** The dummy's plate as the squad hands it to the dashboard, or null with none:
- * with no lift its place is the crown, as fractions of the screen. */
-const plateOf = (page: Page, name: string): Promise<{ x: number; y: number; health: number } | null> =>
+/** The dummy's plate as the scene hands it to the dashboard, or null with none:
+ * its crown, as fractions of the screen, half a pig (320, lib/game/obstacles.ts)
+ * over the body's centre through a lens as long as the screen is tall. */
+const plateOf = (page: Page, name: string): Promise<{ x: number; y: number; health: number | null } | null> =>
   page.evaluate((wanted) => {
     const plate = window.pow!.debug!.plates(1, 1).find((one) => one.name === wanted)
-    return plate ? { x: plate.x, y: plate.y, health: plate.health } : null
+    return plate ? { x: plate.x, y: plate.y - 160 / plate.depth, health: plate.health } : null
   }, name)
 
 /** The scene's own pixels in a patch, off its WebGL canvas
@@ -264,7 +265,7 @@ test('a killed dummy leaves the screen, is back on it at the next turn with its 
 
   // Standing: where it is on the screen, its plate painted over it. The patch is
   // the body, under the crown: as wide as tall, in a screen's own proportion.
-  await expect.poll(async () => (await hud(page)).still, { message: 'the pig has stood still' }).toBeGreaterThan(PLATE_DELAY)
+  await expect.poll(async () => (await hud(page)).plates, { message: 'the camera has come to rest' }).toBe(FULLY_IN)
   const crown = await plateOf(page, name)
   expect(crown, 'it carries a plate').not.toBeNull()
   expect(crown!.health).toBe(GRUNT_HEALTH)
@@ -306,7 +307,7 @@ test('a killed dummy leaves the screen, is back on it at the next turn with its 
       message: 'the canvas shows it standing where it stood'
     })
     .toBeLessThan(gone / 3)
-  await expect.poll(async () => (await hud(page)).still, { message: 'the pig has stood still' }).toBeGreaterThan(PLATE_DELAY)
+  await expect.poll(async () => (await hud(page)).plates, { message: 'the camera has come to rest' }).toBe(FULLY_IN)
   await expect.poll(() => dashboardPainted(page, plateBand), { message: 'its plate is painted again' }).toBeGreaterThan(A_PLATE)
 
   // It can be hit again: the bayonet, the way a player swings it.

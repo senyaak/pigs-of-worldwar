@@ -7,8 +7,8 @@
 //   there — the slot empty until a weapon is chosen;
 // - the MAP, bottom left — the level from above with a blip on everything
 //   worth one, turning under the camera (ui/battleMap.ts);
-// - over each pig, its NAME and its health beside a heart, which hide while
-//   the player is moving and come back after a couple of seconds' rest;
+// - over each pig, its NAME and its health beside a heart, up while the camera
+//   stands still (lib/game/platesUp.ts);
 // - the power gauge, only when the weapon in hand asks for one.
 //
 // The pieces come out of `Language/Tims/dashtims.mad` — the clock in four
@@ -27,13 +27,13 @@
 import type { MapRaster } from '../../../lib/game/mapRaster'
 import type { PauseState } from '../../../lib/game/pauseMenu'
 import type { Blip, Eye } from '../../../lib/game/scanner'
-import type { FloatingNumber, MarkLetters, PigPlate } from '../contracts/overlay'
+import type { FloatingNumber, MarkLetters, PigPlate, PlatesFade } from '../contracts/overlay'
 import { createBattleMap } from './battleMap'
 import { createBriefingBar } from './briefingBar'
 import { BATTLE_STRETCH, loadFont } from './font'
 import type { Font } from './font'
 import { createDashState } from './hud/dash'
-import type { DashFrame, HudCore } from './hud/frame'
+import type { DashFrame, HudCore, TeamPaint } from './hud/frame'
 import { drawClock, drawDial, drawGauge } from './hud/instruments'
 import {
   AUTHORED_HEIGHT,
@@ -41,6 +41,8 @@ import {
   LAYOUT,
   MARKERS,
   PLATE_FONT,
+  POINTER,
+  POINTERS,
   TEXT_FONT,
   offerLayout
 } from './hud/layout'
@@ -75,13 +77,13 @@ export interface HudState {
   paused: boolean
   /** Seconds left in the turn; the clock shows two digits of it. */
   seconds: number
-  /** Every living pig, projected by the scene. */
+  /** Every pig with a name plate, projected by the scene, and how the plates
+   * stand as a whole (contracts/overlay.ts). */
   pigs: PigPlate[]
+  plates: PlatesFade
   /** The damage floating off whatever was just hit, projected by the scene
    * (contracts/overlay.ts). */
   numbers: FloatingNumber[]
-  /** How long the acting pig has stood still. */
-  still: number
   /** Whether the aim view is up: the scope's ring, its black surround and
    * its mark go over the whole screen while it is (three/chase.ts). */
   scope: boolean
@@ -152,13 +154,9 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
   const pauseMenu = createPauseMenu()
   let art: SpriteSet | null = null
   let font: Font | null = null
-  /** …and one painted copy per TEAM colour seen, made the frame a plate first
-   * arrives in that colour (contracts/overlay.ts). */
-  const teamFonts = new Map<string, Font>()
+  const teamPaint = new Map<string, TeamPaint>()
   const teamLoads = new Set<string>()
   let heart: Sprite | null = null
-  /** What every pig's number was last frame — the only way to see it fall. */
-  const wasHealth = new Map<string, number>()
   const dash = createDashState()
   const core: HudCore = {
     canvas,
@@ -166,9 +164,8 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
     battleMap,
     skills,
     pauseMenu,
-    teamFonts,
+    teamPaint,
     teamLoads,
-    wasHealth,
     dash
   }
 
@@ -178,7 +175,8 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
       LAYOUT.dial.green,
       LAYOUT.plate.heart.colour,
       LAYOUT.plate.heart.poisoned,
-      LAYOUT.plate.heart.frozen
+      LAYOUT.plate.heart.frozen,
+      LAYOUT.heal.colour
     ])
     if (wanted === dash.painted) return
     dash.painted = wanted
@@ -188,7 +186,8 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
     dash.coldHeart = await tinted(dash.white.heart, LAYOUT.plate.heart.frozen)
     // The heal's letters take the same colour its heart does, so nudging one in
     // the console moves both.
-    dash.healFont = await loadFont(TEXT_FONT, { colour: LAYOUT.plate.heart.colour })
+    dash.healFont = await loadFont(TEXT_FONT, { colour: LAYOUT.heal.colour })
+    dash.healHeart = await tinted(dash.white.heart, LAYOUT.heal.colour)
   }
 
   const resize = (): boolean => {
@@ -206,9 +205,10 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
     async load() {
       if (dash.loaded) return
       try {
-        const [dashboard, markers, big, small, outline] = await Promise.all([
+        const [dashboard, markers, pointers, big, small, outline] = await Promise.all([
           loadTims(DASHBOARD),
           loadTims(MARKERS),
+          loadTims(POINTERS),
           loadFont(TEXT_FONT),
           loadFont(PLATE_FONT, { stretch: BATTLE_STRETCH }),
           loadFont(PLATE_FONT, { colour: [0, 0, 0], stretch: BATTLE_STRETCH })
@@ -220,7 +220,8 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
         dash.digits = art.frames('timer', 0, 9)
         dash.white = {
           fans: [dashboard.get('wedge1'), dashboard.get('wedge2')],
-          heart: markers.get('iconhart')
+          heart: markers.get('iconhart'),
+          pointer: pointers.get(POINTER)
         }
         await repaint()
         await bar.load()
@@ -263,7 +264,8 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
       // WHAT THE PAUSE STOPS, and what it does NOT. The dashboard is still
       // drawn — the point of a pause is to look at the battle — and everything
       // on it that moves because the WORLD moves is handed a delta of zero: the
-      // bar stops scrolling, the plates stop fading.
+      // bar stops scrolling. The plates' own fade is the scene's, which the
+      // pause's camera goes on stepping (lib/game/platesUp.ts).
       //
       // The MAP is handed the real one: the pause still draws a picture every
       // step, and the scanner's shrink ramps a step a picture, so it plays
@@ -339,8 +341,8 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
       // follows them must not be refused with them. This used to be a bare
       // `return` in the middle of `draw`, and the pause menu was added after
       // it: ESCAPE froze the game, the menu answered its keys and made its
-      // noises, and nothing was ever painted, because a pig that had not been
-      // standing still long enough took the whole rest of the frame with it.
+      // noises, and nothing was ever painted, because the plates being down
+      // took the whole rest of the frame with them.
       // Play saw exactly that.
       if (dash.plateFont) drawPlates(core, frame, dash.plateFont, heart)
 

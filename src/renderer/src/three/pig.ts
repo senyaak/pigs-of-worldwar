@@ -22,12 +22,6 @@ export interface Pig {
    * WORLD units (the model's own, times `MODEL_SCALE`) — what to subtract
    * to stand ON the ground. */
   footOffset: number
-  /** Model origin UP to the crown in the bind pose, WORLD units. The origin
-   * is the hip, not the soles — the mesh hangs `footOffset` below the node
-   * that carries it — so this, and not the pig's full height, is what
-   * anything hanging OVER a pig clears. A magic offset would stop meaning
-   * the same thing the moment the model's scale moved. */
-  crownRise: number
   dispose(): void
 }
 
@@ -85,14 +79,13 @@ export function buildPig(model: Model, textures: Texture[], skeleton: Bone[]): P
 
   // How tall the body is, measured off the art — a domain fact rather than a
   // drawing one, so the measuring lives next to the rules (lib/game/body.ts).
-  const { footOffset, crownRise } = bodyExtent(model.positions)
+  const { footOffset } = bodyExtent(model.positions)
 
   return {
     group,
     mesh,
     bones,
     footOffset,
-    crownRise,
     dispose: () => disposeMesh(geometry, materials)
   }
 }

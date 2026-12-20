@@ -20,7 +20,7 @@ import { openBattle } from '../load'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { provingGroundBlocks } from '../../src/lib/game/provingTerrain'
 import { TerrainQuery } from '../../src/lib/game/terrain'
-import { PLATE_DELAY } from '../../src/renderer/src/ui/hud/layout'
+import { FULLY_IN } from '../../src/lib/game/platesUp'
 
 interface Spot {
   x: number
@@ -78,7 +78,7 @@ test.beforeAll(() => {
 test('a pig brought to nothing stands with RIP over it until the turn ends, and dies there on camera', async ({ app }) => {
   const { page } = app
   await openBattle(page, PROVING_GROUND)
-  await expect.poll(async () => (await hud(page)).still, { message: 'the pig has stood still' }).toBeGreaterThan(PLATE_DELAY)
+  await expect.poll(async () => (await hud(page)).plates, { message: 'the camera has come to rest' }).toBe(FULLY_IN)
 
   // The first dummy, hurt twenty points past what it had.
   const victim = await page.evaluate(() => {

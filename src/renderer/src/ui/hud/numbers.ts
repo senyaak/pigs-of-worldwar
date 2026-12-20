@@ -11,7 +11,8 @@ import { LAYOUT } from './layout'
 // still, so waiting for the plates would hide every one of them.
 export const drawNumbers = (core: HudCore, frame: DashFrame): void => {
   const { dash } = core
-  const { context, scale, state, font, heart } = frame
+  const { context, scale, state, font } = frame
+  const heart = dash.healHeart ?? frame.heart
   const { plate: PLATE } = LAYOUT
   if (state.numbers.length > 0) {
     context.save()
