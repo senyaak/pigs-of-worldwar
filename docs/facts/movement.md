@@ -95,26 +95,34 @@
   in the exe a dead pig never flies, and only the flying arm turns it. The camera on a thrown pig aims at where it is, never at
   its facing (`weapons/fire/shot-camera-modes.md`, 0x4A11E0;
   `weapons/fire/follow-camera.md`, 0x4A1764), so the spin turns no camera.
-- `[gap]` **A flight that meets an object's side stalls against it instead of
-  bouncing off** (`lib/game/locomotion.ts` `fly`; #771). In the exe the
-  meeting is a contact the pig's own methods answer (`movement/pig-contact.md`):
-  a body at rest through slot 9 with the pig's pair squared
-  (0x411CC2..0x411D1F, 0x411652..0x4116AF), a building with its own 0.6 / 0.4
-  (0x412070), and the pig comes off the face. Here the step is refused, and
-  the pig hangs there until it clears the thing or comes down beside it. Its
-  spin is halved once, at the meeting: every contact in flight halves it
-  (0x4776D2..0x4776DF), and the exe's bounce is one contact, so one halving is
-  what that bounce gives; the frames of the stall are not contacts.
-  **On a slope the stall can last for ever, and the turn with it.** The body
-  is held on one spot, so it lands on the same slope every frame, and the
-  landing hands back the same speed it arrived with: still over the bounce
-  cutoff, so it is thrown again and never settles. Every wait of the turn's
-  end holds for a body in the air, as the exe's does
-  (`movement/flight-asleep.md`, 0x4952D4), so the turn is never handed over.
-  `[measured]` `e2e/002/machine-soak.spec.ts`, its KNOWN HANG cases: two of
-  208 machine battles on the 26 campaign maps (TWIN seed 8, SNIPER seed 3,
-  and GUNS seed 2 with the acting pig's own flight); with the step let through,
-  every one of them hands over (#135).
+- `[exe]` **A pig in the air bounces off an object's side**
+  (`movement/pig-contact.md`; `lib/game/flightContact.ts` and `bounceOff` in
+  `lib/game/locomotion.ts`). The meeting is a contact the pig's own methods
+  answer: a body at rest with the pig's pair squared (0x411CC2..0x411D1F,
+  0x411652..0x4116AF), so a first touch sends back 0.42 of the speed into the
+  face, and a building with its own 0.6 / 0.4 (0x412070), 0.26. The object does
+  not move. The face is the one the exe's box test names (0x402610,
+  `movement/box-box.md`), so a pig rising past the edge of a crate's top goes
+  on over it, one coming down onto that edge lands on the top, and one thrown
+  up under an overhang comes back down. Nothing is answered unless the pig is
+  going into the face (0x41211D..0x41212C), so a body already in an object
+  always gets out. A side is no landing: the gate 0x479AD0 refuses a face that
+  does not look up, so there is no thud, no dust, no clip 39 and no settle.
+  The spin halves (0x4776D2..0x4776DF) and the pair steps
+  (0x477718..0x47777A), once a meeting. A plain jump bounces off a side the
+  same way, its pair unstepped.
+- `[gap]` **The exe can count one meeting more than once.** Its response writes
+  the velocity and never the place (0x4122E0), and the contact is queued on
+  every step the two boxes still overlap, parting or not (0x407A6C,
+  `movement/pairing.md`), so a pig still in the box a step later has its spin
+  halved and its pair stepped again. Here the pig is put back on the face and a
+  meeting is one contact; senyaak/pigs-of-worldwar#1337.
+- `[gap]` **Two things a side contact does in the exe are not built.** A
+  FLYING pig's fall damage over 250 is charged on any object contact that is
+  not a grazing one, a side's included (0x47770B, 0x477713); here only a top
+  charges it. And a plain jump that touches any object loses its push and has
+  its frame count set back to 3 (0x47754B..0x477558).
+  senyaak/pigs-of-worldwar#1337.
 - `[exe]` **A MAD pig thrown out of a wall faces the way it was thrown**
   (`movement/flight-spin.md` § The other turns, 0x46FC85..0x46FCAB); a sane
   one keeps its facing ([weapons/gas.md](weapons/gas.md) § 25 MADNESS).

@@ -13,13 +13,9 @@
 // the state at that moment is printed with it.
 //
 // What it found (#135): a body thrown against an object on a slope never
-// lands. The step into the object is refused (`fly` in
-// src/lib/game/locomotion.ts, the side-contact `[gap]` of
-// docs/facts/movement.md), so the body stays on one spot, and each landing
-// there bounces it again off the slope with the same speed; the turn waits for
-// it for ever. The exe's own answer is the bounce off the object's side,
-// #771. Until it is built the two seeds that hang are pinned below as KNOWN
-// HANGS, and the day #771 lands they go red: move them to the soak's own list.
+// landed, held on one spot while the slope bounced it for ever. The bounce off
+// the object's side ended that (#771, unit/sideBounce.spec.ts); the seeds it
+// hung are in the list below.
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'
@@ -65,9 +61,10 @@ const MAX_TURNS = 400
 const SOAK: readonly { map: string; seeds: readonly number[] }[] = [
   // Campaign position 4, 60 s a turn (lib/game/turns.ts).
   { map: 'DEVI', seeds: [1, 2, 3, 4] },
-  // Positions 7 and 8, 45 s a turn: the two maps a seed hung on.
-  { map: 'TWIN', seeds: [1, 3, 5, 6] },
-  { map: 'SNIPER', seeds: [2, 4, 7, 8] }
+  // Positions 7 and 8, 45 s a turn: the two maps a seed hung on before #771,
+  // TWIN's 4 and 8 and SNIPER's 3.
+  { map: 'TWIN', seeds: [1, 3, 4, 5, 6, 8] },
+  { map: 'SNIPER', seeds: [2, 3, 4, 7, 8] }
 ]
 
 /** What one map is built from: read once, a battle built from it per seed. */
@@ -111,7 +108,6 @@ interface Soaked {
   worstOver: number
   /** What the battle looked like when it stopped. */
   state: string
-  engine: Engine
   game: Game
 }
 
@@ -138,7 +134,7 @@ const stateAt = (engine: Engine, game: Game, heard: BattleEvent[], battleSeconds
         : [
             `  in the air: ${one.name} (pig ${one.id}, hp ${one.health}) at ${Math.round(flight.x)},${Math.round(flight.y)},${Math.round(flight.z)} ` +
               `v ${Math.round(flight.airborne.vx)},${Math.round(flight.airborne.vy)},${Math.round(flight.airborne.vz)} ` +
-              `aloft ${(flight.airborne.aloft ?? 0).toFixed(1)} s, against an object: ${flight.airborne.against === true}`
+              `aloft ${(flight.airborne.aloft ?? 0).toFixed(1)} s`
           ]
     )
   const decided = heard.filter((event) => event.kind === 'aiDecided').at(-1)
@@ -204,7 +200,6 @@ const soak = (data: MapData, seed: number): Soaked => {
     battleSeconds,
     worstOver,
     state: stateAt(engine, game, heard, battleSeconds, battleSeconds - turnStart),
-    engine,
     game
   })
   while (engine.battle.view().ending === null) {
@@ -242,40 +237,5 @@ for (const { map, seeds } of SOAK) {
       expect(battle.outcome, `${map} seed ${seed}: a turn with no handover\n${battle.state}`).not.toBe(Outcome.Stalled)
       expect(battle.outcome, `${map} seed ${seed}: no side won\n${battle.state}`).toBe(Outcome.Verdict)
     }
-  })
-}
-
-/**
- * KNOWN HANGS — #771. Each of these seeds throws a pig against an object on a
- * slope, and the turn never ends. Pinned as the soak catches them today, with
- * what holds the turn: a body in the air, held against an object, that has not
- * moved in two seconds of battle. When #771 builds the exe's bounce off the
- * side (`movement/pig-contact.md`, 0x411CC2..0x411D1F), these go red: move the
- * seed into `SOAK` above and delete the case.
- */
-const KNOWN_HANGS: readonly { map: string; seed: number }[] = [
-  { map: 'TWIN', seed: 8 },
-  { map: 'SNIPER', seed: 3 }
-]
-
-for (const { map, seed } of KNOWN_HANGS) {
-  test(`KNOWN HANG #771: ${map} seed ${seed} — a pig thrown against an object on a slope never lands`, async () => {
-    test.setTimeout(60_000)
-    skipWithoutGame()
-    const battle = soak(await loadMap(map), seed)
-    console.log(`${map} seed ${seed}: ${battle.outcome} after ${battle.turns} turns\n${battle.state}`)
-    expect(battle.outcome, 'the soak catches the turn with no handover').toBe(Outcome.Stalled)
-    const { engine, game } = battle
-    const held = game.players
-      .flatMap((player) => player.pigs)
-      .map((pig) => ({ pig, flight: flightOf(engine, game, pig) }))
-      .filter(({ flight }) => flight !== undefined && flight.airborne !== null && flight.airborne.against === true)
-    expect(held.length, 'a body is in the air, held against an object').toBe(1)
-    const [{ pig }] = held
-    const before = { ...pig.position }
-    for (let step = 0; step < 50; step++) engine.update(FRAME_SECONDS)
-    const after = flightOf(engine, game, pig)
-    expect(after === undefined ? null : after.airborne, 'and two seconds later it is still in the air').not.toBeNull()
-    expect(Math.hypot(pig.position.x - before.x, pig.position.z - before.z), 'on the same spot').toBe(0)
   })
 }
