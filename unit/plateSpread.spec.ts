@@ -85,7 +85,7 @@ test('the four places are tried right up, left up, left down, right down', { tag
 test('two plates on each other come apart, the farther pig\'s moving first', { tag: '@nodata' }, () => {
   // Shoulder to shoulder: the plates overlap, the pigs' squares do not reach
   // either plate.
-  const [near, far] = byPig([pig(300, 240), pig(350, 240, FAR + 1)])
+  const [near, far] = byPig([pig(300, 240), pig(360, 240, FAR + 1)])
   // exe: 0x459D3E the farthest is the first record; 0x45A098..0x45A2C4 the first
   // of home, right up, … that covers nothing.
   expect(far.place).toBe(PlatePlace.RightUp)

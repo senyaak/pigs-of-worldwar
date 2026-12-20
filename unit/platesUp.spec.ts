@@ -27,16 +27,17 @@ const picture = (plates: PlatesUp, view: BattleView, pose: CameraPose = HERE, dy
 /** Plates fully in behind a pig whose camera has settled at `HERE`. */
 const settled = (): PlatesUp => {
   const plates = newPlatesUp()
-  while (picture(plates, 'blade') < 255) continue
+  for (let n = 0; n < 20; n++) picture(plates, 'blade')
+  expect(plates.level, 'up behind a camera at rest').toBe(255)
   return plates
 }
 
 /** Plates fully out, the camera last seen at `HERE` on a picture it moved. */
 const moving = (): PlatesUp => {
   const plates = settled()
-  let x = 0
-  while (picture(plates, 'blade', off({ x: (x += 50) })) > 0) continue
+  for (let n = 10; n > 0; n--) picture(plates, 'blade', off({ x: 100 + n * 50 }))
   picture(plates, 'blade')
+  expect(plates.level, 'down behind a camera on the move').toBe(0)
   return plates
 }
 

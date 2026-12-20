@@ -1,5 +1,5 @@
 // THE ACTING PIG PLACED: walked, turned with a gun or carried by a hull, then
-// crates collected and mines found underfoot — and how long it has stood still.
+// crates collected and mines found underfoot.
 
 import { aimRadians } from '../aim'
 import { weaponLayer } from '../controls'

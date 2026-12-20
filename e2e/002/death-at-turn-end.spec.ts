@@ -154,7 +154,9 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
     cut.body
   )
   const dying = await seen(page, victim)
-  expect(dying.plate, 'a dead pig carries no plate').toBeNull()
+  // exe: scanner/plates-up.md § Mode 3's cut — its plate is still its own while
+  // the body is drawn, and what hides it is the camera moving (0x4A208B).
+  expect(dying.plate, 'a dying pig keeps its plate').not.toBeNull()
   expect(dying.acting, 'the turn is not handed on yet').toBe(victim.acting)
   await page.waitForTimeout(700)
   await page.screenshot({ path: test.info().outputPath('backing-off.png') })
@@ -162,6 +164,9 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
   await expect
     .poll(async () => (await seen(page, victim)).boots, { timeout: 15_000, message: 'its boots are left' })
     .toBe(1)
+  // exe: 0x4682C0 — the body is drawn no longer, and the plate asks for that
+  // (0x459B92).
+  expect((await seen(page, victim)).plate, 'and no plate over them').toBeNull()
   await page.screenshot({ path: test.info().outputPath('backing-off-the-boots.png') })
   const pictures = await backing
   // The body's end is a bang, and a bang shakes the lens (0x4A0520), so the

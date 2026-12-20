@@ -18,6 +18,67 @@
   the heart being a blinking font glyph coloured by status) is
   text/notes.md in the disasm repo.
 
+- `[exe]` **The name plates come and go by the CAMERA, all of them at once**
+  (`scanner/plates-up.md`). On a picture on which it stands exactly where it
+  stood the picture before, facing the same way, they are up, and on one on
+  which it moved, turned or tilted at all they are down (0x4A0E38..0x4A0E9B). Up
+  gains 25 of 255 a picture, eleven from nothing; down loses 40, seven
+  (0x457859..0x4578B6). Neither a pig's standing still nor its being hurt has
+  anything to do with it: the half second's wait, the two seconds after a hurt
+  and the 0.3 s fade were `[play]`'s dials and are gone. MAP VIEW, which the
+  pause flies, and the targeting view hold them up whatever the camera does;
+  the camera that stands and turns after a bullet, a thrown body or a strike, the
+  follow camera after a blast, the rifle cam and the barrel cam leave them as they
+  were; the turn's end's cut to a pig not dying holds them up and the cut to a
+  dying one touches nothing. Which view of the remake's is which of the exe's
+  modes is one table, `CAMERA_OF` in `lib/game/platesUp.ts`;
+  `unit/platesUp.spec.ts`, `e2e/002/plates.spec.ts`.
+  - **A picture here is 40 ms of the screen's own time**, the battle's step
+    ([time.md](time.md)), under a pause too: the exe draws at most one picture a
+    step, after its camera has moved, and a stalled pass draws one
+    (`scale/frame-rate.md`). It is not counted in the battle's steps, which a
+    pause stops and the camera's flight does not.
+  - **Unmoved is less than one of the exe's units**: a world unit along an axis
+    (the height in the exe's doubled scale), a 4096th of a turn in yaw or pitch.
+    The exe compares whole numbers, so nothing smaller is a move of its camera;
+    the remake's eases run on under that after the exe's has stopped. The pose is
+    the drawn one, so a blast's shake is a move, as it is in the exe.
+  - The exe's think for the computer draws extra pictures with no step
+    (0x47FCA0), each of which steps the fade; the remake's think draws none.
+
+- `[exe]` **A plate stands over its pig, and beside it when that would cover
+  another pig or another plate** (`scanner/plate-spread.md`,
+  0x459D3E..0x45A44F). Its box is 70 × 48 of the 640 × 480 screen, its bottom on
+  the top of a square 182400 / depth across round the body's centre. One that
+  covers another pig's square tries right up, left up, left down and right down
+  for the first that is clear and on the screen, and goes home if none is; then
+  one that covers another plate does the same with home first, or takes the place
+  that covers least. A plate moved has a curved arrow in its team's colour back to
+  its pig (`arrow000` of `FACETIMS.MAD`), only while the plates are fully in
+  (0x45A8E9). In MAP VIEW and the targeting view none is moved (0x459DFD). A pig
+  whose body is off the screen has no plate, and one alone on it keeps its place
+  over the pig even half off the edge. `lib/game/plateSpread.ts`,
+  `ui/hud/plates.ts`; `unit/plateSpread.spec.ts`, `unit/plates.spec.ts`.
+
+- `[exe]` **A swimming pig's own plate is up at full strength on every picture**,
+  whatever the rest are (0x440D50 → 0x45A705..0x45A727): in clips 5, 6 and 74,
+  where any other pig has its shadow ([shadow.md](shadow.md)).
+  `unit/plates.spec.ts`, `e2e/002/plates.spec.ts`.
+
+- `[exe]` **What a plate says** (`scanner/name-plate.md`). The name, and under it
+  a heart and the health in whole points; at nought or under, RIP (gtext 0x10F)
+  for both (0x45A88E), a dying pig's among them. In a mount it is the mount's
+  health, and of the pigs in one only the first has a plate (0x459BC9, 0x45A7AC,
+  0x45A7CC). The heart's colour is the pig's own status, off the table at
+  0x4CF2A0: red (255, 8, 100), and for a mad pig too; blue (100, 100, 230)
+  frozen; green (100, 230, 100) poisoned; frozen over poisoned (0x45A6C1..0x45A6DB,
+  0x45A851). In a game of one player at campaign position 0, BOOT CAMP, a plate
+  is the name alone, with no heart, number or RIP (0x45A805..0x45A815); the
+  PROVING GROUND is on the same ground but no campaign position, and shows them.
+  `lib/game/plateHealth.ts`, `lib/game/heartTint.ts`, `ui/healthLine.ts`,
+  `LAYOUT.plate.heart`; `unit/plateHealth.spec.ts`, `unit/healthLine.spec.ts`,
+  `unit/plates.spec.ts`.
+
 - `[exe]` **The gauge's red lens is whole or absent, never half.** It is the
   `pcpie4` sprite the gauge routine draws (0x457FB0), behind two gates: the
   gauge is on screen (0x457FF5), which it is only for a weapon whose record
@@ -33,15 +94,12 @@
   (`LAYOUT.gauge.lens`) is still play's eyework. `unit/lens.spec.ts`,
   `e2e/002/weapon-lens.spec.ts`.
 
-- `[CHECK — remake]` **Two numbers on the dashboard are the remake's own**,
-  and each says so where it lives: the GREEN the dial's face is filled in (the
-  archive ships the beaded RIM and no disc behind it, so the face is a filled
-  ellipse matched to play) and the PINK the heart is painted (its art is
-  white). Correct them against play. The heart's ×2 GRADUATED to `[exe]`
-  (2026-08-28): the original's plate heart is a GLYPH of the plate font,
-  blinking, riding the same ×2 vertical stretch the battle draws every
-  glyph with (text/notes.md) — and its colour comes off a per-STATUS
-  table, which is the poisoned green's own mechanism.
+- `[CHECK — remake]` **One number on the dashboard is the remake's own**: the
+  GREEN the dial's face is filled in (the archive ships the beaded RIM and no disc
+  behind it, so the face is a filled ellipse matched to play). Correct it against
+  play. The heart's ×2 is `[exe]`: the original's plate heart is a GLYPH of the
+  plate font, blinking, riding the same ×2 vertical stretch the battle draws every
+  glyph with (text/notes.md).
 - `[gap]` **The power gauge and the weapon icons wait for a weapon.**
   `newpow1..7` and `powg1` are the gauge — which the original shows only when
   the weapon in hand needs one — and `FACETIMS.MAD`, despite the name, holds
