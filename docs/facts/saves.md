@@ -12,9 +12,14 @@
   wears a rank, which only a career's choice gives. One that lost every such
   pig, with no record of them, reads as no and may hear the promotion hint
   ([sergeant-promotion-hint.md](sergeant-promotion-hint.md)). Version 5 added the
-  army's sound and keys, below. Version 1 has no way up: its medal count
-  cannot be turned back into medals. Specs: `unit/save.spec.ts`,
-  `unit/armySettings.spec.ts`.
+  army's sound and keys, below. Version 6 added each pig's `lossMark`, the
+  loss page's 1 an EDIT SQUAD leaves in the slot, which the exe's save
+  carries because SAVE TEAM writes the record whole (`[exe]`
+  `debrief/edit-squad.md` § What the save holds, 0x42C414..0x42C41B,
+  0x42C425; [debrief.md](debrief.md)): a version 5 file reads with every pig
+  unmarked, as a version 5 build never marked one. Version 1 has no way up:
+  its medal count cannot be turned back into medals. Specs:
+  `unit/save.spec.ts`, `unit/armySettings.spec.ts`, `unit/editSquad.spec.ts`.
 
 - `[deliberate]` **A save is REPAIRED at the parser, never downstream.**
   `parse` fills a short enemy table and defaults a missing `tutorial`, so
