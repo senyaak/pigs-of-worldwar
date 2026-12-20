@@ -44,6 +44,12 @@ export interface DebugHooks {
   flingOther(speed?: number, spin?: number): { pig: number; x: number; z: number } | null
   /** Stand this pig on the ground at (x, z), past the map's edge included. */
   standPig(pig: Pig['id'], x: number, z: number): void
+  /** Knock this breakable loose with this motion (three/debug.ts). */
+  wakePiece(
+    id: number,
+    velocity: { x: number; y: number; z: number },
+    spin: { x: number; y: number; z: number }
+  ): void
   /** Park this hull at (x, z) at this box yaw, set down on the ground there. */
   parkHull(id: number, x: number, z: number, turn: number): void
   /** Bring this pig down with nobody's blow behind it, and the turn unspent. */

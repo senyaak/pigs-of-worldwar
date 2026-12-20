@@ -352,8 +352,10 @@ export type BattleEvent =
 
   // ——— the map ———
   /** Something on it has been knocked down. `bog` when it is the outhouse,
-   * the one breakable whose break makes a noise (lib/game/targets.ts). */
-  | { kind: 'broke'; target: number; at: Point; bog: boolean }
+   * the one breakable whose break makes a noise (lib/game/targets.ts). `worn`
+   * when no blow did it: a piece knocked loose goes by itself, up to seconds later
+   * (lib/game/wokenPieces.ts). */
+  | { kind: 'broke'; target: number; at: Point; bog: boolean; worn?: boolean }
   /** A BUILDING has run out of health and goes (lib/game/wreck.ts), or a ground
    * VEHICLE does (lib/game/hullWreck.ts): `at` is its own position, or the hull's
    * body, where its blast goes off right after this. Its art and its box come off

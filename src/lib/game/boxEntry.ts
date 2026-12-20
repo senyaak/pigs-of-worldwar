@@ -1,0 +1,47 @@
+// WHERE A POINT THAT MOVED WENT INTO A BOX: at the face it came in by.
+//
+// `[exe]` `movement/box-point.md`, the box's slot +0xC 0x403ED0 and its test
+// 0x405F00. The sweep hands it the CENTRE of a body that moved farther in a frame
+// than its smallest half-extent, so that a fast one does not pass through a thin
+// one between two frames (`movement/sweep.md` § The test, phase 2):
+//
+// - a travel that crosses a face going IN is met where it crossed it, however far
+//   it went on. The faces are asked in the order −x, +x, −y, +y, −z, +z, each
+//   one's rectangle with its lower edges in and its upper edges out
+//   (0x4053F0, 0x405190);
+// - one that crosses none is met where it is now if that is inside or on a face
+//   (0x4063A2..0x40640C);
+// - a point going out of a box is not met.
+//
+// The contact's normal is not given: the sweep's first walk only asks where, and
+// the boxes themselves are tested from there (lib/game/boxContact.ts).
+//
+// Pure, any space.
+
+import { contains } from './orientedBox'
+import type { Oriented, Vec } from './orientedBox'
+
+const AXES = [0, 1, 2] as const
+
+/** Where a point that went from `from` to `to` meets the box, or null. */
+export function boxEntry(box: Oriented, from: Vec, to: Vec): Vec | null {
+  const local = (p: Vec): number[] =>
+    box.axes.map((axis) => (p.x - box.centre.x) * axis.x + (p.y - box.centre.y) * axis.y + (p.z - box.centre.z) * axis.z)
+  const e = local(from)
+  const s = local(to)
+  for (const k of AXES) {
+    const half = box.half[k]
+    for (const side of [-1, 1]) {
+      const enters = side < 0 ? s[k] > -half && e[k] < -half : s[k] < half && e[k] >= half
+      if (!enters) continue
+      const t = (side * half - e[k]) / (s[k] - e[k])
+      const onFace = AXES.every((axis) => {
+        const v = e[axis] + t * (s[axis] - e[axis])
+        return axis === k || (v >= -box.half[axis] && v < box.half[axis])
+      })
+      if (!onFace) continue
+      return { x: from.x + t * (to.x - from.x), y: from.y + t * (to.y - from.y), z: from.z + t * (to.z - from.z) }
+    }
+  }
+  return contains(box, to) ? { x: to.x, y: to.y, z: to.z } : null
+}

@@ -1,6 +1,8 @@
-// What a contact with the ground or water does to a projectile's body: the
-// physics' static response 0x414010, which runs before the landscape handler
-// ever sees the contact (`weapons/fire/static-contact-response.md`).
+// What a contact with something that does not move does to a body that turns: the
+// physics' static response, which runs before any contact handler sees the
+// contact (`weapons/fire/static-contact-response.md`). A projectile's is 0x414010
+// and is whole here; a breakable's, 0x410030, shares the impulse and takes it its
+// own way (lib/game/propBody.ts).
 //
 // A normal impulse that returns `e` of the closing speed, a Coulomb friction
 // impulse against the slip, both through the body's mass AND its inertia, so a
@@ -66,44 +68,70 @@ const cross = (a: Velocity, b: Velocity): Velocity => ({
   z: a.x * b.y - a.y * b.x
 })
 
+/** What a body answers an impulse by: its mass `[body+0x90]`, and the spin its
+ * world inverse inertia (0x412740) makes of a torque. */
+export interface Inertia {
+  mass: number
+  spinOf(torque: Velocity): Velocity
+}
+
+/** A torque over a projectile's inertia. */
+const PROJECTILE: Inertia = {
+  mass: PROJECTILE_MASS,
+  spinOf: (torque) => scale(torque, PROJECTILE_INVERSE_INERTIA)
+}
+
 /**
- * The response, `weapons/fire/static-contact-response.md` § The formula:
+ * **The impulse a surface that does not move gives a body**, or null when the
+ * two are not closing. The projectile class's 0x414010 and the prop class's
+ * 0x410030 are the one formula, `weapons/fire/static-contact-response.md` § The
+ * formula and `movement/prop-contact.md` § The body hit at rest:
  *
  * - the contact point's velocity `u = v + ω × r` and its closing speed
  *   `vn = u · n`; nothing at all unless it is closing (0x4141F4);
  * - `e` and `μ` the products of the two bodies' pairs (0x414209..0x41422C);
- * - the normal impulse `J = (1 + e)·|vn| / (1/m + k·|r × n|²)`
- *   (0x414230..0x4143B3);
+ * - the normal impulse `J = (1 + e)·|vn| / (1/m + (r × n)·W(r × n))`
+ *   (0x414230..0x4143B3), `W` the world inverse inertia;
  * - the friction 0x410F70: the whole `μ·J` against the slip `t = u − vn·n`,
  *   cut to `|t| / |Δu|` of itself when it would change the contact point's
  *   velocity, travel and spin together, by more than the slip
- *   (0x410F76..0x411422);
- * - both applied, `v += P/m` and `ω += k·(r × P)` (slot +0x2C, 0x414480).
+ *   (0x410F76..0x411422).
  *
- * `pair` is the two bodies' materials already multiplied.
+ * `pair` is the two bodies' materials already multiplied. How the impulse is
+ * taken is the body's own class's (slot +0x2C).
  */
-export function respondToSurface(body: Motion, touch: Touch, pair: Bounciness): Motion {
-  const m = PROJECTILE_MASS
-  const k = PROJECTILE_INVERSE_INERTIA
+export function surfaceImpulse(body: Motion, touch: Touch, pair: Bounciness, inertia: Inertia): Velocity | null {
+  const m = inertia.mass
   const { normal: n, lever: r } = touch
   const u = add(body.velocity, cross(body.spin, r))
   const vn = dot(u, n)
-  if (vn >= 0) return body
+  if (vn >= 0) return null
   const arm = cross(r, n)
-  const impulse = (-(1 + pair.restitution) * vn) / (1 / m + k * dot(arm, arm))
+  const impulse = (-(1 + pair.restitution) * vn) / (1 / m + dot(arm, inertia.spinOf(arm)))
   const slip = add(u, scale(n, -vn))
   const sliding = Math.sqrt(dot(slip, slip))
   let friction: Velocity = { x: 0, y: 0, z: 0 }
   if (sliding > 0) {
     friction = scale(slip, (-pair.friction * impulse) / sliding)
-    const turn = scale(cross(r, friction), k)
+    const turn = inertia.spinOf(cross(r, friction))
     const change = add(scale(friction, 1 / m), cross(turn, r))
     const changed = Math.sqrt(dot(change, change))
     if (changed > sliding) friction = scale(friction, sliding / changed)
   }
-  const total = add(scale(n, impulse), friction)
+  return add(scale(n, impulse), friction)
+}
+
+/** The impulse taken by a body whose spin takes the share `share` of it:
+ * `v += P/m` and `ω += share·W(r × P)`. */
+export function takeImpulse(body: Motion, lever: Point, impulse: Velocity, inertia: Inertia, share: number): Motion {
   return {
-    velocity: add(body.velocity, scale(total, 1 / m)),
-    spin: add(body.spin, scale(cross(r, total), k))
+    velocity: add(body.velocity, scale(impulse, 1 / inertia.mass)),
+    spin: add(body.spin, inertia.spinOf(scale(cross(lever, impulse), share)))
   }
+}
+
+/** A projectile's response: the impulse, taken whole (slot +0x2C, 0x414480). */
+export function respondToSurface(body: Motion, touch: Touch, pair: Bounciness): Motion {
+  const impulse = surfaceImpulse(body, touch, pair, PROJECTILE)
+  return impulse === null ? body : takeImpulse(body, touch.lever, impulse, PROJECTILE, 1)
 }

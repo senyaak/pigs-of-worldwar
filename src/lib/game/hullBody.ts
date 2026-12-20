@@ -47,6 +47,7 @@ import type { Oriented, Vec } from './orientedBox'
 import type { HullTilt } from './hullFrame'
 import type { Pig } from './game'
 import type { HullShape } from './vehicles'
+import { orientedOf } from './obstacles'
 import type { Obstacle } from './obstacles'
 import { PIG_CORNER_RADIUS, pigBoxAbout } from './pigBox'
 
@@ -75,22 +76,6 @@ export const hullReach = (shape: HullShape): number =>
 export const hullBoxOf = (pose: HullPose, shape: HullShape): Oriented =>
   turnedBox(pose, pose.turn, pose, [shape.along, shape.up, shape.across])
 
-/** One of the collision world's boxes: upright, turned about the vertical, its
- * +x along `(cos turn, −sin turn)` and its +z along `(sin turn, cos turn)`. */
-const worldBox = (box: Obstacle): Oriented => {
-  const c = Math.cos(box.turn)
-  const s = Math.sin(box.turn)
-  return {
-    centre: { x: box.x, y: (box.top + box.bottom) / 2, z: box.z },
-    axes: [
-      { x: c, y: 0, z: -s },
-      { x: 0, y: 1, z: 0 },
-      { x: s, y: 0, z: c }
-    ],
-    half: [box.halfX, (box.bottom - box.top) / 2, box.halfZ]
-  }
-}
-
 /**
  * Whether the hull's box and this one share any point.
  *
@@ -99,15 +84,15 @@ const worldBox = (box: Obstacle): Oriented => {
  * (objects/vehicle-collision.md § The box turns with the hull, 0x402960),
  * which differs in two cases: a leaning hull against a yawed body, and a
  * yawed hull against a body tilted out of the vertical (the kind-1 pieces
- * from name index 110 up, 0x4AAB4A). Every box `worldBox` builds is upright,
- * turned about the vertical only, so against the remake's world only the
- * first can arise — how often it shows is senyaak/pigs-disasm#178.
+ * from name index 110 up, 0x4AAB4A). Every record's box is upright, turned
+ * about the vertical only, so against a piece at rest only the first can arise
+ * — how often it shows is senyaak/pigs-disasm#178.
  *
  * A RAMP counts as its whole box: its slope is a walking surface for a pig, and
  * to a hull the piece is a solid like any other (the read's own words).
  */
 export const hullTouches = (pose: HullPose, shape: HullShape, box: Obstacle): boolean =>
-  overlap(hullBoxOf(pose, shape), worldBox(box))
+  overlap(hullBoxOf(pose, shape), orientedOf(box))
 
 /** Another vehicle, as the hull meets it: its own kind's box where it stands. */
 export interface HullAt {
@@ -176,9 +161,9 @@ export function solidsNear(
   const vehicles = new Set(others.hulls.map((one) => one.id))
   const out: SolidNear[] = []
   for (const box of world.around(at.x, at.z, reach)) {
-    if (box.id !== self && !vehicles.has(box.id)) out.push({ id: box.id, box: worldBox(box) })
+    if (box.id !== self && !vehicles.has(box.id)) out.push({ id: box.id, box: orientedOf(box) })
   }
-  for (const crate of others.crates) out.push({ id: crate.id, box: worldBox(crate) })
+  for (const crate of others.crates) out.push({ id: crate.id, box: orientedOf(crate) })
   for (const other of others.hulls) {
     if (other.id === self || !within(at, other.pose, reach + hullReach(other.shape))) continue
     out.push({ id: other.id, box: hullBoxOf(other.pose, other.shape) })

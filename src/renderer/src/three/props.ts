@@ -13,6 +13,7 @@ import type { MapObject, MapProp } from '../api'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
 import { signBoardLooks } from './signBoards'
 import { asDrawn } from '../../../lib/game/buildingSets'
+import type { PropPose } from '../../../lib/game/propBody'
 import { tiltRadians } from '../../../lib/game/ramps'
 import { recordTurn } from '../../../lib/game/recordTurn'
 import { MODEL_SCALE } from '../../../lib/game/scale'
@@ -73,6 +74,9 @@ export interface MapProps {
   /** Move one record's art up or down, game space. What a crate coming down
    * under a canopy needs, and nothing else uses. */
   raise(id: number, y: number): void
+  /** Move and turn one record's art, game space: a breakable knocked loose, whose
+   * model is its body's, centre and turn both (lib/game/wokenPieces.ts). */
+  pose(id: number, at: PropPose): void
   /** Where a record's art was placed, or null if it got none. */
   restingY(id: number): number | null
   /** One record's mesh, for hanging something on — a canopy over a crate on
@@ -305,6 +309,12 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
     raise(id, y) {
       const mesh = byId.get(id)
       if (mesh) mesh.position.y = y
+    },
+    pose(id, at) {
+      const mesh = byId.get(id)
+      if (!mesh) return
+      mesh.position.set(at.x, at.y, at.z)
+      mesh.quaternion.set(at.turn.x, at.turn.y, at.turn.z, at.turn.w)
     },
     restingY: (id) => restingY.get(id) ?? null,
     meshOf: (id) => byId.get(id) ?? null,
