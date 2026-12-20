@@ -27,12 +27,13 @@ import type { ClipFrames } from '../src/lib/game/clipPose'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
-import type { BattleBus } from '../src/lib/game/events'
+import type { BattleBus, BattleEvent, Emit } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { give } from '../src/lib/game/inventory'
 import { SKILL } from '../src/lib/game/skills'
 import type { Bone } from '../src/lib/formats/hir'
+import { headingOfYaw } from '../src/lib/game/targeting'
 import { terrain, terrainBlocks } from './fixture'
 import { quietGate } from './quietGate'
 
@@ -56,8 +57,8 @@ const REFUSED = 1
 /** A whole exe frame, and a hair over, so that sixtieths add up to one. */
 const frame = FRAME_SECONDS + 1e-9
 
-const sky = (over: Partial<AmbientSky> & Pick<AmbientSky, 'random'>): AmbientAirships =>
-  createAmbientAirships({ ceiling: CEILING, networkGame: false, strikes: () => 0, ...over })
+const sky = (over: Partial<AmbientSky> & Pick<AmbientSky, 'random'>, emit: Emit = () => {}): AmbientAirships =>
+  createAmbientAirships({ ceiling: CEILING, networkGame: false, strikes: () => 0, ...over }, emit)
 
 test('#668 R1: the gate is put once to every exe frame of NORMAL MODE, whatever the step', { tag: '@nodata' }, () => {
   // exe: objects/airship.md, 0x4916AD — one roll a pass, and a pass is a battle
@@ -125,6 +126,21 @@ test('#668 R1: a strike airship in the air keeps it away, and a charging gauge t
   expect(drawn()).toBe(1)
   ambient.pass(frame, false)
   expect(ambient.flight()).not.toBeNull()
+})
+
+test('#670 R2: its drone is the `drone` event, EN_BIP fading in to 32 at pitch 112, and then still', { tag: '@nodata' }, () => {
+  const heard: BattleEvent[] = []
+  const { random } = stream([0, 0, 0, 0, 1, 0x200, 0, 0], REFUSED)
+  const ambient = sky({ random }, (event) => heard.push(event))
+  ambient.pass(frame, false)
+  for (let k = 0; k < 40; k++) ambient.update(frame)
+  // exe: objects/airship.md, 0x49C85B..0x49C950 — the ramp steps 4 a frame from
+  // 0 (0x499A20); on the step it reaches 0x18 EN_BIP starts looping at volume
+  // 0 and pitch min(speed/2 + 0x50, 0xA0) = 0x70 (0x49C930), and each step sets
+  // the volume to the ramp less 0x18; with no cargo the ramp stops at 0x1E +
+  // 0x18 (0x499ECA), so the last is 32, and no pitch is ever set again.
+  const drone = (volume: number): BattleEvent => ({ kind: 'drone', ship: -1, playing: true, volume, pitch: 0x70 })
+  expect(heard).toEqual([0, 4, 8, 12, 16, 20, 24, 28, 32].map(drone))
 })
 
 // --- the whole battle ---------------------------------------------------------
@@ -408,4 +424,40 @@ test('#668 R2: the gate and the flight roll on the battle’s one seeded stream'
   } finally {
     Math.random = real
   }
+})
+
+test('#670 R3: the snapshot carries it mid-flight — where it is, its heading and its bank — and nothing before it comes', { tag: '@nodata' }, () => {
+  const one = inPlay()
+  expect(one.engine.snapshot().ambient).toBeNull()
+  one.until(() => one.engine.ambient.flight() !== null, 'the ambient airship')
+  // Into a turn, so the bank is up (0x49CA39..0x49CAA1).
+  one.until(() => flightOf(one).bank > 0, 'the airship banking')
+  const ship = flightOf(one)
+  const shot = one.engine.snapshot().ambient
+  // exe: objects/airship.md, 0x49CB25 — the hull is turned by
+  // 0x4A9660(−heading, 2·bank, 0), Ry(−heading)·Rx(2·bank) in the exe's y-up
+  // world (movement/turned-bodies.md); the snapshot's roll is game space,
+  // Y-down, where that Rx turns the other way (docs/facts/space-and-scale.md).
+  expect(shot).toEqual({ id: -1, x: ship.x, y: ship.y, z: ship.z, heading: headingOfYaw(ship.heading), roll: -2 * ship.bank })
+  // A copy: the next frame moves the airship and not the snapshot taken.
+  one.step(10)
+  expect(shot?.x).toBe(ship.x)
+  expect(one.engine.snapshot().ambient?.x).not.toBe(ship.x)
+})
+
+test('#670 R2: its drone and a strike airship’s under it are two loops, not one', { tag: '@nodata' }, () => {
+  const one = inPlay()
+  const ships = new Map<number, number>()
+  one.bus.on((event) => {
+    if (event.kind === 'drone') ships.set(event.ship, event.volume)
+  })
+  one.until(() => one.engine.ambient.flight() !== null, 'the ambient airship')
+  // exe: objects/airship.md § What it leaves alone — a strike can be called
+  // under it (the gate's count, 0x4916B6, is the gate's alone).
+  one.engine.airships.launch({ x: 0, y: 0, z: 0 }, 0, Cargo.Bombs)
+  one.step(120)
+  expect([...ships.keys()].sort((a, b) => a - b)).toEqual([-1, 0])
+  // exe: 0x49C950 with [veh+0x176] = 0x1E (0x499ECA) — the ambient one ends at
+  // 32, whatever the strike's does.
+  expect(ships.get(-1)).toBe(32)
 })
