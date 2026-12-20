@@ -28,6 +28,48 @@
   win — the fill packs every hole first (`debrief/edit-squad.md` §
   Compaction) — so this is the exe's arithmetic, not a defect anything can
   show, and it is not in [exe-fixes.md](exe-fixes.md).
+- `[exe]` **A LOST mission's page draws its dead as R.I.P. and stands them all
+  up again.** The loss arm walks the five front slots: an occupied slot gets
+  the wounded face, an emptied one (a pig the battle killed) `r_i_p`, and in
+  the same loop it writes 1 into every one of the five, the dead included, with
+  no fielded gate (`debrief/edit-squad.md` § The order of events,
+  0x4848CF..0x4848EF, 0x4848DB). An ABORT lands on the same page.
+  `ui/debriefRows.ts`, `markFront` in `lib/game/lossMark.ts`;
+  `unit/editSquad.spec.ts` R2.
+- `[exe]` **RETRY rolls the team back; EDIT SQUAD keeps what the page left.**
+  SPACE returns 0 and the wrapper copies the whole team back from the backup
+  START MISSION wrote: squad, points, position, the dead, the page's marks
+  (0x482B95, 0x450954..0x45095F), and the same level is set up again with no
+  squad screen between. ESC returns 2 and skips the rollback (0x484F5A..0x484F63,
+  0x482BCC): the squad screen has all eight pigs, the dead alive again under
+  their own names, ranks and faces in their own rows, because the fill finds
+  no empty slot and drafts nobody (0x482827). Neither key runs
+  `Team::EndOfMission` or the award (both past 0x484EC7), so the points, the
+  missions and kills, the position and the medals are as they were, and the
+  PROPOINTs picked up in that battle are never paid; the voice lines the battle
+  stepped on the roster stay stepped (`debrief/edit-squad.md` § RETRY, § EDIT
+  SQUAD). `missionLostResult` in `renderer/src/campaign.ts`;
+  `unit/editSquad.spec.ts` R1, R2, R5.
+- `[exe]` **The next won mission's newspaper counts an EDIT SQUAD's marks as
+  losses.** Its count is the front slots whose byte is not 2 (0x450B00,
+  0x450B0A), read after `Team::EndOfMission`: a pig lost for good leaves 0,
+  one that went down and got up is given 2 (0x4509F5), and one that came
+  through keeps what it had — so each front pig still carrying the page's 1
+  counts as lost, and a flawless win straight after an EDIT SQUAD counts 5:
+  `pic05` and none of the six maps' special stories. The 1 goes only to a pig
+  that gets up, a DRAFT or a new team (`debrief/edit-squad.md` § Byte `+0x00` =
+  1), and SAVE TEAM keeps it ([saves.md](saves.md)). `paperCount` in
+  `lib/game/lossMark.ts`; `unit/editSquad.spec.ts` R3. Which photo and story
+  the count picks, and the paper reading it rather than the survivors, is
+  senyaak/pigs-of-worldwar#887.
+- `[exe]` **After a win that lost pigs for good, the bottom of the bench steps
+  into the holes and the DRAFTs stand at the bottom.** The fill points a tail
+  at slot 8 − k for k empty slots, recruits a DRAFT into each empty slot in
+  order and swaps it with the tail, moving the tail on (`debrief/edit-squad.md`
+  § Compaction, 0x482810, 0x482833..0x48287C; `[measured]`
+  `army/roster-fill.py`): slot 7 for one, 6 and 7 for two, 5..7 for three,
+  every other pig in its own slot. `regroup` in `lib/game/roster.ts`;
+  `unit/editSquad.spec.ts` R4.
 
 - `[exe]` **The roster keeps no count of deaths.** The battle → roster
   writeback names every field it hands the slot — the slot emptied, kills,

@@ -81,16 +81,18 @@ test('a squad is eight, and it is eight again after a mission', { tag: '@nodata'
   expect(drafts).toBe(3 - RETURNING)
 })
 
-test('the fallen who stay down are replaced by DRAFTs at the BACK', { tag: '@nodata' }, () => {
+test('the fallen who stay down are replaced by the bottom of the bench, the DRAFT at the bottom', { tag: '@nodata' }, () => {
   const squad = squadOf()
   fall(squad, 3)
   fall(squad, 5)
   fall(squad, 0)
   const { squad: next } = regroup(squad, 0)
   // JONES and SMITH were the last two down and kept their names and their
-  // place; GINGER — slot 3, the first to fall — is gone for good.
+  // place; GINGER — slot 3, the first to fall — is gone for good, and the
+  // fill swaps the DRAFT it recruits into that slot with slot 8 − 1
+  // (exe: debrief/edit-squad.md § Compaction, 0x482833..0x48287C).
   expect(next.map((pig) => pig.name)).toEqual([
-    'JONES', 'DEN', 'BASIL', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY', 'DRAFT1'
+    'JONES', 'DEN', 'BASIL', 'PERCY', 'MONTY', 'SMITH', 'PONSONBY', 'DRAFT1'
   ])
   expect(next.every(standing)).toBe(true)
   // The identity a draft takes is one nobody in the squad is using.
@@ -107,8 +109,12 @@ test('the drafts keep counting for the life of the campaign', { tag: '@nodata' }
     ;({ squad, drafts } = regroup(squad, drafts))
   }
   expect(drafts).toBe(3)
-  expect(squad.map((pig) => pig.name)).toContain('DRAFT3')
-  expect(squad.filter((pig) => pig.name.startsWith('DRAFT'))).toHaveLength(3)
+  // Each mission slot 0 is lost and the pig at the bottom steps into it
+  // (exe: debrief/edit-squad.md § Compaction): DRAFT1 and DRAFT2 each came up
+  // to the front line in turn, and DRAFT1 fell there.
+  expect(squad.map((pig) => pig.name)).toEqual([
+    'DRAFT2', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'DRAFT3'
+  ])
 })
 
 test('a finished mission steps the campaign and regroups, in that order', { tag: '@nodata' }, () => {

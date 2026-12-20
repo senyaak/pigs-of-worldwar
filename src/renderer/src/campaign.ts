@@ -15,7 +15,9 @@
 // **A won mission is not the campaign's until it is ACCEPTED** (`[play]`): the
 // debrief offers REPLAY to a player unhappy with the result, and a replay must
 // find the squad as the mission found it — so `finishMission` runs into
-// `pending` and only `acceptMission` puts it in the campaign's place.
+// `pending` and only `acceptMission` puts it in the campaign's place. A LOST
+// mission's result, what EDIT SQUAD keeps, waits there the same way
+// (`missionLostResult`).
 
 import {
   answerTraining as answered,
@@ -34,6 +36,7 @@ import {
 import { drawEnemies } from '../../lib/game/enemies'
 import { bootCampEnemy } from '../../lib/game/nations'
 import { credit, fallenCount, voiced, type Pig } from '../../lib/game/roster'
+import { markFront } from '../../lib/game/lossMark'
 import type { VoiceRotations } from '../../lib/game/voiceRotations'
 import { fieldedAt } from '../../lib/game/missions'
 import { SLOTS, type SaveName } from '../../lib/game/saveSlots'
@@ -116,8 +119,8 @@ export function adopt(army: SavedArmy): SaveGame {
  *
  * **It is named for what it returns because it changes nothing.** `save` is
  * not touched; the result waits in `pending` until CONTINUE takes it through
- * `acceptMission`, which is the only reason RETRY and EDIT SQUAD have nothing
- * to undo (`docs/history/turns.md`).
+ * `acceptMission`, which is the only reason RETRY has nothing to undo
+ * (`docs/history/turns.md`).
  *
  * The tokens earned are the manual's own rule; the
  * enemy nation comes off the table the campaign was born with (`enemies.ts`),
@@ -159,7 +162,30 @@ export function missionWonResult(
   return pending
 }
 
-/** The debrief took the result: it is the campaign now. */
+/**
+ * The mission was LOST (or ABORTED, which is the same page): work out what
+ * EDIT SQUAD keeps, and hold it for the debrief — `[exe]`
+ * `debrief/edit-squad.md`. Nothing undoes the battle on that key: the loss
+ * page stands every front slot up and marks it (`markFront`, 0x4848CF..0x4848EF),
+ * and the voice lines the battle stepped on the roster stay stepped
+ * (lib/game/voiceRotations.ts). `Team::EndOfMission` and the award do not run
+ * on a loss (0x484EC7), so there is no credit, no reward, no step of the
+ * position and no fill: the dead are back under their own names and nobody is
+ * drafted. Like `missionWonResult` it changes nothing: EDIT SQUAD takes it
+ * through `acceptMission`, RETRY throws it away through `discardMission`, the
+ * rollback (0x450950).
+ *
+ * `save.squad` carries the battle's fall marks here, which is what the page
+ * draws its R.I.P.s from (ui/debriefRows.ts).
+ */
+export function missionLostResult(rotations: readonly VoiceRotations[] = []): SaveGame | null {
+  if (!save) return null
+  pending = { ...save, squad: markFront(voiced(save.squad, rotations)) }
+  return pending
+}
+
+/** The debrief took the result — CONTINUE on a win, EDIT SQUAD on a loss: it
+ * is the campaign now. */
 export function acceptMission(): SaveGame | null {
   if (!pending) return save
   save = pending
@@ -167,10 +193,11 @@ export function acceptMission(): SaveGame | null {
   return save
 }
 
-/** The debrief chose REPLAY (or the mission was lost): the result is thrown
- * away and the save stands as the mission found it — the battle's fall marks
- * included, because a replay fields the whole front line again and a lost
- * mission changes nothing (the manual's "do the level all over again"). */
+/** The debrief chose RETRY or REPLAY: the result is thrown away and the save
+ * stands as the mission found it — the battle's fall marks included, and any
+ * loss mark an earlier EDIT SQUAD left, because RETRY's rollback copies back
+ * the record START MISSION backed up (`debrief/edit-squad.md` § RETRY,
+ * 0x450954..0x45095F). */
 export const discardMission = (): void => {
   pending = null
   if (save) save = { ...save, squad: save.squad.map((pig) => ({ ...pig, fell: -1 })) }
