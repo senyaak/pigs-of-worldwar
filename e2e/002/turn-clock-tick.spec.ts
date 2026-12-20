@@ -131,9 +131,13 @@ test('the last seconds tick, a pause starts the tick over, and the run-out is on
 
     // exe: 0x490033..0x490049 — P_BOUNCE once, pitch 130, pan 50, and no tick.
     await expect.poll(() => heard(page, 'P_BOUNCE')).toBe(1)
+    // It is written down as it is asked for; its source starts once its file,
+    // wanted here for the first time, has come.
+    const bouncesOf = (all: Playing[]): Playing[] => all.filter((one) => !one.loop && Math.abs(one.rate - 1.3) < 1e-5)
+    await expect.poll(async () => bouncesOf(await playing(page)).length, { message: 'the bounce starts' }).toBe(1)
     const after = await playing(page)
     expect(after.filter((one) => one.loop).map((one) => one.stopped)).toEqual([true, true])
-    const bounces = after.filter((one) => !one.loop && Math.abs(one.rate - 1.3) < 1e-5)
+    const bounces = bouncesOf(after)
     expect(bounces).toHaveLength(1)
     expect(bounces[0].sides![0]).toBeCloseTo(left, 5)
     expect(bounces[0].sides![1]).toBeCloseTo(right, 5)
