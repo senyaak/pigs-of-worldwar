@@ -66,9 +66,9 @@ test('MULTI-PLAYER with three sides opens PLAY PEN with all three on it, and eac
 
   // Each side takes a turn, side 0, 1, 2, and the turn comes round to side 0.
   await landed(page)
-  await page.screenshot({ path: test.info().outputPath('three-sides-landed.png') })
   const turns: string[] = []
   for (let turn = 0; turn < 4; turn++) {
+    await page.screenshot({ path: test.info().outputPath(`three-sides-turn-${turn}.png`) })
     await beginTurn(page)
     const side = (await hud(page)).side
     turns.push(side)
