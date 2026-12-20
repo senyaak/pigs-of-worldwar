@@ -79,6 +79,13 @@ export type Outcome = 'playing' | 'won' | 'lost'
  * the map's player bit (lib/game/spawns.ts, record `+0x58`).
  *
  * `othersStanding` is how many of the OTHER sides still have somebody.
+ *
+ * **Two sides still in is never the end**, whoever they are: every row of the
+ * exe's table with two or more sides in answers 0, two computer sides and no
+ * human's (0x49675F..0x49676E) as much as the rest (0x496785;
+ * `turns/game-over-counters.md`). With two sides on the map that is the same
+ * test as above; in a MULTI-PLAYER battle of three or four, side 0 gone while
+ * two others stand is a battle that goes on.
  */
 export function outcomeOf(
   training: boolean,
@@ -87,7 +94,7 @@ export function outcomeOf(
   targetsLeft: number
 ): Outcome {
   if (training) return targetsLeft > 0 ? 'playing' : 'won'
-  if (!ownStanding) return 'lost'
+  if (!ownStanding) return othersStanding > 1 ? 'playing' : 'lost'
   return othersStanding === 0 ? 'won' : 'playing'
 }
 
@@ -114,9 +121,8 @@ export enum EndCode {
  * It is not `outcome` under another name: that is side 0's own verdict, and in
  * a game of several players the win is whichever human side's is left alone,
  * the second as much as the first. A computer side left alone is the loss
- * (0x49675F..0x49676E). The battle fields two sides, so the one arm missing is
- * the game that goes on between two computer sides
- * (senyaak/pigs-of-worldwar#323).
+ * (0x49675F..0x49676E). Two sides or more still in never reach it
+ * (`outcomeOf`).
  */
 export function endCodeOf(
   outcome: Exclude<Outcome, 'playing'>,

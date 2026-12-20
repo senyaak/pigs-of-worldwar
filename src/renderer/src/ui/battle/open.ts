@@ -154,7 +154,8 @@ export const start = async (
   // battle's own — every slot not OFF off MULTI-PLAYER (lib/game/muster.ts,
   // `fieldMap`). The
   // roll is Team Lard's name rows, the campaign's last enemy and no one else's,
-  // so two machines need not share it. The last mission's army is off its own
+  // so two machines need not share it, and a MULTI-PLAYER game's markers
+  // (lib/game/multiPlayerFielding.ts). The last mission's army is off its own
   // names (lib/game/finalArmy.ts).
   const { objects: placed, squads } = fieldMap(
     objectsResult.ok ? objectsResult.objects : [],
@@ -186,7 +187,17 @@ export const start = async (
   // hands it to the engine — the water mask walks every texel of the ground
   // and there was a second copy of it here (lib/game/engine.ts).
   state.query = buildQuery(terrainResult.blocks, terrainResult.textures)
-  if (squads.length === 0) return refuse(new Refusal(`${name} carries no spawn markers — nothing to field`))
+  // …and a MULTI-PLAYER map with too few markers of a side for its pigs, which
+  // the exe's draw would loop on for ever (lib/game/multiPlayerFielding.ts).
+  if (squads.length === 0) {
+    return refuse(
+      new Refusal(
+        setUp.length > 0
+          ? `${name} carries too few spawn markers for ${setUp.length} sides — nothing to field`
+          : `${name} carries no spawn markers — nothing to field`
+      )
+    )
+  }
 
   // Who is fighting where, at the top of every battle's telemetry — the
   // fifth AI session had to be identified by matching raw spawn
