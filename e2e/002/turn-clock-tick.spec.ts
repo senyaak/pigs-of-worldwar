@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '../app'
 import { beginTurn, tap } from '../controller'
 import { openBattle } from '../load'
-import { loudness, panGains } from '../../src/renderer/src/audio/placing'
+import { loudness, mixed, panGains } from '../../src/renderer/src/audio/placing'
 
 /** One source of the page's, as it is set now. */
 interface Playing {
@@ -108,8 +108,12 @@ test('the last seconds tick, a pause starts the tick over, and the run-out is on
     expect(tick.sides![1]).toBeCloseTo(right, 5)
     expect(left).toBeLessThan(right)
     // exe: 0x49082D, 0x49087E — at 8 s left volume 100 and pitch 100; three
-    // quarters while somebody is speaking (0x43C48E).
-    expect([1, loudness(75)].some((level) => Math.abs(level - tick.gain) < 1e-5), `gain ${tick.gain}`).toBe(true)
+    // quarters while somebody is speaking (0x43C48E). The knobs, which an
+    // earlier spec may have left down, are taken in before the curve
+    // (0x43DF60..0x43DFBD).
+    const knobs = await page.evaluate(() => window.pow!.volumeControl!.engine())
+    const levels = [100, 75].map((volume) => loudness(mixed(volume, knobs.master, knobs.sfx)))
+    expect(levels.some((level) => Math.abs(level - tick.gain) < 1e-5), `gain ${tick.gain}`).toBe(true)
     expect(tick.rate).toBe(1)
 
     // exe: 0x4907F5 — the pause in the player's own turn stops it…
@@ -127,9 +131,13 @@ test('the last seconds tick, a pause starts the tick over, and the run-out is on
 
     // exe: 0x490033..0x490049 — P_BOUNCE once, pitch 130, pan 50, and no tick.
     await expect.poll(() => heard(page, 'P_BOUNCE')).toBe(1)
+    // It is written down as it is asked for; its source starts once its file,
+    // wanted here for the first time, has come.
+    const bouncesOf = (all: Playing[]): Playing[] => all.filter((one) => !one.loop && Math.abs(one.rate - 1.3) < 1e-5)
+    await expect.poll(async () => bouncesOf(await playing(page)).length, { message: 'the bounce starts' }).toBe(1)
     const after = await playing(page)
     expect(after.filter((one) => one.loop).map((one) => one.stopped)).toEqual([true, true])
-    const bounces = after.filter((one) => !one.loop && Math.abs(one.rate - 1.3) < 1e-5)
+    const bounces = bouncesOf(after)
     expect(bounces).toHaveLength(1)
     expect(bounces[0].sides![0]).toBeCloseTo(left, 5)
     expect(bounces[0].sides![1]).toBeCloseTo(right, 5)

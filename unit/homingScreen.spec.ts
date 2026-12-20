@@ -24,10 +24,9 @@ import { HAND_BONE } from '../src/lib/game/pose'
 import { HOMING_SKILL } from '../src/lib/game/targeting'
 import { TURNS_TO_FLIGHT } from '../src/lib/game/projectilePose'
 import { weaponModelName } from '../src/lib/game/weapons'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
+import { earsThat, noted } from './listening'
 
 const DEG = Math.PI / 180
 /** 45° up in the aim's own units. */
@@ -73,11 +72,8 @@ interface Heard {
 /** What the battle's audio asks the bank for, for each of `events`. */
 const heard = (events: readonly BattleEvent[]): Heard[] => {
   const played: Heard[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-  }
-  const audio = createBattleAudio(() => bank)
+  const ears = earsThat((ask) => void played.push(noted(ask)))
+  const audio = createBattleAudio(ears)
   for (const event of events) audio.listen(event)
   return played
 }

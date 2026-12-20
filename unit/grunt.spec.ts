@@ -48,7 +48,7 @@ import { BUILDING_NEAR } from '../src/lib/game/scriptPoint'
 /** The walk's patch on (lib/game/walkPatch.ts): the worlds below pin the
  * walk the exe would take were its search allowed to run, unless a test
  * plays the shipped core. */
-const WALK_PATCH: Patches = { walk: true, pauseBar: false, awardSide: false }
+const WALK_PATCH: Patches = { ...SHIPPED_PATCHES, walk: true }
 
 /** The computer's path object on an OPEN FIELD round the acting pig: no
  * tile flags, no objects, nobody ringed — the exe's own grid build and
@@ -124,6 +124,9 @@ const world = (over: {
   crates?: AiWorld['crates']
   wet?: AiWorld['wet']
   swimming?: boolean
+  /** The acting pig's clip is a swim's, 5, 6 or 0x4A (0x470160): never unless a
+   * test says so. */
+  swimClip?: boolean
   swims?: boolean
   wits?: number
   roll?: AiWorld['roll']
@@ -221,6 +224,7 @@ const world = (over: {
   field: [
     {
       ...listed({ id: 0, x: at.x, y: 0, z: at.z, health: 50 }, 0),
+      swimming: over.swimClip ?? false,
       rank: over.rank ?? 0,
       maxHealth: over.maxHealth ?? HALF_HEALTH,
       inside: over.inside === undefined || over.inside === null ? null : { mount: over.inside.mount, kind: over.inside.kind }
@@ -2438,6 +2442,46 @@ test('#439 R2: while it may not act it presses nothing', { tag: '@nodata' }, () 
   expect(brain.decide(world({ ...there, mayAct: false }))).toEqual({ kind: 'watch' })
   expect(brain.explain?.()?.rung).toBe('lay-stand')
   expect(brain.decide(world(there))).toEqual({ kind: 'fire' })
+})
+
+test('#1002 R1: WHEN its walk ends with it swimming THEN it makes for the shore, stands while it swims and faces the target out of it', { tag: '@nodata' }, () => {
+  // A pig whose class swims: the brain's own shore rung, which stands before
+  // every arm, takes a pig that drowns (lib/game/grunt.ts).
+  const wet = { ...LAYER, swims: true }
+  const brain = createGruntBrain()
+  expect(brain.decide(world(wet)).kind).toBe('walkPath')
+  const swimming = { ...wet, at: LAID_AT, swimming: true, swimClip: true }
+  // exe: ai/executor-arms.md § The arms, 0x4462E6..0x44630C — a swimming clip
+  // (0x470160) with `[ai+0x500]` down: `Pig::MakeForShore` on the pig, the
+  // latch up, 0.
+  expect(brain.decide(world(swimming))).toEqual({ kind: 'shore' })
+  expect(brain.explain?.()?.rung).toBe('lay-shore')
+  // exe: 0x4462F5 → 0x4463B9 — still swimming with the latch up: 0, no input.
+  expect(brain.decide(world(swimming))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('lay-stand')
+  // exe: 0x446317..0x446333 — out of the water with the latch up: 0x448860
+  // turns it to face the target, here 3000 up +z from x 1000.
+  const out = { ...wet, at: { x: 1000, z: LAID_AT.z } }
+  const face = brain.decide(world({ ...out, heading: 0 }))
+  expect(face.kind).toBe('turnTo')
+  expect(brain.explain?.()?.rung).toBe('lay-face')
+  // exe: 0x44632D..0x44633F — faced, the latch cleared and 0; then the skill
+  // asked for (0x446342..0x446361) and FIRE where it stands (0x446364..0x446392).
+  const facing = { ...out, heading: Math.atan2(-1000, 3000 - LAID_AT.z) }
+  expect(brain.decide(world(facing))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('lay-faced')
+  expect(brain.decide(world(facing))).toEqual({ kind: 'hold', skill: SKILL.TNT })
+  expect(brain.decide(world({ ...facing, holding: SKILL.TNT }))).toEqual({ kind: 'fire' })
+})
+
+test('#1002 R2: WHEN the walk patch is off THEN the walk is refused before any water, and no shore is made for', { tag: '@nodata' }, () => {
+  // exe: ai/aim-flight-awake.md § A charge: never, on the PC — the walk
+  // answers −2 and the plan is dropped (0x4463D5, 0x4416E4) before the arm
+  // ever reaches its swimming test (0x4462E6).
+  const brain = createGruntBrain()
+  const order = brain.decide(world({ ...LAYER, swims: true, swimming: true, swimClip: true, patches: SHIPPED_PATCHES }))
+  expect(order).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('lay-no-path')
 })
 
 test('#439 R3: WHEN it is within 3072 of the goal THEN it steps back', { tag: '@nodata' }, () => {

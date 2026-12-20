@@ -16,6 +16,7 @@ import type { FrontendVisit, PryingFlag } from '../../../lib/game/pryingPigs'
 import type { CrossingDraw } from '../../../lib/game/loadingPig/crossing'
 import type { ActionEnd } from '../actions/actions'
 import type { PigPlate } from '../contracts/overlay'
+import type { HeardSound } from '../contracts/sound'
 import type { CreditsPhase, DrawnCredit } from '../ui/credits'
 import type { KindTwoMachinery } from '../ui/kindTwo'
 import type { FrontendUnits } from '../../../lib/game/credits'
@@ -44,6 +45,12 @@ export interface DebugHooks {
   flingOther(speed?: number, spin?: number): { pig: number; x: number; z: number } | null
   /** Stand this pig on the ground at (x, z), past the map's edge included. */
   standPig(pig: Pig['id'], x: number, z: number): void
+  /** Knock this breakable loose with this motion (three/debug.ts). */
+  wakePiece(
+    id: number,
+    velocity: { x: number; y: number; z: number },
+    spin: { x: number; y: number; z: number }
+  ): void
   /** Park this hull at (x, z) at this box yaw, set down on the ground there. */
   parkHull(id: number, x: number, z: number, turn: number): void
   /** Bring this pig down with nobody's blow behind it, and the turn unspent. */
@@ -475,6 +482,9 @@ export interface DebugHooks {
   frame(): number
   /** Every sound the battle has played, in order. */
   sounds(): string[]
+  /** …and how each was placed: its volume after the duck and the distance, its
+   * pan, the channel it took or null when it was dropped (audio/ears.ts). */
+  heard(): HeardSound[]
   /** The squads as fielded: where each pig started, the class the map gave
    * it, its voice and the nation its name comes from (lib/game/game.ts,
    * `Pig`), and the art it wears. */
@@ -499,6 +509,9 @@ export interface DebugHooks {
       heading: number
     }[]
   }[]
+  /** Which of its class's three models each pig was last drawn in, by name, and
+   * how far in front of the camera it stood (three/battle/bodies.ts). */
+  bodies(): { id: Pig['id']; model: string; depth: number }[]
   /** What the map's .POG put on the ground: how many records were drawn out
    * of how many, and where each one landed (game space, Y-down). */
   props(): {
@@ -652,6 +665,8 @@ declare global {
         phase(): string
         skin(): number
         drawn(): CrossingDraw | null
+        /** The model the grunt was last drawn in (lib/game/detailLevel.ts). */
+        model(): string | null
         paint(skin: number, draw: CrossingDraw, pig: boolean): Promise<void>
         close(): void
       }
@@ -880,7 +895,7 @@ declare global {
       swapMap?(name?: string): Promise<boolean>
       /** The game's one audio context: whether it is running, how far its
        * own clock has got, and the focus gain the effects and the speech pass
-       * through (audio/bank.ts, `audioClock`). */
+       * through (audio/mixer.ts, `audioClock`). */
       audio?(): { state: AudioContextState; time: number; sound: number } | null
       /** Whether the pause menu's click has been loaded (audio/menuClick.ts). */
       pauseClickLoaded?(): boolean
@@ -903,6 +918,9 @@ declare global {
       /** Every training clip spoken this battle, in order — the tutorial
        * script runs on speech, so this is how it is watched (ui/battle.ts). */
       spoken?(): number[]
+      /** Which training clip the instructor is saying now, or 0 — no pig line
+       * starts while he talks (audio/pigLines.ts). */
+      saying?(): number
       /** Console command: put a skill in the acting pig's hands —
        * `pow.give(19)` for a grenade. The remake's own: no crate on the
        * training ground carries one, so nothing else can reach it. */

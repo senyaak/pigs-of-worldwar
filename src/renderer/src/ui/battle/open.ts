@@ -3,11 +3,13 @@
 
 import { Refusal } from '../../../../lib/failures'
 import { bodyExtent } from '../../../../lib/game/body'
+import { BodyModel } from '../../../../lib/game/detailLevel'
 import { buildQuery } from '../../../../lib/game/engine'
 import { createBus } from '../../../../lib/game/events'
 import type { PigId } from '../../../../lib/game/events'
 import { EXPLTIMS_ARCHIVE, PTP1 } from '../../../../lib/game/explTims'
 import { finalNames } from '../../../../lib/game/finalArmy'
+import { SHIPPED_PATCHES } from '../../../../lib/game/patches'
 import type { Random } from '../../../../lib/game/random'
 import type { VoiceRotations } from '../../../../lib/game/voiceRotations'
 import { mapRaster } from '../../../../lib/game/mapRaster'
@@ -24,14 +26,14 @@ import { ABORTED, battleResults } from '../../../../lib/game/battleResults'
 import {
   HAT_ARCHIVE,
   HAT_CLASSES,
-  SKIN_ARCHIVES,
   SKIN_HATS,
   skinOf
 } from '../../../../lib/game/nations'
 import { skyArchiveFor, weatherFor } from '../../../../lib/game/sky'
 import { nations } from '../../../../lib/game/teams'
+import { swapTrees } from '../../../../lib/game/treeSwap'
 import { isTrainingGround } from '../../../../lib/game/tutorial'
-import type { LoadModelResult, Model, Texture, TimImage } from '../../api'
+import type { Bone, Model, Texture, TimImage } from '../../api'
 import { applyArmySound, takeEngineSound } from '../../audio/armySound'
 import { GAME_SOUNDS, createBattleSound } from '../../audio/battleSound'
 import { loadMenuClick } from '../../audio/menuClick'
@@ -40,6 +42,8 @@ import { controller } from '../../input/controller'
 import { buildBattle } from '../../three/battle'
 import { ensureScene } from '../../three/scene'
 import { artFor, classArt } from '../../three/soldiers'
+import type { SoldierArt } from '../../three/squad'
+import { CHAR_ARCHIVE, loadBodies } from '../bodyArts'
 import { loadMapData } from '../mapData'
 import { missionTitle } from '../titleCard'
 import { collected, listenBar } from './bar'
@@ -55,11 +59,14 @@ import { listenTutorial } from './tutorial'
 // the friendliest to test on: barely any water, one big usable field.
 // `pow.swapMap('ARTGUN')` in the console restarts the battle elsewhere.
 export const DEFAULT_MAP = 'CAMP'
-export const CHAR_ARCHIVE = 'Chars/british.mad'
 /** Where the canopy lives: `WE_PARA`, the archive's 24th model, which is the
  * one `Pig::StartParachuting` hangs off a pig (three/parachute.ts). */
 export const WEAPON_ARCHIVE = 'Chars/WEAPONS.MAD'
 export const CANOPY_MODEL = 'WE_PARA'
+/** Whether this is a NETWORK game (the exe's flag `[0x51ABC8]`), which draws
+ * Low pigs and plain trees on every machine. Nothing here starts one yet
+ * (docs/netplay.md); the day something does, it says so here. */
+const NETWORK_GAME = false
 
 /** 'artgun', 'ARTGUN.PMG' and 'Maps/ARTGUN.PMG' all mean ARTGUN. */
 export const normalizeMap = (name: string): string =>
@@ -76,8 +83,9 @@ export type Opened = { ok: true } | { ok: false; why: Error }
 
 /** (Re)start the battle on `name` — fresh spawns, fresh turn order. A load
  * failure leaves whatever battle was running untouched. `drop` is whether the
- * squads come down under canopies or stand on their markers at once. `setUp` is
- * a MULTI-PLAYER game's sides, none in any other. */
+ * squads come down under canopies or stand on their markers at once. `trees`
+ * is the map's own chance, which its trees are picked by at High Detail.
+ * `setUp` is a MULTI-PLAYER game's sides, none in any other. */
 export const start = async (
   core: UiCore,
   name: string,
@@ -86,9 +94,10 @@ export const start = async (
   own?: OwnSquad,
   players: number = PLAYERS,
   roll: Random = Math.random,
+  trees: Random = Math.random,
   setUp: readonly SetUpSide[] = []
 ): Promise<Opened> => {
-  const { canvasHost, hud, speech, input, state } = core
+  const { canvasHost, hud, speech, input, mode, level, detail, state } = core
   state.opens += 1
   // A battle that cannot load stays unopened and says why on the strip: a file
   // it needs is a failure, a rule of the game's own a `Refusal`.
@@ -147,7 +156,7 @@ export const start = async (
   // roll is Team Lard's name rows, the campaign's last enemy and no one else's,
   // so two machines need not share it. The last mission's army is off its own
   // names (lib/game/finalArmy.ts).
-  const { objects, squads } = fieldMap(
+  const { objects: placed, squads } = fieldMap(
     objectsResult.ok ? objectsResult.objects : [],
     teams,
     wearing,
@@ -157,6 +166,20 @@ export const start = async (
     finalNames(name, textResult.strings),
     setUp
   )
+  // …and its bushes and trees as the Detail Level has them, over the records
+  // this game really has, which is when the exe's loader swaps them
+  // (lib/game/treeSwap.ts). A draw apiece out of a stream of the LOAD's own:
+  // the battle rolls from its own seed (lib/game/engine.ts), so no tree picked
+  // here moves a roll of the battle's. Not the launch's `roll` either, which
+  // RETRY keeps for its pigs while the map it loads again picks its trees anew.
+  const props = objectsResult.ok ? objectsResult.props : []
+  const objects = swapTrees(placed, {
+    level,
+    networkGame: NETWORK_GAME,
+    random: trees,
+    modelled: new Set(props.map((prop) => prop.name)),
+    patches: SHIPPED_PATCHES
+  })
 
   // The map as the rules see it, built ONCE and handed to the scene, which
   // hands it to the engine — the water mask walks every texel of the ground
@@ -187,19 +210,16 @@ export const start = async (
   const wanted = wornBy(pigs).flatMap((nation) =>
     artFor(pigs.filter((pig) => pig.nation === nation).map((pig) => pig.pigClass)).map((base) => ({ base, nation }))
   )
-  const loaded = await Promise.all(
-    wanted.map(({ base, nation }) =>
-      // Skin 0 is British and its archive is the one paired with the model,
-      // so it is asked for by omission — the same call the frontend makes.
-      window.api.loadModel(CHAR_ARCHIVE, base, skinOf(nation) === 0 ? undefined : SKIN_ARCHIVES[skinOf(nation)])
-    )
-  )
-  const missing = loaded.findIndex((result) => !result.ok)
-  if (missing >= 0) return refuse((loaded[missing] as { ok: false; error: string }).error)
-  const soldiers = wanted.map(({ base, nation }, index) => {
-    const result = loaded[index] as Extract<LoadModelResult, { ok: true }>
-    return { base, nation, model: result.model, textures: result.textures }
-  })
+  // …and all three models of each: which one a pig is drawn in is the camera's
+  // distance, frame by frame (three/battle/bodies.ts).
+  const loaded = await Promise.all(wanted.map(({ base, nation }) => loadBodies(base, skinOf(nation))))
+  const soldiers: SoldierArt[] = []
+  let skeleton: Bone[] = []
+  for (const [index, result] of loaded.entries()) {
+    if (!result.ok) return refuse(result.error)
+    soldiers.push({ ...wanted[index], models: result.arts })
+    skeleton = result.skeleton
+  }
 
   // The nation HATS, one per nation worn by a class which wears one. Their
   // textures are shared (`FHATS.MTD`), so the archive is asked plainly; a hat
@@ -284,7 +304,10 @@ export const start = async (
       map: name,
       ground: state.query,
       bodyOf: (pigClass) =>
-        bodyExtent((soldiers.find((one) => one.base === classArt(pigClass)) ?? soldiers[0]).model.positions)
+        bodyExtent(
+          (soldiers.find((one) => one.base === classArt(pigClass)) ?? soldiers[0]).models[BodyModel.Middle].model
+            .positions
+        )
     },
     players
   )
@@ -292,7 +315,7 @@ export const start = async (
   state.scene?.dispose()
   // The poll rides the scene's frame, ahead of the game's step — a Set, so
   // asking for it again on every map swap registers it once.
-  const host = ensureScene(canvasHost)
+  const host = ensureScene(canvasHost, mode)
   host.onInput.add(input.poll)
   // THE COMPOSITION. One bus, and the domains hung off it: the engine
   // announces, sound listens, the scene listens and draws. Built here rather
@@ -346,12 +369,12 @@ export const start = async (
       ptp1,
       soldiers,
       hats,
-      skeleton: (loaded[0] as Extract<LoadModelResult, { ok: true }>).skeleton,
+      skeleton,
       clips: clipsResult.ok ? clipsResult.clips : [],
       // A map without its props is still playable ground, so a failed POG
       // is reported and stepped over rather than taking the battle down.
       objects,
-      props: objectsResult.ok ? objectsResult.props : [],
+      props,
       strings: state.battleText,
       canopy,
       faces,
@@ -359,6 +382,7 @@ export const start = async (
       weather
     },
     game: state.game,
+    detail: detail.battleLoads(NETWORK_GAME),
     // The MACHINE's sides: in a MULTI-PLAYER game the ones whose slot said CPU
     // (0x42D068..0x42D0AD), in any other everyone but side 0 — the campaign's
     // own, which the spawn order puts first (lib/game/muster.ts).

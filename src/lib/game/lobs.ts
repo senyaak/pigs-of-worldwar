@@ -224,11 +224,18 @@ export interface Lobs {
    * them has ended the pointer is on a neighbour, which the press goes to and
    * does not set off.
    *
-   * A charge it PLANTED does not count: a press beside one stays the pig's,
-   * the remake's rule before the pointer was modelled (`detonateNow` takes
-   * neither TNT anyway, both rows' +0x1D being clear). That is a known gap,
-   * not the exe: whether the handler runs while a charge lies there is not
-   * read (senyaak/pigs-disasm#275, docs/facts/weapons/airburst.md).
+   * A charge it PLANTED does not count, though the exe parks one too
+   * (0x47B41D; `weapons/laid-charge-press.md`): what the player sees is the
+   * same. The handler that hands a press to the pointer runs only in modes 11
+   * and 13 (its callers 0x4951CD, 0x495283), and there it turns a laid TNT or
+   * 38 away at 0x494882, neither of their rows carrying the hand-detonate
+   * flag nor the steered shot's 3 — FIRE does nothing. The remake's beats
+   * reach the same nothing with the charge left out: the laying emptied the
+   * hand (0x47CD83 → 0x4944F0, lib/game/attack.ts) and the waits at the turn's
+   * end swallow the press. In mode 6, the four seconds, the handler does not
+   * run at all and the pig walks, turns, aims and jumps (0x492820); counted
+   * here, the charge would put the ARMED control set up and freeze it
+   * (lib/game/battle/view.ts). `unit/plantedChargePress.spec.ts`.
    */
   parked(pig: Pig['id']): boolean
   /** …and the shot itself, or null when `parked` is false: what a reader of

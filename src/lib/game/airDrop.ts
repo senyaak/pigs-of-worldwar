@@ -19,10 +19,6 @@ import type { DropState } from './parachute'
 import type { Point } from './pose'
 import type { Emit } from './events'
 
-/** How long after the aeroplane the canopy opens. Play's ordering — the
- * plane is heard first — and the gap is eyework. */
-const CHUTE_DELAY = 0.5
-
 /** One crate on its way down. */
 export interface Descent {
   /** The map record's id — what the renderer moves. */
@@ -30,8 +26,6 @@ export interface Descent {
   drop: DropState
   /** Where it will come to rest. */
   ground: number
-  /** Seconds until the canopy is heard, or 0 once it has been. */
-  chuteIn: number
 }
 
 export interface AirDropWorld {
@@ -88,11 +82,14 @@ export interface AirDrops {
 export function createAirDrops(world: AirDropWorld, emit: Emit): AirDrops {
   const live: Descent[] = []
 
-  /** One descent over: off the list, and everything told where it came down. */
-  const landed = (one: Descent): void => {
-    const at = world.at(one.id)
-    emit({ kind: 'crateLanded', id: one.id, at: { x: at?.x ?? 0, y: one.ground, z: at?.z ?? 0 } })
+  /** A crate in the air or down, at the height it has got to. */
+  const standing = (id: number, y: number): Point => {
+    const at = world.at(id)
+    return { x: at?.x ?? 0, y, z: at?.z ?? 0 }
   }
+
+  /** One descent over: off the list, and everything told where it came down. */
+  const landed = (one: Descent): void => emit({ kind: 'crateLanded', id: one.id, at: standing(one.id, one.ground) })
 
   return {
     send(id, fromY, lift) {
@@ -101,18 +98,13 @@ export function createAirDrops(world: AirDropWorld, emit: Emit): AirDrops {
       live.push({
         id,
         drop: { y: fromY - lift, vy: 0, chute: true, landed: false },
-        ground,
-        chuteIn: CHUTE_DELAY
+        ground
       })
       emit({ kind: 'crateSent', id })
     },
     update(delta) {
       for (let i = live.length - 1; i >= 0; i--) {
         const one = live[i]
-        if (one.chuteIn > 0) {
-          one.chuteIn -= delta
-          if (one.chuteIn <= 0) emit({ kind: 'crateChuted', id: one.id })
-        }
         updateDrop(one.drop, one.ground, delta)
         if (!one.drop.landed) continue
         live.splice(i, 1)

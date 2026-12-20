@@ -31,11 +31,11 @@ import { createSights } from '../src/lib/game/sights'
 import { SKILL } from '../src/lib/game/skills'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
+import type { Ask } from '../src/renderer/src/audio/ears'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
 import { quietGate, standing } from './quietGate'
+import { earsThat } from './listening'
 
 const record = (name: string): MapObject =>
   ({
@@ -120,19 +120,12 @@ test.describe('R1 the motor', () => {
     // exe: objects/buildings.md, 0x43FADC — Sound::Play(0x0B, volume 0, pitch 0x32,
     // repeat) on the first frame of the turn bits with nothing playing.
     expect(one.heard).toEqual([{ kind: 'gunMotor', gun: one.gun.id, axis: MotorAxis.Turn, playing: true, volume: 0, pitch: 0x32 }])
-    const loops: { name: string; gain: number; rate: number }[] = []
-    const bank: Bank = {
-      ...SILENT,
-      loop: (name, gain, rate) => {
-        loops.push({ name, gain, rate })
-        return { tune: () => {}, stop: () => {} }
-      }
-    }
-    const audio = createBattleAudio(() => bank)
+    const asks: Ask[] = []
+    const audio = createBattleAudio(earsThat((ask) => void asks.push(ask)))
     for (const event of one.heard) audio.listen(event)
     // exe: 0x43FADC — index 0x0B of Audio/sfxday.srl is EN_TANK; volume and pitch
     // are percentages, 100 nominal.
-    expect(loops).toEqual([{ name: 'EN_TANK', gain: 0, rate: 0.5 }])
+    expect(asks).toEqual([expect.objectContaining({ sound: 'EN_TANK', volume: 0, pitch: 50, loop: true })])
   })
 
   test('WHEN it keeps turning THEN the volume rises 5 a frame to 100 and the pitch 4 a frame to 150', { tag: '@nodata' }, () => {
@@ -173,8 +166,9 @@ test.describe('R1 the motor', () => {
     expect(fade[25], 'stopped 25 frames after the release').toBeNull()
     expect(one.heard.at(-1)).toEqual(expect.objectContaining({ axis: MotorAxis.Turn, playing: false }))
     let stopped = 0
-    const bank: Bank = { ...SILENT, loop: () => ({ tune: () => {}, stop: () => void stopped++ }) }
-    const audio = createBattleAudio(() => bank)
+    const audio = createBattleAudio(
+      earsThat(() => ({ tune: () => {}, stop: () => void stopped++, done: () => stopped > 0 }))
+    )
     for (const event of one.heard) audio.listen(event)
     expect(stopped, 'the loop the motor started is the one stopped').toBe(1)
   })

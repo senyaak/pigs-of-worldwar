@@ -36,10 +36,18 @@
 // Pure.
 
 import type { Oriented, Vec } from './orientedBox'
-import { toExeY } from './terrain'
+import { fromExeY, toExeY } from './terrain'
 
 /** The ground under a point, game space, Y-down. */
 export type GroundUnder = (x: number, z: number) => number
+
+/** The ground as `groundBox` takes it for a box in world units one to one, a
+ * hull's or a breakable's: it doubles what it is handed into the exe's heights, so
+ * the ground goes in halved. */
+export const underBox =
+  (ground: GroundUnder): GroundUnder =>
+  (x, z) =>
+    fromExeY(ground(x, z))
 
 /** What the heightfield's box test leaves: the contact and the lift. */
 export interface BoxOnGround {

@@ -80,7 +80,7 @@ export interface UiState {
    *   frame on, so `engine.update` is never reached and the fixed-step
    *   accumulator never sees the time (lib/game/engine.ts);
    * - the SOUND stops, by suspending the one shared context, which keeps a
-   *   half-spoken line exactly where it was (audio/bank.ts);
+   *   half-spoken line exactly where it was (audio/mixer.ts);
    * - the DASHBOARD keeps drawing but stops moving (ui/hud.ts).
    *
    * EVERY battle of one machine pauses, MULTI-PLAYER on it included: only
@@ -91,7 +91,7 @@ export interface UiState {
   paused: boolean
   /** The menu's own state while it is up, and nothing while it is not. The
    * three settings it works are not kept here: they are the engine's, and
-   * live on the sound manager (audio/bank.ts, `engineMix`) — which is why a
+   * live on the sound manager (audio/mixer.ts, `engineMix`) — which is why a
    * volume set in a mission is not on VOLUME CONTROL's knobs afterwards, the
    * knobs being the team's (ui/volumeControl.ts). */
   pause: PauseState | null

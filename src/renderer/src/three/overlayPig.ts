@@ -15,25 +15,28 @@
 // - Its alpha: `[obj+0x35C]`, every part's vertex alpha (0x47FF6D;
 //   anim/faces.md) — the whole model fades together.
 //
+// - Its model: one of its class's three by the depth it stands at, the pick
+//   every whole pig is drawn by (frontend/detail-level.md § The two distances,
+//   dll 0x10011F8A..0x10011FCA; lib/game/detailLevel.ts). The overlay never
+//   stands it farther than 1000, so High draws the finest all the way across,
+//   Medium the middle one and Low the coarsest.
+//
 // What the library does to its colours on this path (the light `+0x358` = 0,
 // dll 0x1000DAC4) is not read (senyaak/pigs-disasm#886); the textures are
 // drawn as they are.
 
 import * as THREE from 'three'
 
-import { buildTextureMaterials } from './modelMesh'
-import { buildPig } from './pig'
 import type { Pig } from './pig'
+import { buildWholePig } from './pigBodies'
+import type { BodyArts, PigBodies } from './pigBodies'
 import { FIELD_OF_VIEW } from './fieldOfView'
 import { EYE_HEIGHT } from './tokenScene'
 import { tokenRows } from './tokenTurn'
-import type { Bone, Model, Texture } from '../api'
+import type { Bone } from '../api'
+import { BodyModel, bodyModel } from '../../../lib/game/detailLevel'
+import type { DetailDistances } from '../../../lib/game/detailLevel'
 import type { PosedBody } from '../../../lib/game/loadingPig/overlayPose'
-
-/** The grunt's art: class 0 is kind 1 (0x4C2E50), `pcgru`, its finest model
- * nearer than 1500 (frontend/detail-level.md); Medium and Low Detail's
- * models are #702's. */
-export const GRUNT_ART = 'pcgru_hi'
 
 /** What one draw places: the overlay's x, y, z and bearing, and the alpha. */
 export interface OverlayPlace {
@@ -45,17 +48,19 @@ export interface OverlayPlace {
 }
 
 export interface PigParts {
-  model: Model
-  textures: Texture[]
+  arts: BodyArts
   skeleton: Bone[]
 }
 
 export interface OverlayPigScene {
   /** Put on another nation's uniform — a rebuild, as the frontend's pig does. */
   dress(parts: PigParts): void
-  /** Draw the pig at `place` in `body`'s pose, or nothing when `body` is null;
+  /** Draw the pig at `place` in `body`'s pose, in the model `distances` has for
+   * its depth, or nothing when `body` is null;
    * the canvas is `width`×`height` and see-through where no pig is. */
-  render(place: OverlayPlace, body: PosedBody | null): HTMLCanvasElement
+  render(place: OverlayPlace, body: PosedBody | null, distances: DetailDistances): HTMLCanvasElement
+  /** Which of its three models it was last drawn in: the debug surface's. */
+  worn(): BodyModel | null
   resize(width: number, height: number): void
   dispose(): void
 }
@@ -82,39 +87,41 @@ export function createOverlayPig(width: number, height: number): OverlayPigScene
   let pig: Pig | null = null
   let rootBind = { x: 0, y: 0, z: 0 }
 
-  /** The materials it is drawn in, and each one's own alpha cut. */
-  let unlit: THREE.Material[] = []
-  let cuts: number[] = []
+  let bodies: PigBodies | null = null
+
+  /** Each of its materials' own alpha cut. */
+  const cuts = new Map<THREE.Material, number>()
 
   const undress = (): void => {
-    for (const material of unlit) material.dispose()
-    unlit = []
-    cuts = []
-    if (!pig) return
-    place.remove(pig.mesh)
-    pig.dispose()
+    cuts.clear()
+    if (pig) place.remove(pig.mesh)
+    if (bodies) bodies.dispose()
     pig = null
+    bodies = null
   }
 
   return {
     dress(parts) {
       undress()
-      pig = buildPig(parts.model, parts.textures, parts.skeleton)
+      // Unlit, see-through: the textures as they are, at the model's alpha.
+      const built = buildWholePig(parts.arts, parts.skeleton, BodyModel.Middle, { lit: false })
+      pig = built.pig
+      bodies = built.bodies
+      for (const material of Object.values(bodies.materials).flat()) {
+        cuts.set(material, material.alphaTest)
+        material.transparent = true
+      }
       // The mesh alone, model space y-down: the overlay's matrix does the
       // flip (its middle row), not the group `buildPig` hangs it in.
       pig.group.remove(pig.mesh)
       place.add(pig.mesh)
       const root = parts.skeleton[0]
       rootBind = root ? { x: root.x, y: root.y, z: root.z } : { x: 0, y: 0, z: 0 }
-      // Unlit, see-through: the textures as they are, at the model's alpha.
-      unlit = buildTextureMaterials(parts.model, parts.textures, { lit: false })
-      cuts = unlit.map((material) => material.alphaTest)
-      for (const material of unlit) material.transparent = true
-      pig.mesh.material = unlit
     },
-    render(at, body) {
+    render(at, body, distances) {
       const shown = pig
-      if (shown && body) {
+      if (shown && bodies && body) {
+        bodies.wear(bodyModel(distances, at.z))
         const rows = tokenRows(at.bearing)
         // The exe's row-vector matrix in three's column form, its z (away
         // from the eye) negated into three's: a proper turn, no mirror.
@@ -139,10 +146,10 @@ export function createOverlayPig(width: number, height: number): OverlayPigScene
         // scaled with it: the texture's own holes stay holes and the rest
         // fades whole. Never 0, which would rebuild the shader.
         const opacity = at.alpha / 255
-        unlit.forEach((material, index) => {
+        for (const [material, cut] of cuts) {
           material.opacity = opacity
-          material.alphaTest = (cuts[index] ?? 0) * Math.max(opacity, 1 / 255)
-        })
+          material.alphaTest = cut * Math.max(opacity, 1 / 255)
+        }
         shown.mesh.visible = true
       } else if (shown) {
         shown.mesh.visible = false
@@ -150,6 +157,7 @@ export function createOverlayPig(width: number, height: number): OverlayPigScene
       renderer.render(scene, camera)
       return renderer.domElement
     },
+    worn: () => (bodies ? bodies.worn() : null),
     resize(newWidth, newHeight) {
       renderer.setSize(newWidth, newHeight, false)
       camera.aspect = newWidth / newHeight

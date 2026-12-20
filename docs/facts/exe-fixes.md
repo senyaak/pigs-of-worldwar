@@ -108,6 +108,22 @@ and a mistake in it stops it. The remake handles every defect the same way
   `[exe-fix]` The three tests compare with −1, so the best pig of any side
   can win them.
 
+- **Four maps' trees are not there to be seen at High Detail.** High swaps
+  each placed tree for an "H" version of itself without asking whether the map's
+  archive has that model (0x4A7240; a name it has none of answers −1 from
+  0x4A6D00), and the piece is then built with no model: nothing is drawn, and its
+  box stands (0x45E3DC → 0x45E44E, 0x45E1BD). So it goes for every one of SNAKE's
+  164 TREEP, DEMO2's 27, DEMO's 22 TREEPA and EASY's one TREEG, SNAKE being a
+  campaign map (`frontend/detail-level.md` § On the shipped maps,
+  `detail-level-trees.py`). At Medium and Low all of them are drawn.
+
+  The core builds it as the exe has it: `swapTrees` in `lib/game/treeSwap.ts`,
+  pinned by `unit/treeSwap.spec.ts` and `e2e/002/detail-level.spec.ts`.
+
+  The patch is built, switched off: `treeModels` in `lib/game/patches.ts`.
+  `[exe-fix]` A tree whose "H" version the archive has no model for stays the
+  plain one the map placed, where it placed it.
+
 ## Defects built as the exe has them
 
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes
@@ -361,6 +377,16 @@ and a mistake in it stops it. The remake handles every defect the same way
   Source: `movement/pig-contact.md` § The friction cap with a second body; #194.
   Built as the exe has it: `respondPigToBody` in `lib/game/pigContact.ts`,
   which nothing calls yet (#769).
+- **A box met on a z face is touched on the opposite face.** 0x403320 works out
+  where the line to the overlap goes through the met box, and for a z face
+  writes the point with the sign of z turned round (0x403C46..0x403C52,
+  0x403D33), so it lies the box's whole depth away; the normal is right. A body
+  that meets a thing along that thing's z is turned as if it had been touched on
+  the far side. Source: `movement/box-box.md` § `0x403320`; #1228. Built as the
+  exe has it for a piece of scenery knocked loose: `boxContact` in
+  `lib/game/boxContact.ts`, pinned by `unit/boxContact.spec.ts`. The value a
+  patch would take: the point where the line passes the face it was tested
+  against. No patch is written.
 - **The emitter's puffs drift mirrored.** The puff emitter 0x4754F0 builds
   each effect at the yaw `0x1000 − h` plus its arm's add, where `h` is the
   pig's heading (0x47552B..0x475535); a direction that turned with the pig

@@ -122,10 +122,11 @@ export interface Obstacle {
    * a crate that has been collected. */
   id: number
   /** Mutable, and only for the boxes that move: a VEHICLE being driven, and
-   * set down on the ground under it (lib/game/hullSetDown.ts), and a BIG_GUN
-   * or PILLBOX being turned, through `ObstacleField.moveTo`
-   * (lib/game/drive.ts, lib/game/gunTurn.ts). Everything else is placed once
-   * at load and never touched. */
+   * set down on the ground under it (lib/game/hullSetDown.ts), a BIG_GUN or
+   * PILLBOX being turned (lib/game/drive.ts, lib/game/gunTurn.ts), and a
+   * breakable knocked loose (lib/game/wokenPieces.ts), all through
+   * `ObstacleField.moveTo`. Everything else is placed once at load and never
+   * touched. */
   x: number
   z: number
   /** The box's upper face: SMALLER than `bottom`, because Y counts down. */
@@ -149,15 +150,18 @@ export interface Obstacle {
   /**
    * A VEHICLE's body, and how it leans: its pitch and roll after the yaw
    * (lib/game/hullFrame.ts), so the box is turned AND leaned as the hull is
-   * (`vehicleBodyOf`). Absent on every other record, whose box stands upright.
+   * (`vehicleBodyOf`). A breakable knocked loose has one too, from its first
+   * move on. Absent on every other record, whose box stands upright.
    */
   tilt?: HullTilt
 }
 
 /** Where a box that moves is now: across the ground, its turn, and how high —
  * a hull's height follows the ground it is set down on — and, for a vehicle's
- * body, how it leans. */
-export type ObstaclePose = Pick<Obstacle, 'x' | 'z' | 'turn' | 'top' | 'bottom' | 'tilt'>
+ * body, how it leans. A breakable knocked loose may come to stand on another of
+ * its sides (lib/game/propBox.ts), so its extents across go with it. */
+export type ObstaclePose = Pick<Obstacle, 'x' | 'z' | 'turn' | 'top' | 'bottom' | 'tilt'> &
+  Partial<Pick<Obstacle, 'halfX' | 'halfZ' | 'sloped'>>
 
 /** What locomotion asks about the things in its way. */
 export interface Obstruction {
@@ -291,8 +295,8 @@ const bodyBox = (body: Obstacle, tilt: HullTilt): Oriented =>
 /** A box that does not lean: every record but a vehicle's body. */
 const UPRIGHT: HullTilt = { pitch: 0, roll: 0 }
 
-/** Any box of this world as an oriented box, game space: a vehicle's body
- * turned and leaned (`bodyBox`), every other record upright and turned by its
+/** Any box of this world as an oriented box, game space: a vehicle's body or a
+ * loose piece turned and leaned (`bodyBox`), every other record upright and turned by its
  * yaw, from its `top` to its `bottom` — a ramp's whole box, the slope not
  * cut off it. */
 export function orientedOf(box: Obstacle): Oriented {
@@ -605,7 +609,8 @@ export class ObstacleField implements Obstruction {
       moved: [...this.shifted].flatMap((id) => {
         const box = this.obstacles.find((one) => one.id === id)
         if (!box) return []
-        const pose = { id, x: box.x, z: box.z, turn: box.turn, top: box.top, bottom: box.bottom }
+        const { x, z, turn, top, bottom, halfX, halfZ, sloped } = box
+        const pose = { id, x, z, turn, top, bottom, halfX, halfZ, sloped }
         return [box.tilt === undefined ? pose : { ...pose, tilt: { ...box.tilt } }]
       })
     }
@@ -622,8 +627,8 @@ export class ObstacleField implements Obstruction {
    * obstacle would be wrong in both directions at once.
    *
    * Cheap enough at the rate it is called: one mount, on the frames a player
-   * is actually driving or turning it. It leaves the box's own dimensions alone and
-   * re-files it under the cells its new footprint can reach.
+   * is actually driving or turning it, and the few pieces knocked loose. It
+   * re-files the box under the cells its new footprint can reach.
    *
    * The HEIGHT moves with it: a hull is set down on the ground under it every
    * frame it drives (lib/game/hullSetDown.ts), and a pig walking up to one, or
@@ -647,9 +652,11 @@ export class ObstacleField implements Obstruction {
     box.bottom = pose.bottom
     // A vehicle's pose is its BODY's, its kind's box about the body
     // (lib/game/hullCollider.ts, `colliderBox`), and it leans as the hull now does.
-    if (box.tilt !== undefined && pose.tilt !== undefined) {
-      box.tilt = { pitch: pose.tilt.pitch, roll: pose.tilt.roll }
-    }
+    if (pose.tilt !== undefined) box.tilt = { pitch: pose.tilt.pitch, roll: pose.tilt.roll }
+    // …and a piece knocked loose stands on whichever side is down.
+    box.halfX = pose.halfX ?? box.halfX
+    box.halfZ = pose.halfZ ?? box.halfZ
+    box.sloped = pose.sloped ?? box.sloped
     this.shifted.add(id)
     const span = spanOf(box)
     const from = this.cell(box.x - span, box.z - span)

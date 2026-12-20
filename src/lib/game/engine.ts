@@ -22,6 +22,8 @@ import { isProvingGround } from './provingGround'
 import { bootsTarget, targetsOf } from './targets'
 import type { Target } from './targets'
 import { missionTargetIds } from './endOfGame'
+import { createWokenPieces } from './wokenPieces'
+import type { WokenPieces } from './wokenPieces'
 import { createScenery } from './scenery'
 import type { Scenery } from './scenery'
 import { createAirDrops } from './airDrop'
@@ -330,6 +332,8 @@ export interface Engine {
    * is drawing (lib/game/bonePose.ts). */
   readonly pose: BonePose
   readonly targets: Target[]
+  /** The breakables knocked loose (lib/game/wokenPieces.ts). */
+  readonly woken: WokenPieces
   /** How many of the map's MISSION targets are still standing — the dummies and
    * the shooting targets alone, and every one the map carries whether the script
    * has placed it or not (lib/game/endOfGame.ts). */
@@ -1202,6 +1206,28 @@ export function createEngine(parts: EngineParts): Engine {
     emit: bus.emit
   })
 
+  /** The breakables knocked loose, on the ground and among the bodies a flying hull
+   * meets (lib/game/wokenPieces.ts, lib/game/battle/toss.ts). */
+  const woken = createWokenPieces(
+    {
+      targets,
+      objects,
+      obstacles,
+      ground: {
+        height: setDownGround(cellsOf(query)),
+        normal: (x, z) => query.normal(x, z),
+        tileType: (x, z) => query.tileType(x, z)
+      },
+      crates: () => {
+        const falling = new Set(airDrops.live().map((one) => one.id))
+        return scenery.remaining().flatMap((one) => (falling.has(one.id) ? [] : [one.body]))
+      },
+      vehicles: () => new Set(indoors.all().flatMap((one) => (one.mount === 'vehicle' ? [one.id] : []))),
+      buildings: () => new Set(indoors.all().flatMap((one) => (one.mount === 'building' ? [one.id] : [])))
+    },
+    bus.emit
+  )
+
   // A building's health is kept in points (lib/game/wreck.ts), a ground
   // hull's in 128ths (lib/game/hullDamage.ts); the exe keeps both at `[+0x4C]`
   // in 128ths.
@@ -1260,6 +1286,7 @@ export function createEngine(parts: EngineParts): Engine {
     /** What ENDS the mission (lib/game/endOfGame.ts). */
     targetsLeft,
     targets,
+    woken,
     onChanged,
     bus,
     random,
@@ -1361,6 +1388,8 @@ export function createEngine(parts: EngineParts): Engine {
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
     // what launched them.
     tumbles.update(STEP_SECONDS)
+    // …and every breakable knocked loose, by the same world step.
+    woken.update(STEP_SECONDS)
     // The deaths playing out — after the tumbles, so a thrown corpse lands
     // before it goes off (lib/game/corpses.ts).
     corpses.update(STEP_SECONDS)
@@ -1551,6 +1580,7 @@ export function createEngine(parts: EngineParts): Engine {
           pitch: one.lean.pitch,
           roll: one.lean.roll
         })),
+        loose: woken.drawn(),
         effects: [...effects.all()],
         puffs: [...puffs.all()],
         numbers: [...numbers.all()],
@@ -1566,6 +1596,7 @@ export function createEngine(parts: EngineParts): Engine {
     pose: bones,
     targets,
     targetsLeft,
+    woken,
     shots,
     grenades,
     mines,

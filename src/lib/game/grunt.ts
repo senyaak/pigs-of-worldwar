@@ -1216,11 +1216,12 @@ export function createGruntBrain(): Brain {
         }
         if (step.kind === 'shore') {
           // `Pig::MakeForShore` 0x472DD0 on the acting pig while its turn
-          // runs: the exe's swim to the shore, which the battle runs only in
-          // mode 13 (lib/game/walkAway.ts). Not built for the computer's turn
-          // (#1002).
+          // runs, the latch up and 0 (0x4462FD..0x44630C): the pig's own walk
+          // to the nearest dry tile, which the battle runs (lib/game/walkHome.ts,
+          // `makeForShore`). The arm stands while it swims
+          // (0x4462F5 → 0x4463B9) and faces the target once it is out.
           ashore = true
-          throw new Error('the charge arm makes for the shore (0x446300), which the computer’s turn does not build')
+          return say('lay-shore', { kind: 'shore' })
         }
         // Far from a charge laid with no wait running: the target set aside
         // (`[ai+0x3C8]`, 0x446297), the head of the enemy list

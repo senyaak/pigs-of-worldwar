@@ -11,11 +11,10 @@
 
 import { test, expect } from '@playwright/test'
 
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { BARREL_SOUND } from '../src/renderer/src/audio/battle'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import type { BattleEvent } from '../src/lib/game/events'
+import { earsThat, noted } from './listening'
 
 interface Heard {
   name: string
@@ -26,11 +25,8 @@ interface Heard {
 /** The sounds one event asks the bank for. */
 const heard = (event: BattleEvent): Heard[] => {
   const played: Heard[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-  }
-  createBattleAudio(() => bank).listen(event)
+  const ears = earsThat((ask) => void played.push(noted(ask)))
+  createBattleAudio(ears).listen(event)
   return played
 }
 

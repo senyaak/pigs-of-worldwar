@@ -145,14 +145,15 @@ export const listen = (core: BattleCore): void => {
         core.jetpack.drawn(game.currentPig)
         state.handRow = drawnRow(skill, state.handRow)
       },
-      broke: ({ target, at }) => {
+      broke: ({ target, at, worn }) => {
         // A different effect from the hit, and the one play remembers as smoke.
         effects.broke(at)
         scenery.remove(target)
         // The turn stops here and the camera stays on the spot. What comes
         // next — a crate under a canopy, most of the time — is watched from the
-        // same wait (lib/game/aftermath.ts).
-        state.aftermath = beginAftermath(at)
+        // same wait (lib/game/aftermath.ts). It is the wait after a weapon's use
+        // (`turns/aftermath.md`), so a piece that wears out by itself begins none.
+        if (worn !== true) state.aftermath = beginAftermath(at)
         // …and its own command, which is the last thing the exe's break handler
         // does (0x48d972). This is what drops the next crate in — but NOT YET:
         // the dummy has to finish coming apart before the crate starts coming

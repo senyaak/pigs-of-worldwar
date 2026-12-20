@@ -12,8 +12,6 @@
 
 import { test, expect } from '@playwright/test'
 
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { Game } from '../src/lib/game/game'
@@ -23,6 +21,7 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { BattleEvent } from '../src/lib/game/events'
 import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
+import { earsThat, noted } from './listening'
 
 interface Heard {
   name: string
@@ -64,11 +63,8 @@ function rig(): { pig: Pig; jetpack: ReturnType<typeof createJetpack>; events: B
 /** What the battle's listener asks the bank to play for these events. */
 function hear(batch: BattleEvent[]): Heard[] {
   const played: Heard[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-  }
-  const audio = createBattleAudio(() => bank)
+  const ears = earsThat((ask) => void played.push(noted(ask)))
+  const audio = createBattleAudio(ears)
   for (const event of batch) audio.listen(event)
   return played
 }

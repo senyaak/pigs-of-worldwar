@@ -118,6 +118,7 @@ function bench(options: BenchOptions) {
       drawing = options.draw ?? 0
     },
     door() {},
+    shore() {},
     doorNamed: () => false,
     view: NO_VIEW,
     cells: () => options.cells ?? { flags: () => 0, height: () => 0 }
@@ -498,6 +499,7 @@ test('#574 R4: at the engine’s 60 steps a second the shot still leaves on the 
       },
       hold() {},
       door() {},
+      shore() {},
       doorNamed: () => false,
       view: NO_VIEW,
       cells: () => ({ flags: () => 0, height: () => 0 })

@@ -24,6 +24,7 @@ import { expect, test } from '@playwright/test'
 
 import { GAME_DIR } from '../launch'
 import { loadClips, loadGameText, loadMapObjects, loadModel, loadTerrain } from '../../src/main/assets'
+import { SHIPPED_PATCHES } from '../../src/lib/game/patches'
 import { nations } from '../../src/lib/game/teams'
 import { fielded, mapSquads, musterGame } from '../../src/lib/game/muster'
 import { buildQuery, createEngine } from '../../src/lib/game/engine'
@@ -193,7 +194,7 @@ test('a computer pig walks to shoot, then fires', async () => {
   test.setTimeout(180_000)
   if (!haveGame()) test.skip(true, `no game install at ${GAME_DIR}`)
   // The walk's patch on (lib/game/walkPatch.ts).
-  const { engine, game, heard } = await battleOn({ walk: true, pauseBar: false, awardSide: false })
+  const { engine, game, heard } = await battleOn({ ...SHIPPED_PATCHES, walk: true })
 
   // Turn after turn until a computer pig decides to walk to shoot.
   let walkAt = -1

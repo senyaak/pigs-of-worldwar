@@ -24,6 +24,18 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   everyone but the commando, the engineers and the two top heroes forgets a
   lone mine tile and thickens a mine field (`ai/path-search.md` § Building
   it, 0x461F12..0x461F50, 0x46206A..0x46218D).
+- `[exe]` A pig on the grid's outermost row or column, or past it, gets its
+  grid like any other, and the turn goes on. Its own cell is open; past the
+  first or last row nothing of the grid is reached from it. The words lie row
+  after row, so past the first or last column the pig opens a cell of the row
+  beside, and the ground inside is reached from there. The grid's own cells
+  come out as the exe's fill leaves them: that fill runs on over the game's
+  other memory, which leads nowhere back, but a word past the last row takes
+  one of its 128 seeds (`ai/path-rim.md`, 0x462750, 0x462330).
+  `lib/game/searchGrid.ts`, `fill`; `unit/searchGridRim.spec.ts`, and OASIS in
+  `e2e/002/machine-soak.spec.ts` (#1335). What the exe's fill does to that
+  other memory is not read (§ What is still open there), and nothing of it is
+  built.
 - `[exe]` Every tree, bush, stump and other piece of scenery, every PROPOINT
   and drum, and every other pig, vehicle and building fences the grid with a
   ring of its corner radius plus 128: under about two tiles across that is
@@ -380,11 +392,25 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[gap]` The exe's word for the step of that far re-think is the record's
   heap address (0x4462B2), which no static reading gives; the brain presses
   nothing on it (the read: senyaak/pigs-disasm#883).
-- `[gap]` In a swimming clip the arm sends the pig for the shore with
-  `Pig::MakeForShore` (0x446300), which the computer's turn does not build: the
-  brain refuses that step with an error. It needs the walk patch and a pig
-  that swims to reach
-  ([#1002](https://github.com/senyaak/pigs-of-worldwar/issues/1002)).
+- `[exe]` **There in a swimming clip** (5, 6 or 0x4A, 0x470160 at 0x4462E6)
+  with nothing laid, the arm calls `Pig::MakeForShore` on its own pig, raises
+  `[ai+0x500]` and answers 0, no input (0x4462FD..0x44630C); while the pig still
+  swims with the latch up it answers 0 again (0x4462F5 → 0x4463B9); out of the
+  water it turns to face the target and clears the latch (0x446317..0x44633F),
+  then asks for the skill and presses FIRE where it stands. The call is the
+  water's own search and walk: eight rays to the nearest dry tile, the pig put
+  in state 2 to its centre (`water/notes.md`, 0x472DD0..0x473308), which its
+  own update walks in any mode and turn, out on the first step on dry ground
+  inside the box (`terrain/boundary.md`, state 2), or dead on the spot when no
+  ray finds a tile (lib/game/noShore.ts). The turn runs on and stays the pig's.
+  The brain's order `shore` (`lib/game/orders.ts`), `makeForShore` in
+  `lib/game/walkHome.ts`, its rung in `lib/game/grunt.ts`;
+  `unit/shoreWalk.spec.ts`. Met only with the walk patch on: the shipped walk
+  is refused before any water.
+- `[gap]` A pig whose class drowns never reaches that step: the brain's own
+  shore rung, which stands before every arm (`lib/game/grunt.ts`, "IN THE
+  WATER a non-swimmer has exactly one thought"), walks it out by a ring search
+  of its own first. The rung cites no reading: #1354.
 - `[exe]` No plan is ever of kind 4: the scorer gives kind 4 no price
   (0x442609..0x442623 → 0x443F67) and keeps only a record priced above 0
   (0x443F85; `ai/skill-choice.md`, "Kind 4 has no arm in the scorer"), so its

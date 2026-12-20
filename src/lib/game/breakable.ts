@@ -192,6 +192,19 @@ export const isStructure = (name: string): boolean =>
   /^(S1|ST|BR|M1|SN|CA|W1)[FRWS]/.test(name.toUpperCase())
 
 /**
+ * The breakables whose own TakeDamage prints the number of a hit: the kinds
+ * 0x43..0x4B, by the name table TARGET to TARGET5, the stands T_SUP to T_SUP3
+ * and DUMMY (0x48D9C2..0x48D9D4; `damage/dummy.md`, a target shows the hit and
+ * a wall does not). `[exe]`
+ */
+const PRINTS_HIT = new Set([
+  'TARGET', 'TARGET2', 'TARGET3', 'TARGET4', 'TARGET5', 'T_SUP', 'T_SUP2', 'T_SUP3', 'DUMMY',
+])
+
+/** Whether the breakable's own TakeDamage prints a number for this model. */
+export const printsHit = (name: string): boolean => PRINTS_HIT.has(name.toUpperCase())
+
+/**
  * …and whether it is MADE OF METAL — a gun, a machine, a drum, a gate.
  *
  * `I_METAL` had been written up as "a blast inside a bunker", which made it
