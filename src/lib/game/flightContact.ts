@@ -14,7 +14,7 @@
 // the body stays in the object by whatever the step carried it, at most its
 // least half-extent (the set-back 0x407083..0x4072B1), and is out again in the
 // next steps. Here it is put back on the face, so that the meeting is one
-// contact, which is how #771 asks it to count.
+// contact; counting it on every step as the exe does is #1337.
 //
 // Pure, game space, Y-down.
 

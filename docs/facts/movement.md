@@ -116,12 +116,13 @@
   every step the two boxes still overlap, parting or not (0x407A6C,
   `movement/pairing.md`), so a pig still in the box a step later has its spin
   halved and its pair stepped again. Here the pig is put back on the face and a
-  meeting is one contact, as senyaak/pigs-of-worldwar#771 asks.
+  meeting is one contact; senyaak/pigs-of-worldwar#1337.
 - `[gap]` **Two things a side contact does in the exe are not built.** A
   FLYING pig's fall damage over 250 is charged on any object contact that is
   not a grazing one, a side's included (0x47770B, 0x477713); here only a top
   charges it. And a plain jump that touches any object loses its push and has
   its frame count set back to 3 (0x47754B..0x477558).
+  senyaak/pigs-of-worldwar#1337.
 - `[exe]` **A MAD pig thrown out of a wall faces the way it was thrown**
   (`movement/flight-spin.md` § The other turns, 0x46FC85..0x46FCAB); a sane
   one keeps its facing ([weapons/gas.md](weapons/gas.md) § 25 MADNESS).
