@@ -32,8 +32,11 @@ test('the sides are one bit each, and every map partitions along them', () => {
   // A campaign map fields two.
   expect(spawnTeams(pog('LIBERATE')).map((side) => side.length)).toEqual([5, 5])
   // FINAL is the one that uses all six bits — which is what says they ARE
-  // six independent bits rather than a number.
-  expect(spawnTeams(pog('FINAL')).length).toBe(MAX_TEAMS)
+  // six independent bits rather than a number…
+  expect(new Set(mapSpawns(pog('FINAL')).map((spawn) => spawn.team)).size).toBe(MAX_TEAMS)
+  // …and it still fields two: exe 0x4A6052..0x4A6110 puts every computer
+  // marker on the one computer side, its bit unread (army/final-army.md § 2).
+  expect(spawnTeams(pog('FINAL')).map((side) => side.length)).toEqual([5, 6])
 
   // The training ground carries exactly one marker, because it is a
   // tutorial and not a battle — and that ONE side is what it fields.

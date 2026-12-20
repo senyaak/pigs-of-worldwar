@@ -156,11 +156,44 @@
   `skills/crate-makers.md` § The skip-turn ladder. `airCalled` in `lib/game/battle/state.ts`, read by
   `lib/game/specialPrice.ts`; `unit/airCalled.spec.ts`.
 
-- `[gap]` **Two sides, though a map offers up to six.** The spawn markers name
-  six (FINAL uses all of them, the arenas four); the battle fields the first
-  two it finds, because there is no AI for the rest. There is no filling in
-  either way: CAMP fields ONE side of ONE pig, because that is what the
-  training ground carries, and a map with no markers refuses to open.
+- **The computer is one side, whatever side bits its markers carry.** A
+  marker that is not the player's puts its pig on the first side of the battle
+  that is the computer's, on that side's next roster slot, in the map file's
+  order; the six side bits are not read there. FINAL is the one map it shows
+  on: its gunner and its five ACEs lie across five bits and are one army of
+  six. On every other map the computer's markers carry a single bit. There is
+  no filling in: CAMP fields ONE side of ONE pig, because that is what the
+  training ground carries, and a map with no markers refuses to open. `[exe]`
+  `army/final-army.md` § 2, 0x4A6052..0x4A6110. `spawnTeams`,
+  lib/game/spawns.ts; `unit/finalArmy.spec.ts`, every map's bits off the
+  install in `e2e/002/final-army.spec.ts`.
+- `[gap]` **An arena's four players' sides field two**, the first two of them:
+  `SIDES_FIELDED`, lib/game/muster.ts.
+
+- **The last mission's enemy is IZZY for two turns, then five foreign ACEs.**
+  `[exe]` `army/final-army.md`; lib/game/finalArmy.ts, `unit/finalArmy.spec.ts`,
+  `e2e/002/final-army.spec.ts`.
+  - On map id 24, whatever launched it (0x41A580), the launch writes over the
+    roster it has just rolled. Its first pig is IZZY, a GUNNER of Team Lard in
+    the PILLBOX at x 7424, z −320, in Lard's uniform with Lard's angry eyes;
+    his voice and origin stay the roll's (0x41A589..0x41A5D4).
+  - The next five are the ACEs, one for each nation but the player's, in the
+    order British, French, American, Russian, Japanese, German: SAINT NICK, LE
+    RENARD, BIG-MAT, YAKOBSKI, TAPAZUKI, HERR GUERIN (0x41A5DE..0x41A633).
+    They stand, in that order, at (9920, 8320), (−8192, 9088), (−7808, −9024),
+    (8704, −8832) and (1152, 6400). Each wears its own nation's uniform
+    (0x4A60E1), speaks its language and has its turn's music; its voice stays
+    the roll's. An ACE is class 16: 200 points, a HERO's walk of 15, and a kit
+    that ends in SHOCKWAVE (`0x4D02E0 + 16·128`).
+  - The ACEs start off the field and all five arrive on handover 3, the start
+    of the enemy's second turn, after IZZY has been given that turn too. So the
+    enemy plays IZZY, IZZY, the five in order, IZZY again and round, passing
+    the dead (`Team::NextPig`, 0x4993CB..0x4993ED).
+  - RETRY meets the same six, voices and all. The launch is not run again
+    and nothing else rolls the enemy (`army/final-army.md` § RETRY,
+    0x47E712..0x47E91F); the same holds of any mission's Lard pigs. START
+    MISSION after EDIT SQUAD is a new launch and a new roll. `launch`,
+    src/renderer/src/main.ts.
 
 - **Each pig drops in by its own marker, from the height of who it is.** In a
   game of one player a pig comes down under a canopy as the level opens only

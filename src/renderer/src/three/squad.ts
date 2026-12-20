@@ -224,7 +224,7 @@ export function fieldSquad(
       mesh,
       node,
       art: art.base,
-      nation,
+      nation: art.nation,
       hat,
       side: sideOf.get(pig.id) ?? 0,
       pose(turns, root) {

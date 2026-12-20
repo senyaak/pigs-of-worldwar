@@ -76,9 +76,9 @@ export const setFor = (skin: number): number =>
 /**
  * Whose four a turn's opening steps — the acting side, whose counter it is, and
  * the acting pig's own skin of origin, which picks the set (0x49122E) — or null
- * on a HUMAN's turn, which plays no music. The exe's three sites play only when the acting side answers 2, the computer's kind
- * (`speech/pigs.md` § The MUSIC, 0x491208, 0x490D9D, 0x48FC12;
- * `army/team-kind.md`).
+ * on a HUMAN's turn, which plays no music. The exe's three sites play only when
+ * the acting side answers 2, the computer's kind (`speech/pigs.md` § The MUSIC,
+ * 0x491208, 0x490D9D, 0x48FC12; `army/team-kind.md`).
  */
 export function turnMusic(
   turn: Pick<TurnBegan, 'player' | 'computer' | 'origin'>
