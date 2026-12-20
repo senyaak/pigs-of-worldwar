@@ -180,12 +180,16 @@ test('letting the sights go puts the zoom back to none on the next frame, with n
   // the next frame. The remake's zoom is the 0..0x1000 creep, and the field of
   // view is laid off it each frame (three/battle/show.ts).
   const sights = createSights(() => 0.5)
-  const frame = { holding: SKILL.SNIPER_RIFLE, mayAct: true, firing: false, turning: 0, delta: 1 / 25 }
+  // Nothing down the sights: the ray misses, so the zoom creeps to 0x1000
+  // (0x4A0550 answers -1, taken as 0x1000 at 0x44F79E).
+  const frame = { holding: SKILL.SNIPER_RIFLE, mayAct: true, firing: false, turning: 0, delta: 1 / 25, ray: NOTHING_HIT }
   sights.rearm(SKILL.SNIPER_RIFLE)
   sights.setHeld(true)
   for (let step = 0; step < 40; step++) sights.advance(frame)
   expect(sights.zoom()).toBeGreaterThan(0.25)
+  expect(sights.magnify()).toBeGreaterThan(1)
   sights.setHeld(false)
   sights.advance(frame)
   expect(sights.zoom()).toBe(0)
+  expect(sights.magnify(), 'the focal is back at rest, nothing left to glide').toBe(1)
 })
