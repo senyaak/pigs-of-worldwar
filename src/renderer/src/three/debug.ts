@@ -871,6 +871,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
             heading: pig.heading
           }))
         })),
+      secondLap: () => game.secondLap,
       bodies: () => parts.bodies(),
       /** What the map put on its ground: how many records were drawn, and
        * where each one landed — the spec's only view of placement. */

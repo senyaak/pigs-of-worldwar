@@ -94,4 +94,6 @@ the step picks are [films.md](films.md); the save's fields are
   senyaak/pigs-of-worldwar#1364's.
 
 Specs: `unit/campaignLap.spec.ts`, `unit/save.spec.ts`, `unit/films.spec.ts`,
-`unit/finalArmy.spec.ts` (#706 R4), `unit/grunt.spec.ts` (#706 R3).
+`unit/finalArmy.spec.ts` (#706 R4), `unit/grunt.spec.ts` (#706 R3); in the
+running build `e2e/002/campaign-lap.spec.ts`, FINAL won into the lap and
+into the stop.
