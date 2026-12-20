@@ -36,6 +36,7 @@ import type { ProjectileMark } from './projectileMark'
 import type { JetpackState } from './jetpack'
 import type { AirshipView } from './airships'
 import type { StrikeView } from './strikeCamera'
+import type { Visited } from './passCamera'
 import type { Point } from './pose'
 import type { PigId } from './events'
 
@@ -230,10 +231,9 @@ export interface BattleSnapshot {
   /** The mission being OVER, and which pig its camera is on — the exe's mode 2
    * (lib/game/endOfGame.ts). Null while there is a game to play. */
   ending: EndOfGame | null
-  /** The pig the turn's end has the camera on, left under twenty points — the
-   * exe's mode 16, watched from camera mode 3's cut (lib/game/hurtWatch.ts,
-   * lib/game/subjectCut.ts). Null when there is none. */
-  hurtWatch: PigId | null
+  /** The pig the turn's end has put the camera on, dead or badly hurt, as camera
+   * mode 3 reads it (lib/game/passCamera.ts). Null when mode 3 has no pig. */
+  visited: Visited | null
   /** The battle clock `[0x520878]`, whole hundredths since the battle began
    * (lib/game/battle.ts `BattleView`): what the water grid moves on. */
   clock: number
