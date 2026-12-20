@@ -101,6 +101,12 @@ and death lines are written up where they are built,
   (`src/renderer/src/ui/battle/open.ts`), and a won mission puts them on the
   roster (`voiced`, `src/lib/game/roster.ts`). Spec: `unit/save.spec.ts`,
   `unit/pigVoice.spec.ts`.
+- **A campaign pig's voice is its roster slot's identity + 1, its tongue its
+  name row's nation**, for a renamed pig and a DRAFT as for any (`[slot+2]`,
+  `[slot+3]`, written by the roller 0x482520 and read by the battle's build).
+  `[exe]` `speech/pigs.md`, `frontend/mardy-pigs.md` § The pigs. Code: the
+  own side of `mapSquads`, `src/lib/game/muster.ts`. Spec:
+  `unit/pigVoice.spec.ts`, `unit/mardyPigs.spec.ts`.
 - **A new pig starts all three at nought**: `Pig::Init` zeroes them
   (0x482221..0x482227), for the eight a team is born with (0x4826B5) and for
   every DRAFT (0x48273B). A pig that gets up after a mission keeps its own,
@@ -182,7 +188,7 @@ and death lines are written up where they are built,
   The random draw is the battle's own stream, taken only past the gate.
   Code: `src/lib/game/panting.ts`, the `panted` event, the cue `pant` in
   `src/renderer/src/audio/battle.ts`. Spec: `unit/panting.spec.ts`.
-- `[gap]` **Its twin, event 26, is not built**: the same gate and volume,
-  with the snout's emitter first and 47 `P_BREAT1` at a pitch of 95..110
-  (`anim/clip-event-sounds.md`, 0x473D4A), on clips 0, 18, 27 and 30 and
-  seven more.
+- `[exe]` **Its twin, event 26**: the same gate and volume, with the snout's
+  emitter first and 47 `P_BREAT1` at a pitch of 95..110
+  (`anim/clip-event-sounds.md`, 0x473D4A), on clips 0, 3, 16, 18, 27, 30, the
+  deaths and the cold idle: [clip-sounds.md](clip-sounds.md).

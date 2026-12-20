@@ -34,6 +34,7 @@ import { createFootsteps } from './footsteps'
 import { createColouredPuffs } from './colouredPuffs'
 import { createDoorRows } from './doorRows'
 import { createHeave } from './heave'
+import { createClipNoises } from './clipNoises'
 import { createPanting } from './panting'
 import { createWeaponDraw } from './weaponDraw'
 import { createCanopyBodies } from './canopyBodies'
@@ -519,6 +520,9 @@ export function createEngine(parts: EngineParts): Engine {
       // …and every plain landing raises the same ring, `Pig::Land`'s 0x1E
       // (0x470ae9), whatever its speed.
       landed: ({ at }) => effects.landingDust(at),
+      // …and so does a clip's thud on the ground, events 44 and 66: the same
+      // 0x1E through the same spawner (0x47457A, 0x474E45; lib/game/clipNoises.ts).
+      thudDust: ({ at }) => effects.landingDust(at),
       blasted: ({ at, effect }) => effects.blast(at, effect),
       // A swamp death's second effect, its grey streamers (lib/game/streamers.ts).
       streamersThrown: ({ at }) => effects.streamers(at),
@@ -571,6 +575,24 @@ export function createEngine(parts: EngineParts): Engine {
    * its pitch rolled off the battle's stream (lib/game/panting.ts). */
   const panting = createPanting(
     { pigs, anim, clips: world.clips, roll: () => Math.floor(random() * 0x8000) },
+    bus.emit
+  )
+  /** …and every clip's own noises, events 20..66: the groans, sighs, shivers,
+   * whimpers, brushes, scrapes, flaps and whoops, rolled off the battle's
+   * stream (lib/game/clipNoises.ts). The whoop asks whether the dying pig is
+   * watched and whether the game is over, both answered at the frame. */
+  const clipNoises = createClipNoises(
+    {
+      pigs,
+      anim,
+      clips: world.clips,
+      pose,
+      cold: idleColdFor(world.map),
+      roll: () => Math.floor(random() * 0x8000),
+      ground: (x, z) => query.height(x, z),
+      watchingDying: () => corpses.watching() !== null,
+      ending: () => battle.situation().ending
+    },
     bus.emit
   )
   /** …and the doorway's clip 7: its snort, its heave and its coin-flip fart,
@@ -1382,6 +1404,7 @@ export function createEngine(parts: EngineParts): Engine {
     footsteps.update()
     heave.update()
     panting.update()
+    clipNoises.update()
     doorRows.update()
     weaponDraw.update()
     numbers.update(STEP_SECONDS)

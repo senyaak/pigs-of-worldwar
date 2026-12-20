@@ -57,12 +57,22 @@ is picked (record 34). The two records' pictures and motion are in
   - **RENAME TEAM** opens the team-name entry over the screen; the name typed is
     the team's (0x42B161..0x42B18B). Its flag `[0x51AB94 + t]` has no reader, so
     the next CHANGE TEAM writes the nation's name over it.
-  - **CHANGE TEAM** steps the nation `(nation + 1) mod 6` past every nation a
-    side set up holds, its own included, and names the team and the pigs not
+  - **CHANGE TEAM** steps the nation the screen keeps for the side
+    (`[0x4C1F58 + 4t]`, written by the first visit and by every CHANGE TEAM)
+    `(nation + 1) mod 6` past every such nation a side set up holds, its own
+    included (0x42B935..0x42B94D), and names the team and the pigs not
     renamed by hand for it, with `Indu006` at 50 (0x42B86D..0x42B95D, 0x42A080,
     0x42B6E5).
   - **CHANGE RANKS** puts the light on the first pig (0x42C86E).
   - **NEXT PLAYER** opens the next side's screen; START GAME the battle.
+  - **A side renamed MARDY PIGS** becomes TEAM LARD on the spot, nation 6,
+    its eight pigs Lard Grunts (`frontend/mardy-pigs.md`, 0x42B190 →
+    0x42B2C4; [menu.md](menu.md)). The kept nation is not written, so CHANGE
+    TEAM gives it the nation after its old one, and the Grunts stay, 0x42A080
+    writing no class. Back from a skirmish every side's kept nation is its
+    team's (0x427116..0x42714D), Team Lard's 6. `mardySide` in
+    `lib/game/mardyPigs.ts`, `afterSkirmish` in `lib/game/multiPlayerSetup.ts`;
+    `unit/mardyPigs.spec.ts`.
 - `[exe]` **The light** (0x42ACE0): UP and DOWN walk the four actions or the five
   pigs, each stopping at its ends, and never cross from one to the other; LEFT
   and RIGHT on a pig step its class COMMANDO, GUNNER, SCOUT, SAPPER, ORDERLY,
@@ -117,8 +127,8 @@ is picked (record 34). The two records' pictures and motion are in
 ## The battle the sides field
 
 - `[exe]` **Each side fields its slots 0, 1, … in order**, under the nation,
-  names and classes its screen left (0x4A6390..0x4A64C3), the voice the name's
-  row + 1. `mapSquads` in `lib/game/muster.ts`.
+  names and classes its screen left (0x4A6390..0x4A64C3), the voice the
+  slot's identity + 1 and the tongue its row's nation (`speech/pigs.md`). `mapSquads` in `lib/game/muster.ts`.
 - `[exe]` **The machine plays the CPU sides and no other**: the side's human
   flag is the slot's, read by the battle's build alone (0x485A7F, 0x485C02). With
   A and B both PLAYER neither side is the computer's. `computer` in

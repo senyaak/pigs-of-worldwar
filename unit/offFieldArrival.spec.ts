@@ -19,6 +19,7 @@
 //   in state 8 or 1 (`objects/dead-pig-put-out.md`).
 
 import { test, expect } from '@playwright/test'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 
 import { EndCode } from '../src/lib/game/endOfGame'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
@@ -160,7 +161,7 @@ test('R1: on KEEP the two off-field pigs are not drawn, take no turn and are no 
   // of the battle carries neither, nor does the map (0x44E4E4,
   // scanner/inside-blip.md: a pig with that byte clear is drawn only inside).
   expect(engine.snapshot().pigs.map((one) => one.id)).toEqual([pigs[0].id, b.id])
-  const blips = pigBlips(game.players, 1, 0, (pig: Pig) => game.waiting(pig))
+  const blips = pigBlips(game.players, 1, 0, (pig: Pig) => game.waiting(pig), SHIPPED_PATCHES)
   expect(blips.map((one) => one.x)).toEqual([pigs[0].position.x, b.position.x])
   // No turn — exe: Team::NextPig passes over state 1 (0x4993CB..0x4993ED).
   // Every one of side B's turns before handover 30 is B1's.

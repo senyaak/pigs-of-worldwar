@@ -26,7 +26,9 @@
 // lib/game/mapRaster.ts.
 
 import { FRAME_SECONDS } from './ballistics'
-import { skinOf } from './nations'
+import { LARD, skinOf, TEAM_COLOURS } from './nations'
+import { GROUND_PALETTE } from './mapRaster'
+import type { Patches } from './patches'
 import type { MapObject } from '../formats/pog'
 import type { Pig, Player } from './game'
 import { isDead } from './health'
@@ -251,6 +253,26 @@ export const BLIP_COLOURS: readonly [number, number, number][] = [
   [255, 255, 0]
 ]
 
+/**
+ * A pig's blip colour by its SKIN. Team Lard's skin, 6, is past the six rows,
+ * and the library reads it with no clamp (dll 0x100049A9..0x100049DC): row 6
+ * is the next table's first, the ground palette's 0x1002BEB8, a dark brown
+ * (60, 50, 40) — FINAL's IZZY and a player's Team Lard alike
+ * (`scanner/board.md`, `army/campaign-lap.md`). That is the exe's defect,
+ * built as it is (docs/facts/exe-fixes.md).
+ *
+ * `[exe-fix]` The patch `lardBlip` gives skin 6 the one Lard colour the exe
+ * has, its words' row of the seven at 0x4CF1E0 (lib/game/nations.ts,
+ * `TEAM_COLOURS`), (255, 32, 255).
+ */
+export function blipColour(skin: number, patches: Patches): [number, number, number] {
+  const row = BLIP_COLOURS[skin]
+  if (row !== undefined) return row
+  if (skin === LARD) return patches.lardBlip ? [...TEAM_COLOURS[LARD]] : [...GROUND_PALETTE[0]]
+  console.warn(`skin ${skin} has no blip colour: drawn white`)
+  return BLIP_WHITE
+}
+
 /** What the acting pig flashes to, half the time (`v & 2` at 0x10003C0E). */
 export const BLIP_WHITE: [number, number, number] = [255, 255, 255]
 
@@ -350,7 +372,8 @@ export function pigBlips(
   players: readonly Player[],
   acting: number,
   clock: number,
-  away: (pig: Pig) => boolean
+  away: (pig: Pig) => boolean,
+  patches: Patches
 ): Blip[] {
   const blips: Blip[] = []
   // The exe's own halfway flip, on a clock this side counts in seconds.
@@ -374,10 +397,9 @@ export function pigBlips(
         z: pig.position.z,
         icon: 'iconpig',
         // The PIG's skin picks the colour (`[pig+0x1E4]`, `scanner/blips.md`),
-        // so FINAL's five ACEs are five colours on one side. Team Lard has no
-        // colour of its own in either table, so it falls back to white rather
-        // than reading past the end.
-        colour: active && flash ? BLIP_WHITE : (BLIP_COLOURS[skinOf(pig.nation)] ?? BLIP_WHITE)
+        // so FINAL's five ACEs are five colours on one side, and Team Lard
+        // reads past the table (`blipColour`).
+        colour: active && flash ? BLIP_WHITE : blipColour(skinOf(pig.nation), patches)
       })
     }
   }
