@@ -164,6 +164,23 @@ and a mistake in it stops it. The remake handles every defect the same way
   team colour table gives nation 6 (0x4CF1E0, `TEAM_COLOURS` in
   `lib/game/nations.ts`).
 
+- **The snow and rain jump when the camera turns through a zero.** The field
+  is dragged by the camera's turn since the last picture, the far layer by
+  the whole of it and the near by an eighth ([sky.md](sky.md)). The turn is
+  taken as two 16-bit subtractions of angles kept in 0..0xFFF (0x44F9C3 the
+  pitch, 0x44F9CA the yaw) and never wrapped to half a turn, so a heading
+  from 0x002 to 0xFFE is −4092 instead of 4: the far layers leave the screen
+  and come back one screen a picture, six or seven pictures later, about a
+  quarter of a second; the pitch passing level does the same
+  (`sky/snow-rain.md` § The turn term at the seam). The arithmetic is written
+  to move the field with a small turn; the missing wrap is the mistake.
+
+  The core builds it as the exe has it: `turnDeltas` in
+  `renderer/src/three/weatherField.ts`, pinned by `unit/weather.spec.ts`.
+
+  The patch is built, switched off: `weatherSeam` in `lib/game/patches.ts`.
+  `[exe-fix]` The turn is taken the short way round, within half a turn.
+
 ## Defects built as the exe has them
 
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes

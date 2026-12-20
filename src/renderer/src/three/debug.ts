@@ -472,6 +472,9 @@ export interface DebugParts {
     onScreen: number
     fallen: number
   } | null
+  /** Take the snow or rain off the picture, or put it back: in a pause, the
+   * same frozen world with it and without it (three/weather.ts). */
+  paintWeather: (live: boolean) => void
   /** Whether the beat after a blow is still running. */
   aftermath: () => boolean
   /**
@@ -818,6 +821,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       propDrawn: (id: number) => props.drawn(id),
       sky: () => parts.sky(),
       weather: () => parts.weather(),
+      paintWeather: (live) => parts.paintWeather(live),
       frame: () => parts.frame(),
       aftermath: () => parts.aftermath(),
       /** True while the turn is ENDING: the exe's mode 13, WALK AWAY. Nobody

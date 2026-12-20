@@ -492,6 +492,9 @@ export interface DebugHooks {
   /** Snow or rain and how much of it, or null on a map whose mood draws
    * neither (three/weather.ts). */
   weather(): { kind: string; flakes: number; layers: number; onScreen: number; fallen: number } | null
+  /** Take the snow or rain off the picture, or put it back: a paint check's
+   * with and without (three/weather.ts). */
+  paintWeather(live: boolean): void
   /** How many mines are drawn, and how many of those are TRODDEN ones wearing
    * the engine's own `WE_APMIN` out of the map's archive (three/mineArt.ts). */
   minesTripped(): number
