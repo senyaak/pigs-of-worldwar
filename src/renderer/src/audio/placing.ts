@@ -4,8 +4,9 @@
 // `anim/moment-sounds.md`.
 //
 // Pure: numbers in, numbers out. What plays the result is audio/bank.ts.
-// The ambience is the first user (audio/ambience.ts); the rest of the
-// battle's sounds come here with #711.
+// The ambience (audio/ambience.ts) and the turn clock's tick
+// (audio/clockTick.ts) are the users; the rest of the battle's sounds come here
+// with #711.
 
 /**
  * **The speech duck**: while a speech line is current — a pig's or the
@@ -34,6 +35,15 @@ export function falloff(distance: number): number {
  * toward zero (0x43AE0B..0x43AE2C). */
 export const fallen = (volume: number, factor: number): number => Math.trunc((volume * factor) / 100)
 
+/**
+ * **The mixer's loudness**, as a gain: a volume under 10 is silent, any other
+ * is `(volume − 100) × 35` hundredths of a decibel (0x43DFBE..0x43DFDA). The
+ * exe takes the MASTER and the SFX levels into the volume first; here they are
+ * gains of their own after it (audio/bank.ts). Only the turn clock's tick and
+ * its bounce go through it yet; the rest of the effects do with #711.
+ */
+export const loudness = (volume: number): number => (volume < 10 ? 0 : 10 ** (((volume - 100) * 35) / 2000))
+
 /** A turn is 4096 of the exe's angle units. */
 export const TURN = 4096
 
@@ -56,7 +66,7 @@ export const bearingPan = (rel: number): number =>
  * level of each.
  *
  * The sound MODE's MONO, which centres every pan (0x43CA96), is not held by
- * the remake yet (#805).
+ * the remake yet (#983).
  */
 export function panGains(pan: number): { left: number; right: number } {
   const held = Math.max(-100, Math.min(100, Math.trunc(pan)))

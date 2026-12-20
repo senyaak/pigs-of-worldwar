@@ -22,6 +22,8 @@ import type { AirDrops } from './airDrop'
 import type { Anim } from './anim'
 import { aftermathBeat, payScriptStep } from './battle/aftermathBeat'
 import { ambientGate } from './battle/ambientGate'
+import { tickBeat } from './battle/clockTick'
+import type { ClockTickView } from './battle/clockTick'
 import { createCore } from './battle/core'
 import { answerAction, drawAgain } from './battle/actionKey'
 import type { ActionPress } from './battle/actionKey'
@@ -274,6 +276,9 @@ export interface BattleView {
   /** Seconds the acting pig has stood still: the name plates come back with
    * it. */
   still: number
+  /** The turn clock's tick, or null while none sounds
+   * (lib/game/battle/clockTick.ts). */
+  clockTick: ClockTickView | null
   /** Whether the player is driving — what the camera stops holding for. */
   driving: boolean
   /** Whether the PRESS VIEW is up — camera mode 0x10 on the acting pig
@@ -694,6 +699,9 @@ export function createBattle(parts: BattleParts): Battle {
 
   const update = (delta: number): void => {
     frame(delta)
+    // The clock's tick, in every beat: the exe's own block runs on each step
+    // of the mode machine, after the clock's (lib/game/battle/clockTick.ts).
+    tickBeat(core, delta)
     onChanged()
   }
 
