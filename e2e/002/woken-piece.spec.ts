@@ -95,7 +95,7 @@ const picture = async (page: Page, at: Spot, name: string): Promise<void> => {
   const url = await page.evaluate((at) => {
     const { debug } = (window as unknown as { pow: { debug: LooseDebug } }).pow
     debug.pixelsFrom({ x: at.x + 900, y: at.y + 500, z: at.z + 900 }, at, [])
-    const canvas = document.querySelector<HTMLCanvasElement>('#battle canvas')
+    const canvas = document.querySelector<HTMLCanvasElement>('#battle-canvas canvas')
     if (canvas === null) throw new Error('the battle has no canvas')
     return canvas.toDataURL('image/png')
   }, at)
