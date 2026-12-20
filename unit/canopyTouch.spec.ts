@@ -13,6 +13,7 @@
 
 import { test, expect } from '@playwright/test'
 
+import { createAirDrops } from '../src/lib/game/airDrop'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { CanopyBodyKind, CanopyTouch, LANDS_ON, touchOf } from '../src/lib/game/canopyContact'
 import type { CanopyBody } from '../src/lib/game/canopyContact'
@@ -31,6 +32,8 @@ import type { Point } from '../src/lib/game/pose'
 import { createScenery } from '../src/lib/game/scenery'
 import type { Velocity } from '../src/lib/game/tumble'
 import type { MapObject } from '../src/lib/formats/pog'
+import { collected } from '../src/renderer/src/ui/battle/bar'
+import type { UiCore } from '../src/renderer/src/ui/battle/core'
 import { bodiesOf, canopyOver, standing } from './canopyFixture'
 import type { Standing } from './canopyFixture'
 import { terrain } from './fixture'
@@ -336,6 +339,35 @@ test('R4 a crate coming down itself is handed over with no look at the kit, and 
   expect(one.pig.carrying).toHaveLength(MAX_SLOTS)
   expect(one.pig.position.y).toBeCloseTo(0)
   expect(kinds(heard)).toContain('dropLanded')
+})
+
+test('R4 a crate taken out of the air comes down no more', { tag: '@nodata' }, () => {
+  const events: BattleEvent[] = []
+  const drops = createAirDrops({ groundOf: () => 0, at: () => ({ ...AT, y: 0 }) }, (event) => events.push(event))
+  drops.send(7, 0, 3072)
+  expect(drops.falling()).toBe(1)
+  // exe: skills/full-kit-crate.md § In the hand-over — the crate is gone after
+  // every hand-over, so nothing lands.
+  drops.taken(7)
+  for (let frame = 0; frame < 25 * 60; frame++) drops.update(FRAME_SECONDS)
+  expect(drops.falling()).toBe(0)
+  expect(events.map((event) => event.kind)).not.toContain('crateLanded')
+})
+
+test('R4 the bar speaks of a crate only for the acting pig', { tag: '@nodata' }, () => {
+  const acting = fielded().pig
+  const lines: string[] = []
+  const core = {
+    hud: { say: (line: string) => lines.push(line) },
+    state: { game: { currentPig: acting }, battleText: Array.from({ length: 200 }, (_, row) => `row ${row}`) }
+  } as unknown as UiCore
+  const full = { skill: 1, amount: 1, given: 0, result: 'full' as const }
+  // exe: skills/full-kit-crate.md § In the hand-over, 0x46544D..0x46545F — the
+  // messages are on when the collector is the acting pig.
+  collected(core, { ...full, pig: acting.id + 1 })
+  expect(lines).toEqual([])
+  collected(core, { ...full, pig: acting.id })
+  expect(lines).toEqual(['row 171'])
 })
 
 test('R4 the same crate with a slot free is in the kit', { tag: '@nodata' }, () => {
