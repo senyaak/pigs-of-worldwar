@@ -4,26 +4,37 @@
 //
 // The writers are `weapons/fire/blast-fatigue-retraction.md`'s list and
 // `movement/walk-speed.md`, "The wound"; the reader is `anim/idle.md`, test 9.
+// The blows — a blast, a round, a blade — are at the end.
 
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { tireEveryone } from '../src/lib/game/battle/exertion'
 import type { BattleCore } from '../src/lib/game/battle/core'
+import { burst } from '../src/lib/game/blast'
+import { NO_BODY } from '../src/lib/game/body'
+import { createBullets } from '../src/lib/game/bullets'
 import {
   EXERTION_MAX,
   EXERTION_PER_FRAME,
   Effort,
   WINDED_AT,
+  blowExertion,
   exert,
   standsWounded,
   tireAll,
   winded
 } from '../src/lib/game/exertion'
+import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { blastReach } from '../src/lib/game/grenade'
 import { die } from '../src/lib/game/health'
 import { ANIM, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { Intent, LocomotionState } from '../src/lib/game/locomotion'
+import { meleeOf } from '../src/lib/game/melee'
+import { ObstacleField } from '../src/lib/game/obstacles'
+import { DAMAGE_UNIT } from '../src/lib/game/projectile'
+import { createStrikes } from '../src/lib/game/strikes'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
@@ -229,4 +240,158 @@ test('a pig that has run 260 frames stands winded for eleven', { tag: '@nodata' 
     standing++
   }
   expect(standing).toBe(11)
+})
+
+// ——— the blows ———
+
+/** Two pigs a long way apart on a fresh battle: the first at the origin. */
+const twoPigs = (): [Pig, Pig] => {
+  const game = new Game({
+    players: [{ name: 'Tommy', pigNames: ['ABLE', 'BAKER'] }],
+    spawns: [
+      { x: 0, z: 0, y: 0, body: NO_BODY },
+      { x: 10_000, z: 0, y: 0, body: NO_BODY }
+    ]
+  })
+  const [one, two] = game.players[0].pigs
+  return [one, two]
+}
+
+/** A blast of `points` at full strength on the pig's own soles. */
+const blastOn = (pig: Pig, points: number, soak?: (pig: Pig, amount: number) => number): void =>
+  burst(
+    { x: pig.position.x, y: pig.position.y, z: pig.position.z },
+    { damage: points * DAMAGE_UNIT, reach: blastReach(1024) },
+    { pigs: () => [pig], targets: [], present: () => true, training: false, soak },
+    () => {}
+  )
+
+test.describe('R1 winded by a blow', () => {
+  test('a blast adds twice its damage in 128ths: a point gives 256, more meets 300', { tag: '@nodata' }, () => {
+    // exe: weapons/fire/blast-fatigue-retraction.md, 0x477C54..0x477C64 — the
+    // blast arm adds `edi + edi` to `[pig+0x1B8]`, `edi` being the points dealt
+    // times 128 (0x477C4A..0x477C4D), right after `TakeDamage` (0x477C51).
+    expect(blowExertion(1)).toBe(256)
+    const [pig] = twoPigs()
+    pig.health = 50
+    blastOn(pig, 1)
+    expect(pig.exertion).toBe(256)
+    expect(winded(pig), 'past the idle picker’s 250 (0x47221D)').toBe(true)
+    const [other] = twoPigs()
+    other.health = 50
+    blastOn(other, 30)
+    // exe: 0x46DCB2..0x46DCB8 — 7680 held at the clamp's 300.
+    expect(other.exertion).toBe(EXERTION_MAX)
+  })
+
+  test('a disguised pig is winded by a blast whatever its decoy soaks', { tag: '@nodata' }, () => {
+    // exe: 0x477C22..0x477C2F — the arm sheds the disguise first, then deals and
+    // winds with the whole share (0x477C54).
+    const [pig] = twoPigs()
+    pig.health = 50
+    pig.hidden = true
+    blastOn(pig, 1, () => 0)
+    expect(pig.exertion).toBe(256)
+  })
+
+  test('a round that hits a pig directly winds it to 300', { tag: '@nodata' }, () => {
+    // exe: weapons/fire/blast-fatigue-retraction.md, 0x47883E..0x478859 — the
+    // first hit adds twice row +0x0C times the multiplier; a rifle round's 2560
+    // (lib/game/projectile.ts) makes 5120, held at 300 (0x46DCB8).
+    const [shooter, victim] = twoPigs()
+    shooter.position = { x: 0, y: 0, z: 0 }
+    victim.position = { x: 0, y: 0, z: 512 }
+    victim.health = 500
+    shooter.holding = 7
+    const bullets = createBullets(
+      {
+        pigs: () => [shooter, victim],
+        targets: [],
+        present: () => true,
+        training: false,
+        query: terrain(() => 0),
+        obstacles: new ObstacleField([]),
+        mines: { tread: () => false },
+        pose: { boneToWorld: () => ({ x: 0, y: -160, z: 0 }) },
+        random: () => 0.5
+      },
+      () => {}
+    )
+    expect(bullets.fire(shooter, 0)).toBe(true)
+    for (let step = 0; step < 600 && bullets.busy(); step++) bullets.update(1 / 60)
+    expect(victim.health, 'the round landed').toBeLessThan(500)
+    expect(victim.exertion).toBe(EXERTION_MAX)
+  })
+
+  test('a round into a disguised pig winds nobody: the decoy takes it', { tag: '@nodata' }, () => {
+    // exe: weapons/espionage.md, 0x48DB4E — the decoy hands what breaks through
+    // to the pig's `TakeDamage` alone, never through `Pig::HitByProjectile`'s
+    // write at 0x47883E.
+    const [shooter, victim] = twoPigs()
+    shooter.position = { x: 0, y: 0, z: 0 }
+    victim.position = { x: 0, y: 0, z: 512 }
+    victim.health = 500
+    victim.hidden = true
+    shooter.holding = 7
+    let soaked = 0
+    const bullets = createBullets(
+      {
+        pigs: () => [shooter, victim],
+        targets: [],
+        present: () => true,
+        training: false,
+        query: terrain(() => 0),
+        obstacles: new ObstacleField([]),
+        mines: { tread: () => false },
+        pose: { boneToWorld: () => ({ x: 0, y: -160, z: 0 }) },
+        random: () => 0.5,
+        soak: (_pig, amount) => {
+          soaked += amount
+          return amount
+        }
+      },
+      () => {}
+    )
+    expect(bullets.fire(shooter, 0)).toBe(true)
+    for (let step = 0; step < 600 && bullets.busy(); step++) bullets.update(1 / 60)
+    expect(soaked, 'the round reached the decoy').toBeGreaterThan(0)
+    expect(victim.exertion).toBe(0)
+  })
+
+  /** One swing of `skill` from the origin, the blade sampled on a victim 200 ahead. */
+  const struckBy = (skill: number): Pig => {
+    const [swinger, victim] = twoPigs()
+    swinger.position = { x: 0, y: 0, z: 0 }
+    swinger.heading = 0
+    swinger.holding = skill
+    swinger.carrying = [{ skill, amount: 99 }]
+    victim.position = { x: 0, y: 0, z: 200 }
+    victim.health = 500
+    const strikes = createStrikes(
+      {
+        pigs: () => [swinger, victim],
+        targets: [],
+        present: () => true,
+        training: false,
+        pose: { boneToWorld: () => ({ x: 0, y: 0, z: 200 }) },
+        clips: Array.from({ length: 128 }, () => ({ frameCount: 36 }))
+      },
+      () => {}
+    )
+    expect(strikes.begin(swinger)).toBe(true)
+    for (let step = 0; step < 600 && strikes.running(); step++) strikes.update(1 / 60, swinger)
+    expect(victim.health, 'the blade landed').toBeLessThan(500)
+    return victim
+  }
+
+  test('a blade adds its knockback, 75 to 200 by weapon', { tag: '@nodata' }, () => {
+    // exe: damage/blade-on-corpse.md, 0x478621..0x478631 — `HitByHandToHand`
+    // adds the knockback its switch picked (0x4785C0, table 0x4786F4: 100,
+    // 125, 75, 150, 200 for weapons 1..5) to `[pig+0x1B8]`.
+    const knockbacks = [1, 2, 3, 4, 5].map((skill) => meleeOf(skill)?.knockback)
+    expect(knockbacks).toEqual([100, 125, 75, 150, 200])
+    for (const skill of [1, 2, 3, 4, 5]) {
+      expect(struckBy(skill).exertion, `weapon ${skill}`).toBe(knockbacks[skill - 1])
+    }
+  })
 })

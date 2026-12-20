@@ -18,6 +18,7 @@ import { advanceSwing, beginSwing, caught, meleeOf, strikeGap, strikeOffsets } f
 import type { StrikeGap, SwingState } from './melee'
 import { amountOf, spend } from './inventory'
 import { hurtPig, isDead } from './health'
+import { exert } from './exertion'
 import { PieceHit, takeDamage } from './pieceDamage'
 import { originY } from './body'
 import { clipSeconds } from './clips'
@@ -175,6 +176,10 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
       already.add(target)
       const outcome = hurtPig(target, weapon.damage, world.training, emit)
       emit({ kind: 'damaged', at: body, amount: weapon.damage, pig: target.id, blow: true })
+      // …and it WINDS the body by the weapon's knockback, 75 to 200, added
+      // right after `HitByHandToHand`'s `TakeDamage` (0x478621..0x478631;
+      // lib/game/exertion.ts).
+      exert(target, weapon.knockback)
       // The exe throws the weapon's own effect on every body it catches
       // (0x476187, inside the same loop). WHERE exactly is not pinned — it
       // spawns off a point 0x44e8e0 writes into a stack local, which has not
