@@ -32,10 +32,26 @@ of each, and the order they are tried in. Whom it goes for is
   shares ([computer-target.md](computer-target.md)).
 - `[exe]` **The head is the plan**; a head whose price word, its low 16 bits,
   is 0 is none (0x4419E2..0x4419E6).
+- `[exe]` **With no target the lister lists nothing.** On the target 0 it
+  runs the picker first (0x441A62..0x441A70), and when the picker finds
+  nobody it answers before any kind is listed (0x441A83..0x441A97;
+  `ai/rethink-no-target.md` § A re-think that starts with 0). A re-think on
+  the target 0 starts afresh, as the turn's first think does (0x4444AA); with
+  nobody to pick the exe faults there and the brain ends the turn (#822).
+  `lib/game/lister.ts`; `rethink` and `rethinkFresh` in `lib/game/grunt.ts`;
+  `unit/lister.spec.ts` and `unit/grunt.spec.ts` (#1336).
 - `[exe]` An empty list with a pig of its own side as the target turns to the
-  nearest enemy and thinks again; with an enemy, or no target, the turn ends
-  in SKIP TURN (`ai/walk.md` § The think, 0x4418B5..0x441929;
+  head of its enemy list and thinks again; with an enemy, or no target, the
+  turn ends in SKIP TURN (`ai/walk.md` § The think, 0x4418B5..0x441929;
   `ai/late-drop.md` § An empty list). `lib/game/grunt.ts`.
+- `[exe]` **An empty enemy list's head is 0**, stored all the same
+  (0x44948E..0x449496): the think answers nothing that step, and the next
+  step's think lists on no target, its picker taking again a friend still
+  poisoned or at 60% or less (`ai/plan-list.md` 4; 0x4497A0). So an ORDERLY,
+  MEDIC or SURGEON with such a friend it cannot heal, and no enemy to target,
+  stands until its turn's clock runs out; once no friend needs it, the turn
+  ends in SKIP TURN (0x4418C9 → 0x441914). `emptied` in `lib/game/grunt.ts`
+  (#1336).
 - `[exe]` **How a turn with no plan left ends**: the give-up's last step asks
   for 55 HIDE when the pig is of class 8, 9 or 10 (SCOUT, SNIPER, SPY) and on
   foot, and for 65 SKIP TURN for any other class or for those three inside a
