@@ -338,8 +338,9 @@ export function createAttack(parts: AttackParts): Attack {
       // nil the press is the pig's own, down the rest of this switch, even
       // while an AIRBURST's sub-shells still fall (0x494829's nil arm;
       // `Lobs.parked`). THROWN ones only: a charge lying where the pig planted
-      // it is not something a second press blows up — both TNTs' rows have the
-      // flag clear.
+      // it is never set off by a press — the exe's handler turns it away
+      // (0x494882, `weapons/laid-charge-press.md`), and `Lobs.parked` says why
+      // leaving it out answers the same.
       if (grenades.parked(acting.id)) {
         grenades.detonateNow(acting.id)
         return 'none'
