@@ -63,6 +63,7 @@ import { initCareerPath } from './careerPath'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { SQUAD_SIZE } from '../../../lib/game/roster'
 import type { Pig } from '../../../lib/game/roster'
+import type { SaveGame } from '../../../lib/game/save'
 import {
   PROMOTE_TEXT,
   careerOf,
@@ -138,6 +139,9 @@ const ART = [
 
 /** `Fesounds.srl` entry 4 — the same click every other frontend screen makes. */
 const CLICK = { name: 'CLICK1', gain: 0.6 }
+/** ...and what the promotion hint's own move of the light sounds: the kind-5
+ * selection arm's click, entry 10 at 20 (0x427E95..0x427E9D). */
+const HINT_CLICK = { name: 'CLICK2', gain: 0.2 }
 
 /** START MISSION's lamp, dark to bright — the frames `LAMP_BLINK` counts in
  * (ui/frames.ts), the same three shades the rack's `light1..3` are. */
@@ -480,6 +484,10 @@ export function initPlayerScreen(handlers: {
    * it — the one arrival the exe puffs steam on (`steamPair`). The root
    * knows which view came before. */
   afterRecord: () => boolean
+  /** The promotion hint, asked every tick the squad itself is on show with the
+   * `points` the board stands on: true when it is given on this one
+   * (lib/game/promotionHint.ts). */
+  hint: (points: SaveGame['tokens']) => boolean
 }): PlayerScreen {
   const canvas = byId<HTMLCanvasElement>('player-screen')
   const layout = cloneLayout()
@@ -704,6 +712,21 @@ export function initPlayerScreen(handlers: {
       boardPig = selection
     }
     bank.play(CLICK.name, { gain: CLICK.gain })
+  }
+
+  /** THE PROMOTION HINT's part of this screen: the light goes to the first pig
+   * and clicks (0x42CD19..0x42CD31). The exe asks while the squad is the record
+   * on show (0x42CCE0), so not under an overlay and not on the way out, and it
+   * takes an award off the team before it asks (0x419762 inside the walker
+   * 0x427756, the hint after it at 0x42775B): `tokens` still holds one that
+   * waits for the screen to stand, so it comes off here. */
+  const giveHint = (): void => {
+    if (overlaid() || leaving !== null) return
+    if (!handlers.hint(tokens - awardPending)) return
+    selection = 0
+    columnRow[0] = 0
+    boardPig = 0
+    bank.play(HINT_CLICK.name, { gain: HINT_CLICK.gain })
   }
 
   /** Up and down walk the list in order — which, the grid standing up, is down
@@ -1282,6 +1305,7 @@ export function initPlayerScreen(handlers: {
             ? FrontendKind.PigMenu
             : FrontendKind.Player
     })
+    giveHint()
     dim = Math.max(0, Math.min(DIM_TICKS, dim + (overlaid() ? 1 : -1)))
     if (spent && --spent.ticks <= 0) spent = null
     if (driveOn.phase() === 'gone' && leaving) {
