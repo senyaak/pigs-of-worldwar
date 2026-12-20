@@ -172,14 +172,17 @@ test('R5: a computer side takes the field with the nation, names and ranks its s
   let sides = openSide(fresh([Player, Cpu]), 0, TEAMS, rolls(6, [2]))
   sides = openSide(sides, 1, TEAMS, rolls(6, [4]))
   sides = stepRank(sides, 1, 0, -1)
-  const markers = [0, 0, 1, 1].map((side, at) => marker(at + 1, side))
+  // Five markers on each of sides 0..3, a listed level's shape
+  // (`objects/multi-player-fielding.py`); two sides field four pigs each at
+  // the default field conditions (`row − teams + 5`, 0x4A6328).
+  const markers = Array.from({ length: 20 }, (_, at) => marker(at + 1, at % 4))
   const squads = mapSquads(markers, TEAMS, [], undefined, 2, seeded(1), null, sides)
   expect(squads[1].name).toBe(sides[1].name)
   expect(squads[1].nation).toBe(4)
-  expect(squads[1].pigNames).toEqual(sides[1].pigs.slice(0, 2).map((pig) => pig.name))
-  expect(squads[1].spawns.map((at) => at.pigClass)).toEqual([GRUNT, GUNNER])
+  expect(squads[1].pigNames).toEqual(sides[1].pigs.slice(0, 4).map((pig) => pig.name))
+  expect(squads[1].spawns.map((at) => at.pigClass)).toEqual([GRUNT, GUNNER, SCOUT, SAPPER])
   // The voice is the name's row + 1 (`speech/pigs.md`, 0x482520).
-  expect(squads[1].pigVoices).toEqual(sides[1].pigs.slice(0, 2).map((pig) => pig.identity + 1))
+  expect(squads[1].pigVoices).toEqual(sides[1].pigs.slice(0, 4).map((pig) => pig.identity + 1))
   expect(isComputers(sides[1])).toBe(true)
   expect(isComputers(sides[0])).toBe(false)
 })

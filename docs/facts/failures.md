@@ -69,7 +69,9 @@ box (`src/main/ipc.ts`), and never reaches the renderer as `{ ok: false }`.
 - **A map name that is not a map**, typed at `pow.swapMap` (`ui/battle/console.ts`).
 - **A map that carries no spawn markers** (`ui/battle/open.ts`): the `GEN*` texture
   sets in `Maps/` are such files, and `e2e/failures.spec.ts` opens `GENCHALK` to
-  reach it.
+  reach it. A MULTI-PLAYER battle on a map with too few markers of a side for
+  its pigs is refused the same way, where the exe's draw loops for ever
+  (`lib/game/multiPlayerFielding.ts`); no listed level is one.
 
 Opening a battle answers whether it opened and, if not, the error it reported
 (`Opened`, `ui/battle/open.ts`), so `pow.open`'s action ends **refused** with the refusal's own words, and

@@ -10,7 +10,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { surfaceCrossing } from '../src/lib/game/groundSegment'
+import { groundEdge, surfaceCrossing } from '../src/lib/game/groundSegment'
 import { cellsOf } from '../src/lib/game/mapCells'
 import type { Point } from '../src/lib/game/pose'
 import { terrain } from './fixture'
@@ -68,4 +68,17 @@ test('inside one cell the triangles answer alone, the crossing nearer the end ke
   // The cell is cut on its low–far diagonal: along z = 400 the line goes in at
   // x = 272, in the z-side half.
   expect(walk(DIAGONAL, exe(50, 300, 400), exe(450, 300, 400))).toEqual([272, 300, 400])
+})
+
+test('asked with a fourth argument of 0, an edge found in the ground answers the point on the edge', { tag: '@nodata' }, () => {
+  // measured: weapons/fire/scope-zoom-limit.py § 4 — a level ray 300 up over a ridge
+  // 600 high along x = 3072 is found in the ground at that line, and 0x40B980 called
+  // by the scope's ray test (0x408100, fourth argument 0) writes the point on the
+  // edge and asks no triangle (0x40BCCB → 0x40BF96; movement/heightfield-segment.md).
+  const ridge = cellsOf(terrain((x) => (x === 3072 ? 300 : 0)))
+  const at = groundEdge(ridge, exe(100, 300, 100), exe(8100, 300, 100))
+  expect(at).toEqual(exe(3072, 300, 100))
+  // …where the triangle test, the fourth argument 1, finds the slope before it.
+  const contact = surfaceCrossing(ridge, exe(100, 300, 100), exe(8100, 300, 100))
+  expect(contact === null ? null : contact.x).toBeLessThan(3072)
 })

@@ -576,3 +576,33 @@ and a mistake in it stops it. The remake handles every defect the same way
   Built as the exe has it: `swapSetUpPigs` in `lib/game/multiPlayerSetup.ts`,
   pinned by `unit/multiPlayerSetup.spec.ts`
   ([multi-player-setup.md](multi-player-setup.md)). No patch is written.
+- **The scope's object walk ends short near the map's axes.** The walk
+  0x407C30 over the object grid takes each cell's LOWER edge as the next one
+  to cross, at the start and after every step (0x407CFA, 0x407F62,
+  0x407F8C), so on an axis the ray runs along upward its cell runs one ahead
+  of the ray's, and the end test (0x407FAA..0x407FC4) stops it when the ray
+  enters the end's cell. Under a ray that runs near an axis and drifts toward
+  +x or +z on the other, bodies past the last cell it reached are never asked:
+  80 to 88 of 512 level headings end short, the shortest at 2152, and there
+  the SNIPER RIFLE's zoom goes on to ×4 past a building it should stop at.
+  Source: `weapons/fire/scope-zoom-limit.md` § The object walk 0x407C30; #727.
+  Built as the exe has it: `gridWalk` in `lib/game/scopeRay.ts`, pinned by
+  `unit/scopeRay.spec.ts` ([weapons/scope-zoom.md](weapons/scope-zoom.md)).
+  No patch is written.
+- **The ground never stops the scope's zoom by itself.** The ray test 0x407FF0
+  answers nothing when no body is on the ray, whatever the ground walk found
+  (0x408122): the ground is only weighed against a body (0x408257). So the
+  zoom goes to ×4 on a hillside 500 away. Source:
+  `weapons/fire/scope-zoom-limit.md` § The ray test 0x407FF0; #727. Built as
+  the exe has it: `rayTest` in `lib/game/scopeRay.ts`, pinned by
+  `unit/scopeRay.spec.ts` ([weapons/scope-zoom.md](weapons/scope-zoom.md)).
+  No patch is written.
+- **The scope's zoom is not held to 0x1000.** `AddZoom` takes 0x4A0550's
+  answer as its only bound and turns only −1 into 0x1000 (0x44F79E..
+  0x44F7BC): nothing takes the smaller of the two. So a body farther than 4096
+  down the sights lets the zoom past ×4, up to ×7 at 8192, while open ground
+  stops at ×4; past 0x1000 the aim step's product turns negative and sits on
+  its floor. Source: `weapons/fire/scope-zoom-limit.md` § The cap; #727. Built
+  as the exe has it: `updateZoom` and `zoomedStep` in `lib/game/zoom.ts`,
+  pinned by `unit/scopeZoom.spec.ts`
+  ([weapons/scope-zoom.md](weapons/scope-zoom.md)). No patch is written.
