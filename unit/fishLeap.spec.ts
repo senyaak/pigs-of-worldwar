@@ -12,6 +12,7 @@ import { KIND, makeAnimal } from '../src/lib/game/animals'
 import type { Animal } from '../src/lib/game/animals'
 import { flyFish, stepFish } from '../src/lib/game/fishLeap'
 import type { FishWorld, LeapPoint } from '../src/lib/game/fishLeap'
+import { FISH_SPLASH_EFFECT, LANDING_DUST_EFFECT } from '../src/lib/game/effects'
 
 /** `rand()` answering `draws` in turn, and failing the spec past the end. */
 const scripted = (...draws: number[]): Rand => {
@@ -114,4 +115,13 @@ test('#728 R5: it rises and falls under plain gravity, tumbles 0x20 a frame, and
   expect(landings).toHaveLength(1)
   expect(landings[0].y).toBeGreaterThan(WATER)
   expect(points[0].busy).toBe(false)
+})
+
+test('#728 R5: the splash is effect 0x1F, the landing dust\'s row 5 under its own id', { tag: '@nodata' }, () => {
+  // exe: effects/parameters.md — Init's slot map bytes for 0x1E and 0x1F
+  // (0x48969D, 0x48969E) are both 0x1A, the arm table 0x489574's entry 26,
+  // 0x489106: `push 5` and the row's setter.
+  expect(FISH_SPLASH_EFFECT.id).toBe(0x1f)
+  expect(FISH_SPLASH_EFFECT.kind).toBe(5)
+  expect(FISH_SPLASH_EFFECT.rings).toEqual(LANDING_DUST_EFFECT.rings)
 })

@@ -164,6 +164,20 @@ and a mistake in it stops it. The remake handles every defect the same way
   team colour table gives nation 6 (0x4CF1E0, `TEAM_COLOURS` in
   `lib/game/nations.ts`).
 
+- **A bird's wings beat with one frame of three.** The bird steps its kind
+  through BYRD21, BYRD2, BYRD22 and BYRD2 as its wing count reaches 3, 6, 9
+  and 12, and the draw shows a second model for 0x4B and 0x4D only, the
+  object's own for anything else (0x45E1A8..0x45E1BA); the constructor loads
+  BYRD21 as a bird's second model and nothing loads BYRD22 (0x45E477), so its
+  three frames draw as BYRD2 (`objects/animals.md` § The bird). BYRD22 is in
+  51 of the 61 archives.
+
+  The core builds it as the exe has it: `drawnModel` in `lib/game/animals.ts`,
+  pinned by `unit/animals.spec.ts`.
+
+  The patch is built, switched off: `birdWings` in `lib/game/patches.ts`.
+  `[exe-fix]` The 0x4C frames draw BYRD22, where the map's archive has it.
+
 ## Defects built as the exe has them
 
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes
