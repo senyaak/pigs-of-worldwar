@@ -83,8 +83,9 @@
     and by the feet the step is impossible at any launch the exe gives, while by
     the box it is 512 less 160 either side. The cost is that a pig stands up to
     160 out over a drop before it falls, which is what a box on a ledge does in
-    a solver that cannot tip it. A RAMP is still held by the feet — see
-    `wallReachOf`.
+    a solver that cannot tip it. A RAMP is still held by the feet
+    (`holdReachOf` in `lib/game/obstacles.ts`), and is a wall only to the feet
+    too (`bodyIn`, which says why).
   - **whether a pig is IN the water is the ENGINE's to say**, not the tile's.
     Two other domains were asking the landscape and both got it wrong the moment
     CAMP's deck crossed the water line: the bank played a SPLASH and the camera
