@@ -9,8 +9,11 @@ at a time (`unit/ambientAirship.spec.ts`); `lib/game/ambientAirships.ts` holds
 the one in the air, and `lib/game/battle/ambientGate.ts` says when the battle
 is in NORMAL MODE (`unit/ambientAirships.spec.ts`).
 
-The battle sends it and flies it. Nothing draws it, sounds it or can hit it
-yet ([../todo/ambient-airship.md](../todo/ambient-airship.md)).
+The battle sends it and flies it, the scene draws it rolled into its turns
+(`three/airshipArt.ts`, the snapshot's `ambient`), and its drone plays on the
+strike airships' `drone` event (`unit/ambientAirships.spec.ts`,
+`e2e/002/ambient-airship.spec.ts`). Nothing can hit it yet
+([../todo/ambient-airship.md](../todo/ambient-airship.md)).
 
 ## When one is sent
 
@@ -117,7 +120,41 @@ The whole of 0x49C850..0x49CBD7, every frame (`stepAmbient`).
   (0x49C950), and with no cargo the ramp stops at 56 (`[veh+0x176]` = 0x1E,
   0x499ECA). Nothing sets its pitch again.
 
+## On screen
+
+- `[exe]` **`AIRSHIP1`, the strike airship's art**: kind 5 is object 450
+  out of the map's own archive at half size, drawn at the body's centre
+  (`objects/vehicle-art.md`, 0x45E3A0, 0x45E443; the frame's object loop
+  sends every vehicle to 0x45E110 at 0x44E476).
+- `[exe]` **Turned by its heading and rolled by its bank**: the flight hands
+  the hull `0x4A9660(−heading, 2·bank, 0)` (0x49CB25), `Ry(−heading) ·
+  Rx(2·bank)` (`movement/turned-bodies.md`). Its +x is forward, so the second
+  turn is a roll of up to 22.5°, and the side it tips down is the inside of a
+  turn that only ever goes one way: it banks into its turns. The remake's
+  game space is the exe's world turned over (Y-down, [space-and-scale.md](space-and-scale.md)),
+  where that roll is `−2·bank`; `AmbientView.roll`.
+- `[exe]` **No shadow**: the generic draw lays the round spot for a pickup
+  or a projectile only, and every other type, a vehicle among them, leaves at
+  0x45E26A with none (`library/shadow.md` § A pickup and a projectile).
+- `[exe]` **Not on the battle map**: the object constructor registers a
+  marker only for ids 20..23 (0x45DFCA, `scanner/blips.md`), and the vehicle
+  constructor hands it 0x1BD + kind (0x4998C8, `objects/vehicle-art.md`).
+  **No name plate**: 0x459B20 walks the pigs and nothing else
+  (`library/shadow.md` § A swimming pig).
+- `[exe]` **The camera is left alone**: 0x470670 seats no camera, unlike
+  the strikes' 0x470430 (`objects/airship.md`). It is seen when the view
+  happens to take it in, high over the map.
+- `[exe]` **Its drone** is `EN_BIP` looping, started at volume 0 and pitch
+  112 when its ramp reaches 0x18 and faded in to 32 a step a frame
+  (0x49C8FB..0x49C950, 0x499ECA), on the same `drone` event as a strike
+  airship's (`audio/battleAudio.ts`). Placing the loop on the vehicle is the
+  audio's, as for the strike airship's.
+
 ## The remake's own
+
+- **Named apart from the strike airships**: the ambient ones count from −1
+  down and the strikes' from 0 up, so a strike called under it is a second
+  drone loop and a second drawn hull (`FIRST_NAME`).
 
 - **The exe's `rand()` is handed in**, a whole number in
   0..0x7FFF (`exeRand`, off a `Random`), so the module draws in the exe's
@@ -137,6 +174,5 @@ The whole of 0x49C850..0x49CBD7, every frame (`stepAmbient`).
 
 ## Not built yet
 
-- `[gap]` None sent while the skill menu is up, drawing it, its drone in the
-  mixer, the hits that down it and its wreck with its crate:
-  [../todo/ambient-airship.md](../todo/ambient-airship.md).
+- `[gap]` None sent while the skill menu is up, the hits that down it and
+  its wreck with its crate: [../todo/ambient-airship.md](../todo/ambient-airship.md).

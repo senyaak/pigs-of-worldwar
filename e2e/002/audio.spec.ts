@@ -198,7 +198,9 @@ test('a walking pig sounds like the ground it is on', async ({ app }) => {
   await press(page, 'turnLeft')
   await page.waitForTimeout(900)
   await release(page, 'turnLeft')
-  const steps = (await heard()).slice(before)
+  // The ambient airship's drone starts whenever it comes, and is not a hoof
+  // (exe: objects/airship.md, 0x49C930).
+  const steps = (await heard()).slice(before).filter((sound) => sound !== DRONE_SOUND)
 
   // Nothing else fires while a pig merely turns, so everything heard is a hoof.
   expect(steps.length, 'the hooves').toBeGreaterThan(2)
@@ -243,7 +245,9 @@ test('…and up on a BRIDGE the feet are held off the ground: the default arm, s
   await press(page, 'turnLeft')
   await page.waitForTimeout(900)
   await release(page, 'turnLeft')
-  const steps = (await heard()).slice(before)
+  // The ambient airship's drone starts whenever it comes, and is not a hoof
+  // (exe: objects/airship.md, 0x49C930).
+  const steps = (await heard()).slice(before).filter((sound) => sound !== DRONE_SOUND)
 
   expect(steps.length, 'the hooves').toBeGreaterThan(2)
   for (let i = 0; i < steps.length; i += 2) {
