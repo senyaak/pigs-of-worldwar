@@ -124,7 +124,7 @@ test('R1 the worked case: hit in the open and over a fence, spared behind a wall
 function blasted(sight: SightWorld): { damage: number; thrown: Velocity | null } {
   const game = new Game({
     players: [{ name: 'Tommy', pigNames: ['Nobby'] }],
-    spawns: [{ x: 1000, z: Z, y: 0, body: { footOffset: 80, crownRise: 80 } }]
+    spawns: [{ x: 1000, z: Z, y: 0, body: { footOffset: 80 } }]
   })
   const pig = game.currentPig
   const events: BattleEvent[] = []
@@ -342,7 +342,7 @@ test('R2 a gas or healing cloud reaches a pig behind a blocker', { tag: '@nodata
   // The medicine ball's burst heals a hurt pig behind the wall all the same.
   const game = new Game({
     players: [{ name: 'Tommy', pigNames: ['Nobby'] }],
-    spawns: [{ x: 1000, z: Z, y: 0, body: { footOffset: 80, crownRise: 80 } }]
+    spawns: [{ x: 1000, z: Z, y: 0, body: { footOffset: 80 } }]
   })
   const pig: Pig = game.currentPig
   pig.health -= 20

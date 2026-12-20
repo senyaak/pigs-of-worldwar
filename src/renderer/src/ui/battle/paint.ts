@@ -2,7 +2,6 @@
 // game's changes refresh.
 
 import { SKILL } from '../../../../lib/game/skills'
-import { LAYOUT } from '../hud/layout'
 import type { UiCore } from './core'
 import { GET_READY, MISSES_TURN, MISSION_ACCOMPLISHED, MISSION_FAILED, lensFor } from './lines'
 import { applyStep } from './steps'
@@ -55,9 +54,9 @@ export const paint = (core: UiCore, now: number): void => {
     paused: state.paused,
     pause: state.pause,
     seconds: state.game.timeLeft,
-    pigs: state.scene.plates(hudCanvas.width, hudCanvas.height, LAYOUT.plate.lift),
+    pigs: state.scene.plates(hudCanvas.width, hudCanvas.height),
     numbers: state.scene.numbers(hudCanvas.width, hudCanvas.height),
-    still: state.scene.still(),
+    plates: state.scene.platesFade(),
     strings: state.battleText,
     aim: state.scene.aim(),
     charge: state.scene.charging(),

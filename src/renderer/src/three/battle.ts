@@ -31,7 +31,7 @@ import type {
   Texture,
   TimImage
 } from '../api'
-import type { FloatingNumber, MarkLetters, PigPlate } from '../contracts/overlay'
+import type { FloatingNumber, MarkLetters, PigPlate, PlatesFade } from '../contracts/overlay'
 import type { SceneSound } from '../contracts/sound'
 import { createAirDropArt } from './airDrop'
 import { chooseBodies } from './battle/bodies'
@@ -42,6 +42,7 @@ import { drawnAt, marks, settle, stanceNow } from './battle/drawn'
 import { focus, trainingStep } from './battle/jumps'
 import { listen } from './battle/listeners'
 import { blips, eye } from './battle/mapReadout'
+import { plates, platesFade, stepPlates } from './battle/plates'
 import { buildBlockers, fadeBlockers } from './battle/seeThrough'
 import { show } from './battle/show'
 import { createSceneState } from './battle/state'
@@ -148,13 +149,11 @@ export interface BattleScene {
   /** Whether the level's opening drop is still going: what the dashboard
    * shows the mission's title card over. */
   dropping(): boolean
-  /** Where each living pig's name hangs, in a view this big — the camera
-   * lives here, so the dashboard asks rather than guesses. `lift` is the
-   * dashboard's own clearance over the pig's crown; the scene projects and
-   * does not decide it (contracts/overlay.ts). */
-  plates(width: number, height: number, lift: number): PigPlate[]
-  /** Seconds the acting pig has stood still: the names come back with it. */
-  still(): number
+  /** Every pig with a name plate, in a view this big — the camera lives here,
+   * so the dashboard asks rather than guesses (contracts/overlay.ts). */
+  plates(width: number, height: number): PigPlate[]
+  /** How far the plates are faded in, and whether they are spread apart. */
+  platesFade(): PlatesFade
   /** Where the camera stands and which way it looks, GAME space — what the
    * dashboard's map is centred on and turned by (lib/game/scanner.ts). The
    * camera lives here, so the dashboard asks rather than guesses, exactly as
@@ -463,6 +462,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     query,
     game,
     detail,
+    map,
     onGameChanged,
     sounds,
     root,
@@ -522,6 +522,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       if (paused()) {
         survey(core, delta)
         chooseBodies(core)
+        // A paused battle is drawn every picture still, plates and all.
+        stepPlates(core, delta)
       }
       return
     }
@@ -583,6 +585,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     wear.apply(state.now.pigs, engine.alpha())
     faces.draw(state.now.pigs, steps * STEP_SECONDS, sounds.speakers())
     show(core, delta)
+    // …and the name plates come and go by what that did to the camera.
+    stepPlates(core, delta)
     marker.bob(state.time)
     // …and what the engine says is in the air gets drawn where it now is. Once
     // a frame, after everything that could have moved or spent one.
@@ -648,13 +652,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     battle,
     focus: (pig) => focus(core, pig),
     dropping: () => state.now.dropping,
-    plates: (width, height, lift) =>
-      squad.plates(host.camera, width, height, lift, game.players.indexOf(game.currentPlayer), (pig) => ({
-        poisoned: engine.poison.poisoned(pig),
-        frozen: engine.freeze.frozen(pig)
-      })),
+    plates: (width, height) => plates(core, width, height),
+    platesFade: () => platesFade(core),
     numbers: (width, height) => projectDamage(state.now.numbers, host.camera, root, width, height),
-    still: () => state.now.still,
     eye: () => eye(core),
     blips: () => blips(core),
     charging: battle.charging,

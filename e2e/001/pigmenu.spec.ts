@@ -13,6 +13,7 @@ import { SAVE_DIR } from '../launch'
 import { FIRST_ARMY, TEST_TEAM, choose, labels, leaveSquad, selection, values, nameTeam } from '../menu'
 import { tap } from '../controller'
 import { newGame, serialise } from '../../src/lib/game/save'
+import { newArmySettings } from '../../src/lib/game/armySettings'
 import { newSquad } from '../../src/lib/game/roster'
 
 async function settled(page: Page, screen: 'playerScreen' | 'pigMenu'): Promise<void> {
@@ -115,8 +116,9 @@ test('the pig menu opens on a pig, refuses a broke promotion, and renames', asyn
   const { page } = app
   await toFreshSquad(page)
 
-  // Down from START MISSION is REPLAY MISSIONS, then the first pig — the
-  // list wraps through the two actions.
+  // Down from START MISSION are SAVE TEAM and REPLAY MISSIONS, then the first
+  // pig: the list wraps through the actions.
+  await tap(page, 'menuDown')
   await tap(page, 'menuDown')
   await tap(page, 'menuDown')
   expect(await selection(page, 'playerScreen')).toBe(0)
@@ -156,7 +158,8 @@ test('swap position moves the whole pig, and back disarms', async ({ app }) => {
   await toFreshSquad(page)
   const before = (await labels(page, 'playerScreen')).slice(0, 8)
 
-  // Arm a swap on the first pig — two down, through REPLAY MISSIONS.
+  // Arm a swap on the first pig: three down, past the other two actions.
+  await tap(page, 'menuDown')
   await tap(page, 'menuDown')
   await tap(page, 'menuDown')
   await tap(page, 'menuSelect')
@@ -214,7 +217,7 @@ test('a token walks a grunt down the career path, and the next step costs two', 
   }
   // The folder holds `<slot>.json` (src/main/saves.ts).
   fs.mkdirSync(SAVE_DIR, { recursive: true })
-  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy7.json'), serialise(rich))
+  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy7.json'), serialise(rich, newArmySettings()))
 
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()
@@ -224,10 +227,11 @@ test('a token walks a grunt down the career path, and the next step costs two', 
   await expect(page.locator('#player')).toBeVisible()
   await settled(page, 'playerScreen')
 
-  // Two down: START MISSION → REPLAY MISSIONS → the first pig. With the pig
+  // Three down, past SAVE TEAM and REPLAY MISSIONS, to the first pig. With it
   // LIT and no overlay up, the board writes its name across the band — which
   // is what gives the check below its teeth: the words really are painted
   // there, and the career screen has to clear them.
+  await tap(page, 'menuDown')
   await tap(page, 'menuDown')
   await tap(page, 'menuDown')
   await expect

@@ -206,8 +206,8 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
    * a pig rising on the spot until it clears his head. That was measured, not
    * reasoned — the barge fired zero times with the wall in.
    *
-   * The map's objects keep theirs, and so does the rule that a blocked step is
-   * REFUSED rather than paid for (lib/game/locomotion.ts): a crate is a crate.
+   * The map's objects keep theirs: a flight bounces off a crate's side
+   * (lib/game/flightContact.ts).
    */
   const around = (): Obstruction => world.obstacles
 

@@ -7,7 +7,7 @@
 import { expect } from '@playwright/test'
 
 import { test } from '../app'
-import { FIRST_ARMY, TEST_TEAM, choose, labels, leaveSquad, nameTeam, selection, values } from '../menu'
+import { FIRST_ARMY, TEST_TEAM, choose, labels, leaveSquad, nameTeam, selection, squadStands, values } from '../menu'
 import { tap } from '../controller'
 
 async function toPlayerScreen(page: import('@playwright/test').Page): Promise<void> {
@@ -58,13 +58,12 @@ test('the squad arrives with eight named pigs, all GRUNTs', async ({ app }) => {
 
   // TOMMY'S TROTTERS' own nine, of which a squad takes eight — fetext 167
   // onwards (lib/game/teams.ts).
-  // START MISSION and REPLAY MISSIONS past the pigs — SAVE TEAM went with the
-  // autosave (docs/todo.md: SAVE ARMY is deliberately never built), and the
-  // replay door arrived 2026-08-24 (ui/missionSelect.ts). It said SELECT
-  // MISSION until play read it as the door to the NEXT one, 2026-08-25.
+  // exe: record 12's two actions are fetext 50 START MISSION and 51 SAVE TEAM
+  // (`frontend/player-screen.md`). REPLAY MISSIONS is the remake's own row
+  // (ui/missionSelect.ts) until #703 takes it away.
   await expect.poll(() => labels(page, 'playerScreen')).toEqual([
     'NOBBY', 'GINGER', 'DEN', 'MONTY', 'BASIL', 'PONSONBY', 'PERCY', 'SMITH',
-    'START MISSION', 'REPLAY MISSIONS'
+    'START MISSION', 'SAVE TEAM', 'REPLAY MISSIONS'
   ])
 
   // Everyone starts a GRUNT — the manual says so and the tree agrees, class 0
@@ -168,6 +167,13 @@ test('the board names the NEXT MISSION while START MISSION is lit', async ({ app
   expect(await selection(page, 'playerScreen')).toBe(8)
   expect(await board()).toEqual(['0', 'NEXT MISSION =', 'THE WAR FOUNDATION'])
 
+  // exe: 0x428952..0x42895D: any lit item before the pigs is an action and
+  // gets the mission, SAVE TEAM as much as START MISSION.
+  await tap(page, 'menuDown')
+  expect((await labels(page, 'playerScreen'))[await selection(page, 'playerScreen')]).toBe('SAVE TEAM')
+  expect(await board()).toEqual(['0', 'NEXT MISSION =', 'THE WAR FOUNDATION'])
+  await tap(page, 'menuUp')
+
   // AND IT IS PAINTED, at the exe's own lines. A debug read says which words
   // are up, never that a pixel was laid down (CLAUDE.md) — so read where the
   // board's letters START on the canvas. The title printer walks its pen
@@ -210,6 +216,48 @@ test('the board names the NEXT MISSION while START MISSION is lit', async ({ app
   // ESC off the squad asks REALLY QUIT?, and ESC on that is the MAIN MENU
   // (`leaveSquad`). It used to hand over to the NAME screen, which came up
   // black because nothing had told that screen what it was naming.
+  await leaveSquad(page)
+  expect(app.errors()).toEqual([])
+})
+
+test('START MISSION and SAVE TEAM are painted where the exe stands them', async ({ app }) => {
+  const { page } = app
+  await toPlayerScreen(page)
+  await squadStands(page)
+
+  // The actions' words between the two lamps, which blink: the canvas rows
+  // where anything differs between START MISSION lit and SAVE TEAM lit are the
+  // rows the two words stand on.
+  const words = (): Promise<number[]> =>
+    page.evaluate(() => {
+      const canvas = document.getElementById('player-screen') as HTMLCanvasElement
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('#player-screen has no 2d context')
+      return Array.from(context.getImageData(460, 330, 130, 115).data)
+    })
+  const start = await words()
+  await tap(page, 'menuDown')
+  const changedRows = async (): Promise<number[]> => {
+    const now = await words()
+    const rows = new Set<number>()
+    now.forEach((value, i) => {
+      if (value !== start[i]) rows.add(330 + Math.floor(i / (130 * 4)))
+    })
+    return [...rows].sort((a, b) => a - b)
+  }
+  await expect.poll(async () => (await changedRows()).length, { message: 'the light moves to SAVE TEAM' }).toBeGreaterThan(10)
+  const rows = await changedRows()
+  const upper = rows.filter((y) => y < 400)
+  const lower = rows.filter((y) => y >= 400)
+  // exe: the words' tops are y 364 and 420, 27 under the plates' 337 and 393
+  // (0x41DA4D, H 187 and 215; `frontend/player-screen.md`); a capital's first
+  // inked row is the same few pixels under each, so the pitch is exact.
+  expect(upper[0]).toBeGreaterThanOrEqual(364)
+  expect(upper[0]).toBeLessThanOrEqual(368)
+  expect(lower[0] - upper[0]).toBe(56)
+  // Both words whole: the row under SAVE TEAM does not cover its foot.
+  expect(lower.length).toBe(upper.length)
+
   await leaveSquad(page)
   expect(app.errors()).toEqual([])
 })

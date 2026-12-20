@@ -15,14 +15,15 @@ whatever the player has bound (0x47F06C, 0x47F08C;
   only lets go of the first (0x42D7ED); with a name typed on PLEASE NAME YOUR
   TEAM it accepts the name (0x42D969..0x42D988); on the skirmish's level list
   it hands the cursor back to the items (0x42D9A2); on a squad opened from
-  LOAD GAME it asks REALLY QUIT? (0x42DB2C..0x42DB62).
+  LOAD GAME, or come back to from a save on SAVE ARMY, it asks REALLY QUIT?
+  (0x42DB2C..0x42DB62).
 - **ARE YOU SURE YOU WANT TO QUIT?** is record 0, fetext 5 over 6 YES / 7 NO,
   the same box as REALLY QUIT?. BACKSPACE opens it on the squad and on
   MULTI-PLAYER SELECT LEVEL when nothing is behind them, as after a battle
   (0x42DB6D..0x42DB80). YES is the main menu, NO and BACKSPACE the screen
   under it, and ESC does nothing on it (0x47ECDB).
 - **ESC** shuts a screen standing over another, asks to quit on the squad, on
-  CHEAT LEVEL SELECT and on the main menu, quits on REALLY QUIT APP?, and
+  SAVE ARMY, on CHEAT LEVEL SELECT and on the main menu, quits on REALLY QUIT APP?, and
   from any other record goes to the MAIN MENU (0x47ED5F).
 
 `lib/game/backLinks.ts`, wired in `main.ts`; specs `unit/backLinks.spec.ts`,

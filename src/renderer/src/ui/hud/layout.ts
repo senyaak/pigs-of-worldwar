@@ -4,6 +4,10 @@
 
 export const DASHBOARD = 'Language/Tims/dashtims.mad'
 export const MARKERS = 'Language/Tims/MAPICONS.MTD'
+/** …and the arrow from a moved name plate back to its pig, the page's entry 4
+ * (`[[0x520668]+0x404]+4`, `scanner/plate-spread.md` § The pointer). */
+export const POINTERS = 'Language/Tims/FACETIMS.MAD'
+export const POINTER = 'arrow000'
 /** The battle's own big letters — the title card and the floating numbers. */
 export const TEXT_FONT = 'BIG'
 /**
@@ -47,14 +51,8 @@ export const AUTHORED_HEIGHT = 480
  *   and painted a see-through green; the slot is `ang2` over `ang4` — they
  *   OVERLAP by seven rows of plain black, which is what closes their rim
  *   into a ring — with `ang5` capping its right end.
- * - PLATE: the name over a pig, the health under it beside a heart, both
- *   lines in the pig's TEAM colour (contracts/overlay.ts). The letters are
- *   the exe's own SMALL at native size (see PLATE_FONT), and the heart — a
- *   10×11 map marker — stands beside them at ITS native size too, which is
- *   the original's own proportion; it and the fans ship WHITE for the game
- *   to paint, and the heart's pink and the fans' green are matched to play
- *   rather than measured. The heart PULSES — play remembers it beating —
- *   at the lit portrait's own read rate (PULSE_STEP below).
+ * - PLATE: the letters and the heart of a pig's name plate. Where it stands is
+ *   the exe's and not here (lib/game/plateSpread.ts).
  */
 export const LAYOUT = {
   clock: {
@@ -191,41 +189,6 @@ export const LAYOUT = {
     overlap: 1
   },
   plate: {
-    /** Seconds a pig must have stood still before its name comes back. Play
-     * on the original: "задержка есть — но не 2 секунды а меньше" — and then
-     * cut it again (2026-08-27, "надо уменьшить таймер непоказывания"):
-     * 2 → 1 → half a second. Play's dial. */
-    delay: 0.5,
-    /**
-     * …and seconds it is shown for after its number went DOWN, whatever it is
-     * doing.
-     *
-     * Play: "хп должно показываться когда уменьшается — иначе не видно", and it
-     * is the water that needs it: that damage spawns no number and plays no
-     * sound at all (lib/game/drowning.ts), so the plate is the only report. The
-     * exe agrees in its own terms — every `TakeDamage` raises the
-     * dashboard-stale flag `[0x537FC0]` (0x467c10), the water's own bite
-     * included (0x47000d).
-     */
-    hurt: 2,
-    /** Between the name and the health line under it. */
-    gap: 2,
-    /** How far the name floats over the pig's CROWN, in GAME units — the
-     * scene adds the pig's own height (three/pig.ts), so this is clearance
-     * and nothing else. It used to be 900 measured from the soles, which
-     * was two thirds of a pig's height of empty air and stopped meaning
-     * anything when the model's scale moved. */
-    lift: 120,
-    /**
-     * NATIVE — the exe prints the plate in SMALL at the glyphs' own 12 (see
-     * PLATE_FONT: the read that ended the scale-hunting, twice). The 0.75s
-     * and 0.525s this carried were all attempts to shrink BIG toward a size
-     * that was really another font's — a bitmap font reads best unscaled.
-     *
-     * The outline below does NOT follow this and that is the point: it is a
-     * constant weight in screen pixels whatever the glyphs do.
-     */
-    scale: 1,
     /**
      * How far the BLACK OUTLINE stands off the letters, in screen pixels.
      *
@@ -233,11 +196,6 @@ export const LAYOUT = {
      * read against grass, snow, mud and a pig's own colours, and a team colour
      * on its own disappears into half of them — the original outlines it. Zero
      * turns it off.
-     *
-     * It is in SCREEN pixels rather than the plate's own units on purpose: an
-     * outline is a constant weight whatever `scale` is doing to the glyphs, and
-     * at a fractional scale an offset multiplied by it would land between two
-     * device pixels and fade.
      *
      * It is a RADIUS and the stamp is a filled disc, not a ring — see
      * `aroundBy`. Play moved it 1 → 2 → 3 around BIG's tall letters, back
@@ -248,37 +206,27 @@ export const LAYOUT = {
      * return. The dial stays for a font that has no edge of its own.
      */
     outline: 0,
-    /** The heart's ×2 is the exe's own proportion now: the original's heart
-     * is a GLYPH of the plate font (SMALL's coloured palette indices, chars
-     * 0x5E..0x61 blinking, text/notes.md) and rides the same ×2 vertical
-     * stretch the letters do — so the 10×11 marker art stands doubled
-     * beside 24-tall letters. The pink stays play's, and so does the GREEN
-     * a poisoned pig's heart turns — which the exe agrees with in
-     * mechanism: the heart glyph's colour comes off a per-STATUS table
-     * (0x4CF2A0). The art is white and both are tints of it. */
+    /** The heart's ×2 is the exe's own proportion: the original's heart is a
+     * GLYPH of the plate font (chars 0x5E..0x61, `text/notes.md`) and rides the
+     * same ×2 vertical stretch the letters do, so the 10×11 marker art stands
+     * doubled beside 24-tall letters. The art is white, and its colour is the
+     * exe's table by status (0x4CF2A0, `scanner/name-plate.md` § The heart's
+     * colour; which status, lib/game/heartTint.ts). */
     heart: {
-      colour: [248, 64, 152] as [number, number, number],
-      poisoned: [96, 200, 72] as [number, number, number],
-      /** The FROZEN pig's: the exe's own index 2 of the status table,
-       * (100,100,230) (0x4CF2A0, `weapons/gas.md` § FREEZE). */
+      colour: [255, 8, 100] as [number, number, number],
+      poisoned: [100, 230, 100] as [number, number, number],
       frozen: [100, 100, 230] as [number, number, number],
       scale: 2
-    },
-    /**
-     * Seconds a plate takes to FADE IN once its gate opens. Play, against the
-     * original side by side: "имена вейдятся не просто показываются". The
-     * original's own ramp is not read — this is play's dial, like the delay.
-     */
-    fade: 0.3
-  }
+    }
+  },
+  /** A HEAL's number and the heart beside it (ui/hud/numbers.ts), matched to
+   * play: the exe's is the fixed colour word 0x6405 (lib/game/damage.ts). */
+  heal: { colour: [248, 64, 152] as [number, number, number] }
   // THE MAP has no entry here on purpose: nothing about its placement or its
   // size is free. Where it sits, how big it is, how far it tilts and how it
   // turns are all read out of the library, and they live with the reading in
   // `lib/game/scanner.ts`.
 }
-
-/** What the specs wait for; the console tweaks `LAYOUT.plate.delay`. */
-export const PLATE_DELAY = LAYOUT.plate.delay
 
 /**
  * The console IS the layout editor — there is no UI for it, the same way

@@ -21,9 +21,10 @@ tests — see [docs/testing.md](docs/testing.md)).
 
 ## Saves
 
-A campaign in progress is written to `saves/` at the project root — beside the
-executable in a packaged build — one JSON file per game, and it **autosaves**:
-there is no SAVE screen, the file is written when a mission ends. The folder is
+As in the original, **nothing is saved unless you save it**: SAVE TEAM on the
+squad's screen opens eight slots, and the one you choose is written over without
+a question. The files are `savearmy0.json` to `savearmy7.json` in `saves/` at the
+project root, or beside the executable in a packaged build. The folder is
 gitignored, so a save belongs to the checkout it was played in.
 `POW_SAVE_DIR=<path>` moves it.
 

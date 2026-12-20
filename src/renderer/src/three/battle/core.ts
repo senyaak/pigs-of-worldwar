@@ -51,6 +51,8 @@ export interface SceneCore {
   game: Game
   /** Where a pig's body is stepped down (three/battle/bodies.ts). */
   detail: DetailDistances
+  /** Which map this is, by name. */
+  map: string
   onGameChanged: () => void
   sounds: SceneSound
   root: THREE.Group

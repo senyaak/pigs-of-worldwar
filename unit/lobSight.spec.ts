@@ -44,7 +44,7 @@ function field(): { lobs: Lobs; heard: BattleEvent[] } {
   }
   const game = new Game({
     players: [{ name: 'Tommy', pigNames: ['Nobby'] }],
-    spawns: [{ x: 0, z: Z + 150, y: -fromExeY(600) + 80, body: { footOffset: 80, crownRise: 80 } }]
+    spawns: [{ x: 0, z: Z + 150, y: -fromExeY(600) + 80, body: { footOffset: 80 } }]
   })
   const pig = game.currentPig
   const query = terrain(() => 0)

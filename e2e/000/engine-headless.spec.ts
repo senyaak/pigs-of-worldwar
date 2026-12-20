@@ -135,7 +135,7 @@ test('the rules build a battle out of real map data — no renderer in the graph
   // The squad is standing on the ground its markers sit on, and it knows how
   // big it is — both used to be the mesh's alone (lib/game/body.ts).
   for (const pig of game.players.flatMap((player) => player.pigs)) {
-    expect(pig.body.crownRise, 'a pig measured off its art').toBeGreaterThan(0)
+    expect(pig.body.footOffset, 'a pig measured off its art').toBeGreaterThan(0)
     const ground = restingY(engine.query, pig.position.x, pig.position.z)
     // Y-DOWN: a pig that has not dropped in yet is ABOVE its ground, which is
     // a smaller y. Nothing is ever below it.

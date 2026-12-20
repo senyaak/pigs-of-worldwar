@@ -12,6 +12,7 @@ import { SAVE_DIR } from '../launch'
 import { choose, labels, leaveSquad, selection, values } from '../menu'
 import { tap } from '../controller'
 import { newGame, serialise } from '../../src/lib/game/save'
+import { newArmySettings } from '../../src/lib/game/armySettings'
 import { newSquad } from '../../src/lib/game/roster'
 
 test('the completed missions are listed, name left and record right', async ({ app }) => {
@@ -65,7 +66,7 @@ test('the completed missions are listed, name left and record right', async ({ a
     ]
   }
   fs.mkdirSync(SAVE_DIR, { recursive: true })
-  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy6.json'), serialise(veteran))
+  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy6.json'), serialise(veteran, newArmySettings()))
 
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()
@@ -84,9 +85,11 @@ test('the completed missions are listed, name left and record right', async ({ a
     )
     .toBe(false)
 
-  // Down once from START MISSION and choose: the replay list stands up.
+  // Down twice from START MISSION, past SAVE TEAM, and choose: the replay list
+  // stands up.
   await tap(page, 'menuDown')
-  expect(await selection(page, 'playerScreen')).toBe(9)
+  await tap(page, 'menuDown')
+  expect(await selection(page, 'playerScreen')).toBe(10)
   await tap(page, 'menuSelect')
   await expect(page.locator('#missions')).toBeVisible()
 

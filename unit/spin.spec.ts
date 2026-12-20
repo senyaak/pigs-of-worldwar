@@ -18,8 +18,7 @@ import { createTumbles, flingVelocity } from '../src/lib/game/tumble'
 import type { Tumbles } from '../src/lib/game/tumble'
 import { createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
-import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
-import type { Obstruction } from '../src/lib/game/obstacles'
+import { ObstacleField } from '../src/lib/game/obstacles'
 import { SPIN_UNITS, blastSpin, halveSpin, spinTurn } from '../src/lib/game/spin'
 import type { Spin } from '../src/lib/game/spin'
 import { Game } from '../src/lib/game/game'
@@ -39,7 +38,7 @@ const GRENADE_FORCE = 2600
 const GRENADE = { damage: 30 * DAMAGE_UNIT, reach: blastReach(1024), force: GRENADE_FORCE }
 
 /** A body whose centre stands 100 over its soles. */
-const BODY = { footOffset: 100, crownRise: 80 }
+const BODY = { footOffset: 100 }
 
 const pigAt = (x: number, z: number, id = 1): Pig =>
   ({
@@ -263,24 +262,6 @@ test('a landing the wall throws back out carries the halved spin into the hop', 
   updateLocomotion(state, wall, STILL, FRAME_SECONDS)
   // exe: 0x46EACA — the hop is flying, and turns by what is left.
   expect(state.heading - was).toBeCloseTo(spinTurn(50, FRAME_SECONDS), 9)
-})
-
-test('a flight that meets an object halves its spin once, however long it is held there', { tag: '@nodata' }, () => {
-  // exe: movement/flight-spin.md, 0x4776D2..0x4776DF — a contact with an object
-  // in flight halves it; movement/pig-contact.md — the exe's pig bounces off
-  // the face, one contact, so one halving. Here everything in the way of the
-  // step is an object, and the flight stays held against it (the stall, a
-  // `[gap]` in docs/facts/movement.md), its frames no contacts.
-  const flat = terrain(() => 0)
-  const wallOfBoxes: Obstruction = { ...NO_OBSTACLES, blocks: () => true }
-  const state = createLocomotion(flat, 0, 0, 0)
-  state.y = -2000
-  state.airborne = { vx: 0, vy: 0, vz: fromExeSpeed(40), bouncing: true, pushIn: null, hurled: true }
-  state.spin = 100
-  updateLocomotion(state, flat, STILL, FRAME_SECONDS, wallOfBoxes)
-  expect(state.spin).toBe(50)
-  for (let frame = 0; frame < 5; frame++) updateLocomotion(state, flat, STILL, FRAME_SECONDS, wallOfBoxes)
-  expect(state.spin, 'the stall is one meeting').toBe(50)
 })
 
 test('an airship’s drop does not turn until it first touches', { tag: '@nodata' }, () => {
