@@ -11,6 +11,7 @@
 // business), and subtracted on the way through (0x42BD92). A GRUNT has four
 // ways out, which is why choosing one is a screen (CAREER PATH, record 25).
 
+import { GRUNT } from './game'
 import { costOf } from './ranks'
 import type { SaveGame } from './save'
 
@@ -28,6 +29,9 @@ const withSquad = (save: SaveGame, squad: SaveGame['squad']): SaveGame => ({
  * the tree has no such step or the team cannot afford it. The caller picks
  * `to` off `promotionsFrom(pig.rank)`; for every class but the GRUNT there is
  * exactly one.
+ *
+ * A grunt's step is the career chosen on CAREER PATH, which the team remembers
+ * for good (`SaveGame.careerChosen`, 0x42C63F..0x42C644).
  */
 export function promote(save: SaveGame, slot: number, to: number): SaveGame | null {
   const pig = save.squad[slot]
@@ -35,7 +39,8 @@ export function promote(save: SaveGame, slot: number, to: number): SaveGame | nu
   const cost = costOf(pig.rank, to)
   if (cost === null || cost > save.tokens) return null
   const squad = save.squad.map((one, at) => (at === slot ? { ...one, rank: to } : one))
-  return { ...withSquad(save, squad), tokens: save.tokens - cost }
+  const careerChosen = save.careerChosen || pig.rank === GRUNT
+  return { ...withSquad(save, squad), tokens: save.tokens - cost, careerChosen }
 }
 
 /**

@@ -12,7 +12,7 @@ import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { BLAST_PROOF, PROJECTILE_MASS } from '../src/lib/game/blastSweep'
 import type { Sweep } from '../src/lib/game/blastSweep'
-import { ENDS_ON_A_MINE, MEETS_A_MINE_AS_A_POINT, MINE_HALF } from '../src/lib/game/bodyTouch'
+import { ENDS_ON_A_MINE, MINE_HALF } from '../src/lib/game/bodyTouch'
 import { createBullets } from '../src/lib/game/bullets'
 import { NO_BODY } from '../src/lib/game/body'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -405,10 +405,9 @@ test('R3 a gun\'s round that touches a laid mine ends there, and the mine stays'
   // exe: weapons/projectile-contacts.md § The projectile's body, 0x432243 —
   // the guns' rounds, the darts and the HMG's are the null point, met as a
   // point (movement/collision-box.md § Box and point, 0x403ED0). The flames,
-  // kinds 23 and 45, are spheres of 64 (0x4322AE): their box-against-sphere
-  // touch (0x404200) is #632,
-  // and the droplets 21 and 22 on #502.
-  expect([...MEETS_A_MINE_AS_A_POINT].sort((a, b) => a - b)).toEqual([12, 13, 14, 15, 16, 17, 18, 19, 36, 44, 54])
+  // kinds 23 and 45, are spheres of 64 (0x4322AE): unit/flameOnMine.spec.ts;
+  // the droplets 21 and 22 spheres of 128: unit/droplet.spec.ts.
+  expect([...ENDS_ON_A_MINE].filter(isNullPoint).sort((a, b) => a - b)).toEqual([12, 13, 14, 15, 16, 17, 18, 19, 36, 44, 54])
   // exe: weapons/fire/collider-by-kind.md — kinds 38..41 a box of 64, 32 a
   // side from its centre; weapons/laid-charge-rest.md, 0x437FA5..0x438048 —
   // seated with its centre half its height over the ground, so its top is 64

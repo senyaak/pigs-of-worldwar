@@ -42,10 +42,12 @@ import { freshRotations, isRotations } from './voiceRotations'
  * with the roster because its save is the roster (lib/game/voiceRotations.ts).
  * A v2 file IS read: `upgrade` brings it up at the door.
  *
- * **4 added the army's `settings`**, its sound and its keys
- * (lib/game/armySettings.ts). A v3 file is read too.
+ * **4 added `careerChosen`**, the exe's `[team+4]` bit 0. A v3 file IS read.
+ *
+ * **5 added the army's `settings`**, its sound and its keys
+ * (lib/game/armySettings.ts). A v4 file IS read.
  */
-export const SAVE_VERSION = 4
+export const SAVE_VERSION = 5
 
 /** One fielded pig as a finished mission recorded it — enough to stand the
  * same squad up again for a replay and to draw its debrief row. */
@@ -90,6 +92,12 @@ export interface SaveGame {
   drafts: number
   /** Unspent PP. */
   tokens: number
+  /** Whether this team has EVER chosen a career on CAREER PATH, the exe's
+   * `[team+4]` bit 0 (`frontend/help-box.md` § The hint): the choice sets it
+   * (0x42C63F..0x42C644) and only a new team clears it, so a pig lost since
+   * does not. The promotion hint is for a team without it
+   * (lib/game/promotionHint.ts). */
+  careerChosen: boolean
   /** Whether the training ground has been PLAYED to its end. Position 0 is
    * CAMP and the player is asked whether to play it at all (the original's
    * record 39, PLAY TRAINING MISSION?); declining steps past it, so this flag
@@ -258,6 +266,7 @@ export function newGame(
     squad,
     drafts: 0,
     tokens: 0,
+    careerChosen: false,
     tutorial: false,
     medals: [],
     fought: [],
@@ -380,6 +389,7 @@ export function parse(text: string): SavedArmy | null {
   if (!isCount(save.nation) || save.nation > 5) return null
   if (!isCount(save.position) || save.position > CAMPAIGN_LENGTH) return null
   if (!isCount(save.drafts) || !isCount(save.tokens)) return null
+  if (typeof save.careerChosen !== 'boolean') return null
   if (!Array.isArray(save.enemies) || !save.enemies.every(isCount)) return null
   if (!Array.isArray(save.squad) || save.squad.length !== SQUAD_SIZE) return null
   if (!save.squad.every(isPig)) return null
@@ -454,12 +464,31 @@ function upgrade(save: Partial<SavedArmy>): void {
     save.version = 3
   }
   if (save.version === 3) {
-    // v3 → v4: the army gets its settings. A v3 build wrote none, so the file
-    // says nothing of them and the army gets a new team's own.
-    save.settings = newArmySettings()
+    // v3 → v4: whether a career was ever chosen, off what the file says. Every
+    // pig is born a grunt and only a career's choice takes one out of it, so a
+    // rank anywhere, on the roster or on a finished mission's record, is the
+    // choice made. A team that lost every such pig in a mission whose record
+    // has none reads as never having chosen.
+    save.careerChosen = [save.squad, ...(Array.isArray(save.fought) ? save.fought : [])].some(wearsRank)
     save.version = 4
   }
+  if (save.version === 4) {
+    // v4 → v5: the army gets its settings. A v4 build wrote none, so the file
+    // says nothing of them and the army gets a new team's own.
+    save.settings = newArmySettings()
+    save.version = 5
+  }
 }
+
+/** Whether a list off the disk holds a pig past GRUNT, class 0. A list or a
+ * pig that is not one answers no: the checks after `upgrade` judge those. */
+const wearsRank = (pigs: unknown): boolean =>
+  Array.isArray(pigs) &&
+  pigs.some((pig: unknown) => {
+    if (typeof pig !== 'object' || pig === null) return false
+    const { rank } = pig as Partial<Pig>
+    return isCount(rank) && rank > 0
+  })
 
 /** A stable seed for a save: its team name and army, nothing that moves. */
 function seedOf(name: string, nation: number): number {

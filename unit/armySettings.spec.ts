@@ -12,7 +12,7 @@ import { armySettings, newArmySettings } from '../src/lib/game/armySettings'
 import type { ArmySettings } from '../src/lib/game/armySettings'
 import { KEY_DEFAULTS, PAD_DEFAULTS, defaultBindings, loadBindings, storeKey, storePad } from '../src/lib/game/controlBindings'
 import { SQUAD_SIZE, newSquad } from '../src/lib/game/roster'
-import { newGame, parse, serialise } from '../src/lib/game/save'
+import { SAVE_VERSION, newGame, parse, serialise } from '../src/lib/game/save'
 import { settingsOf } from '../src/lib/game/volumeControl'
 
 const pigs = Array.from({ length: SQUAD_SIZE }, (_, i) => `PIG ${i + 1}`)
@@ -40,9 +40,11 @@ test('the sound and the bindings go out with the army and come back with it', { 
   expect(settings.pad).not.toEqual(newArmySettings().pad)
 })
 
-test("a v3 file, which kept no settings, loads with a new team's", { tag: '@nodata' }, () => {
-  const old = JSON.parse(serialise(campaign, changed())) as { version: number; settings?: unknown }
-  old.version = 3
+test("a v4 file, which kept no settings, loads with a new team's", { tag: '@nodata' }, () => {
+  // The v4 shape: a word of a career chosen (#91), and no settings.
+  const chosen = { ...campaign, careerChosen: true }
+  const old = JSON.parse(serialise(chosen, changed())) as { version: number; settings?: unknown }
+  old.version = 4
   delete old.settings
   const read = parse(JSON.stringify(old))!
   expect(read.settings).toEqual({
@@ -53,6 +55,9 @@ test("a v3 file, which kept no settings, loads with a new team's", { tag: '@noda
     pad: [...PAD_DEFAULTS]
   })
   expect(read.position).toBe(campaign.position)
+  // The file's own word on the career, over a squad that is all grunts.
+  expect(read.careerChosen).toBe(true)
+  expect(read.version).toBe(SAVE_VERSION)
 })
 
 test('settings the sound and the keys cannot take are no save at all', { tag: '@nodata' }, () => {

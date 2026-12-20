@@ -5,8 +5,16 @@
   `src/lib/game/save.ts`), so nothing after `parse` meets an old shape. Version
   3 added each pig's voice rotations ([pig-voices.md](pig-voices.md)); a
   version 2 file reads with every pig's at nought, which is what a version 2
-  build had opened every mission on. Version 1 has no way up: its medal count
-  cannot be turned back into medals. Spec: `unit/save.spec.ts`.
+  build had opened every mission on. Version 4 added `careerChosen`, whether
+  the team has ever chosen a career, the exe's `[team+4]` bit 0 (`[exe]`
+  `frontend/help-box.md` § The hint, 0x42C63F..0x42C644): a version 3 file
+  reads as yes when a pig of its squad, or of a finished mission's record,
+  wears a rank, which only a career's choice gives. One that lost every such
+  pig, with no record of them, reads as no and may hear the promotion hint
+  ([sergeant-promotion-hint.md](sergeant-promotion-hint.md)). Version 5 added the
+  army's sound and keys, below. Version 1 has no way up: its medal count
+  cannot be turned back into medals. Specs: `unit/save.spec.ts`,
+  `unit/armySettings.spec.ts`.
 
 - `[deliberate]` **A save is REPAIRED at the parser, never downstream.**
   `parse` fills a short enemy table and defaults a missing `tutorial`, so
@@ -55,7 +63,7 @@
   holds SFX, MASTER, VOICES and MODE at `+8..+0xC`
   (`army/header-fields.md`), the sixteen keys at `+0x0E` and the sixteen pad
   buttons at `+0x2E` (`frontend/control-bindings.md`), and the whole record is
-  the file. `lib/game/armySettings.ts`; version 4 of the remake's file added
+  the file. `lib/game/armySettings.ts`; version 5 of the remake's file added
   them, and an older one reads with a new team's: 10, 10, on, STEREO
   (0x482322..0x48232E) and the default bindings.
   - **The bindings in force go into the team as it is saved**

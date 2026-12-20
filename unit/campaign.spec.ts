@@ -96,6 +96,24 @@ test('what changes after a save is not in the file until it is saved again', { t
   expect(armyIn('savearmy0').position).toBe(0)
 })
 
+test('a career once chosen goes with the army, and one never chosen does too', { tag: '@nodata' }, async () => {
+  // exe: `[team+4]` bit 0 is in the record SAVE ARMY writes whole (0x42C414)
+  // and LOAD GAME reads whole (0x42C48D); the choice sets it
+  // (0x42C63F..0x42C644, `frontend/help-box.md` § The hint).
+  raise('CHOOSY')
+  campaign.answerTraining(TrainingAnswer.No)
+  campaign.missionWonResult()
+  campaign.acceptMission()
+  await campaign.saveTo(SLOTS[0])
+  campaign.amend((save) => promote(save, 0, 1))
+  await campaign.saveTo(SLOTS[1])
+  expect(campaign.adopt(armyIn('savearmy0')).careerChosen).toBe(false)
+  expect(campaign.adopt(armyIn('savearmy1')).careerChosen).toBe(true)
+  // …and from a loaded army into the next file.
+  await campaign.saveTo(SLOTS[2])
+  expect(armyIn('savearmy2').careerChosen).toBe(true)
+})
+
 test('the eight slots show what can be read and nothing else', { tag: '@nodata' }, async () => {
   // exe: 0x42D36A and 0x42D3E3: a file that is not there and one whose nation
   // is past the last are the same empty slot.
