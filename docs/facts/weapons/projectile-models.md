@@ -1,4 +1,4 @@
-# What a thrown grenade, roller, gas grenade, fired rocket or airburst is drawn as
+# What a thrown grenade, roller, gas grenade, fired rocket, airburst or shell is drawn as
 
 - `[exe]` **A grenade in the air is `WE_GRE2`, not the `WE_GREN` that was in
   the hand.** A projectile's id indexes the object name table at 0x4D9680, and
@@ -91,6 +91,32 @@
   `Chars/WEAPONS.MAD`**, so it is in `SPAWNED_MODELS` (`grep -l
   WE_SUPAB.VTX` over `Maps/*.MAD` and `grep -c` over `Chars/WEAPONS.MAD`,
   2026-12-11, #246).
+- `[exe]` **The BIG_GUN's six shells, 39..44, fly as `WE_REMO`.** Their ids
+  are 394, 395, 392, 393, 397 and 396 (record +0x10 at 0x4D7310 + 80·skill,
+  `weapons/artillery.md`), kinds 6, 7, 4, 5, 9 and 8, and rows 392..397 of
+  the name table at 0x4D9680 all point at the one string `WE_REMO`
+  (`objects/name-table.md`). No pig holds them — the gun does
+  ([../buildings.md](../buildings.md) § A big gun's shells) — so before
+  #654 a fired shell was seen as its trail only, and 41, which lays none, as
+  its clouds. Every shell's row has +0x26 = 1 (`weapons/artillery.md`), so
+  each flies nose first, as a rocket does (below). `PROJECTILE_MODEL` in
+  `src/lib/game/ammo.ts`; `unit/projectileModels.spec.ts`;
+  `e2e/002/shell-model.spec.ts` finds a fired 39 on the canvas, nose along
+  its flight.
+- `[measured]` **`WE_REMO` is in every one of the 61 `Maps/*.MAD` and not in
+  `Chars/WEAPONS.MAD`**, so it is in `SPAWNED_MODELS`. Its long axis is model
+  y, from −445 — one vertex on the axis, the nose — to 165, a hexagonal body
+  whose corners stand 88..143 off the axis (x −125..125, z −143..143 in
+  `CAMP.MAD`). Measured by `e2e/002/shell-model.spec.ts`.
+- `[exe]` **The tank's 47 TANK AIRBURST flies as `WE_SUPAB`, and 48 TANK
+  BAZOOKA and 49 TANK MORTAR as `WE_BAZZ`.** Their ids are 436, 437 and 439
+  (kinds 48, 49 and 51; record +0x10 at 0x4D81C0, 0x4D8210 and 0x4D8260,
+  `weapons/emplaced.md`, the rows table), and those rows of the name table
+  are `WE_SUPAB`, `WE_BAZZ` and `WE_BAZZ` (`objects/name-table.md`). A
+  vehicle holds them ([../vehicles/magazine-and-eject.md](../vehicles/magazine-and-eject.md)),
+  no hand, so before #654 they flew undrawn. Both names were already in
+  `SPAWNED_MODELS`, for the airbursts and the bazooka. `PROJECTILE_MODEL`;
+  `unit/projectileModels.spec.ts`.
 - `[exe]` **A rocket flies nose first.** The draw places a projectile's
   model at its body's position and by its body's 3×3 (0x45E1FA..0x45E246),
   and a row whose +0x26 is 1 has that 3×3 turned, every frame it moves, to
