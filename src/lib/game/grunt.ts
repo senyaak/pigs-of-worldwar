@@ -52,15 +52,15 @@ import type { AiWorld, Brain, FieldPig, Thought } from './ai'
 import { lateInTurn } from './ai'
 import { passOrder } from './orders'
 import type { Order } from './orders'
-import { shortest } from './actuator'
 import { AIM_UNITS } from './aim'
 import { FRAME_SECONDS } from './ballistics'
 import { aimDivisor, aimPushes, exeRange, isAimed, pushedCharge } from './aimError'
 import type { AimPush } from './aimError'
 import { blowTooHigh, blowWalk, blowWalks } from './blowWalk'
+import { faceTurn } from './faceStep'
 import { boardArm } from './boardArm'
 import { OUT_MASK, leaveArm } from './leaveArm'
-import { bearingTo, leaveWalk } from './leaveWalk'
+import { leaveWalk } from './leaveWalk'
 import { AGAIN_MASK, targetWalk } from './targetArm'
 import { CRATE_THERE_MASK, crateWalk } from './crateWalk'
 import { copySlots, gainedSkill } from './crateGain'
@@ -99,11 +99,6 @@ import type { RethinkCount } from './walkMemory'
 import { enemyList, exeDistance, giveUp, pickTarget } from './targetPick'
 import { giveUpSkill, giveUpStep } from './giveUpStep'
 import type { EnemyList } from './targetPick'
-
-/** Close enough on the heading for the arms' turn to face a pig or a mount
- * (0x448860) — under two turn steps. The shot's own facing is the fire's
- * (lib/game/fireStep.ts). */
-export const FACING = 0.02
 
 /** A friend within this of the firing line is IN THE WAY (a pig's body is
  * ~32 across; the lane is wider because the grunt is careful, not precise). */
@@ -447,6 +442,13 @@ export function createGruntBrain(): Brain {
       }
 
       const me = world.acting
+      /** 0x448860 handed `at`, as the hands carry it out
+       * (lib/game/faceStep.ts): the turn on the spot, the hull's in a vehicle. */
+      const faceOrder = (at: { x: number; z: number }): Order => ({
+        kind: 'face',
+        at: { x: at.x, z: at.z },
+        mount: me.inside === null ? null : me.inside.mount
+      })
 
       // **THE TARGET, the exe's pick at the turn's first think** (lib/game/
       // targetPick.ts; `ai/walk-choice.md` § The opening target).
@@ -876,8 +878,7 @@ export function createGruntBrain(): Brain {
         if (answer.kind === 'face') {
           // 0x448860(record, 0): facing the target `[ai+0x3C4]`.
           if (chosen === null) throw new Error(`a kind-${kind} plan held with no target`)
-          const bearing = Math.atan2(chosen.x - me.x, chosen.z - me.z)
-          if (Math.abs(shortest(bearing - me.heading)) > FACING) return say('board-face', { kind: 'turnTo', heading: bearing })
+          if (faceTurn(me, chosen) !== null) return say('board-face', faceOrder(chosen))
           if (answer.head) chosen = pickOff(enemies, true)
           plan = armAnswer(rethink(answer.mask))
           freshEntry()
@@ -946,10 +947,7 @@ export function createGruntBrain(): Brain {
           // The walk there: 0x448860(record, the mount) turns the pig to face
           // what it left before the walk answers −1, `[ai+0x47C]` set
           // (0x447D57..0x447D7A).
-          if (spot !== null) {
-            const bearing = bearingTo(me, spot)
-            if (Math.abs(shortest(bearing - me.heading)) > FACING) return say('leave-face', { kind: 'turnTo', heading: bearing })
-          }
+          if (spot !== null && faceTurn(me, spot) !== null) return say('leave-face', faceOrder(spot))
           shotWalked = true
         }
         // −1: the arm re-thinks as a pig on foot (0x44519D..0x4451AD,
@@ -992,8 +990,7 @@ export function createGruntBrain(): Brain {
         } else {
           // The walk there: 0x448860(record, 0) turns the pig to face the
           // target before the walk answers −1 (0x447D57..0x447D5F).
-          const bearing = Math.atan2(chosen.x - me.x, chosen.z - me.z)
-          if (Math.abs(shortest(bearing - me.heading)) > FACING) return say('target-face', { kind: 'turnTo', heading: bearing })
+          if (faceTurn(me, chosen) !== null) return say('target-face', faceOrder(chosen))
         }
         // −1 with the map script's point taken, `[ai+0x4F8]`: the byte
         // cleared and a re-think with the buildings alone, 0x80
@@ -1163,10 +1160,7 @@ export function createGruntBrain(): Brain {
         // there without facing (0x444EF9).
         const there = arrived || blowWalks(me, target)
         arrived = false
-        const bearing = Math.atan2(dx, dz)
-        if (!there && Math.abs(shortest(bearing - me.heading)) > FACING) {
-          return say('face', { kind: 'turnTo', heading: bearing })
-        }
+        if (!there && faceTurn(me, target) !== null) return say('face', faceOrder(target))
         // There: a target more than 300 apart in height is given up for the
         // next plan (0x444F65..0x444F73); otherwise the skill in hand
         // (0x444F82..0x444F96), then the blow (0x444FA5..0x444FB8).
@@ -1232,8 +1226,7 @@ export function createGruntBrain(): Brain {
         if (step.kind === 'face') {
           // 0x448860(record, 0): facing the target `[ai+0x3C4]`; faced, the
           // latch cleared and 0 (0x446325..0x44633F).
-          const bearing = Math.atan2(dx, dz)
-          if (Math.abs(shortest(bearing - me.heading)) > FACING) return say('lay-face', { kind: 'turnTo', heading: bearing })
+          if (faceTurn(me, target) !== null) return say('lay-face', faceOrder(target))
           ashore = false
           return say('lay-faced', { kind: 'watch' })
         }

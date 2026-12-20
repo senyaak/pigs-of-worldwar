@@ -50,7 +50,3 @@ export function leaveWalk(
   return shotWalk(world, target, NO_SKILL, memory, { goal: mount, keep: { mount: named } })
 }
 
-/** 0x448860(record, the mount) once the walk is there: the bearing to the
- * mount's own place, game space (0x44886C..0x4488D6). */
-export const bearingTo = (from: { x: number; z: number }, mount: { x: number; z: number }): number =>
-  Math.atan2(mount.x - from.x, mount.z - from.z)
