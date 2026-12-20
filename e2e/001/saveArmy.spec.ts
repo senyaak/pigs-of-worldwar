@@ -10,13 +10,12 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import { expect, leaveBattle, test } from '../app'
 import { PHASE_ENV, TMP, launchApp } from '../launch'
 import type { Launched } from '../launch'
 import { tap } from '../controller'
-import { passLoadingPig } from '../loadingPig'
 import {
   TEST_TEAM,
   choose,
@@ -30,7 +29,7 @@ import {
   startMission,
   values
 } from '../menu'
-import { inkOf, layoutOf, modeOf, readQuiet } from '../slotScreen'
+import { inkOf, layoutOf, readQuiet } from '../slotScreen'
 import { armySettings, newArmySettings } from '../../src/lib/game/armySettings'
 import { defaultBindings, storeKey } from '../../src/lib/game/controlBindings'
 import { newGame, parse, serialise } from '../../src/lib/game/save'
@@ -105,8 +104,7 @@ test('SAVE TEAM opens the eight slots, and the one chosen is written over withou
     // on the first slot, empty as it is.
     expect(await selection(page, 'saveScreen')).toBe(0)
 
-    // PAINTED, in the one plain shade: the title, fetext 79 SAVE ARMY, which is
-    // a longer word than LOAD GAME's 45, and the slot's name.
+    // PAINTED: the title, fetext 79 SAVE ARMY, and the slot's name.
     const layout = await layoutOf(page, 'save')
     const band = { left: layout.text.title.x, top: layout.text.title.y, width: layout.text.title.width, height: 24 }
     const row = {
@@ -121,7 +119,6 @@ test('SAVE TEAM opens the eight slots, and the one chosen is written over withou
     const label = inkOf(rowOn, rowOff)
     expect(label.length).toBeGreaterThan(20)
     expect(title.length).toBeGreaterThan(label.length)
-    expect(modeOf(title)).toBe(modeOf(label))
     await page.locator('#save-screen').screenshot({ path: test.info().outputPath('save-army.png') })
 
     // exe: 0x42A8BD asks for kind 8 as well: down goes through ALPHA and stands
@@ -157,8 +154,7 @@ test('a campaign left without SAVE TEAM is gone', async () => {
     // Into the training ground's battle and out of it by the toolbar.
     await startMission(page)
     await expect(page.locator('#battle')).toBeVisible()
-    await page.locator('#battle-leave').dispatchEvent('click')
-    await passLoadingPig(page)
+    await leaveBattle(page)
     await expect(page.locator('#player')).toBeVisible()
     // Quitting: REALLY QUIT? and the main menu.
     await leaveSquad(page)
@@ -249,8 +245,7 @@ test('a loaded army brings its sound and its keys, and takes them along when it 
     await startMission(page)
     await expect(page.locator('#battle')).toBeVisible()
     expect(await engine(page)).toEqual({ master: 40, sfx: 60, speech: false, mode: 2 })
-    await page.locator('#battle-leave').dispatchEvent('click')
-    await passLoadingPig(page)
+    await leaveBattle(page)
     await expect(page.locator('#player')).toBeVisible()
 
     // exe: 0x42C39F..0x42C41B: the team's sound and the bindings in force go

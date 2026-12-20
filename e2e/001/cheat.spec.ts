@@ -9,7 +9,7 @@ import path from 'node:path'
 import type { Page } from '@playwright/test'
 
 import { PHASE_ENV, SAVE_DIR } from '../launch'
-import { expect, test } from '../app'
+import { expect, leaveBattle, test } from '../app'
 import { passLoadingPig } from '../loadingPig'
 import { tap } from '../controller'
 import { FIRST_ARMY, TEST_TEAM, choose, labels, nameTeam, nudge, saveArmy, selection } from '../menu'
@@ -127,8 +127,7 @@ async function positionAfter(page: Page): Promise<number> {
     .toBe(true)
   await tap(page, 'menuSelect')
   await expect(page.locator('#battle')).toBeVisible()
-  await page.locator('#battle-leave').dispatchEvent('click')
-  await passLoadingPig(page)
+  await leaveBattle(page)
   await expect(page.locator('#player')).toBeVisible()
   await saveArmy(page, 0)
   const army = parse(fs.readFileSync(path.join(SAVE_DIR, 'savearmy0.json'), 'utf-8'))
