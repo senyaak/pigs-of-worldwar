@@ -500,3 +500,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   it. Source: `movement/box-sphere.md` § The face routine, 0x405C80; #677. The
   remake's test answers only whether they touch, so it has no area to get wrong:
   `sphereTouches` in `lib/game/orientedBox.ts`. No patch is written.
+- **A MULTI-PLAYER pig's typed name stays with its slot through SWAP
+  POSITION.** The swap exchanges the two pigs' records whole (0x42BCEA..
+  0x42BD59), but the five "renamed by hand" bytes `0x51A878 + 5t` it leaves
+  where they were (`refs 51A878`: the read 0x42A0AC, the store 0x42B152, the
+  clear 0x42CF58). So after a pig renamed by hand is swapped away, CHANGE TEAM
+  keeps the name of whichever pig now stands in its old slot and renames the one
+  the player named. Source: `frontend/multi-player-setup.md` § The rows; #693.
+  Built as the exe has it: `swapSetUpPigs` in `lib/game/multiPlayerSetup.ts`,
+  pinned by `unit/multiPlayerSetup.spec.ts`
+  ([multi-player-setup.md](multi-player-setup.md)). No patch is written.

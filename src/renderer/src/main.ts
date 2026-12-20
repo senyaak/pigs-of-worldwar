@@ -48,7 +48,7 @@ import { normalizeMap } from './ui/battle/open'
 import { animationFrames, filter, firstValueFrom } from 'rxjs'
 import { ActionName, runAction } from './actions/actions'
 import type { ActionEnd } from './actions/actions'
-import { SCREEN, feText, loadFrontend } from './ui/barScreen'
+import { SCREEN, feText } from './ui/barScreen'
 import { installSargeConsole, sarge } from './audio/sarge'
 import { createFrontMusic } from './audio/frontMusic'
 import { MusicStage } from '../../lib/game/frontMusic'
@@ -1586,14 +1586,7 @@ if (window.pow) {
   window.pow.careerPath = playerScreen.career
   // …and what the front end's bank has played, the one way a spec hears
   // MULTI-PLAYER's steps and DONE's refusal.
-  let frontendHeard: () => string[] = () => []
-  loadFrontend().then(
-    (shared) => {
-      frontendHeard = () => shared.bank.played()
-    },
-    (error: unknown) => reportFailure("opening the front end's bank for the spec window", error)
-  )
-  window.pow.multiPlayer = { ...view(multiPlayer), heard: () => frontendHeard() }
+  window.pow.multiPlayer = { ...view(multiPlayer), heard: multiPlayer.heard }
   // `open` puts the level select up for a game of `sides`, every one a player's,
   // as DONE would have made them.
   window.pow.levelSelect = {

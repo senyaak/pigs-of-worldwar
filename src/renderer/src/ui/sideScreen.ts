@@ -116,7 +116,7 @@ export interface SideScreen {
    * the screen is entered, and again after every change. */
   show(sides: readonly SetUpSide[], at: SideNumber): void
   /** The next `enter` is an overlay closing: the light stays where it was, as
-   * the exe's closing never runs the record's enter arm (0x42DBA0..0x42DBB2). */
+   * the exe's closing never runs the record's enter arm (0x42DC47..0x42DC4C). */
   returning(): void
   /** The lit row: 0..3 an action, 4..8 the pigs of slots 0..4. */
   selected(): number

@@ -586,7 +586,7 @@ test('R2 R3 R4 every side gets its PLAYER screen, set up there, and the battle f
   await expect.poll(() => selection(page, 'sideScreen')).toBe(3)
 
   // RENAME TEAM: the team-name entry over the screen; the light stays where it
-  // was when it closes (0x42DBA0..0x42DBB2).
+  // was when it closes (0x42DC47..0x42DC4C).
   await lightRow(page, 0, 'sideScreen')
   await tap(page, 'menuSelect')
   await expect(page.locator('#name')).toBeVisible()

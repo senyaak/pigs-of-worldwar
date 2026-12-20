@@ -266,12 +266,12 @@
   `lib/game/multiPlayerRows.ts`, `lib/game/textShade.ts`, `ui/kindTwo.ts`,
   `ui/multiPlayer.ts`; ESC goes to the MAIN MENU, as any record with no parent
   of its own (`frontend/escape-and-pause.md`).
-- `[gap]` **MULTI-PLAYER's slots stand at PLAYER, PLAYER, OFF, OFF and do not
-  move**, where the exe opens on A and B PLAYER, C CPU, D OFF (0x41AA70) and a
-  TEAM row's SELECT steps it PLAYER → CPU → OFF (0x42B738), with DONE refusing
-  on a sound when the slots make no game (0x42BFCD):
-  senyaak/pigs-of-worldwar#693. **NETWORK leads nowhere**:
-  senyaak/pigs-of-worldwar#701. **Record 16's own furniture** — the block the
+- `[exe]` **MULTI-PLAYER's slots start A and B PLAYER, C CPU, D OFF**
+  (0x41AA77..0x41AAAB), the screen opens on DONE (0x42CFA4), a TEAM row's SELECT
+  and RIGHT step it PLAYER → CPU → OFF and LEFT back (0x42B738), and DONE
+  refuses with a crunch when the slots make no game (0x42BFCD) or closes them
+  up and goes on (0x42BFE9): [multi-player-setup.md](multi-player-setup.md).
+- `[gap]` **NETWORK leads nowhere**: senyaak/pigs-of-worldwar#701. **Record 16's own furniture** — the block the
   draw arm runs from 0x41D099, the four team slots' art and a sine wobble on
   the slot springs (0x4242AD..0x42432F) — is unread: senyaak/pigs-disasm#643.
 - `[exe]` **DONE opens MULTI-PLAYER SELECT LEVEL**, record 28: fetext 105
@@ -305,14 +305,15 @@
   **The end of a skirmish comes back here**, lit on the item it was started
   from, the list on its row (0x42721D, `frontend/generate-cursor.md` § Back from
   a skirmish); from MULTI-PLAYER the first item is lit (0x42DCA0).
+  **A level picked opens the PLAYER screen once for every side**, record 34,
+  and START GAME on the last the battle
+  ([multi-player-setup.md](multi-player-setup.md)).
   `lib/game/skirmishLevels.ts`, `lib/game/levelSelect.ts`, `ui/levelSelect.ts`,
   `ui/levelSelectDraw.ts`; specs `unit/skirmishLevels.spec.ts`,
   `unit/levelSelect.spec.ts`, `e2e/001/level-select.spec.ts`.
 - `[gap]` **What MULTI-PLAYER SELECT LEVEL does not do yet.** GENERATE lights
   and stays, with nothing beside it: senyaak/pigs-of-worldwar#545. LEVEL SETUP
-  the same: senyaak/pigs-of-worldwar#695. A level picked opens its battle at
-  once, where the exe shows the PLAYER screen for every side in between:
-  senyaak/pigs-of-worldwar#693. DEATH MATCH ends on the death match's page but
+  the same: senyaak/pigs-of-worldwar#695. DEATH MATCH ends on the death match's page but
   is played by the survival game's rules: senyaak/pigs-of-worldwar#542. The network game's list, which keeps to the
   two-sided levels whatever the sides: senyaak/pigs-of-worldwar#701.
 - `[exe]` **QUIT asks first, on the kind-12 confirm box.** QUIT APPLICATION

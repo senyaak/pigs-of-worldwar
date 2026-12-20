@@ -267,6 +267,8 @@ export interface KindTwoScreen {
    * against: the six moving numbers in the frontend's own units, the reel's
    * and the lamp's frames, the phase, and the frontend ticks run. */
   machinery(): KindTwoMachinery
+  /** Every front-end sound played so far, the one way a spec hears. */
+  heard(): string[]
   layout: KindTwoLayout
 }
 
@@ -656,6 +658,7 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     values: () => record.rows(selection).map(() => null),
     // Still moving until the whole machine has come to rest, the arms last.
     flipping: () => reel.walking() || !driveOn.settled(),
+    heard: () => bank.played(),
     machinery: () => ({
       ...driveOn.cells(),
       reel: reel.frame(),
