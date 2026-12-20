@@ -219,9 +219,9 @@ test('VOLUME CONTROL: AUDIO opens it, keys and the pointer work it, the knob is 
   await settled(page)
 
   // ESC closes it, and ESC again is OPTIONS' own back to the main menu.
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
   await expect.poll(() => isOpen(page)).toBe(false)
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
   await expect(page.locator('#menu')).toBeVisible()
 
   expect(app.errors()).toEqual([])

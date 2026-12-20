@@ -23,7 +23,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV, TMP, launchApp, openAssets } from '../launch'
 import { expect, leaveBattle, test, toMenu } from '../app'
 import { tap } from '../controller'
-import { choose, doubleClick, labels, lightBar, nudge, opens, selection, startGame } from '../menu'
+import { choose, doubleClick, goBack, labels, lightBar, nudge, opens, selection, startGame } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -119,11 +119,31 @@ test('ONE PLAYER is a screen of its own — NEW GAME, LOAD GAME, PROVING GROUND'
   // back key returns here.
   await tap(page, 'menuSelect')
   await expect(page.locator('#load')).toBeVisible()
-  await tap(page, 'menuBack')
+  await goBack(page, 'loadScreen')
   await expect(page.locator('#oneplayer')).toBeVisible()
 
   // And the back key is the way out, the way it is on MULTI-PLAYER.
-  await tap(page, 'menuBack')
+  await goBack(page, 'onePlayer')
+  await expect(page.locator('#menu')).toBeVisible()
+
+  // exe: 0x42CE1F — come back to that way the main menu has nothing behind it,
+  // and BACKSPACE there does nothing (0x42D790 with no link).
+  await goBack(page, 'menu')
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(await page.evaluate(() => window.pow!.menu!.flipping()), 'the menu is not leaving').toBe(false)
+
+  // ESC goes straight there instead, from however deep (0x47ED5F), and then
+  // BACKSPACE on it opens the record ESC left (0x42DE60).
+  await choose(page, 'ONE PLAYER')
+  await choose(page, 'LOAD GAME', 'onePlayer')
+  await expect(page.locator('#load')).toBeVisible()
+  await tap(page, 'menuEscape')
+  await expect(page.locator('#menu')).toBeVisible()
+  await goBack(page, 'menu')
+  await expect(page.locator('#load')).toBeVisible()
+  await goBack(page, 'loadScreen')
+  await expect(page.locator('#oneplayer')).toBeVisible()
+  await goBack(page, 'onePlayer')
   await expect(page.locator('#menu')).toBeVisible()
 
   expect(app.errors()).toEqual([])
@@ -362,11 +382,11 @@ test('OPTIONS opens on a real click: AUDIO, CONTROLS and CREDITS live', async ({
   await tap(page, 'menuSelect')
   await expect(page.locator('#options'), 'SELECT on CREDITS comes back').toBeVisible()
 
-  // Off the rows, so a parked pointer pulls no light on the menu, then BACK:
-  // ESC on a screen with no parent of its own goes to record 1, the main menu
+  // Off the rows, so a parked pointer pulls no light on the menu, then ESC:
+  // on a screen with no parent of its own goes to record 1, the main menu
   // (`frontend/escape-and-pause.md`, 0x47ECC0).
   await page.mouse.move(0, 0)
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
   await expect(page.locator('#menu')).toBeVisible()
 
   expect(app.errors()).toEqual([])
@@ -523,7 +543,7 @@ test('SELECT TEAM lists the six armies on the other layout', async ({ app }) => 
   await nudge(page, 'menuUp', 'teamScreen')
   expect(await selection(page, 'teamScreen'), 'up from the top wraps to the sixth').toBe(5)
 
-  await tap(page, 'menuBack')
+  await goBack(page, 'teamScreen')
   await expect(page.locator('#oneplayer')).toBeVisible()
 
   expect(app.errors()).toEqual([])

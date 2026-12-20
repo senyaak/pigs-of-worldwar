@@ -484,12 +484,13 @@ export function verbOf(mode: ControlMode, action: string): Verb | null {
     if (action === 'action') return 'closeInventory'
     return null
   }
+  // A targeting view's walk keys are its pad, and ACTION still puts the weapon
+  // away, which closes the view (0x4936D1..0x4936FD; `weapons/targeting.md`).
+  if (mode === 'steering') return action === 'action' ? 'putAway' : null
   // The canopies are cut in START OF GAME and START OF TURN alone
   // (`parachute/notes.md` § The player can cut the canopy): a press in any of
   // these cuts nothing, a pig's canopy or a crate's.
-  if (mode === 'locked' || mode === 'charging' || mode === 'steering' || mode === 'armed' || mode === 'looking') {
-    return null
-  }
+  if (mode === 'locked' || mode === 'charging' || mode === 'armed' || mode === 'looking') return null
   // The aim view takes the jump away and nothing else: the exe reaches no jump
   // from its own input branch while the bit is down (0x4928dc).
   if (action === 'jump') return mode === 'sights' ? null : 'jump'

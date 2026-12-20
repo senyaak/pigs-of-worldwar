@@ -178,7 +178,7 @@ test('ESC on the list asks REALLY QUIT?, and NO comes back to it', async ({ app 
   // exe: 0x47ECE1 → 0x47ED73 — record 44's ESC opens record 24; its NO is the
   // back routine to the record the ESC left (0x42DE40 back-links it), whose
   // enter seeds the cursor from the position again (0x42D2AC).
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
   await expect(page.locator('#reallyquit')).toBeVisible()
   await choose(page, 'NO', 'reallyQuit')
   await expect(page.locator('#cheat')).toBeVisible()

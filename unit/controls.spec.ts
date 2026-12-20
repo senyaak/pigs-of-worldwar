@@ -228,6 +228,10 @@ test('ACTION is the door or the put-away, and the put-away alone in the aim view
   // (0x491580) where the first is not.
   expect(verbOf('battle', 'action')).toBe('action')
   expect(verbOf('sights', 'action')).toBe('putAway')
+  // exe: 0x4936D1..0x4936FD — and with a targeting view up, which it closes
+  // (`weapons/targeting.md`); lib/game/battle/actionKey.ts keeps it off a
+  // missile in flight and a canopy, which share the set.
+  expect(verbOf('steering', 'action')).toBe('putAway')
   // exe: 0x492958, 0x4936E5 — neither while a charge builds.
   for (const mode of ['locked', 'charging', 'armed', 'looking'] as const) {
     expect(verbOf(mode, 'action'), mode).toBeNull()

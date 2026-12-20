@@ -147,9 +147,12 @@ export function createController(): Controller {
          */
         event.stopImmediatePropagation()
         for (const action of actions) {
-          // Auto-repeat must not re-fire one-shot actions.
-          if (event.repeat && !HELD_ACTIONS.includes(action)) continue
-          controller.press(action)
+          // Auto-repeat is never a fresh press. A key carried in from the
+          // view before is HELD here and no more, as the exe's pad word has it
+          // down this frame and the last: SPACE still down off the briefing
+          // must not cut the squad's canopies.
+          if (!event.repeat) controller.press(action)
+          else if (HELD_ACTIONS.includes(action)) held.add(action)
         }
       }
       const up = (event: KeyboardEvent): void => {
