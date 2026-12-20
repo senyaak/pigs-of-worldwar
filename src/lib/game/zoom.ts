@@ -67,9 +67,12 @@ export interface ZoomState {
   value: number
   /** The library's live focal `[0x1002C518]`, 15 at rest. */
   live: number
+  /** The part of a 40 ms frame stepped since the glide last ran: the library
+   * glides once a drawn frame, the engine may step in pieces of one. */
+  owed: number
 }
 
-export const createZoom = (): ZoomState => ({ value: 0, live: FOCAL_REST })
+export const createZoom = (): ZoomState => ({ value: 0, live: FOCAL_REST, owed: 0 })
 
 /** The limit an answer of 0x4A0550 sets: −1 is 0x1000 (0x44F79E). */
 export const zoomLimit = (answer: number): number => (answer === NOTHING_HIT ? ZOOM_FULL : answer)
@@ -99,11 +102,13 @@ export function updateZoom(zoom: ZoomState, frames: number, holding: boolean, an
   if (!holding) {
     zoom.value = 0
     zoom.live = FOCAL_REST
+    zoom.owed = 0
     return
   }
   zoom.value = Math.min(zoomLimit(answer), zoom.value + ZOOM_STEP * frames)
   const target = targetFocal(zoom.value)
-  for (let frame = 0; frame < Math.round(frames); frame++) zoom.live = glide(zoom.live, target)
+  zoom.owed += frames
+  for (; zoom.owed >= 1; zoom.owed -= 1) zoom.live = glide(zoom.live, target)
 }
 
 /**

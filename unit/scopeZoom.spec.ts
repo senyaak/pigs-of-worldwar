@@ -91,7 +91,7 @@ test.describe('R2 a body in the line stops the zoom at its distance, past ×4 if
   test('WHEN the target moves THEN the live focal glides a third of the gap a frame, and one when that is nothing', { tag: '@nodata' }, () => {
     // exe: library/notes.md § afSetZoom — dll 0x100066DC..0x10006702: the gap times
     // 0.333 (0x100200E0), truncated (0x10014210); a step of nothing is ±1.
-    const zoom: ZoomState = { value: 0x1000 - 32, live: FOCAL_REST }
+    const zoom: ZoomState = { value: 0x1000 - 32, live: FOCAL_REST, owed: 0 }
     const lives: number[] = []
     for (let frame = 0; frame < 12; frame++) {
       updateZoom(zoom, 1, true, NOTHING_HIT)
@@ -108,12 +108,26 @@ test.describe('R2 a body in the line stops the zoom at its distance, past ×4 if
     expect(zoom.live).toBe(49)
   })
 
+  test('WHEN the engine steps in pieces of a frame THEN the focal glides once a whole frame has gone by', { tag: '@nodata' }, () => {
+    // exe: library/notes.md § afSetZoom — the glide is Begin2D's, once a drawn frame
+    // (dll 0x10006696); the battle steps 40 ms frames (scale/frame-rate.md, 0x48F02B),
+    // and the engine may hand them in pieces. Five steps of 0.4 frames, from 15 toward
+    // 60: the glide runs at the third and the fifth, 15 → 29 → 39 (as the glide above).
+    const zoom: ZoomState = { value: 0x1000 - 32, live: FOCAL_REST, owed: 0 }
+    const lives: number[] = []
+    for (let step = 0; step < 5; step++) {
+      updateZoom(zoom, 0.4, true, NOTHING_HIT)
+      lives.push(zoom.live)
+    }
+    expect(lives).toEqual([15, 15, 29, 29, 39])
+  })
+
   test('WHEN the sights are let go THEN the zoom is none and the view ×1 on the next frame', { tag: '@nodata' }, () => {
     // exe: library/sights-switches.md § afResetZoom — 15 into the live focal and the
     // target both (dll 0x1000FB90..0x1000FB9F); the zoom 0 (0x44F7F0(0), 0x492907).
-    const zoom: ZoomState = { value: 7000, live: 98 }
+    const zoom: ZoomState = { value: 7000, live: 98, owed: 0.5 }
     updateZoom(zoom, 1, false, 7000)
-    expect(zoom).toEqual({ value: 0, live: FOCAL_REST })
+    expect(zoom).toEqual({ value: 0, live: FOCAL_REST, owed: 0 })
     expect(magnification(zoom)).toBe(1)
   })
 
@@ -143,7 +157,7 @@ test('R6 WHEN past ×4 THEN the sights turn no slower than at ×4', { tag: '@nod
   // exe: weapons/fire/scope-zoom-limit.md § The cap — `((0x1000 − zoom) × speed) >> 12`
   // goes negative past 0x1000 and every step takes its floor first (the base step at
   // 0x495BA0, 0x495C56, 0x495D2D, 0x495DFA; `cmp`, `jge`, signed).
-  const at = (value: number, step: number): number => zoomedStep({ value, live: FOCAL_REST }, step, 1)
+  const at = (value: number, step: number): number => zoomedStep({ value, live: FOCAL_REST, owed: 0 }, step, 1)
   expect(at(0x1000, 16)).toBe(1)
   expect(at(6000, 16)).toBe(at(0x1000, 16))
   expect(at(8192, -16)).toBe(at(0x1000, -16))
