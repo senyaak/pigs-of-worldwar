@@ -415,10 +415,10 @@
 - `[gap]` **A Team Lard draft is not a Lard row**: `Recruit` runs the same
   roller (0x482765), so a draft of nation 6 should take a Lard name, face and
   language; the remake's draft is DRAFTn with the lowest free identity and
-  the team's nation.
+  the team's nation: senyaak/pigs-of-worldwar#1382.
 - `[gap]` **The air strike view's flag over each pig** (0x440B34..0x440C23,
   coloured by skin from 0x4C2E78, Team Lard's blue (0, 39, 211)) is not
-  drawn for any team.
+  drawn for any team: senyaak/pigs-of-worldwar#1381.
 - `[exe]` **CREDITS goes to CREDITS**, record 45, kind 16
   (`frontend/credits.md`). The bare backdrop: kind 16 has no draw arm and no
   title (0x41E71C, 0x428B73), and the pig display its update sets up draws
