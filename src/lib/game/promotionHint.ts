@@ -12,12 +12,12 @@
 
 import type { SaveGame } from './save'
 
-/** The furthest campaign position the hint is given at (0x42CD0B); the
+/** The furthest campaign position the hint is given at (0x42CD13..0x42CD17); the
  * training ground's 0 is inside it. */
 export const HINT_LAST_POSITION = 5
 
 /** The sergeant's line: section 21, line 1, the file SGEN2201, at the
- * sergeant's full 100 (0x42CD52..0x42CD5E). */
+ * sergeant's full 100 (0x42CD4F..0x42CD5E). */
 export const HINT_SECTION = 21
 export const HINT_LINE = 1
 

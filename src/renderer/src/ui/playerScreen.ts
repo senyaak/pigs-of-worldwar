@@ -715,8 +715,8 @@ export function initPlayerScreen(handlers: {
   }
 
   /** THE PROMOTION HINT's part of this screen: the light goes to the first pig
-   * and clicks (0x42CD19..0x42CD31). The exe asks while the squad is the record
-   * on show (0x42CCE0), so not under an overlay and not on the way out. */
+   * and clicks (0x42CD19..0x42CD2B). The exe asks while the squad is the record
+   * on show (0x42CCCF..0x42CCF3), so not under an overlay and not on the way out. */
   const giveHint = (): void => {
     if (overlaid() || leaving !== null) return
     if (!handlers.hint(tokens, awardPending)) return

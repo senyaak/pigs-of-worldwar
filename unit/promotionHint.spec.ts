@@ -47,14 +47,14 @@ test('#91 R1 #698 R1 points, no career ever, position 5 or less: music off and S
   const { hint, did } = launch()
   expect(hint.ask(DUE)).toBe(true)
   expect(did).toEqual(ALL)
-  // exe: 0x42CD0B - the position's test is `5 or less`, from the training
+  // exe: 0x42CD13..0x42CD17 - the position's test is `5 or less`, from the training
   // ground's 0.
   for (const position of [0, 5]) expect(launch().hint.ask({ ...DUE, position })).toBe(true)
 })
 
 test('#91 R2 #698 R2 no points, a career chosen, position 6, NAUGHTY PIGS: nothing', { tag: '@nodata' }, () => {
   // exe: frontend/help-box.md § The hint - `[team+0x50]` 0, `[team+4]` bit 0,
-  // `[team+0x53]` past 5 and `[0x51AB9C]` each leave the arm (0x42CCC0..0x42CD0B).
+  // `[team+0x53]` past 5 and `[0x51AB9C]` each leave the arm (0x42CCC0..0x42CD17).
   const others: Partial<HintTeam>[] = [{ points: 0 }, { careerChosen: true }, { position: 6 }, { naughty: true }]
   for (const other of others) {
     const { hint, did } = launch()
