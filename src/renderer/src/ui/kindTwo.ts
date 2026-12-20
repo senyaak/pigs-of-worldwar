@@ -212,6 +212,13 @@ export interface KindTwoScroll {
   step(cursor: number, by: number): number
 }
 
+/** One of `Fesounds.srl`'s, played off the front end's bank. */
+export interface FrontendSound {
+  name: string
+  gain: number
+}
+type Play = (sound: FrontendSound) => void
+
 /** What a kind-2 RECORD brings to the kind. */
 export interface KindTwoRecord {
   canvas: HTMLCanvasElement
@@ -226,6 +233,9 @@ export interface KindTwoRecord {
   /** The record's scrolling list, or null where every item has a box of its
    * own (records 3 and 16). */
   scroll: KindTwoScroll | null
+  /** The row lit as the screen comes up; a scrolling list has its own
+   * (`KindTwoScroll.open`), and this is not asked. */
+  opens: number
   /** Whether the record switches the pig display `[0x513038]` on — record 3
    * does, record 16 never (`docs/facts/menu.md`). */
   pig: boolean
@@ -235,7 +245,10 @@ export interface KindTwoRecord {
   /** The lit row — the cursor, on a scrolling list — moved to `row`. */
   onStep(row: number): void
   /** SELECT on `row`: where to go once the screen has left, or null to stay. */
-  choose(row: number): (() => void) | null
+  choose(row: number, play: Play): (() => void) | null
+  /** LEFT (−1) or RIGHT (+1) on `row`: of the kind's records only record 16's
+   * rows answer it (0x42AA93..0x42AAB6, 0x42AC33..0x42AC4E). */
+  sideways(row: number, by: 1 | -1, play: Play): void
   /** BACKSPACE, the back routine. */
   onBack(): void
   /** ESC. */
@@ -254,6 +267,8 @@ export interface KindTwoScreen {
    * against: the six moving numbers in the frontend's own units, the reel's
    * and the lamp's frames, the phase, and the frontend ticks run. */
   machinery(): KindTwoMachinery
+  /** Every front-end sound played so far, the one way a spec hears. */
+  heard(): string[]
   layout: KindTwoLayout
 }
 
@@ -316,9 +331,11 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
 
   const navigate = (go: () => void): void => queueMicrotask(go)
 
+  const play: Play = ({ name, gain }) => void bank.play(name, { gain })
+
   const choose = (): void => {
     if (driveOn.phase() !== 'here') return
-    const go = record.choose(selection)
+    const go = record.choose(selection, play)
     if (go === null) return
     leaving = go
     driveOn.leave()
@@ -337,7 +354,9 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     if (action === 'menuUp' || action === 'menuDown') target = null
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
-    else if (action === 'menuSelect') choose()
+    else if (action === 'menuLeft' || action === 'menuRight') {
+      if (leaving === null) record.sideways(selection, action === 'menuRight' ? 1 : -1, play)
+    } else if (action === 'menuSelect') choose()
     else if (action === 'menuBack') {
       // Refused until the screen stands (`[0x512E48]`).
       if (driveOn.phase() === 'here') leaveBy(record.onBack)
@@ -614,14 +633,14 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     enter() {
       visible = true
       driveOn.restart()
-      selection = scroll === null ? 0 : scroll.open()
+      selection = scroll === null ? record.opens : scroll.open()
       target = null
       reel.set(0)
       // The arrival's own selection call (0x42A4F6..0x42A502) aims the reel at
-      // the record's row from the frame the generic enter left it on: a
-      // scrolling list's pinned row is a walk, five frames a box, which lands
-      // with the reel's click.
-      if (scroll !== null) reel.goTo(scroll.pin * FRAMES_PER_ROW)
+      // the record's row from the frame the generic enter left it on: a row
+      // below the first is a walk, five frames a box, which lands with the
+      // reel's click.
+      reel.goTo((scroll === null ? record.opens : scroll.pin) * FRAMES_PER_ROW)
       lamp.set(0)
       band.set(0)
       leaving = null
@@ -639,6 +658,7 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     values: () => record.rows(selection).map(() => null),
     // Still moving until the whole machine has come to rest, the arms last.
     flipping: () => reel.walking() || !driveOn.settled(),
+    heard: () => bank.played(),
     machinery: () => ({
       ...driveOn.cells(),
       reel: reel.frame(),

@@ -33,9 +33,10 @@ file holds the disc itself, the end of a battle and the front end's piece.
   follows the exe. `[exe]` `anim/cd-music.md` § Every play, § The Steam
   build's `winmm.dll`; `turns/notes.md` § THE GAME ENDS AT THE HANDOVER;
   0x48F9D8, 0x48FA6F, 0x43C605.
-- **In a game of several players a side left alone is a win, whichever it
-  is**, so Track31 plays for the second side as for the first. `[exe]`
-  `turns/game-over-counters.md`, 0x49676F..0x496784. Code: `endCodeOf` in
+- **In a game of several players a human side left alone is a win, whichever
+  it is**, so Track31 plays for the second side as for the first; a computer
+  side left alone is the loss, end code 2, and the music stops. `[exe]`
+  `turns/game-over-counters.md`, 0x49676F..0x496784, 0x49675F..0x49676E. Code: `endCodeOf` in
   `src/lib/game/endOfGame.ts`, on the `missionOver` event, heard by
   `src/renderer/src/audio/battleSound.ts`; `unit/endMusic.spec.ts`.
 - `[gap]` **No battle ends on a target score yet**: the death match is
