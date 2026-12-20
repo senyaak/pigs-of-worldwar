@@ -191,6 +191,21 @@ function throwIt(bench: Bench, gauge: number): void {
   engine.battle.setFiring(false, false)
 }
 
+/** The frames a canister and the SUPER GRENADE burn on a roll of 0.
+ * exe: weapons/gas.md, 0x436A62: arming 3 + fuse 150 + `rand & 7`. */
+const SHORTEST_FUSE = 153
+
+/** The throw a bench measures. 26 and 27 are measured by what their fuse comes to —
+ * how many clouds it streams, and which half of the hop it ends on — so theirs is set
+ * to a roll of 0: the battle's one stream is rolled by everything in it, the ambient
+ * airship's gate every frame of it (#668). The rolled one is `launchOf`'s to check. */
+function throwMeasured(bench: Bench, skill: Skill): void {
+  throwIt(bench, gaugeFor(skill))
+  if (skill !== POISON && skill !== SUPER_GRENADE) return
+  const [shot] = bench.engine.grenades.all()
+  shot.fuse = SHORTEST_FUSE * FRAME_SECONDS - shot.age
+}
+
 const blastsHeard = ({ heard }: Bench): Burst[] =>
   heard.flatMap((event) =>
     event.kind === 'blasted' ? [{ at: event.at, effect: event.effect, step: 0 }] : []
@@ -226,7 +241,7 @@ async function flightOf(skill: Skill): Promise<Flight> {
   const { engine, heard } = bench
   clearTheStrip(bench)
   takeUp(bench, skill, true)
-  throwIt(bench, gaugeFor(skill))
+  throwMeasured(bench, skill)
   const bursts: Burst[] = []
   let children: Lobbed[] = []
   let comeDown: Point | null = null
@@ -331,7 +346,7 @@ async function atTheCore(
   else standAt(bench, target, flight.end.x, flight.end.z)
   target.health = health
   takeUp(bench, skill, true)
-  throwIt(bench, gaugeFor(skill))
+  throwMeasured(bench, skill)
   let next = 1
   let heardSoFar = 0
   stepUntil(
@@ -366,7 +381,7 @@ async function offTheBurst(
   one.health = STOUT
   other.health = STOUT
   takeUp(bench, skill, true)
-  throwIt(bench, gaugeFor(skill))
+  throwMeasured(bench, skill)
   stepUntil(bench, () => blastsHeard(bench).length > 0, `skill ${skill} goes off`)
   return [reportOn(bench, one), reportOn(bench, other)]
 }
@@ -389,7 +404,7 @@ async function atTheRim(
   inside.health = health
   outside.health = health
   takeUp(bench, skill, true)
-  throwIt(bench, gaugeFor(skill))
+  throwMeasured(bench, skill)
   stepUntil(
     bench,
     () => blastsHeard(bench).length > 0 || popped(bench),
@@ -587,7 +602,7 @@ test('26 POISON: 300 a frame, a stream of clouds, 15 flat once a throw and the b
   // exe: weapons/gas.md, 0x432D2C: "no 0x54 blast on the gas family".
   expect(flight.bursts).toEqual([])
   // exe: weapons/gas.md, 0x4365A2: a cloud every 5th frame from frame 15, and 0x432D2C one
-  // last at the pop: 15 to 150 is 28, on this seed's fuse of 153 frames.
+  // last at the pop: 15 to 150 is 28, on a fuse of 153 frames (`SHORTEST_FUSE`).
   expect(flight.clouds).toHaveLength(29)
 
   const core = await atTheCore(POISON, flight)
@@ -705,7 +720,7 @@ test('28 MORTAR and 29 BAZOOKA go off on a dummy in the way', async () => {
     // Where it stands until the round comes: the blast throws it in the same step.
     const standing: Pig = { ...target, position: { ...target.position } }
     takeUp(bench, skill, true)
-    throwIt(bench, gaugeFor(skill))
+    throwMeasured(bench, skill)
     // The round as the step that set it off found it: what its body is turned by.
     let flying: Lobbed | null = null
     stepUntil(bench, () => blastsHeard(bench).length > 0, `skill ${skill} goes off`, () => {

@@ -28,6 +28,7 @@ import type { SpriteSet } from './sprites'
 import type { Font } from './font'
 import { SILENT, type Bank } from '../audio/bank'
 import { feText } from './barScreen'
+import { ItemKind, itemBoxes } from './itemBox'
 import { TitledKind, titleBox } from './titleBox'
 import { promotionsFrom } from '../../../lib/game/ranks'
 
@@ -37,33 +38,22 @@ const TITLE_TEXT = 90
 const ROW_TEXT = 91
 
 /**
- * The two word boxes: the title, and the ONE box all four names share
- * (kind 13's item boxes are identical on purpose).
- *
- * **The TITLE is the exe's**: kind 13's table box (335, 580) 300 + 80 at an
- * origin with no −25, (209, 339) 237 wide, centred on 327.5 — on the
- * squad's `pigpro` board, whose own centre is 332 (`ui/titleBox.ts`,
- * `frontend/title-origin.md`). Folded with the main menu's −25 it had
- * centred on 293, which is what play saw "сильно в лево съехал".
- *
- * **The NAME's box is still `[play]`'s**, centred on the board — 2026-08-26,
- * "текст при повышении сильно в лево съехал - можешь отцентрировать": x 232
- * wide 200, which also keeps the longest career name from overhanging its
- * face. The exe's is kind 13's item box (335, 638), whose fold carries no −25
- * either (`frontend/title-origin.md` § What is still open). The ICONS below
- * did NOT move: play had no complaint about the row.
+ * The two word boxes: the title, and the box each name has of its own — kind
+ * 13's four item boxes are identical on purpose, so the names take turns in
+ * one place. Title (209, 339) and name (209, 373), both 237 wide and centred
+ * on 327.5, since neither of this kind's origins takes anything off
+ * (`ui/titleBox.ts`, `ui/itemBox.ts`, `frontend/title-origin.md`).
  */
 const TITLE = titleBox(TitledKind.Career)
-const NAME = { x: 232, y: 373, width: 200 }
+const NAMES = itemBoxes(ItemKind.Career)
 
 /**
  * The four icons: x 260 + 30 a row, y 408 — rows 0..3 wear the careers'
  * badges in the stack table's order {0,2,1,3} over the loader's handle
  * array, which lands as heavy, sapper, sniper, medic.
  *
- * **The x stays the exe's**, though the WORDS above moved: centring the row
- * on the board with them was built and thrown out on sight — `[play]`,
- * 2026-08-26, "иконки стояли отлично". Only the text had drifted.
+ * Centring the row on the board was built once and thrown out on sight —
+ * `[play]`, 2026-08-26, "иконки стояли отлично".
  */
 const ICONS = ['pcHweap', 'sappr', 'snipr', 'pcmedic']
 const ICON = { x: 260, step: 30, y: 408 }
@@ -154,7 +144,7 @@ export function initCareerPath(handlers: {
       const centred = (text: string, box: { x: number; y: number; width: number }): void =>
         lit.draw(context, text, Math.round(box.x + (box.width - lit.measure(text)) / 2), box.y)
       centred(feText(TITLE_TEXT), TITLE)
-      centred(feText(ROW_TEXT + selection), NAME)
+      centred(feText(ROW_TEXT + selection), NAMES[selection])
       ICONS.forEach((name, i) => {
         if (i === selection && blink) return
         context.drawImage(sprites.get(name).image, ICON.x + ICON.step * i, ICON.y)

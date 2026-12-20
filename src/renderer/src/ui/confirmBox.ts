@@ -47,6 +47,7 @@ import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
+import { ItemKind, itemBoxes } from './itemBox'
 import { TitledKind, titleBox } from './titleBox'
 
 /** A fetext string's index. */
@@ -142,6 +143,9 @@ const FADE_OUT = 30
 const scaleX = (v: number): number => Math.trunc((v * 640) / 1024)
 const scaleY = (v: number): number => Math.trunc((v * 480) / 820)
 
+/** YES's box and NO's, side by side: one y and one width. */
+const ANSWERS = itemBoxes(ItemKind.Confirm)
+
 /**
  * Where each piece lands, folded at rest — every number the arm's own
  * (0x41C492 with its +7, the three-piece stretches at their seams). `bar1`'s
@@ -162,13 +166,12 @@ const LAYOUT = {
   dial: { x: 349, slid: 365, y: 393 },
   /** `mainbar0` three times and `mainbar1` with its repeated band. */
   bars: { x: 269, second: 316, y: 130, lower: 290, right: 615, rightY: 72, seam: 48 },
-  /** The words, in kind 12's own boxes. The question is folded with this
-   * kind's own origin, −50 on the x (`ui/titleBox.ts`); the answers still
-   * with the main menu's −25 (`frontend/title-origin.md` § What is still
-   * open). */
+  /** The words, in kind 12's own boxes, the question's and the answers' both
+   * at an origin of −50 on the x (`ui/titleBox.ts`, `ui/itemBox.ts`,
+   * `frontend/title-origin.md`). */
   text: {
     title: titleBox(TitledKind.Confirm),
-    items: { x: [350, 418], y: 385, width: 56 }
+    items: { x: ANSWERS.map((box) => box.x), y: ANSWERS[0].y, width: ANSWERS[0].width }
   }
 }
 
