@@ -59,6 +59,27 @@ test('a squad loaded from LOAD GAME asks REALLY QUIT?, and NO comes back to it',
   expect(links.back('player')).toBe('surequit')
 })
 
+test('SAVE ARMY goes back to the squad, and the squad it saved asks REALLY QUIT?', { tag: '@nodata' }, () => {
+  // exe: kind 9 takes the back routine's common arm (byte 0x42DC89 = 4), so
+  // record 21 follows its link, and the squad keeps its own.
+  const links = walked('menu', 'oneplayer', 'team', 'name', 'player', 'save')
+  expect(links.back('save')).toBe('player')
+  expect(links.back('player')).toBe('name')
+
+  // exe: the save ends in a navigation to record 12 (0x42C399 → 0x42C5CE), and
+  // 0x42DB17 takes a link to record 21 as it takes LOAD GAME's.
+  const saved = walked('menu', 'oneplayer', 'team', 'name', 'player', 'save', 'player')
+  expect(saved.back('player')).toBe('reallyquit')
+  expect(saved.back('reallyquit')).toBe('player')
+})
+
+test('NO on the REALLY QUIT? asked over SAVE ARMY is the squad', { tag: '@nodata' }, () => {
+  const links = walked('menu', 'oneplayer', 'team', 'name', 'player', 'save', 'reallyquit')
+  // exe: 0x42DB17..0x42DB40: record 24's link to record 21 is put on record 12.
+  expect(links.back('reallyquit')).toBe('player')
+  expect(links.back('player')).toBe('name')
+})
+
 test('with nothing behind them the squad and the level select ask, and no other record does', { tag: '@nodata' }, () => {
   for (const record of ['player', 'levelselect'] as const) {
     const links = walked('menu', 'oneplayer', record)

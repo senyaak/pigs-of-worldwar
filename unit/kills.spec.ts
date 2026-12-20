@@ -24,6 +24,7 @@ import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { die } from '../src/lib/game/health'
 import { credit, fall, killsBySlot, newSquad, regroup } from '../src/lib/game/roster'
 import { newGame, parse, serialise } from '../src/lib/game/save'
+import { newArmySettings } from '../src/lib/game/armySettings'
 import { terrain, terrainBlocks } from './fixture'
 
 /** Two pigs a side on flat ground in a whole headless engine, the turn's card
@@ -213,7 +214,7 @@ test('R1: a pig that gets up after a mission carries no deaths count', { tag: '@
 test('R2: a save written with the old deaths count loads, the count dropped', { tag: '@nodata' }, () => {
   const save = newGame('OLD', 0, newSquad(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], []), '2026-01-01')
   // A file from before this change: every pig carries `deaths`, some above 0.
-  const raw = JSON.parse(serialise(save)) as { squad: Record<string, unknown>[] }
+  const raw = JSON.parse(serialise(save, newArmySettings())) as { squad: Record<string, unknown>[] }
   raw.squad.forEach((pig, slot) => {
     pig.deaths = slot % 3
   })
@@ -224,5 +225,5 @@ test('R2: a save written with the old deaths count loads, the count dropped', { 
   // …and the number the exe does not have is gone, so the next write of the
   // save does not carry it on (exe: debrief/notes.md, 0x497930, as R1).
   expect(read!.squad.every((pig) => !('deaths' in pig))).toBe(true)
-  expect(serialise(read!)).not.toContain('deaths')
+  expect(serialise(read!, newArmySettings())).not.toContain('deaths')
 })
