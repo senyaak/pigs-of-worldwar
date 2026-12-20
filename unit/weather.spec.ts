@@ -292,11 +292,13 @@ test('R7: the layers’ brightness, and only four speeds', { tag: '@nodata' }, (
   // (0x45010A..0x450115), rain `128 − 10 × phase` (0x44FD30, 0x44FD5E..0x44FD67).
   expect(Array.from({ length: 8 }, (_, phase) => layerGrey('snow', phase))).toEqual([64, 56, 48, 40, 32, 24, 16, 8])
   expect(Array.from({ length: 8 }, (_, phase) => layerGrey('rain', phase))).toEqual([128, 118, 108, 98, 88, 78, 68, 58])
-  // Over the art's brightest grey, 206: snow's near layer adds about a fifth of
-  // white and its far almost nothing, rain's near about two fifths, far a fifth.
-  expect((206 * layerGrey('snow', 0)) / 255 / 255).toBeCloseTo(0.2, 1)
-  expect((206 * layerGrey('rain', 0)) / 255 / 255).toBeCloseTo(0.4, 1)
-  expect((206 * layerGrey('rain', 7)) / 255 / 255).toBeCloseTo(0.18, 1)
+  // Over each art's brightest texel — snow 206, rain 132 (sky/weather-art.py):
+  // snow's near layer adds about a fifth of white and its far almost nothing;
+  // rain's near about a quarter and its far an eighth.
+  expect(Math.round((206 * layerGrey('snow', 0)) / 255)).toBe(52)
+  expect(Math.round((206 * layerGrey('snow', 7)) / 255)).toBe(6)
+  expect(Math.round((132 * layerGrey('rain', 0)) / 255)).toBe(66)
+  expect(Math.round((132 * layerGrey('rain', 7)) / 255)).toBe(30)
   for (const kind of ['snow', 'rain'] as const) {
     const { sprites } = rig(kind)
     sprites.forEach((sprite, i) => {

@@ -80,6 +80,8 @@
     within about 1400 of the camera, the faintest within 11,111. Fog never
     reaches it.
   - **The brightness**: the quad's texture times a grey, snow `(8 − phase) ×
-    8` (0x45010A), rain `128 − 10 × phase` (0x44FD30): snow's near layer adds
-    about a fifth of white and its far almost nothing, rain's near about two
-    fifths and its far a fifth.
+    8` (0x45010A), rain `128 − 10 × phase` (0x44FD30). The rain's art is
+    darker than the snow's, grey 8..132 against 115..206
+    (`sky/weather-art.py`): snow's near layer adds about a fifth of white and
+    its far almost nothing, rain's near about a quarter at a streak's
+    brightest texel and its far an eighth.
