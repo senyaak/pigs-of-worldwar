@@ -111,9 +111,6 @@ export function createBattleAudio(ears: Ears): BattleAudio {
         play(BATTLE_SOUNDS[noise], ears.acting())
       },
       whoosh: () => play(BATTLE_SOUNDS.whoosh, ears.acting()),
-      // A blade that caught nothing (lib/game/strikes.ts) — the sample's own
-      // moment, which it had never been played at.
-      swungWide: () => play(BATTLE_SOUNDS.swingWide, ears.acting()),
       struck: ({ skill, at }) => {
         const weapon = meleeOf(skill)
         if (weapon) play(BATTLE_SOUNDS[weapon.impact], at)
@@ -393,7 +390,6 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // A blade on a disguise: the knock on wood, and nothing else — no
       // squeal, because no damage rides it (lib/game/strikes.ts).
       struckWood: ({ at }) => play(BATTLE_SOUNDS.knockWood, at),
-      skillUsed: () => play(BATTLE_SOUNDS.skillUsed, null),
       // 34's target put down on a pig: the pig squeals (0x497F06).
       targetPlaced: ({ pig }) => {
         if (pig !== null) play(BATTLE_SOUNDS.targetSqueal, ofPig(pig))
@@ -411,11 +407,10 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       drew: ({ pig }) => play(BATTLE_SOUNDS.unholster, ofPig(pig)),
 
       // ——— things coming down ———
-      // The aeroplane first, then the canopy a beat later.
+      // The aeroplane; a crate's canopy opens and hangs in silence (0x466010).
       crateSent: () => play(BATTLE_SOUNDS.plane, null),
-      crateChuted: ({ at }) => play(BATTLE_SOUNDS.chute, at),
-      // …which rides nothing: a crate's two sites play the thud at its point
-      // (0x4663F2, 0x466649), where a pig's goes with the pig.
+      // …and its landing, which rides nothing: a crate's two sites play the
+      // thud at its point (0x4663F2, 0x466649), where a pig's goes with the pig.
       crateLanded: ({ at }) => play({ ...BATTLE_SOUNDS.land, place: Place.Point }, at),
       // A pig from off the field: the same aeroplane, BG_PLANE at 70, ahead of
       // its canopy (the arrival 0x467820, 0x4678D6;

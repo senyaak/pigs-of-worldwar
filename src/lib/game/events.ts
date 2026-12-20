@@ -61,13 +61,10 @@ export type BattleEvent =
    * hand (lib/game/battle.ts, `endTurnBeat`). The sound is S_UNHOLS
    * (audio/battle.ts). */
   | { kind: 'holstered'; pig: PigId }
-  /** A blade going through the air, before it reaches anything. */
+  /** A blade going through the air, whether or not it reaches anything. */
   | { kind: 'whoosh' }
   /** …and it landed on a body: the weapon's own impact noise and its rings. */
   | { kind: 'struck'; skill: number; at: Point }
-  /** …and a swing that caught NOTHING — the blade's own miss, which is what
-   * `I_SWMISS` is (audio/battle.ts). `at` is where the swinger stands. */
-  | { kind: 'swungWide'; at: { x: number; z: number } }
   /** A blow LANDED ON THIS PIG through one of the exe's two hit routines — a
    * blade's or a round's, the dart and an absorbed pellet included — whose
    * tails set the pig's face (lib/game/face/hit.ts). A blast is neither. */
@@ -450,8 +447,6 @@ export type BattleEvent =
   // ——— things coming down ———
   /** A crate is on its way: the aeroplane, and a canopy to hang over it. */
   | { kind: 'crateSent'; id: number }
-  /** …its canopy opened, a beat behind the plane. */
-  | { kind: 'crateChuted'; id: number; at: Point }
   /** …its canopy gone before the ground: something touched it on the way
    * down, and it drops (lib/game/airDrop.ts, `touched`). */
   | { kind: 'crateCut'; id: number }
@@ -529,7 +524,7 @@ export type BattleEvent =
   | { kind: 'stepped'; at: Point; surface: number; foot: number; soft: boolean }
   /** Put the camera behind the pig NOW — it teleports rather than flying. */
   | { kind: 'cameraReset' }
-  /** SKIP TURN was used. */
+  /** SKIP TURN was used — in silence, but for the card put away after it. */
   | { kind: 'skillUsed' }
   /**
    * 34 HOMING MISSILE's placing press put its target down at `at` and the

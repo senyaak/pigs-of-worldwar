@@ -90,7 +90,7 @@ export interface Cue {
  * 30 I_PICKUP 0.29  (wired: landing, a grenade's bounce)
  * 31 I_SPLASH 1.80  (wired: water)
  * 32 I_STAB   0.66  into meat
- * 33 I_SWMISS 0.30  a swing that MISSED
+ * 33 I_SWMISS 0.30  a swing that MISSED (wired: every swing, hit or miss)
  * 34 I_SWORD  0.65  (wired: the blade)
  * 35 L_ARTIL  2.06  a tank or something like it firing
  * 36 L_BAZOO  1.74  (wired: the bazooka)
@@ -105,7 +105,7 @@ export interface Cue {
  * 45 L_SHOTG  0.81  a shotgun
  * 95 S_CLOCK  1.06  (wired: the turn clock's last fifteen seconds, audio/clockTick.ts)
  * 96 S_OPEN   0.83  (wired: the weapon menu, and a skill chosen out of it)
- * 97 S_SELECT 0.46  (wired: a skill used, and a skill chosen)
+ * 97 S_SELECT 0.46  (wired: the menu's cursor, and a skill chosen)
  * 98 S_UNHOLS 0.60  (wired: the turn's end puts the weapon away; a draw takes it out)
  * ```
  *
@@ -167,8 +167,7 @@ export interface Cue {
  * The work list that used to sit here is nearly spent. WIRED since:
  * `I_BUILD`/`I_BULIT1` (a round on a wall against a round in meat,
  * `shotLanded`), `S_UNHOLS` (the turn's end holsters), `S_CLOCK` over the turn
- * clock's last fifteen seconds (audio/clockTick.ts), `I_SWMISS` at the
- * blade's own miss as well as the throw's whoosh (`swungWide`), and
+ * clock's last fifteen seconds (audio/clockTick.ts), and
  * `BATT_L1..3`/`BATT_S1..3`/`AMB_1D`/`AMB_2D` as the war beyond the map's
  * edge (audio/ambience.ts).
  *
@@ -300,8 +299,8 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * it by name: "слип для соскальзывания".
    */
   ejected: { sound: 'P_SLIP', volume: 100, pitch: 100, place: Place.Riding },
-  /** Going into the water, and coming out of it. A NAME pick — the mix is
-   * the nominal one, which is what most of the binary asks for. */
+  /** Going into the water, and coming out of it. `[gap]` A NAME pick: the
+   * exe's is FT_WATER at 100/100 (0x46BE16, 0x46BF86), #1333. */
   splash: { sound: 'I_SPLASH', volume: 100, pitch: 100, place: Place.Point },
   /** Putting the weapon AWAY — the turn's end holsters whatever was still in
    * hand (`holstered`, lib/game/battle.ts). A NAME pick off the ear survey
@@ -488,8 +487,8 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   targetSqueal: { sound: 'P_SQUEA1', volume: 90, pitch: 120, place: Place.Riding },
   /** The skill menu driving in: 96 S_OPEN on the right-hand speaker, through
-   * the panned entry (0x492A5F). The volume and the pitch are still the pick
-   * that was made by name; the exe's own are in `anim/sound-placement.md`. */
+   * the panned entry (0x492A5F). `[gap]` The volume and the pitch are still the
+   * pick that was made by name; the exe's own, 90 and 130, are #1333's. */
   menuOpen: { sound: 'S_OPEN', volume: 100, pitch: 100, pan: 100, place: Place.FlatWorld },
   /**
    * A skill CHOSEN out of the menu. DECODED: the menu's handler 0x493020, on a
@@ -511,24 +510,12 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * The cursor STEPPING inside the menu — the tick the highlight moves on,
    * which played nothing at all until play said so ("нет звука когда в
    * инвентаре перемещаешь выделение вообще"). A NAME PICK like both its
-   * neighbours, from the same S_ interface family: S_SELECT again, but
-   * quicker and quieter than the skillUsed confirmation below so a walk
-   * along the grid does not sound like eight things going off. Correct it
-   * by ear from `pow.sfx`. WHERE it is is the exe's: on the right, like the
-   * rest of the menu (0x4930BF).
+   * neighbours, from the same S_ interface family: S_SELECT, quicker and
+   * quieter than as recorded so a walk along the grid does not sound like
+   * eight things going off. Correct it by ear from `pow.sfx`. WHERE it is is
+   * the exe's: on the right, like the rest of the menu (0x4930BF).
    */
   menuMove: { sound: 'S_SELECT', volume: 55, pitch: 135, pan: 100, place: Place.FlatWorld },
-  /**
-   * A skill being USED confirms itself — at the moment SKIP TURN there was
-   * nothing at all, and play noticed: "нет подтверждения хода при пропуске хода."
-   *
-   * `S_SELECT` out of the same interface family, and it is a NAME PICK like its
-   * neighbour above: the exe's menu mode is not decoded far enough to say what it
-   * plays when a skill goes off, and skills 63/65/66 are out of range of
-   * `Pig::Fire`'s dispatch entirely (it covers 1..62, 0x469408), so there is no
-   * arm to read one off. Correct it by ear from `pow.sfx`.
-   */
-  skillUsed: { sound: 'S_SELECT', volume: 100, pitch: 100, place: Place.Flat },
   /**
    * A hand-to-hand swing, and what it lands with. All four are DECODED:
    * `Pig::HandToHandStrike` plays 0x21 as the blade goes live (event id 61,
@@ -538,16 +525,13 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * `Audio/sfxday.srl` are I_SWMISS, I_STAB, I_SWORD and P_PUNCH: the whoosh
    * and the three ways of connecting (weapons/melee.md).
    *
-   * The whoosh's mix is the exe's own 100/100. The three impacts take their
-   * index out of a register at 0x476712, so their volume and pitch are not
-   * immediates and have not been chased; the nominal mix stands in.
+   * The whoosh's mix is the exe's own 100/100, and it is all a swing that
+   * catches nothing plays (`anim/moment-sounds.md` § Three moments that play
+   * nothing). The three impacts take their index out of a register at
+   * 0x476712, so their volume and pitch are not immediates and have not been
+   * chased; the nominal mix stands in.
    */
   whoosh: { sound: 'I_SWMISS', volume: 100, pitch: 100, place: Place.Point },
-  /** …and the SWING'S OWN MISS, which is what the sample was placed as
-   * ("I_SWMISS 0.30 a swing that MISSED") and which was going unplayed while
-   * the throw's whoosh borrowed it. Two moments, one sound — the blade's
-   * comes off `swungWide` (lib/game/strikes.ts). */
-  swingWide: { sound: 'I_SWMISS', volume: 100, pitch: 95, jitter: 15, place: Place.Point },
   stab: { sound: 'I_STAB', volume: 100, pitch: 100, place: Place.Point },
   sword: { sound: 'I_SWORD', volume: 100, pitch: 100, place: Place.Point },
   punch: { sound: 'P_PUNCH', volume: 100, pitch: 100, place: Place.Point },
@@ -732,8 +716,9 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   // not name borrows the rifle's, and says so here rather than in the engine,
   // because a sound NAME is this file's business.
   /**
-   * A canopy opening. DECODED, and it settles a question this field used to
-   * carry: `StartParachuting` calls `Sound::Play` directly at 0x471777 with
+   * A PIG's canopy opening; a crate's plays nothing
+   * (`anim/moment-sounds.md` § Three moments that play nothing). DECODED, and
+   * it settles a question this field used to carry: `StartParachuting` calls `Sound::Play` directly at 0x471777 with
    * **53 P_CHUTE** at volume 80. The note that had it going to "an effect
    * spawner", and so being a coincidence, was wrong — it is the play call,
    * and the 0x1e the landing pushes through the same call is the landing

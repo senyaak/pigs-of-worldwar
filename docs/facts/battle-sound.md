@@ -32,8 +32,10 @@ the arithmetic is `audio/placing.ts`.
   is not held by the remake yet (#983).
 - **A sound that rides** its object — argument 7 of the call — is placed again
   every battle step, the object and the camera as they then stand, from the
-  volume it has after the duck (0x43CBB0). Every other keeps what it started
-  with, whoever moves.
+  volume it has after the duck (0x43CBB0). It takes its object's one handle as
+  it starts (0x43AD01), and the end of any sound that rides the object frees it
+  (0x43C912..0x43C919): a mad pig shrieks only with it free (0x46D371). Every
+  other keeps what it started with, whoever moves.
 - **The channels** (`audio/channels.ts`) are the exe's twenty-four, one set for
   the whole app:
   - 0..3 for what is started once and goes on — the tick, an airship's drone, a
@@ -69,11 +71,9 @@ site's arguments.
 | nowhere, its own pan | 4..11 | the weapon menu, all of it at 100, hard right |
 | nowhere, its own pan | 0..3 | the clock's tick, pan 50 |
 
-`[gap]` Four of the remake's cues have no call site of their own to say it: a
-pig's `splash` in and out of the water, which the exe gives `FT_WATER`
-(0x46BE16, 0x46BF86) and the remake `I_SPLASH`; a crate's canopy `chute`, for
-which the exe has no site; `skillUsed`; and `swingWide`. The first two and the last
-are at a point on the ring, as their nearest sites are; `skillUsed` is centred.
+`[gap]` A pig's `splash` in and out of the water is `I_SPLASH`, where the exe
+plays `FT_WATER` at 100/100 (0x46BE16, 0x46BF86); it is placed as the exe's is, at
+a point on the ring (#1333).
 
 `unit/ears.spec.ts`, `unit/channels.spec.ts`, `unit/voice.spec.ts`,
 `unit/soundPlacing.spec.ts`, `e2e/002/audio.spec.ts`.
