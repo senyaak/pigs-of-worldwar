@@ -15,9 +15,12 @@
 // `+0x28F`, and eight 64-byte pig slots from `+0x70` (`army/notes.md`) —
 // each pig's voice rotations among them, at the slot's `+0x04..+0x06`.
 //
-// **There is no SAVE screen.** It autosaves — one slot per game, written when
-// a mission ends.
+// **Nothing is kept unless the player saves it**, on SAVE ARMY (0x42C399):
+// the rules here change a campaign in memory and no file. What the file holds
+// beside the campaign, the army's sound and keys, is `armySettings.ts`.
 
+import { isArmySettings, newArmySettings } from './armySettings'
+import type { ArmySettings } from './armySettings'
 import { fillEnemies } from './enemies'
 import { CAMPAIGN_LENGTH, fieldedAt, freeBonus, mapAt, showsDebrief } from './missions'
 import { seeded } from './random'
@@ -38,8 +41,11 @@ import { freshRotations, isRotations } from './voiceRotations'
  * **3 added each pig's voice `rotations`** — the exe's `[slot+4..+6]`, saved
  * with the roster because its save is the roster (lib/game/voiceRotations.ts).
  * A v2 file IS read: `upgrade` brings it up at the door.
+ *
+ * **4 added the army's `settings`**, its sound and its keys
+ * (lib/game/armySettings.ts). A v3 file is read too.
  */
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 
 /** One fielded pig as a finished mission recorded it — enough to stand the
  * same squad up again for a replay and to draw its debrief row. */
@@ -114,8 +120,14 @@ export interface SaveGame {
    * (`foughtAt`), and a position with no record cannot be replayed at all.
    */
   fought: FoughtPig[][]
-  /** ISO 8601, for the LOAD GAME list to sort and label by. */
+  /** ISO 8601: in a file, when SAVE ARMY wrote it (`renderer/src/campaign.ts`,
+   * `saveTo`). */
   savedAt: string
+}
+
+/** A campaign as a slot's file holds it: with the army's sound and keys. */
+export interface SavedArmy extends SaveGame {
+  settings: ArmySettings
 }
 
 /** A campaign that has been played to the end. */
@@ -292,12 +304,11 @@ export const survivalBonus = (position: number, losses: number): boolean =>
   position === CAMPAIGN_LENGTH - 1 ? losses < 3 : losses === 0
 
 /**
- * A mission is over: the fallen are settled, the campaign steps on, and the
- * result is what gets written.
+ * A mission is over: the fallen are settled and the campaign steps on.
  *
  * The order is the original's — the roster is regrouped and only then does the
- * position move (0x450970 does both, in that order) — so a save written here
- * is a squad of eight ready for the mission the position now names.
+ * position move (0x450970 does both, in that order) — so the campaign it
+ * leaves is a squad of eight ready for the mission the position now names.
  *
  * `squad` is the roster as the battle left it, with `fell` set on whoever went
  * down (`lib/game/roster.ts`). `enemy` is the nation that was fought, kept
@@ -338,7 +349,11 @@ export function finishMission(
   }
 }
 
-export const serialise = (save: SaveGame): string => JSON.stringify(save, null, 2)
+/** The army as one slot's file. */
+export function serialise(save: SaveGame, settings: ArmySettings): string {
+  const army: SavedArmy = { ...save, settings }
+  return JSON.stringify(army, null, 2)
+}
 
 /**
  * Read one back, or null for anything that is not one.
@@ -348,7 +363,7 @@ export const serialise = (save: SaveGame): string => JSON.stringify(save, null, 
  * relies on is checked here so nothing downstream has to — a bad save is
  * "there is no save", which is a state LOAD GAME already has to draw.
  */
-export function parse(text: string): SaveGame | null {
+export function parse(text: string): SavedArmy | null {
   let raw: unknown
   try {
     raw = JSON.parse(text)
@@ -358,7 +373,7 @@ export function parse(text: string): SaveGame | null {
     return null
   }
   if (typeof raw !== 'object' || raw === null) return null
-  const save = raw as Partial<SaveGame>
+  const save = raw as Partial<SavedArmy>
   upgrade(save)
   if (save.version !== SAVE_VERSION) return null
   if (typeof save.name !== 'string' || typeof save.savedAt !== 'string') return null
@@ -368,6 +383,7 @@ export function parse(text: string): SaveGame | null {
   if (!Array.isArray(save.enemies) || !save.enemies.every(isCount)) return null
   if (!Array.isArray(save.squad) || save.squad.length !== SQUAD_SIZE) return null
   if (!save.squad.every(isPig)) return null
+  if (!isArmySettings(save.settings)) return null
   // `deaths` was the remake's own count on the pig, and the exe keeps none
   // (`debrief/notes.md` § The battle → roster writeback, 0x497930, names
   // every field and none is one). A file written while it existed still
@@ -413,7 +429,7 @@ export function parse(text: string): SaveGame | null {
    * that is loaded twice gets the same enemies both times.
    */
   save.enemies = fillEnemies(save.nation, save.enemies, seeded(seedOf(save.name, save.nation)))
-  return save as SaveGame
+  return save as SavedArmy
 }
 
 /**
@@ -423,7 +439,7 @@ export function parse(text: string): SaveGame | null {
  * medal count cannot be turned back into medals) is left as it is, and the
  * version check refuses it.
  */
-function upgrade(save: Partial<SaveGame>): void {
+function upgrade(save: Partial<SavedArmy>): void {
   if (save.version === 2) {
     // v2 → v3: every pig gets its voice rotations. A v2 build kept none — it
     // opened every mission on each pig's first lines — so nought is what the
@@ -436,6 +452,12 @@ function upgrade(save: Partial<SaveGame>): void {
       }
     }
     save.version = 3
+  }
+  if (save.version === 3) {
+    // v3 → v4: the army gets its settings. A v3 build wrote none, so the file
+    // says nothing of them and the army gets a new team's own.
+    save.settings = newArmySettings()
+    save.version = 4
   }
 }
 

@@ -15,6 +15,7 @@
 // clicks — all of it ends as silence, because a game that will not run
 // without its sound effects is worse than a quiet one.
 
+import type { EngineLevels } from '../../../lib/game/volumeControl'
 import type { SoundEntry } from '../api'
 import { reportFailure } from '../failures/report'
 import { quietWhenAway } from './focus'
@@ -119,8 +120,8 @@ export function context(): AudioContext | null {
  * SFX carries the bank, SPEECH carries the sergeant and the pig voices, MUSIC
  * carries the level's track (audio/music.ts). The exe keeps the same three on
  * its sound manager — master at `[+0x14]`, sfx at `[+0x1A]` and speech as a
- * flag at `[+0x18]` — and the in-mission menu writes them directly, which is
- * why a volume set there lasts as long as the process and no longer.
+ * flag at `[+0x18]` — and the in-mission menu writes them directly; the army
+ * takes them when the battle ends (./armySound.ts).
  *
  * **The music hangs under the MASTER on purpose**, which buys two things for
  * nothing: the pause's `suspendAudio` freezes the track mid-bar with
@@ -179,10 +180,17 @@ export const musicOut = (): AudioNode | null => mixer()?.music ?? null
  * nodes because a machine with no audio device has no nodes, and the levels
  * are still what the menus show.
  */
-const engine = { master: 100, sfx: 100, speech: true }
+const engine: EngineLevels = { master: 100, sfx: 100, speech: true, mode: 1 }
 
 /** What the engine's knobs and switch stand at now (see above). */
-export const engineMix = (): { master: number; sfx: number; speech: boolean } => ({ ...engine })
+export const engineMix = (): EngineLevels => ({ ...engine })
+
+/** The MODE, MONO, STEREO or SURROUND, which the engine starts on STEREO
+ * (0x426E14). It is kept and changes nothing that is heard
+ * (senyaak/pigs-of-worldwar#983). */
+export function setSoundMode(mode: EngineLevels['mode']): void {
+  engine.mode = mode
+}
 
 /** 0..100, the same range the menu's twenty-cell bar counts in fives. */
 export function setMasterVolume(percent: number): void {

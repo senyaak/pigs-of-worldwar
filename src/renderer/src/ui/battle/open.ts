@@ -28,6 +28,7 @@ import { skyArchiveFor, weatherFor } from '../../../../lib/game/sky'
 import { nations } from '../../../../lib/game/teams'
 import { isTrainingGround } from '../../../../lib/game/tutorial'
 import type { LoadModelResult, Model, Texture, TimImage } from '../../api'
+import { applyArmySound, takeEngineSound } from '../../audio/armySound'
 import { GAME_SOUNDS, createBattleSound } from '../../audio/battleSound'
 import { loadMenuClick } from '../../audio/menuClick'
 import { reportFailure } from '../../failures/report'
@@ -303,6 +304,9 @@ export const start = async (
       rotations.set(fieldedPigs[slot].id, own.pigs[slot].rotations)
     }
   }
+  // A battle plays at the army's own levels, a loaded army's for the first
+  // time (0x4307B0 at 0x47E2B2).
+  applyArmySound()
   state.sound = createBattleSound(bus, {
     nations: squads.map((squad) => squad.nation),
     training: isTrainingGround(name),
@@ -369,6 +373,9 @@ export const start = async (
 /** Put the battle away: the LEAVE button, and the end of a mission. */
 export const leave = (core: UiCore): void => {
   const { hud, speech, onLeave, state } = core
+  // The army keeps the sound the battle ends on, the pause menu's changes
+  // included (0x430A40 at 0x47E5A3).
+  takeEngineSound()
   // Where side 0's pigs left off in their lines, by roster slot, read before
   // the game is let go — a won mission saves them (lib/game/roster.ts,
   // `voiced`).

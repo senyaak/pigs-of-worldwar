@@ -12,6 +12,7 @@ import { SAVE_DIR } from '../launch'
 import { choose, labels, leaveSquad, selection, values } from '../menu'
 import { tap } from '../controller'
 import { newGame, serialise } from '../../src/lib/game/save'
+import { newArmySettings } from '../../src/lib/game/armySettings'
 import { newSquad } from '../../src/lib/game/roster'
 
 test('the completed missions are listed, name left and record right', async ({ app }) => {
@@ -62,7 +63,7 @@ test('the completed missions are listed, name left and record right', async ({ a
     ]
   }
   fs.mkdirSync(SAVE_DIR, { recursive: true })
-  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy6.json'), serialise(veteran))
+  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy6.json'), serialise(veteran, newArmySettings()))
 
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()

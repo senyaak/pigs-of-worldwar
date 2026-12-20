@@ -1,18 +1,16 @@
-// LOAD GAME — record 10, kind 8, and it wears the ORIGINAL's furniture now:
-// the eight `pclit` plates, the `pcsav` frame, and the `pcsvinf` panel that
-// unrolls as the screen rises from a full screen below (`frontend/notes.md`,
-// the 2026-08-17 pass — every number here is that read's).
+// LOAD GAME and SAVE ARMY — records 10 and 21, kinds 8 and 9, one screen with
+// one action changed (`frontend/load-save.md`): the eight `pclit` plates, the
+// `pcsav` frame, and the `pcsvinf` panel that unrolls as the screen rises from
+// a full screen below (`frontend/notes.md`, the 2026-08-17 pass — every number
+// here is that read's).
 //
-// What is OURS is the meaning. The original lists eight 680-byte struct dumps
-// and has a SAVE ARMY twin (record 21, kind 9 — the same screen with one
-// action changed); ours lists the eight JSON slots the campaign autosaves
-// into, and **SAVE ARMY is deliberately never built** — there is nothing to
-// save by hand (`[play]`). The exe's own reading habits carry over exactly,
-// because they are good ones: the slot's label is the TEAM NAME out of the
-// file, a missing or unreadable file draws `---`, the info panel always
-// describes the SELECTED slot — its squad's class badges and its MISSION
-// number — and the cursor cannot rest on an empty slot while any save exists.
-// The family is entirely SILENT: no arm in it plays a sound, and neither do we.
+// The slots are read as either screen opens (0x42D2E6): a slot's label is the
+// TEAM NAME out of the file, a missing or unreadable file draws `---`, and the
+// info panel always describes the SELECTED slot — its squad's class badges and
+// its MISSION number — and is empty over an empty one (0x42E32F). What the two
+// do differently, where the cursor may stand and what SELECT takes, is
+// `lib/game/saveSlots.ts`. The family is entirely SILENT: no arm in it plays a
+// sound, and neither do we.
 //
 // The selection is shown by the PLATE, blinking `pclit1`/`pclit2` five ticks
 // a side (script 1006) while every other plate walks to `pclit0` — the label
@@ -42,8 +40,10 @@ import { loadSprites } from './sprites'
 import type { SpriteSet } from './sprites'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { listCampaigns } from '../campaign'
-import { SLOTS } from '../../../lib/game/saveSlots'
-import type { SaveGame } from '../../../lib/game/save'
+import type { ArmyInSlot } from '../campaign'
+import { OPENING_ROW, SLOTS, SlotPress, SlotScreen, pressSlot, standingRow, stepSlot } from '../../../lib/game/saveSlots'
+import type { SaveName, SlotRow } from '../../../lib/game/saveSlots'
+import type { SavedArmy } from '../../../lib/game/save'
 import { CAMPAIGN_LENGTH } from '../../../lib/game/missions'
 import { careerOf, stepOf } from '../../../lib/game/ranks'
 import { reportFailure } from '../failures/report'
@@ -51,8 +51,13 @@ import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 import { TitledKind, titleBox } from './titleBox'
 
-/** fetext: record 10's own title, and 248 is `"MISSION "` — the panel's line. */
-const TITLE_TEXT = 45
+/** The two screens' own canvases and titles: fetext 45 is LOAD and 79 SAVE
+ * ARMY, the records' strings (`frontend/load-save.md`). */
+const SCREENS: Record<SlotScreen, { canvas: string; title: number }> = {
+  [SlotScreen.Load]: { canvas: 'load-screen', title: 45 },
+  [SlotScreen.Save]: { canvas: 'save-screen', title: 79 }
+}
+/** fetext 248 is `"MISSION "` — the panel's line. */
 const MISSION_TEXT = 248
 
 /** What an empty slot says — the exe's own string (0x4C0E50). */
@@ -117,16 +122,17 @@ const LAYOUT = {
   rows: { x: 125, width: 218, y: [112, 144, 176, 212, 245, 278, 309, 345] },
   squad: { badge: 513, stripes: 527, inset: 14, top: 110, pitch: 29 },
   mission: { x: 500, y: 351, width: 156 },
-  /** Kind 8's title box at rest, no −25 on this kind (`ui/titleBox.ts`). */
+  /** The title box at rest, kind 8's and kind 9's alike, no −25 on either
+   * (`ui/titleBox.ts`). */
   text: { title: titleBox(TitledKind.Load) }
 }
 
 const TICK_MS = FRAME_SECONDS * 1000
 const MOST_TICKS = 4
 
-export type LoadLayout = typeof LAYOUT
+export type SlotLayout = typeof LAYOUT
 
-const cloneLayout = (): LoadLayout => ({
+const cloneLayout = (): SlotLayout => ({
   frame: { ...LAYOUT.frame },
   plates: { ...LAYOUT.plates, y: [...LAYOUT.plates.y] },
   panel: { ...LAYOUT.panel },
@@ -136,7 +142,7 @@ const cloneLayout = (): LoadLayout => ({
   text: { title: { ...LAYOUT.text.title } }
 })
 
-export interface LoadScreen {
+export interface SlotsView {
   load(): Promise<void>
   leave(): void
   enter(): void
@@ -146,15 +152,31 @@ export interface LoadScreen {
   flipping(): boolean
   /** Re-read the slots from disk; `enter()` does it on the way in. */
   refresh(): Promise<void>
-  layout: LoadLayout
+  layout: SlotLayout
 }
 
-export function initLoadScreen(handlers: {
-  /** A slot was chosen — the caller adopts it as the campaign. */
-  onLoaded: (entry: { slot: string; save: SaveGame }) => void
-  onBack: () => void
-}): LoadScreen {
-  const canvas = byId<HTMLCanvasElement>('load-screen')
+/** LOAD GAME: the army of the slot chosen, which is one that holds one. */
+export const initLoadScreen = (handlers: { onLoaded: (army: SavedArmy) => void; onBack: () => void }): SlotsView =>
+  initSlotScreen(SlotScreen.Load, {
+    onTaken: (_slot, army) => {
+      if (army) handlers.onLoaded(army)
+    },
+    onBack: handlers.onBack
+  })
+
+/** SAVE ARMY: the slot chosen, whatever it holds. */
+export const initSaveScreen = (handlers: { onSave: (slot: SaveName) => void; onBack: () => void }): SlotsView =>
+  initSlotScreen(SlotScreen.Save, { onTaken: handlers.onSave, onBack: handlers.onBack })
+
+function initSlotScreen(
+  screen: SlotScreen,
+  handlers: {
+    /** A slot was taken, with the army in it, or null for an empty one. */
+    onTaken: (slot: SaveName, army: SavedArmy | null) => void
+    onBack: () => void
+  }
+): SlotsView {
+  const canvas = byId<HTMLCanvasElement>(SCREENS[screen].canvas)
   const layout = cloneLayout()
   canvas.width = SCREEN.width
   canvas.height = SCREEN.height
@@ -164,8 +186,9 @@ export function initLoadScreen(handlers: {
   let loaded = false
   let visible = false
 
-  let entries: ({ slot: string; save: SaveGame } | null)[] = SLOTS.map(() => null)
-  let selection = 0
+  let entries: (ArmyInSlot | null)[] = SLOTS.map(() => null)
+  const filled = (): boolean[] => entries.map((entry) => entry !== null)
+  let selection: SlotRow = OPENING_ROW
   const y: Motion = still(START.y)
   const words: Motion = still(START.words)
   let phase: 'arriving' | 'here' | 'leaving' = 'arriving'
@@ -177,33 +200,22 @@ export function initLoadScreen(handlers: {
   const refresh = async (): Promise<void> => {
     const listed = await listCampaigns()
     entries = SLOTS.map((slot) => listed.find((entry) => entry.slot === slot) ?? null)
-    if (!entries[selection]) selection = Math.max(0, entries.findIndex(Boolean))
+    selection = standingRow(screen, filled(), selection)
   }
 
-  /** The cursor cannot REST on an empty slot while any save exists — the
-   * exe's own recursion, flattened (0x42A749/0x42A8BD/0x4277A1). */
-  const step = (by: number): void => {
+  const step = (by: -1 | 1): void => {
     if (phase === 'leaving') return
-    if (!entries.some(Boolean)) return
-    let next = selection
-    for (let hops = 0; hops < SLOTS.length; hops++) {
-      next = (next + by + SLOTS.length) % SLOTS.length
-      if (entries[next]) break
-    }
-    selection = next
+    selection = stepSlot(screen, filled(), selection, by)
     // No sound: nothing in this family plays one.
   }
 
   const choose = (): void => {
     if (phase !== 'here') return
-    const entry = entries[selection]
-    // An empty press is SWALLOWED while any save exists; with all eight empty
-    // it backs out (0x42C52D). The skip above makes the first case rare.
-    if (!entry) {
-      if (!entries.some(Boolean)) goBack()
-      return
-    }
-    leavingTo = () => handlers.onLoaded(entry)
+    const press = pressSlot(screen, filled(), selection)
+    if (press === SlotPress.Back) goBack()
+    if (press !== SlotPress.Take) return
+    const [slot, army] = [SLOTS[selection], entries[selection]?.save ?? null]
+    leavingTo = () => handlers.onTaken(slot, army)
     phase = 'leaving'
   }
 
@@ -224,13 +236,13 @@ export function initLoadScreen(handlers: {
 
   /**
    * THE MOUSE (ui/mouseRows.ts) — the eight slots, at the boxes their labels
-   * are centred in, riding the screen's climb. A click on the lit slot loads
+   * are centred in, riding the screen's climb. A click on the lit slot takes
    * it.
    *
-   * An EMPTY slot is not a place the cursor may rest (`step` hops over one),
-   * so the pointer resting on one is simply forgotten in `advance` — without
-   * that the light would chase a row it is never allowed to reach and walk the
-   * list for ever.
+   * On LOAD GAME an EMPTY slot is not a place the cursor may rest (`stepSlot`
+   * hops over one), so the pointer resting on one is simply forgotten in
+   * `advance` — without that the light would chase a row it is never allowed
+   * to reach and walk the list for ever.
    */
   const mouse = trackRows(
     canvas,
@@ -267,15 +279,16 @@ export function initLoadScreen(handlers: {
       return
     }
 
-    // The pointer walks the light a slot a tick, and an empty slot — which
-    // the cursor may not rest on — is forgotten rather than chased.
+    // The pointer walks the light a slot a tick, and a slot the cursor may not
+    // rest on is forgotten rather than chased.
     const hovered = mouse.hovered()
     if (hovered >= 0) {
-      if (hovered === selection && entries[hovered]) {
+      const stands = screen === SlotScreen.Save || entries[hovered] !== null
+      if (hovered === selection && stands) {
         const clicked = mouse.clicked()
         mouse.clear()
         if (clicked) choose()
-      } else if (!entries[hovered]) mouse.clear()
+      } else if (!stands) mouse.clear()
       else step(hovered > selection ? 1 : -1)
     }
 
@@ -347,7 +360,7 @@ export function initLoadScreen(handlers: {
     // The title is plain too: the generic enter gives the title (100, 100, 60)
     // (0x41B35E..0x41B379), mean 86, and nothing on the way to kind 8 changes
     // it (0x428C0C prints it as it stands).
-    const title = feText(TITLE_TEXT)
+    const title = feText(SCREENS[screen].title)
     font.draw(
       context,
       title,
@@ -421,7 +434,7 @@ export function initLoadScreen(handlers: {
         plain = shared.plain
         art = sprites
       } catch (error) {
-        reportFailure('loading the LOAD GAME screen', error)
+        reportFailure(`loading the ${screen === SlotScreen.Load ? 'LOAD GAME' : 'SAVE ARMY'} screen`, error)
         return
       }
       loaded = true
@@ -433,6 +446,7 @@ export function initLoadScreen(handlers: {
     },
     enter() {
       visible = true
+      selection = OPENING_ROW
       y.value = START.y
       y.velocity = 0
       words.value = START.words

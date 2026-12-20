@@ -2,8 +2,8 @@
 //
 // The original's pig menu (record 19: PROMOTE / SWAP POSITION / RENAME) works
 // on the live team record; ours works on the SaveGame, pure and copying, and
-// the campaign writes the result back (autosave — the original relies on SAVE
-// TEAM, which the remake deliberately does not have).
+// the campaign takes the result. A file holds it once the player saves the
+// team, the original's own way (0x42C399).
 //
 // The promote rule is the exe's (`army/notes.md`): the cost comes off the pair
 // table `lib/game/ranks.ts` carries, is tested against the team's points —

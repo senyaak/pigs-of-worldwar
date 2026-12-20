@@ -36,7 +36,7 @@ export function initOnePlayer(handlers: {
   /** NEW GAME. The original goes to SELECT TEAM; until that screen is built
    * this is what the main menu's own bar used to do. */
   onNewGame: () => void
-  /** LOAD GAME — screen 10, `ui/loadScreen.ts`. The bar is lit whether or not
+  /** LOAD GAME — screen 10, `ui/slotScreen.ts`. The bar is lit whether or not
    * a save exists; an empty list is that screen's own state to show, the way
    * the original walks its eight slots and draws what it finds (0x42C52D). */
   onLoadGame: () => void

@@ -14,6 +14,7 @@ import { PHASE_ENV, SAVE_DIR, TMP, launchApp } from '../launch'
 import { tap } from '../controller'
 import { TEST_TEAM, choose, labels, leaveSquad, lightBar, raiseCampaign, values } from '../menu'
 import { newGame, parse, serialise } from '../../src/lib/game/save'
+import { newArmySettings } from '../../src/lib/game/armySettings'
 import { newSquad } from '../../src/lib/game/roster'
 
 test('a saved campaign is listed and loads back to its squad', async ({ app }) => {
@@ -174,8 +175,8 @@ const plant = (): void => {
   )
   fs.mkdirSync(SAVE_DIR, { recursive: true })
   const now = new Date().toISOString()
-  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy4.json'), serialise(newGame('LOAD', 0, squad, now)))
-  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy5.json'), serialise(newGame('ALPHA', 0, squad, now)))
+  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy4.json'), serialise(newGame('LOAD', 0, squad, now), newArmySettings()))
+  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy5.json'), serialise(newGame('ALPHA', 0, squad, now), newArmySettings()))
 }
 
 const openLoad = async (page: Page): Promise<void> => {
@@ -318,7 +319,7 @@ test('eight saves and an older stray file: a new game writes over the oldest slo
   const now = Date.now() / 1000
   teams.forEach((team, i) => {
     const file = path.join(dir, `savearmy${i}.json`)
-    fs.writeFileSync(file, serialise(newGame(team, 0, squad, new Date().toISOString())))
+    fs.writeFileSync(file, serialise(newGame(team, 0, squad, new Date().toISOString()), newArmySettings()))
     // savearmy5 is the oldest of the eight; the rest an hour old or less.
     const age = i === 5 ? 2 * hour : hour - i * 60
     fs.utimesSync(file, now - age, now - age)

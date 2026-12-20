@@ -13,6 +13,7 @@ import { SAVE_DIR } from '../launch'
 import { tap } from '../controller'
 import { choose } from '../menu'
 import { newGame, serialise } from '../../src/lib/game/save'
+import { newArmySettings } from '../../src/lib/game/armySettings'
 import { newSquad } from '../../src/lib/game/roster'
 
 interface Point {
@@ -149,7 +150,7 @@ test('a coin paid out of the pile trails sparkles behind it', async ({ app }) =>
   }
   // The folder holds `<slot>.json` (src/main/saves.ts).
   fs.mkdirSync(SAVE_DIR, { recursive: true })
-  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy7.json'), serialise(rich))
+  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy7.json'), serialise(rich, newArmySettings()))
 
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()

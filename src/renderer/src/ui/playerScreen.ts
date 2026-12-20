@@ -125,7 +125,7 @@ const ART = [
   // `kills` how many it has killed (`frontend/notes.md` — the archive's name
   // is honest, whatever an earlier note said).
   'vp', 'battle', 'kills',
-  // The option plate behind START MISSION and the lamps that flank it — three
+  // The option plate behind each action and the lamps that flank it — three
   // shades, dark to bright, the way the rack's `light1..3` are.
   'sqoptsf', 'lit1', 'lit2', 'lit3',
   // The FURNITURE, every piece of it placed by the arm's tail: `sqpic` is the
@@ -143,12 +143,12 @@ const CLICK = { name: 'CLICK1', gain: 0.6 }
  * (ui/frames.ts), the same three shades the rack's `light1..3` are. */
 const LAMPS = ['lit1', 'lit2', 'lit3']
 
-/** Record 12's first item, START MISSION — the one action this screen keeps.
- * The original's second, SAVE TEAM (fetext 51), went with the SAVE ARMY screen:
- * the campaign autosaves, so there is nothing to save by hand (`[play]`,
- * docs/todo.md). The items after them are the pigs, named at runtime, which is
- * why their fetext ids run into the next screen's words (`frontend/notes.md`). */
+/** Record 12's two actions, START MISSION and SAVE TEAM, which opens record 21
+ * (`frontend/player-screen.md`). The items after them are the pigs, named at
+ * runtime, which is why their fetext ids run into the next screen's words
+ * (`frontend/notes.md`). */
 const START_TEXT = 50
+const SAVE_TEXT = 51
 
 /**
  * The board's own two strings while an OPTION row is lit — **`fetext`, not
@@ -307,26 +307,21 @@ const LAYOUT = {
     spread: 24
   },
   /**
-   * START MISSION is the tail's OPTION ROW, not the item box this file used
-   * to place it by: the boxes fold to (350, 385) side by side with SAVE
-   * TEAM's, and both the tail and the original's own screen stack plates at a
+   * START MISSION and SAVE TEAM are the tail's OPTION ROWS, not the item
+   * boxes this file used to place START by: those fold to (350, 385) side by
+   * side, and both the tail and the original's own screen stack plates at a
    * fixed x 428 — those two boxes are kind 12's, read by the record's number,
-   * the mistake the title boxes had too (`ui/titleBox.ts`). `rows[0]` is the
-   * plate's top, `2·(H[n] − 6 + 33) − 91` at rest (0x41DA4D), and the lamps
-   * sit 16 lower (0x41DABB). SAVE TEAM itself is
-   * gone with the SAVE ARMY screen (`[play]`, autosave).
+   * the mistake the title boxes had too (`ui/titleBox.ts`). `rows` are the
+   * plates' tops, `2·(H[n] − 6 + 33) − 91` at rest (0x41DA4D), and the lamps
+   * sit 16 lower (0x41DABB).
    */
   options: {
     x: 428,
     width: 200,
-    /** **Forty-eight lower than the tail's own 337** — `[play]`, twice: first
-     * sixteen ("слишком высоко поднято, надо ниже сам элемент"), then the rest
-     * of the way, measured live in the console. The number the arm folds to is
-     * kept in this comment rather than in the field, since the fold itself is
-     * the suspect part (see the note above). The SECOND row is MISSION
-     * SELECT's plate, a plate's own pitch under the first — the remake's
-     * row, so the 36 is `[CHECK — remake]`. */
-    rows: [385, 421],
+    /** START MISSION and SAVE TEAM at the tail's own 337 and 393 (H 187 and
+     * 215, 0x41DA4D; `frontend/player-screen.md`). The THIRD is MISSION
+     * SELECT's plate, the remake's own row, so its 421 is `[CHECK — remake]`. */
+    rows: [337, 393, 421],
     /**
      * How far the words sit off the plate's own MIDDLE — zero is centred, and
      * that is what this is now.
@@ -348,6 +343,10 @@ const LAYOUT = {
    * number. */
   text: { title: titleBox(TitledKind.Player) }
 }
+
+/** An action's hit band: how far under its plate's top it starts and how tall
+ * it is, round the 16 rows its words stand on, 27 under the top. */
+const HIT = { drop: 18, height: 36 }
 
 /** The lit portrait's swell: `fcos` on an angle that steps 100 of 4096 a frame
  * (0x41D365). The two constants beside it are not decoded, so the DEPTH of the
@@ -420,7 +419,7 @@ export interface PlayerScreen {
   award(points: number): void
   /** How many coins are in the air — what a spec waits on. */
   coins(): number
-  /** Which of the ten places is lit: 0..7 a pig, 8 START MISSION,
+  /** Which of the eleven places is lit: 0..7 a pig, 8 START MISSION, 9 SAVE TEAM,
    * 9 MISSION SELECT. */
   selected(): number
   labels(): string[]
@@ -441,10 +440,11 @@ export interface PlayerScreen {
 /** The actions live past the eight pigs, the way the name entry's keys
  * live past its letters. */
 export const START = SQUAD_SIZE
+export const SAVE = SQUAD_SIZE + 1
 /** MISSION SELECT — the replay screen's door (`[deliberate]`, the remake's
  * own; play asked for it beside START MISSION, 2026-08-24). */
-export const MISSIONS = SQUAD_SIZE + 1
-const PLACES = SQUAD_SIZE + 2
+export const MISSIONS = SQUAD_SIZE + 2
+const PLACES = SQUAD_SIZE + 3
 
 /**
  * The replay row's label — a literal: no fetext names a replay (151 is
@@ -460,6 +460,8 @@ const MISSIONS_LABEL = 'REPLAY MISSIONS'
 
 export function initPlayerScreen(handlers: {
   onStart: () => void
+  /** SAVE TEAM: SAVE ARMY opens. */
+  onSaveTeam: () => void
   /** The MISSION SELECT row — the replay list opens. */
   onSelectMission: () => void
   onBack: () => void
@@ -687,6 +689,9 @@ export function initPlayerScreen(handlers: {
     },
     onClosed: () => {}
   })
+  /** The actions' words, in their rows' order. */
+  const actionLabels = (): string[] => [feText(START_TEXT), feText(SAVE_TEXT), MISSIONS_LABEL]
+
   /** Whether either overlay holds the screen — input goes to it and the
    * squad dims under it. */
   const overlaid = (): boolean => menu.state() !== 'closed' || career.state() === 'open'
@@ -744,6 +749,12 @@ export function initPlayerScreen(handlers: {
       steamPair()
       return
     }
+    if (selection === SAVE) {
+      leaving = handlers.onSaveTeam
+      driveOn.leave()
+      steamPair()
+      return
+    }
     if (selection === MISSIONS) {
       leaving = handlers.onSelectMission
       driveOn.leave()
@@ -784,10 +795,10 @@ export function initPlayerScreen(handlers: {
   /**
    * THE MOUSE (ui/mouseRows.ts), which play asked for by name: the light walks
    * to whatever the pointer rests on, a place a tick, and a click on the lit
-   * place chooses it — a pig opens its menu, START MISSION leaves.
+   * place chooses it — a pig opens its menu, an action leaves.
    *
-   * The rows are the nine places in `selection`'s own order: eight portraits
-   * off `place(slot)` at the portrait's own size, then the option plate.
+   * The rows are the places in `selection`'s own order: eight portraits off
+   * `place(slot)` at the portrait's own size, then the option plates.
    * While an OVERLAY is up, the OVERLAY's own boxes take the list instead —
    * the pig menu's three rows, the career path's four icons (play: "все
    * добавляемые элементы мышкой тоже кликались") — so the pointer never
@@ -810,23 +821,18 @@ export function initPlayerScreen(handlers: {
       })
       return [
         ...places,
-        // The plate ART is far taller than the rows' 36 px pitch and its
-        // CONTENT sits centred — the letters land around `rowY + pitch`, a
-        // full pitch below the layout row. Two mouse bugs came off that, in
-        // turn: boxes at the art's height had START swallowing the whole
-        // REPLAY band ("хавер тоже не выделяет" — every y in 370..470 read
-        // as row 8), and boxes cut at the NEXT row put the boundary through
-        // the middle of START's own word ("replay mission залезает на
-        // верхнюю кнопку"). Both measured off the real canvas: the labels'
-        // pixels change at 414..429 and 443..468, centres 36 apart. So a
-        // row's hit band is one pitch tall, CENTRED on `rowY + pitch`.
-        ...layout.options.rows.map((rowY, _i, rows) => {
-          const pitch = rows[1] - rows[0]
+        // The plate ART is far taller than its words, which sit in its middle,
+        // and the next plate overlaps its foot. So a row's hit band is the
+        // words' own, and ends where the next row's begins: boxes at the art's
+        // height, and boxes cut at the next plate, both gave a word to the
+        // wrong row.
+        ...layout.options.rows.map((rowY, i, rows) => {
+          const next = rows[i + 1]
           return {
             x: layout.options.x,
-            y: rowY + pitch / 2 + offset,
+            y: rowY + HIT.drop + offset,
             width: plate.width,
-            height: pitch
+            height: next === undefined ? HIT.height : Math.min(HIT.height, next - rowY)
           }
         })
       ]
@@ -1017,9 +1023,8 @@ export function initPlayerScreen(handlers: {
       context.restore()
     })
 
-    // START MISSION on the tail's own option row, on its plate with its two
-    // lamps. It is the screen's only action now — SAVE TEAM went with the
-    // autosave (`[play]`).
+    // The actions on the tail's own option rows, each on its plate with its
+    // two lamps.
     //
     // **THE LAMPS LIGHT WHEN THE ROW IS LIT**, which is the rack's own
     // behaviour one screen over (ui/barScreen.ts): the lit row's lamp runs
@@ -1029,7 +1034,7 @@ export function initPlayerScreen(handlers: {
     // должны лампочки загораться зелёным").
     const options = layout.options
     const plate = sprites.get('sqoptsf')
-    const rowLabels = [feText(START_TEXT), MISSIONS_LABEL]
+    const rowLabels = actionLabels()
     options.rows.forEach((rowY, row) => {
       put('sqoptsf', options.x, rowY)
       const lampWidget = actionLamps[row]
@@ -1113,11 +1118,9 @@ export function initPlayerScreen(handlers: {
    * report both make, so the words a spec reads cannot drift from the words
    * that are drawn.
    *
-   * **START MISSION lit means the MISSION**, `[play]`: "когда наводится на
-   * старт мишн на экране отряда, там показывается что следующая миссия
-   * называется такто". A PIG lit means that pig — and the board holds it while
-   * the light sits on START MISSION, because that row's own subject is the
-   * mission and the pig underneath is what a player was just reading.
+   * **An ACTION lit means the next MISSION**, START MISSION and SAVE TEAM
+   * alike: the exe asks only whether the lit item comes before the pigs
+   * (0x428952..0x42895D). A PIG lit means that pig.
    *
    * **REPLAY MISSIONS lit means NOTHING**, and that is play's own report:
    * "селект мишн кнопка показывает в инфе первого свина". The row has no
@@ -1128,7 +1131,7 @@ export function initPlayerScreen(handlers: {
   type BoardSubject = { kind: 'mission'; name: string } | { kind: 'pig'; pig: Pig }
   const boardSubject = (): BoardSubject | null => {
     if (selection === MISSIONS) return null
-    if (selection === START) {
+    if (selection === START || selection === SAVE) {
       const id = mission ? mapId(mission) : -1
       if (id < 0) return null
       return { kind: 'mission', name: feText(MISSION_NAME_TEXT + id) }
@@ -1362,11 +1365,10 @@ export function initPlayerScreen(handlers: {
     },
     coins: () => coins.length,
     selected: () => selection,
-    labels: () => squad.map((pig) => pig.name).concat([feText(START_TEXT), MISSIONS_LABEL]),
+    labels: () => squad.map((pig) => pig.name).concat(actionLabels()),
     values: (): (string | null)[] => [
       ...squad.map((pig) => feText(rankText(pig.rank))),
-      null,
-      null
+      ...actionLabels().map(() => null)
     ],
     flipping: () => driveOn.phase() !== 'here',
     board: () => boardText(),

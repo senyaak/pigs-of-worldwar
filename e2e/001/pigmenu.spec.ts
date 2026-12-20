@@ -13,6 +13,7 @@ import { SAVE_DIR } from '../launch'
 import { FIRST_ARMY, TEST_TEAM, choose, labels, leaveSquad, selection, values, nameTeam } from '../menu'
 import { tap } from '../controller'
 import { newGame, serialise } from '../../src/lib/game/save'
+import { newArmySettings } from '../../src/lib/game/armySettings'
 import { newSquad } from '../../src/lib/game/roster'
 
 async function settled(page: Page, screen: 'playerScreen' | 'pigMenu'): Promise<void> {
@@ -216,7 +217,7 @@ test('a token walks a grunt down the career path, and the next step costs two', 
   }
   // The folder holds `<slot>.json` (src/main/saves.ts).
   fs.mkdirSync(SAVE_DIR, { recursive: true })
-  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy7.json'), serialise(rich))
+  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy7.json'), serialise(rich, newArmySettings()))
 
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()

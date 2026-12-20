@@ -45,7 +45,7 @@ const TITLE = 'SELECT MISSION'
  * list's own pitch (ui/mouseRows.ts). */
 const ROW_PITCH = 32
 
-/** LOAD GAME's own furniture, shared name for name (ui/loadScreen.ts). */
+/** LOAD GAME's own furniture, shared name for name (ui/slotScreen.ts). */
 const PLATES = ['pclit0', 'pclit1', 'pclit2']
 const PANEL = ['pcsvinf0', 'pcsvinf1', 'pcsvinf2', 'pcsvinf3', 'pcsvinf4']
 const PANEL_OPEN = PANEL.length - 1
@@ -69,7 +69,7 @@ const PLATE_BLINK: Script = {
 
 const scaleY = (v: number): number => Math.trunc((v * 480) / 820)
 
-/** LOAD GAME's own numbers (ui/loadScreen.ts LAYOUT), less the squad panel
+/** LOAD GAME's own numbers (ui/slotScreen.ts LAYOUT), less the squad panel
  * it has no use for; `pp` is the right column's inset for the token pair. */
 const LAYOUT = {
   frame: { x: 0, y: 43 },
@@ -181,7 +181,7 @@ export function initMissionSelect(handlers: {
     if (phase === 'leaving' || positions.length === 0) return
     selection = (selection + by + positions.length) % positions.length
     scrollTo(selection)
-    // Silent, like the whole family (ui/loadScreen.ts).
+    // Silent, like the whole family (ui/slotScreen.ts).
   }
 
   const choose = (): void => {
@@ -273,7 +273,7 @@ export function initMissionSelect(handlers: {
     })
 
     // Arrival only — an unguarded latch undid a click-chosen leave in the
-    // same tick (ui/loadScreen.ts has the full story).
+    // same tick (ui/slotScreen.ts has the full story).
     if (phase === 'arriving' && home && panel.frame() === PANEL_OPEN) phase = 'here'
   }
 

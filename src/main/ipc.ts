@@ -288,7 +288,7 @@ export function registerIpc(): void {
 
   ipcMain.handle('save:list', async () => {
     try {
-      return { ok: true, ...(await listSaves()) }
+      return { ok: true, saves: await listSaves() }
     } catch (error) {
       return fail('saves', error)
     }
