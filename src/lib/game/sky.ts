@@ -127,24 +127,23 @@ export interface SkyFog {
 }
 
 /**
- * **The exe's fog distances are the LIBRARY's units, not the world's, and the
- * factor between them is not decoded.** This is what stands in for it.
+ * **The exe's fog distances are in eighths of a world unit.** `[exe]`
  *
- * The arm at 0x4856A6 hands `afSetFog` 238 out to 2125..4524, and `afSetFog`
- * passes those to D3D as `FOGSTART`/`FOGEND` under `FOGTABLEMODE =
- * D3DFOG_LINEAR` — eye-relative, linear, which is three's `Fog` exactly. Taking
- * them for world units was tried and is WRONG on sight: it buries a
- * 16384-unit map inside eight tiles and hazes the acting pig. What says so
- * besides the picture is the projection `afSetFog` sets in the same breath
- * (`SetTransform(D3DTRANSFORMSTATE_PROJECTION)`, the matrix built at
- * `_d3d.dll` 0x10009660): **zn = 100, zf = 500**, against a map 16384 across.
- * Vertices reach the library already scaled down, so its z is not ours.
+ * The arm at 0x4856A6 hands `afSetFog` (`_d3d.dll` 0x100096F0) 238 out to
+ * 2125..4524, and `afSetFog` passes them to D3D unchanged as
+ * `FOGSTART`/`FOGEND` under `FOGTABLEMODE = D3DFOG_LINEAR`: linear, which is
+ * three's `Fog` exactly. What they are measured against is the depth each
+ * vertex carries, and every vertex the library projects carries `rhw = 8 / D`,
+ * D its depth along the view in world units (the constant 8.0 at 0x100200F8,
+ * the triangle builder's `fdiv` at 0x10008272). Read by eye distance,
+ * `1/rhw = D/8`, so a fog number is 1/8 of a world unit: the fog begins at
+ * 8 × near and is full at 8 × far. `sky/fog-distance.md`.
  *
- * Eight is `[play]`: the original shows a light haze about half a map out and
- * nothing near the pig, and this is the one number that sets that. The exe's
- * per-mood COLOURS and the ratios between the moods are its own and untouched.
- * If the factor is ever read out of the transform path, this constant is where
- * it goes.
+ * `[gap]` Which depth D3D7's table fog reads with the library's projection
+ * (`_34` = 0.3827, 0x10009660) is D3D's rule, not the exe's: read as the
+ * vertex's z (`D · 2·10⁻⁶`) there would be no fog at all. The exe's numbers
+ * make sense only as the eye distance, which is what is built here
+ * (`sky/fog-distance.md` § What is still open).
  */
 export const FOG_SCALE = 8
 
@@ -160,8 +159,13 @@ const arm = (near: number, far: number, color: readonly [number, number, number]
  * writes near to `[+0x4A4]`, far to `[+0x4A8]` and R/G/B to `[+0x498..+0x4A0]`;
  * 0x4859A4 packs them ARGB and calls `afSetFog(on, near, far, argb)`.
  *
- * `[exe]` for every number below, `[play]` for `FOG_SCALE` on the distances.
- * `sky/notes.md` has the table arm by arm.
+ * `[exe]` for every number below, `FOG_SCALE` on the distances included.
+ * `sky/notes.md` has the table arm by arm, `sky/fog-distance.md` the world
+ * distances they come to.
+ *
+ * The moods' two colour triples (the table at 0x4D5E80) are not here: they go
+ * only to `afSetWeatherValues`, which stores them and nothing reads them
+ * (`sky/weather-values.md`), so they paint nothing.
  */
 export const SKY_FOG: readonly SkyFog[] = [
   arm(238, 4524, [248, 248, 248]), // 0 cold — the farthest of the lot
