@@ -162,7 +162,8 @@ test('a coin paid out of the pile trails sparkles behind it', async ({ app }) =>
     .poll(() => page.evaluate(() => (window as unknown as SparkleHooks).pow?.playerScreen?.flipping() ?? true))
     .toBe(false)
 
-  // Two down to the first pig, PROMOTE, and CAREER PATH opens on a GRUNT.
+  // Three down to the first pig, PROMOTE, and CAREER PATH opens on a GRUNT.
+  await tap(page, 'menuDown')
   await tap(page, 'menuDown')
   await tap(page, 'menuDown')
   await tap(page, 'menuSelect')

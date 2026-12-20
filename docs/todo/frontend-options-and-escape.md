@@ -12,6 +12,4 @@
   - **CONTROLLER SETUP's rest** (senyaak/pigs-of-worldwar#100): a rebind
     taking effect in a battle, once the battle drives on the sixteen
     bindings (senyaak/pigs-of-worldwar#697, the pad's buttons
-    senyaak/pigs-of-worldwar#802); the bindings riding the save, and the
-    exe's LOAD keeping rebound keys over the saved ones (0x42C4E2), with
-    senyaak/pigs-of-worldwar#696; the poster's roll to frame 3, senyaak/pigs-disasm#595.
+    senyaak/pigs-of-worldwar#802); the poster's roll to frame 3, senyaak/pigs-disasm#595.

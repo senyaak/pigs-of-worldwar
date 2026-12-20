@@ -24,6 +24,7 @@ export type Screen =
   | 'controllerSetup'
   | 'credits'
   | 'loadScreen'
+  | 'saveScreen'
   | 'missionSelect'
   | 'cheatLevelSelect'
   | 'askTraining'
@@ -236,9 +237,8 @@ export async function toBattle(page: Page): Promise<void> {
 
 /**
  * NEW GAME up to the squad on the PLAYER screen: ONE PLAYER, NEW GAME, the
- * first army, and `team` for its name. The campaign has autosaved by then —
- * `campaign.begin` is awaited before the squad is shown (main.ts,
- * `startCampaign`).
+ * first army, and `team` for its name. Nothing of it is on disk: `saveArmy`
+ * puts it there.
  */
 export async function raiseCampaign(page: Page, team: string): Promise<void> {
   await choose(page, 'ONE PLAYER')
@@ -248,6 +248,46 @@ export async function raiseCampaign(page: Page, team: string): Promise<void> {
   await choose(page, FIRST_ARMY, 'teamScreen')
   await expect(page.locator('#name')).toBeVisible()
   await nameTeam(page, team)
+  await expect(page.locator('#player')).toBeVisible()
+}
+
+/** The squad has driven in, so it answers SELECT. */
+export async function squadStands(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const hooks = (window as unknown as PowScreens).pow?.playerScreen
+          return hooks ? hooks.flipping() : true
+        }),
+      { message: 'the player screen is still driving in' }
+    )
+    .toBe(false)
+}
+
+/** From the squad onto SAVE ARMY, the screen standing. */
+export async function openSaveArmy(page: Page): Promise<void> {
+  await squadStands(page)
+  await choose(page, 'SAVE TEAM', 'playerScreen')
+  await expect(page.locator('#save')).toBeVisible()
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const hooks = (window as unknown as PowScreens).pow?.saveScreen
+          return hooks ? hooks.flipping() : true
+        }),
+      { message: 'SAVE ARMY is still rising' }
+    )
+    .toBe(false)
+}
+
+/** The squad saved into slot `row` the way a player does it, and the squad
+ * back: SAVE TEAM, down to the slot, SELECT. The file is written by then. */
+export async function saveArmy(page: Page, row: number): Promise<void> {
+  await openSaveArmy(page)
+  while ((await selection(page, 'saveScreen')) !== row) await nudge(page, 'menuDown', 'saveScreen')
+  await tap(page, 'menuSelect')
   await expect(page.locator('#player')).toBeVisible()
 }
 
@@ -324,16 +364,7 @@ export async function leaveSquad(page: Page): Promise<void> {
  * skips the pig map (the exe's own gate) and briefs on `level0.bmp`, the
  * page that is also the loading screen. A key on the loaded page starts. */
 export async function startMission(page: Page): Promise<void> {
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => {
-          const hooks = (window as unknown as PowScreens).pow?.playerScreen
-          return hooks ? hooks.flipping() : true
-        }),
-      { message: 'the player screen is still driving in' }
-    )
-    .toBe(false)
+  await squadStands(page)
   await tap(page, 'menuSelect')
   await expect(page.locator('#ask')).toBeVisible()
   await choose(page, 'YES', 'askTraining')

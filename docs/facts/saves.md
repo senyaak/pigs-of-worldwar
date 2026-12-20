@@ -18,15 +18,54 @@
   campaign that cannot exist must not get past `parse`. Repairs there are
   SEEDED off the save itself, so they are pure and a file reads the same twice.
 
-- **A new campaign takes the first free slot of the eight, or, all eight
-  taken, the oldest of them** (`slotForNewGame` in
-  `src/lib/game/saveSlots.ts`). The eight, `savearmy0..7`, are the exe's
-  (`army/notes.md`, 0x42C3E7, 0x42C52D); which one a new game takes is the
-  remake's own, because ours autosaves where the original asks on a SAVE ARMY
-  screen. Two things in the saves folder are never written over: a file that
-  is not one of the eight, though the listing holds it, and a save the listing
-  found and could not read — the main process reports it and names it
-  (`unreadable` in `listSaves`, `src/main/saves.ts`), and its slot is neither
-  free nor the oldest. Eight slots none of which could be read leave the
-  campaign unsaved, and the player is told. Specs: `unit/saveSlots.spec.ts`,
-  `e2e/001/load.spec.ts`.
+- `[exe]` **An army is kept only when SAVE TEAM saves it.** The exe has no
+  autosave: the one writer of `savearmy0..7` is SAVE ARMY's SELECT (0x42C399,
+  the write at 0x42C41B), and neither a new team nor a mission's end touches
+  the disk (`army/notes.md`, 0x42C3E7). So a campaign left without it is gone,
+  back to the last save. The remake's one writer is `saveTo` in
+  `src/renderer/src/campaign.ts`; specs `unit/campaign.spec.ts`,
+  `e2e/001/saveArmy.spec.ts`.
+
+- `[exe]` **SAVE ARMY is record 21, LOAD GAME's screen over the same eight
+  files** (`frontend/load-save.md`), opened by SAVE TEAM, the squad's second
+  action. What differs is four things:
+  - **The light goes to every slot.** LOAD GAME's steps over the empty ones
+    and, opening on one, goes down to the next full one; both are asked of its
+    kind alone (0x42A749, 0x42A8BD, 0x4277A1). Either screen opens on the
+    first slot (0x42DD97).
+  - **SELECT writes over the lit slot and asks nothing**, whatever is in it,
+    and the squad comes back (0x42C399). The exe never looks at how the write
+    went; the remake reports one that failed on the strip and goes back to the
+    squad too ([failures.md](failures.md)).
+  - **The title** is fetext 79.
+  - **ESC asks REALLY QUIT?** (0x47ECEA), whose NO leads to the squad and not
+    back to the slots (0x42DB17..0x42DB40).
+
+  `ui/slotScreen.ts` draws both, `lib/game/saveSlots.ts` is the light and the
+  press; specs `unit/saveSlots.spec.ts`, `e2e/001/saveArmy.spec.ts`.
+
+- `[exe]` **A slot that cannot be read is an empty slot.** The scan as either
+  screen opens marks a missing file and a file whose nation is above 6 the
+  same (0x42D3E3, 0x42D36A), and both draw `---`. So SAVE ARMY writes over
+  such a file like over any other. The remake's files are its own JSON, so
+  what cannot be read is what `parse` refuses; the main process reports it as
+  well (`src/main/saves.ts`).
+
+- `[exe]` **The army's sound and its keys are in its file.** The team's record
+  holds SFX, MASTER, VOICES and MODE at `+8..+0xC`
+  (`army/header-fields.md`), the sixteen keys at `+0x0E` and the sixteen pad
+  buttons at `+0x2E` (`frontend/control-bindings.md`), and the whole record is
+  the file. `lib/game/armySettings.ts`; version 4 of the remake's file added
+  them, and an older one reads with a new team's: 10, 10, on, STEREO
+  (0x482322..0x48232E) and the default bindings.
+  - **The bindings in force go into the team as it is saved**
+    (0x42C39F..0x42C3C8) and come back into force on LOAD, unless something
+    was rebound since the program started: then the saved ones are lost, a
+    defect ([exe-fixes.md](exe-fixes.md)).
+  - **A LOAD gives the army its sound and leaves the engine alone**: VOLUME
+    CONTROL shows the saved levels at once, and they are heard from the next
+    battle's start (0x4307B0 at 0x47E2B2) or the next step on VOLUME CONTROL.
+    A new team takes the engine's levels, divided by ten
+    (0x4822C6..0x48231B), and so does the army at a battle's end, so what the
+    pause menu set is kept (0x430A40 at 0x47E5A3).
+    `audio/armySound.ts`.

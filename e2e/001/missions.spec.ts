@@ -82,9 +82,11 @@ test('the completed missions are listed, name left and record right', async ({ a
     )
     .toBe(false)
 
-  // Down once from START MISSION and choose: the replay list stands up.
+  // Down twice from START MISSION, past SAVE TEAM, and choose: the replay list
+  // stands up.
   await tap(page, 'menuDown')
-  expect(await selection(page, 'playerScreen')).toBe(9)
+  await tap(page, 'menuDown')
+  expect(await selection(page, 'playerScreen')).toBe(10)
   await tap(page, 'menuSelect')
   await expect(page.locator('#missions')).toBeVisible()
 

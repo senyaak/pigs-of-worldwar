@@ -72,6 +72,8 @@ const EXITS: [string, { click: string } | { fire: string } | { key: Action } | {
   // plays the cold start.
   ['#title', { key: 'boundControl' }],
   ['#load', { key: 'menuBack' }],
+  // ESC on SAVE ARMY asks REALLY QUIT? too (0x47ECE1).
+  ['#save', { key: 'menuBack' }],
   ['#oneplayer', { key: 'menuBack' }],
   ['#team', { key: 'menuBack' }],
   ['#name', { key: 'menuBack' }],

@@ -141,7 +141,13 @@
   order (0x41E273..0x41E338) after the words, and the flush lays the queue
   from its last entry down (0x41887F..0x418884): the panel at the bottom, the
   frame over its left edge, the plates over the frame, every word on top.
-  `ui/loadScreen.ts`.
+  `ui/slotScreen.ts`, SAVE ARMY's too ([saves.md](saves.md)).
+- `[exe]` **The PLAYER screen's two actions stand at y 337 and 393**, START
+  MISSION and SAVE TEAM, fetext 50 and 51, their words 27 under the plates'
+  tops (0x41DA4D, `frontend/player-screen.md`). The board tells the next
+  mission with either lit (0x428952..0x42895D). REPLAY MISSIONS, at 421, is
+  the remake's own third row until senyaak/pigs-of-worldwar#703 takes it out.
+  `ui/playerScreen.ts`.
 - `[gap]` **The ITEMS are still folded with the main menu's −25 on every
   kind**, where kinds 2 and 12 carry −50 and kinds 5, 7, 13 and 15 nothing
   (`frontend/title-origin.md` § What is still open) — SELECT TEAM's rows,
@@ -333,14 +339,11 @@
   to 1 and takes the same navigation to record 22 (0x42C37E), so the mission
   after it, ESTU, through the map chain like any other START MISSION. The
   tutorial flag stays down on NO: skipped is not finished
-  (`frontend/confirm-box.md`). The remake writes the stepped position to disk
-  at once, as it does every campaign change, where the original writes the
-  team in memory only. `answerTraining` in
+  (`frontend/confirm-box.md`). `answerTraining` in
   `lib/game/save.ts`, wired in `main.ts`; spec `unit/save.spec.ts`.
 - `[gap]` **ESC on PLAY TRAINING MISSION? goes back to the squad**, where the
   same arm sends record 39 to the MAIN MENU (0x47ED2B → 0x47ED5F; its parent,
-  the squad, carries no overlay link): senyaak/pigs-of-worldwar#826. Record 21 SAVE ARMY, whose ESC also opens REALLY
-  QUIT?, is not built.
+  the squad, carries no overlay link): senyaak/pigs-of-worldwar#826.
 - `[exe]` **A team named NAUGHTY PIGS gets CHEAT LEVEL SELECT** — record 44,
   kind 2, fetext 151 — from START MISSION in place of the next mission
   (`frontend/cheat-mission-select.md`). Every entry to the squad compares the
@@ -429,11 +432,8 @@
 - `[gap]` **A rebound key does nothing yet**: the battle still drives on the
   remake's own key map, not on the sixteen bindings, until the exe's default
   keys are built — senyaak/pigs-of-worldwar#697 — and the pad's buttons not at
-  all until senyaak/pigs-of-worldwar#802. The bindings are kept for the session
-  only: the exe's ride the team's save (`+0x0E`, `+0x2E`), and so does the
-  exe's defect that a LOAD after any rebind keeps the rebound keys instead of
-  the saved ones (0x42C4E2), senyaak/pigs-of-worldwar#696. The rest of #100,
-  senyaak/pigs-of-worldwar#100.
+  all until senyaak/pigs-of-worldwar#802. The bindings ride the army's save
+  ([saves.md](saves.md)). The rest of #100, senyaak/pigs-of-worldwar#100.
 - `[gap]` **CONTROLLER SETUP's roll to frame 3** is not built: when widgets 1
   and 2 stand on different frames the poster rolls to 3 and back to 6
   (0x425139..0x425189), and what sets them is unread, senyaak/pigs-disasm#595.
@@ -460,11 +460,8 @@
   drops away and the machine falls back (0x4261C5). `lib/game/volumeControl.ts`,
   `ui/volumeControl.ts`. **The pause opens on the engine's levels**, which
   this writes too (`audio/bank.ts`, `engineMix`).
-- `[gap]` **VOLUME CONTROL's knobs are kept for the session and no longer.**
-  The exe's are the TEAM's bytes (+8 sfx, +9 master, +0x0A voices, +0x0C
-  mode) and ride the army's save, senyaak/pigs-of-worldwar#696; until then
-  they start on the engine's own levels and MODE on STEREO. Not built either:
-  the frontend's cold start handing the engine 80 / 80 / STEREO / speech on
+- `[exe]` **VOLUME CONTROL's knobs are the army's own four bytes**, saved
+  and loaded with it ([saves.md](saves.md)). `[gap]` Not built: the frontend's cold start handing the engine 80 / 80 / STEREO / speech on
   (0x426E05) and re-entry handing it the team's bytes TIMES EIGHT (0x426E43),
   senyaak/pigs-of-worldwar#805; and what MODE does to the sound at all
   (engine `+0x16`, 0x43DF20), senyaak/pigs-disasm#582 — it is shown and

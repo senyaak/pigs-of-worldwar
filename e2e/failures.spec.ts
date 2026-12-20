@@ -18,8 +18,7 @@ import type { ActionEnd } from '../src/renderer/src/actions/actions'
 import { tap } from './controller'
 import { GAME_DIR, TMP, launchApp, openAssets } from './launch'
 import { openBattle } from './load'
-import { passLoadingPig } from './loadingPig'
-import { choose, raiseCampaign } from './menu'
+import { labels, openSaveArmy, raiseCampaign } from './menu'
 
 const ROOT = path.join(TMP, 'e2e-failures')
 const ENV_FILE = path.join(ROOT, '.env')
@@ -45,27 +44,6 @@ const sessionLogs = (started: number): string =>
     .filter((name) => name.startsWith('telemetry-') && statSync(path.join(LOG_DIR, name)).mtimeMs >= started)
     .map((name) => readFileSync(path.join(LOG_DIR, name), 'utf8'))
     .join('\n')
-
-/** The campaign's next write: NO to the training question autosaves, and the map
- * opens only once that write has been answered (campaign.answerTraining). */
-async function declineTraining(page: Page): Promise<void> {
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => {
-          const pow = (window as unknown as { pow?: { playerScreen?: { flipping(): boolean } } }).pow
-          return pow && pow.playerScreen ? pow.playerScreen.flipping() : true
-        }),
-      { message: 'the player screen is still driving in' }
-    )
-    .toBe(false)
-  await tap(page, 'menuSelect')
-  await expect(page.locator('#ask')).toBeVisible()
-  await choose(page, 'NO', 'askTraining')
-  // The load screen's grunt runs off into the world map first (0x47E8CA).
-  await passLoadingPig(page)
-  await expect(page.locator('#pigmap')).toBeVisible()
-}
 
 test.beforeAll(() => {
   rmSync(ROOT, { recursive: true, force: true })
@@ -185,7 +163,7 @@ test('only "the file is not there" is the empty answer about saves', async () =>
       remove: await window.api.deleteSave('NOBODY')
     }))
     expect(answers).toEqual({
-      list: { ok: true, saves: [], unreadable: [] },
+      list: { ok: true, saves: [] },
       read: { ok: true, text: null },
       remove: { ok: true }
     })
@@ -223,65 +201,35 @@ test('only "the file is not there" is the empty answer about saves', async () =>
   }
 })
 
-test('a save list that could not be read leaves an existing save untouched', async () => {
-  // failures.md, "Where a loop meets a bad item": a read whose failure would be
-  // taken for "empty" must not lead the next write over what is there.
+test('a saves folder that cannot be listed or written reaches the strip, and the game goes on', async () => {
+  // src/renderer/src/campaign.ts, `listCampaigns` and `saveTo`; failures.md,
+  // "Reports it". What is being lost here is the player's progress.
   test.setTimeout(60_000)
   const realEnv = path.join(ROOT, 'real.env')
   writeFileSync(realEnv, `GAME_DIR=${GAME_DIR}\n`)
-  // A "folder" that is a file cannot be listed, so NEW GAME's listing fails.
-  const saves = path.join(ROOT, 'saves-unlistable')
+  // A "folder" that is a file can be neither listed nor written into.
+  const saves = path.join(ROOT, 'saves-no-folder')
   writeFileSync(saves, 'not a folder')
-  const expected = /^\[failure\] listing the saves, so this campaign is not being saved: /
-  const launched = await launchApp({ envFile: realEnv, saveDir: saves, expected: [expected] })
-  try {
-    const { page } = launched
-    await raiseCampaign(page, 'KEPT')
-
-    // The player is told, and plays on.
-    await expect(line(page, 'listing the saves, so this campaign is not being saved')).toBeVisible()
-    await expect.poll(() => launched.errors.filter((e) => expected.test(e)).length).toBe(1)
-
-    // The folder is readable again and holds the save the listing could not
-    // see, in the first slot, the one an empty listing would pick.
-    rmSync(saves)
-    mkdirSync(saves)
-    const existing = path.join(saves, 'savearmy0.json')
-    writeFileSync(existing, 'an existing save')
-
-    await declineTraining(page)
-
-    expect(readFileSync(existing, 'utf8')).toBe('an existing save')
-    expect(readdirSync(saves)).toEqual(['savearmy0.json'])
-  } finally {
-    await launched.app.close()
-  }
-})
-
-test('a save that will not write reaches the strip, and the game goes on', async () => {
-  // src/renderer/src/campaign.ts, `write`; failures.md, "Reports it". What is
-  // being lost here is the player's progress.
-  test.setTimeout(60_000)
-  const realEnv = path.join(ROOT, 'real.env')
-  writeFileSync(realEnv, `GAME_DIR=${GAME_DIR}\n`)
-  const saves = path.join(ROOT, 'saves-unwritable')
-  mkdirSync(saves)
-  const expected = /^\[failure\] saving the campaign, so your progress is not being kept: /
-  const launched = await launchApp({ envFile: realEnv, saveDir: saves, expected: [expected] })
+  const listing = /^\[failure\] listing the saves: /
+  const saving = /^\[failure\] saving the army, so it is not kept: /
+  const launched = await launchApp({ envFile: realEnv, saveDir: saves, expected: [listing, saving] })
   try {
     const { page } = launched
     await raiseCampaign(page, 'LOST')
-    // The first write went through: this slot is the campaign's.
-    expect(readdirSync(saves)).toEqual(['savearmy0.json'])
+    // A campaign begun asks nothing of the folder.
     await expect(page.locator('#failures .failure-line')).toHaveCount(0)
 
-    // A "folder" that is a file cannot take the next write.
-    rmSync(saves, { recursive: true })
-    writeFileSync(saves, 'not a folder')
-    await declineTraining(page)
+    await openSaveArmy(page)
+    await expect(line(page, 'listing the saves')).toBeVisible()
+    expect(await labels(page, 'saveScreen')).toEqual(Array(8).fill('---'))
 
-    await expect(line(page, 'saving the campaign, so your progress is not being kept')).toBeVisible()
-    await expect.poll(() => launched.errors.filter((e) => expected.test(e)).length).toBe(1)
+    // The player is told, and the squad comes back all the same. exe: the
+    // writer's result is never looked at (0x450490, 0x42C41B..0x42C420).
+    await tap(page, 'menuSelect')
+    await expect(page.locator('#player')).toBeVisible()
+    await expect(line(page, 'saving the army, so it is not kept')).toBeVisible()
+    await expect.poll(() => launched.errors.filter((e) => saving.test(e)).length).toBe(1)
+    expect(readFileSync(saves, 'utf8')).toBe('not a folder')
   } finally {
     await launched.app.close()
   }
