@@ -145,3 +145,51 @@ test('R1: the crates, the target once more, and the kinds the think’s mask lea
   // Kind 4 and kind 0x20000 are not in the think's mask 0x27D3 (0x4C2EA0).
   expect(listed({ carrying: slots(SKILL.RIFLE), mask: Kind.Enemy | Kind.Stand })).toEqual(['Stand:7', 'Enemy:-1'])
 })
+
+/** A field with something for every kind to list: a building, a vehicle, a
+ * crate, an enemy and a hurt friend, and a kit of every family. */
+const FULL_FIELD = {
+  carrying: slots(SKILL.BAYONET, SKILL.RIFLE, 17, 33, 52, 35, 50, 57),
+  field: [ME, ENEMY, pig({ id: 3, side: 1, health: 10, maxHealth: 60 })],
+  crates: [{ x: 100, y: 0, z: 0, skill: SKILL.RIFLE }],
+  buildings: [{ id: 9, kind: 1 }],
+  vehicles: [{ id: 7, kind: 0 }]
+}
+
+test('#1336 R1: with no target the lister lists nothing, for every bit of the mask', { tag: '@nodata' }, () => {
+  // exe: ai/rethink-no-target.md § A re-think that starts with 0 — on the
+  // target 0 the lister runs the picker (0x441A62..0x441A70), and still with
+  // none it answers 0 before any kind is listed (0x441A83..0x441A97). On
+  // foot, and inside a building and a vehicle, so kinds 0x100 and 0x400 have
+  // a mount of their own to list.
+  const seats: ListerAsk['inside'][] = [
+    null,
+    { mount: 'building', id: 9, kind: 1, magazine: slots(45) },
+    { mount: 'vehicle', id: 7, kind: 0, magazine: slots(47) }
+  ]
+  for (const inside of seats) {
+    for (let bit = 0; bit < 32; bit++) {
+      const mask = 2 ** bit
+      expect(listed({ ...FULL_FIELD, inside, target: null, mask }), `mask ${mask.toString(16)}, ${inside === null ? 'on foot' : inside.mount}`).toEqual([])
+    }
+    expect(listed({ ...FULL_FIELD, inside, target: null, mask: 0xffffffff })).toEqual([])
+  }
+})
+
+test('#1336 R1: a medic with no enemy to target and a hurt friend lists the heal', { tag: '@nodata' }, () => {
+  // exe: ai/walk-choice.md § The picker, in order — ORDERLY, MEDIC and
+  // SURGEON take the nearest friend at 60% of its health or less (0x4497A0,
+  // 0x44984C..0x4498BF) when no enemy is left; the lister then makes the heal
+  // for a target of its own side (0x442164..0x44221A), beside the building,
+  // the vehicle and the crate every target is offered (0x441AF5, 0x441BBF,
+  // 0x441C8E), and no shot, blow or special kit, which want an enemy.
+  const hurt = pig({ id: 3, side: 1, health: 10, maxHealth: 60 })
+  expect(listed({ ...FULL_FIELD, field: [ME, hurt], me: { ...ME, rank: 13 }, target: hurt })).toEqual([
+    'IntoBuilding:-1',
+    'IntoVehicle:-1',
+    'Crate:-1',
+    'Heal:17',
+    'Heal:33',
+    'Heal:52'
+  ])
+})

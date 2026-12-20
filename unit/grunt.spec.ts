@@ -3179,3 +3179,83 @@ test('#687 R5: a pig inside a building is offered the strike there, with no gett
   const order = brain.decide(world(caller(SKILL.CLUSTER_AIR_STRIKE, [foe({ x: 0, z: 6000 }), foe({ x: 500, z: 6000 })], { inside })))
   expect(order).toMatchObject({ kind: 'target', skill: SKILL.CLUSTER_AIR_STRIKE })
 })
+
+// **#1336: NOBODY TO TARGET.** Every enemy dead, hiding or off the field
+// (none in the world's foes), and on the map a building and a vehicle, which
+// every target is offered (lib/game/lister.ts). Both are full, so the price
+// of getting into either is nothing and the list on a friend is the heal
+// alone.
+
+/** What lies on the map in every #1336 scene: a full building and vehicle. */
+const NOBODY_MAP = {
+  foes: [],
+  mounts: [
+    bigGun({ aboard: 1 }),
+    bigGun({ id: 51, mount: 'vehicle', kind: 0, x: -3000, aboard: 1, magazine: [{ skill: 47, amount: 5 }] })
+  ],
+  cells: OPEN_CELLS
+}
+
+test('#1336 R1: with nobody to target and no friend to heal the turn is skipped', { tag: '@nodata' }, () => {
+  // exe: ai/rethink-no-target.md § A re-think that starts with 0 — the
+  // lister's picker finds nobody (0x441A62..0x441A70) and it lists nothing
+  // (0x441A83..0x441A97); the think on an empty list with no target asks for
+  // 65 SKIP TURN (0x4418C9 → 0x441914..0x441929).
+  for (const rank of [0, 12]) {
+    const brain = createGruntBrain()
+    expect(brain.decide(world({ ...NOBODY_MAP, rank, friends: [{ x: 0, y: 0, z: 1000, health: 80 }] })), `class ${rank}`).toEqual({
+      kind: 'hold',
+      skill: SKILL.SKIP_TURN
+    })
+  }
+})
+
+test('#1336 R1: a SURGEON whose hurt friend it cannot heal thinks again every step', { tag: '@nodata' }, () => {
+  // GUNS seed 1, turn 198: BASIL, a SURGEON with nothing to heal with, and
+  // a friend at 60% of its health or less. exe: ai/walk-choice.md § The
+  // picker, in order — the medic's stage takes that friend when no enemy is
+  // left (0x4497A0, 0x44984C..0x4498BF); the list on it comes out empty, so
+  // the think takes the enemy list's head, 0 when the list is empty
+  // (0x44190B; 0x44948E..0x449496), and answers nothing (`ai/plan-list.md`
+  // 4). The next step's think lists on 0, and its lister's picker takes the
+  // same friend again (0x441A62..0x441A70): nothing, every step, until the
+  // turn's clock runs out.
+  const scene = { ...NOBODY_MAP, rank: 13, carrying: [], friends: [{ x: 0, y: 0, z: 1000, health: 10 }], friendCeiling: 80 }
+  const brain = createGruntBrain()
+  for (let step = 0; step < 3; step++) {
+    expect(brain.decide(world(scene)), `step ${step}`).toEqual({ kind: 'watch' })
+    expect(brain.explain?.()?.rung).toBe('think-again')
+  }
+  // The friend healed past 60% (by anything): the picker finds nobody, and
+  // the think on no target asks for SKIP TURN (0x4418C9 → 0x441914).
+  expect(brain.decide(world({ ...scene, friends: [{ x: 0, y: 0, z: 1000, health: 80 }] }))).toEqual({
+    kind: 'hold',
+    skill: SKILL.SKIP_TURN
+  })
+})
+
+test('#1336 R2: a heal’s re-think with nobody left to target ends the turn', { tag: '@nodata' }, () => {
+  // exe: ai/rethink-no-target.md § The ways in — the heal by hand with no
+  // enemy on the field: 1536 off the friend the arm takes the enemy list's
+  // head, 0 (0x446C44), and re-thinks on it (0x446C54), which takes the
+  // reset's fresh arm (0x4444AA → 0x4444B8) and the lister's picker
+  // (0x441A70). The friend healed, the picker finds nobody: the exe reads
+  // through 0 there and faults (0x44477C, #822); the brain ends the turn.
+  const scene = { ...MEDIC_HANDS, ...NOBODY_MAP }
+  const brain = healedBy(NOBODY_MAP)
+  const healed = { ...scene, friends: [{ x: 0, y: 0, z: 1000, health: 80 }], holding: SKILL.HEALING_HANDS }
+  expect(brain.decide(world({ ...healed, at: { x: 0, z: 1000 - 0x600 } }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('heal-rethink')
+  // The turn is spent: the give-up's last step, 65 SKIP TURN asked for.
+  expect(brain.decide(world({ ...healed, holding: null, at: { x: 0, z: 1000 - 0x600 } }))).toEqual({
+    kind: 'hold',
+    skill: SKILL.SKIP_TURN
+  })
+  // A friend still at 60% or less is the fresh picker's answer, and the
+  // re-think with 0x2053 heals it (`ai/rethink-no-target.md` § What the
+  // player sees).
+  const again = healedBy(NOBODY_MAP)
+  again.decide(world({ ...scene, at: { x: 0, z: 1000 - 0x600 }, holding: SKILL.HEALING_HANDS }))
+  expect(again.explain?.()?.rung).toBe('heal-rethink')
+  expect(again.explain?.()?.candidates.map((one) => one.kind)).toContain(Kind.Heal)
+})

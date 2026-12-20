@@ -534,12 +534,17 @@ export function createGruntBrain(): Brain {
        * the enemy list, `0x448F70(pig, 1)`, and the think runs again with the
        * full mask; any other target ends the turn in SKIP TURN, the give-up
        * 0x449FC0(1). Only that first answer is the request: after a friend
-       * the SKIP TURN is the think's (0x441914).
+       * the SKIP TURN is the think's (0x441914). An empty enemy list has 0 for
+       * its head, stored all the same (0x44948E..0x449496): the think answers
+       * nothing this step, and the next step's think lists on no target, its
+       * lister running the picker 0x448F70(pig, 0) first (0x441A62..0x441A70;
+       * `ai/plan-list.md` 4).
        */
       const emptied = (): Plan | null => {
         const enemy = !friendTarget()
         while (friendTarget()) {
           chosen = pickOff(enemies, true)
+          if (chosen === null) return null
           const again = listOn(THINK_MASK)
           if (again !== null) return again
         }
@@ -552,14 +557,19 @@ export function createGruntBrain(): Brain {
        * it lists with the full mask with no reset of its own, so a late
        * drop's latch set after it stays set; none found there is SKIP TURN
        * (0x441914). On anything else it is the give-up 0x449FC0(1): SKIP TURN.
+       * A head of 0 answers nothing, as the think's does (`emptied`), and the
+       * next step's think lists on no target (0x4447B0..0x4447CB). A re-think
+       * on the target 0 is the fresh one (`rethinkFresh`, 0x4444AA).
        */
       const rethink = (mask: number): Plan | null => {
+        if (chosen === null) return rethinkFresh(mask)
         const found = listOn(mask)
         if (found !== null) return found
         if (!friendTarget()) return runOut(true)
         if (rethinks !== null) rethinks = { count: rethinks.count - 1, from: rethinks.from }
         chosen = pickOff(enemies, true)
-        const again = chosen === null ? null : listed(THINK_MASK)
+        if (chosen === null) return null
+        const again = listed(THINK_MASK)
         return again === null ? runOut(false) : again
       }
       /** **The re-think with kind 0x20000**: what can be used from where the
@@ -682,10 +692,18 @@ export function createGruntBrain(): Brain {
 
       if (plan === null && !spent) {
         // **THE THINK** (0x441860): the list-and-sort with the full mask
-        // 0x27D3 on the target, and the plan its head.
+        // 0x27D3 on the target, and the plan its head. On no target the
+        // lister runs the picker 0x448F70(pig, 0) on the turn's list first
+        // (0x441A62..0x441A70), and lists nothing when it finds nobody
+        // (0x441A83..0x441A97): the empty list on no target, SKIP TURN
+        // (0x4418C9 → 0x441914).
+        if (chosen === null) chosen = pickOff(enemies, false)
         plan = chosen === null ? null : listOn(THINK_MASK)
         if (plan === null) plan = emptied()
         freshEntry()
+        // A friend's empty list whose enemy head was 0: nothing this step,
+        // the think again on the next (`emptied`).
+        if (plan === null && !spent) return say('think-again', { kind: 'watch' })
       } else if (plan !== null) {
         // The plan HOLDS, and `candidates` stays EMPTY on purpose: the list
         // was told the decision it was made.
