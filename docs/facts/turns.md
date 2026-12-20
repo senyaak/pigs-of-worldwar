@@ -199,8 +199,9 @@
 
 - **Each pig drops in by its own marker, from the height of who it is.** In a
   game of one player a pig comes down under a canopy as the level opens only
-  when its own marker carries the parachute bit: the player's from 3072 exe
-  units above it plus a roll of up to 511 (the loader's pass,
+  when its own marker carries the parachute bit — for the player's, the marker
+  of its career the loader moved it onto ([map-records.md](map-records.md)):
+  the player's from 3072 exe units above it plus a roll of up to 511 (the loader's pass,
   `parachute/notes.md`, 0x4a67ab), the computer's from 2560 plus its own roll
   (the pig constructor's arm, `parachute/drop-heights.md`, 0x46701B). On the
   shipped maps the computer's are MEDIX's two, records 26 and 27, under which

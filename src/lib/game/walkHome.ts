@@ -22,7 +22,8 @@
 // computer's: the arm of a mine or a charge calls `Pig::MakeForShore` on its own
 // pig from the AI's step (0x446300, `ai/executor-arms.md` § The arms, 0x446010),
 // mid-turn, in whatever mode, inside the box or out (`makeForShore` below). The
-// fire's swimming arm is the fourth (0x448ACC, `ai/fire.md`), not built yet.
+// fire's swimming arm is the fourth (0x448ACC, `ai/fire.md` § 1), through the
+// same entry (lib/game/fireStep.ts).
 //
 // What the mechanism under it is, is ours: a walking pig has a locomotion state
 // of its own and takes the same step the driven pig does (lib/game/locomotion.ts,
