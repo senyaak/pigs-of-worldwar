@@ -27,6 +27,33 @@
   carries it. `lib/game/spawns.ts`. `[exe]` for the branch, `[measured]` for the
   survey.
 
+- **In a game of one, the player's pigs stand on the markers of their
+  careers.** The loader builds the squad one pig per player marker, the
+  roster's slots in the file's order, and then moves them (`turns/notes.md`
+  § Who acts FIRST, 0x4A64E5..0x4A6802, on one player at 0x4A633A). `[exe]`
+  - Each marker's class is made a key: GR_ME's 0 stays 0, a heavy's 1..3 is
+    3, an engineer's 5..7 is 7, a spy's 8..10 is 10, a medic's 11..13 is 13,
+    and COMMANDO's 4 and the heroes' 14..16 are 16 (0x4A6506).
+  - The keys are taken in the order 13, 10, 3, 7, 16, 0 (the table 0x4D9648),
+    and each marker of a key, in file order, takes the first pig down the
+    roster not yet placed whose rank it asks for. A grunt's marker asks
+    lowest rank first and a top marker highest first, over the classes by
+    rank `0 11 5 8 1 12 9 6 2 13 7 10 3 4 14 15 16` (0x4D9600). A career's
+    marker asks for its key and the two ranks above it, a defect
+    ([exe-fixes.md](exe-fixes.md)): an HV_ME never asks for a GUNNER or a
+    BOMBARDIER (0x4A65DD), who reaches it only as a pig left over.
+  - Pigs left over take the markers left over, in order (0x4A66B1).
+  - A moved pig takes its marker's position, inside bit and parachute bit
+    (0x4A6704..0x4A6802). Its facing, its record and its fallback spot stay
+    those of the marker it was built on, and the turn order stays the
+    roster's.
+
+  A game of two or more players does not move anyone (0x4A633A). On the
+  campaign's maps of grunts' markers only, a squad lands as it is listed.
+  `careerMarkers`, `lib/game/careerMarkers.ts`, through `mapSquads` in
+  `lib/game/muster.ts`; `unit/careerMarkers.spec.ts`,
+  `e2e/002/career-markers.spec.ts`.
+
 - **Every kind-0 record is a body, whatever its size, but for the flowers, the
   grass and the animals.** Field 11 picks the collision shape, kinds 0 and 1
   are both boxes (`objects/pog-format.md` § Field 11; the bridge, ramp, step
