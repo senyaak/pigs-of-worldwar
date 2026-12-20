@@ -45,6 +45,18 @@ The count is read off those modules, one counter a kind
   destructor unlinks it. The rest rule never puts it to sleep, its first awake
   update clearing its rest bit (0x48E77E), so one lying still where it fell is
   still counted (`objects/woken-life.md`; [loose-scenery.md](loose-scenery.md)).
+- `[exe]` **A corpse a blast wakes**, lying where a lost turn left it: the
+  sweep wakes it (0x40A309 → the wake's link 0x4A97CE) and it does not fly, so
+  no landing takes it off (`damage/dying-body.md` § The one awake corpse
+  found). On land the rest rule puts it back to sleep once more than twelve
+  quiet steps have run (0x4154C4..0x4154DA). In wet water it marks itself
+  without leaving the list (0x46F60D, 0x46F614), falls through the bed for its
+  whole clip, and the dispatcher takes it off at the clip's end (0x4682CB →
+  0x4A9E50, the unlink 0x4A9EC1). While the blast's throw carries it, the
+  remake's tumble has it and it is counted with the pigs in the air; once it is
+  down, `lib/game/corpses.ts` (`awake`) counts it. The remake's corpse does not
+  bounce under the physics as the exe's does, so its twelve quiet steps are
+  counted from the moment its flight lets it go (`lib/game/restRule.ts`).
 
 Not counted, because they are not on the list: an effect, which the wake
 refuses (type 0x135E, 0x4A97A6); a vehicle at rest or driving, and a building
@@ -56,7 +68,3 @@ knocked loose (`objects/breakable-wake.md`).
 - `[gap]` **A dead pig's boots**, which the exe can wake and the ground puts
   back to sleep (0x48EA42..0x48EA54, `objects/woken-life.md`), are not woken
   in the remake: #1344.
-- `[gap]` **A corpse lying where a lost turn left it, which a blast wakes**,
-  stays on the list: it does not fly, so no landing takes it off
-  (`damage/dying-body.md` § The one awake corpse found). The remake keeps that
-  inside `lib/game/corpses.ts` (`woken`), which says nothing of it outside.

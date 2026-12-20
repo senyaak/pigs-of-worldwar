@@ -10,6 +10,7 @@
 import { test, expect } from '@playwright/test'
 
 import { createAirDrops } from '../src/lib/game/airDrop'
+import type { Anim } from '../src/lib/game/anim'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { awakeCount } from '../src/lib/game/battle/awake'
 import type { AwakeParts } from '../src/lib/game/battle/awake'
@@ -17,11 +18,13 @@ import type { BattleCore } from '../src/lib/game/battle/core'
 import { fling, still } from '../src/lib/game/battle/flight'
 import { createState } from '../src/lib/game/battle/state'
 import { createBullets } from '../src/lib/game/bullets'
+import { createCorpses } from '../src/lib/game/corpses'
 import { createDropIn } from '../src/lib/game/dropIn'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
+import { die } from '../src/lib/game/health'
 import { createGuided } from '../src/lib/game/guided'
 import { createHoming } from '../src/lib/game/homing'
 import { startHullFlight } from '../src/lib/game/hullFlight'
@@ -117,12 +120,14 @@ const world = (
   const missileWorld = { ...blastWorld, obstacles: NO_OBSTACLES, crates, mines, pose: hand, shells: () => [] }
   const lobWorld = { ...blastWorld, pose: hand, obstacles: new ObstacleField([]), mines }
   const state = createState(game, query, () => false)
+  const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: new ObstacleField([]), mines, training: false, random: () => 0 }, emit)
+  const clip = dyingClip()
   const parts = {
     game,
     everyone: () => pigs,
     state,
     emit,
-    tumbles: createTumbles({ query, pigs: () => pigs, obstacles: new ObstacleField([]), mines, training: false, random: () => 0 }, emit),
+    tumbles,
     dropIn: createDropIn([], canopyOver(query), emit),
     jetpack: createJetpack({ ...missileWorld, knock: () => {}, canopy: canopyOver(query) }, emit),
     shots: createBullets(lobWorld, emit),
@@ -146,9 +151,70 @@ const world = (
         buildings: () => new Set()
       },
       emit
+    ),
+    // The real deaths, a blast's throw the real tumble's and the water's stop
+    // the battle's `still` for a pig not acting (lib/game/battle/flight.ts).
+    corpses: createCorpses(
+      {
+        anim: clip,
+        query,
+        tumbling: (pig: Pig) => tumbles.has(pig),
+        still: (pig: Pig) => tumbles.drop(pig),
+        roll: () => 0,
+        sideOf: () => 0,
+        poisoned: () => false,
+        blast: () => {},
+        handOut: () => {},
+        leaveBoots: () => 0,
+        runScript: () => {}
+      },
+      emit
     )
   }
-  return { parts: parts as unknown as AwakeParts & BattleCore, events }
+  return { parts: parts as unknown as AwakeParts & BattleCore, events, clip }
+}
+
+/** The clip calls the deaths make, with a hand on whether the dying clip still
+ * runs. */
+const dyingClip = (): Anim & { busy: boolean } => {
+  const clip = {
+    busy: false,
+    setClip: () => {},
+    playOnce: () => {
+      clip.busy = true
+    },
+    overlay: () => {},
+    animating: () => clip.busy,
+    replay: () => {},
+    hold: () => {},
+    pace: () => {},
+    update: () => {},
+    wornBy: () => ({ index: null, once: false, revision: 0, left: 0, elapsed: 0, passes: 1 }),
+    overlayOf: () => ({ index: -1, phase: 0 }),
+    clear: () => {}
+  }
+  return clip
+}
+
+/** Kill `pig` and leave its corpse lying, as a lost turn leaves one
+ * (`turns/lost-turn-corpse.md`): dead, not yet marked. */
+const lieDead = (parts: AwakeParts & BattleCore, pig: Pig): void => {
+  die(pig)
+  parts.corpses.claim(pig, null)
+}
+
+/** A blast's sweep finds that corpse, wakes it and throws it, as
+ * lib/game/blast.ts does. */
+const blastWakes = (parts: AwakeParts & BattleCore, pig: Pig): void => {
+  expect(parts.corpses.wake(pig)).toBe(true)
+  parts.tumbles.fling(pig, { vx: 0, vy: -fromExeSpeed(64), vz: 0 })
+}
+
+/** One frame of the throws and then the deaths, in the battle's order
+ * (lib/game/engine.ts). */
+const deathStep = (parts: AwakeParts & BattleCore) => (): void => {
+  parts.tumbles.update(FRAME_SECONDS)
+  parts.corpses.update(FRAME_SECONDS)
 }
 
 /** Run `step` a frame at a time while `going` holds, and answer the count seen
@@ -431,6 +497,62 @@ test('R1: a piece knocked loose is on the list, lying still or not, until it bre
   // contact, it is deleted, and its body's destructor unlinks it (0x410BA5).
   expect(parts.woken.drawn().map((one) => one.id)).toEqual([1])
   expect(awakeCount(parts)).toBe(1)
+})
+
+test('R1: a corpse a blast wakes is on the list through its throw, and on land until the rest rule sleeps it', { tag: '@nodata' }, () => {
+  const { game, pigs } = field({ x: 0, z: 0 }, { x: 2000, z: 0 })
+  const { parts } = world(game, pigs)
+  const corpse = pigs[1]
+  const step = deathStep(parts)
+  lieDead(parts, corpse)
+  for (let frame = 0; frame < QUIET_PAST; frame++) step()
+  // exe: damage/dying-body.md § The one awake corpse found — a corpse's body is
+  // asleep when it dies, and nothing in state 6 wakes it but a blast.
+  expect(awakeCount(parts)).toBe(0)
+  blastWakes(parts, corpse)
+  // exe: the sweep's wake 0x40A309 → 0x4A9720, which links the body at
+  // 0x4A97CE: on the list from the blast, one body all through its throw.
+  const thrown = countWhile(parts, () => parts.tumbles.has(corpse), step)
+  expect(thrown.length).toBeGreaterThan(1)
+  expect(thrown.every((count) => count === 1)).toBe(true)
+  // exe: damage/dying-body.md § The one awake corpse found — no corpse flies,
+  // so no landing takes it off; the rest rule does, its count of quiet steps
+  // passing twelve (0x4154C4..0x4154D0, `cmp eax, 0xc` / `jle`) before the
+  // unlink 0x4154DA: twelve frames lying still on the list, off on the
+  // thirteenth.
+  const lying = countWhile(parts, () => awakeCount(parts) > 0, step)
+  expect(lying).toEqual(new Array(12).fill(1))
+  expect(awakeCount(parts)).toBe(0)
+  // …and it lies on, asleep, waiting for the pass's mark (0x46F62B).
+  expect(parts.corpses.live()).toBe(1)
+  expect(parts.corpses.playingOut(corpse)).toBe(false)
+})
+
+test('R1: a corpse a blast wakes into wet water stays on the list through its whole dying clip', { tag: '@nodata' }, () => {
+  const { game, pigs } = field({ x: 0, z: 0 }, { x: 2000, z: 0 })
+  const { parts, clip } = world(game, pigs, true)
+  const corpse = pigs[1]
+  const step = deathStep(parts)
+  lieDead(parts, corpse)
+  blastWakes(parts, corpse)
+  // exe: the wake 0x40A309 → 0x4A97CE links it; thrown, it is one body on the
+  // list until its feet are down on the bed.
+  const thrown = countWhile(parts, () => !parts.corpses.playingOut(corpse), step)
+  expect(thrown.length).toBeGreaterThan(1)
+  expect(thrown.every((count) => count === 1)).toBe(true)
+  // exe: damage/dying-body.md § The one awake corpse found — the water branch
+  // marks it (0x46F60D) and zeroes its velocity (0x46F614) without taking it off
+  // the list, and it falls through the bed for the whole clip: clip 74's 69
+  // keyframes (§ The physics moves an awake body).
+  let frames = 0
+  const falling = countWhile(parts, () => frames++ < 69, step)
+  expect(falling).toEqual(new Array(69).fill(1))
+  // exe: damage/remains.md, 0x4682CB → 0x4A9E50 — the dispatcher at the clip's
+  // end takes the body off the list (the unlink 0x4A9EC1).
+  clip.busy = false
+  step()
+  expect(corpse.gone).toBe(true)
+  expect(awakeCount(parts)).toBe(0)
 })
 
 test('R1: bodies of every kind at once add up, one each', { tag: '@nodata' }, () => {

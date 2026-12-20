@@ -31,6 +31,7 @@ export type AwakeParts = Pick<
   | 'indoors'
   | 'airDrops'
   | 'woken'
+  | 'corpses'
 >
 
 /**
@@ -45,7 +46,8 @@ export type AwakeParts = Pick<
  * cut loose or not (lib/game/dropIn.ts); the jetpack's pilot under its canopy
  * the jetpack's — while it rides the pack its body is off the list (0x47C87B,
  * `objects/awake-unlink-callers.md`), and the canopy wakes it (0x435DB0 →
- * 0x47179E).
+ * 0x47179E). A corpse a blast woke is counted here while its throw carries it,
+ * and by `corpsesWoken` once it is down.
  */
 const pigsInTheAir = ({ game, everyone, state, tumbles, dropIn, jetpack }: AwakeParts): number => {
   const acting = state.loco.airborne !== null ? 1 : 0
@@ -104,13 +106,25 @@ const cratesUnderCanopy = ({ airDrops }: AwakeParts): number => airDrops.falling
  */
 const piecesKnockedLoose = ({ woken }: AwakeParts): number => woken.awake()
 
+/**
+ * **A corpse a blast woke**, lying where a lost turn left it: the sweep wakes it
+ * (0x40A309 → the wake's link 0x4A97CE) and it does not fly, so no landing takes
+ * it off (`damage/dying-body.md` § The one awake corpse found). On land the rest
+ * rule puts it back to sleep (0x4154C4..0x4154DA); in wet water it stays on
+ * through its whole clip until the dispatcher's unlink (0x4682CB → 0x4A9E50).
+ * While the blast's throw carries it, the tumble has it, and it is counted with
+ * the pigs in the air (lib/game/corpses.ts, `awake`).
+ */
+const corpsesWoken = ({ corpses }: AwakeParts): number => corpses.awake()
+
 /** Every kind of body the remake has on the list. */
 const KINDS: readonly ((parts: AwakeParts) => number)[] = [
   pigsInTheAir,
   projectilesInFlight,
   hullsInTheAir,
   cratesUnderCanopy,
-  piecesKnockedLoose
+  piecesKnockedLoose,
+  corpsesWoken
 ]
 
 /** How many bodies are on the physics' awake list now: `[0x4DE944]`. */
