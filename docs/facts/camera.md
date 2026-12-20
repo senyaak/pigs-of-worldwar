@@ -66,15 +66,33 @@
   whatever the pig does. `damage/dying-camera.md` § The cut (0x4A1AB9..0x4A1C7F),
   `scanner/plates-up.md` § Mode 3's cut (0x4A1C8D: under state 6 the settled
   flag stays down); asked for by the pass at 0x49780B..0x497821. Code:
-  `lib/game/subjectCut.ts`, `three/battle/watch.ts` (the `cut` view, on
-  `chase.seat`); specs `unit/subjectCut.spec.ts`,
-  `e2e/002/hurt-visit.spec.ts`. As for the press view, the body is the pig's
+  `lib/game/subjectCut.ts`, `lib/game/passCamera.ts`,
+  `three/battle/passWatch.ts` (the `cut` view, on `chase.visit`); specs
+  `unit/subjectCut.spec.ts`, `e2e/002/hurt-visit.spec.ts`. As for the press view, the body is the pig's
   origin, the hip (`lib/game/body.ts`). Not built: the extra distance a pig on
   a parachute adds, 25 a step (0x4A1E31..0x4A1E5E), which no pig carries at
-  the end of a turn. **A dying pig gets the same cut once**, as its dying
-  starts (0x4A1AB9, settled at 0x4A1C7F; spec `e2e/002/death-at-turn-end.spec.ts`);
-  the slow drift back after it (`damage/dying-camera.md`) is still the remake's
-  own death view (`three/chase.ts` `DYING_DRIFT`, senyaak/pigs-of-worldwar#849).
+  the end of a turn.
+- `[exe]` **THE DYING PIG'S CAMERA, mode 3.** The pig the turn's end finds dead
+  gets the same cut once: 1000 in front of it, 768 over flat ground and higher
+  over a body on a rise, looking at it (0x4A1AB9, settled at 0x4A1C7F). Then
+  the camera backs off: it stands for about three steps, then goes out along
+  the line in front of the pig 20 a step, 500 a second, at the height the cut
+  gave it, a sixth of the gap to its target in x and z and a fifth in height a
+  step and nothing within 20 of it (0x4A1FAF, 0x4A0B50). Ground that rises in
+  the way lifts it. It ends 9200 from the body (0x4A1FA9: the extra distance
+  stops on 8200). With several dead, each is cut to in turn, in the pigs'
+  order, and backed off from afresh; after the last the camera goes on
+  backing off over its boots until the sergeant's remark or the next turn. It
+  belongs to the turn-end pass (0x49780B..0x497821): a pig that drowns while the
+  turn runs never gets it (0x46F60D). `damage/dying-camera.md`,
+  `damage/dying-body.md` § The camera on a dying pig. Code:
+  `lib/game/passCamera.ts`, `lib/game/cameraProbe.ts`,
+  `lib/game/battle/hurtWatch.ts` (`visited`), `three/battle/passWatch.ts`;
+  specs `unit/passCamera.spec.ts`, `unit/deathAtTurnEnd.spec.ts`,
+  `e2e/002/death-at-turn-end.spec.ts`. Not built: the look above the pig left
+  over when the clock runs out with a weapon in hand, easing to none over the
+  first steps (0x49F78C; senyaak/pigs-of-worldwar#782), and a player's camera
+  keys in the wait after a death (0x49535C).
 
 - `[exe]` **THE BARREL CAM, mode 0x11.** Holding the aim view with a
   pillbox's 45 HEAVY M-GUN or 46 FLAME THROWER takes the camera off the
