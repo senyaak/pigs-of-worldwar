@@ -122,25 +122,41 @@ const asFloats = (v: Vec): Vec => ({ x: f(v.x), y: f(v.y), z: f(v.z) })
  * - A cut when the line enters at `t − s` or leaves at `s + t` strictly
  *   between its ends, 0 and `L` (0x409666..0x409698, 0x40981E..0x409854).
  */
-export function sphereCutsTravel(start: Vec, point: Vec, centre: Vec, radius: number): boolean {
+export const sphereCutsTravel = (start: Vec, point: Vec, centre: Vec, radius: number): boolean =>
+  sphereTravelHit(start, point, centre, radius) !== null
+
+/** `S + τ·N`, each product stored, then each sum (0x40E6B0 ×3, 0x40E630 per
+ * component, 0x40969E..0x4097F0). */
+const along = (S: Vec, N: Vec, tau: number): Vec => {
+  const step = scale(N, tau)
+  return { x: f(S.x + step.x), y: f(S.y + step.y), z: f(S.z + step.z) }
+}
+
+/**
+ * …and WHERE: the point 0x408FC0 writes to the record's `+0xC` on a cut, or
+ * null (`movement/sphere-point.md` § The routine): the crossing `S + τ·N` at
+ * `t − s` or else `s + t`; `S + t·N` on the arm with no offset (0x409473); the
+ * point itself when it has not moved (0x409192).
+ */
+export function sphereTravelHit(start: Vec, point: Vec, centre: Vec, radius: number): Vec | null {
   const S = asFloats(start)
   const P = asFloats(point)
   const C = asFloats(centre)
   const r = f(radius)
   const D = sub(P, S)
   const V = sub(C, S)
-  if (isZero(D)) return f(root(squareZyx(V))) < r
+  if (isZero(D)) return f(root(squareZyx(V))) < r ? P : null
   const N = scale(D, inverseRoot(squareXyz(D)))
   const L = dot(D, N)
   const t = dot(V, N)
   const W = sub(V, scale(N, t))
-  if (isZero(W)) return true
+  if (isZero(W)) return along(S, N, t)
   const d = dot(V, scale(W, inverseRoot(squareXyz(W))))
   const q = f(f(r * r) - f(d * d))
-  if (!(q >= 0)) return false
+  if (!(q >= 0)) return null
   const s = f(root(q))
   const enters = f(t - s)
-  if (enters > 0 && enters < L) return true
+  if (enters > 0 && enters < L) return along(S, N, enters)
   const leaves = f(s + t)
-  return leaves > 0 && leaves < L
+  return leaves > 0 && leaves < L ? along(S, N, leaves) : null
 }

@@ -4,9 +4,12 @@
 // on the exe by `movement/heightfield-segment.py` and
 // `weapons/fire/dart-after-skim.py`).
 //
-// Two things ask it: a dart's frame, from where the step found it to where it
-// moved it (lib/game/dart.ts), and a blast's sight line, from the burst to
-// what it reaches (lib/game/blastSight.ts). The walk is the same for both.
+// Three things ask it: a dart's frame, from where the step found it to where it
+// moved it (lib/game/dart.ts), a blast's sight line, from the burst to what it
+// reaches (lib/game/blastSight.ts), and the scope's ray (lib/game/scopeRay.ts),
+// which passes 0 as the walk's fourth argument and so is answered with the
+// point on the edge where the ray was found in the ground (`groundEdge`). The
+// walk is the same for all three.
 //
 // The walk does not search the segment for the ground. It looks at the ground
 // only where the segment crosses a 512 cell's edge, and at its end, and keeps
@@ -27,7 +30,7 @@
 import { sampleHeight } from './mapCells'
 import type { MapCells } from './mapCells'
 import type { Point } from './pose'
-import { toExeY } from './terrain'
+import { fromExeY, toExeY } from './terrain'
 
 /** The ground the walk reads: the map's stored height words, as the exe's
  * vertex array `[map+0x14]` holds them (lib/game/mapCells.ts `cellsOf`). */
@@ -143,7 +146,30 @@ function triangles(ground: Ground, cx: number, cz: number, a: Point, b: Point): 
  * the flag still down is nothing; with it up an end on or under the ground
  * asks the end's cell (0x40BEC7..0x40BF84).
  */
-export function surfaceCrossing(ground: Ground, a: Point, b: Point): Point | null {
+export const surfaceCrossing = (ground: Ground, a: Point, b: Point): Point | null =>
+  segmentWalk(ground, a, b, Report.Contact)
+
+/**
+ * …the same walk with a fourth argument of 0, the scope's ray test's call
+ * (0x4080F8, 0x408100): an edge with the flag up and the point on or under
+ * the ground answers THAT point, whole numbers on the edge, and asks no
+ * triangle (0x40BCCB → 0x40BF96, 0x40BE09 → 0x40BFBC). The end of the walk is
+ * the same as `surfaceCrossing`'s: the argument is read at those two edges
+ * alone (`movement/heightfield-segment.md` § The walk).
+ */
+export const groundEdge = (ground: Ground, a: Point, b: Point): Point | null => segmentWalk(ground, a, b, Report.Edge)
+
+/** What an edge found in the ground answers: the triangle test, or the
+ * point on the edge (the walk's fourth argument, 1 or 0). */
+enum Report {
+  Contact,
+  Edge
+}
+
+/** The point on an edge, the exe's whole numbers, in game space. */
+const edgePoint = (x: number, y: number, z: number): Point => ({ x, y: -fromExeY(y), z })
+
+function segmentWalk(ground: Ground, a: Point, b: Point, report: Report): Point | null {
   const sx = Math.trunc(a.x)
   const sy = Math.trunc(toExeY(-a.y))
   const sz = Math.trunc(a.z)
@@ -181,6 +207,7 @@ export function surfaceCrossing(ground: Ground, a: Point, b: Point): Point | nul
         if (!above) {
           if (floor < y) above = true
         } else if (floor >= y) {
+          if (report === Report.Edge) return edgePoint(x, y, z)
           const at = triangles(ground, stepX === 1 ? cx - 1 : cx, cellOf(z), a, b)
           if (at) return at
         }
@@ -197,6 +224,7 @@ export function surfaceCrossing(ground: Ground, a: Point, b: Point): Point | nul
         if (!above) {
           if (floor < y) above = true
         } else if (floor >= y) {
+          if (report === Report.Edge) return edgePoint(x, y, z)
           const at = triangles(ground, cellOf(x), stepZ === 1 ? cz - 1 : cz, a, b)
           if (at) return at
         }

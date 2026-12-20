@@ -109,6 +109,8 @@ import type { Shockwave } from './shockwave'
 import type { TerrainQuery } from './terrain'
 import type { Target } from './targets'
 import type { WokenPieces } from './wokenPieces'
+import type { ScopeEye } from './scopeEye'
+import type { ScopeWorld } from './scopeRay'
 import type { Tumbles, Velocity } from './tumble'
 import type { Spin } from './spin'
 import type { WalkHome } from './walkHome'
@@ -250,6 +252,10 @@ export interface BattleParts {
   /** Which patches over the core are on (lib/game/patches.ts), handed to the
    * brain with every decision's facts. */
   patches: Patches
+  /** Where the rifle camera stands (lib/game/scopeEye.ts)… */
+  scopeEye: ScopeEye
+  /** …and what the zoom's ray down the sights meets (lib/game/scopeRay.ts). */
+  scopeWorld: ScopeWorld
 }
 
 /** What the renderer reads once the frame has run. */
@@ -263,8 +269,12 @@ export interface BattleView {
   /** Whether the aim view is up at all — a THROWN weapon gets one too, and it
    * is a camera of its own (lib/game/sights.ts, three/chase.ts). */
   sighting: boolean
-  /** How far the sniper has zoomed in, 0..1. */
-  zoom: number
+  /** How many times the scope magnifies the view, 1 at rest
+   * (lib/game/zoom.ts). */
+  magnify: number
+  /** Where the rifle camera stands while the view is down the barrel, game
+   * space, or null (lib/game/scopeEye.ts). */
+  eye: Point | null
   /** Seconds left of the getting-it-out clip — the model is not in the hand
    * until it has run (`[pig+0x2fd]`, exe 0x4702c3). */
   readying: number
