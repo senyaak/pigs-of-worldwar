@@ -9,6 +9,18 @@
 // 0x80, 0x100, 0x200, 0x400, 0x40, 2, 0x20000, 1, 0x10, 4, 0x2000. Within a
 // kind, the pig's slots go in kit order and a mount's cells in magazine order.
 //
+// With no target there are no deeds at all: the exe's lister runs the picker
+// 0x448F70(pig, 0) first when its target is 0 (0x441A62..0x441A70), and when
+// that finds nobody it answers 0 before any kind is listed
+// (0x441A83..0x441A97; `ai/rethink-no-target.md` § A re-think that starts
+// with 0). The picker is the brain's (lib/game/grunt.ts), so a target still
+// null here is that answer. The head's other two answers, a pig in state 8 or
+// one `CanTakeTurn` refuses (0x441A4D, 0x441A5C), are not here: a dead pig
+// leaves the pig list and the brain passes before it thinks, a pig off the
+// field or frozen is never given the turn (lib/game/battle/handover.ts,
+// 0x48F8E0), and what freezes a pig in its own turn, a gas cloud's touch or a
+// dart, is a hit, which ends that turn (docs/facts/weapons/gas.md, 0x467c56).
+//
 // No arm lists 53 MEDIC, 54, 55 HIDE or 56 SHOCKWAVE: the slot filters are
 // 1..5, 6..32, {17, 33, 52} and {34..38, 50, 51, 57..59}, so the computer
 // never chooses them (`ai/skill-choice.md`, 0x441D8C, 0x441F88, 0x442118,
@@ -146,6 +158,8 @@ const MEDICS: readonly FieldPig['rank'][] = [11, 12, 13]
 export function listDeeds(ask: ListerAsk): Deed[] {
   const { mask, me, carrying, inside, target } = ask
   const deeds: Deed[] = []
+  // Still no target after the picker: no deeds (0x441A83..0x441A97).
+  if (target === null) return deeds
   const add = (kind: Kind, skill: number, about: Partial<Pick<Deed, 'target' | 'crate' | 'mount'>> = {}): void => {
     deeds.push({ kind, skill, target: about.target ?? null, crate: about.crate ?? null, mount: about.mount ?? null, point: null })
   }

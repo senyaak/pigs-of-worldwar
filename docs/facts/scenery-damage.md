@@ -44,8 +44,9 @@ and their health `lib/game/breakable.ts`.
   ([loose-scenery.md](loose-scenery.md)). Spec `unit/wokenPiece.spec.ts`,
   "what wakes".
 - `[gap]` **The rest of the bit's readers there are not built**: the
-  ten-awake-bodies break the wake runs before it (0x4A9786) is
-  [#1229](https://github.com/senyaak/pigs-of-worldwar/issues/1229); the nudge,
+  ten-awake-bodies break the wake runs before it (0x4A9786), over the count
+  of [awake-bodies.md](awake-bodies.md), is
+  [#590](https://github.com/senyaak/pigs-of-worldwar/issues/590); the nudge,
   where a mover with the bit disturbs nothing resting on it (0x4A9826), and
   every caller of the wake are
   [#590](https://github.com/senyaak/pigs-of-worldwar/issues/590).
