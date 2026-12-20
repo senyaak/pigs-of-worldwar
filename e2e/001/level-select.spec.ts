@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { expect, leaveBattle, test } from '../app'
 import { tap } from '../controller'
-import { choose, goBack, labels, lightBar, opens, selection, startSkirmish } from '../menu'
+import { choose, goBack, labels, lightBar, opens, passSides, selection, setSlots, startSkirmish } from '../menu'
 import type { BattleResults } from '../../src/lib/game/battleResults'
 
 test.beforeAll(() => {
@@ -68,10 +68,11 @@ const markers: Box[] = [0, 1, 2, 3, 4, 5].map((row) => ({ x: 303, y: 130 + 46 * 
 const focus = (page: Page): Promise<string | undefined> =>
   page.evaluate(() => (window as unknown as { pow: Pow }).pow.levelSelect?.focus())
 
-/** The way a player comes: MAIN MENU, MULTI-PLAYER, DONE. */
+/** The way a player comes: MAIN MENU, MULTI-PLAYER, two players' slots, DONE. */
 async function openByDone(page: Page): Promise<void> {
   await choose(page, 'MULTI-PLAYER')
   await expect(page.locator('#multiplayer')).toBeVisible()
+  await setSlots(page, ['PLAYER', 'PLAYER', 'OFF', 'OFF'])
   await choose(page, 'DONE', 'multiPlayer')
   await expect(page.locator('#levelselect')).toBeVisible()
 }
@@ -146,6 +147,8 @@ test('R2 SURVIVAL-NOVICE opens its list; the lit level is the battle s map', asy
   // Two presses: the first leaves the screen, the second finds it leaving.
   await tap(page, 'menuSelect')
   await tap(page, 'menuSelect')
+  // The two sides' PLAYER screens, then the battle (frontend/multi-player-setup.md).
+  await passSides(page)
   await expect(page.locator('#battle')).toBeVisible({ timeout: 15_000 })
   expect(await opens(page), 'battles the two presses began').toBe(begun + 1)
   // exe: 0x42CA07..0x42CAB0 — row 2's path, L\LUNAR1.

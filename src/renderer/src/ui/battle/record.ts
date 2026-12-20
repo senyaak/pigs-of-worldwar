@@ -37,9 +37,9 @@ export const listenRecord = (core: UiCore, bus: BattleBus, putAway: () => void):
       // **THE LAST DUMMY IS DOWN.** The sergeant signs off — one of two lines,
       // by how many turns it took (lib/game/tutorial.ts) — over the beat the
       // engine holds the battle in.
-      missionOver: ({ won, turns }) => {
+      missionOver: ({ won, end, turns }) => {
         state.verdict = won ? 'won' : 'lost'
-        state.endedItself = true
+        state.ended = end
         if (won) sergeant(core, clipForClosing(turns))
       },
       // …and that beat has run out: the battle goes away, exactly as the LEAVE

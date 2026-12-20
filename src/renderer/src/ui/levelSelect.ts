@@ -21,8 +21,9 @@
 //
 // - GENERATE's and LEVEL SETUP's records, which stand beside the items as the
 //   list does: senyaak/pigs-of-worldwar#545, #695. Their items light and stay.
-// - A level picked goes to the PLAYER screen, once for every side (record 34):
-//   senyaak/pigs-of-worldwar#693. Here it opens the battle.
+//
+// A level picked goes to the PLAYER screen, once for every side (record 34,
+// ui/sideScreen.ts), which the caller opens.
 //
 // Keyboard and pad only, as the exe is (docs/roadmap.md).
 

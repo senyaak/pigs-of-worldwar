@@ -100,7 +100,8 @@ export enum EndCode {
   /** Nobody is left in a game of more players than one. The score game's limit
    * reached answers the same (senyaak/pigs-of-worldwar#542). */
   Emptied = 1,
-  /** The player's side is down in a game of one player. */
+  /** One computer side is left and no human's, or the player's side is down in
+   * a game of one player. */
   Lost = 2,
   /** One human side is left and no computer's: in a game of one player, ours. */
   Won = 3
@@ -111,18 +112,22 @@ export enum EndCode {
  * `turns/game-over-counters.md` (0x496733..0x496788).
  *
  * It is not `outcome` under another name: that is side 0's own verdict, and in
- * a game of several players the win is whichever side's is left alone, the
- * second as much as the first. Every side of such a game is a player's, since
- * MULTI-PLAYER fields no CPU slot yet (ui/multiPlayer.ts;
- * senyaak/pigs-of-worldwar#693), though the machine drives the second.
+ * a game of several players the win is whichever human side's is left alone,
+ * the second as much as the first. A computer side left alone is the loss
+ * (0x49675F..0x49676E). The battle fields two sides, so the one arm missing is
+ * the game that goes on between two computer sides
+ * (senyaak/pigs-of-worldwar#323).
  */
 export function endCodeOf(
   outcome: Exclude<Outcome, 'playing'>,
   players: Game['playerCount'],
-  sidesUp: readonly boolean[]
+  sidesUp: readonly boolean[],
+  computer: (side: number) => boolean
 ): EndCode {
   if (players === 1) return outcome === 'won' ? EndCode.Won : EndCode.Lost
-  return sidesUp.includes(true) ? EndCode.Won : EndCode.Emptied
+  const left = sidesUp.indexOf(true)
+  if (left < 0) return EndCode.Emptied
+  return computer(left) ? EndCode.Lost : EndCode.Won
 }
 
 /**

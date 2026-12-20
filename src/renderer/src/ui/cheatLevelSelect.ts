@@ -54,12 +54,14 @@ export function initCheatLevelSelect(handlers: {
     },
     rows: (cursor) => cheatRows(cursor),
     // See the header: the pig is an open question, and none is drawn.
+    opens: 0,
     pig: false,
     underlay: () => {},
     onStep: () => {},
     // Every item launches: kind 2's select arm sends record 44 to record 22
     // whatever the row (0x42BC0C..0x42BC15).
     choose: (cursor) => () => handlers.onPick(cursor),
+    sideways: () => {},
     onBack: handlers.onBack,
     onEscape: handlers.onEscape
   })
