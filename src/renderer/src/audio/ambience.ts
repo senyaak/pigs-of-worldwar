@@ -18,22 +18,22 @@
 //
 // **A play is a point 10000 units from the camera** in a random direction
 // (0x44E620 at 0x491B55), so `Sound::Play` gives it the falloff of 10000
-// units and the pan of its bearing (audio/placing.ts), both fixed for the
-// play's life: a 2D sound is never re-placed (0x43C2D6..0x43C2F5).
+// units and the pan of its bearing (audio/ears.ts), both fixed for the
+// play's life: a 2D sound is never re-placed (0x43C2D6..0x43C2F5). It takes
+// the ring at priority 0 like the rest (0x491C0E, 0x491D1C, 0x491E29).
 //
 // **Nothing keeps the handle in the exe**, and a play runs to its own end —
 // unless the pause opens, which releases every 2D channel for good (0x43A5F0
-// at 0x491FB0), or the battle ends, which stops all of them (0x43C430 at
-// 0x47E466). The remake keeps the handles for exactly those two (`silence`).
+// at 0x491FB0), or the battle ends, which stops all of them (audio/ears.ts).
+// The remake keeps the handles for the first (`silence`).
 //
 // The rolls are the exe's `rand()` arithmetic on a 15-bit roll, but the roll
 // is the wall clock's, not the battle's stream: ambience is not simulation and
 // must never touch the lockstep's rng (docs/ai.md).
 
-import { FRAME_SECONDS } from '../../../lib/game/ballistics'
-import { STEP_SECONDS } from '../../../lib/game/engine'
-import type { Bank, OneShot } from './bank'
-import { bearingPan, ducked, falloff, fallen } from './placing'
+import { battleSteps } from './battleSteps'
+import { Place } from './ears'
+import type { Ears, Sounding } from './ears'
 
 /** The exe's `rand()`: a whole number in 0..0x7FFF (0x4AE3E0). */
 export type CrtRand = () => number
@@ -81,52 +81,41 @@ export const PITCH_FLOOR = 90
 /** How far from the camera the point is (`push 0x2710`, 0x491B50). */
 export const AMBIENT_DISTANCE = 10000
 
-/** One play, as handed to the bank. */
+/** One play, as it was rolled. What the distance and the bearing make of it
+ * is the ears' (`Ears.heard`). */
 export interface AmbientPlay {
   /** The battle step it played on, counted from 1 (exe steps, 25 a second). */
   frame: number
   sound: string
-  /** The volume asked for, 25..40, and the one `Sound::Play` hands on. */
+  /** The volume asked for, 25..40. */
   rolled: number
-  volume: number
   /** Percent of as recorded. */
   pitch: number
-  /** The bearing from the camera, less its yaw, in 4096ths, and its pan. */
+  /** The bearing from the camera, less its yaw, in 4096ths. */
   bearing: number
-  pan: number
 }
 
 export interface Ambience {
   /** The battle has run this many of the ENGINE's steps (`snapshot.step`):
    * every battle step since the last call runs the routine once. */
   update(engineSteps: number): void
-  /** Cut every play still sounding: the pause opening, the battle ending. */
+  /** Cut every play still sounding: the pause opening. */
   silence(): void
   /** Every play, in order — a spec's only ear. */
   heard(): AmbientPlay[]
 }
 
-/** The engine steps at `STEP_SECONDS` and the exe at `FRAME_SECONDS`; both a
- * whole number a second, so the battle step an engine step count reaches is
- * whole arithmetic. */
-const ENGINE_RATE = Math.round(1 / STEP_SECONDS)
-const EXE_RATE = Math.round(1 / FRAME_SECONDS)
-export const battleSteps = (engineSteps: number): number => Math.floor((engineSteps * EXE_RATE) / ENGINE_RATE)
-
 export function createAmbience(
-  bank: () => Bank,
+  ears: Ears,
   parts: {
     /** The exe's `rand()`; the wall clock's unless a spec pins it. */
     rand?: CrtRand
-    /** Whether a speech line is up — a pig's or the sergeant's. */
-    speaking?: () => boolean
   } = {}
 ): Ambience {
   const rand = parts.rand ?? wallRand
-  const speaking = parts.speaking ?? ((): boolean => false)
   const counters = FAMILIES.map(() => -1)
   const plays: AmbientPlay[] = []
-  let sounding: OneShot[] = []
+  let sounding: Sounding[] = []
   let frame = 0
 
   const play = (family: Family): void => {
@@ -136,13 +125,11 @@ export function createAmbience(
     const pitch = PITCH_FLOOR + (rand() & family.spread)
     const rolled = VOLUME_FLOOR + (rand() & VOLUME_SPREAD)
     const sound = family.sounds[family.pick(rand())]
-    const volume = fallen(ducked(rolled, speaking()), falloff(AMBIENT_DISTANCE))
-    const pan = bearingPan(bearing)
-    plays.push({ frame, sound, rolled, volume, pitch, bearing, pan })
+    plays.push({ frame, sound, rolled, pitch, bearing })
     sounding = sounding.filter((one) => !one.done())
-    // The remake's scale is the exe's: 100 is nominal for both (audio/battle.ts,
-    // `playCue`).
-    sounding.push(bank().placed(sound, { gain: volume / 100, rate: pitch / 100, pan }))
+    sounding.push(
+      ears.play({ sound, volume: rolled, pitch, place: Place.Point }, { distance: AMBIENT_DISTANCE, bearing })
+    )
   }
 
   const step = (): void => {

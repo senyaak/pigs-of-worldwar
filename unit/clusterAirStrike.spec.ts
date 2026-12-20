@@ -52,6 +52,7 @@ import type { StrikeOrder } from '../src/lib/game/targeting'
 import { weaponOf } from '../src/lib/game/weapons'
 import { PROJECTILE_MODEL, SPAWNED_MODELS } from '../src/lib/game/ammo'
 import { BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
+import { Place } from '../src/renderer/src/audio/ears'
 import { terrain } from './fixture'
 
 const CLUSTER = SKILL.CLUSTER_AIR_STRIKE
@@ -350,7 +351,7 @@ test.describe('the fire bomb', () => {
     expect(scattered).toEqual([{ kind: 'scattered', at: { x: bomb.x, y: bomb.y, z: bomb.z }, skill: FIRE_BOMB }])
     // exe: 0x43425C..0x434270 — `Sound::Play(0x0D E_1000P, 100, 0x54 + (rand &
     // 0x20))`.
-    expect(BATTLE_SOUNDS.fireBombBurst).toEqual({ sound: 'E_1000P', volume: 100, pitch: 0x54, jitter: 0x20 })
+    expect(BATTLE_SOUNDS.fireBombBurst).toEqual({ sound: 'E_1000P', volume: 100, pitch: 0x54, jitter: 0x20, place: Place.World })
   })
 
   test('it is drawn as WE_FIRB, out of the map\'s archive', { tag: '@nodata' }, () => {

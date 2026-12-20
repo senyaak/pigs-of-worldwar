@@ -18,6 +18,26 @@ export default defineConfig({
       }
     }
   },
-  preload: {},
-  renderer: {}
+  // …and two pages with a bridge each: the game, and the start-up launcher that
+  // stands before it (src/main/launcher.ts).
+  preload: {
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve(__dirname, 'src/preload/index.ts'),
+          launcher: resolve(__dirname, 'src/preload/launcher.ts')
+        }
+      }
+    }
+  },
+  renderer: {
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve(__dirname, 'src/renderer/index.html'),
+          launcher: resolve(__dirname, 'src/renderer/launcher.html')
+        }
+      }
+    }
+  }
 })

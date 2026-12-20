@@ -42,7 +42,7 @@
 // The remake keeps the rotations per PIG, by the battle's `PigId`, the way
 // the exe keeps them on each pig's own slot.
 
-import { context, speechOut, wakeAudio } from './bank'
+import { context, speechOut, wakeAudio } from './mixer'
 import { SKIN_SPEECH } from '../../../lib/game/nations'
 import { Rotation, freshRotations, nextLine } from '../../../lib/game/voiceRotations'
 import type { VoiceRotations } from '../../../lib/game/voiceRotations'
@@ -262,7 +262,7 @@ export function createPigVoice(
       lines.end(line)
       return
     }
-    // Through the pause-aware wake (audio/bank.ts): a cue must not un-mute a pause.
+    // Through the pause-aware wake (audio/mixer.ts): a cue must not un-mute a pause.
     wakeAudio()
     const playing = ctx.createBufferSource()
     playing.buffer = buffer

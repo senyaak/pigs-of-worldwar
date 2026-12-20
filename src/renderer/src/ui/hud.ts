@@ -16,14 +16,14 @@
 // needle and the white `wedge` fans for its face — and the heart out of
 // `MAPICONS.MTD`, which ships its markers white for the game to paint.
 //
-// It is all authored for a 640×480 screen, drawn at native resolution and
-// scaled by the window's height against that 480, so the brass keeps its
-// proportions and its size relative to the view whatever the window is.
-// Anything anchored right or bottom is placed against the view's own edge,
-// since a wide window is wider than 640 of these units.
+// It is all authored for a 640×480 screen and drawn into a picture of the
+// battle's own size, the launcher's Display Mode, scaled by its height against
+// that 480: the brass keeps its size relative to the view at every mode. What
+// the original does with it at a larger one is senyaak/pigs-of-worldwar#873.
 //
 // Its parts live in `hud/`, sharing one core and one frame (`hud/frame.ts`).
 
+import type { DisplayMode } from '../../../lib/game/launchSettings'
 import type { MapRaster } from '../../../lib/game/mapRaster'
 import type { PauseState } from '../../../lib/game/pauseMenu'
 import type { Blip, Eye } from '../../../lib/game/scanner'
@@ -139,7 +139,11 @@ export interface Hud {
   arrived(): boolean
 }
 
-export function createHud(canvas: HTMLCanvasElement): Hud {
+/** `mode` is the size of the picture the battle is drawn at, the dashboard's as
+ * much as the view's under it. */
+export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
+  canvas.width = mode.width
+  canvas.height = mode.height
   offerLayout()
   // The bar is its own piece with its own art and its own clock; the
   // dashboard only owns the canvas they share.
@@ -190,16 +194,9 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
     dash.healHeart = await tinted(dash.white.heart, LAYOUT.heal.colour)
   }
 
-  const resize = (): boolean => {
-    const width = Math.round(canvas.clientWidth)
-    const height = Math.round(canvas.clientHeight)
-    if (width === 0 || height === 0) return false
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width
-      canvas.height = height
-    }
-    return true
-  }
+  /** Whether the battle is the view: while it loads under the briefing nothing
+   * is shown, and the map's entrance must not play out unseen. */
+  const onScreen = (): boolean => canvas.clientWidth > 0 && canvas.clientHeight > 0
 
   return {
     async load() {
@@ -253,7 +250,7 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
     },
 
     draw(state) {
-      if (!resize()) return
+      if (!onScreen()) return
       const context = canvas.getContext('2d')
       if (!context) return
       context.clearRect(0, 0, canvas.width, canvas.height)

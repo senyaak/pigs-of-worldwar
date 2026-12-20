@@ -19,7 +19,7 @@ import { test, expect } from '@playwright/test'
 
 import { heard } from './standInAudio'
 import { terrain, terrainBlocks } from './fixture'
-import { musicOut, setMasterVolume } from '../src/renderer/src/audio/bank'
+import { musicOut, setMasterVolume } from '../src/renderer/src/audio/mixer'
 import { createBattleSound } from '../src/renderer/src/audio/battleSound'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import { LEAVE_SECONDS } from '../src/lib/game/endOfGame'

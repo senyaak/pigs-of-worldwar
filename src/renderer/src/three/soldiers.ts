@@ -16,26 +16,43 @@
 // archive, and six classes never appear on any shipped marker. Both fall
 // back to the grunt.
 //
-// **And the variant is `_me`, not `_hi` — because the RIG says so.** Every family
-// ships three models: `pcXXX_hi` (627..668 vertices), `pcXXX_me` (457..496) and
-// the short `XX_hi` (168..201). Measured across all twenty-seven, the `pcXXX_hi`
-// ones are the odd set out: they hang 30..35 vertices off bone 0, the ROOT, and
-// bone 1 stops short of the hip — so the whole pelvis is welded to a bone the
-// shipped clips barely move (4.9° of pitch, no yaw at all: `animations/notes.md`).
-// The `_me` and the short models put 6..8 vertices on the root — the tail — and
-// carry the hip band on bone 1, the torso, which is where the run cycle's ±19.6°
-// of swing lives.
+// **Every family ships three models, and a pig wears all three**: `pcXXX_hi`
+// (627..668 vertices), `pcXXX_me` (457..496) and the short `XX_hi` (168..201), a
+// triple in that order in the archive, which is how the library takes them and
+// picks among them by distance (`[exe]` `frontend/detail-level.md`, dll
+// 0x10011F8A..0x10011FCA; lib/game/detailLevel.ts, three/battle/bodies.ts).
 //
-// Play reported the consequence three times, and the third time exactly: "жёпа не
-// шевелится… должно двигаться вместе с туловищем, а не стоять колом." It was the
-// MODEL, not the pose: with `pcgru_hi` the behind cannot follow the body, because
-// it is not attached to it. Two things point the same way — a rig that agrees with
-// the animation, and `_ME` being the suffix the map's own spawn markers wear for a
-// battle pig (`GR_ME`, `HV_ME`) — so the battle wears `_me` and `pcXXX_hi` is left
-// for whatever wants a close-up standing still.
+// The finest is rigged apart from the other two, and that shows: `pcXXX_hi`
+// hangs 30..35 vertices off bone 0, the ROOT, and bone 1 stops short of the hip,
+// so the pelvis is welded to a bone the shipped clips barely move; the other two
+// put 6..8 vertices on the root, the tail, and carry the hip band on bone 1, the
+// torso. So a pig running right in front of the camera at High Detail does not
+// swing its behind and the same pig farther off does: the original's own.
+//
+// `_me` is what a class is NAMED by here and what its body is measured on
+// (lib/game/body.ts), so that nothing in the rules hangs on the Detail Level.
+
+import { BodyModel } from '../../../lib/game/detailLevel'
+
+/** Each family by its middle model, with the third of its triple in
+ * `british.mad`, the coarsest, whose short name is its own. */
+const COARSEST = {
+  pcace_me: 'ac_hi',
+  pcgru_me: 'gr_hi',
+  pchvy_me: 'hv_hi',
+  pcleg_me: 'le_hi',
+  pcmed_me: 'me_hi',
+  pcsap_me: 'sa_hi',
+  pcsab_me: 'sb_hi',
+  pcsni_me: 'sn_hi',
+  pcspy_me: 'sp_hi'
+} as const
+
+/** What a class is dressed in: its family, by the middle model's name. */
+export type Dress = keyof typeof COARSEST
 
 /** The default dress — and the fallback for a class off the table's end. */
-export const GRUNT_ART = 'pcgru_me'
+export const GRUNT_ART = 'pcgru_me' satisfies Dress
 
 /**
  * The exe's own dressing, whole: `ClassToModel` (0x4C2E50) is sixteen words —
@@ -47,7 +64,7 @@ export const GRUNT_ART = 'pcgru_me'
  * SABOTEUR falling through to the grunt. Class 16 sits past the exe table's
  * end; pcace is unreachable through it, and the AC_ME marker is what names it.
  */
-const BY_CLASS: Record<number, string> = {
+const BY_CLASS: Record<number, Dress> = {
   0: GRUNT_ART, // GR_ME
   1: 'pchvy_me', // HV_ME — the heavy family, and the one that wears a hat
   2: 'pchvy_me',
@@ -67,8 +84,15 @@ const BY_CLASS: Record<number, string> = {
   16: 'pcace_me' // AC_ME
 }
 
+/** The three models of the family `base` is the middle one of. */
+export const bodyNames = (base: Dress): Readonly<Record<BodyModel, string>> => ({
+  [BodyModel.Finest]: base.replace(/_me$/, '_hi'),
+  [BodyModel.Middle]: base,
+  [BodyModel.Coarsest]: COARSEST[base]
+})
+
 /** The archive base name that dresses `pigClass`. */
-export const classArt = (pigClass: number): string => BY_CLASS[pigClass] ?? GRUNT_ART
+export const classArt = (pigClass: number): Dress => BY_CLASS[pigClass] ?? GRUNT_ART
 
 /** Every base name a set of classes needs, each once. */
-export const artFor = (classes: number[]): string[] => [...new Set(classes.map(classArt))]
+export const artFor = (classes: number[]): Dress[] => [...new Set(classes.map(classArt))]

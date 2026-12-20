@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Hogs Of War</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src data:; style-src 'self' 'unsafe-inline'"
+    />
+    <style>
+      /* The dialog box `LauncherBox` as its template lays it out
+         (`library/launcher-box.md`): every number below is the template's own,
+         in dialog units, and the two lengths are what a unit is in pixels at
+         the letters of the template's font, 8 point MS Sans Serif. */
+      :root {
+        color-scheme: light;
+        --across: 1.5px;
+        --down: 1.625px;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        user-select: none;
+        background: #f0f0f0;
+        color: #000;
+        font: 11px 'MS Sans Serif', 'Microsoft Sans Serif', Tahoma, sans-serif;
+      }
+      #box > * {
+        position: absolute;
+        box-sizing: border-box;
+        left: calc(var(--x) * var(--across));
+        top: calc(var(--y) * var(--down));
+        width: calc(var(--w) * var(--across));
+        height: calc(var(--h) * var(--down));
+        margin: 0;
+        font: inherit;
+      }
+      /* A bitmap control is as big as its bitmap, whatever the template says. */
+      #picture {
+        width: auto;
+        height: auto;
+        border: 1px solid #808080;
+      }
+      fieldset {
+        border: 1px solid #a0a0a0;
+        padding: 0;
+        text-align: center;
+      }
+      legend {
+        margin: 0 auto;
+        padding: 0 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- In the template's order, which is the order Tab goes round in. The
+         three lists and the two buttons are the platform's own controls: the
+         arrows, the first letters and the drop-down are its business. -->
+    <div id="box">
+      <button id="start" style="--x: 150; --y: 135; --w: 182; --h: 12">Start</button>
+      <button id="quit" style="--x: 150; --y: 148; --w: 182; --h: 12">Quit</button>
+      <fieldset style="--x: 149; --y: 8; --w: 182; --h: 29"><legend>Display Adaptor</legend></fieldset>
+      <fieldset style="--x: 150; --y: 40; --w: 182; --h: 29"><legend>Display Mode</legend></fieldset>
+      <fieldset style="--x: 150; --y: 73; --w: 182; --h: 29"><legend>Detail Level</legend></fieldset>
+      <select id="adaptor" aria-label="Display Adaptor" style="--x: 155; --y: 18; --w: 171; --h: 13"></select>
+      <select id="mode" aria-label="Display Mode" style="--x: 155; --y: 49; --w: 171; --h: 13"></select>
+      <select id="detail" aria-label="Detail Level" style="--x: 155; --y: 83; --w: 171; --h: 13"></select>
+      <img id="picture" alt="" hidden style="--x: 10; --y: 12" />
+    </div>
+    <script type="module" src="./src/launcher/main.ts"></script>
+  </body>
+</html>

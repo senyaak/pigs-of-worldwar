@@ -4,7 +4,7 @@
 import { Refusal } from '../../../../lib/failures'
 import { give } from '../../../../lib/game/inventory'
 import { TRAINING_STEPS } from '../../../../lib/game/training'
-import { audioClock } from '../../audio/bank'
+import { audioClock } from '../../audio/mixer'
 import { menuClickLoaded } from '../../audio/menuClick'
 import { reportFailure } from '../../failures/report'
 import { controller } from '../../input/controller'

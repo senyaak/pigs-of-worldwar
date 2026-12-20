@@ -22,6 +22,7 @@
 
 import { reportFailure } from '../failures/report'
 import { quietWhenAway } from './focus'
+import { effectLevel } from './mixer'
 
 let ctx: AudioContext | null = null
 /** Where every click goes: silent while the window is not in front. */
@@ -71,18 +72,20 @@ export function loadMenuClick(srlPath: string, name: string): Promise<void> {
 /** Whether the sample is here to be played: the only way a spec can tell. */
 export const menuClickLoaded = (): boolean => click !== null
 
+/** The volume of every one of the menu's noises, 0x50 (0x491F84, 0x491FC7,
+ * 0x4921B5 and the rest of the pause's thirteen calls of 0x43A780). */
+const CLICK_VOLUME = 80
+
 /**
- * Play it, `rate` being the exe's pitch over its own 0x64 — and `level` the
- * mix's word on how loud, 0..1 (lib/game/pauseMenu.ts, `clickLevel`).
+ * Play it, `rate` being the exe's pitch over its own 0x64.
  *
- * The level is applied HERE because nothing else can apply it: this
- * context deliberately bypasses the game's mixer (see the header), so the
- * mixer's gains never touch it — and the click is the volume PREVIEW, the
- * one sound a player hears while setting the sliders. Without this, MASTER
- * at zero still clicked at full, which read as the settings doing nothing.
+ * Its level goes through the mixer's own rule (audio/mixer.ts, `effectLevel`)
+ * though its context is its own: the click is the volume PREVIEW, the one
+ * sound a player hears while setting the two sliders, so it has to follow both.
  */
-export function playMenuClick(rate: number, level = 1): void {
+export function playMenuClick(rate: number): void {
   if (!ctx || !out || !click) return
+  const level = effectLevel(CLICK_VOLUME / 100)
   if (level <= 0) return
   // Chromium holds a fresh context suspended until the page has been clicked,
   // and a pause is a keypress rather than a click.
@@ -91,7 +94,7 @@ export function playMenuClick(rate: number, level = 1): void {
   source.buffer = click
   source.playbackRate.value = rate
   const gain = ctx.createGain()
-  gain.gain.value = Math.min(1, level)
+  gain.gain.value = level
   source.connect(gain)
   gain.connect(out)
   source.start()

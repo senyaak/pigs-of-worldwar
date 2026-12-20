@@ -30,7 +30,7 @@ interface Reading {
   sound: number
 }
 
-/** The game's one audio context, as `pow.audio()` reads it (audio/bank.ts). */
+/** The game's one audio context, as `pow.audio()` reads it (audio/mixer.ts). */
 const audio = async (page: Page): Promise<Reading> => {
   const reading = await page.evaluate(() => {
     const pow = (window as unknown as { pow?: { audio?(): Reading | null } }).pow

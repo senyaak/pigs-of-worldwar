@@ -19,11 +19,10 @@ import { isDead } from '../src/lib/game/health'
 import { FEET_DOWN, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import type { TerrainQuery } from '../src/lib/game/terrain'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { crushed } from '../src/lib/game/wedge'
 import { terrain } from './fixture'
+import { earsThat, noted } from './listening'
 
 const STILL = { walk: 0, turn: 0, jump: false }
 
@@ -113,11 +112,8 @@ test('past 250 frames wedged the pig is crushed: dead, E_1, a kill with no attac
 
 test('the crush is E_1 at 100/100', { tag: '@nodata' }, () => {
   const played: { name: string; gain: number; rate: number }[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-  }
-  createBattleAudio(() => bank).listen({ kind: 'crushed', pig: 1, at: { x: 0, y: 0, z: 0 } })
+  const ears = earsThat((ask) => void played.push(noted(ask)))
+  createBattleAudio(ears).listen({ kind: 'crushed', pig: 1, at: { x: 0, y: 0, z: 0 } })
   // exe: movement/walls.md, 0x46d851..0x46d857 — Sound::Play(0x0C, 0x64, 0x64);
   // index 12 of Audio/sfxday.srl is E_1 (anim/audio-events.md, the bank's indices).
   expect(played).toEqual([{ name: 'E_1', gain: 1, rate: 1 }])

@@ -22,29 +22,30 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { kill } from '../src/lib/game/health'
 import { SKILL } from '../src/lib/game/skills'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
+import { Pool } from '../src/renderer/src/audio/channels'
 import { createClockTick } from '../src/renderer/src/audio/clockTick'
 import type { ClockTick } from '../src/renderer/src/audio/clockTick'
+import { createEars } from '../src/renderer/src/audio/ears'
+import type { Ears } from '../src/renderer/src/audio/ears'
 import { loudness } from '../src/renderer/src/audio/placing'
 import { terrain, terrainBlocks } from './fixture'
+import { tellingBank } from './listening'
+import type { Told } from './listening'
 
 /** A MINE, the sapper's (lib/game/mines.ts). */
 const MINE = 35
 
 /** One loop the bank was asked for, and what it was last set to. */
-interface Heard {
-  name: string
-  pan: number | undefined
-  /** The gain and the rate it started at, and every setting since. */
-  gains: number[]
-  rates: number[]
+interface Heard extends Pick<Told, 'name' | 'first' | 'now' | 'stopped'> {
   /** What was left on the clock when it started, seconds. */
   from: number
-  stopped: boolean
 }
+
+/** What it is heard at now: the mixer's curve over the volume it was last set
+ * to, the knobs at the top (audio/mixer.ts). */
+const level = (one: Heard): number => loudness(Math.round((one.now.gain ?? 1) * 100))
 
 interface Scene {
   game: Game
@@ -52,6 +53,7 @@ interface Scene {
   pig: Pig
   events: BattleEvent[]
   clock: ClockTick
+  ears: Ears
   loops: Heard[]
   /** The one-shots, in order. */
   played: { name: string; gain: number; rate: number; pan: number | undefined }[]
@@ -127,27 +129,27 @@ const scene = (
   })
   const loops: Heard[] = []
   const played: Scene['played'] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) =>
-      void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1, pan: options?.pan }),
-    loop(name, gain, rate, pan) {
-      const one: Heard = { name, pan, gains: [gain], rates: [rate], from: game.timeLeft, stopped: false }
-      loops.push(one)
-      return {
-        tune(to, at) {
-          expect(one.stopped, 'a stopped loop is not set again').toBe(false)
-          one.gains.push(to)
-          one.rates.push(at)
-        },
-        stop: () => void (one.stopped = true)
-      }
-    }
-  }
+  const { bank, told } = tellingBank()
   let speaking = false
-  const clock = createClockTick(() => bank, { speaking: () => speaking })
+  const ears = createEars(
+    () => ({
+      ...bank,
+      play(name, options = {}) {
+        const voice = bank.play(name, options)
+        const { gain = 1, rate = 1, pan } = options
+        if (options.loop === true) loops.push(Object.assign(told[told.length - 1], { from: game.timeLeft }))
+        else played.push({ name, gain, rate, pan })
+        return voice
+      }
+    }),
+    { speaking: () => speaking }
+  )
+  // Everything stands where the camera does: nothing here is about where.
+  const here = { x: 0, y: 0, z: 0 }
+  ears.attend({ listener: () => ({ at: here, yaw: 0 }), acting: () => game.currentPig.id, where: () => here })
+  const clock = createClockTick(ears)
   bus.on(clock.listen)
-  bus.on(createBattleAudio(() => bank).listen)
+  bus.on(createBattleAudio(ears).listen)
   const step = (): void => {
     engine.update(STEP_SECONDS)
     clock.update(engine.snapshot().clockTick)
@@ -165,6 +167,7 @@ const scene = (
     pig,
     events,
     clock,
+    ears,
     loops,
     played,
     speak: (up) => void (speaking = up),
@@ -231,7 +234,7 @@ test('R1 with 15 s left the tick loops right of centre, heard from 14.5 s and fu
   let firstHeard: number | null = null
   let full: number | null = null
   one.until('ten seconds left', () => {
-    const gain = one.loops.length === 0 ? 0 : last(one.loops[0].gains)
+    const gain = one.loops.length === 0 ? 0 : level(one.loops[0])
     if (firstHeard === null && gain > 0) firstHeard = one.game.timeLeft
     if (full === null && gain === 1) full = one.game.timeLeft
     return one.game.timeLeft < 9.9
@@ -241,9 +244,11 @@ test('R1 with 15 s left the tick loops right of centre, heard from 14.5 s and fu
   expect(one.loops).toHaveLength(1)
   const [tick] = one.loops
   expect(tick.name).toBe('S_CLOCK')
-  expect(tick.pan).toBe(50)
+  expect(tick.first.pan).toBe(50)
+  // exe: 0x490924 — argument 7 is −1: one of the four kept channels.
+  expect(tick.first.pool).toBe(Pool.Kept)
   expect(tick.from).toBeCloseTo(15, 1)
-  expect([tick.gains[0], tick.rates[0]]).toEqual([0, 1])
+  expect([tick.first.gain, tick.first.rate]).toEqual([0, 1])
   // exe: 0x49082D — a volume of 10, the first the mixer lets through, at 14.5 s
   // left, and 100 at 10 s.
   expect(firstHeard).not.toBeNull()
@@ -254,9 +259,9 @@ test('R1 with 15 s left the tick loops right of centre, heard from 14.5 s and fu
 
 test('R2 from 5 s left the same loop runs faster and higher, to nearly half as fast again', { tag: '@nodata' }, () => {
   const one = scene(6)
-  const at = (seconds: number): number => {
+  const at = (seconds: number): number | undefined => {
     one.until(`${seconds} s left`, () => one.game.timeLeft <= seconds)
-    return last(last(one.loops).rates)
+    return last(one.loops).now.rate
   }
   expect(at(5)).toBe(1)
   // exe: 0x49087E..0x4908A9 — a point of pitch every tenth of a second.
@@ -308,7 +313,7 @@ for (const [name, skill] of [
     // a tick from the top of the file at that step's volume and pitch.
     expect(one.loops).toHaveLength(2)
     expect(one.loops[1].from).toBeCloseTo(heldAt, 1)
-    expect([one.loops[1].gains[0], one.loops[1].rates[0]]).toEqual([1, 1])
+    expect([one.loops[1].first.gain, one.loops[1].first.rate]).toEqual([1, 1])
   })
 }
 
@@ -417,8 +422,8 @@ test('R5 a pause in a player\'s own turn stops the tick, and play starts a new o
   one.step()
   // exe: 0x4908E8..0x490929 — from the top of the file, at that moment's level.
   expect(one.loops).toHaveLength(2)
-  expect(one.loops[1].gains[0]).toBe(1)
-  expect(one.loops[1].rates[0]).toBeCloseTo(1.1, 2)
+  expect(one.loops[1].first.gain).toBe(1)
+  expect(one.loops[1].first.rate).toBeCloseTo(1.1, 2)
 })
 
 test('R5, R6 the tick plays on the computer\'s turn, and a pause there leaves it', { tag: '@nodata' }, () => {
@@ -430,7 +435,7 @@ test('R5, R6 the tick plays on the computer\'s turn, and a pause there leaves it
   one.clock.pauseOpened()
   // exe: 0x4903C1, 0x490402 — every step of that pause returns before the
   // block, so the handle is kept; the unmute gives the same tick back
-  // (0x43A701). The silence itself is the suspended context's (audio/bank.ts).
+  // (0x43A701). The silence itself is the suspended context's (audio/mixer.ts).
   expect(sounding(one)).toHaveLength(1)
   one.clock.update(one.engine.snapshot().clockTick)
   expect(one.loops).toHaveLength(1)
@@ -439,19 +444,19 @@ test('R5, R6 the tick plays on the computer\'s turn, and a pause there leaves it
 test('R6 a quarter quieter while a pig or the sergeant speaks, the bounce too', { tag: '@nodata' }, () => {
   const one = scene(6)
   one.step()
-  expect(last(one.loops[0].gains)).toBe(1)
+  expect(level(one.loops[0])).toBe(1)
   one.speak(true)
   one.step()
   // exe: 0x43C48E..0x43C4B7 — three quarters of the volume, each step, before
   // the mixer.
-  expect(last(one.loops[0].gains)).toBe(loudness(75))
+  expect(level(one.loops[0])).toBe(loudness(75))
   one.speak(false)
   one.step()
-  expect(last(one.loops[0].gains)).toBe(1)
+  expect(level(one.loops[0])).toBe(1)
   one.speak(true)
   one.until('the run-out', () => one.events.some((event) => event.kind === 'clockRanOut'))
   // exe: 0x43A8B9..0x43A8E7 — the same cut at the play.
-  expect(one.played.find((play) => play.name === 'P_BOUNCE')?.gain).toBe(loudness(75))
+  expect(one.played.find((play) => play.name === 'P_BOUNCE')?.gain).toBe(0.75)
 })
 
 test('R7 a charge\'s fuse is silent: the only tick is the turn\'s own four seconds', { tag: '@nodata' }, () => {
@@ -476,7 +481,7 @@ test('R7 a charge\'s fuse is silent: the only tick is the turn\'s own four secon
 test('the battle put away stops the tick', { tag: '@nodata' }, () => {
   const one = scene(9)
   one.step()
-  one.clock.silence()
+  one.ears.silence()
   // exe: 0x43C430 at 0x47E466 — the level loop's exit stops every channel.
   expect(sounding(one)).toEqual([])
 })

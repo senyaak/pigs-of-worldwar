@@ -56,7 +56,7 @@ const SPOT = { tx: 36, tz: 30 }
 const CORNER = { x: 2048, z: -1024 }
 
 /** The walk's patch on: the search runs. */
-const WALK_PATCH: Patches = { walk: true, pauseBar: false, awardSide: false }
+const WALK_PATCH: Patches = { ...SHIPPED_PATCHES, walk: true }
 
 const world = (over: {
   patches?: Patches

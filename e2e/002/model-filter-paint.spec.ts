@@ -43,9 +43,15 @@ import type { MapObject } from '../../src/lib/formats/pog'
 import { parseTim } from '../../src/lib/formats/tim'
 import type { Tim } from '../../src/lib/formats/tim'
 import { asDrawn } from '../../src/lib/game/buildingSets'
+import { DetailLevel } from '../../src/lib/game/detailLevel'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
 import { HEIGHT_SCALE } from '../../src/lib/game/terrain'
 import type { DebugHooks } from '../../src/renderer/src/input/pow'
+
+// Medium, where CAMP's firs are the TREEP the map places: High draws one of their
+// "H" versions in their stead (0x4A7240). At the largest Display Mode, for texels
+// wide enough to read a line across.
+test.use({ launch: { adaptor: 0, mode: { width: 1024, height: 768 }, detail: DetailLevel.Medium } })
 
 type Rgb = readonly [number, number, number]
 /** World space, Y up: the battle's root is game space turned half about x. */
