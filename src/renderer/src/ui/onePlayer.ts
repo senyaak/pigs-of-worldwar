@@ -42,13 +42,16 @@ export function initOnePlayer(handlers: {
   onLoadGame: () => void
   /** PROVING GROUND — the remake's own map, with no campaign behind it. */
   onProvingGround: () => void
-  /** Back to the main menu. */
+  /** BACKSPACE, the back routine. */
   onBack: () => void
+  /** ESC: the main menu (0x47ED5F). */
+  onEscape: () => void
 }): OnePlayerScreen {
   return initBarScreen({
     canvas: byId<HTMLCanvasElement>('op-screen'),
     title: () => feText(TITLE_TEXT),
-    onBack: handlers.onBack,
+    back: () => handlers.onBack,
+    onEscape: handlers.onEscape,
     // Record 14 wears kind 1, the main menu's: the ambient steam crosses and
     // the sparkles glint on every screen of that kind (ui/particles/list.ts).
     kind: FrontendKind.Machine,

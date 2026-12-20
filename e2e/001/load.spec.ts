@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test'
 import { test } from '../app'
 import { SAVE_DIR } from '../launch'
 import { tap } from '../controller'
-import { TEST_TEAM, choose, labels, leaveSquad, lightBar, raiseCampaign, saveArmy, values } from '../menu'
+import { TEST_TEAM, choose, goBack, labels, leaveSquad, lightBar, raiseCampaign, saveArmy, values } from '../menu'
 import { inkOf, layoutOf, modeOf, readQuiet } from '../slotScreen'
 import type { Region } from '../slotScreen'
 import { newGame, serialise } from '../../src/lib/game/save'
@@ -73,9 +73,9 @@ const openLoad = async (page: Page): Promise<void> => {
 }
 
 const backToMenu = async (page: Page): Promise<void> => {
-  await tap(page, 'menuBack')
+  await goBack(page, 'loadScreen')
   await expect(page.locator('#oneplayer')).toBeVisible()
-  await tap(page, 'menuBack')
+  await goBack(page, 'onePlayer')
   await expect(page.locator('#menu')).toBeVisible()
 }
 

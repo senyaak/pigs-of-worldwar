@@ -26,9 +26,9 @@ import type { Action } from './controller'
 /**
  * Every view the app can be showing, and how to leave it. Most have a button;
  * a FRONTEND screen has none — it is drawn on a canvas in the game's own art
- * and is left the way a player leaves it, on the back key.
+ * and is left the way a player leaves it, on ESC.
  */
-const EXITS: [string, { click: string } | { fire: string } | { key: Action } | { pass: true }][] = [
+const EXITS: [string, { click: string } | { fire: string } | { key: Action } | { skip: Action } | { pass: true }][] = [
   // **The BATTLE's is `fire`, not `click`, because the toolbar is not on the
   // screen any more.** `02a36f3` took the frame off the battle — `#battle-toolbar`
   // is `display: none` — and the button behind it stayed, wired, as the remake's
@@ -55,15 +55,16 @@ const EXITS: [string, { click: string } | { fire: string } | { key: Action } | {
   // The LOAD SCREEN takes no key: it runs its crossing out and hands on to
   // whatever follows it (src/renderer/src/ui/loadingPig.ts).
   ['#loading-pig', { pass: true }],
-  ['#ask', { key: 'menuBack' }],
+  ['#ask', { key: 'menuEscape' }],
   // ESC on CHEAT LEVEL SELECT asks REALLY QUIT? (0x47ECE1), the row below.
-  ['#cheat', { key: 'menuBack' }],
+  ['#cheat', { key: 'menuEscape' }],
   // ESC on REALLY QUIT? is the MAIN MENU (0x47ED5F). REALLY QUIT APP? has no
   // row: every key out of it but NO quits the app, so a spec leaves it itself.
-  ['#reallyquit', { key: 'menuBack' }],
-  // BACK on the pig map skips the whole chain to the briefing; a key on the
-  // loaded briefing starts the battle, which the '#battle' row then leaves.
-  ['#pigmap', { key: 'menuBack' }],
+  ['#reallyquit', { key: 'menuEscape' }],
+  // A key on the pig map skips one phase of the three, so it is pressed until
+  // the briefing is up; a key on the loaded briefing starts the battle, which
+  // the '#battle' row then leaves.
+  ['#pigmap', { skip: 'menuSelect' }],
   ['#briefing', { key: 'menuSelect' }],
   ['#paper', { key: 'menuSelect' }],
   // A FILM is left on a bound control (ui/film.ts); a list shows its next.
@@ -71,16 +72,16 @@ const EXITS: [string, { click: string } | { fire: string } | { key: Action } | {
   // The TITLE screen too (ui/titleScreen.ts); it is up only on a launch that
   // plays the cold start.
   ['#title', { key: 'boundControl' }],
-  ['#load', { key: 'menuBack' }],
-  // ESC on SAVE ARMY asks REALLY QUIT? too (0x47ECE1).
-  ['#save', { key: 'menuBack' }],
-  ['#oneplayer', { key: 'menuBack' }],
-  ['#team', { key: 'menuBack' }],
-  ['#name', { key: 'menuBack' }],
-  ['#player', { key: 'menuBack' }],
-  ['#multiplayer', { key: 'menuBack' }],
+  ['#load', { key: 'menuEscape' }],
+  // ESC on SAVE ARMY asks REALLY QUIT? too (0x47ECEA).
+  ['#save', { key: 'menuEscape' }],
+  ['#oneplayer', { key: 'menuEscape' }],
+  ['#team', { key: 'menuEscape' }],
+  ['#name', { key: 'menuEscape' }],
+  ['#player', { key: 'menuEscape' }],
+  ['#multiplayer', { key: 'menuEscape' }],
   // ESC in the level list is back to the items, and on those the MAIN MENU.
-  ['#levelselect', { key: 'menuBack' }]
+  ['#levelselect', { key: 'menuEscape' }]
 ]
 
 /**
@@ -96,6 +97,9 @@ export async function toMenu(page: Page): Promise<void> {
         if ('click' in exit) await page.locator(exit.click).click()
         else if ('fire' in exit) await page.locator(exit.fire).dispatchEvent('click')
         else if ('key' in exit) await tap(page, exit.key)
+        else if ('skip' in exit) {
+          for (let phase = 0; phase < 3 && (await page.locator(view).isVisible()); phase++) await tap(page, exit.skip)
+        }
         // Several screens LEAVE the way they arrived — springs and launchers,
         // half a second of travel — so wait the exit out before walking on.
         await expect(page.locator(view)).toBeHidden({ timeout: 'pass' in exit ? CROSSING_MS : undefined })

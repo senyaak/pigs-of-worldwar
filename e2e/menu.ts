@@ -30,6 +30,7 @@ export type Screen =
   | 'askTraining'
   | 'reallyQuit'
   | 'reallyQuitApp'
+  | 'sureQuit'
   | 'debrief'
   | 'teamScreen'
   | 'nameScreen'
@@ -157,16 +158,28 @@ export async function lightBar(
   // And leave the machine SETTLED: a screen that is still driving in — or
   // still turning its plates over — refuses to be CHOSEN, which is the one
   // thing the original does gate (its leave arm only runs from a standstill).
-  await expect
+  await standing(page, screen)
+}
+
+/** Wait until the screen stands still: SELECT and BACKSPACE are refused before
+ * (`[0x512E48]`). */
+const standing = (page: Page, screen: Screen): Promise<void> =>
+  expect
     .poll(
       () =>
         page.evaluate((which) => {
           const hooks = (window as unknown as PowScreens).pow?.[which]
           return hooks ? hooks.flipping() : false
         }, screen),
-      { message: 'the bar is still turning over' }
+      { message: `${screen} is still moving` }
     )
     .toBe(false)
+
+/** BACKSPACE, once the screen stands: the back routine, to where the player
+ * came from (lib/game/backLinks.ts). */
+export async function goBack(page: Page, screen: Screen): Promise<void> {
+  await standing(page, screen)
+  await tap(page, 'menuBack')
 }
 
 /** Light the bar with this label, then choose it. */
@@ -270,16 +283,7 @@ export async function openSaveArmy(page: Page): Promise<void> {
   await squadStands(page)
   await choose(page, 'SAVE TEAM', 'playerScreen')
   await expect(page.locator('#save')).toBeVisible()
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => {
-          const hooks = (window as unknown as PowScreens).pow?.saveScreen
-          return hooks ? hooks.flipping() : true
-        }),
-      { message: 'SAVE ARMY is still rising' }
-    )
-    .toBe(false)
+  await standing(page, 'saveScreen')
 }
 
 /** The squad saved into slot `row` the way a player does it, and the squad
@@ -352,9 +356,9 @@ export async function startGame(page: Page): Promise<void> {
  * that box goes to record 1 (0x47ED5F) — as its YES does.
  */
 export async function leaveSquad(page: Page): Promise<void> {
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
   await expect(page.locator('#reallyquit')).toBeVisible()
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
   await expect(page.locator('#menu')).toBeVisible()
 }
 

@@ -112,10 +112,9 @@ test('57: one press whistles, the pig is gone aboard, and it is let fall over th
   expect(
     await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), SPECIAL_OPS)
   ).toBe(true)
-  // Empty the hand, then take 57 out of the menu the way a player does: the
+  // Empty the hand with ACTION, then take 57 out of the menu the way a player does: the
   // taking is what raises the targeting view (0x493C29).
-  await tap(page, 'skills')
-  await tap(page, 'skills')
+  await tap(page, 'action')
   await expect.poll(() => holding(page), { message: 'the hand emptied' }).toBeNull()
   expect(await chooseSkill(page, SPECIAL_OPS), '57 is not in the menu').toBe(true)
   await expect.poll(() => view(page), { timeout: 5000, message: 'the targeting view' }).toBe('target')

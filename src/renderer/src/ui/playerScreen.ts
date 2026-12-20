@@ -464,7 +464,10 @@ export function initPlayerScreen(handlers: {
   onSaveTeam: () => void
   /** The MISSION SELECT row — the replay list opens. */
   onSelectMission: () => void
+  /** BACKSPACE with no swap armed, the back routine. */
   onBack: () => void
+  /** ESC — the caller opens REALLY QUIT? (0x47ECE1 → 0x47ED73). */
+  onEscape: () => void
   /** PROMOTE on the pig menu — the composition root holds the save and
    * answers what happened; the menu picks the sound and whether to stay. */
   promote: (slot: number) => PromoteResult
@@ -781,13 +784,18 @@ export function initPlayerScreen(handlers: {
     else if (action === 'menuRight') sideways(1)
     else if (action === 'menuSelect') choose()
     else if (action === 'menuBack') {
-      // BACK with a swap armed only disarms (0x42D7ED) — no leaving, no sound.
+      // Refused until the screen stands (`[0x512E48]`), and with a swap armed
+      // it only disarms (0x42D7ED) — no leaving, no sound.
+      if (driveOn.phase() !== 'here') return
       if (armed >= 0) {
         armed = -1
         return
       }
       steamPair()
       navigate(handlers.onBack)
+    } else if (action === 'menuEscape') {
+      steamPair()
+      navigate(handlers.onEscape)
     }
   })
   controller.bindKeyboard(() => visible, MENU_BINDINGS)

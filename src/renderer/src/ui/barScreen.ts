@@ -417,8 +417,12 @@ export function initBarScreen(config: {
    * crosses kind 1, and the sparkles glint at the kind's own points
    * (ui/particles/list.ts). */
   kind: FrontendKind
-  /** The back key, where the screen has somewhere to go back to. */
-  onBack?: () => void
+  /** BACKSPACE, the back routine (lib/game/backLinks.ts): where it goes from
+   * here, or null where it does nothing — the main menu with no record behind
+   * it, which then stays as it stands. */
+  back: () => (() => void) | null
+  /** ESC. */
+  onEscape: () => void
   /** F1, the remake's own asset browsers. */
   onAssets?: () => void
   /** A record linked over this one (`MachineOverlay`). */
@@ -536,10 +540,12 @@ export function initBarScreen(config: {
     else if (action === 'menuDown') step(1)
     else if (action === 'menuSelect') choose()
     else if (action === 'menuBack') {
-      // ESC navigates through the leave like any choice (0x42DE40), which
-      // only a screen that drives has to show.
-      if (config.onBack) leaveFor(config.onBack)
-    } else if (action === 'assets') {
+      // BACKSPACE and ESC leave like any choice (0x42DE40), which only a
+      // screen that drives has to show.
+      const go = config.back()
+      if (go) leaveFor(go)
+    } else if (action === 'menuEscape') leaveFor(config.onEscape)
+    else if (action === 'assets') {
       if (config.onAssets) navigate(config.onAssets)
     }
   })

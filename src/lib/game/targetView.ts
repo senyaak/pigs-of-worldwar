@@ -39,8 +39,9 @@ import type { GroundAt, Spot } from './pressCamera'
  * in at 0x44E14B): 0x401921FB60000000, 2π rounded to a float and widened —
  * a hair OVER 2π. */
 export const TWO_PI_EXE = 6.2831854820251465
-/** 4096 / 2π, 0x4BC720: radians to 4096ths in 0x44E8A0. */
-const TO_UNITS = 651.8986469044033
+/** The double at 0x4BC720, radians to 4096ths in 0x44E8A0: 0x40845F306446F9B4,
+ * 4096 over the same rounded 2π, so a half turn comes out 0x7FF, not 0x800. */
+const TO_UNITS = 651.8986287636712
 
 /** The exe's tables at `[0x51C4F8]`: cos at +0, sin at +0x8000. */
 export const COS = Array.from({ length: 4096 }, (_, i) => Math.cos((i * TWO_PI_EXE) / 4096))
@@ -130,7 +131,7 @@ export const bearingPitch = (from: Spot, to: Spot): { yaw: number; pitch: number
 }
 
 /** 0x44E850: the distance, truncated. */
-const distance = (a: Spot, b: Spot): number => ftol(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z))
+export const distance = (a: Spot, b: Spot): number => ftol(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z))
 
 /** 0x44E620: `d` along an angle, each axis truncated — off the exe's own
  * tables. Also what moves an airship (lib/game/airship.ts). */
@@ -141,7 +142,7 @@ export const along = (d: number, angle: number): { x: number; z: number } => ({
 
 /** 0x44E660: turn `p` about `about` by `angle` in one plane — 1 the ground's
  * x–z, 2 the vertical x–y. */
-const rotate = (p: Spot, about: Spot, angle: number, plane: 1 | 2): Spot => {
+export const rotate = (p: Spot, about: Spot, angle: number, plane: 1 | 2): Spot => {
   const a = turn(angle)
   let x = p.x - about.x
   let y = p.y - about.y
@@ -156,13 +157,14 @@ const rotate = (p: Spot, about: Spot, angle: number, plane: 1 | 2): Spot => {
 export const swing = (p: Spot, about: Spot, yaw: number, amount: number): Spot =>
   rotate(rotate(rotate(p, about, -yaw, 1), about, amount, 2), about, yaw, 1)
 
-/** 0x4A0960 for mode 9: a third of the error against `TARGET_RANGE` along
- * the bearing to the pig, twice its share of the pitch in height. */
-const spring = (camera: Spot, subject: Spot): Spot => {
+/** 0x4A0960, the distance spring of every mode that has one: `share` of the
+ * error against `range` along the bearing to the subject, twice its share of
+ * the pitch in height. */
+export const spring = (camera: Spot, subject: Spot, range: number, share: number): Spot => {
   const { yaw, pitch } = bearingPitch(camera, subject)
-  const error = word(distance(camera, subject) - TARGET_RANGE)
+  const error = word(distance(camera, subject) - range)
   if (Math.abs(error) <= SPRING_SLACK) return camera
-  const step = ftol(error * SPRING_SHARE)
+  const step = ftol(error * share)
   return {
     x: word(camera.x + ftol(step * COS[yaw])),
     y: word(ftol(2 * step * SIN[pitch] + camera.y)),
@@ -267,7 +269,7 @@ export function stepTargetView(view: TargetView, subject: Spot): void {
     }
     return
   }
-  let c = spring(view.camera, s)
+  let c = spring(view.camera, s, TARGET_RANGE, SPRING_SHARE)
   const step = ftol((turn(view.pitch + 0x400) - TARGET_ELEVATION) * CLIMB_SHARE)
   if (step !== 0) c = swing(c, s, view.yaw, -step)
   if (Math.abs(step) < SETTLE_STEP) {

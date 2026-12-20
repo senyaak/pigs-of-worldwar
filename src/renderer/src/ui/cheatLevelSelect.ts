@@ -37,8 +37,10 @@ export function initCheatLevelSelect(handlers: {
   position: () => SaveGame['position']
   /** SELECT on an item — the caller moves the campaign and launches. */
   onPick: (position: SaveGame['position']) => void
-  /** ESC — the caller opens REALLY QUIT? (0x47ECE1 → 0x47ED73). */
+  /** BACKSPACE, the back routine. */
   onBack: () => void
+  /** ESC — the caller opens REALLY QUIT? (0x47ECE1 → 0x47ED73). */
+  onEscape: () => void
 }): CheatLevelSelect {
   return initKindTwo({
     canvas: byId<HTMLCanvasElement>('cheat-screen'),
@@ -58,6 +60,7 @@ export function initCheatLevelSelect(handlers: {
     // Every item launches: kind 2's select arm sends record 44 to record 22
     // whatever the row (0x42BC0C..0x42BC15).
     choose: (cursor) => () => handlers.onPick(cursor),
-    onBack: handlers.onBack
+    onBack: handlers.onBack,
+    onEscape: handlers.onEscape
   })
 }

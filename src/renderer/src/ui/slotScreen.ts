@@ -155,26 +155,33 @@ export interface SlotsView {
   layout: SlotLayout
 }
 
+interface Leaving {
+  /** BACKSPACE, the back routine. */
+  onBack: () => void
+  /** ESC: the main menu off LOAD GAME (0x47ED5F), REALLY QUIT? off SAVE ARMY
+   * (0x47ECEA). */
+  onEscape: () => void
+}
+
 /** LOAD GAME: the army of the slot chosen, which is one that holds one. */
-export const initLoadScreen = (handlers: { onLoaded: (army: SavedArmy) => void; onBack: () => void }): SlotsView =>
+export const initLoadScreen = (handlers: { onLoaded: (army: SavedArmy) => void } & Leaving): SlotsView =>
   initSlotScreen(SlotScreen.Load, {
+    ...handlers,
     onTaken: (_slot, army) => {
       if (army) handlers.onLoaded(army)
-    },
-    onBack: handlers.onBack
+    }
   })
 
 /** SAVE ARMY: the slot chosen, whatever it holds. */
-export const initSaveScreen = (handlers: { onSave: (slot: SaveName) => void; onBack: () => void }): SlotsView =>
-  initSlotScreen(SlotScreen.Save, { onTaken: handlers.onSave, onBack: handlers.onBack })
+export const initSaveScreen = (handlers: { onSave: (slot: SaveName) => void } & Leaving): SlotsView =>
+  initSlotScreen(SlotScreen.Save, { ...handlers, onTaken: handlers.onSave })
 
 function initSlotScreen(
   screen: SlotScreen,
   handlers: {
     /** A slot was taken, with the army in it, or null for an empty one. */
     onTaken: (slot: SaveName, army: SavedArmy | null) => void
-    onBack: () => void
-  }
+  } & Leaving
 ): SlotsView {
   const canvas = byId<HTMLCanvasElement>(SCREENS[screen].canvas)
   const layout = cloneLayout()
@@ -212,16 +219,16 @@ function initSlotScreen(
   const choose = (): void => {
     if (phase !== 'here') return
     const press = pressSlot(screen, filled(), selection)
-    if (press === SlotPress.Back) goBack()
+    if (press === SlotPress.Back) leaveBy(handlers.onBack)
     if (press !== SlotPress.Take) return
     const [slot, army] = [SLOTS[selection], entries[selection]?.save ?? null]
     leavingTo = () => handlers.onTaken(slot, army)
     phase = 'leaving'
   }
 
-  const goBack = (): void => {
+  const leaveBy = (go: () => void): void => {
     if (phase === 'leaving') return
-    leavingTo = handlers.onBack
+    leavingTo = go
     phase = 'leaving'
   }
 
@@ -230,7 +237,10 @@ function initSlotScreen(
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
     else if (action === 'menuSelect') choose()
-    else if (action === 'menuBack') goBack()
+    else if (action === 'menuBack') {
+      // Refused until the screen stands (`[0x512E48]`).
+      if (phase === 'here') leaveBy(handlers.onBack)
+    } else if (action === 'menuEscape') leaveBy(handlers.onEscape)
   })
   controller.bindKeyboard(() => visible, MENU_BINDINGS)
 

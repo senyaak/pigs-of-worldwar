@@ -62,7 +62,10 @@ export function initTeamScreen(handlers: {
   /** The army the player settled on, 0..5 — the nation index
    * `lib/game/teams.ts` counts by, which is also `team+0x28E`. */
   onPick: (nation: number) => void
+  /** BACKSPACE, the back routine. */
   onBack: () => void
+  /** ESC: the main menu (0x47ED5F). */
+  onEscape: () => void
 }): TeamScreen {
   let names: string[] = []
   /** The pig on the turntable, and the skins it can wear — a nation is
@@ -149,7 +152,8 @@ export function initTeamScreen(handlers: {
     underlay,
     onStep: (nation) => void dress(nation),
     choose: (nation) => () => handlers.onPick(nation),
-    onBack: handlers.onBack
+    onBack: handlers.onBack,
+    onEscape: handlers.onEscape
   })
   const layout: TeamLayout = Object.assign(screen.layout, pigLayout)
 

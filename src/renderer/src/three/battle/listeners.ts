@@ -90,22 +90,10 @@ export const listen = (scene: SceneListeners): void => {
       // A rider let go of its JETPACK: the puff where the pack was, and the
       // canopy has its back now (three/jetpackArt.ts).
       packLetGo: ({ at }) => jetpackArt.letGo(at),
-      // A DYING has begun: the camera comes to the pig's FACE for the length
-      // of the clip — play's word on the original ("камера на свинью С ЛИЦА,
-      // и она умирает"). The exe re-points its subject the same way (mode 15,
-      // the dying pig watched, 0x4977FC); the FRAMING is play's, on the rig the canopy
-      // already uses. The frame loop reads this id (see `watch`).
-      dying: ({ pig }) => {
-        subject.dyingWatch = pig
-        subject.dyingFor = 0
-        // A death outranks a fling, and a dying pig is usually both.
-        subject.flungWatch = null
-      },
       // A BLOW HAS THROWN A BODY: the camera goes with it (see `flungWatch`).
       // The newest throw wins — a blast that catches two pigs is watched on
       // the last one it reached, which is the one still moving.
       flung: ({ pig, at }) => {
-        if (pig === subject.dyingWatch) return
         subject.flungWatch = { pig, x: at.x, z: at.z, still: 0, age: 0 }
         subject.sawFling = true
       },
@@ -114,7 +102,6 @@ export const listen = (scene: SceneListeners): void => {
       // (lib/game/corpses.ts, `bootsAt`). The blast that goes with it arrives
       // as an ordinary `blasted`.
       remains: ({ pig, heading, boots }) => {
-        if (subject.dyingWatch === pig) subject.dyingWatch = null
         squad.bury(pig)
         if (boots !== null) remainsArt().leave(boots, heading)
       },
@@ -152,7 +139,6 @@ export const listen = (scene: SceneListeners): void => {
       crateSent: ({ id }) => airDropArt.open(id),
       crateLanded: ({ id }) => airDropArt.land(id),
       crateCut: ({ id }) => airDropArt.cut(id),
-      canopiesCut: () => airDropArt.cutAll(),
       cameraReset: () => chase.reset(),
       // 34's target placed: the camera goes back from the targeting view
       // SNAPPING, `Camera::SetMode([game+0x51C], 1)` (0x493987) — it is

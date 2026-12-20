@@ -40,10 +40,12 @@
 // `(pitch + 0x400) & 0xFFF` is 0x400 level and 0 straight down. Stepped one
 // exe frame per call. Pure: numbers in, numbers out.
 
+import { heldOffGround, probeElevation, wholeSpot } from './cameraProbe'
+import type { ProbeMemo } from './cameraProbe'
 import type { Pig } from './game'
 import type { GroundAt, Spot } from './pressCamera'
 import type { StickBytes } from './stick'
-import { COS, along, bearingPitch, ftol, swing, turn, word } from './targetView'
+import { along, bearingPitch, ftol, swing, turn, word } from './targetView'
 import type { Pad } from './targetView'
 
 /** The flat distance the follow keeps to the pig: the approach glides only
@@ -77,15 +79,6 @@ export const HAND_BACK = 150
 export const REPICK_AFTER = 300
 /** …and slow is under 50 a frame (0x4A034C). */
 export const SLOW = 50
-/** The ground clearance, `ground + 0x300` (0x4A18B6). */
-export const CLEARANCE = 0x300
-/** The ground is sampled only strictly inside ±15000 on x and z (0x4A187C,
- * 0x4A0127). */
-export const BOUND = 15000
-/** The probe's step is an eighth of its reach (`sar ebx, 3`, 0x4A00BF)… */
-export const PROBE_SHIFT = 3
-/** …and its reach is kept when it changes by under 50 (0x4A00AD). */
-export const PROBE_SLACK = 50
 /** An arrow turns or tilts 0x40 a frame (0x496482, 0x49648F, 0x4964A6,
  * 0x4964B3). */
 export const HAND_STEP = 0x40
@@ -131,7 +124,7 @@ export interface BlastPig {
 }
 
 /** Mode 2's camera. */
-export interface BlastView {
+export interface BlastView extends ProbeMemo {
   /** Where it stands, whole units. */
   camera: Spot
   /** Its yaw and pitch, 4096ths (`[cam+0x8C]`, `[cam+0x88]`). */
@@ -156,16 +149,9 @@ export interface BlastView {
   /** The two stack slots the turning latch reads, `[esp+0x18]` and
    * `[esp+0x1C]`: what the approach's last moving frame wrote (the defect). */
   leftover: { yaw: number; pitch: number }
-  /** The probe's reach as last kept, `[0x537F9C]`. */
-  memo: number
   /** The probe's reach: row 2's 7500 plus `[cam+0x7A]`. */
   reach: number
 }
-
-/** A point as the handler holds it: each axis truncated to a word. */
-const whole = (p: Spot): Spot => ({ x: word(ftol(p.x)), y: word(ftol(p.y)), z: word(ftol(p.z)) })
-
-const inside = (p: Spot): boolean => p.x < BOUND && p.x > -BOUND && p.z < BOUND && p.z > -BOUND
 
 /** A pig of the list by id; one missing is a state that should not happen —
  * every pig stays on the list, `gone` or not. */
@@ -216,42 +202,6 @@ const repick = (view: BlastView, pigs: readonly BlastPig[]): boolean => {
 }
 
 /**
- * The elevation probe 0x4A0030 for camera `p` on pig `q`: the steepest look
- * down onto the pig from ground that rises above every sample before it,
- * walked from the pig back toward the camera an eighth of the reach laid
- * flat by the camera's pitch at a time; the camera's own pitch when that
- * eighth is nothing, level (0) when no ground rises.
- */
-const probe = (view: BlastView, p: Spot, q: Spot, ground: GroundAt): number => {
-  const bearing = bearingPitch(p, q).yaw
-  let flat = word(ftol(view.reach * COS[turn(view.pitch)]))
-  if (Math.abs(flat - view.memo) < PROBE_SLACK) flat = word(view.memo)
-  else view.memo = flat
-  const step = flat >> PROBE_SHIFT
-  if (step === 0) return view.pitch
-  const off = along(step, bearing)
-  let best = 0
-  if (flat <= 0) return best
-  let highest = 0
-  let walked = 0
-  const w = { ...q }
-  do {
-    w.x = word(w.x - off.x)
-    w.z = word(w.z - off.z)
-    if (!inside(w)) break
-    const g = word(ftol(ground(w.x, w.z)))
-    w.y = g
-    if (g > highest) {
-      const down = bearingPitch(w, q).pitch
-      if (turn(down + 0x400) < turn(best + 0x400)) best = down
-      highest = g
-    }
-    walked += step
-  } while (word(walked) < flat)
-  return best
-}
-
-/**
  * One frame of the handler 0x4A1320, in its order (§ The handler):
  *
  * 1. the entry latch, which drops a subject that is not a pig;
@@ -262,7 +212,7 @@ const probe = (view: BlastView, p: Spot, q: Spot, ground: GroundAt): number => {
  * 6. the ground clearance, the probe's climb, and the write-back.
  */
 export function stepBlastView(view: BlastView, pigs: readonly BlastPig[], ground: GroundAt): void {
-  const p = whole(view.camera)
+  const p = wholeSpot(view.camera)
   let { yaw, pitch } = view
   /** The pig's position, once loaded (`[esp+0x13]`, 0x4A14FC, 0x4A1745). */
   let q: Spot | null = null
@@ -280,7 +230,7 @@ export function stepBlastView(view: BlastView, pigs: readonly BlastPig[], ground
   if (!view.held && view.followed !== null) {
     const pig = pigOf(pigs, view.followed)
     if (pig !== undefined) {
-      q = whole(pig.at)
+      q = wholeSpot(pig.at)
       const dx = p.x - q.x
       const dz = p.z - q.z
       const over = word(ftol(Math.sqrt(Math.abs(dx * dx + dz * dz))) - FOLLOW_FLAT)
@@ -320,7 +270,7 @@ export function stepBlastView(view: BlastView, pigs: readonly BlastPig[], ground
     }
     const pig = view.held ? undefined : pigOf(pigs, view.followed)
     if (pig !== undefined) {
-      if (q === null) q = whole(pig.at)
+      if (q === null) q = wholeSpot(pig.at)
       const to = bearingPitch(p, q)
       // The pitch a sixth of the gap, through the `+0x400` frame.
       pitch = turn(pitch - ftol((turn(to.pitch + 0x400) - turn(pitch + 0x400)) * TURN_BACK))
@@ -344,15 +294,12 @@ export function stepBlastView(view: BlastView, pigs: readonly BlastPig[], ground
   }
   // 7. The ground (0x4A1877..0x4A18BF): inside the bounds, never under
   // `ground + 0x300`.
-  if (inside(p)) {
-    const floor = word(ftol(ground(p.x, p.z))) + CLEARANCE
-    if (p.y < floor) p.y = word(floor)
-  }
+  p.y = heldOffGround(p, ground).y
   // 8. The probe (0x4A18C4..0x4A1940), on a turning frame with the pig
   // loaded: ground in the way climbs the camera a sixth of the gap round the
   // pig, never down.
   if (q !== null && view.turning) {
-    const wanted = turn(probe(view, p, q, ground) + 0x400)
+    const wanted = turn(probeElevation(view, view.reach, view.pitch, p, q, ground) + 0x400)
     const now = turn(pitch + 0x400)
     const climb = wanted < now ? ftol((now - wanted) * TURN_SHARE) : 0
     if (climb !== 0) {
@@ -382,7 +329,7 @@ export function openBlastView(
   reach: number
 ): BlastView {
   const view: BlastView = {
-    camera: whole(camera),
+    camera: wholeSpot(camera),
     yaw: turn(look.yaw),
     pitch: turn(look.pitch),
     subject,

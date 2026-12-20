@@ -154,8 +154,10 @@ test('the key that leaves the briefing does not cut the squad loose', async ({ a
   // found it: "сломался парашют - начал миссию с падения". One Space was
   // reaching two views. The briefing's `menuSelect` showed the battle inside
   // the same dispatch, and the battle then read the SAME event through its
-  // own map, where Space is `jump` — which during the drop-in cuts every
-  // canopy at once.
+  // own map, where SPACE is FIRE // SELECT — which during the drop-in cuts every
+  // canopy at once. A key still DOWN repeats into the battle too, and a
+  // repeat is no fresh press: the exe's cut tests the pad for one
+  // (0x490C20, `parachute/cut-inputs.md`).
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()
   await choose(page, 'NEW GAME', 'onePlayer')
@@ -178,8 +180,11 @@ test('the key that leaves the briefing does not cut the squad loose', async ({ a
   await expect(page.locator('#briefing')).toBeVisible()
   await expect.poll(() => briefingReady(page), { message: 'the level is still loading' }).toBe(true)
 
-  await page.keyboard.press('Space')
+  await page.keyboard.down('Space')
   await expect(page.locator('#battle')).toBeVisible()
+  await page.keyboard.down('Space')
+  await page.keyboard.down('Space')
+  await page.keyboard.up('Space')
 
   // …and the squad is still under silk. The drop is five seconds, so it is
   // running when the mission opens and every pig in it still has a canopy.
@@ -244,7 +249,7 @@ test("the newspaper's three pieces load at the sizes the read gives", async ({ a
   expect(app.errors()).toEqual([])
 })
 
-test('back on the map skips the whole chain to the briefing', async ({ app }) => {
+test('any key on the map skips the phase it lands in and no more', async ({ app }) => {
   const { page } = app
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()
@@ -264,8 +269,15 @@ test('back on the map skips the whole chain to the briefing', async ({ app }) =>
   await expect(page.locator('#pigmap')).toBeVisible()
   await expect.poll(() => mapPhase(page)).toBe('world')
 
-  // The remake's own shortcut: BACK drops the whole animation.
-  await tap(page, 'menuBack')
+  // exe: pigmap/films.md — each phase polls for itself and ends on any key at
+  // all (0x480870, the latch `[0x520840]`), so it takes three to the briefing,
+  // whichever they are: letters no menu and no battle knows among them. The
+  // keyboard is the subject here, so the keys are real ones.
+  await page.keyboard.press('KeyC')
+  await expect.poll(() => mapPhase(page)).toBe('zoom')
+  await page.keyboard.press('F9')
+  await expect.poll(() => mapPhase(page)).toBe('region')
+  await page.keyboard.press('Escape')
   await expect(page.locator('#briefing')).toBeVisible()
   await expect
     .poll(() => briefingReady(page), { message: 'the briefing is still loading the level' })

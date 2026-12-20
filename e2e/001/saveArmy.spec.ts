@@ -19,6 +19,7 @@ import { tap } from '../controller'
 import {
   TEST_TEAM,
   choose,
+  goBack,
   labels,
   leaveSquad,
   nudge,
@@ -165,13 +166,18 @@ test('a campaign left without SAVE TEAM is gone', async () => {
   })
 })
 
-test('ESC on SAVE ARMY asks REALLY QUIT?: NO is the squad, YES the main menu, and nothing is saved', async () => {
+test('BACKSPACE on SAVE ARMY is the squad; ESC asks REALLY QUIT?, NO the squad and YES the main menu; nothing is saved', async () => {
   test.setTimeout(60_000)
   await withSaves('saves-save-army-esc', {}, async ({ page }, dir) => {
     await raiseCampaign(page, TEST_TEAM)
+    // exe: 0x42D790: the back routine follows record 21's link, the squad.
+    await openSaveArmy(page)
+    await goBack(page, 'saveScreen')
+    await expect(page.locator('#player')).toBeVisible()
+
     await openSaveArmy(page)
     // exe: 0x47ECEA → 0x47ED73: ESC on record 21 opens record 24.
-    await tap(page, 'menuBack')
+    await tap(page, 'menuEscape')
     await expect(page.locator('#reallyquit')).toBeVisible()
     // exe: 0x42DB17..0x42DB40: the back routine leads the box opened from
     // record 21 to record 12, the squad.
@@ -179,7 +185,7 @@ test('ESC on SAVE ARMY asks REALLY QUIT?: NO is the squad, YES the main menu, an
     await expect(page.locator('#player')).toBeVisible()
 
     await openSaveArmy(page)
-    await tap(page, 'menuBack')
+    await tap(page, 'menuEscape')
     await expect(page.locator('#reallyquit')).toBeVisible()
     await choose(page, 'YES', 'reallyQuit')
     await expect(page.locator('#menu')).toBeVisible()
@@ -210,7 +216,7 @@ test('a loaded army brings its sound and its keys, and takes them along when it 
     await choose(page, 'CONTROLS', 'options')
     await expect(page.locator('#controls')).toBeVisible()
     await expect.poll(async () => (await values(page, 'controllerSetup'))[0]).toBe('Z')
-    await tap(page, 'menuBack')
+    await tap(page, 'menuEscape')
     await expect(page.locator('#menu')).toBeVisible()
 
     // exe: LOAD GAME writes the team and nothing of the engine
@@ -227,7 +233,7 @@ test('a loaded army brings its sound and its keys, and takes them along when it 
         )
       )
       .toBe(false)
-    await tap(page, 'menuBack')
+    await tap(page, 'menuEscape')
     await expect
       .poll(() =>
         page.evaluate(() =>
@@ -235,7 +241,7 @@ test('a loaded army brings its sound and its keys, and takes them along when it 
         )
       )
       .toBe(false)
-    await tap(page, 'menuBack')
+    await tap(page, 'menuEscape')
     await expect(page.locator('#menu')).toBeVisible()
 
     // exe: 0x4307B0 at 0x47E2B2: the next battle plays at ten times the bytes.

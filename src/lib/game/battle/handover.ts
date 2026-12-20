@@ -350,6 +350,8 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   // …and so is the one a blast took, after the suicide's cut short has gone
   // off above: the next turn's camera takes over (lib/game/blastCamera.ts).
   core.blastCamera.reset()
+  // …and off the last pig the turn's end looked at (lib/game/passCamera.ts).
+  state.visited = null
   // …and a jetpack belongs to the pig that took off on it.
   jetpack.reset()
   // …and a guided missile to the pig that fired it.
@@ -374,13 +376,14 @@ export const focus = (core: BattleCore, pig: Pig): void => {
 }
 
 /** One frame of whatever is coming down; whether anyone still is. The ONE
- * thing it answers is the jump key, which cuts the canopies away — so
- * `jumpRequested` is spent here rather than saved up for the first frame of
- * the turn. */
+ * thing it answers is FIRE, which cuts the canopies away (0x490BEC, 0x49112C;
+ * `parachute/cut-inputs.md`) — so `cutRequested` is spent here rather than
+ * saved up for the first frame of the turn. */
 const descend = (core: BattleCore, delta: number): boolean => {
   const { dropIn, attack, state } = core
-  if (!dropIn.update(delta, state.jumpRequested)) return false
-  state.jumpRequested = false
+  const cut = state.cutRequested
+  state.cutRequested = false
+  if (!dropIn.update(delta, cut)) return false
   attack.swallow()
   return true
 }
