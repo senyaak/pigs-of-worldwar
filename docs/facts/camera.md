@@ -89,10 +89,11 @@
   `lib/game/passCamera.ts`, `lib/game/cameraProbe.ts`,
   `lib/game/battle/hurtWatch.ts` (`visited`), `three/battle/passWatch.ts`;
   specs `unit/passCamera.spec.ts`, `unit/deathAtTurnEnd.spec.ts`,
-  `e2e/002/death-at-turn-end.spec.ts`. Not built: the look above the pig left
-  over when the clock runs out with a weapon in hand, easing to none over the
-  first steps (0x49F78C; senyaak/pigs-of-worldwar#782), and a player's camera
-  keys in the wait after a death (0x49535C).
+  `e2e/002/death-at-turn-end.spec.ts`. No key moves it: the camera's hand keys
+  in the wait after a death (0x49540A) have no arm for mode 3
+  (0x49572E..0x49574B, the byte map at 0x496514). Not built: the look above
+  the pig left over when the clock runs out with a weapon in hand, easing to
+  none over the first steps (0x49F78C; senyaak/pigs-of-worldwar#782).
 
 - `[exe]` **THE BARREL CAM, mode 0x11.** Holding the aim view with a
   pillbox's 45 HEAVY M-GUN or 46 FLAME THROWER takes the camera off the
