@@ -12,9 +12,8 @@
 //
 // The BEHAVIOUR is the one the disassembly already gave up. `TryMove`'s
 // dispatch (0x478e78) reads "hitting only the landscape is the successful
-// walk", so terrain never refuses a step and an OBJECT does — and the same
-// step-up envelope and sidestep the wall handling borrows are the object
-// path's own (movement/notes.md). An object is therefore not
+// walk", so terrain never refuses a step and an OBJECT does — the step-up
+// envelope and the sidestep are its own (movement/step.md). An object is not
 // a full stop either: its top is ground when it is within the envelope, and
 // a wall only above that.
 
