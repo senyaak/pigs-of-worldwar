@@ -304,17 +304,21 @@
         min-height: 0;
         overflow: hidden;
       }
+      /* The battle's picture is as big as the launcher's Display Mode, the 3D
+         view and the dashboard alike (three/scene.ts, ui/hud.ts), and is scaled
+         to the window the way the front end's is. */
       #battle-canvas canvas {
         display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        image-rendering: pixelated;
       }
       /* The dashboard rides over the 3D view, and never eats a click. */
       #battle-hud {
         position: absolute;
         inset: 0;
-        width: 100%;
-        height: 100%;
         pointer-events: none;
-        image-rendering: pixelated;
       }
       #team-pig {
         position: absolute;

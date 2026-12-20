@@ -4,6 +4,8 @@
 //
 // Its parts live in `battle/`, sharing one core (`battle/core.ts`).
 
+import type { DetailInForce } from '../../../lib/game/detailLevel'
+import type { LaunchSettings } from '../../../lib/game/launchSettings'
 import type { OwnSquad } from '../../../lib/game/muster'
 import type { Random } from '../../../lib/game/random'
 import { createSpeech } from '../audio/speech'
@@ -52,6 +54,9 @@ export interface BattleView {
    * `roll` is the launch's, which the enemy's names are rolled from
    * (lib/game/lardRoll.ts); the campaign hands its own in so that RETRY meets
    * the same pigs. Left out, every opening rolls afresh.
+   *
+   * `trees` is what the map's trees are picked by at High Detail
+   * (lib/game/treeSwap.ts). Left out, every load picks its own, RETRY's too.
    */
   open(
     name: string | undefined,
@@ -59,7 +64,8 @@ export interface BattleView {
     wearing?: readonly number[],
     own?: OwnSquad,
     players?: number,
-    roll?: Random
+    roll?: Random,
+    trees?: Random
   ): Promise<Opened>
   close(): void
   /** Whether the dashboard has finished arriving over the battle — what the
@@ -71,6 +77,9 @@ export interface BattleView {
 }
 
 /**
+ * `launch` is what the launcher was started on: the size the battle is drawn at
+ * and its Detail Level; `detail` the distances that level leaves in force.
+ *
  * `fallen` on the way out is the roster SLOTS of side 0's dead, in the order
  * they went down — what `fall` marks the save's squad with (lib/game/roster.ts).
  * Empty on an abort, on a skirmish, and on a mission nobody died in.
@@ -79,10 +88,14 @@ export interface BattleView {
  * pigs stands in its voice lines, by roster slot — what `voiced` puts on the
  * roster (lib/game/roster.ts).
  */
-export function initBattle(onLeave: UiCore['onLeave']): BattleView {
+export function initBattle(
+  { mode, detail: level }: LaunchSettings,
+  detail: DetailInForce,
+  onLeave: UiCore['onLeave']
+): BattleView {
   const canvasHost = byId<HTMLDivElement>('battle-canvas')
   const hudCanvas = byId<HTMLCanvasElement>('battle-hud')
-  const hud = createHud(hudCanvas)
+  const hud = createHud(hudCanvas, mode)
   // Nothing to do with the dashboard: this is the debug readout for
   // reporting a tile that looks wrong in play.
   const tileEl = byId<HTMLSpanElement>('battle-tile')
@@ -133,6 +146,9 @@ export function initBattle(onLeave: UiCore['onLeave']): BattleView {
     battleEl,
     input,
     onLeave,
+    mode,
+    level,
+    detail,
     state
   }
 
@@ -160,8 +176,8 @@ export function initBattle(onLeave: UiCore['onLeave']): BattleView {
     // MULTI-PLAYER screen made a MENU action change it, and then ONE PLAYER
     // opened CAMP's squad on LIBERATE's terrain. It cost a spec three phases
     // away — the pig walked into water it should never have been near.
-    open: (name, drop, wearing, own, players, roll) =>
-      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll),
+    open: (name, drop, wearing, own, players, roll, trees) =>
+      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees),
     arrived: () => hud.arrived(),
     lastScreen: () => state.lastScreen,
     close() {

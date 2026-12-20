@@ -1,4 +1,5 @@
 import type { FailureReport } from '../../lib/failures'
+import type { LaunchSettings } from '../../lib/game/launchSettings'
 
 export interface FileEntry {
   path: string
@@ -201,6 +202,8 @@ export type ReadSaveResult = { ok: true; text: string | null } | { ok: false; er
 export type WriteSaveResult = { ok: true } | { ok: false; error: string }
 
 export interface Api {
+  /** What the start-up launcher was started on (src/main/launcher.ts). */
+  readonly launch: LaunchSettings
   getGameDir(): Promise<string | null>
   /** Whether this launch plays the cold start (src/main/ipc.ts). */
   coldStart(): Promise<boolean>

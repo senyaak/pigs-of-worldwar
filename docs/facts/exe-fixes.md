@@ -108,6 +108,22 @@ and a mistake in it stops it. The remake handles every defect the same way
   `[exe-fix]` The three tests compare with −1, so the best pig of any side
   can win them.
 
+- **Four maps' trees are not there to be seen at High Detail.** High swaps
+  each placed tree for an "H" version of itself without asking whether the map's
+  archive has that model (0x4A7240; a name it has none of answers −1 from
+  0x4A6D00), and the piece is then built with no model: nothing is drawn, and its
+  box stands (0x45E3DC → 0x45E44E, 0x45E1BD). So it goes for every one of SNAKE's
+  164 TREEP, DEMO2's 27, DEMO's 22 TREEPA and EASY's one TREEG, SNAKE being a
+  campaign map (`frontend/detail-level.md` § On the shipped maps,
+  `detail-level-trees.py`). At Medium and Low all of them are drawn.
+
+  The core builds it as the exe has it: `swapTrees` in `lib/game/treeSwap.ts`,
+  pinned by `unit/treeSwap.spec.ts` and `e2e/002/detail-level.spec.ts`.
+
+  The patch is built, switched off: `treeModels` in `lib/game/patches.ts`.
+  `[exe-fix]` A tree whose "H" version the archive has no model for stays the
+  plain one the map placed, where it placed it.
+
 ## Defects built as the exe has them
 
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes

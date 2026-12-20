@@ -11,6 +11,7 @@
 // The parts it wires live in `battle/`, sharing one core (`battle/core.ts`).
 
 import type { Battle } from '../../../lib/game/battle'
+import type { DetailDistances } from '../../../lib/game/detailLevel'
 import { createEngine, STEP_SECONDS } from '../../../lib/game/engine'
 import type { BattleBus } from '../../../lib/game/events'
 import type { Game, Pig } from '../../../lib/game/game'
@@ -33,6 +34,7 @@ import type {
 import type { FloatingNumber, MarkLetters, PigPlate, PlatesFade } from '../contracts/overlay'
 import type { SceneSound } from '../contracts/sound'
 import { createAirDropArt } from './airDrop'
+import { chooseBodies } from './battle/bodies'
 import { createBrainLink, remoteBrainFor } from './battle/brainLink'
 import type { SceneCore } from './battle/core'
 import { exposeDebug } from './battle/debugSurface'
@@ -201,6 +203,8 @@ export interface BattleSceneParts {
    * a pig's starting height comes off the same ground (lib/game/muster.ts). */
   query: TerrainQuery
   game: Game
+  /** Where this battle steps a pig's body down (lib/game/detailLevel.ts). */
+  detail: DetailDistances
   /** Called whenever the game state changed this frame (HUD refresh). */
   onGameChanged: () => void
   /** Which map this is — the training ground hands out its crates on its own
@@ -242,6 +246,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     assets,
     query,
     game,
+    detail,
     onGameChanged,
     map,
     drop,
@@ -457,6 +462,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     assets,
     query,
     game,
+    detail,
     map,
     onGameChanged,
     sounds,
@@ -518,6 +524,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     if (!running()) {
       if (paused()) {
         survey(core, delta)
+        chooseBodies(core)
         // A paused battle is drawn every picture still, plates and all.
         stepPlates(core, delta)
       }
@@ -639,6 +646,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // …and the shadow under everything that casts one, where it now stands
     // (three/battle/shadows.ts).
     castShadows(core)
+    // …and the body each pig is seen in from where the camera now stands
+    // (three/battle/bodies.ts).
+    chooseBodies(core)
   }
   host.onFrame.add(onFrame)
 

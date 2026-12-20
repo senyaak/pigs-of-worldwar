@@ -508,6 +508,9 @@ export interface DebugHooks {
       heading: number
     }[]
   }[]
+  /** Which of its class's three models each pig was last drawn in, by name, and
+   * how far in front of the camera it stood (three/battle/bodies.ts). */
+  bodies(): { id: Pig['id']; model: string; depth: number }[]
   /** What the map's .POG put on the ground: how many records were drawn out
    * of how many, and where each one landed (game space, Y-down). */
   props(): {
@@ -661,6 +664,8 @@ declare global {
         phase(): string
         skin(): number
         drawn(): CrossingDraw | null
+        /** The model the grunt was last drawn in (lib/game/detailLevel.ts). */
+        model(): string | null
         paint(skin: number, draw: CrossingDraw, pig: boolean): Promise<void>
         close(): void
       }

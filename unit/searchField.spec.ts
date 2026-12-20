@@ -18,6 +18,7 @@ import { test, expect } from '@playwright/test'
 
 import { objectFromFields } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 import type { AiFacts, AiOracles } from '../src/lib/game/ai'
 import { oraclesFor, pathObjectFor } from '../src/lib/game/aiGround'
 import type { AiGround } from '../src/lib/game/aiGround'
@@ -66,7 +67,7 @@ const facts = (field: PathField, rank = 0, seen: { foes?: Seen[]; friends?: Seen
   wits: 0,
   mapId: 0,
   // The walk's patch on (lib/game/walkPatch.ts): the search runs.
-  patches: { walk: true, pauseBar: false, awardSide: false },
+  patches: { ...SHIPPED_PATCHES, walk: true },
   previous: null,
   mayAct: true,
   acting: {

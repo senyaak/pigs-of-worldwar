@@ -2,6 +2,7 @@
 // of its parts in this folder. `three/battle.ts` builds it, in the order the
 // pieces need each other.
 
+import type { DetailDistances } from '../../../../lib/game/detailLevel'
 import type { Engine } from '../../../../lib/game/engine'
 import type { Game } from '../../../../lib/game/game'
 import type { Obstacle } from '../../../../lib/game/obstacles'
@@ -48,6 +49,8 @@ export interface SceneCore {
   assets: BattleAssets
   query: TerrainQuery
   game: Game
+  /** Where a pig's body is stepped down (three/battle/bodies.ts). */
+  detail: DetailDistances
   /** Which map this is, by name. */
   map: string
   onGameChanged: () => void
