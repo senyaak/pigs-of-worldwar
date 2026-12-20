@@ -110,6 +110,9 @@ export interface Rig {
   /** The computer's door request, 60 or 61 (lib/game/battle/doors.ts,
    * `askDoor`). */
   door(skill: DoorSkill): void
+  /** `Pig::MakeForShore` on the acting pig, the computer's arm's own call
+   * (0x446300; lib/game/walkHome.ts, `makeForShore`). */
+  shore(): void
   /** Whether the acting pig's door scan names this mount — the door the HUD
    * offers a player standing there (lib/game/indoors.ts, `doorScan`). */
   doorNamed(watch: DoorWatch): boolean
@@ -297,6 +300,10 @@ export function createActuator(rig: Rig): Actuator {
         return
       case 'door':
         rig.door(order.skill)
+        finish('done')
+        return
+      case 'shore':
+        rig.shore()
         finish('done')
         return
       case 'walkPath': {

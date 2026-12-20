@@ -18,6 +18,12 @@
 // - the wait: every frame of the counter and of the walk raises `[0x537FC0]`, the
 //   first test of the wait a turn ends through (0x495288, `waiting` below).
 //
+// The same search and the same state 2 have a third caller in the battle, the
+// computer's: the arm of a mine or a charge calls `Pig::MakeForShore` on its own
+// pig from the AI's step (0x446300, `ai/executor-arms.md` § The arms, 0x446010),
+// mid-turn, in whatever mode, inside the box or out (`makeForShore` below). The
+// fire's swimming arm is the fourth (0x448ACC, `ai/fire.md`), not built yet.
+//
 // What the mechanism under it is, is ours: a walking pig has a locomotion state
 // of its own and takes the same step the driven pig does (lib/game/locomotion.ts,
 // `goingHome`), which is what the exe's `Pig::Walk` amounts to.
@@ -239,6 +245,15 @@ export interface WalkHome {
   /** The legs a pig on its way home walks on, or null while it stands: what
    * the exertion counter reads its step off (lib/game/exertion.ts). */
   legs(pig: Pig): LocomotionState | null
+  /**
+   * **`Pig::MakeForShore` from the computer's arm** (0x4462FD..0x446305): the
+   * search run for this pig now, whatever the mode and wherever it stands, and
+   * state 2 to the tile it found, which the next step walks like any other
+   * (0x4732C4..0x473302); no tile at all, the drowning's arm (0x4730D5..0x47320F,
+   * lib/game/noShore.ts). The arm calls it on the acting pig in its own turn
+   * (`ai/executor-arms.md` § The arms, 0x446010; lib/game/chargeArm.ts).
+   */
+  makeForShore(pig: Pig): void
   /**
    * How many pigs the turn's end is waiting to see home — `[0x537FC0]`.
    *
@@ -585,6 +600,11 @@ export function createWalkHome(world: {
     legs(pig) {
       const record = out.get(pig.id)
       return record === undefined || record.walk === null ? null : record.walk.loco
+    },
+    makeForShore(pig) {
+      const record: Out = out.get(pig.id) ?? { seconds: 0, walk: null }
+      out.set(pig.id, record)
+      setOff(pig, record)
     },
     waiting: () => waited
   }
