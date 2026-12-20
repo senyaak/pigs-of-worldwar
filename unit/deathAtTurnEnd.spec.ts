@@ -240,6 +240,14 @@ test('#849 a pig left badly hurt is the camera’s, alive', { tag: '@nodata' }, 
   until(on, 'the visit', () => on.engine.snapshot().visited !== null)
   // exe: turns/sarge-multiplayer.md, 0x49771E..0x497725; 0x49780B..0x497821.
   expect(on.engine.snapshot().visited).toMatchObject({ pig: charlie.id, fallen: false, inside: false })
+  // Nobody died, so the sergeant says nothing (0x4983CD) and the next turn is
+  // what takes the camera off it.
+  const [able] = on.ours
+  until(on, 'the next turn', () => {
+    expect(on.engine.battle.view().sergeant).toBe(false)
+    return on.game.currentPig !== able
+  })
+  expect(on.engine.snapshot().visited).toBeNull()
 })
 
 test('R1 the battle is decided only once its last pig has died in the pass', { tag: '@nodata' }, () => {
