@@ -683,7 +683,7 @@ export function initPlayerScreen(handlers: {
       const step_ = stepOf(pig.rank)
       drawPig(stage, slot, {
         name: pig.name,
-        identity: pig.identity,
+        face: pig.face,
         // **A GRUNT wears NO badge** (`[play]`): class 0 shares group 0 with
         // the heavy career, so the table alone would give it that career's
         // picture, and the original shows a pig with no class at all until it

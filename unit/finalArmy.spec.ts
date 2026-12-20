@@ -14,6 +14,7 @@
 // The same army off the shipped FINAL is e2e/002/final-army.spec.ts.
 
 import { test, expect } from '@playwright/test'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 
 import { terrain, terrainBlocks } from './fixture'
 import { NO_BODY } from '../src/lib/game/body'
@@ -285,7 +286,7 @@ test('the battle map colours each ACE by its own uniform', { tag: '@nodata' }, (
     handOver()
     land()
   }
-  const colours = pigBlips([game.players[1]], -1, 0, (pig) => game.waiting(pig)).map((blip) => blip.colour.join())
+  const colours = pigBlips([game.players[1]], -1, 0, (pig) => game.waiting(pig), SHIPPED_PATCHES).map((blip) => blip.colour.join())
   // exe: scanner/blips.md, 0x440C13 — `[pig+0x1E4]` picks the colour, so five
   // uniforms are five colours.
   expect(new Set(colours.slice(1)).size).toBe(5)

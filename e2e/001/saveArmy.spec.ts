@@ -42,7 +42,7 @@ const EMPTY = '---'
 const PIG_NAMES = ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY']
 
 const army = (name: string, settings = newArmySettings()): string =>
-  serialise(newGame(name, 0, newSquad(PIG_NAMES, [0, 1, 2, 3, 4, 5, 6, 7]), new Date().toISOString()), settings)
+  serialise(newGame(name, 0, newSquad(PIG_NAMES, [0, 1, 2, 3, 4, 5, 6, 7], 0), new Date().toISOString()), settings)
 
 /** An app over a saves folder holding `files` and nothing else; gone with it. */
 async function withSaves(

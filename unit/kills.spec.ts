@@ -175,7 +175,7 @@ test("a blast's kill names its attacker, and a mine's names nobody", { tag: '@no
 })
 
 test('a mission on the record: the fielded count it, and the kills land by slot', { tag: '@nodata' }, () => {
-  const squad = newSquad(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], [])
+  const squad = newSquad(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], [], 0)
   const after = credit(squad, 3, [2, 0, 1])
   // The three that fought: a mission each, their own kills each.
   expect(after.slice(0, 3).map((pig) => pig.missions)).toEqual([1, 1, 1])
@@ -196,11 +196,11 @@ test('R1: a pig that gets up after a mission carries no deaths count', { tag: '@
   // kills, damage, PROPOINTs, the ORDER OF DEATH `+0x2C`), and none is a
   // count of deaths: a death is `fell` and the slot emptying, nothing more
   // (§ What it draws, The five fielded slots, 0x48486F).
-  const squad = newSquad(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], [])
+  const squad = newSquad(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], [], 0)
   fall(squad, 0)
   fall(squad, 1)
   fall(squad, 2)
-  const { squad: after } = regroup(squad, 0)
+  const { squad: after } = regroup(squad, 0, 0)
   // exe: debrief/notes.md § What it draws, 0x4848A2 (the complement of
   // 0x4509F1) — with three down, a pig whose order is under fallen − 2 is
   // gone, so the first to fall stays down and the last two get up, in their
@@ -214,7 +214,7 @@ test('R1: a pig that gets up after a mission carries no deaths count', { tag: '@
 })
 
 test('R2: a save written with the old deaths count loads, the count dropped', { tag: '@nodata' }, () => {
-  const save = newGame('OLD', 0, newSquad(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], []), '2026-01-01')
+  const save = newGame('OLD', 0, newSquad(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], [], 0), '2026-01-01')
   // A file from before this change: every pig carries `deaths`, some above 0.
   const raw = JSON.parse(serialise(save, newArmySettings())) as { squad: Record<string, unknown>[] }
   raw.squad.forEach((pig, slot) => {

@@ -386,6 +386,39 @@
   promotion points to 99 every time the squad is entered (0x42B24D) and
   marks the team (0x42B34D..0x42B35B, a byte whose reader is unread); neither
   is built: senyaak/pigs-of-worldwar#892.
+- `[exe]` **A team named MARDY PIGS becomes TEAM LARD**
+  (`frontend/mardy-pigs.md`). The same compare matches the name against
+  fetext 749, MARDY PIGS, letter for letter, when the squad is entered and
+  when a name typed on record 13, 15 or the PLAYER screen is accepted
+  (0x42B1F0, 0x42CEAD, 0x42B190), and on a match remakes the team as nation 6
+  unless it is nation 6 already (0x42B2AF, 0x42B2C4 → `Team::Create(6)`
+  0x482660): named fetext 226, TEAM LARD; eight Grunts, each one of Team
+  Lard's twenty rows (fetext 227 + row, SIMON … SWEETY; face, identity and
+  language from the table 0x4D33A0), no identity twice among the eight, the
+  roll counting the old team's identities in the slots not yet rolled; back
+  at boot camp with no points, no career chosen and no drafts; the 26
+  enemies drawn again, which with nation 6 takes them from all six nations,
+  boot camp the French ((6 + 1) mod 6, 0x41A409) and FINAL Team Lard
+  (0x482976..0x482988, 0x4829B7). In battle the team wears skin 6 — the Lard
+  uniform and hat, the relaxed eyes angry — and each pig speaks with its
+  row's identity and its row's nation's tongue. On a MULTI-PLAYER side the
+  rename makes it TEAM LARD on the spot, all eight pigs Lard Grunts, the
+  nation the screen keeps for the side untouched, so CHANGE TEAM steps on
+  from the nation it had ([multi-player-setup.md](multi-player-setup.md)).
+  `mardyCampaign` and `mardySide` in `lib/game/mardyPigs.ts`, the rows in
+  `lib/game/lardRoll.ts`, wired in `main.ts`; specs `unit/mardyPigs.spec.ts`,
+  `e2e/001/mardy.spec.ts`. The scanner's brown blip is a defect
+  ([exe-fixes.md](exe-fixes.md)).
+- `[gap]` **Team Lard's uniform picture behind the squad's and the PLAYER
+  screen's portraits** (FEBMP 185, 0x41B200) is not drawn; the portraits lie
+  on the backdrop every team gets: senyaak/pigs-of-worldwar#1364.
+- `[gap]` **A Team Lard draft is not a Lard row**: `Recruit` runs the same
+  roller (0x482765), so a draft of nation 6 should take a Lard name, face and
+  language; the remake's draft is DRAFTn with the lowest free identity and
+  the team's nation.
+- `[gap]` **The air strike view's flag over each pig** (0x440B34..0x440C23,
+  coloured by skin from 0x4C2E78, Team Lard's blue (0, 39, 211)) is not
+  drawn for any team.
 - `[exe]` **CREDITS goes to CREDITS**, record 45, kind 16
   (`frontend/credits.md`). The bare backdrop: kind 16 has no draw arm and no
   title (0x41E71C, 0x428B73), and the pig display its update sets up draws
