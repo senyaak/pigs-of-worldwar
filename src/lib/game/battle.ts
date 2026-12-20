@@ -108,6 +108,7 @@ import type { FirstAid } from './firstAid'
 import type { Shockwave } from './shockwave'
 import type { TerrainQuery } from './terrain'
 import type { Target } from './targets'
+import type { WokenPieces } from './wokenPieces'
 import type { Tumbles, Velocity } from './tumble'
 import type { Spin } from './spin'
 import type { WalkHome } from './walkHome'
@@ -213,6 +214,8 @@ export interface BattleParts {
   targetsLeft: () => number
   /** Everything breakable still standing, with its health (lib/game/targets.ts). */
   targets: readonly Target[]
+  /** …and those knocked loose (lib/game/wokenPieces.ts). */
+  woken: WokenPieces
   /** Called whenever the state changed this frame (a HUD refresh). */
   onChanged: () => void
   /** The stream everything the battle does is announced on, and the one it

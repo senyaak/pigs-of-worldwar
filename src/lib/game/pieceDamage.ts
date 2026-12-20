@@ -43,8 +43,8 @@ export interface Piece {
   /** The map's fixed bit, `[obj+0x28]`. */
   fixed: boolean
   /** `[obj+0x89]`: 1 from the constructor (0x48D09B) until the heal-back
-   * clears it (0x48DBE7) — or the wake 0x4A9720, which nothing in this engine
-   * runs on a breakable yet (`objects/breakable-wake.md` § The wake). */
+   * clears it (0x48DBE7) — or the wake 0x4A9720 does (0x4A97EC,
+   * lib/game/wokenPieces.ts). */
   atRest: boolean
   /** The heal-back, or null for a model whose `[obj+0xB2]` is 0. */
   healBack: HealBack | null
