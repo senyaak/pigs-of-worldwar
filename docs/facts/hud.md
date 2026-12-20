@@ -134,8 +134,9 @@
   stacks against the dial and the clock is not read (`sights-art.md` § What is
   still open): the remake lays it over the briefing bar and under the dial,
   the clock and the map.
-- Not built: **the ground cut finer near the eye in the two sights modes**
-  (`afSetGroundSubDiv`, `library/sights-switches.md` § afSetGroundSubDiv). The
+- `[gap]` Not built: **the ground cut finer near the eye in the two sights modes**
+  (`afSetGroundSubDiv`, `library/sights-switches.md` § afSetGroundSubDiv;
+  the read is senyaak/pigs-disasm#952). The
   note leaves open whether the finer cut shows at all — its pieces' corners are
   averages of the corners already projected, so only how the texture and the
   colour spread inside a cell can differ (§ What is still open); the remake's

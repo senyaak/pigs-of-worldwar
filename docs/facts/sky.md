@@ -39,7 +39,7 @@
   whole ground mesh and every object in every view, so nothing changes for it
   there. Not read: whether rows and columns 0, 1 and 63 are drawn in mode 9,
   and what the usual pass leaves out that this one draws (`sky-fade.md` § What
-  is still open). The background the remake dims is its own flat clear
+  is still open; the read is senyaak/pigs-disasm#953). The background the remake dims is its own flat clear
   colour; the exe's is the fog colour (senyaak/pigs-of-worldwar#721).
 - `[gap]` **The mood's SNOW and RAIN are decoded and not built.** The same
   record that picks the dome loads `snow.mtd` for the ten cold maps and
