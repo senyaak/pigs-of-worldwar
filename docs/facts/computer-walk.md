@@ -24,6 +24,18 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   everyone but the commando, the engineers and the two top heroes forgets a
   lone mine tile and thickens a mine field (`ai/path-search.md` § Building
   it, 0x461F12..0x461F50, 0x46206A..0x46218D).
+- `[exe]` A pig on the grid's outermost row or column, or past it, gets its
+  grid like any other, and the turn goes on. Its own cell is open; past the
+  first or last row nothing of the grid is reached from it. The words lie row
+  after row, so past the first or last column the pig opens a cell of the row
+  beside, and the ground inside is reached from there. The grid's own cells
+  come out as the exe's fill leaves them: that fill runs on over the game's
+  other memory, which leads nowhere back, but a word past the last row takes
+  one of its 128 seeds (`ai/path-rim.md`, 0x462750, 0x462330).
+  `lib/game/searchGrid.ts`, `fill`; `unit/searchGridRim.spec.ts`, and OASIS in
+  `e2e/002/machine-soak.spec.ts` (#1335). What the exe's fill does to that
+  other memory is not read (§ What is still open there), and nothing of it is
+  built.
 - `[exe]` Every tree, bush, stump and other piece of scenery, every PROPOINT
   and drum, and every other pig, vehicle and building fences the grid with a
   ring of its corner radius plus 128: under about two tiles across that is
