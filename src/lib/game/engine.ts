@@ -989,13 +989,16 @@ export function createEngine(parts: EngineParts): Engine {
     bus.emit
   )
   const airStrike = createAirStrike({ clips: world.clips, airships }, bus.emit)
-  /** …and the airship nobody calls (lib/game/ambientAirships.ts). */
-  const ambient = createAmbientAirships({
-    ceiling: query.peak,
-    networkGame: parts.networkGame ?? false,
-    strikes: () => airships.all().length,
-    random
-  })
+  /** …and the airship nobody calls, droning (lib/game/ambientAirships.ts). */
+  const ambient = createAmbientAirships(
+    {
+      ceiling: query.peak,
+      networkGame: parts.networkGame ?? false,
+      strikes: () => airships.all().length,
+      random
+    },
+    bus.emit
+  )
 
   /** Whether this pig is off the ground: in a flight of either kind — not in
    * the get-up after one — or under a canopy. */
@@ -1588,6 +1591,7 @@ export function createEngine(parts: EngineParts): Engine {
         homing: homingShot(homing.state().missile),
         jetpack: jetpack.state(),
         airships: [...airships.all()],
+        ambient: ambient.view(),
         strike: strikeShot(strikeCamera.view()),
         blast: blastCamera.pose(),
         crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),

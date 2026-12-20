@@ -29,6 +29,7 @@ import type { Oriented, Vec } from './orientedBox'
 import { MetKind, contactPair, respondToStill } from './pigContact'
 import type { Met } from './pigContact'
 import type { Random } from './random'
+import { QUIET_MOVE, QUIET_STEPS } from './restRule'
 import type { HullShape } from './vehicles'
 
 /** The toss: 0x40 a frame at 0x200 of a 4096 turn up, 45 degrees (0x47751F). */
@@ -37,12 +38,6 @@ export const TOSS_PITCH = (0x200 / FIXED) * 2 * Math.PI
 
 /** A ground hull's own pair: friction 1.0, restitution 0.4 (0x499AF4). */
 export const HULL_MATERIAL: Bounciness = { friction: 1, restitution: 0.4 }
-
-/** The rest rule: a step that moves the body this much squared or less is a quiet
- * one (1600.0, 0x4BC2D8)… */
-const QUIET_MOVE = 1600
-/** …and more than this many running put it to sleep (0x4154C4..0x4154D0). */
-const QUIET_STEPS = 12
 
 /** The turn the airborne arm gives the hull, 4096ths a frame: `rand % 0x32 − 0x19`
  * (0x49A87D..0x49A895). */

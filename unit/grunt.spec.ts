@@ -124,6 +124,9 @@ const world = (over: {
   crates?: AiWorld['crates']
   wet?: AiWorld['wet']
   swimming?: boolean
+  /** The acting pig's clip is a swim's, 5, 6 or 0x4A (0x470160): never unless a
+   * test says so. */
+  swimClip?: boolean
   swims?: boolean
   wits?: number
   roll?: AiWorld['roll']
@@ -221,6 +224,7 @@ const world = (over: {
   field: [
     {
       ...listed({ id: 0, x: at.x, y: 0, z: at.z, health: 50 }, 0),
+      swimming: over.swimClip ?? false,
       rank: over.rank ?? 0,
       maxHealth: over.maxHealth ?? HALF_HEALTH,
       inside: over.inside === undefined || over.inside === null ? null : { mount: over.inside.mount, kind: over.inside.kind }
@@ -2440,6 +2444,46 @@ test('#439 R2: while it may not act it presses nothing', { tag: '@nodata' }, () 
   expect(brain.decide(world(there))).toEqual({ kind: 'fire' })
 })
 
+test('#1002 R1: WHEN its walk ends with it swimming THEN it makes for the shore, stands while it swims and faces the target out of it', { tag: '@nodata' }, () => {
+  // A pig whose class swims: the brain's own shore rung, which stands before
+  // every arm, takes a pig that drowns (lib/game/grunt.ts).
+  const wet = { ...LAYER, swims: true }
+  const brain = createGruntBrain()
+  expect(brain.decide(world(wet)).kind).toBe('walkPath')
+  const swimming = { ...wet, at: LAID_AT, swimming: true, swimClip: true }
+  // exe: ai/executor-arms.md § The arms, 0x4462E6..0x44630C — a swimming clip
+  // (0x470160) with `[ai+0x500]` down: `Pig::MakeForShore` on the pig, the
+  // latch up, 0.
+  expect(brain.decide(world(swimming))).toEqual({ kind: 'shore' })
+  expect(brain.explain?.()?.rung).toBe('lay-shore')
+  // exe: 0x4462F5 → 0x4463B9 — still swimming with the latch up: 0, no input.
+  expect(brain.decide(world(swimming))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('lay-stand')
+  // exe: 0x446317..0x446333 — out of the water with the latch up: 0x448860
+  // turns it to face the target, here 3000 up +z from x 1000.
+  const out = { ...wet, at: { x: 1000, z: LAID_AT.z } }
+  const face = brain.decide(world({ ...out, heading: 0 }))
+  expect(face.kind).toBe('turnTo')
+  expect(brain.explain?.()?.rung).toBe('lay-face')
+  // exe: 0x44632D..0x44633F — faced, the latch cleared and 0; then the skill
+  // asked for (0x446342..0x446361) and FIRE where it stands (0x446364..0x446392).
+  const facing = { ...out, heading: Math.atan2(-1000, 3000 - LAID_AT.z) }
+  expect(brain.decide(world(facing))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('lay-faced')
+  expect(brain.decide(world(facing))).toEqual({ kind: 'hold', skill: SKILL.TNT })
+  expect(brain.decide(world({ ...facing, holding: SKILL.TNT }))).toEqual({ kind: 'fire' })
+})
+
+test('#1002 R2: WHEN the walk patch is off THEN the walk is refused before any water, and no shore is made for', { tag: '@nodata' }, () => {
+  // exe: ai/aim-flight-awake.md § A charge: never, on the PC — the walk
+  // answers −2 and the plan is dropped (0x4463D5, 0x4416E4) before the arm
+  // ever reaches its swimming test (0x4462E6).
+  const brain = createGruntBrain()
+  const order = brain.decide(world({ ...LAYER, swims: true, swimming: true, swimClip: true, patches: SHIPPED_PATCHES }))
+  expect(order).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('lay-no-path')
+})
+
 test('#439 R3: WHEN it is within 3072 of the goal THEN it steps back', { tag: '@nodata' }, () => {
   // exe: ai/executor-arms.md § The arms, 0x446010 — bit 2 set with the press
   // (0x446392); under 0xC00 of the goal (0x446260) the step back with 1
@@ -3134,4 +3178,84 @@ test('#687 R5: a pig inside a building is offered the strike there, with no gett
   const brain = createGruntBrain()
   const order = brain.decide(world(caller(SKILL.CLUSTER_AIR_STRIKE, [foe({ x: 0, z: 6000 }), foe({ x: 500, z: 6000 })], { inside })))
   expect(order).toMatchObject({ kind: 'target', skill: SKILL.CLUSTER_AIR_STRIKE })
+})
+
+// **#1336: NOBODY TO TARGET.** Every enemy dead, hiding or off the field
+// (none in the world's foes), and on the map a building and a vehicle, which
+// every target is offered (lib/game/lister.ts). Both are full, so the price
+// of getting into either is nothing and the list on a friend is the heal
+// alone.
+
+/** What lies on the map in every #1336 scene: a full building and vehicle. */
+const NOBODY_MAP = {
+  foes: [],
+  mounts: [
+    bigGun({ aboard: 1 }),
+    bigGun({ id: 51, mount: 'vehicle', kind: 0, x: -3000, aboard: 1, magazine: [{ skill: 47, amount: 5 }] })
+  ],
+  cells: OPEN_CELLS
+}
+
+test('#1336 R1: with nobody to target and no friend to heal the turn is skipped', { tag: '@nodata' }, () => {
+  // exe: ai/rethink-no-target.md § A re-think that starts with 0 — the
+  // lister's picker finds nobody (0x441A62..0x441A70) and it lists nothing
+  // (0x441A83..0x441A97); the think on an empty list with no target asks for
+  // 65 SKIP TURN (0x4418C9 → 0x441914..0x441929).
+  for (const rank of [0, 12]) {
+    const brain = createGruntBrain()
+    expect(brain.decide(world({ ...NOBODY_MAP, rank, friends: [{ x: 0, y: 0, z: 1000, health: 80 }] })), `class ${rank}`).toEqual({
+      kind: 'hold',
+      skill: SKILL.SKIP_TURN
+    })
+  }
+})
+
+test('#1336 R1: a SURGEON whose hurt friend it cannot heal thinks again every step', { tag: '@nodata' }, () => {
+  // GUNS seed 1, turn 198: BASIL, a SURGEON with nothing to heal with, and
+  // a friend at 60% of its health or less. exe: ai/walk-choice.md § The
+  // picker, in order — the medic's stage takes that friend when no enemy is
+  // left (0x4497A0, 0x44984C..0x4498BF); the list on it comes out empty, so
+  // the think takes the enemy list's head, 0 when the list is empty
+  // (0x44190B; 0x44948E..0x449496), and answers nothing (`ai/plan-list.md`
+  // 4). The next step's think lists on 0, and its lister's picker takes the
+  // same friend again (0x441A62..0x441A70): nothing, every step, until the
+  // turn's clock runs out.
+  const scene = { ...NOBODY_MAP, rank: 13, carrying: [], friends: [{ x: 0, y: 0, z: 1000, health: 10 }], friendCeiling: 80 }
+  const brain = createGruntBrain()
+  for (let step = 0; step < 3; step++) {
+    expect(brain.decide(world(scene)), `step ${step}`).toEqual({ kind: 'watch' })
+    expect(brain.explain?.()?.rung).toBe('think-again')
+  }
+  // The friend healed past 60% (by anything): the picker finds nobody, and
+  // the think on no target asks for SKIP TURN (0x4418C9 → 0x441914).
+  expect(brain.decide(world({ ...scene, friends: [{ x: 0, y: 0, z: 1000, health: 80 }] }))).toEqual({
+    kind: 'hold',
+    skill: SKILL.SKIP_TURN
+  })
+})
+
+test('#1336 R2: a heal’s re-think with nobody left to target ends the turn', { tag: '@nodata' }, () => {
+  // exe: ai/rethink-no-target.md § The ways in — the heal by hand with no
+  // enemy on the field: 1536 off the friend the arm takes the enemy list's
+  // head, 0 (0x446C44), and re-thinks on it (0x446C54), which takes the
+  // reset's fresh arm (0x4444AA → 0x4444B8) and the lister's picker
+  // (0x441A70). The friend healed, the picker finds nobody: the exe reads
+  // through 0 there and faults (0x44477C, #822); the brain ends the turn.
+  const scene = { ...MEDIC_HANDS, ...NOBODY_MAP }
+  const brain = healedBy(NOBODY_MAP)
+  const healed = { ...scene, friends: [{ x: 0, y: 0, z: 1000, health: 80 }], holding: SKILL.HEALING_HANDS }
+  expect(brain.decide(world({ ...healed, at: { x: 0, z: 1000 - 0x600 } }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('heal-rethink')
+  // The turn is spent: the give-up's last step, 65 SKIP TURN asked for.
+  expect(brain.decide(world({ ...healed, holding: null, at: { x: 0, z: 1000 - 0x600 } }))).toEqual({
+    kind: 'hold',
+    skill: SKILL.SKIP_TURN
+  })
+  // A friend still at 60% or less is the fresh picker's answer, and the
+  // re-think with 0x2053 heals it (`ai/rethink-no-target.md` § What the
+  // player sees).
+  const again = healedBy(NOBODY_MAP)
+  again.decide(world({ ...scene, at: { x: 0, z: 1000 - 0x600 }, holding: SKILL.HEALING_HANDS }))
+  expect(again.explain?.()?.rung).toBe('heal-rethink')
+  expect(again.explain?.()?.candidates.map((one) => one.kind)).toContain(Kind.Heal)
 })

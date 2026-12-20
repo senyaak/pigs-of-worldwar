@@ -7,6 +7,7 @@ import type { Game, Pig } from '../../../lib/game/game'
 import type { Focus, SelectRow } from '../../../lib/game/levelSelect'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
+import type { AmbientView } from '../../../lib/game/ambientAirships'
 import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
 import type { Film } from '../../../lib/game/filmNames'
 import type { ColdPicture } from '../../../lib/game/coldStart'
@@ -320,6 +321,21 @@ export interface DebugHooks {
   airshipsDrawn(): { name: string; x: number; y: number; z: number; radius: number; along: { x: number; y: number; z: number } }[]
   /** Take them off the picture, or put them back. */
   paintAirships(live: boolean): void
+  /** The ambient airship as drawn (three/airshipArt.ts): the same reading,
+   * and its hull's +z, game space, which its roll tips. */
+  ambientDrawn(): {
+    name: string
+    x: number
+    y: number
+    z: number
+    radius: number
+    along: { x: number; y: number; z: number }
+    across: { x: number; y: number; z: number }
+  }[]
+  /** Take it off the picture, or put it back. */
+  paintAmbient(live: boolean): void
+  /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
+  ambient(): AmbientView | null
   /** Mines that have been trodden on and are counting down (lib/game/mines.ts). */
   mines(): { x: number; y: number; z: number; fuse: number }[]
   /** How many mine MODELS are on the scene, trodden and laid (three/mineArt.ts). */

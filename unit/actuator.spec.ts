@@ -40,6 +40,7 @@ function bench(
   const fires: { held: boolean; pressed: boolean }[] = []
   let holding: number | null | 'untouched' = 'untouched'
   const doors: number[] = []
+  let shores = 0
 
   const actuator = createActuator({
     at: () => ({ ...pig, y: 0 }),
@@ -74,6 +75,9 @@ function bench(
     door(skill) {
       doors.push(skill)
     },
+    shore() {
+      shores++
+    },
     doorNamed: () => (options.doorNamed ?? (() => false))(pig),
     view: NO_VIEW,
     cells: () => ({ flags: () => 0, height: () => 0 })
@@ -100,7 +104,7 @@ function bench(
     return ticks
   }
 
-  return { pig, last, fires, actuator, tick, run, holding: () => holding, doors }
+  return { pig, last, fires, actuator, tick, run, holding: () => holding, doors, shores: () => shores }
 }
 
 test('walkTo turns onto the bearing, walks, and arrives stilled', { tag: '@nodata' }, () => {
@@ -249,6 +253,16 @@ test('#438: a door order asks for the door and is done at once', { tag: '@nodata
   expect(run({ kind: 'door', skill: 61 })).toBe(1)
   expect(doors).toEqual([61])
   expect(fires).toEqual([])
+})
+
+test('#1002 R1: a shore order makes for the shore and is done at once, no key pressed', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x4462FD..0x44630C — the arm calls
+  // `Pig::MakeForShore` on its pig and answers 0: no input word that frame.
+  const { run, shores, fires, last } = bench()
+  expect(run({ kind: 'shore' })).toBe(1)
+  expect(shores()).toBe(1)
+  expect(fires).toEqual([])
+  expect(last).toEqual({ walk: 0, turn: 0, aim: 0 })
 })
 
 test('#438: a walk watching a door ends the exe frame the door scan names it', { tag: '@nodata' }, () => {
