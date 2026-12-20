@@ -13,6 +13,11 @@
   balanced, never the player's own, and position 25 forced to Lard — and the
   boot camp takes `(own + 1) % 6` instead (0x41A409). `lib/game/enemies.ts`,
   `army/skins.md`. `[exe]`
+- **A uniform is the pig's, not the side's.** A computer pig wears the nation
+  in its own roster slot, which is its side's on every map but FINAL, where
+  five nations' ACEs fight beside Team Lard's IZZY ([turns.md](turns.md)).
+  `Pig.nation`, lib/game/game.ts. `[exe]` `army/final-army.md` § 2,
+  0x4A60E1..0x4A60E8.
 - **Only the heavy-gunner family wears a nation HAT.** `ClassToModel`
   (0x4C2E50) gives model type 2 to classes 1, 2 and 3 alone, and the exe hangs
   a hat off bone 2 when the type is 2 and zeroes the slot otherwise (0x440D71);

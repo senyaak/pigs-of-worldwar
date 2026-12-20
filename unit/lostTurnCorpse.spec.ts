@@ -200,6 +200,7 @@ const fieldPig = (over: Partial<FieldPig> & { id: number }): FieldPig => ({
   y: 0,
   z: 0,
   side: 1,
+  nation: 1,
   rank: 0,
   health: 50,
   maxHealth: 50,

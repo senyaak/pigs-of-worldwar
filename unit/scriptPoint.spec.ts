@@ -15,6 +15,7 @@ const ME: FieldPig = {
   y: 0,
   z: 0,
   side: 0,
+  nation: 0,
   rank: 0,
   health: 50,
   maxHealth: 180,

@@ -12,6 +12,6 @@
   which an ACE's unlimited one never runs out of.
   `weapons/fire/hero-five.md` § 56, 0x47CCA0 (the burst 0x47CD06);
   the press `weapons/fire/press-camera.md`, 0x469501; the clip's end
-  `weapons/espionage.md`, 0x473638. Only the ACE carries it, an enemy on
-  FINAL ([reachable.md](reachable.md)). `lib/game/shockwave.ts`,
+  `weapons/espionage.md`, 0x473638. Only the ACE carries it, the five
+  enemy ACEs of FINAL ([reachable.md](reachable.md)). `lib/game/shockwave.ts`,
   `unit/shockwave.spec.ts`.
