@@ -1,7 +1,7 @@
 // EVERYTHING THE FRAME LOOKS LIKE, read back off the battle once it has run.
 
 import { unseen } from '../../../../lib/game/snapshot'
-import { isPlanted, lobOf } from '../../../../lib/game/grenade'
+import { lobOf } from '../../../../lib/game/grenade'
 import { weaponModelName } from '../../../../lib/game/weapons'
 import { SCOPE_MAGNIFY } from '../chase'
 import type { SceneCore } from './core'
@@ -33,14 +33,9 @@ export const show = (core: SceneCore, delta: number): void => {
   // The pigs coming down: each where its own descent has got to. Silently —
   // the opening's canopies open with no sound (lib/game/dropIn.ts).
   dropInArt.draw(arriving, (one) => drawnAt(core, `drop:${one.id}`, one))
-  // …and a planted charge burning, which is a noise for as long as the fuse
-  // lasts rather than a moment (audio/battleAudio.ts, `FUSE_TICK`).
-  sounds.fuseBurning(
-    // …still BURNING: a charge doused in the water has stopped counting and
-    // travels as −1 (lib/game/snapshot.ts).
-    state.now.lobs.filter((one) => isPlanted(one.skill) && one.fuse >= 0).map((one) => one.fuse),
-    delta
-  )
+  // …and the turn clock's tick over its last fifteen seconds
+  // (audio/clockTick.ts).
+  sounds.clockTick(state.now.clockTick)
   // …and a GAS canister streaming, poison or freeze: the hiss runs while one
   // is live and a doused one (fuse −1) has gone quiet (lib/game/gas.ts).
   sounds.gasHissing(

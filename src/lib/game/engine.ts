@@ -1480,6 +1480,7 @@ export function createEngine(parts: EngineParts): Engine {
         turn: game.turn,
         player: game.currentPlayer.name,
         timeLeft: game.timeLeft,
+        clockTick: view.clockTick === null ? null : { ...view.clockTick },
         starting: game.starting,
         over: game.over,
         acting: game.currentPig.id,

@@ -62,8 +62,8 @@ export interface Bank {
    * without one the sound is in the middle. */
   play(name: string, options?: { gain?: number; rate?: number; full?: boolean; pan?: number }): void
   /** Start one LOOPING, at this volume and rate, until it is stopped. Silent
-   * and harmless if it is not in the bank. */
-  loop(name: string, gain: number, rate: number): Loop
+   * and harmless if it is not in the bank. `pan` is `play`'s. */
+  loop(name: string, gain: number, rate: number, pan?: number): Loop
   /** Start one ONCE, at this volume, rate and pan, kept so it can be cut.
    * Silent and harmless if it is not in the bank. */
   placed(name: string, placement: Placement): OneShot
@@ -348,6 +348,20 @@ export async function loadBank(srlPath: string): Promise<Bank> {
     }
   }
 
+  /** Send a mono sound to `out`, each speaker on a gain of its own and the side
+   * the pan points away from turned down (audio/placing.ts). */
+  const throughPan = (ctx: AudioContext, from: AudioNode, pan: number, out: AudioNode): void => {
+    const { left, right } = panGains(pan)
+    const sides = ctx.createChannelMerger(2)
+    const toLeft = ctx.createGain()
+    toLeft.gain.value = left
+    const toRight = ctx.createGain()
+    toRight.gain.value = right
+    from.connect(toLeft).connect(sides, 0, 0)
+    from.connect(toRight).connect(sides, 0, 1)
+    sides.connect(out)
+  }
+
   const start = (name: string, gain: number, rate: number, full: boolean, pan: number | null): void => {
     const ctx = context()
     const buffer = buffers.get(name)
@@ -366,25 +380,18 @@ export async function loadBank(srlPath: string): Promise<Bank> {
     const out = (full ? masterOut() : sfxOut()) ?? ctx.destination
     source.connect(volume)
     if (pan === null) volume.connect(out)
-    else {
-      // Each speaker on a gain of its own, the side the pan points away from
-      // turned down (audio/placing.ts).
-      const { left, right } = panGains(pan)
-      const sides = ctx.createChannelMerger(2)
-      const toLeft = ctx.createGain()
-      toLeft.gain.value = left
-      const toRight = ctx.createGain()
-      toRight.gain.value = right
-      volume.connect(toLeft).connect(sides, 0, 0)
-      volume.connect(toRight).connect(sides, 0, 1)
-      sides.connect(out)
-    }
+    else throughPan(ctx, volume, pan, out)
     source.start()
   }
 
   /** A looping source on its own gain, kept so the loop can be retuned and
    * stopped; null until its buffer has arrived. */
-  const startLoop = (name: string, gain: number, rate: number): { source: AudioBufferSourceNode; volume: GainNode } | null => {
+  const startLoop = (
+    name: string,
+    gain: number,
+    rate: number,
+    pan: number | null
+  ): { source: AudioBufferSourceNode; volume: GainNode } | null => {
     const ctx = context()
     const buffer = buffers.get(name)
     if (!ctx || !buffer || disposed) return null
@@ -395,14 +402,16 @@ export async function loadBank(srlPath: string): Promise<Bank> {
     source.playbackRate.value = rate
     const volume = ctx.createGain()
     volume.gain.value = gain
-    source.connect(volume).connect(sfxOut() ?? ctx.destination)
+    const out = sfxOut() ?? ctx.destination
+    source.connect(volume)
+    if (pan === null) volume.connect(out)
+    else throughPan(ctx, volume, pan, out)
     source.start()
     return { source, volume }
   }
 
   /** A one-shot on its own gain and the two channels' gains, kept so it can
-   * be cut; null until its buffer has arrived. The source is mono, so the
-   * pan is the two copies' levels into a stereo merger (audio/placing.ts). */
+   * be cut; null until its buffer has arrived. */
   const startPlaced = (name: string, placement: Placement, ended: () => void): AudioBufferSourceNode | null => {
     const ctx = context()
     const buffer = buffers.get(name)
@@ -413,16 +422,8 @@ export async function loadBank(srlPath: string): Promise<Bank> {
     source.playbackRate.value = placement.rate
     const volume = ctx.createGain()
     volume.gain.value = placement.gain
-    const { left, right } = panGains(placement.pan)
-    const leftGain = ctx.createGain()
-    leftGain.gain.value = left
-    const rightGain = ctx.createGain()
-    rightGain.gain.value = right
-    const merger = ctx.createChannelMerger(2)
     source.connect(volume)
-    volume.connect(leftGain).connect(merger, 0, 0)
-    volume.connect(rightGain).connect(merger, 0, 1)
-    merger.connect(sfxOut() ?? ctx.destination)
+    throughPan(ctx, volume, placement.pan, sfxOut() ?? ctx.destination)
     source.onended = ended
     source.start()
     return source
@@ -454,15 +455,15 @@ export async function loadBank(srlPath: string): Promise<Bank> {
         done: () => over
       }
     },
-    loop(name, gain, rate) {
+    loop(name, gain, rate, pan) {
       if (!entries.has(name) || disposed) return NO_LOOP
       heard.push(name)
       let now = { gain, rate }
       let stopped = false
-      let playing = buffers.has(name) ? startLoop(name, gain, rate) : null
+      let playing = buffers.has(name) ? startLoop(name, gain, rate, pan ?? null) : null
       if (!buffers.has(name)) {
         void fetch(name).then(() => {
-          if (!stopped) playing = startLoop(name, now.gain, now.rate)
+          if (!stopped) playing = startLoop(name, now.gain, now.rate, pan ?? null)
         })
       }
       return {

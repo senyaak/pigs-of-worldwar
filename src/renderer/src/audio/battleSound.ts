@@ -20,6 +20,7 @@ import type { Sarge } from './sarge'
 import type { PigVoice } from './pigVoice'
 import { createSoundConsole } from './console'
 import { createAmbience } from './ambience'
+import { createClockTick } from './clockTick'
 import { createMusic, eventClip, trackFor, turnMusic, END_CLIP, END_VOLUME } from './music'
 import type { Music } from './music'
 import { playCue } from './battle'
@@ -46,7 +47,8 @@ export interface BattleSound extends SceneSound {
   rotations(pig: PigId): VoiceRotations
   /** The pause has opened: the ambience playing is cut for good — the pause
    * releases the 2D channels and gives back only the others on close (0x43A5F0
-   * at 0x491FB0, 0x43A6D0; audio/ambience.ts). */
+   * at 0x491FB0, 0x43A6D0; audio/ambience.ts) — and the turn clock's tick
+   * stops, in a player's own turn (audio/clockTick.ts). */
   pauseOpened(): void
   /** SPEECH has been turned off in the pause: the pig line up is cut short
    * (0x492406; audio/pigVoice.ts). */
@@ -153,6 +155,13 @@ export function createBattleSound(
    * in the air, a pig's or the sergeant's (audio/ambience.ts). */
   const ambience = createAmbience(() => bank, { speaking: () => voice.saying() || sarge.saying() })
   bus.on(handling({ sergeant: ({ section, line }) => sarge.play(section, line) }))
+  /** The turn clock's tick and its run-out (audio/clockTick.ts), which duck
+   * under any line in the air: a pig's, the sergeant's, the instructor's
+   * (0x43BB10). */
+  const clock = createClockTick(() => bank, {
+    speaking: () => voice.saying() || sarge.saying() || parts.instructor()
+  })
+  bus.on(clock.listen)
 
   /**
    * THE TOP OF A TURN, which is one moment with two halves and a fork between
@@ -225,10 +234,13 @@ export function createBattleSound(
     rotations: (pig) => voice.rotations(pig),
     follow: (loco, inWater) => sounds.follow(loco, inWater),
     reset: () => sounds.reset(),
-    fuseBurning: audio.fuseBurning,
+    clockTick: clock.update,
     gasHissing: audio.gasHissing,
     ambient: (engineSteps) => ambience.update(engineSteps),
-    pauseOpened: () => ambience.silence(),
+    pauseOpened() {
+      ambience.silence()
+      clock.pauseOpened()
+    },
     speechOff: () => voice.speechOff(),
     played: () => bank.played(),
     spoken: () => voice.spoken(),
@@ -247,6 +259,7 @@ export function createBattleSound(
       // …and the ambience still sounding: the battle's end stops every
       // channel (0x43C430 at 0x47E466).
       ambience.silence()
+      clock.silence()
       music.dispose()
       voice.dispose()
       // The BANK is borrowed the same way the sergeant is — `sharedBank` is

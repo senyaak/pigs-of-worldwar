@@ -46,7 +46,8 @@ export const setPaused = (core: UiCore, wanted: boolean): void => {
     state.pause = newPause(game.playerCount, mix)
     // The ambience playing is cut for good: the pause releases the 2D
     // channels it plays on and gives back only the others (0x43A5F0 at
-    // 0x491FB0, audio/ambience.ts).
+    // 0x491FB0, audio/ambience.ts). In a player's own turn the turn clock's
+    // tick stops too, and play starts it over (audio/clockTick.ts).
     if (state.sound !== null) state.sound.pauseOpened()
     suspendAudio()
     // Nothing stays HELD across a pause. The controller does the same on
