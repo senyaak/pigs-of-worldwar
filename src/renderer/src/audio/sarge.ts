@@ -14,7 +14,7 @@
 // One at a time, cutting whatever was going — the exe stops the previous handle
 // before it starts a new one (0x43BAAD).
 
-import { context, speechOut, wakeAudio } from './bank'
+import { context, speechOut, wakeAudio } from './mixer'
 import { sargeFile } from '../../../lib/game/sergeant'
 import { reportFailure } from '../failures/report'
 
@@ -139,7 +139,7 @@ export function createSarge(): Sarge {
       return
     }
     // Chromium keeps the context suspended until the page has been clicked.
-    // Through the pause-aware wake (audio/bank.ts): a cue must not un-mute a pause.
+    // Through the pause-aware wake (audio/mixer.ts): a cue must not un-mute a pause.
     wakeAudio()
     stop()
     const going = ctx.createBufferSource()

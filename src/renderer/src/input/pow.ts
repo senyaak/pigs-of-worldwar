@@ -860,7 +860,7 @@ declare global {
       swapMap?(name?: string): Promise<boolean>
       /** The game's one audio context: whether it is running, how far its
        * own clock has got, and the focus gain the effects and the speech pass
-       * through (audio/bank.ts, `audioClock`). */
+       * through (audio/mixer.ts, `audioClock`). */
       audio?(): { state: AudioContextState; time: number; sound: number } | null
       /** Whether the pause menu's click has been loaded (audio/menuClick.ts). */
       pauseClickLoaded?(): boolean

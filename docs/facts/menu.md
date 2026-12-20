@@ -454,7 +454,7 @@
   VOICES as the speech flag. BACK slides the knobs home, then the panel
   drops away and the machine falls back (0x4261C5). `lib/game/volumeControl.ts`,
   `ui/volumeControl.ts`. **The pause opens on the engine's levels**, which
-  this writes too (`audio/bank.ts`, `engineMix`).
+  this writes too (`audio/mixer.ts`, `engineMix`).
 - `[gap]` **VOLUME CONTROL's knobs are kept for the session and no longer.**
   The exe's are the TEAM's bytes (+8 sfx, +9 master, +0x0A voices, +0x0C
   mode) and ride the army's save, senyaak/pigs-of-worldwar#696; until then

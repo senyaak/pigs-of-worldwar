@@ -1,5 +1,5 @@
 // A STAND-IN AudioContext for the specs that want the bank's real mixer
-// (audio/bank.ts): Node has none. A graph a test can walk, a clock that does
+// (audio/mixer.ts): Node has none. A graph a test can walk, a clock that does
 // not run, and sources that start and stop and make no noise.
 //
 // The bank keeps ONE context for the app, made on first use, and a worker

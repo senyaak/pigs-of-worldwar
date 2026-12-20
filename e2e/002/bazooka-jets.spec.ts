@@ -12,7 +12,7 @@
 // Each frame the battle is frozen and the same look, from a fixed eye, is drawn with
 // the effects and without them: frozen, the two differ by the effects and nothing
 // else. The freezing starts only once the jets are up, never before the shot is
-// away: a pause suspends the one audio context (audio/bank.ts, `suspendAudio`) and
+// away: a pause suspends the one audio context (audio/mixer.ts, `suspendAudio`) and
 // lets go of every held key (ui/battle/pause.ts), and the shot waits out the pig's
 // firing line before it leaves (lib/game/shot.ts, `advanceFiring`) — so a freeze
 // every frame from the press on lets go of FIRE at once and holds the line, and the

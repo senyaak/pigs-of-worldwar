@@ -3,14 +3,7 @@
 
 import { PAUSE_PITCH, clickLevel, newPause, pausePress } from '../../../../lib/game/pauseMenu'
 import type { PauseVerb } from '../../../../lib/game/pauseMenu'
-import {
-  engineMix,
-  resumeAudio,
-  setMasterVolume,
-  setSfxVolume,
-  setSpeechOn,
-  suspendAudio
-} from '../../audio/bank'
+import { engineMix, resumeAudio, setMasterVolume, setSfxVolume, setSpeechOn, suspendAudio } from '../../audio/mixer'
 import { playMenuClick } from '../../audio/menuClick'
 import { controller } from '../../input/controller'
 import type { UiCore } from './core'
@@ -42,7 +35,7 @@ export const setPaused = (core: UiCore, wanted: boolean): void => {
   playMenuClick(PAUSE_PITCH.plain, clickLevel(mix.master, mix.sfx))
   if (state.paused && game !== null) {
     // The menu opens on the engine's own levels, which VOLUME CONTROL on the
-    // frontend writes too (audio/bank.ts, `engineMix`).
+    // frontend writes too (audio/mixer.ts, `engineMix`).
     state.pause = newPause(game.playerCount, mix)
     // The ambience playing is cut for good: the pause releases the 2D
     // channels it plays on and gives back only the others (0x43A5F0 at

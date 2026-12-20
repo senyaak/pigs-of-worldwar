@@ -27,7 +27,7 @@
 import { BATTLE_SOUNDS, placedSounds, playCue } from './battle'
 import type { Cue } from './battle'
 import { SILENT } from './bank'
-import { context, sfxOut, wakeAudio } from './bank'
+import { context, sfxOut, wakeAudio } from './mixer'
 import type { Bank } from './bank'
 import { reportFailure } from '../failures/report'
 
@@ -198,7 +198,7 @@ export function createSoundConsole(bank: () => Bank): SoundConsole {
     async file(path) {
       const ctx = context()
       if (!ctx) return 'no audio context'
-      // Through the pause-aware wake (audio/bank.ts): a cue must not un-mute a pause.
+      // Through the pause-aware wake (audio/mixer.ts): a cue must not un-mute a pause.
       wakeAudio()
       if (!loose.has(path)) {
         const got = await window.api.loadSound(path)

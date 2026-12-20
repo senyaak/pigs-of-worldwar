@@ -9,7 +9,8 @@
 // install with no `Audio` folder is silent for good — so everything here asks
 // for it through a getter rather than holding one.
 
-import { SILENT, sharedBank, speechIsOn } from './bank'
+import { SILENT, sharedBank } from './bank'
+import { speechIsOn } from './mixer'
 import type { Bank } from './bank'
 import { createBattleSounds } from './battle'
 import type { BattleSounds } from './battle'

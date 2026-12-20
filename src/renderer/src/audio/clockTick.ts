@@ -30,7 +30,7 @@ export interface ClockTick {
    * frame after it starts a new one from the top of the file (0x4907F5,
    * 0x4908E8). **In a computer's turn it does not**: the tick is only silenced,
    * and CONTINUE carries the same one on (0x4903C1, 0x490402, 0x43A701) — which
-   * the suspended context does by itself (audio/bank.ts, `suspendAudio`).
+   * the suspended context does by itself (audio/mixer.ts, `suspendAudio`).
    */
   pauseOpened(): void
   /** Stop it: the battle is put away (0x43C430 at 0x47E466). */

@@ -42,7 +42,8 @@ import {
   volumeStep
 } from '../../../lib/game/volumeControl'
 import type { VolumeOutcome, VolumeSettings, VolumeState } from '../../../lib/game/volumeControl'
-import { SILENT, engineMix, setMasterVolume, setSfxVolume, setSpeechOn } from '../audio/bank'
+import { SILENT } from '../audio/bank'
+import { engineMix, setMasterVolume, setSfxVolume, setSpeechOn } from '../audio/mixer'
 import type { Bank } from '../audio/bank'
 import type { Action } from '../input/actions'
 import { feText } from './barScreen'

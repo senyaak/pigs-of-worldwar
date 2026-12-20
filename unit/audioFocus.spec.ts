@@ -1,6 +1,6 @@
 // PHASE 002 (domain) — THE WINDOW'S FOCUS AND THE MIX: away from the front,
 // every sound but the music is silent and plays on (audio/focus.ts,
-// audio/bank.ts). The wiring into the real app is `e2e/002/alt-tab.spec.ts`.
+// audio/mixer.ts). The wiring into the real app is `e2e/002/alt-tab.spec.ts`.
 //
 // The source, `[exe]`, `library/window-focus.md` § The sound: no DirectSound
 // buffer the exe makes asks for global focus (a sample's flags 0x100EA at
@@ -12,7 +12,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { audioClock, context, musicOut, resumeAudio, speechOut, sfxOut, suspendAudio, wakeAudio } from '../src/renderer/src/audio/bank'
+import { audioClock, context, musicOut, resumeAudio, speechOut, sfxOut, suspendAudio, wakeAudio } from '../src/renderer/src/audio/mixer'
 import { followFocus, setForeground } from '../src/renderer/src/audio/focus'
 import type { FocusSource } from '../src/renderer/src/audio/focus'
 import { heard } from './standInAudio'
