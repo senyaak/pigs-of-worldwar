@@ -150,8 +150,11 @@ test('R1: a full building, one another uniform holds, or one the target stands o
   // not the pig's (0x43F8F0)…
   expect(price(building(SHELTER, { aboard: 1, holder: 2 }))).toBe(0)
   // …one side or not: FINAL's ACE does not go in beside IZZY, a Team Lard pig.
-  expect(price(building(SHELTER, { aboard: 1, holder: LARD }), { me: { ...ME(12), nation: 3 } })).toBe(0)
-  expect(price(building(SHELTER, { aboard: 1, holder: 1 }), { me: ME(12) })).toBe(
+  const ace = { ...ME(12), nation: 3 }
+  expect(price(building(SHELTER, { aboard: 1, holder: LARD }), { me: ace })).toBe(0)
+  expect(price(building(SHELTER, { aboard: 1, holder: ace.side }), { me: ace })).toBe(0)
+  // …and beside a pig in its own uniform it does.
+  expect(price(building(SHELTER, { aboard: 1, holder: ace.nation }), { me: ace })).toBe(
     10 * (100 - 12 + 50) + 1000 + AT_FEET - 500
   )
   // exe: 0x443044 — the roof test true.
