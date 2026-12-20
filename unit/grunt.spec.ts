@@ -137,6 +137,8 @@ const world = (over: {
   rank?: number
   players?: number
   mapId?: number
+  /** `[ai+0x509]`: the first lap unless a test plays the second. */
+  secondLap?: boolean
   inside?: AiWorld['acting']['inside']
   cells?: MapCells
   /** The collision world's boxes: none unless a test stands one on the field. */
@@ -193,6 +195,7 @@ const world = (over: {
   timeLeft: over.timeLeft ?? 45,
   wits: over.wits ?? 0,
   mapId: over.mapId ?? 0,
+  secondLap: over.secondLap ?? false,
   patches,
   // 0.5 is the NEUTRAL roll unless a test rigs one.
   roll: over.roll ?? (() => 0.5),
@@ -1040,6 +1043,19 @@ test('R2: in a skirmish the same throw is at the floor, divisor 2', { tag: '@nod
     bearing: 1024 + 5,
     pitch: searched(throwAt(skirmish)).pitch - 4,
     charge: searched(throwAt(skirmish)).charge - 66
+  })
+})
+
+test('#706 R3: on the campaign\'s second lap the same throw carries no error at all', { tag: '@nodata' }, () => {
+  // exe: ai/aim-error.md § The second lap — with `[ai+0x509]` set, which the
+  // battle setup copies from the player's lap byte (0x430A13..0x430A25),
+  // 0x446DF5 returns before any draw: the solver's bearing and the searched
+  // pitch and charge go out as they are.
+  const lap = throwAt({ secondLap: true })
+  expect(aimOf(afterWalk(createGruntBrain(), lap))).toMatchObject({
+    bearing: 1024,
+    pitch: searched(lap).pitch,
+    charge: searched(lap).charge
   })
 })
 
@@ -3184,6 +3200,18 @@ test('#687 R1: 34 goes for the middle of the target’s group, on the ground the
   const hill: MapCells = { flags: () => 0, height: () => 640 }
   const order = brain.decide(world(caller(34, [foe({ x: 0, z: 6000 }), foe({ x: 1200, z: 6000 })], { cells: hill })))
   expect(order).toEqual({ kind: 'target', skill: 34, point: { x: 600, z: 6000, height: 1280 }, fresh: true })
+})
+
+test('#706 R3: on the campaign\'s second lap 58 at a lone target is called in the first round', { tag: '@nodata' }, () => {
+  // exe: ai/aim-error.md § The second lap, ai/scorer-kind-2000.md — the early
+  // hold asks `[ai+0x509]` (0x443864, 0x4438D0): set, the lone target is
+  // priced in round one with no strike called, and the arm goes onto it.
+  const alone = caller(SKILL.AIR_STRIKE, [foe({ x: -700, y: 0, z: 3000.9 })])
+  expect(createGruntBrain().decide(world({ ...alone, secondLap: true }))).toMatchObject({
+    kind: 'target',
+    skill: SKILL.AIR_STRIKE,
+    fresh: true
+  })
 })
 
 test('#687 R5: a pig inside a building is offered the strike there, with no getting out first', { tag: '@nodata' }, () => {

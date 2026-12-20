@@ -90,7 +90,7 @@ test("BAY's free medal is on the record once: a save keeps it, a replay is not p
   const at = '2026-12-15T00:00:00Z'
   const save = { ...newGame('PIGS', 0, squadOf(), at), position: 15, tokens: 10 }
   const won = medalsWon(15, 0, [])
-  const after = parse(serialise(finishMission(save, save.squad, 1, 18, at, won), newArmySettings()))
+  const after = parse(serialise(finishMission(save, save.squad, 18, at, won), newArmySettings()))
   expect(after && medalsAt(after, 15)).toEqual(won)
   expect(after && bankReplay(after, 15, won, at)).toBeNull()
 })

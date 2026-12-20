@@ -353,9 +353,10 @@ export interface MusterParts {
  * ground its marker sits on, and its body off its art. `players` is how many
  * the game is for — one for the campaign, what the MULTI-PLAYER screen fields
  * for a skirmish — and picks the record each pig is built from
- * (lib/game/classRecords.ts).
+ * (lib/game/classRecords.ts). `secondLap` is the campaign's, which the battle
+ * setup hands the computer (`Game.secondLap`).
  */
-export function musterGame(parts: MusterParts, players: number = PLAYERS): Game {
+export function musterGame(parts: MusterParts, players: number = PLAYERS, secondLap = false): Game {
   const { squads, map, ground, bodyOf } = parts
   return new Game({
     players: squads.map((squad) => ({
@@ -374,5 +375,5 @@ export function musterGame(parts: MusterParts, players: number = PLAYERS): Game 
       }))
     ),
     turnSeconds: turnSecondsFor(map)
-  }, players)
+  }, players, secondLap)
 }

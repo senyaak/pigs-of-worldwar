@@ -11,10 +11,13 @@
 // the caller hands in (the brain's own, seeded off the battle's seed —
 // lib/game/ai.ts, `roll`), never `Math.random`.
 //
+// On the campaign's second lap there is no error at all: the step returns
+// first (0x446DF5), which the brain asks before it rolls (lib/game/grunt.ts,
+// `AiFacts.secondLap`).
+//
 // Not built here, each a `[gap]` in docs/facts/computer-aim.md: the light
 // branch for an unaimed weapon (which deeds reach it is the note's open
-// point), the second-press window `[ai+0x488]`, and the campaign's second
-// lap, which has no error at all.
+// point) and the second-press window `[ai+0x488]`.
 
 import { mapId } from './missions'
 import { SKILL } from './skills'
