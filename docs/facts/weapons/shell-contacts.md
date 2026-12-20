@@ -54,15 +54,14 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   (`weapons/fire/projectile-pose.md`, 0x4361F2..0x436297); the others keep
   the pose they were born or laid in. The engine measures each pair in the
   exe's space, its heights doubled (`lib/game/projectileBody.ts`), against a
-  pig's box of the remake's size, 85 every way of its middle
-  (`lib/game/bodyTouch.ts`, `pigBox`; the exe's 160 × 320 × 160 is
-  [#575](https://github.com/senyaak/pigs-of-worldwar/issues/575)).
+  pig's box, 160 × 320 × 160 from its feet up (`movement/collision-box.md`,
+  0x466F19, 0x479860; `lib/game/pigBox.ts`).
 - `[gap]` **The map's boxes and the crates are met at a round's centre
   alone**, not by its collider (`lib/game/bodyTouch.ts` `bodyMet`,
   `lib/game/lobs.ts`): senyaak/pigs-of-worldwar#880.
 - `[gap]` **A gun's round, a flame and the 15 ROCKET meet a pig through the
-  guns' own test** (`lib/game/bullets.ts`, `HIT_RADIUS`), not by their
-  collider: senyaak/pigs-of-worldwar#881.
+  guns' own test** (`lib/game/bullets.ts`, `meets`), their centre in the pig's
+  box and not their own collider on it: senyaak/pigs-of-worldwar#881.
 - `[exe]` **Two bullets pass through each other**: both shapes are disabled
   points, never paired (`movement/pairing.md`, 0x4073C2..0x4073DE, 0x406F43).
 - `[exe]` **An explosion never touches a bullet or a dart in flight**,

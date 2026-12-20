@@ -30,7 +30,7 @@ import {
   turnHullFlight
 } from '../hullFlight'
 import type { FlightBody, HullFlight } from '../hullFlight'
-import { hullBoxOf, hullContacts, pigBoxAt, solidsNear } from '../hullBody'
+import { hullBoxOf, hullContacts, solidsNear } from '../hullBody'
 import type { HullOthers, HullPose } from '../hullBody'
 import { colliderBox, colliderPose } from '../hullCollider'
 import { takeDamage } from '../hullDamage'
@@ -38,8 +38,8 @@ import { leanStep, leans } from '../hullLean'
 import { boxHeight, setDownGround } from '../hullSetDown'
 import type { Building } from '../indoors'
 import { cellsOf } from '../mapCells'
-import { walkingPig } from '../obstacles'
 import { overlap } from '../orientedBox'
+import { pigBoxAbout, pigBoxOn } from '../pigBox'
 import { DAMAGE_UNIT } from '../projectile'
 import { THROWN_LIMIT } from '../terrain'
 import { HULL_SHAPES } from '../vehicles'
@@ -98,7 +98,7 @@ export const tossFrom = (core: BattleCore, one: Building, touched: readonly Pig[
  * own two sweeps would take two.
  */
 export const runIntoHull = (core: BattleCore, pig: Pig, at: { x: number; y: number; z: number }): void => {
-  const body = walkingPig(at.x, at.z, at.y)
+  const body = pigBoxOn(at)
   for (const one of core.indoors.all()) {
     if (!leans(one)) continue
     if (one.flight?.ranInto.has(pig.id)) continue
@@ -118,7 +118,7 @@ const bodiesInTheWay = (core: BattleCore, one: Building, others: HullOthers, at:
   const solid = solidsNear(scenery.obstacles, others, one.id, HULL_SHAPES[one.kind], at)
     .filter(({ id }) => (mounts.get(id)?.flight ?? null) === null)
     .map(({ id, box }) => ({ box, building: mounts.get(id)?.mount === 'building' }))
-  const pigs = others.pigs.filter(({ id }) => !aloft.has(id)).map((pig) => ({ box: pigBoxAt(pig), building: false }))
+  const pigs = others.pigs.filter(({ id }) => !aloft.has(id)).map((pig) => ({ box: pigBoxAbout(pig), building: false }))
   return [...solid, ...pigs]
 }
 

@@ -146,9 +146,9 @@ test('a ring under 512 marks only the four points on its axes', { tag: '@nodata'
   const grid = emptyGrid()
   const x = 30 * 512 + 256
   const z = 30 * 512 + 256
-  // A pig: its corner radius 147, the ring 147 + 0x80 = 275 (ai/path-search.md
+  // A pig: its corner radius 195, the ring 195 + 0x80 = 323 (ai/path-search.md
   // § One object's mark, 0x4629A7..0x4629E4).
-  ring(grid, x, z, 147, true)
+  ring(grid, x, z, 195, true)
   const marked: string[] = []
   for (let tz = GRID_FIRST; tz <= GRID_LAST; tz++) {
     for (let tx = GRID_FIRST; tx <= GRID_LAST; tx++) {
@@ -159,7 +159,7 @@ test('a ring under 512 marks only the four points on its axes', { tag: '@nodata'
   // half a tile out from it along x and z, and its own tile only when one of
   // the four points falls in it".
   expect(marked.sort()).toEqual(['29,30', '30,29', '30,31', '31,30'])
-  ring(grid, x, z, 147, false)
+  ring(grid, x, z, 195, false)
   expect(grid.words.every((word) => word === 0)).toBe(true)
 })
 

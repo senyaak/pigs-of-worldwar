@@ -117,7 +117,7 @@ export interface RouteAsk {
 export const GRID_STEP = 128
 
 /**
- * How near a BODY a route may pass — a pig is ~160 across (`PIG_RADIUS`),
+ * How near a BODY a route may pass — a pig is 160 across (lib/game/pigBox.ts),
  * and this is that, so two pigs' cells never overlap while a weapon's own
  * standing mark (a blade's 180) still lies outside. `[deliberate]`.
  */

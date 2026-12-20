@@ -22,6 +22,7 @@ import { GUIDED_KIND } from './guided'
 import { HOMING_KIND } from './homing'
 import { lobOf } from './grenade'
 import { ANIM } from './locomotion'
+import { PIG_CORNER_RADIUS } from './pigBox'
 import { projectileOf } from './projectile'
 import { colliderRadius, cornerRadius } from './projectileCollider'
 import { SKILL } from './skills'
@@ -53,11 +54,12 @@ export const SHADOW_LIFT = fromExeY(5)
 const TILE = 512
 
 /**
- * **A pig's size: 147**, the corner radius of the pig's 170 cube made whole
- * (`movement/collision-box.md`, 85·√3 = 147.2; `Pig::Draw` reads `[shape+0xC]`
- * at 0x440A7E). The same for every class: the pig's shape is one table slot.
+ * **A pig's size: 195**, the corner radius of the pig's box of 160 × 320 × 160
+ * made whole (`library/shadow.md` § A pig, 195.96, lib/game/pigBox.ts;
+ * `Pig::Draw` reads `[shape+0xC]` at 0x440A7E). The same for every class and
+ * every pose: nothing resizes the box.
  */
-export const PIG_SHADOW_SIZE = Math.trunc(cornerRadius(170, 170, 170))
+export const PIG_SHADOW_SIZE = Math.trunc(PIG_CORNER_RADIUS)
 
 /**
  * The size a projectile of this kind lays its shadow at: TWICE its collider's

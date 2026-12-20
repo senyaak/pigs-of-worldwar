@@ -18,7 +18,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { LAUNCH_HOLD } from '../src/lib/game/bodyTouch'
 import type { Bodies } from '../src/lib/game/bodyTouch'
-import { NO_OBSTACLES, PIG_RADIUS } from '../src/lib/game/obstacles'
+import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { toExeY } from '../src/lib/game/terrain'
 import {
   ARMING_FRAMES,
@@ -56,6 +56,12 @@ import { HAND_BONE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
 import { terrain } from './fixture'
 import { colliderRadius } from '../src/lib/game/projectileCollider'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
+/** Half of it up and down: its middle over its feet (0x479860). */
+const PIG_UP = 160
 
 /** 45° up in the aim's own units. */
 const AIM_45 = 512
@@ -421,7 +427,7 @@ const flight = (frames: number, target: Point = TARGET): Sample[] => {
 /** Stand `pig` with its body's centre at `at` (a body with no art has its
  * origin at its feet, lib/game/body.ts). */
 const standAt = (pig: Pig, at: Point): void => {
-  pig.position = { x: at.x, y: at.y + pig.body.footOffset, z: at.z }
+  pig.position = { x: at.x, y: at.y + PIG_UP, z: at.z }
 }
 
 /** The firer at the origin and one other pig, far off until a spec stands it
@@ -487,9 +493,9 @@ for (const [state, frame] of [
     // `pigBox`), measured in the exe's space, where heights are doubled.
     expect(blast.effect).toBe(HOMING_EFFECT_ID)
     const CORNER = colliderRadius(HOMING_KIND)
-    expect(Math.abs(blast.at.x - on.at.x)).toBeLessThanOrEqual(PIG_RADIUS + CORNER)
-    expect(Math.abs(toExeY(blast.at.y - on.at.y))).toBeLessThanOrEqual(toExeY(PIG_RADIUS) + CORNER)
-    expect(Math.abs(blast.at.z - on.at.z)).toBeLessThanOrEqual(PIG_RADIUS + CORNER)
+    expect(Math.abs(blast.at.x - on.at.x)).toBeLessThanOrEqual(PIG_SIDE + CORNER)
+    expect(Math.abs(toExeY(blast.at.y - on.at.y))).toBeLessThanOrEqual(toExeY(PIG_UP) + CORNER)
+    expect(Math.abs(blast.at.z - on.at.z)).toBeLessThanOrEqual(PIG_SIDE + CORNER)
     // exe: 0x478735..0x478756 — `Pig::HitByProjectile` turns kind 0x23 away,
     // so the touch gives nothing: all the pig takes is the blast's, inside
     // its core the whole forty, 5120 / 128 (0x433182, row 35 +0x0C).

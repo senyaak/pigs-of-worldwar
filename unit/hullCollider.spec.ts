@@ -24,7 +24,6 @@ import { DOOR_FRAMES, DOOR_STEPS, carryIn, doorwayStart } from '../src/lib/game/
 import { hullTurn } from '../src/lib/game/drive'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { PIG_RADIUS } from '../src/lib/game/obstacles'
 import { hullContacts } from '../src/lib/game/hullBody'
 import type { HullOthers } from '../src/lib/game/hullBody'
 import { colliderBox, colliderPose } from '../src/lib/game/hullCollider'
@@ -38,6 +37,10 @@ import { startingMount } from '../src/lib/game/startInside'
 import { HULL_SHAPES } from '../src/lib/game/vehicles'
 import type { MapObject } from '../src/lib/formats/pog'
 import { terrain } from './fixture'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 /** Every shipped vehicle record's box is 384 high
  * (docs/facts/vehicles/hull-and-world.md, measured over the 61 POGs); a
@@ -187,14 +190,14 @@ test.describe('R1 it touches things at the exe\'s heights', () => {
     // The TANK as it stands, its nose 352 north of its body (0x499D1F).
     const ahead = colliderPose(one.tank)
     const shape = HULL_SHAPES[one.tank.kind]
-    // A pig's cube, 85 each way about its body's middle (movement/sweep.md,
-    // 0x4A8F02), just ahead of the nose: on the ground it is touched…
+    // A pig's box, 160 under its middle (movement/collision-box.md, 0x466F19,
+    // 0x479860), just ahead of the nose: on the ground it is touched…
     const pigAt = (bottom: number): HullOthers => ({
       ...NONE,
-      pigs: [{ id: 1, x: 0, y: bottom - PIG_RADIUS, z: 352 + PIG_RADIUS - 8 }]
+      pigs: [{ id: 1, x: 0, y: bottom - 160, z: 352 + PIG_SIDE - 8 }]
     })
     expect(hullContacts(one.field, pigAt(0), 7, shape, ahead).pigs).toEqual([1])
-    // …with its cube's bottom 280 over the ground, under the collider's top…
+    // …with its box's bottom 280 over the ground, under the collider's top…
     expect(hullContacts(one.field, pigAt(-280), 7, shape, ahead).pigs).toEqual([1])
     // …and at 290 over it, past that top, it is not (exe: 0x49E720, 0x499D1F).
     expect(hullContacts(one.field, pigAt(-290), 7, shape, ahead).pigs).toEqual([])

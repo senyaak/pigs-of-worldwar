@@ -92,7 +92,6 @@ test('R2: a pig walking into a lamp post is stopped and sidesteps round it', { t
   // post is taller than the step up, so while the pig is straight in front of
   // it, it stays clear of the near face by its own half-width, 80
   // (movement/collision-box.md § A pig's box, 0x466F19), and scrapes sideways.
-  // How it clears the post's corner is the walking body's own shape (#575).
   const ahead = steps.filter((one) => Math.abs(one.x) < 80)
   expect(ahead.length).toBeGreaterThan(0)
   for (const one of ahead) expect(one.z).toBeLessThanOrEqual(away - UNIT / 2 - 80)
