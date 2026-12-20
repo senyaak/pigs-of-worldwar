@@ -84,6 +84,14 @@ brain lives in a Node process of its own (`src/brain/`, forked by
 - **A local brain is still the default** and answers on the step it is asked.
   `unit/` and `e2e/` have no Electron to put a process in, and a spec that had
   to pump frames waiting for a pipe would be testing the pipe.
+- **An answer is taken before the next ask goes out.** A far answer lands
+  between steps; the seat takes it first and asks again only when the order
+  it carried has ended, so every ask carries how the order before it ended,
+  as a local brain's does. Asking first sent a question one order old, and
+  its answer was taken after the next order: a fire that swam for the shore
+  ended told the brain nothing, and the pig stood on the bank watching
+  (`lib/game/battle/machine.ts`; `unit/shoreWalk.spec.ts`, the brain down a
+  pipe).
 
 **Determinism, restated:** the brain is a pure function of the world it is
 shown, the wall clock once excepted: the computer's path search, as the exe
