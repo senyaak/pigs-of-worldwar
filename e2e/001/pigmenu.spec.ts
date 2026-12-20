@@ -207,7 +207,10 @@ test('a token walks a grunt down the career path, and the next step costs two', 
       ),
       new Date().toISOString()
     ),
-    tokens: 3
+    tokens: 3,
+    // No promotion hint (lib/game/promotionHint.ts): it would move the light
+    // and stop the worker's ambient steam and glints for good.
+    careerChosen: true
   }
   // The folder holds `<slot>.json` (src/main/saves.ts).
   fs.mkdirSync(SAVE_DIR, { recursive: true })
