@@ -52,7 +52,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [getting-inside.md](todo/getting-inside.md) — driving and EJECT
 - [objectives-machine.md](todo/objectives-machine.md) — how a drop point's crate is shown, what a made crate does not show yet
 - [projectile-mark-doused-lob.md](todo/projectile-mark-doused-lob.md) — a doused lob keeps its countdown, frozen, sinking with it for 24 steps
-- [sergeant-medals.md](todo/sergeant-medals.md) — the medal tally's way to the debrief, the ceremony after a mission (file 22) and the 02/04 goad gap
+- [sergeant-medals.md](todo/sergeant-medals.md) — a medal taken back and the debrief's award, and the 02/04 goad gap
 - [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the night ambience
 - [water-skip-disagreements.md](todo/water-skip-disagreements.md) — the jetpack's pack still asks the water gate without its rising arm
 

@@ -16,6 +16,9 @@ import type { MusicCue } from '../../../lib/game/frontMusic'
 export interface FrontMusic {
   /** The player has arrived at `stage`. */
   arrive(stage: MusicStage): void
+  /** Stop and close the disc where it stands (0x43C680). The keeper brings
+   * the piece back (`keeperPass`). */
+  stop(): void
   /** Every play asked, in order: a spec's only ear on this. */
   played(): { track: CdTrack; level: CdLevel }[]
   /** The track asked for and not yet ended or stopped, loading included. */
@@ -63,6 +66,7 @@ export function createFrontMusic(speaking: () => boolean): FrontMusic {
         frame = null
       }
     },
+    stop: () => cd.stop(),
     played: () => heard.map((one) => ({ ...one })),
     asked: () => cd.asked(),
     sounding: () => cd.sounding(),
