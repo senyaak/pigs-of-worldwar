@@ -97,7 +97,7 @@ snapshot's `animals`; `e2e/002/animals.spec.ts`).
   (`animalGate`).
 - `[gap]` **Any other mode on a frame `[0x537FC0]` is 1** lets a fish leap too
   (0x438CD3). Not built: the remake keeps no one "something moved" flag.
-- `[gap]` **Effect 0x3D at the leap** (0x438E3D): its Init arm 0x489172 is not
+- `[gap]` **Effect 0x3D at the leap** (0x438EA6..0x438EDF): its Init arm 0x489172 is not
   read, so nothing is spawned there.
 
 ## What touches them
