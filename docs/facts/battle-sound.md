@@ -1,37 +1,82 @@
 # The battle's sound
 
-What the battle plays that no event on the field causes, and the arithmetic
-`Sound::Play` (0x43A9D0) puts between a volume asked for and the buffer.
+Where each of the battle's sounds is heard, and what it plays that no event on
+the field causes.
 
 ## Where a sound is
 
-`src/renderer/src/audio/placing.ts`, `[exe]` `anim/audio-events.md` § Where
-the sound is and the pan setter in `anim/moment-sounds.md`. Today the ambience
-goes through all of it, and the turn clock's tick through the duck, the pan and
-the loudness; the rest of the battle's sounds are #711's.
+Every effect of a battle is played by one call, `Ears.play`
+(`src/renderer/src/audio/ears.ts`), which does what `Sound::Play` (0x43A9D0) and
+the panned entry 0x43A780 do, in their order, and hands the bank a volume, a pan
+and the channels to look on. `[exe]` `anim/audio-events.md` § Where the sound is;
+the arithmetic is `audio/placing.ts`.
 
-- **The speech duck**: while a pig's or the sergeant's line is up, a volume is
-  cut to three quarters, rounded down, at least 1, before the falloff
-  (0x43AB2D..0x43AB5D).
-- **The falloff** is a percentage of the volume: 100 at the camera, 62 at 10000
-  units, 0 from 16384 on — `d² × 0x4E1FA955 >> 45` held to 10000, then
-  `(10000 − that) / 100` (0x43ADA5..0x43ADDA); the volume handed on is
-  `volume × factor / 100` toward zero (0x43AE0B..0x43AE2C).
+- **The speech duck**: while a pig's, the sergeant's or the instructor's line is
+  up, a volume is cut to three quarters, rounded down, at least 1, before the
+  falloff (0x43AB2D..0x43AB5D; 0x43A8B9..0x43A8E7 in the panned entry;
+  0x43C48E..0x43C4B7 when a sounding one is set again). It is taken once, when
+  the sound starts or is set: a line that ends does not lift what is in the air.
+- **The falloff** is a percentage of the volume by the distance from the CAMERA,
+  heights included: 100 at the camera, 75 at 8192, 62 at 10000 units, 0 from
+  16384 on — `d² × 0x4E1FA955 >> 45` held to 10000, then `(10000 − that) / 100`
+  (0x43ADA5..0x43ADDA); the volume handed on is `volume × factor / 100` toward
+  zero (0x43AE0B..0x43AE2C).
 - **The pan** is `−100 sin(bearing − camera yaw)` in 4096ths of a turn, made
-  whole toward zero (0x43AE51..0x43AE86). The pan setter holds it to −100..100,
+  whole toward zero (0x43AE51..0x43AE86), and the middle for a sound the
+  distance silenced (0x43AE29). A sound on the right of the screen is in the
+  right speaker (`library/handedness.md`). The pan setter holds it to −100..100,
   takes ×40 as DirectSound's hundredths of a decibel off one side, and snaps
   past ±3500 to that side silent (0x43CA6F..0x43CAD6). The remake plays it as
-  the two channels' gains of a stereo merger (`panGains`, `audio/bank.ts`
-  `placed`).
+  the two channels' gains of a stereo merger (`panGains`, `audio/voice.ts`).
 - The MONO sound mode, which centres every pan (0x43CA96, `anim/sound-mode.md`),
   is not held by the remake yet (#983).
+- **A sound that rides** its object — argument 7 of the call — is placed again
+  every battle step, the object and the camera as they then stand, from the
+  volume it has after the duck (0x43CBB0). Every other keeps what it started
+  with, whoever moves.
+- **The channels** (`audio/channels.ts`) are the exe's twenty-four, one set for
+  the whole app:
+  - 0..3 for what is started once and goes on — the tick, an airship's drone, a
+    canister's hiss — and 4..11 for the other positional sounds. The first idle
+    one is taken, and with none idle the new sound is DROPPED (0x43AA0C..0x43AA89,
+    0x43AAF5).
+  - 12..23 are a ring for everything else. A new sound takes the channel at the
+    cursor and stops what is there, unless that has a higher priority than its
+    own, when the next is tried; after twelve it is dropped (0x43AAA9..0x43AB18).
+    Two sounds have a priority at all, 1: a gibbed body's `I_STAB` and `P_FART2`.
 - **The loudness** of a volume is silence under 10 and
   `(volume − 100) × 35` hundredths of a decibel from there (0x43DFBE..0x43DFDA,
-  `loudness`): −31.5 dB at 10, −14 dB at 60. Only the turn clock's tick and its
-  bounce are played by it; every other effect's volume still reaches the effects
-  bus as a linear `volume / 100` (#711). The exe takes the MASTER and SFX levels
-  into the volume before the curve, so a lower level there also moves the point
-  where a sound falls silent; the remake's levels are gains after it (#711).
+  `loudness`): −31.5 dB at 10, −17.5 dB at 50, −14 dB at 60. The MASTER and SFX
+  levels are taken into the volume BEFORE the curve, each rounded toward zero
+  (0x43DF60..0x43DFBD, `mixed`), so either at half takes 17.5 dB off a full
+  volume and the faint sounds fall silent first. `effectLevel`
+  (`audio/mixer.ts`) is the one place it is done, for the front end's effects and
+  the pause menu's click too; a knob moved is heard by what is already sounding.
+  Speech and music are not effects and keep their own gains.
+
+**Which sound is placed how** is its call site's own, and `Cue.place`
+(`audio/battle.ts`) says it for each; `[exe]` `anim/sound-placement.md` has every
+site's arguments.
+
+| place | channels | what |
+| ----- | -------- | ---- |
+| at a point, once | the ring | most: steps, thuds, grunts, hits, a machine gun's rounds, the wreck's bang |
+| at a point, once | 4..11 | a projectile's explosion, a report that fires once, the healing hands, the laugh, the airlift's whistle, a hull's clang, a drowned corpse's splash |
+| riding the pig | 4..11 | the jump, the landings, the turn's hum, a sick pig, the slip, every pain squeal but a bullet's, the mad shriek, the flame burst, the homing target's squeal |
+| riding its maker | 4..11 | the gun's motor |
+| riding its maker | 0..3 | the airship's drone, a canister's hiss |
+| nowhere, its own pan | the ring | the plane, the clock's run-out |
+| nowhere, its own pan | 4..11 | the weapon menu, all of it at 100, hard right |
+| nowhere, its own pan | 0..3 | the clock's tick, pan 50 |
+
+`[gap]` Four of the remake's cues have no call site of their own to say it: a
+pig's `splash` in and out of the water, which the exe gives `FT_WATER`
+(0x46BE16, 0x46BF86) and the remake `I_SPLASH`; a crate's canopy `chute`, for
+which the exe has no site; `skillUsed`; and `swingWide`. The first two and the last
+are at a point on the ring, as their nearest sites are; `skillUsed` is centred.
+
+`unit/ears.spec.ts`, `unit/channels.spec.ts`, `unit/voice.spec.ts`,
+`unit/soundPlacing.spec.ts`, `e2e/002/audio.spec.ts`.
 
 ## The turn clock's tick
 
@@ -105,5 +150,5 @@ block 0x4907E6..0x490960, run once a battle step.
   (0x43A5F0 at 0x491FB0, 0x43A6D0); the battle's end (0x43C430 at 0x47E466).
 - The roll is the wall clock's 15-bit one, never the battle's stream: the
   ambience is not simulation.
-- Not built: the 2D ring of 12 channels cutting a play when it comes round
-  (0x43AAB9..0x43AB18), with the rest of the channel limits (#711).
+- A play is on the 2D ring like any other, so twelve newer ones cut it
+  (0x43AAB9..0x43AB18).

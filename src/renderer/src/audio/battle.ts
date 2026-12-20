@@ -80,8 +80,8 @@ export interface Cue {
  *  7 BATT_S3  0.83  …duller again
  *  8 BG_GAS   0.38  THE GAS GRENADE
  *  9 BG_PLANE 1.08  (wired: the plane overhead)
- * 10 EN_BIP   1.15  (wired: the air strike's airship, `DRONE_SOUND`)
- * 11 EN_TANK  1.34  (wired: a turning gun's motor, `MOTOR_SOUND`)
+ * 10 EN_BIP   1.15  (wired: the air strike's airship, `DRONE`)
+ * 11 EN_TANK  1.34  (wired: a turning gun's motor, `MOTOR`)
  * 12 E_1      1.48  (wired: the blast)
  * 13 E_1000P  2.05  a blast with echo
  * 27 I_BUILD  0.80  a round hitting a WALL
@@ -334,14 +334,11 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   skim: { sound: 'FT_MUD', volume: 60, pitch: 90, jitter: 63, place: Place.Point },
   /**
-   * The GAS canister streaming. DECODED as far as the exe goes: the
-   * projectile's every-5th-frame arm starts sound **8 = BG_GAS** on the
-   * canister at frame 15 of the flight (0x4365e8) — play had already named
-   * the sample cold: "газовая граната так делает". The exe's is a sound
-   * attached to a body for as long as it lives; this bank is fire-and-forget,
-   * so the 0.38-second sample is laid end to end by the `gasHissing` poll
-   * (audio/battleAudio.ts, HISS_TICK) — the same shape the fuse's tick takes.
-   * The MIX is not read; full, like the fuse's.
+   * The GAS canister streaming. DECODED: the projectile's every-5th-frame arm
+   * starts sound **8 = BG_GAS** on the canister at frame 15 of the flight, at
+   * 100/100, looping and riding it for as long as it lives (0x4365e8) — play
+   * had already named the sample cold: "газовая граната так делает". Which
+   * canisters stream is the `gasHissing` poll's (audio/battleAudio.ts).
    */
   gasHiss: { sound: 'BG_GAS', volume: 100, pitch: 100, place: Place.RidingKept, loop: true },
   /**

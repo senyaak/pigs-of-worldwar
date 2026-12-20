@@ -285,7 +285,8 @@ test('how each cue stands in the world is its call site\'s own', { tag: '@nodata
     if (barrel === null) throw new Error(`skill ${gun} makes no report`)
     expect(BATTLE_SOUNDS[barrel].place, `skill ${gun}`).toBe(Place.Point)
   }
-  // exe: 0x468A70, 0x468A91 — the gibbing's two sounds pass 1; no other does.
+  // exe: 0x468A70, 0x468A91 — the gibbing's two sounds pass 1; nothing else on the
+  // ring does.
   const priorities = Object.entries(BATTLE_SOUNDS).filter(([, cue]) => cue.priority !== undefined)
   expect(priorities.map(([moment, cue]) => [moment, cue.priority])).toEqual([['gibStab', 1], ['gibFart', 1]])
 })
