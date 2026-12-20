@@ -56,7 +56,8 @@ export const drawn = (pig: Pig, away: boolean): boolean => !pig.gone && !pig.hid
  * table health (0x48DBAE..0x48DBE7; `objects/breakable-wake.md` § The
  * heal-back), and refuses a piece with the map's fixed bit, so CAMP's and
  * DEMO's floors never are (0x48D999). The wake 0x4A9720 is the byte's other
- * writer, and nothing in this engine wakes a piece at rest.
+ * writer (lib/game/wokenPieces.ts, `wake`), which nothing in a battle calls yet
+ * (#590).
  */
 export const loose = (target: Target): boolean => !target.atRest
 

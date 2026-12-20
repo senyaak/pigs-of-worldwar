@@ -39,11 +39,15 @@ and their health `lib/game/breakable.ts`.
   `[obj+0xB2]` = 0 (0x48D260..0x48D2B9; `objects/breakable-wake.md` § The
   heal-back), listed by name in `lib/game/breakable.ts` (`healsBack`). Spec
   `unit/pieceDamage.spec.ts`, R2.
-- `[gap]` **The wake and the nudge are not built**, so nothing reads the
-  fixed bit there yet: the wake 0x4A9720 refuses a fixed piece for every
-  class but the pickup, after its ten-awake-bodies break (0x4A9786,
-  0x4A97AE), and a mover with the bit disturbs nothing resting on it
-  (0x4A9826; `objects/fixed-bit.md` § Its readers). A piece knocked loose is
+- `[exe]` **The wake refuses a fixed piece** (0x4A97AE; `objects/fixed-bit.md`
+  § Its readers): `wake` in `lib/game/wokenPieces.ts`
+  ([loose-scenery.md](loose-scenery.md)). Spec `unit/wokenPiece.spec.ts`,
+  "what wakes".
+- `[gap]` **The rest of the bit's readers there are not built**: the
+  ten-awake-bodies break the wake runs before it (0x4A9786) is
+  [#1229](https://github.com/senyaak/pigs-of-worldwar/issues/1229); the nudge,
+  where a mover with the bit disturbs nothing resting on it (0x4A9826), and
+  every caller of the wake are
   [#590](https://github.com/senyaak/pigs-of-worldwar/issues/590).
 - `[gap]` **A HIDE decoy keeps its own damage path** (`lib/game/hide.ts`,
   `absorb`), without the heal-back a crate disguise gets
