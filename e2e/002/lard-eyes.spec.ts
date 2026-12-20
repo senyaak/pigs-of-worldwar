@@ -49,7 +49,8 @@ test.beforeAll(() => {
 async function fightLard(page: Page): Promise<void> {
   const squad = newSquad(
     ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY'],
-    [8, 2, 4, 1, 3, 7, 5, 6]
+    [8, 2, 4, 1, 3, 7, 5, 6],
+    0
   )
   const fresh = newGame(TEAM, 0, squad, new Date().toISOString())
   const save = {

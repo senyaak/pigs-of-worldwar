@@ -96,7 +96,7 @@ test('the list opens on the campaign position and the arrows stop at the ends', 
 })
 
 test('SELECT moves the campaign to the chosen position', { tag: '@nodata' }, () => {
-  const save = newGame(NAUGHTY, 0, newSquad(NAMES, [0, 1, 2, 3, 4, 5, 6, 7]), MADE_AT)
+  const save = newGame(NAUGHTY, 0, newSquad(NAMES, [0, 1, 2, 3, 4, 5, 6, 7], 0), MADE_AT)
   // exe: 0x41A2DE..0x41A2F7 — the launch takes the map off the cursor and
   // writes the cursor into the team's position byte.
   const jumped = cheatPick({ ...save, position: 4 }, 11, PICKED_AT)

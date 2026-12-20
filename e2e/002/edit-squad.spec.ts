@@ -90,7 +90,7 @@ test('a mission lost with two dead: R.I.P. on the page, all eight back after ESC
   test.setTimeout(180_000)
 
   const save = {
-    ...newGame('LOSERS', 0, newSquad(NAMES, [0, 1, 2, 3, 4, 5, 6, 7]), new Date().toISOString()),
+    ...newGame('LOSERS', 0, newSquad(NAMES, [0, 1, 2, 3, 4, 5, 6, 7], 0), new Date().toISOString()),
     position: POSITION,
     tokens: 3,
     careerChosen: true

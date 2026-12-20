@@ -86,7 +86,7 @@ const team = (name: string): SaveGame => ({
   ...newGame(
     name,
     0,
-    newSquad(['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY'], [0, 1, 2, 3, 4, 5, 6, 7]),
+    newSquad(['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY'], [0, 1, 2, 3, 4, 5, 6, 7], 0),
     new Date().toISOString()
   ),
   position: 2,

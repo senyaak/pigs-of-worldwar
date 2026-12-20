@@ -23,7 +23,7 @@ import { RowFace, debriefRows } from '../src/renderer/src/ui/debriefRows'
 
 const NAMES = ['P0', 'P1', 'P2', 'P3', 'P4', 'R5', 'R6', 'R7']
 const IDENTITIES = [8, 2, 4, 1, 3, 7, 5, 6]
-const squadOf = (): Pig[] => newSquad(NAMES, IDENTITIES)
+const squadOf = (): Pig[] => newSquad(NAMES, IDENTITIES, 0)
 
 /** The campaign standing at `position`, with `tokens` to spend. */
 function raiseAt(position: number, tokens: number): void {
@@ -181,7 +181,7 @@ test('R3: the mark outlives the next win for a pig that came through it alive, a
   fall(squad, 0)
   fall(squad, 1)
   fall(squad, 2)
-  const { squad: next } = regroup(squad, 0)
+  const { squad: next } = regroup(squad, 0, 0)
   // Slot 0 was lost: R7 steps in with its 2; slots 1, 2 got up with a 2;
   // slots 3, 4 came through with their 1; DRAFT1 at the bottom with a 2.
   expect(next.map((pig) => [pig.name, pig.lossMark])).toEqual([
@@ -217,7 +217,7 @@ test('R4: a win that lost pigs for good fills the holes from the bottom of the b
   const after = (order: number[]): string[] => {
     const squad = squadOf()
     for (const slot of order) fall(squad, slot)
-    return regroup(squad, 0).squad.map((pig) => pig.name)
+    return regroup(squad, 0, 0).squad.map((pig) => pig.name)
   }
   // One gone (three down, slot 1 first): slot 7 steps in.
   // roster-fill.py: P0 -- P2 P3 P4 R5 R6 R7 -> P0 R7 P2 P3 P4 R5 R6 DRAFT1
