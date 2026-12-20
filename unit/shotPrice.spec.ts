@@ -26,6 +26,7 @@ const pig = (over: Partial<FieldPig> & { id: number; side: number }, exeY = 0): 
   return {
     x: 0,
     z: 0,
+    nation: over.side,
     rank,
     health: max,
     maxHealth: max,

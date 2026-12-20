@@ -30,8 +30,8 @@ import { kill } from '../src/lib/game/health'
 
 /** A computer's sting: the American set's first, clip 4 (unit/turnMusic.spec.ts). */
 const STING = 4
-/** Side 0 British, side 1 American, by NATION index (lib/game/nations.ts). */
-const NATIONS = [0, 2]
+/** The computer's pig comes from America, by NATION index (lib/game/nations.ts). */
+const AMERICAN = 2
 /** exe: 0x48FB08 pushes 0x1C, clip 28, and clip N is Track{N+3} (0x43B4E2). */
 const END = { clip: 28, track: 'MUSIC/Track31.ogg' }
 
@@ -88,7 +88,7 @@ async function endBattle(players: number, fallen: number[], { training = false, 
   const bus = createBus()
   const events: BattleEvent['kind'][] = []
   bus.on((event) => events.push(event.kind))
-  const sound = createBattleSound(bus, { nations: NATIONS, training, instructor: () => false })
+  const sound = createBattleSound(bus, { training, instructor: () => false })
   try {
     const flat = (): number => 0
     const engine = createEngine({
@@ -112,7 +112,7 @@ async function endBattle(players: number, fallen: number[], { training = false, 
     if (!music) throw new Error('the battle put no music on the console')
     // The computer's turn opened on its sting, and it is still sounding.
     const [b] = game.players[1].pigs
-    bus.emit({ kind: 'turnBegan', pig: b.id, player: 1, computer: true, health: b.health, voice: b.voice, poisoned: false, sheltered: false })
+    bus.emit({ kind: 'turnBegan', pig: b.id, player: 1, computer: true, health: b.health, voice: b.voice, origin: AMERICAN, poisoned: false, sheltered: false })
     await loaded()
     expect(music.now().clip, 'the sting is playing').toBe(STING)
 

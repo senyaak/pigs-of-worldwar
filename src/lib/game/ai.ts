@@ -74,6 +74,9 @@ export interface FieldPig {
   z: number
   /** Its side, the battle's player index. */
   side: number
+  /** Whose uniform it wears, `[pig+0x1E4]`: what the price of a building
+   * asks of the pig inside (lib/game/buildingPrice.ts). */
+  nation: Pig['nation']
   /** `[pig+0x19C]`, 0..16. */
   rank: Pig['pigClass']
   /** `[pig+0x4C]`, in points. */

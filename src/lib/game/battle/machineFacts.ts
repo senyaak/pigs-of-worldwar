@@ -48,6 +48,9 @@ const mountsOf = (core: BattleCore): MountFact[] =>
     const record = core.scenery.objects.find((one) => one.id === mount.id)
     if (record === undefined) throw new Error(`mount ${mount.id} has no record on the map`)
     const at = mountCentre(mount)
+    // The pig on its list longest, 0x43F8F0.
+    const [head] = core.indoors.aboard(mount.id)
+    const first = core.game.players.flatMap((player) => player.pigs).find((pig) => pig.id === head)
     return [
       {
         id: mount.id,
@@ -61,7 +64,7 @@ const mountsOf = (core: BattleCore): MountFact[] =>
         magazine: mount.magazine.map((cell) => ({ ...cell })),
         room: mountRoom(mount.mount, mount.kind),
         aboard: core.indoors.occupants(mount.id),
-        holder: core.indoors.holder(mount.id)
+        holder: first === undefined ? null : first.nation
       }
     ]
   })
@@ -182,6 +185,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
             y: pig.position.y,
             z: pig.position.z,
             side,
+            nation: pig.nation,
             rank: pig.pigClass,
             health: pig.health,
             maxHealth: maxHealthFor(pig.record),

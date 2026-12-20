@@ -21,6 +21,7 @@ import type { Aftermath } from './aftermath'
 import type { AirDrops } from './airDrop'
 import type { Anim } from './anim'
 import { aftermathBeat, payScriptStep } from './battle/aftermathBeat'
+import { ambientGate } from './battle/ambientGate'
 import { tickBeat } from './battle/clockTick'
 import type { ClockTickView } from './battle/clockTick'
 import { createCore } from './battle/core'
@@ -73,6 +74,7 @@ import type { Guided } from './guided'
 import type { Homing } from './homing'
 import type { AirStrike } from './airStrike'
 import type { Airships } from './airships'
+import type { AmbientAirships } from './ambientAirships'
 import type { StrikeCamera } from './strikeCamera'
 import type { BlastCamera } from './blastCamera'
 import type { HandRow } from './handRow'
@@ -155,6 +157,8 @@ export interface BattleParts {
    * airships it sends (lib/game/airships.ts). */
   airStrike: AirStrike
   airships: Airships
+  /** …and the one the battle sends by itself (lib/game/ambientAirships.ts). */
+  ambient: AmbientAirships
   /** …and the camera they take (lib/game/strikeCamera.ts). */
   strikeCamera: StrikeCamera
   /** …and the camera a blast takes, mode 2 (lib/game/blastCamera.ts). */
@@ -665,6 +669,8 @@ export function createBattle(parts: BattleParts): Battle {
     answerAction(core, acting)
     if (doorBeat(core, acting)) return
     if (fireButton(core, acting)) return
+    // …and, with the pig still in hand, the airship nobody asks for.
+    ambientGate(core, delta)
     // A GUIDED MISSILE in the air takes the walk keys…
     steerMissile(core)
     // …and so does 34's targeting view, while it is up.
