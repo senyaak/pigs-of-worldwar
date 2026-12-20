@@ -26,7 +26,7 @@ import { createBus } from '../src/lib/game/events'
 
 /** A body with a real waist: the centre of gravity stands 100 above the
  * soles, the way a measured pig's does (lib/game/body.ts). */
-const BODY = { footOffset: 100, crownRise: 80 }
+const BODY = { footOffset: 100 }
 
 // A GRENADE's own row: thirty points over 1024, thrown with its FORCE of
 // 2600 (lib/game/blast.ts — the throw is the force's, not the damage's).

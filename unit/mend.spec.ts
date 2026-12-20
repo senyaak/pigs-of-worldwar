@@ -19,7 +19,7 @@ import type { Velocity } from '../src/lib/game/tumble'
 import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
 
-const BODY = { footOffset: 100, crownRise: 80 }
+const BODY = { footOffset: 100 }
 
 /** The ball's own charge, straight off its row — which also pins the row. */
 const row = lobOf(SKILL.MEDICINE_BALL)!

@@ -11,7 +11,7 @@
 // Pure, like the rest of lib/game.
 
 export enum HeartTint {
-  /** No status the plate shows: the heart's own pink. */
+  /** No status the plate shows: the table's index 0, red. */
   Plain,
   /** The poison's bit 8: green. */
   Poisoned,
