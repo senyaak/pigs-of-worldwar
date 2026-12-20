@@ -410,7 +410,7 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[gap]` A pig whose class drowns never reaches that step: the brain's own
   shore rung, which stands before every arm (`lib/game/grunt.ts`, "IN THE
   WATER a non-swimmer has exactly one thought"), walks it out by a ring search
-  of its own first. The rung cites no reading.
+  of its own first. The rung cites no reading: #1354.
 - `[exe]` No plan is ever of kind 4: the scorer gives kind 4 no price
   (0x442609..0x442623 → 0x443F67) and keeps only a record priced above 0
   (0x443F85; `ai/skill-choice.md`, "Kind 4 has no arm in the scorer"), so its
