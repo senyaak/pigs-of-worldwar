@@ -33,6 +33,8 @@ test('the sound and the bindings go out with the army and come back with it', { 
   // 0x42C414 writes the team, its four sound bytes among the rest.
   const settings = changed()
   expect(parse(serialise(campaign, settings))!.settings).toEqual(settings)
+  // Each byte in its own place: the values `changed` was given.
+  expect(settings.sound).toEqual({ mode: 2, master: 3, sfx: 7, voices: 0 })
   expect(settings.sound).not.toEqual(newArmySettings().sound)
   expect(settings.keys).not.toEqual(newArmySettings().keys)
   expect(settings.pad).not.toEqual(newArmySettings().pad)

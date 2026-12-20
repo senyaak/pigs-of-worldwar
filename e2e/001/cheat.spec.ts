@@ -113,7 +113,9 @@ const clientPoint = (page: Page, box: Box): Promise<{ x: number; y: number }> =>
  * to the squad, and the army saved, whose file says it.
  */
 async function positionAfter(page: Page): Promise<number> {
-  await tap(page, 'menuBack')
+  // A key on the pig map skips one phase of its three.
+  const map = page.locator('#pigmap')
+  for (let phase = 0; phase < 3 && (await map.isVisible()); phase++) await tap(page, 'menuSelect')
   await expect(page.locator('#briefing')).toBeVisible()
   await expect
     .poll(
