@@ -2,10 +2,13 @@
 // surface in ipc.ts, asset loading in assets.ts.
 
 import { app, BrowserWindow, Menu } from 'electron'
+import type { Display } from 'electron'
 import path from 'node:path'
 
 import { resolveGameDir } from './gameDir'
 import { registerIpc } from './ipc'
+import { runLauncher } from './launcher'
+import { PARKED } from './parked'
 import { watchRenderer, watchdogWanted } from './watchdog'
 import { stopBrain } from './brainHost'
 import { watchFailures } from './failures'
@@ -43,7 +46,9 @@ function useMenuWithoutF11(): void {
   )
 }
 
-function createWindow(): void {
+/** The game's own window, on the display the launcher's Display Adaptor names —
+ * or, for the primary one, wherever the platform puts it: null. */
+function createWindow(display: Display | null): void {
   // The game runs borderless fullscreen. --windowed (or POW_WINDOWED=1, for
   // launchers that swallow argv — electron-vite preview does) keeps a desktop
   // window; dev (HMR) defaults to windowed too, --fullscreen overrides. The
@@ -64,10 +69,8 @@ function createWindow(): void {
   //
   // It still draws: background throttling is off for every window, below.
   const noFocus = process.env['POW_NO_FOCUS'] === '1'
-  /** Far enough off any real desktop that no arrangement of monitors
-   * reaches it, and not so far that a window manager refuses the move. */
-  const PARKED: [number, number] = [-4000, -4000]
   const window = new BrowserWindow({
+    ...(display === null ? {} : { x: display.workArea.x, y: display.workArea.y }),
     ...(windowed ? { width: 1100, height: 750 } : { fullscreen: true, frame: false }),
     show: false,
     autoHideMenuBar: true,
@@ -122,10 +125,10 @@ void app.whenReady().then(() => {
   resolveGameDir()
   registerIpc()
   useMenuWithoutF11()
-  createWindow()
+  void runLauncher(createWindow)
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) void runLauncher(createWindow)
   })
 })
 

@@ -10,15 +10,18 @@
 // arriving leaks into the thing that stands and walks.
 
 import * as THREE from 'three'
-import type { Bone, Model, Texture } from '../api'
+import type { Bone } from '../api'
+import { BodyModel } from '../../../lib/game/detailLevel'
 import type { Pig } from '../../../lib/game/game'
 import { restingY } from '../../../lib/game/locomotion'
 import { isDead } from '../../../lib/game/health'
 import type { TerrainQuery } from '../../../lib/game/terrain'
-import { buildPig } from './pig'
 import type { Pig as PigMesh } from './pig'
 import type { Quat } from '../../../lib/game/quaternion'
-import { classArt } from './soldiers'
+import { buildWholePig } from './pigBodies'
+import type { BodyArt, BodyArts, PigBodies } from './pigBodies'
+import { bodyNames, classArt } from './soldiers'
+import type { Dress } from './soldiers'
 import { HEAD, unresolve } from './heldWeapon'
 import { buildModelGeometry, buildTextureMaterials } from './modelMesh'
 import { HAT_CLASSES, SKIN_COLOURS, skinOf } from '../../../lib/game/nations'
@@ -26,8 +29,8 @@ import { HIDDEN_CLASSES } from '../../../lib/game/scanner'
 import type { PigPlate } from '../contracts/overlay'
 
 /**
- * One dressed soldier model: the geometry out of `Chars/british.mad` and the
- * skins out of whichever nation's `.MTD` (lib/game/nations.ts).
+ * One dressed soldier: the three models of its class out of `Chars/british.mad`
+ * and the skins out of whichever nation's `.MTD` (lib/game/nations.ts).
  *
  * All seven archives hold the same 120 entries under the same names at the
  * same sizes, so one set of faces indexes any of them — a nation is a repaint.
@@ -35,12 +38,11 @@ import type { PigPlate } from '../contracts/overlay'
  * looking one up by `base` alone silently dressed both sides the same.
  */
 export interface SoldierArt {
-  /** Archive base name, e.g. `pcgru_hi` (three/soldiers.ts). */
-  base: string
+  /** The class's archive base name, e.g. `pcgru_me` (three/soldiers.ts). */
+  base: Dress
   /** Which nation these skins are, 0..6. */
   nation: number
-  model: Model
-  textures: Texture[]
+  models: BodyArts
 }
 
 // The model's own forward axis. It belongs to the RULES now — a bone's world
@@ -53,12 +55,16 @@ export { PIG_HEADING_OFFSET }
 export interface Soldier {
   readonly pig: Pig
   readonly mesh: PigMesh
+  /** The three models it may be drawn in, and which it is (three/pigBodies.ts). */
+  readonly bodies: PigBodies
   /** The skinned mesh itself, parented into the battle's root. Anything that
    * rides ON a pig — a canopy — hangs off this. */
   readonly node: THREE.Object3D
-  /** The archive base actually drawn, which is the fallback when the pig's
-   * class had no art of its own. */
-  readonly art: string
+  /** The archive base its class is dressed in, which is the fallback when the
+   * class had no art of its own… */
+  readonly art: Dress
+  /** …and the one of its three models the last frame drew. */
+  drawnArt(): string
   /** Which nation's skins it is wearing, and whether a nation HAT went on its
    * head — only the heavy-gunner family gets one (lib/game/nations.ts). */
   readonly nation: number
@@ -139,7 +145,7 @@ export interface SquadAssets {
    * carries its headgear in its own mesh, and the exe zeroes the attachment
    * slot for it. A nation with no entry simply goes bare-headed.
    */
-  hats: ReadonlyMap<number, { model: Model; textures: Texture[] }>
+  hats: ReadonlyMap<number, BodyArt>
 }
 
 /**
@@ -157,7 +163,7 @@ export interface SquadAssets {
  */
 function wearHat(
   mesh: PigMesh,
-  hat: { model: Model; textures: Texture[] } | null,
+  hat: BodyArt | null,
   pigClass: number
 ): boolean {
   if (!hat || !HAT_CLASSES.has(pigClass)) return false
@@ -197,7 +203,7 @@ export function fieldSquad(
   const members = pigs.map((pig) => {
     const { nation } = pig
     const art = artFor(pig.pigClass, nation)
-    const mesh = buildPig(art.model, art.textures, assets.skeleton)
+    const { pig: mesh, bodies } = buildWholePig(art.models, assets.skeleton, BodyModel.Middle)
     const hat = wearHat(mesh, assets.hats.get(nation) ?? null, pig.pigClass)
     // buildPig wraps the mesh in its own converted group; the battle has one
     // already, so only the mesh moves across.
@@ -207,23 +213,13 @@ export function fieldSquad(
      * offset is added to this rather than replacing it (pig.HIR gives the pig's
      * own root (0,0,0), but nothing here should depend on that). */
     const bind0 = mesh.bones[0]?.position.clone() ?? new THREE.Vector3()
-    /** The materials painting this pig's eyes and mouth — what `wearFace`
-     * swaps. Found by the texture the draw group references, because the
-     * materials come out of `buildTextureMaterials` one per group in group
-     * order. */
-    const faceSlots = art.model.groups.flatMap((group, index) => {
-      const name = (art.textures[group.texture]?.name ?? '').toLowerCase()
-      const part = name.startsWith('eyes') ? 'eyes' : name.startsWith('gobs') ? 'gob' : null
-      const material = Array.isArray(mesh.mesh.material) ? mesh.mesh.material[index] : null
-      if (!part || !(material instanceof THREE.MeshStandardMaterial)) return []
-      return [{ part, material }]
-    })
-
     const soldier: Soldier = {
       pig,
       mesh,
+      bodies,
       node,
       art: art.base,
+      drawnArt: () => bodyNames(art.base)[bodies.worn()],
       nation: art.nation,
       hat,
       side: sideOf.get(pig.id) ?? 0,
@@ -250,7 +246,7 @@ export function fieldSquad(
         node.rotation.y = heading + PIG_HEADING_OFFSET
       },
       wearFace(eyes, gob) {
-        for (const slot of faceSlots) {
+        for (const slot of bodies.faces) {
           const wanted = slot.part === 'eyes' ? eyes : gob
           if (slot.material.map === wanted) continue
           slot.material.map = wanted
@@ -259,7 +255,8 @@ export function fieldSquad(
       },
       face() {
         const named = (part: 'eyes' | 'gob'): string[] =>
-          faceSlots
+          bodies
+            .shownFaces()
             .filter((slot) => slot.part === part)
             .map((slot) => (slot.material.map === null ? '' : slot.material.map.name))
         return { eyes: named('eyes'), gob: named('gob') }
@@ -346,7 +343,7 @@ export function fieldSquad(
       members.splice(next < 0 ? members.length : next, 0, back)
     },
     dispose() {
-      for (const { mesh } of [...members, ...fallen]) mesh.dispose()
+      for (const { bodies } of [...members, ...fallen]) bodies.dispose()
     }
   }
 }

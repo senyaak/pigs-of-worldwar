@@ -19,9 +19,12 @@ import type { SpriteSet } from './sprites'
 import { SKIN_HATS, skinOf } from '../../../lib/game/nations'
 import { NATIONS } from '../../../lib/game/teams'
 import { Shade } from '../../../lib/game/textShade'
-import { buildFrontendPig, CHAR_ARCHIVE, HAT_ARCHIVE, IDLE_CLIP, NATION_SKINS, PIG_ART } from '../three/frontendPig'
+import { buildFrontendPig, HAT_ARCHIVE, IDLE_CLIP, NATION_SKINS, PIG_ART, PIG_DEPTH } from '../three/frontendPig'
 import type { FrontendPig, Outfit } from '../three/frontendPig'
+import { bodyModel } from '../../../lib/game/detailLevel'
+import type { BodyModel, DetailInForce } from '../../../lib/game/detailLevel'
 import { reportFailure } from '../failures/report'
+import { CHAR_ARCHIVE, loadBodies } from './bodyArts'
 
 /** Where the pig and its turntable sit — record 3's, not the kind's. */
 const PIG_LAYOUT = {
@@ -38,6 +41,9 @@ const PIG_LAYOUT = {
    * like the pig above it. **`[CHECK — remake]`**. */
   stand: { x: 68, y: 318 }
 }
+
+/** Row 0's skin, TOMMY'S TROTTERS'. */
+const BRITISH = 0
 
 /** fetext: the title, then the six armies. Record 3's own consecutive block. */
 const TITLE_TEXT = 24
@@ -58,7 +64,9 @@ export interface TeamScreen {
   layout: TeamLayout
 }
 
-export function initTeamScreen(handlers: {
+/** `detail` is the distances its pig's model is picked by: High's until a battle
+ * has ended, the player's own after (lib/game/detailLevel.ts). */
+export function initTeamScreen(detail: DetailInForce, handlers: {
   /** The army the player settled on, 0..5 — the nation index
    * `lib/game/teams.ts` counts by, which is also `team+0x28E`. */
   onPick: (nation: number) => void
@@ -75,6 +83,8 @@ export function initTeamScreen(handlers: {
   /** Whether the pig has been asked for — once, however often `load` runs. */
   let pigAsked = false
   const outfits = new Map<number, Outfit>()
+  /** Which of its three models it stands on the turntable in. */
+  const model = (): BodyModel => bodyModel(detail.distances, PIG_DEPTH)
   const pigLayout = {
     pig: { ...PIG_LAYOUT.pig },
     stand: { ...PIG_LAYOUT.stand }
@@ -159,6 +169,11 @@ export function initTeamScreen(handlers: {
 
   return {
     ...screen,
+    enter() {
+      // A battle may have ended since it was last up.
+      if (pig) pig.wear(model())
+      screen.enter()
+    },
     async load() {
       await screen.load()
       // The six armies are named in fetext, and so are their pigs — one block
@@ -173,7 +188,7 @@ export function initTeamScreen(handlers: {
       // goes wrong leaves it out rather than taking the list down with it.
       try {
         const [built, clips] = await Promise.all([
-          window.api.loadModel(CHAR_ARCHIVE, PIG_ART),
+          loadBodies(PIG_ART, BRITISH),
           window.api.loadClips(CHAR_ARCHIVE)
         ])
         if (!built.ok) throw new Error(built.error)
@@ -184,19 +199,19 @@ export function initTeamScreen(handlers: {
         if (!britishHat.ok) reportFailure(`loading the hat ${SKIN_HATS[0]}`, britishHat.error)
         if (!clips.ok) reportFailure("loading the team screen pig's animations", clips.error)
         outfits.set(0, {
-          textures: built.textures,
+          textures: built.arts[model()].textures,
           hat: britishHat.ok ? { model: britishHat.model, textures: britishHat.textures } : null
         })
         pig = buildFrontendPig(
           byId<HTMLDivElement>('team-pig'),
           { width: PIG_LAYOUT.pig.width, height: PIG_LAYOUT.pig.height },
           {
-            model: built.model,
-            textures: built.textures,
+            arts: built.arts,
             skeleton: built.skeleton,
             idle: clips.ok ? (clips.clips[IDLE_CLIP] ?? null) : null
           }
         )
+        pig.wear(model())
         await dress(screen.selected())
       } catch (error) {
         reportFailure("loading the team screen's pig", error)

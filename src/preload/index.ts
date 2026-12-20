@@ -8,6 +8,7 @@ ipcRenderer.on('watchdog:ping', () => {
 })
 
 contextBridge.exposeInMainWorld('api', {
+  launch: ipcRenderer.sendSync('launch:settings') as unknown,
   getGameDir: (): Promise<string | null> => ipcRenderer.invoke('game:getDir'),
   coldStart: (): Promise<boolean> => ipcRenderer.invoke('app:coldStart'),
   selectGameDir: (): Promise<string | null> => ipcRenderer.invoke('game:selectDir'),

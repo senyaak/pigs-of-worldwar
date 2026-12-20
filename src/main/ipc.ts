@@ -8,6 +8,7 @@ import { promises as fs } from 'node:fs'
 
 import { parseArchive } from '../lib/formats/mad'
 import { getGameDir, insideGameDir, setGameDir, walkDir } from './gameDir'
+import { launchSettings } from './launchFile'
 import { deleteSave, listSaves, readSave, savesDir, writeSave } from './saves'
 import { logTelemetry } from './telemetry'
 import { BRAIN_SEND, sendToBrain } from './brainHost'
@@ -61,6 +62,12 @@ export function registerIpc(): void {
   // the e2e suite sets it on every launch but the specs about the two, as
   // POW_MUTE silences a run (e2e/launch.ts).
   ipcMain.handle('app:coldStart', () => process.env['POW_COLD_START'] !== '0')
+
+  // What the launcher was started on (./launchFile.ts), answered at once: the
+  // preload hands the page a value, not a promise of one.
+  ipcMain.on('launch:settings', (event) => {
+    event.returnValue = launchSettings()
+  })
 
   // The dialog below is a native picker no e2e test can drive — this is the
   // test-reachable way to set the folder (docs/testing.md).

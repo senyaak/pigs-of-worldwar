@@ -14,6 +14,7 @@ import { barrelOfRecord } from '../../../../lib/game/barrel'
 import { MODEL_SCALE } from '../../../../lib/game/scale'
 import { exposeBattleDebug } from '../debug'
 import { HEAD } from '../heldWeapon'
+import { drawnBodies } from './bodies'
 import type { SceneCore } from './core'
 import { warp } from './jumps'
 import { blips, eye } from './mapReadout'
@@ -165,6 +166,7 @@ export const exposeDebug = (core: SceneCore): void => {
       return link.hotseat
     },
     objectCount: assets.objects.length,
+    bodies: () => drawnBodies(core),
     camera: host.camera,
     drawThrough: host.drawThrough,
     canvas: host.canvas,

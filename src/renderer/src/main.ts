@@ -87,7 +87,8 @@ import {
   showInsteadOfMission
 } from '../../lib/game/pryingPigs'
 import { PROVING_GROUND } from '../../lib/game/provingGround'
-import { seeded } from '../../lib/game/random'
+import { createDetailInForce } from '../../lib/game/detailLevel'
+import { DEFAULT_SEED, seeded } from '../../lib/game/random'
 import { costOf, promotionsFrom } from '../../lib/game/ranks'
 import { promote as promotePig, renamePig, swapPigs } from '../../lib/game/promotion'
 import * as campaign from './campaign'
@@ -114,6 +115,12 @@ import {
 } from './ui/particles/list'
 
 watchFailures()
+
+/** What the launcher was started on (src/main/launcher.ts)… */
+const launchSettings = window.api.launch
+/** …and the distances its Detail Level leaves the library with, for the battle
+ * and for the front end's own pigs (lib/game/detailLevel.ts). */
+const detail = createDetailInForce(launchSettings.detail)
 
 /** The front end's records, and every other view. */
 type View =
@@ -399,7 +406,7 @@ const toMainMenu = (): void => show('menu')
  * battle and what follows it, and before a one-player mission
  * (`pigmap/load-screen.md`, 0x47FCD0).
  */
-const loadingPig = initLoadingPig()
+const loadingPig = initLoadingPig(detail)
 
 /** The C library's `rand()`: 0..0x7FFF. The exe's own rolls (0x4AE3E0). */
 const rand = (): number => Math.floor(Math.random() * 0x8000)
@@ -648,14 +655,19 @@ const briefing = initBriefing({
 // carries those words and has no reader anywhere in the executable. What is
 // left calling itself `aborted` is the toolbar's walk-out, which is the
 // remake's own button and has no original to be faithful to.
-const battle = initBattle((exit, fallen, kills, points, rotations, results) => {
+const battle = initBattle(launchSettings, detail, (exit, fallen, kills, points, rotations, results) => {
   // Every way out of a battle comes back into the frontend through the host's
   // between-missions call (0x47E82E, `frontend/level-source-reset.md` § Every
   // way out of a battle); the cold visit is over for this launch. The
   // remake's own doors — a map opened straight, the proving ground — have no
   // original and leave it as it was.
   if (campaignBattle || skirmishBattle) frontendVisit = FrontendVisit.BetweenMissions
-  crossAfterBattle(exit, () => afterTheBattle(exit, fallen, kills, points, rotations, results))
+  crossAfterBattle(exit, () => {
+    // Told after the load screen that runs over the battle's last frame: its
+    // call is ahead of this one (0x47E588, 0x47E5F8).
+    detail.battleEnded()
+    afterTheBattle(exit, fallen, kills, points, rotations, results)
+  })
 })
 
 /** Where a battle lands once the load screen after it has run. */
@@ -1036,7 +1048,7 @@ let chosenNation = 0
 /** Whether the army chosen has its campaign already. BACKSPACE on the squad
  * goes back to its name, and a name given again is the same team's. */
 let chosenBegun = false
-const teamScreen = initTeamScreen({
+const teamScreen = initTeamScreen(detail, {
   onPick: (nation) => {
     chosenNation = nation
     chosenBegun = false
@@ -1225,7 +1237,9 @@ const openBattle = (map: string, drop: boolean): Promise<ActionEnd> =>
   runAction(ActionName.OpenBattle, OPEN_BUDGET_MS, async () => {
     campaignBattle = false
     skirmishBattle = false
-    const opened = await battle.open(map, drop)
+    // …and with the same trees every time: a spec that looks at the map is not to
+    // meet another one on its next run.
+    const opened = await battle.open(map, drop, undefined, undefined, undefined, undefined, seeded(DEFAULT_SEED))
     // Already on the strip; the end says which kind it was. A rule of the
     // game's own is a refusal, anything else a failure (failures.md).
     if (!opened.ok) {
@@ -1356,6 +1370,7 @@ if (window.pow) {
     phase: loadingPig.phase,
     skin: loadingPig.skin,
     drawn: loadingPig.drawn,
+    model: loadingPig.model,
     paint: async (skin, draw, pig) => {
       byId('loading-pig').classList.remove('over-battle')
       show('crossing')

@@ -16,6 +16,8 @@ export interface Pig {
   /** Add THIS to the scene; already converted to Y-up. */
   group: THREE.Group
   mesh: THREE.SkinnedMesh
+  /** What the mesh was built with. */
+  body: SkinnedBody
   /** Index-addressable bones, HIR order. */
   bones: THREE.Bone[]
   /** Bind-pose distance from the model origin (hip) down to the soles, in
@@ -30,6 +32,22 @@ export interface Pig {
   crownRise: number
   dispose(): void
 }
+
+/** What a pig is drawn with: a model's geometry, its corners tied to the
+ * bones, and one material per group. */
+export interface SkinnedBody {
+  geometry: THREE.BufferGeometry
+  materials: THREE.Material[]
+}
+
+export const skinnedBody = (
+  model: Model,
+  textures: Texture[],
+  look: Parameters<typeof buildTextureMaterials>[2] = {}
+): SkinnedBody => ({
+  geometry: buildGeometry(model, textures),
+  materials: buildTextureMaterials(model, textures, look)
+})
 
 function buildGeometry(model: Model, textures: Texture[]): THREE.BufferGeometry {
   const cornerCount = model.positions.length / 3
@@ -62,9 +80,15 @@ function buildBones(skeleton: Bone[]): THREE.Bone[] {
   return bones
 }
 
-export function buildPig(model: Model, textures: Texture[], skeleton: Bone[]): Pig {
-  const geometry = buildGeometry(model, textures)
-  const materials = buildTextureMaterials(model, textures)
+/** `look` is how its materials are drawn: lit, unless it says otherwise. */
+export function buildPig(
+  model: Model,
+  textures: Texture[],
+  skeleton: Bone[],
+  look: Parameters<typeof buildTextureMaterials>[2] = {}
+): Pig {
+  const body = skinnedBody(model, textures, look)
+  const { geometry, materials } = body
   const mesh = new THREE.SkinnedMesh(geometry, materials)
 
   const bones = skeleton.length > 0 ? buildBones(skeleton) : [new THREE.Bone()]
@@ -90,6 +114,7 @@ export function buildPig(model: Model, textures: Texture[], skeleton: Bone[]): P
   return {
     group,
     mesh,
+    body,
     bones,
     footOffset,
     crownRise,

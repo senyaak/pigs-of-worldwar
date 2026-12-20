@@ -6,8 +6,11 @@
 
 import { _electron as electron } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { formatLaunch } from '../src/lib/game/launchSettings'
+import type { LaunchSettings } from '../src/lib/game/launchSettings'
 import { tap } from './controller'
 import { Reports } from './reports'
 
@@ -49,6 +52,13 @@ export const SAVE_DIR = path.join(TMP, 'saves')
  */
 export const PROFILE_DIR = path.join(TMP, 'profile')
 
+/**
+ * ...and what the start-up launcher was last told (src/main/launchFile.ts).
+ * Nothing writes this one: no file is a first start, which is what every spec
+ * that does not say otherwise runs at — 640x480, High Detail.
+ */
+const LAUNCH_FILE = path.join(TMP, 'launch.bin')
+
 export interface Launched {
   app: ElectronApplication
   page: Page
@@ -86,6 +96,22 @@ export interface LaunchOptions {
    * specs whose subject is the chain or the title turn it on.
    */
   coldStart?: boolean
+  /**
+   * Whether the launch stops at the START-UP LAUNCHER, which every start of the
+   * game opens with (src/main/launcher.ts). Off unless asked: a spec reaches
+   * the game at once, on what the launcher's file says. With it on, `page` is
+   * the launcher's own, and the game's window is a later one of `app`'s.
+   */
+  launcher?: boolean
+  /** Value for POW_LAUNCH_FILE; a file that is not there unless a spec wants
+   * the game started on settings of its own (`writeLaunch`). */
+  launchFile?: string
+}
+
+/** Leave `settings` in `file` as the launcher would have, for a launch to find. */
+export function writeLaunch(file: string, settings: LaunchSettings): void {
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, formatLaunch(settings), 'utf8')
 }
 
 /**
@@ -124,13 +150,20 @@ export async function launchApp(options: LaunchOptions): Promise<Launched> {
       // nobody is listening to. Set POW_MUTE=0 to hear a run.
       POW_MUTE: process.env['POW_MUTE'] ?? '1',
       // …and straight to the menu, past the cold start (`coldStart` above).
-      POW_COLD_START: options.coldStart === true ? '1' : '0'
+      POW_COLD_START: options.coldStart === true ? '1' : '0',
+      // …and past the launcher before it (`launcher` above).
+      POW_LAUNCHER: options.launcher === true ? '1' : '0',
+      POW_LAUNCH_FILE: options.launchFile ?? LAUNCH_FILE
     } as Record<string, string>
   })
   const reports = new Reports(options.expected ?? [])
   reports.watchMain(app)
   const page = await app.firstWindow()
   reports.watchRenderer(page)
+  // The game's window, where the launcher's came first.
+  app.on('window', (later) => {
+    if (later !== page) reports.watchRenderer(later)
+  })
   await page.waitForLoadState('domcontentloaded')
   return { app, page, errors: reports.errors, log: reports.log }
 }
