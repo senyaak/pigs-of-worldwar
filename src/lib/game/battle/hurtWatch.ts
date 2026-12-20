@@ -24,6 +24,8 @@ import { beginStillness } from './stillness'
 export const turnEndPass = (core: BattleCore): void => {
   const { reaction, state } = core
   const found = reaction.settle()
+  // Dead or hurt, it is the camera's subject, in mode 3 (0x49780B..0x497821).
+  if (found !== null) state.visited = found.pig
   if (found !== null && found.dead) {
     core.corpses.mark(found.pig)
     beginStillness(core)

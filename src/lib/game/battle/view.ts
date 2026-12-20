@@ -2,11 +2,28 @@
 // input layer's of which control set is live.
 
 import type { Battle, BattleView } from '../battle'
+import { originY } from '../body'
 import { layerSights, weaponLayer } from '../controls'
+import { isDead } from '../health'
+import type { Visited } from '../passCamera'
 import type { BattleCore } from './core'
 import { CLOCK_SLACK } from './machineFacts'
 import { pigMayAct } from './mayAct'
 import { committed } from './waits'
+
+/** Camera mode 3's subject, in the camera's frame: the ground plane and height
+ * up (lib/game/passCamera.ts). */
+const visitedOf = ({ game, indoors, state }: BattleCore): Visited | null => {
+  const pig = state.visited
+  if (pig === null) return null
+  return {
+    pig: pig.id,
+    body: { x: pig.position.x, y: -originY(pig.position.y, pig.body), z: pig.position.z },
+    heading: pig.heading,
+    fallen: isDead(pig),
+    inside: indoors.inside(game.currentPig) !== null
+  }
+}
 
 export const viewOf = (core: BattleCore): BattleView => {
   const { game, indoors, dropIn, intent, sights, attack, homingAim, state } = core
@@ -37,6 +54,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     sergeant: state.sarge !== null,
     missing: state.missed !== null,
     hurtWatch: state.hurtWatch === null ? null : state.hurtWatch.pig,
+    visited: visitedOf(core),
     ending: state.ending,
     clock: Math.floor(state.clock + CLOCK_SLACK),
     inside,

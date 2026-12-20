@@ -182,17 +182,15 @@ export const listen = (core: BattleCore): void => {
         if (core.shots.bursting()) return
         if (!state.aftermath) state.aftermath = beginAftermath(at)
       },
-      // **THE DYING PIG WATCHED — the exe's mode 15** (0x4977FC; the name array's
-      // "WATCHING DYING PIG" is 16, one off, `turns/mode-machine.md`; 16 is the
-      // hurt pig's, lib/game/battle/hurtWatch.ts). The dying clip starting
-      // (lib/game/corpses.ts, the state 6 → 7 edge) is the frame the exe's
-      // 0x497760 re-points the camera at whoever was hurt, and the beat to
-      // show it in already exists: `settling()` counts the corpses, so the
-      // aftermath cannot end under the death — it was just aimed at where
-      // the SHOT landed instead of where the body lies. Re-point it, or
-      // begin one for a death no blow announced (a drowning). The body may
-      // go on moving — the sink — so the per-frame mirror below
-      // (`corpses.watching()`, beside the crate's) keeps following it.
+      // **A DEATH HOLDS THE BLOW'S BEAT**: `settling()` counts the corpses, so
+      // the aftermath cannot end under one — it was just aimed at where the
+      // SHOT landed instead of where the body lies. The dying clip starting
+      // (lib/game/corpses.ts, the state 6 → 7 edge) re-points it, or begins
+      // one for a death no blow announced (a drowning). The body may go on
+      // moving — the sink — so the per-frame mirror below
+      // (`corpses.watching()`, beside the crate's) keeps following it. A pig
+      // the turn's end found dead has the camera from the pass instead, the
+      // exe's mode 15 (0x4977FC; `visited`, lib/game/battle/hurtWatch.ts).
       // **A MADNESS CANISTER ENDS: the camera goes to a caught pig** — the last
       // on the list with a running timer (0x437600 -> 0x49EC20), then the hit
       // camera (0x49F740(2, 0), 0x432D0E). The beat it runs in is the blow's
