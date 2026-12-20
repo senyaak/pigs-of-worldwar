@@ -6,7 +6,7 @@
   number.** Whole inside 512 units, then down in a line to a quarter at 512 and that
   divisor: 707 for a grenade, its quarter at 1219. A pig's term is the corner radius of
   the box it is given, 160 × 320 × 160 (`weapons/fire/blast-range-and-rim.md`,
-  0x466F19, 0x4056E2, 0x48CC4F), and not `PIG_RADIUS`. The distance and what the hit
+  0x466F19, 0x4056E2, 0x48CC4F; `lib/game/pigBox.ts`). The distance and what the hit
   loses are cut to whole numbers as well (0x48CC2A, 0x48CC5D). `blastReach` and
   `blastFalloff` in `lib/game/grenade.ts`; `unit/reach.spec.ts` pins the points at a
   distance. The exe's term is the

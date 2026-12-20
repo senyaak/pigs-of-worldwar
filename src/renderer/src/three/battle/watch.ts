@@ -8,27 +8,13 @@ import { originY } from '../../../../lib/game/body'
 import { weaponLayer } from '../../../../lib/game/controls'
 import { HandRow } from '../../../../lib/game/handRow'
 import { StrikeLook } from '../../../../lib/game/strikeCamera'
-import { cutSpot } from '../../../../lib/game/subjectCut'
-import { DYING_DRIFT, DYING_DRIFT_MAX, HAND_VIEW } from '../chase'
+import { HAND_VIEW } from '../chase'
 import type { View } from '../chase'
 import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
 import { drawnAt, drawnStance, pigShot } from './drawn'
 import { scopeEye } from './scopeEye'
 import { inFlight } from './subject'
-
-/** Camera mode 3's cut: 1000 out in front of the pig, looking at its body. The
- * body is the pig's origin, as the press view takes it (docs/facts/camera.md);
- * lib/game/subjectCut.ts carries the read. */
-const cutTo = (core: SceneCore, soldier: Soldier, delta: number | null): void => {
-  const stance = drawnStance(core, soldier)
-  const body = { x: stance.x, y: -originY(stance.y, soldier.pig.body), z: stance.z }
-  // The collision ground, `Map::SampleHeight` (0x4A5140), up-positive.
-  const eye = cutSpot(body, stance.heading, (x, z) => -core.query.height(x, z))
-  core.chase.seat({ x: eye.x, y: -eye.y, z: eye.z }, { x: body.x, y: -body.y, z: body.z }, delta)
-  soldier.node.visible = true
-  core.state.lastView = 'cut'
-}
 
 /**
  * Camera and marker onto a pig, wherever it happens to be standing — or
@@ -80,43 +66,6 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     else chase.watch(at, delta)
     soldier.node.visible = true
     state.lastView = thrown ? 'pursue' : 'watch'
-    return
-  }
-  // A DYING pig is looked in the FACE for the length of its clip — before
-  // the aftermath's ride, because the engine keeps the aftermath alive
-  // under a death and play wants the face, not the point ("камера на
-  // свинью С ЛИЦА"). The rig is the canopy's own face view (three/chase.ts).
-  if (soldier.pig.id === subject.dyingWatch) {
-    // …and it gets there by mode 3's CUT, which a dying subject takes once
-    // (exe: damage/dying-camera.md § The cut, 0x4A1AB9, 0x4A1C7F).
-    if (subject.dyingFor === 0) {
-      cutTo(core, soldier, delta)
-      subject.dyingFor = delta ?? 0
-      return
-    }
-    // …and it BACKS AWAY while it watches — play's rule, the numbers and the
-    // reasoning in three/chase.ts (`DYING_DRIFT`).
-    subject.dyingFor += delta ?? 0
-    chase.follow(
-      drawnStance(core, soldier),
-      soldier.node.position.y,
-      dropInArt.riseOver(soldier.pig.id),
-      delta,
-      'face',
-      0,
-      0,
-      null,
-      Math.min(DYING_DRIFT_MAX, 1 + DYING_DRIFT * subject.dyingFor)
-    )
-    soldier.node.visible = true
-    state.lastView = 'face'
-    return
-  }
-  // A PIG THE TURN'S END LEFT BADLY HURT is looked at from in front: camera
-  // mode 3's cut, made again every step for a living subject, so the camera
-  // stands 1000 out along its heading and looks at its body (`cutTo`).
-  if (soldier.pig.id === state.now.hurtWatch) {
-    cutTo(core, soldier, delta)
     return
   }
   // A BODY A BLOW THREW is WATCHED, and the camera does not follow it —

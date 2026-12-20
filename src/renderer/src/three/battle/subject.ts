@@ -1,6 +1,7 @@
-// WHO THE CAMERA IS ON when it is not simply the acting pig: a pig dying, a
-// body a blow threw, a shot in the air, the survivors of a mission that is
-// over — and the latches the bus sets for the first two (`listeners.ts`).
+// WHO THE CAMERA IS ON when it is not simply the acting pig: the pig the turn's
+// end looks at, a body a blow threw, a shot in the air, the survivors of a
+// mission that is over — and the latch the bus sets for the second
+// (`listeners.ts`).
 
 import { ANIM } from '../../../../lib/game/locomotion'
 import type { FlightShot } from '../../../../lib/game/snapshot'
@@ -8,16 +9,10 @@ import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
 import { watchStrike } from './strikeWatch'
 import { watchBlast } from './blastWatch'
+import { watchVisited } from './passWatch'
 import { watch } from './watch'
 
 export interface Subject {
-  /** The pig whose DYING the camera is on — set by the `dying` event, cleared
-   * by its `remains`. One at a time, like the engine's own watch
-   * (lib/game/corpses.ts, `watching`). */
-  dyingWatch: number | null
-  /** …and how long it has been on it, seconds: the death view walks BACKWARDS
-   * out of the face while the clip runs (three/chase.ts, `DYING_DRIFT`). */
-  dyingFor: number
   /**
    * The pig an ATTACK has just thrown, and how long it has been still since.
    *
@@ -45,8 +40,6 @@ export interface Subject {
 }
 
 export const createSubject = (): Subject => ({
-  dyingWatch: null,
-  dyingFor: 0,
   flungWatch: null,
   sawFling: false
 })
@@ -120,7 +113,7 @@ export const followSubject = (core: SceneCore, active: Soldier, delta: number): 
       // дальше"). Swimming is not settled — the still clock holds while the
       // SWIM clip is on — and only the hard cap (FLUNG_LIMIT) still ends
       // the watch, because a floater that neither drowns nor swims off is
-      // not a show; a drowning hands the camera to the dying watch anyway.
+      // not a show.
       const afloat = body.clip === ANIM.SWIM
       subject.flungWatch.still = afloat || moved > FLUNG_CREEP * step ? 0 : subject.flungWatch.still + step
       // The settle is the flight ending; the LINGER on top is play's second
@@ -130,30 +123,22 @@ export const followSubject = (core: SceneCore, active: Soldier, delta: number): 
       }
     }
   }
+  // **THE PIG THE TURN'S END LOOKS AT has the camera**, dead or badly hurt, and
+  // keeps it until the turn moves on: the pass 0x497760 comes once mode 13's
+  // wait is over (`objects/airship-camera.md`, `turns/mode-machine.md` § Mode
+  // 13), so it takes it from everything the turn itself put it on.
+  if (!state.now.ending && watchVisited(core, active, delta)) return
   // **A STRIKE AIRSHIP has the camera** from the moment it is sent until the
   // turn is handed over: nothing in the turn's wait moves it before then
   // (`objects/airship-camera.md` § When it hands back), so a body its bombs
-  // throw does not take it (lib/game/strikeCamera.ts). The end of a mission
-  // and a death playing out come at the end of that wait, after it.
-  // …and the pass over who was hurt takes it from both: mode 13's wait hands on
-  // to the pass 0x497760 (`objects/airship-camera.md`), which puts the camera
-  // on a hurt pig (lib/game/battle/hurtWatch.ts).
-  const hurt = state.now.hurtWatch
-  if (!state.now.ending && subject.dyingWatch === null && hurt === null && watchStrike(core, active, delta)) return
+  // throw does not take it (lib/game/strikeCamera.ts).
+  if (!state.now.ending && watchStrike(core, active, delta)) return
   // …and so does the camera a BLAST took, mode 2 after 51 SUICIDE: a body the
   // blast throws is its own to follow, not the flung watch's
-  // (lib/game/blastCamera.ts). A death playing out still takes the camera
-  // once everything is still, as the end of the wait hands it to a pig that
-  // was hurt (`turns/mode-machine.md` § Mode 13).
-  if (!state.now.ending && subject.dyingWatch === null && hurt === null && watchBlast(core, active, delta)) return
+  // (lib/game/blastCamera.ts).
+  if (!state.now.ending && watchBlast(core, active, delta)) return
   watch(core,
     (state.now.ending ? squad.of(state.now.ending.watching) : null) ??
-      // …and under a DYING the subject is the dying pig itself — the exe's
-      // mode 15 subject swap. `remains` buries it and hands the camera back.
-      (subject.dyingWatch !== null ? squad.of(subject.dyingWatch) : null) ??
-      // …and at the turn's end a pig left badly hurt, the exe's mode 16: the
-      // pass makes it the camera's subject (0x49780B..0x497812).
-      (hurt !== null ? squad.of(hurt) : null) ??
       // …under a FLING, the body in the air — play's rule, above — but ONLY
       // once the sky is empty. A cluster's first bomblet hurts somebody
       // while four more are still falling, and the body was stealing the

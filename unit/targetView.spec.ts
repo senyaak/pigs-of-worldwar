@@ -21,6 +21,7 @@ import {
   SPRING_SHARE,
   stepTargetView,
   THROWN_REST,
+  bearingPitch,
   TWO_PI_EXE
 } from '../src/lib/game/targetView'
 import type { Pad, TargetView } from '../src/lib/game/targetView'
@@ -236,7 +237,9 @@ test.describe('the camera it opens from — mode 4 on its row', () => {
     const from = restingCamera(PIG, quarter, THROWN_REST)
     expect(Math.abs(from.camera.x)).toBeLessThanOrEqual(1)
     expect(from.camera.z).toBeLessThan(-2800)
-    expect(from.look.yaw).toBe(quarter)
+    // …aimed back along it: one 4096th under the quarter, which is what
+    // 0x44E8A0 makes of one (0x4BC720).
+    expect(from.look.yaw).toBe(quarter - 1)
     const view = openTargetView(from.camera, from.look, from.tilt, PIG)
     let frames = 1
     while (!view.settled) {
@@ -248,4 +251,17 @@ test.describe('the camera it opens from — mode 4 on its row', () => {
     expect(view.camera.y).toBeGreaterThan(14800)
     expect(view.camera.z).toBeLessThan(-1600)
   })
+})
+
+test('a bearing is cut to the 4096th under it: a quarter, a half and three quarters of a turn each come one short', { tag: '@nodata' }, () => {
+  // exe: 0x44E8BF — the arc tangent times the double at 0x4BC720,
+  // 0x40845F306446F9B4, which is 4096 over 2π rounded up to a float, then
+  // truncated (`ftol`, 0x44E8C5): just under the whole number each time.
+  const from = { x: 0, y: 0, z: 0 }
+  const yaw = (x: number, z: number): number => bearingPitch(from, { x, y: 0, z }).yaw
+  expect(yaw(1000, 0)).toBe(0)
+  expect(yaw(0, 1000)).toBe(0x3ff)
+  expect(yaw(-1000, 0)).toBe(0x7ff)
+  // Below nought it is cut toward it, so up: -1023.99 to -1023.
+  expect(yaw(0, -1000)).toBe(0xc01)
 })

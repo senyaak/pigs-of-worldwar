@@ -22,7 +22,7 @@ import {
   DROP_GAP,
   HOVER_FRAMES,
   PIG_DROP_SPEED,
-  PIG_HALF,
+  PIG_HALF_UP,
   holdsTurn,
   launchAirship,
   stepAirship
@@ -207,13 +207,13 @@ test.describe('the flight with the pig aboard', () => {
     // exe: 0x49B140..0x49B144 — the pig's body at the airship's x and z,
     // `y − radius − its own [shape+0x24] − 0x20` (Y-up), and its soles its own
     // half-height lower again. The radius is kind 5's 1024 (0x499D5B), the
-    // pig's half-height 85 (movement/collision-box.md: the 170 box).
+    // pig's half-height 160 (movement/collision-box.md, 0x466F19: 320 tall).
     expect(AIRSHIP_RADIUS).toBe(1024)
-    expect(PIG_HALF).toBe(85)
+    expect(PIG_HALF_UP).toBe(160)
     expect(DROP_GAP).toBe(0x20)
     expect(drop.at).toEqual({
       x: Math.trunc(over.x),
-      y: Math.trunc(over.y) + 1024 + 85 + 0x20 + 85,
+      y: Math.trunc(over.y) + 1024 + 160 + 0x20 + 160,
       z: Math.trunc(over.z)
     })
     // exe: 0x49B190..0x49B1A6 — the pig's `[pig+0x174]` is the hull's own

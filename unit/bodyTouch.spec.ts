@@ -9,9 +9,9 @@
 // switch at 0x432211) — the bazooka's and the mortar's a box of 64 × 128 × 64
 // (0x4322A2), its long side along the flight (row +0x26 = 1,
 // weapons/fire/projectile-pose.md) — and the two boxes meet when they overlap
-// (movement/box-box.md, 0x402610). The pig's box is the remake's, `PIG_RADIUS`
-// each way of its middle (lib/game/bodyTouch.ts `pigBox`; the exe's
-// 160 × 320 × 160 is #575). The thrower's own body is out of the world for
+// (movement/box-box.md, 0x402610). The pig's box is 160 × 320 × 160 from its
+// feet up (movement/collision-box.md, 0x466F19, 0x479860; lib/game/bodyTouch.ts
+// `pigBox`). The thrower's own body is out of the world for
 // the ten frames of its launch hold (weapons/missiles.md, 0x47AFED; weapons/fire/
 // blast-third-pass-phantom-sphere.md: every fire arm writes 0x0A, Update drains
 // it at 0x46D18F), and a round still ARMING is in state 0, which 0x438462 does
@@ -24,7 +24,7 @@ import { test, expect } from '@playwright/test'
 import { createLobs } from '../src/lib/game/lobs'
 import { SUB_SHELL } from '../src/lib/game/grenade'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { ObstacleField, PIG_RADIUS } from '../src/lib/game/obstacles'
+import { ObstacleField } from '../src/lib/game/obstacles'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import type { Point } from '../src/lib/game/pose'
@@ -32,6 +32,10 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { cornerRadius } from '../src/lib/game/projectileCollider'
 import { toExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 const GRENADE = 19
 const MORTAR = 28
@@ -42,7 +46,8 @@ const FLAT = 0
 /** Straight up, 4096 to a turn (weapons/cluster.md, 0x433A48). */
 const UP = 0x400
 
-/** A pig's feet are on the ground at 0 and its centre is this far over them. */
+/** A pig's feet are on the ground at 0 and its model's hip is this far over
+ * them, where these rounds leave from. */
 const BODY = { footOffset: 100, crownRise: 80 }
 
 /** The round's box, 64 × 128 × 64 (exe: 0x4322A2, halved by 0x405650): half
@@ -63,11 +68,9 @@ function squad(count: number): Pig[] {
   return game.players[0].pigs
 }
 
-const centreOf = (pig: Pig): Point => ({
-  x: pig.position.x,
-  y: pig.position.y - BODY.footOffset,
-  z: pig.position.z
-})
+/** The middle of the pig's box, 160 over its feet (exe: movement/collision-box.md
+ * § Where the box stands, 0x479860). */
+const centreOf = (pig: Pig): Point => ({ x: pig.position.x, y: pig.position.y - 160, z: pig.position.z })
 
 const apart = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
@@ -76,9 +79,9 @@ const apart = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y, a
  * space, where heights are doubled (`toExeY`): as far as the round's box can
  * reach the pig's. */
 const withinReach = (burst: Point, centre: Point): boolean =>
-  Math.abs(burst.x - centre.x) <= PIG_RADIUS + ROUND_CORNER &&
-  Math.abs(toExeY(burst.y - centre.y)) <= toExeY(PIG_RADIUS) + ROUND_CORNER &&
-  Math.abs(burst.z - centre.z) <= PIG_RADIUS + ROUND_CORNER
+  Math.abs(burst.x - centre.x) <= PIG_SIDE + ROUND_CORNER &&
+  Math.abs(toExeY(burst.y - centre.y)) <= toExeY(160) + ROUND_CORNER &&
+  Math.abs(burst.z - centre.z) <= PIG_SIDE + ROUND_CORNER
 
 interface Flight {
   /** Where the round was after each step, until it went off. */
@@ -170,7 +173,7 @@ for (const [name, skill, aim] of [
     // ahead, on the pig's near face.
     expect(withinReach(burst, centreOf(target))).toBe(true)
     if (skill === BAZOOKA) {
-      expect(centreOf(target).z - burst.z).toBeGreaterThan(PIG_RADIUS + ROUND_HALF_LENGTH - STEP)
+      expect(centreOf(target).z - burst.z).toBeGreaterThan(PIG_SIDE + ROUND_HALF_LENGTH - STEP)
     }
     // …and short of where it lands with nobody there.
     expect(apart(burst, FROM)).toBeLessThan(apart(landed, FROM))
@@ -182,16 +185,15 @@ test('#483 R1 29 BAZOOKA touches a pig by its own box: 32 either side of its pat
   // given MakeCollider(0, 0x40, 0x80, 0x40) by the arm 0x4322A2 (0x432211),
   // halved by 0x405650: half-extents 32, 64, 32, its long side along its
   // flight (row 10 +0x26 = 1, 0x4C21E6; weapons/fire/projectile-pose.md). Fired
-  // flat along z, it reaches 32 out of its path across x, beside the pig's
-  // box of `PIG_RADIUS` (lib/game/bodyTouch.ts `pigBox`, the remake's size,
-  // #575): a pig 110 to the side — past the birth sphere's 85 + 17.5 — is
-  // touched, one 125 out is not.
+  // flat along z, it reaches 32 out of its path across x, and the pig's box 80
+  // towards it (movement/collision-box.md, 0x466F19): a pig 110 to the side —
+  // past the birth box's 80 + 17.5 — is touched, one 115 out is not.
   const free = freeFlight(BAZOOKA, FLAT, FROM)
   const landed = free.bursts[0]
   const spot = free.path[Math.floor(free.path.length / 2)]
   for (const [side, touched] of [
     [110, true],
-    [125, false]
+    [115, false]
   ] as const) {
     const [thrower, target] = squad(2)
     target.position = { x: spot.x + side, y: 0, z: spot.z }

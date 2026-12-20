@@ -1,0 +1,178 @@
+// CAMERA MODE 3: the camera the turn's end puts on a pig — one it left badly
+// hurt, or one dying.
+//
+// The pass 0x497760 makes the pig the camera's subject and asks for the mode
+// (0x49780B..0x497821; lib/game/battle/hurtWatch.ts). What the player sees
+// (`damage/dying-camera.md` in the disasm repo, the handler 0x4A19E0 and the
+// tail 0x4A0B50):
+//
+// - the CUT: in front of the pig, looking at its body (lib/game/subjectCut.ts).
+//   A living pig is cut to again every step (`scanner/plates-up.md` § Mode 3's
+//   cut); a dead one once, and from then on the camera is SETTLED;
+// - settled, it BACKS OFF: a couple of steps standing, then 20 a step along
+//   the line in front of the body, at the height the cut gave it, the body
+//   sliding up the picture — out to 9200 and no further, until the next pig of
+//   the pass or the next turn;
+// - the next dead pig gets the cut and the backing off from the start.
+//
+// One settled step, in the handler's order: a target point 25 above the camera,
+// the look point a third of the way to the body, the extra distance 20 longer,
+// the target sprung to 1000 and the extra from the look point, turned round to
+// the pig's front and swung off ground that stands in the way; then the common
+// tail, which keeps the target 768 over the ground and moves the camera a sixth
+// of the way to it on the flat and a fifth in height, and only when it is more
+// than 20 off.
+//
+// Not built: the look above its subject the mode before leaves behind
+// (`[cam+0x6C]` takes the old `[cam+0x7C]`, 0x49F78C), which the tail eases to
+// nothing. A turn ended by a shot or with an empty hand reaches the pass in
+// mode 2, which has none; only a weapon still in hand when the clock runs out
+// leaves mode 4's (`turns/crate-turn-camera.md`, 0x494466), and the turn's end
+// does not go through those modes here yet (senyaak/pigs-of-worldwar#782).
+//
+// Its frame is lib/game/pressCamera.ts's — x and z the ground plane, y HEIGHT —
+// and the arithmetic the exe's (lib/game/targetView.ts). Stepped one exe frame
+// per call. Pure: numbers in, numbers out.
+
+import { heldOffGround, probeElevation, wholeSpot } from './cameraProbe'
+import type { ProbeMemo } from './cameraProbe'
+import type { Pig } from './game'
+import type { GroundAt, Spot } from './pressCamera'
+import { CUT_RANGE, cutSpot } from './subjectCut'
+import { bearingPitch, distance, ftol, rotate, spring, swing, turn, word } from './targetView'
+import { yawOfHeading } from './targeting'
+
+/** The target starts this far above the camera (0x4A1E6D). */
+export const TARGET_RAISE = 25
+/** The look point's share of the way to the body, the float 0x4BD688
+ * (0x4A0A76). */
+export const LOOK_SHARE = 0.3330000042915344
+/** The extra distance `[cam+0x7A]` grows this much a step… */
+export const BACK_OFF = 20
+/** …while it is under this (0x4A1FA9): so it ends on 8200. */
+export const EXTRA_BOUND = 0x2000
+/** The tail moves the camera only when the target is further off than this
+ * (`cmp eax, 0x14; jle`, 0x4A0C6D)… */
+export const TAIL_STILL = 0x14
+/** …by these shares of the way, 1/6 on the flat and 1/5 in height (the
+ * doubles 0x4BD6A8 and 0x4BD6A0). */
+export const TAIL_FLAT = 0.166667
+export const TAIL_HEIGHT = 0.2
+/** The elevation is held between level (row 3's column 1, 1024, 0x4D953C) and
+ * 67.5° down, in the `+0x400` frame (0x4A0900). */
+export const ELEVATION_LEVEL = 1024
+export const ELEVATION_STEEPEST = 0x100
+
+/** The pig mode 3 is on, as its handler reads it each step. */
+export interface PassSubject {
+  /** Its body, the hip (lib/game/body.ts). */
+  body: Spot
+  /** Its heading, the remake's own. */
+  heading: number
+  /** Whether it is dead: the exe's state 6 and on (0x4A1A21..0x4A1A34). */
+  fallen: boolean
+  /** Whether the ACTING pig is in a building or vehicle: the distance spring
+   * asks the turn's pig, not the subject, and doubles the row (0x4A0991). */
+  inside: boolean
+}
+
+/** …and which pig that is: what the battle says of the camera's subject for as
+ * long as mode 3 stands (lib/game/battle/state.ts, `visited`). */
+export interface Visited extends PassSubject {
+  pig: Pig['id']
+}
+
+/** Mode 3's camera. */
+export interface PassCamera extends ProbeMemo {
+  camera: Spot
+  /** 4096ths, `[cam+0x8C]` and `[cam+0x88]`: the pitch above level. */
+  yaw: number
+  pitch: number
+  /** The point it looks at, `[cam+0x64]`: the body, caught up with. */
+  look: Spot
+  /** How much further out than the cut it aims to stand, `[cam+0x7A]`. */
+  extra: number
+  /** It has cut to a dead pig and backs off from here on (`[cam+0x5C]`). */
+  settled: boolean
+}
+
+/** The cut, 0x4A1AB9..0x4A1C7F, aimed at the body. */
+const cut = (view: PassCamera, subject: PassSubject, ground: GroundAt): void => {
+  const body = wholeSpot(subject.body)
+  const camera = wholeSpot(cutSpot(subject.body, subject.heading, ground))
+  const aim = bearingPitch(camera, body)
+  view.camera = camera
+  view.yaw = aim.yaw
+  view.pitch = aim.pitch
+  view.look = body
+  view.extra = 0
+  view.settled = subject.fallen
+}
+
+/** 0x4A0870 at a share of 1: the turn from `from` to `to`, the short way. Its
+ * wrap adds 0xFFF and not 0x1000, so a turn through nought ends one short. */
+const yawStep = (from: number, to: number): number => {
+  const gap = from - to
+  if (gap < -0x800) return -(gap + 0xfff)
+  if (gap > 0x800) return 0xfff - gap
+  return gap === 0 ? 0 : -gap
+}
+
+/** 0x4A0900 at a share of 1: how far `now` is above the `wanted` elevation,
+ * held to the bounds. */
+const elevationGap = (now: number, wanted: number): number =>
+  turn(now + 0x400) - Math.max(Math.min(turn(wanted + 0x400), ELEVATION_LEVEL), ELEVATION_STEEPEST)
+
+/** 0x4A0A70: the look point a third of the way to the body. */
+const eased = (look: number, body: number): number => word(look - ftol((look - body) * LOOK_SHARE))
+
+/** The settled branch, 0x4A1E5F..0x4A208B, and the common tail 0x4A0B50. */
+const backOff = (view: PassCamera, subject: PassSubject, ground: GroundAt): void => {
+  const body = wholeSpot(subject.body)
+  const from = view.camera
+  view.look = { x: eased(view.look.x, body.x), y: eased(view.look.y, body.y), z: eased(view.look.z, body.z) }
+  if (view.extra < EXTRA_BOUND) view.extra += BACK_OFF
+  const { look } = view
+  let target: Spot = { x: from.x, y: word(from.y + TARGET_RAISE), z: from.z }
+  target = spring(target, look, CUT_RANGE * (subject.inside ? 2 : 1) + view.extra, 1)
+  const round = yawStep(view.yaw, turn(yawOfHeading(subject.heading) - 0x800))
+  if (round !== 0) target = rotate(target, look, round, 1)
+  const wanted = probeElevation(view, CUT_RANGE + view.extra, view.pitch, target, look, ground)
+  const climb = elevationGap(view.pitch, wanted)
+  if (climb !== 0) target = swing(target, look, view.yaw, -climb)
+  target = heldOffGround(target, ground)
+  if (distance(target, from) > TAIL_STILL)
+    view.camera = {
+      x: word(from.x + ftol((target.x - from.x) * TAIL_FLAT)),
+      y: word(from.y + ftol((target.y - from.y) * TAIL_HEIGHT)),
+      z: word(from.z + ftol((target.z - from.z) * TAIL_FLAT))
+    }
+  const aim = bearingPitch(view.camera, look)
+  view.yaw = aim.yaw
+  view.pitch = aim.pitch
+}
+
+/** One step of the handler 0x4A19E0: the cut until it has settled on a dead
+ * pig, the backing off after. */
+export const stepPassCamera = (view: PassCamera, subject: PassSubject, ground: GroundAt): void => {
+  if (view.settled) backOff(view, subject, ground)
+  else cut(view, subject, ground)
+}
+
+/**
+ * `SetMode(3, 1)` on this pig: the handler runs once inside it (0x49FDC7), so
+ * the camera is on its cut at once.
+ */
+export const openPassCamera = (subject: PassSubject, ground: GroundAt): PassCamera => {
+  const view: PassCamera = {
+    camera: wholeSpot(subject.body),
+    yaw: 0,
+    pitch: 0,
+    look: wholeSpot(subject.body),
+    extra: 0,
+    settled: false,
+    memo: 0
+  }
+  stepPassCamera(view, subject, ground)
+  return view
+}
