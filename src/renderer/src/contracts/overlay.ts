@@ -24,9 +24,10 @@ export interface PigPlate {
    * Nought or under for a pig a blow brought there, whose plate says so in words
    * (ui/healthLine.ts); null in the one battle whose plates are the name alone. */
   health: number | null
-  /** The TEAM's colour, by the pig's skin — the same table the exe paints its
-   * markers from (lib/game/nations.ts, SKIN_COLOURS). The letters, the number and
-   * the arrow wear it; the heart takes the pig's status (lib/game/heartTint.ts). */
+  /** The TEAM's colour, off the table the exe's words take theirs from
+   * (0x4CF1E0; lib/game/nations.ts, TEAM_COLOURS), not the map's marks. The
+   * letters, the number and the arrow wear it; the heart takes the pig's status
+   * (lib/game/heartTint.ts). */
   colour: readonly [number, number, number]
   /** The gas's bite (lib/game/poison.ts) — the heart goes green with it. */
   poisoned: boolean

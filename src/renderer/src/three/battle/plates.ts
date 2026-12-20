@@ -4,7 +4,7 @@
 
 import * as THREE from 'three'
 
-import { SKIN_COLOURS, skinOf } from '../../../../lib/game/nations'
+import { teamColour } from '../../../../lib/game/nations'
 import { plateHealth, platedInside, platesShowHealth } from '../../../../lib/game/plateHealth'
 import { plateCamera, platesSpread, stepPlatesUp } from '../../../../lib/game/platesUp'
 import { TURN_UNITS } from '../../../../lib/game/mapView'
@@ -79,9 +79,7 @@ export const plates = (core: SceneCore, width: number, height: number): PigPlate
       depth,
       name: pig.name,
       health: health ? plateHealth(pig, shot.housing) : null,
-      // The team's colour by SKIN, not nation — the art's own index, the way
-      // every table of the exe's is keyed (lib/game/nations.ts).
-      colour: SKIN_COLOURS[skinOf(nation)] ?? [255, 255, 255],
+      colour: teamColour(nation),
       poisoned: engine.poison.poisoned(pig),
       frozen: engine.freeze.frozen(pig),
       // The draw of a pig in a swim clip lays its plate where it would lay any

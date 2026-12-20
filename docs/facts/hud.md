@@ -65,6 +65,22 @@
   where any other pig has its shadow ([shadow.md](shadow.md)).
   `unit/plates.spec.ts`, `e2e/002/plates.spec.ts`.
 
+- `[exe]` **The letters, the number and the arrow are in the team's colour**, off
+  the seven records at 0x4CF1E0 by the pig's skin (0x45A3F9..0x45A405,
+  0x45A937..0x45A950; the table in `turns/strength-strip.md`): British
+  (70, 240, 70), American (70, 240, 240), French (70, 70, 240), German
+  (255, 255, 255), Russian (240, 70, 70), Japanese (240, 240, 70), Team Lard
+  (255, 32, 255). The map's marks have a table of their own.
+  `lib/game/nations.ts`, `TEAM_COLOURS`; `unit/nations.spec.ts`.
+
+- `[gap]` **Four things of a plate are not built**
+  (senyaak/pigs-of-worldwar#1331). In the exe a pig with a weapon drawn and not
+  swimming has no plate (0x459B71..0x459B8C). On foot the name line is the pig's
+  name and its class's by turns, and in a mount the mount's name
+  (0x45A764..0x45A7E2). The heart is a glyph of four frames
+  (0x45A612..0x45A61D); here it is one picture that pulses. An amount can rise
+  over the plate (0x45A5E0..0x45A6A8), and what sets it is not read.
+
 - `[exe]` **What a plate says** (`scanner/name-plate.md`). The name, and under it
   a heart and the health in whole points; at nought or under, RIP (gtext 0x10F)
   for both (0x45A88E), a dying pig's among them. In a mount it is the mount's
