@@ -46,6 +46,7 @@ export const announceTurn = (core: BattleCore): void => {
     computer: computerTurn(),
     health: game.currentPig.health,
     voice: game.currentPig.voice,
+    origin: game.currentPig.origin,
     // …and what `Pig::React(7)` tests before it speaks: the gas's bit
     // (0x472512, 0x4725CE) and whether the pig is inside a vehicle or a
     // building (0x4724FE, `[pig+0x2ec]` 3 or 4) — `anim/idle.md`.

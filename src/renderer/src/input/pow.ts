@@ -486,6 +486,7 @@ export interface DebugHooks {
       name: string
       voice: Pig['voice']
       origin: Pig['origin']
+      nation: Pig['nation']
       pigClass: number
       art: string
       hat: boolean

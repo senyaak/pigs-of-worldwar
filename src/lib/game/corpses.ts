@@ -583,6 +583,7 @@ export function createCorpses(
             pig: pig.id,
             player: world.sideOf(pig),
             voice: pig.voice,
+            origin: pig.origin,
             wet: one.wet,
             poisoned: world.poisoned(pig)
           })

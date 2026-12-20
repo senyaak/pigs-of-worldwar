@@ -85,6 +85,7 @@ import {
   showInsteadOfMission
 } from '../../lib/game/pryingPigs'
 import { PROVING_GROUND } from '../../lib/game/provingGround'
+import { seeded } from '../../lib/game/random'
 import { costOf, promotionsFrom } from '../../lib/game/ranks'
 import { promote as promotePig, renamePig, swapPigs } from '../../lib/game/promotion'
 import * as campaign from './campaign'
@@ -448,6 +449,18 @@ function backToFrontend(then: () => void = toSquad): void {
 }
 
 /**
+ * What the last LAUNCH rolled its enemy from. `[exe]` A launch rolls the
+ * enemy's names, voices and origins (0x41A320); the debrief's RETRY sets the
+ * level up again without one, so the same pigs stand there, FINAL's ACEs
+ * included (`army/final-army.md` § RETRY). So every way out of the frontend
+ * into a mission draws a new one (`launch`) and RETRY keeps it.
+ */
+let launchRoll = 0
+const launch = (): void => {
+  launchRoll = Math.floor(Math.random() * 2 ** 32)
+}
+
+/**
  * Open the campaign's next mission — through the ORIGINAL's own chain
  * (`pigmap/notes.md`): the world map, the zoom and the region with its flags
  * (position 1 on), then the briefing page, which is the loading screen, and
@@ -503,6 +516,7 @@ function startMission(): void {
  */
 function leaveForMission(): void {
   if (!showInsteadOfMission(pryingPigs, frontendVisit)) {
+    launch()
     startMission()
     return
   }
@@ -576,7 +590,8 @@ function toBriefing(replayAt?: number, fought?: FoughtPig[]): void {
         }))
       }
     : undefined
-  briefing.show(position, enemy, battle.open(level, true, wearing, own).then((opened) => opened.ok))
+  const opened = battle.open(level, true, wearing, own, undefined, seeded(launchRoll))
+  briefing.show(position, enemy, opened.then((one) => one.ok))
 }
 
 // The world map → region → flags sequence, the exe's 0x482C30. Skippable —
@@ -1001,7 +1016,10 @@ function toCheat(): void {
 // MISSION SELECT: replay a completed mission for its PROPOINT record
 // (ui/missionSelect.ts). Reached from the squad screen; BACK is the squad.
 const missionSelect = initMissionSelect({
-  onPick: (position) => replayMission(position),
+  onPick: (position) => {
+    launch()
+    replayMission(position)
+  },
   onBack: () => toSquad()
 })
 

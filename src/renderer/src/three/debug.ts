@@ -826,6 +826,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
             name: pig.name,
             voice: pig.voice,
             origin: pig.origin,
+            nation: pig.nation,
             pigClass: pig.pigClass,
             record: pig.record,
             health: pig.health,

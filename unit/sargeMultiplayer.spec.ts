@@ -359,7 +359,7 @@ test('an own pig counts as found only when its dying starts on dry ground', { ta
     die(lost)
     behind.bus.emit({ kind: 'killed', pig: lost.id, gibbed: end === 'gibbed' ? true : undefined })
     if (end !== 'gibbed') {
-      behind.bus.emit({ kind: 'dying', pig: lost.id, player: 0, voice: 0, wet: end === 'water', poisoned: false })
+      behind.bus.emit({ kind: 'dying', pig: lost.id, player: 0, voice: 0, origin: 0, wet: end === 'water', poisoned: false })
     }
     return behind
   }

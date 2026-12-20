@@ -215,8 +215,8 @@ export interface Indoors {
   inside(pig: Pig): Building | null
   /** How many pigs are in this one. */
   occupants(id: number): number
-  /** The side of the pig on its list longest, 0x43F910 / 0x43F8F0, or null
-   * when it is empty. */
+  /** The side of the pig on its list longest, 0x43F910, or null when it is
+   * empty. */
   holder(id: Building['id']): number | null
   /**
    * Who is in this one, by pig id, in the order they got in — the exe's occupant

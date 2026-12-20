@@ -39,6 +39,7 @@ const pig = (id: number, z: number, over: Partial<FieldPig> = {}): FieldPig => (
   y: 0,
   z,
   side: 1,
+  nation: 1,
   rank: 0,
   health: 50,
   maxHealth: 50,

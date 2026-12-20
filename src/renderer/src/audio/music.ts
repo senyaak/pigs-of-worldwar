@@ -30,11 +30,11 @@
 // when a track runs out: a thirteen-second sting at the top of the turn, then
 // quiet. That is why the folder's short pieces are short.
 //
-// `[pig+0x1e9]` is `[squad+3]`, written at 0x466b42 beside `[pig+0x1e8]` =
-// `[squad+2]` — the very pair the pig-voice path reads as its VOICE and its
-// LANGUAGE (`speech/pigs.md`, audio/pigVoice.ts). What fills the squad record
-// has never been read, so which set a side owns is `[CHECK — remake]` the same
-// way its voice is, and for the same reason.
+// The set is the acting PIG's and not the side's: `[pig+0x1e9]`, the LANGUAGE
+// byte its voice speaks by (`speech/pigs.md`, audio/pigVoice.ts), which is the
+// skin of the nation its name comes from (lib/game/game.ts, `Pig.origin`). The
+// two differ on a Team Lard side alone: each of its pigs brings its own set to
+// the side's one counter.
 //
 // Nothing here throws. An install with no MUSIC folder is a quiet one, which
 // is the same rule the sample bank keeps.
@@ -61,35 +61,30 @@ export const MUSIC_VOLUME = 0x46
 export const trackFor = (clip: number): string => trackFile(Math.max(0, Math.min(MUSIC_CLIPS - 1, clip)) + 3)
 
 /**
- * Which SET this SKIN plays — READ 2026-08-24, and the `[CHECK — remake]`
- * closes: the byte the exe multiplies by four is the pig's LANGUAGE, written
- * at the roster roll as `Team::SkinOf(nation)` (0x482520 tail, 0x48264c;
- * `speech/pigs.md`). So the sets run in SKIN order — British Track03-06,
- * American 07-10, French 11-14, German 15-18, Russian 19-22, Japanese
- * 23-26 — and set 6 (Track27-30) is never a side's: it is the EVENT sting
- * (`rand&3 + 24` on a supply drop and on reinforcements, 0x496c25/0x49742f).
- * A remake LARD side lands on it through the wrap, because the set is still
- * picked by the side's skin, where the exe's is the acting pig's own origin
- * (lib/game/game.ts, `Pig.origin`) — `[gap]`, #704. Wrapped so no ask reaches
- * past the thirty clips.
+ * Which SET this SKIN plays: the byte the exe multiplies by four is the pig's
+ * LANGUAGE, written at the roster roll as `Team::SkinOf(nation)` (0x482520
+ * tail, 0x48264c; `speech/pigs.md`). So the sets run in SKIN order — British
+ * Track03-06, American 07-10, French 11-14, German 15-18, Russian 19-22,
+ * Japanese 23-26 — and set 6 (Track27-30) is never a pig's, no name coming
+ * from Team Lard: it is the EVENT sting (`rand&3 + 24` on a supply drop and on
+ * reinforcements, 0x496c25/0x49742f). Wrapped so no ask reaches past the
+ * thirty clips.
  */
 export const setFor = (skin: number): number =>
   Math.max(0, Math.trunc(skin)) % Math.floor(MUSIC_CLIPS / SET_SIZE)
 
 /**
- * Whose four a turn's opening steps — the acting side and the skin that picks
- * its set — or null on a HUMAN's turn, which plays no music. The exe's three
- * sites play only when the acting side answers 2, the computer's kind
+ * Whose four a turn's opening steps — the acting side, whose counter it is, and
+ * the acting pig's own skin of origin, which picks the set (0x49122E) — or null
+ * on a HUMAN's turn, which plays no music. The exe's three sites play only when the acting side answers 2, the computer's kind
  * (`speech/pigs.md` § The MUSIC, 0x491208, 0x490D9D, 0x48FC12;
- * `army/team-kind.md`). `nations` is what each side wears; a side with none
- * handed in (a console swap, a spec) stands in with its own index.
+ * `army/team-kind.md`).
  */
 export function turnMusic(
-  turn: Pick<TurnBegan, 'player' | 'computer'>,
-  nations: readonly number[]
+  turn: Pick<TurnBegan, 'player' | 'computer' | 'origin'>
 ): { side: TurnBegan['player']; skin: number } | null {
   if (!turn.computer) return null
-  return { side: turn.player, skin: skinOf(nations[turn.player] ?? turn.player) }
+  return { side: turn.player, skin: skinOf(turn.origin) }
 }
 
 /**
