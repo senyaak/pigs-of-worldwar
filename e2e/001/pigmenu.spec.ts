@@ -64,14 +64,9 @@ const bandLetters = (page: Page): Promise<number> =>
 
 /**
  * Where the LETTERS painted in a band actually centre, across the board's own
- * face (x 232..432, so the squad's left column cannot join in). The board
- * centres its own lines on 332 (ui/playerBoard.ts, `boardCentre`) and the
- * career screen is drawn on the board, so its words have to agree — they were
- * 41 px left of it, on the exe's folded boxes, and play ruled that out
- * ("текст при повышении сильно в лево съехал"). Ink is a couple of pixels
- * shy of the geometric centre because a glyph is not symmetric inside its
- * advance, which is why this asks for AGREEMENT with the board's own lines
- * rather than for 332 exactly.
+ * face (x 232..432, so the squad's left column cannot join in). Ink is a
+ * couple of pixels shy of the geometric centre because a glyph is not
+ * symmetric inside its advance, so a check on it allows for that.
  */
 const inkCentre = (page: Page, top: number, height: number): Promise<number> =>
   page.evaluate(
@@ -235,10 +230,6 @@ test('a token walks a grunt down the career path, and the next step costs two', 
   await expect
     .poll(() => bandLetters(page), { message: "the board never wrote the pig's name" })
     .toBeGreaterThan(0)
-  // Where the BOARD centres a line of its own — the career words below have
-  // to agree with this, and it is read rather than assumed so the two cannot
-  // drift apart in one place only.
-  const boardCentre = await inkCentre(page, 358, 17)
 
   // PROMOTE on a GRUNT opens CAREER PATH — four careers, the tree's order.
   await tap(page, 'menuSelect')
@@ -260,11 +251,15 @@ test('a token walks a grunt down the career path, and the next step costs two', 
     .poll(() => bandLetters(page), { message: 'the board leaked under the career words' })
     .toBe(0)
 
-  // …and the career's own words stand CENTRED on the board, within a pixel
-  // of where the board centres its own lines (`[play]`: they used to sit 41
-  // px left of it).
+  // exe: 0x424E8E..0x424EB1 and 0x423E97 — kind 13 takes nothing off either
+  // origin, so the title (335, 580) and the career's name (335, 638), each
+  // 300 + 80 wide, are both centred across 209..446, on 327.5
+  // (unit/titleBox.spec.ts, unit/itemBox.spec.ts).
   const title = await inkCentre(page, 339, 17)
-  expect(Math.abs(title - boardCentre), `the career title is off the board's centre`).toBeLessThan(3)
+  expect(Math.abs(title - 327.5), `the career title is off its box, at ${title}`).toBeLessThan(3)
+  const career = await inkCentre(page, 373, 17)
+  expect(Math.abs(career - 327.5), `the career's name is off its box, at ${career}`).toBeLessThan(3)
+  await page.locator('#player-screen').screenshot({ path: test.info().outputPath('career-path.png') })
 
   // ENGINEER's first step is the SAPPER, for the one token — the carousel
   // walks RIGHT, play's rule: "кнопки в лево в право, а не в верх в низ".

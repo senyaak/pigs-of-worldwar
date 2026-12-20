@@ -34,6 +34,8 @@ import { createDoorRows } from './doorRows'
 import { createHeave } from './heave'
 import { createPanting } from './panting'
 import { createWeaponDraw } from './weaponDraw'
+import { createCanopyBodies } from './canopyBodies'
+import type { CanopyWorld } from './canopyLanding'
 import { createDropIn } from './dropIn'
 import type { DropIn } from './dropIn'
 import { createStrikes } from './strikes'
@@ -695,8 +697,9 @@ export function createEngine(parts: EngineParts): Engine {
       // knocked over may be the acting pig (`battle.fling`, below).
       shove: (pig, velocity) => battle.fling(pig, velocity),
       // …and a pig already off the ground is not bowled over again — the
-      // acting one's flight is the battle's to know about.
-      inTheAir: (pig) => battle.aloft(pig),
+      // acting one's flight is the battle's to know about, and a pig under a
+      // canopy is off it too.
+      inTheAir: (pig) => battle.aloft(pig) || offTheGround(pig),
       // …and a MAD pig the flight throws out of a wall faces the throw
       // (0x46FC85..0x46FCAB): the madness, built below, answers.
       facesThrow: (pig) => madness.loose(pig)
@@ -848,10 +851,7 @@ export function createEngine(parts: EngineParts): Engine {
    * (lib/game/bodyTouch.ts, `bodyMet`). */
   const crates: CrateContact = {
     touching: (at) =>
-      crateTouching(at, scenery.remaining(), (id) => {
-        const descent = airDrops.live().find((one) => one.id === id)
-        return descent === undefined ? 0 : descent.drop.y - descent.ground
-      }),
+      crateTouching(at, scenery.remaining(), (id) => descending(id) ?? 0),
     touched: (id) => {
       airDrops.touched(id)
       // The contact slot's head, for any toucher (0x46651C).
@@ -974,6 +974,48 @@ export function createEngine(parts: EngineParts): Engine {
     random
   })
 
+  /** Whether this pig is off the ground: in a flight of either kind — not in
+   * the get-up after one — or under a canopy. */
+  const offTheGround = (pig: Pig): boolean =>
+    (pig === game.currentPig ? battle.aloft(pig) : tumbles.aloft(pig)) ||
+    jetpack.holds(pig) ||
+    dropIn.live().some((one) => one.pig === pig)
+  /** How far off its resting place a crate still coming down is, Y-down. */
+  const descending = (id: number): number | null => {
+    const descent = airDrops.live().find((one) => one.id === id)
+    return descent === undefined ? null : descent.drop.y - descent.ground
+  }
+  /** What a pig under a canopy comes down on, and what becomes of it there —
+   * the drop-in's and the jetpack's let-go pilot alike
+   * (lib/game/canopyLanding.ts). Everything it asks after is built below and
+   * asked only inside a step. */
+  const canopy: CanopyWorld = {
+    query,
+    random,
+    training,
+    bodies: createCanopyBodies({
+      objects: world.objects,
+      obstacles,
+      tossed: (id) => indoors.all().some((one) => one.id === id && one.flight !== null),
+      pigs,
+      out: (pig) =>
+        pig.gone ||
+        pig.hidden ||
+        game.waiting(pig) ||
+        indoors.inside(pig) !== null ||
+        jetpack.rides(pig) ||
+        corpses.playingOut(pig),
+      inTheAir: offTheGround,
+      pickups: () => scenery.remaining(),
+      descending
+    }),
+    passed(pig, id) {
+      const computer = parts.computer !== undefined && parts.computer(sideOf(pig))
+      const how = { descending: descending(id) !== null, computer }
+      if (scenery.metInPassing(pig, id, how)) airDrops.taken(id)
+    },
+    throwOff: (pig, velocity) => battle.fling(pig, velocity, true, false, pig.position)
+  }
   /** …and the JETPACK, whose pack comes down as a blast of its own and whose
    * pilot is the battle's acting pig: thrown off the top, it takes the
    * battle's own flight from where the pack left it (lib/game/jetpack.ts). */
@@ -993,7 +1035,8 @@ export function createEngine(parts: EngineParts): Engine {
       mines,
       knock: (pig) => battle.fling(pig, { vx: 0, vy: 0, vz: 0 }, false, false, pig.position),
       obstacles,
-      crates
+      crates,
+      canopy
     },
     bus.emit
   )
@@ -1093,7 +1136,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** The level's opening, and every pig that comes in from off the field
    * after it. A map whose squad has no canopy stands on its markers instead:
    * nobody opens the level under one. */
-  const dropIn = createDropIn(world.parachutes ? pigs() : [], { query, obstruction: obstacles }, bus.emit, random)
+  const dropIn = createDropIn(world.parachutes ? pigs() : [], canopy, bus.emit)
 
   /** What the water costs whoever stands in it (lib/game/drowning.ts). Its own
    * domain because it is nobody's turn in particular: the exe runs it over the
@@ -1479,7 +1522,7 @@ export function createEngine(parts: EngineParts): Engine {
         swinging: swings.running(),
         pressing: view.pressing,
         target: view.target === null ? null : { ...view.target, camera: { ...view.target.camera } },
-        dropping: dropIn.running(),
+        dropping: battle.situation().dropping,
         bullets: shots.live().map(flightOf),
         ridden: idOf(shots.head()),
         lobs: grenades.all().map(lobShotOf),

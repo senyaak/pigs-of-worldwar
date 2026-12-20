@@ -55,7 +55,8 @@ import { amountOf } from './inventory'
 import { ANIM } from './locomotion'
 import { CANOPY_STILL, steerCanopy } from './canopySteer'
 import type { CanopyInput } from './canopySteer'
-import { Touchdown, descendPig } from './canopyLanding'
+import { Touchdown, descendPig, touchDown } from './canopyLanding'
+import type { CanopyWorld } from './canopyLanding'
 import type { DropState } from './parachute'
 import { WORLD_LIMIT, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
@@ -70,7 +71,6 @@ import type { Bodies } from './bodyTouch'
 import { LOB_STEP } from './lobs'
 import type { Point } from './pose'
 import type { Mines } from './mines'
-import type { Obstruction } from './obstacles'
 import type { Pig } from './game'
 import type { Emit } from './events'
 import { SKILL } from './skills'
@@ -150,10 +150,11 @@ export interface JetpackWorld extends BlastWorld {
    * sets it off (0x437A50, lib/game/mines.ts). */
   mines: Pick<Mines, 'tread'>
   /** The map's boxes and its crates — what the pack meets besides the pigs
-   * (lib/game/bodyTouch.ts, `bodyMet`) — and what the let-go canopy comes
-   * down on (lib/game/canopyLanding.ts). */
-  obstacles: Bodies['obstacles'] & Pick<Obstruction, 'roof' | 'blocks'>
+   * (lib/game/bodyTouch.ts, `bodyMet`). */
+  obstacles: Bodies['obstacles']
   crates: Bodies['crates']
+  /** What the let-go pilot's canopy comes down on (lib/game/canopyLanding.ts). */
+  canopy: CanopyWorld
 }
 
 /** The pack in the air. Game space; velocities are distances a FRAME. */
@@ -517,35 +518,34 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
 
   /** The canopy coming down — the parachute force the drop-in rides
    * (lib/game/parachute.ts), the pad drifting it once an exe frame
-   * (0x494945..0x495187, lib/game/canopySteer.ts), and the landing it ends in. */
+   * (0x494945..0x495187, lib/game/canopySteer.ts), and what it ends in, the
+   * drop-in's own (lib/game/canopyLanding.ts). */
   const descend = (delta: number): void => {
     if (!canopy) return
     const { pig, drop } = canopy
+    const was = pig.position
     canopyCarry += delta
     while (canopyCarry >= FRAME_SECONDS) {
       canopyCarry -= FRAME_SECONDS
       const to = steerCanopy(pig.position, canopy.input, pig.heading)
       pig.position = { x: to.x, y: pig.position.y, z: to.z }
     }
-    const { x, z } = pig.position
-    const touchdown = descendPig(drop, { query: world.query, obstruction: world.obstacles }, x, z, delta)
-    pig.position = { x, y: drop.y, z }
-    if (touchdown === null) return
-    // The touchdown is the drop-in's own routine on dry ground (0x4717D0),
-    // the water's on a water tile (0x471BE0; the callback 0x477186 picks):
-    // the canopy goes and the pig gets up, clip 10 once. On an object it is
-    // 0x4717D0 whatever is under it (`parachute/object-landing.md` § Landed).
+    const end = descendPig(drop, world.canopy, pig, was, delta)
+    if (end === null) return
     canopy = null
     canopyCarry = 0
-    const wet = touchdown === Touchdown.Ground && world.query.isWater(x, z)
-    // Both empty the back (0x471835, 0x471C12); the water puts the pack back
-    // on when the jetpack is still drawn, in hand, with rounds left
-    // (0x471CE2..0x471CFE).
-    if (wet && pig.holding === SKILL.JETPACK && amountOf(pig.carrying, SKILL.JETPACK) !== 0) bare.delete(pig.id)
-    emit({ kind: 'dropCut', pig: pig.id })
-    emit({ kind: 'clip', pig: pig.id, index: ANIM.LAND, once: true })
-    emit({ kind: 'dropLanded', pig: pig.id, surface: world.query.tileType(x, z), wet })
-    emit({ kind: 'pilotLanded', pig: pig.id, wet })
+    const wet = touchDown(pig, end, true, world.canopy, emit)
+    // Every end empties the back (0x471835, 0x471C12, 0x471A10). With the
+    // jetpack still drawn, in hand, the water puts the pack back on
+    // (0x471CE2..0x471CFE) and so does losing the canopy (0x471BA4..0x471BBE),
+    // each with rounds of it left; landing on a pig puts it back whatever is
+    // left (0x477652).
+    if (pig.holding === SKILL.JETPACK) {
+      const rounds = amountOf(pig.carrying, SKILL.JETPACK) !== 0
+      if (end.touchdown === Touchdown.Pig || (rounds && (wet || end.touchdown === Touchdown.Lost))) bare.delete(pig.id)
+    }
+    if (end.touchdown === Touchdown.Pig || end.touchdown === Touchdown.Lost) emit({ kind: 'pilotFallen', pig: pig.id })
+    else emit({ kind: 'pilotLanded', pig: pig.id, wet })
   }
 
   return {

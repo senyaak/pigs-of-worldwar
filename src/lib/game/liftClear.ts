@@ -13,13 +13,8 @@
 // Heights, so through `fromExeY` like every height lifted out of the exe: the
 // step is 16 in this world and the most 64.
 //
-// What "touches nothing" asks here is `Obstruction.blocks` with no reach: a
-// box the pig's own body would be inside, whose top is above its feet. A top
-// level with the feet is what it stands on, and touches nothing.
-//
 // Pure, like the rest of lib/game.
 
-import type { Obstruction } from './obstacles'
 import { fromExeY } from './terrain'
 
 /** One step of the lift: 32 in the exe (0x479A57). */
@@ -30,12 +25,12 @@ export const LIFT_MOST = fromExeY(128)
 /**
  * Where feet that landed at `footY` on an object end up: there, when the body
  * touches nothing; else the first of a step, two, three or four steps higher
- * that touches nothing; else four steps higher. Game space, Y-down, so
- * higher is smaller.
+ * that touches nothing; else four steps higher. `touching` is asked with the
+ * feet at a height. Game space, Y-down, so higher is smaller.
  */
-export function liftClear(obstruction: Pick<Obstruction, 'blocks'>, x: number, z: number, footY: number): number {
+export function liftClear(touching: (footY: number) => boolean, footY: number): number {
   for (let lift = 0; lift < LIFT_MOST; lift += LIFT_STEP) {
-    if (!obstruction.blocks(x, z, footY - lift, 0)) return footY - lift
+    if (!touching(footY - lift)) return footY - lift
   }
   return footY - LIFT_MOST
 }

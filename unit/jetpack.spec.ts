@@ -54,6 +54,8 @@ import type { Anim } from '../src/lib/game/anim'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { DROP_HEIGHT } from '../src/lib/game/parachute'
+import type { CanopyWorld } from '../src/lib/game/canopyLanding'
+import { bodiesOf, canopyOver, standing } from './canopyFixture'
 import { terrain } from './fixture'
 import { colliderRadius } from '../src/lib/game/projectileCollider'
 
@@ -79,7 +81,7 @@ const commando = (x = 0, z = 0): { pig: Pig; pigs: Pig[] } => {
  * it knocks. */
 const rig = (
   pigs: Pig[],
-  bodies: Partial<Pick<JetpackWorld, 'obstacles' | 'crates'>> = {},
+  bodies: Partial<Pick<JetpackWorld, 'obstacles' | 'crates'>> & { canopy?: Partial<CanopyWorld> } = {},
   query: TerrainQuery = terrain(() => 0)
 ) => {
   const events: BattleEvent[] = []
@@ -94,7 +96,8 @@ const rig = (
       mines: { tread: () => false },
       knock: (pig) => knocked.push(pig),
       obstacles: bodies.obstacles ?? NO_OBSTACLES,
-      crates: bodies.crates ?? { touching: () => null, touched: () => {} }
+      crates: bodies.crates ?? { touching: () => null, touched: () => {} },
+      canopy: canopyOver(query, bodies.canopy)
     },
     (event) => events.push(event)
   )
@@ -294,12 +297,8 @@ test('#660 R1 R2 a let-go canopy over an object in water lands on its top, dry',
     () => ({ type: LAKE })
   )
   const DECK = -300
-  const deck = {
-    ...NO_OBSTACLES,
-    roof: (_x: number, _z: number, footY: number) =>
-      footY <= DECK ? { top: DECK, normal: { x: 0, y: -1, z: 0 }, building: false } : null
-  }
-  const { jetpack, frame, events } = rig(pigs, { obstacles: deck }, lake)
+  const deck = bodiesOf({ objects: [standing(1, { x: 0, z: 0 }, { across: 20000, tall: -DECK })] })
+  const { jetpack, frame, events } = rig(pigs, { canopy: { bodies: deck } }, lake)
   jetpack.begin(pig, AIM_45)
   for (let k = 0; k <= ARMING_FRAMES; k++) frame()
   expect(jetpack.bail()).toBe(true)

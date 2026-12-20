@@ -47,6 +47,7 @@ import { moteSprite } from '../src/renderer/src/three/moteSprite'
 import { PROJECTILE_MODEL, SPAWNED_MODELS } from '../src/lib/game/ammo'
 import { fromExeY } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
+import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 
 const DEG = Math.PI / 180
@@ -76,7 +77,8 @@ const rig = (pigs: Pig[]) => {
       mines: { tread: () => false },
       knock: () => {},
       obstacles: NO_OBSTACLES,
-      crates: { touching: () => null, touched: () => {} }
+      crates: { touching: () => null, touched: () => {} },
+      canopy: canopyOver(terrain(() => 0))
     },
     (event) => events.push(event)
   )

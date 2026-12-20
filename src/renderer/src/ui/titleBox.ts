@@ -9,19 +9,14 @@
 // (0x425375..0x4253BC): the main menu's x is its entrance less 40 — the −25
 // pixels every title used to be folded with — but kinds 2 and 12 carry a
 // constant −80, and kinds 5, 8, 13 and 15 none at all. Kind 0's arm replaces
-// the box outright (0x42863B). The origin and the box are each squeezed to
-// pixels on their own and then added (0x43175B..0x4317B4), as here.
+// the box outright (0x42863B). The fold to pixels is `ui/frontendBox.ts`, and
+// the ITEMS, whose origin is a pair of its own, are `ui/itemBox.ts`.
 //
 // What rides on top of the rest position — an entrance, a bar, an arm — is the
 // screen's own, and each screen adds it where it draws.
 
-/** The frontend's 1024×820 squeezed to 640×480 (0x41ADB0, 0x41ADD0). */
-const scaleX = (x: number): number => Math.trunc((x * 640) / 1024)
-const scaleY = (y: number): number => Math.trunc((y * 480) / 820)
-
-/** The frontend's stretch, 50 pixels (0x4C0C5C) in its own units, which the
- * printer adds to a TABLE box's width (0x4285DC..0x4285F0). */
-const TABLE_STRETCH = 80
+import { TABLE_STRETCH, foldBox } from './frontendBox'
+import type { LineBox } from './frontendBox'
 
 /** The kinds the remake prints a title for, by the exe's kind number. */
 export enum TitledKind {
@@ -47,7 +42,7 @@ export enum TitledKind {
 
 /** A box and an origin in the frontend's own 1024×820, as the exe holds them. */
 interface TitleSource {
-  box: { x: number; y: number; width: number }
+  box: LineBox
   /** What the printer adds to the width: the table's 80, or nothing where an
    * arm hands the box over itself. */
   stretch: number
@@ -83,20 +78,9 @@ const TITLES: Record<TitledKind, TitleSource> = {
   [TitledKind.LevelSelect]: { box: { x: 201, y: 65, width: 600 }, stretch: TABLE_STRETCH, origin: { x: 0, y: 0 } }
 }
 
-/** A title's box on the 640×480 canvas: its words are centred across
- * `width` with their top at `y`. */
-export interface TitleBox {
-  x: number
-  y: number
-  width: number
-}
-
-/** Where `kind`'s title is printed with the screen at rest. */
-export function titleBox(kind: TitledKind): TitleBox {
+/** Where `kind`'s title is printed with the screen at rest, on the 640×480
+ * canvas: its words are centred across the box. */
+export function titleBox(kind: TitledKind): LineBox {
   const { box, stretch, origin } = TITLES[kind]
-  return {
-    x: scaleX(origin.x) + scaleX(box.x),
-    y: scaleY(origin.y) + scaleY(box.y),
-    width: scaleX(box.width + stretch)
-  }
+  return foldBox(box, stretch, origin)
 }
