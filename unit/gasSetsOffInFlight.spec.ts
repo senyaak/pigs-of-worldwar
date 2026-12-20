@@ -110,7 +110,7 @@ const battle = () => {
       pigs: () => [],
       training: false,
       poison: createPoison({ training: false }, bus.emit),
-      freeze: createFreeze(bus.emit),
+      freeze: createFreeze(bus.emit, () => 0, false),
       madness: createMadness(bus.emit)
     },
     bus.emit

@@ -650,6 +650,7 @@ test('while it flies the walk keys are its own control set, and FIRE still answe
     missing: false,
     watching: false,
     starting: false,
+    selecting: false,
     inventory: false,
     locked: true,
     charging: false,

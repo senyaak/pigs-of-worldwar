@@ -116,7 +116,7 @@ const CAUSES: Record<Cause, (pig: Pig, emit: Emit) => void> = {
   [Cause.Gas]: (pig, emit) => {
     const poison = createPoison({ training: true }, emit)
     const gas = createGas(
-      { pigs: () => [pig], training: true, poison, freeze: createFreeze(emit), madness: createMadness(emit) },
+      { pigs: () => [pig], training: true, poison, freeze: createFreeze(emit, () => 0, false), madness: createMadness(emit) },
       emit
     )
     const canister: Lobbed = {

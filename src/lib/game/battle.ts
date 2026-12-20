@@ -38,6 +38,7 @@ import { airDrop, answerContact, fling, motionOf, spin, still, wallAtTurnStart }
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
+import { offerSelection, selectionBeat } from './battle/selection'
 import { hurtWatchBeat, offerHurtWatchKey } from './battle/hurtWatch'
 import { watchObjectives } from './battle/objectives'
 import { advanceHands } from './battle/hands'
@@ -66,6 +67,7 @@ import type { EndOfGame } from './endOfGame'
 import type { BattleBus, Emit, PigId } from './events'
 import type { Game, Pig } from './game'
 import type { ScoreboardTally } from './scoreboard'
+import type { SelectionInput } from './selectPig'
 import type { Heals } from './healing'
 import type { Hides } from './hide'
 import type { Building, Indoors } from './indoors'
@@ -431,6 +433,9 @@ export interface Battle {
      * half the watch ends it (lib/game/hurtWatch.ts). */
     watching: boolean
     starting: boolean
+    /** PIG SELECTION stands, under the SELECT PIG option: the side's keys
+     * move its cursor and take its pig (lib/game/battle/selection.ts). */
+    selecting: boolean
     locked: boolean
     charging: boolean
     /** A GUIDED MISSILE is in the air, and the walk keys fly it. */
@@ -455,6 +460,9 @@ export interface Battle {
    * on screen long enough to read.
    */
   beginTurn(): void
+  /** The side's input this pass while PIG SELECTION stands, as mode 5's input
+   * reads it (lib/game/selectPig.ts, `selectionPass`). */
+  selectPass(input: SelectionInput): void
   /**
    * Any key while a side is MISSING its turn: it only offers the press — the
    * card's first two seconds take none (lib/game/missedTurn.ts).
@@ -644,6 +652,8 @@ export function createBattle(parts: BattleParts): Battle {
     if (arrivalBeat(core, delta)) return
     // The turn clock, and a dead acting pig: either ends the turn.
     if (clockBeat(core, delta)) return
+    // PIG SELECTION under the SELECT PIG option, with the clock running.
+    if (selectionBeat(core, delta)) return
 
     const acting = game.currentPig
 
@@ -749,6 +759,7 @@ export function createBattle(parts: BattleParts): Battle {
     aim: () => (weaponOf(state.holding).aims ? sights.angle() : null),
     situation: () => situationOf(core),
     beginTurn: () => game.beginTurn(),
+    selectPass: (input) => offerSelection(core, input),
     cutMissedTurn: () => offerMissedTurnKey(core),
     cutHurtWatch: () => offerHurtWatchKey(core),
     cutTurnBeat() {

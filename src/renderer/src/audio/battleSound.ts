@@ -189,6 +189,14 @@ export function createBattleSound(
         const steps = turnMusic(turn)
         if (steps) music.turn(steps.side, steps.skin)
       },
+      // …and the same noise again when SELECT PIG's pick is made: `React(7)`
+      // on the picked pig (0x4927EF, 0x491516), without the music, which is
+      // the card's alone (0x491208).
+      pigPicked: (picked) => {
+        const noise = turnNoise(picked)
+        if (noise.speaks) voice.turn(picked.pig, picked.voice, picked.health, noise.volume, speechOf(picked.origin))
+        else cue(noise.cue, ofPig(picked.pig))
+      },
       // **A SUPPLY CRATE COMING DOWN takes the seventh set** — the four
       // tracks no side owns, rolled `rand()&3` (0x496c25). Reinforcements
       // are the other site and the remake has none yet. The roll is the

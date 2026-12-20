@@ -7,6 +7,7 @@
 import type { DetailInForce } from '../../../lib/game/detailLevel'
 import type { LaunchSettings } from '../../../lib/game/launchSettings'
 import type { OwnSquad } from '../../../lib/game/muster'
+import type { SelectPigRow } from '../../../lib/game/selectPigOption'
 import type { SetUpSide } from '../../../lib/game/multiPlayerSetup'
 import type { Random } from '../../../lib/game/random'
 import { createSpeech } from '../audio/speech'
@@ -62,6 +63,9 @@ export interface BattleView {
    * `setUp` is a MULTI-PLAYER game's sides as their PLAYER screens left them
    * (lib/game/multiPlayerSetup.ts): who they are, and which the machine plays.
    * Left out, the machine plays every side but the first.
+   *
+   * `selectPig` is FIELD CONDITIONS' SELECT PIG row as the front end keeps it
+   * (lib/game/selectPigOption.ts). Left out, its default, OFF.
    */
   open(
     name: string | undefined,
@@ -71,7 +75,8 @@ export interface BattleView {
     players?: number,
     roll?: Random,
     trees?: Random,
-    setUp?: readonly SetUpSide[]
+    setUp?: readonly SetUpSide[],
+    selectPig?: SelectPigRow
   ): Promise<Opened>
   close(): void
   /** Whether the dashboard has finished arriving over the battle — what the
@@ -182,8 +187,8 @@ export function initBattle(
     // MULTI-PLAYER screen made a MENU action change it, and then ONE PLAYER
     // opened CAMP's squad on LIBERATE's terrain. It cost a spec three phases
     // away — the pig walked into water it should never have been near.
-    open: (name, drop, wearing, own, players, roll, trees, setUp) =>
-      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp),
+    open: (name, drop, wearing, own, players, roll, trees, setUp, selectPig) =>
+      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, selectPig),
     arrived: () => hud.arrived(),
     lastScreen: () => state.lastScreen,
     close() {

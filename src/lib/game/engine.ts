@@ -811,7 +811,7 @@ export function createEngine(parts: EngineParts): Engine {
   )
   /** The freeze's bit (lib/game/freeze.ts) — before the guns, because a
    * tranquilliser dart's round sets it as well as the canister's cloud. */
-  const freeze = createFreeze(bus.emit)
+  const freeze = createFreeze(bus.emit, () => game.handovers, game.selectPig)
   /** …and the madness's timer (lib/game/madness.ts), which the canister's
    * cloud sets and its end releases. */
   const madness = createMadness(bus.emit)

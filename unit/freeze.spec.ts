@@ -46,7 +46,7 @@ const pigAt = (id = 1): Pig =>
 
 test('the bit goes on once, and a refresh is silent', { tag: '@nodata' }, () => {
   const heard: BattleEvent[] = []
-  const freeze = createFreeze((event) => heard.push(event))
+  const freeze = createFreeze((event) => heard.push(event), () => 0, false)
   const pig = pigAt()
   expect(freeze.frozen(pig)).toBe(false)
   freeze.afflict(pig)
@@ -61,7 +61,7 @@ test('the bit goes on once, and a refresh is silent', { tag: '@nodata' }, () => 
 })
 
 test('the per-turn pass thaws it on its first go; a heal thaws it too', { tag: '@nodata' }, () => {
-  const freeze = createFreeze(() => {})
+  const freeze = createFreeze(() => {}, () => 0, false)
   const pig = pigAt()
   freeze.afflict(pig)
   // exe: weapons/gas.md § FREEZE, 0x4703D2..0x470403 — the pass clears the bit
@@ -132,6 +132,7 @@ const at = (over: Partial<Situation> = {}): Situation => ({
   missing: false,
   watching: false,
   starting: false,
+  selecting: false,
   inventory: false,
   locked: false,
   charging: false,

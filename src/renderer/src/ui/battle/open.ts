@@ -18,6 +18,8 @@ import { WATER_ART } from '../../../../lib/game/waterGrid'
 import { SHADOW_IMAGE } from '../../../../lib/game/shadow'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
 import { PLAYERS, fieldMap, musterGame } from '../../../../lib/game/muster'
+import { SELECT_PIG_DEFAULT, selectPigInBattle } from '../../../../lib/game/selectPigOption'
+import type { SelectPigRow } from '../../../../lib/game/selectPigOption'
 import type { OwnSquad } from '../../../../lib/game/muster'
 import { isComputers } from '../../../../lib/game/multiPlayerSetup'
 import type { SetUpSide } from '../../../../lib/game/multiPlayerSetup'
@@ -85,7 +87,9 @@ export type Opened = { ok: true } | { ok: false; why: Error }
  * failure leaves whatever battle was running untouched. `drop` is whether the
  * squads come down under canopies or stand on their markers at once. `trees`
  * is the map's own chance, which its trees are picked by at High Detail.
- * `setUp` is a MULTI-PLAYER game's sides, none in any other. */
+ * `setUp` is a MULTI-PLAYER game's sides, none in any other, and `selectPig`
+ * the FIELD CONDITIONS row SELECT PIG as the front end keeps it
+ * (lib/game/selectPigOption.ts). */
 export const start = async (
   core: UiCore,
   name: string,
@@ -95,7 +99,8 @@ export const start = async (
   players: number = PLAYERS,
   roll: Random = Math.random,
   trees: Random = Math.random,
-  setUp: readonly SetUpSide[] = []
+  setUp: readonly SetUpSide[] = [],
+  selectPig: SelectPigRow = SELECT_PIG_DEFAULT
 ): Promise<Opened> => {
   const { canvasHost, hud, speech, input, mode, level, detail, state } = core
   state.opens += 1
@@ -321,7 +326,10 @@ export const start = async (
             .positions
         )
     },
-    players
+    players,
+    // `[game+0x321]`: the row's byte, in a game of more than one side only
+    // (0x430862..0x430869, 0x43093A..0x430943).
+    selectPigInBattle(selectPig, players)
   )
 
   state.scene?.dispose()

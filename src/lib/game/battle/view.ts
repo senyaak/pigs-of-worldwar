@@ -9,6 +9,7 @@ import type { Visited } from '../passCamera'
 import type { BattleCore } from './core'
 import { CLOCK_SLACK } from './machineFacts'
 import { pigMayAct } from './mayAct'
+import { selecting } from './selection'
 import { committed, dropHolds } from './waits'
 
 /** Camera mode 3's subject, in the camera's frame: the ground plane and height
@@ -90,6 +91,9 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // arm takes any key past half its watch (lib/game/hurtWatch.ts).
     watching: state.hurtWatch !== null,
     starting: game.starting && state.missed === null,
+    // …and PIG SELECTION after it, under the SELECT PIG option
+    // (lib/game/battle/selection.ts).
+    selecting: selecting(core),
     // A gauge filling is its OWN control set rather than a hole in the lock,
     // which is what it was for a commit and what play corrected.
     charging: attack.charging(),
