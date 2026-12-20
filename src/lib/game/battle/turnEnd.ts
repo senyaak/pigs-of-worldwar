@@ -10,7 +10,6 @@ import type { Pig } from '../game'
 import { isPlanted } from '../grenade'
 import { isDead } from '../health'
 import { ANIM, inWater } from '../locomotion'
-import { CLOCK_WARNING } from '../turns'
 import type { WalkAway } from '../walkAway'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
@@ -47,8 +46,10 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
   // Mode 13: the line holds nobody from here on (`terrain/boundary.md`).
   state.loco.heldAtLimit = false
   // …and `Game::EndTurn` raises the turn clock's hold (0x4944B0): the clock
-  // stands through the beat (lib/game/clockHold.ts).
-  state.clockHold = ClockHold.Up
+  // stands through the beat (lib/game/clockHold.ts). A MEDIC or a HIDE comes
+  // here without it, from the wait after its clip (0x494632..0x494641), and
+  // its tick sounds on; a death in it ends the turn like any other.
+  if (state.clockHold !== ClockHold.UpTicking || isDead(game.currentPig)) state.clockHold = ClockHold.Up
   // **THE LAID MINES BECOME THE GROUND.** Play's rule ("мина взрывается
   // когда ход кончается в оригинале"): the sapper's furniture beds into
   // the tile bits now — and one bedded under somebody's feet goes off in
@@ -214,17 +215,10 @@ const handBack = ({ attack, state }: BattleCore): void => {
  */
 export const runClock = (core: BattleCore, delta: number, held: boolean): boolean => {
   const { game, emit, state } = core
-  const wasLeft = game.timeLeft
   const ranOut = !held && game.tick(delta)
-  // **THE CLOCK STARTING TO RUN OUT** — S_CLOCK is what the ear placed it
-  // as, and nothing had ever asked for it (docs/todo.md P2). Announced on
-  // the CROSSING, once a turn: the clock only runs down, and a turn that
-  // begins already inside the window (a hurried one, lib/game/spend.ts)
-  // still gets it, because the beat at the top holds the clock above the
-  // mark until it starts.
-  if (wasLeft > CLOCK_WARNING && game.timeLeft <= CLOCK_WARNING && game.timeLeft > 0) {
-    emit({ kind: 'clockLow', secondsLeft: game.timeLeft })
-  }
+  // The run-out's own sound, once a turn, in whatever beat the time ran out
+  // (0x48FFF9..0x490049); the tick stops with it (lib/game/battle/clockTick.ts).
+  if (ranOut) emit({ kind: 'clockRanOut' })
   // **THE TURN NOBODY DID ANYTHING WITH.** The exe says a line about it, in
   // this exact block and on this exact condition (0x4900A2): the clock ran
   // out — not a pig dying, not a turn spent — and the weapon count is still

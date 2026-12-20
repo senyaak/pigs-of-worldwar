@@ -1,14 +1,15 @@
-// The only two things the scene asks of SOUND, as a contract it can depend on
+// The only things the scene asks of SOUND, as a contract it can depend on
 // without depending on the audio domain.
 //
 // Everything else the battle plays comes off the event bus, where the audio
-// bank is a listener like any other (lib/game/events.ts). These two are not
+// bank is a listener like any other (lib/game/events.ts). These are not
 // events and cannot be: they are POLLS.
 //
 // `audio/battleSound.ts` implements it; nothing here imports that, or three,
 // or anything at all — which is what lets `npm run boundaries` forbid
 // `three/ → audio/` outright.
 
+import type { ClockTickView } from '../../../lib/game/battle/clockTick'
 import type { PigId } from '../../../lib/game/events'
 import type { LocomotionState } from '../../../lib/game/locomotion'
 
@@ -22,18 +23,17 @@ export interface SceneSound {
   /** A new turn: forget what the last pig was doing. */
   reset(): void
   /**
-   * Every planted charge that is BURNING, by the seconds of fuse it has left,
-   * and how long since the last frame.
+   * The turn clock's TICK as it stands, or null while none sounds
+   * (audio/clockTick.ts).
    *
-   * A poll, because what a fuse makes is a
-   * repeating noise for as long as it lasts, and there is no single moment to
-   * fire it on. An empty list is the moment everything stops.
+   * A poll, because its volume is cut while somebody speaks, and the speech is
+   * the sound domain's own: the battle knows nothing of it.
    */
-  fuseBurning(remaining: readonly number[], delta: number): void
+  clockTick(view: ClockTickView | null): void
   /**
    * A GAS canister streaming its cloud — the hiss, for as long as one is
-   * live. A poll for the fuse's own reason: a running noise with no single
-   * moment to fire on (audio/battleAudio.ts, `gasHissing`).
+   * live. A poll, because it is a running noise with no single moment to fire
+   * on (audio/battleAudio.ts, `gasHissing`).
    */
   gasHissing(streaming: boolean, delta: number): void
   /**

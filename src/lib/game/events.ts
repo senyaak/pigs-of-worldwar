@@ -566,9 +566,9 @@ export type BattleEvent =
    * (lib/game/tutorial.ts). Only where there is a script to say it.
    */
   | { kind: 'turnWasted' }
-  /** The turn clock has crossed its HURRY mark (lib/game/turns.ts,
-   * `CLOCK_WARNING`) — once a turn, and what S_CLOCK sounds on. */
-  | { kind: 'clockLow'; secondsLeft: number }
+  /** The turn's CLOCK ran out, whatever the beat it ran out in — once a turn,
+   * and what its bounce sounds on (0x48FFF9, audio/clockTick.ts). */
+  | { kind: 'clockRanOut' }
   /**
    * THE MISSION IS OVER — asked at the handover and nowhere else, which is where
    * the exe asks it (lib/game/endOfGame.ts). `turns` is how many were played, and

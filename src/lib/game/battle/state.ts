@@ -23,6 +23,8 @@ import { noHints, noTally } from '../sergeant'
 import type { HintLatches, TurnTally } from '../sergeant'
 import type { TerrainQuery } from '../terrain'
 import type { WalkAway } from '../walkAway'
+import { noTurnTick } from './clockTick'
+import type { TurnTick } from './clockTick'
 
 export interface BattleState {
   /** Whether the machine plays this turn (`BattleCore.computer`) — LATCHED at
@@ -136,6 +138,9 @@ export interface BattleState {
    * raised by a press of FIRE and by the end of a turn, let go at the shot of
    * a skill that keeps the turn, and at the handover. */
   clockHold: ClockHold
+  /** …and the clock's tick, its last fifteen seconds heard
+   * (lib/game/battle/clockTick.ts). */
+  clockTick: TurnTick
   /** Mines laid THIS TURN — the exe's saturating byte at `[game+0x534]`,
    * zeroed every handover (0x48f539): the budget the mine branch below
    * spends. */
@@ -289,6 +294,7 @@ export const createState = (
   doorstep: null,
   spent: false,
   clockHold: ClockHold.Down,
+  clockTick: noTurnTick(),
   minesLaid: 0,
   chargeWait: false,
   airCalled: false,

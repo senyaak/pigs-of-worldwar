@@ -26,6 +26,7 @@ import type { Firing } from './shot'
 import type { HandRow } from './handRow'
 import type { TargetPose } from './homingAim'
 import type { Aftermath } from './aftermath'
+import type { ClockTickView } from './battle/clockTick'
 import type { EndOfGame } from './endOfGame'
 import type { LocomotionState } from './locomotion'
 import type { BirthPose } from './projectilePose'
@@ -203,6 +204,9 @@ export interface BattleSnapshot {
   turn: number
   player: string
   timeLeft: number
+  /** The turn clock's tick, or null while none sounds — what the sound domain
+   * plays it by (lib/game/battle/clockTick.ts, audio/clockTick.ts). */
+  clockTick: ClockTickView | null
   starting: boolean
   over: boolean
   /** The acting pig's id. */

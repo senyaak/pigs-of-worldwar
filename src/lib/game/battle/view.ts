@@ -39,6 +39,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     mayAct,
     holding: state.holding,
     still: state.still,
+    clockTick: state.clockTick.now,
     driving: intent.walk !== 0 || intent.turn !== 0,
     // The press view, until the sergeant's beat: that one puts the camera in
     // a mode of its own, 3, on the pig that earned the remark

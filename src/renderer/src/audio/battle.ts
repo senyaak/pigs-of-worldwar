@@ -88,13 +88,13 @@ export interface Cue {
  * 37 L_FLAME  2.27  napalm going off
  * 38 L_HVYMG  0.65  a gun — a rifle or a pistol
  * 39 L_MGUN   0.72  a pistol
- * 40 L_MINETR 0.23  (wired: the mine, and the fuse running out)
+ * 40 L_MINETR 0.23  (wired: the mine)
  * 41 L_MORT   1.44  a mortar
  * 42 L_PISTOL 0.87  another pistol
  * 43 L_RIFLE  1.12  (wired: every gun this engine has)
  * 44 L_ROC    1.54  (wired: the ROCKET, both missiles and the jetpack)
  * 45 L_SHOTG  0.81  a shotgun
- * 95 S_CLOCK  1.06  the TURN CLOCK starting to run out
+ * 95 S_CLOCK  1.06  (wired: the turn clock's last fifteen seconds, audio/clockTick.ts)
  * 96 S_OPEN   0.83  (wired: the weapon menu, and a skill chosen out of it)
  * 97 S_SELECT 0.46  (wired: a skill used, and a skill chosen)
  * 98 S_UNHOLS 0.60  (wired: the turn's end puts the weapon away; a draw takes it out)
@@ -106,7 +106,7 @@ export interface Cue {
  * them is a moment this engine has or will have:
  *
  * ```
- * P_BOUNCE  the clock stopping, and something sticking in
+ * P_BOUNCE  the clock stopping (wired: `clockOut`), and something sticking in
  * P_BREAT1  a sigh — pigs make these when you stand near one or walk past
  * P_BREAT2  another sigh — a winded pig's pant, read since (`pant` below)
  * P_BRRR    they are COLD
@@ -151,13 +151,14 @@ export interface Cue {
  * ambiences. A sweep for embedded WAVE headers across every other file in the
  * install came back empty. And a measurement agrees with the ear: ranked by
  * noisiness against steadiness, the only three hisses in the game are
- * `BG_GAS`, `hiss1` and `hiss2`, all three of them placed elsewhere. So the
- * charge's burn is its TIMER, and that is an answer rather than a gap.
+ * `BG_GAS`, `hiss1` and `hiss2`, all three of them placed elsewhere. And the
+ * exe says the same: a laid charge's fuse plays nothing at all
+ * (`weapons/laid-charge-rest.md`, 0x4369E3, 0x436A62).
  *
  * The work list that used to sit here is nearly spent. WIRED since:
  * `I_BUILD`/`I_BULIT1` (a round on a wall against a round in meat,
- * `shotLanded`), `S_UNHOLS` (the turn's end holsters), `S_CLOCK` at the turn
- * clock's own warning as well as a fuse (`clockLow`), `I_SWMISS` at the
+ * `shotLanded`), `S_UNHOLS` (the turn's end holsters), `S_CLOCK` over the turn
+ * clock's last fifteen seconds (audio/clockTick.ts), `I_SWMISS` at the
  * blade's own miss as well as the throw's whoosh (`swungWide`), and
  * `BATT_L1..3`/`BATT_S1..3`/`AMB_1D`/`AMB_2D` as the war beyond the map's
  * edge (audio/ambience.ts).
@@ -299,41 +300,12 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * is unread, so the mix is the nominal one. */
   holster: { sound: 'S_UNHOLS', volume: 100, pitch: 100 },
   /**
-   * **A BURNING CHARGE MAKES THREE NOISES**, and play named all three: "звук
-   * горения фитиля + таймер + звук когда кончается таймер". None of them is
-   * decoded — every one of the bank's ninety-nine names was listed looking for
-   * a fuse and there is no hiss in it — so all three are `[CHECK — remake]`
-   * picks out of what the bank does have, chosen so they can be swapped in one
-   * line each through `pow.sfx`.
-   *
-   * The LENGTHS are what made the picks: a cue is fire-and-forget, so anything
-   * repeated has to be shorter than the gap it is repeated at or the copies lie
-   * on top of one another — which is exactly what went wrong first time round,
-   * `S_CLOCK` being 1.06 s and fired every 0.45.
+   * **THE TURN CLOCK RUNNING OUT**: 0x2E, P_BOUNCE, at volume 100, pan 50 and
+   * pitch 130, once (0x490033..0x490049, `anim/clock-tick.md`). The tick it
+   * ends, S_CLOCK, is a loop and has its own player (audio/clockTick.ts), which
+   * plays this one too.
    */
-  /**
-   * **THE BURN HAS NO SOUND, and that is now a MEASURED answer rather than a
-   * missing one.** Play listened to all thirty-seven of the bank's non-pig,
-   * non-footstep entries (the inventory below) and there is no hiss among
-   * them: `BG_GAS` is the gas grenade — "газовая граната так делает" — and
-   * `L_FLAME` is napalm going off, not something burning steadily. So a
-   * charge's fuse is heard as its TIMER and nothing else, and the entry that
-   * borrowed the gas is gone rather than left wrong.
-   */
-  /** The TIMER: `S_CLOCK`, 1.06 s, one a second and no faster. */
-  fuseTimer: { sound: 'S_CLOCK', volume: 80, pitch: 100 },
-  /** …and the timer RUNNING OUT: `L_MINETR`, 0.23 s, the trigger click that
-   * comes just before the blast. */
-  fuseOut: { sound: 'L_MINETR', volume: 100, pitch: 100 },
-  /**
-   * **THE TURN CLOCK STARTING TO RUN OUT** — the same sample, and the moment
-   * play actually named it for: "также когда время кончаться начинает
-   * вроде". It had been playing for a charge's fuse and nowhere for the
-   * clock itself. Once a turn, on the crossing (lib/game/turns.ts,
-   * `CLOCK_WARNING`); louder than the fuse's, because it is about the player
-   * rather than about a thing on the field.
-   */
-  clockLow: { sound: 'S_CLOCK', volume: 100, pitch: 100 },
+  clockOut: { sound: 'P_BOUNCE', volume: 100, pitch: 130, pan: 50 },
   /**
    * A thrown thing being DOUSED by water. DECODED, mix and all: the projectile's
    * water arm plays index **25** at volume **0x50** with a pitch of
