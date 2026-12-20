@@ -267,12 +267,12 @@
 - `[gap]` **The shove of a sail, a swill arm, a piston or a water wheel is not
   built**: one touched on its SIDE also throws the pig off at 64 and 45°, from
   the point of contact (WIN_SH, WIN_SV, WIND2H, WIND2V, SWILLARM, SW2ARM, PIST
-  and WATWHE, 0x47844E..0x478553).
+  and WATWHE, 0x47844E..0x478553). #1306.
 - `[gap]` **A pig stood on a crate it could not take has no crate under it
   afterwards**: the collision world holds no pickups, so its first step is
-  taken from the ground's height.
+  taken from the ground's height. #1307.
 - `[gap]` **Which of two bodies touched in one frame counts is not read.** The
-  engine takes the one that is a landing.
+  engine takes the one that is a landing. senyaak/pigs-disasm#939.
 
 - `[gap]` **What else the walker does for an arrival is not built**: it puts
   the camera on the arriving pig (0x4973FE, camera mode 3 at 0x49740C) and
