@@ -3,7 +3,7 @@
 import { unseen } from '../../../../lib/game/snapshot'
 import { lobOf } from '../../../../lib/game/grenade'
 import { weaponModelName } from '../../../../lib/game/weapons'
-import { SCOPE_MAGNIFY } from '../chase'
+import { magnifiedFieldOfView } from '../fieldOfView'
 import type { SceneCore } from './core'
 import { drawnAt, pigShot, stanceAt } from './drawn'
 import { followSubject } from './subject'
@@ -115,10 +115,10 @@ export const show = (core: SceneCore, delta: number): void => {
     if (one.id === state.now.acting && !one.dead) continue
     squad.of(one.id)?.place(one.x, one.y, one.z, one.heading)
   }
-  // A magnified view really is magnified. Where 0x1000 of `afSetZoom` puts a
-  // field of view is the library's and the library is not in the install, so
-  // SCOPE_MAGNIFY is the remake's pick and three/chase.ts says so.
-  const magnified = openFov / (1 + state.now.zoom * (SCOPE_MAGNIFY - 1))
+  // A magnified view really is magnified: the library's focal grows by its
+  // live zoom over 15, and the engine glides that as the library does
+  // (lib/game/zoom.ts, three/fieldOfView.ts).
+  const magnified = magnifiedFieldOfView(openFov, state.now.magnify)
   if (Math.abs(host.camera.fov - magnified) > 1e-4) {
     host.camera.fov = magnified
     host.camera.updateProjectionMatrix()
