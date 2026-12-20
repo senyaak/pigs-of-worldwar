@@ -134,6 +134,9 @@ export const listen = (scene: SceneListeners): void => {
       // …and a heaving pig's breath on a cold map, effect 0x10: the same grey
       // puff, drifting off the snout (lib/game/snoutBreath.ts).
       breathed: ({ at, drift }) => hurtSmokeArt.puff(at, drift),
+      // …and a clip's dust at a hand, effect 0x26, the same grey puff off the
+      // emitter (lib/game/clipNoises.ts).
+      dusted: ({ at, drift }) => hurtSmokeArt.puff(at, drift),
       // A BLOW LANDED: the pig's face is set on the spot (lib/game/face/hit.ts).
       hit: ({ pig, by }) => faces.hit(pig, by),
       crateSent: ({ id }) => airDropArt.open(id),
