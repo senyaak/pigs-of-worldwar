@@ -501,7 +501,7 @@ test('R6 DONE refuses with a crunch, or closes the slots up and goes on', async 
   const { page } = app
   await open(page)
   // exe: 0x42BFCD..0x42BFD8 — fewer than two slots not OFF, or no PLAYER, and
-  // DONE plays FESounds 0x15 at 100 (0x42C08D..0x42C099) and goes nowhere.
+  // DONE plays FESounds 0x15 at 100 (0x42C08D..0x42C0A1) and goes nowhere.
   for (const slots of [['CPU', 'CPU', 'OFF', 'OFF'], ['PLAYER', 'OFF', 'OFF', 'OFF']] as const) {
     await setSlots(page, slots)
     const played = (await heard(page)).length

@@ -23,7 +23,7 @@ is picked (record 34). The two records' pictures and motion are in
   `frontend/fifty-two-menus.md`; `frontend/multi-player-setup.md` § Action 19). `ui/multiPlayer.ts`,
   `ui/kindTwo.ts` (`opens`, `sideways`); `e2e/001/multiplayer.spec.ts`.
 - `[exe]` **DONE refuses fewer than two slots not OFF, or no PLAYER**, with
-  `Crunch` at 100 and nowhere to go (0x42BFCD..0x42BFD8, 0x42C08D..0x42C099).
+  `Crunch` at 100 and nowhere to go (0x42BFCD..0x42BFD8, 0x42C08D..0x42C0A1).
   **Otherwise the slots not OFF close up into A, B, … in their order**
   (0x42BFE9..0x42C02D), one side each, and DONE goes on to MULTI-PLAYER SELECT
   LEVEL. The sides are made afresh there (`Team::Create`, 0x42C061..0x42C086):
