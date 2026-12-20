@@ -13,7 +13,8 @@ import { expect, test } from '@playwright/test'
 
 import type { AiFacts } from '../src/lib/game/ai'
 import { NO_BODY } from '../src/lib/game/body'
-import type { BrainPort } from '../src/lib/game/brainPort'
+import { remoteBrain } from '../src/lib/game/brainPort'
+import type { BrainPort, BrainReply } from '../src/lib/game/brainPort'
 import type { ClipFrames } from '../src/lib/game/clipPose'
 import { createDrowning } from '../src/lib/game/drowning'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
@@ -26,6 +27,7 @@ import { isDead } from '../src/lib/game/health'
 import { ANIM, createLocomotion, inWater } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Order } from '../src/lib/game/orders'
+import { SKILL } from '../src/lib/game/skills'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { createWalkHome } from '../src/lib/game/walkHome'
 import type { Bone } from '../src/lib/formats/hir'
@@ -166,8 +168,10 @@ const STILL: ClipFrames[] = Array.from({ length: 100 }, () => ({ frameCount: CLI
 const SKELETON: Bone[] = Array.from({ length: 15 }, (_, bone) => ({ parentIndex: bone === 0 ? -1 : 0, x: 0, y: 0, z: 0 }))
 
 /** Two computer sides of one pig, the first in the lake facing the shore, its
- * brain answering `orders` in turn and then watching. */
-const battle = (orders: Order[]): { game: Game; asked: AiFacts[]; steps: (count: number) => void } => {
+ * brain answering `orders` in turn and then watching: on the step it is asked,
+ * or, `far`, down a pipe whose answer lands before the next step — the app's
+ * shape (lib/game/brainPort.ts, `remoteBrain`). */
+const battle = (orders: Order[], far = false): { game: Game; asked: AiFacts[]; steps: (count: number) => void } => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['one'] },
@@ -181,7 +185,7 @@ const battle = (orders: Order[]): { game: Game; asked: AiFacts[]; steps: (count:
   game.cutTurnStart()
   const asked: AiFacts[] = []
   let order: Order | null = null
-  const brain: BrainPort = {
+  const near: BrainPort = {
     ask(facts) {
       asked.push(facts)
       order = orders.shift() ?? { kind: 'watch' }
@@ -201,6 +205,28 @@ const battle = (orders: Order[]): { game: Game; asked: AiFacts[]; steps: (count:
     },
     close() {}
   }
+  // The far end: the same script, its answer held until the step is over.
+  let hear: ((message: BrainReply) => void) | null = null
+  const post: BrainReply[] = []
+  const brain = far
+    ? remoteBrain(
+        {
+          post(message) {
+            if (message.kind !== 'ask') return
+            asked.push(message.facts)
+            post.push({ kind: 'order', id: message.id, order: orders.shift() ?? { kind: 'watch' }, thought: null, lateDroppable: false })
+          },
+          onMessage(take) {
+            hear = take
+          },
+          close() {
+            hear = null
+          }
+        },
+        { kind: 'battle', map: 'SPEC', objects: [], seed: 0 },
+        () => ({ gone: [], moved: [] })
+      )
+    : near
   const tile = (x: number): { type: number } => ({ type: tileType(x) })
   const engine = createEngine({
     world: { game, blocks: terrainBlocks(flat, tile), terrainArt: [], objects: [], clips: STILL, skeleton: SKELETON, map: 'SPEC', parachutes: false },
@@ -214,7 +240,10 @@ const battle = (orders: Order[]): { game: Game; asked: AiFacts[]; steps: (count:
     game,
     asked,
     steps(count) {
-      for (let k = 0; k < count; k++) engine.update(STEP_SECONDS)
+      for (let k = 0; k < count; k++) {
+        engine.update(STEP_SECONDS)
+        for (const reply of post.splice(0)) hear?.(reply)
+      }
     }
   }
 }
@@ -237,4 +266,61 @@ test('#1002 R1: the computer’s shore order walks its acting pig out mid-turn, 
   expect(isDead(pig)).toBe(false)
   // …and the brain is asked on through it and after.
   expect(one.asked.length).toBeGreaterThan(1)
+})
+
+test('#574: the computer’s fire in the water walks its acting pig out mid-turn, then hands the shot back to aim again', { tag: '@nodata' }, () => {
+  // A rifle's shot given while the pig swims, its bearing behind it.
+  const one = battle([
+    {
+      kind: 'shoot',
+      aim: { bearing: 0, pitch: 0, charge: 0xfff, skill: SKILL.RIFLE, aimed: false, mount: null },
+      wait: true,
+      target: null,
+      coin: null
+    }
+  ])
+  const pig = one.game.currentPig
+  const query = lake()
+  expect(inWater(query, pig.position.x, pig.position.z, pig.position.y)).toBe(true)
+  one.steps(240)
+  // exe: ai/fire.md § 1, 0x448ACC — the fire's first step in a swimming clip
+  // is Pig::MakeForShore on the controller's pig: water/notes.md,
+  // 0x4732C4..0x473302, and terrain/boundary.md, state 2 — out on the first
+  // dry step past the edge, the turn the same pig's.
+  expect(pig.position.x).toBeGreaterThanOrEqual(EDGE)
+  expect(pig.position.x).toBeLessThan(EDGE + 100)
+  expect(inWater(query, pig.position.x, pig.position.z, pig.position.y)).toBe(false)
+  expect(one.game.handovers).toBe(0)
+  expect(one.game.currentPig).toBe(pig)
+  expect(isDead(pig)).toBe(false)
+  // Nothing else asked while it swam: no weapon taken (0x448AC1 → 0x448EB6).
+  expect(pig.holding).toBeNull()
+  // The first frame out: [ai+0x111] cleared and 0 (0x448AE4..0x448AFF), the
+  // shot handed back to the arm, which aims again.
+  expect(one.asked[1]?.previous).toBe('reaim')
+})
+
+test('#574: a brain down a pipe is asked on how the swim ended too, as the brain in the tick is', { tag: '@nodata' }, () => {
+  // lib/game/brainPort.ts — the far brain is the near one cut in half: ASK,
+  // and pick the ANSWER up on a later step; the app uses it. The order the
+  // far brain answers is taken before anything more is asked, so the next ask
+  // carries how THAT order ended — here the fire's first frame out of the
+  // water (ai/fire.md § 1, 0x448AE4..0x448AFF), which hands the shot back to
+  // the arm to aim again.
+  const one = battle(
+    [
+      {
+        kind: 'shoot',
+        aim: { bearing: 0, pitch: 0, charge: 0xfff, skill: SKILL.RIFLE, aimed: false, mount: null },
+        wait: true,
+        target: null,
+        coin: null
+      }
+    ],
+    true
+  )
+  const pig = one.game.currentPig
+  one.steps(240)
+  expect(pig.position.x).toBeGreaterThanOrEqual(EDGE)
+  expect(one.asked[1]?.previous).toBe('reaim')
 })
