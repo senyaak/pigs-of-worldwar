@@ -1,6 +1,6 @@
 // PHASE 002 (domain) — THE WINDOW'S FOCUS AND THE MIX: away from the front,
 // every sound but the music is silent and plays on (audio/focus.ts,
-// audio/bank.ts). The wiring into the real app is `e2e/002/alt-tab.spec.ts`.
+// audio/mixer.ts). The wiring into the real app is `e2e/002/alt-tab.spec.ts`.
 //
 // The source, `[exe]`, `library/window-focus.md` § The sound: no DirectSound
 // buffer the exe makes asks for global focus (a sample's flags 0x100EA at
@@ -12,7 +12,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { audioClock, context, musicOut, resumeAudio, speechOut, sfxOut, suspendAudio, wakeAudio } from '../src/renderer/src/audio/bank'
+import { audioClock, context, musicOut, resumeAudio, speechOut, effectsOut, suspendAudio, wakeAudio } from '../src/renderer/src/audio/mixer'
 import { followFocus, setForeground } from '../src/renderer/src/audio/focus'
 import type { FocusSource } from '../src/renderer/src/audio/focus'
 import { heard } from './standInAudio'
@@ -20,7 +20,7 @@ import { heard } from './standInAudio'
 // The mixer is built on first use; every test starts with it built, so each
 // stands on its own in a worker Playwright has restarted.
 test.beforeEach(() => {
-  if (sfxOut() === null) throw new Error('the stand-in context was not taken')
+  if (effectsOut() === null) throw new Error('the stand-in context was not taken')
 })
 
 test.afterEach(() => {
@@ -32,13 +32,13 @@ test('away from the front, the effects and the speech are silent and the music i
   const window = new EventTarget()
   const unbind = followFocus(window as unknown as FocusSource, true)
   const music = heard(musicOut())
-  expect(heard(sfxOut())).toBe(1)
+  expect(heard(effectsOut())).toBe(1)
   expect(heard(speechOut())).toBe(1)
 
   window.dispatchEvent(new Event('blur'))
   // exe: library/window-focus.md § The sound — no buffer has GLOBALFOCUS, so
   // every effect and spoken line, the sergeant's included, goes silent.
-  expect(heard(sfxOut())).toBe(0)
+  expect(heard(effectsOut())).toBe(0)
   expect(heard(speechOut())).toBe(0)
   // …and the CD music plays on, heard (anim/cd-music.md, an MCI play).
   expect(heard(musicOut())).toBe(music)
@@ -47,7 +47,7 @@ test('away from the front, the effects and the speech are silent and the music i
   expect(audioClock()?.state).toBe('running')
 
   window.dispatchEvent(new Event('focus'))
-  expect(heard(sfxOut())).toBe(1)
+  expect(heard(effectsOut())).toBe(1)
   expect(heard(speechOut())).toBe(1)
   unbind()
 })
@@ -55,7 +55,7 @@ test('away from the front, the effects and the speech are silent and the music i
 test('a window that starts without the focus starts silent', { tag: '@nodata' }, () => {
   const window = new EventTarget()
   const unbind = followFocus(window as unknown as FocusSource, false)
-  expect(heard(sfxOut())).toBe(0)
+  expect(heard(effectsOut())).toBe(0)
   expect(audioClock()?.sound).toBe(0)
   window.dispatchEvent(new Event('focus'))
   expect(audioClock()?.sound).toBe(1)

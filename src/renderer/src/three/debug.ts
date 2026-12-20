@@ -16,6 +16,7 @@ import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
 import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
 import type { PigPlate } from '../contracts/overlay'
+import type { HeardSound } from '../contracts/sound'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import { controller } from '../input/controller'
 import { inWater } from '../../../lib/game/locomotion'
@@ -113,6 +114,8 @@ export interface DebugParts {
   /** Every sound the battle has played, in order — out of the sound domain
    * (contracts/sound.ts), because a spec cannot listen. */
   sounds: () => string[]
+  /** …and where each one was: its volume, its pan, its channel. */
+  heard: () => HeardSound[]
   /** How far the name plates are faded in, 0 to 255 (lib/game/platesUp.ts). */
   platesUp: () => number
   /** Whether a side is MISSING its turn — the card ">S MISSES A TURN!" is up
@@ -820,6 +823,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** Every sound the battle has played, in order — a spec cannot listen,
        * so this is what it asserts on instead. */
       sounds: () => parts.sounds(),
+      /** …and how each was placed (contracts/sound.ts, `HeardSound`). */
+      heard: () => parts.heard(),
       /** The squads as they were fielded — where each pig started, what class
        * the map called it, which record it was built from, what it carries,
        * and which art it actually wears. */

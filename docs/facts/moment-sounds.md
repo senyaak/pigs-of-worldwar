@@ -1,9 +1,9 @@
-# The sounds of a skill chosen, a weapon drawn, a promotion point, a break, a grenade's bounce and a parachute
+# The sounds of a skill chosen, a weapon drawn, a promotion point, a break, a grenade's bounce and a parachute, and three with none
 
 What the battle plays at six moments: a skill picked out
 of the menu, the weapon coming out of the holster, a promotion point picked
 up, a thing on the map knocked down, a grenade bouncing, and a pig coming
-down under a canopy. The read is `anim/moment-sounds.md`
+down under a canopy; and three it plays nothing at. The read is `anim/moment-sounds.md`
 in the disasm repo; the numbers are index, volume and pitch, the volume and
 the pitch percentages of nominal. The corpse's own noises are
 [remains.md](remains.md).
@@ -18,11 +18,10 @@ the pitch percentages of nominal. The corpse's own noises are
   −100..100, multiplies it by 40, and past ±3500 snaps it to ±10000, hard to
   one side (0x43CAB3..0x43CAD6) — DirectSound's own pan, hundredths of a
   decibel off the other speaker. `panGains` (`audio/placing.ts`,
-  [battle-sound.md](battle-sound.md)); the bank (`audio/bank.ts`) plays a
-  sound with a pan through a gain per speaker. Every other sound is played
-  through the other entry, which works its pan out from the sound's position;
-  the remake places only the ambience so far (#711 owns the rest), so those
-  stay in the middle. Spec `unit/momentSounds.spec.ts`.
+  [battle-sound.md](battle-sound.md)); a sound is played through a gain per
+  speaker (`audio/voice.ts`). The sounds of the field are played through the
+  other entry, which works the pan out from where they are. Spec
+  `unit/momentSounds.spec.ts`.
 - `[gap]` **MONO does not centre it.** The exe's pan is zero when the sound
   MODE is MONO (0x43DF40); the remake's MODE changes nothing heard yet
   ([menu.md](menu.md), senyaak/pigs-disasm#582); #805 owns it.
@@ -111,6 +110,22 @@ the pitch percentages of nominal. The corpse's own noises are
   alike (`lib/game/dropIn.ts`, `lib/game/jetpack.ts`); `audio/battleAudio.ts`
   plays `land` and `scuffCues` at `LAND_SCUFF_VOLUME`, or `chuteSplash`
   (`audio/battle.ts`). Spec `unit/parachuteSounds.spec.ts` (R3).
+- `[exe]` **A crate comes down in silence.** 53 `P_CHUTE` has one play site, the
+  pig's 0x471777; a crate switched on under its canopy reaches the aeroplane
+  alone (0x466010, 0x46606B), and the canopy hanging over it has no sound
+  either (`anim/moment-sounds.md` § Three moments that play nothing). So
+  `crateSent` plays `BG_PLANE` at 70 and the next that is heard is its landing.
+  Spec `unit/silentMoments.spec.ts`.
+- `[exe]` **A swing that catches nothing makes its one whoosh.** 33 `I_SWMISS`
+  at 100/100 is clip event 61's (0x474C89), ahead of the strike and whether or
+  not anything is there; the strike itself plays on a hit only (0x475A00, the
+  same section). Spec `unit/silentMoments.spec.ts`.
+- `[exe]` **SKIP TURN is used in silence.** From the fire routine's arm 0x49424C
+  through `Pig::Fire`, whose switch ends at 62 (0x4693FD), to `Pig::Attack`'s
+  own arm for it (0x469629) nothing is played. What is heard is the card put
+  away after it, the turn's end's `holstered` here (the same section; its volume is
+  [#979](https://github.com/senyaak/pigs-of-worldwar/issues/979)'s). Spec
+  `unit/silentMoments.spec.ts`.
 - `[gap]` **The get-up's coin-flip fart.** The dry landing's clip 10
   (`SetAnim(0x0A, 0, 1, 1)` at 0x4717F5) has one row, event 43 at frame 8
   of 11 (phase 2976), whose arm 0x474432 plays one of `P_FART1..3` half the

@@ -44,6 +44,7 @@ import type { Strikes } from '../src/lib/game/strikes'
 import { weaponOf } from '../src/lib/game/weapons'
 import type { MapObject } from '../src/lib/formats/pog'
 import { BARREL_SOUND, BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
+import { Place } from '../src/renderer/src/audio/ears'
 import { createSkillMenu } from '../src/renderer/src/ui/skillMenu'
 import { terrain } from './fixture'
 import { press } from './weapons/kit'
@@ -433,7 +434,7 @@ test.describe('the shell itself', () => {
     // 100/100 (0x434D69).
     const fired = BARREL_SOUND[SHELL]
     expect(fired).toBe('artillery')
-    expect(BATTLE_SOUNDS.artillery).toEqual({ sound: 'L_ARTIL', volume: 100, pitch: 100 })
-    expect(BATTLE_SOUNDS.shellBlast).toEqual({ sound: 'E_1000P', volume: 100, pitch: 100 })
+    expect(BATTLE_SOUNDS.artillery).toEqual({ sound: 'L_ARTIL', volume: 100, pitch: 100, place: Place.World })
+    expect(BATTLE_SOUNDS.shellBlast).toEqual({ sound: 'E_1000P', volume: 100, pitch: 100, place: Place.World })
   })
 })

@@ -18,10 +18,9 @@ import { DART_EFFECT } from '../src/lib/game/effects'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { ObstacleField } from '../src/lib/game/obstacles'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
+import { earsThat, noted } from './listening'
 
 const MEDIC_DART = 17
 const TRANQUILLISER_DART = 18
@@ -79,11 +78,8 @@ interface Heard {
 /** The sounds these events ask the bank for. */
 const heard = (events: BattleEvent[]): Heard[] => {
   const played: Heard[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-  }
-  const audio = createBattleAudio(() => bank)
+  const ears = earsThat((ask) => void played.push(noted(ask)))
+  const audio = createBattleAudio(ears)
   for (const event of events) audio.listen(event)
   return played
 }

@@ -4,7 +4,21 @@
 
 import { test, expect } from '@playwright/test'
 
-import { bearingPan, ducked, fallen, falloff, panGains } from '../src/renderer/src/audio/placing'
+import {
+  asideOf,
+  bearingPan,
+  bearingTo,
+  distanceBetween,
+  ducked,
+  fallen,
+  falloff,
+  loudness,
+  mixed,
+  panGains,
+  placedAt
+} from '../src/renderer/src/audio/placing'
+
+const HERE = { x: 0, y: 0, z: 0 }
 
 test('the falloff is 100 at the camera, 62 at 10000 units, 0 from 16384', { tag: '@nodata' }, () => {
   // exe: anim/audio-events.md, 0x43ADA5..0x43ADDA — min(10000, d² × 0x4E1FA955
@@ -57,4 +71,57 @@ test('the pan setter: ×40 hundredths of a decibel off one side, hard over past 
   expect(panGains(88)).toEqual({ left: 0, right: 1 })
   expect(panGains(-100)).toEqual({ left: 1, right: 0 })
   expect(panGains(-250)).toEqual({ left: 1, right: 0 })
+})
+
+test('R1 the falloff by distance: nothing off close by, three quarters at 8192, none from 16384', { tag: '@nodata' }, () => {
+  // exe: anim/audio-events.md, 0x43ADA5..0x43ADDA — (10000 − min(10000,
+  // d² / 26843.5)) / 100: at 4096, 10000 − 625 is 93; at 8192, 10000 − 2500 is
+  // 75; at 12288, 10000 − 5625 is 43.
+  for (const [distance, heard] of [[0, 100], [4096, 93], [8192, 75], [12288, 43], [16384, 0], [30000, 0]] as const) {
+    expect(placedAt(100, { distance, bearing: 0 }).volume, `at ${distance}`).toBe(heard)
+  }
+  // exe: 0x43AE0B..0x43AE2C — of its own volume, rounded toward zero.
+  expect(placedAt(70, { distance: 8192, bearing: 0 }).volume).toBe(52)
+})
+
+test('R1 the distance counts the height, in the exe\'s doubled space', { tag: '@nodata' }, () => {
+  // exe: 0x44E850 — the root of all three differences squared, made whole. The
+  // exe's heights are twice ours (docs/facts/space-and-scale.md).
+  expect(distanceBetween(HERE, { x: 300, y: 0, z: 400 })).toBe(500)
+  expect(distanceBetween(HERE, { x: 300, y: -200, z: 0 })).toBe(500)
+  expect(distanceBetween(HERE, { x: 100, y: 0, z: 100 })).toBe(141)
+})
+
+test('R2 a sound at the side of the screen it stands at: −100 sin of its bearing less the yaw', { tag: '@nodata' }, () => {
+  // exe: 0x44E8E0 — the bearing is atan2(Δz, Δx) in 4096ths, 0 in one spot.
+  expect(bearingTo(HERE, { x: 1000, y: 0, z: 0 })).toBe(0)
+  expect(bearingTo(HERE, { x: 0, y: 0, z: 1000 })).toBe(1024)
+  expect(bearingTo(HERE, { x: 0, y: 0, z: -1000 })).toBe(3072)
+  expect(bearingTo(HERE, HERE)).toBe(0)
+  // exe: library/handedness.md — a camera that looks along +z has +x on its
+  // right; 0x43AE51..0x43AE86 gives it a pan of +100, the right speaker.
+  const along = { at: HERE, yaw: Math.PI / 2 }
+  const panOf = (x: number, z: number): number => placedAt(100, asideOf({ x, y: 0, z }, along)).pan
+  expect(panOf(1000, 0), 'on the right').toBe(100)
+  expect(panOf(-1000, 0), 'on the left').toBe(-100)
+  expect(Math.abs(panOf(0, 1000)), 'dead ahead').toBe(0)
+  expect(Math.abs(panOf(0, -1000)), 'right behind').toBe(0)
+})
+
+test('R2 a sound the distance has silenced is left in the middle', { tag: '@nodata' }, () => {
+  // exe: 0x43AE29 — the bearing is asked for only when a volume is left.
+  expect(placedAt(100, { distance: 16384, bearing: 1024 })).toEqual({ volume: 0, pan: 0 })
+})
+
+test('R6 the knobs are taken into the volume and the curve is over both', { tag: '@nodata' }, () => {
+  // exe: 0x43DF60..0x43DFBD — volume × master / 100, then × sfx / 100, each
+  // rounded toward zero.
+  expect(mixed(100, 100, 100)).toBe(100)
+  expect(mixed(75, 50, 50)).toBe(18)
+  expect(mixed(100, 100, 0)).toBe(0)
+  // exe: 0x43DFBE..0x43DFDA — (v − 100) × 35 hundredths of a decibel: 50 is
+  // 17.5 dB down, 10 is 31.5, and 9 and under are silent.
+  expect(20 * Math.log10(loudness(50))).toBeCloseTo(-17.5, 9)
+  expect(20 * Math.log10(loudness(10))).toBeCloseTo(-31.5, 9)
+  expect(loudness(9)).toBe(0)
 })

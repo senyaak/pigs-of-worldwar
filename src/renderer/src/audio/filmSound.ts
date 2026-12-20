@@ -9,7 +9,7 @@
 // (docs/facts/films.md) — so each frame's samples are laid end to end
 // after the ones before, on the clock of the film's start.
 
-import { context } from './bank'
+import { context } from './mixer'
 
 /** Seconds of sound. */
 export type Seconds = number
@@ -40,7 +40,7 @@ export class FilmSound {
     const at = this.start + this.queued / this.sampleRate
     this.queued += frames
     const ctx = this.ctx
-    // A machine with no audio device plays the film silent (audio/bank.ts).
+    // A machine with no audio device plays the film silent (audio/mixer.ts).
     if (!ctx) return
     const buffer = ctx.createBuffer(this.channels, frames, this.sampleRate)
     for (let channel = 0; channel < this.channels; channel++) {

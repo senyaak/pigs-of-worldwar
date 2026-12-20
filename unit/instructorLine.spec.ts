@@ -12,7 +12,7 @@
 import { test, expect } from '@playwright/test'
 
 import './standInAudio'
-import { context } from '../src/renderer/src/audio/bank'
+import { context } from '../src/renderer/src/audio/mixer'
 import { createSpeech } from '../src/renderer/src/audio/speech'
 
 /** Let every promise already settled run its course. */

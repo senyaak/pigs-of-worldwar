@@ -13,7 +13,7 @@
 // One voice at a time: a new line cuts the one before it, because the
 // sergeant does not talk over himself.
 
-import { context, speechOut, wakeAudio } from './bank'
+import { context, speechOut, wakeAudio } from './mixer'
 import { reportFailure } from '../failures/report'
 
 /** The only speech set the game ships, and the language it ships in. */
@@ -63,7 +63,7 @@ export function createSpeech(): Speech {
       return
     }
     // Chromium keeps the context suspended until the page has been clicked.
-    // Through the pause-aware wake (audio/bank.ts): a cue must not un-mute a pause.
+    // Through the pause-aware wake (audio/mixer.ts): a cue must not un-mute a pause.
     wakeAudio()
     const playing = ctx.createBufferSource()
     playing.buffer = buffer

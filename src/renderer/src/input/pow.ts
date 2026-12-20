@@ -15,6 +15,7 @@ import type { FrontendVisit, PryingFlag } from '../../../lib/game/pryingPigs'
 import type { CrossingDraw } from '../../../lib/game/loadingPig/crossing'
 import type { ActionEnd } from '../actions/actions'
 import type { PigPlate } from '../contracts/overlay'
+import type { HeardSound } from '../contracts/sound'
 import type { CreditsPhase, DrawnCredit } from '../ui/credits'
 import type { KindTwoMachinery } from '../ui/kindTwo'
 import type { FrontendUnits } from '../../../lib/game/credits'
@@ -480,6 +481,9 @@ export interface DebugHooks {
   frame(): number
   /** Every sound the battle has played, in order. */
   sounds(): string[]
+  /** …and how each was placed: its volume after the duck and the distance, its
+   * pan, the channel it took or null when it was dropped (audio/ears.ts). */
+  heard(): HeardSound[]
   /** The squads as fielded: where each pig started, the class the map gave
    * it, its voice and the nation its name comes from (lib/game/game.ts,
    * `Pig`), and the art it wears. */
@@ -873,7 +877,7 @@ declare global {
       swapMap?(name?: string): Promise<boolean>
       /** The game's one audio context: whether it is running, how far its
        * own clock has got, and the focus gain the effects and the speech pass
-       * through (audio/bank.ts, `audioClock`). */
+       * through (audio/mixer.ts, `audioClock`). */
       audio?(): { state: AudioContextState; time: number; sound: number } | null
       /** Whether the pause menu's click has been loaded (audio/menuClick.ts). */
       pauseClickLoaded?(): boolean

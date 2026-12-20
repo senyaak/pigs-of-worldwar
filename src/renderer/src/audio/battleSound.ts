@@ -9,11 +9,13 @@
 // install with no `Audio` folder is silent for good — so everything here asks
 // for it through a getter rather than holding one.
 
-import { SILENT, sharedBank, speechIsOn } from './bank'
+import { SILENT, sharedBank } from './bank'
+import { speechIsOn } from './mixer'
 import type { Bank } from './bank'
 import { createBattleSounds } from './battle'
-import type { BattleSounds } from './battle'
 import { createBattleAudio } from './battleAudio'
+import { createEars, ofPig } from './ears'
+import type { From } from './ears'
 import { createPigVoice } from './pigVoice'
 import { sarge as theSarge } from './sarge'
 import type { Sarge } from './sarge'
@@ -76,7 +78,6 @@ export function createBattleSound(
   }
 ): BattleSound {
   let bank: Bank = SILENT
-  let sounds: BattleSounds = createBattleSounds(bank)
   /**
    * A cue asked for BEFORE the bank arrived, held rather than dropped.
    *
@@ -87,25 +88,32 @@ export function createBattleSound(
    * queue: nothing else here fires that early, and a backlog played all at
    * once the moment the bank lands would be worse than silence.
    */
-  let waiting: Cue | null = null
+  let waiting: { cue: Cue; from: From } | null = null
   void sharedBank(GAME_SOUNDS).then((loaded) => {
     bank = loaded
-    sounds = createBattleSounds(bank)
     if (waiting) {
-      playCue(bank, waiting)
+      playCue(ears, waiting.cue, waiting.from)
       waiting = null
     }
   })
-  /** Play through the bank, or hold it for the bank to arrive. */
-  const cue = (which: Cue): void => {
-    if (bank === SILENT) waiting = which
-    else playCue(bank, which)
+  /** Play it, or hold it for the bank to arrive. */
+  const cue = (which: Cue, from: From): void => {
+    if (bank === SILENT) waiting = { cue: which, from }
+    else playCue(ears, which, from)
   }
   // …and the console gets at it, because half the table is a name pick that
   // only play can settle: `pow.sfx.list()`, `pow.sfx.set('jump', …)`.
   if (window.pow) window.pow.sfx = createSoundConsole(() => bank)
 
-  const audio = createBattleAudio(() => bank)
+  /** Where every effect of the battle is heard from, ducked under any line in
+   * the air: a pig's, the sergeant's, the instructor's (0x43BB10;
+   * audio/ears.ts). Asked only as a sound is played, and the voices are built
+   * below. */
+  const ears = createEars(() => bank, {
+    speaking: () => voice.saying() || sarge.saying() || parts.instructor()
+  })
+  const sounds = createBattleSounds(ears)
+  const audio = createBattleAudio(ears)
   bus.on(audio.listen)
   /** The pigs' own barks. `Pig::Fire` says one every shot and every swing,
    * walking twelve lines in rotation (audio/pigVoice.ts) — and a pig DIES on
@@ -143,16 +151,11 @@ export function createBattleSound(
    */
   const sarge: Sarge = theSarge()
   /** …and the war beyond the map's edge, which is a CLOCK rather than a
-   * listener: nothing on the field causes it, and it ducks under any line
-   * in the air, a pig's or the sergeant's (audio/ambience.ts). */
-  const ambience = createAmbience(() => bank, { speaking: () => voice.saying() || sarge.saying() })
+   * listener: nothing on the field causes it (audio/ambience.ts). */
+  const ambience = createAmbience(ears)
   bus.on(handling({ sergeant: ({ section, line }) => sarge.play(section, line) }))
-  /** The turn clock's tick and its run-out (audio/clockTick.ts), which duck
-   * under any line in the air: a pig's, the sergeant's, the instructor's
-   * (0x43BB10). */
-  const clock = createClockTick(() => bank, {
-    speaking: () => voice.saying() || sarge.saying() || parts.instructor()
-  })
+  /** The turn clock's tick and its run-out (audio/clockTick.ts). */
+  const clock = createClockTick(ears)
   bus.on(clock.listen)
 
   /**
@@ -182,7 +185,7 @@ export function createBattleSound(
         const { pig, origin, health, voice: who } = turn
         const noise = turnNoise(turn)
         if (noise.speaks) voice.turn(pig, who, health, noise.volume, speechOf(origin))
-        else cue(noise.cue)
+        else cue(noise.cue, ofPig(pig))
         const steps = turnMusic(turn)
         if (steps) music.turn(steps.side, steps.skin)
       },
@@ -222,17 +225,22 @@ export function createBattleSound(
   return {
     music: () => music.played(),
     rotations: (pig) => voice.rotations(pig),
-    follow: (loco, inWater) => sounds.follow(loco, inWater),
-    reset: () => sounds.reset(),
+    attend: ears.attend,
+    follow: sounds.follow,
+    reset: sounds.reset,
     clockTick: clock.update,
     gasHissing: audio.gasHissing,
-    ambient: (engineSteps) => ambience.update(engineSteps),
+    stepped(engineSteps) {
+      ears.update(engineSteps)
+      ambience.update(engineSteps)
+    },
     pauseOpened() {
       ambience.silence()
       clock.pauseOpened()
     },
     speechOff: () => voice.speechOff(),
     played: () => bank.played(),
+    heard: ears.heard,
     spoken: () => voice.spoken(),
     sargeSaying: () => sarge.saying(),
     speechOn: speechIsOn,
@@ -244,12 +252,10 @@ export function createBattleSound(
       // STOPPED, not disposed: he outlives the battle, and the console keeps
       // him between missions.
       sarge.stop()
-      // …and an airship's drone still looping (audio/battleAudio.ts).
-      audio.silence()
-      // …and the ambience still sounding: the battle's end stops every
-      // channel (0x43C430 at 0x47E466).
-      ambience.silence()
-      clock.silence()
+      // …and every effect still sounding, a drone's loop, the ambience and the
+      // tick among them: the battle's end stops every channel (0x43C430 at
+      // 0x47E466).
+      ears.silence()
       music.dispose()
       voice.dispose()
       // The BANK is borrowed the same way the sergeant is — `sharedBank` is
