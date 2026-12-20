@@ -29,9 +29,10 @@ const LOG_DIR = TMP
 /** What the fabricated install costs the main menu, which every launch opens. */
 const NO_MENU_ART = /^\[failure\] loading the menu art: /
 const NO_SOUND_BANK = /^\[failure\] loading the sound bank: /
-/** Every launch on the fabricated install expects those two, and names what
+const NO_MUSIC = /^\[failure\] loading the music track 2: /
+/** Every launch on the fabricated install expects those three, and names what
  * else it provokes; any other report ends the test (e2e/reports.ts). */
-const FAKE = [NO_MENU_ART, NO_SOUND_BANK]
+const FAKE = [NO_MENU_ART, NO_SOUND_BANK, NO_MUSIC]
 
 const line = (page: Page, text: string | RegExp) =>
   page.locator('#failures .failure-line').filter({ hasText: text })

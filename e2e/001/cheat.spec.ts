@@ -159,8 +159,10 @@ test('NAUGHTY PIGS gets the level select, and SELECT plays the lit mission', asy
   expect(await labels(page, 'cheatLevelSelect')).toEqual(['CAMP', 'ESTU', 'ROAD', 'TRENCH', 'DEVI', 'RUMBLE', 'ZULUS'])
   await settled(page)
   // The PAINT: box 0 was empty and now carries CAMP; box 3 carried CAMP and
-  // now carries TRENCH.
-  expect(differing(await pixels(page, await rowBox(page, 0)), emptyTop), 'box 0 is written').toBeGreaterThan(20)
+  // now carries TRENCH. The canvas follows on the screen's next tick.
+  await expect
+    .poll(async () => differing(await pixels(page, await rowBox(page, 0)), emptyTop), { message: 'box 0 is written' })
+    .toBeGreaterThan(20)
   expect(differing(await pixels(page, await rowBox(page, 3)), campLit), 'box 3 is rewritten').toBeGreaterThan(20)
 
   // exe: 0x42BC0C..0x42BC15, 0x41A2DE..0x41A2F7 — SELECT launches the lit
