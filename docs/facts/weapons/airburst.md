@@ -57,13 +57,22 @@
   parked, armed while a doused grenade still parked sinks
   (`unit/armedParkedShot.spec.ts`). What the computer's second press does
   with it is [../computer-aim.md](../computer-aim.md) § The second press.
-- `[gap]` **A charge the pig planted is not counted as parked.** The fire arm
-  parks a laid charge on the pig too, and a parked shot that is not steered
-  turns a press away before the pig's controls (0x494872); whether the
-  handler (0x4947F0) runs at all while a charge lies there is not read
-  (senyaak/pigs-disasm#275). Until it is, `parked` in `lobs.ts` leaves
-  planted charges out, the remake's rule from before, so a press beside a
-  lying TNT is still the pig's own.
+- `[exe]` **FIRE never sets off a planted charge, and does nothing for the
+  rest of that turn.** The shot arm parks a laid TNT or 38 on the pig
+  (0x47B41D) and puts the skill away (0x47CD83 → 0x4944F0); a laid mine is
+  never parked (0x47B2C8..0x47B3AC). The handler 0x4947F0 runs only in modes
+  11 and 13 (its callers 0x4951CD, 0x495283): the laying clip, a jump, door
+  or climb inside the four seconds, and the waits at the turn's end, where it
+  turns the charge's press away at 0x494882 (neither row carries +0x1D or a
+  +0x1C of 3) and nothing else reads FIRE. In mode 6, the four seconds
+  themselves, it does not run, and the press handler runs only with a skill
+  in hand, which the laying took away (0x49156F..0x491580); the menu is shut
+  (0x492A36). So the charge goes off on its fuse alone, and the pig keeps its
+  walk, turn, aim and jump in the four seconds (`weapons/laid-charge-press.md`).
+  `parked` in `lobs.ts` leaves planted charges out, which answers the same in
+  every mode and keeps the ARMED control set down while the pig runs;
+  `unit/plantedChargePress.spec.ts`. What a jump or a door does in the four
+  seconds is #836's, a mine's own four seconds #933's.
 - `[exe]` **A press does nothing to a shot still arming.** 0x435B90's entry
   turns away a shot in state 0, its row's +0x14 arming frames
   (0x435BB3..0x435BC0; `weapons/missiles.md` § The HAND-DETONATE), and the
