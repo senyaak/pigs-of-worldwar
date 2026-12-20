@@ -13,6 +13,7 @@ import { createCrateTurn, crateTurnTakesCamera } from '../src/lib/game/crateTurn
 import { Game } from '../src/lib/game/game'
 import { STILL_STICK } from '../src/lib/game/stick'
 import { BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
+import { Place } from '../src/renderer/src/audio/ears'
 
 test('R1 the crate turn takes every waiting pickup once, in the order made', { tag: '@nodata' }, () => {
   const turn = createCrateTurn()
@@ -36,7 +37,7 @@ test('R2 the switch-on sounds the plane drone at 70', { tag: '@nodata' }, () => 
   // (0x46606B): volume 70, pan 0 — the middle, no pan — pitch 100, the
   // entry's argument order (anim/moment-sounds.md § A skill chosen). The made crate is sent down through the same `crateSent` the
   // placer's crate is, which plays this cue (audio/battleAudio.ts).
-  expect(BATTLE_SOUNDS.plane).toEqual({ sound: 'BG_PLANE', volume: 70, pitch: 100 })
+  expect(BATTLE_SOUNDS.plane).toEqual({ sound: 'BG_PLANE', volume: 70, pitch: 100, place: Place.Flat })
 })
 
 test('R1 the camera takes the crate in every mode but the follow camera', { tag: '@nodata' }, () => {

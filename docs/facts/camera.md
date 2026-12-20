@@ -10,9 +10,8 @@
   `three/fieldOfView.ts`, set on the battle's camera in `three/battle.ts`;
   every per-mode position and distance is unchanged. Specs
   `unit/fieldOfView.spec.ts`, `e2e/002/battle-view.spec.ts` (the focal length
-  measured on the canvas). The canvas keeps the window's aspect, so at any
-  other aspect than 4:3 the width differs; which resolution the battle runs at
-  is senyaak/pigs-of-worldwar#702.
+  measured on the canvas). The battle's picture is as big as the launcher's
+  Display Mode, 4:3 whatever shape the window has ([launcher.md](launcher.md)).
 
 - `[exe]` **THE PRESS VIEW, mode 0x10.** Pressing fire with a mine, TNT,
   SUPER TNT, SUICIDE, HEALING HANDS, MEDIC, PICK POCKET, HIDE or SHOCKWAVE

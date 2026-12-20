@@ -14,6 +14,7 @@ import { barrelOfRecord } from '../../../../lib/game/barrel'
 import { MODEL_SCALE } from '../../../../lib/game/scale'
 import { exposeBattleDebug } from '../debug'
 import { HEAD } from '../heldWeapon'
+import { drawnBodies } from './bodies'
 import type { SceneCore } from './core'
 import { warp } from './jumps'
 import { blips, eye } from './mapReadout'
@@ -105,6 +106,12 @@ export const exposeDebug = (core: SceneCore): void => {
       engine.indoors.driveTo(hull, setDownInPlace(hull, setDownGround(cellsOf(query))), everyone)
       engine.obstacles.moveTo(id, colliderBox(hull))
     },
+    wakePiece: (id, velocity, spin) => {
+      const body = engine.woken.wake(id)
+      if (body === null) throw new Error(`the piece ${id} does not wake`)
+      body.velocity = velocity
+      body.spin = spin
+    },
     // Dead with nobody's blow behind it, so the acting pig's turn is not spent
     // and its camera comes back: the one way to see the spot with the body gone
     // and the view as it was. What happens next is the ordinary `killed`
@@ -162,6 +169,7 @@ export const exposeDebug = (core: SceneCore): void => {
       return link.hotseat
     },
     objectCount: assets.objects.length,
+    bodies: () => drawnBodies(core),
     camera: host.camera,
     drawThrough: host.drawThrough,
     canvas: host.canvas,
@@ -170,6 +178,7 @@ export const exposeDebug = (core: SceneCore): void => {
     sky: () => sky?.state(state.eyeInGame) ?? null,
     weather: () => weather?.state() ?? null,
     sounds: () => sounds.played(),
+    heard: () => sounds.heard(),
     barks: () => sounds.spoken(),
     platesUp: () => platesFade(core).level,
     missing: () => battle.view().missing,

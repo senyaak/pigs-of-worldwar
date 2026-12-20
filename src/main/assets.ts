@@ -23,6 +23,7 @@ import type { GlyphTable } from '../lib/formats/tab'
 import { parseText } from '../lib/formats/text'
 import { parsePmg } from '../lib/formats/pmg'
 import type { TerrainBlock } from '../lib/formats/pmg'
+import { swapModels } from '../lib/game/treeSwap'
 import { SPAWNED_MODELS } from '../lib/game/ammo'
 import { barrelModels } from '../lib/game/barrel'
 import { parsePog } from '../lib/formats/pog'
@@ -539,9 +540,10 @@ export async function loadMapObjects(full: string): Promise<LoadedMapObjects> {
   // places — a mine on the ground is `WE_APMIN` out of this same archive and
   // nothing in the .POG mentions it (lib/game/ammo.ts) — and the BARREL each
   // carrier hangs on itself, which its constructor builds and no record names
-  // either (lib/game/barrel.ts).
+  // either (lib/game/barrel.ts). And what the Detail Level may swap a bush or a
+  // tree for, whichever it is (lib/game/treeSwap.ts): the battle picks.
   const placed = objects.map((object) => object.name)
-  const names = [...placed, ...SPAWNED_MODELS, ...barrelModels(placed)]
+  const names = [...placed, ...swapModels(placed), ...SPAWNED_MODELS, ...barrelModels(placed)]
   return { objects, props: await loadProps(path.join(dir, madName), names) }
 }
 

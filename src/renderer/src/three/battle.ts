@@ -11,6 +11,7 @@
 // The parts it wires live in `battle/`, sharing one core (`battle/core.ts`).
 
 import type { Battle } from '../../../lib/game/battle'
+import type { DetailDistances } from '../../../lib/game/detailLevel'
 import { createEngine, STEP_SECONDS } from '../../../lib/game/engine'
 import type { BattleBus } from '../../../lib/game/events'
 import type { Game, Pig } from '../../../lib/game/game'
@@ -33,6 +34,7 @@ import type {
 import type { FloatingNumber, MarkLetters, PigPlate, PlatesFade } from '../contracts/overlay'
 import type { SceneSound } from '../contracts/sound'
 import { createAirDropArt } from './airDrop'
+import { chooseBodies } from './battle/bodies'
 import { createBrainLink, remoteBrainFor } from './battle/brainLink'
 import type { SceneCore } from './battle/core'
 import { exposeDebug } from './battle/debugSurface'
@@ -43,6 +45,7 @@ import { blips, eye } from './battle/mapReadout'
 import { plates, platesFade, stepPlates } from './battle/plates'
 import { buildBlockers, fadeBlockers } from './battle/seeThrough'
 import { show } from './battle/show'
+import { soundWorld } from './battle/soundWorld'
 import { createSceneState } from './battle/state'
 import { createSubject } from './battle/subject'
 import { survey } from './battle/survey'
@@ -200,6 +203,8 @@ export interface BattleSceneParts {
    * a pig's starting height comes off the same ground (lib/game/muster.ts). */
   query: TerrainQuery
   game: Game
+  /** Where this battle steps a pig's body down (lib/game/detailLevel.ts). */
+  detail: DetailDistances
   /** Called whenever the game state changed this frame (HUD refresh). */
   onGameChanged: () => void
   /** Which map this is — the training ground hands out its crates on its own
@@ -241,6 +246,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     assets,
     query,
     game,
+    detail,
     onGameChanged,
     map,
     drop,
@@ -458,6 +464,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     assets,
     query,
     game,
+    detail,
     map,
     onGameChanged,
     sounds,
@@ -511,6 +518,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     tween,
     state
   }
+  // From here on a sound has somewhere to be (three/battle/soundWorld.ts).
+  sounds.attend(soundWorld(core))
 
   const onFrame = (delta: number): void => {
     // The mission's clock does not start until the mission is on screen — but
@@ -518,6 +527,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     if (!running()) {
       if (paused()) {
         survey(core, delta)
+        chooseBodies(core)
         // A paused battle is drawn every picture still, plates and all.
         stepPlates(core, delta)
       }
@@ -610,6 +620,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // …and every mount where its box has been driven or turned, its barrel at
     // its tilt (lib/game/barrel.ts).
     mountArt.draw(state.now.mounts)
+    // …and every breakable knocked loose where its body is, turned as it is
+    // (lib/game/wokenPieces.ts).
+    for (const one of state.now.loose) props.pose(one.id, one)
     // …and every strike airship where it has flown to (lib/game/airships.ts).
     airshipArt.draw(state.now.airships, (ship) => drawnAt(core, `airship:${ship.id}`, ship), () => 0)
     // …and the ambient one, banked into its turn (lib/game/ambientAirships.ts).
@@ -642,6 +655,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // …and the shadow under everything that casts one, where it now stands
     // (three/battle/shadows.ts).
     castShadows(core)
+    // …and the body each pig is seen in from where the camera now stands
+    // (three/battle/bodies.ts).
+    chooseBodies(core)
   }
   host.onFrame.add(onFrame)
 

@@ -147,8 +147,8 @@ The whole of 0x49C850..0x49CBD7, every frame (`stepAmbient`).
 - `[exe]` **Its drone** is `EN_BIP` looping, started at volume 0 and pitch
   112 when its ramp reaches 0x18 and faded in to 32 a step a frame
   (0x49C8FB..0x49C950, 0x499ECA), on the same `drone` event as a strike
-  airship's (`audio/battleAudio.ts`). Placing the loop on the vehicle is the
-  audio's, as for the strike airship's.
+  airship's (`audio/battleAudio.ts`), and placed on the vehicle as that one is
+  (`three/battle/soundWorld.ts`).
 
 ## The remake's own
 

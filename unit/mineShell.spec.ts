@@ -33,11 +33,10 @@ import { weaponOf } from '../src/lib/game/weapons'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import { TILE_WATER } from '../src/lib/formats/pmg'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
 import { press } from './weapons/kit'
+import { earsThat } from './listening'
 
 const SHELL = SKILL.MINE_SHELL
 
@@ -128,8 +127,8 @@ const until = (lobs: Field['lobs'], done: () => boolean): void => {
 /** The sounds one event asks the bank for. */
 const heardOf = (event: BattleEvent): string[] => {
   const played: string[] = []
-  const bank: Bank = { ...SILENT, play: (name) => void played.push(name) }
-  createBattleAudio(() => bank).listen(event)
+  const ears = earsThat((ask) => void played.push(ask.sound))
+  createBattleAudio(ears).listen(event)
   return played
 }
 

@@ -21,7 +21,7 @@
 // Nothing here throws. An install with no MUSIC folder is a quiet one, which
 // is the same rule the sample bank keeps.
 
-import { context, musicOut, setMusicVolume, wakeAudio } from './bank'
+import { context, musicOut, setMusicVolume, wakeAudio } from './mixer'
 import { reportFailure } from '../failures/report'
 
 /** A CD track's number: the install's disc is tracks 2..32
@@ -93,7 +93,7 @@ export function createCdPlayer(): CdPlayer {
       return
     }
     // Chromium keeps the context suspended until the page has been clicked.
-    // Through the pause-aware wake (audio/bank.ts): a cue must not un-mute a pause.
+    // Through the pause-aware wake (audio/mixer.ts): a cue must not un-mute a pause.
     wakeAudio()
     setMusicVolume(ask.level)
     cut()

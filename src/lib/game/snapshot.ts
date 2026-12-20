@@ -34,6 +34,7 @@ import type { Effect } from './effects'
 import type { HurtPuff } from './hurtPuff'
 import type { FloatingDamage } from './damage'
 import type { ProjectileMark } from './projectileMark'
+import type { PieceShot } from './wokenPieces'
 import type { JetpackState } from './jetpack'
 import type { AirshipView } from './airships'
 import type { AmbientView } from './ambientAirships'
@@ -298,6 +299,8 @@ export interface BattleSnapshot {
   decoys: DecoyShot[]
   /** Every building and vehicle, as driven, turned and tilted. */
   mounts: MountShot[]
+  /** Every breakable knocked loose, where it is drawn (lib/game/wokenPieces.ts). */
+  loose: PieceShot[]
   /** The rings, smoke and clouds a blow threw (lib/game/effects.ts) — already
    * plain numbers, so they travel as they are. */
   effects: Effect[]

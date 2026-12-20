@@ -22,7 +22,7 @@
 // and every line would come back from where it was cut — the pause's silence
 // (`ui/battle/pause.ts`), not this one. A gain at zero lets every source run
 // on unheard, exactly as a muted buffer does. The nodes it is handed are the
-// DirectSound side of the mix: the bank's effects and speech (audio/bank.ts)
+// DirectSound side of the mix: the bank's effects and speech (audio/mixer.ts)
 // and the pause menu's own click (audio/menuClick.ts). The music's path does
 // not pass through one.
 //

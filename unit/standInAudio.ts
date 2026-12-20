@@ -1,5 +1,5 @@
 // A STAND-IN AudioContext for the specs that want the bank's real mixer
-// (audio/bank.ts): Node has none. A graph a test can walk, a clock that does
+// (audio/mixer.ts): Node has none. A graph a test can walk, a clock that does
 // not run, and sources that start and stop and make no noise.
 //
 // The bank keeps ONE context for the app, made on first use, and a worker
@@ -7,30 +7,50 @@
 // context imports this one, so that whichever runs first leaves the others
 // nodes they know.
 
-/** A node of the stand-in graph: a gain, and where it goes. */
+type StandInNode = StandInGain | StandInMerger | StandInDestination
+
+/** A node of the stand-in graph: a gain, and where it goes — every place it
+ * goes, in the order it was joined to them. */
 export class StandInGain {
   gain = { value: 1 }
-  to: StandInGain | StandInDestination | null = null
-  connect<T extends StandInGain | StandInDestination>(next: T): T {
-    this.to = next
+  outs: StandInNode[] = []
+  get to(): StandInNode | null {
+    return this.outs[0] ?? null
+  }
+  connect<T extends StandInNode>(next: T): T {
+    this.outs.push(next)
     return next
   }
 }
+
+/** Two sides made one sound of: a join, which takes nothing off. */
+export class StandInMerger extends StandInGain {}
 
 export class StandInDestination {}
 
 /** A source: it plays until it is stopped, and says so as a real one does. */
-class StandInSource {
+export class StandInSource {
   buffer: unknown = null
+  loop = false
+  playbackRate = { value: 1 }
+  playing = false
   onended: (() => void) | null = null
-  connect<T extends StandInGain | StandInDestination>(next: T): T {
+  to: StandInNode | null = null
+  connect<T extends StandInNode>(next: T): T {
+    this.to = next
     return next
   }
-  start(): void {}
+  start(): void {
+    this.playing = true
+  }
   stop(): void {
+    this.playing = false
     this.onended?.()
   }
 }
+
+/** Every source the stand-in has made, the newest last. */
+export const sources: StandInSource[] = []
 
 /** A context that keeps its state and builds a graph a test can walk. */
 class StandInContext {
@@ -40,8 +60,13 @@ class StandInContext {
   createGain(): StandInGain {
     return new StandInGain()
   }
+  createChannelMerger(): StandInMerger {
+    return new StandInMerger()
+  }
   createBufferSource(): StandInSource {
-    return new StandInSource()
+    const source = new StandInSource()
+    sources.push(source)
+    return source
   }
   decodeAudioData(): Promise<object> {
     return Promise.resolve({})

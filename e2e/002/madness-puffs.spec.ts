@@ -18,6 +18,11 @@ import { existsSync } from 'node:fs'
 import { expect, test } from '../app'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
+import { DetailLevel } from '../../src/lib/game/detailLevel'
+
+// The largest Display Mode: a puff's edge is in pixels, so at 640x480 the ears'
+// steam is wide enough to lie over the snort, and adds its own blue to it.
+test.use({ launch: { adaptor: 0, mode: { width: 1024, height: 768 }, detail: DetailLevel.High } })
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]

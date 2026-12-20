@@ -21,6 +21,7 @@ import { expect, test } from '@playwright/test'
 
 import { GAME_DIR } from '../launch'
 import { loadClips, loadGameText, loadMapObjects, loadModel, loadTerrain } from '../../src/main/assets'
+import { SHIPPED_PATCHES } from '../../src/lib/game/patches'
 import { nations } from '../../src/lib/game/teams'
 import { fielded, mapSquads, musterGame } from '../../src/lib/game/muster'
 import { buildQuery, createEngine } from '../../src/lib/game/engine'
@@ -111,7 +112,7 @@ const firstWalk = async (poll: boolean): Promise<WalkRun> => {
     // The app's seat: the machine plays every side but the player's
     // (three/battle.ts).
     computer: (side) => side > 0,
-    patches: { walk: true, pauseBar: false, awardSide: false }
+    patches: { ...SHIPPED_PATCHES, walk: true }
   })
   const { createBattleInput } = await loadInput()
   const input = createBattleInput({

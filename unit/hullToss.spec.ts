@@ -398,7 +398,8 @@ test.describe('R3 in the air', () => {
       homing: { live: () => false },
       airships: { holding: () => false },
       hullWater: { holding: () => false },
-      walkHome: { waiting: () => 0 }
+      walkHome: { waiting: () => 0 },
+      woken: { awake: () => 0 }
     } as unknown as BattleCore
     expect(settling(idle)).toBe(true)
     flyOut(one)

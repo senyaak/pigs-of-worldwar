@@ -3,10 +3,12 @@
 // `anim/audio-events.md` § Where the sound is, and the pan setter in
 // `anim/moment-sounds.md`.
 //
-// Pure: numbers in, numbers out. What plays the result is audio/bank.ts.
-// The ambience (audio/ambience.ts) and the turn clock's tick
-// (audio/clockTick.ts) are the users; the rest of the battle's sounds come here
-// with #711.
+// Pure: numbers in, numbers out. The battle's sounds come here through
+// audio/ears.ts, and what they come to is played by audio/bank.ts.
+
+import type { Point } from '../../../lib/game/pose'
+import { toExeY } from '../../../lib/game/terrain'
+import type { Listener } from '../contracts/sound'
 
 /**
  * **The speech duck**: while a speech line is current — a pig's or the
@@ -36,11 +38,16 @@ export function falloff(distance: number): number {
 export const fallen = (volume: number, factor: number): number => Math.trunc((volume * factor) / 100)
 
 /**
+ * **The knobs taken into a volume**: the MASTER's percentage and then the SFX
+ * one's, each rounded toward zero (0x43DF60..0x43DFB9) — before the curve
+ * below, so both bend with it.
+ */
+export const mixed = (volume: number, master: number, sfx: number): number =>
+  Math.trunc((Math.trunc((volume * master) / 100) * sfx) / 100)
+
+/**
  * **The mixer's loudness**, as a gain: a volume under 10 is silent, any other
- * is `(volume − 100) × 35` hundredths of a decibel (0x43DFBE..0x43DFDA). The
- * exe takes the MASTER and the SFX levels into the volume first; here they are
- * gains of their own after it (audio/bank.ts). Only the turn clock's tick and
- * its bounce go through it yet; the rest of the effects do with #711.
+ * is `(volume − 100) × 35` hundredths of a decibel (0x43DFBE..0x43DFDA).
  */
 export const loudness = (volume: number): number => (volume < 10 ? 0 : 10 ** (((volume - 100) * 35) / 2000))
 
@@ -55,6 +62,56 @@ export const TURN = 4096
  */
 export const bearingPan = (rel: number): number =>
   Math.trunc(100 * Math.sin((((rel - 0x800) & 0xfff) * 2 * Math.PI) / TURN))
+
+/** An angle in radians in the exe's units, whole and within a turn
+ * (0x44E8A0). */
+const angleUnits = (radians: number): number => Math.trunc((radians * TURN) / (2 * Math.PI)) & 0xfff
+
+/** A point as the exe holds one: whole units, its height in its own doubled
+ * space (docs/facts/space-and-scale.md). */
+const whole = (at: Point): Point => ({ x: Math.trunc(at.x), y: Math.trunc(toExeY(at.y)), z: Math.trunc(at.z) })
+
+/** How far `at` is from `from`, the height included, rounded down
+ * (0x44E850). */
+export function distanceBetween(from: Point, at: Point): number {
+  const a = whole(from)
+  const b = whole(at)
+  return Math.trunc(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z))
+}
+
+/** Where `at` lies from `from` on the map, `atan2(Δz, Δx)` in 4096ths; 0 when
+ * the two share x and z (0x44E8E0). */
+export function bearingTo(from: Point, at: Point): number {
+  const a = whole(from)
+  const b = whole(at)
+  return angleUnits(Math.atan2(b.z - a.z, b.x - a.x))
+}
+
+/** Where a sound is by the LISTENER's own compass: how far, and its bearing
+ * less the way the camera looks, in 4096ths. */
+export interface Aside {
+  distance: number
+  bearing: number
+}
+
+/** …of a point in the world. */
+export const asideOf = (at: Point, listener: Listener): Aside => ({
+  distance: distanceBetween(listener.at, at),
+  bearing: (bearingTo(listener.at, at) - angleUnits(listener.yaw)) & 0xfff
+})
+
+/**
+ * **A volume, placed**: cut by the distance, and panned by the bearing — and
+ * one the distance has silenced is left in the middle, the exe asking for the
+ * bearing only when something is left to hear (0x43AE29, 0x43CDDF).
+ *
+ * A sound at +x of a camera that looks along +z is on the RIGHT of the screen
+ * (`library/handedness.md`), and its pan is +100, the right speaker.
+ */
+export function placedAt(volume: number, { distance, bearing }: Aside): { volume: number; pan: number } {
+  const heard = fallen(volume, falloff(distance))
+  return { volume: heard, pan: heard > 0 ? bearingPan(bearing) : 0 }
+}
 
 /**
  * **The pan into the two speakers.** The pan setter 0x43CA60 holds the pan to
