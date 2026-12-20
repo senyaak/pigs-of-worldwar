@@ -35,33 +35,34 @@ const across = (size: number, aboveExe: number): number => 2 * shadowRadius(size
 /** Flat ground at elevation 0: game y 0 everywhere. */
 const FLAT = (): number => 0
 
-test('a pig on flat ground lays a disc 98 across', { tag: '@nodata' }, () => {
-  // exe: library/shadow.md § A pig — the pig box's corner radius, 147 for the
-  // 170 cube (movement/collision-box.md), read at 0x440A7E.
-  expect(PIG_SHADOW_SIZE).toBe(147)
-  // exe: library/shadow.md § The size, 0x44EBA6..0x44EC47 — r = 147/3 = 49.
-  expect(across(PIG_SHADOW_SIZE, 0)).toBe(98)
+test('a pig on flat ground lays a disc 130 across', { tag: '@nodata' }, () => {
+  // exe: library/shadow.md § A pig — the pig box's corner radius, 195.96
+  // for 160 × 320 × 160 (movement/collision-box.md, 0x4056E2), read whole at
+  // 0x440A7E.
+  expect(PIG_SHADOW_SIZE).toBe(195)
+  // exe: library/shadow.md § The size, 0x44EBA6..0x44EC47 — r = 195/3 = 65.
+  expect(across(PIG_SHADOW_SIZE, 0)).toBe(130)
   // …and the same through the whole of it, feet on the ground.
-  expect(shadowOf({ x: 1000, y: 0, z: -3000 }, PIG_SHADOW_SIZE, FLAT).r).toBe(49)
+  expect(shadowOf({ x: 1000, y: 0, z: -3000 }, PIG_SHADOW_SIZE, FLAT).r).toBe(65)
 })
 
-test('a rising pig’s disc is 10 narrower for every 512 up, and 82 from about 820 up', { tag: '@nodata' }, () => {
+test('a rising pig’s disc is 10 narrower for every 512 up, and 106 from 1229 up', { tag: '@nodata' }, () => {
   // exe: library/shadow.md § The size — d = trunc(height / 512 · 5), r = size/3 − d,
-  // never under trunc(size/4 + 5) = 41.
+  // never under trunc(size/4 + 5) = 53.
   // 5 a side for every 512: one a side for every 102.4.
-  expect(across(PIG_SHADOW_SIZE, 102)).toBe(98)
-  expect(across(PIG_SHADOW_SIZE, 103)).toBe(96)
-  expect(across(PIG_SHADOW_SIZE, 512)).toBe(88)
-  expect(across(PIG_SHADOW_SIZE, 1024)).toBe(82)
-  expect(across(PIG_SHADOW_SIZE, 819)).toBe(84)
-  expect(across(PIG_SHADOW_SIZE, 820)).toBe(82)
-  expect(across(PIG_SHADOW_SIZE, 5000)).toBe(82)
+  expect(across(PIG_SHADOW_SIZE, 102)).toBe(130)
+  expect(across(PIG_SHADOW_SIZE, 103)).toBe(128)
+  expect(across(PIG_SHADOW_SIZE, 512)).toBe(120)
+  expect(across(PIG_SHADOW_SIZE, 1024)).toBe(110)
+  expect(across(PIG_SHADOW_SIZE, 1228)).toBe(108)
+  expect(across(PIG_SHADOW_SIZE, 1229)).toBe(106)
+  expect(across(PIG_SHADOW_SIZE, 5000)).toBe(106)
   // The height is the exe's, which is twice ours (docs/facts/space-and-scale.md):
   // a pig 512 exe units up stands fromExeY(512) above the ground here.
   const up = fromExeY(512)
-  expect(shadowOf({ x: 0, y: -up, z: 0 }, PIG_SHADOW_SIZE, FLAT).r).toBe(44)
+  expect(shadowOf({ x: 0, y: -up, z: 0 }, PIG_SHADOW_SIZE, FLAT).r).toBe(60)
   // A thing BELOW the ground gets a larger one (the same arithmetic, d < 0).
-  expect(across(PIG_SHADOW_SIZE, -512)).toBe(108)
+  expect(across(PIG_SHADOW_SIZE, -512)).toBe(140)
 })
 
 test('a grenade, a dart and a laid mine: two thirds of the collision diameter', { tag: '@nodata' }, () => {
@@ -165,7 +166,7 @@ test('a pig on a deck still lays it on the terrain below, smaller for the height
   const deck = fromExeY(300)
   const laid = shadowOf({ x: 2000, y: -deck, z: 2000 }, PIG_SHADOW_SIZE, FLAT)
   // 300 up: d = trunc(300/512·5) = 2.
-  expect(2 * laid.r).toBe(94)
+  expect(2 * laid.r).toBe(126)
   for (const piece of laid.pieces) for (const corner of piece) expect(corner.y).toBe(-SHADOW_LIFT)
   expect(toExeY(deck)).toBe(300)
 })

@@ -10,8 +10,8 @@
 //
 // The objects' shapes are the .POG's own collision boxes. The pig's is not
 // one of them: a pig never takes a collider from its record (0x4a61ad), and
-// how near a wall it stands is `PIG_RADIUS`, the exe's own body sphere
-// (lib/game/obstacles.ts), so nothing here is a guess about its width.
+// how near a wall it stands is its own box, 80 each side of its middle
+// (movement/collision-box.md, 0x466F19; lib/game/pigBox.ts), so nothing here is a guess about its width.
 
 import { test, expect } from '@playwright/test'
 
@@ -28,7 +28,6 @@ import type { Intent, LocomotionState } from '../src/lib/game/locomotion'
 import {
   ObstacleField,
   PIG_HEIGHT,
-  PIG_RADIUS,
   isSolid,
   withPigs
 } from '../src/lib/game/obstacles'
@@ -36,6 +35,10 @@ import type { MapObject } from '../src/lib/formats/pog'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import { terrain } from './fixture'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 /** The pig under test is a grunt: its record grants 13 (lib/game/walkGrant.ts). */
 const WALK_SPEED = walkSpeed(GRUNT_WALK_GRANT)
@@ -210,7 +213,7 @@ test('a box is oriented, so its long side stops a pig its short side lets by', {
    */
   const walking = (distance: number): number => distance / WALK_SPEED
   /** The scrape it takes to round the turned box: 128 of box plus a pig. */
-  const AROUND = (128 + PIG_RADIUS) / SIDESTEP_SPEED
+  const AROUND = (128 + PIG_SIDE) / SIDESTEP_SPEED
   const stopsAt = (yaw: number, face: number): void => {
     // Long enough to walk to the face and be refused, and a quarter of the
     // scrape round the end on top — nowhere near long enough to round it.
@@ -224,8 +227,8 @@ test('a box is oriented, so its long side stops a pig its short side lets by', {
     expect(state.z).toBeLessThanOrEqual(face)
     expect(state.z).toBeGreaterThan(face - stride)
   }
-  stopsAt(UNTURNED, 2048 - 128 - PIG_RADIUS)
-  stopsAt(QUARTER, 2048 - 1024 - PIG_RADIUS)
+  stopsAt(UNTURNED, 2048 - 128 - PIG_SIDE)
+  stopsAt(QUARTER, 2048 - 1024 - PIG_SIDE)
 
   // And a stop is not the end of it: the sidestep scrapes along until the
   // box runs out, and the turned one is only 256 thick — so given the approach,
@@ -241,9 +244,9 @@ test('a pig is in the way of another pig', { tag: '@nodata' }, () => {
   run(state, query, field, { walk: 1 }, 3)
 
   // Never nearer than the two bodies' own width.
-  expect(Math.hypot(state.x - 0, state.z - 1024)).toBeGreaterThanOrEqual(PIG_RADIUS * 2 - 1)
+  expect(Math.hypot(state.x - 0, state.z - 1024)).toBeGreaterThanOrEqual(PIG_SIDE * 2 - 1)
   // And with nobody there it walks straight past the same spot.
   const clear = createLocomotion(query, 0, 0, NORTH)
   run(clear, query, new ObstacleField([]), { walk: 1 }, 3)
-  expect(clear.z).toBeGreaterThan(1024 + PIG_RADIUS)
+  expect(clear.z).toBeGreaterThan(1024 + PIG_SIDE)
 })

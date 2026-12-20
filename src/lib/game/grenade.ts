@@ -40,6 +40,7 @@ import type { Touch } from './contactResponse'
 import { startSink } from './waterSink'
 import type { Sink } from './waterSink'
 import type { Fan } from './bulletFan'
+import { PIG_CORNER_RADIUS } from './pigBox'
 
 /**
  * What a burst throws out — the shape every scattering destructor shares.
@@ -1007,10 +1008,9 @@ export const BLAST_BIAS = 512
  * `+0x0C` the collider's corner radius: "how big the thing being hit is".
  * `Pig::Pig` gives the pig a box of 160 × 320 × 160 (0x466F19), and the corner
  * radius is written with it, √(80² + 160² + 80²) (0x4056E2;
- * `weapons/fire/blast-range-and-rim.md`). It is not the pig's walking radius
- * (`PIG_RADIUS`, lib/game/obstacles.ts).
+ * `weapons/fire/blast-range-and-rim.md`; lib/game/pigBox.ts).
  */
-export const BLAST_PIG_TERM = Math.hypot(80, 160, 80)
+export const BLAST_PIG_TERM = PIG_CORNER_RADIUS
 
 /** How far the falloff runs for a blast of this size — the exe's own divisor, cut
  * to a whole number (0x48CC4F), 707 for a grenade's 1024; measured against a PIG,

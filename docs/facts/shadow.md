@@ -11,8 +11,9 @@
 - **Its side is two thirds of the caller's size, less 10 for every 512 of
   height, never under half the size plus 10.** `r = size/3 − trunc(h/512·5)`,
   at least `trunc(size/4 + 5)`, `h` the thing's height over the terrain in the
-  exe's own heights (twice ours, `toExeY`). A pig's size is 147, the corner
-  radius of its 170 cube: 98 across on the ground, 82 from about 820 up. A
+  exe's own heights (twice ours, `toExeY`). A pig's size is 195, the corner
+  radius of its box of 160 × 320 × 160, 195.96, made whole: 130 across on the
+  ground, 106 from 1229 up. A
   projectile passes twice its collider's radius — 84 under a grenade, 26 under
   a dart, 72 under a laid mine; a pickup a third of its box's corner radius —
   40 under a skill crate, 36 under health, 52 under the medal, 58 under a drum.

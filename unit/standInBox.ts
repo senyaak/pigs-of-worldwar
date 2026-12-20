@@ -2,8 +2,8 @@
 // pig's, 160 × 320 × 160, centred on the dummy and never turned
 // (`movement/collision-box.md`, 0x466F19), in the exe's space.
 
-import { PIG_HALF } from '../src/lib/game/blastCatch'
 import type { Oriented } from '../src/lib/game/orientedBox'
+import { PIG_HALF } from '../src/lib/game/pigBox'
 import type { Point } from '../src/lib/game/pose'
 import { UNTURNED, exeSpace } from '../src/lib/game/projectileBody'
 

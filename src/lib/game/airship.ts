@@ -39,7 +39,7 @@
 // Pure: one exe frame (`FRAME_SECONDS`) per `stepAirship`.
 
 import { HULL_SHAPES } from './vehicles'
-import { PIG_RADIUS } from './obstacles'
+import { PIG_HALF } from './pigBox'
 import type { Point } from './pose'
 import { ANGLE_UNITS, bearingOf } from './targeting'
 import { along } from './targetView'
@@ -149,12 +149,11 @@ export const PIG_DROP = 5
 export const PIG_LAST = 0x0f
 /**
  * The pig's own half-height, its collider's `[shape+0x24]`, which the drop
- * takes off under the airship's too (0x49B0AF..0x49B0D7, 0x49B142): the pig's
- * box is 170 (0x4A8F02, `movement/sweep.md`), a half-extent of 85 on every
- * axis (`movement/collision-box.md`) — the number lib/game/obstacles.ts reads
- * as the pig's radius.
+ * takes off under the airship's too (0x49B0AF..0x49B0D7, 0x49B142): 160, half
+ * of the 320 its box is tall (0x466F19, `movement/collision-box.md` § A pig's
+ * box; lib/game/pigBox.ts).
  */
-export const PIG_HALF = PIG_RADIUS
+export const PIG_HALF_UP = PIG_HALF[1]
 /** `Pig::DropFromAirship` SETS the pig's velocity to ten a frame at pitch
  * 0xC00, straight down (0x471685..0x471696). */
 export const PIG_DROP_SPEED = 10
@@ -299,7 +298,7 @@ const bombs = (ship: Airship, cargo: BombCargo): BombDrop | null => {
  *
  * The pig's box goes at the airship's x and z, its own half-height plus the
  * airship's radius plus 0x20 under the airship's centre (0x49B140..0x49B144)
- * — so its bottom, which is where its soles are, is `PIG_HALF` lower again.
+ * — so its bottom, which is where its soles are, is `PIG_HALF_UP` lower again.
  * Its yaw is the hull's own angle as the airship reads it back (0x49B0AC) and
  * hands it to the pig (0x49B190..0x49B1A6); the flight set the hull to its
  * heading NEGATED (0x49CE1C), so that is `(−heading) & 0xFFF`.
@@ -315,7 +314,7 @@ const pig = (ship: Airship): PigDrop | null => {
     cargo: Cargo.Pig,
     at: {
       x: Math.trunc(ship.x),
-      y: Math.trunc(ship.y) + AIRSHIP_RADIUS + PIG_HALF + DROP_GAP + PIG_HALF,
+      y: Math.trunc(ship.y) + AIRSHIP_RADIUS + PIG_HALF_UP + DROP_GAP + PIG_HALF_UP,
       z: Math.trunc(ship.z)
     },
     yaw: turn(-ship.heading)

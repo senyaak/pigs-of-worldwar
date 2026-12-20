@@ -20,6 +20,7 @@ import type { GridMark } from './searchGrid'
 import { GRID_OFFSET } from './searchGrid'
 import type { SearchRing } from './pathSearch'
 import { builtHalves } from './breakableBox'
+import { PIG_CORNER_RADIUS } from './pigBox'
 import type { Decoy } from './hide'
 
 /** Body type 0x1359 — kinds 1..9 (BUNKER rides with the buildings): marked per
@@ -73,8 +74,10 @@ export const cornerOf = (object: MapObject): number => {
   return Math.trunc(Math.sqrt(a * a + b * b + c * c))
 }
 
-/** A pig's corner radius: its box of 170, 85·√3 (`movement/collision-box.md`). */
-export const PIG_CORNER = Math.trunc(Math.sqrt(3) * 85)
+/** A pig's, 195: its box's 195.96 (0x4056E2; lib/game/pigBox.ts) made whole, the
+ * size the grid is built with (0x461C1D..0x461C33) and the ring of every other
+ * pig, 323 with the search's 0x80 (`ai/path-search.md` § The other pigs). */
+export const PIG_CORNER = Math.trunc(PIG_CORNER_RADIUS)
 
 const upper = (object: MapObject): string => object.name.toUpperCase()
 

@@ -20,7 +20,7 @@ import { BOX_UNIT, POG_RECORD_SIZE, modelRotationY, parsePog } from '../../src/l
 import type { MapObject } from '../../src/lib/formats/pog'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { HEIGHT_SCALE, TerrainQuery } from '../../src/lib/game/terrain'
-import { ObstacleField, PIG_RADIUS, boxOf, isSolid } from '../../src/lib/game/obstacles'
+import { ObstacleField, boxOf, isSolid } from '../../src/lib/game/obstacles'
 import { WALL_CLIMB } from '../../src/lib/game/locomotion'
 import { DUMMY_HEALTH, DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { BREAKABLE_COUNT, breakableHealth } from '../../src/lib/game/breakable'
@@ -30,6 +30,9 @@ import { lobOf } from '../../src/lib/game/grenade'
 import { DAMAGE_UNIT } from '../../src/lib/game/projectile'
 import { openBattle } from '../load'
 
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 const mapFile = (name: string): Buffer => readFileSync(path.join(GAME_DIR, 'Maps', name))
 
@@ -307,12 +310,12 @@ test("the SHELTER's box is the shelter, not 96 units of thin air round it", () =
     const z = shelter.z + dir.z * distance
     return field.blocks(x, z, query.height(x, z), WALL_CLIMB)
   }
-  // A pig's own radius is what it always keeps; what must not be there is
+  // A pig's own box is what it always keeps; what must not be there is
   // another 96 on top of it.
-  expect(blocked(across, 320 + PIG_RADIUS - 8), 'up against the short face').toBe(true)
-  expect(blocked(across, 320 + PIG_RADIUS + 8), 'a stride off the short face').toBe(false)
-  expect(blocked(along, 416 + PIG_RADIUS - 8), 'up against the long face').toBe(true)
-  expect(blocked(along, 416 + PIG_RADIUS + 8), 'a stride off the long face').toBe(false)
+  expect(blocked(across, 320 + PIG_SIDE - 8), 'up against the short face').toBe(true)
+  expect(blocked(across, 320 + PIG_SIDE + 8), 'a stride off the short face').toBe(false)
+  expect(blocked(along, 416 + PIG_SIDE - 8), 'up against the long face').toBe(true)
+  expect(blocked(along, 416 + PIG_SIDE + 8), 'a stride off the long face').toBe(false)
 })
 
 test('the battle draws the map objects where the file puts them', async ({ app }) => {
@@ -363,7 +366,7 @@ test('a drawn object is also one to walk into', async ({ app }) => {
 
   const at = await debugState(page)
   const gap = Math.hypot(at.x - dummy.x, at.z - dummy.z)
-  expect(gap).toBeGreaterThan(PIG_RADIUS + BOX_UNIT - 1)
+  expect(gap).toBeGreaterThan(PIG_SIDE + BOX_UNIT - 1)
   // It really did walk — it is not simply where it was put.
   expect(gap).toBeLessThan(1200)
   expect(app.errors()).toEqual([])

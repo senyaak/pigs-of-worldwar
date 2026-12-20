@@ -31,7 +31,7 @@ import { bodyOf, boxHeight, probesBody, setDownBody, setDownBox, setDownGround, 
 import { cellsOf } from '../src/lib/game/mapCells'
 import { mountCentre } from '../src/lib/game/mountCentre'
 import { colliderBox } from '../src/lib/game/hullCollider'
-import { PIG_BOX, hullBlocked, hullContacts, hullReach, hullTouches } from '../src/lib/game/hullBody'
+import { hullBlocked, hullContacts, hullReach, hullTouches } from '../src/lib/game/hullBody'
 import { HULL_SHAPES } from '../src/lib/game/vehicles'
 import type { HullOthers } from '../src/lib/game/hullBody'
 import { Game } from '../src/lib/game/game'
@@ -1581,17 +1581,20 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
   const level = { x: 0, y: -192, z: 0, turn: 0, pitch: 0, roll: 0 }
   const pigAt = (x: number, y: number, z: number): HullOthers => ({ hulls: [], crates: [], pigs: [{ id: 1, x, y, z }] })
 
-  test("R1: a pig is a 170 CUBE to the hull, never turned", { tag: '@nodata' }, () => {
-    // exe: movement/sweep.md, 0x4A8F02 — a pig's box 0xAA, halved by 0x405710
-    // into 85; movement/collision-box.md § A pig's box is not turned — the
-    // body's 3×3 stays the identity (0x4065FA) and the facing is kept apart
-    // at [pig+0x174] (0x478B70).
-    expect(PIG_BOX).toEqual({ along: 85, up: 85, across: 85 })
-    // Ahead of the nose (352): touched just inside 352 + 85, clear just past it.
-    expect(hullContacts(new ObstacleField([]), pigAt(352 + 85 - 1, -192, 0), 7, tank, level).pigs).toEqual([1])
-    expect(hullContacts(new ObstacleField([]), pigAt(352 + 85 + 1, -192, 0), 7, tank, level).pigs).toEqual([])
+  test("R1: a pig is its box of 160 × 320 × 160 to the hull, never turned", { tag: '@nodata' }, () => {
+    // exe: movement/collision-box.md § A pig's box, 0x466F19 — half-extents
+    // 80, 160, 80; § A pig's box is not turned — the body's 3×3 stays the
+    // identity (0x4065FA) and the facing is kept apart at [pig+0x174]
+    // (0x478B70).
+    // Ahead of the nose (352): touched just inside 352 + 80, clear just past it.
+    expect(hullContacts(new ObstacleField([]), pigAt(352 + 80 - 1, -192, 0), 7, tank, level).pigs).toEqual([1])
+    expect(hullContacts(new ObstacleField([]), pigAt(352 + 80 + 1, -192, 0), 7, tank, level).pigs).toEqual([])
+    // Over the hull's middle, its top 192 up: 160 of the pig's box under its
+    // own middle.
+    expect(hullContacts(new ObstacleField([]), pigAt(0, -192 - 192 - 160 + 1, 0), 7, tank, level).pigs).toEqual([1])
+    expect(hullContacts(new ObstacleField([]), pigAt(0, -192 - 192 - 160 - 1, 0), 7, tank, level).pigs).toEqual([])
     // Off the hull's corner on the diagonal: 68 past it on both axes is 96
-    // from the corner — out of reach of a round pig of 85, inside the cube's
+    // from the corner — out of reach of a round pig of 80, inside the box's
     // own corner, which lies along the world's axes.
     const corner = hullContacts(new ObstacleField([]), pigAt(352 + 68, -192, 192 + 68), 7, tank, level)
     expect(corner).toEqual({ touched: true, pigs: [1] })
@@ -1670,9 +1673,9 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     const health = victim.health
     const stop = driveToTouch(core, hull, driver)
     expect(stop.undone).toBe(true)
-    // Its nose (352, 0x499D1F) short of the pig's near face (1500 − 85), less
+    // Its nose (352, 0x499D1F) short of the pig's near face (1500 − 80), less
     // at most one frame's move (32, objects/vehicles.md § The speeds).
-    const face = 1500 - 85
+    const face = 1500 - 80
     const step = fromExeSpeed(driveRequest(TANK, 1, false)) * FRAME_SECONDS
     expect(stop.z + 352).toBeLessThanOrEqual(face)
     expect(stop.z + 352).toBeGreaterThan(face - step)

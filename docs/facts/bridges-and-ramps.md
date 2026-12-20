@@ -40,11 +40,11 @@
   `lib/game/obstacles.ts`). The ordinary step-up envelope then walks it, and
   three things had to give first, each of them the same mistake — measuring
   against the ground the pig is over rather than the surface it is ON:
-  - **the pig's own radius is not applied to a ramp.** Its body reaches 160
-    ahead of its feet and 160 up a 45° slope is 160 higher, so a cylinder both
-    stalls it 212 short of the join and pops it up onto a piece it is not over.
+  - **the pig's own width is not applied to a ramp.** Its front is 80 ahead
+    of its feet and 80 up a 45° slope is 80 higher, so a body with a width
+    both stalls short of the join and pops up onto a piece it is not over.
     A slope holds a pig up by its FEET.
-  - **anything flush with a ramp is not a wall.** Same 160: a support pillar
+  - **anything flush with a ramp is not a wall.** Same 80: a support pillar
     and the deck at the top both read as walls from a stride away. The test is
     the surface at the box's own EDGE, where the pig will be standing when it
     touches (`rampLeadsTo`). What it costs is that a pig walks THROUGH the
