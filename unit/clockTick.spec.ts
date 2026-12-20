@@ -12,6 +12,7 @@ import { test, expect } from '@playwright/test'
 
 import type { MapObject } from '../src/lib/formats/pog'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
+import { ActionPress } from '../src/lib/game/battle/actionKey'
 import { tickAt } from '../src/lib/game/clockTick'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
@@ -316,7 +317,7 @@ for (const mount of ['TANK', 'SHELTER'] as const) {
     const one = scene(9, { mount })
     one.step()
     expect(sounding(one)).toHaveLength(1)
-    one.engine.battle.enterBuilding()
+    one.engine.battle.action(ActionPress.DoorOrPutAway)
     one.until('inside', () => one.engine.battle.view().inside !== null, 5)
     one.step()
     // exe: anim/clock-tick.md § What stops it — the door's 60 and 61 never pass

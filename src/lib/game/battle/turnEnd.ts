@@ -116,6 +116,7 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
   if (carry === undefined) beginStillness(core)
   else state.walkAway = carry
   state.jumpRequested = false
+  state.actionRequested = null
   attack.swallow()
 }
 

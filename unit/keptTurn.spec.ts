@@ -199,7 +199,7 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
     mines: { live: () => 0, bedAll: () => {} },
     corpses: { playing: () => 0, live: () => 0, watching: () => null, mark: () => {} },
     numbers: { live: () => 0 },
-    airDrops: { falling: () => 0, watching: () => null, cut: () => {} },
+    airDrops: { falling: () => 0, watching: () => null },
     skipLadder: { used: () => {} },
     // What the control set's situation asks besides (lib/game/battle/view.ts):
     // no opening drop, no machine.

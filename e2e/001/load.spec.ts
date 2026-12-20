@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test'
 import { test } from '../app'
 import { PHASE_ENV, SAVE_DIR, TMP, launchApp } from '../launch'
 import { tap } from '../controller'
-import { TEST_TEAM, choose, labels, leaveSquad, lightBar, raiseCampaign, values } from '../menu'
+import { TEST_TEAM, choose, goBack, labels, leaveSquad, lightBar, raiseCampaign, values } from '../menu'
 import { newGame, parse, serialise } from '../../src/lib/game/save'
 import { newSquad } from '../../src/lib/game/roster'
 
@@ -187,9 +187,9 @@ const openLoad = async (page: Page): Promise<void> => {
 }
 
 const backToMenu = async (page: Page): Promise<void> => {
-  await tap(page, 'menuBack')
+  await goBack(page, 'loadScreen')
   await expect(page.locator('#oneplayer')).toBeVisible()
-  await tap(page, 'menuBack')
+  await goBack(page, 'onePlayer')
   await expect(page.locator('#menu')).toBeVisible()
 }
 
@@ -347,7 +347,7 @@ test('eight saves and an older stray file: a new game writes over the oldest slo
     // LOAD GAME lists it, and no longer the campaign it wrote over.
     const listed = await listedOnLoad(page, TEST_TEAM)
     expect(listed).not.toContain('FOXTROT')
-    await tap(page, 'menuBack')
+    await goBack(page, 'loadScreen')
     await expect(page.locator('#oneplayer')).toBeVisible()
     expect(launched.errors).toEqual([])
   } finally {
@@ -380,7 +380,7 @@ test('a save that could not be read keeps its slot: a new game takes the next fr
 
     // LOAD GAME lists it.
     await listedOnLoad(page, TEST_TEAM)
-    await tap(page, 'menuBack')
+    await goBack(page, 'loadScreen')
     await expect(page.locator('#oneplayer')).toBeVisible()
     expect(launched.errors.filter((e) => !reading.test(e))).toEqual([])
   } finally {

@@ -1,6 +1,6 @@
 # The pause
 
-**ESCAPE is the PAUSE, and a pause stops the WORLD while the CAMERA goes
+**PAUSE, ESC by default, stops the battle, and a pause stops the WORLD while the CAMERA goes
 touring.** `ui/battle.ts` owns one flag and each domain reads it in its own
 way. The world stops because `running` gates the whole frame in
 `three/battle.ts`, so `engine.update` is never reached and the fixed-step
@@ -33,8 +33,9 @@ The menu itself is
 `lib/game/pauseMenu.ts` (five rows and no more: the exe's lit row dispatches
 through a five-entry jump table) drawn by `ui/pauseMenu.ts` on the HUD canvas,
 and it is driven by the battle's own keys because the exe reads one pad. Two
-things follow. **Escape is the battle's own action, never `menuBack`** — that
-one is in `MENU_ACTIONS`, which the battle deliberately drops.
+things follow. **The pause is the battle's own action, on whatever key PAUSE is
+bound to ([input.md](input.md)), never `menuEscape`** — that one is in
+`MENU_ACTIONS`, which the battle deliberately drops.
 
 - `[exe]` **Every battle of one machine pauses, MULTI-PLAYER on it
   included.** Only the NETWORK game (`[game+0x320]` = 1) skips the pause:

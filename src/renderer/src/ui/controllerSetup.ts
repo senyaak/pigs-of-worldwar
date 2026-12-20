@@ -139,9 +139,11 @@ export interface ControllerSetupScreen {
 }
 
 export function initControllerSetup(handlers: {
+  /** BACKSPACE: the back routine, to OPTIONS (0x42D790). */
+  onBack: () => void
   /** ESC: record 41's parent is not an overlay link, so ESC navigates to
    * record 1, the main menu (0x47ED5F). */
-  onBack: () => void
+  onEscape: () => void
 }): ControllerSetupScreen {
   const canvas = byId<HTMLCanvasElement>('controls-screen')
   canvas.width = SCREEN.width
@@ -173,8 +175,11 @@ export function initControllerSetup(handlers: {
     captureRead(setup, bindings, [...held], readButtons())
   }
 
-  const back = (): void => {
+  /** Where the leave lands once it is done. */
+  let destination: () => void = handlers.onEscape
+  const leaveFor = (go: () => void): void => {
     if (phase === 'leaving' || phase === 'gone') return
+    destination = go
     phase = 'leaving'
     wordsShown = false
   }
@@ -209,14 +214,17 @@ export function initControllerSetup(handlers: {
     else if (action === 'menuLeft') press(SetupVerb.Left)
     else if (action === 'menuRight') press(SetupVerb.Right)
     else if (action === 'menuSelect') setupSelect(setup)
-    else if (action === 'menuBack') back()
+    else if (action === 'menuBack') {
+      // Refused until the screen stands (`[0x512E48]`).
+      if (phase === 'here') leaveFor(handlers.onBack)
+    } else if (action === 'menuEscape') leaveFor(handlers.onEscape)
   })
   controller.bindKeyboard(() => visible && !setup.armed, MENU_BINDINGS)
 
   // THE MOUSE (docs/facts/menu.md): hovering a row walks the light to it a
   // row a tick, a click on the lit row is its SELECT, the wheel is UP and
   // DOWN — the only way the pointer reaches the six rows the window hides —
-  // and a click off the poster is the back key. None of it is the exe's,
+  // and a click off the poster is ESC. None of it is the exe's,
   // which has no pointer.
   const rowTop = (i: number, raised: boolean): number => (raised ? layout.raisedY[i] : layout.rowsY[i])
   const shift = (): number => scaleX(x.value - 40) + 25
@@ -241,7 +249,7 @@ export function initControllerSetup(handlers: {
       point.x >= left + sheet.width ||
       point.y < layout.poster.y ||
       point.y >= layout.poster.y + sheet.height
-    if (off) back()
+    if (off) leaveFor(handlers.onEscape)
   })
   canvas.addEventListener('wheel', (event) => {
     if (!visible || phase !== 'here' || setup.armed) return
@@ -280,7 +288,7 @@ export function initControllerSetup(handlers: {
       }
       if (x.value === LEAVES_TO && poster.frame() === 0) {
         phase = 'gone'
-        navigate(handlers.onBack)
+        navigate(destination)
       }
     }
     poster.tick()

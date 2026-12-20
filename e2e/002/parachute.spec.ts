@@ -221,7 +221,7 @@ test('the battle opens with the pig in the air and does not begin until it lands
   expect(app.errors()).toEqual([])
 })
 
-test('the jump key cuts the canopy away and drops the pig the rest', async ({ app }) => {
+test('FIRE cuts the canopy away and drops the pig the rest', async ({ app }) => {
   const { page } = app
   await toBattle(page)
 
@@ -231,7 +231,12 @@ test('the jump key cuts the canopy away and drops the pig the rest', async ({ ap
   const under = await aloft()
   expect(under?.canopy).toBe(true)
 
+  // exe: 0x490BEC, parachute/cut-inputs.md — FIRE alone: JUMP and ACTION do
+  // nothing under the canopies.
   await tap(page, 'jump')
+  await tap(page, 'action')
+  expect((await aloft())?.canopy, 'JUMP or ACTION cut the canopy').toBe(true)
+  await tap(page, 'fire')
   await expect
     .poll(async () => (await aloft())?.canopy ?? false, { message: 'the canopy to go' })
     .toBe(false)
@@ -307,7 +312,7 @@ test('on MEDIX one press of the cut key cuts both computer pigs\' canopies', asy
   // exe: parachute/notes.md § The player can cut the canopy — the mode-1 cut
   // walks the whole pig list with no test of side (0x490C14..0x490C2D): the
   // player's one FIRE takes the computer's two canopies together.
-  await tap(page, 'jump')
+  await tap(page, 'fire')
   await expect
     .poll(async () => (await coming()).filter((pig) => pig.canopy).length, { message: 'both canopies to go' })
     .toBe(0)

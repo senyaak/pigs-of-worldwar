@@ -41,9 +41,11 @@ export type OptionsScreen = BarScreen & {
 }
 
 export function initOptions(handlers: {
-  /** Back to the main menu: ESC on a screen with no parent of its own goes
-   * to record 1 (`frontend/escape-and-pause.md`, 0x47ECC0). */
+  /** BACKSPACE, the back routine. */
   onBack: () => void
+  /** ESC: the main menu, as on any record with nothing standing over its
+   * parent (`frontend/escape-and-pause.md`, 0x47ED5F). */
+  onEscape: () => void
   /** CONTROLS — record 41, CONTROLLER SETUP (ui/controllerSetup.ts). */
   onControls: () => void
   /** CREDITS — record 45 (ui/credits.ts). */
@@ -54,7 +56,8 @@ export function initOptions(handlers: {
   const screen = initBarScreen({
     canvas,
     title: () => feText(TITLE_TEXT),
-    onBack: handlers.onBack,
+    back: () => handlers.onBack,
+    onEscape: handlers.onEscape,
     // Kind 1, so the ambient steam crosses it and it glints (ui/particles/list.ts).
     kind: FrontendKind.Machine,
     bars: [

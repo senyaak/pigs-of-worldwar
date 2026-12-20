@@ -14,28 +14,27 @@ export type Action =
   | 'turnLeft'
   | 'turnRight'
   | 'jump'
-  // The DOOR of a building, on its own key — never the jump's
+  // ACTION // CANCEL: a door, the weapon put away, the skill menu shut
   // (input/actions.ts).
-  | 'enter'
+  | 'action'
   | 'fire'
   | 'aimMode'
   | 'aimUp'
   | 'aimDown'
   | 'skills'
   | 'endTurn'
-  // ESCAPE, in a battle: the pause and its menu (lib/game/pauseMenu.ts).
+  // PAUSE, ESC by default: the pause and its menu (lib/game/pauseMenu.ts).
   | 'pause'
   | 'menuUp'
   | 'menuDown'
   | 'menuLeft'
   | 'menuRight'
   | 'menuSelect'
+  // BACKSPACE, the back routine, and ESC, which goes its own way
+  // (lib/game/backLinks.ts, `frontend/escape-and-pause.md`).
   | 'menuBack'
+  | 'menuEscape'
   | 'assets'
-  // F11 and F12: the training ground's own steps, back and on
-  // (lib/game/training.ts).
-  | 'trainingBack'
-  | 'trainingNext'
   // One of the player's sixteen bound keys, held: what leaves a film
   // (input/actions.ts, ui/film.ts).
   | 'boundControl'
@@ -301,13 +300,15 @@ export const holding = (page: Page): Promise<number | null> =>
  * pig is carrying plus SKIP TURN, so which one a fixed number of cursor moves
  * lands on depends on what has been collected — and a spec that assumes a
  * position passes alone and fails in a full run, which is exactly what
- * happened. This opens the menu, takes what is under the cursor, and if it is
- * the wrong thing, moves on and tries again.
+ * happened. This opens the menu, takes what is under the cursor with FIRE //
+ * SELECT, and if it is the wrong thing, moves on and tries again. Each press
+ * waits out its frame (`call`): the menu opens on one pass and is chosen from
+ * on a later one, as in the exe.
  */
 export async function chooseSkill(page: Page, skill: number, cells = 12): Promise<boolean> {
   await press(page, 'skills')
   for (let step = 0; step < cells; step++) {
-    await press(page, 'jump')
+    await tap(page, 'fire')
     if ((await holding(page)) === skill) {
       await weaponOut(page)
       return true

@@ -323,10 +323,9 @@ test('R1 R2 the placed target wears the marker on the canvas for four seconds; t
   const { page } = app
   await openBattle(page, PROVING_GROUND)
   expect(await page.evaluate((s) => (window as unknown as { pow: Pow }).pow.give(s), HOMING_MISSILE)).toBe(true)
-  // The hand emptied through the menu and 34 taken out of it the way a player
+  // The hand emptied with ACTION and 34 taken out of the menu the way a player
   // takes it, which is what opens the view (e2e/002/homing-view.spec.ts).
-  await tap(page, 'skills')
-  await tap(page, 'skills')
+  await tap(page, 'action')
   await expect.poll(() => holding(page), { message: 'the hand emptied' }).toBeNull()
   expect(await chooseSkill(page, HOMING_MISSILE), '34 is not in the menu').toBe(true)
   await expect.poll(() => debugView(page), { timeout: 5000, message: 'the targeting view to take the camera' }).toBe('target')
