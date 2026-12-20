@@ -9,6 +9,8 @@
 //
 // Game space (Y-down) throughout.
 
+import { finalArmy } from './finalArmy'
+import type { FinalNames } from './finalArmy'
 import { Game } from './game'
 import type { PigSpawn } from './game'
 import { rollLard } from './lardRoll'
@@ -28,10 +30,10 @@ import type { BodyExtent } from './body'
 import type { VoiceRotations } from './voiceRotations'
 
 /**
- * How many sides a battle fields. The markers name up to six (FINAL uses all
- * of them), but there is no AI for the rest, so two play: the CAMPAIGN'S OWN
- * side and the first other one the map carries (lib/game/spawns.ts orders them
- * that way).
+ * How many sides a battle fields: the CAMPAIGN'S OWN and the computer's, which
+ * is every marker that is not the player's (lib/game/spawns.ts orders them that
+ * way). An arena's markers name four players' sides and only the first two of
+ * them play.
  */
 export const SIDES_FIELDED = 2
 
@@ -47,9 +49,12 @@ export interface Squad {
    * sounds the same, whoever is fielding it. A drafted pig, whose name is no
    * row of the table, falls back on its slot. `speech/pigs.md`. */
   pigVoices: number[]
-  /** The nation each pig's name comes from, where that is not the side's own:
-   * Team Lard's, off its name rows (lib/game/lardRoll.ts). */
-  pigOrigins?: number[]
+  /** The nation each pig's name comes from: the side's own, but for Team
+   * Lard's, off its name rows (lib/game/lardRoll.ts), and FINAL's ACEs. */
+  pigOrigins: number[]
+  /** The nation each pig WEARS: the side's own, but for FINAL's ACEs
+   * (lib/game/finalArmy.ts). */
+  pigNations: number[]
   spawns: PigSpawn[]
 }
 
@@ -158,8 +163,8 @@ const opening = (
  * The squads for a map, and ONLY what the map has: one side per set of spawn
  * markers, each pig standing on the marker that named its class.
  *
- * A skirmish arena fields four sides of five and a campaign map two, of which
- * the first two are taken. CAMP fields one side of one pig, because the
+ * A skirmish arena carries four sides of five, of which the first two are
+ * taken, and a campaign map two. CAMP fields one side of one pig, because the
  * training ground is one pig — there is no filling in, and a map that carries
  * no markers cannot be played, which is the empty list.
  *
@@ -173,6 +178,9 @@ const opening = (
  *
  * `random` rolls a Team Lard side's name rows, as the launch does
  * (0x41A423, lib/game/lardRoll.ts); nothing else here takes a roll.
+ *
+ * `final` is the last mission's names, on that map alone: its computer side is
+ * written over with them (lib/game/finalArmy.ts).
  */
 export function mapSquads(
   objects: MapObject[],
@@ -180,7 +188,8 @@ export function mapSquads(
   nations: readonly number[],
   own?: OwnSquad,
   players: number = PLAYERS,
-  random: Random = seeded(DEFAULT_SEED)
+  random: Random = seeded(DEFAULT_SEED),
+  final: FinalNames | null = null
 ): Squad[] {
   const sides = battleSides(objects, SIDES_FIELDED)
   return sides.map((side, index) => {
@@ -202,6 +211,8 @@ export function mapSquads(
         // The ROSTER's names came out of this same nation's list at NEW GAME,
         // so a campaign pig keeps the voice its name has always had.
         pigVoices: voicesFor(names, teams[nation] ?? teams[index]),
+        pigOrigins: names.map(() => nation),
+        pigNations: names.map(() => nation),
         spawns: pigs.map((at, slot) => ({
           x: at.x,
           z: at.z,
@@ -219,13 +230,17 @@ export function mapSquads(
     const team = teams[nation] ?? teams[index] ?? teams[0]
     const pigs = side.slice(0, team.pigNames.length)
     const names = team.pigNames.slice(0, pigs.length)
-    const lard = nation === LARD ? rollLard(random).slice(0, pigs.length) : null
+    const lard = nation === LARD ? rollLard(random) : null
+    const voices = lard ? lard.map((row) => row.identity + 1) : voicesFor(names, team)
+    const rolled = names.map((name, slot) => ({ name, voice: voices[slot], origin: lard?.[slot].nation ?? nation, nation }))
+    const slots = final && !side.some((at) => at.player) ? finalArmy(rolled, nations[0] ?? 0, final) : rolled
     return {
       name: team.name,
       nation,
-      pigNames: names,
-      pigVoices: lard ? lard.map((row) => row.identity + 1) : voicesFor(names, team),
-      pigOrigins: lard?.map((row) => row.nation),
+      pigNames: slots.map((slot) => slot.name),
+      pigVoices: slots.map((slot) => slot.voice),
+      pigOrigins: slots.map((slot) => slot.origin),
+      pigNations: slots.map((slot) => slot.nation),
       spawns: pigs.map((at) => ({
         x: at.x,
         z: at.z,
@@ -254,10 +269,11 @@ export function fieldMap(
   nations: readonly number[],
   own: OwnSquad | undefined,
   players: number,
-  random?: Random
+  random?: Random,
+  final: FinalNames | null = null
 ): { objects: MapObject[]; squads: Squad[] } {
   const placed = fielded(objects, players)
-  return { objects: placed, squads: mapSquads(placed, teams, nations, own, players, random) }
+  return { objects: placed, squads: mapSquads(placed, teams, nations, own, players, random, final) }
 }
 
 export interface MusterParts {
@@ -294,7 +310,8 @@ export function musterGame(parts: MusterParts, players: number = PLAYERS): Game 
       nation: squad.nation,
       pigNames: squad.pigNames,
       pigVoices: squad.pigVoices,
-      pigOrigins: squad.pigOrigins
+      pigOrigins: squad.pigOrigins,
+      pigNations: squad.pigNations
     })),
     spawns: squads.flatMap((squad) =>
       squad.spawns.map((at) => ({

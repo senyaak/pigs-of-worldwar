@@ -373,10 +373,11 @@ export function pigBlips(
         x: pig.position.x,
         z: pig.position.z,
         icon: 'iconpig',
-        // The side's NATION picks the colour, through the skin — not its
-        // position in the list. Team Lard has no colour of its own in either
-        // table, so it falls back to white rather than reading past the end.
-        colour: active && flash ? BLIP_WHITE : (BLIP_COLOURS[skinOf(players[team].nation)] ?? BLIP_WHITE)
+        // The PIG's skin picks the colour (`[pig+0x1E4]`, `scanner/blips.md`),
+        // so FINAL's five ACEs are five colours on one side. Team Lard has no
+        // colour of its own in either table, so it falls back to white rather
+        // than reading past the end.
+        colour: active && flash ? BLIP_WHITE : (BLIP_COLOURS[skinOf(pig.nation)] ?? BLIP_WHITE)
       })
     }
   }

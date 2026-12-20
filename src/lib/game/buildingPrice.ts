@@ -8,7 +8,7 @@
 // (−5000) until the pig is down to a quarter of its health, then 5000 more; a
 // SHELTER or a plain tent ±1000 or ±250 by the same quarter. So a free, loaded
 // BIG_GUN is about 33000 anywhere on the map, against a shot's few thousand.
-// A full building, one another side holds, or one the target stands on is
+// A full building, one another uniform holds, or one the target stands on is
 // never chosen. What the player sees is which building the computer makes for;
 // the price itself is never shown.
 //
@@ -39,10 +39,10 @@ export interface BuildingSpot extends Footprint {
   room: number
   /** `[B+0xE4]`, how many are in it. */
   aboard: number
-  /** The side of the pig in it longest, 0x43F8F0's answer, or null when it
-   * is empty (−1). The exe compares that pig's team `[+0x1E4]` with the
-   * acting pig's; a battle gives each side one team. */
-  holder: FieldPig['side'] | null
+  /** The uniform of the pig in it longest, 0x43F8F0's answer, or null when
+   * it is empty (−1). It is `[+0x1E4]`, the SKIN, and not the side, so on
+   * FINAL an ACE never makes for the building IZZY sits in. */
+  holder: FieldPig['nation'] | null
 }
 
 /** What a deed of kind 0x80 is priced with. */
@@ -85,8 +85,8 @@ export function priceIntoBuilding(ask: IntoBuildingAsk): number {
   const { me, building } = ask
   // Full, `[B+0xD8]` = `[B+0xE4]`: no price (0x443013..0x443028).
   if (building.aboard === building.room) return 0
-  // Held by another side (0x44302E..0x443039).
-  if (building.holder !== null && building.holder !== me.side) return 0
+  // Held by another uniform (0x44302E..0x443039).
+  if (building.holder !== null && building.holder !== me.nation) return 0
   // The target on its roof (0x443044..0x44304B).
   if (standsOnTop(ask.target, building)) return 0
   // `h` and `c`, the pig's health and ceiling in points (the head's

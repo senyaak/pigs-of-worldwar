@@ -13,6 +13,7 @@ import type { Slot } from '../src/lib/game/inventory'
 import { buildingHealth, buildingRoom } from '../src/lib/game/buildings'
 import { priceIntoBuilding } from '../src/lib/game/buildingPrice'
 import type { BuildingSpot, IntoBuildingAsk } from '../src/lib/game/buildingPrice'
+import { LARD } from '../src/lib/game/nations'
 import { mountMagazine } from '../src/lib/game/mounts'
 import type { Seat } from '../src/lib/game/mountTerms'
 import { standsOnTop } from '../src/lib/game/roofTest'
@@ -142,12 +143,18 @@ test('R1: a shelter or a plain tent is little or nothing unless the pig is down 
   expect(price(building(TENT_S), { me: ME(12) })).toBe(10 * (25 - 12 + 50) + 250 + AT_FEET - 1000 - 500)
 })
 
-test('R1: a full building, one another side holds, or one the target stands on is 0', { tag: '@nodata' }, () => {
+test('R1: a full building, one another uniform holds, or one the target stands on is 0', { tag: '@nodata' }, () => {
   // exe: 0x443013..0x443028 — `[B+0xD8]` = `[B+0xE4]`.
   expect(price(building(BIG_GUN, { aboard: 1 }))).toBe(0)
-  // exe: 0x44302E..0x443039 — the first occupant's team not −1 and not the pig's.
+  // exe: 0x44302E..0x443039 — the first occupant's uniform `[+0x1E4]` not −1 and
+  // not the pig's (0x43F8F0)…
   expect(price(building(SHELTER, { aboard: 1, holder: 2 }))).toBe(0)
-  expect(price(building(SHELTER, { aboard: 1, holder: 1 }), { me: ME(12) })).toBe(
+  // …one side or not: FINAL's ACE does not go in beside IZZY, a Team Lard pig.
+  const ace = { ...ME(12), nation: 3 }
+  expect(price(building(SHELTER, { aboard: 1, holder: LARD }), { me: ace })).toBe(0)
+  expect(price(building(SHELTER, { aboard: 1, holder: ace.side }), { me: ace })).toBe(0)
+  // …and beside a pig in its own uniform it does.
+  expect(price(building(SHELTER, { aboard: 1, holder: ace.nation }), { me: ace })).toBe(
     10 * (100 - 12 + 50) + 1000 + AT_FEET - 500
   )
   // exe: 0x443044 — the roof test true.

@@ -66,8 +66,8 @@ test('a nation speaks its SKIN\'s row, and Lard falls back to English', { tag: '
   expect(speechOf(4)).toBe('JA')
   expect(speechOf(5)).toBe('GE')
   // TL ships no files at all and the exe never selects it: Lard pigs speak
-  // their own origin's. Asked by the side, the remake still says English
-  // (`[gap]`, #699, #704).
+  // their own origin's (unit/finalArmy.spec.ts). Asked for Lard itself, which
+  // no pig's origin is, the remake says English.
   expect(speechOf(LARD)).toBe('EN')
   expect(SKIN_SPEECH).not.toContain('TL')
 })
@@ -288,6 +288,7 @@ test('the dying is HEARD: P_SICK for the poisoned body, nothing from the bank fo
     pig: 1,
     player: 0,
     voice: 1,
+    origin: 0,
     wet: false,
     poisoned
   })
