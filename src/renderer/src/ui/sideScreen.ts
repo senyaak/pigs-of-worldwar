@@ -71,6 +71,7 @@ import {
   SIDE_BADGES,
   SideAction,
   actionTexts,
+  breathes,
   pigOf,
   sideBadge,
   sideClassText,
@@ -101,7 +102,8 @@ const PIG_CLICK = { name: 'INDU037', gain: 1 }
  * and the frame of script 1006 each wears. */
 const ARROWS = { x: 148, pitch: 74, top: 116, frames: ['', 'arws1', 'arws2'] }
 
-/** The lit portrait's swell, the campaign's (ui/playerScreen.ts). */
+/** The swap-armed portrait's swell (`breathes`), the campaign's numbers
+ * (ui/playerScreen.ts). */
 const PULSE_STEP = (100 / 4096) * Math.PI * 2
 const PULSE_DEPTH = 0.12
 
@@ -320,7 +322,7 @@ export function initSideScreen(handlers: {
         badge: sideBadge(shown.rank),
         stripes: null,
         lit: slot === pig,
-        swell: slot === pig || slot === armed ? 1 + PULSE_DEPTH * Math.cos(pulse) : 1
+        swell: breathes(slot, armed) ? 1 + PULSE_DEPTH * Math.cos(pulse) : 1
       })
     })
     // The second pass: the lit pig's arrows (0x41EDD2..0x41EE24).

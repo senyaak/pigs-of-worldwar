@@ -1,5 +1,6 @@
 // A MULTI-PLAYER side's PLAYER screen, record 34: its rows, the light's walk
-// over them, its words and its badges (lib/game/sideRows.ts; issue #693 R2,
+// over them, its words, its badges and the portrait that breathes
+// (lib/game/sideRows.ts; issue #693 R2,
 // R3, R4). Every value asserted is the exe's, cited beside it
 // (`frontend/multi-player-setup.md`, `frontend/player-screen.md` in the
 // disasm repo).
@@ -11,6 +12,7 @@ import {
   SIDE_BADGES,
   SideAction,
   actionTexts,
+  breathes,
   pigOf,
   sideBadge,
   sideClassText,
@@ -59,4 +61,15 @@ test("R2: the badges are the record's own table, a GRUNT's and a COMMANDO's amon
   // ORDERLY `pcmedic`.
   expect([0, 4, 1, 8, 5, 11].map(sideBadge)).toEqual(['Hgren', 'Hpara', 'pcHweap', 'snipr', 'sappr', 'pcmedic'])
   expect(SIDE_BADGES).toHaveLength(6)
+})
+
+test('only the swap-armed portrait breathes; with nothing armed none does', { tag: '@nodata' }, () => {
+  // exe: 0x41D356..0x41D363 — a slot's portrait takes the fcos width only when
+  // the slot is `[0x4C0C58]`, every other is drawn at 0x1000; `[0x4C0C58]` is
+  // the menu's pig only while SWAP POSITION is armed (0x42C812) and −1 after
+  // (0x42BD6C, 0x42D7F8, 0x42DDAB) — frontend/player-screen.md, the paragraph
+  // on the swap-armed portrait. The lit pig is no part of it.
+  const slots = [0, 1, 2, 3, 4]
+  expect(slots.map((slot) => breathes(slot, null))).toEqual([false, false, false, false, false])
+  expect(slots.map((slot) => breathes(slot, 2))).toEqual([false, false, true, false, false])
 })

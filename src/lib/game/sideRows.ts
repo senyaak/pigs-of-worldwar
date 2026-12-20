@@ -33,6 +33,11 @@ export function stepSideRow(row: SideRow, by: 1 | -1): SideRow {
   return Math.min(last, Math.max(first, row + by))
 }
 
+/** Whether a pig's portrait breathes: only the slot SWAP POSITION has armed,
+ * the exe's `[0x4C0C58]`, swells; every other, the lit one included, is drawn
+ * at unity, so with nothing armed none breathes (0x41D356..0x41D363). */
+export const breathes = (slot: PigSlot, armed: PigSlot | null): boolean => slot === armed
+
 /** fetext: RENAME TEAM, CHANGE TEAM, CHANGE RANKS and NEXT PLAYER, which the
  * last side's screen prints as the string after it, START GAME
  * (0x428F18..0x428F58). */

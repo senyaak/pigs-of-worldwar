@@ -101,9 +101,18 @@ is picked (record 34). The two records' pictures and motion are in
   more teams than one always rolls back (0x482BC2..0x482BF0) — at tops 338, 355
   and 374, and nothing with an action lit (0x428916..0x428A8B). `ui/playerDraw.ts`,
   `ui/playerLayout.ts`, `ui/playerBoard.ts` (`sidePigRows`).
-- `[play]` / `[deliberate]` the same as the campaign's squad: the names in a box
-  of their own, the portrait's `backgr~1` backing, the lit portrait breathing
-  ([menu.md](menu.md); `ui/playerDraw.ts`).
+- `[exe]` **Only the swap-armed portrait breathes**: a pig's portrait swells
+  only while its slot is the one SWAP POSITION armed (`[0x4C0C58]`, 0x42C812),
+  and every other, the lit pig's included, is drawn at unity
+  (0x41D356..0x41D363), so with nothing armed none breathes
+  (`frontend/player-screen.md`, the paragraph on the swap-armed portrait).
+  `breathes` in `lib/game/sideRows.ts`; `unit/sideRows.spec.ts`.
+- `[gap]` **The name box and the portrait's backing are guesses**: the names
+  stand in a box of the remake's, where the exe's is 0x42A560's, and the
+  portrait lies on `backgr~1`, which only the record's enter arm reads, where
+  the exe draws the nation's uniform picture (0x41B200)
+  (`frontend/player-screen.md`; `ui/playerDraw.ts`):
+  senyaak/pigs-of-worldwar#1364.
 
 ## The battle the sides field
 
