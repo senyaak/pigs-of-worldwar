@@ -106,6 +106,9 @@ export interface DebugParts {
   props: MapProps
   /** How many .POG records the map carried, against how many were drawn. */
   objectCount: number
+  /** Which model each pig was last drawn in, and how far in front of the camera
+   * it stood (three/battle/bodies.ts). */
+  bodies: () => { id: number; model: string; depth: number }[]
   camera: THREE.Camera
   /** Draw the scene once through another lens, and the canvas it lands on: a paint
    * check's own look at something (e2e/002/seams.spec.ts). */
@@ -850,6 +853,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
             heading: pig.heading
           }))
         })),
+      bodies: () => parts.bodies(),
       /** What the map put on its ground: how many records were drawn, and
        * where each one landed — the spec's only view of placement. */
       props: () => ({

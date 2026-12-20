@@ -7,7 +7,8 @@
 // that says which are on. The battle reads it (lib/game/engine.ts) and hands
 // it to the brain with every decision's facts (lib/game/ai.ts, `AiFacts`); the
 // pause menu's draw reads it for its bars (lib/game/pauseMenu.ts, `barPasses`);
-// the skirmish table for its awards (lib/game/skirmishTable.ts).
+// the skirmish table for its awards (lib/game/skirmishTable.ts); the map's load
+// for its trees (lib/game/treeSwap.ts).
 
 /** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
 export interface Patches {
@@ -29,7 +30,14 @@ export interface Patches {
    * −1, where the exe compares it with 1.
    */
   readonly awardSide: boolean
+  /**
+   * **The trees of SNAKE, DEMO, DEMO2 and EASY are drawn at High Detail**
+   * (lib/game/treeSwap.ts): a tree whose "H" version the map's archive has no
+   * model for stays the plain tree the map placed, where the exe builds it with
+   * no model at all.
+   */
+  readonly treeModels: boolean
 }
 
 /** The shipped game: every patch off, the exe as it is. */
-export const SHIPPED_PATCHES: Patches = { walk: false, pauseBar: false, awardSide: false }
+export const SHIPPED_PATCHES: Patches = { walk: false, pauseBar: false, awardSide: false, treeModels: false }

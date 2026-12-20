@@ -48,7 +48,7 @@ import { BUILDING_NEAR } from '../src/lib/game/scriptPoint'
 /** The walk's patch on (lib/game/walkPatch.ts): the worlds below pin the
  * walk the exe would take were its search allowed to run, unless a test
  * plays the shipped core. */
-const WALK_PATCH: Patches = { walk: true, pauseBar: false, awardSide: false }
+const WALK_PATCH: Patches = { ...SHIPPED_PATCHES, walk: true }
 
 /** The computer's path object on an OPEN FIELD round the acting pig: no
  * tile flags, no objects, nobody ringed — the exe's own grid build and

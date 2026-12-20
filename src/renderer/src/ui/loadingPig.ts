@@ -19,7 +19,7 @@ import { SCREEN } from './barScreen'
 import { controller } from '../input/controller'
 import { anyKey } from '../input/bindings'
 import { reportFailure } from '../failures/report'
-import { SKIN_ARCHIVES } from '../../../lib/game/nations'
+import type { DetailInForce } from '../../../lib/game/detailLevel'
 import {
   CrossingBranch,
   DIM_FRAMES,
@@ -32,11 +32,11 @@ import { EASE_DRAWS, callOverlay, drawOverlay, newOverlayObject } from '../../..
 import type { OverlayObject } from '../../../lib/game/loadingPig/overlayObject'
 import { overlayPose } from '../../../lib/game/loadingPig/overlayPose'
 import type { ClipFrames } from '../../../lib/game/clipPose'
-import { GRUNT_ART, createOverlayPig } from '../three/overlayPig'
+import { createOverlayPig } from '../three/overlayPig'
 import type { OverlayPigScene, PigParts } from '../three/overlayPig'
+import { GRUNT_ART, bodyNames } from '../three/soldiers'
+import { CHAR_ARCHIVE, loadBodies } from './bodyArts'
 
-/** The models' archive, the same one every pig comes out of. */
-const CHAR_ARCHIVE = 'Chars/british.mad'
 const BLACK = 255
 
 /** One crossing to run. */
@@ -69,13 +69,17 @@ export interface LoadingPig {
   phase(): string
   skin(): number
   drawn(): CrossingDraw | null
+  /** The model the grunt was last drawn in, by its name in the archive. */
+  model(): string | null
   /** One frame painted at once over black, with the pig or without — for a
    * spec to read the canvas between the two, on a 640×480 screen, in the
    * plain pose a new object reaches on its fifth draw. */
   paint(skin: number, draw: CrossingDraw, pig: boolean): Promise<void>
 }
 
-export function initLoadingPig(): LoadingPig {
+/** `detail` is the distances its model is picked by as it crosses: High's until
+ * a battle has ended, the player's own after (lib/game/detailLevel.ts). */
+export function initLoadingPig(detail: DetailInForce): LoadingPig {
   const canvas = byId<HTMLCanvasElement>('loading-pig-screen')
   let visible = false
   let object: OverlayObject = newOverlayObject()
@@ -107,13 +111,13 @@ export function initLoadingPig(): LoadingPig {
     }
     const known = dressed.get(skin)
     if (known) return known
-    // Skin 0 is British and its archive is the one paired with the model.
-    const model = await window.api.loadModel(CHAR_ARCHIVE, GRUNT_ART, skin === 0 ? undefined : SKIN_ARCHIVES[skin])
-    if (!model.ok) {
-      reportFailure(`loading the load screen pig in skin ${skin}`, model.error)
+    // Class 0 is kind 1 (0x4C2E50), the grunt.
+    const loaded = await loadBodies(GRUNT_ART, skin)
+    if (!loaded.ok) {
+      reportFailure(`loading the load screen pig in skin ${skin}`, loaded.error)
       return null
     }
-    const parts = { model: model.model, textures: model.textures, skeleton: model.skeleton }
+    const parts = { arts: loaded.arts, skeleton: loaded.skeleton }
     dressed.set(skin, parts)
     return parts
   }
@@ -145,7 +149,7 @@ export function initLoadingPig(): LoadingPig {
       // change; dll 0x10011900, 0x1000DB69..0x1000DBC2). Its side slopes
       // are unread (senyaak/pigs-disasm#888), so only this half is built.
       const body = draw.z > 0 ? overlayPose(clips, drawOverlay(object)) : null
-      context.drawImage(pig.render(draw, body), 0, 0)
+      context.drawImage(pig.render(draw, body, detail.distances), 0, 0)
     }
     if (draw.veil > 0) {
       context.fillStyle = `rgba(0, 0, 0, ${draw.veil / BLACK})`
@@ -222,6 +226,10 @@ export function initLoadingPig(): LoadingPig {
     phase: () => (current ? current.phase() : 'off'),
     skin: () => wearing,
     drawn: () => last,
+    model: () => {
+      const worn = scene ? scene.worn() : null
+      return worn === null ? null : bodyNames(GRUNT_ART)[worn]
+    },
     async paint(skin, draw, withPig) {
       canvas.width = SCREEN.width
       canvas.height = SCREEN.height

@@ -22,24 +22,26 @@ import * as THREE from 'three'
 import { ensureScene } from './scene'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
 import { HEAD, unresolve } from './heldWeapon'
-import { buildPig } from './pig'
 import type { Pig } from './pig'
+import { buildWholePig } from './pigBodies'
+import type { BodyArts, PigBodies } from './pigBodies'
+import type { Dress } from './soldiers'
 import { createPlayer } from './clipViewer'
 import type { Player } from './clipViewer'
 import type { Bone, Model, Texture } from '../api'
 import type { ClipFrames } from '../../../lib/game/clipPose'
+import { BodyModel, threeBodies } from '../../../lib/game/detailLevel'
 
 /**
- * Where the MODEL comes from, and where each nation's SKIN does.
+ * Where each nation's SKIN comes from.
  *
- * `Chars/british.mad` carries the models and `british.mtd` beside it the
+ * `Chars/british.mad` carries the models (ui/bodyArts.ts) and `british.mtd` beside it the
  * British skins, which `loadModel` pairs by stem on its own. The other five
  * nations ship as texture archives with no models — one `.MTD` each, and they
  * line up one for one with the nation index `lib/game/teams.ts` counts by:
  * TOMMY'S TROTTERS, GARLIC GRUNTS, UNCLE HAMS HOGS, PIGGYSTROIKA,
  * SUSHI-SWINE, SOW-A-KRAUTS.
  */
-export const CHAR_ARCHIVE = 'Chars/british.mad'
 export const NATION_SKINS: readonly (string | null)[] = [
   null,
   'Chars/FRENCH.MTD',
@@ -50,7 +52,7 @@ export const NATION_SKINS: readonly (string | null)[] = [
 ]
 
 /**
- * And the MODEL is the HEAVY GUNNER's, at its nearest level of detail.
+ * And the MODEL is the HEAVY GUNNER's, at the detail its distance asks for.
  *
  * Not a guess and not the grunt this file once used. SELECT TEAM forces the
  * display object's class to **1** (0x42667D), the class→kind table at 0x4C2E50
@@ -58,15 +60,21 @@ export const NATION_SKINS: readonly (string | null)[] = [
  * — `[0x11C94860 + 12*kind + 0/4/8]`, filled straight through `british.mad` a
  * triple at a time (0x1000d94b), so kind 2 is `pchvy_hi` / `pchvy_me` /
  * `hv_hi`. Which of the three is by DEPTH: under 1500 the first, under 4500 the
- * second, else the third (0x10011f8a), and the frontend stands its pig at
- * z = 1000 (`[0x513030]`).
+ * second, else the third (0x10011f8a): High's two distances, which the library
+ * holds until the first battle has ended and the launcher's own after it
+ * (frontend/detail-level.md; lib/game/detailLevel.ts). The frontend stands its
+ * pig at z = 1000 (`[0x513030]`), so it is the first at High, the second at
+ * Medium and the third at Low.
  *
  * **And that is the whole of the two-hats bug.** Every OTHER class carries its
  * headgear in the mesh as one khaki texture group — the grunt's `GR_H000.TIM`
  * is 48 faces on bone 2 — and the heavy is the one that does not. Which is why
  * the engine hangs a nation hat only when the kind is 2: it is the bare head.
  */
-export const PIG_ART = 'pchvy_hi'
+export const PIG_ART = 'pchvy_me' satisfies Dress
+
+/** How far in front of the camera it stands. */
+export const PIG_DEPTH = 1000
 
 /**
  * And the six armies differ by HAT, which is a MODEL rather than a texture:
@@ -95,6 +103,8 @@ export interface FrontendPig {
    * pig's materials are built from its texture set, and the hat hangs off a
    * bone of the mesh that goes with them. */
   reskin(outfit: Outfit): void
+  /** Draw it in this one of its three models, whatever it is dressed in. */
+  wear(which: BodyModel): void
   dispose(): void
 }
 
@@ -105,8 +115,8 @@ export interface Outfit {
 }
 
 export interface PigParts {
-  model: Model
-  textures: Texture[]
+  /** Its three models, in the British skins they come with. */
+  arts: BodyArts
   skeleton: Bone[]
   /** Clip 27, or null to stand in the bind pose. */
   idle: ClipFrames | null
@@ -130,22 +140,27 @@ export function buildFrontendPig(
   host3d.scene.background = null
 
   let pig: Pig | null = null
+  let bodies: PigBodies | null = null
+  let which = BodyModel.Finest
   let player: Player | null = null
   /** The hat's own art, which the pig does not own and so cannot free. */
   let hat: { geometry: THREE.BufferGeometry; materials: THREE.Material[] } | null = null
 
   const undress = (): void => {
-    if (pig) {
-      host3d.scene.remove(pig.group)
-      pig.dispose()
-    }
+    if (pig) host3d.scene.remove(pig.group)
+    if (bodies) bodies.dispose()
     if (hat) disposeMesh(hat.geometry, hat.materials)
     hat = null
   }
 
   const dress = (outfit: Outfit): void => {
     undress()
-    pig = buildPig(parts.model, outfit.textures, parts.skeleton)
+    const arts = threeBodies((one) => ({ model: parts.arts[one].model, textures: outfit.textures }))
+    // Built and framed in the finest, whichever it then wears, so that the pig
+    // stands in one place at every Detail Level.
+    const built = buildWholePig(arts, parts.skeleton, BodyModel.Finest)
+    pig = built.pig
+    bodies = built.bodies
     // The HAT, on bone 2 — the head — with the bone's whole matrix and no
     // offset of its own, which is how `three/heldWeapon.ts` decoded the
     // engine's three attachment slots. Same treatment as the weapon in the
@@ -171,10 +186,11 @@ export function buildFrontendPig(
     }
     host3d.scene.add(pig.group)
     host3d.frameObject(pig.group)
+    bodies.wear(which)
     player = createPlayer(pig)
     player.play(parts.idle)
   }
-  dress({ textures: parts.textures, hat: null })
+  dress({ textures: parts.arts[BodyModel.Finest].textures, hat: null })
 
   const tick = (delta: number): void => player?.update(delta)
   host3d.onFrame.add(tick)
@@ -182,10 +198,15 @@ export function buildFrontendPig(
   return {
     canvas: host.querySelector('canvas') as HTMLCanvasElement,
     reskin: dress,
+    wear(one) {
+      which = one
+      if (bodies) bodies.wear(one)
+    },
     dispose() {
       host3d.onFrame.delete(tick)
       undress()
       pig = null
+      bodies = null
       player = null
     }
   }

@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
+import type { DisplayMode } from '../../../lib/game/launchSettings'
 import { opaqueOrder } from './drawOrder'
 
 export interface SceneHost {
@@ -32,13 +33,22 @@ export interface SceneHost {
 
 const hosts = new WeakMap<HTMLElement, SceneHost>()
 
-export function ensureScene(container: HTMLElement): SceneHost {
+/**
+ * The scene `container` is drawn in. `mode` is the size of its picture: the
+ * battle's, which the launcher chose and the page scales to the window
+ * (index.html, `#battle-canvas`). Left out, the picture is as big as the
+ * container, which is what the viewers want.
+ */
+export function ensureScene(container: HTMLElement, mode: DisplayMode | null = null): SceneHost {
   const existing = hosts.get(container)
   if (existing) return existing
 
   // preserveDrawingBuffer lets tests read pixels back (docs/testing.md).
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true })
-  renderer.setSize(container.clientWidth, container.clientHeight)
+  const size = (): DisplayMode => mode ?? { width: container.clientWidth, height: container.clientHeight }
+  // The page's own styles say how big the canvas of a fixed picture is shown.
+  const fit = ({ width, height }: DisplayMode): void => renderer.setSize(width, height, mode === null)
+  fit(size())
   // A model's see-through faces after its opaque ones, in the opaque pass
   // (three/drawOrder.ts).
   renderer.setOpaqueSort(opaqueOrder)
@@ -46,7 +56,7 @@ export function ensureScene(container: HTMLElement): SceneHost {
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x23271d)
-  const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 1, 10_000) // near/far refit per object in frameObject
+  const camera = new THREE.PerspectiveCamera(45, size().width / size().height, 1, 10_000) // near/far refit per object in frameObject
   scene.add(new THREE.AmbientLight(0xffffff, 0.5))
   const sun = new THREE.DirectionalLight(0xffffff, 2)
   sun.position.set(1, 2, 3)
@@ -107,11 +117,14 @@ export function ensureScene(container: HTMLElement): SceneHost {
     if (performance.now() - ran > FRAME_MS) frame()
   }, FRAME_MS)
 
-  new ResizeObserver(() => {
-    renderer.setSize(container.clientWidth, container.clientHeight)
-    camera.aspect = container.clientWidth / container.clientHeight
-    camera.updateProjectionMatrix()
-  }).observe(container)
+  if (mode === null) {
+    new ResizeObserver(() => {
+      const now = size()
+      fit(now)
+      camera.aspect = now.width / now.height
+      camera.updateProjectionMatrix()
+    }).observe(container)
+  }
 
   const host: SceneHost = {
     scene,

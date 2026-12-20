@@ -16,9 +16,11 @@
 import { test as base, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { existsSync } from 'node:fs'
+import path from 'node:path'
 
-import { PHASE_ENV, launchApp } from './launch'
+import { PHASE_ENV, TMP, launchApp, writeLaunch } from './launch'
 import type { Launched } from './launch'
+import type { LaunchSettings } from '../src/lib/game/launchSettings'
 import { tap } from './controller'
 import { CROSSING_MS } from './loadingPig'
 import type { Action } from './controller'
@@ -128,15 +130,24 @@ export interface App {
   errors: () => string[]
 }
 
-export const test = base.extend<{ app: App }, { shared: Launched }>({
+export const test = base.extend<{ app: App }, { launch: LaunchSettings | null; shared: Launched }>({
+  /** What the launcher was left on, or null for a first start: 640x480 and High
+   * Detail. A spec file that reads the canvas finer than that, or a model High
+   * swaps, sets its own (`test.use({ launch })`) and gets an app of its own. */
+  launch: [null, { option: true, scope: 'worker' }],
   shared: [
-    async ({}, use) => {
+    async ({ launch }, use, worker) => {
       if (!existsSync(PHASE_ENV)) {
         throw new Error(
           'the shared app launches warm from the .env the cold-start spec saves — run the whole suite'
         )
       }
-      const launched = await launchApp({ envFile: PHASE_ENV })
+      let launchFile: string | undefined
+      if (launch !== null) {
+        launchFile = path.join(TMP, `launch-worker-${worker.workerIndex}.bin`)
+        writeLaunch(launchFile, launch)
+      }
+      const launched = await launchApp({ envFile: PHASE_ENV, launchFile })
       await use(launched)
       await launched.app.close()
     },
