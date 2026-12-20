@@ -7,18 +7,16 @@
 // `lib/game/multiPlayerRows.ts`: a TEAM row its slot's word with a running
 // number (PLAYER 1, PLAYER 2, CPU 1, OFF), never the words TEAM A.
 //
+// It opens with DONE lit (0x42CFA4). SELECT and RIGHT step a TEAM row's slot
+// on, LEFT back; DONE closes the slots up and goes on, or refuses with a
+// crunch (`lib/game/multiPlayerSlots.ts`, `frontend/multi-player-setup.md`).
+//
 // **No pig.** The pig on the turntable is record 3's: the display is switched
 // on only by 0x426610, and none of its seven callers is on record 16's way
 // (`frontend/multi-player-rows.md`).
 //
 // What is not built, each with the issue that owns it:
 //
-// - **The slots do not move**, and they are not the exe's defaults. The exe
-//   opens on A and B PLAYER, C CPU, D OFF (0x41AA70) and SELECT on a TEAM row
-//   steps it PLAYER → CPU → OFF (0x42B738); DONE refuses, with a sound, when
-//   the slots make no game (0x42BFCD). Here the four stand at two PLAYERs and
-//   two OFF, because the battle fields two sides:
-//   senyaak/pigs-of-worldwar#693.
 // - **NETWORK leads nowhere yet** — record 47 and the screens after it:
 //   senyaak/pigs-of-worldwar#701.
 // - **Record 16's own furniture** — the four team slots' art and the sine
@@ -28,37 +26,24 @@
 import { byId } from './dom'
 import { feText } from './barScreen'
 import { initKindTwo } from './kindTwo'
-import type { KindTwoScreen } from './kindTwo'
-import type { Game } from '../../../lib/game/game'
-import {
-  MULTI_PLAYER_TITLE,
-  MultiPlayerRow,
-  ROW_COUNT,
-  SlotState,
-  fielded,
-  multiPlayerRows
-} from '../../../lib/game/multiPlayerRows'
-import type { RowWords, Slots } from '../../../lib/game/multiPlayerRows'
+import type { FrontendSound, KindTwoScreen } from './kindTwo'
+import { MULTI_PLAYER_TITLE, MultiPlayerRow, ROW_COUNT, multiPlayerRows } from '../../../lib/game/multiPlayerRows'
+import type { RowWords } from '../../../lib/game/multiPlayerRows'
+import { DEFAULT_SLOTS, packSlots, sidesOf, startable, stepSlot } from '../../../lib/game/multiPlayerSlots'
+import type { SidePlayedBy, SlotIndex, Slots } from '../../../lib/game/multiPlayerSlots'
 
-/**
- * How the four slots stand. Two players and two empty, because that is what
- * the battle can field — see the header. Not a default a player may move away
- * from yet; it is the only arrangement there is.
- */
-const SLOTS: Slots = [SlotState.Player, SlotState.Player, SlotState.Off, SlotState.Off]
+/** A step's two sounds, entry 0 at 50 for any step and entry 0x0C at 100 for
+ * this record's (0x42B6E5..0x42B6EB, 0x42B75E). The LEFT and RIGHT keys make
+ * them on DONE and NETWORK as well, where the exe steps two numbers nothing
+ * shows (0x520794, 0x520798). */
+const STEP: readonly FrontendSound[] = [
+  { name: 'INDU006', gain: 0.5 },
+  { name: 'INDU037', gain: 1 }
+]
+/** DONE refused: entry 0x15 at 100 (0x42C095..0x42C099). */
+const REFUSED: FrontendSound = { name: 'CRUNCH', gain: 1 }
 
 export type MultiPlayerScreen = KindTwoScreen
-
-/**
- * How many PLAYERS a battle off this screen is for: every slot that is not
- * OFF, a CPU slot included (`frontend/multi-player-slots.md`, 0x42BFB6). Two
- * today, both PLAYER. It is the battle's `[0x5206F0]` everywhere the exe asks
- * it: which map records exist (lib/game/muster.ts, `fieldMap`), the record each
- * pig is built from (lib/game/classRecords.ts), who drops in, whether the
- * commando is spared the water (lib/game/drowning.ts) and the pause's abort
- * row (lib/game/pauseMenu.ts).
- */
-export const playersFielded = (): Game['playerCount'] => fielded(SLOTS)
 
 /** A row's words as they read: the fetext word, and its number after a space
  * — the exe appends `" %d"` (0x4C0E74). Nothing until the strings are in. */
@@ -67,22 +52,28 @@ const read = (row: RowWords): string => {
   return row.number === null || word === '' ? word : `${word} ${row.number}`
 }
 
+/** The slot a row stands for, or null on DONE and NETWORK. */
+const slotOf = (row: MultiPlayerRow): SlotIndex | null =>
+  row === MultiPlayerRow.Done || row === MultiPlayerRow.Network ? null : row
+
 export function initMultiPlayer(handlers: {
-  /** DONE: on to MULTI-PLAYER SELECT LEVEL, record 28 (action 11), with a game
-   * for this many players. */
-  onDone: (players: Game['playerCount']) => void
+  /** DONE: on to MULTI-PLAYER SELECT LEVEL, record 28 (action 11), with these
+   * sides in the game, in team order. */
+  onDone: (sides: SidePlayedBy[]) => void
   /** BACKSPACE, the back routine. */
   onBack: () => void
   /** ESC: the main menu (0x47ED5F). */
   onEscape: () => void
 }): MultiPlayerScreen {
+  let slots: Slots = DEFAULT_SLOTS
   return initKindTwo({
     canvas: byId<HTMLCanvasElement>('mp-screen'),
     title: MULTI_PLAYER_TITLE,
     count: ROW_COUNT,
     scroll: null,
+    opens: MultiPlayerRow.Done,
     rows: (lit) =>
-      multiPlayerRows(SLOTS, lit).map((row) => ({
+      multiPlayerRows(slots, lit).map((row) => ({
         text: read(row),
         shade: row.shade
       })),
@@ -90,8 +81,27 @@ export function initMultiPlayer(handlers: {
     pig: false,
     underlay: () => {},
     onStep: () => {},
-    // Only DONE leads anywhere yet; a TEAM row and NETWORK stay (the header).
-    choose: (row) => (row === MultiPlayerRow.Done ? () => handlers.onDone(playersFielded()) : null),
+    choose: (row, play) => {
+      const slot = slotOf(row)
+      if (slot !== null) {
+        slots = stepSlot(slots, slot, 1)
+        STEP.forEach(play)
+        return null
+      }
+      if (row !== MultiPlayerRow.Done) return null
+      if (!startable(slots)) {
+        play(REFUSED)
+        return null
+      }
+      slots = packSlots(slots)
+      const sides = sidesOf(slots)
+      return () => handlers.onDone(sides)
+    },
+    sideways: (row, by, play) => {
+      const slot = slotOf(row)
+      if (slot !== null) slots = stepSlot(slots, slot, by)
+      STEP.forEach(play)
+    },
     onBack: handlers.onBack,
     onEscape: handlers.onEscape
   })

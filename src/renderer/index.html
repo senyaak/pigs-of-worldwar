@@ -236,7 +236,8 @@
       #name,
       #player,
       #multiplayer,
-      #levelselect {
+      #levelselect,
+      #sides {
         flex: 1;
         min-height: 0;
         background: #000;
@@ -267,7 +268,8 @@
       #name-screen,
       #player-screen,
       #mp-screen,
-      #level-screen {
+      #level-screen,
+      #sides-screen {
         display: block;
         width: 100%;
         height: 100%;
@@ -434,6 +436,9 @@
       </div>
       <div id="levelselect" class="hidden">
         <canvas id="level-screen"></canvas>
+      </div>
+      <div id="sides" class="hidden">
+        <canvas id="sides-screen"></canvas>
       </div>
       <div id="battle" class="hidden">
         <div id="battle-toolbar">

@@ -146,7 +146,7 @@ export const handOver = (core: BattleCore): void => {
     emit({
       kind: 'missionOver',
       won: outcome === 'won',
-      end: endCodeOf(outcome, game.playerCount, sidesUp),
+      end: endCodeOf(outcome, game.playerCount, sidesUp, core.computer),
       turns: game.turn
     })
     return

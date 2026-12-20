@@ -28,8 +28,8 @@ export type Career = (typeof CAREERS)[number]
  * Their third byte is 1 and 2 (every other row's is 0) and nothing reads it —
  * the readers take bytes 0 and 1 only (0x41D599/0x41D66C, 0x42E370/0x42E3A0).
  *
- * The multiplayer screen has a table of its own at 0x4D29F8; it differs only
- * in flattening the steps, so it is not carried here.
+ * The MULTI-PLAYER sides' screen has a table of its own at 0x4D29F8, with two
+ * pictures this one has not and no steps (lib/game/sideRows.ts).
  */
 const TABLE: readonly (readonly [number, number])[] = [
   [0, 0], // 0  GRUNT

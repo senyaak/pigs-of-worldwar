@@ -7,6 +7,7 @@
 import type { DetailInForce } from '../../../lib/game/detailLevel'
 import type { LaunchSettings } from '../../../lib/game/launchSettings'
 import type { OwnSquad } from '../../../lib/game/muster'
+import type { SetUpSide } from '../../../lib/game/multiPlayerSetup'
 import type { Random } from '../../../lib/game/random'
 import { createSpeech } from '../audio/speech'
 import { createBattleInput } from '../input/battleInput'
@@ -57,6 +58,10 @@ export interface BattleView {
    *
    * `trees` is what the map's trees are picked by at High Detail
    * (lib/game/treeSwap.ts). Left out, every load picks its own, RETRY's too.
+   *
+   * `setUp` is a MULTI-PLAYER game's sides as their PLAYER screens left them
+   * (lib/game/multiPlayerSetup.ts): who they are, and which the machine plays.
+   * Left out, the machine plays every side but the first.
    */
   open(
     name: string | undefined,
@@ -65,7 +70,8 @@ export interface BattleView {
     own?: OwnSquad,
     players?: number,
     roll?: Random,
-    trees?: Random
+    trees?: Random,
+    setUp?: readonly SetUpSide[]
   ): Promise<Opened>
   close(): void
   /** Whether the dashboard has finished arriving over the battle — what the
@@ -176,8 +182,8 @@ export function initBattle(
     // MULTI-PLAYER screen made a MENU action change it, and then ONE PLAYER
     // opened CAMP's squad on LIBERATE's terrain. It cost a spec three phases
     // away — the pig walked into water it should never have been near.
-    open: (name, drop, wearing, own, players, roll, trees) =>
-      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees),
+    open: (name, drop, wearing, own, players, roll, trees, setUp) =>
+      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp),
     arrived: () => hud.arrived(),
     lastScreen: () => state.lastScreen,
     close() {

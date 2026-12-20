@@ -18,6 +18,12 @@
   (0x41D592, 0x42E36B), into the padding at 0x4D29F3 and the multiplayer table
   at 0x4D29F8. Rows 17..23 all read career 0, step 0 — a heavy's badge, no
   stripe.
+- `[exe]` **A MULTI-PLAYER side's PLAYER screen has a table of its own**, at
+  0x4D29F8 (0x41D585..0x41D58E): GRUNT FEBMP 211 `Hgren`, COMMANDO 212
+  `Hpara`, GUNNER `pcHweap`, SCOUT `snipr`, SAPPER `sappr`, ORDERLY `pcmedic`,
+  52×24, and no row with a stripe (`frontend/player-screen.md`). So on record 34
+  a GRUNT and a COMMANDO wear pictures the campaign's squad never shows.
+  `sideBadge` in `lib/game/sideRows.ts`.
 - `[exe]` **The debrief does not read that table: it has its own at
   0x4D35C8**, seventeen rows of two dwords — a picture, then a second picture
   or a pip, −1 for none — over the page's badges `pcHeavy pcSniper pcEngine
