@@ -38,6 +38,13 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   every other kind but the flames, the droplets and the two missiles pass on;
   a guided or homing missile goes off on the mine by its own a2 test
   (0x438481), and the mine stays ([guided-missile.md](guided-missile.md)).
+- `[exe]` **A flame thrower's flame ends on a laid mine too, and the mine
+  stays** (14's kind 23 and the pillbox 46's kind 45, 0x438429 → 0x43845C).
+  Its body is a sphere of 64 (0x4322AE) against the mine's box
+  (`movement/box-sphere.md` § When it hits, 0x404200): its centre ends it
+  nearer than 64 past a side of the box or over its top, and off the box's
+  edges in a square, not a circle, so on the diagonal level with the top it
+  reaches 1.41 times as far. `mineTouching` in `lib/game/bodyTouch.ts`.
 - `[exe]` **Each projectile touches with its own kind's collider.** Every
   projectile is born with a box of side 35, and its constructor at once gives
   it its kind's own collider instead (`weapons/fire/collider-by-kind.md`, the
@@ -89,11 +96,6 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
 - `[exe]` **A shell that touches a fire-rain droplet goes off** (0x43841E →
   0x43845C), and so does a laid mine a droplet touches, which ends the
   droplet (0x438429): see [fire-rain-droplet.md](fire-rain-droplet.md).
-- `[gap]` **A flame flies on past a laid mine.** The two flame throwers'
-  flames (kinds 23, 45) end on a mine too (0x438429), but their body is a
-  sphere of 64 (0x4322AE), which meets the mine's box by the box-against-sphere
-  test (`movement/collision-box.md` § Box and sphere, 0x404200), read with its
-  face routine 0x405C80 by senyaak/pigs-disasm#324; the build is #632.
 - `[gap]` **A round meets only the mines still laid**, not one counting down
   after a trip: where a tripped mine's body (kinds 40, 41) sits after its
   birth at the tile is not read: senyaak/pigs-disasm#359.

@@ -13,7 +13,8 @@ import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
 import { beginTurn, hud, skipTurn } from '../controller'
 import { openBattle } from '../load'
-import { AUTHORED_HEIGHT, PLATE_DELAY } from '../../src/renderer/src/ui/hud/layout'
+import { FULLY_IN } from '../../src/lib/game/platesUp'
+import { AUTHORED_HEIGHT } from '../../src/renderer/src/ui/hud/layout'
 import { CARD_Y } from '../../src/renderer/src/ui/titleCard'
 
 type Page = import('@playwright/test').Page
@@ -44,8 +45,8 @@ test('a frozen pig\'s heart turns BLUE on its name plate', async ({ app }) => {
   const { page } = app
   await openBattle(page, 'LIBERATE')
   await expect
-    .poll(async () => (await hud(page)).still, { message: 'the pig settles and the plates come up' })
-    .toBeGreaterThan(PLATE_DELAY + 0.5)
+    .poll(async () => (await hud(page)).plates, { message: 'the camera comes to rest and the plates come up' })
+    .toBe(FULLY_IN)
   const before = await heartBlue(page)
   // Every pig frozen, so every plate on screen carries the bit; the acting pig's
   // own is one of them.

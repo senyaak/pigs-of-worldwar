@@ -77,6 +77,12 @@ export interface PigShot {
    */
   sheltered: boolean
   /**
+   * What its name plate needs of the mount it is in, or null on foot
+   * (lib/game/plateHealth.ts): the mount's health `[+0x4C]` in 128ths, null for
+   * one with none kept, and whether this pig is the first of those in it.
+   */
+  housing: { health: number | null; first: boolean } | null
+  /**
    * DISGUISED — HIDE's own flag (lib/game/hide.ts): not drawn either, and a
    * decoy from `BattleSnapshot.decoys` stands in its place. A mirror of
    * `Pig.hidden`, the way `health` mirrors the pig's.
@@ -228,7 +234,6 @@ export interface BattleSnapshot {
   hinge: Point | null
   zoom: number
   readying: number
-  still: number
   driving: boolean
   firing: Firing | null
   aftermath: Aftermath | null

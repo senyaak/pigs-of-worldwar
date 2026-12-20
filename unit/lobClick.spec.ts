@@ -235,7 +235,7 @@ test('R1: a grenade going through a pig makes no click', { tag: '@nodata' }, () 
   // (type 0x1357) to 0x438462 before the switch, so no bounce arm runs.
   const pig = new Game({
     players: [{ name: 'Tommy', pigNames: ['Pig0'] }],
-    spawns: [{ x: 0, z: 0, y: 0, body: { footOffset: 100, crownRise: 80 } }]
+    spawns: [{ x: 0, z: 0, y: 0, body: { footOffset: 100 } }]
   }).players[0].pigs[0]
   const { lobs, shot, heard } = rig(GRENADE, { x: -800, y: -100, z: 0 }, { x: 200, y: 0, z: 0 }, 4, {
     ground: -20000,

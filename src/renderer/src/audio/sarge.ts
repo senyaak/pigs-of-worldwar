@@ -80,7 +80,7 @@ export const SARGE_CATEGORIES: Readonly<Record<number, string>> = {
   19: 'multiplayer, Russian',
   20: 'multiplayer, Japanese',
   21: 'multiplayer, Lard',
-  22: 'the MEDAL CEREMONY on the squad screen after a mission [play] — seven long lines'
+  22: 'the squad screen with promotion points unspent and no career ever chosen — line 1 BUILT, once a launch: promote somebody. Line 7 is the MARDY PIGS campaign'
 }
 
 /** The one sergeant, made on first use. A battle takes him and gives him back
@@ -111,6 +111,7 @@ export function installSargeConsole(): void {
       return path
     },
     stop: () => sarge().stop(),
+    saying: () => sarge().saying(),
     spoken: () => sarge().spoken(),
     list: () => ({ ...SARGE_CATEGORIES })
   }

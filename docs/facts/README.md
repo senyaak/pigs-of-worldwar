@@ -60,7 +60,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [frontend-particles.md](frontend-particles.md) — the frontend's one particle list, its art, the steam clouds on the menus and the squad, the machinery's sparks, the sparkles and the coin's trail
 - [generated-level.md](generated-level.md) — a GEN map made from a level code as the exe's generator makes it: the heights, the flood, the bands, the interior, the large sites, the tiles and mines, the objects, the pigs' drop, the crates
 - [heal.md](heal.md) — the first-aid kit heals and cures its user, the healing hands with nobody to heal act it out and only say "oww", the medicine ball's ring
-- [hud.md](hud.md) — the name plates' font, the dashboard's own numbers, the gauge and icons
+- [hud.md](hud.md) — the name plates: when they are up, where they stand, what they say; the dashboard's own numbers, the gauge and icons
 - [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the battle's keys, the joystick's stick
 - [knock-and-throw.md](knock-and-throw.md) — a flight bowls a pig over, a bullet's knock, damage throws
 - [load-screen.md](load-screen.md) — the grunt that crosses the screen after every battle, before a one-player mission and back to the squad: its two branches, the nation, the overlay pig
@@ -80,10 +80,11 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [proving-ground.md](proving-ground.md) — the remake's own test map: its layout, where its ground, records and models come from
 - [ranks.md](ranks.md) — a class's badge and stripes, the two rows past HERO, and what lies past the table
 - [remains.md](remains.md) — what a death leaves: the corpse's bang and noises by the tile it ends on, a pig dying in the swamp burns
-- [saves.md](saves.md) — an older save is brought up at the door; a save is repaired at the parser
+- [saves.md](saves.md) — an older save is brought up at the door; a career ever chosen is kept; a save is repaired at the parser
 - [scanner.md](scanner.md) — the battle map: the library's scanner, tilt, colours, filtering, who shows, minefields
 - [scenery-damage.md](scenery-damage.md) — a hit on a breakable piece of scenery: a fixed piece takes none, a hard hit gives a quarter of its health back once, and who never gets it
 - [sergeant-multiplayer.md](sergeant-multiplayer.md) — what he says in a game of more than one player: the hurry-up pool of files 13 and 14 between ten and six seconds left, and praise or commiseration in the acting side's own nation's file, 15 + its skin
+- [sergeant-promotion-hint.md](sergeant-promotion-hint.md) — what he says on the squad screen, once a launch, to a team with points and no career: file 22, with the light on the first pig and the music stopped; no help box is ever drawn
 - [sergeant-turn-start.md](sergeant-turn-start.md) — what he says as the player's turn starts: the two once-a-battle hints when the enemy is down to its last pig, files 11 and 12, then the goad
 - [shadow.md](shadow.md) — the round spot under a pig, a pickup and a projectile: its size, its shrink, its pieces on the terrain, who casts none
 - [sky.md](sky.md) — the sky dome, its size, snow and rain

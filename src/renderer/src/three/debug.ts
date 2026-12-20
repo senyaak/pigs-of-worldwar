@@ -116,9 +116,8 @@ export interface DebugParts {
   sounds: () => string[]
   /** …and where each one was: its volume, its pan, its channel. */
   heard: () => HeardSound[]
-  /** Seconds the acting pig has stood still — what the name plates wait for,
-   * and the only way a spec can tell why they are up. */
-  still: () => number
+  /** How far the name plates are faded in, 0 to 255 (lib/game/platesUp.ts). */
+  platesUp: () => number
   /** Whether a side is MISSING its turn — the card ">S MISSES A TURN!" is up
    * (lib/game/battle/missedTurn.ts). */
   missing: () => boolean
@@ -606,7 +605,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
           game.currentPig.position.z,
           game.currentPig.position.y
         ),
-        still: parts.still(),
+        plates: parts.platesUp(),
         starting: game.starting,
         missing: parts.missing()
       }),

@@ -14,7 +14,7 @@
 // 0x135E at the same address. The two missiles are the exception: their
 // row's a2 sets them off on touching any other projectile, after that refusal
 // (0x438481, `weapons/projectile-contacts.md` § Meeting another projectile;
-// `shellTouching`). A gun's round or a dart ends on a laid mine
+// `shellTouching`). A gun's round, a dart or a flame ends on a laid mine
 // (`mineTouching`).
 //
 // A round touches a pig or another projectile with its OWN body: its kind's
@@ -40,7 +40,7 @@ import { pigBoxOn } from './pigBox'
 import type { Point } from './pose'
 import { UNTURNED, birthAxes, bodyOf, exeBox, exeSpace, flightAxes, meetsBox } from './projectileBody'
 import type { BoxBody, ProjectileBody } from './projectileBody'
-import { isNullPoint, projectileCollider } from './projectileCollider'
+import { projectileCollider } from './projectileCollider'
 import { lobPose, turnsToFlight } from './projectilePose'
 import { fromExeY } from './terrain'
 import type { ProjectileKind } from './waterContact'
@@ -233,49 +233,32 @@ export const ENDS_ON_A_MINE: ReadonlySet<ProjectileKind> = new Set([
   12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 36, 44, 45, 54
 ])
 
-/**
- * The kinds of `ENDS_ON_A_MINE` whose touch is built: those whose body is the
- * null point, which meets the mine's box as a point (`mineTouching`). The two
- * flames, kinds 23 and 45, are spheres of 64 (0x4322AE) and meet the box by
- * the box-against-sphere test 0x404200 (`movement/box-sphere.md`): that touch is
- * not built, so they fly on past a mine for now (#632). The fire-rain droplet (21) is a sphere too, and meets a
- * laid mine by its box (`mineBox`; lib/game/lobs.ts).
- */
-export const MEETS_A_MINE_AS_A_POINT: ReadonlySet<ProjectileKind> = new Set(
-  [...ENDS_ON_A_MINE].filter(isNullPoint)
-)
-
 /** Half a laid mine's box, every side: kinds 38..41 get the box resized to 64
  * (0x432226, halved by 0x405650 at 0x4AA990; `weapons/fire/collider-by-kind.md`).
  * An exe number, so its height goes through `fromExeY`. */
 export const MINE_HALF = 32
 
 /**
- * Whether a point at `at` — a round's, whose null point meets a box when its
- * centre is inside the box or on a face (`movement/collision-box.md` § Box and
- * point, 0x403ED0) — touches one of `mines`, each given by where it lies on
- * the ground. A laid mine is seated with its centre half its height over the
- * ground under it, unturned (0x437FA5..0x438048,
- * `weapons/laid-charge-rest.md` § After it rests).
- */
-export function mineTouching(at: Point, mines: readonly Point[]): boolean {
-  const half = fromExeY(MINE_HALF)
-  for (const mine of mines) {
-    if (Math.abs(at.x - mine.x) > MINE_HALF || Math.abs(at.z - mine.z) > MINE_HALF) continue
-    if (Math.abs(at.y - (mine.y - half)) <= half) return true
-  }
-  return false
-}
-
-/**
  * A laid mine's BOX where it lies on the ground, in the exe's space
- * (lib/game/projectileBody.ts): 64 on every side (0x432226, halved by 0x405650
- * at 0x4AA990), seated with its centre half its height over the ground under
- * it and unturned (0x437FA5..0x438048) — the box `mineTouching` meets a point
- * with, for a shape that is not a point.
+ * (lib/game/projectileBody.ts): 64 on every side, seated with its centre half
+ * its height over the ground under it and unturned (0x437FA5..0x438048,
+ * `weapons/laid-charge-rest.md` § After it rests).
  */
 export const mineBox = (mine: Point): Oriented => ({
   centre: exeSpace({ x: mine.x, y: mine.y - fromExeY(MINE_HALF), z: mine.z }),
   axes: UNTURNED,
   half: [MINE_HALF, MINE_HALF, MINE_HALF]
 })
+
+/**
+ * The one of `mines`, each given by where it lies on the ground, that a
+ * projectile's `body` touches, or null: its own collider against the mine's
+ * box (`mineBox`), by the pair test of its shape (lib/game/projectileBody.ts,
+ * `meetsBox`). A gun's round or a dart, the null point, meets it inside or on
+ * a face (`movement/collision-box.md` § Box and point, 0x403ED0); a flame, a
+ * sphere of 64 (0x4322AE), out to its radius past a face and a square past an
+ * edge (`movement/box-sphere.md` § When it hits, 0x404200). Who ends on the
+ * touch is `ENDS_ON_A_MINE`'s.
+ */
+export const mineTouching = <Mine extends Point>(body: ProjectileBody, mines: readonly Mine[]): Mine | null =>
+  mines.find((mine) => meetsBox(body, mineBox(mine))) ?? null

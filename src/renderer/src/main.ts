@@ -53,7 +53,7 @@ import { createFrontMusic } from './audio/frontMusic'
 import { MusicStage } from '../../lib/game/frontMusic'
 import { installSoundConsole } from './audio/console'
 import { sharedBank } from './audio/bank'
-import { engineMix } from './audio/mixer'
+import { engineMix, speechIsOn } from './audio/mixer'
 import { followFocus } from './audio/focus'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { Refusal } from '../../lib/failures'
@@ -91,6 +91,7 @@ import { PROVING_GROUND } from '../../lib/game/provingGround'
 import { seeded } from '../../lib/game/random'
 import { costOf, promotionsFrom } from '../../lib/game/ranks'
 import { promote as promotePig, renamePig, swapPigs } from '../../lib/game/promotion'
+import { createPromotionHint } from '../../lib/game/promotionHint'
 import * as campaign from './campaign'
 import { bootCampEnemy, skinOf } from '../../lib/game/nations'
 import { CrossingBranch } from '../../lib/game/loadingPig/crossing'
@@ -108,6 +109,7 @@ import { reportFailure, watchFailures } from './failures/report'
 import {
   clearParticles,
   particleCounts,
+  setAmbient,
   sparklePoints,
   spawnSparkle,
   spawnSparks,
@@ -178,6 +180,14 @@ let renameClosing = false
  * (audio/frontMusic.ts). */
 const frontMusic = createFrontMusic(() => sarge().saying())
 
+/** The squad's promotion hint, the launch's one (lib/game/promotionHint.ts). */
+const promotionHint = createPromotionHint({
+  stopMusic: () => frontMusic.stop(),
+  speechOn: speechIsOn,
+  say: (section, line) => sarge().play(section, line),
+  stopAmbient: () => setAmbient(false)
+})
+
 /** Where a view stands for the front end's music: a record of the front
  * end, its title screen, the debrief, the newspaper, or anywhere else. */
 const musicStage = (view: View): MusicStage => {
@@ -214,6 +224,9 @@ function show(view: View, way = Way.Forward): void {
   // The front end opening plays Track02, the debrief plays it again, and
   // leaving them stops it (lib/game/frontMusic.ts).
   frontMusic.arrive(musicStage(view))
+  // …and frees the speech with the disc: the sergeant's line is cut
+  // (0x426CA0, whose manager's end 0x439D80 frees the 24 voices at 0x439B4D).
+  if (left !== null && !isRecord(view)) sarge().stop()
   // Leaving the frontend tears its particle list down (0x426C40 → 0x4192E0).
   if (!isRecord(view)) clearParticles()
   // THE ACTION THAT BROUGHT US HERE IS SPENT. A view change is nearly always
@@ -1150,7 +1163,18 @@ const playerScreen = initPlayerScreen({
     void campaign.amend((it) => promotePig(it, slot, to)).then(refreshSquad)
     return true
   },
-  afterRecord: () => recordLeft
+  afterRecord: () => recordLeft,
+  hint: (points, award) => {
+    const save = campaign.current()
+    if (!save) return false
+    return promotionHint.ask({
+      naughty: isNaughtyPigs(save.name, feText(NAUGHTY_PIGS_TEXT)),
+      careerChosen: save.careerChosen,
+      points,
+      award,
+      position: save.position
+    })
+  }
 })
 
 /**

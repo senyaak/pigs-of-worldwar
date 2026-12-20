@@ -173,7 +173,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
           : acting
             ? HAND_VIEW[state.now.handRow]
             : 'chase'
-  if (acting) state.lastView = view
+  state.lastView = view
   chase.follow(
     drawnStance(core, soldier),
     soldier.node.position.y,

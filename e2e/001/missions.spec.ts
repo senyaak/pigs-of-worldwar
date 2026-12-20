@@ -33,6 +33,9 @@ test('the completed missions are listed, name left and record right', async ({ a
     // campaign that played it before the record existed.
     position: 4,
     tokens: 2,
+    // No promotion hint (lib/game/promotionHint.ts): it would move the light
+    // and stop the worker's ambient steam and glints for good.
+    careerChosen: true,
     // One medal each at positions 1 and 2 - the level itself, with the
     // survival bonus lost and no pickup taken, so both rows read 1/2 and a
     // replay still has two medals to go and fetch.

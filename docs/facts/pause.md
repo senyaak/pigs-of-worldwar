@@ -10,7 +10,8 @@ it — all but the ambience, which the opening cuts for good, as the exe
 releases its 2D channels (0x43A5F0 at 0x491FB0,
 [battle-sound.md](battle-sound.md)), and the turn clock's tick, which a pause in
 a player's own turn stops and play starts over (0x4907F5, 0x4908E8). The dashboard keeps
-drawing on a delta of ZERO, so the bar stops scrolling and the plates stop fading — with the MAP the one exception, because its size
+drawing on a delta of ZERO, so the bar stops scrolling — with two exceptions: the name plates, which the pause's camera holds up and which go on
+fading in under it ([hud.md](hud.md)), and the MAP, because its size
 belongs to the camera rather than the world.
 
 **And a paused mission is NOT a still picture — the camera FLIES.** The exe

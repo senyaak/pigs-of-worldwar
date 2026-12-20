@@ -43,7 +43,7 @@ import type { Target } from './targets'
 import type { TerrainQuery } from './terrain'
 import type { Emit, PigId, ShotEnd } from './events'
 import { HitBy } from './face/hit'
-import { MEETS_A_MINE_AS_A_POINT, mineTouching } from './bodyTouch'
+import { ENDS_ON_A_MINE, mineTouching } from './bodyTouch'
 import { touchesDroplet } from './droplet'
 import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import type { SphereBody } from './projectileBody'
@@ -146,7 +146,7 @@ export interface BulletWorld {
    * off the same way a foot does (lib/game/mines.ts). */
   mines: Pick<Mines, 'tread'>
   /** The mines LAID and not yet bedded, each where it lies on the ground
-   * (lib/game/mines.ts, `laid`): a round of `MEETS_A_MINE_AS_A_POINT` that
+   * (lib/game/mines.ts, `laid`): a round of `ENDS_ON_A_MINE` that
    * touches one ends there, and the mine stays (lib/game/bodyTouch.ts, `mineTouching`).
    * Optional the way `soak` is: a bare spec lays none. */
   laid?: () => readonly Point[]
@@ -423,25 +423,19 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (world.hulls) world.hulls.shot(stopper, shot.skill)
       return 'hard'
     }
-    // …and a LAID MINE: a gun's round or a dart that touches one ends there
-    // and the mine stays (0x438429 → 0x43845C; the mine's own handler does
-    // nothing to it, `weapons/projectile-contacts.md` § Meeting another
-    // projectile). The 15 ROCKET passes on; a flame, whose sphere's touch is
-    // not built (lib/game/bodyTouch.ts), flies on for now.
-    if (world.laid !== undefined) {
-      const row = projectileOf(shot.skill)
-      if (row !== null && MEETS_A_MINE_AS_A_POINT.has(row.kind) && mineTouching(shot, world.laid())) return 'hard'
-    }
-    // …and a fire-rain DROPLET: any round that touches one goes off there, its
-    // body by its kind's collider against the droplet's sphere
-    // (lib/game/droplet.ts).
-    if (world.droplets !== undefined) {
-      const droplets = world.droplets()
-      const row = projectileOf(shot.skill)
-      if (droplets.length > 0 && row !== null) {
-        const body = bodyOf(row.kind, shot, flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? UNTURNED)
-        if (touchesDroplet(body, droplets)) return 'hard'
-      }
+    // …and another PROJECTILE, the round's own body against it: its kind's
+    // collider, turned to its flight as every gun's row is
+    // (lib/game/projectileBody.ts).
+    if (own !== null) {
+      const body = bodyOf(own.kind, shot, flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? UNTURNED)
+      // A LAID MINE: a gun's round, a dart or a flame that touches one ends
+      // there and the mine stays (0x438429 → 0x43845C; the mine's own handler
+      // does nothing to it, `weapons/projectile-contacts.md` § Meeting another
+      // projectile). The 15 ROCKET passes on.
+      if (world.laid !== undefined && ENDS_ON_A_MINE.has(own.kind) && mineTouching(body, world.laid()) !== null) return 'hard'
+      // …and a fire-rain DROPLET: any round that touches one goes off there
+      // (lib/game/droplet.ts).
+      if (world.droplets !== undefined && touchesDroplet(body, world.droplets())) return 'hard'
     }
     for (const pig of world.pigs()) {
       // Never the shooter's own body: the muzzle test in `fire` made the
