@@ -15,7 +15,6 @@ import { writeFile } from 'node:fs/promises'
 
 import { GAME_DIR, PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { warp } from '../controller'
 import { openBattle } from '../load'
 import { loadMapObjects } from '../../src/main/assets'
 
@@ -95,8 +94,11 @@ const picture = async (page: Page, at: Spot, name: string): Promise<void> => {
   const url = await page.evaluate((at) => {
     const { debug } = (window as unknown as { pow: { debug: LooseDebug } }).pow
     debug.pixelsFrom({ x: at.x + 900, y: at.y + 500, z: at.z + 900 }, at, [])
-    const canvas = document.querySelector<HTMLCanvasElement>('#battle-canvas canvas')
-    if (canvas === null) throw new Error('the battle has no canvas')
+    // The 3D one among the battle's canvases; the dashboard's are flat.
+    const canvas = [...document.querySelectorAll<HTMLCanvasElement>('#battle canvas')].find(
+      (one) => one.getContext('webgl2') !== null
+    )
+    if (canvas === undefined) throw new Error('the battle has no 3D canvas')
     return canvas.toDataURL('image/png')
   }, at)
   await writeFile(test.info().outputPath(name), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'))
@@ -110,7 +112,7 @@ test('a signpost knocked loose flies, lies down where it lands and wears out', a
   if (sign === undefined) throw new Error(`${MAP} places no ${PIECE}`)
 
   await openBattle(page, MAP)
-  await warp(page, sign.x - 900, sign.z - 900, Math.PI / 4)
+  // The pig stays where it starts: the sign marks a minefield.
   const stood = await drawn(page, sign.id)
   if (stood === null) throw new Error(`the ${PIECE} is not drawn`)
   expect(await share(page, sign.id, stood.centreWorld)).toBeGreaterThan(0.3)
