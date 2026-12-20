@@ -162,5 +162,7 @@
   13, 16, 19) rest relaxed, which Lard is drawn angry in. `[exe]`
   `anim/faces.md` § A Lard pig's R, 0x472860..0x472922, 0x4D33A0; the roll
   0x482520, `army/final-army.md`.
-- `[gap]` A Lard pig's voice and its turn's sting still follow the side, not
-  the pig's origin: #699, #704.
+- **Its voice and its turn's music go by that same nation**, not by its
+  side's: an ACE of FINAL's speaks its own nation's language, and a Lard pig
+  its row's. `[exe]` `speech/pigs.md`, 0x43B00E; § The MUSIC, 0x491208.
+  `unit/turnMusic.spec.ts`, `unit/pigVoice.spec.ts`.

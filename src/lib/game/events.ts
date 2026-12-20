@@ -25,6 +25,7 @@ import type { EndCode } from './endOfGame'
 import type { Target } from './targets'
 import type { MotorAxis } from './gunMotor'
 import type { Building } from './indoors'
+import type { Pig } from './game'
 
 /**
  * A pig, as it travels: its id and nothing else (lib/game/game.ts).
@@ -175,11 +176,11 @@ export type BattleEvent =
    * the exe's own state 6 → 7 edge: death at `killed` is a state change, and
    * the dying is played out here, once the corpse is marked. `wet` is the drowning clip's arm — what the
    * audio hangs the drown gurgle on. The DEATH LINE is the pig's OWN
-   * (`voice`), spoken in the tongue `player` picks — the same pair `bark`
+   * (`voice`), spoken in the tongue of its own `origin` — the same pair `bark`
    * carries (audio/pigVoice.ts). `poisoned` is the gas's bit, still up on the
    * body: the dying arm tests it (0x46F881) and a poisoned pig makes the
    * `P_SICK` noise in place of its line (audio/pigNoise.ts). */
-  | { kind: 'dying'; pig: PigId; player: number; voice: number; wet: boolean; poisoned: boolean }
+  | { kind: 'dying'; pig: PigId; player: number; voice: Pig['voice']; origin: Pig['origin']; wet: boolean; poisoned: boolean }
   /** …and its body is DONE: the corpse has blown up (or been overkilled away)
    * and, when `boots` is a point, a pair of boots is left there — a land
    * death's alone, inside ±0x3000, its box's centre over the collision ground
@@ -602,10 +603,10 @@ export type BattleEvent =
   | { kind: 'drew'; pig: PigId; skill: number }
   /** The acting pig says a firing line — a shot's or a swing's battle cry,
    * one call in the exe (0x46949C, 0x469444) — in ITS OWN voice (`voice`,
-   * 1..9) and its side's tongue, which `player` picks (audio/pigVoice.ts).
+   * 1..9) and the tongue of its `origin` (audio/pigVoice.ts).
    * `pig` is who says it: its lips flap while the line is up
    * (lib/game/face/roll.ts). */
-  | { kind: 'bark'; pig: PigId; player: number; voice: number }
+  | { kind: 'bark'; pig: PigId; player: number; voice: Pig['voice']; origin: Pig['origin'] }
   /**
    * THE SERGEANT SAYS SOMETHING — a section and a line of
    * `Speech/Sku1/Sarge/` (lib/game/sergeant.ts).
@@ -630,6 +631,9 @@ export type BattleEvent =
    * `computer` is that split — the machine plays this turn — and `health` is
    * the acting pig's, which is what chooses the line.
    *
+   * `origin` is the acting pig's too: the tongue of its line and the set its
+   * side's music plays from (audio/music.ts).
+   *
    * `poisoned` is the gas's bit on the acting pig and `sheltered` whether it
    * is inside a vehicle or a building — the two things `Pig::React(7)` tests
    * before it speaks (0x472512, 0x4724FE): a poisoned pig makes the `P_SICK`
@@ -642,7 +646,8 @@ export type BattleEvent =
       player: number
       computer: boolean
       health: number
-      voice: number
+      voice: Pig['voice']
+      origin: Pig['origin']
       poisoned: boolean
       sheltered: boolean
     }

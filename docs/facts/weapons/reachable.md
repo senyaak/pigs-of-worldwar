@@ -16,14 +16,15 @@ table is the reference; this file says what it found.
   **62 EJECT PIG** in a troop carrier's first cell (BAY, SNAKE).
 - `[exe]` `[measured]` **CAMPAIGN-ENEMY — 56 SHOCKWAVE.** Only the ACE carries
   it (class 16's kit, exe 0x4d02e0, its last pair 56 ∞ at 0x4D0B50), and the
-  only marker naming class 16 is an enemy `AC_ME` on FINAL. The ACE never
+  only markers naming class 16 are FINAL's five enemy `AC_ME`, one ACE for
+  each nation but the player's (`army/final-army.md` § 3). An ACE never
   fires it: no computer pig ever chooses 56 (`ai/skill-choice.md`,
   [senyaak/pigs-disasm#177](https://github.com/senyaak/pigs-disasm/issues/177)),
   so the player never meets it used against them. The player can hold it only
-  by stealing it from FINAL's ACE with 54 PICK POCKET, which takes one of the
+  by stealing it from one of FINAL's ACEs with 54 PICK POCKET, which takes one of the
   victim's filled slots at random: 1 in 14 against an ACE that has used
   nothing (`skills/shockwave-held.md`, 0x47C4F6..0x47C504), and the thief
-  gets 56 unlimited (0x47C623..0x47C629). Killing the ACE never drops it: 56
+  gets 56 unlimited (0x47C623..0x47C629). Killing an ACE never drops it: 56
   is a kit slot, and a death spills none (the routes, below). The random drop
   also holds it, off the campaign.
 - `[exe]` `[measured]` **SKIRMISH only** — **22 ROLLER GRENADE, 24 FREEZE GAS,

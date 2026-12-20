@@ -64,9 +64,6 @@ export interface BattleSound extends SceneSound {
 export function createBattleSound(
   bus: BattleBus,
   parts: {
-    /** Which NATION each side wears — what picks its music set and its
-     * tongue (audio/music.ts, audio/pigVoice.ts). */
-    nations?: number[]
     /** Whether this is the TRAINING GROUND, where the exe plays the
      * sergeant's sign-off instead of the end-of-mission track (0x48fb08). */
     training?: boolean
@@ -78,7 +75,6 @@ export function createBattleSound(
     instructor: () => boolean
   }
 ): BattleSound {
-  const nations = parts.nations ?? []
   let bank: Bank = SILENT
   let sounds: BattleSounds = createBattleSounds(bank)
   /**
@@ -124,15 +120,11 @@ export function createBattleSound(
     sergeant: () => theSarge().saying() || parts.instructor(),
     speechOn: speechIsOn
   })
-  /** What this side SPEAKS — its nation's skin's row, read 2026-08-24
-   * (lib/game/nations.ts, `SKIN_SPEECH`). A battle with no nations handed in
-   * (a console swap, a spec) is British throughout. */
-  const tongue = (player: number): string => speechOf(nations[player] ?? player)
   bus.on(
     handling({
-      bark: ({ pig, player, voice: who }) => voice.fire(pig, who, tongue(player)),
+      bark: ({ pig, voice: who, origin }) => voice.fire(pig, who, speechOf(origin)),
       dying: (death) => {
-        if (deathNoise(death).speaks) voice.death(death.pig, death.voice, tongue(death.player))
+        if (deathNoise(death).speaks) voice.death(death.pig, death.voice, speechOf(death.origin))
       }
     })
   )
@@ -187,13 +179,11 @@ export function createBattleSound(
   bus.on(
     handling({
       turnBegan: (turn) => {
-        const { pig, player, health, voice: who } = turn
+        const { pig, origin, health, voice: who } = turn
         const noise = turnNoise(turn)
-        if (noise.speaks) voice.turn(pig, who, health, noise.volume, tongue(player))
+        if (noise.speaks) voice.turn(pig, who, health, noise.volume, speechOf(origin))
         else cue(noise.cue)
-        // The side's set is its nation's SKIN — read 2026-08-24
-        // (audio/music.ts, `setFor`): the computer's own nation's theme.
-        const steps = turnMusic(turn, nations)
+        const steps = turnMusic(turn)
         if (steps) music.turn(steps.side, steps.skin)
       },
       // **A SUPPLY CRATE COMING DOWN takes the seventh set** — the four

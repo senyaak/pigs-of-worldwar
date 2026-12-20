@@ -9,10 +9,10 @@
 //   SB_ME 10, SN_ME 8, SP_ME 9, CO_ME 4, SA_ME 5, LE_ME 14, AC_ME 16 —
 //   the class list `gtext` holds from index 63.
 // - `flags`' HIGH byte is the side, one bit each: 0x100, 0x200, 0x400,
-//   0x800, 0x1000, 0x2000. Six of them. Every shipped map partitions cleanly
-//   along it — the skirmish arenas into four sides of five, the campaign maps
-//   into two, FINAL into all six, and the training ground into one lonely
-//   marker. It is the same byte the disassembly calls the marker's `+0x3B`
+//   0x800, 0x1000, 0x2000. Six of them. It says which PLAYER a marker is for:
+//   the skirmish arenas carry four sides of five. A computer marker's bit is
+//   read by nothing (`spawnTeams`), which is how FINAL spreads one enemy over
+//   five of them. It is the same byte the disassembly calls the marker's `+0x3B`
 //   team bitmask (`army/skins.md`) — field 13 is the u16 at record offset 0x3A,
 //   so its high byte IS 0x3B, and the two readings are one.
 //   **It is a SLOT and not a nation**, which this file used to say it
@@ -22,8 +22,9 @@
 // - field 28's bit 0 says the marker belongs to the CAMPAIGN'S OWN side —
 //   the player's. `Map::Load` (0x4A5D2A) branches on it before anything else
 //   and hands those markers to team 0; everything else goes to the AI. Exactly
-//   one side per shipped map carries it, and on DEVI that side is 4 and on
-//   OASIS 5, which is what makes it the answer rather than "the lowest bit".
+//   one side per campaign map carries it (an arena's every side does), and on
+//   DEVI that side is 4 and on OASIS 5, which is what makes it the answer
+//   rather than "the lowest bit".
 // - `yaw` is a real facing: 62 markers of 772 sit at zero and the rest are
 //   spread right round.
 
@@ -182,14 +183,9 @@ export function mapSpawns(objects: MapObject[]): SpawnPoint[] {
 }
 
 /**
- * The map's spawns grouped by side, sides with no markers dropped, each
- * side keeping the file's order. A map that names no sides comes back
- * empty, and the caller falls back to picking ground itself.
- */
-/**
- * The sides to field, at most `most` of them: whatever the map has, in bit
- * order, and nothing else. A map with no markers comes back empty and is
- * not a map anything can be played on.
+ * The sides to field, at most `most` of them: whatever the map has, in
+ * `spawnTeams`' order, and nothing else. A map with no markers comes back empty
+ * and is not a map anything can be played on.
  *
  * There is no filling in. CAMP fields ONE side of ONE pig because that is
  * what the training ground is, and a fabricated opponent would be a lie
@@ -200,19 +196,26 @@ export function battleSides(objects: MapObject[], most: number): SpawnPoint[][] 
 }
 
 /**
- * The sides, **the campaign's own first** and the rest in bit order.
+ * The sides: **the players' own first**, one per side bit in bit order, then
+ * **the computer's, every other marker on the map in ONE side**, file order.
  *
- * The order matters now that it decides who wears what: the player's squad is
- * whichever side carries the scripted bit, and on two shipped maps that is not
- * the lowest one.
+ * `[exe]` A computer marker's pig goes to the first side of the team list that
+ * is the computer's and takes that side's next roster slot
+ * (0x4A6052..0x4A6110); the side bits are not read on that path
+ * (`army/final-army.md` § 2). FINAL is the one shipped map it shows on: its
+ * gunner and five ACEs lie across five bits and are one army. Everywhere else
+ * the computer's markers carry a single bit.
+ *
+ * The order decides who wears what: the player's squad is whichever side
+ * carries the scripted bit, and on two shipped maps that is not the lowest.
  */
 export function spawnTeams(objects: MapObject[]): SpawnPoint[][] {
-  const teams = new Map<number, SpawnPoint[]>()
+  const players = new Map<number, SpawnPoint[]>()
+  const computer: SpawnPoint[] = []
   for (const spawn of mapSpawns(objects)) {
-    teams.set(spawn.team, [...(teams.get(spawn.team) ?? []), spawn])
+    if (spawn.player) players.set(spawn.team, [...(players.get(spawn.team) ?? []), spawn])
+    else computer.push(spawn)
   }
-  const owns = (list: SpawnPoint[]): number => (list.some((spawn) => spawn.player) ? 0 : 1)
-  return [...teams.entries()]
-    .sort((a, b) => owns(a[1]) - owns(b[1]) || a[0] - b[0])
-    .map(([, list]) => list)
+  const own = [...players.entries()].sort((a, b) => a[0] - b[0]).map(([, list]) => list)
+  return computer.length > 0 ? [...own, computer] : own
 }

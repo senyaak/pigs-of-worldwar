@@ -32,8 +32,11 @@ test('the sides are one bit each, and every map partitions along them', () => {
   // A campaign map fields two.
   expect(spawnTeams(pog('LIBERATE')).map((side) => side.length)).toEqual([5, 5])
   // FINAL is the one that uses all six bits — which is what says they ARE
-  // six independent bits rather than a number.
-  expect(spawnTeams(pog('FINAL')).length).toBe(MAX_TEAMS)
+  // six independent bits rather than a number…
+  expect(new Set(mapSpawns(pog('FINAL')).map((spawn) => spawn.team)).size).toBe(MAX_TEAMS)
+  // …and it still fields two: exe 0x4A6052..0x4A6110 puts every computer
+  // marker on the one computer side, its bit unread (army/final-army.md § 2).
+  expect(spawnTeams(pog('FINAL')).map((side) => side.length)).toEqual([5, 6])
 
   // The training ground carries exactly one marker, because it is a
   // tutorial and not a battle — and that ONE side is what it fields.
@@ -42,9 +45,13 @@ test('the sides are one bit each, and every map partitions along them', () => {
 })
 
 test('a map does not field the same squad in every game', () => {
-  // BOOM stacks two sets of markers on one side — and the low byte of the
-  // flags is what tells them apart. Read whole, side 2 looks like ten pigs.
-  expect(spawnTeams(pog('BOOM')).map((side) => side.length)).toEqual([5, 10, 5, 5])
+  // BOOM stacks two sets of markers on one side bit — and the low byte of the
+  // flags is what tells them apart. Read whole, bit 2 names ten pigs: five of
+  // a player's and five of the computer's, which are a side of their own (exe:
+  // 0x4A6052..0x4A6110, army/final-army.md § 2).
+  const onBits = mapSpawns(pog('BOOM')).map((spawn) => spawn.team)
+  expect([...new Set(onBits)].map((bit) => onBits.filter((one) => one === bit).length).sort((a, b) => b - a)).toEqual([10, 5, 5, 5])
+  expect(spawnTeams(pog('BOOM')).map((side) => side.length)).toEqual([5, 5, 5, 5, 5])
 
   // The loader's own test sorts them out, and what falls out is the
   // campaign against the skirmish: ONE player gets two sides, a squad
