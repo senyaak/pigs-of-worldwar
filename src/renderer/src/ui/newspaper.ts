@@ -12,7 +12,7 @@ import { byId } from './dom'
 import { SCREEN } from './barScreen'
 import { controller } from '../input/controller'
 import { trackRows } from './mouseRows'
-import { MENU_BINDINGS } from '../input/actions'
+import { anyKey } from '../input/bindings'
 import { loadLanguageSprites } from './sprites'
 import type { Sprite } from './sprites'
 import { FRONT_PAGES, PAPER_MS, paperFor } from '../../../lib/game/newspaper'
@@ -61,7 +61,7 @@ export function initNewspaper(handlers: { onDone: () => void }): Newspaper {
     if (!visible || done) return
     finish()
   })
-  controller.bindKeyboard(() => visible, MENU_BINDINGS)
+  controller.bindKeyboard(() => visible, anyKey)
   // The mouse turns the page too: a click anywhere is the any-key. Play's
   // rule — a screen the pointer cannot drive reads as broken (CLAUDE.md,
   // ui/mouseRows.ts).

@@ -152,11 +152,11 @@ export function initBattleResults(handlers: { onExit: (exit: PageExit) => void }
 
   // SPACE and ESC by their key codes (0x47ED88): through the controller, so a
   // spec drives them the way a player does.
-  controller.bindKeyboard(() => visible, { Space: 'menuSelect', Escape: 'menuBack' })
+  controller.bindKeyboard(() => visible, { Space: 'menuSelect', Escape: 'menuEscape' })
   controller.onAction((action) => {
     if (!visible) return
     if (action === 'menuSelect') close(keyDown(state, PageKey.Space))
-    else if (action === 'menuBack') close(keyDown(state, PageKey.Escape))
+    else if (action === 'menuEscape') close(keyDown(state, PageKey.Escape))
   })
   // BACKSPACE's key-down, as the window's key-up latch lets it through: it
   // stores 8 and the page stays (0x47EDF1..0x47EDFF).

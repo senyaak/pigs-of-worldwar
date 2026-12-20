@@ -13,9 +13,10 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import { PHASE_ENV } from '../launch'
-import { test } from '../app'
-import { tap } from '../controller'
-import { choose, labels, lightBar, selection, values } from '../menu'
+import { leaveBattle, test } from '../app'
+import { debugState, peakNodeY, tap } from '../controller'
+import { openBattle } from '../load'
+import { choose, goBack, labels, lightBar, selection, values } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -197,8 +198,59 @@ test('CONTROLLER SETUP: CONTROLS opens it, it lists and rebinds, the swap holds,
   await tap(page, 'menuSelect')
   await expect(page.locator('#controls')).toBeVisible()
   await arrived(page)
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
   await expect(page.locator('#menu')).toBeVisible()
 
+  expect(app.errors()).toEqual([])
+})
+
+/** OPTIONS → CONTROLS, the poster home. */
+async function openSetup(page: Page): Promise<void> {
+  await choose(page, 'OPTIONS')
+  await expect(page.locator('#options')).toBeVisible()
+  await choose(page, 'CONTROLS', 'options')
+  await expect(page.locator('#controls')).toBeVisible()
+  await arrived(page)
+}
+
+/** Off the poster with BACKSPACE, to OPTIONS and to the main menu. */
+async function closeSetup(page: Page): Promise<void> {
+  await goBack(page, 'controllerSetup')
+  await expect(page.locator('#options')).toBeVisible()
+  await goBack(page, 'options')
+  await expect(page.locator('#menu')).toBeVisible()
+}
+
+/** The acting pig's height, after `key` is struck for real. */
+async function apexOf(page: Page, key: string): Promise<number> {
+  const at = (await debugState(page)).nodeY
+  await page.keyboard.press(key, { delay: 80 })
+  return at - (await peakNodeY(page, at - 20, 1500))
+}
+
+test('a key rebound on CONTROLLER SETUP is the one the battle answers', async ({ app }) => {
+  // Real keys: which key means what is the subject.
+  const { page } = app
+  await openSetup(page)
+  await lightRow(page, 6)
+  await rebind(page, 'KeyJ')
+  expect((await values(page, 'controllerSetup'))[6]).toBe('J')
+  await closeSetup(page)
+
+  await openBattle(page)
+  // exe: `[0x5208D8]`, the bindings in force, are what the pad word is built
+  // from (`frontend/control-bindings.md`): JUMP is J now, and R.SHIFT, its
+  // default (0x482375), is nothing.
+  expect(await apexOf(page, 'ShiftRight'), 'the old key still jumps').toBeLessThan(5)
+  expect(await apexOf(page, 'KeyJ'), 'the new key jumps').toBeGreaterThan(20)
+  await leaveBattle(page)
+  await expect(page.locator('#menu')).toBeVisible()
+
+  // The default back, the screen's own way.
+  await openSetup(page)
+  await lightRow(page, 6)
+  await rebind(page, 'ShiftRight')
+  expect((await values(page, 'controllerSetup'))[6]).toBe('R.SHIFT')
+  await closeSetup(page)
   expect(app.errors()).toEqual([])
 })

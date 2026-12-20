@@ -28,6 +28,7 @@ const still: Held = {
   stick: STILL_STICK,
   aim: 0,
   sighting: false,
+  idle: false,
   firing: false,
   fired: false
 }

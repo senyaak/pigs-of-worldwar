@@ -12,7 +12,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
-import { FIRST_ARMY, choose, lightBar } from '../menu'
+import { FIRST_ARMY, choose, goBack, lightBar } from '../menu'
 import { tap } from '../controller'
 
 /** The pieces looked for. */
@@ -370,7 +370,7 @@ test('SELECT TEAM is built in front of the player and taken apart again', async 
   for (const piece of PIECES) expect(shows(rest, piece), `${piece} at rest`).toBe(true)
   expect(rest.carriage, 'selcog1 at rest').toBe(0)
 
-  await tap(page, 'menuBack')
+  await goBack(page, 'nameScreen')
   await expect(page.locator('#team')).toBeVisible()
   expect(app.errors()).toEqual([])
 })

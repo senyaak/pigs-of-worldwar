@@ -50,20 +50,13 @@ const doorShot = (core: BattleCore, acting: Pig): void => {
   core.emit({ kind: 'shot', pig: acting.id, skill })
 }
 
-/** The door key, and a climb or a leap finishing; true when the door has the frame. */
+/** The door asked for, and a climb or a leap finishing; true when the door has the frame. */
 export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
   const { query, scenery, indoors, anim, everyone, state } = core
-  // **THE DOOR OF A BUILDING, on its own key.**
-  //
-  // Play: "бомбоубежище не работает — нельзя залезть внутрь", then "свин должен
-  // запрыгивать внутрь", and then the correction that matters here — "я не
-  // говорил по пробелу; сделай отдельную кнопку, пробел уже прыжок." So the
-  // door is `enterBuilding` and the jump key is untouched by any of it: a pig
-  // standing against a shelter can still hop.
-  //
   // It is answered before the walk, because a pig INSIDE is not driven at all —
   // it is not drawn, its whole turn is standing there, and the two things it
-  // can do are skip the turn and come back out.
+  // can do are skip the turn and come back out. The key is ACTION, which is the
+  // door's only where there is one (lib/game/battle/actionKey.ts).
   // **AND THE CLIP CARRIES HIM.** Play: "свин прыгает на месте — должен прыгать
   // в центр строения и выпрыгивать из центра строения наверх." Read, and it is
   // one mechanism with four arms (`lib/game/doorway.ts`): each sets a fixed

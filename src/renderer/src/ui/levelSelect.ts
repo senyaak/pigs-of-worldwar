@@ -104,7 +104,10 @@ export interface LevelSelectScreen {
 export function initLevelSelect(handlers: {
   /** A level was picked, for this many sides. */
   onPick: (pick: LevelPick, sides: Game['playerCount']) => void
+  /** BACKSPACE on the items, the back routine. */
   onBack: () => void
+  /** ESC on the items: the main menu (0x47ED5F). */
+  onEscape: () => void
 }): LevelSelectScreen {
   const canvas = byId<HTMLCanvasElement>('level-screen')
   const layout = levelSelectLayout()
@@ -171,15 +174,16 @@ export function initLevelSelect(handlers: {
     light()
   }
 
-  /** ESC in the list hands the cursor back to the items; on the items it is
+  /** In the list either key hands the cursor back to the items
+   * (0x42D9A2..0x42D9B6, 0x47ED39..0x47ED54). On the items BACKSPACE is the
+   * back routine, refused until the screen stands (`[0x512E48]`), and ESC is
    * the MAIN MENU, as on any record whose parent has none standing over it
-   * (0x47ED2B..0x47ED5F, `frontend/escape-and-pause.md`). BACKSPACE, which
-   * goes to MULTI-PLAYER, is senyaak/pigs-of-worldwar#697's. */
-  const back = (): void => {
+   * (0x47ED2B..0x47ED5F, `frontend/escape-and-pause.md`). */
+  const leaveBy = (go: () => void): void => {
     if (state.focus === Focus.List) {
       state = leaveLevelList(state)
       light()
-    } else depart(handlers.onBack)
+    } else depart(go)
   }
 
   controller.onAction((action) => {
@@ -187,7 +191,9 @@ export function initLevelSelect(handlers: {
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
     else if (action === 'menuSelect') choose()
-    else if (action === 'menuBack') back()
+    else if (action === 'menuBack') {
+      if (phase === Phase.Here) leaveBy(handlers.onBack)
+    } else if (action === 'menuEscape') leaveBy(handlers.onEscape)
   })
   controller.bindKeyboard(() => visible, MENU_BINDINGS)
 

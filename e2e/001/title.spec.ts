@@ -183,7 +183,7 @@ test('a click leaves the title too, and the main menu reached again does not bri
     await page.mouse.move(0, 0)
     await choose(page, 'OPTIONS')
     await expect(page.locator('#options')).toBeVisible()
-    await tap(page, 'menuBack')
+    await tap(page, 'menuEscape')
     await expect(page.locator('#menu')).toBeVisible()
     await expect(page.locator('#title')).toBeHidden()
     expect(await title(page, 'opened')).toBe(1)

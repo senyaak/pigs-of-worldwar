@@ -6,11 +6,7 @@
 import { test, expect } from '@playwright/test'
 
 import { modeOf, readControls, verbOf, wakes } from '../src/lib/game/controls'
-import {
-  DEFAULT_BINDINGS,
-  DRIVING_ACTIONS,
-  HELD_ACTIONS
-} from '../src/renderer/src/input/actions'
+import { DRIVING_ACTIONS, HELD_ACTIONS } from '../src/renderer/src/input/actions'
 import type { Held, Situation } from '../src/lib/game/controls'
 import { STILL_STICK } from '../src/lib/game/stick'
 
@@ -21,6 +17,7 @@ const still: Held = {
   stick: STILL_STICK,
   aim: 0,
   sighting: false,
+  idle: false,
   firing: false,
   fired: false
 }
@@ -78,13 +75,15 @@ test('COMING DOWN answers the chute and nothing else', { tag: '@nodata' }, () =>
     aim: 0,
     firing: false
   })
-  // ONE key answers, and it cuts the canopies. It is deliberately not the
+  // exe: 0x490BEC, 0x49112C — ONE key answers, FIRE // SELECT's bit 0x20 fresh,
+  // and it cuts the canopies (`parachute/cut-inputs.md`). It is deliberately not the
   // beat's "any key": the GET READY card belongs to the ground, and while the
   // chute cut went through `beginTurn` it spent that card as well — then the
   // floor under the beat stopped the cut working at all.
-  expect(verbOf('dropping', 'jump')).toBe('cutChute')
+  expect(verbOf('dropping', 'fire')).toBe('cutChute')
+  expect(verbOf('dropping', 'jump')).toBe(null)
   for (const action of HELD_ACTIONS) {
-    if (action === 'jump') continue
+    if (action === 'fire') continue
     expect(verbOf('dropping', action), action).toBe(null)
   }
   expect(verbOf('dropping', 'endTurn')).toBe(null)
@@ -115,8 +114,8 @@ test('in the BATTLE all three axes drive', { tag: '@nodata' }, () => {
 })
 
 test('down the SIGHTS the walk POINTS instead, and the turn still turns', { tag: '@nodata' }, () => {
-  // The exe leaves A and D turning the pig and puts the elevation on the pad's
-  // vertical, which is what W and S are here.
+  // The exe leaves LEFT and RIGHT turning the pig and puts the elevation on the
+  // pad's vertical, which is what FORWARD and BACK are here.
   const intent = readControls('sights', driving())
   expect(intent.walk).toBe(0)
   expect(intent.turn).toBe(1)
@@ -192,53 +191,64 @@ test('…and the beat needs INPUT to end it, which is what a poll cannot assume'
   // A one-shot press counts even though nothing is HELD — that is the whole
   // point of counting them separately.
   expect(wakes(still, 1)).toBe(true)
-  // …and so does every axis on its own, plus both of the held verbs.
-  for (const over of [{ walk: -1 }, { turn: 1 }, { aim: -1 }, { firing: true }, { sighting: true }]) {
+  // …and so does every axis on its own, plus both of the held verbs — and a
+  // bound key that does nothing else: the beat tests the whole word
+  // (exe: 0x4911FC; `frontend/battle-input-bits.md` § The readers that take any key).
+  for (const over of [{ walk: -1 }, { turn: 1 }, { aim: -1 }, { firing: true }, { sighting: true }, { idle: true }]) {
     expect(wakes({ ...still, ...over }, 0)).toBe(true)
   }
 })
 
-test('SPACE is a different verb in every mode', { tag: '@nodata' }, () => {
+test('the JUMP key jumps and does nothing else', { tag: '@nodata' }, () => {
+  // exe: `frontend/control-bindings.md` — JUMP is word 6, bit 0x40, and FIRE //
+  // SELECT word 5, bit 0x20: two keys, so the menu's SELECT and the canopies'
+  // knife are never the jump's.
   expect(verbOf('battle', 'jump')).toBe('jump')
-  // The aim view reaches no jump from its own input branch (0x4928dc).
+  // exe: 0x4928DC — the aim view reaches no jump from its own input branch.
   expect(verbOf('sights', 'jump')).toBeNull()
-  // In the menu it is the SELECT key, as in the original.
-  expect(verbOf('inventory', 'jump')).toBe('choose')
-  // …and the one exception in the whole lock: it cuts the canopy.
-  expect(verbOf('locked', 'jump')).toBe('cutChute')
+  for (const mode of ['inventory', 'locked', 'charging', 'steering', 'armed', 'looking'] as const) {
+    expect(verbOf(mode, 'jump'), mode).toBeNull()
+  }
 })
 
-test('the DOOR of a building is its own key, and SPACE is not it', { tag: '@nodata' }, () => {
-  // Play: "я не говорил по пробелу — там просто анимация входа, запрыгивание;
-  // сделай отдельную кнопку, пробел уже прыжок." So `enter` is a verb of its own
-  // and the jump key means the same thing standing at a shelter as anywhere else.
-  expect(verbOf('battle', 'enter')).toBe('enterBuilding')
-  expect(verbOf('battle', 'jump')).toBe('jump')
-  // Down the sights it goes with everything else that moves the pig.
-  expect(verbOf('sights', 'enter')).toBeNull()
-  // …and it is not reachable from a menu, a lock or the gauge either.
-  for (const mode of ['inventory', 'locked', 'charging', 'armed'] as const) {
-    expect(verbOf(mode, 'enter')).toBeNull()
+test('FIRE // SELECT takes the skill in the menu, ACTION // CANCEL shuts it', { tag: '@nodata' }, () => {
+  // exe: 0x4932E4..0x4934A6 — the menu's SELECT is FIRE's bit 0x20;
+  // 0x4934B7..0x4934F3 — bit 0x10 shuts it with the skill kept.
+  expect(verbOf('inventory', 'fire')).toBe('choose')
+  expect(verbOf('inventory', 'action')).toBe('closeInventory')
+  // exe: 0x493020, read whole, never tests WEAPONS MENU's own bit
+  // (`turns/kept-turn.md` § Choosing from the menu).
+  expect(verbOf('inventory', 'skills')).toBeNull()
+  expect(verbOf('inventory', 'endTurn')).toBeNull()
+})
+
+test('ACTION is the door or the put-away, and the put-away alone in the aim view', { tag: '@nodata' }, () => {
+  // exe: 0x49293C..0x4929D9 the door in the walking handler, 0x4936D1..0x49372B
+  // the put-away in the press handler, which is run in the aim view too
+  // (0x491580) where the first is not.
+  expect(verbOf('battle', 'action')).toBe('action')
+  expect(verbOf('sights', 'action')).toBe('putAway')
+  // exe: 0x4936D1..0x4936FD — and with a targeting view up, which it closes
+  // (`weapons/targeting.md`); lib/game/battle/actionKey.ts keeps it off a
+  // missile in flight and a canopy, which share the set.
+  expect(verbOf('steering', 'action')).toBe('putAway')
+  // exe: 0x492958, 0x4936E5 — neither while a charge builds.
+  for (const mode of ['locked', 'charging', 'armed', 'looking'] as const) {
+    expect(verbOf(mode, 'action'), mode).toBeNull()
   }
-  // It has a KEY, and it is not one anything else uses.
-  expect(DEFAULT_BINDINGS.KeyC).toBe('enter')
-  expect(DEFAULT_BINDINGS.Space).toBe('jump')
-  expect(Object.values(DEFAULT_BINDINGS).filter((one) => one === 'enter')).toHaveLength(1)
-  // …and it is a one-shot: nothing about a door is held.
-  expect(HELD_ACTIONS).not.toContain('enter')
-  expect(DRIVING_ACTIONS).not.toContain('enter')
+  // …and it is a one-shot: the press is a FRESH bit and nothing about it is held.
+  expect(HELD_ACTIONS).not.toContain('action')
+  expect(DRIVING_ACTIONS).not.toContain('action')
 })
 
 test('a locked or charging pig cannot open its inventory or end its turn', { tag: '@nodata' }, () => {
   for (const mode of ['locked', 'charging'] as const) {
     expect(verbOf(mode, 'skills')).toBeNull()
     expect(verbOf(mode, 'endTurn')).toBeNull()
-    // The one thing either answers: the jump key cuts the opening drop's canopy.
-    expect(verbOf(mode, 'jump')).toBe('cutChute')
+    // exe: the canopy cut is modes 1 and 4 alone, so a pig that is not coming
+    // down cuts nothing (`parachute/notes.md` § The player can cut the canopy).
+    expect(verbOf(mode, 'fire')).toBeNull()
   }
-  // …and a menu swallows the turn key too.
-  expect(verbOf('inventory', 'endTurn')).toBeNull()
-  expect(verbOf('inventory', 'skills')).toBe('closeInventory')
 })
 
 test('ending a turn goes through the SKILL, and only on FIRE', { tag: '@nodata' }, () => {

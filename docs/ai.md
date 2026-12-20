@@ -43,7 +43,7 @@ The no-cheating guarantee is structural, not disciplinary. The stack:
    `{hold skill}`, `{fire charge}`.
 2. **The actuator** (the machine block in `battle.ts`, 976..997) carries an
    order out through the SAME five verbs the player's input calls —
-   `setIntent`, `setAim`, `setFiring`, `jump`, `enterBuilding` — under the
+   `setIntent`, `setAim`, `setFiring`, `jump`, `action` — under the
    same walk speed, the same aim rate, the same gauge-by-held-time, the same
    sights tremor, the same turn clock.
 

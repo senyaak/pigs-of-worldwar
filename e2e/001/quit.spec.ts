@@ -15,7 +15,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV, launchApp } from '../launch'
 import { test } from '../app'
 import { tap } from '../controller'
-import { FIRST_ARMY, TEST_TEAM, choose, labels, lightBar, nameTeam, selection } from '../menu'
+import { FIRST_ARMY, TEST_TEAM, choose, goBack, labels, lightBar, nameTeam, selection } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -104,7 +104,7 @@ test('ESC on the main menu asks REALLY QUIT APP? too; NO by the mouse goes back'
   // The menu takes ESC once it stands (its leave runs from a standstill).
   await lightBar(page, 'ONE PLAYER')
   // exe: 0x47ECFC — ESC on record 1 navigates to record 43.
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
   await expect(page.locator('#quitapp')).toBeVisible()
   expect(await selection(page, 'reallyQuitApp')).toBe(0)
   await landed(page, 'reallyQuitApp')
@@ -131,7 +131,7 @@ test('ESC on the squad asks REALLY QUIT?: NO is the squad again, YES the main me
   await expect(page.locator('#player')).toBeVisible()
 
   // exe: 0x47ECE1 → 0x47ED73 — ESC on record 12 navigates to record 24.
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
   await expect(page.locator('#reallyquit')).toBeVisible()
   // exe: fetext 88 and 89, record 24's two items (`frontend/menus.js`).
   await expect.poll(() => labels(page, 'reallyQuit')).toEqual(['YES', 'NO'])
@@ -141,9 +141,15 @@ test('ESC on the squad asks REALLY QUIT?: NO is the squad again, YES the main me
   await choose(page, 'NO', 'reallyQuit')
   await expect(page.locator('#player')).toBeVisible()
 
+  // exe: 0x42D790, the same back routine — BACKSPACE on the box is NO.
+  await tap(page, 'menuEscape')
+  await expect(page.locator('#reallyquit')).toBeVisible()
+  await goBack(page, 'reallyQuit')
+  await expect(page.locator('#player')).toBeVisible()
+
   // And again, on YES, by the mouse: record 24's YES is action 1 to record 1,
   // the MAIN MENU (`frontend/confirm-box.md`).
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
   await expect(page.locator('#reallyquit')).toBeVisible()
   expect(await selection(page, 'reallyQuit'), 'every visit opens on YES').toBe(0)
   await landed(page, 'reallyQuit')
@@ -190,5 +196,5 @@ test('YES on REALLY QUIT APP? quits the app', async () => {
 
 test('ESC on REALLY QUIT APP? quits the app too', async () => {
   // exe: 0x47ED11..0x47ED18 — ESC on record 43 navigates to record 42.
-  await quitsOn((page) => tap(page, 'menuBack'))
+  await quitsOn((page) => tap(page, 'menuEscape'))
 })

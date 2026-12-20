@@ -4,9 +4,9 @@
 // `frontend/controller-setup.md`).
 //
 // A key word holds a DirectInput scan code, a pad word a mask of buttons;
-// word `i` gives bit `1 << i` of the input word. What the battle does with
-// that bit, and the battle reading these words at all, is not built here
-// (docs/facts/input.md).
+// word `i` gives bit `1 << i` of the input word. What each word is to a
+// battle is `input/bindings.ts` (`WORD_ACTIONS`); the pad's masks are not read
+// in a battle yet, senyaak/pigs-of-worldwar#802 (docs/facts/input.md).
 //
 // Pure: state in, state out. The renderer keeps the one live copy
 // (`input/bindings.ts`), the exe's globals 0x5208D8 and 0x5208F8.

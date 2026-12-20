@@ -28,7 +28,7 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   (0x46C742). `doorScan` in `lib/game/indoors.ts`, run for every pig every frame
   (`lib/game/battle.ts`) and read by the computer's door
   (`askDoor` in `lib/game/battle/doors.ts`; `objects/building-to-vehicle.md`).
-- `[gap]` The player's door key still runs ONE scan over buildings and vehicles
+- `[gap]` The player's ACTION at a door still runs ONE scan over buildings and vehicles
   together, the nearest of either (`indoors.reachable`), and does not skip kind 6.
   The height in the distance is the remake's own: the body's origin against the
   mount's position, with the vertical scale the open `HEIGHT_SCALE` question

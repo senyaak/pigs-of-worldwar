@@ -72,8 +72,17 @@ test('an army chosen opens the name entry, and it paints', async ({ app }) => {
   expect(await selection(page, 'nameScreen')).toBe(0)
   expect(await typed(page)).toBe('')
 
+  // BACKSPACE with nothing typed is SELECT TEAM again…
   await tap(page, 'menuBack')
   await expect(page.locator('#team')).toBeVisible()
+
+  // …and with a name typed it ACCEPTS the name (exe: 0x42D969..0x42D988).
+  await choose(page, FIRST_ARMY, 'teamScreen')
+  await expect(page.locator('#name')).toBeVisible()
+  await settled(page)
+  await type(page, 'TEST')
+  await tap(page, 'menuBack')
+  await expect(page.locator('#player')).toBeVisible()
   expect(app.errors()).toEqual([])
 })
 

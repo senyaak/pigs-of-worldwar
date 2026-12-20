@@ -5,8 +5,25 @@
 // The controller knows nothing about three.js or the game rules — it holds
 // which actions are down and tells whoever is listening.
 
-import { DEFAULT_BINDINGS, HELD_ACTIONS } from './actions'
+import { HELD_ACTIONS } from './actions'
 import type { Action } from './actions'
+
+/**
+ * Which actions a key is: a fixed map by `KeyboardEvent.code`, or a question
+ * asked afresh of every key, for the keys CONTROLLER SETUP rebinds
+ * (`input/bindings.ts`). A question answers a list, because the exe gives one
+ * key several bits when several of its words hold it; none is a key that is
+ * not this view's.
+ */
+export type KeyMap = Readonly<Record<string, Action>> | ((event: KeyboardEvent) => readonly Action[])
+
+const NO_ACTIONS: readonly Action[] = []
+
+const actionsOf = (keys: KeyMap, event: KeyboardEvent): readonly Action[] => {
+  if (typeof keys === 'function') return keys(event)
+  const action = keys[event.code]
+  return action === undefined ? NO_ACTIONS : [action]
+}
 
 export interface Controller {
   /** Start holding an action (idempotent). */
@@ -51,7 +68,7 @@ export interface Controller {
   /** Route real keyboard events into the controller while `enabled()` is
    * true; returns an unbind function. Each view binds the map it reads by —
    * the same arrow keys walk a pig and move a menu bar. */
-  bindKeyboard(enabled: () => boolean, bindings?: Record<string, Action>): () => void
+  bindKeyboard(enabled: () => boolean, keys: KeyMap): () => void
 }
 
 export function createController(): Controller {
@@ -106,11 +123,11 @@ export function createController(): Controller {
     stopDispatch() {
       handed = true
     },
-    bindKeyboard(enabled, bindings = DEFAULT_BINDINGS) {
+    bindKeyboard(enabled, keys) {
       const down = (event: KeyboardEvent): void => {
         if (!enabled()) return
-        const action = bindings[event.code]
-        if (!action) return
+        const actions = actionsOf(keys, event)
+        if (actions.length === 0) return
         event.preventDefault()
         /**
          * ONE keydown is ONE action, and this is what says so.
@@ -119,8 +136,8 @@ export function createController(): Controller {
          * the view that is up — which holds right up to the moment a view
          * hands over SYNCHRONOUSLY. The briefing's `menuSelect` shows the
          * battle before the event has finished dispatching, so the listener
-         * registered after it then read the same Space through the BATTLE's
-         * map, where it is `jump` — and a jump during the drop-in cuts every
+         * registered after it then read the same SPACE through the BATTLE's
+         * map, where it is `fire` — and FIRE during the drop-in cuts every
          * canopy. Play landed the whole squad without parachutes.
          *
          * The exe cannot have this bug: its own canopy cut (0x490c20) tests
@@ -129,21 +146,25 @@ export function createController(): Controller {
          * does nothing.
          */
         event.stopImmediatePropagation()
-        // Auto-repeat must not re-fire one-shot actions.
-        if (event.repeat && !HELD_ACTIONS.includes(action)) return
-        controller.press(action)
+        for (const action of actions) {
+          // Auto-repeat is never a fresh press. A key carried in from the
+          // view before is HELD here and no more, as the exe's pad word has it
+          // down this frame and the last: SPACE still down off the briefing
+          // must not cut the squad's canopies.
+          if (!event.repeat) controller.press(action)
+          else if (HELD_ACTIONS.includes(action)) held.add(action)
+        }
       }
       const up = (event: KeyboardEvent): void => {
-        const action = bindings[event.code]
-        if (action) controller.release(action)
+        for (const action of actionsOf(keys, event)) controller.release(action)
       }
       /**
        * A window that loses focus never sees the key come UP.
        *
-       * Alt-tab out with G down and the sights are held for ever: the control set
-       * stays on the aim view, and since W POINTS rather than walks down there,
-       * the pig cannot be driven again until G is pressed and released. Play hit
-       * exactly that — "нажал g, сделал альт-таб, вернулся, прицел не вышел… и
+       * Alt-tab out with the aim key down and the sights are held for ever: the
+       * control set stays on the aim view, and since FORWARD points rather than
+       * walks down there, the pig cannot be driven again until the key is pressed
+       * and released. Play hit exactly that, when the aim key was G — "нажал g, сделал альт-таб, вернулся, прицел не вышел… и
        * кстати поломалась ходьба от этого" — and it took a shot and a crate coming
        * down before it was obvious. Nothing downstream can recover from it,
        * because as far as the controller is concerned the key IS down.
