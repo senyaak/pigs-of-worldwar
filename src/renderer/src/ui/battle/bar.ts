@@ -31,6 +31,9 @@ export const nameOf = ({ state }: UiCore, id: number): string =>
  */
 export const collected = (core: UiCore, { skill, amount, given, result, pig }: Collected): void => {
   const { hud, state } = core
+  // The bar speaks for the ACTING pig alone (0x46544D..0x46545F): another that
+  // comes down through a crate takes it without a word (lib/game/canopyLanding.ts).
+  if (state.game !== null && state.game.currentPig.id !== pig) return
   if (result === 'full') {
     hud.say(state.battleText[TOO_MANY_TOYS] ?? '')
     return

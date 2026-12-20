@@ -39,16 +39,10 @@ export interface BattleAudio {
   /** Subscribe this to the battle's bus. */
   listen: Emit
   /**
-   * Every planted charge burning, by the seconds of fuse it has left: the hiss,
-   * the timer over it, and the click as the timer runs out
-   * (`BATTLE_SOUNDS.fuse`, `.fuseTimer`, `.fuseOut`).
-   */
-  fuseBurning(remaining: readonly number[], delta: number): void
-  /**
    * A GAS canister streaming (`lib/game/gas.ts`) — the exe hangs `BG_GAS` on
    * the projectile from frame 15 on (0x4365e8), a running noise, so it is a
-   * poll exactly the way the fuse's tick is: the sample is 0.38 s and is
-   * fired at its own length while any canister is live.
+   * poll: the sample is 0.38 s and is fired at its own length while any
+   * canister is live.
    */
   gasHissing(streaming: boolean, delta: number): void
   /** Stop every LOOP still going — a strike airship's drone or a gun's motor
@@ -56,21 +50,10 @@ export interface BattleAudio {
   silence(): void
 }
 
-/**
- * **EVERY RATE HERE IS THE SAMPLE'S OWN LENGTH**, and that is not a nicety: a
- * cue is fire-and-forget with no handle to stop, so a sound repeated faster
- * than it lasts piles copies on top of each other and the last of them go on
- * sounding after the thing that started them is gone. Play heard exactly that
- * — "щас он тикает даже после взрыва" — off a 1.06-second clock fired every
- * 0.45.
- */
-/** The TIMER: `S_CLOCK` is 1.06 s. One a second, and never two at once. */
-export const FUSE_TICK = 1.1
-/** How much fuse is left when the timer is heard RUNNING OUT — `L_MINETR`, a
- * fifth of a second, so it lands clear of the blast. */
-export const FUSE_LAST = 0.5
 /** The gas's hiss, back to back: `BG_GAS` is 0.38 s, so one every 0.4 keeps
- * it continuous without piling copies. */
+ * it continuous without piling copies. A cue is fire-and-forget with no handle
+ * to stop, so one repeated faster than it lasts lies on top of itself and goes
+ * on sounding after the thing that started it is gone. */
 export const HISS_TICK = 0.4
 /** What a coin adds to EJECT's volume and to its pitch, when it adds anything:
  * 16, or nothing, each coin of its own (0x46A48A, 0x46A49A). */
@@ -83,12 +66,6 @@ export const EJECT_COIN = 0x10
 export function createBattleAudio(bank: () => Bank): BattleAudio {
   /** Until when, by `performance.now`, each mad pig's last shriek sounds. */
   const shrieking = new Map<PigId, number>()
-  /** Seconds until the next tick of a burning fuse, cleared the moment nothing
-   * is alight so the next charge is prompt. */
-  let untilTick = 0
-  /** Whether a fuse was already inside its last half second last frame — the
-   * click is one per charge, not one a frame. */
-  let running = false
   /** Seconds until the next hiss of a streaming gas canister. */
   let untilHiss = 0
   /** Every strike airship's drone sounding, by airship. */
@@ -112,29 +89,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
   const fireRainEffect = lobOf(SKILL.FIRE_RAIN_SHELL)?.effect
 
   return {
-    fuseBurning(remaining, delta) {
-      if (remaining.length === 0) {
-        // Everything stops the frame the charge is gone. Nothing new is
-        // started; what is already sounding is a fifth of a second at most,
-        // which is what the rates above are for.
-        untilTick = 0
-        running = false
-        return
-      }
-      untilTick -= delta
-      if (untilTick <= 0) {
-        untilTick = FUSE_TICK
-        playCue(bank(), BATTLE_SOUNDS.fuseTimer)
-      }
-      // …and the TIMER RUNNING OUT, once, as the shortest fuse crosses into
-      // its last half second.
-      const out = Math.min(...remaining) <= FUSE_LAST
-      if (out && !running) playCue(bank(), BATTLE_SOUNDS.fuseOut)
-      running = out
-    },
     gasHissing(streaming, delta) {
-      // The same shape as the fuse's tick: fire-and-forget copies laid end to
-      // end while it runs, and prompt the moment the next canister opens.
+      // Fire-and-forget copies laid end to end while it runs, and prompt the
+      // moment the next canister opens.
       if (!streaming) {
         untilHiss = 0
         return
@@ -169,8 +126,6 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // A blade that caught nothing (lib/game/strikes.ts) — the sample's own
       // moment, which it had never been played at.
       swungWide: () => playCue(bank(), BATTLE_SOUNDS.swingWide),
-      // …and the CLOCK crossing its hurry mark, once a turn.
-      clockLow: () => playCue(bank(), BATTLE_SOUNDS.clockLow),
       struck: ({ skill }) => {
         const weapon = meleeOf(skill)
         if (weapon) playCue(bank(), BATTLE_SOUNDS[weapon.impact])

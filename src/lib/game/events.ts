@@ -485,6 +485,11 @@ export type BattleEvent =
    * water, once everything is still on dry ground (`weapons/jetpack-let-go.md`
    * § The turn; lib/game/battle/wade.ts). */
   | { kind: 'pilotLanded'; pig: PigId; wet: boolean }
+  /** A JETPACK's let-go pilot is off its canopy and in the AIR: thrown off a pig
+   * it came down on, or fallen on past a side it hit (lib/game/canopyLanding.ts).
+   * The turn is kept as on a landing, and goes on once it is at rest
+   * (lib/game/battle/wade.ts). */
+  | { kind: 'pilotFallen'; pig: PigId }
   /** A FLYING pig met the ground hard enough to be heard (lib/game/landing.ts):
    * I_PICKUP at this `volume`, the ground's own scuff from `surface`, which is
    * null on an object because only the landscape's contact has one, and at the
@@ -565,9 +570,9 @@ export type BattleEvent =
    * (lib/game/tutorial.ts). Only where there is a script to say it.
    */
   | { kind: 'turnWasted' }
-  /** The turn clock has crossed its HURRY mark (lib/game/turns.ts,
-   * `CLOCK_WARNING`) — once a turn, and what S_CLOCK sounds on. */
-  | { kind: 'clockLow'; secondsLeft: number }
+  /** The turn's CLOCK ran out, whatever the beat it ran out in — once a turn,
+   * and what its bounce sounds on (0x48FFF9, audio/clockTick.ts). */
+  | { kind: 'clockRanOut' }
   /**
    * THE MISSION IS OVER — asked at the handover and nowhere else, which is where
    * the exe asks it (lib/game/endOfGame.ts). `turns` is how many were played, and

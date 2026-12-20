@@ -14,7 +14,6 @@ import { test, expect } from '@playwright/test'
 import { Game } from '../src/lib/game/game'
 import { createDropIn } from '../src/lib/game/dropIn'
 import { restingY } from '../src/lib/game/locomotion'
-import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { mapSquads } from '../src/lib/game/muster'
 import {
   BUILT_DROP_HEIGHT,
@@ -25,6 +24,7 @@ import {
   liftHeight
 } from '../src/lib/game/parachute'
 import { fromExeY } from '../src/lib/game/terrain'
+import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { MapObject } from '../src/lib/formats/pog'
@@ -183,7 +183,7 @@ test('the drop-in lifts each pig by its own lift and its own roll, and stands th
   const pigs = game.players.flatMap((player) => player.pigs)
   const rolls = [0.25, 0, 0.75]
   const events: BattleEvent[] = []
-  const dropIn = createDropIn(pigs, { query: ground, obstruction: NO_OBSTACLES }, (event) => events.push(event), () => rolls.shift() ?? 0)
+  const dropIn = createDropIn(pigs, canopyOver(ground, { random: () => rolls.shift() ?? 0 }), (event) => events.push(event))
 
   const lift = (index: number): number => restingY(ground, pigs[index].position.x, pigs[index].position.z) - pigs[index].position.y
   expect(lift(0)).toBeCloseTo(fromExeY(0xc00) + 0.25 * fromExeY(0x200))

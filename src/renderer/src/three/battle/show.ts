@@ -1,7 +1,7 @@
 // EVERYTHING THE FRAME LOOKS LIKE, read back off the battle once it has run.
 
 import { unseen } from '../../../../lib/game/snapshot'
-import { isPlanted, lobOf } from '../../../../lib/game/grenade'
+import { lobOf } from '../../../../lib/game/grenade'
 import { weaponModelName } from '../../../../lib/game/weapons'
 import { SCOPE_MAGNIFY } from '../chase'
 import type { SceneCore } from './core'
@@ -33,14 +33,9 @@ export const show = (core: SceneCore, delta: number): void => {
   // The pigs coming down: each where its own descent has got to. Silently —
   // the opening's canopies open with no sound (lib/game/dropIn.ts).
   dropInArt.draw(arriving, (one) => drawnAt(core, `drop:${one.id}`, one))
-  // …and a planted charge burning, which is a noise for as long as the fuse
-  // lasts rather than a moment (audio/battleAudio.ts, `FUSE_TICK`).
-  sounds.fuseBurning(
-    // …still BURNING: a charge doused in the water has stopped counting and
-    // travels as −1 (lib/game/snapshot.ts).
-    state.now.lobs.filter((one) => isPlanted(one.skill) && one.fuse >= 0).map((one) => one.fuse),
-    delta
-  )
+  // …and the turn clock's tick over its last fifteen seconds
+  // (audio/clockTick.ts).
+  sounds.clockTick(state.now.clockTick)
   // …and a GAS canister streaming, poison or freeze: the hiss runs while one
   // is live and a doused one (fuse −1) has gone quiet (lib/game/gas.ts).
   sounds.gasHissing(
@@ -56,8 +51,11 @@ export const show = (core: SceneCore, delta: number): void => {
   if (!active) return
   // The acting pig stands where the locomotion state says, through the START OF
   // TURN card too: a wall may throw it from under that (lib/game/battle/flight.ts,
-  // `wallAtTurnStart`). One still on its canopy is the drop's to draw.
-  if (!state.now.dropping && !state.now.over && pigShot(core, active.pig.id)?.arriving !== true) {
+  // `wallAtTurnStart`). One still on its canopy is the drop's to draw — and one
+  // thrown off another as it came down is in a flight again, while the rest of
+  // the drop goes on.
+  const placed = !state.now.dropping || state.now.loco.airborne !== null
+  if (placed && !state.now.over && pigShot(core, active.pig.id)?.arriving !== true) {
     // BETWEEN the last two steps. The rules move in fixed quanta and the
     // screen does not, so what is drawn is the pig partway from where it
     // stood to where it now stands (lib/game/engine.ts, STEP_SECONDS). The

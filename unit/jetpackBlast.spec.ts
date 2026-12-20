@@ -30,6 +30,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { fromExeY, toExeY } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
+import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 import type { Point } from '../src/lib/game/pose'
 import { colliderRadius, projectileCollider } from '../src/lib/game/projectileCollider'
@@ -72,6 +73,7 @@ const rig = (query: TerrainQuery = terrain(() => 0), sight?: SightWorld) => {
       knock: (pig) => knocked.push(pig),
       obstacles: NO_OBSTACLES,
       crates: { touching: () => null, touched: () => {} },
+      canopy: canopyOver(query),
       sight
     },
     emit
