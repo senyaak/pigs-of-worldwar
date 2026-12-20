@@ -69,6 +69,9 @@ export interface AirDrops {
    * already down or one whose canopy is already gone. True when it cut one.
    */
   touched(id: number): boolean
+  /** This crate has been taken out of the air: its descent is over, with no
+   * landing (0x466690; lib/game/scenery.ts, `metInPassing`). */
+  taken(id: number): void
   /**
    * Put every descent on its ground NOW, landing and all.
    *
@@ -131,6 +134,10 @@ export function createAirDrops(world: AirDropWorld, emit: Emit): AirDrops {
       cutChute(one.drop)
       emit({ kind: 'crateCut', id })
       return true
+    },
+    taken(id) {
+      const index = live.findIndex((descent) => descent.id === id)
+      if (index >= 0) live.splice(index, 1)
     },
     land() {
       for (const one of live.splice(0, live.length)) {

@@ -34,7 +34,7 @@ import {
   GET_UP,
   SWIM_SINK,
   SWIM_SPEED,
-  WALL_CLIMB,
+  WALL_SLOT_CAP,
   createLocomotion,
   updateLocomotion
 } from '../src/lib/game/locomotion'
@@ -84,17 +84,9 @@ const wallFace = (): TerrainQuery =>
     (_x, z) => (z >= 1024 ? { type: 0x80, slip: 0 } : {})
   )
 
-/**
- * Where to stand so that ONE step ends INSIDE the face, and inside the part of
- * it the step-up envelope allows.
- *
- * The face rises 2 units per unit of z, so the reachable band is `WALL_CLIMB`
- * over 2 — 32 units deep — and a pig that steps clean over it is refused and
- * never wedges at all. That is not a rate to hard-code a start position
- * against: the pig's grant and `FRAME_SECONDS` both move the stride, and the tell
- * was two wedge specs going quiet the moment the walk sped up.
- */
-const lipOf = (): number => 1024 - WALK_SPEED * FRAME_SECONDS + WALL_CLIMB / 4
+/** Where to stand so that ONE step ends 32 units INSIDE the face, from the
+ * stride itself: the pig's grant and `FRAME_SECONDS` both move it. */
+const lipOf = (): number => 1024 - WALK_SPEED * FRAME_SECONDS + 32
 
 test('walking is kinematic: pinned to the ground, straight, at walking speed', { tag: '@nodata' }, () => {
   const hill = terrain((_x, z) => Math.max(0, z) * 0.5)
@@ -397,16 +389,39 @@ test('an object ahead, or a deck underfoot, keeps a pig out of the wall slot', {
   expect(crossing.clip, 'on a deck over a wall').toBe(ANIM.RUN)
 })
 
-test('held at the base by the wall envelope, the pig scrambles on open ground too', { tag: '@nodata' }, () => {
-  // The envelope is the remake's stand-in (docs/facts/walls-and-slopes.md) for the
-  // pig the exe lets a step in: a cliff too sudden to enter leaves it on the open
-  // tile, and play's own words for the base of a wall are the scrabbling
-  // (walls.md, "Play"). Refused step, forward, by the terrain and nothing else.
-  const cliff = terrain((_x, z) => (z >= 1024 ? 4000 : 0), (_x, z) => (z >= 1024 ? { type: 0x80, slip: 0 } : {}))
-  const s = createLocomotion(cliff, 0, 1024 - 10, NORTH)
-  expect(cliff.walkable(s.x, s.z), 'on open ground').toBe(true)
-  updateLocomotion(s, cliff, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
-  expect(s.clip).toBe(ANIM.SCRAMBLE)
+test("R1 #685: a wall tile's edge refuses no step, however steep the face behind it", { tag: '@nodata' }, () => {
+  // exe: movement/walls.md § A wall is a material, not a wall, 0x46B3E3..0x46B52C
+  // - the walk's probe meets the landscape alone, and the pig is put on the ground
+  // at the spot its whole step reaches, wall tile or not. Its own point was free,
+  // so that step is in no slot (0x46acd3): a run, at the run's stride.
+  const stride = WALK_SPEED * FRAME_SECONDS
+  for (const grade of [0.5, 2, 8]) {
+    for (const lean of [0, 0.7]) {
+      const where = `grade ${grade}, lean ${lean}`
+      const face = terrain(
+        (_x, z) => Math.max(0, Math.min(4000, (z - 1024) * grade)),
+        (_x, z) => (z >= 1024 ? { type: 0x80, slip: 0 } : {})
+      )
+      const s = createLocomotion(face, 0, 1024 - 1, lean)
+      expect(face.walkable(s.x, s.z), 'on open ground').toBe(true)
+      updateLocomotion(s, face, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
+      expect(s.x, `${where}: straight ahead`).toBeCloseTo(Math.sin(lean) * stride, 6)
+      expect(s.z, `${where}: the whole step`).toBeCloseTo(1023 + Math.cos(lean) * stride, 6)
+      expect(face.walkable(s.x, s.z), `${where}: in the wall`).toBe(false)
+      expect(s.y, `${where}: on the ground there`).toBeCloseTo(face.height(s.x, s.z), 6)
+      expect(s.airborne, `${where}: on its feet`).toBeNull()
+      expect(s.clip, `${where}: running`).toBe(ANIM.RUN)
+      // exe: movement/walls.md, 0x46ABFD..0x46ACF3 - the next step starts in the
+      // wall with the ground ahead higher: the slot, 4 a frame along the heading
+      // (0x46acee), the Scramble (0x46c49a..0x46c511) and nothing sideways.
+      const { x, z } = s
+      updateLocomotion(s, face, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
+      expect(s.x - x, `${where}: 4 a frame`).toBeCloseTo(Math.sin(lean) * 4, 6)
+      expect(s.z - z, `${where}: 4 a frame`).toBeCloseTo(Math.cos(lean) * 4, 6)
+      expect(s.clip, `${where}: scrambling`).toBe(ANIM.SCRAMBLE)
+      expect(s.effort, `${where}: the slot's effort`).toBe(Effort.Hard)
+    }
+  }
 })
 
 test('a step in the wall slot is 4 a frame, whatever the class or the wound', { tag: '@nodata' }, () => {
@@ -501,27 +516,20 @@ test('a splashdown swims from its very first frame — water is not bounced on',
   expect(s.y).toBeCloseTo(sea.height(s.x, s.z) + SWIM_SINK)
 })
 
-test('a wall is not a ladder: the step-up envelope is all a pig ever gets', { tag: '@nodata' }, () => {
+test('R1 #685: a wall is climbed 4 a frame for 25 frames, then the pig is thrown out', { tag: '@nodata' }, () => {
   const face = wallFace()
-  const s = createLocomotion(face, 0, 1024 - 256, NORTH)
-  // Walk in: the step is allowed INTO the face as far as the original's
-  // step-up reaches — 128 exe units above the last free footing (0x4bd33c),
-  // probed down in 32s — and refused beyond it. However long the key is
-  // held, the pig scrabbles at the base and gains no more height.
-  let highest = 0
-  run(s, face, { walk: 1 }, fromExeFrames(EJECT_FRAMES) * 0.9, (t) => {
-    if (t.airborne === null) highest = Math.min(highest, t.y)
-    return false
-  })
-  expect(s.z, 'pressed into the face, not through it').toBeGreaterThan(1024)
-  expect(s.z, 'no further than the envelope').toBeLessThan(1024 + WALL_CLIMB / 2 + 40)
-  expect(-highest, 'climbed no higher than the step-up allowance').toBeLessThanOrEqual(WALL_CLIMB + 1)
-  // Pushing at the wall: the pig wears the Scramble (exe: movement/clips.md,
-  // 0x46c49a — the wall bit makes it clip 11).
-  expect(s.clip, 'scrabbles while pressing').toBe(ANIM.SCRAMBLE)
-
-  // …until the wedge counter runs out and the eject fires.
-  run(s, face, { walk: 1 }, 2, (t) => t.airborne !== null)
+  const s = createLocomotion(face, 0, lipOf(), NORTH)
+  updateLocomotion(s, face, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
+  const entered = s.z
+  expect(entered, 'the step in is whole').toBeCloseTo(1024 + 32, 6)
+  // exe: movement/walls.md, 0x46fe99 and 0x46d8a9 - the frame it steps in is the
+  // first of the 26 in the wall; the 25 after it crawl at the slot's 4 (0x46acee),
+  // and the count past 25 throws it out.
+  for (let i = 0; i < 24; i++) updateLocomotion(s, face, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
+  expect(s.airborne, 'still climbing on its 25th frame').toBeNull()
+  expect(s.clip, 'scrabbling').toBe(ANIM.SCRAMBLE)
+  updateLocomotion(s, face, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
+  expect(s.z - entered, 'climbed 4 a frame').toBeCloseTo(4 * 25, 6)
   expect(s.airborne?.ejected, 'thrown out, not just falling').toBe(true)
   expect(s.clip).toBe(ANIM.EJECTED)
   // Downhill is south here, and the launch is the exe's TWO impulses: 0x20
@@ -534,6 +542,14 @@ test('a wall is not a ladder: the step-up envelope is all a pig ever gets', { ta
   // bearing on an impulse and writes no heading, and turning the pig is what
   // walked it back into the wall for another 25 frames (`002/wedge.spec.ts`).
   expect(Math.abs(s.heading - NORTH), 'the eject turned it').toBeLessThan(1e-6)
+  // So holding the key takes no pig over a wall: each time back in is a step and
+  // the same 25 frames' crawl, and each ends downhill.
+  let highest = 0
+  run(s, face, { walk: 1 }, 20, (t) => {
+    if (t.airborne === null) highest = Math.max(highest, t.z)
+    return false
+  })
+  expect(highest, 'no higher than a step and 25 crawls').toBeLessThan(1024 + WALK_SPEED * FRAME_SECONDS + 4 * 25)
 })
 
 test('R1 #537: a MAD pig thrown out of a wall faces the throw', { tag: '@nodata' }, () => {
@@ -622,17 +638,36 @@ test('R1 #537: on flat wall ground the throw is +x or -x by the triangle, and on
   }
 })
 
-test('a wall is scraped along, not oscillated at: the sidestep remembers its side', { tag: '@nodata' }, () => {
-  // The face again, but the pig walks at it OBLIQUELY: forward is refused,
-  // and the original's answer (0x4790d9) is to probe both right angles and
-  // scrape 8 units a frame along whichever is clear — remembering the side,
-  // so the pig does not dither. Here the clear side is the one the heading
-  // already leans to.
-  const face = wallFace()
+test('an object is scraped along, not oscillated at: the sidestep remembers its side', { tag: '@nodata' }, () => {
+  // exe: movement/sidestep.md, 0x4790d9..0x47956c - forward is refused by the
+  // OBJECT, and the answer is to probe both right angles and scrape 8 units a
+  // frame along whichever is clear, remembering the side so the pig does not
+  // dither.
+  const flat = terrain(() => 0)
+  const wide = { ...NO_OBSTACLES, blocks: (_x: number, z: number) => z >= 1024 }
   const lean = 0.3 // radians east of north
-  const s = createLocomotion(face, 0, 1024 - 60, lean)
-  run(s, face, { walk: 1 }, fromExeFrames(EJECT_FRAMES) * 0.8)
-  expect(s.x, 'scraped along the wall to the east').toBeGreaterThan(40)
+  const s = createLocomotion(flat, 0, 1024 - 10, lean)
+  walkOn(s, flat, wide, 12)
+  expect(Math.abs(s.x), 'one side, 8 a frame').toBeCloseTo(8 * 12 * Math.cos(lean), 6)
+})
+
+test('R3 #685: beside an object a wall tile is clear, as any ground is', { tag: '@nodata' }, () => {
+  // exe: movement/sidestep.md, 0x479222..0x479239 and 0x479365..0x47937C - a side
+  // is clear when its sweep hits nothing or the landscape alone, and no tile flag
+  // is read. A box ahead, and a steep wall face on each side of the pig.
+  const gully = terrain(
+    (x) => Math.max(0, Math.abs(x - 256) - 256) * 4,
+    (x) => (x < 0 || x >= 512 ? { type: 0x80, slip: 0 } : {})
+  )
+  const box = { ...NO_OBSTACLES, blocks: (_x: number, z: number) => z >= 1024 }
+  for (const x of [20, 492]) {
+    const s = createLocomotion(gully, x, 1024 - 10, NORTH)
+    s.sidestep = x < 256 ? -1 : 1
+    updateLocomotion(s, gully, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS, box)
+    expect(Math.abs(s.x - x), `from ${x}: 8 a frame toward the wall`).toBeCloseTo(8, 6)
+    expect(Math.sign(s.x - x), `from ${x}: the remembered side`).toBe(x < 256 ? -1 : 1)
+    expect(s.z, `from ${x}: no step forward`).toBe(1024 - 10)
+  }
 })
 
 test('out of the wall, the counter forgets', { tag: '@nodata' }, () => {

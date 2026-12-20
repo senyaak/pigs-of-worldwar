@@ -21,6 +21,8 @@ import type { Aftermath } from './aftermath'
 import type { AirDrops } from './airDrop'
 import type { Anim } from './anim'
 import { aftermathBeat, payScriptStep } from './battle/aftermathBeat'
+import { tickBeat } from './battle/clockTick'
+import type { ClockTickView } from './battle/clockTick'
 import { createCore } from './battle/core'
 import { answerAction, drawAgain } from './battle/actionKey'
 import type { ActionPress } from './battle/actionKey'
@@ -31,7 +33,7 @@ import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton, refuseCharge } from './battle/firing'
 import { pressTicks } from './pressView'
-import { airDrop, fling, motionOf, spin, still, wallAtTurnStart } from './battle/flight'
+import { airDrop, answerContact, fling, motionOf, spin, still, wallAtTurnStart } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
@@ -61,8 +63,6 @@ import type { Drowning } from './drowning'
 import type { EffectField } from './effectField'
 import type { EndOfGame } from './endOfGame'
 import type { BattleBus, Emit, PigId } from './events'
-import { chargeLanding } from './falling'
-import { crushWedged } from './crush'
 import type { Game, Pig } from './game'
 import type { ScoreboardTally } from './scoreboard'
 import type { Heals } from './healing'
@@ -82,7 +82,6 @@ import type { TargetPose } from './homingAim'
 import type { Lobs } from './lobs'
 import { createLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
-import { tripOnContact } from './mineContact'
 import type { Mines } from './mines'
 import type { Point } from './pose'
 import type { Visited } from './passCamera'
@@ -270,6 +269,9 @@ export interface BattleView {
   /** Seconds the acting pig has stood still: the name plates come back with
    * it. */
   still: number
+  /** The turn clock's tick, or null while none sounds
+   * (lib/game/battle/clockTick.ts). */
+  clockTick: ClockTickView | null
   /** Whether the player is driving — what the camera stops holding for. */
   driving: boolean
   /** Whether the PRESS VIEW is up — camera mode 0x10 on the acting pig
@@ -607,17 +609,9 @@ export function createBattle(parts: BattleParts): Battle {
     // (lib/game/blastCamera.ts).
     core.blastCamera.update(delta, { ...intent, stick: core.stick.now })
 
-    // The ACTING pig's last ground contact: a mine under it first
-    // (lib/game/mineContact.ts), then charged if it qualifies — a
-    // flying arrival over the gate costs its flat four (lib/game/falling.ts).
-    // Here, before the branches, so it runs whichever beat stepped the
-    // flight: the contact sits on `loco` from last frame's fly and is
-    // cleared by the charge (or by the next locomotion frame).
-    tripOnContact(game.currentPig, state.loco, parts.mines, emit)
-    chargeLanding(game.currentPig, state.loco, parts.training, emit)
-    // …and its wedge clock, past 250 frames: crushed, which ends its turn the
-    // way any death of the acting pig does (lib/game/crush.ts).
-    crushWedged(game.currentPig, state.loco, emit)
+    // The ACTING pig's last ground contact (lib/game/battle/flight.ts). Here,
+    // before the branches, so it runs whichever beat stepped the flight.
+    answerContact(core)
     // A JETPACK pilot under its canopy takes the walk keys and the stick in
     // every beat: the exe steers it from the input call of modes 11 and 13
     // whatever their wait is doing (0x494945, lib/game/battle/steer.ts).
@@ -688,6 +682,9 @@ export function createBattle(parts: BattleParts): Battle {
 
   const update = (delta: number): void => {
     frame(delta)
+    // The clock's tick, in every beat: the exe's own block runs on each step
+    // of the mode machine, after the clock's (lib/game/battle/clockTick.ts).
+    tickBeat(core, delta)
     onChanged()
   }
 

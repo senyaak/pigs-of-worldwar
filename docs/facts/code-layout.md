@@ -20,7 +20,7 @@ every breach the repo has had compiled cleanly.
   fuse; `sights.ts` the aim, the tremor and the zoom; `bullets.ts`, `lobs.ts`,
   `strikes.ts` the weapons and every verdict about what they hit; `scenery.ts`
   the crates, the map script and the collision world; `airDrop.ts`/`dropIn.ts`
-  the descents; `effectField.ts`, `damage.ts`, `anim.ts` the lists the battle
+  the descents, `canopyContact.ts` what a canopy touches on the way; `effectField.ts`, `damage.ts`, `anim.ts` the lists the battle
   WAITS on. No three, no Electron, no DOM: it can be stepped headless.
 - `src/renderer/src/three/` — **graphics, and only that**. It builds art around
   an engine and reads `battle.view()` once the frame has run. It ticks nothing

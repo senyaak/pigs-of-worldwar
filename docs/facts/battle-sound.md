@@ -6,8 +6,9 @@ What the battle plays that no event on the field causes, and the arithmetic
 ## Where a sound is
 
 `src/renderer/src/audio/placing.ts`, `[exe]` `anim/audio-events.md` § Where
-the sound is and the pan setter in `anim/moment-sounds.md`. Today only the
-ambience goes through it; the rest of the battle's sounds are #711's.
+the sound is and the pan setter in `anim/moment-sounds.md`. Today the ambience
+goes through all of it, and the turn clock's tick through the duck, the pan and
+the loudness; the rest of the battle's sounds are #711's.
 
 - **The speech duck**: while a pig's or the sergeant's line is up, a volume is
   cut to three quarters, rounded down, at least 1, before the falloff
@@ -23,8 +24,52 @@ ambience goes through it; the rest of the battle's sounds are #711's.
   the two channels' gains of a stereo merger (`panGains`, `audio/bank.ts`
   `placed`).
 - The MONO sound mode, which centres every pan (0x43CA96, `anim/sound-mode.md`),
-  is not held by the remake yet (#805), nor is the mixer's loudness curve
-  (#711): a volume reaches the effects bus as a linear `volume / 100`.
+  is not held by the remake yet (#983).
+- **The loudness** of a volume is silence under 10 and
+  `(volume − 100) × 35` hundredths of a decibel from there (0x43DFBE..0x43DFDA,
+  `loudness`): −31.5 dB at 10, −14 dB at 60. Only the turn clock's tick and its
+  bounce are played by it; every other effect's volume still reaches the effects
+  bus as a linear `volume / 100` (#711). The exe takes the MASTER and SFX levels
+  into the volume before the curve, so a lower level there also moves the point
+  where a sound falls silent; the remake's levels are gains after it (#711).
+
+## The turn clock's tick
+
+`src/lib/game/battle/clockTick.ts` says which tick sounds and at what level,
+`src/renderer/src/audio/clockTick.ts` plays it; `[exe]` `anim/clock-tick.md`, the
+block 0x4907E6..0x490960, run once a battle step.
+
+- **S_CLOCK loops from 15 s left**, to the right of centre (pan 50) and not
+  placed in the world (0x4908F2..0x490924). With `L` hundredths left its volume
+  is `(1500 − L) / 5`, at most 100 (0x49082D..0x490875), so it is first heard at
+  14.5 s and is full at 10 s; its pitch is `100 + (500 − L) / 10` over the last
+  5 s (0x49087E..0x4908A9), up to 149. Both are rounded down.
+- **The run-out** stops it and plays P_BOUNCE once, at 100, pan 50, pitch 130
+  (0x48FFF9..0x490050).
+- **What stops it for good**: the clock's hold going up (0x490807) — the press
+  of FIRE for a skill that keeps the hold to the end of the turn, a blow on the
+  acting pig — the handover (0x48F53F) and the battle's end (0x47E466).
+- **What it starts over from**, from the top of the file at the level of the
+  time left (0x4908E8..0x490929): the hold let go again by a mine, 52 HEALING
+  HANDS, 54 PICK POCKET or 50 JETPACK; a charge's last four seconds; and the
+  pause in a PLAYER's own turn (0x4907F5). The pause in a COMPUTER's turn only
+  silences it, and CONTINUE carries the same tick on (0x4903C1, 0x490402,
+  0x43A701); the exe lets it run on unheard meanwhile and the remake freezes it
+  with the rest of the mixer, so it comes back at another point of its 1.06 s.
+- **53 MEDIC and 55 HIDE** stop it for one step and it sounds on, at a level
+  that follows the clock, to the next turn: the menu's SELECT fires them, and
+  the press that raises the hold is never passed (0x4942A2..0x4942C9,
+  `turns/clock-hold.md` § 53 MEDIC and 55 HIDE). The computer's own 55 stops and
+  restarts it on one step (0x4906A7). `[gap]` The exe's clock runs on through
+  both, and the remake's stands still, so here the level stands too (#959).
+- Going into or out of a building or a vehicle (60, 61) does not touch it.
+- It plays on every side's turn, and is ducked like any other sound while a line
+  is up (0x43C48E..0x43C4B7).
+- **A laid charge's fuse is silent**: 37 TNT and 38 SUPER TNT play nothing while
+  they burn (0x4369E3, 0x436A62, `weapons/laid-charge-rest.md`). The tick over a
+  charge's last four seconds is the turn clock's.
+
+`unit/clockTick.spec.ts`, `e2e/002/turn-clock-tick.spec.ts`.
 
 ## The ambience
 
