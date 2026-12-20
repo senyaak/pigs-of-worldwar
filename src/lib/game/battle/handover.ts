@@ -18,6 +18,7 @@ import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
 import { letIn } from './arrival'
 import type { BattleCore } from './core'
+import { answerContact, anyoneAloft, flyOn } from './flight'
 import { watchable } from './ending'
 import { hintField } from './hintField'
 import { enterMissedTurn } from './missedTurn'
@@ -373,13 +374,17 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   emit({ kind: 'cameraReset' })
 }
 
-/** One frame of whatever is coming down; whether anyone still is. The ONE
+/** One frame of whatever is coming down; whether the drop still holds. The ONE
  * thing it answers is the jump key, which cuts the canopies away — so
  * `jumpRequested` is spent here rather than saved up for the first frame of
  * the turn. */
 const descend = (core: BattleCore, delta: number): boolean => {
   const { dropIn, attack, state } = core
-  if (!dropIn.update(delta, state.jumpRequested)) return false
+  const down = dropIn.update(delta, state.jumpRequested)
+  if (!down && !anyoneAloft(core)) return false
+  // The acting pig's own flight, if that is who was thrown; everybody else's
+  // is stepped in every frame (lib/game/tumble.ts).
+  flyOn(core, delta)
   state.jumpRequested = false
   attack.swallow()
   return true
@@ -391,6 +396,7 @@ export const openingDrop = (core: BattleCore, delta: number): boolean => {
   // Once it has landed it is over: a pig that comes in later is the
   // arrival's (`arrivalBeat`).
   if (!state.wasDropping) return false
+  answerContact(core)
   // The level's opening drop stops everything else: no turn clock, no
   // walking, because the original's parachute branch does nothing else
   // either.

@@ -145,25 +145,34 @@ export function cutChute(drop: DropState): void {
 }
 
 /**
- * One frame of descent. The integrator is the one `locomotion.fly` uses —
+ * One frame of falling. The integrator is the one `locomotion.fly` uses —
  * the force toward the terminal velocity, plus the engine's own `v -= v/128`
  * drag — with the parachute's constants while the canopy is up and the
  * fall's own once it is cut. Swapping the constants IS what the exe does:
  * the two are force generators on the same body, and starting or cutting a
- * chute adds one and removes the other. `floorY` is where it comes down.
+ * chute adds one and removes the other.
  */
-export function updateDrop(drop: DropState, floorY: number, delta: number): void {
-  if (drop.landed) return
+export function fallDrop(drop: DropState, delta: number): void {
   const terminal = drop.chute ? CHUTE_TERMINAL : TERMINAL_FALL
   const tau = drop.chute ? CHUTE_TAU : FALL_TAU
   drop.vy += ((terminal - drop.vy) / tau - drop.vy / DRAG_TAU) * delta
   drop.y += drop.vy * delta
-  if (drop.y < floorY) return
-  // Meeting the floor is the whole of the landing — there is no bounce to
-  // ride out, because the exe's own handler turns parachuting off and puts
-  // the pig down where it met it. Which floor that is, for a pig, is
-  // lib/game/canopyLanding.ts's: the ground, or an object's top.
-  drop.y = floorY
+}
+
+/** Down, with the feet at `y`. Meeting the floor is the whole of the landing —
+ * there is no bounce to ride out, because the exe's own handler turns
+ * parachuting off and puts the pig down where it met it. */
+export function landDrop(drop: DropState, y: number): void {
+  drop.y = y
   drop.vy = 0
   drop.landed = true
+}
+
+/** One frame of a descent onto a floor at `floorY` — a crate's
+ * (lib/game/airDrop.ts). A pig's has more than a floor to meet
+ * (lib/game/canopyLanding.ts). */
+export function updateDrop(drop: DropState, floorY: number, delta: number): void {
+  if (drop.landed) return
+  fallDrop(drop, delta)
+  if (drop.y >= floorY) landDrop(drop, floorY)
 }

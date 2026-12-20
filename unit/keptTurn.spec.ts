@@ -32,6 +32,7 @@ import { wadeBeat, walkingAway } from '../src/lib/game/battle/wade'
 import { NO_BODY } from '../src/lib/game/body'
 import { ClockHold } from '../src/lib/game/clockHold'
 import type { Bullets } from '../src/lib/game/bullets'
+import type { CanopyBody } from '../src/lib/game/canopyContact'
 import { createDrowning } from '../src/lib/game/drowning'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
@@ -53,6 +54,7 @@ import { endsTurn } from '../src/lib/game/spend'
 import type { Strikes } from '../src/lib/game/strikes'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { TILE_WATER } from '../src/lib/formats/pmg'
+import { bodiesOf, canopyOver, standing } from './canopyFixture'
 import { terrain } from './fixture'
 import { quietGate } from './quietGate'
 
@@ -78,6 +80,9 @@ const brink = (): TerrainQuery =>
     (_x, z) => (z >= 512 ? WATER : {})
   )
 
+/** What stands under the pilot's canopy this frame. */
+type Under = (pilot: Pig, other: Pig) => readonly CanopyBody[]
+
 interface Scene {
   core: BattleCore
   pig: Pig
@@ -94,7 +99,7 @@ interface Scene {
 
 /** A commando holding 50 with `jetpacks` of them at the origin, heading +z,
  * its turn begun and its clock running. */
-const scene = (query: TerrainQuery, jetpacks: number): Scene => {
+const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['pilot'] },
@@ -117,6 +122,8 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
   bus.on((event) => heard.push(event))
   const state = createState(game, query, () => false)
   state.holding = SKILL.JETPACK
+  // The opening drop is long over.
+  state.wasDropping = false
   // Taking 50 in hand stamped the thrown row (lib/game/handRow.ts).
   state.handRow = HandRow.Thrown
   const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} }, players: 1 }, bus.emit)
@@ -133,7 +140,13 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
         if (core !== null) fling(core, one, { vx: 0, vy: 0, vz: 0 }, false, false, one.position)
       },
       obstacles: NO_OBSTACLES,
-      crates: { touching: () => null, touched: () => {} }
+      crates: { touching: () => null, touched: () => {} },
+      canopy: canopyOver(query, {
+        bodies: () => under(pigs[0], pigs[1]),
+        throwOff: (one, velocity) => {
+          if (core !== null) fling(core, one, velocity, true, false, one.position)
+        }
+      })
     },
     bus.emit
   )
@@ -182,7 +195,7 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
     homingAim: { open: () => false, putAway: () => {} },
     blastCamera: { open: () => false },
     swings: { running: () => false, swinging: () => false, update: () => {} },
-    tumbles: { barge: () => {}, live: () => 0, has: () => false },
+    tumbles: { barge: () => {}, live: () => 0, has: () => false, aloft: () => false },
     walkHome: { walking: () => false, outside: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
     madRun: { holding: () => false, watching: () => null, running: () => false },
     madness: { settle: () => {} },
@@ -534,4 +547,97 @@ test('#519 R1 standing in the water, FIRE does nothing and the skill menu stays 
   one.press()
   one.until(() => phase(one) === PilotPhase.Riding)
   expect(amountOf(one.pig.carrying, SKILL.JETPACK)).toBe(0)
+})
+
+// —— senyaak/pigs-of-worldwar#659: the canopy ends on another body ——
+//
+// `parachute/object-landing.md`; what each touch is, case by case, is
+// unit/canopyTouch.spec.ts. Here: the pack, and the turn after it.
+
+/** The other pig, standing wherever the canopy comes down. */
+const under: Under = (pilot, other) => {
+  other.position = { ...pilot.position, y: 0 }
+  return bodiesOf({ pigs: [pilot, other] })(pilot, pilot.position.x, pilot.position.z)
+}
+
+/** A hull as wide as the map, in the air. */
+const tossed: Under = (pilot) => {
+  const hull = standing(1, { x: 0, z: 0 }, { across: 30000, tall: 400 })
+  return bodiesOf({ objects: [hull], tossed: [hull.id] })(pilot, 0, 0)
+}
+
+/** The pilot lets go high up, and comes down until the canopy has ended. */
+const downOn = (one: Scene): void => {
+  letGo(one)
+  one.until(() => phase(one) === null)
+}
+
+test('#659 R3 WHEN a pilot comes down on a pig THEN it is thrown off, the point is the pilot\'s, and the turn goes on', { tag: '@nodata' }, () => {
+  const one = scene(dry(), 2, under)
+  const { pig, core } = one
+  const other = core.everyone()[1]
+  const health = other.health
+  downOn(one)
+  expect(one.heard).toContainEqual(expect.objectContaining({ kind: 'dropLanded', pig: pig.id, wet: false }))
+  expect(one.heard).toContainEqual({ kind: 'pilotFallen', pig: pig.id })
+  expect(landed(one)).toEqual([])
+  // exe: parachute/object-landing.md § Landed on a pig — 0x477695, then
+  // 0x470C70: in the air again, up and across.
+  expect(core.state.loco.airborne).not.toBeNull()
+  expect(core.state.loco.airborne?.vy).toBeLessThan(0)
+  // exe: § The pig under, 0x467C08 and 0x467C17..0x467C38 — one point, dealt
+  // by the acting pig, the pilot; the turn is ended only for the pig under
+  // (0x467C56).
+  expect(other.health).toBe(health - 1)
+  expect(core.scoreboard.dealt(pig.id)).toBe(1)
+  expect(core.state.spent).toBe(false)
+  // exe: 0x477652 — the pack back on.
+  expect(one.jetpack.worn(pig)).toBe(true)
+  // …and once it is at rest the pilot is the player's, in the same turn, by
+  // mode 13's wait like any landing on dry ground (weapons/jetpack-let-go.md).
+  expect(core.state.wade).not.toBeNull()
+  one.until(() => core.state.wade === null)
+  expect(core.state.loco.airborne).toBeNull()
+  expect(core.state.spent).toBe(false)
+  expect(core.state.walkAway).toBeNull()
+  expect(core.game.currentPig).toBe(pig)
+})
+
+test('#659 R3 the pack goes back on after a pig with no round of it left, and after a lost canopy only with one', { tag: '@nodata' }, () => {
+  const onPig = (jetpacks: number): Scene => {
+    const one = scene(dry(), jetpacks, under)
+    downOn(one)
+    return one
+  }
+  const lost = (jetpacks: number): Scene => {
+    const one = scene(dry(), jetpacks, tossed)
+    downOn(one)
+    return one
+  }
+  // exe: parachute/object-landing.md § Landed on a pig, 0x477652 — no rounds
+  // test.
+  const spent = onPig(1)
+  expect(amountOf(spent.pig.carrying, SKILL.JETPACK)).toBe(0)
+  expect(spent.jetpack.worn(spent.pig)).toBe(true)
+  // exe: § Not landed, 0x471BA4..0x471BBE — drawn, and rounds left.
+  const left = lost(2)
+  expect(left.jetpack.worn(left.pig)).toBe(true)
+  const none = lost(1)
+  expect(none.jetpack.worn(none.pig)).toBe(false)
+})
+
+test('#659 R2 WHEN a pilot loses its canopy THEN it falls as a thrown pig and the turn goes on', { tag: '@nodata' }, () => {
+  const one = scene(dry(), 2, tossed)
+  const { pig, core } = one
+  downOn(one)
+  expect(one.heard.some((event) => event.kind === 'dropLanded')).toBe(false)
+  expect(one.heard).toContainEqual({ kind: 'pilotFallen', pig: pig.id })
+  // exe: § Not landed, 0x470C70 — FLYING, on down at the speed it had
+  // (weapons/jetpack-airborne-pig.md § 3).
+  expect(core.state.loco.airborne).toMatchObject({ vx: 0, vz: 0, hurled: true, ejected: true })
+  expect(core.state.loco.airborne?.vy).toBeGreaterThan(0)
+  one.until(() => core.state.wade === null && phase(one) === null)
+  expect(core.state.loco.airborne).toBeNull()
+  expect(core.state.spent).toBe(false)
+  expect(core.game.currentPig).toBe(pig)
 })

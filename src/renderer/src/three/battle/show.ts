@@ -56,8 +56,11 @@ export const show = (core: SceneCore, delta: number): void => {
   if (!active) return
   // The acting pig stands where the locomotion state says, through the START OF
   // TURN card too: a wall may throw it from under that (lib/game/battle/flight.ts,
-  // `wallAtTurnStart`). One still on its canopy is the drop's to draw.
-  if (!state.now.dropping && !state.now.over && pigShot(core, active.pig.id)?.arriving !== true) {
+  // `wallAtTurnStart`). One still on its canopy is the drop's to draw — and one
+  // thrown off another as it came down is in a flight again, while the rest of
+  // the drop goes on.
+  const placed = !state.now.dropping || state.now.loco.airborne !== null
+  if (placed && !state.now.over && pigShot(core, active.pig.id)?.arriving !== true) {
     // BETWEEN the last two steps. The rules move in fixed quanta and the
     // screen does not, so what is drawn is the pig partway from where it
     // stood to where it now stands (lib/game/engine.ts, STEP_SECONDS). The

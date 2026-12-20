@@ -94,6 +94,11 @@ export const PIG_RADIUS = 0xaa * MODEL_SCALE
 export const PIG_HOLD = 393 / 2
 export const PIG_HEIGHT = 5 * BOX_UNIT
 
+/** Half the EXE's own pig across, along x and along z: its box is 160 by 320 by
+ * 160, resized at 0x466F19 and never turned (`movement/collision-box.md` § A
+ * pig's box). The walking world here still has `PIG_RADIUS` (#575). */
+export const PIG_BOX_HALF = 80
+
 /**
  * The crate models: CRATE1, CRATE2, CRATE4.
  *

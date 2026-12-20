@@ -22,7 +22,7 @@ import { BODY_OVER_FEET, exeBodyY } from './aiGround'
 import { FlightMode, aimFlight, word } from './aimFlight'
 import type { ExePoint, FlightRow, FlyingShot, GunAim, LineWorld } from './aimFlight'
 import { sampleHeight } from './mapCells'
-import { holds } from './obstacles'
+import { PIG_BOX_HALF, holds } from './obstacles'
 import type { Obstacle } from './obstacles'
 import { turnedBox } from './orientedBox'
 import type { Oriented, Vec } from './orientedBox'
@@ -114,7 +114,7 @@ export type LineAsk = Pick<AiWorld, 'cells' | 'solids' | 'field'>
  * writes the half-extents; `movement/collision-box.md` § A pig's box, § A
  * pig's box is not turned). The half-height is the 160 its body stands over
  * its feet. */
-const PIG_HALF_ACROSS = 80
+const PIG_HALF_ACROSS = PIG_BOX_HALF
 const PIG_HALF_UP = BODY_OVER_FEET
 
 /** No lean: a box of the collision world that is not a vehicle's body stands

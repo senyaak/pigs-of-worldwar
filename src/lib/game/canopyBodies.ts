@@ -1,0 +1,80 @@
+// The bodies a canopy can come down on, as they now stand: the map's boxes, the
+// other pigs, the crates and the promotion points — and which of them MOVE.
+//
+// `[exe]` `parachute/object-landing.md` § The gate, 0x479AD4..0x479B01: a body
+// moves when it is of the moving class and on the awake list. Of the pigs that
+// is one in the air — jumping, thrown, under a canopy of its own; one that
+// stands, walks or gets up is asleep. Of the rest it is a hull that has been
+// tossed, and a crate still coming down.
+//
+// Out of the list, as out of the physics (0x406A3C..0x406A42): a pig inside a
+// building or a vehicle, one under HIDE, one on a jetpack, one waiting off the
+// field, and a corpse whose dying plays. One still LYING is in it.
+//
+// Not here: a projectile and a decoy, which the exe's canopy meets too.
+
+import { CanopyBodyKind } from './canopyContact'
+import type { CanopyBody } from './canopyContact'
+import type { Pig } from './game'
+import { MAX_SLOTS } from './inventory'
+import { PIG_BOX_HALF } from './obstacles'
+import type { Obstacle, ObstacleField } from './obstacles'
+import type { Pickup } from './pickups'
+import { pickupModelOf } from './shadow'
+import type { MapObject } from '../formats/pog'
+
+export interface CanopyBodiesWorld {
+  /** The map's records as fielded, for what each box is. */
+  objects: readonly MapObject[]
+  obstacles: Pick<ObstacleField, 'around'>
+  /** Whether this record is a hull in the air (lib/game/battle/toss.ts). */
+  tossed(id: Obstacle['id']): boolean
+  pigs(): readonly Pig[]
+  /** Whether this pig's body is out of the physics. */
+  out(pig: Pig): boolean
+  /** Whether this pig is off the ground. */
+  inTheAir(pig: Pig): boolean
+  /** The crates and points on the map (lib/game/scenery.ts, `remaining`). */
+  pickups(): readonly Pickup[]
+  /** How far off its resting place one still coming down is, Y-down; null for
+   * one at rest (lib/game/airDrop.ts). */
+  descending(id: Pickup['id']): number | null
+}
+
+/** Whether a pig with its canopy up lands on this pickup: a weapon crate, met
+ * with a full kit (0x4775EF..0x477606), and nothing else (`Pickup` holds no
+ * drum). */
+const heldUp = (pig: Pig, pickup: Pickup): boolean =>
+  pickup.kind === 'crate' && pickup.skill !== null && pig.carrying.length >= MAX_SLOTS
+
+export function createCanopyBodies(world: CanopyBodiesWorld): (pig: Pig, x: number, z: number) => CanopyBody[] {
+  /** The records of the pickup class that stand as solid boxes: the drums, and
+   * the crates that hold nothing. */
+  const pickupBoxes = new Set(world.objects.filter(({ name }) => pickupModelOf(name) !== null).map(({ id }) => id))
+
+  return (pig, x, z) => [
+    ...world.obstacles.around(x, z, PIG_BOX_HALF).map(
+      (box): CanopyBody => ({
+        kind: CanopyBodyKind.Object,
+        box,
+        moving: world.tossed(box.id),
+        pickup: pickupBoxes.has(box.id)
+      })
+    ),
+    ...world
+      .pigs()
+      .filter((other) => other !== pig && !world.out(other))
+      .map((other): CanopyBody => ({ kind: CanopyBodyKind.Pig, pig: other, moving: world.inTheAir(other) })),
+    ...world.pickups().map((pickup): CanopyBody => {
+      const lift = world.descending(pickup.id)
+      const { body } = pickup
+      return {
+        kind: CanopyBodyKind.Pickup,
+        id: pickup.id,
+        box: lift === null ? body : { ...body, top: body.top + lift, bottom: body.bottom + lift },
+        moving: lift !== null,
+        held: heldUp(pig, pickup)
+      }
+    })
+  ]
+}

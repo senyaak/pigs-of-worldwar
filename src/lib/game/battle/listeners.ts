@@ -127,6 +127,12 @@ export const listen = (core: BattleCore): void => {
       pilotLanded: ({ pig, wet }) => {
         pilotDown(core, pig, wet)
       },
+      // …and one thrown off a pig, or fallen past a side, keeps it too: neither
+      // 0x4717D0 nor 0x471A10 calls a turn routine, and the pig under it is
+      // another's (`parachute/object-landing.md` § The pig under).
+      pilotFallen: ({ pig }) => {
+        beginWade(core, pig)
+      },
       // **CHOOSING 50 OUT OF THE MENU DRAWS IT**, the same skill in hand or
       // not: SELECT takes it in hand (0x49339E → 0x493BB0(1)), whose
       // `Pig::ReadyWeapon(1)` puts the pack back on the back (event 45,

@@ -6,7 +6,7 @@ import { layerSights, weaponLayer } from '../controls'
 import type { BattleCore } from './core'
 import { CLOCK_SLACK } from './machineFacts'
 import { pigMayAct } from './mayAct'
-import { committed } from './waits'
+import { committed, dropHolds } from './waits'
 
 export const viewOf = (core: BattleCore): BattleView => {
   const { game, indoors, dropIn, intent, sights, attack, homingAim, state } = core
@@ -63,7 +63,7 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // …and under that, the opening DROP, which answers one key and no other
     // (lib/game/controls.ts). It is above `starting` because the beat's own
     // clock does not run while the squad is in the air.
-    dropping: dropIn.running(),
+    dropping: dropHolds(core),
     // …and a side MISSING its turn, whose card is not GET READY: the game's
     // own beat is set by the handover all the same, and no turn starts.
     missing: state.missed !== null,

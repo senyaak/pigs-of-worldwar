@@ -2,6 +2,7 @@
 // and whether the WORLD is still doing something.
 
 import type { BattleCore } from './core'
+import { anyoneAloft } from './flight'
 import { hullsAloft } from './toss'
 
 /**
@@ -164,3 +165,12 @@ export const settling = ({
   state.climbing !== null ||
   numbers.live() > 0 ||
   airDrops.falling() > 0
+
+/**
+ * Whether the drop, the opening's or an arrival's, is still holding the turn
+ * off: a pig under its canopy, or one that came off it into the air, thrown off
+ * a pig it landed on or fallen past a side it hit (lib/game/canopyLanding.ts).
+ * The waits of modes 1 and 4 are for a still world (0x490C50, 0x491198).
+ */
+export const dropHolds = (core: BattleCore): boolean =>
+  core.dropIn.running() || ((core.state.wasDropping || core.state.arriving) && anyoneAloft(core))

@@ -46,6 +46,7 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { WALK_AWAY_QUIET } from '../src/lib/game/walkAway'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainQuery } from '../src/lib/game/terrain'
+import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 
 /** Steps of the engine in one of the exe's frames: 2.4, a frame of 1/25 s cut into
@@ -378,7 +379,8 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
         if (core !== null) fling(core, one, { vx: 0, vy: 0, vz: 0 }, false, false, one.position)
       },
       obstacles: NO_OBSTACLES,
-      crates: { touching: () => null, touched: () => {} }
+      crates: { touching: () => null, touched: () => {} },
+      canopy: canopyOver(query)
     },
     bus.emit
   )

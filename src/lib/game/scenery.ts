@@ -24,7 +24,7 @@ import { SARGE_TAKE_BACK, medalTaken, medalsTakenBack } from './medalTally'
 import { MEDAL_OPCODES } from './sergeant'
 import { downOn, tileOf } from './moveObjective'
 import { ObstacleField, boxOf } from './obstacles'
-import { amountOf, clearSlots, give } from './inventory'
+import { MAX_SLOTS, amountOf, clearSlots, give } from './inventory'
 import type { GiveResult } from './inventory'
 import { heal } from './health'
 import { originY } from './body'
@@ -93,6 +93,15 @@ export interface Scenery {
    * reads this; the ordinary frame collects and ignores it.
    */
   collect(pig: Pig): number | null
+  /**
+   * A pig under a canopy has met this pickup in passing, so its contact slot
+   * runs (`objects/vehicle-touch.md`). `descending`, the crate is under a canopy
+   * of its own: the hand-over at once, with no look at the kit, and the crate
+   * gone (0x466690). On the ground a full kit takes no weapon crate, not even of
+   * a skill it holds, and a full kit of the COMPUTER's no promotion point
+   * (0x466851..0x466878): nothing happens. Whether it was handed over.
+   */
+  metInPassing(pig: Pig, id: Pickup['id'], how: { descending: boolean; computer: boolean }): boolean
   /** What is still on the ground AND placed — the pickups an AI weighs
    * walking to; a script-held record is not on the map yet, nor a made one
    * the crate turn has still to switch on (lib/game/crateTurn.ts). */
@@ -380,6 +389,93 @@ export function createScenery(
     emit({ kind: 'crateHeldClock', id })
   }
 
+  /**
+   * The pickup at `index` handed to this pig, and off the map; false for one a
+   * full pig leaves where it is — unless it is `gone` whatever the pig makes of
+   * it, as one touched under its own canopy is.
+   */
+  const handOver = (pig: Pig, index: number, gone: boolean): boolean => {
+    const pickup = pickups[index]
+    // **A PROMOTION POINT IS NOT A CRATE.** It never reaches the pig's
+    // inventory, it cannot be refused, and what it is worth is not in the
+    // record — the ten live ones all read the same (lib/game/obstacles.ts):
+    // one on the pig's medal tally (0x4659D2, lib/game/medalTally.ts). It
+    // leaves the map the way a crate does, command and all.
+    if (pickup.kind === 'point') {
+      medalTaken(pig)
+      takeOff(index, pickup)
+      advance(pickup.id, places.get(pickup.id)?.y ?? 0)
+      const id = madeBy.get(pickup.id) ?? pickup.id
+      emit({ kind: 'promotionPoint', pig: pig.id, id, total: pig.medals })
+      return true
+    }
+    const worth = worthOf(pickup, training)
+    let result: GiveResult = 'taken'
+    let given = worth
+    // **COLLECTING A CRATE TAKES NOTHING AWAY**, and the invention that said
+    // otherwise is gone — both halves of it, on play's word: "ящик с оружием
+    // при подборе всё ещё забирает то, что несёшь — а вот это давай сразу
+    // почистим."
+    //
+    // It began as this repo reading play BACKWARDS. "Тнт не забирается когда
+    // аптечку в доме подбираешь… должен" was taken for a request that it BE
+    // taken; it was a report that it survives a medkit, and that it should.
+    // What the misreading cost was the training ground: play blew a WALL
+    // instead of the door — which places nothing, correctly, the door being
+    // the one piece of the house with a command (record 45, `STW04_D2`,
+    // opcode 22, waiting on 89 and signalling the 7 the bazooka crate and
+    // the house's own medkit wait on) and the one with a health of its own,
+    // **50 against every wall's 60, exactly TNT's damage at the core** —
+    // then took a medkit, and the charge that every training skill makes
+    // UNLIMITED went with it. There is no second TNT crate; record 52 is the
+    // only one, and it waits on label 6.
+    //
+    // The exe never clears on a collection at all. `Pig::ClearInventory`
+    // (0x468f50, unconditional — no training-ground guard in it) is called
+    // from the PLACEMENT arm alone (0x4aa6cb), which `advance` above does,
+    // and only on the PICKUP branch: the other one jumps clean over it at
+    // 0x4aa659. So "one weapon at a time" is not lost with this — the
+    // tutorial's swaps ride the placements, which is where the exe puts
+    // them.
+    if (pickup.skill === null) {
+      // No ceiling: the original's heal adds and stops (lib/game/health.ts).
+      heal(pig, worth)
+      given = pig.health
+      // …and it is not silent. `Pig::Heal` converts the pig's own position
+      // and hands it to 0x487B90 — the SAME floating-number spawner
+      // `Pig::TakeDamage` uses (0x468081, against 0x467b73) — then plays
+      // sound 0x53 at 100/100 (0x468089). The only difference is the
+      // spawner's fifth argument: a hit passes 0 and takes the team's
+      // colour out of the records at 0x4CF1E0, a heal passes 1 and gets the
+      // fixed 0x6405 (0x487c19). Nothing here carries a colour, because the
+      // number is drawn in the game's own letters (ui/hud.ts).
+      emit({
+        kind: 'healed',
+        at: { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z },
+        amount: worth,
+        pig: pig.id
+      })
+    } else {
+      result = give(pig.carrying, pickup.skill, worth)
+      // A pig with fifteen skills already leaves the crate where it is.
+      if (result === 'full') {
+        if (!refused.has(pickup.id)) {
+          refused.add(pickup.id)
+          emit({ kind: 'refused', skill: pickup.skill, amount: pickup.amount, pig: pig.id })
+        }
+        // …and one out of the air goes all the same (0x466690).
+        if (!gone) return false
+      }
+      given = amountOf(pig.carrying, pickup.skill)
+    }
+    takeOff(index, pickup)
+    // A collected crate runs its own command — the exe does it from inside
+    // the pickup class (0x464633).
+    advance(pickup.id, places.get(pickup.id)?.y ?? 0)
+    if (result !== 'full') emit({ kind: 'collected', skill: pickup.skill, amount: pickup.amount, given, pig: pig.id })
+    return true
+  }
+
   return {
     obstacles,
     objects,
@@ -445,6 +541,15 @@ export function createScenery(
         emit({ kind: 'shown', id: pickup.id, visible: true })
       }
     },
+    metInPassing(pig, id, { descending, computer }) {
+      const index = pickups.findIndex((one) => one.id === id)
+      if (index < 0) return false
+      touched(id)
+      const pickup = pickups[index]
+      const refuses = pickup.kind === 'point' ? computer : pickup.skill !== null
+      if (!descending && refuses && pig.carrying.length >= MAX_SLOTS) return false
+      return handOver(pig, index, descending)
+    },
     collect(pig) {
       let handed: number | null = null
       for (let i = pickups.length - 1; i >= 0; i--) {
@@ -459,83 +564,7 @@ export function createScenery(
         // it asks anything else — what the crate is, whether the kit is full
         // (0x46650E..0x46651C, `objects/vehicle-touch.md`).
         touched(pickup.id)
-        // **A PROMOTION POINT IS NOT A CRATE.** It never reaches the pig's
-        // inventory, it cannot be refused, and what it is worth is not in the
-        // record — the ten live ones all read the same (lib/game/obstacles.ts):
-        // one on the pig's medal tally (0x4659D2, lib/game/medalTally.ts). It
-        // leaves the map the way a crate does, command and all.
-        if (pickup.kind === 'point') {
-          medalTaken(pig)
-          takeOff(i, pickup)
-          advance(pickup.id, places.get(pickup.id)?.y ?? 0)
-          const id = madeBy.get(pickup.id) ?? pickup.id
-          emit({ kind: 'promotionPoint', pig: pig.id, id, total: pig.medals })
-          continue
-        }
-        const worth = worthOf(pickup, training)
-        let result: GiveResult = 'taken'
-        let given = worth
-        // **COLLECTING A CRATE TAKES NOTHING AWAY**, and the invention that said
-        // otherwise is gone — both halves of it, on play's word: "ящик с оружием
-        // при подборе всё ещё забирает то, что несёшь — а вот это давай сразу
-        // почистим."
-        //
-        // It began as this repo reading play BACKWARDS. "Тнт не забирается когда
-        // аптечку в доме подбираешь… должен" was taken for a request that it BE
-        // taken; it was a report that it survives a medkit, and that it should.
-        // What the misreading cost was the training ground: play blew a WALL
-        // instead of the door — which places nothing, correctly, the door being
-        // the one piece of the house with a command (record 45, `STW04_D2`,
-        // opcode 22, waiting on 89 and signalling the 7 the bazooka crate and
-        // the house's own medkit wait on) and the one with a health of its own,
-        // **50 against every wall's 60, exactly TNT's damage at the core** —
-        // then took a medkit, and the charge that every training skill makes
-        // UNLIMITED went with it. There is no second TNT crate; record 52 is the
-        // only one, and it waits on label 6.
-        //
-        // The exe never clears on a collection at all. `Pig::ClearInventory`
-        // (0x468f50, unconditional — no training-ground guard in it) is called
-        // from the PLACEMENT arm alone (0x4aa6cb), which `advance` above does,
-        // and only on the PICKUP branch: the other one jumps clean over it at
-        // 0x4aa659. So "one weapon at a time" is not lost with this — the
-        // tutorial's swaps ride the placements, which is where the exe puts
-        // them.
-        if (pickup.skill === null) {
-          // No ceiling: the original's heal adds and stops (lib/game/health.ts).
-          heal(pig, worth)
-          given = pig.health
-          // …and it is not silent. `Pig::Heal` converts the pig's own position
-          // and hands it to 0x487B90 — the SAME floating-number spawner
-          // `Pig::TakeDamage` uses (0x468081, against 0x467b73) — then plays
-          // sound 0x53 at 100/100 (0x468089). The only difference is the
-          // spawner's fifth argument: a hit passes 0 and takes the team's
-          // colour out of the records at 0x4CF1E0, a heal passes 1 and gets the
-          // fixed 0x6405 (0x487c19). Nothing here carries a colour, because the
-          // number is drawn in the game's own letters (ui/hud.ts).
-          emit({
-            kind: 'healed',
-            at: { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z },
-            amount: worth,
-            pig: pig.id
-          })
-        } else {
-          result = give(pig.carrying, pickup.skill, worth)
-          // A pig with fifteen skills already leaves the crate where it is.
-          if (result === 'full') {
-            if (!refused.has(pickup.id)) {
-              refused.add(pickup.id)
-              emit({ kind: 'refused', skill: pickup.skill, amount: pickup.amount, pig: pig.id })
-            }
-            continue
-          }
-          given = amountOf(pig.carrying, pickup.skill)
-        }
-        takeOff(i, pickup)
-        // A collected crate runs its own command — the exe does it from inside
-        // the pickup class (0x464633).
-        advance(pickup.id, places.get(pickup.id)?.y ?? 0)
-        emit({ kind: 'collected', skill: pickup.skill, amount: pickup.amount, given, pig: pig.id })
-        handed = pickup.skill
+        if (handOver(pig, i, false) && pickup.kind === 'crate') handed = pickup.skill
       }
       return handed
     }
