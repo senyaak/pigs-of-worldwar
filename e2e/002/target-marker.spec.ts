@@ -33,8 +33,13 @@ import { GAME_DIR, PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseTim } from '../../src/lib/formats/tim'
+import { DetailLevel } from '../../src/lib/game/detailLevel'
 import { EXPLTIMS_ARCHIVE } from '../../src/lib/game/explTims'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
+
+// The largest Display Mode: the rim is read pixel by pixel, and at 640x480
+// (0x47F126) there are too few of them.
+test.use({ launch: { adaptor: 0, mode: { width: 1024, height: 768 }, detail: DetailLevel.High } })
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]

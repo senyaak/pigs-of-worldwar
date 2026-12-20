@@ -31,15 +31,10 @@ import type { MapObject } from '../../src/lib/formats/pog'
 import { parseTim } from '../../src/lib/formats/tim'
 import type { Tim } from '../../src/lib/formats/tim'
 import { asDrawn } from '../../src/lib/game/buildingSets'
-import { DetailLevel } from '../../src/lib/game/detailLevel'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
 import { crosses } from '../../src/lib/game/seeThrough'
 import { HEIGHT_SCALE } from '../../src/lib/game/terrain'
-
-// The largest Display Mode: at 640x480 (0x47F126) a wall's texel is too narrow on
-// the screen to be told from its neighbours.
-test.use({ launch: { adaptor: 0, mode: { width: 1024, height: 768 }, detail: DetailLevel.High } })
 
 type Page = import('@playwright/test').Page
 type Rgb = readonly [number, number, number]

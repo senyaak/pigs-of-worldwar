@@ -206,7 +206,7 @@ expires.**
   `launcher: true`, and the `page` it gets is the box's. A spec of the shared app
   that needs other settings sets them for its whole file,
   `test.use({ launch })`, and gets an app of its own: one that reads the canvas
-  finer than 640x480 shows, or a tree High swaps (`seams`, `model-filter-paint`).
+  finer than 640x480 shows, or a tree High swaps (`target-marker`, `model-filter-paint`).
 
   Playwright groups the specs sharing a worker fixture, so they no longer run
   strictly in phase order. Nothing depends on that beyond `PHASE_ENV` having
