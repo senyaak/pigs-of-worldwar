@@ -40,4 +40,4 @@
   it.
 - `[gap]` The launcher speaks English only. The exe's has the captions and the
   levels in German, French, Italian and Spanish too, by the language the game was
-  installed in (0x4814D0, 0x481D80).
+  installed in (0x4814D0, 0x481D80); #1350 builds it.

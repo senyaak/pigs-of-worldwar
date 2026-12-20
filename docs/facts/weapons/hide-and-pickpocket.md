@@ -2,9 +2,9 @@
 
 - `[exe]` **HIDE (55) turns the pig into a BUSH, and PICK POCKET (54) takes
   the WHOLE slot.** The disguise is a real decoy prop — nearest disguisable
-  model within 8192, CRATE4 fallback, which is what it is at High Detail, whose
-  trees and bushes are not on the list ([../detail-level.md](../detail-level.md))
-  — the hidden pig is untargetable, off
+  model within 8192, CRATE4 fallback; at High Detail the trees and bushes are
+  not on the list, so the pig passes for a cactus near enough, or for the crate
+  ([../detail-level.md](../detail-level.md)) — the hidden pig is untargetable, off
   the plate, the blip and the picture, a blade on it KNOCKS ON WOOD for
   nothing, the cover drops at the pig's own next turn, and the enemy's spies
   start every battle hidden. The theft is the heal's cone with a looser
