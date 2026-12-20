@@ -9,6 +9,14 @@ export const AT_NOUGHT = 0x10f
  * above nought (0x45A81B), and under it the one word alone. A LIVING pig is
  * there: a blow leaves it at nothing until the turn-end pass takes it
  * (lib/game/health.ts).
+ *
+ * Null, and so no line at all, where the plates are the name alone
+ * (lib/game/plateHealth.ts, `platesShowHealth`).
  */
-export const healthLine = (health: number, strings: readonly string[]): { words: string; heart: boolean } =>
-  health > 0 ? { words: String(health), heart: true } : { words: strings[AT_NOUGHT] ?? '', heart: false }
+export const healthLine = (
+  health: number | null,
+  strings: readonly string[]
+): { words: string; heart: boolean } | null => {
+  if (health === null) return null
+  return health > 0 ? { words: String(health), heart: true } : { words: strings[AT_NOUGHT] ?? '', heart: false }
+}

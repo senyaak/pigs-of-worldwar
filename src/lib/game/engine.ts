@@ -114,7 +114,7 @@ import { createWalkHome } from './walkHome'
 import type { WalkHome } from './walkHome'
 import type { DamageNumbers } from './damage'
 import { createIndoors } from './indoors'
-import type { Indoors } from './indoors'
+import type { Building, Indoors } from './indoors'
 import { createWrecks } from './wreck'
 import { createHulls } from './hullDamage'
 import { wreckHulls } from './hullWreck'
@@ -1202,20 +1202,22 @@ export function createEngine(parts: EngineParts): Engine {
     emit: bus.emit
   })
 
+  // A building's health is kept in points (lib/game/wreck.ts), a ground
+  // hull's in 128ths (lib/game/hullDamage.ts); the exe keeps both at `[+0x4C]`
+  // in 128ths.
+  const mountHealth = (id: Building['id']): number | null => {
+    const building = buildings.standing.find((one) => one.id === id)
+    if (building !== undefined) return Math.round(building.health * 128)
+    const hull = buildings.hulls.standing().find((one) => one.hull.id === id)
+    return hull === undefined ? null : hull.hull.health
+  }
+
   const battle = createBattle({
     game,
     query,
     scenery,
     indoors,
-    // A building's health is kept in points (lib/game/wreck.ts), a ground
-    // hull's in 128ths (lib/game/hullDamage.ts); the exe keeps both at `[+0x4C]`
-    // in 128ths.
-    mountHealth: (id) => {
-      const building = buildings.standing.find((one) => one.id === id)
-      if (building !== undefined) return Math.round(building.health * 128)
-      const hull = buildings.hulls.standing().find((one) => one.hull.id === id)
-      return hull === undefined ? null : hull.hull.health
-    },
+    mountHealth,
     anim,
     clips: world.clips,
     shots,
@@ -1447,6 +1449,11 @@ export function createEngine(parts: EngineParts): Engine {
     return row === null ? null : barrelHinge(mountCentre(housing), housing.box.turn, row, housing.lean)
   }
 
+  const housingOf = (pig: Pig): PigShot['housing'] => {
+    const mount = indoors.inside(pig)
+    return mount === null ? null : { health: mountHealth(mount.id), first: indoors.aboard(mount.id)[0] === pig.id }
+  }
+
   const pigShotOf = (pig: Pig): PigShot => {
     const worn = anim.wornBy(pig)
     const over = anim.overlayOf(pig)
@@ -1467,6 +1474,7 @@ export function createEngine(parts: EngineParts): Engine {
       overlayPhase: over.phase,
       underCanopy: dropIn.underCanopy(pig),
       sheltered: indoors.inside(pig) !== null,
+      housing: housingOf(pig),
       hidden: pig.hidden,
       aboard: airships.carrying(pig),
       poisoned: poison.poisoned(pig),
@@ -1510,7 +1518,6 @@ export function createEngine(parts: EngineParts): Engine {
         hinge: hingeOf(game.currentPig),
         zoom: view.zoom,
         readying: view.readying,
-        still: view.still,
         driving: view.driving,
         firing: view.firing,
         aftermath: view.aftermath,

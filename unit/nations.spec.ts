@@ -13,10 +13,11 @@ import {
   LARD,
   NATIONS,
   SKIN_ARCHIVES,
-  SKIN_COLOURS,
   SKIN_HATS,
+  TEAM_COLOURS,
   bootCampEnemy,
-  skinOf
+  skinOf,
+  teamColour
 } from '../src/lib/game/nations'
 import { NATION_COLOURS, nationArt, nationColour } from '../src/lib/game/pigmap'
 import { mapSquads } from '../src/lib/game/muster'
@@ -75,12 +76,23 @@ test('the art tables are all in SKIN order and all agree on their length', { tag
   expect(SKIN_ARCHIVES[skinOf(2)]).toContain('AMERICAN')
   expect(SKIN_ARCHIVES[skinOf(LARD)]).toContain('TEAMLARD')
   expect(SKIN_HATS[skinOf(5)]).toBe('germh')
-  // The marker colours stop at six: there is no Lard entry in either the exe's
-  // table or the library's.
-  expect(SKIN_COLOURS).toHaveLength(NATIONS)
-  // Russia is nation 3, skin 4, red; Japan is nation 4, skin 5, yellow.
-  expect(SKIN_COLOURS[skinOf(3)]).toEqual([255, 0, 0])
-  expect(SKIN_COLOURS[skinOf(4)]).toEqual([255, 255, 0])
+  expect(TEAM_COLOURS).toHaveLength(LARD + 1)
+})
+
+test("#717 a side's words are in its own colour, Team Lard's too", { tag: '@nodata' }, () => {
+  // exe: the seven records at 0x4CF1E0, by skin (turns/strength-strip.md); a
+  // name plate takes its own at 0x45A3F9..0x45A405, its arrow at
+  // 0x45A937..0x45A950. Not the map marks' table 0x4C2E78, whose British green
+  // is (0, 128, 0).
+  expect([0, 1, 2, 3, 4, 5, LARD].map(teamColour)).toEqual([
+    [70, 240, 70], // British
+    [70, 70, 240], // French
+    [70, 240, 240], // American
+    [240, 70, 70], // Russian
+    [240, 240, 70], // Japanese
+    [255, 255, 255], // German
+    [255, 32, 255] // Team Lard
+  ])
 })
 
 test('only the heavy-gunner family wears a nation hat', { tag: '@nodata' }, () => {

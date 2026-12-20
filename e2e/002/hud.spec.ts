@@ -22,7 +22,7 @@ import { parseTab } from '../../src/lib/formats/tab'
 import { parseBmp } from '../../src/lib/formats/bmp'
 import { parseText } from '../../src/lib/formats/text'
 import { nations } from '../../src/lib/game/teams'
-import { PLATE_DELAY } from '../../src/renderer/src/ui/hud/layout'
+import { FULLY_IN } from '../../src/lib/game/platesUp'
 import { MAX_TEAMS } from '../../src/lib/game/spawns'
 import { openBattle } from '../load'
 
@@ -172,9 +172,10 @@ test('the dashboard is painted over the battle, and it counts down', async ({ ap
   expect(app.errors()).toEqual([])
 })
 
-test('a pig wears its name while it rests, and drops it while it walks', async ({ app }) => {
+test('a pig wears its name while the camera rests, and drops it while it walks', async ({ app }) => {
   const { page } = app
-  await openBattle(page)
+  // Off the training ground, whose plates are the name alone.
+  await openBattle(page, 'LIBERATE')
   await expect(page.locator('#battle')).toBeVisible()
 
   // What is painted BELOW THE BRIEFING BAR, in pixels. The clock and the dial
@@ -212,15 +213,16 @@ test('a pig wears its name while it rests, and drops it while it walks', async (
   // A name in the big letters is worth thousands of pixels; the clock's
   // digits differ by a handful as they tick, so the two never blur.
   const NAME = 1000
-  const still = async (): Promise<number> => (await hud(page)).still
+  const plates = async (): Promise<number> => (await hud(page)).plates
 
+  // exe: 0x4A0E8D — the camera moves after the pig, so the plates go.
   await press(page, 'walkForward')
-  await expect.poll(still, { message: 'walking resets the rest' }).toBe(0)
+  await expect.poll(plates, { message: 'walking takes the plates out' }).toBe(0)
   const walking = await painted()
   await release(page, 'walkForward')
 
-  // It comes back once the pig has stood still for a moment.
-  await expect.poll(still, { message: 'the pig settles' }).toBeGreaterThan(PLATE_DELAY)
+  // exe: 0x4A0E9B — and they come back once the camera stands still.
+  await expect.poll(plates, { message: 'the camera settles' }).toBe(FULLY_IN)
   const resting = await painted()
   expect(resting - walking, 'the name is up while it rests').toBeGreaterThan(NAME)
 
@@ -248,7 +250,7 @@ test('a pig wears its name while it rests, and drops it while it walks', async (
 
   // And goes again the moment it is driven.
   await press(page, 'walkForward')
-  await expect.poll(still).toBe(0)
+  await expect.poll(plates).toBe(0)
   expect(Math.abs((await painted()) - walking), 'and drops on the move').toBeLessThan(NAME)
   await release(page, 'walkForward')
 

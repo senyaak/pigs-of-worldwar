@@ -38,7 +38,7 @@ const GRENADE_FORCE = 2600
 const GRENADE = { damage: 30 * DAMAGE_UNIT, reach: blastReach(1024), force: GRENADE_FORCE }
 
 /** A body whose centre stands 100 over its soles. */
-const BODY = { footOffset: 100, crownRise: 80 }
+const BODY = { footOffset: 100 }
 
 const pigAt = (x: number, z: number, id = 1): Pig =>
   ({

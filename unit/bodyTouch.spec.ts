@@ -48,7 +48,7 @@ const UP = 0x400
 
 /** A pig's feet are on the ground at 0 and its model's hip is this far over
  * them, where these rounds leave from. */
-const BODY = { footOffset: 100, crownRise: 80 }
+const BODY = { footOffset: 100 }
 
 /** The round's box, 64 × 128 × 64 (exe: 0x4322A2, halved by 0x405650): half
  * its length along its flight, and its corner radius, the farthest it reaches
