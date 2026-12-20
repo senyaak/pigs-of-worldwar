@@ -49,6 +49,8 @@ import { createShockwave } from './shockwave'
 import { createAirStrike } from './airStrike'
 import { createAirships } from './airships'
 import type { Airships } from './airships'
+import { createAmbientAirships } from './ambientAirships'
+import type { AmbientAirships } from './ambientAirships'
 import { createStrikeCamera, strikeShot } from './strikeCamera'
 import { createBlastCamera } from './blastCamera'
 import { createJetpack, packBody } from './jetpack'
@@ -220,6 +222,10 @@ export interface EngineParts {
    * assembled without it is the hotseat the pure specs drive.
    */
   computer?: (side: number) => boolean
+  /** Whether the battle is played between machines, the exe's `[game+0x320]`
+   * (`frontend/network-game-flag.md`): the remake has no such game yet
+   * (docs/netplay.md), so left out, and left out is not one. */
+  networkGame?: boolean
   /**
    * WHERE the brain thinks (lib/game/brainPort.ts).
    *
@@ -359,6 +365,8 @@ export interface Engine {
   readonly homing: Homing
   /** …and the strike airships in the air (lib/game/airships.ts). */
   readonly airships: Airships
+  /** …and the one the battle sends by itself (lib/game/ambientAirships.ts). */
+  readonly ambient: AmbientAirships
   readonly effects: EffectField
   /** Who is smoking from a blast or a flame-thrower round, and for how long
    * yet (lib/game/hurtSmoke.ts). */
@@ -958,6 +966,13 @@ export function createEngine(parts: EngineParts): Engine {
     bus.emit
   )
   const airStrike = createAirStrike({ clips: world.clips, airships }, bus.emit)
+  /** …and the airship nobody calls (lib/game/ambientAirships.ts). */
+  const ambient = createAmbientAirships({
+    ceiling: query.peak,
+    networkGame: parts.networkGame ?? false,
+    strikes: () => airships.all().length,
+    random
+  })
 
   /** …and the JETPACK, whose pack comes down as a blast of its own and whose
    * pilot is the battle's acting pig: thrown off the top, it takes the
@@ -1177,6 +1192,7 @@ export function createEngine(parts: EngineParts): Engine {
     shockwave,
     airStrike,
     airships,
+    ambient,
     strikeCamera,
     blastCamera,
     hullWater,
@@ -1275,6 +1291,8 @@ export function createEngine(parts: EngineParts): Engine {
     homing.update(STEP_SECONDS)
     // …and every strike airship, whose bombs join the lobs for the next step.
     airships.update(STEP_SECONDS)
+    // …and the battle's own, beside them.
+    ambient.update(STEP_SECONDS)
     // …and the camera on the bomb it follows, which takes its droplet or its
     // burst once it is gone.
     strikeCamera.update(grenades)
@@ -1509,6 +1527,7 @@ export function createEngine(parts: EngineParts): Engine {
     guided,
     homing,
     airships,
+    ambient,
     tumbles,
     walkHome,
     corpses,
