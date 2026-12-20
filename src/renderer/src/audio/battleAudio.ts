@@ -36,6 +36,7 @@ import {
 import type { Cue } from './battle'
 import { Place, ofPig } from './ears'
 import type { Ears, From, Sounding } from './ears'
+import { clipNoiseCue } from './clipNoiseSounds'
 import { deathNoise } from './pigNoise'
 
 export interface BattleAudio {
@@ -308,10 +309,11 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // ——— the frame ———
       // A hoof landing. WHEN is the clip's own key-frame event
       // (lib/game/footsteps.ts) and WHAT is the tile under it — the material
-      // over the exe's own sand layer, both at the same mix (audio/battle.ts).
-      stepped: ({ at, surface, foot, soft }) => {
+      // over the exe's own sand layer, both at the same mix (audio/battle.ts),
+      // but for the bare step of ids 11 and 12, the ground alone (0x4753C5).
+      stepped: ({ at, surface, foot, soft, bare }) => {
         play(stepCue(surface, foot, soft), at)
-        play(underlayCue(foot, soft), at)
+        if (!bare) play(underlayCue(foot, soft), at)
       },
 
       // ——— the map ———
@@ -348,6 +350,9 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // …and a pig going through a door snorts first: clip 7's event 16
       // (0x473999, lib/game/doorRows.ts).
       snorted: ({ at }) => play(BATTLE_SOUNDS.doorSnort, at),
+      // …and every clip's own noises, events 20..66, the mix rolled by the arm
+      // (lib/game/clipNoises.ts, audio/clipNoiseSounds.ts).
+      clipNoise: ({ noise, volume, pitch, at }) => play(clipNoiseCue(noise, volume, pitch), at),
       // A bush that sneezes is a pig hidden in it (lib/game/idlePick.ts).
       bushSneezed: ({ at }) => play(BATTLE_SOUNDS.bushSneeze, at),
       // The pocket picked: the thief sniggers — the exe's own rand%3 over

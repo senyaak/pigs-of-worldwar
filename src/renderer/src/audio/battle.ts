@@ -19,6 +19,7 @@
 // what it lands on.
 
 import type { LocomotionState } from '../../../lib/game/locomotion'
+import { CLIP_NOISE_SOUNDS } from './clipNoiseSounds'
 import { Place } from './ears'
 import type { Ask, Ears, From, Sounding } from './ears'
 
@@ -213,6 +214,8 @@ const PLACED_BY_EAR = [
 export const placedSounds = (): Set<string> => {
   const out = new Set(PLACED_BY_EAR)
   for (const cue of Object.values(BATTLE_SOUNDS)) out.add(cue.sound)
+  // …and the clips' own noises, read off their arms (audio/clipNoiseSounds.ts).
+  for (const sound of Object.values(CLIP_NOISE_SOUNDS)) out.add(sound)
   return out
 }
 
@@ -1128,8 +1131,9 @@ export const SURFACE_DEFAULT = 'FT_STONE'
 /**
  * …and the layer UNDER every one of them: the handler plays index **0x15
  * FT_SAND** a second time, at the same volume and pitch (0x4753fd), unless the
- * event's own arm asks it not to. Two of the seventy-four ids do; none of the
- * footstep ones do.
+ * event's own arm asks it not to. Two of the seventy-four ids do, 11 and 12,
+ * the bare steps of the scramble and the human's turn opening (0x47381F,
+ * 0x473842; lib/game/footsteps.ts).
  *
  * So a step on stone is stone over sand and a step on sand is sand twice. It
  * reads as a scuff under the material, which is what a hoof on loose ground

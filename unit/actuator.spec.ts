@@ -80,7 +80,8 @@ function bench(
     },
     doorNamed: () => (options.doorNamed ?? (() => false))(pig),
     view: NO_VIEW,
-    cells: () => ({ flags: () => 0, height: () => 0 })
+    cells: () => ({ flags: () => 0, height: () => 0 }),
+    swimming: () => false
   })
 
   /** One engine step: the actuator writes, then the toy world answers. */

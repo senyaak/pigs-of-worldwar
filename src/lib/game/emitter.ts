@@ -40,6 +40,15 @@ export const EARS: readonly EmitterPoint[] = [
   { bone: 2, row: { x: 60, y: -90, z: -70 }, add: 0x400 }
 ]
 
+/** First argument 3: the two hands, bone 5 and row 2, bone 8 and row 3, (0, 0,
+ * 100) and (0, 0, −100) (0x475669; the rows at 0x4D0EF0, 0x4D0EF8), each with
+ * no add: the arm leaves both adds at the zero 0x47560E..0x475612 wrote
+ * (`anim/clip-event-sounds.md` § How an arm places its sound). */
+export const HANDS: readonly EmitterPoint[] = [
+  { bone: 5, row: { x: 0, y: 0, z: 100 }, add: 0 },
+  { bone: 8, row: { x: 0, y: 0, z: -100 }, add: 0 }
+]
+
 /** First argument 4: the rump, bone 0 (the hip) and row 0xC (0x475682). */
 export const RUMP: EmitterPoint = { bone: 0, row: { x: -60, y: 60, z: 0 }, add: 0x800 }
 
