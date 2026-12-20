@@ -27,7 +27,7 @@
 import { AIM_UNITS } from './aim'
 import { fromExeSpeed } from './ballistics'
 import { originY } from './body'
-import { lobBody, mineBox, pigTouching } from './bodyTouch'
+import { lobBody, mineTouching, pigTouching } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
 import { lobOf } from './grenade'
 import type { Lob, Lobbed } from './grenade'
@@ -37,7 +37,7 @@ import type { Point } from './pose'
 import { DAMAGE_UNIT } from './projectile'
 import type { Mines } from './mines'
 import type { Obstruction } from './obstacles'
-import { meetsBox, meetsSphere } from './projectileBody'
+import { meetsSphere } from './projectileBody'
 import type { ProjectileBody, SphereBody } from './projectileBody'
 import { ROUND_SMOKE } from './hurtSmoke'
 import { fromExeY } from './terrain'
@@ -238,8 +238,8 @@ export function dropletMeets(
     scorch(pig, { x: shot.x, y: shot.y, z: shot.z }, row, world, emit, shot.owner)
     return true
   }
-  for (const mine of world.mines.laid()) {
-    if (!meetsBox(body, mineBox(mine))) continue
+  const mine = mineTouching(body, world.mines.laid())
+  if (mine !== null) {
     world.mines.setOff(mine)
     return true
   }
