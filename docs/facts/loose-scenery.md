@@ -35,22 +35,32 @@ a blow does to a piece that stands is [scenery-damage.md](scenery-damage.md).
   it**: the frame's path of its centre is tested when it is longer than its
   smallest half-extent (0x406E9A, 0x4071A5..0x407242; `movement/sweep.md`).
 - `[gap]` **A body that is itself moving is passed through**: another loose
-  piece, a falling crate and a projectile (#929), and a pig and a vehicle
-  standing or not (slot 8, 0x40FA10, senyaak/pigs-disasm#653). The pig's side
-  of it, his own step, meets the piece as a wall.
+  piece and a falling crate (#1345), a projectile (#929), and a pig and a
+  vehicle standing or not (slot 8, 0x40FA10, senyaak/pigs-disasm#653). The
+  pig's side of it, his own step, meets the piece as a wall.
 
 ## How long it lasts
 
 `objects/woken-life.md` in the disasm repo.
 
-- `[exe]` **It never comes to rest.** The rest rule passes over a body whose
-  bit 0x20 is clear (0x415477..0x415480), and the piece clears its own on its
-  first awake frame (0x48E772..0x48E77E). It lies where it fell, still awake.
+- `[exe]` **The rest rule never puts it to sleep.** The rest rule passes over a
+  body whose bit 0x20 is clear (0x415477..0x415480), and the piece clears its
+  own on its first awake frame (0x48E772..0x48E77E). It lies where it fell,
+  still awake.
+- `[exe]` **But the ground puts a dead pig's boots back to sleep**: at their
+  first touch of it they are stilled and taken off the awake list
+  (0x48EA42..0x48EA54), and they stay where they landed without wearing out.
+  `[gap]` The boots are not woken here (`wake` answers null for them): #1344.
 - `[exe]` **Every contact costs an eighth of a point** (0x48E96A..0x48E97C,
   0x48EF12..0x48EF1E), silently, and **past 100 frames awake the next one takes
   all it has** (0x48EA59..0x48EA6D, 0x48EF20..0x48EF32): about four seconds,
-  and later for one still in the air. Only a piece of a building prints a number
-  then (0x48D9C2..0x48DA5C).
+  and later for one still in the air. Only a target, a target's stand or the
+  dummy, kinds 0x43..0x4B, prints a number then (0x48D9C2..0x48D9D4); a wall,
+  floor, roof or stair prints none.
+- `[exe]` **A weak piece breaks before that.** A contact that leaves 0x7F or
+  less breaks it (0x48DB23): a target, a stand or the dummy, of 1 point, at its
+  first contact unless its record gives it more; DUGOUT, DUGOUT_S, PROP and
+  WE_CHUT2, of 10, at the 73rd (`objects/name-table.md`).
 - `[exe]` **A tilted piece goes at its first touch of the ground**
   (0x48E956..0x48E966).
 - `[exe]` **The kinds that do not move go on the first frame** after the wake:
@@ -75,7 +85,8 @@ a blow does to a piece that stands is [scenery-damage.md](scenery-damage.md).
 - Its model is drawn at the body's centre and turn, between the last two frames
   (`pose` in `three/props.ts`).
 - `[gap]` The fade of what stands between the camera and the pig
-  (`three/battle/seeThrough.ts`) still tests the box the piece was placed with.
+  (`three/battle/seeThrough.ts`) still tests the box the piece was placed with:
+  #1342.
 
 Specs: `unit/wokenPiece.spec.ts`, `unit/boxContact.spec.ts`, and
 `e2e/002/woken-piece.spec.ts` for the picture.

@@ -6,17 +6,19 @@
 // moves it from then on is the world step (lib/game/propBody.ts). What it makes of
 // its frames is its class's own, vtable 0x4BD440:
 //
-// **It never comes to rest.** The world's rest rule 0x415460 passes over a body
-// whose bit 0x20 is clear (0x415477..0x415480), and the piece clears its own on its
-// first awake update (0x48E772..0x48E77E) (`objects/woken-life.md`). So it lies
-// where it fell, still stepped and still touching, and WEARS OUT:
+// **The rest rule never puts it to sleep.** The world's rest rule 0x415460 passes
+// over a body whose bit 0x20 is clear (0x415477..0x415480), and the piece clears its
+// own on its first awake update (0x48E772..0x48E77E) (`objects/woken-life.md`). So it
+// lies where it fell, still stepped and still touching, and WEARS OUT:
 //
 // - every contact, with the ground (slot +0x50, 0x48E8D0) or with a body (slot
 //   +0x54, 0x48EA80), costs it an eighth of a point (0x48E96A..0x48E97C,
-//   0x48EF12..0x48EF1E);
+//   0x48EF12..0x48EF1E), so a piece of 1 point, a target or the dummy, breaks at
+//   its first (0x48DB23);
 // - awake for more than 100 frames, it loses all it has at the next one
 //   (0x48EA59..0x48EA6D, 0x48EF20..0x48EF32), the count being its updates awake
-//   (0x48E784);
+//   (0x48E784); only a target, a stand or the dummy prints the number then
+//   (0x48D9C2..0x48D9D4, lib/game/breakable.ts `printsHit`);
 // - a TILTED piece, `[obj+0x8A]`, goes at its first touch of the ground
 //   (0x48E956..0x48E966).
 //
@@ -32,7 +34,8 @@
 //
 // `[gap]` The thud a touch makes is #813's; what a tenth body awake does to the
 // wake is #1229's; which blows wake a piece, and the pieces it wakes beside it, are
-// #590's: nothing in a battle calls `wake` yet.
+// #590's: nothing in a battle calls `wake` yet. A dead pig's boots, which the exe
+// wakes and the ground puts back to sleep (0x48EA42..0x48EA54), are #1344's.
 
 import { FRAME_SECONDS } from './ballistics'
 import type { MapObject } from '../formats/pog'
@@ -40,6 +43,7 @@ import type { Emit } from './events'
 import type { FlightBody, FlightGround } from './hullFlight'
 import type { Obstacle, ObstacleField } from './obstacles'
 import { orientedOf } from './obstacles'
+import { printsHit } from './breakable'
 import { PieceHit, takeDamage } from './pieceDamage'
 import { exeBox } from './projectileBody'
 import { DAMAGE_UNIT } from './projectile'
@@ -80,7 +84,8 @@ export interface WokenPieces {
    * **The wake 0x4A9720** of the piece with this id: its body, for whoever wakes it
    * to give a motion, which the exe's callers write after. The body it has, when it
    * is awake already. Null for a piece the map marks fixed (0x4A97AE..0x4A97BB), and
-   * for one that is not there or has no box to move: a dead pig's boots.
+   * for one that is not there or has no record: a dead pig's boots, which the exe
+   * does wake (`[gap]` #1344).
    */
   wake(id: Target['id']): PropBody | null
   /** How many are awake. Every wait for the world to be still waits for them, the
@@ -95,6 +100,8 @@ interface Piece {
   target: Target
   body: PropBody
   tilted: boolean
+  /** Whether its own TakeDamage prints the number of a hit (0x48D9C2..0x48D9D4). */
+  printsNumber: boolean
   /** `[obj+0xB0]`: its updates awake. */
   updates: number
 }
@@ -128,12 +135,12 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
   }
 
   /** One contact; true when the piece has nothing left. */
-  const touch = ({ target, body, updates }: Piece): boolean => {
+  const touch = ({ target, body, updates, printsNumber }: Piece): boolean => {
     if (takeDamage(target, TOUCH_DAMAGE) === PieceHit.Broke) return true
     if (updates <= WORN_AFTER) return false
     const amount = target.health
     const at = { x: body.x, y: body.y, z: body.z }
-    emit({ kind: 'damaged', at, amount: Math.trunc(amount), structure: target.structure })
+    emit({ kind: 'damaged', at, amount: Math.trunc(amount), structure: printsNumber })
     return takeDamage(target, amount) === PieceHit.Broke
   }
 
@@ -182,7 +189,7 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
       if (target === undefined || record === undefined || target.fixed) return null
       const { at, half } = placedBody(record)
       const body = wakeProp(at, half)
-      pieces.set(id, { target, body, tilted: isTilted(record), updates: 0 })
+      pieces.set(id, { target, body, tilted: isTilted(record), printsNumber: printsHit(record.name), updates: 0 })
       // (0x4A97EC)
       target.atRest = false
       return body

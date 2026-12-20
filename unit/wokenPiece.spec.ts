@@ -261,9 +261,10 @@ test.describe('R2a: it wears out', () => {
     const last = health.at(-1)!
     while (one.target(1) !== undefined) one.frames(1)
     // exe: 0x48EA59..0x48EA6D — the count over 0x64, all it has at the next touch;
-    // 0x487B90 prints a building piece's number, whole points (0x48DA4B).
+    // 0x48D9C2..0x48D9D4 lets only the kinds 0x43..0x4B print it, so a wall prints
+    // none (damage/dummy.md).
     expect(one.heard.map((event) => event.kind)).toEqual(['damaged', 'broke'])
-    expect(one.heard[0]).toMatchObject({ amount: Math.trunc(last - 0.125), structure: true })
+    expect(one.heard[0]).toMatchObject({ amount: Math.trunc(last - 0.125), structure: false })
     expect(one.heard[1]).toMatchObject({ target: 1, worn: true })
     expect(one.woken.awake()).toBe(0)
     expect(one.woken.drawn()).toEqual([])
@@ -287,6 +288,17 @@ test.describe('R2a: it wears out', () => {
     one.frames(3)
     expect(one.target(1)).toBeUndefined()
     expect(one.heard.map((event) => event.kind)).toEqual(['broke'])
+  })
+
+  test('a target its record makes last past 100 frames prints what it loses then', { tag: '@nodata' }, () => {
+    // Field 12 gives it 60 points of its own (objects/name-table.md § A record may
+    // carry its own health), so it lives to the count.
+    const one = field(record(1, 0, 64, 0, { name: 'TARGET' }, 60))
+    one.wake(1)
+    while (one.target(1) !== undefined) one.frames(1)
+    // exe: 0x48D9C2..0x48D9D4 — TARGET is kind 0x43, the first that prints.
+    expect(one.heard.map((event) => event.kind)).toEqual(['damaged', 'broke'])
+    expect(one.heard[0]).toMatchObject({ structure: true })
   })
 
   test('a tilted piece goes at its first touch of the ground', { tag: '@nodata' }, () => {
