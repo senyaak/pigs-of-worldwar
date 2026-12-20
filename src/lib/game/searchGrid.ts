@@ -164,8 +164,8 @@ export interface GridActor {
   /** Its body's height, records' up-positive units — what a bridge piece is
    * compared with (0x461D4B..0x461D57). */
   y: number
-  /** Its `[shape+0xC]`, the corner radius of its box: 147 for a pig's 170
-   * (`movement/collision-box.md`). */
+  /** Its `[shape+0xC]`, the corner radius of its box: 195 for a pig's 160 × 320
+   * × 160 (`movement/collision-box.md`, 0x4056E2). */
   size: number
   /** `[pig+0x19C]`, 0..16 (`skills/class-records.md`). */
   rank: number

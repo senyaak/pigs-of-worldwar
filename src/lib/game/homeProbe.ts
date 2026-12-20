@@ -22,10 +22,11 @@
 // Pure: boxes in, a verdict out. Game space, Y-down.
 
 import { filedIn, filedRound } from './filingGrid'
-import { PIG_HEIGHT, orientedOf, walkingPig } from './obstacles'
+import { PIG_HEIGHT, orientedOf } from './obstacles'
 import type { Obstacle, PigBody } from './obstacles'
 import { overlap } from './orientedBox'
 import type { Oriented } from './orientedBox'
+import { pigBoxOn } from './pigBox'
 
 /** The probe's box across and deep: 256.0 on both (`0x43800000`, 0x472FA6 and
  * 0x472FDB). */
@@ -65,7 +66,7 @@ export function probeAccepts(
     if (filedRound(home, box.x, box.z) && overlap(probe, orientedOf(box))) return false
   }
   for (const pig of pigs) {
-    if (filedRound(home, pig.x, pig.z) && overlap(probe, walkingPig(pig.x, pig.z, pig.y))) return false
+    if (filedRound(home, pig.x, pig.z) && overlap(probe, pigBoxOn(pig))) return false
   }
   return true
 }

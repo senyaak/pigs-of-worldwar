@@ -21,7 +21,7 @@ import { MINE_DAMAGE, MINE_FORCE, createMines } from '../../src/lib/game/mines'
 import { DAMAGE_UNIT } from '../../src/lib/game/projectile'
 import { PIG_MASS, burst, flingSpeed } from '../../src/lib/game/blast'
 import { BARGE_SPEED, PITCH, createTumbles, flingVelocity } from '../../src/lib/game/tumble'
-import { NO_OBSTACLES, PIG_RADIUS, withPigs } from '../../src/lib/game/obstacles'
+import { NO_OBSTACLES, withPigs } from '../../src/lib/game/obstacles'
 import { catchesPig } from '../../src/lib/game/blastCatch'
 import { blastReach, lobOf } from '../../src/lib/game/grenade'
 import { fromExeSpeed } from '../../src/lib/game/ballistics'
@@ -30,6 +30,10 @@ import type { Pig } from '../../src/lib/game/game'
 import { NO_BODY } from '../../src/lib/game/body'
 import { createBus } from '../../src/lib/game/events'
 import type { BattleEvent } from '../../src/lib/game/events'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 const STEP = 1 / 60
 
@@ -313,7 +317,7 @@ test("a body in the air BOWLS OVER the pig it runs into — 0x40 at 45°, the ex
   // at 0x477842. So a pig blown into his mate takes the mate with him, and the
   // knock is a fifth of what a core hit hands out (`BARGE_SPEED` against
   // `flingSpeed(lobOf(19)!.force, 1)`).
-  const { tumbles, pigs, heard } = fielded(2 * PIG_RADIUS + 15)
+  const { tumbles, pigs, heard } = fielded(2 * PIG_SIDE + 15)
   const flyer = pigs()[0]
   const bowled = pigs()[1]
   const stood = { ...bowled.position }
@@ -335,7 +339,7 @@ test("a body in the air BOWLS OVER the pig it runs into — 0x40 at 45°, the ex
   expect(
     Math.hypot(bowled.position.x - stood.x, bowled.position.z - stood.z),
     'and it went somewhere'
-  ).toBeGreaterThan(PIG_RADIUS)
+  ).toBeGreaterThan(PIG_SIDE)
 
   // **AND THE FLYER KEEPS ITS OWN KNOCK.** The shove is a SET, and a bowled
   // pig is a pig in the air — which is the state that qualifies to shove back.
@@ -344,7 +348,7 @@ test("a body in the air BOWLS OVER the pig it runs into — 0x40 at 45°, the ex
   expect(
     Math.hypot(flyer.position.x - from.x, flyer.position.z - from.z),
     'the one doing the bowling was not bowled back'
-  ).toBeGreaterThan(4 * PIG_RADIUS)
+  ).toBeGreaterThan(4 * PIG_SIDE)
 })
 
 test('…but a body ALREADY IN THE AIR is not bowled over — two pigs of one blast keep their knocks', () => {
@@ -360,7 +364,7 @@ test('…but a body ALREADY IN THE AIR is not bowled over — two pigs of one bl
   //
   // Nothing here goes through the barge's own seam, so ANY `flung` heard is a
   // barge: a plain `tumbles.fling` announces nothing (lib/game/tumble.ts).
-  const { tumbles, pigs, heard } = fielded(2 * PIG_RADIUS + 15)
+  const { tumbles, pigs, heard } = fielded(2 * PIG_SIDE + 15)
   const [one, two] = pigs()
   const first = { x: one.position.x, z: one.position.z }
   const second = { x: two.position.x, z: two.position.z }
@@ -382,11 +386,11 @@ test('…but a body ALREADY IN THE AIR is not bowled over — two pigs of one bl
   expect(
     Math.hypot(one.position.x - first.x, one.position.z - first.z),
     'the one in front kept the whole of its own knock'
-  ).toBeGreaterThan(4 * PIG_RADIUS)
+  ).toBeGreaterThan(4 * PIG_SIDE)
   expect(
     Math.hypot(two.position.x - second.x, two.position.z - second.z),
     '…and so did the one behind it'
-  ).toBeGreaterThan(4 * PIG_RADIUS)
+  ).toBeGreaterThan(4 * PIG_SIDE)
 })
 
 test('a body thrown AT another still travels — a pig is not a WALL in the air', () => {
@@ -396,7 +400,7 @@ test('a body thrown AT another still travels — a pig is not a WALL in the air'
   // off between two pigs — and it survived the fix that one bought.
   //
   // **It cost two separate mistakes, in order.** `withPigs` blocks at exactly
-  // 2·PIG_RADIUS = 170, so a pig standing 185 away is clear at the launch by
+  // 2·PIG_SIDE = 160, so a pig standing 175 away is clear at the launch by
   // fifteen units and inside on the very first substep, which carries
   // thirty-two. The flight then ZEROED the horizontal for good, and since
   // nothing ever writes one back the pig went straight up and came straight
@@ -405,24 +409,24 @@ test('a body thrown AT another still travels — a pig is not a WALL in the air'
   // rule that replaced it is still pinned end to end). And then the wall
   // itself turned out not to belong in the air at all — the exe's answer to a
   // body meeting a body is the BARGE above, and a flyer held off at
-  // 2·PIG_RADIUS can never reach the contact that fires it. So what this now
+  // 2·PIG_SIDE can never reach the contact that fires it. So what this now
   // says is the simpler thing: thrown at a mate, a body goes where it was
   // thrown.
-  const { tumbles, pigs } = fielded(2 * PIG_RADIUS + 15)
+  const { tumbles, pigs } = fielded(2 * PIG_SIDE + 15)
   const thrown = pigs()[0]
   const standing = { ...pigs()[1].position }
   const from = { ...thrown.position }
   expect(
     Math.hypot(from.x - standing.x, from.z - standing.z),
     'it starts clear of the body it is thrown at, and only just'
-  ).toBeGreaterThan(2 * PIG_RADIUS)
+  ).toBeGreaterThan(2 * PIG_SIDE)
 
   // Thrown straight AT the other one: bearing +x, which is where it stands.
   tumbles.fling(thrown, flingVelocity(flingSpeed(lobOf(19)!.force, 1), Math.PI / 2))
   for (let i = 0; i < 400 && tumbles.live() > 0; i++) tumbles.update(STEP)
   const went = Math.hypot(thrown.position.x - from.x, thrown.position.z - from.z)
   expect(went, 'the knock was delivered, not eaten by the mate it was aimed at').toBeGreaterThan(
-    4 * PIG_RADIUS
+    4 * PIG_SIDE
   )
   // …past the pig it was thrown at, and not back the other way.
   expect(thrown.position.x).toBeGreaterThan(standing.x)
@@ -431,7 +435,7 @@ test('a body thrown AT another still travels — a pig is not a WALL in the air'
 test('a body thrown while it is INSIDE another still travels', () => {
   // Play, on a bayonet: "свинья будто на месте летит пол секунды вместо
   // настоящего отбрасывания — похоже застревания какието", and the arithmetic
-  // agreed before the game did: a walking pig is stopped at exactly 2·PIG_RADIUS
+  // agreed before the game did: a walking pig is stopped at exactly 2·PIG_SIDE
   // from the one it is walking at, `withPigs` blocks at exactly that distance,
   // and a blocked step in the air ZEROES the horizontal velocity for good
   // (lib/game/locomotion.ts). So a body struck at melee range began its flight
@@ -455,7 +459,7 @@ test('a body thrown while it is INSIDE another still travels', () => {
   tumbles.fling(thrown, flingVelocity(flingSpeed(lobOf(19)!.force, 1), Math.PI / 2))
   for (let i = 0; i < 200 && tumbles.live() > 0; i++) tumbles.update(STEP)
   const went = Math.hypot(thrown.position.x - from.x, thrown.position.z - from.z)
-  expect(went, 'it was thrown, not held').toBeGreaterThan(PIG_RADIUS * 4)
+  expect(went, 'it was thrown, not held').toBeGreaterThan(PIG_SIDE * 4)
   // …and along the bearing it was given, which is +x.
   expect(thrown.position.x - from.x).toBeGreaterThan(0)
   expect(query).toBeDefined()

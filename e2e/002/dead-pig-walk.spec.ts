@@ -31,9 +31,12 @@ import type { Emit } from '../../src/lib/game/events'
 import type { Game, Pig } from '../../src/lib/game/game'
 import { die } from '../../src/lib/game/health'
 import { fielded, mapSquads, musterGame } from '../../src/lib/game/muster'
-import { PIG_RADIUS } from '../../src/lib/game/obstacles'
 import { nations } from '../../src/lib/game/teams'
 import type { TerrainQuery } from '../../src/lib/game/terrain'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 const EAST = Math.PI / 2
 /** How long each walk is held: long enough to cross the spot with room to spare. */
@@ -161,7 +164,7 @@ const openLine = (): { from: { x: number; z: number }; reach: number } => {
       if (pigs.some((pig) => Math.hypot(pig.position.x - x, pig.position.z - z) < 3000)) continue
       const from = { x, z }
       const walked = walkEast(probe, from, from)
-      if (walked.furthest > 8 * PIG_RADIUS && Math.abs(probe.acting.position.z - z) < PIG_RADIUS / 4) {
+      if (walked.furthest > 8 * PIG_SIDE && Math.abs(probe.acting.position.z - z) < PIG_SIDE / 4) {
         return { from, reach: walked.furthest }
       }
     }
@@ -201,7 +204,7 @@ test('a dead pig is in no walk once its dying is on or over, and a living one is
     const one = battle()
     place(one.other, spot.x, spot.z)
     const { closest } = walkEast(one, from, spot)
-    expect(closest, `the walker came ${closest} from a living pig`).toBeGreaterThan(PIG_RADIUS)
+    expect(closest, `the walker came ${closest} from a living pig`).toBeGreaterThan(PIG_SIDE)
   }
 
   // While the DYING CLIP PLAYS (state 7) nobody walks: the battle watches the
@@ -217,7 +220,7 @@ test('a dead pig is in no walk once its dying is on or over, and a living one is
     expect(one.other.gone, 'its death played out').toBe(true)
     expect(one.game.currentPig, 'the turn is still the walker’s').toBe(one.acting)
     const { closest, furthest } = walkEast(one, from, spot)
-    expect(closest, `the walker came ${closest} from where it died`).toBeLessThan(PIG_RADIUS / 4)
-    expect(furthest, 'and walked on past it').toBeGreaterThan(reach / 2 + 2 * PIG_RADIUS)
+    expect(closest, `the walker came ${closest} from where it died`).toBeLessThan(PIG_SIDE / 4)
+    expect(furthest, 'and walked on past it').toBeGreaterThan(reach / 2 + 2 * PIG_SIDE)
   }
 })

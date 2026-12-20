@@ -526,13 +526,13 @@ function pointBlank(
 }
 
 test('a point-blank shot lands — the muzzle itself is tested', { tag: '@nodata' }, () => {
-  // Two pigs body to body: centres 170 apart, the victim's box 85..255 down
+  // Two pigs body to body: centres 160 apart, the victim's box 80..240 down
   // +z. The pistol's barrel reaches ~155-190 world units past the shooter's
   // centre, so the round is BORN inside the box — and the update's first test
-  // used to come only after a first HIT_RADIUS substep, 75+ units on, which
+  // used to come only after a first substep, 75+ units on, which
   // for a deep spawn is already past the far wall. Play, mission 2:
   // "пистолет в плотную использованый както мимо стрельнул".
-  const victim = pigAt(0, 170)
+  const victim = pigAt(0, 160)
   const { fire, events } = pointBlank({ x: 0, y: -160, z: 230 }, victim)
   fire()
   expect(events.some((one) => one.kind === 'damaged' && one.pig === victim.id)).toBe(true)

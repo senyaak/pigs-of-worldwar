@@ -26,6 +26,7 @@
 
 import { filedIn, filedRound } from './filingGrid'
 import type { Pig } from './game'
+import { PIG_HALF } from './pigBox'
 import type { Oriented, Vec } from './orientedBox'
 import type { Point } from './pose'
 import { UNTURNED, exeSpace, meetsSphere } from './projectileBody'
@@ -37,11 +38,6 @@ export interface BlastSphere {
   at: Point
   radius: number
 }
-
-/** A pig's half-extents along the world's axes, the exe's units: the box 160 × 320
- * × 160 `Pig::Pig` gives it (0x466F19, halved by 0x405650;
- * `movement/collision-box.md` § A pig's box). */
-export const PIG_HALF = [80, 160, 80] as const
 
 /**
  * A pig's collider as a blast meets it, in the exe's space: never turned (the

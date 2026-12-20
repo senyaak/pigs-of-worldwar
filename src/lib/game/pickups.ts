@@ -20,8 +20,10 @@
 //
 // Pure: objects in, pickups out, plus the reach test.
 
-import { PIG_RADIUS, PROPOINT_TYPE, boxOf, isPickup, penetrates } from './obstacles'
+import { PROPOINT_TYPE, boxOf, isPickup, orientedOf } from './obstacles'
 import type { Obstacle } from './obstacles'
+import { overlap } from './orientedBox'
+import { pigBoxOn } from './pigBox'
 import type { MapObject } from '../formats/pog'
 import { skillFromCrate } from './skills'
 import { UNLIMITED } from './inventory'
@@ -80,12 +82,14 @@ export function pickupsOf(objects: MapObject[]): Pickup[] {
 }
 
 /**
- * Whether a pig standing here has walked into this crate: its body against
- * the crate's own box, which it is free to be inside of because a pickup is
- * kept out of the collision world.
+ * Whether a pig standing here has walked into this crate: its box
+ * (lib/game/pigBox.ts) against the crate's own, box against box
+ * (`movement/collision-box.md`, 0x402610), which it is free to be inside of
+ * because a pickup is kept out of the collision world. Across the ground only:
+ * the pig is asked as if it stood at the crate's foot.
  */
 export function reached(pickup: Pickup, x: number, z: number): boolean {
-  return penetrates(pickup.body, x, z, PIG_RADIUS)
+  return overlap(pigBoxOn({ x, y: pickup.body.bottom, z }), orientedOf(pickup.body))
 }
 
 /**

@@ -105,7 +105,7 @@
   record's, would show him the edge. The collider turns with the sign (`boxOf`,
   `lib/game/obstacles.ts`), so at that yaw the box's 256 lies along the row, and
   the row stands at 480 a crate (`CRATE_PITCH`). That leaves 224 between two
-  signs' boxes, room for the pig's body of 170 across with 54 to spare, and
+  signs' boxes, room for the pig's body of 160 across with 64 to spare, and
   1280 at the strip's gap. The row's ends stand at z = ±11808 and the end signs'
   boxes reach ±11936, 352 short of the limit of 12288 a pig is held to
   (`WORLD_LIMIT`, exe 0x3000, `lib/game/terrain.ts`), so every crate can be

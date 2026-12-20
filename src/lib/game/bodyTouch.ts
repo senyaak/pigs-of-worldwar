@@ -26,9 +26,8 @@
 // Game space (Y-down) throughout; the pair tests in the exe's space
 // (lib/game/projectileBody.ts, `exeSpace`).
 
-import { originY } from './body'
 import { fromExeFrames } from './ballistics'
-import { PIG_RADIUS, penetrates } from './obstacles'
+import { penetrates } from './obstacles'
 import type { Obstruction } from './obstacles'
 import { armed } from './grenade'
 import type { Lob, Lobbed } from './grenade'
@@ -37,28 +36,22 @@ import { chargeCentre, stillsOnTouch } from './laidCharge'
 import { lobCentre } from './lobFlight'
 import type { Oriented } from './orientedBox'
 import type { Pickup } from './pickups'
+import { pigBoxOn } from './pigBox'
 import type { Point } from './pose'
-import { UNTURNED, birthAxes, bodyOf, exeSpace, flightAxes, meetsBox } from './projectileBody'
+import { UNTURNED, birthAxes, bodyOf, exeBox, exeSpace, flightAxes, meetsBox } from './projectileBody'
 import type { BoxBody, ProjectileBody } from './projectileBody'
 import { isNullPoint, projectileCollider } from './projectileCollider'
 import { lobPose, turnsToFlight } from './projectilePose'
-import { fromExeY, toExeY } from './terrain'
+import { fromExeY } from './terrain'
 import type { ProjectileKind } from './waterContact'
 
 /**
- * A PIG's body as a round touches it: a box never turned, about the body's
- * own point (`originY`), the same box a vehicle's hull meets
- * (lib/game/hullBody.ts, `PIG_BOX`: the box class 0x4BC070, 0x4A8F02, its
- * faces along the world's axes, `movement/collision-box.md` § A pig's box is
- * not turned) — half-extent `PIG_RADIUS` each way — taken into the exe's
- * space, where its height doubles. Its size is the remake's: the exe's
- * 160 × 320 × 160 standing on the ground (0x466F19, 0x479860) is #575.
+ * A PIG's body as a round touches it: its box, 160 × 320 × 160 from its feet up
+ * and never turned (lib/game/pigBox.ts, 0x466F19, 0x479860), the one a
+ * vehicle's hull and a wall meet, taken into the space the pair tests are made
+ * in (lib/game/projectileBody.ts, `exeBox`).
  */
-export const pigBox = (pig: Pig): Oriented => ({
-  centre: exeSpace({ x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }),
-  axes: UNTURNED,
-  half: [PIG_RADIUS, toExeY(PIG_RADIUS), PIG_RADIUS]
-})
+export const pigBox = (pig: Pick<Pig, 'position'>): Oriented => exeBox(pigBoxOn(pig.position))
 
 /**
  * A LOB's body where it now is (lib/game/projectileBody.ts): its kind's

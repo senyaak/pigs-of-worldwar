@@ -27,11 +27,15 @@ import { createIndoors } from '../src/lib/game/indoors'
 import { SIDESTEP_SPEED, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { walkSpeed } from '../src/lib/game/movement'
-import { ObstacleField, PIG_RADIUS } from '../src/lib/game/obstacles'
+import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Obstacle } from '../src/lib/game/obstacles'
 import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
 import type { MapObject } from '../src/lib/formats/pog'
 import { terrain } from './fixture'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 /** A TANK's record box, as every shipped one carries it (measured over the 61
  * POGs): 640 long, 384 high, 384 wide. */
@@ -93,33 +97,32 @@ const pigBlocked = (field: ObstacleField, x: number, z: number, feet = 0): boole
 test.describe('R1 a pig meets a vehicle at its own kind\'s box', () => {
   test('WHEN a pig walks at a level TANK\'s nose THEN it stops at the kind\'s 352, not the record\'s 320', { tag: '@nodata' }, () => {
     const field = fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL)
-    // exe: 0x499D1F — a TANK's box reaches 352 ahead. The pig it meets is the
-    // remake's `PIG_RADIUS` each side, not yet the exe's 80 (0x466F19): #575,
-    // the `[gap]` in docs/facts/vehicles/hull-and-world.md.
-    expect(pigBlocked(field, 352 + PIG_RADIUS - 1, 0)).toBe(true)
-    expect(pigBlocked(field, 352 + PIG_RADIUS + 1, 0)).toBe(false)
+    // exe: 0x499D1F — a TANK's box reaches 352 ahead. The pig it meets is 80
+    // each side of its middle (movement/collision-box.md, 0x466F19).
+    expect(pigBlocked(field, 352 + PIG_SIDE - 1, 0)).toBe(true)
+    expect(pigBlocked(field, 352 + PIG_SIDE + 1, 0)).toBe(false)
     // The record's box (320 ahead) would have let it stand 32 nearer.
-    expect(pigBlocked(field, 320 + PIG_RADIUS + 16, 0)).toBe(true)
+    expect(pigBlocked(field, 320 + PIG_SIDE + 16, 0)).toBe(true)
     // Across, 192 (0x499D1F) — as wide as its record.
-    expect(pigBlocked(field, 0, 192 + PIG_RADIUS - 1)).toBe(true)
-    expect(pigBlocked(field, 0, 192 + PIG_RADIUS + 1)).toBe(false)
+    expect(pigBlocked(field, 0, 192 + PIG_SIDE - 1)).toBe(true)
+    expect(pigBlocked(field, 0, 192 + PIG_SIDE + 1)).toBe(false)
   })
 
   test('…and at an AM_TANK\'s nose at 320, where its record\'s box reaches 352', { tag: '@nodata' }, () => {
     const field = fieldWith(record('AM_TANK', AM_TANK_RECORD), ALONG_X, LEVEL)
     // exe: 0x499CE0 — an AM_TANK's box reaches 320 ahead.
-    expect(pigBlocked(field, 320 + PIG_RADIUS - 1, 0)).toBe(true)
-    expect(pigBlocked(field, 320 + PIG_RADIUS + 1, 0)).toBe(false)
+    expect(pigBlocked(field, 320 + PIG_SIDE - 1, 0)).toBe(true)
+    expect(pigBlocked(field, 320 + PIG_SIDE + 1, 0)).toBe(false)
   })
 
   test('WHEN the TANK is TURNED a quarter THEN its long side lies along the turn', { tag: '@nodata' }, () => {
     const field = fieldWith(record('TANK', TANK_RECORD), ALONG_Z, LEVEL)
     // exe: 0x4A847E — the yaw turns the box with the hull: 352 now along z…
-    expect(pigBlocked(field, 0, -(352 + PIG_RADIUS - 1))).toBe(true)
-    expect(pigBlocked(field, 0, -(352 + PIG_RADIUS + 1))).toBe(false)
+    expect(pigBlocked(field, 0, -(352 + PIG_SIDE - 1))).toBe(true)
+    expect(pigBlocked(field, 0, -(352 + PIG_SIDE + 1))).toBe(false)
     // …and 192 along x.
-    expect(pigBlocked(field, 192 + PIG_RADIUS - 1, 0)).toBe(true)
-    expect(pigBlocked(field, 192 + PIG_RADIUS + 1, 0)).toBe(false)
+    expect(pigBlocked(field, 192 + PIG_SIDE - 1, 0)).toBe(true)
+    expect(pigBlocked(field, 192 + PIG_SIDE + 1, 0)).toBe(false)
   })
 
   test('WHEN a pig WALKS at a turned TANK THEN it is stopped at the kind\'s end', { tag: '@nodata' }, () => {
@@ -128,11 +131,11 @@ test.describe('R1 a pig meets a vehicle at its own kind\'s box', () => {
     const Z = 2048
     const field = fieldWith(record('TANK', TANK_RECORD, { z: Z }), ALONG_Z, LEVEL)
     const state: LocomotionState = createLocomotion(query, 0, 0, 0)
-    const face = Z - 352 - PIG_RADIUS
+    const face = Z - 352 - PIG_SIDE
     const speed = walkSpeed(GRUNT_WALK_GRANT)
     // Long enough to reach the face and scrape a quarter of the way round its
     // end (192 of box and a pig, at the sidestep's own speed) — never round it.
-    const seconds = face / speed + (192 + PIG_RADIUS) / SIDESTEP_SPEED / 4
+    const seconds = face / speed + (192 + PIG_SIDE) / SIDESTEP_SPEED / 4
     for (let i = 0; i < Math.round(seconds / FRAME_SECONDS); i++) {
       updateLocomotion(state, query, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS, field)
     }
@@ -151,10 +154,10 @@ test.describe('R1 a pig meets a vehicle at its own kind\'s box', () => {
     const edge = 352 * Math.cos(lean) + 192 * Math.sin(lean)
     expect(edge).toBeCloseTo(380, 0)
     const feet = BODY + 192 * Math.cos(lean) - 352 * Math.sin(lean) + 1
-    expect(pigBlocked(field, edge + PIG_RADIUS - 1, 0, feet)).toBe(true)
-    expect(pigBlocked(field, edge + PIG_RADIUS + 1, 0, feet)).toBe(false)
+    expect(pigBlocked(field, edge + PIG_SIDE - 1, 0, feet)).toBe(true)
+    expect(pigBlocked(field, edge + PIG_SIDE + 1, 0, feet)).toBe(false)
     // A level TANK would have let it stand there.
-    expect(pigBlocked(fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL), edge + PIG_RADIUS - 1, 0, feet)).toBe(false)
+    expect(pigBlocked(fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL), edge + PIG_SIDE - 1, 0, feet)).toBe(false)
   })
 
   test('WHEN the TANK ROLLS 10° THEN it is wider to its lifted side', { tag: '@nodata' }, () => {
@@ -164,9 +167,9 @@ test.describe('R1 a pig meets a vehicle at its own kind\'s box', () => {
     // the body; a pig whose feet are just under that edge meets it there.
     const side = 192 * Math.cos(lean) + 192 * Math.sin(lean)
     const feet = BODY + 192 * Math.cos(lean) - 192 * Math.sin(lean) + 1
-    expect(pigBlocked(field, 0, side + PIG_RADIUS - 1, feet)).toBe(true)
-    expect(pigBlocked(field, 0, side + PIG_RADIUS + 1, feet)).toBe(false)
-    expect(pigBlocked(fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL), 0, side + PIG_RADIUS - 1, feet)).toBe(false)
+    expect(pigBlocked(field, 0, side + PIG_SIDE - 1, feet)).toBe(true)
+    expect(pigBlocked(field, 0, side + PIG_SIDE + 1, feet)).toBe(false)
+    expect(pigBlocked(fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL), 0, side + PIG_SIDE - 1, feet)).toBe(false)
   })
 })
 
