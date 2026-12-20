@@ -39,6 +39,7 @@ export type Screen =
   | 'careerPath'
   | 'multiPlayer'
   | 'levelSelect'
+  | 'sideScreen'
 
 interface ScreenHooks {
   selected(): number
@@ -192,14 +193,62 @@ export async function choose(
   await tap(page, 'menuSelect')
 }
 
-/** From MULTI-PLAYER into a battle: DONE, an item of MULTI-PLAYER SELECT LEVEL,
- * and a level of its list. */
+/** Light row `row` of a screen, whatever it says: two TEAM rows of
+ * MULTI-PLAYER can read alike. */
+export async function lightRow(page: Page, row: number, screen: Screen): Promise<void> {
+  for (let at = await selection(page, screen); at !== row; at = await selection(page, screen)) {
+    await nudge(page, row > at ? 'menuDown' : 'menuUp', screen)
+  }
+  await standing(page, screen)
+}
+
+/** The word a MULTI-PLAYER slot can say. */
+export type SlotWord = 'PLAYER' | 'CPU' | 'OFF'
+
+/** MULTI-PLAYER's four slots set to `words`, a RIGHT at a time: the slots stand
+ * from one visit to the next, wherever the last spec left them. */
+export async function setSlots(page: Page, words: readonly [SlotWord, SlotWord, SlotWord, SlotWord]): Promise<void> {
+  for (const [row, word] of words.entries()) {
+    const says = async (): Promise<string> => (await labels(page, 'multiPlayer'))[row]
+    if ((await says()).startsWith(word)) continue
+    await lightRow(page, row, 'multiPlayer')
+    for (let step = 0; step < 3 && !(await says()).startsWith(word); step++) await tap(page, 'menuRight')
+    expect(await says(), `TEAM row ${row}`).toMatch(new RegExp(`^${word}`))
+  }
+}
+
+/** Every side's PLAYER screen passed on NEXT PLAYER, where the light comes up,
+ * to START GAME's battle. */
+export async function passSides(page: Page): Promise<void> {
+  await expect(page.locator('#sides')).toBeVisible()
+  for (let side = 0; ; side++) {
+    await expect.poll(() => sideOnScreen(page), { message: `side ${side}'s screen` }).toBe(side)
+    await standing(page, 'sideScreen')
+    const last = (await labels(page, 'sideScreen'))[3] === 'START GAME'
+    await tap(page, 'menuSelect')
+    if (last) break
+  }
+}
+
+/** The side a MULTI-PLAYER PLAYER screen is for. */
+export const sideOnScreen = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const view = (window as unknown as { pow?: { sideScreen?: { side(): number } } }).pow?.sideScreen
+    if (!view) throw new Error('window.pow.sideScreen is missing')
+    return view.side()
+  })
+
+/** From MULTI-PLAYER into a battle of two players: A and B PLAYER, C and D OFF,
+ * DONE, an item of MULTI-PLAYER SELECT LEVEL, a level of its list, and the two
+ * sides' PLAYER screens. */
 export async function startSkirmish(page: Page, item: string, level: string): Promise<void> {
   await expect(page.locator('#multiplayer')).toBeVisible()
+  await setSlots(page, ['PLAYER', 'PLAYER', 'OFF', 'OFF'])
   await choose(page, 'DONE', 'multiPlayer')
   await expect(page.locator('#levelselect')).toBeVisible()
   await choose(page, item, 'levelSelect')
   await choose(page, level, 'levelSelect')
+  await passSides(page)
   await expect(page.locator('#battle')).toBeVisible({ timeout: 15_000 })
 }
 

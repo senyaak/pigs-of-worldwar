@@ -34,6 +34,7 @@ export type FrontendRecord =
   | 'multiplayer'
   | 'reallyquit'
   | 'levelselect'
+  | 'sides'
   | 'ask'
   | 'controls'
   | 'quitapp'

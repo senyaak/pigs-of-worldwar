@@ -12,12 +12,10 @@ import {
   ROW_COUNT,
   ROW_TEXT,
   SLOT_TEXT,
-  SlotState,
-  fielded,
-  multiPlayerRows,
-  startable
+  multiPlayerRows
 } from '../src/lib/game/multiPlayerRows'
-import type { Slots } from '../src/lib/game/multiPlayerRows'
+import { SlotState } from '../src/lib/game/multiPlayerSlots'
+import type { Slots } from '../src/lib/game/multiPlayerSlots'
 import { Shade } from '../src/lib/game/textShade'
 
 const { Player, Cpu, Off } = SlotState
@@ -97,13 +95,4 @@ test('DONE and NETWORK go dark unless one PLAYER and two slots not OFF', { tag: 
   expect(shades([Player, Cpu, Off, Off])).toEqual([Shade.Plain, Shade.Plain])
   expect(shades([Player, Off, Off, Off])).toEqual([Shade.Dark, Shade.Dark])
   expect(shades([Cpu, Cpu, Cpu, Cpu])).toEqual([Shade.Dark, Shade.Dark])
-  expect(startable([Player, Off, Off, Off])).toBe(false)
-  expect(startable([Off, Off, Cpu, Player])).toBe(true)
-})
-
-test('the player count is every slot not OFF, a CPU slot included', { tag: '@nodata' }, () => {
-  // exe: frontend/multi-player-slots.md — DONE adds one per slot not OFF
-  // (0x42BFB6).
-  expect(fielded([Player, Player, Off, Off])).toBe(2)
-  expect(fielded([Player, Cpu, Cpu, Off])).toBe(3)
 })

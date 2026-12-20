@@ -60,7 +60,11 @@ const loaded = (): Promise<void> => new Promise((done) => setImmediate(done))
  * sides in `fallen` lose theirs and the turn is handed over. What the music
  * does with it.
  */
-async function endBattle(players: number, fallen: number[], { training = false, death = Death.Pass } = {}) {
+async function endBattle(
+  players: number,
+  fallen: number[],
+  { training = false, death = Death.Pass, computer = (side: number): boolean => side < 0 } = {}
+) {
   const host = globalThis as unknown as { window?: unknown }
   const pow: { music?: MusicConsole } = {}
   host.window = {
@@ -104,7 +108,8 @@ async function endBattle(players: number, fallen: number[], { training = false, 
       },
       bus,
       onChanged: () => {},
-      query: terrain(flat)
+      query: terrain(flat),
+      computer
     })
     // The opening's frame: nothing drops, the first card goes up.
     engine.update(STEP_SECONDS)
@@ -177,6 +182,14 @@ test('#712 R2 a multi-player game emptied stops the music; one side left alone, 
   // first (0x49676F..0x496784).
   expect(await endBattle(2, [1])).toMatchObject(END)
   expect(await endBattle(2, [0])).toMatchObject(END)
+})
+
+test('#693 R5 a multi-player game whose computer side is left alone is lost: the music stops', { tag: '@nodata' }, async () => {
+  // exe: 2 when one computer side is left and no human's (0x49675F..0x49676E),
+  // whatever the number of players; 0x48FA6F stops the music for it.
+  expect(await endBattle(2, [0], { computer: (side) => side === 1 })).toMatchObject(SILENCE)
+  // …and the human side left alone against it is still the win (0x49676F..0x496784).
+  expect(await endBattle(2, [1], { computer: (side) => side === 1 })).toMatchObject(END)
 })
 
 test('#712 R2 the last pig of every side killed at the hit ends the battle too, with one player and with two', { tag: '@nodata' }, async () => {

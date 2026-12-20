@@ -83,7 +83,10 @@ const EXITS: [string, { click: string } | { fire: string } | { key: Action } | {
   ['#player', { key: 'menuEscape' }],
   ['#multiplayer', { key: 'menuEscape' }],
   // ESC in the level list is back to the items, and on those the MAIN MENU.
-  ['#levelselect', { key: 'menuEscape' }]
+  ['#levelselect', { key: 'menuEscape' }],
+  // ESC on a side's PLAYER screen is the MAIN MENU (0x47ED5F); over its pig
+  // menu it closes the menu first.
+  ['#sides', { key: 'menuEscape' }]
 ]
 
 /**

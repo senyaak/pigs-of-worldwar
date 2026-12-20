@@ -17,11 +17,26 @@
 // adds 60 (lib/game/landing.ts). At 250 the idle picker stands the pig in clip 29
 // (0x472210, `anim/idle.md`), as it does for ten points or under.
 //
+// The blows add to it as they land:
+//
+// - a blast, twice the damage its arm of `Pig::OnHit` deals, in 128ths of a
+//   point, right after `TakeDamage` (0x477C54; `blowExertion` below,
+//   lib/game/blast.ts);
+// - a round's direct hit, `Pig::HitByProjectile`, twice the damage it deals
+//   the same way, on the first hit (0x47883E) and on a later pellet that pays
+//   (0x4788B5; lib/game/bullets.ts);
+// - the melee, its weapon's knockback, 75 to 200 (0x478621; lib/game/melee.ts,
+//   lib/game/strikes.ts).
+//
+// And the key-frame events: 22, the heave, adds 50 (0x473C0F,
+// lib/game/heave.ts).
+//
 // Pure: pigs in, their counters out.
 
 import { FRAME_SECONDS } from './ballistics'
 import type { Pig } from './game'
 import { isDead, woundBand } from './health'
+import { DAMAGE_UNIT } from './projectile'
 
 /** The bit `Pig::Walk` raised this frame, as `UpdateMovement` reads it. */
 export enum Effort {
@@ -57,6 +72,12 @@ export const WINDED_AT = 250
 export const exert = (pig: Pig, amount: number): void => {
   pig.exertion = Math.min(EXERTION_MAX, Math.max(0, pig.exertion + amount))
 }
+
+/** What a blow of `points` adds: twice the damage, counted in the 128ths
+ * `TakeDamage` is handed (`lea eax,[edi+edi]` beside the write at 0x477C64 for a
+ * blast; `shl eax,1` at 0x478855 and 0x4788C5 for a round). A blow of a point
+ * gives 256, past the winded 250; two points or more meet the clamp's 300. */
+export const blowExertion = (points: number): number => 2 * points * DAMAGE_UNIT
 
 /** Whether the pig stands winded: clip 29, the same stand ten points buys. */
 export const winded = (pig: Pig): boolean => pig.exertion >= WINDED_AT
