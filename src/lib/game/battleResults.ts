@@ -16,7 +16,8 @@
 //   0x45F6B0, which in a survival game is the side with strictly the most
 //   health on its pigs still in (0x45F1D0, 0x45F26A..0x45F286, summed by
 //   0x4991A0), −1 on a tie at the top (0x47E512..0x47E523);
-// - with nobody left the end code is 1, and the outcome −1 (0x47E531);
+// - any other end code, nobody left (1) or a computer side left alone (2), and
+//   the outcome is −1 (0x47E50D, 0x47E531);
 // - the pause menu's ABORT: −2 (0x47E643).
 //
 // Only a survival game is worked out here: no battle is a death match yet.
@@ -25,6 +26,7 @@
 //
 // Pure: the battle's sides and tally in, the results out.
 
+import { EndCode } from './endOfGame'
 import type { Pig, Player } from './game'
 import { isDead } from './health'
 import type { ScoreboardTally } from './scoreboard'
@@ -35,18 +37,14 @@ export type SideIndex = number
 /** No side leads: a tie at the top, or an end that was not code 3 (0x47E531). */
 export const NO_LEADER: SideIndex = -1
 /** The pause menu's ABORT (0x47E643). */
-export const ABORTED: SideIndex = -2
+export const ABORTED = -2
 
 /** How many slots of a team the pages read (0x483DC2..0x483E2C). */
 export const PAGE_SLOTS = 5
 
-/** How the battle was left. */
-export enum BattleEnd {
-  /** It ended itself: one side left, or none. */
-  Itself = 'itself',
-  /** The pause menu's ABORT. */
-  Aborted = 'aborted'
-}
+/** How the battle was left: with the code it ended itself with, or on the pause
+ * menu's ABORT. */
+export type BattleEnd = EndCode | typeof ABORTED
 
 /** One pig's line of the tally (the roster slot's four fields). */
 export interface ResultPig {
@@ -95,10 +93,9 @@ export function battleResults(players: readonly Player[], tally: ScoreboardTally
     })),
     score: tally.score(side)
   }))
-  if (end === BattleEnd.Aborted) return { sides, outcome: ABORTED }
+  if (end === ABORTED) return { sides, outcome: ABORTED }
+  if (end !== EndCode.Won) return { sides, outcome: NO_LEADER }
   const standing = (player: Player): number =>
     player.pigs.filter((pig) => !isDead(pig)).reduce((sum, pig) => sum + pig.health, 0)
-  // Nobody left is end code 1, not 3 (`turns/game-over-counters.md`); the
-  // health test would call it a tie at 0 all the same.
   return { sides, outcome: strictLeader(players.map(standing)) }
 }

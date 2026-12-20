@@ -36,6 +36,7 @@ import { initNameScreen } from './ui/nameScreen'
 import { initPlayerScreen } from './ui/playerScreen'
 import { initMultiPlayer } from './ui/multiPlayer'
 import { initLevelSelect } from './ui/levelSelect'
+import { initSideScreen } from './ui/sideScreen'
 import { initFileBrowser } from './ui/fileBrowser'
 import { initArchiveView } from './ui/archiveView'
 import { initModelViewer } from './ui/modelViewer'
@@ -76,6 +77,20 @@ import {
 } from '../../lib/game/save'
 import { isTrainingGround } from '../../lib/game/tutorial'
 import { createBackLinks } from '../../lib/game/backLinks'
+import type { LevelPick } from '../../lib/game/levelSelect'
+import {
+  changeTeam,
+  newSides,
+  openSide,
+  renameSetUpPig,
+  renameSide,
+  stepRank,
+  swapSetUpPigs
+} from '../../lib/game/multiPlayerSetup'
+import type { PigSlot, SetUpSide, SideNumber } from '../../lib/game/multiPlayerSetup'
+import { SlotState } from '../../lib/game/multiPlayerSlots'
+import { nations } from '../../lib/game/teams'
+import type { Team } from '../../lib/game/teams'
 import type { FrontendRecord } from '../../lib/game/backLinks'
 import { NAUGHTY_PIGS_TEXT, cheatPick, isNaughtyPigs } from '../../lib/game/cheatLevelSelect'
 import {
@@ -170,6 +185,7 @@ const panels: Record<View, HTMLElement[]> = {
   player: [byId('player')],
   multiplayer: [byId('multiplayer')],
   levelselect: [byId('levelselect')],
+  sides: [byId('sides')],
   battle: [byId('battle')],
   browser: [byId('browser'), byId('file-list')],
   archive: [byId('archive-view')],
@@ -615,8 +631,8 @@ function toBriefing(replayAt?: number, fought?: FoughtPig[]): void {
   const level = (save && mapAt(position)) || NO_CAMPAIGN_MAP
   // WHO takes the field is the SAVE's: the first `fieldedAt` of the roster,
   // under the team's own name — one pig on the training ground, three at
-  // ESTU, five from then on. The roster is packed standing-first by
-  // `regroup`, so the front slots are the front line (lib/game/roster.ts).
+  // ESTU, five from then on. `regroup` fills every hole a win leaves from the
+  // bench, so the front slots are the front line (lib/game/roster.ts).
   //
   // A REPLAY hands in the squad that FINISHED the mission instead — the
   // save's own record, with the ranks they wore then (`[play]`, 2026-08-26:
@@ -731,7 +747,7 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
     // holds those slots today.
     const shown = (pig: FoughtPig): Pig => ({
       name: pig.name, identity: pig.identity, rank: pig.rank,
-      missions: 0, score: 0, fell: -1, rotations: freshRotations()
+      missions: 0, score: 0, fell: -1, rotations: freshRotations(), lossMark: false
     })
     const bench = save.squad.filter((pig) => !replaySquad.some((one) => one.name === pig.name))
     const squad = [...replaySquad, ...bench].slice(0, SQUAD_SIZE).map(shown)
@@ -745,8 +761,8 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
   // The battle's dead land on the ROSTER first, in the order they went down —
   // the original writes `pig+0x2C` on the live team the same way — so the
   // debrief's fates and `missionWonResult`'s losses both read the truth.
-  // Not for good yet: CONTINUE settles it through `acceptMission`, and every
-  // other way out stands the squad back up (`discardMission`).
+  // Not for good yet: CONTINUE and EDIT SQUAD settle it through
+  // `acceptMission`, and RETRY stands the squad back up (`discardMission`).
   for (const slot of fallen) fall(save.squad, slot)
   // BOOT CAMP NEVER SEES THE DEBRIEF (`showsDebrief`, 0x47E61F): a win is
   // settled at once — `EndOfMission` and no award (0x47E69A..0x47E6B1) — and
@@ -763,9 +779,11 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
     return
   }
   if (exit === 'won') campaign.missionWonResult(kills, points, rotations)
+  else campaign.missionLostResult(rotations)
   // The debrief reads the save AS THE MISSION FOUND IT — the position still
   // naming the played mission, the squad carrying its fell marks; the settled
-  // result waits in `campaign.afterMission()` for CONTINUE to take it.
+  // result waits in `campaign.afterMission()` for CONTINUE (a win) or EDIT
+  // SQUAD (a loss) to take it.
   debrief.show(exit === 'won', save, points)
   show('debrief')
   void debrief.load()
@@ -818,9 +836,12 @@ function settleMission(): void {
 // position, tokens — prints the NEWSPAPER (a campaign win only —
 // never the training ground, a loss or a retry, the exe's own gates) and
 // stands on the squad; ESCAPE is RETRY, which throws the result away and
-// takes the field again. A LOSS, and an ABORT with it: SPACE is RETRY (there
-// is nothing to take — the manual's "do the level all over again"), ESCAPE is
-// EDIT SQUAD, which walks away to the squad with the mission still waiting.
+// takes the field again. A LOSS, and an ABORT with it: SPACE is RETRY, the
+// rollback to the record START MISSION backed up (the manual's "do the level
+// all over again"); ESCAPE is EDIT SQUAD, which takes what the loss page left
+// — all eight pigs, the dead stood up and marked, no step, no reward — and
+// walks to the squad with the mission still waiting (`debrief/edit-squad.md`;
+// `campaign.missionLostResult`).
 const debrief = initDebrief({
   onContinue: () => {
     // A REPLAY's CONTINUE banks the record instead of accepting a step:
@@ -849,7 +870,10 @@ const debrief = initDebrief({
     startMission()
   },
   onEditSquad: () => {
-    campaign.discardMission()
+    // A replay's battle never touched the live roster, so there is nothing
+    // of it to keep (the replay is the remake's own; #703 removes it).
+    if (replaying !== null) campaign.discardMission()
+    else campaign.acceptMission()
     replaying = null
     replaySquad = []
     backToFrontend()
@@ -1092,6 +1116,12 @@ const closeRename = (): void => {
 // roster and straight back to the squad, the exe's own path (0x42B118).
 const nameScreen = initNameScreen({
   onName: (name) => {
+    if (sideNaming !== null) {
+      const { what, slot } = sideNaming
+      setUp = what === SideNaming.Team ? renameSide(setUp, sideAt, name) : renameSetUpPig(setUp, sideAt, slot, name)
+      closeSideNaming()
+      return
+    }
     if (renaming !== null) {
       const slot = renaming
       campaign.amend((save) => renamePig(save, slot, name))
@@ -1106,10 +1136,10 @@ const nameScreen = initNameScreen({
     chosenBegun = true
     startCampaign(name, chosenNation)
   },
-  onBack: () => (renaming === null ? goBack() : closeRename()),
-  // Over the squad it closes, as every overlay does (0x47ED39..0x47ED54); the
-  // team's own goes to the main menu.
-  onEscape: () => (renaming === null ? toMainMenu() : closeRename())
+  onBack: () => (sideNaming !== null ? closeSideNaming() : renaming === null ? goBack() : closeRename()),
+  // Over the squad or a side's screen it closes, as every overlay does
+  // (0x47ED39..0x47ED54); the team's own goes to the main menu.
+  onEscape: () => (sideNaming !== null ? closeSideNaming() : renaming === null ? toMainMenu() : closeRename())
 })
 
 /** An edit went through: the squad screen shows the moved save. */
@@ -1215,8 +1245,9 @@ function startCampaign(name: string, nation: number): void {
 /** A skirmish as the level select started it: what ESC on its page plays again. */
 interface Skirmish {
   map: string
-  players: number
   deathMatch: boolean
+  /** The sides as their PLAYER screens left them. */
+  sides: SetUpSide[]
 }
 /** The last skirmish started, or null before one. */
 let lastSkirmish: Skirmish | null = null
@@ -1225,12 +1256,30 @@ function startSkirmish(skirmish: Skirmish): void {
   campaignBattle = false
   skirmishBattle = true
   lastSkirmish = skirmish
-  void battle.open(skirmish.map, true, [], undefined, skirmish.players).then((opened) => opened.ok && show('battle'))
+  const { map, sides } = skirmish
+  void battle
+    .open(map, true, sides.map((side) => side.nation), undefined, sides.length, undefined, undefined, sides)
+    .then((opened) => opened.ok && show('battle'))
 }
 
+/** The six nations' team and pig names, out of `fetext` (lib/game/teams.ts). */
+const teams = (): Team[] => nations(Array.from({ length: TEXTS_READ }, (_, at) => feText(at)))
+const TEXTS_READ = 226
+
+// A MULTI-PLAYER game's sides as they are set up (lib/game/multiPlayerSetup.ts):
+// made at DONE, dressed and changed on their PLAYER screens, kept over the
+// battles until DONE makes them again. Each side's random nation is the front
+// end's own roll, `Math.random` here, not the battle's.
+let setUp: SetUpSide[] = []
+/** The side whose PLAYER screen is up. */
+let sideAt: SideNumber = 0
+/** The level picked, which START GAME opens. */
+let picked: LevelPick | null = null
+
 const multiPlayer = initMultiPlayer({
-  onDone: (players) => {
-    levelSelect.open(players)
+  onDone: (playedBy) => {
+    setUp = newSides(playedBy, teams(), Math.random)
+    levelSelect.open(setUp.length)
     openRecord('levelselect')
   },
   onBack: goBack,
@@ -1238,12 +1287,78 @@ const multiPlayer = initMultiPlayer({
 })
 
 // MULTI-PLAYER SELECT LEVEL — record 28 and its level list, record 31. A level
-// picked opens its battle at once; the PLAYER screen the exe shows once for
-// every side in between is senyaak/pigs-of-worldwar#693.
+// picked opens the first side's PLAYER screen, record 34, which is arrived at
+// with no way back but its own (0x42C60F..0x42C621).
 const levelSelect = initLevelSelect({
-  onPick: ({ map, deathMatch }, players) => startSkirmish({ map, players, deathMatch }),
+  onPick: (pick) => {
+    picked = pick
+    toSide(0)
+  },
   onBack: goBack,
   onEscape: toMainMenu
+})
+
+/** Side `at`'s PLAYER screen, dressed the first time it opens. */
+function toSide(at: SideNumber): void {
+  sideAt = at
+  setUp = openSide(setUp, at, teams(), Math.random)
+  sideScreen.show(setUp, at)
+  show('sides', Way.Unlinked)
+  void sideScreen.load()
+}
+
+/** Whose name the entry over a side's screen is, while it is up. */
+enum SideNaming {
+  Team,
+  Pig
+}
+let sideNaming: { what: SideNaming; slot: PigSlot } | null = null
+
+/** The name entry closing back onto the side's screen, the light where it was. */
+const closeSideNaming = (): void => {
+  sideNaming = null
+  renameClosing = true
+  sideScreen.returning()
+  sideScreen.show(setUp, sideAt)
+  show('sides', Way.Unlinked)
+}
+
+const openSideNaming = (what: SideNaming, slot: PigSlot): void => {
+  sideNaming = { what, slot }
+  nameScreen.use(what === SideNaming.Team ? 'team' : 'pig')
+  show('name', Way.Unlinked)
+  void nameScreen.load()
+}
+
+/** A change on the side's screen: the screen shows the moved sides. */
+const amendSides = (next: SetUpSide[]): void => {
+  setUp = next
+  sideScreen.show(setUp, sideAt)
+}
+
+const sideScreen = initSideScreen({
+  renameTeam: () => openSideNaming(SideNaming.Team, 0),
+  changeTeam: () => amendSides(changeTeam(setUp, sideAt, teams(), Math.random)),
+  stepRank: (slot, by) => amendSides(stepRank(setUp, sideAt, slot, by)),
+  renamePig: (slot) => openSideNaming(SideNaming.Pig, slot),
+  swap: (a, b) => amendSides(swapSetUpPigs(setUp, sideAt, a, b)),
+  onNext: () => {
+    if (sideAt < setUp.length - 1) {
+      toSide(sideAt + 1)
+      return
+    }
+    if (picked === null) {
+      console.warn('START GAME with no level picked: back to the level select')
+      openRecord('levelselect', Way.Unlinked)
+      return
+    }
+    startSkirmish({ map: picked.map, deathMatch: picked.deathMatch, sides: setUp })
+  },
+  // The first side's BACK goes to the level list (0x42DA8F..0x42DAD2): the
+  // level select keeps the cursor where the pick left it, in the list.
+  onBack: () => (sideAt > 0 ? toSide(sideAt - 1) : openRecord('levelselect', Way.Unlinked)),
+  onEscape: toMainMenu,
+  afterRecord: () => recordLeft
 })
 
 /**
@@ -1304,7 +1419,8 @@ const screens = {
   name: nameScreen,
   player: playerScreen,
   multiplayer: multiPlayer,
-  levelselect: levelSelect
+  levelselect: levelSelect,
+  sides: sideScreen
 } satisfies Record<FrontendRecord, unknown>
 /**
  * …and the mission chain's four, which have no bars to read. The DEBRIEF
@@ -1437,7 +1553,11 @@ if (window.pow) {
     open: async (page, results: BattleResults) => {
       skirmishBattle = true
       campaignBattle = false
-      lastSkirmish = lastSkirmish ?? { map: 'PLAY1', players: results.sides.length, deathMatch: page === ResultsPage.DeathMatch }
+      lastSkirmish = lastSkirmish ?? {
+        map: 'PLAY1',
+        deathMatch: page === ResultsPage.DeathMatch,
+        sides: newSides(results.sides.map(() => SlotState.Player), teams(), Math.random)
+      }
       resultsExits.length = 0
       battleResults.show(page, results)
       show('results')
@@ -1488,17 +1608,28 @@ if (window.pow) {
   // is up at all.
   window.pow.pigMenu = playerScreen.menu
   window.pow.careerPath = playerScreen.career
-  window.pow.multiPlayer = view(multiPlayer)
-  // `open` puts the level select up for a game of `sides`, which MULTI-PLAYER's
-  // fixed slots make two of (senyaak/pigs-of-worldwar#693).
+  // …and what the front end's bank has played, the one way a spec hears
+  // MULTI-PLAYER's steps and DONE's refusal.
+  window.pow.multiPlayer = { ...view(multiPlayer), heard: multiPlayer.heard }
+  // `open` puts the level select up for a game of `sides`, every one a player's,
+  // as DONE would have made them.
   window.pow.levelSelect = {
     ...view(levelSelect),
     focus: levelSelect.focus,
     rows: levelSelect.rows,
     open: (sides) => {
+      setUp = newSides(Array.from({ length: sides }, () => SlotState.Player), teams(), Math.random)
       levelSelect.open(sides)
       openRecord('levelselect')
     }
+  }
+  window.pow.sideScreen = {
+    ...view(sideScreen),
+    board: sideScreen.board,
+    side: sideScreen.side,
+    sides: () => [...setUp],
+    arrows: sideScreen.arrows,
+    menu: sideScreen.menu
   }
   // The frontend's particle list: what is on it, and a cloud, a burst or a
   // sparkle on demand.

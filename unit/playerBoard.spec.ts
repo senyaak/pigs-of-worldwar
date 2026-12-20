@@ -11,7 +11,8 @@ import {
   boardBox,
   boardCentre,
   missionRows,
-  pigRows
+  pigRows,
+  sidePigRows
 } from '../src/renderer/src/ui/playerBoard'
 
 test('the board is its own box, top 334, centred on 332', { tag: '@nodata' }, () => {
@@ -52,4 +53,12 @@ test('START MISSION lit: a blank line, NEXT MISSION = at 374 and the name at 391
   // name is one more line, 74.
   expect(missionRows(1)).toEqual({ tokens: 336, caption: 374, name: [391] })
   expect(missionRows(2)).toEqual({ tokens: 336, caption: 374, name: [391, 408] })
+})
+
+test("#693: a MULTI-PLAYER side's lit pig: its name at 338, its class at 355, its counts at 374", { tag: '@nodata' }, () => {
+  // exe: frontend/player-screen.md § The BOARD's words — with more teams than
+  // one no tokens are printed (0x428916) and no price (0x4289F3): `/S/S` and
+  // the name (0x428978), a line, the class, a line, the counts' `/S`
+  // (0x428A59): pens 4, 21, 40.
+  expect(sidePigRows()).toEqual({ name: 338, rank: 355, counts: 374 })
 })

@@ -19,8 +19,10 @@ import { SHADOW_IMAGE } from '../../../../lib/game/shadow'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
 import { PLAYERS, fieldMap, musterGame } from '../../../../lib/game/muster'
 import type { OwnSquad } from '../../../../lib/game/muster'
+import { isComputers } from '../../../../lib/game/multiPlayerSetup'
+import type { SetUpSide } from '../../../../lib/game/multiPlayerSetup'
 import { killsBySlot } from '../../../../lib/game/roster'
-import { BattleEnd, battleResults } from '../../../../lib/game/battleResults'
+import { ABORTED, battleResults } from '../../../../lib/game/battleResults'
 import {
   HAT_ARCHIVE,
   HAT_CLASSES,
@@ -82,7 +84,8 @@ export type Opened = { ok: true } | { ok: false; why: Error }
 /** (Re)start the battle on `name` — fresh spawns, fresh turn order. A load
  * failure leaves whatever battle was running untouched. `drop` is whether the
  * squads come down under canopies or stand on their markers at once. `trees`
- * is the map's own chance, which its trees are picked by at High Detail. */
+ * is the map's own chance, which its trees are picked by at High Detail.
+ * `setUp` is a MULTI-PLAYER game's sides, none in any other. */
 export const start = async (
   core: UiCore,
   name: string,
@@ -91,7 +94,8 @@ export const start = async (
   own?: OwnSquad,
   players: number = PLAYERS,
   roll: Random = Math.random,
-  trees: Random = Math.random
+  trees: Random = Math.random,
+  setUp: readonly SetUpSide[] = []
 ): Promise<Opened> => {
   const { canvasHost, hud, speech, input, mode, level, detail, state } = core
   state.opens += 1
@@ -129,7 +133,7 @@ export const start = async (
   state.cued = new Set()
   state.step = 0
   state.verdict = null
-  state.endedItself = false
+  state.ended = null
   state.fallen = []
   state.points = []
   // A fresh level is the tutorial's first rung again, whoever asked for it —
@@ -147,7 +151,8 @@ export const start = async (
 
   // Only the records this many players get, and the squads off them: a map
   // does not place the same things in every game, and the count is the
-  // battle's own — two off MULTI-PLAYER (lib/game/muster.ts, `fieldMap`). The
+  // battle's own — every slot not OFF off MULTI-PLAYER (lib/game/muster.ts,
+  // `fieldMap`). The
   // roll is Team Lard's name rows, the campaign's last enemy and no one else's,
   // so two machines need not share it. The last mission's army is off its own
   // names (lib/game/finalArmy.ts).
@@ -158,7 +163,8 @@ export const start = async (
     own,
     players,
     roll,
-    finalNames(name, textResult.strings)
+    finalNames(name, textResult.strings),
+    setUp
   )
   // …and its bushes and trees as the Detail Level has them, over the records
   // this game really has, which is when the exe's loader swaps them
@@ -377,6 +383,10 @@ export const start = async (
     },
     game: state.game,
     detail: detail.battleLoads(NETWORK_GAME),
+    // The MACHINE's sides: in a MULTI-PLAYER game the ones whose slot said CPU
+    // (0x42D068..0x42D0AD), in any other everyone but side 0 — the campaign's
+    // own, which the spawn order puts first (lib/game/muster.ts).
+    computer: (side) => (setUp.length > 0 ? isComputers(setUp[side]) : side > 0),
     onGameChanged: () => updateTileText(core),
     map: name,
     drop,
@@ -417,7 +427,7 @@ export const leave = (core: UiCore): void => {
   // tally and the outcome: a battle that ended itself or the pause menu's
   // ABORT, which leaves its verdict without ending (./pause.ts). The
   // toolbar's walk-out has no page (lib/game/battleResults.ts).
-  const end = state.endedItself ? BattleEnd.Itself : state.verdict === 'lost' ? BattleEnd.Aborted : null
+  const end = state.ended !== null ? state.ended : state.verdict === 'lost' ? ABORTED : null
   const results = game && scene && end !== null ? battleResults(game.players, scene.battle.tally, end) : null
   // …and its last frame, before the scene that drew it is let go.
   state.lastScreen = captureScreen(core)

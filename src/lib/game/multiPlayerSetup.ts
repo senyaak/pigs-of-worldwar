@@ -1,0 +1,181 @@
+// THE SIDES OF A MULTI-PLAYER GAME AS THEY ARE SET UP: each one's nation, team
+// name and pigs, which the PLAYER screen (record 34) shows and changes one side
+// after another (`frontend/multi-player-setup.md` in the disasm repo).
+//
+// - DONE makes the sides afresh (`Team::Create`, 0x42C061..0x42C086).
+// - The first time a side's screen opens it is dressed: the six ranks of its
+//   slots, a nation no earlier side has and new names (0x42D130..0x42D216). The
+//   next visits leave it as it was, and so does a battle between them
+//   (0x427116..0x42714D).
+// - CHANGE TEAM steps the nation, CHANGE RANKS a pig's class, and RENAME TEAM
+//   and the pig menu write names and places.
+//
+// **Which draw decides a side's nation**: `Math.floor(random() * 6)`, the
+// exe's `rand() % 6`, drawn again until no EARLIER side has it
+// (0x42D1F8..0x42D20B). It is the front end's own roll and not the battle's:
+// the caller hands in its source, and the battle is told the answer.
+//
+// Pure: sides and a roll in, sides out. Nothing handed in is written to.
+
+import type { Player } from './game'
+import { NATIONS } from './nations'
+import type { Random } from './random'
+import { SlotState } from './multiPlayerSlots'
+import type { SidePlayedBy } from './multiPlayerSlots'
+import { FIELDED, SQUAD_SIZE } from './roster'
+import type { Pig as RosterPig } from './roster'
+import type { Team } from './teams'
+
+/** A side's place in team order. */
+export type SideNumber = number
+/** A pig's place in its side, 0..4 on the screen. */
+export type PigSlot = number
+
+/** One pig as it is set up. */
+export interface SetUpPig {
+  name: RosterPig['name']
+  /** Which of its nation's nine it is: its face and its voice. */
+  identity: RosterPig['identity']
+  /** The nation that name and voice came from. A pig renamed by hand keeps it
+   * when CHANGE TEAM gives the side another (`speech/pigs.md`). */
+  origin: Player['nation']
+  rank: RosterPig['rank']
+}
+
+export interface SetUpSide {
+  playedBy: SidePlayedBy
+  nation: Player['nation']
+  name: Player['name']
+  /** All eight the record holds. Five are shown and fielded; the other three
+   * still take their names out of the nine (0x482559..0x482579). */
+  pigs: SetUpPig[]
+  /** Which of the five SLOTS was renamed by hand (`0x51A878 + 5·side + slot`).
+   * It is the slot's and not the pig's: SWAP POSITION leaves it behind, the
+   * exe's own defect (docs/facts/exe-fixes.md). */
+  renamed: boolean[]
+  /** Whether its screen has opened once, which is when it is dressed. */
+  visited: boolean
+}
+
+/** The classes a side starts with, slots 0..7: COMMANDO, GUNNER, SCOUT, SAPPER,
+ * GRUNT, and three COMMANDOs nobody sees (0x4D2A30, by 0x450B20). */
+const FIRST_RANKS: readonly SetUpPig['rank'][] = [4, 1, 8, 5, 0, 4, 4, 4]
+
+/** What LEFT and RIGHT step a pig through: COMMANDO, GUNNER, SCOUT, SAPPER,
+ * ORDERLY, GRUNT, and round (0x42B7C6..0x42B812). */
+export const RANKS_OFFERED: readonly SetUpPig['rank'][] = [4, 1, 8, 5, 11, 0]
+
+/** `rand() % n`. */
+const below = (random: Random, n: number): number => Math.floor(random() * n)
+
+/**
+ * The name roller (0x482520): pig `slot` of a side of this nation, with a name
+ * none of the other seven has. The name's row is the identity.
+ */
+function rollName(pigs: readonly SetUpPig[], slot: PigSlot, nation: Player['nation'], team: Team, random: Random): SetUpPig {
+  const taken = new Set(pigs.filter((_, at) => at !== slot).map((pig) => pig.identity))
+  let identity = below(random, team.pigNames.length)
+  while (taken.has(identity)) identity = below(random, team.pigNames.length)
+  return { ...pigs[slot], name: team.pigNames[identity], identity, origin: nation }
+}
+
+/** A side of this nation, the first `count` of its pigs named anew but those in
+ * a slot renamed by hand (0x42A080). */
+function dress(side: SetUpSide, nation: Player['nation'], teams: readonly Team[], count: number, random: Random): SetUpSide {
+  const team = teams[nation]
+  const pigs = [...side.pigs]
+  for (let slot = 0; slot < count; slot++) {
+    if (!side.renamed[slot]) pigs[slot] = rollName(pigs, slot, nation, team, random)
+  }
+  return { ...side, nation, name: team.name, pigs }
+}
+
+/** No identity at all, which no roll is refused over. */
+const NOBODY = -1
+
+/** DONE: the sides of the game, each the nation of its place, not yet dressed
+ * (`Team::Create`, 0x482660). */
+export const newSides = (playedBy: readonly SidePlayedBy[], teams: readonly Team[], random: Random): SetUpSide[] =>
+  playedBy.map((one, nation) =>
+    dress(
+      {
+        playedBy: one,
+        nation,
+        name: '',
+        pigs: Array.from({ length: SQUAD_SIZE }, () => ({ name: '', identity: NOBODY, origin: nation, rank: 0 })),
+        renamed: Array.from({ length: FIELDED }, () => false),
+        visited: false
+      },
+      nation,
+      teams,
+      SQUAD_SIZE,
+      random
+    )
+  )
+
+/** The sides with side `at` changed. */
+const withSide = (sides: readonly SetUpSide[], at: SideNumber, side: SetUpSide): SetUpSide[] =>
+  sides.map((one, index) => (index === at ? side : one))
+
+/** Side `at`'s screen opens: the first time, its ranks, a nation no EARLIER
+ * side has and new names (0x42D130..0x42D216); after that, nothing. */
+export function openSide(sides: readonly SetUpSide[], at: SideNumber, teams: readonly Team[], random: Random): SetUpSide[] {
+  const side = sides[at]
+  if (side.visited) return [...sides]
+  const taken = new Set(sides.slice(0, at).map((one) => one.nation))
+  let nation = below(random, NATIONS)
+  while (taken.has(nation)) nation = below(random, NATIONS)
+  const ranked = { ...side, visited: true, pigs: side.pigs.map((pig, slot) => ({ ...pig, rank: FIRST_RANKS[slot] })) }
+  return withSide(sides, at, dress(ranked, nation, teams, FIELDED, random))
+}
+
+/** CHANGE TEAM: the next nation no side whose screen has opened has, its own
+ * included (0x42B914..0x42B94D), the team's name and the pigs' with it. */
+export function changeTeam(sides: readonly SetUpSide[], at: SideNumber, teams: readonly Team[], random: Random): SetUpSide[] {
+  const taken = new Set(sides.filter((one) => one.visited).map((one) => one.nation))
+  let nation = sides[at].nation
+  do nation = (nation + 1) % NATIONS
+  while (taken.has(nation))
+  return withSide(sides, at, dress(sides[at], nation, teams, FIELDED, random))
+}
+
+/** Side `at` with the pig in `slot` changed. */
+const withPig = (side: SetUpSide, slot: PigSlot, pig: SetUpPig): SetUpPig[] =>
+  side.pigs.map((one, index) => (index === slot ? pig : one))
+
+/** RIGHT (+1) or LEFT (−1) on a pig: its next rank of the six, round the ends
+ * (0x42B814..0x42B82B). */
+export function stepRank(sides: readonly SetUpSide[], at: SideNumber, slot: PigSlot, by: 1 | -1): SetUpSide[] {
+  const side = sides[at]
+  const pig = side.pigs[slot]
+  const next = (RANKS_OFFERED.indexOf(pig.rank) + by + RANKS_OFFERED.length) % RANKS_OFFERED.length
+  return withSide(sides, at, { ...side, pigs: withPig(side, slot, { ...pig, rank: RANKS_OFFERED[next] }) })
+}
+
+/** RENAME TEAM. Nothing remembers that it was typed: the next CHANGE TEAM
+ * writes the nation's over it (`[0x51AB94 + side]` has no reader). */
+export const renameSide = (sides: readonly SetUpSide[], at: SideNumber, name: SetUpSide['name']): SetUpSide[] =>
+  withSide(sides, at, { ...sides[at], name })
+
+/** RENAME on the pig menu: the name, and the slot marked (0x42B118..0x42B15D). */
+export function renameSetUpPig(sides: readonly SetUpSide[], at: SideNumber, slot: PigSlot, name: SetUpPig['name']): SetUpSide[] {
+  const side = sides[at]
+  return withSide(sides, at, {
+    ...side,
+    pigs: withPig(side, slot, { ...side.pigs[slot], name }),
+    renamed: side.renamed.map((one, index) => one || index === slot)
+  })
+}
+
+/** SWAP POSITION: the two pigs change places whole, and the slots keep their
+ * marks (0x42BCEA..0x42BD59). */
+export function swapSetUpPigs(sides: readonly SetUpSide[], at: SideNumber, a: PigSlot, b: PigSlot): SetUpSide[] {
+  const side = sides[at]
+  return withSide(sides, at, {
+    ...side,
+    pigs: side.pigs.map((pig, slot) => (slot === a ? side.pigs[b] : slot === b ? side.pigs[a] : pig))
+  })
+}
+
+/** Whether the machine plays this side. */
+export const isComputers = (side: SetUpSide): boolean => side.playedBy === SlotState.Cpu

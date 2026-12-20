@@ -19,6 +19,7 @@ import type { Velocity } from './tumble'
 import { DAMAGE_UNIT } from './projectile'
 import { fromExeSpeed } from './ballistics'
 import { heal, hurtPig, isDead, maxHealthFor } from './health'
+import { blowExertion, exert } from './exertion'
 import { PieceHit, takeDamage } from './pieceDamage'
 import { originY } from './body'
 import type { Point } from './pose'
@@ -299,8 +300,14 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
       world.fling?.(pig, blastThrow(force, radius, { x: dx, y: dy, z: dz }))
       continue
     }
-    let amount = took(dx, dy, dz)
-    if (amount <= 0) continue
+    const points = took(dx, dy, dz)
+    if (points <= 0) continue
+    // …and it WINDS the pig: twice what the arm deals, in 128ths, added right
+    // after its `TakeDamage` (0x477C54, lib/game/exertion.ts). The arm sheds a
+    // disguise before it deals anything (0x477C22..0x477C2F), so it is the
+    // whole share, whatever the decoy below makes of the damage.
+    exert(pig, blowExertion(points))
+    let amount = points
     // A DISGUISED pig's decoy takes the share first (lib/game/hide.ts): the
     // exe's decoy runs this same falloff onto its own health and the pig
     // sees only what breaks through — a blast the cover ate whole moves and

@@ -4,10 +4,10 @@
 // so it is checked against SELECT TEAM's own canvas: the same console, the
 // same carriage, the same brackets, and different words in the same boxes.
 // The words are the exe's — six rows, a TEAM row printing its slot's word
-// and its running number (`frontend/multi-player-rows.md`) — and DONE is the
-// one row that leads anywhere today, to MULTI-PLAYER SELECT LEVEL
-// (ui/multiPlayer.ts says what the others wait on). What a level picked there
-// opens is here too: a battle with two real squads in it.
+// and its running number (`frontend/multi-player-rows.md`). A TEAM row steps
+// its slot, DONE goes on to MULTI-PLAYER SELECT LEVEL or refuses
+// (`frontend/multi-player-setup.md`), and a level picked there opens each
+// side's PLAYER screen, record 34, then a battle with real squads in it.
 
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -22,7 +22,23 @@ import { FAMILY_KIT } from '../../src/lib/game/kits'
 import { expect, leaveBattle, test } from '../app'
 import { beginTurn, debugState, hud, landed, press, release, tap } from '../controller'
 import { changedCentre, readRegion } from '../ink'
-import { FIRST_ARMY, choose, doubleClick, goBack, labels, lightBar, selection, startSkirmish } from '../menu'
+import {
+  FIRST_ARMY,
+  choose,
+  doubleClick,
+  goBack,
+  labels,
+  lightBar,
+  lightRow,
+  nameTeam,
+  passSides,
+  selection,
+  setSlots,
+  sideOnScreen,
+  startSkirmish,
+  values
+} from '../menu'
+import type { SetUpSide } from '../../src/lib/game/multiPlayerSetup'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -132,11 +148,12 @@ test('MULTI-PLAYER wears SELECT TEAM s layout, with six rows of its own', async 
   await open(page)
   // exe: frontend/menus.js, record 16 — six items, TEAM A..D, DONE, NETWORK;
   // a TEAM row prints fetext 330 + its slot (0x429325) and a running number
-  // per word (0x42935E), never its label. The slots stand at two PLAYERs and
-  // two OFF (ui/multiPlayer.ts, senyaak/pigs-of-worldwar#693).
+  // per word (0x42935E), never its label. The slots as the program starts
+  // them, A and B PLAYER, C CPU, D OFF (0x41AA77..0x41AAAB).
+  await setSlots(page, ['PLAYER', 'PLAYER', 'CPU', 'OFF'])
   await expect
     .poll(() => labels(page, 'multiPlayer'))
-    .toEqual(['PLAYER 1', 'PLAYER 2', 'OFF', 'OFF', 'DONE', 'NETWORK'])
+    .toEqual(['PLAYER 1', 'PLAYER 2', 'CPU 1', 'OFF', 'DONE', 'NETWORK'])
   await lightBar(page, 'PLAYER 1', 'multiPlayer')
 
   // The PAINT: everything but the pig, the title and the words is SELECT
@@ -161,9 +178,10 @@ test('MULTI-PLAYER wears SELECT TEAM s layout, with six rows of its own', async 
   expect(app.errors()).toEqual([])
 })
 
-test('NETWORK lit darkens the TEAM rows; a TEAM row and NETWORK stay; BACK returns', async ({ app }) => {
+test('NETWORK lit darkens the TEAM rows; NETWORK stays; BACK returns', async ({ app }) => {
   const { page } = app
   await open(page)
+  await setSlots(page, ['PLAYER', 'PLAYER', 'CPU', 'OFF'])
 
   // exe: 0x4292F2..0x429312 — with the lit row on NETWORK every TEAM row asks
   // for (30, 30, 25), the dark atlas. Read on the canvas: PLAYER 1's letters
@@ -181,11 +199,8 @@ test('NETWORK lit darkens the TEAM rows; a TEAM row and NETWORK stay; BACK retur
   expect(Math.abs((changedCentre(plain, dark, row) ?? 0) - 460), 'PLAYER 1 is off its box').toBeLessThan(3)
   await page.locator('#mp-screen').screenshot({ path: test.info().outputPath('multi-player.png') })
 
-  // NETWORK has nothing behind it yet (senyaak/pigs-of-worldwar#701), nor a
-  // TEAM row (#693): choosing either stays on the screen.
-  await tap(page, 'menuSelect')
-  await expect(page.locator('#multiplayer')).toBeVisible()
-  await lightBar(page, 'PLAYER 1', 'multiPlayer')
+  // NETWORK has nothing behind it yet (senyaak/pigs-of-worldwar#701):
+  // choosing it stays on the screen.
   await tap(page, 'menuSelect')
   await expect(page.locator('#multiplayer')).toBeVisible()
 
@@ -265,8 +280,7 @@ test('the battle is for two players: every pig is built from its family', async 
   // more than one player every pig's record is its class's family, 17..22, and
   // its kit (0x466CB7) and health (0x466A8C) are that record's. The picker has
   // no team test, so both squads are dressed so. Two slots are not OFF, so the
-  // battle is for two (frontend/multi-player-slots.md, 0x42BFB6;
-  // ui/multiPlayer.ts, `playersFielded`).
+  // battle is for two (frontend/multi-player-slots.md, 0x42BFB6).
   const squads = await page.evaluate(() =>
     (
       window as unknown as {
@@ -393,6 +407,229 @@ test('the pause button pauses a MULTI-PLAYER battle on one machine, as in single
   await tap(page, 'pause')
   expect(await paused()).toBe(false)
   expect(await menu()).toBeNull()
+  await leaveBattle(page)
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(app.errors()).toEqual([])
+})
+
+/** What the front end's bank has played so far. */
+const heard = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const view = (window as unknown as { pow?: { multiPlayer?: { heard(): string[] } } }).pow?.multiPlayer
+    if (!view) throw new Error('window.pow.multiPlayer is missing')
+    return view.heard()
+  })
+
+/** The sides as their PLAYER screens have set them up. */
+const setUp = (page: Page): Promise<SetUpSide[]> =>
+  page.evaluate(() => {
+    const view = (window as unknown as { pow?: { sideScreen?: { sides(): SetUpSide[] } } }).pow?.sideScreen
+    if (!view) throw new Error('window.pow.sideScreen is missing')
+    return view.sides()
+  })
+
+/** A side's screen read: its board's lines, its arrows, its pig menu. */
+const sideView = (page: Page): Promise<{ board: string[]; arrows: boolean; menu: boolean; menuLabels: string[]; flipping: boolean }> =>
+  page.evaluate(() => {
+    const view = (
+      window as unknown as {
+        pow?: {
+          sideScreen?: {
+            board(): string[]
+            arrows(): boolean
+            flipping(): boolean
+            menu: { open(): boolean; labels(): string[] }
+          }
+        }
+      }
+    ).pow?.sideScreen
+    if (!view) throw new Error('window.pow.sideScreen is missing')
+    return { board: view.board(), arrows: view.arrows(), menu: view.menu.open(), menuLabels: view.menu.labels(), flipping: view.flipping() }
+  })
+
+/** Side `side`'s screen up and standing. */
+async function sideStands(page: Page, side: number): Promise<void> {
+  await expect(page.locator('#sides')).toBeVisible()
+  await expect.poll(() => sideOnScreen(page)).toBe(side)
+  await expect.poll(async () => (await sideView(page)).flipping, { message: 'the side screen is still driving in' }).toBe(false)
+}
+
+test('R1 MULTI-PLAYER opens on DONE; a TEAM row steps PLAYER > CPU > OFF on SELECT and RIGHT, back on LEFT', async ({ app }) => {
+  const { page } = app
+  await open(page)
+  // exe: the record's entry lights row 4, DONE (0x42CFA4).
+  await expect.poll(() => selection(page, 'multiPlayer')).toBe(4)
+  await setSlots(page, ['PLAYER', 'PLAYER', 'CPU', 'OFF'])
+
+  // exe: 0x42B738..0x42B757 — SELECT (0x42C82E) and RIGHT (0x42AAE3) step the
+  // lit slot +1, LEFT (0x42AC7E) −1, mod 3; the row reads its new word
+  // (0x42931F..0x42939D).
+  await lightRow(page, 0, 'multiPlayer')
+  const box = { x: 345, y: 216, width: 190, height: 16 }
+  const asPlayer = await readRegion(page, 'mp-screen', box)
+  const played = (await heard(page)).length
+  await tap(page, 'menuSelect')
+  await expect.poll(async () => (await labels(page, 'multiPlayer'))[0]).toBe('CPU 1')
+  // exe: a step plays entry 0 at 50 (0x42B6E5) and record 16's own entry 0x0C
+  // at 100 (0x42B75E).
+  await expect.poll(async () => (await heard(page)).slice(played)).toEqual(['INDU006', 'INDU037'])
+  // The paint: the row's letters change on the next tick.
+  await expect.poll(async () => differing(asPlayer, await readRegion(page, 'mp-screen', box))).toBeGreaterThan(20)
+  await tap(page, 'menuRight')
+  await expect.poll(async () => (await labels(page, 'multiPlayer'))[0]).toBe('OFF')
+  await tap(page, 'menuRight')
+  await expect.poll(async () => (await labels(page, 'multiPlayer'))[0]).toBe('PLAYER 1')
+  await tap(page, 'menuLeft')
+  await expect.poll(async () => (await labels(page, 'multiPlayer'))[0]).toBe('OFF')
+  await tap(page, 'menuLeft')
+  await expect.poll(async () => (await labels(page, 'multiPlayer'))[0]).toBe('CPU 1')
+
+  // exe: on DONE and NETWORK the keys step two numbers no row shows
+  // (0x520794, 0x520798): nothing on the screen changes.
+  await lightRow(page, 4, 'multiPlayer')
+  const rows = await labels(page, 'multiPlayer')
+  await tap(page, 'menuRight')
+  await tap(page, 'menuLeft')
+  expect(await labels(page, 'multiPlayer')).toEqual(rows)
+  expect(await selection(page, 'multiPlayer')).toBe(4)
+
+  await setSlots(page, ['PLAYER', 'PLAYER', 'CPU', 'OFF'])
+  expect(app.errors()).toEqual([])
+})
+
+test('R6 DONE refuses with a crunch, or closes the slots up and goes on', async ({ app }) => {
+  const { page } = app
+  await open(page)
+  // exe: 0x42BFCD..0x42BFD8 — fewer than two slots not OFF, or no PLAYER, and
+  // DONE plays FESounds 0x15 at 100 (0x42C08D..0x42C0A1) and goes nowhere.
+  for (const slots of [['CPU', 'CPU', 'OFF', 'OFF'], ['PLAYER', 'OFF', 'OFF', 'OFF']] as const) {
+    await setSlots(page, slots)
+    const played = (await heard(page)).length
+    await choose(page, 'DONE', 'multiPlayer')
+    await expect.poll(async () => (await heard(page)).slice(played)).toContain('CRUNCH')
+    await expect(page.locator('#multiplayer')).toBeVisible()
+  }
+  // exe: 0x42BFE9..0x42C02D — otherwise the slots not OFF close up into A, B, …
+  await setSlots(page, ['OFF', 'CPU', 'OFF', 'PLAYER'])
+  await choose(page, 'DONE', 'multiPlayer')
+  await expect(page.locator('#levelselect')).toBeVisible()
+  await goBack(page, 'levelSelect')
+  await expect(page.locator('#multiplayer')).toBeVisible()
+  await expect.poll(async () => (await labels(page, 'multiPlayer')).slice(0, 4)).toEqual(['CPU 1', 'PLAYER 1', 'OFF', 'OFF'])
+
+  await setSlots(page, ['PLAYER', 'PLAYER', 'CPU', 'OFF'])
+  expect(app.errors()).toEqual([])
+})
+
+test('R2 R3 R4 every side gets its PLAYER screen, set up there, and the battle fields it so', async ({ app }) => {
+  const { page } = app
+  await open(page)
+  await setSlots(page, ['PLAYER', 'CPU', 'OFF', 'OFF'])
+  await choose(page, 'DONE', 'multiPlayer')
+  await expect(page.locator('#levelselect')).toBeVisible()
+  await choose(page, 'SURVIVAL-NOVICE', 'levelSelect')
+  await choose(page, 'PLAY PEN', 'levelSelect')
+
+  // R2 — exe: frontend/multi-player-setup.md § Entering record 34: the light on
+  // NEXT PLAYER (0x42D21E), the five slots COMMANDO, GUNNER, SCOUT, SAPPER,
+  // GRUNT (0x4D2A30), the team named for its nation and its pigs with the
+  // nation's names (0x42A080); nothing on the board with an action lit
+  // (0x428A95..0x428AEF).
+  await sideStands(page, 0)
+  expect(await selection(page, 'sideScreen')).toBe(3)
+  const words = await labels(page, 'sideScreen')
+  expect(words.slice(0, 4)).toEqual(['RENAME TEAM', 'CHANGE TEAM', 'CHANGE RANKS', 'NEXT PLAYER'])
+  let sides = await setUp(page)
+  expect(sides).toHaveLength(2)
+  expect(sides[0].pigs.slice(0, 5).map((pig) => pig.rank)).toEqual([4, 1, 8, 5, 0])
+  expect(words.slice(4)).toEqual(sides[0].pigs.slice(0, 5).map((pig) => pig.name))
+  expect((await values(page, 'sideScreen')).slice(4).every((one) => one !== null && one.length > 0)).toBe(true)
+  expect((await sideView(page)).board).toEqual([])
+  await page.locator('#sides-screen').screenshot({ path: test.info().outputPath('side-0.png') })
+  const plate = { x: 440, y: 371, width: 150, height: 40 }
+  const nextPlayer = await readRegion(page, 'sides-screen', plate)
+
+  // R3 — CHANGE TEAM: the next nation no side set up has, and its names
+  // (0x42B914..0x42B94D, 0x42A080).
+  const first = sides[0]
+  await lightRow(page, 1, 'sideScreen')
+  await tap(page, 'menuSelect')
+  await expect.poll(async () => (await setUp(page))[0].nation).toBe((first.nation + 1) % 6)
+  sides = await setUp(page)
+  expect(sides[0].name).not.toBe(first.name)
+
+  // CHANGE RANKS: the light onto the first pig, its arrows blinking either side
+  // of its badge (0x427F0E..0x427F4D, 0x41EDCA..0x41EE24) and its name, class
+  // and counts on the board (0x428978..0x428A8B).
+  await lightRow(page, 2, 'sideScreen')
+  const arrowsAt = { x: 148, y: 116, width: 75, height: 24 }
+  const noArrows = await readRegion(page, 'sides-screen', arrowsAt)
+  await tap(page, 'menuSelect')
+  await expect.poll(() => selection(page, 'sideScreen')).toBe(4)
+  await expect.poll(async () => (await sideView(page)).arrows).toBe(true)
+  await expect.poll(async () => differing(noArrows, await readRegion(page, 'sides-screen', arrowsAt))).toBeGreaterThan(20)
+  expect((await sideView(page)).board).toEqual([sides[0].pigs[0].name, (await values(page, 'sideScreen'))[4], '0 0'])
+  await page.locator('#sides-screen').screenshot({ path: test.info().outputPath('side-0-ranks.png') })
+  // RIGHT and LEFT step the lit pig's class (0x42B7C6..0x42B822).
+  await tap(page, 'menuRight')
+  await expect.poll(async () => (await setUp(page))[0].pigs[0].rank).toBe(1)
+  await tap(page, 'menuLeft')
+  await expect.poll(async () => (await setUp(page))[0].pigs[0].rank).toBe(4)
+  // SELECT on a pig: record 32, RENAME and SWAP POSITION (0x42BC83..0x42BCE5).
+  await tap(page, 'menuSelect')
+  await expect.poll(async () => (await sideView(page)).menu).toBe(true)
+  expect((await sideView(page)).menuLabels).toEqual(['RENAME', 'SWAP POSITION'])
+  await tap(page, 'menuBack')
+  await expect.poll(async () => (await sideView(page)).menu).toBe(false)
+  // BACK on a pig puts the light on NEXT PLAYER (0x42DA14..0x42DA32).
+  await tap(page, 'menuBack')
+  await expect.poll(() => selection(page, 'sideScreen')).toBe(3)
+
+  // RENAME TEAM: the team-name entry over the screen; the light stays where it
+  // was when it closes (0x42DC47..0x42DC4C).
+  await lightRow(page, 0, 'sideScreen')
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#name')).toBeVisible()
+  await nameTeam(page, 'SWINE')
+  await sideStands(page, 0)
+  expect((await setUp(page))[0].name).toBe('SWINE')
+  expect(await selection(page, 'sideScreen')).toBe(0)
+
+  // R4 — NEXT PLAYER: the next side's screen, the computer's, which is the last
+  // and reads START GAME (0x428F18..0x428F58).
+  await lightRow(page, 3, 'sideScreen')
+  await tap(page, 'menuSelect')
+  await sideStands(page, 1)
+  expect((await labels(page, 'sideScreen'))[3]).toBe('START GAME')
+  await expect.poll(async () => differing(nextPlayer, await readRegion(page, 'sides-screen', plate))).toBeGreaterThan(20)
+  sides = await setUp(page)
+  expect(sides[1].nation).not.toBe(sides[0].nation)
+  expect(sides[1].pigs.slice(0, 5).map((pig) => pig.rank)).toEqual([4, 1, 8, 5, 0])
+  await page.locator('#sides-screen').screenshot({ path: test.info().outputPath('side-1.png') })
+
+  // BACK: the side before, and from the first the level list (0x42DA3A..0x42DAD2).
+  await tap(page, 'menuBack')
+  await sideStands(page, 0)
+  await tap(page, 'menuBack')
+  await expect(page.locator('#levelselect')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { pow: { levelSelect: { focus(): string } } }).pow.levelSelect.focus())).toBe('list')
+
+  // The level again: the sides stand as they were left (0x42D130, 0x42D19C).
+  await choose(page, 'PLAY PEN', 'levelSelect')
+  await sideStands(page, 0)
+  expect((await setUp(page))[0].name).toBe('SWINE')
+  sides = await setUp(page)
+  await passSides(page)
+  await expect(page.locator('#battle')).toBeVisible({ timeout: 15_000 })
+  // R5 — the battle fields each side as its screen left it.
+  const squads = await page.evaluate(() =>
+    (window as unknown as { pow: { debug: { squads(): { name: string; pigs: { name: string }[] }[] } } }).pow.debug.squads()
+  )
+  expect(squads.map((squad) => squad.name)).toEqual(sides.map((side) => side.name))
+  for (const [at, squad] of squads.entries()) {
+    expect(squad.pigs.map((pig) => pig.name)).toEqual(sides[at].pigs.slice(0, squad.pigs.length).map((pig) => pig.name))
+  }
+
   await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()
   expect(app.errors()).toEqual([])

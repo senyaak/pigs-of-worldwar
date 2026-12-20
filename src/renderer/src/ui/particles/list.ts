@@ -37,6 +37,7 @@ import type { Sprite } from '../sprites'
 import type { Bank } from '../../audio/bank'
 import { SILENT } from '../../audio/bank'
 import { reportFailure } from '../../failures/report'
+import type { Game } from '../../../../lib/game/game'
 
 /** The frontend's particle art (0x4D60F4, the string 0x486674 pushes). */
 const PARTICLE_ART = 'Language/Tims/FEFXTIMS.MTD'
@@ -44,13 +45,6 @@ const PARTICLE_ART = 'Language/Tims/FEFXTIMS.MTD'
 const STEAM_ART = 'steam'
 /** Entry base + 2, the sparkle's own (0x419697..0x4196A5): `sparkle.tim`. */
 const SPARKLE_ART = 'sparkle'
-
-/** The exe's `[0x51C568]`, how many teams are in play, which picks the
- * squad's sparkle table (0x4193B5). Every one-player path sets it to 1
- * (0x426F8E, 0x426FA4, 0x42CE2E), and the remake's frontend has no other yet:
- * MULTI-PLAYER's count and its PLAYER screen are
- * [#693](https://github.com/senyaak/pigs-of-worldwar/issues/693). */
-const TEAMS_IN_PLAY = 1
 
 /** C's `rand()`, which the frontend's wrapper 0x419230 calls outside a
  * replay. The frontend is not on the battle's seeded stream. */
@@ -65,6 +59,11 @@ export interface FrontendTick {
    * 0x419520 answers: the ambient steam crosses only the machine's kind
    * (0x419419..0x419441), and the sparkles glint by kind (0x419320). */
   kind: FrontendKind
+  /** The exe's `[0x51C568]`, how many teams are in play, which picks the PLAYER
+   * kind's sparkle table (0x4193B5) and no other kind's: only a MULTI-PLAYER
+   * side's screen says it. Every one-player path sets it to 1 (0x426F8E,
+   * 0x426FA4, 0x42CE2E). */
+  teams?: Game['playerCount']
 }
 
 let clouds: SteamCloud[] = []
@@ -159,7 +158,7 @@ export function tickParticles(tick: FrontendTick): void {
   // (0x419320), then the steam's (0x419414); a sparkle born here is on the
   // list already, behind this tick's walk.
   if (!tick.settled || !ambient) return
-  const glint = ambientSparkle(tick.kind, TEAMS_IN_PLAY, rand)
+  const glint = ambientSparkle(tick.kind, tick.teams ?? 1, rand)
   if (glint) sparkles.push(sparkle(glint))
   if (tick.kind === FrontendKind.Machine) {
     const spawn = ambientSteam(rand)

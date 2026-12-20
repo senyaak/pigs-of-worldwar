@@ -17,6 +17,7 @@ import { rollLard } from './lardRoll'
 import { LARD } from './nations'
 import { DEFAULT_SEED, seeded } from './random'
 import type { Random } from './random'
+import { FIELDED } from './roster'
 import { battleSides } from './spawns'
 import type { OffField, SpawnPoint } from './spawns'
 import type { Team } from './teams'
@@ -27,6 +28,7 @@ import { existsForPlayers } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import type { TerrainQuery } from './terrain'
 import type { BodyExtent } from './body'
+import type { SetUpSide } from './multiPlayerSetup'
 import type { VoiceRotations } from './voiceRotations'
 
 /**
@@ -171,7 +173,12 @@ const opening = (
  * `own` is the campaign's squad off the SAVE, and it replaces side 0's names
  * AND classes — side 0 is the player's, because `battleSides` orders the side
  * carrying the map's player bit first. Without it every side is dressed from
- * `fetext`, which is what a skirmish and the console get.
+ * `fetext`, which is what the console gets.
+ *
+ * `setUp` is a MULTI-PLAYER game's sides as their PLAYER screens left them
+ * (lib/game/multiPlayerSetup.ts), computer sides included: each fields its
+ * first five pigs, in order, under its own nation, names and classes
+ * (0x4A6390..0x4A64C3).
  *
  * `players` is how many the game is for: it decides who drops in as the level
  * opens (`opening`).
@@ -189,10 +196,36 @@ export function mapSquads(
   own?: OwnSquad,
   players: number = PLAYERS,
   random: Random = seeded(DEFAULT_SEED),
-  final: FinalNames | null = null
+  final: FinalNames | null = null,
+  setUp: readonly SetUpSide[] = []
 ): Squad[] {
   const sides = battleSides(objects, SIDES_FIELDED)
+  /** The marker says where a pig stands; `pigClass` says what stands there. */
+  const standing = (at: SpawnPoint, pigClass: SpawnPoint['pigClass']): PigSpawn => ({
+    x: at.x,
+    z: at.z,
+    heading: at.heading,
+    pigClass,
+    listed: at.listed,
+    fallback: at.fallback,
+    record: at.record,
+    ...opening(at, players)
+  })
   return sides.map((side, index) => {
+    const mine = setUp[index]
+    if (mine !== undefined) {
+      const at = side.slice(0, FIELDED)
+      const pigs = mine.pigs.slice(0, at.length)
+      return {
+        name: mine.name,
+        nation: mine.nation,
+        pigNames: pigs.map((pig) => pig.name),
+        pigVoices: pigs.map((pig) => pig.identity + 1),
+        pigOrigins: pigs.map((pig) => pig.origin),
+        pigNations: pigs.map(() => mine.nation),
+        spawns: at.map((one, slot) => standing(one, pigs[slot].rank))
+      }
+    }
     // Which NATION fields this side is handed in, campaign side first — the
     // map only says where the pigs stand. A nation past the six playable ones
     // (Team Lard, the last mission) has no `fetext` block, so the names fall
@@ -213,18 +246,8 @@ export function mapSquads(
         pigVoices: voicesFor(names, teams[nation] ?? teams[index]),
         pigOrigins: names.map(() => nation),
         pigNations: names.map(() => nation),
-        spawns: pigs.map((at, slot) => ({
-          x: at.x,
-          z: at.z,
-          heading: at.heading,
-          // The CLASS is the pig's own rank, not the marker's: the marker
-          // said where to stand, the roster says what is standing there.
-          pigClass: own.pigs[slot].pigClass,
-          listed: at.listed,
-          fallback: at.fallback,
-          record: at.record,
-          ...opening(at, players)
-        }))
+        // The CLASS is the pig's own rank, not the marker's.
+        spawns: pigs.map((at, slot) => standing(at, own.pigs[slot].pigClass))
       }
     }
     const team = teams[nation] ?? teams[index] ?? teams[0]
@@ -241,16 +264,7 @@ export function mapSquads(
       pigVoices: slots.map((slot) => slot.voice),
       pigOrigins: slots.map((slot) => slot.origin),
       pigNations: slots.map((slot) => slot.nation),
-      spawns: pigs.map((at) => ({
-        x: at.x,
-        z: at.z,
-        heading: at.heading,
-        pigClass: at.pigClass,
-        listed: at.listed,
-        fallback: at.fallback,
-        record: at.record,
-        ...opening(at, players)
-      }))
+      spawns: pigs.map((at) => standing(at, at.pigClass))
     }
   })
 }
@@ -259,8 +273,8 @@ export function mapSquads(
  * What a map fields for a game of this many players: the records that exist
  * in it (`fielded`) and the squads off those records (`mapSquads`), asked with
  * ONE count. The battle hands in its own — 1 for the campaign, what the
- * MULTI-PLAYER screen fields for a skirmish (ui/multiPlayer.ts,
- * `playersFielded`) — and the loader asks that same `[0x5206F0]` both for which
+ * MULTI-PLAYER screen fields for a skirmish (lib/game/multiPlayerSlots.ts,
+ * `fielded`) — and the loader asks that same `[0x5206F0]` both for which
  * records it builds (0x4a58cb) and for who drops in (`opening`).
  */
 export function fieldMap(
@@ -270,10 +284,11 @@ export function fieldMap(
   own: OwnSquad | undefined,
   players: number,
   random?: Random,
-  final: FinalNames | null = null
+  final: FinalNames | null = null,
+  setUp: readonly SetUpSide[] = []
 ): { objects: MapObject[]; squads: Squad[] } {
   const placed = fielded(objects, players)
-  return { objects: placed, squads: mapSquads(placed, teams, nations, own, players, random, final) }
+  return { objects: placed, squads: mapSquads(placed, teams, nations, own, players, random, final, setUp) }
 }
 
 export interface MusterParts {
