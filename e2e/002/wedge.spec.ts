@@ -23,7 +23,9 @@ import { parsePog } from '../../src/lib/formats/pog'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { ObstacleField } from '../../src/lib/game/obstacles'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
-import { createLocomotion, updateLocomotion } from '../../src/lib/game/locomotion'
+import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
+import { ANIM, createLocomotion, updateLocomotion } from '../../src/lib/game/locomotion'
+import { WALK_REQUEST, walkSpeed } from '../../src/lib/game/movement'
 
 const mapFile = (name: string): Buffer => readFileSync(path.join(GAME_DIR, 'Maps', name))
 
@@ -101,6 +103,37 @@ test('coming down FAST on the same tile, it slides on and is still out in time',
 
   expect(settledBy, 'it never came to rest').not.toBeNull()
   expect(query.walkable(state.x, state.z), 'and it is out of the wall').toBe(true)
+})
+
+test("R1 #685: CAMP's own cliff takes the step in, 4 a frame, and throws the pig back off", () => {
+  // The foot of a cliff face on CAMP, tile 10,12: eight short of the wall, facing
+  // +z up it. The ground a request ahead is over the 128 the remake once refused.
+  const query = new TerrainQuery(parsePmg(mapFile('CAMP.PMG')))
+  const field = new ObstacleField(parsePog(mapFile('CAMP.POG')))
+  const [x, z] = [-11136, -10249]
+  expect(query.walkable(x, z), 'it starts on open ground').toBe(true)
+  expect(query.tileAddress(x, z + WALK_REQUEST)).toMatchObject({ col: 10, row: 12, type: 0x85 })
+  const state = createLocomotion(query, x, z, 0)
+  const forward = { walk: 1, turn: 0, jump: false }
+
+  // exe: movement/walls.md, 0x46B3E3..0x46B52C - no tile refuses a step: the
+  // whole stride, onto the ground there.
+  updateLocomotion(state, query, forward, FRAME_SECONDS, field)
+  expect(state.x, 'nothing sideways').toBe(x)
+  expect(state.z - z, 'the whole stride').toBeCloseTo(walkSpeed(state.walkGrant) * FRAME_SECONDS, 6)
+  expect(query.walkable(state.x, state.z), 'in the wall').toBe(false)
+  expect(state.y, 'on the face').toBeCloseTo(query.height(state.x, state.z), 6)
+
+  // exe: movement/walls.md, 0x46ABFD..0x46ACF3 - 4 a frame in the slot, in the
+  // Scramble; 0x46D8A9 - and out on the 26th frame in the wall.
+  const entered = state.z
+  for (let i = 0; i < 24; i++) updateLocomotion(state, query, forward, FRAME_SECONDS, field)
+  expect(state.z - entered, '4 a frame').toBeCloseTo(4 * 24, 6)
+  expect(state.clip).toBe(ANIM.SCRAMBLE)
+  expect(state.airborne, 'still on its feet on the 25th').toBeNull()
+  updateLocomotion(state, query, forward, FRAME_SECONDS, field)
+  expect(state.airborne?.ejected, 'thrown out on the 26th').toBe(true)
+  expect(state.airborne!.vz, 'back down the face').toBeLessThan(0)
 })
 
 test('the tile play stood ON: pushed clear, not hopped in place', () => {

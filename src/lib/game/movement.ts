@@ -13,10 +13,9 @@
 //   1. clamp the candidate to the world limits — nothing left, refuse
 //   2. otherwise walk; the caller takes the ground height with it
 //
-// The wall flag does not block either: the landscape collider swaps in an
-// almost frictionless, almost perfectly elastic material and lets the physics
-// deal with it. Refusing at a wall was this remake's invention, and it walled
-// pigs IN on top of cliffs — the lip of a cliff is a wall tile too.
+// The wall flag does not block either (0x46B3E3..0x46B52C, `movement/walls.md`).
+// What keeps a pig from climbing a wall is the slot it walks in there and the
+// wedge counter (lib/game/locomotion.ts).
 
 import { fromExeSpeed } from './ballistics'
 import { clampToWorld, fromExeY } from './terrain'
@@ -109,9 +108,9 @@ export function step(
   // No drop ends the step: `UpdateMovement`'s probe arm takes a step 500 down
   // like a level one, in the same frame (0x46B3F1..0x46B6B1,
   // `movement/walk-off.md`). And no wall refusal, because the original has
-  // none. `0x415590` turns the landscape into friction 0.01 / restitution 0.99
-  // wherever `Map::IsBlocked` says yes, and that is the whole of it: the pig
-  // walks in, an almost perfectly elastic floor throws it about, and the wedge
-  // counter ejects it. Refusing the step was this remake's own idea.
+  // none (0x46B3E3..0x46B52C): the pig walks in, crawls in the wall slot and is
+  // thrown out by the wedge counter (lib/game/locomotion.ts). The material
+  // `0x415590` gives a wall tile is a FLYING pig's: a walking one queues no
+  // contact (0x478C12..0x478C24).
   return { outcome: 'moved', x: toX, z: toZ }
 }

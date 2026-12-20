@@ -51,7 +51,6 @@
     pillars under a bridge.
   - **standing on a walkway is open footing, and it is not the ground.** CAMP's
     bridge crosses tiles the map flags WALL — the plateau's own edge — so
-    `freeY` measured off the terrain refused the last step onto the plateau,
     the wedge counter threw the pig off the deck after 25 frames, and the
     scrabble clip played the whole way across. ISLAND's spans are all over
     open WATER, so a pig on the deck swam: the swim clip, the 16-a-frame cap

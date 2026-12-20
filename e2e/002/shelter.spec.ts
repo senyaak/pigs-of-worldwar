@@ -229,7 +229,6 @@ test('…and going in takes the pig off the map, while coming out puts it back',
   expect(indoors.inside(one)).toBeNull()
   expect(one.position).toMatchObject(doorstep)
   expect(cameOut!.y, 'it came out onto the footing it walked in on').toBe(walkedIn.y)
-  expect(cameOut!.freeY).toBe(walkedIn.freeY)
   // …and it is a COPY: the live state moving on must not drag the stored one.
   expect(cameOut).not.toBe(walkedIn)
   expect(indoors.occupants(SHELTER.id)).toBe(2)

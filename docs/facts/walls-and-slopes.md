@@ -1,11 +1,25 @@
 # Walls and slopes
 
-- **Terrain height never refuses a step, and a wall is not a full stop.** Open
-  ground of any slope is walked; a wall tile gets the step-up envelope
-  `WALL_CLIMB = fromExeY(128)` from the pig's last free footing, then it
-  sidesteps or the wedge counter (25 frames) throws it out downhill.
-  `lib/game/locomotion.ts`, pinned by `e2e/002/locomotion.spec.ts`. `[exe]` for
-  the constants, `[play]` for walls not being ladders.
+- `[exe]` **The ground never refuses a step, a wall tile's included.** Wall
+  geometry is not in the exe's collision world: a wall is a face of the landscape
+  (`movement/sweep.md`, 0x406bb0), and a step that meets the landscape alone is the
+  walk: the pig is put on the ground at the spot its step reaches, however high
+  (0x46B3E3..0x46B52C, `movement/walls.md` § A wall is a material, not a wall).
+  Only the edge of the world and an object refuse a step, and the step-up of 128
+  (`WALL_CLIMB`) and the sidestep answer an object alone (0x478E78,
+  `movement/step.md`); to them too a wall tile beside the object is clear ground
+  (0x479222..0x479239). `lib/game/locomotion.ts`, pinned in
+  `unit/locomotion.spec.ts` (R1 and R3 #685) and on CAMP's own cliff in
+  `e2e/002/wedge.spec.ts`.
+
+- `[exe]` **Nobody climbs a wall all the same.** The step in is a whole one, 52 for
+  a grunt; from there the wall slot crawls at 4 a frame in the Scramble, and the
+  wedge count throws the pig out downhill on its 26th frame, 100 further up
+  (0x46ABFD..0x46ACF3, 0x46D8A9; the count and the slot are below). What is left
+  of a wall that is under those 100 is climbed over: a corner of a tile, or the
+  last of a face a pig was dropped on. The wall's material, friction 0.01 and
+  restitution 0.99, shows nothing on a walking pig, whose probe queues no contact
+  (0x478C12..0x478C24); it is a thrown pig's, below.
 
 - `[exe]` **What meets an object, or another pig, is the pig's box: 160 × 320 ×
   160 from its feet up, along the world's axes whichever way it looks.** So it
@@ -15,17 +29,6 @@
   `movement/collision-box.md` § A pig's box, § Where the box stands, § A pig's
   box is not turned (0x466F19, 0x479860, 0x4065FA). `lib/game/pigBox.ts`, spec
   `unit/pigBox.spec.ts`.
-- `[exe]` **The wall envelope is a STAND-IN for a known original, no longer
-  an inference.** The sweep is read (0x406bb0, 2026-09-15, `movement/sweep.md`):
-  wall geometry is NOT in the exe's collision world — a wall is a face of the
-  landscape heightfield wearing friction 0.01 / restitution 0.99, the sweep
-  never reads a tile flag, and the step-up / sidestep pair is reached only by
-  hitting an OBJECT. What refuses the climb in the original is the pig's own
-  blocked-tile reactions (eject, the wedge counter, the landing fork —
-  `movement/notes.md`), on a body that slides. The remake still refuses a
-  step at a wall tile and walks the decoded step-up envelope instead; that is
-  now `[deliberate]`, and the honest replacement is the slippery contact.
-
 - `[exe]` **A pig held against a free-standing object goes ROUND it, however
   small.** A step that hits an object gets the step-up and then the sidestep,
   and nothing else: `Pig::TryMove`, dispatch 0x478e78, sidestep
@@ -169,9 +172,8 @@
   the run-cycle picker answers that bit with clip 11 (0x46c49a..0x46c511).
   `movement/walls.md`, `movement/clips.md`. So terrain type 11 scrambles nobody,
   a pig walking out of a wall downhill or over flat wall runs, and a pig backing
-  or standing there does not scramble. A pig the wall envelope holds at the base
-  wears it too, because the envelope is the stand-in above for the pig the exe
-  lets one step in. `lib/game/locomotion.ts`, pinned in
+  or standing there does not scramble; nor does the step that enters the wall,
+  taken from a free point. `lib/game/locomotion.ts`, pinned in
   `unit/locomotion.spec.ts`.
 - `[exe]` **A step in the wall slot is 4 units a frame, whatever the pig.** The
   slot caps the step at 4 (0x46acee) and skips the class scale and the wound
