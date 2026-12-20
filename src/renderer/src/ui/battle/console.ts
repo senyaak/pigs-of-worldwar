@@ -72,8 +72,7 @@ export const exposeConsole = (core: UiCore): void => {
     spoken: () => speech.spoken(),
     /**
      * **The training ground, step by step.** `pow.step()` says where it stands,
-     * `pow.step(9)` goes to the bazooka — the same jump F11 and F12 make
-     * (lib/game/training.ts). The nine steps are CAMP's own chain: the bayonet,
+     * `pow.step(9)` goes to the bazooka (lib/game/training.ts). The nine steps are CAMP's own chain: the bayonet,
      * the rifle, the sniper rifle, the two grenades, the gap in the bridge, the
      * TNT, the shelter and the bazooka.
      */

@@ -95,8 +95,8 @@ first (`000/foundation.spec.ts` before `000/model-viewer.spec.ts`).
   battle slice: the Game domain model (players, squads, turn rotation — the
   half of it that needs a real map to read) and the
   battle scene ONE PLAYER opens: squads spawned on standable CAMP ground, the
-  original's turn clock (auto end-of-turn on expiry), tank controls — W/S
-  walk, A/D turn, Space jumps ballistically — swimming and slope-sliding per
+  original's turn clock (auto end-of-turn on expiry), tank controls, a
+  ballistic jump, swimming and slope-sliding per
   the tile data, and a chase camera behind the acting pig's back.
 - Specs at the `e2e/` root without a number (`cli-game-dir.spec.ts`) are
   standalone utilities: they build their own sandbox and must not depend on

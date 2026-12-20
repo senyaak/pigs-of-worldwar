@@ -15,8 +15,8 @@ import { watchFailures } from './failures'
  *
  * The default menu binds it to Toggle Full Screen, and a menu accelerator is
  * dispatched over the page's head — `preventDefault` in a keydown handler does
- * not stop it (that is what `before-input-event` exists for). F11 is the
- * training ground's step BACK (input/actions.ts), so it has to reach the game,
+ * not stop it (that is what `before-input-event` exists for). F11 is a key
+ * CONTROLLER SETUP can bind (input/scanCodes.ts), so it has to reach the game,
  * and the window is borderless fullscreen to begin with. Everything else the
  * default menu carries stays, Ctrl+Shift+I among it: measured by reading
  * `Menu.getApplicationMenu()` out of a launched build rather than assumed.

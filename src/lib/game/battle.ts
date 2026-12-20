@@ -22,6 +22,8 @@ import type { AirDrops } from './airDrop'
 import type { Anim } from './anim'
 import { aftermathBeat, payScriptStep } from './battle/aftermathBeat'
 import { createCore } from './battle/core'
+import { answerAction, drawAgain } from './battle/actionKey'
+import type { ActionPress } from './battle/actionKey'
 import { doorBeat } from './battle/doors'
 import { dressActing, dressBystanders, startingBeat } from './battle/dress'
 import { countStill, drivePig } from './battle/driving'
@@ -339,10 +341,16 @@ export interface Battle {
    * (lib/game/stick.ts). */
   setStick(bytes: StickBytes): void
   jump(): void
-  /** Go INTO the building in reach, or come back out of the one the pig is in
-   * (lib/game/indoors.ts). Its own key, not the jump's — play asked for that in
-   * as many words. Does nothing when there is nothing to go into. */
-  enterBuilding(): void
+  /** FIRE while somebody is coming down: every canopy goes. Nothing once they
+   * are all on the ground. */
+  cutCanopies(): void
+  /** The ACTION key: into the building or vehicle in reach or out of the one
+   * the pig is in, and away from any door the weapon put back
+   * (lib/game/battle/actionKey.ts). */
+  action(press: ActionPress): void
+  /** The skill menu shut with nothing chosen: the skill in hand is drawn
+   * again. */
+  drawAgain(): void
   /**
    * Whether the fire button is DOWN, and whether it went down THIS frame.
    *
@@ -659,7 +667,8 @@ export function createBattle(parts: BattleParts): Battle {
     // The sergeant's "hurry up" as the clock runs down, in play or with the
     // skill menu up (lib/game/battle/sargeMultiplayer.ts).
     clockLine(core)
-    // The door of a building, then the fire button.
+    // The ACTION key, the door it may have asked for, then the fire button.
+    answerAction(core, acting)
     if (doorBeat(core, acting)) return
     if (fireButton(core, acting)) return
     // A GUIDED MISSILE in the air takes the walk keys…
@@ -697,9 +706,13 @@ export function createBattle(parts: BattleParts): Battle {
     jump() {
       state.jumpRequested = true
     },
-    enterBuilding() {
-      state.doorRequested = true
+    cutCanopies() {
+      if (core.dropIn.running()) state.cutRequested = true
     },
+    action(press) {
+      state.actionRequested = press
+    },
+    drawAgain: () => drawAgain(core),
     setFiring: attack.button,
     setAim(direction) {
       sights.push(direction)

@@ -337,7 +337,7 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
       else if (action === 'menuLeft') press(VolumeVerb.Left)
       else if (action === 'menuRight') press(VolumeVerb.Right)
       else if (action === 'menuSelect') press(VolumeVerb.Select)
-      else if (action === 'menuBack') close()
+      else if (action === 'menuBack' || action === 'menuEscape') close()
     },
     tick(machine) {
       if (phase === 'closed') return

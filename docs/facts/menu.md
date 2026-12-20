@@ -205,9 +205,8 @@
   AUDIO, 22 CONTROLS and 23 CREDITS — the hand-written offsets 0x42F120 fixes
   up for screens 1 and 2, transcribed by `frontend/menus.js`. Like ONE PLAYER
   it has no entrance of its own: the kind-1 arm (0x421BC3) does not replay it
-  between its screens, so only the plates turn over. BACK goes to the main
-  menu, ESC's way off a screen with no parent of its own
-  (`frontend/escape-and-pause.md`, 0x47ECC0). `ui/options.ts`.
+  between its screens, so only the plates turn over. Its two ways
+  out are [menu-back-keys.md](menu-back-keys.md)'s. `ui/options.ts`.
 - `[exe]` **SELECT TEAM is BUILT in front of the player**, and so is every
   kind-2 record (`frontend/select-team-machinery.md`, proved tick by tick by
   `frontend/select-team-motion.py`). From outside the family a toothed RACK
@@ -229,7 +228,7 @@
   console's travel and land on row 0 (0x41EB25..0x41EC40). Every spring here
   is called with no sound, so landing keeps its speed (`springSilent`,
   0x41FDEC). Leaving for a screen outside the family — the name entry, or
-  ESC to ONE PLAYER, which navigates through the same leave (0x42DE40) — the
+  BACKSPACE to ONE PLAYER, which navigates through the same leave (0x42DE40) — the
   console drops and the pig sinks to 2000 at 20 units a tick, and only then
   do the arms, the group and the rack go, all at once; done on tick 80
   (0x425663, 0x4256C6, 0x4257D1..0x4258D8). The family's own leave and kind
@@ -275,7 +274,7 @@
   anything is chosen: the level list, 31, beside the first four, 29 beside
   GENERATE and 17 beside LEVEL SETUP (0x42823B..0x42826E;
   `frontend/skirmish-level-select.md`). SELECT moves the cursor into the list,
-  ESC out of it again (0x42C890, 0x42D9A2); ESC on the items is the MAIN MENU.
+  ESC and BACKSPACE out of it again (0x42C890, 0x42D9A2); ESC on the items is the MAIN MENU.
   SELECT in the list starts the lit level, a death match under DEATH MATCH and
   a survival game under the rest (0x42CA07, 0x4282BC). One lit row is carried
   from record to record as the item moves, cut to the last row of the one that
@@ -308,9 +307,7 @@
   the same: senyaak/pigs-of-worldwar#695. A level picked opens its battle at
   once, where the exe shows the PLAYER screen for every side in between:
   senyaak/pigs-of-worldwar#693. DEATH MATCH ends on the death match's page but
-  is played by the survival game's rules: senyaak/pigs-of-worldwar#542. The
-  exe's BACKSPACE goes back to MULTI-PLAYER:
-  senyaak/pigs-of-worldwar#697. The network game's list, which keeps to the
+  is played by the survival game's rules: senyaak/pigs-of-worldwar#542. The network game's list, which keeps to the
   two-sided levels whatever the sides: senyaak/pigs-of-worldwar#701.
 - `[exe]` **QUIT asks first, on the kind-12 confirm box.** QUIT APPLICATION
   (record 1's item 3, action 1 to screen 43) and ESC on the main menu
@@ -430,10 +427,8 @@
   OPTIONS: record 41's parent is no overlay link (0x47ED5F).
   `lib/game/controllerSetup.ts`, `lib/game/controlBindings.ts`,
   `ui/controllerSetup.ts`, the bindings in force `input/bindings.ts`.
-- `[gap]` **A rebound key does nothing yet**: the battle still drives on the
-  remake's own key map, not on the sixteen bindings, until the exe's default
-  keys are built — senyaak/pigs-of-worldwar#697 — and the pad's buttons not at
-  all until senyaak/pigs-of-worldwar#802. The bindings are kept for the session
+- `[gap]` **A rebound key is the battle's at once** ([input.md](input.md)), **a
+  rebound pad button does nothing yet**: senyaak/pigs-of-worldwar#802. The bindings are kept for the session
   only: the exe's ride the team's save (`+0x0E`, `+0x2E`), and so does the
   exe's defect that a LOAD after any rebind keeps the rebound keys instead of
   the saved ones (0x42C4E2), senyaak/pigs-of-worldwar#696. The rest of #100,

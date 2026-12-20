@@ -244,7 +244,7 @@ export function initPigMenu(handlers: {
       if (action === 'menuUp') step(-1)
       else if (action === 'menuDown') step(1)
       else if (action === 'menuSelect') choose()
-      else if (action === 'menuBack') close(null)
+      else if (action === 'menuBack' || action === 'menuEscape') close(null)
     },
     tick() {
       if (phase === 'arriving') {

@@ -120,8 +120,8 @@ export function createSights(random: Random = Math.random): Sights {
   /**
    * Whether it has been REFUSED until the key is let go.
    *
-   * Firing drops the sights, and they must not come back while G is still
-   * down — holding it through the shot would snap the scope back over the
+   * Firing drops the sights, and they must not come back while the key is
+   * still down — holding it through the shot would snap the scope back over the
    * flight.
    */
   let refused = false

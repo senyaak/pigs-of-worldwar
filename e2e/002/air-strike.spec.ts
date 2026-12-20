@@ -203,10 +203,9 @@ test('58: one press whistles, the airship is drawn and drones, and its bombs go'
   expect(
     await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), AIR_STRIKE)
   ).toBe(true)
-  // Empty the hand, then take 58 out of the menu the way a player does: the
+  // Empty the hand with ACTION, then take 58 out of the menu the way a player does: the
   // taking is what raises the targeting view (0x493C29).
-  await tap(page, 'skills')
-  await tap(page, 'skills')
+  await tap(page, 'action')
   await expect.poll(() => holding(page), { message: 'the hand emptied' }).toBeNull()
   expect(await chooseSkill(page, AIR_STRIKE), '58 is not in the menu').toBe(true)
   await expect.poll(() => view(page), { timeout: 5000, message: 'the targeting view' }).toBe('target')
@@ -278,8 +277,7 @@ test('59: three fire bombs, drawn as WE_FIRB, burst with a bang into burning dro
       CLUSTER_AIR_STRIKE
     )
   ).toBe(true)
-  await tap(page, 'skills')
-  await tap(page, 'skills')
+  await tap(page, 'action')
   await expect.poll(() => holding(page), { message: 'the hand emptied' }).toBeNull()
   expect(await chooseSkill(page, CLUSTER_AIR_STRIKE), '59 is not in the menu').toBe(true)
   // exe: weapons/targeting.md — byte map 0x493DC4 sends 59 to 0x493C29 too.

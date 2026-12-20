@@ -23,8 +23,8 @@ export const applyStep = (core: UiCore, step: number): void => {
 }
 
 /**
- * **Go to one of the training ground's steps** — F11 and F12, and `pow.step(n)`
- * from the console.
+ * **Go to one of the training ground's steps** — `pow.step(n)` from the
+ * console, and no key: a tool's, and not a player's binding.
  *
  * Forward is the chain running on. BACK cannot be: a dummy that has been broken
  * does not stand up again, so the level starts over and runs to the step
@@ -45,7 +45,7 @@ export const goToStep = async (core: UiCore, want: number): Promise<boolean> => 
   const back = step < standingStep(core)
   state.stepWanted = step
   // The level over again — and the want is set BEFORE the reload so a second
-  // press counts from it, while `reloading` keeps the paint loop off it until
+  // call counts from it, while `reloading` keeps the paint loop off it until
   // the battle it belongs to exists.
   if (back) {
     state.reloading = true

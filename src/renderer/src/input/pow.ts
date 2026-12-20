@@ -615,6 +615,9 @@ declare global {
       reallyQuit?: BarScreenView
       /** REALLY QUIT APP? — record 43, YES over NO (ui/confirmBox.ts). */
       reallyQuitApp?: BarScreenView
+      /** ARE YOU SURE YOU WANT TO QUIT? — record 0, YES over NO
+       * (ui/confirmBox.ts). */
+      sureQuit?: BarScreenView
       /** The PIG MAP — which of the chain's phases is up (ui/pigMap.ts):
        * 'off', 'world', 'zoom' or 'region'. */
       pigMap?: { phase(): string; patches(): number; flags(): number }
@@ -886,8 +889,7 @@ declare global {
       give?(skill?: number, amount?: number): boolean
       /** Console command: go to one of the training ground's steps —
        * `pow.step(9)` for the bazooka, no argument to list them and say where
-       * the battle stands. The same jump F11 and F12 make
-       * (lib/game/training.ts). */
+       * the battle stands (lib/game/training.ts). */
       step?(want?: number): Promise<number>
       /** Which map the battle is on. */
       map?(): string

@@ -309,10 +309,9 @@ test('34 HOMING MISSILE in flight has its disc on the ground under it (#618)', a
     await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), HOMING_MISSILE)
   ).toBe(true)
   // Taken in hand and fired the way e2e/002/rocket-model.spec.ts fires it: the
-  // menu put away whatever the give seated, 34 out of it, the cursor walked
+  // give's own put away with ACTION, 34 out of the menu, the cursor walked
   // out and placed, then the gauge's press and its release.
-  await tap(page, 'skills')
-  await tap(page, 'skills')
+  await tap(page, 'action')
   await expect.poll(() => holding(page), { message: 'the hand emptied' }).toBeNull()
   expect(await chooseSkill(page, HOMING_MISSILE), '34 is not in the menu').toBe(true)
   const view = (): Promise<string> => page.evaluate(() => window.pow!.debug!.view())

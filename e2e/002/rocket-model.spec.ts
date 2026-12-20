@@ -463,11 +463,10 @@ test('34 HOMING MISSILE (#452 R1, R4): drawn as WE_ROCKT nose along its flight, 
   const { page } = app
   await openBattle(page, PROVING_GROUND)
   expect(await give(page, HOMING_MISSILE)).toBe(true)
-  // Taken in hand the way a player takes it: the menu put away whatever the
-  // give seated, then 34 out of it, which opens the targeting view
+  // Taken in hand the way a player takes it: ACTION puts away whatever the
+  // give seated, then 34 out of the menu, which opens the targeting view
   // (e2e/002/homing-view.spec.ts).
-  await tap(page, 'skills')
-  await tap(page, 'skills')
+  await tap(page, 'action')
   await expect.poll(() => holding(page), { message: 'the hand emptied' }).toBeNull()
   expect(await chooseSkill(page, HOMING_MISSILE), '34 is not in the menu').toBe(true)
   const view = (): Promise<string> =>

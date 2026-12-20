@@ -31,16 +31,10 @@ export const payScriptStep = (core: BattleCore): void => {
 /** The beat after a blow, while it runs; true while it has the frame. */
 export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boolean => {
   const { anim, grenades, swings, corpses, airDrops, emit, attack, state } = core
-  // …but nothing is answered at all while the blow is being shown. The jump
-  // key is the exception, and it is the same exception the level's opening
-  // drop makes: it cuts the canopy and brings the crate down now.
+  // …but nothing is answered at all while the blow is being shown.
   if (state.aftermath) {
-    if (state.jumpRequested) {
-      airDrops.cut()
-      emit({ kind: 'canopiesCut' })
-    }
     state.jumpRequested = false
-    // **AND SO IS THE HAND-DETONATOR: setting off what is already in the air
+    // **BUT THE HAND-DETONATOR IS: setting off what is already in the air
     // is the end of the first blow rather than a second one.** Play, of the
     // cluster: "разлётные сами только могут взорваться по времени." The five
     // bomblets are born INSIDE this beat — the canister's own burst is what
