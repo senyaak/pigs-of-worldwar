@@ -7,23 +7,32 @@ export const ACTIONS = [
   'turnLeft',
   'turnRight',
   'jump',
-  'enter',
+  // ACTION // CANCEL: a door in or out, the weapon put away, the skill menu
+  // shut (lib/game/controls.ts).
+  'action',
   'fire',
   'aimUp',
   'aimDown',
   'aimMode',
   'endTurn',
+  // A bound key that does nothing of its own in a battle and still ends the
+  // waits any key ends (`frontend/battle-input-bits.md` § What the player
+  // sees): KEYPAD 7 and KEYPAD *, and KEYPAD ., which counts only for the
+  // player whose turn it is (0x490315..0x490325).
+  'idle',
+  'idleOwnTurn',
   'pause',
   'menuUp',
   'menuDown',
   'menuLeft',
   'menuRight',
   'menuSelect',
+  // BACKSPACE, the back routine 0x42D790, and ESC, its own arm 0x47ECC0:
+  // two keys that go to different places (`frontend/escape-and-pause.md`).
   'menuBack',
+  'menuEscape',
   'skills',
   'assets',
-  'trainingBack',
-  'trainingNext',
   // ONE OF THE PLAYER'S SIXTEEN BOUND KEYS, held — what a film's poll asks
   // (0x480870 → 0x45D700, `lib/game/boundControls.ts`). Only a film binds it,
   // by whatever the keys are bound to now (`input/bindings.ts`).
@@ -44,15 +53,14 @@ export type Action = (typeof ACTIONS)[number]
  *
  * They are filtered out of the battle's own poll (`input/battleInput.ts`), and
  * that is not tidiness: a queued verb is what ends the beat at the top of a turn
- * ("press any key"), so jumping the tutorial a step would also have started the
- * turn it landed in.
+ * ("press any key"), so a key of the tools would have started the turn.
  */
-export const DEBUG_ACTIONS: readonly Action[] = ['assets', 'trainingBack', 'trainingNext']
+export const DEBUG_ACTIONS: readonly Action[] = ['assets']
 
 /**
  * The FRONTEND's own verbs, which the battle must never queue.
  *
- * No key in `DEFAULT_BINDINGS` produces one, so the only way a battle hears
+ * No bound control produces one (`input/bindings.ts`), so the only way a battle hears
  * these is a screen handing over SYNCHRONOUSLY inside a single dispatch: the
  * briefing's `menuSelect` shows the battle, and the listeners after it in the
  * same `fired()` pass then see a battle that is up and queue the very key
@@ -66,7 +74,8 @@ export const MENU_ACTIONS: readonly Action[] = [
   'menuLeft',
   'menuRight',
   'menuSelect',
-  'menuBack'
+  'menuBack',
+  'menuEscape'
 ]
 
 /**
@@ -74,7 +83,7 @@ export const MENU_ACTIONS: readonly Action[] = [
  *
  * They are dropped whenever the control set changes, so a new set always starts
  * from nothing held. Play asked for it and gave both halves of the reason: the
- * sights already stopped the pig and wanted W pressed again, while opening the
+ * sights already stopped the pig and wanted FORWARD pressed again, while opening the
  * inventory left it walking. One rule instead of two behaviours.
  */
 export const DRIVING_ACTIONS: readonly Action[] = [
@@ -104,85 +113,31 @@ export const HELD_ACTIONS: readonly Action[] = [
   // the press, so the scene reads the EDGE for those — held here means the
   // scene is told both edges rather than only the first.
   'fire',
+  // The waits read the whole input word, held or fresh, and these are bits of
+  // it like any other.
+  'idle',
+  'idleOwnTurn',
   // A film is left while a bound control is HELD, polled every pass with no
   // latch (`pigmap/films.md`, 0x43EFE6).
   'boundControl'
 ]
 
-/** Physical keys → actions, in the battle. Several keys may share one. */
-export const DEFAULT_BINDINGS: Record<string, Action> = {
-  KeyW: 'walkForward',
-  ArrowUp: 'walkForward',
-  KeyS: 'walkBack',
-  ArrowDown: 'walkBack',
-  KeyA: 'turnLeft',
-  ArrowLeft: 'turnLeft',
-  KeyD: 'turnRight',
-  ArrowRight: 'turnRight',
-  Space: 'jump',
-  // The original opens the skill menu with RETURN, and every tutorial line
-  // about it says so — but RETURN ends the turn here, so the menu is on R
-  // and the tutorial's wording is the one thing that disagrees.
-  KeyR: 'skills',
-  // The original aims with PAGE UP and PAGE DOWN — a pair of keys nowhere
-  // near the walking hand. Q and E sit beside W and are held the same way
-  // the exe holds its own: they ramp (lib/game/aim.ts). Which way round is
-  // play's call and they swapped them on sight.
-  KeyQ: 'aimDown',
-  KeyE: 'aimUp',
-  // The original fires with the SELECT button, bit 0x20 of its mask — the
-  // very same button that takes a skill out of the menu (exe 0x493796). That
-  // bit is SPACE here, and space already jumps, so firing gets a key of its
-  // own rather than a pig that cannot hop while it is armed.
-  KeyF: 'fire',
-  // The aim view. The original holds it on a pad bit (0x100 or 0x1000) and
-  // steers with the ordinary controls underneath; G is the remake's key for
-  // it, and while it is down W and S drive the ANGLE instead of walking.
-  KeyG: 'aimMode',
-  // **Getting into a building has a key of its own, and SPACE is not it.**
-  // Play: "я не говорил по пробелу — там просто анимация входа, запрыгивание;
-  // сделай отдельную кнопку, пробел уже прыжок." Right — a door on the jump key
-  // is one thing wearing two meanings, and the pig would stop being able to hop
-  // anywhere near a shelter. C is beside the walking hand and unbound.
-  //
-  // The ORIGINAL puts it in the menu instead — skill 61 BUILDING INOUT — which is
-  // still where it belongs the day the other five buildings are worth entering
-  // (lib/game/buildings.ts). A key is the remake's, and this is where it says so.
-  KeyC: 'enter',
-  // **The training ground's own steps, back and forward.** The remake's, like
-  // F1 and `pow.swapMap`: the tutorial is a chain nine dummies long and the
-  // thing being fixed is usually the last link of it (lib/game/training.ts).
-  // Forward runs the script on; back is the level starting over and running to
-  // the step behind, because a broken dummy does not stand up again.
-  F11: 'trainingBack',
-  F12: 'trainingNext',
-  // **ESCAPE is the PAUSE**, and it is the battle's own — not the frontend's
-  // `menuBack`, which every screen binds and which the battle deliberately
-  // drops (`MENU_ACTIONS`). The original does the same: in a mission the same
-  // button that backs out of a menu freezes the game instead.
-  Escape: 'pause'
-  // …and there is no key for ENDING a turn. That is a SKILL — 65, SKIP TURN,
-  // always in the menu whatever the pig carries — taken in hand from the menu
-  // like a weapon and applied with FIRE (lib/game/controls.ts). Enter used to be
-  // bound here and play asked for it gone.
-}
-
 /**
- * The same keys mean other things on a menu screen, so the frontend binds
- * its own map. `assets` is the remake's own: F1 opens the asset browsers,
- * which the original has no notion of.
+ * The menus' own keys, which no binding moves: the window procedure's switch
+ * on the virtual key knows the arrows, RETURN, BACKSPACE and ESC and nothing
+ * else (byte map 0x47F08C into 0x47F06C; `frontend/pad-menu-poll.md`,
+ * `frontend/escape-and-pause.md`).
+ *
+ * `assets` is the remake's own tool, not a player's control: F1 opens the
+ * asset browsers, which the original has no notion of.
  */
-export const MENU_BINDINGS: Record<string, Action> = {
-  KeyW: 'menuUp',
+export const MENU_BINDINGS: Readonly<Record<string, Action>> = {
   ArrowUp: 'menuUp',
-  KeyS: 'menuDown',
   ArrowDown: 'menuDown',
-  KeyA: 'menuLeft',
   ArrowLeft: 'menuLeft',
-  KeyD: 'menuRight',
   ArrowRight: 'menuRight',
   Enter: 'menuSelect',
-  Space: 'menuSelect',
-  Escape: 'menuBack',
+  Backspace: 'menuBack',
+  Escape: 'menuEscape',
   F1: 'assets'
 }

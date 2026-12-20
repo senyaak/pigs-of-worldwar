@@ -27,6 +27,7 @@ export const endingBeat = (core: BattleCore, delta: number): boolean => {
   if (state.ending) {
     state.jumpRequested = false
     state.doorRequested = false
+    state.actionRequested = null
     state.doorInto = null
     attack.swallow()
     // The LAST death's blast may have thrown the acting pig — the flight

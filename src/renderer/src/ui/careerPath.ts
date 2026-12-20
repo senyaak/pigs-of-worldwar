@@ -144,7 +144,7 @@ export function initCareerPath(handlers: {
         bank.play(PROMO.name, { gain: PROMO.gain })
         handlers.onSpent(way.cost)
         close()
-      } else if (action === 'menuBack') close()
+      } else if (action === 'menuBack' || action === 'menuEscape') close()
     },
     tick() {
       blink = !blink

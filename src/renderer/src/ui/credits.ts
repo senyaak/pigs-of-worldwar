@@ -97,7 +97,8 @@ export interface CreditsScreen {
 }
 
 export function initCredits(handlers: {
-  /** SELECT: the back routine, to the parent, OPTIONS (0x42D790). */
+  /** SELECT and BACKSPACE: the back routine, to the parent, OPTIONS
+   * (0x42D790). */
   onBack: () => void
   /** ESC: to record 1, the main menu (0x47ED5F). */
   onMenu: () => void
@@ -125,7 +126,10 @@ export function initCredits(handlers: {
   controller.onAction((action) => {
     if (!visible) return
     if (action === 'menuSelect') leaveFor(handlers.onBack)
-    else if (action === 'menuBack') leaveFor(handlers.onMenu)
+    else if (action === 'menuBack') {
+      // Refused until the screen stands (`[0x512E48]`).
+      if (phase === 'here') leaveFor(handlers.onBack)
+    } else if (action === 'menuEscape') leaveFor(handlers.onMenu)
   })
   controller.bindKeyboard(() => visible, MENU_BINDINGS)
 
