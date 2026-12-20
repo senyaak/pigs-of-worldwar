@@ -94,6 +94,11 @@ export interface BattleState {
    * under twenty points, until its watch is over and the pass looks for the
    * next (lib/game/battle/hurtWatch.ts). */
   hurtWatch: HurtWatch | null
+  /** The pig the turn's end last put the camera on, dead or badly hurt: camera
+   * mode 3's subject (0x49780B..0x497821; lib/game/passCamera.ts). It stays the
+   * subject through its dying and the wait after it, body gone or not, until
+   * the pass finds the next, the sergeant speaks or the next turn starts. */
+  visited: Pig | null
   /** …and the one past that: the MISSION being over, the exe's mode 2
    * (lib/game/endOfGame.ts). Once this is set nothing ever clears it — a battle
    * that has ended has ended, and what happens next is whoever is presenting it
@@ -273,6 +278,7 @@ export const createState = (
   wade: null,
   missed: null,
   hurtWatch: null,
+  visited: null,
   ending: null,
   ended: false,
   cheeredPigs: new Set<number>(),

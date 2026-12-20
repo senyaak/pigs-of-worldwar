@@ -351,6 +351,8 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   // …and so is the one a blast took, after the suicide's cut short has gone
   // off above: the next turn's camera takes over (lib/game/blastCamera.ts).
   core.blastCamera.reset()
+  // …and off the last pig the turn's end looked at (lib/game/passCamera.ts).
+  state.visited = null
   // …and a jetpack belongs to the pig that took off on it.
   jetpack.reset()
   // …and a guided missile to the pig that fired it.
