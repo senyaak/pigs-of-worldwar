@@ -41,11 +41,11 @@ import type { GroundAt, Spot } from './pressCamera'
 export const TWO_PI_EXE = 6.2831854820251465
 /** The double at 0x4BC720, radians to 4096ths in 0x44E8A0: 0x40845F306446F9B4,
  * 4096 over the same rounded 2π, so a half turn comes out 0x7FF, not 0x800. */
-const TO_UNITS = 651.8986287636712
+export const TO_UNITS = 651.8986287636712
 
 /** The exe's tables at `[0x51C4F8]`: cos at +0, sin at +0x8000. */
 export const COS = Array.from({ length: 4096 }, (_, i) => Math.cos((i * TWO_PI_EXE) / 4096))
-const SIN = Array.from({ length: 4096 }, (_, i) => Math.sin((i * TWO_PI_EXE) / 4096))
+export const SIN = Array.from({ length: 4096 }, (_, i) => Math.sin((i * TWO_PI_EXE) / 4096))
 
 /** `ftol` 0x4AE390: the rounding field set to 11, so toward zero. */
 export const ftol = (v: number): number => Math.trunc(v)
