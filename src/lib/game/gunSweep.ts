@@ -21,8 +21,10 @@
 import { fromExeSpeed } from './ballistics'
 import { flingVelocity } from './tumble'
 import type { Velocity } from './tumble'
-import { PIG_HEIGHT, PIG_RADIUS, penetrates } from './obstacles'
+import { orientedOf } from './obstacles'
 import type { Obstacle } from './obstacles'
+import { overlap } from './orientedBox'
+import { pigBoxOn } from './pigBox'
 import { hurtPig, isDead } from './health'
 import { originY } from './body'
 import type { Pig } from './game'
@@ -69,14 +71,9 @@ export interface GunSweepWorld {
   turner: Pig['id']
 }
 
-/** Whether a pig's body and the box share any point: the footprint as a circle
- * of `PIG_RADIUS`, the height as the pig's own, feet up. */
-export function batReaches(box: Obstacle, pig: Pig): boolean {
-  const feet = pig.position.y
-  // Y counts down: the box spans top (smaller) .. bottom, the pig feet − height .. feet.
-  if (feet <= box.top || feet - PIG_HEIGHT >= box.bottom) return false
-  return penetrates(box, pig.position.x, pig.position.z, PIG_RADIUS)
-}
+/** Whether a pig's box (lib/game/pigBox.ts) and this one share any inner
+ * point: box against box (`movement/collision-box.md`, 0x402610). */
+export const batReaches = (box: Obstacle, pig: Pig): boolean => overlap(pigBoxOn(pig.position), orientedOf(box))
 
 /** Whether two upright boxes overlap — separating axes on the four edge
  * directions, the height as a range. Touching is not overlapping. */

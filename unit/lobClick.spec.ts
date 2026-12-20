@@ -25,12 +25,16 @@ import { clickOnBounce, clicks } from '../src/lib/game/lobClick'
 import { createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
 import { TILE_WATER } from '../src/lib/formats/pmg'
-import { NO_OBSTACLES, PIG_RADIUS } from '../src/lib/game/obstacles'
+import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import { SILENT } from '../src/renderer/src/audio/bank'
 import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 /** 19 GRENADE: id 412, kind 24 (lib/game/grenade.ts). */
 const GRENADE = 19
@@ -240,7 +244,7 @@ test('R1: a grenade going through a pig makes no click', { tag: '@nodata' }, () 
   })
   let inside = false
   framesOf(lobs, 8, () => {
-    if (Math.abs(shot.x - pig.position.x) < PIG_RADIUS) inside = true
+    if (Math.abs(shot.x - pig.position.x) < PIG_SIDE) inside = true
   })
   expect(inside, 'it went through the pig').toBe(true)
   expect(clicked(heard)).toEqual([])

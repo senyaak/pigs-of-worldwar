@@ -18,7 +18,7 @@
 // Pure: the brain's world in, an answer out.
 
 import type { AiWorld, FieldPig } from './ai'
-import { BODY_OVER_FEET, exeBodyY } from './aiGround'
+import { exeBodyY } from './aiGround'
 import { FlightMode, aimFlight, word } from './aimFlight'
 import type { ExePoint, FlightRow, FlyingShot, GunAim, LineWorld } from './aimFlight'
 import { sampleHeight } from './mapCells'
@@ -26,6 +26,7 @@ import { holds } from './obstacles'
 import type { Obstacle } from './obstacles'
 import { turnedBox } from './orientedBox'
 import type { Oriented, Vec } from './orientedBox'
+import { PIG_HALF } from './pigBox'
 import { projectileOf } from './projectile'
 import { UNTURNED, meetsBox } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
@@ -109,14 +110,6 @@ const filedRound = (home: GridCell, x: number, z: number): boolean => {
  * the pigs. */
 export type LineAsk = Pick<AiWorld, 'cells' | 'solids' | 'field'>
 
-/** A pig's box round its body: 80 either side along x and along z, never
- * turned, and 160 above and below (`Pig::Pig` resizes it at 0x466F19; 0x405650
- * writes the half-extents; `movement/collision-box.md` § A pig's box, § A
- * pig's box is not turned). The half-height is the 160 its body stands over
- * its feet. */
-const PIG_HALF_ACROSS = 80
-const PIG_HALF_UP = BODY_OVER_FEET
-
 /** No lean: a box of the collision world that is not a vehicle's body stands
  * upright, turned only about the vertical. */
 const UPRIGHT = { pitch: 0, roll: 0 }
@@ -134,9 +127,10 @@ const candidate = (centre: Vec, axes: Oriented['axes'], half: Oriented['half']):
   radius: Math.hypot(...half)
 })
 
-/** A pig's box round its body point (`exeBodyY`), in the exe's space. */
+/** A pig's box (lib/game/pigBox.ts) round its body point (`exeBodyY`), in the
+ * exe's space. */
 const pigCandidate = (pig: FieldPig): Candidate =>
-  candidate({ x: pig.x, y: -exeBodyY(pig.y), z: pig.z }, UNTURNED, [PIG_HALF_ACROSS, PIG_HALF_UP, PIG_HALF_ACROSS])
+  candidate({ x: pig.x, y: -exeBodyY(pig.y), z: pig.z }, UNTURNED, PIG_HALF)
 
 /** A box of the collision world in the exe's space: its centre and its
  * half-height doubled back (`toExeY`), turned by its yaw — and a vehicle's

@@ -44,8 +44,12 @@ import {
   sightBlockers,
   silhouetteOf
 } from '../../src/lib/game/seeThrough'
-import { PIG_HEIGHT, PIG_HOLD, PIG_RADIUS } from '../../src/lib/game/obstacles'
+import { PIG_HEIGHT, PIG_HOLD } from '../../src/lib/game/obstacles'
 import { openBattle } from '../load'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 type Page = import('@playwright/test').Page
 
@@ -172,7 +176,7 @@ test('a RAMP is never in the way, and only what COVERS the pig fades', () => {
     return crossedTowards(
       blockers,
       eye,
-      silhouetteOf(eye, body, PIG_HEIGHT, PIG_RADIUS, PIG_HOLD / 2)
+      silhouetteOf(eye, body, PIG_HEIGHT, PIG_SIDE, PIG_HOLD / 2)
     )
   }
 
@@ -185,7 +189,7 @@ test('a RAMP is never in the way, and only what COVERS the pig fades', () => {
   // very same box counts as being in front of him.
   const { eye, body } = look(beside)
   expect(
-    crossedTowards(blockers, eye, silhouetteOf(eye, body, PIG_HEIGHT, PIG_RADIUS, PIG_HOLD / 2), 256),
+    crossedTowards(blockers, eye, silhouetteOf(eye, body, PIG_HEIGHT, PIG_SIDE, PIG_HOLD / 2), 256),
     'the old margin is what faded it'
   ).toContain(dummy.id)
 })

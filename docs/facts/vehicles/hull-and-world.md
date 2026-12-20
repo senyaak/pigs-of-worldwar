@@ -51,12 +51,12 @@
   another vehicle", 0x49E31B; `hullContacts` in `lib/game/hullBody.ts`, the
   bodies gathered by `lib/game/battle/bodies.ts`; spec `unit/drive.spec.ts`,
   "R1..R3"):
-  - **a pig is a cube 170 on a side about the middle of its body, never
-    turned** (`movement/sweep.md`, 0x4A8F02, halved by 0x405710;
-    `movement/collision-box.md` § A pig's box is not turned, the identity
-    3×3 at 0x4065FA and the facing kept at `[pig+0x174]`, 0x478B70). Its
-    middle is the body's own point, `originY` (`lib/game/body.ts`), the
-    remake's convention for where a blow meets a pig. A pig inside a mount,
+  - **a pig is a box 160 × 320 × 160 from its feet up, never turned**
+    (`movement/collision-box.md` § A pig's box, 0x466F19; § Where the box
+    stands, its middle 160 over the ground, 0x479860; § A pig's box is not
+    turned, the identity 3×3 at 0x4065FA and the facing kept at
+    `[pig+0x174]`, 0x478B70; `lib/game/pigBox.ts`, spec
+    `unit/pigBox.spec.ts`). A pig inside a mount,
     in disguise, gone, or a corpse whose dying plays is out of the physics
     and touches nothing (0x406A3C), so a carrier never picks up a pig
     sitting in a building (`objects/building-to-vehicle.md` § A carrier's
@@ -88,8 +88,7 @@
   from its middle, where the record's box would stop it 32 nearer, and at an
   AM_TANK's 320 + 80, 32 farther in; nosed up 10° its lower front edge
   reaches about 380 ahead and stops the pig there. A round is stopped inside
-  the same box. The remake meets it with its own pig, not yet the exe's (the
-  `[gap]` under Not built yet, #575). `[measured]`
+  the same box. `[measured]`
   Every one of the 21 shipped vehicle records is 384 high, the kind's own
   height, so the box is the record's height lowered by 96, a TANK's length
   is 704 against 640 and an AM_TANK's 640 against 704, and it leans.
@@ -164,14 +163,6 @@
   (`weapons/jetpack.md` § The other side, 0x4664F0, the vehicle arm from
   0x46669F, 0x49A680 then 0x465420 to the current pig or 0x465200); the
   remake only stops the hull at it (senyaak/pigs-disasm#258).
-- `[gap]` **A vehicle's box meets the remake's pig, not the exe's**: an
-  unturned square `PIG_RADIUS` (85) each side of its middle, where the exe's
-  is 80, tall from the feet to `PIG_HEIGHT` (5 × 64), the remake's walking
-  body every wall is asked over, where the exe's is 320 over the feet in its
-  doubled heights, 160 in ours (`fromExeY`, [space-and-scale.md](../space-and-scale.md))
-  (`walkingPig` in `lib/game/obstacles.ts`). So a pig stops at a level TANK's
-  nose at 352 + 85, 5 farther out than the exe's 352 + 80. Bringing
-  `PIG_RADIUS` and its users to the exe's box is #575.
 - `[gap]` **A turned hull is tested against a turned body in the exact frame,
   not in the exe's fixed order.** The exe composes the hull's turn and the
   other body's in a fixed order that takes the hull's turn about the other

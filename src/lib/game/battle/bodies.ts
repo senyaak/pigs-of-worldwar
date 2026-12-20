@@ -3,13 +3,13 @@
 // gun's sweep (lib/game/battle/gun.ts) and a hull's (lib/game/battle/hull.ts,
 // lean.ts) find them.
 
-import { originY } from '../body'
 import type { Pig } from '../game'
 import { HULL_SHAPES } from '../vehicles'
 import type { HullOthers } from '../hullBody'
 import { colliderPose } from '../hullCollider'
 import { leans } from '../hullLean'
 import type { Obstacle } from '../obstacles'
+import { pigMiddle } from '../pigBox'
 import type { BattleCore } from './core'
 
 /**
@@ -52,7 +52,8 @@ export const cratesNow = (core: BattleCore): Obstacle[] =>
  * **Every body a hull meets that is not one of the map's boxes**
  * (lib/game/hullBody.ts, `HullOthers`): each ground vehicle as its own kind's
  * box about its body, where it stands and as it leans (lib/game/hullCollider.ts),
- * the crates, and every pig in the physics at the middle of its body.
+ * the crates, and every pig in the physics at the middle of its box, 160 over
+ * its feet (lib/game/pigBox.ts, 0x479860).
  */
 export const hullOthers = (core: BattleCore): HullOthers => {
   const out = outOfPhysics(core)
@@ -69,11 +70,6 @@ export const hullOthers = (core: BattleCore): HullOthers => {
     pigs: core
       .everyone()
       .filter((pig) => !out(pig))
-      .map((pig) => ({
-        id: pig.id,
-        x: pig.position.x,
-        y: originY(pig.position.y, pig.body),
-        z: pig.position.z
-      }))
+      .map((pig) => ({ id: pig.id, ...pigMiddle(pig.position) }))
   }
 }
