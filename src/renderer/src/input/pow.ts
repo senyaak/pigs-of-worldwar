@@ -885,6 +885,9 @@ declare global {
       /** Every training clip spoken this battle, in order — the tutorial
        * script runs on speech, so this is how it is watched (ui/battle.ts). */
       spoken?(): number[]
+      /** Which training clip the instructor is saying now, or 0 — no pig line
+       * starts while he talks (audio/pigLines.ts). */
+      saying?(): number
       /** Console command: put a skill in the acting pig's hands —
        * `pow.give(19)` for a grenade. The remake's own: no crate on the
        * training ground carries one, so nothing else can reach it. */
