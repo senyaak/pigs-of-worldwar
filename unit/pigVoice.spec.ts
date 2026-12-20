@@ -28,11 +28,11 @@ import type { Team } from '../src/lib/game/teams'
 import type { MapObject } from '../src/lib/formats/pog'
 import type { BattleEvent, PigId } from '../src/lib/game/events'
 import { deathNoise, turnNoise } from '../src/renderer/src/audio/pigNoise'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
+import { Place } from '../src/renderer/src/audio/ears'
 import { Rotation, ROTATION_LINES, freshRotations, nextLine } from '../src/lib/game/voiceRotations'
 import type { VoiceRotations } from '../src/lib/game/voiceRotations'
+import { earsThat, noted } from './listening'
 
 test('a NAME keeps its voice, whoever fields it', { tag: '@nodata' }, () => {
   // The identity is 0-based and the folder 1-based: row 0 speaks Pig01.
@@ -158,23 +158,23 @@ test('#457 R1 a turn opens by its side: a human\'s pig speaks its line, the comp
   expect(turn(Side.Human, false, true)).toEqual({ speaks: true, volume: 50 })
   // exe: anim/idle.md row 7, 0x4725FB..0x4725FF — the computer's pig: sound
   // 0x45 P_HMMM at 60, pitched 90 + (rand & 15) (0x4725F6), and no line…
-  const hum = { speaks: false, cue: { sound: 'P_HMMM', volume: 60, pitch: 90, jitter: 15 } }
+  const hum = { speaks: false, cue: { sound: 'P_HMMM', volume: 60, pitch: 90, jitter: 15, place: Place.Riding } }
   expect(turn(Side.Computer, false)).toEqual(hum)
   // …with no test for inside: the same hum in a vehicle or a building.
   expect(turn(Side.Computer, false, true)).toEqual(hum)
   // exe: 0x472609 into 0x472613 — the computer's poisoned pig: P_SICK at 90.
   expect(turn(Side.Computer, true)).toEqual({
     speaks: false,
-    cue: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15 }
+    cue: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15, place: Place.Riding }
   })
   // exe: 0x472628, 0x4725B0 — a human's poisoned pig: P_SICK at 90, 60 inside.
   expect(turn(Side.Human, true)).toEqual({
     speaks: false,
-    cue: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15 }
+    cue: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15, place: Place.Riding }
   })
   expect(turn(Side.Human, true, true)).toEqual({
     speaks: false,
-    cue: { sound: 'P_SICK', volume: 60, pitch: 90, jitter: 15 }
+    cue: { sound: 'P_SICK', volume: 60, pitch: 90, jitter: 15, place: Place.Riding }
   })
 })
 
@@ -183,7 +183,7 @@ test('#457 R1 a turn opens by its side: a human\'s pig speaks its line, the comp
 test('a poisoned pig\'s turn opens on P_SICK, the speaking arm\'s and the hum\'s', { tag: '@nodata' }, () => {
   // exe: anim/faces.md, 0x47262C — sound 0x52 P_SICK at 0x5A, pitch
   // 0x5A + (rand & 0xF), in place of the human's line, in the open…
-  const sick = { speaks: false, cue: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15 } }
+  const sick = { speaks: false, cue: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15, place: Place.Riding } }
   expect(turn(Side.Human, true)).toEqual(sick)
   // …and in place of the computer's hum (the 0x4725CE test lands on the same call)…
   expect(turn(Side.Computer, true)).toEqual(sick)
@@ -193,7 +193,7 @@ test('a poisoned pig\'s turn opens on P_SICK, the speaking arm\'s and the hum\'s
   // building plays it at 0x3C.
   expect(turn(Side.Human, true, true)).toEqual({
     speaks: false,
-    cue: { sound: 'P_SICK', volume: 60, pitch: 90, jitter: 15 }
+    cue: { sound: 'P_SICK', volume: 60, pitch: 90, jitter: 15, place: Place.Riding }
   })
   // exe: anim/faces.md, 0x473A1B — P_COUGH1's only site is on no clip.
   for (const side of [Side.Human, Side.Computer])
@@ -267,22 +267,19 @@ test('a poisoned pig dies on P_SICK, not its line; a drowned one only gurgles', 
   // then a jump past the line's call (0x46F925 → 0x46F965).
   expect(deathNoise({ wet: false, poisoned: true })).toEqual({
     speaks: false,
-    cue: { sound: 'P_SICK', volume: 100, pitch: 100 }
+    cue: { sound: 'P_SICK', volume: 100, pitch: 100, place: Place.Riding }
   })
   // exe: 0x46f854 — the drown's P_DROWN at pitch 0x5A jumps to 0x46F965 before
   // the poison is tested, so the gurgle wins (anim/faces.md's dying arm).
-  const drown = { speaks: false, cue: { sound: 'P_DROWN', volume: 100, pitch: 90 } }
+  const drown = { speaks: false, cue: { sound: 'P_DROWN', volume: 100, pitch: 90, place: Place.Point } }
   expect(deathNoise({ wet: true, poisoned: false })).toEqual(drown)
   expect(deathNoise({ wet: true, poisoned: true })).toEqual(drown)
 })
 
 test('the dying is HEARD: P_SICK for the poisoned body, nothing from the bank for a dry one', { tag: '@nodata' }, () => {
   const played: { name: string; gain: number; rate: number }[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-  }
-  const audio = createBattleAudio(() => bank)
+  const ears = earsThat((ask) => void played.push(noted(ask)))
+  const audio = createBattleAudio(ears)
   const dying = (poisoned: boolean): BattleEvent => ({
     kind: 'dying',
     pig: 1,

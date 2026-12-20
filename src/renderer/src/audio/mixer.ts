@@ -5,6 +5,7 @@
 // through belongs to the whole of audio, the speech and the music included.
 
 import { quietWhenAway } from './focus'
+import { loudness, mixed } from './placing'
 
 let shared: AudioContext | null = null
 
@@ -22,14 +23,19 @@ export function context(): AudioContext | null {
 }
 
 /**
- * THE MIXER — a master with three buses under it, and the knobs are the pause
- * menu's.
+ * THE MIXER — a master with two buses under it, the effects beside them, and
+ * the knobs are the menus'.
  *
- * SFX carries the bank, SPEECH carries the sergeant and the pig voices, MUSIC
- * carries the level's track (audio/music.ts). The exe keeps the same three on
- * its sound manager — master at `[+0x14]`, sfx at `[+0x1A]` and speech as a
- * flag at `[+0x18]` — and the in-mission menu writes them directly, which is
- * why a volume set there lasts as long as the process and no longer.
+ * SPEECH carries the sergeant and the pig voices, MUSIC carries the level's
+ * track (audio/music.ts). The exe keeps master at `[+0x14]` of its sound
+ * manager, sfx at `[+0x1A]` and speech as a flag at `[+0x18]`, and the menus
+ * write them directly, which is why a volume set there lasts as long as the
+ * process and no longer.
+ *
+ * **The EFFECTS have no gain of the master's or of the effects knob's.** The
+ * exe takes both into a sound's volume BEFORE its curve of loudness
+ * (0x43DF60), so a knob at half is 17.5 dB off every effect and not 6:
+ * `effectLevel` below, which every one of them goes through (audio/voice.ts).
  *
  * **The music hangs under the MASTER on purpose**, which buys two things for
  * nothing: the pause's `suspendAudio` freezes the track mid-bar with
@@ -37,43 +43,41 @@ export function context(): AudioContext | null {
  * too, its master path being re-applied to the music (0x43C720). The exe has
  * no separate music slider, and neither does this.
  *
- * **Between the master and everything but the music sits the FOCUS gain**, at
- * zero while the window is not in front (audio/focus.ts). Every sound the exe
- * plays through DirectSound goes quiet on alt-tab and plays on unheard; its
- * music is a CD play DirectSound does not reach, and stays audible
- * (`library/window-focus.md` § The sound). So the effects, the speech and a
- * preview past the effects knob pass through it, and the music does not.
+ * **The FOCUS gains are at zero while the window is not in front**
+ * (audio/focus.ts): one between the speech and the master, and the effects'
+ * own bus. Every sound the exe plays through DirectSound goes quiet on alt-tab
+ * and plays on unheard; its music is a CD play DirectSound does not reach, and
+ * stays audible (`library/window-focus.md` § The sound).
  */
 let masterGain: GainNode | null = null
 let focusGain: GainNode | null = null
-let sfxGain: GainNode | null = null
+let effectsGain: GainNode | null = null
 let speechGain: GainNode | null = null
 let musicGain: GainNode | null = null
 
-function mixer(): { sfx: GainNode; speech: GainNode; music: GainNode } | null {
+function mixer(): { effects: GainNode; speech: GainNode; music: GainNode } | null {
   const ctx = context()
   if (!ctx) return null
-  if (!masterGain || !focusGain || !sfxGain || !speechGain || !musicGain) {
+  if (!masterGain || !focusGain || !effectsGain || !speechGain || !musicGain) {
     masterGain = ctx.createGain()
     masterGain.connect(ctx.destination)
     focusGain = ctx.createGain()
     focusGain.connect(masterGain)
     quietWhenAway(focusGain)
-    sfxGain = ctx.createGain()
-    sfxGain.connect(focusGain)
+    effectsGain = ctx.createGain()
+    effectsGain.connect(ctx.destination)
+    quietWhenAway(effectsGain)
     speechGain = ctx.createGain()
     speechGain.connect(focusGain)
     musicGain = ctx.createGain()
     musicGain.connect(masterGain)
   }
-  return { sfx: sfxGain, speech: speechGain, music: musicGain }
+  return { effects: effectsGain, speech: speechGain, music: musicGain }
 }
 
-/** Where a sound EFFECT goes. Null only when there is no audio at all. */
-export const sfxOut = (): AudioNode | null => mixer()?.sfx ?? null
-/** Where a sound goes that the effects knob must not reach — only the master
- * does, and the window's focus like every other DirectSound sound. */
-export const masterOut = (): AudioNode | null => (mixer() ? focusGain : null)
+/** Where a sound EFFECT goes, its volume already through `effectLevel`. Null
+ * only when there is no audio at all. */
+export const effectsOut = (): AudioNode | null => mixer()?.effects ?? null
 /** Where a SPOKEN line goes — the sergeant, and a pig's own noises. */
 export const speechOut = (): AudioNode | null => mixer()?.speech ?? null
 /** Where the level's TRACK goes (audio/music.ts). */
@@ -98,13 +102,27 @@ export function setMasterVolume(percent: number): void {
   engine.master = Math.max(0, Math.min(100, percent))
   const level = mixer()
   if (level && masterGain) masterGain.gain.value = engine.master / 100
+  remix()
 }
 
 export function setSfxVolume(percent: number): void {
   engine.sfx = Math.max(0, Math.min(100, percent))
-  const level = mixer()
-  if (level) level.sfx.gain.value = engine.sfx / 100
+  remix()
 }
+
+/** Who has sounds in the air whose level is the knobs' (audio/bank.ts). */
+let remix: () => void = () => {}
+export const whenRemixed = (then: () => void): void => {
+  remix = then
+}
+
+/**
+ * **What an effect is heard at**: its volume, the exe's over 100, with the
+ * knobs taken into it and then through the curve (audio/placing.ts, `mixed`,
+ * `loudness`; 0x43DF60). `full` leaves the effects knob out (audio/bank.ts).
+ */
+export const effectLevel = (gain: number, full = false): number =>
+  loudness(mixed(Math.round(gain * 100), engine.master, full ? 100 : engine.sfx))
 
 /**
  * …and the MUSIC's own trim, which no menu writes.

@@ -1,8 +1,9 @@
 // What the dashboard's map is centred on and what it marks
-// (lib/game/scanner.ts).
+// (lib/game/scanner.ts), and who hears the battle: one reading of the camera.
 
 import { objectBlips, pigBlips } from '../../../../lib/game/scanner'
 import type { Blip, Eye } from '../../../../lib/game/scanner'
+import type { Listener } from '../../contracts/sound'
 import type { SceneCore } from './core'
 
 /**
@@ -24,6 +25,13 @@ export const eye = (core: SceneCore): Eye => {
   // whose `(cos, sin)` in world (x, z) points UP the widget
   // (lib/game/scanner.ts).
   return { x: state.mapEye.x, z: state.mapEye.z, heading: Math.atan2(state.mapLook.z - state.mapEye.z, state.mapLook.x - state.mapEye.x) }
+}
+
+/** …and the same camera as what HEARS the battle: its height as well, since
+ * a sound is as far as it is up too (audio/placing.ts). */
+export const listener = (core: SceneCore): Listener => {
+  const { x, z, heading } = eye(core)
+  return { at: { x, y: core.state.mapEye.y, z }, yaw: heading }
 }
 
 /**

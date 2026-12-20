@@ -11,7 +11,7 @@
 // play through `pow.sfx`; this file is only the wiring.
 
 import { handling } from '../../../lib/game/events'
-import type { Emit, PigId } from '../../../lib/game/events'
+import type { Emit } from '../../../lib/game/events'
 import { meleeOf } from '../../../lib/game/melee'
 import { isGun } from '../../../lib/game/projectile'
 import { HEAL_EFFECT_ID, JETPACK_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
@@ -20,58 +20,48 @@ import { SKILL } from '../../../lib/game/skills'
 import { DeathKind } from '../../../lib/game/corpses'
 import type { MotorAxis } from '../../../lib/game/gunMotor'
 import type { Building } from '../../../lib/game/indoors'
+import { ThingKind } from '../contracts/sound'
 import {
   BARREL_SOUND,
   BATTLE_SOUNDS,
   BURST_SOUND,
-  DRONE_SOUND,
-  MOTOR_SOUND,
+  DRONE,
+  MOTOR,
   LAND_SCUFF_VOLUME,
   playCue,
   scuffCues,
   stepCue,
   underlayCue
 } from './battle'
-import type { Bank, Loop } from './bank'
+import type { Cue } from './battle'
+import { Place, ofPig } from './ears'
+import type { Ears, From, Sounding } from './ears'
 import { deathNoise } from './pigNoise'
 
 export interface BattleAudio {
   /** Subscribe this to the battle's bus. */
   listen: Emit
   /**
-   * A GAS canister streaming (`lib/game/gas.ts`) — the exe hangs `BG_GAS` on
-   * the projectile from frame 15 on (0x4365e8), a running noise, so it is a
-   * poll: the sample is 0.38 s and is fired at its own length while any
-   * canister is live.
+   * The GAS canisters streaming now, by id (`lib/game/gas.ts`) — the exe hangs
+   * `BG_GAS` on the projectile from frame 15 on, round and round and riding it
+   * (0x4365E8..0x4365EC), so it is a poll: one starts with the first frame a
+   * canister is on the list, and stops with the first it is not.
    */
-  gasHissing(streaming: boolean, delta: number): void
-  /** Stop every LOOP still going — a strike airship's drone or a gun's motor
-   * outliving the battle it was in. */
-  silence(): void
+  gasHissing(canisters: readonly number[]): void
 }
 
-/** The gas's hiss, back to back: `BG_GAS` is 0.38 s, so one every 0.4 keeps
- * it continuous without piling copies. A cue is fire-and-forget with no handle
- * to stop, so one repeated faster than it lasts lies on top of itself and goes
- * on sounding after the thing that started it is gone. */
-export const HISS_TICK = 0.4
 /** What a coin adds to EJECT's volume and to its pitch, when it adds anything:
  * 16, or nothing, each coin of its own (0x46A48A, 0x46A49A). */
 export const EJECT_COIN = 0x10
 
-/**
- * `bank` is asked for rather than held: it loads beside the scene and the
- * first frames of a battle are silent.
- */
-export function createBattleAudio(bank: () => Bank): BattleAudio {
-  /** Until when, by `performance.now`, each mad pig's last shriek sounds. */
-  const shrieking = new Map<PigId, number>()
-  /** Seconds until the next hiss of a streaming gas canister. */
-  let untilHiss = 0
+export function createBattleAudio(ears: Ears): BattleAudio {
+  const play = (cue: Cue, from: From): Sounding => playCue(ears, cue, from)
+  /** Every canister's hiss, by canister. */
+  const hisses = new Map<number, Sounding>()
   /** Every strike airship's drone sounding, by airship. */
-  const drones = new Map<number, Loop>()
+  const drones = new Map<number, Sounding>()
   /** Every gun's motor sounding, by gun and then by which of its two. */
-  const motors = new Map<Building['id'], Map<MotorAxis, Loop>>()
+  const motors = new Map<Building['id'], Map<MotorAxis, Sounding>>()
   /** The air strike's bomb's blast id, 0x57 (lib/game/grenade.ts). */
   const bombEffect = lobOf(AIRSHIP_BOMB)?.effect
   /** …and the BIG_GUN shells', 0x4E, the MINE SHELL's 0x4F, the 1000 LBS
@@ -89,17 +79,15 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
   const fireRainEffect = lobOf(SKILL.FIRE_RAIN_SHELL)?.effect
 
   return {
-    gasHissing(streaming, delta) {
-      // Fire-and-forget copies laid end to end while it runs, and prompt the
-      // moment the next canister opens.
-      if (!streaming) {
-        untilHiss = 0
-        return
+    gasHissing(canisters) {
+      for (const [id, hiss] of hisses) {
+        if (canisters.includes(id)) continue
+        hiss.stop()
+        hisses.delete(id)
       }
-      untilHiss -= delta
-      if (untilHiss > 0) return
-      untilHiss = HISS_TICK
-      playCue(bank(), BATTLE_SOUNDS.gasHiss)
+      for (const id of canisters) {
+        if (!hisses.has(id)) hisses.set(id, play(BATTLE_SOUNDS.gasHiss, { kind: ThingKind.Lob, id }))
+      }
     },
     listen: handling({
       // ——— weapons ———
@@ -111,7 +99,7 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       fired: ({ skill }) => {
         const named = BARREL_SOUND[skill]
         const barrel = named === undefined ? (isGun(skill) ? 'rifle' : null) : named
-        if (barrel) playCue(bank(), BATTLE_SOUNDS[barrel])
+        if (barrel) play(BATTLE_SOUNDS[barrel], ears.acting())
       },
       // A burst's own noise, on its frames (lib/game/bullets.ts).
       burstNoise: ({ skill }) => {
@@ -120,15 +108,15 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
           console.warn(`a burst of skill ${skill} made a noise that has no sound`)
           return
         }
-        playCue(bank(), BATTLE_SOUNDS[noise])
+        play(BATTLE_SOUNDS[noise], ears.acting())
       },
-      whoosh: () => playCue(bank(), BATTLE_SOUNDS.whoosh),
+      whoosh: () => play(BATTLE_SOUNDS.whoosh, ears.acting()),
       // A blade that caught nothing (lib/game/strikes.ts) — the sample's own
       // moment, which it had never been played at.
-      swungWide: () => playCue(bank(), BATTLE_SOUNDS.swingWide),
-      struck: ({ skill }) => {
+      swungWide: () => play(BATTLE_SOUNDS.swingWide, ears.acting()),
+      struck: ({ skill, at }) => {
         const weapon = meleeOf(skill)
-        if (weapon) playCue(bank(), BATTLE_SOUNDS[weapon.impact])
+        if (weapon) play(BATTLE_SOUNDS[weapon.impact], at)
       },
       // …except the MEDICINE BALL's 0x60, which is a heal and not a bang:
       // its own report is unread, so it opens in silence and the P_SIGH of
@@ -141,12 +129,11 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // before it (0x434E66), the pack's alone (lib/game/jetpack.ts).
       // …and a building's own blast is silent: its bang is `wrecked`'s, below,
       // as a corpse's is `remains`'s.
-      blasted: ({ effect, quiet }) => {
+      blasted: ({ at, effect, quiet }) => {
         if (quiet === true) return
         if (effect === HEAL_EFFECT_ID) return
-        if (effect === shockEffect) playCue(bank(), BATTLE_SOUNDS.shockBounce)
-        playCue(
-          bank(),
+        if (effect === shockEffect) play(BATTLE_SOUNDS.shockBounce, at)
+        play(
           effect === SUICIDE_EFFECT_ID
             ? BATTLE_SOUNDS.sacrifice
             : effect === JETPACK_EFFECT_ID
@@ -157,7 +144,8 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
                   ? BATTLE_SOUNDS.fireRainShellBlast
                   : shellEffects.has(effect)
                     ? BATTLE_SOUNDS.shellBlast
-                    : BATTLE_SOUNDS.blast
+                    : BATTLE_SOUNDS.blast,
+          at
         )
       },
       // ——— the air strike ———
@@ -165,22 +153,22 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // report (0x49B6BD), and the airship drones as it flies — one looping
       // EN_BIP an airship, retuned whenever the flight moves it
       // (lib/game/airship.ts).
-      strikeCalled: () => playCue(bank(), BATTLE_SOUNDS.strikeWhistle),
-      bombDropped: () => playCue(bank(), BATTLE_SOUNDS.bombAway),
+      strikeCalled: ({ pig }) => play(BATTLE_SOUNDS.strikeWhistle, ofPig(pig)),
+      bombDropped: ({ at }) => play(BATTLE_SOUNDS.bombAway, at),
       // 59's fire bomb has no blast to carry its bang: it is said on its own
       // (lib/game/grenade.ts, `blastless`).
-      scattered: ({ skill }) => {
+      scattered: ({ at, skill }) => {
         if (skill !== FIRE_BOMB) {
           console.warn(`a blastless burst of skill ${skill} has no sound`)
           return
         }
-        playCue(bank(), BATTLE_SOUNDS.fireBombBurst)
+        play(BATTLE_SOUNDS.fireBombBurst, at)
       },
       // ——— the airlift ———
       // The pig whistles at the press (0x469554) and squeals as the airship
       // lets it go over the target (0x49B268).
-      airlifted: () => playCue(bank(), BATTLE_SOUNDS.airliftWhistle),
-      pigDropped: () => playCue(bank(), BATTLE_SOUNDS.airliftSqueal),
+      airlifted: ({ pig }) => play(BATTLE_SOUNDS.airliftWhistle, ofPig(pig)),
+      pigDropped: ({ at }) => play(BATTLE_SOUNDS.airliftSqueal, at),
       drone: ({ ship, playing, volume, pitch }) => {
         const loop = drones.get(ship)
         if (!playing) {
@@ -188,8 +176,8 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
           drones.delete(ship)
           return
         }
-        if (loop !== undefined) loop.tune(volume / 100, pitch / 100)
-        else drones.set(ship, bank().loop(DRONE_SOUND, volume / 100, pitch / 100))
+        if (loop !== undefined) loop.tune(volume, pitch)
+        else drones.set(ship, play({ ...DRONE, volume, pitch }, { kind: ThingKind.Airship, id: ship }))
       },
       // A turning gun's motor: one looping EN_TANK for its turn and one for
       // its tilt, retuned whenever the ramp moves it (lib/game/gunMotor.ts).
@@ -206,31 +194,31 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
           axes.delete(axis)
           return
         }
-        if (loop !== undefined) loop.tune(volume / 100, pitch / 100)
-        else axes.set(axis, bank().loop(MOTOR_SOUND, volume / 100, pitch / 100))
+        if (loop !== undefined) loop.tune(volume, pitch)
+        else axes.set(axis, play({ ...MOTOR, volume, pitch }, { kind: ThingKind.Mount, id: gun }))
       },
       // A pig wedged in a wall past 250 frames (lib/game/crush.ts).
-      crushed: () => playCue(bank(), BATTLE_SOUNDS.crushed),
+      crushed: ({ at }) => play(BATTLE_SOUNDS.crushed, at),
       // A building going up (lib/game/wreck.ts), or a vehicle (lib/game/hullWreck.ts).
-      wrecked: () => playCue(bank(), BATTLE_SOUNDS.wreck),
+      wrecked: ({ at }) => play(BATTLE_SOUNDS.wreck, at),
       // A blast reaching a vehicle (lib/game/hullDamage.ts).
-      clanged: () => playCue(bank(), BATTLE_SOUNDS.hullClang),
+      clanged: ({ at }) => play(BATTLE_SOUNDS.hullClang, at),
       // A turning gun swinging into a pig (lib/game/gunSweep.ts).
-      batted: () => playCue(bank(), BATTLE_SOUNDS.batted),
+      batted: ({ at }) => play(BATTLE_SOUNDS.batted, at),
       // The weapon going away with the turn (lib/game/battle.ts, endTurnBeat).
-      holstered: () => playCue(bank(), BATTLE_SOUNDS.holster),
+      holstered: ({ pig }) => play(BATTLE_SOUNDS.holster, ofPig(pig)),
       // A round ARRIVING: meat and masonry sound different, thin air is
       // nothing at all, and a round the water put out has already made its
       // noise — `doused`, below (lib/game/bullets.ts carries the verdict).
       // …unless the arm that ended it played its own: a dart on dry ground,
       // `dartGrounded`, below.
-      shotLanded: ({ hit, ownSound }) => {
+      shotLanded: ({ at, hit, ownSound }) => {
         if (hit === 'air' || hit === 'water' || ownSound) return
-        playCue(bank(), hit === 'flesh' ? BATTLE_SOUNDS.hitFlesh : BATTLE_SOUNDS.hitHard)
+        play(hit === 'flesh' ? BATTLE_SOUNDS.hitFlesh : BATTLE_SOUNDS.hitHard, at)
       },
       // A DART ending on dry ground: the landscape handler's I_BULIT1 at
       // 100/100 (0x43806C..0x4380FC, lib/game/dart.ts).
-      dartGrounded: () => playCue(bank(), BATTLE_SOUNDS.dartGround),
+      dartGrounded: ({ at }) => play(BATTLE_SOUNDS.dartGround, at),
       // A PIG hurting: `pig` is only on the event when the body is one — a
       // dummy takes its points in silence.
       // …with the SQUEAL, `0x59 + (rand & 1)` — the exe's one pain noise,
@@ -239,49 +227,54 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // which is fine out here: sound is presentation, not the battle.
       // A death adds NOTHING at the blow — the kill's hit still squeals
       // through this same event, and the words come later, with the clip.
-      damaged: ({ pig, metal, ownSound }) => {
+      damaged: ({ at, pig, metal, round, ownSound }) => {
         // …and a thing of METAL rings instead of squealing: a gun, a
         // machine, a drum (lib/game/breakable.ts, `isMetal`). Play's own
         // reading of I_METAL — "взрыв по танку, пушке и прочему".
         if (pig === undefined) {
-          if (metal) playCue(bank(), BATTLE_SOUNDS.metal)
+          if (metal) play(BATTLE_SOUNDS.metal, at)
           return
         }
         // …unless the arm that hurt it makes a noise of its own: the gun's bat
         // is P_SQUEA2 at full volume, heard off `batted`.
         if (ownSound === true) return
-        playCue(bank(), Math.random() < 0.5 ? BATTLE_SOUNDS.squeal : BATTLE_SOUNDS.squeal2)
+        const squeal = Math.random() < 0.5 ? BATTLE_SOUNDS.squeal : BATTLE_SOUNDS.squeal2
+        // It goes with the pig, thrown as it may be — but for a ROUND's, which
+        // stays where the pig was hit (0x478885; every other arm's passes the
+        // pig, 0x477D87, 0x476097 and the rest).
+        if (round === true) play({ ...squeal, place: Place.Point }, at)
+        else play(squeal, ofPig(pig))
       },
       // A corpse GOING OFF: the death dispatcher's arm for its kind plays its
       // own sounds, and the blast it raises none (audio/battle.ts).
-      remains: ({ death }) => {
+      remains: ({ pig, at, death }) => {
         switch (death) {
           case DeathKind.Land:
-            playCue(bank(), BATTLE_SOUNDS.deathLand)
+            play(BATTLE_SOUNDS.deathLand, at)
             return
           case DeathKind.Water:
-            playCue(bank(), BATTLE_SOUNDS.deathWet)
-            playCue(bank(), BATTLE_SOUNDS.deathSplash)
+            play(BATTLE_SOUNDS.deathWet, at)
+            play(BATTLE_SOUNDS.deathSplash, at)
             return
           case DeathKind.Swamp:
             // `rand() & 1` over the squeal pair (0x468AA3) — presentation, so
             // out here like the pain squeal's.
-            playCue(bank(), BATTLE_SOUNDS.swampFlame)
-            playCue(bank(), Math.random() < 0.5 ? BATTLE_SOUNDS.swampSqueal : BATTLE_SOUNDS.swampSqueal2)
+            play(BATTLE_SOUNDS.swampFlame, at)
+            play(Math.random() < 0.5 ? BATTLE_SOUNDS.swampSqueal : BATTLE_SOUNDS.swampSqueal2, ofPig(pig))
             return
           case DeathKind.Gibbed:
-            playCue(bank(), BATTLE_SOUNDS.gibStab)
-            playCue(bank(), BATTLE_SOUNDS.gibFart)
+            play(BATTLE_SOUNDS.gibStab, at)
+            play(BATTLE_SOUNDS.gibFart, at)
             return
         }
       },
       // Something on the map knocked down: in silence — the blow that broke it
       // is what is heard — but for the outhouse, which goes up with a bang and
       // a pig's squeal in it (0x48D8AC, 0x48D8C9; audio/battle.ts).
-      broke: ({ bog }) => {
+      broke: ({ at, bog }) => {
         if (!bog) return
-        playCue(bank(), BATTLE_SOUNDS.bogBang)
-        playCue(bank(), BATTLE_SOUNDS.bogSqueal)
+        play(BATTLE_SOUNDS.bogBang, at)
+        play(BATTLE_SOUNDS.bogSqueal, at)
       },
       // The dying CLIP starting — everything at rest, the body about to go
       // down for good (lib/game/corpses.ts). The wet arm is where the drown
@@ -290,196 +283,183 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // line, audio/battleSound.ts. Which is audio/pigNoise.ts's to say.
       dying: (death) => {
         const noise = deathNoise(death)
-        if (!noise.speaks) playCue(bank(), noise.cue)
+        if (!noise.speaks) play(noise.cue, ofPig(death.pig))
       },
       // The CLICK under the foot. It is the only warning there is — a minefield
       // has nothing standing on it — and the bang is four tenths of a second
       // behind it (lib/game/mines.ts).
-      mineTripped: () => playCue(bank(), BATTLE_SOUNDS.mine),
+      mineTripped: ({ at }) => play(BATTLE_SOUNDS.mine, at),
       // A laid mine finishing its arming makes the same trigger click — the
       // exe's own L_MINETR off the projectile state machine (lib/game/mines.ts).
-      mineArmed: () => playCue(bank(), BATTLE_SOUNDS.mine),
+      mineArmed: ({ at }) => play(BATTLE_SOUNDS.mine, at),
       // Every water contact splashes before the engine looks at the speed at
       // all, and then it is either a skip or a dousing.
-      splashed: () => playCue(bank(), BATTLE_SOUNDS.splash),
-      skimmed: () => playCue(bank(), BATTLE_SOUNDS.skim),
-      doused: () => playCue(bank(), BATTLE_SOUNDS.doused),
+      splashed: ({ at }) => play(BATTLE_SOUNDS.splash, at),
+      skimmed: ({ at }) => play(BATTLE_SOUNDS.skim, at),
+      doused: ({ at }) => play(BATTLE_SOUNDS.doused, at),
       // A grenade bouncing: I_PICKUP at the bounce's own volume
       // (lib/game/lobClick.ts).
-      lobBounced: ({ volume }) => playCue(bank(), { ...BATTLE_SOUNDS.lobBounce, volume }),
+      lobBounced: ({ at, volume }) => play({ ...BATTLE_SOUNDS.lobBounce, volume }, at),
       // The gas canister's own end: not a blast — the exe's destructor arm
       // plays I_BULIT1 at HALF volume and nothing else (0x432d83). The touch
       // needs no line of its own here: its fifteen rides `damaged` and
       // squeals like any hit. The BIG_GUN's GAS SHELL ends through the shells'
       // shared tail instead, E_1000P at 100/100 (0x434D2D..0x434D69).
-      gasPopped: ({ skill }) =>
-        playCue(bank(), skill === SKILL.GAS_SHELL ? BATTLE_SOUNDS.shellBlast : BATTLE_SOUNDS.gasPop),
+      gasPopped: ({ at, skill }) =>
+        play(skill === SKILL.GAS_SHELL ? BATTLE_SOUNDS.shellBlast : BATTLE_SOUNDS.gasPop, at),
 
       // ——— the frame ———
       // A hoof landing. WHEN is the clip's own key-frame event
       // (lib/game/footsteps.ts) and WHAT is the tile under it — the material
       // over the exe's own sand layer, both at the same mix (audio/battle.ts).
-      stepped: ({ surface, foot, soft }) => {
-        playCue(bank(), stepCue(surface, foot, soft))
-        playCue(bank(), underlayCue(foot, soft))
+      stepped: ({ at, surface, foot, soft }) => {
+        play(stepCue(surface, foot, soft), at)
+        play(underlayCue(foot, soft), at)
       },
 
       // ——— the map ———
       // The pig cheers: the exe plays 0x5E at its own position the moment the
       // skill is in.
-      collected: () => playCue(bank(), BATTLE_SOUNDS.pickup),
+      collected: ({ pig }) => play(BATTLE_SOUNDS.pickup, ofPig(pig)),
       // …and a PROMOTION POINT whoops the very same, through the same wrapper
       // (0x4659DB → 0x475960).
-      promotionPoint: () => playCue(bank(), BATTLE_SOUNDS.pickup),
-      refused: () => playCue(bank(), BATTLE_SOUNDS.tooMany),
+      promotionPoint: ({ pig }) => play(BATTLE_SOUNDS.pickup, ofPig(pig)),
+      refused: ({ pig }) => play(BATTLE_SOUNDS.tooMany, ofPig(pig)),
       // …and a health crate sighs instead, which is the heal's own sound and
       // arrives beside the cheer the crate already made.
-      healed: () => playCue(bank(), BATTLE_SOUNDS.healed),
+      healed: ({ at }) => play(BATTLE_SOUNDS.healed, at),
       // The healing hands: P_HEAL as they go ON — the act, before any points
       // move — and P_OWW when they land on nothing to heal; both are the
       // skill-52 arm's (audio/battle.ts).
-      healBegan: () => playCue(bank(), BATTLE_SOUNDS.healHands),
-      healFailed: () => playCue(bank(), BATTLE_SOUNDS.healRefused),
+      healBegan: ({ at }) => play(BATTLE_SOUNDS.healHands, at),
+      healFailed: ({ at }) => play(BATTLE_SOUNDS.healRefused, at),
       // The press of 51..53 mutters, at once and whatever the skill then
       // finds — `Pig::Fire`'s own arm for the three (audio/battle.ts).
-      muttered: () => playCue(bank(), BATTLE_SOUNDS.pressMutter),
+      muttered: ({ at }) => play(BATTLE_SOUNDS.pressMutter, at),
       // …and a pig of the acting pig's own side mutters as it faces it close by,
       // one time in eight (lib/game/flinch.ts).
-      flinchMuttered: () => playCue(bank(), BATTLE_SOUNDS.flinchMutter),
+      flinchMuttered: ({ pig }) => play(BATTLE_SOUNDS.flinchMutter, ofPig(pig)),
       // …and the press of 33 sniffs instead of saying a line (0x4694F4,
       // lib/game/pressVoice.ts).
-      sniffed: () => playCue(bank(), BATTLE_SOUNDS.sniff),
+      sniffed: ({ at }) => play(BATTLE_SOUNDS.sniff, at),
       // A pig heaving into a throw grunts: clip 19's event 22 (0x473C0A,
       // lib/game/heave.ts). The grenade itself leaves with no report.
-      exerted: () => playCue(bank(), BATTLE_SOUNDS.exert),
+      exerted: ({ at }) => play(BATTLE_SOUNDS.exert, at),
       // …and a winded pig pants on its clip's event 25, at the volume and
       // pitch the arm worked out (0x473CE1, lib/game/panting.ts).
-      panted: ({ volume, pitch }) => playCue(bank(), { ...BATTLE_SOUNDS.pant, volume, pitch }),
+      panted: ({ at, volume, pitch }) => play({ ...BATTLE_SOUNDS.pant, volume, pitch }, at),
       // …and a pig going through a door snorts first: clip 7's event 16
       // (0x473999, lib/game/doorRows.ts).
-      snorted: () => playCue(bank(), BATTLE_SOUNDS.doorSnort),
+      snorted: ({ at }) => play(BATTLE_SOUNDS.doorSnort, at),
       // A bush that sneezes is a pig hidden in it (lib/game/idlePick.ts).
-      bushSneezed: () => playCue(bank(), BATTLE_SOUNDS.bushSneeze),
+      bushSneezed: ({ at }) => play(BATTLE_SOUNDS.bushSneeze, at),
       // The pocket picked: the thief sniggers — the exe's own rand%3 over
       // P_LAUGH1-3 at 60 — and a whiff complains with P_OWW, both of the
       // arm's failure exits alike (weapons/espionage.md in the disasm repo).
-      stole: () => {
+      stole: ({ thief }) => {
         const laugh = [BATTLE_SOUNDS.laugh1, BATTLE_SOUNDS.laugh2, BATTLE_SOUNDS.laugh3]
-        playCue(bank(), laugh[Math.floor(Math.random() * laugh.length)])
+        play(laugh[Math.floor(Math.random() * laugh.length)], ofPig(thief))
       },
-      stealFailed: () => playCue(bank(), BATTLE_SOUNDS.tooMany),
+      stealFailed: ({ at }) => play(BATTLE_SOUNDS.tooMany, at),
       // A carrier's EJECT putting a passenger out: P_BOUNCE, with the arm's
       // two coins of sixteen on the volume and on the pitch (audio/battle.ts).
-      pigEjected: () => {
+      pigEjected: ({ pig }) => {
         const coin = (): number => (Math.random() < 0.5 ? 0 : EJECT_COIN)
         const cue = BATTLE_SOUNDS.passengerOut
-        playCue(bank(), { ...cue, volume: cue.volume + coin(), pitch: cue.pitch + coin() })
+        play({ ...cue, volume: cue.volume + coin(), pitch: cue.pitch + coin() }, ofPig(pig))
       },
       // …and the tiptoe clip's own keyframe: the innocent whistle, P_WHIST1
       // at phase 640 (lib/game/pickpocket.ts).
-      whistled: () => playCue(bank(), BATTLE_SOUNDS.whistle),
+      whistled: ({ pig }) => play(BATTLE_SOUNDS.whistle, ofPig(pig)),
       // Key-frame event 43, the disguise's strain and the doorway's, once its
       // coin has come up (lib/game/fart.ts): one of the three farts, `rand % 3`
       // (0x474480; audio/battle.ts).
-      strained: () => {
+      strained: ({ pig }) => {
         const farts = [BATTLE_SOUNDS.fart1, BATTLE_SOUNDS.fart2, BATTLE_SOUNDS.fart3]
-        playCue(bank(), farts[Math.floor(Math.random() * farts.length)])
+        play(farts[Math.floor(Math.random() * farts.length)], ofPig(pig))
       },
       // A MAD pig's shriek, when nothing is sounding on its own slot
-      // (0x46D371): its last shriek still going is the one thing here that
-      // sounds on it, so that is what holds the next back (audio/battle.ts).
+      // (0x46D371): the sound that rides it is what holds the next back.
       madShriek: ({ pig }) => {
-        const now = performance.now()
-        const until = shrieking.get(pig)
-        if (until !== undefined && now < until) return
-        const cue = Math.random() < 0.5 ? BATTLE_SOUNDS.mad1 : BATTLE_SOUNDS.mad2
-        playCue(bank(), cue)
-        // Held for the sample's own length; a second until the bank says it.
-        shrieking.set(pig, now + 1000)
-        void bank()
-          .seconds(cue.sound)
-          .then((seconds) => shrieking.set(pig, now + (seconds * 1000 * 100) / cue.pitch))
+        if (ears.ridden(ofPig(pig))) return
+        play(Math.random() < 0.5 ? BATTLE_SOUNDS.mad1 : BATTLE_SOUNDS.mad2, ofPig(pig))
       },
       // …and a running one's fart: `rand & 3` picks, the third twice as often
       // (0x46D4A5..0x46D52B).
-      madFart: () => {
+      madFart: ({ at }) => {
         const pick = Math.floor(Math.random() * 4)
-        playCue(bank(), pick === 0 ? BATTLE_SOUNDS.madFart1 : pick === 1 ? BATTLE_SOUNDS.madFart2 : BATTLE_SOUNDS.madFart3)
+        play(pick === 0 ? BATTLE_SOUNDS.madFart1 : pick === 1 ? BATTLE_SOUNDS.madFart2 : BATTLE_SOUNDS.madFart3, at)
       },
       // A blade on a disguise: the knock on wood, and nothing else — no
       // squeal, because no damage rides it (lib/game/strikes.ts).
-      struckWood: () => playCue(bank(), BATTLE_SOUNDS.knockWood),
-      skillUsed: () => playCue(bank(), BATTLE_SOUNDS.skillUsed),
+      struckWood: ({ at }) => play(BATTLE_SOUNDS.knockWood, at),
+      skillUsed: () => play(BATTLE_SOUNDS.skillUsed, null),
       // 34's target put down on a pig: the pig squeals (0x497F06).
       targetPlaced: ({ pig }) => {
-        if (pig !== null) playCue(bank(), BATTLE_SOUNDS.targetSqueal)
+        if (pig !== null) play(BATTLE_SOUNDS.targetSqueal, ofPig(pig))
       },
-      menuOpened: () => bank().play(BATTLE_SOUNDS.menuOpen.sound),
-      menuMoved: () => playCue(bank(), BATTLE_SOUNDS.menuMove),
+      menuOpened: () => play(BATTLE_SOUNDS.menuOpen, null),
+      menuMoved: () => play(BATTLE_SOUNDS.menuMove, null),
       // A skill CHOSEN out of it: two clicks on the right-hand speaker
       // (0x493355, 0x49336E)…
       chose: () => {
-        playCue(bank(), BATTLE_SOUNDS.choseOpen)
-        playCue(bank(), BATTLE_SOUNDS.choseSelect)
+        play(BATTLE_SOUNDS.choseOpen, null)
+        play(BATTLE_SOUNDS.choseSelect, null)
       },
       // …and the weapon coming out, on its draw clip's event 45
       // (lib/game/weaponDraw.ts).
-      drew: () => playCue(bank(), BATTLE_SOUNDS.unholster),
+      drew: ({ pig }) => play(BATTLE_SOUNDS.unholster, ofPig(pig)),
 
       // ——— things coming down ———
       // The aeroplane first, then the canopy a beat later.
-      crateSent: () => playCue(bank(), BATTLE_SOUNDS.plane),
-      crateChuted: () => playCue(bank(), BATTLE_SOUNDS.chute),
-      crateLanded: () => playCue(bank(), BATTLE_SOUNDS.land),
+      crateSent: () => play(BATTLE_SOUNDS.plane, null),
+      crateChuted: ({ at }) => play(BATTLE_SOUNDS.chute, at),
+      // …which rides nothing: a crate's two sites play the thud at its point
+      // (0x4663F2, 0x466649), where a pig's goes with the pig.
+      crateLanded: ({ at }) => play({ ...BATTLE_SOUNDS.land, place: Place.Point }, at),
       // A pig from off the field: the same aeroplane, BG_PLANE at 70, ahead of
       // its canopy (the arrival 0x467820, 0x4678D6;
       // `parachute/drop-heights.md` § The arrival).
-      arrived: () => playCue(bank(), BATTLE_SOUNDS.plane),
+      arrived: () => play(BATTLE_SOUNDS.plane, null),
       // A pig's canopy: P_CHUTE only when `StartParachuting` was called with 1,
       // the jetpack's let-go (0x435DB8) and the off-field pig's arrival
       // (0x4678DF); the level's opening drop passes 0
       // (0x471755, 0x471777; `anim/moment-sounds.md` § The parachute).
-      dropOpened: ({ sounded }) => {
-        if (sounded) playCue(bank(), BATTLE_SOUNDS.chute)
+      dropOpened: ({ pig, sounded }) => {
+        if (sounded) play(BATTLE_SOUNDS.chute, ofPig(pig))
       },
       // A canopy's pig down: on dry ground `Pig::Land`'s own pair, I_PICKUP at
       // 40/150 and the whole-body footstep at 60 (0x4719DC, 0x4719E9); in
       // water FT_WATER alone (0x470272). The hanging and the cut play nothing
       // (`anim/moment-sounds.md` § The parachute).
-      dropLanded: ({ surface, wet }) => {
+      dropLanded: ({ pig, surface, wet }) => {
         if (wet) {
-          playCue(bank(), BATTLE_SOUNDS.chuteSplash)
+          play(BATTLE_SOUNDS.chuteSplash, ofPig(pig))
           return
         }
-        playCue(bank(), BATTLE_SOUNDS.land)
-        for (const cue of scuffCues(surface, LAND_SCUFF_VOLUME)) playCue(bank(), cue)
+        play(BATTLE_SOUNDS.land, ofPig(pig))
+        for (const cue of scuffCues(surface, LAND_SCUFF_VOLUME)) play(cue, ofPig(pig))
       },
       // A flying pig meeting the ground: the thud at its own speed's volume, and
       // on the landscape the whole-body scuff the ground picks (audio/battle.ts).
-      thudded: ({ volume, surface }) => {
-        playCue(bank(), { ...BATTLE_SOUNDS.thud, volume })
+      thudded: ({ at, volume, surface }) => {
+        play({ ...BATTLE_SOUNDS.thud, volume }, at)
         if (surface === null) return
-        for (const cue of scuffCues(surface)) playCue(bank(), cue)
+        for (const cue of scuffCues(surface)) play(cue, at)
       },
       // …and a PLAIN landing: `Pig::Land`'s I_PICKUP at 40/150, then its footstep
       // at 60 on the tile, whatever the speed (0x470b0c, 0x470b19).
-      landed: ({ surface }) => {
-        playCue(bank(), BATTLE_SOUNDS.land)
-        for (const cue of scuffCues(surface, LAND_SCUFF_VOLUME)) playCue(bank(), cue)
+      landed: ({ pig, at, surface }) => {
+        play(BATTLE_SOUNDS.land, ofPig(pig))
+        for (const cue of scuffCues(surface, LAND_SCUFF_VOLUME)) play(cue, at)
       },
       // …or meeting the water: FT_MUD off a skip, and the squeal pair going in,
       // `rand() & 1` out here like the pain squeal's (lib/game/landing.ts).
-      pigSkipped: () => playCue(bank(), BATTLE_SOUNDS.pigSkip),
-      pigSettledWet: () =>
-        playCue(bank(), Math.random() < 0.5 ? BATTLE_SOUNDS.wetSqueal : BATTLE_SOUNDS.wetSqueal2),
+      pigSkipped: ({ at }) => play(BATTLE_SOUNDS.pigSkip, at),
+      pigSettledWet: ({ pig }) =>
+        play(Math.random() < 0.5 ? BATTLE_SOUNDS.wetSqueal : BATTLE_SOUNDS.wetSqueal2, ofPig(pig)),
       // …and one that came down past the fall damage's gate (lib/game/falling.ts).
-      slammed: () => playCue(bank(), BATTLE_SOUNDS.slammed)
-    }),
-    silence() {
-      for (const loop of drones.values()) loop.stop()
-      drones.clear()
-      for (const axes of motors.values()) for (const loop of axes.values()) loop.stop()
-      motors.clear()
-    }
+      slammed: ({ pig }) => play(BATTLE_SOUNDS.slammed, ofPig(pig))
+    })
   }
 }

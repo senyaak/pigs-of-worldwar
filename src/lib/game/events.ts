@@ -95,6 +95,9 @@ export type BattleEvent =
       /** A METAL thing took it — a gun, a machine, a drum — which is what
        * `I_METAL` is (play: "взрыв по танку, пушке и прочему"). */
       metal?: boolean
+      /** A ROUND dealt it, a bullet in the body: the one pain squeal that
+       * stays where the pig was hit (audio/battleAudio.ts). */
+      round?: true
       /** The arm that dealt it plays a sound of its OWN in place of the pain
        * squeal — a turning gun's bat (`batted`, 0x440531). */
       ownSound?: boolean
@@ -447,7 +450,7 @@ export type BattleEvent =
   /** A crate is on its way: the aeroplane, and a canopy to hang over it. */
   | { kind: 'crateSent'; id: number }
   /** …its canopy opened, a beat behind the plane. */
-  | { kind: 'crateChuted'; id: number }
+  | { kind: 'crateChuted'; id: number; at: Point }
   /** …its canopy gone before the ground: something touched it on the way
    * down, and it drops (lib/game/airDrop.ts, `touched`). */
   | { kind: 'crateCut'; id: number }

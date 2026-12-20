@@ -1,7 +1,7 @@
 // THE PAUSE: whether the battle is the view and running, the menu opened and
 // shut, and one key press against it (lib/game/pauseMenu.ts).
 
-import { PAUSE_PITCH, clickLevel, newPause, pausePress } from '../../../../lib/game/pauseMenu'
+import { PAUSE_PITCH, newPause, pausePress } from '../../../../lib/game/pauseMenu'
 import type { PauseVerb } from '../../../../lib/game/pauseMenu'
 import { engineMix, resumeAudio, setMasterVolume, setSfxVolume, setSpeechOn, suspendAudio } from '../../audio/mixer'
 import { playMenuClick } from '../../audio/menuClick'
@@ -28,15 +28,12 @@ export const setPaused = (core: UiCore, wanted: boolean): void => {
   }
   state.paused = wanted
   // Opening and closing make the same noise the cursor does — the exe plays
-  // its one sample at 0x64 on both (0x491F84, 0x491FC7) — at the mix's own
-  // level, because the click's player sits outside the suspended mixer
-  // (audio/menuClick.ts).
-  const mix = engineMix()
-  playMenuClick(PAUSE_PITCH.plain, clickLevel(mix.master, mix.sfx))
+  // its one sample at 0x64 on both (0x491F84, 0x491FC7; audio/menuClick.ts).
+  playMenuClick(PAUSE_PITCH.plain)
   if (state.paused && game !== null) {
     // The menu opens on the engine's own levels, which VOLUME CONTROL on the
     // frontend writes too (audio/mixer.ts, `engineMix`).
-    state.pause = newPause(game.playerCount, mix)
+    state.pause = newPause(game.playerCount, engineMix())
     // The ambience playing is cut for good: the pause releases the 2D
     // channels it plays on and gives back only the others (0x43A5F0 at
     // 0x491FB0, audio/ambience.ts). In a player's own turn the turn clock's
@@ -65,11 +62,11 @@ export const pauseVerb = (core: UiCore, verb: PauseVerb): void => {
   // The settings live past the menu, on the engine, so they are handed back
   // to it — BEFORE the click, so a volume step's noise previews the NEW
   // level, which is the whole point of the exe's volume-step pitch
-  // (lib/game/pauseMenu.ts, `clickLevel`).
+  // (audio/menuClick.ts).
   setMasterVolume(state.pause.master)
   setSfxVolume(state.pause.sfx)
   setSpeechOn(state.pause.speech)
-  if (outcome.sound) playMenuClick(PAUSE_PITCH[outcome.sound], clickLevel(state.pause.master, state.pause.sfx))
+  if (outcome.sound) playMenuClick(PAUSE_PITCH[outcome.sound])
   // Turning SPEECH off cuts the line in the air, rather than waiting for it
   // to finish quietly (0x4923EB): the instructor's, and a pig's
   // (0x43C270([mgr+0x148]) at 0x492406, audio/pigLines.ts).

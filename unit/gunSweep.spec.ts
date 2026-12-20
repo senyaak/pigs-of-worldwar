@@ -31,10 +31,9 @@ import { provingGroundObjects } from '../src/lib/game/provingGround'
 import type { Velocity } from '../src/lib/game/tumble'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
+import { earsThat, noted } from './listening'
 
 /** One long step of the turn key, so a single sweep swings the box well round. */
 const DELTA = 2
@@ -199,11 +198,8 @@ test.describe('R1 the bat', () => {
     const { core, gun, heard } = scene()
     turnGun(core, gun, DELTA)
     const played: { name: string; gain: number; rate: number }[] = []
-    const bank: Bank = {
-      ...SILENT,
-      play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-    }
-    const audio = createBattleAudio(() => bank)
+    const ears = earsThat((ask) => void played.push(noted(ask)))
+    const audio = createBattleAudio(ears)
     for (const event of heard) audio.listen(event)
     // exe: objects/buildings.md, 0x44052B..0x440531 — Sound::Play(0x5A, 0x64, 0x64);
     // index 0x5A of Audio/sfxday.srl is P_SQUEA2 (audio/battle.ts, the squeal pair).

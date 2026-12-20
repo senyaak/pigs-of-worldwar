@@ -42,6 +42,7 @@ import { listen } from './battle/listeners'
 import { blips, eye } from './battle/mapReadout'
 import { buildBlockers, fadeBlockers } from './battle/seeThrough'
 import { show } from './battle/show'
+import { soundWorld } from './battle/soundWorld'
 import { createSceneState } from './battle/state'
 import { createSubject } from './battle/subject'
 import { survey } from './battle/survey'
@@ -510,6 +511,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     tween,
     state
   }
+  // From here on a sound has somewhere to be (three/battle/soundWorld.ts).
+  sounds.attend(soundWorld(core))
 
   const onFrame = (delta: number): void => {
     // The mission's clock does not start until the mission is on screen — but

@@ -85,11 +85,14 @@ export interface AirDrops {
 export function createAirDrops(world: AirDropWorld, emit: Emit): AirDrops {
   const live: Descent[] = []
 
-  /** One descent over: off the list, and everything told where it came down. */
-  const landed = (one: Descent): void => {
-    const at = world.at(one.id)
-    emit({ kind: 'crateLanded', id: one.id, at: { x: at?.x ?? 0, y: one.ground, z: at?.z ?? 0 } })
+  /** A crate in the air or down, at the height it has got to. */
+  const standing = (id: number, y: number): Point => {
+    const at = world.at(id)
+    return { x: at?.x ?? 0, y, z: at?.z ?? 0 }
   }
+
+  /** One descent over: off the list, and everything told where it came down. */
+  const landed = (one: Descent): void => emit({ kind: 'crateLanded', id: one.id, at: standing(one.id, one.ground) })
 
   return {
     send(id, fromY, lift) {
@@ -108,7 +111,7 @@ export function createAirDrops(world: AirDropWorld, emit: Emit): AirDrops {
         const one = live[i]
         if (one.chuteIn > 0) {
           one.chuteIn -= delta
-          if (one.chuteIn <= 0) emit({ kind: 'crateChuted', id: one.id })
+          if (one.chuteIn <= 0) emit({ kind: 'crateChuted', id: one.id, at: standing(one.id, one.drop.y) })
         }
         updateDrop(one.drop, one.ground, delta)
         if (!one.drop.landed) continue

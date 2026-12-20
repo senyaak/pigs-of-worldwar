@@ -173,6 +173,7 @@ export const exposeDebug = (core: SceneCore): void => {
     sky: () => sky?.state(state.eyeInGame) ?? null,
     weather: () => weather?.state() ?? null,
     sounds: () => sounds.played(),
+    heard: () => sounds.heard(),
     barks: () => sounds.spoken(),
     still: () => battle.view().still,
     missing: () => battle.view().missing,

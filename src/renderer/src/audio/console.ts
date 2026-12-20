@@ -24,10 +24,10 @@
 // so the next jump uses the new one. Nothing here persists — `print()` is
 // what carries a decision back into the source.
 
-import { BATTLE_SOUNDS, placedSounds, playCue } from './battle'
+import { BATTLE_SOUNDS, askOf, placedSounds } from './battle'
 import type { Cue } from './battle'
 import { SILENT } from './bank'
-import { context, sfxOut, wakeAudio } from './mixer'
+import { context, effectLevel, effectsOut, wakeAudio } from './mixer'
 import type { Bank } from './bank'
 import { reportFailure } from '../failures/report'
 
@@ -220,7 +220,9 @@ export function createSoundConsole(bank: () => Bank): SoundConsole {
       if (!buffer) return `no sound at ${path}`
       const source = ctx.createBufferSource()
       source.buffer = buffer
-      source.connect(sfxOut() ?? ctx.destination)
+      const level = ctx.createGain()
+      level.gain.value = effectLevel(1)
+      source.connect(level).connect(effectsOut() ?? ctx.destination)
       source.start()
       return `${path}  ${buffer.duration.toFixed(2)}s`
     },
@@ -343,8 +345,10 @@ export function createSoundConsole(bank: () => Bank): SoundConsole {
       if (mix?.volume !== undefined) cue.volume = mix.volume
       if (mix?.pitch !== undefined) cue.pitch = mix.pitch
       if (mix?.jitter !== undefined) cue.jitter = mix.jitter
-      // Hearing it is the point of setting it.
-      playCue(bank(), cue)
+      // Hearing it is the point of setting it — in the middle and at its own
+      // volume: the moment it belongs to is what puts it somewhere.
+      const { volume, pitch } = askOf(cue)
+      bank().play(resolved, { gain: volume / 100, rate: pitch / 100 })
       return resolved
     },
     print() {

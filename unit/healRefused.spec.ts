@@ -17,11 +17,10 @@ import { maxHealthFor } from '../src/lib/game/health'
 import { amountOf } from '../src/lib/game/inventory'
 import { SKILL } from '../src/lib/game/skills'
 import type { Pig } from '../src/lib/game/game'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { listenBar } from '../src/renderer/src/ui/battle/bar'
 import type { UiCore } from '../src/renderer/src/ui/battle/core'
+import { earsThat, noted } from './listening'
 
 interface Heard {
   name: string
@@ -48,11 +47,8 @@ const scene = (grunt: { x: number; z: number; health: number }) => {
 
   const bus = createBus()
   const heard: Heard[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void heard.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-  }
-  bus.on(createBattleAudio(() => bank).listen)
+  const ears = earsThat((ask) => void heard.push(noted(ask)))
+  bus.on(createBattleAudio(ears).listen)
   const said: string[] = []
   const core = {
     hud: { say: (text: string) => void said.push(text) },

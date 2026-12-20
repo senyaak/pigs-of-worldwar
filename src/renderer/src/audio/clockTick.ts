@@ -3,7 +3,8 @@
 //
 // Which tick sounds and at what volume and pitch is the battle's answer, read
 // once a frame (lib/game/battle/clockTick.ts). What is decided here is what
-// only the sound domain knows: the cut under a speech line, and the pause.
+// only the sound domain knows: the pause. The cut under a speech line is every
+// sound's (audio/ears.ts).
 //
 // **It is not in the world.** Pan 50 and no object: both sounds are to the
 // right of centre whatever the camera does (0x490924, 0x490049).
@@ -11,9 +12,9 @@
 import type { ClockTickView } from '../../../lib/game/battle/clockTick'
 import { handling } from '../../../lib/game/events'
 import type { Emit } from '../../../lib/game/events'
-import type { Bank, Loop } from './bank'
-import { BATTLE_SOUNDS } from './battle'
-import { ducked, loudness } from './placing'
+import { BATTLE_SOUNDS, playCue } from './battle'
+import { Place } from './ears'
+import type { Ears, Sounding } from './ears'
 
 /** The tick's file: bank index 0x5F, S_CLOCK, 1.06 s (0x490924). */
 export const TICK_SOUND = 'S_CLOCK'
@@ -33,30 +34,19 @@ export interface ClockTick {
    * the suspended context does by itself (audio/mixer.ts, `suspendAudio`).
    */
   pauseOpened(): void
-  /** Stop it: the battle is put away (0x43C430 at 0x47E466). */
-  silence(): void
 }
 
-export function createClockTick(
-  bank: () => Bank,
-  parts: {
-    /** Whether a speech line is up — a pig's or the sergeant's. */
-    speaking: () => boolean
-  }
-): ClockTick {
-  /** The tick playing, and the bank it plays from: one started before the
-   * battle's bank arrived made no sound, and starts over on the real one. */
-  let sounding: { tick: number; from: Bank; loop: Loop } | null = null
+export function createClockTick(ears: Ears): ClockTick {
+  /** The tick playing. One that never began — the battle's bank still on its
+   * way, no channel free — is started again, as the exe starts one whenever it
+   * holds no handle (0x4908E8). */
+  let sounding: { tick: number; loop: Sounding } | null = null
   let computersTurn = false
 
   const stop = (): void => {
     sounding?.loop.stop()
     sounding = null
   }
-
-  /** A volume of the exe's as the gain it is heard at: a quarter off while a
-   * line is up (0x43A8B9..0x43A8E7, 0x43C48E..0x43C4B7), then the mixer. */
-  const gainOf = (volume: number): number => loudness(ducked(volume, parts.speaking()))
 
   return {
     listen: handling({
@@ -65,8 +55,7 @@ export function createClockTick(
       },
       clockRanOut: () => {
         stop()
-        const { sound, volume, pitch, pan } = BATTLE_SOUNDS.clockOut
-        bank().play(sound, { gain: gainOf(volume), rate: pitch / 100, pan })
+        playCue(ears, BATTLE_SOUNDS.clockOut, null)
       }
     }),
     update(view) {
@@ -74,19 +63,17 @@ export function createClockTick(
         stop()
         return
       }
-      const gain = gainOf(view.volume)
-      const rate = view.pitch / 100
-      const from = bank()
-      if (sounding !== null && sounding.tick === view.tick && sounding.from === from) {
-        sounding.loop.tune(gain, rate)
+      const { tick, volume, pitch } = view
+      if (sounding !== null && sounding.tick === tick && !sounding.loop.done()) {
+        sounding.loop.tune(volume, pitch)
         return
       }
       stop()
-      sounding = { tick: view.tick, from, loop: from.loop(TICK_SOUND, gain, rate, TICK_PAN) }
+      const ask = { sound: TICK_SOUND, volume, pitch, pan: TICK_PAN, place: Place.FlatKept, loop: true }
+      sounding = { tick, loop: ears.play(ask, null) }
     },
     pauseOpened() {
       if (!computersTurn) stop()
-    },
-    silence: stop
+    }
   }
 }

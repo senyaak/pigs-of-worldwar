@@ -12,8 +12,6 @@
 
 import { test, expect } from '@playwright/test'
 
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createDropIn } from '../src/lib/game/dropIn'
@@ -24,6 +22,7 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { BattleEvent } from '../src/lib/game/events'
 import { terrain } from './fixture'
+import { earsThat, noted } from './listening'
 
 interface Heard {
   name: string
@@ -58,11 +57,8 @@ function opening(type: number): {
   const dropIn = createDropIn(pigs, { query: ground, obstruction: NO_OBSTACLES }, (event) => events.push(event), () => 0)
   const hear = (batch: BattleEvent[]): Heard[] => {
     const played: Heard[] = []
-    const bank: Bank = {
-      ...SILENT,
-      play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-    }
-    const audio = createBattleAudio(() => bank)
+    const ears = earsThat((ask) => void played.push(noted(ask)))
+    const audio = createBattleAudio(ears)
     for (const event of batch) audio.listen(event)
     return played
   }

@@ -13,8 +13,6 @@
 
 import { test, expect } from '@playwright/test'
 
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { panGains } from '../src/renderer/src/audio/placing'
 import { burst, SUICIDE_EFFECT_ID, LOB_EFFECT_ID } from '../src/lib/game/blast'
@@ -23,6 +21,7 @@ import { DeathKind } from '../src/lib/game/corpses'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { MapObject } from '../src/lib/formats/pog'
 import { targetsOf } from '../src/lib/game/targets'
+import { earsThat, noted } from './listening'
 
 interface Heard {
   name: string
@@ -34,17 +33,8 @@ interface Heard {
 /** The sounds one event asks the bank for, the pan only where there is one. */
 const heard = (event: BattleEvent): Heard[] => {
   const played: Heard[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) =>
-      void played.push({
-        name,
-        gain: options?.gain ?? 1,
-        rate: options?.rate ?? 1,
-        ...(options?.pan === undefined ? {} : { pan: options.pan })
-      })
-  }
-  createBattleAudio(() => bank).listen(event)
+  const ears = earsThat((ask) => void played.push({ ...noted(ask), ...(ask.pan === undefined ? {} : { pan: ask.pan }) }))
+  createBattleAudio(ears).listen(event)
   return played
 }
 

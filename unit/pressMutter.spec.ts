@@ -15,11 +15,10 @@ import { createHealing } from '../src/lib/game/healing'
 import { createFirstAid } from '../src/lib/game/firstAid'
 import { SKILL } from '../src/lib/game/skills'
 import { weaponOf } from '../src/lib/game/weapons'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
+import { earsThat, noted } from './listening'
 
 /** One pig of `pigClass` at the origin facing +z, and whoever else the spec
  * stands up, on the other side. */
@@ -108,11 +107,8 @@ test('53 MEDIC: the press mutters once, before the fuse runs', { tag: '@nodata' 
 
 test('the mutter is P_MUTTER at 100/100', { tag: '@nodata' }, () => {
   const played: { name: string; gain: number; rate: number }[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
-  }
-  createBattleAudio(() => bank).listen({ kind: 'muttered', pig: 1, at: { x: 0, y: 0, z: 0 } })
+  const ears = earsThat((ask) => void played.push(noted(ask)))
+  createBattleAudio(ears).listen({ kind: 'muttered', pig: 1, at: { x: 0, y: 0, z: 0 } })
   // exe: weapons/fire/hero-five.md, 0x469547 — sound 0x4E at volume 100, pitch 100;
   // index 78 of Audio/sfxday.srl is P_MUTTER (e2e/002/audio.spec.ts reads it
   // off the installed bank).
