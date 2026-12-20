@@ -145,10 +145,11 @@ test('the tile play stood ON: pushed clear, not hopped in place', () => {
   const field = new ObstacleField(parsePog(mapFile('CAMP.POG')))
   const at = tileAt(query, 18, 12)
   expect(query.tileAddress(at.x, at.z)?.type).toBe(0x85)
-  // …and it is FLAT, which is what makes it the case that broke: there is no
-  // downhill here, and the exe throws along a fixed world bearing, +x or −x by
-  // where on the tile the pig stands (`movement/walls.md` § The hop out).
-  expect(query.downhill(at.x, at.z), 'nothing to be thrown down').toBeNull()
+  // Three of its corners are level and the far one is 704 up, so both halves of
+  // it slope. The spot is the low corner, on the diagonal, where the exe takes the
+  // half through (x0, z0 + 512) (0x40C25B..0x40C26A, `movement/ground-normal.md`):
+  // its downhill, the way the pig is thrown, is −x.
+  expect(query.ejectBearing(at.x, at.z), 'thrown down the half it is asked of').toBeCloseTo(-Math.PI / 2, 6)
 
   const state = createLocomotion(query, at.x, at.z, 0)
   const facing = state.heading
@@ -168,5 +169,6 @@ test('the tile play stood ON: pushed clear, not hopped in place', () => {
   // …and it has a HORIZONTAL: two impulses of 0x20, one level along the
   // gradient and one at 83.5°, so he leaves the tile instead of hopping on it.
   expect(Math.hypot(state.x - at.x, state.z - at.z), 'he went nowhere').toBeGreaterThan(512)
+  expect(state.x, 'pushed aside, down −x').toBeLessThan(at.x)
   expect(ejections, `thrown ${ejections} times in six seconds`).toBeLessThan(4)
 })
