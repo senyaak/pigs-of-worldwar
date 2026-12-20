@@ -9,7 +9,7 @@ import type { Visited } from '../passCamera'
 import type { BattleCore } from './core'
 import { CLOCK_SLACK } from './machineFacts'
 import { pigMayAct } from './mayAct'
-import { committed } from './waits'
+import { committed, dropHolds } from './waits'
 
 /** Camera mode 3's subject, in the camera's frame: the ground plane and height
  * up (lib/game/passCamera.ts). */
@@ -82,7 +82,7 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // …and under that, the opening DROP, which answers one key and no other
     // (lib/game/controls.ts). It is above `starting` because the beat's own
     // clock does not run while the squad is in the air.
-    dropping: dropIn.running(),
+    dropping: dropHolds(core),
     // …and a side MISSING its turn, whose card is not GET READY: the game's
     // own beat is set by the handover all the same, and no turn starts.
     missing: state.missed !== null,

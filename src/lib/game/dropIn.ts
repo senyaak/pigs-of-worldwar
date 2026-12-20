@@ -19,7 +19,7 @@
 import { ANIM, restingY } from './locomotion'
 import { createArrival, createDrop, cutChute } from './parachute'
 import type { DropState } from './parachute'
-import { Touchdown, descendPig } from './canopyLanding'
+import { descendPig, touchDown } from './canopyLanding'
 import type { CanopyWorld } from './canopyLanding'
 import type { Pig } from './game'
 import type { Emit } from './events'
@@ -78,9 +78,8 @@ export interface DropIn {
  * (lib/game/parachute.ts, `DropLift`): the player's from the loader's pass,
  * everyone else's from the constructor's arm, 512 lower.
  *
- * `spread` is the exe's own `rand & 0x1ff` as a 0..1 fraction, rolled once
- * per pig, so a squad arrives over a beat rather than all together —
- * injectable because a lockstep battle cannot have each side rolling its own.
+ * The spread is the exe's own `rand & 0x1ff`, rolled once per pig off the
+ * battle's stream, so a squad arrives over a beat rather than all together.
  *
  * `dropOpened` hangs the canopy and nothing else: both lifts call
  * `StartParachuting` with 0, which plays no canopy sound
@@ -90,31 +89,19 @@ export interface DropIn {
  * squad stands on its markers. An arrival later comes down either way — a
  * pig that waited off the field has nowhere to have been standing.
  *
- * `world` is the landscape and the map's objects: a canopy comes down on an
- * object's top where there is one under it (lib/game/canopyLanding.ts).
+ * `world` is the landscape and every body a canopy can come down on, and what
+ * becomes of the pig there (lib/game/canopyLanding.ts).
  */
-export function createDropIn(
-  pigs: Pig[],
-  world: CanopyWorld,
-  emit: Emit,
-  spread: () => number = Math.random
-): DropIn {
+export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropIn {
   const { query } = world
   const arrivals: Arrival[] = []
   for (const pig of pigs) {
     if (pig.drop === null) continue
-    const drop = createDrop(restingY(query, pig.position.x, pig.position.z), spread(), pig.drop)
+    const drop = createDrop(restingY(query, pig.position.x, pig.position.z), world.random(), pig.drop)
     pig.position = { ...pig.position, y: drop.y }
     emit({ kind: 'dropOpened', pig: pig.id, sounded: false })
     emit({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })
     arrivals.push({ pig, drop, chute: true, done: false })
-  }
-
-  /** Take a canopy away, whether the player cut it or the ground did. */
-  const furl = (arrival: Arrival): void => {
-    if (!arrival.chute) return
-    arrival.chute = false
-    emit({ kind: 'dropCut', pig: arrival.pig.id })
   }
 
   return {
@@ -123,7 +110,8 @@ export function createDropIn(
         for (const arrival of arrivals) {
           if (arrival.done || !arrival.drop.chute) continue
           cutChute(arrival.drop)
-          furl(arrival)
+          arrival.chute = false
+          emit({ kind: 'dropCut', pig: arrival.pig.id })
           // What 0x4678f0 plays: the flying clip, and it keeps it until
           // something stops the fall.
           emit({ kind: 'clip', pig: arrival.pig.id, index: ANIM.JUMP_MIDDLE, once: false })
@@ -133,28 +121,14 @@ export function createDropIn(
       for (const arrival of arrivals) {
         if (arrival.done) continue
         busy = true
-        const { x, z } = arrival.pig.position
-        const touchdown = descendPig(arrival.drop, world, x, z, delta)
-        arrival.pig.position = { x, y: arrival.drop.y, z }
-        if (touchdown === null) continue
-        // Touchdown: the canopy goes and the pig gets up, which is
-        // `SetAnim(0x0a, 0, 1, 1)` at 0x4717f5 — clip 10, ONCE. The phase is
-        // over for this pig the moment it is down; the get-up plays on over
-        // the start of the turn, exactly as a committed clip does anywhere
-        // else, because the renderer will not let the walking cut it short.
-        furl(arrival)
-        emit({ kind: 'clip', pig: arrival.pig.id, index: ANIM.LAND, once: true })
-        // Which routine ends it is the landscape callback's pick: the water's
-        // 0x471BE0 where `IsInWater` agrees, else 0x4717D0 (0x477186,
-        // parachute/notes.md § Landing). On an object it is always 0x4717D0
-        // (`parachute/object-landing.md` § Landed).
-        emit({
-          kind: 'dropLanded',
-          pig: arrival.pig.id,
-          surface: query.tileType(x, z),
-          wet: touchdown === Touchdown.Ground && query.isWater(x, z)
-        })
+        const end = descendPig(arrival.drop, world, arrival.pig, arrival.pig.position, delta)
+        if (end === null) continue
+        // The phase is over for this pig the moment its canopy is: one thrown
+        // off another, or fallen on past a side, is a flight of the battle's
+        // from here, which the drop waits out (lib/game/battle/handover.ts).
         arrival.done = true
+        touchDown(arrival.pig, end, arrival.chute, world, emit)
+        arrival.chute = false
       }
       return busy
     },
