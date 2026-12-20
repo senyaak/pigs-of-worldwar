@@ -173,7 +173,7 @@ test('down the sights in a pillbox the view is the barrel cam, mode 0x11', async
   const at = { x: box.x + Math.cos(box.turn) * reach, z: box.z - Math.sin(box.turn) * reach }
   await warp(page, at.x, at.z, Math.atan2(box.x - at.x, box.z - at.z))
   await expect.poll(() => shelterOf(page).then((one) => one.doorway), { timeout: 4000 }).toBe(pillbox.id)
-  await tap(page, 'enter')
+  await tap(page, 'action')
   await expect
     .poll(() => shelterOf(page).then((one) => one.inside), { timeout: 6000, message: 'he never got in' })
     .toBe(pillbox.id)

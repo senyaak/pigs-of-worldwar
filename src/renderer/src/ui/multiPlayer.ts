@@ -71,8 +71,10 @@ export function initMultiPlayer(handlers: {
   /** DONE: on to MULTI-PLAYER SELECT LEVEL, record 28 (action 11), with a game
    * for this many players. */
   onDone: (players: Game['playerCount']) => void
-  /** Back to the main menu. */
+  /** BACKSPACE, the back routine. */
   onBack: () => void
+  /** ESC: the main menu (0x47ED5F). */
+  onEscape: () => void
 }): MultiPlayerScreen {
   return initKindTwo({
     canvas: byId<HTMLCanvasElement>('mp-screen'),
@@ -90,6 +92,7 @@ export function initMultiPlayer(handlers: {
     onStep: () => {},
     // Only DONE leads anywhere yet; a TEAM row and NETWORK stay (the header).
     choose: (row) => (row === MultiPlayerRow.Done ? () => handlers.onDone(playersFielded()) : null),
-    onBack: handlers.onBack
+    onBack: handlers.onBack,
+    onEscape: handlers.onEscape
   })
 }

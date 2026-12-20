@@ -33,8 +33,8 @@ export const warp = (core: SceneCore, x: number, z: number, heading: number): vo
 }
 
 /**
- * **Jump the training ground to one of its steps** — the console's and F11/F12's
- * (ui/battle.ts). The chain itself is `lib/game/training.ts`; what belongs here
+ * **Jump the training ground to one of its steps** — the console's
+ * (ui/battle/steps.ts). The chain itself is `lib/game/training.ts`; what belongs here
  * is the standing and the collecting, since a warp is a picture as well as a
  * position.
  *

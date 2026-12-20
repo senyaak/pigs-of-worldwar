@@ -1,7 +1,7 @@
 // The acting pig's frame-by-frame state machine — walking, swimming,
 // jumping, falling, and being wedged in and thrown out of walls. Pure, like
 // the rest of lib/game: the battle scene feeds it intents and draws what it
-// says; the domain specs (e2e/002/locomotion.spec.ts) drive it directly.
+// says; the domain specs (unit/locomotion.spec.ts) drive it directly.
 //
 // The shape is the original's, function by function:
 //
@@ -189,11 +189,10 @@ export const jumpVelocity = (stride: number): number =>
 /** The eject's launch speed: the exe's 0x20 per logic frame. */
 export const EJECT_SPEED = fromExeSpeed(0x20)
 /**
- * How much higher than its last free footing a pig can be carried into
- * blocked ground: the step-up's whole allowance (exe 0x4bd33c = 128, probed
- * downward in 32s from y + 128). A wall lower than this is walked over; a
- * wall face is entered THIS far and no further, whatever its slope — a wall
- * is not a ladder, and holding the key only scrapes and scrabbles.
+ * How far over its feet an OBJECT's top can be and still be stepped onto: the
+ * step-up's whole allowance (exe 0x4bd33c = 128, probed downward in 32s from
+ * y + 128, `movement/step.md`). The ground has no such limit, a wall tile's
+ * included: the step-up is reached only by hitting an object (0x478e78).
  */
 export const WALL_CLIMB = fromExeY(128)
 /**
@@ -254,7 +253,7 @@ export const AIR_LOW_HOLD = -14968
 export const AIR_HIGH = 0x7ffe
 /** …32734, the float 0x46FFBC00 (0x46D682). */
 export const AIR_HIGH_HOLD = 32734
-/** The sidestep's scrape along a wall: 8 units a logic frame (0x4790d9). */
+/** The sidestep's scrape along an object: 8 units a logic frame (0x4790d9). */
 export const SIDESTEP_SPEED = fromExeSpeed(8)
 
 /**
@@ -441,11 +440,8 @@ export interface LocomotionState extends WedgeCount {
    */
   spin: Spin
   airborne: Airborne | null
-  /** Ground height of the last footing on UNBLOCKED ground — what the
-   * step-up allowance is measured from. */
-  freeY: number
   /** Which side the last sidestep took (the original's m_cLastSideStepMove),
-   * so a pig scraping a wall does not dither. 0 = no preference. */
+   * so a pig scraping along an object does not dither. 0 = no preference. */
   sidestep: number
   /** Seconds before the pig may jump again (exe: 15 frames of recharge). */
   jumpReadyIn: number
@@ -560,8 +556,8 @@ export interface LocomotionState extends WedgeCount {
    */
   heldAtLimit: boolean
   /**
-   * The exe's state 2, the walk home (lib/game/walkHome.ts). A wall is crawled
-   * through rather than refused, and it cannot be wedged (0x46FF91). An object is
+   * The exe's state 2, the walk home (lib/game/walkHome.ts). It cannot be wedged
+   * (0x46FF91), so it crawls through a wall to the other side. An object is
    * `TryMove`'s as it is for anybody: step up, sidestep, and only then refused,
    * which is what ends the walk (0x46B8CC).
    */
@@ -673,10 +669,6 @@ export function createLocomotion(
     // `[pig+0x388]`.
     wedgedFrames: 0,
     wedgeCarry: 0,
-    // Standing on something is open footing, and its top is where the feet are
-    // — the step-up allowance is measured from there and not from the ground
-    // under the deck, which is the same rule `ground` applies at its tail.
-    freeY: on ?? query.height(x, z),
     sidestep: 0,
     jumpReadyIn: 0,
     thudQuiet: 0,
@@ -1313,12 +1305,11 @@ function ground(
     // …and raises one bit for it: the water, then the wall slot, then the
     // direction (0x46adfe, 0x46ae2c, 0x46ae44, 0x46af18).
     state.effort = swimming || wallSlot ? Effort.Hard : intent.walk > 0 ? Effort.Forward : Effort.Back
-    // Straight ahead, as the original walks. Only the world edge and the
-    // step-up envelope refuse; no drop of the GROUND ends a step — a hill at
-    // any grade and a cliff face are walked down, the pig put on the ground
-    // under it in the same frame (`movement/walk-off.md`, 0x478B80, 0x46B511);
-    // a wall is entered as far as the envelope reaches and scraped along past
-    // that, while the wedge counter runs toward the throw.
+    // Straight ahead, as the original walks. Only the world edge and an object
+    // refuse; the GROUND never does, up or down, wall tile or not — the pig is
+    // put on the ground under it in the same frame (`movement/walk-off.md`,
+    // 0x478B80, 0x46B3E3..0x46B52C). What keeps it from climbing a wall is the
+    // slot's 4 a frame while the wedge counter runs toward the throw.
     const holds = (x: number, z: number): boolean =>
       obstruction.standOn(x, z, footY, WALL_CLIMB) !== null
     // The slot's step is what `UpdateMovement` hands `TryMove` (0x46b26b), unscaled.
@@ -1350,20 +1341,12 @@ function ground(
       return
     }
     if (move.outcome === 'moved') {
-      // Held at the base by the wall envelope, which is the remake's stand-in
-      // for the pig the exe lets one step into the face (`WALL_CLIMB`) — so the
-      // refusal IS that pig, already in the wall and pressing up it. An OBJECT
-      // refusing the step is not: it goes to `TryMove`'s step-up and sidestep,
-      // and nothing there touches the wall slot.
-      let pressing = false
-      if (inReach(state, query, obstruction, footY, move.x, move.z)) {
+      if (objectInTheWay(query, obstruction, footY, move.x, move.z)) {
+        sidestep(state, query, obstruction, footY, dist, delta)
+      } else {
         state.x = move.x
         state.z = move.z
         state.sidestep = 0
-      } else {
-        pressing =
-          intent.walk > 0 && !swimming && !onWalkway && !objectInTheWay(query, obstruction, footY, move.x, move.z)
-        sidestep(state, query, obstruction, footY, dist, delta)
       }
       state.clip = swimming
         ? ANIM.SWIM
@@ -1374,16 +1357,11 @@ function ground(
           : ANIM.WALK_BACK
       // The wall bit wins over the run cycle (0x46c49a jumps past the health
       // bands, and 0x46c507 turns the bit into clip 11).
-      // Its legs go by the slot's step (0x46C55F..0x46C573) — the pig the
-      // envelope holds at the base is the stand-in for one in the slot, so its
-      // too.
-      if (wallSlot || pressing) {
+      // Its legs go by the slot's step (0x46C55F..0x46C573).
+      if (wallSlot) {
         state.clip = ANIM.SCRAMBLE
         state.clipRate = scrambleRate(slotStep)
       }
-      // The pig pressing up the face is the one in the wall slot, so it pays
-      // the slot's two as well.
-      if (pressing) state.effort = Effort.Hard
     }
   } else {
     // A CRIPPLED pig stands in the wounded stance — the idle picker's test 8
@@ -1400,15 +1378,6 @@ function ground(
   state.y = restingY(query, state.x, state.z)
   const on = obstruction.standOn(state.x, state.z, footY, WALL_CLIMB)
   if (on !== null && on < state.y) state.y = on
-  // The step-up allowance is measured from the last footing on OPEN ground;
-  // inside a wall the reference stays frozen, which is what caps the climb.
-  if (query.walkable(state.x, state.z)) state.freeY = query.height(state.x, state.z)
-  // Standing on something is open footing too, and its top is where the feet
-  // ARE. Without this a pig that has walked up a ramp measures its next step
-  // from the ground a thousand units below and is refused at the top of it —
-  // which is exactly where CAMP's bridge lands, on the plateau's wall-flagged
-  // edge.
-  if (on !== null && on <= state.y) state.freeY = on
 
   // The get-up outlasts whatever standing about would have picked — and it
   // only ever gets this far because nothing is driving the pig, which is the
@@ -1467,9 +1436,11 @@ function inWallSlot(
 }
 
 /**
- * Is an OBJECT what stands in the way of a step ending at (x, z)? The first of
- * `inReach`'s two questions, on its own for the pig that was refused and needs
- * to know by what.
+ * Does an OBJECT stand in the way of a step ending at (x, z)? The one thing
+ * besides the edge of the world that refuses a step: the ground never does, a
+ * wall tile included, because hitting the landscape alone IS the successful
+ * walk (0x478C4C..0x478C61, 0x478E7C..0x478E8E; `movement/step.md`). A low box
+ * is a step onto, a tall one is a wall, and a raised one is walked under.
  *
  * The envelope is measured from where the step ENDS, not from where the pig
  * is standing now — but never from lower than its own feet, or a pig on a
@@ -1490,32 +1461,7 @@ function objectInTheWay(
 }
 
 /**
- * May a walking step END here? Open ground always may — nothing about its
- * height refuses (`TryMove`'s landscape hit is the successful walk). Blocked
- * ground may only within the step-up envelope: no higher than WALL_CLIMB
- * above the last free footing. That is the wall refusing to be a ladder.
- *
- * An OBJECT is the other half of the same dispatch, and the reading that
- * terrain never refuses is the reading that objects do. It gets the same
- * envelope measured from the pig's own feet: a low box is a step onto, a
- * tall one is a wall, and a raised one is walked under.
- */
-function inReach(
-  state: LocomotionState,
-  query: TerrainQuery,
-  obstruction: Obstruction,
-  footY: number,
-  x: number,
-  z: number
-): boolean {
-  if (objectInTheWay(query, obstruction, footY, x, z)) return false
-  if (state.goingHome || query.walkable(x, z)) return true
-  // Game space is Y-down: higher ground is a SMALLER height value.
-  return state.freeY - query.height(x, z) <= WALL_CLIMB
-}
-
-/**
- * The refused step's consolation, straight from `TryMove` step 5 (0x4790d9):
+ * The answer to an object in the way, straight from `TryMove` step 5 (0x4790d9):
  * probe both right angles at twice the step, scrape 8 units a frame along
  * whichever is clear, and remember the side so the pig does not dither.
  */
@@ -1533,7 +1479,7 @@ function sidestep(
     const reach = 2 * Math.abs(dist)
     const probeX = state.x + Math.sin(angle) * reach
     const probeZ = state.z + Math.cos(angle) * reach
-    if (!inReach(state, query, obstruction, footY, probeX, probeZ)) continue
+    if (objectInTheWay(query, obstruction, footY, probeX, probeZ)) continue
     const scrape = SIDESTEP_SPEED * delta
     const x = state.x + Math.sin(angle) * scrape
     const z = state.z + Math.cos(angle) * scrape
@@ -1558,7 +1504,7 @@ function sidestep(
  *   (`0x40c090` off the pig's own x/z, then an inline `fpatan`) and spends it on
  *   an IMPULSE — `0x4A9100(0x20, 0, bearing, 0)` — and a sane pig keeps its
  *   facing (`movement/flight-spin.md`: the turn at 0x46FCAB is a mad pig's
- *   alone). Turning him round meant that with W held he walked straight back
+ *   alone). Turning him round meant that with FORWARD held he walked back
  *   into the wall, was thrown again 25 frames later, and ping-ponged. The
  *   spin play saw a thrown pig take is a blast's (lib/game/spin.ts), and an
  *   eject off a landing carries what the contact left of it.

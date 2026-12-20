@@ -11,7 +11,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { test } from '../app'
 import { tap } from '../controller'
-import { choose, labels, lightBar, values } from '../menu'
+import { choose, goBack, labels, lightBar, values } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -181,9 +181,14 @@ test('CREDITS: the rows scroll by the clock to the last, and SELECT, ESC and a c
   await tap(page, 'menuSelect')
   await expect(page.locator('#options'), 'SELECT goes back to OPTIONS').toBeVisible()
 
+  // …and so is BACKSPACE (0x42D790).
+  await openCredits(page)
+  await goBack(page, 'credits')
+  await expect(page.locator('#options'), 'BACKSPACE goes back to OPTIONS').toBeVisible()
+
   // ESC goes to the MAIN MENU: OPTIONS carries no overlay link (0x47ED5F).
   await openCredits(page)
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
   await expect(page.locator('#menu'), 'ESC goes to the main menu').toBeVisible()
 
   // THE MOUSE (docs/facts/menu.md): a click anywhere is SELECT.
@@ -198,7 +203,7 @@ test('CREDITS: the rows scroll by the clock to the last, and SELECT, ESC and a c
 
   // Back to where the next spec expects the app: the main menu.
   await page.mouse.move(0, 0)
-  await tap(page, 'menuBack')
+  await goBack(page, 'options')
   await expect(page.locator('#menu')).toBeVisible()
 
   expect(app.errors()).toEqual([])

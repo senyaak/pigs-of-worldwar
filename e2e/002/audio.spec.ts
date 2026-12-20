@@ -350,8 +350,9 @@ test('moving the highlight in the weapon menu CLICKS', async ({ app }) => {
     .poll(async () => (await heard()).slice(before), { message: 'the cursor moved in silence' })
     .toContain(BATTLE_SOUNDS.menuMove.sound)
 
-  // …and the menu goes back down, so the next spec meets a battle, not a grid.
-  await press(page, 'skills')
+  // …and the menu goes back down, so the next spec meets a battle, not a grid:
+  // ACTION shuts it (exe: 0x4934B7..0x4934F3).
+  await tap(page, 'action')
   expect(app.errors()).toEqual([])
 })
 
@@ -370,8 +371,8 @@ test('#122 R1 a skill CHOSEN clicks twice, and the weapon comes out with S_UNHOL
   await press(page, 'skills')
   await expect.poll(async () => (await heard()).includes(BATTLE_SOUNDS.menuOpen.sound)).toBe(true)
   const before = (await heard()).length
-  // SPACE chooses inside the menu (lib/game/controls.ts).
-  await tap(page, 'jump')
+  // exe: 0x4932E4..0x4934A6 — FIRE // SELECT chooses inside the menu.
+  await tap(page, 'fire')
   await expect
     .poll(
       async () =>
@@ -453,7 +454,7 @@ test('#250 going into the shelter snorts, strains and scuffs; coming out snorts 
 
   // IN: the snort, then the effort, then the scuff — 54 frames, two seconds.
   const beforeIn = (await heard()).length
-  await tap(page, 'enter')
+  await tap(page, 'action')
   await expect.poll(async () => (await shelter()).inside, { timeout: 6000 }).not.toBeNull()
   const goingIn = await since(beforeIn)
   expect(goingIn.filter((sound) => sound === snort || sound === exert), 'the snort and the effort').toEqual([
@@ -473,7 +474,7 @@ test('#250 going into the shelter snorts, strains and scuffs; coming out snorts 
 
   // OUT: the snort and the effort come first, before any scuff or landing.
   const beforeOut = (await heard()).length
-  await tap(page, 'enter')
+  await tap(page, 'action')
   await expect.poll(async () => (await shelter()).inside, { timeout: 4000 }).toBeNull()
   await expect
     .poll(async () => (await since(beforeOut)).filter((sound) => sound === snort || sound === exert), {

@@ -23,6 +23,7 @@ import { noHints, noTally } from '../sergeant'
 import type { HintLatches, TurnTally } from '../sergeant'
 import type { TerrainQuery } from '../terrain'
 import type { WalkAway } from '../walkAway'
+import type { ActionPress } from './actionKey'
 
 export interface BattleState {
   /** Whether the machine plays this turn (`BattleCore.computer`) — LATCHED at
@@ -32,8 +33,15 @@ export interface BattleState {
   machineTurn: boolean
   /** The JUMP key, latched for the step that answers it. */
   jumpRequested: boolean
-  /** The DOOR key, latched the same way the jump is: it is answered inside the
-   * step rather than wherever the input happened to be read (lib/game/indoors.ts). */
+  /** FIRE while somebody is coming down: every canopy goes
+   * (lib/game/battle/handover.ts). */
+  cutRequested: boolean
+  /** The ACTION key, latched the same way the jump is: it is answered inside
+   * the step rather than wherever the input happened to be read
+   * (lib/game/battle/actionKey.ts). Null for no press. */
+  actionRequested: ActionPress | null
+  /** The door asked for, by the ACTION key or by the computer
+   * (lib/game/battle/doors.ts). */
   doorRequested: boolean
   /** The mount the computer's door request names, latched for the step that
    * answers it as the key is: the door scan's `[pig+0x314]` for 61,
@@ -261,6 +269,8 @@ export const createState = (
 ): BattleState => ({
   machineTurn: computer(game.players.indexOf(game.currentPlayer)),
   jumpRequested: false,
+  cutRequested: false,
+  actionRequested: null,
   doorRequested: false,
   doorInto: null,
   climbingInto: null,

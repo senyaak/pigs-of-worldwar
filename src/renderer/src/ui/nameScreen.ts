@@ -214,7 +214,10 @@ export interface NameScreen {
 export function initNameScreen(handlers: {
   /** The name the player settled on. */
   onName: (name: string) => void
+  /** BACKSPACE with no name typed, the back routine. */
   onBack: () => void
+  /** ESC. */
+  onEscape: () => void
 }): NameScreen {
   const canvas = byId<HTMLCanvasElement>('name-screen')
   const layout = cloneLayout()
@@ -283,6 +286,19 @@ export function initNameScreen(handlers: {
 
   const navigate = (go: () => void): void => queueMicrotask(go)
 
+  /** BACKSPACE with a name typed puts the cursor on OK and presses it, so it
+   * ACCEPTS the name (0x42D969..0x42D988); with none it is the back routine.
+   * Either way refused until the screen stands (`[0x512E48]`). */
+  const back = (): void => {
+    if (phase !== 'here') return
+    if (entry.name === '') {
+      navigate(handlers.onBack)
+      return
+    }
+    entry = { ...entry, cursor: grid.letters.length + KEYS.indexOf('enter') }
+    choose()
+  }
+
   controller.onAction((action) => {
     if (!visible) return
     if (action === 'menuUp') move(0, -1)
@@ -290,7 +306,8 @@ export function initNameScreen(handlers: {
     else if (action === 'menuLeft') move(-1, 0)
     else if (action === 'menuRight') move(1, 0)
     else if (action === 'menuSelect') choose()
-    else if (action === 'menuBack') navigate(handlers.onBack)
+    else if (action === 'menuBack') back()
+    else if (action === 'menuEscape') navigate(handlers.onEscape)
   })
   controller.bindKeyboard(() => visible, MENU_BINDINGS)
 

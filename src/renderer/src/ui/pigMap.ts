@@ -18,8 +18,8 @@
 //     with its pole over the top, and the CURRENT one wearing the player's
 //     own animated marker, bobbing on the wave table. 10 000 ms, or any key.
 //
-// Any key skips the phase it lands in — the exe's own (0x480870). BACK skips
-// the WHOLE map instead, which is the remake's own shortcut (`[deliberate]`).
+// Any key skips the phase it lands in — the exe's own (0x480870) — and no key
+// skips more than one.
 //
 // The training ground never sees any of this: the exe gates the sequence on
 // mapId ≠ 10, and `main.ts` does the same by position 0.
@@ -28,7 +28,7 @@ import { byId } from './dom'
 import { SCREEN } from './barScreen'
 import { controller } from '../input/controller'
 import { trackRows } from './mouseRows'
-import { MENU_BINDINGS } from '../input/actions'
+import { anyKey } from '../input/bindings'
 import { loadLanguageSprites, loadTims, tinted } from './sprites'
 import type { Sprite, SpriteSet } from './sprites'
 import {
@@ -305,17 +305,13 @@ export function initPigMap(handlers: { onDone: () => void }): PigMap {
     } else if (phase === 'region') finish()
   }
 
-  controller.onAction((action) => {
+  controller.onAction(() => {
     if (!visible || phase === 'off') return
-    // BACK walks out of the whole map; anything else skips the phase, which
-    // is the exe's own key.
-    if (action === 'menuBack') finish()
-    else advance(performance.now())
+    advance(performance.now())
   })
-  controller.bindKeyboard(() => visible, MENU_BINDINGS)
-  // A click skips the phase, the way any non-BACK key does (play's rule: the
-  // mouse drives every screen — ui/mouseRows.ts). Walking out stays on the
-  // keyboard's ESCAPE alone: there is nothing drawn to hang a "back" box on.
+  controller.bindKeyboard(() => visible, anyKey)
+  // A click skips the phase, the way any key does (play's rule: the mouse
+  // drives every screen — ui/mouseRows.ts).
   trackRows(
     canvas,
     () =>

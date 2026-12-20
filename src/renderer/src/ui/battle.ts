@@ -8,6 +8,7 @@ import type { OwnSquad } from '../../../lib/game/muster'
 import type { Random } from '../../../lib/game/random'
 import { createSpeech } from '../audio/speech'
 import { createBattleInput } from '../input/battleInput'
+import { battleKeys } from '../input/bindings'
 import { controller } from '../input/controller'
 import { exposeConsole } from './battle/console'
 import type { UiCore } from './battle/core'
@@ -16,7 +17,6 @@ import type { Opened } from './battle/open'
 import { isBattleUp, pauseVerb, setPaused } from './battle/pause'
 import { createUiState } from './battle/state'
 import type { LastScreen } from './battle/lastScreen'
-import { goToStep, standingStep } from './battle/steps'
 import { byId } from './dom'
 import { createHud } from './hud'
 
@@ -116,13 +116,13 @@ export function initBattle(onLeave: UiCore['onLeave']): BattleView {
     up: () => isBattleUp(core),
     paused: () => state.paused,
     pauseVerb: (verb) => pauseVerb(core, verb),
-    // ESCAPE, read in the battle's own poll like every other verb — and the
+    // PAUSE, read in the battle's own poll like every other verb — and the
     // poll rides the scene's INPUT pass, which is ahead of the frame the
     // pause freezes, so the key that starts a pause is also the key that can
     // end one (three/scene.ts).
     togglePause: () => setPaused(core, !state.paused)
   })
-  controller.bindKeyboard(() => isBattleUp(core))
+  controller.bindKeyboard(() => isBattleUp(core), battleKeys)
 
   const core: UiCore = {
     canvasHost,
@@ -144,17 +144,6 @@ export function initBattle(onLeave: UiCore['onLeave']): BattleView {
     // remake's own shortcut for both halves (lib/game/controls.ts).
     controller.press('endTurn')
     controller.tap('fire')
-  })
-
-  // F11 and F12: back a training step and on one. They come through the
-  // controller like every other key and stop HERE — the battle's own poll drops
-  // them (input/actions.ts, `DEBUG_ACTIONS`), because this is not something a
-  // pig does. Restarting the level is what a step back is, and only this file
-  // can do that.
-  controller.onAction((action) => {
-    if (!isBattleUp(core)) return
-    if (action === 'trainingBack') void goToStep(core, standingStep(core) - 1)
-    if (action === 'trainingNext') void goToStep(core, standingStep(core) + 1)
   })
 
   byId<HTMLButtonElement>('battle-leave').addEventListener('click', () => leave(core))

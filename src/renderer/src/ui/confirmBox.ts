@@ -1,7 +1,7 @@
 // THE CONFIRM BOX — kind 12, the one layout the frontend asks every yes-or-no
 // question in, every number and every sound the exe's own
-// (`frontend/confirm-box.md`, the 2026-08-17 behaviour pass). Three of its
-// four records are built on it, each a `ConfirmRecord` below: the words are
+// (`frontend/confirm-box.md`, the 2026-08-17 behaviour pass). Its four
+// records are built on it, each a `ConfirmRecord` below: the words are
 // the record's, the furniture and the motion the kind's.
 //
 // The box slides in from the UPPER RIGHT on two springs of its own — the
@@ -21,10 +21,10 @@
 // navigation). It leaves the way it came — words hidden first, the band back
 // to its short plate, the dial parked in the middle, the box turning back
 // over — and the pieces launch out up and to the right, whichever answer or
-// key it leaves on: YES, NO and ESC all navigate, and every navigation runs
+// key it leaves on: YES, NO, BACKSPACE and ESC all navigate, and every navigation runs
 // the leave (0x42DE40).
 //
-// What YES, NO and ESC DO is the record's, and is the caller's to wire
+// What YES, NO and the two keys DO is the record's, and is the caller's to wire
 // (`main.ts`). One deliberate divergence, small: up/down toggle the answer
 // the way left/right do, where the exe's up/down arms are empty — every menu
 // here answers the keyboard.
@@ -66,6 +66,13 @@ export interface ConfirmRecord {
   name: string
 }
 
+/** Record 0, ARE YOU SURE YOU WANT TO QUIT? — BACKSPACE on the squad or the
+ * level select with no record behind it (0x42DB6D..0x42DB80). */
+export const SURE_QUIT: ConfirmRecord = {
+  canvas: 'surequit-screen',
+  text: { question: 5, yes: 6, no: 7 },
+  name: 'ARE YOU SURE YOU WANT TO QUIT?'
+}
 /** Record 24, REALLY QUIT? — ESC on the squad (0x47ECE1 → 0x47ED73). */
 export const REALLY_QUIT: ConfirmRecord = {
   canvas: 'reallyquit-screen',
@@ -201,8 +208,11 @@ export function initConfirmBox(
     onYes: () => void
     /** The record's NO, once the box has left. */
     onNo: () => void
-    /** ESC, once the box has left. */
+    /** BACKSPACE, once the box has left. */
     onBack: () => void
+    /** ESC, once the box has left — or null for the one box it does nothing
+     * on, record 0 (0x47ECDB). */
+    onEscape: (() => void) | null
   }
 ): ConfirmBox {
   const canvas = byId<HTMLCanvasElement>(record.canvas)
@@ -242,9 +252,16 @@ export function initConfirmBox(
     phase = 'leaving'
   }
 
+  /** The back routine is refused until the screen stands (`[0x512E48]`). */
   const goBack = (): void => {
-    if (phase === 'leaving') return
+    if (phase !== 'here') return
     leavingTo = handlers.onBack
+    phase = 'leaving'
+  }
+
+  const escape = (): void => {
+    if (phase === 'leaving' || handlers.onEscape === null) return
+    leavingTo = handlers.onEscape
     phase = 'leaving'
   }
 
@@ -254,6 +271,7 @@ export function initConfirmBox(
     else if (action === 'menuLeft' || action === 'menuRight') toggle()
     else if (action === 'menuSelect') choose()
     else if (action === 'menuBack') goBack()
+    else if (action === 'menuEscape') escape()
   })
   controller.bindKeyboard(() => visible, MENU_BINDINGS)
   // The mouse works the box too (play's rule — ui/mouseRows.ts): hovering

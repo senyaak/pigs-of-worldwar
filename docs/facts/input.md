@@ -1,7 +1,7 @@
 # Input goes through the controller — including tests
 
 `src/renderer/src/input/controller.ts` names what a player can do
-(`walkForward`, `turnLeft`, `jump`, `endTurn`). Keys, on-screen buttons and
+(`walkForward`, `turnLeft`, `jump`, `action`). Keys, on-screen buttons and
 the e2e suite all call the same `press`/`release`/`tap`. **Never synthesise
 key events in a spec** — that tests a parallel path, and a broken keybinding
 would still pass. Use `e2e/controller.ts`. The one exception is a spec whose
@@ -14,12 +14,14 @@ binds its own map on the same `window` gated on being the view that is up, and
 that gate holds right until a view hands over SYNCHRONOUSLY — which the
 briefing does, showing the battle from inside the dispatch. So the same Space
 arrived twice: once as the briefing's `menuSelect`, once as the battle's
-`jump`, which cut every canopy on the drop-in's first frame. Two
+`fire`, which cut every canopy on the drop-in's first frame. Two
 guards, because the leak has two halves: `bindKeyboard` calls
 `stopImmediatePropagation` on any event it consumes, and `MENU_ACTIONS` keeps
 the frontend's verbs out of the battle's queue, which no event listener could
-have reached. `[play]`, and the exe agrees — its own canopy cut tests the pad
-for a FRESH press (0x490c20).
+have reached. `[exe]`: the canopy cut tests the pad for a FRESH press
+(0x490C20), so a Space still down off the briefing is no press in the battle
+either — `bindKeyboard` takes an auto-repeat for a key held and never for one
+struck.
 
 **An action is SPENT the moment it changes the view.** `show()` calls
 `controller.stopDispatch()`, which ends that action's delivery to the rest of
@@ -28,6 +30,54 @@ half no event can reach is a view handing over inside one `fired()` pass, and
 it bit twice — the battle queueing the briefing's key, then the briefing
 taking the map's. Anything new that changes the view goes through `show()`,
 which is where the rule lives.
+
+## The keys of a battle
+
+**A battle answers the sixteen bindings in force, the ones CONTROLLER SETUP
+writes, and no other key.** `[exe]`, `frontend/control-bindings.md`: the pad
+word is built from the live copy `[0x5208D8]`, whose defaults 0x45DC30 sets.
+`WORD_ACTIONS` in `input/bindings.ts` says what each word does here and
+`battleKeys` turns a physical key into it; spec `unit/battleKeys.spec.ts`,
+and `e2e/001/controls.spec.ts` for a key rebound.
+
+| word | name | default | in a battle |
+| - | - | - | - |
+| 0..3 | FORWARD, BACK, LEFT, RIGHT | the arrows | walk and turn; the cursor of an open menu |
+| 4 | ACTION // CANCEL | BACKSPACE | a door; the weapon put away; the skill menu shut |
+| 5 | FIRE // SELECT | SPACE | fire; choose in a menu; cut the canopies |
+| 6 | JUMP | R.SHIFT | jump |
+| 7 | WEAPONS MENU | RETURN | open the skill menu |
+| 8, 12 | AIM // LOOK | R.CTRL, KEYPAD / | the aim view, while held |
+| 10, 11 | ANGLE DOWN, ANGLE UP | PAGE DOWN, PAGE UP | aim down and up |
+| 14 | PAUSE | ESC | the pause |
+| 9, 13, 15 | no name | KEYPAD 7, KEYPAD *, KEYPAD . | nothing but end a wait on any key |
+
+- `[exe]` **ACTION is three things, by where the pig is**
+  (`lib/game/battle/actionKey.ts`, `unit/actionKey.spec.ts`):
+  - At a door, or inside, it is the DOOR (0x49293C..0x4929D9,
+    0x492EF6..0x492FC6), whatever is in hand, the three air calls 57..59
+    apart; the hands are emptied first (0x49298C, 0x492F01).
+  - Anywhere else it PUTS AWAY what is in hand (0x4936D1..0x49372B), in the
+    aim view and the targeting view too. While a charge builds it does
+    neither (0x492958, 0x4936E5).
+  - In the skill menu it SHUTS the menu, and what was in hand stays there and
+    is drawn again (0x4934B7..0x4934F3). The menu's own key does nothing while
+    it is open (`turns/kept-turn.md`).
+- `[exe]` **FIRE selects in the skill menu and cuts the canopies** —
+  in START OF GAME and START OF TURN only, on the pigs and never on a crate's
+  (0x490BEC, 0x49112C; [turns.md](turns.md)).
+- `[exe]` **A wait on any key ends on any key at all**: the latch
+  `[0x520840]` is raised by every key the window hears (0x47EBAD..0x47ED8B,
+  0x480870). The pig map's phases, the loading pig, the briefing and the
+  newspaper ask it through `anyKey`, one phase or page a key.
+- `F1`, the asset browsers, is the remake's own tool and no binding. The
+  training ground's steps are `pow.step(n)` on the console, with no key.
+- `[gap]` **The pad's buttons do nothing in a battle yet**:
+  senyaak/pigs-of-worldwar#802, which takes the same sixteen words
+  (`frontend/control-bindings.md`).
+
+The menus do not read the bindings: their keys are the window's own, RETURN,
+BACKSPACE, ESC and the arrows ([menu-back-keys.md](menu-back-keys.md)).
 
 ## The joystick's stick
 
@@ -56,9 +106,6 @@ never lets go of a key.
 - `[exe]` **Nothing chooses the joystick**: the first that answers is used,
   picked on every visit to the main menu (0x426D4E..0x426D70). The browser
   only shows a pad once it has been touched.
-- `[gap]` **The pad's 32 buttons are not built**: they give the keys' bits
-  from FIRE up against twelve pad bindings (0x45DA47..0x45DB55), whose
-  defaults are unread — senyaak/pigs-disasm#221.
 - `[exe]` **The second test of the flag, `[game+0x43C]` = 1, is the network
   game's pause panel, and no single-machine game reaches it**
   (`frontend/network-pause.md`, senyaak/pigs-disasm#268): the byte is 1 only

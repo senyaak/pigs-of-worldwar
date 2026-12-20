@@ -61,11 +61,12 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [generated-level.md](generated-level.md) — a GEN map made from a level code as the exe's generator makes it: the heights, the flood, the bands, the interior, the large sites, the tiles and mines, the objects, the pigs' drop, the crates
 - [heal.md](heal.md) — the first-aid kit heals and cures its user, the healing hands with nobody to heal act it out and only say "oww", the medicine ball's ring
 - [hud.md](hud.md) — the name plates' font, the dashboard's own numbers, the gauge and icons
-- [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the joystick's stick
+- [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the battle's keys, the joystick's stick
 - [knock-and-throw.md](knock-and-throw.md) — a flight bowls a pig over, a bullet's knock, damage throws
 - [load-screen.md](load-screen.md) — the grunt that crosses the screen after every battle, before a one-player mission and back to the squad: its two branches, the nation, the overlay pig
 - [map-limit.md](map-limit.md) — who the line holds, a thrown pig's walk home, the turn waiting for it
 - [map-records.md](map-records.md) — player counts, true world coordinates, spawn slots, solidity
+- [menu-back-keys.md](menu-back-keys.md) — BACKSPACE goes back to where the player came from, ESC to the main menu or the question whether to quit
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names
 - [moment-sounds.md](moment-sounds.md) — a skill chosen clicks twice on the right, a weapon drawn sounds S_UNHOLS, a promotion point whoops, a break is silent but for the outhouse, a bouncing grenade clicks, a parachute is heard only at the ground
 - [movement.md](movement.md) — contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
@@ -94,7 +95,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [tutorial.md](tutorial.md) — clip 22's building is no building in particular
 - [vehicles.md](vehicles.md) — a tank drives 32 a frame and a carrier 64, half on water, a hull's one box, turned and leaned with it, a contact takes the frame back, the ground never stops it, a tank's magazine (47 once and 48, or 48 and 49 once), a carrier's EJECT puts its last passenger out
 - [wall-art.md](wall-art.md) — a wall piece's corner stones, which the original never draws, and a model's faces, drawn from one side only, their texture sampled bilinearly and cut at alpha 8, blended, drawn before the water and the effects in front of them
-- [walls-and-slopes.md](walls-and-slopes.md) — walls, the wall envelope, hillsides, the scrabble clip
+- [walls-and-slopes.md](walls-and-slopes.md) — what refuses a step, walls, hillsides, the scrabble clip
 - [water.md](water.md) — water is see-through art, how it is drawn, and when a thrown thing skips off it
 - [weapons/air-strike.md](weapons/air-strike.md) — the air strike is aimed in the targeting view, and the airship flies in, bombs and flies out
 - [weapons/airburst.md](weapons/airburst.md) — the airburst bursts on contact and throws five sub-shells

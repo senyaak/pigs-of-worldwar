@@ -17,7 +17,7 @@ import type { MapProps } from './props'
 export interface AirDropArt {
   /** Put a canopy over this record and show it. */
   open(id: number): void
-  /** Take this one's canopy away — the player cut it. */
+  /** Take this one's canopy away: something touched the crate. */
   cut(id: number): void
   /**
    * It is DOWN: the canopy goes, and the art goes back on its own spot.
@@ -30,8 +30,6 @@ export interface AirDropArt {
    * has been carrying the answer since the descent was built.
    */
   land(id: number): void
-  /** …every one of them. */
-  cutAll(): void
   /** Lift each record's art to where its descent has got to. Once a frame, and
    * at the height it is DRAWN at — between the engine's last two steps
    * (three/tween.ts), or a crate coming down steps and the camera watching it
@@ -67,9 +65,6 @@ export function createAirDropArt(
       cut(id)
       const y = props.restingY(id)
       if (y !== null) props.raise(id, y)
-    },
-    cutAll() {
-      for (const id of [...worn.keys()]) cut(id)
     },
     draw(live, heightOf) {
       for (const one of live) props.raise(one.id, heightOf(one))

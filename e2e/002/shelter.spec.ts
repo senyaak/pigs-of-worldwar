@@ -229,7 +229,6 @@ test('…and going in takes the pig off the map, while coming out puts it back',
   expect(indoors.inside(one)).toBeNull()
   expect(one.position).toMatchObject(doorstep)
   expect(cameOut!.y, 'it came out onto the footing it walked in on').toBe(walkedIn.y)
-  expect(cameOut!.freeY).toBe(walkedIn.freeY)
   // …and it is a COPY: the live state moving on must not drag the stored one.
   expect(cameOut).not.toBe(walkedIn)
   expect(indoors.occupants(SHELTER.id)).toBe(2)
@@ -350,8 +349,7 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   expect((await shelter(page)).inside, 'not in it yet').toBeNull()
   expect((await shelter(page)).drawn, 'and drawn while it is outside').toBe(true)
 
-  // **SPACE IS STILL ONLY A JUMP**, which is the whole reason the door has a key
-  // of its own: a pig standing against a shelter must be able to hop.
+  // JUMP is only a jump: a pig standing against a shelter can hop.
   await tap(page, 'jump')
   await page.waitForTimeout(300)
   expect((await shelter(page)).inside, 'the jump key put it inside').toBeNull()
@@ -361,9 +359,8 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   // to be given back when he comes out again.
   const doorstep = await debugState(page)
 
-  // The DOOR key — its own, and not the jump's. Play: "я не говорил по пробелу…
-  // сделай отдельную кнопку, пробел уже прыжок" (input/actions.ts).
-  await tap(page, 'enter')
+  // exe: 0x49293C..0x4929D9 — ACTION is the door's key.
+  await tap(page, 'action')
   // **AND HE CLIMBS IN FIRST.** Play: "там просто анимация входа — запрыгивание",
   // and the clip is read rather than invented: skill 61's own attack clip is 7,
   // fifty-four frames that lift the body 494 units (lib/game/buildings.ts). He is
@@ -425,7 +422,7 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   // WRITES the x and z steps as zero (0x46A150, 0x46A15E) and gives only the
   // vertical a value. So he reappears at the building's own middle and rises,
   // and nothing moves him sideways while he does.
-  await tap(page, 'enter')
+  await tap(page, 'action')
   await expect.poll(async () => (await shelter(page)).inside, { timeout: 4000 }).toBeNull()
   await expect.poll(async () => (await shelter(page)).drawn, { timeout: 4000 }).toBe(true)
   // He reappears at the building's own middle. Polled rather than read once:

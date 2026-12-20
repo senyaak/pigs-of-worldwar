@@ -247,9 +247,8 @@
   itself never cuts a canopy: its word in those modes is 0 or 0x2000, never
   FIRE (0x4415D0..0x4415E5), so its pigs come down under theirs unless the
   player presses. `DropIn.update`, `machineTurnVerb` in lib/game/controls.ts.
-  The cut answers the key the exe binds FIRE to by default, SPACE; which
-  action that key is in the remake's bindings is
-  senyaak/pigs-of-worldwar#697's.
+  Nothing cuts a crate's canopy: the walk is over pigs alone
+  (0x490C14..0x490C2D).
 
 - `[exe]` **A canopy that comes down on an object stands on it.** On the
   top of a deck, a roof or a prop the landing is 0x4717D0's, but the pig is

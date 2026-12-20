@@ -15,7 +15,7 @@ import { initCredits } from './ui/credits'
 import { initLoadScreen } from './ui/loadScreen'
 import { initMissionSelect } from './ui/missionSelect'
 import { initCheatLevelSelect } from './ui/cheatLevelSelect'
-import { REALLY_QUIT, REALLY_QUIT_APP, TRAINING, initConfirmBox } from './ui/confirmBox'
+import { REALLY_QUIT, REALLY_QUIT_APP, SURE_QUIT, TRAINING, initConfirmBox } from './ui/confirmBox'
 import { initPigMap } from './ui/pigMap'
 import { initBriefing } from './ui/briefing'
 import { initNewspaper } from './ui/newspaper'
@@ -74,6 +74,8 @@ import {
   type Medals
 } from '../../lib/game/save'
 import { isTrainingGround } from '../../lib/game/tutorial'
+import { createBackLinks } from '../../lib/game/backLinks'
+import type { FrontendRecord } from '../../lib/game/backLinks'
 import { NAUGHTY_PIGS_TEXT, cheatPick, isNaughtyPigs } from '../../lib/game/cheatLevelSelect'
 import {
   CAMPAIGN_SIDES,
@@ -113,19 +115,10 @@ import {
 
 watchFailures()
 
+/** The front end's records, and every other view. */
 type View =
+  | FrontendRecord
   | 'welcome'
-  | 'menu'
-  | 'oneplayer'
-  | 'options'
-  | 'controls'
-  | 'credits'
-  | 'load'
-  | 'missions'
-  | 'cheat'
-  | 'ask'
-  | 'reallyquit'
-  | 'quitapp'
   | 'pigmap'
   | 'briefing'
   | 'paper'
@@ -134,11 +127,6 @@ type View =
   | 'debrief'
   | 'results'
   | 'crossing'
-  | 'team'
-  | 'name'
-  | 'player'
-  | 'multiplayer'
-  | 'levelselect'
   | 'battle'
   | 'browser'
   | 'archive'
@@ -157,6 +145,7 @@ const panels: Record<View, HTMLElement[]> = {
   ask: [byId('ask')],
   reallyquit: [byId('reallyquit')],
   quitapp: [byId('quitapp')],
+  surequit: [byId('surequit')],
   pigmap: [byId('pigmap')],
   briefing: [byId('briefing')],
   paper: [byId('paper')],
@@ -191,25 +180,41 @@ const frontMusic = createFrontMusic(() => sarge().saying())
 /** Where a view stands for the front end's music: a record of the front
  * end, its title screen, the debrief, the newspaper, or anywhere else. */
 const musicStage = (view: View): MusicStage => {
-  if (Object.hasOwn(screens, view)) return MusicStage.Record
+  if (isRecord(view)) return MusicStage.Record
   if (view === 'title') return MusicStage.Title
   if (view === 'debrief') return MusicStage.Debrief
   if (view === 'paper') return MusicStage.Paper
   return MusicStage.Elsewhere
 }
 
-function show(view: View): void {
+/** How a view is come to. */
+enum Way {
+  /** A navigation: the record opened is linked back to the one it left. */
+  Forward,
+  /** The back routine, which has followed the link already, or an overlay's
+   * opening and closing, which navigates nowhere. */
+  Unlinked
+}
+
+/** Where BACKSPACE goes (lib/game/backLinks.ts). */
+const backLinks = createBackLinks()
+const isRecord = (view: View): view is FrontendRecord => Object.hasOwn(screens, view)
+
+function show(view: View, way = Way.Forward): void {
+  const left = shownView !== null && isRecord(shownView) ? shownView : null
+  if (!isRecord(view) || left === null) backLinks.clear()
+  if (isRecord(view) && way === Way.Forward) backLinks.navigate(left, view)
   // A frontend RECORD left for this one — not a passage or a battle, which
   // in the exe are outside the frontend, and not the rename's name entry,
   // which is an overlay over the squad (`frontend/pig-menu.md`).
-  recordLeft = shownView !== null && Object.hasOwn(screens, shownView) && !renameClosing
+  recordLeft = left !== null && !renameClosing
   renameClosing = false
   shownView = view
   // The front end opening plays Track02, the debrief plays it again, and
   // leaving them stops it (lib/game/frontMusic.ts).
   frontMusic.arrive(musicStage(view))
   // Leaving the frontend tears its particle list down (0x426C40 → 0x4192E0).
-  if (!Object.hasOwn(screens, view)) clearParticles()
+  if (!isRecord(view)) clearParticles()
   // THE ACTION THAT BROUGHT US HERE IS SPENT. A view change is nearly always
   // something a key did, and every view listens through the one controller
   // gated on being the view that is up — so without this the screen arriving
@@ -339,7 +344,7 @@ const nextMission = (save: NonNullable<ReturnType<typeof campaign.current>>): st
 }
 
 /** The squad screen, standing on whatever the campaign now says. */
-function toSquad(): void {
+function toSquad(way = Way.Forward): void {
   const save = campaign.current()
   if (!save) {
     show('menu')
@@ -355,7 +360,7 @@ function toSquad(): void {
     sides: CAMPAIGN_SIDES
   })
   playerScreen.show(save.squad, save.name, save.tokens, nextMission(save))
-  show('player')
+  show('player', way)
   // Points earned since the squad last stood: the coins fly in (the exe's
   // own award animation, ui/playerScreen.ts). After `show`, which carries
   // the new total — the chain takes the award back off the number first.
@@ -365,6 +370,29 @@ function toSquad(): void {
   }
   void playerScreen.load()
 }
+
+/** A record of the front end up, loaded and standing on what it shows. */
+function openRecord(record: FrontendRecord, way = Way.Forward): void {
+  if (record === 'player') {
+    toSquad(way)
+    return
+  }
+  // Record 15 names the team; the rename's is an overlay of its own.
+  if (record === 'name') nameScreen.use('team')
+  show(record, way)
+  void screens[record].load()
+}
+
+/** The back routine 0x42D790, from the record on the screen. */
+function goBack(): void {
+  if (shownView === null || !isRecord(shownView)) return
+  const record = backLinks.back(shownView)
+  if (record !== null) openRecord(record, Way.Unlinked)
+}
+
+/** ESC on a record with nothing standing over its parent: the MAIN MENU
+ * (0x47ED5F, `frontend/escape-and-pause.md`). */
+const toMainMenu = (): void => show('menu')
 
 /**
  * THE LOAD SCREEN (ui/loadingPig.ts): a grunt crossing the screen between a
@@ -822,7 +850,7 @@ const battleResults = initBattleResults({
     }
     backToFrontend(() => {
       levelSelect.reopen()
-      showLevelSelect()
+      openRecord('levelselect')
     })
   }
 })
@@ -861,32 +889,35 @@ const answerTraining = (answer: TrainingAnswer): void => {
 const ask = initConfirmBox(TRAINING, {
   onYes: () => answerTraining(TrainingAnswer.Yes),
   onNo: () => answerTraining(TrainingAnswer.No),
-  onBack: () => toSquad()
+  onBack: goBack,
+  // The exe's ESC goes to the main menu here: senyaak/pigs-of-worldwar#826.
+  onEscape: goBack
 })
 
-// REALLY QUIT? — record 24, which ESC on the squad opens (0x47ECE1 →
-// 0x47ED73). YES is action 1 to record 1, the MAIN MENU; NO is action 4, the
-// back routine, to the squad it came from (`frontend/confirm-box.md`). ESC on
-// it is the arm's general case: record 24 is none of the five it names, and
-// the squad under it carries no overlay link, so ESC goes to record 1 as YES
-// does (0x47ED2B → 0x47ED5F, `frontend/escape-and-pause.md`).
-//
-// ESC on CHEAT LEVEL SELECT opens the same box (0x47ECE1), and NO goes back to
-// the screen it was opened from: the ESC arm's navigation back-links the box
-// to the record it left (0x42DE40, `frontend/escape-and-pause.md`), so NO is
-// the cheat's list again, opened anew on the campaign's position.
-let quitFrom: 'player' | 'cheat' = 'player'
+// REALLY QUIT? — record 24, which ESC on the squad and on CHEAT LEVEL SELECT
+// opens (0x47ECE1 → 0x47ED73). YES is action 1 to record 1, the MAIN MENU; NO
+// is action 4, the back routine, to the record the box was opened from
+// (`frontend/confirm-box.md`). ESC on it is the arm's general case: record 24
+// is none of the five it names, and the record under it carries no overlay
+// link, so ESC goes to record 1 as YES does (0x47ED2B → 0x47ED5F,
+// `frontend/escape-and-pause.md`).
 const reallyQuit = initConfirmBox(REALLY_QUIT, {
-  onYes: () => show('menu'),
-  onNo: () => (quitFrom === 'cheat' ? toCheat() : toSquad()),
-  onBack: () => show('menu')
+  onYes: toMainMenu,
+  onNo: goBack,
+  onBack: goBack,
+  onEscape: toMainMenu
 })
-/** ESC on a record whose ESC asks REALLY QUIT? — the squad or the cheat. */
-const askReallyQuit = (from: typeof quitFrom): void => {
-  quitFrom = from
-  show('reallyquit')
-  void reallyQuit.load()
-}
+
+// ARE YOU SURE YOU WANT TO QUIT? — record 0, which BACKSPACE on the squad or
+// the level select opens with no record behind it (0x42DB6D..0x42DB80,
+// lib/game/backLinks.ts). YES and NO are record 24's; ESC does nothing
+// (0x47ECDB).
+const sureQuit = initConfirmBox(SURE_QUIT, {
+  onYes: toMainMenu,
+  onNo: goBack,
+  onBack: goBack,
+  onEscape: null
+})
 
 // REALLY QUIT APP? — record 43, which QUIT APPLICATION and ESC on the main
 // menu open (0x47ECFC). YES is action 1 to record 42, kind 19, whose KIND is
@@ -897,27 +928,19 @@ const askReallyQuit = (from: typeof quitFrom): void => {
 const quitApp = (): void => void window.api.quit()
 const reallyQuitApp = initConfirmBox(REALLY_QUIT_APP, {
   onYes: quitApp,
-  onNo: () => show('menu'),
-  onBack: quitApp
+  onNo: goBack,
+  onBack: goBack,
+  onEscape: quitApp
 })
 
 const menu = initMenu({
-  onQuit: () => {
-    show('quitapp')
-    void reallyQuitApp.load()
-  },
-  onNewGame: () => {
-    show('oneplayer')
-    void onePlayer.load()
-  },
-  onMultiPlayer: () => {
-    show('multiplayer')
-    void multiPlayer.load()
-  },
-  onOptions: () => {
-    show('options')
-    void options.load()
-  },
+  onQuit: () => openRecord('quitapp'),
+  // With no record behind it BACKSPACE does nothing, and the menu must not
+  // leave to find that out.
+  back: () => (backLinks.leadsBack('menu') ? goBack : null),
+  onNewGame: () => openRecord('oneplayer'),
+  onMultiPlayer: () => openRecord('multiplayer'),
+  onOptions: () => openRecord('options'),
   onAssets: () => {
     show('browser')
     void browser.load()
@@ -928,14 +951,8 @@ const menu = initMenu({
 const exitDoor = createExitDoor()
 
 const onePlayer = initOnePlayer({
-  onNewGame: () => {
-    show('team')
-    void teamScreen.load()
-  },
-  onLoadGame: () => {
-    show('load')
-    void loadScreen.load()
-  },
+  onNewGame: () => openRecord('team'),
+  onLoadGame: () => openRecord('load'),
   // No campaign is behind it, so no save is read or written, and leaving lands
   // on the main menu the way a skirmish does.
   // Through the frontend's exit door: the screen stays up while the battle
@@ -950,28 +967,20 @@ const onePlayer = initOnePlayer({
       },
       () => show('battle')
     ),
-  onBack: () => show('menu')
+  onBack: goBack,
+  onEscape: toMainMenu
 })
 
 // OPTIONS: three bars, each dark until the screen behind it is built.
 const options = initOptions({
-  onBack: () => show('menu'),
-  onControls: () => {
-    show('controls')
-    void controls.load()
-  },
-  onCredits: () => {
-    show('credits')
-    void credits.load()
-  }
+  onBack: goBack,
+  onEscape: toMainMenu,
+  onControls: () => openRecord('controls'),
+  onCredits: () => openRecord('credits')
 })
-// ESC on CONTROLLER SETUP goes to the MAIN MENU, not back to OPTIONS: its
-// parent is no overlay link, so ESC's arm navigates to record 1 (0x47ED5F,
-// `frontend/controller-setup.md`).
-const controls = initControllerSetup({ onBack: () => show('menu') })
-// CREDITS: SELECT is the back routine, to OPTIONS (0x42D790); ESC goes to the
-// MAIN MENU, as CONTROLLER SETUP's does (0x47ED5F, `frontend/credits.md`).
-const credits = initCredits({ onBack: () => show('options'), onMenu: () => show('menu') })
+const controls = initControllerSetup({ onBack: goBack, onEscape: toMainMenu })
+// CREDITS: SELECT is the back routine too (0x42D790, `frontend/credits.md`).
+const credits = initCredits({ onBack: goBack, onMenu: toMainMenu })
 
 // LOAD GAME: a chosen slot becomes the campaign, and the squad stands up on
 // it exactly as it does off a fresh NEW GAME.
@@ -980,7 +989,8 @@ const loadScreen = initLoadScreen({
     campaign.adopt(entry)
     toSquad()
   },
-  onBack: () => show('oneplayer')
+  onBack: goBack,
+  onEscape: toMainMenu
 })
 
 // CHEAT LEVEL SELECT — record 44, what START MISSION opens for a team named
@@ -1006,38 +1016,44 @@ const cheatLevelSelect = initCheatLevelSelect({
       })
       .then(() => leaveForMission())
   },
-  onBack: () => askReallyQuit('cheat')
+  onBack: goBack,
+  onEscape: () => openRecord('reallyquit')
 })
-function toCheat(): void {
-  show('cheat')
-  void cheatLevelSelect.load()
-}
 
 // MISSION SELECT: replay a completed mission for its PROPOINT record
-// (ui/missionSelect.ts). Reached from the squad screen; BACK is the squad.
+// (ui/missionSelect.ts). Reached from the squad screen, and back to it.
 const missionSelect = initMissionSelect({
   onPick: (position) => {
     launch()
     replayMission(position)
   },
-  onBack: () => toSquad()
+  onBack: goBack
 })
 
 // The army chosen carries on to PLEASE NAME YOUR TEAM — record 15, the
 // original's own next screen (`frontend/notes.md`).
 let chosenNation = 0
+/** Whether the army chosen has its campaign already. BACKSPACE on the squad
+ * goes back to its name, and a name given again is the same team's. */
+let chosenBegun = false
 const teamScreen = initTeamScreen({
   onPick: (nation) => {
     chosenNation = nation
-    nameScreen.use('team')
-    show('name')
-    void nameScreen.load()
+    chosenBegun = false
+    openRecord('name')
   },
-  onBack: () => show('oneplayer')
+  onBack: goBack,
+  onEscape: toMainMenu
 })
 
 /** Which pig RENAME is about, or null while the name entry is the team's. */
 let renaming: number | null = null
+/** The rename's name entry closing back onto the squad it stands over. */
+const closeRename = (): void => {
+  renaming = null
+  renameClosing = true
+  toSquad(Way.Unlinked)
+}
 
 // The one kind-0 machine names both: the TEAM on the way into a campaign, and
 // a PIG off the pig menu — record 13's own max of seven, committed to the
@@ -1046,22 +1062,20 @@ const nameScreen = initNameScreen({
   onName: (name) => {
     if (renaming !== null) {
       const slot = renaming
-      renaming = null
-      renameClosing = true
-      void campaign.amend((save) => renamePig(save, slot, name)).then(() => toSquad())
+      void campaign.amend((save) => renamePig(save, slot, name)).then(closeRename)
       return
     }
+    if (chosenBegun) {
+      void campaign.amend((save) => ({ ...save, name })).then(() => toSquad())
+      return
+    }
+    chosenBegun = true
     void startCampaign(name, chosenNation)
   },
-  onBack: () => {
-    if (renaming !== null) {
-      renaming = null
-      renameClosing = true
-      toSquad()
-      return
-    }
-    show('team')
-  }
+  onBack: () => (renaming === null ? goBack() : closeRename()),
+  // Over the squad it closes, as every overlay does (0x47ED39..0x47ED54); the
+  // team's own goes to the main menu.
+  onEscape: () => (renaming === null ? toMainMenu() : closeRename())
 })
 
 /** An edit went through: the squad screen shows the moved save. */
@@ -1085,25 +1099,22 @@ const playerScreen = initPlayerScreen({
     // position, so the flag wins (0x42C10E..0x42C12A). The name cannot change
     // while the squad stands, so the save's name is the flag.
     if (isNaughtyPigs(save.name, feText(NAUGHTY_PIGS_TEXT))) {
-      toCheat()
+      openRecord('cheat')
       return
     }
     if (save.position === 0) {
-      show('ask')
-      void ask.load()
+      openRecord('ask')
       return
     }
     leaveForMission()
   },
-  onSelectMission: () => {
-    show('missions')
-    void missionSelect.load()
-  },
+  onSelectMission: () => openRecord('missions'),
+  onBack: goBack,
   // **ESC asks REALLY QUIT?** (record 24, 0x47ECE1), whose YES is the MAIN
   // MENU — where `[play]` remembered ESC landing: "если на экране отряда
   // нажать esc надо возвращаться на главное меню." It used to hand over to
   // the NAME screen, which came up black.
-  onBack: () => askReallyQuit('player'),
+  onEscape: () => openRecord('reallyquit'),
   promote: (slot) => {
     const save = campaign.current()
     const pig = save?.squad[slot]
@@ -1126,7 +1137,7 @@ const playerScreen = initPlayerScreen({
   rename: (slot) => {
     renaming = slot
     nameScreen.use('pig')
-    show('name')
+    show('name', Way.Unlinked)
     void nameScreen.load()
   },
   careerPick: (slot, to) => {
@@ -1175,9 +1186,10 @@ function startSkirmish(skirmish: Skirmish): void {
 const multiPlayer = initMultiPlayer({
   onDone: (players) => {
     levelSelect.open(players)
-    showLevelSelect()
+    openRecord('levelselect')
   },
-  onBack: () => show('menu')
+  onBack: goBack,
+  onEscape: toMainMenu
 })
 
 // MULTI-PLAYER SELECT LEVEL — record 28 and its level list, record 31. A level
@@ -1185,12 +1197,9 @@ const multiPlayer = initMultiPlayer({
 // every side in between is senyaak/pigs-of-worldwar#693.
 const levelSelect = initLevelSelect({
   onPick: ({ map, deathMatch }, players) => startSkirmish({ map, players, deathMatch }),
-  onBack: () => show('menu')
+  onBack: goBack,
+  onEscape: toMainMenu
 })
-const showLevelSelect = (): void => {
-  show('levelselect')
-  void levelSelect.load()
-}
 
 /**
  * How long opening a battle may keep the person waiting: the map's files, the
@@ -1242,12 +1251,13 @@ const screens = {
   ask,
   reallyquit: reallyQuit,
   quitapp: reallyQuitApp,
+  surequit: sureQuit,
   team: teamScreen,
   name: nameScreen,
   player: playerScreen,
   multiplayer: multiPlayer,
   levelselect: levelSelect
-}
+} satisfies Record<FrontendRecord, unknown>
 /**
  * …and the mission chain's four, which have no bars to read. The DEBRIEF
  * belongs here too now: it started life as a bar machine and became the
@@ -1335,6 +1345,7 @@ if (window.pow) {
   window.pow.askTraining = view(ask)
   window.pow.reallyQuit = view(reallyQuit)
   window.pow.reallyQuitApp = view(reallyQuitApp)
+  window.pow.sureQuit = view(sureQuit)
   // The map chain is not a bar screen: what a spec needs is which phase the
   // map stands in and whether the briefing would take a key.
   window.pow.pigMap = { phase: pigMap.phase, patches: pigMap.patches, flags: pigMap.flags }
@@ -1436,7 +1447,7 @@ if (window.pow) {
     rows: levelSelect.rows,
     open: (sides) => {
       levelSelect.open(sides)
-      showLevelSelect()
+      openRecord('levelselect')
     }
   }
   // The frontend's particle list: what is on it, and a cloud, a burst or a

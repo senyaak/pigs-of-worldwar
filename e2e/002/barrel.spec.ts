@@ -261,7 +261,7 @@ test('in a pillbox the aim tilts the barrel and the turn keys turn the whole pil
   const at = { x: box.x + Math.cos(box.turn) * reach, z: box.z - Math.sin(box.turn) * reach }
   await warp(page, at.x, at.z, Math.atan2(box.x - at.x, box.z - at.z))
   await expect.poll(() => doorway(page), { timeout: 4000 }).toBe(pillbox.id)
-  await tap(page, 'enter')
+  await tap(page, 'action')
   await expect.poll(() => inside(page), { timeout: 6000, message: 'he never got in' }).toBe(pillbox.id)
 
   // 45 HEAVY M-GUN comes up LEVEL (exe: objects/barrels.md, 0x46927C).
