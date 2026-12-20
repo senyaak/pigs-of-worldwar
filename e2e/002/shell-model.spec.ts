@@ -17,7 +17,7 @@
 // read is not a paint check): the same frozen frame drawn with the lob's mesh
 // and without it, from beside it, must differ where the mesh projects.
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
 
@@ -61,8 +61,8 @@ const modelsIn = (file: string): Set<string> =>
       .map((entry) => entry.name.replace(/\.vtx$/i, '').toUpperCase())
   )
 
-/** Every vertex of one model of an archive, as the repo's own reader builds it,
- * in model units. */
+/** Every corner of one model of an archive as the repo's own reader builds it —
+ * one per face that uses it — in model units. */
 const cornersIn = (file: string, model: string): Spot[] => {
   const data = readFileSync(file)
   const { entries } = parseArchive(data)
@@ -166,6 +166,25 @@ const withAndWithout = (page: Page, lob: Lob): Promise<{ spots: number; changed:
     { lob, scale: MODEL_SCALE }
   )
 
+/** The frozen shell from beside it, as `withAndWithout` looks at it — a
+ * picture for whoever checks `## Play`. */
+const picture = async (page: Page, lob: Lob, name: string): Promise<void> => {
+  const url = await page.evaluate((lob) => {
+    const { pow } = window
+    if (!pow || !pow.debug) throw new Error('no battle scene is up')
+    const { nose } = lob
+    const flat = Math.hypot(nose.x, nose.z)
+    const side = flat > 1e-3 ? { x: -nose.z / flat, y: 0, z: nose.x / flat } : { x: 1, y: 0, z: 0 }
+    const at = { x: lob.x, y: lob.y, z: lob.z }
+    pow.debug.paintLobs(true)
+    pow.debug.pixelsFrom({ x: at.x + side.x * 600, y: at.y + 120, z: at.z + side.z * 600 }, at, [])
+    const canvas = document.querySelector<HTMLCanvasElement>('#battle-canvas canvas:not(#battle-hud)')
+    if (canvas === null) throw new Error('no battle canvas')
+    return canvas.toDataURL('image/png')
+  }, lob)
+  writeFileSync(test.info().outputPath(name), Buffer.from(url.split(',')[1], 'base64'))
+}
+
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
     throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
@@ -190,7 +209,9 @@ test('R1: WE_REMO comes off every map, nose on model −y', () => {
   const corners = cornersIn(CAMP_MAD, 'WE_REMO')
   const ys = corners.map((one) => one.y)
   const low = Math.min(...ys)
-  const tip = corners.filter((one) => one.y === low)
+  // The reader lays a corner out once per face that uses it, so distinct
+  // positions are counted.
+  const tip = [...new Map(corners.filter((one) => one.y === low).map((one) => [`${one.x},${one.z}`, one])).values()]
   expect(tip).toHaveLength(1)
   expect(Math.hypot(tip[0].x, tip[0].z), 'the −y end is off the axis').toBeLessThan(5)
   expect(low).toBe(-445)
@@ -273,7 +294,6 @@ test('R1: a 39 fired from the BIG_GUN flies as WE_REMO, nose first, on the canva
   expect(then, 'the shell went before a second frame of it was drawn').not.toBeNull()
   if (then === null) return
   try {
-    await page.screenshot({ path: test.info().outputPath('long-range-shell.png') })
     // exe: objects/name-table.md — row 394, the 39's id, is `WE_REMO`…
     expect(first.name).toBe('WE_REMO')
     expect(then.name).toBe('WE_REMO')
@@ -291,6 +311,7 @@ test('R1: a 39 fired from the BIG_GUN flies as WE_REMO, nose first, on the canva
     // ON THE CANVAS, from beside it: most of the spots laid over its body.
     const seen = await withAndWithout(page, then)
     expect(seen.changed, `pixels the mesh changes, of ${seen.spots}:\n${seen.grid}`).toBeGreaterThan(seen.spots / 2)
+    await picture(page, then, 'long-range-shell.png')
   } finally {
     await pause(page, false)
   }
