@@ -1034,16 +1034,15 @@ export function initPlayerScreen(handlers: {
     // должны лампочки загораться зелёным").
     const options = layout.options
     const plate = sprites.get('sqoptsf')
-    const rowLabels = actionLabels()
-    // From the last row up: MISSION SELECT's plate stands closer under SAVE
-    // TEAM's than the art is tall, and its own edge goes under, not the word.
-    for (let row = options.rows.length - 1; row >= 0; row--) {
-      const rowY = options.rows[row]
+    options.rows.forEach((rowY, row) => {
       put('sqoptsf', options.x, rowY)
       const lampWidget = actionLamps[row]
       const lamp = LAMPS[Math.min(lampWidget?.frame() ?? 0, LAMPS.length - 1)] ?? LAMPS[0]
       options.lamp.x.forEach((x) => put(lamp, x, rowY + options.lamp.drop))
-      const label = rowLabels[row] ?? ''
+    })
+    // Every word over every plate: MISSION SELECT's stands closer under SAVE
+    // TEAM's than the art is tall, and would cut the word's foot.
+    actionLabels().forEach((label, row) => {
       const font = selection === SQUAD_SIZE + row ? light : dark
       // Centred in the plate rather than dropped from its top edge, with
       // `options.text` a nudge off that centre (see the layout).
@@ -1051,9 +1050,9 @@ export function initPlayerScreen(handlers: {
         context,
         label,
         centred(font, label, options.x, options.width),
-        rowY + Math.round((plate.height - font.height) / 2) + options.text + offset
+        options.rows[row] + Math.round((plate.height - font.height) / 2) + options.text + offset
       )
-    }
+    })
 
     // The team's own name across the top, which is what the player just typed.
     if (teamName) {
