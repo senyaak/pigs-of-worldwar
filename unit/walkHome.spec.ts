@@ -476,7 +476,7 @@ const rockAt = (x: number, z: number): ObstacleField =>
 test('#646 R1 a rock in the probe’s box refuses the tile, though the pig’s own body misses it', { tag: '@nodata' }, () => {
   const pig = pigAt(-13000, ROW)
   // 170 east of column 8's centre: its face 120 from the centre, inside the probe's 128
-  // and outside the walking pig's own side (85).
+  // and outside the walking pig's own side (80).
   const { home, frames } = rig(flat(), [pig], { obstacles: rockAt(centreOf(8) + 170, ROW) })
   frames(300)
   // exe: terrain/boundary.md, 0x472FA6..0x472FFA — the probe 256 across refuses (8, row),
@@ -491,8 +491,8 @@ test('#646 R1 a rock in the probe’s box refuses the tile, though the pig’s o
 
 test('#646 R1 another pig in the probe’s box refuses the tile too', { tag: '@nodata' }, () => {
   const pig = pigAt(-13000, ROW)
-  // 200 east of column 8's centre, its side 115 from it: in the probe, and further than
-  // two walking pigs' sides (170).
+  // 200 east of column 8's centre, its side 120 from it: in the probe, and further than
+  // two walking pigs' sides (160).
   const there = pigAt(centreOf(8) + 200, ROW, 2)
   const { home, frames } = rig(flat(), [pig, there])
   frames(300)

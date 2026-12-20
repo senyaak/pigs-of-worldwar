@@ -38,7 +38,7 @@
 //   `movement/sweep.md`) which the loader's tail resizes to the record's
 //   extents like any record's (0x4A6245 → `Object::MakeCollider`, its box arm
 //   0x405650 at 0x4AA990; `objects/pog-format.md`), at its record's turn;
-// - a PIG as a 170 cube about the middle of its body, never turned (`PIG_BOX`).
+// - a PIG as its own box, 160 × 320 × 160, never turned (lib/game/pigBox.ts).
 //
 // Pure, game space, Y-down.
 
@@ -47,8 +47,8 @@ import type { Oriented, Vec } from './orientedBox'
 import type { HullTilt } from './hullFrame'
 import type { Pig } from './game'
 import type { HullShape } from './vehicles'
-import { PIG_RADIUS } from './obstacles'
 import type { Obstacle } from './obstacles'
+import { PIG_CORNER_RADIUS, pigBoxAbout } from './pigBox'
 
 /** Where the hull's body is: its centre (game Y-down), its BOX yaw — the
  * model's own, whose +x points along `(cos turn, −sin turn)`
@@ -109,23 +109,6 @@ const worldBox = (box: Obstacle): Oriented => {
 export const hullTouches = (pose: HullPose, shape: HullShape, box: Obstacle): boolean =>
   overlap(hullBoxOf(pose, shape), worldBox(box))
 
-/**
- * **A pig's body: a cube 170 on a side, half-extent 85 — and never turned.**
- *
- * `[exe]` `movement/sweep.md`, the body maker's shape switch: a pig (0x1357)
- * gets the box class 0x4BC070 with 0xAA (0x4A8F02), halved into its
- * half-extents by 0x405710 — `PIG_RADIUS`'s 85. `movement/collision-box.md`
- * § A pig's box is not turned: the body is born with the identity 3×3
- * (0x4064B0, written at 0x4065FA), and the pig keeps its facing apart from it
- * (its vtable +0x44 / +0x48, 0x478B40 / 0x478B70, read and write
- * `[pig+0x174]` only), so the cube's faces lie along the world's axes
- * whichever way the pig looks.
- *
- * Its middle is the body's own point, the one every blow is measured against
- * (`originY`, lib/game/body.ts).
- */
-export const PIG_BOX: HullShape = { along: PIG_RADIUS, up: PIG_RADIUS, across: PIG_RADIUS }
-
 /** Another vehicle, as the hull meets it: its own kind's box where it stands. */
 export interface HullAt {
   /** Its POG record's id — the one its record's box has in the collision world. */
@@ -134,7 +117,8 @@ export interface HullAt {
   pose: HullPose
 }
 
-/** A pig whose body is in the physics, as the middle of that body. */
+/** A pig whose body is in the physics, as the middle of its box
+ * (lib/game/pigBox.ts, `pigMiddle`). */
 export interface PigAt {
   id: Pig['id']
   x: number
@@ -167,9 +151,6 @@ export interface HullContact {
    * pig's `OnHit`, the ram (0x49E913 → 0x478061). */
   pigs: PigAt['id'][]
 }
-
-/** A pig's cube is turned by nothing (`PIG_BOX`). */
-const UNTURNED = { turn: 0, pitch: 0, roll: 0 }
 
 /** Whether two centres are near enough for their boxes to touch at all: the
  * sweep's own pre-test, the two corner radii (0x4073AF..0x4074B7). */
@@ -205,9 +186,6 @@ export function solidsNear(
   return out
 }
 
-/** A pig's body as the hull meets it: its cube, turned by nothing (`PIG_BOX`). */
-export const pigBoxAt = (pig: PigAt): Oriented => hullBoxOf({ ...pig, ...UNTURNED }, PIG_BOX)
-
 /**
  * **Everything the hull's box touches at this pose** but itself and the
  * ground: the map's boxes, the other vehicles' own boxes, the crates and the
@@ -225,8 +203,8 @@ export function hullContacts(
   const touched = solidsNear(world, others, self, shape, pose).some((one) => overlap(mine, one.box))
   const pigs: PigAt['id'][] = []
   for (const pig of others.pigs) {
-    if (!within(mine.centre, pig, reach + hullReach(PIG_BOX))) continue
-    if (overlap(mine, pigBoxAt(pig))) pigs.push(pig.id)
+    if (!within(mine.centre, pig, reach + PIG_CORNER_RADIUS)) continue
+    if (overlap(mine, pigBoxAbout(pig))) pigs.push(pig.id)
   }
   return { touched: touched || pigs.length > 0, pigs }
 }

@@ -4,7 +4,7 @@
 //
 // exe: library/shadow.md (disasm repo) — 0x44EBA0 lays a square of the expltims
 // TIM `Shad_org` under a pig (`Pig::Draw` 0x440A20) and a projectile (the
-// generic draw 0x45E110), side two thirds of the caller's size: 98 under a pig
+// generic draw 0x45E110), side two thirds of the caller's size: 130 under a pig
 // on the ground, 72 under a laid mine; every vertex at alpha 0x40, so the ground
 // shows through at 0.749.
 //
@@ -203,7 +203,7 @@ test('Shad_org is a 64×64 filled disc of one near-black grey', () => {
   expect(MIDDLE_ROW).toBeGreaterThanOrEqual(62)
 })
 
-test('a pig on flat ground has a disc 98 across under it, and so does a laid mine one 72', async ({ app }) => {
+test('a pig on flat ground has a disc 130 across under it, and so does a laid mine one 72', async ({ app }) => {
   test.setTimeout(90_000)
   const { page } = app
   const place = flatPlace()
@@ -234,11 +234,11 @@ test('a pig on flat ground has a disc 98 across under it, and so does a laid min
   } finally {
     await pause(page, false)
   }
-  // exe: library/shadow.md § The size — a pig's size 147, r = 49 on the ground.
-  expect(pigSide).toBe(98)
+  // exe: library/shadow.md § The size — a pig's size 195, r = 65 on the ground.
+  expect(pigSide).toBe(130)
   // The drawn disc: the image's share of the square, give or take a pixel's
   // worth of world and the filtered rim.
-  for (const width of [pig.across, pig.down]) expect(Math.abs(width - discOf(98))).toBeLessThan(4)
+  for (const width of [pig.across, pig.down]) expect(Math.abs(width - discOf(130))).toBeLessThan(4)
   // exe: § What the library does with it — 0.749 of the ground, 0.251 of the
   // grey: uniformly dark, the ground showing through.
   expect(pig.inside).toBeGreaterThan(20)

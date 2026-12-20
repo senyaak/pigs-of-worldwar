@@ -254,9 +254,9 @@ const flyOut = (one: Scene): number => {
 }
 
 test.describe('R1 a hull driven into a pig walking home', () => {
-  // A TANK's nose is 352 ahead of its centre and a pig's cube 85 deep: 10 short of
+  // A TANK's nose is 352 ahead of its centre and a pig's box 80 deep: 10 short of
   // touching, so the next frame's 32 does.
-  const NEAR = 352 + 85 + 10
+  const NEAR = 352 + 80 + 10
 
   test('the pig is not knocked over; the hull flies from it, turning, a point down', { tag: '@nodata' }, () => {
     const one = scene(11000, 11000 + NEAR)
@@ -299,7 +299,7 @@ test.describe('R1 a hull driven into a pig walking home', () => {
   test('a settling hull that meets one is thrown as well', { tag: '@nodata' }, () => {
     // exe: hull-wake.md § When a pig in state 2 meets a hull — the gather runs
     // while it settles after a stop too (0x49D5FA → 0x49D679).
-    const one = scene(11000, 11000 + 352 + 80)
+    const one = scene(11000, 11000 + 352 + 75)
     one.tank.lean.settling = true
     leanHulls(one.core, FRAME_SECONDS)
     expect(one.tank.flight).not.toBeNull()
@@ -321,7 +321,7 @@ test.describe('R1 a hull driven into a pig walking home', () => {
 
 test.describe('R2 the last point', () => {
   test('a hull with one point left is wrecked by the touch', { tag: '@nodata' }, () => {
-    const one = scene(11000, 11000 + 352 + 85 + 10)
+    const one = scene(11000, 11000 + 352 + 80 + 10)
     one.hulls.standing()[0].hull.health = DAMAGE_UNIT
     driveHull(one.core, one.driver, one.tank, FRAME_SECONDS)
     // exe: 0x49A2D8..0x49A2E4 — under a point left: zeroed, the wreck state. What
@@ -332,7 +332,7 @@ test.describe('R2 the last point', () => {
 
 test.describe('R3 in the air', () => {
   const touched = (tile?: number): Scene => {
-    const one = scene(11000, 11000 + 352 + 85 + 10, tile)
+    const one = scene(11000, 11000 + 352 + 80 + 10, tile)
     driveHull(one.core, one.driver, one.tank, FRAME_SECONDS)
     return one
   }
@@ -408,7 +408,7 @@ test.describe('R3 in the air', () => {
 
 test.describe('a pig that runs into a hull', () => {
   test('a PARKED hull hops out of its stand and rests on its box, not set down', { tag: '@nodata' }, () => {
-    const one = scene(11000, 11000 + 352 + 85 + 10)
+    const one = scene(11000, 11000 + 352 + 80 + 10)
     runIntoHull(one.core, one.runner, { x: 0, y: 0, z: one.runner.position.z - 52 })
     // exe: hull-wake.md, 0x46B753 — the pump runs before the step's answer.
     expect(one.points()).toBe(149)
@@ -426,14 +426,14 @@ test.describe('a pig that runs into a hull', () => {
   })
 
   test('a step short of it, and a pig on no walk home, touch nothing', { tag: '@nodata' }, () => {
-    const one = scene(11000, 11000 + 352 + 85 + 10)
+    const one = scene(11000, 11000 + 352 + 80 + 10)
     runIntoHull(one.core, one.runner, { x: 0, y: 0, z: one.runner.position.z - 5 })
     expect(one.tank.flight).toBeNull()
     expect(one.points()).toBe(150)
   })
 
   test('one touch a frame, and another point for each touch after', { tag: '@nodata' }, () => {
-    const one = scene(11000, 11000 + 352 + 85 + 10)
+    const one = scene(11000, 11000 + 352 + 80 + 10)
     const step = (): void => runIntoHull(one.core, one.runner, { x: 0, y: 0, z: one.tank.flight?.z ?? 11000 })
     step()
     // The remake's smaller steps inside one exe frame are one touch.
@@ -446,7 +446,7 @@ test.describe('a pig that runs into a hull', () => {
   })
 
   test('a frame the world step finds it costs two', { tag: '@nodata' }, () => {
-    const one = scene(11000, 11000 + 352 + 85 + 10)
+    const one = scene(11000, 11000 + 352 + 80 + 10)
     runIntoHull(one.core, one.runner, { x: 0, y: 0, z: one.runner.position.z - 52 })
     // Under the hull's nose where its first step leaves it.
     one.runner.position.z = 11000 + 250
@@ -490,7 +490,7 @@ test.describe('a pig that runs into a hull', () => {
     while (!home.walking(one.runner) && frames++ < 100) frame()
     // Its back face ends 100 past the pig's front; the centre is inside ±12287,
     // where the drive holds it (0x49BC3D).
-    const pose = { ...one.tank.box, x: 256, z: one.runner.position.z - 85 - 352 - 100 }
+    const pose = { ...one.tank.box, x: 256, z: one.runner.position.z - 80 - 352 - 100 }
     one.core.indoors.driveTo(one.tank, pose, [])
     one.obstacles.moveTo(one.tank.id, colliderBox(one.tank))
     while (one.tank.flight === null && frames++ < 400) frame()

@@ -14,12 +14,15 @@ import { pigBox, pigTouching } from '../src/lib/game/bodyTouch'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { JETPACK_KIND, packBody } from '../src/lib/game/jetpack'
-import { PIG_RADIUS } from '../src/lib/game/obstacles'
 import { sphereTouches } from '../src/lib/game/orientedBox'
 import type { Oriented } from '../src/lib/game/orientedBox'
 import type { Point } from '../src/lib/game/pose'
 import { UNTURNED, bodyOf, flightAxes, meetsBox } from '../src/lib/game/projectileBody'
 import { toExeY } from '../src/lib/game/terrain'
+
+/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
+ * 0x466F19, 0x40568F). */
+const PIG_SIDE = 80
 
 /** A GRENADE (row 19) and a CLUSTER (row 20) are kinds 24 and 25
  * (lib/game/grenade.ts); a pistol's round is kind 12 (lib/game/projectile.ts). */
@@ -27,12 +30,12 @@ const GRENADE_KIND = 24
 const CLUSTER_KIND = 25
 const PISTOL_KIND = 12
 
-/** A pig of no art standing with its feet at the origin: its body's point is
- * its feet (lib/game/body.ts, `NO_BODY`). */
+/** A pig with the middle of its box at the origin, its feet 160 under it (exe:
+ * movement/collision-box.md, 0x466F19, 0x479860). */
 const standing = (): Pig => {
   const game = new Game({
     players: [{ name: 'A', pigNames: ['target'] }],
-    spawns: [{ x: 0, z: 0, heading: 0, pigClass: 0 }]
+    spawns: [{ x: 0, y: 160, z: 0, heading: 0, pigClass: 0 }]
   })
   return game.players[0].pigs[0]
 }
@@ -107,16 +110,15 @@ test('#483 a body turned to its flight lies its long side along the move', { tag
 test('#483 R1 a GRENADE touches a pig as a sphere of 64', { tag: '@nodata' }, () => {
   // The Repro: a grenade passing 50 off a pig's box, its centre never within
   // 17.5 of it. exe: 0x432211 → 0x4322AE, a sphere of 64, against the pig's
-  // box (lib/game/bodyTouch.ts `pigBox`: `PIG_RADIUS` each way of its middle,
-  // the remake's size, #575) by 0x404200: straight out from a face it reaches
+  // box (80, 160, 80 about its middle, movement/collision-box.md, 0x466F19) by 0x404200: straight out from a face it reaches
   // its radius past the face. So 50 off touches, and 70 off does not.
   const pig = standing()
-  const grenade = (off: number) => bodyOf(GRENADE_KIND, { x: PIG_RADIUS + off, y: 0, z: 0 }, UNTURNED)
+  const grenade = (off: number) => bodyOf(GRENADE_KIND, { x: PIG_SIDE + off, y: 0, z: 0 }, UNTURNED)
   expect(pigTouching(grenade(50), undefined, false, [pig])).toBe(pig)
   expect(pigTouching(grenade(70), undefined, false, [pig])).toBeNull()
   // …and over the pig's head it reaches 64 of the exe's height over the box's
   // top: 32 of this world's (`toExeY`).
-  const over = (off: number) => bodyOf(GRENADE_KIND, { x: 0, y: -PIG_RADIUS - off, z: 0 }, UNTURNED)
+  const over = (off: number) => bodyOf(GRENADE_KIND, { x: 0, y: -160 - off, z: 0 }, UNTURNED)
   expect(pigTouching(over(31), undefined, false, [pig])).toBe(pig)
   expect(pigTouching(over(33), undefined, false, [pig])).toBeNull()
 })
@@ -130,14 +132,14 @@ test('#483 R2 the flying pack is a box 64 × 128 × 64, long along its flight', 
   const pig = standing()
   const box = pigBox(pig)
   const level = { x: 0, y: 0, z: 1 }
-  const ahead = (off: number) => packBody({ x: 0, y: 0, z: -(PIG_RADIUS + off) }, level)
-  const beside = (off: number) => packBody({ x: PIG_RADIUS + off, y: 0, z: 0 }, level)
+  const ahead = (off: number) => packBody({ x: 0, y: 0, z: -(PIG_SIDE + off) }, level)
+  const beside = (off: number) => packBody({ x: PIG_SIDE + off, y: 0, z: 0 }, level)
   expect(meetsBox(ahead(60), box)).toBe(true)
   expect(meetsBox(ahead(68), box)).toBe(false)
   expect(meetsBox(beside(28), box)).toBe(true)
   expect(meetsBox(beside(36), box)).toBe(false)
   // …and flying across x, the same box lies the other way.
   const across = { x: 1, y: 0, z: 0 }
-  expect(meetsBox(packBody({ x: PIG_RADIUS + 60, y: 0, z: 0 }, across), box)).toBe(true)
-  expect(meetsBox(packBody({ x: 0, y: 0, z: PIG_RADIUS + 60 }, across), box)).toBe(false)
+  expect(meetsBox(packBody({ x: PIG_SIDE + 60, y: 0, z: 0 }, across), box)).toBe(true)
+  expect(meetsBox(packBody({ x: 0, y: 0, z: PIG_SIDE + 60 }, across), box)).toBe(false)
 })

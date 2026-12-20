@@ -7,9 +7,10 @@
 
 import { test, expect } from '@playwright/test'
 
-import { PIG_HALF, catches, catchesPig } from '../src/lib/game/blastCatch'
+import { catches, catchesPig } from '../src/lib/game/blastCatch'
 import { JETPACK_KIND, packBody } from '../src/lib/game/jetpack'
 import type { Oriented } from '../src/lib/game/orientedBox'
+import { PIG_HALF } from '../src/lib/game/pigBox'
 import type { Point } from '../src/lib/game/pose'
 import { UNTURNED, bodyOf } from '../src/lib/game/projectileBody'
 import { fromExeY } from '../src/lib/game/terrain'

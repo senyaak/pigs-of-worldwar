@@ -194,7 +194,7 @@ export function nearSideOf(from: Spot, at: Spot, back: number): Spot {
  * box only has to be as big as it is.
  *
  * `feet` is his position (game space, the model's origin), `radius` how wide he
- * is (`PIG_RADIUS`) and `back` how much of him to leave out of the line
+ * is (half his box, lib/game/pigBox.ts) and `back` how much of him to leave out of the line
  * (`nearSideOf`). The columns are laid ACROSS the line of sight, so the
  * silhouette faces the camera wherever it stands.
  */
