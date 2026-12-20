@@ -36,14 +36,13 @@ import {
   VOLUME_TITLE,
   VolumeRow,
   VolumeVerb,
-  engineLevels,
   knobX,
   volumePress,
   volumeStep
 } from '../../../lib/game/volumeControl'
-import type { VolumeOutcome, VolumeSettings, VolumeState } from '../../../lib/game/volumeControl'
+import type { VolumeOutcome, VolumeState } from '../../../lib/game/volumeControl'
+import { applyArmySound, armySound } from '../audio/armySound'
 import { SILENT } from '../audio/bank'
-import { engineMix, setMasterVolume, setSfxVolume, setSpeechOn } from '../audio/mixer'
 import type { Bank } from '../audio/bank'
 import type { Action } from '../input/actions'
 import { feText } from './barScreen'
@@ -139,12 +138,8 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
   let bank: Bank = SILENT
   let art: SpriteSet | null = null
   let phase: OverlayPhase = 'closed'
-  /**
-   * The settings the knobs show. The exe's are the TEAM's bytes and are saved
-   * with the army; this keeps them for the process and starts them where the
-   * engine stands (`docs/facts/menu.md`, the `[gap]` on VOLUME CONTROL).
-   */
-  let state: VolumeState | null = null
+  /** The settings the knobs show are the army's own bytes, the live copy. */
+  const state: VolumeState = { row: VolumeRow.Mode, settings: armySound, preview: 0 }
   const cell = still(PARKED)
   /** Widgets 10 and 12, the sliders' frames, and 9 and 11, their shades. */
   const slider = { [VolumeRow.Master]: widget(0), [VolumeRow.Sfx]: widget(0) }
@@ -159,29 +154,9 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
   /** A slider value the pointer asked for, stepped toward a press a tick. */
   const wanted: Partial<Record<VolumeRow, number>> = {}
 
-  const settings = (): VolumeSettings => {
-    if (state) return state.settings
-    // First open: the engine's own levels as the knobs' steps, and MODE on
-    // STEREO, which is what the frontend's cold start hands the engine
-    // (0x426E14).
-    const mix = engineMix()
-    state = {
-      row: VolumeRow.Mode,
-      settings: {
-        mode: 1,
-        master: Math.trunc(mix.master / 10),
-        sfx: Math.trunc(mix.sfx / 10),
-        voices: mix.speech ? 1 : 0
-      },
-      preview: 0
-    }
-    return state.settings
-  }
-
   /** The selection changed (0x428003): the sliders are aimed at the values,
    * the lit slider's shade blinks and the others walk back to dim. */
   const relight = (): void => {
-    if (!state) return
     slider[VolumeRow.Master].goTo(state.settings.master)
     slider[VolumeRow.Sfx].goTo(state.settings.sfx)
     for (const row of [VolumeRow.Master, VolumeRow.Sfx] as const) {
@@ -192,13 +167,7 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
 
   /** Hand a press's outcome to the engine and the speakers. */
   const sound = (outcome: VolumeOutcome): void => {
-    if (!state) return
-    if (outcome.apply) {
-      const levels = engineLevels(state.settings)
-      setMasterVolume(levels.master)
-      setSfxVolume(levels.sfx)
-      setSpeechOn(levels.speech)
-    }
+    if (outcome.apply) applyArmySound()
     if (outcome.sound) bank.play(outcome.sound.name, { gain: outcome.sound.gain })
     if (outcome.preview) {
       bank.play(outcome.preview.name, { gain: outcome.preview.gain, full: outcome.preview.full })
@@ -207,7 +176,6 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
   }
 
   const press = (verb: VolumeVerb): void => {
-    if (!state) return
     sound(volumePress(state, verb))
   }
 
@@ -278,7 +246,6 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
 
   /** The pointer's walk, one row and one knob step a tick. */
   const follow = (): void => {
-    if (!state) return
     const hovered = mouse.hovered()
     if (hovered >= 0) {
       if (hovered === state.row) {
@@ -318,8 +285,6 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
       bank = it
     },
     open() {
-      settings()
-      if (!state) return
       state.row = VolumeRow.Mode
       cell.value = PARKED
       cell.velocity = 0
@@ -373,19 +338,21 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
       }
     },
     draw(context, fonts: OverlayFonts) {
-      if (phase === 'closed' || !art || !state) return
+      if (phase === 'closed' || !art) return
       const panel = art.get('vol00')
       context.drawImage(panel.image, PANEL.x, PANEL.y + 2 * scaleY(cell.value))
       knobsOf(context, art, scaleY(cell.value))
       if (wordsShown) wordsOf(context, fonts, scaleY(cell.value))
     },
     rows: rowBands,
-    selected: () => (state ? state.row : VolumeRow.Mode),
+    selected: () => state.row,
     labels: () => [VolumeRow.Mode, VolumeRow.Master, VolumeRow.Sfx, VolumeRow.Voices].map((row) => feText(ROW_TEXT[row])),
-    values: () => {
-      const now = settings()
-      return [feText(MODE_TEXT + now.mode), String(now.master), String(now.sfx), feText(VOICES_TEXT + now.voices)]
-    },
+    values: () => [
+      feText(MODE_TEXT + armySound.mode),
+      String(armySound.master),
+      String(armySound.sfx),
+      feText(VOICES_TEXT + armySound.voices)
+    ],
     flipping: () => phase !== 'here',
     knobs: () => ({ master: { ...drawnKnobs.master }, sfx: { ...drawnKnobs.sfx } }),
     heard: () => bank.played()
@@ -405,7 +372,6 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
 
   /** The title and the four rows, MODE and VOICES with their values. */
   function wordsOf(context: CanvasRenderingContext2D, fonts: OverlayFonts, ride: number): void {
-    if (!state) return
     const title = feText(VOLUME_TITLE)
     fonts.plain.draw(
       context,
@@ -417,7 +383,7 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
       const label = feText(ROW_TEXT[row as VolumeRow])
       const left = box.x
       fonts.lit.draw(context, label, left, box.y + ride)
-      if (!state || (row !== VolumeRow.Mode && row !== VolumeRow.Voices)) return
+      if (row !== VolumeRow.Mode && row !== VolumeRow.Voices) return
       const value =
         row === VolumeRow.Mode
           ? feText(MODE_TEXT + state.settings.mode)

@@ -8,9 +8,9 @@
 //
 // The values are the TEAM's bytes — mode `+0x0C` 0..2, master `+9` 0..10, sfx
 // `+8` 0..10, voices `+0x0A` 0..1 — and each step re-applies them to the sound
-// engine: master and sfx times ten, voices as the speech flag. Where the
-// remake keeps them, and what is not built of the exe's own keeping, is
-// `ui/volumeControl.ts`.
+// engine: master and sfx times ten, voices as the speech flag. The live copy
+// is `renderer/src/audio/armySound.ts`, and SAVE ARMY writes it
+// (`lib/game/armySettings.ts`).
 //
 // Pure: state in, state out. No canvas, no audio, no Electron.
 
@@ -206,14 +206,31 @@ export function volumePress(state: VolumeState, verb: VolumeVerb): VolumeOutcome
   }
 }
 
+/** The sound engine's side of the four: master and sfx in its own 0..100, the
+ * speech flag and the mode. */
+export interface EngineLevels {
+  master: number
+  sfx: number
+  speech: boolean
+  mode: number
+}
+
 /** What the engine is handed for the settings: master and sfx in its own
  * 0..100, the speech flag, and the mode as it stands (0x42B43E, 0x42B4D4,
  * 0x42B5A3, 0x42B3C6). */
-export const engineLevels = (
-  settings: VolumeSettings
-): { master: number; sfx: number; speech: boolean; mode: number } => ({
+export const engineLevels = (settings: VolumeSettings): EngineLevels => ({
   master: settings.master * ENGINE_SCALE,
   sfx: settings.sfx * ENGINE_SCALE,
   speech: settings.voices !== 0,
   mode: settings.mode
+})
+
+/** The team's bytes off the engine, as a new team and a battle's end read them
+ * (0x4822C6..0x48231B, 0x430A40): the levels as whole steps of ten, whatever
+ * is over a step dropped. */
+export const settingsOf = (levels: EngineLevels): VolumeSettings => ({
+  mode: levels.mode,
+  master: Math.trunc(levels.master / ENGINE_SCALE),
+  sfx: Math.trunc(levels.sfx / ENGINE_SCALE),
+  voices: levels.speech ? 1 : 0
 })

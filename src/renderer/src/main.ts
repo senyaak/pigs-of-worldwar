@@ -12,7 +12,7 @@ import { createExitDoor } from './ui/exitDoor'
 import { initOptions } from './ui/options'
 import { initControllerSetup } from './ui/controllerSetup'
 import { initCredits } from './ui/credits'
-import { initLoadScreen } from './ui/loadScreen'
+import { initLoadScreen, initSaveScreen } from './ui/slotScreen'
 import { initMissionSelect } from './ui/missionSelect'
 import { initCheatLevelSelect } from './ui/cheatLevelSelect'
 import { REALLY_QUIT, REALLY_QUIT_APP, SURE_QUIT, TRAINING, initConfirmBox } from './ui/confirmBox'
@@ -143,6 +143,7 @@ const panels: Record<View, HTMLElement[]> = {
   controls: [byId('controls')],
   credits: [byId('credits')],
   load: [byId('load')],
+  save: [byId('save')],
   missions: [byId('missions')],
   cheat: [byId('cheat')],
   ask: [byId('ask')],
@@ -732,8 +733,8 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
   // The battle's dead land on the ROSTER first, in the order they went down —
   // the original writes `pig+0x2C` on the live team the same way — so the
   // debrief's fates and `missionWonResult`'s losses both read the truth.
-  // Never written to disk here: CONTINUE settles it through `acceptMission`,
-  // and every other way out stands the squad back up (`discardMission`).
+  // Not for good yet: CONTINUE settles it through `acceptMission`, and every
+  // other way out stands the squad back up (`discardMission`).
   for (const slot of fallen) fall(save.squad, slot)
   // BOOT CAMP NEVER SEES THE DEBRIEF (`showsDebrief`, 0x47E61F): a win is
   // settled at once — `EndOfMission` and no award (0x47E69A..0x47E6B1) — and
@@ -767,43 +768,42 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
  */
 function settleMission(): void {
   const before = campaign.current()
-  void campaign.acceptMission().then((after) => {
-    // The mission's tokens fly onto the squad screen's pile as coins —
-    // the exe's own award flag, set by the debrief's accept and consumed
-    // when the squad stands (ui/playerScreen.ts, `award`).
-    if (before && after) pendingAward = Math.max(0, after.tokens - before.tokens)
-    if (before && after && before.position > 0 && after.position > before.position) {
-      // Of the pigs that actually FOUGHT — one on the training ground,
-      // three at ESTU, five from then on — how many came back.
-      const survivors = fieldedAt(before.position) - (SQUAD_SIZE - standingCount(before.squad))
-      // …and the FILMS the win earns wait behind the paper: chosen by the
-      // position and lap byte `Team::EndOfMission` steps to
-      // (lib/game/missionStep.ts). The fallen passed are only the pigs down
-      // now: the exe's count also takes a reserve pig back from an earlier
-      // battle (`army/campaign-lap.md` § 1, 0x4509F5), and building it is
-      // senyaak/pigs-of-worldwar#706's R6. The save keeps no lap byte yet,
-      // so every finish is a first one (#706 too). The training ground,
-      // which prints no paper, steps to position 1 and earns none either.
-      pendingFilms = filmsAfterWin(
-        missionStep({ position: before.position, lap: 0 }, SQUAD_SIZE - standingCount(before.squad))
-      )
-      newspaper.show(
-        after.nation,
-        survivors,
-        after.tokens - before.tokens,
-        after.position,
-        mapId(mapAt(before.position) ?? '')
-      )
-      show('paper')
-      return
-    }
-    backToFrontend()
-  })
+  const after = campaign.acceptMission()
+  // The mission's tokens fly onto the squad screen's pile as coins —
+  // the exe's own award flag, set by the debrief's accept and consumed
+  // when the squad stands (ui/playerScreen.ts, `award`).
+  if (before && after) pendingAward = Math.max(0, after.tokens - before.tokens)
+  if (before && after && before.position > 0 && after.position > before.position) {
+    // Of the pigs that actually FOUGHT — one on the training ground,
+    // three at ESTU, five from then on — how many came back.
+    const survivors = fieldedAt(before.position) - (SQUAD_SIZE - standingCount(before.squad))
+    // …and the FILMS the win earns wait behind the paper: chosen by the
+    // position and lap byte `Team::EndOfMission` steps to
+    // (lib/game/missionStep.ts). The fallen passed are only the pigs down
+    // now: the exe's count also takes a reserve pig back from an earlier
+    // battle (`army/campaign-lap.md` § 1, 0x4509F5), and building it is
+    // senyaak/pigs-of-worldwar#706's R6. The save keeps no lap byte yet,
+    // so every finish is a first one (#706 too). The training ground,
+    // which prints no paper, steps to position 1 and earns none either.
+    pendingFilms = filmsAfterWin(
+      missionStep({ position: before.position, lap: 0 }, SQUAD_SIZE - standingCount(before.squad))
+    )
+    newspaper.show(
+      after.nation,
+      survivors,
+      after.tokens - before.tokens,
+      after.position,
+      mapId(mapAt(before.position) ?? '')
+    )
+    show('paper')
+    return
+  }
+  backToFrontend()
 }
 
 // The keys are the backdrop's own, and each of the four words it paints ends
 // up here. A WIN: SPACE is CONTINUE, which takes the settled result — roster,
-// position, tokens — writes it, prints the NEWSPAPER (a campaign win only —
+// position, tokens — prints the NEWSPAPER (a campaign win only —
 // never the training ground, a loss or a retry, the exe's own gates) and
 // stands on the squad; ESCAPE is RETRY, which throws the result away and
 // takes the field again. A LOSS, and an ABORT with it: SPACE is RETRY (there
@@ -821,10 +821,9 @@ const debrief = initDebrief({
       const before = campaign.current()
       const won = replayMedals ?? { completed: false, survived: false, specials: [] }
       replayMedals = null
-      void campaign.bankReplayResult(position, won).then((after) => {
-        if (before && after) pendingAward = after.tokens - before.tokens
-        backToFrontend()
-      })
+      const after = campaign.bankReplayResult(position, won)
+      if (before && after) pendingAward = after.tokens - before.tokens
+      backToFrontend()
       return
     }
     settleMission()
@@ -898,7 +897,8 @@ const pryingPigsShow = initPryingPigsShow(filmPlayer, { onBegin: () => show('fil
 // so the mission after it, through the full map chain. The campaign takes the
 // answer first (`answerTraining`), then the one launch START MISSION uses.
 const answerTraining = (answer: TrainingAnswer): void => {
-  void campaign.answerTraining(answer).then(() => leaveForMission())
+  campaign.answerTraining(answer)
+  leaveForMission()
 }
 const ask = initConfirmBox(TRAINING, {
   onYes: () => answerTraining(TrainingAnswer.Yes),
@@ -908,10 +908,11 @@ const ask = initConfirmBox(TRAINING, {
   onEscape: goBack
 })
 
-// REALLY QUIT? — record 24, which ESC on the squad and on CHEAT LEVEL SELECT
-// opens (0x47ECE1 → 0x47ED73). YES is action 1 to record 1, the MAIN MENU; NO
-// is action 4, the back routine, to the record the box was opened from
-// (`frontend/confirm-box.md`). ESC on it is the arm's general case: record 24
+// REALLY QUIT? — record 24, which ESC on the squad, on CHEAT LEVEL SELECT and
+// on SAVE ARMY opens (0x47ECE1 → 0x47ED73). YES is action 1 to record 1, the
+// MAIN MENU; NO is action 4, the back routine, to the record the box was opened
+// from, or to the squad when that was SAVE ARMY (`frontend/confirm-box.md`,
+// lib/game/backLinks.ts). ESC on it is the arm's general case: record 24
 // is none of the five it names, and the record under it carries no overlay
 // link, so ESC goes to record 1 as YES does (0x47ED2B → 0x47ED5F,
 // `frontend/escape-and-pause.md`).
@@ -999,12 +1000,21 @@ const credits = initCredits({ onBack: goBack, onMenu: toMainMenu })
 // LOAD GAME: a chosen slot becomes the campaign, and the squad stands up on
 // it exactly as it does off a fresh NEW GAME.
 const loadScreen = initLoadScreen({
-  onLoaded: (entry) => {
-    campaign.adopt(entry)
+  onLoaded: (army) => {
+    campaign.adopt(army)
     toSquad()
   },
   onBack: goBack,
   onEscape: toMainMenu
+})
+
+// SAVE ARMY — record 21, what SAVE TEAM on the squad opens: the campaign goes
+// into the slot chosen and the squad returns (0x42C399). BACKSPACE is the squad,
+// nothing saved, and ESC asks REALLY QUIT? (0x47ECE1 → 0x47ED73).
+const saveScreen = initSaveScreen({
+  onSave: (slot) => void campaign.saveTo(slot).then(() => toSquad()),
+  onBack: goBack,
+  onEscape: () => openRecord('reallyquit')
 })
 
 // CHEAT LEVEL SELECT — record 44, what START MISSION opens for a team named
@@ -1023,12 +1033,8 @@ const cheatLevelSelect = initCheatLevelSelect({
     return 0
   },
   onPick: (position) => {
-    void campaign
-      .amend((save) => {
-        const moved = cheatPick(save, position, new Date().toISOString())
-        return moved === save ? null : moved
-      })
-      .then(() => leaveForMission())
+    campaign.amend((save) => cheatPick(save, position, new Date().toISOString()))
+    leaveForMission()
   },
   onBack: goBack,
   onEscape: () => openRecord('reallyquit')
@@ -1076,15 +1082,17 @@ const nameScreen = initNameScreen({
   onName: (name) => {
     if (renaming !== null) {
       const slot = renaming
-      void campaign.amend((save) => renamePig(save, slot, name)).then(closeRename)
+      campaign.amend((save) => renamePig(save, slot, name))
+      closeRename()
       return
     }
     if (chosenBegun) {
-      void campaign.amend((save) => ({ ...save, name })).then(() => toSquad())
+      campaign.amend((save) => ({ ...save, name }))
+      toSquad()
       return
     }
     chosenBegun = true
-    void startCampaign(name, chosenNation)
+    startCampaign(name, chosenNation)
   },
   onBack: () => (renaming === null ? goBack() : closeRename()),
   // Over the squad it closes, as every overlay does (0x47ED39..0x47ED54); the
@@ -1102,7 +1110,7 @@ const refreshSquad = (save: ReturnType<typeof campaign.current>): void => {
 // campaign stands at position 0, and goes through the MISSION MAP after.
 // Choosing a PIG opens the pig menu over it (ui/pigMenu.ts), whose three
 // choices land back here: the rules are `lib/game/promotion.ts`, the state is
-// the campaign's, and every write autosaves (`campaign.amend`).
+// the campaign's (`campaign.amend`).
 const playerScreen = initPlayerScreen({
   onStart: () => {
     const save = campaign.current()
@@ -1122,6 +1130,7 @@ const playerScreen = initPlayerScreen({
     }
     leaveForMission()
   },
+  onSaveTeam: () => openRecord('save'),
   onSelectMission: () => openRecord('missions'),
   onBack: goBack,
   // **ESC asks REALLY QUIT?** (record 24, 0x47ECE1), whose YES is the MAIN
@@ -1142,11 +1151,11 @@ const playerScreen = initPlayerScreen({
     }
     const way = ways[0]
     if (way.cost > save.tokens) return { kind: 'refused' }
-    void campaign.amend((it) => promotePig(it, slot, way.to)).then(refreshSquad)
+    refreshSquad(campaign.amend((it) => promotePig(it, slot, way.to)))
     return { kind: 'promoted', cost: way.cost }
   },
   swap: (a, b) => {
-    void campaign.amend((it) => swapPigs(it, a, b)).then(refreshSquad)
+    refreshSquad(campaign.amend((it) => swapPigs(it, a, b)))
   },
   rename: (slot) => {
     renaming = slot
@@ -1160,7 +1169,7 @@ const playerScreen = initPlayerScreen({
     if (!save || !pig) return false
     const cost = costOf(pig.rank, to)
     if (cost === null || cost > save.tokens) return false
-    void campaign.amend((it) => promotePig(it, slot, to)).then(refreshSquad)
+    refreshSquad(campaign.amend((it) => promotePig(it, slot, to)))
     return true
   },
   afterRecord: () => recordLeft,
@@ -1183,12 +1192,11 @@ const playerScreen = initPlayerScreen({
  *
  * The squad's names are the nation's own, out of `fetext` — six blocks of ten
  * from 166, the side then its nine pigs (`lib/game/teams.ts`) — and eight is
- * what a squad holds (`lib/game/roster.ts`). The state, the slot and the
- * autosave are `campaign.ts`'s.
+ * what a squad holds (`lib/game/roster.ts`). The state is `campaign.ts`'s.
  */
-async function startCampaign(name: string, nation: number): Promise<void> {
+function startCampaign(name: string, nation: number): void {
   const pigNames = Array.from({ length: SQUAD_SIZE }, (_, i) => feText(166 + nation * 10 + 1 + i))
-  await campaign.begin(name, nation, newSquad(pigNames, []))
+  campaign.begin(name, nation, newSquad(pigNames, []))
   toSquad()
 }
 
@@ -1271,6 +1279,7 @@ const screens = {
   controls,
   credits,
   load: loadScreen,
+  save: saveScreen,
   missions: missionSelect,
   cheat: cheatLevelSelect,
   ask,
@@ -1365,6 +1374,7 @@ if (window.pow) {
   }
   window.pow.credits = { ...view(credits), phase: credits.phase, scroll: credits.scroll, drawn: credits.drawn }
   window.pow.loadScreen = view(loadScreen)
+  window.pow.saveScreen = view(saveScreen)
   window.pow.missionSelect = view(missionSelect)
   window.pow.cheatLevelSelect = view(cheatLevelSelect)
   window.pow.askTraining = view(ask)

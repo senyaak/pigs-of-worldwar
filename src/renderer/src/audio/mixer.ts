@@ -4,6 +4,7 @@
 // Split out of audio/bank.ts, which plays the files: what a sound goes
 // through belongs to the whole of audio, the speech and the music included.
 
+import type { EngineLevels } from '../../../lib/game/volumeControl'
 import { quietWhenAway } from './focus'
 import { loudness, mixed } from './placing'
 
@@ -29,8 +30,8 @@ export function context(): AudioContext | null {
  * SPEECH carries the sergeant and the pig voices, MUSIC carries the level's
  * track (audio/music.ts). The exe keeps master at `[+0x14]` of its sound
  * manager, sfx at `[+0x1A]` and speech as a flag at `[+0x18]`, and the menus
- * write them directly, which is why a volume set there lasts as long as the
- * process and no longer.
+ * write them directly; the army takes them when the battle ends
+ * (./armySound.ts).
  *
  * **The EFFECTS have no gain of the master's or of the effects knob's.** The
  * exe takes both into a sound's volume BEFORE its curve of loudness
@@ -92,10 +93,17 @@ export const musicOut = (): AudioNode | null => mixer()?.music ?? null
  * nodes because a machine with no audio device has no nodes, and the levels
  * are still what the menus show.
  */
-const engine = { master: 100, sfx: 100, speech: true }
+const engine: EngineLevels = { master: 100, sfx: 100, speech: true, mode: 1 }
 
 /** What the engine's knobs and switch stand at now (see above). */
-export const engineMix = (): { master: number; sfx: number; speech: boolean } => ({ ...engine })
+export const engineMix = (): EngineLevels => ({ ...engine })
+
+/** The MODE, MONO, STEREO or SURROUND, which the engine starts on STEREO
+ * (0x426E14). It is kept and changes nothing that is heard
+ * (senyaak/pigs-of-worldwar#983). */
+export function setSoundMode(mode: EngineLevels['mode']): void {
+  engine.mode = mode
+}
 
 /** 0..100, the same range the menu's twenty-cell bar counts in fives. */
 export function setMasterVolume(percent: number): void {

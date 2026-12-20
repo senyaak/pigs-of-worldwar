@@ -40,25 +40,20 @@ function fileFor(name: string): string {
 }
 
 /**
- * Every save there is, newest first — what LOAD GAME lists — and, by name, the
- * ones the folder holds that could not be read. Those are reported and left
- * out of `saves`, but NAMED: a slot holding one is not free, and a new
- * campaign must not take it (`lib/game/saveSlots.ts`).
+ * Every save there is, newest first. One that cannot be read is reported and
+ * left out, so its slot shows empty, as the exe's scan shows a file it cannot
+ * read (0x42D3E3).
  */
-export async function listSaves(): Promise<{
-  saves: { name: string; text: string }[]
-  unreadable: string[]
-}> {
+export async function listSaves(): Promise<{ name: string; text: string }[]> {
   let entries: string[]
   try {
     entries = await fs.readdir(savesDir())
   } catch (error) {
     if (!isNotThere(error)) throw error
     // No folder yet is no saves, not an error: nobody has played.
-    return { saves: [], unreadable: [] }
+    return []
   }
   const saves: { name: string; text: string; at: number }[] = []
-  const unreadable: string[] = []
   for (const entry of entries) {
     if (!entry.endsWith(EXTENSION)) continue
     const name = entry.slice(0, -EXTENSION.length)
@@ -70,11 +65,10 @@ export async function listSaves(): Promise<{
     } catch (error) {
       // A file that cannot be read is one the list does without.
       reportFailure(`reading the save ${name}`, error)
-      unreadable.push(name)
     }
   }
   saves.sort((a, b) => b.at - a.at)
-  return { saves: saves.map(({ name, text }) => ({ name, text })), unreadable }
+  return saves.map(({ name, text }) => ({ name, text }))
 }
 
 export async function readSave(name: string): Promise<string | null> {
@@ -88,8 +82,7 @@ export async function readSave(name: string): Promise<string | null> {
 
 /**
  * Write one. The folder is made on the way, and the write goes through a
- * temporary file — an autosave lands at the end of a mission, which is exactly
- * when a player is most likely to close the window on it.
+ * temporary file, so a window closed on it leaves the slot's old army whole.
  */
 export async function writeSave(name: string, text: string): Promise<void> {
   const file = fileFor(name)

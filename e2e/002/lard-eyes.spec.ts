@@ -22,6 +22,7 @@ import { beginTurn, landed, tap } from '../controller'
 import { choose } from '../menu'
 import { newSquad } from '../../src/lib/game/roster'
 import { newGame, serialise } from '../../src/lib/game/save'
+import { newArmySettings } from '../../src/lib/game/armySettings'
 
 const LARD = 6
 /** EMPLACE, whose eight enemy markers are the most any map places. */
@@ -58,7 +59,7 @@ async function fightLard(page: Page): Promise<void> {
     enemies: fresh.enemies.map((nation, position) => (position === POSITION ? LARD : nation))
   }
   fs.mkdirSync(SAVE_DIR, { recursive: true })
-  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy7.json'), serialise(save))
+  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy7.json'), serialise(save, newArmySettings()))
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()
   await choose(page, 'LOAD GAME', 'onePlayer')

@@ -111,8 +111,7 @@ export function cheatRows(cursor: SaveGame['position']): CheatRow[] {
 }
 
 /** The campaign as SELECT leaves it for the launch: its position is the
- * chosen item. An unchanged position is the same save, so nothing is
- * written. */
+ * chosen item. An unchanged position is the same save. */
 export function cheatPick(save: SaveGame, cursor: SaveGame['position'], now: SaveGame['savedAt']): SaveGame {
   const position = onList(cursor)
   return position === save.position ? save : { ...save, position, savedAt: now }
