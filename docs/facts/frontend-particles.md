@@ -103,10 +103,14 @@
 - `[gap]` **SELECT TEAM's sparks are not built.** They are thrown off a
   RISING console; the console rises from below now (`ui/kindTwoMotion.ts`,
   [menu.md](menu.md)), and the bursts off it are senyaak/pigs-of-worldwar#840.
-- `[gap]` **The ambient gate's second flag.** The exe also holds the ambient
-  steam and the glints back while `[0x51ABA0]` is set (0x419630), a flag set by an
-  unread per-frame arm (0x42CD36 in 0x42CCC0) — its read is
-  pigs-disasm#560.
+- `[exe]` **The promotion hint stops the ambient ones for good.** The glints
+  and the menus' ambient steam are also held back while `[0x51ABA0]` is set
+  (0x419630, asked by those two arms alone: 0x41935F, 0x419426). The squad's
+  hint sets it (0x42CD36,
+  [sergeant-promotion-hint.md](sergeant-promotion-hint.md)) and only a launch
+  clears it (0x41A9D3). What is in the air then lives its life out, and the
+  squad's pair, the sparks and the coin's trail go on (`frontend/help-box.md`
+  § The gate 0x419630). `setAmbient` in `ui/particles/list.ts`.
 - `[gap]` **The squad's other table.** The remake's frontend runs with one
   team in play throughout: MULTI-PLAYER's team count and its PLAYER screen
   (record 34), where the squad's second table glints, are

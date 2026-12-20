@@ -831,6 +831,8 @@ declare global {
          * 1)` is SGEN0301, the praise. One higher than the section, always. */
         file(category: number, line: number): string
         stop(): void
+        /** Whether a line of his is up. */
+        saying(): boolean
         spoken(): string[]
         /** What each of the 22 is, as far as the exe says — the MOMENT is read,
          * the WORDS are not, and no table in the game holds them. */
