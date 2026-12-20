@@ -58,15 +58,6 @@ const onPage = (page: Page, x: number, y: number): Promise<{ x: number; y: numbe
     { x, y }
   )
 
-/** One band of the canvas, a number per colour channel. */
-const band = (page: Page, box: { x: number; y: number; width: number; height: number }): Promise<number[]> =>
-  page.evaluate((at) => {
-    const canvas = document.getElementById('controls-screen') as HTMLCanvasElement
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error('#controls-screen has no 2d context')
-    return Array.from(context.getImageData(at.x, at.y, at.width, at.height).data)
-  }, box)
-
 /** The poster unrolled and home, the words up. */
 const arrived = (page: Page): Promise<void> =>
   expect.poll(() => ask(page, 'phase'), { message: 'the poster is still arriving' }).toBe('here')
@@ -140,24 +131,22 @@ test('CONTROLLER SETUP: CONTROLS opens it, it lists and rebinds, the swap holds,
   // A REBIND, and the SWAP: FIRE takes RETURN, and WEAPONS MENU, which held
   // it, takes FIRE's SPACE (the key store, 0x42E1D0).
   await lightRow(page, 5)
-  const keyBox = await ask(page, 'keyBox')
-  const drawnBefore = await band(page, keyBox)
-  // Row 5's keys, where the poster is its own blank paper round them.
-  const keyLine = { x: 320, y: keyBox.y, width: 230, height: 16 }
+  // Row 5's key, from the first column past its LABEL's box (175..392,
+  // unit/itemBox.spec.ts) to the end of its own: the lit label BLINKS, so a
+  // band that reaches into it changes by itself.
+  const keyLine = { x: 393, y: (await ask(page, 'keyBox')).y, width: 156, height: 16 }
   const spaceDrawn = await readRegion(page, 'controls-screen', keyLine)
   await rebind(page, 'Enter')
   const keys = await values(page, 'controllerSetup')
   expect(keys[5]).toBe('RETURN')
   expect(keys[7]).toBe('SPACE')
-  // THE PAINT CHECK: the lit row's key box is drawn with the new name.
-  await expect
-    .poll(async () => (await band(page, keyBox)).some((v, i) => v !== drawnBefore[i]), {
-      message: 'the new key is not drawn'
-    })
-    .toBe(true)
+  // THE PAINT CHECK: the lit row's key is drawn with the new name.
+  const keyCentre = async (): Promise<number | null> =>
+    changedCentre(spaceDrawn, await readRegion(page, 'controls-screen', keyLine), keyLine)
+  await expect.poll(keyCentre, { message: 'the new key is not drawn' }).not.toBeNull()
   // exe: 0x423E97 — kind 15's items stand on their boxes, nothing taken off:
   // SPACE and RETURN are both centred across 331..549 (unit/itemBox.spec.ts).
-  const keyAt = changedCentre(spaceDrawn, await readRegion(page, 'controls-screen', keyLine), keyLine)
+  const keyAt = await keyCentre()
   expect(Math.abs((keyAt ?? 0) - 440), `FIRE's key is off its box, at ${keyAt}`).toBeLessThan(3)
   await page.locator('#controls-screen').screenshot({ path: test.info().outputPath('controller-setup.png') })
 
