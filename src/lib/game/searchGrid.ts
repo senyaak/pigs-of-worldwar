@@ -44,6 +44,11 @@ export const DECK = 0x8000
 /** The word of tile (tx, tz) — `0x51D4FE + 2·(50·tz + tx)`, as an index. */
 export const wordOf = (tx: number, tz: number): number => tz * 50 + tx
 
+/** Whether a word is one of the grid's own 2500, tile (7, 7) to tile (56, 56)
+ * one row after the other. A tile past the first or the last COLUMN still
+ * names one, in the row beside its own. */
+const inGrid = (at: number): boolean => at >= wordOf(GRID_FIRST, GRID_FIRST) && at <= wordOf(GRID_LAST, GRID_LAST)
+
 /** Every word an index of two bytes can name (the stray ANDs reach 255·50 +
  * 255), so a stray never leaves the store. */
 const WORDS = 256 * 50 + 256
@@ -270,12 +275,14 @@ export function buildGrid(
 
   // The start cell, 0x462330: the tile bits never block a pig's own cell,
   // and one object mark comes off it — so two marks leave it blocked and the
-  // search cannot set off.
-  const start = wordOf(actor.x >> 9, actor.z >> 9)
-  let word = words[start]
-  if (!(word & DECK)) word &= 0xff0f
-  if (word & MARKS) word = (word & ~MARKS) | ((word & MARKS) - 1)
-  words[start] = word
+  // search cannot set off. The mark comes off the cell nearest the start
+  // (0x462373..0x4623C0): its own, but for a pig past the rim
+  // (`ai/path-rim.md` § The start's cell).
+  const tx = actor.x >> 9
+  const tz = actor.z >> 9
+  const start = wordOf(tx, tz)
+  if (!(words[start] & DECK)) words[start] &= 0xff0f
+  if (words[start] & MARKS) nibble(grid, clamp49(tx - GRID_FIRST), clamp49(tz - GRID_FIRST), false)
 
   fill(grid, actor.x, actor.z)
   return grid
@@ -285,24 +292,33 @@ export function buildGrid(
  * **The fill 0x462750** (`ai/path-search.md` § The fill): a scanline flood
  * from the start's tile, a stack of at most 128 seeds, setting `REACHED` on
  * every cell it gets to. It runs once, before any pig is marked.
+ *
+ * From a start on the rim's first or last row, or past it, the exe's fill
+ * leaves the grid and runs on over the game's other memory beside it
+ * (`ai/path-rim.md`). None of that memory is here, and nothing in it leads
+ * back: the rim's words stop the fill from outside too (0x4627B7..0x4627C7).
+ * So it never enters a word beside the grid — but such a word takes a seed's
+ * place on the stack as in the exe, which fills the ground inside with one
+ * seed fewer from a start on the last row (§ The stack).
  */
 export function fill(grid: SearchGrid, x: number, z: number): void {
   const { words } = grid
-  const passable = (at: number): boolean => (words[at] & 0xff) === 0 || (words[at] & DECK) !== 0
+  const seeds = (at: number): boolean => !inGrid(at) || !blocked(words[at])
+  const enters = (at: number): boolean => inGrid(at) && !blocked(words[at]) && !(words[at] & REACHED)
   const stack: [number, number][] = [[x >> 9, z >> 9]]
   const scan = (col: number, row: number, step: 1 | -1): void => {
     let up = false
     let down = false
     let c = col
-    while (passable(wordOf(c, row)) && !(words[wordOf(c, row)] & REACHED)) {
+    while (enters(wordOf(c, row))) {
       words[wordOf(c, row)] |= REACHED
-      if (passable(wordOf(c, row + 1))) {
+      if (seeds(wordOf(c, row + 1))) {
         if (!up && stack.length < 0x80) {
           stack.push([c, row + 1])
           up = true
         }
       } else up = false
-      if (passable(wordOf(c, row - 1))) {
+      if (seeds(wordOf(c, row - 1))) {
         if (!down && stack.length < 0x80) {
           stack.push([c, row - 1])
           down = true
