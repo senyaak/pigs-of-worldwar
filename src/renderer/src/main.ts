@@ -1145,13 +1145,14 @@ const playerScreen = initPlayerScreen({
     return true
   },
   afterRecord: () => recordLeft,
-  hint: (points) => {
+  hint: (points, award) => {
     const save = campaign.current()
     if (!save) return false
     return promotionHint.ask({
       naughty: isNaughtyPigs(save.name, feText(NAUGHTY_PIGS_TEXT)),
       careerChosen: save.careerChosen,
       points,
+      award,
       position: save.position
     })
   }

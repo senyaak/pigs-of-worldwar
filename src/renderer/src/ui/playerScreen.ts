@@ -484,10 +484,10 @@ export function initPlayerScreen(handlers: {
    * it — the one arrival the exe puffs steam on (`steamPair`). The root
    * knows which view came before. */
   afterRecord: () => boolean
-  /** The promotion hint, asked every tick the squad itself is on show with the
-   * `points` the board stands on: true when it is given on this one
-   * (lib/game/promotionHint.ts). */
-  hint: (points: SaveGame['tokens']) => boolean
+  /** The promotion hint, asked every tick the squad itself is on show, with the
+   * `points` the board stands on and the `award` among them still to fly in:
+   * true when it is given on this one (lib/game/promotionHint.ts). */
+  hint: (points: SaveGame['tokens'], award: SaveGame['tokens']) => boolean
 }): PlayerScreen {
   const canvas = byId<HTMLCanvasElement>('player-screen')
   const layout = cloneLayout()
@@ -716,13 +716,10 @@ export function initPlayerScreen(handlers: {
 
   /** THE PROMOTION HINT's part of this screen: the light goes to the first pig
    * and clicks (0x42CD19..0x42CD31). The exe asks while the squad is the record
-   * on show (0x42CCE0), so not under an overlay and not on the way out, and it
-   * takes an award off the team before it asks (0x419762 inside the walker
-   * 0x427756, the hint after it at 0x42775B): `tokens` still holds one that
-   * waits for the screen to stand, so it comes off here. */
+   * on show (0x42CCE0), so not under an overlay and not on the way out. */
   const giveHint = (): void => {
     if (overlaid() || leaving !== null) return
-    if (!handlers.hint(tokens - awardPending)) return
+    if (!handlers.hint(tokens, awardPending)) return
     selection = 0
     columnRow[0] = 0
     boardPig = 0

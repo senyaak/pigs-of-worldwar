@@ -23,7 +23,7 @@ import {
 } from '../src/renderer/src/ui/particles/list'
 
 /** A team the hint is for: a point unspent, all grunts, one mission in. */
-const DUE: HintTeam = { naughty: false, careerChosen: false, points: 1, position: 1 }
+const DUE: HintTeam = { naughty: false, careerChosen: false, points: 1, award: 0, position: 1 }
 
 /** One launch's hint, and what it did, in order. */
 function launch(speech = true): { hint: PromotionHint; did: string[] } {
@@ -63,6 +63,20 @@ test('#91 R2 #698 R2 no points, a career chosen, position 6, NAUGHTY PIGS: nothi
     // It was not spent on them: the first token landing is due it still.
     expect(hint.ask(DUE)).toBe(true)
   }
+})
+
+test('#91 R1 an award still to fly in is no point yet: the hint waits for its first token', { tag: '@nodata' }, () => {
+  // exe: frontend/help-box.md § When it fires in a campaign, frontend/coins.md -
+  // the award leaves `[team+0x50]` as the tokens start (0x419762), inside the
+  // walker and so before the hint's test of the same frame, and each landing
+  // gives one back (0x4197E2).
+  const { hint, did } = launch()
+  expect(hint.ask({ ...DUE, points: 3, award: 3 }), 'all three to come').toBe(false)
+  expect(hint.ask({ ...DUE, points: 0, award: 0 }), 'all three in the air').toBe(false)
+  expect(did).toEqual([])
+  expect(hint.ask({ ...DUE, points: 1, award: 0 }), 'the first landed').toBe(true)
+  // A team that held one before the award has it at once.
+  expect(launch().hint.ask({ ...DUE, points: 4, award: 3 })).toBe(true)
 })
 
 test('#91 R3 #698 R2 once a launch, whatever team comes next', { tag: '@nodata' }, () => {

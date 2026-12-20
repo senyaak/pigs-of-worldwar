@@ -27,15 +27,20 @@ export interface HintTeam {
   naughty: boolean
   /** Has a career ever been chosen (`SaveGame.careerChosen`). */
   careerChosen: SaveGame['careerChosen']
-  /** The points on the team NOW: a token still in the air is not one. */
+  /** The points the squad's board stands on. */
   points: SaveGame['tokens']
+  /** How many of them are an award whose tokens have yet to start flying in:
+   * the exe has taken them off the team before it asks (0x419762 inside the
+   * walker 0x427756, the hint after it at 0x42775B), and each token that lands
+   * gives one back (0x4197E2). */
+  award: SaveGame['tokens']
   /** The campaign's position. */
   position: SaveGame['position']
 }
 
 /** Whether the team is one the hint is for. */
 export const hintDue = (team: HintTeam): boolean =>
-  !team.naughty && !team.careerChosen && team.points > 0 && team.position <= HINT_LAST_POSITION
+  !team.naughty && !team.careerChosen && team.points > team.award && team.position <= HINT_LAST_POSITION
 
 /** What the hint does besides moving the light, which is the squad screen's. */
 export interface HintActs {
