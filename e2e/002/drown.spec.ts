@@ -198,7 +198,7 @@ test('standing in the water, the skill menu does not open and FIRE does nothing'
 
   // exe: turns/kept-turn.md § The skill menu opens again — the opening asks
   // 0x468B90, which refuses a pig whose frames in water `[pig+0x384]` are
-  // above 0 (0x492A29). R does nothing, so the walk keys still drive: an open
+  // above 0 (0x492A29). The menu's key does nothing, so the walk keys still drive: an open
   // menu would have them step its cursor instead (e2e/002/battle.spec.ts).
   await tap(page, 'skills')
   const before = await debugState(page)

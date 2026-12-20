@@ -162,9 +162,9 @@ test('R2: the view swings a sixth of the remaining turn a frame, the short way r
   frame(behind, pigs)
   expect(behind.yaw).toBe(turn(0xf00 + Math.trunc(0x500 * 0.166667)))
   // And it keeps closing, until a sixth of what is left truncates to nothing:
-  // within 5.
+  // within 5 — of 0x3FF, what 0x44E8A0 makes of a quarter turn (0x4BC720).
   for (let k = 0; k < 60; k++) frame(behind, pigs)
-  expect(Math.abs(behind.yaw - 0x400)).toBeLessThan(6)
+  expect(Math.abs(behind.yaw - 0x3ff)).toBeLessThan(6)
 })
 
 test('R2: it glides only past 7000 on the flat, a ninth of the extra a frame', { tag: '@nodata' }, () => {

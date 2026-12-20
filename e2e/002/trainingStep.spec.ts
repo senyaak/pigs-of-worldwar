@@ -2,8 +2,8 @@
 //
 // The remake's own convenience, like `pow.swapMap` and `pow.give`: the tutorial
 // is a chain nine dummies long and whatever is being fixed is usually the last
-// link of it. F12 goes on a step, F11 goes back one, and `pow.step(9)` lands on
-// the bazooka (lib/game/training.ts).
+// link of it. `pow.step(9)` lands on the bazooka (lib/game/training.ts). It is a
+// console call and no key: the exe binds none of this.
 //
 // Two things are worth pinning and they are different in kind. The TABLE is a
 // reading of CAMP's own .POG and can be checked against the file with no app at
@@ -19,7 +19,6 @@ import { GAME_DIR } from '../launch'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { tap } from '../controller'
 import { parsePog } from '../../src/lib/formats/pog'
 import { GUARDED_OPCODES, commandOf } from '../../src/lib/game/script'
 import { LAST_TRAINING_STEP, TRAINING_STEPS } from '../../src/lib/game/training'
@@ -125,17 +124,15 @@ test('the step table is CAMP\'s own chain', () => {
   }
 })
 
-test('F12 goes on, pow.step lands on the bazooka, F11 goes back', async ({ app }) => {
+test('pow.step goes on, lands on the bazooka and goes back', async ({ app }) => {
   const { page } = app
   await openBattle(page)
 
-  // THE KEYS, and pressed straight away — the squad is still coming down, so the
-  // jump has to be remembered and paid once the canopies are off. Two presses
-  // are two steps: the second counts from the first even though neither has
-  // landed yet.
-  await tap(page, 'trainingNext')
-  await tap(page, 'trainingNext')
-  await tap(page, 'trainingBack')
+  // Asked for straight away — the squad is still coming down, so the jump has to
+  // be remembered and paid once the canopies are off. The second counts from the
+  // first even though neither has landed yet.
+  await jump(page, 2)
+  await jump(page, 1)
   await expect
     .poll(async () => fromCrate(page, TRAINING_STEPS[1].crate!), { timeout: 30_000 })
     .toBeLessThan(1)
@@ -164,7 +161,7 @@ test('F12 goes on, pow.step lands on the bazooka, F11 goes back', async ({ app }
   // running to the step behind: the shelter's crate, which is a HEALTH one and
   // leaves the hands empty.
   const shelter = TRAINING_STEPS[LAST_TRAINING_STEP - 1].crate!
-  await tap(page, 'trainingBack')
+  await jump(page, LAST_TRAINING_STEP - 1)
   await expect.poll(async () => fromCrate(page, shelter), { timeout: 40_000 }).toBeLessThan(1)
   const back = await state(page)
   expect(back.holding, 'a health crate hands over nothing to hold').toBeNull()

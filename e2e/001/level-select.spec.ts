@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { expect, leaveBattle, test } from '../app'
 import { tap } from '../controller'
-import { choose, labels, lightBar, opens, selection, startSkirmish } from '../menu'
+import { choose, goBack, labels, lightBar, opens, selection, startSkirmish } from '../menu'
 import type { BattleResults } from '../../src/lib/game/battleResults'
 
 test.beforeAll(() => {
@@ -167,12 +167,31 @@ test('R3 GENERATE and LEVEL SETUP light and stay; ESC leaves the list, then the 
   expect(await focus(page)).toBe('list')
   expect((await labels(page, 'levelSelect'))[0]).toBe('ICE-FLOW')
   // exe: 0x42D9A2..0x42D9B1 — out of the list onto the item it belongs to.
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
   expect(await focus(page)).toBe('items')
   expect(await selection(page, 'levelSelect')).toBe(3)
   await expect(page.locator('#levelselect')).toBeVisible()
   // exe: 0x47ED2B..0x47ED5F — and on the items ESC is the MAIN MENU.
-  await tap(page, 'menuBack')
+  await tap(page, 'menuEscape')
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(app.errors()).toEqual([])
+})
+
+test('BACKSPACE leaves the list too, then goes back to MULTI-PLAYER, and from there to the menu', async ({ app }) => {
+  const { page } = app
+  await choose(page, 'MULTI-PLAYER')
+  await expect(page.locator('#multiplayer')).toBeVisible()
+  await choose(page, 'DONE', 'multiPlayer')
+  await expect(page.locator('#levelselect')).toBeVisible()
+  await choose(page, 'DEATH MATCH', 'levelSelect')
+  expect(await focus(page)).toBe('list')
+  // exe: 0x42D9A2..0x42D9B6 — record 31's back hands the cursor to record 28.
+  await goBack(page, 'levelSelect')
+  expect(await focus(page)).toBe('items')
+  // exe: 0x42DB93 — then the back link, the record DONE was pressed on.
+  await goBack(page, 'levelSelect')
+  await expect(page.locator('#multiplayer')).toBeVisible()
+  await goBack(page, 'multiPlayer')
   await expect(page.locator('#menu')).toBeVisible()
   expect(app.errors()).toEqual([])
 })
@@ -217,6 +236,20 @@ test('the end of a skirmish comes back to the item it was started from', async (
   expect(await selection(page, 'levelSelect')).toBe(3)
   await choose(page, 'DEATH MATCH', 'levelSelect')
   expect(await selection(page, 'levelSelect')).toBe(4)
-  await tap(page, 'menuBack')
+
+  // BACKSPACE, with no record behind the level select after a skirmish: out of
+  // the list, and then ARE YOU SURE YOU WANT TO QUIT? (exe: 0x42DB6D..0x42DB80),
+  // whose YES is the MAIN MENU (`frontend/confirm-box.md`).
+  await goBack(page, 'levelSelect')
+  expect(await focus(page)).toBe('items')
+  await goBack(page, 'levelSelect')
+  await expect(page.locator('#surequit')).toBeVisible()
+  // ESC does nothing on this one box (exe: 0x47ECDB).
+  await tap(page, 'menuEscape')
+  await choose(page, 'NO', 'sureQuit')
+  await expect(page.locator('#levelselect')).toBeVisible()
+  await goBack(page, 'levelSelect')
+  await choose(page, 'YES', 'sureQuit')
+  await expect(page.locator('#menu')).toBeVisible()
   expect(app.errors()).toEqual([])
 })

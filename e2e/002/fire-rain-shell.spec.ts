@@ -202,7 +202,7 @@ test('42 from the BIG_GUN: L_ARTIL, E_1000P, and eight droplets burning on the c
   const at = { x: box.x + Math.cos(box.turn) * reach, z: box.z - Math.sin(box.turn) * reach }
   await warp(page, at.x, at.z, Math.atan2(box.x - at.x, box.z - at.z))
   await expect.poll(() => doorway(page), { timeout: 4000, message: 'the gun is not a doorway' }).toBe(gun.id)
-  await tap(page, 'enter')
+  await tap(page, 'action')
   await expect.poll(() => inside(page), { timeout: 6000, message: 'he never got in' }).toBe(gun.id)
 
   // exe: weapons/artillery.md § The gun owns the shells, 0x43F4B1 — one 42 in

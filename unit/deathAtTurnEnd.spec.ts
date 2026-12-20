@@ -187,6 +187,69 @@ test('R1 two pigs die one after the other, each on a quiet field of its own', { 
   expect(next - smoke).toBeLessThanOrEqual(frames(15) + 2)
 })
 
+test('#849 the turn’s end puts the camera on each dying pig in turn, and leaves it there after the last', { tag: '@nodata' }, () => {
+  const on = field()
+  const [able, baker] = on.ours
+  const [charlie] = on.theirs
+  blow(on, charlie, 0)
+  blow(on, baker, 0)
+  on.step(frames(50))
+  expect(on.engine.snapshot().visited, 'nobody while the turn runs').toBeNull()
+  outOfTime(on.game)
+  /** Every step from the first corpse's on: who the camera was on. */
+  const seen: (number | null)[] = []
+  until(on, 'the next turn', () => {
+    const { visited } = on.engine.snapshot()
+    const over = on.game.currentPig !== able || on.engine.battle.view().sergeant
+    if (over) return true
+    if (visited !== null) expect(visited.fallen, 'dead from the first step of it').toBe(true)
+    if (visited !== null || seen.length > 0) seen.push(visited === null ? null : visited.pig)
+    return false
+  })
+  // exe: damage/dying-camera.md — the pass makes each corpse the subject of
+  // mode 3 as it finds it, in the pigs' order (0x49780B..0x497821), and neither
+  // the dying nor the wait after it moves the camera (modes 15 and 14).
+  expect(seen.filter((pig, at) => at === 0 || pig !== seen[at - 1])).toEqual([baker.id, charlie.id])
+  // …held for the wait after the last body is gone, fifteen quiet frames
+  // (0x495340, 0x49539E).
+  const gone = on.when('remains', charlie)
+  if (gone === null) throw new Error('the last body never went')
+  expect(on.steps() - gone).toBeGreaterThanOrEqual(frames(15) - 1)
+  until(on, 'the next turn', () => on.game.currentPig !== able)
+  expect(on.engine.snapshot().visited, 'the next turn has its own camera').toBeNull()
+})
+
+test('#849 a pig that drowns while the turn runs does not take the camera', { tag: '@nodata' }, () => {
+  const on = field(true)
+  const [charlie] = on.theirs
+  blow(on, charlie, 0)
+  // exe: damage/dying-body.md § The camera on a dying pig — a corpse in the
+  // water marks itself (0x46F60D), and no pass ever makes it the subject.
+  until(on, 'its dying', () => on.when('dying', charlie) !== null)
+  for (let at = 0; at < frames(60); at++) {
+    expect(on.engine.snapshot().visited).toBeNull()
+    on.step()
+  }
+})
+
+test('#849 a pig left badly hurt is the camera’s, alive', { tag: '@nodata' }, () => {
+  const on = field()
+  const [charlie] = on.theirs
+  blow(on, charlie, 10)
+  outOfTime(on.game)
+  until(on, 'the visit', () => on.engine.snapshot().visited !== null)
+  // exe: turns/sarge-multiplayer.md, 0x49771E..0x497725; 0x49780B..0x497821.
+  expect(on.engine.snapshot().visited).toMatchObject({ pig: charlie.id, fallen: false, inside: false })
+  // Nobody died, so the sergeant says nothing (0x4983CD) and the next turn is
+  // what takes the camera off it.
+  const [able] = on.ours
+  until(on, 'the next turn', () => {
+    expect(on.engine.battle.view().sergeant).toBe(false)
+    return on.game.currentPig !== able
+  })
+  expect(on.engine.snapshot().visited).toBeNull()
+})
+
 test('R1 the battle is decided only once its last pig has died in the pass', { tag: '@nodata' }, () => {
   const on = field()
   for (const pig of on.theirs) blow(on, pig, 0)

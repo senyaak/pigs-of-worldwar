@@ -62,14 +62,6 @@ export interface AirDrops {
    */
   watching(): Point | null
   /**
-   * Cut every canopy that is still up.
-   *
-   * Play's, and marked as such: a pig cuts its own with the jump key
-   * (`parachute.ts`, `cutChute`) and the crate uses the same descent, so the
-   * same key ends it. The exe has not been read on whether it lets you.
-   */
-  cut(): void
-  /**
    * A body has TOUCHED this crate on its way down: the canopy is finished
    * and the crate falls the rest of the way (the pickup class's contact slot
    * 0x4664F0, the block 0x4665B1..0x46664E that asks nothing of the toucher's
@@ -135,12 +127,6 @@ export function createAirDrops(world: AirDropWorld, emit: Emit): AirDrops {
       const at = world.at(first.id)
       if (!at) return null
       return { x: at.x, y: first.drop.y, z: at.z }
-    },
-    cut() {
-      for (const one of live) {
-        if (!one.drop.chute) continue
-        cutChute(one.drop)
-      }
     },
     touched(id) {
       const one = live.find((descent) => descent.id === id)

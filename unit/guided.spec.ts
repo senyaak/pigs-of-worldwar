@@ -454,6 +454,7 @@ test('R1 while a walk key is down the stick is not read — a cancelling pair in
     stick: STILL_STICK,
     aim: 0,
     sighting: false,
+    idle: false,
     firing: false,
     fired: false
   }
@@ -664,6 +665,7 @@ test('while it flies the walk keys are its own control set, and FIRE still answe
     stick: STILL_STICK,
     aim: 1,
     sighting: true,
+    idle: false,
     firing: true,
     fired: true
   }

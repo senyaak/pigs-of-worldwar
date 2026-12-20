@@ -507,8 +507,6 @@ export type BattleEvent =
   /** …and over the fall damage's gate it SLAMMED: the damage arm plays P_LAND1
    * before it charges the body (lib/game/falling.ts; 0x4aa08f). */
   | { kind: 'slammed'; pig: PigId; at: Point }
-  /** Every canopy still up goes now: the jump key. */
-  | { kind: 'canopiesCut' }
 
   // ——— the frame ———
   /** Wear this clip; `once` plays it through and holds the last frame. */

@@ -386,7 +386,7 @@ test('opening the inventory STOPS the pig, with the key still down', async ({ ap
   const walking = await debugState(page)
   expect(Math.hypot(walking.x - start.x, walking.z - start.z), 'it is walking').toBeGreaterThan(50)
 
-  // R, and the key is never let go of.
+  // The menu's key, and the walk's is never let go of.
   await tap(page, 'skills')
   await page.waitForTimeout(300)
   const opened = await debugState(page)
@@ -395,12 +395,13 @@ test('opening the inventory STOPS the pig, with the key still down', async ({ ap
   expect(Math.hypot(later.x - opened.x, later.z - opened.z), 'and it stopped').toBeLessThan(1)
 
   // …and pressing it again does not walk either, because the menu is what the
-  // key means now. Out of the menu and it drives once more.
+  // key means now. Out of the menu and it drives once more:
+  // ACTION shuts it (exe: 0x4934B7..0x4934F3), the menu's own key does not.
   await press(page, 'walkForward')
   await page.waitForTimeout(300)
   const inMenu = await debugState(page)
   expect(Math.hypot(inMenu.x - later.x, inMenu.z - later.z), 'the menu has the key').toBeLessThan(1)
-  await tap(page, 'skills')
+  await tap(page, 'action')
   await press(page, 'walkForward')
   await page.waitForTimeout(300)
   const freed = await debugState(page)

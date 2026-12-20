@@ -136,9 +136,8 @@ export function createArrival(groundY: number): DropState {
  * drops the squad together rather than one pig at a time. It does NOT clear
  * the parachuting flag, so the touchdown is still the parachute's.
  *
- * Which button the exe reads is bit 0x20 of a pad word (`[+0x440]` down,
- * `[+0x448]` down last frame — a fresh press), and which physical button
- * that bit is has not been decoded. Play says the jump key.
+ * The press is bit 0x20 of the input word, FIRE // SELECT, fresh: in
+ * `[+0x440]` and not in last pass's `[+0x448]` (`parachute/cut-inputs.md`).
  */
 export function cutChute(drop: DropState): void {
   drop.chute = false
