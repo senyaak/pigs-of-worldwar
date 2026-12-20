@@ -3,6 +3,8 @@
 // and the scratch vectors the camera's sums run through.
 
 import type { Engine } from '../../../../lib/game/engine'
+import { newPlatesUp } from '../../../../lib/game/platesUp'
+import type { BattleView, PlatesUp } from '../../../../lib/game/platesUp'
 import type { BattleSnapshot } from '../../../../lib/game/snapshot'
 import { stanceNow } from './drawn'
 import type { Stance } from './drawn'
@@ -23,9 +25,15 @@ export interface SceneState {
   eyeFrame: number
   /** Whether there is a previous height for the lag below to come from. */
   settled: boolean
-  /** Which view the ACTING pig was last watched from — the debug surface's, so
-   * a spec can tell the rig's views apart (three/debug.ts, `view`). */
-  lastView: string
+  /** …and the plates' pair, for the same reason (`plates.ts`). */
+  plateEye: THREE.Vector3
+  plateLook: THREE.Vector3
+  /** Which view the battle was last watched from: what the name plates go by
+   * (lib/game/platesUp.ts), and how a spec tells the rig's views apart
+   * (three/debug.ts, `view`). */
+  lastView: BattleView
+  /** Whether the name plates are up, and how far faded in. */
+  plates: PlatesUp
   /**
    * The last reading of the battle, and the ONLY thing below draws from it
    * (lib/game/snapshot.ts).
@@ -60,11 +68,14 @@ export const createSceneState = (engine: Engine): SceneState => {
     eyeInGame: new THREE.Vector3(),
     mapEye: new THREE.Vector3(),
     mapLook: new THREE.Vector3(),
+    plateEye: new THREE.Vector3(),
+    plateLook: new THREE.Vector3(),
     time: 0,
     heldEye: { x: 0, y: 0, z: 0 },
     eyeFrame: -1,
     settled: false,
     lastView: 'chase',
+    plates: newPlatesUp(),
     now: engine.snapshot(),
     before: stance,
     after: stance,

@@ -116,8 +116,8 @@ export interface HudState {
   /** Whether the acting pig is IN the water — its feet against the waterline,
    * so a pig on a bridge over water is not (lib/game/locomotion.ts). */
   swimming: boolean
-  /** Seconds the acting pig has stood still: what the name plates wait for. */
-  still: number
+  /** How far the name plates are faded in, 0 to 255 (lib/game/platesUp.ts). */
+  plates: number
   /** Whether the turn has not begun yet (lib/game/game.ts). */
   starting: boolean
   /** Whether a side is missing its turn, the card ">S MISSES A TURN!" up

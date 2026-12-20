@@ -15,7 +15,8 @@ import type { HudState } from '../controller'
 import { openBattle } from '../load'
 import { DUMMIES_AT, PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { SKILL } from '../../src/lib/game/skills'
-import { PLATE_DELAY } from '../../src/renderer/src/ui/hud/layout'
+import { placePlates, POINTER_HEIGHT, POINTER_WIDTH } from '../../src/lib/game/plateSpread'
+import { FULLY_IN } from '../../src/lib/game/platesUp'
 
 type Page = import('@playwright/test').Page
 
@@ -176,13 +177,37 @@ const dummyName = (page: Page): Promise<string> =>
     return window.pow!.debug!.squads()[1].pigs[id - 1].name
   }, DUMMY)
 
-/** The dummy's plate as the squad hands it to the dashboard, or null with none:
- * with no lift its place is the crown, as fractions of the screen. */
-const plateOf = (page: Page, name: string): Promise<{ x: number; y: number; health: number } | null> =>
+/** The dummy's plate as the scene hands it to the dashboard, or null with none:
+ * its crown, as fractions of the screen, half a pig (320, lib/game/obstacles.ts)
+ * over the body's centre through a lens as long as the screen is tall. */
+const plateOf = (page: Page, name: string): Promise<{ x: number; y: number; health: number | null } | null> =>
   page.evaluate((wanted) => {
     const plate = window.pow!.debug!.plates(1, 1).find((one) => one.name === wanted)
-    return plate ? { x: plate.x, y: plate.y, health: plate.health } : null
+    return plate ? { x: plate.x, y: plate.y - 160 / plate.depth, health: plate.health } : null
   }, name)
+
+/**
+ * The head of the arrow from the dummy's plate, the lowest third of the arrow's
+ * box. The four stand in a line down the strip, so their plates are spread
+ * (lib/game/plateSpread.ts), and this is the one part of the nearest's that no
+ * other's comes over.
+ */
+const arrowHead = async (page: Page, name: string): Promise<Patch> => {
+  const { plates, width } = await page.evaluate(() => {
+    const hud = document.getElementById('battle-hud') as HTMLCanvasElement
+    const wide = (hud.width / hud.height) * 480
+    return { plates: window.pow!.debug!.plates(wide, 480), width: wide }
+  })
+  const placed = placePlates(plates, { width, height: 480 }, true).find((one) => plates[one.pig].name === name)
+  if (!placed?.pointer) throw new Error(`${name}'s plate is not beside it`)
+  const third = POINTER_HEIGHT / 3
+  return {
+    x: placed.pointer.x / width,
+    y: (placed.pointer.y + 2 * third) / 480,
+    w: POINTER_WIDTH / width,
+    h: third / 480
+  }
+}
 
 /** The scene's own pixels in a patch, off its WebGL canvas
  * (preserveDrawingBuffer, three/scene.ts). */
@@ -264,13 +289,13 @@ test('a killed dummy leaves the screen, is back on it at the next turn with its 
 
   // Standing: where it is on the screen, its plate painted over it. The patch is
   // the body, under the crown: as wide as tall, in a screen's own proportion.
-  await expect.poll(async () => (await hud(page)).still, { message: 'the pig has stood still' }).toBeGreaterThan(PLATE_DELAY)
+  await expect.poll(async () => (await hud(page)).plates, { message: 'the camera has come to rest' }).toBe(FULLY_IN)
   const crown = await plateOf(page, name)
   expect(crown, 'it carries a plate').not.toBeNull()
   expect(crown!.health).toBe(GRUNT_HEALTH)
   const body: Patch = { x: crown!.x - 0.04, y: crown!.y, w: 0.08, h: 0.12 }
-  const plateBand: Patch = { x: crown!.x - 0.08, y: crown!.y - 0.1, w: 0.16, h: 0.1 }
-  await expect.poll(() => dashboardPainted(page, plateBand), { message: 'its plate is painted' }).toBeGreaterThan(A_PLATE)
+  const arrow = await arrowHead(page, name)
+  await expect.poll(() => dashboardPainted(page, arrow), { message: 'its plate is painted' }).toBeGreaterThan(A_PLATE)
   const standing = await grabScene(page, body)
 
   // Down: nobody's blow, so the turn is not spent and the camera comes home to
@@ -283,7 +308,7 @@ test('a killed dummy leaves the screen, is back on it at the next turn with its 
     .poll(() => page.evaluate(() => window.pow!.debug!.aftermath()), { timeout: 15_000, message: 'the beat after it ends' })
     .toBe(false)
   await expect.poll(() => offView(page, view), { timeout: 15_000, message: 'the view is back' }).toBeLessThan(SAME_VIEW)
-  await expect.poll(() => dashboardPainted(page, plateBand), { message: 'no plate over the spot' }).toBeLessThan(A_PLATE)
+  await expect.poll(() => dashboardPainted(page, arrow), { message: 'no plate for the spot' }).toBeLessThan(A_PLATE)
   const empty = await grabScene(page, body)
   const gone = differing(standing, empty)
   expect(gone, 'the body is off the canvas').toBeGreaterThan(A_BODY)
@@ -306,8 +331,8 @@ test('a killed dummy leaves the screen, is back on it at the next turn with its 
       message: 'the canvas shows it standing where it stood'
     })
     .toBeLessThan(gone / 3)
-  await expect.poll(async () => (await hud(page)).still, { message: 'the pig has stood still' }).toBeGreaterThan(PLATE_DELAY)
-  await expect.poll(() => dashboardPainted(page, plateBand), { message: 'its plate is painted again' }).toBeGreaterThan(A_PLATE)
+  await expect.poll(async () => (await hud(page)).plates, { message: 'the camera has come to rest' }).toBe(FULLY_IN)
+  await expect.poll(() => dashboardPainted(page, arrow), { message: 'its plate is painted again' }).toBeGreaterThan(A_PLATE)
 
   // It can be hit again: the bayonet, the way a player swings it.
   expect(await chooseSkill(page, SKILL.BAYONET)).toBe(true)

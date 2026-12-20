@@ -40,8 +40,8 @@
   it and lays its spot at its seat; the remake does not draw a sheltered pig at
   all, so it lays none. Whether any of it shows past the walls is
   senyaak/pigs-disasm#256.
-- `[gap]` **What a swimming pig is drawn with instead** (0x459B20, called in the
-  shadow's place) is senyaak/pigs-disasm#256.
+- **A swimming pig has its name plate instead** (0x459B20, called in the
+  shadow's place): [hud.md](hud.md). `[exe]`
 - `[gap]` **A pickup's resting height** is not read: its spot is sized from the
   centre of its mesh as the remake stands it, which on the ground keeps the
   sizes above. senyaak/pigs-disasm#256.
