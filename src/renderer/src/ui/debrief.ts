@@ -27,7 +27,6 @@ import { byId } from './dom'
 import { loadFont } from './font'
 import type { Font } from './font'
 import { controller } from '../input/controller'
-import { MENU_BINDINGS } from '../input/actions'
 import { trackRows } from './mouseRows'
 import { loadDebriefSprites } from './sprites'
 import type { SpriteSet } from './sprites'
@@ -211,19 +210,21 @@ export function initDebrief(handlers: {
    * it too but makes 0x484EB5 return `won ? 0 : 2` — and a debrief that
    * returns 0 rolls the whole mission back (0x482B95), which is what turns
    * ESCAPE into a REPLAY on a win and SPACE into one on a loss. The four
-   * outcomes are exactly the four words painted into the two backdrops.
+   * outcomes are exactly the four words painted into the two backdrops. No
+   * other key does anything here, RETURN and BACKSPACE included
+   * (`debrief/close-keys.md`).
    */
   controller.onAction((action) => {
     if (!visible) return
     if (action === 'menuSelect') {
       if (won) handlers.onContinue()
       else handlers.onRetry()
-    } else if (action === 'menuBack') {
+    } else if (action === 'menuEscape') {
       if (won) handlers.onRetry()
       else handlers.onEditSquad()
     }
   })
-  controller.bindKeyboard(() => visible, MENU_BINDINGS)
+  controller.bindKeyboard(() => visible, { Space: 'menuSelect', Escape: 'menuEscape' })
   // **THE MOUSE DRIVES THIS PAGE TOO** (play: "реплей мишн без эвента
   // мышки"). The two "buttons" are words PAINTED INTO the backdrop's key bar
   // — y 438..466 of the 640×480 art, the left word the SPACE action, the

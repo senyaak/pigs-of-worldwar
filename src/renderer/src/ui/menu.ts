@@ -32,13 +32,17 @@ export function initMenu(handlers: {
   /** REALLY QUIT APP? — record 43, which QUIT APPLICATION opens (its action 1
    * to screen 43) and so does ESC here (0x47ECFC, `frontend/confirm-box.md`). */
   onQuit: () => void
+  /** BACKSPACE: where the back routine goes, or null with no record behind the
+   * menu (lib/game/backLinks.ts). */
+  back: () => (() => void) | null
   onAssets: () => void
 }): Menu {
   return initBarScreen({
     canvas: byId<HTMLCanvasElement>('menu-screen'),
     title: () => feText(TITLE_TEXT),
     onAssets: handlers.onAssets,
-    onBack: handlers.onQuit,
+    back: handlers.back,
+    onEscape: handlers.onQuit,
     // This screen's rows are staggered, and only this one: the two numbers
     // are read off its own draw arm (exe 0x41bf6c) and no other arm has been.
     stagger: true,

@@ -1504,7 +1504,7 @@ function sidestep(
  *   (`0x40c090` off the pig's own x/z, then an inline `fpatan`) and spends it on
  *   an IMPULSE — `0x4A9100(0x20, 0, bearing, 0)` — and a sane pig keeps its
  *   facing (`movement/flight-spin.md`: the turn at 0x46FCAB is a mad pig's
- *   alone). Turning him round meant that with W held he walked straight back
+ *   alone). Turning him round meant that with FORWARD held he walked back
  *   into the wall, was thrown again 25 frames later, and ping-ponged. The
  *   spin play saw a thrown pig take is a blast's (lib/game/spin.ts), and an
  *   eject off a landing carries what the contact left of it.

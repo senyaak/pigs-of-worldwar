@@ -7,8 +7,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
-import { tap } from '../controller'
-import { choose } from '../menu'
+import { choose, goBack } from '../menu'
 
 interface Counts {
   clouds: number
@@ -54,7 +53,7 @@ test('the main menu throws sparks as it slams in', async ({ app }) => {
     }
     requestAnimationFrame(look)
   })
-  await tap(page, 'menuBack')
+  await goBack(page, 'onePlayer')
   await expect(page.locator('#menu')).toBeVisible()
   await menuStanding(page)
   const most = await page.evaluate(() => {

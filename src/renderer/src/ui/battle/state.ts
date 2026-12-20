@@ -52,8 +52,8 @@ export interface UiState {
    * battle that has just started is still under its canopies, where the pig
    * cannot be stood anywhere. So the step is WANTED first and paid in the paint
    * loop, which is the one place that knows the drop has finished, and the want
-   * is what a second press counts from: F12 twice while the canopies are still
-   * up is two steps and not one.
+   * is what a second call counts from: a step on, asked for twice while the
+   * canopies are still up, is two steps and not one.
    */
   trainingStep: number
   stepWanted: number | null

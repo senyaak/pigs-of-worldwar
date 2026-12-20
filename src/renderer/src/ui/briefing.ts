@@ -20,7 +20,7 @@ import { SCREEN, loadFrontend } from './barScreen'
 import type { Font } from './font'
 import { controller } from '../input/controller'
 import { trackRows } from './mouseRows'
-import { MENU_BINDINGS } from '../input/actions'
+import { anyKey } from '../input/bindings'
 import { loadLanguageSprites } from './sprites'
 import type { Sprite } from './sprites'
 import { nationArt } from '../../../lib/game/pigmap'
@@ -108,7 +108,7 @@ export function initBriefing(handlers: {
     keyed = true
     if (ready()) go()
   })
-  controller.bindKeyboard(() => visible, MENU_BINDINGS)
+  controller.bindKeyboard(() => visible, anyKey)
   // A click is the any-key too, early press remembered the same way (play's
   // rule: the mouse drives every screen — ui/mouseRows.ts).
   trackRows(

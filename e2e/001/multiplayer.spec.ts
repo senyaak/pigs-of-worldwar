@@ -21,7 +21,7 @@ import { FAMILY_HEALTH } from '../../src/lib/game/health'
 import { FAMILY_KIT } from '../../src/lib/game/kits'
 import { expect, leaveBattle, test } from '../app'
 import { beginTurn, debugState, hud, landed, press, release, tap } from '../controller'
-import { FIRST_ARMY, choose, doubleClick, labels, lightBar, selection, startSkirmish } from '../menu'
+import { FIRST_ARMY, choose, doubleClick, goBack, labels, lightBar, selection, startSkirmish } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -123,9 +123,9 @@ test('MULTI-PLAYER wears SELECT TEAM s layout, with six rows of its own', async 
   const team = furniture(await pixels(page, 'team-screen', SCREEN))
   const teamRows: number[][] = []
   for (let row = 0; row < 8; row++) teamRows.push(await pixels(page, 'team-screen', await rowBox(page, row)))
-  await tap(page, 'menuBack')
+  await goBack(page, 'teamScreen')
   await expect(page.locator('#oneplayer')).toBeVisible()
-  await tap(page, 'menuBack')
+  await goBack(page, 'onePlayer')
   await expect(page.locator('#menu')).toBeVisible()
 
   await open(page)
@@ -181,7 +181,7 @@ test('NETWORK lit darkens the TEAM rows; a TEAM row and NETWORK stay; BACK retur
   await tap(page, 'menuSelect')
   await expect(page.locator('#multiplayer')).toBeVisible()
 
-  await tap(page, 'menuBack')
+  await goBack(page, 'multiPlayer')
   await expect(page.locator('#menu')).toBeVisible()
   expect(app.errors()).toEqual([])
 })

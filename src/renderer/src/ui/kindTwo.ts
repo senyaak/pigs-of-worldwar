@@ -266,7 +266,10 @@ export interface KindTwoRecord {
   onStep(row: number): void
   /** SELECT on `row`: where to go once the screen has left, or null to stay. */
   choose(row: number): (() => void) | null
+  /** BACKSPACE, the back routine. */
   onBack(): void
+  /** ESC. */
+  onEscape(): void
 }
 
 export interface KindTwoScreen {
@@ -351,11 +354,11 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     driveOn.leave()
   }
 
-  /** ESC goes to the parent through the same leave: every frontend
-   * navigation runs it (0x42DE40, `frontend/escape-and-pause.md`). */
-  const back = (): void => {
+  /** BACKSPACE and ESC go through the same leave: every frontend navigation
+   * runs it (0x42DE40, `frontend/escape-and-pause.md`). */
+  const leaveBy = (go: () => void): void => {
     if (leaving !== null) return
-    leaving = record.onBack
+    leaving = go
     driveOn.leave()
   }
 
@@ -365,7 +368,10 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
     else if (action === 'menuSelect') choose()
-    else if (action === 'menuBack') back()
+    else if (action === 'menuBack') {
+      // Refused until the screen stands (`[0x512E48]`).
+      if (driveOn.phase() === 'here') leaveBy(record.onBack)
+    } else if (action === 'menuEscape') leaveBy(record.onEscape)
   })
   controller.bindKeyboard(() => visible, MENU_BINDINGS)
 
