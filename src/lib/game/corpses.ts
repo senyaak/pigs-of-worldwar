@@ -36,6 +36,7 @@ import type { Emit } from './events'
 import type { Pig } from './game'
 import type { Slot } from './inventory'
 import { insideDropBox, spillOf } from './deathSpill'
+import { QUIET_STEPS } from './restRule'
 import { SWAMP_TILE, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { builtHalfHeight } from './breakableBox'
@@ -258,6 +259,14 @@ const FALL_TERMINAL_PER_FRAME = TERMINAL_FALL * FRAME_SECONDS
 const FALL_FRAMES = Math.round(FALL_TAU / FRAME_SECONDS)
 const DRAG_FRAMES = Math.round(DRAG_TAU / FRAME_SECONDS)
 
+/** How long a woken corpse lies still before the rest rule takes it off the
+ * awake list: its count passes twelve on the thirteenth quiet step
+ * (0x4154C4..0x4154DA, lib/game/restRule.ts). The remake's corpse does not
+ * bounce under the physics as the exe's does (`damage/dying-body.md` § The one
+ * awake corpse found): the steps are counted from the moment its flight lets it
+ * go. */
+const ASLEEP_AFTER = (QUIET_STEPS + 1) * FRAME_SECONDS
+
 /** Step a falling corpse by `delta` seconds, whole exe frames at a time, in
  * the integrator's order (`damage/dying-body.md`, 0x410DE0). Game y is down. */
 const sink = (pig: Pig, fall: CorpseFall, delta: number): void => {
@@ -287,6 +296,9 @@ interface Corpse {
   marked: boolean
   /** Whether a blast has woken the body since it died (`wake`). */
   woken: boolean
+  /** How long a woken body has lain still since its flight let it go, in
+   * seconds: the rest rule's count of quiet steps (`awake`). */
+  quiet: number
   /** Its fall through the bed while the clip plays, or null when it lies
    * still (`CorpseFall`). Decided with `wet`. */
   fall: CorpseFall | null
@@ -350,6 +362,20 @@ export interface Corpses {
    * the one a lost turn left, is in it.
    */
   playingOut(pig: Pig): boolean
+  /**
+   * **How many corpses' bodies are on the physics' awake list** while no flight
+   * carries them (lib/game/battle/awake.ts): the one a blast's sweep woke where
+   * a lost turn left it (`wake`; 0x40A309 → the wake's link 0x4A97CE,
+   * `damage/dying-body.md` § The one awake corpse found). While the blast's
+   * throw has it in the air it is the tumble's, counted with the pigs in the
+   * air. Come down on land, it is put back to sleep by the rest rule once more
+   * than twelve quiet steps have run (0x4154C4..0x4154DA, lib/game/restRule.ts).
+   * Come down on wet water, it marks itself without leaving the list
+   * (0x46F60D, 0x46F614) and falls through the bed for its whole clip
+   * (`CorpseFall`), until the dispatcher takes it off at the clip's end
+   * (0x4682CB → 0x4A9E50, the unlink 0x4A9EC1).
+   */
+  awake(): number
   /**
    * The body whose DYING is on right now — where it lies, or null while
    * nobody's clip plays. The exe's mode 15, the dying pig watched: the battle
@@ -540,6 +566,7 @@ export function createCorpses(
         lying: true,
         marked: false,
         woken: false,
+        quiet: 0,
         fall: null
       })
     },
@@ -549,6 +576,9 @@ export function createCorpses(
         const one = dying[i]
         const { pig } = one
         if (one.lying) {
+          // A woken body lying still counts toward the rest rule's sleep
+          // (`awake`); one a flight still carries is not quiet.
+          if (one.woken && !world.tumbling(pig)) one.quiet += delta
           const { x, y, z } = pig.position
           // IN THE WATER the corpse marks itself: the state-6 arm, finding the
           // feet down (`feetDownAt`, 0x479B30's flag) on a wet tile, sets
@@ -619,6 +649,7 @@ export function createCorpses(
       const one = dying.find((corpse) => corpse.pig === pig)
       if (one === undefined || !one.lying) return false
       one.woken = true
+      one.quiet = 0
       return true
     },
 
@@ -631,6 +662,13 @@ export function createCorpses(
     live: () => dying.length,
     playing: () => dying.reduce((count, one) => count + (one.lying ? 0 : 1), 0),
     playingOut: (pig) => dying.some((one) => one.pig === pig && !one.lying),
+    awake: () =>
+      dying.filter(
+        (one) =>
+          one.woken &&
+          !world.tumbling(one.pig) &&
+          (one.lying ? one.quiet < ASLEEP_AFTER - 1e-9 : one.fall !== null)
+      ).length,
     watching: () => {
       const one = dying.find((corpse) => !corpse.lying)
       return one
