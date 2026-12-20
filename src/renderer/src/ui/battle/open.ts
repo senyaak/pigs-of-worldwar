@@ -7,6 +7,8 @@ import { buildQuery } from '../../../../lib/game/engine'
 import { createBus } from '../../../../lib/game/events'
 import type { PigId } from '../../../../lib/game/events'
 import { EXPLTIMS_ARCHIVE, PTP1 } from '../../../../lib/game/explTims'
+import { finalNames } from '../../../../lib/game/finalArmy'
+import type { Random } from '../../../../lib/game/random'
 import type { VoiceRotations } from '../../../../lib/game/voiceRotations'
 import { mapRaster } from '../../../../lib/game/mapRaster'
 import { MINE_GROUND_ART } from '../../../../lib/game/mines'
@@ -79,7 +81,8 @@ export const start = async (
   drop: boolean,
   wearing: readonly number[] = [],
   own?: OwnSquad,
-  players: number = PLAYERS
+  players: number = PLAYERS,
+  roll: Random = Math.random
 ): Promise<Opened> => {
   const { canvasHost, hud, speech, input, state } = core
   state.opens += 1
@@ -137,14 +140,16 @@ export const start = async (
   // does not place the same things in every game, and the count is the
   // battle's own — two off MULTI-PLAYER (lib/game/muster.ts, `fieldMap`). The
   // roll is Team Lard's name rows, the campaign's last enemy and no one else's,
-  // so it needs no seed two machines share.
+  // so two machines need not share it. The last mission's army is off its own
+  // names (lib/game/finalArmy.ts).
   const { objects, squads } = fieldMap(
     objectsResult.ok ? objectsResult.objects : [],
     teams,
     wearing,
     own,
     players,
-    Math.random
+    roll,
+    finalNames(name, textResult.strings)
   )
 
   // The map as the rules see it, built ONCE and handed to the scene, which
@@ -165,12 +170,17 @@ export const start = async (
   )
 
   // Which models to load is only known once the squads are: a map fields
-  // the classes its own markers name — and now one set PER NATION fielded,
-  // since two sides in different uniforms share the same geometry and must
-  // not share the same `SoldierArt` (three/squad.ts).
-  const bases = artFor(squads.flatMap((squad) => squad.spawns.map((at) => at.pigClass ?? 0)))
-  const dressed = [...new Set(squads.map((squad) => squad.nation))]
-  const wanted = dressed.flatMap((nation) => bases.map((base) => ({ base, nation })))
+  // the classes its own markers name — and one set PER NATION wearing it,
+  // since two uniforms share the same geometry and must not share the same
+  // `SoldierArt` (three/squad.ts). Asked pig by pig, because FINAL's six enemies
+  // wear six.
+  const pigs = squads.flatMap((squad) =>
+    squad.spawns.map((at, slot) => ({ pigClass: at.pigClass ?? 0, nation: squad.pigNations[slot] }))
+  )
+  const wornBy = (list: typeof pigs): number[] => [...new Set(list.map((pig) => pig.nation))]
+  const wanted = wornBy(pigs).flatMap((nation) =>
+    artFor(pigs.filter((pig) => pig.nation === nation).map((pig) => pig.pigClass)).map((base) => ({ base, nation }))
+  )
   const loaded = await Promise.all(
     wanted.map(({ base, nation }) =>
       // Skin 0 is British and its archive is the one paired with the model,
@@ -185,17 +195,15 @@ export const start = async (
     return { base, nation, model: result.model, textures: result.textures }
   })
 
-  // The nation HATS, one per side that fields a class which wears one. Their
+  // The nation HATS, one per nation worn by a class which wears one. Their
   // textures are shared (`FHATS.MTD`), so the archive is asked plainly; a hat
-  // that will not load leaves that side bare-headed rather than refusing the
+  // that will not load leaves its pigs bare-headed rather than refusing the
   // battle, since the same load fails for every map.
   const hats = new Map<number, { model: Model; textures: Texture[] }>()
-  if (squads.some((squad) => squad.spawns.some((at) => HAT_CLASSES.has(at.pigClass ?? 0)))) {
-    for (const nation of dressed) {
-      const wear = await window.api.loadModel(HAT_ARCHIVE, SKIN_HATS[skinOf(nation)] ?? '')
-      if (wear.ok) hats.set(nation, { model: wear.model, textures: wear.textures })
-      else reportFailure(`opening ${name} without the hat ${SKIN_HATS[skinOf(nation)]}`, wear.error)
-    }
+  for (const nation of wornBy(pigs.filter((pig) => HAT_CLASSES.has(pig.pigClass)))) {
+    const wear = await window.api.loadModel(HAT_ARCHIVE, SKIN_HATS[skinOf(nation)] ?? '')
+    if (wear.ok) hats.set(nation, { model: wear.model, textures: wear.textures })
+    else reportFailure(`opening ${name} without the hat ${SKIN_HATS[skinOf(nation)]}`, wear.error)
   }
 
   // The canopy the level opens under. A squad that drops in without it
@@ -286,10 +294,8 @@ export const start = async (
   // being separable — which is what `npm run boundaries` checks.
   state.sound?.dispose()
   const bus = createBus()
-  // The sides' NATIONS ride along for the music and the voices — a turn's
-  // theme and a pig's tongue are its own side's (audio/music.ts,
-  // audio/pigVoice.ts) — and the training ground says so, because its end
-  // of mission is the sergeant's rather than the closing track.
+  // The training ground says so, because its end of mission is the sergeant's
+  // rather than the closing track.
   //
   // …and where each of the campaign's own pigs stands in its voice lines,
   // off the save, so it picks up where the last mission left it — the exe's
@@ -308,7 +314,6 @@ export const start = async (
   // time (0x4307B0 at 0x47E2B2).
   applyArmySound()
   state.sound = createBattleSound(bus, {
-    nations: squads.map((squad) => squad.nation),
     training: isTrainingGround(name),
     rotations,
     // A pig says nothing over the instructor (audio/pigLines.ts).
@@ -334,7 +339,6 @@ export const start = async (
       shadow,
       ptp1,
       soldiers,
-      nations: squads.map((squad) => squad.nation),
       hats,
       skeleton: (loaded[0] as Extract<LoadModelResult, { ok: true }>).skeleton,
       clips: clipsResult.ok ? clipsResult.clips : [],

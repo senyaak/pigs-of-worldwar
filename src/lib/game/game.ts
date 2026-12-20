@@ -92,6 +92,12 @@ export interface Pig {
    */
   origin: number
   /**
+   * The nation whose uniform it WEARS, 0..6: the exe's `[pig+0x1E4]`, which
+   * holds it as a skin. The side's own for everyone but the ACEs of the last
+   * mission, five nations on one side (lib/game/finalArmy.ts).
+   */
+  nation: number
+  /**
    * Points, and its RECORD says how many it started with — a grunt fifty, a
    * heavy a hundred and twenty (lib/game/health.ts). A blow can leave a LIVING
    * pig at nought or under, so it says nothing of whether the pig is dead
@@ -173,8 +179,8 @@ export interface Pig {
 export interface Player {
   name: string
   /**
-   * Which nation this side wears, 0..6 — what dresses its pigs and colours
-   * its markers (lib/game/nations.ts).
+   * Which nation this side is, 0..6 (lib/game/nations.ts). Its pigs wear it
+   * but for FINAL's ACEs: what a pig wears is its own `nation`.
    *
    * It is NOT the side's slot on the map: the player's is chosen at SELECT
    * TEAM and the enemy's comes off the campaign's own schedule, so two sides
@@ -227,6 +233,8 @@ export interface GameConfig {
     pigVoices?: number[]
     /** Each pig's `origin`; absent, the side's own nation. */
     pigOrigins?: number[]
+    /** Each pig's `nation`; absent, the side's own. */
+    pigNations?: number[]
   }[]
   /** One spawn per pig, in player order then squad order. */
   spawns: PigSpawn[]
@@ -383,6 +391,7 @@ export class Game {
             index,
             voice: player.pigVoices?.[index] ?? (index % VOICE_COUNT) + 1,
             origin: player.pigOrigins?.[index] ?? player.nation ?? side,
+            nation: player.pigNations?.[index] ?? player.nation ?? side,
             health: maxHealthFor(record),
             exertion: 0,
             medals: 0,

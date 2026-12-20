@@ -13,6 +13,7 @@ export const fieldPig = (over: Partial<FieldPig> & { id: number; side: number },
   return {
     x: 0,
     z: 0,
+    nation: over.side,
     rank,
     health: max,
     maxHealth: max,

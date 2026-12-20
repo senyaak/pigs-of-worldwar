@@ -172,6 +172,7 @@ const world = (over: {
     y: one.y,
     z: one.z,
     side,
+    nation: side,
     rank: 0,
     health: one.health,
     maxHealth: one.health,

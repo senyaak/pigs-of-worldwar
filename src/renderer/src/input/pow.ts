@@ -486,6 +486,8 @@ export interface DebugHooks {
       name: string
       voice: Pig['voice']
       origin: Pig['origin']
+      /** The nation whose skins are on its mesh (three/squad.ts). */
+      wears: Pig['nation'] | null
       pigClass: number
       art: string
       hat: boolean

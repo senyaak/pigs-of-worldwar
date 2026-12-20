@@ -21,6 +21,7 @@ const pig = (id: number, side: number, z: number): FieldPig => ({
   y: 0,
   z,
   side,
+  nation: side,
   rank: 0,
   health: 50,
   maxHealth: 50,
