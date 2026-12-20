@@ -7,7 +7,7 @@
 import { test, expect } from '@playwright/test'
 
 import { newSquad } from '../src/lib/game/roster'
-import { newGame } from '../src/lib/game/save'
+import { finishMission, newGame } from '../src/lib/game/save'
 import { HERO_COST, promotionsFrom } from '../src/lib/game/ranks'
 import { PIG_NAME_LENGTH, promote, renamePig, swapPigs } from '../src/lib/game/promotion'
 
@@ -28,6 +28,30 @@ test('a promotion spends the cost and writes the class', { tag: '@nodata' }, () 
   expect(after?.squad[0].rank).toBe(0)
   expect(save.squad[2].rank).toBe(0)
   expect(save.tokens).toBe(3)
+})
+
+test('#91 a career chosen is remembered for good, whatever becomes of its pig', { tag: '@nodata' }, () => {
+  // exe: frontend/help-box.md § The hint - `[team+4]` bit 0 is set by CAREER
+  // PATH's choice (0x42C63F..0x42C644) and cleared by a new team alone.
+  const save = saveOf(3)
+  expect(save.careerChosen).toBe(false)
+  const chosen = promote(save, 2, 8)
+  if (!chosen) throw new Error('a scout costs one of three points')
+  expect(chosen.careerChosen).toBe(true)
+  // The save handed in is not written on, and no other squad edit is a choice.
+  expect(save.careerChosen).toBe(false)
+  expect(renamePig(save, 0, 'BOB')?.careerChosen).toBe(false)
+  expect(swapPigs(save, 0, 1)?.careerChosen).toBe(false)
+  // A later step down the same career keeps it.
+  const [next] = promotionsFrom(8)
+  expect(promote(chosen, 2, next.to)?.careerChosen).toBe(true)
+  // The scout falls, the first of three, and a grunt is drafted into its
+  // place (0x4848B5, lib/game/roster.ts): still chosen.
+  const order = [1, 2, 0]
+  const squad = chosen.squad.map((pig, slot) => (slot < order.length ? { ...pig, fell: order[slot] } : pig))
+  const after = finishMission(chosen, squad, 1, 0, '2026-08-18T01:00:00Z')
+  expect(after.squad.every((pig) => pig.rank === 0)).toBe(true)
+  expect(after.careerChosen).toBe(true)
 })
 
 test('a promotion the team cannot afford is refused', { tag: '@nodata' }, () => {
