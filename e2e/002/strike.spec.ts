@@ -192,10 +192,11 @@ test('a bayonet swung at a dummy knocks it down', async ({ app }) => {
   // …and the map's SCRIPT ran: this dummy signals label 2, and a crate of
   // rifles waits on it. A crate is a pickup, so the placer drops it in from
   // 0xC00 up rather than switching it on (lib/game/script.ts) — and it comes
-  // down AFTER the blow, not with it: the crate is switched on only when the
-  // turn's end has counted its quiet frames, and none is quiet while the dummy
-  // is still coming apart (exe: turns/aftermath.md § The wait, 0x4952BC,
-  // 0x4952DD, and § The CAMERA goes to look, 0x4661A0).
+  // down AFTER the blow, not with it: what is placed is switched on once the
+  // wait has counted its quiet frames (exe: turns/aftermath.md § The wait,
+  // 0x4952BC, 0x4952DD, and § The CAMERA goes to look, 0x4661A0). Here that is
+  // when the last of the dummy's smoke is gone (lib/game/battle/aftermathBeat.ts),
+  // some ten frames after the swing.
   await expect
     .poll(async () => (await peakEffects(page)).falling, {
       timeout: 9000,
