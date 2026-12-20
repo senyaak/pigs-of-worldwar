@@ -58,9 +58,17 @@ export const FIELDED = 5
 export interface Pig {
   /** Encoded `ASCII − 0x1F` in the original; plain text here. */
   name: string
-  /** 0..8, unique inside the squad — the original's `pig+0x02`, which is what
-   *  picks the face and the voice out of the nation's nine. */
+  /** 0..8, unique inside the squad — the original's `pig+0x02`, its name row's
+   *  identity: the voice is one more (`speech/pigs.md`). */
   identity: number
+  /** The portrait, 0..8 — the slot's `+0x3C`, the row's `[row+4]`
+   *  (0x4825D4, 0x48263C). A nation's row `k` gives face `k`, its identity;
+   *  a Team Lard row a face of its own (`frontend/mardy-pigs.md` § The pigs). */
+  face: number
+  /** The NATION its name row comes from (lib/game/nations.ts), what its
+   *  language `+0x03` is the skin of (0x4825DE..0x48264C): the team's own
+   *  nation, but for a Team Lard pig its row's (lib/game/lardRoll.ts). */
+  origin: number
   /** The class, an index into `gtext` 63 (Grunt) onward. A draft is a Grunt. */
   rank: number
   /** Missions this pig has played (`pig+0x08`, `++` at 0x450993). */
@@ -133,11 +141,17 @@ export function fall(squad: Pig[], slot: number): void {
  * caller's business (and its random stream's, `lib/game/random.ts`); what this
  * module insists on is that the identities are the ones the names came from,
  * because that is what stays unique for the life of the campaign.
+ *
+ * A nation's row `k` is `{k, k, k, nation}` (0x4D3040): the face is the
+ * identity and the name comes from `nation`, which every pig takes as its
+ * origin. Team Lard's rows are not of this shape (lib/game/mardyPigs.ts).
  */
-export function newSquad(names: string[], identities: number[]): Pig[] {
+export function newSquad(names: string[], identities: number[], nation: Pig['origin']): Pig[] {
   return names.slice(0, SQUAD_SIZE).map((name, at) => ({
     name,
     identity: identities[at] ?? at,
+    face: identities[at] ?? at,
+    origin: nation,
     rank: 0,
     missions: 0,
     score: 0,
@@ -219,9 +233,14 @@ export interface Regrouped {
  *
  * `word` is what a draft is called before its number — `fetext` 0x113, DRAFT.
  * It is a parameter because this module is pure and the strings are the
- * frontend's.
+ * frontend's. `nation` is the team's: `Recruit` 0x482720 runs the name roller
+ * 0x482520 (0x482765), which draws one of the nation's rows, so the draft's
+ * face is its identity and its origin the nation. A Team Lard team's roller
+ * draws one of the twenty rows instead, each with a face and an origin of its
+ * own (`frontend/mardy-pigs.md` § The pigs); that roll, like the ordinary
+ * one, is not built here: the draft takes the lowest free identity.
  */
-export function regroup(squad: Pig[], drafts: number, word = 'DRAFT'): Regrouped {
+export function regroup(squad: Pig[], drafts: number, nation: Pig['origin'], word = 'DRAFT'): Regrouped {
   const holes = squad.length - standingCount(squad)
   const returned: number[] = []
 
@@ -246,9 +265,12 @@ export function regroup(squad: Pig[], drafts: number, word = 'DRAFT'): Regrouped
   let count = drafts
   for (let slot = 0; slot < SQUAD_SIZE; slot++) {
     if (slots[slot] !== null) continue
+    const identity = freeIdentity(slots)
     const draft: Pig = {
       name: `${word}${++count}`,
-      identity: freeIdentity(slots),
+      identity,
+      face: identity,
+      origin: nation,
       rank: 0,
       missions: 0,
       score: 0,

@@ -34,7 +34,7 @@ import { Rotation, freshRotations, type VoiceRotations } from '../src/lib/game/v
 import { LARD, drawEnemies, fillEnemies } from '../src/lib/game/enemies'
 
 const NAMES = ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY']
-const squadOf = (): ReturnType<typeof newSquad> => newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6])
+const squadOf = (): ReturnType<typeof newSquad> => newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6], 0)
 
 test('the campaign is 26 missions, CAMP first and FINAL last', { tag: '@nodata' }, () => {
   expect(CAMPAIGN_LENGTH).toBe(26)
@@ -73,7 +73,7 @@ test('a squad is eight, and it is eight again after a mission', { tag: '@nodata'
   fall(squad, 0)
   expect(standingCount(squad)).toBe(5)
 
-  const { squad: next, drafts, returned } = regroup(squad, 0)
+  const { squad: next, drafts, returned } = regroup(squad, 0, 0)
   expect(next).toHaveLength(SQUAD_SIZE)
   expect(standingCount(next)).toBe(SQUAD_SIZE)
   // Three went down and the last RETURNING of them get up — in slot order.
@@ -86,7 +86,7 @@ test('the fallen who stay down are replaced by the bottom of the bench, the DRAF
   fall(squad, 3)
   fall(squad, 5)
   fall(squad, 0)
-  const { squad: next } = regroup(squad, 0)
+  const { squad: next } = regroup(squad, 0, 0)
   // JONES and SMITH were the last two down and kept their names and their
   // place; GINGER — slot 3, the first to fall — is gone for good, and the
   // fill swaps the DRAFT it recruits into that slot with slot 8 − 1
@@ -106,7 +106,7 @@ test('the drafts keep counting for the life of the campaign', { tag: '@nodata' }
     fall(squad, 0)
     fall(squad, 1)
     fall(squad, 2)
-    ;({ squad, drafts } = regroup(squad, drafts))
+    ;({ squad, drafts } = regroup(squad, drafts, 0))
   }
   expect(drafts).toBe(3)
   // Each mission slot 0 is lost and the pig at the bottom steps into it
@@ -154,9 +154,54 @@ test('a save goes out and comes back, and rubbish comes back as nothing', { tag:
   expect(parse('')).toBeNull()
   expect(parse('null')).toBeNull()
   expect(parse('{"version":99}')).toBeNull()
-  expect(parse(serialise({ ...save, nation: 6 }, newArmySettings()))).toBeNull()
+  // A nation past Team Lard's 6 is no team's (`Team::SkinOf` clamps, 0x450919).
+  expect(parse(serialise({ ...save, nation: LARD + 1 }, newArmySettings()))).toBeNull()
   expect(parse(serialise({ ...save, position: CAMPAIGN_LENGTH + 1 }, newArmySettings()))).toBeNull()
   expect(parse(serialise({ ...save, squad: save.squad.slice(1) }, newArmySettings()))).toBeNull()
+})
+
+test('#699 a Team Lard campaign goes out and comes back, its pigs\' faces and origins with it', { tag: '@nodata' }, () => {
+  // exe: a team named MARDY PIGS is nation 6 (0x4826A6) and its pigs carry
+  // their rows' faces and nations (0x48263C, 0x48264C; frontend/mardy-pigs.md).
+  const squad = squadOf().map((pig, slot) => ({ ...pig, face: slot % 2, origin: slot % 6 }))
+  const save = newGame('TEAM LARD', LARD, squad, '2026-12-20T00:00:00.000Z')
+  expect(parse(serialise(save, newArmySettings()))).toEqual({ ...save, settings: newArmySettings() })
+})
+
+test('#699 a v6 save migrates: every pig\'s face is its identity, its origin the nation', { tag: '@nodata' }, () => {
+  // exe: a nation's row is `{k, k, k, nation}` (0x4D3040), the only rows a v6
+  // build could field (frontend/mardy-pigs.md § The pigs).
+  const save = {
+    ...newGame('OLD SIX', 3, newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6], 3), '2026-12-20T00:00:00.000Z'),
+    position: 2,
+    fought: [[], [{ name: 'DEN', identity: 2, face: 2, origin: 3, rank: 0 }]]
+  }
+  const v6 = JSON.parse(serialise(save, newArmySettings())) as {
+    version: number
+    squad: { face?: number; origin?: number }[]
+    fought: { face?: number; origin?: number }[][]
+  }
+  v6.version = 6
+  for (const pig of [...v6.squad, ...v6.fought.flat()]) {
+    delete pig.face
+    delete pig.origin
+  }
+  const read = reread(JSON.stringify(v6))
+  expect(read).toEqual({ ...save, settings: newArmySettings() })
+  expect(read.version).toBe(SAVE_VERSION)
+})
+
+test('#699 a draft takes its identity as its face and the team\'s nation as its origin', { tag: '@nodata' }, () => {
+  const squad = newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6], 2)
+  fall(squad, 0)
+  fall(squad, 1)
+  fall(squad, 2)
+  const { squad: next } = regroup(squad, 0, 2)
+  // exe: `Recruit` 0x482720 runs the name roller (0x482765), whose row of an
+  // ordinary nation is `{k, k, k, nation}` (0x4D3040).
+  const draft = next[SQUAD_SIZE - 1]
+  expect(draft.name).toBe('DRAFT1')
+  expect([draft.face, draft.origin]).toEqual([draft.identity, 2])
 })
 
 test('a save from before the tutorial question answers "not played"', { tag: '@nodata' }, () => {
@@ -339,9 +384,9 @@ test('finishMission records WHO fought, with the ranks they wore', { tag: '@noda
   // The record is the FIELDED three as the battle left them — the fallen one
   // included, because it fought — and it survives the pig's own promotion.
   expect(foughtAt(won, 1)).toEqual([
-    { name: 'JONES', identity: 8, rank: 0 },
-    { name: 'DEN', identity: 2, rank: 5 },
-    { name: 'BASIL', identity: 4, rank: 0 }
+    { name: 'JONES', identity: 8, face: 8, origin: 0, rank: 0 },
+    { name: 'DEN', identity: 2, face: 2, origin: 0, rank: 5 },
+    { name: 'BASIL', identity: 4, face: 4, origin: 0, rank: 0 }
   ])
   // A position never finished has no record to field.
   expect(foughtAt(won, 2)).toBeNull()
@@ -362,9 +407,9 @@ test('a save from before `fought` gets NOTHING invented', { tag: '@nodata' }, ()
   expect(foughtAt(read, 2)).toBeNull()
   // Rubbish in a row reads the same as absent, and costs no other row.
   const holed = JSON.parse(serialise({ ...save, position: 3 }, newArmySettings()))
-  holed.fought = [null, [{ name: 'JONES', identity: 8, rank: 2 }], ['nonsense']]
+  holed.fought = [null, [{ name: 'JONES', identity: 8, face: 8, origin: 0, rank: 2 }], ['nonsense']]
   const mixed = parse(JSON.stringify(holed))!
-  expect(foughtAt(mixed, 1)).toEqual([{ name: 'JONES', identity: 8, rank: 2 }])
+  expect(foughtAt(mixed, 1)).toEqual([{ name: 'JONES', identity: 8, face: 8, origin: 0, rank: 2 }])
   expect(foughtAt(mixed, 0)).toBeNull()
   expect(foughtAt(mixed, 2)).toBeNull()
 })
@@ -415,7 +460,8 @@ test('a rotation out of its range is no save at all', { tag: '@nodata' }, () => 
 })
 
 test('a v2 save migrates: same campaign, every pig starting its lines fresh', { tag: '@nodata' }, () => {
-  const save = newGame('OLD GUARD', 2, squadOf(), '2026-08-13T00:00:00.000Z')
+  // Its pigs' names are the army's own, so their origin is its nation 2.
+  const save = newGame('OLD GUARD', 2, newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6], 2), '2026-08-13T00:00:00.000Z')
   // The v2 shape: the version, no settings, no word of a career, and pigs with
   // no rotations at all.
   const old = JSON.parse(serialise(save, newArmySettings())) as {
@@ -458,9 +504,9 @@ test('#91 a v3 save migrates: a career was chosen where a pig wears one', { tag:
   expect(reread(asV3(sapper)).careerChosen).toBe(true)
 
   // The sapper has died since and a mission's record still names its class.
-  const lost = { ...grunts, position: 2, fought: [[], [{ name: 'DEN', identity: 2, rank: 5 }]] }
+  const lost = { ...grunts, position: 2, fought: [[], [{ name: 'DEN', identity: 2, face: 2, origin: 0, rank: 5 }]] }
   expect(reread(asV3(lost)).careerChosen).toBe(true)
-  const plain = { ...grunts, position: 2, fought: [[], [{ name: 'DEN', identity: 2, rank: 0 }]] }
+  const plain = { ...grunts, position: 2, fought: [[], [{ name: 'DEN', identity: 2, face: 2, origin: 0, rank: 0 }]] }
   expect(reread(asV3(plain)).careerChosen).toBe(false)
 })
 
@@ -489,7 +535,7 @@ test('a pig that gets up keeps its rotations; a DRAFT starts fresh', { tag: '@no
   fall(squad, 0)
   fall(squad, 1)
   fall(squad, 2)
-  const { squad: next } = regroup(squad, 0)
+  const { squad: next } = regroup(squad, 0, 0)
   // DEN came back with everything it had — the slot is the record, and the
   // swap that packs the survivors moves all 64 bytes of it (0x482852).
   expect(next.find((pig) => pig.name === 'DEN')).toMatchObject({

@@ -79,6 +79,7 @@ import { isTrainingGround } from '../../lib/game/tutorial'
 import { createBackLinks } from '../../lib/game/backLinks'
 import type { LevelPick } from '../../lib/game/levelSelect'
 import {
+  afterSkirmish,
   changeTeam,
   newSides,
   openSide,
@@ -93,6 +94,8 @@ import { nations } from '../../lib/game/teams'
 import type { Team } from '../../lib/game/teams'
 import type { FrontendRecord } from '../../lib/game/backLinks'
 import { NAUGHTY_PIGS_TEXT, cheatPick, isNaughtyPigs } from '../../lib/game/cheatLevelSelect'
+import { LARD_TEAM_TEXT, MARDY_PIGS_TEXT, lardNameText, mardyCampaign, mardySide } from '../../lib/game/mardyPigs'
+import type { LardWords } from '../../lib/game/mardyPigs'
 import {
   CAMPAIGN_SIDES,
   FrontendVisit,
@@ -383,13 +386,16 @@ const nextMission = (save: NonNullable<ReturnType<typeof campaign.current>>): st
 
 /** The squad screen, standing on whatever the campaign now says. */
 function toSquad(way = Way.Forward): void {
+  // The squad's entry runs the team-name compare (0x42CEAD → 0x42B1F0): a team
+  // named MARDY PIGS becomes Team Lard first (0x42B268..0x42B2C4,
+  // lib/game/mardyPigs.ts), and the screen stands on the team that leaves.
+  campaign.amend((before) => mardyCampaign(before, lardWords(), Math.random, new Date().toISOString()))
   const save = campaign.current()
   if (!save) {
     show('menu')
     return
   }
-  // The squad's entry runs the team-name compare (0x42CEAD → 0x42B1F0), which
-  // raises the PRYING PIGS flag on that name; a campaign is one side
+  // The same compare raises the PRYING PIGS flag on that name; a campaign is one side
   // (0x426FA4, 0x42CE2E), so its tail leaves the flag up (0x42B362).
   pryingPigs = pryingFlag(pryingPigs, {
     kind: PryingEvent.Compare,
@@ -652,7 +658,9 @@ function toBriefing(replayAt?: number, fought?: FoughtPig[]): void {
         pigs: (fought ?? save.squad.slice(0, fieldedAt(position))).map((pig) => ({
           name: pig.name,
           pigClass: pig.rank,
-          rotations: linesOf(save.squad, pig.name)
+          rotations: linesOf(save.squad, pig.name),
+          identity: pig.identity,
+          origin: pig.origin
         }))
       }
     : undefined
@@ -746,7 +754,7 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
     // is never stamped: the fallen slots name the record's pigs, not whoever
     // holds those slots today.
     const shown = (pig: FoughtPig): Pig => ({
-      name: pig.name, identity: pig.identity, rank: pig.rank,
+      name: pig.name, identity: pig.identity, face: pig.face, origin: pig.origin, rank: pig.rank,
       missions: 0, score: 0, fell: -1, rotations: freshRotations(), lossMark: false
     })
     const bench = save.squad.filter((pig) => !replaySquad.some((one) => one.name === pig.name))
@@ -898,6 +906,9 @@ const battleResults = initBattleResults({
       return
     }
     backToFrontend(() => {
+      // The frontend's mode 2 keeps each side's nation for its screen
+      // (0x427116..0x42714D).
+      setUp = afterSkirmish(setUp)
       levelSelect.reopen()
       openRecord('levelselect')
     })
@@ -1118,7 +1129,10 @@ const nameScreen = initNameScreen({
   onName: (name) => {
     if (sideNaming !== null) {
       const { what, slot } = sideNaming
-      setUp = what === SideNaming.Team ? renameSide(setUp, sideAt, name) : renameSetUpPig(setUp, sideAt, slot, name)
+      const named = what === SideNaming.Team ? renameSide(setUp, sideAt, name) : renameSetUpPig(setUp, sideAt, slot, name)
+      // Both accepts run the team-name compare on the side on screen
+      // (0x42B185..0x42B190): MARDY PIGS makes it Team Lard on the spot.
+      setUp = mardySide(named, sideAt, lardWords(), Math.random)
       closeSideNaming()
       return
     }
@@ -1238,7 +1252,7 @@ const playerScreen = initPlayerScreen({
  */
 function startCampaign(name: string, nation: number): void {
   const pigNames = Array.from({ length: SQUAD_SIZE }, (_, i) => feText(166 + nation * 10 + 1 + i))
-  campaign.begin(name, nation, newSquad(pigNames, []))
+  campaign.begin(name, nation, newSquad(pigNames, [], nation))
   toSquad()
 }
 
@@ -1264,6 +1278,14 @@ function startSkirmish(skirmish: Skirmish): void {
 
 /** The six nations' team and pig names, out of `fetext` (lib/game/teams.ts). */
 const teams = (): Team[] => nations(Array.from({ length: TEXTS_READ }, (_, at) => feText(at)))
+
+/** What MARDY PIGS reads out of fetext: the name compared, Team Lard's name
+ * and its twenty pigs' (lib/game/mardyPigs.ts). */
+const lardWords = (): LardWords => ({
+  mardy: feText(MARDY_PIGS_TEXT),
+  team: feText(LARD_TEAM_TEXT),
+  nameOf: (row) => feText(lardNameText(row))
+})
 const TEXTS_READ = 226
 
 // A MULTI-PLAYER game's sides as they are set up (lib/game/multiPlayerSetup.ts):
@@ -1536,7 +1558,7 @@ if (window.pow) {
   // canvas between the two; `drawn` names the rows the last paint blitted.
   window.pow.debrief = {
     open: async (position, earned, won = true) => {
-      const squad = newSquad(Array.from({ length: SQUAD_SIZE }, (_, at) => `PIG ${at + 1}`), [])
+      const squad = newSquad(Array.from({ length: SQUAD_SIZE }, (_, at) => `PIG ${at + 1}`), [], 0)
       const save = { ...newGame('DEBRIEF', 0, squad, new Date().toISOString()), position }
       debrief.show(won, save, Array.from({ length: earned }, (_, at) => at))
       show('debrief')

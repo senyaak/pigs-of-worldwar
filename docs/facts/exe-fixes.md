@@ -146,6 +146,24 @@ and a mistake in it stops it. The remake handles every defect the same way
   `[exe-fix]` A career marker asks for its key and the two ranks below it,
   the career's own three top first.
 
+- **Team Lard's pigs show as brown blips.** The library's blip colours
+  (dll 0x1002BE70) have six entries, one a skin, and skin 6 reads the next
+  row, dll 0x1002BEB8 = (60, 50, 40), the board's ground palette
+  (`frontend/mardy-pigs.md` § What Team Lard looks and sounds like,
+  `scanner/blips.md`, read at dll 0x100049BC). The exe's own copy of the
+  table, which colours the air strike view's flag (0x440BD8..0x440C01), runs
+  past its end the same way, into the words at 0x4C2E9C, and gives skin 6 a
+  blue (0, 39, 211); that flag is not drawn in the remake for any team
+  ([menu.md](menu.md)).
+
+  The core builds the brown: `blipColour` in `lib/game/scanner.ts`, pinned
+  by `unit/scanner.spec.ts`.
+
+  The patch is built, switched off: `lardBlip` in `lib/game/patches.ts`.
+  `[exe-fix]` A skin-6 blip takes Team Lard's own colour, the one the exe's
+  team colour table gives nation 6 (0x4CF1E0, `TEAM_COLOURS` in
+  `lib/game/nations.ts`).
+
 - **The snow and rain jump when the camera turns through a zero.** The field
   is dragged by the camera's turn since the last picture, the far layer by
   the whole of it and the near by an eighth ([sky.md](sky.md)). The turn is

@@ -282,7 +282,9 @@ export function initDebrief(handlers: {
     if (withRows) debriefRows(save.squad, won, fieldedAt(save.position)).forEach(({ pig, face: wears }, i) => {
       const faceTop = layout.rows.face.top + layout.rows.face.pitch * i
       const nameTop = layout.rows.name.top + layout.rows.name.pitch * i
-      const face = pig.identity % 9
+      // The portrait is the slot's `+0x3C`, `faces[state·9 + face]`
+      // (`debrief/notes.md`; a Team Lard pig's is its row's).
+      const face = pig.face % 9
       if (wears === RowFace.Rip) {
         context.drawImage(
           sprites.get(RIP).image,

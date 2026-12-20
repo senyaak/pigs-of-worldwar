@@ -172,7 +172,7 @@ test('…the player\'s own marker carries it to whichever roster pig stands ther
     return one
   }
   const objects = [player(1, false), player(2, true), marker(3, false, 0x200)]
-  const own = { name: 'MINE', pigs: [{ name: 'X', pigClass: 0, rotations: freshRotations() }, { name: 'Y', pigClass: 12, rotations: freshRotations() }] }
+  const own = { name: 'MINE', pigs: [{ name: 'X', pigClass: 0, rotations: freshRotations(), identity: 0, origin: 0 }, { name: 'Y', pigClass: 12, rotations: freshRotations(), identity: 1, origin: 0 }] }
   const [ours] = mapSquads(objects, [{ name: 'A', pigNames: ['A'] }, { name: 'B', pigNames: ['B'] }], [], own)
   expect(ours.spawns.map((at) => at.startsInside)).toEqual([false, true])
 })
