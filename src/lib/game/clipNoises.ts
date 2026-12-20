@@ -34,8 +34,10 @@
 // arguments 4..8 nought, `anim/sound-placement.md`). Which file that index is
 // is the renderer's (audio/clipNoiseSounds.ts).
 //
-// The ground thud's effect 0x1E (events 44 and 66, 0x47457A, 0x474E45) is not
-// built: what it looks like is open in the note (`[gap]`, docs/facts/clip-sounds.md).
+// The ground thud's effect 0x1E (events 44 and 66, 0x47457A, 0x474E45) is the
+// ring of dust a plain landing raises: the same spawner 0x487620 with the same
+// id and arguments as `Pig::Land`'s 0x470AE9 (`parachute/object-landing.md`).
+// It goes on the bus as `thudDust`, after the thud, as the exe orders them.
 //
 // Pure, like the rest of lib/game: clips, the pose and the battle's stream in,
 // events out.
@@ -220,6 +222,13 @@ export function fireClipNoise(parts: ClipNoiseParts, pig: Pig, event: ClipEvent,
     const { x, z } = pig.position
     return { x, y: parts.ground(x, z), z }
   }
+  /** Events 44 and 66: I_PICKUP on the ground under the body, then the landing's
+   * ring of dust there (0x474534 then 0x47457A; 0x474E03 then 0x474E45). */
+  const thud = (): void => {
+    const at = ground()
+    play(ClipNoise.Thud, VOLUMES.thud, spread(SPREADS.thud.pitch), at)
+    emit({ kind: 'thudDust', pig: pig.id, at })
+  }
   /** The arms at a hand: the dust, then the pitch's draw (0x4746DD..0x474703). */
   const handNoise = (noise: ClipNoise, pick: Pick, at: (points: [Point, Point]) => Point, volume: number): void => {
     const point = at(hands(pick))
@@ -301,7 +310,7 @@ export function fireClipNoise(parts: ClipNoiseParts, pig: Pig, event: ClipEvent,
       return
     }
     case ClipEvent.GroundThud:
-      play(ClipNoise.Thud, VOLUMES.thud, spread(SPREADS.thud.pitch), ground())
+      thud()
       return
     case ClipEvent.BrushFirst:
       handNoise(ClipNoise.Brush, Pick.First, first, VOLUMES.hand)
@@ -336,7 +345,7 @@ export function fireClipNoise(parts: ClipNoiseParts, pig: Pig, event: ClipEvent,
       handNoise(ClipNoise.Hand, Pick.First, first, VOLUMES.hand)
       return
     case ClipEvent.BodyDown: {
-      play(ClipNoise.Thud, VOLUMES.thud, spread(SPREADS.thud.pitch), ground())
+      thud()
       const at = snout()
       const pitch = spread(SPREADS.bodyBreath.pitch)
       play(ClipNoise.Breath, spread(SPREADS.bodyBreath.volume), pitch, at)

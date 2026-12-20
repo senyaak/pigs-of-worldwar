@@ -145,6 +145,10 @@ export type BattleEvent =
   /** …and let a dust puff go at a hand, effect 0x26, drifting `drift` a frame
    * (`0x4754F0(3, n, 2)`; lib/game/clipNoises.ts, lib/game/hurtPuff.ts). */
   | { kind: 'dusted'; pig: PigId; at: Point; drift: Point }
+  /** …or thudded on the ground (events 44 and 66): the ring of dust a plain
+   * landing raises, effect 0x1E, at `at` under the body (0x47457A, 0x474E45 —
+   * the spawner 0x487620, id and arguments of `Pig::Land`'s 0x470AE9). */
+  | { kind: 'thudDust'; pig: PigId; at: Point }
   /** This pig has just gone down. `by` is the pig whose weapon did it — the
    * bullet's firer, the lob's thrower, the blade's swinger; water, a
    * minefield and the no-shore death have no attacker and carry none.

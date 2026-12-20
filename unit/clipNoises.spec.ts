@@ -454,8 +454,17 @@ test('R10 a pig bouncing on its behind thuds on the ground under it every twenty
     { frame: 1, noise: ClipNoise.Thud, volume: 50, pitch: 95, at: { x: pig.position.x, y: GROUND, z: pig.position.z } },
     { frame: 21 }
   ])
-  // its effect 0x1E is not built (the note's § What is still open): no puff
-  expect(heard.every(({ event }) => event.kind === 'clipNoise')).toBe(true)
+  // exe: 0x47457A — then effect 0x1E at that same point, through the spawner
+  // 0x487620 with the id and arguments `Pig::Land` gives its ring of dust
+  // (0x470AE9, `parachute/object-landing.md`): the thud, then the dust
+  const under = { x: pig.position.x, y: GROUND, z: pig.position.z }
+  expect(heard.map(({ frame, event }) => [frame, event.kind])).toEqual([
+    [1, 'clipNoise'],
+    [1, 'thudDust'],
+    [21, 'clipNoise'],
+    [21, 'thudDust']
+  ])
+  expect(heard[1].event).toEqual({ kind: 'thudDust', pig: pig.id, at: under })
 })
 
 test('R10 a human pig opening its turn flaps twice', { tag: '@nodata' }, () => {
@@ -471,7 +480,17 @@ test('R10 a human pig opening its turn flaps twice', { tag: '@nodata' }, () => {
 test('R11 deaths 57 and 59 end with a thud on the ground and a breath; no death clip groans', { tag: '@nodata' }, () => {
   const pig = onePig()
   // anim/clip-event-sounds.md: 66 on 57 at 47.9 of 73 and on 59 at 35.9 of 43
-  const heard = noisesOf(run(pig, 57, { frames: 73, once: true, cold: true }))
+  const events = run(pig, 57, { frames: 73, once: true, cold: true })
+  // exe: 0x474E45 — between the thud and the breath, effect 0x1E on the ground
+  // under the body, `Pig::Land`'s ring of dust (0x470AE9, the same spawner
+  // 0x487620, id and arguments; `parachute/object-landing.md`)
+  const kinds = events.map(({ event }) => (event.kind === 'clipNoise' ? event.noise : event.kind))
+  expect(kinds.filter((kind) => kind !== 'breathed')).toEqual([ClipNoise.Thud, 'thudDust', ClipNoise.Breath])
+  expect(events.find(({ event }) => event.kind === 'thudDust')).toMatchObject({
+    frame: 48,
+    event: { pig: pig.id, at: { x: pig.position.x, y: GROUND, z: pig.position.z } }
+  })
+  const heard = noisesOf(events)
   expect(heard.map(({ frame, noise }) => [frame, noise])).toEqual([
     [48, ClipNoise.Thud],
     [48, ClipNoise.Breath]

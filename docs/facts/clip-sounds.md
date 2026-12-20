@@ -92,10 +92,14 @@ setter does. Code: `src/lib/game/clipNoiseRows.ts` (the rows),
   38..42, 51, 54, 55, 57, 58 or 73, and clips 80 and 82 carry one row each at
   phase 0, which the clip setter counts as none (0x440EED..0x440EF6). So the
   canopy hangs in silence and clip 80 never flaps.
-- `[gap]` **The ground thud's effect 0x1E** (events 44 and 66, 0x47457A,
-  0x474E45): what it looks like is open in the note (§ What is still open),
-  so the bounce and the two deaths thud with no dust yet.
-- `[gap]` **The winners' clips**: the remake's ending plays one of 41..43 once
-  as the camera reaches a winner (`src/lib/game/battle/ending.ts`), not the
-  exe's `React(5)`, one of thirteen for ever (`anim/idle.md`, 0x4723D5). The
-  whoop is heard on whichever of 41..43 is played.
+- `[exe]` **The ground thud raises the landing's ring of dust** (events 44 and
+  66): after `I_PICKUP`, effect 0x1E on the ground under the body (0x47457A,
+  0x474E45), made by the same spawner 0x487620 with the same id and arguments
+  as `Pig::Land`'s plain landing (0x470AE9, `parachute/object-landing.md`;
+  the ring itself is [movement.md](movement.md)'s, effect 0x1E, row 5). So the
+  bounce of clip 39 puffs every twenty frames and deaths 57 and 59 once.
+- `[gap]` **The winners' clips** (senyaak/pigs-of-worldwar#1367): the remake's
+  ending plays one of 41..43 once as the camera reaches a winner
+  (`src/lib/game/battle/ending.ts`), not the exe's `React(5)`, one of thirteen
+  for ever (`anim/idle.md`, 0x4723D5). The whoop is heard on whichever of
+  41..43 is played.
