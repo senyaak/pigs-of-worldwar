@@ -21,7 +21,10 @@
   whether they died in it or at the hit. The training ground carries on while
   a dummy stands, so if its one pig is crushed the side misses turn after
   turn (`turns/lost-turn-corpse.md` § The lost turn, 0x499131..0x49915E,
-  0x48F95B; `unit/deathAtTurnEnd.spec.ts`).
+  0x48F95B; `unit/deathAtTurnEnd.spec.ts`). Two sides still in is never the
+  end, whoever plays them: in a MULTI-PLAYER battle of three or four sides,
+  side 0 wiped out while two others stand goes on (0x49675F..0x49676E,
+  0x496785; `outcomeOf`, `unit/multiPlayerFielding.spec.ts`).
   `turns/notes.md` § THE GAME ENDS AT THE HANDOVER (0x48F490, 0x4966A0),
   `turns/game-over-counters.md` (0x496750..0x49675E);
   `lib/game/endOfGame.ts`, `lib/game/battle/handover.ts`;
@@ -169,8 +172,20 @@
   `army/final-army.md` § 2, 0x4A6052..0x4A6110. `spawnTeams`,
   lib/game/spawns.ts; `unit/finalArmy.spec.ts`, every map's bits off the
   install in `e2e/002/final-army.spec.ts`.
-- `[gap]` **An arena's four players' sides field two**, the first two of them:
-  `SIDES_FIELDED`, lib/game/muster.ts.
+- **A MULTI-PLAYER battle fields every side that was set up, two to four**,
+  each with `row − sides + 5` pigs, its roster slots 0, 1, … in order: four
+  with two sides, three with three, two with four at the default field
+  conditions. Each pig comes down on a player's marker of its own side's,
+  drawn at random from the map's list and never one already taken; with
+  exactly two sides and a list not ten long, a side's odd slots draw from the
+  markers of side + 2. A map with too few markers of a side, which the exe's
+  draw would loop on for ever, refuses to open; no listed level is one.
+  `[exe]` `objects/multi-player-fielding.md` (0x4A5F4F..0x4A604D,
+  0x4A6315..0x4A64E0), `frontend/multi-player-setup.md` (0x450AB0, 0x4A6328).
+  `lib/game/multiPlayerFielding.ts`, `setUpSquads` in `lib/game/muster.ts`;
+  `unit/multiPlayerFielding.spec.ts`, `e2e/001/multiplayer-sides.spec.ts`.
+  A game of one player fields two sides, its own and the computer's
+  (`SIDES_FIELDED`).
 
 - **The last mission's enemy is IZZY for two turns, then five foreign ACEs.**
   `[exe]` `army/final-army.md`; lib/game/finalArmy.ts, `unit/finalArmy.spec.ts`,
