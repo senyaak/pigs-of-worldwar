@@ -328,10 +328,13 @@ test('#711 a pig hurt to one side of the camera squeals on that side, and quiete
     expect(squeal).toMatchObject({ asked: BATTLE_SOUNDS.squeal.volume, riding: true })
     expect([4, 5, 6, 7, 8, 9, 10, 11]).toContain(squeal.channel)
   }
-  // 8000 off is 76% on the flat, and a camera over the pig's head makes it a
-  // little farther yet.
-  expect(ahead.volume / near.volume).toBeGreaterThan(0.68)
-  expect(ahead.volume / near.volume).toBeLessThanOrEqual(0.77)
+  // 8000 off is 76% of the volume on the flat, and a camera over the pig's head
+  // makes it a little farther yet. What it is 76% of is the squeal's own 70, or
+  // 52 with a line up (0x43AB2D): close by, hardly any of it is gone.
+  const asked = near.volume > 52 ? 70 : 52
+  expect(near.volume / asked).toBeGreaterThan(0.85)
+  expect(ahead.volume / asked).toBeGreaterThan(0.65)
+  expect(ahead.volume / asked).toBeLessThanOrEqual(0.76)
   expect(Math.abs(near.pan)).toBeLessThanOrEqual(2)
   expect(Math.abs(ahead.pan)).toBeLessThanOrEqual(2)
   expect(right.pan).toBeGreaterThanOrEqual(98)
