@@ -21,6 +21,7 @@ import { GAME_DIR } from '../launch'
 import { parseSrl } from '../../src/lib/formats/srl'
 import {
   BATTLE_SOUNDS,
+  DRONE_SOUND,
   STEP_UNDERLAY,
   SURFACE_DEFAULT,
   SURFACE_SOUNDS
@@ -151,8 +152,10 @@ test('the pig is heard jumping and landing', async ({ app }) => {
   const beforeJump = (await heard()).length
   await tap(page, 'jump')
   // The war going on behind the hill comes when it comes and is nobody's on the
-  // field (exe: anim/ambience.md; audio/ambience.ts): it is not the pig's.
-  const elsewhere = new Set(FAMILIES.flatMap((family) => family.sounds))
+  // field (exe: anim/ambience.md; audio/ambience.ts): it is not the pig's. Nor
+  // is the drone of the airship the battle sends over by itself, which starts
+  // when it comes (exe: objects/airship.md, 0x49C930; lib/game/ambientAirships.ts).
+  const elsewhere = new Set([...FAMILIES.flatMap((family) => family.sounds), DRONE_SOUND])
   // exe: movement/landing.md § A plain landing is another routine — `Pig::Land`
   // plays I_PICKUP (0x470B0C) and then a footstep on the tile (0x470B19), which
   // is the ground's own file over the sand layer (anim/audio-events.md § THE

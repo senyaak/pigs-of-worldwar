@@ -24,7 +24,7 @@ import { kill } from '../src/lib/game/health'
 import { SKILL } from '../src/lib/game/skills'
 import { SILENT } from '../src/renderer/src/audio/bank'
 import type { Bank } from '../src/renderer/src/audio/bank'
-import { BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
+import { BATTLE_SOUNDS, DRONE_SOUND } from '../src/renderer/src/audio/battle'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { createClockTick } from '../src/renderer/src/audio/clockTick'
 import type { ClockTick } from '../src/renderer/src/audio/clockTick'
@@ -132,6 +132,9 @@ const scene = (
     play: (name, options) =>
       void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1, pan: options?.pan }),
     loop(name, gain, rate, pan) {
+      // The ambient airship drones over every battle (lib/game/ambientAirships.ts,
+      // #670): a loop of its own, not the clock's, and left out of what is heard.
+      if (name === DRONE_SOUND) return { tune: () => {}, stop: () => {} }
       const one: Heard = { name, pan, gains: [gain], rates: [rate], from: game.timeLeft, stopped: false }
       loops.push(one)
       return {

@@ -36,6 +36,7 @@ import type { FloatingDamage } from './damage'
 import type { ProjectileMark } from './projectileMark'
 import type { JetpackState } from './jetpack'
 import type { AirshipView } from './airships'
+import type { AmbientView } from './ambientAirships'
 import type { StrikeView } from './strikeCamera'
 import type { Visited } from './passCamera'
 import type { Point } from './pose'
@@ -283,6 +284,9 @@ export interface BattleSnapshot {
   jetpack: JetpackState
   /** Every strike AIRSHIP in the air (lib/game/airships.ts). */
   airships: AirshipView[]
+  /** The AMBIENT airship the battle sent by itself, or null when none is up
+   * (lib/game/ambientAirships.ts). */
+  ambient: AmbientView | null
   /** What a strike airship has put the camera on, or null when none has it
    * (lib/game/strikeCamera.ts). */
   strike: StrikeView | null

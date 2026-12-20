@@ -114,6 +114,8 @@ export interface SceneCore {
   mountArt: MountArt
   /** 58 AIR STRIKE's airships drawn (three/airshipArt.ts). */
   airshipArt: AirshipArt
+  /** The ambient airship drawn (three/airshipArt.ts). */
+  ambientArt: AirshipArt
   tween: Tween
   state: SceneState
 }

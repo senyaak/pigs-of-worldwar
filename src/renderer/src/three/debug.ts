@@ -14,6 +14,7 @@ import type * as THREE from 'three'
 import type { Game, Pig } from '../../../lib/game/game'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
+import type { AmbientView } from '../../../lib/game/ambientAirships'
 import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
 import type { PigPlate } from '../contracts/overlay'
 import type { TerrainQuery } from '../../../lib/game/terrain'
@@ -62,6 +63,13 @@ export interface DrawnAirship {
   z: number
   radius: number
   along: { x: number; y: number; z: number }
+}
+
+/** The ambient airship as the scene draws it (`DebugParts.ambientDrawn`): a
+ * strike airship's reading and its hull's +z, game space — which its roll
+ * tips (lib/game/ambientAirships.ts, `AmbientView`). */
+export interface DrawnAmbient extends DrawnAirship {
+  across: { x: number; y: number; z: number }
 }
 
 /** A hull as the scene draws it (`DebugParts.hull`): which way its own axes
@@ -347,6 +355,12 @@ export interface DebugParts {
   airshipsDrawn: () => DrawnAirship[]
   /** Take them off the picture, or put them back. */
   paintAirships: (live: boolean) => void
+  /** The ambient airship as drawn, and its hull's +z too (three/airshipArt.ts). */
+  ambientDrawn: () => DrawnAmbient[]
+  /** Take it off the picture, or put it back. */
+  paintAmbient: (live: boolean) => void
+  /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
+  ambient: () => AmbientView | null
   /** Mines that have been trodden on and are counting down. Nothing is DRAWN for
    * a buried one unless somebody can SEE it, so this is the only way a spec can
    * find one at all (lib/game/mines.ts). */
@@ -744,6 +758,10 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** The strike airships, read off what the scene draws (three/airshipArt.ts). */
       airshipsDrawn: () => parts.airshipsDrawn(),
       paintAirships: (live: boolean) => parts.paintAirships(live),
+      /** The ambient airship, read off what the scene draws, and the engine's. */
+      ambientDrawn: () => parts.ambientDrawn(),
+      paintAmbient: (live: boolean) => parts.paintAmbient(live),
+      ambient: () => parts.ambient(),
       /** Every mine counting down under somebody's feet (lib/game/mines.ts). */
       mines: () => parts.mines(),
       /** …and how many mine MODELS are on the scene, which a buried one is not. */

@@ -553,7 +553,9 @@ export type BattleEvent =
    * An airship's engine DRONE, `EN_BIP` looping on the vehicle: started,
    * changed, or (`playing` false) stopped — whenever its volume or pitch moves
    * (`objects/airship.md` § The flight, lib/game/airship.ts). Volume and pitch
-   * are the exe's, 100 nominal.
+   * are the exe's, 100 nominal. `ship` names the airship: a strike airship's
+   * count up from 0 (lib/game/airships.ts), the ambient one's down from −1
+   * (lib/game/ambientAirships.ts, its flight 0x49C850).
    */
   | { kind: 'drone'; ship: number; playing: boolean; volume: number; pitch: number }
   /**

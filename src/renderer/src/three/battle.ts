@@ -442,6 +442,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   const mountArt = createMountArt(assets.objects, props)
   /** …and the AIR STRIKE's airships (three/airshipArt.ts). */
   const airshipArt = createAirshipArt(root, (name) => props.spawn(name))
+  /** …and the airship the battle sends by itself (three/airshipArt.ts). */
+  const ambientArt = createAirshipArt(root, (name) => props.spawn(name))
   /**
    * …and everything else the engine moves that has an IDENTITY: what is in the
    * air, what is coming down under a canopy, and the spot a blow left behind
@@ -505,6 +507,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     decoyArt,
     mountArt,
     airshipArt,
+    ambientArt,
     tween,
     state
   }
@@ -608,7 +611,13 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // its tilt (lib/game/barrel.ts).
     mountArt.draw(state.now.mounts)
     // …and every strike airship where it has flown to (lib/game/airships.ts).
-    airshipArt.draw(state.now.airships, (ship) => drawnAt(core, `airship:${ship.id}`, ship))
+    airshipArt.draw(state.now.airships, (ship) => drawnAt(core, `airship:${ship.id}`, ship), () => 0)
+    // …and the ambient one, banked into its turn (lib/game/ambientAirships.ts).
+    ambientArt.draw(
+      state.now.ambient === null ? [] : [state.now.ambient],
+      (ship) => drawnAt(core, `ambient:${ship.id}`, ship),
+      (ship) => ship.roll
+    )
     // **AND WHATEVER STANDS BETWEEN THE CAMERA AND THE PIG GOES SEE-THROUGH.**
     // Play: "здание не просвечивает когда свинья внутри." Indoors the camera has
     // nowhere to swing to — every heading is a wall (lib/game/sightline.ts) — so
@@ -686,6 +695,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       decoyArt.dispose()
       mountArt.dispose()
       airshipArt.dispose()
+      ambientArt.dispose()
       airDropArt.dispose()
       weapons.dispose()
       squad.dispose()
