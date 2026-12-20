@@ -17,13 +17,14 @@ import { rollLard } from './lardRoll'
 import { LARD } from './nations'
 import { DEFAULT_SEED, seeded } from './random'
 import type { Random } from './random'
-import { FIELDED } from './roster'
 import { battleSides } from './spawns'
 import type { OffField, SpawnPoint } from './spawns'
 import type { Team } from './teams'
 import { turnSecondsFor } from './turns'
 import { restingY } from './locomotion'
 import { DropLift } from './parachute'
+import { drawStarts, pigsPerSide, startList } from './multiPlayerFielding'
+import { NO_FALLBACK } from './fallbackSpot'
 import { existsForPlayers } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import type { TerrainQuery } from './terrain'
@@ -32,10 +33,10 @@ import type { SetUpSide } from './multiPlayerSetup'
 import type { VoiceRotations } from './voiceRotations'
 
 /**
- * How many sides a battle fields: the CAMPAIGN'S OWN and the computer's, which
- * is every marker that is not the player's (lib/game/spawns.ts orders them that
- * way). An arena's markers name four players' sides and only the first two of
- * them play.
+ * How many sides a game of one player fields: the CAMPAIGN'S OWN and the
+ * computer's, which is every marker that is not the player's
+ * (lib/game/spawns.ts orders them that way). A MULTI-PLAYER battle fields
+ * every side that was set up instead (`mapSquads`).
  */
 export const SIDES_FIELDED = 2
 
@@ -176,15 +177,19 @@ const opening = (
  * `fetext`, which is what the console gets.
  *
  * `setUp` is a MULTI-PLAYER game's sides as their PLAYER screens left them
- * (lib/game/multiPlayerSetup.ts), computer sides included: each fields its
- * first five pigs, in order, under its own nation, names and classes
- * (0x4A6390..0x4A64C3).
+ * (lib/game/multiPlayerSetup.ts), computer sides included, two to four of
+ * them: every one takes the field (0x4A634F..0x4A64DA), with its slots 0, 1, …
+ * in order under its own nation, names and classes (0x4A6390..0x4A64C3), as
+ * many as the field conditions give a side (`pigsPerSide`), each on a marker
+ * of its own side's drawn at random (lib/game/multiPlayerFielding.ts). A map
+ * with too few markers for that is the empty list, as a map with none is.
  *
  * `players` is how many the game is for: it decides who drops in as the level
  * opens (`opening`).
  *
  * `random` rolls a Team Lard side's name rows, as the launch does
- * (0x41A423, lib/game/lardRoll.ts); nothing else here takes a roll.
+ * (0x41A423, lib/game/lardRoll.ts), and draws a MULTI-PLAYER game's markers
+ * (0x4A63AF..0x4A6407).
  *
  * `final` is the last mission's names, on that map alone: its computer side is
  * written over with them (lib/game/finalArmy.ts).
@@ -199,6 +204,7 @@ export function mapSquads(
   final: FinalNames | null = null,
   setUp: readonly SetUpSide[] = []
 ): Squad[] {
+  if (setUp.length > 0) return setUpSquads(objects, setUp, players, random)
   const sides = battleSides(objects, SIDES_FIELDED)
   /** The marker says where a pig stands; `pigClass` says what stands there. */
   const standing = (at: SpawnPoint, pigClass: SpawnPoint['pigClass']): PigSpawn => ({
@@ -212,20 +218,6 @@ export function mapSquads(
     ...opening(at, players)
   })
   return sides.map((side, index) => {
-    const mine = setUp[index]
-    if (mine !== undefined) {
-      const at = side.slice(0, FIELDED)
-      const pigs = mine.pigs.slice(0, at.length)
-      return {
-        name: mine.name,
-        nation: mine.nation,
-        pigNames: pigs.map((pig) => pig.name),
-        pigVoices: pigs.map((pig) => pig.identity + 1),
-        pigOrigins: pigs.map((pig) => pig.origin),
-        pigNations: pigs.map(() => mine.nation),
-        spawns: at.map((one, slot) => standing(one, pigs[slot].rank))
-      }
-    }
     // Which NATION fields this side is handed in, campaign side first — the
     // map only says where the pigs stand. A nation past the six playable ones
     // (Team Lard, the last mission) has no `fetext` block, so the names fall
@@ -265,6 +257,44 @@ export function mapSquads(
       pigOrigins: slots.map((slot) => slot.origin),
       pigNations: slots.map((slot) => slot.nation),
       spawns: pigs.map((at) => standing(at, at.pigClass))
+    }
+  })
+}
+
+/**
+ * A MULTI-PLAYER game's sides on a listed level, every one of them: side 0's
+ * pigs, then side 1's, … (0x4A634F..0x4A64DA), each on the marker the draw
+ * gave its slot (lib/game/multiPlayerFielding.ts).
+ *
+ * Each pig is the pass's own `AddPig` (0x4A649A), not a marker's: it is built
+ * into the pig list in that order, after the map's loop, and is handed neither
+ * a marker's fallback spot (0x4A61B2..0x4A6224) nor its command (0x4A62A7),
+ * which the loop gives the pig it builds. It drops in and starts inside
+ * nothing (`opening`, 0x4A644C, 0x4A6462).
+ */
+function setUpSquads(objects: MapObject[], setUp: readonly SetUpSide[], players: Game['playerCount'], random: Random): Squad[] {
+  const drawn = drawStarts(startList(objects), setUp.length, pigsPerSide(setUp.length), random)
+  if (drawn === null) return []
+  let built = 0
+  return setUp.map((mine, side) => {
+    const pigs = mine.pigs.slice(0, drawn[side].length)
+    return {
+      name: mine.name,
+      nation: mine.nation,
+      pigNames: pigs.map((pig) => pig.name),
+      // The voice is the name's row + 1 (`speech/pigs.md`, 0x482520).
+      pigVoices: pigs.map((pig) => pig.identity + 1),
+      pigOrigins: pigs.map((pig) => pig.origin),
+      pigNations: pigs.map(() => mine.nation),
+      spawns: drawn[side].map((at, slot) => ({
+        x: at.x,
+        z: at.z,
+        heading: at.heading,
+        pigClass: pigs[slot].rank,
+        listed: built++,
+        fallback: NO_FALLBACK,
+        ...opening(at, players)
+      }))
     }
   })
 }

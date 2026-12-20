@@ -1257,8 +1257,12 @@ function startSkirmish(skirmish: Skirmish): void {
   skirmishBattle = true
   lastSkirmish = skirmish
   const { map, sides } = skirmish
+  // A seed of its own every opening, the markers' draw a stream off it: the
+  // exe's `Map::Load` draws them anew each time it runs (0x4A63AF;
+  // lib/game/multiPlayerFielding.ts).
+  const roll = seeded(Math.floor(Math.random() * 2 ** 32))
   void battle
-    .open(map, true, sides.map((side) => side.nation), undefined, sides.length, undefined, undefined, sides)
+    .open(map, true, sides.map((side) => side.nation), undefined, sides.length, roll, undefined, sides)
     .then((opened) => opened.ok && show('battle'))
 }
 
