@@ -13,7 +13,8 @@
 // `[gap]` The exe also lets a fish leap in any other mode on a frame
 // `[0x537FC0]` is 1 (0x438CD3): the world's "something moved this frame",
 // written from some 25 places (`library/notes.md`), of which the remake keeps
-// only a few, apart. Not built: see docs/facts/animals.md.
+// only a few, apart. Not built: see docs/facts/animals.md; the read is
+// senyaak/pigs-disasm#958.
 
 import type { Pig } from '../game'
 import type { BattleCore } from './core'

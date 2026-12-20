@@ -96,9 +96,10 @@ snapshot's `animals`; `e2e/002/animals.spec.ts`).
   being played, not spent or spent with the pig's clip still running
   (`animalGate`).
 - `[gap]` **Any other mode on a frame `[0x537FC0]` is 1** lets a fish leap too
-  (0x438CD3). Not built: the remake keeps no one "something moved" flag.
+  (0x438CD3). Not built: the remake keeps no one "something moved" flag; the read is
+  senyaak/pigs-disasm#958.
 - `[gap]` **Effect 0x3D at the leap** (0x438EA6..0x438EDF): its Init arm 0x489172 is not
-  read, so nothing is spawned there.
+  read, so nothing is spawned there; the read is senyaak/pigs-disasm#959.
 
 ## What touches them
 
