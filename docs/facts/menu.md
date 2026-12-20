@@ -148,11 +148,15 @@
   mission with either lit (0x428952..0x42895D). REPLAY MISSIONS, at 421, is
   the remake's own third row until senyaak/pigs-of-worldwar#703 takes it out.
   `ui/playerScreen.ts`.
-- `[gap]` **The ITEMS are still folded with the main menu's −25 on every
-  kind**, where kinds 2 and 12 carry −50 and kinds 5, 7, 13 and 15 nothing
-  (`frontend/title-origin.md` § What is still open) — SELECT TEAM's rows,
-  the confirm box's YES and NO, CAREER PATH's name, CONTROLLER SETUP's and
-  VOLUME CONTROL's rows: senyaak/pigs-of-worldwar#852.
+- `[exe]` **A screen's ITEMS land in their KIND's boxes, at an origin of their
+  own** (`frontend/title-origin.md` § Who writes the origin, the records at
+  0x4C1728). The −25 is the main menu's alone here too (0x423EB2): SELECT
+  TEAM, MULTI-PLAYER and the confirm box carry −50 (0x424131, 0x42477E), and
+  CAREER PATH, CONTROLLER SETUP (0x423E97) and VOLUME CONTROL (0x425048)
+  none. At rest, `ui/itemBox.ts`: the machine's rows at x 305, 178 wide;
+  SELECT TEAM's at 379, 162 wide; YES at 325 and NO at 393, 56 wide; CAREER
+  PATH's one name box (209, 373) 237; CONTROLLER SETUP's labels at 175 and
+  keys at 331, 218 wide; VOLUME CONTROL's rows printed from 208.
 - `[gap]` **VOLUME CONTROL prints a title the exe's title printer never
   prints** (kind 7 goes to its exit, 0x428B73): senyaak/pigs-of-worldwar#853.
 

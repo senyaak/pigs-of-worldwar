@@ -15,6 +15,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV, launchApp } from '../launch'
 import { test } from '../app'
 import { tap } from '../controller'
+import { changedCentre, readRegion } from '../ink'
 import { FIRST_ARMY, TEST_TEAM, choose, goBack, labels, lightBar, nameTeam, selection } from '../menu'
 
 test.beforeAll(() => {
@@ -88,8 +89,25 @@ test('QUIT APPLICATION asks REALLY QUIT APP?, on YES; NO by the keys goes back',
 
   // Left and right both toggle (the arms wrap over the two items).
   await landed(page, 'reallyQuitApp')
+  // The answers' tops, over the dial, which starts at y 393 (ui/confirmBox.ts).
+  const yes = { x: 290, y: 385, width: 97, height: 8 }
+  const no = { x: 387, y: 385, width: 97, height: 8 }
+  const yesLit = await readRegion(page, 'quitapp-screen', yes)
+  const noPlain = await readRegion(page, 'quitapp-screen', no)
   await tap(page, 'menuRight')
   expect(await selection(page, 'reallyQuitApp')).toBe(1)
+  // exe: 0x42477E — kind 12's items stand 50 pixels left of their boxes: YES
+  // centred across 325..381 and NO across 393..449 (unit/itemBox.spec.ts). The
+  // move puts each in the other's shade.
+  const centres = async (): Promise<[number | null, number | null]> => [
+    changedCentre(yesLit, await readRegion(page, 'quitapp-screen', yes), yes),
+    changedCentre(noPlain, await readRegion(page, 'quitapp-screen', no), no)
+  ]
+  await expect.poll(async () => (await centres()).every((at) => at !== null), { message: 'the answers never changed shade' }).toBe(true)
+  const [yesAt, noAt] = await centres()
+  expect(Math.abs((yesAt ?? 0) - 353), `YES is off its box, at ${yesAt}`).toBeLessThan(3)
+  expect(Math.abs((noAt ?? 0) - 421), `NO is off its box, at ${noAt}`).toBeLessThan(3)
+  await page.locator('#quitapp-screen').screenshot({ path: test.info().outputPath('confirm-box.png') })
   await tap(page, 'menuLeft')
   expect(await selection(page, 'reallyQuitApp')).toBe(0)
 

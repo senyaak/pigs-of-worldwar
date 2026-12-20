@@ -4,9 +4,12 @@
 
 import { PIG_DROP_SPEED } from '../airship'
 import { fromExeSpeed } from '../ballistics'
+import { crushWedged } from '../crush'
+import { chargeLanding } from '../falling'
 import type { Pig } from '../game'
 import { isDead } from '../health'
 import { updateLocomotion, wedgedAt } from '../locomotion'
+import { tripOnContact } from '../mineContact'
 import type { Point } from '../pose'
 import type { Spin } from '../spin'
 import type { Velocity } from '../tumble'
@@ -38,6 +41,26 @@ export const flyOn = (core: BattleCore, delta: number): void => {
   // else's get-up.
   if (flying(core)) stepUndriven(core, delta)
 }
+
+/**
+ * The ACTING pig's last ground contact: a mine under it first
+ * (lib/game/mineContact.ts), then charged if it qualifies — a flying arrival
+ * over the gate costs its flat four (lib/game/falling.ts) — and its wedge
+ * clock, past 250 frames: crushed, which ends its turn the way any death of the
+ * acting pig does (lib/game/crush.ts). The contact sits on `loco` from the last
+ * frame's flight and is cleared by the charge, or by the next locomotion frame.
+ */
+export const answerContact = ({ game, mines, training, emit, state }: BattleCore): void => {
+  tripOnContact(game.currentPig, state.loco, mines, emit)
+  chargeLanding(game.currentPig, state.loco, training, emit)
+  crushWedged(game.currentPig, state.loco, emit)
+}
+
+/** Whether anybody is in the air — the acting pig's flight or another's, a
+ * get-up after one not counted: that pig is asleep in the exe, and no wait is
+ * for it. */
+export const anyoneAloft = ({ tumbles, everyone, state }: BattleCore): boolean =>
+  state.loco.airborne !== null || everyone().some((pig) => tumbles.aloft(pig))
 
 /** Whether the acting pig is in the air or getting up after a landing. */
 const flying = ({ state }: BattleCore): boolean => state.loco.airborne !== null || state.loco.getUp > 0

@@ -20,8 +20,8 @@ install came back empty. And a MEASUREMENT agrees with the ear — ranked by
 noisiness against steadiness of envelope, the only three hisses in the game
 are `BG_GAS`, `hiss1` and `hiss2`, and all three are placed elsewhere.
 
-So a charge's burn is its TIMER and nothing else, and that is an answer rather
-than a gap. Every identification is written up above `BATTLE_SOUNDS`
+And the exe plays nothing while a laid charge burns
+(`weapons/laid-charge-rest.md`, 0x4369E3, 0x436A62): the fuse is silent. Every identification is written up above `BATTLE_SOUNDS`
 (`src/renderer/src/audio/battle.ts`).
 
 **How to hear any of it** (all installed from the app's own start, no mission
@@ -30,7 +30,7 @@ needed): `pow.sfx.next(undefined, false)` steps all ninety-nine in bank order,
 what that is, `pow.sfx.walk(filter, { fresh })` does it hands-free paced by
 each sample's own length, `pow.sfx.file('FESounds/hiss1.wav')` plays anything
 in the install by path, and `pow.sfx.queue([...paths])` points the stepper at
-a shortlist. `pow.sfx.set('fuseTimer', 'NAME')` rebinds a moment live.
+a shortlist. `pow.sfx.set('clockOut', 'NAME')` rebinds a moment live.
 
 ## What is still open
 

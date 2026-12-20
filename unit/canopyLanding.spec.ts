@@ -17,15 +17,17 @@ import { Touchdown, descendPig } from '../src/lib/game/canopyLanding'
 import { createDropIn } from '../src/lib/game/dropIn'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
+import type { Pig } from '../src/lib/game/game'
 import { LIFT_MOST, LIFT_STEP, liftClear } from '../src/lib/game/liftClear'
 import { restingY } from '../src/lib/game/locomotion'
-import { ObstacleField } from '../src/lib/game/obstacles'
-import type { Obstruction } from '../src/lib/game/obstacles'
-import { DropLift, createDrop } from '../src/lib/game/parachute'
+import { PIG_HALF } from '../src/lib/game/pigBox'
+import { DropLift } from '../src/lib/game/parachute'
+import type { DropState } from '../src/lib/game/parachute'
 import { fromExeY } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { MapObject } from '../src/lib/formats/pog'
+import { bodiesOf, canopyOver, standing } from './canopyFixture'
 import { terrain } from './fixture'
 
 /** Type 4 with the water bit: a lake tile, where `IsInWater` agrees. */
@@ -34,42 +36,28 @@ const LAKE = TILE_WATER | 4
 /** Where the pig drops, and the block it comes down on. */
 const AT = { x: 1000, z: 1000 }
 
-/** A plain box record 512 across and 352 tall, standing on ground at height
- * 0: its centre 176 up, so its top is 352 up (game y −352). */
-const block = (): MapObject =>
-  ({
-    id: 1,
-    name: 'BLOCK',
-    type: 0,
-    shape: 0,
-    x: AT.x,
-    y: 176,
-    z: AT.z,
-    yaw: 0,
-    pitch: 0,
-    roll: 0,
-    box: { x: 512, y: 352, z: 512 },
-    contents: null
-  }) as unknown as MapObject
+/** A plain box record 512 across and 352 tall, so its top is 352 up. */
+const block = (): MapObject => standing(1, AT, { across: 512, tall: 352 })
 
 /** The block's top, game space, Y-down. */
 const TOP = -352
 
-/** One pig dropping in from the loader's pass at `AT`, over `ground`, with
- * `objects` on the map; run until it is down. */
-function dropOnto(ground: TerrainQuery, objects: MapObject[]): { y: number; events: BattleEvent[] } {
+/** A pig that drops in at `AT`. */
+const onePig = (): Pig => {
   const game = new Game({
     players: [{ name: 'A', pigNames: ['A1'] }],
     spawns: [{ ...AT, drop: DropLift.Pass }]
   })
-  const pigs = game.players.flatMap((player) => player.pigs)
+  return game.players[0].pigs[0]
+}
+
+/** One pig dropping in from the loader's pass at `AT`, over `ground`, with
+ * `objects` on the map; run until it is down. */
+function dropOnto(ground: TerrainQuery, objects: MapObject[]): { y: number; events: BattleEvent[] } {
+  const pigs = [onePig()]
   const events: BattleEvent[] = []
-  const dropIn = createDropIn(
-    pigs,
-    { query: ground, obstruction: new ObstacleField(objects) },
-    (event) => events.push(event),
-    () => 0
-  )
+  const world = canopyOver(ground, { bodies: bodiesOf({ objects }) })
+  const dropIn = createDropIn(pigs, world, (event) => events.push(event))
   for (let frame = 0; frame < 25 * 60 && dropIn.running(); frame++) dropIn.update(FRAME_SECONDS, false)
   expect(dropIn.running()).toBe(false)
   return { y: pigs[0].position.y, events }
@@ -97,39 +85,34 @@ test('R1 the lift: 32 at a time, up to 128, until the body touches nothing', { t
 
   /** Something whose top is `over` above feet landed at 0: the body touches
    * it until the feet are up at its top. */
-  const inside = (over: number): Pick<Obstruction, 'blocks'> => ({
-    blocks: (_x, _z, footY) => footY > -over
-  })
+  const inside = (over: number) => (footY: number): boolean => footY > -over
   // exe: 0x4798B0 → 0x479927 — touching nothing where it landed, it stays.
-  expect(liftClear(inside(0), AT.x, AT.z, 0)).toBe(0)
+  expect(liftClear(inside(0), 0)).toBe(0)
   // exe: 0x479A57..0x479AA5 — the first clear height of a step, two, three
   // or four: 40 over the feet takes three steps of 16.
-  expect(liftClear(inside(40), AT.x, AT.z, 0)).toBe(-3 * LIFT_STEP)
-  expect(liftClear(inside(LIFT_STEP), AT.x, AT.z, 0)).toBe(-LIFT_STEP)
+  expect(liftClear(inside(40), 0)).toBe(-3 * LIFT_STEP)
+  expect(liftClear(inside(LIFT_STEP), 0)).toBe(-LIFT_STEP)
   // exe: 0x479A8E..0x479AA3 — none clear, it stays at the most, 128 up.
-  expect(liftClear(inside(200), AT.x, AT.z, 0)).toBe(-LIFT_MOST)
+  expect(liftClear(inside(200), 0)).toBe(-LIFT_MOST)
 })
 
 test('R1 landed on an object, the canopy\'s landing ends in the lift', { tag: '@nodata' }, () => {
   const flat = terrain(() => 0)
-  // A top 300 up under the feet, and something else the body stands in until
-  // its feet are 40 over that top.
-  const world = {
-    query: flat,
-    obstruction: {
-      roof: (_x: number, _z: number, footY: number) =>
-        footY <= -300 ? { top: -300, normal: { x: 0, y: -1, z: 0 }, building: false } : null,
-      blocks: (_x: number, _z: number, footY: number) => footY > -340
-    }
-  }
-  const drop = createDrop(0, 0, DropLift.Pass)
-  let touchdown: Touchdown | null = null
-  for (let frame = 0; frame < 25 * 60 && touchdown === null; frame++) {
-    touchdown = descendPig(drop, world, AT.x, AT.z, FRAME_SECONDS)
-  }
+  // A top 300 up under the pig, and beside it a post 40 higher that its body
+  // is 5 into as it lands.
+  const objects = [
+    standing(1, AT, { across: 512, tall: 300 }),
+    standing(2, { x: AT.x + PIG_HALF[0] - 5 + 20, z: AT.z }, { across: 40, tall: 340 })
+  ]
+  const bodies = bodiesOf({ objects })
+  const pig = onePig()
+  // The frame it lands in: 1 over the top, and coming down.
+  pig.position = { ...AT, y: -301 }
+  const drop: DropState = { y: -301, vy: 100, chute: true, landed: false }
+  const end = descendPig(drop, canopyOver(flat, { bodies }), pig, pig.position, FRAME_SECONDS)
   // exe: parachute/object-landing.md § Landed, 0x4718B1 — the lift, three
   // steps of 32 (16 here) to clear the 40.
-  expect(touchdown).toBe(Touchdown.Object)
+  expect(end).toEqual({ touchdown: Touchdown.Object })
   expect(drop.y).toBe(-300 - 3 * LIFT_STEP)
 })
 
