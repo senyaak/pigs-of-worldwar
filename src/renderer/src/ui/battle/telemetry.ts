@@ -116,6 +116,8 @@ export const listenTelemetry = (core: UiCore, bus: BattleBus): void => {
               return 'watch'
             case 'door':
               return `door ${skillTag(order.skill)}`
+            case 'shore':
+              return 'shore'
           }
         })()
         const head =

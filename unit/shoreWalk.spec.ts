@@ -1,0 +1,240 @@
+// PHASE 002 (domain) — #1002: THE COMPUTER'S PIG SENT FOR THE SHORE MID-TURN.
+//
+// The arm of a mine or a charge, in a swimming clip, calls `Pig::MakeForShore`
+// on its own pig and answers no input (`ai/executor-arms.md` § The arms,
+// 0x4462FD..0x44630C, in the disasm repo): the pig is put in state 2 to the
+// nearest dry tile the search finds (`water/notes.md`, 0x472DD0..0x473308) and
+// its own update walks it there, while its turn runs on. Two layers here: the
+// walk home's entry for that call (lib/game/walkHome.ts, `makeForShore`), and a
+// whole headless battle whose scripted brain orders it (lib/game/orders.ts,
+// `shore`). The brain's rung is unit/grunt.spec.ts.
+
+import { expect, test } from '@playwright/test'
+
+import type { AiFacts } from '../src/lib/game/ai'
+import { NO_BODY } from '../src/lib/game/body'
+import type { BrainPort } from '../src/lib/game/brainPort'
+import type { ClipFrames } from '../src/lib/game/clipPose'
+import { createDrowning } from '../src/lib/game/drowning'
+import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { createBus } from '../src/lib/game/events'
+import type { BattleEvent } from '../src/lib/game/events'
+import { Game } from '../src/lib/game/game'
+import type { Pig } from '../src/lib/game/game'
+import { isDead } from '../src/lib/game/health'
+import { ANIM, createLocomotion, inWater } from '../src/lib/game/locomotion'
+import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import type { Order } from '../src/lib/game/orders'
+import type { TerrainQuery } from '../src/lib/game/terrain'
+import { createWalkHome } from '../src/lib/game/walkHome'
+import type { Bone } from '../src/lib/formats/hir'
+import { terrain, terrainBlocks } from './fixture'
+
+const TILE = 512
+/** The column or row a world coordinate is on: (x + 0x4000) >> 9 (0x472DD0). */
+const tileOf = (at: number): number => Math.floor((at + 16384) / TILE)
+/** …and its centre: (col << 9) − 0x3F00 (0x4732B0). */
+const centreOf = (tile: number): number => tile * TILE - 0x3f00
+
+/** Water, type 4 with bit 5, up to this column; dry ground from it on. Well
+ * inside the box (tiles 8..0x37), so nothing of the line is asked. */
+const SHORE_COL = 30
+const WATER = 0x24
+/** The dry tile's near edge: the first step past it is out. */
+const EDGE = centreOf(SHORE_COL) - TILE / 2
+/** The pig's start, the centre of the tile two short of the shore, on row 32. */
+const START = { x: centreOf(SHORE_COL - 2), z: centreOf(32) }
+
+const tileType = (x: number): number => (tileOf(x) < SHORE_COL ? WATER : 0)
+const flat = (): number => 0
+const lake = (): TerrainQuery => terrain(flat, (x) => ({ type: tileType(x) }))
+
+const pigAt = (x: number, z: number): Pig =>
+  ({
+    id: 1,
+    name: 'SAPPER',
+    index: 0,
+    health: 100,
+    carrying: [],
+    holding: null,
+    position: { x, y: 0, z },
+    body: NO_BODY,
+    heading: Math.PI / 2,
+    pigClass: 0,
+    record: 0,
+    gone: false,
+    drop: null
+  }) as unknown as Pig
+
+/** The walk home over the lake with the battle's drowning before it, as
+ * battle.ts orders the two, `pig` the acting pig and the mode not 13. */
+const rig = (pig: Pig): { home: ReturnType<typeof createWalkHome>; worn: Map<number, number>; heard: BattleEvent[]; frames: (count: number) => void } => {
+  const query = lake()
+  const pigs = [pig]
+  const worn = new Map<number, number>()
+  const heard: BattleEvent[] = []
+  const emit = (event: BattleEvent): void => {
+    heard.push(event)
+    if (event.kind === 'hurt') home.hurt(event.pig)
+  }
+  const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} }, players: 1 }, emit)
+  const home = createWalkHome({
+    pigs: () => pigs,
+    query,
+    obstacles: { ...NO_OBSTACLES, live: () => [] },
+    training: false,
+    riding: () => false,
+    tumbles: { has: () => false, aloft: () => false, adopt: () => {}, flight: () => undefined, drop: () => {} },
+    wear: (one, clip) => worn.set(one.id, clip),
+    worn: (one) => worn.get(one.id) ?? null,
+    soaked: (one) => drowning.soaked(one),
+    mad: () => false,
+    emit
+  })
+  const steps = Math.round(FRAME_SECONDS / STEP_SECONDS)
+  const frames = (count: number): void => {
+    for (let k = 0; k < count * steps; k++) {
+      drowning.update(STEP_SECONDS, { acting: pig, walkAway: false, aloft: () => false })
+      home.update(STEP_SECONDS, {
+        acting: pig,
+        walkAway: false,
+        loco: createLocomotion(query, pig.position.x, pig.position.z, pig.heading),
+        fall: () => {},
+        stepsTo: () => {}
+      })
+    }
+  }
+  return { home, worn, heard, frames }
+}
+
+test('#1002 R1: the acting pig sent for the shore mid-turn swims to the nearest dry tile and is out', { tag: '@nodata' }, () => {
+  const pig = pigAt(START.x, START.z)
+  const { home, worn, frames } = rig(pig)
+  frames(20)
+  // exe: water/notes.md, 0x470072 — the water's own search takes the acting pig
+  // only in mode 13: in its turn it stays where it is.
+  expect(home.walking(pig)).toBe(false)
+  expect(pig.position.x).toBe(START.x)
+  // exe: ai/executor-arms.md § The arms, 0x446300 — the arm's own call.
+  home.makeForShore(pig)
+  // exe: water/notes.md, 0x473302 — state 2, whatever the mode.
+  expect(home.walking(pig)).toBe(true)
+  frames(5)
+  expect(pig.position.x).toBeGreaterThan(START.x)
+  expect(pig.position.z).toBe(START.z)
+  expect(worn.get(pig.id)).toBe(ANIM.SWIM)
+  frames(200)
+  // exe: terrain/boundary.md, state 2 — straight at the found tile (the ray
+  // +x, two tiles off, the nearest of the eight by dx² + dz², 0x47321F), and out
+  // on the first step on dry ground inside the box (0x46DFBC..0x46E0CD).
+  expect(home.walking(pig)).toBe(false)
+  expect(pig.position.x).toBeGreaterThanOrEqual(EDGE)
+  expect(pig.position.x).toBeLessThan(EDGE + 100)
+  expect(pig.position.z).toBe(START.z)
+  expect(isDead(pig)).toBe(false)
+})
+
+test('#1002 R1: with no dry tile on any ray the pig is gone on the spot, the drowning’s arm', { tag: '@nodata' }, () => {
+  const query = terrain(flat, () => ({ type: WATER }))
+  const pig = pigAt(START.x, START.z)
+  const heard: BattleEvent[] = []
+  const home = createWalkHome({
+    pigs: () => [pig],
+    query,
+    obstacles: { ...NO_OBSTACLES, live: () => [] },
+    training: false,
+    riding: () => false,
+    tumbles: { has: () => false, aloft: () => false, adopt: () => {}, flight: () => undefined, drop: () => {} },
+    wear: () => {},
+    worn: () => null,
+    soaked: () => 0,
+    mad: () => false,
+    emit: (event) => void heard.push(event)
+  })
+  home.makeForShore(pig)
+  // exe: water/notes.md, 0x47317A; terrain/boundary.md — no ray found a tile:
+  // the pig dies where it is (0x4730D5..0x47320F, lib/game/noShore.ts).
+  expect(home.walking(pig)).toBe(false)
+  expect(heard.filter((event) => event.kind === 'killed').map((event) => event.kind === 'killed' && event.pig)).toEqual([pig.id])
+})
+
+// ---- the whole battle: a scripted brain orders it ----
+
+const CLIP_FRAMES = 20
+const STILL: ClipFrames[] = Array.from({ length: 100 }, () => ({ frameCount: CLIP_FRAMES, rotations: new Float32Array(CLIP_FRAMES * 45) }))
+const SKELETON: Bone[] = Array.from({ length: 15 }, (_, bone) => ({ parentIndex: bone === 0 ? -1 : 0, x: 0, y: 0, z: 0 }))
+
+/** Two computer sides of one pig, the first in the lake facing the shore, its
+ * brain answering `orders` in turn and then watching. */
+const battle = (orders: Order[]): { game: Game; asked: AiFacts[]; steps: (count: number) => void } => {
+  const game = new Game({
+    players: [
+      { name: 'A', pigNames: ['one'] },
+      { name: 'B', pigNames: ['two'] }
+    ],
+    spawns: [
+      { x: START.x, z: START.z, heading: Math.PI / 2, body: NO_BODY },
+      { x: 9000, z: 9000, heading: 0, body: NO_BODY }
+    ]
+  })
+  game.cutTurnStart()
+  const asked: AiFacts[] = []
+  let order: Order | null = null
+  const brain: BrainPort = {
+    ask(facts) {
+      asked.push(facts)
+      order = orders.shift() ?? { kind: 'watch' }
+    },
+    answer() {
+      if (order === null) return null
+      const decision = { order, thought: null, lateDroppable: false }
+      order = null
+      return decision
+    },
+    thinking: () => order !== null,
+    drop() {
+      order = null
+    },
+    reset() {
+      order = null
+    },
+    close() {}
+  }
+  const tile = (x: number): { type: number } => ({ type: tileType(x) })
+  const engine = createEngine({
+    world: { game, blocks: terrainBlocks(flat, tile), terrainArt: [], objects: [], clips: STILL, skeleton: SKELETON, map: 'SPEC', parachutes: false },
+    bus: createBus(),
+    onChanged: () => {},
+    query: terrain(flat, tile),
+    computer: () => true,
+    brain
+  })
+  return {
+    game,
+    asked,
+    steps(count) {
+      for (let k = 0; k < count; k++) engine.update(STEP_SECONDS)
+    }
+  }
+}
+
+test('#1002 R1: the computer’s shore order walks its acting pig out mid-turn, the turn its own throughout', { tag: '@nodata' }, () => {
+  const one = battle([{ kind: 'shore' }])
+  const pig = one.game.currentPig
+  const query = lake()
+  expect(inWater(query, pig.position.x, pig.position.z, pig.position.y)).toBe(true)
+  // Four seconds of the battle: the mull, the order, the swim.
+  one.steps(240)
+  // exe: ai/executor-arms.md § The arms, 0x446300; water/notes.md, 0x4732C4..0x473302
+  // and terrain/boundary.md, state 2 — out on the first dry step past the edge.
+  expect(pig.position.x).toBeGreaterThanOrEqual(EDGE)
+  expect(pig.position.x).toBeLessThan(EDGE + 100)
+  expect(inWater(query, pig.position.x, pig.position.z, pig.position.y)).toBe(false)
+  // The turn is the same pig's: the call ends nothing (0x44630C answers 0).
+  expect(one.game.handovers).toBe(0)
+  expect(one.game.currentPig).toBe(pig)
+  expect(isDead(pig)).toBe(false)
+  // …and the brain is asked on through it and after.
+  expect(one.asked.length).toBeGreaterThan(1)
+})
