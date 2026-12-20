@@ -9,9 +9,9 @@
 //
 // What the choices do in the game is e2e/002/detail-level.spec.ts.
 
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../app'
 import type { Page } from '@playwright/test'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 
 import { PHASE_ENV, TMP, launchApp } from '../launch'
@@ -25,13 +25,16 @@ test.beforeAll(() => {
     throw new Error('phase 001 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
   }
 })
-test.beforeEach(() => rmSync(DIR, { recursive: true, force: true }))
+test.beforeEach(() => {
+  rmSync(DIR, { recursive: true, force: true })
+  mkdirSync(DIR, { recursive: true })
+})
 test.afterAll(() => rmSync(DIR, { recursive: true, force: true }))
 
 const launcher = (): Promise<Launched> => launchApp({ envFile: PHASE_ENV, launcher: true, launchFile: FILE })
 
 /** The lines the three lists stand on, once the box has been told what it
- * offers. */
+ * offers and is ready for a key. */
 async function shown(page: Page): Promise<string[]> {
   await expect(page.locator('#detail option')).toHaveCount(3)
   return page.evaluate(() =>
@@ -107,12 +110,13 @@ test('Quit, Esc and closing the box end the app without starting the game', asyn
   // it too (0x4813F9), and the host then exits (0x47F324..0x47F367). Esc sends a
   // dialog's id 2, which is Quit's (library/launcher-box.md § Its keys).
   const ways: [string, (launched: Launched) => Promise<unknown>][] = [
-    ['Esc', ({ page }) => page.keyboard.press('Escape')],
+    // Pressed and not let go: the app is gone before the key comes up.
+    ['Esc', ({ page }) => page.keyboard.down('Escape')],
     [
       'Enter on Quit',
       async ({ page }) => {
         await page.keyboard.press('Tab')
-        await page.keyboard.press('Enter')
+        await page.keyboard.down('Enter')
       }
     ],
     ['the close box', ({ app }) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())]

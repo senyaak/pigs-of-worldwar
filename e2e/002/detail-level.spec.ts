@@ -6,7 +6,7 @@
 // this is that the battle and the front end go by them, on the installed maps
 // and models. Each app is launched on a launcher's file of its own.
 
-import { expect, test } from '@playwright/test'
+import { expect, leaveBattle, test } from '../app'
 import type { Page } from '@playwright/test'
 import { existsSync, readdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
@@ -14,7 +14,6 @@ import path from 'node:path'
 import { GAME_DIR, PHASE_ENV, TMP, launchApp, writeLaunch } from '../launch'
 import type { Launched } from '../launch'
 import { openBattle } from '../load'
-import { leaveBattle } from '../app'
 import { DetailLevel } from '../../src/lib/game/detailLevel'
 import type { DisplayMode } from '../../src/lib/game/launchSettings'
 import { Bearing, CrossingClip, Under } from '../../src/lib/game/loadingPig/crossing'
@@ -40,13 +39,16 @@ async function startedAt(detail: DetailLevel, mode: DisplayMode = { width: 640, 
   return launchApp({ envFile: PHASE_ENV, launchFile })
 }
 
-/** Which model each pig was last drawn in, and how far off it stood. */
-const bodies = (page: Page): Promise<{ id: number; model: string; depth: number }[]> =>
-  page.evaluate(() => {
+/** Which model each pig in front of the camera was last drawn in, and how far off
+ * it stood. One behind the eye is not drawn at all (dll 0x1000DB69). */
+const bodies = async (page: Page): Promise<{ id: number; model: string; depth: number }[]> => {
+  const all = await page.evaluate(() => {
     const pow = window.pow
     if (!pow || !pow.debug) throw new Error('no battle is up')
     return pow.debug.bodies()
   })
+  return all.filter(({ depth }) => depth > 0)
+}
 
 /** How many of each plant the map has on its ground, by model. */
 async function plants(page: Page): Promise<Record<string, number>> {
@@ -127,7 +129,8 @@ test('R6: the trees High has no model for are the ones the exe leaves undrawn', 
 
 test('High: three models by distance, the "H" trees, and SNAKE’s trees not drawn', async () => {
   const { app, page } = await startedAt(DetailLevel.High)
-  await openBattle(page, 'CAMP')
+  // BOOM opens with its squad under the camera and the enemy across the map.
+  await openBattle(page, 'BOOM')
   // exe: frontend/detail-level.md § The two distances — nearer than 1500 the
   // finest, than 4500 the middle, else the coarsest (dll 0x10011F8A..0x10011FCA);
   // each a triple of british.mad, `pcgru_hi`, `pcgru_me`, `gr_hi`.
@@ -136,12 +139,15 @@ test('High: three models by distance, the "H" trees, and SNAKE’s trees not dra
     const wanted = depth < 1500 ? /^pc..._hi$/ : depth < 4500 ? /^pc..._me$/ : /^.._hi$/
     expect(model, `a pig ${Math.round(depth)} in front of the camera`).toMatch(wanted)
   }
-  // The acting pig is near and somebody is far, or the above says little.
-  expect(seen.some(({ depth }) => depth > 0 && depth < 1500)).toBe(true)
-  expect(seen.some(({ depth }) => depth >= 4500)).toBe(true)
+  const drawn = JSON.stringify(seen)
+  expect(seen.some(({ model }) => /^pc..._hi$/.test(model)), drawn).toBe(true)
+  expect(seen.some(({ model }) => /^pc..._me$/.test(model)), drawn).toBe(true)
+  expect(seen.some(({ model }) => /^.._hi$/.test(model)), drawn).toBe(true)
+  await page.screenshot({ path: test.info().outputPath('boom-high.png') })
 
   // exe: frontend/detail-level.md § The tree swap — at High no plain tree or bush
   // is left (0x4A7289..0x4A73AA), and CAMP's archive has every "H" model.
+  await openBattle(page, 'CAMP')
   const high = await plants(page)
   expect(sum(high, /^(TREE(B|G|P|PA|W)|BUSH\d)$/), JSON.stringify(high)).toBe(0)
   expect(Object.keys(high).filter((name) => /^TREEPH/.test(name)).sort()).toEqual(['TREEPH', 'TREEPH1', 'TREEPH2'])

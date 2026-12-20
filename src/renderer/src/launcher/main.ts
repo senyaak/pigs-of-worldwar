@@ -59,7 +59,10 @@ const start = (): void =>
     detail: LEVELS[detail.selectedIndex]
   })
 
-byId<HTMLButtonElement>('start').addEventListener('click', start)
+const go = byId<HTMLButtonElement>('start')
+go.addEventListener('click', start)
+// The first of the template's tab stops has the focus when the box comes up.
+go.focus()
 quit.addEventListener('click', () => window.launcher.quit())
 window.addEventListener('keydown', (event) => {
   if (event.code === 'Escape') window.launcher.quit()
