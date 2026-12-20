@@ -11,6 +11,7 @@
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'
+import { writeFile } from 'node:fs/promises'
 
 import { GAME_DIR, PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
@@ -88,6 +89,19 @@ const share = (page: Page, id: number, at: Spot): Promise<number> =>
     { id, at, same: SAME }
   )
 
+/** The picture from close by, looking at `at`, world space, for whoever checks the run:
+ * the battle's own camera may be looking anywhere. */
+const picture = async (page: Page, at: Spot, name: string): Promise<void> => {
+  const url = await page.evaluate((at) => {
+    const { debug } = (window as unknown as { pow: { debug: LooseDebug } }).pow
+    debug.pixelsFrom({ x: at.x + 900, y: at.y + 500, z: at.z + 900 }, at, [])
+    const canvas = document.querySelector<HTMLCanvasElement>('#battle canvas')
+    if (canvas === null) throw new Error('the battle has no canvas')
+    return canvas.toDataURL('image/png')
+  }, at)
+  await writeFile(test.info().outputPath(name), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'))
+}
+
 test('a signpost knocked loose flies, lies down where it lands and wears out', async ({ app }) => {
   test.setTimeout(90_000)
   const { page } = app
@@ -100,6 +114,7 @@ test('a signpost knocked loose flies, lies down where it lands and wears out', a
   const stood = await drawn(page, sign.id)
   if (stood === null) throw new Error(`the ${PIECE} is not drawn`)
   expect(await share(page, sign.id, stood.centreWorld)).toBeGreaterThan(0.3)
+  await picture(page, stood.centreWorld, 'sign-standing.png')
 
   await page.evaluate(
     ([id]) => {
@@ -116,7 +131,7 @@ test('a signpost knocked loose flies, lies down where it lands and wears out', a
       message: 'the sign was never drawn in the air'
     })
     .toBeGreaterThan(150)
-  await page.screenshot({ path: test.info().outputPath('sign-in-the-air.png') })
+  await picture(page, (await drawn(page, sign.id))?.centreWorld ?? stood.centreWorld, 'sign-in-the-air.png')
 
   // Down again: drawn near the ground, away from where it stood, no longer upright.
   let last = stood
@@ -145,7 +160,7 @@ test('a signpost knocked loose flies, lies down where it lands and wears out', a
   // On the canvas: there where it lies, and not where it stood.
   expect(await share(page, sign.id, last.centreWorld), 'the sign is not in the picture where it lies').toBeGreaterThan(0.2)
   expect(await share(page, sign.id, stood.centreWorld), 'the sign is still in the picture where it stood').toBeLessThan(0.1)
-  await page.screenshot({ path: test.info().outputPath('sign-on-the-ground.png') })
+  await picture(page, last.centreWorld, 'sign-on-the-ground.png')
 
   // exe: 0x48EA59..0x48EA6D — past 100 frames awake, 4 s, its next contact breaks it.
   await expect
