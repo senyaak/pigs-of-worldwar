@@ -26,7 +26,10 @@ export interface Speech {
   play(clip: number): void
   /** Cut whatever is being said. */
   stop(): void
-  /** Which clip is being spoken, or 0 — the tutorial script's cue to wait. */
+  /** Which clip is being spoken, or 0 — the tutorial script's cue to wait, and
+   * what a pig's line is refused under (audio/pigLines.ts). From the ASK on: the
+   * exe has a line up in the call that asks for it, and a file still loading
+   * here is an instructor about to speak. */
   saying(): number
   /** Every clip played, in order: the only way a spec can hear this. */
   spoken(): number[]
@@ -50,13 +53,18 @@ export function createSpeech(): Speech {
   }
 
   const start = (clip: number): void => {
+    // Cut while its file loaded: a newer line is up, or none. Or it was asked
+    // twice in that time, and the first answer started it.
+    if (saying !== clip || source !== null) return
     const ctx = context()
     const buffer = buffers.get(clip)
-    if (!ctx || !buffer || disposed) return
+    if (!ctx || !buffer || disposed) {
+      saying = 0
+      return
+    }
     // Chromium keeps the context suspended until the page has been clicked.
     // Through the pause-aware wake (audio/bank.ts): a cue must not un-mute a pause.
     wakeAudio()
-    stop()
     const playing = ctx.createBufferSource()
     playing.buffer = buffer
     playing.connect(speechOut() ?? ctx.destination)
@@ -68,7 +76,6 @@ export function createSpeech(): Speech {
     }
     playing.start()
     source = playing
-    saying = clip
   }
 
   const fetch = async (clip: number): Promise<void> => {
@@ -95,6 +102,8 @@ export function createSpeech(): Speech {
     play(clip) {
       if (disposed || clip <= 0) return
       heard.push(clip)
+      stop()
+      saying = clip
       // The clips are seconds long apiece, so they are fetched on demand and
       // kept: the first line of a level lands a beat late, the rest do not.
       if (buffers.has(clip)) start(clip)

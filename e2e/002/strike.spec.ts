@@ -191,17 +191,28 @@ test('a bayonet swung at a dummy knocks it down', async ({ app }) => {
   expect((await look(page)).holding, 'the script left a weapon in its hands').toBeNull()
   // …and the map's SCRIPT ran: this dummy signals label 2, and a crate of
   // rifles waits on it. A crate is a pickup, so the placer drops it in from
-  // 0xC00 up rather than switching it on (lib/game/script.ts).
-  expect(peak.falling, 'the first dummy dropped no crate in').toBeGreaterThan(0)
+  // 0xC00 up rather than switching it on (lib/game/script.ts) — and it comes
+  // down AFTER the blow, not with it: what is placed is switched on once the
+  // wait has counted its quiet frames (exe: turns/aftermath.md § The wait,
+  // 0x4952BC, 0x4952DD, and § The CAMERA goes to look, 0x4661A0). Here that is
+  // when the last of the dummy's smoke is gone (lib/game/battle/aftermathBeat.ts),
+  // some ten frames after the swing.
+  await expect
+    .poll(async () => (await peakEffects(page)).falling, {
+      timeout: 9000,
+      message: 'the first dummy dropped no crate in'
+    })
+    .toBeGreaterThan(0)
 
   // …and the game STOPPED to show it. The exe will not hand the turn on until
   // nothing is live, and then not for another fifteen quiet frames, with the
   // camera on whatever was just placed (0x4661a0, lib/game/aftermath.ts).
-  expect(peak.held, 'the kill did not hold the turn at all').toBe(true)
-  // The clock does not run through it — first frame and last read the same.
-  expect(peak.heldLast, 'the turn clock ran while the crate came down').toBe(peak.heldFirst)
   // …and it lets go once the crate is down.
   await expect.poll(async () => holding(page), { timeout: 9000 }).toBe(false)
+  const beat = await peakEffects(page)
+  expect(beat.held, 'the kill did not hold the turn at all').toBe(true)
+  // The clock does not run through it — first frame and last read the same.
+  expect(beat.heldLast, 'the turn clock ran while the crate came down').toBe(beat.heldFirst)
 
   // …and if it did not land, say WHY rather than just failing.
   const after = await look(page)
