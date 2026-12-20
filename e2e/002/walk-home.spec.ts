@@ -24,6 +24,7 @@ import type { BattleBus, BattleEvent, Emit } from '../../src/lib/game/events'
 import type { Game, Pig } from '../../src/lib/game/game'
 import { isDead } from '../../src/lib/game/health'
 import { fielded, mapSquads, musterGame } from '../../src/lib/game/muster'
+import { ObstacleField } from '../../src/lib/game/obstacles'
 import { nations } from '../../src/lib/game/teams'
 import { THROWN_LIMIT, WORLD_LIMIT } from '../../src/lib/game/terrain'
 import type { TerrainQuery } from '../../src/lib/game/terrain'
@@ -103,14 +104,16 @@ const battle = (): { engine: Engine; game: Game; emit: Emit; bus: BattleBus; act
 
 /**
  * A row along the east edge with dry, open ground from just inside the line to well
- * past it, and the shore search finding a tile: measured off the map, not written down.
+ * past it, nothing standing on it — a thrown pig bounces off a tree's side (#771) —
+ * and the shore search finding a tile: measured off the map, not written down.
  */
 const openEdge = (): number => {
   const { query } = loaded
+  const field = new ObstacleField(loaded.objects)
   for (let z = -9000; z < 9000; z += 512) {
     let open = true
     for (let x = WORLD_LIMIT - 512; x < WORLD_LIMIT + 2500; x += 64) {
-      if (query.isWater(x, z) || !query.walkable(x, z)) open = false
+      if (query.isWater(x, z) || !query.walkable(x, z) || field.blocks(x, z, query.height(x, z), 0)) open = false
     }
     if (open && homeFrom(query, WORLD_LIMIT + 1000, z, () => true, false) !== null) return z
   }
