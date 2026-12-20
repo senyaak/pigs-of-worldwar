@@ -271,6 +271,10 @@
 - `[gap]` **A pig stood on a crate it could not take has no crate under it
   afterwards**: the collision world holds no pickups, so its first step is
   taken from the ground's height. #1307.
+- `[gap]` **A projectile and a HIDE decoy are not met**: the exe's gate takes
+  any body, so the top of a charge at rest or of a decoy (a breakable, 0x48D063)
+  is a landing, and a side or a projectile in flight loses the canopy
+  (0x479AD0, 0x47788A..0x477893); here the pig comes down through them. #1319.
 - `[gap]` **Which of two bodies touched in one frame counts is not read.** The
   engine takes the one that is a landing. senyaak/pigs-disasm#939.
 

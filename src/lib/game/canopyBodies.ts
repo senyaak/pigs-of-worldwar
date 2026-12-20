@@ -11,7 +11,8 @@
 // building or a vehicle, one under HIDE, one on a jetpack, one waiting off the
 // field, and a corpse whose dying plays. One still LYING is in it.
 //
-// Not here: a projectile and a decoy, which the exe's canopy meets too.
+// Not here: a projectile and a HIDE decoy, which the exe's canopy meets too
+// (senyaak/pigs-of-worldwar#1319).
 
 import { CanopyBodyKind } from './canopyContact'
 import type { CanopyBody } from './canopyContact'

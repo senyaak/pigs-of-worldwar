@@ -53,7 +53,6 @@ export const PIG_HOLD = 393 / 2
 /** How tall a pig is: its box, from its feet (lib/game/pigBox.ts). */
 export const PIG_HEIGHT = 2 * PIG_HALF[1]
 
-
 /**
  * The crate models: CRATE1, CRATE2, CRATE4.
  *

@@ -5,7 +5,7 @@
 // be still, and the face touched must look up by 0.65 or more), the landing
 // 0x4717D0, the loss 0x471A10 and 0x470C70, the throw off a pig 0x47762F..
 // 0x4776AF, and which pickups are landed on (0x4775E7..0x477616). What the
-// turn does with a jetpack's pilot after it is unit/canopyPilot.spec.ts.
+// turn does with a jetpack's pilot after it is unit/keptTurn.spec.ts.
 //
 // Each case is one pig dropped in (lib/game/dropIn.ts) over records, pigs and
 // crates on flat ground at 0; a side is met by moving the pig into it, which
