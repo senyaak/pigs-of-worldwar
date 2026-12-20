@@ -1035,7 +1035,10 @@ export function initPlayerScreen(handlers: {
     const options = layout.options
     const plate = sprites.get('sqoptsf')
     const rowLabels = actionLabels()
-    options.rows.forEach((rowY, row) => {
+    // From the last row up: MISSION SELECT's plate stands closer under SAVE
+    // TEAM's than the art is tall, and its own edge goes under, not the word.
+    for (let row = options.rows.length - 1; row >= 0; row--) {
+      const rowY = options.rows[row]
       put('sqoptsf', options.x, rowY)
       const lampWidget = actionLamps[row]
       const lamp = LAMPS[Math.min(lampWidget?.frame() ?? 0, LAMPS.length - 1)] ?? LAMPS[0]
@@ -1050,7 +1053,7 @@ export function initPlayerScreen(handlers: {
         centred(font, label, options.x, options.width),
         rowY + Math.round((plate.height - font.height) / 2) + options.text + offset
       )
-    })
+    }
 
     // The team's own name across the top, which is what the player just typed.
     if (teamName) {

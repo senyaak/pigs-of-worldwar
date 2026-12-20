@@ -255,6 +255,8 @@ test('START MISSION and SAVE TEAM are painted where the exe stands them', async 
   expect(upper[0]).toBeGreaterThanOrEqual(364)
   expect(upper[0]).toBeLessThanOrEqual(368)
   expect(lower[0] - upper[0]).toBe(56)
+  // Both words whole: the row under SAVE TEAM does not cover its foot.
+  expect(lower.length).toBe(upper.length)
 
   await leaveSquad(page)
   expect(app.errors()).toEqual([])
