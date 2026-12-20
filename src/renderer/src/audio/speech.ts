@@ -53,8 +53,9 @@ export function createSpeech(): Speech {
   }
 
   const start = (clip: number): void => {
-    // Cut while its file loaded: a newer line is up, or none.
-    if (saying !== clip) return
+    // Cut while its file loaded: a newer line is up, or none. Or it was asked
+    // twice in that time, and the first answer started it.
+    if (saying !== clip || source !== null) return
     const ctx = context()
     const buffer = buffers.get(clip)
     if (!ctx || !buffer || disposed) {

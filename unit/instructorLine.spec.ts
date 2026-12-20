@@ -12,6 +12,7 @@
 import { test, expect } from '@playwright/test'
 
 import './standInAudio'
+import { context } from '../src/renderer/src/audio/bank'
 import { createSpeech } from '../src/renderer/src/audio/speech'
 
 /** Let every promise already settled run its course. */
@@ -77,5 +78,32 @@ test('stopped while its file is on the way, a line never starts', { tag: '@nodat
   speech.stop()
   await files.arrive(2)
   expect(speech.saying()).toBe(0)
+  speech.dispose()
+})
+
+test('a line asked twice while its file is on the way is spoken once', { tag: '@nodata' }, async () => {
+  const files = heldFiles()
+  const speech = createSpeech()
+  const ctx = context()
+  if (ctx === null) throw new Error('the stand-in context was not taken')
+  let sources = 0
+  const make = ctx.createBufferSource.bind(ctx)
+  ctx.createBufferSource = () => {
+    sources++
+    return make()
+  }
+  try {
+    speech.play(2)
+    const first = files.arrive(2)
+    speech.play(2)
+    await first
+    await files.arrive(2)
+    expect(speech.saying()).toBe(2)
+    // exe: speech/line-handle.md § How a line ends, 0x43B7FC — one line of his
+    // at a time.
+    expect(sources, 'two of him at once').toBe(1)
+  } finally {
+    ctx.createBufferSource = make
+  }
   speech.dispose()
 })
