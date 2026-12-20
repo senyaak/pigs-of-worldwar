@@ -8,7 +8,7 @@
 // (`pow.debug.faces`), on the shipped maps' own pigs.
 
 import { expect, test } from '../app'
-import { skipTurn } from '../controller'
+import { landed } from '../controller'
 import { openBattle, Opening } from '../load'
 
 type Page = import('@playwright/test').Page
@@ -110,12 +110,14 @@ test('a poisoned pig looks ill: pained eyes over a frown, and its skin stays its
 })
 
 test('a pig speaking its turn line has its lips flap', async ({ app }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(60_000)
   const { page } = app
-  // A map with a side the machine plays: its pig SPEAKS its line at the top of
-  // its turn (lib/game/battle/handover.ts, audio/battleSound.ts).
-  await openBattle(page, 'ESTU')
-  // Watched in the page, every frame, from before the handover: whose turn it
+  // The PLAYER's pig speaks its line at the top of its turn, and the computer's
+  // hums in its place (exe: anim/idle.md row 7, 0x4724E2; army/team-kind.md).
+  // The battle's first turn begins on the frame its drop lands
+  // (lib/game/battle/handover.ts), so the map is opened dropping.
+  await openBattle(page, 'ESTU', Opening.Dropping)
+  // Watched in the page, every frame, from before the turn: whose turn it
   // is, how many lines the pigs have asked for, and every pig's drawn mouth.
   await page.evaluate(() => {
     const log: { acting: string; lines: number; gobs: Record<string, string> }[] = []
@@ -130,10 +132,10 @@ test('a pig speaking its turn line has its lips flap', async ({ app }) => {
     look()
   })
   const before = (await page.evaluate(() => window.pow!.debug!.barks())).length
-  await skipTurn(page)
+  await landed(page)
   // The turn line is category 01 (audio/pigVoice.ts, `TURN_CATEGORY`).
   await expect
-    .poll(async () => (await page.evaluate(() => window.pow!.debug!.barks())).slice(before), { timeout: 30_000 })
+    .poll(async () => (await page.evaluate(() => window.pow!.debug!.barks())).slice(before))
     .toContainEqual(expect.stringMatching(/\d\d[A-Z]{2}01\d\d\.wav$/))
   // …and a few seconds of it are watched.
   await page.waitForTimeout(4000)

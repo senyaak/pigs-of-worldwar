@@ -10,7 +10,11 @@
 // first ring, and the canvas is read.
 //
 // Frozen, nothing else moves, and the same look drawn with the effects and without
-// them differs by the effects and nothing else (e2e/002/landing-dust.spec.ts).
+// them differs by the effects and nothing else (e2e/002/landing-dust.spec.ts). The
+// ring is read against the burst's own SMOKE instead, drawn alone: that smoke stands
+// in the ring's middle, and the remake lays it over the map where the exe adds it
+// (effects/particle-sprite.md, § What it adds to the screen; #803), so against a bare
+// map the two together are darker than snow, and the ring's light is in the sum.
 
 import { existsSync } from 'node:fs'
 
@@ -70,8 +74,12 @@ const lobs = (page: Page): Promise<{ x: number; z: number }[]> =>
     return pow.debug.grenades()
   })
 
-/** Wait in the page for the first of row 15's rings, and freeze the battle on that
- * frame. Polling from the test would miss a thing that lives ten frames. */
+/** Wait in the page for the first of row 15's rings to have a BAND, and freeze the
+ * battle on that frame. Polling from the test would miss a thing that lives ten
+ * frames. The row has it born with a radius and a width of 0 and growing 140 and 55
+ * a frame (exe: effects/rows.md, § Row 15, 0x4D6A5E), and the frame it is born on
+ * may be drawn before it has grown (effects/child-first-update.md): a point over the
+ * charge, with nothing of it on the canvas yet. */
 const freezeOnTheRing = (page: Page, colour: Rgb): Promise<void> =>
   page.evaluate(
     (colour) =>
@@ -81,7 +89,9 @@ const freezeOnTheRing = (page: Page, colour: Rgb): Promise<void> =>
         const { debug, battle } = pow
         const deadline = performance.now() + 20_000
         const sample = (): void => {
-          const ours = debug.ringsAt().filter((one) => one.colour.every((c, i) => c === colour[i]))
+          const ours = debug.ringsAt().filter(
+            (one) => one.width > 0 && one.colour.every((c, i) => c === colour[i])
+          )
           if (ours.length > 0) {
             battle.pause(true)
             resolve()
@@ -147,21 +157,27 @@ const lookAtTheBurst = (page: Page, colour: Rgb): Promise<BurstLook> =>
   )
 
 /** The same look over the same frozen world, drawn with the effects and without,
- * with no frame between the two. */
-const withAndWithout = (page: Page, look: BurstLook, spots: Pixel[]): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
+ * with no frame between the two — or, for `smoke`, with all of them and with the
+ * burst puffs of those colours alone. */
+const withAndWithout = (
+  page: Page,
+  look: BurstLook,
+  spots: Pixel[],
+  smoke: Rgb[] = []
+): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
   page.evaluate(
-    ({ eye, at, spots }) => {
+    ({ eye, at, spots, smoke }) => {
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
       debug.paintEffects(true)
       const lit = debug.pixelsFrom(eye, at, spots)
-      debug.paintEffects(false)
+      debug.paintPuffs(smoke)
       const bare = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(true)
       return { lit, bare }
     },
-    { eye: look.eye, at: look.at, spots }
+    { eye: look.eye, at: look.at, spots, smoke }
   )
 
 const pause = (page: Page, wanted: boolean): Promise<void> =>
@@ -209,7 +225,9 @@ test('TNT goes off with a warm ring over the charge, and no red fireball', async
   expect(look.colour).toEqual(colour)
 
   // The ring is on the canvas: a grenade's row 0 has none to draw.
-  const band = await withAndWithout(page, look, look.band)
+  const { bursts } = TNT_EFFECT
+  if (bursts === undefined) throw new Error('row 15 throws no smoke')
+  const band = await withAndWithout(page, look, look.band, bursts.map((one) => one.colour))
   const gains = band.lit.map((pixel, index) => pixel.map((c, k) => c - band.bare[index][k]))
   const lit = gains.filter((one) => one.every((channel) => channel >= MEANS_LIT))
   expect(lit.length, `the ring's band is not on the canvas: ${JSON.stringify(gains)}`).toBeGreaterThanOrEqual(BAND_FLOOR)
