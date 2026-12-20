@@ -235,7 +235,12 @@ export interface BattleSnapshot {
    * sits behind none — what the BARREL CAM stands off (lib/game/barrel.ts
    * `barrelHinge`, lib/game/barrelCam.ts). */
   hinge: Point | null
-  zoom: number
+  /** How many times the scope magnifies the view, 1 at rest
+   * (lib/game/zoom.ts). */
+  magnify: number
+  /** Where the rifle camera stands while the view is down the barrel, or
+   * null (lib/game/scopeEye.ts). */
+  eye: Point | null
   readying: number
   driving: boolean
   firing: Firing | null

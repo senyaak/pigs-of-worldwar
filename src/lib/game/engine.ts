@@ -64,13 +64,13 @@ import type { AmbientAirships } from './ambientAirships'
 import { createStrikeCamera, strikeShot } from './strikeCamera'
 import { createBlastCamera } from './blastCamera'
 import { createJetpack, packBody } from './jetpack'
-import { crateTouching, lobBody, mineBox } from './bodyTouch'
+import { crateTouching, lobBody, mineBox, pigBox } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
 import type { Jetpack } from './jetpack'
 import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
 import { createHoming, homingBody } from './homing'
-import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
+import { UNTURNED, bodyOf, exeBox, flightAxes } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
 import type { Homing } from './homing'
 import { homingShot } from './homingShot'
@@ -154,6 +154,11 @@ import type { Bone } from '../formats/hir'
 import { handling } from './events'
 import type { BattleBus } from './events'
 import type { ObstacleField } from './obstacles'
+import { boxOf, orientedOf } from './obstacles'
+import { isBodiless } from './bodiless'
+import { SHAPE_BOX } from '../formats/pog'
+import { createScopeEye } from './scopeEye'
+import type { ScopeWorld } from './scopeRay'
 import type { MapObject } from '../formats/pog'
 import type { TerrainBlock } from '../formats/pmg'
 import type { ClipTiming } from './clips'
@@ -1312,6 +1317,32 @@ export function createEngine(parts: EngineParts): Engine {
     return hull === undefined ? null : hull.hull.health
   }
 
+  /** …and what the scope's zoom ray meets (lib/game/scopeRay.ts): every body
+   * on the map's object grid with a box or a sphere, out of the physics or
+   * not, for 0x4082C0 asks neither (`weapons/fire/scope-zoom-limit.md` § The
+   * cell's objects) — the collision world's boxes, the records whose
+   * constructor takes the body out of the physics but leaves its box (the
+   * flowers, the grass, the animals; lib/game/bodiless.ts), the crates as
+   * they lie, every pig still in the world, and every projectile as
+   * `shells` holds it, the null points among them, which the ray passes over.
+   * The flyers' hulls are not in the remake's collision world. */
+  const outOfPhysics = objects
+    .filter((one) => isBodiless(one.name) && one.shape === SHAPE_BOX && one.box.y > 0)
+    .map((one) => ({ box: exeBox(orientedOf(boxOf(one))) }))
+  const scopeWorld: ScopeWorld = {
+    network: parts.networkGame ?? false,
+    ground: cellsOf(query),
+    bodies: () => [
+      ...obstacles.live().map((box) => ({ box: exeBox(orientedOf(box)) })),
+      ...outOfPhysics,
+      ...scenery.remaining().map((crate) => ({ box: exeBox(orientedOf(crate.body)) })),
+      ...pigs()
+        .filter((pig) => !pig.gone)
+        .map((pig) => ({ box: pigBox(pig) })),
+      ...shells()
+    ]
+  }
+
   const battle = createBattle({
     game,
     query,
@@ -1385,7 +1416,9 @@ export function createEngine(parts: EngineParts): Engine {
     // …and the map's id, which sizes the computer's aim error
     // (lib/game/aimError.ts).
     mapId: aimMapId(world.map),
-    patches: parts.patches ?? SHIPPED_PATCHES
+    patches: parts.patches ?? SHIPPED_PATCHES,
+    scopeEye: createScopeEye(pose),
+    scopeWorld
   })
 
   /** Every projectile in the world, each with what names it across steps: the
@@ -1623,7 +1656,8 @@ export function createEngine(parts: EngineParts): Engine {
         scoped: view.scoped,
         sighting: view.sighting,
         hinge: hingeOf(game.currentPig),
-        zoom: view.zoom,
+        magnify: view.magnify,
+        eye: view.eye === null ? null : { ...view.eye },
         readying: view.readying,
         driving: view.driving,
         firing: view.firing,

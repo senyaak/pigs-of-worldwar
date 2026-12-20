@@ -22,7 +22,7 @@ import {
 import type { AimState } from './aim'
 import { createWobble, resetWobble, wobbleStep } from './wobble'
 import type { Random } from './random'
-import { createZoom, updateZoom, zoomFraction, zoomedStep, zoomsIn } from './zoom'
+import { createZoom, magnification, updateZoom, zoomFraction, zoomedStep, zoomsIn } from './zoom'
 import { FRAME_SECONDS } from './ballistics'
 import { isGun } from './projectile'
 import { weaponOf } from './weapons'
@@ -47,6 +47,10 @@ export interface SightsFrame {
    * other frame in the game.
    */
   barrel?: readonly [number, number] | null
+  /** What the scope's ray answers this frame (0x4A0550, lib/game/scopeRay.ts):
+   * the distance to the first body down the sights, or `NOTHING_HIT`. Only
+   * the zoom reads it (lib/game/zoom.ts). */
+  ray: number
 }
 
 export interface Sights {
@@ -81,7 +85,7 @@ export interface Sights {
    * mid-frame leaves along the angle the player last saw rather than one this
    * frame has already moved. Folding them together shifted both by a frame.
    */
-  turnStep(frame: SightsFrame): number
+  turnStep(frame: Omit<SightsFrame, 'ray'>): number
   /** The end of the frame: the aim itself, the tremor and the zoom. */
   advance(frame: SightsFrame): void
   /** Where the weapon points, engine units — the tremor is already IN it. One
@@ -110,8 +114,12 @@ export interface Sights {
    * what the camera reads to tell the two apart (three/chase.ts).
    */
   sighting(holding: number | null): boolean
-  /** How far the sniper has zoomed, 0..1. */
+  /** How far the sniper has zoomed, in 4096ths of the zoom with nothing down
+   * the sights: 0 at rest, 1 at 0x1000, more past it (lib/game/zoom.ts). */
   zoom(): number
+  /** How many times the view magnifies: the library's live focal over 15,
+   * gliding toward the zoom's target (lib/game/zoom.ts). */
+  magnify(): number
 }
 
 export function createSights(random: Random = Math.random): Sights {
@@ -178,7 +186,7 @@ export function createSights(random: Random = Math.random): Sights {
       // …and the tremor's other axis, as the LAST frame left it.
       return swung + shivered
     },
-    advance({ holding, mayAct, firing, delta, barrel = null }) {
+    advance({ holding, mayAct, firing, delta, barrel = null, ray }) {
       const sighted = held && mayAct && isGun(holding)
       // NOTHING moves the sights of a pig that may not act. `Pig::ChangeAimAngle`
       // (0x46a7f0) calls `Pig::MayAct` before it does anything and bails when
@@ -219,7 +227,7 @@ export function createSights(random: Random = Math.random): Sights {
         shivered = 0
         if (!firing) resetWobble(wobble)
       }
-      updateZoom(zoom, frames, sighted && zoomsIn(holding))
+      updateZoom(zoom, frames, sighted && zoomsIn(holding), ray)
     },
     angle: () => aim.angle,
     handed: () => handed,
@@ -231,6 +239,7 @@ export function createSights(random: Random = Math.random): Sights {
     // "клавиша G при пустой руке не двигает камеру за спину… в оригинале
     // вроде g всегда работает." It does, and now it does here.
     sighting: () => held,
-    zoom: () => zoomFraction(zoom)
+    zoom: () => zoomFraction(zoom),
+    magnify: () => magnification(zoom)
   }
 }

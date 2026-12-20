@@ -20,11 +20,6 @@ export interface SceneState {
   mapLook: THREE.Vector3
   /** Seconds the battle has been on screen. */
   time: number
-  /** The eye as of the last ENGINE frame, and which frame that was. */
-  heldEye: { x: number; y: number; z: number }
-  eyeFrame: number
-  /** Whether there is a previous height for the lag below to come from. */
-  settled: boolean
   /** …and the plates' pair, for the same reason (`plates.ts`). */
   plateEye: THREE.Vector3
   plateLook: THREE.Vector3
@@ -71,9 +66,6 @@ export const createSceneState = (engine: Engine): SceneState => {
     plateEye: new THREE.Vector3(),
     plateLook: new THREE.Vector3(),
     time: 0,
-    heldEye: { x: 0, y: 0, z: 0 },
-    eyeFrame: -1,
-    settled: false,
     lastView: 'chase',
     plates: newPlatesUp(),
     now: engine.snapshot(),
