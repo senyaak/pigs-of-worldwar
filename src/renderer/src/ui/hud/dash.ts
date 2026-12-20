@@ -3,6 +3,7 @@
 
 import type { Font } from '../font'
 import type { Sprite } from '../sprites'
+import type { ScreenTriangle } from './sights'
 
 export interface DashState {
   /** The same letters painted the heal's own colour — the pink a heal's number
@@ -33,6 +34,9 @@ export interface DashState {
   /** The fans, the heart and the plates' arrow as the files ship them, for
    * painting. */
   white: { fans: Sprite[]; heart: Sprite; pointer: Sprite } | null
+  /** The sights mask's triangles on the screen, laid once the model has loaded
+   * (ui/hud/sights.ts). */
+  mask: ScreenTriangle[]
 }
 
 export const createDashState = (): DashState => ({
@@ -47,5 +51,6 @@ export const createDashState = (): DashState => ({
   loaded: false,
   heartBeat: 0,
   painted: '',
-  white: null
+  white: null,
+  mask: []
 })

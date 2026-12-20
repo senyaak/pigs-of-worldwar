@@ -7,6 +7,8 @@
 
 import * as THREE from 'three'
 import type { Model, Sky, Texture } from '../api'
+import { SKY_FADE_CLEAR, type SkyFadeLevel } from '../../../lib/game/skyFade'
+import { setByteColour } from './byteColour'
 
 /**
  * The dome's radius across, in world units, and the height it is squashed to.
@@ -45,6 +47,10 @@ export interface SkyArt {
    * `eye` is the camera in GAME space, which is what the battle already
    * carries for the see-through test. */
   follow(eye: THREE.Vector3): void
+  /** Dim the dome to a sky-fade level (lib/game/skyFade.ts): its art times
+   * level/255, black at 0, as painted at 255. Once a drawn frame, by
+   * whatever steps the level, beside the fog's own `fade` (three/fog.ts). */
+  fade(level: SkyFadeLevel): void
   /** What a spec can hold the dome to (three/debug.ts). */
   state(eye: THREE.Vector3): SkyState
   dispose(): void
@@ -138,10 +144,28 @@ export function buildSky({ root, sky }: SkyParts): SkyArt {
     group.add(half)
   }
   root.add(group)
+  // What the fade dims: the dome's own colours, kept as they were built so a
+  // level is always laid on the originals.
+  const domeColours = halves.flatMap((half) =>
+    (half.material as THREE.MeshBasicMaterial[]).map((material) => ({ material, base: material.color.clone() }))
+  )
+  let shown = SKY_FADE_CLEAR
 
   return {
     follow(eye) {
       group.position.copy(eye)
+    },
+    // The builder's arm for the dome gives every vertex grey `level`, and
+    // texture stage 0 MODULATEs the art by it (`library/sky-fade.md` § L's
+    // other readers, 0x1000841D..0x1000843C): the art times level/255 on the
+    // screen, so the factor goes in as an sRGB grey, the exe's byte
+    // (three/byteColour.ts).
+    fade(level) {
+      if (level === shown) return
+      shown = level
+      const grey = new THREE.Color()
+      setByteColour(grey, [level / SKY_FADE_CLEAR, level / SKY_FADE_CLEAR, level / SKY_FADE_CLEAR])
+      for (const { material, base } of domeColours) material.color.copy(base).multiply(grey)
     },
     state: (eye) => ({
       mood: sky.name,

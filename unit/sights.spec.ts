@@ -172,3 +172,20 @@ test('the VIEW key opens a camera for ANY hand, and the scope only over a gun', 
   sights.setHeld(false)
   expect(sights.sighting(null)).toBe(false)
 })
+
+test('letting the sights go puts the zoom back to none on the next frame, with no glide', { tag: '@nodata' }, () => {
+  // exe: library/sights-switches.md — leaving mode 0x0E calls `afResetZoom`
+  // (0x49F8AE), which writes 15 into both the live zoom and its target
+  // (dll 0x1000FB90..0x1000FB9F): nothing is left to glide, the view is ×1 on
+  // the next frame. The remake's zoom is the 0..0x1000 creep, and the field of
+  // view is laid off it each frame (three/battle/show.ts).
+  const sights = createSights(() => 0.5)
+  const frame = { holding: SKILL.SNIPER_RIFLE, mayAct: true, firing: false, turning: 0, delta: 1 / 25 }
+  sights.rearm(SKILL.SNIPER_RIFLE)
+  sights.setHeld(true)
+  for (let step = 0; step < 40; step++) sights.advance(frame)
+  expect(sights.zoom()).toBeGreaterThan(0.25)
+  sights.setHeld(false)
+  sights.advance(frame)
+  expect(sights.zoom()).toBe(0)
+})
