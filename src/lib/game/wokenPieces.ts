@@ -33,8 +33,8 @@
 // Gone is the break handler 0x48D750 (0x4A8985), the one a blow's break runs.
 //
 // `[gap]` The thud a touch makes is #813's; what a tenth body awake does to the
-// wake is #1229's; which blows wake a piece, and the pieces it wakes beside it, are
-// #590's: nothing in a battle calls `wake` yet. A dead pig's boots, which the exe
+// wake (the count is lib/game/battle/awake.ts), which blows wake a piece, and the
+// pieces it wakes beside it, are #590's: nothing in a battle calls `wake` yet. A dead pig's boots, which the exe
 // wakes and the ground puts back to sleep (0x48EA42..0x48EA54), are #1344's.
 
 import { FRAME_SECONDS } from './ballistics'

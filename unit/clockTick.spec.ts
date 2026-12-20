@@ -22,7 +22,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { kill } from '../src/lib/game/health'
 import { SKILL } from '../src/lib/game/skills'
-import { BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
+import { BATTLE_SOUNDS, DRONE } from '../src/renderer/src/audio/battle'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { Pool } from '../src/renderer/src/audio/channels'
 import { createClockTick } from '../src/renderer/src/audio/clockTick'
@@ -137,8 +137,11 @@ const scene = (
       play(name, options = {}) {
         const voice = bank.play(name, options)
         const { gain = 1, rate = 1, pan } = options
-        if (options.loop === true) loops.push(Object.assign(told[told.length - 1], { from: game.timeLeft }))
-        else played.push({ name, gain, rate, pan })
+        if (options.loop === true) {
+          // The ambient airship drones over every battle (lib/game/ambientAirships.ts,
+          // #670): a loop of its own, not the clock's, and left out of what is heard.
+          if (name !== DRONE.sound) loops.push(Object.assign(told[told.length - 1], { from: game.timeLeft }))
+        } else played.push({ name, gain, rate, pan })
         return voice
       }
     }),

@@ -466,6 +466,25 @@ export const exposeDebug = (core: SceneCore): void => {
       })
     },
     paintAirships: (live) => core.airshipArt.paint(live),
+    ambientDrawn: () => {
+      root.updateMatrixWorld(true)
+      return core.ambientArt.drawn().map((mesh) => {
+        const round = new THREE.Box3().setFromObject(mesh).getBoundingSphere(new THREE.Sphere())
+        const along = new THREE.Vector3(1, 0, 0).applyQuaternion(mesh.quaternion)
+        const across = new THREE.Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)
+        return {
+          name: mesh.name,
+          x: round.center.x,
+          y: round.center.y,
+          z: round.center.z,
+          radius: round.radius,
+          along: { x: along.x, y: along.y, z: along.z },
+          across: { x: across.x, y: across.y, z: across.z }
+        }
+      })
+    },
+    paintAmbient: (live) => core.ambientArt.paint(live),
+    ambient: () => engine.ambient.view(),
     mines: () => mines.at().map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
     mineModels: () => mineArt.shown(),
     laidMines: () =>
