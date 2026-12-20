@@ -27,6 +27,7 @@
 // only what it does to the hold.
 
 import type { Pig } from './game'
+import { SKILL } from './skills'
 import { hurryFor } from './spend'
 
 /** A skill a pig can hold. */
@@ -43,8 +44,22 @@ export enum ClockHold {
    * handed back with the charge's seconds (0x494607): the flag is up as in
    * `Up`, the remake only remembers which writer lowers it.
    */
-  UpUntilHandBack
+  UpUntilHandBack,
+  /**
+   * Held here, with the clock's tick sounding on: 53 MEDIC and 55 HIDE. In
+   * the exe they are fired by the skill menu and raise no hold, so its tick
+   * goes on through them (`turns/clock-hold.md` § 53 MEDIC and 55 HIDE). The
+   * clock's own count through them is
+   * [#959](https://github.com/senyaak/pigs-of-worldwar/issues/959), which
+   * leaves the hold `Down` for them and this value without a writer.
+   */
+  UpTicking
 }
+
+/** The hold a press that went anywhere raises (0x493B50), and for 53 and 55,
+ * which the menu's SELECT fires instead (0x4935E5), the one above. */
+export const holdAtPress = (pressed: Pig['holding']): ClockHold =>
+  pressed === SKILL.MEDIC || pressed === SKILL.HIDE ? ClockHold.UpTicking : ClockHold.Up
 
 /**
  * The skills whose record has "watch the hurt" (+0x1D) clear — the thirteen
