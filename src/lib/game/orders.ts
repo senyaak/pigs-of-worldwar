@@ -84,6 +84,16 @@ export type Order =
    */
   | { kind: 'door'; skill: DoorSkill }
   /**
+   * **`Pig::MakeForShore` on the acting pig**, the call the arm of a mine or a
+   * charge makes from a swimming clip instead of an input word
+   * (`ai/executor-arms.md` § The arms, 0x446300; lib/game/chargeArm.ts): the
+   * pig's own walk to the nearest dry tile, state 2, which no key drives
+   * (lib/game/walkHome.ts, `makeForShore`). Done at once, no key pressed: the
+   * walk steps the pig every frame of every mode, and the turn's own driving,
+   * given no keys, follows it (lib/game/battle/driving.ts).
+   */
+  | { kind: 'shore' }
+  /**
    * **One exe frame of the computer's step back** (lib/game/stepBack.ts): the
    * BACK key held, with the LEFT key (−1) or the RIGHT key (+1) or neither,
    * the input word the exe's arm answers for that frame (0x44A9E0). Done when

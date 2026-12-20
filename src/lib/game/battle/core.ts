@@ -355,6 +355,9 @@ export function createCore(parts: BattleParts): BattleCore {
     // (lib/game/indoors.ts, `doorScan`). `core` is built below and only asked
     // inside a step.
     door: (skill) => askDoor(core, game.currentPig, skill),
+    // The arm's swim to the shore: the search and state 2 the water and the line
+    // use (lib/game/walkHome.ts), on the acting pig mid-turn.
+    shore: () => parts.walkHome.makeForShore(game.currentPig),
     // The ground the computer's step back looks at (lib/game/stepBack.ts):
     // the live flag byte, mines as they now stand, as the brain's own
     // (0x44AA7F; lib/game/aiGround.ts, `oraclesFor`).

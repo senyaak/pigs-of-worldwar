@@ -295,10 +295,11 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   is the last one plus 80.
 - `[gap]` **Not built in the fire**: the swim to the shore
   (0x448AB2..0x448AFF; the brain's own shore rung stands in). It sends the
-  acting pig ashore with `Pig::MakeForShore` mid-turn, which the computer's
-  turn does not build yet
-  ([#1002](https://github.com/senyaak/pigs-of-worldwar/issues/1002)). The
-  rest of [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574).
+  acting pig ashore with `Pig::MakeForShore` mid-turn; the brain can order
+  that walk (`shore`, `lib/game/orders.ts`; built for the charge arm by
+  [#1002](https://github.com/senyaak/pigs-of-worldwar/issues/1002)), but the
+  fire does not order it yet. The rest of
+  [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574).
 
 ## Not built
 
