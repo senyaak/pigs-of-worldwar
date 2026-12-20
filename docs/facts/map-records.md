@@ -40,8 +40,8 @@
     lowest rank first and a top marker highest first, over the classes by
     rank `0 11 5 8 1 12 9 6 2 13 7 10 3 4 14 15 16` (0x4D9600). A career's
     marker asks for its key and the two ranks above it, a defect
-    ([exe-fixes.md](exe-fixes.md)): an HV_ME never takes a GUNNER or a
-    BOMBARDIER (0x4A65DD).
+    ([exe-fixes.md](exe-fixes.md)): an HV_ME never asks for a GUNNER or a
+    BOMBARDIER (0x4A65DD), who reaches it only as a pig left over.
   - Pigs left over take the markers left over, in order (0x4A66B1).
   - A moved pig takes its marker's position, inside bit and parachute bit
     (0x4A6704..0x4A6802). Its facing, its record and its fallback spot stay

@@ -72,8 +72,9 @@ const BY_RANK: readonly PigClass[] = [0, 11, 5, 8, 1, 12, 9, 6, 2, 13, 7, 10, 3,
 /**
  * The ranks a career marker asks for, in order. The exe starts at the key and
  * steps UP with `inc edi` (0x4A65DD), three times (0x4A6598), so a key takes
- * its own top class and then the next career's first two: HV_ME takes a
- * PYROTECH, a COMMANDO or a SAPPER, and never a GUNNER or a BOMBARDIER.
+ * its own top class and then the next career's first two: HV_ME asks for a
+ * PYROTECH, a COMMANDO or a SAPPER, and never for a GUNNER or a BOMBARDIER,
+ * who reaches it only as a pig left over.
  *
  * `[exe-fix]` The `careerRanks` patch steps DOWN instead, the career's
  * three classes top first — PYROTECH, BOMBARDIER, GUNNER — the order the

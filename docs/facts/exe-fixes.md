@@ -129,9 +129,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   ([map-records.md](map-records.md)). A heavy's, an engineer's, a spy's or a
   medic's marker is keyed by its career's top class — PYROTECH 3, SABOTEUR 7,
   SPY 10, SURGEON 13 — and asks for three ranks from the key, stepping UP with
-  `inc edi` (0x4A65DD; `turns/notes.md` § Who acts FIRST). So an HV_ME takes a
-  PYROTECH, then a COMMANDO or a SAPPER, and never a GUNNER or a BOMBARDIER;
-  an ME_ME passes an ORDERLY and a MEDIC by for a HERO. The code is written to
+  `inc edi` (0x4A65DD; `turns/notes.md` § Who acts FIRST). So an HV_ME asks
+  for a PYROTECH, then a COMMANDO or a SAPPER, and never for a GUNNER or a
+  BOMBARDIER, who reaches it only as a pig left over; an ME_ME asks for a
+  SURGEON or a HERO, never for an ORDERLY or a MEDIC. The code is written to
   match a career: each key is a career's top class, and the order table
   beside it lists every career top first, `13 12 11, 10 9 8, 3 2 1, 7 6 5`
   (0x4D9648) — the walk a step DOWN takes. TRENCH's squad markers, an HV_ME
