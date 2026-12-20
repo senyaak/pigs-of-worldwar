@@ -116,7 +116,9 @@ export function drawPanels(stage: PlayerStage, columns: number): void {
 /** A pig as the screen shows it. */
 export interface ShownPig {
   name: Pig['name']
-  identity: Pig['identity']
+  /** Its portrait, the slot's `+0x3C` (0x41B1C8): for a Team Lard pig its
+   * row's, not its identity (`frontend/mardy-pigs.md`). */
+  face: Pig['face']
   /** Its class picture, or null for none. */
   badge: string | null
   /** The stripes of its career's step, or null for none. */
@@ -138,7 +140,7 @@ export function drawPig(stage: PlayerStage, slot: number, pig: ShownPig): void {
 
   // The PORTRAIT, on its own backing — `backgr~1`, which is what the enter
   // arm builds into the two slots the arm blits beside every face.
-  const face = sprites.get(`face${(pig.identity % 9) + 1}a`)
+  const face = sprites.get(`face${(pig.face % 9) + 1}a`)
   const backing = sprites.get('backgr~1')
   const inset = layout.portrait.inset
   context.drawImage(backing.image, at.x - inset, y - inset, face.width + inset * 2, face.height + inset * 2)

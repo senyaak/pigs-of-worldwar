@@ -34,8 +34,11 @@ export type PigSlot = number
 /** One pig as it is set up. */
 export interface SetUpPig {
   name: RosterPig['name']
-  /** Which of its nation's nine it is: its face and its voice. */
+  /** Which of its nation's nine it is: its voice. */
   identity: RosterPig['identity']
+  /** Its portrait: the identity, but for a Team Lard pig its row's
+   * (lib/game/lardRoll.ts). */
+  face: RosterPig['face']
   /** The nation that name and voice came from. A pig renamed by hand keeps it
    * when CHANGE TEAM gives the side another (`speech/pigs.md`). */
   origin: Player['nation']
@@ -45,6 +48,15 @@ export interface SetUpPig {
 export interface SetUpSide {
   playedBy: SidePlayedBy
   nation: Player['nation']
+  /**
+   * The nation the screen keeps for the side, `[0x4C1F58 + 4·side]`: what
+   * the first visit picked and CHANGE TEAM steps (0x42D20F, 0x42B951), and
+   * what a later side may not take. It is the team's own nation but after a
+   * MARDY PIGS, which makes the team Lard and leaves this as it was
+   * (`frontend/mardy-pigs.md` § The multi-player PLAYER screen). `NOBODY`
+   * until the side's screen first opens (0x42D19C).
+   */
+  picked: Player['nation']
   name: Player['name']
   /** All eight the record holds. Five are shown and fielded; the other three
    * still take their names out of the nine (0x482559..0x482579). */
@@ -76,7 +88,7 @@ function rollName(pigs: readonly SetUpPig[], slot: PigSlot, nation: Player['nati
   const taken = new Set(pigs.filter((_, at) => at !== slot).map((pig) => pig.identity))
   let identity = below(random, team.pigNames.length)
   while (taken.has(identity)) identity = below(random, team.pigNames.length)
-  return { ...pigs[slot], name: team.pigNames[identity], identity, origin: nation }
+  return { ...pigs[slot], name: team.pigNames[identity], identity, face: identity, origin: nation }
 }
 
 /** A side of this nation, the first `count` of its pigs named anew but those in
@@ -101,8 +113,9 @@ export const newSides = (playedBy: readonly SidePlayedBy[], teams: readonly Team
       {
         playedBy: one,
         nation,
+        picked: NOBODY,
         name: '',
-        pigs: Array.from({ length: SQUAD_SIZE }, () => ({ name: '', identity: NOBODY, origin: nation, rank: 0 })),
+        pigs: Array.from({ length: SQUAD_SIZE }, () => ({ name: '', identity: NOBODY, face: NOBODY, origin: nation, rank: 0 })),
         renamed: Array.from({ length: FIELDED }, () => false),
         visited: false
       },
@@ -122,22 +135,35 @@ const withSide = (sides: readonly SetUpSide[], at: SideNumber, side: SetUpSide):
 export function openSide(sides: readonly SetUpSide[], at: SideNumber, teams: readonly Team[], random: Random): SetUpSide[] {
   const side = sides[at]
   if (side.visited) return [...sides]
-  const taken = new Set(sides.slice(0, at).map((one) => one.nation))
+  const taken = new Set(sides.slice(0, at).map((one) => one.picked))
   let nation = below(random, NATIONS)
   while (taken.has(nation)) nation = below(random, NATIONS)
-  const ranked = { ...side, visited: true, pigs: side.pigs.map((pig, slot) => ({ ...pig, rank: FIRST_RANKS[slot] })) }
+  const ranked = {
+    ...side,
+    visited: true,
+    picked: nation,
+    pigs: side.pigs.map((pig, slot) => ({ ...pig, rank: FIRST_RANKS[slot] }))
+  }
   return withSide(sides, at, dress(ranked, nation, teams, FIELDED, random))
 }
 
-/** CHANGE TEAM: the next nation no side whose screen has opened has, its own
- * included (0x42B914..0x42B94D), the team's name and the pigs' with it. */
+/** CHANGE TEAM: the next nation after the one the screen keeps for the side
+ * that no side whose screen has opened keeps, its own included
+ * (0x42B914..0x42B94D), the team's name and the pigs' with it. A side made
+ * Team Lard steps from the nation it had before. */
 export function changeTeam(sides: readonly SetUpSide[], at: SideNumber, teams: readonly Team[], random: Random): SetUpSide[] {
-  const taken = new Set(sides.filter((one) => one.visited).map((one) => one.nation))
-  let nation = sides[at].nation
+  const taken = new Set(sides.filter((one) => one.visited).map((one) => one.picked))
+  let nation = sides[at].picked
   do nation = (nation + 1) % NATIONS
   while (taken.has(nation))
-  return withSide(sides, at, dress(sides[at], nation, teams, FIELDED, random))
+  return withSide(sides, at, dress({ ...sides[at], picked: nation }, nation, teams, FIELDED, random))
 }
+
+/** Back from a skirmish: the frontend's entry mode 2 writes each side's
+ * nation into the nation the screen keeps for it (0x427116..0x42714D), so a
+ * side made Team Lard keeps 6 there from then on. */
+export const afterSkirmish = (sides: readonly SetUpSide[]): SetUpSide[] =>
+  sides.map((side) => ({ ...side, picked: side.nation }))
 
 /** Side `at` with the pig in `slot` changed. */
 const withPig = (side: SetUpSide, slot: PigSlot, pig: SetUpPig): SetUpPig[] =>

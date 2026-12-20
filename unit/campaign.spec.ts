@@ -32,7 +32,7 @@ const api = {
 }
 
 const pigs = Array.from({ length: SQUAD_SIZE }, (_, i) => `PIG ${i + 1}`)
-const raise = (name: string): void => void campaign.begin(name, 0, newSquad(pigs, []))
+const raise = (name: string): void => void campaign.begin(name, 0, newSquad(pigs, [], 0))
 
 /** The army in a slot's file. */
 function armyIn(slot: string): SavedArmy {

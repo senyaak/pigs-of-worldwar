@@ -3,6 +3,7 @@
 
 import { objectBlips, pigBlips } from '../../../../lib/game/scanner'
 import type { Blip, Eye } from '../../../../lib/game/scanner'
+import { SHIPPED_PATCHES } from '../../../../lib/game/patches'
 import type { Listener } from '../../contracts/sound'
 import type { SceneCore } from './core'
 
@@ -43,8 +44,12 @@ export const listener = (core: SceneCore): Listener => {
  * asked whether the record is still standing.
  */
 export const blips = ({ assets, game, props }: SceneCore): Blip[] => [
-  ...pigBlips(game.players, game.players.indexOf(game.currentPlayer), performance.now() / 1000, (pig) =>
-    game.waiting(pig)
+  ...pigBlips(
+    game.players,
+    game.players.indexOf(game.currentPlayer),
+    performance.now() / 1000,
+    (pig) => game.waiting(pig),
+    SHIPPED_PATCHES
   ),
   ...objectBlips(assets.objects, (id) => !props.drawn(id))
 ]

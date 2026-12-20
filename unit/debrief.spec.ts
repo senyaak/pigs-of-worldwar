@@ -23,7 +23,7 @@ import { newArmySettings } from '../src/lib/game/armySettings'
 import { RowFace, debriefRows } from '../src/renderer/src/ui/debriefRows'
 
 const NAMES = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT']
-const squadOf = (): ReturnType<typeof newSquad> => newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6])
+const squadOf = (): ReturnType<typeof newSquad> => newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6], 0)
 
 test('R2: boot camp ends without the debrief, every other position on it', { tag: '@nodata' }, () => {
   // exe: debrief/notes.md § Position 0, 0x47E61F — the level runner compares

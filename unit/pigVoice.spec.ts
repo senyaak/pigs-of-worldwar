@@ -95,7 +95,7 @@ const marker = (side: number, player: boolean, x = 0): MapObject => {
   } as unknown as MapObject
 }
 
-test('a squad hands each pig the voice its NAME earns', { tag: '@nodata' }, () => {
+test('a squad hands each pig the voice its name ROW earns', { tag: '@nodata' }, () => {
   const teams: Team[] = [
     { name: 'TOMMYS', pigNames: ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY'] },
     { name: 'LES', pigNames: ['PIERRE', 'JACQUES', 'ANDRE', 'RENE', 'CLAUDE'] }
@@ -106,14 +106,15 @@ test('a squad hands each pig the voice its NAME earns', { tag: '@nodata' }, () =
     marker(5, false, 3),
     marker(5, false, 4)
   ]
-  // The CAMPAIGN's own side is fielded off the roster, and its names came out
-  // of this very list at NEW GAME — so BASIL keeps BASIL's voice even though
-  // it stands in slot 0 of a three-pig mission.
+  // The CAMPAIGN's own side is fielded off the roster, each pig with its
+  // row's identity — so BASIL keeps BASIL's voice even though it stands in
+  // slot 0 of a three-pig mission (exe: speech/pigs.md, the voice is
+  // `[slot+2]` + 1).
   const squads = mapSquads(objects, teams, [0, 1], {
     name: 'MINE',
     pigs: [
-      { name: 'BASIL', pigClass: 0, rotations: freshRotations() },
-      { name: 'JONES', pigClass: 0, rotations: freshRotations() }
+      { name: 'BASIL', pigClass: 0, rotations: freshRotations(), identity: 2, origin: 0 },
+      { name: 'JONES', pigClass: 0, rotations: freshRotations(), identity: 0, origin: 0 }
     ]
   })
   expect(squads[0].pigVoices).toEqual([3, 1])
@@ -121,7 +122,7 @@ test('a squad hands each pig the voice its NAME earns', { tag: '@nodata' }, () =
   expect(squads[1].pigVoices).toEqual([1, 2])
 })
 
-test('a DRAFTED pig, whose name is nobody\'s row, takes its slot', { tag: '@nodata' }, () => {
+test('a DRAFTED pig, whose name is nobody\'s row, speaks with its identity', { tag: '@nodata' }, () => {
   const teams: Team[] = [
     { name: 'TOMMYS', pigNames: ['JONES', 'DEN', 'BASIL'] },
     { name: 'LES', pigNames: ['PIERRE', 'JACQUES'] }
@@ -130,11 +131,13 @@ test('a DRAFTED pig, whose name is nobody\'s row, takes its slot', { tag: '@noda
   const squads = mapSquads(objects, teams, [0, 1], {
     name: 'MINE',
     pigs: [
-      { name: 'DRAFT1', pigClass: 0, rotations: freshRotations() },
-      { name: 'BASIL', pigClass: 0, rotations: freshRotations() }
+      { name: 'DRAFT1', pigClass: 0, rotations: freshRotations(), identity: 1, origin: 0 },
+      { name: 'BASIL', pigClass: 0, rotations: freshRotations(), identity: 2, origin: 0 }
     ]
   })
-  expect(squads[0].pigVoices).toEqual([1, 3])
+  // exe: speech/pigs.md — the voice is the slot's identity `[slot+2]` + 1,
+  // which `Recruit` gives a draft like any pig (0x482765), whatever its name.
+  expect(squads[0].pigVoices).toEqual([2, 3])
 })
 
 // ——— the TURN's opening, by side: a human's pig speaks, the computer's hums ———

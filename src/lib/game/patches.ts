@@ -8,8 +8,9 @@
 // it to the brain with every decision's facts (lib/game/ai.ts, `AiFacts`); the
 // pause menu's draw reads it for its bars (lib/game/pauseMenu.ts, `barPasses`);
 // the skirmish table for its awards (lib/game/skirmishTable.ts); the map's load
-// for its trees (lib/game/treeSwap.ts) and for where the squad stands
-// (lib/game/careerMarkers.ts, through lib/game/muster.ts).
+// for its trees (lib/game/treeSwap.ts), for where the squad stands
+// (lib/game/careerMarkers.ts, through lib/game/muster.ts), and for the
+// dashboard's map of Team Lard's blips (lib/game/scanner.ts).
 
 /** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
 export interface Patches {
@@ -44,7 +45,20 @@ export interface Patches {
    * class, where the exe walks them up into the next career.
    */
   readonly careerRanks: boolean
+  /**
+   * **Team Lard's blips have a colour of their own** (lib/game/scanner.ts,
+   * `blipColour`): skin 6 takes Lard's row of the words' seven colours, where
+   * the exe reads past the blips' six into the ground palette's brown.
+   */
+  readonly lardBlip: boolean
 }
 
 /** The shipped game: every patch off, the exe as it is. */
-export const SHIPPED_PATCHES: Patches = { walk: false, pauseBar: false, awardSide: false, treeModels: false, careerRanks: false }
+export const SHIPPED_PATCHES: Patches = {
+  walk: false,
+  pauseBar: false,
+  awardSide: false,
+  treeModels: false,
+  careerRanks: false,
+  lardBlip: false
+}

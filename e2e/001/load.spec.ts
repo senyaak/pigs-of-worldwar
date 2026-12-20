@@ -56,7 +56,8 @@ test('a saved campaign is listed and loads back to its squad', async ({ app }) =
 const plant = (): void => {
   const squad = newSquad(
     ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY'],
-    [0, 1, 2, 3, 4, 5, 6, 7]
+    [0, 1, 2, 3, 4, 5, 6, 7],
+    0
   )
   fs.mkdirSync(SAVE_DIR, { recursive: true })
   const now = new Date().toISOString()

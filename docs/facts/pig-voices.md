@@ -101,6 +101,12 @@ and death lines are written up where they are built,
   (`src/renderer/src/ui/battle/open.ts`), and a won mission puts them on the
   roster (`voiced`, `src/lib/game/roster.ts`). Spec: `unit/save.spec.ts`,
   `unit/pigVoice.spec.ts`.
+- **A campaign pig's voice is its roster slot's identity + 1, its tongue its
+  name row's nation**, for a renamed pig and a DRAFT as for any (`[slot+2]`,
+  `[slot+3]`, written by the roller 0x482520 and read by the battle's build).
+  `[exe]` `speech/pigs.md`, `frontend/mardy-pigs.md` § The pigs. Code: the
+  own side of `mapSquads`, `src/lib/game/muster.ts`. Spec:
+  `unit/pigVoice.spec.ts`, `unit/mardyPigs.spec.ts`.
 - **A new pig starts all three at nought**: `Pig::Init` zeroes them
   (0x482221..0x482227), for the eight a team is born with (0x4826B5) and for
   every DRAFT (0x48273B). A pig that gets up after a mission keeps its own,

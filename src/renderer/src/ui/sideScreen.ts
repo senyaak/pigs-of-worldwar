@@ -318,7 +318,7 @@ export function initSideScreen(handlers: {
     pigs().forEach((shown, slot) => {
       drawPig(stage, slot, {
         name: shown.name,
-        identity: shown.identity,
+        face: shown.face,
         badge: sideBadge(shown.rank),
         stripes: null,
         lit: slot === pig,
