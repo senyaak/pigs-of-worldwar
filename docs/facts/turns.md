@@ -102,7 +102,7 @@
   `unit/hurtWatch.spec.ts`, `unit/deathAtTurnEnd.spec.ts`,
   `e2e/002/hurt-visit.spec.ts`, `e2e/002/death-at-turn-end.spec.ts`. Where
   the camera stands is [camera.md](camera.md). `[exe]`
-- `[gap]` **What is not built of that look.** Mode 16 also waits for the hurt
+- `[gap]` **What is not built of that look** (#1438). Mode 16 also waits for the hurt
   pig's own line to end before it looks again (0x491A5B); the remake keeps no
   line for a pig other than the acting one, and the look says none. Nothing
   shows the wait is reached: a pig's line starts only on its own press of FIRE,
