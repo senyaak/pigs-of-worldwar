@@ -254,7 +254,8 @@ export interface Api {
   loadFrontendImages(entryNames: string[]): Promise<FrontendImagesResult>
   /** The debrief's loose BMPs out of Language/Tims/debrief, magenta punched. */
   loadDebriefImages(names: string[], blackKeyed?: string[]): Promise<FrontendImagesResult>
-  /** Loose BMPs out of any Language/Tims folder — PigMap, Briefing, Papers —
+  /** Loose BMPs out of any Language/Tims folder — PigMap, Briefing, Papers,
+   * or `''` for Language/Tims itself —
    * with only the `keyed` names magenta-punched (a full page is not), and the
    * `cornerKeyed` ones punched on their own top-left texel's colour. */
   loadLanguageImages(

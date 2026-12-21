@@ -11,6 +11,12 @@
 // chain in front of it. Position 1 alone pastes the ENEMY's portrait —
 // `level1n<nation>.bmp`, colour-keyed — into the page at (342, 190).
 //
+// A battle of MORE THAN ONE SIDE — MULTI-PLAYER's, GENERATE's, the network's
+// — loads under the multi-player picture `loadmult.bmp` instead, with the
+// same bar, and starts the moment the load is in: no PRESS ANY KEY
+// (`pigmap/loading-page.md`, 0x47E0EE, 0x47E981, 0x47E2BC;
+// lib/game/loadPage.ts).
+//
 // Our level load has no 17 stages to report, so the bar walks on its own
 // clock to the last step and holds there until the load resolves
 // (`[CHECK — remake]` for the walking speed; the geometry is the exe's).
@@ -24,11 +30,10 @@ import { anyKey } from '../input/bindings'
 import { loadLanguageSprites } from './sprites'
 import type { Sprite } from './sprites'
 import { nationArt } from '../../../lib/game/pigmap'
+import { LOAD_BAR, MULTI_PLAYER_PAGE, barFill, holdsForKey, pageArt } from '../../../lib/game/loadPage'
 import { reportFailure } from '../failures/report'
 
-/** The bar: at (152, 451), 330 wide and 15 tall, filled in 17 steps
- * (0x4BC8F0/8F8/900/910, authored 640×480). */
-const BAR = { x: 152, y: 451, width: 330, height: 15, steps: 17 }
+const BAR = LOAD_BAR
 /** How long the bar takes to walk to its LAST step while the real load
  * runs underneath — `[CHECK — remake]`. */
 const WALK_MS = 2500
@@ -45,9 +50,9 @@ const PRESS_STEP = 2
  * when the load is in.
  *
  * Both numbers are the BAR's, not taste: the line comes up from under its
- * bottom edge and stops centred on it — CHARS2 is 16 tall against the bar's
- * 15, so the centre rounds one pixel high. Only the creep's start and its
- * step were ever read out of the exe (0x45D2E0); where it stops is play's.
+ * bottom edge and stops centred on it — CHARS2 is 16 tall, as tall as the
+ * bar is drawn. Only the creep's start and its step were ever read out of
+ * the exe (0x45D2E0); where it stops is play's.
  */
 const PRESS_FROM = BAR.y + BAR.height
 const PRESS_TOP = BAR.y + Math.round((BAR.height - 16) / 2)
@@ -60,15 +65,27 @@ export interface Briefing {
   enter(): void
   leave(): void
   /**
-   * Show the page for `position` (0 = the training ground) and hold it while
-   * `loading` runs. Once both the load and the bar are done, PRESS ANY KEY —
-   * and a key already pressed counts, so a player who mashes is not asked
-   * twice. `enemy` is the nation faced, pasted in on position 1 alone.
+   * Show the page for a battle of `sides` sides and hold it while `loading`
+   * runs. One side is the campaign's: the page for `position` (0 = the
+   * training ground), and once the load is in, PRESS ANY KEY — a key already
+   * pressed counts, so a player who mashes is not asked twice. `enemy` is the
+   * nation faced, pasted in on position 1 alone. More sides is the
+   * multi-player picture, which neither reads, and the battle starts as soon
+   * as the load is in.
    */
-  show(position: number, enemy: number | null, loading: Promise<boolean>): void
+  show(sides: number, position: number, enemy: number | null, loading: Promise<boolean>): void
   /** The load is in and a key would start the mission — what a spec polls. */
   ready(): boolean
+  /** What the canvas was last given since `show`: the page's name, and the
+   * widest bar fill blitted, in the page's 640 — the paint check's count. */
+  drawn(): Drawn
   layout: Record<string, never>
+}
+
+/** What `draw` laid on the canvas since the page went up. */
+export interface Drawn {
+  page: string | null
+  fill: number
 }
 
 export function initBriefing(handlers: {
@@ -87,7 +104,11 @@ export function initBriefing(handlers: {
   let visible = false
 
   let page: Sprite | null = null
+  let pageName: string | null = null
   let bar: Sprite | null = null
+  /** Whether the loaded page waits for a key: a battle of one side's only. */
+  let holds = true
+  const laid: Drawn = { page: null, fill: 0 }
   let began = 0
   let loadedOk: boolean | null = null
   let keyed = false
@@ -126,25 +147,25 @@ export function initBriefing(handlers: {
     if (!context) return
     context.fillStyle = '#000'
     context.fillRect(0, 0, canvas.width, canvas.height)
-    if (page) context.drawImage(page.image, 0, 0, canvas.width, canvas.height)
+    if (page) {
+      context.drawImage(page.image, 0, 0, canvas.width, canvas.height)
+      laid.page = pageName
+    }
 
     // The bar walks its 17 steps on the clock and holds one short until the
-    // load really is in; the art is stretched over the exe's own rectangle.
+    // load really is in. The exe blits the bar art's top 15 rows, as wide as
+    // the fill, onto a rectangle that wide and 16 high (lib/game/loadPage.ts).
     // It is GONE the moment the load is in — `[play]`: the bar says "wait",
     // and there is nothing left to wait for, so the rectangle it was filling
     // goes to the words instead (PRESS_TOP above).
     const walked = Math.min(BAR.steps - 1, Math.floor(((now - began) / WALK_MS) * BAR.steps))
-    const steps = ready() ? 0 : walked
-    if (bar && steps > 0) {
-      const fraction = steps / BAR.steps
-      context.drawImage(
-        bar.image,
-        0, 0, bar.width * fraction, bar.height,
-        BAR.x, BAR.y, BAR.width * fraction, BAR.height
-      )
+    const fill = barFill(ready() ? 0 : walked)
+    if (bar && fill > 0) {
+      context.drawImage(bar.image, 0, 0, fill, BAR.sourceHeight, BAR.x, BAR.y, fill, BAR.height)
+      laid.fill = Math.max(laid.fill, fill)
     }
 
-    if (ready() && font) {
+    if (holds && ready() && font) {
       if (pressY > PRESS_TOP) pressY -= PRESS_STEP
       font.draw(
         context,
@@ -193,7 +214,7 @@ export function initBriefing(handlers: {
       visible = false
       run(false)
     },
-    show(position, enemy, loading) {
+    show(sides, position, enemy, loading) {
       page = null
       bar = null
       began = performance.now()
@@ -201,19 +222,23 @@ export function initBriefing(handlers: {
       keyed = false
       started = false
       pressY = PRESS_FROM
+      holds = holdsForKey(sides)
+      laid.page = null
+      laid.fill = 0
       void this.load()
-      const pageName = `level${position}`
-      const names = [pageName, 'loadbar']
-      const overlay = position === 1 && enemy !== null ? `level1n${nationArt(enemy)}` : null
-      if (overlay) names.push(overlay)
-      void loadLanguageSprites('Briefing', names, overlay ? [overlay] : [])
+      const name = pageArt(sides, position)
+      pageName = name
+      const mission = name !== MULTI_PLAYER_PAGE
+      const overlay = mission && position === 1 && enemy !== null ? `level1n${nationArt(enemy)}` : null
+      void loadPageArt(name, overlay)
         .then((art) => {
-          bar = art.get('loadbar')
-          const sheet = art.get(pageName)
-          if (!overlay) {
+          bar = art.bar
+          const sheet = art.page
+          if (art.overlay === null) {
             page = sheet
             return
           }
+          const portrait = art.overlay
           // Position 1 pastes the enemy's portrait into the page — the exe's
           // colour-keyed blit at (342, 190).
           const composed = new OffscreenCanvas(sheet.width, sheet.height)
@@ -223,7 +248,7 @@ export function initBriefing(handlers: {
             return
           }
           context.drawImage(sheet.image, 0, 0)
-          context.drawImage(art.get(overlay).image, PORTRAIT.x, PORTRAIT.y)
+          context.drawImage(portrait.image, PORTRAIT.x, PORTRAIT.y)
           void createImageBitmap(composed).then((image) => {
             page = { ...sheet, image }
           })
@@ -236,10 +261,38 @@ export function initBriefing(handlers: {
           handlers.onFailed()
           return
         }
-        if (keyed) go()
+        // A page that holds waits for a key, one pressed early included; one
+        // that does not hands over at once (0x47E2BC).
+        if (keyed || !holds) go()
       })
     },
     ready,
+    drawn: () => ({ ...laid }),
     layout: {}
   }
+}
+
+/** The page's art: the page itself, the bar, and position 1's portrait. */
+interface PageArt {
+  page: Sprite
+  bar: Sprite
+  overlay: Sprite | null
+}
+
+/**
+ * Load the page `name` with the bar, and `overlay` colour-keyed when there is
+ * one. The mission pages lie in `Language/Tims/Briefing` beside the bar;
+ * `loadmult.bmp` lies loose in `Language/Tims` (0x4CFB68).
+ */
+async function loadPageArt(name: string, overlay: string | null): Promise<PageArt> {
+  if (name === MULTI_PLAYER_PAGE) {
+    const [loose, briefing] = await Promise.all([
+      loadLanguageSprites('', [name]),
+      loadLanguageSprites('Briefing', ['loadbar'])
+    ])
+    return { page: loose.get(name), bar: briefing.get('loadbar'), overlay: null }
+  }
+  const names = overlay === null ? [name, 'loadbar'] : [name, 'loadbar', overlay]
+  const art = await loadLanguageSprites('Briefing', names, overlay === null ? [] : [overlay])
+  return { page: art.get(name), bar: art.get('loadbar'), overlay: overlay === null ? null : art.get(overlay) }
 }
