@@ -344,6 +344,10 @@ export interface DebugHooks {
   paintAmbient(live: boolean): void
   /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
   ambient(): AmbientView | null
+  /** …and the crate a downed one let fall, while it falls or sinks
+   * (lib/game/wreckCrates.ts): its record's id, its centre, game space, and its
+   * frames of sinking left. */
+  wreckCrates(): { id: number; x: number; y: number; z: number; sinking: number }[]
   /** Let `skill`'s round go from no muzzle at `at`, game space, on the exe's
    * `aim` — 0x400 straight up — and no heading (lib/game/bullets.ts,
    * `Bullets.release`): false when `skill` is not a gun. */

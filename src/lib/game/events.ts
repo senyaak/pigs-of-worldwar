@@ -224,7 +224,7 @@ export type BattleEvent =
   /** …and a broken building or a wrecked hull threw ONE such streamer from its
    * own position, effect 0x02 made right after its blast (0x440039, 0x49ACFD,
    * `effects/streamers.md` § A broken building and a wrecked hull; lib/game/blast.ts,
-   * `goUp`). */
+   * `goUp`), and so did a downed AMBIENT AIRSHIP (lib/game/ambientWreck.ts). */
   | { kind: 'streamerThrown'; at: Point }
   /** …and something burst with NO blast of its own and let its children go
    * here: 59's fire bomb, `E_1000P` at 100 and a pitch of 0x54 + (rand &
@@ -401,6 +401,10 @@ export type BattleEvent =
    * the map, its record's command runs, and its pigs are put out. The bang is the
    * same E_1 for both (0x43FEE5, 0x49AC56). */
   | { kind: 'wrecked'; building: number; at: Point }
+  /** The AMBIENT AIRSHIP's wreck arm ran here, at its body: its bang, the same
+   * E_1 at volume 100 and pitch 90 (0x49AC56), with its blast right after
+   * (lib/game/ambientWreck.ts). Nothing of the map comes off with it. */
+  | { kind: 'ambientWrecked'; at: Point }
   /** A blast reached a ground VEHICLE here, and it rings: `I_METAL` on every one,
    * a wreck's too (0x49C744, lib/game/hullDamage.ts). */
   | { kind: 'clanged'; at: Point }
@@ -488,6 +492,17 @@ export type BattleEvent =
   | { kind: 'crateCut'; id: number }
   /** …and it is down. */
   | { kind: 'crateLanded'; id: number; at: Point }
+  /** The downed ambient airship's crate is down on dry ground, where it stops
+   * dead: no sound and no dust, its landing slot calling neither
+   * (0x466200..0x4664ED, `objects/airship-crate-fall.md`; lib/game/wreckCrates.ts).
+   * `at` is its centre where the step's box test left it, which the art is
+   * put on. */
+  | { kind: 'wreckCrateLanded'; id: number; at: Point }
+  /** …or it came down in WATER here, at the contact point: FT_WATER at 80 and
+   * `pitch`, 95 + (`rand()` & 31) drawn off the battle's stream at the landing
+   * (0x46646E, 0x466482), and effect 0x0E, the splash (0x4664B5); then it
+   * sinks. */
+  | { kind: 'wreckCrateSplashed'; id: number; at: Point; pitch: number }
   /** A pig that waited OFF THE FIELD comes in: its body is back on the map,
    * and the aeroplane that brings it is heard, BG_PLANE at volume 70 (the
    * arrival 0x467820, 0x4678D6; `parachute/drop-heights.md` § The arrival).

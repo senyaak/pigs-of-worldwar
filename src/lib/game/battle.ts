@@ -19,6 +19,7 @@
 
 import type { Aftermath } from './aftermath'
 import type { AirDrops } from './airDrop'
+import type { WreckCrates } from './wreckCrates'
 import type { Anim } from './anim'
 import { aftermathBeat, payScriptStep } from './battle/aftermathBeat'
 import { ambientGate } from './battle/ambientGate'
@@ -191,6 +192,8 @@ export interface BattleParts {
   effects: EffectField
   numbers: DamageNumbers
   airDrops: AirDrops
+  /** The downed ambient airship's crate, falling or sinking (lib/game/wreckCrates.ts). */
+  wreckCrates: WreckCrates
   dropIn: DropIn
   /** A death match's pigs coming back, and their points freed as they drop
    * in (lib/game/respawn.ts). */

@@ -204,7 +204,7 @@ test('R1: no blast hurts the boots; one hurts the tree beside them', { tag: '@no
   const boots = bootsTarget(7, at)
   // A map's breakable on the very same spot, 80 points: what the blast does to
   // a piece of scenery it meets.
-  const tree: Target = { id: 8, ...at, health: 80, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false, box: standInBox(at) }
+  const tree: Target = { id: 8, ...at, health: 80, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false, bladed: false, box: standInBox(at) }
   const events: BattleEvent[] = []
   burst(
     at,
@@ -221,10 +221,12 @@ test('R1: no blast hurts the boots; one hurts the tree beside them', { tag: '@no
   expect(events.filter((one) => one.kind === 'damaged')).toHaveLength(1)
 })
 
-test('R1: the blade passes the boots by; it strikes the tree beside them', { tag: '@nodata' }, () => {
+test('R1: the blade passes the boots by; it strikes the dummy beside them', { tag: '@nodata' }, () => {
   const at = { x: 0, y: ON_FLAT, z: 200 }
   const boots = bootsTarget(7, at)
-  const tree: Target = { id: 8, ...at, health: 80, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false, box: standInBox(at) }
+  // A DUMMY on the very same spot, on the training ground: the one place and
+  // the one kind the blade's scenery pass strikes (damage/dummy.md, 0x4762E0).
+  const dummy: Target = { id: 8, ...at, health: 1, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false, bladed: true, box: standInBox(at) }
   const events: BattleEvent[] = []
   const swinger = {
     id: 1,
@@ -239,9 +241,9 @@ test('R1: the blade passes the boots by; it strikes the tree beside them', { tag
   const strikes = createStrikes(
     {
       pigs: () => [swinger],
-      targets: [boots, tree],
+      targets: [boots, dummy],
       present: () => true,
-      training: false,
+      training: true,
       // The blade sampled on the spot itself: whatever the pass answers, it
       // catches.
       pose: { boneToWorld: () => ({ ...at }) },
@@ -251,10 +253,10 @@ test('R1: the blade passes the boots by; it strikes the tree beside them', { tag
   )
   expect(strikes.begin(swinger)).toBe(true)
   for (let step = 0; step < 600 && strikes.running(); step++) strikes.update(1 / 60, swinger)
-  expect(tree.health, 'the swing lands on the spot').toBeLessThan(80)
+  expect(events.some((one) => one.kind === 'broke' && one.target === dummy.id), 'the swing lands on the spot').toBe(true)
   // exe: weapons/melee.md § The training dummy gets the same test — the
   // strike's pass over the breakable list answers only the kinds 0x43, 0x44,
-  // 0x45 and 0x4B (0x476319); the boots are kind 1, 0x1D − 0x1C
+  // 0x45 and 0x4B (0x4762FB..0x476313); the boots are kind 1, 0x1D − 0x1C
   // (damage/remains.md, 0x48D070): never struck.
   expect(boots.health).toBe(BOOTS_POINTS)
 })
