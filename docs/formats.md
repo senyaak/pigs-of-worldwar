@@ -472,6 +472,7 @@ byte), `wt_s`, `ca-under`, `newbase` and `mapcl000`; the model's UVs fit that
 archive and not MAPICONS, which is what the exe actually binds it to.
 `TBOXTIMS.MAD` is the
 briefing bar that slides down from the top: `npro1..4`, two brass end caps
-and the black scroll between them. `FACETIMS.MAD`, despite the name, is the
-weapon panel — `wepn01..20` at 64×64, plus `croshair`, `point01/02`,
-`arrow000` and `aburst`.
+and the black scroll between them. `FACETIMS.MAD`, despite the name, holds the
+skill menu's frame — `wepn01..20`, the first fifteen 64×64 and the last five
+64×51, laid five across and four down (`skills/menu-draw.md`) — plus
+`croshair`, `point01/02`, `arrow000` and `aburst`.

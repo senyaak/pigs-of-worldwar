@@ -22,6 +22,8 @@
 import { FRAME_SECONDS } from './ballistics'
 import type { Pig } from './game'
 import type { Building } from './indoors'
+import { newMenuSlide, settleSlide, slidePass, SlideTurn } from './menuSlide'
+import type { MenuSlide } from './menuSlide'
 
 /** The two colours of a fan, 0xRRGGBB, both written with alpha 0 (0x45C197,
  * 0x45C1E7; the constructor's green, 0x455D6F). */
@@ -54,15 +56,6 @@ export const ALPHA_TEST = 8
 export const STOP_LOB = 1
 export const STOP_LEVEL = 2
 export const STOP_LOW = 4
-
-/** The weapon slot's counter: 0x13 from the constructor (0x4547D4), down 4 a
- * picture while the menu is up and back up 4 a picture after, reset at 0x14
- * (0x45927D, 0x459500, 0x459527..0x459536). */
-const SLOT_START = 0x13
-const SLOT_STEP = 4
-const SLOT_TOP = 0x14
-/** `[HUD+0xCA8]`'s "leave the slot as it is" (0x459234, 0x459AA7). */
-const SLOT_KEEP = 5
 
 /** The four fans, in the exe's order: 45..90° up, 0..45° up, 45..90° down,
  * 0..45° down (the records at 0x51C580, `library/aim-dial.md` § The pieces). */
@@ -184,8 +177,9 @@ export interface AimDial {
    * for none, and whether it was made (0x4547DE, 0x4547E8). */
   chosenFor: number
   chosen: boolean
-  /** The weapon slot: `[HUD+0xCA4]`, `[HUD+0xCA8]`, `[HUD+0xCAC]`. */
-  slot: { held: number; next: number; counter: number }
+  /** The weapon slot: `[HUD+0xCA4]`, `[HUD+0xCA8]`, `[HUD+0xCAC]`
+   * (lib/game/menuSlide.ts). */
+  slot: MenuSlide
   /** Seconds since the last picture. */
   clock: number
   /** What the last picture showed. */
@@ -204,7 +198,7 @@ export const newAimDial = (needle = 0): AimDial => ({
   needle,
   chosenFor: -1,
   chosen: false,
-  slot: { held: 0, next: 0, counter: SLOT_START },
+  slot: newMenuSlide(),
   clock: 0,
   shown: NOTHING
 })
@@ -263,56 +257,30 @@ function drawPass(dial: AimDial, feed: DialFeed, gate: boolean): number {
   return angle
 }
 
-/** 0x4591F0, the weapon slot's routine. */
+/** 0x4591F0, the weapon slot's routine: its counter, and what it asks of the
+ * dial. */
 function slotPass(dial: AimDial, feed: DialFeed, gate: boolean): void {
   const held = feed.skill ?? 0
-  const { slot } = dial
   if (!feed.local) {
     // 0x459213..0x459225.
     if (dial.chosenFor !== held) dial.chosen = false
-    return
   }
-  slot.next = SLOT_KEEP
-  const menu = feed.menu ? 1 : 0
-  if (menu === 0) {
-    if (slot.held === 0) return
-    // 0x4594CF..0x459536: the menu has shut.
-    slot.next = slot.held
-    if (slot.counter === 0) choose(dial, feed, gate)
-    slot.counter += SLOT_STEP
-    if (dial.chosenFor !== held) dial.chosen = false
-    if (slot.counter >= SLOT_TOP) {
-      slot.next = 0
-      slot.counter = SLOT_START
-    }
-    return
-  }
-  if (slot.held !== 0) {
-    slot.held = menu
-    return
-  }
-  // 0x459270..0x4592B1: the menu is up and the slot not yet with it.
-  slot.counter -= SLOT_STEP
-  slot.next = 0
-  if (slot.counter < 0) {
-    slot.counter = 0
-    slot.next = menu
-  }
-  slot.held = menu
+  const turn = slidePass(dial.slot, feed.local, feed.menu)
+  if (turn === SlideTurn.ShutAtRest) choose(dial, feed, gate)
+  // 0x459509..0x459520: the menu has shut and the skill in hand changed.
+  if ((turn === SlideTurn.Shut || turn === SlideTurn.ShutAtRest) && dial.chosenFor !== held) dial.chosen = false
 }
 
 /** 0x459550, the slot's panel: what it does to the slot and the choice. */
 function panelPass(dial: AimDial, feed: DialFeed): void {
   if (!feed.local) return
   const held = feed.skill ?? 0
-  const { slot } = dial
   // 0x4595B4..0x45960E: a new skill in hand, with the slot shut, is noted.
-  if (slot.held === 0 && dial.chosenFor !== held && held !== 0) {
+  if (dial.slot.held === 0 && dial.chosenFor !== held && held !== 0) {
     dial.chosenFor = held
     dial.chosen = true
   }
-  // 0x459AA1..0x459AAC.
-  if (slot.next !== SLOT_KEEP) slot.held = slot.next
+  settleSlide(dial.slot)
 }
 
 /** What the draw lays down this picture (0x45876A..0x458A66). */

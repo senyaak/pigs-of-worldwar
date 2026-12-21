@@ -54,7 +54,6 @@ const shutMenu: SkillMenu = {
   open: () => false,
   toggle: () => false,
   close: () => {},
-  update: () => {},
   move: () => {},
   chosen: () => null,
   selectable: () => false,

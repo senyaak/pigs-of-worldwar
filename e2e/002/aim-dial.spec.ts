@@ -47,14 +47,15 @@ const dialUntil = (page: Page, want: 'settled' | 'chosen' | 'up', ms = 10_000): 
 /**
  * Take `skill` out of the menu the way a player who looks at it does: the menu
  * up until the slot's counter has run down to 0 — five pictures from a fresh
- * one (0x45927D) — and only then FIRE // SELECT. Wrong cell: open it again and
- * move one on, as `chooseSkill` does.
+ * one (0x45927D) — and only then FIRE // SELECT. Wrong cell: open it again,
+ * on its first cell (0x492FFD), and walk one cell further, as `chooseSkill`
+ * does.
  */
 async function chooseLooking(page: Page, skill: number, cells = 12): Promise<void> {
   for (let step = 0; step < cells; step++) {
     await dialUntil(page, 'settled')
     await press(page, 'skills')
-    if (step > 0) await tap(page, 'turnRight')
+    for (let move = 0; move < step; move++) await tap(page, 'turnRight')
     await dialUntil(page, 'chosen')
     await tap(page, 'fire')
     if ((await holding(page)) === skill) return

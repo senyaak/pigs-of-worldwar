@@ -363,8 +363,10 @@ export async function loadTims(full: string): Promise<TimImage[]> {
 
 /**
  * Every BMP in one archive — `Language/Tims/MENUTIMS.MAD` is the skill menu:
- * its frame plus one 56×34 icon per skill, named after the skill rather than
- * numbered (TROTTER, KNIFE, BAYONET, … in the skill list's own order), and
+ * `menu.bmp`, a frame the exe loads and never draws (0x4576DE,
+ * `skills/menu-draw.md`; the frame it draws is FACETIMS's), plus one 56×34
+ * icon per skill, named after the skill rather than numbered (TROTTER, KNIFE,
+ * BAYONET, … in the skill list's own order), and
  * `SELECT.BMP`, the 86×52 highlight that sits over the chosen one.
  *
  * Same archive shape as the TIMs next door, different pictures inside, so
