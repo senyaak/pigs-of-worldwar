@@ -49,7 +49,8 @@ const team = (name: string, pigs: Pig[], activePig = 0, nation = 0): Player => (
   name,
   nation,
   pigs: pigs.map((one) => Object.assign(one, { nation })),
-  activePig
+  activePig,
+  strength: pigs.reduce((sum, one) => sum + one.health, 0)
 })
 
 const object = (name: string, id: number, x = 0, z = 0): MapObject =>

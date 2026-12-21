@@ -47,6 +47,8 @@ import { SKILL } from '../skills'
 import { airlift } from '../specialOps'
 import { createStandingWedge } from '../standingWedge'
 import type { StandingWedge } from '../standingWedge'
+import { createRoundLatch } from '../strengthStrip'
+import type { RoundLatch } from '../strengthStrip'
 import type { SkipLadder } from '../skipLadder'
 import { walkGrantFor } from '../walkGrant'
 import { outByDeath } from './bodies'
@@ -90,6 +92,9 @@ export interface BattleCore extends BattleParts {
   /** What each pig has dealt the other sides and how many it has killed —
    * what the computer's target pick reads (lib/game/scoreboard.ts). */
   scoreboard: Scoreboard
+  /** The once-a-round latch the strength strip waits on, `[game+0x420]`
+   * (lib/game/strengthStrip.ts). */
+  roundLatch: RoundLatch
   state: BattleState
 }
 
@@ -415,6 +420,7 @@ export function createCore(parts: BattleParts): BattleCore {
     homingAim,
     skipLadder: createSkipLadder(),
     scoreboard: createScoreboard(),
+    roundLatch: createRoundLatch(),
     dummies: createProvingDummies(
       { game, anim, tumbles: parts.tumbles, poison: parts.poison },
       emit

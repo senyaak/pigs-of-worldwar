@@ -63,9 +63,9 @@ itself, +2 a kill and −1 a loss, and the page the battle ends on are in
   `unit/respawn.spec.ts`.
 - `[exe]` **The computer's skip-turn ladder is shut** (0x496EB7).
   `lib/game/skipLadder.ts`; `unit/skipLadder.spec.ts`.
-- `[gap]` **The bar's strength strip and score lines at each comeback**
-  (0x45EC50 at 0x4677F1; `turns/strength-strip.md`) are
-  senyaak/pigs-of-worldwar#729.
+- `[exe]` **Every comeback drops the bar with its strength strip and every
+  team's score at the top left** (0x45EC50 at 0x4677F1..0x467803;
+  `turns/strength-strip.md`): [strength-strip.md](strength-strip.md).
 
 ## The sergeant
 
