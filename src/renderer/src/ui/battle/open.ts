@@ -52,6 +52,7 @@ import { missionTitle } from '../titleCard'
 import { collected, listenBar } from './bar'
 import { captureScreen } from './lastScreen'
 import type { UiCore } from './core'
+import { NETWORK_GAME } from './networkGame'
 import { paint, updateHud, updateTileText } from './paint'
 import { isRunning } from './pause'
 import { listenRecord } from './record'
@@ -66,10 +67,6 @@ export const DEFAULT_MAP = 'CAMP'
  * one `Pig::StartParachuting` hangs off a pig (three/parachute.ts). */
 export const WEAPON_ARCHIVE = 'Chars/WEAPONS.MAD'
 export const CANOPY_MODEL = 'WE_PARA'
-/** Whether this is a NETWORK game (the exe's flag `[0x51ABC8]`), which draws
- * Low pigs and plain trees on every machine. Nothing here starts one yet
- * (docs/netplay.md); the day something does, it says so here. */
-const NETWORK_GAME = false
 
 /** 'artgun', 'ARTGUN.PMG' and 'Maps/ARTGUN.PMG' all mean ARTGUN. */
 export const normalizeMap = (name: string): string =>
