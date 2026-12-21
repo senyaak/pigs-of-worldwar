@@ -71,6 +71,9 @@ export interface BattleView {
    *
    * `generated` is the level GENERATE made, whose map `name` is its set's
    * (lib/game/generated/launch.ts); null for a level with files.
+   *
+   * `stage` is called once at the end of each of the load's 17 stages — what
+   * steps the loading page's bar (ui/briefing.ts).
    */
   open(
     name: string | undefined,
@@ -82,7 +85,8 @@ export interface BattleView {
     trees?: Random,
     setUp?: readonly SetUpSide[],
     scoreGame?: ScoreGame | null,
-    generated?: GeneratedLevel | null
+    generated?: GeneratedLevel | null,
+    stage?: () => void
   ): Promise<Opened>
   close(): void
   /** Whether the dashboard has finished arriving over the battle — what the
@@ -195,8 +199,8 @@ export function initBattle(
     // MULTI-PLAYER screen made a MENU action change it, and then ONE PLAYER
     // opened CAMP's squad on LIBERATE's terrain. It cost a spec three phases
     // away — the pig walked into water it should never have been near.
-    open: (name, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated) =>
-      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated),
+    open: (name, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated, stage) =>
+      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated, stage),
     arrived: () => hud.arrived(),
     lastScreen: () => state.lastScreen,
     close() {

@@ -4,7 +4,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { LOAD_BAR, MULTI_PLAYER_PAGE, barFill, holdsForKey, pageArt } from '../src/lib/game/loadPage'
+import { LOAD_BAR, MULTI_PLAYER_PAGE, barFill, holdsForKey, pageArt, stepLoad } from '../src/lib/game/loadPage'
 
 test('R1 a battle of more than one side loads under loadmult, whatever the position', { tag: '@nodata' }, () => {
   // exe: pigmap/loading-page.md, 0x47E095 → 0x47E0EE `push esi` (1), and
@@ -57,4 +57,23 @@ test('R1 the fill is the step count times the float 1/17 times 328, truncated', 
   // The last stage fills the bar whole: the float 1/17 times 17 is a hair
   // over 1, so the truncation still gives 328.
   expect(barFill(17)).toBe(328)
+})
+
+test('R2 each stage of the load steps the bar once, 17 steps in all, and no more', { tag: '@nodata' }, () => {
+  // exe: pigmap/loading-page.md, 0x45CF90 — each of the level load's progress
+  // stages calls it once: `inc ecx` on [g+0x444] (0x45CFA4), capped at
+  // `mov ecx,11h` (0x45CFB0..0x45CFBD), then the page is drawn again.
+  let steps = 0
+  const fills: number[] = []
+  for (let stage = 0; stage < 17; stage++) {
+    steps = stepLoad(steps)
+    fills.push(barFill(steps))
+  }
+  expect(steps).toBe(17)
+  // One step a stage: every stage draws a wider bar than the one before.
+  for (let k = 1; k < fills.length; k++) expect(fills[k]).toBeGreaterThan(fills[k - 1])
+  // The last stage fills the bar whole (pigmap/loading-page.md: 17 × 1/17 × 328).
+  expect(fills[16]).toBe(328)
+  // A stage past the 17th is held at 17 (0x45CFBB `jle`, 0x45CFBD).
+  expect(stepLoad(17)).toBe(17)
 })

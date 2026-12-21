@@ -39,6 +39,14 @@ const briefingReady = (page: Page): Promise<boolean> =>
     return pow?.briefing ? pow.briefing.ready() : false
   })
 
+/** How many of the level load's stages stepped the briefing's bar since its
+ * page went up (ui/briefing.ts). */
+const briefingSteps = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const pow = (window as unknown as { pow?: { briefing?: { drawn(): { steps: number } } } }).pow
+    return pow?.briefing ? pow.briefing.drawn().steps : -1
+  })
+
 /** Whether the squad screen is still driving in — nothing takes a key while
  * a screen travels, so every walk through it waits here first. */
 const flipping = (page: Page): Promise<boolean> =>
@@ -120,11 +128,14 @@ test('declining the tutorial launches through the map: world, zoom, region, brie
   await tap(page, 'menuSelect')
 
   // The chain always ends on the BRIEFING, which is the loading screen: the
-  // bar walks while the level loads, and a key on the loaded page starts.
+  // bar steps with the level load, and a key on the loaded page starts.
   await expect(page.locator('#briefing')).toBeVisible()
   await expect
     .poll(() => briefingReady(page), { message: 'the briefing is still loading the level' })
     .toBe(true)
+  // exe: pigmap/loading-page.md, 0x45CF90 — the bar stepped once per stage
+  // of the load, 17 in all, and the load is in.
+  expect(await briefingSteps(page)).toBe(17)
   // AND IT WAITS. The key that left the map must not also answer the page it
   // opened — the briefing IS the loading screen, and play found it skipping
   // itself the moment the region handed over.

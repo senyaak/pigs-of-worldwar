@@ -34,25 +34,23 @@ import type { Sprite, SpriteSet } from './sprites'
 import {
   BANNERS,
   FLAG_STANDS,
-  MARKER_WAVE,
   REGION_PAGES,
   SITES,
   ZOOM_EASING,
   nationColour,
   regionOf,
   regionSpan,
+  markerBob,
   standsShown
 } from '../../../lib/game/pigmap'
 import { reportFailure } from '../failures/report'
 
-/** The exe's own clocks: the blink's tick, the zoom's step, the region's
- * hold and the flag reveal's cadence. The marker's bob step is
- * `[CHECK — remake]` — the wave table is read, its cadence is not. */
+/** The exe's own clocks: the blink's tick, the zoom's step and the region's
+ * hold. The flag reveal's cadence and the marker's bob are lib/game/pigmap.ts's. */
 const WORLD_MS = 2000
 const BLINK_TICK_MS = 64
 const ZOOM_STEP_MS = 50
 const REGION_MS = 10000
-const BOB_MS = 100
 /** The zoom's VEIL: alpha `easing·64` of 255, drawn over a rect of its own
  * whose travel caps at 0.75 — the second pass settled that the cap belongs
  * to the veil ALONE, the page flying the whole way (0x483010, twice-built
@@ -264,9 +262,7 @@ export function initPigMap(handlers: { onDone: () => void }): PigMap {
     if (!stand) return
     const bx = at.x + stand[0]
     const by = at.y + stand[1]
-    const beat = Math.floor(elapsed / BOB_MS) % (MARKER_WAVE.length * 2 - 2)
-    const wave =
-      MARKER_WAVE[beat < MARKER_WAVE.length ? beat : MARKER_WAVE.length * 2 - 2 - beat] ?? 0
+    const wave = markerBob(elapsed)
     const part = (name: string, x: number, y: number): void => {
       const art = tintFor(name, own)
       if (art) context.drawImage(art.image, x, y)

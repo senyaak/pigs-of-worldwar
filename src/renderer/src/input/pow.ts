@@ -696,8 +696,9 @@ declare global {
       }
       /** The BRIEFING — whether the load is in and a key would start the
        * mission, and what its canvas was given since the page went up: the
-       * page's name and the widest bar fill (ui/briefing.ts). */
-      briefing?: { ready(): boolean; drawn(): { page: string | null; fill: number } }
+       * page's name, the widest bar fill and the load stages counted
+       * (ui/briefing.ts). */
+      briefing?: { ready(): boolean; drawn(): { page: string | null; fill: number; steps: number } }
       /** THE LOAD SCREEN's grunt (ui/loadingPig.ts): the phase it is in
        * ('off' between crossings), the skin it last wore, the last frame it
        * drew, and one frame painted at once over black with the pig or

@@ -28,9 +28,14 @@ drawing is `ui/briefing.ts`; the specs `unit/loadPage.spec.ts` and
   load's step (0..17) times the float 1/17 times 328, truncated, is how wide
   it is; it takes the top 15 rows of `briefing\loadbar.bmp`, that wide, onto
   (152, 451), 16 high.
-- `[CHECK — remake]` Our level load has no 17 stages to report, so the bar
-  walks on its own clock, 2.5 s to its 16th step, and waits there for the load
-  (`WALK_MS` in `ui/briefing.ts`).
+- `[exe]` **The bar steps once per stage of the load, 17 in all, and on
+  nothing else**: each of the level load's progress stages calls 0x45CF90,
+  which counts the step up, caps it at 17 (0x45CFA4, 0x45CFB0..0x45CFBD) and
+  draws the page again (`pigmap/loading-page.md`). There is no clock: a slow
+  load is a slow bar. Ours reports its own 17 stages — which of our loads
+  makes each one is ours, the count is the exe's — through the `stage` the
+  page hands the load (`ui/battle/open.ts`, `ui/briefing.ts`,
+  `lib/game/loadPage.ts` `stepLoad`).
 
 ## When the load is in
 

@@ -19,10 +19,11 @@ test.beforeAll(() => {
 })
 
 /** What the briefing's canvas was given since its page went up: the page's
- * name and the widest bar fill blitted (ui/briefing.ts). */
-const drawn = (page: Page): Promise<{ page: string | null; fill: number }> =>
+ * name, the widest bar fill blitted and the load's stages counted
+ * (ui/briefing.ts). */
+const drawn = (page: Page): Promise<{ page: string | null; fill: number; steps: number }> =>
   page.evaluate(() => {
-    const pow = (window as unknown as { pow?: { briefing?: { drawn(): { page: string | null; fill: number } } } }).pow
+    const pow = (window as unknown as { pow?: { briefing?: { drawn(): { page: string | null; fill: number; steps: number } } } }).pow
     if (!pow?.briefing) throw new Error('window.pow.briefing is missing')
     return pow.briefing.drawn()
   })
@@ -60,6 +61,9 @@ test('R1 a MULTI-PLAYER battle loads under loadmult with its bar, and starts wit
   expect(laid.page).toBe('loadmult')
   expect(laid.fill, 'the load bar was never blitted').toBeGreaterThan(0)
   expect(laid.fill).toBeLessThanOrEqual(328)
+  // exe: pigmap/loading-page.md, 0x45CF90 — the bar steps once per stage of
+  // the load and is at 17 when the load is in (0x45CFB0, capped at 17).
+  expect(laid.steps).toBe(17)
 
   await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()
