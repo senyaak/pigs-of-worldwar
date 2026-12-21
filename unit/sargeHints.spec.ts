@@ -18,6 +18,7 @@ import { announceTurn } from '../src/lib/game/battle/handover'
 import { hintField } from '../src/lib/game/battle/hintField'
 import { createState } from '../src/lib/game/battle/state'
 import { NO_BODY } from '../src/lib/game/body'
+import { ARRIVAL_COUNT } from '../src/lib/game/crateCountdown'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
@@ -112,9 +113,8 @@ const bench = (objects: MapObject[], roll: () => number, standing = 1): Bench =>
     false,
     false,
     () => ours,
-    () => {
-      throw new Error('nothing is dropped in here')
-    },
+    // A made medal's descent, its count over, is not this spec's.
+    () => {},
     () => 0,
     roll,
     emit,
@@ -173,7 +173,11 @@ test('a pig inside, a spent command or a collected medal hint at nothing', { tag
   spent.ours.position = { x: -8458, y: 0, z: 9420 }
   spent.core.scenery.moved(spent.ours, MARKER)
   expect(hintField(spent.core).medalCommand).toBe(false)
-  // …and the medal it made is now the PROPOINT file 12 is about.
+  // exe: 0x49805C..0x49808E asks `[+0x30]`, down while the medal counts its
+  // fifty frames (0x46450D..0x464559; unit/arrivalDrop.spec.ts)…
+  expect(hintField(spent.core).point).toBe(false)
+  spent.core.scenery.countDown(ARRIVAL_COUNT)
+  // …and once it is switched on it is the PROPOINT file 12 is about.
   expect(hintField(spent.core).point).toBe(true)
 })
 

@@ -152,6 +152,7 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // EN_BIP an airship, retuned whenever the flight moves it
       // (lib/game/airship.ts).
       strikeCalled: ({ pig }) => play(BATTLE_SOUNDS.strikeWhistle, ofPig(pig)),
+      dropWhistled: ({ pig }) => play(BATTLE_SOUNDS.dropWhistle, ofPig(pig)),
       bombDropped: ({ at }) => play(BATTLE_SOUNDS.bombAway, at),
       // 59's fire bomb has no blast to carry its bang: it is said on its own
       // (lib/game/grenade.ts, `blastless`).

@@ -210,15 +210,43 @@ object is finished.
   medal lines are files 07 and 10, both said by the arm that MAKES the medal.
   `[exe]`
 
-- `[gap]` **The drop point's crate and medal are not shown as the exe shows
-  them yet**: the exe builds them with a 50-frame wait (`[pickup+0x8D]` =
-  0x32) after which they switch on under a canopy and the camera goes to them
-  (0x464BBD, `weapons/fire/empty-hand-camera.md`), calls the settle beat
-  (0x4A7A2E, 0x4A7C72), and has the acting pig whistle, `Pig::React(14)`,
-  clip 0x50 and P_WHISTL (0x4A7CCE, `anim/idle.md`). The remake's appears at
-  once, at the pig's feet, and the pig walks into it. The clock hold the two
-  arms raise (0x4A7A5F, 0x4A7CB1) is built ([turns.md](turns.md)); it lasts
-  until that crate lands or is touched, so today it is over at once.
+- **The drop point's crate or medal waits fifty frames of its own.** The
+  arrival's makers hand the pickup constructor a count of 0x32 for
+  `[pickup+0x8D]` (0x4A7A0D, 0x4A7B6D, 0x4A7C55) and 0 for the "just placed"
+  byte, so the crate turn never takes it; the count alone holds it back, put
+  0xA00 over its spot, out of the physics and not drawn (0x4644A9,
+  0x46450D..0x464559). Its own update counts it down in every mode, raising
+  `[0x537FC0]` on each frame, the flag every wait holds on (0x464B85..0x464B94);
+  on the 50th it switches itself on with 0x466010 (0x464BA4) — drawn, under a
+  new canopy, the plane's drone — and comes down from there onto its spot.
+  `weapons/fire/empty-hand-camera.md` (the row for 0x464BBD),
+  `script/move-to-objective.md`. `lib/game/crateCountdown.ts`,
+  `lib/game/scenery.ts`; `unit/arrivalDrop.spec.ts`,
+  `e2e/002/objective-arrival.spec.ts`. `[exe]`
+- **The arrival holds the turn in mode 13 until it is down.** Each arm calls
+  the settle beat 0x495420 once the pickup is made (0x4A7A2E, 0x4A7C72): from
+  the turn being played it puts the game in mode 13 with `[game+0x518]` down,
+  where the pad does nothing; the wait holds on the count and the descent, then
+  asks one quiet frame and hands the same pig back in normal mode, the camera
+  on it (0x495288 → 0x494570 → 0x494729). In a wait or a shot's sequence that
+  already stands it opens nothing (0x495426..0x49545B). The clock hold the arms
+  raise (0x4A7A5F, 0x4A7CB1; [turns.md](turns.md)) lasts until the crate lands.
+  `lib/game/battle/settleBeat.ts`; `unit/arrivalDrop.spec.ts`. `[exe]`
+- **…and the pig whistles**: `Pig::React(14)` on the pig whose turn it is
+  (0x4A7CCE), clip 0x50 for three passes and P_WHISTL at 90, its pitch 100 +
+  (rand & 15) (0x472746..0x47277D, `anim/idle.md`). `lib/game/turnReact.ts`
+  (`ARRIVAL_WHISTLE`), `lib/game/battle/objectives.ts`;
+  `unit/arrivalDrop.spec.ts`. `[exe]`
+- `[gap]` **The camera does not go to the drop point's crate yet.** On the
+  frame its count reaches 0 the exe points the camera at it in the chase
+  (0x464BB0..0x464BBD), refused while the follow camera stands; the remake's
+  view stays on the pig (senyaak/pigs-of-worldwar#1185).
+- `[gap]` **A crate coming down on a standing pig lands through it.** The drop
+  point's crate comes down on the pig's own spot; the remake's descent meets no
+  standing pig, so the crate lands and the pig takes it once it is handed back,
+  where the exe's touch slot may hand it over in the air (0x4664F0, 0x466690,
+  `objects/vehicle-touch.md`); which bodies the world step pairs with a
+  falling pickup is not read.
 
 - `[gap]` **A medal taken back does not reach the debrief yet.** The remake
   pays the SPECIAL BONUS off the PROPOINTs picked up, each named by the map
