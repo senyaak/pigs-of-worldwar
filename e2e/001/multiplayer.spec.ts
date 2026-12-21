@@ -178,7 +178,7 @@ test('MULTI-PLAYER wears SELECT TEAM s layout, with six rows of its own', async 
   expect(app.errors()).toEqual([])
 })
 
-test('NETWORK lit darkens the TEAM rows; NETWORK stays; BACK returns', async ({ app }) => {
+test('NETWORK lit darkens the TEAM rows; NETWORK opens NETWORK: CONNECT; BACK returns', async ({ app }) => {
   const { page } = app
   await open(page)
   await setSlots(page, ['PLAYER', 'PLAYER', 'CPU', 'OFF'])
@@ -199,9 +199,12 @@ test('NETWORK lit darkens the TEAM rows; NETWORK stays; BACK returns', async ({ 
   expect(Math.abs((changedCentre(plain, dark, row) ?? 0) - 460), 'PLAYER 1 is off its box').toBeLessThan(3)
   await page.locator('#mp-screen').screenshot({ path: test.info().outputPath('multi-player.png') })
 
-  // NETWORK has nothing behind it yet (senyaak/pigs-of-worldwar#701):
-  // choosing it stays on the screen.
+  // exe: frontend/multi-player-rows.md — NETWORK is action 1 to record 47,
+  // NETWORK: CONNECT (e2e/001/network.spec.ts goes on from there); BACKSPACE
+  // follows the link back.
   await tap(page, 'menuSelect')
+  await expect(page.locator('#netconnect')).toBeVisible()
+  await goBack(page, 'netConnect')
   await expect(page.locator('#multiplayer')).toBeVisible()
 
   await goBack(page, 'multiPlayer')

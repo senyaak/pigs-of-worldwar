@@ -30,7 +30,11 @@ export enum ItemKind {
   /** CAREER PATH. */
   Career = 13,
   /** CONTROLLER SETUP: the six labels, then the six keys. */
-  Controls = 15
+  Controls = 15,
+  /** NETWORK: CONNECT and NETWORK: GAMES. */
+  Network = 18,
+  /** NETWORK: PLAYERS, one box a slot. */
+  Lobby = 22
 }
 
 interface ItemSource {
@@ -71,6 +75,24 @@ const ITEMS: Record<ItemKind, ItemSource> = {
   [ItemKind.Controls]: {
     originX: 0,
     boxes: [280, 530].flatMap((x) => [250, 335, 420, 505, 590, 675].map((y) => ({ x, y, width: 270 })))
+  },
+  // Records 99..106, 370 wide, the LOAD family's rows 77 further right; the
+  // LOAD family's update, so nothing off at rest (0x4251D4; `frontend/network-connect.md`
+  // § What the five screens share).
+  [ItemKind.Network]: {
+    originX: 0,
+    boxes: [193, 247, 302, 363, 420, 475, 529, 590].map((y) => ({ x: 277, y, width: 370 }))
+  },
+  // Records 124..127, a slot each, 270 wide. Record 49's update is not read:
+  // drawn at an origin of 0 (`frontend/network-lobby.md` § What record 49 shows).
+  [ItemKind.Lobby]: {
+    originX: 0,
+    boxes: [
+      { x: 98, y: 647, width: 270 },
+      { x: 98, y: 712, width: 270 },
+      { x: 632, y: 647, width: 270 },
+      { x: 632, y: 712, width: 270 }
+    ]
   }
 }
 

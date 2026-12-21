@@ -71,14 +71,14 @@ export interface SetUpSide {
 
 /** The classes a side starts with, slots 0..7: COMMANDO, GUNNER, SCOUT, SAPPER,
  * GRUNT, and three COMMANDOs nobody sees (0x4D2A30, by 0x450B20). */
-const FIRST_RANKS: readonly SetUpPig['rank'][] = [4, 1, 8, 5, 0, 4, 4, 4]
+export const FIRST_RANKS: readonly SetUpPig['rank'][] = [4, 1, 8, 5, 0, 4, 4, 4]
 
 /** What LEFT and RIGHT step a pig through: COMMANDO, GUNNER, SCOUT, SAPPER,
  * ORDERLY, GRUNT, and round (0x42B7C6..0x42B812). */
 export const RANKS_OFFERED: readonly SetUpPig['rank'][] = [4, 1, 8, 5, 11, 0]
 
 /** `rand() % n`. */
-const below = (random: Random, n: number): number => Math.floor(random() * n)
+export const below = (random: Random, n: number): number => Math.floor(random() * n)
 
 /**
  * The name roller (0x482520): pig `slot` of a side of this nation, with a name
@@ -93,7 +93,7 @@ function rollName(pigs: readonly SetUpPig[], slot: PigSlot, nation: Player['nati
 
 /** A side of this nation, the first `count` of its pigs named anew but those in
  * a slot renamed by hand (0x42A080). */
-function dress(side: SetUpSide, nation: Player['nation'], teams: readonly Team[], count: number, random: Random): SetUpSide {
+export function dress(side: SetUpSide, nation: Player['nation'], teams: readonly Team[], count: number, random: Random): SetUpSide {
   const team = teams[nation]
   const pigs = [...side.pigs]
   for (let slot = 0; slot < count; slot++) {
@@ -103,7 +103,7 @@ function dress(side: SetUpSide, nation: Player['nation'], teams: readonly Team[]
 }
 
 /** No identity at all, which no roll is refused over. */
-const NOBODY = -1
+export const NOBODY = -1
 
 /** DONE: the sides of the game, each the nation of its place, not yet dressed
  * (`Team::Create`, 0x482660). */

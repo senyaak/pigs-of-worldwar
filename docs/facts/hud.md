@@ -172,6 +172,13 @@
   screen's time, under the pause too, as the map does. `lib/game/aimDial.ts`,
   `src/renderer/src/ui/hud/dial.ts`; `unit/aimDial.spec.ts`,
   `e2e/002/aim-dial.spec.ts`.
+
+  Open (senyaak/pigs-disasm#972): whether a band choice is ever made with the
+  dial fully up, which would leave the face cut by the alpha test until the next
+  fade (0x45C2C6), and whether the arms for a tent, a shelter or a mount with no
+  record are ever met, which take stack bytes as colours (0x45C221, 0x45C234,
+  0x45C289). The remake builds both arms as read; neither is listed as a
+  defect until it is shown reachable.
 - `[exe]` The heart's ×2: the original's plate heart is a GLYPH of the plate
   font, blinking, riding the same ×2 vertical stretch the battle draws every
   glyph with (text/notes.md).
