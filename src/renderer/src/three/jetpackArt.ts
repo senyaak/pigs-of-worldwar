@@ -163,7 +163,7 @@ export function createJetpackArt(
       // stilled it (0x4A9EE0), fading as it sinks.
       const loose: FlightShot | null =
         pack !== null && look !== null && look.drawn && packAt !== null
-          ? { id: PACK_ID, skill: SKILL.JETPACK, fuse: -1, x: packAt.x, y: packAt.y, z: packAt.z, vx: pack.vx, vy: pack.vy, vz: pack.vz, sinking: pack.sinking > 0 }
+          ? { id: PACK_ID, skill: SKILL.JETPACK, fuse: -1, x: packAt.x, y: packAt.y, z: packAt.z, vx: pack.vx, vy: pack.vy, vz: pack.vz, sinking: pack.doused }
           : null
       flying.draw(loose === null ? [] : [loose], (one) => one)
       if (loose !== null && look !== null) flying.fade(PACK_ID, look.alpha / SOLID_ALPHA)
