@@ -79,7 +79,8 @@ const look = (page: Page): Promise<Look | null> =>
     const pig = debug.currentPig()
     const flat = Math.hypot(eye.x - pig.x, -eye.z - pig.z)
     const bearing = Math.atan2(eye.x - pig.x, -eye.z - pig.z) - debug.currentHeading()
-    const round = Math.abs((((bearing * 180) / Math.PI + 540) % 360) - 180)
+    // A heading is not held to one turn, so the wrap is taken both ways.
+    const round = Math.abs((((((bearing * 180) / Math.PI + 180) % 360) + 360) % 360) - 180)
     // The lens as it points now, and a grid round the middle of its picture.
     const facing = debug.facing()
     const at = { x: eye.x + facing.x * 1000, y: eye.y + facing.y * 1000, z: eye.z + facing.z * 1000 }
