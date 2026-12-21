@@ -18,10 +18,11 @@ import { MAD_FRAMES } from '../../src/lib/game/madness'
 type Page = import('@playwright/test').Page
 
 /** exe: `weapons/gas.md` § MADNESS — the pop hands the camera the caught pig
- * (0x437600 -> 0x49EC20) and asks for mode 2, the hit camera (0x49F740(2, 0)
- * at 0x432D0E). Mode 2's approach (`weapons/fire/follow-camera.md` § The
- * handler, step 2) moves the camera toward the pig only while it is more than
- * 7000 away on the flat (`sub eax, 0x1B58`, 0x4A1538)… */
+ * (0x437600 -> 0x49EC20) and asks for mode 2, the hit camera (the pop at
+ * 0x432D0E, then 0x49F740(2, 0) at 0x432D22). Mode 2's approach
+ * (`weapons/fire/follow-camera.md` § The handler, step 2) moves the camera
+ * toward the pig only while it is more than 7000 away on the flat
+ * (`sub eax, 0x1B58`, 0x4A1538)… */
 const FOLLOW_FLAT = 7000
 /** …by a ninth of the excess a frame, truncated (the double 0.111111 at
  * 0x4BD6B0, 0x4A154D). */

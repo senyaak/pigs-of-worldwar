@@ -198,7 +198,8 @@ disasm repo.
   `settling` in `lib/game/battle/waits.ts`, `madLoose` in
   `lib/game/battle/listeners.ts`; `e2e/002/madness.spec.ts`.
 - `[exe]` **The run is watched by the follow camera, mode 2**: the pop asks
-  for it once the caught pig is the subject (`0x49F740(2, 0)` at 0x432D0E).
+  for it once the caught pig is the subject (the pop at 0x432D0E, then
+  `0x49F740(2, 0)` at 0x432D22).
   It stands still while the pig is within 7000 of it on the flat and past
   that glides a ninth of the excess a frame (`weapons/fire/follow-camera.md`
   § The handler, 0x4A1533..0x4A154D), so a mad pig, 60 a frame at most
