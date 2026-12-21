@@ -11,11 +11,23 @@
   filter (allies and corpses qualify), a random whole slot, a laugh, and a
   14-slot append cap under which loot silently vanishes — the exe's own
   off-by-one, kept. `lib/game/hide.ts`, `pickpocket.ts`;
-  `weapons/espionage.md` in the disasm repo. The decoy is REAL COVER: it
-  soaks a BULLET first — its hit points are the model's own (crate 40, bush
-  50, tree/cactus 80, the object-health table at 0x4D6D18) — and hands the
-  pig only the remainder of the hit that breaks it, a BLAST included (the
-  decoy's own effect arm runs the same falloff onto itself, 0x48EB26). The
+  `weapons/espionage.md` in the disasm repo. The decoy is REAL COVER
+  (`weapons/hidden-pig-hit.md`): every disguise holds 20 points, crate, bush
+  or tree, because `SetHidden` overwrites the model's table health with 0xA00
+  (0x47D3D4), and a crate disguise gets 10 points back once, the first time a
+  hit leaves it standing (0x48DBAE..0x48DBF8). The hidden pig's body is out
+  of the physics (0x47D3B6), so nothing reaches the PIG: a shot, a dart, a
+  flame or a fire-rain droplet stops on the decoy with its row's amount whole
+  (0x43832D → 0x48D990) — each pellet or round a hit of its own, no ×5 — and
+  a BLAST's sweep finds the decoy and not the pig (the candidates skip the
+  bit, 0x406A3F; the decoy's effect arm runs the falloff onto itself,
+  0x48EB2E). The hit's whole number floats over the decoy (0x48DAFB). The
+  hit that wears it out passes the pig only its left-over, cut to whole
+  points, as plain damage (0x48DB4E): no knock, freeze, heal, smoke, throw or
+  squeal; the decoy goes in a small puff (effect 6) when the pig took a
+  left-over, otherwise in grey smoke (effect 0x3E), and the pig is revealed.
+  The medic dart does nothing at all (0x48D9AB); the tranquilliser dart
+  breaks a fresh decoy exactly and the pig is revealed unhurt and awake. The
   GAS touches NOBODY: the hidden pig's body is out of the physics
   (`[body+0x44] & 1`, the sweep's own first test at 0x406AEA) and the
   decoy's effect arm excludes the status-gas ids 0x5C..0x61 — a bush does
