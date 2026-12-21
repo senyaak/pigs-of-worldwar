@@ -22,7 +22,8 @@ import {
   barCells,
   barPasses,
   newPause,
-  pausePress
+  pausePress,
+  pauseStopsBattle
 } from '../src/lib/game/pauseMenu'
 import {
   DWELL_FRAMES,
@@ -40,6 +41,18 @@ import type { PauseState, PauseVerb } from '../src/lib/game/pauseMenu'
 /** Walk a list of presses in, and hand back what the last one answered. */
 const press = (state: PauseState, ...verbs: PauseVerb[]): ReturnType<typeof pausePress> =>
   verbs.map((verb) => pausePress(state, verb)).slice(-1)[0]
+
+test('#718 the network game\'s pause button stops nothing; every other game\'s stops the battle', { tag: '@nodata' }, () => {
+  // exe: frontend/network-pause.md, 0x491ECA..0x491EE4 and 0x49208E..0x4920FC —
+  // with [game+0x320] set the button toggles the panel's byte and sets no
+  // mode, freezes no step and stops no sound: the battle, its turn clock and
+  // the other machines run on.
+  expect(pauseStopsBattle(true)).toBe(false)
+  // exe: frontend/network-pause.md, 0x491F97..0x491FD2 (the toggle 0x491F18,
+  // frontend/escape-and-pause.md) — elsewhere mode 8,
+  // the step frozen, the channels suspended.
+  expect(pauseStopsBattle(false)).toBe(true)
+})
 
 test('five rows, in the jump table’s own order', { tag: '@nodata' }, () => {
   expect(PAUSE_ROWS.map((row) => row.kind)).toEqual(['continue', 'master', 'sfx', 'speech', 'abort'])

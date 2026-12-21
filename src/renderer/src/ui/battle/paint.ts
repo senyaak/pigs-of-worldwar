@@ -37,6 +37,10 @@ export const paint = (core: UiCore, now: number): void => {
   const delta = state.painted === 0 ? 0 : Math.min(0.1, (now - state.painted) / 1000)
   state.painted = now
   if (!state.game || !state.scene) return
+  // A network battle held on another machine stands still, the dashboard
+  // too: no movement and no redraw (`frontend/network-battle-sync.md`
+  // § What the player sees; ui/network/battleLink.ts).
+  if (state.link !== null && state.link.holding()) return
   // The script's first two beats: the sergeant starts talking over the
   // drop, and picks up again the moment the round is under way.
   cue(core, state.scene.dropping() ? 'drop' : 'round')

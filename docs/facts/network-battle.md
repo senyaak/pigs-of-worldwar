@@ -1,0 +1,126 @@
+# The network battle: the start's wait, the others' turns, a slow link, a player who leaves
+
+A battle the NETWORK screens start ([network-screens.md](network-screens.md))
+is the exe's network game, `[0x51ABC8]` and `[game+0x320]` set
+(`frontend/network-game-flag.md`). Its machines run one battle in lockstep:
+the acting machine's turn is played on every other one. What the player sees
+is the exe's (`frontend/network-battle-sync.md`, `frontend/network-messages.md`);
+what crosses the wire and how the steps are kept together are the remake's
+([../netplay.md](../netplay.md) § The battle). Code: `lib/game/network/`
+(`records.ts`, `ring.ts`, `startWait.ts`, `stall.ts`, `leavers.ts`,
+`netBattle.ts`, `frameRecord.ts`), `lib/game/battle/departure.ts`,
+`ui/network/battleLink.ts`, `input/commandTape.ts`; specs
+`unit/networkRecords.spec.ts`, `unit/networkWaits.spec.ts`,
+`unit/networkDeparture.spec.ts`, `unit/networkLink.spec.ts`,
+`e2e/001/network-battle.spec.ts`.
+
+## The start
+
+- `[exe]` **Each machine says HERE once its battle is up**, type 2 at the
+  driver's first pass (0x461490 at 0x47F974). The remake's transport delivers
+  it, so it goes once where the exe sends it five times.
+- `[exe]` **The battle stands still, nothing drawn, until every other machine
+  has said HERE**: the first type 2 from each place counts, the count starting
+  at the players less one (0x460C68..0x460C74, 0x4610C1..0x4610DD, 0x461640).
+  The scene's frame is held whole — no input, no step, no picture — and so is
+  the dashboard (`three/scene.ts`, `holds`; `ui/battle/paint.ts`).
+- `[exe]` **After 61 seconds without one, that machine's battle ends**: the
+  whole seconds since the first frame, toward zero, more than 60
+  (`cmp edx, 0x3C; jg`, 0x47F9C9; 0x47F9D9, 0x47FC6C..0x47FC80). It ends as
+  the toolbar's walk-out does, with no page.
+
+## Another machine's turn
+
+- `[exe]` **It plays here as it was played there**, on its clock and its turn
+  timer. The exe sends the acting side's input word one record a step and
+  replays it at every other machine (0x45DC12, 0x4614F0, 0x48CEF0).
+  `[deliberate]` The remake's record is one frame of the acting machine: every
+  call its controls made to the battle, the skill menu and the hand, the three
+  sound flags the rules read (the pig's line, the sergeant's, SPEECH), and the
+  steps the frame ran (`lib/game/network/frameRecord.ts`). Played in order over
+  the same battle they give the same battle.
+- `[exe]` **The records are numbered from 1 in every battle**, slotted in a
+  ring of 15, and one message in three goes out carrying all fifteen, the
+  newest named (the reset 0x461920; the sender 0x4611B9, 0x4611FB).
+- `[exe]` **The flush.** When the turn that ends was this machine's, what is
+  held goes out (type 5, 0x48F4C9), and the count and the slot index go back
+  to 0 while the numbers run on (0x461195). So a machine that missed the
+  flush reckons the next block from the wrong slot and plays stale records
+  (0x461544): built as the exe has it, the patch `flushSlot` off
+  ([exe-fixes.md](exe-fixes.md)).
+- `[exe]` **The receiver** puts every record it has not had, from the slot of
+  the one it expects, into the ring of the side at the sender's place; a
+  repeat is dropped; more than fifteen missed takes the acting side as
+  departed, and so does a loop that comes round to its first slot
+  (0x4614F0..0x461636). The newest alone expected goes in only while a side of
+  another machine acts (0x4615F8). The ring holds 0x800 and its write never
+  tests the read (0x48CE70).
+- `[deliberate]` **Only the acting machine sends.** The exe's controller also
+  sends a non-zero word while another side acts (0x45DBB5..0x45DBC7); what
+  such records do at a third machine was not read, so the remake sends none:
+  senyaak/pigs-of-worldwar#718's PR names it for the planner.
+
+## A slow link
+
+- `[exe]` **With nothing to run on, the game freezes**: no movement and no
+  redraw until a record comes (0x48CEF0, the frame held as at the start).
+- `[exe]` **Past 5 seconds the leavers are handled, once, and the wait starts
+  again** (`jbe` at 0x48CF5F, 0x48CF6C..0x48CF75); **10 seconds after that the
+  acting side is taken as departed**, 15 in all (`ja` at 0x48CF7B, 0x48CFBB).
+- `[exe]` **A departure that ends the turn lets the steps go on**
+  (`[game+0x541]`, 0x48CFC5): they run with nobody's controls until the turn
+  passes, which clears it (0x48F4FC).
+
+## A player who leaves
+
+- `[exe]` **Who is listed.** Every machine says LEFT, type 7, as its battle
+  ends, whatever ended it (0x4614C0 at 0x47E494); a socket closed is
+  DirectPlay's DPSYS_DESTROYPLAYERORGROUP, which the host hands every machine
+  still in (`main/net/host.ts`, `gone`). Either lists the player, once, while
+  everyone is in and the game is not over (0x461850, 0x4613B2..0x4613CE).
+- `[exe]` **When the list is handled**: at every change of turn, first
+  (0x48F4D4), and once in a step's wait past 5 seconds (0x48CF6C). Not once the
+  game is over (0x4618B0).
+- `[exe]` **The departed side** (0x4616B0): a line drawn as `rand() % 13`
+  before anything else (0x4616C0), on the machine that finds the leaver
+  only, so the machines' draws part from there: built as the exe has it, the
+  patch `departureDraw` off ([exe-fixes.md](exe-fixes.md)). Nothing more for
+  an id with no side (0x461800), or a side whose HERE byte is already clear
+  (0x4616DE, 0x461719..0x461720). Otherwise one of gtext 258..270 with `>S` the
+  team's name drops in on the briefing bar (0x461736..0x461779), the machines'
+  count goes down (0x46177E..0x461789), and its pigs are taken off with
+  nothing more — no blast, no sound, no boots (0x499170, the death kind 4;
+  `damage/remains.md` § Kind 4). The turn ends first when it was theirs, and
+  after the pigs when this machine is the last one in
+  (0x461798..0x4617ED).
+- `[exe]` **A line queued at the change of turn is never seen**: the leavers
+  are handled at 0x48F4D4 and the bar is cut at 0x48F4F7 (0x45F840), which
+  drops every line that has not finished dropping in. The line shows from a
+  step's wait, the 5 s and the 15 s, and from a receiver that missed more than
+  fifteen records. `frontend/network-battle-sync.md` § What the player sees 4
+  says the line drops in at the change of turn; the paired disasm PR corrects
+  it.
+
+## The pause button
+
+- `[exe]` **In a network battle the pause button stops nothing.** With
+  `[game+0x320]` set it only toggles the panel's byte: no mode is set, no
+  step frozen and no sound stopped, so the battle, its turn clock and the
+  other machines run on (0x491ECA..0x491EE4, 0x49208E..0x4920FC;
+  `frontend/network-pause.md`). `pauseStopsBattle` in
+  `lib/game/pauseMenu.ts`, read by `ui/battle/pause.ts`; specs
+  `unit/pauseMenu.spec.ts`, `e2e/001/network-battle.spec.ts`.
+
+## Not built yet
+
+- `[gap]` **The network pause panel**: drawn over the running battle without
+  its title, the input it takes from this machine while it is open, the empty
+  input the others are sent, its closing at this player's turn and ABORT's
+  loss (`frontend/network-pause.md`). The pause button already does what the
+  exe's does to the battle — nothing stops (§ The pause button) — but it opens
+  no panel yet. No issue yet: senyaak/pigs-of-worldwar#718's PR names it for
+  the planner.
+- `[gap]` **The screen after the start's wait gives up**: the battle ends with
+  no page and the front end goes where a walk-out goes
+  (`frontend/network-battle-sync.md` § Still open).
+- `[gap]` **The battle chat line**: senyaak/pigs-of-worldwar#719.

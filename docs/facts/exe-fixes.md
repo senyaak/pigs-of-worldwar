@@ -217,6 +217,27 @@ and a mistake in it stops it. The remake handles every defect the same way
   (0x448DBA) and presses at 45°. The values a fix works with: the floor 0x200
   (0x46A87C), the window 5 (0x448DBA), the aim key's band 0x10 (0x448D99).
 
+- **A network machine that missed a flush plays stale records.** When a
+  turn of this machine's ends, the flush sends what is held and puts both the
+  count and the slot index back to 0, while the records' numbers run on
+  (0x461195; `frontend/network-battle-sync.md`). A receiver that missed that
+  message reckons the next block's start from the newest's slot and its
+  number (0x461544), and with the slots restarted it lands on records of the
+  turn before. The core restarts the slot (`flushRecords` in
+  `lib/game/network/records.ts`), pinned by `unit/networkRecords.spec.ts`.
+  `[exe-fix]` The patch `flushSlot` keeps the slot index across the flush, so
+  the slots go on with the numbers.
+
+- **The leaver's line draws a random number on one machine only.** 0x4616B0
+  draws `rand() % 13` for the line first of all (0x4616C0), on the machine
+  that handles the leaver, before it knows whether there is anything to say;
+  every later draw of the shared sequence then parts between the machines.
+  The core draws from the battle's one sequence
+  (`lib/game/battle/departure.ts`), pinned by
+  `unit/networkDeparture.spec.ts`. `[exe-fix]` The patch `departureDraw`
+  takes the line from a sequence of its own, seeded from the battle's seed,
+  so the shared one is left alone.
+
 ## Defects built as the exe has them
 
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes
@@ -479,6 +500,25 @@ and a mistake in it stops it. The remake handles every defect the same way
   (senyaak/pigs-disasm#304, #305); #438. Built as the exe has it: the
   occupant lists of `lib/game/indoors.ts`, `goIn` and `remove`, and the
   finish in `lib/game/wreck.ts`.
+- **A pig hurt while it climbs in stays on the mount's list.** The IN arm
+  lists it at the press (0x46A2C1, vehicle 0x469FBA), and `Pig::TakeDamage`'s
+  arm that cuts the climb (0x467BAA..0x467BD1) calls neither remover (0x43F880,
+  0x49A3D0). The phantom fills a place for good: a BIG_GUN, a TENT_S, a tank or
+  a boat is full for the rest of the battle; while it heads the list the other
+  side is refused and a carrier's seated pigs show no name plate
+  (0x459BC9..0x459C0D); the building's finish puts it out wherever it stands
+  (0x43F68F → 0x46A5B0). On the player's turn the blow that does it is a mine
+  trodden on, the door pressed in the one step after (0x40A296, 0x4A8955). A
+  carrier's EJECT that picks it sends it climbing into the vehicle its own
+  scan last named (0x469F7F, 0x469FB4), and crashes the exe when none is named
+  (0x49A324): the core does nothing there, the one place it leaves the exe. The
+  computer's vehicle plan from a full building ends in the same mid-climb drop
+  (0x445213, 0x46C7ED); not reachable on the shipped maps as placed. One patch
+  fixes all of it, the cut calling the remover before it drops the pig; it
+  also restores the computer's wait. Source: `objects/climb-hit.md`; #737.
+  Built as the exe has it: `lib/game/battle/doorCut.ts`, `list` in
+  `lib/game/indoors.ts`, `phantomIn` in `lib/game/ejectPig.ts`. No patch is
+  written.
 - **The vehicle a seated pig's scan named stays named after it drives off**,
   until it is destroyed (0x49A1A0..0x49A1A8). A seated pig never scans again
   (0x46D906..0x46D965), and from a full BIG_GUN or TENT_S the building scan

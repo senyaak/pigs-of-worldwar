@@ -17,6 +17,16 @@
 import type { Game } from './game'
 import type { Patches } from './patches'
 
+/**
+ * Whether the pause button STOPS the battle. In every game of one machine it
+ * does: mode 8, the step frozen, the channels suspended (0x491F97..0x491FD2).
+ * In the NETWORK game (`[game+0x320]` = 1) it never does: the button only
+ * toggles the panel's byte, and no mode is set, no step frozen and no sound
+ * stopped, so the battle, its clock and the other machines run on
+ * (0x491ECA..0x491EE4, 0x49208E..0x4920FC; `frontend/network-pause.md`).
+ */
+export const pauseStopsBattle = (networkGame: boolean): boolean => !networkGame
+
 /** `-GAME PAUSED-`, drawn green above the rows (0x45ACD8). */
 export const PAUSE_TITLE = 173
 

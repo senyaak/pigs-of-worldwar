@@ -5,6 +5,7 @@ import { INOUT_CLIP } from '../buildings'
 import { clipSeconds } from '../clips'
 import {
   DOOR_FROM,
+  advanceCarry,
   carryIn,
   carryOut,
   clearHeight,
@@ -39,7 +40,7 @@ const doorSkillOf = (mount: MountClass): DoorSkill => (mount === 'vehicle' ? VEH
  * only matters when something else raised it, such as a map script's crate
  * still coming down (lib/game/crateClock.ts).
  */
-const doorShot = (core: BattleCore, acting: Pig): void => {
+export const doorShot = (core: BattleCore, acting: Pig): void => {
   const { state } = core
   const skill = state.doorSkill
   state.doorSkill = null
@@ -48,6 +49,27 @@ const doorShot = (core: BattleCore, acting: Pig): void => {
     return
   }
   core.emit({ kind: 'shot', pig: acting.id, skill })
+}
+
+/**
+ * **The climb IN, onto `doorway`**: the clip carries him, and he goes in when it
+ * has run. The IN arm's first frame lists him on the mount already, before the
+ * crouch (`Indoors.list`; 0x46A2C1, 0x469FBA), and names it as his
+ * `[pig+0x170]` (0x46A2BB, 0x469FB4), which is where the clip's end puts him.
+ */
+export const climbInto = (core: BattleCore, acting: Pig, doorway: Building): void => {
+  const { indoors, anim, state } = core
+  // A pig already in the air has no crouch to do: both IN arms put the cursor
+  // straight on the first marker for one (0x46A24A, 0x469F43).
+  const inTheAir = state.loco.airborne !== null
+  state.climbing = acting
+  state.climbingInto = doorway
+  state.climbThrown = false
+  state.doorSkill = doorSkillOf(doorway.mount)
+  state.doorstep = copyLocomotion(state.loco)
+  state.carry = carryIn(doorway, state.loco, clipSeconds(core.clips[INOUT_CLIP]), inTheAir)
+  indoors.list(acting, doorway)
+  anim.playOnce(acting, INOUT_CLIP, inTheAir ? DOOR_FROM : 0)
 }
 
 /** The door asked for, and a climb or a leap finishing; true when the door has the frame. */
@@ -72,18 +94,6 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     state.doorRequested = false
     state.doorInto = null
   }
-  /** The climb IN, onto `doorway`: the clip carries him, and he goes in when it
-   * has run. */
-  const climbInto = (doorway: Building): void => {
-    // A pig already in the air has no crouch to do: both IN arms put the cursor
-    // straight on the first marker for one (0x46A24A, 0x469F43).
-    const inTheAir = state.loco.airborne !== null
-    state.climbing = acting
-    state.doorSkill = doorSkillOf(doorway.mount)
-    state.doorstep = copyLocomotion(state.loco)
-    state.carry = carryIn(doorway, state.loco, clipSeconds(core.clips[INOUT_CLIP]), inTheAir)
-    anim.playOnce(acting, INOUT_CLIP, inTheAir ? DOOR_FROM : 0)
-  }
   // **THE COMPUTER'S DOOR IN**, onto the mount its request names: from its feet,
   // or from inside a building, whose IN arm into a vehicle tests no state
   // (0x469BF6 → 0x469F21; `objects/building-to-vehicle.md`). Unseen from a
@@ -91,8 +101,7 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
   if (state.doorInto !== null) {
     const into = state.doorInto
     state.doorInto = null
-    climbInto(into)
-    state.climbingInto = into
+    climbInto(core, acting, into)
     return true
   }
   if (state.doorRequested) {
@@ -132,22 +141,30 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     // to hand back (lib/game/indoors.ts).
     const doorway = indoors.reachable(acting)
     if (doorway) {
-      climbInto(doorway)
+      climbInto(core, acting, doorway)
       return true
     }
   }
   // …and the climb finishing is what puts him inside. Asked before anything is
-  // driven, so the frame he lands in is the frame he is gone.
-  if (state.climbing === acting && !anim.animating(acting)) {
+  // driven, so the frame he lands in is the frame he is gone. A climb another
+  // pig's landing threw waits for the climber to come down and get up: the
+  // tumbling clip never runs out while it flies, and the get-up after it is the
+  // climb's last clip (`objects/climb-thrown.md` § The climb goes on inside the
+  // update's attack path, 0x46E5E6..0x46E5F4, 0x4714E7).
+  const thrownStill = state.climbThrown && state.loco.airborne !== null
+  if (state.climbing === acting && !thrownStill && !anim.animating(acting)) {
+    const into = state.climbingInto
     state.climbing = null
+    state.climbingInto = null
+    state.climbThrown = false
     state.carry = null
     doorShot(core, acting)
     // …and the footing he climbed FROM goes in with him, to be handed back at
     // the door — not the one the glide ended on, which is the middle of a box.
-    // The computer's climb goes into the mount it named (`goIn`).
-    if (state.climbingInto !== null) indoors.goIn(acting, state.climbingInto, state.doorstep ?? state.loco)
-    else indoors.enter(acting, state.doorstep ?? state.loco)
-    state.climbingInto = null
+    // He is already on the mount's list: the toggle's IN half seats him through
+    // `[pig+0x170]` and adds nothing (0x47CB5B..0x47CB9B).
+    if (into === null) console.warn(`doors: pig ${acting.id} finished a climb with no mount named`)
+    else indoors.settle(acting, into, state.doorstep ?? state.loco)
     state.doorstep = null
     return true
   }
@@ -181,6 +198,29 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     return true
   }
   return false
+}
+
+/**
+ * **A door clip runs on through the beat after a blow.** A blast in mode 6 — a
+ * mine the pig trod on, going off 13 to 21 steps later — changes no mode of the
+ * exe (`objects/climb-hit.md` § Which blasts a mode-6 step sees), and a climb
+ * holds mode 11 until its clip runs out into the toggle (0x46E704, 0x473600).
+ * The remake's beat after a blow answers nothing past it and waits on the climb
+ * (`settling`), so the clip's carry and its end are stepped here, before that
+ * beat; the beat's own `flyOn` steps a pig whose climb a hurt has cut.
+ */
+export const doorThroughBlow = (core: BattleCore, acting: Pig, delta: number): void => {
+  const { game, indoors, state } = core
+  if (state.aftermath === null) return
+  const leaving = state.leaving !== null && state.leaving.pig === acting
+  if (state.climbing !== acting && !leaving) return
+  if (doorBeat(core, acting)) return
+  if (state.carry !== null && !advanceCarry(state.carry, state.loco, delta)) state.carry = null
+  // A pig climbing from a building into a vehicle is still in the building, and
+  // not on the map (lib/game/battle/driving.ts).
+  if (indoors.inside(acting) === null) {
+    game.moveCurrentPig(state.loco.x, state.loco.y, state.loco.z, state.loco.heading)
+  }
 }
 
 /**

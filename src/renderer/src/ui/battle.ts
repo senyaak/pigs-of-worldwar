@@ -17,7 +17,12 @@ import { battleKeys } from '../input/bindings'
 import { controller } from '../input/controller'
 import { exposeConsole } from './battle/console'
 import type { UiCore } from './battle/core'
-import { DEFAULT_MAP, leave, start } from './battle/open'
+import { DEFAULT_MAP, leave, start, unlink } from './battle/open'
+import { tapedBattle, tapedSkills } from '../input/commandTape'
+import type { CommandTape } from '../input/commandTape'
+import { Command } from '../../../lib/game/network/frameRecord'
+import type { Battle } from '../../../lib/game/battle'
+import type { BattleChannel } from './network/session'
 import type { CampaignSquad, Opened } from './battle/open'
 import { isBattleUp, pauseVerb, setPaused } from './battle/pause'
 import { createUiState } from './battle/state'
@@ -86,6 +91,7 @@ export interface BattleView {
     setUp?: readonly SetUpSide[],
     scoreGame?: ScoreGame | null,
     generated?: GeneratedLevel | null,
+    channel?: BattleChannel | null,
     stage?: () => void
   ): Promise<Opened>
   close(): void
@@ -138,17 +144,42 @@ export function initBattle(
    * change while nothing on the keyboard moves, and the dashboard's loop is not
    * the one the game steps in.
    */
+  /** The tape a network battle's own turn puts the controls' calls on
+   * (ui/network/battleLink.ts), or null. */
+  const tape = (): CommandTape | null => (state.link === null ? null : state.link.tape())
+  /** The battle as the controls drive it: on a tape, on a network battle's own
+   * turn, kept for the battle and the tape it was made for. */
+  let taped: { battle: Battle; tape: CommandTape; seen: Battle } | null = null
+  const drivenBattle = (): Battle | null => {
+    const battle = state.scene === null ? null : state.scene.battle
+    const on = tape()
+    if (battle === null || on === null) return battle
+    if (taped === null || taped.battle !== battle || taped.tape !== on) {
+      taped = { battle, tape: on, seen: tapedBattle(battle, on) }
+    }
+    return taped.seen
+  }
   const input = createBattleInput({
     // The ENGINE, not the scene: input drives the game and knows nothing about
     // what is drawing it (lib/game/battle.ts).
-    battle: () => state.scene?.battle ?? null,
+    battle: drivenBattle,
     game: () => state.game,
     // …and what a control ANNOUNCES goes on the battle's own bus, so the noise
     // of the inventory opening belongs to the audio bank like every other
     // (lib/game/events.ts).
-    emit: (event) => state.scene?.battle.announce(event),
-    skills: hud.skills,
+    emit: (event) => {
+      const on = tape()
+      if (on !== null) on.put({ c: Command.Announce, event })
+      state.scene?.battle.announce(event)
+    },
+    skills: tapedSkills(hud.skills, tape),
+    hold: (skill) => {
+      const on = tape()
+      if (on !== null) on.put({ c: Command.Hold, skill })
+      if (state.game !== null) state.game.currentPig.holding = skill
+    },
     up: () => isBattleUp(core),
+    drives: () => state.link === null || state.link.drives(),
     paused: () => state.paused,
     pauseVerb: (verb) => pauseVerb(core, verb),
     // PAUSE, read in the battle's own poll like every other verb — and the
@@ -199,11 +230,12 @@ export function initBattle(
     // MULTI-PLAYER screen made a MENU action change it, and then ONE PLAYER
     // opened CAMP's squad on LIBERATE's terrain. It cost a spec three phases
     // away — the pig walked into water it should never have been near.
-    open: (name, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated, stage) =>
-      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated, stage),
+    open: (name, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated, channel, stage) =>
+      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated, channel, stage),
     arrived: () => hud.arrived(),
     lastScreen: () => state.lastScreen,
     close() {
+      unlink(core)
       state.scene?.dispose()
       state.scene = null
       state.game = null

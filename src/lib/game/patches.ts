@@ -13,7 +13,9 @@
 // dashboard's map of Team Lard's blips (lib/game/scanner.ts); the snow and
 // rain for how a camera turn drags them (renderer/src/three/weather.ts); the
 // battle's animals for a bird's wings (lib/game/animalFlock.ts); the brain for
-// the guided missile's pitch (lib/game/guidedPatch.ts).
+// the guided missile's pitch (lib/game/guidedPatch.ts); a network battle's
+// records for the flush's slot (lib/game/network/records.ts) and its
+// departures for the line's draw (lib/game/battle/departure.ts).
 
 /** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
 export interface Patches {
@@ -74,6 +76,20 @@ export interface Patches {
    * to the target and the fire never comes within 5 of it under 44.6°.
    */
   readonly guidedPitch: boolean
+  /**
+   * **A missed flush replays nothing stale** (lib/game/network/records.ts,
+   * `flushRecords`): the flush at the end of a turn puts the count back to 0
+   * and lets the slot index run on, where the exe puts both back to 0 while
+   * the records' numbers run on.
+   */
+  readonly flushSlot: boolean
+  /**
+   * **A departure leaves the battle's chance alone**
+   * (lib/game/battle/departure.ts): the line is drawn from a stream of its
+   * own, where the exe draws it from the shared `rand()` on the machine that
+   * noticed alone, and the machines' battles part.
+   */
+  readonly departureDraw: boolean
 }
 
 /** The shipped game: every patch off, the exe as it is. */
@@ -86,5 +102,7 @@ export const SHIPPED_PATCHES: Patches = {
   lardBlip: false,
   weatherSeam: false,
   birdWings: false,
-  guidedPitch: false
+  guidedPitch: false,
+  flushSlot: false,
+  departureDraw: false
 }

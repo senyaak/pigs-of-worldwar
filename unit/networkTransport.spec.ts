@@ -156,14 +156,22 @@ test('R8: a leaver disappears with no message; the host gone is the game lost', 
   // Which message a guest's DirectPlay gives when the host leaves was not
   // measured (`frontend/network-lobby.md` § Still open): here the line to the
   // host is the game, so it is the game lost.
+  //
+  // The leaver's DestroyPlayer itself reaches every machine still in, as
+  // DirectPlay's system message does (the host's `gone`): the battle lists the
+  // leaver off it (0x4613B2..0x4613CE, `frontend/network-battle-sync.md`), and
+  // outside a battle the session drops it, which is the no message.
   const machines = await game(3)
+  const leaver = machines[1].network.players().find((player) => player.name === 'P2')
+  if (leaver === undefined) throw new Error('P2 is not among the players')
   machines[1].network.leave()
   await expect.poll(() => machines[0].network.players().map((player) => player.name)).toEqual(['P1', 'P3'])
   await expect.poll(() => machines[2].network.players().map((player) => player.name)).toEqual(['P1', 'P3'])
-  expect(machines[0].heard).toEqual([])
-  expect(machines[2].heard).toEqual([])
+  const gone = { kind: 'gone', id: leaver.id }
+  expect(machines[0].heard).toEqual([gone])
+  await expect.poll(() => machines[2].heard).toEqual([gone])
   machines[0].network.leave()
-  await expect.poll(() => machines[2].heard).toEqual([{ kind: 'lost' }])
+  await expect.poll(() => machines[2].heard).toEqual([gone, { kind: 'lost' }])
   expect(machines[1].heard).toEqual([])
   leaveAll(machines)
 })

@@ -91,6 +91,11 @@ export type BattleEvent =
        * with (`turns/notes.md` in the disasm repo).
        */
       blow?: boolean
+      /** A BLAST'S SWEEP dealt it (lib/game/blast.ts): a contact the exe queues
+       * in the step the blast goes off and delivers in the next step's pump,
+       * after that step's game logic (`objects/climb-hit.md`, 0x40A296,
+       * 0x4A8955; lib/game/battle/doorCut.ts). */
+      swept?: true
       structure?: boolean
       /** A METAL thing took it — a gun, a machine, a drum — which is what
        * `I_METAL` is (play: "взрыв по танку, пушке и прочему"). */
@@ -348,6 +353,19 @@ export type BattleEvent =
    * `turns/strength-strip.md`, ui/briefingBar.ts).
    */
   | { kind: 'nextTurn' }
+  /**
+   * A network battle's SIDE HAS LEFT (0x4616B0; lib/game/battle/departure.ts):
+   * the bar is handed gtext `line`, one of 258..270, with `>S` the side's team
+   * name, scrolling at 4 with a dwell of 300 (0x45EAD0 at 0x461779, through
+   * `AddMessage` 0x45EB10). Its pigs go as `pigRemoved`s after it.
+   */
+  | { kind: 'sideLeft'; side: number; line: number }
+  /**
+   * A pig TAKEN OFF the map with nothing more: the death dispatcher's kind 4
+   * (0x499170 → 0x4680E0, `damage/remains.md` § Kind 4), a departed side's.
+   * No blast, no sound, no boots; the pig stops being drawn from here.
+   */
+  | { kind: 'pigRemoved'; pig: PigId }
   /**
    * The bar's STRENGTH STRIP is queued (0x45EC50): at a round's first turn
    * (0x497324) and, in a death match, at every pig the respawn brings back

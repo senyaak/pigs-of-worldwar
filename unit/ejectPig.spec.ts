@@ -392,3 +392,52 @@ test.describe('put out where he is not thrown', () => {
     expect(state.airborne?.ejected).toBeFalsy()
   })
 })
+
+// #737 R5: a pig a hurt cut short on its way into the carrier is still on its
+// list, on foot (unit/climbHit.spec.ts) — `objects/climb-hit.md` § EJECT on the
+// phantom.
+test.describe('#737 R5 EJECT picks a phantom', () => {
+  /** A driver aboard, and pig two on the carrier's list but on foot at `at`,
+   * facing `heading`: the door press's listing with no climb after it. */
+  const withPhantom = (at: { x: number; z: number }, heading: number): Scene => {
+    const scene = carrier(1)
+    const phantom = scene.pigs[1]
+    phantom.position = { x: at.x, y: 0, z: at.z }
+    phantom.heading = heading
+    scene.indoors.list(phantom, scene.indoors.all()[0])
+    return scene
+  }
+
+  test('WHEN its own door scan names the carrier THEN it climbs into it from where it stands, listed a second time', { tag: '@nodata' }, () => {
+    // Facing the carrier from 600 off (objects/door-scan.md, 0x46CB09).
+    const scene = withPhantom({ x: 600, z: 0 }, -Math.PI / 2)
+    const [driver, phantom] = scene.pigs
+    const mount = scene.indoors.all()[0]
+    expect(scene.indoors.aboard(mount.id)).toEqual([driver.id, phantom.id])
+    expect(scene.indoors.doorScan(phantom).vehicle).toBe(mount.id)
+    // exe: 0x46A40B..0x46A458 — the last node's pig, not the asker; 60 to a pig
+    // not in state 3 is the vehicle IN arm (0x469BF6 → 0x469F21), its mount the
+    // pig's `[pig+0x310]` (0x469F7F, 0x469FB4), the adder with no test (0x469FBA).
+    expect(scene.ejects.begin(driver)).toBe(true)
+    expect(scene.indoors.aboard(mount.id)).toEqual([driver.id, phantom.id, phantom.id])
+    expect(scene.anim.wornBy(phantom).index).toBe(INOUT_CLIP)
+    // exe: 0x46A4A3 — the arm's sound.
+    expect(scene.heard).toContainEqual({ kind: 'pigEjected', pig: phantom.id, building: mount.id })
+    run(scene, CLIP_SECONDS + 4 * FRAME)
+    expect(scene.indoors.inside(phantom)).toBe(mount)
+    expect(scene.ejects.live()).toBe(0)
+  })
+
+  test('WHEN its door scan names nothing THEN nothing happens and it stays on the list, where the exe crashes', { tag: '@nodata' }, () => {
+    const scene = withPhantom({ x: 5000, z: 0 }, 0)
+    const [driver, phantom] = scene.pigs
+    const mount = scene.indoors.all()[0]
+    expect(scene.indoors.doorScan(phantom).vehicle).toBeNull()
+    // exe: 0x469FB4 → 0x49A324 — the adder reads through a null mount: an
+    // access violation. The remake does nothing (docs/facts/exe-fixes.md).
+    expect(scene.ejects.begin(driver)).toBe(false)
+    expect(scene.indoors.aboard(mount.id)).toEqual([driver.id, phantom.id])
+    expect(scene.indoors.inside(phantom)).toBeNull()
+    expect(scene.heard.filter((event) => event.kind === 'pigEjected')).toEqual([])
+  })
+})

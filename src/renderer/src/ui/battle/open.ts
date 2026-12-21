@@ -51,7 +51,7 @@ import { GAME_SOUNDS, createBattleSound } from '../../audio/battleSound'
 import { loadMenuClick } from '../../audio/menuClick'
 import { reportFailure } from '../../failures/report'
 import { controller } from '../../input/controller'
-import { buildBattle } from '../../three/battle'
+import { OWN_STEPS, buildBattle } from '../../three/battle'
 import { ensureScene } from '../../three/scene'
 import { artFor, classArt } from '../../three/soldiers'
 import type { SoldierArt } from '../../three/squad'
@@ -61,7 +61,9 @@ import { missionTitle } from '../titleCard'
 import { collected, listenBar } from './bar'
 import { captureScreen } from './lastScreen'
 import type { UiCore } from './core'
-import { NETWORK_GAME } from './networkGame'
+import { createBattleLink } from '../network/battleLink'
+import type { BattleLink } from '../network/battleLink'
+import type { BattleChannel } from '../network/session'
 import { paint, updateHud, updateTileText } from './paint'
 import { isRunning } from './pause'
 import { listenRecord } from './record'
@@ -106,7 +108,11 @@ export interface CampaignSquad extends OwnSquad {
  * DEATH MATCH's score game, null for any other battle (lib/game/deathMatch.ts);
  * and `generated` the level the launch made
  * when GENERATE chose it (lib/game/generated/launch.ts), its map `name`; null
- * for a level with files.
+ * for a level with files. `channel` is a NETWORK game's way to the other
+ * machines (ui/network/session.ts), null in a battle of one machine: with it
+ * the battle is the exe's network game, `[0x51ABC8]` set
+ * (`frontend/network-game-flag.md`), linked to the others
+ * (ui/network/battleLink.ts).
  *
  * `stage` is called at the end of each of the load's stages, 17 in all as the
  * exe's level load has (`pigmap/loading-page.md`, 0x45CF90): the five files
@@ -126,8 +132,10 @@ export const start = async (
   setUp: readonly SetUpSide[] = [],
   scoreGame: ScoreGame | null = null,
   generated: GeneratedLevel | null = null,
+  channel: BattleChannel | null = null,
   stage: () => void = () => {}
 ): Promise<Opened> => {
+  const networkGame = channel !== null
   /** A load that steps the bar the moment it lands. */
   const staged = <T>(load: Promise<T>): Promise<T> =>
     load.then((result) => {
@@ -221,7 +229,7 @@ export const start = async (
             fielded(records, players),
             sides,
             generated.parameters.mirrored,
-            dropStream(NETWORK_GAME, Math.floor(performance.now()), new CrtRand(generator ?? 0))
+            dropStream(networkGame, Math.floor(performance.now()), new CrtRand(generator ?? 0))
           ).squads
         }
   // …and its bushes and trees as the Detail Level has them, over the records
@@ -233,7 +241,7 @@ export const start = async (
   const props = objectsResult.ok ? objectsResult.props : []
   const objects = swapTrees(placed, {
     level,
-    networkGame: NETWORK_GAME,
+    networkGame,
     random: trees,
     modelled: new Set(props.map((prop) => prop.name)),
     patches: SHIPPED_PATCHES
@@ -392,11 +400,17 @@ export const start = async (
   )
   stage()
 
+  unlink(core)
   state.scene?.dispose()
   // The poll rides the scene's frame, ahead of the game's step — a Set, so
   // asking for it again on every map swap registers it once.
   const host = ensureScene(canvasHost, mode)
   host.onInput.add(input.poll)
+  // A network battle's link, before the battle is built: the engine reads the
+  // network object through it (lib/game/battle/departure.ts).
+  const link = channel === null ? null : linkBattle(core, channel)
+  state.link = link
+  if (link !== null) host.holds.add(link.hold)
   // THE COMPOSITION. One bus, and the domains hung off it: the engine
   // announces, sound listens, the scene listens and draws. Built here rather
   // than inside any of them, because the moment one builds another they stop
@@ -462,7 +476,7 @@ export const start = async (
       weather
     },
     game: state.game,
-    detail: detail.battleLoads(NETWORK_GAME),
+    detail: detail.battleLoads(networkGame),
     // The MACHINE's sides: in a MULTI-PLAYER game the ones whose slot said CPU
     // (0x42D068..0x42D0AD), in any other everyone but side 0 — the campaign's
     // own, which the spawn order puts first (lib/game/muster.ts).
@@ -475,7 +489,9 @@ export const start = async (
     sound: state.sound,
     letters: hud.markLetters,
     running: () => isRunning(core),
-    paused: () => state.paused
+    paused: () => state.paused,
+    steps: link === null ? OWN_STEPS : link.steps,
+    network: link === null ? null : link.network
   })
   stage()
   // The dashboard's map, built once off the same ground the mesh came from
@@ -489,9 +505,50 @@ export const start = async (
   return { ok: true }
 }
 
+/** A network battle's link, made for the battle about to open. */
+const linkBattle = (core: UiCore, channel: BattleChannel): BattleLink => {
+  const { hud, state } = core
+  return createBattleLink({
+    channel,
+    battle: () => (state.scene === null ? null : state.scene.battle),
+    game: () => state.game,
+    target: () => {
+      const { scene, game } = state
+      if (scene === null || game === null) return null
+      return {
+        battle: scene.battle,
+        skills: hud.skills,
+        emit: (event) => scene.battle.announce(event),
+        hold: (skill) => {
+          game.currentPig.holding = skill
+        }
+      }
+    },
+    up: () => isRunning(core),
+    now: () => performance.now(),
+    patches: SHIPPED_PATCHES,
+    // The start's wait ran out: the battle ends at once, with no page after
+    // it (0x47F9D9, 0x47FC6C..0x47FC80).
+    gaveUp: () => leave(core)
+  })
+}
+
+/** A network battle's link let go: LEFT said to the others (type 7, sent as
+ * every network battle ends, 0x4614C0 at 0x47E494) and the frame no longer
+ * held by it. Nothing in a battle of one machine. */
+export const unlink = (core: UiCore): void => {
+  const { canvasHost, state } = core
+  const link = state.link
+  if (link === null) return
+  state.link = null
+  ensureScene(canvasHost, core.mode).holds.delete(link.hold)
+  link.left()
+}
+
 /** Put the battle away: the LEAVE button, and the end of a mission. */
 export const leave = (core: UiCore): void => {
   const { hud, speech, onLeave, state } = core
+  unlink(core)
   // The army keeps the sound the battle ends on, the pause menu's changes
   // included (0x430A40 at 0x47E5A3).
   takeEngineSound()

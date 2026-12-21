@@ -83,10 +83,6 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
 
 - `[gap]` **The chat's log, ENTER's send and the battle's chat line**:
   senyaak/pigs-of-worldwar#719.
-- `[gap]` **The battle over the network**: lockstep input, the network-battle
-  flag (`NETWORK_GAME` in `ui/battle/open.ts`) and the game lost during a
-  battle: senyaak/pigs-of-worldwar#718. Until then the start sends every
-  machine into its own battle on the host's map and seed.
 - `[gap]` **How records 47..49 come in**: the entry seeds of kind 18's motion
   and record 49's update were not read, so the screens are drawn at rest
   (`frontend/network-connect.md` § What the five screens share); the read is
