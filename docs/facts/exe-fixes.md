@@ -479,6 +479,25 @@ and a mistake in it stops it. The remake handles every defect the same way
   (senyaak/pigs-disasm#304, #305); #438. Built as the exe has it: the
   occupant lists of `lib/game/indoors.ts`, `goIn` and `remove`, and the
   finish in `lib/game/wreck.ts`.
+- **A pig hurt while it climbs in stays on the mount's list.** The IN arm
+  lists it at the press (0x46A2C1, vehicle 0x469FBA), and `Pig::TakeDamage`'s
+  arm that cuts the climb (0x467BAA..0x467BD1) calls neither remover (0x43F880,
+  0x49A3D0). The phantom fills a place for good: a BIG_GUN, a TENT_S, a tank or
+  a boat is full for the rest of the battle; while it heads the list the other
+  side is refused and a carrier's seated pigs show no name plate
+  (0x459BC9..0x459C0D); the building's finish puts it out wherever it stands
+  (0x43F68F → 0x46A5B0). On the player's turn the blow that does it is a mine
+  trodden on, the door pressed in the one step after (0x40A296, 0x4A8955). A
+  carrier's EJECT that picks it sends it climbing into the vehicle its own
+  scan last named (0x469F7F, 0x469FB4), and crashes the exe when none is named
+  (0x49A324): the core does nothing there, the one place it leaves the exe. The
+  computer's vehicle plan from a full building ends in the same mid-climb drop
+  (0x445213, 0x46C7ED); not reachable on the shipped maps as placed. One patch
+  fixes all of it, the cut calling the remover before it drops the pig; it
+  also restores the computer's wait. Source: `objects/climb-hit.md`; #737.
+  Built as the exe has it: `lib/game/battle/doorCut.ts`, `list` in
+  `lib/game/indoors.ts`, `phantomIn` in `lib/game/ejectPig.ts`. No patch is
+  written.
 - **The vehicle a seated pig's scan named stays named after it drives off**,
   until it is destroyed (0x49A1A0..0x49A1A8). A seated pig never scans again
   (0x46D906..0x46D965), and from a full BIG_GUN or TENT_S the building scan

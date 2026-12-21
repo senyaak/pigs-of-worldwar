@@ -327,6 +327,11 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   // so a turn handed over on top of one (a pig killed mid-clip) must not leave
   // it set, or nothing ever ends again.
   state.climbing = null
+  state.climbingInto = null
+  state.climbThrown = false
+  // …and the step in which a blast's damage was still on its way to the last
+  // pig (lib/game/battle/doorCut.ts).
+  state.blowInFlight = 0
   // …and so does a door half-opened: the glide belongs to the pig that started
   // it (lib/game/doorway.ts).
   state.leaving = null

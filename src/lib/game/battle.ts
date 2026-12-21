@@ -29,7 +29,7 @@ import type { ClockTickView } from './battle/clockTick'
 import { createCore } from './battle/core'
 import { answerAction, drawAgain } from './battle/actionKey'
 import type { ActionPress } from './battle/actionKey'
-import { doorBeat } from './battle/doors'
+import { doorBeat, doorThroughBlow } from './battle/doors'
 import { dressActing, dressBystanders, startingBeat } from './battle/dress'
 import { drivePig } from './battle/driving'
 import { endingBeat } from './battle/ending'
@@ -37,6 +37,7 @@ import { tireEveryone } from './battle/exertion'
 import { fireButton, refuseCharge } from './battle/firing'
 import { pressTicks } from './pressView'
 import { airDrop, answerContact, fling, motionOf, spin, still, wallAtTurnStart } from './battle/flight'
+import { climbingIn, doorAfterBlow } from './battle/doorCut'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
@@ -537,6 +538,9 @@ export interface Battle {
    * kind of pig it is holding will get it wrong (lib/game/tumble.ts, `barge`).
    */
   aloft(pig: Pig): boolean
+  /** Whether this pig is climbing in, its body out of the physics, and so out of
+   * every blast's sweep (lib/game/battle/doorCut.ts, `climbingIn`). */
+  climbingIn(pig: Pig): boolean
   /** The velocity this pig is moving at — its flight's, either kind, or none on
    * the ground (lib/game/battle/flight.ts `motionOf`). */
   motion(pig: Pig): Velocity
@@ -695,7 +699,10 @@ export function createBattle(parts: BattleParts): Battle {
     // A charge the pig may no longer hold is lost, whichever beat has the
     // frame (lib/game/battle/firing.ts).
     refuseCharge(core)
-    // The beat after a blow, then a weapon that has spent the turn.
+    // A door press in the step a blast's damage is still on its way, then the
+    // beat after a blow, then a weapon that has spent the turn.
+    doorAfterBlow(core, acting, delta)
+    doorThroughBlow(core, acting, delta)
     if (aftermathBeat(core, acting, delta)) return
     if (spentBeat(core, acting)) return
     // …and the turn is being played: a fish may leap (lib/game/battle/animalGate.ts).
@@ -796,6 +803,7 @@ export function createBattle(parts: BattleParts): Battle {
     },
     announce: emit,
     aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.has(pig)),
+    climbingIn: (pig) => climbingIn(core, pig),
     fling: (pig, velocity, ejected, struck, from) => fling(core, pig, velocity, ejected, struck, from),
     spin: (pig, amount) => spin(core, pig, amount),
     airDrop: (pig, at, heading) => airDrop(core, pig, at, heading),

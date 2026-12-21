@@ -338,7 +338,7 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
     exert(pig, blowExertion(points))
     const amount = points
     const outcome = hurtPig(pig, amount, world.training, emit)
-    emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true })
+    emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true, swept: true })
     // …and it SMOKES for 25 frames a 30 points it took: the blast arm's write
     // after TakeDamage (0x477C91, lib/game/hurtSmoke.ts).
     const smoke = blastSmoke(amount)
