@@ -295,6 +295,7 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       splashed: ({ at }) => play(BATTLE_SOUNDS.splash, at),
       skimmed: ({ at }) => play(BATTLE_SOUNDS.skim, at),
       doused: ({ at }) => play(BATTLE_SOUNDS.doused, at),
+      fishLanded: ({ at }) => play(BATTLE_SOUNDS.fishLanded, at),
       // A grenade bouncing: I_PICKUP at the bounce's own volume
       // (lib/game/lobClick.ts).
       lobBounced: ({ at, volume }) => play({ ...BATTLE_SOUNDS.lobBounce, volume }, at),

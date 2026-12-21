@@ -537,6 +537,17 @@ export const LANDING_DUST_EFFECT: HitEffect = {
 }
 
 /**
+ * What a leaping FISH leaves as it falls back: effect id **0x1F**, which reads
+ * the landing's row 5 too (`effects/parameters.md` § Which ids read which row):
+ * Init's slot map sends 0x1E and 0x1F to the one arm 0x489106, `push 5` and
+ * the row's setter, nothing else (the map's bytes for both at 0x48969D and
+ * 0x48969E are 0x1A, the arm table 0x489574's entry 26). The same small grey
+ * ring. Spawned at the fish's body's point (0x439030..0x439058,
+ * `objects/animals.md` § The fish).
+ */
+export const FISH_SPLASH_EFFECT: HitEffect = { ...LANDING_DUST_EFFECT, id: 0x1f }
+
+/**
  * A SPLASH — effect id **0x0E**, parameter row **2**, and the whole of it is
  * decoded.
  *
