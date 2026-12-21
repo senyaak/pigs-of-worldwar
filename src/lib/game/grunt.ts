@@ -74,6 +74,7 @@ import { ROOM, TURN_UNITS } from './fireStep'
 import type { FireAim } from './fireStep'
 import { BLAST_CORE, lobOf } from './grenade'
 import { gunLineClear } from './gunLine'
+import { guidedPitch } from './guidedPatch'
 import { GIVE_UP_MASK, Kind, RETRY_MASK, THINK_MASK } from './lister'
 import { lobFrom } from './lobSolver'
 import type { LobSolution } from './lobSolver'
@@ -1458,12 +1459,15 @@ export function createGruntBrain(): Brain {
 
       // The pitch `[ai+0x114]`: Y-DOWN, so standing ABOVE the target means my
       // y is the smaller and the barrel goes DOWN — for a GUN; a throw's is
-      // the searched one. The error's push goes on top.
+      // the searched one. The error's push goes on top. Nothing raises it for
+      // 16 GUIDED MISSILE, whose aim is floored at 45°, so under about 44.6°
+      // the fire never presses (`ai/guided-missile-aim.md`, the exe's defect;
+      // lib/game/guidedPatch.ts, its patch, off in the shipped game).
       const solved =
         throwAim === null
           ? Math.round((Math.atan2(me.y - target.y, distance) / (2 * Math.PI)) * AIM_UNITS)
           : throwAim.aim.pitch
-      const pitch = solved + (push === null ? 0 : push.pitch)
+      const pitch = guidedPitch(world.patches, skill, solved + (push === null ? 0 : push.pitch))
       // The charge `[ai+0x112]`: the throw's searched one, or the aim step's
       // preset full charge (0x446D3D), pushed — in the gauge's own units of
       // 0xFFF, where the exe's clamp works (lib/game/aimError.ts,
