@@ -1650,9 +1650,7 @@ test('#594 R2: the plan walks toward the target, faces it, then thinks again wit
   // exe: 0x447D57..0x447D5F — the walk there turns the pig to face the target,
   // 0x448860(record, 0) facing `[ai+0x3C4]` (0x4488D8).
   const away = brain.decide(world({ ...LIST_RUN_OUT, previous: 'done', heading: Math.PI }))
-  expect(away.kind).toBe('turnTo')
-  if (away.kind !== 'turnTo') return
-  expect(away.heading).toBeCloseTo(0, 5)
+  expect(away).toEqual({ kind: 'face', at: { x: 0, z: 9000 }, mount: null })
   expect(brain.explain?.()?.rung).toBe('target-face')
   // exe: 0x444901..0x444913 — its −1 with `[ai+0x4F8]` clear: a re-think with
   // 0x2003, the shots, blows and special kit. The building, kind 0x80, is not
@@ -1824,7 +1822,7 @@ test('#438 R1: in its gun it faces the target, then thinks again', { tag: '@noda
   // exe: ai/executor-arms.md § The arms, 0x445013 — 0x448860(record, 0) turns to
   // the target first.
   const turned = brain.decide(world({ carrying: [], mounts: [gun], inside, heading: Math.PI / 2 }))
-  expect(turned).toEqual({ kind: 'turnTo', heading: 0 })
+  expect(turned).toEqual({ kind: 'face', at: { x: 0, z: NEAR }, mount: 'building' })
   // …and faced, the re-think with 0x2043 (0x44503C..0x445047).
   brain.decide(world({ carrying: [], mounts: [gun], inside, heading: 0 }))
   expect(brain.explain?.()?.rung).toBe('board-rethink')
@@ -1882,9 +1880,77 @@ test('#438 R2: in a vehicle it faces the target and thinks again about its shots
   const inside = { id: 60, mount: 'vehicle' as const, kind: 3, magazine: [...seated.magazine] }
   // exe: ai/executor-arms.md § The arms, 0x4451CF..0x4451F2 — state 3: 0x448860,
   // then a re-think with 1.
-  expect(brain.decide(world({ carrying: [], mounts: [seated], inside, heading: -1 }))).toEqual({ kind: 'turnTo', heading: 0 })
+  expect(brain.decide(world({ carrying: [], mounts: [seated], inside, heading: -1 }))).toEqual({
+    kind: 'face',
+    at: { x: 0, z: NEAR },
+    mount: 'vehicle'
+  })
   brain.decide(world({ carrying: [], mounts: [seated], inside, heading: 0 }))
   expect(brain.explain?.()?.rung).toBe('board-rethink')
+})
+
+/** A pig seated in a TANK at the world's middle, its magazine as given. */
+const seatedTank = (magazine: MountFact['magazine']): Pick<Parameters<typeof world>[0], 'carrying' | 'mounts' | 'inside'> => ({
+  carrying: [],
+  mounts: [tank({ aboard: 1, holder: 0, x: 0, z: 0, magazine })],
+  inside: { id: 60, mount: 'vehicle', kind: 3, magazine: [...magazine] }
+})
+
+test('#688 R2: a TANK that will not turn sends its pig out through the door, or holds it while its hand is full', { tag: '@nodata' }, () => {
+  // exe: ai/vehicle-driver.md § It turns the hull, 0x448BE8..0x448CA0 — the
+  // fire gives the shot up for the get-out arm with the shot's record,
+  // 0x4452C0 from a vehicle: with nothing in hand it asks for 60 VEHICLE
+  // INOUT, with something in hand it answers 0 and the fire runs again
+  // (ai/executor-arms.md § The arms, kinds 0x100 and 0x400).
+  const scene = { ...seatedTank([{ skill: SKILL.TANK_AIRBURST, amount: 1 }]), foes: [foe({ z: 3000 })], patches: SHIPPED_PATCHES }
+  const empty = createGruntBrain()
+  expect(empty.decide(world(scene)).kind).toBe('shoot')
+  expect(empty.decide(world({ ...scene, previous: 'getOut' }))).toEqual({ kind: 'door', skill: 60 })
+  const full = createGruntBrain()
+  expect(full.decide(world({ ...scene, holding: SKILL.TANK_AIRBURST })).kind).toBe('shoot')
+  expect(full.decide(world({ ...scene, holding: SKILL.TANK_AIRBURST, previous: 'getOut' }))).toEqual({ kind: 'watch' })
+  expect(full.explain?.()?.rung).toBe('fire-get-out-wait')
+})
+
+test('#688 R3: within 300 of its target a pig in a TANK turns the hull to face it, then takes 0x43 in hand', { tag: '@nodata' }, () => {
+  // exe: ai/vehicle-blow.md § How 0x43 comes into the hand — in a vehicle kind
+  // 2 is the one record of 0x43 (0x441D1E..0x441D46); nearer than 300 its arm
+  // turns to face the target (0x448860 at 0x444EEB), the hull's yaw being the
+  // seated pig's (ai/vehicle-driver.md, the seat 0x49A490), then asks for
+  // 0x43 (0x444F82..0x444F96).
+  const scene = { ...seatedTank([]), foes: [foe({ z: 200 })], patches: SHIPPED_PATCHES }
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ ...scene, heading: Math.PI }))).toEqual({ kind: 'face', at: { x: 0, z: 200 }, mount: 'vehicle' })
+  expect(brain.explain?.()?.chose).toMatchObject({ kind: Kind.Blow, skill: 0x43 })
+  // Facing (+z is the bearing 1024): 0x448860 answers 0, and the skill is asked for.
+  expect(brain.decide(world({ ...scene, heading: 0 }))).toEqual({ kind: 'hold', skill: 0x43 })
+})
+
+test('#688 R4: a computer pig in a TANK is never given a walk: its blow at 300 or more is dropped, not driven to', { tag: '@nodata' }, () => {
+  // exe: ai/vehicle-driver.md § It never drives forward — the drive is byte 1
+  // of `[ai+0x11C]`, and the one writer of it is the walk 0x444920 past its
+  // path search (0x444C22..0x444C53); the walk refuses on the PC before any
+  // of its writes (0x4449F5..0x444A3A), so kind 2's walk at 300 or more
+  // (0x444EB7..0x444EDD) answers −2 and the plan is dropped for the next.
+  const forward = (order: Order): boolean =>
+    order.kind === 'walkPath' || order.kind === 'walkTo' || (order.kind === 'keys' && order.walk === 1)
+  for (const z of [200, 1000, 3000]) {
+    for (const magazine of [[], [{ skill: SKILL.TANK_AIRBURST, amount: 1 }]]) {
+      const scene = { ...seatedTank(magazine), foes: [foe({ z })], patches: SHIPPED_PATCHES }
+      const brain = createGruntBrain()
+      for (const heading of [Math.PI, 0, 0, 0]) {
+        const order = brain.decide(world({ ...scene, heading, previous: 'done' }))
+        expect(forward(order), `${z} ${magazine.length} ${brain.explain?.()?.rung}`).toBe(false)
+      }
+    }
+  }
+  const far = { ...seatedTank([]), foes: [foe({ z: 1000 })] }
+  const shipped = createGruntBrain()
+  shipped.decide(world({ ...far, patches: SHIPPED_PATCHES }))
+  expect(shipped.explain?.()?.rung).toBe('blow-no-path')
+  // The walk patch (docs/facts/exe-fixes.md) lets that walk run, and the hull
+  // would be driven: the refusal is what keeps a tank where it stands.
+  expect(createGruntBrain().decide(world(far)).kind).toBe('walkPath')
 })
 
 test('#438: a building is priced as kind 0x80 prices it, and kept over nothing', { tag: '@nodata' }, () => {
@@ -1993,7 +2059,7 @@ test('#501 R1, R3: with the walk patch it walks out, faces the shelter, then thi
   expect(keeps.length).toBeGreaterThan(0)
   for (const keep of keeps) expect(keep).toEqual({ mount: 51 })
   // There: 0x448860 handed the record's shelter (0x447D57..0x447D5F), at +x.
-  expect(brain.decide(out(0))).toEqual({ kind: 'turnTo', heading: Math.PI / 2 })
+  expect(brain.decide(out(0))).toEqual({ kind: 'face', at: { x: 1000, z: 0 }, mount: null })
   // Faced: −1, and the re-think 0x2043 on foot (0x44519D..0x4451AD).
   brain.decide(out(Math.PI / 2))
   expect(brain.explain?.()?.rung).toBe('leave-rethink')
@@ -2479,7 +2545,7 @@ test('#1002 R1: WHEN its walk ends with it swimming THEN it makes for the shore,
   // turns it to face the target, here 3000 up +z from x 1000.
   const out = { ...wet, at: { x: 1000, z: LAID_AT.z } }
   const face = brain.decide(world({ ...out, heading: 0 }))
-  expect(face.kind).toBe('turnTo')
+  expect(face).toEqual({ kind: 'face', at: { x: 0, z: 3000 }, mount: null })
   expect(brain.explain?.()?.rung).toBe('lay-face')
   // exe: 0x44632D..0x44633F — faced, the latch cleared and 0; then the skill
   // asked for (0x446342..0x446361) and FIRE where it stands (0x446364..0x446392).

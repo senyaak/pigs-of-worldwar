@@ -110,9 +110,14 @@ export type Order =
    * spent.
    */
   | { kind: 'keys'; walk: -1 | 0 | 1; turn: -1 | 0 | 1 }
-  /** Turn on the spot to face a heading, radians in the engine's own frame
-   * (0 is +z, positive toward +x — lib/game/movement.ts). */
-  | { kind: 'turnTo'; heading: number }
+  /**
+   * **Turn on the spot to face `at`** (lib/game/faceStep.ts, 0x448860): once
+   * an exe frame the turn key the shorter way round while the pig's yaw is
+   * more than 0x20 off the bearing to the point, ramped as a held key. Done
+   * once it faces. `mount` is what the pig sits in, null on foot: in a
+   * vehicle the key turns the hull, at half of it (lib/game/drive.ts).
+   */
+  | { kind: 'face'; at: { x: number; z: number }; mount: MountClass | null }
   /**
    * **The computer's fire** (lib/game/fireStep.ts; `ai/fire.md`): once an exe
    * frame the input word of 0x448A60 for this aim — the turn keys onto the
