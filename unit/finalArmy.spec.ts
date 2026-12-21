@@ -194,6 +194,19 @@ test('R2 the five ACEs: every nation but the player\'s in the exe\'s order, each
   }
 })
 
+test('#706 R4 FINAL on the second lap: IZZY in the former nation\'s uniform, the five ACEs never German', { tag: '@nodata' }, () => {
+  // exe: army/campaign-lap.md § 4 — on the lap the player is nation 6 and the
+  // enemy at every position the former nation, American here (the debrief's
+  // stamp, 0x484F2E; read at the launch, 0x41A401). Slot 0 keeps the launch's
+  // nation (0x41A5D4); the ACE loop skips only nation 6, so the slots from 1
+  // take n = 0..4 and run out before the German, 5 (0x41A5DE..0x41A633).
+  const former = 2
+  const squads = mapSquads(FINAL, TEAMS, [LARD, former], undefined, 1, seeded(7), finalNames(FINAL_MAP, STRINGS))
+  const [izzy, ...aces] = enemy(musterGame({ squads, map: FINAL_MAP, ground, bodyOf: () => NO_BODY }))
+  expect([izzy.name, izzy.nation]).toEqual(['IZZY', former])
+  expect(aces.map((ace) => [ace.name, ace.nation])).toEqual([0, 1, 2, 3, 4].map((nation) => [ACES[nation], nation]))
+})
+
 test('R2 all five come in at once when the enemy\'s second turn starts, each from 2560 up', { tag: '@nodata' }, () => {
   const { game, engine, events, handOver } = battle()
   const [izzy, ...aces] = enemy(game)
