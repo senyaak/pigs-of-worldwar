@@ -48,7 +48,7 @@ export interface StartPoint {
 const LAST_LISTED_SIDE = 3
 
 /** The side a player's marker is listed under (0x4A5F85..0x4A5F95). */
-const listedSide = (object: MapObject): StartPoint['side'] => Math.min(((object.flags >> 8) & 0xff) >> 1, LAST_LISTED_SIDE)
+export const listedSide = (object: MapObject): StartPoint['side'] => Math.min(((object.flags >> 8) & 0xff) >> 1, LAST_LISTED_SIDE)
 
 /**
  * The list, in the map's file order: every player's marker (field 28 bit 0,

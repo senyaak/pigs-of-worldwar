@@ -39,8 +39,8 @@ file holds the disc itself, the end of a battle and the front end's piece.
   `turns/game-over-counters.md`, 0x49676F..0x496784, 0x49675F..0x49676E. Code: `endCodeOf` in
   `src/lib/game/endOfGame.ts`, on the `missionOver` event, heard by
   `src/renderer/src/audio/battleSound.ts`; `unit/endMusic.spec.ts`.
-- `[gap]` **No battle ends on a target score yet**: the death match is
-  senyaak/pigs-of-worldwar#542, and its end takes the same silence.
+- `[exe]` **A death match ended on its target score is code 1, and silent**
+  (0x4966EA..0x49672C; [death-match.md](death-match.md)).
 
 ## Track02 on the menus and the debrief
 

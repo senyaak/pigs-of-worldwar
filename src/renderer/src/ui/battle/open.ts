@@ -23,6 +23,7 @@ import { FIRST_LAP } from '../../../../lib/game/missionStep'
 import type { LapByte } from '../../../../lib/game/missionStep'
 import { isComputers } from '../../../../lib/game/multiPlayerSetup'
 import type { SetUpSide } from '../../../../lib/game/multiPlayerSetup'
+import type { ScoreGame } from '../../../../lib/game/deathMatch'
 import { killsBySlot } from '../../../../lib/game/roster'
 import { ABORTED, battleResults } from '../../../../lib/game/battleResults'
 import {
@@ -95,7 +96,8 @@ export interface CampaignSquad extends OwnSquad {
  * failure leaves whatever battle was running untouched. `drop` is whether the
  * squads come down under canopies or stand on their markers at once. `trees`
  * is the map's own chance, which its trees are picked by at High Detail.
- * `setUp` is a MULTI-PLAYER game's sides, none in any other. */
+ * `setUp` is a MULTI-PLAYER game's sides, none in any other; `scoreGame` a
+ * DEATH MATCH's score game, null for any other battle (lib/game/deathMatch.ts). */
 export const start = async (
   core: UiCore,
   name: string,
@@ -105,7 +107,8 @@ export const start = async (
   players: number = PLAYERS,
   roll: Random = Math.random,
   trees: Random = Math.random,
-  setUp: readonly SetUpSide[] = []
+  setUp: readonly SetUpSide[] = [],
+  scoreGame: ScoreGame | null = null
 ): Promise<Opened> => {
   const { canvasHost, hud, speech, input, mode, level, detail, state } = core
   state.opens += 1
@@ -335,7 +338,8 @@ export const start = async (
         )
     },
     players,
-    own !== undefined && own.lap > FIRST_LAP
+    own !== undefined && own.lap > FIRST_LAP,
+    scoreGame
   )
 
   state.scene?.dispose()

@@ -24,11 +24,12 @@
 //
 // Pure, seconds, like the rest of lib/game.
 
-import { ambientRoll, exeRand, sendAmbient, sendsAmbient, stepAmbient } from './ambientAirship'
+import { ambientRoll, sendAmbient, sendsAmbient, stepAmbient } from './ambientAirship'
 import type { AmbientAirship } from './ambientAirship'
 import type { AirshipView } from './airships'
 import { FRAME_SECONDS } from './ballistics'
 import type { Emit } from './events'
+import { exeRand } from './random'
 import type { Random } from './random'
 import { headingOfYaw } from './targeting'
 

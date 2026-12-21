@@ -8,7 +8,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import type { Rand } from '../src/lib/game/ambientAirship'
+import type { Rand } from '../src/lib/game/random'
 import { KIND, Species, drawnModel, isFishRecord, makeAnimal, startAnimals } from '../src/lib/game/animals'
 import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 
