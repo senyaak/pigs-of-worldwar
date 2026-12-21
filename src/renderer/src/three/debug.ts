@@ -263,10 +263,10 @@ export interface DebugParts {
   aim: () => number | null
   /** How many grenades are in the air or lying about (three/grenades.ts). */
   grenades: () => { x: number; y: number; z: number; fuse: number }[]
-  /** How each PLANTED charge is drawn: which way its fuse points, and the y of
-   * its lowest corner (three/grenades.ts). Standing on its end is a fact about
-   * the mesh, so the engine's list cannot answer for it. */
-  charges: () => { fuse: { x: number; y: number; z: number }; base: number }[]
+  /** How each PLANTED charge is drawn: the y of its mesh's lowest corner
+   * (three/grenades.ts). A fact about the mesh, so the engine's list cannot
+   * answer for it. */
+  charges: () => { base: number }[]
   /** How many planted charges have a FUSE alight (three/fuse.ts). A spark is a
    * sprite on a transparent quad, so nothing else can see one. */
   burning: () => number

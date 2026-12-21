@@ -1,5 +1,5 @@
-// A PIG'S MEDAL TALLY — the exe's word at `[pig+0x1DE]`, and the two things
-// that move it.
+// A PIG'S MEDAL TALLY — the exe's word at `[pig+0x1DE]`, the two things that
+// move it, and the sum of them the debrief reads (`squadTally`).
 //
 // - **Up by one** when the pig walks into a PROPOINT: `Pig::GiveSkill`'s arm
 //   for pickup kind 3 is that increment and the whoop, and nothing else
@@ -24,10 +24,10 @@
 // medal taken back is a medal less on the SPECIAL BONUS row (0x484CEB) and in
 // the award (0x484EFF; `debrief/notes.md`).
 //
-// Pure: a record in, a number out, and the pig's own count.
+// Pure: a record in, a number out, and the pigs' own counts.
 
 import type { MapObject } from '../formats/pog'
-import type { Pig } from './game'
+import type { Pig, Player } from './game'
 
 /** The two opcodes whose arm takes medals back (0x4AA814: 4 → 0x4AA3B0; 16 →
  * the shared head 0x4AA369, then 0x4AA3A7 into the same arm). */
@@ -56,3 +56,15 @@ export function medalTaken(pig: Pig): void {
 export function medalsTakenBack(pig: Pig, value: number): void {
   pig.medals -= value
 }
+
+/**
+ * What the debrief reads of the tallies when the battle is over: the signed
+ * sum of side 0's pigs' — the player's, in the campaign. The battle writes
+ * each pig's word into its own roster slot (0x497A0B), the dead pig's
+ * included, and the debrief adds team 0's five slots as signed words
+ * (`movsx`, 0x48488B) and nobody else's (0x48486F..0x484897): so a medal
+ * taken back is one less, and a computer pig's PROPOINT is paid to nobody
+ * (`debrief/notes.md` § The award, `debrief/edit-squad.md`).
+ */
+export const squadTally = (players: readonly Pick<Player, 'pigs'>[]): Pig['medals'] =>
+  players.length === 0 ? 0 : players[0].pigs.reduce((sum, pig) => sum + pig.medals, 0)

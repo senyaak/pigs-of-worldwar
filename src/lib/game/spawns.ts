@@ -33,10 +33,22 @@ import type { MapObject } from '../formats/pog'
 import { fallbackOf } from './fallbackSpot'
 import type { Fallback } from './fallbackSpot'
 import type { Game } from './game'
+import { PIG_HALF } from './pigBox'
+import { HEIGHT_SCALE } from './terrain'
 
 export interface SpawnPoint {
   x: number
   z: number
+  /**
+   * Where the soles of a pig standing on the marker are, game space (Y-down).
+   * The marker stores the body's CENTRE (record +0x22, kept at 0x4A5F53 and
+   * built into the body at 0x466F92, `objects/multi-player-fielding.md`,
+   * `parachute/drop-heights.md`), and a standing pig's centre is 160 over
+   * what it stands on (`movement/collision-box.md` § Where the box stands),
+   * so the soles are 160 under it. Most markers sit on the ground; BOOM's
+   * side 0 and 1 markers sit on its watchtowers.
+   */
+  y: number
   /** Facing, radians in the game's own space. */
   heading: number
   /** Side, 0..5, from the one flag bit that is set. A SLOT, not a nation. */
@@ -150,6 +162,8 @@ export function mapSpawns(objects: MapObject[]): SpawnPoint[] {
     spawns.push({
       x: object.x,
       z: object.z,
+      // Y-down, as every record's height is read (lib/game/obstacles.ts).
+      y: -object.y * HEIGHT_SCALE + PIG_HALF[1],
       // Half a turn on from the marker's yaw, and the half turn belongs to
       // the MARKER — that is settled, not open.
       //

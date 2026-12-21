@@ -135,15 +135,17 @@ object is finished.
 - **The tally is the pig's own**, `Pig.medals`, the exe's word at
   `[pig+0x1DE]`: nought when the pig steps in (0x466BE5), one up for every
   PROPOINT it walks into, placed or made (`Pig::GiveSkill`'s kind 3,
-  0x4659D2). `[exe]` The remake names a made medal by the record whose
-  command made it, as it names a placed one (`promotionPoint`,
-  `lib/game/events.ts`), and the award counts them by those names
-  (`Medals.specials`, `lib/game/save.ts`).
+  0x4659D2). `[exe]`
 
 - **The tally reaches the debrief.** The battle writes every pig's tally into
   its roster slot (`+0x22`, 0x497A0B), and the debrief adds the five slots as
-  signed words (0x48488B): that sum lights the SPECIAL BONUS row (0x484CEB)
-  and goes into the award (0x484EFF). `debrief/notes.md`. `[exe]`
+  signed words (`movsx`, 0x48488B): that sum lights the SPECIAL BONUS row
+  (0x484CEB) and goes into the award (0x484EFF). So a medal taken back is a
+  token less on the row and a point less in the award, and a pig's tally
+  below nought takes from the others'. `debrief/notes.md`. The remake sums
+  side 0's pigs' `medals` as the battle is put away (`squadTally`,
+  `lib/game/medalTally.ts`; `ui/battle/open.ts`, `leave`) and pays it through
+  `specialsWon` (`lib/game/save.ts`); `unit/specialBonus.spec.ts`. `[exe]`
 
 - **A computer pig's PROPOINT is not the player's.** Whichever side's pig walks
   into it, it is taken, the pig whoops and its own tally goes up (0x4659D2,
@@ -151,17 +153,19 @@ object is finished.
   debrief's sum walks team 0's five slots alone (0x48486F..0x484897). So the
   medal is off the map and paid to nobody. The sum asks no slot whether it is
   empty, so a pig of the player's that died after taking one still counts.
-  `debrief/notes.md`, `debrief/edit-squad.md`. `ui/battle/record.ts`,
-  `unit/battleRecord.spec.ts`. `[exe]`
+  `debrief/notes.md`, `debrief/edit-squad.md`. `squadTally` in
+  `lib/game/medalTally.ts`, `unit/specialBonus.spec.ts`. `[exe]`
 
 - **BAY's sum starts at one**, and every other map's at nought: the debrief
   seeds it by the map id alone (0x484846, `debrief/notes.md` § The award), so
   nothing that happened in the battle is asked. The free medal lights the
   token of BAY's SPECIAL BONUS row and pays a point. Only a win pays it, as
   the five slots are added and the award is paid on a win alone. It is BAY's
-  only medal: its own PROPOINT is inert, field 14 being 0. `freeBonus` in
-  `lib/game/missions.ts`, `specialsWon` in `lib/game/save.ts`;
-  `unit/debrief.spec.ts`, `e2e/001/debrief-token.spec.ts`. `[exe]`
+  only medal: its own PROPOINT is inert, field 14 being 0. Its roof takes a
+  medal back (below), so blown up on a turn of the player's it leaves the sum
+  at nought: no token and no point. `freeBonus` in `lib/game/missions.ts`,
+  `specialsWon` in `lib/game/save.ts`; `unit/debrief.spec.ts`,
+  `unit/specialBonus.spec.ts`, `e2e/001/debrief-token.spec.ts`. `[exe]`
 
 - **Which shipped records carry it** (fields 14 = 2, 4, 14 or 16, over the 61
   POGs, every one with value 1): opcode 2 on KEEP's two BIG_GUN and LE_ME
@@ -248,16 +252,6 @@ object is finished.
   where the exe's touch slot may hand it over in the air (0x4664F0, 0x466690,
   `objects/vehicle-touch.md`); which bodies the world step pairs with a
   falling pickup is not read.
-
-- `[gap]` **A medal taken back does not reach the debrief yet.** The remake
-  pays the SPECIAL BONUS off the PROPOINTs picked up, each named by the map
-  record it was taken from (`lib/game/save.ts`, `Medals.specials`), where the
-  exe adds the five pigs' signed tallies (0x48488B); a medal taken back has no
-  record to name. Until then the take-back moves the pig's tally and the
-  sergeant speaks, and the award is as if it had not happened. BAY's roof is
-  the one shipped record that takes a medal back: with it blown up by the
-  player's pig the exe's sum is nought, and the remake still pays the free
-  medal (senyaak/pigs-of-worldwar#732).
 
 - `[gap]` **A dead pig's crate made outside any wait waits for the next.**
   The maker's settle beat puts the game in mode 13 from any mode under 11

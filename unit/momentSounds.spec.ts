@@ -71,7 +71,7 @@ test('R1 the draw is S_UNHOLS at volume 60, pitch 130', { tag: '@nodata' }, () =
 test('R2 a promotion point whoops like a crate: P_WHOOPE at 50/100', { tag: '@nodata' }, () => {
   // exe: anim/moment-sounds.md § A promotion point — case 3 calls 0x475960 (0x4659DB),
   // which plays Sound::Play(94 P_WHOOPE, 50, 100) (0x4759F4) and nothing else
-  expect(heard({ kind: 'promotionPoint', pig: 1, id: 5, total: 1 })).toEqual([
+  expect(heard({ kind: 'promotionPoint', pig: 1, total: 1 })).toEqual([
     { name: 'P_WHOOPE', gain: 0.5, rate: 1 }
   ])
   // …the same as the crate's, through the same wrapper (0x4656E5).
