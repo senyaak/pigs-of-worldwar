@@ -2,6 +2,8 @@
 // height its art was authored at, and LAYOUT — the live table the console
 // nudges.
 
+import type { AimDial } from '../../../../lib/game/aimDial'
+
 export const DASHBOARD = 'Language/Tims/dashtims.mad'
 export const MARKERS = 'Language/Tims/MAPICONS.MTD'
 /** …and the arrow from a moved name plate back to its pig, the page's entry 4
@@ -47,8 +49,8 @@ export const AUTHORED_HEIGHT = 480
  *   being 24 wide), not guessed.
  * - DIAL: `ang1` over `ang3` is the beaded arc with the needle's spindle
  *   down its right edge and `angpoint` turning on it; the face is `wedge1`
- *   and `wedge2`, two 45° fans mirrored into a half-disc, white in the file
- *   and painted a see-through green; the slot is `ang2` over `ang4` — they
+ *   and `wedge2`, two 45° fans flipped into a half-disc, white in the file
+ *   and painted green or red (lib/game/aimDial.ts); the slot is `ang2` over `ang4` — they
  *   OVERLAP by seven rows of plain black, which is what closes their rim
  *   into a ring — with `ang5` capping its right end.
  * - PLATE: the letters and the heart of a pig's name plate. Where it stands is
@@ -65,8 +67,24 @@ export const LAYOUT = {
     width: 152,
     height: 121,
     margin: { right: 12, top: 12 },
-    /** Where the needle turns, and where every fan has its point. */
-    hub: { x: 60, y: 64 },
+    /**
+     * The face, the stops and the needle's hub, each where the exe's record
+     * stands against `ang1`'s, (480, 11) at 640×480 (`[exe]`
+     * `library/aim-dial.md` § The pieces; the records at 0x4CF468, 0x4CF580,
+     * 0x4CF620). The fans: 45..90° up at (499, 16), 0..45° up at (482, 34),
+     * and their two flipped twins below at (499, 71) and (482, 71). The stops:
+     * `divide1` at (496, 33), `divide2` at (483, 71), and `divide1` flipped at
+     * divide1's place 38 lower (0x4BC88C). The needle's hub is its record's
+     * (486, 66) plus its width and half its height, 50 and 15 (0x4CF620).
+     */
+    fans: [
+      { x: 19, y: 5 },
+      { x: 2, y: 23 },
+      { x: 19, y: 60 },
+      { x: 2, y: 60 }
+    ],
+    stops: { lob: { x: 16, y: 22 }, level: { x: 3, y: 60 }, low: { x: 16, y: 60 } },
+    hub: { x: 56, y: 62.5 },
     arc: { top: 0, bottom: 64 },
     slot: {
       x: 64,
@@ -80,10 +98,7 @@ export const LAYOUT = {
        * with the box pulled 7 left of the arithmetic, which is where it sits
        * against the art in play. */
       icon: { x: 57, y: 22, width: 88, height: 78 }
-    },
-    green: [104, 168, 72] as [number, number, number],
-    /** How much of the battle shows through that green. */
-    alpha: 0.5
+    }
   },
   /**
    * The POWER GAUGE. Shown whenever the weapon in hand HAS one, which is what
@@ -209,13 +224,13 @@ export const LAYOUT = {
  * `pow.swapMap` is how a map is changed:
  *
  *     pow.hud.layout.dial.slot.bottom -= 1   // nudge, watch, repeat
- *     pow.hud.layout.dial.green = [90, 150, 60]
+ *     pow.hud.layout.heal.colour = [240, 60, 150]
  *     pow.hud.print()                        // paste that back into hud/layout.ts
  *
  * Every number is in the 640×480 units the art was drawn in, so what is
  * printed is what the source says, whatever the window size.
  */
-export function offerLayout(): void {
+export function offerLayout(dial: () => AimDial): void {
   // `window.pow` is the controller module's, made when it loads; this only
   // hangs the layout off it, so nothing here touches `window` until a HUD is
   // actually built (the pure specs import this file under node).
@@ -225,6 +240,7 @@ export function offerLayout(): void {
     print() {
       console.log(JSON.stringify(LAYOUT, null, 2))
       return LAYOUT
-    }
+    },
+    dial: () => structuredClone(dial())
   }
 }

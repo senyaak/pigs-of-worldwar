@@ -250,6 +250,10 @@ export interface GameConfig {
   spawns: PigSpawn[]
   /** Seconds a player has per turn (the original's turn clock). */
   turnSeconds?: number
+  /** Whether the battle plays under the custom game's SELECT PIG option,
+   * `[game+0x321]` (lib/game/selectPigOption.ts, `selectPigInBattle`).
+   * Absent, it does not: the game record's constructor zeroes it (0x48F050). */
+  selectPig?: boolean
 }
 
 /** How many voices ship (Speech/Sku1/Pig01..09) — the wrap a pig with no
@@ -372,6 +376,12 @@ export class Game {
    */
   readonly secondLap: boolean
   /**
+   * **SELECT PIG** — `[game+0x321]`: a side picks which of its pigs plays each
+   * turn (lib/game/selectPig.ts). It changes whose turn a handover hands over:
+   * the side keeps its last pig (`endTurn`).
+   */
+  readonly selectPig: boolean
+  /**
    * **THE SCORE GAME** — `[game+0x33D]` and its target `[game+0x33E]`, or null
    * for the survival game every battle but a DEATH MATCH is
    * (lib/game/deathMatch.ts, `scoreGameFor`). A pig that dies in it comes back
@@ -387,6 +397,7 @@ export class Game {
   ) {
     this.playerCount = players
     this.secondLap = secondLap
+    this.selectPig = config.selectPig ?? false
     this.scoreGame = scoreGame
     // One is allowed: the training ground fields a single pig, and the turn
     // rotation over one player is simply that pig, turn after turn.
@@ -664,6 +675,23 @@ export class Game {
     return !isDead(pig) && !this.sitsOut(pig)
   }
 
+  /** Whether a cursor may rest on this pig (`canAct`): what SELECT PIG's
+   * cursor steps past (lib/game/selectPig.ts). */
+  standingPig(pig: Pig): boolean {
+    return this.canAct(pig)
+  }
+
+  /** Put the acting side's cursor on its pig `index` — `Team::SetCurrentPig`
+   * 0x498F90, which SELECT PIG's cursor moves by (lib/game/selectPig.ts). */
+  seatPig(index: number): void {
+    const player = this.currentPlayer
+    if (index < 0 || index >= player.pigs.length) {
+      console.warn(`no pig ${index} on ${player.name} to seat`)
+      return
+    }
+    player.activePig = index
+  }
+
   /** Whether this side still has anyone standing ON THE FIELD. A side whose
    * only pigs left are off it is out: 0x4990D0 answers so for a side whose
    * every pig is in state 8 or, outside the score game, state 1
@@ -722,15 +750,25 @@ export class Game {
     this.fallbacks.set(ending.id, turnEnded(this.fallbackOf(ending.id)))
     this.handoverCount++
     const player = this.currentPlayer
-    const nextPig = this.nextStanding(player, player.activePig)
+    // **Under SELECT PIG the side keeps its last pig**: `NextTurn`'s arm for
+    // the option calls no `NextPig` (0x48F86E → 0x48F870..0x48F8BB), so the
+    // cursor stays where the side's own pick left it.
+    const nextPig = this.selectPig ? player.activePig : this.nextStanding(player, player.activePig)
     if (nextPig >= 0) player.activePig = nextPig
     for (let step = 1; step <= this.players.length; step++) {
       const at = (this.currentPlayerIndex + step) % this.players.length
       const next = this.players[at]
       if (!this.standing(next)) continue
+      // **…and a side whose cursor is still empty is seated on its HEAD**,
+      // the first pig of its list, standing or not (`NextPlayer` 0x49662A..
+      // 0x49664F, the head 0x498FA0). Moving it off a pig that cannot play is
+      // the handover's (lib/game/battle/selection.ts, `seatSelected`).
+      if (this.selectPig) {
+        if (next.activePig === NO_CURSOR) next.activePig = 0
+      }
       // A side's FIRST turn is seated now, and it is not on its first pig
       // (`NO_CURSOR`).
-      if (next.activePig === NO_CURSOR) next.activePig = this.seat(next)
+      else if (next.activePig === NO_CURSOR) next.activePig = this.seat(next)
       // The pig THIS side left off on may have fallen since — it advances
       // when its own turn ends, so a squad coming back up can be pointing at
       // a body. Step it on before handing anything over.

@@ -198,7 +198,7 @@ export function createSoundConsole(bank: () => Bank): SoundConsole {
     async file(path) {
       const ctx = context()
       if (!ctx) return 'no audio context'
-      // Through the pause-aware wake (audio/mixer.ts): a cue must not un-mute a pause.
+      // Chromium keeps the context suspended until the page has been clicked.
       wakeAudio()
       if (!loose.has(path)) {
         const got = await window.api.loadSound(path)

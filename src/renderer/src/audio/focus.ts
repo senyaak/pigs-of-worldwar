@@ -19,12 +19,11 @@
 //   focus does not reach: it stays audible.
 //
 // So this is a GAIN, not a suspend. A suspended context stops its own clock,
-// and every line would come back from where it was cut — the pause's silence
-// (`ui/battle/pause.ts`), not this one. A gain at zero lets every source run
-// on unheard, exactly as a muted buffer does. The nodes it is handed are the
-// DirectSound side of the mix: the bank's effects and speech (audio/mixer.ts)
-// and the pause menu's own click (audio/menuClick.ts). The music's path does
-// not pass through one.
+// and every line would come back from where it was cut. A gain at zero lets
+// every source run on unheard, exactly as a muted buffer does. The nodes it
+// is handed are the DirectSound side of the mix: the bank's effects, the pause
+// menu's click among them, and the speech (audio/mixer.ts). The music's path
+// does not pass through one.
 //
 // Nothing of the battle is touched here: no pause, no flag, and nothing that
 // asks whether the game is networked — the exe tests for none either

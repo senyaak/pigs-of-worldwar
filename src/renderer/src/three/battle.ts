@@ -47,7 +47,6 @@ import { buildBlockers, fadeBlockers } from './battle/seeThrough'
 import { show } from './battle/show'
 import { soundWorld } from './battle/soundWorld'
 import { createSceneState } from './battle/state'
-import { createSubject } from './battle/subject'
 import { survey } from './battle/survey'
 import { createChase } from './chase'
 import { projectDamage } from './damageNumbers'
@@ -177,9 +176,6 @@ export interface BattleScene {
    * the rifle cam or the barrel cam, which the sights overlay is drawn over
    * (ui/hud/sights.ts). */
   scoped(): boolean
-  /** Where the weapon in hand points, in the game's own angle units, or null
-   * when the pig is holding nothing that aims (lib/game/aim.ts). */
-  aim(): number | null
   /**
    * Run the training ground's script to one of its steps and stand the pig on
    * the crate that step hands over (lib/game/training.ts). False on any map that
@@ -328,7 +324,6 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // buried in it.
     return y - query.surface(x, z) > 100
   })
-  const subject = createSubject()
   /** …and the puff each hoof throws, heard off the step itself
    * (three/hoofPuffs.ts). */
   const hoofPuffArt = createHoofPuffArt(root)
@@ -361,7 +356,6 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     chase,
     airDropArt,
     onCollected,
-    subject,
     hoofPuffArt,
     hurtSmokeArt,
     targetMarkerArt,
@@ -492,7 +486,6 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     dropInArt,
     marker,
     chase,
-    subject,
     link,
     engine,
     battle,
@@ -697,7 +690,6 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     blips: () => blips(core),
     charging: battle.charging,
     scoped: () => state.now.scoped,
-    aim: battle.aim,
     trainingStep: (step) => trainingStep(core, step),
     dispose() {
       host.onFrame.delete(onFrame)

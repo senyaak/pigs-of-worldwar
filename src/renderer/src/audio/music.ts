@@ -122,7 +122,13 @@ export interface Music {
   play(clip: number, level?: CdLevel): void
   /** Cut the track. */
   stop(): void
-  /** Which clip is sounding, or null. */
+  /** The pause opens: the track playing pauses (0x43C6C0 at 0x43A6B7;
+   * audio/cdPlayer.ts). */
+  pause(): void
+  /** The pause closes: the track it paused plays on to its end (0x43C6D0 at
+   * 0x43A764). */
+  resume(): void
+  /** Which clip is sounding — a paused one included — or null. */
   playing(): number | null
   /** Every clip started, in order: the only way a spec can hear this. */
   played(): number[]
@@ -155,6 +161,8 @@ export function createMusic(): Music {
     },
     play,
     stop: () => cd.stop(),
+    pause: () => cd.pause(),
+    resume: () => cd.resume(),
     playing: () => {
       const track = cd.sounding()
       return track === null ? null : track - 3

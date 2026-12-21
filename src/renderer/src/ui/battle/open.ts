@@ -18,6 +18,8 @@ import { WATER_ART } from '../../../../lib/game/waterGrid'
 import { SHADOW_IMAGE } from '../../../../lib/game/shadow'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
 import { PLAYERS, fieldMap, musterGame } from '../../../../lib/game/muster'
+import { SELECT_PIG_DEFAULT, selectPigInBattle } from '../../../../lib/game/selectPigOption'
+import type { SelectPigRow } from '../../../../lib/game/selectPigOption'
 import type { OwnSquad } from '../../../../lib/game/muster'
 import { FIRST_LAP } from '../../../../lib/game/missionStep'
 import type { LapByte } from '../../../../lib/game/missionStep'
@@ -94,7 +96,9 @@ export interface CampaignSquad extends OwnSquad {
  * squads come down under canopies or stand on their markers at once. `trees`
  * is the map's own chance, which its trees are picked by at High Detail.
  * `setUp` is a MULTI-PLAYER game's sides, none in any other; `scoreGame` a
- * DEATH MATCH's score game, null for any other battle (lib/game/deathMatch.ts). */
+ * DEATH MATCH's score game, null for any other battle (lib/game/deathMatch.ts);
+ * and `selectPig` the FIELD CONDITIONS row SELECT PIG as the front end keeps it
+ * (lib/game/selectPigOption.ts). */
 export const start = async (
   core: UiCore,
   name: string,
@@ -105,7 +109,8 @@ export const start = async (
   roll: Random = Math.random,
   trees: Random = Math.random,
   setUp: readonly SetUpSide[] = [],
-  scoreGame: ScoreGame | null = null
+  scoreGame: ScoreGame | null = null,
+  selectPig: SelectPigRow = SELECT_PIG_DEFAULT
 ): Promise<Opened> => {
   const { canvasHost, hud, speech, input, mode, level, detail, state } = core
   state.opens += 1
@@ -116,9 +121,9 @@ export const start = async (
     reportFailure(state.scene ? `staying on ${state.map}` : `opening ${name}`, why)
     return { ok: false, why }
   }
-  // The one sample the pause menu makes every one of its noises with, on a
-  // context of its own because the pause suspends the game's. Only here: before
-  // a battle there may be no game folder yet to read it from (audio/menuClick.ts).
+  // The one sample the pause menu makes every one of its noises with. Only
+  // here: before a battle there may be no game folder yet to read it from
+  // (audio/menuClick.ts).
   void loadMenuClick(GAME_SOUNDS, PAUSE_SOUND)
   const [[terrainResult, objectsResult], clipsResult, textResult, battleTextResult] =
     await Promise.all([
@@ -336,7 +341,10 @@ export const start = async (
     },
     players,
     own !== undefined && own.lap > FIRST_LAP,
-    scoreGame
+    scoreGame,
+    // `[game+0x321]`: the row's byte, in a game of more than one side only
+    // (0x430862..0x430869, 0x43093A..0x430943).
+    selectPigInBattle(selectPig, players)
   )
 
   state.scene?.dispose()

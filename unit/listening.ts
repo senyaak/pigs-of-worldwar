@@ -21,6 +21,8 @@ export const earsThat = (hear: (ask: Ask, from: From) => Sounding | void): Ears 
   update: () => {},
   attend: () => {},
   silence: () => {},
+  mute: () => {},
+  unmute: () => {},
   heard: () => []
 })
 

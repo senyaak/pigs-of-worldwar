@@ -65,25 +65,20 @@ import { freshRotations, isRotations } from './voiceRotations'
  * **8 added the team's `lap`**, the lap byte `+0x54`, and each pig's
  * `deathOrder`, the slot's `+0x2C`: the end of the campaign reads both
  * (`army/campaign-lap.md` § 1; lib/game/missionStep.ts). A v7 file IS read.
+ *
+ * **`medals` and `fought` are gone without a step**: the per-position records
+ * of what each mission yielded and who finished it were the remake's own, for
+ * a between-mission replay the exe does not have, and the team record keeps
+ * neither (`army/notes.md` § Header). A file that still carries them reads as
+ * it is, both dropped at the door (`parse`), so the version stays 8.
  */
 export const SAVE_VERSION = 8
 
-/** One fielded pig as a finished mission recorded it — enough to stand the
- * same squad up again for a replay and to draw its debrief row. */
-export interface FoughtPig {
-  name: Pig['name']
-  identity: Pig['identity']
-  face: Pig['face']
-  origin: Pig['origin']
-  rank: Pig['rank']
-}
-
 /**
- * The three KINDS of medal a mission can yield, held apart rather than
- * counted: LEVEL COMPLETE, SURVIVAL BONUS, and the level's own SPECIAL
- * BONUS pickups. `specials` names the PROPOINTs by the map object's id, so
- * a replay knows which one is still lying out there, and BAY's free medal by
- * `FREE_MEDAL`.
+ * The three KINDS of medal one run earns, the debrief's award counted apart:
+ * LEVEL COMPLETE, SURVIVAL BONUS, and the level's own SPECIAL BONUS pickups.
+ * `specials` names the PROPOINTs by the map object's id, and BAY's free medal
+ * by `FREE_MEDAL`.
  */
 export interface Medals {
   completed: boolean
@@ -132,31 +127,6 @@ export interface SaveGame {
    * record 39, PLAY TRAINING MISSION?); declining steps past it, so this flag
    * is what says the tutorial was finished rather than skipped. */
   tutorial: boolean
-  /**
-   * WHICH medals each position has yielded, indexed by position - not how
-   * many. `[play]`, 2026-08-26: each medal is tied to what it was FOR - the
-   * one picked up on the map, the one for finishing, the one for finishing
-   * with nobody lost - so a replay can go and fetch the one still missing.
-   *
-   * A COUNT could not answer that: finishing with the survival bonus and
-   * finishing with a pickup instead both read 2, so a replay that took the
-   * pickup this time was paid nothing and the medal still out there was
-   * unreachable for ever.
-   *
-   * Sparse holes read as null (`medalsAt`). The remake's own field: the
-   * original has no replay and keeps no such record.
-   */
-  medals: Medals[]
-  /**
-   * WHO finished each completed position, indexed by position — the fielded
-   * pigs as the mission ended, with the ranks they wore then. A REPLAY
-   * fields exactly this squad (`[play]`, 2026-08-26: "надо запоминать каким
-   * составом миссия завершилась и переигрывать именно тем составом"), not
-   * the live roster, which may have marched on. The remake's own field, like
-   * `medals`: the original has no replay. Sparse holes read as null
-   * (`foughtAt`), and a position with no record cannot be replayed at all.
-   */
-  fought: FoughtPig[][]
   /** ISO 8601: in a file, when SAVE ARMY wrote it (`renderer/src/campaign.ts`,
    * `saveTo`). */
   savedAt: string
@@ -171,13 +141,9 @@ export interface SavedArmy extends SaveGame {
  * fallen (lib/game/missionStep.ts). It has no next mission. */
 export const isComplete = (save: SaveGame): boolean => save.position >= CAMPAIGN_LENGTH
 
-/** The medals a position has yielded, or null where nothing is recorded. */
-export const medalsAt = (save: SaveGame, position: number): Medals | null =>
-  save.medals[position] ?? null
-
-/** How many medals a record holds - what MISSION SELECT prints as `taken`. */
-export const medalCount = (medals: Medals | null): number =>
-  medals ? (medals.completed ? 1 : 0) + (medals.survived ? 1 : 0) + medals.specials.length : 0
+/** How many medals a run earned - the award's count of them. */
+export const medalCount = (medals: Medals): number =>
+  (medals.completed ? 1 : 0) + (medals.survived ? 1 : 0) + medals.specials.length
 
 /** The name BAY's free medal has among `Medals.specials`: a map record's id is
  * a signed 16-bit field (lib/formats/pog.ts), so none can hold this one. */
@@ -208,53 +174,10 @@ export function medalsWon(position: number, losses: number, points: readonly num
   }
 }
 
-/** Everything held once a run is added to what already stood. */
-export function unionMedals(stood: Medals | null, won: Medals): Medals {
-  if (!stood) return won
-  return {
-    completed: stood.completed || won.completed,
-    survived: stood.survived || won.survived,
-    specials: [...new Set([...stood.specials, ...won.specials])].sort((a, b) => a - b)
-  }
-}
-
-/** How many medals a run ADDS to what already stood - what a replay is paid,
- * and zero for a run that only re-earned what the record already held. */
-export const gainedOver = (stood: Medals | null, won: Medals): number =>
-  medalCount(unionMedals(stood, won)) - medalCount(stood)
-
-/** The squad that finished a position, or null where no record stands — a
- * hole and an empty list both mean "no record", never "field nobody". */
-export const foughtAt = (save: SaveGame, position: number): FoughtPig[] | null => {
-  const fought = save.fought[position]
-  return fought && fought.length > 0 ? fought : null
-}
-
-/**
- * A REPLAY finished, and `won` is what it earned. Worth banking only where
- * it holds a medal the record does not: each NEW one pays a token, and the
- * rest were paid when they were first earned. Null when the record already
- * held everything this run managed.
- *
- * This is the whole point of holding the medals apart (`[play]`): a run
- * that finishes with nobody lost, having only ever finished before, earns
- * exactly the SURVIVAL medal - and a count could never have said so.
- */
-export function bankReplay(
-  save: SaveGame,
-  position: number,
-  won: Medals,
-  now: string
-): SaveGame | null {
-  const stood = medalsAt(save, position)
-  const gained = gainedOver(stood, won)
-  if (gained <= 0) return null
-  const medals = save.medals.slice()
-  medals[position] = unionMedals(stood, won)
-  return { ...save, medals, tokens: save.tokens + gained, savedAt: now }
-}
-
-/** The map the next mission opens, or null for a finished campaign. */
+/** The map the next mission opens, or null for a finished campaign: the one
+ * the position byte points at through the campaign's order (0x4D17F0), BOOT
+ * CAMP at position 0 — what START MISSION plays and the squad's board names
+ * (0x428AD3..0x428AEF). */
 export const nextMap = (save: SaveGame): string | null => mapAt(save.position)
 
 /** PLAY TRAINING MISSION?'s two answers — record 39's two items. */
@@ -300,8 +223,6 @@ export function newGame(
     tokens: 0,
     careerChosen: false,
     tutorial: false,
-    medals: [],
-    fought: [],
     savedAt: now
   }
 }
@@ -327,10 +248,11 @@ export function newGame(
  * only ever shown, never awarded - what pays is what was actually picked
  * up, which is why `Medals.specials` names them one by one.
  *
- * It reads the MEDALS rather than counting anything itself: one object says
- * both what the tokens are and what the record keeps, so the two can no
- * longer disagree. They did: play found a mission paying two tokens while
- * its row on MISSION SELECT read 1/2.
+ * It reads the run's MEDALS (`medalsWon`) rather than counting anything
+ * itself, and nothing else: the exe's team record keeps no per-mission medal
+ * record to add to or bank against (`army/notes.md` § Header), so a win is
+ * paid once, at the debrief's SPACE (0x484EC5..0x484F3D,
+ * `debrief/close-keys.md`).
  */
 export function missionReward(position: number, won: Medals): number {
   const fifth = position > 1 && position % 5 === 0 ? 5 : 0
@@ -370,10 +292,7 @@ export function finishMission(
   save: SaveGame,
   squad: Pig[],
   tokens: number,
-  now: string,
-  /** What the run EARNED, medal by medal - unioned onto whatever the
-   * position already held (`unionMedals`). */
-  won: Medals = { completed: false, survived: false, specials: [] }
+  now: string
 ): SaveGame {
   const written = writeBack(squad, fieldedAt(save.position))
   const played = { position: save.position, lap: save.lap }
@@ -382,15 +301,6 @@ export function finishMission(
   const { squad: next, drafts } = regroup(written, save.drafts, save.nation)
   const enemies = save.enemies.slice()
   if (showsDebrief(save.position)) enemies[save.position] = save.nation
-  const medals = save.medals.slice()
-  medals[save.position] = unionMedals(medalsAt(save, save.position), won)
-  // WHO finished it goes on the record too, off the squad as the battle left
-  // it — before the regroup, so the fallen are still themselves and the
-  // ranks are the ones the mission was fought at. A replay fields this.
-  const fought = save.fought.slice()
-  fought[save.position] = squad
-    .slice(0, fieldedAt(save.position))
-    .map(({ name, identity, face, origin, rank }) => ({ name, identity, face, origin, rank }))
   return {
     ...save,
     position: step.position,
@@ -399,8 +309,6 @@ export function finishMission(
     squad: round ? next.map((pig) => ({ ...pig, rank: GRUNT })) : next,
     drafts,
     tokens: round ? 0 : tokens,
-    medals,
-    fought,
     savedAt: now
   }
 }
@@ -451,26 +359,13 @@ export function parse(text: string): SavedArmy | null {
   // `tutorial` arrived after the shape shipped; a file without it is from
   // before the question existed, and the honest answer for it is "not played".
   if (typeof save.tutorial !== 'boolean') save.tutorial = false
-  // `medals` is READ, never invented, and never counted back up from the
-  // old `best` number: which medal a token stood for is exactly what that
-  // number threw away. Malformed rows drop to a hole, which reads as "no
-  // record" and lets a replay earn the lot.
-  const rows = Array.isArray(save.medals) ? save.medals : []
-  save.medals = rows.map((one) =>
-    isMedals(one) ? tidyMedals(one) : (undefined as unknown as Medals)
-  )
-  // `fought` is READ, never invented. A file from before the field existed
-  // carries no record, and no record means that position cannot be replayed
-  // — the live roster is NOT the squad that fought it (`[play]`,
-  // 2026-08-26: "живой ростер может смениться если свины умерли - так что
-  // только из сейва"). Malformed rows are dropped to empty, which reads the
-  // same as absent; nothing is filled in.
-  const recorded = Array.isArray(save.fought) ? save.fought : []
-  save.fought = recorded.map((one) =>
-    Array.isArray(one) && one.every(isFoughtPig)
-      ? one.map(({ name, identity, face, origin, rank }) => ({ name, identity, face, origin, rank }))
-      : []
-  )
+  // `medals` and `fought` were the remake's own per-position records, kept
+  // for a between-mission replay the exe does not have; its team record holds
+  // neither (`army/notes.md` § Header). A file written while they existed
+  // still loads; both are dropped here, at the door, so the next write does
+  // not carry them on.
+  delete (save as { medals?: unknown }).medals
+  delete (save as { fought?: unknown }).fought
   /**
    * A SHORT ENEMY TABLE IS FILLED IN HERE, at the door, because nothing
    * downstream can cope with one and everything downstream believes it.
@@ -516,8 +411,10 @@ function upgrade(save: Partial<SavedArmy>): void {
     // pig is born a grunt and only a career's choice takes one out of it, so a
     // rank anywhere, on the roster or on a finished mission's record, is the
     // choice made. A team that lost every such pig in a mission whose record
-    // has none reads as never having chosen.
-    save.careerChosen = [save.squad, ...(Array.isArray(save.fought) ? save.fought : [])].some(wearsRank)
+    // has none reads as never having chosen. The record, `fought`, is read
+    // here off the old file and dropped with the rest of it by `parse`.
+    const { fought } = save as { fought?: unknown }
+    save.careerChosen = [save.squad, ...(Array.isArray(fought) ? fought : [])].some(wearsRank)
     save.version = 4
   }
   if (save.version === 4) {
@@ -538,23 +435,18 @@ function upgrade(save: Partial<SavedArmy>): void {
     save.version = 6
   }
   if (save.version === 6) {
-    // v6 → v7: every pig gets its face and its origin, on the roster and on
-    // each finished mission's record. A v6 build had only the six nations,
-    // whose rows are `{k, k, k, nation}` (0x4D3040): the face is the
-    // identity and the origin the team's nation. Lists and pigs that are not
-    // ones are left for the checks to refuse.
-    const nation = save.nation
-    const stamp = (pigs: unknown): void => {
-      if (!Array.isArray(pigs)) return
-      for (const pig of pigs as unknown[]) {
+    // v6 → v7: every pig gets its face and its origin. A v6 build had only
+    // the six nations, whose rows are `{k, k, k, nation}` (0x4D3040): the
+    // face is the identity and the origin the team's nation. A squad and pigs
+    // that are not ones are left for the checks to refuse.
+    if (Array.isArray(save.squad)) {
+      for (const pig of save.squad as unknown[]) {
         if (typeof pig !== 'object' || pig === null) continue
         const one = pig as Partial<Pig>
         one.face = one.identity
-        one.origin = nation
+        one.origin = save.nation
       }
     }
-    stamp(save.squad)
-    if (Array.isArray(save.fought)) for (const record of save.fought as unknown[]) stamp(record)
     save.version = 7
   }
   if (save.version === 7) {
@@ -598,36 +490,6 @@ function seedOf(name: string, nation: number): number {
 
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0
-
-function isMedals(value: unknown): value is Medals {
-  if (typeof value !== 'object' || value === null) return false
-  const medals = value as Partial<Medals>
-  return (
-    typeof medals.completed === 'boolean' &&
-    typeof medals.survived === 'boolean' &&
-    Array.isArray(medals.specials) &&
-    medals.specials.every(isCount)
-  )
-}
-
-/** A record off the disk, kept to the fields this shape owns. */
-const tidyMedals = (medals: Medals): Medals => ({
-  completed: medals.completed,
-  survived: medals.survived,
-  specials: [...new Set(medals.specials)].sort((a, b) => a - b)
-})
-
-function isFoughtPig(value: unknown): value is FoughtPig {
-  if (typeof value !== 'object' || value === null) return false
-  const pig = value as Partial<FoughtPig>
-  return (
-    typeof pig.name === 'string' &&
-    isCount(pig.identity) &&
-    isCount(pig.face) &&
-    isCount(pig.origin) &&
-    isCount(pig.rank)
-  )
-}
 
 function isPig(value: unknown): value is Pig {
   if (typeof value !== 'object' || value === null) return false

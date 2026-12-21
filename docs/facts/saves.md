@@ -36,6 +36,16 @@
   its medal count cannot be turned back into medals. Specs:
   `unit/save.spec.ts`, `unit/armySettings.spec.ts`, `unit/editSquad.spec.ts`.
 
+- `[exe]` **A save keeps no record of each mission's medals or squad.** The
+  team record holds none (`army/notes.md` § Header, +0x00..+0x6F): a win
+  steps the position and pays its award once, at the debrief's SPACE
+  (0x484EC5..0x484F3D, `debrief/close-keys.md`), and there is no replay to
+  bank against (`frontend/cheat-mission-select.md`). The remake's own
+  `medals` and `fought`, kept for the replay #703 removed, are dropped at the
+  door with no version step, so a file that carries them reads with
+  everything else as it was (`parse` in `src/lib/game/save.ts`). Specs:
+  `unit/save.spec.ts` (#703), `unit/campaign.spec.ts` (#703 R3).
+
 - `[deliberate]` **A save is REPAIRED at the parser, never downstream.**
   `parse` fills a short enemy table and defaults a missing `tutorial`, so
   nothing after it has to wonder. The rule was bought: a campaign begun before

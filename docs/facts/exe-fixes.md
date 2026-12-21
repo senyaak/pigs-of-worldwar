@@ -656,6 +656,41 @@ and a mistake in it stops it. The remake handles every defect the same way
   as the exe has it: `updateZoom` and `zoomedStep` in `lib/game/zoom.ts`,
   pinned by `unit/scopeZoom.spec.ts`
   ([weapons/scope-zoom.md](weapons/scope-zoom.md)). No patch is written.
+- **A world sound that rides nothing comes back from the pause louder than it
+  went.** A positional sound at a point keeps its volume BEFORE the fall-off
+  on its channel (0x43C9C0 at 0x43AEB5) and is heard at the volume after it
+  (0x43CA10 at 0x43AEC3). The pause's unmute hands the kept volume back to
+  every channel 0..11 (0x43A6F8..0x43A70E), and the setter puts it on a
+  channel with no object at once (0x43C9E3..0x43CA04), where nothing places it
+  again: such a sound plays on to its end at its own volume, without the
+  fall-off — a bang far off is as loud as one under the camera. A sound that
+  rides its object is placed again the next step and is not touched. Source:
+  `anim/pause-sound.md` § The unmute, `anim/audio-events.md` § Where the sound
+  is; #714. Built as the exe has it: `unmute` in `audio/ears.ts`, pinned by
+  `unit/pauseSound.spec.ts` ([pause.md](pause.md)). No patch is written.
+- **The local player's aim dial keeps the last weapon's face after a quick
+  menu.** The face, the stops and the needle's first angle are chosen for that
+  side only when the skill menu shuts with the weapon slot's counter at 0
+  (0x4594EF). The counter starts at 0x13 and drops 4 a picture while the menu
+  is up (0x45927D); a menu shut before it reaches 0 gets no choice, and the
+  return at 0x459256 leaves the counter where it stopped, so the next menu
+  needs fewer pictures. A rifle taken out of a menu open four pictures after a
+  mortar shows the mortar's face, its stop, and a needle held at 45° up.
+  Source: `library/aim-dial.md` § Defects in the exe; #725. Built as the exe
+  has it: `dialPicture` in `lib/game/aimDial.ts`, pinned by
+  `unit/aimDial.spec.ts` ([hud.md](hud.md)). No patch is written.
+- **Possibly: a band choice with the aim dial fully up leaves its face
+  invisible.** 0x45C130 writes the fans' colours with alpha 0 (0x45C2C6) and
+  only a fade step writes their alpha back; a choice made with the dial at 51
+  and the weapon still out leaves the face under the alpha test until the
+  next fade. Whether any flow makes such a choice is not traced
+  (`library/aim-dial.md` § What is still open). Built as the exe has it in
+  `lib/game/aimDial.ts`. No patch is written.
+- **Possibly: the aim dial in a tent, a shelter or a mount with no record
+  takes stack bytes as its colours** (0x45C221, 0x45C234, 0x45C289). The remake
+  has no stack leftovers and leaves the fans and the stops as they were; no
+  skill offered in such a place raises the dial (0x46909E), so the arm is not
+  met. `lib/game/aimDial.ts`, `choose`. No patch is written.
 - **The strength strip never shows health gained, and loses a side for good
   once it shows it at 0.** The bar's copy of each side's health
   `[bar+0x8FC]` is seeded only from −1 and only ever drops by a point a frame

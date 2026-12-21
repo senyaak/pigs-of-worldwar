@@ -13,7 +13,6 @@ import { initOptions } from './ui/options'
 import { initControllerSetup } from './ui/controllerSetup'
 import { initCredits } from './ui/credits'
 import { initLoadScreen, initSaveScreen } from './ui/slotScreen'
-import { initMissionSelect } from './ui/missionSelect'
 import { initCheatLevelSelect } from './ui/cheatLevelSelect'
 import { REALLY_QUIT, REALLY_QUIT_APP, SURE_QUIT, TRAINING, initConfirmBox } from './ui/confirmBox'
 import { initPigMap } from './ui/pigMap'
@@ -58,25 +57,13 @@ import { engineMix, speechIsOn } from './audio/mixer'
 import { followFocus } from './audio/focus'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { Refusal } from '../../lib/failures'
-import { fall, fallenCount, newSquad, SQUAD_SIZE, standingCount } from '../../lib/game/roster'
-import type { Pig } from '../../lib/game/roster'
-import { freshRotations } from '../../lib/game/voiceRotations'
-import type { VoiceRotations } from '../../lib/game/voiceRotations'
+import { fall, newSquad, SQUAD_SIZE, standingCount } from '../../lib/game/roster'
 import { fieldedAt, mapAt, mapId, showsDebrief } from '../../lib/game/missions'
 import { filmsAfterWin } from '../../lib/game/films'
 import type { Film } from '../../lib/game/filmNames'
 import { lapEntry, MARDY_SARGE } from '../../lib/game/campaignLap'
-import {
-  foughtAt,
-  isComplete,
-  medalsWon,
-  newGame,
-  nextMap,
-  TrainingAnswer,
-  type FoughtPig,
-  type Medals
-} from '../../lib/game/save'
-import { isTrainingGround } from '../../lib/game/tutorial'
+import { isComplete, newGame, nextMap, TrainingAnswer } from '../../lib/game/save'
+import { StartGoes, startMissionGoes } from '../../lib/game/startMission'
 import { createBackLinks } from '../../lib/game/backLinks'
 import type { LevelPick } from '../../lib/game/levelSelect'
 import { scoreGameFor } from '../../lib/game/deathMatch'
@@ -92,6 +79,7 @@ import {
 } from '../../lib/game/multiPlayerSetup'
 import type { PigSlot, SetUpSide, SideNumber } from '../../lib/game/multiPlayerSetup'
 import { SlotState } from '../../lib/game/multiPlayerSlots'
+import { SELECT_PIG_DEFAULT, SelectPigRow } from '../../lib/game/selectPigOption'
 import { nations } from '../../lib/game/teams'
 import type { Team } from '../../lib/game/teams'
 import type { FrontendRecord } from '../../lib/game/backLinks'
@@ -171,7 +159,6 @@ const panels: Record<View, HTMLElement[]> = {
   credits: [byId('credits')],
   load: [byId('load')],
   save: [byId('save')],
-  missions: [byId('missions')],
   cheat: [byId('cheat')],
   ask: [byId('ask')],
   reallyquit: [byId('reallyquit')],
@@ -348,43 +335,9 @@ let pryingPigs = PRYING_FLAG_AT_START
  * exit to a mission tests the flag (0x47E88B). */
 let frontendVisit = FrontendVisit.Cold
 
-/**
- * The position MISSION SELECT is replaying, or null for the ordinary
- * campaign battle. A replay never moves the campaign: the debrief reads
- * this position, CONTINUE banks the record's difference
- * (`campaign.bankReplayResult`) instead of accepting a step, and the
- * roster stands back up untouched.
- */
-let replaying: number | null = null
-/** The squad that FINISHED the position being replayed — the save's own
- * record, read once when the replay launches and held to its debrief. Never
- * the live roster: pigs die and drafts take their slots, so the roster is a
- * different squad (`[play]`, 2026-08-26). */
-let replaySquad: FoughtPig[] = []
-/** What the replay EARNED, medal by medal, held from the battle's exit to
- * the debrief's CONTINUE. Only the medals the record does not already hold
- * are paid for (`campaign.bankReplayResult`). */
-let replayMedals: Medals | null = null
 /** Points newly landed on the team — the squad screen's coin fly-in takes
  * them the next time it stands up (`playerScreen.award`). */
 let pendingAward = 0
-
-/**
- * Which MAP the squad screen's board names while START MISSION is lit. Null
- * once the campaign has run out of missions.
- *
- * **The TRAINING GROUND is skipped, and that is play's ruling over the arm.**
- * The exe names the map the position byte actually points at (`team+0x53`
- * through the order table at 0x4D17F0, 0x428ADF), which at position 0 is BOOT
- * CAMP. Play: "буткэмп это не первая миссия, это своего рода детур — сразу
- * первую показывать надо." So the board names what comes AFTER it while the
- * campaign still stands there. What the action OPENS is unchanged: START
- * MISSION at position 0 still asks about the training ground.
- */
-const nextMission = (save: NonNullable<ReturnType<typeof campaign.current>>): string | null => {
-  const here = nextMap(save)
-  return here && isTrainingGround(here) ? mapAt(save.position + 1) : here
-}
 
 /** The squad screen, standing on whatever the campaign now says. */
 function toSquad(way = Way.Forward): void {
@@ -405,7 +358,7 @@ function toSquad(way = Way.Forward): void {
     prying: feText(PRYING_PIGS_TEXT),
     sides: CAMPAIGN_SIDES
   })
-  playerScreen.show(save.squad, save.name, save.tokens, nextMission(save))
+  playerScreen.show(save.squad, save.name, save.tokens, nextMap(save))
   show('player', way)
   // Points earned since the squad last stood: the coins fly in (the exe's
   // own award animation, ui/playerScreen.ts). After `show`, which carries
@@ -585,8 +538,6 @@ function startMission(): void {
   const save = campaign.current()
   campaignBattle = true
   skirmishBattle = false
-  replaying = null
-  replaySquad = []
   if (!save) {
     toBriefing()
     return
@@ -637,39 +588,11 @@ function leaveForMission(): void {
   void pryingPigsShow.play().then(toSquadAfterBattle)
 }
 
-/**
- * MISSION SELECT chose a completed position: the replay goes straight to
- * the briefing — the world map is the campaign's own march, and this is
- * not one (`[deliberate]`).
- */
-function replayMission(position: number): void {
+/** The briefing page up, and the battle loading UNDER it: the campaign's
+ * next mission, the one its position names. */
+function toBriefing(): void {
   const save = campaign.current()
-  const fought = save && foughtAt(save, position)
-  // NO RECORD, NO REPLAY. The squad that finished the mission is the only
-  // squad that can field it again, and there is nothing to stand in with —
-  // the live roster is a different squad the moment anyone dies. MISSION
-  // SELECT locks such a row, so this is the door being bolted as well.
-  if (!fought) return
-  campaignBattle = true
-  skirmishBattle = false
-  replaying = position
-  replaySquad = fought
-  toBriefing(position, fought)
-}
-
-/** Where the roster's pig of this name stands in its voice lines, or a fresh
- * start for one no longer on it. */
-const linesOf = (squad: Pig[], name: string): VoiceRotations => {
-  const pig = squad.find((one) => one.name === name)
-  return pig ? pig.rotations : freshRotations()
-}
-
-/** The briefing page up, and the battle loading UNDER it. `replayAt` is
- * MISSION SELECT's position and `fought` the squad it recorded — absent,
- * this is the campaign's own next mission and the live roster fields it. */
-function toBriefing(replayAt?: number, fought?: FoughtPig[]): void {
-  const save = campaign.current()
-  const position = replayAt ?? save?.position ?? 0
+  const position = save ? save.position : 0
   const enemy = save ? (save.enemies[position] ?? bootCampEnemy(save.nation)) : null
   show('briefing')
   // …and the same pair dresses the two squads: the player's own nation and
@@ -682,25 +605,15 @@ function toBriefing(replayAt?: number, fought?: FoughtPig[]): void {
   // ESTU, five from then on. `regroup` fills every hole a win leaves from the
   // bench, so the front slots are the front line (lib/game/roster.ts).
   //
-  // A REPLAY hands in the squad that FINISHED the mission instead — the
-  // save's own record, with the ranks they wore then (`[play]`, 2026-08-26:
-  // "переигрывать именно тем составом"). It is never worked out here and
-  // there is nothing to fall back on: `replayMission` refuses a position
-  // with no record rather than fielding whoever holds those slots today.
-  //
-  // Each pig takes the field where it left off in its voice lines — the
-  // roster's own `rotations`, which a replay's pigs borrow off the roster by
-  // name; one no longer on it starts fresh, as a new slot does
-  // (lib/game/voiceRotations.ts). A replay saves none of it back. The
-  // borrowing is the remake's own, `[deliberate]`: the exe has no replay
-  // between missions, and #703 removes MISSION SELECT and this with it.
+  // Each pig takes the field where it left off in its voice lines, the
+  // roster's own `rotations` (lib/game/voiceRotations.ts).
   const own = save
     ? {
         name: save.name,
-        pigs: (fought ?? save.squad.slice(0, fieldedAt(position))).map((pig) => ({
+        pigs: save.squad.slice(0, fieldedAt(position)).map((pig) => ({
           name: pig.name,
           pigClass: pig.rank,
-          rotations: linesOf(save.squad, pig.name),
+          rotations: pig.rotations,
           identity: pig.identity,
           origin: pig.origin
         })),
@@ -727,8 +640,9 @@ const briefing = initBriefing({
 
 // How a battle comes back decides where it lands: a walked-out mission goes
 // straight to the squad, a decided one goes through the debrief — where a WIN
-// is worked out (`campaign.missionWonResult`) and waits to be accepted or
-// replayed — nothing of it reaches the disk until CONTINUE does. The one
+// is worked out (`campaign.missionWonResult`) and waits for CONTINUE to take
+// it or RETRY to throw it away, the exe's two keys on the win's page
+// (`debrief/close-keys.md`). The one
 // exception is the training ground, which the exe never debriefs
 // (`showsDebrief`, 0x47E61F): its end goes straight to the squad.
 //
@@ -770,45 +684,12 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
     return
   }
   if (exit === 'aborted') {
-    if (replaying !== null) {
-      replaying = null
-      replaySquad = []
-      campaign.discardMission()
-    }
     toSquad()
     return
   }
   const save = campaign.current()
   if (!save) {
     show('menu')
-    return
-  }
-  if (replaying !== null) {
-    // A REPLAY: nothing is settled — no step, no reward, no roster change.
-    // What it may win is a MEDAL the record does not hold, and that waits
-    // for CONTINUE the same way a campaign result does. The debrief reads
-    // the REPLAYED position, so its bonus row and fielded count are that
-    // mission's own; the medals are this run's whole haul - completion,
-    // survival and each PROPOINT by its own id - and `bankReplay` is what
-    // decides which of them are new (lib/game/save.ts).
-    //
-    // The pigs on its page are the squad the replay FIELDED — the same
-    // record, stood up as display pigs with the battle's fall marks — and
-    // behind them the live roster's other pigs, the bench the page's five
-    // rows show past the fielded count (ui/debriefRows.ts). The LIVE roster
-    // is never stamped: the fallen slots name the record's pigs, not whoever
-    // holds those slots today.
-    const shown = (pig: FoughtPig): Pig => ({
-      name: pig.name, identity: pig.identity, face: pig.face, origin: pig.origin, rank: pig.rank,
-      missions: 0, score: 0, fell: -1, deathOrder: -1, rotations: freshRotations(), lossMark: false
-    })
-    const bench = save.squad.filter((pig) => !replaySquad.some((one) => one.name === pig.name))
-    const squad = [...replaySquad, ...bench].slice(0, SQUAD_SIZE).map(shown)
-    for (const slot of fallen) fall(squad, slot)
-    replayMedals = exit === 'won' ? medalsWon(replaying, fallenCount(squad), points) : null
-    debrief.show(exit === 'won', { ...save, position: replaying, squad }, points)
-    show('debrief')
-    void debrief.load()
     return
   }
   // The battle's dead land on the ROSTER first, in the order they went down —
@@ -893,39 +774,13 @@ function settleMission(): void {
 // walks to the squad with the mission still waiting (`debrief/edit-squad.md`;
 // `campaign.missionLostResult`).
 const debrief = initDebrief({
-  onContinue: () => {
-    // A REPLAY's CONTINUE banks the record instead of accepting a step:
-    // past the position's best, the difference lands on the tokens — and
-    // flies in as coins when the squad stands up.
-    if (replaying !== null) {
-      const position = replaying
-      replaying = null
-      replaySquad = []
-      const before = campaign.current()
-      const won = replayMedals ?? { completed: false, survived: false, specials: [] }
-      replayMedals = null
-      const after = campaign.bankReplayResult(position, won)
-      if (before && after) pendingAward = after.tokens - before.tokens
-      backToFrontend()
-      return
-    }
-    settleMission()
-  },
+  onContinue: () => settleMission(),
   onRetry: () => {
     campaign.discardMission()
-    if (replaying !== null) {
-      replayMission(replaying)
-      return
-    }
     startMission()
   },
   onEditSquad: () => {
-    // A replay's battle never touched the live roster, so there is nothing
-    // of it to keep (the replay is the remake's own; #703 removes it).
-    if (replaying !== null) campaign.discardMission()
-    else campaign.acceptMission()
-    replaying = null
-    replaySquad = []
+    campaign.acceptMission()
     backToFrontend()
   }
 })
@@ -1134,16 +989,6 @@ const cheatLevelSelect = initCheatLevelSelect({
   onEscape: () => openRecord('reallyquit')
 })
 
-// MISSION SELECT: replay a completed mission for its PROPOINT record
-// (ui/missionSelect.ts). Reached from the squad screen, and back to it.
-const missionSelect = initMissionSelect({
-  onPick: (position) => {
-    launch()
-    replayMission(position)
-  },
-  onBack: goBack
-})
-
 // The army chosen carries on to PLEASE NAME YOUR TEAM — record 15, the
 // original's own next screen (`frontend/notes.md`).
 let chosenNation = 0
@@ -1205,7 +1050,7 @@ const nameScreen = initNameScreen({
 
 /** An edit went through: the squad screen shows the moved save. */
 const refreshSquad = (save: ReturnType<typeof campaign.current>): void => {
-  if (save) playerScreen.show(save.squad, save.name, save.tokens, nextMission(save))
+  if (save) playerScreen.show(save.squad, save.name, save.tokens, nextMap(save))
 }
 
 // …and the squad it raised is the PLAYER screen, record 12: eight pigs, their
@@ -1223,18 +1068,12 @@ const playerScreen = initPlayerScreen({
     // flag (0x42B1F0, 0x42B253) and START MISSION's arm tests it after the
     // position, so the flag wins (0x42C10E..0x42C12A). The name cannot change
     // while the squad stands, so the save's name is the flag.
-    if (isNaughtyPigs(save.name, feText(NAUGHTY_PIGS_TEXT))) {
-      openRecord('cheat')
-      return
-    }
-    if (save.position === 0) {
-      openRecord('ask')
-      return
-    }
-    leaveForMission()
+    const goes = startMissionGoes(save, isNaughtyPigs(save.name, feText(NAUGHTY_PIGS_TEXT)))
+    if (goes === StartGoes.Cheat) openRecord('cheat')
+    else if (goes === StartGoes.AskTraining) openRecord('ask')
+    else leaveForMission()
   },
   onSaveTeam: () => openRecord('save'),
-  onSelectMission: () => openRecord('missions'),
   onBack: goBack,
   // **ESC asks REALLY QUIT?** (record 24, 0x47ECE1), whose YES is the MAIN
   // MENU — where `[play]` remembered ESC landing: "если на экране отряда
@@ -1334,7 +1173,8 @@ function startSkirmish(skirmish: Skirmish): void {
       sides,
       // MULTI-PLAYER SELECT LEVEL's DEATH MATCH is the score game, to the
       // target of FIELD CONDITIONS' default row (lib/game/deathMatch.ts).
-      scoreGameFor(sides.length, deathMatch)
+      scoreGameFor(sides.length, deathMatch),
+      selectPigRow
     )
     .then((opened) => opened.ok && show('battle'))
 }
@@ -1356,6 +1196,13 @@ const TEXTS_READ = 226
 // battles until DONE makes them again. Each side's random nation is the front
 // end's own roll, `Math.random` here, not the battle's.
 let setUp: SetUpSide[] = []
+/**
+ * FIELD CONDITIONS' SELECT PIG row, `[0x52077E]` (lib/game/selectPigOption.ts):
+ * the program's start writes OFF (0x41AAC1), and the row stands between
+ * skirmishes. The screen that steps it is senyaak/pigs-of-worldwar#695; until
+ * then only the console sets it (`pow.selectPig`).
+ */
+let selectPigRow: SelectPigRow = SELECT_PIG_DEFAULT
 /** The side whose PLAYER screen is up. */
 let sideAt: SideNumber = 0
 /** The level picked, which START GAME opens. */
@@ -1502,7 +1349,6 @@ const screens = {
   credits,
   load: loadScreen,
   save: saveScreen,
-  missions: missionSelect,
   cheat: cheatLevelSelect,
   ask,
   reallyquit: reallyQuit,
@@ -1565,6 +1411,11 @@ if (window.pow) {
   // carry no subtitles anywhere, and browsing them should not need a mission
   // open (audio/sarge.ts). `pow.sarge.list()` says what is known.
   installSargeConsole()
+  // FIELD CONDITIONS' SELECT PIG row, until its screen lands (#695).
+  window.pow.selectPig = (on) => {
+    if (on !== undefined) selectPigRow = on ? SelectPigRow.On : SelectPigRow.Off
+    return selectPigRow === SelectPigRow.On
+  }
   window.pow.frontMusic = {
     played: frontMusic.played,
     asked: frontMusic.asked,
@@ -1598,7 +1449,6 @@ if (window.pow) {
   window.pow.credits = { ...view(credits), phase: credits.phase, scroll: credits.scroll, drawn: credits.drawn }
   window.pow.loadScreen = view(loadScreen)
   window.pow.saveScreen = view(saveScreen)
-  window.pow.missionSelect = view(missionSelect)
   window.pow.cheatLevelSelect = view(cheatLevelSelect)
   window.pow.askTraining = view(ask)
   window.pow.reallyQuit = view(reallyQuit)

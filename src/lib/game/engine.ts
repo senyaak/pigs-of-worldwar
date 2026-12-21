@@ -672,6 +672,12 @@ export function createEngine(parts: EngineParts): Engine {
     // …and the ground VEHICLES, their health and the two weapon paths into it
     // (lib/game/hullDamage.ts), where they now stand.
     hulls: createHulls({ objects, mounts: () => indoors.all() }, bus.emit),
+    // …and the AMBIENT AIRSHIP, built further down and only asked inside a
+    // step (lib/game/ambientAirships.ts).
+    ambient: {
+      standing: () => ambient.standing(),
+      blasted: (one, amount) => ambient.blasted(one, amount)
+    },
     // …or on a JETPACK's ride, out of the physics as well (0x47C877) and so out
     // of every blast's sweep (0x406A3F; lib/game/jetpack.ts, `rides`).
     inside: (pig) => indoors.inside(pig) !== null || jetpack.rides(pig),
@@ -836,7 +842,7 @@ export function createEngine(parts: EngineParts): Engine {
   )
   /** The freeze's bit (lib/game/freeze.ts) — before the guns, because a
    * tranquilliser dart's round sets it as well as the canister's cloud. */
-  const freeze = createFreeze(bus.emit)
+  const freeze = createFreeze(bus.emit, () => game.handovers, game.selectPig)
   /** …and the madness's timer (lib/game/madness.ts), which the canister's
    * cloud sets and its end releases. */
   const madness = createMadness(bus.emit)
@@ -880,8 +886,15 @@ export function createEngine(parts: EngineParts): Engine {
       random,
       soak,
       freeze,
-      // A round stopped in a hull's box hurts it (lib/game/hullDamage.ts).
-      hulls: buildings.hulls,
+      // A round stopped in a hull's box hurts it (lib/game/hullDamage.ts), and
+      // one stopped in the ambient airship's downs it
+      // (lib/game/ambientAirships.ts, built further down).
+      hulls: {
+        shot: (id, skill) => {
+          buildings.hulls.shot(id, skill)
+          ambient.shot(id, skill)
+        }
+      },
       // A bullet shoves the body it hits (SHOT_SHOVE, lib/game/bullets.ts),
       // on top of the speed it has (`Knock`), through the same seam every
       // other throw takes — STRUCK, so the knockdown wears the exe's clip 39
@@ -1047,7 +1060,9 @@ export function createEngine(parts: EngineParts): Engine {
       ceiling: query.peak,
       networkGame: parts.networkGame ?? false,
       strikes: () => airships.all().length,
-      random
+      random,
+      // Its body is in the physics (0x499ECA): its box is one of the world's.
+      boxes: obstacles
     },
     bus.emit
   )
@@ -1352,7 +1367,9 @@ export function createEngine(parts: EngineParts): Engine {
    * flowers, the grass, the animals; lib/game/bodiless.ts), the crates as
    * they lie, every pig still in the world, and every projectile as
    * `shells` holds it, the null points among them, which the ray passes over.
-   * The flyers' hulls are not in the remake's collision world. */
+   * The ambient airship's box is among the collision world's
+   * (lib/game/ambientAirships.ts); the strike airship's is in no world of the
+   * remake's. */
   const outOfPhysics = objects
     .filter((one) => isBodiless(one.name) && one.shape === SHAPE_BOX && one.box.y > 0)
     .map((one) => ({ box: exeBox(orientedOf(boxOf(one))) }))

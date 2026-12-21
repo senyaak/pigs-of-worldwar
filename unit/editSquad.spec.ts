@@ -100,7 +100,6 @@ test('R2: EDIT SQUAD keeps all eight, the dead alive again in their own rows, no
   expect(after.squad.map((pig) => [pig.missions, pig.score])).toEqual(before.squad.map((pig) => [pig.missions, pig.score]))
   expect(after.position).toBe(before.position)
   expect(nextMap(after)).toBe(nextMap(before))
-  expect(after.medals).toEqual(before.medals)
   // Nothing undoes the battle: the voice lines it stepped on the roster
   // stay stepped (lib/game/voiceRotations.ts, the slot's `+0x04..+0x06`).
   expect(after.squad.slice(0, fieldedAt(2)).every((pig) => pig.rotations[Rotation.Fire] === 4)).toBe(true)

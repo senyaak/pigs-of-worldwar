@@ -34,14 +34,17 @@ export class StandInSource {
   loop = false
   playbackRate = { value: 1 }
   playing = false
+  /** How far into its buffer it was started, in seconds. */
+  offset = 0
   onended: (() => void) | null = null
   to: StandInNode | null = null
   connect<T extends StandInNode>(next: T): T {
     this.to = next
     return next
   }
-  start(): void {
+  start(_when = 0, offset = 0): void {
     this.playing = true
+    this.offset = offset
   }
   stop(): void {
     this.playing = false

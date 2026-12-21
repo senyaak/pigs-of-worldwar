@@ -143,6 +143,9 @@ export interface DebugParts {
   /** Whether a side is MISSING its turn — the card ">S MISSES A TURN!" is up
    * (lib/game/battle/missedTurn.ts). */
   missing: () => boolean
+  /** Whether PIG SELECTION stands, under the SELECT PIG option
+   * (lib/game/battle/selection.ts). */
+  selecting: () => boolean
   /** `gtext`, for naming what a pig is carrying. Empty on an install with
    * no strings, which is not a reason for the battle to refuse to run. */
   strings: () => string[]
@@ -378,6 +381,11 @@ export interface DebugParts {
   paintAmbient: (live: boolean) => void
   /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
   ambient: () => AmbientView | null
+  /** Let a gun's round go from no muzzle, at a point of game space on the exe's
+   * aim, as a super grenade's burst lets its ten go (lib/game/bullets.ts,
+   * `Bullets.release`): what can reach the ambient airship high over the map
+   * (e2e/002/ambient-airship-hit.spec.ts). False when `skill` is not a gun. */
+  looseRound: (skill: number, at: { x: number; y: number; z: number }, aim: number) => boolean
   /** The animals as drawn (three/animalArt.ts): the model and the centre and
    * radius of its bounds, game space. */
   animalsDrawn: () => DrawnAnimal[]
@@ -655,7 +663,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
         ),
         plates: parts.platesUp(),
         starting: game.starting,
-        missing: parts.missing()
+        missing: parts.missing(),
+        selecting: parts.selecting()
       }),
       currentNodeY: () => squad.of(game.currentPig.id)?.node.position.y ?? 0,
       /** Where a pig's MESH stands — the drawn node, not the engine's body.
@@ -799,6 +808,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       ambientDrawn: () => parts.ambientDrawn(),
       paintAmbient: (live: boolean) => parts.paintAmbient(live),
       ambient: () => parts.ambient(),
+      looseRound: (skill: number, at: { x: number; y: number; z: number }, aim: number) => parts.looseRound(skill, at, aim),
       /** The animals, read off what the scene draws, and the engine's. */
       animalsDrawn: () => parts.animalsDrawn(),
       paintAnimals: (live: boolean) => parts.paintAnimals(live),
