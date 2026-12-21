@@ -205,6 +205,19 @@ const PRINTS_HIT = new Set([
 export const printsHit = (name: string): boolean => PRINTS_HIT.has(name.toUpperCase())
 
 /**
+ * The breakables a BLADE can strike: the kinds 0x43, 0x44 and 0x45 and 0x4B,
+ * by the name table TARGET, TARGET2, TARGET3 and DUMMY — the only kinds the
+ * melee's pass over the scenery answers (0x4762FB..0x476313;
+ * `damage/dummy.md` § What reaches it, `weapons/melee.md` § The training dummy
+ * gets the same test). Every other piece of scenery — a tree, a wall, a
+ * dead pig's boots — a blade passes through. `[exe]`
+ */
+const BLADE_KINDS = new Set(['TARGET', 'TARGET2', 'TARGET3', 'DUMMY'])
+
+/** Whether the melee's scenery pass answers this model at all. */
+export const bladeStrikes = (name: string): boolean => BLADE_KINDS.has(name.toUpperCase())
+
+/**
  * …and whether it is MADE OF METAL — a gun, a machine, a drum, a gate.
  *
  * `I_METAL` had been written up as "a blast inside a bunker", which made it

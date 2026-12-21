@@ -19,7 +19,7 @@
 import { isFixed } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import { isBodiless } from './bodiless'
-import { breakableHealth, isBog, isMetal, isStructure } from './breakable'
+import { bladeStrikes, breakableHealth, isBog, isMetal, isStructure } from './breakable'
 import { caught, strikeGap } from './melee'
 import type { Point } from './melee'
 import { healBackOf } from './pieceDamage'
@@ -77,6 +77,9 @@ export interface Target extends Piece {
   /** …and whether it has no BODY (lib/game/bodiless.ts): the flowers and the
    * grass, which no blast and no round meets. */
   bodiless: boolean
+  /** …and whether a BLADE can strike it at all: the dummies' kinds alone
+   * (lib/game/breakable.ts, `bladeStrikes`; lib/game/strikes.ts). */
+  bladed: boolean
   /**
    * Its collider as a blast's sweep meets it (lib/game/blastCatch.ts), in the
    * exe's space: its record's box, turned as it stands (0x4A6245,
@@ -134,6 +137,7 @@ export function bootsTarget(id: Target['id'], at: Point): Target {
     metal: isMetal(BOOTS_MODEL),
     bog: isBog(BOOTS_MODEL),
     bodiless: isBodiless(BOOTS_MODEL),
+    bladed: bladeStrikes(BOOTS_MODEL),
     box: null,
     built: BOOTS_MODEL
   }
@@ -169,6 +173,7 @@ export function targetsOf(objects: MapObject[]): Target[] {
       metal: isMetal(object.name),
       bog: isBog(object.name),
       bodiless: isBodiless(object.name),
+      bladed: bladeStrikes(object.name),
       box: exeBox(orientedOf(boxOf(object)))
     })
   }
