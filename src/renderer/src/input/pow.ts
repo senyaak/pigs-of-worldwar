@@ -3,6 +3,7 @@
 // commands. The controller module puts it on the window (input/controller.ts);
 // every view hangs its own part off it.
 
+import type { AimDial } from '../../../lib/game/aimDial'
 import type { Game, Pig } from '../../../lib/game/game'
 import type { Focus, SelectRow } from '../../../lib/game/levelSelect'
 import type { SetUpSide } from '../../../lib/game/multiPlayerSetup'
@@ -837,7 +838,13 @@ declare global {
       screen?: { layout: unknown; print(): unknown; reset(): void }
       /** The dashboard's layout, live: nudge a piece in the console and
        * `print()` it back out to paste into ui/hud.ts. */
-      hud?: { layout: unknown; print(): unknown }
+      hud?: {
+        layout: unknown
+        print(): unknown
+        /** The aim dial as of its last picture (lib/game/aimDial.ts): a debug
+         * read, which the dial's paint check does not stand on. */
+        dial(): AimDial
+      }
       /** The battle's sounds, live: list the bank, hear one, rebind a moment
        * to it and `print()` the table back out (audio/console.ts). Most of
        * that table is a name pick and only play can settle it. */

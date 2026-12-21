@@ -1,6 +1,7 @@
 // WHAT THE DASHBOARD DRAWS, once a frame of its own, and the two readouts the
 // game's changes refresh.
 
+import { dialPlace } from '../../../../lib/game/aimDial'
 import { SKILL } from '../../../../lib/game/skills'
 import type { UiCore } from './core'
 import { overlayFor } from '../hud/sights'
@@ -50,6 +51,7 @@ export const paint = (core: UiCore, now: number): void => {
   }
   /** The mission being over, which is a card of its own (lib/game/endOfGame.ts). */
   const ended = state.scene.battle.view().ending
+  const { inside, aimAngle } = state.scene.battle.view()
   hud.draw({
     delta,
     paused: state.paused,
@@ -59,7 +61,15 @@ export const paint = (core: UiCore, now: number): void => {
     numbers: state.scene.numbers(hudCanvas.width, hudCanvas.height),
     plates: state.scene.platesFade(),
     strings: state.battleText,
-    aim: state.scene.aim(),
+    // The aim dial reads the skill in hand, where the pig sits, and the aim
+    // 0x46A960 reads: the pig's own on foot, the mount's barrel inside one
+    // (`library/aim-dial.md` § 0x4584E0 step 4).
+    dial: {
+      skill: state.game.currentPig.holding,
+      place: dialPlace(inside),
+      aim: inside === null ? aimAngle : inside.tilt,
+      local: !state.scene.battle.situation().computerTurn
+    },
     charge: state.scene.charging(),
     // **A PIG INSIDE HOLDS THE DOOR.** Play: "когда прыгаю в здание — в оружии
     // должна быть иконка запрыгивания во что-то (есть в игре)." Skill 61 is
