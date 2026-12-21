@@ -12,7 +12,8 @@
 // (lib/game/projectileCollider.ts), and the ground seats its centre `LOB_LIFT`
 // above the ground under it (lib/game/sphereGround.ts); the lob's `y` is kept
 // that far under the centre — on flat ground, the ground itself — which is
-// where the remake has always drawn it, burst it and tested it against water.
+// where the remake has always drawn it and tested it against water. It bursts
+// on the centre (lib/game/burstPoint.ts).
 //
 // Pure, game space (Y-down), units a second.
 

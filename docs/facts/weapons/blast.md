@@ -2,6 +2,23 @@
 
 `e2e/000/proving-bench-lobs.spec.ts` pins each of these as it stands today.
 
+- `[exe]` **A projectile's blast stands on its own centre, each coordinate cut to a
+  whole number toward zero — never on the ground under it.** `Projectile::Detonate`
+  stores the body's position, made whole by 0x4AE390, as three words of its frame, and
+  every effect it builds — the picture, the phantom that hurts and throws, the sound —
+  is placed on them; no arm moves them, and 0x43593B is the scorch's ground test after
+  the effects (`weapons/fire/blast-push-projectile.md` § Where the blast is centred,
+  0x432862..0x4328A8; `weapons/fire/grenade-centre.md`). So a grenade going off in the
+  air goes off there, one lying on flat ground 63 over it (its sphere's centre), a laid
+  TNT or mine on its box's centre, half its height over its underside, and the SUPER
+  GRENADE's ten bullets leave from that same point. `burstPoint` in
+  `lib/game/burstPoint.ts`, which every projectile's burst goes through (`lib/game/lobs.ts`,
+  `guided.ts`, `homing.ts`, `jetpack.ts`, `bullets.ts`, `mines.ts`);
+  `unit/blastCentre.spec.ts`. Where a box-shaped projectile's centre is when it meets
+  the ground — its box lifted, `(a/2)·cos φ + (b/2)·sin φ` over it — is not built: the
+  missiles, the 15 ROCKET and the pack put their centre on the ground there
+  ([#847](https://github.com/senyaak/pigs-of-worldwar/issues/847)).
+
 - `[exe]` **The damage falls off over the row's radius + 195.96 − 512, cut to a whole
   number.** Whole inside 512 units, then down in a line to a quarter at 512 and that
   divisor: 707 for a grenade, its quarter at 1219. A pig's term is the corner radius of
