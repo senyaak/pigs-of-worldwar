@@ -1,6 +1,8 @@
 // What the dashboard keeps between frames: the art it painted, the letters it
 // decoded, and the plates' own clocks.
 
+import { newAimDial } from '../../../../lib/game/aimDial'
+import type { AimDial } from '../../../../lib/game/aimDial'
 import type { Font } from '../font'
 import type { Sprite } from '../sprites'
 import type { ScreenTriangle } from './sights'
@@ -18,8 +20,12 @@ export interface DashState {
   plateOutline: Font | null
   /** The clock's ten digit faces. */
   digits: Sprite[]
-  /** The dial's face, painted (`LAYOUT.dial.green`). */
-  fans: Sprite[]
+  /** The dial's two fans, `wedge1` and `wedge2`, painted each of the face's
+   * two colours (lib/game/aimDial.ts). Empty until the art has loaded. */
+  fans: { green: Sprite[]; red: Sprite[] }
+  /** The dial's face, stops and needle, picture by picture
+   * (lib/game/aimDial.ts). */
+  dial: AimDial
   /** The same heart baked poisoned-green — swapped in per plate, never both. */
   sickHeart: Sprite | null
   /** …and baked frozen-blue (lib/game/heartTint.ts). */
@@ -45,7 +51,8 @@ export const createDashState = (): DashState => ({
   plateFont: null,
   plateOutline: null,
   digits: [],
-  fans: [],
+  fans: { green: [], red: [] },
+  dial: newAimDial(),
   sickHeart: null,
   coldHeart: null,
   loaded: false,

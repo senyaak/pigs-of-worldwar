@@ -23,6 +23,8 @@
 //
 // Its parts live in `hud/`, sharing one core and one frame (`hud/frame.ts`).
 
+import { DIAL_GREEN, DIAL_RED, newAimDial } from '../../../lib/game/aimDial'
+import type { DialFeed } from '../../../lib/game/aimDial'
 import type { DisplayMode } from '../../../lib/game/launchSettings'
 import type { MapRaster } from '../../../lib/game/mapRaster'
 import type { PauseState } from '../../../lib/game/pauseMenu'
@@ -34,7 +36,8 @@ import { BATTLE_STRETCH, loadFont } from './font'
 import type { Font } from './font'
 import { createDashState } from './hud/dash'
 import type { DashFrame, HudCore, TeamPaint } from './hud/frame'
-import { drawClock, drawDial, drawGauge } from './hud/instruments'
+import { drawDial } from './hud/dial'
+import { drawClock, drawGauge } from './hud/instruments'
 import {
   AUTHORED_HEIGHT,
   DASHBOARD,
@@ -90,10 +93,10 @@ export interface HudState {
   sights: SightsOverlay | null
   /** `gtext`, for naming the skill under the menu's cursor. */
   strings: string[]
-  /** Where the weapon in hand points, in the game's own angle units, or null
-   * when nothing that aims is out — the needle rests level then
-   * (lib/game/aim.ts). */
-  aim: number | null
+  /** What the aim dial is told each picture: what is in hand, where the pig
+   * sits, its aim, whose side it is (lib/game/aimDial.ts). Whether the skill
+   * menu is up is the dashboard's own. */
+  dial: Omit<DialFeed, 'menu'>
   /** The skill the acting pig has in hand, whose icon fills the slot beside
    * the dial. Null leaves the slot empty. */
   holding: number | null
@@ -140,12 +143,15 @@ export interface Hud {
   arrived(): boolean
 }
 
+/** A colour word 0xRRGGBB as the three channels `tinted` multiplies by. */
+const rgbOf = (word: number): [number, number, number] => [(word >> 16) & 0xff, (word >> 8) & 0xff, word & 0xff]
+
 /** `mode` is the size of the picture the battle is drawn at, the dashboard's as
  * much as the view's under it. */
 export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
   canvas.width = mode.width
   canvas.height = mode.height
-  offerLayout()
+  offerLayout(() => dash.dial)
   // The bar is its own piece with its own art and its own clock; the
   // dashboard only owns the canvas they share.
   const bar = createBriefingBar()
@@ -177,7 +183,6 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
   const repaint = async (): Promise<void> => {
     if (!dash.white) return
     const wanted = JSON.stringify([
-      LAYOUT.dial.green,
       LAYOUT.plate.heart.colour,
       LAYOUT.plate.heart.poisoned,
       LAYOUT.plate.heart.frozen,
@@ -185,7 +190,14 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
     ])
     if (wanted === dash.painted) return
     dash.painted = wanted
-    dash.fans = await Promise.all(dash.white.fans.map((wedge) => tinted(wedge, LAYOUT.dial.green)))
+    // The face's two colours are the exe's, painted once (lib/game/aimDial.ts).
+    if (dash.fans.green.length === 0) {
+      const { fans } = dash.white
+      dash.fans = {
+        green: await Promise.all(fans.map((wedge) => tinted(wedge, rgbOf(DIAL_GREEN)))),
+        red: await Promise.all(fans.map((wedge) => tinted(wedge, rgbOf(DIAL_RED))))
+      }
+    }
     heart = await tinted(dash.white.heart, LAYOUT.plate.heart.colour)
     dash.sickHeart = await tinted(dash.white.heart, LAYOUT.plate.heart.poisoned)
     dash.coldHeart = await tinted(dash.white.heart, LAYOUT.plate.heart.frozen)
@@ -251,6 +263,9 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       // The next battle plays the entrance again, as the original does — the
       // slide belongs to the map going up, not to the app starting.
       battleMap.reset()
+      // …and the dial is the next battle's HUD's, built afresh (0x4544E0), but
+      // for the needle's angle, a global that outlives it (`[0x51D394]`).
+      dash.dial = newAimDial(dash.dial.needle)
       const context = canvas.getContext('2d')
       if (context) context.clearRect(0, 0, canvas.width, canvas.height)
     },
@@ -283,8 +298,8 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       bar.draw(context, viewWidth)
       context.restore()
 
-      if (!art || !font || !heart || dash.fans.length === 0) return
-      // A console change to either painted colour lands on the next frame.
+      if (!art || !font || !heart || dash.fans.green.length === 0) return
+      // A console change to a painted colour lands on the next frame.
       void repaint()
 
       const blit = (sprite: Sprite, x: number, y: number): void => {

@@ -176,9 +176,6 @@ export interface BattleScene {
    * the rifle cam or the barrel cam, which the sights overlay is drawn over
    * (ui/hud/sights.ts). */
   scoped(): boolean
-  /** Where the weapon in hand points, in the game's own angle units, or null
-   * when the pig is holding nothing that aims (lib/game/aim.ts). */
-  aim(): number | null
   /**
    * Run the training ground's script to one of its steps and stand the pig on
    * the crate that step hands over (lib/game/training.ts). False on any map that
@@ -693,7 +690,6 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     blips: () => blips(core),
     charging: battle.charging,
     scoped: () => state.now.scoped,
-    aim: battle.aim,
     trainingStep: (step) => trainingStep(core, step),
     dispose() {
       host.onFrame.delete(onFrame)
