@@ -97,8 +97,8 @@ test("R1: BAY's roof blown up on the player's turn takes the free medal back", {
 })
 
 test('R1: the sum is signed — a tally below nought takes from the others', { tag: '@nodata' }, () => {
-  // exe: 0x48488B `movsx ebx, word [eax]` then `add esi, ebx` — each word is
-  // read signed, so one pig's −1 cancels another's PROPOINT.
+  // exe: debrief/notes.md § The award, 0x48488B — each word is read with
+  // `movsx` and added, so one pig's −1 cancels another's PROPOINT.
   const squad = [pigAt(1, 0, 0, 2), pigAt(2, 0, 0, -1), pigAt(3, 0, 0, 0)]
   expect(squadTally([{ pigs: squad }])).toBe(1)
   expect(specialsWon(BAY - 1, -1)).toBe(-1)
