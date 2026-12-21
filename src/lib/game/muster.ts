@@ -314,27 +314,39 @@ function setUpSquads(objects: MapObject[], setUp: readonly SetUpSide[], players:
   const drawn = drawStarts(startList(objects), setUp.length, pigsPerSide(setUp.length), random)
   if (drawn === null) return []
   let built = 0
-  return setUp.map((mine, side) => {
-    const pigs = mine.pigs.slice(0, drawn[side].length)
-    return {
-      name: mine.name,
-      nation: mine.nation,
-      pigNames: pigs.map((pig) => pig.name),
-      // The voice is the name's row + 1 (`speech/pigs.md`, 0x482520).
-      pigVoices: pigs.map((pig) => pig.identity + 1),
-      pigOrigins: pigs.map((pig) => pig.origin),
-      pigNations: pigs.map(() => mine.nation),
-      spawns: drawn[side].map((at, slot) => ({
+  return setUp.map((mine, side) =>
+    setUpSquad(
+      mine,
+      drawn[side].map((at, slot) => ({
         x: at.x,
         z: at.z,
         heading: at.heading,
-        pigClass: pigs[slot].rank,
+        pigClass: mine.pigs[slot].rank,
         listed: built++,
         fallback: NO_FALLBACK,
         ...opening(at, players)
       }))
-    }
-  })
+    )
+  )
+}
+
+/**
+ * One MULTI-PLAYER side on the field: its first pigs, one for each of `spawns`,
+ * under its own nation, names and classes (0x4A6390..0x4A64C3) — a listed
+ * level's markers or a generated level's drop (lib/game/generated/fielding.ts).
+ */
+export function setUpSquad(mine: SetUpSide, spawns: PigSpawn[]): Squad {
+  const pigs = mine.pigs.slice(0, spawns.length)
+  return {
+    name: mine.name,
+    nation: mine.nation,
+    pigNames: pigs.map((pig) => pig.name),
+    // The voice is the name's row + 1 (`speech/pigs.md`, 0x482520).
+    pigVoices: pigs.map((pig) => pig.identity + 1),
+    pigOrigins: pigs.map((pig) => pig.origin),
+    pigNations: pigs.map(() => mine.nation),
+    spawns
+  }
 }
 
 /**
