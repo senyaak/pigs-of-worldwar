@@ -1,5 +1,6 @@
 // WHAT THE BRIEFING BAR SAYS when something is taken: a crate walked into, a
-// pocket picked; and the strength strip it carries, cut at every turn's start.
+// pocket picked; a network battle's side that has left; and the strength strip
+// it carries, cut at every turn's start.
 
 import { handling } from '../../../../lib/game/events'
 import type { BattleBus } from '../../../../lib/game/events'
@@ -16,7 +17,6 @@ import {
   STEAL_NO_REACH,
   TOO_MANY_TOYS
 } from './lines'
-import { NETWORK_GAME } from './networkGame'
 import { sergeant } from './tutorial'
 
 /** A pig by the id the bus named it with (lib/game/events.ts). */
@@ -69,7 +69,10 @@ export const stripSource =
   ({ state }: UiCore): StripSource =>
   (): StripFrame => {
     const { game, scene } = state
-    if (game === null) return { sides: [], scores: null, networkGame: NETWORK_GAME }
+    // A NETWORK game, the exe's `[0x51ABC8]`, is one with a link to the other
+    // machines (ui/network/battleLink.ts).
+    const networkGame = state.link !== null
+    if (game === null) return { sides: [], scores: null, networkGame }
     const sides = game.players.map((player) => ({ strength: player.strength, skin: skinOf(player.pigs[0].nation) }))
     let scores: ScoreSide[] | null = null
     if (game.scoreGame !== null && scene !== null) {
@@ -80,7 +83,7 @@ export const stripSource =
         skin: sides[side].skin
       }))
     }
-    return { sides, scores, networkGame: NETWORK_GAME }
+    return { sides, scores, networkGame }
   }
 
 /** The pocket and the hands, off the bus. */
@@ -102,6 +105,16 @@ export const listenBar = (core: UiCore, bus: BattleBus): void => {
       // Every turn's start cuts the bar, and a round's first turn or a death
       // match's comeback queues the strip (lib/game/strengthStrip.ts).
       nextTurn: () => hud.cut(),
+      // A network battle's SIDE THAT HAS LEFT: its line, with the team's name
+      // for `>S` (0x461736..0x461779, lib/game/battle/departure.ts).
+      sideLeft: ({ side, line }) => {
+        const team = state.game === null ? undefined : state.game.players[side]
+        if (team === undefined) {
+          console.warn(`a departed side ${side} the battle does not have: no line`)
+          return
+        }
+        hud.say((state.battleText[line] ?? '').replace('>S', team.name))
+      },
       strengthStrip: () => hud.strip(stripSource(core)),
       // HEALING HANDS with nothing to heal print nothing: the skill-52 arm's failure
       // exits only play P_OWW (0x47C6D2, 0x47C6DC; lib/game/events.ts,

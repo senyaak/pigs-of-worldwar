@@ -40,8 +40,8 @@ and a hit downs it (`lib/game/ambientBody.ts`, `unit/ambientHits.spec.ts`,
   set (0x485E2F), and `[0x51ABC8]` is 1 only at GAME ENGINE's launch with a
   network session held (0x42DCEF) — `frontend/network-pause.md` § "Which game
   sets `[0x51ABC8]`: the network game". A game on one machine with several
-  players still gets one. The battle does not yet know it is a network game
-  (senyaak/pigs-of-worldwar#718); `sendsAmbient` takes it as `networkGame`.
+  players still gets one. `sendsAmbient` takes it as `networkGame`, true in
+  a battle the NETWORK screens start ([network-battle.md](network-battle.md)).
 - `[exe]` **One pass in sixteen**: `(rand() & 0xF) == 0` (0x4916AD).
 - `[exe]` **Only while no airship of any sort is alive** — an AIR STRIKE's or
   a SPECIAL OPS's included: the counts of AIRSHIP1 and PP1 the vehicle's

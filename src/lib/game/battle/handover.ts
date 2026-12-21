@@ -19,6 +19,7 @@ import { pickupCap } from '../skipLadder'
 import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
 import { letIn } from './arrival'
+import { handleLeavers } from './departure'
 import { handoverCounted, nextTurnBegins, roundStrip } from './roundStrip'
 import type { BattleCore } from './core'
 import { answerContact, anyoneAloft, flyOn } from './flight'
@@ -115,8 +116,14 @@ export const announceTurn = (core: BattleCore): void => {
  */
 export const handOver = (core: BattleCore): void => {
   const { game, poison, freeze, emit, state } = core
-  // The bar is cut first of all (lib/game/battle/roundStrip.ts).
+  // A network battle's leavers are handled first (0x48F4D4,
+  // lib/game/battle/departure.ts): a departed side's line is queued on the bar
+  // ahead of the cut below, which drops it again (0x48F4F7).
+  handleLeavers(core)
+  // The bar is cut (lib/game/battle/roundStrip.ts)…
   nextTurnBegins(core)
+  // …and `[game+0x541]` cleared, the remote clock waiting again (0x48F4FC).
+  core.network.turnPassed()
   // Side 0 is OURS — the campaign's own, which `spawnTeams` orders first off
   // the map's player bit — and the verdict tells it apart from the rest the
   // way the exe's two counters do (lib/game/endOfGame.ts).

@@ -12,11 +12,15 @@
 //   (0x461006..0x46103A); the first start heard starts the battle and the
 //   repeats do nothing (0x46103F..0x46106B); the game lost goes to the caller
 //   (0x4613D6..0x4613DF).
+// - In the battle, what the battle says and hears goes through its channel
+//   (`BattleChannel`, ui/network/battleLink.ts): HERE, the records, LEFT and a
+//   player gone. What arrives before the battle listens is kept for it, from
+//   the start on.
 
 import { DARK_LAMPS, MOST_PLAYERS, PLAYERS_EVERY_MS, bySlot, setLamp, startable } from '../../../../lib/game/network/lobby'
 import type { Lamps } from '../../../../lib/game/network/lobby'
 import { SaidKind } from '../../../../lib/game/network/wire'
-import type { NetEvent, NetPlayer, PlayerId, StartBlock } from '../../../../lib/game/network/wire'
+import type { NetEvent, NetPlayer, PlayerId, Said, StartBlock } from '../../../../lib/game/network/wire'
 import { keepApart } from '../../../../lib/game/network/side'
 import type { SetUpSide } from '../../../../lib/game/multiPlayerSetup'
 import type { Team } from '../../../../lib/game/teams'
@@ -33,12 +37,28 @@ export enum PollAt {
   Elsewhere
 }
 
+/** What a battle hears from the others. */
+export type BattleNews = { kind: 'heard'; from: PlayerId; said: Said } | { kind: 'gone'; id: PlayerId }
+
+/** The battle's way to the other machines. */
+export interface BattleChannel {
+  /** The players' ids in slot order, which is the sides' order. */
+  readonly ids: readonly PlayerId[]
+  /** This machine's own. */
+  readonly own: PlayerId
+  say(said: Said): void
+  /** Hear the battle's messages, the ones kept since the start first; answers
+   * the stop. */
+  listen(hear: (news: BattleNews) => void): () => void
+}
+
 /** The battle a start opens: the block, and the sides in slot order with this
- * machine's own slot. */
+ * machine's own slot, and its channel. */
 export interface Started {
   start: StartBlock
   sides: SetUpSide[]
   ownSlot: number
+  channel: BattleChannel
 }
 
 export interface NetSession {
@@ -86,6 +106,14 @@ export function createNetSession(handlers: {
   let started = false
   let at = PollAt.Nowhere
   let timer: ReturnType<typeof setTimeout> | null = null
+  /** The battle's messages not yet heard, and who hears them now. */
+  let kept: BattleNews[] = []
+  let hearing: ((news: BattleNews) => void) | null = null
+  const toBattle = (news: BattleNews): void => {
+    if (!started) return
+    if (hearing === null) kept.push(news)
+    else hearing(news)
+  }
 
   const slotOf = (id: PlayerId | null): number => players.findIndex((player) => player.id === id)
 
@@ -111,7 +139,26 @@ export function createNetSession(handlers: {
       return
     }
     started = true
-    handlers.onStart({ start: block, sides, ownSlot: slotOf(ownId) })
+    kept = []
+    hearing = null
+    const own = ownId
+    if (own === null) {
+      console.warn('a network start on a machine the players do not list: not started')
+      return
+    }
+    const channel: BattleChannel = {
+      ids: players.map((player) => player.id),
+      own,
+      say: (said) => void api.say(said),
+      listen(hear) {
+        hearing = hear
+        for (const news of kept.splice(0, kept.length)) hear(news)
+        return () => {
+          if (hearing === hear) hearing = null
+        }
+      }
+    }
+    handlers.onStart({ start: block, sides, ownSlot: slotOf(own), channel })
   }
 
   api.onEvent((event: NetEvent) => {
@@ -119,10 +166,17 @@ export function createNetSession(handlers: {
       handlers.onLost()
       return
     }
+    if (event.kind === 'gone') {
+      toBattle(event)
+      return
+    }
     const slot = slotOf(event.from)
-    if (event.said.kind === SaidKind.Ready) lamps = setLamp(lamps, slot, true)
-    else if (event.said.kind === SaidKind.NotReady) lamps = setLamp(lamps, slot, false)
-    else if (!started) start(event.said.start)
+    const said = event.said
+    if (said.kind === SaidKind.Ready) lamps = setLamp(lamps, slot, true)
+    else if (said.kind === SaidKind.NotReady) lamps = setLamp(lamps, slot, false)
+    else if (said.kind === SaidKind.Start) {
+      if (!started) start(said.start)
+    } else toBattle(event)
   })
 
   /** One pass of the poll (0x42EDF0). */
@@ -202,6 +256,8 @@ export function createNetSession(handlers: {
     },
     afterBattle() {
       started = false
+      kept = []
+      hearing = null
       if (hosting) void api.setOpen(true)
     }
   }

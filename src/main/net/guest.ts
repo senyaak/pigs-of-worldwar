@@ -72,6 +72,8 @@ export function joinGame(found: Found, options: GuestOptions): Promise<Joined | 
           players = message.players
         } else if (message.t === 'heard') {
           options.onEvent({ kind: 'heard', from: message.from, said: message.said })
+        } else if (message.t === 'gone') {
+          options.onEvent({ kind: 'gone', id: message.id })
         }
       },
       (line) => options.report('reading a message from the host of the joined game', new Error(`not a message: ${line.slice(0, 80)}`))

@@ -150,6 +150,8 @@ import { DEFAULT_SEED, exeRand, seeded } from './random'
 import type { BrainPort } from './brainPort'
 import { SHIPPED_PATCHES } from './patches'
 import type { Patches } from './patches'
+import { ONE_MACHINE } from './network/netBattle'
+import type { LeavePort } from './network/netBattle'
 import { createBonePose } from './bonePose'
 import type { BonePose } from './bonePose'
 import type { BattleSnapshot, DescentShot, FlightShot, GuidedShot, LobShot, PigShot } from './snapshot'
@@ -245,9 +247,12 @@ export interface EngineParts {
    */
   computer?: (side: number) => boolean
   /** Whether the battle is played between machines, the exe's `[game+0x320]`
-   * (`frontend/network-game-flag.md`): the remake has no such game yet
-   * (docs/netplay.md), so left out, and left out is not one. */
+   * (`frontend/network-game-flag.md`). Left out is not one. */
   networkGame?: boolean
+  /** What a departure reads of the network object, in a network battle
+   * (lib/game/network/netBattle.ts, `leavePortOf`). Left out, a battle of one
+   * machine, where nobody leaves (`ONE_MACHINE`). */
+  network?: LeavePort
   /**
    * WHERE the brain thinks (lib/game/brainPort.ts).
    *
@@ -306,6 +311,14 @@ const ANIMAL_SEED_SALT = 0x41_4e_49_4d
 /** The animals' seed for a battle with this one. */
 export const animalSeedFor = (seed?: number): number => (seed ?? DEFAULT_SEED) ^ ANIMAL_SEED_SALT
 
+/** …and the departed side's line under the patch `departureDraw`
+ * (lib/game/battle/departure.ts): a stream of its own, so the draw leaves the
+ * battle's alone. Arbitrary and fixed. */
+const LEAVE_SEED_SALT = 0x4c_45_46_54
+
+/** The departed side's line's seed, under the patch, for a battle with this one. */
+export const leaveSeedFor = (seed?: number): number => (seed ?? DEFAULT_SEED) ^ LEAVE_SEED_SALT
+
 /**
  * The most steps one call will run.
  *
@@ -328,8 +341,19 @@ export interface Engine {
    * `beforeStep` is called just before each one: where a renderer takes the
    * snapshot it will interpolate FROM, so that a call which runs two steps
    * still leaves it holding the state one step back rather than two.
+   *
+   * `stop` is asked after each one, and true ends the call there with the
+   * time not yet stepped dropped: a network battle stops where the turn
+   * leaves this machine (renderer/src/ui/network/battleLink.ts).
    */
-  update(delta: number, beforeStep?: () => void): number
+  update(delta: number, beforeStep?: () => void, stop?: () => boolean): number
+  /**
+   * Run exactly `steps` steps, whatever the clock says, stopping early where
+   * `stop` says: another machine's frame run again here, as many steps as
+   * it ran there (renderer/src/ui/network/battleLink.ts). Returns how many
+   * ran.
+   */
+  advance(steps: number, beforeStep?: () => void, stop?: () => boolean): number
   /**
    * How far into the step that has NOT run yet the clock stands, 0..1.
    *
@@ -1497,6 +1521,8 @@ export function createEngine(parts: EngineParts): Engine {
     onChanged,
     bus,
     random,
+    leaveLines: seeded(leaveSeedFor(parts.seed)),
+    network: parts.network ?? ONE_MACHINE,
     idleCold: idleColdFor(world.map),
     afflicted,
     computer: parts.computer,
@@ -1734,7 +1760,7 @@ export function createEngine(parts: EngineParts): Engine {
   }
 
   return {
-    update(delta, beforeStep) {
+    update(delta, beforeStep, stop) {
       carry += delta
       let steps = 0
       while (carry >= STEP_SECONDS && steps < MAX_CATCHUP) {
@@ -1743,10 +1769,25 @@ export function createEngine(parts: EngineParts): Engine {
         stepped++
         carry -= STEP_SECONDS
         steps++
+        if (stop?.() === true) {
+          carry = 0
+          break
+        }
       }
       // Whatever is left after the cap is time the battle will never run.
       if (carry >= STEP_SECONDS) carry = 0
       return steps
+    },
+    advance(steps, beforeStep, stop) {
+      let ran = 0
+      while (ran < steps) {
+        beforeStep?.()
+        step()
+        stepped++
+        ran++
+        if (stop?.() === true) break
+      }
+      return ran
     },
     alpha: () => carry / STEP_SECONDS,
     snapshot() {

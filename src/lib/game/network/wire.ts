@@ -13,13 +13,20 @@
 // - a PLAYER as the lobby shows it: its id, which orders the slots (0x460E40),
 //   its name, and its data, the team record it set (SetPlayerData, 0x460D80);
 // - what one machine SAYS to the others: READY and NOT READY (types 0 and 1,
-//   0x461450) and the start block (type 3, 0x4613F0).
+//   0x461450) and the start block (type 3, 0x4613F0); in the battle, HERE
+//   (type 2), the acting machine's records (types 4 and 5, carrying the
+//   remake's own record, lib/game/network/frameRecord.ts) and LEFT (type 7)
+//   (`frontend/network-messages.md`);
+// - a player GONE from the game, DirectPlay's DPSYS_DESTROYPLAYERORGROUP
+//   (0x4613B2).
 //
 // Newline-delimited JSON over TCP, one message a line.
 //
 // Pure: shapes, and the two functions that read and write a line.
 
 import type { SetUpSide } from '../multiPlayerSetup'
+import type { FrameRecord } from './frameRecord'
+import type { RecordBlock } from './records'
 
 /** The connections the remake's transport offers, by the short name the
  * connection list searches (0x42979F..0x429849): a direct address over TCP,
@@ -72,10 +79,25 @@ export enum SaidKind {
   /** Type 1: it is on another record of the session (0x42F0E9). */
   NotReady = 'notReady',
   /** Type 3: the host started the battle (0x4613F0). */
-  Start = 'start'
+  Start = 'start',
+  /** Type 2: this machine's battle is up, sent at the driver's first pass
+   * (0x461490 at 0x47F974). */
+  Here = 'here',
+  /** Types 4 and 5: the acting machine's records (0x45DC12, and the flush
+   * at 0x48F4C9). */
+  Records = 'records',
+  /** Type 7: this machine's battle is over, whatever ended it (0x4614C0 at
+   * 0x47E494). */
+  Left = 'left'
 }
 
-export type Said = { kind: SaidKind.Ready } | { kind: SaidKind.NotReady } | { kind: SaidKind.Start; start: StartBlock }
+export type Said =
+  | { kind: SaidKind.Ready }
+  | { kind: SaidKind.NotReady }
+  | { kind: SaidKind.Start; start: StartBlock }
+  | { kind: SaidKind.Here }
+  | { kind: SaidKind.Records; block: RecordBlock<FrameRecord> }
+  | { kind: SaidKind.Left }
 
 /** A guest to the host. */
 export type ToHost =
@@ -91,9 +113,14 @@ export type FromHost =
   | { t: 'refused' }
   | { t: 'players'; players: NetPlayer[] }
   | { t: 'heard'; from: PlayerId; said: Said }
+  | { t: 'gone'; id: PlayerId }
 
-/** What reaches the page: a message heard, or the game lost. */
-export type NetEvent = { kind: 'heard'; from: PlayerId; said: Said } | { kind: 'lost' }
+/** What reaches the page: a message heard, a player gone from the game, or
+ * the game lost. */
+export type NetEvent =
+  | { kind: 'heard'; from: PlayerId; said: Said }
+  | { kind: 'gone'; id: PlayerId }
+  | { kind: 'lost' }
 
 /** One message as a line on the wire. */
 export const writeLine = (message: ToHost | FromHost): string => `${JSON.stringify(message)}\n`

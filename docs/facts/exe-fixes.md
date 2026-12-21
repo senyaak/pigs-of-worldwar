@@ -217,6 +217,27 @@ and a mistake in it stops it. The remake handles every defect the same way
   (0x448DBA) and presses at 45°. The values a fix works with: the floor 0x200
   (0x46A87C), the window 5 (0x448DBA), the aim key's band 0x10 (0x448D99).
 
+- **A network machine that missed a flush plays stale records.** When a
+  turn of this machine's ends, the flush sends what is held and puts both the
+  count and the slot index back to 0, while the records' numbers run on
+  (0x461195; `frontend/network-battle-sync.md`). A receiver that missed that
+  message reckons the next block's start from the newest's slot and its
+  number (0x461544), and with the slots restarted it lands on records of the
+  turn before. The core restarts the slot (`flushRecords` in
+  `lib/game/network/records.ts`), pinned by `unit/networkRecords.spec.ts`.
+  `[exe-fix]` The patch `flushSlot` keeps the slot index across the flush, so
+  the slots go on with the numbers.
+
+- **The leaver's line draws a random number on one machine only.** 0x4616B0
+  draws `rand() % 13` for the line first of all (0x4616C0), on the machine
+  that handles the leaver, before it knows whether there is anything to say;
+  every later draw of the shared sequence then parts between the machines.
+  The core draws from the battle's one sequence
+  (`lib/game/battle/departure.ts`), pinned by
+  `unit/networkDeparture.spec.ts`. `[exe-fix]` The patch `departureDraw`
+  takes the line from a sequence of its own, seeded from the battle's seed,
+  so the shared one is left alone.
+
 ## Defects built as the exe has them
 
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes

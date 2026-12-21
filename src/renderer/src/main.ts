@@ -40,7 +40,7 @@ import { initConnectScreen } from './ui/network/connectScreen'
 import { initGamesScreen } from './ui/network/gamesScreen'
 import { initPlayersScreen } from './ui/network/playersScreen'
 import { PollAt, createNetSession } from './ui/network/session'
-import type { Started } from './ui/network/session'
+import type { BattleChannel, Started } from './ui/network/session'
 import { changeOwnTeam, freshSide, openOwnSide } from '../../lib/game/network/side'
 import { initFileBrowser } from './ui/fileBrowser'
 import { initArchiveView } from './ui/archiveView'
@@ -1215,7 +1215,7 @@ let lastSkirmish: Skirmish | null = null
  * start every machine is sent (0x42EB4F..0x42EB5F). */
 const freshSeed = (): number => Math.floor(Math.random() * 2 ** 32)
 
-function startSkirmish(skirmish: Skirmish, seed: number): void {
+function startSkirmish(skirmish: Skirmish, seed: number, channel: BattleChannel | null = null): void {
   campaignBattle = false
   skirmishBattle = true
   lastSkirmish = skirmish
@@ -1234,7 +1234,9 @@ function startSkirmish(skirmish: Skirmish, seed: number): void {
     // MULTI-PLAYER SELECT LEVEL's DEATH MATCH is the score game, to the
     // target of FIELD CONDITIONS' DEATHMATCH LIMIT (lib/game/deathMatch.ts).
     scoreGameFor(sides.length, deathMatch, levelSelect.fields()[FieldRow.DeathMatchLimit]),
-    generated
+    generated,
+    // A NETWORK game's way to the other machines (ui/network/battleLink.ts).
+    channel
   )
   // The level loads under the briefing page in mode 1, `loadmult.bmp` with
   // its bar, and the battle is up the moment it is in: a skirmish has more
@@ -1486,9 +1488,10 @@ function netLost(): void {
   backLinks.navigate('menu', 'multiplayer')
 }
 
-/** Every machine's start: the battle, the sides in slot order (0x42EB8F). */
-function startNetBattle({ start, sides }: Started): void {
-  startSkirmish({ map: start.map, deathMatch: start.deathMatch, sides, generated: null }, start.seed)
+/** Every machine's start: the battle, the sides in slot order (0x42EB8F),
+ * linked to the other machines. */
+function startNetBattle({ start, sides, channel }: Started): void {
+  startSkirmish({ map: start.map, deathMatch: start.deathMatch, sides, generated: null }, start.seed, channel)
 }
 
 /** After a network battle (the front end's mode 2, 0x47E49F..0x47E4A1): the

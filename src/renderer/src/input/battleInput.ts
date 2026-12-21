@@ -52,8 +52,14 @@ export interface BattleInputHost {
   emit: Emit
   /** The skill menu, which is one of the control sets. */
   skills: SkillMenu
+  /** Take a skill in hand (`Pig.holding`) for the acting pig. */
+  hold(skill: number | null): void
   /** Whether the battle is the view on screen. */
   up(): boolean
+  /** Whether this machine's controls drive the battle now: always in a battle
+   * of one machine; in a network battle on its own turns alone
+   * (ui/network/battleLink.ts). */
+  drives(): boolean
   /** Whether the game is frozen. While it is, nothing here drives the pig. */
   paused(): boolean
   /** Freeze the game, or let it go again (ui/battle.ts). */
@@ -345,7 +351,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
           // carrier's EJECT with nobody else aboard is the one that shows.
           if (!host.skills.selectable()) return
           const skill = host.skills.chosen()
-          game.currentPig.holding = skill
+          host.hold(skill)
           host.skills.close()
           // The training ground counts this: a weapon coming out of the menu is
           // the beat the sergeant says what to do with it (lib/game/tutorial.ts).
@@ -376,7 +382,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       case 'holdSkipTurn':
         // The dashboard's own button, and nothing else:
         // it takes the skill in hand rather than applying it. FIRE applies it.
-        if (game) game.currentPig.holding = SKILL.SKIP_TURN
+        if (game) host.hold(SKILL.SKIP_TURN)
         return
       default:
         return
@@ -418,15 +424,29 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     return read
   }
 
+  /** Nothing to act on and nothing to remember: a key pressed while the
+   * battle is not up, or not this machine's to drive, does not queue up for
+   * when it is. */
+  const forget = (): void => {
+    pending.length = 0
+    stickHeld = new Set()
+    stickPressed = new Set()
+    stickNow = STILL_STICK
+  }
+
   const poll = (): void => {
     const battle = host.battle()
     if (!battle || !host.up()) {
-      // Nothing to act on and nothing to remember: a key pressed while the
-      // battle is not up does not queue up for when it is.
-      pending.length = 0
-      stickHeld = new Set()
-      stickPressed = new Set()
-      stickNow = STILL_STICK
+      forget()
+      return
+    }
+    // ANOTHER MACHINE'S TURN: its own controls drive the battle here, played
+    // from its records, and nothing of this machine's is read or kept — the
+    // latches of the held keys included, or a press made while the turn was
+    // theirs would be a press of the next one of ours.
+    if (!host.drives()) {
+      forget()
+      for (const action of HELD_ACTIONS) controller.tookPress(action)
       return
     }
     const stick = passStick()

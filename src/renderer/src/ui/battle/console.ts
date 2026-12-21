@@ -15,6 +15,7 @@ import { normalizeMap, start } from './open'
 import { updateHud } from './paint'
 import { setPaused } from './pause'
 import { goToStep, standingStep } from './steps'
+import { Role } from '../network/battleLink'
 
 /** Every map the console can open: what ships, and what is built. */
 const openableMaps = async (): Promise<{ shipping: string[]; all: string[] }> => {
@@ -61,6 +62,9 @@ export const exposeConsole = (core: UiCore): void => {
     // The bar has no script driving it yet, so this is how it is watched:
     // any line, or the tutorial's own long one by default.
     say: (text?: string) => hud.say(text ?? state.battleText[SAMPLE_LINE] ?? ''),
+    // A network battle's link: what the battle is doing this frame, and
+    // whether the frame is held (ui/network/battleLink.ts).
+    netBattle: () => (state.link === null ? null : { role: Role[state.link.role()], holding: state.link.holding() }),
     // Every clip the sergeant has spoken — **the APP's list, not this
     // battle's**, and it used to say otherwise here. The bank deliberately
     // outlives a mission (audio/speech.ts, and `002/audio.spec.ts` pins it),

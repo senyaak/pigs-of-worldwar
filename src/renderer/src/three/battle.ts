@@ -33,6 +33,9 @@ import type {
 } from '../api'
 import type { FloatingNumber, MarkLetters, PigPlate, PlatesFade } from '../contracts/overlay'
 import type { SceneSound } from '../contracts/sound'
+import type { SoundFlags } from '../../../lib/game/network/frameRecord'
+import { ONE_MACHINE } from '../../../lib/game/network/netBattle'
+import type { LeavePort } from '../../../lib/game/network/netBattle'
 import { createAirDropArt } from './airDrop'
 import { chooseBodies } from './battle/bodies'
 import { createBrainLink, remoteBrainFor } from './battle/brainLink'
@@ -240,6 +243,37 @@ export interface BattleSceneParts {
    * `running` stops the world and this one says what to do instead.
    */
   paused: () => boolean
+  /** How each frame's steps are run: on this machine's clock (`OWN_STEPS`),
+   * or a network battle's way (ui/network/battleLink.ts). */
+  steps: BattleSteps
+  /** In a network battle, what a departure reads of the network object
+   * (lib/game/network/netBattle.ts); null in a battle of one machine. */
+  network: LeavePort | null
+}
+
+/** What a frame's stepping is handed. */
+export interface StepWork {
+  /** What the rules read off this machine's sound now. */
+  sound(): SoundFlags
+  /** …told to the battle, this machine's or another's. */
+  setSound(flags: SoundFlags): void
+  /** The rules on this machine's clock (`Engine.update`). */
+  update(delta: number, stop?: () => boolean): number
+  /** Exactly so many steps (`Engine.advance`). */
+  advance(steps: number, stop?: () => boolean): number
+}
+
+/** How a frame's steps are run, answering how many ran. */
+export interface BattleSteps {
+  run(delta: number, work: StepWork): number
+}
+
+/** A battle of one machine: its own sound, its own clock. */
+export const OWN_STEPS: BattleSteps = {
+  run(delta, work) {
+    work.setSound(work.sound())
+    return work.update(delta)
+  }
 }
 
 export function buildBattle(parts: BattleSceneParts): BattleScene {
@@ -258,7 +292,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     sound: sounds,
     letters,
     running,
-    paused
+    paused,
+    steps: stepping,
+    network
   } = parts
   const root = new THREE.Group()
   root.rotation.x = Math.PI
@@ -392,7 +428,11 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // above lands on the NEXT handover (play's call: "достаточно только на
     // начале хода").
     computer: (side) => computer(side) && !link.hotseat,
-    brain
+    brain,
+    // The exe's `[game+0x320]` (`frontend/network-game-flag.md`), and the
+    // network object a departure reads (lib/game/battle/departure.ts).
+    networkGame: network !== null,
+    network: network === null ? ONE_MACHINE : network
   })
   const { battle, scenery, obstacles, anim, swings, heals, shots, grenades, mines, effects, numbers, airDrops, dropIn } =
     engine
@@ -552,23 +592,30 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     if (delta > 0.1) {
       window.api.logTelemetry(`[perf] frame gap ${(delta * 1000).toFixed(0)}ms`)
     }
-    // **THE LINE COMES BEFORE THE SHOT**, so the rules are told whether the pig
-    // is still talking before they step (play's rule, lib/game/shot.ts). Ahead
-    // of `engine.update`, like every other input.
-    battle.setSpeaking(sounds.saying())
-    // …and the SERGEANT's line the same way: the beat between the walk away and
-    // the handover lasts exactly as long as he does (lib/game/sergeant.ts).
-    battle.setSargeSpeaking(sounds.sargeSaying())
-    // …and the SPEECH switch: off, the turn-start arm says nothing at all.
-    battle.setSpeechOn(sounds.speechOn())
     // The GAME, in whole steps — the order of events and everything running
     // with it, the engine's own business from end to end. A step that is about
     // to run leaves behind where the pig stood, which is what the picture is
     // drawn from (lib/game/engine.ts).
     const updateBegan = performance.now()
-    const steps = engine.update(delta, () => {
+    const beforeStep = (): void => {
       state.before = stanceNow(core)
       tween.from(marks(core))
+    }
+    const steps = stepping.run(delta, {
+      // **THE LINE COMES BEFORE THE SHOT**, so the rules are told whether the
+      // pig is still talking before they step (play's rule, lib/game/shot.ts).
+      // …and the SERGEANT's line the same way: the beat between the walk away
+      // and the handover lasts exactly as long as he does
+      // (lib/game/sergeant.ts). …and the SPEECH switch: off, the turn-start
+      // arm says nothing at all.
+      sound: () => ({ speaking: sounds.saying(), sargeSpeaking: sounds.sargeSaying(), speechOn: sounds.speechOn() }),
+      setSound(flags) {
+        battle.setSpeaking(flags.speaking)
+        battle.setSargeSpeaking(flags.sargeSpeaking)
+        battle.setSpeechOn(flags.speechOn)
+      },
+      update: (time, stop) => engine.update(time, beforeStep, stop),
+      advance: (count, stop) => engine.advance(count, beforeStep, stop)
     })
     // **THE HITCH MEASURED, not guessed.** Play keeps feeling stalls while
     // the machine thinks ("пролаги пока свин думает"); a frame whose ENGINE
