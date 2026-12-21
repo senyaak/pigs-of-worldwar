@@ -323,8 +323,9 @@ export interface BattleView {
   /** A side is MISSING its turn — the card ">S MISSES A TURN!" is up, the
    * exe's mode 3 (lib/game/battle/missedTurn.ts). */
   missing: boolean
-  /** The pig the turn's end has the camera on, left under twenty points — the
-   * exe's mode 16 (lib/game/battle/hurtWatch.ts). Null when there is none. */
+  /** The pig the turn's end watches, dying or left under twenty points — the
+   * exe's mode 15 or 16 (lib/game/battle/hurtWatch.ts). Null when there is
+   * none. */
   hurtWatch: PigId | null
   /** The pig the turn's end has put the camera on, dead or badly hurt, as camera
    * mode 3 reads it (lib/game/passCamera.ts). Null when mode 3 has no pig. */
@@ -439,8 +440,8 @@ export interface Battle {
     /** A side is missing its turn, and any key past two seconds cuts the
      * card (lib/game/missedTurn.ts). */
     missing: boolean
-    /** The camera is on a pig the turn's end left badly hurt, and any key past
-     * half the watch ends it (lib/game/hurtWatch.ts). */
+    /** The camera is on a pig the turn's end left dying or badly hurt, and any
+     * key past half the watch ends it (lib/game/hurtWatch.ts). */
     watching: boolean
     starting: boolean
     /** PIG SELECTION stands, under the SELECT PIG option: the side's keys
@@ -649,8 +650,8 @@ export function createBattle(parts: BattleParts): Battle {
     // whatever their wait is doing (0x494945, lib/game/battle/steer.ts).
     steerCanopy(core)
 
-    // The beat at the end of a turn (mode 13), the hurt pigs watched (mode
-    // 16), then the sergeant's remark.
+    // The beat at the end of a turn (mode 13, and 14 after a dying), the dying
+    // and hurt pigs watched (modes 15 and 16), then the sergeant's remark.
     if (walkAwayBeat(core, delta)) return
     if (hurtWatchBeat(core, delta)) return
     if (sargeBeat(core, delta)) return

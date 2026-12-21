@@ -22,15 +22,16 @@
 //   sweep, 0x47D790) — mirrored at engine build.
 //
 // The decoy is REAL COVER — the manual's "extra protection", read to the
-// numbers (2026-08-27, the ctor at 0x48D092): its hit points come off the
-// generic object-health table at 0x4D6D18 by model id, so what you hide as
-// is how much you can take — a CRATE 40 points, a BUSH 50, a TREE or a
-// CACTUS 80. What the decoy catches is a PROJECTILE (its damage handler
-// 0x48DB58 shows the floating number, and when its health drops under a
-// point hands the REMAINDER to the pig and reveals); a BLAST never asks it —
-// the blast arm sheds the disguise BEFORE dealing its damage (0x477C2F) —
-// and a blade knocks on wood for nothing (lib/game/strikes.ts). `absorb`
-// below is that handler; lib/game/bullets.ts is its one caller. A breakable on
+// numbers (`weapons/hidden-pig-hit.md`, 2026-12-05): every disguise holds 20
+// points, crate, bush or tree, because `SetHidden` overwrites the model's
+// table health with 0xA00 (0x47D3CE..0x47D3D4). The hidden pig's body is out
+// of the physics (0x47D3B6), so nothing meets the PIG: a round, a dart, a
+// flame or a fire-rain droplet meets the decoy (0x43832D → 0x48D990), and a
+// BLAST's sweep finds the decoy and never the pig (the candidates skip the
+// bit, 0x406A3F; the decoy's own effect arm runs the falloff onto itself,
+// 0x48EB2E). `absorb` below is the decoy's `TakeDamage` 0x48D990, read to its
+// two returns; lib/game/bullets.ts, blast.ts and droplet.ts are its callers.
+// A blade knocks on wood for nothing (lib/game/strikes.ts). A breakable on
 // the object list, it is also one of what 34 HOMING MISSILE's target snaps
 // onto (lib/game/snapObjects.ts).
 //
@@ -44,9 +45,10 @@
 // pant, gated on the fatigue counter `[pig+0x1B8]` being over 201
 // (lib/game/panting.ts), so a fresh pig is silent there;
 // and phase 2310 event 43, a COIN-FLIP FART (P_FART1-3, half the plays
-// silent) and its green puff (lib/game/fart.ts), the gag the gesture is. And the GAS washes
-// over a disguise onto the pig directly — whether the exe's cloud sweep
-// catches the decoy body first is unread. `[gap]`.
+// silent) and its green puff (lib/game/fart.ts), the gag the gesture is. The
+// GAS touches nobody hidden: not the pig, out of the physics, and not the
+// decoy, whose effect arm leaves the status gases out (0x48EB18;
+// lib/game/gas.ts).
 //
 // Pure, like the rest of lib/game.
 
@@ -60,6 +62,8 @@ import type { Emit, PigId } from './events'
 import { strain } from './fart'
 import type { StrainParts } from './fart'
 import type { Pig } from './game'
+import { originY } from './body'
+import { hurtPig } from './health'
 
 /**
  * The models a pig may pass for — the filter 0x47D450's own list, BY NAME
@@ -88,22 +92,30 @@ export const DECOY_REACH = 8192
 export const DECOY_FALLBACK = 'CRATE4'
 
 /**
- * What each disguise can TAKE before it breaks — the object-health table at
- * 0x4D6D18, by model id, in the 128ths the exe counts: 5120, 6400 and 10240
- * over 128. The cover you pick is the cover you get.
+ * What every disguise can TAKE before it breaks: 20 points, whatever the
+ * model. The constructor puts the model's own table health in `[decoy+0x4C]`
+ * and `SetHidden` overwrites it with 0xA00 (0x47D3CE..0x47D3D4,
+ * `weapons/hidden-pig-hit.md` § Its health is 20 points).
  */
-export const DECOY_HEALTH: Record<string, number> = {
-  CRATE4: 40,
-  BUSH1: 50,
-  BUSH2: 50,
-  BUSH3: 50,
-  TREEB: 80,
-  TREEG: 80,
-  TREEP: 80,
-  TREEPA: 80,
-  TREEW: 80,
-  CACTUS: 80,
-  CACT2: 80
+export const DECOY_HEALTH = 20
+
+/** The one disguise that heals back: `[obj+0xB2]` is 1 for CRATE4 alone
+ * among the disguises (0x48D2B0; the bushes and trees get 0 at 0x48D2B9). */
+export const HEALS_BACK = 'CRATE4'
+
+/** …and the crate's own table health, which the constructor keeps in
+ * `[decoy+0xA8]` (0x48D095): 0x1400 at 0x4D6D50, 40 points. The heal-back is
+ * a quarter of it, granted while the decoy is under two thirds of it
+ * (0x48DBAE..0x48DBF8). */
+export const CRATE_TABLE_HEALTH = 40
+
+/** How a decoy that wears out goes: effect 6, the small puff, when the pig
+ * took a left-over (the unhide arm marks `[decoy+0xB3]`, 0x47D3F4..0x47D408),
+ * and effect 0x3E, the grey smoke, when it did not — the break handler's two
+ * arms (0x48D8D3, 0x48D909; `weapons/hidden-pig-hit.md` § The break). */
+export enum DecoyGoes {
+  Puff = 6,
+  Smoke = 0x3e
 }
 
 /** The nearest disguisable prop's model name, or the crate. */
@@ -139,8 +151,12 @@ export interface Decoy {
   y: number
   z: number
   yaw: number
-  /** What it has left to take (DECOY_HEALTH). */
+  /** What it has left to take, in points (DECOY_HEALTH when it stands up). */
   health: number
+  /** Whether the crate's heal-back is still owed: `[obj+0xB2]` set (CRATE4
+   * alone, HEALS_BACK) and `[obj+0x89]` not yet cleared — 1 from the
+   * constructor (0x48D09B), 0 once the heal-back is granted (0x48DBE1). */
+  healBack: boolean
 }
 
 export interface Hides {
@@ -168,12 +184,19 @@ export interface Hides {
    * poison's tick. */
   turnStarted(pig: Pig): void
   /**
-   * A PROJECTILE arrived on a hidden pig: the decoy takes what it can and
-   * the REMAINDER comes back to land on the pig — 0 while the cover holds.
-   * A broken decoy reveals (the exe's 0x48DB58/0x48D779). Full damage back,
-   * untouched, for a pig that is not hiding.
+   * A hit of `amount` points on a hidden pig's DECOY — the decoy's own
+   * `TakeDamage` 0x48D990 (`weapons/hidden-pig-hit.md` § The decoy's side).
+   * The caller has stopped there: nothing of the hit reaches the pig but
+   * what this hands on. An amount of 0 does nothing (0x48D9A9). The decoy
+   * loses the hit and floats its number; left at a point or more it stands,
+   * and a crate standing for the first time gets 10 points back. Under a
+   * point it breaks: the left-over, cut to whole points, is the pig's as
+   * plain damage — no knock, no freeze, no squeal (0x48DB4E) — and the pig
+   * is revealed, the decoy going in a puff after a left-over and in grey
+   * smoke without one. `by` is credited with a kill the left-over makes.
+   * Nothing for a pig that is not hiding.
    */
-  absorb(pig: Pig, amount: number): number
+  absorb(pig: Pig, amount: number, by: PigId | undefined): void
   /** Every disguise standing — what the snapshot carries. */
   decoys(): readonly Decoy[]
   clear(): void
@@ -189,6 +212,9 @@ export interface HideWorld extends StrainParts {
   /** The id the next object the battle makes takes, past every record's
    * (lib/game/scenery.ts `claimId`) — what a new decoy is numbered by. */
   claimId: () => MapObject['id']
+  /** The training ground, where a PIG cannot be killed (lib/game/health.ts) —
+   * a decoy's left-over included. */
+  training: boolean
 }
 
 /** Where in clip 81 the STRAIN lands — the clip's own second keyframe:
@@ -208,11 +234,19 @@ export function createHide(world: HideWorld, emit: Emit): Hides {
   /** Seconds until the clip's strain keyframe — 0 once fired or none due. */
   let strainIn = 0
 
-  const reveal = (pig: PigId): void => {
-    if (!standing.delete(pig)) return
+  /** Shed it; `goes` is how a decoy that wore out leaves (DecoyGoes), and
+   * absent for every other reveal. */
+  const reveal = (pig: PigId, goes?: DecoyGoes): void => {
+    const decoy = standing.get(pig)
+    if (decoy === undefined) return
+    standing.delete(pig)
     const one = world.pigs().find((each) => each.id === pig)
     if (one) one.hidden = false
-    emit({ kind: 'revealed', pig })
+    emit(
+      goes === undefined
+        ? { kind: 'revealed', pig }
+        : { kind: 'revealed', pig, broke: { at: { x: decoy.x, y: decoy.y, z: decoy.z }, goes } }
+    )
   }
 
   /** The disguise itself — the pig vanishes and the prop stands up. */
@@ -228,7 +262,8 @@ export function createHide(world: HideWorld, emit: Emit): Hides {
       y: pig.position.y,
       z: pig.position.z,
       yaw: pig.heading,
-      health: DECOY_HEALTH[model] ?? DECOY_HEALTH[DECOY_FALLBACK]
+      health: DECOY_HEALTH,
+      healBack: model === HEALS_BACK
     })
     emit({ kind: 'hid', pig: pig.id })
   }
@@ -282,23 +317,56 @@ export function createHide(world: HideWorld, emit: Emit): Hides {
       strainIn = 0
     },
     reveal,
-    absorb(pig, amount) {
-      if (!pig.hidden) return amount
+    absorb(pig, amount, by) {
       const decoy = standing.get(pig.id)
-      if (!decoy) return amount
-      const took = Math.min(decoy.health, amount)
-      decoy.health -= took
-      // The number floats off the COVER, the exe's own show (0x48DB58's call
-      // to the same spawner a hit uses) — `structure` so it prints without
-      // naming a pig nothing can see.
+      if (decoy === undefined) return
+      // The medic dart's row is 0, and an amount of 0 returns before
+      // anything is touched (0x48D9A9).
+      if (amount === 0) return
+      decoy.health -= amount
+      // The WHOLE hit's number floats off the cover, cut to points, when it
+      // is a point or more (0x48DA6D..0x48DAFB, `amount >> 7`) —
+      // `structure` so it prints without naming a pig nothing can see.
+      if (amount >= 1) {
+        emit({ kind: 'damaged', at: { x: decoy.x, y: decoy.y, z: decoy.z }, amount: Math.trunc(amount), structure: true })
+      }
+      // A point or more left: it stands (0x48DB20), and a crate disguise
+      // gets a quarter of its table health back, once (0x48DBAE..0x48DBF8).
+      if (decoy.health >= 1) {
+        if (decoy.healBack && decoy.health < (CRATE_TABLE_HEALTH * 2) / 3) {
+          decoy.healBack = false
+          decoy.health += CRATE_TABLE_HEALTH / 4
+        }
+        return
+      }
+      // Under a point it breaks. What the hit had left over, cut to whole
+      // points toward zero (0x48DB36..0x48DB43), goes to the pig as plain
+      // `TakeDamage(rest, 0)` (0x48DB4E), and the unhide marks the decoy for
+      // the puff; nothing left over skips both (0x48DB48), and the break
+      // handler's own unhide leaves the grey smoke.
+      const rest = Math.trunc(-decoy.health)
+      if (rest <= 0) {
+        reveal(pig.id, DecoyGoes.Smoke)
+        return
+      }
+      // Revealed ahead of the damage, where the exe reveals right after it
+      // (0x48DB58), so that the bus's reveal on any damage finds the decoy
+      // already gone and does not take its puff.
+      reveal(pig.id, DecoyGoes.Puff)
+      const outcome = hurtPig(pig, rest, world.training, emit)
+      // `Pig::TakeDamage` alone: the number, the health, the tallies, death
+      // under a point (0x467AC0). It calls no sound — what is heard is the
+      // round's, or the blast's — so the event carries `ownSound` to keep the
+      // pain squeal off; no `hit`, no knock, no freeze, no smoke.
       emit({
         kind: 'damaged',
-        at: { x: decoy.x, y: decoy.y, z: decoy.z },
-        amount: took,
-        structure: true
+        at: { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z },
+        amount: rest,
+        pig: pig.id,
+        blow: true,
+        ownSound: true
       })
-      if (decoy.health <= 0) reveal(pig.id)
-      return amount - took
+      if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by, gibbed: true })
     },
     turnStarted(pig) {
       if (pig.hidden) reveal(pig.id)

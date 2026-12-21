@@ -158,10 +158,11 @@ export interface BulletWorld {
   droplets?: () => readonly SphereBody[]
   /** The training ground, where a PIG cannot be killed (lib/game/health.ts). */
   training: boolean
-  /** A hidden pig's DECOY takes a round first and hands back the remainder
-   * (lib/game/hide.ts `absorb`). Optional the way `fling` is: a bare spec
-   * has no disguises. */
-  soak?: (pig: Pig, amount: number) => number
+  /** A hidden pig's DECOY takes a round in its place and hands the pig only
+   * the left-over of the round that breaks it (lib/game/hide.ts `absorb`);
+   * `by` is the round's owner. Optional the way `fling` is: a bare spec has
+   * no disguises. */
+  soak?: (pig: Pig, amount: number, by: PigId | undefined) => void
   /** The FREEZE bit a tranquilliser dart sets on the pig it hits
    * (lib/game/freeze.ts `roundFreezes`). Optional the way `soak` is: a bare
    * spec has no statuses. */
@@ -457,6 +458,18 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // touch; the object contact sets it off (0x43847B).
       if (!touchHurts) return 'flesh'
       const row = projectileOf(shot.skill)
+      // A DISGUISED pig is out of the physics, so the round meets its DECOY
+      // and stops there (`weapons/hidden-pig-hit.md`): `Projectile::OnHit`
+      // hands the decoy's `TakeDamage` the row's amount WHOLE (0x43832D) —
+      // no burst multiplier and no hit counter, both `HitByProjectile`'s,
+      // which is not reached, so each pellet or round is a hit of its own;
+      // and none of that routine's tail: no heal, no freeze, no smoke, no
+      // winding, no knock, no face. The medic dart's row is 0, which the
+      // decoy refuses (0x48D9AB). The noise is the round on wood, `hard`.
+      if (pig.hidden && world.soak) {
+        world.soak(pig, damageOf(shot.skill), shot.owner)
+        return 'hard'
+      }
       // **THE MEDIC DART PUTS POINTS ON** — kind 0x24's own arm inside
       // `Pig::HitByProjectile` (0x4787F8): `min(deficit, 0x1400)` through
       // `Pig::Heal`. The `healed` event is the heal's whole common tail: the
@@ -465,9 +478,6 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // off, which is the exe's own zero-amount heal let through for the
       // status.
       if (row?.heal) {
-        // A DISGUISED pig is a BUSH, and a bush is not healed: the dart
-        // stops in the wood the way any round does (lib/game/hide.ts).
-        if (pig.hidden) return 'hard'
         const amount = Math.min(
           row.heal / DAMAGE_UNIT,
           Math.max(0, maxHealthFor(pig.record) - pig.health)
@@ -499,26 +509,15 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (row?.burst) {
         amount = struck === 0 ? amount * row.burst : struck < row.burst ? 0 : amount
       }
-      // A DISGUISED pig's decoy takes the round first (lib/game/hide.ts):
-      // the cover soaks what it can — the number floats off the bush, not
-      // the pig — and only the remainder of the shot that BREAKS it lands
-      // and reveals. A round the cover ate whole stopped in wood, not
-      // flesh, and moves nobody.
-      const covered = pig.hidden
       // …and the round WINDS the pig it reaches: twice what it deals, in
       // 128ths, right after the `TakeDamage` it pays — the first hit's
       // (0x47883E) and a later pellet's that pays its own (0x4788B5); an
-      // absorbed pellet jumps past both (0x478893). A disguised pig is not
-      // reached: the decoy hands its remainder to `TakeDamage` alone
-      // (0x48DB4E, `weapons/espionage.md`), past this write.
-      if (!covered) exert(pig, blowExertion(amount))
-      if (world.soak && amount > 0) amount = world.soak(pig, amount)
+      // absorbed pellet jumps past both (0x478893).
+      exert(pig, blowExertion(amount))
       if (amount > 0) {
         const outcome = hurtPig(pig, amount, world.training, emit)
         emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true, round: true })
         if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by: shot.owner, gibbed: true })
-      } else if (covered) {
-        return 'hard'
       }
       // A TRANQUILLISER DART's round leaves the pig FROZEN: its arm ORs bit 2
       // in after the damage is paid (0x47893E, past `TakeDamage` at

@@ -1,11 +1,14 @@
-// THE PASS OVER WHO WAS HURT, and MODE 16: once the end-of-turn beat is over,
-// each pig the turn brought to nothing dies and each one left under twenty
-// points has the camera, in turn, then the sergeant's remark or the handover
-// (lib/game/hurtWatch.ts carries the watch's read, lib/game/reaction.ts the
-// walk's).
+// THE PASS OVER WHO WAS HURT, and MODES 15 AND 16: once the end-of-turn beat is
+// over, each pig the turn brought to nothing dies and each one left under
+// twenty points has the camera, in turn, then the sergeant's remark or the
+// handover (lib/game/hurtWatch.ts carries the watch's read, lib/game/reaction.ts
+// the walk's).
 
-import { cutHurtWatch, hurtWatchOver, watchHurt } from '../hurtWatch'
+import type { Pig } from '../game'
+import { cutHurtWatch, hurtWatchOver, watchDying, watchHurt } from '../hurtWatch'
+import type { HurtWatch } from '../hurtWatch'
 import type { BattleCore } from './core'
+import { flyOn } from './flight'
 import { handOver } from './handover'
 import { beginSarge } from './sargeBeat'
 import { beginStillness } from './stillness'
@@ -13,9 +16,9 @@ import { beginStillness } from './stillness'
 /**
  * The pass 0x497760. The walk finds the next pig that is dead and lying, the
  * ones it has just killed itself among them: it is marked, and its dying runs
- * (0x49778A; lib/game/corpses.ts, `mark`). Mode 15 watches that (0x4977FC), and
- * the pass runs again after one more wait for the field to come to rest, mode
- * 14's (0x4919B0, 0x495340; `beginStillness`), which holds through the clip too.
+ * (0x49778A; lib/game/corpses.ts, `mark`). Mode 15 watches that (0x4977FC):
+ * its watch, and the body gone; then mode 14's wait for the field to come to
+ * rest (0x4919B0, 0x495340; `beginStillness`), and the pass again.
  *
  * Or it finds the next pig left badly hurt, and the camera is put on it in
  * mode 16 (0x49780B..0x497868). With nobody left, the turn's end goes on to the
@@ -28,7 +31,7 @@ export const turnEndPass = (core: BattleCore): void => {
   if (found !== null) state.visited = found.pig
   if (found !== null && found.dead) {
     core.corpses.mark(found.pig)
-    beginStillness(core)
+    state.hurtWatch = watchDying(found.pig.id)
     return
   }
   if (found !== null) {
@@ -38,28 +41,52 @@ export const turnEndPass = (core: BattleCore): void => {
   if (!beginSarge(core)) handOver(core)
 }
 
-/** Mode 16's beat; true while it has the frame. When the watch is over, the
- * pass again (0x491A67). */
+/**
+ * Whether the watched pig lets its arm go on, this step. Mode 15's dying pig:
+ * dead and gone, state 8 — or, in the score game, also back off the field
+ * waiting (state 1) or flying (state 5) (0x49197C..0x4919B0). Mode 16's hurt
+ * pig: its line is done (0x491A5B), and the remake keeps no line for a pig
+ * the pass finds (docs/facts/turns.md).
+ */
+const watchedDone = (core: BattleCore, watch: HurtWatch): boolean => {
+  if (!watch.dying) return true
+  const pig = core.everyone().find((one) => one.id === watch.pig)
+  if (pig === undefined) {
+    console.warn(`mode 15 watches pig ${watch.pig}, which is in no squad`)
+    return true
+  }
+  return pig.gone || (core.game.scoreGame !== null && offOrAloft(core, pig))
+}
+
+const offOrAloft = (core: BattleCore, pig: Pig): boolean => core.game.waiting(pig) || core.tumbles.has(pig)
+
+/** Modes 15 and 16's beat; true while it has the frame. When the watch is
+ * over, mode 14's wait after a dying (0x4919B0), the pass again after a hurt
+ * pig (0x491A67). */
 export const hurtWatchBeat = (core: BattleCore, delta: number): boolean => {
   const { attack, computerTurn, state } = core
   const watch = state.hurtWatch
   if (watch === null) return false
-  // Nobody drives anything in mode 16.
+  // Nobody drives anything in modes 15 and 16.
   state.jumpRequested = false
   attack.swallow()
+  // The dying pig's blast goes off in mode 15 (`turns/aftermath.md` § After a
+  // death, 0x46FB88), and a pig it throws flies on through the watch.
+  flyOn(core, delta)
   // The computer's side answers the arm with a key on every frame
   // (`frontend/battle-input-bits.md`, lib/game/hurtWatch.ts).
   if (computerTurn()) cutHurtWatch(watch)
-  if (hurtWatchOver(watch, delta)) {
+  if (hurtWatchOver(watch, delta, watchedDone(core, watch))) {
     state.hurtWatch = null
-    turnEndPass(core)
+    if (watch.dying) beginStillness(core)
+    else turnEndPass(core)
   }
   return true
 }
 
-/** Any key of the player's while the camera is on a hurt pig: it only OFFERS
- * the press, as `beginTurn` does — the first half of the watch takes none
- * (lib/game/hurtWatch.ts). */
+/** Any key of the player's while the camera is on a dying or hurt pig: it only
+ * OFFERS the press, as `beginTurn` does — the first half of the watch takes
+ * none (lib/game/hurtWatch.ts). */
 export const offerHurtWatchKey = (core: BattleCore): void => {
   const { state } = core
   if (state.hurtWatch !== null) cutHurtWatch(state.hurtWatch)

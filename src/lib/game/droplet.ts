@@ -106,9 +106,10 @@ export const tossVelocity = (bearing: number): Velocity =>
 export interface ScorchWorld {
   /** The training ground, where a PIG cannot be killed (lib/game/health.ts). */
   training: boolean
-  /** A hidden pig's DECOY takes the touch (lib/game/hide.ts `absorb`).
-   * Optional the way `BlastWorld.soak` is: a bare spec has no disguises. */
-  soak?: (pig: Pig, amount: number) => number
+  /** A hidden pig's DECOY takes the touch in its place (lib/game/hide.ts
+   * `absorb`); `by` is the droplet's owner. Optional the way
+   * `BlastWorld.soak` is: a bare spec has no disguises. */
+  soak?: (pig: Pig, amount: number, by: Pig['id'] | undefined) => void
   /** Whether this pig is in the AIR — the exe's state 5 (lib/game/battle.ts
    * `aloft`). Optional: a bare spec has nobody in the air. */
   aloft?: (pig: Pig) => boolean
@@ -158,9 +159,8 @@ export function scorch(
     if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by, gibbed: true })
   }
   const points = row.damage / DAMAGE_UNIT
-  if (pig.hidden) {
-    const through = world.soak === undefined ? points : world.soak(pig, points)
-    if (through > 0) hurt(through)
+  if (pig.hidden && world.soak) {
+    world.soak(pig, points, by)
     return
   }
   const down = isDead(pig)
