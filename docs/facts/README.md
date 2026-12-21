@@ -37,6 +37,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 ## The subjects
 
 - [ambient-airship.md](ambient-airship.md) — the airship the battle sends by itself: the gate, the way in, the one-way banking cruise, the drone
+- [animals.md](animals.md) — the birds, bees, butterflies and fish: where they come from, the bird's one-way circling and its wings, what a bee goes to, the fish's leap and splash
 - [animation.md](animation.md) — the library, clip indices from call sites, clip events, the slide, the idle cycle, the face
 - [awake-bodies.md](awake-bodies.md) — which bodies are on the physics' awake list and their count: a pig in the air, a projectile till its end, douse or rest, a thrown hull, a crate under its canopy, a piece knocked loose
 - [barrels.md](barrels.md) — the gun hung on a big gun, a pillbox and a tank: its hinge, its tilt, the carrier's turn, the round from its tip
@@ -52,6 +53,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [computer-plan.md](computer-plan.md) — which plan the computer makes: the exe's lister, the price of a shot, a blow, a heal and a crate, the list's order and what follows a plan given up
 - [computer-target.md](computer-target.md) — whom the computer goes for: the exe's picker, its enemy list, the give-up's next target, the kills and damage it reads
 - [computer-targeting.md](computer-targeting.md) — how the computer works the targeting view: the glide onto the point, the strike's bearing, the press, 34's launcher and charge, from inside a building
+- [computer-vehicle.md](computer-vehicle.md) — a computer pig in a vehicle: the hull turned on the spot to the gun's bearing or to face the target, the get-out when it will not turn, and never a drive
 - [computer-walk.md](computer-walk.md) — the computer's path search and walk, the walk to shoot, a blow's and a crate's, the turn's opening and its late drop
 - [death-match.md](death-match.md) — the score game: a dead pig back at the next turn by canopy at its side's point, the end on the target score, no boots, the sergeant on score
 - [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's missing deaths count, whose turn a kill counts for, the skirmish table and the death match page

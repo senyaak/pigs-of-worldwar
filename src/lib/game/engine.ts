@@ -24,7 +24,8 @@ import type { Target } from './targets'
 import { missionTargetIds } from './endOfGame'
 import { createWokenPieces } from './wokenPieces'
 import type { WokenPieces } from './wokenPieces'
-import { createScenery } from './scenery'
+import { createScenery, restingPlaceOf } from './scenery'
+import { ONE_PLAYER } from './classRecords'
 import type { Scenery } from './scenery'
 import { createAirDrops } from './airDrop'
 import type { AirDrops } from './airDrop'
@@ -58,6 +59,10 @@ import { createAirStrike } from './airStrike'
 import { createAirships } from './airships'
 import type { Airships } from './airships'
 import { createAmbientAirships } from './ambientAirships'
+import { createAnimalFlock } from './animalFlock'
+import type { AnimalFlock } from './animalFlock'
+import { thingsOf } from './animalThings'
+import { isFishRecord } from './animals'
 import type { AmbientAirships } from './ambientAirships'
 import { createStrikeCamera, strikeShot } from './strikeCamera'
 import { createBlastCamera } from './blastCamera'
@@ -290,6 +295,13 @@ const BRAIN_SEED_SALT = 0x42_52_41_4e
  */
 export const brainSeedFor = (seed?: number): number => (seed ?? DEFAULT_SEED) ^ BRAIN_SEED_SALT
 
+/** …and the ANIMALS' (lib/game/animalFlock.ts): a bee rolls on every frame, so
+ * a stream of their own leaves the battle's as it was. Arbitrary and fixed. */
+const ANIMAL_SEED_SALT = 0x41_4e_49_4d
+
+/** The animals' seed for a battle with this one. */
+export const animalSeedFor = (seed?: number): number => (seed ?? DEFAULT_SEED) ^ ANIMAL_SEED_SALT
+
 /**
  * The most steps one call will run.
  *
@@ -382,6 +394,8 @@ export interface Engine {
   readonly airships: Airships
   /** …and the one the battle sends by itself (lib/game/ambientAirships.ts). */
   readonly ambient: AmbientAirships
+  /** …and the birds, bees, butterflies and fish (lib/game/animalFlock.ts). */
+  readonly animals: AnimalFlock
   readonly effects: EffectField
   /** Who is smoking from a blast or a flame-thrower round, and for how long
    * yet (lib/game/hurtSmoke.ts). */
@@ -540,6 +554,9 @@ export function createEngine(parts: EngineParts): Engine {
       // A flying pig skipping off the water makes the same 0x0E (0x470f1d).
       pigSkipped: ({ at }) => effects.splash(at),
       doused: ({ at }) => effects.splash(at),
+      // A leaping fish falling back: effect 0x1F at its body's point
+      // (0x439030..0x439058; lib/game/fishLeap.ts).
+      fishLanded: ({ at }) => effects.fishSplash(at),
       // A dart ended on dry ground: its destructor's ring (lib/game/dart.ts).
       dartGrounded: ({ at }) => effects.dart(at)
     })
@@ -1032,6 +1049,38 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
+  /** …and the animals: the map's two fish and their leap points, and the
+   * birds, bees and butterflies the battle's start sends in, on one machine
+   * (lib/game/animalFlock.ts). What a bee goes to is read off the pigs and the
+   * target list as they stand (lib/game/animalThings.ts). */
+  const recordNames = new Map(objects.map((object) => [object.id, object.name]))
+  const animals = createAnimalFlock(
+    {
+      ceiling: query.peak,
+      training,
+      cold: idleColdFor(world.map),
+      networkGame: parts.networkGame ?? false,
+      fish: objects.filter((object) => isFishRecord(object.name)).map((object) => ({
+        ...restingPlaceOf(object),
+        yaw: Math.round((object.yaw * ANGLE_UNITS) / (2 * Math.PI)) & (ANGLE_UNITS - 1)
+      })),
+      ground: (x, z) => query.height(x, z),
+      things: () =>
+        thingsOf({
+          pigs: game.players.flatMap((player) => player.pigs),
+          targets,
+          names: recordNames,
+          recordOf: (pig) => game.recordOf(pig.id),
+          waiting: (pig) => game.waiting(pig),
+          acting: game.currentPig,
+          computerInCampaign: (pig) =>
+            game.playerCount === ONE_PLAYER && parts.computer !== undefined && parts.computer(sideOf(pig))
+        }),
+      birdWings: (parts.patches ?? SHIPPED_PATCHES).birdWings,
+      random: seeded(animalSeedFor(parts.seed))
+    },
+    bus.emit
+  )
 
   /** Whether this pig is off the ground: in a flight of either kind — not in
    * the get-up after one — or under a canopy. */
@@ -1345,6 +1394,7 @@ export function createEngine(parts: EngineParts): Engine {
     airStrike,
     airships,
     ambient,
+    animals,
     strikeCamera,
     blastCamera,
     hullWater,
@@ -1450,6 +1500,8 @@ export function createEngine(parts: EngineParts): Engine {
     airships.update(STEP_SECONDS)
     // …and the battle's own, beside them.
     ambient.update(STEP_SECONDS)
+    // …and the animals, a whole exe frame at a time (lib/game/animalFlock.ts).
+    animals.update(STEP_SECONDS)
     // …and the camera on the bomb it follows, which takes its droplet or its
     // burst once it is gone.
     strikeCamera.update(grenades)
@@ -1655,6 +1707,7 @@ export function createEngine(parts: EngineParts): Engine {
         jetpack: jetpack.state(),
         airships: [...airships.all()],
         ambient: ambient.view(),
+        animals: animals.view(),
         strike: strikeShot(strikeCamera.view()),
         blast: blastCamera.pose(),
         crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
@@ -1697,6 +1750,7 @@ export function createEngine(parts: EngineParts): Engine {
     homing,
     airships,
     ambient,
+    animals,
     tumbles,
     walkHome,
     corpses,

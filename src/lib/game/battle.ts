@@ -22,6 +22,7 @@ import type { AirDrops } from './airDrop'
 import type { Anim } from './anim'
 import { aftermathBeat, payScriptStep } from './battle/aftermathBeat'
 import { ambientGate } from './battle/ambientGate'
+import { animalGate } from './battle/animalGate'
 import { tickBeat } from './battle/clockTick'
 import type { ClockTickView } from './battle/clockTick'
 import { createCore } from './battle/core'
@@ -76,6 +77,7 @@ import type { Homing } from './homing'
 import type { AirStrike } from './airStrike'
 import type { Airships } from './airships'
 import type { AmbientAirships } from './ambientAirships'
+import type { AnimalFlock } from './animalFlock'
 import type { StrikeCamera } from './strikeCamera'
 import type { BlastCamera } from './blastCamera'
 import type { HandRow } from './handRow'
@@ -163,6 +165,9 @@ export interface BattleParts {
   airships: Airships
   /** …and the one the battle sends by itself (lib/game/ambientAirships.ts). */
   ambient: AmbientAirships
+  /** …and the animals, whose fish leap only in some modes
+   * (lib/game/animalFlock.ts, lib/game/battle/animalGate.ts). */
+  animals: AnimalFlock
   /** …and the camera they take (lib/game/strikeCamera.ts). */
   strikeCamera: StrikeCamera
   /** …and the camera a blast takes, mode 2 (lib/game/blastCamera.ts). */
@@ -676,6 +681,8 @@ export function createBattle(parts: BattleParts): Battle {
     // The beat after a blow, then a weapon that has spent the turn.
     if (aftermathBeat(core, acting, delta)) return
     if (spentBeat(core, acting)) return
+    // …and the turn is being played: a fish may leap (lib/game/battle/animalGate.ts).
+    animalGate(core, acting)
     // The sergeant's "hurry up" as the clock runs down, in play or with the
     // skill menu up (lib/game/battle/sargeMultiplayer.ts).
     clockLine(core)

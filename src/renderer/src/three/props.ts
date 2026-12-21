@@ -13,6 +13,7 @@ import type { MapObject, MapProp } from '../api'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
 import { signBoardLooks } from './signBoards'
 import { asDrawn } from '../../../lib/game/buildingSets'
+import { isFishRecord } from '../../../lib/game/animals'
 import type { PropPose } from '../../../lib/game/propBody'
 import { tiltRadians } from '../../../lib/game/ramps'
 import { recordTurn } from '../../../lib/game/recordTurn'
@@ -241,6 +242,9 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
    * can be set back on its own spot. */
   const restingY = new Map<number, number>()
   for (const object of objects) {
+    // A FISH record is where a fish leaps from, never a thing standing there:
+    // the fish are drawn by three/animalArt.ts while they leap (lib/game/animals.ts).
+    if (isFishRecord(object.name)) continue
     const model = built.get(lookOf(object.id, object.name))
     if (!model) continue
     const mesh = new THREE.Mesh(model.geometry, model.materials)

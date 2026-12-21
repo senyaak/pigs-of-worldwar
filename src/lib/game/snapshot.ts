@@ -38,6 +38,7 @@ import type { PieceShot } from './wokenPieces'
 import type { JetpackState } from './jetpack'
 import type { AirshipView } from './airships'
 import type { AmbientView } from './ambientAirships'
+import type { AnimalView } from './animalFlock'
 import type { StrikeView } from './strikeCamera'
 import type { Visited } from './passCamera'
 import type { Point } from './pose'
@@ -293,6 +294,9 @@ export interface BattleSnapshot {
   /** The AMBIENT airship the battle sent by itself, or null when none is up
    * (lib/game/ambientAirships.ts). */
   ambient: AmbientView | null
+  /** Every ANIMAL drawn now: the birds, bees and butterflies, and a fish in the
+   * air (lib/game/animalFlock.ts). */
+  animals: AnimalView[]
   /** What a strike airship has put the camera on, or null when none has it
    * (lib/game/strikeCamera.ts). */
   strike: StrikeView | null
