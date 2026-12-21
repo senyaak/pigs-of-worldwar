@@ -47,6 +47,7 @@
 import { FRAME_SECONDS } from './ballistics'
 import { GUIDED_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
+import { burstPoint } from './burstPoint'
 import { LAUNCH_HOLD, bodyMet, shellTouching } from './bodyTouch'
 import { lastMove, strike } from './blastSweep'
 import type { Sweep } from './blastSweep'
@@ -311,11 +312,12 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
   }
 
   /** The destructor, kind 34's arm (0x433133): effect 0x48 with the row's
-   * range, force and damage. */
+   * range, force and damage, on its own centre made whole
+   * (lib/game/burstPoint.ts, 0x432862..0x4328A8). */
   const blow = (one: Missile): void => {
     missile = null
     burst(
-      { x: one.x, y: one.y, z: one.z },
+      burstPoint(one),
       { damage: GUIDED_DAMAGE, reach: blastReach(GUIDED_BLAST), effect: GUIDED_EFFECT_ID, force: GUIDED_FORCE },
       world,
       emit,

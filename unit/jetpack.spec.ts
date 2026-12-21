@@ -9,6 +9,7 @@
 import { test, expect } from '@playwright/test'
 
 import { createAttack } from '../src/lib/game/attack'
+import { burstPoint } from '../src/lib/game/burstPoint'
 import type { AttackParts } from '../src/lib/game/attack'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { JETPACK_EFFECT_ID } from '../src/lib/game/blast'
@@ -441,9 +442,10 @@ test('R1 an ARMED pack bursts on the pig it touches, as on landing', { tag: '@no
   expect(Math.abs(toExeY(blast.at.y - on.y))).toBeLessThanOrEqual(toExeY(PIG_UP) + CORNER)
   expect(Math.abs(blast.at.z - on.z)).toBeLessThanOrEqual(PIG_SIDE + CORNER)
   // exe: 0x434F2D, 0x434F4E — the pilot lifted 180 (90 here) off the burst
-  // and thrown, exactly as on landing.
+  // and thrown, exactly as on landing — off the pack's own centre, of which
+  // the burst is the whole part (0x432862..0x4328A8, lib/game/burstPoint.ts).
   expect(knocked).toEqual([pig])
-  expect(pig.position.y).toBeCloseTo(blast.at.y - THROW_LIFT, 9)
+  expect(burstPoint({ ...blast.at, y: pig.position.y + THROW_LIFT }).y).toBeCloseTo(blast.at.y, 9)
   // R4 — exe: 0x477390 → 0x478052 turns kind 47 away: the touch itself
   // gives the pig nothing, so all it takes is the blast's share — inside the
   // core of 512 (lib/game/grenade.ts) the whole twenty, 2560 / 128.
