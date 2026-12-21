@@ -16,6 +16,7 @@ import { createBattleSounds } from './battle'
 import { createBattleAudio } from './battleAudio'
 import { createEars, ofPig } from './ears'
 import type { From } from './ears'
+import { asideOf } from './placing'
 import { createPigVoice } from './pigVoice'
 import { sarge as theSarge } from './sarge'
 import type { Sarge } from './sarge'
@@ -33,7 +34,7 @@ import { handling } from '../../../lib/game/events'
 import type { BattleBus, PigId } from '../../../lib/game/events'
 import type { VoiceRotations } from '../../../lib/game/voiceRotations'
 import { speechOf } from '../../../lib/game/nations'
-import type { SceneSound } from '../contracts/sound'
+import type { SceneSound, SoundWorld } from '../contracts/sound'
 
 /** The battle's sound bank — 99 numbered effects (lib/formats/srl.ts). */
 export const GAME_SOUNDS = 'Audio/sfxday.srl'
@@ -142,11 +143,22 @@ export function createBattleSound(
    * instead (audio/pigNoise.ts, played by audio/battleAudio.ts).
    *
    * …and none of them starts while the sergeant or the training instructor
-   * is talking, or with SPEECH off (audio/pigLines.ts). */
-  const voice: PigVoice = createPigVoice(parts.rotations ?? new Map(), {
-    sergeant: () => theSarge().saying() || parts.instructor(),
-    speechOn: speechIsOn
-  })
+   * is talking, or with SPEECH off (audio/pigLines.ts).
+   *
+   * Each is heard from its pig, by the scene's camera (audio/linePlace.ts). */
+  let world: SoundWorld | null = null
+  const voice: PigVoice = createPigVoice(
+    parts.rotations ?? new Map(),
+    {
+      sergeant: () => theSarge().saying() || parts.instructor(),
+      speechOn: speechIsOn
+    },
+    (pig) => {
+      if (world === null) return null
+      const at = world.where(ofPig(pig))
+      return at === null ? null : asideOf(at, world.listener())
+    }
+  )
   bus.on(
     handling({
       bark: ({ pig, voice: who, origin }) => voice.fire(pig, who, speechOf(origin)),
@@ -252,13 +264,19 @@ export function createBattleSound(
   return {
     music: () => music.played(),
     rotations: (pig) => voice.rotations(pig),
-    attend: ears.attend,
+    attend(now) {
+      world = now
+      ears.attend(now)
+    },
     follow: sounds.follow,
     reset: sounds.reset,
     clockTick: clock.update,
     gasHissing: audio.gasHissing,
     stepped(engineSteps) {
       ears.update(engineSteps)
+      // …and the pig's line after the effects, as the manager's update has
+      // it (0x43C2D6..0x43C2F5, then 0x43C2FE..0x43C329).
+      voice.update(engineSteps)
       ambience.update(engineSteps)
     },
     pauseOpened() {
