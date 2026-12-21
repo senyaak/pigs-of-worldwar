@@ -269,6 +269,10 @@ export type BattleEvent =
   | { kind: 'splashed'; at: Point }
   | { kind: 'skimmed'; at: Point }
   | { kind: 'doused'; at: Point }
+  /** A leaping FISH fell back into the water here: FT_WATER at volume 20 and a
+   * pitch of `125 + (rand & 0x1F)` (0x43900B..0x43902B, `objects/animals.md`
+   * § The fish; lib/game/fishLeap.ts). */
+  | { kind: 'fishLanded'; at: Point }
   /** A grenade BOUNCED hard enough to be heard, off the ground, the water it
    * skipped off or an object: I_PICKUP at this `volume`, a tenth of its speed
    * up to 60 (0x438159, 0x4383D5; lib/game/lobClick.ts). */

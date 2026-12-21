@@ -487,6 +487,16 @@ export const exposeDebug = (core: SceneCore): void => {
     },
     paintAmbient: (live) => core.ambientArt.paint(live),
     ambient: () => engine.ambient.view(),
+    animalsDrawn: () => {
+      root.updateMatrixWorld(true)
+      return core.animalArt.drawn().map((mesh) => {
+        const round = new THREE.Box3().setFromObject(mesh).getBoundingSphere(new THREE.Sphere())
+        return { name: mesh.name, x: round.center.x, y: round.center.y, z: round.center.z, radius: round.radius }
+      })
+    },
+    paintAnimals: (live) => core.animalArt.paint(live),
+    animals: () => engine.animals.all().map((one) => ({ ...one, target: { ...one.target } })),
+    leapPoints: () => engine.animals.points().map((one) => ({ ...one })),
     mines: () => mines.at().map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
     mineModels: () => mineArt.shown(),
     laidMines: () =>

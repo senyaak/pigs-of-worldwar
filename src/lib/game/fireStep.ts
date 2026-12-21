@@ -29,7 +29,8 @@
 // Pure: numbers in, a word out.
 
 import type { MountClass } from './mounts'
-import { TurnBit } from './stepBack'
+import { shorterWay } from './faceStep'
+import type { TurnBit } from './stepBack'
 
 /** A turn, in the exe's 4096ths: yaws, bearings and pitches are all of it. */
 export const TURN_UNITS = 4096
@@ -72,9 +73,6 @@ export const WAIT_FRAMES = 25
 /** The shift both sides of a vehicle's bearing and of every pitch are put
  * through before they are compared (0x448B33, 0x448D90). */
 const QUARTER = 0x400
-
-/** Half a turn: which way round is the shorter (0x448BB1). */
-const HALF = 0x800
 
 /** An angle into 0..4096, as `& 0xFFF` leaves a whole one. */
 const wrap = (units: number): number => ((units % TURN_UNITS) + TURN_UNITS) % TURN_UNITS
@@ -219,8 +217,7 @@ export function fireStep(aim: FireAim, sight: FireSight, memory: FireMemory): Fi
   if (Math.abs(off) > bearingWithin(aim.mount)) {
     // Bit 4 raises the yaw and bit 8 lowers it: the shorter way round
     // (0x448BB1..0x448BD7).
-    const raise = (off < 0 && off >= -HALF) || off > HALF
-    const turn: FireWord = { kind: 'turn', bit: raise ? TurnBit.Left : TurnBit.Right }
+    const turn: FireWord = { kind: 'turn', bit: shorterWay(off) }
     if (aim.mount === null) return turn
     // In a building or a vehicle: a yaw the same as on the last turning frame
     // is counted, and past ten the pig gets out; a changed one is kept

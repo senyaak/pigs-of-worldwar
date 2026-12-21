@@ -121,7 +121,7 @@ test('R1: WHEN 500 hundredths or less are left THEN an order still going is drop
   // exe: ai/late-drop.md § The gate, 0x44165C..0x441689 — `[game+0x490] −
   // [game+0x4CC]` at 500 hundredths or less, on any step a plan is carried
   // out: the plan is dropped, a walk still going included.
-  for (const lastOrder of ['walkPath', 'walkTo', 'turnTo'] as const) {
+  for (const lastOrder of ['walkPath', 'walkTo', 'face'] as const) {
     const late = seat({ busy: true, lastOrder, timeLeft: 5 })
     machineStep(late.core, late.pig, 0.04)
     expect(late.did.resets).toBe(1)

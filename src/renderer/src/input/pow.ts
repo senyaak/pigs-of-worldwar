@@ -9,6 +9,8 @@ import type { SetUpSide } from '../../../lib/game/multiPlayerSetup'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
 import type { AmbientView } from '../../../lib/game/ambientAirships'
+import type { Animal } from '../../../lib/game/animals'
+import type { LeapPoint } from '../../../lib/game/fishLeap'
 import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
 import type { Film } from '../../../lib/game/filmNames'
 import type { ColdPicture } from '../../../lib/game/coldStart'
@@ -340,6 +342,15 @@ export interface DebugHooks {
   paintAmbient(live: boolean): void
   /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
   ambient(): AmbientView | null
+  /** The animals as drawn (three/animalArt.ts): the model, and the centre and
+   * radius of its bounds, game space. */
+  animalsDrawn(): { name: string; x: number; y: number; z: number; radius: number }[]
+  /** Take them off the picture, or put them back. */
+  paintAnimals(live: boolean): void
+  /** …and as the engine has them (lib/game/animalFlock.ts). */
+  animals(): Animal[]
+  /** …and the fish's leap points (lib/game/fishLeap.ts). */
+  leapPoints(): LeapPoint[]
   /** Mines that have been trodden on and are counting down (lib/game/mines.ts). */
   mines(): { x: number; y: number; z: number; fuse: number }[]
   /** How many mine MODELS are on the scene, trodden and laid (three/mineArt.ts). */
