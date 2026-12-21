@@ -20,6 +20,7 @@ import { createBus } from '../src/lib/game/events'
 import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import type { ScoreGame } from '../src/lib/game/deathMatch'
 import { die } from '../src/lib/game/health'
 import { skinOf } from '../src/lib/game/nations'
 import {
@@ -210,17 +211,32 @@ interface Bench {
 }
 
 /** A battle for `players`: our two pigs against their two, side 0 British
- * and side 1 French, our turn. `roll` is the battle's stream. */
-const bench = (players: number, roll: () => number): Bench => {
+ * and side 1 French, our turn. `roll` is the battle's stream; `scoreGame` and
+ * `scores` a death match's, by side; `waiting` their last pig off the field. */
+const bench = (
+  players: number,
+  roll: () => number,
+  scoreGame: ScoreGame | null = null,
+  scores: number[] = [],
+  waiting = false
+): Bench => {
   const game = new Game(
     {
       players: [
         { name: 'ours', pigNames: ['a', 'b'], nation: 0 },
         { name: 'theirs', pigNames: ['c', 'd'], nation: 1 }
       ],
-      spawns: [0, 1, 2, 3].map((n) => ({ x: 600 * n, z: 0, y: 0, heading: 0, body: NO_BODY }))
+      spawns: [0, 1, 2, 3].map((n) => ({
+        x: 600 * n,
+        z: 0,
+        y: 0,
+        heading: 0,
+        body: NO_BODY,
+        offField: waiting && n === 3 ? { arrives: 9 } : undefined
+      }))
     },
-    players
+    players,
+    scoreGame
   )
   const [ours, , ...theirs] = game.players.flatMap((player) => player.pigs)
   const heard: BattleEvent[] = []
@@ -244,7 +260,7 @@ const bench = (players: number, roll: () => number): Bench => {
     anim: { playOnce: () => undefined, replay: () => undefined },
     attack: { charging: () => false },
     scenery: { medalCommands: () => [], remaining: () => [] },
-    scoreboard: { killed: () => undefined, hurt: () => undefined }
+    scoreboard: { killed: () => undefined, hurt: () => undefined, score: (side: number) => scores[side] ?? 0 }
   } as unknown as BattleCore
   listen(core)
   return { core, heard, bus, ours, theirs }
@@ -392,4 +408,44 @@ test('an own pig counts as found only when its dying starts on dry ground', { ta
   expect(gibbed.core.state.tally.losses).toBe(1)
   expect(gibbed.core.state.passTally.found).toBe(0)
   expect(beginSarge(gibbed.core)).toBe(false)
+})
+
+test('in a death match the side ahead on score is praised, however its health stands', { tag: '@nodata' }, () => {
+  // exe: turns/win-or-lose.md — 0x4986E7, the score arm: our 4 against their 2
+  // is 1 (0x498779..0x498783) though our health is the less.
+  const ahead = bench(2, () => 0, { target: 5 }, [4, 2])
+  ahead.ours.health = 10
+  announceTurn(ahead.core)
+  expect(said(ahead.heard)).toEqual(['Speech/Sku1/Sarge/SGEN1501.wav'])
+  // …and behind on score the more health praises nothing.
+  const behind = bench(2, () => 0, { target: 5 }, [0, 2])
+  for (const pig of behind.theirs) pig.health = 10
+  announceTurn(behind.core)
+  expect(said(behind.heard)).toEqual([])
+})
+
+test('in a death match he speaks at a turn\'s end with no foe left on the map', { tag: '@nodata' }, () => {
+  // exe: 0x4984AA..0x4984B6 — `[game+0x33D]` set passes before the count of
+  // sides still on the map is asked.
+  const match = bench(2, () => 0.5, { target: 5 }, [4, 0])
+  for (const pig of match.theirs) pig.gone = true
+  match.core.state.tally.kills = 1
+  expect(beginSarge(match.core)).toBe(true)
+  // …the survival game says nothing then (0x4984B4..0x4984B6).
+  const survival = bench(2, () => 0.5)
+  for (const pig of survival.theirs) pig.gone = true
+  survival.core.state.tally.kills = 1
+  expect(beginSarge(survival.core)).toBe(false)
+})
+
+test('a pig waiting off the field adds nothing to its side\'s health', { tag: '@nodata' }, () => {
+  // exe: 0x4991BB..0x4991CE — 0x4991A0 sums `[pig+0x4C]` over the side's pigs
+  // not in state 1. Their c on 10 and d waiting on 100 against our 60: ahead.
+  const one = bench(2, () => 0, null, [], true)
+  one.ours.health = 30
+  one.core.game.players[0].pigs[1].health = 30
+  one.theirs[0].health = 10
+  one.theirs[1].health = 100
+  announceTurn(one.core)
+  expect(said(one.heard)).toEqual(['Speech/Sku1/Sarge/SGEN1501.wav'])
 })

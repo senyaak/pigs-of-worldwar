@@ -34,6 +34,7 @@ import type { MapObject } from '../formats/pog'
 import type { TerrainQuery } from './terrain'
 import type { BodyExtent } from './body'
 import type { SetUpSide } from './multiPlayerSetup'
+import type { ScoreGame } from './deathMatch'
 import type { VoiceRotations } from './voiceRotations'
 
 /**
@@ -385,7 +386,7 @@ export interface MusterParts {
  * for a skirmish — and picks the record each pig is built from
  * (lib/game/classRecords.ts).
  */
-export function musterGame(parts: MusterParts, players: number = PLAYERS): Game {
+export function musterGame(parts: MusterParts, players: number = PLAYERS, scoreGame: ScoreGame | null = null): Game {
   const { squads, map, ground, bodyOf } = parts
   return new Game({
     players: squads.map((squad) => ({
@@ -404,5 +405,5 @@ export function musterGame(parts: MusterParts, players: number = PLAYERS): Game 
       }))
     ),
     turnSeconds: turnSecondsFor(map)
-  }, players)
+  }, players, scoreGame)
 }

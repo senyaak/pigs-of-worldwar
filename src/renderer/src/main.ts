@@ -78,6 +78,7 @@ import {
 import { isTrainingGround } from '../../lib/game/tutorial'
 import { createBackLinks } from '../../lib/game/backLinks'
 import type { LevelPick } from '../../lib/game/levelSelect'
+import { scoreGameFor } from '../../lib/game/deathMatch'
 import {
   afterSkirmish,
   changeTeam,
@@ -1270,13 +1271,25 @@ function startSkirmish(skirmish: Skirmish): void {
   campaignBattle = false
   skirmishBattle = true
   lastSkirmish = skirmish
-  const { map, sides } = skirmish
+  const { map, sides, deathMatch } = skirmish
   // A seed of its own every opening, the markers' draw a stream off it: the
   // exe's `Map::Load` draws them anew each time it runs (0x4A63AF;
   // lib/game/multiPlayerFielding.ts).
   const roll = seeded(Math.floor(Math.random() * 2 ** 32))
   void battle
-    .open(map, true, sides.map((side) => side.nation), undefined, sides.length, roll, undefined, sides)
+    .open(
+      map,
+      true,
+      sides.map((side) => side.nation),
+      undefined,
+      sides.length,
+      roll,
+      undefined,
+      sides,
+      // MULTI-PLAYER SELECT LEVEL's DEATH MATCH is the score game, to the
+      // target of FIELD CONDITIONS' default row (lib/game/deathMatch.ts).
+      scoreGameFor(sides.length, deathMatch)
+    )
     .then((opened) => opened.ok && show('battle'))
 }
 

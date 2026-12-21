@@ -2,6 +2,7 @@
 // a turn, and the beat that remark holds before the handover
 // (lib/game/sergeant.ts).
 
+import { scoreWinOrLose } from '../deathMatch'
 import { isDead } from '../health'
 import { noPassTally } from '../sargeMultiplayer'
 import { SARGE_FLOOR, SARGE_WON, noTally, sargeAfterTurn, winOrLose } from '../sergeant'
@@ -16,16 +17,26 @@ import { nationAfterTurn } from './sargeMultiplayer'
 
 /**
  * The acting side's WIN OR LOSE value — its total health against every other
- * side's (lib/game/sergeant.ts, 0x498620). Both of the sergeant's moments
- * turn on it, and it is the ACTING side's in each: the exe takes
- * `[turn+0x4fc]`'s own total and compares that one to the rest.
+ * side's (lib/game/sergeant.ts, 0x498620), and in the score game its score
+ * first (lib/game/deathMatch.ts, `scoreWinOrLose`; `turns/win-or-lose.md`).
+ * Both of the sergeant's moments turn on it, and it is the ACTING side's in
+ * each: the exe takes `[turn+0x4fc]`'s own total and compares that one to the
+ * rest.
+ *
+ * A side's health is 0x4991A0's: the sum over its pigs not in state 1, so a
+ * pig waiting off the field — the computer's reinforcements, a death match's
+ * pig coming back — adds nothing (0x4991BB).
  */
 export const standing = (core: BattleCore): number => {
   const { game } = core
   const health = game.players.map((player) =>
-    player.pigs.reduce((sum, pig) => sum + Math.max(0, pig.health), 0)
+    player.pigs.filter((pig) => !game.waiting(pig)).reduce((sum, pig) => sum + Math.max(0, pig.health), 0)
   )
   const mine = game.players.indexOf(game.currentPlayer)
+  if (game.scoreGame !== null) {
+    const weights = health.map((one, side) => ({ score: core.scoreboard.score(side), health: one }))
+    return scoreWinOrLose(weights[mine], weights.filter((_, side) => side !== mine))
+  }
   return winOrLose(health[mine] ?? 0, health.filter((_, side) => side !== mine))
 }
 

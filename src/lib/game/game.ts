@@ -17,6 +17,7 @@ import { NO_FALLBACK, turnEnded } from './fallbackSpot'
 import type { Fallback } from './fallbackSpot'
 import type { DropLift } from './parachute'
 import type { OffField } from './spawns'
+import type { ScoreGame } from './deathMatch'
 import type { MapObject } from '../formats/pog'
 
 export interface PigSpawn {
@@ -352,9 +353,17 @@ export class Game {
    * built from (lib/game/classRecords.ts).
    */
   readonly playerCount: number
+  /**
+   * **THE SCORE GAME** — `[game+0x33D]` and its target `[game+0x33E]`, or null
+   * for the survival game every battle but a DEATH MATCH is
+   * (lib/game/deathMatch.ts, `scoreGameFor`). A pig that dies in it comes back
+   * (lib/game/respawn.ts), and it ends on the score.
+   */
+  readonly scoreGame: ScoreGame | null
 
-  constructor(config: GameConfig, players: number = ONE_PLAYER) {
+  constructor(config: GameConfig, players: number = ONE_PLAYER, scoreGame: ScoreGame | null = null) {
     this.playerCount = players
+    this.scoreGame = scoreGame
     // One is allowed: the training ground fields a single pig, and the turn
     // rotation over one player is simply that pig, turn after turn.
     if (config.players.length < 1) throw new Error('a game needs a player')
@@ -443,6 +452,28 @@ export class Game {
   /** Whether this pig is still off the field (`offField`). */
   waiting(pig: Pig): boolean {
     return this.offField.has(pig.id)
+  }
+
+  /**
+   * Whether a pig is passed over for a turn because it is off the field: one
+   * in state 1 is, outside the score game, by `Team::NextPig` (0x4993CB..
+   * 0x4993ED) and by `Pig::CanTakeTurn` (0x46A7CB..0x46A7DE). In the score game
+   * neither looks: a pig waiting to come back can be the turn's pig, and the
+   * walker lets it in at the top of that turn (`letIn`; `damage/respawn.md`
+   * § Back on the field).
+   */
+  sitsOut(pig: Pig): boolean {
+    return this.scoreGame === null && this.offField.has(pig.id)
+  }
+
+  /**
+   * Take a pig off the field until the next handover: the score game's
+   * respawn leaves it in state 1 (0x4676F7) with `[pig+0x3A2]` the handover
+   * count and one (0x467702), so the walker lets it in at the top of the next
+   * player's turn (`letIn`).
+   */
+  standBy(pig: Pig): void {
+    this.offField.set(pig.id, this.handoverCount + 1)
   }
 
   /** Every pig on the field — every pig but those still off it, side by side
@@ -591,13 +622,13 @@ export class Game {
   }
 
   /**
-   * Whether this pig can be handed a turn: standing, and ON THE FIELD.
-   * `Team::NextPig` 0x499370 and `FirstAlive` 0x4992D0 pass over state 1
-   * outside the score game (0x4993CB..0x4993ED; `army/final-army.md` § 5),
-   * which the remake does not have (lib/game/skipLadder.ts).
+   * Whether this pig can be handed a turn: standing, and not passed over off
+   * the field (`sitsOut`). `Team::NextPig` 0x499370 and `FirstAlive` 0x4992D0
+   * pass over state 1 outside the score game (0x4993CB..0x4993ED;
+   * `army/final-army.md` § 5).
    */
   private canAct(pig: Pig): boolean {
-    return !isDead(pig) && !this.offField.has(pig.id)
+    return !isDead(pig) && !this.sitsOut(pig)
   }
 
   /** Whether this side still has anyone standing ON THE FIELD. A side whose
@@ -641,7 +672,8 @@ export class Game {
    *
    * The DEAD are stepped over on both counts — a fallen pig is handed no turn,
    * and a side with none left is passed by rather than handed a turn it cannot
-   * take. A pig still off the field is passed over the same way (`canAct`), and
+   * take. A pig still off the field is passed over the same way outside the score
+   * game (`sitsOut`), and
    * so is a side with nobody else. Only the proving ground's dummies ever come
    * up again, and they are up before this is asked
    * (lib/game/provingDummies.ts); an off-field pig comes in after it, the

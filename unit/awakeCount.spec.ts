@@ -166,7 +166,9 @@ const world = (
         blast: () => {},
         handOut: () => {},
         leaveBoots: () => 0,
-        runScript: () => {}
+        runScript: () => {},
+        scoreGame: null,
+        respawn: () => {}
       },
       emit
     )
@@ -268,7 +270,7 @@ test('R1: a pig coming in under its canopy is on the list until it lands', { tag
   const { parts } = world(game, pigs)
   // exe: movement/flight-asleep.md, `Pig::StartParachuting` wakes it
   // (0x47179E); the arrival calls it (0x4678DD).
-  parts.dropIn.arrive(pigs[1])
+  parts.dropIn.arrive(pigs[1], 0)
   const falling = countWhile(parts, () => parts.dropIn.running(), () => parts.dropIn.update(FRAME_SECONDS, false))
   expect(falling.length).toBeGreaterThan(1)
   expect(falling.every((count) => count === 1)).toBe(true)
@@ -561,7 +563,7 @@ test('R1: bodies of every kind at once add up, one each', { tag: '@nodata' }, ()
   const { parts } = world(game, pigs, false, [hull], [piece(1, 'STW04PPP', 0, 4000, 60)])
   parts.woken.wake(1)
   parts.tumbles.fling(pigs[1], { vx: 0, vy: -fromExeSpeed(64), vz: 0 })
-  parts.dropIn.arrive(pigs[2])
+  parts.dropIn.arrive(pigs[2], 0)
   pigs[0].holding = SKILL.RIFLE
   parts.shots.fire(pigs[0], FLAT)
   pigs[0].holding = SKILL.GRENADE

@@ -22,6 +22,7 @@ import { SKILL } from '../src/lib/game/skills'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Charge } from '../src/lib/game/blast'
+import type { ScoreGame } from '../src/lib/game/deathMatch'
 import type { Anim } from '../src/lib/game/anim'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
@@ -86,8 +87,16 @@ interface Death {
   spilled: { skill: number | null; amount: number; x: number; z: number }[]
 }
 
-/** Kill `pig` on `query` and let its death play out to the end. */
-const die = (pig: Pig, scenery: Scenery, heard: BattleEvent[], query: TerrainQuery = terrain(() => 0)): Death => {
+/** Kill `pig` on `query` and let its death play out to the end; `scoreGame`
+ * makes it a death match's, and `order` hears its command and its comeback. */
+const die = (
+  pig: Pig,
+  scenery: Scenery,
+  heard: BattleEvent[],
+  query: TerrainQuery = terrain(() => 0),
+  scoreGame: ScoreGame | null = null,
+  order: string[] = []
+): Death => {
   const before = new Set(scenery.remaining().map((one) => one.id))
   const charges: Charge[] = []
   const corpses = createCorpses(
@@ -102,7 +111,9 @@ const die = (pig: Pig, scenery: Scenery, heard: BattleEvent[], query: TerrainQue
       blast: (_at, charge) => charges.push(charge),
       handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
       leaveBoots: () => scenery.claimId(),
-      runScript: () => {}
+      runScript: () => order.push('command'),
+      scoreGame,
+      respawn: () => order.push('respawn')
     },
     (event) => heard.push(event)
   )
@@ -141,6 +152,24 @@ test('Repro: a GRUNT that picked up two new skills and dies on land leaves two c
   // UNCHANGED: the boots and the land's own blast.
   expect(heard.find((one) => one.kind === 'remains')).toMatchObject({ boots: { x: 1000, z: -2000 }, death: DeathKind.Land })
   expect(death.charges).toEqual([DEATH_CHARGES[DeathKind.Land]])
+})
+
+test('R4: a land death in a death match spills its crates and leaves no boots, then the pig comes back', { tag: '@nodata' }, () => {
+  const heard: BattleEvent[] = []
+  const grunt = pigAt(1000, -2000, outfit(0))
+  const scenery = field(heard, () => grunt)
+  pickUp(grunt, scenery, SKILL.BAZOOKA, 2)
+  const order: string[] = []
+  const death = die(grunt, scenery, heard, terrain(() => 0), { target: 5 }, order)
+  // exe: damage/remains.md — the crates' loop runs first (0x46846B..
+  // 0x46851F), and only then does `[game+0x33D]` jump past the boots
+  // (0x468525..0x468533 → 0x468837).
+  expect(death.spilled).toEqual([{ skill: SKILL.BAZOOKA, amount: 2, x: 1000 + 0x84, z: -2000 }])
+  expect(heard.find((one) => one.kind === 'remains')).toMatchObject({ boots: null, death: DeathKind.Land })
+  expect(death.charges).toEqual([DEATH_CHARGES[DeathKind.Land]])
+  // exe: the shared tail runs the pig's command (0x468AE5) and then, in the
+  // score game, the respawn (0x468B0A..0x468B29).
+  expect(order).toEqual(['command', 'respawn'])
 })
 
 test('R1 a kit of 3 and 7 and a crate of 19 × 3: one crate at bearing 0, nothing of the kit', { tag: '@nodata' }, () => {

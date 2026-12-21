@@ -40,6 +40,9 @@ import { createWeaponDraw } from './weaponDraw'
 import { createCanopyBodies } from './canopyBodies'
 import type { CanopyWorld } from './canopyLanding'
 import { createDropIn } from './dropIn'
+import { SUDDEN_DEATH_OFF } from './deathMatch'
+import { createRespawns } from './respawn'
+import { respawnStores } from './respawnPoints'
 import type { DropIn } from './dropIn'
 import { createStrikes } from './strikes'
 import type { Strikes } from './strikes'
@@ -134,7 +137,7 @@ import { createBattle } from './battle'
 import type { Battle } from './battle'
 import { witsFor } from './wits'
 import { aimMapId } from './aimError'
-import { DEFAULT_SEED, seeded } from './random'
+import { DEFAULT_SEED, exeRand, seeded } from './random'
 import type { BrainPort } from './brainPort'
 import { SHIPPED_PATCHES } from './patches'
 import type { Patches } from './patches'
@@ -797,7 +800,11 @@ export function createEngine(parts: EngineParts): Engine {
         const record = game.recordOf(pig.id)
         if (record === null) return
         scenery.advance(record, fromY)
-      }
+      },
+      // …and in a death match it comes back (lib/game/respawn.ts). The
+      // respawn is built below, and nobody dies before the first step.
+      scoreGame: game.scoreGame,
+      respawn: (pig) => respawns.respawn(pig)
     },
     bus.emit
   )
@@ -815,6 +822,24 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the madness's timer (lib/game/madness.ts), which the canister's
    * cloud sets and its end releases. */
   const madness = createMadness(bus.emit)
+  /** **A DEATH MATCH'S PIGS COME BACK** (lib/game/respawn.ts) at their side's
+   * points, kept off the map's player markers as the map loads
+   * (lib/game/respawnPoints.ts). The picker's sweep meets the pigs on the
+   * field that are bodies: neither removed nor inside anything. The poison is
+   * built below, and asked only when a pig comes back. */
+  const respawns = createRespawns(
+    {
+      game,
+      anim,
+      query,
+      bodies: () => pigs().filter((pig) => !pig.gone && indoors.inside(pig) === null),
+      poison: { cure: (pig) => poison.cure(pig) },
+      freeze,
+      rand: exeRand(random),
+      suddenDeath: SUDDEN_DEATH_OFF
+    },
+    respawnStores(objects, game.playerCount)
+  )
   /** What a GUN does: the flight, the substepping and every verdict about what
    * was hit (lib/game/bullets.ts). */
   const shots = createBullets(
@@ -1333,6 +1358,7 @@ export function createEngine(parts: EngineParts): Engine {
     numbers,
     airDrops,
     dropIn,
+    respawns,
     drowning,
     walkHome,
     madness,
