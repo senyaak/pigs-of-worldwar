@@ -51,9 +51,11 @@ export function driftLob(shot: Lobbed, seconds: number): boolean {
 }
 
 /** A frame's end, before its contacts: a frame of plain gravity into the
- * velocity (0x410F12) and the spin drag (0x41483C..0x414883). */
+ * velocity (0x410F12) — none while its body has no gravity in its force list,
+ * as a landed ROLLER's has not (lib/game/rollerGravity.ts;
+ * `movement/physics.md`) — and the spin drag (0x41483C..0x414883). */
 export function endLobFrame(shot: Lobbed): void {
-  shot.vy += PLAIN_GRAVITY * FRAME_SECONDS
+  if (!shot.weightless) shot.vy += PLAIN_GRAVITY * FRAME_SECONDS
   shot.spin = dragSpin(shot.spin)
 }
 
