@@ -11,4 +11,4 @@ EJECT, what water does to one, and how one is broken. `lib/game/hullBody.ts`,
 - [vehicles/magazine-and-eject.md](vehicles/magazine-and-eject.md) — a tank's magazine (47 once and 48, or 48 and 49 once), the pig's own 57..59 after it, a carrier's EJECT puts its last passenger out
 - [vehicles/set-down-and-lean.md](vehicles/set-down-and-lean.md) — five probes set the hull down on the highest ground, it never falls; four probes lean it; the art drawn at the body, 96 over flat ground
 - [vehicles/water.md](vehicles/water.md) — a TANK or a CARRY on water loses a point a frame, the amphibious three are spared, the ground-contact gate
-- [vehicles/wreck.md](vehicles/wreck.md) — 150 points, what hurts a hull and what does not, the wreck's bang, its pigs put out and its blast
+- [vehicles/wreck.md](vehicles/wreck.md) — 150 points, what hurts a hull and what does not, the wreck's bang, its pigs put out, its blast and its one streamer

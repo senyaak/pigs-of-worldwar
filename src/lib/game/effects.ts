@@ -21,7 +21,7 @@ import { GAS_PUFFS, advanceGasPuffs, beginGasPuffs, gasPuffsSpent } from './gasP
 import type { GasPuffs } from './gasPuffs'
 import { MOTE_FLOOR, particleJitter } from './motes'
 import type { MoteKind } from './motes'
-import { STREAMERS_ID, advanceStreamer, streamerSpent } from './streamers'
+import { STREAMERS_ID, STREAMER_ID, advanceStreamer, streamerSpent } from './streamers'
 import type { Streamer } from './streamers'
 
 /**
@@ -711,6 +711,16 @@ export const AIRBURST_EFFECT: HitEffect = { ...MORTAR_EFFECT, id: 0x5a }
  * it (`effects/streamers.md`; the kind-2 arm, `damage/remains.md`, 0x4689DD).
  */
 export const STREAMERS_EFFECT: HitEffect = { id: STREAMERS_ID, kind: -1, rings: [] }
+
+/**
+ * …and ONE streamer on its own, id **0x02**: what a broken building's dead arm
+ * and a wrecked hull's arm each make right after their blast,
+ * `0x487AD0(xy, z, 2, 0x3E8, 1, 1, 2)` at 0x440039 and 0x49ACFD, the very call
+ * effect 0x03 makes each of its children with (0x488361). One child, no row of
+ * its own, nothing drawn but the child (`effects/streamers.md` § A broken
+ * building and a wrecked hull).
+ */
+export const STREAMER_EFFECT: HitEffect = { id: STREAMER_ID, kind: -1, rings: [] }
 
 /** How far round the burst fans its particles: the same 1638.4-per-turn unit
  * the ring is drawn in, stepped `0x648 / count` a particle (0x48cb0b). */

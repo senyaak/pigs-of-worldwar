@@ -221,6 +221,11 @@ export type BattleEvent =
    * 0x03, set off at the corpse right after its blast (0x4689DD,
    * lib/game/corpses.ts; the picture is lib/game/streamers.ts). */
   | { kind: 'streamersThrown'; at: Point }
+  /** …and a broken building or a wrecked hull threw ONE such streamer from its
+   * own position, effect 0x02 made right after its blast (0x440039, 0x49ACFD,
+   * `effects/streamers.md` § A broken building and a wrecked hull; lib/game/blast.ts,
+   * `goUp`). */
+  | { kind: 'streamerThrown'; at: Point }
   /** …and something burst with NO blast of its own and let its children go
    * here: 59's fire bomb, `E_1000P` at 100 and a pitch of 0x54 + (rand &
    * 0x20) with no effect (0x43425C..0x434270, lib/game/grenade.ts
