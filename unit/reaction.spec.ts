@@ -261,6 +261,19 @@ test('R1 the pass kills the pigs a blow brought to nothing, one at a time, in th
   expect(played().map((one) => one.pig)).toEqual([2])
 })
 
+test('the walk takes the dying and the hurt in one order: a hurt pig ahead of a corpse comes first', { tag: '@nodata' }, () => {
+  const badly = pigAt(1, 12)
+  const spent = pigAt(2, 0)
+  const { reaction } = field([badly, spent], () => false, [0])
+  for (const pig of [badly, spent]) reaction.hurt(pig.id)
+  // exe: turns/lost-turn-corpse.md, 0x49771A..0x497739 — one walk, stopping on
+  // the first pig either wounded under 0xA00 or dying: the hurt one ahead of
+  // the corpse is mode 16's (0x497868) before the corpse is mode 15's.
+  expect(reaction.settle()).toEqual({ pig: badly, dead: false })
+  expect(isDead(spent), 'the walk has not come to it').toBe(false)
+  expect(reaction.settle()).toEqual({ pig: spent, dead: true })
+})
+
 test('a dead pig does not brush itself off', { tag: '@nodata' }, () => {
   const dead = pigAt(1, 0)
   const { reaction, played, rolled } = field([dead], () => false)

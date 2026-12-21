@@ -101,9 +101,10 @@ export interface BattleState {
   /** …and MODE 3, a side missing its turn: the card is up and nothing plays
    * until the next side's handover (lib/game/battle/missedTurn.ts). */
   missed: MissedTurn | null
-  /** …and MODE 16 at the end of a turn: the camera on a pig the turn left
-   * under twenty points, until its watch is over and the pass looks for the
-   * next (lib/game/battle/hurtWatch.ts). */
+  /** …and MODES 15 AND 16 at the end of a turn: the camera on a pig the turn
+   * left dying, or under twenty points, until its watch is over — then mode
+   * 14's wait after a dying, the pass again after a hurt pig
+   * (lib/game/battle/hurtWatch.ts). */
   hurtWatch: HurtWatch | null
   /** …and MODE 5, PIG SELECTION, under the SELECT PIG option: set as the
    * turn's card goes up and standing once it is over, until the side's pig

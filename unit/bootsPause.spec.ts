@@ -9,8 +9,8 @@
 // the blast threw. The boots hold none of its tests: their update never runs,
 // their body is born asleep, and they are on no list the wait walks
 // (`damage/remains.md` § The boots' body). So the pass runs again — the next
-// hurt pig, the sergeant or the next turn — fifteen steps after the boots
-// appear, not a second and fifteen steps.
+// hurt pig, the sergeant or the next turn — fifteen steps after mode 15 has let
+// go, the boots already down, not a second and fifteen steps.
 
 import { test, expect } from '@playwright/test'
 
@@ -98,6 +98,9 @@ test('R1: the boots hold nothing: fifteen quiet steps after them, 0.6 s, and no 
   const remains = heard.find(({ event }) => event.kind === 'remains')
   expect(remains?.event).toMatchObject({ kind: 'remains', pig: able.id })
   expect((remains?.event as { boots: unknown }).boots, 'a land death leaves its boots').not.toBeNull()
+  // Mode 15 runs out its watch over the boots, then mode 14's wait stands
+  // (turns/aftermath.md § After a death, 0x4919B0; lib/game/battle/hurtWatch.ts).
+  stepUntil(engine, clock, () => engine.battle.view().walkAway !== null)
   // The corpse's blast is still on screen, and the remake's waits hold for
   // any effect still running (`settling`, lib/game/battle/waits.ts) — a hold
   // of the remake's own: no test of the exe's wait asks after an effect
@@ -106,7 +109,7 @@ test('R1: the boots hold nothing: fifteen quiet steps after them, 0.6 s, and no 
   // here so that what is left to hold the beat is the boots and nothing else.
   engine.effects.clear()
   expect(engine.tumbles.live(), 'the blast threw nobody').toBe(0)
-  // From the boots, the beat lets go and the pass runs on.
+  // From mode 14's start, the beat lets go and the pass runs on.
   const waited = stepUntil(engine, clock, () => engine.battle.view().walkAway === null)
   // exe: turns/aftermath.md § After a death — mode 14's 0x495340, a literal 15
   // (0x49539C) counted by 0x415420; nothing thrown, and the boots hold none of

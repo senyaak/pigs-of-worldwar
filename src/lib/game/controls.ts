@@ -134,10 +134,10 @@ export interface Situation {
    */
   missing: boolean
   /**
-   * The camera is on a pig the turn's end left badly hurt — the exe's mode 16
-   * (lib/game/hurtWatch.ts). Nothing drives anything, and any key past half
-   * the watch ends it; the press is not read again, there being no turn
-   * behind it.
+   * The camera is on a pig the turn's end left dying or badly hurt — the exe's
+   * mode 15 or 16 (lib/game/hurtWatch.ts). Nothing drives anything, and any
+   * key past half the watch ends it; the press is not read again, there being
+   * no turn behind it.
    */
   watching: boolean
   /** The beat at the top of a turn — "START OF TURN, press any key". */

@@ -87,8 +87,9 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // …and a side MISSING its turn, whose card is not GET READY: the game's
     // own beat is set by the handover all the same, and no turn starts.
     missing: state.missed !== null,
-    // …and the camera on a pig the turn's end left badly hurt, mode 16, whose
-    // arm takes any key past half its watch (lib/game/hurtWatch.ts).
+    // …and the camera on a pig the turn's end left dying or badly hurt, mode
+    // 15 or 16, whose arm takes any key past half its watch
+    // (lib/game/hurtWatch.ts).
     watching: state.hurtWatch !== null,
     starting: game.starting && state.missed === null,
     // …and PIG SELECTION after it, under the SELECT PIG option

@@ -50,10 +50,14 @@ const OPEN_WATER = 0x24
 
 /** Every clip 69 keyframes, the drowning's own length (exe:
  * damage/dying-body.md, clip 74), one a frame. */
-const CLIPS = Array.from({ length: 128 }, () => ({ frameCount: 69, rotations: new Float32Array(69 * 15 * 3) }))
+const DROWNING_KEYFRAMES = 69
+
+/** Every clip `length` keyframes long. */
+const clipsOf = (length: number) =>
+  Array.from({ length: 128 }, () => ({ frameCount: length, rotations: new Float32Array(length * 15 * 3) }))
 
 /** Two pigs a side, the turn's card cut, the first of ours to play. */
-const field = (wet = false, pigClass = 0): Field => {
+const field = (wet = false, pigClass = 0, keyframes = DROWNING_KEYFRAMES): Field => {
   const spot = (x: number, z: number) => ({ x, z, body: NO_BODY, pigClass, record: pigClass })
   const game = new Game({
     players: [
@@ -84,7 +88,7 @@ const field = (wet = false, pigClass = 0): Field => {
       )
     : terrain(flat)
   const engine = createEngine({
-    world: { game, blocks, terrainArt: [], objects: [], clips: CLIPS, skeleton: [], map: 'SPEC', parachutes: false },
+    world: { game, blocks, terrainArt: [], objects: [], clips: clipsOf(keyframes), skeleton: [], map: 'SPEC', parachutes: false },
     bus,
     onChanged: () => {},
     query
@@ -248,6 +252,76 @@ test('#849 a pig left badly hurt is the camera’s, alive', { tag: '@nodata' }, 
     return on.game.currentPig !== able
   })
   expect(on.engine.snapshot().visited).toBeNull()
+})
+
+/** The shortest death clips, 70 and 73, and the longest, 61 and 69, in
+ * keyframes (exe: damage/dying-camera.md, `Chars/mcap.mad` entries 57..73). */
+const SHORTEST_DEATH = 36
+const LONGEST_DEATH = 101
+
+/**
+ * The turn runs out on CHARLIE at nothing; steps on through the pass that
+ * kills it, then until mode 14's wait stands (the battle's `walkAway` again),
+ * calling `key` on each step after the kill. The steps from the kill, and from
+ * the body's going, to that wait.
+ */
+const toWait = (on: Field, key: (since: number) => boolean = () => false): { fromKill: number; fromGone: number } => {
+  const [charlie] = on.theirs
+  blow(on, charlie, 0)
+  outOfTime(on.game)
+  until(on, 'the death', () => on.when('killed', charlie) !== null)
+  const killed = on.when('killed', charlie)
+  if (killed === null) throw new Error('no death was announced')
+  until(on, 'mode 14', () => {
+    const view = on.engine.battle.view()
+    if (view.walkAway !== null) return true
+    // exe: 0x4977FC — mode 15 watches the pig the pass marked.
+    expect(view.hurtWatch, 'mode 15 on the dying pig').toBe(charlie.id)
+    if (key(on.steps() - killed)) on.engine.battle.cutHurtWatch()
+    return false
+  })
+  const gone = on.when('remains', charlie)
+  if (gone === null) throw new Error('mode 14 before the body went')
+  return { fromKill: on.steps() - killed, fromGone: on.steps() - gone }
+}
+
+test('R1 a pig dying faster than the watch is watched for 2.98 s with no key', { tag: '@nodata' }, () => {
+  const { fromKill, fromGone } = toWait(field(false, 0, SHORTEST_DEATH))
+  // exe: 0x491974, `[game+0x4A4]` 298 hundredths (turns/notes.md) — the watch
+  // runs out on the 75th step of 40 ms, the body long gone by then.
+  expect(fromGone, 'the body went well before').toBeGreaterThan(frames(30))
+  expect(fromKill).toBeGreaterThanOrEqual(frames(75) - 1)
+  expect(fromKill).toBeLessThanOrEqual(frames(75) + 1)
+})
+
+test('R1 a pig dying slower than the watch is watched until it is gone', { tag: '@nodata' }, () => {
+  const { fromKill, fromGone } = toWait(field(false, 0, LONGEST_DEATH))
+  // exe: 0x49198A..0x4919B0 — past the watch, mode 14 on the step the pig is
+  // in state 8, which the dispatcher writes as its clip ends (0x468232).
+  expect(fromKill).toBeGreaterThan(frames(75))
+  expect(fromGone).toBeLessThanOrEqual(1)
+})
+
+test('R1 a key past 1.49 s ends the watch, and none before it does', { tag: '@nodata' }, () => {
+  const early = toWait(field(false, 0, SHORTEST_DEATH), (since) => since < frames(35))
+  // exe: 0x49195E — no key is read up to half of 298 hundredths.
+  expect(early.fromKill, 'keys in the first 1.4 s').toBeGreaterThanOrEqual(frames(75) - 1)
+  const late = toWait(field(false, 0, SHORTEST_DEATH), (since) => since >= frames(45))
+  // exe: 0x491966..0x491972 — past the half any key ends it, the body being
+  // gone (0x49198A).
+  expect(late.fromKill, 'keys from 1.8 s').toBeGreaterThanOrEqual(frames(45))
+  expect(late.fromKill, 'keys from 1.8 s').toBeLessThanOrEqual(frames(45) + 2)
+})
+
+test('R3 after the watch, mode 14 waits for the quiet and the pass goes on', { tag: '@nodata' }, () => {
+  const on = field(false, 0, SHORTEST_DEATH)
+  const [able] = on.ours
+  toWait(on)
+  const start = on.steps()
+  // exe: 0x4919B0, 0x495340 — fifteen quiet frames (0x49539C) and the pass
+  // 0x497760 (0x4953E6), which finds nobody: the next turn (0x4978B1).
+  until(on, 'the next turn', () => on.game.currentPig !== able)
+  expect(on.steps() - start).toBeGreaterThanOrEqual(frames(15))
 })
 
 test('R1 the battle is decided only once its last pig has died in the pass', { tag: '@nodata' }, () => {

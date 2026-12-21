@@ -41,14 +41,21 @@ interface DeathDebug {
   wound(pig: number, points: number): void
   hurryTurn(seconds: number): void
   remains(): number
+  hurtWatch(): number | null
+  walkAway(): { swimming: number } | null
 }
-/** One picture after the cut: where the camera stands from the body. */
+/** One picture after the cut: where the camera stands from the body, and which
+ * of the turn's end's modes stands. */
 interface Picture {
   ms: number
   view: string
   out: number
   up: number
   boots: number
+  /** Mode 15's pig, or null. */
+  watch: number | null
+  /** Mode 14's wait stands. */
+  waiting: boolean
 }
 interface DeathWindow {
   pow: { debug: DeathDebug }
@@ -146,7 +153,15 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
           const view = debug.view()
           const ms = performance.now() - started
           if ((view !== 'cut' && view !== 'backOff') || ms > 30_000) return resolve(pictures)
-          pictures.push({ ms, view, out: Math.hypot(eye.x - x, eye.z - z), up: eye.y, boots: debug.remains() })
+          pictures.push({
+            ms,
+            view,
+            out: Math.hypot(eye.x - x, eye.z - z),
+            up: eye.y,
+            boots: debug.remains(),
+            watch: debug.hurtWatch(),
+            waiting: debug.walkAway() !== null
+          })
           requestAnimationFrame(look)
         }
         look()
@@ -190,6 +205,21 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
   const left = pictures[pictures.length - 1]
   expect(left.boots, 'the camera stays on the boots').toBe(1)
   expect(left.out - last.out, 'still backing off from them').toBeGreaterThan(150)
+  // exe: turns/mode-machine.md § Modes 15 and 16 — mode 15 watches the pig from
+  // the pass (0x4977FC), with no key for the whole 298 hundredths (0x491974,
+  // `[game+0x4A4]`) and until it is gone (0x49198A..0x4919B0); only then mode
+  // 14's wait (0x4919B0, 0x495340).
+  const watched = pictures.filter((one) => one.watch !== null)
+  expect(watched.length, 'mode 15 from the cut').toBeGreaterThan(0)
+  for (const one of watched) expect(one.watch, 'on the dying pig').toBe(victim.id)
+  const watchEnd = watched[watched.length - 1]
+  expect(watchEnd.ms, 'ms of mode 15, no key pressed').toBeGreaterThan(2900)
+  const waits = pictures.filter((one) => one.waiting)
+  expect(waits.length, 'mode 14 after it').toBeGreaterThan(0)
+  for (const one of waits) {
+    expect(one.ms, 'mode 14 after mode 15').toBeGreaterThan(watchEnd.ms)
+    expect(one.boots, 'mode 14 with the body gone').toBe(1)
+  }
   await expect
     .poll(async () => (await seen(page, victim)).acting, { timeout: 15_000, message: 'the next turn' })
     .not.toBe(victim.acting)
