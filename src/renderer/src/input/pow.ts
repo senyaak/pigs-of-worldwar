@@ -706,6 +706,8 @@ declare global {
         /** The model the grunt was last drawn in (lib/game/detailLevel.ts). */
         model(): string | null
         paint(skin: number, draw: CrossingDraw, pig: boolean): Promise<void>
+        /** One frame of the dim (0x4820E0), 1..20, over a white screen. */
+        paintDim(frame: number): void
         close(): void
       }
       /** THE DEBRIEF of a mission at `position`, put up directly — WON with

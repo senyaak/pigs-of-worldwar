@@ -75,6 +75,9 @@ export interface LoadingPig {
    * spec to read the canvas between the two, on a 640×480 screen, in the
    * plain pose a new object reaches on its fifth draw. */
   paint(skin: number, draw: CrossingDraw, pig: boolean): Promise<void>
+  /** One frame of the dim (1..20) laid at once over a white 640×480 copy, for
+   * a spec to read the canvas. */
+  paintDim(frame: number): void
 }
 
 /** `detail` is the distances its model is picked by as it crosses: High's until
@@ -157,6 +160,14 @@ export function initLoadingPig(detail: DetailInForce): LoadingPig {
     }
   }
 
+  /** One frame of the dim (0x4820E0): the copy, and over it a black
+   * rectangle the whole screen at the frame's alpha (0x482126..0x48217A). */
+  const layDim = (context: CanvasRenderingContext2D, under: CanvasImageSource, frame: number): void => {
+    context.drawImage(under, 0, 0, canvas.width, canvas.height)
+    context.fillStyle = `rgba(0, 0, 0, ${dimAlpha(frame) / BLACK})`
+    context.fillRect(0, 0, canvas.width, canvas.height)
+  }
+
   /** A copy of the canvas as it stands. */
   const snapshot = (): HTMLCanvasElement => {
     const copy = document.createElement('canvas')
@@ -185,14 +196,12 @@ export function initLoadingPig(detail: DetailInForce): LoadingPig {
 
       let copy = request.copy
       if (request.dim) {
-        // 0x4820E0: twenty frames, each a black rectangle over the copy at
-        // 4, 8 … 80 — and the zero branch then copies the screen as it
-        // stands, which is the last of them.
+        // 0x4820E0: twenty frames, one a display refresh as the flip holds
+        // them — and the zero branch then copies the screen as it stands,
+        // which is the last of them.
         for (let frame = 1; frame <= DIM_FRAMES; frame++) {
           await nextFrame()
-          context.drawImage(request.copy, 0, 0)
-          context.fillStyle = `rgba(0, 0, 0, ${dimAlpha(frame) / BLACK})`
-          context.fillRect(0, 0, canvas.width, canvas.height)
+          layDim(context, request.copy, frame)
         }
         copy = snapshot()
       }
@@ -247,6 +256,20 @@ export function initLoadingPig(detail: DetailInForce): LoadingPig {
       // is the plain pose (overlayObject.ts).
       object = newOverlayObject()
       for (let draws = 0; draws <= EASE_DRAWS; draws++) lay(context, draw, black, withPig ? pig : null)
+    },
+    paintDim(frame) {
+      canvas.width = SCREEN.width
+      canvas.height = SCREEN.height
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('no 2D context on the load screen')
+      const white = document.createElement('canvas')
+      white.width = canvas.width
+      white.height = canvas.height
+      const whiteContext = white.getContext('2d')
+      if (!whiteContext) throw new Error('no 2D context for the dim\'s copy')
+      whiteContext.fillStyle = '#fff'
+      whiteContext.fillRect(0, 0, white.width, white.height)
+      layDim(context, white, frame)
     }
   }
 }

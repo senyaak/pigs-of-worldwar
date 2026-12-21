@@ -345,6 +345,16 @@ What the prices above make of a computer pig's turn in a building
   on 20 of the 61 maps, and on any map while a mine lies on that tile, those
   lobs and MADNESS are worth more wherever the target stands. `centre` in
   `lib/game/ai.ts`, worked out in `lib/game/battle/machineFacts.ts`.
+- `[exe]` **16 GUIDED MISSILE is priced as a straight gun**: it is not in the
+  lobbed set, so the straight piece runs for it, and it takes the close-up
+  terms of 6..18: its row's 9600 over 4 is 2400, +5000 within 1536 and +1000
+  within 4096 (0x4428E4..0x44292C, 0x442CA9..0x442D06). Within 1536 that is
+  above every other gun a pig can carry (11 SNIPER RIFLE 1280 + 6000, 8 RIFLE
+  BURST 480 + 7000, the most of the rest), so a computer pig that holds one
+  takes it first against an enemy that near (`ai/guided-missile-aim.md` § Who
+  hands 16 a shot). What it does with it is
+  [computer-aim.md](computer-aim.md) § The fire; `unit/computerGuided.spec.ts`
+  (#684).
 - `[exe]` On ESTU the GRUNT 3642 from its target prices the RIFLE at 1640
   and the GRENADE at 960, and takes the rifle; the two farther off lob
   (`ai/scorer-shot.py`). On BOOM, two players, 21 HIGH EXPLOSIVE at a GRUNT
