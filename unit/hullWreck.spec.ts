@@ -32,7 +32,11 @@ import { mountCentre } from '../src/lib/game/mountCentre'
 import { ObstacleField, boxOf } from '../src/lib/game/obstacles'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { seeded } from '../src/lib/game/random'
-import { createWrecks } from '../src/lib/game/wreck'
+import type { Random } from '../src/lib/game/random'
+import { createEffectField } from '../src/lib/game/effectField'
+import { STREAMER_TRAIL } from '../src/lib/game/streamers'
+import { fromExeY } from '../src/lib/game/terrain'
+import { createWrecks, setOutSpot } from '../src/lib/game/wreck'
 import type { MapObject } from '../src/lib/formats/pog'
 import { terrain } from './fixture'
 
@@ -135,7 +139,7 @@ test('the blast a ground hull goes up in', { tag: '@nodata' }, () => {
 })
 
 /** Two pigs and one hull at (3000, z 0): `inside` sits in it, `outside` far off. */
-const field = (name: string, field12 = 255) => {
+const field = (name: string, field12 = 255, random: Random = seeded(7)) => {
   const events: BattleEvent[] = []
   const emit = (event: BattleEvent): void => void events.push(event)
   const game = new Game({
@@ -165,7 +169,7 @@ const field = (name: string, field12 = 255) => {
     buildings: createWrecks({
       objects,
       pigs,
-      random: seeded(7),
+      random,
       inside: (pig) => indoors.inside(pig) !== null,
       mounts: () => indoors.all(),
       evict: (id) => indoors.remove(id),
@@ -259,6 +263,56 @@ test('at its last point it goes on its next update: its pigs out, then forty poi
   const done = events.length
   wreckHulls(world, (event) => events.push(event))
   expect(events.length).toBe(done)
+})
+
+test('#799 R2: a wrecked hull throws the same one grey streamer with its blast, its three draws next', { tag: '@nodata' }, () => {
+  // One stream for the put-out and the effects, as the battle has one, and every
+  // value it gave kept in order.
+  const stream = seeded(7)
+  const drawn: number[] = []
+  const random: Random = () => {
+    const value = stream()
+    drawn.push(value)
+    return value
+  }
+  // GENMUD's AM_TANK: 25 points, so one grenade at the core wrecks it.
+  const { world, events, inside, centre } = field('AM_TANK', 25, random)
+  burst(centre, GRENADE, world, (event) => events.push(event))
+  const effects = createEffectField(random)
+  let first = -1
+  const from = events.length
+  wreckHulls(world, (event) => {
+    events.push(event)
+    if (event.kind !== 'streamerThrown') return
+    first = drawn.length
+    effects.streamer(event.at)
+  })
+  const after = events.slice(from)
+  // exe: objects/vehicle-wreck.md § The wreck — the bang (0x49AC56), the blast
+  // (0x49ACC3) and then at 0x49ACFD the same call as a building's, effect 2, at the
+  // hull's own position.
+  expect(after.slice(0, 3).map((one) => one.kind)).toEqual(['wrecked', 'blasted', 'streamerThrown'])
+  expect(after[2]).toEqual({ kind: 'streamerThrown', at: centre })
+  expect(after.filter((one) => one.kind === 'streamerThrown')).toHaveLength(1)
+  // exe: effects/streamers.md § A broken building and a wrecked hull — ONE child.
+  const thrown = effects.all().filter((one) => one.streamers.length > 0)
+  expect(thrown).toHaveLength(1)
+  expect(thrown[0].streamers).toHaveLength(1)
+  const [one] = thrown[0].streamers
+  expect(one.at).toEqual(centre)
+  // exe: 0x48830F — the trail in the 0x4210 grey.
+  expect(one.trail).toBe(STREAMER_TRAIL)
+  // exe: 0x4882C1, 0x4882D6, 0x4882EC — dx, up, dz, the three draws after the blast's.
+  expect(first).toBeGreaterThanOrEqual(0)
+  expect(one.lead.dx).toBe(Math.floor(drawn[first] * 0x320) - 0x190)
+  expect(one.lead.dy).toBe(-fromExeY(Math.floor(drawn[first + 1] * 0xc8) + 0xc8))
+  expect(one.lead.dz).toBe(Math.floor(drawn[first + 2] * 0x320) - 0x190)
+  // exe: the finish 0x49A190 runs after the update that made it, so the driver is
+  // put out (0x46A5B0) on the three draws AFTER the streamer's.
+  let next = first + 3
+  const out = setOutSpot(centre, () => drawn[next++])
+  expect(inside.position.x).toBeCloseTo(out.x, 6)
+  expect(inside.position.z).toBeCloseTo(out.z, 6)
 })
 
 test('a round stopped in a hull takes its row whole off it, with its number and no clang', { tag: '@nodata' }, () => {
