@@ -313,6 +313,9 @@ export const animalSeedFor = (seed?: number): number => (seed ?? DEFAULT_SEED) ^
  * battle's alone. Arbitrary and fixed. */
 const LEAVE_SEED_SALT = 0x4c_45_46_54
 
+/** The departed side's line's seed, under the patch, for a battle with this one. */
+export const leaveSeedFor = (seed?: number): number => (seed ?? DEFAULT_SEED) ^ LEAVE_SEED_SALT
+
 /**
  * The most steps one call will run.
  *
@@ -1467,7 +1470,7 @@ export function createEngine(parts: EngineParts): Engine {
     onChanged,
     bus,
     random,
-    leaveLines: seeded((parts.seed ?? DEFAULT_SEED) ^ LEAVE_SEED_SALT),
+    leaveLines: seeded(leaveSeedFor(parts.seed)),
     network: parts.network ?? ONE_MACHINE,
     idleCold: idleColdFor(world.map),
     afflicted,
