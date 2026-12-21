@@ -135,9 +135,10 @@ object is finished.
 - **The tally is the pig's own**, `Pig.medals`, the exe's word at
   `[pig+0x1DE]`: nought when the pig steps in (0x466BE5), one up for every
   PROPOINT it walks into, placed or made (`Pig::GiveSkill`'s kind 3,
-  0x4659D2). `[exe]` The remake records a made medal against the record whose
-  command made it, so a replay knows it as it knows a placed one
-  (`promotionPoint`, `lib/game/events.ts`): the replay is the remake's own.
+  0x4659D2). `[exe]` The remake names a made medal by the record whose
+  command made it, as it names a placed one (`promotionPoint`,
+  `lib/game/events.ts`), and the award counts them by those names
+  (`Medals.specials`, `lib/game/save.ts`).
 
 - **The tally reaches the debrief.** The battle writes every pig's tally into
   its roster slot (`+0x22`, 0x497A0B), and the debrief adds the five slots as
@@ -220,11 +221,10 @@ object is finished.
   until that crate lands or is touched, so today it is over at once.
 
 - `[gap]` **A medal taken back does not reach the debrief yet.** The remake
-  pays the SPECIAL BONUS off its own per-position record, which names each
-  medal by the record it was taken from so a replay can fetch a missing one
-  (`lib/game/save.ts`, `Medals.specials`); a medal taken back has no record to
-  name, and how it sits in that record is the remake's own question, since the
-  exe has no replay. Until then the take-back moves the pig's tally and the
+  pays the SPECIAL BONUS off the PROPOINTs picked up, each named by the map
+  record it was taken from (`lib/game/save.ts`, `Medals.specials`), where the
+  exe adds the five pigs' signed tallies (0x48488B); a medal taken back has no
+  record to name. Until then the take-back moves the pig's tally and the
   sergeant speaks, and the award is as if it had not happened. BAY's roof is
   the one shipped record that takes a medal back: with it blown up by the
   player's pig the exe's sum is nought, and the remake still pays the free

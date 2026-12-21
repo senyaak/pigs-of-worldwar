@@ -72,8 +72,8 @@ export const isMardyPigs = (team: SaveGame['name'], mardy: SaveGame['name']): bo
  * The squad's eight are rolled over the identities the old team's slots held
  * (lib/game/lardRoll.ts, `rollLardOver`), then the enemies, the routine's own
  * order (0x4826BD, 0x4826F6). What the remake keeps beside the exe's record —
- * the training ground's flag, the medals and squads of finished missions — is
- * the old team's and goes with it, as on any new team (`newGame`).
+ * the training ground's flag — is the old team's and goes with it, as on any
+ * new team (`newGame`).
  */
 export function mardyCampaign(save: SaveGame, words: LardWords, random: Random, now: SaveGame['savedAt']): SaveGame {
   if (!isMardyPigs(save.name, words.mardy) || save.nation === LARD) return save

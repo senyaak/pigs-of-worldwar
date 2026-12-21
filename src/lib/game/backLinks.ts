@@ -19,8 +19,7 @@
 //   opens the front end on them — ask ARE YOU SURE YOU WANT TO QUIT?, record 0
 //   (0x42DB6D..0x42DB80). Any other record without a link stays.
 
-/** The front end's records, by the view that shows each. MISSION SELECT is the
- * remake's own and has no record. */
+/** The front end's records, by the view that shows each. */
 export type FrontendRecord =
   | 'surequit'
   | 'menu'
@@ -40,7 +39,6 @@ export type FrontendRecord =
   | 'quitapp'
   | 'cheat'
   | 'credits'
-  | 'missions'
 
 export interface BackLinks {
   /** A navigation: `to` opened over `from`, or with no record behind it. */

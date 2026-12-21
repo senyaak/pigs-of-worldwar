@@ -13,9 +13,9 @@ Section 0A of the old work list is closed and its record is
 - **The wound, read and not built**: the exertion counter's clip event 22
   on the clips past 19 and 7 (#773), the distance-driven animation cursor. The flat 25 fps
   stays `[play]`.
-- **MISSION SELECT and the coin show**: the coin's `vp` art over the exe's
-  `promopnt` ([#796](https://github.com/senyaak/pigs-of-worldwar/issues/796))
-  and the second plate's y are `[CHECK — remake]`.
+- **The coin show**: the coin's `vp` art over the exe's `promopnt`
+  ([#796](https://github.com/senyaak/pigs-of-worldwar/issues/796)) is
+  `[CHECK — remake]`.
 - **Watch in the next session**: the `[lob] doused` line, the `[turn]`
   handover lines, the two-second collapse flush, whether the press lands on
   the plan, and GINGER's opening leg going straight. A corner chain still emits
