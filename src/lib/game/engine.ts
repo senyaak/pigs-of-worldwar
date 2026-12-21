@@ -44,6 +44,7 @@ import { createDropIn } from './dropIn'
 import { SUDDEN_DEATH_OFF } from './deathMatch'
 import { createRespawns } from './respawn'
 import { respawnStores } from './respawnPoints'
+import { queueStrip } from './strengthStrip'
 import type { DropIn } from './dropIn'
 import { createStrikes } from './strikes'
 import type { Strikes } from './strikes'
@@ -853,7 +854,8 @@ export function createEngine(parts: EngineParts): Engine {
       poison: { cure: (pig) => poison.cure(pig) },
       freeze,
       rand: exeRand(random),
-      suddenDeath: SUDDEN_DEATH_OFF
+      suddenDeath: SUDDEN_DEATH_OFF,
+      strip: () => queueStrip(training, bus.emit)
     },
     respawnStores(objects, game.playerCount)
   )

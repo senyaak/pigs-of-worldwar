@@ -19,6 +19,7 @@ import { pickupCap } from '../skipLadder'
 import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
 import { letIn } from './arrival'
+import { handoverCounted, nextTurnBegins, roundStrip } from './roundStrip'
 import type { BattleCore } from './core'
 import { answerContact, anyoneAloft, flyOn } from './flight'
 import { watchable } from './ending'
@@ -108,6 +109,8 @@ export const announceTurn = (core: BattleCore): void => {
  */
 export const handOver = (core: BattleCore): void => {
   const { game, indoors, hides, poison, freeze, emit, state } = core
+  // The bar is cut first of all (lib/game/battle/roundStrip.ts).
+  nextTurnBegins(core)
   // Side 0 is OURS — the campaign's own, which `spawnTeams` orders first off
   // the map's player bit — and the verdict tells it apart from the rest the
   // way the exe's two counters do (lib/game/endOfGame.ts).
@@ -160,6 +163,7 @@ export const handOver = (core: BattleCore): void => {
   // 0x48F73C; scanner/visibility.md; lib/game/mines.ts, `restoreAll`).
   core.mines.restoreAll()
   game.endTurn()
+  handoverCounted(core)
   focus(core, game.currentPig)
   // On the proving ground a crate taken last turn stands in its place again,
   // whoever's turn this is, ahead of the card (lib/game/scenery.ts).
@@ -210,10 +214,12 @@ export const handOver = (core: BattleCore): void => {
   // game is over before that everywhere but on the training ground, which
   // carries on while a dummy stands: its one pig crushed is handed no turn.
   if (lost) {
+    roundStrip(core)
     enterMissedTurn(core)
     return
   }
   if (missing) {
+    roundStrip(core)
     // **A PIG THE PASS KILLED SHOWS NO CARD**: mode 3 was written before the
     // pass (0x48F916), and the death's `Game::EndTurn` (0x467D4F) writes mode
     // 13 over it (0x4944DA). The turn ends like any other, and no turn starts,
@@ -229,7 +235,9 @@ export const handOver = (core: BattleCore): void => {
   // **THE OFF-FIELD PIGS COME IN** — after the ladder, in the same 0x496E00
   // (the ladder 0x496EB7..0x4972F9, the walker from 0x4973A2). While any is
   // coming down the card waits for it (`arrivalBeat`).
-  if (letIn(core)) return
+  const arriving = letIn(core)
+  roundStrip(core)
+  if (arriving) return
   announceTurn(core)
 }
 

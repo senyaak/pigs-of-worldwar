@@ -335,6 +335,20 @@ export type BattleEvent =
    * 0x4911E0).
    */
   | { kind: 'turnMissed'; pig: PigId; player: number }
+  /**
+   * `Game::NextTurn` has begun: the battle clock is zeroed (0x48F4E5) and the
+   * briefing bar keeps only the message it is showing and sends it up, every
+   * message waiting behind it dropped (0x45F840 at 0x48F4F7;
+   * `turns/strength-strip.md`, ui/briefingBar.ts).
+   */
+  | { kind: 'nextTurn' }
+  /**
+   * The bar's STRENGTH STRIP is queued (0x45EC50): at a round's first turn
+   * (0x497324) and, in a death match, at every pig the respawn brings back
+   * (0x467803). Never on the training ground (0x45EC50..0x45EC6B)
+   * (lib/game/strengthStrip.ts, ui/briefingBar/strip.ts).
+   */
+  | { kind: 'strengthStrip' }
   /** A POCKET was PICKED: the whole slot crossed, the victim none the wiser
    * — no reaction is the exe's own shape (lib/game/pickpocket.ts). The
    * thief's laugh hangs here (P_LAUGH1-3 at 60, the arm's own roll). */
