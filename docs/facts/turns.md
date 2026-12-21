@@ -23,7 +23,12 @@
   DOWN and ANGLE UP step the cursor back and on over the side's standing pigs
   (0x492660, `Team::PrevPig` 0x499300, `Team::NextPig` 0x499370); a walk key
   held, the stick past 64, or a fresh FIRE takes the cursor's pig
-  (0x492741..0x49276E); AIM held is the camera's alone (0x492684). Left
+  (0x492741..0x49276E); AIM held is the camera's alone (0x492684). The pad
+  is read once a frame, so every press moves the cursor or takes the pig
+  once; the remake's input passes come once a drawn frame, more often than
+  its steps, so the fresh bits of passes no step has read are kept together
+  until one does (`offerSelection`, as FIRE's press in `lib/game/attack.ts`;
+  spec `unit/selectPigTurn.spec.ts`). Left
   alone, the pig is taken once the turn has run past 998 hundredths
   (0x4913F3), since the turn clock runs in mode 5; a cursor on a pig that
   cannot act moves on every two seconds (0x49145B). The pick moves off a pig

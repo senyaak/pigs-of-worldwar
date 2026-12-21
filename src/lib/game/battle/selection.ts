@@ -61,10 +61,31 @@ export const openSelection = (core: BattleCore): void => {
   core.state.selection = freshSelection()
 }
 
-/** The side's input this pass, for the mode's next step (0x491497 → 0x492660). */
+/**
+ * The side's input this pass, for the mode's next step (0x491497 → 0x492660).
+ *
+ * **A press stands until a step reads it.** The exe reads the pad once a
+ * frame, so a key down that frame and not the last always reaches mode 5
+ * (0x49268D..0x49269B, 0x4926D5..0x4926EA, 0x49275E..0x49276E). The input
+ * here comes once a DRAWN frame, more often than the steps — about 140 a
+ * second against 60, measured in the running build, where half the presses
+ * held 150 ms moved nothing (senyaak/pigs-of-worldwar#1392) — so the fresh
+ * bits of passes no step has read yet are kept together, as FIRE's press is
+ * (lib/game/attack.ts, `button`); what is held is this pass's.
+ */
 export const offerSelection = (core: BattleCore, input: SelectionInput): void => {
   const { selection } = core.state
-  if (selection !== null) selection.input = input
+  if (selection === null) return
+  const unread = selection.input
+  selection.input =
+    unread === null
+      ? input
+      : {
+          ...input,
+          before: input.before || unread.before,
+          after: input.after || unread.after,
+          fire: input.fire || unread.fire
+        }
 }
 
 /** Whether PIG SELECTION stands: set, and the card it follows is over. */

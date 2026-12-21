@@ -157,6 +157,32 @@ test('R1: ANGLE UP and ANGLE DOWN move the cursor over the living, and FIRE take
   expect(picked(one)).toMatchObject([{ kind: 'pigPicked', pig: one.game.currentPig.id, player: 0, computer: false }])
 })
 
+test('R1: a press stands until a step reads it, however many input passes come before that step', { tag: '@nodata' }, () => {
+  // exe: 0x49268D..0x4926AF, 0x4926D5..0x4926FE, 0x49275E..0x49276E — the
+  // pad is read once a frame and a key down that frame and not the last
+  // moves the cursor or takes the pig, so a press held across a frame always
+  // counts. The remake's input passes come once a drawn frame, more often
+  // than the steps (~140 against 60 a second, senyaak/pigs-of-worldwar#1392):
+  // a pass with nothing fresh must not wipe the press before a step sees it.
+  const one = scene(true)
+  one.engine.battle.selectPass({ ...QUIET, after: true })
+  one.engine.battle.selectPass({ ...QUIET })
+  one.step()
+  expect(one.game.currentPig.name).toBe('a1')
+  one.engine.battle.selectPass({ ...QUIET, before: true })
+  one.engine.battle.selectPass({ ...QUIET })
+  one.step()
+  expect(one.game.currentPig.name).toBe('a0')
+  // …and a pass read is spent: the step after it moves nothing.
+  one.step()
+  expect(one.game.currentPig.name).toBe('a0')
+  one.engine.battle.selectPass({ ...QUIET, fire: true })
+  one.engine.battle.selectPass({ ...QUIET })
+  one.step()
+  expect(one.selecting()).toBe(false)
+  expect(picked(one)).toMatchObject([{ pig: one.game.currentPig.id, player: 0 }])
+})
+
 test('R1: a walk key held, or the stick past 64, takes the pig as FIRE does', { tag: '@nodata' }, () => {
   // exe: 0x492741 `test dl, 0xF`.
   const walked = scene(true)
