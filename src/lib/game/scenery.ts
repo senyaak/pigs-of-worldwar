@@ -156,6 +156,21 @@ export interface Scenery {
    */
   handOut(skill: number, amount: number, at: Point): void
   /**
+   * …and one made in the AIR, to fall: the downed ambient airship's
+   * (lib/game/ambientWreck.ts), the same CRATE1 holding `amount` of `skill`, its
+   * resting place on the ground under `at`. It is a pickup alive from now
+   * (`alive`, the constructor's count, 0x464393), but nothing walks into it
+   * until it is down (`land`): `[exe]` it meets a pig only by its body, and its
+   * body is up where the wreck made it (`objects/airship-crate-fall.md`). Its
+   * id.
+   */
+  fallFrom(skill: number, amount: number, at: Point): MapObject['id']
+  /** …that one is DOWN on dry ground, and takeable: its landing slot (0x466200). */
+  land(id: MapObject['id']): void
+  /** …or it is gone, sunk out of sight in water (`[obj+0x31]` = 1, 0x464956;
+   * `objects/pickup-height.md`): off the map with nothing handed over. */
+  lose(id: MapObject['id']): void
+  /**
    * The id the next object the battle makes takes — past every record's, and
    * past every one made before it, crates and HIDE's decoys alike: the order
    * the exe's object list has them in, its one insert appending
@@ -280,6 +295,26 @@ export function createScenery(
   /** The made pickups holding the turn clock until they are down
    * (lib/game/crateClock.ts). */
   const clock = createCrateClock()
+  /** The made crates still in the air, falling to their place (`fallFrom`). */
+  const aloft = new Set<MapObject['id']>()
+
+  /**
+   * A CRATE1 the battle makes out of nothing, holding `amount` of `skill`, its
+   * centre standing on `ground` at (x, z) — the art's record, never a crate
+   * byte for 0x4D9DC8 to turn into something else, so the record's own contents
+   * are left empty. Its id.
+   */
+  const madeCrate = (skill: number, amount: number, at: Point, ground: number): MapObject['id'] => {
+    const crate = CRATE_RECORDS.supply
+    const x = Math.round(at.x)
+    const z = Math.round(at.z)
+    const record = crateRecord({ name: crate.name, fields: crateFields(crate, x, z, 0, 0) }, nextId++, ground)
+    const place = restingPlaceOf(record)
+    places.set(record.id, place)
+    pickups.push({ id: record.id, x, z, kind: 'crate', skill, amount, body: boxOf(record) })
+    emit({ kind: 'crateMade', id: record.id, name: record.name, at: place })
+    return record.id
+  }
 
   /**
    * A pickup the script has just MADE (lib/game/scriptDrop.ts) when record
@@ -524,7 +559,7 @@ export function createScenery(
     touched,
     absent: (id) => script.absent(id),
     waiting: () => script.waiting(),
-    remaining: () => pickups.filter((one) => !script.absent(one.id) && !waits(one.id)),
+    remaining: () => pickups.filter((one) => !script.absent(one.id) && !waits(one.id) && !aloft.has(one.id)),
     uncollected: () => pickups,
     heldAt(id) {
       const place = places.get(id)
@@ -539,18 +574,25 @@ export function createScenery(
     medalCommands: () => script.live(MEDAL_OPCODES).filter((id) => !script.absent(id)),
     claimId: () => nextId++,
     handOut(skill, amount, at) {
-      const crate = CRATE_RECORDS.supply
-      const x = Math.round(at.x)
-      const z = Math.round(at.z)
-      // The record is the ART's — its model, its box, where it stands. What it
-      // holds is the pickup's, a skill id as the ladder pushes it (0x496FD5),
-      // never a crate byte for 0x4D9DC8 to turn into something else; so the
-      // record's own contents are left empty.
-      const record = crateRecord({ name: crate.name, fields: crateFields(crate, x, z, 0, 0) }, nextId++, at.y)
-      const place = restingPlaceOf(record)
-      places.set(record.id, place)
-      pickups.push({ id: record.id, x, z, kind: 'crate', skill, amount, body: boxOf(record) })
-      emit({ kind: 'crateMade', id: record.id, name: record.name, at: place })
+      // What it holds is a skill id as the ladder pushes it (0x496FD5).
+      madeCrate(skill, amount, at, at.y)
+    },
+    fallFrom(skill, amount, at) {
+      // `[exe]` 0x464150 with the wreck's skill and an amount of 1 (0x49AD93,
+      // 0x49AE4A, 0x49AF0A; `objects/airship-crate-fall.md`).
+      const id = madeCrate(skill, amount, at, groundAt(Math.round(at.x), Math.round(at.z)))
+      aloft.add(id)
+      return id
+    },
+    land(id) {
+      aloft.delete(id)
+      touched(id)
+    },
+    lose(id) {
+      aloft.delete(id)
+      const index = pickups.findIndex((one) => one.id === id)
+      if (index >= 0) pickups.splice(index, 1)
+      emit({ kind: 'taken', id })
     },
     advance,
     holding: () => turn.holding(),
@@ -599,6 +641,8 @@ export function createScenery(
         // …nor one a command made that is still waiting 2560 up, out of the
         // physics (0x464553), for the crate turn or its count.
         if (waits(pickup.id)) continue
+        // …nor one still falling out of a wreck, up where its body is (`fallFrom`).
+        if (aloft.has(pickup.id)) continue
         if (!reached(pickup, pig.position.x, pig.position.z)) continue
         // The pig touches it: the contact slot's head lets the clock go before
         // it asks anything else — what the crate is, whether the kit is full

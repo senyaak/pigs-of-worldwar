@@ -329,6 +329,13 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   doused: { sound: 'FT_WATER', volume: 80, pitch: 95, jitter: 31, place: Place.Point },
   /**
+   * A downed airship's CRATE coming down in water: the pickup's landing slot
+   * plays index **25**, FT_WATER, at volume **80** and a pitch of `95 + (rand &
+   * 31)` at the contact point (0x466482, `objects/airship-crate-fall.md`
+   * § The landing) — the dousing's very sound (lib/game/wreckCrates.ts).
+   */
+  crateSplash: { sound: 'FT_WATER', volume: 80, pitch: 95, jitter: 31, place: Place.Point },
+  /**
    * A leaping FISH falling back into the water: index **25**, FT_WATER, at
    * volume **0x14** with a pitch of `0x7D + (rand & 0x1F)` at its body's point
    * (0x43900B..0x43902B, `objects/animals.md` § The fish; lib/game/fishLeap.ts).

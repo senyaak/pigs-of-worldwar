@@ -215,6 +215,9 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       crushed: ({ at }) => play(BATTLE_SOUNDS.crushed, at),
       // A building going up (lib/game/wreck.ts), or a vehicle (lib/game/hullWreck.ts).
       wrecked: ({ at }) => play(BATTLE_SOUNDS.wreck, at),
+      // …and the ambient airship, whose wreck arm is the same (0x49AC56,
+      // lib/game/ambientWreck.ts).
+      ambientWrecked: ({ at }) => play(BATTLE_SOUNDS.wreck, at),
       // A blast reaching a vehicle (lib/game/hullDamage.ts).
       clanged: ({ at }) => play(BATTLE_SOUNDS.hullClang, at),
       // A turning gun swinging into a pig (lib/game/gunSweep.ts).
@@ -311,6 +314,8 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       splashed: ({ at }) => play(BATTLE_SOUNDS.splash, at),
       skimmed: ({ at }) => play(BATTLE_SOUNDS.skim, at),
       doused: ({ at }) => play(BATTLE_SOUNDS.doused, at),
+      // A downed airship's crate coming down in water (lib/game/wreckCrates.ts).
+      wreckCrateSplashed: ({ at }) => play(BATTLE_SOUNDS.crateSplash, at),
       fishLanded: ({ at }) => play(BATTLE_SOUNDS.fishLanded, at),
       // A grenade bouncing: I_PICKUP at the bounce's own volume
       // (lib/game/lobClick.ts).

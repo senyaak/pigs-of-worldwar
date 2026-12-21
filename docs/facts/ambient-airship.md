@@ -14,7 +14,8 @@ The battle sends it and flies it, the scene draws it rolled into its turns
 strike airships' `drone` event (`unit/ambientAirships.spec.ts`,
 `e2e/002/ambient-airship.spec.ts`). Its box is one of the collision world's,
 and a hit downs it (`lib/game/ambientBody.ts`, `unit/ambientHits.spec.ts`,
-`e2e/002/ambient-airship-hit.spec.ts`).
+`e2e/002/ambient-airship-hit.spec.ts`); its wreck bangs and lets a crate fall
+(§ Its wreck).
 
 ## When one is sent
 
@@ -210,12 +211,63 @@ The whole of 0x49C850..0x49CBD7, every frame (`stepAmbient`).
   (0x4A7F02..0x4A7F0B, `objects/airship-drone-stop.md`) — and the gate may
   send the next one (0x49A0EA).
 
+## Its wreck
+
+The wreck arm, `objects/airship.md` § The wreck and
+`objects/airship-crate-fall.md` in the disasm repo. `lib/game/ambientWreck.ts`
+is the arm, run from `go` in `lib/game/ambientAirships.ts`;
+`lib/game/wreckCrates.ts` is its crate's fall (`unit/ambientWreck.spec.ts`,
+`e2e/002/ambient-airship-wreck.spec.ts`).
+
+- `[exe]` **E_1, at 100 and pitch 90** (0x49AC56), at the hull, the sound a
+  wrecked ground hull makes (`ambientWrecked`, `BATTLE_SOUNDS.wreck`).
+- `[exe]` **A blast of id 0x43 for one point** (0x49ACC3): reach 0x800, force
+  1500, 0x80 of damage, the kinds 5 and 6 row; the bang is E_1, id 0x43
+  playing nothing of its own (`effects/system.md`).
+  Then **effect 2, one streamer** (0x49ACFD; `effects/streamers.md` § A
+  broken building and a wrecked hull). The remake sweeps the blast on the
+  frame the hull goes, after its box is out of the collision world, as the
+  exe's own sweep runs after the world walk has deleted the hull.
+- `[exe]` **A crate of 57, 58 or 59, when the map is not the training ground
+  and fewer than five pickups are alive** (0x49AD4A..0x49AD69, the count
+  `[0x51ED94]`). `rand() % 3`: 0 is 58 AIR STRIKE and 1 is 59 F-RAIN
+  AIRSTRIKE, born 1024 under the hull (0x49AF9F, 0x49AEDF); 2 is 57 SPECIAL
+  OPS, born at the hull's centre (0x49AE11..0x49AE2A). It holds one, and it
+  is a CRATE1 like every made crate (0x464150).
+- `[exe]` **It falls straight down from rest, with no parachute**: plain
+  gravity, 10 a frame squared (0x4AA0EC), 1/128 of its speed off each frame
+  (0x410DF3), no cap. Born in the world walk, its first step down is the next
+  frame's physics (`effects/child-first-update.md`). Falling, the turn's
+  after-shot wait holds (0x415428), it being on the awake list from its wake
+  (0x49AFE0) to its landing (0x46640E).
+- `[exe]` **It stops dead and silent at its first touch of the ground**
+  (0x466407, 0x46640E): no thud, no dust, no bounce. On a water tile with
+  the water verdict (0x46642F) it splashes, FT_WATER at 80 and pitch 95 to
+  126 (0x466482), sinks 48 a frame for 25 frames, holding mode 13's wait
+  (0x4648F2), and is gone (0x464956).
+- `[exe]` **Blasts pass it by until its first touch** (0x49AFDC). The
+  remake's blasts reach no crate at all ([remains.md](remains.md)), so the
+  bit has nothing to do here yet.
+
+What the remake does its own way:
+
+- **It comes to rest where every made crate does**, its record's place over
+  the ground under its centre (`restingY`, `objects/pickup-height.md`), the
+  first frame its centre reaches it. The exe's contact is the box's touch of
+  the landscape, a corner first on a slope.
+- **No pig reaches it in the air**: a pig walks into it only once it is down
+  (`Scenery.fallFrom`, `land`).
+- **FT_WATER's pitch spread is drawn by the renderer**, not off the battle's
+  seeded stream, as the other splashes' are.
+
 ## Not built yet
 
-- `[gap]` What the wreck arm does on that frame — its bang, its one-point
-  blast and its crate of 57, 58 or 59 (0x49AC56..0x49AFE0):
-  [#672](https://github.com/senyaak/pigs-of-worldwar/issues/672),
-  [../todo/ambient-airship.md](../todo/ambient-airship.md).
+- `[gap]` The wreck crate meeting anything but the ground: a pig or a hull it
+  falls on, a building, a prop or another crate it would land on, and the
+  map's lines (`objects/airship-crate-fall.md` § The landing, § Past the
+  map's lines). It falls through to the ground under it.
+- `[gap]` The nudge 0x4A9800 at the wake (0x4A97DF) is not read for what it
+  does to the crate.
 - `[gap]` The computer's own copy of the collision world
   (`lib/game/aiGround.ts`, sent `ObstacleField.changes`) is told of no box
   that no record placed, so nothing the brain asks of its boxes meets the
