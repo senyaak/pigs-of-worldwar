@@ -20,6 +20,14 @@
   on past several rows plays them on that many frames in a row.
   `createRowPump` in `lib/game/keyFrames.ts`, used for the doorway's clip 7
   ([doors.md](doors.md)); spec `unit/keyFrames.spec.ts`. `[exe]`
+- **A removed pig fires none of its rows**, whatever clip it still wears: the
+  pumps run only inside the pig update 0x46CB50, past its exit for state 8
+  (`Pig.gone`) at 0x46CBF9..0x46CC05 (`anim/clip-event-sounds.md` § Which
+  rows fire at all). No sound, no puff, no dust from its remains, so a pig
+  gibbed where it lay bouncing (clip 39, the thud and its dust) keeps no wait
+  for a still field busy. The gate is in both `createKeyCursor` and
+  `createRowPump`; specs `unit/keyFrames.spec.ts`, `unit/clipNoises.spec.ts`,
+  `unit/gonePigRows.spec.ts`. `[exe]`
 - `[gap]` The other families — the footsteps, the heave, the draw — each keep a
   cursor that fires every row crossed in the frame (`createKeyCursor`), the
   same as the pump wherever their rows come a frame apart from a clip played

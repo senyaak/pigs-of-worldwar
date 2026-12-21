@@ -166,6 +166,10 @@ export interface AiFacts {
   /** The map's id, `[0x520700]` — what the computer's aim error steps back
    * by, one step per four ids (lib/game/aimError.ts). */
   mapId: number
+  /** `[ai+0x509]`, the campaign's second lap (`Game.secondLap`): no aim error
+   * (lib/game/aimError.ts, 0x446DF5) and the air strikes priced from the
+   * first round (lib/game/specialPrice.ts, 0x443864, 0x4438D0). */
+  secondLap: boolean
   /** Which patches over the core are on (lib/game/patches.ts): the walk's
    * decides whether the path search runs (lib/game/walkPatch.ts). */
   patches: Patches

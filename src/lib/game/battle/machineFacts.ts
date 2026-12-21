@@ -123,6 +123,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
       timeLeft: game.timeLeft,
       wits: core.wits ?? 0,
       mapId: core.mapId ?? 0,
+      secondLap: game.secondLap,
       patches: core.patches,
       previous,
       mayAct: pigMayAct(core),
