@@ -188,7 +188,9 @@ test('on BAY a pig of the player\'s on its own turn reaches the drop point: it w
   expect(engine.battle.situation().locked).toBe(true)
   // exe: 0x464B85..0x464BA4 — 50 frames on, switched on under its canopy.
   const sent = (): boolean => heard.slice(from).some((event) => event.kind === 'crateSent')
-  const waited = runUntil(engine, sent, 5)
+  // The update the pig arrived in counted its own first steps, so from there
+  // to the canopy is the 50 frames less up to one FRAME.
+  const waited = runUntil(engine, sent, 5) + FRAME
   expect(waited).toBeGreaterThan(fromExeFrames(49))
   expect(waited).toBeLessThanOrEqual(fromExeFrames(50) + FRAME)
   expect(heard.slice(from).some((event) => event.kind === 'collected')).toBe(false)
