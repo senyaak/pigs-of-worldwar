@@ -344,6 +344,10 @@ export interface DebugHooks {
   paintAmbient(live: boolean): void
   /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
   ambient(): AmbientView | null
+  /** …and the crate a downed one let fall, while it falls or sinks
+   * (lib/game/wreckCrates.ts): its record's id, its centre, game space, and its
+   * frames of sinking left. */
+  wreckCrates(): { id: number; x: number; y: number; z: number; sinking: number }[]
   /** Let `skill`'s round go from no muzzle at `at`, game space, on the exe's
    * `aim` — 0x400 straight up — and no heading (lib/game/bullets.ts,
    * `Bullets.release`): false when `skill` is not a gun. */
@@ -695,8 +699,9 @@ declare global {
         pause(wanted?: boolean): boolean
       }
       /** The BRIEFING — whether the load is in and a key would start the
-       * mission (ui/briefing.ts). */
-      briefing?: { ready(): boolean }
+       * mission, and what its canvas was given since the page went up: the
+       * page's name and the widest bar fill (ui/briefing.ts). */
+      briefing?: { ready(): boolean; drawn(): { page: string | null; fill: number } }
       /** THE LOAD SCREEN's grunt (ui/loadingPig.ts): the phase it is in
        * ('off' between crossings), the skin it last wore, the last frame it
        * drew, and one frame painted at once over black with the pig or

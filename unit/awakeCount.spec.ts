@@ -10,6 +10,7 @@
 import { test, expect } from '@playwright/test'
 
 import { createAirDrops } from '../src/lib/game/airDrop'
+import { createWreckCrates } from '../src/lib/game/wreckCrates'
 import type { Anim } from '../src/lib/game/anim'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { awakeCount } from '../src/lib/game/battle/awake'
@@ -136,6 +137,10 @@ const world = (
     homing: createHoming(missileWorld, emit),
     indoors: { all: () => hulls as unknown as Building[] },
     airDrops: createAirDrops({ groundOf: () => 0, at: () => ({ x: 0, y: 0, z: 0 }) }, emit),
+    wreckCrates: createWreckCrates(
+      { ground: () => 0, isWater: () => false, landed: () => {}, sank: () => {}, rand: () => 0 },
+      emit
+    ),
     woken: createWokenPieces(
       {
         targets: targetsOf(pieces),

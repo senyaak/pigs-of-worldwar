@@ -141,6 +141,9 @@ export const listen = (scene: SceneListeners): void => {
       hit: ({ pig, by }) => faces.hit(pig, by),
       crateSent: ({ id }) => airDropArt.open(id),
       crateLanded: ({ id }) => airDropArt.land(id),
+      // …and a downed airship's crate, with no canopy to take off: its art put
+      // where the step's box test stopped it (lib/game/wreckCrates.ts).
+      wreckCrateLanded: ({ id, at }) => airDropArt.settle(id, at.y),
       crateCut: ({ id }) => airDropArt.cut(id),
       cameraReset: () => chase.reset(),
       // 34's target placed: the camera goes back from the targeting view

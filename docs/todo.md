@@ -32,10 +32,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [play/2026-09-06.md](todo/play/2026-09-06.md) — the mine plant pass, the second pig opening, the throw's release, the cluster camera, the flight frame, the medicine ball, G with any hand, the refused heal, the freeze watchdog
 - [play/2026-09-07.md](todo/play/2026-09-07.md) — the brain in its own process, the cluster's first victim, the minimap blink
 
-## New, from play — 2026-11-02
-
-- [ambient-airship.md](todo/ambient-airship.md) — the airship over the map that can be shot down; sent, flown, drawn, heard and downed; its wreck is open
-
 ## Build — read in the exe, not built
 
 - [ai-after-the-rewrite.md](todo/ai-after-the-rewrite.md) — play's own freeze, not identified; a foe as an obstacle, the plan's cost

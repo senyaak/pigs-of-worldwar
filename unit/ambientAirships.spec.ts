@@ -59,7 +59,10 @@ const REFUSED = 1
 const frame = FRAME_SECONDS + 1e-9
 
 const sky = (over: Partial<AmbientSky> & Pick<AmbientSky, 'random'>, emit: Emit = () => {}): AmbientAirships =>
-  createAmbientAirships({ ceiling: CEILING, networkGame: false, strikes: () => 0, boxes: new ObstacleField([]), ...over }, emit)
+  createAmbientAirships(
+    { ceiling: CEILING, networkGame: false, strikes: () => 0, boxes: new ObstacleField([]), wreck: () => {}, ...over },
+    emit
+  )
 
 test('#668 R1: the gate is put once to every exe frame of NORMAL MODE, whatever the step', { tag: '@nodata' }, () => {
   // exe: objects/airship.md, 0x4916AD — one roll a pass, and a pass is a battle

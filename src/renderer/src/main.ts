@@ -650,7 +650,8 @@ function toBriefing(): void {
       }
     : undefined
   const opened = battle.open(level, true, wearing, own, undefined, seeded(launchRoll))
-  briefing.show(position, enemy, opened.then((one) => one.ok))
+  // The campaign is a battle of one side (`[0x5206F0]` = 1).
+  briefing.show(1, position, enemy, opened.then((one) => one.ok))
 }
 
 // The world map → region → flags sequence, the exe's 0x482C30. Skippable —
@@ -661,8 +662,10 @@ const pigMap = initPigMap({
 
 const briefing = initBriefing({
   onGo: () => show('battle'),
-  // A level that will not open is a walk back to the squad, not a hang.
-  onFailed: () => toSquad()
+  // A level that will not open is a walk back to the squad, not a hang — or,
+  // for a skirmish, which has no squad, to the main menu, where a skirmish
+  // that ends with no results lands too (afterTheBattle).
+  onFailed: () => (skirmishBattle ? show('menu') : toSquad())
 })
 
 // How a battle comes back decides where it lands: a walked-out mission goes
@@ -1218,24 +1221,28 @@ function startSkirmish(skirmish: Skirmish, seed: number, channel: BattleChannel 
   lastSkirmish = skirmish
   const { map, sides, deathMatch, generated } = skirmish
   const roll = seeded(seed)
-  void battle
-    .open(
-      map,
-      true,
-      sides.map((side) => side.nation),
-      undefined,
-      sides.length,
-      roll,
-      undefined,
-      sides,
-      // MULTI-PLAYER SELECT LEVEL's DEATH MATCH is the score game, to the
-      // target of FIELD CONDITIONS' DEATHMATCH LIMIT (lib/game/deathMatch.ts).
-      scoreGameFor(sides.length, deathMatch, levelSelect.fields()[FieldRow.DeathMatchLimit]),
-      generated,
-      // A NETWORK game's way to the other machines (ui/network/battleLink.ts).
-      channel
-    )
-    .then((opened) => opened.ok && show('battle'))
+  show('briefing')
+  const opened = battle.open(
+    map,
+    true,
+    sides.map((side) => side.nation),
+    undefined,
+    sides.length,
+    roll,
+    undefined,
+    sides,
+    // MULTI-PLAYER SELECT LEVEL's DEATH MATCH is the score game, to the
+    // target of FIELD CONDITIONS' DEATHMATCH LIMIT (lib/game/deathMatch.ts).
+    scoreGameFor(sides.length, deathMatch, levelSelect.fields()[FieldRow.DeathMatchLimit]),
+    generated,
+    // A NETWORK game's way to the other machines (ui/network/battleLink.ts).
+    channel
+  )
+  // The level loads under the briefing page in mode 1, `loadmult.bmp` with
+  // its bar, and the battle is up the moment it is in: a skirmish has more
+  // than one side (0x47E0EE, 0x47E981, 0x47E2BC; `pigmap/loading-page.md`).
+  // It has no campaign position, which that page never reads.
+  briefing.show(sides.length, 0, null, opened.then((one) => one.ok))
 }
 
 /** The six nations' team and pig names, out of `fetext` (lib/game/teams.ts). */
@@ -1702,7 +1709,7 @@ if (window.pow) {
   // The map chain is not a bar screen: what a spec needs is which phase the
   // map stands in and whether the briefing would take a key.
   window.pow.pigMap = { phase: pigMap.phase, patches: pigMap.patches, flags: pigMap.flags }
-  window.pow.briefing = { ready: briefing.ready }
+  window.pow.briefing = { ready: briefing.ready, drawn: briefing.drawn }
   // THE LOAD SCREEN: the phase its grunt is in, the skin it wore, the last
   // frame drawn, and one frame painted at once for a spec to read the canvas.
   window.pow.loadingPig = {

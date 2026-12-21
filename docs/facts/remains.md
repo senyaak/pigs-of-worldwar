@@ -77,7 +77,7 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   setting the bit that hides a body from a blast's sweep and from nothing
   else (0x48D2FE; `movement/pairing.md` § The bits a body carries); and no
   blade, whose pass over the breakables answers only the dummies' kinds
-  0x43..0x45 and 0x4B (0x476319; `weapons/melee.md` § The training dummy gets
+  0x43..0x45 and 0x4B (0x4762FB..0x476313; `weapons/melee.md` § The training dummy gets
   the same test), the boots being kind 1. The battle puts them on the one
   target list the barrel, the blade and the blast share, with the next id it
   makes (`bootsTarget`, `lib/game/targets.ts`, which gives them no

@@ -34,6 +34,7 @@ import {
   SHOCK_SHELL_EFFECT,
   SPLASH_EFFECT,
   STREAMERS_EFFECT,
+  STREAMER_EFFECT,
   SUB_SHELL_EFFECT,
   THOUSAND_LBS_EFFECT,
   TNT_EFFECT,
@@ -47,7 +48,7 @@ import { FRAME_SECONDS } from './ballistics'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { GasCloud } from './gasCloud'
-import { throwStreamers } from './streamers'
+import { throwStreamer, throwStreamers } from './streamers'
 
 export interface EffectField {
   /** Something took a hand-to-hand hit here (game space, Y-down). */
@@ -106,6 +107,11 @@ export interface EffectField {
    * rolled now, off the battle's stream, as the exe rolls them in the death's
    * own dispatcher. */
   streamers(at: Point): void
+  /** …and a broken building or a wrecked hull — a downed ambient airship's
+   * too — threw ONE streamer here, effect 0x02 on its own (0x440039,
+   * 0x49ACFD): its launch rolled now, off the battle's stream, as the child's
+   * Init rolls it (0x4882C1..0x4882EC). */
+  streamer(at: Point): void
   /** Step them; call once a frame. */
   update(delta: number): void
   /** Everything still running — what a renderer draws. */
@@ -194,6 +200,11 @@ export function createEffectField(random: Random = Math.random): EffectField {
     streamers(at) {
       const effect = beginEffect(STREAMERS_EFFECT, at)
       effect.streamers = throwStreamers(at, random)
+      live.push(effect)
+    },
+    streamer(at) {
+      const effect = beginEffect(STREAMER_EFFECT, at)
+      effect.streamers = [throwStreamer(at, random)]
       live.push(effect)
     },
     update(delta) {
