@@ -236,6 +236,7 @@ const bench = (
       }))
     },
     players,
+    false,
     scoreGame
   )
   const [ours, , ...theirs] = game.players.flatMap((player) => player.pigs)

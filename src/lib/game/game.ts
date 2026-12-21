@@ -354,6 +354,15 @@ export class Game {
    */
   readonly playerCount: number
   /**
+   * `[ai+0x509]`, the campaign's second lap: the battle setup's tail raises it
+   * on the campaign enemy's controller when the player's team's lap byte is
+   * above 0 (0x430A13..0x430A25, `ai/aim-error.md` § The second lap). The
+   * computer then aims with no error (0x446DF5) and prices the air strikes
+   * from the first round (0x443864, 0x4438D0). Down in any battle not of the
+   * campaign: a skirmish's teams are made with the byte 0 (0x4826E6).
+   */
+  readonly secondLap: boolean
+  /**
    * **THE SCORE GAME** — `[game+0x33D]` and its target `[game+0x33E]`, or null
    * for the survival game every battle but a DEATH MATCH is
    * (lib/game/deathMatch.ts, `scoreGameFor`). A pig that dies in it comes back
@@ -361,8 +370,14 @@ export class Game {
    */
   readonly scoreGame: ScoreGame | null
 
-  constructor(config: GameConfig, players: number = ONE_PLAYER, scoreGame: ScoreGame | null = null) {
+  constructor(
+    config: GameConfig,
+    players: number = ONE_PLAYER,
+    secondLap = false,
+    scoreGame: ScoreGame | null = null
+  ) {
     this.playerCount = players
+    this.secondLap = secondLap
     this.scoreGame = scoreGame
     // One is allowed: the training ground fields a single pig, and the turn
     // rotation over one player is simply that pig, turn after turn.

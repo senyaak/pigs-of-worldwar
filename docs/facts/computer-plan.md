@@ -402,9 +402,8 @@ What the prices above make of a computer pig's turn in a building
   brain's flight this think and the spot search's `rand` off the brain's
   stream ([computer-jetpack.md](computer-jetpack.md)). And 34's and 57..59's,
   34's and 57's point written into the plan, with the flag of an air strike
-  called (`priceSpecial`; [computer-targeting.md](computer-targeting.md)). The
-  campaign's second lap the remake does not have
-  ([computer-aim.md](computer-aim.md)).
+  called (`priceSpecial`; [computer-targeting.md](computer-targeting.md)), and
+  the campaign's second lap, `Game.secondLap` ([campaign-lap.md](campaign-lap.md)).
 - `[gap]` **The think does not ask 51 SUICIDE yet**: a kept plan needs its
   arm, and its walk to the target (0x445EAB) is
   [#976](https://github.com/senyaak/pigs-of-worldwar/issues/976).

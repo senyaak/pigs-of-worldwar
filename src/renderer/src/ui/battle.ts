@@ -6,7 +6,6 @@
 
 import type { DetailInForce } from '../../../lib/game/detailLevel'
 import type { LaunchSettings } from '../../../lib/game/launchSettings'
-import type { OwnSquad } from '../../../lib/game/muster'
 import type { SetUpSide } from '../../../lib/game/multiPlayerSetup'
 import type { ScoreGame } from '../../../lib/game/deathMatch'
 import type { Random } from '../../../lib/game/random'
@@ -17,7 +16,7 @@ import { controller } from '../input/controller'
 import { exposeConsole } from './battle/console'
 import type { UiCore } from './battle/core'
 import { DEFAULT_MAP, leave, start } from './battle/open'
-import type { Opened } from './battle/open'
+import type { CampaignSquad, Opened } from './battle/open'
 import { isBattleUp, pauseVerb, setPaused } from './battle/pause'
 import { createUiState } from './battle/state'
 import type { LastScreen } from './battle/lastScreen'
@@ -42,7 +41,8 @@ export interface BattleView {
    *
    * `own` is the campaign's squad off the SAVE — the team's name and the pigs
    * that take the field, each under its own name and rank-class
-   * (lib/game/muster.ts). Left out, side 0 is dressed from `fetext` like
+   * (lib/game/muster.ts), and its lap byte, which the computer reads
+   * (`CampaignSquad`). Left out, side 0 is dressed from `fetext` like
    * everybody else.
    *
    * `drop` is whether the level opens with its squads coming down under
@@ -71,7 +71,7 @@ export interface BattleView {
     name: string | undefined,
     drop: boolean,
     wearing?: readonly number[],
-    own?: OwnSquad,
+    own?: CampaignSquad,
     players?: number,
     roll?: Random,
     trees?: Random,

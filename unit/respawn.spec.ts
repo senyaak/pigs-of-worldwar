@@ -85,6 +85,7 @@ function rig(scoreGame: ScoreGame | null): Rig {
       spawns: [spot(0, 0), spot(1024, 0), spot(4096, 4096), spot(-4096, 4096)]
     },
     2,
+    false,
     scoreGame
   )
   game.cutTurnStart()

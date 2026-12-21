@@ -145,3 +145,24 @@ test('…and its count starts over only when the clip is put on again', { tag: '
   }
   expect(seen).toEqual([1170, 1300, 1400, 1170, 1300, 1400])
 })
+
+test('R1 a gone pig fires none of its rows, through the cursor or the pump, whatever clip it wears', { tag: '@nodata' }, () => {
+  // exe: anim/clip-event-sounds.md § Which rows fire at all — the pumps run only
+  // inside the pig update 0x46CB50, past its state-8 exit (0x46CBF9..0x46CC05):
+  // a removed pig (`Pig.gone`) keeps its clip and fires no row of it
+  const anim = createAnim(CLIPS)
+  const looping = onePig()
+  const once = onePig()
+  anim.setClip(looping, 1)
+  anim.playOnce(once, 3, 2000)
+  looping.gone = true
+  once.gone = true
+  const cursor = createKeyCursor(anim, CLIPS, rowsOf)
+  const pump = createRowPump(anim, CLIPS, rowsOf)
+  let fired = 0
+  for (let frame = 0; frame <= 60; frame++) {
+    fired += cursor.crossed(looping).length + pump.crossed(once).length
+    anim.update(FRAME)
+  }
+  expect(fired).toBe(0)
+})

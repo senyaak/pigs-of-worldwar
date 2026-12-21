@@ -166,9 +166,8 @@ export function thinkList(ask: ThinkAsk): Thinking {
         target: deed.target,
         field: world.field,
         centre: world.centre,
-        // `[ai+0x509]`: the remake's campaign has no second lap
-        // (docs/facts/computer-aim.md).
-        secondLap: false,
+        // `[ai+0x509]`, the campaign's second lap (`Game.secondLap`).
+        secondLap: world.secondLap,
         airCalled: world.airCalled,
         round: world.round,
         players: world.players,
