@@ -29,7 +29,19 @@
 // height) and uses it as the SOURCE rect, while the destination rect is a
 // fixed 0x16: 22 rows, the depth of the strip. Same width, so the line in
 // the bar is the game's big letters at eleven sixteenths of their height.
+//
+// The bar carries one other kind of message: the STRENGTH STRIP, the tall bar
+// with each side's share of the health across it and, in a death match, the
+// score lines (ui/briefingBar/strip.ts, `turns/strength-strip.md`). And every
+// `Game::NextTurn` cuts it: the battle clock goes to 0, the message on show is
+// sent up and everything waiting behind it dropped (0x48F4E5, 0x45F840).
 
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { STRIP_DWELL_SECONDS, stripFrame } from '../../../lib/game/strengthStrip'
+import type { StripSlice } from '../../../lib/game/strengthStrip'
+import { createScoreFonts, drawScores, drawStrip } from './briefingBar/strip'
+import type { StripSource } from './briefingBar/strip'
+import { drawTallBar } from './briefingBar/tall'
 import { loadFont } from './font'
 import type { Font } from './font'
 import { loadTims } from './sprites'
@@ -73,6 +85,9 @@ const DWELL = 0.3
 /** What the bar is doing. */
 type Phase = 'idle' | 'in' | 'showing' | 'out'
 
+/** A message on the ring: a line of text, or the strength strip. */
+type Message = { kind: 'line'; text: string } | { kind: 'strip'; source: StripSource }
+
 /** How many lines can be waiting: the exe's own ring of 8. */
 const QUEUE_LIMIT = 8
 
@@ -81,6 +96,12 @@ export interface BriefingBar {
   load(): Promise<void>
   /** Queue a line. It opens the bar if it is down. */
   say(text: string): void
+  /** Queue the strength strip (0x45EC50): never refused, read from `source`
+   * on every frame it is drawn. */
+  strip(source: StripSource): void
+  /** `Game::NextTurn`: the clock to 0, the message on show sent up and the
+   * rest of the queue dropped (0x48F4E5, 0x45F840). */
+  cut(): void
   /** One frame of the slide and the scroll. */
   update(delta: number): void
   /** Draw it, in the 640×480 units the screen is laid out in. */
@@ -121,8 +142,27 @@ export function createBriefingBar(): BriefingBar {
   let font: Font | null = null
   let loaded = false
 
-  const queue: string[] = []
+  const queue: Message[] = []
   let phase: Phase = 'idle'
+  /** Whether a message has finished dropping in since the bar was last idle,
+   * `[bar+0x8E8]` (set 0x45E7B3, cleared 0x45E72D). */
+  let onShow = false
+  /** The battle clock as the bar reads it, `[0x520878]`: zeroed by every
+   * `NextTurn` (`cut`). */
+  let clock = 0
+  /** When the strip on show goes up, `[bar+4]`: set on the first frame of a
+   * drop that starts from the top, else left as it was (0x45E73C..0x45E786). */
+  let leaveAt = 0
+  /** The strip on show, null for a line. */
+  let strip: StripSource | null = null
+  /** The bar's own copy of each side's health, `[bar+0x8FC]`, for the whole
+   * battle (lib/game/strengthStrip.ts). */
+  const shown: number[] = []
+  /** The strip as last laid out, and the exe frames owed to it: the copy drops
+   * a point each frame the strip is drawn, at the battle's 25 a second. */
+  let slices: StripSlice[] = []
+  let owed = 0
+  const scoreFont = createScoreFonts()
   /** The curve's frame, 0..9, counted in real time rather than in frames. */
   let slide = 0
   /** The line being shown, and how wide it is drawn. */
@@ -134,11 +174,23 @@ export function createBriefingBar(): BriefingBar {
   let progress = 0
   let dwell = 0
 
-  /** Take the next line off the queue and start the bar coming down. */
+  /** Take the next message off the queue and start the bar coming down. */
   const begin = (): void => {
     const next = queue.shift()
     if (next === undefined || !font) return
-    line = next
+    if (next.kind === 'strip') {
+      strip = next.source
+      line = ''
+      // Its first frame from the top sets the clock it leaves at: 400 past
+      // the clock on one machine, a flat 400 in a network game
+      // (0x45E73C..0x45E786). A drop that resumes part-way keeps the old one.
+      if (slide === 0) leaveAt = (next.source().networkGame ? 0 : clock) + STRIP_DWELL_SECONDS
+      owed = 1
+      phase = 'in'
+      return
+    }
+    strip = null
+    line = next.text
     width = measureLine(font, line)
     scrolls = width > TEXT.width
     // Wide lines drive in from the right edge of the window; ones that fit
@@ -166,20 +218,58 @@ export function createBriefingBar(): BriefingBar {
 
     say(text) {
       if (text.length === 0) return
-      queue.push(text)
+      queue.push({ kind: 'line', text })
       // The exe's queue is a ring of 8: the ninth line lands on the oldest.
       if (queue.length > QUEUE_LIMIT) queue.shift()
     },
 
+    strip(source) {
+      queue.push({ kind: 'strip', source })
+      if (queue.length > QUEUE_LIMIT) queue.shift()
+    },
+
+    cut() {
+      clock = 0
+      // An empty ring is left alone (0x45F84C).
+      if (phase === 'idle' && queue.length === 0) return
+      queue.length = 0
+      // The message on show is kept and goes up (0x45F85A, 0x45EAC0)…
+      if (onShow) {
+        phase = 'out'
+        return
+      }
+      // …but one still on its first drop is emptied out with the rest
+      // (0x45F872): nothing is drawn, and the counter stays where it was.
+      phase = 'idle'
+      line = ''
+      strip = null
+    },
+
     update(delta) {
+      clock += delta
       if (!font) return
       if (phase === 'idle') {
         if (queue.length > 0) begin()
         return
       }
+      // The strip is laid out, and its copy dropped, once a frame it is drawn
+      // (0x45E7E1 in every state; lib/game/strengthStrip.ts, `stripFrame`).
+      if (strip) {
+        owed += delta / FRAME_SECONDS
+        const strengths = strip().sides.map((side) => side.strength)
+        for (; owed >= 1; owed--) slices = stripFrame(shown, strengths)
+      }
       if (phase === 'in') {
         slide = Math.min(SLIDE.length - 1, slide + delta * SLIDE_FPS)
-        if (slide >= SLIDE.length - 1) phase = 'showing'
+        if (slide >= SLIDE.length - 1) {
+          phase = 'showing'
+          onShow = true
+        }
+        return
+      }
+      if (phase === 'showing' && strip) {
+        // Down until the clock has passed the leave (0x45E6ED..0x45E6FD).
+        if (clock > leaveAt) phase = 'out'
         return
       }
       if (phase === 'showing') {
@@ -196,11 +286,14 @@ export function createBriefingBar(): BriefingBar {
       // what keeps a run of them feeling like one briefing.
       phase = 'idle'
       line = ''
+      strip = null
       if (queue.length > 0) begin()
+      else onShow = false
     },
 
     draw(context, viewWidth) {
-      if (!art || !font || phase === 'idle' || line === '') return
+      if (!art || !font || phase === 'idle') return
+      if (strip === null && line === '') return
       const centre = viewWidth / 2
       // The curve is stepped, not smoothed: the exe advances a frame counter.
       const percent = SLIDE[Math.min(SLIDE.length - 1, Math.max(0, Math.round(slide)))]
@@ -218,6 +311,16 @@ export function createBriefingBar(): BriefingBar {
         context.scale(-1, 1)
         context.drawImage(sprite.image, 0, 0)
         context.restore()
+      }
+
+      if (strip) {
+        const frame = strip()
+        drawTallBar(art, left, right, percent, blit)
+        drawStrip(context, slices, frame.sides, left, percent)
+        // The score lines after the pieces, on every frame the bar is drawn
+        // (0x45EA92..0x45EAAE).
+        if (frame.scores) drawScores(context, frame.scores, scoreFont)
+        return
       }
 
       // The scroll first, then a cap over each end of it. The left cap is
@@ -250,6 +353,12 @@ export function createBriefingBar(): BriefingBar {
     clear() {
       queue.length = 0
       phase = 'idle'
+      onShow = false
+      clock = 0
+      leaveAt = 0
+      strip = null
+      shown.length = 0
+      slices = []
       line = ''
       slide = 0
       offset = 0
