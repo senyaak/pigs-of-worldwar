@@ -41,10 +41,21 @@
 //
 // The remake keeps the rotations per PIG, by the battle's `PigId`, the way
 // the exe keeps them on each pig's own slot.
+//
+// ## Where it is heard from
+//
+// A pig's line is heard from the pig: faded by its distance from the camera
+// and panned by its bearing as it starts, and again at every battle step while
+// it plays, at the recording's own speed — `speech/pig-line-placing.md`,
+// placed by audio/linePlace.ts.
 
+import { battleSteps } from './battleSteps'
 import { playHoldable } from './holdable'
 import type { Holdable } from './holdable'
+import { createLineOut, linePlaced } from './linePlace'
+import type { LineOut } from './linePlace'
 import { context, speechOut, wakeAudio } from './mixer'
+import type { Aside } from './placing'
 import { SKIN_SPEECH } from '../../../lib/game/nations'
 import { Rotation, freshRotations, nextLine } from '../../../lib/game/voiceRotations'
 import type { VoiceRotations } from '../../../lib/game/voiceRotations'
@@ -56,9 +67,9 @@ import type { PigLine, PigLineGates } from './pigLines'
 /**
  * How loud a pig line is played, on the exe's scale where 100 is nominal: the
  * builder's sixth argument (`speech/pig-line-placing.md`), kept on the line's
- * slot as its base volume (0x43D462) and played as volume / 100 like every
- * other sound here. All four callers pass 100 (0x469439, 0x469491, 0x46F936,
- * 0x47252A)…
+ * slot as its base volume (0x43D462) and faded from it by the distance at
+ * every step (audio/linePlace.ts). All four callers pass 100 (0x469439,
+ * 0x469491, 0x46F936, 0x47252A)…
  */
 export const LINE_VOLUME = 100
 /**
@@ -129,11 +140,20 @@ export const VOICES = 9
  */
 export const voiceFor = (identity: number): number => (Math.max(0, identity) % VOICES) + 1
 
-/** One line asked for and not refused: its file and its volume. */
+/** One line asked for and not refused: its file, its volume, and how it was
+ * last placed (audio/linePlace.ts). */
 export interface PigSaid {
   file: string
   volume: number
+  /** Its volume after the falloff, 0..100, before the speech mixer. */
+  heard: number
+  /** −100..100, the right speaker positive. */
+  pan: number
 }
+
+/** Where `pig` is by the camera's compass now, or null when nothing can say
+ * (audio/placing.ts, `asideOf`). */
+export type WhereIs = (pig: PigId) => Aside | null
 
 export interface PigVoice {
   /** Say this pig's next firing line — a shot's or a swing's, the one
@@ -162,8 +182,12 @@ export interface PigVoice {
   rotations(pig: PigId): VoiceRotations
   /** Every file played, in order: the only way a spec can hear this. */
   spoken(): string[]
-  /** …and each with the volume it was asked at. */
+  /** …and each with the volume it was asked at, and as it was last placed. */
   said(): PigSaid[]
+  /** The battle has got to this step of the engine's: the line up is placed
+   * again from where its pig and the camera stand, once a battle step (the
+   * manager's update 0x43C2C0 → 0x43D250, 0x43C2FE..0x43C329). */
+  update(engineSteps: number): void
   /** Whether a line is still going. The SHOT waits for it (lib/game/shot.ts). */
   saying(): boolean
   /** The pig with a line of its own still going, at most one — the exe's
@@ -216,10 +240,14 @@ export function voiceFile(
  * `gates` say whether the sergeant or the training instructor is talking and
  * whether SPEECH is on: no pig line starts under him or with SPEECH off
  * (audio/pigLines.ts).
+ *
+ * `where` says where a pig is by the camera's compass, which places its line
+ * (audio/linePlace.ts).
  */
 export function createPigVoice(
   seeded: ReadonlyMap<PigId, VoiceRotations>,
-  gates: PigLineGates
+  gates: PigLineGates,
+  where: WhereIs
 ): PigVoice {
   const buffers = new Map<string, AudioBuffer | null>()
   const heard: PigSaid[] = []
@@ -258,6 +286,22 @@ export function createPigVoice(
   const sounding = new Map<PigLine, Holdable>()
   /** The pause holds the line up, and one whose file lands meanwhile waits. */
   let held = false
+  /** The line up, what the debug read says of it, and its way to the
+   * speakers once it sounds: what the steps place again. */
+  let placing: { line: PigLine; said: PigSaid; out: LineOut | null } | null = null
+  /** The battle step the line was last placed at. */
+  let placedStep = 0
+  /** Place the line up again, from where its pig is now. A pig nothing can
+   * place leaves its line where it last was. */
+  const replace = (): void => {
+    if (placing === null || !lines.current(placing.line)) return
+    const at = where(placing.line.pig)
+    if (at === null) return
+    const placed = linePlaced(placing.said.volume, at, false)
+    placing.said.heard = placed.heard
+    placing.said.pan = placed.pan
+    if (placing.out !== null) placing.out.set(placed)
+  }
   /** Cut `line` short: stopped if it got going, never started if not. */
   const cut = (line: PigLine): void => {
     const going = sounding.get(line)
@@ -265,29 +309,29 @@ export function createPigVoice(
     if (going) going.stop()
   }
 
-  const start = (path: string, volume: number, line: PigLine): void => {
+  const start = (path: string, line: PigLine): void => {
     // Cut while its file loaded: a newer line has the manager now.
     if (!lines.current(line)) return
     const ctx = context()
     const buffer = buffers.get(path)
-    // A pig's line is placed in the world: the master as it stands is on it
-    // (audio/mixer.ts, `speechOut`).
     const out = speechOut()
-    if (!ctx || !buffer || !out || disposed) {
+    if (!ctx || !buffer || !out || disposed || placing === null || placing.line !== line) {
       lines.end(line)
       return
     }
     // Chromium keeps the context suspended until the page has been clicked.
     wakeAudio()
-    // The line's base volume, on the scale every cue here uses (audio/battle.ts).
-    const loudness = ctx.createGain()
-    loudness.gain.value = volume / 100
-    loudness.connect(out)
+    // Placed as the line was asked for, or since by a step (audio/linePlace.ts).
+    const placed = createLineOut(ctx, out)
+    placed.set(placing.said)
+    placing.out = placed
     const ended = (): void => {
       sounding.delete(line)
       lines.end(line)
     }
-    sounding.set(line, playHoldable(ctx, buffer, loudness, ended, held))
+    // At the recording's own rate: 0x43D180 is given 100 (0x43B455), and no
+    // pitch reaches the line.
+    sounding.set(line, playHoldable(ctx, buffer, placed.input, ended, held))
   }
 
   const load = async (path: string): Promise<void> => {
@@ -322,10 +366,18 @@ export function createPigVoice(
     const asked = lines.ask(pig)
     if (!asked) return
     if (asked.cut) cut(asked.cut)
-    heard.push({ file: path, volume })
     const { line } = asked
-    if (buffers.has(path)) start(path, volume, line)
-    else void load(path).then(() => start(path, volume, line))
+    // Placed as it starts, the camera as it stands now (0x43BD70,
+    // 0x43BF20..0x43C1F1). A pig nothing can place is not heard until a step
+    // can.
+    const at = where(pig)
+    if (at === null) console.warn(`pig ${pig}'s line ${path} was said from nowhere`)
+    const placed = at === null ? { heard: 0, pan: 0 } : linePlaced(volume, at, true)
+    const said: PigSaid = { file: path, volume, ...placed }
+    heard.push(said)
+    placing = { line, said, out: null }
+    if (buffers.has(path)) start(path, line)
+    else void load(path).then(() => start(path, line))
   }
 
   return {
@@ -345,6 +397,12 @@ export function createPigVoice(
     rotations: (pig) => ({ ...rotationsOf(pig) }),
     spoken: () => heard.map((said) => said.file),
     said: () => heard.map((said) => ({ ...said })),
+    update(engineSteps) {
+      const to = battleSteps(engineSteps)
+      if (to === placedStep) return
+      placedStep = to
+      replace()
+    },
     saying: () => lines.speaker() !== null,
     speakers: () => {
       const pig = lines.speaker()
@@ -365,6 +423,7 @@ export function createPigVoice(
     },
     dispose() {
       disposed = true
+      placing = null
       lines.clear()
       sounding.clear()
       buffers.clear()
