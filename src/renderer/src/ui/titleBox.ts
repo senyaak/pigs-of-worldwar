@@ -37,7 +37,11 @@ export enum TitledKind {
   /** CONTROLLER SETUP. */
   Controls = 15,
   /** MULTI-PLAYER SELECT LEVEL. */
-  LevelSelect = 20
+  LevelSelect = 20,
+  /** NETWORK: CONNECT and NETWORK: GAMES. */
+  Network = 18,
+  /** NETWORK: PLAYERS. */
+  Lobby = 22
 }
 
 /** A box and an origin in the frontend's own 1024×820, as the exe holds them. */
@@ -75,7 +79,13 @@ const TITLES: Record<TitledKind, TitleSource> = {
   [TitledKind.Controls]: { box: { x: 370, y: 94, width: 400 }, stretch: TABLE_STRETCH, origin: { x: 0, y: 0 } },
   // (201, 65) 600, SELECT TEAM's row; the origin's x is 0, fixed, and its y
   // the plate's own travel, 0 at rest (0x4252D8).
-  [TitledKind.LevelSelect]: { box: { x: 201, y: 65, width: 600 }, stretch: TABLE_STRETCH, origin: { x: 0, y: 0 } }
+  [TitledKind.LevelSelect]: { box: { x: 201, y: 65, width: 600 }, stretch: TABLE_STRETCH, origin: { x: 0, y: 0 } },
+  // (265, 105) 400; the LOAD family's update, so nothing off at rest
+  // (0x4251D4, `frontend/title-origin.md`).
+  [TitledKind.Network]: { box: { x: 265, y: 105, width: 400 }, stretch: TABLE_STRETCH, origin: { x: 0, y: 0 } },
+  // (274, 111) 400. Record 49's update is not read (`frontend/network-lobby.md`
+  // § What record 49 shows): drawn at an origin of 0.
+  [TitledKind.Lobby]: { box: { x: 274, y: 111, width: 400 }, stretch: TABLE_STRETCH, origin: { x: 0, y: 0 } }
 }
 
 /** Where `kind`'s title is printed with the screen at rest, on the 640×480

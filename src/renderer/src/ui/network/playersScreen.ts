@@ -1,0 +1,234 @@
+// NETWORK: PLAYERS, record 49: the four-slot board, the players' names, the
+// typed line, and the host's TAB (`frontend/network-lobby.md`, in the disasm
+// repo; the session is ./session.ts).
+//
+// - The board, the arm 0x41E365: `netcha2` under everything at (−2, 0); for
+//   each of the four slots its lamp, `light1` out and `light3` lit, 38 tall,
+//   once straight at (a, b) and once mirrored at (c, d); for a slot a player
+//   holds, a 22 × 17 tab stretched from the two columns of `nations` at
+//   9·nation + 2, at (c + 10, d + 15).
+// - The rows, kind 22's four boxes (0x4C1EE8): each player's name, cut at 16;
+//   the lit row light, the rest plain (0x4296C8..0x4296F4). The keys never
+//   move the light here (0x47EC1B..0x47EC22), so the first slot stays lit.
+// - The chat box (0x42E9D0) at (179, 192), left-aligned: the line typed as
+//   `> ` and the text in capitals, a `<` on 10 passes of every 21, and on the
+//   host PRESS TAB TO START (fetext 463) under it.
+// - The keys (0x47EE9F..0x47EF37): a letter, a space, `, . ? '`, BACKSPACE,
+//   ENTER or ESC go to the line (0x42ECF0); TAB on the host starts; anything
+//   else, the arrows and digits included, does nothing.
+//
+// What is not built here, each with the issue that owns it: the chat's log
+// and ENTER's send, senyaak/pigs-of-worldwar#719. Record 49's arrival motion
+// (its update, unread) is named in senyaak/pigs-of-worldwar#701's PR.
+
+import { byId } from '../dom'
+import { SCREEN, feText, loadFrontend } from '../barScreen'
+import type { Font } from '../font'
+import { loadSprites } from '../sprites'
+import type { SpriteSet } from '../sprites'
+import { ItemKind, itemBoxes } from '../itemBox'
+import { TitledKind, titleBox } from '../titleBox'
+import { foldBox } from '../frontendBox'
+import { typedChar } from './typing'
+import { reportFailure } from '../../failures/report'
+import { FRAME_SECONDS } from '../../../../lib/game/ballistics'
+import { shownName } from '../../../../lib/game/network/lobby'
+import type { Lamps } from '../../../../lib/game/network/lobby'
+import { LineTyped, chatTakes, typeLine } from '../../../../lib/game/network/line'
+import type { NetPlayer } from '../../../../lib/game/network/wire'
+import type { SetUpSide } from '../../../../lib/game/multiPlayerSetup'
+
+const ART = ['netcha2', 'light1', 'light3', 'nations']
+/** NETWORK: PLAYERS, fetext 159, and PRESS TAB TO START, 463. */
+const TITLE = 159
+const PRESS_TAB = 463
+/** Where the board stands, editable from the console like every screen's:
+ * `netcha2`'s corner (0x41E365) and the four slots' numbers (a, b, c, d),
+ * 0x41E37E..0x41E40B. */
+export interface PlayersLayout {
+  board: { x: number; y: number }
+  slots: [number, number, number, number][]
+}
+const playersLayout = (): PlayersLayout => ({
+  board: { x: -2, y: 0 },
+  slots: [
+    [272, 363, 40, 363],
+    [272, 401, 40, 401],
+    [601, 363, 371, 363],
+    [601, 401, 371, 401]
+  ]
+})
+/** A lamp's height, and a tab's size (0x41E4DE, 0x41E476..0x41E47C). */
+const LAMP_HEIGHT = 38
+const TAB = { width: 22, height: 17, columns: 2 }
+/** The chat box, (179, 192) in the frontend's own units (0x42E9E8..0x42E9FC). */
+const CHAT = foldBox({ x: 179, y: 192, width: 682 }, 0, { x: 0, y: 0 })
+/** The `<` shows on 10 passes of every 21, a counter running −10..10
+ * (0x42EA7E..0x42EA9E, 0x42EACE..0x42EAD7). */
+const BLINK = { from: -10, to: 10 }
+const TICK_MS = FRAME_SECONDS * 1000
+
+export interface PlayersScreen {
+  load(): Promise<void>
+  enter(): void
+  leave(): void
+  selected(): number
+  labels(): string[]
+  values(): (string | null)[]
+  flipping(): boolean
+  layout: PlayersLayout
+  type(char: string): void
+  /** The line being typed. */
+  line(): string
+}
+
+export function initPlayersScreen(handlers: {
+  players: () => NetPlayer[]
+  lamps: () => Lamps
+  /** This machine's own army, which its own slot shows. */
+  ownSide: () => SetUpSide | null
+  ownSlot: () => number
+  hosting: () => boolean
+  /** TAB on the host. */
+  onTab: () => void
+  /** ESC, or BACKSPACE on an empty line: back to the PLAYER screen. */
+  onBack: () => void
+}): PlayersScreen {
+  const canvas = byId<HTMLCanvasElement>('netplayers-screen')
+  canvas.width = SCREEN.width
+  canvas.height = SCREEN.height
+  let art: SpriteSet | null = null
+  let fonts: { lit: Font; plain: Font } | null = null
+  let loaded = false
+  let visible = false
+  let line = ''
+  let blink = BLINK.from
+  const layout = playersLayout()
+  const boxes = itemBoxes(ItemKind.Lobby)
+  const titleAt = titleBox(TitledKind.Lobby)
+
+  const names = (): string[] => handlers.players().map((player) => shownName(player.name))
+
+  const typed = (char: string): void => {
+    if (char === '\t') {
+      if (handlers.hosting()) handlers.onTab()
+      return
+    }
+    if (!chatTakes(char)) return
+    const next = typeLine(line, char)
+    line = next.line
+    if (next.typed === LineTyped.Back) handlers.onBack()
+  }
+
+  // The window's key-down returns before its key table here (0x47EC1B): only
+  // characters act, so no menu binding is made at all.
+  window.addEventListener('keydown', (event) => {
+    if (!visible) return
+    const char = typedChar(event)
+    if (char === null) return
+    event.preventDefault()
+    typed(char)
+  })
+
+  const nationOf = (slot: number, player: NetPlayer): number | null => {
+    const side = slot === handlers.ownSlot() ? handlers.ownSide() : player.side
+    return side === null ? null : side.nation
+  }
+
+  const draw = (): void => {
+    const context = canvas.getContext('2d')
+    if (!context || !art || !fonts) return
+    const { lit, plain } = fonts
+    context.drawImage(art.get('netcha2').image, layout.board.x, layout.board.y)
+    const lamps = handlers.lamps()
+    const players = handlers.players()
+    const sprites = art
+    const nations = sprites.get('nations')
+    layout.slots.forEach(([a, b, c, d], slot) => {
+      const player = players[slot]
+      const nation = player === undefined ? null : nationOf(slot, player)
+      if (nation !== null) {
+        context.drawImage(nations.image, 9 * nation + 2, 0, TAB.columns, nations.height, c + 10, d + 15, TAB.width, TAB.height)
+      }
+      const lamp = sprites.get(lamps[slot] ? 'light3' : 'light1')
+      context.drawImage(lamp.image, a, b, lamp.width, LAMP_HEIGHT)
+      // The width negated: the same lamp mirrored, from c back to c − width.
+      context.save()
+      context.translate(c, d)
+      context.scale(-1, 1)
+      context.drawImage(lamp.image, 0, 0, lamp.width, LAMP_HEIGHT)
+      context.restore()
+    })
+    names().forEach((name, row) => {
+      const box = boxes[row]
+      if (box === undefined) return
+      const font = row === 0 ? lit : plain
+      font.draw(context, name, Math.round(box.x + (box.width - font.measure(name)) / 2), box.y)
+    })
+    const title = feText(TITLE)
+    plain.draw(context, title, Math.round(titleAt.x + (titleAt.width - plain.measure(title)) / 2), titleAt.y)
+    // The chat box: a new line, then `> ` and the line in capitals, the `<`
+    // blinking; on the host a new line and PRESS TAB TO START.
+    const pitch = plain.height
+    const typedLine = `> ${line.toUpperCase()}${blink > 0 ? '<' : ''}`
+    plain.draw(context, typedLine, CHAT.x, CHAT.y + pitch)
+    if (handlers.hosting()) plain.draw(context, feText(PRESS_TAB), CHAT.x, CHAT.y + 2 * pitch)
+  }
+
+  let frame = 0
+  let ticked = 0
+  const paint = (now: number): void => {
+    frame = requestAnimationFrame(paint)
+    const due = Math.floor((now - ticked) / TICK_MS)
+    if (due <= 0) return
+    ticked += due * TICK_MS
+    for (let i = 0; i < due; i++) blink = blink >= BLINK.to ? BLINK.from : blink + 1
+    draw()
+  }
+  const run = (on: boolean): void => {
+    if (on && loaded && frame === 0) {
+      ticked = performance.now()
+      frame = requestAnimationFrame(paint)
+    }
+    if (!on && frame !== 0) {
+      cancelAnimationFrame(frame)
+      frame = 0
+    }
+  }
+
+  return {
+    async load() {
+      if (loaded) return
+      try {
+        const [shared, sprites] = await Promise.all([loadFrontend(), loadSprites(ART)])
+        fonts = { lit: shared.lit, plain: shared.plain }
+        art = sprites
+      } catch (error) {
+        reportFailure('loading the NETWORK: PLAYERS screen', error)
+        return
+      }
+      loaded = true
+      run(visible)
+    },
+    enter() {
+      visible = true
+      // Entering a record of layout 18 or 22 clears the typing line (0x42E9B0,
+      // 0x42CD83).
+      line = ''
+      run(true)
+    },
+    leave() {
+      visible = false
+      run(false)
+    },
+    selected: () => 0,
+    labels: names,
+    values: () => names().map(() => null),
+    flipping: () => !loaded,
+    layout,
+    type(char) {
+      if (visible) typed(char)
+    },
+    line: () => line
+  }
+}
