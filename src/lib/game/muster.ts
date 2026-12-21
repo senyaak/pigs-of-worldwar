@@ -398,13 +398,16 @@ export interface MusterParts {
  * for a skirmish — and picks the record each pig is built from
  * (lib/game/classRecords.ts). `secondLap` is the campaign's, which the battle
  * setup hands the computer (`Game.secondLap`), and
- * `scoreGame` a DEATH MATCH's (`Game.scoreGame`).
+ * `scoreGame` a DEATH MATCH's (`Game.scoreGame`). `selectPig` is whether it
+ * plays under the custom game's SELECT PIG option
+ * (lib/game/selectPigOption.ts, `selectPigInBattle`); the campaign never does.
  */
 export function musterGame(
   parts: MusterParts,
   players: number = PLAYERS,
   secondLap = false,
-  scoreGame: ScoreGame | null = null
+  scoreGame: ScoreGame | null = null,
+  selectPig: Game['selectPig'] = false
 ): Game {
   const { squads, map, ground, bodyOf } = parts
   return new Game({
@@ -423,6 +426,7 @@ export function musterGame(
         body: bodyOf(at.pigClass ?? 0)
       }))
     ),
-    turnSeconds: turnSecondsFor(map)
+    turnSeconds: turnSecondsFor(map),
+    selectPig
   }, players, secondLap, scoreGame)
 }

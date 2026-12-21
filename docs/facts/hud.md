@@ -142,11 +142,38 @@
   colour spread inside a cell can differ (§ What is still open); the remake's
   ground is drawn as it always is in these views.
 
-- `[CHECK — remake]` **One number on the dashboard is the remake's own**: the
-  GREEN the dial's face is filled in (the archive ships the beaded RIM and no disc
-  behind it, so the face is a filled ellipse matched to play). Correct it against
-  play. The heart's ×2 is `[exe]`: the original's plate heart is a GLYPH of the
-  plate font, blinking, riding the same ×2 vertical stretch the battle draws every
+- `[exe]` **The aim dial's face is green where the aim can go and red where it
+  cannot** (`library/aim-dial.md`, senyaak/pigs-disasm#466). The brass is always
+  drawn. Over it, four 45° fans (`wedge1`, `wedge2` and their flipped twins), the
+  stops `divide1`/`divide2` and the needle `angpoint` fade in over 17 pictures
+  when a weapon that aims (6..34, 39..50: 0x46909E) is taken out, and out over 17
+  when it is put away; the menu opening puts it away (0x4584E0, 0x492A6E). The
+  fans are 0x32C832 or 0xC83232 at most 51 of 255, a fifth opaque, and under the
+  library's alpha test of 8 not drawn, so the first two steps of a fade show no
+  face; the stops and the needle end solid. The needle shows the chosen first
+  angle while the dial fades in, then the aim, level pointing left and up up
+  (0x458584). Which fans, which stops and which first angle (0x45C130):
+  - a gun, 6..18 but 16: all green, no stop, from level;
+  - a lob, 19..34 but 28 (also 39..44, 47..49 on foot): all green, no stop, from
+    45° up;
+  - 16 GUIDED MISSILE, 28 MORTAR, 50 JETPACK: the steep upper quarter green, the
+    rest red, a stop at 45° up, the needle never shown lower;
+  - the BIG_GUN: level..45° up green, stops at level and 45° up;
+  - any vehicle: both upper quarters green, both lower red, a stop at level;
+  - the PILLBOX: 45° up..45° down green, stops at 45° up and 45° down;
+  - a tent or the shelter: nothing written, and nothing there raises the dial.
+
+  The choice is made for the local player when the skill menu shuts after the
+  weapon slot's counter has run down to 0 (0x4594EF): five pictures from a fresh
+  counter, fewer after a short open left it lower (an exe defect,
+  [exe-fixes.md](exe-fixes.md)); for another side on the first picture a new
+  skill is in hand (0x458535). Each piece stands at its record's place against
+  `ang1`'s (0x4CF468, 0x4CF580, 0x4CF620). The dial runs once a picture of the
+  screen's time, under the pause too, as the map does. `lib/game/aimDial.ts`,
+  `src/renderer/src/ui/hud/dial.ts`; `unit/aimDial.spec.ts`,
+  `e2e/002/aim-dial.spec.ts`.
+- `[exe]` The heart's ×2: the original's plate heart is a GLYPH of the plate
+  font, blinking, riding the same ×2 vertical stretch the battle draws every
   glyph with (text/notes.md).
 - `[gap]` **The power gauge and the weapon icons wait for a weapon.**
   `newpow1..7` and `powg1` are the gauge — which the original shows only when

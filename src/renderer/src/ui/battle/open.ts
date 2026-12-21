@@ -24,6 +24,8 @@ import { fieldGenerated } from '../../../../lib/game/generated/fielding'
 import type { GeneratedLevel } from '../../../../lib/game/generated/launch'
 import { dropStream } from '../../../../lib/game/generated/pigDrop'
 import { pigsPerSide } from '../../../../lib/game/multiPlayerFielding'
+import { SELECT_PIG_DEFAULT, selectPigInBattle } from '../../../../lib/game/selectPigOption'
+import type { SelectPigRow } from '../../../../lib/game/selectPigOption'
 import type { OwnSquad } from '../../../../lib/game/muster'
 import { FIRST_LAP } from '../../../../lib/game/missionStep'
 import type { LapByte } from '../../../../lib/game/missionStep'
@@ -103,9 +105,11 @@ export interface CampaignSquad extends OwnSquad {
  * squads come down under canopies or stand on their markers at once. `trees`
  * is the map's own chance, which its trees are picked by at High Detail.
  * `setUp` is a MULTI-PLAYER game's sides, none in any other; `scoreGame` a
- * DEATH MATCH's score game, null for any other battle (lib/game/deathMatch.ts).
- * `generated` is the level the launch made when GENERATE chose it
- * (lib/game/generated/launch.ts), its map `name`; null for a level with files. */
+ * DEATH MATCH's score game, null for any other battle (lib/game/deathMatch.ts);
+ * `selectPig` the FIELD CONDITIONS row SELECT PIG as the front end keeps it
+ * (lib/game/selectPigOption.ts); and `generated` the level the launch made
+ * when GENERATE chose it (lib/game/generated/launch.ts), its map `name`; null
+ * for a level with files. */
 export const start = async (
   core: UiCore,
   name: string,
@@ -117,6 +121,7 @@ export const start = async (
   trees: Random = Math.random,
   setUp: readonly SetUpSide[] = [],
   scoreGame: ScoreGame | null = null,
+  selectPig: SelectPigRow = SELECT_PIG_DEFAULT,
   generated: GeneratedLevel | null = null
 ): Promise<Opened> => {
   const { canvasHost, hud, speech, input, mode, level, detail, state } = core
@@ -360,7 +365,10 @@ export const start = async (
     },
     players,
     own !== undefined && own.lap > FIRST_LAP,
-    scoreGame
+    scoreGame,
+    // `[game+0x321]`: the row's byte, in a game of more than one side only
+    // (0x430862..0x430869, 0x43093A..0x430943).
+    selectPigInBattle(selectPig, players)
   )
 
   state.scene?.dispose()

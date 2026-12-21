@@ -45,6 +45,10 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
   } = core
   // Mode 13: the line holds nobody from here on (`terrain/boundary.md`).
   state.loco.heldAtLimit = false
+  // …and it is written over PIG SELECTION too, the turn's clock run out
+  // before the side's pig was taken (0x4944DA over mode 5;
+  // lib/game/battle/selection.ts).
+  state.selection = null
   // …and `Game::EndTurn` raises the turn clock's hold (0x4944B0): the clock
   // stands through the beat (lib/game/clockHold.ts). A MEDIC or a HIDE comes
   // here without it, from the wait after its clip (0x494632..0x494641), and

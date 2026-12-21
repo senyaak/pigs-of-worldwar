@@ -250,3 +250,27 @@ test('a pig is in the way of another pig', { tag: '@nodata' }, () => {
   run(clear, query, new ObstacleField([]), { walk: 1 }, 3)
   expect(clear.z).toBeGreaterThan(1024 + PIG_SIDE)
 })
+
+test('#671 R2: a box put in mid-battle is met, moves, and is taken out for good', { tag: '@nodata' }, () => {
+  // exe: objects/airship.md § The ambient airship — the battle builds the
+  // airship's body in the physics when it sends it (0x47079B, 0x499ECA), and
+  // its deletion takes the body with it (objects/vehicle-wreck.md § The
+  // destructor). Its box is kind 5's, 1024 each way (0x499D5B).
+  const field = new ObstacleField([])
+  const box = { id: -1, x: 0, z: 0, top: -6000, bottom: -3952, halfX: 1024, halfZ: 1024, turn: 0, sloped: false, tilt: { pitch: 0, roll: 0 } }
+  field.add(box)
+  expect(field.stopper(0, -5000, 0)).toBe(-1)
+  expect(field.stopper(1000, -5000, 1000)).toBe(-1)
+  expect(field.blocks(0, 0, -4000, 0)).toBe(true)
+  expect(() => field.add({ ...box })).toThrow()
+  // Moved, it is met where it now is and not where it was — far past the
+  // cells it was filed under first.
+  field.moveTo(-1, { x: 8000, z: 0, turn: 0, top: -6000, bottom: -3952, tilt: { pitch: 0, roll: 0 } })
+  expect(field.stopper(0, -5000, 0)).toBeNull()
+  expect(field.stopper(8000, -5000, 0)).toBe(-1)
+  // No record placed it: a field built from the same records never had it.
+  expect(field.changes()).toEqual({ gone: [], moved: [] })
+  field.discard(-1)
+  expect(field.stopper(8000, -5000, 0)).toBeNull()
+  expect(field.live()).toEqual([])
+})

@@ -35,6 +35,7 @@ const MODES: ControlMode[] = [
   'missing',
   'watching',
   'starting',
+  'selecting',
   'battle',
   'sights',
   'charging',
