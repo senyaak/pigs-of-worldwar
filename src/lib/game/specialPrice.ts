@@ -30,7 +30,7 @@
 import type { FieldPig } from './ai'
 import type { BuildingSpot } from './buildingPrice'
 import type { Slot } from './inventory'
-import type { Rand } from './ambientAirship'
+import type { Rand } from './random'
 import { lobOf } from './grenade'
 import type { CrateSpot } from './lister'
 import { isMine, laidDamage } from './mines'

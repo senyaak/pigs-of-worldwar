@@ -40,7 +40,7 @@ test('R2: START MISSION plays the campaign\'s next mission', { tag: '@nodata' },
   // map 3, DEVI.
   expect(nextMap(later)).toBe('DEVI')
   // …and a win moves it on, so the next START MISSION plays the one after.
-  const won = finishMission(later, later.squad, 1, 0, MADE_AT)
+  const won = finishMission(later, later.squad, 0, MADE_AT)
   expect(startMissionGoes(won, false)).toBe(StartGoes.Launch)
   expect(nextMap(won)).toBe(mapAt(5))
   // exe: frontend/confirm-box.md, 0x42C10E — position 0 asks PLAY TRAINING

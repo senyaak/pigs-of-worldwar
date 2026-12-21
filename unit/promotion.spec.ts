@@ -49,7 +49,7 @@ test('#91 a career chosen is remembered for good, whatever becomes of its pig', 
   // place (0x4848B5, lib/game/roster.ts): still chosen.
   const order = [1, 2, 0]
   const squad = chosen.squad.map((pig, slot) => (slot < order.length ? { ...pig, fell: order[slot] } : pig))
-  const after = finishMission(chosen, squad, 1, 0, '2026-08-18T01:00:00Z')
+  const after = finishMission(chosen, squad, 0, '2026-08-18T01:00:00Z')
   expect(after.squad.every((pig) => pig.rank === 0)).toBe(true)
   expect(after.careerChosen).toBe(true)
 })

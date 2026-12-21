@@ -15,7 +15,7 @@
 //
 // Pure: one exe frame (`FRAME_SECONDS`) per `stepBird`.
 
-import type { Rand } from './ambientAirship'
+import type { Rand } from './random'
 import { KIND, targetCell } from './animals'
 import type { Animal } from './animals'
 import { ANGLE_UNITS, bearingOf } from './targeting'

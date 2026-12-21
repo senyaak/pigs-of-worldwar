@@ -12,6 +12,7 @@
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { burstPoint } from '../src/lib/game/burstPoint'
 import { GUIDED_EFFECT_ID, HEAL_EFFECT_ID, HOMING_EFFECT_ID, LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { PROJECTILE_MASS, pushes } from '../src/lib/game/blastSweep'
 import type { Sweep } from '../src/lib/game/blastSweep'
@@ -175,9 +176,11 @@ test('R1 an explosion beside it sets it off, one frame along its push', { tag: '
     expect(across).toBeCloseTo(54.17, 2)
     const blast = rig.bursts()
     expect(blast, rig.name).toHaveLength(1)
-    expect(blast[0].at.x).toBeCloseTo(was.x + was.vx + across, 6)
-    expect(blast[0].at.y).toBeCloseTo(was.y + was.vy - 2 * across, 6)
-    expect(blast[0].at.z).toBeCloseTo(was.z + was.vz, 6)
+    // exe: 0x432862..0x4328A8 — the burst is that point made whole (lib/game/burstPoint.ts).
+    const there = burstPoint({ x: was.x + was.vx + across, y: was.y + was.vy - 2 * across, z: was.z + was.vz })
+    expect(blast[0].at.x).toBeCloseTo(there.x, 6)
+    expect(blast[0].at.y).toBeCloseTo(there.y, 6)
+    expect(blast[0].at.z).toBeCloseTo(there.z, 6)
   }
 })
 
@@ -216,9 +219,11 @@ test('R1 a gas or healing cloud sets it off too, with no push', { tag: '@nodata'
       rig.frame()
       const blast = rig.bursts()
       expect(blast, rig.name).toHaveLength(1)
-      expect(blast[0].at.x).toBeCloseTo(was.x + was.vx, 6)
-      expect(blast[0].at.y).toBeCloseTo(was.y + was.vy, 6)
-      expect(blast[0].at.z).toBeCloseTo(was.z + was.vz, 6)
+      // exe: 0x432862..0x4328A8 — the burst is that point made whole (lib/game/burstPoint.ts).
+      const there = burstPoint({ x: was.x + was.vx, y: was.y + was.vy, z: was.z + was.vz })
+      expect(blast[0].at.x).toBeCloseTo(there.x, 6)
+      expect(blast[0].at.y).toBeCloseTo(there.y, 6)
+      expect(blast[0].at.z).toBeCloseTo(there.z, 6)
     }
   }
 })
@@ -266,8 +271,10 @@ test('R1 the homing missile is set off in its arming fall too', { tag: '@nodata'
   const across = (GRENADE_FORCE * (1 - (3 * 512) / (4 * GRENADE_RADIUS))) / PROJECTILE_MASS
   const blast = rig.bursts()
   expect(blast).toHaveLength(1)
-  expect(blast[0].at.x).toBeCloseTo(was.x + was.vx + across, 6)
-  expect(blast[0].at.y).toBeCloseTo(was.y + was.vy - 2 * across, 6)
+  // exe: 0x432862..0x4328A8 — the burst is that point made whole (lib/game/burstPoint.ts).
+  const there = burstPoint({ x: was.x + was.vx + across, y: was.y + was.vy - 2 * across, z: 0 })
+  expect(blast[0].at.x).toBeCloseTo(there.x, 6)
+  expect(blast[0].at.y).toBeCloseTo(there.y, 6)
 })
 
 test('R1 once a blast has the guided missile, a FIRE press does not set it off again', { tag: '@nodata' }, () => {

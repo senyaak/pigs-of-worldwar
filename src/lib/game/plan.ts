@@ -32,7 +32,7 @@ import type { Deed } from './lister'
 import { listPlans } from './planList'
 import type { Entry } from './planList'
 import { priceShot } from './shotPrice'
-import { exeRand } from './ambientAirship'
+import { exeRand } from './random'
 import { SKILL } from './skills'
 import { isCharge, priceCharge, priceSpecial } from './specialPrice'
 import { priceStand } from './standPrice'
@@ -166,9 +166,8 @@ export function thinkList(ask: ThinkAsk): Thinking {
         target: deed.target,
         field: world.field,
         centre: world.centre,
-        // `[ai+0x509]`: the remake's campaign has no second lap
-        // (docs/facts/computer-aim.md).
-        secondLap: false,
+        // `[ai+0x509]`, the campaign's second lap (`Game.secondLap`).
+        secondLap: world.secondLap,
         airCalled: world.airCalled,
         round: world.round,
         players: world.players,

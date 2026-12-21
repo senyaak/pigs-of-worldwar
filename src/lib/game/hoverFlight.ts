@@ -12,7 +12,7 @@
 //
 // Pure: one exe frame (`FRAME_SECONDS`) per `stepHover`.
 
-import type { Rand } from './ambientAirship'
+import type { Rand } from './random'
 import { KIND, Species } from './animals'
 import type { Animal } from './animals'
 import { HOVER, HOVER_MASK, seek } from './animalSeek'

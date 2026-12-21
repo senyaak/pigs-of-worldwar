@@ -157,17 +157,13 @@ A loss and a retry (ESC on the win's debrief) play none. ESC ends
 the film on screen only: the next still plays (0x47E7C9..0x47E7D4 read no
 skip-the-rest flag). Then the squad screen.
 
-**The "three or more fallen" row counts only the pigs down now** in the
-remake. The exe counts every slot still carrying an order of death, and a pig
-that fell in an earlier battle and came back keeps its order until it fights
-again (0x4509F5), so a reserve pig back from an earlier battle counts on the
-FINAL win too — a defect of the exe (`army/campaign-lap.md` § 1); and after
-that stop's `fmv 07` the exe goes to MULTI-PLAYER SELECT LEVEL, not the squad
-(`army/campaign-lap.md` § 6, 0x47E823..0x47E82E). Both are
-senyaak/pigs-of-worldwar#706's R6. The save keeps no lap byte yet and
-steps 25 to 26 whatever the fallen, so every finish is a first one
-(senyaak/pigs-of-worldwar#706). Between the films and the squad the grunt
-crosses `pigbkpc1` ([load-screen.md](load-screen.md)).
+**The "three or more fallen" row counts as the exe counts**: every slot
+still carrying an order of death, so a reserve pig back from an earlier
+battle counts on the FINAL win too — a defect of the exe, built as it is
+([exe-fixes.md](exe-fixes.md)); and after that stop's `fmv 07` the front end
+opens on MULTI-PLAYER SELECT LEVEL, not the squad
+([campaign-lap.md](campaign-lap.md)). Between the films and the squad the
+grunt crosses `pigbkpc1` ([load-screen.md](load-screen.md)).
 
 ## The PRYING PIGS show
 
@@ -202,5 +198,6 @@ and is back on the squad after.
 - **It plays again on every START**: nothing in the show lowers the flag.
 - The other ways to the flag are not built: the multi-player RENAME TEAM,
   which runs the same compare and lowers it with two or more sides, has no
-  screen in the remake; the name given after the campaign's second
-  completion (0x4270A2..0x4270E3) is senyaak/pigs-of-worldwar#706's R5.
+  screen in the remake. The name given after the campaign's second
+  completion (0x4270A2..0x4270E3) is built ([campaign-lap.md](campaign-lap.md)):
+  from then on no mission of that army starts.

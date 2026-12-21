@@ -11,7 +11,8 @@
 // The original's record holds the same things and a few more, and where a
 // field is the same field its address is named so the two can be compared:
 // the team's name at `team+0x270`, its nation at `+0x28E`, the campaign
-// position at `+0x53`, the enemy nations at `+0x54`, the draft counter at
+// position at `+0x53`, the lap byte at `+0x54`, the enemy nations from
+// `+0x55` (position 1's; `army/campaign-lap.md` § 4), the draft counter at
 // `+0x28F`, and eight 64-byte pig slots from `+0x70` (`army/notes.md`) —
 // each pig's voice rotations among them, at the slot's `+0x04..+0x06`.
 //
@@ -22,10 +23,12 @@
 import { isArmySettings, newArmySettings } from './armySettings'
 import type { ArmySettings } from './armySettings'
 import { fillEnemies } from './enemies'
+import { GRUNT } from './game'
 import { LARD } from './nations'
-import { CAMPAIGN_LENGTH, freeBonus, mapAt, showsDebrief } from './missions'
+import { CAMPAIGN_LENGTH, fieldedAt, freeBonus, mapAt, showsDebrief } from './missions'
 import { seeded } from './random'
-import { regroup, SQUAD_SIZE, type Pig } from './roster'
+import { endFallen, FIRST_LAP, LAPS_DONE, missionStep, wrapped, type LapByte } from './missionStep'
+import { regroup, SQUAD_SIZE, writeBack, type Pig } from './roster'
 import { freshRotations, isRotations } from './voiceRotations'
 
 /**
@@ -59,13 +62,17 @@ import { freshRotations, isRotations } from './voiceRotations'
  * its team's nation (`frontend/mardy-pigs.md` § The pigs; lib/game/mardyPigs.ts).
  * A v6 file IS read.
  *
+ * **8 added the team's `lap`**, the lap byte `+0x54`, and each pig's
+ * `deathOrder`, the slot's `+0x2C`: the end of the campaign reads both
+ * (`army/campaign-lap.md` § 1; lib/game/missionStep.ts). A v7 file IS read.
+ *
  * **`medals` and `fought` are gone without a step**: the per-position records
  * of what each mission yielded and who finished it were the remake's own, for
  * a between-mission replay the exe does not have, and the team record keeps
  * neither (`army/notes.md` § Header). A file that still carries them reads as
- * it is, both dropped at the door (`parse`), so the version stays 7.
+ * it is, both dropped at the door (`parse`), so the version stays 8.
  */
-export const SAVE_VERSION = 7
+export const SAVE_VERSION = 8
 
 /**
  * The three KINDS of medal one run earns, the debrief's award counted apart:
@@ -89,13 +96,19 @@ export interface SaveGame {
   nation: number
   /**
    * How far down `CAMPAIGN` the team has got: the position of the mission to
-   * play NEXT, and `CAMPAIGN_LENGTH` once there is none. The original keeps
-   * exactly this in one byte and ends the campaign when it reaches 26.
+   * play NEXT. The original keeps exactly this in one byte: winning FINAL
+   * takes it round to 1, or leaves it at 26, `CAMPAIGN_LENGTH`, where the
+   * campaign has stopped (lib/game/missionStep.ts).
    */
   position: number
+  /** The lap byte `+0x54`: 0 on the first lap, 1 on the second, 2 after it
+   * (lib/game/missionStep.ts). */
+  lap: LapByte
   /** The nation faced at each position, indexed by position — rolled ONCE at
-   * creation, the original's own way (`lib/game/enemies.ts`), and re-stamped
-   * with the nation actually fought as each mission ends (0x484F2E). */
+   * creation, the original's own way (`lib/game/enemies.ts`), and stamped
+   * with the PLAYER's own nation as each paid win ends (`SetOpponent` at
+   * 0x484F2E, `army/campaign-lap.md` § 4): a won position is ours on the
+   * campaign map, and on the second lap it is the enemy, the former nation. */
   enemies: number[]
   /** Eight slots, always. */
   squad: Pig[]
@@ -124,7 +137,8 @@ export interface SavedArmy extends SaveGame {
   settings: ArmySettings
 }
 
-/** A campaign that has been played to the end. */
+/** A campaign that has stopped at 26: FINAL first won with three or more
+ * fallen (lib/game/missionStep.ts). It has no next mission. */
 export const isComplete = (save: SaveGame): boolean => save.position >= CAMPAIGN_LENGTH
 
 /** How many medals a run earned - the award's count of them. */
@@ -201,6 +215,8 @@ export function newGame(
     name,
     nation,
     position: 0,
+    // `Team::Create` zeroes the lap byte (0x4826E6).
+    lap: FIRST_LAP,
     enemies: drawn,
     squad,
     drafts: 0,
@@ -258,26 +274,41 @@ export const survivalBonus = (position: number, losses: number): boolean =>
  * leaves is a squad of eight ready for the mission the position now names.
  *
  * `squad` is the roster as the battle left it, with `fell` set on whoever went
- * down (`lib/game/roster.ts`). `enemy` is the nation that was fought, kept
- * against the position that was played, the way the original keeps it.
+ * down (`lib/game/roster.ts`); the writeback stores each fielded pig's order
+ * in its slot first (`writeBack`, 0x497930), which the step's fallen count
+ * reads (`endFallen`).
+ *
+ * A paid win — every one the debrief shows — stamps the PLAYER's own nation
+ * over the enemy at the position played (`SetOpponent(pos − 1, +0x28E)`,
+ * 0x484ECD..0x484F2E, `army/campaign-lap.md` § 4).
+ *
+ * Winning FINAL takes the campaign round (lib/game/missionStep.ts): every pig
+ * a Grunt again and the promotion points 0 (0x450A40..0x450A56,
+ * 0x450A82..0x450A9B); the names, identities, languages, missions and scores
+ * stay (`army/campaign-lap.md` § 1). Or, three or more fallen on the first
+ * lap, it stops at 26 with the points the debrief paid.
  */
 export function finishMission(
   save: SaveGame,
   squad: Pig[],
-  enemy: number,
   tokens: number,
   now: string
 ): SaveGame {
-  const { squad: next, drafts } = regroup(squad, save.drafts, save.nation)
+  const written = writeBack(squad, fieldedAt(save.position))
+  const played = { position: save.position, lap: save.lap }
+  const step = missionStep(played, endFallen(written))
+  const round = wrapped(played, step)
+  const { squad: next, drafts } = regroup(written, save.drafts, save.nation)
   const enemies = save.enemies.slice()
-  enemies[save.position] = enemy
+  if (showsDebrief(save.position)) enemies[save.position] = save.nation
   return {
     ...save,
-    position: Math.min(save.position + 1, CAMPAIGN_LENGTH),
+    position: step.position,
+    lap: step.lap,
     enemies,
-    squad: next,
+    squad: round ? next.map((pig) => ({ ...pig, rank: GRUNT })) : next,
     drafts,
-    tokens,
+    tokens: round ? 0 : tokens,
     savedAt: now
   }
 }
@@ -312,6 +343,7 @@ export function parse(text: string): SavedArmy | null {
   if (typeof save.name !== 'string' || typeof save.savedAt !== 'string') return null
   if (!isCount(save.nation) || save.nation > LARD) return null
   if (!isCount(save.position) || save.position > CAMPAIGN_LENGTH) return null
+  if (!isCount(save.lap) || save.lap > LAPS_DONE) return null
   if (!isCount(save.drafts) || !isCount(save.tokens)) return null
   if (typeof save.careerChosen !== 'boolean') return null
   if (!Array.isArray(save.enemies) || !save.enemies.every(isCount)) return null
@@ -417,6 +449,26 @@ function upgrade(save: Partial<SavedArmy>): void {
     }
     save.version = 7
   }
+  if (save.version === 7) {
+    // v7 → v8: the lap byte and each pig's order of death. A v7 build had no
+    // lap, so 0, and cleared a pig's order when it got up, so every pig of its
+    // file, all standing, holds `Pig::Init`'s −1 as far as it knew. It kept
+    // the ROLL at each position won where the debrief stamps the player's own
+    // nation (0x484F2E): every position behind the file's gets the stamp now,
+    // a paid win's — the training ground's is no paid win. Lists and fields
+    // that are not ones are left for the checks to refuse.
+    save.lap = FIRST_LAP
+    if (Array.isArray(save.squad)) {
+      for (const pig of save.squad as unknown[]) {
+        if (typeof pig === 'object' && pig !== null) (pig as Partial<Pig>).deathOrder = -1
+      }
+    }
+    const { enemies, position, nation } = save
+    if (Array.isArray(enemies) && isCount(position) && isCount(nation)) {
+      for (let won = 0; won < position; won++) if (showsDebrief(won)) enemies[won] = nation
+    }
+    save.version = 8
+  }
 }
 
 /** Whether a list off the disk holds a pig past GRUNT, class 0. A list or a
@@ -452,6 +504,8 @@ function isPig(value: unknown): value is Pig {
     isCount(pig.score) &&
     typeof pig.fell === 'number' &&
     Number.isInteger(pig.fell) &&
+    typeof pig.deathOrder === 'number' &&
+    Number.isInteger(pig.deathOrder) &&
     isRotations(pig.rotations) &&
     typeof pig.lossMark === 'boolean'
   )

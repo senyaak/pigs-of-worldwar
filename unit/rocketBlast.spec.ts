@@ -113,6 +113,10 @@ test('R1: a 15 ROCKET into a pig goes off in its blast, and the touch hurts noth
   expect(seen[0].at.y).toBeCloseTo(-160, 6)
   expect(seen[0].at.z).toBeGreaterThan(1024 - 200)
   expect(seen[0].at.z).toBeLessThan(1024)
+  // …made whole: Detonate cuts each axis of the burst toward zero
+  // (`weapons/fire/blast-push-projectile.md` § Where the blast is centred,
+  // 0x4AE390 at 0x4328A1, the word at 0x4328A8).
+  expect(Number.isInteger(seen[0].at.z)).toBe(true)
   // exe: 0x47872F..0x478756 — `Pig::HitByProjectile` refuses kind 0x2E, so the
   // touch pays nothing, knocks nothing and sets no face; the one blow is the
   // blast's, inside its core.

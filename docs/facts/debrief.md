@@ -127,7 +127,7 @@
   −2 (`debrief/death-match-page.md`, 0x484F70). `lib/game/deathMatchPage.ts`;
   `unit/deathMatchPage.spec.ts`, `e2e/001/battle-results.spec.ts`. A battle
   picked under DEATH MATCH ends on it ([menu.md](menu.md)); its own rules are
-  senyaak/pigs-of-worldwar#542.
+  in [death-match.md](death-match.md).
 - `[exe]` **Both pages close the same way**: SPACE or FIRE held → the level
   select; ESC or the pad's ACTION held → the same level again; BACKSPACE does
   nothing and refuses ACTION for the rest of the page (`debrief/close-keys.md`,

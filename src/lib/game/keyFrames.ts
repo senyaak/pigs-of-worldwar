@@ -16,6 +16,13 @@
 // a clip put on past some of them, as the doorway's way out is — that is not
 // the same, and `createRowPump` is the exe's own one-a-frame pump.
 //
+// A REMOVED pig (`Pig.gone`, the exe's state 8) fires no row through either:
+// the pumps run only inside the pig update 0x46CB50, past its state-8 exit at
+// 0x46CBF9..0x46CC05 (`anim/clip-event-sounds.md` § Which rows fire at all).
+// It keeps whatever clip it wore, and a death that skips the dying clip can
+// leave one looping, so the gate is here, where every family's rows pass,
+// rather than in each caller's list of pigs.
+//
 // Pure, like the rest of lib/game: clips in, rows out.
 
 import type { Anim } from './anim'
@@ -55,7 +62,7 @@ export function createKeyCursor<Row extends KeyRow>(
     crossed(pig) {
       const worn = anim.wornBy(pig)
       const rows = rowsOf(worn.index)
-      if (!rows.length || worn.index === null) {
+      if (!rows.length || worn.index === null || pig.gone) {
         cursors.delete(pig.id)
         return []
       }
@@ -112,7 +119,7 @@ export function createRowPump<Row extends KeyRow>(
     crossed(pig) {
       const worn = anim.wornBy(pig)
       const rows = rowsOf(worn.index)
-      if (!rows.length || worn.index === null) {
+      if (!rows.length || worn.index === null || pig.gone) {
         indices.delete(pig.id)
         return []
       }

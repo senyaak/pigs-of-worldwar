@@ -9,8 +9,8 @@ and what it says, is printed by `pow.sarge.list()` (`SARGE_CATEGORIES` in
 11, 12),
 [../facts/sergeant-multiplayer.md](../facts/sergeant-multiplayer.md) (13..21)
 and [../facts/sergeant-promotion-hint.md](../facts/sergeant-promotion-hint.md)
-(22, whose line 7 is the MARDY PIGS campaign's and comes with
-senyaak/pigs-of-worldwar#706). Two things are left:
+(22, whose line 7 is the MARDY PIGS campaign's,
+[../facts/campaign-lap.md](../facts/campaign-lap.md)). Two things are left:
 
 - **02 and 04 do not follow the exe's arm yet**: the files are the wrong way
   round, and the count gates and the training and multiplayer exits are

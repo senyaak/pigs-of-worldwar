@@ -89,8 +89,9 @@ export function mardyCampaign(save: SaveGame, words: LardWords, random: Random, 
     missions: 0,
     score: 0,
     fell: -1,
-    // `Pig::Init(0)` zeroes them (0x482216..0x48224C) and the slot is
-    // written 2 (0x4826C5).
+    // `Pig::Init(0)` zeroes them and writes −1 into the order of death
+    // (0x482216..0x48224C), and the slot is written 2 (0x4826C5).
+    deathOrder: -1,
     rotations: freshRotations(),
     lossMark: false
   }))

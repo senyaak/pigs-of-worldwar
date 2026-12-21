@@ -24,7 +24,15 @@
   mission's record: a Team Lard pig's differ from its identity and its team's
   nation. A version 6 file reads with every pig's face its identity and its
   origin the team's nation, the only rows a version 6 build fielded
-  (0x4D3040). A saved nation may be 6, Team Lard. Version 1 has no way up:
+  (0x4D3040). A saved nation may be 6, Team Lard. Version 8 added the team's
+  `lap`, the lap byte `+0x54`, and each pig's `deathOrder`, the order of
+  death its slot keeps, `+0x2C` (`[exe]` `army/campaign-lap.md` § 1;
+  [campaign-lap.md](campaign-lap.md)). A version 7 file reads on the first
+  lap with every pig's order −1, which is all a version 7 build could know:
+  it cleared a pig's order when it got up. A version 7 build also kept the
+  roll at each position won, where the debrief stamps the player's own
+  nation (0x484F2E): every paid win behind the file's position is stamped at
+  the door. Version 1 has no way up:
   its medal count cannot be turned back into medals. Specs:
   `unit/save.spec.ts`, `unit/armySettings.spec.ts`, `unit/editSquad.spec.ts`.
 
@@ -34,7 +42,7 @@
   (0x484EC5..0x484F3D, `debrief/close-keys.md`), and there is no replay to
   bank against (`frontend/cheat-mission-select.md`). The remake's own
   `medals` and `fought`, kept for the replay #703 removed, are dropped at the
-  door with no version step, so a version 7 file that carries them reads with
+  door with no version step, so a file that carries them reads with
   everything else as it was (`parse` in `src/lib/game/save.ts`). Specs:
   `unit/save.spec.ts` (#703), `unit/campaign.spec.ts` (#703 R3).
 

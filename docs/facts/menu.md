@@ -320,8 +320,8 @@
   `unit/levelSelect.spec.ts`, `e2e/001/level-select.spec.ts`.
 - `[gap]` **What MULTI-PLAYER SELECT LEVEL does not do yet.** GENERATE lights
   and stays, with nothing beside it: senyaak/pigs-of-worldwar#545. LEVEL SETUP
-  the same: senyaak/pigs-of-worldwar#695. DEATH MATCH ends on the death match's page but
-  is played by the survival game's rules: senyaak/pigs-of-worldwar#542. The network game's list, which keeps to the
+  the same: senyaak/pigs-of-worldwar#695. DEATH MATCH plays the score game
+  ([death-match.md](death-match.md)). The network game's list, which keeps to the
   two-sided levels whatever the sides: senyaak/pigs-of-worldwar#701.
 - `[exe]` **QUIT asks first, on the kind-12 confirm box.** QUIT APPLICATION
   (record 1's item 3, action 1 to screen 43) and ESC on the main menu

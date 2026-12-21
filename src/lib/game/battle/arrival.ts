@@ -19,7 +19,9 @@ import type { BattleCore } from './core'
 export const letIn = (core: BattleCore): boolean => {
   const { game, dropIn, state } = core
   const coming = game.letIn()
-  for (const pig of coming) dropIn.arrive(pig)
+  // A pig the score game sent back gives its point up and comes down from
+  // where the respawn left it (0x46784B, lib/game/respawn.ts).
+  for (const pig of coming) dropIn.arrive(pig, core.respawns.arrived(pig))
   if (coming.length > 0) state.arriving = true
   return coming.length > 0
 }

@@ -11,6 +11,7 @@
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { burstPoint } from '../src/lib/game/burstPoint'
 import { HEAL_EFFECT_ID, JETPACK_EFFECT_ID, LOB_EFFECT_ID, burst } from '../src/lib/game/blast'
 import { PROJECTILE_MASS, pushes, sweepPush, sweeps } from '../src/lib/game/blastSweep'
 import type { Sweep } from '../src/lib/game/blastSweep'
@@ -132,9 +133,11 @@ test('R3 a blast sets the pack off in its first five frames, after one frame of 
   const blast = bursts()
   expect(blast).toHaveLength(1)
   const at = (blast[0] as Extract<BattleEvent, { kind: 'blasted' }>).at
-  expect(at.x).toBeCloseTo(was.x + was.vx + across, 6)
-  expect(at.y).toBeCloseTo(was.y + was.vy - 2 * across, 6)
-  expect(at.z).toBeCloseTo(was.z + was.vz, 6)
+  // exe: 0x432862..0x4328A8 — the burst is that point made whole (lib/game/burstPoint.ts).
+  const there = burstPoint({ x: was.x + was.vx + across, y: was.y + was.vy - 2 * across, z: was.z + was.vz })
+  expect(at.x).toBeCloseTo(there.x, 6)
+  expect(at.y).toBeCloseTo(there.y, 6)
+  expect(at.z).toBeCloseTo(there.z, 6)
   // exe: weapons/jetpack.md, 0x434E48 — the landing's own burst: the pilot
   // thrown off the top.
   expect(knocked).toEqual([pig])
@@ -244,9 +247,11 @@ test('R3 a gas or healing cloud sets it off too, with no push', { tag: '@nodata'
     const blast = bursts()
     expect(blast).toHaveLength(1)
     const at = (blast[0] as Extract<BattleEvent, { kind: 'blasted' }>).at
-    expect(at.x).toBeCloseTo(was.x + was.vx, 6)
-    expect(at.y).toBeCloseTo(was.y + was.vy, 6)
-    expect(at.z).toBeCloseTo(was.z + was.vz, 6)
+    // exe: 0x432862..0x4328A8 — the burst is that point made whole (lib/game/burstPoint.ts).
+    const there = burstPoint({ x: was.x + was.vx, y: was.y + was.vy, z: was.z + was.vz })
+    expect(at.x).toBeCloseTo(there.x, 6)
+    expect(at.y).toBeCloseTo(there.y, 6)
+    expect(at.z).toBeCloseTo(there.z, 6)
   }
 })
 

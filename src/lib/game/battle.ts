@@ -61,6 +61,7 @@ import type { ClipTiming } from './clips'
 import type { Corpses } from './corpses'
 import type { DamageNumbers } from './damage'
 import type { DropIn } from './dropIn'
+import type { Respawns } from './respawn'
 import type { Drowning } from './drowning'
 import type { EffectField } from './effectField'
 import type { EndOfGame } from './endOfGame'
@@ -188,6 +189,9 @@ export interface BattleParts {
   numbers: DamageNumbers
   airDrops: AirDrops
   dropIn: DropIn
+  /** A death match's pigs coming back, and their points freed as they drop
+   * in (lib/game/respawn.ts). */
+  respawns: Respawns
   /** What being in the water costs, for every pig on the map
    * (lib/game/drowning.ts). */
   drowning: Drowning

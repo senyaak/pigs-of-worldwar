@@ -233,7 +233,7 @@ test('R4: a win that lost pigs for good fills the holes from the bottom of the b
   // which runs on from the save.
   const squad = squadOf()
   for (const slot of [1, 0, 4]) fall(squad, slot)
-  const won = finishMission({ ...newGame('T', 0, squadOf(), 'now'), position: 4, drafts: 6 }, squad, 1, 0, 'now')
+  const won = finishMission({ ...newGame('T', 0, squadOf(), 'now'), position: 4, drafts: 6 }, squad, 0, 'now')
   expect(won.drafts).toBe(7)
   expect(won.squad[7]).toMatchObject({ name: 'DRAFT7', rank: 0, missions: 0, score: 0, fell: -1, lossMark: false, rotations: freshRotations() })
   expect(new Set(won.squad.map((pig) => pig.identity)).size).toBe(SQUAD_SIZE)
