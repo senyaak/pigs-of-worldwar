@@ -323,12 +323,21 @@
   ([weapons/jetpack.md](weapons/jetpack.md)). `descendPig` in
   lib/game/canopyLanding.ts, `liftClear` in lib/game/liftClear.ts;
   `unit/canopyLanding.spec.ts`, `e2e/002/canopy-on-deck.spec.ts`.
-- `[gap]` **A drop starts over the ground under its marker, not over the
-  marker**: the lifts add to the body's y, which is the marker's own
-  (`parachute/drop-heights.md`, 0x467016..0x46701B; 0x46789E for an
-  arrival), and the engine adds them to the landscape's height. A marker on a
-  deck higher than the lift, MEDIX's 26, starts its pig under the deck, and it
-  comes down on the ground beneath. #1248.
+- `[exe]` **The opening drop starts over the marker, not over the ground under
+  it**: both lifts add to the body's y read back (0x466FF7..0x46701B,
+  0x4a67a6), and the body is built at the marker's x, y and z
+  (0x466F87..0x466F99; `objects/multi-player-fielding.md`, 0x4A5F53,
+  0x4A644C). The marker holds the body's centre, 160 over the soles
+  (`movement/collision-box.md` § Where the box stands). So BOOM's side 0 and
+  1 pigs, whose markers stand on its watchtowers 1600 over the ground, ride
+  their canopies down onto the tower decks; started over the ground they began
+  inside the towers and lost their canopies on the first frame (#1362).
+  `builtAt` in lib/game/muster.ts, `createDropIn` in lib/game/dropIn.ts;
+  `unit/dropHeights.spec.ts`, `e2e/001/multiplayer.spec.ts`.
+- `[gap]` **An off-field arrival starts over the ground under where it waited,
+  not over its marker**: the arrival adds 2560 to the body's y, which is the
+  marker's own (`parachute/drop-heights.md`, 0x46789E), and the engine adds it
+  to the landscape's height. #1248.
 - `[exe]` **What else a canopy touches is another landing.** The pig's box, 80
   each way and 320 tall (0x466F19), against every body it overlaps: the gate
   0x479AD0 passes a body that is not moving (0x479AD4..0x479B01) and is met on

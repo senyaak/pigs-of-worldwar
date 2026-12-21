@@ -17,6 +17,8 @@ export const stillCore = (over: object): BattleCore => {
     tumbles: no,
     corpses: { playing: () => 0 },
     airDrops: { falling: () => 0 },
+    // …no downed airship's crate falling or sinking (lib/game/wreckCrates.ts).
+    wreckCrates: { falling: () => 0, sinking: () => false },
     // …no arrival's crate counting its frames (lib/game/crateCountdown.ts).
     scenery: { holding: () => false, counting: () => false },
     walkHome: no,

@@ -102,12 +102,14 @@ export interface DropState {
 }
 
 /**
- * A drop onto ground at `groundY`, from the height `lift` means. `roll` is the
- * exe's `rand & 0x1FF` as a fraction — passed in rather than taken, so a spec
- * can drop a whole squad from one height and the scene can stagger it.
+ * A drop of a pig built with its soles at `builtY` — its marker, on the ground
+ * or on whatever the marker stands on — from the height `lift` means over it.
+ * `roll` is the exe's `rand & 0x1FF` as a fraction — passed in rather than
+ * taken, so a spec can drop a whole squad from one height and the scene can
+ * stagger it.
  */
-export function createDrop(groundY: number, roll: number, lift: DropLift): DropState {
-  return { y: groundY - liftHeight(lift) - roll * DROP_SPREAD, vy: 0, chute: true, landed: false }
+export function createDrop(builtY: number, roll: number, lift: DropLift): DropState {
+  return { y: builtY - liftHeight(lift) - roll * DROP_SPREAD, vy: 0, chute: true, landed: false }
 }
 
 /**

@@ -180,6 +180,20 @@ const opening = (
 }
 
 /**
+ * Where a pig that drops is BUILT: on its marker, at the marker's own height.
+ * Every lift of the opening is above the y the body was built at, read back —
+ * the constructor's arm (0x466FF7..0x46701B) and the loader's pass (0x4a67a6,
+ * `parachute/notes.md`) alike — and the body is built at the marker's x, y and
+ * z (0x466F87..0x466F99, `parachute/drop-heights.md`;
+ * `objects/multi-player-fielding.md`, 0x4A644C). So a marker on a tower drops
+ * its pig from over the tower, not from over the ground under it.
+ *
+ * Nothing for a pig that stands: `musterGame` stands it on the ground.
+ */
+const builtAt = (at: SpawnPoint, drop: DropLift | undefined): number | undefined =>
+  drop === undefined ? undefined : at.y
+
+/**
  * The squads for a map, and ONLY what the map has: one side per set of spawn
  * markers, each pig standing on the marker that named its class.
  *
@@ -232,16 +246,20 @@ export function mapSquads(
   /** The marker says where a pig stands; `pigClass` says what stands there.
    * `on` is the marker it stands on when the one-player pass moved it there:
    * its position and its two bits, and nothing else (`careerMarkers` below). */
-  const standing = (at: SpawnPoint, pigClass: SpawnPoint['pigClass'], on: SpawnPoint = at): PigSpawn => ({
-    x: on.x,
-    z: on.z,
-    heading: at.heading,
-    pigClass,
-    listed: at.listed,
-    fallback: at.fallback,
-    record: at.record,
-    ...opening(on, players)
-  })
+  const standing = (at: SpawnPoint, pigClass: SpawnPoint['pigClass'], on: SpawnPoint = at): PigSpawn => {
+    const opens = opening(on, players)
+    return {
+      x: on.x,
+      z: on.z,
+      y: builtAt(on, opens.drop),
+      heading: at.heading,
+      pigClass,
+      listed: at.listed,
+      fallback: at.fallback,
+      record: at.record,
+      ...opens
+    }
+  }
   return sides.map((side, index) => {
     // Which NATION fields this side is handed in, campaign side first — the
     // map only says where the pigs stand. A nation past the six playable ones
@@ -329,15 +347,19 @@ function setUpSquads(objects: MapObject[], setUp: MultiPlayerSides, players: Gam
   return sides.map((mine, side) =>
     setUpSquad(
       mine,
-      drawn[side].map((at, slot) => ({
-        x: at.x,
-        z: at.z,
-        heading: at.heading,
-        pigClass: mine.pigs[slot].rank,
-        listed: built++,
-        fallback: NO_FALLBACK,
-        ...opening(at, players)
-      }))
+      drawn[side].map((at, slot) => {
+        const opens = opening(at, players)
+        return {
+          x: at.x,
+          z: at.z,
+          y: builtAt(at, opens.drop),
+          heading: at.heading,
+          pigClass: mine.pigs[slot].rank,
+          listed: built++,
+          fallback: NO_FALLBACK,
+          ...opens
+        }
+      })
     )
   )
 }
@@ -405,7 +427,8 @@ export interface MusterParts {
  * The battle's own state, ready to be stepped.
  *
  * A pig arrives KNOWING where it stands and how big it is: its soles on the
- * ground its marker sits on, and its body off its art. `players` is how many
+ * ground its marker sits on — or, for one that drops, on its marker
+ * (`builtAt`) — and its body off its art. `players` is how many
  * the game is for — one for the campaign, what the MULTI-PLAYER screen fields
  * for a skirmish — and picks the record each pig is built from
  * (lib/game/classRecords.ts). `secondLap` is the campaign's, which the battle
@@ -435,7 +458,7 @@ export function musterGame(
     spawns: squads.flatMap((squad) =>
       squad.spawns.map((at) => ({
         ...at,
-        y: restingY(ground, at.x, at.z),
+        y: at.y ?? restingY(ground, at.x, at.z),
         body: bodyOf(at.pigClass ?? 0)
       }))
     ),

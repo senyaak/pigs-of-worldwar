@@ -55,7 +55,8 @@ const sent = (): { ambient: AmbientAirships; field: ObstacleField; events: Battl
       networkGame: false,
       strikes: () => 0,
       random: stream([0, 0, 0, 0, 1, 0x200, 0, 0]),
-      boxes: field
+      boxes: field,
+      wreck: () => {}
     },
     (event) => events.push(event)
   )
@@ -212,7 +213,7 @@ test('#671 R2: gone, the next one may come, with a box of its own', { tag: '@nod
   // the next pass that rolls 0 sends another. The stream's rest is 1, refused,
   // so the gate is handed a roll of 0 by hand.
   const second = createAmbientAirships(
-    { ceiling: CEILING, networkGame: false, strikes: () => 0, random: stream([0]), boxes: field },
+    { ceiling: CEILING, networkGame: false, strikes: () => 0, random: stream([0]), boxes: field, wreck: () => {} },
     () => {}
   )
   second.pass(FRAME, false)
