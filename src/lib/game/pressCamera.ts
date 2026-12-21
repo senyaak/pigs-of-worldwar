@@ -4,8 +4,9 @@
 // Camera mode 0x10, read whole in `weapons/fire/press-camera.md` (the handler
 // 0x4A3620, the press's branch 0x4A3895..0x4A3A10). What the player sees: the
 // camera slides round to a low three-quarter view behind the pig and off to
-// one side — about 1450 out on the flat and 768 above the ground, 113° round
-// from the way the pig faces — and looks straight at it. It closes a sixth of
+// its LEFT — about 1470 out on the flat and 768 above the ground, 113° round
+// from the way the pig faces — and looks at the middle of the pig, 160 above
+// the ground it stands on. It closes a sixth of
 // the remaining way each frame, climbs over ground that rises between it and
 // the pig, keeps twice the distance inside a building or vehicle, and swings
 // with the pig if the pig turns.
@@ -15,8 +16,9 @@
 // 67.5°, its elevation put right — holds that spot off the ground, and then
 // glides the camera part of the way there (§ The press's branch, steps 3 to
 // 6). The settle point is where the spot comes within the glide's dead zone
-// of the camera; the note's replay finds it at 1449 out and 764..772 up from
-// both weapon-in-hand views the press can start from (§ Where it settles).
+// of the camera; the note's replay finds it at 1472..1473 out and 764..772 up
+// from both weapon-in-hand views the press can start from (§ Where it
+// settles).
 //
 // When the view holds is lib/game/pressView.ts; this is only WHERE. The look
 // above the pig the old view leaves, which the same tail fades toward the
@@ -26,6 +28,8 @@
 // run: x and z are the game's ground plane and **y is HEIGHT, up-positive**.
 // A heading is the remake's own — forward is (sin h, cos h), the sense every
 // step and swing in lib/game uses. Pure: numbers in, a point out.
+
+import { PIG_HALF } from './pigBox'
 
 /** A place in the press view's frame: the ground plane, and height UP. */
 export interface Spot {
@@ -51,15 +55,31 @@ export const PRESS_SLACK = 5
 /**
  * The look the camera comes round to: **the pig's heading less 0x300**, 67.5°
  * (0x4A3968..0x4A3976). The camera stands opposite its look, so it ends
- * 112.5° round from where the pig faces — behind it and off to one side.
+ * 112.5° round from where the pig faces — behind it and off to its LEFT.
  *
- * WHICH side is not in the read: it hangs on the handedness of the world as
- * the library draws it (§ Still open, 0x4A3971). The remake takes the
- * handedness its world already uses for the melee view, the other camera
- * built off the pig's heading less an angle (three/chase.ts, `MELEE_TURN`):
- * the exe's minus is this frame's plus.
+ * The side is the library's handedness (`library/handedness.md`): the exe's
+ * world is drawn left-handed, so a smaller exe heading is a turn to the pig's
+ * right, and its look along "the heading less 0x300" is 67.5° to the right of
+ * the pig's nose; the camera, opposite its look, stands on the side of the
+ * model's +z, which is the pig's left. A remake heading runs the other way —
+ * the model's +z turned by `heading + PIG_HEADING_OFFSET` (lib/game/skeleton.ts)
+ * is (−cos h, sin h), so a larger remake heading turns the nose away from it,
+ * to the right — and the exe's minus is this frame's plus.
  */
 export const PRESS_TURN = 0x300 * UNIT
+
+/**
+ * What the view looks at: the subject's body position, which for a pig is
+ * the middle of its box, **160 above the ground under it** (`Pig::GetGroundY`
+ * 0x479860, the box's half-height read at 0x479878 and added at 0x479897) and
+ * 95 above its model's origin (0x4410C2, 0x441185..0x4411AA;
+ * `weapons/fire/press-camera.md` § The press's branch, steps 1 and 2).
+ */
+export const PRESS_LOOK_RISE = PIG_HALF[1]
+
+/** The point the view looks at, in this frame, for a pig whose feet are at
+ * `feet` (this frame's too: height up). */
+export const pressLook = (feet: Spot): Spot => ({ x: feet.x, y: feet.y + PRESS_LOOK_RISE, z: feet.z })
 
 /**
  * How steep the camera may look down onto the pig: the elevation step clamps
@@ -125,7 +145,7 @@ export const pressClimb = (look: Spot, from: number, down: number, ground: Groun
  *    (0x4A0900, 0x44E800);
  * 4. held at `PRESS_CLEARANCE` over the ground under it (0x4A0B50).
  *
- * `look` is the pig's position; `heading` the remake's.
+ * `look` is the point the view looks at (`pressLook`); `heading` the remake's.
  */
 export const pressSpot = (
   camera: Spot,

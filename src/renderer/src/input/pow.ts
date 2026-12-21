@@ -832,6 +832,18 @@ declare global {
         arrows(): boolean
         menu: BarScreenView & { open(): boolean }
       }
+      /** NETWORK: CONNECT, record 47 (ui/network/connectScreen.ts). */
+      netConnect?: BarScreenView & { type(char: string): void; entering(): boolean }
+      /** NETWORK: GAMES, record 48 (ui/network/gamesScreen.ts). */
+      netGames?: BarScreenView & { searching(): boolean }
+      /** NETWORK: PLAYERS, record 49 (ui/network/playersScreen.ts). */
+      netPlayers?: BarScreenView & {
+        type(char: string): void
+        line(): string
+        lamps(): boolean[]
+        held(): boolean
+        hosting(): boolean
+      }
       /** Where the frontend's furniture sits, live: nudge a piece in the
        * console and `print()` it back out to paste into ui/barScreen.ts.
        * Placing this art is eyework, the same as `pow.hud`. */

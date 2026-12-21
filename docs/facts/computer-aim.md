@@ -289,6 +289,24 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   and masked, so a pitch below level compares with one masked above 0xC00
   (0x448D90). A pitch the weapon's or the mount's clamp refuses is never met,
   and the turn ends on its clock (`ai/fire.md` § 4).
+- `[exe]` **16 GUIDED MISSILE is never fired under about 44.6°**, a defect of
+  the exe built as it has it ([exe-fixes.md](exe-fixes.md)). The solver aims
+  it as a gun, along the line to the target (0x4157A3..0x4157F3), and nothing
+  raises that pitch for 16; the exe raises it to 0x200 for 28 MORTAR alone
+  (0x4457A1, 0x446F48). But with 16 drawn the aim is lifted to 0x200, 45° up,
+  at the draw's end, and floored there by every aim key after it
+  (0x46E7EE → 0x46A86D..0x46A88A; `lib/game/aim.ts`, `clampAim`). So against
+  a target less than about 44.6° above the pig (a pitch under 0x1FB) the fire
+  answers an aim key on every frame and never reaches its press (0x448DBA):
+  the pig stands with the launcher at 45°, the late drop is barred with a
+  skill in hand (0x44169B), and the turn ends on its clock (0x48FFEB →
+  0x494430). With the same target its next turn prices the same shot again.
+  At 44.6° or more the aim rises onto the solved pitch and the missile is
+  fired along it once within 5 (0x448D99, 0x448DBA); the computer never steers
+  it (`ai/guided-missile-aim.md`). Built by the core as it stands
+  (`lib/game/grunt.ts`, `lib/game/fireStep.ts`); its patch, off, is
+  `guidedPitch` (`lib/game/guidedPatch.ts`). `unit/computerGuided.spec.ts`
+  (#684).
 - `[exe]` **An unaimed weapon closer than 300 to its target steps back
   first.** Past the pitch, a weapon outside the AIMED set — the guns, 45, 46,
   the jetpack — under 0x12C from the controller's target `[ai+0x3C4]` by

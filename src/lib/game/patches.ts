@@ -12,7 +12,8 @@
 // (lib/game/careerMarkers.ts, through lib/game/muster.ts), and for the
 // dashboard's map of Team Lard's blips (lib/game/scanner.ts); the snow and
 // rain for how a camera turn drags them (renderer/src/three/weather.ts); the
-// battle's animals for a bird's wings (lib/game/animalFlock.ts).
+// battle's animals for a bird's wings (lib/game/animalFlock.ts); the brain for
+// the guided missile's pitch (lib/game/guidedPatch.ts).
 
 /** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
 export interface Patches {
@@ -66,6 +67,13 @@ export interface Patches {
    * constructor loading no third model.
    */
   readonly birdWings: boolean
+  /**
+   * **A computer pig fires 16 GUIDED MISSILE** (lib/game/guidedPatch.ts): the
+   * pitch the brain hands the fire is raised to the floor 0x200 that 16's aim
+   * is held at, as the exe raises 28 MORTAR's, where the exe hands it the line
+   * to the target and the fire never comes within 5 of it under 44.6°.
+   */
+  readonly guidedPitch: boolean
 }
 
 /** The shipped game: every patch off, the exe as it is. */
@@ -77,5 +85,6 @@ export const SHIPPED_PATCHES: Patches = {
   careerRanks: false,
   lardBlip: false,
   weatherSeam: false,
-  birdWings: false
+  birdWings: false,
+  guidedPitch: false
 }

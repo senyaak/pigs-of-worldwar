@@ -106,6 +106,9 @@ export interface LaunchOptions {
   /** Value for POW_LAUNCH_FILE; a file that is not there unless a spec wants
    * the game started on settings of its own (`writeLaunch`). */
   launchFile?: string
+  /** Environment variables of the spec's own, over the suite's: the network
+   * spec's loopback port and addresses (src/main/net/ipcNet.ts). */
+  env?: Record<string, string>
 }
 
 /** Leave `settings` in `file` as the launcher would have, for a launch to find. */
@@ -153,7 +156,8 @@ export async function launchApp(options: LaunchOptions): Promise<Launched> {
       POW_COLD_START: options.coldStart === true ? '1' : '0',
       // …and past the launcher before it (`launcher` above).
       POW_LAUNCHER: options.launcher === true ? '1' : '0',
-      POW_LAUNCH_FILE: options.launchFile ?? LAUNCH_FILE
+      POW_LAUNCH_FILE: options.launchFile ?? LAUNCH_FILE,
+      ...options.env
     } as Record<string, string>
   })
   const reports = new Reports(options.expected ?? [])

@@ -16,9 +16,9 @@
 - `[exe]` **THE PRESS VIEW, mode 0x10.** Pressing fire with a mine, TNT,
   SUPER TNT, SUICIDE, HEALING HANDS, MEDIC, PICK POCKET, HIDE or SHOCKWAVE
   (35..38, 51..56) slides the camera round to a low three-quarter view of
-  the acting pig: about 1450 out on the flat and 768 above the ground —
-  28° down on open ground — 113° round from the way the pig faces, looking
-  straight at it. It closes a sixth of the gap a frame on the flat and a
+  the acting pig: about 1470 out on the flat and 768 above the ground —
+  22° down on open ground — 113° round from the way the pig faces, looking
+  at the middle of the pig. It closes a sixth of the gap a frame on the flat and a
   fifth in height and stops within 20; it climbs to see over ground rising
   between it and the pig, never steeper than 67.5° down; inside a building
   or vehicle it keeps twice the distance; it swings with the pig if the pig
@@ -42,14 +42,24 @@
   `lib/game/pressView.ts`, `unit/pressView.spec.ts`. A HEALING HANDS with
   nobody to heal is held the same way: the view is asked for before anybody
   is looked for (0x469522; [heal.md](heal.md)), `unit/healPress.spec.ts`.
-- `[deliberate]` **Which side of the pig it ends on** is not in the read
-  (§ Still open, 0x4A3971: the handedness of the library's world). The
-  remake takes the handedness its world already uses for the melee view
-  (`MELEE_TURN`, `three/chase.ts`): the exe's "heading less 0x300" is the
-  remake's heading plus 67.5°.
-- `[deliberate]` **What the view looks at is the pig's body origin**, the
-  hip (`lib/game/body.ts`); how high the exe's body origin sits was not read
-  (§ Still open), and the settle numbers above assume it on the ground.
+- `[exe]` **It ends behind the pig and off to its LEFT.** The camera looks
+  along the heading less 0x300 (0x4A3968..0x4A3976); the library draws the
+  world left-handed, so a smaller heading is a turn to the pig's right, the
+  look is 67.5° to the right of the nose, and the camera, opposite its look,
+  stands on the side of the model's +z, the pig's left: on screen the pig
+  faces into the picture toward the left edge. `weapons/fire/press-camera.md`
+  § The press's branch step 4, `library/handedness.md` (senyaak/pigs-disasm#464).
+  A remake heading runs the other way round (the model's +z turned by
+  `heading + PIG_HEADING_OFFSET` is (−cos h, sin h)), so the exe's minus is
+  the remake's plus: `PRESS_TURN`, `lib/game/pressCamera.ts`. Specs
+  `unit/pressCamera.spec.ts`, `e2e/002/press-camera.spec.ts`.
+- `[exe]` **What the view looks at is the middle of the pig**, its body
+  position: the centre of its box, 160 above the ground under it and 95
+  above the model's origin (`Pig::GetGroundY` 0x479860, the half-height
+  added at 0x479897; the draw 0x4410C2, 0x441185..0x4411AA;
+  `weapons/fire/press-camera.md` § The press's branch, steps 1 and 2).
+  `PRESS_LOOK_RISE`, `pressLook`, `lib/game/pressCamera.ts`;
+  `unit/pressCamera.spec.ts`.
 - **Known gaps**, each the note's § Still open: the turn clock running out
   can put this mode on the pig's last shot or laid charge (0x49009D; reach
   unread, senyaak/pigs-disasm#153), not built; the 0x4000 button in mode 11
@@ -67,8 +77,9 @@
   flag stays down); asked for by the pass at 0x49780B..0x497821. Code:
   `lib/game/subjectCut.ts`, `lib/game/passCamera.ts`,
   `three/battle/passWatch.ts` (the `cut` view, on `chase.visit`); specs
-  `unit/subjectCut.spec.ts`, `e2e/002/hurt-visit.spec.ts`. As for the press view, the body is the pig's
-  origin, the hip (`lib/game/body.ts`). Not built: the extra distance a pig on
+  `unit/subjectCut.spec.ts`, `e2e/002/hurt-visit.spec.ts`. The body here is still the pig's origin,
+  the hip (`lib/game/body.ts`), not the middle of its box the press view
+  looks at. Not built: the extra distance a pig on
   a parachute adds, 25 a step (0x4A1E31..0x4A1E5E), which no pig carries at
   the end of a turn.
 - `[exe]` **THE DYING PIG'S CAMERA, mode 3.** The pig the turn's end finds dead

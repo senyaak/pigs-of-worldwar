@@ -15,10 +15,11 @@
 // on only by 0x426610, and none of its seven callers is on record 16's way
 // (`frontend/multi-player-rows.md`).
 //
-// What is not built, each with the issue that owns it:
+// NETWORK goes to record 47, NETWORK: CONNECT (action 1,
+// `frontend/multi-player-rows.md`; ui/network/connectScreen.ts).
 //
-// - **NETWORK leads nowhere yet** — record 47 and the screens after it:
-//   senyaak/pigs-of-worldwar#701.
+// What is not built, with the issue that owns it:
+//
 // - **Record 16's own furniture** — the four team slots' art and the sine
 //   wobble the furniture arm draws from 0x41D099, on the four slot springs
 //   the update steps (0x4242AD..0x42432F): senyaak/pigs-disasm#643.
@@ -60,6 +61,8 @@ export function initMultiPlayer(handlers: {
   /** DONE: on to MULTI-PLAYER SELECT LEVEL, record 28 (action 11), with these
    * sides in the game, in team order. */
   onDone: (sides: SidePlayedBy[]) => void
+  /** NETWORK: on to NETWORK: CONNECT, record 47 (action 1). */
+  onNetwork: () => void
   /** BACKSPACE, the back routine. */
   onBack: () => void
   /** ESC: the main menu (0x47ED5F). */
@@ -88,7 +91,7 @@ export function initMultiPlayer(handlers: {
         STEP.forEach(play)
         return null
       }
-      if (row !== MultiPlayerRow.Done) return null
+      if (row === MultiPlayerRow.Network) return () => handlers.onNetwork()
       if (!startable(slots)) {
         play(REFUSED)
         return null

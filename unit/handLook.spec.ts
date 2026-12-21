@@ -24,6 +24,7 @@ import {
 } from '../src/lib/game/handLook'
 import { HAND_ROWS, HandRow, elevationOfColumn } from '../src/lib/game/handRow'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { PRESS_LOOK_RISE } from '../src/lib/game/pressCamera'
 import { createChase } from '../src/renderer/src/three/chase'
 import type { View } from '../src/renderer/src/three/chase'
 import { FIELD_OF_VIEW } from '../src/renderer/src/three/fieldOfView'
@@ -192,16 +193,22 @@ test('#578 R2: on the rig, the press view\'s axis comes down off mode 4\'s look 
   const { camera, chase } = rig()
   follow(chase, 'chase', null)
   for (let frame = 0; frame < 40; frame++) follow(chase, 'lob', FRAME_SECONDS)
-  const press = (delta: number | null): void => chase.press({ x: 0, y: ORIGIN_Y, z: 0 }, 0, false, delta)
+  // The press view is handed the pig's feet and looks at the middle of its
+  // box above them (lib/game/pressCamera.ts, `pressLook`).
+  const feet = { x: PIG.x, y: PIG.y, z: PIG.z }
+  const press = (delta: number | null): void => chase.press(feet, 0, false, delta)
+  // exe: weapons/fire/press-camera.md § The press's branch step 1 — the
+  // middle of the pig's box, 160 over the ground (0x479897).
+  const middle = new THREE.Vector3(0, PRESS_LOOK_RISE, 0)
   // exe: 0x49F78C..0x49F790 — the first frame starts from mode 4's 0xAC, not
   // the 0xA9 in use, and steps it once: 172 − trunc(172 × 0.333) = 115.
   press(FRAME_SECONDS)
-  expect(lookOff(camera).above).toBeCloseTo(lookRadians(115), 9)
+  expect(lookOff(camera, middle).above).toBeCloseTo(lookRadians(115), 9)
   // exe: 0x4A0DDD, 0x4A0DE6 — at rest 3 above the pig, 0.26°.
   for (let frame = 0; frame < 40; frame++) press(FRAME_SECONDS)
-  expect(lookOff(camera).above).toBeCloseTo(lookRadians(3), 9)
+  expect(lookOff(camera, middle).above).toBeCloseTo(lookRadians(3), 9)
   // A press view with nothing to glide from has no old look: on the pig.
   const fresh = rig()
-  fresh.chase.press({ x: 0, y: ORIGIN_Y, z: 0 }, 0, false, null)
-  expect(lookOff(fresh.camera).above).toBeCloseTo(0, 9)
+  fresh.chase.press(feet, 0, false, null)
+  expect(lookOff(fresh.camera, middle).above).toBeCloseTo(0, 9)
 })
