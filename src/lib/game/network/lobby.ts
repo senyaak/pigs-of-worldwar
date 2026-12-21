@@ -54,6 +54,12 @@ export const shownName = (name: string): string => name.slice(0, NAME_SHOWN)
 export const gamesRowCount = (games: number): number => Math.min(games, MOST_GAMES) + 1
 export const keptRow = (lit: number, rows: number): number => Math.min(lit, rows - 1)
 
+/** UP (−1) and DOWN (+1) on records 47 and 48: the light wraps both ways over
+ * the rows the poll last wrote, and a record of no rows ignores both
+ * (0x42A739, 0x42A8A9, 0x42A6D8). */
+export const stepRow = (lit: number, by: 1 | -1, rows: number): number =>
+  rows === 0 ? lit : (lit + by + rows) % rows
+
 /** The four lamps, 0x51AC38 + 4·slot: lit while that slot's player is on
  * NETWORK: PLAYERS. Kept by slot, not by player (0x42EDB0, 0x42EDC0). */
 export type Lamps = readonly [boolean, boolean, boolean, boolean]
