@@ -250,7 +250,10 @@
 - **Known gaps of the blast view.** The jetpack's landing burst asks for
   mode 2 too (`weapons/jetpack.md`, 0x434E73..0x434EDE), not built
   (senyaak/pigs-of-worldwar#990). SHOCKWAVE's own mode 2 is its own issue
-  (senyaak/pigs-of-worldwar#917).
+  (senyaak/pigs-of-worldwar#917). The end of a madness canister asks for it
+  on the last caught pig (`weapons/gas.md` § MADNESS, 0x437600 → 0x49EC20,
+  then 0x49F740(2, 0) at 0x432D0E), not built either: the remake rides the
+  mad pig in the chase meanwhile ([weapons/gas.md](weapons/gas.md)).
 
 - `[exe]` **A FLIGHT MAY LEAVE THE TOP OF THE FRAME.** Mode 0x0D looks at an
   aim point of its own, never at the flight: each frame it moves a third of
