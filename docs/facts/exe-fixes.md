@@ -195,6 +195,28 @@ and a mistake in it stops it. The remake handles every defect the same way
   The patch is built, switched off: `birdWings` in `lib/game/patches.ts`.
   `[exe-fix]` The 0x4C frames draw BYRD22, where the map's archive has it.
 
+- **A computer pig with 16 GUIDED MISSILE never fires it under 44.6°.** The
+  computer prices and aims 16 as a straight gun, its pitch `[ai+0x114]` the
+  line to the target (0x4157A3..0x4157F3), and raises that pitch to 0x200 for
+  28 MORTAR only (0x4457A1..0x4457B4, 0x446F48..0x446F5C). `Pig::ChangeAimAngle`
+  floors 16's drawn aim at the same 0x200 (0x46A877). Under about 44.6°
+  (a pitch under 0x1FB) the fire's pitch step never comes within its window
+  of 5 (0x448DBA), presses an aim key on every frame instead, and the turn
+  ends on its clock with the missile unfired; the pig stands with the
+  launcher at 45° and can do the same the next turn (`ai/guided-missile-aim.md`;
+  #684). The code is written to fire the shot it solved; the missing raise is
+  the mistake.
+
+  The core builds it as the exe has it: the brain's pitch in
+  `lib/game/grunt.ts`, the fire in `lib/game/fireStep.ts` and the floor in
+  `lib/game/aim.ts`, pinned by `unit/computerGuided.spec.ts`.
+
+  The patch is built, switched off: `guidedPitch` in `lib/game/patches.ts`,
+  its code `lib/game/guidedPatch.ts`. `[exe-fix]` 16's pitch is raised to the
+  floor 0x200 (0x46A87C), as 28's is, so the fire finds the aim within 5
+  (0x448DBA) and presses at 45°. The values a fix works with: the floor 0x200
+  (0x46A87C), the window 5 (0x448DBA), the aim key's band 0x10 (0x448D99).
+
 ## Defects built as the exe has them
 
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes
