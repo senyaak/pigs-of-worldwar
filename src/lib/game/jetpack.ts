@@ -47,6 +47,7 @@
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { JETPACK_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
+import { burstPoint } from './burstPoint'
 import { originY } from './body'
 import { AIM_UNITS } from './aim'
 import { GAUGE_FULL } from './gauge'
@@ -327,8 +328,11 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       // the burst, not the press, is what ends a jetpack's turn.
       emit({ kind: 'pilotThrown', pig: pig.id })
     }
+    // On the pack's own centre, made whole: kind 47's arm reads the frame's
+    // two words on entry (0x434E48) and pushes them (0x434FD7)
+    // (lib/game/burstPoint.ts).
     burst(
-      { x: one.x, y: one.y, z: one.z },
+      burstPoint(one),
       { damage: PACK_DAMAGE, reach: blastReach(PACK_BLAST), effect: JETPACK_EFFECT_ID, force: PACK_FORCE },
       world,
       emit,

@@ -434,11 +434,12 @@ test('19 GRENADE: 300 a frame, a 153-frame fuse, 30 points at the core', async (
   expect(core.damage).toEqual([30])
   expect(STOUT - core.health).toBe(30)
   // exe: weapons/fire/phantom-sweep.md, 0x40A500: the throw runs from the burst,
-  // 1 - 3d/4R with R the row's 1024 (`throwAt`), so about 78 from the 130-odd to the
-  // body's centre, where the damage is still whole: short of the whole 2600 / 30.
+  // 1 - 3d/4R with R the row's 1024 (`throwAt`), so about 82 from the 75-odd between
+  // the grenade's centre, where it bursts (weapons/fire/blast-push-projectile.md
+  // § Where the blast is centred), and the body's: short of the whole 2600 / 30.
   expect(core.throws).toHaveLength(1)
   expectThrow(core.throws[0], core.from[0], 2600, 1024)
-  expect(core.throws[0].up / 2).toBeLessThan(2600 / 30 - 5)
+  expect(core.throws[0].up / 2).toBeLessThan(2600 / 30)
 
   const { inside, outside } = await atTheRim(GRENADE, flight, 1104)
   // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F (`pointsAt`).
@@ -504,8 +505,10 @@ test('20 CLUSTER GRENADE: the grenade, then five bomblets of 15 points at 250 a 
     const apart = Math.abs(Math.atan2(Math.sin(ring[i] - ring[i - 1]), Math.cos(ring[i] - ring[i - 1])))
     expect(apart).toBeCloseTo(Math.PI / 2, 6)
   }
-  // exe: weapons/cluster.md, 0x432C04: heights stepped 40, the vertical last and highest.
-  const heights = flight.children.map((child) => flight.bursts[0].at.y - child.y).map(Math.round)
+  // exe: weapons/cluster.md, 0x432C04: heights stepped 40, the vertical last and highest,
+  // measured from the lowest, born where the grenade was.
+  const lowest = Math.max(...flight.children.map((child) => child.y))
+  const heights = flight.children.map((child) => lowest - child.y).map(Math.round)
   expect(heights).toEqual([160, 0, 40, 80, 120])
 
   // Two of the five come down on one step a field apart, so no one spot is
@@ -812,9 +815,14 @@ test('33 MEDICINE BALL: 300 a frame, a 152-frame fuse, 40 points put back and no
   expect(nearlyWhole.healed).toEqual([5])
   expect(nearlyWhole.health).toBe(ceiling)
 
-  const { inside, outside } = await atTheRim(MEDICINE_BALL, flight, 2128, 1)
+  // Twenty short, not on its last point: with the dummies on one point the same throw
+  // went off 160 farther along than the flight's (measured), so the two were stood off
+  // the wrong spot; twenty short, it goes off where the flight's did.
+  const { inside, outside } = await atTheRim(MEDICINE_BALL, flight, 2128, ceiling - 20)
   // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 1731, as 28; weapons/medic.md,
-  // 0x4778C6: the falloff, cut to whole points at 0x47790A: 11.93 here, 11.
-  expect(inside.healed).toEqual([11])
+  // 0x4778C6: the falloff, cut to whole points at 0x47790A. The ball bursts on its own
+  // centre (weapons/fire/blast-push-projectile.md § Where the blast is centred,
+  // 0x432862..0x4328A8), 68 over the body's here: 2128 off, 12.0, 12.
+  expect(inside.healed).toEqual([12])
   expect(outside.healed).toEqual([])
 })

@@ -98,6 +98,9 @@
 import { FUSE_JITTER, blastReach } from './grenade'
 import { MINE_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
+import { burstPoint } from './burstPoint'
+import { chargeCentre } from './laidCharge'
+import type { ProjectileKind } from './waterContact'
 import { fromExeFrames } from './ballistics'
 import { isDead } from './health'
 import { HAND_BONE } from './pose'
@@ -223,6 +226,20 @@ export const LAID_FUSE_FRAMES = 25
  * anti-personnel hurts more when it is refused than when it is stepped on.
  */
 export const laidDamage = (skill: number): number => (skill === 36 ? 3200 : MINE_DAMAGE)
+
+/** The kind a laid mine's projectile is: 38 for the MINE, 39 for the
+ * ANTI-PERSONNEL (`weapons/laid-mine-draw.md`, 0x431F8A). */
+const laidKind = (skill: number): ProjectileKind => (skill === 36 ? 39 : 38)
+
+/**
+ * Where a laid mine goes off: on its projectile's own centre, made whole
+ * (lib/game/burstPoint.ts, 0x432862..0x4328A8) — its box's centre, half its
+ * height over the underside it lies on (lib/game/laidCharge.ts), 32 of the
+ * exe's height over the ground where it rests
+ * (`weapons/fire/blast-push-projectile.md` § Where the blast is centred).
+ */
+const laidBurst = (mine: Pick<Laid, 'x' | 'y' | 'z' | 'skill'>): Point =>
+  burstPoint(chargeCentre(mine, laidKind(mine.skill)))
 
 /** One mine LAID this turn and not yet part of the ground: furniture in
  * front of the layer until the turn ends (`bedAll`). Drawn to EVERYBODY — it
@@ -538,7 +555,7 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
       }
       laid.splice(i, 1)
       // Rows 38 and 39 both throw with 3900 (`MINE_FORCE`).
-      blow({ x: mine.x, y: mine.y, z: mine.z }, laidDamage(mine.skill), MINE_FORCE)
+      blow(laidBurst(mine), laidDamage(mine.skill), MINE_FORCE)
     },
     bedAll() {
       for (const mine of laid.splice(0, laid.length)) {
@@ -555,9 +572,7 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
           // destructor rather than the ground going off.
           emit({ kind: 'mineTripped', at: { x: mine.x, y: mine.y, z: mine.z } })
           counting.push({
-            x: mine.x,
-            y: mine.y,
-            z: mine.z,
+            ...laidBurst(mine),
             fuse: fromExeFrames(
               LAID_FUSE_FRAMES + Math.floor(world.random() * (FUSE_JITTER + 1))
             ),
