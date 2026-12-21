@@ -10,7 +10,8 @@
 // the skirmish table for its awards (lib/game/skirmishTable.ts); the map's load
 // for its trees (lib/game/treeSwap.ts), for where the squad stands
 // (lib/game/careerMarkers.ts, through lib/game/muster.ts), and for the
-// dashboard's map of Team Lard's blips (lib/game/scanner.ts).
+// dashboard's map of Team Lard's blips (lib/game/scanner.ts); the snow and
+// rain for how a camera turn drags them (renderer/src/three/weather.ts).
 
 /** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
 export interface Patches {
@@ -51,6 +52,13 @@ export interface Patches {
    * the exe reads past the blips' six into the ground palette's brown.
    */
   readonly lardBlip: boolean
+  /**
+   * **The snow and rain do not jump at the seam** (renderer/src/three/weatherField.ts,
+   * `turnDeltas`): a camera turn is taken the short way round, within half a
+   * turn, where the exe subtracts two 0..0xFFF angles bare and a heading or a
+   * pitch passing 0 drags the field by nearly a whole turn.
+   */
+  readonly weatherSeam: boolean
 }
 
 /** The shipped game: every patch off, the exe as it is. */
@@ -60,5 +68,6 @@ export const SHIPPED_PATCHES: Patches = {
   awardSide: false,
   treeModels: false,
   careerRanks: false,
-  lardBlip: false
+  lardBlip: false,
+  weatherSeam: false
 }
