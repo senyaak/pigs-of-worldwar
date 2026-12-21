@@ -202,6 +202,13 @@
   `lib/game/menuSlide.ts`, `src/renderer/src/ui/skillMenuLayout.ts`,
   `src/renderer/src/ui/skillMenu.ts`; `unit/skillMenuDraw.spec.ts`,
   `e2e/002/skill-menu.spec.ts`.
+- `[exe]` **The skill menu opens on its first cell every time**
+  (`tutorial/steps.md` § Clip 4, `skills/menu.md` § The builder): the opening
+  calls `Game::ClearMenu` (0x492A8B → 0x492FD0), which zeroes the cursor's
+  column and row without a branch (0x492FFD, 0x493003), so the cell left at the
+  last shut is forgotten. The refresh while the menu is up (0x491725) builds
+  without it and keeps the cursor. `src/renderer/src/ui/skillMenu.ts`;
+  `unit/skillMenuCursor.spec.ts`.
 - `[gap]` **What the skill menu does not draw yet** (`skills/menu-draw.md`): a
   cell's count is the frontend's CHARS2 letters where the exe blits one 6×10
   digit of `smlfont.bmp`; a cell with none left is not half-toned with

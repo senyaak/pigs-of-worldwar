@@ -126,7 +126,8 @@ test('the skill menu stands at W − 312 in its FACETIMS frame, captions white o
   await press(page, 'skills')
   await release(page, 'skills')
   await slideUntil(page, 'rest')
-  // A fresh battle's menu opens on its first cell.
+  // exe: 0x492FFD — every opening puts the cursor on the first cell
+  // (`Game::ClearMenu`), whatever an earlier spec left it on.
   const at = await cursorTo(page, 0, SKILL.GRENADE)
   await page.waitForTimeout(100)
   const grenade = await seen(page)

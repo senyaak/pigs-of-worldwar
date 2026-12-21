@@ -65,7 +65,8 @@ export interface SkillMenu {
    * Returns true when it OPENED, which is what the caller plays a sound on.
    *
    * It opens on an empty pig too: a pig always has something to do, because
-   * SKIP TURN is always in the list.
+   * SKIP TURN is always in the list. It opens with the cursor on its first
+   * cell, wherever the cursor was when it last shut (0x492FFD).
    */
   toggle(carrying: Slot[]): boolean
   close(): void
@@ -145,7 +146,11 @@ export function createSkillMenu(): SkillMenu {
         return false
       }
       slots = listFor(carrying)
-      cursor = Math.min(cursor, slots.length - 1)
+      // Every opening puts the cursor back on the first cell: the opening
+      // calls `Game::ClearMenu` (0x492A8B), which zeroes the cursor's column
+      // and row (0x492FFD, 0x493003). The refresh while it is up does not
+      // (0x491725 builds without it).
+      cursor = 0
       up = true
       return true
     },
