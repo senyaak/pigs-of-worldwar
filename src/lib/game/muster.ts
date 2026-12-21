@@ -383,11 +383,17 @@ export interface MusterParts {
  * ground its marker sits on, and its body off its art. `players` is how many
  * the game is for — one for the campaign, what the MULTI-PLAYER screen fields
  * for a skirmish — and picks the record each pig is built from
- * (lib/game/classRecords.ts). `selectPig` is whether it plays under the
- * custom game's SELECT PIG option (lib/game/selectPigOption.ts,
+ * (lib/game/classRecords.ts). `secondLap` is the campaign's, which the battle
+ * setup hands the computer (`Game.secondLap`). `selectPig` is whether it plays
+ * under the custom game's SELECT PIG option (lib/game/selectPigOption.ts,
  * `selectPigInBattle`); the campaign never does.
  */
-export function musterGame(parts: MusterParts, players: number = PLAYERS, selectPig: Game['selectPig'] = false): Game {
+export function musterGame(
+  parts: MusterParts,
+  players: number = PLAYERS,
+  secondLap = false,
+  selectPig: Game['selectPig'] = false
+): Game {
   const { squads, map, ground, bodyOf } = parts
   return new Game({
     players: squads.map((squad) => ({
@@ -407,5 +413,5 @@ export function musterGame(parts: MusterParts, players: number = PLAYERS, select
     ),
     turnSeconds: turnSecondsFor(map),
     selectPig
-  }, players)
+  }, players, secondLap)
 }

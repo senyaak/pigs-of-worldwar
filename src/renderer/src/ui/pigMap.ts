@@ -121,10 +121,13 @@ export function initPigMap(handlers: { onDone: () => void }): PigMap {
    * the two share).
    *
    * The exe keeps it as a 25-entry array of nations, rolled when the army is
-   * born and RE-STAMPED at the debrief (0x484F2E) — so a mission that has
-   * been won reads back as ours from then on. We do not re-stamp anything: a
-   * save's `enemies` is the roll, and a position already behind the campaign
-   * is ours by arithmetic. Same answer, one fewer thing to keep in step.
+   * born and RE-STAMPED with the player's nation at the debrief (0x484F2E) —
+   * so a mission that has been won reads back as ours from then on. The save
+   * keeps the same stamp (lib/game/save.ts, `finishMission`); here a position
+   * already behind the campaign is ours by arithmetic, which is the same
+   * answer on either lap: the second opens on the former nation's colour,
+   * stamped through the first, and fills with Team Lard's
+   * (`army/campaign-lap.md` § Open, the region page's flags).
    *
    * That is the whole point of the screen, in play's words: "наш цвет
    * захватывает карту". Anything with no nation at all is index 7, the brown

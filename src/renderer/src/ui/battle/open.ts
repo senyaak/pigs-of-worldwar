@@ -21,6 +21,8 @@ import { PLAYERS, fieldMap, musterGame } from '../../../../lib/game/muster'
 import { SELECT_PIG_DEFAULT, selectPigInBattle } from '../../../../lib/game/selectPigOption'
 import type { SelectPigRow } from '../../../../lib/game/selectPigOption'
 import type { OwnSquad } from '../../../../lib/game/muster'
+import { FIRST_LAP } from '../../../../lib/game/missionStep'
+import type { LapByte } from '../../../../lib/game/missionStep'
 import { isComputers } from '../../../../lib/game/multiPlayerSetup'
 import type { SetUpSide } from '../../../../lib/game/multiPlayerSetup'
 import { killsBySlot } from '../../../../lib/game/roster'
@@ -83,6 +85,14 @@ export const normalizeMap = (name: string): string =>
  * failure (.claude/rules/failures.md, "Kinds of failure"). */
 export type Opened = { ok: true } | { ok: false; why: Error }
 
+/** The campaign's own side as a battle opens it: the squad the muster fields
+ * (lib/game/muster.ts) and its team's lap byte, which the battle setup reads
+ * off the player's team for the computer (0x430A13..0x430A25,
+ * `Game.secondLap`). */
+export interface CampaignSquad extends OwnSquad {
+  lap: LapByte
+}
+
 /** (Re)start the battle on `name` — fresh spawns, fresh turn order. A load
  * failure leaves whatever battle was running untouched. `drop` is whether the
  * squads come down under canopies or stand on their markers at once. `trees`
@@ -95,7 +105,7 @@ export const start = async (
   name: string,
   drop: boolean,
   wearing: readonly number[] = [],
-  own?: OwnSquad,
+  own?: CampaignSquad,
   players: number = PLAYERS,
   roll: Random = Math.random,
   trees: Random = Math.random,
@@ -314,7 +324,10 @@ export const start = async (
   // (lib/game/body.ts), which used to be the mesh's alone and is what made
   // every blow ask the renderer where a pig was.
   // `players` picks the record every pig is built from — its family's kit and
-  // health in a game of more than one (lib/game/classRecords.ts).
+  // health in a game of more than one (lib/game/classRecords.ts). The
+  // campaign's lap byte above 0 raises the computer's second-lap flag
+  // (0x430A19..0x430A25, `Game.secondLap`); a battle with no campaign team
+  // behind it has the byte 0.
   state.game = musterGame(
     {
       squads,
@@ -327,6 +340,7 @@ export const start = async (
         )
     },
     players,
+    own !== undefined && own.lap > FIRST_LAP,
     // `[game+0x321]`: the row's byte, in a game of more than one side only
     // (0x430862..0x430869, 0x43093A..0x430943).
     selectPigInBattle(selectPig, players)

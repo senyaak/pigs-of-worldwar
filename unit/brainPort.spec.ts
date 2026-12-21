@@ -23,6 +23,7 @@ const FACTS = {
   timeLeft: 45,
   wits: 0,
   mapId: 0,
+  secondLap: false,
   patches: SHIPPED_PATCHES,
   previous: null,
   mayAct: true,

@@ -76,6 +76,7 @@ const world = (over: {
     timeLeft: 45,
     wits: 0,
     mapId: 0,
+    secondLap: false,
     patches,
     previous: null,
     mayAct: true,

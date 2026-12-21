@@ -357,14 +357,24 @@ export class Game {
    */
   readonly playerCount: number
   /**
+   * `[ai+0x509]`, the campaign's second lap: the battle setup's tail raises it
+   * on the campaign enemy's controller when the player's team's lap byte is
+   * above 0 (0x430A13..0x430A25, `ai/aim-error.md` § The second lap). The
+   * computer then aims with no error (0x446DF5) and prices the air strikes
+   * from the first round (0x443864, 0x4438D0). Down in any battle not of the
+   * campaign: a skirmish's teams are made with the byte 0 (0x4826E6).
+   */
+  readonly secondLap: boolean
+  /**
    * **SELECT PIG** — `[game+0x321]`: a side picks which of its pigs plays each
    * turn (lib/game/selectPig.ts). It changes whose turn a handover hands over:
    * the side keeps its last pig (`endTurn`).
    */
   readonly selectPig: boolean
 
-  constructor(config: GameConfig, players: number = ONE_PLAYER) {
+  constructor(config: GameConfig, players: number = ONE_PLAYER, secondLap = false) {
     this.playerCount = players
+    this.secondLap = secondLap
     this.selectPig = config.selectPig ?? false
     // One is allowed: the training ground fields a single pig, and the turn
     // rotation over one player is simply that pig, turn after turn.

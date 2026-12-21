@@ -207,6 +207,25 @@ and a mistake in it stops it. The remake handles every defect the same way
   #696. Built as the exe has it: `loadBindings` in
   `lib/game/controlBindings.ts`, pinned by `unit/armySettings.spec.ts`. No
   patch is written.
+- **After the second finish no mission of that army starts.** Winning FINAL
+  on the second lap names the team PRYING PIGS on every entry to the squad
+  (0x4270A2..0x4270E1), and the name compare that follows raises the film
+  show's flag (0x4270E3, 0x42B346); with it up the host plays the show in
+  place of every mission and opens the squad again (0x47E88B..0x47E89B), and
+  the squad's entry raises it again. Source: `army/campaign-lap.md` § 5; #706.
+  Built as the exe has it: `lapEntry` in `lib/game/campaignLap.ts` and the
+  show of `lib/game/pryingPigs.ts`, pinned by `unit/campaignLap.spec.ts` R5.
+  No patch is written.
+- **The campaign's stop counts a reserve pig back from an earlier battle.**
+  `Team::EndOfMission` counts the fallen over all eight slots by the order of
+  death each keeps (0x4509D6..0x450A08, the count at 0x4509E5), and a pig that
+  got up keeps its order until it fights again (0x4509F5); the debrief counts
+  the empty slots among the first five (0x48486F..0x484897). So FINAL first
+  won with two down and such a pig on the bench pays the debrief's
+  all-through point and still stops the campaign at 26. Source:
+  `army/campaign-lap.md` § 1; #706. Built as the exe has it: `endFallen` in
+  `lib/game/missionStep.ts`, pinned by `unit/campaignLap.spec.ts` R6. No
+  patch is written.
 - **The water stays green after a swamp map.** The grid's colour byte is
   written 0x1F only on a map with a tile of masked type 11 (dll 0x1000B3CB, its
   one writer) and nothing clears it, the DLL living until the program ends:

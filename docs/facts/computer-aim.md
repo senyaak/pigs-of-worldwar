@@ -151,6 +151,13 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   id, which is not the campaign's order. In a skirmish every map's id is 24
   or more, so an aimed shot is at the floor, 2, unless the target is very far
   off (`ai/aim-error.md` § What that makes the error in a skirmish).
+- `[exe]` **On the campaign's second lap there is no error at all**: the
+  battle setup raises `[ai+0x509]` on the campaign enemy's controller when
+  the player's lap byte is above 0 (0x430A13..0x430A25), and the step returns
+  before anything is drawn (0x446DF5; `ai/aim-error.md` § The second lap). The
+  remake carries the flag as `Game.secondLap`, set when the campaign's lap
+  byte is above 0 ([campaign-lap.md](campaign-lap.md);
+  `unit/grunt.spec.ts`, #706 R3).
 
 ## The pushes
 
@@ -324,6 +331,5 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
 - `[gap]` **The second-press window** `[ai+0x488]`, which this routine also
   sets and whose one reader is 0x449EF6 (`ai/aim-error.md` § `[ai+0x488]`).
   Its ESTU arm reads `[ai+0xE4]`, whose writers are not read (§ Open).
-- `[gap]` **The campaign's second lap** has no error at all (0x446DF5, the
-  flag set at 0x430A25); the remake has no second lap. Whether a saved army
-  brings the flag into a skirmish is not read (§ Open).
+- Whether a saved army brings the second-lap flag into a skirmish is not
+  read (`ai/aim-error.md` § Open): the remake's skirmish has it down.

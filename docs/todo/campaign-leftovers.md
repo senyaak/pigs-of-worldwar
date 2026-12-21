@@ -8,7 +8,7 @@ Section 0A of the old work list is closed and its record is
   wits dial (estimate error, memory).
 - **The aim error's gaps** ([computer-aim.md](../facts/computer-aim.md)
   § Not built): the light branch for an unaimed weapon, the second-press
-  window `[ai+0x488]`, the campaign's second lap, and the hands' tolerances
+  window `[ai+0x488]`, and the hands' tolerances
   that swallow a skirmish's few-unit pushes (senyaak/pigs-disasm#244).
 - **The wound, read and not built**: the exertion counter's clip event 22
   on the clips past 19 and 7 (#773), the distance-driven animation cursor. The flat 25 fps
