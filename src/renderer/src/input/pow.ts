@@ -717,7 +717,8 @@ declare global {
         close(): void
       }
       /** THE DEBRIEF of a mission at `position`, put up directly — WON with
-       * `earned` points picked up, or lost when `won` is false
+       * the five pigs' medal tallies summing to `earned`, or lost when `won`
+       * is false
        * (ui/debrief.ts); `paint` draws it at once with the tokens at
        * `angle`, or without them, and the five rows or without them; `drawn`
        * names the rows the last paint blitted (a debug read); `close` goes to

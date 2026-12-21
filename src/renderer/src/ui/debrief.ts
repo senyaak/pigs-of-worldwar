@@ -39,6 +39,7 @@ import { fallenCount } from '../../../lib/game/roster'
 import { RowFace, debriefRows } from './debriefRows'
 import type { SaveGame } from '../../../lib/game/save'
 import type { Pig } from '../../../lib/game/roster'
+import type { Pig as BattlePig } from '../../../lib/game/game'
 import { specialsWon, survivalBonus } from '../../../lib/game/save'
 import { bonusPoints, fieldedAt } from '../../../lib/game/missions'
 import { careerOf, stepOf } from '../../../lib/game/ranks'
@@ -156,8 +157,9 @@ export interface DebriefScreen {
   enter(): void
   /** The mission's outcome and the save AS THE MISSION FOUND IT — position
    * still on the played mission, the squad carrying its `fell` marks — and
-   * the PROPOINTs picked up, by the record each is named by. */
-  show(won: boolean, save: SaveGame, points: readonly number[]): void
+   * the five pigs' medal tallies, summed signed (`squadTally`,
+   * lib/game/medalTally.ts). */
+  show(won: boolean, save: SaveGame, tally: BattlePig['medals']): void
   /** Draw the page now with the tokens at `angle`, or with none, and with the
    * five rows or without — a spec's way to read the tokens or the rows off
    * the canvas against the page without them. */
@@ -197,8 +199,9 @@ export function initDebrief(handlers: {
 
   let won = false
   let save: SaveGame | null = null
-  /** The special bonus medals a win is paid: the ones picked up, and BAY's
-   * free one (`specialsWon`, lib/game/save.ts). */
+  /** The special bonus medals a win is paid: the debrief's signed sum, BAY's
+   * free one and the five tallies, a medal taken back one less — the row's
+   * `collected` (`specialsWon`, lib/game/save.ts; 0x48488B, 0x484CEB). */
   let earned = 0
   let selection = 0
 
@@ -345,7 +348,8 @@ export function initDebrief(handlers: {
       if (!survived) write(context, small, gameText(NONE_TEXT), centre, layout.column.none)
       // SPECIAL BONUS: the level's own tokens, the unearned greyed — and what
       // earns one is a PROMOTION POINT walked into on the field
-      // (lib/game/scenery.ts), or BAY's free one. `bonusPoints` is the exe's
+      // (lib/game/scenery.ts), or BAY's free one, and a medal taken back
+      // costs one (`specialsWon`). `bonusPoints` is the exe's
       // own table and is DISPLAY ONLY: the award counts what was actually
       // earned, so a row is as long as the greater of the two and a point
       // that was taken is never left off it.
@@ -435,10 +439,10 @@ export function initDebrief(handlers: {
       draw(spin.angle, true, true)
       run(true)
     },
-    show(outcome, state, points) {
+    show(outcome, state, tally) {
       won = outcome
       save = state
-      earned = specialsWon(state.position, points).length
+      earned = specialsWon(state.position, tally)
     },
     paintAt(angle, withTokens, withRows) {
       draw(angle, withTokens, withRows)

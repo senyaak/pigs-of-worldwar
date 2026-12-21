@@ -165,9 +165,7 @@ test('the made medal is on the ground, the sergeant says file 07, and walking in
   expect(finder.medals).toBe(1)
   expect(finder.carrying).toEqual([])
   expect(heard).toContainEqual({ kind: 'taken', id: made.id })
-  // The record it is counted against is the gun whose command made it — the
-  // same in every run of the map, where the made medal's own id is not.
-  expect(heard).toContainEqual({ kind: 'promotionPoint', pig: finder.id, id: gun.id, total: 1 })
+  expect(heard).toContainEqual({ kind: 'promotionPoint', pig: finder.id, total: 1 })
 })
 
 test("a map's own PROPOINT is one on the finder's tally", { tag: '@nodata' }, () => {
@@ -178,7 +176,7 @@ test("a map's own PROPOINT is one on the finder's tally", { tag: '@nodata' }, ()
   // exe: 0x4659D2 — `inc word [pig+0x1DE]`.
   scenery.collect(finder)
   expect(finder.medals).toBe(3)
-  expect(heard).toContainEqual({ kind: 'promotionPoint', pig: finder.id, id: point.id, total: 3 })
+  expect(heard).toContainEqual({ kind: 'promotionPoint', pig: finder.id, total: 3 })
 })
 
 test('a finished record of opcode 4 takes its value off the ACTING pig, and the sergeant says file 08', { tag: '@nodata' }, () => {
