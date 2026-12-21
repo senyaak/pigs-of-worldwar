@@ -80,7 +80,7 @@ the step picks are [films.md](films.md); the save's fields are
   SAVE TEAM, and a save from before FINAL plays FINAL again.
   `toLevelSelectStopped` in `src/renderer/src/main.ts`.
 - `[gap]` **What a level picked there does** is not read (`army/campaign-lap.md`
-  § Open). The remake opens no side screen for it and stays on the level
+  § Open; the read is senyaak/pigs-disasm#963). The remake opens no side screen for it and stays on the level
   select, with a warning in the console.
 
 ## Not built here
