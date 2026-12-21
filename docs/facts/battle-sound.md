@@ -62,10 +62,10 @@ site's arguments.
 
 | place | channels | what |
 | ----- | -------- | ---- |
-| at a point, once | the ring | most: steps, thuds, grunts, hits, a machine gun's rounds, the wreck's bang |
+| at a point, once | the ring | most: steps, thuds, grunts, hits, a machine gun's rounds, the wreck's bang, a driven hull's splash |
 | at a point, once | 4..11 | a projectile's explosion, a report that fires once, the healing hands, the laugh, the airlift's whistle, a hull's clang, a drowned corpse's splash |
 | riding the pig | 4..11 | the jump, the landings, the turn's hum, a sick pig, the slip, every pain squeal but a bullet's, the mad shriek, the flame burst, the homing target's squeal |
-| riding its maker | 4..11 | the gun's motor |
+| riding its maker | 4..11 | the gun's motor, a vehicle's engine and its turret's motor |
 | riding its maker | 0..3 | the airship's drone, a canister's hiss |
 | nowhere, its own pan | the ring | the plane, the clock's run-out |
 | nowhere, its own pan | 4..11 | the weapon menu, all of it at 100, hard right |

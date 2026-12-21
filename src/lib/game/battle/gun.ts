@@ -73,16 +73,19 @@ export const turnGun = (core: BattleCore, gun: Building, delta: number): void =>
  * it holds and where the sights point — once a frame, after the sights have
  * moved, so what is drawn is the angle the next shot leaves along.
  *
- * A building handed a change of aim raises its motor's aim key, at a stop as
+ * A mount handed a change of aim raises its motor's aim key, at a stop as
  * much as anywhere: `Building::ChangeAim` raises it by the sign of the change
  * after its clamp, and only while the weapon in hand aims, which is when the
  * sights hand on anything at all (`objects/buildings.md` § The motor,
- * `weapons/emplaced.md`, 0x440200, 0x440258..0x44026D).
+ * `weapons/emplaced.md`, 0x440200, 0x440258..0x44026D). A hull's
+ * `Vehicle::ChangeAim` is the same shape, its bits 0x30 in the motion register
+ * (`objects/vehicle-turret.md`, 0x49B6E7, 0x49B70E, 0x49B75C..0x49B771): a
+ * TANK's or AM_TANK's turret motor (lib/game/hullEngine.ts).
  */
 export const tiltBarrel = (core: BattleCore, acting: Pig): void => {
   const housing = core.indoors.inside(acting)
   if (!housing || !barrelOf(housing.mount, housing.kind)) return
-  if (housing.mount === 'building' && core.sights.handed() !== 0) housing.motorKeys.add(MotorAxis.Aim)
+  if (core.sights.handed() !== 0) housing.motorKeys.add(MotorAxis.Aim)
   housing.tilt = barrelTilt(core.state.holding, core.sights.angle())
 }
 

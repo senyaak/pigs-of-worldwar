@@ -26,10 +26,14 @@ import type { Building } from './indoors'
 import { createMotorRamp, stepMotorRamp } from './motorRamp'
 import type { MotorRamp } from './motorRamp'
 
-/** Which of a gun's two motors: the turn's bits 0x0F or the aim's 0x30. */
+/** Which of a mount's motors: a gun's turn, bits 0x0F of the building's
+ * `[+0xEC]`; the aim, bits 0x30 of a building's or a hull's; or a hull's drive
+ * and turn, bits 0x0F of its motion register `[veh+0xC0]`
+ * (lib/game/hullEngine.ts). */
 export enum MotorAxis {
   Turn = 'turn',
-  Aim = 'aim'
+  Aim = 'aim',
+  Drive = 'drive'
 }
 
 /** What the motor needs of the battle. */
@@ -70,8 +74,11 @@ export function createGunMotors(world: GunMotorWorld, emit: Emit): GunMotors {
   /** One exe frame of the update's two ramps, for every gun on the map. */
   const frame = (): void => {
     for (const gun of world.mounts()) {
-      // Every mount's keys go at the frame's end (0x43FDC7); only a gun reads
-      // them first.
+      // A hull's keys are its own drive wrapper's, which reads and clears them
+      // (0x49DF1B; lib/game/hullEngine.ts): this is the building's update.
+      if (gun.mount !== 'building') continue
+      // Every building's keys go at the frame's end (0x43FDC7); only a gun
+      // reads them first.
       if (hasMotor(gun)) {
         for (const axis of [MotorAxis.Turn, MotorAxis.Aim]) {
           const ramp = rampOf(gun.id, axis)
