@@ -118,6 +118,7 @@ function fireOne(aim: number): {
     metal: false,
     bog: false,
     bodiless: false,
+    bladed: false,
     box: standInBox({ x, y, z })
   })
   let stood: { core: Target; rim: Target; past: Target } | null = null
