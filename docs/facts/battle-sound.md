@@ -55,6 +55,9 @@ the arithmetic is `audio/placing.ts`.
   (`audio/mixer.ts`) is the one place it is done, for the front end's effects and
   the pause menu's click too; a knob moved is heard by what is already sounding.
   Speech and music are not effects and keep their own gains.
+- **A pig's spoken line** is placed with the same falloff and pan, again every
+  battle step, but its loudness is the speech mixer's, with no effects knob
+  ([pig-voices.md](pig-voices.md) § A pig's line is heard from the pig).
 
 **Which sound is placed how** is its call site's own, and `Cue.place`
 (`audio/battle.ts`) says it for each; `[exe]` `anim/sound-placement.md` has every
