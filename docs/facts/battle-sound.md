@@ -99,8 +99,8 @@ block 0x4907E6..0x490960, run once a battle step.
   HANDS, 54 PICK POCKET or 50 JETPACK; a charge's last four seconds; and the
   pause in a PLAYER's own turn (0x4907F5). The pause in a COMPUTER's turn only
   silences it, and CONTINUE carries the same tick on (0x4903C1, 0x490402,
-  0x43A701); the exe lets it run on unheard meanwhile and the remake freezes it
-  with the rest of the mixer, so it comes back at another point of its 1.06 s.
+  0x43A701); it runs on unheard meanwhile, muted on its kept channel with every
+  world sound, and comes back where it has got to ([pause.md](pause.md)).
 - **53 MEDIC and 55 HIDE** stop it for one step and it sounds on, at a level
   that follows the clock, to the next turn: the menu's SELECT fires them, and
   the press that raises the hold is never passed (0x4942A2..0x4942C9,

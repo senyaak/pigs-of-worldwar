@@ -30,8 +30,8 @@ export interface ClockTick {
    * The pause opens. **In a player's own turn it stops the tick**, and the first
    * frame after it starts a new one from the top of the file (0x4907F5,
    * 0x4908E8). **In a computer's turn it does not**: the tick is only silenced,
-   * and CONTINUE carries the same one on (0x4903C1, 0x490402, 0x43A701) — which
-   * the suspended context does by itself (audio/mixer.ts, `suspendAudio`).
+   * and CONTINUE carries the same one on (0x4903C1, 0x490402, 0x43A701) — the
+   * ears' mute and unmute (audio/ears.ts).
    */
   pauseOpened(): void
 }

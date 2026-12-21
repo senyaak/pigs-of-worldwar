@@ -59,11 +59,11 @@ test('the squad arrives with eight named pigs, all GRUNTs', async ({ app }) => {
   // TOMMY'S TROTTERS' own nine, of which a squad takes eight — fetext 167
   // onwards (lib/game/teams.ts).
   // exe: record 12's two actions are fetext 50 START MISSION and 51 SAVE TEAM
-  // (`frontend/player-screen.md`). REPLAY MISSIONS is the remake's own row
-  // (ui/missionSelect.ts) until #703 takes it away.
+  // (`frontend/player-screen.md` § The actions' words), and nothing else:
+  // no MISSION SELECT row (#703).
   await expect.poll(() => labels(page, 'playerScreen')).toEqual([
     'NOBBY', 'GINGER', 'DEN', 'MONTY', 'BASIL', 'PONSONBY', 'PERCY', 'SMITH',
-    'START MISSION', 'SAVE TEAM', 'REPLAY MISSIONS'
+    'START MISSION', 'SAVE TEAM'
   ])
 
   // Everyone starts a GRUNT — the manual says so and the tree agrees, class 0
@@ -136,9 +136,9 @@ test('the board names the NEXT MISSION while START MISSION is lit', async ({ app
   // 0x428A95 writes `fetext 247` over `fetext 249 + mapId` on the board
   // whenever the lit item is an option row.
   //
-  // A fresh campaign stands at position 0, the training ground — and play
-  // rules that a DETOUR, so the board names what comes after it: position 1 is
-  // ESTU, `fetext 274` THE WAR FOUNDATION.
+  // A fresh campaign stands at position 0, the training ground, and the board
+  // names the map the position byte points at — exe: 0x428AD3..0x428AEF,
+  // fetext 249 + map 10, BOOT CAMP (#703).
   const { page } = app
   await toPlayerScreen(page)
 
@@ -153,7 +153,7 @@ test('the board names the NEXT MISSION while START MISSION is lit', async ({ app
   expect(await selection(page, 'playerScreen')).toBe(8)
   await expect
     .poll(board, { message: 'the board is still without its strings' })
-    .toEqual(['0', 'NEXT MISSION =', 'THE WAR FOUNDATION'])
+    .toEqual(['0', 'NEXT MISSION =', 'BOOT CAMP'])
 
   // …and a PIG takes it back — the board is one surface with two subjects.
   await tap(page, 'menuUp')
@@ -165,13 +165,13 @@ test('the board names the NEXT MISSION while START MISSION is lit', async ({ app
   // BACK to the action, and the words return.
   await tap(page, 'menuDown')
   expect(await selection(page, 'playerScreen')).toBe(8)
-  expect(await board()).toEqual(['0', 'NEXT MISSION =', 'THE WAR FOUNDATION'])
+  expect(await board()).toEqual(['0', 'NEXT MISSION =', 'BOOT CAMP'])
 
   // exe: 0x428952..0x42895D: any lit item before the pigs is an action and
   // gets the mission, SAVE TEAM as much as START MISSION.
   await tap(page, 'menuDown')
   expect((await labels(page, 'playerScreen'))[await selection(page, 'playerScreen')]).toBe('SAVE TEAM')
-  expect(await board()).toEqual(['0', 'NEXT MISSION =', 'THE WAR FOUNDATION'])
+  expect(await board()).toEqual(['0', 'NEXT MISSION =', 'BOOT CAMP'])
   await tap(page, 'menuUp')
 
   // AND IT IS PAINTED, at the exe's own lines. A debug read says which words

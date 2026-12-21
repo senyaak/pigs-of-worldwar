@@ -14,15 +14,23 @@
 // One at a time, cutting whatever was going — the exe stops the previous handle
 // before it starts a new one (0x43BAAD).
 
-import { context, speechOut, wakeAudio } from './mixer'
+import { playHoldable } from './holdable'
+import type { Holdable } from './holdable'
+import { context, lineOut, wakeAudio } from './mixer'
 import { sargeFile } from '../../../lib/game/sergeant'
 import { reportFailure } from '../failures/report'
 
 export interface Sarge {
   /** Say a line. Silent and harmless if the install has no Speech folder. */
   play(section: number, line: number): void
-  /** Cut whatever he is saying. */
+  /** Cut whatever he is saying, a line the pause holds included. */
   stop(): void
+  /** The pause opens: the line he is saying stops dead, its place kept, and a
+   * line still loading waits (0x43CFC0(1) at 0x43A69F; audio/holdable.ts). */
+  hold(): void
+  /** The pause closes: the held line carries on from the syllable it stopped
+   * at (0x43CFC0(0) at 0x43A754). */
+  resume(): void
   /**
    * Whether a line is in the air — what the END-OF-TURN beat holds on
    * (lib/game/battle.ts), the way the shot holds on a pig's own.
@@ -120,38 +128,42 @@ export function installSargeConsole(): void {
 export function createSarge(): Sarge {
   const buffers = new Map<string, AudioBuffer | null>()
   const heard: string[] = []
-  let source: AudioBufferSourceNode | null = null
+  let source: Holdable | null = null
   let saying = 0
   let disposed = false
+  /** The pause holds his line, and one whose file lands meanwhile waits. */
+  let held = false
 
   const stop = (): void => {
     const going = source
     source = null
-    // Cleared first: `stop()` fires `onended`, which must not read its own cut
-    // as a line finishing.
     if (going) going.stop()
   }
 
   const start = (path: string): void => {
     const ctx = context()
     const buffer = buffers.get(path)
-    if (!ctx || !buffer || disposed) {
+    // His line is tied to nothing: its level is the master as it starts
+    // (0x43D060; audio/mixer.ts, `lineOut`).
+    const out = lineOut()
+    if (!ctx || !buffer || !out || disposed) {
       saying = Math.max(0, saying - 1)
       return
     }
     // Chromium keeps the context suspended until the page has been clicked.
-    // Through the pause-aware wake (audio/mixer.ts): a cue must not un-mute a pause.
     wakeAudio()
     stop()
-    const going = ctx.createBufferSource()
-    going.buffer = buffer
-    going.connect(speechOut() ?? ctx.destination)
-    going.onended = () => {
-      if (source !== going) return
-      source = null
-      saying = Math.max(0, saying - 1)
-    }
-    going.start()
+    const going: Holdable = playHoldable(
+      ctx,
+      buffer,
+      out,
+      () => {
+        if (source !== going) return
+        source = null
+        saying = Math.max(0, saying - 1)
+      },
+      held
+    )
     source = going
   }
 
@@ -191,10 +203,19 @@ export function createSarge(): Sarge {
       else void load(path).then(() => start(path))
     },
     stop() {
+      held = false
       if (source) {
         stop()
         saying = Math.max(0, saying - 1)
       }
+    },
+    hold() {
+      held = true
+      if (source) source.hold()
+    },
+    resume() {
+      held = false
+      if (source) source.resume()
     },
     saying: () => saying > 0,
     spoken: () => [...heard],
