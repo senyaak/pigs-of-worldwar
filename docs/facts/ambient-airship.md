@@ -219,4 +219,4 @@ The whole of 0x49C850..0x49CBD7, every frame (`stepAmbient`).
 - `[gap]` The computer's own copy of the collision world
   (`lib/game/aiGround.ts`, sent `ObstacleField.changes`) is told of no box
   that no record placed, so nothing the brain asks of its boxes meets the
-  airship.
+  airship: [#1409](https://github.com/senyaak/pigs-of-worldwar/issues/1409).
