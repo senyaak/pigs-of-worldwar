@@ -164,7 +164,8 @@ export function registerIpc(): void {
     async (_event, folder: string, names: string[], keyed: string[], cornerKeyed: string[] = []) => {
       const gameDir = getGameDir()
       if (!gameDir) return { ok: false, error: 'Game folder is not set' }
-      if (!/^[a-z0-9]+$/i.test(folder)) return { ok: false, error: `Not a Tims folder: ${folder}` }
+      // Empty is `Language/Tims` itself (main/assets.ts, loadLanguageImages).
+      if (!/^[a-z0-9]*$/i.test(folder)) return { ok: false, error: `Not a Tims folder: ${folder}` }
       try {
         return {
           ok: true,
