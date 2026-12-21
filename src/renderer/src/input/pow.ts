@@ -412,8 +412,9 @@ export interface DebugHooks {
    * many pigs it is still waiting to see out of the water. Null while a turn is
    * being played (lib/game/walkAway.ts). */
   walkAway(): { swimming: number } | null
-  /** The pig the turn's end has the camera on, left under twenty points —
-   * the exe's mode 16 (lib/game/battle/hurtWatch.ts). Null when there is none. */
+  /** The pig the turn's end watches, dying or left under twenty points — the
+   * exe's mode 15 or 16 (lib/game/battle/hurtWatch.ts). Null when there is
+   * none. */
   hurtWatch(): Pig['id'] | null
   /** The SERGEANT's own beat, between the walk away and the handover — he says
    * well done for a kill and bad luck for a loss (lib/game/sergeant.ts). */

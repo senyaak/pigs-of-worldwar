@@ -191,7 +191,7 @@ test('R3 the disguise\'s gesture farts green at its strain', { tag: '@nodata' },
   const clips = Array.from({ length: 82 }, () => ({ frameCount: 51 }))
   const heard: BattleEvent[] = []
   const hides = createHide(
-    { pigs: () => [pig], objects: [], clips, claimId: () => 1, pose: POSE, random: () => 0 },
+    { pigs: () => [pig], objects: [], clips, claimId: () => 1, pose: POSE, random: () => 0, training: false },
     (event) => heard.push(event)
   )
   hides.begin(pig)

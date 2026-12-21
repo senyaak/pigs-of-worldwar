@@ -23,6 +23,7 @@ import { SNAP_REACH, TargetPress, headingOfYaw } from '../src/lib/game/targeting
 import { HandRow, TURN_ROW, switchedRow } from '../src/lib/game/handRow'
 import { BLADE_REST, THROWN_REST, openTargetView, restingCamera } from '../src/lib/game/targetView'
 import type { RestingView } from '../src/lib/game/targetView'
+import { STILL_STICK } from '../src/lib/game/stick'
 import { modeOf, verbOf } from '../src/lib/game/controls'
 import type { Situation } from '../src/lib/game/controls'
 import type { Point } from '../src/lib/game/pose'
@@ -62,7 +63,7 @@ const rig = (pigs: readonly Pig[]): { aim: HomingAim; events: BattleEvent[] } =>
 
 /** One exe frame of the view, with the walk keys (and the aim keys) as given. */
 const frame = (aim: HomingAim, pig: Pig, walk = 0, turn = 0, keys = 0): void =>
-  aim.update(FRAME_SECONDS, pig, walk, turn, keys)
+  aim.update(FRAME_SECONDS, pig, walk, turn, keys, walk !== 0 || turn !== 0, STILL_STICK)
 
 const poseOf = (aim: HomingAim): TargetPose => {
   const pose = aim.pose()
@@ -140,6 +141,31 @@ test.describe('R1 the view — taking 34 in hand sends the camera up over the pi
     aim.hand(pig, RIFLE, TURN_ROW)
     expect(aim.open()).toBe(false)
     expect(aim.pose()).toBeNull()
+  })
+})
+
+test.describe('#430 R1 the stick in the targeting view', () => {
+  test('after it has arrived the stick moves the cursor, but not on a frame a walk key is down', { tag: '@nodata' }, () => {
+    // exe: 0x49643F — `test byte [game+0x440], 0xf; jne` past the stick, a
+    // pair that cancels included; then 3·(−Y/2) along the yaw (0x49645A..
+    // 0x49646B), +x here.
+    const [pig] = field({ x: 0, z: 0 })
+    const pushed = rig([pig])
+    const blocked = rig([pig])
+    pushed.aim.hand(pig, HOMING, TURN_ROW)
+    blocked.aim.hand(pig, HOMING, TURN_ROW)
+    for (let k = 1; k < 20; k++) {
+      frame(pushed.aim, pig)
+      frame(blocked.aim, pig)
+    }
+    const rest = { ...poseOf(pushed.aim) }
+    for (let k = 0; k < 5; k++) {
+      pushed.aim.update(FRAME_SECONDS, pig, 0, 0, 0, false, [0, -127, 0, 0])
+      // FORWARD and BACK held together: no axis, and the stick not read.
+      blocked.aim.update(FRAME_SECONDS, pig, 0, 0, 0, true, [0, -127, 0, 0])
+    }
+    expect(poseOf(pushed.aim).camera.x).toBeGreaterThan(rest.camera.x)
+    expect(poseOf(blocked.aim).camera).toEqual(rest.camera)
   })
 })
 

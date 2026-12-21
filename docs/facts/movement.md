@@ -155,8 +155,9 @@
   `lib/game/exertion.ts`). A blast adds twice the damage it deals, counted in
   the 128ths `TakeDamage` is handed (0x477C54): a blow of one point gives 256,
   already winded, and two points or more meet the 300. A disguised pig is
-  winded by the whole share, the arm shedding the disguise first
-  (0x477C22..0x477C2F). A round that hits a pig directly adds twice its damage
+  not winded by a blast: its body is out of the sweep's candidates
+  (0x406A3F, `weapons/fire/phantom-sweep.md`), so the arm is never reached
+  and the decoy takes the share ([weapons/hide-and-pickpocket.md](weapons/hide-and-pickpocket.md)). A round that hits a pig directly adds twice its damage
   the same way (0x47883E, and 0x4788B5 for a later pellet that pays its own); an
   absorbed pellet adds nothing (0x478893), and a round into a disguised pig
   winds nobody, the decoy handing what breaks through to `TakeDamage` alone

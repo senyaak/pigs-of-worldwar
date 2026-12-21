@@ -1,5 +1,6 @@
 // 34 HOMING MISSILE'S TARGETING VIEW, seen from the battle: while it is up,
-// the walk keys move its cursor and not the pig (lib/game/homingAim.ts).
+// the walk keys and the stick move its cursor and not the pig
+// (lib/game/homingAim.ts).
 
 import type { Pig } from '../game'
 import type { BattleCore } from './core'
@@ -11,6 +12,6 @@ import type { BattleCore } from './core'
  * nothing from the same keys: the view counts as committed
  * (lib/game/battle/waits.ts).
  */
-export const aimHoming = ({ homingAim, intent }: BattleCore, acting: Pig, delta: number): void => {
-  homingAim.update(delta, acting, intent.walk, intent.turn, intent.aim)
+export const aimHoming = ({ homingAim, intent, stick }: BattleCore, acting: Pig, delta: number): void => {
+  homingAim.update(delta, acting, intent.walk, intent.turn, intent.aim, intent.walkKeys, stick.now)
 }

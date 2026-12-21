@@ -77,27 +77,34 @@
 
 - **The turn's end looks at each pig it left badly hurt.** Once everything has
   stopped, the game goes over the pigs, side by side and each side's in order:
-  every pig hurt since the last look sneezes or brushes itself off, the first
-  one a blow brought to nothing dies there and is watched to its end
-  ([remains.md](remains.md)), and the first one that was hurt and is now under
-  twenty points is looked at. The
-  camera stays on it for 2.98 s, or from 1.49 s on until any key; on the
-  computer's turn 1.49 s. Then the game goes on from that pig to the next one
-  hurt under twenty, and only when none is left to the sergeant's remark or
-  the next turn. A pig hurt but left on twenty or more, or under twenty but
-  not hurt this turn, gets no look. `turns/sarge-multiplayer.md` (the walk
-  0x4976E0, its stop 0x49771A..0x497725), `turns/mode-machine.md` § Modes 15
-  and 16 (mode 16, 0x497868; its arm 0x4919DD..0x491A6C),
+  every pig hurt since the last look sneezes or brushes itself off, and the
+  walk stops on the first pig that is either dying — one a blow brought to
+  nothing dies there — or was hurt and is now under twenty points, whichever
+  comes first in that order. The camera stays on it for 2.98 s, or from
+  1.49 s on until any key; on the computer's turn 1.49 s. A dying pig is
+  watched for that and until its body is gone, whichever is later
+  ([remains.md](remains.md)), and a key from 1.49 s on counts only once the
+  body is gone: then the game waits for the field to come to rest, fifteen
+  quiet frames, before it looks again. Then the game goes on from that pig to
+  the next one dying or hurt under twenty, and only when none is left to the
+  sergeant's remark or the next turn. A pig hurt but left on twenty or more,
+  or under twenty but not hurt this turn, gets no look.
+  `turns/sarge-multiplayer.md` and `turns/lost-turn-corpse.md` (the walk
+  0x4976E0, its stop 0x49771A..0x497739), `turns/mode-machine.md` § Modes 15
+  and 16 (mode 15, 0x4977FC, its arm 0x491908..0x4919BA, then mode 14,
+  0x4919B0, 0x495340; mode 16, 0x497868, its arm 0x4919DD..0x491A6C),
   `frontend/battle-input-bits.md` § The readers that take any key;
   `lib/game/reaction.ts` `settle`, `lib/game/hurtWatch.ts`,
   `lib/game/battle/hurtWatch.ts`; `unit/reaction.spec.ts`,
-  `unit/hurtWatch.spec.ts`, `e2e/002/hurt-visit.spec.ts`. Where the camera
-  stands is [camera.md](camera.md). `[exe]`
-- `[gap]` **What is not built of that look.** Mode 16 also waits for the hurt
+  `unit/hurtWatch.spec.ts`, `unit/deathAtTurnEnd.spec.ts`,
+  `e2e/002/hurt-visit.spec.ts`, `e2e/002/death-at-turn-end.spec.ts`. Where
+  the camera stands is [camera.md](camera.md). `[exe]`
+- `[gap]` **What is not built of that look** (#1438). Mode 16 also waits for the hurt
   pig's own line to end before it looks again (0x491A5B); the remake keeps no
-  line for a pig other than the acting one, and the look says none. A dying
-  pig is watched through its clip and its bang, not for mode 15's own seconds,
-  and no key cuts that (senyaak/pigs-of-worldwar#748).
+  line for a pig other than the acting one, and the look says none. Nothing
+  shows the wait is reached: a pig's line starts only on its own press of FIRE,
+  its death or its turn's opening (the builder's callers, `speech/line-handle.md`
+  § Which presses start a line), and a shot waits for its own line to end.
 
 - **The turn clock is held from the press to the shot.** It stops the moment
   FIRE is pressed — at once for a skill with no gauge, from the first frame of
