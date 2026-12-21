@@ -188,7 +188,7 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     // **THE WEAPON HAS SPENT THE TURN: the seat is DONE.** Without this
     // the mull ran on through the blow's own beat and the brain started
     // a plan it could never finish — telemetry caught NOBBY, throw
-    // detonated, deciding `turnTo` a second later and spinning on the
+    // detonated, deciding a turn on the spot a second later and spinning on the
     // spot until the handover ("крутился на месте"). The one exception
     // is a shot PARKED on the pig that its second press can set off: the
     // decision to press it is still owed (0x449E40, `detonatorShot`) —
