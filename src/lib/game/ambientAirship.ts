@@ -26,18 +26,9 @@
 // (0x4AE3E0, 0..0x7FFF) is handed in as `Rand`, drawn in the exe's order.
 
 import { DRONE_START, DRONE_STEP } from './airship'
-import type { Random } from './random'
+import type { Rand } from './random'
 import { ANGLE_UNITS, bearingOf } from './targeting'
 import { along } from './targetView'
-
-/** The exe's `rand()`: a whole number in 0..0x7FFF. */
-export type Rand = () => number
-
-/** `rand()` off the battle's stream, in [0, 1). */
-export const exeRand =
-  (random: Random): Rand =>
-  () =>
-    Math.floor(random() * 0x8000)
 
 /** NORMAL MODE's gate (0x4916AD): `(rand() & 0xF) == 0`, one pass in
  * sixteen. */
