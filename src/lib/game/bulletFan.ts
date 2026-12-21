@@ -4,7 +4,8 @@
 // press reaches, in the disasm repo) draws its own blast and then makes its
 // children in a loop: `ebx` from 0, up by 0x199 while it is under 0xFFA
 // (0x433021..0x43302D) — ten passes. Each pass makes id 0x190, a gun's round
-// (kind 12, 6 PISTOL's row), at the burst shot's own place, with yaw
+// (kind 12, 6 PISTOL's row), where the shot burst — its centre, made whole
+// (lib/game/burstPoint.ts) — with yaw
 // `ebx & 0xFFF` (0x432FAD), aim 0 (0x432FBF) and charge 0xFFF (0x432F59), and
 // the burst shot's owner (0x432FE9). So ten bullets go out flat, evenly all
 // the way round, world-aligned: nothing of the shot's own yaw is added.

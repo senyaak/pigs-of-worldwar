@@ -89,8 +89,10 @@ export interface LevelSelectScreen {
   enter(): void
   /** Set it up for a game of `sides` come from MULTI-PLAYER, before it shows. */
   open(sides: Game['playerCount']): void
-  /** Set it up as the skirmish just played left it, before it shows. */
-  reopen(): void
+  /** Set it up for `sides` as the front end's mode 2 finds it, before it
+   * shows: after a skirmish, or the campaign's stop with none
+   * (0x427100..0x42721D). */
+  reopen(sides: Game['playerCount']): void
   /** The lit row of the record the cursor is in, and that record's rows. */
   selected(): number
   labels(): string[]
@@ -289,7 +291,8 @@ export function initLevelSelect(handlers: {
       sides = forSides
       state = openLevelSelect(state)
     },
-    reopen() {
+    reopen(forSides) {
+      sides = forSides
       state = reopenLevelSelect(state)
     },
     selected: () => (state.focus === Focus.List ? state.row : state.item),

@@ -467,6 +467,15 @@ test('R10 a pig bouncing on its behind thuds on the ground under it every twenty
   expect(heard[1].event).toEqual({ kind: 'thudDust', pig: pig.id, at: under })
 })
 
+test('R1 a gone pig left bouncing on its behind neither thuds nor raises dust', { tag: '@nodata' }, () => {
+  const pig = onePig()
+  pig.gone = true
+  // exe: anim/clip-event-sounds.md § Which rows fire at all — no row fires for a
+  // pig in state 8, which leaves the pig update at 0x46CBF9..0x46CC05 before any
+  // pump: clip 39's row at 1 of 20 (event 44) makes no sound and no dust
+  expect(run(pig, 39, { frames: 60 })).toEqual([])
+})
+
 test('R10 a human pig opening its turn flaps twice', { tag: '@nodata' }, () => {
   // anim/clip-event-sounds.md: 56 on 55 at 14 and 29 of 45
   expect(noisesOf(run(onePig(), 55, { frames: 45, once: true })).map(({ frame, noise }) => [frame, noise])).toEqual([

@@ -11,6 +11,7 @@
 import { test, expect } from '@playwright/test'
 
 import { createAttack } from '../src/lib/game/attack'
+import { lobLift } from '../src/lib/game/lobFlight'
 import { createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
 import { isLobbed, lobOf, lobSurface } from '../src/lib/game/grenade'
@@ -305,11 +306,14 @@ test('fired through the real attack: it leaves at the bazooka’s speed and burs
   // settles at u = e·(3·10 − u) a frame, u = 30e/(1 + e): 7.27 for the row's 0.80
   // on tile 0's 0.40 (e = 0.32, static-contact-response.md § Worked from the formula).
   // The highest it gets is u above the ground; the lift runs inside the physics
-  // step (0x4166B0), so a frame's end never finds it under the ground.
+  // step (0x4166B0), so a frame's end never finds it under the ground. The
+  // blast stands on its centre, 63 over that, made whole
+  // (weapons/fire/blast-push-projectile.md § Where the blast is centred,
+  // 0x432862..0x4328A8; lib/game/lobFlight.ts keeps the lob's place 63 under it).
   const e = lobOf(LAUNCHER)!.restitution * lobSurface(0).restitution
   const hop = (30 * e) / (1 + e)
-  expect(launcher.bursts[0].at.y).toBeGreaterThanOrEqual(-hop - 1e-3)
-  expect(launcher.bursts[0].at.y).toBeLessThanOrEqual(0)
+  expect(launcher.bursts[0].at.y).toBeGreaterThanOrEqual(-lobLift(64) - hop - 1e-3)
+  expect(launcher.bursts[0].at.y).toBeLessThanOrEqual(-lobLift(64))
 })
 
 test('a second FIRE press sets it off where it is, before its fuse', { tag: '@nodata' }, () => {

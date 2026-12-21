@@ -12,6 +12,7 @@
 import { test, expect } from '@playwright/test'
 
 import { createAttack } from '../src/lib/game/attack'
+import { burstPoint } from '../src/lib/game/burstPoint'
 import type { AttackParts } from '../src/lib/game/attack'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { GUIDED_EFFECT_ID } from '../src/lib/game/blast'
@@ -528,8 +529,9 @@ test('a second FIRE blows it up where it is, from its first frame', { tag: '@nod
   expect(guided.live()).toBe(false)
   expect(blasts()).toEqual([
     // exe: weapons/missiles.md, 0x433133 — its row's radius and force ride
-    // out with it, the phantom's (lib/game/blastSweep.ts).
-    { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect: GUIDED_EFFECT_ID, radius: GUIDED_BLAST, force: GUIDED_FORCE }
+    // out with it, the phantom's (lib/game/blastSweep.ts); where it is, made
+    // whole (0x432862..0x4328A8, lib/game/burstPoint.ts).
+    { kind: 'blasted', at: burstPoint(at), effect: GUIDED_EFFECT_ID, radius: GUIDED_BLAST, force: GUIDED_FORCE }
   ])
   // …and it HURTS: the burst's falloff, a pig a few hundred off taking some
   // of the seventy-five.

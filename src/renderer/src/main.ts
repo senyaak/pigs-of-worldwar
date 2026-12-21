@@ -65,9 +65,10 @@ import type { VoiceRotations } from '../../lib/game/voiceRotations'
 import { fieldedAt, mapAt, mapId, showsDebrief } from '../../lib/game/missions'
 import { filmsAfterWin } from '../../lib/game/films'
 import type { Film } from '../../lib/game/filmNames'
-import { missionStep } from '../../lib/game/missionStep'
+import { lapEntry, MARDY_SARGE } from '../../lib/game/campaignLap'
 import {
   foughtAt,
+  isComplete,
   medalsWon,
   newGame,
   nextMap,
@@ -78,6 +79,7 @@ import {
 import { isTrainingGround } from '../../lib/game/tutorial'
 import { createBackLinks } from '../../lib/game/backLinks'
 import type { LevelPick } from '../../lib/game/levelSelect'
+import { scoreGameFor } from '../../lib/game/deathMatch'
 import {
   afterSkirmish,
   changeTeam,
@@ -415,6 +417,37 @@ function toSquad(way = Way.Forward): void {
   void playerScreen.load()
 }
 
+/**
+ * The front end in mode 1, after a battle of one player or the PRYING PIGS
+ * show (0x426F9A..0x4270FB): its lap tests take a team that has gone round to
+ * MARDY PIGS, Team Lard, with the sergeant's line, or name it PRYING PIGS
+ * (lib/game/campaignLap.ts) — then the squad, whose entry compares that name
+ * (`toSquad`). The line starts once the squad is up, as the arm calls it after
+ * record 12 (0x426FDE, 0x427097).
+ */
+function toSquadAfterBattle(): void {
+  let sergeant = false
+  campaign.amend((before) => {
+    const entry = lapEntry(before, { mardy: feText(MARDY_PIGS_TEXT), prying: feText(PRYING_PIGS_TEXT) })
+    sergeant = entry.sergeant
+    return entry.save === before ? null : entry.save
+  })
+  toSquad()
+  if (sergeant && speechIsOn()) sarge().play(MARDY_SARGE.section, MARDY_SARGE.line)
+}
+
+/** The front end in mode 2 after the campaign's stop: the team and side counts
+ * are 0 (0x450A63..0x450A6A), so arm 2 builds no side and opens MULTI-PLAYER
+ * SELECT LEVEL for none (0x427100..0x42721D, `army/campaign-lap.md` § 6). */
+function toLevelSelectStopped(): void {
+  setUp = []
+  levelSelect.reopen(STOPPED_SIDES)
+  openRecord('levelselect')
+}
+
+/** The side count the stop leaves, `[0x5206F0]` = 0 (0x450A6A). */
+const STOPPED_SIDES = 0
+
 /** A record of the front end up, loaded and standing on what it shows. */
 function openRecord(record: FrontendRecord, way = Way.Forward): void {
   if (record === 'player') {
@@ -494,11 +527,20 @@ function crossAfterBattle(exit: BattleExit, then: () => void): void {
   void cross({ branch, copy: last.copy, picture: null, skin, dim: false }, true).then(then)
 }
 
+/** Whether the side count `[0x5206F0]` reads one player once a battle is
+ * settled: not after a skirmish, and not after the campaign's stop, which
+ * zeroes it (0x450A6A, `army/campaign-lap.md` § 6). */
+const onePlayerAfter = (): boolean => {
+  if (skirmishBattle) return false
+  const save = campaign.current()
+  return save !== null && !isComplete(save)
+}
+
 /** Back to the front end after the debrief, the films or none played
- * (0x47E7DC..0x47E809): the picture branch over `pigbkpc1`, then the squad —
- * or, after a game of more than one side, the frontend's mode 2, the level
- * select (0x47E82C), which `then` opens. */
-function backToFrontend(then: () => void = toSquad): void {
+ * (0x47E7DC..0x47E809): the picture branch over `pigbkpc1`, then the squad
+ * through the front end's mode 1 — or, with the side count not one, its mode
+ * 2, the level select (0x47E82C), which `then` opens. */
+function backToFrontend(then: () => void = toSquadAfterBattle): void {
   const copy = screenCopy()
   void loadSprites([BACK_TO_FRONTEND_PICTURE])
     .then((art) => art.get(BACK_TO_FRONTEND_PICTURE).image)
@@ -510,7 +552,7 @@ function backToFrontend(then: () => void = toSquad): void {
             copy,
             picture,
             // The player's own skin only in a one-player game (0x47FD08..0x47FD22).
-            skin: pickSkin(rand(), skirmishBattle ? null : ownSkin(), ALL_PRESENT),
+            skin: pickSkin(rand(), onePlayerAfter() ? ownSkin() : null, ALL_PRESENT),
             dim: false
           },
           false
@@ -592,7 +634,7 @@ function leaveForMission(): void {
     startMission()
     return
   }
-  void pryingPigsShow.play().then(() => toSquad())
+  void pryingPigsShow.play().then(toSquadAfterBattle)
 }
 
 /**
@@ -661,7 +703,10 @@ function toBriefing(replayAt?: number, fought?: FoughtPig[]): void {
           rotations: linesOf(save.squad, pig.name),
           identity: pig.identity,
           origin: pig.origin
-        }))
+        })),
+        // …and the team's lap byte, which the battle setup hands the computer
+        // (0x430A13..0x430A25): on the second lap it aims with no error.
+        lap: save.lap
       }
     : undefined
   const opened = battle.open(level, true, wearing, own, undefined, seeded(launchRoll))
@@ -755,7 +800,7 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
     // holds those slots today.
     const shown = (pig: FoughtPig): Pig => ({
       name: pig.name, identity: pig.identity, face: pig.face, origin: pig.origin, rank: pig.rank,
-      missions: 0, score: 0, fell: -1, rotations: freshRotations(), lossMark: false
+      missions: 0, score: 0, fell: -1, deathOrder: -1, rotations: freshRotations(), lossMark: false
     })
     const bench = save.squad.filter((pig) => !replaySquad.some((one) => one.name === pig.name))
     const squad = [...replaySquad, ...bench].slice(0, SQUAD_SIZE).map(shown)
@@ -811,21 +856,18 @@ function settleMission(): void {
   // the exe's own award flag, set by the debrief's accept and consumed
   // when the squad stands (ui/playerScreen.ts, `award`).
   if (before && after) pendingAward = Math.max(0, after.tokens - before.tokens)
-  if (before && after && before.position > 0 && after.position > before.position) {
+  if (before && after && after !== before && showsDebrief(before.position)) {
     // Of the pigs that actually FOUGHT — one on the training ground,
     // three at ESTU, five from then on — how many came back.
     const survivors = fieldedAt(before.position) - (SQUAD_SIZE - standingCount(before.squad))
     // …and the FILMS the win earns wait behind the paper: chosen by the
-    // position and lap byte `Team::EndOfMission` steps to
-    // (lib/game/missionStep.ts). The fallen passed are only the pigs down
-    // now: the exe's count also takes a reserve pig back from an earlier
-    // battle (`army/campaign-lap.md` § 1, 0x4509F5), and building it is
-    // senyaak/pigs-of-worldwar#706's R6. The save keeps no lap byte yet,
-    // so every finish is a first one (#706 too). The training ground,
+    // position and lap byte `Team::EndOfMission` stepped to
+    // (lib/game/missionStep.ts, lib/game/films.ts). The training ground,
     // which prints no paper, steps to position 1 and earns none either.
-    pendingFilms = filmsAfterWin(
-      missionStep({ position: before.position, lap: 0 }, SQUAD_SIZE - standingCount(before.squad))
-    )
+    pendingFilms = filmsAfterWin({ position: after.position, lap: after.lap })
+    // After them the front end opens in mode 1, the squad — or, the campaign
+    // stopped at 26 and the side count 0, in mode 2 (0x47E823..0x47E82E).
+    pendingFrontend = isComplete(after) ? toLevelSelectStopped : toSquadAfterBattle
     newspaper.show(
       after.nation,
       survivors,
@@ -909,7 +951,7 @@ const battleResults = initBattleResults({
       // The frontend's mode 2 keeps each side's nation for its screen
       // (0x427116..0x42714D).
       setUp = afterSkirmish(setUp)
-      levelSelect.reopen()
+      levelSelect.reopen(setUp.length)
       openRecord('levelselect')
     })
   }
@@ -920,11 +962,16 @@ const battleResults = initBattleResults({
 // `pigbkpc1.bmp` (`backToFrontend`, 0x47E809).
 /** The films the last CONTINUE earned, played once the paper is left. */
 let pendingFilms: readonly Film[] = []
+/** …and the front end they open on: mode 1's squad, or mode 2's level select
+ * after the campaign's stop. */
+let pendingFrontend: () => void = toSquadAfterBattle
 const newspaper = initNewspaper({
   onDone: () => {
     const films = pendingFilms
+    const then = pendingFrontend
     pendingFilms = []
-    filmPlayer.play(films, backToFrontend)
+    pendingFrontend = toSquadAfterBattle
+    filmPlayer.play(films, () => backToFrontend(then))
   }
 })
 const filmPlayer = initFilm({ onShow: () => show('film') })
@@ -1270,13 +1317,25 @@ function startSkirmish(skirmish: Skirmish): void {
   campaignBattle = false
   skirmishBattle = true
   lastSkirmish = skirmish
-  const { map, sides } = skirmish
+  const { map, sides, deathMatch } = skirmish
   // A seed of its own every opening, the markers' draw a stream off it: the
   // exe's `Map::Load` draws them anew each time it runs (0x4A63AF;
   // lib/game/multiPlayerFielding.ts).
   const roll = seeded(Math.floor(Math.random() * 2 ** 32))
   void battle
-    .open(map, true, sides.map((side) => side.nation), undefined, sides.length, roll, undefined, sides)
+    .open(
+      map,
+      true,
+      sides.map((side) => side.nation),
+      undefined,
+      sides.length,
+      roll,
+      undefined,
+      sides,
+      // MULTI-PLAYER SELECT LEVEL's DEATH MATCH is the score game, to the
+      // target of FIELD CONDITIONS' default row (lib/game/deathMatch.ts).
+      scoreGameFor(sides.length, deathMatch)
+    )
     .then((opened) => opened.ok && show('battle'))
 }
 
@@ -1317,6 +1376,14 @@ const multiPlayer = initMultiPlayer({
 // with no way back but its own (0x42C60F..0x42C621).
 const levelSelect = initLevelSelect({
   onPick: (pick) => {
+    // After the campaign's stop no side was built (arm 2's loop ran no times,
+    // 0x427114..0x427122), and what a level picked then does is not read
+    // (`army/campaign-lap.md` § Open): there is no side screen to open.
+    if (setUp.length === 0) {
+      console.warn('a level picked with no side set up, after the campaign stopped: back to the level select')
+      openRecord('levelselect', Way.Unlinked)
+      return
+    }
     picked = pick
     toSide(0)
   },

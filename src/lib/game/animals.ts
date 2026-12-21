@@ -18,7 +18,7 @@
 //
 // Pure. The exe's `rand()` is handed in as `Rand`, drawn in the exe's order.
 
-import type { Rand } from './ambientAirship'
+import type { Rand } from './random'
 import { ANGLE_UNITS } from './targeting'
 
 /** `[obj+0x80]`, the kind less 0x17E (0x43869D..0x4386A9). */

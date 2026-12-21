@@ -18,7 +18,8 @@
   end a centre less than 64 above the ground under it is seated 63 above
   it, `x` and `z` untouched (`movement/heightfield-sphere.md`,
   0x40ABE9..0x40AC2B). A lob's place is kept 63 under its centre — on the
-  flat, the ground itself — where it is drawn, bursts and meets water.
+  flat, the ground itself — where it is drawn and meets water; it bursts on
+  the centre ([blast.md](blast.md)).
   `liftCentre` in `src/lib/game/sphereGround.ts`.
 - `[exe]` **The ground touches it at the nearest point of its surface**, if
   that is nearer than 64: over the tiles the sphere spans, the nearest point

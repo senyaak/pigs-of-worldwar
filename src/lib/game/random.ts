@@ -13,6 +13,15 @@
 /** A number in [0, 1). The shape `Math.random` has, so it drops in anywhere. */
 export type Random = () => number
 
+/** The exe's `rand()` (0x4AE3E0): a whole number in 0..0x7FFF. */
+export type Rand = () => number
+
+/** `rand()` off the battle's stream, in [0, 1). */
+export const exeRand =
+  (random: Random): Rand =>
+  () =>
+    Math.floor(random() * 0x8000)
+
 /**
  * mulberry32: 32 bits of state, one multiply-xor-shift round.
  *

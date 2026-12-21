@@ -54,7 +54,8 @@ export const nationAtTurnStart = (core: BattleCore, value: number): SargeLine | 
  *
  * A pig is on the map until its death has played out — state 8, `Pig.gone`
  * (0x499070) — so the side whose last pig has only just been killed still
- * counts as standing.
+ * counts as standing. In the score game nobody need be: `[game+0x33D]` set
+ * passes the test (0x4984AA..0x4984B2).
  */
 export const nationAfterTurn = (core: BattleCore, value: number): NationRemark | null => {
   const { game, state } = core
@@ -62,7 +63,9 @@ export const nationAfterTurn = (core: BattleCore, value: number): NationRemark |
   if (state.sargeSpoken || core.training) return null
   if (!acting.pigs.some((pig) => !pig.gone)) return null
   if (!state.speechOn) return null
-  const others = game.players.some((player) => player !== acting && player.pigs.some((pig) => !pig.gone))
+  const others =
+    game.scoreGame !== null ||
+    game.players.some((player) => player !== acting && player.pigs.some((pig) => !pig.gone))
   if (state.sargeSpeaking) return null
   // `[0x537F20]`: a foe the pass would stop on alive — hurt this turn and
   // under twenty points (0x49771E, 0x49784A).

@@ -1081,7 +1081,9 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
       blast: () => {},
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     bus.emit
   )

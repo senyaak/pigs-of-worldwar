@@ -23,8 +23,8 @@ const RIFLE = 7
 const pigAt = (x: number, y: number, z: number): Pig =>
   ({ id: 3, health: 50, carrying: [], holding: null, body: NO_BODY, position: { x, y, z } }) as unknown as Pig
 
-/** The computer's turn, an empty field, one player. */
-const OPEN: LadderTurn = { computer: true, pickups: 0, cap: pickupCap(1) }
+/** The computer's turn, an empty field, one player, the survival game. */
+const OPEN: LadderTurn = { computer: true, pickups: 0, cap: pickupCap(1), scoreGame: false }
 
 /** `passes` turns ended with SKIP TURN, then the next turn's start. */
 const pass = (ladder: SkipLadder, pig: Pig, passes: number, turn: LadderTurn = OPEN): (Rung | null)[] => {
@@ -84,6 +84,15 @@ test('a pig of a side that is not the computer gets no crate however often it pa
   // 2 as the computer and 0 / 1 as a human here or at another machine.
   const human: LadderTurn = { ...OPEN, computer: false }
   expect(pass(ladder, pig, 30, human).every((one) => one === null)).toBe(true)
+})
+
+test('in the score game the ladder is shut: no crate however often the computer passes', { tag: '@nodata' }, () => {
+  const ladder = createSkipLadder()
+  const pig = pigAt(0, 0, 0)
+  // exe: 0x496EB7..0x496EBF — `[game+0x33D]` set jumps past the ladder to 0x497302
+  // (`damage/respawn.md` § When it runs; a death match is the score game).
+  const deathMatch: LadderTurn = { ...OPEN, cap: pickupCap(2), scoreGame: true }
+  expect(pass(ladder, pig, 30, deathMatch).every((one) => one === null)).toBe(true)
 })
 
 test('the tests are equalities: a count that went past its mark while a gate was shut never matches', { tag: '@nodata' }, () => {

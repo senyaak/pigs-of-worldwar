@@ -105,7 +105,7 @@ export function outcomeOf(
  */
 export enum EndCode {
   /** Nobody is left in a game of more players than one. The score game's limit
-   * reached answers the same (senyaak/pigs-of-worldwar#542). */
+   * reached answers the same (0x4966EA..0x49672C, lib/game/deathMatch.ts). */
   Emptied = 1,
   /** One computer side is left and no human's, or the player's side is down in
    * a game of one player. */

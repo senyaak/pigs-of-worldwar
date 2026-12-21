@@ -42,6 +42,7 @@ import { bodyCentre, shoveLob } from './shellShove'
 import type { Lob, Lobbed } from './grenade'
 import { createShotChain } from './shotChain'
 import { burst, mend } from './blast'
+import { burstPoint } from './burstPoint'
 import type { Gas } from './gas'
 import type { Bullets } from './bullets'
 import { fanRounds } from './bulletFan'
@@ -415,9 +416,14 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     }
     // …and the MEDICINE BALL's burst PUTS POINTS ON — same seam, the mirror
     // routine (lib/game/blast.ts `mend`; the row's `heals` is the read).
+    // Either stands on its own centre, made whole (lib/game/burstPoint.ts,
+    // 0x432862..0x4328A8) — a grenade's sphere 63 over its place, a laid
+    // charge's box half its height over its underside — never on the ground
+    // under it.
+    const centre = burstPoint(bodyCentre(shot, row.kind))
     if (row.heals) {
       mend(
-        { x: shot.x, y: shot.y, z: shot.z },
+        centre,
         { damage: row.damage, reach: blastRange(row) },
         world,
         emit
@@ -476,7 +482,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     }
     if (row.blastless === true) return
     burst(
-      { x: shot.x, y: shot.y, z: shot.z },
+      centre,
       // The row's own effect id where it has one — the bomblet's 0x47 dry
       // crack, an airburst's 0x53 on the mark; everything else takes the
       // family's 0x54 default.
@@ -486,7 +492,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       shot.owner
     )
     // …and a FAN of a gun's rounds after the blast: the SUPER GRENADE's ten
-    // bullets, flat and evenly round from where it burst, the thrower's
+    // bullets, flat and evenly round from where it burst — its centre, made
+    // whole, as the blast's (`weapons/missiles/press-chain.md`: "from where it
+    // burst"; `weapons/fire/grenade-centre.md`: it bursts at its centre) — the thrower's
     // (lib/game/bulletFan.ts; kind 32's arm draws its blast at 0x432ECE and
     // makes them from 0x432F16). They are not chained behind it: the arm
     // leaves the owner's pointer nil (`CLEARS_SEAT`), a bullet's row carries
@@ -497,7 +505,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       if (!world.bullets) console.warn(`lobs: skill ${shot.skill} bursts into bullets and there are none to fly them`)
       else {
         for (const round of fanRounds(row.fan)) {
-          world.bullets.release(row.fan.round, { x: shot.x, y: shot.y, z: shot.z }, round.heading, round.aim, shot.owner)
+          world.bullets.release(row.fan.round, centre, round.heading, round.aim, shot.owner)
         }
       }
     }

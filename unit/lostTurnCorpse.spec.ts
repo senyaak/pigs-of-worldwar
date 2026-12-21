@@ -92,7 +92,9 @@ const stillField = (query: TerrainQuery): { corpses: Corpses; anim: ReturnType<t
       blast: () => {},
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     (event) => events.push(event)
   )
