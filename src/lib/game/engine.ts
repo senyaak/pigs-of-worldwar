@@ -132,6 +132,7 @@ import { createHulls } from './hullDamage'
 import { wreckHulls } from './hullWreck'
 import { createHullWater } from './hullWater'
 import { createGunMotors } from './gunMotor'
+import { createHullEngines } from './hullEngine'
 import { leanBuilt, leans } from './hullLean'
 import { colliderBox } from './hullCollider'
 import { setDownGround, setDownInPlace } from './hullSetDown'
@@ -555,6 +556,8 @@ export function createEngine(parts: EngineParts): Engine {
       // A flying pig skipping off the water makes the same 0x0E (0x470f1d).
       pigSkipped: ({ at }) => effects.splash(at),
       doused: ({ at }) => effects.splash(at),
+      // A driven hull crossing the water's edge (0x49DC49, lib/game/hullEngine.ts).
+      hullSplashed: ({ at }) => effects.splash(at),
       // A leaping fish falling back: effect 0x1F at its body's point
       // (0x439030..0x439058; lib/game/fishLeap.ts).
       fishLanded: ({ at }) => effects.fishSplash(at),
@@ -694,6 +697,9 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and what water costs a TANK or a CARRY resting on it, every frame of
    * every hull (lib/game/hullWater.ts). */
   const hullWater = createHullWater({ hulls: buildings.hulls, mounts: () => indoors.all(), query })
+  /** …and every ground hull's engine and turret motor, off the keys its drive
+   * and its aim raised, and the splash at the water's edge (lib/game/hullEngine.ts). */
+  const hullEngines = createHullEngines({ mounts: () => indoors.all(), query }, bus.emit)
 
   /** What a bayonet does when the fire key goes down, blade and all. */
   const swings = createStrikes(
@@ -1531,6 +1537,9 @@ export function createEngine(parts: EngineParts): Engine {
     cowerBox.update(inFlight(), pigs(), game.currentPig)
     // …and every TANK and CARRY on water loses its point a frame, at the end of
     // the hull's own update, after this step's drive (lib/game/hullWater.ts)…
+    // …the drive wrapper's sound before its water routine (0x49DF16): every
+    // ground hull's engine and turret motor (lib/game/hullEngine.ts)…
+    hullEngines.update(STEP_SECONDS)
     hullWater.update(STEP_SECONDS)
     // …and every turning gun's motor, off the keys this step's turn and tilt
     // raised: the building's own update, which reads them and clears them
@@ -1554,6 +1563,10 @@ export function createEngine(parts: EngineParts): Engine {
     // (lib/game/hurtSmoke.ts).
     hurtSmoke.update(STEP_SECONDS)
     airDrops.update(STEP_SECONDS)
+    // …and every crate or medal an arrival made counts its fifty frames, its
+    // own update's, in every mode: one that reaches 0 is switched on and starts
+    // down under its canopy (0x464B85..0x464BA4, lib/game/crateCountdown.ts).
+    scenery.countDown(STEP_SECONDS)
     // …and last, this step's blasts reach the pack and the missiles, every
     // projectile's frame taken: they go off in their next one.
     flightSweeps.deliver()

@@ -148,5 +148,6 @@ is picked (record 34). The two records' pictures and motion are in
   row that steps it is senyaak/pigs-of-worldwar#695. The disguise's own defect
   is senyaak/pigs-of-worldwar#870.
 - `[gap]` **BACK from the first side never goes to RANDOM GENERATED LEVEL**,
-  where the exe goes for a generated map (0x42DA8F..0x42DAD2): GENERATE leads
-  nowhere yet, senyaak/pigs-of-worldwar#545.
+  where the exe goes for a generated map (0x42DA8F..0x42DAD2): it goes to the
+  level select as for a listed one. The level source it reads is
+  senyaak/pigs-of-worldwar#925's.

@@ -102,12 +102,17 @@ export const settling = ({
   indoors,
   woken,
   ejects,
+  scenery,
   state
 }: BattleCore): boolean =>
   // …and a GUIDED MISSILE still up (lib/game/guided.ts).
   guided.live() ||
   // …and a HOMING one (lib/game/homing.ts).
   homing.live() ||
+  // …and a crate or a medal an arrival made, still counting its fifty frames:
+  // its update raises `[0x537FC0]` on every one of them (0x464B87;
+  // lib/game/crateCountdown.ts).
+  scenery.counting() ||
   // …and a strike AIRSHIP inbound or hovering: `[0x537FC0]`, which its
   // flight raises every one of those frames (0x49CBFD, 0x49D2C9;
   // lib/game/airship.ts).

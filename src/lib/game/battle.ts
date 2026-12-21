@@ -54,6 +54,7 @@ import { sargeBeat } from './battle/sargeBeat'
 import { clockLine } from './battle/sargeMultiplayer'
 import { clockBeat, spentBeat, walkAwayBeat } from './battle/turnEnd'
 import { wadeBeat, walkingAway } from './battle/wade'
+import { settleBeat } from './battle/settleBeat'
 import { situationOf, viewOf } from './battle/view'
 import type { BrainPort } from './brainPort'
 import type { Patches } from './patches'
@@ -657,6 +658,8 @@ export function createBattle(parts: BattleParts): Battle {
     if (missedTurnBeat(core, delta)) return
     // A doused jetpack's pilot wading ashore: mode 13 with the turn kept.
     if (wadeBeat(core, delta)) return
+    // A pig's crate or medal made at its drop point: mode 13 with the turn kept.
+    if (settleBeat(core, delta)) return
     // Pigs from off the field coming down at the top of the turn, its card held.
     if (arrivalBeat(core, delta)) return
     // The turn clock, and a dead acting pig: either ends the turn.
@@ -811,6 +814,7 @@ export function createBattle(parts: BattleParts): Battle {
       core.homingAim.reset()
       state.riding = false
       state.wade = null
+      state.settle = null
       effects.clear()
       state.loco = createLocomotion(query, x, z, heading)
       game.moveCurrentPig(x, state.loco.y, z, heading)

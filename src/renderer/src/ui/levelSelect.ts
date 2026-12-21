@@ -17,13 +17,24 @@
 // the items, and on the list's bracket while it is in the list
 // (0x4281C2..0x4282F8, 0x428414..0x42845D).
 //
+// **GENERATE** has RANDOM GENERATED LEVEL, record 29, beside it, and its
+// CUSTOM items bring CUSTOM LEVEL OPTIONS, record 46, to stand there instead:
+// record 28 and 29 leave and record 28 is entered again with 46 beside it
+// (`frontend/generate-cursor.md` § Record 46, 0x42A190..0x42A440). Record 46's
+// rows step with SELECT and with the side keys (0x42C82E, 0x42AADF, 0x42AC7A),
+// each step `INDU006` at 50 (0x42B6E5..0x42B6EB); their states stand from one
+// visit to the next (`frontend/custom-generated-level.md`).
+//
 // What the exe has here and this does not, each with its issue:
 //
-// - GENERATE's and LEVEL SETUP's records, which stand beside the items as the
-//   list does: senyaak/pigs-of-worldwar#545, #695. Their items light and stay.
+// - LEVEL SETUP's record 17, which stands beside the items as the list does:
+//   senyaak/pigs-of-worldwar#695. Its item lights and stays.
+// - The clicks record 46's arrival makes, one from SURVIVAL-CUSTOM and two from
+//   DEATHMATCH-CUSTOM (0x428306, 0x42A2EC): senyaak/pigs-of-worldwar#924.
 //
-// A level picked goes to the PLAYER screen, once for every side (record 34,
-// ui/sideScreen.ts), which the caller opens.
+// A level picked, RANDOM, a code or a custom GENERATE goes to the PLAYER
+// screen, once for every side (record 34, ui/sideScreen.ts), which the caller
+// opens; CODE goes to ENTER THE LEVEL CODE, which the caller opens.
 //
 // Keyboard and pad only, as the exe is (docs/roadmap.md).
 
@@ -54,11 +65,16 @@ import {
   itemRows,
   leaveLevelList,
   listRows,
+  litGenerateItem,
+  openCustom,
   openLevelSelect,
   pickedLevel,
   reopenLevelSelect,
   stepLevelSelect
 } from '../../../lib/game/levelSelect'
+import { DEFAULT_STATES, GENERATE_ROW, stepCustom } from '../../../lib/game/generated/customLevel'
+import type { CustomStates } from '../../../lib/game/generated/customLevel'
+import { LevelFrom, isDeathMatchItem, levelFrom } from '../../../lib/game/generateItems'
 import type { LevelPick, LevelSelect, SelectRow } from '../../../lib/game/levelSelect'
 import { Shade } from '../../../lib/game/textShade'
 
@@ -73,6 +89,8 @@ const LEAVE: Launch = { accel: 15, cap: 80 }
 /** The light moving, in either record: `Fesounds.srl` entry 15 at 40
  * (0x4281AB..0x4281BF, 0x4282FB..0x42830F). */
 const MOVE = { name: 'CLICK4', gain: 0.4 }
+/** A step of record 46's row: `Fesounds.srl` entry 0 at 50 (0x42B6E5..0x42B6EB). */
+const STEP = { name: 'INDU006', gain: 0.5 }
 
 const TICK_MS = FRAME_SECONDS * 1000
 const MOST_TICKS = 4
@@ -101,6 +119,8 @@ export interface LevelSelectScreen {
   focus(): Focus
   /** Both records' rows as they were last drawn. */
   rows(): { items: SelectRow[]; list: SelectRow[] }
+  /** CUSTOM LEVEL OPTIONS' rows' states as they stand. */
+  custom(): CustomStates
   layout: LevelSelectLayout
 }
 
@@ -111,6 +131,16 @@ export function initLevelSelect(handlers: {
   onBack: () => void
   /** ESC on the items: the main menu (0x47ED5F). */
   onEscape: () => void
+  /** RANDOM: a fresh code, and the PLAYER screen (0x42BEC0..0x42BECD). The
+   * death match is the item's left word (0x42C9F5..0x42C9FC). */
+  onRandom: (deathMatch: boolean, sides: Game['playerCount']) => void
+  /** CODE: ENTER THE LEVEL CODE, record 11. */
+  onCode: (deathMatch: boolean, sides: Game['playerCount']) => void
+  /** Record 46 entered: a fresh code (0x42D2DC). */
+  onCustomEnter: () => void
+  /** Record 46's GENERATE: a custom level from the rows, and the PLAYER screen
+   * (0x42CAB5..0x42CAD2). */
+  onCustom: (states: CustomStates, deathMatch: boolean, sides: Game['playerCount']) => void
 }): LevelSelectScreen {
   const canvas = byId<HTMLCanvasElement>('level-screen')
   const layout = levelSelectLayout()
@@ -125,6 +155,10 @@ export function initLevelSelect(handlers: {
 
   let state: LevelSelect = FRESH_LEVEL_SELECT
   let sides: Game['playerCount'] = 2
+  /** Record 46's rows, from the cold start on (0x41A8B0, 0x41AA70). */
+  let custom: CustomStates = DEFAULT_STATES
+  /** `[0x5207A9]` as record 29's SELECT last set it (0x42C9F5..0x42C9FC). */
+  let deathMatch = false
 
   /** The state the canvas shows: a move that walks no widget — the light from
    * one item to the next — is on the screen only at the next tick. */
@@ -142,7 +176,7 @@ export function initLevelSelect(handlers: {
   /** Put the light where the state says: every move of the cursor asks every
    * widget again, so the lit lamp's blink starts over. */
   const light = (): void => {
-    const inList = state.focus === Focus.List
+    const inList = state.focus !== Focus.Items
     lamps.forEach((lamp, item) => {
       if (!inList && item === state.item) lamp.play(BLINK_1006)
       else lamp.goTo(0)
@@ -154,7 +188,7 @@ export function initLevelSelect(handlers: {
 
   const step = (by: 1 | -1): void => {
     const next = stepLevelSelect(state, by, sides)
-    const moved = next.item !== state.item || (state.focus === Focus.List && next.row !== state.row)
+    const moved = next.item !== state.item || (state.focus !== Focus.Items && next.row !== state.row)
     state = next
     if (moved) bank.play(MOVE.name, { gain: MOVE.gain })
     light()
@@ -165,6 +199,13 @@ export function initLevelSelect(handlers: {
     phase = Phase.Leaving
   }
 
+  /** A step of record 46's lit row; GENERATE's has no state, and the sound
+   * plays all the same (0x42B6E5, 0x42B971..0x42B974). */
+  const stepRow = (by: 1 | -1): void => {
+    custom = stepCustom(custom, state.row, by)
+    bank.play(STEP.name, { gain: STEP.gain })
+  }
+
   /** SELECT is refused until the screen stands (`[0x512E48]`, 0x42BB38). */
   const choose = (): void => {
     if (phase !== Phase.Here) return
@@ -173,17 +214,40 @@ export function initLevelSelect(handlers: {
       depart(() => handlers.onPick(pick, sides))
       return
     }
+    const item = litGenerateItem(state)
+    if (item !== null) {
+      deathMatch = isDeathMatchItem(item)
+      const from = levelFrom(item)
+      const game = deathMatch
+      if (from === LevelFrom.Random) depart(() => handlers.onRandom(game, sides))
+      else if (from === LevelFrom.Code) depart(() => handlers.onCode(game, sides))
+      else
+        depart(() => {
+          state = openCustom(state)
+          handlers.onCustomEnter()
+          arrive()
+        })
+      return
+    }
+    if (state.focus === Focus.Custom) {
+      if (state.row === GENERATE_ROW) {
+        const rows = custom
+        const game = deathMatch
+        depart(() => handlers.onCustom(rows, game, sides))
+      } else stepRow(1)
+      return
+    }
     state = enterLevelList(state, sides)
     light()
   }
 
-  /** In the list either key hands the cursor back to the items
-   * (0x42D9A2..0x42D9B6, 0x47ED39..0x47ED54). On the items BACKSPACE is the
+  /** In the record beside — the list, record 29 or 46 — either key hands the
+   * cursor back to the items (0x42D9A2..0x42D9B6, 0x47ED39..0x47ED54). On the items BACKSPACE is the
    * back routine, refused until the screen stands (`[0x512E48]`), and ESC is
    * the MAIN MENU, as on any record whose parent has none standing over it
    * (0x47ED2B..0x47ED5F, `frontend/escape-and-pause.md`). */
   const leaveBy = (go: () => void): void => {
-    if (state.focus === Focus.List) {
+    if (state.focus !== Focus.Items) {
       state = leaveLevelList(state)
       light()
     } else depart(go)
@@ -194,6 +258,9 @@ export function initLevelSelect(handlers: {
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
     else if (action === 'menuSelect') choose()
+    else if ((action === 'menuLeft' || action === 'menuRight') && state.focus === Focus.Custom) {
+      if (phase === Phase.Here) stepRow(action === 'menuRight' ? 1 : -1)
+    }
     else if (action === 'menuBack') {
       if (phase === Phase.Here) leaveBy(handlers.onBack)
     } else if (action === 'menuEscape') leaveBy(handlers.onEscape)
@@ -206,7 +273,7 @@ export function initLevelSelect(handlers: {
     drawLevelSelect(context, art, fonts, layout, {
       state,
       items: itemRows(state),
-      list: listRows(state, sides),
+      list: listRows(state, sides, custom),
       entrance: entrance.value,
       title: title.value,
       lamps: lamps.map((lamp) => lamp.frame()),
@@ -227,6 +294,20 @@ export function initLevelSelect(handlers: {
       }
     } else if (springSilent(entrance, 0, ENTER)) phase = Phase.Here
     for (const one of [...lamps, bracket, wheel]) one.tick()
+  }
+
+  /** The screen comes up from below, as on every visit. */
+  function arrive(): void {
+    visible = true
+    phase = Phase.Arriving
+    leaving = null
+    Object.assign(entrance, still(BELOW))
+    Object.assign(title, still(0))
+    for (const one of [...lamps, bracket, wheel]) one.set(0)
+    light()
+    // The canvas still holds the last frame of the visit before.
+    draw()
+    run(true)
   }
 
   let frame = 0
@@ -256,6 +337,9 @@ export function initLevelSelect(handlers: {
     }
   }
 
+  /** The rows of the record the cursor is in. */
+  const focusedRows = (): SelectRow[] => (state.focus === Focus.Items ? itemRows(state) : listRows(state, sides, custom))
+
   return {
     async load() {
       if (loaded) return
@@ -275,18 +359,7 @@ export function initLevelSelect(handlers: {
       visible = false
       run(false)
     },
-    enter() {
-      visible = true
-      phase = Phase.Arriving
-      leaving = null
-      Object.assign(entrance, still(BELOW))
-      Object.assign(title, still(0))
-      for (const one of [...lamps, bracket, wheel]) one.set(0)
-      light()
-      // The canvas still holds the last frame of the visit before.
-      draw()
-      run(true)
-    },
+    enter: arrive,
     open(forSides) {
       sides = forSides
       state = openLevelSelect(state)
@@ -295,12 +368,13 @@ export function initLevelSelect(handlers: {
       sides = forSides
       state = reopenLevelSelect(state)
     },
-    selected: () => (state.focus === Focus.List ? state.row : state.item),
-    labels: () => (state.focus === Focus.List ? listRows(state, sides) : itemRows(state)).map((row) => feText(row.text)),
-    values: () => (state.focus === Focus.List ? listRows(state, sides) : itemRows(state)).map(() => null),
+    selected: () => (state.focus === Focus.Items ? state.item : state.row),
+    labels: () => focusedRows().map((row) => feText(row.text)),
+    values: () => focusedRows().map((row) => (row.value === null ? null : feText(row.value.text))),
     flipping: () => phase !== Phase.Here || wheel.walking() || shown !== state,
     focus: () => state.focus,
-    rows: () => ({ items: itemRows(state), list: listRows(state, sides) }),
+    rows: () => ({ items: itemRows(state), list: listRows(state, sides, custom) }),
+    custom: () => custom,
     layout
   }
 }

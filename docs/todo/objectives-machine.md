@@ -10,19 +10,19 @@ when the object is finished, on the opcode through the 23-entry byte table at
 opcodes 1 and 13, the supply and medical crate with the sergeant's files 05 and
 06; opcodes 2 and 14, the medal with file 07; and 4 and 16, the medals taken
 back with file 08; and the arrival commands 7, 8 and 9 that 0x4A7730 runs
-when a pig reaches its marker's drop point, with files 09 and 10; and every
+when a pig reaches its marker's drop point, with files 09 and 10, the pig's
+whistle, the fifty frames its crate or medal waits before it comes down under
+a canopy, and the settle beat that holds the turn meanwhile; and every
 carrier finishing — a breakable, a building, a vehicle, and a pig dying, whose
 marker's command runs at the end of the death dispatcher (0x468AE5)
 ([../facts/objectives.md](../facts/objectives.md)).
 
 **Still open:**
 
-- **How the drop point's crate and medal are shown**: the 50-frame wait
-  `[pickup+0x8D]` before they switch on under a canopy with the camera on
-  them (0x464BBD), the settle beat (0x4A7A2E, 0x4A7C72) and the acting pig's
-  whistle `Pig::React(14)` (0x4A7CCE). Today they appear at once at the pig's
-  feet. The clock hold they raise is built, and lasts until the crate lands
-  or is touched ([../facts/turns.md](../facts/turns.md)).
+- **The camera on the drop point's crate** when its count reaches 0
+  (0x464BB0..0x464BBD), senyaak/pigs-of-worldwar#1185; and the crate coming
+  down on the pig that stands on its spot, which the remake lands through it
+  ([../facts/objectives.md](../facts/objectives.md)).
 - **What the made crate and the made medal do not show yet**: its blip on the
   battle map; the follow camera after an ordinary shot, which in the exe
   leaves the crate unwatched with the view stopped dead, and the follow camera

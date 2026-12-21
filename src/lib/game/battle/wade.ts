@@ -51,10 +51,11 @@ import { settling } from './waits'
 /** The one quiet frame the wait asks for with `[game+0x518]` down (0x4952BC). */
 export const WADE_QUIET = FRAME_SECONDS
 
-/** Whether the game is in mode 13, WALK AWAY — at the end of a turn or in
- * the wade. The drowning's doubled bite and the walk home both ask it
+/** Whether the game is in mode 13, WALK AWAY — at the end of a turn, in
+ * the wade or in a drop point's settle beat (lib/game/battle/settleBeat.ts). The drowning's doubled bite and the walk home both ask it
  * (lib/game/drowning.ts, lib/game/walkHome.ts). */
-export const walkingAway = (state: BattleState): boolean => state.walkAway !== null || state.wade !== null
+export const walkingAway = (state: BattleState): boolean =>
+  state.walkAway !== null || state.wade !== null || state.settle !== null
 
 /**
  * The pack is out and its pilot thrown (`pilotDoused`, lib/game/jetpack.ts),

@@ -19,6 +19,7 @@ type Box = { left: number; top: number; right: number; bottom: number }
 type Pow = {
   loadingPig?: {
     paint(skin: number, draw: CrossingDraw, pig: boolean): Promise<void>
+    paintDim(frame: number): void
     close(): void
   }
 }
@@ -166,4 +167,37 @@ test("the grunt wears its nation's own uniform, and fades as one by its alpha", 
   expect(half.box).toEqual(british.box)
   expect(half.light / british.light).toBeGreaterThan(0.45)
   expect(half.light / british.light).toBeLessThan(0.8)
+})
+
+test('the dim lays black over the whole screen, 4 more a frame, to 80 of 255 on the twentieth', async ({ app }) => {
+  const { page } = app
+  // One frame of the dim laid over white; every pixel read back.
+  const dimmed = (frame: number): Promise<{ min: number; max: number }> =>
+    page.evaluate((frame) => {
+      const surface = (window as unknown as { pow: Pow }).pow.loadingPig
+      if (!surface) throw new Error('no pow.loadingPig')
+      surface.paintDim(frame)
+      const canvas = document.getElementById('loading-pig-screen') as HTMLCanvasElement
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('no 2d context')
+      const data = context.getImageData(0, 0, canvas.width, canvas.height).data
+      let min = 255
+      let max = 0
+      for (let at = 0; at < data.length; at += 4) {
+        for (const channel of [data[at], data[at + 1], data[at + 2]]) {
+          min = Math.min(min, channel)
+          max = Math.max(max, channel)
+        }
+      }
+      return { min, max }
+    }, frame)
+  // exe: pigmap/load-screen.md § Where it is called, 0x48213C..0x48217A —
+  // frame n lays black at alpha 4·n over the copy, W × H from (0, 0): white
+  // under it reads 255 − 4·n everywhere, give or take the canvas's rounding.
+  for (const frame of [1, 10, 20]) {
+    const { min, max } = await dimmed(frame)
+    expect.soft(min, `frame ${frame}`).toBeGreaterThanOrEqual(255 - 4 * frame - 1)
+    expect.soft(max, `frame ${frame}`).toBeLessThanOrEqual(255 - 4 * frame + 1)
+  }
+  await page.locator('#loading-pig-screen').screenshot({ path: test.info().outputPath('dim-20.png') })
 })

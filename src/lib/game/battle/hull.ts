@@ -2,7 +2,8 @@
 // a pig, a crate or another hull in its way stops it (lib/game/hullBody.ts),
 // and a pig it touches is run over or taken aboard (lib/game/ram.ts).
 
-import { driveStep, hullTurn } from '../drive'
+import { driveStep, hullTurn, hullTurnShare } from '../drive'
+import { MotorAxis } from '../gunMotor'
 import { hullContacts } from '../hullBody'
 import { HULL_SHAPES } from '../vehicles'
 import type { HullContact } from '../hullBody'
@@ -28,6 +29,11 @@ export const driveHull = (
   delta: number
 ): void => {
   const { game, query, scenery, indoors, tumbles, emit, everyone, intent, state } = core
+  // **A drive or turn request raises the engine's key**, the motion register's
+  // bits 0x0F, before the motion and whatever it does: the drive slot for any
+  // walk (0x49B9A4, 0x49B9BD), the turn slot for a turn that halves to more
+  // than nought (0x49B9E9..0x49B9FF). The engine reads it (lib/game/hullEngine.ts).
+  if (intent.walk !== 0 || hullTurnShare(intent.turn) !== 0) driving.motorKeys.add(MotorAxis.Drive)
   // **THE HULL IS WHAT MOVES**, and the pig is carried by it. The box in
   // the collision world moves too, or a driven tank would go on blocking
   // the tile it was parked in and pass through everything else

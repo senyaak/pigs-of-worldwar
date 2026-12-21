@@ -4,8 +4,9 @@
 // `[exe]` `objects/buildings.md` § The motor: the building's update 0x43F970
 // runs it for a turning gun, once for the turn and once for the aim
 // (0x43F9A6..0x43FBCD, 0x43FBD0..0x43FDAA). `anim/engine-sound.md` § The ramp
-// reads the same arithmetic in a driven vehicle's engine (0x49D80F..0x49DCCF),
-// which is not built yet; this file is the ramp alone, so that one can use it.
+// reads the same arithmetic in a driven vehicle's engine (0x49D80F..0x49DCCF)
+// and its turret's motor (0x49DD42..0x49DF0F), lib/game/hullEngine.ts; this
+// file is the ramp alone, which both use.
 //
 // Two word counters on the owner: frames the key has been held, and frames
 // since it was let go. Each mirrors into the other where the key changes, so a
