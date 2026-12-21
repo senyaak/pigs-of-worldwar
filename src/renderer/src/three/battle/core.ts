@@ -13,6 +13,7 @@ import type { Chase } from '../chase'
 import type { DecoyArt } from '../decoyArt'
 import type { MountArt } from '../mountArt'
 import type { AirshipArt } from '../airshipArt'
+import type { AnimalArt } from '../animalArt'
 import type { DropInArt } from '../dropIn'
 import type { EffectArt } from '../effects'
 import type { Faces } from '../faces'
@@ -119,6 +120,8 @@ export interface SceneCore {
   airshipArt: AirshipArt
   /** The ambient airship drawn (three/airshipArt.ts). */
   ambientArt: AirshipArt
+  /** The animals drawn (three/animalArt.ts). */
+  animalArt: AnimalArt
   tween: Tween
   state: SceneState
 }

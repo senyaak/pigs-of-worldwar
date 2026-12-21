@@ -329,6 +329,12 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   doused: { sound: 'FT_WATER', volume: 80, pitch: 95, jitter: 31, place: Place.Point },
   /**
+   * A leaping FISH falling back into the water: index **25**, FT_WATER, at
+   * volume **0x14** with a pitch of `0x7D + (rand & 0x1F)` at its body's point
+   * (0x43900B..0x43902B, `objects/animals.md` § The fish; lib/game/fishLeap.ts).
+   */
+  fishLanded: { sound: 'FT_WATER', volume: 20, pitch: 125, jitter: 31, place: Place.Point },
+  /**
    * A thrown thing SKIMMING off the water instead of going in. DECODED with its
    * mix: the fast arm plays index **0x12** at volume **0x3C** with a pitch of
    * `0x5A + (rand & 0x3F)` (0x437e99), and index 18 of `Audio/sfxday.srl` is

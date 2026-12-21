@@ -36,6 +36,7 @@
 // Pure: names only (plus the one pseudo-skill key the bomblet brings).
 
 import { AIRSHIP_BOMB, BOMBLET, FIRE_BOMB, MINE_LAYER, SUB_SHELL } from './grenade'
+import { ANIMAL_MODELS } from './animals'
 
 /**
  * Models the ENGINE spawns that no map record places, so the map loader would
@@ -86,7 +87,13 @@ import { AIRSHIP_BOMB, BOMBLET, FIRE_BOMB, MINE_LAYER, SUB_SHELL } from './grena
 // …and WE_REMO, the BIG_GUN's six shells in flight (rows 392..397,
 // `objects/name-table.md`) — in all 61 and not in `Chars/WEAPONS.MAD`
 // (measured, e2e/002/shell-model.spec.ts).
+// …and the ANIMALS' seven, FISH, BYRD2, BYRD21, BYRD22, BEE, BUTTFLY and
+// BUTTFLY1 (lib/game/animals.ts): no map places a bird, a bee or a butterfly,
+// and the FISH records are drawn by no prop (`objects/animals.md` § Where an
+// animal comes from). BYRD2 is in all 61 archives and the other six in 51
+// (`objects/animals.py`); BYRD22 is loaded for the patch alone.
 export const SPAWNED_MODELS = [
+  ...ANIMAL_MODELS,
   'AIRSHIP1',
   'WE_APMIN',
   'WE_BAZZ',

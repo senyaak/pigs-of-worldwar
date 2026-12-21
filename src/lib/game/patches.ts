@@ -11,7 +11,8 @@
 // for its trees (lib/game/treeSwap.ts), for where the squad stands
 // (lib/game/careerMarkers.ts, through lib/game/muster.ts), and for the
 // dashboard's map of Team Lard's blips (lib/game/scanner.ts); the snow and
-// rain for how a camera turn drags them (renderer/src/three/weather.ts).
+// rain for how a camera turn drags them (renderer/src/three/weather.ts); the
+// battle's animals for a bird's wings (lib/game/animalFlock.ts).
 
 /** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
 export interface Patches {
@@ -59,6 +60,12 @@ export interface Patches {
    * pitch passing 0 drags the field by nearly a whole turn.
    */
   readonly weatherSeam: boolean
+  /**
+   * **A bird shows all three wing models** (lib/game/animals.ts, `drawnModel`):
+   * its BYRD22 frames draw BYRD22, where the exe's draw shows BYRD2 for them, the
+   * constructor loading no third model.
+   */
+  readonly birdWings: boolean
 }
 
 /** The shipped game: every patch off, the exe as it is. */
@@ -69,5 +76,6 @@ export const SHIPPED_PATCHES: Patches = {
   treeModels: false,
   careerRanks: false,
   lardBlip: false,
-  weatherSeam: false
+  weatherSeam: false,
+  birdWings: false
 }
