@@ -1,0 +1,46 @@
+# The loading page
+
+The page a battle's level loads under: the original's briefing page, 0x45C3D0
+(`pigmap/notes.md` § The briefing page, `pigmap/loading-page.md`). Which
+page, whether it holds and the bar's geometry are `lib/game/loadPage.ts`; the
+drawing is `ui/briefing.ts`; the specs `unit/loadPage.spec.ts` and
+`e2e/001/multiplayer-load-page.spec.ts`.
+
+## Which page
+
+- `[exe]` **A battle of one side — the campaign — loads under its mission's
+  page**, `briefing\level<position>.bmp` (mode 2; the training ground's
+  `level0.bmp` is mode 5), position 1 with the enemy's portrait pasted in at
+  (342, 190) (`pigmap/notes.md` § The briefing page).
+- `[exe]` **A battle of more than one side loads under `loadmult.bmp`**, the
+  picture loose in `Language/Tims` (mode 1, the name at 0x4CFB18, 0x45CBED).
+  The battle runner asks only the side count: any count but one is mode 1,
+  at the first battle after the front end (0x47E095 → 0x47E0EE) and at every
+  one after (0x47E905 → 0x47E981). So MULTI-PLAYER's listed levels,
+  GENERATE's levels and the network's battles all load under it; CHEAT LEVEL
+  SELECT launches the campaign's position, one side, and does not
+  (`pigmap/loading-page.md`).
+
+## The bar
+
+- `[exe]` **The bar fills while the level loads**, drawn over either page the
+  same way (0x45C5DD..0x45C65C for mode 2, 0x45CD5C..0x45CDD5 for mode 1): the
+  load's step (0..17) times the float 1/17 times 328, truncated, is how wide
+  it is; it takes the top 15 rows of `briefing\loadbar.bmp`, that wide, onto
+  (152, 451), 16 high.
+- `[CHECK — remake]` Our level load has no 17 stages to report, so the bar
+  walks on its own clock, 2.5 s to its 16th step, and waits there for the load
+  (`WALK_MS` in `ui/briefing.ts`).
+
+## When the load is in
+
+- `[exe]` **One side: the page holds for a key**, PRESS ANY KEY (gtext 257)
+  creeping up, and a key starts the mission (0x45D2E0;
+  `pigmap/notes.md` § The pre-mission chain). `[play]` The bar is gone by then
+  and the line rests inside its rectangle (`ui/briefing.ts`, `PRESS_TOP`).
+- `[exe]` **More than one side: no hold.** The hold is called only for one
+  side (0x47E2BC..0x47E2D2); a MULTI-PLAYER battle is up the moment its load is
+  in, and its page takes no key.
+- `[deliberate]` A level that will not open goes back to the squad from a
+  campaign page and to the main menu from a multi-player one; the original's
+  load cannot fail.
