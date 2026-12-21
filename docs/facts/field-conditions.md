@@ -76,7 +76,7 @@ reads), `lib/game/suddenDeath.ts`; specs `unit/fieldConditions.spec.ts`,
   hands, a hospital and the other heals stop at the record's health
   (`maxHealthFor`), where the exe stops at `[pig+0x3B8]`, the scaled one. Under
   HALF a heal can take a pig past what it stepped in on; under DOUBLE it stops
-  at half. No issue owns it yet.
+  at half: [#1440](https://github.com/senyaak/pigs-of-worldwar/issues/1440).
 - `[exe]` **SUDDEN DEATH: at the first turn of its round every living pig
   drops to one point, once**: the setup writes the round `{−1, 10, 20, 30}` to
   `[game+0x418]` and 1 to `[game+0x414]` with more than one side
@@ -94,4 +94,5 @@ reads), `lib/game/suddenDeath.ts`; specs `unit/fieldConditions.spec.ts`,
   [exe-fixes.md](exe-fixes.md).
 - `[gap]` **The network game does not send the rows**: the host's block copies
   the six bytes to the other machines (0x42EB93..0x42EC00;
-  [../netplay.md](../netplay.md)); the remake's lockstep carries none of them.
+  [../netplay.md](../netplay.md)); the remake's lockstep carries none of them:
+  [#1441](https://github.com/senyaak/pigs-of-worldwar/issues/1441).
