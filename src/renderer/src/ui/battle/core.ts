@@ -7,6 +7,7 @@ import type { DisplayMode } from '../../../../lib/game/launchSettings'
 import type { Speech } from '../../audio/speech'
 import type { VoiceRotations } from '../../../../lib/game/voiceRotations'
 import type { BattleResults } from '../../../../lib/game/battleResults'
+import type { FieldStates } from '../../../../lib/game/fieldConditions'
 import type { BattleInput } from '../../input/battleInput'
 import type { BattleExit } from '../battle'
 import type { Hud } from '../hud'
@@ -35,5 +36,9 @@ export interface UiCore {
   /** …and the two distances it leaves the library with, which the front end's
    * pigs share (lib/game/detailLevel.ts). */
   detail: DetailInForce
+  /** FIELD CONDITIONS' rows as the front end keeps them, which the battle's
+   * setup reads as each battle opens (lib/game/battleSetup.ts): HEALTH in
+   * every battle, the rest in a game of more than one side. */
+  fields: () => FieldStates
   state: UiState
 }

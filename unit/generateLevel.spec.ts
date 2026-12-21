@@ -8,6 +8,7 @@
 
 import { test, expect } from '@playwright/test'
 
+import { FIRST_FIELD_STATES, FieldRow } from '../src/lib/game/fieldConditions'
 import { CrtRand } from '../src/lib/game/generated/crtRand'
 import {
   CUSTOM_ROW_COUNT,
@@ -46,7 +47,7 @@ test.describe('R1 GENERATE opens RANDOM GENERATED LEVEL', () => {
     // (SURVIVAL-CUSTOM, -RANDOM, -CODE, DEATHMATCH-CUSTOM, -RANDOM, -CODE).
     expect(GENERATE_ITEMS).toBe(6)
     expect(GENERATE_ITEM_TEXT).toBe(113)
-    const rows = listRows(GENERATE, 2, DEFAULT_STATES)
+    const rows = listRows(GENERATE, 2, DEFAULT_STATES, FIRST_FIELD_STATES)
     expect(rows.map((row) => row.text)).toEqual([113, 114, 115, 116, 117, 118])
     // exe: 0x429964..0x4299AC — (40, 40, 40) for every row of a record the
     // cursor is not in.
@@ -58,7 +59,7 @@ test.describe('R1 GENERATE opens RANDOM GENERATED LEVEL', () => {
     const inside = enterLevelList(GENERATE, 2)
     expect(inside.focus).toBe(Focus.Generate)
     // exe: 0x429964..0x4299AC — (120, 120, 100) the lit row, (90, 90, 70) the others.
-    expect(listRows({ ...inside, row: 2 }, 2, DEFAULT_STATES).map((row) => row.shade)).toEqual([
+    expect(listRows({ ...inside, row: 2 }, 2, DEFAULT_STATES, FIRST_FIELD_STATES).map((row) => row.shade)).toEqual([
       Shade.Plain, Shade.Plain, Shade.Lit, Shade.Plain, Shade.Plain, Shade.Plain
     ])
     expect(litGenerateItem({ ...inside, row: 4 })).toBe(GenerateItem.DeathmatchRandom)
@@ -143,7 +144,7 @@ test.describe('R2 CUSTOM starts a level from CUSTOM LEVEL OPTIONS\' rows', () =>
     // exe: frontend/menus.js record 46 — title fetext 153, nine rows; labels
     // 276 + row (0x429A00..0x429A1D), GENERATE 154 (0x4299E8).
     expect([CUSTOM_TITLE, CUSTOM_ROW_COUNT, GENERATE_ROW, LABEL_TEXT, GENERATE_TEXT]).toEqual([153, 9, 8, 276, 154])
-    const rows = listRows(on(LevelItem.Generate, 0, Focus.Custom, true), 2, DEFAULT_STATES)
+    const rows = listRows(on(LevelItem.Generate, 0, Focus.Custom, true), 2, DEFAULT_STATES, FIRST_FIELD_STATES)
     expect(rows.map((row) => row.text)).toEqual([276, 277, 278, 279, 280, 281, 282, 283, 154])
     // exe: 0x429A56..0x429AD9 — each value is its row's first string plus the state.
     expect(VALUE_TEXT).toEqual([290, 497, 287, 284, 287, 306, 293, 287])
@@ -160,11 +161,11 @@ test.describe('R2 CUSTOM starts a level from CUSTOM LEVEL OPTIONS\' rows', () =>
     expect(custom).toEqual(on(LevelItem.Generate, 0, Focus.Custom, true))
     // exe: [rec46+0x28] = 28 (0x42D9A2) — BACK to record 28, record 46 beside.
     const back = leaveLevelList(custom)
-    expect(listRows(back, 2, DEFAULT_STATES)).toHaveLength(9)
+    expect(listRows(back, 2, DEFAULT_STATES, FIRST_FIELD_STATES)).toHaveLength(9)
     // exe: 0x42C890..0x42C8A9 — SELECT on GENERATE goes to the record beside.
     expect(enterLevelList(back, 2).focus).toBe(Focus.Custom)
     // exe: frontend/generate-cursor.md § Record 46 — the item moving brings record 29 back.
-    expect(listRows(stepLevelSelect(stepLevelSelect(back, 1, 2), -1, 2), 2, DEFAULT_STATES)).toHaveLength(6)
+    expect(listRows(stepLevelSelect(stepLevelSelect(back, 1, 2), -1, 2), 2, DEFAULT_STATES, FIRST_FIELD_STATES)).toHaveLength(6)
     // § Record 46: nine rows, no row skipped, wrap.
     expect(stepLevelSelect(custom, -1, 2).row).toBe(8)
   })
@@ -223,9 +224,9 @@ test.describe('R2 CUSTOM starts a level from CUSTOM LEVEL OPTIONS\' rows', () =>
     }))
     const sides = newSides([SlotState.Player, SlotState.Player, SlotState.Cpu], teams, seeded(1))
     const flat: MapCells = { flags: () => 1, height: () => 1000 }
-    const { squads, drop } = fieldGenerated(flat, [], sides, false, new CrtRand(7))
+    const { squads, drop } = fieldGenerated(flat, [], { sides, pigs: FIRST_FIELD_STATES[FieldRow.Pigs] }, false, new CrtRand(7))
     // exe: 0x4A68D0 — as many pigs a side as 0x450AB0 says, side after side.
-    const each = pigsPerSide(3)
+    const each = pigsPerSide(3, FIRST_FIELD_STATES[FieldRow.Pigs])
     expect(squads.map((squad) => squad.spawns.length)).toEqual([each, each, each])
     expect(drop.pigs).toHaveLength(3 * each)
     // exe: 0x453E68..0x453E77 — each at its dropped tile's centre.

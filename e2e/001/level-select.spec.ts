@@ -158,13 +158,17 @@ test('R2 SURVIVAL-NOVICE opens its list; the lit level is the battle s map', asy
   expect(app.errors()).toEqual([])
 })
 
-test('R3 LEVEL SETUP lights and stays; ESC leaves the list, then the screen', async ({ app }) => {
+test('R3 LEVEL SETUP puts the cursor in FIELD CONDITIONS; ESC leaves a list, then the screen', async ({ app }) => {
   const { page } = app
   await openFor(page, 2)
-  // senyaak/pigs-of-worldwar#695: the record it leads to is not built.
-  // GENERATE's record 29 is e2e/001/generate-level.spec.ts's.
+  // exe: 0x42C890..0x42C8A9 — record 17 beside LEVEL SETUP takes the cursor
+  // (e2e/001/field-conditions.spec.ts has its rows); GENERATE's record 29 is
+  // e2e/001/generate-level.spec.ts's.
   await choose(page, 'LEVEL SETUP', 'levelSelect')
-  expect(await focus(page)).toBe('items')
+  await expect.poll(() => focus(page)).toBe('field')
+  await tap(page, 'menuEscape')
+  await expect.poll(() => focus(page)).toBe('items')
+  expect(await selection(page, 'levelSelect')).toBe(5)
   await choose(page, 'DEATH MATCH', 'levelSelect')
   expect(await focus(page)).toBe('list')
   expect((await labels(page, 'levelSelect'))[0]).toBe('ICE-FLOW')

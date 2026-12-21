@@ -24,10 +24,13 @@ import { SHIPPED_PATCHES } from './patches'
 import type { Patches } from './patches'
 import type { OffField, SpawnPoint } from './spawns'
 import type { Team } from './teams'
-import { turnSecondsFor } from './turns'
+import { battleSetup } from './battleSetup'
+import type { BattleSetup } from './battleSetup'
+import { FIRST_FIELD_STATES } from './fieldConditions'
 import { restingY } from './locomotion'
 import { DropLift } from './parachute'
 import { drawStarts, pigsPerSide, startList } from './multiPlayerFielding'
+import type { PigsRow } from './multiPlayerFielding'
 import { NO_FALLBACK } from './fallbackSpot'
 import { existsForPlayers } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
@@ -196,7 +199,7 @@ const opening = (
  * (lib/game/multiPlayerSetup.ts), computer sides included, two to four of
  * them: every one takes the field (0x4A634F..0x4A64DA), with its slots 0, 1, …
  * in order under its own nation, names and classes (0x4A6390..0x4A64C3), as
- * many as the field conditions give a side (`pigsPerSide`), each on a marker
+ * many as FIELD CONDITIONS' PIGS row gives a side (`pigsPerSide`), each on a marker
  * of its own side's drawn at random (lib/game/multiPlayerFielding.ts). A map
  * with too few markers for that is the empty list, as a map with none is.
  *
@@ -221,10 +224,10 @@ export function mapSquads(
   players: number = PLAYERS,
   random: Random = seeded(DEFAULT_SEED),
   final: FinalNames | null = null,
-  setUp: readonly SetUpSide[] = [],
+  setUp: MultiPlayerSides | null = null,
   patches: Pick<Patches, 'careerRanks'> = SHIPPED_PATCHES
 ): Squad[] {
-  if (setUp.length > 0) return setUpSquads(objects, setUp, players, random)
+  if (setUp !== null && setUp.sides.length > 0) return setUpSquads(objects, setUp, players, random)
   const sides = battleSides(objects, SIDES_FIELDED)
   /** The marker says where a pig stands; `pigClass` says what stands there.
    * `on` is the marker it stands on when the one-player pass moved it there:
@@ -299,6 +302,14 @@ export function mapSquads(
   })
 }
 
+/** A MULTI-PLAYER game's sides as their PLAYER screens left them, and FIELD
+ * CONDITIONS' PIGS row, which says how many pigs each fields
+ * (lib/game/multiPlayerFielding.ts, `pigsPerSide`). */
+export interface MultiPlayerSides {
+  sides: readonly SetUpSide[]
+  pigs: PigsRow
+}
+
 /**
  * A MULTI-PLAYER game's sides on a listed level, every one of them: side 0's
  * pigs, then side 1's, … (0x4A634F..0x4A64DA), each on the marker the draw
@@ -310,11 +321,12 @@ export function mapSquads(
  * which the loop gives the pig it builds. It drops in and starts inside
  * nothing (`opening`, 0x4A644C, 0x4A6462).
  */
-function setUpSquads(objects: MapObject[], setUp: readonly SetUpSide[], players: Game['playerCount'], random: Random): Squad[] {
-  const drawn = drawStarts(startList(objects), setUp.length, pigsPerSide(setUp.length), random)
+function setUpSquads(objects: MapObject[], setUp: MultiPlayerSides, players: Game['playerCount'], random: Random): Squad[] {
+  const { sides } = setUp
+  const drawn = drawStarts(startList(objects), sides.length, pigsPerSide(sides.length, setUp.pigs), random)
   if (drawn === null) return []
   let built = 0
-  return setUp.map((mine, side) =>
+  return sides.map((mine, side) =>
     setUpSquad(
       mine,
       drawn[side].map((at, slot) => ({
@@ -365,7 +377,7 @@ export function fieldMap(
   players: number,
   random?: Random,
   final: FinalNames | null = null,
-  setUp: readonly SetUpSide[] = [],
+  setUp: MultiPlayerSides | null = null,
   patches: Pick<Patches, 'careerRanks'> = SHIPPED_PATCHES
 ): { objects: MapObject[]; squads: Squad[] } {
   const placed = fielded(objects, players)
@@ -398,18 +410,19 @@ export interface MusterParts {
  * for a skirmish — and picks the record each pig is built from
  * (lib/game/classRecords.ts). `secondLap` is the campaign's, which the battle
  * setup hands the computer (`Game.secondLap`), and
- * `scoreGame` a DEATH MATCH's (`Game.scoreGame`). `selectPig` is whether it
- * plays under the custom game's SELECT PIG option
- * (lib/game/selectPigOption.ts, `selectPigInBattle`); the campaign never does.
+ * `scoreGame` a DEATH MATCH's (`Game.scoreGame`). `setup` is what the battle's
+ * setup takes from FIELD CONDITIONS — the turn's length, HEALTH, SUDDEN DEATH
+ * and SELECT PIG (lib/game/battleSetup.ts); left out, the rows' first-time
+ * states.
  */
 export function musterGame(
   parts: MusterParts,
   players: number = PLAYERS,
   secondLap = false,
   scoreGame: ScoreGame | null = null,
-  selectPig: Game['selectPig'] = false
+  setup: BattleSetup = battleSetup(FIRST_FIELD_STATES, players, parts.map)
 ): Game {
-  const { squads, map, ground, bodyOf } = parts
+  const { squads, ground, bodyOf } = parts
   return new Game({
     players: squads.map((squad) => ({
       name: squad.name,
@@ -426,7 +439,9 @@ export function musterGame(
         body: bodyOf(at.pigClass ?? 0)
       }))
     ),
-    turnSeconds: turnSecondsFor(map),
-    selectPig
+    turnSeconds: setup.turnSeconds,
+    selectPig: setup.selectPig,
+    health: setup.health,
+    suddenDeath: setup.suddenDeath
   }, players, secondLap, scoreGame)
 }

@@ -63,6 +63,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [effects.md](effects.md) — an explosion's sprites and puffs, an effect's collider
 - [exe-fixes.md](exe-fixes.md) — the exe's own defects: built as the exe has them, fixed by patches after rc1; the walk's patch already written
 - [failures.md](failures.md) — how a failure reaches the person: the strip, the log, the console, the reporters, the guard
+- [field-conditions.md](field-conditions.md) — LEVEL SETUP's record 17: PIGS, TURN TIME, DEATHMATCH LIMIT, HEALTH, SUDDEN DEATH and SELECT PIG, how they step, that only the cold start resets them, and what a battle reads of each
 - [films.md](films.md) — the eleven Bink files: nine films and two one-byte placeholders, seven opening on black, the audio exactly each film's length; the decoder from the public description with binkw32.dll's own tables, FFmpeg's output to the bit; the player, how a film is left, and the films after a won mission
 - [frontend-particles.md](frontend-particles.md) — the frontend's one particle list, its art, the steam clouds on the menus and the squad, the machinery's sparks, the sparkles and the coin's trail
 - [generated-level.md](generated-level.md) — a GEN map made from a level code as the exe's generator makes it: the heights, the flood, the bands, the interior, the large sites, the tiles and mines, the objects, the pigs' drop, the crates

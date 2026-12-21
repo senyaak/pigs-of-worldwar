@@ -24,8 +24,8 @@ import { fieldGenerated } from '../../../../lib/game/generated/fielding'
 import type { GeneratedLevel } from '../../../../lib/game/generated/launch'
 import { dropStream } from '../../../../lib/game/generated/pigDrop'
 import { pigsPerSide } from '../../../../lib/game/multiPlayerFielding'
-import { SELECT_PIG_DEFAULT, selectPigInBattle } from '../../../../lib/game/selectPigOption'
-import type { SelectPigRow } from '../../../../lib/game/selectPigOption'
+import { battleSetup } from '../../../../lib/game/battleSetup'
+import { FieldRow } from '../../../../lib/game/fieldConditions'
 import type { OwnSquad } from '../../../../lib/game/muster'
 import { FIRST_LAP } from '../../../../lib/game/missionStep'
 import type { LapByte } from '../../../../lib/game/missionStep'
@@ -103,8 +103,7 @@ export interface CampaignSquad extends OwnSquad {
  * is the map's own chance, which its trees are picked by at High Detail.
  * `setUp` is a MULTI-PLAYER game's sides, none in any other; `scoreGame` a
  * DEATH MATCH's score game, null for any other battle (lib/game/deathMatch.ts);
- * `selectPig` the FIELD CONDITIONS row SELECT PIG as the front end keeps it
- * (lib/game/selectPigOption.ts); and `generated` the level the launch made
+ * and `generated` the level the launch made
  * when GENERATE chose it (lib/game/generated/launch.ts), its map `name`; null
  * for a level with files. */
 export const start = async (
@@ -118,10 +117,13 @@ export const start = async (
   trees: Random = Math.random,
   setUp: readonly SetUpSide[] = [],
   scoreGame: ScoreGame | null = null,
-  selectPig: SelectPigRow = SELECT_PIG_DEFAULT,
   generated: GeneratedLevel | null = null
 ): Promise<Opened> => {
   const { canvasHost, hud, speech, input, mode, level, detail, state } = core
+  // FIELD CONDITIONS as they stand when the battle opens: the setup reads them
+  // once (0x430780, 0x4307B0 at 0x47E298), and PIGS as the map loads (0x450ABB).
+  const fields = core.fields()
+  const sides = { sides: setUp, pigs: fields[FieldRow.Pigs] }
   state.opens += 1
   // A battle that cannot load stays unopened and says why on the strip: a file
   // it needs is a failure, a rule of the game's own a `Refusal`.
@@ -136,7 +138,7 @@ export const start = async (
   void loadMenuClick(GAME_SOUNDS, PAUSE_SOUND)
   // A generated level's ground and objects are made from what its sides field:
   // the siting asks two fewer objects for each pig over eight (0x452CC8..0x452CD5).
-  const pigsOnField = pigsPerSide(setUp.length) * setUp.length
+  const pigsOnField = pigsPerSide(setUp.length, sides.pigs) * setUp.length
   const [[terrainResult, objectsResult, generator], clipsResult, textResult, battleTextResult] =
     await Promise.all([
       // A shipped map's own files — or the proving ground, which is built, or
@@ -197,13 +199,13 @@ export const start = async (
   // and the generator's in a network game (`dropStream`, 0x45398A..0x4539A2).
   const { objects: placed, squads } =
     generated === null
-      ? fieldMap(records, teams, wearing, own, players, roll, finalNames(name, textResult.strings), setUp, SHIPPED_PATCHES)
+      ? fieldMap(records, teams, wearing, own, players, roll, finalNames(name, textResult.strings), sides, SHIPPED_PATCHES)
       : {
           objects: fielded(records, players),
           squads: fieldGenerated(
             cellsOf(state.query),
             fielded(records, players),
-            setUp,
+            sides,
             generated.parameters.mirrored,
             dropStream(NETWORK_GAME, Math.floor(performance.now()), new CrtRand(generator ?? 0))
           ).squads
@@ -363,9 +365,10 @@ export const start = async (
     players,
     own !== undefined && own.lap > FIRST_LAP,
     scoreGame,
-    // `[game+0x321]`: the row's byte, in a game of more than one side only
-    // (0x430862..0x430869, 0x43093A..0x430943).
-    selectPigInBattle(selectPig, players)
+    // The turn's length, HEALTH, SUDDEN DEATH and SELECT PIG off the rows: HEALTH
+    // in every battle, the rest with more than one side (0x430780,
+    // 0x430862..0x430A01; lib/game/battleSetup.ts).
+    battleSetup(fields, players, name)
   )
 
   state.scene?.dispose()

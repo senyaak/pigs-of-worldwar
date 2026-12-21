@@ -1,8 +1,8 @@
 // PHASE 001 — SELECT PIG in a MULTI-PLAYER battle: with FIELD CONDITIONS' row
 // on, the turn opens in PIG SELECTION once its card is over, ANGLE UP moves
 // the cursor to the side's next pig and FIRE takes it (issue #495;
-// `turns/notes.md` § The cursor in the disasm repo). The row's own screen is
-// #695, so the console sets the row here, as play would until then.
+// `turns/notes.md` § The cursor in the disasm repo). The row is set on its
+// own screen, FIELD CONDITIONS beside LEVEL SETUP (#695).
 //
 // The rules themselves are unit/selectPig.spec.ts and
 // unit/selectPigTurn.spec.ts; this is the running build's word that the keys
@@ -13,7 +13,9 @@ import { existsSync } from 'node:fs'
 import { PHASE_ENV } from '../launch'
 import { expect, leaveBattle, test } from '../app'
 import { beginTurn, hud, landed, tap } from '../controller'
-import { choose, passSides, setSlots } from '../menu'
+import { FieldRow } from '../../src/lib/game/fieldConditions'
+import { SelectPigRow } from '../../src/lib/game/selectPigOption'
+import { choose, openFieldConditions, passSides, setFieldRow } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -23,18 +25,11 @@ test.beforeAll(() => {
 
 test('R1: with SELECT PIG on, a turn opens in PIG SELECTION, ANGLE UP moves the cursor and FIRE takes the pig', async ({ app }) => {
   const { page } = app
-  // The FIELD CONDITIONS row, ON (lib/game/selectPigOption.ts; screen #695).
-  const on = await page.evaluate(() => {
-    const pow = (window as unknown as { pow: { selectPig?(on?: boolean): boolean } }).pow
-    if (pow.selectPig === undefined) throw new Error('window.pow.selectPig is missing — is the app built?')
-    return pow.selectPig(true)
-  })
-  expect(on).toBe(true)
-  await choose(page, 'MULTI-PLAYER')
-  await expect(page.locator('#multiplayer')).toBeVisible()
-  await setSlots(page, ['PLAYER', 'PLAYER', 'OFF', 'OFF'])
-  await choose(page, 'DONE', 'multiPlayer')
-  await expect(page.locator('#levelselect')).toBeVisible()
+  // FIELD CONDITIONS' SELECT PIG row, ON (0x52077E; 0x42CAD7 → 0x42C834).
+  await openFieldConditions(page)
+  await setFieldRow(page, FieldRow.SelectPig, SelectPigRow.On)
+  // exe: 0x42D9A2 — ESC hands the cursor back to record 28's items.
+  await tap(page, 'menuEscape')
   await choose(page, 'SURVIVAL-NOVICE', 'levelSelect')
   // PLAY1 is offered at two sides too (lib/game/skirmishLevels.ts).
   await choose(page, 'PLAY PEN', 'levelSelect')
@@ -65,12 +60,14 @@ test('R1: with SELECT PIG on, a turn opens in PIG SELECTION, ANGLE UP moves the 
   expect((await hud(page)).pig).toBe(moved.pig)
   await page.screenshot({ path: test.info().outputPath('select-pig-taken.png') })
 
-  // The row stands between skirmishes, as the exe's byte does: put it back.
-  await page.evaluate(() => {
-    const pow = (window as unknown as { pow: { selectPig?(on?: boolean): boolean } }).pow
-    if (pow.selectPig !== undefined) pow.selectPig(false)
-  })
   await leaveBattle(page)
+  await expect(page.locator('#menu')).toBeVisible()
+  // The row stands between skirmishes, as the exe's byte does: put it back on
+  // its screen, then ESC out of the record and the screen (0x42D9A2, 0x47ED5F).
+  await openFieldConditions(page)
+  await setFieldRow(page, FieldRow.SelectPig, SelectPigRow.Off)
+  await tap(page, 'menuEscape')
+  await tap(page, 'menuEscape')
   await expect(page.locator('#menu')).toBeVisible()
   expect(app.errors()).toEqual([])
 })

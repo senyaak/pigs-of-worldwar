@@ -254,6 +254,42 @@ export async function startSkirmish(page: Page, item: string, level: string): Pr
   await expect(page.locator('#battle')).toBeVisible({ timeout: 15_000 })
 }
 
+/** FIELD CONDITIONS' rows as they stand (`pow.levelSelect.fields`). */
+export const fieldStates = (page: Page): Promise<number[]> =>
+  page.evaluate(() => {
+    const view = (window as unknown as { pow?: { levelSelect?: { fields(): number[] } } }).pow?.levelSelect
+    if (!view) throw new Error('window.pow.levelSelect is missing')
+    return [...view.fields()]
+  })
+
+/** From the MAIN MENU to FIELD CONDITIONS with the cursor in it: MULTI-PLAYER,
+ * A and B PLAYER, DONE, then SELECT on LEVEL SETUP (record 17). */
+export async function openFieldConditions(page: Page): Promise<void> {
+  await choose(page, 'MULTI-PLAYER')
+  await expect(page.locator('#multiplayer')).toBeVisible()
+  await setSlots(page, ['PLAYER', 'PLAYER', 'OFF', 'OFF'])
+  await choose(page, 'DONE', 'multiPlayer')
+  await expect(page.locator('#levelselect')).toBeVisible()
+  await choose(page, 'LEVEL SETUP', 'levelSelect')
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { pow: { levelSelect: { focus(): string } } }).pow.levelSelect.focus()), {
+      message: 'SELECT on LEVEL SETUP never put the cursor in FIELD CONDITIONS'
+    })
+    .toBe('field')
+}
+
+/** FIELD CONDITIONS' row `row` stepped with RIGHT until it stands at `state`:
+ * the rows stand for the whole run, wherever the last spec left them. */
+export async function setFieldRow(page: Page, row: number, state: number): Promise<void> {
+  await lightRow(page, row, 'levelSelect')
+  for (let step = 0; step < 9 && (await fieldStates(page))[row] !== state; step++) {
+    const before = (await fieldStates(page))[row]
+    await tap(page, 'menuRight')
+    await expect.poll(async () => (await fieldStates(page))[row], { message: `RIGHT never stepped FIELD CONDITIONS row ${row}` }).not.toBe(before)
+  }
+  expect((await fieldStates(page))[row], `FIELD CONDITIONS row ${row}`).toBe(state)
+}
+
 /** How many battle opens have begun since the app started (`pow.opens`). */
 export const opens = (page: Page): Promise<number> =>
   page.evaluate(() => {

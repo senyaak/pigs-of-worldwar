@@ -41,7 +41,6 @@ import { createWeaponDraw } from './weaponDraw'
 import { createCanopyBodies } from './canopyBodies'
 import type { CanopyWorld } from './canopyLanding'
 import { createDropIn } from './dropIn'
-import { SUDDEN_DEATH_OFF } from './deathMatch'
 import { createRespawns } from './respawn'
 import { respawnStores } from './respawnPoints'
 import { queueStrip } from './strengthStrip'
@@ -866,7 +865,6 @@ export function createEngine(parts: EngineParts): Engine {
       poison: { cure: (pig) => poison.cure(pig) },
       freeze,
       rand: exeRand(random),
-      suddenDeath: SUDDEN_DEATH_OFF,
       strip: () => queueStrip(training, bus.emit)
     },
     respawnStores(objects, game.playerCount)

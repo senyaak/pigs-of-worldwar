@@ -23,12 +23,18 @@
 //   item moves; SELECT on GENERATE goes to whichever record stands beside it
 //   (`[rec28+0x2C]`, 0x42C890..0x42C8A9).
 //
-// Record 17 is not built (senyaak/pigs-of-worldwar#695): LEVEL SETUP lights,
-// and choosing it stays.
+// - **LEVEL SETUP has FIELD CONDITIONS, record 17, beside it**: grey while the
+//   cursor is in the items, entered by SELECT, up and down a plain step with
+//   wrap over its six rows as on record 29 (the walk's table answers 0 for
+//   item 5, 0x428312..0x428341). Each row is the label, a space and the value
+//   in the head's one colour, left-aligned at the box's edge (0x429B57..
+//   0x429BF2, 0x431B90). The rows' states are lib/game/fieldConditions.ts's.
 //
 // Pure: a state and a press in, a state, rows or a level out.
 
 import type { Game } from './game'
+import { FIELD_LABEL_TEXT, FIELD_ROW_COUNT, FIELD_VALUE_TEXT } from './fieldConditions'
+import type { FieldStates } from './fieldConditions'
 import { CUSTOM_ROW_COUNT, GENERATE_ROW, GENERATE_TEXT, LABEL_TEXT, VALUE_TEXT } from './generated/customLevel'
 import type { CustomStates } from './generated/customLevel'
 import { GENERATE_ITEMS, GENERATE_ITEM_TEXT } from './generateItems'
@@ -70,13 +76,14 @@ export const listOf = (item: LevelItem): LevelList | null => LIST_OF[item]
 /** How many rows records 29 and 17 have (`frontend/menus.js`). */
 const OTHER_ROWS = 6
 
-/** Which record the cursor is in: the items, the level list, record 29 or
- * record 46. */
+/** Which record the cursor is in: the items, the level list, record 29,
+ * record 46 or record 17. */
 export enum Focus {
   Items = 'items',
   List = 'list',
   Generate = 'generate',
-  Custom = 'custom'
+  Custom = 'custom',
+  Field = 'field'
 }
 
 export interface LevelSelect {
@@ -119,15 +126,17 @@ export function stepLevelSelect(state: LevelSelect, by: 1 | -1, sides: Game['pla
   if (state.focus === Focus.List && list !== null) return { ...state, row: stepLevel(list, state.row, by, sides) }
   if (state.focus === Focus.Generate) return { ...state, row: wrap(state.row, by, GENERATE_ITEMS) }
   if (state.focus === Focus.Custom) return { ...state, row: wrap(state.row, by, CUSTOM_ROW_COUNT) }
+  if (state.focus === Focus.Field) return { ...state, row: wrap(state.row, by, FIELD_ROW_COUNT) }
   return withItem(state, (state.item + by + ITEM_COUNT) % ITEM_COUNT)
 }
 
 /** SELECT on an item: the cursor goes into the record beside it — its list,
  * onto a row the game's sides can play (0x42C890..0x42C8A9), or GENERATE's
- * record 29, or record 46 when that stands there. LEVEL SETUP's record is not
- * built and the cursor stays. */
+ * record 29, or record 46 when that stands there, or LEVEL SETUP's record 17
+ * on the row carried. */
 export function enterLevelList(state: LevelSelect, sides: Game['playerCount']): LevelSelect {
   if (state.item === LevelItem.Generate) return { ...state, focus: state.custom ? Focus.Custom : Focus.Generate }
+  if (state.item === LevelItem.LevelSetup) return { ...state, focus: Focus.Field }
   const list = LIST_OF[state.item]
   if (list === null) return state
   return { ...state, focus: Focus.List, row: enterList(list, state.row, sides) }
@@ -173,12 +182,20 @@ const LIST_AWAY: TextColour = [40, 40, 40]
  * § The draw). */
 const UNOFFERED: TextColour = [30, 30, 30]
 
-/** One row as it is drawn: a fetext id and a shade, and on record 46 a value
- * printed after it on the same line in a colour of its own. */
+/** Where a row's line stands in its box: centred, or left at the box's edge
+ * (0x431B90). */
+export enum RowAlign {
+  Centre = 'centre',
+  Left = 'left'
+}
+
+/** One row as it is drawn: a fetext id and a shade, and on records 46 and 17
+ * a value printed after it on the same line. */
 export interface SelectRow {
   text: LevelRow['text']
   shade: Shade
   value: { text: LevelRow['text']; shade: Shade } | null
+  align: RowAlign
 }
 
 /** The six items. */
@@ -186,7 +203,8 @@ export const itemRows = (state: LevelSelect): SelectRow[] =>
   Array.from({ length: ITEM_COUNT }, (_, item) => ({
     text: ITEM_TEXT + item,
     shade: shadeOf(state.focus !== Focus.Items ? ITEMS_AWAY : item === state.item ? LIT : PLAIN),
-    value: null
+    value: null,
+    align: RowAlign.Centre
   }))
 
 /** The kind-21 head's colour of a row: the record the cursor is not in, its
@@ -199,7 +217,8 @@ const generateRows = (state: LevelSelect): SelectRow[] =>
   Array.from({ length: GENERATE_ITEMS }, (_, row) => ({
     text: GENERATE_ITEM_TEXT + row,
     shade: shadeOf(headColour(state, Focus.Generate, row)),
-    value: null
+    value: null,
+    align: RowAlign.Centre
   }))
 
 /** Record 46: rows 0..7 the label `276 + row` in the head's colour, then the
@@ -208,18 +227,44 @@ const generateRows = (state: LevelSelect): SelectRow[] =>
 const customRows = (state: LevelSelect, states: CustomStates): SelectRow[] =>
   Array.from({ length: CUSTOM_ROW_COUNT }, (_, row) => {
     const shade = shadeOf(headColour(state, Focus.Custom, row))
-    if (row === GENERATE_ROW) return { text: GENERATE_TEXT, shade, value: null }
-    return { text: LABEL_TEXT + row, shade, value: { text: VALUE_TEXT[row] + states[row], shade: shadeOf(PLAIN) } }
+    if (row === GENERATE_ROW) return { text: GENERATE_TEXT, shade, value: null, align: RowAlign.Centre }
+    return {
+      text: LABEL_TEXT + row,
+      shade,
+      value: { text: VALUE_TEXT[row] + states[row], shade: shadeOf(PLAIN) },
+      align: RowAlign.Centre
+    }
+  })
+
+/** Record 17: rows 0..5 the label `297 + row`, a space and the value
+ * `base + state`, the whole line in the head's colour and left-aligned
+ * (0x429B57..0x429BF2: no colour is set between label and value). */
+const fieldRows = (state: LevelSelect, fields: FieldStates): SelectRow[] =>
+  Array.from({ length: FIELD_ROW_COUNT }, (_, row) => {
+    const shade = shadeOf(headColour(state, Focus.Field, row))
+    return {
+      text: FIELD_LABEL_TEXT + row,
+      shade,
+      value: { text: FIELD_VALUE_TEXT[row] + fields[row], shade },
+      align: RowAlign.Left
+    }
   })
 
 /** The rows of the record beside the items: the level list's ten, record 29's
- * six or record 46's nine beside GENERATE, none beside LEVEL SETUP. */
-export function listRows(state: LevelSelect, sides: Game['playerCount'], custom: CustomStates): SelectRow[] {
+ * six or record 46's nine beside GENERATE, record 17's six beside LEVEL
+ * SETUP. */
+export function listRows(
+  state: LevelSelect,
+  sides: Game['playerCount'],
+  custom: CustomStates,
+  fields: FieldStates
+): SelectRow[] {
   if (state.item === LevelItem.Generate) return state.custom ? customRows(state, custom) : generateRows(state)
+  if (state.item === LevelItem.LevelSetup) return fieldRows(state, fields)
   const list = LIST_OF[state.item]
   if (list === null) return []
   return LEVELS[list].map(({ text }, row) => {
     const standing = state.focus === Focus.Items ? LIST_AWAY : row === state.row ? LIT : PLAIN
-    return { text, shade: shadeOf(offered(list, row, sides) ? standing : UNOFFERED), value: null }
+    return { text, shade: shadeOf(offered(list, row, sides) ? standing : UNOFFERED), value: null, align: RowAlign.Centre }
   })
 }

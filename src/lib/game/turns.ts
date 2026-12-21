@@ -39,9 +39,9 @@ export const TURN_SECONDS_BY_POSITION: readonly number[] = [
 /**
  * Seconds by MAP NAME: the campaign order composed with the turn table. Every
  * campaign map holds exactly one position, so the pairing is a bijection; the
- * skirmish arenas are in neither table and fall back on the default — the
- * original's multiplayer takes its turn time off the FIELD CONDITIONS screen
- * instead, which is not built.
+ * skirmish arenas are in neither table and fall back on the default. A game of
+ * more than one side never asks it: its turn is FIELD CONDITIONS' TURN TIME
+ * (`battleTurnSeconds`).
  */
 const BY_MAP: Record<string, number> = Object.fromEntries(
   CAMPAIGN.map((id, position) => [MAP_NAMES[id], TURN_SECONDS_BY_POSITION[position]])
@@ -50,3 +50,21 @@ const BY_MAP: Record<string, number> = Object.fromEntries(
 /** Seconds on the clock for a map, by its archive name (`CAMP`, `LIBERATE`). */
 export const turnSecondsFor = (map: string): number =>
   BY_MAP[map.toUpperCase()] ?? DEFAULT_TURN_SECONDS
+
+/** FIELD CONDITIONS' TURN TIME in seconds by state, `{10, 20, 30, 45, 60,
+ * 99}[byte 0x5207B1]` (the stack table 0x4309AD..0x4309D8; fetext 308..313
+ * say the same). */
+export const TURN_TIMES: readonly number[] = [10, 20, 30, 45, 60, 99]
+
+/**
+ * A battle's turn length: in a game of more than one side TURN TIME's, times
+ * 100 into the clock `[game+0x488]` (0x4309AD..0x430A01); in a game of one the
+ * level's own off the campaign table (0x4309DE..0x4309F1, `turnSecondsFor`).
+ */
+export function battleTurnSeconds(map: string, players: number, row: number): number {
+  if (players <= 1) return turnSecondsFor(map)
+  const seconds = TURN_TIMES[row]
+  if (seconds !== undefined) return seconds
+  console.warn(`TURN TIME has no state ${row}; the level's own stands`)
+  return turnSecondsFor(map)
+}

@@ -348,9 +348,9 @@
   arrival makes, two from DEATHMATCH-CUSTOM: senyaak/pigs-of-worldwar#924.
   The level source going back to listed whenever the level select shows
   again: senyaak/pigs-of-worldwar#925.
-- `[gap]` **What MULTI-PLAYER SELECT LEVEL does not do yet.** LEVEL SETUP
-  lights and stays, with nothing beside it: senyaak/pigs-of-worldwar#695. DEATH MATCH
-  plays the score game ([death-match.md](death-match.md)).
+- `[exe]` **LEVEL SETUP has FIELD CONDITIONS beside it**, record 17's six
+  rows, which SELECT goes into ([field-conditions.md](field-conditions.md)).
+  DEATH MATCH plays the score game ([death-match.md](death-match.md)).
 - `[exe]` **The network game's list keeps to the two-side levels** whatever the
   game holds (0x428354..0x4283B5): [network-screens.md](network-screens.md).
 - `[exe]` **QUIT asks first, on the kind-12 confirm box.** QUIT APPLICATION

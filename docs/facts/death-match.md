@@ -16,10 +16,8 @@ itself, +2 a kill and −1 a loss, and the page the battle ends on are in
   `unit/deathMatch.spec.ts`.
 - `[exe]` **The target is FIELD CONDITIONS' DEATHMATCH LIMIT: 3, 4, 5, 6, 7, 8,
   9, 10 or 20**, 5 at the row a game starts on (0x43095A..0x4309A6, 0x41AA7D;
-  `frontend/custom-level-options.md` row 2). `deathMatchTarget`,
-  `DEFAULT_DEATH_MATCH_ROW`.
-- `[gap]` **Every death match plays to 5**: the screen that moves the row is
-  senyaak/pigs-of-worldwar#695.
+  `frontend/custom-level-options.md` row 2). `deathMatchTarget`; the row is
+  stepped on FIELD CONDITIONS ([field-conditions.md](field-conditions.md)).
 
 ## The end
 
@@ -39,14 +37,14 @@ itself, +2 a kill and −1 a loss, and the page the battle ends on are in
   `parachute/drop-heights.md` § The arrival). The death dispatcher calls the
   respawn last of all, after the pig's command (0x468B0A..0x468B29).
   `lib/game/respawn.ts`, `Game.standBy`, `dropIn.arrive`; `unit/respawn.spec.ts`.
-- `[exe]` **It comes back on its record's full health, or one point once
-  SUDDEN DEATH's round has come**, with its family's kit and nothing it picked
+- `[exe]` **It comes back on its record's health scaled by HEALTH, as it
+  stepped in, or one point once SUDDEN DEATH's round has come**, with its family's kit and nothing it picked
   up, not winded, poisoned, frozen or disguised, its hand empty. Its kills,
   damage dealt, best turn and medals stay (0x4672D7..0x46749B, 0x467570,
   0x467595). `respawnHealth`; `unit/deathMatch.spec.ts`,
   `unit/respawn.spec.ts`.
-- `[gap]` **SUDDEN DEATH is always OFF**: its row is
-  senyaak/pigs-of-worldwar#695, and the battle passes `SUDDEN_DEATH_OFF`.
+- `[exe]` **SUDDEN DEATH and HEALTH are FIELD CONDITIONS' rows**
+  ([field-conditions.md](field-conditions.md)).
 - `[exe]` **The point is its side's**: every player's marker in file order,
   sides 2 and 3 folded onto 0 and 1 in a game of two (0x4A5F4F..0x4A604D;
   `objects/multi-player-fielding.md`). Up to ten draws find one not taken; with
