@@ -45,8 +45,8 @@ const receiveAll = (blocks: RecordBlock<number>[], last: number, acting: Acting)
   return { pushed, last, departed }
 }
 
-test.describe('the sender', { tag: '@nodata' }, () => {
-  test('R2: a battle\'s first record is number 1, and one message in three goes out', () => {
+test.describe('the sender', () => {
+  test('R2: a battle\'s first record is number 1, and one message in three goes out', { tag: '@nodata' }, () => {
     const sender = freshSender<number>()
     // exe: 0x461980 — `[net+0x4A4]` = 1 for every battle (0x461920).
     expect(FIRST_SEQUENCE).toBe(1)
@@ -68,7 +68,7 @@ test.describe('the sender', { tag: '@nodata' }, () => {
     ])
   })
 
-  test('R2: the slots are fifteen and wrap', () => {
+  test('R2: the slots are fifteen and wrap', { tag: '@nodata' }, () => {
     // exe: 0x461211..0x461229 — `[0x51D7A0]` counts to 0xF and goes back to 0.
     expect(RECORD_SLOTS).toBe(15)
     const sender = freshSender<number>()
@@ -79,7 +79,7 @@ test.describe('the sender', { tag: '@nodata' }, () => {
     expect(last.slots[3]).toEqual({ sequence: 4, position: SENDER, entry: 3 })
   })
 
-  test('R5: the flush sends what is held and restarts the slot index while the numbers run on', () => {
+  test('R5: the flush sends what is held and restarts the slot index while the numbers run on', { tag: '@nodata' }, () => {
     const sender = freshSender<number>()
     sendAll(sender, [0, 1, 2, 3])
     const flushed = flushRecords(sender, false)
@@ -98,7 +98,7 @@ test.describe('the sender', { tag: '@nodata' }, () => {
     expect(flushRecords(sender, false)).toBeNull()
   })
 
-  test('R5: the patch keeps the slot index going', () => {
+  test('R5: the patch keeps the slot index going', { tag: '@nodata' }, () => {
     const sender = freshSender<number>()
     sendAll(sender, [0, 1, 2, 3])
     flushRecords(sender, true)
@@ -108,8 +108,8 @@ test.describe('the sender', { tag: '@nodata' }, () => {
   })
 })
 
-test.describe('the receiver', { tag: '@nodata' }, () => {
-  test('R2: every record heard in order is put in, once, whoever the messages carry', () => {
+test.describe('the receiver', () => {
+  test('R2: every record heard in order is put in, once, whoever the messages carry', { tag: '@nodata' }, () => {
     const sender = freshSender<number>()
     const entries = Array.from({ length: 40 }, (_, at) => 100 + at)
     const blocks = sendAll(sender, entries.slice(0, 20))
@@ -123,7 +123,7 @@ test.describe('the receiver', { tag: '@nodata' }, () => {
     expect(heard.departed).toBe(false)
   })
 
-  test('R2: the newest alone expected is put in only while another machine\'s side acts', () => {
+  test('R2: the newest alone expected is put in only while another machine\'s side acts', { tag: '@nodata' }, () => {
     const sender = freshSender<number>()
     sendAll(sender, [0, 1, 2])
     putRecord(sender, SENDER, 3)
@@ -137,14 +137,14 @@ test.describe('the receiver', { tag: '@nodata' }, () => {
     expect(takeRecords(flushed, 3, Acting.Nobody).push).toEqual([])
   })
 
-  test('R2: a repeat is dropped', () => {
+  test('R2: a repeat is dropped', { tag: '@nodata' }, () => {
     const sender = freshSender<number>()
     const [first] = sendAll(sender, [0, 1, 2])
     // exe: 0x461567 — the expected number past the newest's.
     expect(takeRecords(first, 3, Acting.Remote)).toEqual({ position: SENDER, push: [], last: 3, departed: false })
   })
 
-  test('R2: more than fifteen missed takes the acting side as departed', () => {
+  test('R2: more than fifteen missed takes the acting side as departed', { tag: '@nodata' }, () => {
     const sender = freshSender<number>()
     const blocks = sendAll(sender, Array.from({ length: 33 }, (_, at) => at))
     // exe: 0x461544..0x46155A — the reckoned slot negative after adding 15,
@@ -154,7 +154,7 @@ test.describe('the receiver', { tag: '@nodata' }, () => {
     expect(taken.push).toEqual([])
   })
 
-  test('R5: a receiver that missed the flush replays stale records', () => {
+  test('R5: a receiver that missed the flush replays stale records', { tag: '@nodata' }, () => {
     const sender = freshSender<number>()
     // Twenty records: six messages, the last two records held.
     const before = sendAll(sender, Array.from({ length: 20 }, (_, at) => at))
@@ -171,7 +171,7 @@ test.describe('the receiver', { tag: '@nodata' }, () => {
     expect(taken.departed).toBe(false)
   })
 
-  test('R5: with the patch, the same miss replays nothing stale', () => {
+  test('R5: with the patch, the same miss replays nothing stale', { tag: '@nodata' }, () => {
     const sender = freshSender<number>()
     const before = sendAll(sender, Array.from({ length: 20 }, (_, at) => at))
     const heard = receiveAll(before, 0, Acting.Remote)
@@ -183,8 +183,8 @@ test.describe('the receiver', { tag: '@nodata' }, () => {
   })
 })
 
-test.describe('the ring', { tag: '@nodata' }, () => {
-  test('R2: entries come out in order, and an empty ring answers nothing', () => {
+test.describe('the ring', () => {
+  test('R2: entries come out in order, and an empty ring answers nothing', { tag: '@nodata' }, () => {
     const ring = freshRing<number>()
     // exe: 0x48CE08..0x48CE1B — the pop of an empty ring.
     expect(ringTake(ring)).toBeNull()
@@ -193,7 +193,7 @@ test.describe('the ring', { tag: '@nodata' }, () => {
     expect([ringTake(ring), ringTake(ring), ringTake(ring)]).toEqual([1, 2, null])
   })
 
-  test('R2: the write wraps at 0x800 with no test against the read', () => {
+  test('R2: the write wraps at 0x800 with no test against the read', { tag: '@nodata' }, () => {
     // exe: 0x48CED7 — the write index wraps at 0x800; 0x48CE70 never reads the
     // read index.
     expect(RING_ENTRIES).toBe(0x800)

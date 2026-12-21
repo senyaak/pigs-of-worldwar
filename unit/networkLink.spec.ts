@@ -177,8 +177,8 @@ const walker =
 
 const idle = (): void => {}
 
-test.describe('two machines', { tag: '@nodata' }, () => {
-  test('R1: each battle stands still until the other has said HERE', () => {
+test.describe('two machines', () => {
+  test('R1: each battle stands still until the other has said HERE', { tag: '@nodata' }, () => {
     const clock = { now: 0 }
     const wire = transport()
     const host = machine(wire.channel(1), clock)
@@ -194,7 +194,7 @@ test.describe('two machines', { tag: '@nodata' }, () => {
     expect(host.frame(walker(0))).toBe(false)
   })
 
-  test('R1: a machine that hears nobody ends its battle after 61 seconds', () => {
+  test('R1: a machine that hears nobody ends its battle after 61 seconds', { tag: '@nodata' }, () => {
     const clock = { now: 0 }
     const alone = machine(transport().channel(1), clock)
     alone.frame(idle)
@@ -208,7 +208,7 @@ test.describe('two machines', { tag: '@nodata' }, () => {
     expect(alone.gaveUp()).toBe(1)
   })
 
-  test('R2: the acting machine\'s turn plays on the other as it was played, to the same battle', () => {
+  test('R2: the acting machine\'s turn plays on the other as it was played, to the same battle', { tag: '@nodata' }, () => {
     const clock = { now: 0 }
     const wire = transport()
     const host = machine(wire.channel(1), clock)
@@ -235,7 +235,7 @@ test.describe('two machines', { tag: '@nodata' }, () => {
     expect(Math.hypot(walked.x, walked.z)).toBeGreaterThan(100)
   })
 
-  test('R3: with nothing coming, the frame is held; leavers past 5 seconds, the acting side gone past 15', () => {
+  test('R3: with nothing coming, the frame is held; leavers past 5 seconds, the acting side gone past 15', { tag: '@nodata' }, () => {
     const clock = { now: 0 }
     const wire = transport()
     const host = machine(wire.channel(1), clock)

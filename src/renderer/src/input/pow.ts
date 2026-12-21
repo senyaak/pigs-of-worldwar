@@ -978,6 +978,10 @@ declare global {
        * sends the tutorial's own line 227. The tutorial script drives the
        * same bar. */
       say?(text?: string): void
+      /** A network battle's link, or null in a battle of one machine: what the
+       * battle is doing this frame — `Waiting`, `Local`, `Remote`, `Free` or
+       * `Over` — and whether the frame is held (ui/network/battleLink.ts). */
+      netBattle?(): { role: string; holding: boolean } | null
       /** Every training clip spoken this battle, in order — the tutorial
        * script runs on speech, so this is how it is watched (ui/battle.ts). */
       spoken?(): number[]

@@ -1,0 +1,153 @@
+// PHASE 001 — A NETWORK BATTLE (#718): the start's wait for every other
+// machine, and a player who leaves while it is their turn.
+//
+// The other machine is this spec's own process, running the remake's network
+// object (src/main/net/network.ts) on the loopback, hosting the game the app
+// joins; the app plays side 1, the peer side 0, which acts first. What the
+// player sees is the exe's (`frontend/network-battle-sync.md` § What the player
+// sees, in the disasm repo); how the machines reach each other is the remake's
+// own (docs/netplay.md § Transport).
+
+import { copyFileSync, existsSync } from 'node:fs'
+import type { Page } from '@playwright/test'
+
+import { expect, test } from '../app'
+import { PHASE_ENV, launchApp } from '../launch'
+import type { Launched } from '../launch'
+import { choose, labels } from '../menu'
+import { createNetwork } from '../../src/main/net/network'
+import type { Network } from '../../src/main/net/network'
+import { Provider, SaidKind } from '../../src/lib/game/network/wire'
+import type { NetEvent } from '../../src/lib/game/network/wire'
+import type { SetUpSide } from '../../src/lib/game/multiPlayerSetup'
+
+/** A port of the spec's own, away from e2e/001/network.spec.ts's 47811. */
+const PORT = 47812
+const LOOPBACK = '127.0.0.1'
+const PEER = 'PEER'
+/** Where Play's screenshots are kept past the run (test-results/ is emptied). */
+const SHOTS = process.env['POW_NET_SHOTS'] ?? ''
+
+test.beforeAll(() => {
+  if (!existsSync(PHASE_ENV)) {
+    throw new Error('phase 001 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
+  }
+})
+
+type NetPow = {
+  pow: {
+    sideScreen: { sides(): SetUpSide[] }
+    netBattle(): { role: string; holding: boolean } | null
+    debug: {
+      squads(): { pigs: { id: number }[] }[]
+      bodies(): { id: number }[]
+    }
+  }
+}
+
+const launch = (): Promise<Launched> =>
+  launchApp({
+    envFile: PHASE_ENV,
+    env: { POW_NET_PORT: String(PORT), POW_NET_BIND: LOOPBACK, POW_NET_BROADCAST: LOOPBACK }
+  })
+
+function peer(): { network: Network; heard: NetEvent[] } {
+  const heard: NetEvent[] = []
+  const network = createNetwork({
+    port: PORT,
+    bind: LOOPBACK,
+    broadcast: LOOPBACK,
+    waitMs: 1500,
+    user: PEER,
+    onEvent: (event) => heard.push(event),
+    report: (what, error) => {
+      throw new Error(`the peer failed ${what}: ${String(error)}`)
+    }
+  })
+  return { network, heard }
+}
+
+const link = (page: Page): Promise<{ role: string; holding: boolean } | null> =>
+  page.evaluate(() => (window as unknown as NetPow).pow.netBattle())
+
+const shoot = async (page: Page, name: string): Promise<void> => {
+  const path = test.info().outputPath(name)
+  await page.locator('#battle').screenshot({ path })
+  if (SHOTS !== '') copyFileSync(path, `${SHOTS}/${name}`)
+}
+
+/** How many pixels of the dashboard's top band, where the briefing bar drops
+ * in, carry anything drawn. */
+const barInk = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const canvas = document.getElementById('battle-hud') as HTMLCanvasElement | null
+    if (canvas === null) throw new Error('no dashboard canvas')
+    const context = canvas.getContext('2d')
+    if (context === null) throw new Error('no 2d context on the dashboard')
+    const band = Math.round(canvas.height * 0.15)
+    const left = Math.round(canvas.width * 0.2)
+    const data = context.getImageData(left, 0, canvas.width - 2 * left, band).data
+    let drawn = 0
+    for (let at = 3; at < data.length; at += 4) if (data[at] > 0) drawn++
+    return drawn
+  })
+
+test('a network battle: held until the other machine answers; a leaver gone at the step\'s 5 seconds', async () => {
+  test.setTimeout(150_000)
+  const other = peer()
+  expect(await other.network.host(), 'the peer hosts on the loopback').toBe(true)
+  const launched = await launch()
+  const { page } = launched
+  try {
+    await choose(page, 'MULTI-PLAYER')
+    await choose(page, 'NETWORK', 'multiPlayer')
+    await choose(page, '- IPX -', 'netConnect')
+    await expect.poll(() => labels(page, 'netGames')).toEqual([`${PEER}'s Game`, '- HOST GAME -'])
+    await choose(page, `${PEER}'s Game`, 'netGames')
+    await expect(page.locator('#sides')).toBeVisible()
+    await expect.poll(() => other.network.players().length).toBe(2)
+    await expect.poll(async () => (await labels(page, 'sideScreen'))[3]).toBe('START GAME')
+    await choose(page, 'START GAME', 'sideScreen')
+    await expect(page.locator('#netplayers')).toBeVisible()
+    const own = (await page.evaluate(() => (window as unknown as NetPow).pow.sideScreen.sides()))[0]
+    other.network.setSide({ ...own, nation: (own.nation + 1) % 6 })
+    other.network.say({ kind: SaidKind.Ready })
+    // The host's start (type 3, 0x4613F0), said again until the app's players
+    // carry the peer's army, which its once-a-second refresh reads.
+    await expect
+      .poll(async () => {
+        other.network.say({ kind: SaidKind.Start, start: { map: 'PLAY1', deathMatch: false, seed: 7 } })
+        return page.locator('#battle').isVisible()
+      }, { timeout: 15_000 })
+      .toBe(true)
+
+    // R1 — exe: 0x47F986..0x47F9D9: the battle stands still, nothing drawn,
+    // until every other machine has said HERE.
+    await expect.poll(() => link(page), { timeout: 15_000 }).toEqual({ role: 'Waiting', holding: true })
+    await shoot(page, 'net-battle-waiting.png')
+
+    // The peer's battle is up (type 2), and then it is gone (type 7), with its
+    // side, 0, acting and no record ever sent.
+    other.network.say({ kind: SaidKind.Here })
+    await expect.poll(() => link(page)).toEqual({ role: 'Remote', holding: true })
+    const heardHere = other.heard.some((event) => event.kind === 'heard' && event.said.kind === SaidKind.Here)
+    expect(heardHere, 'the app said HERE (0x461490 at 0x47F974)').toBe(true)
+    other.network.say({ kind: SaidKind.Left })
+    const peerPigs = (await page.evaluate(() => (window as unknown as NetPow).pow.debug.squads()))[0].pigs.map((pig) => pig.id)
+    const bodies = (): Promise<number[]> =>
+      page.evaluate(() => (window as unknown as NetPow).pow.debug.bodies().map((body) => body.id))
+    expect((await bodies()).filter((id) => peerPigs.includes(id))).not.toEqual([])
+
+    // R3, R4 — exe: 0x48CF5F, 0x4618B0, 0x4616B0: past 5 seconds of the
+    // step's wait the leaver is handled: its line drops in at the top, its
+    // pigs go without a sound, and the turn it held ends (0x461798..0x4617B4).
+    await expect.poll(async () => (await link(page))?.holding, { timeout: 12_000 }).toBe(false)
+    expect((await bodies()).filter((id) => peerPigs.includes(id))).toEqual([])
+    await expect.poll(() => barInk(page), { timeout: 3000 }).toBeGreaterThan(2000)
+    await shoot(page, 'net-battle-left.png')
+    expect(launched.errors).toEqual([])
+  } finally {
+    other.network.leave()
+    await launched.app.close()
+  }
+})

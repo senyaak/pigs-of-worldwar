@@ -75,8 +75,8 @@ const toNextTurn = ({ engine, heard }: Rig): void => {
   throw new Error('the turn never passed')
 }
 
-test.describe('the departed side', { tag: '@nodata' }, () => {
-  test('R4: a line of gtext 258..270 for the side, and its pigs taken off with nothing more', () => {
+test.describe('the departed side', () => {
+  test('R4: a line of gtext 258..270 for the side, and its pigs taken off with nothing more', { tag: '@nodata' }, () => {
     const run = rig([1, 2], 1)
     run.engine.battle.depart(1)
     // exe: 0x4616C0..0x4616D8 — `rand() % 13`, then `add edx, 0x102`.
@@ -96,7 +96,7 @@ test.describe('the departed side', { tag: '@nodata' }, () => {
     expect(run.game.players[0].pigs.every((pig) => !pig.dead)).toBe(true)
   })
 
-  test('R4: a side departs once; this machine\'s own and one never heard do not', () => {
+  test('R4: a side departs once; this machine\'s own and one never heard do not', { tag: '@nodata' }, () => {
     const run = rig([1, 2, 3], 1)
     // exe: 0x461719..0x461720 — the player's byte +0x1B clear returns.
     run.engine.battle.depart(0)
@@ -105,7 +105,7 @@ test.describe('the departed side', { tag: '@nodata' }, () => {
     expect(run.heard.filter((event) => event.kind === 'sideLeft').map((event) => (event.kind === 'sideLeft' ? event.side : -1))).toEqual([2])
   })
 
-  test('R4: the acting side departing ends the turn and lets the remote clock go', () => {
+  test('R4: the acting side departing ends the turn and lets the remote clock go', { tag: '@nodata' }, () => {
     // Side 0 acts at the start; this machine is side 1.
     const run = rig([1, 2], 2)
     run.engine.battle.depart(0)
@@ -116,7 +116,7 @@ test.describe('the departed side', { tag: '@nodata' }, () => {
     expect(run.net.released).toBe(false)
   })
 
-  test('R4: another side departing ends the turn only when this machine is the last one in', () => {
+  test('R4: another side departing ends the turn only when this machine is the last one in', { tag: '@nodata' }, () => {
     const three = rig([1, 2, 3], 1)
     three.engine.battle.depart(2)
     // exe: 0x4617C6..0x4617ED — the count 2 after it: the turn goes on.
@@ -130,7 +130,7 @@ test.describe('the departed side', { tag: '@nodata' }, () => {
     toNextTurn(two)
   })
 
-  test('R4: the leavers are handled at the change of turn, their line queued before the bar is cut', () => {
+  test('R4: the leavers are handled at the change of turn, their line queued before the bar is cut', { tag: '@nodata' }, () => {
     const run = rig([1, 2, 3], 2)
     heardLeft(run.net, 3, false)
     // The acting side, 0, departs from outside, which ends its turn.
@@ -145,7 +145,7 @@ test.describe('the departed side', { tag: '@nodata' }, () => {
     expect(run.net.leavers).toEqual([])
   })
 
-  test('R3: the leavers handled from a step\'s wait', () => {
+  test('R3: the leavers handled from a step\'s wait', { tag: '@nodata' }, () => {
     const run = rig([1, 2, 3], 1)
     heardLeft(run.net, 3, false)
     // exe: 0x48CF6C — 0x4618B0 past 5 seconds of a step's wait.
@@ -155,8 +155,8 @@ test.describe('the departed side', { tag: '@nodata' }, () => {
   })
 })
 
-test.describe('the draw', { tag: '@nodata' }, () => {
-  test('R5: the line is drawn first, also for a departure that then returns', () => {
+test.describe('the draw', () => {
+  test('R5: the line is drawn first, also for a departure that then returns', { tag: '@nodata' }, () => {
     // Machines of one battle that each saw a different number of ids with no
     // side before the departure.
     const lineAfter = (returns: number): number[] => {
@@ -173,7 +173,7 @@ test.describe('the draw', { tag: '@nodata' }, () => {
     expect(seen.size).toBeGreaterThan(1)
   })
 
-  test('R5: with the patch, the lines come from a stream of their own, the draw still first', () => {
+  test('R5: with the patch, the lines come from a stream of their own, the draw still first', { tag: '@nodata' }, () => {
     const on = { ...SHIPPED_PATCHES, departureDraw: true }
     const run = rig([1, 2], 1, on)
     run.engine.battle.depart(null)

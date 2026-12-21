@@ -12,15 +12,15 @@ import { DEPART_AFTER_MS, LEAVERS_AFTER_MS, StallStep, freshStall, stallStep } f
 import { listLeaver, takeLeavers } from '../src/lib/game/network/leavers'
 import { createNetBattle, heardHere, heardLeft, leavePortOf, sideOfId } from '../src/lib/game/network/netBattle'
 
-test.describe('the start', { tag: '@nodata' }, () => {
-  test('R1: the battle gives up at 61 whole seconds', () => {
+test.describe('the start', () => {
+  test('R1: the battle gives up at 61 whole seconds', { tag: '@nodata' }, () => {
     // exe: 0x47F9C9 — `(now − start) / 1000` toward zero, `cmp edx, 0x3C; jg`.
     expect(START_WAIT_SECONDS).toBe(60)
     expect(startGivenUp(0, 60_999)).toBe(false)
     expect(startGivenUp(0, 61_000)).toBe(true)
   })
 
-  test('R1: everyone is in once every other machine has said HERE, the first of each counted', () => {
+  test('R1: everyone is in once every other machine has said HERE, the first of each counted', { tag: '@nodata' }, () => {
     const wait = freshStartWait(3)
     // exe: 0x460C68..0x460C74 — `[net+0x4B0]` = count − 1.
     expect(wait.left).toBe(2)
@@ -36,7 +36,7 @@ test.describe('the start', { tag: '@nodata' }, () => {
     expect(wait.everyoneIn).toBe(true)
   })
 
-  test('R1: a machine\'s own HERE is not counted', () => {
+  test('R1: a machine\'s own HERE is not counted', { tag: '@nodata' }, () => {
     // The relay hands every message to the others alone; a machine's own id
     // is passed over here too.
     const net = createNetBattle<number>([1, 2], 2)
@@ -47,8 +47,8 @@ test.describe('the start', { tag: '@nodata' }, () => {
   })
 })
 
-test.describe('a step with nothing to run on', { tag: '@nodata' }, () => {
-  test('R3: past 5 seconds the leavers are handled once, and the wait starts again', () => {
+test.describe('a step with nothing to run on', () => {
+  test('R3: past 5 seconds the leavers are handled once, and the wait starts again', { tag: '@nodata' }, () => {
     // exe: 0x48CF5F — `cmp eax, 0x1388; jbe`: 5000 is not past.
     expect(LEAVERS_AFTER_MS).toBe(5000)
     const stall = freshStall(1000)
@@ -59,7 +59,7 @@ test.describe('a step with nothing to run on', { tag: '@nodata' }, () => {
     expect(stallStep(stall, 12_000)).toBe(StallStep.Wait)
   })
 
-  test('R3: 10 seconds after that the acting side is taken as departed: 15 in all', () => {
+  test('R3: 10 seconds after that the acting side is taken as departed: 15 in all', { tag: '@nodata' }, () => {
     // exe: 0x48CF7B — `cmp eax, 0x2710; ja`: 10000 is not past.
     expect(DEPART_AFTER_MS).toBe(10_000)
     const stall = freshStall(0)
@@ -70,8 +70,8 @@ test.describe('a step with nothing to run on', { tag: '@nodata' }, () => {
   })
 })
 
-test.describe('who has left', { tag: '@nodata' }, () => {
-  test('R4: an id is listed once, and not once the game is over', () => {
+test.describe('who has left', () => {
+  test('R4: an id is listed once, and not once the game is over', { tag: '@nodata' }, () => {
     const list: number[] = []
     listLeaver(list, 3, false)
     // exe: 0x461881..0x461890 — an id already there is not added again.
@@ -81,7 +81,7 @@ test.describe('who has left', { tag: '@nodata' }, () => {
     expect(list).toEqual([3])
   })
 
-  test('R4: the list is handled and emptied, and kept as it is once the game is over', () => {
+  test('R4: the list is handled and emptied, and kept as it is once the game is over', { tag: '@nodata' }, () => {
     const list = [3, 4]
     // exe: 0x4618B3..0x4618D1 — modes 2 and 18 return before the loop.
     expect(takeLeavers(list, true)).toEqual([])
@@ -91,7 +91,7 @@ test.describe('who has left', { tag: '@nodata' }, () => {
     expect(list).toEqual([])
   })
 
-  test('R4: a leaver is listed only once everyone is in, and maps to its side by id', () => {
+  test('R4: a leaver is listed only once everyone is in, and maps to its side by id', { tag: '@nodata' }, () => {
     const net = createNetBattle<number>([1, 2, 5], 1)
     // exe: 0x46107C, 0x4613B2 — both callers of 0x461850 test `[net+0x438]`.
     heardLeft(net, 5, false)
@@ -107,7 +107,7 @@ test.describe('who has left', { tag: '@nodata' }, () => {
     expect(leavePortOf(net).takeLeavers(false)).toEqual([2])
   })
 
-  test('R4: a side departs once, only if it was heard, and counts the machines down', () => {
+  test('R4: a side departs once, only if it was heard, and counts the machines down', { tag: '@nodata' }, () => {
     const net = createNetBattle<number>([1, 2, 5], 1)
     heardHere(net, 2)
     const port = leavePortOf(net)

@@ -206,6 +206,34 @@ dependency (`src/main/net/`):
 WebRTC can land behind the same `Network` interface (`src/main/net/network.ts`)
 once signalling is answered.
 
+## The battle
+
+What the player sees of a network battle is the exe's
+([facts/network-battle.md](facts/network-battle.md)). How it is kept in step
+is the remake's, on the engine as it stands, in the renderer:
+
+- **The acting machine records each frame** it runs: every call its controls
+  made to the battle, the skill menu, the announcer and the hand, through a
+  tape that wraps them (`input/commandTape.ts`); the three sound flags the
+  rules read; and how many steps the frame ran
+  (`lib/game/network/frameRecord.ts`). Its frame stops the moment the acting
+  side changes or the game ends, so a record never runs into the next turn.
+- **The records travel as the exe's do**: numbered from 1, fifteen slots,
+  three to a message, the flush at the change of turn
+  (`lib/game/network/records.ts`), over the transport's relay as `Said`
+  messages of kind `Records` (`lib/game/network/wire.ts`). The receiver
+  reckons them into a ring per side (`ring.ts`, `netBattle.ts`).
+- **Every other machine plays them**: the commands in order, the flags, then
+  the steps (`engine.advance`). The same commands on the same battle with the
+  same seed give the same battle; `unit/networkLink.spec.ts` runs two
+  headless engines linked this way and compares them after a turn.
+- **What a frame does is the link's role** (`ui/network/battleLink.ts`):
+  waiting for the start, LOCAL on this machine's turn, REMOTE on another's,
+  FREE when a departure ended the turn, OVER once the game is decided. A held
+  frame skips input, steps and the picture (`three/scene.ts`, `holds`).
+- **Who left** comes as LEFT from a machine whose battle ended, or as `gone`,
+  the host's word for a socket closed (`src/main/net/host.ts`).
+
 ## The screens, out of fetext
 
 Decoded from `Language/Text/fetext.bin`, so none of it is guessed:
@@ -271,10 +299,17 @@ players (`frontend/skirmish-level-select.md`, 0x428360..0x4283B5).
 The `NETWORK: *` screens and the transport under them are built
 ([facts/network-screens.md](facts/network-screens.md)): a game is found, joined
 or hosted, every machine sets up its own army, and the host's TAB sends them
-all into the battle on one map and one seed. The battle itself does not run in
-lockstep yet: senyaak/pigs-of-worldwar#718.
+all into the battle on one map and one seed, which runs in lockstep
+(§ The battle).
 
 ## Done so far
+
+- **The battle over the network** (#718): the start's wait, the acting
+  machine's frames played on the others, the waits on a slow link and the
+  player who leaves (§ The battle,
+  [facts/network-battle.md](facts/network-battle.md)). Pinned by the
+  `unit/network*.spec.ts` specs and `e2e/001/network-battle.spec.ts`. The
+  network pause is not built.
 
 - **The NETWORK screens and their transport** (#701): NETWORK: CONNECT,
   NETWORK: GAMES and NETWORK: PLAYERS as the exe draws them, over the remake's
