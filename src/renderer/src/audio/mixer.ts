@@ -47,10 +47,12 @@ export function context(): AudioContext | null {
  * § What the speech line's loudness is after the pause). A pig's line is
  * placed in the world and re-placed every step through the speech mixer, so
  * the master of that step is always on it (0x43D250 → 0x43D0A0, 0x43D0B6..
- * 0x43D0CA): `speechOut` hangs under a gain the master knob moves. The
- * sergeant's and the instructor's are tied to nothing and have their volume
- * set once, as they start (0x43D060): `lineOut` gives each its own gain at the
- * master of that moment, which no later move of the knob reaches.
+ * 0x43D0CA): it is given `speechLevel` of its faded volume as it starts and
+ * at every battle step (audio/linePlace.ts), and `speechOut` has no gain of
+ * the master's. The sergeant's and the instructor's are tied to nothing and
+ * have their volume set once, as they start (0x43D060): `lineOut` gives each
+ * its own gain at the master of that moment, which no later move of the knob
+ * reaches.
  *
  * **The FOCUS gains are at zero while the window is not in front**
  * (audio/focus.ts): one under every spoken line, and the effects' own bus.
@@ -62,22 +64,19 @@ let masterGain: GainNode | null = null
 let focusGain: GainNode | null = null
 let effectsGain: GainNode | null = null
 let speechGain: GainNode | null = null
-let placedGain: GainNode | null = null
 let musicGain: GainNode | null = null
 
 interface Buses {
   effects: GainNode
   /** The SPEECH switch, under every spoken line. */
   speech: GainNode
-  /** …and the master over a line placed in the world. */
-  placed: GainNode
   music: GainNode
 }
 
 function mixer(): Buses | null {
   const ctx = context()
   if (!ctx) return null
-  if (!masterGain || !focusGain || !effectsGain || !speechGain || !placedGain || !musicGain) {
+  if (!masterGain || !focusGain || !effectsGain || !speechGain || !musicGain) {
     masterGain = ctx.createGain()
     masterGain.connect(ctx.destination)
     focusGain = ctx.createGain()
@@ -88,22 +87,19 @@ function mixer(): Buses | null {
     quietWhenAway(effectsGain)
     speechGain = ctx.createGain()
     speechGain.connect(focusGain)
-    placedGain = ctx.createGain()
-    placedGain.connect(speechGain)
     musicGain = ctx.createGain()
     musicGain.connect(masterGain)
     masterGain.gain.value = engine.master / 100
-    placedGain.gain.value = engine.master / 100
   }
-  return { effects: effectsGain, speech: speechGain, placed: placedGain, music: musicGain }
+  return { effects: effectsGain, speech: speechGain, music: musicGain }
 }
 
 /** Where a sound EFFECT goes, its volume already through `effectLevel`. Null
  * only when there is no audio at all. */
 export const effectsOut = (): AudioNode | null => mixer()?.effects ?? null
-/** Where a pig's SPOKEN line goes: placed in the world, so the master as it
- * stands now is on it (see above). */
-export const speechOut = (): AudioNode | null => mixer()?.placed ?? null
+/** Where a pig's SPOKEN line goes, its level already through `speechLevel`:
+ * the SPEECH switch and the focus, and no gain of the master's (see above). */
+export const speechOut = (): AudioNode | null => mixer()?.speech ?? null
 /**
  * Where ONE line tied to nothing goes — the sergeant's, the instructor's: a gain
  * of its own at the master as the line starts, never moved after (0x43D060;
@@ -145,10 +141,7 @@ export function setSoundMode(mode: EngineLevels['mode']): void {
 /** 0..100, the same range the menu's twenty-cell bar counts in fives. */
 export function setMasterVolume(percent: number): void {
   engine.master = Math.max(0, Math.min(100, percent))
-  if (mixer() !== null && masterGain !== null && placedGain !== null) {
-    masterGain.gain.value = engine.master / 100
-    placedGain.gain.value = engine.master / 100
-  }
+  if (mixer() !== null && masterGain !== null) masterGain.gain.value = engine.master / 100
   remix()
 }
 
@@ -170,6 +163,21 @@ export const whenRemixed = (then: () => void): void => {
  */
 export const effectLevel = (gain: number, full = false): number =>
   loudness(mixed(Math.round(gain * 100), engine.master, full ? 100 : engine.sfx))
+
+/**
+ * The SPEECH level, the manager's `[mgr+0x1C]`: 100 for the whole game
+ * (`speech/sarge-builder.md` § Volume).
+ */
+const SPEECH_LEVEL = 100
+
+/**
+ * **What a pig's line is heard at**: the speech mixer 0x43DFE0, its volume
+ * with the MASTER's percentage and then the speech level's taken into it, each
+ * rounded toward zero, and through the same curve as an effect
+ * (0x43DFF6..0x43E057; `speech/pig-line-placing.md` § The start). The effects
+ * knob is not in it (audio/placing.ts, `mixed`, `loudness`).
+ */
+export const speechLevel = (volume: number): number => loudness(mixed(volume, engine.master, SPEECH_LEVEL))
 
 /**
  * …and the MUSIC's own trim, which no menu writes.
