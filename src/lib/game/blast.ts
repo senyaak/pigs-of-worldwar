@@ -261,17 +261,37 @@ const pointsAt = (charge: Charge, distance: number): number =>
  * map's own.
  */
 export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, by?: number): void {
+  announceBurst(at, charge, emit)
+  sweepBurst(at, charge, world, emit, by)
+}
+
+/**
+ * `burst`'s first half, the effect MADE: the `blasted` announcement, which the
+ * fireball is drawn from and the projectiles in flight are swept by
+ * (lib/game/flightSweeps.ts), and which draws nothing from the stream. A wreck
+ * makes its blast, then its streamer, then puts its pigs out, all before the
+ * blast's first update sweeps (`goUp`).
+ */
+export function announceBurst(at: Point, charge: Charge, emit: Emit): void {
   const effect = charge.effect ?? LOB_EFFECT_ID
   // …with the phantom it sweeps with, which is what reaches a projectile in
   // flight (lib/game/blastSweep.ts).
   const radius = blastRadius(charge.reach)
   const force = charge.force ?? 0
-  const sphere = { at, radius }
   emit(
     charge.quiet === true
       ? { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect, radius, force, quiet: true }
       : { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect, radius, force }
   )
+}
+
+/** `burst`'s second half, the SWEEP: everything within reach hurt, thrown,
+ * broken. */
+export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, by?: number): void {
+  const effect = charge.effect ?? LOB_EFFECT_ID
+  const radius = blastRadius(charge.reach)
+  const force = charge.force ?? 0
+  const sphere = { at, radius }
   const buildings = world.buildings
   // The sweep's two sight lines run to each body's centre before it is hurt or
   // thrown, and a body hidden from both is passed over (0x40A125..0x40A274,
@@ -400,15 +420,44 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
       hulls.blasted(one, blastOnHull(blastFalloff(charge.damage, away, charge.reach)))
     }
   }
-  // Each one that went: off the map, its pigs put out, and THEN its own blast,
-  // which catches them (`objects/buildings.md` § The order). Nobody's weapon,
-  // so it credits nobody, like a mine's.
+  // Each one that went: off the map, its blast and its streamer made, its pigs
+  // put out, and THEN its blast's sweep, which catches them (`goUp`). Nobody's
+  // weapon, so it credits nobody, like a mine's.
   for (const building of fallen) {
-    const spot = { x: building.x, y: building.y, z: building.z }
-    emit({ kind: 'wrecked', building: building.id, at: spot })
-    buildings.finish(building)
-    burst(spot, wreckCharge(building.kind), world, emit)
+    goUp(building.id, { x: building.x, y: building.y, z: building.z }, wreckCharge(building.kind), world, buildings, emit)
   }
+}
+
+/**
+ * **A BUILDING OR A HULL GOES UP**, in the order its own frame runs it. The
+ * object's arm (a building's dead arm 0x43FE48, a hull's wreck arm 0x49ABB9)
+ * plays the bang (`wrecked`, whose listener takes the art off the map and
+ * holds the camera on the spot like any break), makes its blast and then ONE
+ * streamer from its own position (0x440039, 0x49ACFD: effect 2, whose Init
+ * draws its three `rand()` after the blast's own, `effects/streamers.md` § A
+ * broken building and a wrecked hull). Its finish then puts every pig inside
+ * out (0x43F660, 0x49A190 → 0x46A5B0), and the blast's first update sweeps
+ * after it, so it catches them.
+ *
+ * The camera arm after the streamer's call (0x440067..0x440077,
+ * 0x49AD28..0x49AD38) never runs: no building and no hull that can be wrecked
+ * is ever the camera's subject (`objects/buildings.md` § The camera arm never
+ * runs, `objects/vehicle-wreck.md` § The camera on a hull), so nothing here
+ * moves the camera.
+ */
+export function goUp(
+  id: Wreckable['id'],
+  at: Point,
+  charge: Charge,
+  world: BlastWorld,
+  buildings: Wrecks,
+  emit: Emit
+): void {
+  emit({ kind: 'wrecked', building: id, at: { ...at } })
+  announceBurst(at, charge, emit)
+  emit({ kind: 'streamerThrown', at: { ...at } })
+  buildings.finish({ id, ...at })
+  sweepBurst(at, charge, world, emit)
 }
 
 /**
