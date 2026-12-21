@@ -309,7 +309,7 @@ all into the battle on one map and one seed, which runs in lockstep
   player who leaves (§ The battle,
   [facts/network-battle.md](facts/network-battle.md)). Pinned by the
   `unit/network*.spec.ts` specs and `e2e/001/network-battle.spec.ts`. The
-  network pause is not built.
+  network pause's panel is not built; its button already stops nothing.
 
 - **The NETWORK screens and their transport** (#701): NETWORK: CONNECT,
   NETWORK: GAMES and NETWORK: PLAYERS as the exe draws them, over the remake's

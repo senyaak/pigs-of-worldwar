@@ -38,6 +38,7 @@ type NetPow = {
   pow: {
     sideScreen: { sides(): SetUpSide[] }
     netBattle(): { role: string; holding: boolean } | null
+    battle: { pause(wanted?: boolean): boolean }
     debug: {
       squads(): { pigs: { id: number }[] }[]
       bodies(): { id: number }[]
@@ -140,6 +141,10 @@ test('a network battle: held until the other machine answers; a leaver gone at t
     await expect.poll(() => link(page)).toEqual({ role: 'Remote', holding: true })
     const heardHere = other.heard.some((event) => event.kind === 'heard' && event.said.kind === SaidKind.Here)
     expect(heardHere, 'the app said HERE (0x461490 at 0x47F974)').toBe(true)
+    // exe: frontend/network-pause.md, 0x49208E..0x4920FC — in the network
+    // game the pause button sets no mode: nothing stops, and the wait below
+    // runs to its 5 seconds as it would without the press.
+    expect(await page.evaluate(() => (window as unknown as NetPow).pow.battle.pause(true))).toBe(false)
     other.network.say({ kind: SaidKind.Left })
     const peerPigs = (await page.evaluate(() => (window as unknown as NetPow).pow.debug.squads()))[0].pigs.map((pig) => pig.id)
     const bodies = (): Promise<number[]> =>

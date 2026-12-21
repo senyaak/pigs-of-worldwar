@@ -101,13 +101,25 @@ what crosses the wire and how the steps are kept together are the remake's
   says the line drops in at the change of turn; the paired disasm PR corrects
   it.
 
+## The pause button
+
+- `[exe]` **In a network battle the pause button stops nothing.** With
+  `[game+0x320]` set it only toggles the panel's byte: no mode is set, no
+  step frozen and no sound stopped, so the battle, its turn clock and the
+  other machines run on (0x491ECA..0x491EE4, 0x49208E..0x4920FC;
+  `frontend/network-pause.md`). `pauseStopsBattle` in
+  `lib/game/pauseMenu.ts`, read by `ui/battle/pause.ts`; specs
+  `unit/pauseMenu.spec.ts`, `e2e/001/network-battle.spec.ts`.
+
 ## Not built yet
 
-- `[gap]` **The network pause**: the button that opens the panel over a
-  battle that runs on, and ABORT's loss (`frontend/network-pause.md`). The
-  single-machine pause still pauses a network battle, and a machine paused on
-  its own turn is taken as departed by the others after 15 seconds. No issue
-  yet: senyaak/pigs-of-worldwar#718's PR names it for the planner.
+- `[gap]` **The network pause panel**: drawn over the running battle without
+  its title, the input it takes from this machine while it is open, the empty
+  input the others are sent, its closing at this player's turn and ABORT's
+  loss (`frontend/network-pause.md`). The pause button already does what the
+  exe's does to the battle — nothing stops (§ The pause button) — but it opens
+  no panel yet. No issue yet: senyaak/pigs-of-worldwar#718's PR names it for
+  the planner.
 - `[gap]` **The screen after the start's wait gives up**: the battle ends with
   no page and the front end goes where a walk-out goes
   (`frontend/network-battle-sync.md` § Still open).

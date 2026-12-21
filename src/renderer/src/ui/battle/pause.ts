@@ -1,7 +1,7 @@
 // THE PAUSE: whether the battle is the view and running, the menu opened and
 // shut, and one key press against it (lib/game/pauseMenu.ts).
 
-import { PAUSE_PITCH, newPause, pausePress } from '../../../../lib/game/pauseMenu'
+import { PAUSE_PITCH, newPause, pausePress, pauseStopsBattle } from '../../../../lib/game/pauseMenu'
 import type { PauseVerb } from '../../../../lib/game/pauseMenu'
 import { engineMix, setMasterVolume, setSfxVolume, setSpeechOn } from '../../audio/mixer'
 import { playMenuClick } from '../../audio/menuClick'
@@ -19,6 +19,10 @@ export const isRunning = (core: UiCore): boolean => {
 export const setPaused = (core: UiCore, wanted: boolean): void => {
   const { speech, state } = core
   if (state.paused === wanted || !isBattleUp(core)) return
+  // A NETWORK battle's pause button stops nothing (lib/game/pauseMenu.ts).
+  // What it does open there, the panel over the running battle, is not built
+  // (docs/facts/network-battle.md § Not built yet).
+  if (wanted && !pauseStopsBattle(state.link !== null)) return
   // The menu names its abort row by the battle's player count
   // (lib/game/pauseMenu.ts, `rowLabel`): no game, no menu to name.
   const { game } = state
