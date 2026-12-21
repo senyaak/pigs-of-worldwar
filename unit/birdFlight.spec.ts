@@ -6,7 +6,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import type { Rand } from '../src/lib/game/ambientAirship'
+import type { Rand } from '../src/lib/game/random'
 import { KIND, makeAnimal } from '../src/lib/game/animals'
 import type { Animal } from '../src/lib/game/animals'
 import { birdError, stepBird } from '../src/lib/game/birdFlight'

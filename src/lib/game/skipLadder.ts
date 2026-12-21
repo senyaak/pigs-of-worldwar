@@ -9,8 +9,8 @@
 // At the START OF TURN (mode 4, 0x496EC5) the exe looks at the pig whose turn it
 // is, and only when all of these hold:
 //
-// - the score game is off (`[game+0x33D] == 0`, 0x496EB7) — the remake has no
-//   score game, so this always holds;
+// - the score game is off (`[game+0x33D] == 0`, 0x496EB7): never in a death
+//   match (lib/game/deathMatch.ts);
 // - its side is the COMPUTER's: the team answers 2 from vtbl+0x18 (0x496ED6;
 //   `army/team-kind.md`, 0 the local human, 1 a remote one, 2 the computer);
 // - it holds fewer than fifteen slots (`[pig+0x2E8]` against 0xF, 0x496EEA);
@@ -74,6 +74,9 @@ export interface LadderTurn {
   pickups: number
   /** `pickupCap` for this game. */
   cap: number
+  /** Whether this is the score game (`Game.scoreGame`), which shuts the
+   * ladder (0x496EB7). */
+  scoreGame: boolean
 }
 
 export interface SkipLadder {
@@ -94,6 +97,7 @@ export function createSkipLadder(): SkipLadder {
       skips.set(pig, skill === SKILL.SKIP_TURN ? (skips.get(pig) ?? 0) + 1 : 0)
     },
     turnStarted(pig, turn) {
+      if (turn.scoreGame) return null
       if (!turn.computer) return null
       if (pig.carrying.length >= MAX_SLOTS) return null
       if (turn.pickups >= turn.cap) return null

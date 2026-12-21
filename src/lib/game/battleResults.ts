@@ -20,9 +20,9 @@
 //   the outcome is −1 (0x47E50D, 0x47E531);
 // - the pause menu's ABORT: −2 (0x47E643).
 //
-// Only a survival game is worked out here: no battle is a death match yet.
-// The score game's own end (a target score, 0x4966EA..0x49672C) and its
-// outcome come with it, senyaak/pigs-of-worldwar#542.
+// A death match ends on its target score with code 1, the emptied game's
+// (0x4966EA..0x49672C; lib/game/battle/handover.ts), so its outcome is −1 by
+// the second rule: no leader, whoever is ahead on score.
 //
 // Pure: the battle's sides and tally in, the results out.
 

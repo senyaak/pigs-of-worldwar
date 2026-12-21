@@ -34,6 +34,7 @@ import type { MapObject } from '../formats/pog'
 import type { TerrainQuery } from './terrain'
 import type { BodyExtent } from './body'
 import type { SetUpSide } from './multiPlayerSetup'
+import type { ScoreGame } from './deathMatch'
 import type { VoiceRotations } from './voiceRotations'
 
 /**
@@ -384,14 +385,16 @@ export interface MusterParts {
  * the game is for — one for the campaign, what the MULTI-PLAYER screen fields
  * for a skirmish — and picks the record each pig is built from
  * (lib/game/classRecords.ts). `secondLap` is the campaign's, which the battle
- * setup hands the computer (`Game.secondLap`). `selectPig` is whether it plays
- * under the custom game's SELECT PIG option (lib/game/selectPigOption.ts,
- * `selectPigInBattle`); the campaign never does.
+ * setup hands the computer (`Game.secondLap`), and
+ * `scoreGame` a DEATH MATCH's (`Game.scoreGame`). `selectPig` is whether it
+ * plays under the custom game's SELECT PIG option
+ * (lib/game/selectPigOption.ts, `selectPigInBattle`); the campaign never does.
  */
 export function musterGame(
   parts: MusterParts,
   players: number = PLAYERS,
   secondLap = false,
+  scoreGame: ScoreGame | null = null,
   selectPig: Game['selectPig'] = false
 ): Game {
   const { squads, map, ground, bodyOf } = parts
@@ -413,5 +416,5 @@ export function musterGame(
     ),
     turnSeconds: turnSecondsFor(map),
     selectPig
-  }, players, secondLap)
+  }, players, secondLap, scoreGame)
 }

@@ -32,6 +32,7 @@ import type { BattleEvent } from '../../src/lib/game/events'
 import { bodyExtent } from '../../src/lib/game/body'
 import { give } from '../../src/lib/game/inventory'
 import { GUIDED_EFFECT_ID, JETPACK_EFFECT_ID } from '../../src/lib/game/blast'
+import { burstPoint } from '../../src/lib/game/burstPoint'
 import { sweepPush } from '../../src/lib/game/blastSweep'
 import type { Sweep } from '../../src/lib/game/blastSweep'
 import { SKILL } from '../../src/lib/game/skills'
@@ -229,9 +230,12 @@ for (const rig of RIGS) {
     }
     const after = stepHeard(built).filter((event) => event.effect === rig.effect)
     expect(after, `${rig.name} did not go off in frame N + 1`).toHaveLength(1)
-    expect(after[0].at.x).toBeCloseTo(pushed.x + pushed.vx, 6)
-    expect(after[0].at.y).toBeCloseTo(pushed.y + pushed.vy, 6)
-    expect(after[0].at.z).toBeCloseTo(pushed.z + pushed.vz, 6)
+    // exe: weapons/fire/blast-push-projectile.md § Where the blast is centred, 0x432862..0x4328A8:
+    // the burst is that point made whole (lib/game/burstPoint.ts).
+    const there = burstPoint({ x: pushed.x + pushed.vx, y: pushed.y + pushed.vy, z: pushed.z + pushed.vz })
+    expect(after[0].at.x).toBeCloseTo(there.x, 6)
+    expect(after[0].at.y).toBeCloseTo(there.y, 6)
+    expect(after[0].at.z).toBeCloseTo(there.z, 6)
     expect(rig.now(engine)).toBeNull()
   })
 }
@@ -299,9 +303,12 @@ for (const rig of RIGS) {
     const own = steps[n]
     const after = stepHeard(built).filter((event) => event.effect === rig.effect)
     expect(after, `${rig.name} did not go off in frame N + 1`).toHaveLength(1)
-    expect(after[0].at.x).toBeCloseTo(own.x + own.vx, 6)
-    expect(after[0].at.y).toBeCloseTo(own.y + own.vy, 6)
-    expect(after[0].at.z).toBeCloseTo(own.z + own.vz, 6)
+    // exe: weapons/fire/blast-push-projectile.md § Where the blast is centred, 0x432862..0x4328A8:
+    // the burst is that point made whole (lib/game/burstPoint.ts).
+    const there = burstPoint({ x: own.x + own.vx, y: own.y + own.vy, z: own.z + own.vz })
+    expect(after[0].at.x).toBeCloseTo(there.x, 6)
+    expect(after[0].at.y).toBeCloseTo(there.y, 6)
+    expect(after[0].at.z).toBeCloseTo(there.z, 6)
     expect(rig.now(engine)).toBeNull()
   })
 }

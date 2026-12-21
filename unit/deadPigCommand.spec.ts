@@ -110,7 +110,9 @@ const bench = (record: MapObject): Bench => {
       handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
       leaveBoots: () => scenery.claimId(),
       // The engine's wiring: the pig's marker record (`Game.recordOf`).
-      runScript: (_pig, fromY) => scenery.advance(record.id, fromY)
+      runScript: (_pig, fromY) => scenery.advance(record.id, fromY),
+      scoreGame: null,
+      respawn: () => {}
     },
     (event) => log.push(event)
   )

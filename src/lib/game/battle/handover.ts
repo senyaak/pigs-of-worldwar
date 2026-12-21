@@ -4,7 +4,8 @@
 
 import { ClockHold } from '../clockHold'
 import { stopTick } from './clockTick'
-import { beginEndOfGame, endCodeOf, outcomeOf } from '../endOfGame'
+import { EndCode, beginEndOfGame, endCodeOf, outcomeOf } from '../endOfGame'
+import { targetReached } from '../deathMatch'
 import type { Pig } from '../game'
 import { TURN_ROW } from '../handRow'
 import { isDead } from '../health'
@@ -139,23 +140,23 @@ export const handOver = (core: BattleCore): void => {
   // asked whether it is over, so the last turn counts (0x48F6F7..0x48F717,
   // lib/game/scoreboard.ts).
   core.scoreboard.turnEnded()
-  const outcome = outcomeOf(core.training, sidesUp[0] === true, othersUp, core.targetsLeft())
-  if (outcome !== 'playing') {
-    // The turn that has just been played is the count the closer is picked by —
-    // the exe's `[gameMode+0x40C]`, which its own `NextPlayer` has just
-    // incremented (lib/game/tutorial.ts).
-    state.ending = beginEndOfGame(outcome === 'won', watchable(core))
-    // The spot a spent turn's camera was left on (see the aftermath block):
-    // the tour owns the camera from here, and only `focus` would otherwise
-    // clear it — which a battle that is over never reaches.
-    state.aftermath = null
-    emit({
-      kind: 'missionOver',
-      won: outcome === 'won',
-      end: endCodeOf(outcome, game.playerCount, sidesUp, core.computer),
-      turns: game.turn
-    })
-    return
+  // **THE SCORE GAME ENDS ON THE SCORE, AND ON NOTHING ELSE**: 0x4966A0 answers
+  // 1 once a side's score has reached the target, 0 otherwise, and never asks
+  // who is left standing (0x4966EA..0x49672C; lib/game/deathMatch.ts). Nobody
+  // wins: the code is the emptied game's, whose outcome names no leader
+  // (0x47E50D..0x47E531).
+  if (game.scoreGame !== null) {
+    const scores = game.players.map((_, side) => core.scoreboard.score(side))
+    if (targetReached(scores, game.scoreGame.target)) {
+      endGame(core, false, EndCode.Emptied)
+      return
+    }
+  } else {
+    const outcome = outcomeOf(core.training, sidesUp[0] === true, othersUp, core.targetsLeft())
+    if (outcome !== 'playing') {
+      endGame(core, outcome === 'won', endCodeOf(outcome, game.playerCount, sidesUp, core.computer))
+      return
+    }
   }
   // Before anybody is advanced: `endTurn` passes over the fallen, and a dummy
   // back on its feet is one who can be handed this very turn.
@@ -191,7 +192,8 @@ export const handOver = (core: BattleCore): void => {
   // (0x499120 at 0x48F830): then the pass below runs first and mode 3 is
   // written after it (0x48F946, 0x48F95B), over the end of turn a death in it
   // asks for, and the card's end hands over with no pass (0x4910A1).
-  const lost = nobodyCanAct(game.currentPlayer.pigs, freeze.frozen, (pig) => game.waiting(pig))
+  // A pig off the field counts only outside the score game (`Game.sitsOut`).
+  const lost = nobodyCanAct(game.currentPlayer.pigs, freeze.frozen, (pig) => game.sitsOut(pig))
   // **THE PER-TURN PASS** on the pig the handover has reached
   // (lib/game/battle/turnPass.ts) — but under SELECT PIG only on a lost turn
   // (0x48F946): the option's pig gets it when it is picked (0x491524,
@@ -230,6 +232,23 @@ export const handOver = (core: BattleCore): void => {
 }
 
 /**
+ * The battle is over: the tour of the survivors starts, and the end is
+ * announced with its code (lib/game/endOfGame.ts).
+ */
+const endGame = (core: BattleCore, won: boolean, end: EndCode): void => {
+  const { game, state, emit } = core
+  // The turn that has just been played is the count the closer is picked by —
+  // the exe's `[gameMode+0x40C]`, which its own `NextPlayer` has just
+  // incremented (lib/game/tutorial.ts).
+  state.ending = beginEndOfGame(won, watchable(core))
+  // The spot a spent turn's camera was left on (see the aftermath block):
+  // the tour owns the camera from here, and only `focus` would otherwise
+  // clear it — which a battle that is over never reaches.
+  state.aftermath = null
+  emit({ kind: 'missionOver', won, end, turns: game.turn })
+}
+
+/**
  * **THE SKIP-TURN LADDER** at the top of the turn (0x496EB7..0x4972F9,
  * lib/game/skipLadder.ts): a computer pig that has passed enough turns in a
  * row finds a crate at its feet.
@@ -242,7 +261,8 @@ const ladderAtTurnStart = (core: BattleCore): void => {
     // machine plays, latched by `focus` above.
     computer: computerTurn(),
     pickups: scenery.alive(),
-    cap: pickupCap(game.playerCount)
+    cap: pickupCap(game.playerCount),
+    scoreGame: game.scoreGame !== null
   })
   // At the pig's own position (0x496F4A..0x496FA0 hand the constructor its
   // coordinates), its soles the ground the crate stands on.

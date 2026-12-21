@@ -68,8 +68,13 @@ export interface DropIn {
    * where it waited (`createArrival`), the aeroplane at volume 70 (0x4678D6,
    * `anim/moment-sounds.md`), then `Pig::StartParachuting(1)` (0x4678DF), the
    * canopy WITH its sound.
+   *
+   * `rise` is how far over the ground under it the pig waited: nothing for a
+   * pig the map started off the field, which waits on the ground it would
+   * stand on; `RESPAWN_RISE` for one the score game sent back, which the
+   * respawn left 0x40 over it (0x46767A, lib/game/respawn.ts).
    */
-  arrive(pig: Pig): void
+  arrive(pig: Pig, rise: number): void
   state(): DropInState
 }
 
@@ -135,8 +140,8 @@ export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropI
     underCanopy: (pig) => arrivals.find((arrival) => arrival.pig === pig)?.chute === true,
     running: () => arrivals.some((arrival) => !arrival.done),
     live: () => arrivals.filter((arrival) => !arrival.done),
-    arrive(pig) {
-      const drop = createArrival(restingY(query, pig.position.x, pig.position.z))
+    arrive(pig, rise) {
+      const drop = createArrival(restingY(query, pig.position.x, pig.position.z) - rise)
       pig.position = { ...pig.position, y: drop.y }
       // The aeroplane first (0x4678D6), then the canopy and its sound
       // (0x4678DF): `StartParachuting` with 1 plays P_CHUTE (0x471755).

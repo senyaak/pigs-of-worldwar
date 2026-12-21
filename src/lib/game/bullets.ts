@@ -53,6 +53,7 @@ import type { Sweep } from './blastSweep'
 import { shoveRound } from './shellShove'
 import { burst as explode } from './blast'
 import type { BlastWorld } from './blast'
+import { burstPoint } from './burstPoint'
 import { goesOffOnTouch, rocketCharge } from './rocket'
 
 /**
@@ -600,7 +601,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   const blowUp = (shot: Shot): void => {
     const at = { x: shot.x, y: Math.min(shot.y, world.query.height(shot.x, shot.z)), z: shot.z }
     explode(
-      at,
+      // Made whole, as Detonate makes every burst (lib/game/burstPoint.ts,
+      // 0x432862..0x4328A8). How high its box stands when it meets the ground
+      // is #847's.
+      burstPoint(at),
       rocketCharge(),
       {
         pigs: world.pigs,

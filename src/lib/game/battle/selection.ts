@@ -44,7 +44,9 @@ export const seatSelected = (core: BattleCore): void => {
   const { game, freeze } = core
   const side = game.currentPlayer.pigs
   const cursor = game.currentPlayer.activePig
-  const at = nobodyCanAct(side, freeze.frozen, (pig) => game.waiting(pig))
+  // A pig off the field counts only outside the score game (`Game.sitsOut`),
+  // as at the handover's own ask of 0x499120.
+  const at = nobodyCanAct(side, freeze.frozen, (pig) => game.sitsOut(pig))
     ? pigAfter(side, cursor, (pig) => game.standingPig(pig))
     : ableOf(core)(side[cursor])
       ? cursor

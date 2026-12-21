@@ -15,6 +15,7 @@
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS, fromExeFrames } from '../src/lib/game/ballistics'
+import { burstPoint } from '../src/lib/game/burstPoint'
 import { GUIDED_EFFECT_ID, HOMING_EFFECT_ID, JETPACK_EFFECT_ID } from '../src/lib/game/blast'
 import type { Bodies } from '../src/lib/game/bodyTouch'
 import { createBus } from '../src/lib/game/events'
@@ -235,9 +236,11 @@ test('#585 R1 each of the three canisters\' clouds sets it off, one frame along 
       // (`[ph+0x51]` 0 for 0x5D..0x60, 0x40A30E).
       const burst = burstsOf(heard, rig.effect)
       expect(burst, `${name}, cloud ${cloud}`).toHaveLength(1)
-      expect(burst[0].at.x).toBeCloseTo(was.x + was.vx, 6)
-      expect(burst[0].at.y).toBeCloseTo(was.y + was.vy, 6)
-      expect(burst[0].at.z).toBeCloseTo(was.z + was.vz, 6)
+      // exe: 0x432862..0x4328A8 — the burst is that point made whole (lib/game/burstPoint.ts).
+      const there = burstPoint({ x: was.x + was.vx, y: was.y + was.vy, z: was.z + was.vz })
+      expect(burst[0].at.x).toBeCloseTo(there.x, 6)
+      expect(burst[0].at.y).toBeCloseTo(there.y, 6)
+      expect(burst[0].at.z).toBeCloseTo(there.z, 6)
       expect(rig.flight()).toBeNull()
     }
   }

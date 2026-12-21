@@ -25,6 +25,7 @@ import { FIRST_LAP } from '../../../../lib/game/missionStep'
 import type { LapByte } from '../../../../lib/game/missionStep'
 import { isComputers } from '../../../../lib/game/multiPlayerSetup'
 import type { SetUpSide } from '../../../../lib/game/multiPlayerSetup'
+import type { ScoreGame } from '../../../../lib/game/deathMatch'
 import { killsBySlot } from '../../../../lib/game/roster'
 import { ABORTED, battleResults } from '../../../../lib/game/battleResults'
 import {
@@ -97,8 +98,9 @@ export interface CampaignSquad extends OwnSquad {
  * failure leaves whatever battle was running untouched. `drop` is whether the
  * squads come down under canopies or stand on their markers at once. `trees`
  * is the map's own chance, which its trees are picked by at High Detail.
- * `setUp` is a MULTI-PLAYER game's sides, none in any other, and `selectPig`
- * the FIELD CONDITIONS row SELECT PIG as the front end keeps it
+ * `setUp` is a MULTI-PLAYER game's sides, none in any other; `scoreGame` a
+ * DEATH MATCH's score game, null for any other battle (lib/game/deathMatch.ts);
+ * and `selectPig` the FIELD CONDITIONS row SELECT PIG as the front end keeps it
  * (lib/game/selectPigOption.ts). */
 export const start = async (
   core: UiCore,
@@ -110,6 +112,7 @@ export const start = async (
   roll: Random = Math.random,
   trees: Random = Math.random,
   setUp: readonly SetUpSide[] = [],
+  scoreGame: ScoreGame | null = null,
   selectPig: SelectPigRow = SELECT_PIG_DEFAULT
 ): Promise<Opened> => {
   const { canvasHost, hud, speech, input, mode, level, detail, state } = core
@@ -341,6 +344,7 @@ export const start = async (
     },
     players,
     own !== undefined && own.lap > FIRST_LAP,
+    scoreGame,
     // `[game+0x321]`: the row's byte, in a game of more than one side only
     // (0x430862..0x430869, 0x43093A..0x430943).
     selectPigInBattle(selectPig, players)
