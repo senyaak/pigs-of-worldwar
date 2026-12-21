@@ -89,10 +89,10 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   machine into its own battle on the host's map and seed.
 - `[gap]` **How records 47..49 come in**: the entry seeds of kind 18's motion
   and record 49's update were not read, so the screens are drawn at rest
-  (`frontend/network-connect.md` § What the five screens share). No issue owns
-  this yet.
+  (`frontend/network-connect.md` § What the five screens share); the read is
+  senyaak/pigs-disasm#974.
 - `[gap]` **What a joiner sees when the host leaves** was not measured
   (`frontend/network-lobby.md`, the open question). Here the joiner's game is
-  lost. No issue owns this yet.
+  lost. The read is senyaak/pigs-disasm#975.
 - `[gap]` **ESC (replay) on the results page of a network game** is not read.
-  Here it replays the battle on this machine alone. No issue owns this yet.
+  Here it replays the battle on this machine alone. The read is senyaak/pigs-disasm#976.
