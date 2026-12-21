@@ -21,6 +21,8 @@
 // Nothing here throws. An install with no MUSIC folder is a quiet one, which
 // is the same rule the sample bank keeps.
 
+import { playHoldable } from './holdable'
+import type { Holdable } from './holdable'
 import { context, musicOut, setMusicVolume, wakeAudio } from './mixer'
 import { reportFailure } from '../failures/report'
 
@@ -36,8 +38,19 @@ export const trackFile = (track: CdTrack): string => `MUSIC/Track${String(Math.t
 export interface CdPlayer {
   /** Stop what plays, then play `track` to its end at `level` (0..100). */
   play(track: CdTrack, level: CdLevel): void
-  /** Cut the track, or the one still loading. */
+  /** Cut the track, or the one still loading — a paused one included. */
   stop(): void
+  /**
+   * The pause opens: a track playing pauses where it is, and one still loading
+   * starts paused. Only a playing CD is paused, and only that one is marked to
+   * go on (the CD test 0x43C770, `[mgr+0x134]` = 1 and `MCI_PAUSE` at
+   * 0x43A6A6..0x43A6B7; `anim/pause-sound.md` § The CD).
+   */
+  pause(): void
+  /** The pause closes: the track it paused plays on from where it paused to
+   * its end (0x43C6D0 at 0x43A764, `MCI_PLAY` to the old end with no
+   * `MCI_FROM`). */
+  resume(): void
   /** The track asked for and not yet ended or stopped — loading included. */
   asked(): CdTrack | null
   /** The track actually sounding, or null. */
@@ -47,19 +60,19 @@ export interface CdPlayer {
 
 export function createCdPlayer(): CdPlayer {
   const buffers = new Map<CdTrack, AudioBuffer | null>()
-  let source: AudioBufferSourceNode | null = null
+  let source: Holdable | null = null
   let sounding: CdTrack | null = null
   /** The play last asked for; a load that lands after a newer ask or a stop
    * starts nothing. */
   let wanted: { track: CdTrack; level: CdLevel } | null = null
   let disposed = false
+  /** `[mgr+0x134]`: the pause paused the track, and it is the pause's to go on. */
+  let paused = false
 
   const cut = (): void => {
     const going = source
     source = null
     sounding = null
-    // Cleared FIRST: `stop()` fires `onended`, and the handler must not take
-    // its own cut for a track running out.
     if (going) going.stop()
   }
 
@@ -93,22 +106,23 @@ export function createCdPlayer(): CdPlayer {
       return
     }
     // Chromium keeps the context suspended until the page has been clicked.
-    // Through the pause-aware wake (audio/mixer.ts): a cue must not un-mute a pause.
     wakeAudio()
     setMusicVolume(ask.level)
     cut()
-    const going = ctx.createBufferSource()
-    going.buffer = buffer
-    going.connect(musicOut() ?? ctx.destination)
-    going.onended = () => {
-      if (source !== going) return
-      source = null
-      sounding = null
-      if (wanted === ask) wanted = null
-      // …and NOTHING follows it: a play is one track. Whoever wants it again
-      // asks again.
-    }
-    going.start()
+    const going: Holdable = playHoldable(
+      ctx,
+      buffer,
+      musicOut() ?? ctx.destination,
+      () => {
+        if (source !== going) return
+        source = null
+        sounding = null
+        if (wanted === ask) wanted = null
+        // …and NOTHING follows it: a play is one track. Whoever wants it again
+        // asks again.
+      },
+      paused
+    )
     source = going
     sounding = ask.track
   }
@@ -123,7 +137,19 @@ export function createCdPlayer(): CdPlayer {
     },
     stop() {
       wanted = null
+      paused = false
       cut()
+    },
+    pause() {
+      // A CD that is not playing is left alone, and not marked.
+      if (wanted === null) return
+      paused = true
+      if (source) source.hold()
+    },
+    resume() {
+      if (!paused) return
+      paused = false
+      if (source) source.resume()
     },
     asked: () => (wanted === null ? null : wanted.track),
     sounding: () => sounding,

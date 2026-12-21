@@ -13,7 +13,7 @@
 // with the streamers and without them (`pow.debug.paintStreamers`, which touches
 // nothing else): frozen, the two differ by the streamers alone. The freezing
 // starts only once the heads are up, not across the death that throws them: a
-// pause suspends the one audio context and lets go of every held key
+// pause holds the spoken line and lets go of every held key
 // (ui/battle/pause.ts) — docs/testing.md, "A freeze is not free" (#528). The pixels read
 // are those under the centre of each child's first head particle and under its
 // trail puffs (`pow.debug.streamers`, the nodes as drawn). A head turns to the

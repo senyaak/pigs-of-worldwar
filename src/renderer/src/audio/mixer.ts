@@ -38,49 +38,86 @@ export function context(): AudioContext | null {
  * (0x43DF60), so a knob at half is 17.5 dB off every effect and not 6:
  * `effectLevel` below, which every one of them goes through (audio/voice.ts).
  *
- * **The music hangs under the MASTER on purpose**, which buys two things for
- * nothing: the pause's `suspendAudio` freezes the track mid-bar with
- * everything else, and the master knob reaches it — which is what the exe does
- * too, its master path being re-applied to the music (0x43C720). The exe has
- * no separate music slider, and neither does this.
+ * **The music hangs under the MASTER on purpose**: the master knob reaches it,
+ * which is what the exe does too, its master path being re-applied to the
+ * music (0x43C720). The exe has no separate music slider, and neither does
+ * this.
+ *
+ * **A spoken line takes the master one of two ways** (`anim/pause-sound.md`
+ * § What the speech line's loudness is after the pause). A pig's line is
+ * placed in the world and re-placed every step through the speech mixer, so
+ * the master of that step is always on it (0x43D250 → 0x43D0A0, 0x43D0B6..
+ * 0x43D0CA): `speechOut` hangs under a gain the master knob moves. The
+ * sergeant's and the instructor's are tied to nothing and have their volume
+ * set once, as they start (0x43D060): `lineOut` gives each its own gain at the
+ * master of that moment, which no later move of the knob reaches.
  *
  * **The FOCUS gains are at zero while the window is not in front**
- * (audio/focus.ts): one between the speech and the master, and the effects'
- * own bus. Every sound the exe plays through DirectSound goes quiet on alt-tab
- * and plays on unheard; its music is a CD play DirectSound does not reach, and
+ * (audio/focus.ts): one under every spoken line, and the effects' own bus.
+ * Every sound the exe plays through DirectSound goes quiet on alt-tab and
+ * plays on unheard; its music is a CD play DirectSound does not reach, and
  * stays audible (`library/window-focus.md` § The sound).
  */
 let masterGain: GainNode | null = null
 let focusGain: GainNode | null = null
 let effectsGain: GainNode | null = null
 let speechGain: GainNode | null = null
+let placedGain: GainNode | null = null
 let musicGain: GainNode | null = null
 
-function mixer(): { effects: GainNode; speech: GainNode; music: GainNode } | null {
+interface Buses {
+  effects: GainNode
+  /** The SPEECH switch, under every spoken line. */
+  speech: GainNode
+  /** …and the master over a line placed in the world. */
+  placed: GainNode
+  music: GainNode
+}
+
+function mixer(): Buses | null {
   const ctx = context()
   if (!ctx) return null
-  if (!masterGain || !focusGain || !effectsGain || !speechGain || !musicGain) {
+  if (!masterGain || !focusGain || !effectsGain || !speechGain || !placedGain || !musicGain) {
     masterGain = ctx.createGain()
     masterGain.connect(ctx.destination)
     focusGain = ctx.createGain()
-    focusGain.connect(masterGain)
+    focusGain.connect(ctx.destination)
     quietWhenAway(focusGain)
     effectsGain = ctx.createGain()
     effectsGain.connect(ctx.destination)
     quietWhenAway(effectsGain)
     speechGain = ctx.createGain()
     speechGain.connect(focusGain)
+    placedGain = ctx.createGain()
+    placedGain.connect(speechGain)
     musicGain = ctx.createGain()
     musicGain.connect(masterGain)
+    masterGain.gain.value = engine.master / 100
+    placedGain.gain.value = engine.master / 100
   }
-  return { effects: effectsGain, speech: speechGain, music: musicGain }
+  return { effects: effectsGain, speech: speechGain, placed: placedGain, music: musicGain }
 }
 
 /** Where a sound EFFECT goes, its volume already through `effectLevel`. Null
  * only when there is no audio at all. */
 export const effectsOut = (): AudioNode | null => mixer()?.effects ?? null
-/** Where a SPOKEN line goes — the sergeant, and a pig's own noises. */
-export const speechOut = (): AudioNode | null => mixer()?.speech ?? null
+/** Where a pig's SPOKEN line goes: placed in the world, so the master as it
+ * stands now is on it (see above). */
+export const speechOut = (): AudioNode | null => mixer()?.placed ?? null
+/**
+ * Where ONE line tied to nothing goes — the sergeant's, the instructor's: a gain
+ * of its own at the master as the line starts, never moved after (0x43D060;
+ * see above). Asked once a line.
+ */
+export function lineOut(): AudioNode | null {
+  const ctx = context()
+  const buses = mixer()
+  if (ctx === null || buses === null) return null
+  const level = ctx.createGain()
+  level.gain.value = engine.master / 100
+  level.connect(buses.speech)
+  return level
+}
 /** Where the level's TRACK goes (audio/music.ts). */
 export const musicOut = (): AudioNode | null => mixer()?.music ?? null
 
@@ -108,8 +145,10 @@ export function setSoundMode(mode: EngineLevels['mode']): void {
 /** 0..100, the same range the menu's twenty-cell bar counts in fives. */
 export function setMasterVolume(percent: number): void {
   engine.master = Math.max(0, Math.min(100, percent))
-  const level = mixer()
-  if (level && masterGain) masterGain.gain.value = engine.master / 100
+  if (mixer() !== null && masterGain !== null && placedGain !== null) {
+    masterGain.gain.value = engine.master / 100
+    placedGain.gain.value = engine.master / 100
+  }
   remix()
 }
 
@@ -167,39 +206,14 @@ export function setSpeechOn(on: boolean): void {
 }
 
 /**
- * STOP EVERY SOUND IN THE GAME, and start them again — the PAUSE's silence
- * (`ui/battle/pause.ts`).
+ * Where the one context STANDS — its state, its own clock, and how loud the
+ * DirectSound side of the mix is let through: 0 while the window is not in
+ * front (audio/focus.ts). The only way a spec can hear it, since the window is
+ * muted under the suite (src/main/index.ts).
  *
- * One context is shared by the bank, the pig voices and the speech
- * (`context()` above), so suspending it is the whole of a pause's silence —
- * and it is a suspend rather than a stop because a suspended context keeps
- * what is playing exactly where it was: the sergeant resumes mid-word instead
- * of losing his line.
- *
- * Alt-tab is NOT this. There the sound plays on unheard and nothing stands
- * still (audio/focus.ts, the FOCUS gain in the mixer above).
- */
-/** Whether the PAUSE is holding the context down — the difference between
- * "suspended by the pause" and "suspended by Chromium's autoplay gate",
- * which `wakeAudio` below must not confuse. */
-let held = false
-
-export function suspendAudio(): void {
-  held = true
-  void shared?.suspend()
-}
-
-export function resumeAudio(): void {
-  held = false
-  void shared?.resume()
-}
-
-/**
- * Where the one context STANDS — its state, its own clock (which runs on
- * unless the pause suspends it), and how loud the DirectSound side of the mix
- * is let through: 0 while the window is not in front (audio/focus.ts). The
- * only way a spec can hear it, since the window is muted under the suite
- * (src/main/index.ts).
+ * Nothing here ever suspends it: the pause mutes and holds sounds one by one,
+ * as the exe does (`anim/pause-sound.md`; audio/battleSound.ts), and the
+ * world's sounds play on unheard under it.
  */
 export interface AudioReading {
   state: AudioContextState
@@ -214,15 +228,10 @@ export function audioClock(): AudioReading | null {
 }
 
 /**
- * Wake the context for a sound about to play — UNLESS the pause holds it.
- *
- * Chromium keeps a fresh context suspended until the page has been
- * interacted with, so every play site wants a resume in front of it; but a
- * bare `ctx.resume()` at a play site also un-suspended the PAUSE — any cue
- * fired while the game stood frozen quietly turned the whole mix back on.
- * Every play site goes through this instead.
+ * Wake the context for a sound about to play: Chromium keeps a fresh context
+ * suspended until the page has been interacted with, so every play site wants
+ * a resume in front of it.
  */
 export function wakeAudio(): void {
-  if (held) return
   if (shared?.state === 'suspended') void shared.resume()
 }
