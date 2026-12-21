@@ -18,7 +18,7 @@ import { drawsNothing } from '../../../lib/game/droplet'
 import { createLobArt } from './lobArt'
 import { createLobMeshes } from './lobMeshes'
 import { NOSE_AXIS } from './noseAlong'
-import { fuseOf, seatLob } from './lobSeat'
+import { seatLob } from './lobSeat'
 import { createFuseFlames } from './fuse'
 import { fuseSeat } from '../../../lib/game/fuse'
 import { createDropletFlames } from './dropletFlames'
@@ -31,9 +31,6 @@ import { fromExeY } from '../../../lib/game/terrain'
 /** A PLANTED charge as it was last drawn — which is a thing about the mesh and
  * not about the rules, so this is the only place it can be asked. */
 export interface DrawnCharge {
-  /** Where its FUSE points, a unit vector in game space: (0, −1, 0) is straight
-   * up, since up is −Y. */
-  fuse: Point
   /** The world y of its LOWEST corner — what has to be the ground under it. */
   base: number
 }
@@ -56,8 +53,8 @@ export interface GrenadeArt {
   /** `where` is where to DRAW one — between the last two steps
    * (three/tween.ts); the lob's own x/y/z is where the rules have it. */
   draw(live: readonly LobShot[], delta: number, where: (shot: LobShot) => Point): void
-  /** How every planted charge is standing, as of the last frame — a spec cannot
-   * look at it, and "standing" is not something the engine's list knows. */
+  /** Where every planted charge's mesh reaches down to, as of the last frame —
+   * a fact about the mesh, which the engine's list cannot know. */
   charges(): DrawnCharge[]
   /** How many puffs the trails have up (lib/game/trail.ts). */
   trail(): number
@@ -86,8 +83,8 @@ export interface GrenadeArt {
 
 /**
  * **Every model a lob flies as out of the HAND's archive** — each lobbed skill
- * with no projectile model of its own wired yet (lib/game/ammo.ts), TNT's
- * `WE_TNT` among them — asked for the moment the art is made.
+ * with no projectile model of its own wired yet (lib/game/ammo.ts), 38 SUPER
+ * TNT's `WE_BANG` among them — asked for the moment the art is made.
  *
  * The exe's model builder 0x45E3A0 stores a projectile's model at `[obj+0x58]`
  * (0x45E412) and the frame's draw shows it with no other test, so a charge is
@@ -171,7 +168,7 @@ export function createGrenadeArt(
         // Its pose, its stand and its lift (three/lobSeat.ts).
         const lift = seatLob(mesh, shot, at)
         if (isPlanted(shot.skill)) {
-          standing.push({ fuse: fuseOf(mesh), base: mesh.position.y + lift })
+          standing.push({ base: mesh.position.y + lift })
           // …and its flame stands 0x3C over the charge's own position, where
           // the exe hangs effect 0x1D (`effects/fuse.md`, 0x432447): off the
           // rules' point as it is drawn, never off the mesh, which is the art's.

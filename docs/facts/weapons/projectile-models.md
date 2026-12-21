@@ -1,4 +1,4 @@
-# What a thrown grenade, roller, gas grenade, fired rocket, airburst or shell is drawn as
+# What a thrown grenade, roller, gas grenade, fired rocket, airburst, shell or laid TNT is drawn as
 
 - `[exe]` **A grenade in the air is `WE_GRE2`, not the `WE_GREN` that was in
   the hand.** A projectile's id indexes the object name table at 0x4D9680, and
@@ -36,8 +36,8 @@
   and the frame's draw 0x45E110 shows that model with no other test, so a
   laid charge has its model from the frame it appears
   (`weapons/laid-mine-draw.md`). The map's models come with the map
-  (`SPAWNED_MODELS`); the hand's models a lob still flies as — TNT's `WE_TNT`
-  among them — are asked for when `three/grenades.ts` makes its art
+  (`SPAWNED_MODELS`); the hand's models a lob still flies as — 38 SUPER TNT's
+  `WE_BANG` among them — are asked for when `three/grenades.ts` makes its art
   (`HELD_LOB_MODELS`), not on a lob's first draw, which drew nothing until the
   load came back (#481). `e2e/002/mines.spec.ts` checks a laid TNT is drawn on
   the frame it goes down.
@@ -152,4 +152,23 @@
   `unit/projectilePose.spec.ts` and `e2e/002/projectile-pose.spec.ts` check
   it. A contact's spin is the physics' (#392),
   and a laid charge that has come down wears no turn at all
-  ([laid-charge.md](laid-charge.md)); the remake still stands one on its end.
+  ([laid-charge.md](laid-charge.md)).
+- `[exe]` **A laid TNT is `WE_TNT2`, not the `WE_TNT` that was in the hand.**
+  Skill 37's id is 441 (record +0x10 at 0x4D7EA0, 0x1B9,
+  `weapons/mines/tnt-super-tnt.md`), and row 441 of the name table at
+  0x4D9680 is `WE_TNT2` (`objects/name-table.md`); the hand holds model 15,
+  `WE_TNT` (`weapons/notes.md`). The draw turns it by its body's 3×3 alone
+  (0x45E1FA..0x45E246, above), so it is drawn as it lies: the layer's yaw
+  while it drops, none once it has come down. It is no longer stood on its
+  end — that was a `[play]` ruling for the hand's copy, lying along its x.
+  `PROJECTILE_MODEL` in `src/lib/game/ammo.ts`; `three/lobSeat.ts` seats it;
+  `unit/projectileModels.spec.ts`, `unit/lobSeat.spec.ts`, and
+  `e2e/002/mines.spec.ts` reads the drawn mesh.
+- `[measured]` **`WE_TNT2` is in every one of the 61 `Maps/*.MAD` and not in
+  `Chars/WEAPONS.MAD`**, so it is in `SPAWNED_MODELS`. It is 29 vertices,
+  x −42..40, y −154..143, z −50..50 in `CAMP.MAD`: its long axis is model y,
+  so drawn unturned it stands upright. The remake seats its lowest corner,
+  model y 143, on the ground (`three/lobSeat.ts`), the lift every planted
+  charge gets; the exe places a model at its body's centre, which for TNT is
+  64 of the exe's height over the ground (laid-charge.md), and how the two
+  compare on the screen is unchecked. Measured by `e2e/002/mines.spec.ts`.

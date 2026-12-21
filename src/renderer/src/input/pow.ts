@@ -209,9 +209,8 @@ export interface DebugHooks {
   aim(): number | null
   /** How many grenades are in the air or lying about (three/grenades.ts). */
   grenades(): { x: number; y: number; z: number; fuse: number }[]
-  /** How each planted charge STANDS: its fuse's world direction — (0, −1, 0) is
-   * straight up, game space being Y-down — and the y of its lowest corner. */
-  charges(): { fuse: { x: number; y: number; z: number }; base: number }[]
+  /** How each planted charge is drawn: the y of its mesh's lowest corner. */
+  charges(): { base: number }[]
   /** How many planted charges have a spark alight on the fuse (three/fuse.ts). */
   burning(): number
   /** Where each burning fuse's flame stands in the picture, in clip space. */

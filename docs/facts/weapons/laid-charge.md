@@ -66,9 +66,11 @@ lying still, and what an explosion does to one lying there. The reading is
   `mines.lay` in `src/lib/game/mines.ts` still puts it straight on the ground
   under the hand, so it never comes down on a body or is doused in water,
   and an explosion does not throw an AP MINE: #758.
-- `[gap]` **THE MODEL IT IS DRAWN AS.** The exe draws TNT as its row's id
-  441, `WE_TNT2`, off the map; the remake draws the hand's `WE_TNT` stood on
-  its end (`STAND` in `three/grenades.ts`, a `[play]` ruling) under the pose
-  above.
+- `[exe]` **TNT IS DRAWN AS ITS ROW'S ID 441, `WE_TNT2`, OFF THE MAP**, as it
+  lies under the pose above ([projectile-models.md](projectile-models.md)).
+- `[gap]` **SKILL 38'S CHARGE IS STILL DRAWN AS THE HAND'S `WE_BANG`, STOOD
+  ON ITS END** (`STAND` in `three/lobSeat.ts`, a `[play]` ruling made for
+  TNT); its row's id is 440, which the name table gives as `WE_BANG`
+  (`objects/name-table.md`).
 
 Specs: `unit/laidCharge.spec.ts`, `unit/chargeThrow.spec.ts`, `unit/gaugeFloor.spec.ts`.
