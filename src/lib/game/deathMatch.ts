@@ -18,29 +18,27 @@
 
 import type { ClassRecord } from './classRecords'
 import type { Game } from './game'
-import { maxHealthFor } from './health'
+import { startingHealth } from './health'
+import type { HealthFactor } from './health'
+import { ONE_POINT } from './suddenDeath'
+import type { SuddenDeath } from './suddenDeath'
 
 /** DEATHMATCH LIMIT's targets by row, `{3, 4, 5, 6, 7, 8, 9, 10, 20}[byte
  * 0x5207B3]` into `[game+0x33E]` (0x43095A..0x4309A6: the stack table, its
  * eighth `ecx` = 10 from 0x430874 and its ninth `edi` = 0x14 from 0x43090B). */
 export const DEATH_MATCH_LIMITS: readonly number[] = [3, 4, 5, 6, 7, 8, 9, 10, 20]
 
-/** A row of DEATHMATCH LIMIT, 0..8. */
+/** A row of DEATHMATCH LIMIT, 0..8 (lib/game/fieldConditions.ts, its first
+ * state 2, a target of 5). */
 export type DeathMatchRow = number
 
-/**
- * The row FIELD CONDITIONS starts on: the frontend's reset writes 2 into
- * 0x5207B3 (0x41AA70..0x41AA7D), a target of 5. The screen that moves it is
- * not built (senyaak/pigs-of-worldwar#695), so every death match plays to it.
- */
-export const DEFAULT_DEATH_MATCH_ROW: DeathMatchRow = 2
-
-/** The target score a row of DEATHMATCH LIMIT sets (`DEATH_MATCH_LIMITS`). */
+/** The target score a row of DEATHMATCH LIMIT sets (`DEATH_MATCH_LIMITS`);
+ * the step keeps the byte in 0..8 (0x42BA4D..0x42BA6C). */
 export const deathMatchTarget = (row: DeathMatchRow): number => {
   const target = DEATH_MATCH_LIMITS[row]
   if (target !== undefined) return target
-  console.warn(`DEATHMATCH LIMIT has no row ${row}; the default row stands`)
-  return DEATH_MATCH_LIMITS[DEFAULT_DEATH_MATCH_ROW]
+  console.warn(`DEATHMATCH LIMIT has no row ${row}; the last target stands`)
+  return DEATH_MATCH_LIMITS[DEATH_MATCH_LIMITS.length - 1]
 }
 
 /** The score game as the battle keeps it: `[game+0x33D]` set, and its target
@@ -59,7 +57,7 @@ export interface ScoreGame {
 export const scoreGameFor = (
   players: Game['playerCount'],
   deathMatch: boolean,
-  row: DeathMatchRow = DEFAULT_DEATH_MATCH_ROW
+  row: DeathMatchRow
 ): ScoreGame | null => (players > 1 && deathMatch ? { target: deathMatchTarget(row) } : null)
 
 /** Where 0x4966A0 starts the best score from: 0xFFFFC180, −16000
@@ -78,31 +76,20 @@ const BEST_FROM = -16000
 export const targetReached = (scores: readonly number[], target: ScoreGame['target']): boolean =>
   scores.reduce((best, score) => Math.max(best, score), BEST_FROM) >= target
 
-/** SUDDEN DEATH's round, 10, 20 or 30, or null for OFF: FIELD CONDITIONS' row
- * 4 into `[game+0x418]` with `[game+0x414]` = 1 (0x430904..0x430933,
- * `turns/sudden-death.md`). */
-export type SuddenDeath = number | null
-
 /**
- * The row's value every battle plays with: OFF. The screen that sets it is not
- * built (senyaak/pigs-of-worldwar#695), and OFF is where the game record's
- * constructor leaves it (`[game+0x414]` = 0, 0x48F13F).
+ * The health a pig comes back on: its record's full health under HEALTH, as
+ * the constructor gives it (0x4672D7, the same `record hp × [0x4D1008] / 2`
+ * as 0x466A6F..0x466AAB; lib/game/health.ts, `startingHealth`), or one point
+ * when SUDDEN DEATH is on and its round has come: `[game+0x410] >=
+ * [game+0x418]` and `[game+0x414] == 1` (0x46731D..0x46732A). The round is
+ * `[game+0x410]`, the handovers over the sides (`roundOf`).
  */
-export const SUDDEN_DEATH_OFF: SuddenDeath = null
-
-/** One point, 0x80, what SUDDEN DEATH leaves a pig on. */
-export const ONE_POINT = 1
-
-/**
- * The health a pig comes back on: its record's full health, as the constructor
- * gives it (0x4672D7, the same `record hp × [0x4D1008] / 2` as 0x466A6F..
- * 0x466AAB), or one point when SUDDEN DEATH is on and its round has come:
- * `[game+0x410] >= [game+0x418]` and `[game+0x414] == 1` (0x46731D..0x46732A).
- * The round is `[game+0x410]`, the handovers over the sides
- * (`roundOf`).
- */
-export const respawnHealth = (record: ClassRecord, round: number, suddenDeath: SuddenDeath): number =>
-  suddenDeath !== null && round >= suddenDeath ? ONE_POINT : maxHealthFor(record)
+export const respawnHealth = (
+  record: ClassRecord,
+  factor: HealthFactor,
+  round: number,
+  suddenDeath: SuddenDeath
+): number => (suddenDeath !== null && round >= suddenDeath ? ONE_POINT : startingHealth(record, factor))
 
 /** `[game+0x410]`: the handovers `[game+0x40C]` over the sides `[game+0x344]`,
  * written by `NextTurn` at each turn's top (0x48F81B..0x48F82A). */

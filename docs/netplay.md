@@ -216,7 +216,7 @@ Decoded from `Language/Text/fetext.bin`, so none of it is guessed:
 | 60–63 | `TEAM A`…`TEAM D` | four slots |
 | 330–332 | `PLAYER` / `CPU` / `OFF` | what is in a slot |
 | 65 | `NETWORK` | into the network branch |
-| 66 | `FIELD CONDITIONS` | 276–320: LANDMASS, THEME, MINES, HEIGHT, VEHICLES, MIRRORED, SKY, PICK-UPS, PIGS, TURN TIME, DEATHMATCH LIMIT, HEALTH, SUDDEN DEATH |
+| 66 | `FIELD CONDITIONS` | 297–302 its six rows, PIGS, TURN TIME, DEATHMATCH LIMIT, HEALTH, SUDDEN DEATH, SELECT PIG; 303–329 their values |
 | 64 | `DONE` | on to the level select |
 | 105 | `MULTI-PLAYER SELECT LEVEL` | 106–118 its modes, 720–744 the arenas |
 | 155/157/159/161/163 | `NETWORK: CONNECT` / `GAMES` / `PLAYERS` / `HOSTING NEW GAME` / `CHOOSE ARMY` | the network branch |

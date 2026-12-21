@@ -21,8 +21,9 @@ import type { BattleEvent, Emit, PigId } from './events'
  * What a pig of each class starts with, and its ceiling.
  *
  * The constructor reads it out of a 128-byte record per class at 0x4d02e0
- * (0x466a9d), multiplies by `[0x4d1008] & 0xff` — which is 2 — and halves it,
- * so the table stands as written. It is the SAME record the walking speed
+ * (0x466a9d), multiplies by `[0x4d1008] & 0xff` — 2 under FIELD CONDITIONS'
+ * HEALTH NORMAL — and halves it, so the table stands as written at NORMAL
+ * (`startingHealth`). It is the SAME record the walking speed
  * comes from: `+0x04` is the thirteen `Pig::Walk` grants of the requested 64
  * (lib/game/movement.ts), so one table describes a class and health is its
  * first field.
@@ -78,11 +79,48 @@ export const FAMILY_HEALTH: ReadonlyMap<ClassRecord, number> = new Map<ClassReco
   [22, 65] // the commando and the heroes, 4 and 14 up
 ])
 
-/** What a pig built from this record starts and tops out at — the exe's
- * `[pig+0x3B8]`. A record off the end of the table is a grunt, the same
- * fallback its art takes (three/soldiers.ts). */
+/** What a pig built from this record starts and tops out at under HEALTH
+ * NORMAL — the exe's `[pig+0x3B8]` with `[0x4D1008]` at 2. A record off the
+ * end of the table is a grunt, the same fallback its art takes
+ * (three/soldiers.ts).
+ *
+ * The heal ceilings read this whatever HEALTH stands at; the exe's read the
+ * pig's own `[pig+0x3B8]`, which HEALTH scales: a `[gap]`, see
+ * docs/facts/field-conditions.md. */
 export const maxHealthFor = (record: ClassRecord): number =>
   CLASS_HEALTH[record] ?? FAMILY_HEALTH.get(record) ?? CLASS_HEALTH[0]
+
+/** FIELD CONDITIONS' HEALTH row's states (lib/game/fieldConditions.ts). */
+export enum HealthRow {
+  Normal = 0,
+  Half = 1,
+  Double = 2
+}
+
+/** `[0x4D1008]`, what the constructor multiplies a record's health by before
+ * halving it: 2 at NORMAL, 1 at HALF, 4 at DOUBLE. */
+export type HealthFactor = number
+
+/** The battle's setup writes `{2, 1, 4}[byte 0x52077C]` into `[0x4D1008]`
+ * (0x430783..0x4307A6), in every battle, the campaign's included (0x430780
+ * at 0x47E298). */
+export const HEALTH_FACTORS: readonly HealthFactor[] = [2, 1, 4]
+
+/** The factor at NORMAL, which leaves the table as written. */
+export const NORMAL_HEALTH: HealthFactor = HEALTH_FACTORS[HealthRow.Normal]
+
+/** The factor a HEALTH row sets (`HEALTH_FACTORS`). */
+export const healthFactorOf = (row: HealthRow): HealthFactor => HEALTH_FACTORS[row]
+
+/**
+ * What a pig built from this record starts with, and what a death-match pig
+ * comes back with: `record hp × [0x4D1008] / 2`, the constructor's
+ * (0x466A6F..0x466AAB) and the respawn's (0x4672E6..0x467309) alike — the
+ * record's whole health at NORMAL, half at HALF, double at DOUBLE. In 128ths
+ * the record's health is even, so the halving is exact.
+ */
+export const startingHealth = (record: ClassRecord, factor: HealthFactor): number =>
+  (maxHealthFor(record) * factor) / 2
 
 /**
  * How far past dead a pig comes apart (0x467cb1: `< -0x1e00`, −7680 in

@@ -88,7 +88,7 @@ import {
 } from '../../lib/game/multiPlayerSetup'
 import type { PigSlot, SetUpSide, SideNumber } from '../../lib/game/multiPlayerSetup'
 import { SlotState } from '../../lib/game/multiPlayerSlots'
-import { SELECT_PIG_DEFAULT, SelectPigRow } from '../../lib/game/selectPigOption'
+import { FieldRow, newGameFields } from '../../lib/game/fieldConditions'
 import { nations } from '../../lib/game/teams'
 import type { Team } from '../../lib/game/teams'
 import type { FrontendRecord } from '../../lib/game/backLinks'
@@ -430,6 +430,10 @@ function openRecord(record: FrontendRecord, way = Way.Forward): void {
   }
   // Record 15 names the team; the rename's is an overlay of its own.
   if (record === 'name') nameScreen.use('team')
+  // SELECT TEAM's entry, the campaign's NEW GAME, puts FIELD CONDITIONS'
+  // HEALTH back on NORMAL (0x42CE5A); LOAD GAME does not, an exe defect
+  // (docs/facts/exe-fixes.md).
+  if (record === 'team') levelSelect.setFields(newGameFields(levelSelect.fields()))
   show(record, way)
   void screens[record].load()
 }
@@ -689,7 +693,7 @@ const battle = initBattle(launchSettings, detail, (exit, fallen, kills, points, 
     detail.battleEnded()
     afterTheBattle(exit, fallen, kills, points, rotations, results)
   })
-})
+}, () => levelSelect.fields())
 
 /** Where a battle lands once the load screen after it has run. */
 function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Parameters<UiCore['onLeave']>): void {
@@ -1225,9 +1229,8 @@ function startSkirmish(skirmish: Skirmish, seed: number): void {
       undefined,
       sides,
       // MULTI-PLAYER SELECT LEVEL's DEATH MATCH is the score game, to the
-      // target of FIELD CONDITIONS' default row (lib/game/deathMatch.ts).
-      scoreGameFor(sides.length, deathMatch),
-      selectPigRow,
+      // target of FIELD CONDITIONS' DEATHMATCH LIMIT (lib/game/deathMatch.ts).
+      scoreGameFor(sides.length, deathMatch, levelSelect.fields()[FieldRow.DeathMatchLimit]),
       generated
     )
     .then((opened) => opened.ok && show('battle'))
@@ -1250,13 +1253,6 @@ const TEXTS_READ = 226
 // battles until DONE makes them again. Each side's random nation is the front
 // end's own roll, `Math.random` here, not the battle's.
 let setUp: SetUpSide[] = []
-/**
- * FIELD CONDITIONS' SELECT PIG row, `[0x52077E]` (lib/game/selectPigOption.ts):
- * the program's start writes OFF (0x41AAC1), and the row stands between
- * skirmishes. The screen that steps it is senyaak/pigs-of-worldwar#695; until
- * then only the console sets it (`pow.selectPig`).
- */
-let selectPigRow: SelectPigRow = SELECT_PIG_DEFAULT
 /** The side whose PLAYER screen is up. */
 let sideAt: SideNumber = 0
 /** The level picked, which START GAME opens. */
@@ -1662,11 +1658,6 @@ if (window.pow) {
   // carry no subtitles anywhere, and browsing them should not need a mission
   // open (audio/sarge.ts). `pow.sarge.list()` says what is known.
   installSargeConsole()
-  // FIELD CONDITIONS' SELECT PIG row, until its screen lands (#695).
-  window.pow.selectPig = (on) => {
-    if (on !== undefined) selectPigRow = on ? SelectPigRow.On : SelectPigRow.Off
-    return selectPigRow === SelectPigRow.On
-  }
   window.pow.frontMusic = {
     played: frontMusic.played,
     asked: frontMusic.asked,
@@ -1817,6 +1808,7 @@ if (window.pow) {
     ...view(levelSelect),
     focus: levelSelect.focus,
     rows: levelSelect.rows,
+    fields: levelSelect.fields,
     open: (sides) => {
       setUp = newSides(Array.from({ length: sides }, () => SlotState.Player), teams(), Math.random)
       levelSelect.open(sides)

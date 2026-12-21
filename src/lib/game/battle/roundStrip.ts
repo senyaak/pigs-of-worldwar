@@ -1,8 +1,12 @@
-// THE BAR'S STRENGTH STRIP at the turn's top (lib/game/strengthStrip.ts,
-// `turns/strength-strip.md` in the disasm repo): when `Game::NextTurn` cuts the
-// bar, when it counts the round, and when it queues the strip.
+// THE ONCE-A-ROUND BLOCK at the turn's top: the bar's strength strip
+// (lib/game/strengthStrip.ts, `turns/strength-strip.md` in the disasm repo) and
+// SUDDEN DEATH (lib/game/suddenDeath.ts, `turns/sudden-death.md`) — when
+// `Game::NextTurn` cuts the bar, when it counts the round, and what its first
+// turn brings.
 
+import { roundOf } from '../deathMatch'
 import { queueStrip } from '../strengthStrip'
+import { strikeSuddenDeath, strikesAt } from '../suddenDeath'
 import type { BattleCore } from './core'
 
 /** `Game::NextTurn` has begun: the battle clock is zeroed and the bar cut
@@ -16,14 +20,17 @@ export const handoverCounted = (core: BattleCore): void =>
 
 /**
  * The turn's top: 0x496E00's once-a-round block queues the strip on a round's
- * first turn (0x497304..0x497324), and `NextTurn` sums every side's health
- * again after it (0x48FC83), which is what the strip reads as it is drawn.
- * `NextTurn` reaches 0x496E00 on the ordinary path and on both of mode 3's alike
- * (all three meet at 0x48F961; `damage/respawn.md`), so every turn's top runs
- * this.
+ * first turn (0x497304..0x497324) and, when that round `[game+0x410]` is
+ * SUDDEN DEATH's, puts every pig with health left on one point
+ * (0x497329..0x497344). `NextTurn` sums every side's health again after it
+ * (0x48FC83), which is what the strip reads as it is drawn. `NextTurn` reaches
+ * 0x496E00 on the ordinary path and on both of mode 3's alike (all three meet
+ * at 0x48F961; `damage/respawn.md`), so every turn's top runs this.
  */
 export const roundStrip = (core: BattleCore): void => {
   const due = core.roundLatch.turnStarted()
-  core.game.sumStrength()
+  const { game } = core
+  if (due && strikesAt(roundOf(game.handovers, game.players.length), game.suddenDeath)) strikeSuddenDeath(game)
+  game.sumStrength()
   if (due) queueStrip(core.training, core.emit)
 }

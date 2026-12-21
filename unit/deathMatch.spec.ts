@@ -11,9 +11,6 @@ import { test, expect } from '@playwright/test'
 import { FIRST_FAMILY, recordFor } from '../src/lib/game/classRecords'
 import {
   DEATH_MATCH_LIMITS,
-  DEFAULT_DEATH_MATCH_ROW,
-  ONE_POINT,
-  SUDDEN_DEATH_OFF,
   deathMatchTarget,
   respawnHealth,
   roundOf,
@@ -21,7 +18,9 @@ import {
   scoreWinOrLose,
   targetReached
 } from '../src/lib/game/deathMatch'
-import { maxHealthFor } from '../src/lib/game/health'
+import { FIRST_FIELD_STATES, FieldRow } from '../src/lib/game/fieldConditions'
+import { HEALTH_FACTORS, HealthRow, NORMAL_HEALTH, maxHealthFor } from '../src/lib/game/health'
+import { ONE_POINT, SUDDEN_DEATH_OFF } from '../src/lib/game/suddenDeath'
 
 const GRUNT = 0
 
@@ -34,17 +33,17 @@ test('R1: DEATHMATCH LIMIT sets the target 3 to 10 or 20, 5 at the row the game 
   expect(deathMatchTarget(7)).toBe(10)
   expect(deathMatchTarget(8)).toBe(20)
   // exe: 0x41AA70..0x41AA7D — the frontend's reset writes 2 into 0x5207B3.
-  expect(DEFAULT_DEATH_MATCH_ROW).toBe(2)
-  expect(deathMatchTarget(DEFAULT_DEATH_MATCH_ROW)).toBe(5)
+  expect(FIRST_FIELD_STATES[FieldRow.DeathMatchLimit]).toBe(2)
+  expect(deathMatchTarget(FIRST_FIELD_STATES[FieldRow.DeathMatchLimit])).toBe(5)
 })
 
 test('R1: the score game is a death match of two players or more, never a game of one', { tag: '@nodata' }, () => {
   // exe: 0x430862 → 0x4309DE — the setup returns at once for `[0x5206F0] <= 1`;
   // with more, 0x43094A..0x430953 set `[game+0x33D]` when the death match
   // `[0x5207A9]` is set.
-  expect(scoreGameFor(1, true)).toBeNull()
-  expect(scoreGameFor(2, false)).toBeNull()
-  expect(scoreGameFor(2, true)).toEqual({ target: 5 })
+  expect(scoreGameFor(1, true, 2)).toBeNull()
+  expect(scoreGameFor(2, false, 2)).toBeNull()
+  expect(scoreGameFor(2, true, 2)).toEqual({ target: 5 })
   expect(scoreGameFor(4, true, 8)).toEqual({ target: 20 })
 })
 
@@ -63,12 +62,16 @@ test('R2: a pig comes back on its record\'s full health, one point once SUDDEN D
   // class's family (17..22, 0x4669DE..0x466A65).
   const family = recordFor(GRUNT, 2)
   expect(family).toBe(FIRST_FAMILY)
-  expect(respawnHealth(family, 12, SUDDEN_DEATH_OFF)).toBe(maxHealthFor(family))
+  expect(respawnHealth(family, NORMAL_HEALTH, 12, SUDDEN_DEATH_OFF)).toBe(maxHealthFor(family))
+  // exe: 0x4672E6..0x467309 — the same `[0x4D1008]`, so HEALTH HALF brings a
+  // pig back on half its record and DOUBLE on double (0x430783..0x4307A6).
+  expect(respawnHealth(family, HEALTH_FACTORS[HealthRow.Half], 12, SUDDEN_DEATH_OFF)).toBe(maxHealthFor(family) / 2)
+  expect(respawnHealth(family, HEALTH_FACTORS[HealthRow.Double], 12, SUDDEN_DEATH_OFF)).toBe(maxHealthFor(family) * 2)
   // exe: 0x46731D..0x46732A — `[game+0x410] >= [game+0x418]` and
   // `[game+0x414] == 1` give 0x80, one point; before the round, full.
-  expect(respawnHealth(family, 9, 10)).toBe(maxHealthFor(family))
-  expect(respawnHealth(family, 10, 10)).toBe(ONE_POINT)
-  expect(respawnHealth(family, 25, 20)).toBe(ONE_POINT)
+  expect(respawnHealth(family, NORMAL_HEALTH, 9, 10)).toBe(maxHealthFor(family))
+  expect(respawnHealth(family, NORMAL_HEALTH, 10, 10)).toBe(ONE_POINT)
+  expect(respawnHealth(family, HEALTH_FACTORS[HealthRow.Double], 25, 20)).toBe(ONE_POINT)
   expect(ONE_POINT).toBe(0x80 / 128)
 })
 

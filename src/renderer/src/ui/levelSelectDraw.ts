@@ -14,7 +14,7 @@ import { feText } from './barScreen'
 import type { Font } from './font'
 import type { Sprite, SpriteSet } from './sprites'
 import { TitledKind, titleBox } from './titleBox'
-import { LEVEL_SELECT_TITLE } from '../../../lib/game/levelSelect'
+import { LEVEL_SELECT_TITLE, RowAlign } from '../../../lib/game/levelSelect'
 import type { LevelSelect, SelectRow } from '../../../lib/game/levelSelect'
 import { Shade } from '../../../lib/game/textShade'
 
@@ -104,12 +104,18 @@ export function drawLevelSelect(
     font.draw(context, text, Math.round(box.x + (box.width - font.measure(text)) / 2), y)
   /** A row of record 46 is one line: two spaces (0x4C0DE4), the label, a space
    * (0x4C0DE0) and the value, the value in a colour of its own
-   * (0x429A00..0x429AE1), centred whole in the row's box as every row is. */
+   * (0x429A00..0x429AE1), centred whole in the row's box as every row is. A
+   * row of record 17 is the label, a space (0x4C0DE0) and the value in one
+   * colour, from the box's left edge (0x429B57..0x429BF2, 0x431B90). */
   const column = (rows: SelectRow[], at: Column): void =>
     rows.forEach((row, i) => {
       const y = at.rows[i] + whole
       if (row.value === null) {
         line(fonts[row.shade], feText(row.text), at, y)
+        return
+      }
+      if (row.align === RowAlign.Left) {
+        fonts[row.shade].draw(context, `${feText(row.text)} ${feText(row.value.text)}`, at.x, y)
         return
       }
       const label = `  ${feText(row.text)} `

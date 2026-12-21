@@ -14,7 +14,6 @@
 
 import type { Anim } from './anim'
 import { respawnHealth, roundOf } from './deathMatch'
-import type { SuddenDeath } from './deathMatch'
 import type { PigId } from './events'
 import type { Game, Pig } from './game'
 import { outfit } from './kits'
@@ -54,8 +53,6 @@ export interface RespawnWorld {
   freeze: { thaw(pig: PigId): void }
   /** The exe's `rand()` off the battle's stream (lib/game/random.ts). */
   rand: Rand
-  /** FIELD CONDITIONS' SUDDEN DEATH (lib/game/deathMatch.ts). */
-  suddenDeath: SuddenDeath
   /** The bar's strength strip and score lines queued, the respawn's last call
    * (0x45EC50 at 0x4677F1..0x467803; lib/game/strengthStrip.ts). */
   strip: () => void
@@ -106,9 +103,14 @@ export function createRespawns(world: RespawnWorld, stores: readonly RespawnStor
         return
       }
       held.set(pig.id, { side, index: picked.index })
-      // Full health, or one point in SUDDEN DEATH's rounds (0x4672D7..
-      // 0x46732A).
-      pig.health = respawnHealth(pig.record, roundOf(game.handovers, game.players.length), world.suddenDeath)
+      // Full health under HEALTH, or one point in SUDDEN DEATH's rounds
+      // (0x4672D7..0x46732A).
+      pig.health = respawnHealth(
+        pig.record,
+        game.healthFactor,
+        roundOf(game.handovers, game.players.length),
+        game.suddenDeath
+      )
       // Not winded (`[pig+0x1B8]`, 0x467358) and not disguised (`[pig+0x3B2]`,
       // 0x467595); the record's kit and nothing else (0x46742B..0x467488), and
       // nothing in hand (`[pig+0x2F4]`, 0x46749B).

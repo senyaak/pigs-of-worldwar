@@ -1,8 +1,8 @@
 // FIELD CONDITIONS' row 5, SELECT PIG: the byte the custom game keeps for it,
 // and what the battle makes of it (`frontend/custom-level-options.md` in the
-// disasm repo). The screen that offers the row — FIELD CONDITIONS, record 17,
-// beside MULTI-PLAYER SELECT LEVEL's LEVEL SETUP — is
-// senyaak/pigs-of-worldwar#695; until it lands the byte keeps its default.
+// disasm repo). The row is stepped on FIELD CONDITIONS, record 17, beside
+// MULTI-PLAYER SELECT LEVEL's LEVEL SETUP (lib/game/fieldConditions.ts), and
+// its first-time value is OFF (0x41AAC1, in 0x41AA70).
 //
 // Pure.
 
@@ -14,11 +14,6 @@ export enum SelectPigRow {
   Off = 0,
   On = 1
 }
-
-/** What the program's start and a quit from a battle to the main menu write:
- * OFF (0x41AAC1, in 0x41AA70). The row keeps its value between skirmishes
- * otherwise. */
-export const SELECT_PIG_DEFAULT = SelectPigRow.Off
 
 /**
  * Whether the battle plays under the option — `[game+0x321]`. The game

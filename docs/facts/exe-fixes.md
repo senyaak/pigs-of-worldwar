@@ -229,6 +229,16 @@ and a mistake in it stops it. The remake handles every defect the same way
   #696. Built as the exe has it: `loadBindings` in
   `lib/game/controlBindings.ts`, pinned by `unit/armySettings.spec.ts`. No
   patch is written.
+- **HEALTH set for a skirmish reaches a loaded campaign.** FIELD CONDITIONS'
+  HEALTH byte `[0x52077C]` is read on every way into a battle, a game of one
+  included (0x430780, called at 0x47E298), so a campaign plays its pigs at half
+  or double health. NEW GAME's SELECT TEAM puts it back to NORMAL (0x42CE5A);
+  LOAD GAME has no such writer, so a loaded army plays on whatever the last
+  skirmish set. Source: `frontend/custom-level-options.md`; #695. Built as the
+  exe has it: `battleSetup` in `lib/game/battleSetup.ts` reads HEALTH for one
+  side too, and `newGameFields` is the only writer; pinned by
+  `unit/fieldConditions.spec.ts` R9
+  ([field-conditions.md](field-conditions.md)). No patch is written.
 - **After the second finish no mission of that army starts.** Winning FINAL
   on the second lap names the team PRYING PIGS on every entry to the squad
   (0x4270A2..0x4270E1), and the name compare that follows raises the film

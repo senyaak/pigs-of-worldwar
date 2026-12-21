@@ -6,7 +6,7 @@
 
 import type { DetailInForce } from '../../../lib/game/detailLevel'
 import type { LaunchSettings } from '../../../lib/game/launchSettings'
-import type { SelectPigRow } from '../../../lib/game/selectPigOption'
+import type { FieldStates } from '../../../lib/game/fieldConditions'
 import type { SetUpSide } from '../../../lib/game/multiPlayerSetup'
 import type { ScoreGame } from '../../../lib/game/deathMatch'
 import type { GeneratedLevel } from '../../../lib/game/generated/launch'
@@ -69,9 +69,6 @@ export interface BattleView {
    * `scoreGame` is a DEATH MATCH's score game and its target, or null for any
    * other battle (lib/game/deathMatch.ts, `scoreGameFor`).
    *
-   * `selectPig` is FIELD CONDITIONS' SELECT PIG row as the front end keeps it
-   * (lib/game/selectPigOption.ts). Left out, its default, OFF.
-   *
    * `generated` is the level GENERATE made, whose map `name` is its set's
    * (lib/game/generated/launch.ts); null for a level with files.
    */
@@ -85,7 +82,6 @@ export interface BattleView {
     trees?: Random,
     setUp?: readonly SetUpSide[],
     scoreGame?: ScoreGame | null,
-    selectPig?: SelectPigRow,
     generated?: GeneratedLevel | null
   ): Promise<Opened>
   close(): void
@@ -112,7 +108,8 @@ export interface BattleView {
 export function initBattle(
   { mode, detail: level }: LaunchSettings,
   detail: DetailInForce,
-  onLeave: UiCore['onLeave']
+  onLeave: UiCore['onLeave'],
+  fields: () => FieldStates
 ): BattleView {
   const canvasHost = byId<HTMLDivElement>('battle-canvas')
   const hudCanvas = byId<HTMLCanvasElement>('battle-hud')
@@ -170,6 +167,7 @@ export function initBattle(
     mode,
     level,
     detail,
+    fields,
     state
   }
 
@@ -197,8 +195,8 @@ export function initBattle(
     // MULTI-PLAYER screen made a MENU action change it, and then ONE PLAYER
     // opened CAMP's squad on LIBERATE's terrain. It cost a spec three phases
     // away — the pig walked into water it should never have been near.
-    open: (name, drop, wearing, own, players, roll, trees, setUp, scoreGame, selectPig, generated) =>
-      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame, selectPig, generated),
+    open: (name, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated) =>
+      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated),
     arrived: () => hud.arrived(),
     lastScreen: () => state.lastScreen,
     close() {

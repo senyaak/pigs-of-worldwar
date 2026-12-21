@@ -22,9 +22,8 @@ import type { Game } from '../game'
 import type { MapCells } from '../mapCells'
 import { NO_FALLBACK } from '../fallbackSpot'
 import { pigsPerSide } from '../multiPlayerFielding'
-import type { SetUpSide } from '../multiPlayerSetup'
 import { setUpSquad } from '../muster'
-import type { Squad } from '../muster'
+import type { MultiPlayerSides, Squad } from '../muster'
 import type { CrtRand } from './crtRand'
 import { dropPigs } from './pigDrop'
 import type { PigDrop } from './pigDrop'
@@ -38,18 +37,19 @@ export interface GeneratedFielding {
   drop: PigDrop
 }
 
-/** The sides on the generated level: `mirrored` is the level's `[0x52075C]`. */
+/** The sides on the generated level, as many pigs each as FIELD CONDITIONS'
+ * PIGS row gives: `mirrored` is the level's `[0x52075C]`. */
 export function fieldGenerated(
   cells: MapCells,
   objects: readonly MapObject[],
-  setUp: readonly SetUpSide[],
+  setUp: MultiPlayerSides,
   mirrored: boolean,
   rand: CrtRand
 ): GeneratedFielding {
-  const each = pigsPerSide(setUp.length as Game['playerCount'])
-  const sides = setUp.flatMap((_, side) => Array.from({ length: each }, () => side))
-  const drop = dropPigs(cells, objects, sides, { mirrored, teams: setUp.length }, rand)
-  const squads = setUp.map((mine, side) =>
+  const each = pigsPerSide(setUp.sides.length as Game['playerCount'], setUp.pigs)
+  const sides = setUp.sides.flatMap((_, side) => Array.from({ length: each }, () => side))
+  const drop = dropPigs(cells, objects, sides, { mirrored, teams: setUp.sides.length }, rand)
+  const squads = setUp.sides.map((mine, side) =>
     setUpSquad(
       mine,
       Array.from({ length: each }, (_, slot) => {

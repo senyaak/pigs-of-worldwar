@@ -25,10 +25,17 @@
 // each step `INDU006` at 50 (0x42B6E5..0x42B6EB); their states stand from one
 // visit to the next (`frontend/custom-generated-level.md`).
 //
+// **LEVEL SETUP** has FIELD CONDITIONS, record 17, beside it, grey until
+// SELECT puts the cursor in it; its rows step with SELECT and RIGHT, LEFT back,
+// each step the same `INDU006` at 50 (0x42CAD7 → 0x42C834, 0x42AAD5..
+// 0x42AAE3, 0x42AC70..0x42AC7E). Their states stand for the whole run of the
+// program: the first-time values are written at the cold start alone
+// (0x41AA70, 0x47DFEA; its other caller, after a DEMO MODE battle, never runs
+// in the shipped exe — docs/facts/field-conditions.md), and NEW GAME puts
+// HEALTH back (0x42CE5A).
+//
 // What the exe has here and this does not, each with its issue:
 //
-// - LEVEL SETUP's record 17, which stands beside the items as the list does:
-//   senyaak/pigs-of-worldwar#695. Its item lights and stays.
 // - The clicks record 46's arrival makes, one from SURVIVAL-CUSTOM and two from
 //   DEATHMATCH-CUSTOM (0x428306, 0x42A2EC): senyaak/pigs-of-worldwar#924.
 //
@@ -73,6 +80,8 @@ import {
   stepLevelSelect
 } from '../../../lib/game/levelSelect'
 import { DEFAULT_STATES, GENERATE_ROW, stepCustom } from '../../../lib/game/generated/customLevel'
+import { FIRST_FIELD_STATES, stepField } from '../../../lib/game/fieldConditions'
+import type { FieldStates } from '../../../lib/game/fieldConditions'
 import type { CustomStates } from '../../../lib/game/generated/customLevel'
 import { LevelFrom, isDeathMatchItem, levelFrom } from '../../../lib/game/generateItems'
 import type { LevelPick, LevelSelect, SelectRow } from '../../../lib/game/levelSelect'
@@ -89,7 +98,8 @@ const LEAVE: Launch = { accel: 15, cap: 80 }
 /** The light moving, in either record: `Fesounds.srl` entry 15 at 40
  * (0x4281AB..0x4281BF, 0x4282FB..0x42830F). */
 const MOVE = { name: 'CLICK4', gain: 0.4 }
-/** A step of record 46's row: `Fesounds.srl` entry 0 at 50 (0x42B6E5..0x42B6EB). */
+/** A step of record 46's or record 17's row: `Fesounds.srl` entry 0 at 50
+ * (0x42B6E5..0x42B6EB). */
 const STEP = { name: 'INDU006', gain: 0.5 }
 
 const TICK_MS = FRAME_SECONDS * 1000
@@ -121,6 +131,10 @@ export interface LevelSelectScreen {
   rows(): { items: SelectRow[]; list: SelectRow[] }
   /** CUSTOM LEVEL OPTIONS' rows' states as they stand. */
   custom(): CustomStates
+  /** FIELD CONDITIONS' rows' states as they stand (lib/game/fieldConditions.ts). */
+  fields(): FieldStates
+  /** FIELD CONDITIONS' rows set: HEALTH put back by NEW GAME (0x42CE5A). */
+  setFields(states: FieldStates): void
   layout: LevelSelectLayout
 }
 
@@ -157,6 +171,8 @@ export function initLevelSelect(handlers: {
   let sides: Game['playerCount'] = 2
   /** Record 46's rows, from the cold start on (0x41A8B0, 0x41AA70). */
   let custom: CustomStates = DEFAULT_STATES
+  /** Record 17's rows, from the cold start on (0x41AA70). */
+  let fields: FieldStates = FIRST_FIELD_STATES
   /** `[0x5207A9]` as record 29's SELECT last set it (0x42C9F5..0x42C9FC). */
   let deathMatch = false
 
@@ -206,6 +222,13 @@ export function initLevelSelect(handlers: {
     bank.play(STEP.name, { gain: STEP.gain })
   }
 
+  /** A step of record 17's lit row, with the click (0x42B6E0..0x42B6EB,
+   * 0x42B9F7..0x42BA6C). */
+  const stepFieldRow = (by: 1 | -1): void => {
+    fields = stepField(fields, state.row, by)
+    bank.play(STEP.name, { gain: STEP.gain })
+  }
+
   /** SELECT is refused until the screen stands (`[0x512E48]`, 0x42BB38). */
   const choose = (): void => {
     if (phase !== Phase.Here) return
@@ -227,6 +250,12 @@ export function initLevelSelect(handlers: {
           handlers.onCustomEnter()
           arrive()
         })
+      return
+    }
+    // Record 17: SELECT is action 19 on every row, a step forward (0x42CAD7,
+    // 0x42C82E..0x42C834).
+    if (state.focus === Focus.Field) {
+      stepFieldRow(1)
       return
     }
     if (state.focus === Focus.Custom) {
@@ -261,6 +290,9 @@ export function initLevelSelect(handlers: {
     else if ((action === 'menuLeft' || action === 'menuRight') && state.focus === Focus.Custom) {
       if (phase === Phase.Here) stepRow(action === 'menuRight' ? 1 : -1)
     }
+    else if ((action === 'menuLeft' || action === 'menuRight') && state.focus === Focus.Field) {
+      if (phase === Phase.Here) stepFieldRow(action === 'menuRight' ? 1 : -1)
+    }
     else if (action === 'menuBack') {
       if (phase === Phase.Here) leaveBy(handlers.onBack)
     } else if (action === 'menuEscape') leaveBy(handlers.onEscape)
@@ -273,7 +305,7 @@ export function initLevelSelect(handlers: {
     drawLevelSelect(context, art, fonts, layout, {
       state,
       items: itemRows(state),
-      list: listRows(state, sides, custom),
+      list: listRows(state, sides, custom, fields),
       entrance: entrance.value,
       title: title.value,
       lamps: lamps.map((lamp) => lamp.frame()),
@@ -338,7 +370,8 @@ export function initLevelSelect(handlers: {
   }
 
   /** The rows of the record the cursor is in. */
-  const focusedRows = (): SelectRow[] => (state.focus === Focus.Items ? itemRows(state) : listRows(state, sides, custom))
+  const focusedRows = (): SelectRow[] =>
+    state.focus === Focus.Items ? itemRows(state) : listRows(state, sides, custom, fields)
 
   return {
     async load() {
@@ -373,8 +406,12 @@ export function initLevelSelect(handlers: {
     values: () => focusedRows().map((row) => (row.value === null ? null : feText(row.value.text))),
     flipping: () => phase !== Phase.Here || wheel.walking() || shown !== state,
     focus: () => state.focus,
-    rows: () => ({ items: itemRows(state), list: listRows(state, sides, custom) }),
+    rows: () => ({ items: itemRows(state), list: listRows(state, sides, custom, fields) }),
     custom: () => custom,
+    fields: () => fields,
+    setFields(states) {
+      fields = states
+    },
     layout
   }
 }

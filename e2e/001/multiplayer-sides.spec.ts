@@ -7,6 +7,7 @@ import path from 'node:path'
 
 import { GAME_DIR, PHASE_ENV } from '../launch'
 import { parsePog } from '../../src/lib/formats/pog'
+import { FIRST_FIELD_STATES, FieldRow } from '../../src/lib/game/fieldConditions'
 import { drawStarts, pigsPerSide, startList } from '../../src/lib/game/multiPlayerFielding'
 import { fielded } from '../../src/lib/game/muster'
 import { seeded } from '../../src/lib/game/random'
@@ -35,9 +36,11 @@ test('every listed level fields the sides it is offered to, each pig on a marker
   for (const [map, counts] of offered) {
     const all = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', `${map}.POG`)))
     for (const sides of counts) {
-      const drawn = drawStarts(startList(fielded(all, sides)), sides, pigsPerSide(sides), seeded(sides))
+      // FIELD CONDITIONS' PIGS at its first-time state, NORMAL (0x41AB02).
+      const each = pigsPerSide(sides, FIRST_FIELD_STATES[FieldRow.Pigs])
+      const drawn = drawStarts(startList(fielded(all, sides)), sides, each, seeded(sides))
       expect(drawn, `${map} at ${sides} sides`).not.toBeNull()
-      expect(drawn === null ? [] : drawn.map((side) => side.length)).toEqual(Array.from({ length: sides }, () => pigsPerSide(sides)))
+      expect(drawn === null ? [] : drawn.map((side) => side.length)).toEqual(Array.from({ length: sides }, () => each))
     }
   }
 })

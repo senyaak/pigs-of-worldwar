@@ -37,11 +37,8 @@
   side answers FIRE in mode 5 (0x441640..0x441650), so it takes at once the pig
   its cursor is on. `turns/notes.md` § The cursor; `lib/game/selectPig.ts`,
   `lib/game/selectPigOption.ts`, `lib/game/battle/selection.ts`. `[exe]`
-  - `[gap]` **FIELD CONDITIONS, the screen that offers the row** (fetext 302,
-    values 306 OFF / 307 ON), is not built:
-    [#695](https://github.com/senyaak/pigs-of-worldwar/issues/695). Until it
-    is, the row keeps its default and the console's `pow.selectPig(true)`
-    sets it.
+  - `[exe]` **The row is FIELD CONDITIONS' SELECT PIG** (fetext 302, values
+    306 OFF / 307 ON; [field-conditions.md](field-conditions.md)).
   - `[gap]` **The countdown text** mode 5 writes each pass, "Select a Pig. %d
     seconds remaining" (0x4D8C48, into 0x537E08), is not drawn: where that
     buffer reaches the screen is not read (`turns/start-waits.md`;

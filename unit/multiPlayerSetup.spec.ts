@@ -16,6 +16,7 @@ import {
   stepRank,
   swapSetUpPigs
 } from '../src/lib/game/multiPlayerSetup'
+import { FIRST_FIELD_STATES, FieldRow } from '../src/lib/game/fieldConditions'
 import type { SetUpSide } from '../src/lib/game/multiPlayerSetup'
 import { SlotState } from '../src/lib/game/multiPlayerSlots'
 import { mapSquads } from '../src/lib/game/muster'
@@ -176,7 +177,7 @@ test('R5: a computer side takes the field with the nation, names and ranks its s
   // (`objects/multi-player-fielding.py`); two sides field four pigs each at
   // the default field conditions (`row − teams + 5`, 0x4A6328).
   const markers = Array.from({ length: 20 }, (_, at) => marker(at + 1, at % 4))
-  const squads = mapSquads(markers, TEAMS, [], undefined, 2, seeded(1), null, sides)
+  const squads = mapSquads(markers, TEAMS, [], undefined, 2, seeded(1), null, { sides, pigs: FIRST_FIELD_STATES[FieldRow.Pigs] })
   expect(squads[1].name).toBe(sides[1].name)
   expect(squads[1].nation).toBe(4)
   expect(squads[1].pigNames).toEqual(sides[1].pigs.slice(0, 4).map((pig) => pig.name))

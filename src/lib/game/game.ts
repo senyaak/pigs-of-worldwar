@@ -10,7 +10,8 @@ import { ONE_PLAYER, recordFor } from './classRecords'
 import type { ClassRecord } from './classRecords'
 import type { Slot } from './inventory'
 import { outfit } from './kits'
-import { isDead, maxHealthFor } from './health'
+import { NORMAL_HEALTH, isDead, startingHealth } from './health'
+import type { HealthFactor } from './health'
 import { NO_BODY } from './body'
 import type { BodyExtent } from './body'
 import { NO_FALLBACK, turnEnded } from './fallbackSpot'
@@ -19,6 +20,8 @@ import type { DropLift } from './parachute'
 import type { OffField } from './spawns'
 import type { ScoreGame } from './deathMatch'
 import { strengthOf } from './strengthStrip'
+import { SUDDEN_DEATH_OFF } from './suddenDeath'
+import type { SuddenDeath } from './suddenDeath'
 import type { MapObject } from '../formats/pog'
 
 export interface PigSpawn {
@@ -153,7 +156,7 @@ export interface Pig {
    * Which record of the class table it was built from: its class in a game of
    * one player, its family 17..22 in a game of more (lib/game/classRecords.ts).
    * Its kit came from it and its health ceiling is it (lib/game/health.ts,
-   * `maxHealthFor`) — the exe keeps the ceiling it worked out at `[pig+0x3B8]`.
+   * `startingHealth`) — the exe keeps the ceiling it worked out at `[pig+0x3B8]`.
    */
   record: ClassRecord
   /**
@@ -254,6 +257,14 @@ export interface GameConfig {
    * `[game+0x321]` (lib/game/selectPigOption.ts, `selectPigInBattle`).
    * Absent, it does not: the game record's constructor zeroes it (0x48F050). */
   selectPig?: boolean
+  /** FIELD CONDITIONS' HEALTH as the battle's setup writes it, `[0x4D1008]`
+   * (lib/game/health.ts, `HEALTH_FACTORS`). Absent, NORMAL: a battle built
+   * with no front end behind it, as the specs build theirs. */
+  health?: HealthFactor
+  /** FIELD CONDITIONS' SUDDEN DEATH, `[game+0x414]` and `[game+0x418]`
+   * (lib/game/suddenDeath.ts). Absent, OFF: the constructor zeroes
+   * `[game+0x414]` (0x48F13F). */
+  suddenDeath?: SuddenDeath
 }
 
 /** How many voices ship (Speech/Sku1/Pig01..09) — the wrap a pig with no
@@ -388,6 +399,17 @@ export class Game {
    * (lib/game/respawn.ts), and it ends on the score.
    */
   readonly scoreGame: ScoreGame | null
+  /**
+   * **HEALTH** — `[0x4D1008]`: every pig's health is its record's times this,
+   * halved (lib/game/health.ts, `startingHealth`), as it steps in and as a
+   * death-match pig comes back.
+   */
+  readonly healthFactor: HealthFactor
+  /**
+   * **SUDDEN DEATH** — the round at whose first turn every pig with health
+   * left drops to one point, or null for OFF (lib/game/suddenDeath.ts).
+   */
+  readonly suddenDeath: SuddenDeath
 
   constructor(
     config: GameConfig,
@@ -399,6 +421,8 @@ export class Game {
     this.secondLap = secondLap
     this.selectPig = config.selectPig ?? false
     this.scoreGame = scoreGame
+    this.healthFactor = config.health ?? NORMAL_HEALTH
+    this.suddenDeath = config.suddenDeath ?? SUDDEN_DEATH_OFF
     // One is allowed: the training ground fields a single pig, and the turn
     // rotation over one player is simply that pig, turn after turn.
     if (config.players.length < 1) throw new Error('a game needs a player')
@@ -438,7 +462,8 @@ export class Game {
             voice: player.pigVoices?.[index] ?? (index % VOICE_COUNT) + 1,
             origin: player.pigOrigins?.[index] ?? player.nation ?? side,
             nation: player.pigNations?.[index] ?? player.nation ?? side,
-            health: maxHealthFor(record),
+            // `record hp × [0x4D1008] / 2` (0x466A6F..0x466AAB): HEALTH's.
+            health: startingHealth(record, this.healthFactor),
             exertion: 0,
             medals: 0,
             carrying: outfit(record),

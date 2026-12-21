@@ -18,22 +18,19 @@ import type { Random } from './random'
 import { isPlayerSpawn, isSpawnMarker, mapSpawns, spawnTeam } from './spawns'
 import type { SpawnPoint } from './spawns'
 
-/** A row of FIELD CONDITIONS' first item, 0..2. */
-export type FieldRow = number
+/** A state of FIELD CONDITIONS' PIGS row, 0..2: −1, NORMAL, +1
+ * (lib/game/fieldConditions.ts, its first state 1). */
+export type PigsRow = number
 /** How many pigs a side takes the field with. */
 export type PigCount = number
 
-/** FIELD CONDITIONS' first row, 0..2, as a game starts with it: 1
- * (0x41AA88, 0x41AB02; `frontend/custom-level-options.md`). The row itself, and
- * the screen that steps it, are senyaak/pigs-of-worldwar#695's. */
-export const DEFAULT_FIELD_ROW: FieldRow = 1
-
 /**
- * How many pigs each side fields: `row − sides + 5` (0x450AB0..0x450ACA, read
- * at 0x4A6328; `frontend/multi-player-setup.md`). At the default row that is
- * four with two sides, three with three and two with four.
+ * How many pigs each side fields: `row − sides + 5` with more than one team
+ * (0x450AB0..0x450ACD, read at 0x4A6328; `frontend/custom-level-options.md`
+ * row 0). At NORMAL that is four with two sides, three with three and two with
+ * four; −1 one fewer, +1 one more.
  */
-export const pigsPerSide = (sides: Game['playerCount'], row: FieldRow = DEFAULT_FIELD_ROW): PigCount => row - sides + 5
+export const pigsPerSide = (sides: Game['playerCount'], row: PigsRow): PigCount => row - sides + 5
 
 /** One entry of the list: a player's marker, and the side it is kept for. */
 export interface StartPoint {

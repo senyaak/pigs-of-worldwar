@@ -22,7 +22,8 @@ import {
   selectionPass
 } from '../src/lib/game/selectPig'
 import type { SelectionInput } from '../src/lib/game/selectPig'
-import { SELECT_PIG_DEFAULT, SelectPigRow, selectPigInBattle } from '../src/lib/game/selectPigOption'
+import { FIRST_FIELD_STATES, FieldRow } from '../src/lib/game/fieldConditions'
+import { SelectPigRow, selectPigInBattle } from '../src/lib/game/selectPigOption'
 import { STILL_STICK } from '../src/lib/game/stick'
 
 /** Five pigs by name; `down` lie dead, `cold` are frozen. */
@@ -48,7 +49,7 @@ test('R2: the row is OFF from the start, and the battle has the option only for 
   // exe: frontend/custom-level-options.md, 0x41AAC1 — the program's start
   // writes 0 into the row's byte `[0x52077E]`; 306 OFF and 307 ON are its two
   // states (0x429BDF).
-  expect(SELECT_PIG_DEFAULT).toBe(SelectPigRow.Off)
+  expect(FIRST_FIELD_STATES[FieldRow.SelectPig]).toBe(SelectPigRow.Off)
   expect([SelectPigRow.Off, SelectPigRow.On]).toEqual([0, 1])
   // exe: 0x48F050 zeroes `[game+0x321]`; 0x430862 `cmp [0x5206f0],1` / `jle`
   // skips the copy 0x43093A..0x430943 for a game of one side.

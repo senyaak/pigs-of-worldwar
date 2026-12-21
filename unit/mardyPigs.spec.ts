@@ -8,6 +8,7 @@ import { test, expect } from '@playwright/test'
 
 import type { MapObject } from '../src/lib/formats/pog'
 import { wearerOf } from '../src/lib/game/face/art'
+import { FIRST_FIELD_STATES, FieldRow } from '../src/lib/game/fieldConditions'
 import { finalArmy } from '../src/lib/game/finalArmy'
 import { LARD_ROWS, rollLardOver } from '../src/lib/game/lardRoll'
 import type { NameRow } from '../src/lib/game/lardRoll'
@@ -310,7 +311,7 @@ test('R4: a Lard side fields its pigs under skin 6 with their rows\' voices', { 
   // draws from side + 2's markers (0x4A6395..0x4A63A9): two markers on each of
   // sides 0..3 are enough.
   const markers = [0, 0, 1, 1, 2, 2, 3, 3].map((side, at) => marker(side, true, at + 1))
-  const [ours] = mapSquads(markers, TEAMS, [], undefined, 2, seeded(1), null, sides)
+  const [ours] = mapSquads(markers, TEAMS, [], undefined, 2, seeded(1), null, { sides, pigs: FIRST_FIELD_STATES[FieldRow.Pigs] })
   // exe: a side fields its first slots under its own nation (0x4A6390..0x4A64C3),
   // the voice `[slot+2]` + 1 and the tongue `[slot+3]` (speech/pigs.md).
   expect(ours.nation).toBe(LARD)

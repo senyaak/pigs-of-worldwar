@@ -144,8 +144,10 @@ is picked (record 34). The two records' pictures and motion are in
   (0x49675F..0x49676E): the music stops ([music.md](music.md)) and the results
   page leads nobody (0x47E50D..0x47E531). `endCodeOf` in
   `lib/game/endOfGame.ts`, `battleResults` in `lib/game/battleResults.ts`.
-- `[gap]` **The field conditions' row is always the default, 1**: the PIGS
-  row that steps it is senyaak/pigs-of-worldwar#695. The disguise's own defect
+- `[exe]` **How many pigs a side fields is FIELD CONDITIONS' PIGS row less
+  the sides plus 5** (0x450ABB..0x450ACD): four, three or two at NORMAL, one
+  fewer at −1, one more at +1 ([field-conditions.md](field-conditions.md)).
+  `pigsPerSide`; `unit/multiPlayerFielding.spec.ts`. The disguise's own defect
   is senyaak/pigs-of-worldwar#870.
 - `[gap]` **BACK from the first side never goes to RANDOM GENERATED LEVEL**,
   where the exe goes for a generated map (0x42DA8F..0x42DAD2): it goes to the

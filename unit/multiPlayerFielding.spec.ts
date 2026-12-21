@@ -11,7 +11,8 @@ import { test, expect } from '@playwright/test'
 
 import { NO_BODY } from '../src/lib/game/body'
 import { outcomeOf } from '../src/lib/game/endOfGame'
-import { DEFAULT_FIELD_ROW, drawStarts, pigsPerSide, startList } from '../src/lib/game/multiPlayerFielding'
+import { FIRST_FIELD_STATES, FieldRow } from '../src/lib/game/fieldConditions'
+import { drawStarts, pigsPerSide, startList } from '../src/lib/game/multiPlayerFielding'
 import { newSides, openSide } from '../src/lib/game/multiPlayerSetup'
 import type { SetUpSide } from '../src/lib/game/multiPlayerSetup'
 import { SlotState } from '../src/lib/game/multiPlayerSlots'
@@ -79,8 +80,11 @@ function sidesOf(count: number): SetUpSide[] {
   return sides
 }
 
-const field = (map: MapObject[], count: number, seed = 5): Squad[] =>
-  mapSquads(map, TEAMS, [], undefined, count, seeded(seed), null, sidesOf(count))
+/** FIELD CONDITIONS' PIGS row at its first-time state, NORMAL (0x41AB02). */
+const NORMAL_PIGS = FIRST_FIELD_STATES[FieldRow.Pigs]
+
+const field = (map: MapObject[], count: number, seed = 5, pigs = NORMAL_PIGS): Squad[] =>
+  mapSquads(map, TEAMS, [], undefined, count, seeded(seed), null, { sides: sidesOf(count), pigs })
 
 for (const count of [2, 3, 4]) {
   test(`R1 every one of ${count} sides set up is fielded and takes its turn`, { tag: '@nodata' }, () => {
@@ -101,14 +105,24 @@ for (const count of [2, 3, 4]) {
   test(`R2 with ${count} sides each fields 6 less the sides, its slots in order`, { tag: '@nodata' }, () => {
     // exe: 0x450AB0..0x450ACA, read at 0x4A6328 — `row − teams + 5`, the row 1
     // by default (0x41AA88, 0x41AB02): four, three or two.
-    expect(DEFAULT_FIELD_ROW).toBe(1)
-    expect(pigsPerSide(count)).toBe(6 - count)
+    expect(NORMAL_PIGS).toBe(1)
+    expect(pigsPerSide(count, NORMAL_PIGS)).toBe(6 - count)
     const sides = sidesOf(count)
     for (const [at, squad] of field(LISTED, count).entries()) {
       // exe: 0x4A637E..0x4A6409 — slot 0, 1, … the class off each slot's byte +1.
       expect(squad.spawns.map((one) => one.pigClass)).toEqual([COMMANDO, GUNNER, SCOUT, SAPPER].slice(0, 6 - count))
       expect(squad.pigNames).toEqual(sides[at].pigs.slice(0, 6 - count).map((pig) => pig.name))
     }
+  })
+
+  test(`#695 R5 with ${count} sides PIGS −1 fields one fewer a side, +1 one more`, { tag: '@nodata' }, () => {
+    // exe: 0x450ABB..0x450ACD — `[0x5207B2] − teams + 5`: the row's states 0,
+    // 1, 2 are fetext 314 −1, 315 NORMAL, 316 +1 (0x429B99).
+    expect(pigsPerSide(count, 0)).toBe(5 - count)
+    expect(pigsPerSide(count, 2)).toBe(7 - count)
+    // …and the pass fields that many off each side's slots (0x4A6328).
+    expect(field(LISTED, count, 5, 0).map((squad) => squad.spawns.length)).toEqual(Array.from({ length: count }, () => 5 - count))
+    expect(field(LISTED, count, 5, 2).map((squad) => squad.spawns.length)).toEqual(Array.from({ length: count }, () => 7 - count))
   })
 
   test(`R5 with ${count} sides every pig drops in and none starts inside`, { tag: '@nodata' }, () => {
@@ -173,7 +187,7 @@ test('a map with too few markers of a side is refused, not drawn for ever', { ta
     expect(field(liberate, count)).toEqual([])
     expect(field([], count)).toEqual([])
   }
-  expect(drawStarts(startList(liberate), 2, pigsPerSide(2), seeded(1))).toBeNull()
+  expect(drawStarts(startList(liberate), 2, pigsPerSide(2, NORMAL_PIGS), seeded(1))).toBeNull()
 })
 
 test('R1 three or four sides: side 0 out goes on while two others stand', { tag: '@nodata' }, () => {
