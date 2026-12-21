@@ -11,10 +11,13 @@
 
 import { test, expect } from '@playwright/test'
 
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { NO_BODY } from '../src/lib/game/body'
 import { Game } from '../src/lib/game/game'
 import { createDropIn } from '../src/lib/game/dropIn'
 import { restingY } from '../src/lib/game/locomotion'
-import { mapSquads } from '../src/lib/game/muster'
+import { mapSquads, musterGame } from '../src/lib/game/muster'
+import { PIG_HALF } from '../src/lib/game/pigBox'
 import {
   BUILT_DROP_HEIGHT,
   DROP_HEIGHT,
@@ -24,7 +27,7 @@ import {
   liftHeight
 } from '../src/lib/game/parachute'
 import { fromExeY } from '../src/lib/game/terrain'
-import { canopyOver } from './canopyFixture'
+import { bodiesOf, canopyOver, standing } from './canopyFixture'
 import { terrain } from './fixture'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { MapObject } from '../src/lib/formats/pog'
@@ -194,4 +197,47 @@ test('the drop-in lifts each pig by its own lift and its own roll, and stands th
   // Opening a canopy is the canopy and the clip — both lifts pass 0 to
   // `StartParachuting`, so no sound (0x46702C, parachute/notes.md).
   expect(new Set(events.map((event) => event.kind))).toEqual(new Set(['dropOpened', 'clip']))
+})
+
+test('a pig whose marker stands on a tower drops from over the marker, and its canopy comes down on the top', { tag: '@nodata' }, () => {
+  // senyaak/pigs-of-worldwar#1362: BOOM's side 0 and 1 markers stand on its
+  // watchtowers (`LE_ME` at y 2848 over a `BRIDG_C2` deck at 2656, the ground
+  // 1088 under it). Lifted from the ground, the pig started inside the tower
+  // and lost its canopy on the first frame.
+  const flat = terrain(() => 0)
+  const TOWER = { x: 3000, z: 0 }
+  const TOP = -1600
+  const tower = standing(9, TOWER, { across: 512, tall: -TOP })
+  // exe: objects/multi-player-fielding.md, 0x4A5F53 — the list keeps the
+  // marker's x, y and z, and the pass builds the pig there (0x4A644C);
+  // parachute/drop-heights.md, 0x466F87..0x466F99 — into the body's centre.
+  // movement/collision-box.md § Where the box stands — a standing pig's centre
+  // is 160 over what it stands on, so a marker 160 over the top is a pig
+  // standing on it.
+  const onTower = { ...marker(1, 0, true, true), ...TOWER, y: -TOP + PIG_HALF[1] }
+  const onGround = { ...marker(2, 1, true, true), y: PIG_HALF[1] }
+  const squads = mapSquads([onTower, onGround], TEAMS, [], undefined, 2).map((squad) => ({
+    ...squad,
+    pigNames: squad.pigNames.slice(0, 1),
+    spawns: squad.spawns.slice(0, 1)
+  }))
+  const game = musterGame({ squads, map: 'BOOM', ground: flat, bodyOf: () => NO_BODY }, 2)
+  const pigs = game.players.flatMap((player) => player.pigs)
+  const events: BattleEvent[] = []
+  const dropIn = createDropIn(pigs, canopyOver(flat, { bodies: bodiesOf({ objects: [tower], pigs }) }), (event) =>
+    events.push(event)
+  )
+
+  // exe: parachute/drop-heights.md, 0x466FF7..0x46701B — the lift is above
+  // the y the pig was BUILT at, the marker's, not the ground's under it.
+  expect(pigs[0].position.y).toBeCloseTo(TOP - BUILT_DROP_HEIGHT)
+  expect(pigs[1].position.y).toBeCloseTo(restingY(flat, onGround.x, onGround.z) - BUILT_DROP_HEIGHT)
+
+  // …so the canopy rides the whole drop down and lands on the deck
+  // (parachute/object-landing.md § Landed, 0x4717D0).
+  dropIn.update(FRAME_SECONDS, false)
+  expect(dropIn.state().pigs.map((one) => one.name)).toEqual(['A1', 'B1'])
+  for (let frame = 0; frame < 25 * 60 && dropIn.running(); frame++) dropIn.update(FRAME_SECONDS, false)
+  expect(pigs[0].position.y).toBeCloseTo(TOP)
+  expect(events.filter((event) => event.kind === 'dropLanded')).toHaveLength(2)
 })
