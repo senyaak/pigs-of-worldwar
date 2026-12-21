@@ -253,10 +253,10 @@ picture: none loads, compares or judges an image file. What a spec proves
 about the screen, it proves with a paint check above.
 
 **A freeze is not free.** The frozen with-and-without read (`pow.battle.pause`
-around `pow.debug.paint*`) is the real pause: it suspends the one audio context
-and lets go of every held key (`ui/battle/pause.ts`). Freezing every frame from
-before a shot is away holds the pig's firing line where it stands — the context
-never runs, so the line never ends — and the shot waits out that line
+around `pow.debug.paint*`) is the real pause: it holds the spoken line where it
+stands and lets go of every held key (`ui/battle/pause.ts`). Freezing every frame
+from before a shot is away holds the pig's firing line where it stands — it
+never plays on, so the line never ends — and the shot waits out that line
 (`lib/game/shot.ts`, `advanceFiring`), so it never leaves. Start the frozen
 reads once the thing to be read is up, as `e2e/002/bazooka-jets.spec.ts` does
 (#453).

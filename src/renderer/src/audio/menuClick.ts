@@ -1,4 +1,4 @@
-// The PAUSE MENU's own noise — and it has a context of its own, on purpose.
+// The PAUSE MENU's own noise.
 //
 // Every sound the pause menu makes is ONE sample at three pitches: index 0x61
 // of `Audio/sfxday.srl`, which is `S_SELECT`, played at 0x64 for the cursor
@@ -6,27 +6,19 @@
 // new level, and 0x82 for a toggle (exe 0x43A780 with those three; the rules
 // carry the numbers, `lib/game/pauseMenu.ts`).
 //
-// **Why it does not share the game's `AudioContext`.** A pause SUSPENDS that
-// one, which is what holds a half-spoken line exactly where it was instead of
-// losing it — and a suspended context renders nothing at all, menu clicks
-// included. The exe has no such trouble: it pauses twelve channel slots by
-// hand (0x43A5F0) and then plays the click on the same engine. One extra
-// context is the cheapest thing that gives both halves.
-//
-// It is a DirectSound sample in the exe like every other, so it goes quiet
-// with them while the window is not in front: its own output passes through
-// a focus gain (audio/focus.ts).
+// It is played on the game's one context like every effect: the pause mutes
+// and holds the battle's sounds one by one (audio/battleSound.ts), as the exe
+// does before it plays the click on the same engine (0x43A5F0, then 0x43A780),
+// so the click is heard alone. It is a DirectSound sample in the exe like
+// every other, so it goes on the effects' bus and quiet with them while the
+// window is not in front (audio/mixer.ts, audio/focus.ts).
 //
 // It plays nothing else, ever. If a second in-battle menu wants a noise, it
 // wants this file's shape, not this file's buffer.
 
 import { reportFailure } from '../failures/report'
-import { quietWhenAway } from './focus'
-import { effectLevel } from './mixer'
+import { context, effectLevel, effectsOut, wakeAudio } from './mixer'
 
-let ctx: AudioContext | null = null
-/** Where every click goes: silent while the window is not in front. */
-let out: GainNode | null = null
 let click: AudioBuffer | null = null
 let loading: Promise<void> | null = null
 
@@ -53,11 +45,9 @@ export function loadMenuClick(srlPath: string, name: string): Promise<void> {
       reportFailure('loading the menu click', file.error)
       return
     }
+    const ctx = context()
+    if (ctx === null) return
     try {
-      ctx = new AudioContext()
-      out = ctx.createGain()
-      out.connect(ctx.destination)
-      quietWhenAway(out)
       // decodeAudioData detaches what it is given, so it gets a copy.
       const bytes = new Uint8Array(file.data)
       click = await ctx.decodeAudioData(bytes.buffer as ArrayBuffer)
@@ -79,17 +69,19 @@ const CLICK_VOLUME = 80
 /**
  * Play it, `rate` being the exe's pitch over its own 0x64.
  *
- * Its level goes through the mixer's own rule (audio/mixer.ts, `effectLevel`)
- * though its context is its own: the click is the volume PREVIEW, the one
- * sound a player hears while setting the two sliders, so it has to follow both.
+ * Its level goes through the mixer's own rule (audio/mixer.ts, `effectLevel`):
+ * the click is the volume PREVIEW, the one sound a player hears while setting
+ * the two sliders, so it has to follow both.
  */
 export function playMenuClick(rate: number): void {
+  const ctx = context()
+  const out = effectsOut()
   if (!ctx || !out || !click) return
   const level = effectLevel(CLICK_VOLUME / 100)
   if (level <= 0) return
   // Chromium holds a fresh context suspended until the page has been clicked,
   // and a pause is a keypress rather than a click.
-  if (ctx.state === 'suspended') void ctx.resume()
+  wakeAudio()
   const source = ctx.createBufferSource()
   source.buffer = click
   source.playbackRate.value = rate

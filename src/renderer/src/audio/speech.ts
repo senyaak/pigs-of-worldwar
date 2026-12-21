@@ -13,7 +13,9 @@
 // One voice at a time: a new line cuts the one before it, because the
 // sergeant does not talk over himself.
 
-import { context, speechOut, wakeAudio } from './mixer'
+import { playHoldable } from './holdable'
+import type { Holdable } from './holdable'
+import { context, lineOut, wakeAudio } from './mixer'
 import { reportFailure } from '../failures/report'
 
 /** The only speech set the game ships, and the language it ships in. */
@@ -24,8 +26,14 @@ const FOLDER = `Speech/Sku1/Train${SET}`
 export interface Speech {
   /** Say clip 1..28. Silent, and reported, if the install has no Speech. */
   play(clip: number): void
-  /** Cut whatever is being said. */
+  /** Cut whatever is being said, a line the pause holds included. */
   stop(): void
+  /** The pause opens: the line stops dead, its place kept, and one still
+   * loading waits (0x43CFC0(1) at 0x43A69F; audio/holdable.ts). */
+  hold(): void
+  /** The pause closes: the held line carries on from where it stopped
+   * (0x43CFC0(0) at 0x43A754). */
+  resume(): void
   /** Which clip is being spoken, or 0 — the tutorial script's cue to wait, and
    * what a pig's line is refused under (audio/pigLines.ts). From the ASK on: the
    * exe has a line up in the call that asks for it, and a file still loading
@@ -42,14 +50,17 @@ const pathFor = (clip: number): string =>
 export function createSpeech(): Speech {
   const buffers = new Map<number, AudioBuffer | null>()
   const heard: number[] = []
-  let source: AudioBufferSourceNode | null = null
+  let source: Holdable | null = null
   let saying = 0
   let disposed = false
+  /** The pause holds the line, and one whose file lands meanwhile waits. */
+  let held = false
 
   const stop = (): void => {
-    if (source) source.stop()
+    const going = source
     source = null
     saying = 0
+    if (going) going.stop()
   }
 
   const start = (clip: number): void => {
@@ -58,23 +69,27 @@ export function createSpeech(): Speech {
     if (saying !== clip || source !== null) return
     const ctx = context()
     const buffer = buffers.get(clip)
-    if (!ctx || !buffer || disposed) {
+    // A training line is tied to nothing: its level is the master as it
+    // starts (0x43D060; audio/mixer.ts, `lineOut`).
+    const out = lineOut()
+    if (!ctx || !buffer || !out || disposed) {
       saying = 0
       return
     }
     // Chromium keeps the context suspended until the page has been clicked.
-    // Through the pause-aware wake (audio/mixer.ts): a cue must not un-mute a pause.
     wakeAudio()
-    const playing = ctx.createBufferSource()
-    playing.buffer = buffer
-    playing.connect(speechOut() ?? ctx.destination)
-    playing.onended = () => {
-      if (source === playing) {
-        source = null
-        saying = 0
-      }
-    }
-    playing.start()
+    const playing: Holdable = playHoldable(
+      ctx,
+      buffer,
+      out,
+      () => {
+        if (source === playing) {
+          source = null
+          saying = 0
+        }
+      },
+      held
+    )
     source = playing
   }
 
@@ -109,7 +124,18 @@ export function createSpeech(): Speech {
       if (buffers.has(clip)) start(clip)
       else void fetch(clip).then(() => start(clip))
     },
-    stop,
+    stop() {
+      held = false
+      stop()
+    },
+    hold() {
+      held = true
+      if (source) source.hold()
+    },
+    resume() {
+      held = false
+      if (source) source.resume()
+    },
     saying: () => saying,
     spoken: () => [...heard],
     dispose() {

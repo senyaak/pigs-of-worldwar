@@ -119,9 +119,9 @@ export const start = async (
     reportFailure(state.scene ? `staying on ${state.map}` : `opening ${name}`, why)
     return { ok: false, why }
   }
-  // The one sample the pause menu makes every one of its noises with, on a
-  // context of its own because the pause suspends the game's. Only here: before
-  // a battle there may be no game folder yet to read it from (audio/menuClick.ts).
+  // The one sample the pause menu makes every one of its noises with. Only
+  // here: before a battle there may be no game folder yet to read it from
+  // (audio/menuClick.ts).
   void loadMenuClick(GAME_SOUNDS, PAUSE_SOUND)
   const [[terrainResult, objectsResult], clipsResult, textResult, battleTextResult] =
     await Promise.all([
