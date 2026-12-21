@@ -216,6 +216,31 @@ test("BAY's special token is lit with nothing picked up", async ({ app }) => {
   expect(bay).toEqual(lit)
 })
 
+test("#732 R1: BAY's free token is see-through once its roof took a medal back", async ({ app }) => {
+  const { page } = app
+  const angle = 0x300
+  const token = async (position: number, tally: number): Promise<Pixel[]> => {
+    await page.evaluate(
+      ({ position, tally }) =>
+        (window as unknown as { pow: Pow }).pow.debrief?.open(position, tally),
+      { position, tally }
+    )
+    const [seen] = await painted(page, angle, [boxOf(LONE, angle)])
+    return seen.pixels
+  }
+  const dim = await token(ONE_BONUS, 0)
+  const lit = await token(BAY, 0)
+  const takenBack = await token(BAY, -1)
+  await page.evaluate(() => (window as unknown as { pow: Pow }).pow.debrief?.close())
+
+  // exe: debrief/notes.md § The award — 0x484846 seeds BAY's sum with 1 and
+  // 0x48488B adds the five tallies as signed words, the roof's −1 among them
+  // (script/notes.md, 0x4AA3B0): the sum is 0, so the row's one token is
+  // unearned (`collected <= i`, debrief/token.md, 0x484CEB).
+  expect(lit).not.toEqual(dim)
+  expect(takenBack).toEqual(dim)
+})
+
 test('an unearned special token is see-through, its colours unchanged', async ({ app }) => {
   const { page } = app
   const open = (earned: number): Promise<void> =>

@@ -11,7 +11,8 @@
 
 import { expect, test } from '../app'
 import { NO_POSE } from '../../src/lib/game/pose'
-import { readFileSync } from 'node:fs'
+import type { Point } from '../../src/lib/game/pose'
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { GAME_DIR } from '../launch'
@@ -265,6 +266,51 @@ test("a TRODDEN mine wears the ENGINE's own model, out of the MAP's archive", ()
   expect(high).toBe(-46)
 })
 
+/** `WE_TNT2`'s extent in CAMP.MAD, as the repo's own reader builds it — the
+ * corners the drawn geometry is made of, in model units. */
+const tnt2Extent = (): { min: Point; max: Point } => {
+  const camp = readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.MAD'))
+  const { entries } = parseArchive(camp)
+  const part = (ext: string): Uint8Array => {
+    const one = entries.find((e) => e.name.toUpperCase() === `WE_TNT2.${ext}`)
+    if (one === undefined) throw new Error(`CAMP.MAD has no WE_TNT2.${ext}`)
+    return camp.subarray(one.offset, one.offset + one.size)
+  }
+  const { positions } = parseModel(part('VTX'), part('NO2'), part('FAC'))
+  const min = { x: Infinity, y: Infinity, z: Infinity }
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity }
+  for (let i = 0; i < positions.length; i += 3) {
+    min.x = Math.min(min.x, positions[i])
+    min.y = Math.min(min.y, positions[i + 1])
+    min.z = Math.min(min.z, positions[i + 2])
+    max.x = Math.max(max.x, positions[i])
+    max.y = Math.max(max.y, positions[i + 1])
+    max.z = Math.max(max.z, positions[i + 2])
+  }
+  return { min, max }
+}
+
+test("a laid TNT's model, WE_TNT2, is in every map's archive and stands along its own y", () => {
+  // exe: objects/name-table.md — TNT's row id 441 (record +0x10 at 0x4D7EA0,
+  // weapons/mines/tnt-super-tnt.md) is `WE_TNT2`, and the model builder takes
+  // it off the MAP's archive (weapons/laid-mine-draw.md, 0x45E3D3 → 0x4A6D00).
+  expect(SPAWNED_MODELS, 'the map loader has to be told').toContain('WE_TNT2')
+  const maps = readdirSync(path.join(GAME_DIR, 'Maps')).filter((name) => /\.mad$/i.test(name))
+  expect(maps.length, 'the shipped maps').toBe(61)
+  const holding = maps.filter((name) =>
+    parseArchive(readFileSync(path.join(GAME_DIR, 'Maps', name))).entries.some(
+      (one) => one.name.toUpperCase() === 'WE_TNT2.VTX'
+    )
+  )
+  expect(holding.length, 'maps whose archive has WE_TNT2').toBe(61)
+  const weapons = readFileSync(path.join(GAME_DIR, 'Chars', 'WEAPONS.MAD'))
+  const inHand = parseArchive(weapons).entries.map((one) => one.name.toUpperCase())
+  expect(inHand, 'the hand has its own WE_TNT').toContain('WE_TNT.VTX')
+  expect(inHand, '…and no WE_TNT2').not.toContain('WE_TNT2.VTX')
+  // Its long axis is its model y, about its origin: drawn unturned, it stands.
+  expect(tnt2Extent()).toEqual({ min: { x: -42, y: -154, z: -50 }, max: { x: 40, y: 143, z: 50 } })
+})
+
 test('TNT is PLANTED: no gauge, no aim view, and a fuse longer than the run', () => {
   const row = lobOf(TNT)
   expect(row, 'TNT has a row to be thrown with').not.toBeNull()
@@ -402,19 +448,22 @@ const holdingOf = (page: Page): Promise<number | null> =>
     () => (window as unknown as { pow: { debug: { holding(): number | null } } }).pow.debug.holding()
   )
 
-/** How the planted charges are DRAWN — the fuse's direction and the ground under
- * each one (three/grenades.ts). */
-const standing = (
+/** Every lob's MESH as drawn: the model's name off the node, where its model −y
+ * and its own +x point in WORLD space (y up), and its geometry's extent in
+ * model units (three/grenades.ts). */
+const lobMeshes = (
   page: Page
-): Promise<{ fuse: { x: number; y: number; z: number }; base: number }[]> =>
+): Promise<{ name: string; nose: Point; side: Point; box: { min: Point; max: Point } }[]> =>
   page.evaluate(() =>
     (
       window as unknown as {
         pow: {
-          debug: { charges(): { fuse: { x: number; y: number; z: number }; base: number }[] }
+          debug: {
+            lobMeshes(): { name: string; nose: Point; side: Point; box: { min: Point; max: Point } }[]
+          }
         }
       }
-    ).pow.debug.charges()
+    ).pow.debug.lobMeshes()
   )
 
 /** How many planted charges have a spark on the fuse (three/fuse.ts). */
@@ -671,8 +720,8 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   // (0x45E412) and the draw shows it with no other test, so a laid charge has
   // "the model and its shadow from the frame it appears". The remake fetched a charge's model over IPC
   // on its first draw, so that frame drew nothing, and on a busy machine
-  // nothing for long enough that the read at `standing` below came back empty
-  // (#481; three/grenades.ts now asks for it when the art is made).
+  // nothing for long enough that the read of the mesh below came back empty
+  // (#481). Its `WE_TNT2` comes with the map now (`SPAWNED_MODELS`, #759).
   expect(laying[first].drawn, 'the charge was not drawn on the frame it went down').toBe(1)
 
   // It is on the ground, and the pig still has the controls: the turn was NOT
@@ -696,16 +745,35 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   expect(Math.abs(ahead - 181.3), placed).toBeLessThan(1)
   expect(Math.abs(Math.abs(aside) - 10.0), placed).toBeLessThan(1)
 
-  // **AND IT STANDS, FUSE UP.** Play: "тнт лежит боком на земле — должна стоять
-  // фитилём вверх." The fuse is the model's own −X (the black stub out of the
-  // bundle's end, three/grenades.ts), and up is −Y, so pointing straight up is
-  // the y of the drawn direction being −1 and nothing left over in the plane.
-  const [drawn] = await standing(page)
+  // **AND IT IS THE MAP'S WE_TNT2, AS IT LIES.** exe: objects/name-table.md —
+  // TNT's row id 441 (record +0x10 at 0x4D7EA0,
+  // weapons/mines/tnt-super-tnt.md) is `WE_TNT2`, which the model builder takes
+  // off the map's archive (weapons/laid-mine-draw.md, 0x45E3D3 → 0x4A6D00); the
+  // draw turns it by its body's 3×3 alone (weapons/fire/projectile-pose.md,
+  // 0x45E1FA..0x45E246), which the landing sets to none
+  // (weapons/laid-charge-rest.md, 0x437FBD) — so it lies turned the same way on
+  // the map whichever way its layer faced. Not the hand's `WE_TNT` stood on its
+  // end, as it was drawn before #759. The model's long axis is its own y (the
+  // measurement above), so as it lies its −y end points straight up: world +y.
+  const [drawn] = await lobMeshes(page)
   expect(drawn, 'the charge is not being drawn at all').toBeTruthy()
-  expect(drawn.fuse.y, 'the fuse is not up').toBeCloseTo(-1, 3)
-  expect(Math.hypot(drawn.fuse.x, drawn.fuse.z), 'the bundle is lying over').toBeLessThan(0.001)
+  expect(drawn.name, 'the charge is drawn with another model').toBe('WE_TNT2')
+  expect(drawn.box, "…and it is the map's copy").toEqual(tnt2Extent())
+  await expect
+    .poll(
+      async () => {
+        const [still] = await lobMeshes(page)
+        if (still === undefined) return null
+        return {
+          up: Number(still.nose.y.toFixed(3)),
+          across: Number(Math.abs(still.side.x).toFixed(3))
+        }
+      },
+      { timeout: 2000, message: 'the charge wears a turn once it has come down' }
+    )
+    .toEqual({ up: 1, across: 1 })
   // …ON the ground rather than in it: its lowest corner is the surface it was
-  // planted on, which lying down it was buried a third into. The charge is
+  // planted on (three/lobSeat.ts, the remake's seat). The charge is
   // born over the ground and DROPS onto it (weapons/laid-charge-rest.md § The
   // point, 0x4A8E4B..0x4A8E55), so the place read above is where it was born,
   // and comparing a later frame's drawing with it measured the fall (#125).

@@ -92,6 +92,9 @@ import { ANIMAL_MODELS } from './animals'
 // and the FISH records are drawn by no prop (`objects/animals.md` § Where an
 // animal comes from). BYRD2 is in all 61 archives and the other six in 51
 // (`objects/animals.py`); BYRD22 is loaded for the patch alone.
+// …and WE_TNT2, a laid TNT (row 441, `objects/name-table.md`) — in all 61 and
+// not in `Chars/WEAPONS.MAD` (measured, `grep -l WE_TNT2.VTX` over
+// `Maps/*.MAD` and `grep -c` over `Chars/WEAPONS.MAD`, 2026-12-21, #759).
 export const SPAWNED_MODELS = [
   ...ANIMAL_MODELS,
   'AIRSHIP1',
@@ -113,6 +116,7 @@ export const SPAWNED_MODELS = [
   'WE_SMOK2',
   'WE_SU_GR',
   'WE_SUPAB',
+  'WE_TNT2',
   'WESUBB'
 ]
 
@@ -193,6 +197,10 @@ export const REMAINS_MODEL = 'BOOTS'
 // `WE_BAZZ`** (48 TANK BAZOOKA) and **439 `WE_BAZZ`** (49 TANK MORTAR)
 // (`weapons/emplaced.md`, the rows table; record +0x10 at 0x4D81C0, 0x4D8210,
 // 0x4D8260), held by no pig either, so they flew undrawn.
+// A laid TNT is row **441, `WE_TNT2`** (`objects/name-table.md`; record +0x10
+// at 0x4D7EA0 is 0x1B9, `weapons/mines/tnt-super-tnt.md`). What is in the hand
+// for skill 37 is model 15, `WE_TNT` (`weapons/notes.md`), so without this
+// the charge on the ground was the hand's copy, stood on its end.
 export const PROJECTILE_MODEL: Record<number, string> = {
   15: 'WE_ROCKT',
   16: 'WE_ROCKT',
@@ -214,6 +222,7 @@ export const PROJECTILE_MODEL: Record<number, string> = {
   34: 'WE_ROCKT',
   35: 'WE_APMIN',
   36: 'WE_APMIN',
+  37: 'WE_TNT2',
   39: 'WE_REMO',
   40: 'WE_REMO',
   41: 'WE_REMO',

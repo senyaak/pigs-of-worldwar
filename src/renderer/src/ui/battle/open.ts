@@ -33,6 +33,7 @@ import { isComputers } from '../../../../lib/game/multiPlayerSetup'
 import type { SetUpSide } from '../../../../lib/game/multiPlayerSetup'
 import type { ScoreGame } from '../../../../lib/game/deathMatch'
 import { killsBySlot } from '../../../../lib/game/roster'
+import { squadTally } from '../../../../lib/game/medalTally'
 import { ABORTED, battleResults } from '../../../../lib/game/battleResults'
 import {
   HAT_ARCHIVE,
@@ -181,7 +182,6 @@ export const start = async (
   state.verdict = null
   state.ended = null
   state.fallen = []
-  state.points = []
   // A fresh level is the tutorial's first rung again, whoever asked for it —
   // the menu, `pow.swapMap`, or a step BACK, which sets its own want on the
   // far side of this.
@@ -504,6 +504,9 @@ export const leave = (core: UiCore): void => {
   // died on a pig's turn, whoever's weapon it was (lib/game/roster.ts,
   // `killsBySlot`).
   const kills = game && scene ? killsBySlot(game.players[0].pigs, scene.battle.kills) : []
+  // …and their MEDAL TALLIES, summed signed, the dead pigs' included: what the
+  // debrief pays as its SPECIAL BONUS (lib/game/medalTally.ts, `squadTally`).
+  const medals = game ? squadTally(game.players) : 0
   // …and, for the page after a battle that is not the campaign, every side's
   // tally and the outcome: a battle that ended itself or the pause menu's
   // ABORT, which leaves its verdict without ending (./pause.ts). The
@@ -521,5 +524,5 @@ export const leave = (core: UiCore): void => {
   state.painted = 0
   speech.stop()
   hud.clear()
-  onLeave(state.verdict ?? 'aborted', state.fallen, kills, state.points, rotations, results)
+  onLeave(state.verdict ?? 'aborted', state.fallen, kills, medals, rotations, results)
 }
