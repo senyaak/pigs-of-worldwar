@@ -350,12 +350,15 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       context.restore()
 
       // The skill menu goes over the brass, since it is a MODE rather than
-      // another gauge: while it is up the pig cannot be driven.
-      skills.update(delta)
-      if (skills.open()) {
+      // another gauge: while it is up the pig cannot be driven. It is drawn on
+      // the pictures the weapon slot's counter says, sliding out after it has
+      // shut too (lib/game/menuSlide.ts) — that counter was stepped with the
+      // dial above.
+      const slid = dash.dial.slot.drawn
+      if (slid !== null) {
         context.save()
         context.scale(scale, scale)
-        skills.draw(context, viewWidth, state.strings)
+        skills.draw(context, viewWidth, AUTHORED_HEIGHT, state.strings, slid)
         context.restore()
       }
 
