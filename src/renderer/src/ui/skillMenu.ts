@@ -173,13 +173,8 @@ export function createSkillMenu(): SkillMenu {
       const { icons, frame, caption, count } = art
       const place = menuPlace(viewWidth, viewHeight, counter)
 
-      // 0x4591F0: the caption of the cursor's cell, then the frame.
-      const under = slots[cursor]
-      const said = under === undefined ? null : captionOf(under, skillName(strings, under.skill))
-      if (said) {
-        const at = captionPoint(place)
-        ;(said.grey ? caption.grey : caption.white).draw(context, said.text, at.x, at.y)
-      }
+      // 0x4591F0: the frame. Its pieces go through the library's sort list;
+      // its caption, below, is printed over them.
       for (const piece of framePieces(place, viewWidth)) {
         context.drawImage(frame.get(piece.name).image, piece.x, piece.y)
       }
@@ -198,6 +193,16 @@ export function createSkillMenu(): SkillMenu {
 
       const mark = highlightPoint(place, Math.min(cursor, CELLS - 1))
       context.drawImage(icons.get(HIGHLIGHT).image, mark.x, mark.y)
+
+      // 0x4591F0 again: the cursor's cell's caption along the strip, which is
+      // opaque, so it is laid last.
+      const under = slots[cursor]
+      const said = under === undefined ? null : captionOf(under, skillName(strings, under.skill))
+      if (said) {
+        const at = captionPoint(place)
+        const letters = said.grey ? caption.grey : caption.white
+        letters.draw(context, said.text, at.x, at.y)
+      }
     }
   }
 }

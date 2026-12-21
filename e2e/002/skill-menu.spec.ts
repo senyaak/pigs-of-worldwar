@@ -56,7 +56,8 @@ interface Seen {
   /** The share of opaque pixels over the frame's body. */
   body: number
   /** Caption pixels along the strip: SMALL's bright body, 248, as painted
-   * white (255) or grey (128), 248 or 124. */
+   * white (255) or grey (128), 248 or 124. The font's own mid greys can
+   * read as 124 under white too; under grey nothing is left above 235. */
   white: number
   grey: number
 }
@@ -100,8 +101,8 @@ const seen = (page: Page): Promise<Seen> =>
  * a time; returns that cell. */
 async function cursorTo(page: Page, from: number, skill: number): Promise<number> {
   const index = await page.evaluate((skill) => {
-    const pow = (window as unknown as { pow: { carrying(): { skill: number }[] } }).pow
-    return pow.carrying().findIndex((slot) => slot.skill === skill)
+    const pow = (window as unknown as { pow: { debug: { carrying(): { skill: number }[] } } }).pow
+    return pow.debug.carrying().findIndex((slot) => slot.skill === skill)
   }, skill)
   expect(index, `skill ${skill} is carried, after cell ${from}`).toBeGreaterThan(from - 1)
   for (let step = from; step < index; step++) await tap(page, 'turnRight')
@@ -112,11 +113,12 @@ test('the skill menu stands at W − 312 in its FACETIMS frame, captions white o
   const { page } = app
   await openBattle(page, 'LIBERATE')
 
-  // Three grenades and a TNT with none left, at the end of the pig's pack.
+  // Three grenades and a mortar with none left, at the end of the pig's pack:
+  // LIBERATE's grunt carries neither.
   await page.evaluate(() => {
     const pow = (window as unknown as { pow: { give(skill: number, amount: number): boolean } }).pow
     pow.give(19, 3)
-    pow.give(37, 0)
+    pow.give(28, 0)
   })
   const before = await seen(page)
   expect(before.body, 'no menu before it is opened').toBeLessThan(0.5)
@@ -137,17 +139,17 @@ test('the skill menu stands at W − 312 in its FACETIMS frame, captions white o
   expect(grenade.outside, 'and not before').toBeLessThan(0.5)
   expect(grenade.body, 'the frame covers its body').toBeGreaterThan(0.95)
   // exe: 0x4593A3..0x4593C5 — GRENADE X3 is printed white.
+  // SMALL's own mid greys stay mid grey under white, so only the body tells.
   expect(grenade.white, 'the caption is white').toBeGreaterThan(60)
-  expect(grenade.grey, 'and not grey').toBeLessThan(5)
 
-  // exe: 0x4593C7..0x4593DA — TNT X0 is printed grey (128, 128, 128).
-  await cursorTo(page, at, SKILL.TNT)
+  // exe: 0x4593C7..0x4593DA — MORTAR X0 is printed grey (128, 128, 128).
+  await cursorTo(page, at, SKILL.MORTAR)
   await page.waitForTimeout(100)
-  const tnt = await seen(page)
-  await page.screenshot({ path: test.info().outputPath('skill-menu-tnt.png') })
-  test.info().annotations.push({ type: 'seen', description: JSON.stringify({ before, grenade, tnt }) })
-  expect(tnt.grey, 'the caption is grey').toBeGreaterThan(60)
-  expect(tnt.white, 'and not white').toBeLessThan(5)
+  const mortar = await seen(page)
+  await page.screenshot({ path: test.info().outputPath('skill-menu-mortar.png') })
+  test.info().annotations.push({ type: 'seen', description: JSON.stringify({ before, grenade, mortar }) })
+  expect(mortar.grey, 'the caption is grey').toBeGreaterThan(60)
+  expect(mortar.white, 'and not white').toBeLessThan(5)
 
   // exe: 0x4594CF..0x459540 — once shut it slides out over five pictures and
   // is gone (the panel clears the slot, 0x459AA1).

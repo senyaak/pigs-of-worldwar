@@ -182,8 +182,30 @@
 - `[exe]` The heart's ×2: the original's plate heart is a GLYPH of the plate
   font, blinking, riding the same ×2 vertical stretch the battle draws every
   glyph with (text/notes.md).
-- `[gap]` **The power gauge and the weapon icons wait for a weapon.**
-  `newpow1..7` and `powg1` are the gauge — which the original shows only when
-  the weapon in hand needs one — and `FACETIMS.MAD`, despite the name, holds
-  `wepn01..20` with the crosshair and pointers. The slot they go in is drawn
-  and deliberately empty.
+- `[gap]` **The power gauge waits for a weapon.** `newpow1..7` and `powg1` are
+  the gauge — which the original shows only when the weapon in hand needs one.
+- `[exe]` **The skill menu stands against the right edge in a frame of twenty
+  FACETIMS pieces, and slides in and out in five pictures each way**
+  (`skills/menu-draw.md`, 0x4591F0 and 0x459550). The frame is `wepn01..wepn20`
+  of `FACETIMS.MAD`, five across and four down, 64 px apart, the last row 51
+  tall: a brass grid of four by four windows over the caption's strip, its left
+  edge at W − 312 and its top 107 px above the screen's middle, its own right
+  side 8 px past the edge. `MENUTIMS.MAD`'s `menu.bmp` is loaded and never drawn
+  (0x4576DE). The weapon slot's counter slides it through the table 0x4D1954:
+  5, 10, 70, 90, 100 % on the way in, 87, 65, 5, 2, 0 % on the way out after it
+  shuts; a menu shut before it came all the way in vanishes at once and comes
+  back from there. The icons stand four by four from W − 309 (+16, +88, +157,
+  +229 across, +25, +71, +117, +164 down), the highlight 15 left and 11 up of
+  its icon, a cell's count at its icon's top left, 9 for more. The caption, in
+  the battle's SMALL letters from 25 in and 215 down, reads `GRENADE X3`, or the
+  name alone for an unlimited skill: white, or grey (128) for none left.
+  `lib/game/menuSlide.ts`, `src/renderer/src/ui/skillMenuLayout.ts`,
+  `src/renderer/src/ui/skillMenu.ts`; `unit/skillMenuDraw.spec.ts`,
+  `e2e/002/skill-menu.spec.ts`.
+- `[gap]` **What the skill menu does not draw yet** (`skills/menu-draw.md`): a
+  cell's count is the frontend's CHARS2 letters where the exe blits one 6×10
+  digit of `smlfont.bmp`; a cell with none left is not half-toned with
+  `smlhalft.bmp`; a newly chosen skill's icon and the highlight do not fly to
+  the weapon slot as the menu slides away; the cursor's moves are the remake's,
+  not 0x4930BF..0x4932DE's; and SKIP TURN follows the pig's skills where the
+  builder puts it in the last cell, 15 (`skills/menu.md`).
