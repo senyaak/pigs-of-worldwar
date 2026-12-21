@@ -3,8 +3,9 @@
 // `[exe]` `weapons/fire/press-camera.md` (the disasm repo, read for
 // senyaak/pigs-disasm#145): pressing fire with 37 TNT asks for camera mode
 // 0x10 (`Pig::Fire`, 0x469501), and the camera slides round to a low
-// three-quarter view of the pig — about 1450 out on the flat, 768 above the
-// ground, 113° round from the way it faces — looking straight at it
+// three-quarter view of the pig — about 1470 out on the flat, 768 above the
+// ground, 113° round from the way it faces, behind it and off to its left
+// (`library/handedness.md`) — looking at the middle of the pig
 // (§ The press's branch, 0x4A3895..0x4A3A10). The settle point, the glide,
 // the climb and the doubled distance are pinned headless
 // (unit/pressCamera.spec.ts); this is what the player sees.
@@ -25,6 +26,8 @@ import { tap } from '../controller'
 import { openBattle } from '../load'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { provingGroundBlocks } from '../../src/lib/game/provingTerrain'
+import { aboutY, turn } from '../../src/lib/game/quaternion'
+import { PIG_HEADING_OFFSET } from '../../src/lib/game/skeleton'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 
 const TNT = 37
@@ -58,6 +61,11 @@ interface Look {
   flat: number
   /** Degrees round from the way the pig faces. */
   round: number
+  /** From the pig to the lens on the game's ground plane, and the pig's
+   * heading. */
+  dx: number
+  dz: number
+  heading: number
   shown: Rgb[]
   hidden: Rgb[]
 }
@@ -87,7 +95,7 @@ const look = (page: Page): Promise<Look | null> =>
     debug.paintActing(false)
     const hidden = debug.pixelsFrom(eye, at, spots)
     debug.paintActing(true)
-    return { eye, flat, round, shown, hidden }
+    return { eye, flat, round, dx: eye.x - pig.x, dz: -eye.z - pig.z, heading: debug.currentHeading(), shown, hidden }
   })
 
 /** How far apart two pixels may be, over the three channels, and still be
@@ -148,21 +156,30 @@ test('pressing fire with TNT puts the camera low round the pig, looking straight
     .toBe(true)
   if (seen === null) throw new Error('no look was taken')
   const taken: Look = seen
-  // exe: weapons/fire/press-camera.md § Where it settles — a little under
-  // 1450 out on the flat, and held at 0x300 = 768 over the ground under it
-  // (0x4A0BDD..0x4A0C1B), give or take the glide's 20 (0x4A0C68). The view
-  // looks at the pig's hip, not its soles (docs/facts/camera.md), so the
-  // flat figure comes out a little longer than the note's.
+  // A picture for `## Play` to be looked at by hand; nothing reads it.
+  await page.screenshot({ path: test.info().outputPath('press-view-tnt.png') })
+  // exe: weapons/fire/press-camera.md § Where it settles — 1472..1473 out on
+  // the flat with the view on the middle of the pig, and held at 0x300 = 768
+  // over the ground under it (0x4A0BDD..0x4A0C1B), give or take the glide's
+  // 20 (0x4A0C68).
   const ground = new TerrainQuery(provingGroundBlocks())
   const up = taken.eye.y + ground.surface(taken.eye.x, -taken.eye.z)
-  expect(taken.flat, 'out on the flat').toBeGreaterThan(1350)
-  expect(taken.flat, 'out on the flat').toBeLessThan(1600)
+  expect(taken.flat, 'out on the flat').toBeGreaterThan(1472 - 30)
+  expect(taken.flat, 'out on the flat').toBeLessThan(1473 + 30)
   expect(up, 'up from the ground under the lens').toBeGreaterThan(768 - 25)
   expect(up, 'up from the ground under the lens').toBeLessThan(768 + 25)
   // exe: weapons/fire/press-camera.md § Where it settles — 113° round from the
   // pig's facing (the heading less 0x300, 0x4A3968..0x4A3976).
   expect(taken.round, 'round from the pig’s facing').toBeGreaterThan(104)
   expect(taken.round, 'round from the pig’s facing').toBeLessThan(122)
+  // exe: § The press's branch step 4 with library/handedness.md — behind the
+  // pig and off to its LEFT, the side of its model's +z, turned the way the
+  // scene turns the art (`heading + PIG_HEADING_OFFSET`, lib/game/skeleton.ts).
+  const facing = aboutY(taken.heading + PIG_HEADING_OFFSET)
+  const left = turn(facing, { x: 0, y: 0, z: 1 })
+  const nose = turn(facing, { x: 1, y: 0, z: 0 })
+  expect(taken.dx * left.x + taken.dz * left.z, 'out along the pig’s left').toBeGreaterThan(0.8 * taken.flat)
+  expect(taken.dx * nose.x + taken.dz * nose.z, 'behind the pig').toBeLessThan(0)
   // …and looking straight at the pig: it fills the middle of the picture.
   expect(differing(taken.shown, taken.hidden), 'the pig is not in the middle of the canvas').toBeGreaterThan(0.5)
 })

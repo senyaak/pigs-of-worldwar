@@ -4,7 +4,6 @@
 import { unseen } from '../../../../lib/game/snapshot'
 import { aimRadians } from '../../../../lib/game/aim'
 import { barrelCamFor } from '../../../../lib/game/barrelCam'
-import { originY } from '../../../../lib/game/body'
 import { weaponLayer } from '../../../../lib/game/controls'
 import { HandRow } from '../../../../lib/game/handRow'
 import { StrikeLook } from '../../../../lib/game/strikeCamera'
@@ -89,14 +88,14 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   }
   // THE PRESS VIEW: fire pressed with a mine, a charge or a hero or scout
   // skill, and the camera low round the acting pig while it acts the skill
-  // out — the exe's mode 0x10, on the pig, looking at its body origin
+  // out — the exe's mode 0x10, on the pig, looking at the middle of its box
   // (lib/game/pressView.ts says how long, three/chase.ts `press` where).
   // A blast, a death or a body thrown takes the camera off it, above.
   if (acting && state.now.pressing) {
     const stance = drawnStance(core, soldier)
     const shot = pigShot(core, soldier.pig.id)
     chase.press(
-      { x: stance.x, y: originY(stance.y, soldier.pig.body), z: stance.z },
+      { x: stance.x, y: stance.y, z: stance.z },
       stance.heading,
       shot !== undefined && shot.sheltered,
       delta
