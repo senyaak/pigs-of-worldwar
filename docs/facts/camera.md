@@ -283,4 +283,5 @@
   (senyaak/pigs-of-worldwar#1130) and the remake rides the blast spot in the
   chase meanwhile (the aftermath). A round that hits a pig sets a hit camera
   of its own (`weapons/fire/hit-by-projectile.md`, 0x478977, its kind tests
-  0x47897C..0x478993), whose mode is unread; not built.
+  0x47897C..0x478993), whose mode is unread; not built (the read is
+  senyaak/pigs-disasm#965).
