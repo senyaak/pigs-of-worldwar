@@ -47,7 +47,6 @@ import { buildBlockers, fadeBlockers } from './battle/seeThrough'
 import { show } from './battle/show'
 import { soundWorld } from './battle/soundWorld'
 import { createSceneState } from './battle/state'
-import { createSubject } from './battle/subject'
 import { survey } from './battle/survey'
 import { createChase } from './chase'
 import { projectDamage } from './damageNumbers'
@@ -325,7 +324,6 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // buried in it.
     return y - query.surface(x, z) > 100
   })
-  const subject = createSubject()
   /** …and the puff each hoof throws, heard off the step itself
    * (three/hoofPuffs.ts). */
   const hoofPuffArt = createHoofPuffArt(root)
@@ -358,7 +356,6 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     chase,
     airDropArt,
     onCollected,
-    subject,
     hoofPuffArt,
     hurtSmokeArt,
     targetMarkerArt,
@@ -489,7 +486,6 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     dropInArt,
     marker,
     chase,
-    subject,
     link,
     engine,
     battle,

@@ -16,7 +16,6 @@ import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
 import type { Squad } from '../squad'
 import type { TargetMarkerArt } from '../targetMarkerArt'
-import type { Subject } from './subject'
 
 /** What the scene's listeners act on — hung before the engine is built, so
  * before most of the scene's core exists (`listen`). */
@@ -28,7 +27,6 @@ export interface SceneListeners {
   chase: Chase
   airDropArt: AirDropArt
   onCollected: (collected: Collected) => void
-  subject: Subject
   /** The puffs the hooves throw (three/hoofPuffs.ts). */
   hoofPuffArt: HoofPuffArt
   /** …and the puffs a hurt pig lets go (three/hurtSmokeArt.ts). */
@@ -62,7 +60,6 @@ export const listen = (scene: SceneListeners): void => {
     chase,
     airDropArt,
     onCollected,
-    subject,
     hoofPuffArt,
     hurtSmokeArt,
     targetMarkerArt,
@@ -90,13 +87,6 @@ export const listen = (scene: SceneListeners): void => {
       // A rider let go of its JETPACK: the puff where the pack was, and the
       // canopy has its back now (three/jetpackArt.ts).
       packLetGo: ({ at }) => jetpackArt.letGo(at),
-      // A BLOW HAS THROWN A BODY: the camera goes with it (see `flungWatch`).
-      // The newest throw wins — a blast that catches two pigs is watched on
-      // the last one it reached, which is the one still moving.
-      flung: ({ pig, at }) => {
-        subject.flungWatch = { pig, x: at.x, z: at.z, still: 0, age: 0 }
-        subject.sawFling = true
-      },
       // A death has finished playing out: the body comes off the scene and, a
       // land death's alone, the boots go down where the engine put them
       // (lib/game/corpses.ts, `bootsAt`). The blast that goes with it arrives
