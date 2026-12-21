@@ -92,6 +92,7 @@ export const settling = ({
   tumbles,
   corpses,
   airDrops,
+  wreckCrates,
   walkHome,
   madRun,
   jetpack,
@@ -173,7 +174,13 @@ export const settling = ({
   // (lib/game/buildings.ts, `INOUT_CLIP`).
   state.climbing !== null ||
   numbers.live() > 0 ||
-  airDrops.falling() > 0
+  airDrops.falling() > 0 ||
+  // …and the crate a downed ambient airship let fall, on the awake list from
+  // its wake to its landing (0x4A97CE, 0x46640E; 0x415428), then sinking in
+  // water, which raises `[0x537FC0]` each of its 25 frames (0x4648F2)
+  // (lib/game/wreckCrates.ts).
+  wreckCrates.falling() > 0 ||
+  wreckCrates.sinking()
 
 /**
  * Whether the drop, the opening's or an arrival's, is still holding the turn
