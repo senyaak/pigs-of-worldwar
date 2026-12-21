@@ -27,10 +27,11 @@ import type { MapObject } from '../formats/pog'
 export interface PigSpawn {
   x: number
   z: number
-  /** Where the SOLES start, game space (Y-down). A marker does not carry one
-   * — the ground does — so whoever fields the squad drops the pig on the
-   * terrain and says where that was; without it a pig starts at zero and the
-   * first frame of its turn puts it right. */
+  /** Where the SOLES start, game space (Y-down): a pig that drops is built on
+   * its marker, which the lift reads back (lib/game/muster.ts, `builtAt`), and
+   * one that stands is stood on the terrain by whoever fields the squad.
+   * Without it a pig starts at zero and the first frame of its turn puts it
+   * right. */
   y?: number
   /** How big this pig's body is, measured off its own art (lib/game/body.ts).
    * Absent where there is no art — the pure specs field squads with none. */
