@@ -11,7 +11,8 @@ overlay 0x4808C0 (`frontend/display-overlay.md`). The timing is in
 ## When
 
 - `[exe]` **After every battle**, over the battle's last frame, unless the
-  game is being quit: the zero branch (0x47E588). Here that is every campaign
+  game is being quit: the dim first (0x4820E0 at 0x47E481, gated on the quit
+  latch at 0x47E47C), then the zero branch (0x47E588). Here that is every campaign
   and skirmish battle that ends in a verdict, the pause's ABORT included (it
   is a loss). `[deliberate]` The remake's own walk-out of a battle is taken as
   quitting and shows none, and a battle opened from the remake's own doors
@@ -20,13 +21,21 @@ overlay 0x4808C0 (`frontend/display-overlay.md`). The timing is in
   taken before the battle's view is freed.
 - `[exe]` **Before a one-player mission**, over the screen it leaves: the
   picture branch over the world map (0x47E06B, 0x47E8CA); before the training
-  ground (map 10) twenty frames of dim first (0x4820E0), then the zero branch
+  ground (map 10) the dim first (0x4820E0 at 0x47E065, 0x47E8A6), then the zero branch
   (0x47E8AC). A game of more than one player has none before its mission.
 - `[exe]` **On the way back to the front end** after a debrief left by
   CONTINUE or EDIT SQUAD, whether or not films played: the picture branch over
   `pigbkpc1` (0x47E7B4, 0x47E809).
 
 ## What runs
+
+- `[exe]` **The dim** (0x4820E0): the screen as it stands is copied off and
+  laid back twenty times, each under a black rectangle over the whole screen
+  at alpha 4, 8 … 80 (0x48213C..0x48219B), so the picture ends about a third
+  dark. It reads no clock: each frame is one picture shown, and the flip holds
+  that to one a display refresh (`scale/frontend-frame-rate.md` § The picture
+  holds the pace), a third of a second at 60 Hz. The zero branch then copies
+  the dimmed screen and runs over it.
 
 - `[exe]` **The zero branch**: the grunt runs in at z 1000, y −20, from
   ±(W + 200) on a random side (`rand() % 2`, odd from the right), stops in

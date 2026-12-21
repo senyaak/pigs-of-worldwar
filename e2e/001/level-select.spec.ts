@@ -158,14 +158,13 @@ test('R2 SURVIVAL-NOVICE opens its list; the lit level is the battle s map', asy
   expect(app.errors()).toEqual([])
 })
 
-test('R3 GENERATE and LEVEL SETUP light and stay; ESC leaves the list, then the screen', async ({ app }) => {
+test('R3 LEVEL SETUP lights and stays; ESC leaves the list, then the screen', async ({ app }) => {
   const { page } = app
   await openFor(page, 2)
-  // senyaak/pigs-of-worldwar#545, #695: the records they lead to are not built.
-  for (const item of ['GENERATE', 'LEVEL SETUP']) {
-    await choose(page, item, 'levelSelect')
-    expect(await focus(page)).toBe('items')
-  }
+  // senyaak/pigs-of-worldwar#695: the record it leads to is not built.
+  // GENERATE's record 29 is e2e/001/generate-level.spec.ts's.
+  await choose(page, 'LEVEL SETUP', 'levelSelect')
+  expect(await focus(page)).toBe('items')
   await choose(page, 'DEATH MATCH', 'levelSelect')
   expect(await focus(page)).toBe('list')
   expect((await labels(page, 'levelSelect'))[0]).toBe('ICE-FLOW')

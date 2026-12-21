@@ -1,5 +1,6 @@
 import type { FailureReport } from '../../lib/failures'
 import type { LaunchSettings } from '../../lib/game/launchSettings'
+import type { LevelParameters } from '../../lib/game/generated/levelCode'
 import type { SetUpSide } from '../../lib/game/multiPlayerSetup'
 import type { Found, NetEvent, NetPlayer, PlayerId, Provider, Said } from '../../lib/game/network/wire'
 
@@ -177,6 +178,25 @@ export type LoadProvingGroundResult =
     }
   | { ok: false; error: string }
 
+/** What a generated level is made from (main/generatedLevel.ts). */
+export interface GeneratedLevelRequest {
+  parameters: LevelParameters
+  seed: number
+  pigsOnField: number
+}
+
+/** A generated level: made by the engine, in the shapes a shipped map's ground
+ * and records come in, and the generator's stream where the objects left it
+ * (main/generatedLevel.ts). */
+export type LoadGeneratedLevelResult =
+  | {
+      ok: true
+      terrain: { blocks: TerrainBlock[]; textures: TerrainTexture[] }
+      objects: { objects: MapObject[]; props: MapProp[] }
+      generator: number
+    }
+  | { ok: false; error: string }
+
 export interface SoundEntry {
   id: number
   path: string
@@ -223,6 +243,7 @@ export interface Api {
   loadTerrain(relPath: string): Promise<LoadTerrainResult>
   loadMapObjects(relPath: string): Promise<LoadMapObjectsResult>
   loadProvingGround(): Promise<LoadProvingGroundResult>
+  loadGeneratedLevel(request: GeneratedLevelRequest): Promise<LoadGeneratedLevelResult>
   loadSoundBank(relPath: string): Promise<LoadSoundBankResult>
   loadSound(relPath: string): Promise<LoadSoundResult>
   /** One film's bytes, by the name the exe opens it by: `fmv 03` is

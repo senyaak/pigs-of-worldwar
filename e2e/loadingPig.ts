@@ -8,7 +8,8 @@
 // screen the picture branch is 255 + 1776 + 585 + 2·(640 + 200) ms, about
 // 4.3 s; the zero branch is 2·W + 585 + 1776 ms over a screen W wide — after a
 // battle W is the battle picture's own width, the launcher's Display Mode,
-// about 4.4 s at the widest, 1024. The ceiling below holds that and the grunt's
+// about 4.4 s at the widest, 1024, with the dim's twenty display refreshes
+// before it (0x4820E0, 0x47E481). The ceiling below holds that and the grunt's
 // art loading on the first one.
 
 import { expect } from '@playwright/test'

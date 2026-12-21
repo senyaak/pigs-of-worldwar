@@ -8,13 +8,17 @@ SELECT LEVEL → GENERATE). The reading is in the disasm repo:
 (the terrain codes, the fitting, the interior), `objects/hull-water-reach.md`
 § The generated level makes its own ground (the tile pass, the large sites),
 `objects/gen-objects.md` (the objects, pigs, crates and mines) and
-`frontend/level-code.md` (the code). `lib/game/generated/`; specs
-`unit/generatedGround.spec.ts` and `unit/generatedObjects.spec.ts`.
+`frontend/level-code.md` (the code), `frontend/custom-generated-level.md`
+(CUSTOM LEVEL OPTIONS and the launch). `lib/game/generated/`; specs
+`unit/generatedGround.spec.ts`, `unit/generatedObjects.spec.ts` and
+`unit/generateLevel.spec.ts`, `e2e/001/generate-level.spec.ts`.
 
 What is built is a pure engine module: from a code to the PMG buffer the exe
 would hold, its mines included, and the object list it loads; then, on the
-loaded map, where the pigs drop and the crates stand. Nothing opens a
-generated level yet: the GENERATE menu and the load are #545.
+loaded map, where the pigs drop and the crates stand. GENERATE's screens
+([menu.md](menu.md)) launch it: the main process makes the ground and the
+objects (`main/generatedLevel.ts`) and the battle opens on them with every
+side dropped (`fielding.ts`).
 
 ## The code
 
@@ -27,6 +31,26 @@ generated level yet: the GENERATE menu and the load are #545.
   level. `frontend/level-code.md` § From a code. `levelFromCode`.
 - `[exe]` **The generator draws from the C runtime's `rand`** (0x4AE3E0), not
   from the battle's stream. `crtRand.ts`.
+- `[exe]` **RANDOM's code is fresh each time**: `srand` of the front end's
+  frame count `[0x51178C]` (0 at start, +1 every frontend frame,
+  0x42749A..0x4274A1), the first draw kept as the next seed, 49 draws thrown
+  away, then eleven letters `rand % 26` from A (0x41A650..0x41A69C). So the
+  code depends on how long the front end has run and on the codes made before.
+  `frontend/level-code.md` § A fresh code. `freshCode`, `frontendRandom.ts`;
+  the frames are counted in `ui/frontendFrames.ts` while a front-end record is
+  up.
+- `[exe]` **A custom level's parameters are CUSTOM LEVEL OPTIONS' rows**
+  through 0x41A7D0's tables (water `{10, 5, 0}`, height `{3, 6, 10}`, mines
+  `{0, 5, 10}`, large `{0, 4, 10}`), THEME the set, MIRRORED and SKY as they
+  stand, PICK-UPS the crates, and the hills `T / 2` drawn from wherever the
+  runtime's stream stands; then a fresh code is made (0x41A89E) and hashed
+  from the 26 that routine leaves in `ecx`, not from 3 (0x41A685, 0x41A507).
+  So the same rows give a new ground every launch. A code level keeps the
+  PICK-UPS row as it stands. `frontend/custom-generated-level.md` § The
+  launch. `customLevel.ts`, `launch.ts`.
+- `[exe]` **The map is the set's**: id `0x35 + set`, GENSNOW, GENDESRT,
+  GENBRACK, GENMUD, GENCHALK, GENLAVA (0x41A4F3..0x41A4FD).
+  `GROUND_SET_MAPS`.
 
 ## The ground
 
@@ -122,9 +146,17 @@ generated level yet: the GENERATE menu and the load are #545.
   over — the row for two teams; for more, the column for the second team, the
   row for the third, both for the fourth — and is not tested against the busy
   grid (a defect, [exe-fixes.md](exe-fixes.md)). 0x453CF0..0x453E66.
-- Putting the pigs there, turning them and keeping the spawn points are the
-  level load's (#545); so is the yaw a pig is made with before the turn,
-  which the reading leaves open (`objects/gen-objects.md` § Open).
+- **The level load puts them there** (`fieldGenerated`): every side that was
+  set up, `pigsPerSide` pigs each, side after side (0x4A68D0), each at its
+  tile's centre and its side's spawn point there. On one machine the drop
+  draws from the clock's stream (`dropStream`, 0x45398A..0x4539A2).
+- `[gap]` **A dropped pig is left "in the parachute state at ground height"**
+  (0x453ECE..0x453ED7); what that state does with it there is unread
+  (`parachute/drop-heights.md` § What is still open). Here it stands:
+  senyaak/pigs-disasm#970.
+- `[gap]` **The yaw a pig is made with before the turn** is unread
+  (`objects/gen-objects.md` § Open): here its facing is the turn alone:
+  senyaak/pigs-disasm#970.
 
 ## The crates
 
@@ -136,21 +168,27 @@ generated level yet: the GENERATE menu and the load are #545.
   draws are one budget of 1000 for the whole level, and the weighted pick is
   off by one, so 50 JETPACK comes out 4 times in 30 and 58 AIR STRIKE never
   (both defects, [exe-fixes.md](exe-fixes.md)). 0x4532B0. `crates.ts`.
-- Making each a pickup is the level load's (#545): its skill goes to the
-  constructor as it stands, not through the crate byte table a map's records
-  take (`lib/game/pickups.ts`), and the network game's swap is the
-  constructor's.
+- `[gap]` **The crates are not placed yet**: the level load does not call
+  `placeCrates`, so a generated level has no crate. Making each a pickup goes
+  through the constructor as it stands, not through the crate byte table a
+  map's records take (`lib/game/pickups.ts`), and the network game's swap is
+  the constructor's: senyaak/pigs-of-worldwar#1413.
 
 ## Not built yet
 
-- `[gap]` **Opening a generated level**: the GENERATE menu and the level load
-  that would call `generateGround`, `largeObjects`, `dropPigs` and
-  `placeCrates` are #545.
+- `[gap]` **The pregame card** a generated level opens on (PLAY THIS LEVEL /
+  GENERATE ANOTHER): senyaak/pigs-of-worldwar#890. The battle opens directly.
+- `[gap]` **The sky**: the launch looks the mood `{6, 8, 2, 5}[sky]` up in the
+  mission records (`frontend/custom-generated-level.md` § The launch); here a
+  generated map takes the default mood, 6, whatever its SKY:
+  senyaak/pigs-of-worldwar#1414.
 - `[gap]` **The mirrored level's ground** (CUSTOM LEVEL OPTIONS' MIRRORED
   row): the boxes' copies and the mines' second field are not built; a code
-  never sets it. `terrain/gen-ground.md` § The mirrored level. The pigs'
+  never sets it (#1424). `terrain/gen-ground.md` § The mirrored level. The pigs'
   mirror is built.
 - **Open in the reading**: the bytes the generator never writes — each
   vertex's baked light among them — are what the game's heap held
   (`terrain/gen-ground.md` § Reads before writes); here they are 0, as in the
-  emulator.
+  emulator. So a generated level's ground draws black under the sky, its
+  textures on the map in the corner: what the game shows there is not
+  measured (senyaak/pigs-disasm#971).

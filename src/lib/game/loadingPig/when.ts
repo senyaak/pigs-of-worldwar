@@ -38,6 +38,15 @@ export function afterBattle(quitting: boolean): CrossingBranch | null {
   return quitting ? null : CrossingBranch.Over
 }
 
+/**
+ * After a battle, first of all, the dim (0x4820E0, called at 0x47E481): the
+ * battle's last picture darkens over twenty frames — unless the game is being
+ * quit (`[g+1]`, 0x47E47C). The crossing then runs over the dimmed screen.
+ */
+export function dimAfterBattle(quitting: boolean): boolean {
+  return !quitting
+}
+
 /** On the way back to the front end after the debrief, the films or none
  * played (0x47E7DC..0x47E809): the picture branch over `pigbkpc1`. */
 export const BACK_TO_FRONTEND_PICTURE = 'pigbkpc1'

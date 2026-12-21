@@ -9,6 +9,7 @@ import type { LaunchSettings } from '../../../lib/game/launchSettings'
 import type { SelectPigRow } from '../../../lib/game/selectPigOption'
 import type { SetUpSide } from '../../../lib/game/multiPlayerSetup'
 import type { ScoreGame } from '../../../lib/game/deathMatch'
+import type { GeneratedLevel } from '../../../lib/game/generated/launch'
 import type { Random } from '../../../lib/game/random'
 import { createSpeech } from '../audio/speech'
 import { createBattleInput } from '../input/battleInput'
@@ -70,6 +71,9 @@ export interface BattleView {
    *
    * `selectPig` is FIELD CONDITIONS' SELECT PIG row as the front end keeps it
    * (lib/game/selectPigOption.ts). Left out, its default, OFF.
+   *
+   * `generated` is the level GENERATE made, whose map `name` is its set's
+   * (lib/game/generated/launch.ts); null for a level with files.
    */
   open(
     name: string | undefined,
@@ -81,7 +85,8 @@ export interface BattleView {
     trees?: Random,
     setUp?: readonly SetUpSide[],
     scoreGame?: ScoreGame | null,
-    selectPig?: SelectPigRow
+    selectPig?: SelectPigRow,
+    generated?: GeneratedLevel | null
   ): Promise<Opened>
   close(): void
   /** Whether the dashboard has finished arriving over the battle — what the
@@ -192,8 +197,8 @@ export function initBattle(
     // MULTI-PLAYER screen made a MENU action change it, and then ONE PLAYER
     // opened CAMP's squad on LIBERATE's terrain. It cost a spec three phases
     // away — the pig walked into water it should never have been near.
-    open: (name, drop, wearing, own, players, roll, trees, setUp, scoreGame, selectPig) =>
-      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame, selectPig),
+    open: (name, drop, wearing, own, players, roll, trees, setUp, scoreGame, selectPig, generated) =>
+      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame, selectPig, generated),
     arrived: () => hud.arrived(),
     lastScreen: () => state.lastScreen,
     close() {
