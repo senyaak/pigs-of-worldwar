@@ -8,18 +8,7 @@ import { test, expect } from '@playwright/test'
 
 import { CAMPAIGN, CAMPAIGN_LENGTH, MAP_NAMES, fieldedAt, showsDebrief } from '../src/lib/game/missions'
 import { fall, fallenCount, newSquad } from '../src/lib/game/roster'
-import {
-  bankReplay,
-  finishMission,
-  medalsAt,
-  medalsWon,
-  missionReward,
-  newGame,
-  parse,
-  serialise,
-  survivalBonus
-} from '../src/lib/game/save'
-import { newArmySettings } from '../src/lib/game/armySettings'
+import { medalsWon, missionReward, survivalBonus } from '../src/lib/game/save'
 import { RowFace, debriefRows } from '../src/renderer/src/ui/debriefRows'
 
 const NAMES = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT']
@@ -82,17 +71,6 @@ test("R1 (#733): BAY's debrief starts its special bonus at one, every other map'
   // lost, the free one, and five for a fifth position. One down keeps it.
   expect(missionReward(bay, medalsWon(bay, 0, []))).toBe(1 + 1 + 1 + 5)
   expect(missionReward(bay, medalsWon(bay, 1, []))).toBe(1 + 1 + 5)
-})
-
-test("BAY's free medal is on the record once: a save keeps it, a replay is not paid it again", { tag: '@nodata' }, () => {
-  // The record and the replay are the remake's own (lib/game/save.ts); the
-  // medal in it is 0x484846's.
-  const at = '2026-12-15T00:00:00Z'
-  const save = { ...newGame('PIGS', 0, squadOf(), at), position: 15, tokens: 10 }
-  const won = medalsWon(15, 0, [])
-  const after = parse(serialise(finishMission(save, save.squad, 18, at, won), newArmySettings()))
-  expect(after && medalsAt(after, 15)).toEqual(won)
-  expect(after && bankReplay(after, 15, won, at)).toBeNull()
 })
 
 test('R1: five rows always, the benched in their plain face', { tag: '@nodata' }, () => {

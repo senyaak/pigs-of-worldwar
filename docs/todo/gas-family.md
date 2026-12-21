@@ -13,5 +13,3 @@ smallest first:
   Whether a cloud's sweep reaches a riding body at all is not read; the
   remake's gas touches no pig inside anything
   ([senyaak/pigs-disasm#311](https://github.com/senyaak/pigs-disasm/issues/311)).
-- **FREEZE's edges**: the SELECT PIG arm waits on the option
-  ([#495](https://github.com/senyaak/pigs-of-worldwar/issues/495)).

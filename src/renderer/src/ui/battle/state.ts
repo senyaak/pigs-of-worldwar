@@ -108,8 +108,7 @@ export interface UiState {
   fallen: number[]
   /** WHICH promotion points were picked up off the ground this battle, by
    * the map object's own id - what the debrief pays as its SPECIAL BONUS,
-   * and what the save records medal by medal (lib/game/scenery.ts,
-   * lib/game/save.ts `Medals`). */
+   * medal by medal (lib/game/scenery.ts, lib/game/save.ts `Medals`). */
   points: number[]
   /** The screen as the battle left it, and the skins its sides wore — what
    * the load screen after it lies over and picks among (ui/battle/lastScreen.ts). */

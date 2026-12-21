@@ -672,6 +672,24 @@ export type BattleEvent =
       sheltered: boolean
     }
   /**
+   * **A PIG PICKED in PIG SELECTION**, the SELECT PIG option's mode 5: the
+   * side's pig is taken and the game goes to NORMAL (0x4927B8, 0x4914E7),
+   * and the pig says its turn's line again — `Pig::React(7)` on it (0x4927EF,
+   * 0x491516), with the same tests `turnBegan` carries. The side's music does
+   * not step: that is mode 4's entry alone (0x491208).
+   */
+  | {
+      kind: 'pigPicked'
+      pig: PigId
+      player: number
+      computer: boolean
+      health: number
+      voice: Pig['voice']
+      origin: Pig['origin']
+      poisoned: boolean
+      sheltered: boolean
+    }
+  /**
    * THE MACHINE DECIDED SOMETHING — the AI seat's one announcement, made per
    * decision (about once a second, lib/game/battle.ts's machine block).
    *

@@ -129,10 +129,10 @@ never lets go of a key.
   and 8) (`lib/game/drive.ts`, `lib/game/gunTurn.ts`).
 - `[gap]` **The sights do not read the bytes yet**: #430. The guided missile
   does ([weapons/guided-missile.md](weapons/guided-missile.md)).
-- `[gap]` **Picking a pig by the stick is not built**: SELECT PIG, the custom
-  game's mode 5, is not in the remake at all; there a push past 64 of 127 is
-  a direction key's press (0x492741..0x49276E). The mode is #495, and
-  the stick's part waits in #429.
+- `[exe]` **In PIG SELECTION the stick takes the pig**: under the SELECT PIG
+  option, a push past 64 either way on X or forward-back takes the cursor's
+  pig as a held walk key or a fresh FIRE does (0x492741..0x49276E;
+  `selectionPass` in `lib/game/selectPig.ts`, [turns.md](turns.md)).
 - `[exe]` **A walk key down is a bit of its own**, not only an axis: the input
   word keeps the four, and a pair held together is two bits down though the
   axis cancels to rest (0x4948EE). `Held['walkKeys']` carries it

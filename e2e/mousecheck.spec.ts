@@ -1,16 +1,13 @@
 // STANDALONE — the MOUSE drives the campaign screens end to end, with real
 // pointer events through the un-letterboxing and the click queue
-// (ui/mouseRows.ts): a menu bar, the squad's REPLAY MISSIONS, a LOAD slot.
+// (ui/mouseRows.ts): a menu bar and a LOAD slot.
 //
-// Each leg pins a bug play found on 2026-08-26, all three invisible to the
+// Each leg pins a bug play found on 2026-08-26, both invisible to the
 // pow.* state probes because they lived in geometry and in tick order:
-// - the squad's option plates are drawn with art TALLER than the rows'
-//   pitch, so START's hit box swallowed REPLAY MISSIONS whole and the
-//   pointer could never light its row (playerScreen.ts clamps the band);
 // - a click chosen INSIDE `advance` was undone by the same tick's
 //   settled-screen latch — `phase = 'here'` ran right after `choose()` set
 //   'leaving', and the LOAD screen's click died without a trace
-//   (slotScreen/missionSelect/askTraining now latch from 'arriving' only);
+//   (slotScreen/askTraining now latch from 'arriving' only);
 // - and the whole click queue only matters if a parked pointer wakes a
 //   screen at all, which is the menu leg.
 //
@@ -28,7 +25,7 @@ import { choose, FIRST_ARMY, nameTeam, saveArmy } from './menu'
 
 const ENV_DIR = path.join(TMP, 'mousecheck')
 
-test('the mouse drives menu, squad options and the load slots', async () => {
+test('the mouse drives the menu and the load slots', async () => {
   test.setTimeout(180_000)
   mkdirSync(ENV_DIR, { recursive: true })
   const envFile = path.join(ENV_DIR, '.env')
@@ -77,29 +74,7 @@ test('the mouse drives menu, squad options and the load slots', async () => {
       )
       .toBe(false)
 
-    // 3. REPLAY MISSIONS: hover ON ITS VISIBLE LETTERS lights row 10, the
-    // click opens the list — and the same point must NEVER read as START.
-    const lit = (): Promise<number> =>
-      page.evaluate(() =>
-        (window as unknown as { pow: { playerScreen: { selected(): number } } }).pow.playerScreen.selected()
-      )
-    const missions = await point('player-screen', 528, 455)
-    await page.mouse.move(missions.x - 3, missions.y)
-    await page.mouse.move(missions.x, missions.y)
-    await expect.poll(lit).toBe(10)
-    // …and the middle of START's own word walks the light BACK: its letters
-    // stand on 364..380 (ui/playerScreen.ts).
-    const startWord = await point('player-screen', 528, 372)
-    await page.mouse.move(startWord.x, startWord.y)
-    await expect.poll(lit).toBe(8)
-    await page.mouse.move(missions.x, missions.y)
-    await expect.poll(lit).toBe(10)
-    await page.mouse.click(missions.x, missions.y)
-    await expect(page.locator('#missions')).toBeVisible({ timeout: 10_000 })
-    await page.keyboard.press('Escape')
-    await expect(page.locator('#player')).toBeVisible({ timeout: 10_000 })
-
-    // 4. The LOAD screen: the click on the lit occupied slot loads it, the
+    // 3. The LOAD screen: the click on the lit occupied slot loads it, the
     // first one, saved there by keys.
     await saveArmy(page, 0)
     for (let hop = 0; hop < 6; hop++) {

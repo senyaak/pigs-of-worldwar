@@ -33,6 +33,16 @@ const menu = (
     return (pow?.battle?.menu() ?? null) as { row: number; confirming: boolean; yes: boolean } | null
   })
 
+/** The game's one audio context, as `pow.audio()` reads it (audio/mixer.ts). */
+const audio = async (page: Page): Promise<{ state: AudioContextState; time: number }> => {
+  const reading = await page.evaluate(() => {
+    const pow = (window as unknown as { pow?: { audio?(): { state: AudioContextState; time: number } | null } }).pow
+    return pow?.audio?.() ?? null
+  })
+  if (reading === null) throw new Error('the game has no audio context — pow.audio() is missing or null')
+  return reading
+}
+
 /**
  * How many pixels of the TITLE's green the dashboard is carrying.
  *
@@ -175,6 +185,14 @@ test('escape freezes the mission, and nothing in it moves', async ({ app }) => {
   // …and the turn's clock is a whole reading of the same thing: it is the
   // engine's, and the engine has not stepped.
   expect((await hud(page)).seconds).toBe(clockBefore)
+  // …but the SOUND is not stopped whole. The exe mutes the world's sounds
+  // and they play on unheard (0x43A61F..0x43A63C, anim/pause-sound.md), so the
+  // one context runs on under the menu: its clock moves.
+  const heardFrom = await audio(page)
+  expect(heardFrom.state).toBe('running')
+  await expect
+    .poll(async () => (await audio(page)).time, { message: 'the audio clock stood still under the pause' })
+    .toBeGreaterThan(heardFrom.time)
 
   // ESCAPE again lets it go, and now the same key walks.
   await tap(page, 'pause')

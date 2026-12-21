@@ -6,6 +6,7 @@
 
 import type { DetailInForce } from '../../../lib/game/detailLevel'
 import type { LaunchSettings } from '../../../lib/game/launchSettings'
+import type { SelectPigRow } from '../../../lib/game/selectPigOption'
 import type { SetUpSide } from '../../../lib/game/multiPlayerSetup'
 import type { ScoreGame } from '../../../lib/game/deathMatch'
 import type { Random } from '../../../lib/game/random'
@@ -66,6 +67,9 @@ export interface BattleView {
    *
    * `scoreGame` is a DEATH MATCH's score game and its target, or null for any
    * other battle (lib/game/deathMatch.ts, `scoreGameFor`).
+   *
+   * `selectPig` is FIELD CONDITIONS' SELECT PIG row as the front end keeps it
+   * (lib/game/selectPigOption.ts). Left out, its default, OFF.
    */
   open(
     name: string | undefined,
@@ -76,7 +80,8 @@ export interface BattleView {
     roll?: Random,
     trees?: Random,
     setUp?: readonly SetUpSide[],
-    scoreGame?: ScoreGame | null
+    scoreGame?: ScoreGame | null,
+    selectPig?: SelectPigRow
   ): Promise<Opened>
   close(): void
   /** Whether the dashboard has finished arriving over the battle — what the
@@ -187,8 +192,8 @@ export function initBattle(
     // MULTI-PLAYER screen made a MENU action change it, and then ONE PLAYER
     // opened CAMP's squad on LIBERATE's terrain. It cost a spec three phases
     // away — the pig walked into water it should never have been near.
-    open: (name, drop, wearing, own, players, roll, trees, setUp, scoreGame) =>
-      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame),
+    open: (name, drop, wearing, own, players, roll, trees, setUp, scoreGame, selectPig) =>
+      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame, selectPig),
     arrived: () => hud.arrived(),
     lastScreen: () => state.lastScreen,
     close() {

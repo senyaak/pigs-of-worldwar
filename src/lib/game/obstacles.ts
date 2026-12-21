@@ -124,9 +124,9 @@ export interface Obstacle {
   /** Mutable, and only for the boxes that move: a VEHICLE being driven, and
    * set down on the ground under it (lib/game/hullSetDown.ts), a BIG_GUN or
    * PILLBOX being turned (lib/game/drive.ts, lib/game/gunTurn.ts), and a
-   * breakable knocked loose (lib/game/wokenPieces.ts), all through
-   * `ObstacleField.moveTo`. Everything else is placed once at load and never
-   * touched. */
+   * breakable knocked loose (lib/game/wokenPieces.ts), and the ambient airship
+   * flying (lib/game/ambientAirships.ts), all through `ObstacleField.moveTo`.
+   * Everything else is placed once at load and never touched. */
   x: number
   z: number
   /** The box's upper face: SMALLER than `bottom`, because Y counts down. */
@@ -532,6 +532,8 @@ export class ObstacleField implements Obstruction {
   /** …and the ones that have been DRIVEN off their filed position, so a field
    * elsewhere can be told (`changes`). */
   private readonly shifted = new Set<number>()
+  /** The boxes put in mid-battle that no record placed (`add`). */
+  private readonly placed = new Set<number>()
   readonly obstacles: Obstacle[] = []
   /** The records that are BUILDINGS (`buildingKind`), the one class here a
    * flying pig meets with a pair of its own (`roof`). */
@@ -543,21 +545,38 @@ export class ObstacleField implements Obstruction {
       if (!obstacle) continue
       this.obstacles.push(obstacle)
       if (buildingKind(object.name) !== null) this.buildings.add(object.id)
-      // Turned any way, a box stays inside the circle round its corners.
-      const span = spanOf(obstacle)
-      const from = this.cell(obstacle.x - span, obstacle.z - span)
-      const to = this.cell(obstacle.x + span, obstacle.z + span)
-      for (let col = from.col; col <= to.col; col++) {
-        for (let row = from.row; row <= to.row; row++) {
-          const key = col * 65536 + row
-          this.buckets.set(key, [...(this.buckets.get(key) ?? []), obstacle])
-        }
-      }
+      this.file(obstacle)
     }
   }
 
   private cell(x: number, z: number): { col: number; row: number } {
     return { col: Math.floor(x / BUCKET), row: Math.floor(z / BUCKET) }
+  }
+
+  /** File a box under every cell its footprint can reach: turned any way, a box
+   * stays inside the circle round its corners. */
+  private file(box: Obstacle): void {
+    const span = spanOf(box)
+    const from = this.cell(box.x - span, box.z - span)
+    const to = this.cell(box.x + span, box.z + span)
+    for (let col = from.col; col <= to.col; col++) {
+      for (let row = from.row; row <= to.row; row++) {
+        const key = col * 65536 + row
+        this.buckets.set(key, [...(this.buckets.get(key) ?? []), box])
+      }
+    }
+  }
+
+  /** …and take it out of every cell it is filed under. */
+  private unfile(box: Obstacle): void {
+    for (const [key, list] of this.buckets) {
+      const at = list.indexOf(box)
+      if (at >= 0) {
+        const kept = [...list]
+        kept.splice(at, 1)
+        this.buckets.set(key, kept)
+      }
+    }
   }
 
   /** Everything that could reach (x, z), less whatever has been removed. */
@@ -637,14 +656,7 @@ export class ObstacleField implements Obstruction {
   moveTo(id: number, pose: ObstaclePose): void {
     const box = this.obstacles.find((one) => one.id === id)
     if (!box) return
-    for (const [key, list] of this.buckets) {
-      const at = list.indexOf(box)
-      if (at >= 0) {
-        const kept = [...list]
-        kept.splice(at, 1)
-        this.buckets.set(key, kept)
-      }
-    }
+    this.unfile(box)
     box.x = pose.x
     box.z = pose.z
     box.turn = pose.turn
@@ -657,16 +669,37 @@ export class ObstacleField implements Obstruction {
     box.halfX = pose.halfX ?? box.halfX
     box.halfZ = pose.halfZ ?? box.halfZ
     box.sloped = pose.sloped ?? box.sloped
-    this.shifted.add(id)
-    const span = spanOf(box)
-    const from = this.cell(box.x - span, box.z - span)
-    const to = this.cell(box.x + span, box.z + span)
-    for (let col = from.col; col <= to.col; col++) {
-      for (let row = from.row; row <= to.row; row++) {
-        const key = col * 65536 + row
-        this.buckets.set(key, [...(this.buckets.get(key) ?? []), box])
-      }
-    }
+    if (!this.placed.has(id)) this.shifted.add(id)
+    this.file(box)
+  }
+
+  /**
+   * **Put in a box that no record placed**, mid-battle: the AMBIENT AIRSHIP's,
+   * whose body the vehicle constructor builds in the physics when the battle
+   * sends it (0x47079B; with no cargo the body stays in, 0x499ECA —
+   * `objects/airship.md` § The ambient airship), so a round, a pig or a lob
+   * meets its box from then on (lib/game/ambientAirships.ts). It moves by
+   * `moveTo`, and `discard` takes it out for good.
+   *
+   * Its id is its own, out of every record's range (the ambient airships count
+   * down from −1), and it is no part of `changes`: a field built from the same
+   * records never had it.
+   */
+  add(box: Obstacle): void {
+    if (this.obstacles.some((one) => one.id === box.id)) throw new Error(`obstacles: box ${box.id} is already in the world`)
+    this.obstacles.push(box)
+    this.placed.add(box.id)
+    this.file(box)
+  }
+
+  /** …and take one `add` put in out for good, as its object is deleted: the
+   * body and its box go with it (`objects/vehicle-wreck.md` § The destructor). */
+  discard(id: number): void {
+    const at = this.obstacles.findIndex((one) => one.id === id)
+    if (at < 0 || !this.placed.has(id)) return
+    this.unfile(this.obstacles[at])
+    this.obstacles.splice(at, 1)
+    this.placed.delete(id)
   }
 
   /** …and put one back, which is what the map SCRIPT does when it places an
