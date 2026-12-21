@@ -102,13 +102,17 @@ export const advanceHands = (
       ? scopeAnswer(core.scopeWorld, { eye, pitch: sights.angle(), yaw: yawOfHeading(acting.heading) })
       : NOTHING_HIT
 
-  // The aim, the tremor and the zoom, at the END of the frame — so a shot
+  // The aim, the zoom and the stick, at the END of the frame — so a shot
   // fired above left along the angle the player last saw (lib/game/sights.ts).
   sights.advance({
     holding: state.holding,
     mayAct,
     firing: attack.firing() !== null,
     turning,
+    // …and the stick, which down the sights is read only on a pass no walk
+    // key is down (0x495E7A, lib/game/scopeStick.ts).
+    walkKeys: core.intent.walkKeys,
+    stick: core.stick.now,
     barrel,
     delta,
     ray

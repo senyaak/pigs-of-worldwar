@@ -127,8 +127,42 @@ never lets go of a key.
   request reaches its slot, which halves it toward zero for a hull (0x49B9E5:
   a full stick turns it 15, a key 16) and quarters it for a gun (0x4402DD: 7
   and 8) (`lib/game/drive.ts`, `lib/game/gunTurn.ts`).
-- `[gap]` **The sights do not read the bytes yet**: #430. The guided missile
-  does ([weapons/guided-missile.md](weapons/guided-missile.md)).
+- `[exe]` **Down the rifle and barrel cams the stick aims and turns, while no
+  walk key is down** (camera modes 0x0E and 0x11, the arm 0x495B29;
+  `lib/game/scopeStick.ts`, through `lib/game/sights.ts`;
+  `frontend/analog-input.md` § The rifle and barrel cams' size). This pass's
+  byte, halved toward zero, picks the side; last pass's picks the size. Up to
+  half-way the step is that half over 16, toward zero — 0, 1 or 2 a pass —
+  and past it the step grows by one a pass to 16, the held keys' own ramp,
+  in the same two counters the keys use (0x495B5A, 0x495DB8). The line is
+  not even: a plus half ramps only past 0x20, a minus half already at −0x20
+  (0x496116, 0x496034). Forward aims DOWN and back aims up, as FORWARD and
+  BACK do in that arm (0x495EDC..0x495EEE, 0x495B83..0x495B95); right turns
+  right. The first pass of a push moves nothing, save under the zoom of 11
+  and 64, which scales the step by what is left of it and holds it to at
+  least 1 (0x495EF3..0x495F2B, 0x496178..0x4961F9). Any walk key down, a
+  cancelling pair included, and the stick is not read (0x495E7A).
+- `[exe]` **There is no tremor down the sights**: with no key and no stick
+  nothing moves the aim (`weapons/fire/aim-view-input.md`), and a PC stick at
+  rest reads 0 (0x44C81B). The remake's old tremor, a stand-in for a stick
+  that was never at zero, is gone.
+- `[exe]` **In the targeting view the stick moves the cursor**, after the
+  keys and while no walk key is down: three times X halved across, three
+  times Y halved and negated along the view's yaw, 189 a frame at a full
+  push, with no ramp (0x49643F..0x49646B; `stickTargetView` in
+  `lib/game/targetView.ts`, through `lib/game/homingAim.ts`). Like the keys
+  it does nothing until the view has arrived (0x49EF6A).
+- `[exe]` **After a blast, in camera mode 2, the stick turns and tilts the
+  view** by X and Y halved, while no walk key is down (0x4964BE..0x4964E0;
+  `lookByHand` in `lib/game/blastView.ts`). Camera mode 5's arm is never
+  reached: the mode never stands (`turns/camera-give-back.md` § Camera mode 5
+  never stands).
+- `[gap]` **Camera modes 0 and 0x12 take neither the keys nor the stick as the
+  exe's do**: their shared arm (0x495752) tilts the camera with forward and
+  back, swings it (mode 0) or turns the pig (mode 0x12) with left and right
+  and the stick's X, and ramps the ANGLE keys into the aim. No open issue
+  owns it yet. The guided missile reads the bytes too
+  ([weapons/guided-missile.md](weapons/guided-missile.md)).
 - `[exe]` **In PIG SELECTION the stick takes the pig**: under the SELECT PIG
   option, a push past 64 either way on X or forward-back takes the cursor's
   pig as a held walk key or a fresh FIRE does (0x492741..0x49276E;
