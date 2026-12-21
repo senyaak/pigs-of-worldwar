@@ -118,7 +118,7 @@ const picture = async (page: Page, eye: Spot, at: Spot, name: string): Promise<v
     ({ eye, at }) => {
       const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
       debug.pixelsFrom(eye, at, [])
-      const canvas = document.querySelector('canvas')
+      const canvas = document.querySelector<HTMLCanvasElement>('#battle-canvas canvas:not(#battle-hud)')
       return canvas === null ? null : canvas.toDataURL('image/png')
     },
     { eye, at }
