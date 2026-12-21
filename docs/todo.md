@@ -49,7 +49,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — CONTROLLER SETUP's rest
 - [gas-family.md](todo/gas-family.md) — a mad pig on a mount, FREEZE's edges
 - [getting-inside.md](todo/getting-inside.md) — driving and EJECT
-- [objectives-machine.md](todo/objectives-machine.md) — how a drop point's crate is shown, what a made crate does not show yet
+- [objectives-machine.md](todo/objectives-machine.md) — the camera on a drop point's crate, what a made crate does not show yet
 - [projectile-mark-doused-lob.md](todo/projectile-mark-doused-lob.md) — a doused lob keeps its countdown, frozen, sinking with it for 24 steps
 - [sergeant-medals.md](todo/sergeant-medals.md) — a medal taken back and the debrief's award, and the 02/04 goad gap
 - [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the night ambience

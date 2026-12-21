@@ -25,6 +25,7 @@ import { createState } from '../src/lib/game/battle/state'
 import { clockHeld, runClock } from '../src/lib/game/battle/turnEnd'
 import { NO_BODY } from '../src/lib/game/body'
 import { ClockHold } from '../src/lib/game/clockHold'
+import { ARRIVAL_COUNT } from '../src/lib/game/crateCountdown'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -163,6 +164,8 @@ test('R1 WHEN a map script\'s medal command runs THEN the clock stops until a pi
   const before = one.game.timeLeft
   for (let k = 0; k < 20; k++) one.tick()
   expect(one.game.timeLeft).toBe(before)
+  // Its fifty frames over, it is there to be touched (unit/arrivalDrop.spec.ts).
+  one.scenery.countDown(ARRIVAL_COUNT)
   // exe: objects/vehicle-touch.md, 0x46650E..0x46651C — the contact slot's
   // head lets the hold go for any toucher: the pig walking into it.
   one.scenery.collect(one.pig)
@@ -177,6 +180,7 @@ test('R1 a full pig touching the crate lets the clock go though it cannot take i
   const one = bench([BAY])
   arrive(one, BAY)
   const crate = madeId(one.heard)
+  one.scenery.countDown(ARRIVAL_COUNT)
   // Fifteen skills: the hand-over refuses (`objects/vehicle-touch.md` § On the
   // ground, 0x466851)…
   const inside = one.scenery.remaining().find((pickup) => pickup.id === crate)?.skill

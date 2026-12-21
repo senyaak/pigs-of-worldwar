@@ -1562,6 +1562,10 @@ export function createEngine(parts: EngineParts): Engine {
     // (lib/game/hurtSmoke.ts).
     hurtSmoke.update(STEP_SECONDS)
     airDrops.update(STEP_SECONDS)
+    // …and every crate or medal an arrival made counts its fifty frames, its
+    // own update's, in every mode: one that reaches 0 is switched on and starts
+    // down under its canopy (0x464B85..0x464BA4, lib/game/crateCountdown.ts).
+    scenery.countDown(STEP_SECONDS)
     // …and last, this step's blasts reach the pack and the missiles, every
     // projectile's frame taken: they go off in their next one.
     flightSweeps.deliver()
