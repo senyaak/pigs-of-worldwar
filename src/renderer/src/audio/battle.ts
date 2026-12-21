@@ -892,6 +892,13 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   strikeWhistle: { sound: 'P_WHISTL', volume: 90, pitch: 100, jitter: 15, place: Place.Point },
   /**
+   * The pig WHISTLING at its drop point, its crate or medal made:
+   * `Pig::React(14)`'s arm plays index **0x5C**, `P_WHISTL`, at volume
+   * **0x5A** and a pitch of 100 + (rand & 0xF), arguments 4..8 nought — at a
+   * point (0x472769..0x47277D, `anim/idle.md` § The reaction picker).
+   */
+  dropWhistle: { sound: 'P_WHISTL', volume: 90, pitch: 100, jitter: 15, place: Place.Point },
+  /**
    * A strike airship letting a BOMB go: `Sound::Play(0x29, 100, 100)` at
    * 0x49B6BD, the mortar's `L_MORT` (`objects/airship.md`, cargo 1; cargo
    * 2's arm jumps into the same call, 0x49B489).

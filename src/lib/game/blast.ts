@@ -25,7 +25,7 @@ import { originY } from './body'
 import type { Point } from './pose'
 import type { Pig } from './game'
 import type { Target } from './targets'
-import type { Emit } from './events'
+import type { Emit, PigId } from './events'
 import { blastSmoke } from './hurtSmoke'
 import { hurtsBuildings, wreckCharge } from './wreck'
 import type { Wreckable, Wrecks } from './wreck'
@@ -126,12 +126,14 @@ export interface BlastWorld {
    */
   spin?: { coin: Random; add: (pig: Pig, amount: Spin) => void }
   /**
-   * A hidden pig's DECOY takes the share first and hands back the remainder
-   * (lib/game/hide.ts `absorb`) — the exe's decoy has its own effect arm
-   * that computes the same falloff onto itself (0x48EB26), and the pig sees
-   * only what breaks through (0x48DB58). Optional the way `fling` is.
+   * A hidden pig's DECOY takes the share in its place (lib/game/hide.ts
+   * `absorb`): the sweep's candidates leave the pig's body out (0x406A3F),
+   * the decoy's own effect arm runs the falloff onto itself (0x48EB2E), and
+   * the pig gets only the left-over of the share that breaks it, as plain
+   * damage (0x48DB4E). `by` is the blast's owner. Optional the way `fling`
+   * is: a bare spec has no disguises.
    */
-  soak?: (pig: Pig, amount: number) => number
+  soak?: (pig: Pig, amount: number, by: PigId | undefined) => void
   /**
    * Whether this pig carries a STATUS a heal would take off (lib/game/
    * poison.ts) — the second half of the heal arm's own gate (0x4778D8):
@@ -302,19 +304,19 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     }
     const points = took(dx, dy, dz)
     if (points <= 0) continue
+    // A DISGUISED pig is not in the sweep at all: its body carries the
+    // out-of-the-physics bit the candidates skip (0x406A3F,
+    // `weapons/fire/phantom-sweep.md`), so the pig's blast arm (0x477C22) is
+    // never reached — no winding, no smoke, no throw, no spin. Its DECOY is
+    // found instead and takes the share (lib/game/hide.ts `absorb`).
+    if (pig.hidden && world.soak) {
+      world.soak(pig, points, by)
+      continue
+    }
     // …and it WINDS the pig: twice what the arm deals, in 128ths, added right
-    // after its `TakeDamage` (0x477C54, lib/game/exertion.ts). The arm sheds a
-    // disguise before it deals anything (0x477C22..0x477C2F), so it is the
-    // whole share, whatever the decoy below makes of the damage.
+    // after its `TakeDamage` (0x477C54, lib/game/exertion.ts).
     exert(pig, blowExertion(points))
-    let amount = points
-    // A DISGUISED pig's decoy takes the share first (lib/game/hide.ts): the
-    // exe's decoy runs this same falloff onto its own health and the pig
-    // sees only what breaks through — a blast the cover ate whole moves and
-    // reveals nobody.
-    const covered = pig.hidden
-    if (world.soak) amount = world.soak(pig, amount)
-    if (amount <= 0 && covered) continue
+    const amount = points
     const outcome = hurtPig(pig, amount, world.training, emit)
     emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true })
     // …and it SMOKES for 25 frames a 30 points it took: the blast arm's write

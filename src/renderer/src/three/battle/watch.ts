@@ -165,7 +165,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     view === 'jet' ? 0 : dropInArt.riseOver(soldier.pig.id),
     delta,
     view,
-    // The camera looks along the AIM, tremor and all — the picture FOLLOWS the
+    // The camera looks along the AIM, stick and all — the picture FOLLOWS the
     // sight, which is what play asked for and what makes it honest.
     aimRadians(state.now.aimAngle),
     0,

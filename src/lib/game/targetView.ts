@@ -15,7 +15,8 @@
 // - until it has arrived the pad does nothing; after, the pad moves a cursor
 //   over the ground, 16 on the first frame and faster the longer it is held,
 //   up to 512 a frame, and the camera slides flat after it a third of the gap
-//   a frame;
+//   a frame; with no walk key down a joystick's stick moves it too, in
+//   proportion to the push, up to 189 a frame (0x49643F..0x49646B);
 // - the placing press takes the point the view looks at: a walk down the
 //   camera's line of sight from the cursor, bisected onto the ground.
 //
@@ -34,6 +35,7 @@
 // its camera where this one is (three/chase.ts, `target`).
 
 import type { GroundAt, Spot } from './pressCamera'
+import type { StickBytes } from './stick'
 
 /** The double at 0x4BC710 the tables are filled with (0x44E131, multiplied
  * in at 0x44E14B): 0x401921FB60000000, 2π rounded to a float and widened —
@@ -357,4 +359,21 @@ export function padTargetView(view: TargetView, pad: Pad, ground: GroundAt): voi
     slot(view, (up ? view.along : -view.along) * PAD_STEP, view.yaw, ground)
   }
   view.held = { ...pad }
+}
+
+/** The stick's share of a cursor slot: three times the half
+ * (`lea eax, [eax + eax*2]`, 0x496453, 0x496465). */
+export const STICK_SHARE = 3
+
+/**
+ * The stick, one frame — the end of the same arm, on a frame no walk key is
+ * down (0x49643F): X halved, times 3, to the across slot (0x49644C..
+ * 0x496457), and Y halved and negated, times 3, to the along one
+ * (0x49645A..0x49646B). Proportional and with no ramp, at most 189 a frame
+ * (3 × 63): right goes right and forward goes along the yaw, as the keys do.
+ * The caller asks only with no walk key down.
+ */
+export function stickTargetView(view: TargetView, stick: StickBytes, ground: GroundAt): void {
+  slot(view, STICK_SHARE * Math.trunc(stick[0] / 2), view.yaw - 0x400, ground)
+  slot(view, STICK_SHARE * -Math.trunc(stick[1] / 2), view.yaw, ground)
 }

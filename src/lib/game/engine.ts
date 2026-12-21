@@ -157,7 +157,7 @@ import type { ClipFrames } from './clipPose'
 import type { Point, Pose } from './pose'
 import type { Bone } from '../formats/hir'
 import { handling } from './events'
-import type { BattleBus } from './events'
+import type { BattleBus, PigId } from './events'
 import type { ObstacleField } from './obstacles'
 import { boxOf, orientedOf } from './obstacles'
 import { isBodiless } from './bodiless'
@@ -499,8 +499,8 @@ export function createEngine(parts: EngineParts): Engine {
       damaged: ({ at, amount, pig, structure }) => {
         if (pig !== undefined || structure) numbers.show(at, amount)
         // Any damage REVEALS — the tail of `Pig::TakeDamage` (0x47863D,
-        // lib/game/hide.ts). The decoy soaking first is a [gap]: its own
-        // hit points are unread.
+        // lib/game/hide.ts). A hit on a hidden pig lands on its decoy first
+        // (`absorb`), which has revealed it by the time a left-over arrives.
         if (pig !== undefined) hides.reveal(pig)
         if (pig !== undefined && amount > 0) reaction.hurt(pig)
       },
@@ -723,12 +723,13 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and HIDE: the disguise, the decoy and every way it is shed
    * (lib/game/hide.ts). */
   const hides = createHide(
-    { pigs, objects, clips: world.clips, claimId: () => scenery.claimId(), pose, random },
+    { pigs, objects, clips: world.clips, claimId: () => scenery.claimId(), pose, random, training },
     bus.emit
   )
-  /** The decoy's soak, for the bullets: the cover takes a round first and
-   * hands back what broke through (lib/game/hide.ts `absorb`). */
-  const soak = (pig: Pig, amount: number): number => hides.absorb(pig, amount)
+  /** The decoy's soak, for the rounds, the blasts and the droplets: a hit on
+   * a hidden pig lands on its decoy, which hands the pig only the left-over of
+   * the hit that breaks it (lib/game/hide.ts `absorb`). */
+  const soak = (pig: Pig, amount: number, by: PigId | undefined): void => hides.absorb(pig, amount, by)
   // **THE ENEMY'S SPIES START HIDDEN** — the exe's own Map::Load tail sweep
   // (0x47D790): every machine-side pig holding the skill takes the disguise
   // before the first turn.
@@ -1562,6 +1563,10 @@ export function createEngine(parts: EngineParts): Engine {
     // (lib/game/hurtSmoke.ts).
     hurtSmoke.update(STEP_SECONDS)
     airDrops.update(STEP_SECONDS)
+    // …and every crate or medal an arrival made counts its fifty frames, its
+    // own update's, in every mode: one that reaches 0 is switched on and starts
+    // down under its canopy (0x464B85..0x464BA4, lib/game/crateCountdown.ts).
+    scenery.countDown(STEP_SECONDS)
     // …and last, this step's blasts reach the pack and the missiles, every
     // projectile's frame taken: they go off in their next one.
     flightSweeps.deliver()

@@ -2,7 +2,7 @@
 //
 // Everything that decides what happens — the turn clock, the drop-in, the beat
 // after a blow, the fire button, the gauge, the shot's fuse, the walk, the aim,
-// the tremor and the zoom — and nothing that shows it. This was the body of
+// the zoom and the stick down the sights — and nothing that shows it. This was the body of
 // `three/battle.ts`, which meant the game could not be stepped without a scene
 // graph to step it in.
 //
@@ -54,6 +54,7 @@ import { sargeBeat } from './battle/sargeBeat'
 import { clockLine } from './battle/sargeMultiplayer'
 import { clockBeat, spentBeat, walkAwayBeat } from './battle/turnEnd'
 import { wadeBeat, walkingAway } from './battle/wade'
+import { settleBeat } from './battle/settleBeat'
 import { situationOf, viewOf } from './battle/view'
 import type { BrainPort } from './brainPort'
 import type { Patches } from './patches'
@@ -234,7 +235,7 @@ export interface BattleParts {
   /** The stream everything the battle does is announced on, and the one it
    * hears its own weapons on (lib/game/events.ts). */
   bus: BattleBus
-  /** Every roll this battle makes — the tremor's among them (lib/game/random.ts). */
+  /** Every roll this battle makes (lib/game/random.ts). */
   random: Random
   /** Whether the map's pigs stand about in the cold stand rather than the hot
    * one (lib/game/sky.ts, `idleColdFor`). */
@@ -273,7 +274,7 @@ export interface BattleParts {
 export interface BattleView {
   /** The acting pig's frame-by-frame state — where it is, and what it wears. */
   loco: LocomotionState
-  /** Where the weapon in hand points, engine units, tremor included. */
+  /** Where the weapon in hand points, engine units. */
   aimAngle: number
   /** Whether the view is down the barrel. */
   scoped: boolean
@@ -658,6 +659,8 @@ export function createBattle(parts: BattleParts): Battle {
     if (missedTurnBeat(core, delta)) return
     // A doused jetpack's pilot wading ashore: mode 13 with the turn kept.
     if (wadeBeat(core, delta)) return
+    // A pig's crate or medal made at its drop point: mode 13 with the turn kept.
+    if (settleBeat(core, delta)) return
     // Pigs from off the field coming down at the top of the turn, its card held.
     if (arrivalBeat(core, delta)) return
     // The turn clock, and a dead acting pig: either ends the turn.
@@ -812,6 +815,7 @@ export function createBattle(parts: BattleParts): Battle {
       core.homingAim.reset()
       state.riding = false
       state.wade = null
+      state.settle = null
       effects.clear()
       state.loco = createLocomotion(query, x, z, heading)
       game.moveCurrentPig(x, state.loco.y, z, heading)

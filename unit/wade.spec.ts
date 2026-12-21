@@ -102,7 +102,7 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     everyone: () => pigs,
     state,
     drowning,
-    scenery: { obstacles: NO_OBSTACLES },
+    scenery: { obstacles: NO_OBSTACLES, counting: () => false },
     anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
     attack: {
       swallow: () => {
@@ -413,7 +413,7 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     everyone: () => pigs,
     state,
     drowning,
-    scenery: { obstacles: NO_OBSTACLES },
+    scenery: { obstacles: NO_OBSTACLES, counting: () => false },
     anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
     attack,
     // What the clock's beat asks after the handback (lib/game/battle/waits.ts

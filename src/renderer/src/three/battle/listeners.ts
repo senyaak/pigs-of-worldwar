@@ -2,6 +2,7 @@
 
 import { HEAL_EFFECT_ID } from '../../../../lib/game/blast'
 import { handling } from '../../../../lib/game/events'
+import { DecoyGoes } from '../../../../lib/game/hide'
 import { NO_DRIFT } from '../../../../lib/game/hurtPuff'
 import type { BattleBus } from '../../../../lib/game/events'
 import type { Collected } from '../../../../lib/game/scenery'
@@ -87,6 +88,12 @@ export const listen = (scene: SceneListeners): void => {
       // A rider let go of its JETPACK: the puff where the pack was, and the
       // canopy has its back now (three/jetpackArt.ts).
       packLetGo: ({ at }) => jetpackArt.letGo(at),
+      // …and a HIDE decoy that passed a left-over on goes in the same effect
+      // 6, the small puff (0x48D8D3, lib/game/hide.ts); its grey smoke is the
+      // engine's effect field (lib/game/battle/listeners.ts).
+      revealed: ({ broke }) => {
+        if (broke !== undefined && broke.goes === DecoyGoes.Puff) jetpackArt.letGo(broke.at)
+      },
       // A death has finished playing out: the body comes off the scene and, a
       // land death's alone, the boots go down where the engine put them
       // (lib/game/corpses.ts, `bootsAt`). The blast that goes with it arrives

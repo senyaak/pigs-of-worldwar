@@ -98,6 +98,9 @@ export interface BattleState {
    * falling into the water, or a let-go one down on dry ground, after which
    * the turn goes on (lib/game/battle/wade.ts). */
   wade: WalkAway | null
+  /** …and the same mode 13 again with the turn kept: the settle beat a crate
+   * or medal of the pig's drop point opens (lib/game/battle/settleBeat.ts). */
+  settle: WalkAway | null
   /** …and MODE 3, a side missing its turn: the card is up and nothing plays
    * until the next side's handover (lib/game/battle/missedTurn.ts). */
   missed: MissedTurn | null
@@ -294,6 +297,7 @@ export const createState = (
   aftermath: null,
   walkAway: null,
   wade: null,
+  settle: null,
   missed: null,
   hurtWatch: null,
   selection: null,

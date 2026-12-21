@@ -177,11 +177,9 @@
   pickup's own flag; 0x466421, the landing, and 0x46651C, any touch, lower
   both; 0x47361D → 0x479FAF, the door's shot); `lib/game/crateClock.ts`,
   `lib/game/battle/doors.ts`; `unit/crateHoldsClock.spec.ts`,
-  `unit/doorway.spec.ts`. `[exe]` Today the drop point's crate appears at the
-  pig's feet and is taken at once, so the stop is over within the step; the
-  wait and the canopy that make it last are
-  [#743](https://github.com/senyaak/pigs-of-worldwar/issues/743)'s
-  ([objectives.md](objectives.md)).
+  `unit/doorway.spec.ts`. `[exe]` The drop point's crate waits fifty frames
+  hidden and then comes down under its canopy, so the stop lasts that long
+  and the descent ([objectives.md](objectives.md)).
 
 - **A computer pig that keeps passing is handed crates.** Every pig counts
   the turns in a row it ended with 65 SKIP TURN; any other skill used puts the

@@ -133,9 +133,9 @@ export function createCore(parts: BattleParts): BattleCore {
   const everyone = (): Pig[] => game.onField()
 
   const intent: BattleCore['intent'] = { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false }
-  /** Where the weapon points, the tremor that rides it and the sniper's zoom —
+  /** Where the weapon points, the sniper's zoom and the stick down the sights —
    * one thing, because they only ever move together (lib/game/sights.ts). */
-  const sights = createSights(parts.random)
+  const sights = createSights()
   /** The troop carrier's EJECT: the passenger goes out by the vehicle's own door,
    * raised over everything still in the world but itself — the same way out the
    * door beat builds for the acting pig (lib/game/battle/doors.ts). */

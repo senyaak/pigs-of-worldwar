@@ -377,3 +377,18 @@ test('R5: the test skips the wrap, so a look just under a full turn starts the t
   frame(view, pigs, deep)
   expect(view.yaw).toBe(turn(0xff0 + Math.trunc(16 * 0.166667)))
 })
+
+test('#430 R1 camera mode 2: the stick moves the view by X/2 and −Y/2, and not on a frame a walk key is down', { tag: '@nodata' }, () => {
+  // exe: frontend/analog-input.md § The readers, axis by axis — 0x4964C7..
+  // 0x4964E0: X halved to slot +0x20, Y halved and negated to slot +0x1C;
+  // 0x4964BE: `test byte [game+0x440], 0xf; jne` past both, a pair of keys
+  // that cancels included (no arrow moves then, the pad being empty here).
+  const view = viewAt({ x: 0, y: 0, z: 0 })
+  lookByHand(view, NO_PAD, false, [-64, -64, 0, 0])
+  expect(view.yaw).toBe(32)
+  expect(turn(view.pitch + 0x400)).toBe(0x400 - 32)
+  const blocked = viewAt({ x: 0, y: 0, z: 0 })
+  lookByHand(blocked, NO_PAD, true, [-64, -64, 0, 0])
+  expect(blocked.yaw).toBe(0)
+  expect(turn(blocked.pitch + 0x400)).toBe(0x400)
+})
