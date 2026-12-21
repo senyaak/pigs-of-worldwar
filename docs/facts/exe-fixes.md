@@ -670,7 +670,7 @@ and a mistake in it stops it. The remake handles every defect the same way
   0x46 off each channel with no floor and packs them by shifts, so Lard's
   green, 0x20, goes negative and fills the red and alpha bytes with its sign:
   0xFFFFDAB9 where a darker magenta was meant (0x45F11C..0x45F143). Source:
-  `turns/strength-strip.md` § The colour; #729. Built as the exe has it:
+  `turns/strength-strip.md` § The strip; #729. Built as the exe has it:
   `stripShade` in `lib/game/strengthStrip.ts`, pinned by
   `unit/strengthStrip.spec.ts` ([strength-strip.md](strength-strip.md)). No
   patch is written.

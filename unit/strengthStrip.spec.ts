@@ -256,7 +256,7 @@ test('R2: each slice in its side\'s colour, row 1 shaded 0x46 darker and row 2 t
   expect(stripShade(TEAM_COLOURS[0])).toEqual([0x00, 0xaa, 0x00])
   expect(stripShade(TEAM_COLOURS[3])).toEqual([0xb9, 0xb9, 0xb9])
   // Lard's green 0x20 − 0x46 is negative and fills red with its sign:
-  // 0xFFFFDAB9, a pale peach (`turns/strength-strip.md` § The colour).
+  // 0xFFFFDAB9, a pale peach (`turns/strength-strip.md` § The strip).
   expect(stripShade(TEAM_COLOURS[6])).toEqual([0xff, 0xda, 0xb9])
   // exe: 0x45F15F — row 2's second colour.
   expect(STRIP_UNDER).toEqual([0x80, 0x78, 0x10])

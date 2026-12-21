@@ -10,7 +10,7 @@ import { PHASE_ENV } from '../launch'
 import { TEAM_COLOURS } from '../../src/lib/game/nations'
 import { STRIP_WIDTH } from '../../src/lib/game/strengthStrip'
 import { expect, leaveBattle, test } from '../app'
-import { beginTurn, landed, skipTurn } from '../controller'
+import { beginTurn, hud, landed, skipTurn } from '../controller'
 import { choose, startSkirmish } from '../menu'
 
 type Page = import('@playwright/test').Page
@@ -81,9 +81,29 @@ const inkAt = (page: Page, colour: Colour, top: number, bottom: number): Promise
     { authored: AUTHORED_HEIGHT, colour, top, bottom }
   )
 
-/** How many of the seam's pixels are each side's. */
-const tally = (seam: readonly number[], sides: number): number[] =>
-  Array.from({ length: sides }, (_, side) => seam.filter((one) => one === side).length)
+/** Each side's longest unbroken run along the seam: a slice is one, where the
+ * name plates, lettered in the same colours on the same canvas (ui/hud/plates.ts),
+ * leave only a letter's width. */
+interface Run {
+  start: number
+  length: number
+}
+const runs = (seam: readonly number[], sides: number): Run[] =>
+  Array.from({ length: sides }, (_, side) => {
+    let best: Run = { start: -1, length: 0 }
+    let start = -1
+    seam.forEach((one, x) => {
+      if (one !== side) {
+        start = -1
+        return
+      }
+      if (start < 0) start = x
+      if (x - start + 1 > best.length) best = { start, length: x - start + 1 }
+    })
+    return best
+  })
+/** Longer than any letter of a plate, shorter than either slice here. */
+const SLICE_RUN = 40
 
 test('a death in a death match drops the strip and the score lines, up again after 4 seconds; a round\'s first turn drops it', async ({ app }) => {
   test.setTimeout(120_000)
@@ -105,25 +125,21 @@ test('a death in a death match drops the strip and the score lines, up again aft
     const { debug } = (window as unknown as StripWindow).pow
     debug.fell(debug.squads()[1].pigs[0].id)
   })
+  // exe: 0x45F095..0x45F0A6 — side A's slice is trunc(A / (A + B) · 240), a
+  // pixel short, side B's the rest, A first in the side list's order; the
+  // health is the sum the battle's start made (0x496939), the death not summed
+  // until the next turn's top (0x48FC83). Polled until the bar is at rest,
+  // its curve's overshoot past (0x4D0190).
+  const share = Math.trunc((strengths[0] * STRIP_WIDTH) / (strengths[0] + strengths[1]))
+  const slices = async (): Promise<boolean> => {
+    const [a, b] = runs(await stripSeam(page, colours), 2)
+    return Math.abs(a.length - (share - 1)) <= 2 && Math.abs(b.length - (STRIP_WIDTH - share)) <= 2 && a.start < b.start
+  }
   await expect
-    .poll(async () => Math.min(...tally(await stripSeam(page, colours), 2)), {
-      message: 'a slice of each side\'s colour across the bar',
-      timeout: 30_000,
-      intervals: [50]
-    })
-    .toBeGreaterThan(0)
+    .poll(slices, { message: 'side A\'s slice then side B\'s across the bar', timeout: 30_000, intervals: [50] })
+    .toBe(true)
   const downAt = Date.now()
   await page.screenshot({ path: test.info().outputPath('strength-strip-death.png') })
-
-  // exe: 0x45F095..0x45F0A6 — side A's slice is trunc(A / (A + B) · 240), a
-  // pixel short; the health is the sum the battle's start made (0x496939), the
-  // death not summed until the next turn's top (0x48FC83).
-  const seam = await stripSeam(page, colours)
-  const share = Math.trunc((strengths[0] * STRIP_WIDTH) / (strengths[0] + strengths[1]))
-  const [a, b] = tally(seam, 2)
-  expect(Math.abs(a - (share - 1)), 'side A\'s slice').toBeLessThanOrEqual(2)
-  expect(Math.abs(b - (STRIP_WIDTH - share)), 'side B\'s slice, the rest').toBeLessThanOrEqual(2)
-  expect(seam.indexOf(1), 'side A first, in the side list\'s order').toBeGreaterThan(seam.indexOf(0))
 
   // exe: 0x45F700 — the score lines at x 10, y 10 + 24 · rank: A killed, so
   // A's 2 ranks over B's 0 (0x499240), each in its team's colour
@@ -134,12 +150,12 @@ test('a death in a death match drops the strip and the score lines, up again aft
   // exe: 0x45EC95, 0x45E776..0x45E783 — 400 hundredths past the drop's first
   // frame, then it goes up.
   await expect
-    .poll(async () => Math.max(...tally(await stripSeam(page, colours), 2)), {
+    .poll(async () => Math.max(...runs(await stripSeam(page, colours), 2).map((run) => run.length)), {
       message: 'the strip goes up',
       timeout: 15_000,
       intervals: [50]
     })
-    .toBe(0)
+    .toBeLessThan(SLICE_RUN)
   const shownFor = (Date.now() - downAt) / 1000
   expect(shownFor, 'seconds the strip was seen').toBeGreaterThan(3.3)
   expect(shownFor, 'seconds the strip was seen').toBeLessThan(5.5)
@@ -154,16 +170,18 @@ test('a death in a death match drops the strip and the score lines, up again aft
     })
     .toBe(false)
   await skipTurn(page)
+  await expect.poll(async () => (await hud(page)).side, { message: 'side B\'s turn', timeout: 20_000 }).toBe(squads[1].name)
   await landed(page)
   await beginTurn(page)
   await skipTurn(page)
+  await expect.poll(async () => (await hud(page)).turn, { message: 'the second round', timeout: 20_000 }).toBe(2)
   await expect
-    .poll(async () => Math.min(...tally(await stripSeam(page, colours), 2)), {
+    .poll(async () => Math.min(...runs(await stripSeam(page, colours), 2).map((run) => run.length)), {
       message: 'the round\'s strip',
       timeout: 30_000,
       intervals: [50]
     })
-    .toBeGreaterThan(0)
+    .toBeGreaterThanOrEqual(SLICE_RUN)
   await page.screenshot({ path: test.info().outputPath('strength-strip-round.png') })
 
   await leaveBattle(page)
