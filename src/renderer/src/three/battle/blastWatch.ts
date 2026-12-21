@@ -11,8 +11,8 @@ import { pigShot } from './drawn'
  * Put the camera where the blast's mode 2 has it; false when mode 2 does not
  * have it, and the ordinary chain goes on.
  *
- * A body the blast threw does not take it (the flung watch's mode 1): mode 2
- * is the exe's own camera for that body (`weapons/fire/follow-camera.md`).
+ * Mode 2 is the exe's own camera for a body the blast threw: it follows the
+ * pig moving fastest (`weapons/fire/follow-camera.md`).
  * `active` is the acting pig, whose visibility the ordinary chain keeps.
  */
 export const watchBlast = (core: SceneCore, active: Soldier, delta: number): boolean => {

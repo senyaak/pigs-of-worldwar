@@ -22,7 +22,7 @@ import { inFlight } from './subject'
  * for a hand-to-hand attack and the only thing that uses it (three/chase).
  */
 export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): void => {
-  const { dropInArt, chase, subject, state } = core
+  const { dropInArt, chase, state } = core
   const acting = soldier.pig.id === state.now.acting
   // THE GUIDED MISSILE is RIDDEN: the fire arm hands the camera the missile
   // in mode 4 (0x47ABF3, `weapons/missiles.md`), the weapon-in-hand chase, on
@@ -67,25 +67,10 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     state.lastView = thrown ? 'pursue' : 'watch'
     return
   }
-  // A BODY A BLOW THREW is WATCHED, and the camera does not follow it —
-  // it stands where it is and TURNS, the way a man watches a ball. Play,
-  // 2026-08-25: "камера на свина при атаке переключается, но она меняет
-  // ракурс — а на самом деле должна оставаться на месте и только
-  // поворачиваться за свином." That is the exe's own mode 1 to the letter
-  // (three/chase.ts, `watch`): no position is written, no spring stepped,
-  // the ground floor never consulted. Following it was this repo's first
-  // reading of "камера к нему прицепляется" and it was the wrong half of
-  // the sentence — the camera attaches its GAZE, not its feet.
-  if (subject.flungWatch !== null && soldier.pig.id === subject.flungWatch.pig) {
-    chase.watch(drawnStance(core, soldier), delta)
-    soldier.node.visible = true
-    state.lastView = 'watch'
-    return
-  }
-  // …and so does what the blow left behind. Mode 0 on the crate, which is
+  // WHAT THE BLOW LEFT BEHIND is watched. Mode 0 on the crate, which is
   // the ordinary chase rig with something other than a pig in it
   // (0x4661c2).
-  if (state.now.aftermath && acting && !subject.sawFling) {
+  if (state.now.aftermath && acting) {
     chase.ride(drawnAt(core, 'aftermath', state.now.aftermath.at), soldier.pig.heading, delta)
     soldier.node.visible = true
     state.lastView = 'ride'

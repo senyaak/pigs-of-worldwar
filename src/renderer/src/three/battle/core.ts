@@ -42,7 +42,6 @@ import type { Tween } from '../tween'
 import type { Weather } from '../weather'
 import type { BrainLink } from './brainLink'
 import type { SceneState } from './state'
-import type { Subject } from './subject'
 import * as THREE from 'three'
 
 export interface SceneCore {
@@ -67,7 +66,6 @@ export interface SceneCore {
   dropInArt: DropInArt
   marker: ActiveMarker
   chase: Chase
-  subject: Subject
   link: BrainLink
   engine: Engine
   battle: Engine['battle']
