@@ -156,7 +156,17 @@ whole, for 40 `weapons/cluster.md` § 40 ARTILLERY CLUSTER, and for 42
   4000, a pillbox's 1536 with 2000, the shelter's 1024 with 1000, a tent's 512
   with 800 (the MEDIC and MASH tents) or 400 (`TENT_S`) — the table at 0x440094.
   It is nobody's weapon and credits nobody.
-- Not built: the second, non-combat effect the wreck raises (id 2, 0x44000D)
-  and the camera mode 0x0A it hands the camera when the building was its
-  subject (0x440068) — neither is read (senyaak/pigs-disasm#214). The camera
-  holds on the spot like any break.
+- `[exe]` **With its blast it throws one grey streamer from its own
+  position** (`objects/buildings.md` § The second effect is one streamer,
+  0x440039; `effects/streamers.md`, 0x4882BC, 0x48A9D8): effect 2 on its own,
+  one child and not a swamp death's three to seven, a grey glow thrown up and
+  to a random side that falls on through the ground, trailing grey puffs, gone
+  in about 2.3 s, silent and harmless. Its Init draws three `rand()` (0x4882C1,
+  0x4882D6, 0x4882EC) right after the blast is made and before the pigs inside
+  are put out; the blast's sweep comes after both. `lib/game/blast.ts`
+  (`goUp`), `lib/game/effectField.ts` (`streamer`); specs `unit/wreck.spec.ts`,
+  `unit/wreckStreamer.spec.ts`.
+- `[exe]` **The camera does not follow it**: the arm after the call that would
+  hand the streamer the camera in mode 0x0A (0x440067..0x440077) never runs,
+  because no building is ever the camera's subject (`objects/buildings.md`
+  § The camera arm never runs). The camera holds on the spot like any break.

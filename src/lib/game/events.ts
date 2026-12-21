@@ -221,9 +221,10 @@ export type BattleEvent =
    * 0x03, set off at the corpse right after its blast (0x4689DD,
    * lib/game/corpses.ts; the picture is lib/game/streamers.ts). */
   | { kind: 'streamersThrown'; at: Point }
-  /** …and a downed AMBIENT AIRSHIP threw ONE streamer here, effect 0x02, right
-   * after its blast (0x49ACFD, `effects/streamers.md` § A broken building and a
-   * wrecked hull; lib/game/ambientWreck.ts). */
+  /** …and a broken building or a wrecked hull threw ONE such streamer from its
+   * own position, effect 0x02 made right after its blast (0x440039, 0x49ACFD,
+   * `effects/streamers.md` § A broken building and a wrecked hull; lib/game/blast.ts,
+   * `goUp`), and so did a downed AMBIENT AIRSHIP (lib/game/ambientWreck.ts). */
   | { kind: 'streamerThrown'; at: Point }
   /** …and something burst with NO blast of its own and let its children go
    * here: 59's fire bomb, `E_1000P` at 100 and a pitch of 0x54 + (rand &

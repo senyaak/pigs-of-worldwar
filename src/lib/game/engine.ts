@@ -550,8 +550,9 @@ export function createEngine(parts: EngineParts): Engine {
       blasted: ({ at, effect }) => effects.blast(at, effect),
       // A swamp death's second effect, its grey streamers (lib/game/streamers.ts).
       streamersThrown: ({ at }) => effects.streamers(at),
-      // …and a downed ambient airship's one streamer, effect 2 (0x49ACFD,
-      // lib/game/ambientWreck.ts).
+      // …and a broken building's or a wrecked hull's one streamer, effect 2
+      // (0x440039, 0x49ACFD; lib/game/blast.ts, `goUp`), a downed ambient
+      // airship's too (lib/game/ambientWreck.ts).
       streamerThrown: ({ at }) => effects.streamer(at),
       // A gas canister's little cloud — thirty green blobs where it stands
       // (lib/game/gas.ts announces, lib/game/effects.ts is the picture).

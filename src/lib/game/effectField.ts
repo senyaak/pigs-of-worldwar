@@ -107,9 +107,10 @@ export interface EffectField {
    * rolled now, off the battle's stream, as the exe rolls them in the death's
    * own dispatcher. */
   streamers(at: Point): void
-  /** …and a downed ambient airship threw ONE streamer here, effect 0x02 on its
-   * own (0x49ACFD): its launch rolled now, off the battle's stream, as the
-   * child's Init rolls it (0x4882C1..0x4882EC). */
+  /** …and a broken building or a wrecked hull — a downed ambient airship's
+   * too — threw ONE streamer here, effect 0x02 on its own (0x440039,
+   * 0x49ACFD): its launch rolled now, off the battle's stream, as the child's
+   * Init rolls it (0x4882C1..0x4882EC). */
   streamer(at: Point): void
   /** Step them; call once a frame. */
   update(delta: number): void
