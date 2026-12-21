@@ -28,6 +28,23 @@
   `lib/game/grenade.ts`, `waterArm` in `lib/game/waterContact.ts`. `[exe]`
   weapons/fire/water-skip.md, 0x437ed6..0x437f0b, 0x4A9260, 0x437e68.
 
+- **A ROLLER that skims climbs straight up at the kick for nine physics
+  steps, with no gravity, and only then arcs.** The 22 ROLLER GRENADE (kind
+  31) is never in state 2, so after the skim — or a rising contact — it runs
+  on into the landing code, whose first kind switch takes its gravity off and
+  zeroes its count. Its own update counts one a frame and gives gravity back
+  when the count is exactly 10. The skim's own update leaves the count at 1,
+  so the steps of the nine frames after the skim's have no gravity, and the
+  tenth has it again: met at 200 along and 60 down it rises 41 a frame for
+  nine frames, then falls back under 10 a frame squared. Every other kind
+  that skims has gravity at the kick and arcs at once. `landingDropsGravity`,
+  `countGravityFrame` in `lib/game/rollerGravity.ts`; `endLobFrame` in
+  `lib/game/lobFlight.ts`. Spec `unit/rollerSkim.spec.ts`. `[exe]`
+  weapons/fire/weightless-skim-rows.md § The ROLLER, 0x437F6C..0x437F73,
+  0x436316..0x43633F; weapons/fire/water-skip.md, 0x437E70, 0x437F10.
+  The same rule on dry ground is
+  [#934](https://github.com/senyaak/pigs-of-worldwar/issues/934), not built.
+
 - **Some kinds never skip: water puts them out however fast and flat they
   come.** Past the speed and the class the arm asks the kind: 0x0C..0x17,
   0x2C, 0x2D and 0x2E, and the rows whose `+0x1C` low byte is 3 or 4 (rows 34

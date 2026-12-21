@@ -14,7 +14,7 @@
 import { test, expect } from '@playwright/test'
 
 import { heard, sources } from './standInAudio'
-import type { StandInSource } from './standInAudio'
+import type { StandInGain, StandInSource } from './standInAudio'
 import { Pool } from '../src/renderer/src/audio/channels'
 import { createCdPlayer } from '../src/renderer/src/audio/cdPlayer'
 import { Place, createEars, ofPig } from '../src/renderer/src/audio/ears'
@@ -22,6 +22,7 @@ import type { Ears } from '../src/renderer/src/audio/ears'
 import { playHoldable } from '../src/renderer/src/audio/holdable'
 import { context, lineOut, setMasterVolume, speechOut } from '../src/renderer/src/audio/mixer'
 import { createPigVoice } from '../src/renderer/src/audio/pigVoice'
+import type { WhereIs } from '../src/renderer/src/audio/pigVoice'
 import { createSarge } from '../src/renderer/src/audio/sarge'
 import { ThingKind } from '../src/renderer/src/contracts/sound'
 import type { Listener } from '../src/renderer/src/contracts/sound'
@@ -54,6 +55,9 @@ const field = (): Field => {
   })
   return { ears, told, pigs }
 }
+
+/** Every pig where the camera is: its line neither falls off nor pans. */
+const atTheCamera: WhereIs = () => ({ distance: 0, bearing: 0 })
 
 /** 8192 units off: the fall-off leaves 75 of 100 (0x43ADA5..0x43ADDA). */
 const FAR = { x: 0, y: 0, z: 8192 }
@@ -243,7 +247,7 @@ test('R3 SPEECH off in the pause throws the stopped line away for good', { tag: 
   expect(sources).toHaveLength(made)
   sarge.dispose()
 
-  const voice = createPigVoice(new Map(), { sergeant: () => false, speechOn: () => true })
+  const voice = createPigVoice(new Map(), { sergeant: () => false, speechOn: () => true }, atTheCamera)
   voice.fire(0, 1)
   await settled()
   const line = newest()
@@ -260,7 +264,7 @@ test('R3 SPEECH off in the pause throws the stopped line away for good', { tag: 
 
 test('R2 R4 a pig\'s line held by the pause carries on from the syllable it stopped at', { tag: '@nodata' }, async () => {
   anyFile()
-  const voice = createPigVoice(new Map(), { sergeant: () => false, speechOn: () => true })
+  const voice = createPigVoice(new Map(), { sergeant: () => false, speechOn: () => true }, atTheCamera)
   voice.fire(0, 1)
   await settled()
   clockTo(0.25)
@@ -272,17 +276,28 @@ test('R2 R4 a pig\'s line held by the pause carries on from the syllable it stop
   voice.dispose()
 })
 
-test('R4 a pig\'s line comes back at the new MASTER, the sergeant\'s at its old one', { tag: '@nodata' }, () => {
+test('R4 a pig\'s line comes back at the new MASTER, the sergeant\'s at its old one', { tag: '@nodata' }, async () => {
+  anyFile()
+  const voice = createPigVoice(new Map(), { sergeant: () => false, speechOn: () => true }, atTheCamera)
+  voice.fire(0, 1)
+  await settled()
+  const line = newest().to as unknown as StandInGain
   setMasterVolume(50)
   const sergeants = lineOut()
   // exe: 0x43D060 — a line tied to nothing has its volume set once, as it
   // starts, with that moment's master.
   expect(heard(sergeants)).toBe(0.5)
-  expect(heard(speechOut())).toBe(0.5)
-  setMasterVolume(100)
+  voice.hold()
+  voice.resume()
+  voice.update(at(1))
   // exe: 0x43D250 → 0x43D0A0 (0x43D0B6..0x43D0CA) — a pig's line is placed
-  // again every step through the speech mixer, with that step's master.
-  expect(heard(speechOut())).toBe(1)
+  // again every step through the speech mixer 0x43DFE0, with that step's
+  // master: 100 × 50 / 100 is 50, −17.5 dB (0x43E04C..0x43E057).
+  expect(line.gain.value).toBeCloseTo(10 ** (-17.5 / 20), 10)
+  setMasterVolume(100)
+  voice.update(at(2))
+  expect(line.gain.value).toBe(1)
+  voice.dispose()
   // …and nothing sets the sergeant's again (`callers 43D060`: 0x43BCEE,
   // 0x43C1D3, both at a line's start).
   expect(heard(sergeants)).toBe(0.5)

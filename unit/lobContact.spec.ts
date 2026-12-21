@@ -45,6 +45,8 @@ const at = (velocity: Velocity): Lobbed => ({
   fuse: 5,
   age: 0,
   sinceClick: 0,
+  weightless: false,
+  gravityCount: 0,
   spin: { x: 0, y: 0, z: 0 },
   resting: false,
   unturned: false,

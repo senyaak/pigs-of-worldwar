@@ -60,6 +60,7 @@ import type { BoxOnGround } from './boxGround'
 import type { ProjectileBody } from './projectileBody'
 import { driftLob, endLobFrame, framesFlown, groundLob, lobLift } from './lobFlight'
 import { clickOnBounce, countClickFrame } from './lobClick'
+import { countGravityFrame, landingDropsGravity } from './rollerGravity'
 import { projectileCollider } from './projectileCollider'
 import type { Random } from './random'
 import type { Pig } from './game'
@@ -730,8 +731,11 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         skipOffWater(shot, contact)
         emit({ kind: 'skimmed', at: on })
       }
-      // …and the skip, or the rise, falls through into the landing's switch,
-      // whose bounce arm clicks a grenade (0x437F10 → 0x43804B → 0x438103).
+      // …and the skip, or the rise, falls through into the landing code: its
+      // first switch takes a ROLLER's gravity off (0x437F10 → 0x437F1D →
+      // 0x437F6C, lib/game/rollerGravity.ts), and its bounce arm clicks a
+      // grenade (0x43804B → 0x438103).
+      landingDropsGravity(shot, row)
       clickOnBounce(shot, row, speed, emit)
       return 'settled'
     }
@@ -844,8 +848,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       if (row !== null && box !== null) {
         if (contactLanding(shot, row, box) === 'burst') return true
       } else if (row !== null) land(shot, row)
-      // The update's count runs after the frame's contacts (lib/game/lobClick.ts).
+      // The update's counts run after the frame's contacts (lib/game/lobClick.ts,
+      // lib/game/rollerGravity.ts).
       countClickFrame(shot)
+      if (row !== null) countGravityFrame(shot, row)
       if (shot.doused || down.has(shot)) return false
     }
   }

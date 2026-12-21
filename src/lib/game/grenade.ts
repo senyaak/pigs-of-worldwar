@@ -1121,6 +1121,16 @@ export interface Lobbed {
    * block held; the remake keeps no heap and starts it at 0
    * (docs/facts/exe-fixes.md). */
   sinceClick: number
+  /** Whether its body has NO plain gravity in its force list. Every lob is
+   * born with it (row +0x24 is 1 on every lob's row, handed to the body maker
+   * at 0x4321F3..0x432203); only the ROLLER's landing takes it off, and its
+   * own count gives it back (lib/game/rollerGravity.ts;
+   * `weapons/fire/weightless-skim-rows.md`). */
+  weightless: boolean
+  /** The ROLLER's count `[proj+0xB0]`: zeroed at birth (0x432134) and by its
+   * landing (0x437F73), one up each update (0x43632E). Only kind 31's update
+   * counts it (lib/game/rollerGravity.ts). */
+  gravityCount: number
   /** Its body's spin, `[body+0x94]`, a turn a second about each axis: zero at
    * birth (0x412430..0x412448), written by a contact's response (0x414480)
    * and losing 5% a frame (0x4147D0). Only the contacts read it. */
@@ -1202,6 +1212,8 @@ export function lob(
     fuse: fuseSeconds(row, random),
     age: 0,
     sinceClick: 0,
+    weightless: false,
+    gravityCount: 0,
     spin: { x: 0, y: 0, z: 0 },
     resting: false,
     unturned: false,

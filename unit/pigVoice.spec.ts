@@ -20,6 +20,7 @@ import {
   LINE_VOLUME,
   SHELTERED_TURN_VOLUME
 } from '../src/renderer/src/audio/pigVoice'
+import type { WhereIs } from '../src/renderer/src/audio/pigVoice'
 import { createPigLines } from '../src/renderer/src/audio/pigLines'
 import type { PigLine, PigLineGates, PigLines } from '../src/renderer/src/audio/pigLines'
 import { SKIN_SPEECH, speechOf, LARD } from '../src/lib/game/nations'
@@ -242,19 +243,20 @@ test('the voice plays the turn line at the volume it is given, and every other l
   const host = globalThis as unknown as { window?: unknown }
   host.window = { api: { loadSound: () => new Promise<never>(() => {}) } }
   try {
-    const voice = createPigVoice(new Map(), open)
+    const voice = createPigVoice(new Map(), open, atTheCamera)
     voice.turn(7, 1, 100, turnVolume(true))
     voice.turn(8, 2, 100, turnVolume(false))
     voice.fire(7, 1)
     voice.death(8, 2)
     expect(voice.said()).toEqual([
       // exe: 0x47255B — 50 inside a vehicle or a building…
-      { file: 'Speech/Sku1/Pig01/01EN0101.wav', volume: 50 },
+      { file: 'Speech/Sku1/Pig01/01EN0101.wav', volume: 50, heard: 50, pan: 0 },
       // …0x47252A, 100 in the open…
-      { file: 'Speech/Sku1/Pig02/02EN0101.wav', volume: 100 },
-      // …and 100 for the shot (0x469491) and the death (0x46F936).
-      { file: 'Speech/Sku1/Pig01/01EN0201.wav', volume: 100 },
-      { file: 'Speech/Sku1/Pig02/02EN0401.wav', volume: 100 }
+      { file: 'Speech/Sku1/Pig02/02EN0101.wav', volume: 100, heard: 100, pan: 0 },
+      // …and 100 for the shot (0x469491) and the death (0x46F936). At the
+      // camera nothing falls off (speech/pig-line-placing.md § The numbers).
+      { file: 'Speech/Sku1/Pig01/01EN0201.wav', volume: 100, heard: 100, pan: 0 },
+      { file: 'Speech/Sku1/Pig02/02EN0401.wav', volume: 100, heard: 100, pan: 0 }
     ])
     expect(voice.spoken()).toEqual(voice.said().map((said) => said.file))
     voice.dispose()
@@ -340,6 +342,10 @@ test('the three are three bytes: stepping one leaves the others', { tag: '@nodat
 // pigs' builder refuses on 2 or 3 — the instructor's or the sergeant's line
 // still playing — and on 1, a pig's line, it goes on and cuts it.
 
+/** Every pig where the camera is: its line neither falls off nor pans
+ * (unit/pigLinePlacing.spec.ts places them). */
+const atTheCamera: WhereIs = () => ({ distance: 0, bearing: 0 })
+
 /** No sergeant talking and SPEECH on: nothing at the head refuses. */
 const open: PigLineGates = { sergeant: () => false, speechOn: () => true }
 
@@ -404,7 +410,7 @@ test('when a pig\'s line has ended, the next line asked for is spoken, cutting n
 
 test('a refused line is not spoken, and still steps its rotation', { tag: '@nodata' }, () => {
   // The sergeant is talking throughout: every line is refused.
-  const voice = createPigVoice(new Map(), { sergeant: () => true, speechOn: () => true })
+  const voice = createPigVoice(new Map(), { sergeant: () => true, speechOn: () => true }, atTheCamera)
   voice.fire(7, 1)
   voice.turn(7, 1, 100, LINE_VOLUME)
   voice.death(7, 1)
@@ -437,7 +443,7 @@ test('no pig line starts with SPEECH off, and the next one after it is on does',
 })
 
 test('with SPEECH off a line is not said, holds no shot, and still steps its rotation', { tag: '@nodata' }, () => {
-  const voice = createPigVoice(new Map(), { sergeant: () => false, speechOn: () => false })
+  const voice = createPigVoice(new Map(), { sergeant: () => false, speechOn: () => false }, atTheCamera)
   voice.fire(7, 1)
   voice.fire(7, 1)
   voice.turn(7, 1, 100, LINE_VOLUME)
