@@ -82,6 +82,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [multi-player-setup.md](multi-player-setup.md) — MULTI-PLAYER's slots and DONE, each side's PLAYER screen (record 34): its nation draw, actions, light and drawing; the battle the sides field
 - [music.md](music.md) — the CD plays one track a cue at its level; Track31 at 80 for a won battle, silence for any other end; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints
+- [network-screens.md](network-screens.md) — NETWORK: CONNECT, GAMES and PLAYERS: the address entry, the games list, joining and hosting, the own army, the four-slot lobby and its lamps, the host's TAB
 - [newspaper.md](newspaper.md) — the page a campaign win prints: the own front page opaque, the story and photo keyed on their own corner, no tint
 - [objectives.md](objectives.md) — a finished object's command: opcodes 1 and 13 make a supply or medical crate at its tile, and the sergeant says so
 - [pause.md](pause.md) — the pause, its flying camera, its menu and font, ABORT, a battle stepping only once shown
@@ -100,6 +101,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [sky.md](sky.md) — the sky dome, its size, snow and rain; the targeting view's fade to black and lifted haze
 - [space-and-scale.md](space-and-scale.md) — Y-down models, rotations, half-size models, height scale, +X facing, +y up
 - [sprites.md](sprites.md) — a sprite TIM is drawn whole, its alignment padding included
+- [strength-strip.md](strength-strip.md) — the bar's tall strip of each side's health at a round's first turn and a death match's comeback, its shrink to the losses, the death match's score lines, the bar cut at every turn
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte
 - [time.md](time.md) — the battle's step: 40 ms, 25 a second, one clock
 - [turns.md](turns.md) — the second pig opens, a kept turn counts no uses, the skip-turn ladder hands a passing computer pig crates, the computer's one side, FINAL's IZZY and five ACEs, who drops in and from how high, the off-field computer pigs who arrive later, one FIRE cuts every canopy on every side, a battle ends only at a handover, with nobody left too

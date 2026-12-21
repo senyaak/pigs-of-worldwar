@@ -1,6 +1,8 @@
 import type { FailureReport } from '../../lib/failures'
 import type { LaunchSettings } from '../../lib/game/launchSettings'
 import type { LevelParameters } from '../../lib/game/generated/levelCode'
+import type { SetUpSide } from '../../lib/game/multiPlayerSetup'
+import type { Found, NetEvent, NetPlayer, PlayerId, Provider, Said } from '../../lib/game/network/wire'
 
 export interface FileEntry {
   path: string
@@ -284,7 +286,31 @@ export interface Api {
   brainSend(message: unknown): void
   /** …and what comes back, a `BrainReply`. Returns the unsubscribe. */
   onBrainReply(handler: (message: unknown) => void): () => void
+  /** The network object (src/main/net/network.ts). */
+  net: NetApi
   quit(): Promise<void>
+}
+
+/** What the network object answers the page (lib/game/network/wire.ts). */
+export interface NetState {
+  held: boolean
+  hosting: boolean
+  ownId: PlayerId | null
+  players: NetPlayer[]
+}
+
+export interface NetApi {
+  connections(): Promise<Provider[]>
+  connect(provider: Provider, address: string): Promise<void>
+  search(): Promise<Found[]>
+  host(): Promise<boolean>
+  join(found: Found): Promise<boolean>
+  leave(): Promise<void>
+  state(): Promise<NetState>
+  setSide(side: SetUpSide): Promise<void>
+  say(said: Said): Promise<void>
+  setOpen(open: boolean): Promise<void>
+  onEvent(handler: (event: NetEvent) => void): void
 }
 
 /** One TIM out of an archive, ready to blit — colour 0 already transparent. */

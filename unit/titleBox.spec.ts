@@ -50,3 +50,11 @@ test('MULTI-PLAYER SELECT LEVEL has SELECT TEAM s box and no −50', { tag: '@no
   // x 0 (0x4252D8), so it centres on 337.5.
   expect(titleBox(TitledKind.LevelSelect)).toEqual({ x: 125, y: 38, width: 425 })
 })
+
+test('the NETWORK screens: kind 18 at (265, 105) and kind 22 at (274, 111), 400 wide', { tag: '@nodata' }, () => {
+  // exe: frontend/network-connect.md § What the five screens share — the title
+  // tables give kind 18 (265, 105) and kind 22 (274, 111), w 400 + 80, with
+  // nothing off at rest: x·640/1024, trunc(y·480/820), 480·640/1024 wide.
+  expect(titleBox(TitledKind.Network)).toEqual({ x: 165, y: 61, width: 300 })
+  expect(titleBox(TitledKind.Lobby)).toEqual({ x: 171, y: 64, width: 300 })
+})

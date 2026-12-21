@@ -56,6 +56,9 @@ export interface RespawnWorld {
   rand: Rand
   /** FIELD CONDITIONS' SUDDEN DEATH (lib/game/deathMatch.ts). */
   suddenDeath: SuddenDeath
+  /** The bar's strength strip and score lines queued, the respawn's last call
+   * (0x45EC50 at 0x4677F1..0x467803; lib/game/strengthStrip.ts). */
+  strip: () => void
 }
 
 export interface Respawns {
@@ -129,6 +132,8 @@ export function createRespawns(world: RespawnWorld, stores: readonly RespawnStor
       pig.heading = headingOfYaw(picked.yaw & YAW_MASK)
       // …until the next player's turn (0x467702).
       game.standBy(pig)
+      // …and the bar drops in with the strip and the score lines (0x467803).
+      world.strip()
     },
     arrived(pig) {
       const point = held.get(pig.id)

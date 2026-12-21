@@ -1,0 +1,268 @@
+// PHASE 001 — the NETWORK screens: NETWORK: CONNECT (record 47), NETWORK: GAMES
+// (48) and NETWORK: PLAYERS (49), issue #701.
+//
+// The other machine is this spec's own process: it runs the remake's network
+// object (src/main/net/network.ts) on the loopback, hosting a game the app
+// joins, or joining the one the app hosts. The app is launched on the same
+// loopback port (src/main/net/ipcNet.ts reads POW_NET_*). What each screen
+// shows is the exe's (`frontend/network-connect.md`,
+// `frontend/network-lobby.md`, in the disasm repo); how the two machines reach
+// each other is the remake's own (docs/netplay.md § Transport).
+
+import { copyFileSync, existsSync } from 'node:fs'
+import { userInfo } from 'node:os'
+import type { Page } from '@playwright/test'
+
+import { expect, leaveBattle, test } from '../app'
+import { PHASE_ENV, launchApp } from '../launch'
+import type { Launched } from '../launch'
+import { tap } from '../controller'
+import { choose, goBack, labels } from '../menu'
+import { createNetwork } from '../../src/main/net/network'
+import type { Network } from '../../src/main/net/network'
+import { Provider, SaidKind } from '../../src/lib/game/network/wire'
+import type { NetEvent } from '../../src/lib/game/network/wire'
+import type { SetUpSide } from '../../src/lib/game/multiPlayerSetup'
+import { ABORTED } from '../../src/lib/game/battleResults'
+import type { BattleResults } from '../../src/lib/game/battleResults'
+
+/** A port of the spec's own on the loopback, away from the unit specs' 47700s. */
+const PORT = 47811
+const LOOPBACK = '127.0.0.1'
+const PEER = 'PEER'
+/** Where Play's screenshots are kept past the run (test-results/ is emptied). */
+const SHOTS = process.env['POW_NET_SHOTS'] ?? ''
+
+test.beforeAll(() => {
+  if (!existsSync(PHASE_ENV)) {
+    throw new Error('phase 001 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
+  }
+})
+
+/** A battle's page to leave by, as e2e/001/battle-results.spec.ts puts one up. */
+const RESULTS: BattleResults = {
+  sides: [PEER, 'HOST'].map((name, nation) => ({
+    name,
+    nation,
+    score: 0,
+    pigs: [{ name: `${name} PIG`, kills: 0, friends: 0, bestTurn: 0, dealt: 0 }]
+  })),
+  outcome: ABORTED
+}
+
+/** The app, on the loopback. */
+const launch = (): Promise<Launched> =>
+  launchApp({
+    envFile: PHASE_ENV,
+    env: { POW_NET_PORT: String(PORT), POW_NET_BIND: LOOPBACK, POW_NET_BROADCAST: LOOPBACK }
+  })
+
+/** The other machine, and everything it has heard. */
+function peer(): { network: Network; heard: NetEvent[] } {
+  const heard: NetEvent[] = []
+  const network = createNetwork({
+    port: PORT,
+    bind: LOOPBACK,
+    broadcast: LOOPBACK,
+    waitMs: 1500,
+    user: PEER,
+    onEvent: (event) => heard.push(event),
+    report: (what, error) => {
+      throw new Error(`the peer failed ${what}: ${String(error)}`)
+    }
+  })
+  return { network, heard }
+}
+
+type NetPow = {
+  pow: {
+    netConnect: { type(char: string): void; entering(): boolean }
+    netPlayers: { type(char: string): void; line(): string; lamps(): boolean[] }
+    sideScreen: { sides(): SetUpSide[] }
+    results: { open(page: string, results: BattleResults): Promise<void> }
+  }
+}
+
+/** Characters typed as the window's WM_CHAR would hand them. */
+async function typeInto(page: Page, screen: 'netConnect' | 'netPlayers', text: string): Promise<void> {
+  for (const char of text) {
+    await page.evaluate(({ screen, char }) => (window as unknown as NetPow).pow[screen].type(char), { screen, char })
+  }
+}
+
+const lamps = (page: Page): Promise<boolean[]> =>
+  page.evaluate(() => (window as unknown as NetPow).pow.netPlayers.lamps())
+
+const shoot = async (page: Page, canvas: string, name: string): Promise<void> => {
+  const path = test.info().outputPath(name)
+  await page.locator(canvas).screenshot({ path })
+  if (SHOTS !== '') copyFileSync(path, `${SHOTS}/${name}`)
+}
+
+/** Off the main menu onto NETWORK: CONNECT. */
+async function toConnect(page: Page): Promise<void> {
+  await choose(page, 'MULTI-PLAYER')
+  await expect(page.locator('#multiplayer')).toBeVisible()
+  await choose(page, 'NETWORK', 'multiPlayer')
+  await expect(page.locator('#netconnect')).toBeVisible()
+}
+
+test('a game hosted elsewhere: the address, the games, the join, the army, the lobby, the loss', async () => {
+  test.setTimeout(120_000)
+  const other = peer()
+  expect(await other.network.host(), 'the peer hosts on the loopback').toBe(true)
+  const launched = await launch()
+  const { page } = launched
+  try {
+    await toConnect(page)
+    // exe: 0x42979F..0x429849 — the two connections as `- TCP/IP -` and
+    // `- IPX -` (R1).
+    await expect.poll(() => labels(page, 'netConnect')).toEqual(['- TCP/IP -', '- IPX -'])
+    await shoot(page, '#netconnect-screen', 'net-connect.png')
+
+    // exe: 0x42E92A..0x42E94F — TCP/IP with no address opens the entry: the
+    // question, then the field and its `<` (R2).
+    await choose(page, '- TCP/IP -', 'netConnect')
+    await expect.poll(() => page.evaluate(() => (window as unknown as NetPow).pow.netConnect.entering())).toBe(true)
+    expect((await labels(page, 'netConnect'))[1]).toBe('<')
+    // exe: 0x47EC0A..0x47EC15 — no menu key while the entry is open; 0x42E6B6 —
+    // only digits, dots, ENTER and BACKSPACE are taken.
+    await tap(page, 'menuDown')
+    await typeInto(page, 'netConnect', 'x1')
+    expect((await labels(page, 'netConnect'))[1]).toBe('1<')
+    // exe: 0x42E6E0..0x42E705 — BACKSPACE deletes, and on an empty field gives up.
+    await typeInto(page, 'netConnect', '\b\b')
+    expect(await page.evaluate(() => (window as unknown as NetPow).pow.netConnect.entering())).toBe(false)
+    await expect(page.locator('#netconnect')).toBeVisible()
+
+    await choose(page, '- TCP/IP -', 'netConnect')
+    await typeInto(page, 'netConnect', `${LOOPBACK}`)
+    expect((await labels(page, 'netConnect'))[1]).toBe(`${LOOPBACK}<`)
+    await shoot(page, '#netconnect-screen', 'net-address.png')
+    // exe: 0x42E739..0x42E75A — a good address is confirmed and the games list
+    // opens on it (R2, R3).
+    await typeInto(page, 'netConnect', '\r')
+    await expect(page.locator('#netgames')).toBeVisible()
+    // exe: 0x429876..0x4298B5 — each game as `<user>'s Game`, then `- HOST
+    // GAME -` (R3).
+    await expect.poll(() => labels(page, 'netGames')).toEqual([`${PEER}'s Game`, '- HOST GAME -'])
+    await shoot(page, '#netgames-screen', 'net-games.png')
+
+    // exe: 0x42E853..0x42E865 — a game chosen is joined, and the PLAYER screen
+    // opens (R4).
+    await choose(page, `${PEER}'s Game`, 'netGames')
+    await expect(page.locator('#sides')).toBeVisible()
+    await expect.poll(() => other.network.players().length, { message: 'the app in the peer\'s game' }).toBe(2)
+    // exe: 0x428F18..0x428F58 — the PLAYER screen's last action reads START
+    // GAME in a network game; it opens NETWORK: PLAYERS (0x42BF39..0x42BF4A, R5).
+    await expect.poll(async () => (await labels(page, 'sideScreen'))[3]).toBe('START GAME')
+    await choose(page, 'START GAME', 'sideScreen')
+    await expect(page.locator('#netplayers')).toBeVisible()
+
+    // exe: 0x460CBF..0x460D29 — the names in id order, the host first, cut at
+    // 16; the app's own lamp lit while it is on this screen (R6).
+    await expect.poll(() => labels(page, 'netPlayers')).toEqual([PEER, userInfo().username.slice(0, 16)])
+    await expect.poll(() => lamps(page)).toEqual([false, true, false, false])
+    await expect
+      .poll(() => other.heard.some((event) => event.kind === 'heard' && event.said.kind === SaidKind.Ready))
+      .toBe(true)
+    // exe: 0x461006..0x46103A — the peer's READY lights its slot.
+    other.network.say({ kind: SaidKind.Ready })
+    await expect.poll(() => lamps(page)).toEqual([true, true, false, false])
+    // exe: 0x42ECF0 — letters typed make the line, shown in capitals (R8).
+    await typeInto(page, 'netPlayers', 'hi there')
+    expect(await page.evaluate(() => (window as unknown as NetPow).pow.netPlayers.line())).toBe('hi there')
+    await shoot(page, '#netplayers-screen', 'net-players.png')
+
+    // exe: 0x42ED92..0x42EDA0, 0x42D903..0x42D938 — BACKSPACE empties the line
+    // and on an empty line goes back to the PLAYER screen, sending NOT READY.
+    const before = other.heard.length
+    await typeInto(page, 'netPlayers', '\b'.repeat('hi there'.length + 1))
+    await expect(page.locator('#sides')).toBeVisible()
+    await expect
+      .poll(() =>
+        other.heard.slice(before).some((event) => event.kind === 'heard' && event.said.kind === SaidKind.NotReady)
+      )
+      .toBe(true)
+
+    // exe: 0x4613D6..0x4613DF, 0x42EE18 — the game lost puts the player on
+    // MULTI-PLAYER, whose BACK is the main menu (R8).
+    other.network.leave()
+    await expect(page.locator('#multiplayer')).toBeVisible()
+    await goBack(page, 'multiPlayer')
+    await expect(page.locator('#menu')).toBeVisible()
+    expect(launched.errors).toEqual([])
+  } finally {
+    other.network.leave()
+    await launched.app.close()
+  }
+})
+
+test('a game hosted here: the level list, a joiner, TAB to the battle, back to the level list', async () => {
+  test.setTimeout(120_000)
+  const other = peer()
+  const launched = await launch()
+  const { page } = launched
+  try {
+    await toConnect(page)
+    // exe: 0x42E95A..0x42E9A0 — IPX goes straight to the games list.
+    await choose(page, '- IPX -', 'netConnect')
+    await expect(page.locator('#netgames')).toBeVisible()
+    await expect.poll(() => labels(page, 'netGames')).toEqual(['- HOST GAME -'])
+    // exe: 0x42E878..0x42E8A7 — HOST GAME makes a game and opens the level list
+    // (R4).
+    await choose(page, '- HOST GAME -', 'netGames')
+    await expect(page.locator('#levelselect')).toBeVisible()
+
+    // The peer finds it over the local network's search and joins it.
+    other.network.connect(Provider.Ipx, '')
+    const found = await other.network.search()
+    expect(found.map((game) => game.name)).toEqual([`${userInfo().username}'s Game`])
+    expect(await other.network.join(found[0])).toBe(true)
+
+    await choose(page, 'SURVIVAL-NOVICE', 'levelSelect')
+    await choose(page, 'PLAY PEN', 'levelSelect')
+    await expect(page.locator('#sides')).toBeVisible()
+    await choose(page, 'START GAME', 'sideScreen')
+    await expect(page.locator('#netplayers')).toBeVisible()
+    await expect.poll(() => labels(page, 'netPlayers')).toEqual([userInfo().username.slice(0, 16), PEER])
+    // exe: 0x42EB1E..0x42EB4A — TAB with a player unlit does nothing, silently
+    // (R7).
+    await typeInto(page, 'netPlayers', '\t')
+    await expect(page.locator('#netplayers')).toBeVisible()
+
+    // The peer sets its army, a nation apart, and lights its lamp.
+    const own = (await page.evaluate(() => (window as unknown as NetPow).pow.sideScreen.sides()))[0]
+    other.network.setSide({ ...own, nation: (own.nation + 1) % 6 })
+    other.network.say({ kind: SaidKind.Ready })
+    await expect.poll(() => lamps(page)).toEqual([true, true, false, false])
+    // exe: 0x42EB4F..0x42EBD1 — the host's TAB with every lamp lit closes the
+    // game, sends the start and goes to the battle (R7).
+    await typeInto(page, 'netPlayers', '\t')
+    await expect(page.locator('#battle')).toBeVisible({ timeout: 15_000 })
+    const start = other.heard.find((event) => event.kind === 'heard' && event.said.kind === SaidKind.Start)
+    expect(start, 'the start reached the peer').toBeDefined()
+    const block = start !== undefined && start.kind === 'heard' && start.said.kind === SaidKind.Start ? start.said.start : null
+    // PLAY PEN is PLAY1 (e2e/001/multiplayer-sides.spec.ts).
+    expect(block).toMatchObject({ map: 'PLAY1', deathMatch: false })
+    other.network.connect(Provider.Ipx, '')
+    expect(await other.network.search(), 'a started game is closed to joiners').toEqual([])
+
+    // The battle over (its own page, then SPACE): the host back on the level
+    // list, the game open to joiners again (0x47E49F..0x47E4A1, R9).
+    await leaveBattle(page)
+    await page.evaluate(
+      (results) => (window as unknown as NetPow).pow.results.open('skirmish', results),
+      RESULTS
+    )
+    await expect(page.locator('#results')).toBeVisible()
+    await tap(page, 'menuSelect')
+    await expect(page.locator('#levelselect')).toBeVisible({ timeout: 30_000 })
+    // The peer is still in it, two of four: listed again.
+    await expect.poll(async () => (await other.network.search()).length).toBe(1)
+    expect(launched.errors).toEqual([])
+  } finally {
+    other.network.leave()
+    await launched.app.close()
+  }
+})

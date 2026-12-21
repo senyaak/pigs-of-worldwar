@@ -34,6 +34,7 @@ import { loadProvingGround } from './provingGround'
 import { loadGeneratedLevel } from './generatedLevel'
 import type { GeneratedLevelRequest } from './generatedLevel'
 import { listenForFailures } from './failures'
+import { registerNetIpc } from './net/ipcNet'
 
 function fail(context: string, error: unknown): { ok: false; error: string } {
   return { ok: false, error: `${context}: ${error instanceof Error ? error.message : String(error)}` }
@@ -56,6 +57,9 @@ export function registerIpc(): void {
     const window = BrowserWindow.fromWebContents(event.sender)
     if (window !== null) sendToBrain(window, message)
   })
+
+  // The network object, a NETWORK game's transport (main/net/).
+  registerNetIpc()
 
   ipcMain.handle('game:getDir', () => getGameDir())
 
