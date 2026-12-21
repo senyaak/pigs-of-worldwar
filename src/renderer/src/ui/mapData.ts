@@ -6,7 +6,7 @@
 // shapes — so the battle that opens on it cannot tell the difference.
 
 import { PROVING_GROUND } from '../../../lib/game/provingGround'
-import type { LoadMapObjectsResult, LoadTerrainResult } from '../api'
+import type { GeneratedLevelRequest, LoadMapObjectsResult, LoadTerrainResult } from '../api'
 
 export async function loadMapData(name: string): Promise<[LoadTerrainResult, LoadMapObjectsResult]> {
   if (name !== PROVING_GROUND) {
@@ -21,6 +21,17 @@ export async function loadMapData(name: string): Promise<[LoadTerrainResult, Loa
     { ok: true, ...built.terrain },
     { ok: true, ...built.objects }
   ]
+}
+
+/** A generated level's: made by the engine out of its set's files
+ * (main/generatedLevel.ts), in the same two shapes, and the generator's stream
+ * where its objects left it — null when it could not be made. */
+export async function loadGeneratedMapData(
+  request: GeneratedLevelRequest
+): Promise<[LoadTerrainResult, LoadMapObjectsResult, number | null]> {
+  const made = await window.api.loadGeneratedLevel(request)
+  if (!made.ok) return [made, made, null]
+  return [{ ok: true, ...made.terrain }, { ok: true, ...made.objects }, made.generator]
 }
 
 /** The maps the console map selector opens that are not files in the

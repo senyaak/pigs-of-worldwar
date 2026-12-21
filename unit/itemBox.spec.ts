@@ -54,3 +54,25 @@ test('the machine alone keeps the −25', { tag: '@nodata' }, () => {
   // frontend/words-and-boxes.md.
   expect(itemBoxes(ItemKind.Machine)).toEqual([192, 232, 273, 314].map((y) => ({ x: 305, y, width: 178 })))
 })
+
+test('NETWORK: CONNECT and GAMES: eight rows at x 173, 281 wide, the LOAD rows 77 right', { tag: '@nodata' }, () => {
+  // exe: frontend/network-connect.md § What the five screens share — kind 18's
+  // records 99..106 (0x4C1D58): x 277, w 370 + 80, y 193..590 in the 1024 × 820
+  // frame, nothing off at rest (the LOAD family's update 0x4251D4). Folded:
+  // x 277·640/1024, the width 450·640/1024, each y as trunc(y·480/820).
+  expect(itemBoxes(ItemKind.Network)).toEqual(
+    [112, 144, 176, 212, 245, 278, 309, 345].map((y) => ({ x: 173, y, width: 281 }))
+  )
+})
+
+test('NETWORK: PLAYERS: a box a slot, two columns at 61 and 395', { tag: '@nodata' }, () => {
+  // exe: frontend/network-connect.md § What the five screens share — kind 22's
+  // records 124..127 (0x4C1EE8): (98, 647), (98, 712), (632, 647), (632, 712),
+  // w 270 + 80; record 49's update is unread, so the origin is 0.
+  expect(itemBoxes(ItemKind.Lobby)).toEqual([
+    { x: 61, y: 378, width: 218 },
+    { x: 61, y: 416, width: 218 },
+    { x: 395, y: 378, width: 218 },
+    { x: 395, y: 416, width: 218 }
+  ])
+})

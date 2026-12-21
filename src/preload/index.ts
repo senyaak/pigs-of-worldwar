@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('api', {
   loadMapObjects: (relPath: string): Promise<unknown> =>
     ipcRenderer.invoke('mapObjects:load', relPath),
   loadProvingGround: (): Promise<unknown> => ipcRenderer.invoke('provingGround:load'),
+  loadGeneratedLevel: (request: unknown): Promise<unknown> => ipcRenderer.invoke('generatedLevel:load', request),
   loadSoundBank: (relPath: string): Promise<unknown> =>
     ipcRenderer.invoke('sound:bank', relPath),
   loadSound: (relPath: string): Promise<unknown> => ipcRenderer.invoke('sound:load', relPath),
@@ -75,6 +76,25 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('brain:reply', listener)
     return () => {
       ipcRenderer.off('brain:reply', listener)
+    }
+  },
+  // THE NETWORK OBJECT (src/main/net/): one call for each the NETWORK screens
+  // make, and what the network hears pushed back. The shapes are
+  // lib/game/network/wire.ts's; the bridge only carries them.
+  net: {
+    connections: (): Promise<unknown> => ipcRenderer.invoke('net:connections'),
+    connect: (provider: string, address: string): Promise<void> =>
+      ipcRenderer.invoke('net:connect', provider, address),
+    search: (): Promise<unknown> => ipcRenderer.invoke('net:search'),
+    host: (): Promise<boolean> => ipcRenderer.invoke('net:host'),
+    join: (found: unknown): Promise<boolean> => ipcRenderer.invoke('net:join', found),
+    leave: (): Promise<void> => ipcRenderer.invoke('net:leave'),
+    state: (): Promise<unknown> => ipcRenderer.invoke('net:state'),
+    setSide: (side: unknown): Promise<void> => ipcRenderer.invoke('net:side', side),
+    say: (said: unknown): Promise<void> => ipcRenderer.invoke('net:say', said),
+    setOpen: (open: boolean): Promise<void> => ipcRenderer.invoke('net:open', open),
+    onEvent: (handler: (event: unknown) => void): void => {
+      ipcRenderer.on('net:event', (_event, message: unknown) => handler(message))
     }
   },
   // The main process's failure reports (src/main/failures.ts). It keeps what

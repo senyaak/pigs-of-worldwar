@@ -706,6 +706,8 @@ declare global {
         /** The model the grunt was last drawn in (lib/game/detailLevel.ts). */
         model(): string | null
         paint(skin: number, draw: CrossingDraw, pig: boolean): Promise<void>
+        /** One frame of the dim (0x4820E0), 1..20, over a white screen. */
+        paintDim(frame: number): void
         close(): void
       }
       /** THE DEBRIEF of a mission at `position`, put up directly — WON with
@@ -831,6 +833,18 @@ declare global {
         sides(): SetUpSide[]
         arrows(): boolean
         menu: BarScreenView & { open(): boolean }
+      }
+      /** NETWORK: CONNECT, record 47 (ui/network/connectScreen.ts). */
+      netConnect?: BarScreenView & { type(char: string): void; entering(): boolean }
+      /** NETWORK: GAMES, record 48 (ui/network/gamesScreen.ts). */
+      netGames?: BarScreenView & { searching(): boolean }
+      /** NETWORK: PLAYERS, record 49 (ui/network/playersScreen.ts). */
+      netPlayers?: BarScreenView & {
+        type(char: string): void
+        line(): string
+        lamps(): boolean[]
+        held(): boolean
+        hosting(): boolean
       }
       /** Where the frontend's furniture sits, live: nudge a piece in the
        * console and `print()` it back out to paste into ui/barScreen.ts.

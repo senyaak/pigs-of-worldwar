@@ -1,5 +1,8 @@
 import type { FailureReport } from '../../lib/failures'
 import type { LaunchSettings } from '../../lib/game/launchSettings'
+import type { LevelParameters } from '../../lib/game/generated/levelCode'
+import type { SetUpSide } from '../../lib/game/multiPlayerSetup'
+import type { Found, NetEvent, NetPlayer, PlayerId, Provider, Said } from '../../lib/game/network/wire'
 
 export interface FileEntry {
   path: string
@@ -175,6 +178,25 @@ export type LoadProvingGroundResult =
     }
   | { ok: false; error: string }
 
+/** What a generated level is made from (main/generatedLevel.ts). */
+export interface GeneratedLevelRequest {
+  parameters: LevelParameters
+  seed: number
+  pigsOnField: number
+}
+
+/** A generated level: made by the engine, in the shapes a shipped map's ground
+ * and records come in, and the generator's stream where the objects left it
+ * (main/generatedLevel.ts). */
+export type LoadGeneratedLevelResult =
+  | {
+      ok: true
+      terrain: { blocks: TerrainBlock[]; textures: TerrainTexture[] }
+      objects: { objects: MapObject[]; props: MapProp[] }
+      generator: number
+    }
+  | { ok: false; error: string }
+
 export interface SoundEntry {
   id: number
   path: string
@@ -221,6 +243,7 @@ export interface Api {
   loadTerrain(relPath: string): Promise<LoadTerrainResult>
   loadMapObjects(relPath: string): Promise<LoadMapObjectsResult>
   loadProvingGround(): Promise<LoadProvingGroundResult>
+  loadGeneratedLevel(request: GeneratedLevelRequest): Promise<LoadGeneratedLevelResult>
   loadSoundBank(relPath: string): Promise<LoadSoundBankResult>
   loadSound(relPath: string): Promise<LoadSoundResult>
   /** One film's bytes, by the name the exe opens it by: `fmv 03` is
@@ -263,7 +286,31 @@ export interface Api {
   brainSend(message: unknown): void
   /** …and what comes back, a `BrainReply`. Returns the unsubscribe. */
   onBrainReply(handler: (message: unknown) => void): () => void
+  /** The network object (src/main/net/network.ts). */
+  net: NetApi
   quit(): Promise<void>
+}
+
+/** What the network object answers the page (lib/game/network/wire.ts). */
+export interface NetState {
+  held: boolean
+  hosting: boolean
+  ownId: PlayerId | null
+  players: NetPlayer[]
+}
+
+export interface NetApi {
+  connections(): Promise<Provider[]>
+  connect(provider: Provider, address: string): Promise<void>
+  search(): Promise<Found[]>
+  host(): Promise<boolean>
+  join(found: Found): Promise<boolean>
+  leave(): Promise<void>
+  state(): Promise<NetState>
+  setSide(side: SetUpSide): Promise<void>
+  say(said: Said): Promise<void>
+  setOpen(open: boolean): Promise<void>
+  onEvent(handler: (event: NetEvent) => void): void
 }
 
 /** One TIM out of an archive, ready to blit — colour 0 already transparent. */
