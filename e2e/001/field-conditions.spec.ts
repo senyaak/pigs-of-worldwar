@@ -85,9 +85,13 @@ test('FIELD CONDITIONS: grey beside LEVEL SETUP, SELECT goes in, RIGHT steps a r
 
   await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()
-  // The rows stand for the whole run, as the exe's bytes do (0x41AA70 only at
-  // the cold start): put them back on their screen, then ESC out.
+  // exe: 0x41AA70 runs only at the cold start (0x47DFEA); the return from a
+  // skirmish is mode 2 (0x47E82C), which keeps the rows — still as they were set.
   await openFieldConditions(page)
+  const kept = await fieldStates(page)
+  expect(kept[FieldRow.TurnTime]).toBe(TEN_SECONDS)
+  expect(kept[FieldRow.Health]).toBe(HealthRow.Half)
+  // Put them back on their screen for the specs after, then ESC out.
   await setFieldRow(page, FieldRow.TurnTime, FIRST_FIELD_STATES[FieldRow.TurnTime])
   await setFieldRow(page, FieldRow.Health, FIRST_FIELD_STATES[FieldRow.Health])
   expect(await fieldStates(page)).toEqual([...FIRST_FIELD_STATES])
