@@ -71,6 +71,6 @@ lying still, and what an explosion does to one lying there. The reading is
 - `[gap]` **SKILL 38'S CHARGE IS STILL DRAWN AS THE HAND'S `WE_BANG`, STOOD
   ON ITS END** (`STAND` in `three/lobSeat.ts`, a `[play]` ruling made for
   TNT); its row's id is 440, which the name table gives as `WE_BANG`
-  (`objects/name-table.md`).
+  (`objects/name-table.md`) (senyaak/pigs-of-worldwar#1473).
 
 Specs: `unit/laidCharge.spec.ts`, `unit/chargeThrow.spec.ts`, `unit/gaugeFloor.spec.ts`.
