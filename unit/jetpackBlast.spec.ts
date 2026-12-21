@@ -328,8 +328,8 @@ test('R3 a doused pack sinking is not reached', { tag: '@nodata' }, () => {
   const lake = terrain(() => 0, (_x, z) => (z > 6000 ? { type: TILE_WATER | 4 } : {}))
   const { pig, jetpack, frame, pack, bursts } = rig(lake)
   jetpack.begin(pig, AIM_45)
-  for (let k = 0; k < 2000 && jetpack.state().pack?.sinking === 0; k++) frame()
-  expect(pack().sinking).toBeGreaterThan(0)
+  for (let k = 0; k < 2000 && jetpack.state().pack?.doused !== true; k++) frame()
+  expect(pack().doused).toBe(true)
   // exe: weapons/projectile-contacts.md, 0x437D57..0x437D60 — the douse sets
   // bit 0 of the body's [+0x44]; movement/pairing.md, 0x406A3F — the sweep's
   // candidates skip it.

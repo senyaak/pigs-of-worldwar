@@ -32,6 +32,7 @@ import type { Blip, Eye } from '../../../lib/game/scanner'
 import type { FloatingNumber, MarkLetters, PigPlate, PlatesFade } from '../contracts/overlay'
 import { createBattleMap } from './battleMap'
 import { createBriefingBar } from './briefingBar'
+import type { BriefingBar } from './briefingBar'
 import { BATTLE_STRETCH, loadFont } from './font'
 import type { Font } from './font'
 import { createDashState } from './hud/dash'
@@ -126,6 +127,9 @@ export interface Hud {
   draw(state: HudState): void
   /** Send a line through the briefing bar (ui/briefingBar.ts). */
   say(text: string): void
+  /** …or the strength strip, and cut it at a turn's start (ui/briefingBar.ts). */
+  strip: BriefingBar['strip']
+  cut: BriefingBar['cut']
   /** Hand the map the level's picture, built once when the battle opens
    * (lib/game/mapRaster.ts). Null blanks it. */
   ground(raster: MapRaster | null): Promise<void>
@@ -251,6 +255,8 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
     },
 
     say: (text) => bar.say(text),
+    strip: (source) => bar.strip(source),
+    cut: () => bar.cut(),
     ground: (raster) => battleMap.ground(raster),
     markLetters: markLettersOf(dash),
     skills,

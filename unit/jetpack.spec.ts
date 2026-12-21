@@ -641,7 +641,7 @@ const rideIntoWater = () => {
   const health = pig.health
   rigged.jetpack.begin(pig, AIM_45)
   let before = { ...pig.position }
-  for (let k = 0; k < 2000 && rigged.jetpack.state().pack?.sinking === 0; k++) {
+  for (let k = 0; k < 2000 && rigged.jetpack.state().pack?.doused !== true; k++) {
     before = { ...pig.position }
     rigged.frame()
   }
@@ -651,8 +651,11 @@ const rideIntoWater = () => {
 test('doused R1 the pilot is lifted 180 and dropped in, with no blast', { tag: '@nodata' }, () => {
   const { jetpack, events, knocked, pig, health, before } = rideIntoWater()
   // exe: weapons/jetpack-doused.md, 0x437C8C..0x437C92 — coming down steeper
-  // than it travels, it meets the water plunging, and plunging douses.
-  expect(jetpack.state().pack?.sinking).toBe(SINK_FRAMES)
+  // than it travels, it meets the water plunging, and plunging douses; the
+  // douse's own step already runs its first sink frame (0x4A8955, then the
+  // walk from 0x4A895A), so 24 of the 25 are left.
+  expect(jetpack.state().pack?.doused).toBe(true)
+  expect(jetpack.state().pack?.sinking).toBe(SINK_FRAMES - 1)
   // exe: 0x437CF3, 0x437D26 — FT_WATER and the splash, on the surface.
   const kinds = events.map((event) => event.kind)
   expect(kinds).toContain('splashed')
@@ -688,19 +691,24 @@ test('doused R3 the pack sinks 32 a frame for 25 frames and is gone, quietly', {
   const doused = jetpack.state().pack
   if (doused === null) throw new Error('the pack was not doused')
   // exe: 0x437D34 — `[pack+0x86] = 0x19`; 0x435FA8..0x435FE0 lower the body
-  // 0x20 a frame (16 in this world, `fromExeY`).
+  // 0x20 a frame (16 in this world, `fromExeY`), the first of them in the
+  // douse's own step S0 (`weapons/jetpack-doused.md` § When 0x22 is deleted,
+  // step by step).
   expect(SINK_FRAMES).toBe(25)
   expect(SINK_STEP).toBe(16)
+  expect(doused.sinking).toBe(SINK_FRAMES - 1)
   for (let k = 1; k < SINK_FRAMES; k++) {
     frame()
     const pack = jetpack.state().pack
     if (pack === null) throw new Error(`gone after ${k} frames`)
     expect(pack.y, `frame ${k}`).toBe(doused.y + k * SINK_STEP)
     expect([pack.x, pack.z]).toEqual([doused.x, doused.z])
+    expect(pack.sinking).toBe(SINK_FRAMES - 1 - k)
     // exe: 0x435F97 — the sinking pack raises the wait's byte every frame.
     expect(jetpack.live()).toBe(true)
   }
-  // exe: 0x435FF0 — the counter at nought on the twenty-fifth: state 6, finished.
+  // exe: 0x435FE3..0x43600C — S24 took the counter to nought and set state 6;
+  // S25's update marks it finished (0x43614C) and the walk deletes it.
   frame()
   expect(jetpack.state().pack).toBeNull()
   expect(jetpack.live()).toBe(false)
