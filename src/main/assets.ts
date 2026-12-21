@@ -441,7 +441,7 @@ export async function loadSound(full: string): Promise<Uint8Array> {
 }
 
 /** The one file of `dir` named `wanted`, matched case-insensitively. */
-async function fileIn(dir: string, wanted: string): Promise<string> {
+export async function fileIn(dir: string, wanted: string): Promise<string> {
   const found = (await fs.readdir(dir)).find((file) => file.toLowerCase() === wanted.toLowerCase())
   if (!found) throw new Error(`no ${wanted} in ${dir}`)
   return path.join(dir, found)

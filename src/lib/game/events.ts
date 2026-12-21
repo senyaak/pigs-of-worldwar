@@ -571,6 +571,10 @@ export type BattleEvent =
    * starts — `Pig::Attack`'s arm 0x469BC9, `P_WHISTL` at volume 90, for 58
    * and 59 alike (lib/game/airStrike.ts). */
   | { kind: 'strikeCalled'; pig: PigId }
+  /** The pig whose turn it is whistles: it has reached its drop point and its
+   * crate or medal is made — `Pig::React(14)` from the move-to-objective arms
+   * (0x4A7CCE), `P_WHISTL` at 90 (0x47277D; lib/game/turnReact.ts). */
+  | { kind: 'dropWhistled'; pig: PigId }
   /** A strike airship let a bomb go at `at` — `L_MORT` at 100 per drop
    * (0x49B6BD, lib/game/airships.ts). */
   | { kind: 'bombDropped'; at: Point }
@@ -598,6 +602,27 @@ export type BattleEvent =
    * nominal.
    */
   | { kind: 'gunMotor'; gun: Building['id']; axis: MotorAxis; playing: boolean; volume: number; pitch: number }
+  /**
+   * A ground vehicle's ENGINE, `EN_TANK` looping on the hull: `axis` Drive
+   * for its drive and turn, Aim for a TANK's or AM_TANK's turret. Started,
+   * changed, or (`playing` false) stopped — whenever its volume or pitch moves,
+   * and at the hull's end; `restart` when the drive crossed the water's edge
+   * and the loop starts again from the sample's beginning at the same level
+   * (`anim/engine-sound.md`, lib/game/hullEngine.ts). Volume and pitch are the
+   * exe's, 100 nominal.
+   */
+  | {
+      kind: 'hullEngine'
+      hull: Building['id']
+      axis: MotorAxis
+      playing: boolean
+      volume: number
+      pitch: number
+      restart: boolean
+    }
+  /** …and that crossing's SPLASH at the hull: effect 0x0E on the water line,
+   * and `I_SPLASH` at 60 (0x49DC49, 0x49DC6D; lib/game/hullEngine.ts). */
+  | { kind: 'hullSplashed'; hull: Building['id']; at: Point }
   /**
    * The turn's CLOCK ran out with no weapon used all turn — the exe counts them
    * in `[gameMode+0x334]` and the training ground has a line for it

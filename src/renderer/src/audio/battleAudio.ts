@@ -61,8 +61,32 @@ export function createBattleAudio(ears: Ears): BattleAudio {
   const hisses = new Map<number, Sounding>()
   /** Every strike airship's drone sounding, by airship. */
   const drones = new Map<number, Sounding>()
-  /** Every gun's motor sounding, by gun and then by which of its two. */
+  /** Every mount's motor sounding — a gun's two, a hull's engine and turret —
+   * by mount and then by which. */
   const motors = new Map<Building['id'], Map<MotorAxis, Sounding>>()
+  /** One of them started, retuned, stopped, or (`restart`) stopped and started
+   * again from the sample's beginning: `MOTOR` riding the mount. */
+  const motor = (
+    owner: Building['id'],
+    axis: MotorAxis,
+    level: { playing: boolean; volume: number; pitch: number; restart: boolean }
+  ): void => {
+    let axes = motors.get(owner)
+    if (axes === undefined) {
+      axes = new Map()
+      motors.set(owner, axes)
+    }
+    const loop = axes.get(axis)
+    if (!level.playing || level.restart) {
+      if (loop === undefined) console.warn(`mount ${owner}'s ${axis} motor stopped with no loop sounding`)
+      else loop.stop()
+      axes.delete(axis)
+      if (!level.playing) return
+    }
+    const sounding = axes.get(axis)
+    if (sounding !== undefined) sounding.tune(level.volume, level.pitch)
+    else axes.set(axis, play({ ...MOTOR, volume: level.volume, pitch: level.pitch }, { kind: ThingKind.Mount, id: owner }))
+  }
   /** The air strike's bomb's blast id, 0x57 (lib/game/grenade.ts). */
   const bombEffect = lobOf(AIRSHIP_BOMB)?.effect
   /** …and the BIG_GUN shells', 0x4E, the MINE SHELL's 0x4F, the 1000 LBS
@@ -152,6 +176,7 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // EN_BIP an airship, retuned whenever the flight moves it
       // (lib/game/airship.ts).
       strikeCalled: ({ pig }) => play(BATTLE_SOUNDS.strikeWhistle, ofPig(pig)),
+      dropWhistled: ({ pig }) => play(BATTLE_SOUNDS.dropWhistle, ofPig(pig)),
       bombDropped: ({ at }) => play(BATTLE_SOUNDS.bombAway, at),
       // 59's fire bomb has no blast to carry its bang: it is said on its own
       // (lib/game/grenade.ts, `blastless`).
@@ -179,22 +204,13 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       },
       // A turning gun's motor: one looping EN_TANK for its turn and one for
       // its tilt, retuned whenever the ramp moves it (lib/game/gunMotor.ts).
-      gunMotor: ({ gun, axis, playing, volume, pitch }) => {
-        let axes = motors.get(gun)
-        if (axes === undefined) {
-          axes = new Map()
-          motors.set(gun, axes)
-        }
-        const loop = axes.get(axis)
-        if (!playing) {
-          if (loop === undefined) console.warn(`gun ${gun}'s ${axis} motor stopped with no loop sounding`)
-          else loop.stop()
-          axes.delete(axis)
-          return
-        }
-        if (loop !== undefined) loop.tune(volume, pitch)
-        else axes.set(axis, play({ ...MOTOR, volume, pitch }, { kind: ThingKind.Mount, id: gun }))
-      },
+      gunMotor: ({ gun, axis, playing, volume, pitch }) => motor(gun, axis, { playing, volume, pitch, restart: false }),
+      // A driven vehicle's engine, and a TANK's or AM_TANK's turret motor: the
+      // same loop on the hull, started again at the water's edge
+      // (lib/game/hullEngine.ts)…
+      hullEngine: ({ hull, axis, playing, volume, pitch, restart }) => motor(hull, axis, { playing, volume, pitch, restart }),
+      // …and that crossing's splash, I_SPLASH at 60 (0x49DC6D).
+      hullSplashed: ({ at }) => play(BATTLE_SOUNDS.hullSplash, at),
       // A pig wedged in a wall past 250 frames (lib/game/crush.ts).
       crushed: ({ at }) => play(BATTLE_SOUNDS.crushed, at),
       // A building going up (lib/game/wreck.ts), or a vehicle (lib/game/hullWreck.ts).

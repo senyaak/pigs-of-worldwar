@@ -86,9 +86,11 @@ export interface Intent {
   /** What drives the PIG. */
   walk: number
   turn: number
-  /** Whether a walk key is down at all (`Held['walkKeys']`). Only the
-   * missile's set hands it over — the one reader (lib/game/guided.ts) — and
-   * false everywhere else. */
+  /** Whether a walk key is down at all (`Held['walkKeys']`): the input
+   * word's bits 0xF, which keep the stick from being read. Handed over by the
+   * sets whose readers take the stick beside the keys — the missile's
+   * (lib/game/guided.ts), the blast camera's (lib/game/blastView.ts) and the
+   * sights' (lib/game/scopeStick.ts) — and false everywhere else. */
   walkKeys: boolean
   /** What points the weapon. */
   aim: number
@@ -405,11 +407,14 @@ export function readControls(mode: ControlMode, held: Held): Intent {
   ) {
     return { ...STILL }
   }
+  // …and the stick is the sights' own: the rifle and barrel cams read it
+  // on a pass no walk key is down (0x495E7A, lib/game/scopeStick.ts), so the
+  // set says whether one is.
   if (mode === 'sights') {
     return {
       walk: 0,
       turn: held.turn,
-      walkKeys: false,
+      walkKeys: held.walkKeys,
       aim: held.aim !== 0 ? held.aim : held.walk,
       sighting: true,
       firing: held.firing,

@@ -13,6 +13,7 @@ import { test, expect } from '@playwright/test'
 
 import { NOTHING_HIT } from '../src/lib/game/scopeRay'
 import { createSights } from '../src/lib/game/sights'
+import { STILL_STICK } from '../src/lib/game/stick'
 import { SKILL } from '../src/lib/game/skills'
 import {
   FOCAL_REST,
@@ -141,10 +142,10 @@ test.describe('R2 a body in the line stops the zoom at its distance, past ×4 if
   test('WHEN the rifle is down the sights THEN the sights hold the zoom to the ray they are handed', { tag: '@nodata' }, () => {
     // exe: weapons/fire/sniper-magnification.md, 0x495E64..0x495E75 — the rifle's arm
     // calls AddZoom each frame; scope-zoom-limit.py § 1, answer 1500.
-    const sights = createSights(() => 0.5)
+    const sights = createSights()
     sights.rearm(SKILL.SNIPER_RIFLE)
     sights.setHeld(true)
-    const frame = { holding: SKILL.SNIPER_RIFLE, mayAct: true, firing: false, turning: 0, delta: 1 / 25, ray: 1500 }
+    const frame = { holding: SKILL.SNIPER_RIFLE, mayAct: true, firing: false, turning: 0, walkKeys: false, stick: STILL_STICK, delta: 1 / 25, ray: 1500 }
     for (let step = 0; step < 100; step++) sights.advance(frame)
     expect(sights.zoom() * ZOOM_FULL).toBe(1500)
     // …a far body lets it past ×4: afSetZoom(7000) is 15 + 76 = 91.

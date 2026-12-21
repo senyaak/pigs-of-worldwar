@@ -29,6 +29,7 @@ import { mountBarrel } from '../src/lib/game/mounts'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { NOTHING_HIT } from '../src/lib/game/scopeRay'
 import { createSights } from '../src/lib/game/sights'
+import { STILL_STICK } from '../src/lib/game/stick'
 import { SKILL } from '../src/lib/game/skills'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
@@ -80,7 +81,7 @@ const scene = (name = 'BIG_GUN'): Scene => {
   const emit = (event: BattleEvent): void => {
     if (event.kind === 'gunMotor') heard.push(event)
   }
-  const sights = createSights(() => 0.5)
+  const sights = createSights()
   const core = {
     game,
     query,
@@ -89,7 +90,8 @@ const scene = (name = 'BIG_GUN'): Scene => {
     tumbles: { aloft: () => false, fling: () => {} },
     corpses: { playingOut: () => false },
     everyone: () => game.players.flatMap((player) => player.pigs),
-    intent: { walk: 0, turn: 0 },
+    intent: { walk: 0, turn: 0, walkKeys: false },
+    stick: { now: STILL_STICK, last: STILL_STICK },
     sights,
     state: { holding: null, ...standing() },
     emit,
@@ -221,7 +223,7 @@ test.describe('R1 the motor', () => {
     one.sights.rearm(holding, [-0x200, 0x200])
     const aimFrame = (push: number): void => {
       one.sights.push(push)
-      one.sights.advance({ holding, mayAct: true, firing: false, turning: 0, delta: FRAME_SECONDS, barrel: [-0x200, 0x200], ray: NOTHING_HIT })
+      one.sights.advance({ holding, mayAct: true, firing: false, turning: 0, walkKeys: false, stick: STILL_STICK, delta: FRAME_SECONDS, barrel: [-0x200, 0x200], ray: NOTHING_HIT })
       tiltBarrel(one.core, one.gunner)
       one.motors.update(FRAME_SECONDS)
     }
@@ -243,7 +245,7 @@ test.describe('R1 the motor', () => {
     const one = scene('PILLBOX')
     one.core.state.holding = SKILL.SKIP_TURN
     one.sights.push(1)
-    one.sights.advance({ holding: SKILL.SKIP_TURN, mayAct: true, firing: false, turning: 0, delta: FRAME_SECONDS, ray: NOTHING_HIT })
+    one.sights.advance({ holding: SKILL.SKIP_TURN, mayAct: true, firing: false, turning: 0, walkKeys: false, stick: STILL_STICK, delta: FRAME_SECONDS, ray: NOTHING_HIT })
     tiltBarrel(one.core, one.gunner)
     one.motors.update(FRAME_SECONDS)
     // exe: weapons/emplaced.md, 0x4401F8..0x440200 — record +0x15 nought: the angle

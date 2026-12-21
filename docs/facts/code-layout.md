@@ -17,7 +17,7 @@ every breach the repo has had compiled cleanly.
   `e2e/000/engine-headless.spec.ts` runs in plain Node to prove;
   `battle.ts` is one frame's order of events, and `battle/` its phases — one
   module each, sharing one core and one state; `attack.ts` the fire button, the gauge and the
-  fuse; `sights.ts` the aim, the tremor and the zoom, `scopeRay.ts` how far the zoom may go; `bullets.ts`, `lobs.ts`,
+  fuse; `sights.ts` the aim, the zoom and the stick down the sights (`scopeStick.ts`), `scopeRay.ts` how far the zoom may go; `bullets.ts`, `lobs.ts`,
   `strikes.ts` the weapons and every verdict about what they hit; `scenery.ts`
   the crates, the map script and the collision world; `airDrop.ts`/`dropIn.ts`
   the descents, `canopyContact.ts` what a canopy touches on the way; `effectField.ts`, `damage.ts`, `anim.ts` the lists the battle
@@ -61,7 +61,7 @@ every breach the repo has had compiled cleanly.
 steps, returning how many; `alpha()` is how far into the next one the clock
 stands, which is what the scene draws the acting pig between. Chance is a port
 like any other — `lib/game/random.ts`, seeded per battle, threaded to the drop's
-stagger, the sights' tremor and the smoke. Both together are what lockstep
+stagger and the smoke. Both together are what lockstep
 needs: same seed, same inputs, same battle, proved in
 `e2e/000/engine-headless.spec.ts`. Never reach for `Math.random` in `lib/game`.
 

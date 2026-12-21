@@ -223,7 +223,7 @@ const scene = (z: number, at: number, tile: number = 0): Scene => {
   const core = {
     game,
     query,
-    scenery: { obstacles, remaining: (): never[] => [] },
+    scenery: { obstacles, remaining: (): never[] => [], counting: () => false },
     airDrops: { live: (): never[] => [] },
     corpses: { playingOut: (): boolean => false },
     indoors,
@@ -235,7 +235,7 @@ const scene = (z: number, at: number, tile: number = 0): Scene => {
     emit,
     random: seeded(3),
     training: false,
-    state: { spent: false, walkAway: null, wade: null }
+    state: { spent: false, walkAway: null, wade: null, settle: null }
   } as unknown as BattleCore
   const points = (): number => hulls.standing()[0].hull.health / DAMAGE_UNIT
   return { core, tank, driver, runner, heard, flung, walking, points, hulls, obstacles }

@@ -320,10 +320,37 @@
   `lib/game/skirmishLevels.ts`, `lib/game/levelSelect.ts`, `ui/levelSelect.ts`,
   `ui/levelSelectDraw.ts`; specs `unit/skirmishLevels.spec.ts`,
   `unit/levelSelect.spec.ts`, `e2e/001/level-select.spec.ts`.
-- `[gap]` **What MULTI-PLAYER SELECT LEVEL does not do yet.** GENERATE lights
-  and stays, with nothing beside it: senyaak/pigs-of-worldwar#545. LEVEL SETUP
-  the same: senyaak/pigs-of-worldwar#695. DEATH MATCH plays the score game
-  ([death-match.md](death-match.md)).
+- `[exe]` **GENERATE has RANDOM GENERATED LEVEL beside it**, record 29: six
+  items, fetext 113..118, SURVIVAL- and DEATHMATCH- CUSTOM, RANDOM and CODE,
+  dark beside the items until SELECT goes in (0x42823B..0x42826E,
+  0x42C890..0x42C8A9). Its cursor skips nothing and wraps over six
+  (`frontend/generate-cursor.md` § Record 29). SELECT sets the game to a death
+  match when the lit item is 3 or more (0x42C9F5..0x42C9FC), then: RANDOM makes
+  a fresh code and opens the PLAYER screens (0x42BEC0..0x42BECD); CODE opens
+  ENTER THE LEVEL CODE, record 11, the name entry with title fetext 47, eleven
+  letters, the alphabet fetext 784 (`frontend/name-entry.md`), whose accept
+  opens the PLAYER screens with the code typed; CUSTOM brings CUSTOM LEVEL
+  OPTIONS, record 46, to stand beside GENERATE in 29's place, on its first row
+  (0x42D2D0..0x42D2D6), and makes a fresh code (0x42D2DC). Record 46 is title
+  fetext 153 over eight rows, each a label `276 + row` in the cursor's colours
+  and its value `base + state` always in (90, 90, 70) on one line, and
+  GENERATE, fetext 154 (0x4299E8..0x429AE1); nine rows, wrapping (§ Record 46).
+  SELECT on a row and RIGHT step it +1, LEFT −1, with wrap, each with `INDU006`
+  at 50 (0x42B6D0, 0x42B96D..0x42B9E4); SELECT on GENERATE opens the PLAYER
+  screens for a custom level (0x42CAB5..0x42CAD2). The rows stand from one
+  visit to the next. BACK on record 46 goes to the items with 46 beside
+  GENERATE until the lit item moves. START GAME then launches the level
+  ([generated-level.md](generated-level.md)). `lib/game/generateItems.ts`,
+  `lib/game/generated/customLevel.ts`, `lib/game/levelSelect.ts`,
+  `ui/levelSelect.ts`, `ui/nameScreen.ts`; specs `unit/generateLevel.spec.ts`,
+  `e2e/001/generate-level.spec.ts`.
+- `[gap]` **What GENERATE's screens do not do yet.** The click record 46's
+  arrival makes, two from DEATHMATCH-CUSTOM: senyaak/pigs-of-worldwar#924.
+  The level source going back to listed whenever the level select shows
+  again: senyaak/pigs-of-worldwar#925.
+- `[gap]` **What MULTI-PLAYER SELECT LEVEL does not do yet.** LEVEL SETUP
+  lights and stays, with nothing beside it: senyaak/pigs-of-worldwar#695. DEATH MATCH
+  plays the score game ([death-match.md](death-match.md)).
 - `[exe]` **The network game's list keeps to the two-side levels** whatever the
   game holds (0x428354..0x4283B5): [network-screens.md](network-screens.md).
 - `[exe]` **QUIT asks first, on the kind-12 confirm box.** QUIT APPLICATION

@@ -16,6 +16,7 @@ import { pickupsOf, reached, worthOf } from './pickups'
 import type { Pickup } from './pickups'
 import { createScript } from './script'
 import { HELD_LIFT, createCrateTurn } from './crateTurn'
+import { ARRIVAL_COUNT, createCrateCountdown } from './crateCountdown'
 import { createCrateClock } from './crateClock'
 import { DROP_HEIGHT } from './parachute'
 import { CRATE_RECORDS, SARGE_DROP_LINES, crateFields, crateRecord } from './scriptDrop'
@@ -67,6 +68,15 @@ export interface Collected {
   pig: number
 }
 
+/** Which wait a made pickup is held back for (lib/game/scenery.ts, `make`). */
+enum MadeHold {
+  /** `Object::RunScript`'s makers: the "just placed" byte, for the crate turn
+   * (lib/game/crateTurn.ts). */
+  CrateTurn = 'crateTurn',
+  /** The arrival's makers: a count of its own (lib/game/crateCountdown.ts). */
+  Countdown = 'countdown'
+}
+
 export interface Scenery {
   /** The map's boxes, as things to walk into. */
   readonly obstacles: ObstacleField
@@ -104,7 +114,8 @@ export interface Scenery {
   metInPassing(pig: Pig, id: Pickup['id'], how: { descending: boolean; computer: boolean }): boolean
   /** What is still on the ground AND placed — the pickups an AI weighs
    * walking to; a script-held record is not on the map yet, nor a made one
-   * the crate turn has still to switch on (lib/game/crateTurn.ts). */
+   * the crate turn or its own count has still to switch on
+   * (lib/game/crateTurn.ts, lib/game/crateCountdown.ts). */
   remaining(): readonly Pickup[]
   /**
    * Every pickup not yet collected, one the script still holds back included:
@@ -117,8 +128,9 @@ export interface Scenery {
   uncollected(): readonly Pickup[]
   /** Where a record the script still holds back stands — the spot its record
    * put it, which the hide leaves alone (0x4A5BD9..0x4A5BF6) — or a made one
-   * waiting for the crate turn, `HELD_LIFT` over its place
-   * (lib/game/crateTurn.ts); null for one on the map. */
+   * waiting for the crate turn or its count, `HELD_LIFT` over its place
+   * (lib/game/crateTurn.ts, lib/game/crateCountdown.ts); null for one on the
+   * map. */
   heldAt(id: number): Point | null
   /**
    * How many pickups are ALIVE — the exe's `[0x51ED94]`, which the pickup
@@ -169,14 +181,26 @@ export interface Scenery {
    * order made — the first is the one handed to the camera (0x4661C9).
    */
   crateTurn(): number[]
+  /** Whether a crate or a medal an arrival made is still counting its fifty
+   * frames: the pickup update's `[0x537FC0]`, which every wait holds on
+   * (0x464B87; lib/game/crateCountdown.ts). */
+  counting(): boolean
+  /**
+   * One world step of every count (the pickup's update, 0x4648B0): each one
+   * that reaches 0 is switched on and sent down under its canopy from where it
+   * waits, `HELD_LIFT` over its resting place (0x464BA4 → 0x466010). The ids,
+   * in the order made.
+   */
+  countDown(delta: number): number[]
   /**
    * The pig built from record `record` is where it is this frame. On the
    * frame it enters another tile — the exe's re-file, 0x4A7730, called from
    * the world step when a body crosses into a new tile (0x4A8A4E..0x4A8AD8) —
    * the record's move-to-objective command is asked: on its tile, down on the
    * ground and the pig whose turn it is, it runs (lib/game/moveObjective.ts).
+   * The id of the crate or medal it made, or null.
    */
-  moved(pig: Pig, record: number): void
+  moved(pig: Pig, record: number): MapObject['id'] | null
   /**
    * A pickup has LANDED, or a body has touched it: its two contact slots, the
    * landing (+0x50) and any toucher (+0x54). A crate an arrival made lets the
@@ -248,6 +272,11 @@ export function createScenery(
   const tiles = new Map<Pig['id'], { tx: number; tz: number }>()
   /** The made pickups waiting for the crate turn (lib/game/crateTurn.ts). */
   const turn = createCrateTurn()
+  /** The made pickups counting their own frames (lib/game/crateCountdown.ts). */
+  const countdown = createCrateCountdown()
+  /** Whether a made pickup is still waiting, hidden 0xA00 up and out of the
+   * world, for either (0x46450D..0x464559). */
+  const waits = (id: number): boolean => turn.held(id) || countdown.held(id)
   /** The made pickups holding the turn clock until they are down
    * (lib/game/crateClock.ts). */
   const clock = createCrateClock()
@@ -258,18 +287,19 @@ export function createScenery(
    * (lib/game/moveObjective.ts): a record of its own, at the spot the drop
    * says — and the sergeant says what it is.
    *
-   * `held` is `Object::RunScript`'s maker: it builds the pickup with its "just
-   * placed" byte set, so it waits hidden and out of the world for the crate
-   * turn (0x46422D, 0x46450D..0x464559; lib/game/crateTurn.ts). The arrival's
-   * makers pass 0 there (0x4A79FA, 0x4A7B5B, 0x4A7C42), and their own wait is
-   * senyaak/pigs-of-worldwar#743's.
+   * Either way it is built held back, hidden and out of the world
+   * (0x46450D..0x464559), for one of two waits, `hold`:
+   * `Object::RunScript`'s makers set its "just placed" byte, so the crate turn
+   * switches it on (0x46422D; lib/game/crateTurn.ts); the arrival's pass 0
+   * there and a count of fifty frames instead, which its own update counts down
+   * (0x4A7A0D, 0x4A7B6D, 0x4A7C55; lib/game/crateCountdown.ts).
    *
    * **One voice.** The line is said only when no line of his is still playing:
    * `0x43BB10() == 3` jumps past the speech call, roll and all (RunScript's
    * 0x4AA2CE and 0x4AA5DB, `script/notes.md`; the arrival's 0x4A7C82,
    * `script/move-to-objective.md`).
    */
-  const make = (drop: ScriptDrop, by: number, held: boolean): MapObject['id'] => {
+  const make = (drop: ScriptDrop, by: number, hold: MadeHold): MapObject['id'] => {
     const record = crateRecord(drop, nextId++, groundAt(drop.x, drop.z))
     const place = restingPlaceOf(record)
     places.set(record.id, place)
@@ -277,13 +307,23 @@ export function createScenery(
     for (const one of made) if (one.kind === 'point') madeBy.set(one.id, by)
     pickups.push(...made)
     emit({ kind: 'crateMade', id: record.id, name: record.name, at: place })
-    if (held) {
-      turn.hold(record.id)
-      // Not drawn (`[obj+0x30]` = 0, 0x464559) until 0x466010 draws it again.
-      emit({ kind: 'shown', id: record.id, visible: false })
-    }
+    if (hold === MadeHold.CrateTurn) turn.hold(record.id)
+    else countdown.hold(record.id, ARRIVAL_COUNT)
+    // Not drawn (`[obj+0x30]` = 0, 0x464559) until 0x466010 draws it again.
+    emit({ kind: 'shown', id: record.id, visible: false })
     if (!speaking()) emit({ kind: 'sergeant', section: drop.section, line: 1 + Math.floor(roll() * SARGE_DROP_LINES) })
     return record.id
+  }
+
+  /** 0x466010: a made pickup switched on and sent down under its canopy from
+   * where the hold put it, `HELD_LIFT` over its resting place. */
+  const switchOn = (id: number): void => {
+    const place = places.get(id)
+    if (place === undefined) {
+      console.warn(`scenery: made pickup ${id} has no place`)
+      return
+    }
+    drop(id, place.y, HELD_LIFT)
   }
 
   /** The pickup's contact slots: the hold its arrival raised is let go, once
@@ -330,7 +370,7 @@ export function createScenery(
 
   const advance = (id: number, fromY: number): void => {
     const { placed, drop: made, takeBack: medals } = script.finish(id)
-    if (made) make(made, id, true)
+    if (made) make(made, id, MadeHold.CrateTurn)
     if (medals !== null) takeBack(medals)
     // Putting a CRATE down takes everything off the acting pig: the exe calls
     // `Pig::ClearInventory` (0x468f50) from the placement arms — but only on
@@ -368,25 +408,26 @@ export function createScenery(
     }
   }
 
-  const moved = (pig: Pig, record: number): void => {
+  const moved = (pig: Pig, record: number): MapObject['id'] | null => {
     const now = { tx: tileOf(pig.position.x), tz: tileOf(pig.position.z) }
     const was = tiles.get(pig.id)
     tiles.set(pig.id, now)
     // First seen: where it was filed, which is no arrival (0x4A7600 files the
     // pig where it is built, 0x466FA8).
-    if (was === undefined || (was.tx === now.tx && was.tz === now.tz)) return
+    if (was === undefined || (was.tx === now.tx && was.tz === now.tz)) return null
     // exe: 0x4A78BC..0x4A78D9 — a pig runs it only on its own turn…
-    if (pig !== actingPig()) return
+    if (pig !== actingPig()) return null
     // …and only down on the ground (0x4A78B4).
-    if (!downOn(pig.position.y, groundAt(pig.position.x, pig.position.z))) return
+    if (!downOn(pig.position.y, groundAt(pig.position.x, pig.position.z))) return null
     const made = script.arrive(record, pig.position.x, pig.position.z)
-    if (!made) return
-    const id = make(made, record, false)
+    if (!made) return null
+    const id = make(made, record, MadeHold.Countdown)
     // exe: script/move-to-objective.md, 0x4A7A5F/0x4A7A66 and 0x4A7CB1/0x4A7CB8
     // — after the crate or the medal, the arm raises the game's clock hold and
     // the pickup's own flag beside it: the clock stands until it is down.
     clock.hold(id)
     emit({ kind: 'crateHeldClock', id })
+    return id
   }
 
   /**
@@ -483,15 +524,15 @@ export function createScenery(
     touched,
     absent: (id) => script.absent(id),
     waiting: () => script.waiting(),
-    remaining: () => pickups.filter((one) => !script.absent(one.id) && !turn.held(one.id)),
+    remaining: () => pickups.filter((one) => !script.absent(one.id) && !waits(one.id)),
     uncollected: () => pickups,
     heldAt(id) {
       const place = places.get(id)
       if (place === undefined) return null
       if (script.absent(id)) return place
-      // A made one waiting for the crate turn is where the hold put it, 0xA00
-      // over its place (0x46450D..0x464559).
-      if (turn.held(id)) return { x: place.x, y: place.y - HELD_LIFT, z: place.z }
+      // A made one waiting for the crate turn or its count is where the hold
+      // put it, 0xA00 over its place (0x46450D..0x464559).
+      if (waits(id)) return { x: place.x, y: place.y - HELD_LIFT, z: place.z }
       return null
     },
     alive: () => pickups.length,
@@ -515,14 +556,13 @@ export function createScenery(
     holding: () => turn.holding(),
     crateTurn() {
       const switched = turn.take()
-      for (const id of switched) {
-        const place = places.get(id)
-        if (place === undefined) {
-          console.warn(`scenery: made pickup ${id} has no place`)
-          continue
-        }
-        drop(id, place.y, HELD_LIFT)
-      }
+      for (const id of switched) switchOn(id)
+      return switched
+    },
+    counting: () => countdown.counting(),
+    countDown(delta) {
+      const switched = countdown.update(delta)
+      for (const id of switched) switchOn(id)
       return switched
     },
     remove(id) {
@@ -557,8 +597,8 @@ export function createScenery(
         // A crate the script has not placed yet is not there to be walked into.
         if (script.absent(pickup.id)) continue
         // …nor one a command made that is still waiting 2560 up, out of the
-        // physics (0x464553), for the crate turn.
-        if (turn.held(pickup.id)) continue
+        // physics (0x464553), for the crate turn or its count.
+        if (waits(pickup.id)) continue
         if (!reached(pickup, pig.position.x, pig.position.z)) continue
         // The pig touches it: the contact slot's head lets the clock go before
         // it asks anything else — what the crate is, whether the kit is full

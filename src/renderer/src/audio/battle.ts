@@ -82,14 +82,14 @@ export interface Cue {
  *  8 BG_GAS   0.38  THE GAS GRENADE
  *  9 BG_PLANE 1.08  (wired: the plane overhead)
  * 10 EN_BIP   1.15  (wired: the air strike's airship, `DRONE`)
- * 11 EN_TANK  1.34  (wired: a turning gun's motor, `MOTOR`)
+ * 11 EN_TANK  1.34  (wired: a turning gun's motor and a vehicle's engine, `MOTOR`)
  * 12 E_1      1.48  (wired: the blast)
  * 13 E_1000P  2.05  a blast with echo
  * 27 I_BUILD  0.80  a round hitting a WALL
  * 28 I_BULIT1 0.36  a round hitting MEAT
  * 29 I_METAL  1.11  a blast inside a bunker, a tank, a machine
  * 30 I_PICKUP 0.29  (wired: landing, a grenade's bounce)
- * 31 I_SPLASH 1.80  (wired: water)
+ * 31 I_SPLASH 1.80  (wired: water, a driven hull at the water's edge)
  * 32 I_STAB   0.66  into meat
  * 33 I_SWMISS 0.30  a swing that MISSED (wired: every swing, hit or miss)
  * 34 I_SWORD  0.65  (wired: the blade)
@@ -708,6 +708,11 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * `I_SPLASH` at 100/100** (0x468AA3). */
   deathWet: { sound: 'E_1', volume: 100, pitch: 100, place: Place.Point },
   deathSplash: { sound: 'I_SPLASH', volume: 100, pitch: 100, place: Place.World },
+  /** A driven hull crossing the water's edge, in or out: **31 `I_SPLASH` at
+   * 60/100** (0x49DC4E..0x49DC6D), no emitter and arguments 4 and 6 nought, so
+   * once at the hull's point on the 2D ring (`anim/engine-sound.md` § Crossing
+   * the water's edge). */
+  hullSplash: { sound: 'I_SPLASH', volume: 60, pitch: 100, place: Place.Point },
   /** Kind 3, GIBBED: **32 `I_STAB` at 80/130** (0x468A86), then **63
    * `P_FART2` at 100/120** (0x468AA3). */
   gibStab: { sound: 'I_STAB', volume: 80, pitch: 130, place: Place.Point, priority: 1 },
@@ -887,6 +892,13 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   strikeWhistle: { sound: 'P_WHISTL', volume: 90, pitch: 100, jitter: 15, place: Place.Point },
   /**
+   * The pig WHISTLING at its drop point, its crate or medal made:
+   * `Pig::React(14)`'s arm plays index **0x5C**, `P_WHISTL`, at volume
+   * **0x5A** and a pitch of 100 + (rand & 0xF), arguments 4..8 nought — at a
+   * point (0x472769..0x47277D, `anim/idle.md` § The reaction picker).
+   */
+  dropWhistle: { sound: 'P_WHISTL', volume: 90, pitch: 100, jitter: 15, place: Place.Point },
+  /**
    * A strike airship letting a BOMB go: `Sound::Play(0x29, 100, 100)` at
    * 0x49B6BD, the mortar's `L_MORT` (`objects/airship.md`, cargo 1; cargo
    * 2's arm jumps into the same call, 0x49B489).
@@ -955,7 +967,9 @@ export const DRONE = { sound: 'EN_BIP', place: Place.RidingKept, loop: true }
 /** A turning gun's motor: `EN_TANK`, index 0x0B, looping on the building
  * (0x43FADC, 0x43FCFB; `objects/buildings.md` § The motor), on one of the
  * eight world channels: its argument 5 is 0xFFFF and not −1. Its volume and
- * pitch are the ramp's own (lib/game/motorRamp.ts). */
+ * pitch are the ramp's own (lib/game/motorRamp.ts). A vehicle's engine and its
+ * turret's motor are the same play on the hull (0x49D9B7, 0x49D9F3, 0x49DB50,
+ * 0x49DC00, 0x49DE5F; `anim/engine-sound.md` § The play). */
 export const MOTOR = { sound: 'EN_TANK', place: Place.Riding, loop: true }
 
 /**

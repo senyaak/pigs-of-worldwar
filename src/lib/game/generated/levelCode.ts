@@ -92,10 +92,43 @@ function hashed(glyphs: Uint8Array, ecx: number): CrtRand {
 }
 
 /** `T`, 0x41A6E0: `(rand % 10 + rand % 10) / 2 + 1`, 1..10. */
-function tenth(rand: CrtRand): number {
+export function tenth(rand: CrtRand): number {
   const a = rand.below(10)
   const b = rand.below(10)
   return Math.trunc((a + b) / 2) + 1
+}
+
+/**
+ * The `ecx` the launch's second hash 0x41A507 starts from: what the routine
+ * before it left there (`frontend/level-code.md` § From a code) — 3 after a
+ * code's 0x41A710 (`mov ecx, 3` at 0x41A7B9), 26 after CUSTOM's 0x41A7D0 on one
+ * machine, the divisor of the fresh code it ends on (`mov ecx, 0x1a` at
+ * 0x41A685, 0x41A89E).
+ */
+export enum SecondHash {
+  AfterCode = 3,
+  AfterCustom = 26
+}
+
+/** The stream the generator starts from: the code hashed from `ecx` (0x41A507 → 0x41A6A0). */
+export const seedFromCode = (code: string, ecx: SecondHash): CrtRand['state'] => hashed(codeGlyphs(code), ecx).state
+
+/** Draws a fresh code throws away before its letters (`mov esi, 0x31`, 0x41A669..0x41A674). */
+const FRESH_DISCARDS = 0x31
+
+/**
+ * A fresh code, 0x41A650 (read whole to 0x41A69C): `srand` the seed, the next
+ * seed is the first draw (0x41A65F..0x41A664), 49 draws thrown away, then
+ * eleven `rand % 26 + 0x22` (0x41A67D..0x41A699) — in the frontend's glyphs,
+ * ASCII − 0x1F, so `A`..`Z` (`frontend/level-code.md` § A fresh code). `rand`
+ * is the runtime's stream, `srand`ed here and left where the letters leave it.
+ */
+export function freshCode(rand: CrtRand): { code: string; nextSeed: number } {
+  const nextSeed = rand.next()
+  for (let i = 0; i < FRESH_DISCARDS; i++) rand.next()
+  let code = ''
+  for (let i = 0; i < CODE_LENGTH; i++) code += String.fromCharCode(rand.below(26) + 0x22 + 0x1f)
+  return { code, nextSeed }
 }
 
 /** The level a code names: 0x41A710's parameters, and the seed 0x41A507 leaves. */
@@ -114,6 +147,6 @@ export function levelFromCode(code: string): CodedLevel {
   const sky = rand.below(3)
   return {
     parameters: { groundSet, height, water, hills, mirrored: false, sky, mines, large },
-    seed: hashed(glyphs, 3).state
+    seed: hashed(glyphs, SecondHash.AfterCode).state
   }
 }

@@ -224,7 +224,7 @@ export interface BattleSnapshot {
   /** The acting pig's frame-by-frame state — what the walk, the fall and the
    * swim are read off (lib/game/locomotion.ts). */
   loco: LocomotionState
-  /** Where the weapon in hand points, tremor included, and what the view is
+  /** Where the weapon in hand points, and what the view is
    * doing about it. */
   aimAngle: number
   scoped: boolean

@@ -102,8 +102,24 @@ export function drawLevelSelect(
     context.drawImage(sprite.image, from, 0, to - from, sprite.height, x, y, to - from, sprite.height)
   const line = (font: Font, text: string, box: { x: number; width: number }, y: number): void =>
     font.draw(context, text, Math.round(box.x + (box.width - font.measure(text)) / 2), y)
+  /** A row of record 46 is one line: two spaces (0x4C0DE4), the label, a space
+   * (0x4C0DE0) and the value, the value in a colour of its own
+   * (0x429A00..0x429AE1), centred whole in the row's box as every row is. */
   const column = (rows: SelectRow[], at: Column): void =>
-    rows.forEach((row, i) => line(fonts[row.shade], feText(row.text), at, at.rows[i] + whole))
+    rows.forEach((row, i) => {
+      const y = at.rows[i] + whole
+      if (row.value === null) {
+        line(fonts[row.shade], feText(row.text), at, y)
+        return
+      }
+      const label = `  ${feText(row.text)} `
+      const value = feText(row.value.text)
+      const labelFont = fonts[row.shade]
+      const valueFont = fonts[row.value.shade]
+      const x = Math.round(at.x + (at.width - labelFont.measure(label) - valueFont.measure(value)) / 2)
+      labelFont.draw(context, label, x, y)
+      valueFont.draw(context, value, x + labelFont.measure(label), y)
+    })
 
   put(art.get('pigbkpc1'), 0, 0)
   put(art.get('sqname01'), layout.plate.x, layout.plate.y + titled)

@@ -53,7 +53,16 @@ import {
 import type { Placement, StrikeOrder, TargetPress } from './targeting'
 import { HAND_ROWS } from './handRow'
 import type { HandRow } from './handRow'
-import { groundPoint, openTargetView, padTargetView, restingCamera, stepTargetView, word } from './targetView'
+import type { StickBytes } from './stick'
+import {
+  groundPoint,
+  openTargetView,
+  padTargetView,
+  restingCamera,
+  stepTargetView,
+  stickTargetView,
+  word
+} from './targetView'
 import type { Pad, TargetView } from './targetView'
 
 export interface HomingAimWorld {
@@ -88,8 +97,19 @@ export interface HomingAim {
   /** One battle step: the walk keys as the pad, the aim keys as PAGE UP and
    * PAGE DOWN on an air strike's bearing, then the camera, a whole exe frame
    * at a time. `walk` −1 back, +1 forward; `turn` −1 left, +1 right; `aim`
-   * −1 down (PAGE UP), +1 up (PAGE DOWN). */
-  update(delta: number, pig: Pig, walk: number, turn: number, aim: number): void
+   * −1 down (PAGE UP), +1 up (PAGE DOWN). `walkKeys` is whether any walk key
+   * is down, a cancelling pair included, and `stick` the stick's bytes this
+   * pass: the stick moves the cursor only with no walk key down (0x49643F,
+   * lib/game/targetView.ts `stickTargetView`). */
+  update(
+    delta: number,
+    pig: Pig,
+    walk: number,
+    turn: number,
+    aim: number,
+    walkKeys: boolean,
+    stick: StickBytes
+  ): void
   /** Which press a fresh FIRE is for a pig holding `skill`. */
   press(skill: Pig['holding']): TargetPress
   /** The placing press: the target put down, the view closed. Null when the
@@ -164,7 +184,7 @@ export function createHomingAim(world: HomingAimWorld, emit: Emit): HomingAim {
       putAway(targeting)
       view = null
     },
-    update(delta, pig, walk, turn, aim) {
+    update(delta, pig, walk, turn, aim, walkKeys, stick) {
       if (view === null) return
       carry += delta
       while (carry >= FRAME_SECONDS) {
@@ -172,6 +192,8 @@ export function createHomingAim(world: HomingAimWorld, emit: Emit): HomingAim {
         padTargetView(view, padOf(walk, turn), ground)
         // The PAGE keys, for 57..59 alone (0x49633F).
         if (pig.holding !== null && STRIKES.has(pig.holding)) turnBearing(targeting, aim)
+        // …and the stick, on a frame no walk key is down (0x49643F).
+        if (!walkKeys) stickTargetView(view, stick, ground)
         stepTargetView(view, subjectOf(pig))
       }
     },
