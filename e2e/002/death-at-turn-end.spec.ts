@@ -114,12 +114,12 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
   // at every picture for it.
   const cut = await page.evaluate(
     (id) =>
-      new Promise<{ eye: Spot; facing: Spot; body: Spot } | null>((resolve) => {
+      new Promise<{ eye: Spot; facing: Spot; body: Spot; at: number } | null>((resolve) => {
         const { debug } = (window as unknown as DeathWindow).pow
         const started = performance.now()
         const look = (): void => {
           const body = debug.nodeAt(id)
-          if (debug.view() === 'cut' && body !== null) resolve({ eye: debug.camera(), facing: debug.facing(), body })
+          if (debug.view() === 'cut' && body !== null) resolve({ eye: debug.camera(), facing: debug.facing(), body, at: performance.now() })
           else if (performance.now() - started > 15_000) resolve(null)
           else requestAnimationFrame(look)
         }
@@ -143,11 +143,12 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
   // Every picture from here until the camera leaves the pig, gathered in the
   // page while the spec takes its own.
   const backing = page.evaluate(
-    ({ x, z }) =>
+    ({ body: { x, z }, at }) =>
       new Promise<Picture[]>((resolve) => {
         const { debug } = (window as unknown as DeathWindow).pow
         const pictures: Picture[] = []
-        const started = performance.now()
+        // From the picture of the cut, the step of the pass (0x4977F0).
+        const started = at
         const look = (): void => {
           const eye = debug.camera()
           const view = debug.view()
@@ -166,7 +167,7 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
         }
         look()
       }),
-    cut.body
+    { body: cut.body, at: cut.at }
   )
   const dying = await seen(page, victim)
   // exe: scanner/plates-up.md § Mode 3's cut — its plate is still its own while
