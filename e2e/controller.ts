@@ -325,20 +325,21 @@ export const holding = (page: Page): Promise<number | null> =>
  * lands on depends on what has been collected — and a spec that assumes a
  * position passes alone and fails in a full run, which is exactly what
  * happened. This opens the menu, takes what is under the cursor with FIRE //
- * SELECT, and if it is the wrong thing, moves on and tries again. Each press
- * waits out its frame (`call`): the menu opens on one pass and is chosen from
- * on a later one, as in the exe.
+ * SELECT, and if it is the wrong thing, opens it again and tries the next
+ * cell. Every opening puts the cursor back on the first cell (exe:
+ * `Game::ClearMenu`, 0x492FFD), so try `step` walks `step` cells from there.
+ * Each press waits out its frame (`call`): the menu opens on one pass and is
+ * chosen from on a later one, as in the exe.
  */
 export async function chooseSkill(page: Page, skill: number, cells = 12): Promise<boolean> {
-  await press(page, 'skills')
   for (let step = 0; step < cells; step++) {
+    await press(page, 'skills')
+    for (let move = 0; move < step; move++) await tap(page, 'turnRight')
     await tap(page, 'fire')
     if ((await holding(page)) === skill) {
       await weaponOut(page)
       return true
     }
-    await press(page, 'skills')
-    await tap(page, 'turnRight')
   }
   return false
 }
