@@ -160,8 +160,8 @@ never lets go of a key.
 - `[gap]` **Camera modes 0 and 0x12 take neither the keys nor the stick as the
   exe's do**: their shared arm (0x495752) tilts the camera with forward and
   back, swings it (mode 0) or turns the pig (mode 0x12) with left and right
-  and the stick's X, and ramps the ANGLE keys into the aim. No open issue
-  owns it yet. The guided missile reads the bytes too
+  and the stick's X, and ramps the ANGLE keys into the aim:
+  [#1434](https://github.com/senyaak/pigs-of-worldwar/issues/1434). The guided missile reads the bytes too
   ([weapons/guided-missile.md](weapons/guided-missile.md)).
 - `[exe]` **In PIG SELECTION the stick takes the pig**: under the SELECT PIG
   option, a push past 64 either way on X or forward-back takes the cursor's
