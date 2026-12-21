@@ -17,8 +17,9 @@
 //   go, 0x21 is gone already, so the douse finishes 0x22, and the trail 0x14
 //   the let-go hung after it (0x435E1B) rides the pack down;
 // - a doused pack, drawn, fades: its alpha is the sink counter times five
-//   (0x45E1DD..0x45E1F7) in place of 0xFF (0x45E1D2), and it casts no shadow
-//   (0x45E343..0x45E34B).
+//   (0x45E1DD..0x45E1F7) in place of 0xFF (0x45E1D2) — 120 in the douse's own
+//   step, whose update already took the counter to 24, and 0 in its last —
+//   and it casts no shadow (0x45E343..0x45E34B).
 //
 // Pure: the renderer draws what this says (three/jetpackArt.ts,
 // three/battle/shadows.ts).
@@ -46,8 +47,8 @@ export interface PackLook {
   trailing: boolean
 }
 
-export function packLook(pack: Pick<PackState, 'cut' | 'sinking'>): PackLook {
-  const doused = pack.sinking > 0
+export function packLook(pack: Pick<PackState, 'cut' | 'doused' | 'sinking'>): PackLook {
+  const { doused } = pack
   return {
     drawn: pack.cut,
     alpha: doused ? pack.sinking * SINK_FADE : SOLID_ALPHA,

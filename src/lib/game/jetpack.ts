@@ -62,8 +62,10 @@ import type { DropState } from './parachute'
 import { WORLD_LIMIT, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { skipsOnWater } from './waterContact'
-import { SINK_FRAMES, SINK_STEP } from './waterSink'
+import { sinkFor, startSink } from './waterSink'
+import type { Sink } from './waterSink'
 import { bodyMet } from './bodyTouch'
+import { groundBox } from './boxGround'
 import { UNTURNED, boxBodyOf, flightAxes } from './projectileBody'
 import type { BoxBody } from './projectileBody'
 import { lastMove, strike } from './blastSweep'
@@ -181,9 +183,9 @@ interface Pack {
    * handler asks, `weapons/missiles.md`). Cleared by doing so (0x435DC3). */
   cuttable: boolean
   gravity: boolean
-  /** Frames of sinking left once the water has put it out, `[pack+0x86]`;
-   * nought while it flies. */
-  sinking: number
+  /** The sink once the water has put it out, `[pack+0x86]` its frames left
+   * (lib/game/waterSink.ts); null while it flies. */
+  sink: Sink | null
   /** Who rides it, or null once let go or doused. */
   pilot: Pig | null
   /** Whether its pilot LET GO of it: the one store that draws it on its own
@@ -233,7 +235,11 @@ export interface PackState {
    * the picture (0x432557) — a pack ridden into the water included, whose
    * douse writes no draw flag (lib/game/packLook.ts). */
   cut: boolean
-  /** Frames of sinking left once the water has put it out (0x435F8E). */
+  /** Whether the water has put it out (`[+0x84]`, the quiet flag, 0x437D34). */
+  doused: boolean
+  /** …and its frames of sinking left, `[+0x86]` (0x435F8E): 24 in the
+   * douse's own step, 0 in the last step it is up (0x435FF0); 0 while it
+   * flies. */
   sinking: number
 }
 
@@ -351,18 +357,23 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
    * update, 0x4A8930). **No blast and no end of turn**: the quiet flag sends
    * Detonate past the landing's arm (0x4328C9), and the douse calls no
    * `Game::EndTurn` — `pilotDoused` is what tells the battle (lib/game/battle/wade.ts).
+   *
+   * The pack stays where the water caught it (`step`), and its sink's first
+   * frame is run in the douse's own step: the douse comes from the contact
+   * pump, before the object walk that updates it (0x4A8955, then 0x4A895A;
+   * `weapons/jetpack-doused.md` § When 0x22 is deleted, step by step,
+   * lib/game/waterSink.ts `startSink`).
    */
   const douse = (one: Pack): void => {
     const level = world.query.surface(one.x, one.z)
     const on = { x: one.x, y: level, z: one.z }
     emit({ kind: 'splashed', at: on })
     emit({ kind: 'doused', at: on })
-    one.y = level
     one.vx = 0
     one.vy = 0
     one.vz = 0
     one.cuttable = false
-    one.sinking = SINK_FRAMES
+    one.sink = startSink(one)
     const pig = one.pilot
     one.pilot = null
     if (pig === null) return
@@ -373,14 +384,14 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     emit({ kind: 'pilotDoused', pig: pig.id })
   }
 
-  /** One frame of a doused pack: down 0x20, the counter down one, and gone at
-   * nought (0x435FA8..0x435FF0). Every such frame returns before the kind's
-   * own arm (0x435FEA), and nothing of it is seen: no hit camera, no ground
-   * mark 800 under the surface (0x435814, 0x435975). */
-  const sink = (one: Pack): void => {
-    one.y += SINK_STEP
-    one.sinking -= 1
-    if (one.sinking === 0) pack = null
+  /** One frame of a doused pack: down 0x20 and the counter down one while it
+   * is above nought (0x435FA8..0x435FE0); the frame after the one that brought
+   * it to nought is the whole update, whose state 6 ends it (0x435FF0,
+   * 0x43614C) — 25 steps after the douse's. Every sinking frame returns
+   * before the kind's own arm (0x435FEA), and nothing of the end is seen: no
+   * hit camera, no ground mark 800 under the surface (0x435814, 0x435975). */
+  const sink = (one: Pack, sinking: Sink): void => {
+    if (sinkFor(one, sinking, FRAME_SECONDS)) pack = null
   }
 
   /**
@@ -445,6 +456,12 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     end(one)
   }
 
+  /** The ground the heightfield's box test asks under a corner: the water's
+   * surface on a water tile, the ground elsewhere (lib/game/lobs.ts asks the
+   * same of a contact round). */
+  const groundUnder = (x: number, z: number): number =>
+    world.query.isWater(x, z) ? world.query.surface(x, z) : world.query.height(x, z)
+
   /** One exe frame of the pack: the kind's own arm, the state machine, the
    * physics step, and what it meets. */
   const step = (one: Pack): void => {
@@ -486,16 +503,27 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     // landing at 0x437F31): fast and flat it skips, kicked straight up by a
     // fifth of its speed; otherwise it is doused (lib/game/waterContact.ts,
     // `douse` above).
+    //
+    // The water meets the pack's BOX, in the physics step: the heightfield's
+    // box test counts a corner at or under the surface, and with the deepest
+    // more than 1 under it lifts the body straight up by that depth less 1
+    // (0x40E875..0x40E8C2, lib/game/boxGround.ts) — so the douse finds the
+    // pack with its deepest corner at the water line, its centre 62.5 to 71.2
+    // over it for a ridden pack, however fast it came (`weapons/jetpack-doused.md`
+    // § Where the pack stands at the douse). Nothing after the sweep moves it
+    // before the douse (0x4168BB..0x416B45, 0x4A9EE0).
     const { query } = world
-    if (query.isWater(one.x, one.z) && one.y >= query.surface(one.x, one.z)) {
-      const level = query.surface(one.x, one.z)
+    const caught = query.isWater(one.x, one.z)
+      ? groundBox(packBody(one, { x: one.x - from.x, y: one.y - from.y, z: one.z - from.z }).box, groundUnder, true)
+      : null
+    if (caught !== null) {
+      one.y -= fromExeY(caught.lift)
       const moving = {
         vx: fromExeSpeed(one.vx),
         vy: fromExeSpeed(one.vy),
         vz: fromExeSpeed(one.vz)
       }
       if (skipsOnWater(JETPACK_KIND, moving)) {
-        one.y = level
         one.vy -= Math.hypot(one.vx, one.vy, one.vz) / 5
         seat(one)
         return
@@ -578,7 +606,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
         live: false,
         cuttable: true,
         gravity: false,
-        sinking: 0,
+        sink: null,
         pilot: pig,
         letGo: false,
         by: pig.id,
@@ -625,7 +653,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       // A doused pack is out of the physics while it sinks (bit 0 of
       // `[body+0x44]`, 0x437D57..0x437D60), and the sweep's candidates skip
       // that bit (0x406A3F).
-      if (pack === null || pack.sinking > 0) return
+      if (pack === null || pack.sink !== null) return
       // The push lands whatever the state (`strike`), and the effect arm sets
       // state 6 in any state but 6, for kind 47 alone (0x4383E6..0x4383F6 →
       // 0x43845C).
@@ -652,7 +680,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       while (pack && carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
         // The sink counter is tested before the state machine (0x435F8E).
-        if (pack.sinking > 0) sink(pack)
+        if (pack.sink !== null) sink(pack, pack.sink)
         else if (pack.struck) blown(pack)
         else step(pack)
       }
@@ -678,7 +706,8 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
           age: pack.age,
           live: pack.live,
           cut: pack.letGo,
-          sinking: pack.sinking
+          doused: pack.sink !== null,
+          sinking: pack.sink === null ? 0 : pack.sink.frames
         },
         pilot: pack.pilot
           ? { pig: pack.pilot.id, phase: PilotPhase.Riding }
