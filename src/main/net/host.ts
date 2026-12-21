@@ -97,15 +97,19 @@ export async function hostGame(options: HostOptions): Promise<Hosted | null> {
       },
       (line) => options.report('reading a message from a guest of the hosted game', new Error(`not a message: ${line.slice(0, 80)}`))
     )
-    // A guest gone, by BACK or by a dropped line, leaves the list with no
-    // message to anyone (0x4613AD..0x4613CE): the others see it at their next
-    // second's refresh.
+    // A guest gone, by BACK or by a dropped line, leaves the list; the lobby
+    // sees it at its next second's refresh. Every machine still in hears
+    // DirectPlay's DPSYS_DESTROYPLAYERORGROUP for it, which a battle lists
+    // as leaving (0x4613B2..0x4613CE, `frontend/network-battle-sync.md`
+    // § A player who leaves).
     socket.on('close', () => {
       if (id === null) return
       const gone = id
       guests.delete(gone)
       players = players.filter((player) => player.id !== gone)
       sendPlayers()
+      toAll({ t: 'gone', id: gone }, null)
+      options.onEvent({ kind: 'gone', id: gone })
     })
     socket.on('error', () => socket.destroy())
   })

@@ -9,6 +9,7 @@ import type { TerrainQuery } from '../../../../lib/game/terrain'
 import type { Cue } from '../../../../lib/game/tutorial'
 import type { BattleSound } from '../../audio/battleSound'
 import type { BattleScene } from '../../three/battle'
+import type { BattleLink } from '../network/battleLink'
 import type { BattleExit } from '../battle'
 import type { LastScreen } from './lastScreen'
 import { DEFAULT_MAP } from './open'
@@ -16,6 +17,9 @@ import { DEFAULT_MAP } from './open'
 export interface UiState {
   game: Game | null
   scene: BattleScene | null
+  /** A NETWORK battle's link to the other machines (ui/network/battleLink.ts),
+   * null in a battle of one machine. */
+  link: BattleLink | null
   /** The battle's sound, hung off the same bus the scene listens to. */
   sound: BattleSound | null
   query: TerrainQuery | null
@@ -118,6 +122,7 @@ export interface UiState {
 export const createUiState = (): UiState => ({
   game: null,
   scene: null,
+  link: null,
   sound: null,
   query: null,
   map: DEFAULT_MAP,

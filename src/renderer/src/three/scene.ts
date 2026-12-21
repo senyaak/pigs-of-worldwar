@@ -21,6 +21,13 @@ export interface SceneHost {
    * The dashboard's only draws (`input/battleInput.ts`).
    */
   onInput: Set<() => void>
+  /**
+   * Asked FIRST every frame: any answering true holds the frame whole — no
+   * input, no step, no picture — and the screen stands as it was. A network
+   * battle waiting on another machine (ui/network/battleLink.ts). Its own
+   * bookkeeping, the waits' clocks, runs inside the asking.
+   */
+  holds: Set<() => boolean>
   /** Called every frame with the elapsed seconds since the previous one. */
   onFrame: Set<(delta: number) => void>
   /** Frame `object` (already added to the scene) and start orbiting it. */
@@ -63,6 +70,7 @@ export function ensureScene(container: HTMLElement, mode: DisplayMode | null = n
   scene.add(sun)
 
   const onInput = new Set<() => void>()
+  const holds = new Set<() => boolean>()
   const onFrame = new Set<(delta: number) => void>()
   let framed: THREE.Object3D | null = null
 
@@ -89,6 +97,7 @@ export function ensureScene(container: HTMLElement, mode: DisplayMode | null = n
   const frame = (): void => {
     ran = performance.now()
     const delta = Math.min(LONGEST_FRAME, clock.getDelta())
+    for (const held of holds) if (held()) return
     if (framed) framed.rotation.y += delta * 0.6
     for (const read of onInput) read()
     for (const callback of onFrame) callback(delta)
@@ -130,6 +139,7 @@ export function ensureScene(container: HTMLElement, mode: DisplayMode | null = n
     scene,
     camera,
     onInput,
+    holds,
     onFrame,
     canvas: renderer.domElement,
     drawThrough: (lens) => renderer.render(scene, lens),

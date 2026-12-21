@@ -344,6 +344,19 @@ export type BattleEvent =
    */
   | { kind: 'nextTurn' }
   /**
+   * A network battle's SIDE HAS LEFT (0x4616B0; lib/game/battle/departure.ts):
+   * the bar is handed gtext `line`, one of 258..270, with `>S` the side's team
+   * name, scrolling at 4 with a dwell of 300 (0x45EAD0 at 0x461779, through
+   * `AddMessage` 0x45EB10). Its pigs go as `pigRemoved`s after it.
+   */
+  | { kind: 'sideLeft'; side: number; line: number }
+  /**
+   * A pig TAKEN OFF the map with nothing more: the death dispatcher's kind 4
+   * (0x499170 → 0x4680E0, `damage/remains.md` § Kind 4), a departed side's.
+   * No blast, no sound, no boots; the pig stops being drawn from here.
+   */
+  | { kind: 'pigRemoved'; pig: PigId }
+  /**
    * The bar's STRENGTH STRIP is queued (0x45EC50): at a round's first turn
    * (0x497324) and, in a death match, at every pig the respawn brings back
    * (0x467803). Never on the training ground (0x45EC50..0x45EC6B)

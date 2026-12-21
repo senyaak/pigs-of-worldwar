@@ -102,6 +102,9 @@ export const listen = (scene: SceneListeners): void => {
         squad.bury(pig)
         if (boots !== null) remainsArt().leave(boots, heading)
       },
+      // …and a departed side's pig is taken off the scene with nothing left
+      // behind (lib/game/battle/departure.ts, the death kind 4).
+      pigRemoved: ({ pig }) => squad.bury(pig),
       // …and on the proving ground a dummy's body comes back on at the start of
       // a turn (lib/game/provingDummies.ts). The boots stay down.
       stoodUp: ({ pig }) => squad.raise(pig),

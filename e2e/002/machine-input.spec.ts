@@ -119,7 +119,11 @@ const firstWalk = async (poll: boolean): Promise<WalkRun> => {
     game: () => game,
     emit: () => {},
     skills: shutMenu,
+    hold: (skill) => {
+      game.currentPig.holding = skill
+    },
     up: () => true,
+    drives: () => true,
     paused: () => false,
     togglePause: () => {},
     pauseVerb: () => {}
