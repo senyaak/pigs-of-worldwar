@@ -39,6 +39,9 @@ export type Screen =
   | 'multiPlayer'
   | 'levelSelect'
   | 'sideScreen'
+  | 'netConnect'
+  | 'netGames'
+  | 'netPlayers'
 
 interface ScreenHooks {
   selected(): number

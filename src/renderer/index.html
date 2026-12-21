@@ -237,7 +237,10 @@
       #player,
       #multiplayer,
       #levelselect,
-      #sides {
+      #sides,
+      #netconnect,
+      #netgames,
+      #netplayers {
         flex: 1;
         min-height: 0;
         background: #000;
@@ -268,7 +271,10 @@
       #player-screen,
       #mp-screen,
       #level-screen,
-      #sides-screen {
+      #sides-screen,
+      #netconnect-screen,
+      #netgames-screen,
+      #netplayers-screen {
         display: block;
         width: 100%;
         height: 100%;
@@ -435,6 +441,15 @@
       </div>
       <div id="sides" class="hidden">
         <canvas id="sides-screen"></canvas>
+      </div>
+      <div id="netconnect" class="hidden">
+        <canvas id="netconnect-screen"></canvas>
+      </div>
+      <div id="netgames" class="hidden">
+        <canvas id="netgames-screen"></canvas>
+      </div>
+      <div id="netplayers" class="hidden">
+        <canvas id="netplayers-screen"></canvas>
       </div>
       <div id="battle" class="hidden">
         <div id="battle-toolbar">

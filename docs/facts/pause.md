@@ -39,8 +39,9 @@ bound to ([input.md](input.md)), never `menuEscape`** — that one is in
   there the button sets no mode and the panel is drawn over a running battle
   (0x45BF43..0x45BF55, `frontend/network-pause.md`); in every other game the
   button stops the battle with the ordinary pause
-  (`frontend/escape-and-pause.md`). The network game is not built, so no
-  battle here leaves the pause out. Spec `e2e/001/multiplayer.spec.ts`.
+  (`frontend/escape-and-pause.md`). The battle does not yet know it is a
+  network game (senyaak/pigs-of-worldwar#718), so no battle here leaves the
+  pause out. Spec `e2e/001/multiplayer.spec.ts`.
 
 **THE SOUND: the pause keeps the world's sounds and the music, holds the
 line, and drops the 2D sounds for good.** `[exe]`, `anim/pause-sound.md` (the

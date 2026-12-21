@@ -39,6 +39,9 @@ export type FrontendRecord =
   | 'quitapp'
   | 'cheat'
   | 'credits'
+  | 'netconnect'
+  | 'netgames'
+  | 'netplayers'
 
 export interface BackLinks {
   /** A navigation: `to` opened over `from`, or with no record behind it. */
