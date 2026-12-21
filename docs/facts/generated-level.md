@@ -184,7 +184,7 @@ side dropped (`fielding.ts`).
   senyaak/pigs-of-worldwar#1414.
 - `[gap]` **The mirrored level's ground** (CUSTOM LEVEL OPTIONS' MIRRORED
   row): the boxes' copies and the mines' second field are not built; a code
-  never sets it. `terrain/gen-ground.md` § The mirrored level. The pigs'
+  never sets it (#1424). `terrain/gen-ground.md` § The mirrored level. The pigs'
   mirror is built.
 - **Open in the reading**: the bytes the generator never writes — each
   vertex's baked light among them — are what the game's heap held
