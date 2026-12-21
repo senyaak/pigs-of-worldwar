@@ -145,9 +145,16 @@
 - `[exe]` **The PLAYER screen's two actions stand at y 337 and 393**, START
   MISSION and SAVE TEAM, fetext 50 and 51, their words 27 under the plates'
   tops (0x41DA4D, `frontend/player-screen.md`). The board tells the next
-  mission with either lit (0x428952..0x42895D). REPLAY MISSIONS, at 421, is
-  the remake's own third row until senyaak/pigs-of-worldwar#703 takes it out.
-  `ui/playerScreen.ts`.
+  mission with either lit (0x428952..0x42895D): the map the position byte
+  points at, so BOOT CAMP at position 0 (0x428AD3..0x428AEF). There is no
+  third row: the item count is 10, the eight pigs and the two actions, and the
+  campaign has no screen between missions and no replay of a finished one
+  (`frontend/cheat-mission-select.md`). START MISSION plays the next mission:
+  it backs the team up (0x42C106) and goes to the launch, record 22, or to
+  PLAY TRAINING MISSION?, record 39, at position 0 (0x42C10E), or to CHEAT
+  LEVEL SELECT for a team named NAUGHTY PIGS (0x42C11D). `ui/playerScreen.ts`,
+  `ui/playerActions.ts`, `lib/game/startMission.ts`; `unit/startMission.spec.ts`,
+  `e2e/001/player.spec.ts`.
 - `[exe]` **A screen's ITEMS land in their KIND's boxes, at an origin of their
   own** (`frontend/title-origin.md` § Who writes the origin, the records at
   0x4C1728). The −25 is the main menu's alone here too (0x423EB2): SELECT
@@ -172,8 +179,8 @@
   not, and there the exe is followed (`[exe]`, above). A LIST screen chooses
   ONLY through that queue in its `advance` — never in `onClick`, or a lit
   row would fire twice — a row's hit band runs to the NEXT row, not to the
-  letters' own height (art taller than the pitch had START swallowing REPLAY
-  MISSIONS whole), and the settled-screen latch fires from `'arriving'`
+  letters' own height (art taller than the pitch had one row swallowing the
+  next whole), and the settled-screen latch fires from `'arriving'`
   ALONE: `phase = 'here'` unguarded at the tick's end undoes a click-chosen
   leave in the very frame it began, because the click is chosen inside the
   tick now. A screen the pointer

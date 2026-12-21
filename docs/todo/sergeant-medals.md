@@ -17,7 +17,7 @@ senyaak/pigs-of-worldwar#706). Two things are left:
   missing, written as a `[gap]` in
   [../facts/sergeant-turn-start.md](../facts/sergeant-turn-start.md).
 - **A medal TAKEN BACK (08) is not subtracted from the debrief's award**, a
-  `[gap]` in [../facts/objectives.md](../facts/objectives.md): the remake's
-  per-position medal record names each medal by its map record, and a
-  take-back has none to name. The replay is the remake's own, so how it sits
-  there is not the exe's to say.
+  `[gap]` in [../facts/objectives.md](../facts/objectives.md): the remake
+  pays the special bonus off the PROPOINTs picked up, each named by its map
+  record, where the exe adds the pigs' signed tallies, and a take-back has no
+  record to name (senyaak/pigs-of-worldwar#732).

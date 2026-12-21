@@ -25,7 +25,6 @@ export type Screen =
   | 'credits'
   | 'loadScreen'
   | 'saveScreen'
-  | 'missionSelect'
   | 'cheatLevelSelect'
   | 'askTraining'
   | 'reallyQuit'

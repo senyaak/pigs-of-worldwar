@@ -58,6 +58,7 @@ import { SILENT } from '../audio/bank'
 import type { Bank } from '../audio/bank'
 import { trackRows } from './mouseRows'
 import { mapId } from '../../../lib/game/missions'
+import { ACTIONS, PLACES, SAVE, START } from './playerActions'
 import { SQUAD_PIG_MENU, initPigMenu } from './pigMenu'
 import type { PromoteResult } from './pigMenu'
 import { initCareerPath } from './careerPath'
@@ -136,13 +137,6 @@ const CLICK = { name: 'CLICK1', gain: 0.6 }
  * selection arm's click, entry 10 at 20 (0x427E95..0x427E9D). */
 const HINT_CLICK = { name: 'CLICK2', gain: 0.2 }
 
-/** Record 12's two actions, START MISSION and SAVE TEAM, which opens record 21
- * (`frontend/player-screen.md`). The items after them are the pigs, named at
- * runtime, which is why their fetext ids run into the next screen's words
- * (`frontend/notes.md`). */
-const START_TEXT = 50
-const SAVE_TEXT = 51
-
 /**
  * The board's own two strings while an OPTION row is lit — **`fetext`, not
  * `gtext`**, which is the surprise in this arm and the reason nothing found it
@@ -165,11 +159,10 @@ const MARKUP_BREAK = '/N'
 /**
  * The option plates' tops: START MISSION and SAVE TEAM at the tail's own 337
  * and 393 (H 187 and 215, 0x41DA4D; `frontend/player-screen.md`) — not the item
- * boxes this file used to place START by, which are kind 12's. The THIRD is
- * MISSION SELECT's plate, the remake's own row, so its 421 is
- * `[CHECK — remake]`.
+ * boxes this file used to place START by, which are kind 12's. One plate an
+ * action (ui/playerActions.ts).
  */
-const PLATES = [337, 393, 421]
+const PLATES = [337, 393]
 
 const ENTERS_FROM = -700
 
@@ -220,8 +213,7 @@ export interface PlayerScreen {
   award(points: number): void
   /** How many coins are in the air — what a spec waits on. */
   coins(): number
-  /** Which of the eleven places is lit: 0..7 a pig, 8 START MISSION, 9 SAVE TEAM,
-   * 10 MISSION SELECT. */
+  /** Which of the ten places is lit: 0..7 a pig, 8 START MISSION, 9 SAVE TEAM. */
   selected(): number
   labels(): string[]
   values(): (string | null)[]
@@ -238,33 +230,10 @@ export interface PlayerScreen {
   layout: PlayerLayout
 }
 
-/** The actions live past the eight pigs, the way the name entry's keys
- * live past its letters. */
-export const START = SQUAD_SIZE
-export const SAVE = SQUAD_SIZE + 1
-/** MISSION SELECT — the replay screen's door (`[deliberate]`, the remake's
- * own; play asked for it beside START MISSION, 2026-08-24). */
-export const MISSIONS = SQUAD_SIZE + 2
-const PLACES = SQUAD_SIZE + 3
-
-/**
- * The replay row's label — a literal: no fetext names a replay (151 is
- * "CHEAT LEVEL SELECT", and this is not the cheat). `[deliberate]`.
- *
- * It says REPLAY and not SELECT because "SELECT MISSION" read as the door to
- * the NEXT one — `[play]`, 2026-08-25: "пусть стоит что-то типа (replay prev
- * missions)". Keep any rewording inside the plate: `options.width` is
- * 200 pixels of `sqoptsf` and the line is centred across it, so this is about
- * as long as CHARS2 fits there.
- */
-const MISSIONS_LABEL = 'REPLAY MISSIONS'
-
 export function initPlayerScreen(handlers: {
   onStart: () => void
   /** SAVE TEAM: SAVE ARMY opens. */
   onSaveTeam: () => void
-  /** The MISSION SELECT row — the replay list opens. */
-  onSelectMission: () => void
   /** BACKSPACE with no swap armed, the back routine. */
   onBack: () => void
   /** ESC — the caller opens REALLY QUIT? (0x47ECE1 → 0x47ED73). */
@@ -497,7 +466,7 @@ export function initPlayerScreen(handlers: {
     onClosed: () => {}
   })
   /** The actions' words, in their rows' order. */
-  const actionLabels = (): string[] => [feText(START_TEXT), feText(SAVE_TEXT), MISSIONS_LABEL]
+  const actionLabels = (): string[] => ACTIONS.map((text) => feText(text))
 
   /** Whether either overlay holds the screen — input goes to it and the
    * squad dims under it. */
@@ -570,12 +539,6 @@ export function initPlayerScreen(handlers: {
     }
     if (selection === SAVE) {
       leaving = handlers.onSaveTeam
-      driveOn.leave()
-      steamPair()
-      return
-    }
-    if (selection === MISSIONS) {
-      leaving = handlers.onSelectMission
       driveOn.leave()
       steamPair()
     }
@@ -744,16 +707,9 @@ export function initPlayerScreen(handlers: {
    * **An ACTION lit means the next MISSION**, START MISSION and SAVE TEAM
    * alike: the exe asks only whether the lit item comes before the pigs
    * (0x428952..0x42895D). A PIG lit means that pig.
-   *
-   * **REPLAY MISSIONS lit means NOTHING**, and that is play's own report:
-   * "селект мишн кнопка показывает в инфе первого свина". The row has no
-   * subject — it opens a list — and falling through to `boardPig` printed
-   * whichever pig happened to be lit last, which on a freshly entered screen
-   * is slot 0. So the board goes to its tokens line alone.
    */
   type BoardSubject = { kind: 'mission'; name: string } | { kind: 'pig'; pig: Pig }
   const boardSubject = (): BoardSubject | null => {
-    if (selection === MISSIONS) return null
     if (selection === START || selection === SAVE) {
       const id = mission ? mapId(mission) : -1
       if (id < 0) return null

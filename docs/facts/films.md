@@ -153,7 +153,7 @@ films are picked by the position and lap byte `Team::EndOfMission` stepped to
 | 25 on a later lap | 1, lap byte 2 | `fmv 08`, then `fmv 09` |
 | anything else, boot camp included | | nothing |
 
-A loss, a retry (ESC on the win's debrief) and a replay play none. ESC ends
+A loss and a retry (ESC on the win's debrief) play none. ESC ends
 the film on screen only: the next still plays (0x47E7C9..0x47E7D4 read no
 skip-the-rest flag). Then the squad screen.
 

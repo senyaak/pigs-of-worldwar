@@ -8,9 +8,7 @@
   are drawn as on any other row. So after the first mission (three fielded)
   rows 4 and 5 are the bench, plain-faced, on the win page and the loss page
   alike. `ui/debriefRows.ts`; `unit/debrief.spec.ts` R1,
-  `e2e/001/debrief-rows.spec.ts`. A replay's page lists the record's squad
-  and then the live roster's other pigs as its bench — the remake's own, as
-  the exe has no replay.
+  `e2e/001/debrief-rows.spec.ts`.
 - `[exe]` **The training ground never sees the debrief.** The level runner
   compares the map id with 10 (CAMP, position 0) before the debrief call and
   jumps past it, whatever the outcome (`debrief/notes.md` § Position 0,

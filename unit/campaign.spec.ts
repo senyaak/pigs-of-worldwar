@@ -68,6 +68,29 @@ test('a campaign begun, edited and won writes no file', { tag: '@nodata' }, () =
   expect([...files.keys()]).toEqual([])
 })
 
+test('#703 R3: a won mission stands once CONTINUE takes it, paid its own award and nothing banked', { tag: '@nodata' }, () => {
+  // exe: debrief/close-keys.md — SPACE on the win's page runs the award and
+  // the step (0x484EC5..0x484F3D), ESC is RETRY and rolls back to START
+  // MISSION's backup (0x484F5A..0x484F63, 0x450950); there is no replay and no
+  // per-mission record to bank against (army/notes.md § Header).
+  raise('WINNERS')
+  campaign.answerTraining(TrainingAnswer.No)
+  campaign.amend((save) => ({ ...save, position: 3, tokens: 4 }))
+  campaign.missionWonResult([], [77])
+  const won = campaign.acceptMission()!
+  // exe: 0x484EFF — 1 for the level, 1 for all five through, 1 a PROPOINT.
+  expect(won.position).toBe(4)
+  expect(won.tokens).toBe(4 + 3)
+  expect(Object.keys(won)).not.toContain('medals')
+  expect(Object.keys(won)).not.toContain('fought')
+  // RETRY on the next win throws that result away: the save is the one
+  // CONTINUE left.
+  campaign.missionWonResult()
+  campaign.discardMission()
+  expect(campaign.current()!.position).toBe(4)
+  expect(campaign.current()!.tokens).toBe(7)
+})
+
 test('SAVE ARMY writes the campaign into the slot chosen, over what was there', { tag: '@nodata' }, async () => {
   // exe: 0x42C399..0x42C41B: the team as it stands into `savearmyN`, N the lit
   // row, with nothing asked and nothing else written.

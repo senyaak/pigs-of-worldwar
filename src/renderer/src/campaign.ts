@@ -12,23 +12,25 @@
 // without it is as it was last saved, or gone. A campaign belongs to no slot
 // (`lib/game/saveSlots.ts` has the eight): the player picks one each time.
 //
-// **A won mission is not the campaign's until it is ACCEPTED** (`[play]`): the
-// debrief offers REPLAY to a player unhappy with the result, and a replay must
-// find the squad as the mission found it — so `finishMission` runs into
-// `pending` and only `acceptMission` puts it in the campaign's place. A LOST
-// mission's result, what EDIT SQUAD keeps, waits there the same way
-// (`missionLostResult`).
+// **A won mission's result waits on the debrief's key, the exe's own way**:
+// SPACE (CONTINUE) runs the award and the step (0x484EC5..0x484F3D,
+// `debrief/close-keys.md`), and ESC (RETRY) copies back the record START
+// MISSION backed up and plays the level again (0x484F5A..0x484F63 → 0x482B95
+// → 0x450950, START MISSION's backup at 0x42C106). So `finishMission` runs
+// into `pending`, CONTINUE puts it in the campaign's place through
+// `acceptMission`, and RETRY throws it away — and nothing else: there is no
+// replay of a finished mission and no record to bank one against
+// (`frontend/cheat-mission-select.md`). A LOST mission's result, what EDIT
+// SQUAD keeps, waits there the same way (`missionLostResult`).
 
 import {
   answerTraining as answered,
-  bankReplay,
   finishMission,
   medalsWon,
   missionReward,
   newGame,
   parse,
   serialise,
-  type Medals,
   type SaveGame,
   type SavedArmy,
   type TrainingAnswer
@@ -146,16 +148,14 @@ export function missionWonResult(
   if (!save) return null
   // The debrief's own count of the fallen (`fallenCount`, 0x484879).
   const losses = fallenCount(save.squad)
-  // WHAT was earned, medal by medal - one object answers both the tokens
-  // paid and the record kept, so the two can no longer disagree.
+  // WHAT was earned, medal by medal: the run's own award, paid once.
   const medals = medalsWon(save.position, losses, points)
   const won = finishMission(
     save,
     voiced(credit(save.squad, fieldedAt(save.position), kills), rotations),
     save.enemies[save.position] ?? bootCampEnemy(save.nation),
     save.tokens + missionReward(save.position, medals),
-    new Date().toISOString(),
-    medals
+    new Date().toISOString()
   )
   // Winning the training ground is what sets the tutorial flag.
   pending = save.position === 0 ? { ...won, tutorial: true } : won
@@ -193,7 +193,7 @@ export function acceptMission(): SaveGame | null {
   return save
 }
 
-/** The debrief chose RETRY or REPLAY: the result is thrown away and the save
+/** The debrief chose RETRY: the result is thrown away and the save
  * stands as the mission found it — the battle's fall marks included, and any
  * loss mark an earlier EDIT SQUAD left, because RETRY's rollback copies back
  * the record START MISSION backed up (`debrief/edit-squad.md` § RETRY,
@@ -201,24 +201,6 @@ export function acceptMission(): SaveGame | null {
 export const discardMission = (): void => {
   pending = null
   if (save) save = { ...save, squad: save.squad.map((pig) => ({ ...pig, fell: -1 })) }
-}
-
-/**
- * A MISSION SELECT replay came back WON, and `won` is the medals it earned.
- * The roster is put back the way the mission found it - a replay is
- * consequence-free: no deaths, no battles-and-kills credit, no campaign step.
- * What it can win is a MEDAL THE RECORD DOES NOT HOLD: each new one pays a
- * token and joins the record (`bankReplay`, lib/game/save.ts). `[play]`,
- * 2026-08-26 - the medals are held apart precisely so a second run can go
- * and fetch the one that is still missing.
- */
-export function bankReplayResult(position: number, won: Medals): SaveGame | null {
-  discardMission()
-  if (!save) return null
-  const banked = bankReplay(save, position, won, new Date().toISOString())
-  if (!banked) return save
-  save = banked
-  return save
 }
 
 /**
