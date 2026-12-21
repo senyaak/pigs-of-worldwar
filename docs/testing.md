@@ -145,6 +145,16 @@ an error the spec fails on. The load runs as a `test.step` titled `load …`, an
 `e2e/timing.ts` prints after every e2e run how long each spec spent in the
 fixture, in its load and in the test itself — slowest load first.
 
+A spec that builds the ENGINE headless loads its start the same way, and the
+first turn is running only once the battle has stepped the frame the opening
+drop lands on (`openingDrop`, `lib/game/battle/handover.ts`). With no canopies
+`engine.dropIn.running()` is false before any step, so `while (running) update`
+steps nothing; until that frame, anybody in the air still holds the drop
+(`dropHolds`, `lib/game/battle/waits.ts`), and a pig the spec throws flies as
+part of it, with the frame's every-pig updates — the line, the bound — never
+run. Step at least one frame: `do engine.update(STEP_SECONDS) while
+(engine.dropIn.running())` (`e2e/002/walk-home.spec.ts`, #1269).
+
 ## Fail fast — no waiting out timeouts
 
 The rule: **a test fails the moment something goes wrong, not when a timeout
