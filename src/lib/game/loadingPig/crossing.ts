@@ -271,9 +271,11 @@ export function startCrossing(branch: CrossingBranch, width: number, odd: boolea
   }
 }
 
-/** The dim before the training ground's crossing (0x4820E0): 20 frames of
- * black over the copy, alpha 4, 8 … 80 — counted in frames
- * (pigmap/load-screen.md § Where it is called). */
+/** The dim (0x4820E0) before the training ground's crossing and after a
+ * battle: 20 frames of black over the copy, alpha 4, 8 … 80 (0x48213C..
+ * 0x482198) — counted in frames, one per picture shown, which no clock paces
+ * but the flip, one a display refresh (pigmap/load-screen.md § Where it is
+ * called, scale/frontend-frame-rate.md § The picture holds the pace). */
 export const DIM_FRAMES = 20
 export const DIM_STEP = 4
 export const dimAlpha = (frame: number): number => DIM_STEP * Math.min(DIM_FRAMES, Math.max(1, frame))

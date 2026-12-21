@@ -30,6 +30,7 @@ import {
   TRAINING_GROUND_ID,
   afterBattle,
   beforeMission,
+  dimAfterBattle,
   oddSide,
   pickSkin,
   presentAfterBattle
@@ -70,6 +71,18 @@ test('R1: a battle ends — the zero branch over its last frame, unless the game
   // exe: 0x47E588 — 0x47FCD0(0) after every battle not being quit.
   expect(afterBattle(false)).toBe(CrossingBranch.Over)
   expect(afterBattle(true)).toBeNull()
+})
+
+test('a battle ends — the picture dims to 80/255 black over twenty frames first, unless the game is quit', { tag: '@nodata' }, () => {
+  // exe: 0x47E47C..0x47E481 — 0x4820E0 after the battle when the quit latch
+  // `[g+1]` is clear, ahead of the load screen at 0x47E588 (#730 R2).
+  expect(dimAfterBattle(false)).toBe(true)
+  expect(dimAfterBattle(true)).toBe(false)
+  // exe: 0x48213C..0x482198 — the same dim as the training ground's: black at
+  // 4, 8 … 80, one step a picture shown, twenty pictures.
+  expect(DIM_FRAMES).toBe(20)
+  expect(dimAlpha(1)).toBe(4)
+  expect(dimAlpha(DIM_FRAMES)).toBe(0x50)
 })
 
 test('R1: the grunt runs in from a random side at z 1000 and stops in the middle', { tag: '@nodata' }, () => {

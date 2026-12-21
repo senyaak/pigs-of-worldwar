@@ -110,6 +110,7 @@ import {
   BeforeMission,
   afterBattle,
   beforeMission,
+  dimAfterBattle,
   oddSide,
   pickSkin,
   presentAfterBattle
@@ -467,17 +468,19 @@ const ownSkin = (): number | null => {
  * proving ground are the remake's own doors and have no original to cross. */
 let skirmishBattle = false
 
-/** After a battle, before what follows it (0x47E588): the zero branch over
- * its last frame. A battle walked out of is being quit and shows none. */
+/** After a battle, before what follows it: the dim (0x47E481), then the zero
+ * branch over its last frame (0x47E588). A battle walked out of is being quit
+ * and shows neither. */
 function crossAfterBattle(exit: BattleExit, then: () => void): void {
   const last = battle.lastScreen()
-  const branch = afterBattle(exit === 'aborted')
+  const quitting = exit === 'aborted'
+  const branch = afterBattle(quitting)
   if (!branch || !last || !(campaignBattle || skirmishBattle)) {
     then()
     return
   }
   const skin = pickSkin(rand(), campaignBattle ? ownSkin() : null, presentAfterBattle(last.skins))
-  void cross({ branch, copy: last.copy, picture: null, skin, dim: false }, true).then(then)
+  void cross({ branch, copy: last.copy, picture: null, skin, dim: dimAfterBattle(quitting) }, true).then(then)
 }
 
 /** Whether the side count `[0x5206F0]` reads one player once a battle is
@@ -1469,6 +1472,11 @@ if (window.pow) {
       byId('loading-pig').classList.remove('over-battle')
       show('crossing')
       await loadingPig.paint(skin, draw, pig)
+    },
+    paintDim: (frame) => {
+      byId('loading-pig').classList.remove('over-battle')
+      show('crossing')
+      loadingPig.paintDim(frame)
     },
     close: () => show('menu')
   }
