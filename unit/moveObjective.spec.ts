@@ -229,11 +229,10 @@ test('each pig carries its own command: two pigs, two medals, each counted again
   expect(made(heard).map((one) => one.name)).toEqual(['PROPOINT', 'PROPOINT'])
   // exe: 0x4A7A53 — file 10 each time.
   expect(said(heard)).toEqual(['Speech/Sku1/Sarge/SGEN1003.wav', 'Speech/Sku1/Sarge/SGEN1003.wav'])
-  // exe: 0x4659D2 — walking into one is a medal on the tally, and the remake
-  // names it by the record whose command made it, as a finished object's.
-  // Once their fifty frames are over (unit/arrivalDrop.spec.ts).
+  // exe: 0x4659D2 — walking into one is a medal on the tally of the pig that
+  // walked into it. Once their fifty frames are over (unit/arrivalDrop.spec.ts).
   scenery.countDown(ARRIVAL_COUNT)
   scenery.collect(pigs[1])
   expect(pigs[1].medals).toBe(1)
-  expect(heard).toContainEqual({ kind: 'promotionPoint', pig: pigs[1].id, id: markers[1].id, total: 1 })
+  expect(heard).toContainEqual({ kind: 'promotionPoint', pig: pigs[1].id, total: 1 })
 })

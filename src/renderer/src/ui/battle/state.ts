@@ -106,10 +106,6 @@ export interface UiState {
    * off the bus's own `killed` and handed out with the verdict, because the
    * campaign's fall marks are exactly this list (lib/game/roster.ts). */
   fallen: number[]
-  /** WHICH promotion points were picked up off the ground this battle, by
-   * the map object's own id - what the debrief pays as its SPECIAL BONUS,
-   * medal by medal (lib/game/scenery.ts, lib/game/save.ts `Medals`). */
-  points: number[]
   /** The screen as the battle left it, and the skins its sides wore — what
    * the load screen after it lies over and picks among (ui/battle/lastScreen.ts). */
   lastScreen: LastScreen | null
@@ -137,6 +133,5 @@ export const createUiState = (): UiState => ({
   verdict: null,
   ended: null,
   fallen: [],
-  points: [],
   lastScreen: null
 })

@@ -249,12 +249,12 @@ test('a save from before the tutorial question answers "not played"', { tag: '@n
 })
 
 test('the award is the debrief adder: finish, five through, fifths - CAMP pays zero', { tag: '@nodata' }, () => {
-  const won = (position: number, losses: number, specials: number[] = []): number =>
-    missionReward(position, medalsWon(position, losses, specials))
+  const won = (position: number, losses: number, tally = 0): number =>
+    missionReward(position, medalsWon(position, losses, tally))
   // The training ground never sees the debrief (0x47E61F sends map 10 to
   // EndOfMission direct), and pays nothing - it earns no medal to pay for.
   expect(won(0, 0)).toBe(0)
-  expect(medalCount(medalsWon(0, 0, []))).toBe(0)
+  expect(medalCount(medalsWon(0, 0, 0))).toBe(0)
   // An ordinary win: one for the level, one more with all five through.
   expect(won(2, 0)).toBe(2)
   expect(won(2, 1)).toBe(1)
@@ -264,10 +264,11 @@ test('the award is the debrief adder: finish, five through, fifths - CAMP pays z
   // FINAL (position 25) forgives two down, and is itself a fifth.
   expect(won(25, 2)).toBe(7)
   expect(won(25, 3)).toBe(6)
-  // The hidden bonuses are the PROPOINTs actually picked up, and the same
-  // one twice over is one medal.
-  expect(won(2, 0, [11, 12, 13])).toBe(5)
-  expect(won(2, 0, [11, 11])).toBe(3)
+  // The hidden bonuses are the five pigs' medal tallies, added as signed
+  // words (0x48488B): three PROPOINTs are three more, a medal taken back
+  // one less.
+  expect(won(2, 0, 3)).toBe(5)
+  expect(won(2, 0, -1)).toBe(1)
 })
 
 test('the enemies are drawn at birth: balanced, never you, LARD last', { tag: '@nodata' }, () => {
@@ -369,7 +370,7 @@ test('#703 R3: a won mission keeps no record of its medals or its squad', { tag:
   expect(Object.keys(won)).not.toContain('fought')
   expect(Object.keys(JSON.parse(serialise(won, newArmySettings())) as object)).not.toContain('medals')
   // A run's own medals are still counted for its award (0x484EFF).
-  expect(medalCount(medalsWon(3, 1, [77]))).toBe(2)
+  expect(medalCount(medalsWon(3, 1, 1))).toBe(2)
 })
 
 test('#703 a save that still carries the replay\'s records reads, both dropped at the door', { tag: '@nodata' }, () => {

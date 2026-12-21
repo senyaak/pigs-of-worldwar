@@ -220,12 +220,11 @@ test('on FOOT the same walk earns a medal and file 10, and taking it says nothin
   expect(acting.medals).toBe(0)
   // exe: 0x4A7A7C → 0x4A7CCE — the medal arm whistles too.
   expect(heard.slice(from).filter((event) => event.kind === 'dropWhistled')).toEqual([{ kind: 'dropWhistled', pig: acting.id }])
-  // Down and taken where the pig stands: one medal on the tally (0x4659D2),
-  // counted against the marker whose command made it.
+  // Down and taken where the pig stands: one medal on its tally (0x4659D2).
   runUntil(engine, () => acting.medals > 0, 30)
   expect(acting.medals).toBe(1)
   const point = heard.slice(from).find((event) => event.kind === 'promotionPoint')
-  expect(point).toMatchObject({ kind: 'promotionPoint', pig: acting.id, id: game.recordOf(acting.id) })
+  expect(point).toMatchObject({ kind: 'promotionPoint', pig: acting.id, total: 1 })
   // exe: 0x4A7A53 — file 10 is his ONE line: walking into a PROPOINT plays
   // nothing (`Pig::GiveSkill`'s kind 3, 0x4659D2, is the increment and the
   // whoop; `anim/moment-sounds.md`).

@@ -479,15 +479,10 @@ export type BattleEvent =
   /**
    * A PROMOTION POINT taken off the ground — the campaign's own currency,
    * which is a pickup and not a crate (lib/game/pickups.ts). `total` is the
-   * finder's medal tally after it (lib/game/medalTally.ts).
-   *
-   * `id` is the map record a SPECIAL BONUS medal is recorded against, so a
-   * replay knows which one is still out there: a placed PROPOINT's own, and
-   * for a medal the script MADE, the record whose command made it — each of
-   * those makes one at most, and its id is the same in every run, where the
-   * made medal's own is not.
+   * finder's medal tally after it (lib/game/medalTally.ts); the debrief reads
+   * the tallies, not these (`squadTally`).
    */
-  | { kind: 'promotionPoint'; pig: PigId; id: number; total: number }
+  | { kind: 'promotionPoint'; pig: PigId; total: Pig['medals'] }
 
   // ——— things coming down ———
   /** A crate is on its way: the aeroplane, and a canopy to hang over it. */
