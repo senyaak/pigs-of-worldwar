@@ -252,3 +252,35 @@
   0x0D). Code: `pursue` in `three/chase.ts` (`AIM_CHASE`, `AIM_RISE`,
   `AIM_LIFT`); specs `unit/flightAim.spec.ts`, `e2e/002/bazooka-aim.spec.ts`,
   `e2e/002/grenade-aim.spec.ts`.
+- `[exe]` **THE FLIGHT IS RIDDEN AT THE SEPARATION IT LOCKED AT**, nothing
+  added. Once mode 0x0D has swung in behind the flight it stamps the
+  separation it has then; from there the camera stands two thirds of the
+  live separation from the flight, never under the stamp and never past
+  10000, so behind an ordinary lob it holds the distance it locked at
+  (`weapons/fire/shot-camera-modes.md` § Mode 0x0D, 0x4a3ccb..0x4a3e09). The
+  remake's own quarter wider on a grenade's flight is gone (#720). Code:
+  `pursue` in `three/chase.ts`; spec `unit/shotCameraStill.spec.ts`.
+- `[exe]` **MODE 1 NEVER MOVES, WHATEVER COMES AT IT.** It writes no position
+  and the camera code has no collision query, so a subject flying at the lens
+  turns the camera and moves it not at all
+  (`weapons/fire/shot-camera-modes.md` § MODE 1 DOES NOT MOVE THE CAMERA,
+  0x4a11e0). No camera of the remake rises off a subject that comes close:
+  the remake's own 640 lift in modes 1, 0x0D and the crate's chase is gone
+  (#720). Code: `watch`, `pursue`, `ride` in `three/chase.ts`; spec
+  `unit/shotCameraStill.spec.ts`.
+- `[exe]` **A BODY A BLOW THROWS DOES NOT TAKE THE CAMERA by being thrown.**
+  The one camera that takes a thrown pig is mode 2, whose picker makes the
+  pig moving fastest its second subject (`objects/airship-camera.md` § Mode 2
+  with a marker for its subject, 0x4A0250), and only where something raises
+  mode 2 (`turns/crate-turn-camera.md` § What camera mode 2 holds as its
+  subject); a throw that raises nothing leaves the camera in its mode, on the
+  acting pig. The remake's own watch on a thrown body is gone (#720). Code:
+  `three/battle/subject.ts`; spec `e2e/002/fling-camera.spec.ts`.
+- **Known gaps of the thrown pig's camera.** After an ordinary shot the
+  camera rode, its blast marker raises mode 2 (`turns/crate-turn-camera.md`
+  § The blast marker, 0x4357F9..0x435886); which projectile kinds clear that
+  flag is unread (senyaak/pigs-disasm#903), so it is not built
+  (senyaak/pigs-of-worldwar#1130) and the remake rides the blast spot in the
+  chase meanwhile (the aftermath). A round that hits a pig sets a hit camera
+  of its own (`weapons/fire/hit-by-projectile.md`, 0x478977, its kind tests
+  0x47897C..0x478993), whose mode is unread; not built.
