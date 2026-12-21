@@ -34,7 +34,8 @@ import { BATTLE_STRETCH, loadFont } from './font'
 import type { Font } from './font'
 import { createDashState } from './hud/dash'
 import type { DashFrame, HudCore, TeamPaint } from './hud/frame'
-import { drawClock, drawDial, drawGauge } from './hud/instruments'
+import { drawDial } from './hud/dial'
+import { drawClock, drawGauge } from './hud/instruments'
 import {
   AUTHORED_HEIGHT,
   DASHBOARD,
