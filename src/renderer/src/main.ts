@@ -85,6 +85,7 @@ import {
 } from '../../lib/game/multiPlayerSetup'
 import type { PigSlot, SetUpSide, SideNumber } from '../../lib/game/multiPlayerSetup'
 import { SlotState } from '../../lib/game/multiPlayerSlots'
+import { SELECT_PIG_DEFAULT, SelectPigRow } from '../../lib/game/selectPigOption'
 import { nations } from '../../lib/game/teams'
 import type { Team } from '../../lib/game/teams'
 import type { FrontendRecord } from '../../lib/game/backLinks'
@@ -1191,7 +1192,8 @@ function startSkirmish(skirmish: Skirmish, seed: number): void {
       sides,
       // MULTI-PLAYER SELECT LEVEL's DEATH MATCH is the score game, to the
       // target of FIELD CONDITIONS' default row (lib/game/deathMatch.ts).
-      scoreGameFor(sides.length, deathMatch)
+      scoreGameFor(sides.length, deathMatch),
+      selectPigRow
     )
     .then((opened) => opened.ok && show('battle'))
 }
@@ -1213,6 +1215,13 @@ const TEXTS_READ = 226
 // battles until DONE makes them again. Each side's random nation is the front
 // end's own roll, `Math.random` here, not the battle's.
 let setUp: SetUpSide[] = []
+/**
+ * FIELD CONDITIONS' SELECT PIG row, `[0x52077E]` (lib/game/selectPigOption.ts):
+ * the program's start writes OFF (0x41AAC1), and the row stands between
+ * skirmishes. The screen that steps it is senyaak/pigs-of-worldwar#695; until
+ * then only the console sets it (`pow.selectPig`).
+ */
+let selectPigRow: SelectPigRow = SELECT_PIG_DEFAULT
 /** The side whose PLAYER screen is up. */
 let sideAt: SideNumber = 0
 /** The level picked, which START GAME opens. */
@@ -1567,6 +1576,11 @@ if (window.pow) {
   // carry no subtitles anywhere, and browsing them should not need a mission
   // open (audio/sarge.ts). `pow.sarge.list()` says what is known.
   installSargeConsole()
+  // FIELD CONDITIONS' SELECT PIG row, until its screen lands (#695).
+  window.pow.selectPig = (on) => {
+    if (on !== undefined) selectPigRow = on ? SelectPigRow.On : SelectPigRow.Off
+    return selectPigRow === SelectPigRow.On
+  }
   window.pow.frontMusic = {
     played: frontMusic.played,
     asked: frontMusic.asked,

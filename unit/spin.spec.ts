@@ -313,8 +313,8 @@ test('the camera on a thrown pig aims at where it is, never at which way it face
   // position and aims along the line from the camera to the subject
   // (0x44E8E0 at 0x4A12F6); weapons/fire/follow-camera.md, 0x4A1764 — mode 2
   // turns onto the bearing from the camera to the pig. Neither reads the
-  // pig's yaw, so a spinning subject turns no camera. The remake's thrown-pig
-  // camera is `watch` (three/battle/watch.ts, `flungWatch`).
+  // pig's yaw, so a spinning subject turns no camera. The rig's mode 1 is
+  // `watch` (three/chase.ts).
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 4 / 3, 1, 100000)
   const chase = createChase(camera, terrain(() => 0))
   chase.follow({ x: 0, y: 0, z: -3000, heading: 0, swimming: false }, 0, 0, null, 'chase')

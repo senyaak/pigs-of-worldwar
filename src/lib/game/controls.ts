@@ -33,6 +33,7 @@ export type ControlMode =
   | 'missing'
   | 'watching'
   | 'starting'
+  | 'selecting'
   | 'battle'
   | 'sights'
   | 'charging'
@@ -141,6 +142,14 @@ export interface Situation {
   watching: boolean
   /** The beat at the top of a turn — "START OF TURN, press any key". */
   starting: boolean
+  /**
+   * PIG SELECTION, mode 5 under the SELECT PIG option, after the beat above
+   * (lib/game/battle/selection.ts). Nothing drives the pig: its own input
+   * routine reads the side's word for the cursor and the pick
+   * (lib/game/selectPig.ts, `selectionPass`), and the input layer hands it
+   * over whole.
+   */
+  selecting: boolean
   /** The skill menu is up. */
   inventory: boolean
   /**
@@ -260,6 +269,7 @@ export function modeOf(situation: Situation): ControlMode {
   if (situation.missing) return 'missing'
   if (situation.watching) return 'watching'
   if (situation.starting) return 'starting'
+  if (situation.selecting) return 'selecting'
   if (situation.inventory) return 'inventory'
   if (situation.charging) return 'charging'
   if (situation.steering) return 'steering'
@@ -337,6 +347,9 @@ const STILL: Intent = {
  *   (`ui/battle.ts`). Held keys never produce a one-shot verb, so a set that
  *   swallowed them could not be ended by them: that is why the rule is
  *   "start and re-read" rather than "consume".
+ * - **selecting**: nothing either — PIG SELECTION's keys are its own
+ *   routine's (0x492660), which the input layer feeds the word
+ *   (lib/game/selectPig.ts, `selectionPass`).
  * - **locked**: nothing at all.
  */
 export function readControls(mode: ControlMode, held: Held): Intent {
@@ -387,6 +400,7 @@ export function readControls(mode: ControlMode, held: Held): Intent {
     mode === 'missing' ||
     mode === 'watching' ||
     mode === 'starting' ||
+    mode === 'selecting' ||
     mode === 'ending'
   ) {
     return { ...STILL }
@@ -466,6 +480,9 @@ export function verbOf(mode: ControlMode, action: string): Verb | null {
   // A side missing its turn: ANY key offers to cut the card, as the exe's
   // mode 3 takes any input but the pause bit (0x491085).
   if (mode === 'missing') return 'cutMissedTurn'
+  // PIG SELECTION: no key is a verb. Its routine reads the word for its own
+  // keys (0x492660), the input layer handing it over (lib/game/selectPig.ts).
+  if (mode === 'selecting') return null
   // The camera on a hurt pig: ANY key offers to end the watch, as mode 16's arm
   // takes any input but the pause bit (0x491A37..0x491A43).
   if (mode === 'watching') return 'cutHurtWatch'

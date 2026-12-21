@@ -6,7 +6,6 @@ import * as THREE from 'three'
 import type { Pig } from '../../../lib/game/game'
 import { SWIM_SINK } from '../../../lib/game/locomotion'
 import { MODEL_SCALE } from '../../../lib/game/scale'
-import { PIG_HEIGHT } from '../../../lib/game/obstacles'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import { clearHeading } from '../../../lib/game/sightline'
@@ -412,31 +411,6 @@ const FLIGHT_LOCKED = (0x10 / 4096) * 2 * Math.PI
 const FLIGHT_CLOSE = 2 / 3
 /** `cmp eax,2710h` at 0x4a3d71. */
 const FLIGHT_FAR = 10000
-/**
- * **THE LENS KEEPS ITS DISTANCE, AND IT KEEPS IT UPWARDS.** `[play]`,
- * 2026-08-25: "давай сделаем у нас пару метров дистанцию — пусть вверх тупо
- * камера уходит."
- *
- * The original has NOTHING of this, and that was read to be sure of it
- * (docs/history/view.md): its chase distance is a symmetric spring with a
- * five-unit dead zone, the whole camera module contains no collision query at
- * all, and its one obstacle test walks GROUND samples and raises the pitch —
- * the camera climbs a ridge and never steps aside. So a body thrown into the
- * lens is a case with no original behind it, and this is the remake's own
- * answer to it.
- *
- * A couple of metres in the only scale this game has is a couple of PIGS: the
- * body is 320 units tall (lib/game/obstacles.ts), so the lens keeps 640 and
- * buys the shortfall by RISING — straight up, exactly as asked, rather than
- * backing off, which would fight every rig's own framing.
- *
- * **It guards the views a subject can come AT, and only those**: `watch` (a
- * thrown body, a bullet), `pursue` (a grenade in flight) and `ride`. A rig's
- * own standing distance is left alone — the melee view is decoded at 581 units
- * off the pig, inside this keep on purpose, and lifting it would be inventing
- * a framing over a read one.
- */
-export const NEAR_KEEP = 2 * PIG_HEIGHT
 
 /**
  * **THE SHAKE, and it is the exe's own** (0x4A0520 + 0x49FEA0, called from the
@@ -486,35 +460,13 @@ const FLIGHT_TURN = 1 / 3
  * bomblets, the aim sweeps across rather than cutting.
  *
  * The fractions are per EXE FRAME and this rig is stepped at the display's
- * rate, so they are carried as continuous rates the way `FLIGHT_ROOM` is:
- * `-ln(1 - f)` a frame is `-ln(1 - f) / FRAME_SECONDS` a second.
+ * rate, so they are carried as continuous rates: `-ln(1 - f)` a frame is
+ * `-ln(1 - f) / FRAME_SECONDS` a second.
  */
 const AIM_CHASE = -Math.log(1 - 1 / 3) / FRAME_SECONDS
 const AIM_RISE = -Math.log(1 - 1 / 6) / FRAME_SECONDS
 /** …and how far up from the ground the aim reaches for — `[0x4BD698]`. */
 const AIM_LIFT = 1 / 3
-
-/**
- * **THE FLIGHT IS WATCHED FROM A LITTLE FURTHER OUT than the exe watches it.**
- * `[play]`, 2026-08-25: "у гранаты камера отдаляется чутка при полёте, чтобы
- * лучше было видно." The orbit's own radius is the separation the camera
- * locked at, which is however close it happened to be standing when the throw
- * left the hand — often right over the thrower's shoulder, where the grenade
- * fills the frame and the ground it is falling towards does not.
- *
- * So the ride widens by a quarter, and it EASES there rather than stepping:
- * `FLIGHT_ROOM_RATE` is how much of the remaining widening is taken a second,
- * so the pull-back reads as the camera giving way to the throw.
- *
- * It is stable against its own feedback, which is why the number cannot be
- * anything: the radius is re-floored every frame at `separation ×
- * FLIGHT_CLOSE`, and the separation is measured from where this room already
- * put the camera. `FLIGHT_ROOM × FLIGHT_CLOSE` must stay under 1 — at 1.25 ×
- * ⅔ it is 0.83 and the floor never bites, at 1.5 it would walk the camera out
- * to `FLIGHT_FAR` over a few seconds.
- */
-const FLIGHT_ROOM = 1.25
-const FLIGHT_ROOM_RATE = 4
 
 /** Where a pig is being drawn, and which way it faces. Not the pig itself: the
  * rig frames what is on SCREEN (three/tween.ts). */
@@ -913,9 +865,6 @@ export function createChase(
   let bearing = 0
   let origin = 0
   let radius = 0
-  /** How much of `FLIGHT_ROOM` the flight's camera has taken so far — 1 at the
-   * throw, easing out while it rides (see FLIGHT_ROOM). */
-  let room = 1
   /** …and the flight camera's AIM POINT, `[cam+0x64..0x68]` — what it actually
    * looks at, which is never quite the grenade (`AIM_CHASE`). */
   const aim = new THREE.Vector3()
@@ -933,19 +882,6 @@ export function createChase(
    * `[cam+0x6C]` in 4096ths (lib/game/handLook.ts). The other views build no
    * look of their own and leave it at none. */
   let above: Look = restingLook(NO_LOOK)
-
-  /**
-   * **KEEP THE LENS OFF THE SUBJECT, BY GOING UP** (`NEAR_KEEP`). Applied to
-   * the WANTED position, so the ordinary easing carries the rise and it is a
-   * lift rather than a jump; the flat distance is never touched, so a rig's
-   * own framing survives it. Both vectors are three-space.
-   */
-  const keepClear = (position: THREE.Vector3, target: THREE.Vector3): void => {
-    const flat = Math.hypot(position.x - target.x, position.z - target.z)
-    if (flat >= NEAR_KEEP) return
-    const over = target.y + Math.sqrt(NEAR_KEEP * NEAR_KEEP - flat * flat)
-    if (position.y < over) position.y = over
-  }
 
   /**
    * One frame of the SHAKE: jitter where the camera has already been put and
@@ -1109,10 +1045,6 @@ export function createChase(
         : target.y + lift,
       -behindZ
     )
-    // NOT `keepClear` here: a rig's own distance is a decoded number and the
-    // melee view really does stand 581 units off the pig, inside the keep. The
-    // minimum is for a subject that comes AT the lens on its own — a thrown
-    // body, a grenade in flight — so it lives in `watch`, `pursue` and `ride`.
     return { position, target }
   }
 
@@ -1144,16 +1076,10 @@ export function createChase(
       above = restingLook(NO_LOOK)
       // Mode 1 in full: the position is left alone — `at` is not touched, so
       // whatever view the throw was made from is still standing there and the
-      // next `follow` carries on from it — and only the aim moves.
-      //
-      // **Except when the subject comes at the lens.** `[play]`, and the exe
-      // has no answer of its own (`NEAR_KEEP`): a body thrown at a camera that
-      // never moves would end up inside it, so the one thing this mode does
-      // with its position is RISE. It never comes back down here — the next
-      // `follow` eases it home, which is the mode's own "carry on from where
-      // it stands".
+      // next `follow` carries on from it — and only the aim moves. A subject
+      // that comes at the lens moves it no more than any other: the camera code
+      // has no collision query (weapons/fire/shot-camera-modes.md, 0x4a11e0).
       const look = new THREE.Vector3(point.x, -point.y, -point.z)
-      keepClear(at, look)
       camera.position.copy(at)
       rattle(delta)
       camera.lookAt(look)
@@ -1187,7 +1113,6 @@ export function createChase(
         orbiting = false
         bearing = away
         radius = separation
-        room = 1
         // Seeded on the subject, the way the setter's own setup arm seeds the
         // smoothing memory (0x49fcfe). It LAGS from the next frame on; what
         // it must not do is start somewhere else and lurch.
@@ -1202,9 +1127,6 @@ export function createChase(
           orbiting = true
           origin = bearing
           radius = separation
-          // The widening starts where the lock leaves the camera, so it is a
-          // drift out of the ride and never a step into it.
-          room = 1
         }
       } else {
         // …and phase two rides round, one way, held inside its window.
@@ -1212,13 +1134,10 @@ export function createChase(
         const swung = wrapAngle(bearing - origin)
         if (Math.abs(swung) > FLIGHT_SWING) bearing = origin + Math.sign(swung) * FLIGHT_SWING
         radius = Math.min(FLIGHT_FAR, Math.max(radius, separation * FLIGHT_CLOSE))
-        // …and gives the throw its room while it does (FLIGHT_ROOM).
-        room += (FLIGHT_ROOM - room) * (1 - Math.exp(-FLIGHT_ROOM_RATE * (delta ?? 0)))
       }
-      // Only the ORBIT is widened: in the swing phase the reach IS the live
-      // separation, and multiplying that would measure the next frame from a
-      // camera this one had already pushed out — the distance would run away.
-      const reach = orbiting ? radius * room : separation
+      // The orbit stands at its radius, which never goes under the separation
+      // it locked at (0x4a3d65); the swing at the live separation.
+      const reach = orbiting ? radius : separation
       const position = new THREE.Vector3(
         point.x + Math.sin(bearing) * reach,
         -point.y + reach * Math.tan(elevationOf(FLIGHT_CEILING)),
@@ -1242,9 +1161,6 @@ export function createChase(
       aim.x += (eye.x - aim.x) * flat
       aim.z += (eye.z - aim.z) * flat
       aim.y += (ground + (eye.y - ground) * AIM_LIFT - aim.y) * rise
-      // The lens is kept off the SUBJECT and not off the aim: the point of
-      // that rule is not to end up inside the thing being watched.
-      keepClear(position, eye)
       at.copy(position)
       snapped = true
       camera.position.copy(at)
@@ -1275,7 +1191,6 @@ export function createChase(
       // camera inside it.
       const floor = -query.surface(position.x, -position.z) + CLEARANCE
       position.y = Math.max(position.y, floor)
-      keepClear(position, target)
       if (delta === null || !snapped) {
         at.copy(position)
         snapped = true

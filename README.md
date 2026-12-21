@@ -121,7 +121,7 @@ in, so what you print is what the source says:
 
 ```js
 pow.hud.layout.dial.slot.bottom -= 1      // move a piece, watch, repeat
-pow.hud.layout.dial.green = [90, 150, 60] // repaints on the next frame
+pow.hud.layout.heal.colour = [240, 60, 150] // repaints on the next frame
 pow.hud.print()                           // paste that into ui/hud.ts
 ```
 

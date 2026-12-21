@@ -196,7 +196,9 @@ const field = (name: string): {
       setDown: (pig, origin) => {
         pig.position = { x: origin.x, y: origin.y + pig.body.footOffset, z: origin.z }
       },
-      hulls: createHulls({ objects, mounts: () => indoors.all() }, emit)
+      hulls: createHulls({ objects, mounts: () => indoors.all() }, emit),
+      // No ambient airship in this sky (lib/game/ambientAirships.ts).
+      ambient: { standing: () => [], blasted: () => {} }
     })
   }
   return { inside, outside, world, indoors, events, flung }
@@ -297,7 +299,9 @@ test('#438: a pig that went on from the building into a vehicle is put out from 
     setDown: (one, origin) => {
       one.position = { x: origin.x, y: origin.y + one.body.footOffset, z: origin.z }
     },
-    hulls: createHulls({ objects, mounts: () => indoors.all() }, emit)
+    hulls: createHulls({ objects, mounts: () => indoors.all() }, emit),
+    // No ambient airship in this sky (lib/game/ambientAirships.ts).
+    ambient: { standing: () => [], blasted: () => {} }
   })
   wrecks.finish({ id: 9, x: 3000, y: -100, z: 0 })
   // exe: objects/building-to-vehicle.md § Every reader of the building's list, the
