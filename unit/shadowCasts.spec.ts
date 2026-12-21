@@ -37,7 +37,7 @@ const flight = (id: number, skill: number, sinking: boolean): FlightShot => ({
   sinking
 })
 
-const pack = (sinking: number): PackState => ({
+const pack = (doused: boolean, sinking: number): PackState => ({
   x: 3000,
   y: -400,
   z: 3000,
@@ -49,6 +49,7 @@ const pack = (sinking: number): PackState => ({
   age: 40,
   live: true,
   cut: true,
+  doused,
   sinking
 })
 
@@ -142,11 +143,13 @@ test('the homing missile in the air lays one, the size of its kind, and none onc
 test('the let-go jetpack lays one in the air and none once the water has it', { tag: '@nodata' }, () => {
   // exe: the pack is a projectile of kind 47 drawn through 0x45E110 once let
   // go (lib/game/jetpack.ts); the douse sets its sink flag and its sink
-  // counter `[proj+0x86]` = 25 together (0x437D34, 0x437D3B), and the counter
-  // is what `PackState.sinking` carries (0x435F8E).
-  expect(whose(gather({ pack: pack(0) }))).toEqual(['pack'])
-  expect(whose(gather({ pack: pack(25) }))).toEqual([])
-  expect(whose(gather({ pack: pack(1) }))).toEqual([])
+  // counter `[proj+0x86]` = 25 together (0x437D34, 0x437D3B): the flag is
+  // `PackState.doused`, the counter `PackState.sinking` (0x435F8E), which is
+  // 24 in the douse's own step and 0 in the last step the pack is up
+  // (0x435FF0). The shadow is off on the flag (0x45E343..0x45E34B).
+  expect(whose(gather({ pack: pack(false, 0) }))).toEqual(['pack'])
+  expect(whose(gather({ pack: pack(true, 24) }))).toEqual([])
+  expect(whose(gather({ pack: pack(true, 0) }))).toEqual([])
 })
 
 test('the disc is drawn after the ground, tested against and writing the depth', { tag: '@nodata' }, () => {

@@ -10,7 +10,7 @@ import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import { clearHeading } from '../../../lib/game/sightline'
 import type { Blocked } from '../../../lib/game/sightline'
-import { pressEase, pressSpot } from '../../../lib/game/pressCamera'
+import { pressEase, pressLook, pressSpot } from '../../../lib/game/pressCamera'
 import { HAND_ROWS, HandRow, elevationOfColumn } from '../../../lib/game/handRow'
 import { CHASE_LOOK, HAND_LOOK, drawnLook, easeLook, lookRadians, restingLook } from '../../../lib/game/handLook'
 import type { Look } from '../../../lib/game/handLook'
@@ -784,12 +784,13 @@ export interface Chase {
    * scene's axes and frames. The old view's look above the pig fades out
    * through the common tail's ease (lib/game/handLook.ts) and rests 3 above.
    *
-   * `at` is the pig's ORIGIN in game space — the point the exe's mode looks
-   * at, its body position (lib/game/body.ts) — `heading` the pig's, and
+   * `feet` is where the pig's feet are in game space; the view looks at the
+   * middle of its box above them, the exe's body position
+   * (lib/game/pressCamera.ts, `pressLook`). `heading` is the pig's, and
    * `inside` whether it is in a building or vehicle, which doubles the
    * distance.
    */
-  press(at: { x: number; y: number; z: number }, heading: number, inside: boolean, delta: number | null): void
+  press(feet: { x: number; y: number; z: number }, heading: number, inside: boolean, delta: number | null): void
   /**
    * **THE TARGETING VIEW**, camera mode 9: 34 HOMING MISSILE in hand, and the
    * camera up over the field. Where it stands and looks is the engine's own,
@@ -1201,13 +1202,13 @@ export function createChase(
       rattle(delta)
       aimWithLook(target)
     },
-    press(point, heading, inside, delta) {
+    press(feet, heading, inside, delta) {
       chasing = false
       barrelled = null
       visiting = null
       // The press view's own frame is the game's ground plane with height UP;
       // the scene's is three's, z the game's negated (the root's half turn).
-      const look: Spot = { x: point.x, y: -point.y, z: point.z }
+      const look: Spot = pressLook({ x: feet.x, y: -feet.y, z: feet.z })
       const ground = (x: number, z: number): number => -query.surface(x, z)
       const next = (from: Spot, frames: number): Spot =>
         pressEase(from, pressSpot(from, look, heading, ground, inside), frames)

@@ -31,6 +31,7 @@ import type { PackState } from '../../src/lib/game/jetpack'
 import { restingY } from '../../src/lib/game/locomotion'
 import { ObstacleField } from '../../src/lib/game/obstacles'
 import { TerrainQuery } from '../../src/lib/game/terrain'
+import { GRID_DIP, lowestElevation } from '../../src/lib/game/waterGrid'
 import { canopyOver } from '../../unit/canopyFixture'
 
 const JETPACK = 50
@@ -65,6 +66,7 @@ interface Debug {
   paintJetpack(part: Part, live: boolean): void
   lensFrom(eye: Spot, at: Spot): { view: number[]; projection: number[]; width: number; height: number }
   pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): [number, number, number][]
+  paintWater(live: boolean): void
   sounds(): string[]
 }
 
@@ -132,6 +134,63 @@ const withAndWithout = (page: Page, part: Part, at: Spot, radius: number): Promi
       return best
     },
     { part, at, radius }
+  )
+
+/**
+ * The frozen frame from straight above `at`, `over` higher: the pixels over
+ * where a circle of `radius` round it projects, read with the jetpack's
+ * particles drawn and without them, once with the water grid on the picture
+ * and once with it off — how many change each time, of how many read.
+ */
+const smokeFromAbove = (
+  page: Page,
+  at: Spot,
+  radius: number,
+  over: number
+): Promise<{ spots: number; withGrid: number; withoutGrid: number }> =>
+  page.evaluate(
+    ({ at, radius, over }) => {
+      const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
+      // A hair off the vertical for the lens's up.
+      const eye = { x: at.x, y: at.y + over, z: at.z + 1 }
+      const { view, projection, width, height } = debug.lensFrom(eye, at)
+      const through = (m: number[], v: number[]): number[] =>
+        [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
+      const toPixel = (point: number[]): [number, number] => {
+        const clip = through(projection, through(view, [...point, 1]))
+        return [((clip[0] / clip[3] + 1) / 2) * width, ((1 - clip[1] / clip[3]) / 2) * height]
+      }
+      const [cx, cy] = toPixel([at.x, at.y, at.z])
+      const [ex] = toPixel([at.x + radius, at.y, at.z])
+      const reach = Math.max(4, Math.abs(ex - cx))
+      const spots: [number, number][] = []
+      for (let dy = -6; dy <= 6; dy++) {
+        for (let dx = -6; dx <= 6; dx++) {
+          const x = Math.round(cx + (dx / 6) * reach)
+          const y = Math.round(cy + (dy / 6) * reach)
+          if (x >= 0 && y >= 0 && x < width && y < height) spots.push([x, y])
+        }
+      }
+      const changed = (): number => {
+        debug.paintJetpack('exhaust', true)
+        const lit = debug.pixelsFrom(eye, at, spots)
+        debug.paintJetpack('exhaust', false)
+        const bare = debug.pixelsFrom(eye, at, spots)
+        debug.paintJetpack('exhaust', true)
+        let count = 0
+        for (let i = 0; i < spots.length; i++) {
+          const gap = Math.abs(lit[i][0] - bare[i][0]) + Math.abs(lit[i][1] - bare[i][1]) + Math.abs(lit[i][2] - bare[i][2])
+          if (gap > 30) count++
+        }
+        return count
+      }
+      const withGrid = changed()
+      debug.paintWater(false)
+      const withoutGrid = changed()
+      debug.paintWater(true)
+      return { spots: spots.length, withGrid, withoutGrid }
+    },
+    { at, radius, over }
   )
 
 const MAPS = path.join(GAME_DIR, 'Maps')
@@ -243,6 +302,55 @@ test('a pack ridden into the water is not drawn while it sinks, and its dark smo
   expect(app.errors()).toEqual([])
 })
 
+test('#675 R4 the doused pack’s dark smoke under the water grid is not drawn', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  // exe: weapons/jetpack-doused.md § How much of that line the water shows —
+  // a puff is drawn at its own depth, z-tested LESSEQUAL (0x489DA4, flags
+  // 0x5A), after the flush has drawn the depth-writing water grid first (dll
+  // 0x10003505): a puff deeper than the grid is behind it and not drawn.
+  // ESTU's grid lies 256 (exe) under its lowest vertex (dll 0x1000B39B..0x1000B3A7,
+  // `GRID_DIP`); the estuary's water 384 (exe) over it.
+  const grid = lowestElevation(estuTiles()) - GRID_DIP
+  await openBattle(page, 'ESTU')
+  await warp(page, FROM.x, FROM.z, FROM.heading)
+  expect(await give(page, JETPACK)).toBe(true)
+  await expect.poll(() => holding(page)).toBe(JETPACK)
+  await weaponOut(page)
+  await tap(page, 'fire')
+  await expect
+    .poll(async () => (await pack(page))?.doused ?? false, { message: 'the pack is doused', timeout: 20_000, intervals: [40] })
+    .toBe(true)
+  // The pack sinks 25 steps and is gone (0x435FF0); 0x22 parks and its last
+  // puffs, the deepest, age out by the 43rd step (0x48A780..0x48A791). Freeze
+  // once every puff still up lies deeper than the grid.
+  await expect
+    .poll(
+      async () => {
+        if ((await pack(page)) !== null) return false
+        const { exhaust } = await drawn(page)
+        if (exhaust === null) throw new Error('the smoke was gone before it all lay under the grid')
+        return exhaust.y + exhaust.radius < grid
+      },
+      { message: 'every puff left lies under the grid', timeout: 5_000, intervals: [20] }
+    )
+    .toBe(true)
+  await pause(page, true)
+  try {
+    const { exhaust } = await drawn(page)
+    if (exhaust === null) throw new Error('the smoke was gone before the freeze')
+    expect(exhaust.y + exhaust.radius, 'the puffs lie under the grid').toBeLessThan(grid)
+    const seen = await smokeFromAbove(page, exhaust, Math.max(exhaust.radius, 200), 2000)
+    // With the grid on the picture, nothing of the smoke shows…
+    expect(seen.withGrid, `pixels the smoke changes over the grid, of ${seen.spots}`).toBe(0)
+    // …and it is the grid that hides it: off the picture, the smoke is there.
+    expect(seen.withoutGrid, `pixels the smoke changes with no grid, of ${seen.spots}`).toBeGreaterThan(0)
+  } finally {
+    await pause(page, false)
+  }
+  expect(app.errors()).toEqual([])
+})
+
 test('ridden to ESTU’s south clamp line in the app, the pack bursts there and is not doused', async ({ app }) => {
   test.setTimeout(90_000)
   const { page } = app
@@ -261,7 +369,7 @@ test('ridden to ESTU’s south clamp line in the app, the pack bursts there and 
         const now = await pack(page)
         if (now !== null) {
           seen.last = now
-          if (now.sinking > 0) seen.sank = true
+          if (now.doused) seen.sank = true
         }
         return seen.last !== null && now === null
       },

@@ -356,7 +356,7 @@ test('R1: a lob, a missile and a jetpack the water puts out each leave the list 
   expect(ridden.jetpack.begin(ride.pigs[0], AIM_45)).toBe(true)
   const pack = (): boolean => {
     const one = ridden.jetpack.state().pack
-    return one !== null && one.sinking > 0
+    return one !== null && one.doused
   }
   expect(atDouse(ridden, pack, () => ridden.jetpack.update(FRAME_SECONDS))).toBe(0)
 })

@@ -78,7 +78,7 @@ const projectilesInFlight = ({ shots, grenades, guided, homing, jetpack }: Awake
   const seeking = homing.state().missile
   const pack = jetpack.state().pack
   const missiles = (steered !== null && !steered.sinking ? 1 : 0) + (seeking !== null && !seeking.sinking ? 1 : 0)
-  return rounds + lobs + missiles + (pack !== null && pack.sinking === 0 ? 1 : 0)
+  return rounds + lobs + missiles + (pack !== null && !pack.doused ? 1 : 0)
 }
 
 /**
