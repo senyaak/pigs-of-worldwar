@@ -61,7 +61,7 @@ function range(
 ): { fire: () => void; flung: { pig: number; velocity: Velocity }[]; events: BattleEvent[]; freeze: Freeze } {
   const events: BattleEvent[] = []
   /** The FREEZE bit, announcing into the same list (lib/game/freeze.ts). */
-  const freeze = createFreeze((event) => events.push(event))
+  const freeze = createFreeze((event) => events.push(event), () => 0, false)
   const flung: { pig: number; velocity: Velocity }[] = []
   /** The body's flight as the last throw left it: nothing steps it here, so the
    * pellets of one volley, which land with no frame between them, find the speed

@@ -183,6 +183,7 @@ export const exposeDebug = (core: SceneCore): void => {
     barks: () => sounds.spoken(),
     platesUp: () => platesFade(core).level,
     missing: () => battle.view().missing,
+    selecting: () => battle.situation().selecting,
     strings: () => assets.strings,
     swinging: () => swings.running(),
     strike: () => swings.lastStrike(),

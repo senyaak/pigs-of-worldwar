@@ -143,6 +143,9 @@ export interface DebugParts {
   /** Whether a side is MISSING its turn — the card ">S MISSES A TURN!" is up
    * (lib/game/battle/missedTurn.ts). */
   missing: () => boolean
+  /** Whether PIG SELECTION stands, under the SELECT PIG option
+   * (lib/game/battle/selection.ts). */
+  selecting: () => boolean
   /** `gtext`, for naming what a pig is carrying. Empty on an install with
    * no strings, which is not a reason for the battle to refuse to run. */
   strings: () => string[]
@@ -660,7 +663,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
         ),
         plates: parts.platesUp(),
         starting: game.starting,
-        missing: parts.missing()
+        missing: parts.missing(),
+        selecting: parts.selecting()
       }),
       currentNodeY: () => squad.of(game.currentPig.id)?.node.position.y ?? 0,
       /** Where a pig's MESH stands — the drawn node, not the engine's body.

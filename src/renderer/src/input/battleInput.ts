@@ -154,6 +154,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     missing: false,
     watching: false,
     starting: false,
+    selecting: false,
     locked: false,
     charging: false,
     steering: false,
@@ -258,7 +259,11 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
        * The LATCH still goes, because a one-shot press that arrived while the
        * squad was in the air belongs to the drop and not to the turn.
        */
-      const keepsHeld = carries || wasMode === 'dropping'
+      //
+      // …and leaving PIG SELECTION keeps them too: a walk key held is what can
+      // take the pig, and the pass after it is NORMAL's, where the same key
+      // walks it (0x492741, 0x4927B8).
+      const keepsHeld = carries || wasMode === 'dropping' || wasMode === 'selecting'
       wasMode = mode
       // The LATCH goes with the keys, or a key that went down on this very
       // frame would drive the set it was not pressed in.
@@ -512,7 +517,23 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     }
     stilledFor = null
 
+    const before = wasMode
     let mode = liveMode(down('aimMode'), wakes(freshHeld(), verbs.length))
+    // **PIG SELECTION reads the side's word itself** (0x492660): AIM held, the
+    // two ANGLE keys fresh, the walk keys held, the stick and a fresh FIRE
+    // (lib/game/selectPig.ts, `selectionPass`). Not on the poll that ended
+    // the card before it: the mode comes the pass after START OF TURN's
+    // (0x48FD3E..0x48FE61), when that press is no longer fresh.
+    if (mode === 'selecting' && before === 'selecting') {
+      battle.selectPass({
+        look: down('aimMode'),
+        before: pressed.has('aimDown'),
+        after: pressed.has('aimUp'),
+        walkKeys: down('walkForward') || down('walkBack') || down('turnLeft') || down('turnRight'),
+        stick: stick.bytes,
+        fire: pressed.has('fire')
+      })
+    }
     // The camera on a hurt pig at the turn's end takes a key HELD as well as a
     // fresh one: mode 16's arm reads the whole acting word, held or new
     // (0x491A37, `frontend/battle-input-bits.md` § The readers that take any

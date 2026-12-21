@@ -89,7 +89,7 @@ const field = (): {
   const pigs: Pig[] = []
   const heard: BattleEvent[] = []
   const poison = createPoison({ training: false }, (event) => heard.push(event))
-  const freeze = createFreeze((event) => heard.push(event))
+  const freeze = createFreeze((event) => heard.push(event), () => 0, false)
   const madness = createMadness((event) => heard.push(event))
   const gas = createGas({ pigs: () => pigs, training: false, poison, freeze, madness }, (event) =>
     heard.push(event)
@@ -180,7 +180,7 @@ const battleField = (): {
   } as unknown as BattleCore)
   const poison = createPoison({ training: false }, bus.emit)
   const gas = createGas(
-    { pigs: () => everyone, training: false, poison, freeze: createFreeze(bus.emit), madness: createMadness(bus.emit) },
+    { pigs: () => everyone, training: false, poison, freeze: createFreeze(bus.emit, () => 0, false), madness: createMadness(bus.emit) },
     bus.emit
   )
   const touch = (pig: Pig): void => {

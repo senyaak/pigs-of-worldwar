@@ -26,7 +26,9 @@ import { hintField } from './hintField'
 import { enterMissedTurn } from './missedTurn'
 import { standing } from './sargeBeat'
 import { nationAtTurnStart } from './sargeMultiplayer'
+import { openSelection, seatSelected } from './selection'
 import { endTurnBeat } from './turnEnd'
+import { turnPass } from './turnPass'
 
 /**
  * **THE CARD GOES UP** — the exe's mode 4 entry (0x4911e0), run once a turn,
@@ -61,6 +63,10 @@ export const announceTurn = (core: BattleCore): void => {
   // The pig then stands about through the card (`startingBeat`).
   const opening = openingReact(computerTurn())
   core.anim.replay(game.currentPig, opening.clip, opening.passes)
+  // …and under SELECT PIG the turn goes to PIG SELECTION once the card is
+  // over, mode 5 for NORMAL's 6 (0x48FE4B..0x48FE61) — the first turn's too,
+  // which START OF GAME hands to mode 4 the same way (0x490D05..0x490D0F).
+  if (game.selectPig) openSelection(core)
   // …and the SERGEANT's own remark on the top of a turn (0x497F80): the goad
   // when the enemy is behind, the challenge when they are ahead, one turn in
   // four. It holds nothing up — unlike the end-of-turn remark there is no
@@ -107,7 +113,7 @@ export const announceTurn = (core: BattleCore): void => {
  * notice there is nothing left to knock down.
  */
 export const handOver = (core: BattleCore): void => {
-  const { game, indoors, hides, poison, freeze, emit, state } = core
+  const { game, poison, freeze, emit, state } = core
   // Side 0 is OURS — the campaign's own, which `spawnTeams` orders first off
   // the map's player bit — and the verdict tells it apart from the rest the
   // way the exe's two counters do (lib/game/endOfGame.ts).
@@ -159,7 +165,14 @@ export const handOver = (core: BattleCore): void => {
   // trodden mine's tile still wearing the stamp included (`Game::NextTurn`,
   // 0x48F73C; scanner/visibility.md; lib/game/mines.ts, `restoreAll`).
   core.mines.restoreAll()
+  // …and under SELECT PIG the freeze's thaw by the round, over every pig,
+  // before the handover count moves on (0x48F741..0x48F74C, 0x496D90;
+  // lib/game/freeze.ts, `roundThaw`).
+  if (game.selectPig) freeze.roundThaw(game.handovers, game.players.length)
   game.endTurn()
+  // …and the option's cursor moved off a pig that cannot play
+  // (0x48F870..0x48F8BB; lib/game/battle/selection.ts).
+  if (game.selectPig) seatSelected(core)
   focus(core, game.currentPig)
   // On the proving ground a crate taken last turn stands in its place again,
   // whoever's turn this is, ahead of the card (lib/game/scenery.ts).
@@ -172,35 +185,20 @@ export const handOver = (core: BattleCore): void => {
   // that can act goes the same way when it is poisoned on ten points or
   // fewer (0x48F8F2..0x48F902), and the pass below kills it.
   const next = game.currentPig
-  const missing = missesTurn(freeze.frozen(next), poison.poisoned(next), next.health)
+  // Under SELECT PIG `NextTurn` asks neither (0x48F86E jumps the test;
+  // `turns/poison-death-turn-start.md` § Under SELECT PIG there is no test).
+  const missing = !game.selectPig && missesTurn(freeze.frozen(next), poison.poisoned(next), next.health)
   // …and whether NOBODY on the side can act, asked before the pig is
   // (0x499120 at 0x48F830): then the pass below runs first and mode 3 is
   // written after it (0x48F946, 0x48F95B), over the end of turn a death in it
   // asks for, and the card's end hands over with no pass (0x4910A1).
   // A pig off the field counts only outside the score game (`Game.sitsOut`).
   const lost = nobodyCanAct(game.currentPlayer.pigs, freeze.frozen, (pig) => game.sitsOut(pig))
-  // **THE DISGUISE DROPS AT THE TOP OF THE PIG'S OWN TURN** — the same
-  // per-turn pass the poison rides (0x470425 in 0x4703A0): a round of
-  // cover, no more (lib/game/hide.ts).
-  hides.turnStarted(game.currentPig)
-  // **AND THE TENT PAYS OUT, BEFORE THE POISON DOES.** The same per-turn
-  // pass again, and this is the FIRST thing in it (0x4703BD, ahead of the
-  // status tick at 0x47040A): a pig that spent its turn inside a MASH tent
-  // wakes at full health, a MEDIC tent gives it fifty back, and everything
-  // else it might be standing in gives nothing (lib/game/buildings.ts,
-  // `buildingHeal`). The order matters where both apply — a poisoned pig in
-  // a MASH tent is topped up and then pays its ten.
-  indoors.turnStarted(game.currentPig)
-  // **THE FREEZE THAWS**, next in the same pass (0x4703D2..0x470403, after
-  // the tent at 0x4703BD and before the poison at 0x47040A): the pig whose
-  // slot this is has paid its one turn (lib/game/freeze.ts).
-  freeze.turnStarted(game.currentPig)
-  // **THE POISON BITES AT THE TOP OF THE PIG'S OWN TURN** — the exe's
-  // per-turn pass (0x4703A0, lib/game/poison.ts): ten points, before the
-  // card, so the health the announcement reads is the health the turn
-  // starts on. Under eleven it dies right here — the FAQ's "dies the moment
-  // it takes its turn".
-  poison.turnStarted(game.currentPig)
+  // **THE PER-TURN PASS** on the pig the handover has reached
+  // (lib/game/battle/turnPass.ts) — but under SELECT PIG only on a lost turn
+  // (0x48F946): the option's pig gets it when it is picked (0x491524,
+  // 0x4927FD; lib/game/battle/selection.ts).
+  if (!game.selectPig || lost) turnPass(core, game.currentPig)
   // **A LOST TURN'S POISON LEAVES ITS CORPSE LYING** — on land, through the
   // turns after, until one ends the ordinary way (`turns/lost-turn-corpse.md`;
   // lib/game/corpses.ts, `mark`): the card's end hands over with no pass. The
