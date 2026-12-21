@@ -9,6 +9,9 @@ import {
   REGION_PAGES,
   SITES,
   ZOOM_EASING,
+  BOB_STEP_MS,
+  MARKER_WAVE,
+  markerBob,
   nationArt,
   nationColour,
   REVEAL_FIRST_MS,
@@ -76,4 +79,28 @@ test('the region reveals a stand at 100 ms and one every 150 after', { tag: '@no
   // Arstria has four stands and the isle one; both stop where they stop.
   expect(standsShown(10000, regionSpan(4)[1] - regionSpan(4)[0])).toBe(4)
   expect(standsShown(10000, regionSpan(5)[1] - regionSpan(5)[0])).toBe(1)
+})
+
+test('R1 the marker bobs one step every 50 ms, up the wave and back', { tag: '@nodata' }, () => {
+  // exe: pigmap/notes.md § the region, 0x4838A1 `cmp eax,32h` — the bob
+  // steps on the region's own 50 ms tick, the one the reveal counts.
+  expect(BOB_STEP_MS).toBe(50)
+  // exe: 0x4D4B88 — the wave table, six dwords.
+  expect(MARKER_WAVE).toEqual([0, 1, 2, 4, 7, 12])
+  // exe: 0x4838A8 `jle`, 0x4838C5 `sub eax,32h` — a tick is spent only once
+  // the time held passes 50, so the first step is just after 50 ms.
+  expect(markerBob(0)).toBe(0)
+  expect(markerBob(50)).toBe(0)
+  expect(markerBob(51)).toBe(1)
+  expect(markerBob(100)).toBe(1)
+  expect(markerBob(101)).toBe(2)
+  // exe: 0x4838CC..0x4838F0 — the index runs up to 5 (0x4838D5 `cmp edi,5`)
+  // and back down to 0 (0x4838E4 `dec edi`), one step a tick, starting up
+  // (0x4833E7 sets the direction to 1). Tick k is spent just after 50k ms.
+  const at = (tick: number): number => markerBob(tick * 50 + 1)
+  const indices = [1, 2, 3, 4, 5, 4, 3, 2, 1, 0, 1, 2]
+  indices.forEach((index, k) => expect(at(k + 1)).toBe(MARKER_WAVE[index]))
+  // A whole round, ten ticks, is half a second: twice the 100 ms of before.
+  expect(at(10)).toBe(MARKER_WAVE[0])
+  expect(at(5)).toBe(MARKER_WAVE[5])
 })

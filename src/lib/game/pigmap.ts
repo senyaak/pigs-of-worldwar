@@ -130,6 +130,24 @@ export const standsShown = (elapsed: number, stands: number): number =>
 /** The current-mission marker's bob, ping-ponged (0x4D4B88). */
 export const MARKER_WAVE: readonly number[] = [0, 1, 2, 4, 7, 12]
 
+/** The bob steps on the reveal's own 50 ms tick (0x4838A1 `cmp eax,32h`). */
+export const BOB_STEP_MS = 50
+
+/**
+ * How far the marker has bobbed, `elapsed` ms into the region phase: one step
+ * a tick, the index running 0..5 up and back down over `MARKER_WAVE` — up
+ * first, and turning at 5 and at 0 (0x4838CC..0x4838F0; the direction starts
+ * at 1, 0x4833E7). A tick is spent once the time held passes 50, and each
+ * spent tick takes 50 off it (0x4838A8, 0x4838C5), so the first step is just
+ * after 50 ms, the next just after 100.
+ */
+export const markerBob = (elapsed: number): number => {
+  const ticks = Math.max(0, Math.ceil(elapsed / BOB_STEP_MS) - 1)
+  const turn = MARKER_WAVE.length - 1
+  const beat = ticks % (turn * 2)
+  return MARKER_WAVE[beat <= turn ? beat : turn * 2 - beat]
+}
+
 /**
  * The nation colours, in the exe's SKIN order (0x4D34E0): england, usa,
  * france, germany, russia, japan, Team Lard, and the brown "nobody". The

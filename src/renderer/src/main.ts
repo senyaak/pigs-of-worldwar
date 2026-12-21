@@ -649,9 +649,13 @@ function toBriefing(): void {
         lap: save.lap
       }
     : undefined
-  const opened = battle.open(level, true, wearing, own, undefined, seeded(launchRoll))
-  // The campaign is a battle of one side (`[0x5206F0]` = 1).
-  briefing.show(1, position, enemy, opened.then((one) => one.ok))
+  // The campaign is a battle of one side (`[0x5206F0]` = 1); the load steps
+  // the page's bar at each of its stages.
+  briefing.show(1, position, enemy, (stage) =>
+    battle
+      .open(level, true, wearing, own, undefined, seeded(launchRoll), undefined, undefined, undefined, undefined, null, stage)
+      .then((one) => one.ok)
+  )
 }
 
 // The world map → region → flags sequence, the exe's 0x482C30. Skippable —
@@ -1222,27 +1226,32 @@ function startSkirmish(skirmish: Skirmish, seed: number, channel: BattleChannel 
   const { map, sides, deathMatch, generated } = skirmish
   const roll = seeded(seed)
   show('briefing')
-  const opened = battle.open(
-    map,
-    true,
-    sides.map((side) => side.nation),
-    undefined,
-    sides.length,
-    roll,
-    undefined,
-    sides,
-    // MULTI-PLAYER SELECT LEVEL's DEATH MATCH is the score game, to the
-    // target of FIELD CONDITIONS' DEATHMATCH LIMIT (lib/game/deathMatch.ts).
-    scoreGameFor(sides.length, deathMatch, levelSelect.fields()[FieldRow.DeathMatchLimit]),
-    generated,
-    // A NETWORK game's way to the other machines (ui/network/battleLink.ts).
-    channel
-  )
   // The level loads under the briefing page in mode 1, `loadmult.bmp` with
-  // its bar, and the battle is up the moment it is in: a skirmish has more
-  // than one side (0x47E0EE, 0x47E981, 0x47E2BC; `pigmap/loading-page.md`).
-  // It has no campaign position, which that page never reads.
-  briefing.show(sides.length, 0, null, opened.then((one) => one.ok))
+  // its bar stepping at each of the load's stages, and the battle is up the
+  // moment it is in: a skirmish has more than one side (0x47E0EE, 0x47E981,
+  // 0x47E2BC; `pigmap/loading-page.md`). It has no campaign position, which
+  // that page never reads.
+  briefing.show(sides.length, 0, null, (stage) =>
+    battle
+      .open(
+        map,
+        true,
+        sides.map((side) => side.nation),
+        undefined,
+        sides.length,
+        roll,
+        undefined,
+        sides,
+        // MULTI-PLAYER SELECT LEVEL's DEATH MATCH is the score game, to the
+        // target of FIELD CONDITIONS' DEATHMATCH LIMIT (lib/game/deathMatch.ts).
+        scoreGameFor(sides.length, deathMatch, levelSelect.fields()[FieldRow.DeathMatchLimit]),
+        generated,
+        // A NETWORK game's way to the other machines (ui/network/battleLink.ts).
+        channel,
+        stage
+      )
+      .then((one) => one.ok)
+  )
 }
 
 /** The six nations' team and pig names, out of `fetext` (lib/game/teams.ts). */

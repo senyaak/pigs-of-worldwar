@@ -28,16 +28,28 @@ drawing is `ui/briefing.ts`; the specs `unit/loadPage.spec.ts` and
   load's step (0..17) times the float 1/17 times 328, truncated, is how wide
   it is; it takes the top 15 rows of `briefing\loadbar.bmp`, that wide, onto
   (152, 451), 16 high.
-- `[CHECK — remake]` Our level load has no 17 stages to report, so the bar
-  walks on its own clock, 2.5 s to its 16th step, and waits there for the load
-  (`WALK_MS` in `ui/briefing.ts`).
+- `[exe]` **The bar steps once per stage of the load, 17 in all, and on
+  nothing else**: each of the level load's progress stages calls 0x45CF90,
+  which counts the step up, caps it at 17 (0x45CFA4, 0x45CFB0..0x45CFBD) and
+  draws the page again (`pigmap/loading-page.md`). There is no clock: a slow
+  load is a slow bar. Ours reports its own 17 stages — which of our loads
+  makes each one is ours, the count is the exe's — through the `stage` the
+  page hands the load (`ui/battle/open.ts`, `ui/briefing.ts`,
+  `lib/game/loadPage.ts` `stepLoad`).
 
 ## When the load is in
 
-- `[exe]` **One side: the page holds for a key**, PRESS ANY KEY (gtext 257)
-  creeping up, and a key starts the mission (0x45D2E0;
-  `pigmap/notes.md` § The pre-mission chain). `[play]` The bar is gone by then
-  and the line rests inside its rectangle (`ui/briefing.ts`, `PRESS_TOP`).
+- `[exe]` **One side: the page holds for a key**, and a key starts the
+  mission (0x45D2E0, 0x480870; `pigmap/notes.md` § The pre-mission chain,
+  step 6).
+- `[exe]` **The hold draws no bar.** Every frame of it blits the page alone
+  over the whole screen (0x45D46C..0x45D488). It builds a 330-wide bar's
+  rectangles (`[0x4BC910]`, 0x45D3A9..0x45D426) and never draws them.
+- `[exe]` **PRESS ANY KEY stands still, centred, two pixels above the bar's
+  top**: y = trunc(sy·451) − 2 (0x45D3D9..0x45D3E1, 0x45D469), taken once
+  before the hold's loop, so it does not creep; x = W/2, centred
+  (0x45D497..0x45D4A3, through 0x481C20). At 640×480 that is y 449
+  (`lib/game/loadPage.ts` `HOLD_TEXT_Y`).
 - `[exe]` **More than one side: no hold.** The hold is called only for one
   side (0x47E2BC..0x47E2D2); a MULTI-PLAYER battle is up the moment its load is
   in, and its page takes no key.

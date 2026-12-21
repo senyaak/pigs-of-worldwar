@@ -13,3 +13,8 @@
   never reads the campaign position, so there is no "only where we have been"
   and no such thing as a bare pole; what a flag says is who HOLDS that
   mission. The whole model is in `pigmap/notes.md`.
+- `[exe]` **The current mission's marker bobs one step every 50 ms**, on the
+  region's own tick, the one the flag reveal counts (0x4838A1): the index runs
+  0..5 and back over the wave table `0, 1, 2, 4, 7, 12` (0x4D4B88), starting
+  upward, a whole round in half a second (0x4838CC..0x4838F0,
+  `pigmap/notes.md` § the region; `lib/game/pigmap.ts` `markerBob`).

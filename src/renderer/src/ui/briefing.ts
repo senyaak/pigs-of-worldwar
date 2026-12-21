@@ -2,9 +2,10 @@
 //
 // The original never shows a briefing you can read at leisure and then a
 // loader: `briefing\level<position>.bmp` goes up, the level loads UNDER it
-// with a 17-step loadbar at (152, 451), and when the load is done gtext 257
-// "PRESS ANY KEY" creeps up from the bar until a key starts the mission
-// (0x45C3D0 / 0x45D2E0, `pigmap/notes.md` in the disasm repo). The mission
+// with a 17-step loadbar at (152, 451), and when the load is done the HOLD
+// shows the page alone with gtext 257 "PRESS ANY KEY" standing just above
+// where the bar was, until a key starts the mission (0x45C3D0 / 0x45D2E0,
+// `pigmap/notes.md` in the disasm repo). The mission
 // text is BAKED into the localized BMP — nothing writes it at runtime.
 //
 // Position 0 is the training ground's own page, `level0.bmp`, with no map
@@ -17,9 +18,11 @@
 // (`pigmap/loading-page.md`, 0x47E0EE, 0x47E981, 0x47E2BC;
 // lib/game/loadPage.ts).
 //
-// Our level load has no 17 stages to report, so the bar walks on its own
-// clock to the last step and holds there until the load resolves
-// (`[CHECK — remake]` for the walking speed; the geometry is the exe's).
+// The bar steps once per stage of the level load and on nothing else — no
+// clock: each of the exe's 17 progress stages calls 0x45CF90, which counts the
+// step up, caps it at 17 and draws the page again (`pigmap/loading-page.md`).
+// Our load reports its own 17 stages (ui/battle/open.ts) through the `stage`
+// it is handed here.
 
 import { byId } from './dom'
 import { SCREEN, loadFrontend } from './barScreen'
@@ -30,32 +33,21 @@ import { anyKey } from '../input/bindings'
 import { loadLanguageSprites } from './sprites'
 import type { Sprite } from './sprites'
 import { nationArt } from '../../../lib/game/pigmap'
-import { LOAD_BAR, MULTI_PLAYER_PAGE, barFill, holdsForKey, pageArt } from '../../../lib/game/loadPage'
+import {
+  HOLD_TEXT_Y,
+  LOAD_BAR,
+  MULTI_PLAYER_PAGE,
+  barFill,
+  holdsForKey,
+  pageArt,
+  stepLoad
+} from '../../../lib/game/loadPage'
 import { reportFailure } from '../failures/report'
 
 const BAR = LOAD_BAR
-/** How long the bar takes to walk to its LAST step while the real load
- * runs underneath — `[CHECK — remake]`. */
-const WALK_MS = 2500
 
-/** gtext 257, creeping up 2 px a frame (0x45D2E0). */
+/** gtext 257, PRESS ANY KEY: the hold's one line (0x45D2E0). */
 const PRESS_TEXT = 257
-const PRESS_STEP = 2
-/**
- * WHERE THE LINE RESTS: **inside the bar's own rectangle**, and the bar is
- * gone by the time it is read. `[play]`, 2026-08-25 — "press any key выше
- * чем полоса загрузки, а должен быть внутри как бы + полоса загрузки
- * исчезает когда полностью загружено." So the two share one place on the
- * page: the bar fills it while the load runs, and the words take it over
- * when the load is in.
- *
- * Both numbers are the BAR's, not taste: the line comes up from under its
- * bottom edge and stops centred on it — CHARS2 is 16 tall, as tall as the
- * bar is drawn. Only the creep's start and its step were ever read out of
- * the exe (0x45D2E0); where it stops is play's.
- */
-const PRESS_FROM = BAR.y + BAR.height
-const PRESS_TOP = BAR.y + Math.round((BAR.height - 16) / 2)
 
 /** The enemy portrait's paste point on the level-1 page (0x45C530). */
 const PORTRAIT = { x: 342, y: 190 }
@@ -65,19 +57,22 @@ export interface Briefing {
   enter(): void
   leave(): void
   /**
-   * Show the page for a battle of `sides` sides and hold it while `loading`
-   * runs. One side is the campaign's: the page for `position` (0 = the
-   * training ground), and once the load is in, PRESS ANY KEY — a key already
-   * pressed counts, so a player who mashes is not asked twice. `enemy` is the
-   * nation faced, pasted in on position 1 alone. More sides is the
-   * multi-player picture, which neither reads, and the battle starts as soon
-   * as the load is in.
+   * Show the page for a battle of `sides` sides and start the level `load`
+   * under it, handing it the `stage` each of its stages calls to step the bar;
+   * it resolves whether the battle opened. One side is the campaign's: the
+   * page for `position` (0 = the training ground), and once the load is in,
+   * PRESS ANY KEY — a key already pressed counts, so a player who mashes is
+   * not asked twice. `enemy` is the nation faced, pasted in on position 1
+   * alone. More sides is the multi-player picture, which neither reads, and
+   * the battle starts as soon as the load is in.
    */
-  show(sides: number, position: number, enemy: number | null, loading: Promise<boolean>): void
+  show(sides: number, position: number, enemy: number | null, load: (stage: () => void) => Promise<boolean>): void
   /** The load is in and a key would start the mission — what a spec polls. */
   ready(): boolean
-  /** What the canvas was last given since `show`: the page's name, and the
-   * widest bar fill blitted, in the page's 640 — the paint check's count. */
+  /** What the canvas was last given since `show`: the page's name, the
+   * widest bar fill blitted, in the page's 640 — the paint check's count —
+   * the load stages counted, the fill on the latest frame and where PRESS
+   * ANY KEY stands. */
   drawn(): Drawn
   layout: Record<string, never>
 }
@@ -86,6 +81,11 @@ export interface Briefing {
 export interface Drawn {
   page: string | null
   fill: number
+  steps: number
+  /** The bar fill blitted on the latest frame: 0 on the hold. */
+  barNow: number
+  /** Where PRESS ANY KEY was last drawn, null before the hold. */
+  pressY: number | null
 }
 
 export function initBriefing(handlers: {
@@ -108,12 +108,12 @@ export function initBriefing(handlers: {
   let bar: Sprite | null = null
   /** Whether the loaded page waits for a key: a battle of one side's only. */
   let holds = true
-  const laid: Drawn = { page: null, fill: 0 }
-  let began = 0
+  const laid: Drawn = { page: null, fill: 0, steps: 0, barNow: 0, pressY: null }
+  /** The load's stages done, `[g+0x444]`: the bar's step. */
+  let steps = 0
   let loadedOk: boolean | null = null
   let keyed = false
   let started = false
-  let pressY = PRESS_FROM
 
   const ready = (): boolean => loadedOk === true
 
@@ -142,7 +142,7 @@ export function initBriefing(handlers: {
     }
   )
 
-  const draw = (now: number): void => {
+  const draw = (): void => {
     const context = canvas.getContext('2d')
     if (!context) return
     context.fillStyle = '#000'
@@ -152,34 +152,31 @@ export function initBriefing(handlers: {
       laid.page = pageName
     }
 
-    // The bar walks its 17 steps on the clock and holds one short until the
-    // load really is in. The exe blits the bar art's top 15 rows, as wide as
-    // the fill, onto a rectangle that wide and 16 high (lib/game/loadPage.ts).
-    // It is GONE the moment the load is in — `[play]`: the bar says "wait",
-    // and there is nothing left to wait for, so the rectangle it was filling
-    // goes to the words instead (PRESS_TOP above).
-    const walked = Math.min(BAR.steps - 1, Math.floor(((now - began) / WALK_MS) * BAR.steps))
-    const fill = barFill(ready() ? 0 : walked)
+    // The bar stands at the load's stages done, of 17. The exe blits the bar
+    // art's top 15 rows, as wide as the fill, onto a rectangle that wide and
+    // 16 high (lib/game/loadPage.ts). It is GONE the moment the load is in:
+    // the hold blits the page alone over the whole screen, every frame
+    // (0x45D488; the 330-wide bar it builds at 0x45D3A9..0x45D426 is never
+    // drawn).
+    const fill = barFill(ready() ? 0 : steps)
+    laid.barNow = bar ? fill : 0
     if (bar && fill > 0) {
       context.drawImage(bar.image, 0, 0, fill, BAR.sourceHeight, BAR.x, BAR.y, fill, BAR.height)
       laid.fill = Math.max(laid.fill, fill)
     }
 
+    // PRESS ANY KEY, centred and standing still two pixels above the bar's
+    // top (HOLD_TEXT_Y; 0x45D469, before the hold's loop).
     if (holds && ready() && font) {
-      if (pressY > PRESS_TOP) pressY -= PRESS_STEP
-      font.draw(
-        context,
-        press,
-        Math.round((canvas.width - font.measure(press)) / 2),
-        Math.round(pressY)
-      )
+      font.draw(context, press, Math.round((canvas.width - font.measure(press)) / 2), HOLD_TEXT_Y)
+      laid.pressY = HOLD_TEXT_Y
     }
   }
 
   let frame = 0
-  const paint = (now: number): void => {
+  const paint = (): void => {
     frame = requestAnimationFrame(paint)
-    draw(now)
+    draw()
   }
   const run = (on: boolean): void => {
     if (on && frame === 0) frame = requestAnimationFrame(paint)
@@ -214,17 +211,19 @@ export function initBriefing(handlers: {
       visible = false
       run(false)
     },
-    show(sides, position, enemy, loading) {
+    show(sides, position, enemy, load) {
       page = null
       bar = null
-      began = performance.now()
+      steps = 0
       loadedOk = null
       keyed = false
       started = false
-      pressY = PRESS_FROM
       holds = holdsForKey(sides)
       laid.page = null
       laid.fill = 0
+      laid.steps = 0
+      laid.barNow = 0
+      laid.pressY = null
       void this.load()
       const name = pageArt(sides, position)
       pageName = name
@@ -254,6 +253,11 @@ export function initBriefing(handlers: {
           })
         })
         .catch((error) => reportFailure('composing the briefing page', error))
+      // The load starts under the page, stepping the bar a stage at a time.
+      const loading = load(() => {
+        steps = stepLoad(steps)
+        laid.steps = steps
+      })
       void loading.then((ok) => {
         loadedOk = ok
         if (!ok) {

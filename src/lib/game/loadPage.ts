@@ -2,7 +2,7 @@
 // (`[exe]` pigmap/loading-page.md and pigmap/notes.md § The briefing page,
 // in the disasm repo).
 //
-// Pure: the number of sides and the load's step in, the page's choices out.
+// Pure: the number of sides and the load's stages in, the page's choices out.
 // The drawing is ui/briefing.ts.
 
 /** The campaign's battles have one side; a MULTI-PLAYER battle more. */
@@ -40,6 +40,25 @@ export function holdsForKey(sides: number): boolean {
  * and as wide as `barFill` says, in `steps` steps.
  */
 export const LOAD_BAR = { x: 152, y: 451, width: 328, sourceHeight: 15, height: 16, steps: 17 }
+
+/**
+ * Where the HOLD's PRESS ANY KEY stands, in the page's 640×480: centred, two
+ * pixels above the bar's top (`pigmap/notes.md` § The pre-mission chain,
+ * step 6: `trunc(sy·451)` at 0x45D3D9..0x45D3E1, less 2 at 0x45D469). Taken
+ * once before the hold's loop, so the line does not move; and the loop blits
+ * the page alone over the whole screen (0x45D488), so the hold draws no bar.
+ */
+export const HOLD_TEXT_Y = LOAD_BAR.y - 2
+
+/**
+ * One stage of the level load done: the step 0x45CF90, which each of the
+ * load's 17 progress stages calls, counts `[g+0x444]` up by one and caps it at
+ * 17 (0x45CFA4, 0x45CFB0..0x45CFBD) before the page and its bar are drawn
+ * again. The bar moves on the load's stages and on nothing else: no clock.
+ */
+export function stepLoad(steps: number): number {
+  return Math.min(LOAD_BAR.steps, steps + 1)
+}
 
 /** 1/17 as the exe holds it, a single-precision float (0x4BC8E0). */
 const PER_STEP = Math.fround(1 / LOAD_BAR.steps)

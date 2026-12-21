@@ -19,10 +19,11 @@ test.beforeAll(() => {
 })
 
 /** What the briefing's canvas was given since its page went up: the page's
- * name and the widest bar fill blitted (ui/briefing.ts). */
-const drawn = (page: Page): Promise<{ page: string | null; fill: number }> =>
+ * name, the widest bar fill blitted and the load's stages counted
+ * (ui/briefing.ts). */
+const drawn = (page: Page): Promise<{ page: string | null; fill: number; steps: number }> =>
   page.evaluate(() => {
-    const pow = (window as unknown as { pow?: { briefing?: { drawn(): { page: string | null; fill: number } } } }).pow
+    const pow = (window as unknown as { pow?: { briefing?: { drawn(): { page: string | null; fill: number; steps: number } } } }).pow
     if (!pow?.briefing) throw new Error('window.pow.briefing is missing')
     return pow.briefing.drawn()
   })
@@ -40,10 +41,13 @@ test('R1 a MULTI-PLAYER battle loads under loadmult with its bar, and starts wit
 
   // exe: pigmap/loading-page.md, 0x47E0EE — START GAME's battle has two
   // sides, so its level loads under the briefing page in mode 1, whose
-  // picture is `loadmult.bmp` (0x45CBED, [0x4CFB18]).
-  await expect(page.locator('#briefing')).toBeVisible()
+  // picture is `loadmult.bmp` (0x45CBED, [0x4CFB18]). The page is up only
+  // as long as the load (0x47E2BC: no hold), which can be over before a
+  // check of its visibility comes round, so what is read is what the page
+  // laid on its canvas, which it keeps once it is put away.
   await expect
-    .poll(async () => (await drawn(page)).page, { message: 'the loading page laid no picture' })
+    // The same 15 s the battle is given below: the side screens leave first.
+    .poll(async () => (await drawn(page)).page, { message: 'the loading page laid no picture', timeout: 15_000 })
     .toBe('loadmult')
   if (await page.locator('#briefing').isVisible()) {
     await page.screenshot({ path: test.info().outputPath('multiplayer-load-page.png') })
@@ -60,6 +64,9 @@ test('R1 a MULTI-PLAYER battle loads under loadmult with its bar, and starts wit
   expect(laid.page).toBe('loadmult')
   expect(laid.fill, 'the load bar was never blitted').toBeGreaterThan(0)
   expect(laid.fill).toBeLessThanOrEqual(328)
+  // exe: pigmap/loading-page.md, 0x45CF90 — the bar steps once per stage of
+  // the load and is at 17 when the load is in (0x45CFB0, capped at 17).
+  expect(laid.steps).toBe(17)
 
   await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()
