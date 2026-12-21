@@ -24,7 +24,7 @@
 // then the wreck test (0x49ABB4, 0x49ABB9) — it is gone, its box and its drone
 // with it (0x49AFE5; the base destructor's stop, 0x4A7F0B,
 // `objects/airship-drone-stop.md`). What the wreck arm does in between — its
-// bang, its blast and its crate — is #672.
+// bang, its blast, its streamer and its crate — is lib/game/ambientWreck.ts.
 //
 // What whoever draws it needs is `view`, the snapshot's `ambient`; its drone is
 // the `drone` event the strike airships' is, named apart from theirs
@@ -40,6 +40,7 @@ import { FRAME_SECONDS } from './ballistics'
 import { roundOnHull, takeDamage } from './hullDamage'
 import type { HullHealth, Hulls } from './hullDamage'
 import type { ObstacleField } from './obstacles'
+import type { Point } from './pose'
 import { DAMAGE_UNIT } from './projectile'
 import type { Emit } from './events'
 import { exeRand } from './random'
@@ -80,6 +81,9 @@ export interface AmbientSky {
   /** The collision world its box is put in, moved through and taken out of
    * (lib/game/obstacles.ts). */
   boxes: Pick<ObstacleField, 'add' | 'moveTo' | 'discard'>
+  /** Its wreck arm, at its body, once it is off every list: the bang, the blast,
+   * the streamer and the crate (lib/game/ambientWreck.ts). */
+  wreck(at: Point): void
 }
 
 export interface AmbientAirships {
@@ -108,7 +112,7 @@ export interface AmbientAirships {
 }
 
 export function createAmbientAirships(
-  { ceiling, networkGame, strikes, random, boxes }: AmbientSky,
+  { ceiling, networkGame, strikes, random, boxes, wreck }: AmbientSky,
   emit: Emit
 ): AmbientAirships {
   const rand = exeRand(random)
@@ -144,13 +148,20 @@ export function createAmbientAirships(
    * destructor stops its drone, whose handle it keeps in `[veh+0x20]`
    * (0x4A7F02..0x4A7F0B, `objects/airship-drone-stop.md`). The count the gate
    * reads drops with it (0x49A0EA): the next one may come.
+   *
+   * What the arm does before that is `wreck` (lib/game/ambientWreck.ts): its
+   * blast and its streamer are effects that sweep on their own first update,
+   * after the walk has deleted the hull, so it is told only once the airship
+   * and its box are off every list — the blast meets neither.
    */
   const go = (flying: AmbientAirship): void => {
-    if (flying.playing) emit({ kind: 'drone', ship: id, playing: false, volume: flying.volume, pitch: flying.pitch })
+    const at = { x: flying.x, y: flying.y, z: flying.z }
     boxes.discard(id)
     ship = null
     health = null
     carry = 0
+    wreck(at)
+    if (flying.playing) emit({ kind: 'drone', ship: id, playing: false, volume: flying.volume, pitch: flying.pitch })
   }
 
   /** TakeDamage (lib/game/hullDamage.ts, `takeDamage`), its number over the

@@ -228,7 +228,8 @@ export async function loadFrontendImages(
 /**
  * Loose BMPs out of one `Language/Tims/<folder>` — the art the game does not
  * archive: `debrief` (the end-of-mission page), `PigMap` (the world map),
- * `Briefing` (the mission pages and the loadbar). `keyed` names get the
+ * `Briefing` (the mission pages and the loadbar) — or, for the folder `''`,
+ * `Language/Tims` itself (`loadmult`). `keyed` names get the
  * magenta key punched — the debrief's overlays and the briefing's pasted-in
  * enemy portrait are colour-keyed blits in the exe; a full-page photograph
  * is not, and punching it would eat any magenta in the picture.
@@ -255,8 +256,10 @@ export async function loadLanguageImages(
 ): Promise<FrontendImage[]> {
   const tims = path.join(gameDir, 'Language', 'Tims')
   const folders = await fs.readdir(tims)
-  const found = folders.find((one) => one.toLowerCase() === folder.toLowerCase())
-  if (!found) throw new Error(`no ${folder} in Language/Tims`)
+  // The empty folder is `Language/Tims` itself, where the multi-player
+  // loading page `loadmult.bmp` lies loose (lib/game/loadPage.ts).
+  const found = folder === '' ? '' : folders.find((one) => one.toLowerCase() === folder.toLowerCase())
+  if (found === undefined) throw new Error(`no ${folder} in Language/Tims`)
   const dir = path.join(tims, found)
   const siblings = await fs.readdir(dir)
   const byName = new Map(siblings.map((file) => [file.toLowerCase(), file]))

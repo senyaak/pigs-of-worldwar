@@ -50,10 +50,15 @@ export interface StrikeReport {
     degrees: number
     hit: boolean
   }[]
-  /** Every dummy still standing, measured the same way. Empty on a map that
-   * carries none, which is every map but the training ground. */
+  /** Every dummy still standing, measured the same way. Empty anywhere but
+   * the training ground, where alone the blade's scenery pass runs
+   * (0x4762E0). */
   dummies: { id: number; gap: StrikeGap; hit: boolean }[]
 }
+
+/** What a blade takes off a dummy, in points: 0x500 in 128ths, ten, whatever
+ * the weapon (0x47671A..0x476723; `damage/dummy.md` § What reaches it). */
+const BLADE_ON_SCENERY = 0x500 / 128
 
 export interface StrikeWorld {
   /** Everyone a blade can catch, the attacker included — it is skipped by
@@ -66,9 +71,12 @@ export interface StrikeWorld {
    * strike tests `[obj+0x30]`, the placed flag, before it will hit one
    * (0x476319). */
   present: (id: number) => boolean
-  /** Whether this is the training ground, where a PIG cannot be killed — the
-   * exe floors it at one point (lib/game/health.ts). A dummy has no such
-   * mercy: 0x48d990 has no training test in it at all. */
+  /** Whether this is the training ground, the exe's flag `[0x5207A8]`, which
+   * only CAMP sets (0x41A63D; lib/game/tutorial.ts `isTrainingGround`). A PIG
+   * cannot be killed there — the exe floors it at one point
+   * (lib/game/health.ts) — and it is the one map where a blade strikes a
+   * dummy at all (0x4762E0). A dummy has no mercy: 0x48d990 has no training
+   * test in it. */
   training: boolean
   /** Where the blade is (lib/game/pose.ts). */
   pose: Pose
@@ -213,28 +221,37 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
 
     // …and the dummies, through the identical test. The exe runs it as a
     // second pass over its own scenery after the pigs (0x4762e0), and gives
-    // the target the same impact noise.
+    // the target the same impact noise — but ON THE TRAINING GROUND ALONE:
+    // the pass returns at once unless the training flag `[0x5207A8]` is set
+    // (0x4762E0..0x4762E7), which only CAMP sets (0x41A63D). So on ARTGUN, the
+    // one other map with dummies, a blade does not touch them
+    // (`damage/dummy.md` § What reaches it).
+    if (!world.training) return
     for (let i = standing.length - 1; i >= 0; i--) {
       const dummy = standing[i]
       if (!world.present(dummy.id)) continue
-      // …but never a piece the battle built, the boots: the exe's pass answers
-      // only the dummies' kinds 0x43, 0x44, 0x45 and 0x4B (0x476319..,
-      // `weapons/melee.md` § The training dummy gets the same test), and the
-      // boots are kind 1 (`damage/remains.md`, 0x48D070). The map's other
-      // scenery the blade strikes here is the remake's own.
-      if (dummy.built !== undefined) continue
+      // …and only the dummies' own kinds, 0x43, 0x44, 0x45 and 0x4B
+      // (0x4762FB..0x476313): a tree, a wall or a dead pig's boots (kind 1,
+      // `damage/remains.md`, 0x48D070) the blade passes through.
+      if (!dummy.bladed) continue
       report.dummies.push({
         id: dummy.id,
         gap: strikeGap(blade, from, dummy),
         hit: reached(blade, from, dummy)
       })
       if (!reached(blade, from, dummy)) continue
-      // Through the breakable's own TakeDamage (lib/game/pieceDamage.ts): a
-      // dummy's one point goes to anything at all (lib/game/targets.ts), and a
-      // fixed piece refuses the blow before its number is made (0x48D999).
-      const hit = takeDamage(dummy, weapon.damage)
+      // Through the breakable's own TakeDamage (lib/game/pieceDamage.ts), for
+      // TEN points whatever the blade — the pass hands 0x500 (0x47671A..
+      // 0x476723) and never reads the weapon's own damage. A dummy's one
+      // point goes to anything at all (lib/game/targets.ts), and a fixed piece
+      // refuses the blow before its number is made (0x48D999).
+      const hit = takeDamage(dummy, BLADE_ON_SCENERY)
       if (hit !== PieceHit.Refused) {
-        emit({ kind: 'damaged', at: dummy, amount: weapon.damage, structure: dummy.structure, metal: dummy.metal })
+        // …and the number floats: TakeDamage prints a hit of a point or more
+        // over every kind 0x43..0x4B (0x48D9B6, 0x48D9C2..0x48D9D4), which
+        // takes in every kind this pass answers. `structure` is the flag the
+        // engine floats a scenery number by (lib/game/engine.ts).
+        emit({ kind: 'damaged', at: dummy, amount: BLADE_ON_SCENERY, structure: true, metal: dummy.metal })
       }
       emit({ kind: 'struck', skill, at: dummy })
       if (hit === PieceHit.Broke) {
