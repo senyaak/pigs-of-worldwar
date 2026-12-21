@@ -152,9 +152,11 @@ side dropped (`fielding.ts`).
   draws from the clock's stream (`dropStream`, 0x45398A..0x4539A2).
 - `[gap]` **A dropped pig is left "in the parachute state at ground height"**
   (0x453ECE..0x453ED7); what that state does with it there is unread
-  (`parachute/drop-heights.md` § What is still open). Here it stands.
+  (`parachute/drop-heights.md` § What is still open). Here it stands:
+  senyaak/pigs-disasm#970.
 - `[gap]` **The yaw a pig is made with before the turn** is unread
-  (`objects/gen-objects.md` § Open): here its facing is the turn alone.
+  (`objects/gen-objects.md` § Open): here its facing is the turn alone:
+  senyaak/pigs-disasm#970.
 
 ## The crates
 
@@ -170,7 +172,7 @@ side dropped (`fielding.ts`).
   `placeCrates`, so a generated level has no crate. Making each a pickup goes
   through the constructor as it stands, not through the crate byte table a
   map's records take (`lib/game/pickups.ts`), and the network game's swap is
-  the constructor's.
+  the constructor's: senyaak/pigs-of-worldwar#1413.
 
 ## Not built yet
 
@@ -178,7 +180,8 @@ side dropped (`fielding.ts`).
   GENERATE ANOTHER): senyaak/pigs-of-worldwar#890. The battle opens directly.
 - `[gap]` **The sky**: the launch looks the mood `{6, 8, 2, 5}[sky]` up in the
   mission records (`frontend/custom-generated-level.md` § The launch); here a
-  generated map takes the default mood, 6, whatever its SKY.
+  generated map takes the default mood, 6, whatever its SKY:
+  senyaak/pigs-of-worldwar#1414.
 - `[gap]` **The mirrored level's ground** (CUSTOM LEVEL OPTIONS' MIRRORED
   row): the boxes' copies and the mines' second field are not built; a code
   never sets it. `terrain/gen-ground.md` § The mirrored level. The pigs'
@@ -188,4 +191,4 @@ side dropped (`fielding.ts`).
   (`terrain/gen-ground.md` § Reads before writes); here they are 0, as in the
   emulator. So a generated level's ground draws black under the sky, its
   textures on the map in the corner: what the game shows there is not
-  measured.
+  measured (senyaak/pigs-disasm#971).
