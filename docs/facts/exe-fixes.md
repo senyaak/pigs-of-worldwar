@@ -668,3 +668,47 @@ and a mistake in it stops it. The remake handles every defect the same way
   `anim/pause-sound.md` § The unmute, `anim/audio-events.md` § Where the sound
   is; #714. Built as the exe has it: `unmute` in `audio/ears.ts`, pinned by
   `unit/pauseSound.spec.ts` ([pause.md](pause.md)). No patch is written.
+- **An empty address searches 10.11.11.116.** ENTER on an empty field of
+  NETWORK: CONNECT's address entry connects to the string at 0x4C0E9C, a
+  private address of the developer's own network (0x42E99A). Source:
+  `frontend/network-connect.md` § The address entry; #701. Built as the exe
+  has it: `searchedAddress` in `lib/game/network/address.ts`, pinned by
+  `unit/networkAddress.spec.ts`. No patch is written.
+- **A 31-character address takes no key.** The address entry tests the length
+  before the key (0x42E663..0x42E675), so past 30 characters not even
+  BACKSPACE or ENTER is taken; the menu keys are shut out while the entry is
+  open (0x47EC0A), so no key leaves the screen. Source: `frontend/network-connect.md`
+  § The address entry; #701. Built as the exe has it: `typeAddress` in
+  `lib/game/network/address.ts`, pinned by `unit/networkAddress.spec.ts`. No
+  patch is written.
+- **The TCP/IP games list refreshes only hourly.** Once an address is
+  confirmed the games' poll waits 360000 hundredths of a second, not the 500
+  the local network's search waits (0x42F00B..0x42F01C): a game hosted after
+  the first look never shows up. Source: `frontend/network-connect.md`
+  § Record 48; #701. Built as the exe has it: `gamesEvery` in
+  `lib/game/network/lobby.ts`, pinned by `unit/networkLobby.spec.ts`. No patch
+  is written.
+- **A failed connect or join reaches the next screen anyway.** NETWORK:
+  CONNECT does not read what the connection answered (0x42E986), and NETWORK:
+  GAMES does not read what the join answered (0x42E85A): the games list or the
+  PLAYER screen opens over nothing. Source: `frontend/network-connect.md`;
+  #701. Built as the exe has it: `ui/network/connectScreen.ts`,
+  `ui/network/gamesScreen.ts`. No patch is written.
+- **The lobby cuts names at 16.** The player's entry holds 16 bytes of name
+  before its type is written over the 17th (0x460CBF..0x460D29). Source:
+  `frontend/network-lobby.md`; #701. Built as the exe has it: `shownName` in
+  `lib/game/network/lobby.ts`, pinned by `unit/networkLobby.spec.ts`. No patch
+  is written.
+- **A departed player's lamp can stay lit.** The lamps are by slot and only a
+  READY or a NOT READY changes one (0x461006..0x46103A); a player who leaves
+  sends neither, so the slot the next player moves into keeps the light, and
+  TAB can start with a player who never lit it. Source:
+  `frontend/network-lobby.md`; #701. Built as the exe has it: `setLamp` and
+  the session in `ui/network/session.ts`, pinned by
+  `unit/networkLobby.spec.ts`. No patch is written.
+- **The network level list ignores the player count.** MULTI-PLAYER SELECT
+  LEVEL in a network game offers the levels two sides can play whatever the
+  game holds (0x428354..0x4283B5), so a four-player game is offered BOOM,
+  LECPROD and BHILL, lit. Source: `frontend/skirmish-level-select.md`; #701.
+  Built as the exe has it: the level list opened for two in
+  `renderer/src/main.ts` (`NET_SIDES`). No patch is written.

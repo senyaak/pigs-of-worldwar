@@ -1444,7 +1444,9 @@ const netPlayers = initPlayersScreen({
       console.warn('TAB with no level picked: nothing starts')
       return
     }
-    netSession.tab(freshSeed(), picked.map, picked.deathMatch)
+    void netSession.tab(freshSeed(), picked.map, picked.deathMatch).catch((error: unknown) =>
+      reportFailure('starting the network game', error)
+    )
   },
   onBack: () => {
     netSession.leftPlayers()

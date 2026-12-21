@@ -179,15 +179,32 @@ skeleton.
 
 ## Transport
 
-The transport layer is **swappable**, and WebRTC is wanted first.
+The original's screens ask for an IP address (`ENTER TARGET IP ADDRESS`,
+fetext 460) and offer two connections, TCP/IP and IPX, the DirectPlay service
+providers the exe keeps. What the player sees on them is the exe's
+([facts/network-screens.md](facts/network-screens.md)). How the machines reach
+each other is the remake's own, direct IP over Node `net` and `dgram`, with no
+dependency (`src/main/net/`):
 
-One thing to know before designing the connect screen: **the original asks for
-an IP address.** `ENTER TARGET IP ADDRESS` (fetext 460) and `- HOST GAME -`
-(461) — the art is drawn for a direct connection. WebRTC needs either a
-signalling server, which does not exist, or a pasted SDP blob, which the
-original's screen has no field for. Direct IP over Node `net` costs no
-dependency and fits the art as it stands; WebRTC lands behind the same
-interface once signalling is answered.
+- **A hosted game** is a TCP server on port 47650 that holds the game and
+  relays its messages. A UDP responder on the same port answers the local
+  network's search.
+- **TCP/IP's search** connects to the typed address and asks for the game held
+  there. **IPX's** is a UDP broadcast that every host on the local network
+  answers. Either keeps only the games still open to joiners.
+- **The wire** is newline-delimited JSON (`lib/game/network/wire.ts`). A join
+  is answered with the player's id, or refused when the game holds four or is
+  closed. The host sends the player list on every change. A player's army is
+  set as its data, and what a machine says (READY, NOT READY, the start) is
+  relayed to every other.
+- **The host gone** closes the joiners' sockets, which is the game lost.
+- `POW_NET_PORT`, `POW_NET_BIND` and `POW_NET_BROADCAST` move the port and the
+  addresses (`src/main/net/ipcNet.ts`): the e2e suite keeps its games on the
+  loopback. The player's name is the system's user name, as the exe's is
+  (`GetUserNameA`, 0x460803).
+
+WebRTC can land behind the same `Network` interface (`src/main/net/network.ts`)
+once signalling is answered.
 
 ## The screens, out of fetext
 
@@ -251,13 +268,19 @@ players (`frontend/skirmish-level-select.md`, 0x428360..0x4283B5).
 6. **Transport and lockstep** over a finished engine.
 7. **Prediction**, if play says it is needed.
 
-The `NETWORK: *` screens are pure frontend and collide with nothing, but they
-are deliberately NOT built ahead of the transport: a field that takes an IP
-address and goes nowhere is a stand-in with no way to test it, and the shape
-of the screen depends on which transport answers (a direct address, or a join
-code a signalling server hands out).
+The `NETWORK: *` screens and the transport under them are built
+([facts/network-screens.md](facts/network-screens.md)): a game is found, joined
+or hosted, every machine sets up its own army, and the host's TAB sends them
+all into the battle on one map and one seed. The battle itself does not run in
+lockstep yet: senyaak/pigs-of-worldwar#718.
 
 ## Done so far
+
+- **The NETWORK screens and their transport** (#701): NETWORK: CONNECT,
+  NETWORK: GAMES and NETWORK: PLAYERS as the exe draws them, over the remake's
+  direct-IP transport (§ Transport). Pinned by `unit/networkTransport.spec.ts`
+  with real sockets on the loopback, and by `e2e/001/network.spec.ts`, whose
+  other machine is the spec process itself.
 
 - **The MULTI-PLAYER screen** (`ui/multiPlayer.ts`), read out of fetext — since
   moved onto SELECT TEAM's kind-2 layout with the exe's six rows

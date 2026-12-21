@@ -278,7 +278,9 @@
   and RIGHT step it PLAYER → CPU → OFF and LEFT back (0x42B738), and DONE
   refuses with a crunch when the slots make no game (0x42BFCD) or closes them
   up and goes on (0x42BFE9): [multi-player-setup.md](multi-player-setup.md).
-- `[gap]` **NETWORK leads nowhere**: senyaak/pigs-of-worldwar#701. **Record 16's own furniture** — the block the
+- `[exe]` **NETWORK opens NETWORK: CONNECT**, record 47 (action 1):
+  [network-screens.md](network-screens.md).
+- `[gap]` **Record 16's own furniture** — the block the
   draw arm runs from 0x41D099, the four team slots' art and a sine wobble on
   the slot springs (0x4242AD..0x42432F) — is unread: senyaak/pigs-disasm#643.
 - `[exe]` **DONE opens MULTI-PLAYER SELECT LEVEL**, record 28: fetext 105
@@ -321,8 +323,9 @@
 - `[gap]` **What MULTI-PLAYER SELECT LEVEL does not do yet.** GENERATE lights
   and stays, with nothing beside it: senyaak/pigs-of-worldwar#545. LEVEL SETUP
   the same: senyaak/pigs-of-worldwar#695. DEATH MATCH plays the score game
-  ([death-match.md](death-match.md)). The network game's list, which keeps to the
-  two-sided levels whatever the sides: senyaak/pigs-of-worldwar#701.
+  ([death-match.md](death-match.md)).
+- `[exe]` **The network game's list keeps to the two-side levels** whatever the
+  game holds (0x428354..0x4283B5): [network-screens.md](network-screens.md).
 - `[exe]` **QUIT asks first, on the kind-12 confirm box.** QUIT APPLICATION
   (record 1's item 3, action 1 to screen 43) and ESC on the main menu
   (0x47ECFC) open record 43, fetext 148 REALLY QUIT APP? over 149 YES / 150

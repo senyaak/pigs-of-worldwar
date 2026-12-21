@@ -62,8 +62,9 @@ export interface NetSession {
   /** BACK off NETWORK: PLAYERS: NOT READY sent and the own lamp out
    * (0x42D903..0x42D938). */
   leftPlayers(): void
-  /** The host's TAB (0x42EAF0): the start, or nothing. */
-  tab(seed: number, map: string, deathMatch: boolean): boolean
+  /** The host's TAB (0x42EAF0): the players asked for, then the start, or
+   * nothing. */
+  tab(seed: number, map: string, deathMatch: boolean): Promise<boolean>
   /** The battle over: the next start is taken again (0x461920), and the host
    * opens the game to joiners (0x47E49F..0x47E4A1). */
   afterBattle(): void
@@ -185,8 +186,12 @@ export function createNetSession(handlers: {
       void api.say({ kind: SaidKind.NotReady })
       lamps = setLamp(lamps, slotOf(ownId), false)
     },
-    tab(seed, map, deathMatch) {
-      if (!hosting || !startable(Math.min(players.length, MOST_PLAYERS), lamps) || sidesNow() === null) return false
+    async tab(seed, map, deathMatch) {
+      if (!hosting) return false
+      // The players are asked for first (0x42EAFE..0x42EB16): the army a
+      // joiner set a moment ago is in the start.
+      await refresh()
+      if (!startable(Math.min(players.length, MOST_PLAYERS), lamps) || sidesNow() === null) return false
       const block: StartBlock = { map, deathMatch, seed }
       // Closed to joiners, then the block to every machine (0x4613F0), then
       // this machine's own start (0x42EBCA..0x42EBD1).
