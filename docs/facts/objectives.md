@@ -241,7 +241,8 @@ object is finished.
   frame its count reaches 0 the exe points the camera at it in the chase
   (0x464BB0..0x464BBD), refused while the follow camera stands; the remake's
   view stays on the pig (senyaak/pigs-of-worldwar#1185).
-- `[gap]` **A crate coming down on a standing pig lands through it.** The drop
+- `[gap]` **A crate coming down on a standing pig lands through it** (the read is
+  senyaak/pigs-disasm#980). The drop
   point's crate comes down on the pig's own spot; the remake's descent meets no
   standing pig, so the crate lands and the pig takes it once it is handed back,
   where the exe's touch slot may hand it over in the air (0x4664F0, 0x466690,
