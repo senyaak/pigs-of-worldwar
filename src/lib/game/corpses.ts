@@ -33,7 +33,7 @@ import type { Charge } from './blast'
 import type { Point } from './pose'
 import type { Anim } from './anim'
 import type { Emit } from './events'
-import type { Pig } from './game'
+import type { Game, Pig } from './game'
 import type { Slot } from './inventory'
 import { insideDropBox, spillOf } from './deathSpill'
 import { QUIET_STEPS } from './restRule'
@@ -175,7 +175,9 @@ export const BOOTS_HALF_HEIGHT = builtHalfHeight(BOOTS_MODEL)
  *   half-height, 64 exe units (0x46864E..0x4686AA): its centre 64 over the
  *   ground, its underside 32 over it.
  *
- * The score game's no-boots (0x468525) is not here yet.
+ * In the score game none at all: after the crates the block tests
+ * `[game+0x33D]` and jumps past the boots (0x468525..0x468533 → 0x468837),
+ * which `finish` asks before it asks this.
  */
 export const bootsAt = (query: TerrainQuery, kind: DeathKind, x: number, z: number): Point | null => {
   if (!leavesBoots(kind) || !insideDropBox(x, z)) return null
@@ -439,6 +441,17 @@ export function createCorpses(
      * was, the finisher's height a canopy drop is measured from.
      */
     runScript: (pig: Pig, fromY: number) => void
+    /**
+     * The score game, or null (lib/game/game.ts, `Game.scoreGame`): its land
+     * death leaves no boots (0x468525), and its pig comes back.
+     */
+    scoreGame: Game['scoreGame']
+    /**
+     * Send the pig back (lib/game/respawn.ts): in the score game the shared
+     * tail takes it out of the map's lists and calls the respawn 0x467220 last
+     * of all (0x468B0A..0x468B29).
+     */
+    respawn: (pig: Pig) => void
   },
   emit: Emit
 ): Corpses {
@@ -446,7 +459,8 @@ export function createCorpses(
 
   /**
    * The end of it: the crates and the boots on land, the bang, and the pig is off the map — for good
-   * everywhere but the proving ground (lib/game/provingDummies.ts).
+   * everywhere but the proving ground (lib/game/provingDummies.ts) and a death match, where it
+   * comes back (lib/game/respawn.ts).
    *
    * **THE CORPSE'S BANG IS A REAL BLAST** — read out of the exe 2026-08-25
    * after play asked "взрыв свина не дамажит никого?", because it did not.
@@ -495,7 +509,7 @@ export function createCorpses(
     // 0x468504) and ahead of the land arm's blast (0x4688AD), so they take the
     // id after the crates'. That blast does not reach them, nor does any
     // other (`damage/remains.md` § The boots' body).
-    const standing = bootsAt(world.query, kind, pig.position.x, pig.position.z)
+    const standing = world.scoreGame === null ? bootsAt(world.query, kind, pig.position.x, pig.position.z) : null
     const boots = standing === null ? null : { id: world.leaveBoots(standing), ...standing }
     // Centred on the body rather than its soles, where it lies or where its
     // fall has taken it (`CorpseFall`) — the dispatcher's `P`, the body's own
@@ -527,6 +541,8 @@ export function createCorpses(
     // `script/notes.md` § Who runs it). A crate it makes waits, hidden, for the
     // crate turn like a broken carrier's (lib/game/crateTurn.ts).
     world.runScript(pig, pig.position.y)
+    // …and in the score game it comes back (0x468B0A..0x468B29).
+    if (world.scoreGame !== null) world.respawn(pig)
   }
 
   return {

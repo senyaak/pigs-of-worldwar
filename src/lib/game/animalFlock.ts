@@ -23,7 +23,7 @@
 //
 // Pure, seconds, like the rest of lib/game.
 
-import { exeRand } from './ambientAirship'
+import { exeRand } from './random'
 import { KIND, Species, drawnModel, makeAnimal, startAnimals } from './animals'
 import type { Animal, AnimalTurn, StartGround, ThingKey } from './animals'
 import type { Thing } from './animalSeek'

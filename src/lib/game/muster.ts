@@ -34,6 +34,7 @@ import type { MapObject } from '../formats/pog'
 import type { TerrainQuery } from './terrain'
 import type { BodyExtent } from './body'
 import type { SetUpSide } from './multiPlayerSetup'
+import type { ScoreGame } from './deathMatch'
 import type { VoiceRotations } from './voiceRotations'
 
 /**
@@ -384,9 +385,15 @@ export interface MusterParts {
  * the game is for — one for the campaign, what the MULTI-PLAYER screen fields
  * for a skirmish — and picks the record each pig is built from
  * (lib/game/classRecords.ts). `secondLap` is the campaign's, which the battle
- * setup hands the computer (`Game.secondLap`).
+ * setup hands the computer (`Game.secondLap`), and
+ * `scoreGame` a DEATH MATCH's (`Game.scoreGame`).
  */
-export function musterGame(parts: MusterParts, players: number = PLAYERS, secondLap = false): Game {
+export function musterGame(
+  parts: MusterParts,
+  players: number = PLAYERS,
+  secondLap = false,
+  scoreGame: ScoreGame | null = null
+): Game {
   const { squads, map, ground, bodyOf } = parts
   return new Game({
     players: squads.map((squad) => ({
@@ -405,5 +412,5 @@ export function musterGame(parts: MusterParts, players: number = PLAYERS, second
       }))
     ),
     turnSeconds: turnSecondsFor(map)
-  }, players, secondLap)
+  }, players, secondLap, scoreGame)
 }

@@ -18,7 +18,7 @@
 // Pure. The things come in the world list's order (lib/game/animalFlock.ts);
 // the exe's `rand()` is handed in as `Rand`.
 
-import type { Rand } from './ambientAirship'
+import type { Rand } from './random'
 import { targetCell } from './animals'
 import type { Animal, ThingKey } from './animals'
 

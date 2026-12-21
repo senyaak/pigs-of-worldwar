@@ -137,7 +137,9 @@ test('a death on land: it lies until the pass marks it, THEN the clip, then the 
       blast: bang.blast,
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     (event) => events.push(event)
   )
@@ -212,7 +214,9 @@ test('the falls are ROLLED off the battle stream — seventeen, exe range', { ta
       blast: () => {},
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     () => {}
   )
@@ -243,7 +247,9 @@ test('an overkill skips the CLIP — and its bang is wider and weaker, and throw
       blast: bang.blast,
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     (event) => events.push(event)
   )
@@ -293,7 +299,9 @@ test('R1 a gib throws the pig 1024 from it with force 0xFA0 over range 0x800', {
       },
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     () => {}
   )
@@ -334,7 +342,9 @@ test('a death in the water lies still WHILE the clip plays and goes off under th
       blast: bang.blast,
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     (event) => events.push(event)
   )
@@ -394,7 +404,9 @@ test('the dying carries the gas bit, for the noise it dies on', { tag: '@nodata'
       blast: () => {},
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     (event) => events.push(event)
   )
@@ -485,7 +497,9 @@ const dieOn = (
       blast: bang.blast,
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     (event) => events.push(event)
   )
@@ -622,7 +636,9 @@ const unsettled = (
       blast: () => {},
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     (event) => events.push(event)
   )
@@ -846,7 +862,9 @@ test('the boots are a land death’s alone', { tag: '@nodata' }, () => {
       blast: () => {},
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     (event) => events.push(event)
   )
@@ -872,7 +890,9 @@ const landDeath = (query: TerrainQuery, pig: Pig): { events: BattleEvent[]; crat
       blast: () => {},
       handOut: (_skill, _amount, at) => crates.push(at),
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     (event) => events.push(event)
   )
@@ -951,7 +971,9 @@ test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leav
       blast: bang.blast,
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     (event) => events.push(event)
   )
@@ -1000,7 +1022,9 @@ const onDryGround = (): {
       blast: bang.blast,
       handOut: () => {},
       leaveBoots: () => 0,
-      runScript: () => {}
+      runScript: () => {},
+      scoreGame: null,
+      respawn: () => {}
     },
     (event) => events.push(event)
   )

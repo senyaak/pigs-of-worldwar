@@ -197,9 +197,9 @@ export interface NationRemark {
 /**
  * The end of a turn (0x4984AA..0x4985FD), or null for a turn he sits out.
  *
- * Only while another side still has a pig on the map (`others`, 0x498361;
- * the score game's `[game+0x33D]` would let him speak without, and the
- * remake has none). Then:
+ * Only while another side still has a pig on the map, or in the score game,
+ * which lets him speak without (`others`: 0x4984AA..0x4984B6 test
+ * `[game+0x33D]` first, then the count of 0x498361). Then:
  *
  * - **ahead** (`value` 1): praise for a foe killed; else, with a foe left
  *   wounded, one turn in four;

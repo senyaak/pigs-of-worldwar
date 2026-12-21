@@ -15,7 +15,7 @@
 // § The physics moves an awake body), so a leaping fish's body is moved first
 // (`flyFish`) and its update reads where that left it.
 
-import type { Rand } from './ambientAirship'
+import type { Rand } from './random'
 import type { Animal } from './animals'
 import { stepFree } from './freeBody'
 import { ANGLE_UNITS } from './targeting'
