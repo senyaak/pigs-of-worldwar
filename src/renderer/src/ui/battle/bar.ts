@@ -1,12 +1,14 @@
 // WHAT THE BRIEFING BAR SAYS when something is taken: a crate walked into, a
-// pocket picked.
+// pocket picked; and the strength strip it carries, cut at every turn's start.
 
 import { handling } from '../../../../lib/game/events'
 import type { BattleBus } from '../../../../lib/game/events'
 import { UNLIMITED } from '../../../../lib/game/inventory'
 import type { Collected } from '../../../../lib/game/scenery'
+import { skinOf } from '../../../../lib/game/nations'
 import { skillName } from '../../../../lib/game/skills'
 import { armsMineLine, clipForPickup } from '../../../../lib/game/tutorial'
+import type { ScoreSide, StripFrame, StripSource } from '../briefingBar/strip'
 import type { UiCore } from './core'
 import {
   FOUND_PROVISIONS,
@@ -14,6 +16,7 @@ import {
   STEAL_NO_REACH,
   TOO_MANY_TOYS
 } from './lines'
+import { NETWORK_GAME } from './networkGame'
 import { sergeant } from './tutorial'
 
 /** A pig by the id the bus named it with (lib/game/events.ts). */
@@ -56,6 +59,30 @@ export const collected = (core: UiCore, { skill, amount, given, result, pig }: C
   hud.say(given === UNLIMITED ? name : `${name} X${given}`)
 }
 
+/**
+ * What the strength strip reads on every frame it is drawn: each side's health
+ * on the field and its first pig's skin (`[side+0xD8]`, its uniform's nation
+ * through `Team::SkinOf`), and in the score game each side's
+ * score under its team's name (ui/briefingBar/strip.ts).
+ */
+export const stripSource =
+  ({ state }: UiCore): StripSource =>
+  (): StripFrame => {
+    const { game, scene } = state
+    if (game === null) return { sides: [], scores: null, networkGame: NETWORK_GAME }
+    const sides = game.players.map((player) => ({ strength: player.strength, skin: skinOf(player.pigs[0].nation) }))
+    let scores: ScoreSide[] | null = null
+    if (game.scoreGame !== null && scene !== null) {
+      const { tally } = scene.battle
+      scores = game.players.map((player, side) => ({
+        name: player.name,
+        score: tally.score(side),
+        skin: sides[side].skin
+      }))
+    }
+    return { sides, scores, networkGame: NETWORK_GAME }
+  }
+
 /** The pocket and the hands, off the bus. */
 export const listenBar = (core: UiCore, bus: BattleBus): void => {
   const { hud, state } = core
@@ -72,6 +99,10 @@ export const listenBar = (core: UiCore, bus: BattleBus): void => {
       stealFailed: ({ reason }) => {
         hud.say(reason === 'reach' ? STEAL_NO_REACH : STEAL_NOTHING)
       },
+      // Every turn's start cuts the bar, and a round's first turn or a death
+      // match's comeback queues the strip (lib/game/strengthStrip.ts).
+      nextTurn: () => hud.cut(),
+      strengthStrip: () => hud.strip(stripSource(core)),
       // HEALING HANDS with nothing to heal print nothing: the skill-52 arm's failure
       // exits only play P_OWW (0x47C6D2, 0x47C6DC; lib/game/events.ts,
       // `healFailed`), so the bar has no line for it.

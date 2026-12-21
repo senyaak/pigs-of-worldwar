@@ -62,7 +62,19 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
 - `[exe]` On water the pack skips or is doused by the rule every projectile
   takes (`lib/game/waterContact.ts`): slower than 150 or plunging, it is put
   out (`weapons/jetpack-doused.md`, 0x437C8C, 0x437C92). A pack coming down
-  from its climb meets the water plunging.
+  from its climb meets the water plunging. **A pack let go always douses,
+  never skims**, whenever it was let go and however it was aimed: its flight
+  after the let-go (17 a frame, the thrust to age 59, gravity) never brings
+  150 flat (`weapons/jetpack-doused.md` § A pack let go always douses,
+  0x435D96..0x435DAB, 0x436352..0x436382). It follows from the rule and the
+  flight, as here; `unit/jetpackDoused.spec.ts` flies every let-go age at the
+  aim's pitches.
+- `[exe]` **The water meets the pack's box**, 64 × 128 × 64 along its last
+  move, in the physics step: the heightfield's box test lifts it straight up
+  until its deepest corner is 1 to 2 under the surface (0x40E875..0x40E8C2,
+  `lib/game/boxGround.ts`), so the douse finds a ridden pack's centre 62.5
+  to 71.2 over the water (31 to 36 in this world), whatever its speed
+  (`weapons/jetpack-doused.md` § Where the pack stands at the douse).
 - `[exe]` **Water to the pack is water to a pig**: a tile of type 4 or 11, its
   water bit, and art that is wet at the point (`weapons/fire/water-arm-types.md`,
   0x437BED, 0x437C74 → `IsInWater` 0x4A6FA0, `water/mask.md`). Where the art
@@ -139,9 +151,12 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   drawn and a round left (0x471BA4..0x471BBE); stood on an object, the back
   stays bare (0x4717D0). `unit/keptTurn.spec.ts`.
 - `[exe]` **The doused pack sinks 32 a frame for 25 frames** (16 in this
-  world, `fromExeY`) and is gone with no burst, no hit camera and no ground
-  mark (0x435FA8..0x435FF0, 0x4357F9, 0x435975). The turn's wait holds for it
-  (0x435F97). What is seen of it is below.
+  world, `fromExeY`), the first in the douse's own step, and is gone in the
+  25th step after it with no burst, no hit camera and no ground mark
+  (0x435FA8..0x435FF0, 0x43614C, 0x4357F9, 0x435975; `weapons/jetpack-doused.md`
+  § When 0x22 is deleted, step by step; the shared sink,
+  `lib/game/waterSink.ts`). The turn's wait holds for it (0x435F97). What is
+  seen of it is below.
 - `[exe]` **Once armed, it bursts on any body it touches**: a pig, a building,
   a vehicle, a prop or a crate sends it to the same burst as a landing — the
   boom, the pilot lifted and thrown, the twenty points, the turn ended
@@ -258,17 +273,28 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   the pack the player sees stays on the pilot's back. It has no rocket trail
   (0x435E1B is the let-go's alone). The douse finishes the grey jet (0x21,
   0x437E0B) and the dark smoke 0x22 follows the pack down for its 25 frames,
-  from 150 below the contact, then lays no more and fades over 20 frames
-  (0x48A607). `lib/game/packLook.ts`; `unit/jetpackDoused.spec.ts`,
+  a column straight down from 111..120 under the surface (0x48A3D0: 150
+  below the pack, caught over the water and sunk its first 32) to 879..888
+  under it, then lays no more and fades: it is gone **43 steps after the
+  douse** (0x48A607, 0x48A77F..0x48A788, 0x48CC80). **Only the column over
+  the water grid is seen**: a puff is drawn at its own depth after the
+  depth-writing grid (0x489DA4; dll 0x10003505), so through open water the
+  puffs of the first ten frames show over a grid 384 under the surface, six
+  over one 256 under, and a deeper puff is hidden ([../water.md](../water.md);
+  `weapons/jetpack-doused.md` § How much of that line the water shows).
+  `lib/game/packLook.ts`; `unit/jetpackDoused.spec.ts`,
   `e2e/002/jetpack-doused.spec.ts`.
 - `[exe]` **A pack let go and then doused is drawn sinking**: as `RPACK`,
   sliding straight down in the pose of its last move (the sinking frames
   return before the turn to its movement, 0x435FEA), its alpha the sink
-  counter times five — from 125 to nothing — and no shadow
+  counter times five — 120 in the first picture, the douse's step having
+  counted one off, to nothing in the last — and no shadow
   (0x45E1DD..0x45E1F7, 0x45E343). The douse finishes its dark smoke 0x22
-  (the let-go already took 0x21), and the rocket's trail rides it down.
-  Whether a let-go pack ever meets water slowly or plunging enough to douse
-  is open in the note.
+  (the let-go already took 0x21), so **the whole dark trail it laid along
+  the flight vanishes in the splash's step** (0x437E0B..0x437E29,
+  0x4A8985..0x4A899F), and the rocket's trail 0x14 rides it down and is gone
+  **36 steps after the douse** (0x48ACFE; `weapons/jetpack-doused.md`
+  § A pack let go, then doused).
 - `[exe]` **The burst draws as effect 0x52, parameter row 1** — the bazooka's
   near-black cloud and grey jets, not a grenade's fireball (0x434F91,
   `effects/parameters.md`).

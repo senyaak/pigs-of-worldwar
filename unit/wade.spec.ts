@@ -481,7 +481,8 @@ test('#519 R1 the clock runs from the douse, while the doused pack still sinks',
   const { core, attack, jetpack, step } = rodeIn()
   // exe: weapons/jetpack-doused.md, 0x437D34 — the pack out and sinking, and
   // the shot not over while the pilot falls (lib/game/battle/wade.ts `handBack`).
-  expect(jetpack.state().pack?.sinking).toBe(SINK_FRAMES)
+  // The douse's own step runs the first sink frame (0x4A8955, then 0x4A895A).
+  expect(jetpack.state().pack?.sinking).toBe(SINK_FRAMES - 1)
   expect(attack.busy()).toBe(true)
   core.game.cutTurnStart()
   const left = core.game.timeLeft

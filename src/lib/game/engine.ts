@@ -44,6 +44,7 @@ import { createDropIn } from './dropIn'
 import { SUDDEN_DEATH_OFF } from './deathMatch'
 import { createRespawns } from './respawn'
 import { respawnStores } from './respawnPoints'
+import { queueStrip } from './strengthStrip'
 import type { DropIn } from './dropIn'
 import { createStrikes } from './strikes'
 import type { Strikes } from './strikes'
@@ -859,7 +860,8 @@ export function createEngine(parts: EngineParts): Engine {
       poison: { cure: (pig) => poison.cure(pig) },
       freeze,
       rand: exeRand(random),
-      suddenDeath: SUDDEN_DEATH_OFF
+      suddenDeath: SUDDEN_DEATH_OFF,
+      strip: () => queueStrip(training, bus.emit)
     },
     respawnStores(objects, game.playerCount)
   )
@@ -1189,7 +1191,7 @@ export function createEngine(parts: EngineParts): Engine {
       else out.push(lobBody(one, row))
     }
     const pack = jetpack.state().pack
-    if (pack !== null && pack.sinking === 0) out.push(packBody(pack, { x: pack.vx, y: pack.vy, z: pack.vz }))
+    if (pack !== null && !pack.doused) out.push(packBody(pack, { x: pack.vx, y: pack.vy, z: pack.vz }))
     for (const mine of mines.laid()) out.push({ box: mineBox(mine) })
     return out
   }
@@ -1478,7 +1480,7 @@ export function createEngine(parts: EngineParts): Engine {
     const seeker = homing.state().missile
     if (seeker !== null) out.push({ key: 'homing', x: seeker.x, y: seeker.y, z: seeker.z, sinking: seeker.sinking })
     const pack = jetpack.state().pack
-    if (pack !== null) out.push({ key: 'pack', x: pack.x, y: pack.y, z: pack.z, sinking: pack.sinking > 0 })
+    if (pack !== null) out.push({ key: 'pack', x: pack.x, y: pack.y, z: pack.z, sinking: pack.doused })
     for (const one of mines.laid()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: false })
     for (const one of mines.at()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: false })
     return out

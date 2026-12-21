@@ -18,6 +18,7 @@ import type { Fallback } from './fallbackSpot'
 import type { DropLift } from './parachute'
 import type { OffField } from './spawns'
 import type { ScoreGame } from './deathMatch'
+import { strengthOf } from './strengthStrip'
 import type { MapObject } from '../formats/pog'
 
 export interface PigSpawn {
@@ -193,6 +194,14 @@ export interface Player {
   /** Which pig acts the next time this player's turn comes up — or
    * `NO_CURSOR` for a side that has not had one yet (`seat`). */
   activePig: number
+  /**
+   * The side's health on the field as last summed, the exe's `[side+0xE4]`
+   * (lib/game/strengthStrip.ts, `strengthOf`): summed as the battle starts
+   * (0x496939) and at the top of every turn (0x48FC83), and read by the bar's
+   * strength strip on every frame it is drawn (0x45F00E, 0x45F06D;
+   * `turns/strength-strip.md`).
+   */
+  strength: number
 }
 
 /**
@@ -410,6 +419,8 @@ export class Game {
         // The opening side starts on its first pig; the others are seated
         // when their turn first comes (`NO_CURSOR`).
         activePig: side === 0 ? 0 : NO_CURSOR,
+        // Summed once every pig is built, below.
+        strength: 0,
         pigs: player.pigNames.map((name, index) => {
           const at = config.spawns[spawn++]
           const pigClass = at.pigClass ?? GRUNT
@@ -445,6 +456,7 @@ export class Game {
       }
     })
     this.startingInside = inside
+    this.sumStrength()
     this.pigList = this.players
       .flatMap((player) => player.pigs)
       .map((pig, at) => ({ id: pig.id, listed: config.spawns[at].listed ?? at }))
@@ -478,6 +490,12 @@ export class Game {
   /** Whether this pig is still off the field (`offField`). */
   waiting(pig: Pig): boolean {
     return this.offField.has(pig.id)
+  }
+
+  /** Every side's `strength` summed again, as 0x496CA0 sums them through
+   * 0x4991A0 (lib/game/strengthStrip.ts, `strengthOf`). */
+  sumStrength(): void {
+    for (const player of this.players) player.strength = strengthOf(player.pigs, (pig) => this.waiting(pig))
   }
 
   /**
