@@ -66,13 +66,13 @@ const fullyUp = (skill: number, place = DialPlace.Foot, aim = 0): AimDial => {
   return dial
 }
 
-test('the colours are the exe\'s green and red', () => {
+test('the colours are the exe\'s green and red', { tag: '@nodata' }, () => {
   // exe: library/aim-dial.md, 0x45C197 and 0x45C1E7 — 0x32C832 and 0xC83232.
   expect(DIAL_GREEN).toBe(0x32c832)
   expect(DIAL_RED).toBe(0xc83232)
 })
 
-test('R1: the face, the stops and the needle fade in over 17 pictures and out over 17', () => {
+test('R1: the face, the stops and the needle fade in over 17 pictures and out over 17', { tag: '@nodata' }, () => {
   const dial = newAimDial()
   // Nothing over the brass before a weapon is out (0x45876A..0x458772).
   pictures(dial, 3, feed())
@@ -104,7 +104,7 @@ test('R1: the face, the stops and the needle fade in over 17 pictures and out ov
   expect(dial.shown).toEqual({ face: null, stops: null, needle: null })
 })
 
-test('R1: a weapon put away fades the dial out; one that does not aim never raises it', () => {
+test('R1: a weapon put away fades the dial out; one that does not aim never raises it', { tag: '@nodata' }, () => {
   // exe: 0x46909E..0x4690C2 — the gate is written for 6..34, 39..49 and 50.
   for (let skill = 1; skill <= 66; skill++) {
     const raises = (skill >= 6 && skill <= 34) || (skill >= 39 && skill <= 50)
@@ -118,7 +118,7 @@ test('R1: a weapon put away fades the dial out; one that does not aim never rais
   expect(dial.level).toBe(0)
 })
 
-test('R2: four quarters green or red, at most 20 % opaque; the needle left for level, up for up', () => {
+test('R2: four quarters green or red, at most 20 % opaque; the needle left for level, up for up', { tag: '@nodata' }, () => {
   const dial = fullyUp(7)
   // exe: 0x458634..0x458660 — the fans' alpha byte is the level, 51 of 255.
   expect(dial.shown.face).toEqual({ fans: [G, G, G, G], alpha: 51 })
@@ -136,7 +136,7 @@ test('R2: four quarters green or red, at most 20 % opaque; the needle left for l
   expect(early.shown.needle?.alpha).toBe(15)
 })
 
-test('R3: a gun, 6..18 but 16 — all four green, no stop, the needle from level through ±90', () => {
+test('R3: a gun, 6..18 but 16 — all four green, no stop, the needle from level through ±90', { tag: '@nodata' }, () => {
   for (let skill = 6; skill <= 18; skill++) {
     if (skill === 16) continue
     // exe: 0x45C187..0x45C1D2 — four greens, `[HUD+0xC7C]` 0, needle 0xC00.
@@ -158,7 +158,7 @@ test('R3: a gun, 6..18 but 16 — all four green, no stop, the needle from level
   expect(dial.shown.stops?.bits).toBe(0)
 })
 
-test('R4: a lob, 19..34 but 28 — all four green, no stop, the needle from 45° up', () => {
+test('R4: a lob, 19..34 but 28 — all four green, no stop, the needle from 45° up', { tag: '@nodata' }, () => {
   for (let skill = 19; skill <= 34; skill++) {
     if (skill === 28) continue
     // exe: 0x45C1A6..0x45C1BA → 0x45C20A — needle 0xE00.
@@ -176,7 +176,7 @@ test('R4: a lob, 19..34 but 28 — all four green, no stop, the needle from 45°
   expect(dial.shown.needle?.angle).toBe((-0x100 - 0x400) & 0xfff)
 })
 
-test('R5: the mortar, the guided missile and the jetpack — the steep quarter green, a stop at 45° up, the needle never lower', () => {
+test('R5: the mortar, the guided missile and the jetpack — the steep quarter green, a stop at 45° up, the needle never lower', { tag: '@nodata' }, () => {
   for (const skill of [28, 16, 50]) {
     // exe: 0x45C1E7..0x45C214 — c0 green, the rest red, `[HUD+0xC7C]` 1, 0xE00.
     expect(bandsFor(DialPlace.Foot, skill), `skill ${skill}`).toEqual({
@@ -194,7 +194,7 @@ test('R5: the mortar, the guided missile and the jetpack — the steep quarter g
   expect(dial.shown.needle?.angle).toBe(0xf00)
 })
 
-test('R6: the big gun — only level..45° up green, stops at level and 45° up, the needle from level', () => {
+test('R6: the big gun — only level..45° up green, stops at level and 45° up, the needle from level', { tag: '@nodata' }, () => {
   // exe: 0x45C25C..0x45C27F — c1 green, the rest red, `[HUD+0xC7C]` 3.
   expect(bandsFor(DialPlace.BigGun, 39)).toEqual({
     fans: [R, G, R, R],
@@ -206,7 +206,7 @@ test('R6: the big gun — only level..45° up green, stops at level and 45° up,
   expect(dial.shown.stops?.bits).toBe(STOP_LOB | STOP_LEVEL)
 })
 
-test('R7: a tank, any vehicle — both upper quarters green, both lower red, a stop at level', () => {
+test('R7: a tank, any vehicle — both upper quarters green, both lower red, a stop at level', { tag: '@nodata' }, () => {
   // exe: 0x45C281..0x45C2A5 — no kind test, `[HUD+0xC7C]` 2.
   expect(bandsFor(DialPlace.Vehicle, 47)).toEqual({ fans: [G, G, R, R], stops: STOP_LEVEL, needle: NEEDLE_LEVEL })
   for (let kind = 0; kind <= 6; kind++) {
@@ -217,7 +217,7 @@ test('R7: a tank, any vehicle — both upper quarters green, both lower red, a s
   expect(dial.shown.stops?.bits).toBe(STOP_LEVEL)
 })
 
-test('R8: a pillbox — the two quarters by level green, the steep two red, stops at 45° up and 45° down', () => {
+test('R8: a pillbox — the two quarters by level green, the steep two red, stops at 45° up and 45° down', { tag: '@nodata' }, () => {
   // exe: 0x45C231..0x45C25A — `[[pig+0x170]+0xD4]` 3, c1 and c3 green,
   // `[HUD+0xC7C]` 5; bit 4 is divide1 mirrored below level (0x4589F5..0x458A5C).
   expect(bandsFor(DialPlace.Pillbox, 45)).toEqual({
@@ -236,7 +236,7 @@ test('R8: a pillbox — the two quarters by level green, the steep two red, stop
   expect(dial.shown.stops?.bits).toBe(STOP_LOB | STOP_LOW)
 })
 
-test('R9: a menu opened and shut in under five pictures keeps the last weapon\'s face, stops and first angle', () => {
+test('R9: a menu opened and shut in under five pictures keeps the last weapon\'s face, stops and first angle', { tag: '@nodata' }, () => {
   // First the mortar, from a menu held long enough.
   const dial = fullyUp(28)
   expect(dial.shown.face?.fans).toEqual([G, R, R, R])
@@ -258,7 +258,7 @@ test('R9: a menu opened and shut in under five pictures keeps the last weapon\'s
   expect(held.shown.needle?.angle).toBe(NEEDLE_LEVEL)
 })
 
-test('R9: the counter a short menu left behind is not reset — the next menu needs fewer pictures', () => {
+test('R9: the counter a short menu left behind is not reset — the next menu needs fewer pictures', { tag: '@nodata' }, () => {
   // exe: 0x459250..0x459256 — with the menu shut and the slot clear, the
   // routine returns before the counter climbs back, so a short open leaves it.
   const dial = newAimDial()
@@ -272,7 +272,7 @@ test('R9: the counter a short menu left behind is not reset — the next menu ne
   expect(dial.shown.face?.fans).toEqual([G, R, R, R])
 })
 
-test('another side\'s choice is made on the first picture its new skill is in hand', () => {
+test('another side\'s choice is made on the first picture its new skill is in hand', { tag: '@nodata' }, () => {
   // exe: 0x458516..0x458535 — a side whose kind is not 0 gets the call from the
   // dial itself, before the fade; no menu is asked about.
   const dial = newAimDial()
@@ -289,7 +289,7 @@ test('another side\'s choice is made on the first picture its new skill is in ha
   expect(dial.stops).toBe(0)
 })
 
-test('a picture is 40 ms of the screen, and a stall is one picture', () => {
+test('a picture is 40 ms of the screen, and a stall is one picture', { tag: '@nodata' }, () => {
   const dial = newAimDial()
   chooseFromMenu(dial, 7)
   const level = dial.level
