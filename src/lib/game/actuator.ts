@@ -19,10 +19,12 @@ import { TURN_SPEED } from './locomotion'
 import { FRAME_SECONDS } from './ballistics'
 import { startWalk, stepWalk } from './computerWalk'
 import type { WalkState } from './computerWalk'
+import { faceTurn } from './faceStep'
 import { ROOM, fireStep, TURN_UNITS } from './fireStep'
 import type { FireMemory } from './fireStep'
 import { GAUGE_FULL } from './gauge'
 import type { MapCells } from './mapCells'
+import type { MountClass } from './mounts'
 import { WALK_REQUEST } from './movement'
 import { TurnBit, stepBack } from './stepBack'
 import { exeDistance } from './targetPick'
@@ -236,8 +238,8 @@ const yawOf = (heading: number): number => {
   return ((yaw % TURN_UNITS) + TURN_UNITS) % TURN_UNITS
 }
 
-/** The shortest way round: (-π, π]. Brains borrow it (lib/game/grunt.ts). */
-export const shortest = (angle: number): number => {
+/** The shortest way round: (-π, π]. */
+const shortest = (angle: number): number => {
   const turn = 2 * Math.PI
   const wound = ((angle % turn) + turn) % turn
   return wound > Math.PI ? wound - turn : wound
@@ -293,6 +295,31 @@ export function createActuator(rig: Rig): Actuator {
   const turnToward = (heading: number, delta: number): number => {
     const off = shortest(heading - rig.at().heading)
     return Math.abs(off) <= TURN_SPEED * delta ? 0 : Math.sign(off)
+  }
+
+  /** The turn key held this exe frame, or none: the accumulator steps or
+   * starts again (`TURN_RAMP`), and the frame's turn comes out as a share of
+   * the keys' 32 a frame. A positive share lowers the yaw, as bit 8 and
+   * `Pig::Turn` do (0x46AFA2..0x46AFB4). */
+  const keyShare = (bit: TurnBit | null): number => {
+    if (bit === null) {
+      turnKey = null
+      turnRate = 0
+      return 0
+    }
+    turnRate = turnKey === bit ? Math.min(TURN_STEP, turnRate + TURN_RAMP) : TURN_RAMP
+    turnKey = bit
+    return (bit === TurnBit.Left ? -turnRate : turnRate) / TURN_STEP
+  }
+
+  /** The frame's turn as the intent's. On its feet the pig turns at the
+   * share's rate for as long as the word is held, so the share is stretched
+   * over the engine steps this exe frame takes and the frame's turn is whole.
+   * A gun or a hull cuts the share to its own whole step (lib/game/gunTurn.ts,
+   * lib/game/drive.ts), and takes it as the keys give it. */
+  const turnIntent = (share: number, mount: MountClass | null, delta: number): number => {
+    const steps = Math.max(1, Math.ceil(frame / delta - 1e-9))
+    return mount === null ? (share * FRAME_SECONDS) / (steps * delta) : share
   }
 
   const step = (delta: number): void => {
@@ -372,10 +399,20 @@ export function createActuator(rig: Rig): Actuator {
         if (frame <= 0) finish('done')
         return
       }
-      case 'turnTo': {
-        const turn = turnToward(order.heading, delta)
-        rig.intent(0, turn)
-        if (turn === 0) finish('done')
+      case 'face': {
+        // Once an exe frame, as the arm asks 0x448860 (lib/game/faceStep.ts),
+        // the key held to the next; facing, the keys let go and the order done.
+        frame -= delta
+        if (frame > 0) return
+        frame += FRAME_SECONDS
+        const bit = faceTurn(rig.at(), order.at)
+        if (bit === null) {
+          keyShare(null)
+          rig.intent(0, 0)
+          finish('done')
+          return
+        }
+        rig.intent(0, turnIntent(keyShare(bit), order.mount, delta))
         return
       }
       case 'walkTo': {
@@ -615,27 +652,10 @@ export function createActuator(rig: Rig): Actuator {
         // the yaw, as bit 8 and `Pig::Turn` do (0x46AFA2..0x46AFB4). The step
         // back's turn bit is the same key (0x44ABFE..0x44AC04).
         const bit = word.kind === 'turn' ? word.bit : backBit
-        let share = 0
-        if (bit !== null) {
-          turnRate = turnKey === bit ? Math.min(TURN_STEP, turnRate + TURN_RAMP) : TURN_RAMP
-          turnKey = bit
-          share = (bit === TurnBit.Left ? -turnRate : turnRate) / TURN_STEP
-        } else {
-          turnKey = null
-          turnRate = 0
-          if (word.kind === 'turnBy') share = word.units / TURN_STEP
-        }
-        // On its feet the pig turns at the share's rate for as long as the
-        // word is held, so the share is stretched over the engine steps this
-        // exe frame takes and the frame's turn is whole. A gun or a hull
-        // cuts the share to its own whole step (lib/game/gunTurn.ts,
-        // lib/game/drive.ts), and takes it as the keys give it. The step
-        // back is BACK, 2, held for the frame (lib/game/stepBack.ts).
-        const steps = Math.max(1, Math.ceil(frame / delta - 1e-9))
-        rig.intent(
-          word.kind === 'back' ? -1 : 0,
-          aim.mount === null ? (share * FRAME_SECONDS) / (steps * delta) : share
-        )
+        const keyed = keyShare(bit)
+        const share = bit === null && word.kind === 'turnBy' ? word.units / TURN_STEP : keyed
+        // The step back is BACK, 2, held for the frame (lib/game/stepBack.ts).
+        rig.intent(word.kind === 'back' ? -1 : 0, turnIntent(share, aim.mount, delta))
         rig.aimStep(word.kind === 'aim' ? (word.up ? 1 : -1) : 0)
         if (word.kind === 'aimBy') rig.aimBy(word.units)
         if (word.kind === 'take') rig.hold(word.skill)

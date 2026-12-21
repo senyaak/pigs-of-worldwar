@@ -18,6 +18,7 @@ import {
   DART_EFFECT,
   DUST_EFFECT,
   FIRE_RAIN_SHELL_EFFECT,
+  FISH_SPLASH_EFFECT,
   LANDING_DUST_EFFECT,
   MADNESS_GAS_EFFECT,
   FREEZE_GAS_EFFECT,
@@ -77,6 +78,9 @@ export interface EffectField {
   dust(at: Point): void
   /** A flying pig's hard landing raises its ring (lib/game/landing.ts). */
   landingDust(at: Point): void
+  /** …and a leaping fish falling back its 0x1F, the same ring
+   * (lib/game/fishLeap.ts). */
+  fishSplash(at: Point): void
   /**
    * …and a GAS canister let a little cloud go here — effect 0x5E, a green ball
    * that stays where it was made, the freeze's cyan 0x5D or the madness's red
@@ -178,6 +182,7 @@ export function createEffectField(random: Random = Math.random): EffectField {
       void live.push(beginEffect(BLASTS.find((one) => one.id === effect) ?? BLAST_EFFECT, at)),
     dust: (at) => void live.push(beginEffect(DUST_EFFECT, at)),
     landingDust: (at) => void live.push(beginEffect(LANDING_DUST_EFFECT, at)),
+    fishSplash: (at) => void live.push(beginEffect(FISH_SPLASH_EFFECT, at)),
     gas(at, cloud) {
       const born = beginEffect(GAS_EFFECTS[cloud], at)
       const reached = live.some((one) => one.gas !== null)
