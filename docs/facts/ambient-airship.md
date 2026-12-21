@@ -12,8 +12,9 @@ is in NORMAL MODE (`unit/ambientAirships.spec.ts`).
 The battle sends it and flies it, the scene draws it rolled into its turns
 (`three/airshipArt.ts`, the snapshot's `ambient`), and its drone plays on the
 strike airships' `drone` event (`unit/ambientAirships.spec.ts`,
-`e2e/002/ambient-airship.spec.ts`). Nothing can hit it yet
-([../todo/ambient-airship.md](../todo/ambient-airship.md)).
+`e2e/002/ambient-airship.spec.ts`). Its box is one of the collision world's,
+and a hit downs it (`lib/game/ambientBody.ts`, `unit/ambientHits.spec.ts`,
+`e2e/002/ambient-airship-hit.spec.ts`).
 
 ## When one is sent
 
@@ -178,7 +179,44 @@ The whole of 0x49C850..0x49CBD7, every frame (`stepAmbient`).
   remake's door press leaves before the gate, and the exe's comes after it.
   Either is one roll in sixteen taken or missed, once.
 
+## What hits it
+
+- `[exe]` **Its body is solid, and it is a box of 1024 each way.** Sent with
+  no cargo, the vehicle constructor leaves its body in the physics (0x499ECA),
+  where the strike airship's is taken out (0x499EE1,
+  `objects/airship-hits.md`); kind 5's collider is 1024 each way about the
+  body (0x499D5B). So from the frame it comes in, a round is stopped in it, a
+  grenade bounces off it, a pig on a jetpack runs into it and a blast's sweep
+  finds it, and the box goes where the airship flies, turned and rolled as the
+  hull is. `ObstacleField.add`, `ambientPose`.
+- `[exe]` **One point**: kind 5's health is 128 in the stat table
+  (0x4D94DC, read at 0x49991D), taken by the vehicle's TakeDamage, which
+  makes a wreck of anything left under a point (0x49A2D8..0x49A2E4).
+- `[exe]` **A round downs it if its gun hurts a hull**: a round stopped in its
+  box hands it the row's whole damage for the gun kinds, 20 points for a
+  rifle (0x43832D, `objects/vehicle-wreck.md` § A bullet); its number floats
+  over it (0x49A20E). The medic dart's row is 0 and leaves it its point; a
+  grenade, shell, rocket or missile does nothing by its touch, only by its
+  blast.
+- `[exe]` **A blast downs it if its share is a point or more**: the falloff
+  from its body, cut to whole points, through `Vehicle::OnHit` (0x49C699..0x49C6B1),
+  with the metal clang on every blast that reaches it, even one that takes
+  nothing (0x49C744). Gas and the medicine ball do not reach it (0x49C68A).
+- `[exe]` **Downed, it goes on its next update**: its flight takes that
+  frame's step first (0x49ABB4), the wreck arm runs (0x49ABB9) and ends
+  `[veh+0x31] = 1` (0x49AFE5), and the world step deletes it in the same pass
+  (0x4A8985..0x4A899F): its box goes with it, its drone stops — the object
+  base's destructor stops the handle it keeps in `[veh+0x20]`
+  (0x4A7F02..0x4A7F0B, `objects/airship-drone-stop.md`) — and the gate may
+  send the next one (0x49A0EA).
+
 ## Not built yet
 
-- `[gap]` The hits that down it and its wreck with its crate:
+- `[gap]` What the wreck arm does on that frame — its bang, its one-point
+  blast and its crate of 57, 58 or 59 (0x49AC56..0x49AFE0):
+  [#672](https://github.com/senyaak/pigs-of-worldwar/issues/672),
   [../todo/ambient-airship.md](../todo/ambient-airship.md).
+- `[gap]` The computer's own copy of the collision world
+  (`lib/game/aiGround.ts`, sent `ObstacleField.changes`) is told of no box
+  that no record placed, so nothing the brain asks of its boxes meets the
+  airship: [#1409](https://github.com/senyaak/pigs-of-worldwar/issues/1409).

@@ -387,11 +387,16 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
   // filter on the effect id (0x49C678..0x49C68A), the share cut to whole points,
   // and the clang on every blast that reaches one. A hull this leaves with
   // nothing goes on its own next update (lib/game/hullWreck.ts), not here.
-  for (const one of buildings.hulls.standing()) {
-    if (!catches(sphere, { box: one.box })) continue
-    if (unseen(one.at, one.hull.id)) continue
-    const away = Math.hypot(one.at.x - at.x, one.at.y - at.y, one.at.z - at.z)
-    buildings.hulls.blasted(one, blastOnHull(blastFalloff(charge.damage, away, charge.reach)))
+  // …and the AMBIENT AIRSHIP beside them, its body in the physics (0x499ECA)
+  // and its handler the same `Vehicle::OnHit` (lib/game/ambientAirships.ts):
+  // one point, so a share of a point or more downs it.
+  for (const hulls of [buildings.hulls, buildings.ambient]) {
+    for (const one of hulls.standing()) {
+      if (!catches(sphere, { box: one.box })) continue
+      if (unseen(one.at, one.hull.id)) continue
+      const away = Math.hypot(one.at.x - at.x, one.at.y - at.y, one.at.z - at.z)
+      hulls.blasted(one, blastOnHull(blastFalloff(charge.damage, away, charge.reach)))
+    }
   }
   // Each one that went: off the map, its pigs put out, and THEN its own blast,
   // which catches them (`objects/buildings.md` § The order). Nobody's weapon,
