@@ -47,13 +47,32 @@ export interface BattleSound extends SceneSound {
   /** Where `pig` stands in its three voice lines — what a won mission puts
    * on the roster (audio/pigVoice.ts, lib/game/voiceRotations.ts). */
   rotations(pig: PigId): VoiceRotations
-  /** The pause has opened: the ambience playing is cut for good — the pause
-   * releases the 2D channels and gives back only the others on close (0x43A5F0
-   * at 0x491FB0, 0x43A6D0; audio/ambience.ts) — and the turn clock's tick
-   * stops, in a player's own turn (audio/clockTick.ts). */
+  /**
+   * The pause has opened, on one machine (0x43A5F0 at 0x491FB0;
+   * `anim/pause-sound.md`): every 2D effect is cut for good and every world
+   * sound muted, playing on unheard (audio/ears.ts, `mute`); the turn clock's
+   * tick stops, in a player's own turn (audio/clockTick.ts); a pig's or the
+   * sergeant's line stops dead, its place kept (0x43CFC0(1) at 0x43A69F); and
+   * the CD music pauses (0x43C6C0 at 0x43A6B7).
+   */
   pauseOpened(): void
-  /** SPEECH has been turned off in the pause: the pig line up is cut short
-   * (0x492406; audio/pigVoice.ts). */
+  /**
+   * …and closed by CONTINUE or the pause button (0x43A6D0 at 0x491F0F,
+   * 0x492166): the world sounds still playing come back (audio/ears.ts,
+   * `unmute`), the held line carries on from where it stopped (0x43CFC0(0) at
+   * 0x43A754), and the music plays on to the end of its piece (0x43C6D0 at
+   * 0x43A764). Nothing the opening cut comes back.
+   */
+  pauseClosed(): void
+  /**
+   * …or left by ABORT, which writes mode 17 with no unmute (0x492289..0x4922DE):
+   * nothing the pause stopped is given back. The line and the music are let go
+   * here, so a line or a track the front end plays next is not held.
+   */
+  pauseAborted(): void
+  /** SPEECH has been turned off in the pause: the line up is cut short, a pig's
+   * or the sergeant's, held or not (0x43C270([mgr+0x148]) at 0x492406;
+   * audio/pigVoice.ts). */
   speechOff(): void
   dispose(): void
 }
@@ -243,10 +262,27 @@ export function createBattleSound(
       ambience.update(engineSteps)
     },
     pauseOpened() {
-      ambience.silence()
+      ears.mute()
       clock.pauseOpened()
+      voice.hold()
+      sarge.hold()
+      music.pause()
     },
-    speechOff: () => voice.speechOff(),
+    pauseClosed() {
+      ears.unmute()
+      voice.resume()
+      sarge.resume()
+      music.resume()
+    },
+    pauseAborted() {
+      voice.speechOff()
+      sarge.stop()
+      music.stop()
+    },
+    speechOff() {
+      voice.speechOff()
+      sarge.stop()
+    },
     played: () => bank.played(),
     heard: ears.heard,
     spoken: () => voice.spoken(),

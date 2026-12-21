@@ -59,6 +59,9 @@ const POOL: Readonly<Record<Place, Pool>> = {
 const rides = (place: Place): boolean => place === Place.Riding || place === Place.RidingKept
 const flat = (place: Place): boolean =>
   place === Place.Flat || place === Place.FlatWorld || place === Place.FlatKept
+/** On one of the positional channels 0..11, which the pause mutes rather than
+ * cuts (0x43A61F). */
+const positional = (place: Place): boolean => POOL[place] !== Pool.Ring
 
 /** One sound asked for, every roll already made, on the exe's scales. */
 export interface Ask {
@@ -105,6 +108,25 @@ export interface Ears {
   attend(world: SoundWorld): void
   /** Cut everything: the battle is put away (0x43C430 at 0x47E466). */
   silence(): void
+  /**
+   * The pause opens (0x43A5F0 at 0x491FB0). Every sound on a positional
+   * channel, 0..11, is muted and plays on unheard, a loop looping and a
+   * one-shot running to its end; every sound on the ring, 12..23, is cut for
+   * good (0x43A61F..0x43A655). While muted, a positional sound set again keeps
+   * its silence and the volume it had (0x43C4B9..0x43C4C5).
+   */
+  mute(): void
+  /**
+   * The pause closes (0x43A6D0 at 0x491F0F, 0x492166): every positional sound
+   * still playing gets back the volume it kept (0x43A6F8..0x43A70E). One that
+   * rides its thing is placed with it from the next battle step on (0x43CBB0);
+   * one that rides nothing is set to that volume at once and keeps it to its
+   * end — its volume before the fall-off, so a bang at a point comes back
+   * louder than it was (0x43C9C0 sets a channel with no object at once,
+   * 0x43C9E3..0x43CA04, and Sound::Play kept the volume before the fall-off,
+   * 0x43AEB5; an exe defect, docs/facts/exe-fixes.md).
+   */
+  unmute(): void
   /** Every sound asked for, in order, as it was last placed. */
   heard(): HeardSound[]
 }
@@ -117,6 +139,8 @@ interface Playing {
   /** Its volume after the duck, which is what is kept (`[ch+0x1A]`): placing
    * it again does not duck it again. */
   volume: number
+  /** What the pause's mute saved of `volume` (`[mgr+0x104 + 2i]`). */
+  saved: number
   entry: HeardSound
 }
 
@@ -138,6 +162,8 @@ export function createEars(
   let held: Thing[] = []
   const heard: HeardSound[] = []
   let step = 0
+  /** The pause's mute is on (`[mgr+0x2C]`, 0x43A6BC). */
+  let muted = false
 
   /** Where it is by the camera's compass, or null when nothing can say. */
   const aside = (from: From): Aside | null => {
@@ -203,7 +229,7 @@ export function createEars(
         riding: rides(ask.place)
       }
       heard.push(entry)
-      const one: Playing = { voice, ask, from, volume: kept, entry }
+      const one: Playing = { voice, ask, from, volume: kept, saved: kept, entry }
       sweep()
       // One with no channel is dropped before it touches anything (0x43AAF5).
       if (voice.channel !== null) {
@@ -215,6 +241,13 @@ export function createEars(
       }
       return {
         tune(to, pitch) {
+          // The pitch is set on every channel (0x43C4E0); the volume is not on
+          // a muted one (0x43C4B9..0x43C4C5).
+          if (muted && positional(ask.place)) {
+            entry.pitch = pitch
+            voice.tune({ rate: pitch / 100 })
+            return
+          }
           one.volume = ducked(to, parts.speaking())
           entry.asked = to
           entry.pitch = pitch
@@ -258,6 +291,36 @@ export function createEars(
       for (const one of playing) one.voice.stop()
       playing = []
       held = []
+    },
+    mute() {
+      muted = true
+      for (const one of playing) {
+        if (one.voice.done()) continue
+        if (!positional(one.ask.place)) {
+          // 0x43C8E0 lets the ring's buffer go (0x43A646..0x43A655).
+          one.voice.stop()
+          continue
+        }
+        // 0x43C9C0(0): the volume kept is 0, and so is what is heard
+        // (0x43A61F..0x43A63C).
+        one.saved = one.volume
+        one.volume = 0
+        one.entry.volume = 0
+        one.voice.tune({ gain: 0 })
+      }
+      sweep()
+    },
+    unmute() {
+      muted = false
+      sweep()
+      for (const one of playing) {
+        if (!positional(one.ask.place)) continue
+        one.volume = one.saved
+        // One that rides is placed with this volume at the next step.
+        if (rides(one.ask.place)) continue
+        one.entry.volume = one.volume
+        one.voice.tune({ gain: one.volume / 100 })
+      }
     },
     heard: () => heard.map((one) => ({ ...one }))
   }

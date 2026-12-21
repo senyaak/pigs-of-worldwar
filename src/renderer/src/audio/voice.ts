@@ -74,9 +74,7 @@ export function createVoice(level: Level, how: { loop: boolean; full: boolean })
       }
       // Chromium keeps the context suspended until the page has been clicked;
       // the game's first sound often comes before that, and waking here is
-      // what makes it audible from the next one on. `wakeAudio`, not a bare
-      // resume: the PAUSE also suspends this context, and a cue fired while
-      // the game stood frozen must not switch the whole mix back on.
+      // what makes it audible from the next one on.
       wakeAudio()
       const source = ctx.createBufferSource()
       source.buffer = buffer

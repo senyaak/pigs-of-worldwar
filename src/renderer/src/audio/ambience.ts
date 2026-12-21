@@ -24,8 +24,8 @@
 //
 // **Nothing keeps the handle in the exe**, and a play runs to its own end —
 // unless the pause opens, which releases every 2D channel for good (0x43A5F0
-// at 0x491FB0), or the battle ends, which stops all of them (audio/ears.ts).
-// The remake keeps the handles for the first (`silence`).
+// at 0x491FB0), or the battle ends, which stops all of them: both are the
+// ears' (audio/ears.ts, `mute` and `silence`).
 //
 // The rolls are the exe's `rand()` arithmetic on a 15-bit roll, but the roll
 // is the wall clock's, not the battle's stream: ambience is not simulation and
@@ -33,7 +33,7 @@
 
 import { battleSteps } from './battleSteps'
 import { Place } from './ears'
-import type { Ears, Sounding } from './ears'
+import type { Ears } from './ears'
 
 /** The exe's `rand()`: a whole number in 0..0x7FFF (0x4AE3E0). */
 export type CrtRand = () => number
@@ -99,8 +99,6 @@ export interface Ambience {
   /** The battle has run this many of the ENGINE's steps (`snapshot.step`):
    * every battle step since the last call runs the routine once. */
   update(engineSteps: number): void
-  /** Cut every play still sounding: the pause opening. */
-  silence(): void
   /** Every play, in order — a spec's only ear. */
   heard(): AmbientPlay[]
 }
@@ -115,7 +113,6 @@ export function createAmbience(
   const rand = parts.rand ?? wallRand
   const counters = FAMILIES.map(() => -1)
   const plays: AmbientPlay[] = []
-  let sounding: Sounding[] = []
   let frame = 0
 
   const play = (family: Family): void => {
@@ -126,10 +123,8 @@ export function createAmbience(
     const rolled = VOLUME_FLOOR + (rand() & VOLUME_SPREAD)
     const sound = family.sounds[family.pick(rand())]
     plays.push({ frame, sound, rolled, pitch, bearing })
-    sounding = sounding.filter((one) => !one.done())
-    sounding.push(
-      ears.play({ sound, volume: rolled, pitch, place: Place.Point }, { distance: AMBIENT_DISTANCE, bearing })
-    )
+    // The handle is dropped, as the exe drops it (0x491C13).
+    ears.play({ sound, volume: rolled, pitch, place: Place.Point }, { distance: AMBIENT_DISTANCE, bearing })
   }
 
   const step = (): void => {
@@ -146,10 +141,6 @@ export function createAmbience(
     update(engineSteps) {
       const to = battleSteps(engineSteps)
       while (frame < to) step()
-    },
-    silence() {
-      for (const one of sounding) one.stop()
-      sounding = []
     },
     heard: () => plays.map((one) => ({ ...one }))
   }

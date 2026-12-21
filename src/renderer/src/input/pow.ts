@@ -342,6 +342,10 @@ export interface DebugHooks {
   paintAmbient(live: boolean): void
   /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
   ambient(): AmbientView | null
+  /** Let `skill`'s round go from no muzzle at `at`, game space, on the exe's
+   * `aim` — 0x400 straight up — and no heading (lib/game/bullets.ts,
+   * `Bullets.release`): false when `skill` is not a gun. */
+  looseRound(skill: number, at: { x: number; y: number; z: number }, aim: number): boolean
   /** The animals as drawn (three/animalArt.ts): the model, and the centre and
    * radius of its bounds, game space. */
   animalsDrawn(): { name: string; x: number; y: number; z: number; radius: number }[]
@@ -658,9 +662,6 @@ declare global {
       /** LOAD GAME and SAVE ARMY — the eight slots (ui/slotScreen.ts). */
       loadScreen?: BarScreenView
       saveScreen?: BarScreenView
-      /** MISSION SELECT — the completed missions and their PP records
-       * (ui/missionSelect.ts). */
-      missionSelect?: BarScreenView
       /** CHEAT LEVEL SELECT — record 44, the seven boxes of the scrolling
        * list; `selected` is the cursor (ui/cheatLevelSelect.ts). */
       cheatLevelSelect?: BarScreenView

@@ -15,8 +15,16 @@
 // lib/game/battle/ambientGate.ts), the flight in the world's (`update`,
 // lib/game/engine.ts), whatever mode the battle is in.
 //
-// It never leaves: nothing but a hit ends it (0x49ABA1 → 0x49C850 → 0x49ABB9),
-// and nothing can hit it yet (docs/todo/ambient-airship.md).
+// It never leaves: nothing but a hit ends it (0x49ABA1 → 0x49C850 → 0x49ABB9).
+// Its body is in the physics (0x499ECA), so its box is one of the collision
+// world's from the frame it is sent, moved with it every frame
+// (lib/game/ambientBody.ts); a round stopped in it or a blast that reaches it
+// takes its one point through the vehicle's TakeDamage (0x49A1F0,
+// lib/game/hullDamage.ts), and on its next update — its flight's frame first,
+// then the wreck test (0x49ABB4, 0x49ABB9) — it is gone, its box and its drone
+// with it (0x49AFE5; the base destructor's stop, 0x4A7F0B,
+// `objects/airship-drone-stop.md`). What the wreck arm does in between — its
+// bang, its blast and its crate — is #672.
 //
 // What whoever draws it needs is `view`, the snapshot's `ambient`; its drone is
 // the `drone` event the strike airships' is, named apart from theirs
@@ -26,8 +34,13 @@
 
 import { ambientRoll, sendAmbient, sendsAmbient, stepAmbient } from './ambientAirship'
 import type { AmbientAirship } from './ambientAirship'
+import { ambientBox, ambientHealth, ambientPose, standingAmbient } from './ambientBody'
 import type { AirshipView } from './airships'
 import { FRAME_SECONDS } from './ballistics'
+import { roundOnHull, takeDamage } from './hullDamage'
+import type { HullHealth, Hulls } from './hullDamage'
+import type { ObstacleField } from './obstacles'
+import { DAMAGE_UNIT } from './projectile'
 import type { Emit } from './events'
 import { exeRand } from './random'
 import type { Random } from './random'
@@ -64,6 +77,9 @@ export interface AmbientSky {
   strikes(): number
   /** The battle's one stream (lib/game/random.ts). */
   random: Random
+  /** The collision world its box is put in, moved through and taken out of
+   * (lib/game/obstacles.ts). */
+  boxes: Pick<ObstacleField, 'add' | 'moveTo' | 'discard'>
 }
 
 export interface AmbientAirships {
@@ -71,21 +87,34 @@ export interface AmbientAirships {
    * and the airship it sends (0x491699..0x4916D5). `charging` is the fire
    * gauge, `[game+0x4E4]`. */
   pass(delta: number, charging: boolean): void
-  /** Fly it, a whole exe frame at a time (0x49C850). */
+  /** Fly it, a whole exe frame at a time (0x49C850), and take it away on the
+   * frame after it is downed (0x49ABB9..0x49AFE5). */
   update(delta: number): void
   /** The one in the air, or null. */
   flight(): Readonly<AmbientAirship> | null
   /** …as whoever draws it needs it, or null: where it is, its heading in this
    * engine's terms and its roll. */
   view(): AmbientView | null
+  /** The one in the air as a blast meets it, the way a ground hull is
+   * (lib/game/hullDamage.ts, `Hulls.standing`): none, or one, downed or not. */
+  standing: Hulls['standing']
+  /** A blast's share reached it: `Vehicle::OnHit` 0x49C650, the same as a
+   * ground hull's (`Hulls.blasted`) — TakeDamage with the share cut to points,
+   * and the clang on every blast that reaches it (0x49C744). */
+  blasted: Hulls['blasted']
+  /** A round stopped in the box with this id: the row's whole damage for the
+   * gun kinds (`roundOnHull`, 0x43832D), as a ground hull takes it. */
+  shot: Hulls['shot']
 }
 
 export function createAmbientAirships(
-  { ceiling, networkGame, strikes, random }: AmbientSky,
+  { ceiling, networkGame, strikes, random, boxes }: AmbientSky,
   emit: Emit
 ): AmbientAirships {
   const rand = exeRand(random)
   let ship: AmbientAirship | null = null
+  /** Its health, `[veh+0x4C]`, and whether it is downed, `[veh+0x170] = 3`. */
+  let health: HullHealth | null = null
   /** The name of the one in the air (`FIRST_NAME`), and of the next. */
   let id = FIRST_NAME
   let next = FIRST_NAME
@@ -97,12 +126,38 @@ export function createAmbientAirships(
   /** One frame of its flight, and its drone announced when the frame moved it:
    * `EN_BIP` started at volume 0 and pitch 112 on the step its ramp reaches
    * 0x18, then each step of the fade (0x49C8FB..0x49C950) — the strike
-   * airships' event (lib/game/airships.ts, `tune`). */
+   * airships' event (lib/game/airships.ts, `tune`). Its box goes where the
+   * frame took it. */
   const frame = (flying: AmbientAirship): void => {
     const was = { playing: flying.playing, volume: flying.volume, pitch: flying.pitch }
     stepAmbient(flying, rand)
+    boxes.moveTo(id, ambientPose(flying))
     if (flying.playing === was.playing && flying.volume === was.volume && flying.pitch === was.pitch) return
     emit({ kind: 'drone', ship: id, playing: flying.playing, volume: flying.volume, pitch: flying.pitch })
+  }
+
+  /**
+   * **Downed, it goes**: the wreck test after the flight (0x49ABB9) finds state
+   * 3 and the arm ends `[veh+0x31] = 1` (0x49AFE5); the world step deletes it in
+   * the same pass (0x4A8985..0x4A899F), its body and box with it
+   * (`objects/vehicle-wreck.md` § The destructor), and the object base's
+   * destructor stops its drone, whose handle it keeps in `[veh+0x20]`
+   * (0x4A7F02..0x4A7F0B, `objects/airship-drone-stop.md`). The count the gate
+   * reads drops with it (0x49A0EA): the next one may come.
+   */
+  const go = (flying: AmbientAirship): void => {
+    if (flying.playing) emit({ kind: 'drone', ship: id, playing: false, volume: flying.volume, pitch: flying.pitch })
+    boxes.discard(id)
+    ship = null
+    health = null
+    carry = 0
+  }
+
+  /** TakeDamage (lib/game/hullDamage.ts, `takeDamage`), its number over the
+   * airship when it floats one (0x49A20E). */
+  const hurt = (at: Readonly<AmbientAirship>, hull: HullHealth, amount: number): void => {
+    if (!takeDamage(hull, amount, false)) return
+    emit({ kind: 'damaged', at: { x: at.x, y: at.y, z: at.z }, amount: amount / DAMAGE_UNIT, structure: true })
   }
 
   return {
@@ -114,17 +169,22 @@ export function createAmbientAirships(
         if (!sendsAmbient(charging, networkGame, alive, rand)) continue
         ship = sendAmbient(ceiling, rand)
         id = next--
+        health = ambientHealth(id)
+        // Its body is built in the physics (0x47079B, 0x499ECA).
+        boxes.add(ambientBox(ship, id))
         // The world's half of this very step flies its first frame.
         carry = FRAME_SECONDS
       }
     },
     update(delta) {
-      if (ship === null) return
       carry += delta
-      while (carry >= FRAME_SECONDS) {
+      while (ship !== null && carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
-        frame(ship)
+        const flying = ship
+        frame(flying)
+        if (health !== null && health.wrecked) go(flying)
       }
+      if (ship === null) carry = 0
     },
     flight: () => ship,
     view: () =>
@@ -137,6 +197,18 @@ export function createAmbientAirships(
             z: ship.z,
             heading: headingOfYaw(ship.heading),
             roll: -ambientRoll(ship)
-          }
+          },
+    standing: () => (ship === null || health === null ? [] : [standingAmbient(ship, health)]),
+    blasted(one, amount) {
+      if (ship === null || health === null || one.hull.id !== id) return
+      hurt(ship, health, amount)
+      emit({ kind: 'clanged', at: { ...one.at } })
+    },
+    shot(hit, skill) {
+      if (ship === null || health === null || hit !== id) return
+      const amount = roundOnHull(skill)
+      if (amount === null) return
+      hurt(ship, health, amount)
+    }
   }
 }

@@ -42,6 +42,8 @@
 // The remake keeps the rotations per PIG, by the battle's `PigId`, the way
 // the exe keeps them on each pig's own slot.
 
+import { playHoldable } from './holdable'
+import type { Holdable } from './holdable'
 import { context, speechOut, wakeAudio } from './mixer'
 import { SKIN_SPEECH } from '../../../lib/game/nations'
 import { Rotation, freshRotations, nextLine } from '../../../lib/game/voiceRotations'
@@ -170,8 +172,16 @@ export interface PigVoice {
    * (lib/game/face/roll.ts). */
   speakers(): ReadonlySet<PigId>
   /** SPEECH turned off in the pause: the pig line up is cut short
-   * (0x43C270([mgr+0x148]) at 0x492406), and a shot it held goes. */
+   * (0x43C270([mgr+0x148]) at 0x492406), and a shot it held goes — a line the
+   * pause holds among them, which nothing brings back. */
   speechOff(): void
+  /** The pause opens: the line up stops dead, its place kept, and one still
+   * loading waits (0x43CFC0(1) at 0x43A69F; audio/holdable.ts). It stays up,
+   * so a shot it holds waits on. */
+  hold(): void
+  /** The pause closes: the held line carries on from the syllable it stopped
+   * at (0x43CFC0(0) at 0x43A754). */
+  resume(): void
   dispose(): void
 }
 
@@ -245,7 +255,9 @@ export function createPigVoice(
    */
   const lines = createPigLines(gates)
   /** What is sounding for each line that got going. */
-  const sounding = new Map<PigLine, AudioBufferSourceNode>()
+  const sounding = new Map<PigLine, Holdable>()
+  /** The pause holds the line up, and one whose file lands meanwhile waits. */
+  let held = false
   /** Cut `line` short: stopped if it got going, never started if not. */
   const cut = (line: PigLine): void => {
     const going = sounding.get(line)
@@ -258,24 +270,24 @@ export function createPigVoice(
     if (!lines.current(line)) return
     const ctx = context()
     const buffer = buffers.get(path)
-    if (!ctx || !buffer || disposed) {
+    // A pig's line is placed in the world: the master as it stands is on it
+    // (audio/mixer.ts, `speechOut`).
+    const out = speechOut()
+    if (!ctx || !buffer || !out || disposed) {
       lines.end(line)
       return
     }
-    // Through the pause-aware wake (audio/mixer.ts): a cue must not un-mute a pause.
+    // Chromium keeps the context suspended until the page has been clicked.
     wakeAudio()
-    const playing = ctx.createBufferSource()
-    playing.buffer = buffer
     // The line's base volume, on the scale every cue here uses (audio/battle.ts).
     const loudness = ctx.createGain()
     loudness.gain.value = volume / 100
-    playing.connect(loudness).connect(speechOut() ?? ctx.destination)
-    playing.onended = (): void => {
+    loudness.connect(out)
+    const ended = (): void => {
       sounding.delete(line)
       lines.end(line)
     }
-    sounding.set(line, playing)
-    playing.start()
+    sounding.set(line, playHoldable(ctx, buffer, loudness, ended, held))
   }
 
   const load = async (path: string): Promise<void> => {
@@ -339,8 +351,17 @@ export function createPigVoice(
       return new Set(pig === null ? [] : [pig])
     },
     speechOff() {
+      held = false
       const up = lines.cut()
       if (up) cut(up)
+    },
+    hold() {
+      held = true
+      for (const going of sounding.values()) going.hold()
+    },
+    resume() {
+      held = false
+      for (const going of sounding.values()) going.resume()
     },
     dispose() {
       disposed = true

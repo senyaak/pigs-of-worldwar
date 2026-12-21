@@ -11,7 +11,7 @@
 // Each frame the battle is frozen and the same look, from a fixed eye, is drawn with
 // the effects and without them: frozen, the two differ by the effects and nothing
 // else. The freezing starts only once the fireball is up, never across the press
-// that sets the grenade off: a pause suspends the one audio context and lets go of
+// that sets the grenade off: a pause holds the spoken line and lets go of
 // every held and latched key (ui/battle/pause.ts), so a freeze every frame from
 // before the press could take the press with it (docs/testing.md, "A freeze is
 // not free"; #528). The pixels read are those under each fireball sprite's centre

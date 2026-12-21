@@ -487,6 +487,7 @@ export const exposeDebug = (core: SceneCore): void => {
     },
     paintAmbient: (live) => core.ambientArt.paint(live),
     ambient: () => engine.ambient.view(),
+    looseRound: (skill, at, aim) => shots.release(skill, at, 0, aim, undefined),
     animalsDrawn: () => {
       root.updateMatrixWorld(true)
       return core.animalArt.drawn().map((mesh) => {

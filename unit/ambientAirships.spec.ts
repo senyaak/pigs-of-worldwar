@@ -31,6 +31,7 @@ import type { BattleBus, BattleEvent, Emit } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { give } from '../src/lib/game/inventory'
+import { ObstacleField } from '../src/lib/game/obstacles'
 import { SKILL } from '../src/lib/game/skills'
 import type { Bone } from '../src/lib/formats/hir'
 import { headingOfYaw } from '../src/lib/game/targeting'
@@ -58,7 +59,7 @@ const REFUSED = 1
 const frame = FRAME_SECONDS + 1e-9
 
 const sky = (over: Partial<AmbientSky> & Pick<AmbientSky, 'random'>, emit: Emit = () => {}): AmbientAirships =>
-  createAmbientAirships({ ceiling: CEILING, networkGame: false, strikes: () => 0, ...over }, emit)
+  createAmbientAirships({ ceiling: CEILING, networkGame: false, strikes: () => 0, boxes: new ObstacleField([]), ...over }, emit)
 
 test('#668 R1: the gate is put once to every exe frame of NORMAL MODE, whatever the step', { tag: '@nodata' }, () => {
   // exe: objects/airship.md, 0x4916AD — one roll a pass, and a pass is a battle
@@ -495,4 +496,23 @@ test('#670 R2: its drone and a strike airship’s under it are two loops, not on
   // exe: 0x49C950 with [veh+0x176] = 0x1E (0x499ECA) — the ambient one ends at
   // 32, whatever the strike's does.
   expect(ships.get(-1)).toBe(32)
+})
+
+test('#671 R1, R2: in a whole battle, a rifle round loosed up under it stops in its box and downs it', { tag: '@nodata' }, () => {
+  const one = inPlay()
+  one.until(() => one.engine.ambient.flight() !== null, 'the ambient airship')
+  const ship = flightOf(one)
+  const hurt: BattleEvent[] = []
+  one.bus.on((event) => {
+    if (event.kind === 'damaged' && event.structure === true) hurt.push(event)
+  })
+  // 7 RIFLE's round from no muzzle, 200 under its box (1024 each way, 0x499D5B;
+  // Y-down, so under is +y), straight up: the exe's aim 0x400.
+  expect(one.engine.shots.release(7, { x: ship.x, y: ship.y + 1224, z: ship.z }, 0, 0x400, undefined)).toBe(true)
+  one.until(() => one.engine.ambient.flight() === null, 'the ambient airship downed')
+  // exe: 0x43832D — the round's whole 0xA00 off its one point (0x4C2244, 0x4D94DC);
+  // 0x49AFE5 — gone on its next update, and the round stopped in it, not past it.
+  expect(hurt.map((event) => (event.kind === 'damaged' ? event.amount : 0))).toEqual([20])
+  expect(one.engine.snapshot().ambient).toBeNull()
+  expect(one.engine.shots.live()).toEqual([])
 })

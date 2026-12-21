@@ -381,6 +381,11 @@ export interface DebugParts {
   paintAmbient: (live: boolean) => void
   /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
   ambient: () => AmbientView | null
+  /** Let a gun's round go from no muzzle, at a point of game space on the exe's
+   * aim, as a super grenade's burst lets its ten go (lib/game/bullets.ts,
+   * `Bullets.release`): what can reach the ambient airship high over the map
+   * (e2e/002/ambient-airship-hit.spec.ts). False when `skill` is not a gun. */
+  looseRound: (skill: number, at: { x: number; y: number; z: number }, aim: number) => boolean
   /** The animals as drawn (three/animalArt.ts): the model and the centre and
    * radius of its bounds, game space. */
   animalsDrawn: () => DrawnAnimal[]
@@ -803,6 +808,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       ambientDrawn: () => parts.ambientDrawn(),
       paintAmbient: (live: boolean) => parts.paintAmbient(live),
       ambient: () => parts.ambient(),
+      looseRound: (skill: number, at: { x: number; y: number; z: number }, aim: number) => parts.looseRound(skill, at, aim),
       /** The animals, read off what the scene draws, and the engine's. */
       animalsDrawn: () => parts.animalsDrawn(),
       paintAnimals: (live: boolean) => parts.paintAnimals(live),

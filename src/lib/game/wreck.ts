@@ -192,6 +192,9 @@ export interface WreckParts {
   setDown: (pig: Pig, origin: Point) => void
   /** The ground vehicles a blast can break (lib/game/hullDamage.ts). */
   hulls: Hulls
+  /** …and the AMBIENT AIRSHIP, the one flying hull a blast reaches
+   * (lib/game/ambientAirships.ts). */
+  ambient: Pick<Hulls, 'standing' | 'blasted'>
 }
 
 /** The buildings, and the ground vehicles beside them, as a blast sees them
@@ -216,6 +219,10 @@ export interface Wrecks {
   /** …and the ground vehicles, whose health is their own module's
    * (lib/game/hullDamage.ts): a blast reaches them beside the buildings. */
   hulls: Hulls
+  /** …and the ambient airship, whose body is in the physics (0x499ECA): its
+   * contact handler is the vehicle's, `Vehicle::OnHit` 0x49C650, and its health
+   * its own module's (lib/game/ambientAirships.ts). None, or one. */
+  ambient: Pick<Hulls, 'standing' | 'blasted'>
   /** The finish: everyone inside put out (`setOutSpot`), before the wreck's own
    * blast goes off. `at` is where they sit: a building's own position, or a
    * hull's body, which seats every pig inside there each frame (0x49A490,
@@ -234,6 +241,7 @@ export function createWrecks(parts: WreckParts): Wrecks {
     sheltered: parts.inside,
     rings: (kind) => ringsMetal(kind, parts.random),
     hulls: parts.hulls,
+    ambient: parts.ambient,
     finish(at) {
       // The occupant list is walked head first (0x43F68F..0x43F6A7; a hull's
       // 0x49A1CE), which is the order they got in.

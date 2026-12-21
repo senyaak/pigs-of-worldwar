@@ -31,8 +31,8 @@ export interface MouseRows {
   /** The row the pointer rests on, or −1 — what a screen walks its light
    * toward. A CLICK seeds it too: a pointer that arrived on a screen already
    * parked over a row has never moved, and waiting for `mousemove` left that
-   * screen stone dead (play: "select mission не реагирует на мышь" — squad's
-   * REPLAY MISSIONS opens the list under the very pixel just clicked). */
+   * screen stone dead (play's report, 2026-08-26: a list opened under the
+   * very pixel just clicked did not answer it). */
   hovered(): number
   /**
    * True ONCE when a click is QUEUED on the row the light has reached — the

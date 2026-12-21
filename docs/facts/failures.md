@@ -43,7 +43,7 @@ one does one of these (`e2e/failures.spec.ts`):
 - **Reports it, and goes on without the thing.** The sounds, music and voices
   (`src/renderer/src/audio/`), the hats, skins, canopy, sky and the rest of a
   battle's dressing (`ui/battle/open.ts`, `ui/teamScreen.ts`), a screen's words
-  (`ui/briefing.ts`, `ui/debrief.ts`, `ui/missionSelect.ts`), the weapon in the
+  (`ui/briefing.ts`, `ui/debrief.ts`), the weapon in the
   hand (`three/heldWeapon.ts`), the asset viewers.
 - **Reports it, and stays where it is.** A battle whose ground, words or pig art
   will not load does not open, and an asset viewer does not change view.

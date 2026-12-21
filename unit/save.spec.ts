@@ -11,13 +11,9 @@ import { CAMPAIGN, CAMPAIGN_LENGTH, MAP_NAMES, mapAt, mapId, missionNameIndex } 
 import { RETURNING, SQUAD_SIZE, fall, newSquad, regroup, standing, standingCount, voiced } from '../src/lib/game/roster'
 import {
   answerTraining,
-  bankReplay,
   finishMission,
-  foughtAt,
-  gainedOver,
   isComplete,
   medalCount,
-  medalsAt,
   medalsWon,
   missionReward,
   newGame,
@@ -189,16 +185,14 @@ test('#699 a v6 save migrates: every pig\'s face is its identity, its origin the
   // build could field (frontend/mardy-pigs.md § The pigs).
   const save = {
     ...newGame('OLD SIX', 3, newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6], 3), '2026-12-20T00:00:00.000Z'),
-    position: 2,
-    fought: [[], [{ name: 'DEN', identity: 2, face: 2, origin: 3, rank: 0 }]]
+    position: 2
   }
   const v6 = JSON.parse(serialise(save, newArmySettings())) as {
     version: number
     squad: { face?: number; origin?: number }[]
-    fought: { face?: number; origin?: number }[][]
   }
   v6.version = 6
-  for (const pig of [...v6.squad, ...v6.fought.flat()]) {
+  for (const pig of v6.squad) {
     delete pig.face
     delete pig.origin
   }
@@ -362,99 +356,33 @@ test('the table is filled where it is short, and kept where it is not', { tag: '
 
 
 
-test('a medal is tied to WHAT it was for, and a replay fetches the missing one', { tag: '@nodata' }, () => {
-  let save = newGame('PIGS', 0, squadOf(), '2026-08-26T00:00:00Z')
-  save = { ...save, position: 3, tokens: 10 }
-
-  // A first run that FINISHES but loses a pig, taking one of the level's
-  // pickups: two medals, and the survival one is not among them.
-  const first = medalsWon(3, 1, [77])
-  const won = finishMission(save, save.squad, 12, '2026-08-26T00:01:00Z', first)
-  expect(medalsAt(won, 3)).toEqual({ completed: true, survived: false, specials: [77] })
-  expect(medalCount(medalsAt(won, 3))).toBe(2)
+test('#703 R3: a won mission keeps no record of its medals or its squad', { tag: '@nodata' }, () => {
+  // exe: the team record holds no per-mission medal or squad record
+  // (army/notes.md § Header, +0x00..+0x6F; the pig slots from +0x70): a win
+  // steps the position and pays its award, and there is nothing to replay or
+  // bank against (frontend/cheat-mission-select.md, 0x42C106).
+  const save = { ...newGame('PIGS', 0, squadOf(), '2026-08-26T00:00:00Z'), position: 3, tokens: 10 }
+  const won = finishMission(save, save.squad, 12, '2026-08-26T00:01:00Z')
   expect(won.position).toBe(4)
-
-  // THE POINT OF THE SHAPE. A replay that finishes clean but never touches
-  // the pickup earns two medals again - and a COUNT would have paid nothing,
-  // 2 against 2. What is new is the SURVIVAL one, and it pays exactly that.
-  const clean = medalsWon(3, 0, [])
-  expect(medalCount(clean)).toBe(2)
-  expect(gainedOver(medalsAt(won, 3), clean)).toBe(1)
-  const banked = bankReplay(won, 3, clean, '2026-08-26T00:02:00Z')!
-  expect(banked).not.toBeNull()
-  expect(banked.tokens).toBe(won.tokens + 1)
-  // …and the record now holds all three, the pickup from the first run
-  // included: a replay never takes a medal away.
-  expect(medalsAt(banked, 3)).toEqual({ completed: true, survived: true, specials: [77] })
-
-  // Another pickup on the same level is another medal.
-  const second = bankReplay(banked, 3, medalsWon(3, 1, [78]), '2026-08-26T00:03:00Z')!
-  expect(medalsAt(second, 3)!.specials).toEqual([77, 78])
-  expect(second.tokens).toBe(banked.tokens + 1)
-
-  // A run that earns nothing the record lacks banks nothing at all - the
-  // same pickup twice over included.
-  expect(bankReplay(second, 3, medalsWon(3, 0, [77]), '2026-08-26T00:04:00Z')).toBeNull()
-  expect(bankReplay(second, 3, medalsWon(3, 1, []), '2026-08-26T00:04:00Z')).toBeNull()
+  expect(won.tokens).toBe(12)
+  expect(Object.keys(won)).not.toContain('medals')
+  expect(Object.keys(won)).not.toContain('fought')
+  expect(Object.keys(JSON.parse(serialise(won, newArmySettings())) as object)).not.toContain('medals')
+  // A run's own medals are still counted for its award (0x484EFF).
+  expect(medalCount(medalsWon(3, 1, [77]))).toBe(2)
 })
 
-test('a save from before the medals is read as holding NONE', { tag: '@nodata' }, () => {
-  const save = newGame('PIGS', 0, squadOf(), '2026-08-26T00:00:00Z')
-  const old = JSON.parse(serialise({ ...save, position: 3 }, newArmySettings()))
-  delete old.medals
-  const read = parse(JSON.stringify(old))!
-  // Nothing is counted back up from the old `best` number: which medal a
-  // token stood for is exactly what that number threw away (`[play]`).
-  expect(read.medals).toEqual([])
-  expect(medalsAt(read, 1)).toBeNull()
-  // A malformed row reads as no record and costs no other row.
-  const holed = JSON.parse(serialise({ ...save, position: 3 }, newArmySettings()))
-  holed.medals = [null, { completed: true, survived: true, specials: [4, 4, 2] }, 'nonsense']
-  const mixed = parse(JSON.stringify(holed))!
-  expect(medalsAt(mixed, 1)).toEqual({ completed: true, survived: true, specials: [2, 4] })
-  expect(medalsAt(mixed, 0)).toBeNull()
-  expect(medalsAt(mixed, 2)).toBeNull()
-})
-
-test('finishMission records WHO fought, with the ranks they wore', { tag: '@nodata' }, () => {
-  let save = newGame('PIGS', 0, squadOf(), '2026-08-26T00:00:00Z')
-  // ESTU fields three; the second wears a rank the roster may later outgrow.
-  save = { ...save, position: 1 }
-  save.squad[1].rank = 5
-  const squad = save.squad.map((pig) => ({ ...pig }))
-  fall(squad, 2)
-  const won = finishMission(save, squad, 0, '2026-08-26T00:01:00Z')
-  // The record is the FIELDED three as the battle left them — the fallen one
-  // included, because it fought — and it survives the pig's own promotion.
-  expect(foughtAt(won, 1)).toEqual([
-    { name: 'JONES', identity: 8, face: 8, origin: 0, rank: 0 },
-    { name: 'DEN', identity: 2, face: 2, origin: 0, rank: 5 },
-    { name: 'BASIL', identity: 4, face: 4, origin: 0, rank: 0 }
-  ])
-  // A position never finished has no record to field.
-  expect(foughtAt(won, 2)).toBeNull()
-  // …and the record reads the same off a round trip through the file.
-  expect(foughtAt(parse(serialise(won, newArmySettings()))!, 1)).toEqual(foughtAt(won, 1))
-})
-
-test('a save from before `fought` gets NOTHING invented', { tag: '@nodata' }, () => {
-  const save = newGame('PIGS', 0, squadOf(), '2026-08-26T00:00:00Z')
-  const old = JSON.parse(serialise({ ...save, position: 3 }, newArmySettings()))
-  delete old.fought
-  const read = parse(JSON.stringify(old))!
-  // The record is READ, never worked out: the live roster is a different
-  // squad the moment anyone dies, so a position with no record simply has
-  // none, and MISSION SELECT locks that row (`[play]`, 2026-08-26).
-  expect(read.fought).toEqual([])
-  expect(foughtAt(read, 1)).toBeNull()
-  expect(foughtAt(read, 2)).toBeNull()
-  // Rubbish in a row reads the same as absent, and costs no other row.
-  const holed = JSON.parse(serialise({ ...save, position: 3 }, newArmySettings()))
-  holed.fought = [null, [{ name: 'JONES', identity: 8, face: 8, origin: 0, rank: 2 }], ['nonsense']]
-  const mixed = parse(JSON.stringify(holed))!
-  expect(foughtAt(mixed, 1)).toEqual([{ name: 'JONES', identity: 8, face: 8, origin: 0, rank: 2 }])
-  expect(foughtAt(mixed, 0)).toBeNull()
-  expect(foughtAt(mixed, 2)).toBeNull()
+test('#703 a save that still carries the replay\'s records reads, both dropped at the door', { tag: '@nodata' }, () => {
+  // The records were the remake's own (`[deliberate]` MISSION SELECT, gone
+  // with #703); the exe's record keeps neither (army/notes.md § Header). A
+  // file written while they existed reads like any other.
+  const save = { ...newGame('PIGS', 0, squadOf(), '2026-08-26T00:00:00Z'), position: 3, tokens: 4 }
+  const old = JSON.parse(serialise(save, newArmySettings())) as Record<'medals' | 'fought', unknown>
+  old.medals = [null, { completed: true, survived: true, specials: [2, 4] }]
+  old.fought = [[], [{ name: 'JONES', identity: 8, face: 8, origin: 0, rank: 2 }]]
+  const read = parse(JSON.stringify(old))
+  expect(read).toEqual({ ...save, settings: newArmySettings() })
+  expect(read && read.tokens).toBe(4)
 })
 
 // THE VOICE ROTATIONS ride the save. The exe keeps each pig's three counters
