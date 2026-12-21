@@ -157,3 +157,20 @@ test('R2: the tank\'s 47, 48 and 49 fly as the models of rows 436, 437 and 439',
   expect(SPAWNED_MODELS).toContain('WE_SUPAB')
   expect(SPAWNED_MODELS).toContain('WE_BAZZ')
 })
+
+const TNT = 37
+
+test('R1 (#759): a laid TNT is the map\'s WE_TNT2, row 441; the hand keeps WE_TNT', { tag: '@nodata' }, () => {
+  // exe: weapons/mines/tnt-super-tnt.md — skill 37's record +0x10 at 0x4D7EA0
+  // is 0x1B9 = 441 (kind 53).
+  expect(lobOf(TNT)?.id).toBe(441)
+  // exe: objects/name-table.md — row 441 of 0x4D9680 is `WE_TNT2`.
+  expect(projectileModel(TNT)).toBe('WE_TNT2')
+  // UNCHANGED: what is in the HAND is model 15, `WE_TNT` (weapons/notes.md,
+  // the weapon table's MODEL field: 37 TNT → 15).
+  expect(weaponModelName(TNT)).toBe('WE_TNT')
+  // It comes off the map (weapons/laid-mine-draw.md, 0x45E3D3 → 0x4A6D00); no
+  // POG record places one, and `WE_TNT2` is in all 61 `Maps/*.MAD` and not in
+  // `Chars/WEAPONS.MAD` (measured, `grep -l WE_TNT2.VTX`, 2026-12-21).
+  expect(SPAWNED_MODELS).toContain('WE_TNT2')
+})

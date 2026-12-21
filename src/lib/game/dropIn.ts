@@ -83,6 +83,10 @@ export interface DropIn {
  * (lib/game/parachute.ts, `DropLift`): the player's from the loader's pass,
  * everyone else's from the constructor's arm, 512 lower.
  *
+ * Each lift is above where the pig was BUILT, read back off its body — its
+ * marker, which may stand on a tower rather than the ground (0x466FF7..0x46701B,
+ * 0x4a67a6; lib/game/muster.ts, `builtAt`).
+ *
  * The spread is the exe's own `rand & 0x1ff`, rolled once per pig off the
  * battle's stream, so a squad arrives over a beat rather than all together.
  *
@@ -102,7 +106,7 @@ export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropI
   const arrivals: Arrival[] = []
   for (const pig of pigs) {
     if (pig.drop === null) continue
-    const drop = createDrop(restingY(query, pig.position.x, pig.position.z), world.random(), pig.drop)
+    const drop = createDrop(pig.position.y, world.random(), pig.drop)
     pig.position = { ...pig.position, y: drop.y }
     emit({ kind: 'dropOpened', pig: pig.id, sounded: false })
     emit({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })

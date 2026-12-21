@@ -4,8 +4,8 @@
 //
 // exe: effects/fuse.md, 0x48B85C — ten orange records on the top of the charge,
 // re-seated 0x3C over it (0x432447; lib/game/fuse.ts, `fuseSeat`) and thrown up. The
-// charge's own sticks are orange too (three/grenades.ts, `STAND`), so the look is
-// ABOVE that seat, where the specks fly.
+// charge's own model, the map's `WE_TNT2` (lib/game/ammo.ts), is drawn round that
+// seat, so the look is ABOVE it, where the specks fly.
 //
 // On a dark green map, because the flame is LIGHT, added to what is behind it:
 // over CAMP's snow the channels are already near full and there is no orange left
