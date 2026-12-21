@@ -459,6 +459,44 @@ const trippedShown = (page: Page): Promise<number> =>
       (window as unknown as { pow: { debug: { minesTripped(): number } } }).pow.debug.minesTripped()
   )
 
+/** The acting pig's flight, sampled in the page every frame: where its DRAWN
+ * body stood when the sampling began (`currentNodeY`, game space, Y-down), and
+ * the highest point it reached with the engine's x and z there. Runs until the
+ * pig has been up and come back down, or ten seconds have gone: a pig that never
+ * leaves the ground is a failure of the assertion after it, not a hang. */
+const flightOf = (
+  page: Page
+): Promise<{ standing: number; top: { x: number; y: number; z: number } }> =>
+  page.evaluate(
+    () =>
+      new Promise<{ standing: number; top: { x: number; y: number; z: number } }>((done) => {
+        const debug = (
+          window as unknown as {
+            pow: { debug: { currentPig(): { x: number; z: number }; currentNodeY(): number } }
+          }
+        ).pow.debug
+        // A deadline, not a frame count: a window not in front is throttled,
+        // and the frame loop with it (the TNT test below).
+        const until = performance.now() + 10_000
+        const begin = (): void => {
+          const standing = debug.currentNodeY()
+          let top = { ...debug.currentPig(), y: standing }
+          const tick = (): void => {
+            const y = debug.currentNodeY()
+            if (y < top.y) top = { ...debug.currentPig(), y }
+            const down = standing - top.y > 50 && standing - y < 10
+            if (down || performance.now() > until) done({ standing, top })
+            else requestAnimationFrame(tick)
+          }
+          tick()
+        }
+        // Two frames in, so the scene has drawn the pig where the warp put it;
+        // the mine's fuse is twelve frames at the least (MINE_FUSE_FRAMES), so
+        // nothing of the flight is missed.
+        requestAnimationFrame(() => requestAnimationFrame(begin))
+      })
+  )
+
 test('a pig that walks onto a MINE hears it and then loses twenty points', async ({ app }) => {
   const { page } = app
   await openBattle(page)
@@ -471,6 +509,10 @@ test('a pig that walks onto a MINE hears it and then loses twenty points', async
   const at = walkableMine()
   const quiet = (await sounds(page)).length
   await warp(page, at.x, at.z, 0)
+  // The flight is over in about two seconds, so it is SAMPLED IN THE PAGE, frame
+  // by frame, from the step onto the tile: a poll over a round trip can land
+  // either side of the top of it.
+  const flight = flightOf(page)
 
   // The CLICK first, and a mine counting down.
   await expect.poll(async () => (await counting(page)).length, { timeout: 4000 }).toBe(1)
@@ -488,24 +530,28 @@ test('a pig that walks onto a MINE hears it and then loses twenty points', async
   expect((await sounds(page)).slice(quiet)).toContain('E_1')
   await expect.poll(async () => (await hud(page)).health, { timeout: 4000 }).toBe(30)
 
-  // **AND IT IS THROWN OFF THE SPOT.** Play: "мины не отбрасывают — как и тнт",
+  // **AND IT IS THROWN — STRAIGHT UP.** Play: "мины не отбрасывают — как и тнт",
   // and then "это общая проблемма." The acting pig takes its flight on the state
   // the battle is already driving, the same one a jump uses (lib/game/battle.ts
   // `fling`, lib/game/tumble.ts).
   //
-  // Whether it is still ON a mine where it lands is not asserted and cannot be:
-  // CAMP's field is 99 tiles and a pig thrown across it may well find another,
-  // which is what a minefield is for. That a tile is ONE-SHOT is the pure spec's
-  // above.
-  await expect
-    .poll(
-      async () => {
-        const now = await debugState(page)
-        return Math.hypot(now.x - at.x, now.z - at.z)
-      },
-      { timeout: 5000, message: 'the blast to throw the pig off the tile' }
-    )
-    .toBeGreaterThan(50)
+  // Up, and not across: the pig stands on the very middle of the tile, the mine
+  // goes off on the ground there, so the burst is straight under the body's
+  // centre. exe: weapons/fire/blast-push-projectile.md § The push, 0x40A500 —
+  // the across runs along the bearing from the burst to the body, which has none
+  // here; 0x40A82A — the up is a flat twice the push whatever the bearing. So it
+  // leaves the ground, and at the top of the flight it is still over the spot it
+  // stood on. Where it comes to rest is the landing bounce's
+  // (lib/game/pigContact.ts) and is not asserted.
+  const { standing, top } = await flight
+  // Game space is Y-down, so higher is a smaller y. 50 is the pure spec's own
+  // "it never left the ground" (e2e/002/tumble.spec.ts): the drawn pig bobs a
+  // few units standing still.
+  expect(standing - top.y, 'the blast did not throw the pig up').toBeGreaterThan(50)
+  expect(
+    Math.hypot(top.x - at.x, top.z - at.z),
+    'a burst under the trotters has no across to give'
+  ).toBeLessThan(1)
 
   // …and NOTHING was ever drawn for the field it walked into: CAMP fields one
   // grunt, and a grunt cannot see a mine even standing on it (lib/game/mines.ts).

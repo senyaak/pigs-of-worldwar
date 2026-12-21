@@ -80,7 +80,10 @@
   beside the burst, under it or straight above it is thrown up alike, never down, and a
   burst on the body's centre throws it straight up. The same routine pushes a
   projectile. `blastPush` in `lib/game/blastPush.ts`, `blastThrow` in
-  `lib/game/blast.ts`; `unit/blast.spec.ts` and the benches pin it. It replaces the
+  `lib/game/blast.ts`; `unit/blast.spec.ts` and the benches pin it, and
+  `e2e/002/mines.spec.ts` in the running battle: a pig on the middle of a mine's
+  tile has the burst straight under it, goes up, and is still over its spot at the
+  top of the flight. It replaces the
   remake's stand-in, the 45° knock past the pig's footprint and straight up or down
   inside it (#223).
 - `[exe]` **A contact round goes off on a body it touches**, unless that body is a
