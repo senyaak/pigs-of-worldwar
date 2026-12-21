@@ -142,10 +142,11 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
     // A corpse whose dying PLAYS holds it (`settling`); one that lies waiting
     // does not, because what it waits for is the pass this beat ends in.
     // After a death this same beat is the exe's mode 14: fifteen quiet steps
-    // from the step the boots appear, held only by what the corpse's blast
-    // threw. The BOOTS hold nothing — their update never runs and their body
-    // is born asleep (`turns/aftermath.md` § After a death, 0x495340,
-    // 0x49539C; `damage/remains.md` § The boots' body).
+    // from the end of mode 15's watch, the boots already down, held only by
+    // what the corpse's blast threw (lib/game/battle/hurtWatch.ts). The BOOTS
+    // hold nothing — their update never runs and their body is born asleep
+    // (`turns/aftermath.md` § After a death, 0x495340, 0x49539C;
+    // `damage/remains.md` § The boots' body).
     const done = state.walkAway.update(delta, settling(core) || state.pending.length > 0)
     // A pig thrown by the charge it planted is still in the air, and the beat is
     // waiting for it (`settling`). Its flight owns its position for as long as it

@@ -151,7 +151,9 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   its turn (cause 3, 0x47041E); or the pass at the end of the turn (cause 5).
   The pass goes over the pigs once the field has been quiet for fifteen frames,
   puts a health under nought up to nought, kills the first one under a point,
-  marks it and watches it die, and looks again after fifteen more quiet frames:
+  marks it and watches it die — 2.98 s, or from 1.49 s on until any key, and
+  until its body is gone (mode 15, 0x4977FC, 0x491908..0x4919BA) — and looks
+  again after fifteen more quiet frames (mode 14, 0x4919B0, 0x495340):
   so they die one at a time, in the pigs' order and not the blows' (0x497760,
   0x4976E0, 0x467EC0, 0x49778A). The kill counts for the pig whose turn is
   ending, and the battle is decided only after it. `damage/dying-body.md` § No

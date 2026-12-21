@@ -523,8 +523,8 @@ export interface DebugParts {
   /** The beat at the END of a turn, and how many pigs are still in the water
    * (lib/game/walkAway.ts). Null while a turn is being played. */
   walkAway: () => { swimming: number } | null
-  /** The pig the turn's end has the camera on, left under twenty points —
-   * the exe's mode 16 (lib/game/battle/hurtWatch.ts) — or null. */
+  /** The pig the turn's end watches, dying or left under twenty points —
+   * the exe's mode 15 or 16 (lib/game/battle/hurtWatch.ts) — or null. */
   hurtWatch: () => Pig['id'] | null
   /** The SERGEANT's own beat, between the walk away and the handover
    * (lib/game/sergeant.ts). */
