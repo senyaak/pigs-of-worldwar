@@ -58,6 +58,7 @@ sees).
 
 - `[exe]` **Low pigs and plain trees on every machine**, whatever each player's
   own setting is (0x486155..0x48615E, 0x4A725E). The rule is built
-  (`battleLevel`, `swapTrees`); nothing starts a network game yet
-  ([../netplay.md](../netplay.md)), so `NETWORK_GAME` in `ui/battle/open.ts` is
-  false.
+  (`battleLevel`, `swapTrees`). The NETWORK screens start a network game
+  ([network-screens.md](network-screens.md)), but the battle does not know it
+  is one yet: `NETWORK_GAME` in `ui/battle/open.ts` is false until
+  senyaak/pigs-of-worldwar#718.

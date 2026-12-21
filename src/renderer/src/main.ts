@@ -36,6 +36,12 @@ import { initPlayerScreen } from './ui/playerScreen'
 import { initMultiPlayer } from './ui/multiPlayer'
 import { initLevelSelect } from './ui/levelSelect'
 import { initSideScreen } from './ui/sideScreen'
+import { initConnectScreen } from './ui/network/connectScreen'
+import { initGamesScreen } from './ui/network/gamesScreen'
+import { initPlayersScreen } from './ui/network/playersScreen'
+import { PollAt, createNetSession } from './ui/network/session'
+import type { Started } from './ui/network/session'
+import { changeOwnTeam, freshSide, openOwnSide } from '../../lib/game/network/side'
 import { initFileBrowser } from './ui/fileBrowser'
 import { initArchiveView } from './ui/archiveView'
 import { initModelViewer } from './ui/modelViewer'
@@ -178,6 +184,9 @@ const panels: Record<View, HTMLElement[]> = {
   multiplayer: [byId('multiplayer')],
   levelselect: [byId('levelselect')],
   sides: [byId('sides')],
+  netconnect: [byId('netconnect')],
+  netgames: [byId('netgames')],
+  netplayers: [byId('netplayers')],
   battle: [byId('battle')],
   browser: [byId('browser'), byId('file-list')],
   archive: [byId('archive-view')],
@@ -274,6 +283,9 @@ function show(view: View, way = Way.Forward): void {
     if (view === name) passage.enter()
     else passage.leave()
   }
+  // A network game held polls each second while the front end is up, READY
+  // on NETWORK: PLAYERS and NOT READY anywhere else (0x42EDF0).
+  netSession.pollAt(view === 'netplayers' ? PollAt.Players : isRecord(view) ? PollAt.Elsewhere : PollAt.Nowhere)
 }
 
 // The viewer panel is shared by models (opened from an archive) and terrain
@@ -799,7 +811,11 @@ const battleResults = initBattleResults({
     resultsExits.push(exit)
     const again = lastSkirmish
     if (exit === PageExit.Replay && again) {
-      startSkirmish(again)
+      startSkirmish(again, freshSeed())
+      return
+    }
+    if (netSession.held()) {
+      backToFrontend(afterNetBattle)
       return
     }
     backToFrontend(() => {
@@ -1152,15 +1168,18 @@ interface Skirmish {
 /** The last skirmish started, or null before one. */
 let lastSkirmish: Skirmish | null = null
 
-function startSkirmish(skirmish: Skirmish): void {
+/** A seed of its own every opening, the markers' draw a stream off it: the
+ * exe's `Map::Load` draws them anew each time it runs (0x4A63AF;
+ * lib/game/multiPlayerFielding.ts). A network game's is the host's, in the
+ * start every machine is sent (0x42EB4F..0x42EB5F). */
+const freshSeed = (): number => Math.floor(Math.random() * 2 ** 32)
+
+function startSkirmish(skirmish: Skirmish, seed: number): void {
   campaignBattle = false
   skirmishBattle = true
   lastSkirmish = skirmish
   const { map, sides, deathMatch } = skirmish
-  // A seed of its own every opening, the markers' draw a stream off it: the
-  // exe's `Map::Load` draws them anew each time it runs (0x4A63AF;
-  // lib/game/multiPlayerFielding.ts).
-  const roll = seeded(Math.floor(Math.random() * 2 ** 32))
+  const roll = seeded(seed)
   void battle
     .open(
       map,
@@ -1214,6 +1233,7 @@ const multiPlayer = initMultiPlayer({
     levelSelect.open(setUp.length)
     openRecord('levelselect')
   },
+  onNetwork: () => openRecord('netconnect'),
   onBack: goBack,
   onEscape: toMainMenu
 })
@@ -1234,14 +1254,15 @@ const levelSelect = initLevelSelect({
     picked = pick
     toSide(0)
   },
-  onBack: goBack,
+  // In a network game BACK leaves the game for NETWORK: GAMES (0x42DA8F).
+  onBack: () => (netSession.held() ? leaveNetGame() : goBack()),
   onEscape: toMainMenu
 })
 
 /** Side `at`'s PLAYER screen, dressed the first time it opens. */
 function toSide(at: SideNumber): void {
   sideAt = at
-  setUp = openSide(setUp, at, teams(), Math.random)
+  setUp = netSession.held() ? [ownNetSide()] : openSide(setUp, at, teams(), Math.random)
   sideScreen.show(setUp, at)
   show('sides', Way.Unlinked)
   void sideScreen.load()
@@ -1256,6 +1277,7 @@ let sideNaming: { what: SideNaming; slot: PigSlot } | null = null
 
 /** The name entry closing back onto the side's screen, the light where it was. */
 const closeSideNaming = (): void => {
+  if (netSession.held()) netSession.setSide(setUp[sideAt])
   sideNaming = null
   renameClosing = true
   sideScreen.returning()
@@ -1273,16 +1295,27 @@ const openSideNaming = (what: SideNaming, slot: PigSlot): void => {
 /** A change on the side's screen: the screen shows the moved sides. */
 const amendSides = (next: SetUpSide[]): void => {
   setUp = next
+  if (netSession.held()) netSession.setSide(setUp[sideAt])
   sideScreen.show(setUp, sideAt)
 }
 
 const sideScreen = initSideScreen({
   renameTeam: () => openSideNaming(SideNaming.Team, 0),
-  changeTeam: () => amendSides(changeTeam(setUp, sideAt, teams(), Math.random)),
+  changeTeam: () =>
+    amendSides(
+      netSession.held()
+        ? [changeOwnTeam(setUp[sideAt], othersNations(), teams(), Math.random)]
+        : changeTeam(setUp, sideAt, teams(), Math.random)
+    ),
   stepRank: (slot, by) => amendSides(stepRank(setUp, sideAt, slot, by)),
   renamePig: (slot) => openSideNaming(SideNaming.Pig, slot),
   swap: (a, b) => amendSides(swapSetUpPigs(setUp, sideAt, a, b)),
   onNext: () => {
+    // In a network game NEXT PLAYER is the lobby (0x42BF39..0x42BF4A).
+    if (netSession.held()) {
+      openRecord('netplayers', Way.Unlinked)
+      return
+    }
     if (sideAt < setUp.length - 1) {
       toSide(sideAt + 1)
       return
@@ -1292,13 +1325,142 @@ const sideScreen = initSideScreen({
       openRecord('levelselect', Way.Unlinked)
       return
     }
-    startSkirmish({ map: picked.map, deathMatch: picked.deathMatch, sides: setUp })
+    startSkirmish({ map: picked.map, deathMatch: picked.deathMatch, sides: setUp }, freshSeed())
   },
   // The first side's BACK goes to the level list (0x42DA8F..0x42DAD2): the
-  // level select keeps the cursor where the pick left it, in the list.
-  onBack: () => (sideAt > 0 ? toSide(sideAt - 1) : openRecord('levelselect', Way.Unlinked)),
+  // level select keeps the cursor where the pick left it, in the list. A
+  // network game's joiner has none: it leaves the game for NETWORK: GAMES.
+  onBack: () => {
+    if (netSession.held() && !netSession.hosting()) leaveNetGame()
+    else if (sideAt > 0) toSide(sideAt - 1)
+    else openRecord('levelselect', Way.Unlinked)
+  },
   onEscape: toMainMenu,
   afterRecord: () => recordLeft
+})
+
+// THE NETWORK GAME (ui/network/; `frontend/network-connect.md`,
+// `frontend/network-lobby.md`). MULTI-PLAYER's NETWORK opens NETWORK: CONNECT;
+// a game found or hosted on NETWORK: GAMES; the host picks the level, every
+// machine dresses its own army on its PLAYER screen and lights its lamp on
+// NETWORK: PLAYERS; the host's TAB sends them all to the battle. How the
+// machines reach each other is the remake's own (docs/netplay.md § Transport).
+
+/** Whether NETWORK: CONNECT confirmed a TCP/IP address, which slows the games'
+ * search to hourly (0x42F00B..0x42F01C). */
+let addressConfirmed = false
+
+const netSession = createNetSession({
+  teams,
+  random: Math.random,
+  onStart: (started) => startNetBattle(started),
+  onLost: () => netLost()
+})
+
+/** This machine's own army, dressed the first time its PLAYER screen opens. */
+function ownNetSide(): SetUpSide {
+  const held = netSession.side()
+  const side = openOwnSide(held === null ? freshSide(teams(), Math.random) : held, teams(), Math.random)
+  netSession.setSide(side)
+  return side
+}
+
+/** The other players' nations, which CHANGE TEAM steps past (0x42B935). */
+const othersNations = (): SetUpSide['nation'][] => {
+  const others = netSession.players().filter((_, slot) => slot !== netSession.ownSlot())
+  return others.flatMap((player) => (player.side === null ? [] : [player.side.nation]))
+}
+
+/** A game hosted or joined: the lamps cleared and this machine's side made
+ * afresh (`Team::Create`, 0x42E8AD..0x42E8C6). */
+async function beginNetGame(): Promise<void> {
+  await netSession.begin()
+  netSession.setSide(freshSide(teams(), Math.random))
+}
+
+/** BACK off the level list or a joiner's PLAYER screen: the game left, and
+ * NETWORK: GAMES (0x460B20, 0x42DA8F). */
+function leaveNetGame(): void {
+  netSession.leave()
+  openRecord('netgames', Way.Unlinked)
+}
+
+/** The game lost while the front end is up: MULTI-PLAYER, whose BACK is the
+ * main menu (0x42EE18). In a battle the loss is senyaak/pigs-of-worldwar#718's. */
+function netLost(): void {
+  netSession.leave()
+  if (shownView === null || !isRecord(shownView)) {
+    console.warn('the network game was lost outside the front end: left, the battle goes on')
+    return
+  }
+  openRecord('multiplayer', Way.Unlinked)
+  backLinks.navigate('menu', 'multiplayer')
+}
+
+/** Every machine's start: the battle, the sides in slot order (0x42EB8F). */
+function startNetBattle({ start, sides }: Started): void {
+  startSkirmish({ map: start.map, deathMatch: start.deathMatch, sides }, start.seed)
+}
+
+/** After a network battle (the front end's mode 2, 0x47E49F..0x47E4A1): the
+ * host on the level list, the others on their PLAYER screen, the game opened
+ * to joiners again, each machine's own army kept. */
+function afterNetBattle(): void {
+  netSession.afterBattle()
+  if (!netSession.hosting()) {
+    toSide(0)
+    return
+  }
+  setUp = [ownNetSide()]
+  levelSelect.reopen(NET_SIDES)
+  openRecord('levelselect')
+}
+
+/** The network level list ignores the player count and offers the two-side
+ * levels, whatever the game holds (0x428354..0x4283B5; docs/facts/exe-fixes.md). */
+const NET_SIDES = 2
+
+const netConnect = initConnectScreen({
+  onConnected: (confirmed) => {
+    addressConfirmed = confirmed
+    openRecord('netgames')
+  },
+  onBack: goBack,
+  onEscape: toMainMenu
+})
+
+const netGames = initGamesScreen({
+  addressConfirmed: () => addressConfirmed,
+  onJoined: () => void beginNetGame().then(() => toSide(0)),
+  onHosted: () =>
+    void beginNetGame().then(() => {
+      setUp = [ownNetSide()]
+      levelSelect.open(NET_SIDES)
+      openRecord('levelselect')
+    }),
+  onBack: () => openRecord('netconnect', Way.Unlinked),
+  onEscape: toMainMenu
+})
+
+const netPlayers = initPlayersScreen({
+  players: netSession.players,
+  lamps: netSession.lamps,
+  ownSide: netSession.side,
+  ownSlot: netSession.ownSlot,
+  hosting: netSession.hosting,
+  onTab: () => {
+    if (picked === null) {
+      console.warn('TAB with no level picked: nothing starts')
+      return
+    }
+    void netSession.tab(freshSeed(), picked.map, picked.deathMatch).catch((error: unknown) =>
+      reportFailure('starting the network game', error)
+    )
+  },
+  onBack: () => {
+    netSession.leftPlayers()
+    toSide(0)
+  }
 })
 
 /**
@@ -1359,7 +1521,10 @@ const screens = {
   player: playerScreen,
   multiplayer: multiPlayer,
   levelselect: levelSelect,
-  sides: sideScreen
+  sides: sideScreen,
+  netconnect: netConnect,
+  netgames: netGames,
+  netplayers: netPlayers
 } satisfies Record<FrontendRecord, unknown>
 /**
  * …and the mission chain's four, which have no bars to read. The DEBRIEF
@@ -1565,6 +1730,18 @@ if (window.pow) {
       levelSelect.open(sides)
       openRecord('levelselect')
     }
+  }
+  // The network screens: what each shows, and a character typed as the
+  // window's WM_CHAR would hand it.
+  window.pow.netConnect = { ...view(netConnect), type: netConnect.type, entering: netConnect.entering }
+  window.pow.netGames = { ...view(netGames), searching: netGames.searching }
+  window.pow.netPlayers = {
+    ...view(netPlayers),
+    type: netPlayers.type,
+    line: netPlayers.line,
+    lamps: () => [...netSession.lamps()],
+    held: netSession.held,
+    hosting: netSession.hosting
   }
   window.pow.sideScreen = {
     ...view(sideScreen),
