@@ -29,6 +29,19 @@
   `movement/collision-box.md` § A pig's box, § Where the box stands, § A pig's
   box is not turned (0x466F19, 0x479860, 0x4065FA). `lib/game/pigBox.ts`, spec
   `unit/pigBox.spec.ts`.
+- `[exe]` **A placed prop's, a building's and a vehicle's box stands turned
+  about the vertical by its record's field 5; a pig's never turns.** A prop's
+  constructor writes its body's 3×3 as Ry((field 5 − 0x400) & 0xFFF) of 4096 a
+  turn (0x48D54C), a building's the same (0x43F3B8), and a vehicle hull's as
+  Ry((−0x400 − field 5) & 0xFFF) (0x499C90); the box's own x then lies along
+  (cos a, 0, −sin a). So a fence stored at 0x400 runs along the world's x, and
+  at 0x800 along its z. A pig's body keeps the identity 3×3 from birth to its
+  end: whichever way it faces, walking, thrown or landing, the box anything
+  meets lies along the world's axes, against a turned post as against a square
+  one. `movement/turned-bodies.md` § A placed prop, § The other classes, § A
+  pig: never. `lib/game/recordTurn.ts` (through `boxOf` in
+  `lib/game/obstacles.ts`) and `lib/game/pigBox.ts`, spec
+  `unit/turnedBoxes.spec.ts` (#791).
 - `[exe]` **A pig held against a free-standing object goes ROUND it, however
   small.** A step that hits an object gets the step-up and then the sidestep,
   and nothing else: `Pig::TryMove`, dispatch 0x478e78, sidestep

@@ -77,8 +77,9 @@ and death lines are written up where they are built,
   line at volume 50; in the open, at 100.** The builder's sixth argument is the
   line's volume, and the turn's opening passes 50 for it while the pig is
   inside a vehicle or a building (`[pig+0x2EC]` 3 or 4) and 100 otherwise;
-  the swing's, the shot's and the death's callers always pass 100. It plays
-  as volume / 100, like every sound here. Only the human's arm asks about the shelter: the
+  the swing's, the shot's and the death's callers always pass 100. It is the
+  line's base volume, which the distance fades (below), so a sheltered line
+  also falls silent sooner. Only the human's arm asks about the shelter: the
   computer's, which hums `P_HMMM`, plays it at 60 wherever its pig is. `[exe]`
   `speech/pigs.md`, `speech/pig-line-placing.md`, `anim/idle.md`, 0x4724FE,
   0x47255B, 0x47252A; the other callers 0x469439, 0x469491, 0x46F936. Code:
@@ -86,6 +87,37 @@ and death lines are written up where they are built,
   `turnBegan` event's `sheltered`, and `PigVoice.turn`
   (`src/renderer/src/audio/pigVoice.ts`) plays it. Spec:
   `unit/pigVoice.spec.ts`. A poisoned pig's `P_SICK` in its place is below.
+
+## A pig's line is heard from the pig
+
+- **A pig's line is quieter the farther the pig is from the camera, and sits
+  to the side the pig is on.** It is placed like a sound effect, with the
+  effects' own falloff and pan ([battle-sound.md](battle-sound.md) § Where a
+  sound is): at a line's volume of 100, full close by, 75 at 8192 units
+  (−8.75 dB), 62 at 10000, and silent from 15545 at MASTER 100; a sheltered
+  turn line at 50 is silent from 14656. Its pan is all the way to one side
+  while the pig is well off to that side of the way the camera faces, and in
+  the middle ahead or behind. `[exe]` `speech/pig-line-placing.md`, the line
+  player 0x43BD70 (0x43C0F8..0x43C1F1), the falloff 0x43C103..0x43C14E, the
+  pan 0x43C169..0x43C1BD.
+- **It moves with the pig and the camera while it plays**: every battle step
+  the manager's update places it again from where the pig and the camera
+  then stand; a line the distance has silenced is in the middle. `[exe]`
+  `speech/pig-line-placing.md`, 0x43C2FE..0x43C329, the re-placer 0x43D250
+  (0x43D430..0x43D4FD).
+- **Its loudness is the speech mixer's**: the faded volume with MASTER taken
+  into it, then the same curve of loudness as an effect; the effects knob is
+  not in it. **Its speed is the recording's own**, set once with 100. `[exe]`
+  `speech/pig-line-placing.md`, the speech mixer 0x43DFE0
+  (0x43DFF6..0x43E057), the speed 0x43D180 with 100 (0x43B455).
+- **The sergeant's, the training instructor's and the script's lines are not
+  placed**: in the middle, at the master's level, the same wherever the camera
+  is. `[exe]` `speech/pig-line-placing.md` § Which lines are placed,
+  `speech/sarge-builder.md` § The play.
+- Code: `src/renderer/src/audio/linePlace.ts`, played by `pigVoice.ts`
+  (`update` each battle step, from `battleSound.ts`); `speechLevel` in
+  `src/renderer/src/audio/mixer.ts`. Spec: `unit/pigLinePlacing.spec.ts`,
+  `unit/pauseSound.spec.ts`.
 
 ## A pig's place in its lines is saved with the campaign
 
