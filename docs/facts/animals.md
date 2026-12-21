@@ -34,10 +34,10 @@ snapshot's `animals`; `e2e/002/animals.spec.ts`).
   three share the point.
 - `[exe]` **The training ground and a cold map get the birds alone**
   (`[0x5207A8]`, `[game+0x328]`, 0x496AF1..0x496B0E).
-- `[exe]` **They roll the exe's `rand()` on their own stream**: the animals
-  draw on every frame, a bee on every frame of its own, and a stream of their
-  own (`animalSeedFor` in lib/game/engine.ts) leaves the battle's seeded
-  stream as it was. `[deliberate]` in that the exe has one `rand()` for all.
+- `[exe]` **They roll the exe's `rand()` with the exe's masks**: the animals
+  draw on every frame, a bee on every frame of its own. The draws come from the
+  animals' own stream, seeded off the battle's seed (`animalSeedFor` in
+  lib/game/engine.ts), which leaves the battle's seeded stream as it was.
 
 ## The bird
 
