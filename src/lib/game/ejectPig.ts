@@ -22,6 +22,16 @@
 // The occupant list is appended at its tail (0x49A382..0x49A3A8), so it runs in
 // boarding order — and so does `Indoors.aboard`, which is what this asks.
 //
+// **A PHANTOM PICKED.** A pig whose climb into the carrier a hurt cut short is
+// still on its list, on foot (`objects/climb-hit.md`, lib/game/battle/doorCut.ts).
+// `Pig::Attack`'s 60 arm sends a pig not in state 3 to the vehicle IN arm
+// (0x469BF6 → 0x469F21), whose mount is the pig's own door-scan answer
+// `[pig+0x310]` (0x469F7F, 0x469FB4), listed again with no test (0x469FBA): it
+// climbs into THAT vehicle from wherever it stands. With no answer the adder
+// reads through a null mount and the exe crashes (0x49A324); the remake leaves
+// the phantom where it is and nothing happens, an exe defect
+// (docs/facts/exe-fixes.md) — `objects/climb-hit.md` § EJECT on the phantom.
+//
 // Pure rules plus the glides still running. Game space, Y-down.
 
 import type { Anim } from './anim'
@@ -31,6 +41,7 @@ import type { ClipTiming } from './clips'
 import {
   DOOR_FROM,
   advanceCarry,
+  carryIn,
   carryOut,
   clearHeight,
   doorwayStart,
@@ -42,8 +53,8 @@ import {
 import type { Carry } from './doorway'
 import type { Emit } from './events'
 import type { Pig } from './game'
-import type { Indoors } from './indoors'
-import { createLocomotion } from './locomotion'
+import type { Building, Indoors } from './indoors'
+import { copyLocomotion, createLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import type { Obstruction } from './obstacles'
 import type { TerrainQuery } from './terrain'
@@ -76,7 +87,7 @@ export function ejectWho(aboard: readonly Pig['id'][], acting: Pig['id']): Pig['
 }
 
 export interface EjectParts {
-  indoors: Pick<Indoors, 'inside' | 'aboard' | 'leave'>
+  indoors: Pick<Indoors, 'inside' | 'aboard' | 'leave' | 'doorScan' | 'all' | 'list' | 'settle'>
   /** Every pig on the map. */
   pigs: () => Pig[]
   query: TerrainQuery
@@ -108,11 +119,36 @@ interface Glide {
   /** The footing the door writes, which is where the pig is drawn. */
   loco: LocomotionState
   carry: Carry | null
+  /** A phantom climbing IN, the mount it goes into and the footing it climbed
+   * from; null for a passenger put out. */
+  into: { mount: Building; footing: LocomotionState } | null
 }
 
 export function createEjects(parts: EjectParts, emit: Emit): Ejects {
   const { indoors, query, anim } = parts
   const glides: Glide[] = []
+
+  /** The phantom handed 60: the vehicle IN arm onto its own scan's vehicle, from
+   * where it stands, the crouch first (0x469F21..0x469FBA); none named, nothing. */
+  const phantomIn = (pig: Pig, carrier: Building): boolean => {
+    const named = indoors.doorScan(pig).vehicle
+    if (named === null) return false
+    const mount = indoors.all().find((one) => one.id === named)
+    if (mount === undefined) throw new Error(`eject: pig ${pig.id} names vehicle ${named}, which is off the map`)
+    const loco = createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
+      y: pig.position.y,
+      obstruction: parts.way(pig)
+    })
+    loco.y = pig.position.y
+    const footing = copyLocomotion(loco)
+    indoors.list(pig, mount)
+    const carry = carryIn(mount, loco, clipSeconds(parts.clips[INOUT_CLIP]), false)
+    anim.playOnce(pig, INOUT_CLIP, 0)
+    glides.push({ pig, loco, carry, into: { mount, footing } })
+    // …and the arm's own sound, once `Pig::Fire` has come back (0x46A4A3).
+    emit({ kind: 'pigEjected', pig: pig.id, building: carrier.id })
+    return true
+  }
 
   return {
     begin(acting) {
@@ -121,6 +157,7 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
       const who = ejectWho(indoors.aboard(carrier.id), acting.id)
       const pig = who === null ? undefined : parts.pigs().find((one) => one.id === who)
       if (!pig) return false
+      if (indoors.inside(pig) === null) return phantomIn(pig, carrier)
       const footing = indoors.leave(pig)
       if (!footing) return false
       // The vehicle OUT arm, as the door beat runs it for the acting pig
@@ -134,7 +171,7 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
       const to = { x, y: clearHeight(query.height(x, z), parts.way(pig), x, z), z }
       const carry = carryOut(loco, to, clipSeconds(parts.clips[INOUT_CLIP]))
       anim.playOnce(pig, INOUT_CLIP, DOOR_FROM)
-      glides.push({ pig, loco, carry })
+      glides.push({ pig, loco, carry, into: null })
       emit({ kind: 'pigEjected', pig: pig.id, building: carrier.id })
       return true
     },
@@ -148,6 +185,12 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
         pig.position.z = loco.z
         if (glide.carry || anim.animating(pig)) continue
         glides.splice(i, 1)
+        // A phantom's climb ends inside: the toggle's IN half seats it through
+        // `[pig+0x170]` and lists nothing more (0x47CAB0).
+        if (glide.into !== null) {
+          indoors.settle(pig, glide.into.mount, glide.into.footing)
+          continue
+        }
         // The clip's end: within reach of the ground, or under it, he is stood
         // on it; left higher, he falls from there (doorway.ts,
         // `heightOnLeaving`, 0x47C94D).

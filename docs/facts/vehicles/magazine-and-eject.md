@@ -52,6 +52,18 @@
   The passenger goes out by the vehicle's own door (clip 7, 1024 units off the
   hull's side, stood on the ground, `objects/getting-inside.md` § The four door
   arms), and the count goes down by one.
+- `[exe]` **A pig picked that is not aboard climbs IN instead.** A pig whose
+  climb into the carrier a hurt cut short is still on its list, on foot
+  ([../doors.md](../doors.md) § A door clip cut short). EJECT hands it 60, and
+  60 to a pig that is not in a vehicle is the vehicle IN arm (0x469BF6 →
+  0x469F21), whose mount is the pig's own door-scan answer `[pig+0x310]`
+  (0x469F7F, 0x469FB4): it climbs into that vehicle from wherever it stands,
+  crouch first, and is listed there again with no test (0x469FBA), a second
+  node if that is this carrier. The sound plays as for a passenger. With no
+  answer the exe crashes (0x469FB4 → 0x49A324); the remake does nothing and the
+  pig stays on the list, an exe defect ([../exe-fixes.md](../exe-fixes.md)).
+  `objects/climb-hit.md` § EJECT on the phantom; spec `unit/ejectPig.spec.ts`
+  § #737 R5.
 - `[exe]` **A passenger put out onto a wall tile is hopped off it at once**,
   the frame after the door's clip ends, as the pig at the wheel is when it
   leaves a vehicle onto a wall. The vehicle's toggle asks about the spot it

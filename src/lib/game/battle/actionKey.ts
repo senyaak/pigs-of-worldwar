@@ -28,7 +28,7 @@ export enum ActionPress {
  * and the put-away takes anywhere (0x492968..0x492970, 0x4936C7..0x4936CF). */
 const FIRST_CALL = 57
 const LAST_CALL = 59
-const isCall = (skill: Pig['holding']): boolean =>
+export const isCall = (skill: Pig['holding']): boolean =>
   skill !== null && skill >= FIRST_CALL && skill <= LAST_CALL
 
 /** Answer the press, before the door does. The hands' own step sees the

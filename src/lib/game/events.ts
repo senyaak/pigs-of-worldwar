@@ -91,6 +91,11 @@ export type BattleEvent =
        * with (`turns/notes.md` in the disasm repo).
        */
       blow?: boolean
+      /** A BLAST'S SWEEP dealt it (lib/game/blast.ts): a contact the exe queues
+       * in the step the blast goes off and delivers in the next step's pump,
+       * after that step's game logic (`objects/climb-hit.md`, 0x40A296,
+       * 0x4A8955; lib/game/battle/doorCut.ts). */
+      swept?: true
       structure?: boolean
       /** A METAL thing took it — a gun, a machine, a drum — which is what
        * `I_METAL` is (play: "взрыв по танку, пушке и прочему"). */
