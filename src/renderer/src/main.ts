@@ -683,7 +683,7 @@ const briefing = initBriefing({
 // carries those words and has no reader anywhere in the executable. What is
 // left calling itself `aborted` is the toolbar's walk-out, which is the
 // remake's own button and has no original to be faithful to.
-const battle = initBattle(launchSettings, detail, (exit, fallen, kills, points, rotations, results) => {
+const battle = initBattle(launchSettings, detail, (exit, fallen, kills, medals, rotations, results) => {
   // Every way out of a battle comes back into the frontend through the host's
   // between-missions call (0x47E82E, `frontend/level-source-reset.md` § Every
   // way out of a battle); the cold visit is over for this launch. The
@@ -694,12 +694,12 @@ const battle = initBattle(launchSettings, detail, (exit, fallen, kills, points, 
     // Told after the load screen that runs over the battle's last frame: its
     // call is ahead of this one (0x47E588, 0x47E5F8).
     detail.battleEnded()
-    afterTheBattle(exit, fallen, kills, points, rotations, results)
+    afterTheBattle(exit, fallen, kills, medals, rotations, results)
   })
 }, () => levelSelect.fields())
 
 /** Where a battle lands once the load screen after it has run. */
-function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Parameters<UiCore['onLeave']>): void {
+function afterTheBattle(...[exit, fallen, kills, medals, rotations, results]: Parameters<UiCore['onLeave']>): void {
   // A SKIRMISH ends on its own page: the death match's after a death match,
   // the skirmish table after any other (the wrapper's pick, 0x482B6B..0x482B72;
   // `debrief/notes.md` § The wrapper). The toolbar's walk-out has none.
@@ -734,7 +734,7 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
   // the load picture (0x47E7DC, `debrief/notes.md` § Position 0).
   if (!showsDebrief(save.position)) {
     if (exit === 'won') {
-      campaign.missionWonResult(kills, points, rotations)
+      campaign.missionWonResult(kills, medals, rotations)
       settleMission()
     } else {
       campaign.discardMission()
@@ -742,13 +742,13 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
     }
     return
   }
-  if (exit === 'won') campaign.missionWonResult(kills, points, rotations)
+  if (exit === 'won') campaign.missionWonResult(kills, medals, rotations)
   else campaign.missionLostResult(rotations)
   // The debrief reads the save AS THE MISSION FOUND IT — the position still
   // naming the played mission, the squad carrying its fell marks; the settled
   // result waits in `campaign.afterMission()` for CONTINUE (a win) or EDIT
   // SQUAD (a loss) to take it.
-  debrief.show(exit === 'won', save, points)
+  debrief.show(exit === 'won', save, medals)
   show('debrief')
   void debrief.load()
 }
@@ -1728,14 +1728,15 @@ if (window.pow) {
   }
   // The DEBRIEF of a mission at any position, put up directly — a spec
   // LOADS its state (docs/testing.md) — with the squad all standing: WON with
-  // `earned` points picked up, or LOST; `paint` draws it at a chosen angle,
+  // the five pigs' medal tallies summing to `earned`, or LOST; `paint` draws
+  // it at a chosen angle,
   // with the tokens or without and the rows or without, for a spec to read the
   // canvas between the two; `drawn` names the rows the last paint blitted.
   window.pow.debrief = {
     open: async (position, earned, won = true) => {
       const squad = newSquad(Array.from({ length: SQUAD_SIZE }, (_, at) => `PIG ${at + 1}`), [], 0)
       const save = { ...newGame('DEBRIEF', 0, squad, new Date().toISOString()), position }
-      debrief.show(won, save, Array.from({ length: earned }, (_, at) => at))
+      debrief.show(won, save, earned)
       show('debrief')
       await debrief.load()
     },

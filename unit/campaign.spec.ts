@@ -76,7 +76,7 @@ test('#703 R3: a won mission stands once CONTINUE takes it, paid its own award a
   raise('WINNERS')
   campaign.answerTraining(TrainingAnswer.No)
   campaign.amend((save) => ({ ...save, position: 3, tokens: 4 }))
-  campaign.missionWonResult([], [77])
+  campaign.missionWonResult([], 1)
   const won = campaign.acceptMission()!
   // exe: 0x484EFF — 1 for the level, 1 for all five through, 1 a PROPOINT.
   expect(won.position).toBe(4)

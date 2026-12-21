@@ -37,6 +37,7 @@ import {
 } from '../../lib/game/save'
 import { drawEnemies } from '../../lib/game/enemies'
 import { credit, fallenCount, voiced, writeBack, type Pig } from '../../lib/game/roster'
+import type { Pig as BattlePig } from '../../lib/game/game'
 import { markFront } from '../../lib/game/lossMark'
 import type { VoiceRotations } from '../../lib/game/voiceRotations'
 import { fieldedAt } from '../../lib/game/missions'
@@ -133,6 +134,8 @@ export function adopt(army: SavedArmy): SaveGame {
  * battle's tally by slot, and `credit` puts it on the record — the mission
  * played and the kills taken, for every pig that was fielded — before the
  * roster regroups, the original's own order (`Team::EndOfMission`).
+ * `tally` is side 0's medal tallies summed signed (`squadTally`,
+ * lib/game/medalTally.ts), what the SPECIAL BONUS pays.
  * `rotations` is where each fielded pig left off in its voice lines, by slot,
  * and `voiced` puts it on the roster with the rest, so the next mission picks
  * up there — the exe's save carries the same three bytes a pig
@@ -140,14 +143,14 @@ export function adopt(army: SavedArmy): SaveGame {
  */
 export function missionWonResult(
   kills: readonly number[] = [],
-  points: readonly number[] = [],
+  tally: BattlePig['medals'] = 0,
   rotations: readonly VoiceRotations[] = []
 ): SaveGame | null {
   if (!save) return null
   // The debrief's own count of the fallen (`fallenCount`, 0x484879).
   const losses = fallenCount(save.squad)
-  // WHAT was earned, medal by medal: the run's own award, paid once.
-  const medals = medalsWon(save.position, losses, points)
+  // WHAT was earned, medal kind by kind: the run's own award, paid once.
+  const medals = medalsWon(save.position, losses, tally)
   const won = finishMission(
     save,
     voiced(credit(save.squad, fieldedAt(save.position), kills), rotations),

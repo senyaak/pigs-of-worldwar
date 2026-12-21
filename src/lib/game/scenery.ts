@@ -260,9 +260,6 @@ export function createScenery(
   /** Taken off the ground on a map whose crates come back, until the next turn
    * starts. Empty on every other map. */
   const away: Pickup[] = []
-  /** The record a medal the script MADE is counted against: the object whose
-   * command made it (lib/game/events.ts, `promotionPoint`). */
-  const madeBy = new Map<number, number>()
   /** The id the next object the battle MAKES takes — past every record's, so
    * a made crate's art and its pickup are told apart from the map's own
    * (`claimId`). */
@@ -282,8 +279,8 @@ export function createScenery(
   const clock = createCrateClock()
 
   /**
-   * A pickup the script has just MADE (lib/game/scriptDrop.ts) when record
-   * `by` was finished, or when the pig it built arrived at its drop point
+   * A pickup the script has just MADE (lib/game/scriptDrop.ts) when a record
+   * was finished, or when the pig it built arrived at its drop point
    * (lib/game/moveObjective.ts): a record of its own, at the spot the drop
    * says — and the sergeant says what it is.
    *
@@ -299,13 +296,11 @@ export function createScenery(
    * 0x4AA2CE and 0x4AA5DB, `script/notes.md`; the arrival's 0x4A7C82,
    * `script/move-to-objective.md`).
    */
-  const make = (drop: ScriptDrop, by: number, hold: MadeHold): MapObject['id'] => {
+  const make = (drop: ScriptDrop, hold: MadeHold): MapObject['id'] => {
     const record = crateRecord(drop, nextId++, groundAt(drop.x, drop.z))
     const place = restingPlaceOf(record)
     places.set(record.id, place)
-    const made = pickupsOf([record])
-    for (const one of made) if (one.kind === 'point') madeBy.set(one.id, by)
-    pickups.push(...made)
+    pickups.push(...pickupsOf([record]))
     emit({ kind: 'crateMade', id: record.id, name: record.name, at: place })
     if (hold === MadeHold.CrateTurn) turn.hold(record.id)
     else countdown.hold(record.id, ARRIVAL_COUNT)
@@ -370,7 +365,7 @@ export function createScenery(
 
   const advance = (id: number, fromY: number): void => {
     const { placed, drop: made, takeBack: medals } = script.finish(id)
-    if (made) make(made, id, MadeHold.CrateTurn)
+    if (made) make(made, MadeHold.CrateTurn)
     if (medals !== null) takeBack(medals)
     // Putting a CRATE down takes everything off the acting pig: the exe calls
     // `Pig::ClearInventory` (0x468f50) from the placement arms — but only on
@@ -421,7 +416,7 @@ export function createScenery(
     if (!downOn(pig.position.y, groundAt(pig.position.x, pig.position.z))) return null
     const made = script.arrive(record, pig.position.x, pig.position.z)
     if (!made) return null
-    const id = make(made, record, MadeHold.Countdown)
+    const id = make(made, MadeHold.Countdown)
     // exe: script/move-to-objective.md, 0x4A7A5F/0x4A7A66 and 0x4A7CB1/0x4A7CB8
     // — after the crate or the medal, the arm raises the game's clock hold and
     // the pickup's own flag beside it: the clock stands until it is down.
@@ -446,8 +441,7 @@ export function createScenery(
       medalTaken(pig)
       takeOff(index, pickup)
       advance(pickup.id, places.get(pickup.id)?.y ?? 0)
-      const id = madeBy.get(pickup.id) ?? pickup.id
-      emit({ kind: 'promotionPoint', pig: pig.id, id, total: pig.medals })
+      emit({ kind: 'promotionPoint', pig: pig.id, total: pig.medals })
       return true
     }
     const worth = worthOf(pickup, training)

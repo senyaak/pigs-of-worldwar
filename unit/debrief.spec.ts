@@ -23,8 +23,8 @@ test('R2: boot camp ends without the debrief, every other position on it', { tag
   }
   // exe: 0x47E69A..0x47E6B1 — the win there runs EndOfMission with no award:
   // boot camp is worth zero points and earns no medal.
-  expect(medalsWon(0, 0, [])).toEqual({ completed: false, survived: false, specials: [] })
-  expect(missionReward(0, medalsWon(0, 0, []))).toBe(0)
+  expect(medalsWon(0, 0, 0)).toEqual({ completed: false, survived: false, specials: 0 })
+  expect(missionReward(0, medalsWon(0, 0, 0))).toBe(0)
 })
 
 test('R3: the survival bonus counts an empty front slot as fallen', { tag: '@nodata' }, () => {
@@ -45,7 +45,7 @@ test('R3: the survival bonus counts an empty front slot as fallen', { tag: '@nod
   // ordinary mission its bonus, and FINAL forgives it.
   expect(survivalBonus(2, fallenCount(full))).toBe(true)
   expect(survivalBonus(2, fallenCount(holed))).toBe(false)
-  expect(medalsWon(2, fallenCount(holed), []).survived).toBe(false)
+  expect(medalsWon(2, fallenCount(holed), 0).survived).toBe(false)
   expect(survivalBonus(CAMPAIGN_LENGTH - 1, fallenCount(holed))).toBe(true)
   expect(survivalBonus(CAMPAIGN_LENGTH - 1, fallenCount(thin))).toBe(false)
   // The bench never enters it: a pig down in slot 5..7 is past the five.
@@ -62,15 +62,15 @@ test("R1 (#733): BAY's debrief starts its special bonus at one, every other map'
   // exe: army/notes.md, the order at 0x4D17F0 — BAY is position 15.
   expect(bay).toBe(15)
   for (let position = 1; position < CAMPAIGN_LENGTH; position++) {
-    expect(medalsWon(position, 0, []).specials.length, `position ${position}`).toBe(position === bay ? 1 : 0)
+    expect(medalsWon(position, 0, 0).specials, `position ${position}`).toBe(position === bay ? 1 : 0)
   }
-  // What was picked up is added to it (0x48488B), and to nought elsewhere.
-  expect(medalsWon(bay, 0, [4, 7]).specials).toHaveLength(3)
-  expect(medalsWon(bay - 1, 0, [4, 7]).specials).toEqual([4, 7])
+  // The five tallies are added to it (0x48488B), and to nought elsewhere.
+  expect(medalsWon(bay, 0, 2).specials).toBe(3)
+  expect(medalsWon(bay - 1, 0, 2).specials).toBe(2)
   // exe: 0x484DF6..0x484EFF — the sum goes into the award: the level, nobody
   // lost, the free one, and five for a fifth position. One down keeps it.
-  expect(missionReward(bay, medalsWon(bay, 0, []))).toBe(1 + 1 + 1 + 5)
-  expect(missionReward(bay, medalsWon(bay, 1, []))).toBe(1 + 1 + 5)
+  expect(missionReward(bay, medalsWon(bay, 0, 0))).toBe(1 + 1 + 1 + 5)
+  expect(missionReward(bay, medalsWon(bay, 1, 0))).toBe(1 + 1 + 5)
 })
 
 test('R1: five rows always, the benched in their plain face', { tag: '@nodata' }, () => {

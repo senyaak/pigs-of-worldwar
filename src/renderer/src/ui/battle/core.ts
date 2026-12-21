@@ -8,6 +8,7 @@ import type { Speech } from '../../audio/speech'
 import type { VoiceRotations } from '../../../../lib/game/voiceRotations'
 import type { BattleResults } from '../../../../lib/game/battleResults'
 import type { FieldStates } from '../../../../lib/game/fieldConditions'
+import type { Pig } from '../../../../lib/game/game'
 import type { BattleInput } from '../../input/battleInput'
 import type { BattleExit } from '../battle'
 import type { Hud } from '../hud'
@@ -25,7 +26,7 @@ export interface UiCore {
     exit: BattleExit,
     fallen: number[],
     kills: number[],
-    points: number[],
+    medals: Pig['medals'],
     rotations: VoiceRotations[],
     results: BattleResults | null
   ) => void

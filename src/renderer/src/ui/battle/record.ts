@@ -1,5 +1,6 @@
-// WHAT THE BATTLE HANDS BACK when it is put away: the verdict, side 0's fallen
-// by roster slot, and the promotion points side 0 picked up.
+// WHAT THE BATTLE HANDS BACK when it is put away: the verdict and side 0's
+// fallen by roster slot. Side 0's medal tallies are read off its pigs as the
+// battle is put away (./open.ts, `leave`; lib/game/medalTally.ts).
 
 import { handling } from '../../../../lib/game/events'
 import type { BattleBus, PigId } from '../../../../lib/game/events'
@@ -8,7 +9,7 @@ import { clipForClosing } from '../../../../lib/game/tutorial'
 import type { UiCore } from './core'
 import { sergeant } from './tutorial'
 
-/** The deaths, the points and the end of the mission, off the bus. `putAway`
+/** The deaths and the end of the mission, off the bus. `putAway`
  * puts the battle away (./open.ts, `leave`); it is handed in, so that this
  * file loads without the screen. */
 export const listenRecord = (core: UiCore, bus: BattleBus, putAway: () => void): void => {
@@ -26,13 +27,6 @@ export const listenRecord = (core: UiCore, bus: BattleBus, putAway: () => void):
       killed: ({ pig }) => {
         const one = ours(pig)
         if (one && !state.fallen.includes(one.index)) state.fallen.push(one.index)
-      },
-      // **A point counts for the side of the pig that took it.** The exe
-      // writes each pig's tally into its own roster slot (0x497A0B) and the
-      // debrief adds up team 0's five alone (0x48486F..0x484897,
-      // `debrief/notes.md`): a computer pig's is off the map and paid to nobody.
-      promotionPoint: ({ pig, id }) => {
-        if (ours(pig) && !state.points.includes(id)) state.points.push(id)
       },
       // **THE LAST DUMMY IS DOWN.** The sergeant signs off — one of two lines,
       // by how many turns it took (lib/game/tutorial.ts) — over the beat the
