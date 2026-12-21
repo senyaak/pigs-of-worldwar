@@ -31,7 +31,8 @@ import { createHulls } from '../src/lib/game/hullDamage'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Point } from '../src/lib/game/pose'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
-import { seeded } from '../src/lib/game/random'
+import { exeRand, seeded } from '../src/lib/game/random'
+import type { Rand } from '../src/lib/game/random'
 import { createScenery } from '../src/lib/game/scenery'
 import type { Scenery } from '../src/lib/game/scenery'
 import { SKILL } from '../src/lib/game/skills'
@@ -72,9 +73,8 @@ const world = (
   ...over
 })
 
-/** A crate field with nothing on it but what the battle makes, its ground at
- * `ground` everywhere. */
-const field = (heard: BattleEvent[], ground = 0): Scenery =>
+/** A crate field with nothing on it but what the battle makes, on `ground`. */
+const field = (heard: BattleEvent[], ground: (x: number, z: number) => number = () => 0): Scenery =>
   createScenery(
     [],
     false,
@@ -85,7 +85,7 @@ const field = (heard: BattleEvent[], ground = 0): Scenery =>
     () => {
       throw new Error('nothing drops in under a canopy here')
     },
-    () => ground,
+    ground,
     () => 0,
     (event) => heard.push(event),
     () => false
@@ -108,23 +108,35 @@ const pigAt = (x: number, z: number): Pig =>
     drop: null
   }) as unknown as Pig
 
-/** The scenery and a wreck-crate list over it, wired as the engine wires them. */
+/** The scenery and a wreck-crate list over it, wired as the engine wires them,
+ * the ground `ground` under (x, z) (game Y-down; flat at 0 unless given). */
 const fallen = (
   heard: BattleEvent[],
-  { ground = 0, water = false }: { ground?: number; water?: boolean } = {}
+  {
+    ground = () => 0,
+    water = false,
+    rand = () => 0
+  }: { ground?: (x: number, z: number) => number; water?: boolean; rand?: Rand } = {}
 ): { scenery: Scenery; crates: WreckCrates } => {
   const scenery = field(heard, ground)
   const crates = createWreckCrates(
     {
-      restingY: (id) => scenery.restingY(id),
+      ground,
       isWater: () => water,
-      landed: (id) => scenery.land(id),
-      sank: (id) => scenery.lose(id)
+      landed: (id, at) => scenery.land(id, at),
+      sank: (id) => scenery.lose(id),
+      rand
     },
     (event) => heard.push(event)
   )
   return { scenery, crates }
 }
+
+/** How far each of the box's two lowest-corner heights is under the ground at
+ * that corner, game units, for a crate whose centre is at (x, y, z) on
+ * `ground`: the corners at x ∓ 96, z ∓ 128 (`objects/pickup-box.md`, 0x4643AF). */
+const cornerDepths = (at: Point, ground: (x: number, z: number) => number): number[] =>
+  [-1, 1].flatMap((sx) => [-1, 1].map((sz) => at.y + HALF - ground(at.x + sx * 96, at.z + sz * 128)))
 
 test('#672 R1: the wreck plays E_1, then a blast of id 0x43 for one point, then effect 2, at its body', { tag: '@nodata' }, () => {
   // exe: 0x49ACC3 — 0x487AD0(xy, z, 0x43, 0x800, 1, 0x5DC, 0x80): 0x80 for
@@ -234,10 +246,11 @@ test('#672 R3: no crate on the training ground, nor with five or more pickups al
  * ceiling (game Y-down). Steps until it is down, counting them. */
 const fallOver = (
   skill: number,
-  water = false
+  water = false,
+  rand: Rand = () => 0
 ): { heard: BattleEvent[]; scenery: Scenery; crates: WreckCrates; id: number; steps: number } => {
   const heard: BattleEvent[] = []
-  const { scenery, crates } = fallen(heard, { water })
+  const { scenery, crates } = fallen(heard, { water, rand })
   const hull = { x: 512, y: -0x1200, z: -256 }
   const at = { x: hull.x, y: hull.y + crateDrop(skill), z: hull.z }
   const id = scenery.fallFrom(skill, 1, at)
@@ -258,14 +271,53 @@ test('#672 R2: it falls straight down from rest, under 10 a frame squared less a
   expect(fallOver(SKILL.CLUSTER_AIR_STRIKE).steps).toBe(28)
   const { heard, scenery, crates, id, steps } = fallOver(SKILL.SPECIAL_OPS)
   expect(steps).toBe(32)
-  // exe: 0x466407 — velocity zeroed at its first touch: on the ground, its box's
-  // bottom on it, where it was born over (no velocity on x or z, 0x49AFD5).
+  // exe: 0x466407 — velocity zeroed at its first touch, where it was born over
+  // (no velocity on x or z, 0x49AFD5), and no position written: it stays
+  // where the step's box test lifted it, its deepest corner 1 to 2 under the
+  // ground (objects/pickup-height.md, 0x40E875..0x40E8C2;
+  // movement/collision-box.md § Heightfield and box).
   expect(crates.live()).toEqual([])
-  expect(scenery.at(id)).toEqual({ x: 512, y: -HALF, z: -256 })
+  const place = scenery.at(id)
+  if (place === null) throw new Error('the crate has no place')
+  expect(place).toMatchObject({ x: 512, z: -256 })
+  for (const depth of cornerDepths(place, () => 0)) {
+    expect(depth).toBeGreaterThanOrEqual(1)
+    expect(depth).toBeLessThan(2)
+  }
   // exe: no sound and no dust — the thud and the puff are the parachute arm's
   // (0x4663CD, 0x4663F2); its landing is the one event.
   const after = heard.filter((one) => one.kind !== 'crateMade')
-  expect(after).toEqual([{ kind: 'wreckCrateLanded', id, at: { x: 512, y: -HALF, z: -256 } }])
+  expect(after).toEqual([{ kind: 'wreckCrateLanded', id, at: place }])
+})
+
+test('#672 R2: on a slope it stops where the box test leaves it, on its highest corner\'s ground, level', { tag: '@nodata' }, () => {
+  // A slope rising toward −x, 1 in 2 (game Y-down: the ground's y is x / 2).
+  const slope = (x: number): number => x / 2
+  const heard: BattleEvent[] = []
+  const { scenery, crates } = fallen(heard, { ground: (x) => slope(x) })
+  const at = { x: 512, y: -3000, z: -256 }
+  const id = scenery.fallFrom(SKILL.AIR_STRIKE, 1, at)
+  crates.drop(id, at)
+  for (let n = 0; n < 200 && crates.falling() > 0; n++) crates.update(FRAME)
+  expect(crates.falling()).toBe(0)
+  const place = scenery.at(id)
+  if (place === null) throw new Error('the crate has no place')
+  // exe: objects/airship-crate-fall.md § The landing — the landing slot writes
+  // no position (0x466407, 0x46640E); the step's heightfield box test 0x40E6D0
+  // has lifted the box, unturned (angle 0, 0x46444D), until its deepest corner
+  // is 1 to 2 under (0x40E875..0x40E8C2). Its deepest corners are the two
+  // uphill ones, at x − 96 (objects/pickup-box.md, 0x4643AF: 96, 96, 128).
+  const depths = cornerDepths(place, slope)
+  const deepest = Math.max(...depths)
+  expect(deepest).toBeGreaterThanOrEqual(1)
+  expect(deepest).toBeLessThan(2)
+  // …so its centre is 96 over the uphill corner's ground, less 1 to 2: 48 over
+  // where its centre would stand on the ground under it, its downhill corners
+  // 96 off the ground — not the record's place over the ground at its centre.
+  expect(place.y).toBeGreaterThan(slope(512 - 96) - HALF)
+  expect(place.y).toBeLessThanOrEqual(slope(512 - 96) - HALF + 2)
+  expect(place.y).toBeLessThan(slope(512) - HALF - 40)
+  expect(heard.at(-1)).toEqual({ kind: 'wreckCrateLanded', id, at: place })
 })
 
 test('#672 R2: its first step down is the frame after the wreck, and the turn waits while it falls', { tag: '@nodata' }, () => {
@@ -345,20 +397,30 @@ test('#672 R2: nothing walks into it in the air; down, it is an ordinary crate a
 })
 
 test('#672 R2: in water it splashes, sinks 48 a frame for 25 frames holding the turn, and is gone', { tag: '@nodata' }, () => {
-  const { heard, scenery, crates, id } = fallOver(SKILL.AIR_STRIKE, true)
-  // exe: 0x46642F..0x4664C6 — FT_WATER and effect 0x0E at the contact point,
-  // `[obj+0xBC]` = 25; the update's first sink in the same frame (0x4648FC).
-  expect(heard).toContainEqual({ kind: 'wreckCrateSplashed', id, at: { x: 512, y: -HALF, z: -256 } })
+  const { heard, scenery, crates, id } = fallOver(SKILL.AIR_STRIKE, true, () => 0x1234)
+  const splash = heard.find((one) => one.kind === 'wreckCrateSplashed')
+  if (splash === undefined || splash.kind !== 'wreckCrateSplashed') throw new Error('no splash')
+  // exe: 0x46642F..0x4664C6 — FT_WATER at 95 + (rand & 31) and effect 0x0E at
+  // the contact point, cut to words (0x4662BB): the mean of the corners the
+  // box test counted, its four bottom ones 1 to 2 under the water's ground
+  // (0x40E8C7); `[obj+0xBC]` = 25; the update's first sink in the same frame
+  // (0x4648FC).
+  expect(splash).toEqual({ kind: 'wreckCrateSplashed', id, at: { x: 512, y: 1, z: -256 }, pitch: 95 + (0x1234 & 31) })
   expect(heard.some((one) => one.kind === 'wreckCrateLanded')).toBe(false)
   expect(CRATE_SINK).toBe(48)
   expect(SINK_FRAMES).toBe(25)
-  expect(crates.live()).toEqual([expect.objectContaining({ id, y: -HALF + 48, sinking: 24 })])
+  const [first] = crates.live()
+  // …from where the lift left it (0x4648FC lowers the body it has).
+  const stop = first.y - 48
+  expect(stop + HALF).toBeGreaterThanOrEqual(1)
+  expect(stop + HALF).toBeLessThan(2)
+  expect(first).toMatchObject({ id, sinking: 24 })
   // exe: 0x4648F2 — `[0x537FC0]` raised every frame of it; mode 13's wait holds
   // on it (0x495288).
   expect(crates.sinking()).toBe(true)
   expect(crates.falling()).toBe(0)
   for (let k = 0; k < 23; k++) crates.update(FRAME)
-  expect(crates.live()).toEqual([expect.objectContaining({ id, y: -HALF + 24 * 48, sinking: 1 })])
+  expect(crates.live()).toEqual([expect.objectContaining({ id, y: stop + 24 * 48, sinking: 1 })])
   expect(scenery.alive()).toBe(1)
   // exe: 0x46493E..0x464956 — the 25th sink brings the count to 0: gone.
   crates.update(FRAME)
@@ -367,4 +429,76 @@ test('#672 R2: in water it splashes, sinks 48 a frame for 25 frames holding the 
   expect(heard.at(-1)).toEqual({ kind: 'taken', id })
   expect(scenery.alive()).toBe(0)
   expect(scenery.collect(pigAt(512, -256))).toBeNull()
+})
+
+test('#672 R2: the splash\'s pitch is the battle stream\'s one draw, at the landing; a dry landing draws none', { tag: '@nodata' }, () => {
+  /** The battle's stream, each draw logged with the frame it was made on. */
+  const stream = (seed: number): { rand: Rand; draws: number[]; frame: { n: number } } => {
+    const next = exeRand(seeded(seed))
+    const draws: number[] = []
+    const frame = { n: 0 }
+    return {
+      rand: () => {
+        draws.push(frame.n)
+        return next()
+      },
+      draws,
+      frame
+    }
+  }
+  const run = (water: boolean, seed: number): { heard: BattleEvent[]; draws: number[]; landed: number } => {
+    const heard: BattleEvent[] = []
+    const { rand, draws, frame } = stream(seed)
+    const { scenery, crates } = fallen(heard, { water, rand })
+    const at = { x: 0, y: -3000, z: 0 }
+    crates.drop(scenery.fallFrom(SKILL.AIR_STRIKE, 1, at), at)
+    let landed = -1
+    for (; frame.n < 100 && (crates.falling() > 0 || crates.sinking()); frame.n++) {
+      crates.update(FRAME)
+      if (landed < 0 && crates.falling() === 0) landed = frame.n
+    }
+    return { heard, draws, landed }
+  }
+  // exe: 0x46646E — the landing slot's `rand()` is 0x4AE3E0, the C runtime
+  // stream every seeded draw of the battle comes off (effects/streamers.md
+  // § The random stream): one draw, on the frame of the first contact, and
+  // `95 + (rand & 31)` is the pitch (0x466482).
+  const wet = run(true, 41)
+  expect(wet.draws).toEqual([wet.landed])
+  const first = exeRand(seeded(41))()
+  expect(wet.heard).toContainEqual(expect.objectContaining({ kind: 'wreckCrateSplashed', pitch: 95 + (first & 31) }))
+  // exe: 0x46642F — on dry ground the arm is skipped, and nothing else from
+  // the wreck to the ground draws (objects/airship-crate-fall.md § While it falls).
+  expect(run(false, 41).draws).toEqual([])
+})
+
+test('#672 R1: the wreck\'s blast sweeps after the streamer and the crate\'s roll, as its own first update does', { tag: '@nodata' }, () => {
+  const log: string[] = []
+  const game = new Game({ players: [{ name: 'A', pigNames: ['near'] }], spawns: [{ x: 0, z: 0, heading: 0 }] })
+  const [pig] = game.players[0].pigs
+  pig.health = 100
+  const at = { x: pig.position.x, y: pig.position.y - 100, z: pig.position.z }
+  const emit = (event: BattleEvent): void => {
+    if (event.kind === 'blasted' || event.kind === 'streamerThrown') log.push(event.kind)
+  }
+  wreckAmbient(
+    at,
+    world(
+      [pig],
+      {
+        fling: () => log.push('thrown'),
+        spin: { coin: () => (log.push('spin coin'), 0), add: () => {} },
+        rand: () => (log.push('crate roll'), 0),
+        fall: () => log.push('crate made')
+      },
+      emit
+    ),
+    emit
+  )
+  // exe: objects/airship.md § The wreck — the arm makes the blast (0x49ACC3),
+  // the streamer (0x49ACFD, its Init's draws) and the crate (`rand() % 3` at
+  // 0x49AD6F); the blast sweeps on its own first update, after the walk has
+  // deleted the hull (0x4A8985; effects/child-first-update.md), so its spin
+  // coin comes after the crate's roll (lib/game/blast.ts, `goUp`'s order).
+  expect(log).toEqual(['blasted', 'streamerThrown', 'crate roll', 'crate made', 'thrown', 'spin coin'])
 })

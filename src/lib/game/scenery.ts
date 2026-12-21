@@ -158,15 +158,17 @@ export interface Scenery {
   /**
    * …and one made in the AIR, to fall: the downed ambient airship's
    * (lib/game/ambientWreck.ts), the same CRATE1 holding `amount` of `skill`, its
-   * resting place on the ground under `at`. It is a pickup alive from now
-   * (`alive`, the constructor's count, 0x464393), but nothing walks into it
-   * until it is down (`land`): `[exe]` it meets a pig only by its body, and its
-   * body is up where the wreck made it (`objects/airship-crate-fall.md`). Its
-   * id.
+   * record stood on the ground under `at` until `land` says where it stopped.
+   * It is a pickup alive from now (`alive`, the constructor's count,
+   * 0x464393), but nothing walks into it until it is down (`land`): `[exe]` it
+   * meets a pig only by its body, and its body is up where the wreck made it
+   * (`objects/airship-crate-fall.md`). Its id.
    */
   fallFrom(skill: number, amount: number, at: Point): MapObject['id']
-  /** …that one is DOWN on dry ground, and takeable: its landing slot (0x466200). */
-  land(id: MapObject['id']): void
+  /** …that one is DOWN on dry ground, its centre at height `at.y`, and
+   * takeable: its landing slot (0x466200), which writes no position, so it
+   * stays where the step's box test left it (lib/game/wreckCrates.ts). */
+  land(id: MapObject['id'], at: Point): void
   /** …or it is gone, sunk out of sight in water (`[obj+0x31]` = 1, 0x464956;
    * `objects/pickup-height.md`): off the map with nothing handed over. */
   lose(id: MapObject['id']): void
@@ -584,8 +586,18 @@ export function createScenery(
       aloft.add(id)
       return id
     },
-    land(id) {
+    land(id, at) {
       aloft.delete(id)
+      const place = places.get(id)
+      const pickup = pickups.find((one) => one.id === id)
+      if (place === undefined || pickup === undefined) {
+        console.warn(`wreck crate ${id} landed with no place or pickup`)
+      } else {
+        // Its place and its box moved to where it stopped, x and z as made.
+        const shift = at.y - place.y
+        places.set(id, { x: place.x, y: at.y, z: place.z })
+        pickup.body = { ...pickup.body, top: pickup.body.top + shift, bottom: pickup.body.bottom + shift }
+      }
       touched(id)
     },
     lose(id) {

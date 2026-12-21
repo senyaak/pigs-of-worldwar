@@ -18,7 +18,7 @@
 //
 // Pure, and game space (Y-down) like the rest of lib/game.
 
-import { burst } from './blast'
+import { announceBurst, sweepBurst } from './blast'
 import type { BlastWorld, Charge } from './blast'
 import type { Emit } from './events'
 import { blastReach } from './grenade'
@@ -85,9 +85,13 @@ export interface AmbientWreckWorld extends BlastWorld {
 
 /**
  * **The wreck arm**, at the airship's body `at` (0x49ABC6..0x49AC3A), in the
- * exe's order: the bang, the blast, the streamer, then the crate's roll — so the
- * streams draw as the exe's do, the blast's and the streamer's Inits before
- * `rand() % 3` (0x49AD6F).
+ * exe's order: the bang, the blast made, the streamer, then the crate's roll —
+ * so the streams draw as the exe's do, the blast's and the streamer's Inits
+ * before `rand() % 3` (0x49AD6F) — and only then the blast's sweep, which the
+ * exe runs on the blast's own first update, after the walk has deleted the
+ * hull (0x4A8985; lib/game/blast.ts, `announceBurst` and `sweepBurst`, the
+ * split `goUp` makes for a building or a ground hull). The sweep's own draws,
+ * the spin coin of each pig it throws, so come after the crate's.
  *
  * The camera call between the streamer and the crate (0x49AD06) never runs
  * (`objects/vehicle-wreck.md` § The camera on a hull).
@@ -95,9 +99,11 @@ export interface AmbientWreckWorld extends BlastWorld {
 export function wreckAmbient(at: Point, world: AmbientWreckWorld, emit: Emit): void {
   const body = { ...at }
   emit({ kind: 'ambientWrecked', at: body })
-  burst(body, AMBIENT_WRECK, world, emit)
+  announceBurst(body, AMBIENT_WRECK, emit)
   emit({ kind: 'streamerThrown', at: { ...body } })
-  if (world.training || world.alive() >= PICKUPS_FULL) return
-  const skill = WRECK_CRATE_SKILLS[world.rand() % WRECK_CRATE_SKILLS.length]
-  world.fall(skill, WRECK_CRATE_AMOUNT, { x: body.x, y: body.y + crateDrop(skill), z: body.z })
+  if (!world.training && world.alive() < PICKUPS_FULL) {
+    const skill = WRECK_CRATE_SKILLS[world.rand() % WRECK_CRATE_SKILLS.length]
+    world.fall(skill, WRECK_CRATE_AMOUNT, { x: body.x, y: body.y + crateDrop(skill), z: body.z })
+  }
+  sweepBurst(body, AMBIENT_WRECK, world, emit)
 }

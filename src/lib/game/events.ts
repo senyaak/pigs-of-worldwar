@@ -499,11 +499,15 @@ export type BattleEvent =
   | { kind: 'crateLanded'; id: number; at: Point }
   /** The downed ambient airship's crate is down on dry ground, where it stops
    * dead: no sound and no dust, its landing slot calling neither
-   * (0x466200..0x4664ED, `objects/airship-crate-fall.md`; lib/game/wreckCrates.ts). */
+   * (0x466200..0x4664ED, `objects/airship-crate-fall.md`; lib/game/wreckCrates.ts).
+   * `at` is its centre where the step's box test left it, which the art is
+   * put on. */
   | { kind: 'wreckCrateLanded'; id: number; at: Point }
-  /** …or it came down in WATER here: FT_WATER at 80 and a pitch of 95 and up to
-   * 31 more (0x466482), and effect 0x0E, the splash (0x4664B5); then it sinks. */
-  | { kind: 'wreckCrateSplashed'; id: number; at: Point }
+  /** …or it came down in WATER here, at the contact point: FT_WATER at 80 and
+   * `pitch`, 95 + (`rand()` & 31) drawn off the battle's stream at the landing
+   * (0x46646E, 0x466482), and effect 0x0E, the splash (0x4664B5); then it
+   * sinks. */
+  | { kind: 'wreckCrateSplashed'; id: number; at: Point; pitch: number }
   /** A pig that waited OFF THE FIELD comes in: its body is back on the map,
    * and the aeroplane that brings it is heard, BG_PLANE at volume 70 (the
    * arrival 0x467820, 0x4678D6; `parachute/drop-heights.md` § The arrival).

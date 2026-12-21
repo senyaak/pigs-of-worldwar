@@ -225,9 +225,13 @@ is the arm, run from `go` in `lib/game/ambientAirships.ts`;
   1500, 0x80 of damage, the kinds 5 and 6 row; the bang is E_1, id 0x43
   playing nothing of its own (`effects/system.md`).
   Then **effect 2, one streamer** (0x49ACFD; `effects/streamers.md` § A
-  broken building and a wrecked hull). The remake sweeps the blast on the
-  frame the hull goes, after its box is out of the collision world, as the
-  exe's own sweep runs after the world walk has deleted the hull.
+  broken building and a wrecked hull). The blast sweeps on its own first
+  update, after the world walk has deleted the hull (0x4A8985): the remake
+  makes the blast (`announceBurst`), throws the streamer, rolls and makes the
+  crate, and only then sweeps (`sweepBurst`), on the frame the hull goes,
+  after its box is out of the collision world — the order `goUp` keeps for a
+  building or a ground hull. So the streamer's draws and the crate's
+  `rand() % 3` come before the sweep's spin coins.
 - `[exe]` **A crate of 57, 58 or 59, when the map is not the training ground
   and fewer than five pickups are alive** (0x49AD4A..0x49AD69, the count
   `[0x51ED94]`). `rand() % 3`: 0 is 58 AIR STRIKE and 1 is 59 F-RAIN
@@ -241,24 +245,29 @@ is the arm, run from `go` in `lib/game/ambientAirships.ts`;
   after-shot wait holds (0x415428), it being on the awake list from its wake
   (0x49AFE0) to its landing (0x46640E).
 - `[exe]` **It stops dead and silent at its first touch of the ground**
-  (0x466407, 0x46640E): no thud, no dust, no bounce. On a water tile with
-  the water verdict (0x46642F) it splashes, FT_WATER at 80 and pitch 95 to
-  126 (0x466482), sinks 48 a frame for 25 frames, holding mode 13's wait
-  (0x4648F2), and is gone (0x464956).
+  (0x466407, 0x46640E): no thud, no dust, no bounce.
+- `[exe]` **Where it stops is where the step's box test left it**: each
+  step ends with the heightfield's box test 0x40E6D0 on its box, 192 × 192 ×
+  256 (the constructor's kind-0 arm, 0x4643AF; `objects/pickup-box.md`),
+  unturned; the first step a corner is at or under the ground, the box is
+  lifted until its deepest corner is 1 to 2 under (0x40E875..0x40E8C2), and
+  the landing slot writes no position (`objects/pickup-height.md`, "A woken
+  pickup lands and stops"; `movement/collision-box.md` § Heightfield and
+  box). So on flat ground its centre stands 94 to 95 over the ground, and on
+  a slope it rests on its highest corner's ground, level, its downhill side
+  over the ground. `lib/game/boxGround.ts` is the test, on the exe's own
+  whole ground (`setDownGround`); the scenery's place and box for the crate
+  are moved to that height (`Scenery.land`).
+- `[exe]` **In water it splashes and sinks**: on a water tile with the water
+  verdict (0x46642F), FT_WATER at 80 and a pitch of 95 + (`rand()` & 31)
+  (0x46646E, 0x466482), that `rand` drawn off the battle's seeded stream at
+  the landing and carried on `wreckCrateSplashed` for the ear to play, and
+  effect 0x0E at the contact point (0x4664B5); it sinks 48 a frame for 25
+  frames from where it stopped, holding mode 13's wait (0x4648F2), and is
+  gone (0x464956).
 - `[exe]` **Blasts pass it by until its first touch** (0x49AFDC). The
   remake's blasts reach no crate at all ([remains.md](remains.md)), so the
   bit has nothing to do here yet.
-
-What the remake does its own way:
-
-- **It comes to rest where every made crate does**, its record's place over
-  the ground under its centre (`restingY`, `objects/pickup-height.md`), the
-  first frame its centre reaches it. The exe's contact is the box's touch of
-  the landscape, a corner first on a slope.
-- **No pig reaches it in the air**: a pig walks into it only once it is down
-  (`Scenery.fallFrom`, `land`).
-- **FT_WATER's pitch spread is drawn by the renderer**, not off the battle's
-  seeded stream, as the other splashes' are.
 
 ## Not built yet
 

@@ -651,10 +651,12 @@ export function createEngine(parts: EngineParts): Engine {
    * engine's for the same reason, the waits holding on it (lib/game/wreckCrates.ts). */
   const wreckCrates = createWreckCrates(
     {
-      restingY: (id) => scenery.restingY(id),
+      // The heightfield's box test samples the exe's own whole ground (0x40E7FD).
+      ground: setDownGround(cellsOf(query)),
       isWater: (x, z) => query.isWater(x, z),
-      landed: (id) => scenery.land(id),
-      sank: (id) => scenery.lose(id)
+      landed: (id, at) => scenery.land(id, at),
+      sank: (id) => scenery.lose(id),
+      rand: exeRand(random)
     },
     bus.emit
   )

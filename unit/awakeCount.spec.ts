@@ -137,7 +137,10 @@ const world = (
     homing: createHoming(missileWorld, emit),
     indoors: { all: () => hulls as unknown as Building[] },
     airDrops: createAirDrops({ groundOf: () => 0, at: () => ({ x: 0, y: 0, z: 0 }) }, emit),
-    wreckCrates: createWreckCrates({ restingY: () => 0, isWater: () => false, landed: () => {}, sank: () => {} }, emit),
+    wreckCrates: createWreckCrates(
+      { ground: () => 0, isWater: () => false, landed: () => {}, sank: () => {}, rand: () => 0 },
+      emit
+    ),
     woken: createWokenPieces(
       {
         targets: targetsOf(pieces),
