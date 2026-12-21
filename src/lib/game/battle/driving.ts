@@ -85,8 +85,8 @@ export const drivePig = (
   const scoped = sights.scoped(state.holding, mayAct)
   if (scoped) state.jumpRequested = false
 
-  // Down the sights the turn drives the SCOPE, and the tremor's other axis
-  // turns the pig — both come back out of the sights as one number, so the
+  // Down the sights the turn keys drive the SCOPE, and so does the stick
+  // (lib/game/scopeStick.ts) — both come back out of the sights as one number, so the
   // camera, the model and the shot read it off the heading and cannot
   // disagree (lib/game/sights.ts).
   const scoping = scoped && attack.firing() === null

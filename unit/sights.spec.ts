@@ -1,55 +1,21 @@
-// PHASE 002 (domain) - down the SIGHTS: the zoom, and the tremor that lives IN THE
-// AIM.
+// PHASE 002 (domain) - down the SIGHTS: the zoom, and the sights holding still.
 //
 // The ZOOM is the exe's: 0x20 a frame, for skills 11 and 64 only, to the limit the
 // scope's ray sets (0x1000 with nothing down the sights; unit/scopeZoom.spec.ts), and
 // the aim STEP is divided by `(0x1000 - zoom) >> 12` on the way out of
 // `[game+0x300]` so the sights get finer as they close in (0x495ecc, 0x495bc1).
 //
-// The TREMOR is a STEP added into the aim itself, every engine frame - the exe feeds
-// the analogue stick's reading through `Pig::Aim`, which is the field the camera, the
-// barrel and the dial all read. Play settled that after five passes of it being kept
-// beside the aim instead: "то что у тебя на камере было - должно было уйти в движок,
-// а камера просто всегда должна отражать то что в движке."
-//
-// One number, so nothing can disagree: the picture follows the sight, the bullet goes
-// where the picture points, and nothing is bounded but the aim's own clamp.
+// There is NO TREMOR: with no key and no stick the sights do not move. The stick
+// down the sights is unit/scopeStick.spec.ts.
 
 import { test, expect } from '@playwright/test'
 
 import { NOTHING_HIT } from '../src/lib/game/scopeRay'
 import { ZOOM_FULL, ZOOM_STEP, createZoom, updateZoom, zoomFraction, zoomsIn } from '../src/lib/game/zoom'
-import { createWobble, resetWobble, wobbleStep } from '../src/lib/game/wobble'
 import { layerFires, layerSights, weaponLayer } from '../src/lib/game/controls'
 import { SKILL } from '../src/lib/game/skills'
 import { createSights } from '../src/lib/game/sights'
-
-/** A deterministic stand-in for `Math.random` - varied, so a walk is a walk, and
- * repeatable, so the numbers below mean something. */
-const rolling = (from = 12345): (() => number) => {
-  let seed = from
-  return () => {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff
-    return seed / 0x7fffffff
-  }
-}
-
-/** Where the aim ends up after `frames` engine frames of tremor, starting level. */
-const wandered = (frames: number, seed = 12345): number => {
-  const wobble = createWobble()
-  const random = rolling(seed)
-  let angle = 0
-  for (let frame = 0; frame < frames; frame++) angle += wobbleStep(wobble, 1, random).pitch
-  return angle
-}
-
-/** ...and how far it typically gets, over twenty walks. One walk proves nothing: any
- * single one may be passing through zero at the moment you look. */
-const typically = (frames: number): number => {
-  let sum = 0
-  for (let seed = 1; seed <= 20; seed++) sum += Math.abs(wandered(frames, seed * 7919))
-  return sum / 20
-}
+import { STILL_STICK } from '../src/lib/game/stick'
 
 test('only the two zooming skills zoom, and they creep to the cap', { tag: '@nodata' }, () => {
   expect(zoomsIn(11)).toBe(true)
@@ -70,49 +36,22 @@ test('only the two zooming skills zoom, and they creep to the cap', { tag: '@nod
   expect(zoom.value).toBe(0)
 })
 
-test('a step lands once an ENGINE frame, and a fraction owes', { tag: '@nodata' }, () => {
-  const wobble = createWobble()
-  const random = rolling()
-  // Half a frame is nothing yet; the other half pays for it.
-  expect(wobbleStep(wobble, 0.5, random).pitch).toBe(0)
-  expect(wobbleStep(wobble, 0.5, random).pitch).not.toBe(0)
-  // Three frames at once are three steps, not one - a slow render frame owes the
-  // engine the same number of steps a fast one does.
-  const three = Math.abs(wobbleStep(wobble, 3, random).pitch)
-  const one = Math.abs(wobbleStep(wobble, 1, random).pitch)
-  expect(three).toBeGreaterThan(0)
-  expect(one).toBeGreaterThan(0)
-})
-
-test('it WANDERS, and nothing brings it back', { tag: '@nodata' }, () => {
-  // A walk of small steps: a rattle frame to frame, a drift over seconds, and no
-  // centre anywhere in it. "ЦЕНТРА ВООБЩЕ НЕ ДОЛЖНО БЫТЬ."
-  const wobble = createWobble()
-  const random = rolling()
-  const steps: number[] = []
-  let angle = 0
-  for (let frame = 0; frame < 240; frame++) {
-    const step = wobbleStep(wobble, 1, random)
-    steps.push(Math.abs(step.pitch))
-    angle += step.pitch
+test('with no key and no stick the sights hold still: there is no tremor', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/aim-view-input.md § What ELSE that handler does - `Pig::Aim`
+  // (0x46a7f0), the shot's angle (0x47a2b6), the rifle cam (0x4a2e30), the
+  // camera's shake (0x4a0520) and the engine's random walk (0x49e030) searched
+  // and cleared; and a stick at rest reads 0 on the PC, its dead centre wide
+  // (frontend/analog-input.md, 0x44C81B, 0x45D953..0x45D981).
+  const sights = createSights()
+  sights.rearm(SKILL.RIFLE)
+  sights.setHeld(true)
+  const frame = { holding: SKILL.RIFLE, mayAct: true, firing: false, turning: 0, walkKeys: false, stick: STILL_STICK, delta: 1 / 25, ray: NOTHING_HIT }
+  const at = sights.angle()
+  for (let step = 0; step < 250; step++) {
+    expect(sights.turnStep(frame)).toBe(0)
+    sights.advance(frame)
   }
-  // Each step is small - this is a stick reading, not a jump...
-  expect(Math.max(...steps)).toBeLessThan(3)
-  // ...and yet it has gone somewhere, further the longer it runs.
-  expect(typically(600)).toBeGreaterThan(typically(30) * 2)
-  // The two axes step independently, so it wanders in any direction.
-  const both = wobbleStep(createWobble(), 1, rolling())
-  expect(both.pitch).not.toBeCloseTo(both.yaw, 6)
-})
-
-test('lowering the sights owes nothing - the aim keeps what the tremor put there', { tag: '@nodata' }, () => {
-  // There is nothing to put back: the tremor IS the aim now. Stopping the steps is
-  // all that lowering the sights does, and the fuse holds the same way - `Pig::Aim`
-  // is refused from the press to the attack.
-  const wobble = createWobble()
-  wobbleStep(wobble, 0.5, rolling())
-  resetWobble(wobble)
-  expect(wobble.owed).toBe(0)
+  expect(sights.angle()).toBe(at)
 })
 
 test('a weapon brings its own LAYER, and only two of them have an aim view', { tag: '@nodata' }, () => {
@@ -150,7 +89,7 @@ test('the VIEW key opens a camera for ANY hand, and the scope only over a gun', 
   // aim never gets is the aim SET (`layerSights`), so the walk keys go on
   // walking under the new view — which is the other half of play's ruling,
   // "G, когда целиться нельзя, останавливает ходьбу — БАГ".
-  const sights = createSights(() => 0.5)
+  const sights = createSights()
   sights.setHeld(true)
   for (const [skill, what] of [
     [null, 'empty hands'],
@@ -179,10 +118,10 @@ test('letting the sights go puts the zoom back to none on the next frame, with n
   // (dll 0x1000FB90..0x1000FB9F): nothing is left to glide, the view is ×1 on
   // the next frame. The remake's zoom is the 0..0x1000 creep, and the field of
   // view is laid off it each frame (three/battle/show.ts).
-  const sights = createSights(() => 0.5)
+  const sights = createSights()
   // Nothing down the sights: the ray misses, so the zoom creeps to 0x1000
   // (0x4A0550 answers -1, taken as 0x1000 at 0x44F79E).
-  const frame = { holding: SKILL.SNIPER_RIFLE, mayAct: true, firing: false, turning: 0, delta: 1 / 25, ray: NOTHING_HIT }
+  const frame = { holding: SKILL.SNIPER_RIFLE, mayAct: true, firing: false, turning: 0, walkKeys: false, stick: STILL_STICK, delta: 1 / 25, ray: NOTHING_HIT }
   sights.rearm(SKILL.SNIPER_RIFLE)
   sights.setHeld(true)
   for (let step = 0; step < 40; step++) sights.advance(frame)

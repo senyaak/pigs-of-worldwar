@@ -35,6 +35,7 @@ import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { TURN_ROW } from '../src/lib/game/handRow'
 import { createHomingAim } from '../src/lib/game/homingAim'
+import { STILL_STICK } from '../src/lib/game/stick'
 import { amountOf, give } from '../src/lib/game/inventory'
 import { ANIM, createLocomotion, restingY, updateLocomotion } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
@@ -106,7 +107,7 @@ test.describe('the press', () => {
     // exe: airstrike-press.md, 0x49633F..0x496352 — the PAGE-key block runs
     // for 57, 58 and 59: PAGE DOWN (+1) turns the bearing up by the fresh
     // ramp of 2 (0x4962A7).
-    aim.update(FRAME_SECONDS, hero, 0, 0, 1)
+    aim.update(FRAME_SECONDS, hero, 0, 0, 1, false, STILL_STICK)
     const order = aim.strike(hero)
     expect(order).not.toBeNull()
     expect(order!.bearing).toBe(2)

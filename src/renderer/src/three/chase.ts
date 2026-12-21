@@ -313,8 +313,8 @@ const THROW_CEILING = 1024
  * arm and clip 27 (IDLE, 36 frames) under it, this mount point travels about
  * 32 model units across, 26 up and 13 forward over one breath. Nothing in the
  * binary drifts the aim ANGLE — the remake looked and wrote up the negative
- * result — because it does not need to. `lib/game/wobble.ts` is what the
- * remake adds ON TOP, and says so.
+ * result — because it does not need to: the angle moves for the keys and the
+ * stick alone (lib/game/sights.ts, lib/game/scopeStick.ts).
  */
 
 /**
@@ -688,9 +688,9 @@ export interface Chase {
     /** Where the weapon points, radians, positive UP. Only the scope reads
      * it (lib/game/aim.ts). */
     aim?: number,
-    /** How far the sights have drifted off the pig's own facing, radians.
-     * Only the scope reads it, and only the sights move — the model stands
-     * where it stands (lib/game/wobble.ts). */
+    /** How far the sights stand off the pig's own facing, radians. Only the
+     * scope reads it, and only the sights move — the model stands where it
+     * stands. */
     yaw?: number,
     /** Where the scope's eye is: the engine's rifle camera, the HAND bone's
      * `SCOPE_MOUNT` with its height lagging (lib/game/scopeEye.ts). Game
