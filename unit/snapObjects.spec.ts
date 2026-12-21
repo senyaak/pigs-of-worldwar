@@ -237,7 +237,7 @@ test.describe('R2 a pickup the map script holds back is a candidate at its recor
 /** HIDE as the battle wires it: the decoy numbered by the scenery's counter
  * (lib/game/engine.ts). No clips, so the disguise lands at the press. */
 const hidesOf = (scenery: Scenery, pigs: Pig[], objects: MapObject[] = []): Hides =>
-  createHide({ pigs: () => pigs, objects, clips: [], claimId: () => scenery.claimId(), pose: NO_POSE, random: () => 0 }, () => {})
+  createHide({ pigs: () => pigs, objects, clips: [], claimId: () => scenery.claimId(), pose: NO_POSE, random: () => 0, training: false }, () => {})
 
 test.describe('R1 (#607) a HIDE decoy is a candidate as a breakable', () => {
   // exe: weapons/targeting.md § The snap, 0x497D67..0x497D84 — the second pass

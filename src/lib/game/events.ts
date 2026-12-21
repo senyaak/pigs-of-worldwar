@@ -20,6 +20,7 @@ import type { Outcome, Refusal } from './actuator'
 import type { HitBy } from './face/hit'
 import type { GasCloud } from './gasCloud'
 import type { PuffId } from './colouredPuffs'
+import type { DecoyGoes } from './hide'
 import type { ClipNoise } from './clipNoises'
 import type { DeathKind } from './corpses'
 import type { EndCode } from './endOfGame'
@@ -370,8 +371,10 @@ export type BattleEvent =
   /** This pig took the DISGUISE — it stops being drawn and a decoy prop
    * stands where it does (lib/game/hide.ts). */
   | { kind: 'hid'; pig: PigId }
-  /** …and shed it: damage, a fling, death, or its own next turn starting. */
-  | { kind: 'revealed'; pig: PigId }
+  /** …and shed it: damage, a fling, death, or its own next turn starting.
+   * `broke` is there when the decoy WORE OUT under a hit: where it stood, and
+   * which of the break handler's two effects it goes in (lib/game/hide.ts). */
+  | { kind: 'revealed'; pig: PigId; broke?: { at: Point; goes: DecoyGoes } }
   /** …and a hidden pig standing about SNEEZES: one pick of its idle in 32,
    * sound 0x55 P_SNEEZE (0x47204D..0x472098, lib/game/idlePick.ts). `at` is
    * the pig, where the bush stands. */

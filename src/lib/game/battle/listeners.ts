@@ -5,6 +5,7 @@ import { ClockHold, holdAfterShot } from '../clockHold'
 import { handling } from '../events'
 import type { Pig } from '../game'
 import { drawnRow } from '../handRow'
+import { DecoyGoes } from '../hide'
 import { SKILL } from '../skills'
 import type { BattleCore } from './core'
 import { beginWade, pilotDown } from './wade'
@@ -144,6 +145,13 @@ export const listen = (core: BattleCore): void => {
         if (skill !== SKILL.JETPACK) return
         core.jetpack.drawn(game.currentPig)
         state.handRow = drawnRow(skill, state.handRow)
+      },
+      // A HIDE decoy that wore out with nothing left over goes in the break
+      // handler's grey smoke, effect 0x3E (0x48D909, lib/game/hide.ts); the
+      // puff of one that passed a left-over on is the scene's
+      // (three/battle/listeners.ts).
+      revealed: ({ broke }) => {
+        if (broke !== undefined && broke.goes === DecoyGoes.Smoke) effects.broke(broke.at)
       },
       broke: ({ target, at, worn }) => {
         // A different effect from the hit, and the one play remembers as smoke.

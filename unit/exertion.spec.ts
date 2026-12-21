@@ -258,7 +258,7 @@ const twoPigs = (): [Pig, Pig] => {
 }
 
 /** A blast of `points` at full strength on the pig's own soles. */
-const blastOn = (pig: Pig, points: number, soak?: (pig: Pig, amount: number) => number): void =>
+const blastOn = (pig: Pig, points: number, soak?: (pig: Pig, amount: number) => void): void =>
   burst(
     { x: pig.position.x, y: pig.position.y, z: pig.position.z },
     { damage: points * DAMAGE_UNIT, reach: blastReach(1024) },
@@ -284,14 +284,19 @@ test.describe('R1 winded by a blow', () => {
     expect(other.exertion).toBe(EXERTION_MAX)
   })
 
-  test('a disguised pig is winded by a blast whatever its decoy soaks', { tag: '@nodata' }, () => {
-    // exe: 0x477C22..0x477C2F — the arm sheds the disguise first, then deals and
-    // winds with the whole share (0x477C54).
+  test('a disguised pig is not winded by a blast: its decoy takes the share', { tag: '@nodata' }, () => {
+    // exe: weapons/fire/phantom-sweep.md, 0x406A3F — the sweep's candidates
+    // skip a body with bit 0 up, which `SetHidden` raises on the pig
+    // (weapons/hidden-pig-hit.md, 0x47D3B6), so the pig's blast arm and its
+    // winding (0x477C54) are never reached; the decoy's own arm takes the
+    // falloff (weapons/espionage.md, 0x48EB2E).
     const [pig] = twoPigs()
     pig.health = 50
     pig.hidden = true
-    blastOn(pig, 1, () => 0)
-    expect(pig.exertion).toBe(256)
+    const soaked: number[] = []
+    blastOn(pig, 1, (_pig, amount) => void soaked.push(amount))
+    expect(soaked, 'the share went to the decoy').toEqual([1])
+    expect(pig.exertion).toBe(0)
   })
 
   test('a round that hits a pig directly winds it to 300', { tag: '@nodata' }, () => {
@@ -347,7 +352,6 @@ test.describe('R1 winded by a blow', () => {
         random: () => 0.5,
         soak: (_pig, amount) => {
           soaked += amount
-          return amount
         }
       },
       () => {}
