@@ -1,7 +1,7 @@
 // The engine's one source of chance.
 //
 // Every roll the battle makes used to be `Math.random` — the drop's spread, the
-// tremor's nudge, the smoke off a blast. That is fine for one machine watching
+// smoke off a blast. That is fine for one machine watching
 // itself and impossible for two: lockstep means both sides step the same rules
 // over the same inputs and get the same battle, and a global RNG makes that a
 // coin flip (`net play is lockstep`).

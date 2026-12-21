@@ -1,13 +1,19 @@
 // Pointing the weapon, and looking down it.
 //
 // One state with five pieces that only ever move together: whether the aim
-// view is held, the angle itself, the tremor that rides it, the sniper's zoom,
-// and the sideways ramp the scope borrows off the aim. Split up they were five
-// variables in the battle's frame with the ordering between them written out
-// by hand; together they are one thing the frame asks once.
+// view is held, the angle itself, the sniper's zoom, the sideways ramp the
+// scope borrows off the aim, and the joystick's stick down the sights. Split
+// up they were variables in the battle's frame with the ordering between them
+// written out by hand; together they are one thing the frame asks once.
 //
-// `aim.ts` is the angle's own rules, `wobble.ts` the tremor and `zoom.ts` the
-// magnification. This is where they meet.
+// `aim.ts` is the angle's own rules, `zoom.ts` the magnification and
+// `scopeStick.ts` the stick's arm. This is where they meet.
+//
+// **There is no tremor.** The sights hold still with no stick, and with one
+// at rest: the stick's dead centre is wide on the PC, so a resting stick
+// reads 0 (`frontend/analog-input.md` § The local player's controller), and
+// every other place a tremor could live was searched and cleared
+// (`weapons/fire/aim-view-input.md` § What ELSE that handler does).
 
 import {
   AIM_RAMP,
@@ -20,11 +26,13 @@ import {
   updateAim
 } from './aim'
 import type { AimState } from './aim'
-import { createWobble, resetWobble, wobbleStep } from './wobble'
-import type { Random } from './random'
 import { createZoom, magnification, updateZoom, zoomFraction, zoomedStep, zoomsIn } from './zoom'
 import { FRAME_SECONDS } from './ballistics'
 import { isGun } from './projectile'
+import { scopeStick } from './scopeStick'
+import type { ScopeRamps } from './scopeStick'
+import { STILL_STICK } from './stick'
+import type { StickBytes } from './stick'
 import { weaponOf } from './weapons'
 
 export interface SightsFrame {
@@ -34,11 +42,16 @@ export interface SightsFrame {
    * nothing moves the aim (0x46A803) and a gun is not looked down
    * (0x492DF1). */
   mayAct: boolean
-  /** Whether a shot is in progress: the tremor FREEZES for the fuse rather
-   * than being reset. */
+  /** Whether a shot is in progress: the sights stop for it. */
   firing: boolean
   /** The turn keys, which drive the scope sideways rather than the pig. */
   turning: number
+  /** Whether any of the four walk keys is down, a pair that cancels
+   * included: the input word's bits 0xF, which keep the stick from being
+   * read down the sights (0x495E7A). */
+  walkKeys: boolean
+  /** The stick's bytes this pass, `[game+0x444]` (lib/game/stick.ts). */
+  stick: StickBytes
   delta: number
   /**
    * The MOUNT's elevation range, when the weapon is bolted to one — a
@@ -77,25 +90,25 @@ export interface Sights {
   rearm(holding: number | null, barrel?: readonly [number, number] | null): void
   /**
    * How far the pig TURNS this frame on the sights' account: the scope's own
-   * sideways step, plus the tremor's yaw.
+   * sideways step from the turn keys, plus what the stick turned it by.
    *
-   * Two calls rather than one, and the order is the original's. This runs
-   * BEFORE the walk, and `advance` runs at the end of the frame — so the yaw
-   * a step uses is the one the LAST frame's tremor left, and a shot fired
-   * mid-frame leaves along the angle the player last saw rather than one this
-   * frame has already moved. Folding them together shifted both by a frame.
+   * Two calls rather than one. This runs BEFORE the walk, and `advance` runs
+   * at the end of the frame, after the zoom has crept — which is where the
+   * stick's pass reads it (0x495E75 before 0x495E87) — so the stick's turn
+   * is the one the LAST `advance` worked out, and a shot fired mid-frame
+   * leaves along the angle the player last saw.
    */
-  turnStep(frame: Omit<SightsFrame, 'ray'>): number
-  /** The end of the frame: the aim itself, the tremor and the zoom. */
+  turnStep(frame: Omit<SightsFrame, 'ray' | 'walkKeys' | 'stick'>): number
+  /** The end of the frame: the aim itself, the zoom, and the stick's pass. */
   advance(frame: SightsFrame): void
-  /** Where the weapon points, engine units — the tremor is already IN it. One
-   * number, read by the camera, the barrel and the dial alike. */
+  /** Where the weapon points, engine units. One number, read by the camera,
+   * the barrel and the dial alike. */
   angle(): number
   /**
-   * The change the last `advance` handed the aim from the keys and the
-   * analogue byte, before any clamp — what `Pig::ChangeAimAngle` passes on to
-   * the mount the pig sits in (0x46A8A4), and what raises a gun's aim keys
-   * (lib/game/gunMotor.ts). 0 when nothing moved it. The tremor is not in it.
+   * The change the last `advance` handed the aim from the keys, the stick and
+   * the analogue byte, before any clamp — what `Pig::ChangeAimAngle` passes
+   * on to the mount the pig sits in (0x46A8A4), and what raises a gun's aim
+   * keys (lib/game/gunMotor.ts). 0 when nothing moved it.
    */
   handed(): number
   /** Whether the view is actually down the barrel: a gun in hand, and a pig
@@ -122,7 +135,7 @@ export interface Sights {
   magnify(): number
 }
 
-export function createSights(random: Random = Math.random): Sights {
+export function createSights(): Sights {
   /** Whether the aim view is held down. */
   let held = false
   /**
@@ -139,17 +152,23 @@ export function createSights(random: Random = Math.random): Sights {
   let nudged = 0
   /** What the last `advance` handed the aim, before the clamps. */
   let handed = 0
-  /** The tremor's share of the pig's TURN, as the last frame left it — the aim
-   * view's handler feeds one stick axis to `Pig::Aim` and the other to the
-   * turn (lib/game/wobble.ts). */
-  let shivered = 0
   /** Where it points (lib/game/aim.ts). */
   let aim: AimState = createAim(null)
   /** The sideways ramp the scope borrows off the aim, so left and right move
    * at the rate up and down do. */
   const scopeTurn = { rate: 0 }
-  const wobble = createWobble()
   const zoom = createZoom()
+  /** The rifle cam's two accumulators as the stick's half of its arm keeps
+   * them, `[game+0x300]` and `[game+0x304]` (lib/game/scopeStick.ts). */
+  const ramps: ScopeRamps = { aim: 0, turn: 0 }
+  /** The stick's bytes of the last exe pass, `[game+0x44C]`: kept every
+   * pass, the sights up or not, as each arm's tail copies them (0x4905EC). */
+  let lastStick: StickBytes = STILL_STICK
+  /** The part of an exe pass stepped since the stick's last pass. */
+  let owed = 0
+  /** What the stick turned the pig by in the last `advance`, paid out by
+   * the next `turnStep`. */
+  let stickTurned = 0
 
   return {
     setHeld(want) {
@@ -183,10 +202,12 @@ export function createSights(random: Random = Math.random): Sights {
           : rampedStep(scopeTurn, turning, delta)
         : 0
       if (!scoping) scopeTurn.rate = 0
-      // …and the tremor's other axis, as the LAST frame left it.
-      return swung + shivered
+      // …and the stick's, as the last `advance` left it.
+      const turned = scoping ? stickTurned : 0
+      stickTurned = 0
+      return swung + turned
     },
-    advance({ holding, mayAct, firing, delta, barrel = null, ray }) {
+    advance({ holding, mayAct, firing, walkKeys, stick, delta, barrel = null, ray }) {
       const sighted = held && mayAct && isGun(holding)
       // NOTHING moves the sights of a pig that may not act. `Pig::ChangeAimAngle`
       // (0x46a7f0) calls `Pig::MayAct` before it does anything and bails when
@@ -212,22 +233,31 @@ export function createSights(random: Random = Math.random): Sights {
       }
       nudged = 0
 
-      // The tremor steps once an ENGINE frame at 25 a second, which is
-      // what makes it a jitter rather than a glide. **It FREEZES for the fuse
-      // rather than being reset**: `Pig::Aim` is refused from the press until
-      // the attack and the tremor arrives through it, so the sights stop dead
-      // and the bullet leaves along exactly what the player last saw. Zeroing
-      // it is what made the shot look a second stale.
       const frames = delta / FRAME_SECONDS
-      if (sighted) {
-        const shiver = wobbleStep(wobble, frames, random)
-        aim.angle = clampAim(holding, aim.angle + shiver.pitch, barrel)
-        shivered = shiver.yaw
-      } else {
-        shivered = 0
-        if (!firing) resetWobble(wobble)
-      }
       updateZoom(zoom, frames, sighted && zoomsIn(holding), ray)
+
+      // THE STICK, one exe pass at a time, after the zoom has crept as the
+      // arm does it (0x495E75, then 0x495E87): down the rifle or barrel cam,
+      // on a pass no walk key is down (0x495E7A), it aims and turns by its
+      // own rule (lib/game/scopeStick.ts). A walk key down writes the
+      // accumulator its axis shares with the stick (0x495B5A, 0x495DB8), so
+      // the stick's ramp goes on from the key's.
+      const scoping = sighted && !firing
+      owed += frames
+      for (; owed >= 1; owed -= 1) {
+        const last = lastStick
+        lastStick = stick
+        if (!scoping) continue
+        if (walkKeys) {
+          if (push !== 0) ramps.aim = Math.floor(aim.rate)
+          if (scopeTurn.rate !== 0) ramps.turn = Math.floor(scopeTurn.rate)
+          continue
+        }
+        const step = scopeStick(ramps, stick, last, zoomsIn(holding) ? zoom.value : null)
+        aim.angle = clampAim(holding, aim.angle + step.aim, barrel)
+        handed += step.aim
+        stickTurned += step.turn
+      }
     },
     angle: () => aim.angle,
     handed: () => handed,

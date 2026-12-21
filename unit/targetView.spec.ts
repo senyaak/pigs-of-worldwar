@@ -20,6 +20,8 @@ import {
   restingCamera,
   SPRING_SHARE,
   stepTargetView,
+  stickTargetView,
+  STICK_SHARE,
   THROWN_REST,
   bearingPitch,
   TWO_PI_EXE
@@ -264,4 +266,52 @@ test('a bearing is cut to the 4096th under it: a quarter, a half and three quart
   expect(yaw(-1000, 0)).toBe(0x7ff)
   // Below nought it is cut toward it, so up: -1023.99 to -1023.
   expect(yaw(0, -1000)).toBe(0xc01)
+})
+
+test.describe('#430 R1 the stick moves the cursor — the end of the pad\'s arm', () => {
+  test('WHEN pushed fully THEN the cursor moves 189 a frame, in proportion to the push', { tag: '@nodata' }, () => {
+    // exe: 0x49644C..0x49646B — X halved, `lea eax, [eax + eax*2]`, to the
+    // across slot 0x49EF50; Y halved and negated, times 3, to the along slot
+    // 0x49F130. A full push is 127, halved 63, times 3: 189. Yaw 0 here, so
+    // along is +x and across is z.
+    expect(STICK_SHARE).toBe(3)
+    const { view } = arrive(oldCamera(3072, 768, 0x46))
+    const was = { ...view.cursor }
+    stickTargetView(view, [0, -127, 0, 0], FLAT)
+    expect(view.cursor.x - was.x).toBe(189)
+    expect(view.cursor.z).toBe(was.z)
+    // Half a push, half the move, and no ramp: the same again next frame.
+    stickTargetView(view, [0, -64, 0, 0], FLAT)
+    expect(view.cursor.x - was.x).toBe(189 + 96)
+    stickTargetView(view, [0, -64, 0, 0], FLAT)
+    expect(view.cursor.x - was.x).toBe(189 + 96 + 96)
+  })
+
+  test('right on the stick goes where RIGHT goes, back where BACK goes', { tag: '@nodata' }, () => {
+    // exe: the keys' RIGHT hands slot +0x10 plus the ramp (0x496286..0x496298),
+    // the stick plus 3·X/2 (0x49644C..0x496457), the same slot.
+    const keyed = arrive(oldCamera(3072, 768, 0x46)).view
+    const sticked = arrive(oldCamera(3072, 768, 0x46)).view
+    const from = { ...keyed.cursor }
+    expect(sticked.cursor).toEqual(from)
+    padTargetView(keyed, { ...NONE, right: true }, FLAT)
+    stickTargetView(sticked, [127, 0, 0, 0], FLAT)
+    expect(Math.sign(sticked.cursor.z - from.z)).toBe(Math.sign(keyed.cursor.z - from.z))
+    // Across is the yaw less 0x400, whose sine off the exe's table (a hair
+    // over 2π, 0x4BC710) is a hair under 1: 189 of it truncates to 188.
+    expect(Math.abs(sticked.cursor.z - from.z)).toBe(188)
+    padTargetView(keyed, { ...NONE, down: true }, FLAT)
+    stickTargetView(sticked, [0, 127, 0, 0], FLAT)
+    expect(Math.sign(sticked.cursor.x - from.x)).toBe(Math.sign(keyed.cursor.x - from.x))
+    expect(sticked.cursor.x - from.x).toBe(-189)
+  })
+
+  test('the stick does nothing until the view has arrived', { tag: '@nodata' }, () => {
+    // exe: 0x49EF6A — the slots return while `[cam+0x5C]` is clear.
+    const from = oldCamera(3072, 768, 0x46)
+    const view = openTargetView(from.camera, from.look, from.tilt, PIG)
+    const before = { ...view.cursor }
+    stickTargetView(view, [127, -127, 0, 0], FLAT)
+    expect(view.cursor).toEqual(before)
+  })
 })
