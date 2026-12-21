@@ -5,6 +5,7 @@ import { handling } from '../../../../lib/game/events'
 import type { BattleBus } from '../../../../lib/game/events'
 import { UNLIMITED } from '../../../../lib/game/inventory'
 import type { Collected } from '../../../../lib/game/scenery'
+import { skinOf } from '../../../../lib/game/nations'
 import { skillName } from '../../../../lib/game/skills'
 import { armsMineLine, clipForPickup } from '../../../../lib/game/tutorial'
 import type { ScoreSide, StripFrame, StripSource } from '../briefingBar/strip'
@@ -60,7 +61,8 @@ export const collected = (core: UiCore, { skill, amount, given, result, pig }: C
 
 /**
  * What the strength strip reads on every frame it is drawn: each side's health
- * on the field and its first pig's skin, and in the score game each side's
+ * on the field and its first pig's skin (`[side+0xD8]`, its uniform's nation
+ * through `Team::SkinOf`), and in the score game each side's
  * score under its team's name (ui/briefingBar/strip.ts).
  */
 export const stripSource =
@@ -68,7 +70,7 @@ export const stripSource =
   (): StripFrame => {
     const { game, scene } = state
     if (game === null) return { sides: [], scores: null, networkGame: NETWORK_GAME }
-    const sides = game.players.map((player) => ({ strength: player.strength, skin: player.pigs[0].nation }))
+    const sides = game.players.map((player) => ({ strength: player.strength, skin: skinOf(player.pigs[0].nation) }))
     let scores: ScoreSide[] | null = null
     if (game.scoreGame !== null && scene !== null) {
       const { tally } = scene.battle
