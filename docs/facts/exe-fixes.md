@@ -679,18 +679,6 @@ and a mistake in it stops it. The remake handles every defect the same way
   Source: `library/aim-dial.md` § Defects in the exe; #725. Built as the exe
   has it: `dialPicture` in `lib/game/aimDial.ts`, pinned by
   `unit/aimDial.spec.ts` ([hud.md](hud.md)). No patch is written.
-- **Possibly: a band choice with the aim dial fully up leaves its face
-  invisible.** 0x45C130 writes the fans' colours with alpha 0 (0x45C2C6) and
-  only a fade step writes their alpha back; a choice made with the dial at 51
-  and the weapon still out leaves the face under the alpha test until the
-  next fade. Whether any flow makes such a choice is not traced
-  (`library/aim-dial.md` § What is still open). Built as the exe has it in
-  `lib/game/aimDial.ts`. No patch is written.
-- **Possibly: the aim dial in a tent, a shelter or a mount with no record
-  takes stack bytes as its colours** (0x45C221, 0x45C234, 0x45C289). The remake
-  has no stack leftovers and leaves the fans and the stops as they were; no
-  skill offered in such a place raises the dial (0x46909E), so the arm is not
-  met. `lib/game/aimDial.ts`, `choose`. No patch is written.
 - **The strength strip never shows health gained, and loses a side for good
   once it shows it at 0.** The bar's copy of each side's health
   `[bar+0x8FC]` is seeded only from −1 and only ever drops by a point a frame
