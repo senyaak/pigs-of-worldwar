@@ -19,7 +19,7 @@ import { existsSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 
 import { PHASE_ENV } from '../launch'
-import { expect, test, toMenu } from '../app'
+import { expect, leaveBattle, test } from '../app'
 import { chooseSkill, holding, press, release, tap } from '../controller'
 import { openBattle } from '../load'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
@@ -99,11 +99,11 @@ test('down the rifle cam the stick aims and turns the view', async ({ app }) => 
   const { page } = app
   await plugPad(page)
   try {
-    // A visit to the main menu picks the pad (0x426D4E..0x426D70): ESC to
-    // REALLY QUIT? and back.
-    await tap(page, 'menuEscape')
-    await expect(page.locator('#reallyquit')).toBeVisible()
-    await toMenu(page)
+    // A visit to the main menu picks the pad (0x426D4E..0x426D70): a battle
+    // with no campaign behind it leaves to the main menu (e2e/load.ts).
+    await openBattle(page, PROVING_GROUND)
+    await leaveBattle(page)
+    await expect(page.locator('#menu')).toBeVisible()
 
     await openBattle(page, PROVING_GROUND)
     expect(await page.evaluate((skill) => (window as unknown as Window).pow.give(skill), SKILL.RIFLE)).toBe(true)
