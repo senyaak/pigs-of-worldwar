@@ -10,8 +10,6 @@
 
 import * as THREE from 'three'
 import type { LobShot } from '../../../lib/game/snapshot'
-import { LOB_STEP } from '../../../lib/game/lobs'
-import { MODEL_SCALE } from '../../../lib/game/scale'
 import type { Point } from '../../../lib/game/pose'
 import { WEAPON_TABLE, weaponModelName } from '../../../lib/game/weapons'
 import { projectileModel } from '../../../lib/game/ammo'
@@ -20,7 +18,7 @@ import { drawsNothing } from '../../../lib/game/droplet'
 import { createLobArt } from './lobArt'
 import { createLobMeshes } from './lobMeshes'
 import { NOSE_AXIS } from './noseAlong'
-import { poseLob } from './lobPose'
+import { fuseOf, seatLob } from './lobSeat'
 import { createFuseFlames } from './fuse'
 import { fuseSeat } from '../../../lib/game/fuse'
 import { createDropletFlames } from './dropletFlames'
@@ -29,17 +27,6 @@ import { FlameCue, flameCue } from '../../../lib/game/dropletFlame'
 import { createTrailArt } from './trailArt'
 import { trailOf } from '../../../lib/game/trailMap'
 import { fromExeY } from '../../../lib/game/terrain'
-
-/**
- * How far the MESH is lifted off the point that bounces.
- *
- * The point is the projectile's centre and the model hangs around it, so a
- * grenade resting exactly on the ground is half buried — and on a slope its
- * downhill half is under the surface, which is what play saw ("проваливается
- * под текстуры где наклон"). Lifting by the body's own radius puts it ON the
- * ground instead of in it. In MODEL units, like the mesh's scale.
- */
-const MESH_LIFT = LOB_STEP
 
 /** A PLANTED charge as it was last drawn — which is a thing about the mesh and
  * not about the rules, so this is the only place it can be asked. */
@@ -98,61 +85,6 @@ export interface GrenadeArt {
 }
 
 /**
- * **A planted charge STANDS, fuse up.** Play: "тнт лежит боком на земле — должна
- * стоять фитилём вверх."
- *
- * Which way is up for it is the MODEL'S own fact, measured out of
- * `Chars/WEAPONS.MAD` rather than guessed: `WE_TNT` is 40 vertices in two boxes,
- * the bundle from x −64..77 (its two end caps are flat planes of their own,
- * textures AMMO002 and AMMO003) and a thinner stub from x −148..−64 carrying
- * AMMO001. The bundle's texture corners average rgb 181,82,0 — orange sticks —
- * and the stub's average **0,0,0**. A black stub out of the end of a bundle of
- * dynamite is the fuse, so the fuse points along model **−X**, and the whole
- * thing is authored lying down because a hand is what holds it.
- *
- * Game space is Y-DOWN, so up is −Y: turning +π/2 about Z takes model −X to
- * world −Y. The engine's pose (lib/game/projectilePose.ts, `lobPose`) is put on
- * first, and in three's 'XYZ' order this turn is the model's own, under it: the
- * pose only spins it about the vertical, which is why both can stand.
- */
-const STAND = Math.PI / 2
-
-/** Scratch, reused: posing a mesh must not allocate once a frame. */
-const posed = new THREE.Box3()
-const pose = new THREE.Matrix4()
-/** The model's fuse axis, before the pose turns it into a world direction. */
-const FUSE_AXIS = new THREE.Vector3(-1, 0, 0)
-const facing = new THREE.Vector3()
-/** …and the model's own +x, read back off a drawn lob with its −y (`drawn`). */
-const SIDE_AXIS = new THREE.Vector3(1, 0, 0)
-const nose = new THREE.Vector3()
-const side = new THREE.Vector3()
-
-/**
- * How far to lift THIS mesh so it sits ON the ground rather than half in it — a
- * grenade's own radius for the things that are in the air most of the time, and
- * for a planted charge **the lowest point of the model AS POSED**.
- *
- * Asked of the rotation the mesh is actually wearing, so the lift cannot drift
- * from the pose: standing, the TNT's deepest point is the far end of the bundle
- * (model x 77) rather than the 32 its half-height gave it lying down, which is
- * why the same bundle that used to sink is now on its end and on the ground.
- */
-const posedBox = (mesh: THREE.Mesh): THREE.Box3 | null => {
-  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
-  const box = mesh.geometry.boundingBox
-  if (!box) return null
-  return posed.copy(box).applyMatrix4(pose.makeRotationFromEuler(mesh.rotation))
-}
-
-const liftOf = (mesh: THREE.Mesh, skill: number): number => {
-  if (!isPlanted(skill)) return MESH_LIFT
-  // Y-DOWN: the LOWEST corner is the greatest y, and that is what has to come
-  // off the ground.
-  return posedBox(mesh)?.max.y ?? MESH_LIFT
-}
-
-/**
  * **Every model a lob flies as out of the HAND's archive** — each lobbed skill
  * with no projectile model of its own wired yet (lib/game/ammo.ts), TNT's
  * `WE_TNT` among them — asked for the moment the art is made.
@@ -171,6 +103,12 @@ const HELD_LOB_MODELS = [
       .flatMap((skill) => weaponModelName(skill) ?? [])
   )
 ]
+
+/** The model's own +x, read back off a drawn lob with its −y (`drawn`).
+ * Scratch, reused: reading the meshes must not allocate once a frame. */
+const SIDE_AXIS = new THREE.Vector3(1, 0, 0)
+const nose = new THREE.Vector3()
+const side = new THREE.Vector3()
 
 export function createGrenadeArt(
   root: THREE.Object3D,
@@ -230,25 +168,10 @@ export function createGrenadeArt(
         if (!mesh) continue
         mesh.visible = true
         const at = where(shot)
-        // How it SITS in the air: in the pose it was born in, and nose first
-        // along its movement for a row with +0x26 set — every lob but the
-        // grenades, mines and charges (three/lobPose.ts;
-        // `weapons/fire/projectile-pose.md`). A laid charge wears the layer's
-        // yaw while it drops and none once it has come down, so it lies turned
-        // the same way on the map whoever laid it (lib/game/projectilePose.ts,
-        // `lobPose`) — and stands on its end in that pose (`STAND`).
-        poseLob(mesh, shot)
-        if (isPlanted(shot.skill)) mesh.rotation.z = STAND
-        // …and the lift comes after the pose, because it is measured FROM it.
-        // Y-DOWN, so lifting is subtracting.
-        const lift = liftOf(mesh, shot.skill) * MODEL_SCALE
-        mesh.position.set(at.x, at.y - lift, at.z)
+        // Its pose, its stand and its lift (three/lobSeat.ts).
+        const lift = seatLob(mesh, shot, at)
         if (isPlanted(shot.skill)) {
-          facing.copy(FUSE_AXIS).applyEuler(mesh.rotation)
-          standing.push({
-            fuse: { x: facing.x, y: facing.y, z: facing.z },
-            base: mesh.position.y + lift
-          })
+          standing.push({ fuse: fuseOf(mesh), base: mesh.position.y + lift })
           // …and its flame stands 0x3C over the charge's own position, where
           // the exe hangs effect 0x1D (`effects/fuse.md`, 0x432447): off the
           // rules' point as it is drawn, never off the mesh, which is the art's.
