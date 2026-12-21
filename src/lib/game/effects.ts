@@ -714,11 +714,11 @@ export const STREAMERS_EFFECT: HitEffect = { id: STREAMERS_ID, kind: -1, rings: 
 
 /**
  * …and ONE streamer on its own, id **0x02**: what a broken building's dead arm
- * and a wrecked hull's arm each make right after their blast,
- * `0x487AD0(xy, z, 2, 0x3E8, 1, 1, 2)` at 0x440039 and 0x49ACFD, the very call
- * effect 0x03 makes each of its children with (0x488361). One child, no row of
- * its own, nothing drawn but the child (`effects/streamers.md` § A broken
- * building and a wrecked hull).
+ * and a wrecked hull's arm (a downed ambient airship's included) each make
+ * right after their blast, `0x487AD0(xy, z, 2, 0x3E8, 1, 1, 2)` at 0x440039 and
+ * 0x49ACFD, the very call effect 0x03 makes each of its children with
+ * (0x488361). One child, no row of its own, nothing drawn but the child
+ * (`effects/streamers.md` § A broken building and a wrecked hull).
  */
 export const STREAMER_EFFECT: HitEffect = { id: STREAMER_ID, kind: -1, rings: [] }
 

@@ -29,6 +29,9 @@ import { ONE_PLAYER } from './classRecords'
 import type { Scenery } from './scenery'
 import { createAirDrops } from './airDrop'
 import type { AirDrops } from './airDrop'
+import { wreckAmbient } from './ambientWreck'
+import { createWreckCrates } from './wreckCrates'
+import type { WreckCrates } from './wreckCrates'
 import { createAnim } from './anim'
 import type { Anim } from './anim'
 import { createFootsteps } from './footsteps'
@@ -403,6 +406,9 @@ export interface Engine {
   readonly hurtSmoke: HurtSmoke
   readonly numbers: DamageNumbers
   readonly airDrops: AirDrops
+  /** …and the downed ambient airship's crate, falling with no canopy
+   * (lib/game/wreckCrates.ts). */
+  readonly wreckCrates: WreckCrates
   readonly dropIn: DropIn
   /** Whether this is the training ground, which several rules ask. */
   readonly training: boolean
@@ -545,7 +551,8 @@ export function createEngine(parts: EngineParts): Engine {
       // A swamp death's second effect, its grey streamers (lib/game/streamers.ts).
       streamersThrown: ({ at }) => effects.streamers(at),
       // …and a broken building's or a wrecked hull's one streamer, effect 2
-      // (0x440039, 0x49ACFD; lib/game/blast.ts, `goUp`).
+      // (0x440039, 0x49ACFD; lib/game/blast.ts, `goUp`), a downed ambient
+      // airship's too (lib/game/ambientWreck.ts).
       streamerThrown: ({ at }) => effects.streamer(at),
       // A gas canister's little cloud — thirty green blobs where it stands
       // (lib/game/gas.ts announces, lib/game/effects.ts is the picture).
@@ -560,6 +567,9 @@ export function createEngine(parts: EngineParts): Engine {
       doused: ({ at }) => effects.splash(at),
       // A driven hull crossing the water's edge (0x49DC49, lib/game/hullEngine.ts).
       hullSplashed: ({ at }) => effects.splash(at),
+      // …and a wreck's crate landing in water, effect 0x0E at the contact point
+      // (0x4664B5, lib/game/wreckCrates.ts).
+      wreckCrateSplashed: ({ at }) => effects.splash(at),
       // A leaping fish falling back: effect 0x1F at its body's point
       // (0x439030..0x439058; lib/game/fishLeap.ts).
       fishLanded: ({ at }) => effects.fishSplash(at),
@@ -635,6 +645,19 @@ export function createEngine(parts: EngineParts): Engine {
    * engine's, because the beat after a blow waits on it (lib/game/airDrop.ts). */
   const airDrops = createAirDrops(
     { groundOf: (id) => scenery.restingY(id), at: (id) => scenery.at(id) },
+    bus.emit
+  )
+  /** …and the crate a downed ambient airship drops, with no canopy: the
+   * engine's for the same reason, the waits holding on it (lib/game/wreckCrates.ts). */
+  const wreckCrates = createWreckCrates(
+    {
+      // The heightfield's box test samples the exe's own whole ground (0x40E7FD).
+      ground: setDownGround(cellsOf(query)),
+      isWater: (x, z) => query.isWater(x, z),
+      landed: (id, at) => scenery.land(id, at),
+      sank: (id) => scenery.lose(id),
+      rand: exeRand(random)
+    },
     bus.emit
   )
 
@@ -1070,7 +1093,29 @@ export function createEngine(parts: EngineParts): Engine {
       strikes: () => airships.all().length,
       random,
       // Its body is in the physics (0x499ECA): its box is one of the world's.
-      boxes: obstacles
+      boxes: obstacles,
+      // …and its wreck arm, a blast like every other's and a crate the
+      // scenery makes and lets fall (lib/game/ambientWreck.ts).
+      wreck: (at) =>
+        wreckAmbient(
+          at,
+          {
+            pigs,
+            targets,
+            present,
+            training,
+            fling,
+            spin,
+            sight,
+            soak,
+            buildings,
+            wake,
+            alive: () => scenery.alive(),
+            rand: exeRand(random),
+            fall: (skill, amount, from) => wreckCrates.drop(scenery.fallFrom(skill, amount, from), from)
+          },
+          bus.emit
+        )
     },
     bus.emit
   )
@@ -1434,6 +1479,7 @@ export function createEngine(parts: EngineParts): Engine {
     effects,
     numbers,
     airDrops,
+    wreckCrates,
     dropIn,
     respawns,
     drowning,
@@ -1525,8 +1571,10 @@ export function createEngine(parts: EngineParts): Engine {
     homing.update(STEP_SECONDS)
     // …and every strike airship, whose bombs join the lobs for the next step.
     airships.update(STEP_SECONDS)
-    // …and the battle's own, beside them.
+    // …and the battle's own, beside them, and the crate a downed one let fall
+    // (lib/game/wreckCrates.ts).
     ambient.update(STEP_SECONDS)
+    wreckCrates.update(STEP_SECONDS)
     // …and the animals, a whole exe frame at a time (lib/game/animalFlock.ts).
     animals.update(STEP_SECONDS)
     // …and the camera on the bomb it follows, which takes its droplet or its
@@ -1744,7 +1792,10 @@ export function createEngine(parts: EngineParts): Engine {
         animals: animals.view(),
         strike: strikeShot(strikeCamera.view()),
         blast: blastCamera.pose(),
-        crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
+        crates: [
+          ...airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
+          ...wreckCrates.live().map((one): DescentShot => ({ id: one.id, y: one.y }))
+        ],
         decoys: hides.decoys().map((one) => ({ ...one })),
         mounts: indoors.all().map((one) => ({
           id: one.id,
@@ -1792,6 +1843,7 @@ export function createEngine(parts: EngineParts): Engine {
     hurtSmoke,
     numbers,
     airDrops,
+    wreckCrates,
     dropIn,
     swings,
     heals,
