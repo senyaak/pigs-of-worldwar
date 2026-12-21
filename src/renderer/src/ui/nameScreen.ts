@@ -68,6 +68,7 @@ import {
   press,
   type as typeCharacter
 } from '../../../lib/game/nameEntry'
+import { CODE_LENGTH } from '../../../lib/game/generated/levelCode'
 import type { Alphabet, NameEntry } from '../../../lib/game/nameEntry'
 import { reportFailure } from '../failures/report'
 import { TitledKind, titleBox } from './titleBox'
@@ -99,8 +100,16 @@ const KEYPRESS = { name: 'CLICK1', gain: 0.4 }
  * a TEAM (thirteen letters, 0x42CFBD) or a PIG (seven, 0x42CEB7's own max). Which is
  * `use`'s to say; the buffer starts empty either way, the exe's own.
  */
-const TITLES = { team: 57, pig: 52 } as const
+const TITLES = { team: 57, pig: 52, code: 47 } as const
 export type Naming = keyof typeof TITLES
+
+/** Each entry's maximum, `[0x4C1F40]`: 13 for a team (0x42CFBD), 7 for a pig
+ * (0x42CEB7), 11 for record 11's level code (0x42CE6E; `frontend/name-entry.md`). */
+const MAXIMA: Record<Naming, number> = { team: TEAM_NAME_MAX, pig: PIG_NAME_MAX, code: CODE_LENGTH }
+
+/** fetext the alphabet is read from: 0, but 784 for the level code, which
+ * ships identical (0x4284D0, 0x431399; `frontend/name-entry.md` § The alphabet). */
+const ALPHABET_TEXT: Record<Naming, number> = { team: 0, pig: 0, code: 784 }
 
 /**
  * THE MOTION, all of it read (0x41B9FD to seed, 0x424EB6 to arrive, 0x4260F0
@@ -238,7 +247,14 @@ export function initNameScreen(handlers: {
   let grid: Alphabet = alphabetOf(ALPHABET, SHIPPED_GRID)
   let entry: NameEntry = newEntry()
   let naming: Naming = 'team'
-  const nameMax = (): number => (naming === 'team' ? TEAM_NAME_MAX : PIG_NAME_MAX)
+  const nameMax = (): number => MAXIMA[naming]
+  /** The grid off the alphabet this entry reads, falling back to the constant
+   * only when the install has no strings at all. */
+  const readGrid = (): void => {
+    const letters = feText(ALPHABET_TEXT[naming]) || ALPHABET
+    shape = nameGrid(letters, CHARS2_GLYPHS)
+    grid = alphabetOf(letters, shape)
+  }
 
   /** The three numbers the screen is made of, and the widget between them. */
   const at = { x: still(START.x), y: still(START.y), field: still(START.field) }
@@ -570,11 +586,8 @@ export function initNameScreen(handlers: {
         return
       }
       // fetext 0 IS the alphabet — the exe reads it from there and so does
-      // this, falling back to the constant only when the install has no
-      // strings at all.
-      const letters = feText(0) || ALPHABET
-      shape = nameGrid(letters, CHARS2_GLYPHS)
-      grid = alphabetOf(letters, shape)
+      // this.
+      readGrid()
       loaded = true
       run(visible)
     },
@@ -597,6 +610,7 @@ export function initNameScreen(handlers: {
     },
     use(which) {
       naming = which
+      if (loaded) readGrid()
     },
     typed: () => entry.name,
     selected: () => entry.cursor,

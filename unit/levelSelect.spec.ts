@@ -23,10 +23,13 @@ import {
   stepLevelSelect
 } from '../src/lib/game/levelSelect'
 import type { LevelSelect } from '../src/lib/game/levelSelect'
+import { DEFAULT_STATES } from '../src/lib/game/generated/customLevel'
 import { LevelList } from '../src/lib/game/skirmishLevels'
 import { Shade } from '../src/lib/game/textShade'
 
-const on = (item: LevelItem, row = 0, focus = Focus.Items): LevelSelect => ({ item, row, focus })
+const on = (item: LevelItem, row = 0, focus = Focus.Items, custom = false): LevelSelect => ({ item, row, focus, custom })
+/** CUSTOM LEVEL OPTIONS' rows at the cold start (lib/game/generated/customLevel.ts). */
+const ROWS = DEFAULT_STATES
 /** `presses` downs from `state` in a two-sided game. */
 const down = (state: LevelSelect, presses: number): LevelSelect =>
   Array.from({ length: presses }).reduce<LevelSelect>((at) => stepLevelSelect(at, 1, 2), state)
@@ -63,13 +66,15 @@ test('R3 which list stands beside each item', { tag: '@nodata' }, () => {
   expect([0, 1, 2, 3, 4, 5].map((item) => listOf(item))).toEqual([
     LevelList.Novice, LevelList.Expert, LevelList.Strategy, LevelList.DeathMatch, null, null
   ])
-  expect(listRows(on(LevelItem.DeathMatch), 2)).toHaveLength(10)
-  expect(listRows(on(LevelItem.Generate), 2)).toEqual([])
+  expect(listRows(on(LevelItem.DeathMatch), 2, ROWS)).toHaveLength(10)
+  // exe: 0x42823B..0x42826E — record 29's six items beside GENERATE
+  // (frontend/level-code.md § Record 29's six items).
+  expect(listRows(on(LevelItem.Generate), 2, ROWS)).toHaveLength(6)
+  expect(listRows(on(LevelItem.LevelSetup), 2, ROWS)).toEqual([])
 })
 
-test('R3 GENERATE and LEVEL SETUP stay: their records are not built', { tag: '@nodata' }, () => {
-  // senyaak/pigs-of-worldwar#545 and #695.
-  expect(enterLevelList(on(LevelItem.Generate), 2)).toEqual(on(LevelItem.Generate))
+test('R3 LEVEL SETUP stays: its record is not built', { tag: '@nodata' }, () => {
+  // senyaak/pigs-of-worldwar#695.
   expect(enterLevelList(on(LevelItem.LevelSetup), 2)).toEqual(on(LevelItem.LevelSetup))
 })
 
@@ -109,7 +114,7 @@ test('R3 only DEATH MATCH starts a death match', { tag: '@nodata' }, () => {
 
 test('R4 a level the sides cannot play is dark in the list, and jumped', { tag: '@nodata' }, () => {
   const { Lit, Plain, Dark } = Shade
-  const shades = (state: LevelSelect, sides: number): Shade[] => listRows(state, sides).map((row) => row.shade)
+  const shades = (state: LevelSelect, sides: number): Shade[] => listRows(state, sides, ROWS).map((row) => row.shade)
   // exe: 0x429B05..0x429B39 — (30, 30, 30), the dark atlas, when the row's
   // column for the team count is 0; the empty rows with them.
   const three = enterLevelList(on(LevelItem.Strategy), 3)
