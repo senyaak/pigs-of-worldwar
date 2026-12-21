@@ -116,9 +116,8 @@ test('the pig menu opens on a pig, refuses a broke promotion, and renames', asyn
   const { page } = app
   await toFreshSquad(page)
 
-  // Down from START MISSION are SAVE TEAM and REPLAY MISSIONS, then the first
-  // pig: the list wraps through the actions.
-  await tap(page, 'menuDown')
+  // Down from START MISSION is SAVE TEAM, then the first pig: the list wraps
+  // through the actions (exe: record 12's two, `frontend/player-screen.md`).
   await tap(page, 'menuDown')
   await tap(page, 'menuDown')
   expect(await selection(page, 'playerScreen')).toBe(0)
@@ -158,8 +157,7 @@ test('swap position moves the whole pig, and back disarms', async ({ app }) => {
   await toFreshSquad(page)
   const before = (await labels(page, 'playerScreen')).slice(0, 8)
 
-  // Arm a swap on the first pig: three down, past the other two actions.
-  await tap(page, 'menuDown')
+  // Arm a swap on the first pig: two down, past SAVE TEAM.
   await tap(page, 'menuDown')
   await tap(page, 'menuDown')
   await tap(page, 'menuSelect')
@@ -228,11 +226,10 @@ test('a token walks a grunt down the career path, and the next step costs two', 
   await expect(page.locator('#player')).toBeVisible()
   await settled(page, 'playerScreen')
 
-  // Three down, past SAVE TEAM and REPLAY MISSIONS, to the first pig. With it
+  // Two down, past SAVE TEAM, to the first pig. With it
   // LIT and no overlay up, the board writes its name across the band — which
   // is what gives the check below its teeth: the words really are painted
   // there, and the career screen has to clear them.
-  await tap(page, 'menuDown')
   await tap(page, 'menuDown')
   await tap(page, 'menuDown')
   await expect
