@@ -17,7 +17,8 @@ export const stillCore = (over: object): BattleCore => {
     tumbles: no,
     corpses: { playing: () => 0 },
     airDrops: { falling: () => 0 },
-    scenery: { holding: () => false },
+    // …no arrival's crate counting its frames (lib/game/crateCountdown.ts).
+    scenery: { holding: () => false, counting: () => false },
     walkHome: no,
     madRun: no,
     jetpack: { live: () => false },
@@ -33,7 +34,8 @@ export const stillCore = (over: object): BattleCore => {
       climbing: null,
       pending: [],
       walkAway: null,
-      wade: null
+      wade: null,
+      settle: null
     },
     ...over
   } as unknown as BattleCore

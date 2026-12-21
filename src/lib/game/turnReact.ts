@@ -1,7 +1,8 @@
-// What a pig plays when its turn opens and when the sergeant has spoken at the
-// turn's end: two more arms of `Pig::React(kind)`, 0x472320 (`anim/idle.md` in
-// the disasm repo, § The reaction picker). The arms the turn-end pass reaches
-// for the hurt are lib/game/reaction.ts.
+// What a pig plays when its turn opens, when the sergeant has spoken at the
+// turn's end, and when it has reached its drop point: three more arms of
+// `Pig::React(kind)`, 0x472320 (`anim/idle.md` in the disasm repo, § The
+// reaction picker). The arms the turn-end pass reaches for the hurt are
+// lib/game/reaction.ts.
 //
 // Each arm writes a clip and a repeat count and ends in the shared tail
 // 0x4727F8, `SetAnim(clip, 0, count, 1)` (0x4727F8..0x47280B): the clip starts
@@ -21,6 +22,11 @@
 //   (odd). With a model in the hand (`[pig+0x58]`) clip 27 for three passes
 //   (0x4727E4, 0x4727EE). Neither arm makes a sound (0x472784..0x4727F8): the
 //   remark is the sergeant's.
+// - kind 14, the WHISTLE (0x472746), asked by the move-to-objective arms on
+//   the pig whose turn it is once its crate or medal is made (0x4A7CCE;
+//   `script/move-to-objective.md`): clip 0x50 for three passes (0x472755,
+//   0x47275F), and P_WHISTL at 90 with its pitch rolled, the renderer's off the
+//   `dropWhistled` event (0x472769..0x47277D).
 //
 // Pure, like the rest of lib/game.
 
@@ -42,6 +48,10 @@ export const OPENING_COMPUTER: ReactClip = { clip: 0x1c, passes: 1 }
 /** The turn's opening, by the acting side's kind: 2, the computer, takes the
  * other arm (`cmp eax, 2` at 0x4724E5). */
 export const openingReact = (computer: boolean): ReactClip => (computer ? OPENING_COMPUTER : OPENING_HUMAN)
+
+/** Kind 14, the whistle: clip 0x50 (80), three passes (`[pig+0x36C]` = 0x50 at
+ * 0x472755, `[pig+0x364]` = 3 at 0x47275F). */
+export const ARRIVAL_WHISTLE: ReactClip = { clip: 0x50, passes: 3 }
 
 /** What the turn-end speech said: the out-word 0x498310 hands back
  * (`turns/turn-end-arm.md`). */

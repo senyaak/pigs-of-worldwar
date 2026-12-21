@@ -130,6 +130,8 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
       state.hurtWatch !== null ||
       // …and so does the wade of a doused jetpack's pilot (lib/game/battle/wade.ts).
       state.wade !== null ||
+      // …and the settle beat of a drop point (lib/game/battle/settleBeat.ts).
+      state.settle !== null ||
       state.sarge !== null ||
       state.climbing !== null ||
       state.leaving !== null ||

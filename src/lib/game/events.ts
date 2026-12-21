@@ -571,6 +571,10 @@ export type BattleEvent =
    * starts — `Pig::Attack`'s arm 0x469BC9, `P_WHISTL` at volume 90, for 58
    * and 59 alike (lib/game/airStrike.ts). */
   | { kind: 'strikeCalled'; pig: PigId }
+  /** The pig whose turn it is whistles: it has reached its drop point and its
+   * crate or medal is made — `Pig::React(14)` from the move-to-objective arms
+   * (0x4A7CCE), `P_WHISTL` at 90 (0x47277D; lib/game/turnReact.ts). */
+  | { kind: 'dropWhistled'; pig: PigId }
   /** A strike airship let a bomb go at `at` — `L_MORT` at 100 per drop
    * (0x49B6BD, lib/game/airships.ts). */
   | { kind: 'bombDropped'; at: Point }

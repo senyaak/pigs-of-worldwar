@@ -15,6 +15,7 @@ import { test, expect } from '@playwright/test'
 import { FIELD_COUNT, objectFromFields } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import { NO_BODY } from '../src/lib/game/body'
+import { ARRIVAL_COUNT } from '../src/lib/game/crateCountdown'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { arrivalDrop, downOn, objectiveOf, tileOf } from '../src/lib/game/moveObjective'
@@ -67,9 +68,9 @@ const bench = (
     false,
     false,
     acting,
-    () => {
-      throw new Error('a made pickup is not dropped in under a canopy')
-    },
+    // Its count over, a made pickup comes down under a canopy
+    // (unit/arrivalDrop.spec.ts); the descent is not this spec's.
+    () => {},
     () => GROUND,
     () => ROLL,
     (event) => heard.push(event),
@@ -170,6 +171,9 @@ test('the acting pig entering the drop tile on its feet gets the crate, and the 
   // exe: 0x4A7CA5 — `0x43B850(8, 1, 8, 100, 0)`: file 09, its line rolled
   // `rand() % 8 + 1` (0x43B8EE) — 0.3 of eight is the third.
   expect(said(heard)).toEqual(['Speech/Sku1/Sarge/SGEN0903.wav'])
+  // Held back for its fifty frames (unit/arrivalDrop.spec.ts), then there.
+  expect(scenery.remaining()).toEqual([])
+  scenery.countDown(ARRIVAL_COUNT)
   expect(scenery.remaining().map((one) => one.kind)).toEqual(['crate'])
 
   // exe: 0x4A7CD3 — `[obj+0x48] = 0`: off and back on makes nothing more.
@@ -227,6 +231,8 @@ test('each pig carries its own command: two pigs, two medals, each counted again
   expect(said(heard)).toEqual(['Speech/Sku1/Sarge/SGEN1003.wav', 'Speech/Sku1/Sarge/SGEN1003.wav'])
   // exe: 0x4659D2 — walking into one is a medal on the tally, and the remake
   // names it by the record whose command made it, as a finished object's.
+  // Once their fifty frames are over (unit/arrivalDrop.spec.ts).
+  scenery.countDown(ARRIVAL_COUNT)
   scenery.collect(pigs[1])
   expect(pigs[1].medals).toBe(1)
   expect(heard).toContainEqual({ kind: 'promotionPoint', pig: pigs[1].id, id: markers[1].id, total: 1 })
