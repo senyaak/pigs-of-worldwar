@@ -583,6 +583,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   `skills/crate-makers.md` § The generated level's crates; #544. Built as the
   exe has it: `crateRow` in `lib/game/generated/crates.ts`. No patch is
   written.
+- **A level code's hash starts from whatever `ecx` its caller left.** The
+  hash 0x41A6A0 takes its first value off its own pushed `ecx`
+  (0x41A6A0..0x41A6A1), a value it is never handed: the parameters' hash
+  starts from the code's length, or 0 under four characters (0x41A71D..0x41A742),
+  so a code's length counts as much as its letters and every code of one to
+  three characters is one level; the launch's second hash (0x41A507) starts
+  from 3 after a code (0x41A7B9) and from 26 after CUSTOM on one machine
+  (0x41A685), so the same code makes another ground as a custom level's.
+  Source: `frontend/level-code.md` § From a code; #545. Built as the exe has
+  it: `levelFromCode` and `seedFromCode` with `SecondHash` in
+  `lib/game/generated/levelCode.ts` ([generated-level.md](generated-level.md)).
+  No patch is written.
 - **A generated level's tank or gun can stand on a minefield.** The large
   sites are tested against water, slope and each other (0x452980), never
   against the mine grid at `+0xDEE0`, which nothing but the tile pass reads.

@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('api', {
   loadMapObjects: (relPath: string): Promise<unknown> =>
     ipcRenderer.invoke('mapObjects:load', relPath),
   loadProvingGround: (): Promise<unknown> => ipcRenderer.invoke('provingGround:load'),
+  loadGeneratedLevel: (request: unknown): Promise<unknown> => ipcRenderer.invoke('generatedLevel:load', request),
   loadSoundBank: (relPath: string): Promise<unknown> =>
     ipcRenderer.invoke('sound:bank', relPath),
   loadSound: (relPath: string): Promise<unknown> => ipcRenderer.invoke('sound:load', relPath),

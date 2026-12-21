@@ -66,6 +66,9 @@ import { isComplete, newGame, nextMap, TrainingAnswer } from '../../lib/game/sav
 import { StartGoes, startMissionGoes } from '../../lib/game/startMission'
 import { createBackLinks } from '../../lib/game/backLinks'
 import type { LevelPick } from '../../lib/game/levelSelect'
+import { launchFromCode, launchFromCustom } from '../../lib/game/generated/launch'
+import type { GeneratedLevel } from '../../lib/game/generated/launch'
+import { createFrontendFrames } from './ui/frontendFrames'
 import { scoreGameFor } from '../../lib/game/deathMatch'
 import {
   afterSkirmish,
@@ -187,6 +190,8 @@ const panels: Record<View, HTMLElement[]> = {
  * entry is closing back onto it — the two facts the squad's arrival steam
  * turns on (ui/playerScreen.ts, `steamPair`). */
 let shownView: View | null = null
+/** The front end's frame count and its share of the C runtime's random. */
+const frontendFrames = createFrontendFrames()
 let recordLeft = false
 let renameClosing = false
 
@@ -239,6 +244,9 @@ function show(view: View, way = Way.Forward): void {
   // The front end opening plays Track02, the debrief plays it again, and
   // leaving them stops it (lib/game/frontMusic.ts).
   frontMusic.arrive(musicStage(view))
+  // The front end's frames count while one of its records is up: the seed of
+  // the next fresh level code (ui/frontendFrames.ts).
+  frontendFrames.run(isRecord(view))
   // …and frees the speech with the disc: the sergeant's line is cut
   // (0x426CA0, whose manager's end 0x439D80 frees the 24 voices at 0x439B4D).
   if (left !== null && !isRecord(view)) sarge().stop()
@@ -1018,6 +1026,14 @@ const closeRename = (): void => {
 // roster and straight back to the squad, the exe's own path (0x42B118).
 const nameScreen = initNameScreen({
   onName: (name) => {
+    // ENTER THE LEVEL CODE's accept: the code typed is the level's, and the
+    // PLAYER screen (0x42B0FE..0x42B106).
+    if (codeEntry !== null) {
+      const { deathMatch } = codeEntry
+      codeEntry = null
+      chooseGenerated(deathMatch, () => launchFromCode(name, levelSelect.custom()))
+      return
+    }
     if (sideNaming !== null) {
       const { what, slot } = sideNaming
       const named = what === SideNaming.Team ? renameSide(setUp, sideAt, name) : renameSetUpPig(setUp, sideAt, slot, name)
@@ -1041,10 +1057,23 @@ const nameScreen = initNameScreen({
     chosenBegun = true
     startCampaign(name, chosenNation)
   },
-  onBack: () => (sideNaming !== null ? closeSideNaming() : renaming === null ? goBack() : closeRename()),
+  onBack: () =>
+    codeEntry !== null
+      ? closeCodeEntry()
+      : sideNaming !== null
+        ? closeSideNaming()
+        : renaming === null
+          ? goBack()
+          : closeRename(),
   // Over the squad or a side's screen it closes, as every overlay does
-  // (0x47ED39..0x47ED54); the team's own goes to the main menu.
-  onEscape: () => (sideNaming !== null ? closeSideNaming() : renaming === null ? toMainMenu() : closeRename())
+  // (0x47ED39..0x47ED54); the team's own and the level code's go to the main
+  // menu.
+  onEscape: () => {
+    codeEntry = null
+    if (sideNaming !== null) closeSideNaming()
+    else if (renaming === null) toMainMenu()
+    else closeRename()
+  }
 })
 
 /** An edit went through: the squad screen shows the moved save. */
@@ -1147,6 +1176,8 @@ interface Skirmish {
   deathMatch: boolean
   /** The sides as their PLAYER screens left them. */
   sides: SetUpSide[]
+  /** The level GENERATE made, whose set `map` is; null for a listed level. */
+  generated: GeneratedLevel | null
 }
 /** The last skirmish started, or null before one. */
 let lastSkirmish: Skirmish | null = null
@@ -1155,7 +1186,7 @@ function startSkirmish(skirmish: Skirmish): void {
   campaignBattle = false
   skirmishBattle = true
   lastSkirmish = skirmish
-  const { map, sides, deathMatch } = skirmish
+  const { map, sides, deathMatch, generated } = skirmish
   // A seed of its own every opening, the markers' draw a stream off it: the
   // exe's `Map::Load` draws them anew each time it runs (0x4A63AF;
   // lib/game/multiPlayerFielding.ts).
@@ -1172,7 +1203,8 @@ function startSkirmish(skirmish: Skirmish): void {
       sides,
       // MULTI-PLAYER SELECT LEVEL's DEATH MATCH is the score game, to the
       // target of FIELD CONDITIONS' default row (lib/game/deathMatch.ts).
-      scoreGameFor(sides.length, deathMatch)
+      scoreGameFor(sides.length, deathMatch),
+      generated
     )
     .then((opened) => opened.ok && show('battle'))
 }
@@ -1198,6 +1230,40 @@ let setUp: SetUpSide[] = []
 let sideAt: SideNumber = 0
 /** The level picked, which START GAME opens. */
 let picked: LevelPick | null = null
+/** …or the generated level chosen, which START GAME launches: from RANDOM's
+ * code or one typed, or from CUSTOM LEVEL OPTIONS' rows, made as the launch
+ * makes it (lib/game/generated/launch.ts, 0x41A4BC..0x41A507). */
+let generatedPick: { deathMatch: boolean; launch: () => GeneratedLevel } | null = null
+/** Whether the name entry up is ENTER THE LEVEL CODE, record 11, and for which
+ * game. */
+let codeEntry: { deathMatch: boolean } | null = null
+
+/** After the campaign's stop no side was built (arm 2's loop ran no times,
+ * 0x427114..0x427122), and what a level picked then does is not read
+ * (`army/campaign-lap.md` § Open): there is no side screen to open. */
+const noSides = (): boolean => {
+  if (setUp.length > 0) return false
+  console.warn('a level picked with no side set up, after the campaign stopped: back to the level select')
+  openRecord('levelselect', Way.Unlinked)
+  return true
+}
+
+/** A generated level chosen: the first side's PLAYER screen, record 34, as
+ * RANDOM (0x42BEC5..0x42BECD), the code's accept (0x42B0FE) and CUSTOM's
+ * GENERATE (0x42CAC4..0x42CAD2) each go there. */
+function chooseGenerated(deathMatch: boolean, launch: () => GeneratedLevel): void {
+  if (noSides()) return
+  picked = null
+  generatedPick = { deathMatch, launch }
+  toSide(0)
+}
+
+/** ENTER THE LEVEL CODE left with nothing typed: back to RANDOM GENERATED
+ * LEVEL, where it was opened from. */
+const closeCodeEntry = (): void => {
+  codeEntry = null
+  openRecord('levelselect', Way.Unlinked)
+}
 
 const multiPlayer = initMultiPlayer({
   onDone: (playedBy) => {
@@ -1214,19 +1280,31 @@ const multiPlayer = initMultiPlayer({
 // with no way back but its own (0x42C60F..0x42C621).
 const levelSelect = initLevelSelect({
   onPick: (pick) => {
-    // After the campaign's stop no side was built (arm 2's loop ran no times,
-    // 0x427114..0x427122), and what a level picked then does is not read
-    // (`army/campaign-lap.md` § Open): there is no side screen to open.
-    if (setUp.length === 0) {
-      console.warn('a level picked with no side set up, after the campaign stopped: back to the level select')
-      openRecord('levelselect', Way.Unlinked)
-      return
-    }
+    if (noSides()) return
     picked = pick
+    generatedPick = null
     toSide(0)
   },
   onBack: goBack,
-  onEscape: toMainMenu
+  onEscape: toMainMenu,
+  // RANDOM's fresh code is made as it is chosen (0x42BEC0); the level out of
+  // it at the launch, with the PICK-UPS row as it then stands.
+  onRandom: (deathMatch) => {
+    const code = frontendFrames.freshCode()
+    chooseGenerated(deathMatch, () => launchFromCode(code, levelSelect.custom()))
+  },
+  onCode: (deathMatch) => {
+    if (noSides()) return
+    codeEntry = { deathMatch }
+    nameScreen.use('code')
+    show('name', Way.Unlinked)
+    void nameScreen.load()
+  },
+  // Entering record 46 makes a fresh code (0x42D2DC): the stream its hills
+  // are drawn from at the launch.
+  onCustomEnter: () => void frontendFrames.freshCode(),
+  onCustom: (states, deathMatch) =>
+    chooseGenerated(deathMatch, () => launchFromCustom(states, frontendFrames.random()))
 })
 
 /** Side `at`'s PLAYER screen, dressed the first time it opens. */
@@ -1278,12 +1356,17 @@ const sideScreen = initSideScreen({
       toSide(sideAt + 1)
       return
     }
+    if (generatedPick !== null) {
+      const level = generatedPick.launch()
+      startSkirmish({ map: level.map, deathMatch: generatedPick.deathMatch, sides: setUp, generated: level })
+      return
+    }
     if (picked === null) {
       console.warn('START GAME with no level picked: back to the level select')
       openRecord('levelselect', Way.Unlinked)
       return
     }
-    startSkirmish({ map: picked.map, deathMatch: picked.deathMatch, sides: setUp })
+    startSkirmish({ map: picked.map, deathMatch: picked.deathMatch, sides: setUp, generated: null })
   },
   // The first side's BACK goes to the level list (0x42DA8F..0x42DAD2): the
   // level select keeps the cursor where the pick left it, in the list.
@@ -1485,7 +1568,8 @@ if (window.pow) {
       lastSkirmish = lastSkirmish ?? {
         map: 'PLAY1',
         deathMatch: page === ResultsPage.DeathMatch,
-        sides: newSides(results.sides.map(() => SlotState.Player), teams(), Math.random)
+        sides: newSides(results.sides.map(() => SlotState.Player), teams(), Math.random),
+        generated: null
       }
       resultsExits.length = 0
       battleResults.show(page, results)

@@ -17,7 +17,13 @@ import { MINE_GROUND_ART } from '../../../../lib/game/mines'
 import { WATER_ART } from '../../../../lib/game/waterGrid'
 import { SHADOW_IMAGE } from '../../../../lib/game/shadow'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
-import { PLAYERS, fieldMap, musterGame } from '../../../../lib/game/muster'
+import { PLAYERS, fieldMap, fielded, musterGame } from '../../../../lib/game/muster'
+import { cellsOf } from '../../../../lib/game/mapCells'
+import { CrtRand } from '../../../../lib/game/generated/crtRand'
+import { fieldGenerated } from '../../../../lib/game/generated/fielding'
+import type { GeneratedLevel } from '../../../../lib/game/generated/launch'
+import { dropStream } from '../../../../lib/game/generated/pigDrop'
+import { pigsPerSide } from '../../../../lib/game/multiPlayerFielding'
 import type { OwnSquad } from '../../../../lib/game/muster'
 import { FIRST_LAP } from '../../../../lib/game/missionStep'
 import type { LapByte } from '../../../../lib/game/missionStep'
@@ -47,7 +53,7 @@ import { ensureScene } from '../../three/scene'
 import { artFor, classArt } from '../../three/soldiers'
 import type { SoldierArt } from '../../three/squad'
 import { CHAR_ARCHIVE, loadBodies } from '../bodyArts'
-import { loadMapData } from '../mapData'
+import { loadGeneratedMapData, loadMapData } from '../mapData'
 import { missionTitle } from '../titleCard'
 import { collected, listenBar } from './bar'
 import { captureScreen } from './lastScreen'
@@ -97,7 +103,9 @@ export interface CampaignSquad extends OwnSquad {
  * squads come down under canopies or stand on their markers at once. `trees`
  * is the map's own chance, which its trees are picked by at High Detail.
  * `setUp` is a MULTI-PLAYER game's sides, none in any other; `scoreGame` a
- * DEATH MATCH's score game, null for any other battle (lib/game/deathMatch.ts). */
+ * DEATH MATCH's score game, null for any other battle (lib/game/deathMatch.ts).
+ * `generated` is the level the launch made when GENERATE chose it
+ * (lib/game/generated/launch.ts), its map `name`; null for a level with files. */
 export const start = async (
   core: UiCore,
   name: string,
@@ -108,7 +116,8 @@ export const start = async (
   roll: Random = Math.random,
   trees: Random = Math.random,
   setUp: readonly SetUpSide[] = [],
-  scoreGame: ScoreGame | null = null
+  scoreGame: ScoreGame | null = null,
+  generated: GeneratedLevel | null = null
 ): Promise<Opened> => {
   const { canvasHost, hud, speech, input, mode, level, detail, state } = core
   state.opens += 1
@@ -123,10 +132,16 @@ export const start = async (
   // here: before a battle there may be no game folder yet to read it from
   // (audio/menuClick.ts).
   void loadMenuClick(GAME_SOUNDS, PAUSE_SOUND)
-  const [[terrainResult, objectsResult], clipsResult, textResult, battleTextResult] =
+  // A generated level's ground and objects are made from what its sides field:
+  // the siting asks two fewer objects for each pig over eight (0x452CC8..0x452CD5).
+  const pigsOnField = pigsPerSide(setUp.length) * setUp.length
+  const [[terrainResult, objectsResult, generator], clipsResult, textResult, battleTextResult] =
     await Promise.all([
-      // A shipped map's own files — or the proving ground, which is built.
-      loadMapData(name),
+      // A shipped map's own files — or the proving ground, which is built, or
+      // a generated level, which is made.
+      generated === null
+        ? loadMapData(name).then(([terrain, objects]) => [terrain, objects, null] as const)
+        : loadGeneratedMapData({ parameters: generated.parameters, seed: generated.seed, pigsOnField }),
       window.api.loadClips(CHAR_ARCHIVE),
       window.api.loadGameText('fetext'),
       // The battle's own strings: the mission titles and, next, everything
@@ -170,17 +185,27 @@ export const start = async (
   // so two machines need not share it, and a MULTI-PLAYER game's markers
   // (lib/game/multiPlayerFielding.ts). The last mission's army is off its own
   // names (lib/game/finalArmy.ts).
-  const { objects: placed, squads } = fieldMap(
-    objectsResult.ok ? objectsResult.objects : [],
-    teams,
-    wearing,
-    own,
-    players,
-    roll,
-    finalNames(name, textResult.strings),
-    setUp,
-    SHIPPED_PATCHES
-  )
+  // The map as the rules see it, built ONCE and handed to the scene, which
+  // hands it to the engine — the water mask walks every texel of the ground
+  // and there was a second copy of it here (lib/game/engine.ts).
+  state.query = buildQuery(terrainResult.blocks, terrainResult.textures)
+  const records = objectsResult.ok ? objectsResult.objects : []
+  // A generated level drops its pigs on the made ground (0x4A68D0 → 0x453980,
+  // lib/game/generated/fielding.ts), from the clock's stream on one machine
+  // and the generator's in a network game (`dropStream`, 0x45398A..0x4539A2).
+  const { objects: placed, squads } =
+    generated === null
+      ? fieldMap(records, teams, wearing, own, players, roll, finalNames(name, textResult.strings), setUp, SHIPPED_PATCHES)
+      : {
+          objects: fielded(records, players),
+          squads: fieldGenerated(
+            cellsOf(state.query),
+            fielded(records, players),
+            setUp,
+            generated.parameters.mirrored,
+            dropStream(NETWORK_GAME, Math.floor(performance.now()), new CrtRand(generator ?? 0))
+          ).squads
+        }
   // …and its bushes and trees as the Detail Level has them, over the records
   // this game really has, which is when the exe's loader swaps them
   // (lib/game/treeSwap.ts). A draw apiece out of a stream of the LOAD's own:
@@ -196,10 +221,6 @@ export const start = async (
     patches: SHIPPED_PATCHES
   })
 
-  // The map as the rules see it, built ONCE and handed to the scene, which
-  // hands it to the engine — the water mask walks every texel of the ground
-  // and there was a second copy of it here (lib/game/engine.ts).
-  state.query = buildQuery(terrainResult.blocks, terrainResult.textures)
   // …and a MULTI-PLAYER map with too few markers of a side for its pigs, which
   // the exe's draw would loop on for ever (lib/game/multiPlayerFielding.ts).
   if (squads.length === 0) {
