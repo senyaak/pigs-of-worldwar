@@ -17,7 +17,7 @@ import { expect, test } from '../app'
 import { SAVE_DIR } from '../launch'
 import { beginTurn, cutTurnBeat, landed, press, release, tap } from '../controller'
 import { passLoadingPig } from '../loadingPig'
-import { choose, saveArmy, squadStands } from '../menu'
+import { choose, labels, saveArmy, squadStands } from '../menu'
 import { newArmySettings } from '../../src/lib/game/armySettings'
 import { CAMPAIGN_LENGTH } from '../../src/lib/game/missions'
 import { SECOND_LAP } from '../../src/lib/game/missionStep'
@@ -186,6 +186,13 @@ test('#706 R6: FINAL won with three down stops the campaign: FMV 07, then MULTI-
   // LEVEL (0x47E823..0x47E82E, 0x427100..0x42721D), not the squad.
   await expect(page.locator('#levelselect')).toBeVisible()
   await expect(page.locator('#player')).toBeHidden()
+  // exe: frontend/menus.js, record 28 — fetext 106..111, the screen standing.
+  await expect
+    .poll(() => labels(page, 'levelSelect'))
+    .toEqual(['SURVIVAL-NOVICE', 'SURVIVAL-EXPERT', 'SURVIVAL-STRATEGY', 'DEATH MATCH', 'GENERATE', 'LEVEL SETUP'])
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { pow: { levelSelect?: { flipping(): boolean } } }).pow.levelSelect?.flipping()))
+    .toBe(false)
   expect(await page.evaluate(() => (window as unknown as { pow: Pow }).pow.film?.shown())).toEqual(['fmv 07'])
   await page.screenshot({ path: test.info().outputPath('stop-level-select.png') })
 })
