@@ -172,7 +172,9 @@ const field = (name: string, field12 = 255) => {
       setDown: (pig, origin) => {
         pig.position = { x: origin.x, y: origin.y + pig.body.footOffset, z: origin.z }
       },
-      hulls
+      hulls,
+      // No ambient airship in this sky (lib/game/ambientAirships.ts).
+      ambient: { standing: () => [], blasted: () => {} }
     })
   } satisfies BlastWorld
   const centre = mountCentre(indoors.all()[0])

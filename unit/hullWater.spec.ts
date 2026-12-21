@@ -135,7 +135,9 @@ function rig(
       mounts: () => indoors.all(),
       evict: (id) => indoors.remove(id),
       setDown: () => {},
-      hulls
+      hulls,
+      // No ambient airship in this sky (lib/game/ambientAirships.ts).
+      ambient: { standing: () => [], blasted: () => {} }
     })
   } satisfies BlastWorld
   const points = (id: number): number => {
