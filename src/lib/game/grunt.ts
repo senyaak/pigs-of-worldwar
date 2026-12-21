@@ -1422,11 +1422,13 @@ export function createGruntBrain(): Brain {
       if (stand) memory.dealt.set(me.id, target.id)
 
       // THE AIM ERROR, the exe's (lib/game/aimError.ts; `ai/aim-error.md`
-      // § 0x446DF0). Rolled once for the skill.
+      // § 0x446DF0). Rolled once for the skill. On the campaign's second lap
+      // there is none at all: the flag returns before anything is drawn
+      // (0x446DF5, § The second lap).
       if (error === null || error.skill !== skill) {
         error = {
           skill,
-          push: isAimed(skill)
+          push: isAimed(skill) && !world.secondLap
             ? aimPushes(
                 aimDivisor({
                   skill,

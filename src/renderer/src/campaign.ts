@@ -34,8 +34,7 @@ import {
   type TrainingAnswer
 } from '../../lib/game/save'
 import { drawEnemies } from '../../lib/game/enemies'
-import { bootCampEnemy } from '../../lib/game/nations'
-import { credit, fallenCount, voiced, type Pig } from '../../lib/game/roster'
+import { credit, fallenCount, voiced, writeBack, type Pig } from '../../lib/game/roster'
 import { markFront } from '../../lib/game/lossMark'
 import type { VoiceRotations } from '../../lib/game/voiceRotations'
 import { fieldedAt } from '../../lib/game/missions'
@@ -122,10 +121,9 @@ export function adopt(army: SavedArmy): SaveGame {
  * `acceptMission`, which is the only reason RETRY has nothing to undo
  * (`docs/history/turns.md`).
  *
- * The tokens earned are the manual's own rule; the
- * enemy nation comes off the table the campaign was born with (`enemies.ts`),
- * with the training ground's `(own + 1) % 6` covering a loaded save from
- * before the table existed.
+ * The tokens earned are the manual's own rule; the paid win stamps the
+ * player's own nation over the position's enemy, and FINAL takes the campaign
+ * round or stops it (`finishMission`, lib/game/save.ts).
  *
  * The squad handed in is the roster as the battle left it: `main.ts` has
  * already stamped the battle's dead onto it with `fall`, in the order they
@@ -152,7 +150,6 @@ export function missionWonResult(
   const won = finishMission(
     save,
     voiced(credit(save.squad, fieldedAt(save.position), kills), rotations),
-    save.enemies[save.position] ?? bootCampEnemy(save.nation),
     save.tokens + missionReward(save.position, medals),
     new Date().toISOString(),
     medals
@@ -176,11 +173,14 @@ export function missionWonResult(
  * rollback (0x450950).
  *
  * `save.squad` carries the battle's fall marks here, which is what the page
- * draws its R.I.P.s from (ui/debriefRows.ts).
+ * draws its R.I.P.s from (ui/debriefRows.ts). The writeback runs on a loss as
+ * on a win (0x47E508), so each fielded pig's slot keeps its order of death
+ * (`writeBack`, lib/game/roster.ts) under the loss page's mark.
  */
 export function missionLostResult(rotations: readonly VoiceRotations[] = []): SaveGame | null {
   if (!save) return null
-  pending = { ...save, squad: markFront(voiced(save.squad, rotations)) }
+  const written = writeBack(voiced(save.squad, rotations), fieldedAt(save.position))
+  pending = { ...save, squad: markFront(written) }
   return pending
 }
 

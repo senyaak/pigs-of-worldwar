@@ -539,6 +539,9 @@ export interface DebugHooks {
       heading: number
     }[]
   }[]
+  /** Whether the computer plays this battle on the campaign's second lap,
+   * `[ai+0x509]` (lib/game/game.ts, `secondLap`). */
+  secondLap(): boolean
   /** Which of its class's three models each pig was last drawn in, by name, and
    * how far in front of the camera it stood (three/battle/bodies.ts). */
   bodies(): { id: Pig['id']; model: string; depth: number }[]

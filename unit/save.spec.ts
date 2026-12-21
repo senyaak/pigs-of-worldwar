@@ -32,6 +32,7 @@ import {
 import { newArmySettings } from '../src/lib/game/armySettings'
 import { Rotation, freshRotations, type VoiceRotations } from '../src/lib/game/voiceRotations'
 import { LARD, drawEnemies, fillEnemies } from '../src/lib/game/enemies'
+import { FIRST_LAP, SECOND_LAP } from '../src/lib/game/missionStep'
 
 const NAMES = ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY']
 const squadOf = (): ReturnType<typeof newSquad> => newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6], 0)
@@ -124,10 +125,12 @@ test('a finished mission steps the campaign and regroups, in that order', { tag:
 
   const squad = save.squad
   fall(squad, 7)
-  const after = finishMission(save, squad, 2, 5, '2026-08-13T00:30:00.000Z')
+  const after = finishMission(save, squad, 5, '2026-08-13T00:30:00.000Z')
   expect(after.position).toBe(1)
   expect(nextMap(after)).toBe('ESTU')
-  expect(after.enemies[0]).toBe(2)
+  // exe: the enemy is stamped by the debrief's accept (0x484F2E), and the
+  // training ground shows no debrief (0x47E61F): its entry stays as drawn.
+  expect(after.enemies).toEqual(save.enemies)
   expect(after.tokens).toBe(5)
   // One went down and one came back: the roster is untouched and nobody was
   // drafted.
@@ -135,16 +138,29 @@ test('a finished mission steps the campaign and regroups, in that order', { tag:
   expect(after.squad.map((pig) => pig.name)).toEqual(NAMES)
 })
 
-test('a campaign ends at 26 and the position stops there', { tag: '@nodata' }, () => {
+test('#706 a campaign won through with nobody down goes round to position 1, never past 25', { tag: '@nodata' }, () => {
   let save = newGame('TEAM', 0, squadOf(), '2026-08-13T00:00:00.000Z')
   for (let mission = 0; mission < CAMPAIGN_LENGTH; mission++) {
     expect(isComplete(save)).toBe(false)
-    save = finishMission(save, save.squad, 1, 0, '2026-08-13T00:00:00.000Z')
+    save = finishMission(save, save.squad, 0, '2026-08-13T00:00:00.000Z')
   }
-  expect(isComplete(save)).toBe(true)
-  expect(nextMap(save)).toBeNull()
-  save = finishMission(save, save.squad, 1, 0, '2026-08-13T00:00:00.000Z')
-  expect(save.position).toBe(CAMPAIGN_LENGTH)
+  // exe: at 26 on the first lap with two or fewer fallen the lap byte becomes
+  // 1 and the position 1 (0x450A23..0x450A3D, army/campaign-lap.md § 1).
+  expect([save.position, save.lap]).toEqual([1, SECOND_LAP])
+  expect(isComplete(save)).toBe(false)
+  expect(nextMap(save)).toBe('ESTU')
+})
+
+test('#706 R6 FINAL won with three down stops the campaign at 26 for good', { tag: '@nodata' }, () => {
+  const squad = squadOf()
+  for (const slot of [0, 1, 2]) fall(squad, slot)
+  const save = { ...newGame('TEAM', 0, squad, '2026-08-13T00:00:00.000Z'), position: CAMPAIGN_LENGTH - 1, tokens: 40 }
+  const after = finishMission(save, squad, 55, '2026-08-13T00:00:00.000Z')
+  // exe: three or more fallen on the first lap leave the position at 26 and
+  // the lap byte 0 (0x450A2E, 0x450A63..0x450A6A); the points stay.
+  expect([after.position, after.lap, after.tokens]).toEqual([CAMPAIGN_LENGTH, FIRST_LAP, 55])
+  expect(isComplete(after)).toBe(true)
+  expect(nextMap(after)).toBeNull()
 })
 
 test('a save goes out and comes back, and rubbish comes back as nothing', { tag: '@nodata' }, () => {
@@ -187,8 +203,35 @@ test('#699 a v6 save migrates: every pig\'s face is its identity, its origin the
     delete pig.origin
   }
   const read = reread(JSON.stringify(v6))
-  expect(read).toEqual({ ...save, settings: newArmySettings() })
+  // …and on to v8, which stamps the paid win behind it, ESTU's (see the v7 test).
+  const stamped = save.enemies.map((enemy, position) => (position === 1 ? 3 : enemy))
+  expect(read).toEqual({ ...save, enemies: stamped, settings: newArmySettings() })
   expect(read.version).toBe(SAVE_VERSION)
+})
+
+test('#706 a v7 save migrates: first lap, no pig with an order of death, its paid wins stamped', { tag: '@nodata' }, () => {
+  const save = { ...newGame('OLD SEVEN', 2, newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6], 2), '2026-12-21T00:00:00.000Z'), position: 4 }
+  const v7 = JSON.parse(serialise(save, newArmySettings())) as { version: number; lap?: number; squad: { deathOrder?: number }[] }
+  v7.version = 7
+  delete v7.lap
+  for (const pig of v7.squad) delete pig.deathOrder
+  const read = reread(JSON.stringify(v7))
+  // exe: Team::Create zeroes the lap byte (0x4826E6) and Pig::Init writes -1
+  // into the order of death (0x48224C); a paid win stamps the player's own
+  // nation over the position's enemy (0x484F2E, army/campaign-lap.md § 4),
+  // and the training ground, position 0, shows no debrief (0x47E61F).
+  expect(read.lap).toBe(FIRST_LAP)
+  expect(read.squad.map((pig) => pig.deathOrder)).toEqual(Array(SQUAD_SIZE).fill(-1))
+  expect(read.enemies.slice(0, 5)).toEqual([save.enemies[0], 2, 2, 2, save.enemies[4]])
+  expect(read.enemies.slice(5)).toEqual(save.enemies.slice(5))
+  expect(read.version).toBe(SAVE_VERSION)
+})
+
+test('#706 a lap byte past 2 is no save at all', { tag: '@nodata' }, () => {
+  const save = newGame('TEAM', 0, squadOf(), '2026-12-21T00:00:00.000Z')
+  // exe: the byte only ever holds 0, 1 or 2 (0x450A3A, 0x450A78).
+  expect(parse(serialise({ ...save, lap: 2 }, newArmySettings()))).not.toBeNull()
+  expect(parse(serialise({ ...save, lap: 3 }, newArmySettings()))).toBeNull()
 })
 
 test('#699 a draft takes its identity as its face and the team\'s nation as its origin', { tag: '@nodata' }, () => {
@@ -326,7 +369,7 @@ test('a medal is tied to WHAT it was for, and a replay fetches the missing one',
   // A first run that FINISHES but loses a pig, taking one of the level's
   // pickups: two medals, and the survival one is not among them.
   const first = medalsWon(3, 1, [77])
-  const won = finishMission(save, save.squad, 1, 12, '2026-08-26T00:01:00Z', first)
+  const won = finishMission(save, save.squad, 12, '2026-08-26T00:01:00Z', first)
   expect(medalsAt(won, 3)).toEqual({ completed: true, survived: false, specials: [77] })
   expect(medalCount(medalsAt(won, 3))).toBe(2)
   expect(won.position).toBe(4)
@@ -380,7 +423,7 @@ test('finishMission records WHO fought, with the ranks they wore', { tag: '@noda
   save.squad[1].rank = 5
   const squad = save.squad.map((pig) => ({ ...pig }))
   fall(squad, 2)
-  const won = finishMission(save, squad, 1, 0, '2026-08-26T00:01:00Z')
+  const won = finishMission(save, squad, 0, '2026-08-26T00:01:00Z')
   // The record is the FIELDED three as the battle left them — the fallen one
   // included, because it fought — and it survives the pig's own promotion.
   expect(foughtAt(won, 1)).toEqual([
@@ -523,7 +566,7 @@ test('#91 a career chosen goes through a write and a read, and is a yes or a no'
 
 test("a won mission puts each fielded pig's rotations on the roster, by slot", { tag: '@nodata' }, () => {
   const save = newGame('CHATTY', 0, squadOf(), '2026-12-08T00:00:00.000Z')
-  const after = finishMission(save, voiced(save.squad, [SPOKEN]), 2, 0, '2026-12-08T00:30:00.000Z')
+  const after = finishMission(save, voiced(save.squad, [SPOKEN]), 0, '2026-12-08T00:30:00.000Z')
   expect(after.squad[0].rotations).toEqual(SPOKEN)
   expect(reread(serialise(after, newArmySettings())).squad[0].rotations).toEqual(SPOKEN)
 })

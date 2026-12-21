@@ -77,9 +77,20 @@ export interface Pig {
    * kill count (`Team::EndOfMission` adds the battle's tally, 0x450996), and
    * the squad screen's board prints it beside the `kills` icon. */
   score: number
-  /** How many had already fallen when this one did, or -1 while it stands —
-   *  the original's `pig+0x2C`. */
+  /** How many had already fallen when this one did, in the battle just
+   *  fought, or -1 while it stands: the battle pig's order of death
+   *  `[pig+0x1E0]`, and the slot empty while it is down. */
   fell: number
+  /**
+   * The order of death the SLOT keeps, `+0x2C`: the roster writeback stores
+   * `fell` there for every pig that fought, −1 for one that stood
+   * (0x497A18..0x497A25, `writeBack`), `Pig::Init` −1 (0x48224C), and a pig
+   * that gets up keeps it (0x4509F5 writes only the slot's byte). So a pig
+   * that fell, came back and has sat on the bench since still carries it,
+   * which the end of the campaign counts (`army/campaign-lap.md` § 1,
+   * lib/game/missionStep.ts).
+   */
+  deathOrder: number
   /** Where it stands in its three lines — the turn's, the attack's, the
    *  death's: the slot's `+0x04..+0x06`, stepped on the roster during a battle
    *  and saved with it (lib/game/voiceRotations.ts). */
@@ -156,11 +167,22 @@ export function newSquad(names: string[], identities: number[], nation: Pig['ori
     missions: 0,
     score: 0,
     fell: -1,
+    // `Pig::Init` (0x48224C), which `Team::Create` runs on every slot.
+    deathOrder: -1,
     rotations: freshRotations(),
     // `Team::Create` writes 2 into every slot it fills (0x4826C5).
     lossMark: false
   }))
 }
+
+/**
+ * The battle written back onto the roster (0x497930): every pig that fought
+ * — the first `fielded` slots — has its order of death stored in the slot,
+ * −1 for one that stood (0x497A18..0x497A25). It runs at every battle's end,
+ * won or lost (0x47E508). Copying: the squad handed in is not written to.
+ */
+export const writeBack = (squad: readonly Pig[], fielded: number): Pig[] =>
+  squad.map((pig, slot) => (slot < fielded ? { ...pig, deathOrder: pig.fell } : pig))
 
 /**
  * A mission PLAYED, on the record: every fielded pig gets the mission counted
@@ -247,7 +269,8 @@ export function regroup(squad: Pig[], drafts: number, nation: Pig['origin'], wor
   // 0x450970: the last few to fall get up in their own slots with everything
   // they had and the 2 a returning pig is given (0x4509F5); everyone still
   // down leaves the slot EMPTY. Nothing here writes to the squad it was
-  // handed — the pigs that carry on are copies.
+  // handed — the pigs that carry on are copies. One that gets up keeps its
+  // `deathOrder`: the write is the slot's byte alone.
   const slots: (Pig | null)[] = squad.map((pig, slot) => {
     if (standing(pig)) return { ...pig }
     if (!getsUp(pig, holes)) return null
@@ -276,7 +299,9 @@ export function regroup(squad: Pig[], drafts: number, nation: Pig['origin'], wor
       score: 0,
       fell: -1,
       // `Recruit` starts it off `Pig::Init`, which zeroes the rotations too
-      // (0x48273B, lib/game/voiceRotations.ts), and writes 2 (0x482762).
+      // (0x48273B, lib/game/voiceRotations.ts), writes −1 into the order of
+      // death (0x48224C) and 2 (0x482762).
+      deathOrder: -1,
       rotations: freshRotations(),
       lossMark: false
     }
