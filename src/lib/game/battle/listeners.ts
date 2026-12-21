@@ -8,6 +8,7 @@ import { drawnRow } from '../handRow'
 import { DecoyGoes } from '../hide'
 import { SKILL } from '../skills'
 import type { BattleCore } from './core'
+import { listenDoorCut } from './doorCut'
 import { beginWade, pilotDown } from './wade'
 
 // The battle LISTENS to its own weapons for the two things that stop a turn.
@@ -15,6 +16,8 @@ import { beginWade, pilotDown } from './wade'
 // where the exe hangs it too (0x48d750), and every weapon simply announces.
 export const listen = (core: BattleCore): void => {
   const { game, scenery, effects, walkHome, emit, everyone, state } = core
+  // …and a door clip a hurt or a landing cuts short (lib/game/battle/doorCut.ts).
+  listenDoorCut(core)
   const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   core.bus.on(
     handling({

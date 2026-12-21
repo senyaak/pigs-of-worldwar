@@ -50,14 +50,23 @@ export interface BattleState {
    * answers it as the key is: the door scan's `[pig+0x314]` for 61,
    * `[pig+0x310]` for 60 (lib/game/battle/doors.ts, `askDoor`). Null for none. */
   doorInto: Building | null
-  /** …and the mount a climb started by it is going into, until the clip ends:
-   * the IN arm's `[pig+0x170]` (0x469FB4). Null for a climb the key started,
-   * which takes the door the scan offers at the end. */
+  /** …and the mount a climb is going into, until the clip ends: the IN arm's
+   * `[pig+0x170]` (0x469FB4, 0x46A2BB), already listed on it
+   * (lib/game/battle/doors.ts, `climbInto`). Null with no climb in. */
   climbingInto: Building | null
   /** The pig part-way through the getting-IN clip, or null. It is not inside yet
    * — the clip has to run first (`INOUT_CLIP`, lib/game/buildings.ts) — and until
    * it has, nothing drives it and the turn cannot end. */
   climbing: Pig | null
+  /** The climb in has been THROWN by another pig's plain landing: the climber
+   * drops in the flying clip, back in the physics, and goes in once it has
+   * landed and got up (lib/game/battle/doorCut.ts, `objects/climb-thrown.md`). */
+  climbThrown: boolean
+  /** What is left, in seconds, of the one exe step after a blast swept the
+   * acting pig, in which its damage has not yet been delivered and a door press
+   * is still taken (lib/game/battle/doorCut.ts, `objects/climb-hit.md` § The
+   * press the step after the blast is taken). 0 with none. */
+  blowInFlight: number
   /** The door's skill in hand while its clip runs, in or out: 60 for a
    * vehicle, 61 for a building (`Pig::SetWeapon` at the door button,
    * 0x492F6C..0x492F84). The clip's end shoots it, which lets the turn clock
@@ -286,6 +295,8 @@ export const createState = (
   doorInto: null,
   climbingInto: null,
   climbing: null,
+  climbThrown: false,
+  blowInFlight: 0,
   doorSkill: null,
   holding: null,
   cardSeconds: 0,

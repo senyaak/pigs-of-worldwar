@@ -204,11 +204,30 @@ export interface Indoors {
    */
   doorScan(pig: Pig): DoorScan
   /**
-   * **The computer's door IN onto a named mount**, the arm 0x469F21's way: no
-   * test of distance, room or side (`objects/building-to-vehicle.md` § What the IN
-   * arm does with a pig that is in a building). A pig already in a building goes
-   * on WITHOUT leaving its list (an exe defect, docs/facts/exe-fixes.md), and
-   * keeps the footing it went into the building from.
+   * **The door IN's first frame: the pig onto the mount's list**, before its
+   * climb has begun. `[exe]` the building IN arm writes `[pig+0x170]` and calls
+   * `Building::AddOccupant` at its start (0x46A2BB, 0x46A2C1), the vehicle IN arm
+   * the vehicle's adder (0x469FB4, 0x469FBA); the pig is in only when the clip's
+   * end takes it in (`settle`). So for the whole climb the mount counts it, is
+   * held by its side, and a BIG_GUN or a TENT_S is full (`objects/climb-hit.md`
+   * § Going in, the pig is already on the list).
+   */
+  list(pig: Pig, mount: Building): void
+  /**
+   * **The clip's end taking the pig in**: the toggle's IN half, which writes the
+   * state and seats the pig through `[pig+0x170]` and adds nothing to the list
+   * (building 0x47CB5B..0x47CB9B, vehicle 0x47CAB0; `objects/climb-thrown.md`
+   * § The climb goes on). A pig already in a building keeps the footing it went
+   * into that one from, and stays on its list (`goIn`).
+   */
+  settle(pig: Pig, mount: Building, footing: LocomotionState): void
+  /**
+   * **A door IN onto a named mount, whole**: `list` and `settle` at once, the arm
+   * 0x469F21's way: no test of distance, room or side
+   * (`objects/building-to-vehicle.md` § What the IN arm does with a pig that is in
+   * a building). A pig already in a building goes on WITHOUT leaving its list (an
+   * exe defect, docs/facts/exe-fixes.md), and keeps the footing it went into the
+   * building from.
    */
   goIn(pig: Pig, mount: Building, footing: LocomotionState): void
   /** Which building this pig is in, or null. */
@@ -510,26 +529,35 @@ export function createIndoors(
       scans.set(pig.id, { scan, x, z, heading })
       return { ...scan }
     },
-    goIn(pig, mount, footing) {
-      const step = held.get(pig.id)
-      // The IN arm writes `[pig+0x170]` and appends to the new mount's list, and
-      // calls no remover (0x469FB4..0x469FBA): the building keeps its node.
-      held.set(pig.id, { building: mount.id, footing: step === undefined ? copyLocomotion(footing) : step.footing })
+    list(pig, mount) {
+      // The IN arm appends to the mount's list and calls no remover
+      // (0x469FB4..0x469FBA, 0x46A2C1): a building the pig is still in keeps its
+      // node.
       addOccupant(pig, mount.id)
-      seatIn(pig, mount)
-      emit({ kind: 'wentIn', pig: pig.id, building: mount.id })
     },
-    enter(pig, footing) {
-      const building = this.reachable(pig)
-      if (!building) return false
-      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing) })
-      addOccupant(pig, building.id)
+    settle(pig, mount, footing) {
+      if (!byId.has(mount.id)) {
+        // Broken while the clip ran: there is nothing left to sit in.
+        console.warn(`indoors: pig ${pig.id} finished climbing into mount ${mount.id}, which is off the map`)
+        return
+      }
+      const step = held.get(pig.id)
+      held.set(pig.id, { building: mount.id, footing: step === undefined ? copyLocomotion(footing) : step.footing })
       // Into the middle of it, where the glide aimed him. He is not drawn from
       // here, so where exactly hardly shows —
       // but the CAMERA still watches this point, and the middle is what reads as
       // "he is in there".
-      seatIn(pig, building)
-      emit({ kind: 'wentIn', pig: pig.id, building: building.id })
+      seatIn(pig, mount)
+      emit({ kind: 'wentIn', pig: pig.id, building: mount.id })
+    },
+    goIn(pig, mount, footing) {
+      this.list(pig, mount)
+      this.settle(pig, mount, footing)
+    },
+    enter(pig, footing) {
+      const building = this.reachable(pig)
+      if (!building) return false
+      this.goIn(pig, building, footing)
       return true
     },
     board(pig, building, footing) {

@@ -180,3 +180,70 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   where the exe moves its body's origin, and the wall-tile exit's "something changed"
   flag (0x47CA17, the one every wedged frame raises, 0x46FE83) is not raised: the
   remake's waits do not count a wedged frame, and see the hop from the frame after.
+
+## A door clip cut short
+
+`objects/climb-hit.md` (the arm 0x467BAA), `objects/climb-thrown.md` (0x47D800
+during a climb in). `lib/game/battle/doorCut.ts`; spec `unit/climbHit.spec.ts`.
+
+- `[exe]` **Going in, the pig is on the mount's list from the press**, not from
+  the clip's end: the IN arm adds it (building 0x46A2BB → 0x46A2C1, vehicle
+  0x469FB4 → 0x469FBA), and the toggle's IN half at the clip's end only seats
+  it, adding nothing (0x47CB5B..0x47CB9B, vehicle 0x47CAB0). Going out the OUT
+  arm takes it off at the press. `list` and `settle` in `lib/game/indoors.ts`,
+  `climbInto` in `lib/game/battle/doors.ts`.
+- `[exe]` **A pig climbing in is out of every blast**: the IN arm raises its
+  body's bit 0 as its last write (building 0x46A3F4, vehicle 0x46A0ED), and the
+  blast's sweep skips such a body (0x406A3F, 0x416867). A blast that goes off
+  during the climb does nothing to it, and the climb goes on. `climbingIn`,
+  read by the wrecks' `inside` in `lib/game/engine.ts`.
+- `[exe]` **A blast's hurt reaches the pig a step late**: the sweep queues the
+  contact (0x40A296), and the next step's pump delivers it after that step's
+  game logic (0x4A8955). So a door pressed in the one exe step (40 ms) right
+  after a blast swept the acting pig starts the climb, and the hurt arrives
+  in the climb. Pressed later, the blast has ended the turn and the press is
+  not taken. `doorAfterBlow`, the `swept` mark on `damaged`
+  (`lib/game/events.ts`, `lib/game/blast.ts`).
+- `[exe]` **A hurt during a door clip cuts it**: `Pig::TakeDamage`'s arm
+  0x467BAA..0x467BD1, for any hurt above 0 while the pig holds 60 or 61 in its
+  climb, puts the skill away and throws the pig into the flying state with
+  clip 0x26 (the tumble) and no velocity (0x470C70, 0x470CF5). It drops where
+  it stood, lands at once, gets up outside, and the blow ends its turn
+  (0x467C56). The push the blast gave was stilled by the IN arm (0x46A264).
+  `cutDoorClip`.
+- `[exe]` **Cut going in, the pig stays on the mount's list, on foot**: nothing
+  removes it (the removers 0x43F880 and 0x49A3D0 are not called), an exe
+  defect ([exe-fixes.md](exe-fixes.md)). The list's readers all count it: the
+  door scan's full test (building 0x46CA50, vehicle 0x46C7ED..0x46C802), so a
+  BIG_GUN, a TENT_S, a tank or a boat stays full for good, that pig included,
+  and every other mount has one place fewer; the holder's side (0x43F910,
+  0x46CA4B..0x46CA6B, vehicle 0x46C808..0x46C816), so while it heads the list
+  the other side is refused; the building's finish, which puts it out wherever
+  it stands (0x43F68F → 0x46A5B0); and the name plate, drawn only for the
+  list's head (0x459BC9..0x459C0D), so the pigs seated in a carrier it heads
+  show none. A carrier's EJECT that picks it sends it climbing in
+  ([vehicles/magazine-and-eject.md](vehicles/magazine-and-eject.md)).
+- `[exe]` **Cut going out, the pig leaves cleanly**: the OUT arm has already
+  taken it off the list.
+- `[exe]` **Another pig's plain fall throws a climber out of its climb in**:
+  `Pig::Land` (0x470B20) runs 0x47D800, which throws a pig climbing in into the
+  same flying state (0x47D9E6). Unhurt, it drops straight down, lands, gets up
+  (clip 10), and the climb goes on to the toggle's IN half: it is inside all
+  the same, listed once, and its turn goes on (`objects/climb-thrown.md`
+  § The turn). Hurt while it drops, it is the arm above instead. Its own
+  landing does not throw it. `listenDoorCut`, `throwClimber`.
+- `[exe]` **The door clip runs on through a blow's aftermath**: the exe's door
+  sequence is the pig's own update (0x46E704, 0x473600), not stopped by what a
+  blast does elsewhere. The remake's aftermath beat would otherwise hold the
+  climb and its wait forever. `doorThroughBlow` in `lib/game/battle/doors.ts`.
+- `[gap]` A dead pig left on a building's list is put back on its feet when
+  the building breaks (`objects/climb-hit.md` § What the player sees, 5): not
+  built, #845.
+- `[gap]` A crate the carrier is thrown into belongs to the phantom heading its
+  list: the remake's vehicles do not take crates yet, #609.
+- `[gap]` The other sweeps the IN arm's bit 0 keeps a climber out of (bullets,
+  the ram, a pig thrown into it, a turning building) are not checked by the
+  remake: only the blast's is.
+- `[gap]` The OUT arm's bit 0 was not read, so a pig leaving stays in a
+  blast's sweep; the computer's door request after a blast and the blasts of a
+  turn-keeping shot are not read (`objects/climb-hit.md` § Open).
