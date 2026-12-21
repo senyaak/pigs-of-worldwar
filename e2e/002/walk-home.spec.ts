@@ -22,7 +22,7 @@ import type { Engine } from '../../src/lib/game/engine'
 import { createBus } from '../../src/lib/game/events'
 import type { BattleBus, BattleEvent, Emit } from '../../src/lib/game/events'
 import type { Game, Pig } from '../../src/lib/game/game'
-import { isDead } from '../../src/lib/game/health'
+import { hurtPig, isDead } from '../../src/lib/game/health'
 import { fielded, mapSquads, musterGame } from '../../src/lib/game/muster'
 import { ObstacleField } from '../../src/lib/game/obstacles'
 import { nations } from '../../src/lib/game/teams'
@@ -94,7 +94,14 @@ const battle = (): { engine: Engine; game: Game; emit: Emit; bus: BattleBus; act
     onChanged: () => {},
     bus
   })
-  while (engine.dropIn.running()) engine.update(STEP_SECONDS)
+  // The opening drop is over only once the battle has run the frame it lands on, the
+  // one that puts up the first turn's card (lib/game/battle/handover.ts `openingDrop`).
+  // Until then anybody in the air still holds the drop, the waits of modes 1 and 4
+  // being for a still world (0x490C50, 0x491198; lib/game/battle/waits.ts `dropHolds`),
+  // so a throw made before that frame would fly as part of the drop, past the line's
+  // and the bound's tests. With no canopies that is the first frame.
+  do engine.update(STEP_SECONDS)
+  while (engine.dropIn.running())
   game.cutTurnStart()
   const acting = game.currentPig
   const other = game.players.flatMap((player) => player.pigs).find((pig) => pig !== acting)
@@ -223,7 +230,11 @@ test('a blow on the way home stops the walk, and the wait starts again', async (
   place(other, WORLD_LIMIT + 1500, openEdge())
   for (let step = 0; step < stepsIn(52); step++) engine.update(STEP_SECONDS)
   expect(engine.walkHome.walking(other)).toBe(true)
-  // exe: terrain/boundary.md, 0x467C47..0x467C50 and 0x467BF4. What every weapon sends.
+  // exe: terrain/boundary.md, both in `Pig::TakeDamage`: 0x467BF4 the count zeroed,
+  // on any hurt but one of 0, and 0x467C47..0x467C50 the walk dropped, on a blow.
+  // What every weapon sends, the hurt first and its `damaged` after
+  // (lib/game/blast.ts, lib/game/strikes.ts).
+  hurtPig(other, 1, false, emit)
   emit({ kind: 'damaged', at: { ...other.position }, amount: 1, pig: other.id, blow: true })
   expect(engine.walkHome.walking(other)).toBe(false)
   const stood = other.position.x

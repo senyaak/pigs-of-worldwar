@@ -34,10 +34,17 @@
   rim. It is nobody's weapon and credits nobody.
 - `[exe]` **Water wears a TANK or a CARRY down**, a point a frame, quietly, and
   wrecks it in the same update its last point goes ([water.md](water.md) § A hull on water).
-- `[gap]` **The second effect a wreck raises (id 2) and the camera mode 0x0A
-  it hands the camera when the hull was the camera's subject** (0x49ACFD,
-  0x49AD29) are not read; the camera holds on the spot like any break
-  (senyaak/pigs-disasm#291).
+- `[exe]` **With its blast it throws the building's one grey streamer** from
+  its own position (0x49ACFD, the same call as a building's 0x440039;
+  `objects/vehicle-wreck.md` § The wreck, `effects/streamers.md` § A broken
+  building and a wrecked hull), its three draws after the blast is made and
+  before the pigs are put out ([../buildings.md](../buildings.md)). The
+  ambient airship's wreck arm, this streamer included, is #672.
+- `[exe]` **The camera does not follow it**: the mode-0x0A arm after it
+  (0x49AD28..0x49AD38) never runs, since no hull that can be wrecked is ever
+  the camera's subject (`objects/vehicle-wreck.md` § The camera on a hull);
+  the camera holds on the spot like any break. Specs `unit/hullWreck.spec.ts`,
+  `unit/wreckStreamer.spec.ts`.
 - `[gap]` **A hull carried out of the map is not put back and wrecked**
   (0x49E190): what could carry one there — who wakes a hull's body — is not
   read (senyaak/pigs-disasm#291).

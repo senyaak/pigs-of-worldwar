@@ -18,6 +18,10 @@ import type { Pig } from '../src/lib/game/game'
 import { createHulls } from '../src/lib/game/hullDamage'
 import { createIndoors } from '../src/lib/game/indoors'
 import { seeded } from '../src/lib/game/random'
+import type { Random } from '../src/lib/game/random'
+import { createEffectField } from '../src/lib/game/effectField'
+import { STREAMER_TRAIL } from '../src/lib/game/streamers'
+import { fromExeY } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { MapObject } from '../src/lib/formats/pog'
 import {
@@ -151,7 +155,7 @@ test('a pig is put out toward the middle of the map, 64..127 along and up', { ta
 })
 
 /** Two pigs and one building at (3000, −100, 0): `inside` sits in it. */
-const field = (name: string): {
+const field = (name: string, random: Random = seeded(7)): {
   inside: Pig
   outside: Pig
   world: BlastWorld
@@ -189,7 +193,7 @@ const field = (name: string): {
     buildings: createWrecks({
       objects,
       pigs,
-      random: seeded(7),
+      random,
       inside: (pig) => indoors.inside(pig) !== null,
       mounts: () => indoors.all(),
       evict: (id) => indoors.remove(id),
@@ -258,6 +262,56 @@ test('at its health it goes: its pigs out, then its own quiet blast catches them
   expect(flung.get(inside.id)).toBeGreaterThan(0)
   // A pig three thousand off is out of both.
   expect(outside.health).toBe(100)
+})
+
+test('#799 R1: with its blast it throws one grey streamer from its own position, its three draws next', { tag: '@nodata' }, () => {
+  // One stream for the put-out and the effects, as the battle has one, and every
+  // value it gave kept in order.
+  const stream = seeded(7)
+  const drawn: number[] = []
+  const random: Random = () => {
+    const value = stream()
+    drawn.push(value)
+    return value
+  }
+  const { world, events, inside } = field('TENT_S', random)
+  const effects = createEffectField(random)
+  let first = -1
+  burst({ x: 3000, y: -100, z: 0 }, GRENADE, world, (event) => {
+    events.push(event)
+    if (event.kind !== 'streamerThrown') return
+    first = drawn.length
+    effects.streamer(event.at)
+  })
+  const spot = { x: 3000, y: -100, z: 0 }
+  // exe: objects/buildings.md § The second effect is one streamer — the dead arm makes
+  // its blast and then, at 0x440039, effect 2 at the building's own position.
+  const wrecked = events.findIndex((one) => one.kind === 'wrecked')
+  expect(events.slice(wrecked, wrecked + 3).map((one) => one.kind)).toEqual(['wrecked', 'blasted', 'streamerThrown'])
+  expect(events[wrecked + 2]).toEqual({ kind: 'streamerThrown', at: spot })
+  expect(events.filter((one) => one.kind === 'streamerThrown')).toHaveLength(1)
+  // exe: effects/streamers.md § A broken building and a wrecked hull — ONE child, not
+  // effect 3's three to seven (0x440039 pushes id 2, Init 0x4882BC).
+  const thrown = effects.all().filter((one) => one.streamers.length > 0)
+  expect(thrown).toHaveLength(1)
+  expect(thrown[0].streamers).toHaveLength(1)
+  const [one] = thrown[0].streamers
+  expect(one.at).toEqual(spot)
+  // exe: 0x48830F — the trail in the 0x4210 grey.
+  expect(one.trail).toBe(STREAMER_TRAIL)
+  // exe: 0x4882C1, 0x4882D6, 0x4882EC — its Init draws three, dx, up, dz, the first
+  // three after the blast's (which draws none here, lib/game/blast.ts `announceBurst`).
+  expect(first).toBeGreaterThanOrEqual(0)
+  expect(one.lead.dx).toBe(Math.floor(drawn[first] * 0x320) - 0x190)
+  expect(one.lead.dz).toBe(Math.floor(drawn[first + 2] * 0x320) - 0x190)
+  // …up 200..399, the remake's Y-down taking it negative.
+  expect(one.lead.dy).toBe(-fromExeY(Math.floor(drawn[first + 1] * 0xc8) + 0xc8))
+  // exe: the finish 0x43F660 runs after the update that made it, so the pig inside is
+  // put out (0x46A5B0) on the three draws AFTER the streamer's.
+  let next = first + 3
+  const out = setOutSpot(spot, () => drawn[next++])
+  expect(inside.position.x).toBeCloseTo(out.x, 6)
+  expect(inside.position.z).toBeCloseTo(out.z, 6)
 })
 
 test('a building\'s blow is cut to whole points, as the pig\'s beside it is', { tag: '@nodata' }, () => {

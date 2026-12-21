@@ -195,10 +195,22 @@ disasm repo.
   `unit/madness.spec.ts`.
 - `[exe]` **No turn starts while any pig is mad**: every frame a timer is up
   raises `[0x537FC0]` (0x46D207), the post-blow wait's first test (0x495288).
-  The camera stays on the caught pig through the run. `settling` in
-  `lib/game/battle/waits.ts`, `madLoose` in
-  `lib/game/battle/listeners.ts`; `e2e/002/madness.spec.ts`,
-  `e2e/002/madness-paint.spec.ts`.
+  `settling` in `lib/game/battle/waits.ts`, `madLoose` in
+  `lib/game/battle/listeners.ts`; `e2e/002/madness.spec.ts`.
+- `[exe]` **The run is watched by the follow camera, mode 2**: the pop asks
+  for it once the caught pig is the subject (the pop at 0x432D0E, then
+  `0x49F740(2, 0)` at 0x432D22).
+  It stands still while the pig is within 7000 of it on the flat and past
+  that glides a ninth of the excess a frame (`weapons/fire/follow-camera.md`
+  § The handler, 0x4A1533..0x4A154D), so a mad pig, 60 a frame at most
+  (`movement/walk-speed.md`), never gets more than about 7600 away from it
+  once it follows. `e2e/002/madness-paint.spec.ts` holds the remake's camera
+  to that bound. **Not built as mode 2** (senyaak/pigs-of-worldwar#1463): the
+  remake rides the mad pig in the
+  chase rig (`madRun.watching()`, `three/battle/watch.ts`), which goes with
+  it from the first step and stands about 3000 off, where mode 2 would not
+  move until the pig was 7000 away ([../camera.md](../camera.md), Known gaps
+  of the blast view).
 - `[exe]` **Any damage above zero leaves 25 frames at most** (`Pig::TakeDamage`,
   0x467BE1), so water and gunfire end it early; a later cloud can still rewind
   it. **A heal ends it at once** (`Pig::Heal`'s tail, 0x4680A6), and the
