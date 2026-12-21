@@ -17,6 +17,7 @@ import type { MissedTurn } from '../missedTurn'
 import type { MountClass } from '../mounts'
 import type { DoorSkill, Order } from '../orders'
 import type { PressView } from '../pressView'
+import type { Selection } from '../selectPig'
 import { freshClockLatch, noPassTally } from '../sargeMultiplayer'
 import type { ClockLatch, NationLines, PassTally } from '../sargeMultiplayer'
 import { noHints, noTally } from '../sergeant'
@@ -104,6 +105,10 @@ export interface BattleState {
    * under twenty points, until its watch is over and the pass looks for the
    * next (lib/game/battle/hurtWatch.ts). */
   hurtWatch: HurtWatch | null
+  /** …and MODE 5, PIG SELECTION, under the SELECT PIG option: set as the
+   * turn's card goes up and standing once it is over, until the side's pig
+   * is taken (lib/game/battle/selection.ts). */
+  selection: Selection | null
   /** The pig the turn's end last put the camera on, dead or badly hurt: camera
    * mode 3's subject (0x49780B..0x497821; lib/game/passCamera.ts). It stays the
    * subject through its dying and the wait after it, body gone or not, until
@@ -290,6 +295,7 @@ export const createState = (
   wade: null,
   missed: null,
   hurtWatch: null,
+  selection: null,
   visited: null,
   ending: null,
   ended: false,

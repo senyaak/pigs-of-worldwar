@@ -97,7 +97,7 @@ const field = (
   const hear = (event: BattleEvent): void => void heard.push(event)
   const poison = createPoison({ training: false }, hear)
   const gas = createGas(
-    { pigs: () => pigs, training: false, poison, freeze: createFreeze(hear), madness: createMadness(hear) },
+    { pigs: () => pigs, training: false, poison, freeze: createFreeze(hear, () => 0, false), madness: createMadness(hear) },
     hear
   )
   return { gas, poison, heard }

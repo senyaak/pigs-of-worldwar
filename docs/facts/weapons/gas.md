@@ -103,10 +103,14 @@ for the whole side.
   the status colours at 0x4CF2A0, tested before the poison's bit so it beats
   the green (0x45A6C1..0x45A6DB). `lib/game/heartTint.ts`,
   `src/renderer/src/ui/hud/plates.ts`.
-- `[gap]` **Under the SELECT PIG option** the pass skips the bit (0x4703D0),
-  the frozen pig cannot be picked and the side plays its others, and the bit
-  clears one full round of the sides after the touch (0x496D90). The option
-  itself is not built: [#495](https://github.com/senyaak/pigs-of-worldwar/issues/495).
+- `[exe]` **Under the SELECT PIG option** the pass skips the bit
+  (0x4703C8..0x4703D0), the side plays its other pigs — the handover moves the
+  cursor off the frozen one (0x48F870..0x48F8BB) and a pick of it takes the
+  next that can act (0x49277D..0x4927AD) — and the bit clears one full round
+  of the sides after the last touch: every touch stamps the handover count
+  (0x477A0D..0x477A1A), and the handover's 0x496D90 (0x48F741..0x48F74C)
+  clears it once the count reaches the stamp plus the number of sides
+  (0x496DCA). `roundThaw` in `lib/game/freeze.ts`.
 - `[exe]` **It stands about gormless, sneezing now and then**: with empty
   hands, any status bit makes the idle picker choose clip 37 three times in
   sixteen, else clip 32 (0x4721D9). `lib/game/idlePick.ts`, the picker in

@@ -123,6 +123,9 @@ export interface HudState {
   /** Whether a side is missing its turn, the card ">S MISSES A TURN!" up
    * (lib/game/battle/missedTurn.ts). */
   missing: boolean
+  /** Whether PIG SELECTION stands, under the SELECT PIG option
+   * (lib/game/battle/selection.ts). */
+  selecting: boolean
 }
 
 /**

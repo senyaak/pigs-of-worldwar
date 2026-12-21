@@ -46,7 +46,7 @@ const pigAt = (id = 1): Pig =>
 
 test('the bit goes on once, and a refresh is silent', { tag: '@nodata' }, () => {
   const heard: BattleEvent[] = []
-  const freeze = createFreeze((event) => heard.push(event))
+  const freeze = createFreeze((event) => heard.push(event), () => 0, false)
   const pig = pigAt()
   expect(freeze.frozen(pig)).toBe(false)
   freeze.afflict(pig)
@@ -61,7 +61,7 @@ test('the bit goes on once, and a refresh is silent', { tag: '@nodata' }, () => 
 })
 
 test('the per-turn pass thaws it on its first go; a heal thaws it too', { tag: '@nodata' }, () => {
-  const freeze = createFreeze(() => {})
+  const freeze = createFreeze(() => {}, () => 0, false)
   const pig = pigAt()
   freeze.afflict(pig)
   // exe: weapons/gas.md § FREEZE, 0x4703D2..0x470403 — the pass clears the bit
@@ -80,6 +80,36 @@ test('the per-turn pass thaws it on its first go; a heal thaws it too', { tag: '
   freeze.afflict(other)
   freeze.thaw(pig.id)
   expect(freeze.frozen(other)).toBe(true)
+})
+
+test('R3 #495: under SELECT PIG the pass leaves the bit, and the round\'s thaw takes it off from the last touch', { tag: '@nodata' }, () => {
+  let count = 7
+  const freeze = createFreeze(() => {}, () => count, true)
+  const pig = pigAt()
+  freeze.afflict(pig)
+  // exe: weapons/gas.md § What ends it, 0x4703C8..0x4703D0 — `[game+0x321]`
+  // set jumps the pass's freeze arm.
+  freeze.turnStarted(pig)
+  expect(freeze.frozen(pig)).toBe(true)
+  // exe: 0x496DCA — off once `[game+0x40C] >= [pig+0x3A8] + [game+0x344]`,
+  // two sides here: not at the stamp plus one.
+  count = 8
+  freeze.roundThaw(count, 2)
+  expect(freeze.frozen(pig)).toBe(true)
+  // exe: 0x477A0D..0x477A1A — every touch stamps the count again, a refresh
+  // included, so the round counts from the last one.
+  freeze.afflict(pig)
+  count = 9
+  freeze.roundThaw(count, 2)
+  expect(freeze.frozen(pig)).toBe(true)
+  count = 10
+  freeze.roundThaw(count, 2)
+  expect(freeze.frozen(pig)).toBe(false)
+  // The ordinary game's pass still thaws (0x4703D2..0x470403).
+  const plain = createFreeze(() => {}, () => 0, false)
+  plain.afflict(pig)
+  plain.turnStarted(pig)
+  expect(plain.frozen(pig)).toBe(false)
 })
 
 test('the card stays up 498 hundredths, and no key cuts it in its first 200', { tag: '@nodata' }, () => {
@@ -132,6 +162,7 @@ const at = (over: Partial<Situation> = {}): Situation => ({
   missing: false,
   watching: false,
   starting: false,
+  selecting: false,
   inventory: false,
   locked: false,
   charging: false,

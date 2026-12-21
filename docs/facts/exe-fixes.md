@@ -656,6 +656,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   as the exe has it: `updateZoom` and `zoomedStep` in `lib/game/zoom.ts`,
   pinned by `unit/scopeZoom.spec.ts`
   ([weapons/scope-zoom.md](weapons/scope-zoom.md)). No patch is written.
+- **A world sound that rides nothing comes back from the pause louder than it
+  went.** A positional sound at a point keeps its volume BEFORE the fall-off
+  on its channel (0x43C9C0 at 0x43AEB5) and is heard at the volume after it
+  (0x43CA10 at 0x43AEC3). The pause's unmute hands the kept volume back to
+  every channel 0..11 (0x43A6F8..0x43A70E), and the setter puts it on a
+  channel with no object at once (0x43C9E3..0x43CA04), where nothing places it
+  again: such a sound plays on to its end at its own volume, without the
+  fall-off — a bang far off is as loud as one under the camera. A sound that
+  rides its object is placed again the next step and is not touched. Source:
+  `anim/pause-sound.md` § The unmute, `anim/audio-events.md` § Where the sound
+  is; #714. Built as the exe has it: `unmute` in `audio/ears.ts`, pinned by
+  `unit/pauseSound.spec.ts` ([pause.md](pause.md)). No patch is written.
 - **The local player's aim dial keeps the last weapon's face after a quick
   menu.** The face, the stops and the needle's first angle are chosen for that
   side only when the skill menu shuts with the weapon slot's counter at 0

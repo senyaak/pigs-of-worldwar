@@ -4,12 +4,8 @@
 touring.** `ui/battle.ts` owns one flag and each domain reads it in its own
 way. The world stops because `running` gates the whole frame in
 `three/battle.ts`, so `engine.update` is never reached and the fixed-step
-accumulator never sees the time. The sound stops by suspending the one shared
-`AudioContext`, which holds a half-spoken line where it was instead of losing
-it — all but the ambience, which the opening cuts for good, as the exe
-releases its 2D channels (0x43A5F0 at 0x491FB0,
-[battle-sound.md](battle-sound.md)), and the turn clock's tick, which a pause in
-a player's own turn stops and play starts over (0x4907F5, 0x4908E8). The dashboard keeps
+accumulator never sees the time. The sound goes quiet sound by sound, as the
+exe's does (THE SOUND, below). The dashboard keeps
 drawing on a delta of ZERO, so the bar stops scrolling — with two exceptions: the name plates, which the pause's camera holds up and which go on
 fading in under it ([hud.md](hud.md)), and the MAP, because its size
 belongs to the camera rather than the world.
@@ -45,6 +41,45 @@ bound to ([input.md](input.md)), never `menuEscape`** — that one is in
   button stops the battle with the ordinary pause
   (`frontend/escape-and-pause.md`). The network game is not built, so no
   battle here leaves the pause out. Spec `e2e/001/multiplayer.spec.ts`.
+
+**THE SOUND: the pause keeps the world's sounds and the music, holds the
+line, and drops the 2D sounds for good.** `[exe]`, `anim/pause-sound.md` (the
+mute 0x43A5F0 at 0x491FB0, the unmute 0x43A6D0 at 0x491F0F and 0x492166) and
+`anim/ambience.md`:
+
+- **Opening**: everything goes quiet first, and the pause's blip is heard
+  alone (the mute before the blip, 0x491FB0, 0x491FC7). Every 2D effect —
+  the distant guns, the birds, a run-out's bounce, any other unplaced sound —
+  is cut for good (channels 12..23 released, 0x43A646..0x43A655). Every world
+  sound is muted and plays on unheard: a loop goes on looping, a one-shot runs
+  to its end (channels 0..11 set to 0, 0x43A61F..0x43A63C). A pig's or the
+  sergeant's sentence stops dead, its place kept (0x43CFC0(1) at 0x43A69F),
+  and the CD music pauses if it is playing (0x43C770, 0x43C6C0 at 0x43A6B7;
+  the Steam install's `winmm.dll` ignores the pause, and that is the shim's,
+  not the exe's). In a player's own turn the turn clock's tick stops, and play starts it over
+  (0x4907F5, 0x4908E8; [battle-sound.md](battle-sound.md)).
+- **While paused** no battle sound starts; MASTER, SFX and SPEECH play only the
+  menu's blips, and a world sound set again stays silent (0x43C4B9..0x43C4C5).
+  Switching SPEECH off throws the stopped sentence away (0x4923EB..0x492406).
+- **Closing**, by CONTINUE or the pause button: the sentence carries on from
+  the syllable it stopped at (0x43CFC0(0) at 0x43A754) — a pig's at the
+  MASTER of now, being re-placed every step, the sergeant's and the
+  instructor's at the level they began with (0x43D060). The music plays on
+  from where it paused to the end of its piece (0x43C6D0). A world sound still
+  playing is given back the volume it kept (0x43A6F8..0x43A70E), its missed
+  stretch gone; a one-shot that ended does not return, and nothing the
+  opening cut comes back. One riding nothing comes back at its volume before
+  the fall-off, louder than it went, to its end: an exe defect
+  ([exe-fixes.md](exe-fixes.md)).
+- **ABORT** gives nothing back (no unmute, 0x492289..0x4922DE); the loss's
+  results page starts Track02 as it always does.
+- **The network game's pause button** touches no sound (0x49208E). The network
+  game is not built.
+
+The mixer's one `AudioContext` is never suspended: `audio/ears.ts` (`mute`,
+`unmute`) does the channels, `audio/holdable.ts` the line and the CD, and
+`ui/battle/pause.ts` the wiring. Spec `unit/pauseSound.spec.ts`, and
+`e2e/002/pause.spec.ts` for the sound playing on under the pause.
 
 **ALT-TAB IS NOT A PAUSE: the battle runs on, and every sound but the music
 goes silent and plays on.** `[exe]`, `library/window-focus.md`

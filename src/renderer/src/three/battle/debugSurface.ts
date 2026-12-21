@@ -183,6 +183,7 @@ export const exposeDebug = (core: SceneCore): void => {
     barks: () => sounds.spoken(),
     platesUp: () => platesFade(core).level,
     missing: () => battle.view().missing,
+    selecting: () => battle.situation().selecting,
     strings: () => assets.strings,
     swinging: () => swings.running(),
     strike: () => swings.lastStrike(),
@@ -486,6 +487,7 @@ export const exposeDebug = (core: SceneCore): void => {
     },
     paintAmbient: (live) => core.ambientArt.paint(live),
     ambient: () => engine.ambient.view(),
+    looseRound: (skill, at, aim) => shots.release(skill, at, 0, aim, undefined),
     animalsDrawn: () => {
       root.updateMatrixWorld(true)
       return core.animalArt.drawn().map((mesh) => {

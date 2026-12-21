@@ -99,6 +99,9 @@ export interface DebugHooks {
     /** Whether a side is missing its turn, the card ">S MISSES A TURN!" up
      * (lib/game/battle/missedTurn.ts). */
     missing: boolean
+    /** Whether PIG SELECTION stands, under the SELECT PIG option
+     * (lib/game/battle/selection.ts). */
+    selecting: boolean
   }
   /** What the acting pig is carrying, in pickup order — skill id, name and
    * amount, where −1 means unlimited (lib/game/inventory.ts). */
@@ -340,6 +343,10 @@ export interface DebugHooks {
   paintAmbient(live: boolean): void
   /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
   ambient(): AmbientView | null
+  /** Let `skill`'s round go from no muzzle at `at`, game space, on the exe's
+   * `aim` — 0x400 straight up — and no heading (lib/game/bullets.ts,
+   * `Bullets.release`): false when `skill` is not a gun. */
+  looseRound(skill: number, at: { x: number; y: number; z: number }, aim: number): boolean
   /** The animals as drawn (three/animalArt.ts): the model, and the centre and
    * radius of its bounds, game space. */
   animalsDrawn(): { name: string; x: number; y: number; z: number; radius: number }[]
@@ -947,6 +954,12 @@ declare global {
        * machine-on again (three/battle.ts). For testing weapons from both
        * ends; the original has no such thing. */
       hotseat?(on?: boolean): boolean
+      /** Console command: FIELD CONDITIONS' SELECT PIG row for the next
+       * MULTI-PLAYER battle — `pow.selectPig(true)` sets it ON, no argument
+       * reads it (lib/game/selectPigOption.ts). The row's own screen is
+       * senyaak/pigs-of-worldwar#695; the row stands between skirmishes as
+       * the exe's does. */
+      selectPig?(on?: boolean): boolean
       /** Console command: put a line through the briefing bar —
        * `pow.say('USE SHIFT BUTTON TO JUMP THE GAP.')`. With no argument it
        * sends the tutorial's own line 227. The tutorial script drives the

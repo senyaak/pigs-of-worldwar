@@ -355,7 +355,9 @@ test('R3 the rider is not reached by the blast that sets the pack off', { tag: '
     mounts: () => [],
     evict: () => [],
     setDown: () => {},
-    hulls: createHulls({ objects: [], mounts: () => [] }, emit)
+    hulls: createHulls({ objects: [], mounts: () => [] }, emit),
+    // No ambient airship in this sky (lib/game/ambientAirships.ts).
+    ambient: { standing: () => [], blasted: () => {} }
   })
   const flung: Pig[] = []
   const world = {

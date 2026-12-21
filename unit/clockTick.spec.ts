@@ -438,7 +438,7 @@ test('R5, R6 the tick plays on the computer\'s turn, and a pause there leaves it
   one.clock.pauseOpened()
   // exe: 0x4903C1, 0x490402 — every step of that pause returns before the
   // block, so the handle is kept; the unmute gives the same tick back
-  // (0x43A701). The silence itself is the suspended context's (audio/mixer.ts).
+  // (0x43A701). The silence itself is the ears' mute (audio/ears.ts).
   expect(sounding(one)).toHaveLength(1)
   one.clock.update(one.engine.snapshot().clockTick)
   expect(one.loops).toHaveLength(1)

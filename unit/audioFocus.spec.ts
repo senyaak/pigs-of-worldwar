@@ -12,7 +12,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { audioClock, context, musicOut, resumeAudio, speechOut, effectsOut, suspendAudio, wakeAudio } from '../src/renderer/src/audio/mixer'
+import { audioClock, context, musicOut, speechOut, effectsOut, wakeAudio } from '../src/renderer/src/audio/mixer'
 import { followFocus, setForeground } from '../src/renderer/src/audio/focus'
 import type { FocusSource } from '../src/renderer/src/audio/focus'
 import { heard } from './standInAudio'
@@ -25,7 +25,6 @@ test.beforeEach(() => {
 
 test.afterEach(() => {
   setForeground(true)
-  resumeAudio()
 })
 
 test('away from the front, the effects and the speech are silent and the music is not', { tag: '@nodata' }, () => {
@@ -76,19 +75,5 @@ test('a cue fired while away still plays, unheard', { tag: '@nodata' }, async ()
   wakeAudio()
   expect(audioClock()?.state).toBe('running')
   expect(audioClock()?.sound).toBe(0)
-  unbind()
-})
-
-test('the pause is a suspend of its own, and the focus does not lift it', { tag: '@nodata' }, () => {
-  const window = new EventTarget()
-  const unbind = followFocus(window as unknown as FocusSource, true)
-  suspendAudio()
-  window.dispatchEvent(new Event('blur'))
-  window.dispatchEvent(new Event('focus'))
-  expect(audioClock()?.state).toBe('suspended')
-  wakeAudio()
-  expect(audioClock()?.state).toBe('suspended')
-  resumeAudio()
-  expect(audioClock()?.state).toBe('running')
   unbind()
 })
