@@ -76,9 +76,10 @@ const shoot = async (page: Page, name: string): Promise<void> => {
   if (SHOTS !== '') copyFileSync(path, `${SHOTS}/${name}`)
 }
 
-/** How many pixels of the dashboard's top band, where the briefing bar drops
- * in, carry anything drawn. */
-const barInk = (page: Page): Promise<number> =>
+/** The dashboard's top band, where the briefing bar hangs, as one number off
+ * every pixel: the bar's frame stands still, so two reads differ only while a
+ * line moves through its window. */
+const barPrint = (page: Page): Promise<number> =>
   page.evaluate(() => {
     const canvas = document.getElementById('battle-hud') as HTMLCanvasElement | null
     if (canvas === null) throw new Error('no dashboard canvas')
@@ -87,10 +88,17 @@ const barInk = (page: Page): Promise<number> =>
     const band = Math.round(canvas.height * 0.15)
     const left = Math.round(canvas.width * 0.2)
     const data = context.getImageData(left, 0, canvas.width - 2 * left, band).data
-    let drawn = 0
-    for (let at = 3; at < data.length; at += 4) if (data[at] > 0) drawn++
-    return drawn
+    let print = 0
+    for (let at = 0; at < data.length; at++) print = (print * 31 + data[at]) | 0
+    return print
   })
+
+/** Whether a line is moving through the bar's window. */
+const barMoving = async (page: Page): Promise<boolean> => {
+  const before = await barPrint(page)
+  await page.waitForTimeout(200)
+  return before !== (await barPrint(page))
+}
 
 test('a network battle: held until the other machine answers; a leaver gone at the step\'s 5 seconds', async () => {
   test.setTimeout(150_000)
@@ -143,8 +151,15 @@ test('a network battle: held until the other machine answers; a leaver gone at t
     // pigs go without a sound, and the turn it held ends (0x461798..0x4617B4).
     await expect.poll(async () => (await link(page))?.holding, { timeout: 12_000 }).toBe(false)
     expect((await bodies()).filter((id) => peerPigs.includes(id))).toEqual([])
-    await expect.poll(() => barInk(page), { timeout: 3000 }).toBeGreaterThan(2000)
+    // The turn it held is over and nothing else is queued before the next one,
+    // so what moves through the bar now is the leaver's line.
+    expect(await link(page)).toEqual({ role: 'Free', holding: false })
+    expect(await barMoving(page), 'the leaver\'s line drops into the bar').toBe(true)
     await shoot(page, 'net-battle-left.png')
+    // exe: 0x499170 leaves the side's pigs in state 8, and the verdict calls
+    // such a side down (0x4990D0..0x499111, `objects/dead-pig-put-out.md`):
+    // with one side up, the change of turn decides the game.
+    await expect.poll(async () => (await link(page))?.role, { timeout: 10_000 }).toBe('Over')
     expect(launched.errors).toEqual([])
   } finally {
     other.network.leave()
