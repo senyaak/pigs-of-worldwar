@@ -39,10 +39,17 @@ drawing is `ui/briefing.ts`; the specs `unit/loadPage.spec.ts` and
 
 ## When the load is in
 
-- `[exe]` **One side: the page holds for a key**, PRESS ANY KEY (gtext 257)
-  creeping up, and a key starts the mission (0x45D2E0;
-  `pigmap/notes.md` § The pre-mission chain). `[play]` The bar is gone by then
-  and the line rests inside its rectangle (`ui/briefing.ts`, `PRESS_TOP`).
+- `[exe]` **One side: the page holds for a key**, and a key starts the
+  mission (0x45D2E0, 0x480870; `pigmap/notes.md` § The pre-mission chain,
+  step 6).
+- `[exe]` **The hold draws no bar.** Every frame of it blits the page alone
+  over the whole screen (0x45D46C..0x45D488). It builds a 330-wide bar's
+  rectangles (`[0x4BC910]`, 0x45D3A9..0x45D426) and never draws them.
+- `[exe]` **PRESS ANY KEY stands still, centred, two pixels above the bar's
+  top**: y = trunc(sy·451) − 2 (0x45D3D9..0x45D3E1, 0x45D469), taken once
+  before the hold's loop, so it does not creep; x = W/2, centred
+  (0x45D497..0x45D4A3, through 0x481C20). At 640×480 that is y 449
+  (`lib/game/loadPage.ts` `HOLD_TEXT_Y`).
 - `[exe]` **More than one side: no hold.** The hold is called only for one
   side (0x47E2BC..0x47E2D2); a MULTI-PLAYER battle is up the moment its load is
   in, and its page takes no key.

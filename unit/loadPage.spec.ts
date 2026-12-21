@@ -4,7 +4,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { LOAD_BAR, MULTI_PLAYER_PAGE, barFill, holdsForKey, pageArt, stepLoad } from '../src/lib/game/loadPage'
+import { HOLD_TEXT_Y, LOAD_BAR, MULTI_PLAYER_PAGE, barFill, holdsForKey, pageArt, stepLoad } from '../src/lib/game/loadPage'
 
 test('R1 a battle of more than one side loads under loadmult, whatever the position', { tag: '@nodata' }, () => {
   // exe: pigmap/loading-page.md, 0x47E095 → 0x47E0EE `push esi` (1), and
@@ -76,4 +76,11 @@ test('R2 each stage of the load steps the bar once, 17 steps in all, and no more
   expect(fills[16]).toBe(328)
   // A stage past the 17th is held at 17 (0x45CFBB `jle`, 0x45CFBD).
   expect(stepLoad(17)).toBe(17)
+})
+
+test('R2 the hold puts PRESS ANY KEY two pixels above the bar, and keeps it there', { tag: '@nodata' }, () => {
+  // exe: pigmap/notes.md § The pre-mission chain, step 6 — y is
+  // trunc(sy·451) ([0x4BC8F8], 0x45D3D9..0x45D3E1) less 2 (0x45D469
+  // `add esi,-2`), once, before the loop's head 0x45D46C: 449 at 640×480.
+  expect(HOLD_TEXT_Y).toBe(449)
 })

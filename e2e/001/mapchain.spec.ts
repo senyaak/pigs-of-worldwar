@@ -47,6 +47,18 @@ const briefingSteps = (page: Page): Promise<number> =>
     return pow?.briefing ? pow.briefing.drawn().steps : -1
   })
 
+/** What the hold drew on its latest frame: the bar's fill and where PRESS
+ * ANY KEY stands, null before it is drawn (ui/briefing.ts). */
+const briefingHold = (page: Page): Promise<{ barNow: number; pressY: number | null }> =>
+  page.evaluate(() => {
+    const pow = (
+      window as unknown as { pow?: { briefing?: { drawn(): { barNow: number; pressY: number | null } } } }
+    ).pow
+    if (!pow?.briefing) throw new Error('pow.briefing is missing')
+    const { barNow, pressY } = pow.briefing.drawn()
+    return { barNow, pressY }
+  })
+
 /** Whether the squad screen is still driving in — nothing takes a key while
  * a screen travels, so every walk through it waits here first. */
 const flipping = (page: Page): Promise<boolean> =>
@@ -136,6 +148,12 @@ test('declining the tutorial launches through the map: world, zoom, region, brie
   // exe: pigmap/loading-page.md, 0x45CF90 — the bar stepped once per stage
   // of the load, 17 in all, and the load is in.
   expect(await briefingSteps(page)).toBe(17)
+  // exe: pigmap/notes.md § The pre-mission chain, step 6 — the hold blits the
+  // page alone over the whole screen (0x45D488), so no bar, and PRESS ANY KEY
+  // stands at trunc(sy·451) − 2, 449, from its first frame (0x45D469).
+  await expect
+    .poll(() => briefingHold(page), { message: 'the hold has not drawn its line' })
+    .toEqual({ barNow: 0, pressY: 449 })
   // AND IT WAITS. The key that left the map must not also answer the page it
   // opened — the briefing IS the loading screen, and play found it skipping
   // itself the moment the region handed over.
