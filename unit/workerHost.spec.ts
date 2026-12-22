@@ -10,6 +10,7 @@
 // (`e2e/000/generated-worker.spec.ts`).
 
 import { expect, test } from '@playwright/test'
+import { fstatSync } from 'node:fs'
 import path from 'node:path'
 import { MessageChannel, Worker } from 'node:worker_threads'
 
@@ -40,11 +41,59 @@ const started = (thread: Worker): Worker => {
   threads.push(thread)
   return thread
 }
-/** A host whose every thread runs `code`, `port` being its end of the pipe. */
-const hostOf = (code: string): RunJob<TestJobs> =>
-  createWorkerHost<TestJobs>(() => started(new Worker(`const port = require('node:worker_threads').parentPort\n${code}`, { eval: true })))
+/** A thread that runs `code`, `port` being its end of the pipe. */
+const threadOf = (code: string, workerData?: Int32Array): Worker =>
+  started(new Worker(`const port = require('node:worker_threads').parentPort\n${code}`, { eval: true, workerData }))
+/** A host whose every thread runs `code`. */
+const hostOf = (code: string): RunJob<TestJobs> => createWorkerHost<TestJobs>(() => threadOf(code))
 
 const DOUBLES = `port.on('message', ({ id, input }) => port.postMessage({ kind: '${ToldKind.Answered}', id, value: input * 2 }))`
+
+/** When `thread` is over. Asked for before anything is awaited: a process that
+ * was busy hears the last answer and the end in one go, with no turn of a
+ * promise between them. */
+const over = (thread: Worker): Promise<number> => new Promise((resolve) => thread.once('exit', resolve))
+
+const isOpen = (file: number): boolean => {
+  try {
+    fstatSync(file)
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EBADF') return false
+    throw error
+  }
+}
+
+/** The jobs `inputs` asked of a thread that runs `code` and breaks, by a process
+ * that hears nothing from the asking until that thread is over: every answer
+ * and the break are waiting by then. The host's next thread doubles.
+ *
+ * Node hands over the break first, every time ([measured], #1560). The break
+ * comes on the channel that said the thread is `online`; asked from there, the
+ * process reads that channel to its end before it comes to the answers'.
+ *
+ * No event can say that the thread is over, for a busy process hears none. It
+ * looks at a file the thread opened and left: Node closes it after the thread's
+ * code has ended and its break is sent. */
+const askedWhileBusy = (code: string, inputs: number[]): Promise<{ run: RunJob<TestJobs>; breaking: Worker; jobs: Promise<number>[] }> =>
+  new Promise((resolve, reject) => {
+    const file = new Int32Array(new SharedArrayBuffer(4))
+    const breaking = threadOf(
+      `Atomics.store(require('node:worker_threads').workerData, 0, require('node:fs').openSync(process.execPath))\n${code}`,
+      file
+    )
+    const first = [breaking]
+    const run = createWorkerHost<TestJobs>(() => first.pop() ?? threadOf(DOUBLES))
+    breaking.once('online', () => {
+      const jobs = inputs.map((input) => run('double', input))
+      // The runner's own limit cannot end a loop that never lets go.
+      const limit = performance.now() + 10_000
+      while (Atomics.load(file, 0) === 0 || isOpen(Atomics.load(file, 0))) {
+        if (performance.now() > limit) return reject(new Error('the thread did not end'))
+      }
+      resolve({ run, breaking, jobs })
+    })
+  })
 
 test.describe('the host', () => {
   test('answers each job asked with its own answer, on one thread kept for the next', { tag: '@nodata' }, async () => {
@@ -111,6 +160,70 @@ test.describe('the host', () => {
     expect(reports).toEqual([report])
     await new Promise((resolve) => threads[0].once('exit', resolve))
     expect(reports.slice(1)).toEqual([{ kind: ReportKind.Failure, text: 'running the worker: after the answer' }])
+  })
+
+  // #1560: R1 and R3.
+  test('a job answered before its thread broke is answered, however busy this process was, and the break is reported once', { tag: '@nodata' }, async () => {
+    const { breaking, jobs } = await askedWhileBusy(
+      `port.on('message', ({ id, input }) => {
+        port.postMessage({ kind: '${ToldKind.Answered}', id, value: input * 2 })
+        throw new Error('after the answer')
+      })`,
+      [4]
+    )
+    const ended = over(breaking)
+    expect(await Promise.all(jobs)).toEqual([8])
+    await ended
+    expect(reports).toEqual([{ kind: ReportKind.Failure, text: 'running the worker: after the answer' }])
+  })
+
+  const BREAKS_AT_NOUGHT = `port.on('message', ({ id, input }) => {
+    if (input === 0) throw new Error('out of the job')
+    port.postMessage({ kind: '${ToldKind.Answered}', id, value: input * 2 })
+  })`
+
+  // #1560: R2, where the test above of a thread that throws has no job answered.
+  test('of the jobs a broken thread had, those it had not answered fail with its own error', { tag: '@nodata' }, async () => {
+    const { breaking, jobs } = await askedWhileBusy(BREAKS_AT_NOUGHT, [4, 0, 5])
+    const ended = over(breaking)
+    expect(await Promise.allSettled(jobs)).toEqual([
+      { status: 'fulfilled', value: 8 },
+      { status: 'rejected', reason: new Error('out of the job') },
+      { status: 'rejected', reason: new Error('out of the job') }
+    ])
+    await ended
+    // Told to who asked, so not reported as well.
+    expect(reports).toEqual([])
+  })
+
+  // #1560: R4. What the broken thread still has to say settles its own jobs.
+  test('a job asked once the break is heard goes to a new thread, while the broken one still has an answer to give', { tag: '@nodata' }, async () => {
+    const { run, breaking, jobs } = await askedWhileBusy(BREAKS_AT_NOUGHT, [4, 0])
+    const next = new Promise<number>((resolve) => breaking.once('error', () => resolve(run('double', 5))))
+    expect(await Promise.allSettled([...jobs, next])).toEqual([
+      { status: 'fulfilled', value: 8 },
+      { status: 'rejected', reason: new Error('out of the job') },
+      { status: 'fulfilled', value: 10 }
+    ])
+    expect(threads).toHaveLength(2)
+  })
+
+  // #1560: UNCHANGED. Neither ends the thread by itself, as a throw does.
+  test('a thread whose message cannot be read, or answers a job nobody asked, is ended at once', { tag: '@nodata' }, async () => {
+    const strange = hostOf(`port.on('message', ({ id }) => port.postMessage({ kind: '${ToldKind.Answered}', id: id + 1, value: 0 }))`)
+    const answered = strange('double', 1)
+    const strangeOver = over(threads[0])
+    await expect(answered).rejects.toThrow('an answer to job 2, which nobody is waiting on')
+    await strangeOver
+
+    // Said by hand: no message is known here that a thread can post and this side cannot read.
+    const unread = hostOf(`port.on('message', () => {})`)
+    const waiting = unread('double', 1)
+    const unreadOver = over(threads[1])
+    threads[1].emit('messageerror', new Error('could not be read'))
+    await expect(waiting).rejects.toThrow('could not be read')
+    await unreadOver
+    expect(reports).toEqual([])
   })
 })
 
