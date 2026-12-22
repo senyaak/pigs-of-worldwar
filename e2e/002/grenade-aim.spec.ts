@@ -21,10 +21,12 @@ import path from 'node:path'
 
 import { beginTurn, warp, weaponOut } from '../controller'
 import { chargeAndFire } from '../gauge'
+import { holdClock, letClockGo } from '../heldClock'
 import { parsePog } from '../../src/lib/formats/pog'
 import { GAUGE_STEP } from '../../src/lib/game/gauge'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { openBattle } from '../load'
+import { linesOver } from '../sound'
 
 const CAMP = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))
 const GRENADE = 19
@@ -52,17 +54,17 @@ interface Sample {
  * to the last: the angle between the camera's own facing and the direction from
  * the camera to the grenade.
  *
- * Taken in the page and armed before the release, because WHEN it leaves the
- * hand is the pig's to say and not the clock's: the throw waits for the line
- * the press started to be over (exe: speech/line-handle.md § How long the shot
- * waits, 0x46DBD6 — 0.33 s to 5.83 s of it).
+ * Stepped in the page on the held clock, from the throw in its fuse: a frame
+ * drawn, a reading.
  *
  * The engine's list is GAME space (Y-down, z as the engine keeps it) and the
  * camera is three space, so the direction is built the way `three/battle.ts`
  * places everything else — x through, y and z negated.
  */
 const watchFlight = (page: Page): Promise<Sample[]> =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
+    const { heldClock } = window
+    if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
     const pow = (window as unknown as { pow: Record<string, never> }).pow as unknown as {
       debug: {
         grenades(): { x: number; y: number; z: number }[]
@@ -86,28 +88,17 @@ const watchFlight = (page: Page): Promise<Sample[]> =>
         above: degrees(Math.asin(unit.y) - Math.asin(look.y))
       }
     }
-    return new Promise<Sample[]>((resolve, reject) => {
-      const seen: Sample[] = []
-      let flown = false
-      const deadline = performance.now() + 20_000
-      const frame = (): void => {
-        const live = pow.debug.grenades()
-        if (live.length > 0) {
-          flown = true
-          const one = read(live[0])
-          if (one !== null) seen.push(one)
-        } else if (flown) {
-          resolve(seen)
-          return
-        }
-        if (performance.now() >= deadline) {
-          reject(new Error(flown ? 'the grenade never went off' : 'the grenade never left the hand'))
-          return
-        }
-        requestAnimationFrame(frame)
-      }
-      requestAnimationFrame(frame)
-    })
+    const seen: Sample[] = []
+    const over = (): boolean => {
+      const live = pow.debug.grenades()
+      if (live.length === 0) return true
+      const one = read(live[0])
+      if (one !== null) seen.push(one)
+      return false
+    }
+    await heldClock.until('the grenade out of the hand', () => pow.debug.grenades().length > 0, 5_000)
+    await heldClock.until('the grenade to go off', over, 15_000)
+    return seen
   })
 
 test('a thrown grenade rides ABOVE the middle of the frame, not in it', async ({ app }) => {
@@ -119,9 +110,11 @@ test('a thrown grenade rides ABOVE the middle of the frame, not in it', async ({
   await weaponOut(page)
 
   // Not quite half a charge, 0x730: the arc is high enough for the lag to show.
-  const flight = watchFlight(page)
+  await holdClock(page)
   await chargeAndFire(page, 23 * GAUGE_STEP)
-  const seen = await flight
+  await linesOver(page)
+  const seen = await watchFlight(page)
+  await letClockGo(page)
 
   expect(seen.length, 'the sampler actually saw a grenade in the air').toBeGreaterThan(20)
   const worst = Math.max(...seen.map((one) => one.off))

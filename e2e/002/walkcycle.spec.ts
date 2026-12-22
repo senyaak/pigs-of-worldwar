@@ -38,6 +38,7 @@ import { SWAMP_TILE, TerrainQuery, WORLD_LIMIT } from '../../src/lib/game/terrai
 import { buildWaterMask } from '../../src/lib/game/watermask'
 import { expect, test } from '../app'
 import { beginTurn, swapMap, warp } from '../controller'
+import { holdClock, letClockGo } from '../heldClock'
 import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
 
@@ -51,6 +52,33 @@ type Pose = {
 }
 
 const spread = (values: number[]): number => Math.max(...values) - Math.min(...values)
+
+/** `ms` of held W on the held clock, and the pig's pose on every frame drawn. */
+const walkPoses = async (page: Page, ms: number): Promise<Pose[]> => {
+  await holdClock(page)
+  try {
+    return await page.evaluate(async (ms) => {
+      const { pow } = window as unknown as {
+        pow: {
+          controller: { press(a: string): void; release(a: string): void }
+          debug: { pose(): Pose }
+        }
+      }
+      const { heldClock } = window
+      if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+      const out: Pose[] = []
+      pow.controller.press('walkForward')
+      try {
+        await heldClock.watch(ms, () => out.push(pow.debug.pose()))
+      } finally {
+        pow.controller.release('walkForward')
+      }
+      return out
+    }, ms)
+  } finally {
+    await letClockGo(page)
+  }
+}
 
 /** Every point a pig can walk from on a 64 grid, the walks below being picked off the
  * shipped ground rather than off numbers that would rot with it. */
@@ -102,26 +130,8 @@ test('walking moves the bones, in the sampler and on the mesh alike', async ({ a
   await openBattle(page)
   await beginTurn(page)
 
-  // Sampled IN THE PAGE, every animation frame for a second of held W: a walk
-  // cycle is 17 frames at 25 fps, so a second is a pass and a half of it.
-  const samples: Pose[] = await page.evaluate(async () => {
-    const pow = (
-      window as unknown as {
-        pow: {
-          controller: { press(a: string): void; release(a: string): void }
-          debug: { pose(): Pose }
-        }
-      }
-    ).pow
-    const out: Pose[] = []
-    pow.controller.press('walkForward')
-    for (let i = 0; i < 60; i++) {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-      out.push(pow.debug.pose())
-    }
-    pow.controller.release('walkForward')
-    return out
-  })
+  // A walk cycle is 17 frames at 25 fps, so a second is a pass and a half of it.
+  const samples = await walkPoses(page, 1000)
 
   const clips = [...new Set(samples.map((one) => one.clip))]
   const elapsed = spread(samples.map((one) => one.elapsed))
@@ -170,33 +180,17 @@ test('walking moves the bones, in the sampler and on the mesh alike', async ({ a
   expect(app.errors()).toEqual([])
 })
 
-/** A second of held W from here, every animation frame: what the sampler says
- * the pig wears and what the mesh does about it. */
+/** Half a second of held W from here: what the sampler says the pig wears and
+ * what the mesh does about it. */
 const walkFrom = async (
   page: Page,
   at: { x: number; z: number },
   heading: number
 ): Promise<{ clips: (number | null)[]; drawn: number }> => {
   await warp(page, at.x, at.z, heading)
-  const samples: Pose[] = await page.evaluate(async () => {
-    const pow = (
-      window as unknown as {
-        pow: {
-          controller: { press(a: string): void; release(a: string): void }
-          debug: { pose(): Pose }
-        }
-      }
-    ).pow
-    const out: Pose[] = []
-    pow.controller.press('walkForward')
-    // Under the 25 frames at 30 Hz the wedge counter throws a pig out by.
-    for (let i = 0; i < 30; i++) {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-      out.push(pow.debug.pose())
-    }
-    pow.controller.release('walkForward')
-    return out
-  })
+  // Under the second, 25 frames, the wedge counter throws a pig out by
+  // (exe: movement/walls.md, 0x46D8A9).
+  const samples = await walkPoses(page, 500)
   const worn = samples
     .map((one) => one.drawn)
     .filter((one): one is [number, number, number, number] => one !== null)

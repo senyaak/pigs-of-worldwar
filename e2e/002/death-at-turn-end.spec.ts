@@ -149,7 +149,7 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
   // page while the spec takes its own.
   const backing = page.evaluate(
     ({ body: { x, z }, at }) =>
-      new Promise<Picture[]>((resolve) => {
+      new Promise<Picture[]>((resolve, reject) => {
         const { debug } = (window as unknown as DeathWindow).pow
         const pictures: Picture[] = []
         // From the picture of the cut, the step of the pass (0x4977F0).
@@ -158,7 +158,8 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
           const eye = debug.camera()
           const view = debug.view()
           const ms = performance.now() - started
-          if ((view !== 'cut' && view !== 'backOff') || ms > 30_000) return resolve(pictures)
+          if (view !== 'cut' && view !== 'backOff') return resolve(pictures)
+          if (ms > 30_000) return reject(new Error('the camera never left the dying pig'))
           pictures.push({
             ms,
             view,

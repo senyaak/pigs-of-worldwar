@@ -16,6 +16,12 @@ export interface HeldClock {
   advance(ms: number): Promise<void>
   /** The next frame: stepped while the clock is held, waited for otherwise. */
   frame(): Promise<void>
+  /** Run `ms` of it and `look` once every `every` ms, with the frame then drawn
+   * on the screen: as many looks on every run. `every` is one frame unless said. */
+  watch(ms: number, look: () => void, every?: number): Promise<void>
+  /** Run it until `reached`, asked now and once every `every` ms, says so. Past
+   * `within` ms of it the wait fails, with `what` for its reason. */
+  until(what: string, reached: () => boolean, within: number, every?: number): Promise<void>
   /** Let the time run on from where it stands. */
   letGo(): void
 }
@@ -191,6 +197,19 @@ export function installHeldClock(frameMs: number): void {
     await breathe()
   }
 
+  const advance = (ms: number): Promise<void> =>
+    alone(async () => {
+      if (at === null) throw new Error('the clock is running: hold it before stepping it')
+      if (!(ms > 0)) throw new Error(`the clock cannot be stepped by ${ms} ms`)
+      const from = at + OVER
+      for (let frame = 1; ; frame++) {
+        const passed = frame * frameMs
+        // The last frame is as long as what is left.
+        if (passed >= ms - OVER) return step(from + ms)
+        await step(from + passed)
+      }
+    })
+
   /** One stepping at a time: two at once would share the frames between them. */
   const alone = async (work: () => Promise<void>): Promise<void> => {
     if (stepping) throw new Error('the held clock is being stepped already: await the step before this one')
@@ -221,18 +240,21 @@ export function installHeldClock(frameMs: number): void {
         await step(from)
       }),
 
-    advance: (ms) =>
-      alone(async () => {
-        if (at === null) throw new Error('the clock is running: hold it before stepping it')
-        if (!(ms > 0)) throw new Error(`the clock cannot be stepped by ${ms} ms`)
-        const from = at + OVER
-        for (let frame = 1; ; frame++) {
-          const passed = frame * frameMs
-          // The last frame is as long as what is left.
-          if (passed >= ms - OVER) return step(from + ms)
-          await step(from + passed)
-        }
-      }),
+    advance,
+
+    watch: async (ms, look, every = frameMs) => {
+      for (let looks = 1; (looks - 1) * every < ms - OVER; looks++) {
+        await advance(Math.min(every, ms - (looks - 1) * every))
+        look()
+      }
+    },
+
+    until: async (what, reached, within, every = frameMs) => {
+      for (let steps = 0; !reached(); steps++) {
+        if (steps * every >= within) throw new Error(`${what}: not within ${within} ms of the held clock`)
+        await advance(every)
+      }
+    },
 
     frame: () => {
       if (at === null) return new Promise((resolve) => requestFrame(() => resolve()))

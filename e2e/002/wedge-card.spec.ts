@@ -14,6 +14,7 @@ import path from 'node:path'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { expect, test } from '../app'
+import { holdClock } from '../heldClock'
 import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
 
@@ -29,38 +30,31 @@ test('R1 #1095: the mesh leaves the wall while the card is still up', async ({ a
   const query = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', `${MAP}.PMG`))))
   expect(query.walkable(IN_WALL.x, IN_WALL.z), 'the spot is a wall').toBe(false)
   await openBattle(page, MAP)
+  await holdClock(page)
   const left = await page.evaluate(
-    ({ at, stoodBy }) =>
-      new Promise<{ starting: boolean; clip: number | null }>((resolve, reject) => {
-        const debug = window.pow!.debug!
-        const { pig: before } = debug.hud()
-        const others = debug.faces().filter((one) => one.name !== before)
-        // Whoever is next is among them.
-        for (const { id } of others) debug.standPig(id, at.x, at.z)
-        debug.hurryTurn(0.01)
-        const placed = performance.now()
-        let next: number | null = null
-        let stood = false
-        const look = (): void => {
-          const now = performance.now()
-          if (now - placed > 4000) return reject(new Error(`the mesh never left the wall (drawn in it: ${stood})`))
-          if (next === null && now - placed > stoodBy) {
-            debug.cutTurnBeat()
-            next = others.find((one) => one.name === debug.hud().pig)?.id ?? null
-          }
-          const node = next === null ? null : debug.nodeAt(next)
-          if (next !== null && node !== null) {
-            const away = Math.hypot(node.x - at.x, node.z - at.z)
-            // Drawn in the wall first: a mesh not yet moved there has left nothing.
-            if (away < 1) stood = true
-            if (stood && away > 50) {
-              return resolve({ starting: debug.hud().starting, clip: debug.poseOf(next).clip })
-            }
-          }
-          requestAnimationFrame(look)
-        }
-        look()
-      }),
+    async ({ at, stoodBy }) => {
+      const debug = window.pow!.debug!
+      const { heldClock } = window
+      if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+      const { pig: before } = debug.hud()
+      const others = debug.faces().filter((one) => one.name !== before)
+      // Whoever is next is among them.
+      for (const { id } of others) debug.standPig(id, at.x, at.z)
+      debug.hurryTurn(0.01)
+      await heldClock.advance(stoodBy)
+      debug.cutTurnBeat()
+      const next = others.find((one) => one.name === debug.hud().pig)
+      if (!next) throw new Error('the turn did not change hands')
+      const away = (): number => {
+        const node = debug.nodeAt(next.id)
+        if (node === null) throw new Error('the next pig is not drawn')
+        return Math.hypot(node.x - at.x, node.z - at.z)
+      }
+      // Drawn in the wall first: a mesh not yet moved there has left nothing.
+      await heldClock.until('the mesh drawn in the wall', () => away() < 1, 1000)
+      await heldClock.until('the mesh out of the wall', () => away() > 50, 4000)
+      return { starting: debug.hud().starting, clip: debug.poseOf(next.id).clip }
+    },
     { at: IN_WALL, stoodBy: STOOD_BY_MS }
   )
   // exe: movement/walls.md, 0x470C70 — the throw is clip 38, and nobody pressed a
