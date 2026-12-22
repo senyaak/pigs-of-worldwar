@@ -7,22 +7,14 @@
 // frame costs load-blocks.spec.ts.
 
 import type { Page } from '@playwright/test'
-import { existsSync } from 'node:fs'
 
 import { ActionOutcome } from '../../src/renderer/src/actions/actions'
 import type { ActionEnd } from '../../src/renderer/src/actions/actions'
 import { LoadStage, STAGE_ENDS } from '../../src/renderer/src/ui/battle/loadStages'
 import { expect, leaveBattle, test } from '../app'
-import { PHASE_ENV } from '../launch'
 import { Opening, openBattle } from '../load'
 import { choose, passSides, setSlots } from '../menu'
 import { drawsOver, holdShaders, letShadersGo, shadersAwaited } from '../shaderHold'
-
-test.beforeAll(() => {
-  if (!existsSync(PHASE_ENV)) {
-    throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
-  }
-})
 
 // The app is shared: the next spec gets the driver back, whatever became of this one.
 test.afterEach(async ({ app }) => letShadersGo(app.page))
