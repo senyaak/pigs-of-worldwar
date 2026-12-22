@@ -15,6 +15,7 @@
 
 import type { Point } from './pose'
 import type { Order } from './orders'
+import type { ExeFault } from './exeFault'
 import type { Thought } from './ai'
 import type { Outcome, Refusal } from './actuator'
 import type { HitBy } from './face/hit'
@@ -797,6 +798,12 @@ export type BattleEvent =
       order: Order
       thought: Thought | null
     }
+  /**
+   * **THE PC EXE CRASHES HERE** (lib/game/exeFault.ts): the program ends, on
+   * this pig's turn, and the battle stands still from this step on. Said once.
+   * The app logs it and quits (renderer/src/ui/battle/exeFault.ts).
+   */
+  | { kind: 'exeFaulted'; pig: PigId; name: string; fault: ExeFault }
 
 /** What a module of the engine is handed: somewhere to say what happened. */
 export type Emit = (event: BattleEvent) => void

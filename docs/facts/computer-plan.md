@@ -37,7 +37,8 @@ of each, and the order they are tried in. Whom it goes for is
   nobody it answers before any kind is listed (0x441A83..0x441A97;
   `ai/rethink-no-target.md` § A re-think that starts with 0). A re-think on
   the target 0 starts afresh, as the turn's first think does (0x4444AA); with
-  nobody to pick the exe faults there and the brain ends the turn (#822).
+  nobody to pick it reads the target's state through 0 and the program ends
+  (0x44477C), an exe defect with a patch ([exe-fixes.md](exe-fixes.md); #822).
   `lib/game/lister.ts`; `rethink` and `rethinkFresh` in `lib/game/grunt.ts`;
   `unit/lister.spec.ts` and `unit/grunt.spec.ts` (#1336).
 - `[exe]` An empty list with a pig of its own side as the target turns to the
@@ -112,8 +113,8 @@ of each, and the order they are tried in. Whom it goes for is
   re-think starts afresh, the enemy list built again and the picker's target
   taken before anything is listed (`ai/rethink-no-target.md` § A re-think
   that starts with 0; `rethinkFresh` in `lib/game/grunt.ts`). With nobody
-  to pick, the exe faults there; the brain skips
-  ([#822](https://github.com/senyaak/pigs-of-worldwar/issues/822)). Any other
+  to pick, the program ends there (0x44477C; [exe-fixes.md](exe-fixes.md)).
+  Any other
   makes the head of its enemy list the target and re-thinks with the late
   drop's kind 0x20000 — unless the plan it last dropped was of that kind —
   and only then skips (`ai/inside.md` § A failed plan, and the give-up, step
