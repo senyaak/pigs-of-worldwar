@@ -156,31 +156,31 @@ export const hud = (page: Page): Promise<HudState> =>
   })
 
 /**
- * Watch the acting pig for up to `ms` and return the highest it got —
- * game space is Y-down, so the smallest nodeY — resolving the moment it
- * passes `above`.
+ * Watch the acting pig for up to `ms` of the game's time and return the highest
+ * it got — game space is Y-down, so the smallest nodeY — stopping the moment it
+ * passes `above`. The clock is held for it, so the same frames are seen every
+ * time, and a clock that ran runs on after it.
  *
- * Sampling happens IN THE PAGE, every animation frame. Polling from the test
- * would miss it: a hop lasts a third of a second and `expect.poll` backs off
- * to one sample a second. Resolving early matters just as much — the caller
- * usually wants to let go of the controls while the pig is still in the air.
+ * Stopping early matters: the caller usually wants to let go of the controls
+ * while the pig is still in the air.
  */
 export const peakNodeY = (page: Page, above: number, ms: number): Promise<number> =>
-  page.evaluate(
-    async (o) => {
-      const pow = (window as unknown as { pow?: { debug?: { currentNodeY(): number } } }).pow
-      if (!pow?.debug) throw new Error('no battle scene is up — window.pow.debug is missing')
-      const frame = (): Promise<void> =>
-        window.heldClock ? window.heldClock.frame() : new Promise((resolve) => requestAnimationFrame(() => resolve()))
-      let peak = Infinity
-      const deadline = performance.now() + o.ms
-      do {
-        await frame()
-        peak = Math.min(peak, pow.debug.currentNodeY())
-      } while (peak >= o.above && performance.now() < deadline)
-      return peak
-    },
-    { above, ms }
+  onHeldClock(page, () =>
+    page.evaluate(
+      async (o) => {
+        const { pow, heldClock } = window
+        if (!pow?.debug) throw new Error('no battle scene is up — window.pow.debug is missing')
+        if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+        let peak = Infinity
+        const deadline = performance.now() + o.ms
+        do {
+          await heldClock.frame()
+          peak = Math.min(peak, pow.debug.currentNodeY())
+        } while (peak >= o.above && performance.now() < deadline)
+        return peak
+      },
+      { above, ms }
+    )
   )
 
 /**
@@ -393,8 +393,7 @@ export async function skipTurn(page: Page, options: { beat?: boolean } = {}): Pr
  *
  * Polled rather than fired blind: the press above only reaches the rules on the
  * next engine step, so the beat may not have started yet when this is called.
- * A beat that never appears is left alone — the caller's own assertions are what
- * should fail then, not this.
+ * One that has not come in `ms` fails the test here.
  */
 export const cutTurnBeat = (page: Page, ms = 3000): Promise<void> =>
   page.evaluate(async (limit) => {
@@ -414,4 +413,5 @@ export const cutTurnBeat = (page: Page, ms = 3000): Promise<void> =>
         return
       }
     } while (performance.now() < deadline)
+    throw new Error(`the turn never came to its end in ${limit} ms`)
   }, ms)

@@ -39,7 +39,6 @@ import type { HeardSound } from '../../src/renderer/src/contracts/sound'
 import {
   beginTurn,
   chooseSkill,
-  cutTurnBeat,
   debugState,
   hold,
   hud,
@@ -554,7 +553,7 @@ test('#250 going into the shelter snorts, strains and scuffs; coming out snorts 
   await press(page, 'fire')
   await release(page, 'fire')
   await expect.poll(async () => (await hud(page)).turn, { timeout: 6000 }).toBeGreaterThan(turn)
-  await cutTurnBeat(page)
+  await beginTurn(page)
 
   // OUT: the snort and the effort come first, before any scuff or landing.
   const beforeOut = (await heard()).length
