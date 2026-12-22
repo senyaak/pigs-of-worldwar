@@ -177,8 +177,8 @@ npm run dist         # package a Windows installer and zip into dist/
 ```
 
 `npm install` also switches on the repo's git hook ([.githooks/pre-push](.githooks/pre-push)):
-`git push` first runs `verify` over the commits it would publish, and stays
-where it is when one fails.
+`git push` first runs `verify` over the last commit it would publish, and the
+check for exe listings over every one, and pushes nothing when one fails.
 
 The game launches borderless fullscreen. `--windowed` keeps a desktop
 window; `npm run dev` is windowed by default (`--fullscreen` overrides),

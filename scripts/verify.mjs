@@ -27,21 +27,22 @@ function runCheck(check, root, env) {
 }
 
 /**
- * Runs the checks over the checkout at `root`, prints one line for each and
- * the output of those that failed, and says whether all passed. A check that
- * checkout's package.json does not have (an older commit) is named and skipped.
+ * Runs `checks` over the checkout at `root` and returns how each went. One that
+ * checkout's package.json does not have (an older commit) is left out.
  */
-export async function verify(root, env = process.env) {
+export function runChecks(root, { checks = CHECKS, env = process.env } = {}) {
   const { scripts = {} } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-  for (const check of CHECKS) if (!scripts[check]) console.log(`skipped  ${check} (not in this package.json)`)
-  const results = await Promise.all(
-    CHECKS.filter((check) => scripts[check]).map((check) => runCheck(check, root, env))
-  )
+  return Promise.all(checks.filter((check) => scripts[check]).map((check) => runCheck(check, root, env)))
+}
+
+/** Prints one line for each check, then the output of those that failed. */
+export function report(results) {
   for (const { check, passed } of results) console.log(`${passed ? 'ok      ' : 'FAILED  '} ${check}`)
   for (const { check, passed, output } of results) if (!passed) console.error(`\n--- ${check}\n${output.trimEnd()}`)
-  return results.every((result) => result.passed)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exit((await verify(process.cwd())) ? 0 : 1)
+  const results = await runChecks(process.cwd())
+  report(results)
+  process.exit(results.every((result) => result.passed) ? 0 : 1)
 }

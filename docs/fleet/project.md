@@ -252,10 +252,13 @@ npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 
 - **`verify` is the five quick checks side by side** (`scripts/verify.mjs`):
   `boundaries`, `catches`, `listings`, `links` and `typecheck`, each also a
   script of its own.
-- **`git push` runs `verify` by itself** (`.githooks/pre-push`), over the
-  commit it would publish and not over the working tree, and pushes nothing
-  when a check fails: fix it, commit, push again. `npm install` and `npm ci`
-  switch the hook on for the clone and every worktree of it.
+- **`git push` runs `verify` by itself** (`.githooks/pre-push`), over the last
+  commit it would publish and not over the working tree, and `listings` over
+  every commit it would publish. When one fails nothing is pushed: fix it,
+  commit, push again. A listing is different: a commit on top leaves it in the
+  history, so the unpublished commit that brought it is redone without it.
+  `npm install` and `npm ci` switch the hook on for the clone and every
+  worktree of it.
 - **No auto-fix step here**: the repo has no eslint config, so the
   `eslint --fix` of `.claude/rules/running-tests.md` is skipped and the
   checks above start with `verify`.

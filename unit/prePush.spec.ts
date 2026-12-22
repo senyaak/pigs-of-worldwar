@@ -1,8 +1,9 @@
 // The hook git runs before a push (.githooks/pre-push), through a real `git push`
-// from a throwaway repo to a throwaway remote. The five checks are stand-ins
-// that fail when `src/verdict.txt` says so: what each really checks is its own
-// spec's. What is held here is that a push goes out or stays by the COMMIT it
-// publishes, whatever the working tree says (scripts/pre-push.mjs).
+// from a throwaway repo to a throwaway remote. The five checks are stand-ins:
+// `listings` fails where `src/verdict.txt` says "listings bad", and so on; what
+// each really checks is its own spec's. What is held here is that a push goes
+// out or stays by the COMMITS it publishes, whatever the working tree says
+// (scripts/pre-push.mjs).
 
 import { expect, test } from '@playwright/test'
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -12,8 +13,8 @@ import path from 'node:path'
 
 const CARRIED = ['.githooks/pre-push', 'scripts/pre-push.mjs', 'scripts/verify.mjs']
 const CHECK = `
-if (require('node:fs').readFileSync('src/verdict.txt', 'utf8').includes('bad')) {
-  console.error('src/verdict.txt is bad')
+if (require('node:fs').readFileSync('src/verdict.txt', 'utf8').includes(process.argv[2] + ' bad')) {
+  console.error('src/verdict.txt fails ' + process.argv[2])
   process.exit(1)
 }
 `
@@ -55,7 +56,7 @@ test.beforeEach(() => {
   writeFileSync(path.join(repo, '.gitignore'), '_tmp/\n')
   writeFileSync(path.join(repo, 'check.cjs'), CHECK)
   const checks = ['boundaries', 'catches', 'listings', 'links', 'typecheck']
-  const scripts = Object.fromEntries(checks.map((name) => [name, 'node check.cjs']))
+  const scripts = Object.fromEntries(checks.map((name) => [name, `node check.cjs ${name}`]))
   writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'fixture', scripts }))
   git('init', '--quiet', '--initial-branch=work')
   git('init', '--quiet', '--bare', path.join(home, 'remote.git'))
@@ -68,20 +69,20 @@ test.beforeEach(() => {
 test.afterEach(() => rmSync(home, { recursive: true, force: true }))
 
 test('a commit that fails a check is not pushed, though the tree is mended', { tag: '@nodata' }, () => {
-  commit('bad')
+  commit('typecheck bad')
   verdict('good again, not committed')
 
   const { status, said } = push('work')
 
   expect(status).not.toBe(0)
-  expect(said).toContain('FAILED   listings')
-  expect(said).toContain('src/verdict.txt is bad')
+  expect(said).toContain('FAILED   typecheck')
+  expect(said).toContain('src/verdict.txt fails typecheck')
   expect(published()).toBe('')
   expect(readdirSync(path.join(repo, '_tmp'))).toEqual([])
 })
 
 test('a commit that passes is pushed, though the tree is broken', { tag: '@nodata' }, () => {
-  verdict('bad, not committed')
+  verdict('listings bad, typecheck bad, not committed')
 
   const { status, said } = push('work')
 
@@ -89,6 +90,27 @@ test('a commit that passes is pushed, though the tree is broken', { tag: '@nodat
   expect(status).toBe(0)
   expect(published()).toBe(head())
   expect(readdirSync(path.join(repo, '_tmp'))).toEqual([])
+})
+
+test('a listing under the last commit is not pushed, though the last mends it', { tag: '@nodata' }, () => {
+  commit('listings bad')
+  const buried = head()
+  commit('mended')
+
+  const { status, said } = push('work')
+
+  expect(status).not.toBe(0)
+  expect(said).toContain(`${buried.slice(0, 8)} listings bad`)
+  expect(said).toContain('A commit on top does not help')
+  expect(published()).toBe('')
+})
+
+test('any other failure under the last commit is pushed, once the last mends it', { tag: '@nodata' }, () => {
+  commit('typecheck bad')
+  commit('mended')
+
+  expect(push('work').status).toBe(0)
+  expect(published()).toBe(head())
 })
 
 test('a push that publishes no commit is not checked', { tag: '@nodata' }, () => {
