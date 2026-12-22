@@ -103,7 +103,7 @@ settle frame, the world's edge),
   the file's heights halved toward zero, which puts an odd one a unit lower
   ([space-and-scale.md](../space-and-scale.md)); at an even vertex and on a
   level even tile it stands on the drawn plane. On OASIS the built TANK #9 sinks
-  17 and #11 rises 46. `[measured]` No map that places a
+  17 and #11 rises 47. `[measured]` No map that places a
   ground vehicle has a vertex past the 16 bits, so the word never wraps there
   (`e2e/002/hull-lean.spec.ts`).
   `setDownGround` in `lib/game/hullSetDown.ts`, the hull's set-down's ground

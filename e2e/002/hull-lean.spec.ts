@@ -273,13 +273,13 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
   // wraps on a shipped map (lib/game/hullSetDown.ts, `setDownGround`).
   expect(highest).toBeLessThan(0x8000)
   // The placements on a slope move as they are built: OASIS's TANK #11 rises
-  // 46 (Y-down, so its bottom goes up by that), #9 sinks 17 — the probes,
+  // 47 (Y-down, so its bottom goes up by that), #9 sinks 17 — the probes,
   // asking the ground at whole x and z (0x49E50F, 0x49E51D) and taking the
-  // sampler's whole answer there (0x49E529, 0x49E52E), ask for 46.979 and
+  // sampler's whole answer there (0x49E529, 0x49E52E), ask for 47.272 and
   // 17.094 (the fraction is the leaned probes' own drop), and the height is
   // written back whole, the fraction cut off on the side it came from (exe:
   // objects/vehicle-collision.md, 0x49E767..0x49E788).
-  expect(moved.get('OASIS.POG TANK #11')).toBe(-46)
+  expect(moved.get('OASIS.POG TANK #11')).toBe(-47)
   expect(moved.get('OASIS.POG TANK #9')).toBe(17)
 })
 

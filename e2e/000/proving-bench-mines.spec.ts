@@ -382,9 +382,12 @@ test('37 TNT: a 175-frame fuse, 50 points over a 2048 field', async () => {
   expect(STOUT - target.health).toBe(50)
   // exe: weapons/mines.md, 0x4C2880: force 5200 (weapons/fire/phantom-sweep.md's
   // table); 0x40A500: 1 - 3d/4R with R 2048 (`throwAt`), short of the whole 5200 / 30.
+  // The dummy is stood in the charge, which stills it where it was born, its centre 77.8
+  // over the ground (weapons/laid-charge-rest.md § The point, § It stops dead): 56.5
+  // under the body's, 3.6 of the throw.
   expect(target.throws).toHaveLength(1)
   expectThrow(target.throws[0], target.from[0], 5200, 2048)
-  expect(target.throws[0].up / 2).toBeLessThan(5200 / 30 - 5)
+  expect(target.throws[0].up / 2).toBeLessThan(5200 / 30 - 3)
 
   // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 2048 + 195.96 - 512 is 1731, cut;
   // 0x477C4A: 14.91 here, cut to 14.

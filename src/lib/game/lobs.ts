@@ -411,7 +411,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // 0x432862..0x4328A8) — a grenade's sphere 63 over its place, a laid
     // charge's box half its height over its underside — never on the ground
     // under it.
-    const centre = burstPoint(bodyCentre(shot, row.kind))
+    const body = bodyCentre(shot, row.kind)
+    const centre = burstPoint(body)
     if (row.heals) {
       mend(
         centre,
@@ -443,10 +444,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // right thing just by pushing them in order. Each is born its own `rise` above the
     // burst so none is inside the one before it (Y-down: higher is smaller),
     // flies at its row's charge on its own row, and credits the same thrower.
+    // They are born off the burst's own point, its centre made whole, like the
+    // blast (`weapons/cluster.md` § The height step goes up, 0x43230B..0x432362).
     const shards = shardsOf(row, shot.heading)
     if (shards) {
       const made: Lobbed[] = []
-      const at = { x: shot.x, y: shot.y, z: shot.z }
+      const at = { x: shot.x + centre.x - body.x, y: shot.y + centre.y - body.y, z: shot.z + centre.z - body.z }
       for (const shard of shards) {
         const child = lob(
           shard.skill,
