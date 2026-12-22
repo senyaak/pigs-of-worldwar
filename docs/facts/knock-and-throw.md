@@ -23,6 +23,7 @@
   was stepped first cut the other down to 960 — measured, on
   `002/knockback.spec.ts`, 420 units of travel where the arithmetic wanted 486.
   Both are pinned in `e2e/002/tumble.spec.ts`.
+  A pig walking home is met otherwise: it throws the one in flight ([map-limit.md](map-limit.md)).
 - `[exe]` **A bullet's knock is an add along the round's own line — and
   pellets STACK.** `Pig::HitByProjectile` ADDS (0x4A9260 fadds at
   0x4A9386..0x4A939E, never sets) 48 along the projectile's own launch pitch

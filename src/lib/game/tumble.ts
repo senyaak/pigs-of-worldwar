@@ -71,6 +71,13 @@ export interface TumbleWorld {
    */
   inTheAir?: (pig: Pig) => boolean
   /**
+   * Whether the pig a flying body has run into is walking home, and so throws the
+   * flyer rather than going over: asked on every step the two touch
+   * (lib/game/battle/homeThrow.ts `flyIntoWalker`). OPTIONAL — a spec about one
+   * flight has nobody walking home.
+   */
+  throwsBack?: (flyer: Pig, flight: LocomotionState, met: Pig) => boolean
+  /**
    * Whether this pig is mad and released, so a throw out of a wall turns it to
    * face the throw (`Pig::EjectFromWall`, 0x46FC85..0x46FCAB;
    * lib/game/locomotion.ts `loose`): the madness's to answer
@@ -262,6 +269,11 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
       const pair = pairKey(flyer.id, other.id)
       if (!bodiesOverlap(flyer.position, other.position)) {
         touching.delete(pair)
+        continue
+      }
+      // Asked first and every time: that contact keeps no count (0x47751F).
+      if (world.throwsBack?.(flyer, flight, other) === true) {
+        touching.add(pair)
         continue
       }
       if (touching.has(pair)) continue

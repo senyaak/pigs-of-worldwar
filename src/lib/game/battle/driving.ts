@@ -7,13 +7,14 @@ import { advanceCarry } from '../doorway'
 import type { Pig } from '../game'
 import { winded } from '../exertion'
 import { isDead, woundBand } from '../health'
-import { updateLocomotion } from '../locomotion'
+import { stepAhead, updateLocomotion } from '../locomotion'
 import { buildingTurns } from '../gunTurn'
 import { mountArmed, mountBarrel } from '../mounts'
 import { withPigs } from '../obstacles'
 import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
 import { turnGun } from './gun'
+import { stepIntoWalkers } from './homeThrow'
 import { driveHull } from './hull'
 import { pigMayAct } from './mayAct'
 import { committed } from './waits'
@@ -113,6 +114,8 @@ export const drivePig = (
   // …and so does the WIND: 250 on the counter stands it in the same clip
   // (lib/game/exertion.ts).
   state.loco.winded = winded(acting)
+  const ahead = stepAhead(state.loco, query, scenery.obstacles, walking, delta)
+  const feet = state.loco.y
   updateLocomotion(
     state.loco,
     query,
@@ -184,6 +187,9 @@ export const drivePig = (
   } else if (gun && !committed(core)) {
     turnGun(core, gun, delta)
   }
+  // …and a pig walking home that the step ran into throws it, unless the step took
+  // it off its feet (lib/game/battle/homeThrow.ts).
+  if (ahead !== null && state.loco.airborne === null) stepIntoWalkers(core, acting, { ...ahead, y: feet })
   // Walking INTO a crate is how one is collected; there is no button — and a
   // pig standing in a shelter is not walking into anything.
   if (!sheltered) scenery.collect(acting)

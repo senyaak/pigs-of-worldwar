@@ -42,6 +42,26 @@
   clear ground (0x46DD22..0x46E10A). It cannot be wedged (0x46FF91). An object is
   `TryMove`'s, step up and then sidestep (`movement/step.md`), and one it can do neither
   to ends the walk and it looks again; ground falling away is a fall.
+- `[exe]` **It throws the pig it meets, and stays up.** Whichever of the two walks into
+  the other, the one that is not walking home goes off its feet at 64 a frame, 45
+  degrees up, along the bearing from the walking one, and loses one point (0x47751F,
+  0x47752F). The walking pig is neither thrown nor hurt. It asks nothing about the pig
+  met and counts nothing: one in the air is thrown again, its velocity replaced, on
+  every frame they touch, and a corpse still lying is thrown and loses nothing
+  (0x467AC9..0x467AE4). Of two walking home the one stepped into is thrown, and its walk
+  is over before it could throw back (0x467C50). A pig that lands on the walking one's
+  top is not thrown by it: the landing takes the walking pig's point and its walk first
+  (0x477874). Two pigs neither of which walks home do nothing to each other (0x4778A1).
+  `movement/walk-contacts.md`, `movement/pig-lands-on-pig.md`;
+  `lib/game/battle/homeThrow.ts`, `unit/homeThrow.spec.ts`,
+  `e2e/002/home-throw.spec.ts`. A vehicle it meets is tossed by the same arm
+  ([vehicles/hull-and-world.md](vehicles/hull-and-world.md)).
+- `[exe]` **If the pig it throws is the acting one, that pig's turn ends**: the point is
+  a blow's, cause 0 (0x467C56..0x467C6B).
+- `[gap]` **The same arm throws anything else it meets that can move** (0x4773BA..
+  0x4773DA), a loose prop among them, and a pig swimming ashore at a turn's end is in
+  the same state (`lib/game/walkAway.ts`). Neither is built, nor the side of a pig under
+  a canopy.
 - `[exe]` **The end of a turn waits for it.** `[0x537FC0]` is the first test of the wait
   (0x495288). `settling`, `lib/game/battle/waits.ts`, asks
   `walkHome.waiting()`. In the exe a blow on the acting pig is mode 13 at once; here it

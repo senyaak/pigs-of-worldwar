@@ -42,6 +42,7 @@ import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { offerSelection, selectionBeat } from './battle/selection'
+import { flyIntoWalker, runIntoPigs, stepIntoWalkers } from './battle/homeThrow'
 import { hurtWatchBeat, offerHurtWatchKey } from './battle/hurtWatch'
 import { watchObjectives } from './battle/objectives'
 import { advanceHands } from './battle/hands'
@@ -560,6 +561,9 @@ export interface Battle {
   /** Whether this pig is climbing in, its body out of the physics, and so out of
    * every blast's sweep (lib/game/battle/doorCut.ts, `climbingIn`). */
   climbingIn(pig: Pig): boolean
+  /** A pig in the air has run into another: whether that one, walking home, is
+   * what answers it (lib/game/battle/homeThrow.ts `flyIntoWalker`). */
+  flyIntoWalker(flyer: Pig, flight: LocomotionState, met: Pig): boolean
   /** The velocity this pig is moving at — its flight's, either kind, or none on
    * the ground (lib/game/battle/flight.ts `motionOf`). */
   motion(pig: Pig): Velocity
@@ -621,10 +625,17 @@ export function createBattle(parts: BattleParts): Battle {
       fall: (loco) => {
         state.loco = loco
       },
-      stepsTo: (pig, at) => runIntoHull(core, pig, at)
+      stepsTo: (pig, at) => {
+        runIntoHull(core, pig, at)
+        runIntoPigs(core, pig, at)
+      }
     })
     // …and every MAD pig twitches or runs, the same way (lib/game/madRun.ts).
-    parts.madRun.update(delta, { acting: game.currentPig, loco: state.loco })
+    parts.madRun.update(delta, {
+      acting: game.currentPig,
+      loco: state.loco,
+      stepped: (pig, at) => stepIntoWalkers(core, pig, at)
+    })
     // …and every pig's wedge count, the one nothing else steps included
     // (lib/game/standingWedge.ts).
     core.standingWedge.update(delta, { acting: game.currentPig, loco: state.loco })
@@ -829,6 +840,7 @@ export function createBattle(parts: BattleParts): Battle {
     spin: (pig, amount) => spin(core, pig, amount),
     airDrop: (pig, at, heading) => airDrop(core, pig, at, heading),
     still: (pig) => still(core, pig),
+    flyIntoWalker: (flyer, flight, met) => flyIntoWalker(core, flyer, flight, met),
     motion: (pig) => motionOf(core, pig),
     warp(x, z, heading) {
       swings.reset()
