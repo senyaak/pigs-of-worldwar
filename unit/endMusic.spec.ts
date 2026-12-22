@@ -50,10 +50,8 @@ enum Death {
 
 interface MusicConsole {
   now(): { clip: number | null; track: string | null; played: number[] }
+  started(): Promise<void>
 }
-
-/** Let the stand-in's load and decode land: promises only, no clock. */
-const loaded = (): Promise<void> => new Promise((done) => setImmediate(done))
 
 /**
  * One pig a side in a game for `players`, a computer's sting playing; then the
@@ -118,7 +116,7 @@ async function endBattle(
     // The computer's turn opened on its sting, and it is still sounding.
     const [b] = game.players[1].pigs
     bus.emit({ kind: 'turnBegan', pig: b.id, player: 1, computer: true, health: b.health, voice: b.voice, origin: AMERICAN, poisoned: false, sheltered: false })
-    await loaded()
+    await music.started()
     expect(music.now().clip, 'the sting is playing').toBe(STING)
 
     game.cutTurnStart()
@@ -135,7 +133,7 @@ async function endBattle(
       expect(events, `${until} comes`).toContain(until)
     }
     step('missionOver', TURN_END_STEPS)
-    await loaded()
+    await music.started()
     const { clip, track, played } = music.now()
     // …and the end of the game's beat runs out and puts the battle away, with
     // somebody left to look at or nobody (lib/game/endOfGame.ts).
