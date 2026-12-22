@@ -30,6 +30,7 @@ import type { Controller } from './controller'
 import type { ResultsDrawn, ResultsPage } from '../ui/battleResults'
 import type { DebriefRowDrawn } from '../ui/debrief'
 import type { BattleResults } from '../../../lib/game/battleResults'
+import type { GeneratedLevel } from '../../../lib/game/generated/launch'
 import type { PageExit } from '../../../lib/game/resultsKeys'
 
 type Spot = { x: number; y: number; z: number }
@@ -973,6 +974,9 @@ declare global {
        * standing. Resolves with the action's end: how it went and how long it
        * took (actions/actions.ts). The specs start here (`e2e/load.ts`). */
       open?(map: string, drop?: boolean): Promise<ActionEnd>
+      /** Open a battle on the level GENERATE makes of `code`, the same way: two
+       * players' sides, the same ones each time, coming down as they do there. */
+      openGenerated?(code: GeneratedLevel['code']): Promise<ActionEnd>
       /** Console command: hand the machine's sides to the keyboard for THIS
        * battle — `pow.hotseat()` toggles, a boolean sets, and it lands on the
        * NEXT turn (the seat is decided at each handover). The next battle is

@@ -138,7 +138,8 @@ from is put in place directly: the code is ours, so `openBattle(page, map)`
 (`e2e/load.ts`) opens a battle on the map the spec wants from wherever the app
 stands — squads already on their markers, the first turn running — through
 `pow.open`, the app's own entry for it. No campaign is behind that battle, so
-leaving it lands on the main menu.
+leaving it lands on the main menu. A level GENERATE makes has no map to name:
+`openGenerated(page, code)` opens the one its code makes, the same way.
 
 The walk from the menu — ONE PLAYER → NEW GAME → army → name → squad →
 briefing — and the parachute drop are each the SUBJECT of their own specs and

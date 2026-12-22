@@ -56,3 +56,131 @@ drawing is `ui/briefing.ts`; the specs `unit/loadPage.spec.ts` and
 - `[deliberate]` A level that will not open goes back to the squad from a
   campaign page and to the main menu from a multi-player one; the original's
   load cannot fail.
+
+## What a load costs
+
+`[measured]` 2026-12-22 by `e2e/002/load-blocks.spec.ts`, which reads both
+processes' tasks off Chromium's own trace (`e2e/loadBlocks.ts`): 15 loads of
+each level, each the first battle of a newly started app with a profile of its
+own. A task is unbroken work: while one runs, its thread draws nothing and
+answers nothing. Every number is milliseconds, the median of the 15 and, in
+brackets, the least and the most.
+
+- **The machine was not idle.** 20 logical processors, shared with the other
+  fleet sessions: no other e2e run (the lock), but builds, type-checks and
+  unit runs were free to go. All of it together, the measured app included,
+  took 11 to 27 % of the machine during the loads, 44 % at the most, at one of
+  CAMP's.
+- **The levels.** CAMP; TRENCH, the largest of the campaign's 26 maps by the
+  bytes of its five files in `Maps/` (465,154; RUMBLE's 458,914 is the next,
+  and every map's `.PMG` is the same size); and the level GENERATE makes of the
+  code ABCDEFGHIJK. All three were opened past the menus (`pow.open`,
+  `pow.openGenerated`), so the loading page's own drawing is not in it.
+- **The first five stages are read together** and land in any order. Each one's
+  length is from the load's begin; its renderer block is the task its answer
+  landed in, the dashboard's the longest of the rest. The main process answers
+  all five in turn, so its longest block is given once for them all. Every
+  other stage begins where the one before it ends.
+
+**CAMP**
+
+| stage | length | renderer held | main held |
+| - | - | - | - |
+| the ground | 53.4 (52.0–63.7) | 4.9 (4.6–5.4) | 13.2 (12.2–18.7) |
+| the clips | 23.6 (23.0–26.5) | 1.9 (1.8–2.3) | 13.2 (12.2–18.7) |
+| the front-end text | 25.6 (23.5–49.6) | 0.1 (0.1–0.8) | 13.2 (12.2–18.7) |
+| the battle text | 46.1 (23.9–55.9) | 0.1 (0.0–0.1) | 13.2 (12.2–18.7) |
+| the dashboard | 140.2 (129.7–170.2) | 48.9 (42.5–66.5) | 13.2 (12.2–18.7) |
+| the fielding | 3.4 (3.1–4.0) | 3.4 (3.1–4.0) | 0.0 (0.0–0.7) |
+| the bodies | 15.7 (15.3–16.8) | 1.5 (1.4–1.7) | 5.8 (3.3–7.0) |
+| the hats | 0.1 (0.0–0.1) | 0.1 (0.0–0.1) | 0.0 (0.0–0.0) |
+| the canopy | 5.7 (5.5–6.6) | 1.3 (1.2–1.4) | 3.0 (2.9–3.5) |
+| the faces | 1.5 (1.3–1.9) | 0.2 (0.1–0.9) | 0.8 (0.6–0.8) |
+| the sky | 13.7 (13.2–14.8) | 1.3 (1.2–1.7) | 11.3 (10.9–11.8) |
+| the weather | 1.0 (0.9–1.2) | 0.2 (0.1–0.6) | 0.2 (0.2–0.3) |
+| the mine ground | 0.7 (0.6–2.8) | 0.1 (0.1–2.0) | 0.1 (0.1–0.3) |
+| the water | 0.6 (0.5–2.7) | 0.0 (0.0–2.4) | 0.1 (0.1–0.1) |
+| the shadows | 2.5 (2.4–2.6) | 0.4 (0.3–0.4) | 1.7 (1.6–1.8) |
+| the game | 0.7 (0.7–0.8) | 0.7 (0.7–0.8) | 0.0 (0.0–0.1) |
+| the scene | 85.2 (65.5–89.9) | 85.2 (65.5–89.9) | 0.8 (0.8–1.0) |
+| the whole load | 268.1 (244.6–308.5) | 89.1 (69.3–94.5) | 13.2 (12.2–18.7) |
+
+**TRENCH**
+
+| stage | length | renderer held | main held |
+| - | - | - | - |
+| the ground | 57.0 (55.7–106.7) | 5.2 (5.1–5.6) | 14.3 (13.1–15.6) |
+| the clips | 23.9 (23.4–26.9) | 2.0 (1.9–2.4) | 14.3 (13.1–15.6) |
+| the front-end text | 47.7 (24.1–55.5) | 0.1 (0.1–0.1) | 14.3 (13.1–15.6) |
+| the battle text | 25.2 (24.0–56.3) | 0.0 (0.0–0.1) | 14.3 (13.1–15.6) |
+| the dashboard | 143.5 (116.9–157.1) | 45.7 (21.2–51.5) | 14.3 (13.1–15.6) |
+| the fielding | 3.0 (2.8–4.0) | 3.0 (2.8–4.0) | 0.0 (0.0–0.9) |
+| the bodies | 70.6 (60.1–83.3) | 2.4 (1.6–3.3) | 37.7 (27.7–48.6) |
+| the hats | 4.3 (4.1–6.6) | 0.6 (0.3–2.6) | 0.4 (0.3–0.5) |
+| the canopy | 5.2 (4.9–5.8) | 1.0 (0.9–1.5) | 2.8 (2.6–3.1) |
+| the faces | 1.3 (1.3–1.5) | 0.1 (0.1–0.2) | 0.6 (0.6–0.7) |
+| the sky | 13.5 (13.1–14.1) | 1.3 (1.2–1.4) | 11.1 (10.8–11.6) |
+| the weather | 1.0 (0.9–1.2) | 0.2 (0.2–0.6) | 0.2 (0.2–0.3) |
+| the mine ground | 0.7 (0.6–2.6) | 0.1 (0.1–2.0) | 0.1 (0.1–0.1) |
+| the water | 0.6 (0.5–0.9) | 0.0 (0.0–0.5) | 0.1 (0.1–0.1) |
+| the shadows | 2.5 (2.4–2.8) | 0.3 (0.3–0.6) | 1.7 (1.7–1.8) |
+| the game | 1.2 (1.1–1.6) | 1.2 (1.1–1.6) | 0.0 (0.0–0.0) |
+| the scene | 77.8 (74.1–82.9) | 77.8 (74.1–82.9) | 1.0 (1.0–1.1) |
+| the whole load | 319.1 (295.3–345.9) | 82.2 (78.7–87.5) | 37.7 (27.7–48.6) |
+
+**A GENERATE level**
+
+| stage | length | renderer held | main held |
+| - | - | - | - |
+| the ground | 112.2 (110.8–122.1) | 12.9 (12.3–16.6) | 28.5 (27.0–37.1) |
+| the clips | 47.6 (46.3–52.6) | 2.0 (1.8–2.9) | 28.5 (27.0–37.1) |
+| the front-end text | 47.8 (46.9–54.0) | 0.1 (0.1–0.2) | 28.5 (27.0–37.1) |
+| the battle text | 48.4 (47.0–53.0) | 0.0 (0.0–0.1) | 28.5 (27.0–37.1) |
+| the dashboard | 149.2 (145.1–169.0) | 49.5 (47.4–51.1) | 28.5 (27.0–37.1) |
+| the fielding | 8.4 (8.3–8.8) | 8.4 (8.3–8.8) | 0.0 (0.0–0.7) |
+| the bodies | 99.8 (93.7–107.1) | 2.4 (2.3–2.9) | 61.2 (53.0–70.9) |
+| the hats | 4.5 (4.4–5.0) | 0.3 (0.3–0.5) | 0.3 (0.3–0.4) |
+| the canopy | 5.6 (5.5–6.0) | 1.2 (1.2–1.4) | 2.9 (2.7–3.1) |
+| the faces | 1.4 (1.3–1.5) | 1.0 (0.1–1.1) | 0.7 (0.6–0.7) |
+| the sky | 14.2 (13.6–16.0) | 1.3 (1.2–1.6) | 11.7 (11.4–13.5) |
+| the weather | 0.1 (0.1–0.1) | 0.1 (0.1–0.1) | 0.0 (0.0–0.0) |
+| the mine ground | 1.1 (1.0–1.4) | 0.1 (0.1–0.5) | 0.3 (0.2–0.7) |
+| the water | 0.6 (0.5–0.7) | 0.0 (0.0–0.1) | 0.1 (0.1–0.1) |
+| the shadows | 2.5 (2.4–2.7) | 0.4 (0.3–0.6) | 1.7 (1.7–1.8) |
+| the game | 1.1 (1.0–1.1) | 1.1 (1.0–1.1) | 0.0 (0.0–0.0) |
+| the scene | 82.8 (72.0–84.4) | 82.8 (72.0–84.4) | 0.6 (0.5–0.8) |
+| the whole load | 365.7 (357.8–388.7) | 87.2 (76.6–88.8) | 61.2 (53.0–70.9) |
+
+A block does not stop at a stage's end. The longest whole ones, and how much of
+each the thread was working rather than waiting:
+
+| block | CAMP | TRENCH | GENERATE |
+| - | - | - | - |
+| the renderer, longest | 89.1 (69.3–94.5), working 74.8 | 82.2 (78.7–87.5), working 68.3 | 87.2 (76.6–88.8), working 72.9 |
+| the renderer, second | 48.9 (42.5–66.5), working 1.5 | 45.7 (21.2–51.5), working 1.6 | 49.5 (47.4–51.1), working 1.5 |
+| main, longest | 13.2 (12.2–18.7), working 13.0 | 37.7 (27.7–48.6), working 37.1 | 61.2 (53.0–70.9), working 60.5 |
+| after the load, longest | 362.3 (356.5–425.0), working 55.2 | 382.1 (374.8–393.0), working 75.7 | 326.0 (303.9–368.5), working 58.1 |
+
+What they are, by the same spec with a CPU profile in the trace
+(`POW_LOAD_PROFILE=1`):
+
+- **The renderer's longest is the scene**: from the shadows' answer to past the
+  last stage, one piece of work — the renderer and its WebGL context made
+  (`three/scene.ts`), the ground, the engine, the props and the squads built
+  (`three/battle.ts`).
+- **The renderer's second is a wait**: the dashboard's art is tinted, and the
+  first read of a canvas back (`tinted`, `ui/sprites.ts`) waits for the
+  graphics process.
+- **Main's longest is the bodies' skins** on TRENCH and GENERATE: a nation's
+  texture archive decoded whole for each of a class's three models
+  (`texturesOf`, `main/assets.ts`). It grows with the nations and classes on
+  the field; on CAMP it holds main for 7 at the most. A GENERATE level has a
+  second one, the ground's making (`main/generatedLevel.ts`).
+- **The longest of all comes after the load**: the battle's first frame waits
+  for its shaders to be compiled. The bar is at 17 by then, so it is no
+  stage's.
+
+`e2e/002/load-blocks.spec.ts` holds the renderer's longest block of a load to
+120, the slowest median and a third more, over the least held of three loads.
+With 67 to 84 % of the machine busy, half its processors taken on purpose, the
+least of three was 93 to 103 and no single load passed 114.
