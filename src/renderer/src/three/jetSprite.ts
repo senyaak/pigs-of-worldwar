@@ -20,8 +20,8 @@ type Spot = { x: number; y: number; z: number }
  * the remake's own. It rests on the reason a ring's and a fireball's did, that the
  * exe's world is twice this one, and that reason does not hold
  * (docs/facts/space-and-scale.md): a ring and a fireball are drawn 1:1 now, and the
- * jet's own flight is left to #1005. Its height is a setter particle's, through
- * `fromExeY` (lib/game/motes.ts), and drawn as it is.
+ * jet's own flight is left to #1005. Its height is a setter particle's
+ * (lib/game/motes.ts), drawn as it is.
  */
 export const JET_FLIGHT = MODEL_SCALE
 

@@ -21,7 +21,6 @@ import { advanceUntil, holdClock } from '../heldClock'
 import { linesOver } from '../sound'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
-import { fromExeY } from '../../src/lib/game/terrain'
 import { openBattle } from '../load'
 
 const GRENADE = 19
@@ -132,11 +131,10 @@ test('dropped in the drink it SINKS, 800 in 25 frames, and never goes off', asyn
     return false
   })
   // It went DOWN under the line it stopped on — never further than the 800 of
-  // its 25 frames (0x435FA8..0x435FE0, 16 in this world each), and by more than
-  // a few of them.
+  // its 25 frames (0x435FA8..0x435FE0, 32 each), and by more than a few of them.
   const under = last.y - query.surface(last.x, last.z)
-  expect(under, 'it sank').toBeGreaterThan(fromExeY(0x20) * 5)
-  expect(under, 'no further than 800').toBeLessThanOrEqual(fromExeY(800))
+  expect(under, 'it sank').toBeGreaterThan(0x20 * 5)
+  expect(under, 'no further than 800').toBeLessThanOrEqual(800)
 
   // …and it went with no blast anywhere in it. `E_1` is the blast and `FT_WATER`
   // is the douse; a doused grenade plays the second and never the first (0x4328c9

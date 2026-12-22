@@ -76,18 +76,14 @@ settle frame, the world's edge),
   down**: all 21, built with their four leans and set down, against their
   map's collision world, the other hulls' own boxes and the crates (the same
   spec).
-- `[exe]` **The height is written back as a whole number of the exe's
-  units**, half a unit of ours: the exe's heights are twice the remake's
-  ([space-and-scale.md](../space-and-scale.md), `HEIGHT_SCALE`), so the cut is
-  taken through `toExeY` and back through `fromExeY`
+- `[exe]` **The height is written back as a whole number**
   (`objects/vehicle-collision.md` § The contact gather and § Setting the hull
   down): the gather cuts the body's height toward zero (0x49E3EB) and each
   probe's clearance again (0x49E53D), and the set-down takes the least
   clearance off the height cut toward zero (0x49E762, 0x49E767) and writes
   that whole number (0x49E769..0x49E783). So the fraction of where the probes
   ask for it is cut off on the side the hull came from: moved down onto lower
-  ground it stops short of it by less than one of the exe's units (half of
-  ours), moved up the same, and once there it stays. `wholeSetDown` in
+  ground it stops short of it by less than one unit, moved up the same, and once there it stays. `wholeSetDown` in
   `lib/game/hullSetDown.ts`; specs `unit/hullSetDown.spec.ts` ("R2 the height
   is written back as a WHOLE number"), `unit/drive.spec.ts`.
 - `[exe]` **The ground under each probe is asked at whole x and z**
@@ -100,13 +96,14 @@ settle frame, the world's edge),
 - `[exe]` **…and its height is the exe's whole number there**
   (`objects/vehicle-collision.md` § The contact gather): `Map::SampleHeight`
   (0x49E529, `terrain/height.md` § Two triangles, 0x4A5140) with its own
-  integer sums, its 16-bit answer sign-extended (0x49E52E), brought back to
-  ours through `fromExeY`. The sampler shifts each of its two products down
+  integer sums, its 16-bit answer sign-extended (0x49E52E). The sampler shifts each of its two products down
   before it doubles their sum (0x4A51E9, 0x4A51EC on one triangle, 0x4A5227,
   0x4A523E on the other), two floors of under one stored unit, so a probe
-  stands up to 4 of the exe's units (2 of ours) UNDER the drawn plane, never
-  over it; at a vertex and on a level tile the two agree. On OASIS the built
-  TANK #9 sinks 17 and #11 rises 46.5. `[measured]` No map that places a
+  stands up to 4 UNDER the plane of its cells, never over it, and the cells are
+  the file's heights halved toward zero, which puts an odd one a unit lower
+  ([space-and-scale.md](../space-and-scale.md)); at an even vertex and on a
+  level even tile it stands on the drawn plane. On OASIS the built TANK #9 sinks
+  17 and #11 rises 47. `[measured]` No map that places a
   ground vehicle has a vertex past the 16 bits, so the word never wraps there
   (`e2e/002/hull-lean.spec.ts`).
   `setDownGround` in `lib/game/hullSetDown.ts`, the hull's set-down's ground
@@ -156,7 +153,6 @@ settle frame, the world's edge),
   leans as far per unit driven as the original's.
 - `[measured]` **Parked, OASIS's tanks lean only a little**: after the four
   build-time leans, two lean 11 4096ths along and 8 across, one 26 across,
-  and three not at all, against the remake's ground at `HEIGHT_SCALE` 1
-  ([space-and-scale.md](../space-and-scale.md)) — a throwaway script over the
+  and three not at all — a throwaway script over the
   shipped POGs and `leanAtBuild`. The other shipped vehicles: BAY's AMLAUNCH 25 across, the
   `GEN*` templates' up to 25, SNAKE's two CARRYs none.

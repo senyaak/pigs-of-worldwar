@@ -14,8 +14,8 @@ lying still, and what an explosion does to one lying there. The reading is
   outside its box, so it never comes down on its own layer. Its centre is
   there, its box's half-height `b` under it: 64 for TNT (kind 53, 0x4322A2),
   96 for skill 38's (kind 52, 0x432296), halved by 0x405650.
-  `LAID_BIRTH` and `laidBirth` in `src/lib/game/laidCharge.ts`, the heights
-  through `fromExeY`; `plant` in `src/lib/game/lobs.ts`.
+  `LAID_BIRTH` and `laidBirth` in `src/lib/game/laidCharge.ts`; `plant` in
+  `src/lib/game/lobs.ts`.
 - `[exe]` **IT FALLS STRAIGHT DOWN — OR IS LIFTED, BORN IN THE GROUND.** Gravity
   is on from its birth (row +0x24 = 1, 0x4A8E4B..0x4A8E55), 10 a frame squared
   (`PLAIN_GRAVITY`). TNT's bottom face is born 13.8 over flat ground and

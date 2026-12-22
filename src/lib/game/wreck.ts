@@ -25,7 +25,6 @@ import type { Hulls } from './hullDamage'
 import type { Building, PutOut } from './indoors'
 import { orientedOf } from './obstacles'
 import type { Oriented } from './orientedBox'
-import { exeBox } from './projectileBody'
 import { originY } from './body'
 import type { Point } from './pose'
 import type { Random } from './random'
@@ -203,8 +202,7 @@ export interface Wrecks {
   /** Every building still standing; a blast takes one off as it goes. */
   standing: Wreckable[]
   /** A standing building's collider as a blast's sweep meets it
-   * (lib/game/blastCatch.ts), in the exe's space: its record's box, turned as it
-   * now is (0x440345, `objects/buildings.md`). */
+   * (lib/game/blastCatch.ts): its record's box, turned as it now is (0x440345, `objects/buildings.md`). */
   collider(building: Wreckable): Oriented
   /**
    * Whether this pig is OUT of every blast because it sits inside a building or a
@@ -236,7 +234,7 @@ export function createWrecks(parts: WreckParts): Wrecks {
     collider: (building) => {
       const mount = parts.mounts().find((one) => one.id === building.id)
       if (mount === undefined) throw new Error(`wreck: building ${building.id} stands and is no mount`)
-      return exeBox(orientedOf(mount.box))
+      return orientedOf(mount.box)
     },
     sheltered: parts.inside,
     rings: (kind) => ringsMetal(kind, parts.random),

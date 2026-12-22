@@ -25,10 +25,6 @@ import { groundBox } from './boxGround'
 import type { GroundUnder } from './boxGround'
 import { STEP_DOWN } from './movement'
 import { PIG_HALF } from './pigBox'
-import { toExeY } from './terrain'
-
-/** The exe's 32 a sweep looks lower (0x4BD340), in its own units. */
-const SWEEP_LOWER = toExeY(STEP_DOWN)
 
 const UNTURNED = [
   { x: 1, y: 0, z: 0 },
@@ -41,8 +37,8 @@ const UNTURNED = [
  * meets the landscape: a corner with the ground under it at or above it.
  */
 export function groundWithin(ground: GroundUnder, x: number, z: number, footY: number): boolean {
-  // The box lives in the exe's space, heights doubled, Y-down (lib/game/boxGround.ts).
-  const bottom = toExeY(footY) + SWEEP_LOWER
+  // Y-down: 32 lower (0x4BD340) is that much more y.
+  const bottom = footY + STEP_DOWN
   const box = { centre: { x, y: bottom - PIG_HALF[1], z }, axes: UNTURNED, half: PIG_HALF }
   return groundBox(box, ground, false) !== null
 }

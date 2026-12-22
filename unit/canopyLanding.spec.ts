@@ -5,7 +5,6 @@
 // sends the body to the lift 0x4798B0 at 0x4718B1, not to the ground's
 // height) and `movement/collision-box.md` § Where the box stands (the lift,
 // 0x4798B0: 32 at a time, up to 128, until the body touches nothing).
-// Heights go through `fromExeY`, so the step is 16 here and the most 64.
 //
 // End to end through the level's drop-in (lib/game/dropIn.ts) on a real
 // obstacle field, and the lift on its own (lib/game/liftClear.ts).
@@ -23,7 +22,6 @@ import { restingY } from '../src/lib/game/locomotion'
 import { PIG_HALF } from '../src/lib/game/pigBox'
 import { DropLift } from '../src/lib/game/parachute'
 import type { DropState } from '../src/lib/game/parachute'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { MapObject } from '../src/lib/formats/pog'
@@ -79,9 +77,9 @@ test('R1 a canopy over a block lands on the block\'s top, not the ground under i
 
 test('R1 the lift: 32 at a time, up to 128, until the body touches nothing', { tag: '@nodata' }, () => {
   // exe: movement/collision-box.md § Where the box stands, 0x479A57 and
-  // 0x479A8E..0x479AA3 — the steps are 32 and the last 128, exe heights.
-  expect(LIFT_STEP).toBe(fromExeY(32))
-  expect(LIFT_MOST).toBe(fromExeY(128))
+  // 0x479A8E..0x479AA3 — the steps are 32 and the last 128.
+  expect(LIFT_STEP).toBe(32)
+  expect(LIFT_MOST).toBe(128)
 
   /** Something whose top is `over` above feet landed at 0: the body touches
    * it until the feet are up at its top. */
@@ -89,8 +87,8 @@ test('R1 the lift: 32 at a time, up to 128, until the body touches nothing', { t
   // exe: 0x4798B0 → 0x479927 — touching nothing where it landed, it stays.
   expect(liftClear(inside(0), 0)).toBe(0)
   // exe: 0x479A57..0x479AA5 — the first clear height of a step, two, three
-  // or four: 40 over the feet takes three steps of 16.
-  expect(liftClear(inside(40), 0)).toBe(-3 * LIFT_STEP)
+  // or four: 80 over the feet takes three steps of 32.
+  expect(liftClear(inside(80), 0)).toBe(-96)
   expect(liftClear(inside(LIFT_STEP), 0)).toBe(-LIFT_STEP)
   // exe: 0x479A8E..0x479AA3 — none clear, it stays at the most, 128 up.
   expect(liftClear(inside(200), 0)).toBe(-LIFT_MOST)
@@ -98,11 +96,11 @@ test('R1 the lift: 32 at a time, up to 128, until the body touches nothing', { t
 
 test('R1 landed on an object, the canopy\'s landing ends in the lift', { tag: '@nodata' }, () => {
   const flat = terrain(() => 0)
-  // A top 300 up under the pig, and beside it a post 40 higher that its body
+  // A top 300 up under the pig, and beside it a post 80 higher that its body
   // is 5 into as it lands.
   const objects = [
     standing(1, AT, { across: 512, tall: 300 }),
-    standing(2, { x: AT.x + PIG_HALF[0] - 5 + 20, z: AT.z }, { across: 40, tall: 340 })
+    standing(2, { x: AT.x + PIG_HALF[0] - 5 + 20, z: AT.z }, { across: 40, tall: 380 })
   ]
   const bodies = bodiesOf({ objects })
   const pig = onePig()
@@ -111,9 +109,9 @@ test('R1 landed on an object, the canopy\'s landing ends in the lift', { tag: '@
   const drop: DropState = { y: -301, vy: 100, chute: true, landed: false }
   const end = descendPig(drop, canopyOver(flat, { bodies }), pig, pig.position, FRAME_SECONDS)
   // exe: parachute/object-landing.md § Landed, 0x4718B1 — the lift, three
-  // steps of 32 (16 here) to clear the 40.
+  // steps of 32 to clear the 80.
   expect(end).toEqual({ touchdown: Touchdown.Object })
-  expect(drop.y).toBe(-300 - 3 * LIFT_STEP)
+  expect(drop.y).toBe(-300 - 96)
 })
 
 test('R2 a block standing in water: the canopy lands on it dry, not through the water\'s landing', { tag: '@nodata' }, () => {

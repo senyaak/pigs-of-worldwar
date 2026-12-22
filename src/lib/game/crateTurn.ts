@@ -21,14 +21,11 @@
 // Pure: the list of what is held, and the camera's answer. The descent is
 // lib/game/airDrop.ts's, the wait lib/game/battle/aftermathBeat.ts's.
 
-import { fromExeY } from './terrain'
-
 /**
  * How far above its resting place a made pickup waits: the constructor's
- * hold, `0xA00` (0x46450D..0x464559). A height out of the exe, so through
- * `fromExeY` like the canopy's own drop heights (lib/game/parachute.ts).
+ * hold, `0xA00` (0x46450D..0x464559).
  */
-export const HELD_LIFT = fromExeY(0xa00)
+export const HELD_LIFT = 0xa00
 
 /** The pickups the crate turn has still to switch on, in the order made. */
 export interface CrateTurn {

@@ -74,8 +74,7 @@ export const tiltRadians = (object: Pick<MapObject, 'name' | 'shape' | 'box'>): 
  * every field-11 = 1 piece is a BOX body in the collision world — the record's
  * own box for `BRIDGE_S` and `D_BRID`, and for the seven tilted pieces a thin
  * plank turned with the art (0x4AAD65..0x4AAF3E). Building that plank is the
- * rest of #393, which waits on the step-up's height (#811): with the step-up
- * at today's 64 the plank's lip at a ramp's foot is a wall.
+ * rest of #393.
  *
  * Until then the walk takes the record's own box for six of the nine models —
  * the four 45° pieces with a top that CLIMBS across it (`sloped`,

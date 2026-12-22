@@ -13,8 +13,7 @@
 // choosers (lib/game/shotWalk.ts).
 //
 // Pure: the path object and the map's cells in, a point out. Coordinates are
-// the exe's own: whole world units, y up and doubled
-// (`terrain/height.md`).
+// the exe's own: whole world units, y up (`terrain/height.md`).
 
 import type { PathObject, SearchKeep } from './pathSearch'
 import { Refused, toWorld } from './pathSearch'

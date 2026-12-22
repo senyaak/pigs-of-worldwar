@@ -22,7 +22,6 @@ import { arrivalDrop, downOn, objectiveOf, tileOf } from '../src/lib/game/moveOb
 import { createScenery } from '../src/lib/game/scenery'
 import { createScript } from '../src/lib/game/script'
 import { sargeFile } from '../src/lib/game/sergeant'
-import { fromExeY } from '../src/lib/game/terrain'
 
 /** A spawn marker of the player's side (field 28 bit 0) carrying one command:
  * field 14 the opcode, field 15's high byte the value, field 16 the amount,
@@ -150,8 +149,8 @@ test('down on the ground means the soles less than 32 exe units over it', { tag:
   // exe: 0x4A78B4 — `ftol(y) < g + half-height + 0x20`: the bottom of the box
   // under 32 over the ground (game space is Y-down here).
   expect(downOn(GROUND, GROUND)).toBe(true)
-  expect(downOn(GROUND - fromExeY(31), GROUND)).toBe(true)
-  expect(downOn(GROUND - fromExeY(32), GROUND)).toBe(false)
+  expect(downOn(GROUND - 31, GROUND)).toBe(true)
+  expect(downOn(GROUND - 32, GROUND)).toBe(false)
 })
 
 test('the acting pig entering the drop tile on its feet gets the crate, and the command is spent', { tag: '@nodata' }, () => {
@@ -204,7 +203,7 @@ test('a pig not on its own turn, or in the air, gets nothing and keeps its comma
   expect(made(heard)).toEqual([])
   // exe: 0x4A78B4 — off and back on, but 40 exe units over the ground: no arm.
   walk(scenery, pig, bay.id, NEXT_TO_BAY)
-  pig.position.y = GROUND - fromExeY(40)
+  pig.position.y = GROUND - 40
   walk(scenery, pig, bay.id, ON_BAY)
   expect(made(heard)).toEqual([])
   // …and every failed gate left the command: on its feet, it runs.

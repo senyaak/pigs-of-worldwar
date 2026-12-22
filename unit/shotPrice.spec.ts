@@ -16,7 +16,6 @@ import { SKILL } from '../src/lib/game/skills'
 import { BIG_GUN, isLobbedShot, priceShot, rowDamage } from '../src/lib/game/shotPrice'
 import type { ShotAsk } from '../src/lib/game/shotPrice'
 import { PILLBOX } from '../src/lib/game/targetPick'
-import { fromExeY } from '../src/lib/game/terrain'
 
 /** A pig on the field: a GRUNT on foot at full health unless told. Heights
  * are given in the exe's own units, as the markers are. */
@@ -40,8 +39,8 @@ const pig = (over: Partial<FieldPig> & { id: number; side: number }, exeY = 0): 
     kills: 0,
     dealt: 0,
     ...over,
-    // The remake counts heights down (lib/game/terrain.ts, `fromExeY`).
-    y: -fromExeY(exeY)
+    // The remake counts heights down.
+    y: -exeY
   }
 }
 
@@ -259,7 +258,7 @@ test('R4: a straight shot down at 22.5° to 90° with the feet up is not offered
   // `[pig+0x382]` clear: price 0.
   const below = HIM(1000)
   const up = ME({ feetDown: false })
-  // 1000 out and 1000 down, in the exe's heights: 45° below.
+  // 1000 out and 1000 down: 45° below.
   const high = (feetDown: boolean): FieldPig => pig({ id: 1, side: 1, feetDown }, 1000)
   expect(price(SKILL.RIFLE, high(false), below)).toBe(0)
   // The feet down, or level with the feet up: offered — within 1536,

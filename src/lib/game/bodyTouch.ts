@@ -23,8 +23,7 @@
 // not the birth box of 35 every kind loses in its constructor (0x432211).
 // The map's boxes and the crates are still asked at its centre alone.
 //
-// Game space (Y-down) throughout; the pair tests in the exe's space
-// (lib/game/projectileBody.ts, `exeSpace`).
+// Game space (Y-down) throughout.
 
 import { fromExeFrames } from './ballistics'
 import { penetrates } from './obstacles'
@@ -38,21 +37,19 @@ import type { Oriented } from './orientedBox'
 import type { Pickup } from './pickups'
 import { pigBoxOn } from './pigBox'
 import type { Point } from './pose'
-import { UNTURNED, birthAxes, bodyOf, exeBox, exeSpace, flightAxes, meetsBox } from './projectileBody'
+import { UNTURNED, birthAxes, bodyOf, flightAxes, meetsBox } from './projectileBody'
 import type { BoxBody, ProjectileBody } from './projectileBody'
 import { projectileCollider } from './projectileCollider'
 import { lobPose, turnsToFlight } from './projectilePose'
-import { fromExeY } from './terrain'
 import type { ProjectileKind } from './waterContact'
 import type { Wrecks } from './wreck'
 
 /**
  * A PIG's body as a round touches it: its box, 160 × 320 × 160 from its feet up
  * and never turned (lib/game/pigBox.ts, 0x466F19, 0x479860), the one a
- * vehicle's hull and a wall meet, taken into the space the pair tests are made
- * in (lib/game/projectileBody.ts, `exeBox`).
+ * vehicle's hull and a wall meet.
  */
-export const pigBox = (pig: Pick<Pig, 'position'>): Oriented => exeBox(pigBoxOn(pig.position))
+export const pigBox = (pig: Pick<Pig, 'position'>): Oriented => pigBoxOn(pig.position)
 
 /**
  * A LOB's body where it now is (lib/game/projectileBody.ts): its kind's
@@ -251,18 +248,17 @@ export const ENDS_ON_A_MINE: ReadonlySet<ProjectileKind> = new Set([
 ])
 
 /** Half a laid mine's box, every side: kinds 38..41 get the box resized to 64
- * (0x432226, halved by 0x405650 at 0x4AA990; `weapons/fire/collider-by-kind.md`).
- * An exe number, so its height goes through `fromExeY`. */
+ * (0x432226, halved by 0x405650 at 0x4AA990; `weapons/fire/collider-by-kind.md`). */
 export const MINE_HALF = 32
 
 /**
- * A laid mine's BOX where it lies on the ground, in the exe's space
- * (lib/game/projectileBody.ts): 64 on every side, seated with its centre half
- * its height over the ground under it and unturned (0x437FA5..0x438048,
+ * A laid mine's BOX where it lies on the ground: 64 on every side, seated with
+ * its centre half its height over the ground under it and unturned
+ * (0x437FA5..0x438048,
  * `weapons/laid-charge-rest.md` § After it rests).
  */
 export const mineBox = (mine: Point): Oriented => ({
-  centre: exeSpace({ x: mine.x, y: mine.y - fromExeY(MINE_HALF), z: mine.z }),
+  centre: { x: mine.x, y: mine.y - MINE_HALF, z: mine.z },
   axes: UNTURNED,
   half: [MINE_HALF, MINE_HALF, MINE_HALF]
 })

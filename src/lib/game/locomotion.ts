@@ -34,7 +34,7 @@ import type { Bounciness } from './ballistics'
 import { FALL_SPEED_FACTOR, WALK_BACK_REQUEST, WALK_REQUEST, step, walkBackSpeed, walkSpeed } from './movement'
 import { groundWithin } from './nothingUnder'
 import { MODEL_SCALE } from './scale'
-import { WORLD_LIMIT, clampToWorld, fromExeY, toExeY } from './terrain'
+import { WORLD_LIMIT, clampToWorld } from './terrain'
 import { BODY_OVER_FEET } from './aiGround'
 import type { TerrainQuery } from './terrain'
 import { Effort } from './exertion'
@@ -195,7 +195,7 @@ export const EJECT_SPEED = fromExeSpeed(0x20)
  * y + 128, `movement/step.md`). The ground has no such limit, a wall tile's
  * included: the step-up is reached only by hitting an object (0x478e78).
  */
-export const WALL_CLIMB = fromExeY(128)
+export const WALL_CLIMB = 128
 /**
  * The step in the WALL SLOT, exe units a frame: `Pig::Walk` caps it at 4 and
  * zeroes a backward one (0x46acdc..0x46acf3, `movement/walls.md`), and the slot
@@ -228,7 +228,7 @@ export const SCRAMBLE_STRIDE = 4
  * `jge` at 0x479bac) — the pig's resting height, so the feet within 32 of the
  * ground. A deck holds them off it, and so does the air.
  */
-export const FEET_DOWN = fromExeY(0x20)
+export const FEET_DOWN = 0x20
 /**
  * Where the air puts the acting pig that passes the line, on either axis: 12256,
  * stilled (0x46D5B8, 0x46D5FB, 0x46D6C9, 0x46D710, each followed by 0x4A9EE0).
@@ -237,13 +237,13 @@ export const AIR_HOLD = 12256
 
 /**
  * The line's height, as the exe reads it: the body's height, `BODY_OVER_FEET`
- * over the soles in its up-positive doubled units (`toExeY`), made whole by
+ * over the soles and up-positive, made whole by
  * `ftol` 0x4AE390 and compared as a signed 16-bit word (`cmp ax`). Every
  * height test of the line reads it so: the air's hold (0x46D638, 0x46D67C), the
  * box's (0x46CDA0, 0x46CDCC) and the bound's (0x46CF68, 0x46CF94).
  */
 export const heightWord = (soles: number): number =>
-  ((Math.trunc(BODY_OVER_FEET - toExeY(soles)) & 0xffff) ^ 0x8000) - 0x8000
+  ((Math.trunc(BODY_OVER_FEET - soles) & 0xffff) ^ 0x8000) - 0x8000
 
 /** Under this word the air puts the acting pig at `AIR_LOW_HOLD` (`cmp ax,0xC568`,
  * 0x46D638)… */
@@ -857,7 +857,7 @@ function heightHold(state: LocomotionState, a: Airborne, y: number): number {
   a.vy = 0
   a.vz = 0
   // The soles under a body put at that height.
-  return fromExeY(BODY_OVER_FEET - put)
+  return BODY_OVER_FEET - put
 }
 
 /**

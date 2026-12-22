@@ -73,12 +73,11 @@ test('R2 effect 0x1B\'s numbers: a line of five, a direction of 128, sixty at mo
 test('R2 the direction is the way the flame was sent, 128 long, each word truncated', { tag: '@nodata' }, () => {
   // exe: weapons/fire/flame-trail.md § The maker — `(cos y·cos p, sin p,
   // sin y·cos p)` × 128 off the flame's pitch and yaw, the way 0x4A9100 sends
-  // it; heights in the exe's doubled axes, up positive (`toExeY`).
+  // it; up positive.
   expect(flameDirection(FLAME)).toEqual(ALONG_X)
   expect(flameDirection({ x: 0, y: 0, z: -150 })).toEqual({ x: 0, y: 0, z: -128 })
-  // Rising at 45° in the exe's axes: 100 across, 50 up in ours, 100 in its.
-  // 128·√½ is 90.5: truncated.
-  expect(flameDirection({ x: 100, y: -50, z: 0 })).toEqual({ x: 90, y: 90, z: 0 })
+  // Rising at 45°, 100 across and 100 up: 128·√½ is 90.5, truncated.
+  expect(flameDirection({ x: 100, y: -100, z: 0 })).toEqual({ x: 90, y: 90, z: 0 })
   expect(flameDirection({ x: -100, y: 0, z: -100 })).toEqual({ x: -90, y: 0, z: -90 })
 })
 
@@ -97,13 +96,13 @@ test('R2 Init lays five type-0x1A puffs from the flame forward, at trunc(k·D/5)
   // The division is toward zero (`imul 0x66666667`, `sar`, the sign bit
   // added): backwards, −25 rather than −26.
   expect(where(hangFlameTrail(ORIGIN, { x: -128, y: 0, z: 0 }).slots).map((one) => one[0])).toEqual([0, -25, -51, -76, -102])
-  // Up in the exe is down our y, at half its height (`fromExeY`).
+  // Up in the exe is down our y.
   expect(where(hangFlameTrail(ORIGIN, { x: 90, y: 90, z: 0 }).slots)).toEqual([
     [0, 0, 0],
-    [18, -9, 0],
-    [36, -18, 0],
-    [54, -27, 0],
-    [72, -36, 0]
+    [18, -18, 0],
+    [36, -36, 0],
+    [54, -54, 0],
+    [72, -72, 0]
   ])
 })
 
@@ -172,16 +171,15 @@ test('R2 one update in three lays two drops on slot rand() % count, and they fal
   expect(trail.slots).toHaveLength(12)
   // Two type 0x1B at its point; a flame's 149 a frame / 512 truncates to 0
   // (0x48B29D); gravity 5 off the exe's up-positive y in the pass
-  // (0x48A73E..0x48A747): 2.5 down ours.
+  // (0x48A73E..0x48A747), 5 down ours.
   expect(trail.slots.slice(10).map((one) => [one.kind.type, one.x, one.y, one.z, one.dx, one.dy, one.dz, one.age])).toEqual([
-    [0x1b, 200, 2.5, 0, 0, 2.5, 0, 10],
-    [0x1b, 200, 2.5, 0, 0, 2.5, 0, 10]
+    [0x1b, 200, 5, 0, 0, 5, 0, 10],
+    [0x1b, 200, 5, 0, 0, 5, 0, 10]
   ])
-  // Faster and faster: 5, 15, 30 below in the exe's doubled heights by the
-  // third frame, 2.5, 7.5, 15 of ours.
+  // Faster and faster: 5, 15, 30 below by the third frame.
   advanceFlameTrail(trail, null, null, STILL)
   advanceFlameTrail(trail, null, null, STILL)
-  expect(trail.slots[10].y).toBe(15)
+  expect(trail.slots[10].y).toBe(30)
   // …and the other two in three lay none.
   const none = hangFlameTrail(ORIGIN, ALONG_X)
   advanceFlameTrail(none, FLAME, FLAME, drawing([0.34]))
@@ -204,22 +202,21 @@ test('R2 the slot picked may be a dead one: the drops stand where it died', { ta
   advanceFlameTrail(trail, { x: 5000, y: 0, z: 0 }, FLAME, drawing([0, 0.9]))
   expect(flameCount(trail)).toBe(9)
   expect(trail.slots.slice(5, 7).map((one) => [one.kind.type, one.x, one.y, one.z])).toEqual([
-    [0x1b, -700, -37.5, 9],
-    [0x1b, -700, -37.5, 9]
+    [0x1b, -700, -35, 9],
+    [0x1b, -700, -35, 9]
   ])
 })
 
 test('R2 a drop moves at the flame\'s velocity over 512, truncated', { tag: '@nodata' }, () => {
   // exe: 0x48B269..0x48B29D — the flame's body velocity, each axis × 1/512,
-  // `ftol`: toward zero. 1100 → 2, −600 → −1; 600 up a frame (1200 in the
-  // exe's doubled heights) → 2, one of ours up.
+  // `ftol`: toward zero. 1100 → 2, −600 → −1; 1200 up a frame → 2 up.
   const trail = hangFlameTrail(ORIGIN, ALONG_X)
-  advanceFlameTrail(trail, FLAME, { x: 1100, y: -600, z: -600 }, drawing([0, 0]))
+  advanceFlameTrail(trail, FLAME, { x: 1100, y: -1200, z: -600 }, drawing([0, 0]))
   const drop = trail.slots[10]
   expect([drop.kind.type, drop.dx, drop.dz]).toEqual([0x1b, 2, -1])
-  // −1 of ours, then the pass's gravity 2.5 down.
-  expect(drop.dy).toBe(1.5)
-  expect([drop.x, drop.y, drop.z]).toEqual([2, 1.5, -1])
+  // 2 up, then the pass's gravity 5 down.
+  expect(drop.dy).toBe(3)
+  expect([drop.x, drop.y, drop.z]).toEqual([2, 3, -1])
 })
 
 test('R2 once the flame is gone it lays nothing more, and what is up fades within eleven frames', { tag: '@nodata' }, () => {

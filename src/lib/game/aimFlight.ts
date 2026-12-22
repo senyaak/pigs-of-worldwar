@@ -6,10 +6,10 @@
 // is seen: no tracer, no sound, no mark. What the player sees is what the
 // computer decides from it.
 //
-// The flight is worked in the exe's own whole units, heights up-positive and
-// in its doubled space (lib/game/terrain.ts, `toExeY`), because every test it
-// makes is the exe's: the ground is `Map::SampleHeight`, the margin, the
-// bounds and the target's height are words compared in those units.
+// The flight is worked in the exe's own whole numbers, heights up-positive,
+// because every test it makes is the exe's: the ground is
+// `Map::SampleHeight`, the margin, the bounds and the target's height are
+// words compared as such.
 //
 // Pure: a world to fly through in, where the flight stopped out.
 
@@ -17,11 +17,10 @@ import { birthAxes, bodyOf } from './projectileBody'
 import type { Axes, ProjectileBody } from './projectileBody'
 import { colliderRadius } from './projectileCollider'
 import { QUARTER, TO_UNITS } from './shotLine'
-import { fromExeY } from './terrain'
 import type { ProjectileKind } from './waterContact'
 
-/** A point in the exe's whole units: x and z the world's, y its height,
- * up-positive and doubled. */
+/** A point in the exe's whole numbers: x and z the world's, y its height,
+ * up-positive. */
 export interface ExePoint {
   x: number
   y: number
@@ -69,7 +68,7 @@ const HIGH = 0x3fff
 export const word = (value: number): number => ((Math.trunc(value) & 0xffff) ^ 0x8000) - 0x8000
 
 /** The shot as the second flight's sweep holds it at a frame end: its body
- * where it stands (lib/game/projectileBody.ts, in the exe's space, Y-down),
+ * where it stands (lib/game/projectileBody.ts, Y-down),
  * and its collider's `[+0xC]`, which the sweep's reach adds to a
  * candidate's. */
 export interface FlyingShot {
@@ -80,7 +79,7 @@ export interface FlyingShot {
 /** What a test flight is flown through. */
 export interface LineWorld {
   /** `Map::SampleHeight` (0x4A5140) at a whole x, z: the collision ground,
-   * up-positive, in the exe's units. */
+   * up-positive. */
   ground(x: number, z: number): number
   /** Whether something the flight's sweep finds meets the shot — only asked
    * of the flight that tests objects. */
@@ -96,10 +95,10 @@ export interface LineWorld {
  */
 const flightAxes = (aim: GunAim): Axes => birthAxes({ pitch: aim.pitch & 0xfff, yaw: aim.bearing & 0xfff })
 
-/** The shot's body at a point of the flight (up-positive, doubled): its
- * kind's collider there, turned by `axes`. `bodyOf` takes our space. */
+/** The shot's body at a point of the flight (up-positive): its kind's
+ * collider there, turned by `axes`. `bodyOf` takes game space, Y-down. */
 const shotAt = (kind: ProjectileKind, axes: Axes, x: number, y: number, z: number): FlyingShot => ({
-  body: bodyOf(kind, { x, y: -fromExeY(y), z }, axes),
+  body: bodyOf(kind, { x, y: -y, z }, axes),
   radius: colliderRadius(kind)
 })
 

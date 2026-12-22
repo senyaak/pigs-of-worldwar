@@ -23,7 +23,7 @@ import { NO_POSE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
 import { projectileMarks } from '../src/lib/game/projectileMark'
 import { yawOfHeading } from '../src/lib/game/targeting'
-import { TerrainQuery, toExeY } from '../src/lib/game/terrain'
+import { TerrainQuery } from '../src/lib/game/terrain'
 import { TrippedBy } from '../src/lib/game/trippedMine'
 import { SINK_FRAMES } from '../src/lib/game/waterSink'
 import { terrain, terrainBlocks } from './fixture'
@@ -94,7 +94,7 @@ const WET_MINE = TILE_MINE | TILE_WATER | 4
 
 /** Where each blast went off, the exe's height up from nought. */
 const blasts = (heard: readonly BattleEvent[]): { x: number; up: number; z: number }[] =>
-  heard.flatMap((one) => (one.kind === 'blasted' ? [{ x: one.at.x, up: -toExeY(one.at.y), z: one.at.z }] : []))
+  heard.flatMap((one) => (one.kind === 'blasted' ? [{ x: one.at.x, up: -one.at.y, z: one.at.z }] : []))
 
 /** The exe's frame each step of the battle falls in, the one of the trip being
  * 1, run until something is true. */
@@ -123,7 +123,7 @@ test('R1: a mine a grenade lands on blows in the same step, on the ground at the
   expect(mines.live()).toBe(0)
   // exe: 0x437AA8 — born with its CENTRE on the ground at the tile's middle, and
   // never seated, so the blast is on the ground and not 32 over it.
-  expect(blasts(heard)).toEqual([{ x: CENTRE, up: toExeY(GROUND), z: CENTRE }])
+  expect(blasts(heard)).toEqual([{ x: CENTRE, up: GROUND, z: CENTRE }])
 })
 
 test('R1: a round\'s mine wears no countdown, and a wet tile does not stop it', { tag: '@nodata' }, () => {
@@ -162,7 +162,7 @@ test('R2: a mine a pig sets off lies 32 over the ground for 13 to 21 frames, the
     }
     expect(updates).toBe(fuse + 1)
     // exe: 0x432862..0x4328A8 — on its centre, 32 of the exe's over the ground.
-    expect(blasts(heard)).toEqual([{ x: CENTRE, up: toExeY(GROUND) + 32, z: CENTRE }])
+    expect(blasts(heard)).toEqual([{ x: CENTRE, up: GROUND + 32, z: CENTRE }])
   }
 })
 
@@ -190,7 +190,7 @@ test('R2: where the tile\'s middle is wet it sinks, with no blast and no fuse', 
   // (0x437D3B), and the turn waits for it all the way (0x435F97).
   const { y } = mines.at()[0]
   mines.update(FRAME_SECONDS)
-  expect(toExeY(mines.at()[0].y - y)).toBe(32)
+  expect(mines.at()[0].y - y).toBe(32)
   // exe: 0x45E290 asks for state 1 alone, which it is in till the sink runs out.
   expect(projectileMarks([], [], mines.at()).map((one) => one.text)).toEqual(['1'])
   for (let left = SINK_FRAMES - 2; left > 0; left--) mines.update(FRAME_SECONDS)

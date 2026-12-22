@@ -142,9 +142,8 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
 - `[exe]` An AIMED weapon — skills 19..34, 39..44 and 47..49 — adds one step
   per 3072 units of range and takes one off per four map ids
   (0x446E66..0x446E82), then floors it at 2 (0x446E84). 28 MORTAR adds 5 on
-  top (0x446E8E). The range is the distance from the shooter to the target in
-  the exe's units, heights put back into its doubled space
-  ([space-and-scale.md](space-and-scale.md)). The map id is the map name
+  top (0x446E8E). The range is the distance from the shooter to the target,
+  height and all. The map id is the map name
   table's index, 0 for a name it lacks (0x42CA87..0x42CA8C).
 - `[exe]` So in the campaign a GRUNT on ROAD (map 0) at close range aims at
   8, and its pigs aim better the higher their rank and the higher the map's

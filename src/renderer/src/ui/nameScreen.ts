@@ -74,6 +74,7 @@ import { TitledKind, titleBox } from './titleBox'
 import { printBigTitle, titleFont } from './titlePrinter'
 import { CHARS2_GLYPHS, GRID_BOX, ICON_RISE, gridCorner, keyPen, letterPen, nameGrid } from './nameGrid'
 import type { NameGrid } from './nameGrid'
+import { walkRecord } from './settled'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 
@@ -478,6 +479,7 @@ export function initNameScreen(handlers: {
   /** One frontend tick: the motion, the pointer's half of the cursor, and the
    * handing over once the screen has gone. */
   const advance = (): void => {
+    walkRecord(motion.phase() === NamePhase.Leaving || motion.phase() === NamePhase.Gone)
     motion.tick()
     // The pointer's half of the cursor: walk it toward the hovered cell one
     // step a tick, columns first, exactly as the arrows move it — and let a
@@ -513,8 +515,7 @@ export function initNameScreen(handlers: {
     // own update and paints it over itself (ui/particles/list.ts).
     for (let i = 0; i < due; i++) {
       advance()
-      const phase = motion.phase()
-      tickParticles({ settled: phase !== NamePhase.Leaving && phase !== NamePhase.Gone, kind: FrontendKind.NameEntry })
+      tickParticles({ kind: FrontendKind.NameEntry })
     }
     draw()
     const context = canvas.getContext('2d')

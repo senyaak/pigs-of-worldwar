@@ -31,8 +31,7 @@ How long a round flies straight, and what becomes of it then. The flight is
 - `[exe]` **The map's edge**: x or z past ±15871 ends a round, put back on the x
   and z it had a frame before (0x436044..0x43614C). It is told as `'air'` and
   plays nothing.
-- `[exe]` **The top of the world**: a height over 31766, in the exe's doubled
-  heights, is put back at 31766 (0x435F6A), so a bullet shot at the sky is held
+- `[exe]` **The top of the world**: a height over 31766 is put back at 31766 (0x435F6A), so a bullet shot at the sky is held
   there until it falls; the 15 ROCKET is over there (0x435F85).
 - `[gap]` **45 HEAVY M-GUN's round has a life of a thousand frames**, not the
   exe's 80 (0x432112): senyaak/pigs-of-worldwar#1201.

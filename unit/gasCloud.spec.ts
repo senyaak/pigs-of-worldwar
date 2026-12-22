@@ -58,8 +58,7 @@ test('R1 five puffs where the cloud is made, then one more a step while its tick
 
 test('R2 a puff shivers by −40..+39 a step on every axis, and goes nowhere else', { tag: '@nodata' }, () => {
   // exe: § How a puff moves, 0x48A6D6..0x48A735 — `rand() % 1024 · 40 >> 9 − 40`
-  // on x, y and z alike; the world's height unit is the map file's own
-  // (terrain/height.md), so the vertical is not halved. The game's y is down.
+  // on x, y and z alike. The game's y is down.
   const low = beginEffect(GAS_EFFECT, AT)
   advanceEffect(low, FRAME_SECONDS, () => 0)
   for (const one of puffs(low)) expect(place(one)).toEqual([AT.x - 40, AT.y + 40, AT.z - 40])

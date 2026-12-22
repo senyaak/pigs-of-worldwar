@@ -101,7 +101,6 @@ import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
 import type { Pig } from './game'
 import type { Random } from './random'
-import { fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Emit } from './events'
 
@@ -169,7 +168,7 @@ export const PLANT_CLEAR = 512
  * that came down on the ground lies on it; one the MINE SHELL left on top of
  * a box or a pig (lib/game/lobs.ts) is refused.
  */
-export const PLANT_OFF_GROUND = fromExeY(0x20)
+export const PLANT_OFF_GROUND = 0x20
 
 /** The flavour a MINE SHELL's mines carry: the plain MINE's, 35. Its children
  * are kind 38, which the plant pass writes with flavour 0 (0x4373CF: only

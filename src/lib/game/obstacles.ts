@@ -32,7 +32,7 @@ import { PIG_HALF, pigBoxOn } from './pigBox'
 import { isTilted, isWalkway } from './ramps'
 import { recordTurn } from './recordTurn'
 import { isSpawnMarker } from './spawns'
-import { HEIGHT_SCALE, fromExeY } from './terrain'
+import { HEIGHT_SCALE } from './terrain'
 import { HULL_SHAPES, vehicleKind } from './vehicles'
 
 /**
@@ -349,13 +349,13 @@ export function boxOf(object: MapObject): Obstacle {
  * the record's own place (`movement/sweep.md` § What is IN the list,
  * 0x4A8F2A), not the record's extents — and not in this remake's walking
  * world (`CRATE_TYPES` says why). The computer's gun test meets it
- * (lib/game/gunLine.ts). Its height is the exe's, so it halves into ours.
+ * (lib/game/gunLine.ts).
  */
 export const PICKUP_BOX = 128
 
 export function pickupBox(object: MapObject): Obstacle {
   const centre = -object.y * HEIGHT_SCALE
-  const half = fromExeY(PICKUP_BOX / 2)
+  const half = PICKUP_BOX / 2
   return {
     ...boxOf(object),
     top: centre - half,

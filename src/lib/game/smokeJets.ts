@@ -9,15 +9,13 @@
 // § Row 1; `effects/smoke-jets.md`).
 //
 // Pure, and in the remake's game space (Y-down), the streamers' own: the launch
-// is upward, so its sign flips once, here, and a vertical length out of the exe
-// goes through `fromExeY` as every setter particle's does (lib/game/motes.ts).
+// is upward, so its sign flips once, here.
 
 import { fixed } from './cloud'
 import type { MoteKind } from './motes'
 import type { Random } from './random'
 import { GREY_4210, STREAMER_HEADS, STREAMER_TRAIL, layParticle, throwStreamer } from './streamers'
 import type { Streamer } from './streamers'
-import { fromExeY } from './terrain'
 
 /** One stage's worth: what `0x48C410` reads off the row (`effects/smoke-jets.md`,
  * § The spawner, the table of `param(b + n)`). Exe units and exe frames. */
@@ -126,7 +124,7 @@ export function spawnJets(stage: JetStage, at: { x: number; y: number; z: number
     const climb = Math.trunc((stage.up * (roll(random, 0x40) + 0x40)) / 128)
     for (let p = 0; p < JET_PUFFS; p++) {
       const kind = jetHead(stage, stage.size + roll(random, stage.roll))
-      layParticle(child, { x: at.x, y: at.y, z: at.z, dx, dy: -fromExeY(climb), dz, age: 0, kind })
+      layParticle(child, { x: at.x, y: at.y, z: at.z, dx, dy: -climb, dz, age: 0, kind })
     }
     const lead = child.slots[0]
     if (lead === null) throw new Error('smokeJets: the head was not laid')

@@ -9,12 +9,8 @@
 // butterfly, with what they go to in lib/game/animalSeek.ts) and
 // lib/game/fishLeap.ts; lib/game/animalFlock.ts holds them in the battle.
 //
-// Units: x and z the exe's own, whole; y game space, Y-down. **A height over
-// the ground is the exe's world units, whole**, as the ambient airship's is
-// (lib/game/ambientAirship.ts): the remake keeps the ground at the PMG's own
-// height where the exe doubles it (lib/game/terrain.ts, `HEIGHT_SCALE`), and an
-// animal is drawn at the exe's own size, so its gap over the ground is kept in
-// the units of the thing it moves and not halved. Angles 4096ths.
+// Units: x and z the exe's own, whole; y game space, Y-down, a height over the
+// ground the exe's number as it stands. Angles 4096ths.
 //
 // Pure. The exe's `rand()` is handed in as `Rand`, drawn in the exe's order.
 
