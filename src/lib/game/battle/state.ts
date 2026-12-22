@@ -281,8 +281,8 @@ export interface BattleState {
    * hero or scout skill pressed, and the pig acting it out
    * (lib/game/pressView.ts). Null otherwise. */
   press: PressView | null
-  /** When a pig walking home last threw each pig it met, by the pair and on
-   * `clock` (lib/game/battle/homeThrow.ts). */
+  /** When a pig walking home may next throw each pig it has met, by the pair and
+   * on `clock` (lib/game/battle/homeThrow.ts). */
   homeTouches: Map<HomePair, BattleState['clock']>
   /** The battle clock `[0x520878]`, hundredths of a second since the battle
    * began, run in every mode (`scale/frame-rate.md`): what the computer's

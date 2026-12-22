@@ -78,14 +78,18 @@ const throwOff = (core: BattleCore, walker: Pig, other: Pig): void => {
   if (outcome === 'gibbed') emit({ kind: 'killed', pig: other.id, by: game.currentPig.id, gibbed: true })
 }
 
-/** One contact of the two, which the exe finds once a frame at the most: the
- * remake's smaller steps inside one are the same touch. Answers whether it threw. */
+/** One contact of the two, which the exe finds once a frame while they touch: the
+ * remake's smaller steps inside a frame are the same touch. The next is due a frame
+ * after this one WAS due, not after the step that met it, so the part of a step it
+ * came late by is not lost. A pair met half a frame late or more had parted, a step
+ * being shorter than that, and counts from now. Answers whether it threw. */
 const touch = (core: BattleCore, walker: Pig, other: Pig): boolean => {
   const { clock, homeTouches } = core.state
   const pair: HomePair = `${walker.id}:${other.id}`
-  const last = homeTouches.get(pair)
-  if (last !== undefined && clock - last < FRAME_ON_CLOCK - 1e-6) return false
-  homeTouches.set(pair, clock)
+  const due = homeTouches.get(pair) ?? clock
+  const late = clock - due
+  if (late < -1e-6) return false
+  homeTouches.set(pair, (late < FRAME_ON_CLOCK / 2 ? due : clock) + FRAME_ON_CLOCK)
   throwOff(core, walker, other)
   return true
 }

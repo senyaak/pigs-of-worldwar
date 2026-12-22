@@ -242,7 +242,7 @@ test.describe('R1 a pig in the air', () => {
     ahead(one, other, 100)
     engine.battle.fling(other, { vx: 0, vy: 0, vz: 0 })
     // Held against it: the arm keeps no count (0x47751F, 0x47752F).
-    const steps = 24
+    const steps = 60
     for (let k = 0; k < steps; k++) {
       ahead(one, other, 100)
       const flight = engine.tumbles.flight(other)
@@ -252,11 +252,10 @@ test.describe('R1 a pig in the air', () => {
       flight.z = other.position.z
       one.step()
     }
-    // Never twice inside one exe frame, and never missed for a whole one more.
+    // One a frame of 40 ms, 25 in the second, though no whole number of the engine's
+    // steps makes a frame: give or take the one at the end.
     const frames = (steps * STEP_SECONDS) / FRAME_SECONDS
-    const points = one.blows(other).length
-    expect(points).toBeLessThanOrEqual(Math.ceil(frames))
-    expect(points).toBeGreaterThanOrEqual(Math.floor(steps / 3))
+    expect(Math.abs(one.blows(other).length - frames)).toBeLessThanOrEqual(1)
     expect(one.blows(walker)).toEqual([])
   })
 })
