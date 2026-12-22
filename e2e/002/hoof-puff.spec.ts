@@ -7,9 +7,9 @@
 // says what was laid down (docs/testing.md), so here a pig walks over OASIS's sand
 // and the canvas is read.
 //
-// The puff lives five frames, so the battle is frozen on it. Frozen, nothing else
-// moves, and the same look drawn with the puffs and without them differs by the
-// puffs and by nothing else.
+// The puff lives five frames, so the clock is held and stepped to its first
+// (docs/testing.md § The held clock). Held, nothing else moves, and the same look
+// drawn with the puffs and without them differs by the puffs and by nothing else.
 //
 // The pigs are off the picture for both draws, as the droplet flame's check has
 // them (e2e/002/droplet-flame.spec.ts). The puff is thrown at the hoof, under the
@@ -23,11 +23,12 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { parsePmg } from '../../src/lib/formats/pmg'
-import { HOOF_PUFF_COLOURS } from '../../src/lib/game/hoofPuff'
+import { HOOF_PUFF_COLOURS, HOOF_PUFF_STEP } from '../../src/lib/game/hoofPuff'
 import { PIG_HEIGHT } from '../../src/lib/game/obstacles'
 import { TerrainQuery, WORLD_LIMIT } from '../../src/lib/game/terrain'
 import { expect, test } from '../app'
-import { swapMap, warp } from '../controller'
+import { press, release, swapMap, warp } from '../controller'
+import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { GAME_DIR, PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 
@@ -85,60 +86,58 @@ const sandWalk = (query: TerrainQuery): { at: { x: number; z: number }; heading:
  */
 const OWN_PUFF = PIG_HEIGHT
 
-/** Walk forward, wait in the page for the walking pig's sand puff and freeze the
- * battle on it. Polling from the test would miss a thing that lives five frames. */
-const freezeOnAPuff = (page: Page, colour: Rgb): Promise<void> =>
+/** The age of the walking pig's own sand puff, or null with none in the air. */
+const ownPuffAge = (page: Page, colour: Rgb): Promise<number | null> =>
   page.evaluate(
-    ({ colour, reach }) =>
-      new Promise<void>((resolve, reject) => {
-        const { pow } = window
-        if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
-        const { debug, battle } = pow
-        const controller = (window as unknown as { pow: { controller: { press(a: string): void; release(a: string): void } } })
-          .pow.controller
-        controller.press('walkForward')
-        const deadline = performance.now() + 15_000
-        const sample = (): void => {
-          const pig = debug.currentPig()
-          const sand = debug
-            .hoofPuffs()
-            .filter((one) => one.colour.every((c, i) => c === colour[i]))
-            .filter((one) => Math.hypot(one.x - pig.x, -one.z - pig.z) < reach)
-          // A few frames into it, so the records have left the hoof and spread.
-          if (sand.length > 0 && sand[0].age >= 20) {
-            battle.pause(true)
-            controller.release('walkForward')
-            resolve()
-          } else if (performance.now() >= deadline) {
-            controller.release('walkForward')
-            reject(new Error('the walk over sand threw no sand puff'))
-          } else {
-            requestAnimationFrame(sample)
-          }
-        }
-        requestAnimationFrame(sample)
-      }),
+    ({ colour, reach }) => {
+      const { pow } = window
+      if (!pow || !pow.debug) throw new Error('no battle scene is up')
+      const pig = pow.debug.currentPig()
+      const own = pow.debug
+        .hoofPuffs()
+        .filter((one) => one.colour.every((c, i) => c === colour[i]))
+        .find((one) => Math.hypot(one.x - pig.x, -one.z - pig.z) < reach)
+      return own === undefined ? null : own.age
+    },
     { colour, reach: OWN_PUFF }
   )
 
-/** The four looks at the frozen puff: from each side, 200 out and 60 up, World
- * space (Y up). The pigs are off the picture, so it is only the ground that could
- * stand in a look's way, and the check takes the best side. */
+/**
+ * The four looks at the held puff: from each side, 100 out and 30 up, World space
+ * (Y up). The pigs are off the picture, so it is only the ground that could stand
+ * in a look's way, and the check takes the best side.
+ *
+ * Near enough for the byte to be read at a record's centre: a record wears the
+ * remake's soft blob (three/effects.ts, `buildPuffTexture`), and the fewer pixels
+ * it is across, the more of the sand its centre pixel lets through. Measured for
+ * #1516 over a puff one frame old, the centres within DUST_SLACK of the byte:
+ *
+ *   21.7 pixels across (640x480, from 200 out)   44 of 80, the worst 10 a channel off
+ *   26.3               (from 166)                71 of 80, 9
+ *   32.3               (from 135)                79 of 80, 7
+ *   39.1               (from 112)                80 of 80, 6
+ *   48.8               (from 90)                 80 of 80, 5
+ *
+ * From 200 it was about 39 across when the floor below was measured (#1087): the
+ * window was 1100x750 and the view 45° tall. The 53.13° view (#346) and the
+ * launcher's 640x480 (#702) took it to 21.7, and either alone would have passed.
+ */
 const SIDES: [number, number][] = [
-  [200, 0],
-  [-200, 0],
-  [0, 200],
-  [0, -200]
+  [100, 0],
+  [-100, 0],
+  [0, 100],
+  [0, -100]
 ]
+const EYE_UP = 30
 
-/** Where the walking pig's frozen sand puff is on the canvas, from one side. */
+/** Where the walking pig's held sand puff is on the canvas, from one side. */
 const lookAtThePuff = (
   page: Page,
   colour: Rgb,
   side: [number, number]
 ): Promise<{ eye: Spot; at: Spot; spots: Pixel[] }> =>
   page.evaluate(
-    ({ colour, side, reach }) => {
+    ({ colour, side, up, reach }) => {
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
@@ -147,14 +146,14 @@ const lookAtThePuff = (
         .hoofPuffs()
         .filter((one) => one.colour.every((c, i) => c === colour[i]))
         .filter((one) => Math.hypot(one.x - pig.x, -one.z - pig.z) < reach)
-      if (sprites.length === 0) throw new Error('the frozen puff has gone')
+      if (sprites.length === 0) throw new Error('the held puff has gone')
       const n = sprites.length
       const at = {
         x: sprites.reduce((s, one) => s + one.x, 0) / n,
         y: sprites.reduce((s, one) => s + one.y, 0) / n,
         z: sprites.reduce((s, one) => s + one.z, 0) / n
       }
-      const eye = { x: at.x + side[0], y: at.y + 60, z: at.z + side[1] }
+      const eye = { x: at.x + side[0], y: at.y + up, z: at.z + side[1] }
       const { view, projection, width, height } = debug.lensFrom(eye, at)
       const through = (m: number[], v: number[]): number[] =>
         [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
@@ -168,10 +167,10 @@ const lookAtThePuff = (
       }
       return { eye, at, spots }
     },
-    { colour, side, reach: OWN_PUFF }
+    { colour, side, up: EYE_UP, reach: OWN_PUFF }
   )
 
-/** The same look over the same frozen world, drawn with the puffs and without,
+/** The same look over the same held world, drawn with the puffs and without,
  * with no frame between the two. */
 const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: Pixel[]): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
   page.evaluate(
@@ -190,13 +189,6 @@ const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: Pixel[]): Promis
     },
     { eye, at, spots }
   )
-
-const pause = (page: Page, wanted: boolean): Promise<void> =>
-  page.evaluate((wanted) => {
-    const { pow } = window
-    if (!pow || !pow.battle) throw new Error('no battle scene is up')
-    pow.battle.pause(wanted)
-  }, wanted)
 
 const puffsUp = (page: Page): Promise<number> =>
   page.evaluate(() => {
@@ -253,7 +245,14 @@ test('a walk over sand kicks up brown dust at the hooves', async ({ app }) => {
   const walk = sandWalk(oasis)
   await warp(page, walk.at.x, walk.at.z, walk.heading)
 
-  await freezeOnAPuff(page, SAND_PUFF)
+  await holdClock(page)
+  await press(page, 'walkForward')
+  // Its first frame, so the records have left the hoof. The key stays down while
+  // the puff is read: letting it go steps the clock.
+  await advanceUntil(page, 'the walk over sand throws a sand puff', async () => {
+    const age = await ownPuffAge(page, SAND_PUFF)
+    return age !== null && age >= HOOF_PUFF_STEP
+  })
   let best: { look: { eye: Spot; at: Spot; spots: Pixel[] }; shown: number } | null = null
   for (const side of SIDES) {
     const look = await lookAtThePuff(page, SAND_PUFF, side)
@@ -269,12 +268,11 @@ test('a walk over sand kicks up brown dust at the hooves', async ({ app }) => {
   expect(best.shown, 'the dust is not on the canvas from any side').toBeGreaterThanOrEqual(SHOWN_FLOOR)
 
   // Five frames and every puff is gone, from the list and from the picture.
-  await pause(page, false)
-  await expect.poll(() => puffsUp(page), { message: 'a puff outlived its five frames' }).toBe(0)
-  await pause(page, true)
+  await release(page, 'walkForward')
+  await advanceUntil(page, 'every puff is gone after its five frames', async () => (await puffsUp(page)) === 0)
   const gone = await withAndWithout(page, look.eye, look.at, look.spots)
   expect(gone.lit, 'the puffs have left the list and not the canvas').toEqual(gone.bare)
-  await pause(page, false)
+  await letClockGo(page)
 
   expect(await swapMap(page, 'CAMP')).toBe(true)
   expect(app.errors()).toEqual([])
