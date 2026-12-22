@@ -44,8 +44,10 @@ export const inFlight = ({ state }: SceneCore): FlightShot | null =>
       ? (state.now.bullets.find((one) => one.id === state.now.ridden) ?? null)
       : (state.now.lobs.find((one) => one.id === state.now.tracked) ?? null)
 
-/** The camera handed to whoever outranks the acting pig this frame. */
-export const followSubject = (core: SceneCore, active: Soldier, delta: number): void => {
+/** The camera handed to whoever outranks the acting pig this frame. `active` is
+ * none when the acting pig is off the field: with nobody else to watch either,
+ * the camera stands where it last stood. */
+export const followSubject = (core: SceneCore, active: Soldier | undefined, delta: number): void => {
   const { squad, state } = core
   // **THE PIG THE TURN'S END LOOKS AT has the camera**, dead or badly hurt, and
   // keeps it until the turn moves on: the pass 0x497760 comes once mode 13's
@@ -64,5 +66,6 @@ export const followSubject = (core: SceneCore, active: Soldier, delta: number): 
   // exe's END OF GAME walks the survivors, one every two seconds, and hands
   // each to the camera as its subject (lib/game/endOfGame.ts). Which pig is the
   // engine's to say; all this does is point the ordinary chase at it.
-  watch(core, (state.now.ending ? squad.of(state.now.ending.watching) : null) ?? active, delta)
+  const watched = (state.now.ending ? squad.of(state.now.ending.watching) : undefined) ?? active
+  if (watched !== undefined) watch(core, watched, delta)
 }

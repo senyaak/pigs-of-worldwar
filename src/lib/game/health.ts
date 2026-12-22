@@ -256,11 +256,25 @@ export const kill = (
   pig.health = 0
 }
 
-/** Dead by an arm that credits nobody with its health: no shore in reach, or
- * its own hand. The health goes with it. */
+/** Dead by an arm that credits nobody with its health: no shore in reach, or a
+ * removal (`remove`). The health goes with it. */
 export const die = (pig: Body & Mortal): void => {
   pig.health = 0
   pig.dead = true
+}
+
+/**
+ * A pig taken OFF THE FIELD: its health zeroed, its state set to 8, REMOVED,
+ * and no longer drawn. No blow and no kill handler, so no hurt, no corpse, no
+ * dying, no boots and nobody's kill. Two arms do it: the death dispatcher's
+ * kind 4, a departed side's (0x46823C, 0x468232, 0x4682C0;
+ * lib/game/battle/departure.ts), and 51 SUICIDE's own (0x47CBD7, 0x47CBDE,
+ * 0x47CBE4; lib/game/suicide.ts).
+ */
+export const remove = (pig: Body & Mortal & { id: PigId; gone: boolean }, emit: Emit): void => {
+  die(pig)
+  pig.gone = true
+  emit({ kind: 'pigRemoved', pig: pig.id })
 }
 
 /**
