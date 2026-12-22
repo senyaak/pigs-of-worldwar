@@ -17,7 +17,7 @@ import path from 'node:path'
 import { GAME_DIR } from '../launch'
 import { parsePmg, TILE_MINE, TILE_STEP } from '../../src/lib/formats/pmg'
 import { sweepFalloff } from '../../src/lib/game/blastPush'
-import { TerrainQuery, fromExeY } from '../../src/lib/game/terrain'
+import { TerrainQuery } from '../../src/lib/game/terrain'
 import { createMines } from '../../src/lib/game/mines'
 import { MINE_BLAST, MINE_DAMAGE, MINE_FORCE, TrippedBy } from '../../src/lib/game/trippedMine'
 import { DAMAGE_UNIT } from '../../src/lib/game/projectile'
@@ -211,9 +211,9 @@ test('a mine THROWS the pig that trod on it — straight UP, and down again', ()
   // burst itself, and up twice that; the twenty points it takes off do not come
   // into it. exe: weapons/fire/blast-push-projectile.md, 0x40A500, 0x40A82A —
   // the vertical is 2M whatever the bearing. This pig has no body, so its centre
-  // is the ground it stands on, and the burst is on the mine's own centre, 32 of
-  // the exe's over it (weapons/tripped-mine.md, 0x437FC0..0x438048).
-  const share = sweepFalloff(fromExeY(32), MINE_BLAST)
+  // is the ground it stands on, and the burst is on the mine's own centre, 32
+  // over it (weapons/tripped-mine.md, 0x437FC0..0x438048).
+  const share = sweepFalloff(32, MINE_BLAST)
   expect(-launch.vy).toBeCloseTo(2 * flingSpeed(MINE_FORCE, share), 4)
 
   // …and then it FLIES. Game space is Y-down, so off the ground is a smaller y.

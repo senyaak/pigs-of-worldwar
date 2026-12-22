@@ -27,11 +27,10 @@
 // Pure, seconds and game space (Y-down), like the rest of lib/game.
 
 import { FRAME_SECONDS } from './ballistics'
-import { fromExeY } from './terrain'
 
 /** How far a doused projectile goes down a frame: 0x20 off the body's y
- * (0x435FCA). A height, so through `fromExeY`. */
-export const SINK_STEP = fromExeY(0x20)
+ * (0x435FCA). */
+export const SINK_STEP = 0x20
 /** How many frames it sinks: the counter the douse sets, `[proj+0x86]` = 0x19
  * (0x437D3B). */
 export const SINK_FRAMES = 0x19

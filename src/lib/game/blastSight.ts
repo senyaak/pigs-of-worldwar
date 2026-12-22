@@ -35,9 +35,7 @@
 // been seen above the surface at an edge, and the upper line decides
 // otherwise; a line dipping under a crest between two edges is not cut.
 //
-// Pure, game space (Y-down). The sphere's reach is measured in the exe's own
-// space, where heights are doubled (`exeSpace`), as lib/game/blastSweep.ts
-// measures it; whether a line crosses a box or the ground is the same in both.
+// Pure, game space (Y-down).
 
 import { TILE_STEP } from '../formats/pmg'
 import type { MapObject } from '../formats/pog'
@@ -49,13 +47,11 @@ import type { Obstacle, ObstacleField } from './obstacles'
 import { contains, segmentMeets, sphereTouches } from './orientedBox'
 import type { Oriented, Vec } from './orientedBox'
 import type { Point } from './pose'
-import { exeBox, exeSpace } from './projectileBody'
 import { nearestOnTriangle } from './sphereGround'
 import { sphereCutsTravel } from './spherePoint'
-import { fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 
-/** How far above the burst the second line starts, in the exe's units: the
+/** How far above the burst the second line starts: the
  * centre's `y − [0x4BC130]`, which holds −128.0 (0x409F7E..0x409FA8). */
 export const SIGHT_LIFT = 128
 
@@ -127,21 +123,17 @@ export const looks = (effect: Sweep['effect']): boolean => !(effect >= 0x5d && e
  * its list (0x406BB0's last phase, 0x4076D7..0x4076E6 → 0x40785D): the
  * heightfield's sphere slot asks every tile the sphere spans for the nearest
  * point of its two triangles and answers when one is nearer than the radius
- * (`movement/heightfield-sphere.md`, 0x40AB10, 0x40C420) — measured in the
- * exe's space.
+ * (`movement/heightfield-sphere.md`, 0x40AB10, 0x40C420).
  */
-function groundWithin(ground: SightWorld['ground'], at: Point, radius: Sweep['radius']): boolean {
-  const centre = exeSpace(at)
+function groundWithin(ground: SightWorld['ground'], centre: Point, radius: Sweep['radius']): boolean {
   const first = (v: number): number => Math.floor((v - radius) / TILE_STEP)
   const last = (v: number): number => Math.floor((v + radius) / TILE_STEP)
-  for (let i = first(at.x); i <= last(at.x); i++) {
-    for (let j = first(at.z); j <= last(at.z); j++) {
+  for (let i = first(centre.x); i <= last(centre.x); i++) {
+    for (let j = first(centre.z); j <= last(centre.z); j++) {
       const corners = ground.tileCorners((i + 0.5) * TILE_STEP, (j + 0.5) * TILE_STEP)
       if (corners === null) continue
-      const low = exeSpace(corners.low)
-      const far = exeSpace(corners.far)
-      for (const third of [exeSpace(corners.alongX), exeSpace(corners.alongZ)]) {
-        const near = nearestOnTriangle(centre, third, low, far).point
+      for (const third of [corners.alongX, corners.alongZ]) {
+        const near = nearestOnTriangle(centre, third, corners.low, corners.far).point
         if (Math.hypot(near.x - centre.x, near.y - centre.y, near.z - centre.z) < radius) return true
       }
     }
@@ -181,24 +173,19 @@ export type Seen = (target: Point, own?: Own) => boolean
  */
 export function hiddenFrom(sweep: Pick<Sweep, 'at' | 'effect' | 'radius'>, world: SightWorld): Seen {
   if (!looks(sweep.effect)) return () => false
-  const centre = exeSpace(sweep.at)
   const blockers = world
     .boxes()
     .map((box) => ({ id: box.id, box: orientedOf(box) }))
-    .filter((one) => sphereTouches(exeBox(one.box), centre, sweep.radius))
-  const balls = world
-    .spheres()
-    .map((one) => ({ key: one.key, centre: exeSpace(one.centre), radius: one.radius }))
-    .filter((one) => distance(one.centre, centre) < sweep.radius + one.radius)
+    .filter((one) => sphereTouches(one.box, sweep.at, sweep.radius))
+  const balls = world.spheres().filter((one) => distance(one.centre, sweep.at) < sweep.radius + one.radius)
   const ground = groundWithin(world.ground, sweep.at, sweep.radius)
   const cells = cellsOf(world.ground)
-  // Y-down: 128 above in the exe's space is this far less y.
-  const raised = { x: sweep.at.x, y: sweep.at.y - fromExeY(SIGHT_LIFT), z: sweep.at.z }
+  // Y-down: 128 above is that much less y.
+  const raised = { x: sweep.at.x, y: sweep.at.y - SIGHT_LIFT, z: sweep.at.z }
   return (target, own) => {
-    const end = exeSpace(target)
     const cut = (from: Point): boolean =>
       blockers.some((one) => one.id !== own && boxCuts(one.box, from, target)) ||
-      balls.some((one) => one.key !== own && sphereCutsTravel(exeSpace(from), end, one.centre, one.radius)) ||
+      balls.some((one) => one.key !== own && sphereCutsTravel(from, target, one.centre, one.radius)) ||
       (ground && surfaceCrossing(cells, from, target) !== null)
     return cut(sweep.at) && cut(raised)
   }

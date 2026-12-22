@@ -29,8 +29,6 @@
 //
 // Pure: numbers in, a point out.
 
-import { fromExeY } from './terrain'
-
 /** A full turn in the game's own angle units. */
 export const TURN_UNITS = 4096
 /** `[0x4BD6E8]`, the mode's own hardcoded half-extent. */
@@ -42,15 +40,15 @@ export const ORBIT_FRAMES = TURN_UNITS / ORBIT_STEP
 
 /**
  * How high it flies: `[landscape+0x30]`, filled at heightmap load with
- * `max(h*2)` over every vertex (0x4A5789). The exe's vertical units are the
- * doubled ones, so `fromExeY(2·h)` is `h` — the flight sits at exactly the
- * height of the map's own highest ground, which is what `TerrainQuery.peak`
- * already is. Fixed for the whole map; it never varies with the bearing.
+ * `max(h*2)` over every vertex's halved word (0x4A5789) — the flight sits at
+ * the height of the map's own highest ground, which is what
+ * `TerrainQuery.peak` is. Fixed for the whole map; it never varies with the
+ * bearing.
  *
  * …with one clamp, in the mover: `y = max(y, HeightAt(x, z) + 0x300)`
  * (0x4A0C0B). On any map whose peak clears 768 units it never fires.
  */
-export const FLOOR_CLEARANCE = fromExeY(0x300)
+export const FLOOR_CLEARANCE = 0x300
 
 /** How long one pig is looked at: `cmp ecx,7Dh` tested BEFORE the increment. */
 export const DWELL_FRAMES = 0x7d + 1

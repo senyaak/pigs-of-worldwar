@@ -19,7 +19,6 @@ import type { Pig } from '../src/lib/game/game'
 import { LAUNCH_HOLD } from '../src/lib/game/bodyTouch'
 import type { Bodies } from '../src/lib/game/bodyTouch'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
-import { toExeY } from '../src/lib/game/terrain'
 import {
   ARMING_FRAMES,
   ARMING_GRAVITY,
@@ -489,12 +488,11 @@ for (const [state, frame] of [
     const [blast] = blasts()
     // exe: 0x43614C → 0x433182 — the destructor's burst, effect 0x49, where
     // it met the pig: the missile's box of 64 (0x43225C, its corner radius
-    // 0x4056E2) on the pig's (lib/game/bodyTouch.ts
-    // `pigBox`), measured in the exe's space, where heights are doubled.
+    // 0x4056E2) on the pig's (lib/game/bodyTouch.ts `pigBox`).
     expect(blast.effect).toBe(HOMING_EFFECT_ID)
     const CORNER = colliderRadius(HOMING_KIND)
     expect(Math.abs(blast.at.x - on.at.x)).toBeLessThanOrEqual(PIG_SIDE + CORNER)
-    expect(Math.abs(toExeY(blast.at.y - on.at.y))).toBeLessThanOrEqual(toExeY(PIG_UP) + CORNER)
+    expect(Math.abs(blast.at.y - on.at.y)).toBeLessThanOrEqual(PIG_UP + CORNER)
     expect(Math.abs(blast.at.z - on.at.z)).toBeLessThanOrEqual(PIG_SIDE + CORNER)
     // exe: 0x478735..0x478756 — `Pig::HitByProjectile` turns kind 0x23 away,
     // so the touch gives nothing: all the pig takes is the blast's, inside

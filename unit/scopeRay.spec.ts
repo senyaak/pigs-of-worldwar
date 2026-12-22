@@ -4,9 +4,8 @@
 // Read in `weapons/fire/scope-zoom-limit.md` (the disasm repo, disasm#467); every
 // number below is printed by its script `scope-zoom-limit.py`, which runs the exe's
 // own routines through tools/xemu.py on a synthetic map and grid. The script's
-// points are the exe's, y up and doubled; here a body is in the exe's space as
-// lib/game/projectileBody.ts keeps it, Y-down, so its (x, y, z) is (x, −y, z), and
-// the camera is game space, (x, −y/2, z).
+// points are the exe's, y up; here everything is game space, Y-down, so its
+// (x, y, z) is (x, −y, z).
 
 import { test, expect } from '@playwright/test'
 
@@ -21,7 +20,7 @@ const f = Math.fround
 
 /** The script's camera, (100, 300, 100), and its heading, yaw 0x100 — 22.5° off +x,
  * a heading the walk covers whole (scope-zoom-limit.py § 4). */
-const EYE = { x: 100, y: -150, z: 100 }
+const EYE = { x: 100, y: -300, z: 100 }
 const YAW = 0x100
 const turn = (yaw: number): number => (yaw * 2 * Math.PI) / 4096
 
@@ -64,10 +63,10 @@ const cube = (centre: Vec, half: [number, number, number]): ProjectileBody => ({
 })
 
 const FLAT = cellsOf(terrain(() => 0))
-/** One line of vertices at x = 3072 raised to 600, word 300: a ridge 1024 wide at
- * its foot, square to x (the script's `ridge(3072, 600)`). */
-const RIDGE_3072 = cellsOf(terrain((x) => (x === 3072 ? 300 : 0)))
-const RIDGE_7168 = cellsOf(terrain((x) => (x === 7168 ? 300 : 0)))
+/** One line of vertices at x = 3072 raised to 600, the cells' word 300: a ridge
+ * 1024 wide at its foot, square to x (the script's `ridge(3072, 600)`). */
+const RIDGE_3072 = cellsOf(terrain((x) => (x === 3072 ? 600 : 0)))
+const RIDGE_7168 = cellsOf(terrain((x) => (x === 7168 ? 600 : 0)))
 
 const world = (bodies: ProjectileBody[], ground = FLAT, network = false): ScopeWorld => ({
   network,

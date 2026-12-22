@@ -22,7 +22,7 @@ import { HOOFPRINT_IMAGES, hoofprintLook, hoofprintOf } from '../src/lib/game/ho
 import type { Stepper } from '../src/lib/game/hoofprint'
 import { ANIM } from '../src/lib/game/locomotion'
 import { headingOfYaw } from '../src/lib/game/targeting'
-import { TerrainQuery, fromExeY } from '../src/lib/game/terrain'
+import { TerrainQuery } from '../src/lib/game/terrain'
 import { buildWaterMask } from '../src/lib/game/watermask'
 import type { TerrainArt } from '../src/lib/game/watermask'
 import { terrain, terrainBlocks } from './fixture'
@@ -120,7 +120,7 @@ test('R1 it folds over a tile\'s edge and tilts with a slope, on the terrain and
   expect(Math.min(...far.map((corner) => corner.y))).toBeLessThan(-SQUARE_LIFT)
   // …so a hoof on a low deck, its pig's feet within 32 of the ground, prints the
   // ground beneath it.
-  const deck = fromExeY(20)
+  const deck = 20
   const onDeck = pigAt(1, -deck)
   const under = laid(hoofprintOf({ foot: 1, at: { x: 100, y: -deck, z: 300 } }, runner({ pig: onDeck, acting: onDeck }), FLAT))
   for (const piece of under.laid.pieces) for (const corner of piece) expect(corner.y).toBe(-SQUARE_LIFT)
@@ -177,8 +177,8 @@ test('R3 none while the pig whose turn it is has its feet up, whoever stepped', 
   // exe: effects/hoof-print.md § Type 3, 0x44BCD9 — the flag `[+0x382]` of the
   // turn's pig, 1 while its feet are less than 32 over the ground
   // (movement/walls.md, 0x479B9F..0x479BAC).
-  const low = pigAt(1, -fromExeY(31))
-  const high = pigAt(1, -fromExeY(32))
+  const low = pigAt(1, -31)
+  const high = pigAt(1, -32)
   const other = pigAt(2)
   expect(printAt(100, 300, runner({ pig: low, acting: low }))).not.toBeNull()
   expect(printAt(100, 300, runner({ pig: high, acting: high }))).toBeNull()
@@ -186,13 +186,13 @@ test('R3 none while the pig whose turn it is has its feet up, whoever stepped', 
   // pig's step on the ground is refused while the acting one is in the air…
   expect(printAt(100, 300, runner({ pig: other, acting: high }))).toBeNull()
   // …and another pig's in the air is taken while the acting one stands.
-  expect(printAt(100, 300, runner({ pig: pigAt(2, -fromExeY(400)), acting: low }))).not.toBeNull()
+  expect(printAt(100, 300, runner({ pig: pigAt(2, -400), acting: low }))).not.toBeNull()
   // Inside, the acting pig's body is the mount's (damage/dying-inside.md § Where
   // the body is: the feet are down while the seat is less than 192 over the
   // ground): a tank's, 96 up, lets the others print, a tower's does not.
   const seated = (up: number): Stepper => runner({ pig: other, acting: low, seat: { x: 0, y: -up, z: 0 } })
   expect(printAt(100, 300, seated(96)), 'a tank').not.toBeNull()
-  expect(printAt(100, 300, seated(160 + fromExeY(32))), 'a tower').toBeNull()
+  expect(printAt(100, 300, seated(160 + 32)), 'a tower').toBeNull()
 })
 
 // ——— the engine: a walk leaves a trail, and the turn's change keeps it ———

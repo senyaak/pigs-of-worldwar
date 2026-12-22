@@ -22,7 +22,6 @@ import {
   flamePuffStep
 } from '../src/lib/game/dropletFlame'
 import { DROPLET } from '../src/lib/game/grenade'
-import { fromExeY } from '../src/lib/game/terrain'
 import { moteGlow } from '../src/renderer/src/three/moteSprite'
 
 /** No jitter: `rand() % 1024 · j >> 9 − j` at a draw of exactly half is 0. */
@@ -82,10 +81,10 @@ test('R1 each puff is shaken by up to 30 a frame on every axis', { tag: '@nodata
   // onto each axis of the position: −30 at the lowest draw, +29 at the highest.
   const low = beginDropletFlame(AT, STILL)
   advanceDropletFlame(low, null, () => 0)
-  expect([low.motes[0].x, low.motes[0].y, low.motes[0].z]).toEqual([AT.x - 30, AT.y - fromExeY(-30), AT.z - 30])
+  expect([low.motes[0].x, low.motes[0].y, low.motes[0].z]).toEqual([AT.x - 30, AT.y + 30, AT.z - 30])
   const high = beginDropletFlame(AT, STILL)
   advanceDropletFlame(high, null, () => 0.99999)
-  expect([high.motes[0].x, high.motes[0].y, high.motes[0].z]).toEqual([AT.x + 29, AT.y - fromExeY(29), AT.z + 29])
+  expect([high.motes[0].x, high.motes[0].y, high.motes[0].z]).toEqual([AT.x + 29, AT.y - 29, AT.z + 29])
 })
 
 test('R1 each puff swells from 112..400 across and fades over 3..12 frames, as the note tabulates', { tag: '@nodata' }, () => {

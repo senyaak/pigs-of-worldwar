@@ -285,7 +285,8 @@ test.describe('R4: a bump', () => {
   })
 
   test('a pig walking home throws a piece whatever state it is in, for a point a frame', { tag: '@nodata' }, () => {
-    const one = battle(record(1, WORLD_LIMIT + 150, 64, 256, { flags: PLACED }))
+    // 256 high: one of 128 the pig steps up onto (`movement/step.md`, 0x4BD33C).
+    const one = battle(record(1, WORLD_LIMIT + 150, 128, 256, { flags: PLACED, box: { x: 128, y: 256, z: 128 } }))
     const { engine, other } = one
     other.position = { x: WORLD_LIMIT + 400, y: 0, z: 256 }
     other.heading = -Math.PI / 2

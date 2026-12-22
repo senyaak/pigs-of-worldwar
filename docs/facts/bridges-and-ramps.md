@@ -29,9 +29,8 @@
   box for `BRIDGE_S` and `D_BRID`, and for the seven tilted pieces a plank 16
   thick through the piece's centre, turned with the art (0x4AAD65..0x4AAF3E) —
   swept like any object, so the walk climbs it through the step-up. Building
-  that plank is the rest of #393, and it waits on #811: with the step-up at
-  today's 64 (`WALL_CLIMB`, `fromExeY(128)`) the plank's lip, 88 over the
-  ground at a ramp's foot, is a wall. The 3×3 block of TILE values once
+  that plank is the rest of #393; its lip, 88 over the ground at a ramp's foot,
+  is within the step-up's 128 (`WALL_CLIMB`). The 3×3 block of TILE values once
   suspected of letting an object touch the ground is the MINE REVEAL
   (`[obj+0x182]`, `Map::SetTile`, 0x4767a0 / 0x4768c0 / 0x476ba5), not this.
   The stand-in's shape comes off the record: a 45° piece joins the collision

@@ -10,11 +10,9 @@
 //
 // Pure. Game space, Y-down.
 
-import { fromExeY } from './terrain'
-
-/** How far above the ground every corner of a piece is seated, in OUR heights:
- * the exe's 5 (0x44EE97, 0x44BEDE), through the height scale. */
-export const SQUARE_LIFT = fromExeY(5)
+/** How far above the ground every corner of a piece is seated (0x44EE97,
+ * 0x44BEDE). */
+export const SQUARE_LIFT = 5
 
 /** A tile's side: the cut falls on its multiples (`terrain/height.md`). */
 const TILE = 512

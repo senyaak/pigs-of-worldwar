@@ -2,7 +2,7 @@
 
 - **Models are Y-DOWN; PMG heights are elevation, UP-positive.** The engine
   works in the game's Y-down space and converts once, at the top, with a 180°
-  X-rotation on a wrapping group. `lib/game/terrain.ts`, `fromExeY`. `[exe]`
+  X-rotation on a wrapping group. `[exe]`
 - **MCAP rotations are `local = Rx(−x) · Ry(−y) · Rz(−z)`**, parent-relative,
   XYZ order — not quaternions, whatever how-doc says. The negation is because
   the game's matrices are row-major, the transpose of three's. `anim/notes.md`
@@ -24,10 +24,22 @@
   pig. `[exe]` A burst's puffs and a smoke jet's sideways flight are still halved, the
   remake's own (`PUFF_DRIFT`, `JET_FLIGHT`); drawing them 1:1 is
   [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005).
-- **`HEIGHT_SCALE` is 1** in `lib/game/terrain.ts`, though the exe doubles the
-  PMG heights in three places. Vertical constants lifted from the exe go through
-  `fromExeY`, so they follow the knob. `[exe]` for the doubling, `[play]` for
-  the 1.
+- **There is one vertical unit: the map file's.** `[exe]` `terrain/height.md`
+  § One unit: the exe halves every height as it loads the map
+  (0x4A568B..0x4A5698) and everything that reads the ground, the drawing
+  included, doubles it back (0x4A51F3, 0x4A5246, dll 0x10002519), so its world is
+  as tall as the file. A height, a speed or an offset of the exe is written here
+  as the exe has it, the sign turned over for Y-down and nothing else: a mine's
+  box is 64 tall, a pig 320, over ground of the same unit. Across and up are one
+  unit too, so a distance or a bearing between two points is taken as they stand.
+- **`HEIGHT_SCALE` is 1** in `lib/game/terrain.ts`: the ground is drawn and
+  walked as tall as the file, as the exe's is. It is never 2. `[exe]`
+  `terrain/height.md`
+- **A copy of the exe's own ground sampler works on the halved word.** The
+  halving is cut toward zero, so where the file's height is odd — 1206 of the
+  shipped maps' 352000 vertices, on seven maps — the sampled ground stands one
+  unit nearer zero than the drawn one. `cellsOf` in `lib/game/mapCells.ts`; spec
+  `unit/oneVerticalUnit.spec.ts`. `[exe]` `terrain/height.md`, 0x4A568B..0x4A5698
 - **The model faces +X**, so `PIG_HEADING_OFFSET = −π/2` (`lib/game/skeleton.ts`).
   A spawn marker's stored yaw does NOT mean what a prop's does: `spawns.ts`
   carries `yaw + π`. `[play]` for the offset, `[exe]` for the marker being a POG
@@ -36,8 +48,6 @@
 - **Never `scale.y = -1`** to get from one space to the other: it mirrors
   handedness and breaks winding and animation. Rotate.
 
-- `[play]` **`HEIGHT_SCALE` is 1** though the exe doubles. Answered in play
-  twice; the doubling is above.
 
 - **+y is UP in the engine's world.** The exe's physics settles it: the world's
   three force generators all point `(0,-1,0)` and one is gravity

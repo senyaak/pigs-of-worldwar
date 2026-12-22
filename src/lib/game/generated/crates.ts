@@ -66,7 +66,7 @@ export interface GeneratedCrate {
   /** The tile's centre, `tile << 9 − 0x3F00` (0x453530..0x453544). */
   x: number
   z: number
-  /** `Map::SampleHeight` there + 64, in the exe's doubled units (0x45354C..0x453554). */
+  /** `Map::SampleHeight` there + 64, up-positive (0x45354C..0x453554). */
   y: number
   skill: Skill
   amount: number

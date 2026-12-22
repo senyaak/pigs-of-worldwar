@@ -28,14 +28,12 @@
 // setter's `[+0x1F]` byte of a type-0x1A puff (`rand() % 10 − 5`, 0x487005)
 // is not kept: the draw does not read it (`effects/fire-rain-flame.md`).
 //
-// Pure, game space (Y-down), stepped in whole exe frames. A vertical length
-// out of the exe goes through `fromExeY`.
+// Pure, game space (Y-down), stepped in whole exe frames.
 
 import { moteSpent, stepMote } from './motes'
 import type { Mote, MoteKind } from './motes'
 import type { Point } from './pose'
 import type { Random } from './random'
-import { fromExeY, toExeY } from './terrain'
 import { TrailId } from './trail'
 
 /** Particle type 0x1A, the setter's arm 0x486FA2: a grey point that swells
@@ -100,8 +98,8 @@ export const TRAIL_1B: FlameEffect = {
   dropSlowing: 512
 }
 
-/** A direction in the exe's own axes (up-positive y, heights doubled): the
- * words `[+0xB8..+0xBC]`. */
+/** A direction in the exe's own axes, up-positive y: the words
+ * `[+0xB8..+0xBC]`. */
 type ExeVector = Point
 
 /** One flame's trail. */
@@ -122,7 +120,7 @@ export interface FlameTrail {
  */
 export const flameDirection = (velocity: Point): ExeVector => {
   const x = velocity.x
-  const y = 0 - toExeY(velocity.y)
+  const y = 0 - velocity.y
   const z = velocity.z
   const length = Math.hypot(x, y, z)
   if (length === 0) throw new Error('a flame trail needs a flame that flies')
@@ -162,7 +160,7 @@ const linePoint = (trail: FlameTrail, at: Point, k: number): Point => {
   const d = trail.direction
   return {
     x: at.x + Math.trunc((k * d.x) / n),
-    y: at.y - fromExeY(Math.trunc((k * d.y) / n)),
+    y: at.y - Math.trunc((k * d.y) / n),
     z: at.z + Math.trunc((k * d.z) / n)
   }
 }
@@ -178,7 +176,7 @@ const dropSpeed = (velocity: Point): Point => {
   const s = TRAIL_1B.dropSlowing
   return {
     x: Math.trunc(velocity.x / s),
-    y: 0 - fromExeY(Math.trunc((0 - toExeY(velocity.y)) / s)),
+    y: 0 - Math.trunc((0 - velocity.y) / s),
     z: Math.trunc(velocity.z / s)
   }
 }

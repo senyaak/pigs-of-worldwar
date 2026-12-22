@@ -29,7 +29,6 @@ import type { Sights } from '../src/lib/game/sights'
 import type { Anim } from '../src/lib/game/anim'
 import type { Target } from '../src/lib/game/targets'
 import type { BattleEvent } from '../src/lib/game/events'
-import { toExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 import { pigOf } from './weapons/kit'
 import { standInBox } from './standInBox'
@@ -213,7 +212,7 @@ test('fired through the real attack, it bursts on CONTACT for 40 and its five ch
   // lift left its box of 64 × 256 × 64 (weapons/fire/box-burst-height.md): its
   // centre (a/2)·cos φ + (b/2)·sin φ less 1 to 2 over the ground, 30 to 130.9
   // in the exe's units whatever its angle φ
-  const over = toExeY(-blasts[0].at.y)
+  const over = -blasts[0].at.y
   expect(over).toBeGreaterThanOrEqual(30)
   expect(over).toBeLessThanOrEqual(Math.hypot(32, 128) - 1)
   // exe: weapons/cluster.md, row 0 damage 5120 = 40, row 11 damage 2560 = 20

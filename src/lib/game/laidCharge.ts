@@ -19,7 +19,6 @@ import type { Point } from './pose'
 import { projectileCollider } from './projectileCollider'
 import { aboutY, turn } from './quaternion'
 import { PIG_HEADING_OFFSET } from './skeleton'
-import { fromExeY } from './terrain'
 import type { ProjectileKind } from './waterContact'
 
 /**
@@ -51,16 +50,15 @@ export const STILLED_KINDS: ReadonlySet<ProjectileKind> = new Set([38, 39, 52, 5
 export const stillsOnTouch = (kind: ProjectileKind): boolean => STILLED_KINDS.has(kind)
 
 /**
- * How far a laid charge's box reaches below its centre, in OUR units: half
- * the upright side `MakeCollider` gives its kind, halved again by 0x405650 —
- * b = 32 for the mines (0x432226), 64 for TNT (0x4322A2), 96 for skill 38's
- * charge (0x432296) (`weapons/laid-charge-rest.md` § Born with its box in the
- * ground; lib/game/projectileCollider.ts). An exe height, so through
- * `fromExeY`, as `MINE_HALF` is (lib/game/bodyTouch.ts).
+ * How far a laid charge's box reaches below its centre: the upright side
+ * `MakeCollider` gives its kind, halved by 0x405650 — b = 32 for the mines
+ * (0x432226), 64 for TNT (0x4322A2), 96 for skill 38's charge (0x432296)
+ * (`weapons/laid-charge-rest.md` § Born with its box in the ground;
+ * lib/game/projectileCollider.ts).
  */
 export function chargeHalfHeight(kind: ProjectileKind): number {
   const collider = projectileCollider(kind)
-  if ('box' in collider) return fromExeY(collider.box[1] / 2)
+  if ('box' in collider) return collider.box[1] / 2
   console.warn(`laidCharge: kind ${kind} is laid but its collider is not a box`)
   return 0
 }
@@ -70,8 +68,7 @@ export function chargeHalfHeight(kind: ProjectileKind): number {
  * at (`laidBirth`, lib/game/lobs.ts `layDown`): `chargeHalfHeight` over it
  * (Y-down: up is a smaller y). It is the body a blast's sweep measures from
  * (`weapons/fire/blast-push-projectile.md` § A resting AP MINE, TNT or skill
- * 38's charge: at rest its centre is b = 32, 64 or 96 of the exe's height
- * over the ground).
+ * 38's charge: at rest its centre is b = 32, 64 or 96 over the ground).
  */
 export const chargeCentre = (at: Point, kind: ProjectileKind): Point => ({
   x: at.x,
@@ -82,8 +79,8 @@ export const chargeCentre = (at: Point, kind: ProjectileKind): Point => ({
 /**
  * Where a charge of `kind` that `pig` lays is born: its UNDERSIDE, which is
  * the point a laid charge is kept at (lib/game/lobs.ts), its box's half-height
- * under the birth point (`LAID_BIRTH`). Over flat ground TNT's is 13.8 of the
- * exe's units over the ground and falls; skill 38's taller charge is born
+ * under the birth point (`LAID_BIRTH`). Over flat ground TNT's is 13.8 over the
+ * ground and falls; skill 38's taller charge is born
  * with 18.2 of its box in the ground and is lifted.
  */
 export function laidBirth(pig: Pick<Pig, 'position' | 'heading'>, kind: ProjectileKind): Point {
@@ -98,7 +95,7 @@ export function laidBirth(pig: Pick<Pig, 'position' | 'heading'>, kind: Projecti
   return {
     x: pig.position.x + across.x,
     // Y-down: up is a smaller y.
-    y: pig.position.y - fromExeY(LAID_BIRTH.up) + chargeHalfHeight(kind),
+    y: pig.position.y - LAID_BIRTH.up + chargeHalfHeight(kind),
     z: pig.position.z + across.z
   }
 }

@@ -8,7 +8,6 @@ import { test, expect } from '@playwright/test'
 
 import { cloudSize, cloudWidth } from '../src/lib/game/cloud'
 import { FUSE_LIFT, FUSE_TRAIL, advanceFuse, beginFuse, fuseSeat, fuseSpent } from '../src/lib/game/fuse'
-import { fromExeY } from '../src/lib/game/terrain'
 
 /** A fixed roll, so a run is the same run every time. */
 const rolling = (): (() => number) => {
@@ -71,13 +70,13 @@ test('R1 the flame stands 0x3C straight up off the charge, not on the fuse tip',
   const at = { x: 1200, y: -340, z: -75 }
   // exe: weapons/laid-charge-rest.md, 0x437FC0 — at rest the charge's body, its
   // position, is its box's y half-extent over the ground: b = 64 for TNT (kind 53,
-  // 0x4322A2), 96 for skill 38's charge (kind 52, 0x432296), an exe height and so
-  // through `fromExeY` as every collider's is. exe: effects/fuse.md, 0x432447 — both
+  // 0x4322A2), 96 for skill 38's charge (kind 52, 0x432296).
+  // exe: effects/fuse.md, 0x432447 — both
   // kinds hang 0x1D with the offset (0, 0x3C, 0) off that position, and
   // effects/system.md, 0x48A3D0 — the effect stands at the parent's position plus the
   // offset, 60 world units drawn 1:1 (docs/facts/space-and-scale.md). Y-down: up is −.
-  expect(fuseSeat(at, 53)).toEqual({ x: 1200, y: -340 - fromExeY(64) - 60, z: -75 })
-  expect(fuseSeat(at, 52)).toEqual({ x: 1200, y: -340 - fromExeY(96) - 60, z: -75 })
+  expect(fuseSeat(at, 53)).toEqual({ x: 1200, y: -340 - 64 - 60, z: -75 })
+  expect(fuseSeat(at, 52)).toEqual({ x: 1200, y: -340 - 96 - 60, z: -75 })
   // exe: effects/fuse.md, 0x48B892 — a renewed record starts on the effect's
   // position, which the remake's records keep as the origin of their offsets.
   const fuse = beginFuse(lowest)

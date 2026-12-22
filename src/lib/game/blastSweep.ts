@@ -29,12 +29,7 @@
 //   it — is neither pushed nor set off: the sweep's two sight lines gate it as
 //   they gate a pig (0x40A125..0x40A274, lib/game/blastSight.ts, `hidden`).
 //
-// Pure, game space (Y-down), like the rest of lib/game — but the exe measures
-// body − burst in its own space, where heights are doubled, against a radius
-// that is its own number; so the height difference goes
-// through `toExeY` (lib/game/terrain.ts, docs/facts/space-and-scale.md) for
-// the distance and the bearing, as lib/game/targetPick.ts and
-// lib/game/aimError.ts do.
+// Pure, game space (Y-down), like the rest of lib/game.
 
 import { catches } from './blastCatch'
 import type { Point } from './pose'
@@ -43,7 +38,6 @@ import { isNullPoint, projectileCollider } from './projectileCollider'
 import { hidden } from './blastSight'
 import { blastPush } from './blastPush'
 import type { Own, SightSphere, SightWorld } from './blastSight'
-import { toExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Velocity } from './tumble'
 import type { ProjectileKind } from './waterContact'
@@ -138,17 +132,16 @@ export function shove(
   return sweepPush(sweep, centre)
 }
 
-/** Body − burst as the exe takes it, in its own space: the force builder
- * (0x40A539..0x40A5BB) subtracts the two centres there, so the height
- * difference is doubled back (`toExeY`); across is the same in both spaces. */
+/** Body − burst: the force builder (0x40A539..0x40A5BB) subtracts the two
+ * centres. */
 const fromBurst = (sweep: Sweep, body: Point): Point => ({
   x: body.x - sweep.at.x,
-  y: toExeY(body.y - sweep.at.y),
+  y: body.y - sweep.at.y,
   z: body.z - sweep.at.z
 })
 
-/** Whether the sweep reaches a projectile's `body` (the exe's space,
- * lib/game/projectileBody.ts): an effect that sweeps, and the pair test of its
+/** Whether the sweep reaches a projectile's `body`
+ * (lib/game/projectileBody.ts): an effect that sweeps, and the pair test of its
  * sphere against that collider, the one test of distance there is (`catches`,
  * lib/game/blastCatch.ts). */
 export const reaches = (sweep: Sweep, body: ProjectileBody): boolean => sweeps(sweep.effect) && catches(sweep, body)

@@ -30,8 +30,7 @@
 // bottom.
 //
 // **The ground under each probe is the exe's whole number** (`setDownGround`),
-// and **the height is written back as a WHOLE number of the exe's units**,
-// half a unit of ours (`wholeSetDown`).
+// and **the height is written back as a WHOLE number** (`wholeSetDown`).
 //
 // Pure, game space, Y-down.
 
@@ -43,7 +42,6 @@ import type { Ground, HullFootprint } from './hullLean'
 import { hullProbes } from './hullProbes'
 import type { Building } from './indoors'
 import type { Obstacle, ObstaclePose } from './obstacles'
-import { fromExeY, toExeY } from './terrain'
 import { sampleHeight } from './mapCells'
 import type { MapCells } from './mapCells'
 
@@ -54,8 +52,7 @@ const signedWord = (v: number): number => (v << 16) >> 16
  * **The ground under a set-down's probe**, a whole number of the exe's units:
  * `Map::SampleHeight` at the whole x and z the probe asks at, with the
  * sampler's own integer sums (lib/game/mapCells.ts `sampleHeight`), its
- * answer taken as a 16-bit signed integer, and brought back to our units,
- * Y-down, through `fromExeY`.
+ * answer taken as a 16-bit signed integer, and turned over into Y-down.
  *
  * `[exe]` objects/vehicle-collision.md § The contact gather: the probe loop
  * calls `Map::SampleHeight` (0x49E529) at the cut x and z and sign-extends its
@@ -65,13 +62,14 @@ const signedWord = (v: number): number => (v << 16) >> 16
  * two products down 9 before it doubles their sum (terrain/height.md,
  * 0x4A51E9 and 0x4A51EC on one triangle, 0x4A5227 and 0x4A523E on the
  * other), two floors of under one stored unit each, so its answer is never
- * above the plane and under it by less than 4 of the exe's units, 2 of ours.
- * At a tile's vertex, and on any tile whose corners are level, the two agree.
+ * above the plane of its cells and under it by less than 4. The cells are the
+ * file's heights halved toward zero, so at an even vertex, and on any tile
+ * whose corners are level and even, the two agree.
  */
 export const setDownGround =
   (cells: MapCells): Ground =>
   (x, z) =>
-    fromExeY(0 - signedWord(sampleHeight(cells, x, z)))
+    0 - signedWord(sampleHeight(cells, x, z))
 
 /**
  * Where the probes ask the body's centre to be, Y-down, before the exe's
@@ -84,7 +82,7 @@ export const setDownGround =
  * probe's x and z on them are cut again (0x49E50F, 0x49E51D).
  *
  * The ground it is asked is the caller's: the engine hands it the exe's own,
- * `setDownGround`, whole in the exe's units. The lean's four corner probes
+ * `setDownGround`. The lean's four corner probes
  * still ask the remake's plane (lib/game/hullLean.ts).
  */
 export function probesBody(at: HullFootprint, lean: HullTilt, shape: HullShape, ground: Ground): number {
@@ -103,9 +101,9 @@ export function probesBody(at: HullFootprint, lean: HullTilt, shape: HullShape, 
 }
 
 /**
- * **The height the set-down writes back**, a whole number OF THE EXE'S
- * vertical units — half a unit of ours: where the probes ask for (`asked`),
- * cut TOWARD the whole part of the height the body had (`was`).
+ * **The height the set-down writes back**, a whole number: where the probes
+ * ask for (`asked`), cut TOWARD the whole part of the height the body had
+ * (`was`).
  *
  * `[exe]` objects/vehicle-collision.md § The contact gather and § Setting the
  * hull down: the gather takes the body's height cut toward zero
@@ -116,19 +114,13 @@ export function probesBody(at: HullFootprint, lean: HullTilt, shape: HullShape, 
  * keeps order, so the least cut clearance is the least clearance cut: the
  * height is `w − trunc(w − asked)`, `w` the old height's whole part. So the
  * fraction is cut off on the side the hull came from: moved down onto lower
- * ground it stops short of it by less than one of the exe's units, and moved
- * up the same.
- *
- * Those heights are the exe's own, twice ours (`HEIGHT_SCALE`, lib/game/
- * terrain.ts): the body here is game space, and so is the ground under its
- * probes (`setDownGround` brings the exe's back), so the cut is taken in the
- * exe's units (`toExeY` in, `fromExeY`
- * out). The exe's Y is up and ours down; a cut toward zero is odd, so the
- * sign does not change the height.
+ * ground it stops short of it by less than one unit, and moved up the same.
+ * The exe's Y is up and ours down; a cut toward zero is odd, so the sign does
+ * not change the height.
  */
 export function wholeSetDown(was: number, asked: number): number {
-  const whole = Math.trunc(toExeY(was))
-  return fromExeY(whole - Math.trunc(whole - toExeY(asked)))
+  const whole = Math.trunc(was)
+  return whole - Math.trunc(whole - asked)
 }
 
 /** The exe body's centre, Y-down, when the hull is set down here (`0x49E720`),

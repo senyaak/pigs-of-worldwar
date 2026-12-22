@@ -5,7 +5,6 @@
 import type { FieldPig } from '../src/lib/game/ai'
 import { ONE_PLAYER, recordFor } from '../src/lib/game/classRecords'
 import { maxHealthFor } from '../src/lib/game/health'
-import { fromExeY } from '../src/lib/game/terrain'
 
 export const fieldPig = (over: Partial<FieldPig> & { id: number; side: number }, exeY = 0): FieldPig => {
   const rank = over.rank ?? 0
@@ -27,7 +26,7 @@ export const fieldPig = (over: Partial<FieldPig> & { id: number; side: number },
     kills: 0,
     dealt: 0,
     ...over,
-    // The remake counts heights down (lib/game/terrain.ts, `fromExeY`).
-    y: -fromExeY(exeY)
+    // The remake counts heights down.
+    y: -exeY
   }
 }

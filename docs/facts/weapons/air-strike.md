@@ -39,14 +39,10 @@
   ±31230. The turn is held while it is inbound and while it hovers.
   `objects/airship.md`, the sender 0x470430, the flight 0x49CBE0, the cargo
   arm 0x49B48E. `lib/game/airship.ts`, `lib/game/airships.ts`.
-- `[exe]` **Its heights are taken whole, in object units.** The airship's art
-  reaches 1017 under its centre and its box 1024 (`objects/vehicle-art.md`,
-  `lib/game/hullBody.ts`), and the remake draws objects at the exe's own size
-  while its ground stands at half the exe's height
-  ([../terrain.md](../terrain.md), `HEIGHT_SCALE`). Halving the 2048 over the
-  ceiling, as `fromExeY` does for heights against the ground, would hang the
-  hull 7 units over the highest ground; so the 2048, the climbs and the 1056
-  drop are the units of the thing they move. `lib/game/airship.ts`.
+- `[exe]` **It clears the highest ground by about a thousand.** The airship's
+  art reaches 1017 under its centre and its box 1024 (`objects/vehicle-art.md`,
+  `lib/game/hullBody.ts`), and it flies 2048 over the ceiling.
+  `lib/game/airship.ts`.
 - `[exe]` **Each bomb is fifty points over 2048, on contact.** Row 2, id 390
   `WE_BOMB`: speed 200, force 2600, five frames of arming and then the
   contact class, no hand-detonate, effect 0x57 (the grenade's fireball) and

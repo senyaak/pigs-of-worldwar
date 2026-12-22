@@ -23,7 +23,6 @@ import { FRAME_SECONDS, PLAIN_GRAVITY } from './ballistics'
 import { advanceShot } from './projectile'
 import type { Projectile, Shot } from './projectile'
 import { goesOffOnTouch } from './rocket'
-import { fromExeY, toExeY } from './terrain'
 
 /** The kinds that go out at their life, 23 (14 FLAME THROWER) and 45 (the
  * pillbox's 46): the tail names the two (0x43690B, 0x436910). */
@@ -48,12 +47,11 @@ const word = (value: number): number => ((Math.trunc(value) & 0xffff) ^ 0x8000) 
  * The update's clamp (0x435F65..0x435F7C): a height whose word reads over 31766
  * is put at 31766, so one sunk 32769 to 33769 under the map is put at the top of
  * the world over the same spot, still falling, a defect of the exe built as it
- * has it (docs/facts/exe-fixes.md). True when it was put there. The height is
- * the exe's, through `toExeY`, like every vertical constant of it.
+ * has it (docs/facts/exe-fixes.md). True when it was put there.
  */
 export function clampHeight(shot: Shot): boolean {
-  if (word(toExeY(-shot.y)) <= HEIGHT_CLAMP) return false
-  shot.y = -fromExeY(HEIGHT_CLAMP)
+  if (word(-shot.y) <= HEIGHT_CLAMP) return false
+  shot.y = -HEIGHT_CLAMP
   return true
 }
 
@@ -62,7 +60,7 @@ export function clampHeight(shot: Shot): boolean {
 export function pastEdge(shot: Shot): boolean {
   const x = word(shot.x)
   const z = word(shot.z)
-  const height = word(toExeY(-shot.y))
+  const height = word(-shot.y)
   return x < -EDGE || x > EDGE || z < -EDGE || z > EDGE || height < -EDGE_HEIGHT || height > EDGE_HEIGHT
 }
 
