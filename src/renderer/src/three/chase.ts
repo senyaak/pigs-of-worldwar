@@ -334,6 +334,7 @@ const THROW_CEILING = 1024
  * | **19..27 GRENADES, 28 MORTAR, 29 BAZOOKA, 30..33, 39..44, 47..49** | **mode 0x0B** | **3000, level, no swing** (`pursue`) |
  * | 34, 50 JETPACK | mode 0x0A | 5000 at 45° above and 45° round — `jet` on the jetpack's pig, `rideJet` on the homing missile (lib/game/jetCamera.ts) |
  * | 51 SUICIDE | mode 2 | holds where the press view left it and follows the thrown pig (lib/game/blastView.ts) |
+ * | 56 SHOCKWAVE | mode 2 | the same, with the pig that used it to come back to (lib/game/blastCamera.ts) |
  * | **7 RIFLE**, 8, 9 MACHINE GUN, 10 HEAVY M-GUN, 14, 16, 35..38, 45, 46, 52..55, 60, 61 | nothing | — |
  *
  * **NOBODY IS EVER IN MODE 0x0B — `0x49F740` REWRITES IT TO 0x0D ON ENTRY.**

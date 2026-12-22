@@ -79,7 +79,9 @@ const field = (pigs: Pig[]): Field => {
       present: () => true,
       training: false,
       fling: (pig, velocity) => thrown.set(pig.id, velocity),
-      clips: clips()
+      clips: clips(),
+      // unit/shockwaveCamera.spec.ts has the camera.
+      camera: { stand: () => {} }
     },
     (event) => events.push(event)
   )
