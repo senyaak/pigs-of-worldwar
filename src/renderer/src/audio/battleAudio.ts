@@ -332,8 +332,9 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // ——— the frame ———
       // A hoof landing. WHEN is the clip's own key-frame event
       // (lib/game/footsteps.ts) and WHAT is the tile under it — the material
-      // over the exe's own sand layer, both at the same mix (audio/battle.ts),
-      // but for the bare step of ids 11 and 12, the ground alone (0x4753C5).
+      // over the exe's own sand layer, both at one pitch and each with its own
+      // roll off the one volume (0x4753AA, 0x4753E6; audio/battle.ts), but for
+      // the bare step of ids 11 and 12, the ground alone (0x4753C5).
       stepped: ({ at, surface, foot, soft, bare }) => {
         play(stepCue(surface, foot, soft), at)
         if (!bare) play(underlayCue(foot, soft), at)

@@ -310,8 +310,10 @@ and a mistake in it stops it. The remake handles every defect the same way
     BOOM, DBOWL, DEMO, DEMO2, DEVI, FJORDS, GENDESRT, HELL2, ICEFLOW, ISLAND,
     KEEP, LAKE, LECPROD, LUNAR1, MEDIX, ROAD, SEPIA1, SUPLINE, TESTER (file
     row 31, col 32; on BOOM and LECPROD until the map's mine on it goes off).
-    On those 20 this gives lobs 20..22 and 27..32 +2100 and MADNESS +350,
-    whatever the target.
+    On those 20 this gives the skills 20..22, 27..44 and 47..49 +2100 at
+    any target on its feet that is not a COMMANDO or a hero (0x447940,
+    asked at 0x442BA1..0x442BC2), and MADNESS +350 at any target not
+    already mad, wherever it stands.
   - From inside a building the shot arm moves a big gun's aim 512 against
     the probe's ray (0x445AE7..0x445B4F). So on those 20 maps a shell is
     aimed at the target's z − 512.

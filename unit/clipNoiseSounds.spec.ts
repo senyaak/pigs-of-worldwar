@@ -47,3 +47,30 @@ test('#710 R9 a bare step plays the ground alone; any other step the ground over
   listen({ kind: 'stepped', at, surface: 1, foot: 2, soft: false, bare: false })
   expect(asks.map(({ ask }) => ask.sound)).toEqual(['FT_GRASS', 'FT_SAND'])
 })
+
+test('#1196 the ground\'s sound and FT_SAND share the pitch, and each rolls its own volume', { tag: '@nodata' }, () => {
+  const { asks, listen } = heard()
+  const at = { x: 0, y: 0, z: 0 }
+  const random = Math.random
+  // The LCG's answers in the order asked for, as `rand() & 15`.
+  const rolls = [4, 12, 15, 1]
+  let asked = 0
+  Math.random = () => (rolls[asked++] + 0.5) / 16
+  try {
+    listen({ kind: 'stepped', at, surface: 1, foot: 2, soft: false, bare: false })
+    listen({ kind: 'stepped', at, surface: 1, foot: 1, soft: true, bare: false })
+  } finally {
+    Math.random = random
+  }
+  // exe: anim/audio-events.md, 0x4753AA..0x4753B6 and 0x4753E6..0x4753FA — `rand() & 15`
+  // drawn once for the ground's sound and again for FT_SAND, each off argument 2: 45 for
+  // a loud step, 30 for a quiet one. 0x47539F and 0x4753D5 push the one pitch to both:
+  // 108 for foot 2 (0x475374), 92 for foot 1 (0x4752F6).
+  expect(asks.map(({ ask }) => ({ sound: ask.sound, volume: ask.volume, pitch: ask.pitch }))).toEqual([
+    { sound: 'FT_GRASS', volume: 45 - 4, pitch: 108 },
+    { sound: 'FT_SAND', volume: 45 - 12, pitch: 108 },
+    { sound: 'FT_GRASS', volume: 30 - 15, pitch: 92 },
+    { sound: 'FT_SAND', volume: 30 - 1, pitch: 92 }
+  ])
+  expect(asked).toBe(4)
+})
