@@ -1,5 +1,5 @@
 // CAMERA MODE 2 AFTER A BLAST: the view that holds where it stood when a pig
-// blew itself up, and follows the pig the blast throws.
+// blew itself up or used SHOCKWAVE, and follows the pig the blast throws.
 //
 // Read whole in `weapons/fire/follow-camera.md` (the disasm repo): the handler
 // 0x4A1320..0x4A19DA, the picker 0x4A0250, the re-pick test 0x4A0320, the
@@ -23,6 +23,12 @@
 // - holding the aim-view key turns the view left and right and tilts it
 //   between level and 67.5° down, 0x40 a frame per arrow; while it is held
 //   the camera follows nothing; 1.5 s after release it resumes.
+//
+// 56 SHOCKWAVE leaves its pig standing, and that pig is the view's subject for
+// as long as it is up (`weapons/fire/shockwave-camera.md`, 0x4A1459): with
+// nobody else followed the turning takes it (0x4A1668..0x4A1682), so the camera
+// comes back to it instead of freezing, and stays on it from the start when the
+// turning latch is up before anybody thrown can be picked.
 //
 // **The exe's defect is built as it has it** (§ A defect of the exe,
 // docs/facts/exe-fixes.md): the test that starts the turning (0x4A184B..
@@ -89,9 +95,11 @@ export const SUICIDE_REACH = 0xfa0
 /** Row 2's distance alone, 7500 (0x4D9534): `[cam+0x7A]` is 0 when
  * `SetSubject` hands the camera a new subject (0x49ECD6, 0x49ED5C) and only
  * the suicide's `0x49F6D0` sets it for mode 2 — so a marker handed over
- * before `SetMode(2, 0)` (0x434212, 0x435878) leaves the probe 7500
+ * before `SetMode(2, 0)` (0x434212, 0x435878) leaves the probe 7500, and so
+ * does SHOCKWAVE, which hands nothing over: the acting pig has been the
+ * subject since the turn opened
  * (`weapons/fire/shockwave-camera.md` § The probe reaches 7500, not 4000). */
-export const MARKER_REACH = 7500
+export const ROW_REACH = 7500
 
 /** What the camera was handed as its subject (`[cam+0x54]`). Only a pig is
  * kept: `[S+0x38]` 0x1357 (0x4A1452). */

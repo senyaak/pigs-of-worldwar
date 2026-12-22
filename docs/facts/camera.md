@@ -232,6 +232,29 @@
   set (`lib/game/controls.ts`), `three/battle/blastWatch.ts`; spec
   `unit/blastView.spec.ts`. The remake's suicider stays a corpse rather than
   leaving the field, so it is never one of the pigs followed.
+- `[exe]` **56 SHOCKWAVE takes the same view, with the pig that used it for
+  its subject.** `weapons/fire/shockwave-camera.md`; code `stand` in
+  `lib/game/blastCamera.ts`, called by `lib/game/shockwave.ts`; specs
+  `unit/shockwaveCamera.spec.ts`, `e2e/002/shockwave-camera.spec.ts`.
+  - **The opening.** At the end of the clip the view stays where the press view
+    left it, looking at the middle of the user (0x47CD26, with no new
+    subject). Then it is one of two, as the stale turning latch decides
+    (0x4A184B..0x4A1871,
+    [exe-fixes.md](exe-fixes.md) § Defects built as the exe has them). With the
+    latch up before anybody thrown has moved, the view takes the user
+    (0x4A1668..0x4A1682) and keeps it, looking every three seconds for a pig
+    still moving fast to swing onto (0x4A0360). With the latch still down, the
+    first frame that sees a pig fly takes the fastest (0x4A161E), and the view
+    swings onto it once the latch is up. A fresh view's slots hold 0 here, and
+    the press view looks 22° down, more than 150 4096ths off 0, so in the
+    remake's battles the latch is up at once and the user is watched.
+  - **The way back.** When the pig it follows has landed and slowed, three
+    seconds after the last look, or has gone, and nothing else moves, the view
+    turns back to the user, who stays the subject for the whole mode
+    (0x4A1459), instead of freezing as after SUICIDE.
+  - **The reach.** Ground that would block the view is looked for up to 7500
+    from the pig followed, row 2's own distance, against SUICIDE's 4000
+    (0x47CC77), and the camera climbs over it (0x4A0079).
 - `[exe]` **A strike airship's bomb hands the blast view on too.** The
   bomb 58's and 59's camera rides, at its burst or the end of its sink, puts
   the camera on a marker there in mode 2 from the strike's seat, looking
@@ -241,7 +264,8 @@
   `lib/game/blastCamera.ts` (`marker`), `unit/strikeCamera.spec.ts`.
 - `[exe]` **A crate switched on in the wait stops it dead.** The crate turn
   asks for the chase on the crate; mode 2 refuses a subject that is not a pig
-  and, its own being nothing after a SUICIDE or a strike bomb, mode 0 finds
+  and, its own being nothing after a SUICIDE or a strike bomb (after SHOCKWAVE
+  it is the user: the known gaps below), mode 0 finds
   none and writes nothing, so the view stays where it stood, the aim-view key
   turning it no more, until the turn hands the camera on
   ([objectives.md](objectives.md); `turns/crate-turn-camera.md`, 0x49EC2B..0x49EC3F,
@@ -249,8 +273,19 @@
   `unit/crateTurn.spec.ts`.
 - **Known gaps of the blast view.** The jetpack's landing burst asks for
   mode 2 too (`weapons/jetpack.md`, 0x434E73..0x434EDE), not built
-  (senyaak/pigs-of-worldwar#990). SHOCKWAVE's own mode 2 is its own issue
-  (senyaak/pigs-of-worldwar#917). The end of a madness canister asks for it
+  (senyaak/pigs-of-worldwar#990). A pig that dies with no dying clip of its own
+  while the view is up — drowned with no shore in reach, crushed, torn apart,
+  over the map's edge — and one that ends its clip in the water becomes the
+  view's subject and the pig followed (kinds 1, 2 and 3 of the death
+  dispatcher, 0x468ABF..0x468ADE; `weapons/fire/shockwave-camera.md` § A pig
+  that dies while the view is up), so the view rests on where it died; not
+  built, after any blast: the view freezes after SUICIDE and goes back to the
+  user after SHOCKWAVE. A crate switched on while the subject is a pig sends
+  the camera to the ordinary chase behind that pig
+  (`turns/crate-turn-camera.md` § What the player sees); not built, so after
+  SHOCKWAVE the view stops dead as it does after SUICIDE. SUICIDE's and a
+  strike's view look at a pig's origin, the hip, where the exe looks at the
+  middle of its box, 95 higher (`PRESS_LOOK_RISE`). The end of a madness canister asks for it
   on the last caught pig (`weapons/gas.md` § MADNESS, 0x437600 → 0x49EC20,
   the pop at 0x432D0E, then 0x49F740(2, 0) at 0x432D22), not built either
   (senyaak/pigs-of-worldwar#1463): the remake rides the mad pig in the chase

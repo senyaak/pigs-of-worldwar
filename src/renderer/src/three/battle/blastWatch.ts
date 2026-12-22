@@ -1,6 +1,7 @@
-// THE CAMERA A BLAST TOOK: camera mode 2 after 51 SUICIDE, standing and
-// looking where the engine has it (lib/game/blastCamera.ts) — it holds where
-// the press view left it and follows the pig the blast throws.
+// THE CAMERA A BLAST TOOK: camera mode 2 after 51 SUICIDE, 56 SHOCKWAVE
+// or a strike's bomb, standing and looking where the engine has it
+// (lib/game/blastCamera.ts) — it holds where the view before left it and
+// follows the pig the blast throws; SHOCKWAVE's comes back to its user.
 
 import { unseen } from '../../../../lib/game/snapshot'
 import type { Soldier } from '../squad'
