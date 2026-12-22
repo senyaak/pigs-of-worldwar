@@ -322,9 +322,9 @@ test('a thrown gas grenade is drawn as WE_SMOK2, and its mesh is on the canvas',
 /** CAMP's own ground, as the engine loads it. */
 const GROUND = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.PMG'))))
 
-/** Freeze the battle on the frame the one live lob is lying: down on the
- * ground and bobbing, no more than that, for ten drawn frames in a row. How it
- * went, for the spec to read. */
+/** Freeze the battle once the one live lob is lying: down on the ground and
+ * bobbing, no more than that, for thirty drawn frames. How it went, for the
+ * spec to read. */
 const freezeLying = (page: Page): Promise<string> =>
   page.evaluate(
     () =>
@@ -332,17 +332,17 @@ const freezeLying = (page: Page): Promise<string> =>
         const { pow } = window
         if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
         const { debug, battle } = pow
-        let last: number | null = null
-        let level = 0
+        const heights: number[] = []
         const sample = (): void => {
           const [lob] = debug.grenades()
-          if (lob === undefined && last !== null) return resolve('the lob went off before it lay still')
+          if (lob === undefined && heights.length > 0) return resolve('the lob went off before it lay still')
           if (lob !== undefined) {
-            // A bob is 7 high and a frame of it no more (exe:
-            // weapons/fire/grenade-centre.md § Where the centre stands).
-            level = last !== null && Math.abs(lob.y - last) < 8 ? level + 1 : 0
-            last = lob.y
-            if (level >= 10) {
+            heights.push(lob.y)
+            const lately = heights.slice(-30)
+            // A bob is 7 high (exe: weapons/fire/grenade-centre.md § Where the
+            // centre stands), and the rest is the slope it may roll on. One
+            // over the top of its throw falls hundreds in half as long.
+            if (lately.length === 30 && Math.max(...lately) - Math.min(...lately) < 16) {
               battle.pause(true)
               return resolve('lying')
             }
