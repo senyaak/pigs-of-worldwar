@@ -31,8 +31,9 @@ the pitch percentages of nominal. The corpse's own noises are
   clip carries key-frame event 45, whose drawing arm plays 98 `S_UNHOLS` at
   60/130 (0x474662): frame 11 of clip 12, 3 of 13, 1 of 14, 7 of 15, 6 of 17,
   9 of 18 (`anim/key-events.js`). `lib/game/weaponDraw.ts` announces `drew`
-  as the clip of the skill in hand crosses its row. A pig inside a mount plays no
-  draw clip, so none of it is heard there (0x4690D5..0x4690DB;
+  as the clip of the skill in hand crosses its row. A pig inside a mount, off
+  the ground or in the water plays no draw clip, so none of it is heard there
+  (0x4690D5..0x4690E7;
   `lib/game/battle/hands.ts`). Specs
   `unit/weaponDraw.spec.ts`, `unit/momentSounds.spec.ts`,
   `e2e/002/audio.spec.ts`.
@@ -40,6 +41,11 @@ the pitch percentages of nominal. The corpse's own noises are
   53, 55 and 56 are in hand at once, and a press need not wait
   ([weapons/may-act.md](weapons/may-act.md)). `drawSeconds`,
   `lib/game/weaponDraw.ts`; `unit/pressGate.spec.ts`.
+- `[exe]` **A menu that shuts by itself plays `S_OPEN` at 100/100**, panned and
+  not placed: hard right when its pig may no longer have one (0x493555), pan 50
+  when the turn ends under it (0x49449D; `anim/sound-placement.md`, Panned, 2D).
+  When it does is in [hud.md](hud.md). `menuShut`, `menuShutTurnEnd`,
+  `audio/battle.ts`. Spec `unit/momentSounds.spec.ts`.
 - `[gap]` **The menu's cursor and cancel are still name picks.** Each of the
   four cursor moves plays 97 `S_SELECT` at 90, pan 100 (0x4930BF, 0x493164,
   0x4931EB, 0x49328E), and the cancel 96 `S_OPEN` at 90 (0x4934D8); the

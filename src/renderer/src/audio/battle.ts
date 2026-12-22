@@ -105,7 +105,7 @@ export interface Cue {
  * 44 L_ROC    1.54  (wired: the ROCKET, both missiles and the jetpack)
  * 45 L_SHOTG  0.81  a shotgun
  * 95 S_CLOCK  1.06  (wired: the turn clock's last fifteen seconds, audio/clockTick.ts)
- * 96 S_OPEN   0.83  (wired: the weapon menu, and a skill chosen out of it)
+ * 96 S_OPEN   0.83  (wired: the weapon menu, in and shut, and a skill chosen out of it)
  * 97 S_SELECT 0.46  (wired: the menu's cursor, and a skill chosen)
  * 98 S_UNHOLS 0.60  (wired: the turn's end puts the weapon away; a draw takes it out)
  * ```
@@ -500,6 +500,12 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * the panned entry (0x492A5F). `[gap]` The volume and the pitch are still the
    * pick that was made by name; the exe's own, 90 and 130, are #1333's. */
   menuOpen: { sound: 'S_OPEN', volume: 100, pitch: 100, pan: 100, place: Place.FlatWorld },
+  /** …and shut by the battle: S_OPEN again, 2D, at volume 100 and pitch 100, on
+   * the right when its pig may no longer have one (0x493555)… */
+  menuShut: { sound: 'S_OPEN', volume: 100, pitch: 100, pan: 100, place: Place.Flat },
+  /** …and at pan 50 when the turn ends under it (0x49449D; both are in
+   * `anim/sound-placement.md`, Panned, 2D). */
+  menuShutTurnEnd: { sound: 'S_OPEN', volume: 100, pitch: 100, pan: 50, place: Place.Flat },
   /**
    * A skill CHOSEN out of the menu. DECODED: the menu's handler 0x493020, on a
    * fresh SELECT over a cell that holds a skill and passes its state test,
