@@ -54,6 +54,7 @@ import { drive } from './drive'
 import { LAMP_BLINK, widget } from './frames'
 import { trackRows } from './mouseRows'
 import { reportFailure } from '../failures/report'
+import { walkRecord } from './settled'
 import { drawParticles, loadParticles, spawnSparks, tickParticles } from './particles/list'
 import { menuSparks } from './particles/sparks'
 import { ItemKind, itemBoxes } from './itemBox'
@@ -819,12 +820,14 @@ export function initBarScreen(config: {
     const overlaid = overlay !== undefined && overlay.up()
     dim = Math.max(0, Math.min(DIM_TICKS, dim + (overlaid ? 1 : -1)))
     driveOn.tick(overlaid)
+    walkRecord(driveOn.phase() === 'leaving' || driveOn.phase() === 'gone')
     if (driveOn.rumbled()) bank.play(COG.name, { gain: COG.gain })
 
     // The flip: once the screen has nearly landed and the widget is not
     // already walking, the plates and the title are asked for frame 6, which
     // is six of six and wraps back to the first (exe 0x423f57). If the screen
-    // has fully arrived by then it is heard as well.
+    // has fully arrived by then it is heard as well. The request drops the
+    // settled flag for the tick, which kills the sparks in the air (0x41A0C6).
     if (
       driveOn.phase() !== 'leaving' &&
       driveOn.phase() !== 'gone' &&
@@ -861,11 +864,8 @@ export function initBarScreen(config: {
     }
 
     // The particle pump runs after the screen's own update, in the same tick
-    // (0x42766F after the walker) — and a screen leaving is not settled.
-    tickParticles({
-      settled: driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone',
-      kind: config.kind
-    })
+    // (0x42766F after the walker).
+    tickParticles({ kind: config.kind })
 
     if (driveOn.phase() === 'gone' && leaving) {
       const go = leaving

@@ -8,7 +8,8 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { holdClock } from '../heldClock'
-import { choose, goBack } from '../menu'
+import { tap } from '../controller'
+import { choose, goBack, standing } from '../menu'
 
 interface Counts {
   clouds: number
@@ -67,6 +68,38 @@ test('the main menu throws sparks as it slams in', async ({ app }) => {
   // drop falls faster than 2 (0x423FC0..0x42402A), each alive eight ticks.
   expect(most).toBeGreaterThanOrEqual(3)
   expect(app.errors()).toEqual([])
+})
+
+test('#794 R1: the menu\'s plates turning over kill the sparks in the air', async ({ app }) => {
+  const { page } = app
+  await menuStanding(page)
+  await choose(page, 'ONE PLAYER')
+  await expect(page.locator('#oneplayer')).toBeVisible()
+  await standing(page, 'onePlayer')
+  await holdClock(page)
+  await tap(page, 'menuBack')
+  // The list after every drawn frame of the menu's slam, two seconds of it.
+  const bursts = await page.evaluate(async () => {
+    const particles = (window as unknown as SparkHooks).pow?.frontendParticles
+    if (!particles) throw new Error('the particle list is not exposed')
+    if (!window.heldClock) throw new Error('the clock is running: hold it before stepping it')
+    const seen: number[] = []
+    await window.heldClock.watch(2000, () => {
+      const now = particles.counts().bursts
+      if (seen.at(-1) !== now) seen.push(now)
+    })
+    return seen
+  })
+  // exe: 0x423F57..0x423F75 asks the plates for frame 6 once the drop is past
+  // -50, which clears the settled flag for that tick (0x423E60), and a burst
+  // whose pump finds it clear is dead (0x41A0C6). The drop is still falling
+  // faster than 2 a tick on (0x423F9D), so three more bursts follow: the list
+  // is emptied in the middle of the slam, where bursts living out their eight
+  // ticks would leave it full.
+  const thrown = bursts.findIndex((count) => count > 0)
+  const emptied = bursts.indexOf(0, thrown)
+  expect(thrown, `the slam threw no sparks: ${bursts.join(' ')}`).toBeGreaterThanOrEqual(0)
+  expect(bursts.slice(emptied), `the bursts on the list, change by change: ${bursts.join(' ')}`).toEqual([0, 3, 0])
 })
 
 test('a burst is painted where it is thrown, hot yellow going red', async ({ app }) => {

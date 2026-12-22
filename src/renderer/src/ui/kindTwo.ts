@@ -58,6 +58,7 @@ import type { Bank } from '../audio/bank'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { Shade } from '../../../lib/game/textShade'
 import { reportFailure } from '../failures/report'
+import { walkRecord } from './settled'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 import { ItemKind, itemBoxes } from './itemBox'
@@ -583,10 +584,9 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     // at kind 2's points and neither is crossed by the steam (0x419320).
     for (let i = 0; i < due; i++) {
       advance()
-      tickParticles({
-        settled: driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone',
-        kind: FrontendKind.Team
-      })
+      // The kind's update asks no widget for a frame: the reel is input's.
+      walkRecord(driveOn.phase() === 'leaving' || driveOn.phase() === 'gone')
+      tickParticles({ kind: FrontendKind.Team })
     }
     draw()
     const context = canvas.getContext('2d')

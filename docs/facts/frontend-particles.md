@@ -28,9 +28,46 @@
   drawn `steam` centred on (x, 2y), 40 px across at birth to 174 at 24
   (0x419F50, twice into the record at 0x419B9A), its grey 80 of 255 falling to
   0 (0x419EA0), ADDED to the screen (flags 0x51).
-- `[exe]` **Not settled, a cloud thins out.** While the screen in front is
-  leaving — the exe's `[0x512E48]` clear, 0x42A27A — a cloud stops breathing
-  and its puffs age three ticks a tick (0x419AF7 and 0x419E18).
+- `[exe]` **The settled flag, `[0x512E48]`, and the order of a tick**
+  (`ui/settled.ts`, one flag for every screen):
+  1. the player's keys and pad move the light and ask the needle, the lamps
+     and the dials for their frames (0x418350, 0x427C90);
+  2. the walker sets the flag for the record on show (0x427879), or clears it
+     for one that is leaving (0x42A27A);
+  3. that record's update runs, and a widget it asks for a frame other than
+     the one it is on clears the flag (0x423E10, 0x423E60);
+  4. the squad's caption starts the award's coins if the flag is up
+     (0x4287CB..0x428830);
+  5. the squad's promotion hint is asked (0x42775B);
+  6. the particle pump reads the flag (0x42766F).
+- `[exe]` **So the flag drops on a REQUEST, not while a widget travels.** A
+  screen that asks once drops it for that tick alone: the main menu's plates
+  as they turn over (0x423F57..0x423F75), the confirm box's box and band
+  (0x4246BD, 0x4246DB), the name entry's panel (0x424F2D). LOAD ARMY and SAVE
+  ARMY ask for their panel every tick (0x425262), so it stays down until the
+  panel is open, four ticks for its four frames. SELECT TEAM and
+  MULTI-PLAYER, the level lists, the pig menu and CAREER PATH ask for
+  nothing.
+- `[gap]` **LOAD ARMY's and SAVE ARMY's flag is down for one tick, not four**,
+  until [#1612](https://github.com/senyaak/pigs-of-worldwar/issues/1612): the
+  remake's widgets reach any frame in a single step (`ui/frames.ts`), so the
+  panel is open after the first ask.
+- `[gap]` **The squad's own asks are missing.** Its update asks for two pieces
+  of the furniture as they come in (0x424C06, 0x424C4F); the remake's squad
+  screen does not move them, so its flag stays up on those ticks.
+- `[exe]` **A key never drops it for the particles.** A needle or a lamp the
+  light sends to another frame is asked for in 1, and 2 sets the flag again
+  before anything a tick reads it.
+- `[exe]` **Not settled, a cloud thins out.** On a tick the flag is clear, a
+  screen leaving or a widget asked for, a cloud does not breathe (0x419DA0)
+  and its puffs age three instead of one (0x419AF7 and 0x419E18), and every
+  burst of sparks dies: the menu's flip puts out the sparks of its own slam,
+  and the next burst is heard anew.
+- `[exe]` **An award's tokens start as the squad starts to slide in.** The
+  chain waits for the flag and an award, not for the squad to be home
+  (0x4287CB..0x428830), and the flag is up all through an arrival. The coins'
+  own update never asks it (0x419800), so nothing stops a chain begun. On a
+  MULTI-PLAYER side's screen, of more teams than one, none fly.
 - `[exe]` **A sparkle** (`ui/particles/sparkles.ts`, class 0x4BC3A0,
   `frontend/particles.md`, the 2026-12-08 re-read): one glint, born at its
   point and never moved. It is drawn `sparkle` on a square centred on (x,
@@ -117,9 +154,3 @@
   34 is the one kind-5 screen of more teams than one
   ([multi-player-setup.md](multi-player-setup.md)). Its screen hands its side
   count to the pump (`teams` in `ui/particles/list.ts`, from `ui/sideScreen.ts`).
-- `[gap]` **The settled flag's one-tick drops.** The exe also clears
-  `[0x512E48]` for a tick whenever a screen's update asks a widget for a
-  frame other than the one it is on (0x423E60); the remake's screens settle
-  on their phase alone — so a burst of sparks outlives the menu's flip, which
-  kills it in the exe — and the coin's arrival gate still reads the flag as
-  "arrived" — to be built in [#794](https://github.com/senyaak/pigs-of-worldwar/issues/794).
