@@ -59,7 +59,7 @@ import type { CanopyInput } from './canopySteer'
 import { Touchdown, descendPig, touchDown } from './canopyLanding'
 import type { CanopyWorld } from './canopyLanding'
 import type { DropState } from './parachute'
-import { WORLD_LIMIT, fromExeY } from './terrain'
+import { WORLD_LIMIT } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { skipsOnWater } from './waterContact'
 import { sinkFor, startSink } from './waterSink'
@@ -107,10 +107,9 @@ export const ARMING_FRAMES = 5
 export const PACK_GRAVITY = 10
 /**
  * Born at least 0x100 over the ground under the launch point (0x47C790 ..
- * 0x47C7C0) — a height, so it goes through `fromExeY` like every vertical
- * the exe hands over (lib/game/terrain.ts).
+ * 0x47C7C0).
  */
-export const LAUNCH_CLEARANCE = fromExeY(0x100)
+export const LAUNCH_CLEARANCE = 0x100
 /** The box the pack holds its own x and z inside (0x436412..0x436498): the
  * walk's own line, 0x3000. */
 export const RIDE_LIMIT = WORLD_LIMIT
@@ -133,7 +132,7 @@ export const PACK_FORCE = 2600
 export const PACK_DAMAGE = 2560
 /** The pilot is lifted 180 off the pack before it is thrown (0x434F2D) —
  * and by the same 180 when the water puts the pack out (0x437D98). */
-export const THROW_LIFT = fromExeY(180)
+export const THROW_LIFT = 180
 
 /** Letting go (0x435CD3..0x435DAB): the pack turns round, jumps 356 along
  * the new heading and is SET going at half its launch speed. */
@@ -518,7 +517,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       ? groundBox(packBody(one, { x: one.x - from.x, y: one.y - from.y, z: one.z - from.z }).box, groundUnder, true)
       : null
     if (caught !== null) {
-      one.y -= fromExeY(caught.lift)
+      one.y -= caught.lift
       const moving = {
         vx: fromExeSpeed(one.vx),
         vy: fromExeSpeed(one.vy),

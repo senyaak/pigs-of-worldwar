@@ -44,7 +44,6 @@ import type { Obstruction } from './obstacles'
 import { meetsSphere } from './projectileBody'
 import type { ProjectileBody, SphereBody } from './projectileBody'
 import { ROUND_SMOKE } from './hurtSmoke'
-import { fromExeY } from './terrain'
 import { flingVelocity } from './tumble'
 import type { Velocity } from './tumble'
 import type { ProjectileKind } from './waterContact'
@@ -176,8 +175,8 @@ export function scorch(
   if (world.aloft !== undefined && world.aloft(pig)) return
   if (world.toss === undefined) return
   const bearing = Math.atan2(pig.position.x - from.x, pig.position.z - from.z)
-  // Up is −y in game space; a height out of the exe goes through `fromExeY`.
-  const lifted = { x: pig.position.x, y: pig.position.y - fromExeY(TOSS_LIFT), z: pig.position.z }
+  // Up is −y in game space.
+  const lifted = { x: pig.position.x, y: pig.position.y - TOSS_LIFT, z: pig.position.z }
   world.toss(pig, tossVelocity(bearing), lifted)
 }
 

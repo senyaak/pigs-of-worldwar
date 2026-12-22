@@ -336,8 +336,9 @@ test.describe('the fire bomb', () => {
     const heights = droplets.map((one) => one.y).sort((a, b) => b - a)
     expect(heights.map((y) => heights[0] - y)).toEqual([0, 40, 80, 120])
     expect(up[0].y).toBe(heights[3])
-    // exe: 0x410EAD — the last frame moved it by the velocity it began with.
-    expect(heights[0]).toBeCloseTo(last.y + last.vy * FRAME_SECONDS, 0)
+    // exe: 0x410EAD — the last frame moved it by the velocity it began with;
+    // 0x434357 — and the first is made at that height cut toward zero.
+    expect(heights[0]).toBeCloseTo(Math.trunc(last.y + last.vy * FRAME_SECONDS), 6)
   })
 
   test('it is heard and makes no blast', { tag: '@nodata' }, () => {

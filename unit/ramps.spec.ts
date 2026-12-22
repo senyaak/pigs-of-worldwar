@@ -68,7 +68,7 @@ test('only a field-11 = 1 record is turned', { tag: '@nodata' }, () => {
 })
 
 test('the roofs are not walked on yet; the stand-in walkways are unchanged', { tag: '@nodata' }, () => {
-  // The remake's stand-in until the exe's plank is built (#393, after #811):
+  // The remake's stand-in until the exe's plank is built (#393):
   // the four 45° pieces and the two abutments.
   for (const name of ['BRID2_S', 'M1S_ST01', 'STS_ST01', 'BRR02PPP', 'BRIDGE_S', 'D_BRID']) {
     expect(isWalkway(name), name).toBe(true)

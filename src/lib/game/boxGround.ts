@@ -27,38 +27,26 @@
 //   GUN's shell's 183.8 (weapons/fire/collider-by-kind.md § Every kind), so
 //   every corner it has is inside ±16055. Not built.
 //
-// The box lives in the exe's space (lib/game/projectileBody.ts, `exeSpace`):
-// across as it is, heights doubled, Y-down; the ground is handed in in game
-// space and doubled here. Its axes are the exe's columns mirrored into
-// Y-down, as `flightAxes` and `birthAxes` give them. "Whole" is 0x4AE390's
-// cut toward zero.
+// The box's axes are the exe's columns mirrored into Y-down, as `flightAxes`
+// and `birthAxes` give them (lib/game/projectileBody.ts). "Whole" is
+// 0x4AE390's cut toward zero.
 //
-// Pure.
+// Pure, game space, Y-down.
 
 import type { Oriented, Vec } from './orientedBox'
-import { fromExeY, toExeY } from './terrain'
 
 /** The ground under a point, game space, Y-down. */
 export type GroundUnder = (x: number, z: number) => number
 
-/** The ground as `groundBox` takes it for a box in world units one to one, a
- * hull's or a breakable's: it doubles what it is handed into the exe's heights, so
- * the ground goes in halved. */
-export const underBox =
-  (ground: GroundUnder): GroundUnder =>
-  (x, z) =>
-    fromExeY(ground(x, z))
-
 /** What the heightfield's box test leaves: the contact and the lift. */
 export interface BoxOnGround {
-  /** How far the step's lift raised the body, the exe's units (0x40E88C):
-   * 0 when it did not. */
+  /** How far the step's lift raised the body (0x40E88C): 0 when it did not. */
   lift: number
   /** The contact point, the mean of the corners counted after the lift
-   * (0x40E8C7..0x40E91E), in the exe's space. */
+   * (0x40E8C7..0x40E91E). */
   point: Vec
   /** That point's offset from the body's centre where the lift left it —
-   * the response's `p − x` (0x414010..0x41407F), the exe's units. */
+   * the response's `p − x` (0x414010..0x41407F). */
   lever: Vec
 }
 
@@ -92,7 +80,7 @@ function count(box: Oriented, ground: GroundUnder): { counted: Vec[]; depth: num
   for (const signs of CORNERS) {
     const at = corner(box, signs)
     // Y-up in the exe: the ground's height and the corner's.
-    const under = -toExeY(ground(Math.trunc(at.x), Math.trunc(at.z)))
+    const under = -ground(Math.trunc(at.x), Math.trunc(at.z))
     const height = -at.y
     if (under < Math.trunc(height)) continue
     counted.push(at)

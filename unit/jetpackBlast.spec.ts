@@ -29,7 +29,6 @@ import { seeded } from '../src/lib/game/random'
 import { createWrecks } from '../src/lib/game/wreck'
 import type { BattleEvent } from '../src/lib/game/events'
 import { TILE_WATER } from '../src/lib/formats/pmg'
-import { fromExeY, toExeY } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
@@ -143,8 +142,8 @@ test('R3 a blast sets the pack off in its first five frames, after one frame of 
   expect(knocked).toEqual([pig])
 })
 
-/** Whether a grenade going off at `off` from the pack, in the exe's space, sets
- * it off; `off` is told from the pack's latest move. */
+/** Whether a grenade going off at `off` from the pack sets it off; `off` is told
+ * from the pack's latest move. */
 const setOffFrom = (off: (pack: PackState) => Point): boolean => {
   const { pig, jetpack, frame, pack, bursts } = rig()
   jetpack.begin(pig, AIM_45)
@@ -152,7 +151,7 @@ const setOffFrom = (off: (pack: PackState) => Point): boolean => {
   const was = pack()
   const at = off(was)
   jetpack.blasted({
-    at: { x: was.x + at.x, y: was.y + fromExeY(at.y), z: was.z + at.z },
+    at: { x: was.x + at.x, y: was.y + at.y, z: was.z + at.z },
     effect: LOB_EFFECT_ID,
     radius: GRENADE_RADIUS,
     force: GRENADE_FORCE
@@ -165,7 +164,7 @@ test('#677 R2 the sweep reaches the pack 64 past its radius along its flight and
   // exe: movement/box-sphere.md § The flying jetpack's box, the table's R 1024:
   // 1088.0 along the long axis, ahead and behind; 1056.0 across, face on.
   const along = (distance: number) => (pack: PackState): Point => {
-    const move = { x: pack.vx, y: toExeY(pack.vy), z: pack.vz }
+    const move = { x: pack.vx, y: pack.vy, z: pack.vz }
     const share = distance / Math.hypot(move.x, move.y, move.z)
     return { x: move.x * share, y: move.y * share, z: move.z * share }
   }
@@ -179,22 +178,19 @@ test('#677 R2 the sweep reaches the pack 64 past its radius along its flight and
   }
 })
 
-/** A grenade's blast straight below the pack by `below` units of the EXE's
- * own space, its heights doubled (lib/game/terrain.ts, `fromExeY`). Game
- * space is Y-down, so below is +y. */
+/** A grenade's blast straight below the pack by `below` units. Game space is
+ * Y-down, so below is +y. */
 const grenadeBelow = (pack: PackState, below: number): Sweep => ({
-  at: { x: pack.x, y: pack.y + fromExeY(below), z: pack.z },
+  at: { x: pack.x, y: pack.y + below, z: pack.z },
   effect: LOB_EFFECT_ID,
   radius: GRENADE_RADIUS,
   force: GRENADE_FORCE
 })
 
-test('R3 the sweep measures the height between them in the exe\'s space', { tag: '@nodata' }, () => {
+test('R3 the sweep measures the height between them as it measures across', { tag: '@nodata' }, () => {
   // exe: movement/box-sphere.md § The test, 0x40438F — the burst is taken into
-  // the box's frame in the exe's own space, where heights are doubled, against
-  // the radius 1024: a burst 1000 below in the exe (500 here) reaches; one 1600
-  // below (800 here) is past every corner of the region, 1492.7, though 800 of
-  // our own height would be well inside.
+  // the box's frame, against the radius 1024: a burst 1000 below reaches; one
+  // 1600 below is past every corner of the region, 1492.7.
   const near = rig()
   near.jetpack.begin(near.pig, AIM_45)
   near.frame()
@@ -213,13 +209,13 @@ test('R3 the sweep measures the height between them in the exe\'s space', { tag:
 
 test('R3 the push from a burst below and to the side is the exe\'s', { tag: '@nodata' }, () => {
   // exe: weapons/fire/blast-push-projectile.md, 0x40A500 run on the exe's own
-  // code (F 2600, R 1024) — a body 362 across and 362 below the burst in the
-  // exe's space gets (1149, 3250, 0), over the mass 30 (0x40A356..0x40A386);
+  // code (F 2600, R 1024) — a body 362 across and 362 below the burst gets
+  // (1149, 3250, 0), over the mass 30 (0x40A356..0x40A386);
   // the up is 2M whatever the side (0x40A82A..0x40A83A), so a body as far
   // ABOVE the burst — the burst below and to the side — gets the same.
   for (const side of [1, -1]) {
     const sweep: Sweep = {
-      at: { x: 0, y: side * fromExeY(362), z: 0 },
+      at: { x: 0, y: side * 362, z: 0 },
       effect: LOB_EFFECT_ID,
       radius: GRENADE_RADIUS,
       force: GRENADE_FORCE

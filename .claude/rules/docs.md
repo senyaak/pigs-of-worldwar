@@ -18,5 +18,17 @@ paths:
   no "see below". Git keeps the old version.
 - A record of work is a new file, never an append to a shared one.
 - A finished work-list item is deleted, not ticked.
+- Every fact is written in one place, and everything else links to it:
+
+  | what | where |
+  | - | - |
+  | what the system must do, seen from outside | `docs/spec/` ([specs.md](specs.md)) |
+  | how it is built, and why | `docs/` |
+  | a trap that changes how code in one folder is written | that folder's `CLAUDE.md`: traps only, at most 30 lines; Claude Code loads it when a file there is read |
+  | a rule for the whole project | the root `CLAUDE.md`, or `docs/fleet/project.md` § Build rules |
+  | a rule for every project | `senyaak/claude-fleet` |
+  | a procedure run now and then | a skill |
+- Nothing that goes stale by itself is written: no version numbers, counts or
+  machine paths where the file that holds them can be named.
 - Every relative link lands: `node .claude/fleet/links.mjs` checks the repo's
   markdown, and CI runs it.

@@ -21,7 +21,6 @@
 //   a jump is committed and refused in a wall (`TryJump` 0x46afc0)
 
 import { test, expect } from '@playwright/test'
-
 import {
   ANIM,
   EJECT_SPEED,
@@ -50,7 +49,6 @@ import { EJECT_FRAMES } from '../src/lib/game/wedge'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
-import { toExeY } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
@@ -147,20 +145,19 @@ test('R1 #647: down a hill at 20° or 80° the pig stays on its feet, on the gro
 
 // R2 (#647): a cliff face of the ground is walked down in one step.
 test('R2 #647: off a cliff of the ground the pig is at its foot in the same frame, 504 down, not hurt', { tag: '@nodata' }, () => {
-  // A face 2482 high across the tile north of z = 512: one grunt's step of 52
-  // over its lip goes 252 down, 504 in the exe's units (the ground's own height
-  // space is the exe's halved, lib/game/terrain.ts `fromExeY`) — the deepest
-  // single step the shipped maps hold, ARTGUN's (movement/walk-off.md § Measured).
-  const cliff = terrain((_x, z) => (z <= 512 ? 2482 : 0))
+  // A face 4964 high across the tile north of z = 512: one grunt's step of 52
+  // over its lip goes 504 down — the deepest single step the shipped maps hold,
+  // ARTGUN's (movement/walk-off.md § Measured).
+  const cliff = terrain((_x, z) => (z <= 512 ? 4964 : 0))
   const lip = createLocomotion(cliff, 0, 512, NORTH)
-  expect(lip.y, 'on the top').toBeCloseTo(-2482, 6)
+  expect(lip.y, 'on the top').toBeCloseTo(-4964, 6)
   updateLocomotion(lip, cliff, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
   // exe: movement/walk-off.md, 0x46B52C — y written from GetGroundY in the same
   // frame, however far down; nothing in the probe arm tests the drop (0x46B57F).
   expect(lip.airborne, 'never in the air').toBeNull()
   expect(lip.z).toBeCloseTo(512 + WALK_SPEED * FRAME_SECONDS, 6)
   expect(lip.y, 'at the ground under it').toBeCloseTo(cliff.height(lip.x, lip.z), 6)
-  expect(toExeY(lip.y + 2482), 'down in one step, the exe units').toBeCloseTo(504, 0)
+  expect(lip.y + 4964, 'down in one step').toBeCloseTo(504, 0)
   // …and never hurt: no landing for the fall damage to charge (lib/game/falling.ts
   // reads `impact`).
   expect(lip.impact).toBeNull()

@@ -12,6 +12,8 @@
 
 import { expect, test } from '@playwright/test'
 
+import { SHAPE_BOX } from '../src/lib/formats/pog'
+import type { MapObject } from '../src/lib/formats/pog'
 import { createAttack } from '../src/lib/game/attack'
 import type { Attack, AttackParts } from '../src/lib/game/attack'
 import type { Anim } from '../src/lib/game/anim'
@@ -23,7 +25,7 @@ import { clockBeat } from '../src/lib/game/battle/turnEnd'
 import type { Bullets } from '../src/lib/game/bullets'
 import { NO_BODY } from '../src/lib/game/body'
 import { ClockHold, letsGoAtShot } from '../src/lib/game/clockHold'
-import { STEP_SECONDS } from '../src/lib/game/engine'
+import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
@@ -32,6 +34,7 @@ import { createHealing } from '../src/lib/game/healing'
 import type { Heals } from '../src/lib/game/healing'
 import { createHiddenBarrel } from '../src/lib/game/hiddenBarrel'
 import type { Lobs } from '../src/lib/game/lobs'
+import { createLocomotion } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { createPockets } from '../src/lib/game/pickpocket'
 import { createScoreboard } from '../src/lib/game/scoreboard'
@@ -39,7 +42,7 @@ import type { Sights } from '../src/lib/game/sights'
 import { SKILL } from '../src/lib/game/skills'
 import { PLANTED_SECONDS } from '../src/lib/game/spend'
 import type { Strikes } from '../src/lib/game/strikes'
-import { terrain } from './fixture'
+import { terrain, terrainBlocks } from './fixture'
 import { quietGate } from './quietGate'
 
 /** The COMMANDO, whose kit carries the jetpack (lib/game/kits.ts). */
@@ -48,6 +51,8 @@ const COMMANDO = 4
 const ORDERLY = 11
 /** A MINE, the sapper's (lib/game/mines.ts). */
 const MINE = 35
+/** 60 VEHICLE INOUT, the vehicles' door (lib/game/boardArm.ts). */
+const VEHICLE_INOUT = 60
 /** Every clip 28 frames long — clip 77, the laying clip, is 28
  * (`weapons/fire/press-camera.md`); the rest only need to be long enough. */
 const CLIPS = Array.from({ length: 90 }, () => ({ frameCount: 28 }))
@@ -349,19 +354,126 @@ test('R1 a picked pocket is the shot at the clip end, whatever the verdict', { t
   expect(letsGoAtShot(SKILL.PICK_POCKET)).toBe(true)
 })
 
-test('R1 62 EJECT PIG holds the clock to the end of the turn: its arm never reaches the shot', { tag: '@nodata' }, () => {
-  const one = scene(SKILL.EJECT_PIG)
-  one.press()
-  one.step()
-  const pressedAt = one.game.timeLeft
-  for (let k = 0; k < 200; k++) one.step()
-  // exe: 0x493A98, 0x493B50 raise it at the press; 62's arm 0x46A3FD..0x46A4C4
-  // (`skills/menu.md`) calls no `Pig::Shoot`, and 0x495200 after it writes
-  // only the mode — of the flag's writers (`turns/clock-hold.md`) none but
-  // `Game::NextTurn` is left.
-  expect(one.heard.some((event) => event.kind === 'shot')).toBe(false)
-  expect(one.core.state.clockHold).toBe(ClockHold.Up)
-  expect(one.game.timeLeft).toBe(pressedAt)
+/** A battle on flat ground with a CARRY at the origin and the first `aboard` of
+ * side A's three in it, the first of them at its wheel, 62 in its hands. */
+const carrier = (aboard: number) => {
+  const game = new Game({
+    players: [
+      { name: 'A', pigNames: ['driver', 'second', 'third'] },
+      { name: 'B', pigNames: ['other'] }
+    ],
+    spawns: [5000, 5500, 6000, 6500].map((x) => ({ x, z: 5000, y: 0, heading: 0, body: NO_BODY }))
+  })
+  game.cutTurnStart()
+  const flat = (): number => 0
+  const query = terrain(flat)
+  const bus = createBus()
+  const heard: BattleEvent[] = []
+  bus.on((event) => heard.push(event))
+  const engine = createEngine({
+    world: {
+      game,
+      blocks: terrainBlocks(flat),
+      terrainArt: [],
+      objects: [
+        {
+          id: 1,
+          name: 'CARRY',
+          x: 0,
+          y: 176,
+          z: 0,
+          yaw: 0,
+          shape: SHAPE_BOX,
+          flags: 0,
+          box: { x: 640, y: 352, z: 640 },
+          contents: null,
+          fields: []
+        } as unknown as MapObject
+      ],
+      clips: CLIPS as never,
+      skeleton: [],
+      map: 'SPEC',
+      parachutes: false
+    },
+    bus,
+    onChanged: () => {},
+    query,
+    computer: () => false
+  })
+  const { indoors, battle } = engine
+  const mount = indoors.all()[0]
+  const pigs = game.players[0].pigs
+  for (const pig of pigs.slice(0, aboard))
+    indoors.board(pig, mount, createLocomotion(query, pig.position.x, pig.position.z, 0))
+  const [driver] = pigs
+  driver.holding = SKILL.EJECT_PIG
+  const step = (): void => {
+    engine.update(STEP_SECONDS)
+  }
+  const press = (): void => {
+    for (let k = 0; k < 200 && !battle.view().mayAct; k++) step()
+    expect(battle.view().mayAct).toBe(true)
+    battle.setFiring(true, true)
+    step()
+    battle.setFiring(false, false)
+  }
+  /** The passengers whose climb has ended in its shot, in order. */
+  const out = (): Pig['id'][] =>
+    heard.flatMap((event) => (event.kind === 'shot' && event.skill === VEHICLE_INOUT ? [event.pig] : []))
+  return { game, indoors, pigs, mount, heard, step, press, out }
+}
+
+test('#804 R2 WHEN 62 EJECT PIG is used THEN the clock is held until the passenger has climbed out, and then runs', { tag: '@nodata' }, () => {
+  const { game, indoors, pigs, mount, step, press, out } = carrier(3)
+  const [driver, second, third] = pigs
+  /** One EJECT, from the press to the end of `who`'s climb and past it. */
+  const putOut = (who: Pig, before: Pig['id'][]): void => {
+    press()
+    const pressedAt = game.timeLeft
+    expect(indoors.inside(who), 'on the way out').toBeNull()
+    let climbing = 0
+    while (out().length === before.length && climbing < 200) {
+      // exe: turns/clock-hold.md § The door button, 0x493B50 — 62 goes through
+      // the press, which raises the hold; its own arm 0x46A3FD..0x46A4C4 calls no
+      // `Pig::Shoot`, so nothing lowers it while the passenger climbs.
+      expect(game.timeLeft).toBe(pressedAt)
+      climbing++
+      step()
+    }
+    // The glide's own clip was played, not cut (from its first marker on).
+    expect(climbing, 'steps climbing').toBeGreaterThan(10)
+    // exe: 0x46A45E, 0x46E3E9, 0x479FAF — the passenger was handed 60, its
+    // clip's end runs `Pig::Shoot` with it, and Shoot's head writes the hold 0
+    // for whichever pig it runs on.
+    expect(out()).toEqual([...before, who.id])
+    const outAt = game.timeLeft
+    // exe: 0x48FEAE, 0x48FF3A — the clip ends in the pig's update, after that
+    // step's clock; the step after it finds the hold down and counts itself.
+    expect(outAt).toBeCloseTo(pressedAt - STEP_SECONDS, 9)
+    step()
+    expect(game.timeLeft).toBeCloseTo(outAt - STEP_SECONDS, 9)
+    for (let k = 0; k < 30; k++) step()
+    expect(game.timeLeft).toBeCloseTo(outAt - 31 * STEP_SECONDS, 9)
+    // The turn is the driver's still (`lib/game/spend.ts`), and he is aboard.
+    expect(game.currentPig).toBe(driver)
+    expect(indoors.inside(driver)).toBe(mount)
+  }
+  putOut(third, [])
+  // exe: 0x46A3FD..0x46A458 — a press puts out one pig, so the next passenger is
+  // the next press's, and that press raises the hold again (0x493B50).
+  putOut(second, [third.id])
+})
+
+test('#804 R2 a press of 62 with nobody else aboard holds nothing', { tag: '@nodata' }, () => {
+  const { game, heard, step, press } = carrier(1)
+  press()
+  const pressedAt = game.timeLeft
+  for (let k = 0; k < 30; k++) step()
+  // exe: skills/menu.md, 0x493333 — with nobody else aboard the cell cannot be
+  // chosen, and after the last passenger 62 is put away (0x46982B..0x46983B,
+  // 0x494781..0x494794), so the exe never presses it: no press, no hold.
+  expect(heard.some((event) => event.kind === 'pigEjected')).toBe(false)
+  expect(game.timeLeft).toBeCloseTo(pressedAt - 30 * STEP_SECONDS, 9)
 })
 
 test('R1 the shot lets the hold go only for a record with neither a wait nor "watch the hurt"', { tag: '@nodata' }, () => {

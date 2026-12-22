@@ -18,7 +18,6 @@ import { leanStep, levelLean } from '../src/lib/game/hullLean'
 import type { Ground } from '../src/lib/game/hullLean'
 import { setDownBody, setDownGround } from '../src/lib/game/hullSetDown'
 import { cellsOf } from '../src/lib/game/mapCells'
-import { fromExeY, toExeY } from '../src/lib/game/terrain'
 import { HULL_SHAPES } from '../src/lib/game/vehicles'
 import { terrain } from './fixture'
 
@@ -27,23 +26,23 @@ const tank = HULL_SHAPES[TANK]
 /** Model +x along world +x (lib/game/obstacles.ts: `(cos turn, −sin turn)`). */
 const here = { x: 0, z: 0, turn: 0 }
 
-/** A plane rising `slope` exe units a unit along x, whole in the exe's units
- * as `Map::SampleHeight` answers, in game units Y-down. */
+/** A plane rising `slope` a unit along x, whole as `Map::SampleHeight` answers,
+ * Y-down. */
 const plane =
   (slope: number): Ground =>
   (x) =>
-    fromExeY(0 - Math.trunc(slope * x))
+    0 - Math.trunc(slope * x)
 
 /** How deep the deepest of the four bottom corners stands under the ground,
- * in the exe's whole units: positive under, negative when all four are over. */
+ * in whole units: positive under, negative when all four are over. */
 function deepestUnder(y: number, tilt: HullTilt, ground: Ground): number {
   const rotate = leanBasis(here.turn, tilt)
   const depths: number[] = []
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const p = rotate({ x: sx * tank.along, y: tank.up, z: sz * tank.across })
-      const corner = Math.trunc(-toExeY(y + p.y))
-      depths.push(-toExeY(ground(Math.trunc(here.x + p.x), Math.trunc(here.z + p.z))) - corner)
+      const corner = Math.trunc(-(y + p.y))
+      depths.push(-ground(Math.trunc(here.x + p.x), Math.trunc(here.z + p.z)) - corner)
     }
   }
   return Math.max(...depths)
@@ -98,7 +97,7 @@ test.describe('the ground half: a corner of the collider at or under the ground'
   test('a corner exactly on the ground counts; one a whole unit over it does not', { tag: '@nodata' }, () => {
     const flat = plane(0)
     // A level TANK whose bottom face is at the exe's height 0, then 1 over it.
-    const bottomAt = (exe: number): number => fromExeY(-exe) - tank.up
+    const bottomAt = (exe: number): number => -exe - tank.up
     // exe: 0x40E80C — a corner whose ground is at or above it counts.
     expect(boxOnGround({ ...here, y: bottomAt(0), pitch: 0, roll: 0 }, tank, flat)).toBe(true)
     expect(boxOnGround({ ...here, y: bottomAt(1), pitch: 0, roll: 0 }, tank, flat)).toBe(false)

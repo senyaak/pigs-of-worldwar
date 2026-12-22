@@ -273,7 +273,7 @@ export function stepTripped(mine: Tripped, delta: number, ground: MineGround, em
  *
  * Both stand on the projectile's own centre, made whole
  * (lib/game/burstPoint.ts, 0x432862..0x4328A8): half its box over the underside
- * it lies on, 32 of the exe's height over the ground where it rests
+ * it lies on, 32 over the ground where it rests
  * (`weapons/fire/blast-push-projectile.md` § Where the blast is centred).
  */
 export function blow(mine: MineBody, world: MineBlastWorld, emit: Emit): void {

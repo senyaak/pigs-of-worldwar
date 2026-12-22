@@ -290,6 +290,9 @@ test.describe('the passenger goes out by the vehicle\'s own door', () => {
     expect(scene.adopted).toEqual([])
     // exe: objects/getting-inside.md, 0x469C23 — facing the arm's own way.
     expect(Math.sin(out.heading)).toBeCloseTo(1, 9)
+    // exe: turns/clock-hold.md § The door button, 0x46A45E, 0x46E3E9, 0x47361D —
+    // the clip's end is one shot, with the 60 the passenger was handed.
+    expect(scene.heard.filter((event) => event.kind === 'shot')).toEqual([{ kind: 'shot', pig: out.id, skill: 60 }])
   })
 
   test('the driver can put the next one out the same turn', { tag: '@nodata' }, () => {
@@ -426,6 +429,8 @@ test.describe('#737 R5 EJECT picks a phantom', () => {
     run(scene, CLIP_SECONDS + 4 * FRAME)
     expect(scene.indoors.inside(phantom)).toBe(mount)
     expect(scene.ejects.live()).toBe(0)
+    // exe: 0x46E704, 0x47361D — its climb in ends in the shot of 60 as well.
+    expect(scene.heard.filter((event) => event.kind === 'shot')).toEqual([{ kind: 'shot', pig: phantom.id, skill: 60 }])
   })
 
   test('WHEN its door scan names nothing THEN nothing happens and it stays on the list, where the exe crashes', { tag: '@nodata' }, () => {

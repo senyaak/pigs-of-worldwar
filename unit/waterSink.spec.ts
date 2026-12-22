@@ -23,7 +23,6 @@ import { createLobs } from '../src/lib/game/lobs'
 import { createMines } from '../src/lib/game/mines'
 import { NO_BODY } from '../src/lib/game/body'
 import { ObstacleField } from '../src/lib/game/obstacles'
-import { fromExeY } from '../src/lib/game/terrain'
 import { sinkFor, startSink } from '../src/lib/game/waterSink'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
@@ -122,15 +121,14 @@ const watch = (
 
 /** exe: 0x437D3B — the douse sets the sink counter to 0x19 frames. */
 const FRAMES = 0x19
-/** exe: 0x435FCA — the body's y lowered by 0x20 a frame; a height, so through
- * `fromExeY` (16 in this world). */
-const STEP = fromExeY(0x20)
+/** exe: 0x435FCA — the body's y lowered by 0x20 a frame. */
+const STEP = 0x20
 /** The steps of the battle's clock that 25 of the exe's frames take: from the
  * douse's frame, whose step lowers it, to the 26th, which ends it
  * (water-douse.md § Step by step). */
 const SINK_STEPS = Math.round((FRAMES * FRAME_SECONDS) / STEP_SECONDS)
 /** exe: water-douse.md § Step by step — where it stands after each of steps
- * 1..25, below where it touched: 32 to 800, so 16 to 400 in this world. It
+ * 1..25, below where it touched: 32 to 800. It
  * is never seen at the touch itself. */
 const DEPTHS = Array.from({ length: FRAMES }, (_, k) => (k + 1) * STEP)
 
@@ -149,7 +147,7 @@ test('R1: a 15 ROCKET the water puts out stops dead and sinks 32 a frame for 25 
   // exe: water-one-handler-no-depth.md, 0x4A9EE0 — stopped where it touched,
   // on the water line (the sheet is at 0 here), with no speed left.
   expect(sink.at.y).toBeCloseTo(0, 6)
-  // exe: 0x435FA8..0x435FE0 — 0x20 a frame (16 in this world), one frame at a
+  // exe: 0x435FA8..0x435FE0 — 0x20 a frame, one frame at a
   // time, and nothing else moving it.
   expect(sink.depths).toEqual(DEPTHS)
   // exe: 0x437D3B, 0x435FF0 — 25 frames, and on the last it is finished.
@@ -203,8 +201,8 @@ test("the douse's own frame lowers it: 32..800 under the touch on frames 1..25, 
   }
   // exe: water-douse.md § Step by step, 0x435FC5 — 32 lower on each of
   // steps 1..25: 32, 64, … 800 under where it touched.
-  expect(heights).toEqual(Array.from({ length: FRAMES }, (_, k) => fromExeY(32 * (k + 1))))
+  expect(heights).toEqual(Array.from({ length: FRAMES }, (_, k) => 32 * (k + 1)))
   // exe: water-one-handler-no-depth.md § The measurement that matters — 800
   // units under the line before it is finished.
-  expect(body.y).toBe(fromExeY(800))
+  expect(body.y).toBe(800)
 })

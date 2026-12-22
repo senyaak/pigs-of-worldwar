@@ -23,17 +23,14 @@
 // Neither effect turns its offset with the pack: the rotate byte `[+0xD0]` is
 // the constructor's ninth argument and both pass 0 (0x4878D5, 0x48A428).
 //
-// Pure, game space (Y-down), stepped in whole exe frames. A vertical length
-// out of the exe goes through `fromExeY`, as lib/game/jetpack.ts does with its
-// own; the particle types' own numbers are the setters' (`MoteKind`), and the
-// particles themselves and their per-frame loop are every effect's
-// (lib/game/motes.ts).
+// Pure, game space (Y-down), stepped in whole exe frames. The particle types'
+// own numbers are the setters' (`MoteKind`), and the particles themselves and
+// their per-frame loop are every effect's (lib/game/motes.ts).
 
 import { advanceMotes } from './motes'
 import type { Mote, MoteKind } from './motes'
 import type { Point } from './pose'
 import type { Random } from './random'
-import { fromExeY } from './terrain'
 
 /** 0x21's particle, type 0x17 (0x486F2D): grey, shrinking, ten frames. */
 export const EXHAUST_SPARK: MoteKind = {
@@ -82,10 +79,10 @@ export const PUFF_COUNT = 5
 /** The offset off the pack: 100 behind along the launch heading (0x432510,
  * `0x44E620(map, −100, yaw)`) and 150 below (`push 0xFFFFFF6A`, 0x432547). */
 export const EXHAUST_BEHIND = 100
-export const EXHAUST_BELOW = fromExeY(150)
+export const EXHAUST_BELOW = 150
 /** 0x21's particles go down 100 a frame (0x48AF30, `add ebx, −0x64`) plus the
  * pack's velocity times 1/256 (0x4BD3F4). */
-export const SPARK_DROP = fromExeY(100)
+export const SPARK_DROP = 100
 export const SPARK_CARRY = 1 / 256
 
 /** Everything of the jetpack's smoke at once. */

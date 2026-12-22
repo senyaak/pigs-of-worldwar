@@ -6,7 +6,6 @@
 // 0x49E720, and § Does a hull fall? for the move that nothing limits.
 
 import { test, expect } from '@playwright/test'
-
 import { HULL_SHAPES } from '../src/lib/game/vehicles'
 import { levelLean } from '../src/lib/game/hullLean'
 import type { Ground } from '../src/lib/game/hullLean'
@@ -14,7 +13,6 @@ import { hullProbes } from '../src/lib/game/hullProbes'
 import { probesBody, setDownBody, setDownBox, setDownGround, setDownInPlace, wholeSetDown } from '../src/lib/game/hullSetDown'
 import type { Building } from '../src/lib/game/indoors'
 import { cellsOf } from '../src/lib/game/mapCells'
-import { fromExeY, toExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
 const TANK = 3
@@ -107,44 +105,36 @@ test.describe('R2 the height is written back as a WHOLE number', () => {
   // 0x4AE390, which truncates) and each clearance again (0x49E53D); 0x49E720
   // takes the least off the height cut toward zero (0x49E762, 0x49E767) and
   // writes that whole number back (0x49E769..0x49E783). So the stored height
-  // is `w − trunc(w − asked)`, `w` the old height's whole part — all in the
-  // exe's heights, which are twice ours (lib/game/terrain.ts, `HEIGHT_SCALE`
-  // 1, `fromExeY` halves): whole in the exe is a multiple of 0.5 here.
+  // is `w − trunc(w − asked)`, `w` the old height's whole part.
 
-  test('WHEN the probes ask for a height with a fraction THEN it is stored whole in the exe’s units', { tag: '@nodata' }, () => {
-    // Ground at −500.6 (Y-down) asks for the body at −596.6: the exe's −1193.2.
+  test('WHEN the probes ask for a height with a fraction THEN it is stored whole', { tag: '@nodata' }, () => {
+    // Ground at −500.6 (Y-down) asks for the body at −596.6.
     const ground = (): number => -500.6
     expect(probesBody(here, level, tank, ground)).toBeCloseTo(-596.6, 9)
-    expect(toExeY(-596.6)).toBeCloseTo(-1193.2, 9)
-    // From 0, below it: w − asked = 1193.2 of the exe's, cut to 1193, so
-    // −1193, which is −596.5 of ours — 0.1 short of where it was asked, on
-    // the side it came from (not −596, a cut in our own units).
-    expect(setDownBody(here, level, tank, ground, 0)).toBe(-596.5)
-    expect(setDownBody(here, level, tank, ground, 0)).toBe(fromExeY(-1193))
-    // From −1000 (the exe's −2000), above it: w − asked = −806.8, cut toward
-    // zero to −806, so −1194, which is −597 — 0.4 short, again on the side it
-    // came from (not floor, not round).
+    // From 0, below it: w − asked = 596.6, cut to 596, so −596 — 0.6 short of
+    // where it was asked, on the side it came from.
+    expect(setDownBody(here, level, tank, ground, 0)).toBe(-596)
+    // From −1000, above it: w − asked = −403.4, cut toward zero to −403, so
+    // −597 — 0.4 short, again on the side it came from (not floor, not round).
     expect(setDownBody(here, level, tank, ground, -1000)).toBe(-597)
-    // Already standing where it is asked: its own whole part, −1193 of the
-    // exe's, −596.5.
-    expect(setDownBody(here, level, tank, ground, -596.6)).toBe(-596.5)
+    // Already standing where it is asked: its own whole part, −596.
+    expect(setDownBody(here, level, tank, ground, -596.6)).toBe(-596)
   })
 
   test('…the cut, alone', { tag: '@nodata' }, () => {
     // exe: 0x4AE390 — the FPU's rounding set to truncate (control word | 0xC00).
-    expect(wholeSetDown(0, -596.6)).toBe(-596.5)
+    expect(wholeSetDown(0, -596.6)).toBe(-596)
     expect(wholeSetDown(-1000, -596.6)).toBe(-597)
-    expect(wholeSetDown(0, 596.6)).toBe(596.5)
+    expect(wholeSetDown(0, 596.6)).toBe(596)
     expect(wholeSetDown(1000, 596.6)).toBe(597)
-    // The old height's fraction is cut first (0x49E762): from 10.9, the exe's
-    // 21.8, it is 21, 10.5 of ours, even asked to stay at 10.9.
-    expect(wholeSetDown(10.9, 10.9)).toBe(10.5)
-    // The least step is one of the exe's units, half of ours: asked 0.75 (the
-    // exe's 1.5) from 0, it goes to 0.5.
-    expect(wholeSetDown(0, 0.75)).toBe(0.5)
-    // A height whole in the exe's units is stored as it is.
+    // The old height's fraction is cut first (0x49E762): from 10.9 it is 10,
+    // even asked to stay at 10.9.
+    expect(wholeSetDown(10.9, 10.9)).toBe(10)
+    // The least step is one unit: asked 1.5 from 0, it goes to 1.
+    expect(wholeSetDown(0, 1.5)).toBe(1)
+    // A whole height is stored as it is.
     expect(wholeSetDown(-37.25, -596)).toBe(-596)
-    expect(wholeSetDown(-37.25, -596.5)).toBe(-596.5)
+    expect(wholeSetDown(-37.25, -597)).toBe(-597)
   })
 
   test('…in place, and the box follows the whole body', { tag: '@nodata' }, () => {
@@ -155,10 +145,9 @@ test.describe('R2 the height is written back as a WHOLE number', () => {
       lean: levelLean(),
       box: { id: 1, x: 300, z: -200, turn: 0.4, top: -1000, bottom: -616, halfX: 320, halfZ: 192, sloped: false }
     } as Pick<Building, 'box' | 'kind' | 'lean'>
-    // From −712 (the exe's −1424), above it (Y-down): asked −196.25 (−392.5),
-    // w − asked = −1031.5, cut toward zero to −1031, so the body is −393 of
-    // the exe's, −196.5, and the bottom −100.5.
-    expect(setDownInPlace(one, () => -100.25)).toEqual({ x: 300, z: -200, turn: 0.4, top: -484.5, bottom: -100.5 })
+    // From −712, above it (Y-down): asked −196.25, w − asked = −515.75, cut
+    // toward zero to −515, so the body is −197 and the bottom −101.
+    expect(setDownInPlace(one, () => -100.25)).toEqual({ x: 300, z: -200, turn: 0.4, top: -485, bottom: -101 })
   })
 })
 
@@ -221,57 +210,52 @@ test.describe('R1 (#518) the height under a probe is the exe’s whole number', 
   // exe: objects/vehicle-collision.md § The contact gather — the probe loop
   // calls `Map::SampleHeight` (0x49E529) at the cut x and z and sign-extends
   // its 16-bit answer (`movsx`, 0x49E52E); terrain/height.md § Two
-  // triangles, 0x4A5140, the sampler. Its heights are the exe's, twice ours
-  // (`fromExeY` halves them back).
+  // triangles, 0x4A5140, the sampler, over the file's heights halved as they
+  // load (0x4A568B..0x4A5698).
 
-  test('WHEN a probe asks the ground THEN it is the sampler’s whole number, brought back through fromExeY', { tag: '@nodata' }, () => {
-    // Ground 100 up at x = 0 and 101 from the next vertex on (x = 512).
-    const query = terrain((x) => (x >= 512 ? 101 : 100))
+  test('WHEN a probe asks the ground THEN it is the sampler’s whole number', { tag: '@nodata' }, () => {
+    // Ground 100 up at x = 0 and 102 from the next vertex on (x = 512): 50 and
+    // 51 in the cells.
+    const query = terrain((x) => (x >= 512 ? 102 : 100))
     const probed = setDownGround(cellsOf(query))
-    // The remake's plane under x = 352 is 100.6875 up…
-    expect(query.height(352, 0)).toBeCloseTo(-100.6875, 9)
-    // exe: 0x4A51EC — …and the sampler there is 2·(100 + (1·352 >> 9)) = 200
-    // of its units: the product shifted down, then doubled. 100 of ours.
-    expect(probed(352, 0)).toBe(fromExeY(-200))
+    // The remake's plane under x = 352 is 101.375 up…
+    expect(query.height(352, 0)).toBeCloseTo(-101.375, 9)
+    // exe: 0x4A51EC — …and the sampler there is 2·(50 + (1·352 >> 9)) = 100:
+    // the product shifted down, then doubled.
     expect(probed(352, 0)).toBe(-100)
     // The level TANK at x = 256 has probes at x = 160, 256 and 352: all ask
-    // for 100 up, so the body stands at −196, not the plane's −196.6875.
+    // for 100 up, so the body stands at −196, not the plane's −197.375.
     expect(probesBody({ x: 256, z: 0, turn: 0 }, level, tank, probed)).toBe(-196)
-    expect(probesBody({ x: 256, z: 0, turn: 0 }, level, tank, (x, z) => query.height(x, z))).toBeCloseTo(-196.6875, 9)
+    expect(probesBody({ x: 256, z: 0, turn: 0 }, level, tank, (x, z) => query.height(x, z))).toBeCloseTo(-197.375, 9)
   })
 
-  test('WHEN the ground has a fraction in the exe’s units THEN the set-down stands on the sampler, up to 4 of its units under the plane', { tag: '@nodata' }, () => {
+  test('WHEN the ground under a probe has a fraction THEN the set-down stands on the sampler, less than 4 under the plane', { tag: '@nodata' }, () => {
     // One raised vertex, (512, −512), 100 up; every other one 0. The probe
     // at (511, −511) is in the far triangle (fz = 511 ≥ 512 − fx = 1), one
     // unit in from that vertex on both axes.
     const query = terrain((x, z) => (x === 512 && z === -512 ? 100 : 0))
     const probed = setDownGround(cellsOf(query))
-    // exe: 0x4A5227, 0x4A523E — its two products, (0 − 100)·1 each, are each
-    // shifted down 9: −100/512 floors to −1, twice. So 2·(100 − 1 − 1) = 196
-    // of the exe's units, 98 of ours…
-    expect(probed(511, -511)).toBe(-98)
-    // …where the plane is 100 − 2·100/512 = 99.609375 up: 199.21875 of the
-    // exe's. The sampler is under it by 3.21875 — under 4, the bound of two
-    // floors of under one stored unit, doubled (0x4A5246).
+    // exe: 0x4A5227, 0x4A523E — its two products, (0 − 50)·1 each off the
+    // cell's 50, are each shifted down 9: −50/512 floors to −1, twice. So
+    // 2·(50 − 1 − 1) = 96…
+    expect(probed(511, -511)).toBe(-96)
+    // …where the plane is 100 − 2·100/512 = 99.609375 up. The sampler is under
+    // it by 3.609375 — under 4, the bound of two floors of under one stored
+    // unit, doubled (0x4A5246).
     expect(query.height(511, -511)).toBeCloseTo(-99.609375, 9)
-    expect(toExeY(probed(511, -511) - query.height(511, -511))).toBeCloseTo(3.21875, 9)
     // A TANK centred there, level: its centre probe asks (511, −511) and is the
-    // highest of the five, so the body is set down 96 over the sampler's 98,
-    // at −194 — not over the plane's 99.609375 (−195.609375, −195.5 whole).
-    expect(probesBody({ x: 511, z: -511, turn: 0 }, level, tank, probed)).toBe(-194)
-    expect(setDownBody({ x: 511, z: -511, turn: 0 }, level, tank, probed, -194)).toBe(-194)
-    expect(setDownBody({ x: 511, z: -511, turn: 0 }, level, tank, (x, z) => query.height(x, z), -194)).toBe(-195.5)
+    // highest of the five, so the body is set down 96 over the sampler's 96,
+    // at −192 — not over the plane's 99.609375 (−195.609375, −195 whole).
+    expect(probesBody({ x: 511, z: -511, turn: 0 }, level, tank, probed)).toBe(-192)
+    expect(setDownBody({ x: 511, z: -511, turn: 0 }, level, tank, probed, -192)).toBe(-192)
+    expect(setDownBody({ x: 511, z: -511, turn: 0 }, level, tank, (x, z) => query.height(x, z), -192)).toBe(-195)
   })
 
-  test('WHEN the sampler’s answer is past 16 bits THEN it is read as its signed low word', { tag: '@nodata' }, () => {
-    // exe: 0x49E52E — a signed word read: only the low 16 bits of the sampler's
-    // answer, signed. A vertex 20000 up is 40000 of the exe's units, read as
-    // 40000 − 65536 = −25536: the ground 12768 of ours DOWN, Y-down positive.
-    // No map that places a ground vehicle reaches it
-    // (docs/facts/vehicles/set-down-and-lean.md).
-    const probed = setDownGround(cellsOf(terrain(() => 20000)))
-    expect(probed(0, 0)).toBe(12768)
-    // Under the word, the answer is kept: 16000 up is 32000, −16000 of ours.
-    expect(setDownGround(cellsOf(terrain(() => 16000)))(0, 0)).toBe(-16000)
+  test('WHEN the ground is as high or as low as a file can hold it THEN the probe’s 16-bit read keeps it', { tag: '@nodata' }, () => {
+    // exe: 0x49E52E reads the answer as a signed word, and the answer is twice
+    // a halved int16 (0x4A568B..0x4A5698): 32767 loads as 16383 and samples
+    // 32766, −32768 as −16384 and −32768. Both fit it, so no map wraps.
+    expect(setDownGround(cellsOf(terrain(() => 32767)))(0, 0)).toBe(-32766)
+    expect(setDownGround(cellsOf(terrain(() => -32768)))(0, 0)).toBe(32768)
   })
 })

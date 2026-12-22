@@ -26,7 +26,6 @@ import {
   throwStreamers
 } from '../src/lib/game/streamers'
 import type { Streamer } from '../src/lib/game/streamers'
-import { fromExeY } from '../src/lib/game/terrain'
 import { moteSprite } from '../src/renderer/src/three/moteSprite'
 
 /** A random stream that hands out `first` in order and `rest` after: the launch
@@ -40,7 +39,7 @@ const scripted = (first: number[], rest = 0.5): Random => {
 /** High enough that a head never reaches the floor in its fifty frames: the
  * fastest fall from an up of 200 is ~18300 exe units, and the floor is 5000 under
  * the exe's zero. */
-const HIGH = { x: 1000, y: -fromExeY(20000), z: -2000 }
+const HIGH = { x: 1000, y: -20000, z: -2000 }
 
 const heads = (one: Streamer): number => streamerMotes(one).filter((m) => m.kind === STREAMER_HEAD).length
 
@@ -54,8 +53,8 @@ test('effect 0x03 throws three to seven children, each with its own launch', { t
   const [first, second] = throwStreamers(HIGH, scripted([0, 0, 0, 0.999, 0.5, 0.25, 0.75, 0, 0, 0]))
   // exe: 0x4882C1..0x4882F9 — dx, dz = rand() % 800 − 400, up = rand() % 200 + 200.
   const launch = (one: Streamer): number[] => [one.lead.dx, one.lead.dy, one.lead.dz]
-  expect(launch(first)).toEqual([-400, -fromExeY(200), 399])
-  expect(launch(second)).toEqual([0, -fromExeY(250), 200])
+  expect(launch(first)).toEqual([-400, -200, 399])
+  expect(launch(second)).toEqual([0, -250, 200])
   // exe: 0x48830A — three particles of type 6 at the effect's position, all on
   // the one launch; the rest of the thirty slots (effects/system.md) are dead.
   expect(first.slots).toHaveLength(STREAMER_SLOTS)
@@ -145,7 +144,7 @@ test('the head arcs over and falls: up first, then down by 30 a step', { tag: '@
   // exe: 0x48A73E..0x48A756 — gravity before the move, `dy -= 30`, from an up of
   // 200: the head rises to 570 over its start (effects/streamers.py, "dy 200:
   // highest 570") and is falling past it after that. Y-down, so up is a smaller y.
-  expect(Math.min(...ys)).toBeCloseTo(HIGH.y - fromExeY(570))
+  expect(Math.min(...ys)).toBeCloseTo(HIGH.y - 570)
   expect(ys[19]).toBeGreaterThan(HIGH.y)
   // …and sideways it keeps its launch: x went −400 a step (rand 0 → −400).
   expect(child.lead.x).toBe(HIGH.x - 400 * 20)
@@ -153,13 +152,13 @@ test('the head arcs over and falls: up first, then down by 30 a step', { tag: '@
 
 test('the floor at exe y −5000 retires the head and cuts the trail short', { tag: '@nodata' }, () => {
   // exe: 0x48A75A..0x48A762 — y under −5000 (0xEC78) sets the age to 100. In game
-  // space that is a y past fromExeY(5000).
-  expect(MOTE_FLOOR).toBe(fromExeY(5000))
+  // space that is a y past 5000.
+  expect(MOTE_FLOOR).toBe(5000)
   // From a start at the exe's y = 0 with an up of 300 the head is under −5000 on
   // step 31 (exe: effects/streamers.py, "dy 300: … under -5000 on step 31").
   const random = scripted([0, 0.5, 0.5, 0.5])
   const [child] = throwStreamers({ x: 0, y: 0, z: 0 }, random)
-  expect(child.lead.dy).toBe(-fromExeY(300))
+  expect(child.lead.dy).toBe(-300)
   let step = 0
   let lastTrail = 0
   while (heads(child) > 0) {

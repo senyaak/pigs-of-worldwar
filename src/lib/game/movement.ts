@@ -18,7 +18,7 @@
 // wedge counter (lib/game/locomotion.ts).
 
 import { fromExeSpeed } from './ballistics'
-import { clampToWorld, fromExeY } from './terrain'
+import { clampToWorld } from './terrain'
 import type { WalkGrant } from './walkGrant'
 
 /**
@@ -65,9 +65,8 @@ export const walkBackSpeed = (grant: WalkGrant): number => fromExeSpeed((WALK_BA
 export const WALK_BACK_REQUEST = 32
 
 /** How far under the feet a sweep looks for something to stand on before the
- * pig is standing on nothing (exe 0x4BD340, 32.0, in its own vertical scale —
- * see `fromExeY`; lib/game/nothingUnder.ts). */
-export const STEP_DOWN = fromExeY(32)
+ * pig is standing on nothing (exe 0x4BD340, 32.0; lib/game/nothingUnder.ts). */
+export const STEP_DOWN = 32
 
 /** A fall keeps this much of the walking speed horizontally
  * (exe `|nDist| * 3 / 2`). */
