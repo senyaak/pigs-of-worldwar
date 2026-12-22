@@ -20,6 +20,11 @@
 //   (`objects/airship-camera.md` § The burst, § When the third bomb comes
 //   down on water). The camera then stands where mode 1 left it, at the
 //   strike's seat, turned on the bomb (lib/game/strikeCamera.ts);
+// - a TNT the camera was on as the clock ran out, ended, hands it on the same
+//   way (0x4357F9..0x435886, lib/game/chargeCamera.ts), and a turn the clock
+//   ends with nothing in the pig's hand asks for mode 2 on the pig
+//   (0x49445E, lib/game/battle/runOut.ts). Both start from where the SCREEN's
+//   camera stands, which the battle is told (`setLens`);
 // - the camera is updated once a frame after the frame's steps (0x49FEA0 at
 //   0x47FC3E), the battle clock running in hundredths
 //   (`scale/frame-rate.md` § The battle clock);
@@ -116,6 +121,19 @@ export interface BlastCamera {
    * space, Y-down) as mode 1 left it (0x434212..0x434221,
    * 0x435878..0x435886). */
   marker(eye: Point, at: Point): void
+  /** Where the screen's camera stands and looks, told once a picture: the
+   * chase is the renderer's own (three/chase.ts), and the two below go on from
+   * it. It is a place to draw from and nothing the battle reads: each machine
+   * has its own. A battle with no screen never tells it, and they start from
+   * behind the pig, where a turn is watched from. */
+  setLens(pose: TargetPose): void
+  /** The charge `pig` laid ended with the camera on it: a marker at its place
+   * and mode 2, from where the camera stands (0x4357F9..0x435886). The entry
+   * drops the marker (0x4A1452..0x4A145F), so it holds there. */
+  burst(pig: Pig): void
+  /** `Game::EndTurn`: mode 2 on `pig`, who is the subject already, from where
+   * the camera stands (0x49445E). The view turns onto the middle of its box. */
+  follow(pig: Pig): void
   /** One battle step: a whole exe frame at a time, the hand first, then the
    * handler. */
   update(delta: number, look: BlastLook): void
@@ -166,6 +184,16 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
    * own, the middle of the box, so the handover does not tilt a view that stays
    * on the same pig; the suicide's and the strike's is the origin. */
   let pointOf: (pig: Pig) => Spot = bodyOf
+
+  /** The screen's camera, as it was last told. */
+  let lens: TargetPose | null = null
+  /** …or, with no screen, the view a turn opens on: behind the pig on mode 4's
+   * blade row (0x48FB2E). */
+  const standing = (pig: Pig): TargetPose => {
+    if (lens !== null) return lens
+    const { camera, look } = restingCamera(middleOf(pig), yawOfHeading(pig.heading), BLADE_REST)
+    return { camera, ...look }
+  }
 
   /** The field as the picker reads it, this frame. */
   const read = (): BlastPig[] =>
@@ -242,6 +270,27 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
       const aim = bearingPitch(whole(camera), whole(upright(at)))
       pointOf = bodyOf
       view = openBlastView(camera, aim, { kind: SubjectKind.Thing }, read(), ground, ROW_REACH, EMPTY_SLOTS)
+      frozen = false
+      carry = 0
+    },
+    setLens(pose) {
+      lens = pose
+    },
+    burst(pig) {
+      const from = standing(pig)
+      pointOf = middleOf
+      view = openBlastView(from.camera, from, { kind: SubjectKind.Thing }, read(), ground, ROW_REACH, EMPTY_SLOTS)
+      frozen = false
+      carry = 0
+    },
+    follow(pig) {
+      const from = standing(pig)
+      pointOf = middleOf
+      // The latch's two slots hold what the sound call before it left
+      // (0x490049), which goes into the sound library: the machine's. Empty
+      // ones put it up from every view that looks down at the pig, whose pitch
+      // is near a whole turn of 4096ths.
+      view = openBlastView(from.camera, from, { kind: SubjectKind.Pig, pig: pig.id }, read(), ground, ROW_REACH, EMPTY_SLOTS)
       frozen = false
       carry = 0
     },
