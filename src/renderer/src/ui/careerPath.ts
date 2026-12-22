@@ -72,7 +72,7 @@ export interface CareerPath {
   state(): 'open' | 'closed'
   handle(action: string): void
   tick(): void
-  draw(context: CanvasRenderingContext2D, sprites: SpriteSet, lit: Font): void
+  draw(context: CanvasRenderingContext2D, sprites: SpriteSet, lit: Font, titled: Font): void
   use(bank: Bank): void
   selected(): number
   labels(): string[]
@@ -139,12 +139,12 @@ export function initCareerPath(handlers: {
     tick() {
       blink = !blink
     },
-    draw(context, sprites, lit) {
+    draw(context, sprites, lit, titled) {
       if (!open) return
-      const centred = (text: string, box: { x: number; y: number; width: number }): void =>
-        lit.draw(context, text, Math.round(box.x + (box.width - lit.measure(text)) / 2), box.y)
-      centred(feText(TITLE_TEXT), TITLE)
-      centred(feText(ROW_TEXT + selection), NAMES[selection])
+      const centred = (font: Font, text: string, box: { x: number; y: number; width: number }): void =>
+        font.draw(context, text, Math.round(box.x + (box.width - font.measure(text)) / 2), box.y)
+      centred(titled, feText(TITLE_TEXT), TITLE)
+      centred(lit, feText(ROW_TEXT + selection), NAMES[selection])
       ICONS.forEach((name, i) => {
         if (i === selection && blink) return
         context.drawImage(sprites.get(name).image, ICON.x + ICON.step * i, ICON.y)

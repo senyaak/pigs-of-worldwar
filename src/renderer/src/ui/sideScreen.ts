@@ -62,6 +62,8 @@ import {
 import type { PlayerStage } from './playerDraw'
 import { playerLayout } from './playerLayout'
 import type { PlayerLayout } from './playerLayout'
+import { TitledKind } from './titleBox'
+import { titleFont } from './titlePrinter'
 import type { OverlayView } from './playerScreen'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { PigSlot, SetUpSide, SideNumber } from '../../../lib/game/multiPlayerSetup'
@@ -167,6 +169,7 @@ export function initSideScreen(handlers: {
   let art: SpriteSet | null = null
   let lit: Font | null = null
   let plain: Font | null = null
+  let titled: Font | null = null
   let loaded = false
   let visible = false
 
@@ -301,8 +304,8 @@ export function initSideScreen(handlers: {
   const draw = (): void => {
     const context = canvas.getContext('2d')
     const one = side()
-    if (!context || !art || !lit || !plain || one === null) return
-    const stage: PlayerStage = { context, sprites: art, light: lit, dark: plain, layout, offset: driveOn.offset() }
+    if (!context || !art || !lit || !plain || !titled || one === null) return
+    const stage: PlayerStage = { context, sprites: art, light: lit, dark: plain, titled, layout, offset: driveOn.offset() }
     drawBoard(stage)
     const pig = pigOf(selection)
     if (pig !== null) {
@@ -395,6 +398,7 @@ export function initSideScreen(handlers: {
         bank = shared.bank
         lit = shared.lit
         plain = shared.plain
+        titled = titleFont(TitledKind.Player, shared)
         art = sprites
       } catch (error) {
         reportFailure("loading a MULTI-PLAYER side's PLAYER screen", error)

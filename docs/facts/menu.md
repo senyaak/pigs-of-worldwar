@@ -67,13 +67,14 @@
   plates; what is heard is `cog.wav`, one 32 ms tooth a tick, while the screen
   drives in or out.
 
-  **The WORDS have boxes of their own, and the whole frontend is CHARS2.**
-  The frontend builds one text object out of CHARS2/L/D and writes every
-  screen with it, title included — only screen 3 gets a CHARS3 — and which of
-  the three shades a line wears is the MEAN of the colour it is asked for
-  (over 100 light, under 50 dark). A line is centred across a box out of
-  `.data`, and the boxes ride the entrance: `MENU_TEXT` in `ui/barScreen.ts`
-  carries screen 1's, in pixels. **The rows' boxes do NOT carry the plates'
+  **The WORDS have boxes of their own, and the items are CHARS2.** The
+  frontend builds two text objects (`frontend/words-and-boxes.md`): CHARS3
+  (0x426B16), one atlas, for some titles and CREDITS' rows, and CHARS2/L/D
+  (0x426AA6) for everything else, where which of the three shades a line wears
+  is the MEAN of the colour it is asked for (over 100 light, under 50 dark). A
+  line is centred across a box out of `.data`, and the boxes ride the
+  entrance: `MENU_TEXT` in `ui/barScreen.ts` carries screen 1's rows, in
+  pixels. **The rows' boxes do NOT carry the plates'
   stagger** — the words stay put and the plate moves under them. And the two
   per-frame numbers the plate widget writes are the words riding the turn: a
   letter is cropped to `100 - |v|` per cent of its height and dropped by what
@@ -122,6 +123,23 @@
   CAREER PATH (209, 339) 237, CONTROLLER SETUP (231, 55) 300. The PLAYER
   screen's title IS the team's name (0x4287CB); its own fetext is never
   printed.
+- `[exe]` **A screen's TITLE is in the letters of its KIND**
+  (`frontend/name-entry.md` § The printer is CHARS3, 0x427951..0x42795D, the
+  table 0x427BD4). Kinds 0, 1, 2, 4 and 5 are titled in **CHARS3**, 30 tall:
+  NAME ENTRY and ENTER THE LEVEL CODE; MAIN MENU, ONE PLAYER and OPTIONS;
+  SELECT TEAM, MULTI-PLAYER and CHEAT LEVEL SELECT; the team's name on both
+  PLAYER screens. Kind 3 and every kind over 5 are titled in CHARS2, 16 tall:
+  LOAD GAME and SAVE ARMY, the confirm boxes, CAREER PATH, CONTROLLER SETUP,
+  MULTI-PLAYER SELECT LEVEL and the NETWORK screens. No screen of the remake
+  is of kind 3, which the PC never shows (`frontend/unentered-records.md`), or
+  of kind 4. CHARS3 is one atlas, so the title's colour changes nothing on it.
+  The line's top is the box's, never centred down it; across, a letter takes
+  its width and 3, a space 8, and the last 3 is not counted (0x431910). On the
+  machine the title turns over with its plate on all three records, cut and
+  dropped by the 30. The exe breaks a title wider than its box, and none is:
+  the widest are CHEAT LEVEL SELECT, 197 of 425, ONE PLAYER, 110 of 181, and a
+  name of thirteen Ms, 179 of 250. `ui/titlePrinter.ts`;
+  `unit/titlePrinter.spec.ts`, and off the canvas `e2e/001/title-font.spec.ts`.
 - `[exe]` **The PLAYER screen's BOARD is written by the title printer**, in
   a box of its own after the team's name (0x4287CB, the box (344, 572) 375
   at 0x4288F4: top 334, centred on 332). Every line's y is where its pen has

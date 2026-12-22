@@ -39,7 +39,6 @@ import { controller } from '../input/controller'
 import { MENU_BINDINGS } from '../input/actions'
 import { SCREEN, feText, loadFrontend } from './barScreen'
 import { byId } from './dom'
-import { FRONTEND_METRICS, loadFont } from './font'
 import type { Font } from './font'
 import { trackRows } from './mouseRows'
 import type { RowBox } from './mouseRows'
@@ -188,12 +187,9 @@ export function initCredits(handlers: {
     async load() {
       if (art) return
       try {
-        const [shared, letters] = await Promise.all([
-          loadFrontend(),
-          loadFont('CHARS3', { metrics: FRONTEND_METRICS })
-        ])
+        const shared = await loadFrontend()
         art = shared.art
-        font = letters
+        font = shared.big
       } catch (error) {
         reportFailure('loading CREDITS', error)
       }

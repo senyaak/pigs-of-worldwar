@@ -71,6 +71,7 @@ import { CODE_LENGTH } from '../../../lib/game/generated/levelCode'
 import type { Alphabet, NameEntry } from '../../../lib/game/nameEntry'
 import { reportFailure } from '../failures/report'
 import { TitledKind, titleBox } from './titleBox'
+import { printBigTitle, titleFont } from './titlePrinter'
 import { CHARS2_GLYPHS, GRID_BOX, ICON_RISE, gridCorner, keyPen, letterPen, nameGrid } from './nameGrid'
 import type { NameGrid } from './nameGrid'
 import { drawParticles, tickParticles } from './particles/list'
@@ -214,6 +215,7 @@ export function initNameScreen(handlers: {
   let art: SpriteSet | null = null
   let lit: Font | null = null
   let plain: Font | null = null
+  let titled: Font | null = null
   let loaded = false
   let visible = false
   let offset = 0
@@ -365,12 +367,18 @@ export function initNameScreen(handlers: {
    * once it has moved off its start pair (0x4278A0..0x4278BB). */
   const draw = (): void => {
     const context = canvas.getContext('2d')
-    if (!context || !art || !lit || !plain) return
+    if (!context || !art || !lit || !plain || !titled) return
     context.drawImage(art.get('pigbkpc1').image, 0, 0)
-    if (motion.drawn()) drawScreen(context, art, lit, plain)
+    if (motion.drawn()) drawScreen(context, art, lit, plain, titled)
   }
 
-  const drawScreen = (context: CanvasRenderingContext2D, art: SpriteSet, lit: Font, plain: Font): void => {
+  const drawScreen = (
+    context: CanvasRenderingContext2D,
+    art: SpriteSet,
+    lit: Font,
+    plain: Font,
+    titled: Font
+  ): void => {
     const screen = screenOffset()
     // The screen's own two axes ride everything; the FIELD carries a third of
     // its own, which does not move until the gate widget has walked.
@@ -463,10 +471,8 @@ export function initNameScreen(handlers: {
 
     // The title rides the field alone: its origin is (0, the field's y), so
     // the screen's own axes never reach it (0x428754).
-    words(context, lit, feText(TITLES[naming]), {
-      ...layout.text.title,
-      y: layout.text.title.y + alongField - offset
-    })
+    const { title } = layout.text
+    printBigTitle(context, titled, feText(TITLES[naming]), { ...title, y: title.y + alongField })
   }
 
   /** One frontend tick: the motion, the pointer's half of the cursor, and the
@@ -533,6 +539,7 @@ export function initNameScreen(handlers: {
         bank = shared.bank
         lit = shared.lit
         plain = shared.plain
+        titled = titleFont(TitledKind.NameEntry, shared)
         art = sprites
       } catch (error) {
         reportFailure('loading the name screen', error)
