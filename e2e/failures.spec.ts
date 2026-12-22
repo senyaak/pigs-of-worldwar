@@ -347,6 +347,41 @@ test('a battle that will not load ends its action as failed, not refused', async
   }
 })
 
+test('a battle that fails between two of its pieces lets go of them, and the next one opens', async () => {
+  // failures.md, "Kinds of failure"; issue #1492 R3: "what was made is let go,
+  // and nothing goes on building". A canvas that will not paint is the jetpack's
+  // smoke not made (three/jetpackArt.ts), with the ground and the squads up.
+  const realEnv = path.join(ROOT, 'real.env')
+  writeFileSync(realEnv, `GAME_DIR=${GAME_DIR}\n`)
+  const expected = /^\[failure\] opening CAMP: no paint$/
+  const launched = await launchApp({ envFile: realEnv, expected: [expected] })
+  try {
+    const { page } = launched
+    await expect(page.locator('#menu')).toBeVisible()
+    const canvas = await page.evaluateHandle(() => {
+      const context = CanvasRenderingContext2D.prototype
+      const { createRadialGradient } = context
+      context.createRadialGradient = () => {
+        throw new Error('no paint')
+      }
+      return { mend: () => Object.assign(context, { createRadialGradient }) }
+    })
+
+    const end = await openAction(page, 'CAMP')
+    expect(end).toMatchObject({ name: ActionName.OpenBattle, outcome: ActionOutcome.Failed, reason: 'no paint' })
+    await expect(line(page, 'opening CAMP: no paint')).toBeVisible()
+    await expect(page.locator('#menu')).toBeVisible()
+    await expect(page.locator('#battle')).toBeHidden()
+
+    // Nothing of the failed one is left: the next is drawn, and stepped.
+    await canvas.evaluate(({ mend }) => void mend())
+    await openBattle(page, 'CAMP')
+    expect(launched.errors.filter((e) => !expected.test(e))).toEqual([])
+  } finally {
+    await launched.app.close()
+  }
+})
+
 test('a battle whose shader does not compile fails as any other load does, and the next one opens', async () => {
   // failures.md, "Kinds of failure"; the level that will not open goes back to
   // where its page came from (docs/facts/loading-page.md § The bar). The driver

@@ -12,6 +12,7 @@ import type { BattleScene } from '../../three/battle'
 import type { BattleLink } from '../network/battleLink'
 import type { BattleExit } from '../battle'
 import type { LastScreen } from './lastScreen'
+import type { Load } from './load'
 import { DEFAULT_MAP } from './open'
 
 export interface UiState {
@@ -27,6 +28,9 @@ export interface UiState {
   /** How many opens have BEGUN since the app started (`open.ts`, `start`),
    * whether they went on to finish or not — `pow.opens()`. */
   opens: number
+  /** The loads under way, the first begun first (./load.ts): one, unless
+   * another battle was opened before the last was up. */
+  loads: Set<Load>
   /** What the opening card says on this map — null on a map the game names
    * nothing for (ui/titleCard.ts). */
   title: string | null
@@ -122,6 +126,7 @@ export const createUiState = (): UiState => ({
   query: null,
   map: DEFAULT_MAP,
   opens: 0,
+  loads: new Set<Load>(),
   title: null,
   battleText: [],
   cued: new Set<Cue>(),
