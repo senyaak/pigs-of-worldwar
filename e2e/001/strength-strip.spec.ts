@@ -11,7 +11,9 @@ import { TEAM_COLOURS } from '../../src/lib/game/nations'
 import { STRIP_WIDTH } from '../../src/lib/game/strengthStrip'
 import { expect, leaveBattle, test } from '../app'
 import { beginTurn, hud, landed, skipTurn } from '../controller'
+import { advance, advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { choose, startSkirmish } from '../menu'
+import { EXE_FRAME_MS } from '../view'
 
 type Page = import('@playwright/test').Page
 
@@ -43,11 +45,14 @@ const STRIP_LEFT = -120 + 1
  * (0x45EFB3..0x45EFF6, 0x45F152): there both rows are the side's own colour. */
 const STRIP_SEAM = 30 + 8
 
-/** The side a pixel of the strip's seam belongs to, by its colour, or −1. */
+/** The side a pixel of the strip's seam belongs to, by its colour, or −1. Read
+ * two frames on, or off the frame a held clock stands on. */
 const stripSeam = (page: Page, colours: readonly Colour[]): Promise<number[]> =>
   page.evaluate(
     async ({ authored, left, seam, width, colours }) => {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      if (!window.heldClock || !window.heldClock.held()) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      }
       const canvas = document.getElementById('battle-hud') as HTMLCanvasElement
       const scale = canvas.height / authored
       const centre = canvas.width / scale / 2
@@ -102,6 +107,12 @@ const runs = (seam: readonly number[], sides: number): Run[] =>
     })
     return best
   })
+/** The page's clock, ms: the game's own time while it is held. */
+const clockNow = (page: Page): Promise<number> => page.evaluate(() => performance.now())
+
+/** The bar's drop-in curve: ten frames, past its place and back (0x4D0190). */
+const DROP_FRAMES = 10
+
 /** Longer than any letter of a plate, shorter than either slice here. */
 const SLICE_RUN = 40
 
@@ -121,6 +132,7 @@ test('a death in a death match drops the strip and the score lines, up again aft
 
   // Side B's first pig, killed on side A's turn: the respawn's last call queues
   // the strip (exe: 0x467803).
+  await holdClock(page)
   await page.evaluate(() => {
     const { debug } = (window as unknown as StripWindow).pow
     debug.fell(debug.squads()[1].pigs[0].id)
@@ -128,17 +140,17 @@ test('a death in a death match drops the strip and the score lines, up again aft
   // exe: 0x45F095..0x45F0A6 — side A's slice is trunc(A / (A + B) · 240), a
   // pixel short, side B's the rest, A first in the side list's order; the
   // health is the sum the battle's start made (0x496939), the death not summed
-  // until the next turn's top (0x48FC83). Polled until the bar is at rest,
-  // its curve's overshoot past (0x4D0190).
+  // until the next turn's top (0x48FC83). Read once the bar is at rest, its
+  // curve's overshoot past: it crosses the place on its way down.
   const share = Math.trunc((strengths[0] * STRIP_WIDTH) / (strengths[0] + strengths[1]))
   const slices = async (): Promise<boolean> => {
     const [a, b] = runs(await stripSeam(page, colours), 2)
     return Math.abs(a.length - (share - 1)) <= 2 && Math.abs(b.length - (STRIP_WIDTH - share)) <= 2 && a.start < b.start
   }
-  await expect
-    .poll(slices, { message: 'side A\'s slice then side B\'s across the bar', timeout: 30_000, intervals: [50] })
-    .toBe(true)
-  const downAt = Date.now()
+  await advanceUntil(page, 'side A\'s slice then side B\'s across the bar', slices, 30_000)
+  const downAt = await clockNow(page)
+  await advance(page, DROP_FRAMES * EXE_FRAME_MS)
+  expect(await slices(), 'side A\'s slice then side B\'s, with the bar at rest').toBe(true)
   await page.screenshot({ path: test.info().outputPath('strength-strip-death.png') })
 
   // exe: 0x45F700 — the score lines at x 10, y 10 + 24 · rank: A killed, so
@@ -149,14 +161,14 @@ test('a death in a death match drops the strip and the score lines, up again aft
 
   // exe: 0x45EC95, 0x45E776..0x45E783 — 400 hundredths past the drop's first
   // frame, then it goes up.
-  await expect
-    .poll(async () => Math.max(...runs(await stripSeam(page, colours), 2).map((run) => run.length)), {
-      message: 'the strip goes up',
-      timeout: 15_000,
-      intervals: [50]
-    })
-    .toBeLessThan(SLICE_RUN)
-  const shownFor = (Date.now() - downAt) / 1000
+  await advanceUntil(
+    page,
+    'the strip up again',
+    async () => Math.max(...runs(await stripSeam(page, colours), 2).map((run) => run.length)) < SLICE_RUN,
+    15_000
+  )
+  const shownFor = ((await clockNow(page)) - downAt) / 1000
+  await letClockGo(page)
   expect(shownFor, 'seconds the strip was seen').toBeGreaterThan(3.3)
   expect(shownFor, 'seconds the strip was seen').toBeLessThan(5.5)
 

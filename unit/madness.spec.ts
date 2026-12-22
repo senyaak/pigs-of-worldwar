@@ -95,7 +95,7 @@ const field = (random: Random = CALM): Field => {
   pigs.push(acting)
   const loco = createLocomotion(query, acting.position.x, acting.position.z, 0)
   const frames = (count: number): void => {
-    for (let i = 0; i < count; i++) run.update(FRAME_SECONDS, { acting, loco })
+    for (let i = 0; i < count; i++) run.update(FRAME_SECONDS, { acting, loco, stepped: () => {} })
   }
   return { madness, run, pigs, acting, loco, heard, worn, aloft, frames }
 }
@@ -371,7 +371,7 @@ test.describe('#781: a pig walking home goes mad', () => {
       frame() {
         const [from, had] = [pig.position.x, pig.exertion]
         home.update(FRAME_SECONDS, { acting, walkAway: false, loco, fall: adopt, stepsTo: () => {} })
-        run.update(FRAME_SECONDS, { acting, loco })
+        run.update(FRAME_SECONDS, { acting, loco, stepped: () => {} })
         tireEveryone(core as unknown as BattleCore, FRAME_SECONDS)
         return { gone: pig.position.x - from, tired: pig.exertion - had, clip: worn.get(pig.id) }
       }
@@ -442,7 +442,7 @@ test.describe('#537: thrown out of a wall, a mad pig faces the throw', () => {
     madness.release(pigs)
     // It runs north (heading 0, no jitter under CALM) into the face, and past 25
     // frames wedged it is thrown out (0x46D79E, `Pig::EjectFromWall`).
-    for (let i = 0; i < 200 && aloft.length === 0; i++) run.update(FRAME_SECONDS, { acting, loco })
+    for (let i = 0; i < 200 && aloft.length === 0; i++) run.update(FRAME_SECONDS, { acting, loco, stepped: () => {} })
     expect(aloft, 'thrown out of the wall, into the flight').toEqual([pig])
     // exe: movement/flight-spin.md § The other turns, weapons/gas.md § MADNESS —
     // `[pig+0x3AE] > 0` (0x46FC85) and `[pig+0x3B0] == 1` (0x46FC9A), so

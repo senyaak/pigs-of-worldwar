@@ -7,7 +7,8 @@
 // taking the pig moving fastest as its second subject
 // (`objects/airship-camera.md` § Mode 2 with a marker for its subject,
 // 0x4A0250). That is built where the remake raises mode 2 so far, after 51
-// SUICIDE, 56 SHOCKWAVE and a strike's bomb (three/battle/blastWatch.ts);
+// SUICIDE, 56 SHOCKWAVE, a strike's bomb, a TNT the clock ran out over and a turn
+// the clock ended with empty hands (three/battle/blastWatch.ts);
 // after an ordinary shot the camera rode, whose blast marker raises it too
 // (`turns/crate-turn-camera.md` § The blast marker, 0x4357F9..0x435886), it is
 // not built yet (#1130, senyaak/pigs-disasm#903).

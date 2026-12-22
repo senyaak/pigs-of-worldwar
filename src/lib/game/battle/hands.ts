@@ -2,6 +2,7 @@
 // the disguise, the last resort, the gauge and the fuse, the weapon coming out
 // and the sights — all of it after the move, because it comes off the HAND bone.
 
+import { barrelCamFor } from '../barrelCam'
 import type { Pig } from '../game'
 import { switchedRow } from '../handRow'
 import { NOTHING_HIT, scopeAnswer } from '../scopeRay'
@@ -13,7 +14,7 @@ import { zoomsIn } from '../zoom'
 import type { BattleCore } from './core'
 import { useWeapon } from './firing'
 import { readyBarrel } from './gun'
-import { pigMayAct } from './mayAct'
+import { drawsAtOnce, pigMayAct } from './mayAct'
 
 /** The hands' frame; answers the weapon in hand. */
 export const advanceHands = (
@@ -83,11 +84,11 @@ export const advanceHands = (
     // …and a building's barrel jumps to it, which keys the gun's motor
     // (lib/game/battle/gun.ts).
     readyBarrel(core, acting, was)
-    // On foot only: `ReadyWeapon` puts no draw clip on a pig inside a mount, whose
-    // weapon is out at once (0x4690D5..0x4690DB, 0x4691B1..0x4691D2), so nothing of
-    // the clip is heard there and nobody heaves (lib/game/heave.ts).
-    const seated = core.indoors.inside(acting) !== null
-    state.readying = seated ? 0 : drawSeconds(acting.holding, core.clips)
+    // On foot only: `ReadyWeapon` puts no draw clip on a pig inside a mount, off
+    // the ground or in the water, whose weapon is out at once
+    // (0x4690D5..0x4690E7, 0x4691B1..0x4691D2), so nothing of the clip is heard
+    // there and nobody heaves (lib/game/heave.ts).
+    state.readying = drawsAtOnce(core) ? 0 : drawSeconds(acting.holding, core.clips)
     if (state.readying > 0) anim.playOnce(acting, weapon.readyClip)
   }
   state.readying = Math.max(0, state.readying - delta)
@@ -95,7 +96,16 @@ export const advanceHands = (
   // The rifle camera follows the hand while the view is down the barrel
   // (lib/game/scopeEye.ts)…
   const mayAct = pigMayAct(core)
-  core.scopeEye.update(acting, sights.scoped(state.holding, mayAct) && !core.dropIn.running())
+  const scoped = sights.scoped(state.holding, mayAct) && !core.dropIn.running()
+  core.scopeEye.update(acting, scoped)
+  // …and the barrel cam takes the barrel it looks along off the picture, until
+  // the key is let go (lib/game/hiddenBarrel.ts, 0x492E5D, 0x49290C)…
+  const housing = core.indoors.inside(acting)
+  core.hiddenBarrel.aim({
+    held: core.intent.sighting,
+    barrelCam: scoped && barrelCamFor(state.holding),
+    carrier: housing === null ? null : housing.id
+  })
   // …and the zooming two ask how far down the sights they may zoom: a ray from
   // the camera along its pitch and yaw, the aim and the pig's heading the
   // camera is drawn along (lib/game/scopeRay.ts, 0x495E64..0x495E75 →

@@ -76,7 +76,8 @@
   shot, the jetpack's pack, it refuses (0x490085).
   `turns/run-out-camera.md`. Code: `lib/game/chargeCamera.ts`,
   `lib/game/battle/runOut.ts`, `three/battle/chargeWatch.ts`; specs
-  `unit/runOutCamera.spec.ts`, `unit/handLook.spec.ts`.
+  `unit/runOutCamera.spec.ts`, `unit/handLook.spec.ts`,
+  `e2e/002/charge-camera.spec.ts`.
 - **Known gaps**, each the note's § Still open: the 0x4000 button in mode 11
   may hand the view to the map view (senyaak/pigs-disasm#154), not built;
   the snap branch (0x4A36C0..0x4A3894) no caller is seen taking, not built.
@@ -92,11 +93,17 @@
   flag stays down); asked for by the pass at 0x49780B..0x497821. Code:
   `lib/game/subjectCut.ts`, `lib/game/passCamera.ts`,
   `three/battle/passWatch.ts` (the `cut` view, on `chase.visit`); specs
-  `unit/subjectCut.spec.ts`, `e2e/002/hurt-visit.spec.ts`. The body here is still the pig's origin,
-  the hip (`lib/game/body.ts`), not the middle of its box the press view
-  looks at. Not built: the extra distance a pig on
-  a parachute adds, 25 a step (0x4A1E31..0x4A1E5E), which no pig carries at
-  the end of a turn.
+  `unit/subjectCut.spec.ts`, `e2e/002/hurt-visit.spec.ts`. Not built: the
+  extra distance a pig on a parachute adds, 25 a step (0x4A1E31..0x4A1E5E),
+  which no pig carries at the end of a turn.
+- `[exe]` **What mode 3 looks at is the pig's body**, alive or dying: the
+  middle of its box, 160 over the ground a pig stands or swims on (0x479860;
+  `damage/dying-camera.md` § The cut, `movement/collision-box.md` § Where the
+  box stands), so from its place 768 up it looks 31.3° down. A pig that sits
+  in a vehicle or a building has its body at the mount's, and the camera looks
+  at that (0x440124..0x44018D, 0x49A5F2..0x49A64D; `damage/dying-inside.md`
+  § Where the body is, and that it sleeps). Code: `visited`,
+  `lib/game/battle/view.ts`; spec `unit/visitedBody.spec.ts`.
 - `[exe]` **THE DYING PIG'S CAMERA, mode 3.** The pig the turn's end finds dead
   gets the same cut once: 1000 in front of it, 768 over flat ground and higher
   over a body on a rise, looking at it (0x4A1AB9, settled at 0x4A1C7F). Then
@@ -139,11 +146,19 @@
   `three/chase.ts` `barrel`; specs `unit/barrelCam.spec.ts`,
   `e2e/002/camera.spec.ts`. Its two black side bars and crosshair, and the
   rifle cam's mask, are the dashboard's ([hud.md](hud.md)).
-- `[gap]` **The barrel is not hidden while the barrel cam is up.** The exe
-  clears the barrel's draw byte on entering the view and sets it again the
-  frame the aim key goes up (`weapons/fire/barrel-cam.md` § The barrel is
-  hidden, 0x492E5D, 0x49290C); its three other callers (0x48F597, 0x492018,
-  0x493B8C) are not read. Not built.
+- `[exe]` **The pillbox's barrel is not drawn while the barrel cam is up.**
+  It goes the frame the view comes up with 45 or 46 in hand (0x492E5D), the
+  barrel alone: the pillbox stays. It is drawn again at the first of four: the
+  aim key let go (0x49290C), the shot, which for 45 and 46 is the press of FIRE
+  (0x493B8C), the pause opening (0x492018), and the turn handed on (0x48F597).
+  A key still down once the pause has closed takes the view back, and the
+  barrel goes again. The key is read in a turn's ordinary frames only, so a
+  clock that runs out down the view leaves the barrel hidden through the wait,
+  until the turn is handed on. No other view hides a barrel: those four only
+  ever show one, so a tank's and a big gun's are always drawn.
+  `objects/barrel-hidden.md`. Code: `lib/game/hiddenBarrel.ts`, drawn by
+  `three/mountArt.ts` `hideBarrel`; specs `unit/hiddenBarrel.spec.ts`,
+  `e2e/002/hidden-barrel.spec.ts` (the canvas).
 
 - `[exe]` **THE WEAPON-IN-HAND VIEW, mode 4**, which the acting pig is
   watched in whenever it can be moved — on the blade row (the `blade` view)
@@ -221,9 +236,10 @@
   lifts ([sky.md](sky.md)).
 
 - `[exe]` **THE BLAST VIEW, mode 2**, which 51 SUICIDE asks for once the
-  blast is made. The camera does not cut or pull back: it stays where the
-  press view left it, close and low behind where the pig stood. When the
-  blast throws pigs it takes whichever is flying fastest, either side —
+  blast is made. The camera does not cut, pull back or turn: it stays where
+  the press view left it, close and low behind where the pig stood, looking at
+  what the press view looked at, the middle of the pig (0x4A139B, 0x4A13A1).
+  When the blast throws pigs it takes whichever is flying fastest, either side —
   from the frame after the blast, when they have first moved — and swings
   its view onto it a sixth of the remaining turn a frame, the short way
   round, never more than 67.5° down; it does not move while the pig is
@@ -311,12 +327,13 @@
   user after SHOCKWAVE (senyaak/pigs-of-worldwar#1503). A crate switched on while the subject is a pig sends
   the camera to the ordinary chase behind that pig
   (`turns/crate-turn-camera.md` § What the player sees); not built, so after
-  SHOCKWAVE, or a clock run out with empty hands, the view stops dead as it does after SUICIDE
-  (senyaak/pigs-of-worldwar#1504). SUICIDE's and a
-  strike's view look at a pig's origin, the hip, where the exe looks at the
-  middle of its box, 95 higher (`PRESS_LOOK_RISE`,
-  senyaak/pigs-of-worldwar#1505). The end of a madness canister asks for it
-  on the last caught pig (`weapons/gas.md` § MADNESS, 0x437600 → 0x49EC20,
+  SHOCKWAVE, or a clock run out with empty hands, the view stops dead as it does
+  after SUICIDE
+  (senyaak/pigs-of-worldwar#1504). A pig that
+  SUICIDE's or a strike's view follows is looked at in its model's origin, the
+  hip, where the exe looks at the middle of its box, 160 over its feet
+  (`PRESS_LOOK_RISE`, senyaak/pigs-of-worldwar#1505). The end of a madness
+  canister asks for it on the last caught pig (`weapons/gas.md` § MADNESS, 0x437600 → 0x49EC20,
   the pop at 0x432D0E, then 0x49F740(2, 0) at 0x432D22), not built either
   (senyaak/pigs-of-worldwar#1463): the remake rides the mad pig in the chase
   meanwhile ([weapons/gas.md](weapons/gas.md)).

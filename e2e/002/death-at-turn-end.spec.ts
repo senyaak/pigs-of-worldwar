@@ -16,8 +16,9 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
 import { hud } from '../controller'
-import { advance, holdClock, letClockGo } from '../heldClock'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
+import { linesOver } from '../sound'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { provingGroundBlocks } from '../../src/lib/game/provingTerrain'
 import { TerrainQuery } from '../../src/lib/game/terrain'
@@ -111,30 +112,23 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
   expect(standing.acting, 'and the turn runs on').toBe(victim.acting)
   expect(standing.boots).toBe(0)
   await page.screenshot({ path: test.info().outputPath('alive-at-nothing.png') })
-  // From here the clock runs: what ends the turn waits for a voice too, which no
-  // held clock stops.
-  await letClockGo(page)
 
-  // The clock runs out. The cut is one picture long, so the page itself looks
-  // at every picture for it.
+  // The turn's clock runs out. The cut is one picture long, and the held clock
+  // stops on it.
   const cut = await page.evaluate(
-    (id) =>
-      new Promise<{ eye: Spot; facing: Spot; body: Spot; at: number } | null>((resolve) => {
-        const { debug } = (window as unknown as DeathWindow).pow
-        const started = performance.now()
-        const look = (): void => {
-          const body = debug.nodeAt(id)
-          if (debug.view() === 'cut' && body !== null) resolve({ eye: debug.camera(), facing: debug.facing(), body, at: performance.now() })
-          else if (performance.now() - started > 15_000) resolve(null)
-          else requestAnimationFrame(look)
-        }
-        debug.hurryTurn(0.1)
-        requestAnimationFrame(look)
-      }),
+    async (id) => {
+      const { debug } = (window as unknown as DeathWindow).pow
+      const { heldClock } = window
+      if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+      debug.hurryTurn(0.1)
+      await heldClock.until('the camera cut to the dying pig', () => debug.view() === 'cut', 5000)
+      const body = debug.nodeAt(id)
+      if (body === null) throw new Error('the dying pig is not drawn at the cut')
+      return { eye: debug.camera(), facing: debug.facing(), body, at: performance.now() }
+    },
     victim.id
   )
   await page.screenshot({ path: test.info().outputPath('dying-at-turn-end.png') })
-  if (cut === null) throw new Error('the camera never cut to the dying pig')
   // exe: damage/dying-camera.md § The cut, 0x4A1AB9 — 1000 out from the body and,
   // on flat ground, 768 over it (0x4A1BDC..0x4A1BF2), looking at it. World space
   // is the game's with y and z negated.
@@ -146,7 +140,7 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
   const along = (cut.body.x - cut.eye.x) * cut.facing.x + (cut.body.z - cut.eye.z) * cut.facing.z
   expect(along / 1000 / Math.hypot(cut.facing.x, cut.facing.z), 'looking at it').toBeGreaterThan(0.99)
   // Every picture from here until the camera leaves the pig, gathered in the
-  // page while the spec takes its own.
+  // page while the spec steps the clock and takes its own.
   const backing = page.evaluate(
     ({ body: { x, z }, at }) =>
       new Promise<Picture[]>((resolve) => {
@@ -158,7 +152,7 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
           const eye = debug.camera()
           const view = debug.view()
           const ms = performance.now() - started
-          if ((view !== 'cut' && view !== 'backOff') || ms > 30_000) return resolve(pictures)
+          if (view !== 'cut' && view !== 'backOff') return resolve(pictures)
           pictures.push({
             ms,
             view,
@@ -179,20 +173,19 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
   // the body is drawn, and what hides it is the camera moving (0x4A208B).
   expect(dying.plate, 'a dying pig keeps its plate').not.toBeNull()
   expect(dying.acting, 'the turn is not handed on yet').toBe(victim.acting)
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as DeathWindow).pow.debug.view()), {
-      message: 'the camera backs off'
-    })
-    .toBe('backOff')
+  const view = (): Promise<string> => page.evaluate(() => (window as unknown as DeathWindow).pow.debug.view())
+  await advanceUntil(page, 'the camera backing off', async () => (await view()) === 'backOff')
   await page.screenshot({ path: test.info().outputPath('backing-off.png') })
 
-  await expect
-    .poll(async () => (await seen(page, victim)).boots, { timeout: 15_000, message: 'its boots are left' })
-    .toBe(1)
+  await advanceUntil(page, 'its boots left', async () => (await seen(page, victim)).boots === 1, 15_000)
   // exe: 0x4682C0 — the body is drawn no longer, and the plate asks for that
   // (0x459B92).
   expect((await seen(page, victim)).plate, 'and no plate over them').toBeNull()
   await page.screenshot({ path: test.info().outputPath('backing-off-the-boots.png') })
+  // The turn is handed on once the dying pig's line is over, on the sound's own
+  // time, which no held clock stops: the clock stands until then.
+  await linesOver(page)
+  await advanceUntil(page, 'the camera off the dying pig', async () => (await view()) !== 'backOff', 15_000)
   const pictures = await backing
   // The body's end is a bang, and a bang shakes the lens (0x4A0520), so the
   // track is read up to it.
@@ -230,8 +223,6 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
     expect(one.ms, 'mode 14 after mode 15').toBeGreaterThan(watchEnd.ms)
     expect(one.boots, 'mode 14 with the body gone').toBe(1)
   }
-  await expect
-    .poll(async () => (await seen(page, victim)).acting, { timeout: 15_000, message: 'the next turn' })
-    .not.toBe(victim.acting)
+  await advanceUntil(page, 'the next turn', async () => (await seen(page, victim)).acting !== victim.acting, 15_000)
   expect(app.errors()).toEqual([])
 })

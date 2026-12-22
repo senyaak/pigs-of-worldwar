@@ -22,6 +22,7 @@ import type { Pig } from '../src/lib/game/game'
 import { MotorAxis, createGunMotors } from '../src/lib/game/gunMotor'
 import type { GunMotors } from '../src/lib/game/gunMotor'
 import { HandRow } from '../src/lib/game/handRow'
+import { createHiddenBarrel } from '../src/lib/game/hiddenBarrel'
 import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
 import { createLocomotion } from '../src/lib/game/locomotion'
@@ -95,6 +96,7 @@ const scene = (name = 'BIG_GUN'): Scene => {
     sights,
     state: { holding: null, ...standing() },
     emit,
+    hiddenBarrel: createHiddenBarrel(),
     training: false
   } as unknown as BattleCore
   const motors = createGunMotors({ mounts: () => indoors.all() }, emit)

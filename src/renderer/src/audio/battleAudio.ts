@@ -17,6 +17,7 @@ import { isGun } from '../../../lib/game/projectile'
 import { HEAL_EFFECT_ID, JETPACK_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
 import { lobOf, AIRSHIP_BOMB, FIRE_BOMB } from '../../../lib/game/grenade'
 import { SKILL } from '../../../lib/game/skills'
+import { MenuShut } from '../../../lib/game/menuGate'
 import { DeathKind } from '../../../lib/game/corpses'
 import type { MotorAxis } from '../../../lib/game/gunMotor'
 import type { Building } from '../../../lib/game/indoors'
@@ -426,6 +427,8 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       },
       menuOpened: () => play(BATTLE_SOUNDS.menuOpen, null),
       menuMoved: () => play(BATTLE_SOUNDS.menuMove, null),
+      menuShut: ({ by }) =>
+        play(by === MenuShut.Gate ? BATTLE_SOUNDS.menuShut : BATTLE_SOUNDS.menuShutTurnEnd, null),
       // A skill CHOSEN out of it: two clicks on the right-hand speaker
       // (0x493355, 0x49336E)…
       chose: () => {

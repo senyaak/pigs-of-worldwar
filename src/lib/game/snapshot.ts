@@ -237,6 +237,9 @@ export interface BattleSnapshot {
    * sits behind none — what the BARREL CAM stands off (lib/game/barrel.ts
    * `barrelHinge`, lib/game/barrelCam.ts). */
   hinge: Point | null
+  /** Whose barrel is NOT drawn — the one the barrel cam looks along — or null
+   * when every barrel is (lib/game/hiddenBarrel.ts). */
+  hiddenBarrel: MountShot['id'] | null
   /** How many times the scope magnifies the view, 1 at rest
    * (lib/game/zoom.ts). */
   magnify: number

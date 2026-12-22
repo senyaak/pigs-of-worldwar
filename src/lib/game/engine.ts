@@ -837,6 +837,8 @@ export function createEngine(parts: EngineParts): Engine {
       // acting one's flight is the battle's to know about, and a pig under a
       // canopy is off it too.
       inTheAir: (pig) => battle.aloft(pig) || offTheGround(pig),
+      // …and one walking home stays up and throws the flying body instead.
+      throwsBack: (flyer, flight, met) => battle.flyIntoWalker(flyer, flight, met),
       // …and a MAD pig the flight throws out of a wall faces the throw
       // (0x46FC85..0x46FCAB): the madness, built below, answers.
       facesThrow: (pig) => madness.loose(pig)
@@ -1876,6 +1878,7 @@ export function createEngine(parts: EngineParts): Engine {
         scoped: view.scoped,
         sighting: view.sighting,
         hinge: hingeOf(game.currentPig),
+        hiddenBarrel: view.hiddenBarrel,
         magnify: view.magnify,
         eye: view.eye === null ? null : { ...view.eye },
         readying: view.readying,

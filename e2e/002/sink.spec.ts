@@ -17,6 +17,8 @@ import path from 'node:path'
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
 import { beginTurn, hold, warp, weaponOut } from '../controller'
+import { advanceUntil, holdClock } from '../heldClock'
+import { linesOver } from '../sound'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { fromExeY } from '../../src/lib/game/terrain'
@@ -114,21 +116,21 @@ test('dropped in the drink it SINKS, 800 in 25 frames, and never goes off', asyn
   // Over the rim and into the water — the measured hold, and not a tap: a tap
   // drops it at the pig's own feet, which is now dry ground and a blast.
   const quiet = (await sounds(page)).length
+  await holdClock(page)
   await hold(page, 'fire', OVER_THE_RIM)
+  await linesOver(page)
 
   // It arrives, and once it does its y only ever GROWS: game space is Y-down, so
   // sinking is downward and there is nothing to stop it — not the bed, which is the
   // same plane as the water it went into.
-  await expect.poll(async () => (await thrown(page)).length, { timeout: 4000 }).toBeGreaterThan(0)
-  let last: Live | null = null
-  const started = Date.now()
-  // 25 of the exe's 40 ms frames is one second; the bound is only a backstop.
-  while (Date.now() - started < 4000) {
+  await advanceUntil(page, 'the grenade out of the hand', async () => (await thrown(page)).length > 0)
+  let [last] = await thrown(page)
+  await advanceUntil(page, 'the grenade simply gone', async () => {
     const live = await thrown(page)
-    if (live.length === 0) break
-    if (last === null || live[0].y > last.y) last = live[0]
-  }
-  if (last === null) throw new Error('the grenade was gone before it was seen')
+    if (live.length === 0) return true
+    if (live[0].y > last.y) last = live[0]
+    return false
+  })
   // It went DOWN under the line it stopped on — never further than the 800 of
   // its 25 frames (0x435FA8..0x435FE0, 16 in this world each), and by more than
   // a few of them.
@@ -136,12 +138,9 @@ test('dropped in the drink it SINKS, 800 in 25 frames, and never goes off', asyn
   expect(under, 'it sank').toBeGreaterThan(fromExeY(0x20) * 5)
   expect(under, 'no further than 800').toBeLessThanOrEqual(fromExeY(800))
 
-  // …and then it is simply gone, with no blast anywhere in it. `E_1` is the blast
-  // and `FT_WATER` is the douse; a doused grenade plays the second and never the
-  // first (0x4328c9 takes the silent branch).
-  await expect
-    .poll(async () => (await thrown(page)).length, { timeout: 4000 })
-    .toBe(0)
+  // …and it went with no blast anywhere in it. `E_1` is the blast and `FT_WATER`
+  // is the douse; a doused grenade plays the second and never the first (0x4328c9
+  // takes the silent branch).
   const heard = (await sounds(page)).slice(quiet)
   expect(heard, 'it splashed').toContain('FT_WATER')
   expect(heard, 'and did NOT go off').not.toContain('E_1')

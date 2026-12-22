@@ -3,23 +3,28 @@
 
 import type { Battle, BattleView } from '../battle'
 import { wholeHundredths } from '../battleClock'
-import { originY } from '../body'
 import { layerSights, weaponLayer } from '../controls'
 import { isDead } from '../health'
 import type { Visited } from '../passCamera'
+import { pigMiddle } from '../pigBox'
 import type { BattleCore } from './core'
 import { pigMayAct } from './mayAct'
+import { pigMayHaveMenu } from './menuGate'
 import { selecting } from './selection'
 import { committed, dropHolds } from './waits'
 
 /** Camera mode 3's subject, in the camera's frame: the ground plane and height
- * up (lib/game/passCamera.ts). */
+ * up (lib/game/passCamera.ts). The exe looks at the pig's body: the middle of its
+ * box, 160 over its feet (0x479860, `damage/dying-camera.md` § The cut), or the
+ * mount's own for a pig that sits in one (0x440124..0x44018D, 0x49A5F2..0x49A64D,
+ * `damage/dying-inside.md`). */
 const visitedOf = ({ game, indoors, state }: BattleCore): Visited | null => {
   const pig = state.visited
   if (pig === null) return null
+  const body = indoors.seatedAt(pig) ?? pigMiddle(pig.position)
   return {
     pig: pig.id,
-    body: { x: pig.position.x, y: -originY(pig.position.y, pig.body), z: pig.position.z },
+    body: { x: body.x, y: -body.y, z: body.z },
     heading: pig.heading,
     fallen: isDead(pig),
     inside: indoors.inside(game.currentPig) !== null,
@@ -38,6 +43,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     sighting: sights.sighting(state.holding) && !dropIn.running(),
     magnify: sights.magnify(),
     eye: core.scopeEye.at(),
+    hiddenBarrel: core.hiddenBarrel.carrier(),
     readying: state.readying,
     mayAct,
     holding: state.holding,
@@ -68,13 +74,14 @@ export const viewOf = (core: BattleCore): BattleView => {
 
 /**
  * **The skill menu does not open** (`turns/kept-turn.md` § The skill menu
- * opens again): its opening asks 0x468B90, which refuses a pig whose frames
- * in water `[pig+0x384]` are above 0 (0x492A29), and `[game+0x519]`, up from
- * a planted charge's wait to the turn's end (0x492A36; `chargeWait`) — 37
- * TNT, 38 SUPER TNT, and a mine whose wait was forced.
+ * opens again): its opening asks the gate 0x468B90 (0x492A29;
+ * lib/game/battle/menuGate.ts), which refuses a pig off the ground, wedged, in
+ * the water or acting a skill out, and `[game+0x519]`, up from a planted
+ * charge's wait to the turn's end (0x492A36; `chargeWait`) — 37 TNT, 38 SUPER
+ * TNT, and a mine whose wait was forced.
  */
 export const menuShut = (core: BattleCore): boolean =>
-  core.drowning.soaked(core.game.currentPig) > 0 || core.state.chargeWait
+  !pigMayHaveMenu(core) || core.state.chargeWait
 
 export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> => {
   const { game, grenades, jetpack, guided, homingAim, dropIn, computerTurn, sights, attack, state } = core

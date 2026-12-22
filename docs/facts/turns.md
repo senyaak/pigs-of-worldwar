@@ -158,7 +158,9 @@
   — 37 TNT and 38 SUPER TNT with their four seconds, and a mine from the
   second of the turn on, whose wait is forced to the same four seconds.
   Standing in the water the pig can neither fire nor open the menu
-  ([water.md](water.md)). `turns/kept-turn.md` § FIRE again (0x493E40..0x493E9C),
+  ([water.md](water.md)); off the ground, wedged or acting a skill out it opens
+  none either, and an open one shuts ([hud.md](hud.md)).
+  `turns/kept-turn.md` § FIRE again (0x493E40..0x493E9C),
   § The skill menu opens again (0x492A36) and § `[game+0x519]` (0x494627);
   `turns/mine-four-seconds.md` § The time test beside it (0x4942E6..0x494359).
   `lib/game/battle/firing.ts`, `menuShut` in `lib/game/battle/view.ts`;

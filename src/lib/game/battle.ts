@@ -32,6 +32,7 @@ import type { ActionPress } from './battle/actionKey'
 import { doorBeat, doorThroughBlow } from './battle/doors'
 import { dressActing, dressBystanders, startingBeat } from './battle/dress'
 import { drivePig } from './battle/driving'
+import { menuBeat, tellMenu } from './battle/menuGate'
 import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton, refuseCharge } from './battle/firing'
@@ -42,6 +43,7 @@ import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { offerSelection, selectionBeat } from './battle/selection'
+import { flyIntoWalker, runIntoPigs, stepIntoWalkers } from './battle/homeThrow'
 import { hurtWatchBeat, offerHurtWatchKey } from './battle/hurtWatch'
 import { watchObjectives } from './battle/objectives'
 import { advanceHands } from './battle/hands'
@@ -304,6 +306,9 @@ export interface BattleView {
   /** Where the rifle camera stands while the view is down the barrel, game
    * space, or null (lib/game/scopeEye.ts). */
   eye: Point | null
+  /** The building or vehicle whose barrel is not drawn, the barrel cam looking
+   * along it, or null when every barrel is (lib/game/hiddenBarrel.ts). */
+  hiddenBarrel: Building['id'] | null
   /** Seconds left of the getting-it-out clip — the model is not in the hand
    * until it has run (`[pig+0x2fd]`, exe 0x4702c3). */
   readying: number
@@ -412,6 +417,13 @@ export interface Battle {
   /** Whether the aim view is HELD. */
   setSighting(held: boolean): void
   /**
+   * The pause has opened on this machine: what its opening does to the battle
+   * before the world stops. The barrel the barrel cam hid is drawn again
+   * (0x492018, lib/game/hiddenBarrel.ts), and stays so until the view is up
+   * once more.
+   */
+  pauseOpened(): void
+  /**
    * Whether the acting pig is still saying its firing LINE.
    *
    * Play: "надо ждать пока свинья договорит фразу — только потом стрелять."
@@ -442,7 +454,8 @@ export interface Battle {
   /**
    * …and whether the SKILL MENU is up: the exe's mode 10, which the clock's
    * line tells from normal mode (0x491753, lib/game/sargeMultiplayer.ts).
-   * The same road as the two above.
+   * The same road as the two above. The battle shuts it by itself too, and says
+   * so: `menuShut` (lib/game/battle/menuGate.ts).
    */
   setSkillMenu(up: boolean): void
   /** How full the power gauge is, 0..1 — or null when nothing in hand charges,
@@ -477,9 +490,10 @@ export interface Battle {
      * (lib/game/blastCamera.ts). */
     looking: boolean
     sights: boolean
-    /** The skill menu does not open: the acting pig stands in the water
-     * (0x468B90 at 0x492A29) or a planted charge's wait has run this turn
-     * (`[game+0x519]`, 0x492A36; lib/game/battle/view.ts `menuShut`). */
+    /** The skill menu does not open: the acting pig is off the ground, wedged,
+     * in the water or acting a skill out (0x468B90 at 0x492A29), or a planted
+     * charge's wait has run this turn (`[game+0x519]`, 0x492A36;
+     * lib/game/battle/view.ts `menuShut`). */
     menuShut: boolean
     /** The machine is playing this turn: input must drive nothing
      * (lib/game/ai.ts). */
@@ -568,6 +582,9 @@ export interface Battle {
   /** Whether this pig is climbing in, its body out of the physics, and so out of
    * every blast's sweep (lib/game/battle/doorCut.ts, `climbingIn`). */
   climbingIn(pig: Pig): boolean
+  /** A pig in the air has run into another: whether that one, walking home, is
+   * what answers it (lib/game/battle/homeThrow.ts `flyIntoWalker`). */
+  flyIntoWalker(flyer: Pig, flight: LocomotionState, met: Pig): boolean
   /** The velocity this pig is moving at — its flight's, either kind, or none on
    * the ground (lib/game/battle/flight.ts `motionOf`). */
   motion(pig: Pig): Velocity
@@ -629,10 +646,17 @@ export function createBattle(parts: BattleParts): Battle {
       fall: (loco) => {
         state.loco = loco
       },
-      stepsTo: (pig, at) => runIntoHull(core, pig, at)
+      stepsTo: (pig, at) => {
+        runIntoHull(core, pig, at)
+        runIntoPigs(core, pig, at)
+      }
     })
     // …and every MAD pig twitches or runs, the same way (lib/game/madRun.ts).
-    parts.madRun.update(delta, { acting: game.currentPig, loco: state.loco })
+    parts.madRun.update(delta, {
+      acting: game.currentPig,
+      loco: state.loco,
+      stepped: (pig, at) => stepIntoWalkers(core, pig, at)
+    })
     // …and every pig's wedge count, the one nothing else steps included
     // (lib/game/standingWedge.ts).
     core.standingWedge.update(delta, { acting: game.currentPig, loco: state.loco })
@@ -762,6 +786,9 @@ export function createBattle(parts: BattleParts): Battle {
     // The clock's tick, in every beat: the exe's own block runs on each step
     // of the mode machine, after the clock's (lib/game/battle/clockTick.ts).
     tickBeat(core, delta)
+    // An open skill menu, whichever beat had the frame: the turn's end shuts it,
+    // and so does a pig that may no longer have one (lib/game/battle/menuGate.ts).
+    menuBeat(core)
     onChanged()
   }
 
@@ -796,6 +823,7 @@ export function createBattle(parts: BattleParts): Battle {
       intent.sighting = held
       sights.setHeld(held)
     },
+    pauseOpened: core.hiddenBarrel.show,
     setSpeaking: attack.setSpeaking,
     setSargeSpeaking(saying) {
       state.sargeSpeaking = saying
@@ -806,7 +834,7 @@ export function createBattle(parts: BattleParts): Battle {
       state.speechOn = on
     },
     setSkillMenu(up) {
-      state.skillMenu = up
+      tellMenu(state, up)
     },
     charging: () => attack.gauge(game.currentPig.holding),
     aim: () => (weaponOf(state.holding).aims ? sights.angle() : null),
@@ -838,6 +866,7 @@ export function createBattle(parts: BattleParts): Battle {
     spin: (pig, amount) => spin(core, pig, amount),
     airDrop: (pig, at, heading) => airDrop(core, pig, at, heading),
     still: (pig) => still(core, pig),
+    flyIntoWalker: (flyer, flight, met) => flyIntoWalker(core, flyer, flight, met),
     motion: (pig) => motionOf(core, pig),
     warp(x, z, heading) {
       swings.reset()

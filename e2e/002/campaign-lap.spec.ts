@@ -15,7 +15,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { SAVE_DIR } from '../launch'
-import { beginTurn, cutTurnBeat, landed, press, release, tap } from '../controller'
+import { beginTurn, landed, press, release, tap } from '../controller'
 import { passLoadingPig } from '../loadingPig'
 import { choose, labels, saveArmy, squadStands } from '../menu'
 import { newArmySettings } from '../../src/lib/game/armySettings'
@@ -106,7 +106,6 @@ async function winFinal(page: Page, ourDead: readonly number[]): Promise<void> {
     // turn runs out, and the end of the game's tour runs before the load screen.
     debug.hurryTurn(0.1)
   }, ourDead)
-  await cutTurnBeat(page)
   await expect(page.locator('#loading-pig'), 'the battle did not end').toBeVisible({ timeout: 60_000 })
   await passLoadingPig(page)
   await expect(page.locator('#debrief')).toBeVisible()

@@ -134,6 +134,10 @@ export const handOver = (core: BattleCore): void => {
   nextTurnBegins(core)
   // …and `[game+0x541]` cleared, the remote clock waiting again (0x48F4FC).
   core.network.turnPassed()
+  // …and the barrel the barrel cam hid is drawn again, whatever comes next: a
+  // turn whose clock ran out down that view waits here for it (0x48F597;
+  // lib/game/hiddenBarrel.ts).
+  core.hiddenBarrel.show()
   // Side 0 is OURS — the campaign's own, which `spawnTeams` orders first off
   // the map's player bit — and the verdict tells it apart from the rest the
   // way the exe's two counters do (lib/game/endOfGame.ts).
