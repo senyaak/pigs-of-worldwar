@@ -82,21 +82,22 @@ brackets, the least and the most.
   all five in turn, so its longest block is given once for them all. Every
   other stage begins where the one before it ends.
 - **Measured again since**, by the same spec, when a nation's skins came to be
-  decoded once (#1522): the bodies' rows, the whole load's length and main's
-  longest block. 10 loads of each level, the machine 13 to 28 % busy, 59 % at
-  the most, at one of the GENERATE level's.
+  decoded once (#1522): the bodies' rows. 10 loads of each level, the machine 13
+  to 28 % busy, 59 % at the most, at one of the GENERATE level's.
 - **And again** when the dashboard's art came to be painted off no canvas
-  (#1524): the dashboard's length and what it holds of the renderer, the ground's
-  length on a GENERATE level, the whole load's length and the renderer's second
-  block. 5 loads of each level, the machine 25 to 35 % busy.
+  (#1524): the dashboard's length and what it holds of the renderer, on the two
+  maps. 5 loads of each level, the machine 25 to 35 % busy.
 - **And again on the GENERATE level**, by the same spec, when its making went to
   the worker's thread (#1523): the first five rows' lengths and what they hold
   main, the whole load's length and main's longest block. 15 loads, the machine
   25 to 35 % busy with the other sessions' work.
 - **And the GENERATE level once more**, with both of the last two in: its first
-  five rows, the whole load's row and its three longest blocks in the load, all of
-  one reading. 5 loads, the machine 43 to 49 % busy. What either of the two gave
-  for that level by itself is not in the tables.
+  five rows, all of one reading. 5 loads, the machine 43 to 49 % busy. What either
+  of the two gave for that level by itself is not in the tables.
+- **And again with all of these in**, when the battle came to wait for its shaders
+  before it is shown (#1520): on all three levels the scene's row, the whole
+  load's row and the four longest blocks under the tables, all of one reading. 15
+  loads of each level, the machine 21 to 53 % busy.
 
 **CAMP**
 
@@ -118,8 +119,8 @@ brackets, the least and the most.
 | the water | 0.6 (0.5–2.7) | 0.0 (0.0–2.4) | 0.1 (0.1–0.1) |
 | the shadows | 2.5 (2.4–2.6) | 0.4 (0.3–0.4) | 1.7 (1.6–1.8) |
 | the game | 0.7 (0.7–0.8) | 0.7 (0.7–0.8) | 0.0 (0.0–0.1) |
-| the scene | 85.2 (65.5–89.9) | 85.2 (65.5–89.9) | 0.8 (0.8–1.0) |
-| the whole load | 223.1 (218.3–236.2) | 89.1 (69.3–94.5) | 13.1 (12.2–14.3) |
+| the scene | 208.3 (174.4–283.1) | 89.4 (68.7–125.7) | 3.4 (2.7–5.9) |
+| the whole load | 342.7 (305.3–469.8) | 90.6 (70.2–127.1) | 14.2 (12.4–22.9) |
 
 **TRENCH**
 
@@ -141,8 +142,8 @@ brackets, the least and the most.
 | the water | 0.6 (0.5–0.9) | 0.0 (0.0–0.5) | 0.1 (0.1–0.1) |
 | the shadows | 2.5 (2.4–2.8) | 0.3 (0.3–0.6) | 1.7 (1.7–1.8) |
 | the game | 1.2 (1.1–1.6) | 1.2 (1.1–1.6) | 0.0 (0.0–0.0) |
-| the scene | 77.8 (74.1–82.9) | 77.8 (74.1–82.9) | 1.0 (1.0–1.1) |
-| the whole load | 254.1 (247.3–263.1) | 82.2 (78.7–87.5) | 14.8 (13.5–16.5) |
+| the scene | 207.9 (181.9–252.1) | 93.1 (75.8–97.7) | 2.7 (2.6–4.9) |
+| the whole load | 353.6 (332.3–437.4) | 94.8 (77.3–99.3) | 15.3 (14.4–23.2) |
 
 **A GENERATE level**
 
@@ -164,18 +165,18 @@ brackets, the least and the most.
 | the water | 0.6 (0.5–0.7) | 0.0 (0.0–0.1) | 0.1 (0.1–0.1) |
 | the shadows | 2.5 (2.4–2.7) | 0.4 (0.3–0.6) | 1.7 (1.7–1.8) |
 | the game | 1.1 (1.0–1.1) | 1.1 (1.0–1.1) | 0.0 (0.0–0.0) |
-| the scene | 82.8 (72.0–84.4) | 82.8 (72.0–84.4) | 0.6 (0.5–0.8) |
-| the whole load | 298.4 (275.4–302.9) | 83.9 (81.1–87.3) | 14.7 (13.4–15.8) |
+| the scene | 197.2 (173.7–240.0) | 71.5 (67.2–95.6) | 3.1 (2.6–5.2) |
+| the whole load | 391.3 (351.1–496.2) | 73.0 (68.7–97.4) | 14.1 (11.6–21.7) |
 
 A block does not stop at a stage's end. The longest whole ones, and how much of
 each the thread was working rather than waiting:
 
 | block | CAMP | TRENCH | GENERATE |
 | - | - | - | - |
-| the renderer, longest | 89.1 (69.3–94.5), working 74.8 | 82.2 (78.7–87.5), working 68.3 | 83.9 (81.1–87.3), working 66.8 |
-| the renderer, second | 13.4 (12.1–14.2), working 12.8 | 14.1 (13.1–16.9), working 14.0 | 25.5 (22.6–28.7), working 24.6 |
-| main, longest | 13.1 (12.2–14.3), working 12.9 | 14.8 (13.5–16.5), working 14.6 | 14.7 (13.4–15.8), working 13.9 |
-| after the load, longest | 362.3 (356.5–425.0), working 55.2 | 382.1 (374.8–393.0), working 75.7 | 326.0 (303.9–368.5), working 58.1 |
+| the renderer, longest | 90.6 (70.2–127.1), working 75.6 | 94.8 (77.3–99.3), working 78.9 | 73.0 (68.7–97.4), working 57.6 |
+| the renderer, second | 12.8 (11.5–21.2), working 12.2 | 12.8 (11.9–20.8), working 12.4 | 23.0 (21.9–30.3), working 22.6 |
+| main, longest | 14.2 (12.4–22.9), working 13.9 | 15.3 (14.4–23.2), working 15.2 | 14.1 (11.6–21.7), working 13.2 |
+| after the load, longest | 37.2 (35.4–64.5), working 35.6 | 52.6 (51.0–66.8), working 51.1 | 46.9 (41.5–64.7), working 45.4 |
 
 What they are, by the same spec with a CPU profile in the trace
 (`POW_LOAD_PROFILE=1`):
@@ -185,11 +186,11 @@ What they are, by the same spec with a CPU profile in the trace
   (`three/scene.ts`), the ground, the engine, the props and the squads built
   (`three/battle.ts`).
 - **The renderer's second is work.** On the two maps it is a piece of what is read
-  together, under 18 in every load, by the profile most of it the browser's own
+  together, under 22 in every load, by the profile most of it the browser's own
   and in no script of the game's. On a GENERATE level it is the ground's answer taken in,
   about 15. The worker's answer is the last of the five to land there, the
   dashboard's art being in long before, so the fielding follows in the same piece
-  and makes it 26.
+  and makes it 23.
 - **No canvas is read back while a battle loads.** The first read of one waits
   for the graphics process, however small it is. The dashboard's art was painted
   through a canvas and held the renderer 46 to 50 for it, 1.5 of it work; the
@@ -214,9 +215,16 @@ What they are, by the same spec with a CPU profile in the trace
   the most over the 30 loads, so it stays in the main process. Decoded once for
   each of a class's three models, as it was, it held main 38 on TRENCH and 61 on
   a GENERATE level.
-- **The longest of all comes after the load**: the battle's first frame waits
-  for its shaders to be compiled. The bar is at 17 by then, so it is no
-  stage's.
+- **The scene's stage ends with its shaders compiled**: past its one block it
+  waits for the driver, which compiles them all beside the thread
+  (`three/shaders.ts`), and no frame of the battle is drawn before that. The
+  last step so says that the battle can be shown. The wait adds about 120
+  to the load and takes 280 to 330 off the first frame.
+- **The first frame is work and not a wait**: every shader it wears is compiled
+  by then, those of what is only made in it as well (`three/laterLooks.ts`).
+  With them asked for by the frame itself, over 15 loads of each level before
+  #1524, it held the renderer 367 on CAMP, 382 on TRENCH and 332 on the GENERATE
+  level, 57 to 76 of it working.
 
 `e2e/002/load-blocks.spec.ts` holds the renderer's longest block of a load to
 120, the slowest median and a third more, over the least held of three loads.
@@ -224,3 +232,7 @@ With 67 to 84 % of the machine busy, half its processors taken on purpose, the
 least of three was 93 to 103 and no single load passed 114. On a GENERATE level
 it holds main's longest block of the first five stages to a frame, 16.7, over the
 least held of the three.
+
+The first frame has a ceiling of its own, 90: its least of three went up to 70 on
+a machine a third busy and its least of six was 46 to 64 with 58 to 84 % of it
+busy, and with the shaders of two looks left to it it never held under 97.

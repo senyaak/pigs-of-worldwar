@@ -51,6 +51,16 @@ const fired = (setUp: (anim: ReturnType<typeof createAnim>, pig: Pig) => void, f
   return out
 }
 
+test('a committed clip held on its last frame does not come round to its first row', { tag: '@nodata' }, () => {
+  // exe: anim/attack-sequence.md § One step, 0x46E5C8..0x46E618 — the wrap takes one
+  // off the repeat count, and a count that is out ends the clip there. Clip 40,
+  // put on for one pass, carries event 22 at phase 0 (anim/key-events.js 40).
+  expect(fired((anim, pig) => anim.playOnce(pig, 1), 60)).toEqual([
+    [0, 0],
+    [10, 1920]
+  ])
+})
+
 test('a committed clip fires its row once, on the frame its phase falls on', { tag: '@nodata' }, () => {
   // anim/key-events.js — clip 19's event 22 at phase 1170 of 35 frames is frame 10.
   expect(fired((anim, pig) => anim.playOnce(pig, 2), 60)).toEqual([[10, 1170]])

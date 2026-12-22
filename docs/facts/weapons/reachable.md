@@ -26,12 +26,13 @@ table is the reference; this file says what it found.
   nothing (`skills/shockwave-held.md`, 0x47C4F6..0x47C504), and the thief
   gets 56 unlimited (0x47C623..0x47C629). Killing an ACE never drops it: 56
   is a kit slot, and a death spills none (the routes, below). The random drop
-  also holds it, off the campaign.
+  lists it too, but that drop never comes on a shipped map (below).
 - `[exe]` `[measured]` **SKIRMISH only** — **22 ROLLER GRENADE, 24 FREEZE GAS,
   25 MADNESS GAS, 49 MORTAR (the AM_TANK's).** No kit holds them and no
-  campaign map places them. FREEZE: crates on DVAL (6), ICE, DVAL2 (6).
-  MADNESS: crates on DBOWL (12), CMASS (9), DEMO2. Both are on the random
-  drop's list and the generated level's table too. 49 is in the AM_TANK's
+  campaign map places them. FREEZE: crates on ICE and DVAL2 (6). MADNESS:
+  crates on DBOWL (12) and CMASS (9). Both are on the generated level's table
+  too. DVAL's six FREEZE crates and DEMO2's one of MADNESS are never met, no
+  menu offering either map (below). 49 is in the AM_TANK's
   magazine, and only the six `GEN*` sets place an AM_TANK.
 - `[exe]` `[measured]` **TWO OR MORE PLAYERS only — 30 GRENADE LAUNCHER.**
   No class's own kit holds it, and no map, mount or drop gives it, but the
@@ -91,12 +92,19 @@ table is the reference; this file says what it found.
   for 61, and every AMLAUNCH, AM_TANK, TANK and CARRY for 60.
 - `[exe]` **The airship's wreck.** 57, 58 or 59 at `rand % 3`, on any map but
   the training ground, while fewer than five crates are on the field
-  (`objects/airship.md`, 0x49AD7C).
+  (`objects/airship.md`, 0x49AD7C). Never in a network game, which the ambient
+  airship does not cross (0x4916A3; [../ambient-airship.md](../ambient-airship.md)).
 - `[exe]` **The random drop.** Only in a game of two or more players: the
   battle's setup arms it on that branch alone (0x4307B0, 0x430862). A skill
   crate rolls one of 31 skills, one in 31 each: 5, 6, 8, 9, 10, 14..18, 20,
   21, 22, 24, 25, 26, 28, 29, 31..38, 50, 56..59 (GiveSkill, the table
-  0x465A28). It rolls 1, 2 or 3 of it at 7, 2 and 1 in ten.
+  0x465A28). It rolls 1, 2 or 3 of it at 7, 2 and 1 in ten. **On none of the
+  55 shipped maps outside the `GEN*` sets does it ever make a crate**: it
+  keeps only a point that is wet on a tile that is not water by type
+  (0x49752D..0x497548), and none of them has one in its reach
+  (`skills/random-drop.md`, which leaves the generated levels open;
+  [#296](https://github.com/senyaak/pigs-of-worldwar/issues/296)). No verdict
+  above rests on it.
 - `[exe]` **The generated level's crates.** Only on a generated level (map
   id 0x35 and up, 0x453F8A): up to ten crates from a 19-row weighted table,
   holding 10, 11, 13, 15, 16, 18, 21, 24, 25, 26, 28, 31, 32, 34, 38, 50, 54
@@ -129,11 +137,21 @@ table is the reference; this file says what it found.
   four elsewhere.
 - `[measured]` EASY and HILLBASE are shipped POGs that no map id names (the
   table 0x4D1990), so nothing can load them and they count for nothing.
-- `[gap]` "Skirmish" means a map id past the campaign (26..58). Which of those
-  the level select actually offers has not been read
-  ([senyaak/pigs-disasm#115](https://github.com/senyaak/pigs-disasm/issues/115)).
-- `[exe]` A mode set through `[0x51ABC8]` swaps 23..26, 34 and 57..59 for 16,
-  and 20 for 10, in every crate it makes or opens (0x464309, 0x4655CC). Which
-  mode of play that is has not been read
-  ([senyaak/pigs-disasm#114](https://github.com/senyaak/pigs-disasm/issues/114),
-  which also owns the same flag in `objects/airship.md` § Open).
+- `[exe]` "Skirmish" means a map id past the campaign (26..58), and **the
+  level select offers 24 of them by name**: 27..29, 31..48 and 50..52 (the
+  lists 0x4D2B10, 0x4D2C50, 0x4D2D90 and 0x4D2ED0, the select 0x42CA07;
+  `frontend/skirmish-level-select.md`; the maps by list are in
+  [../menu.md](../menu.md)). The six generated sets, 53..58, come only through
+  GENERATE. **26 DEMO, 30 DVAL and 49 DEMO2 are never offered**, so a crate on
+  them counts for nothing, though the spec's table prints it. No verdict above
+  rests on one: every skill they place has another route.
+- `[exe]` **A network game swaps skills out of its crates**, and no other game
+  does: 23..26, 34 and 57..59 become 16 GUIDED MISSILE, and 20 becomes 10
+  HEAVY M-GUN, as a crate is made and again as it is opened (0x464309,
+  0x4655CC; `skills/crate-makers.md`). The flag both ask, `[0x51ABC8]`, goes
+  up only as a battle is launched with a network session held (0x42DCEF;
+  `frontend/network-game-flag.md`). In the campaign, the training ground and
+  MULTI-PLAYER on one machine a crate holds what was placed.
+- `[gap]` The swap is not built: a crate in a network battle hands over what
+  was placed (`lib/game/scenery.ts`;
+  [#1574](https://github.com/senyaak/pigs-of-worldwar/issues/1574)).

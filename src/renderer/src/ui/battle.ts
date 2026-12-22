@@ -17,7 +17,7 @@ import { battleKeys } from '../input/bindings'
 import { controller } from '../input/controller'
 import { exposeConsole } from './battle/console'
 import type { UiCore } from './battle/core'
-import { DEFAULT_MAP, leave, start, unlink } from './battle/open'
+import { DEFAULT_MAP, leave, putAway, start } from './battle/open'
 import { tapedBattle, tapedSkills } from '../input/commandTape'
 import type { CommandTape } from '../input/commandTape'
 import { Command } from '../../../lib/game/network/frameRecord'
@@ -239,16 +239,6 @@ export function initBattle(
       start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated, channel, stage),
     arrived: () => hud.arrived(),
     lastScreen: () => state.lastScreen,
-    close() {
-      unlink(core)
-      state.scene?.dispose()
-      state.scene = null
-      state.game = null
-      if (state.frame !== 0) cancelAnimationFrame(state.frame)
-      state.frame = 0
-      state.painted = 0
-      speech.stop()
-      hud.clear()
-    }
+    close: () => putAway(core)
   }
 }
