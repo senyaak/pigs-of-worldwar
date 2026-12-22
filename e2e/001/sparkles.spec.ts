@@ -113,17 +113,17 @@ test('a sparkle is painted where it is born, adding light, and is gone again', a
     }
     const { heldClock } = window
     if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
-    // Steam let out before this can drift over the plate meanwhile; what comes in
-    // from here on is still at the sides when the sparkle is gone.
+    // Steam let out before this can be over the box by then: from the right it is
+    // there 16 ticks after it is let out (vx -12 from x 620, 0x4C0808). What is
+    // let out from here on comes too late, a sparkle being gone in ten.
     await heldClock.until('the steam off the screen', () => hooks.counts().clouds === 0, 30_000)
     const before = light()
     hooks.sparkle(360, 72)
     let most = 0
-    // Every sparkle on the list, the menu's own glints too: the wait is longer
-    // than one's life, the picture is read off this one's box alone.
+    // This one alone: a glint of the menu's own would draw the wait out.
     const gone = (): boolean => {
       most = Math.max(most, light() - before)
-      return hooks.counts().sparkles === 0
+      return !hooks.sparkles().some((one) => one.x === 360 && one.y === 72)
     }
     await heldClock.until('the sparkle gone again', gone, 4000)
     await heldClock.frame()
