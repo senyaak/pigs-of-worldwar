@@ -270,8 +270,10 @@ npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 
   (`scripts/playwright.mjs`), so `-g "a|b"` or a title with spaces works.
   Playwright does not build, so the build line comes first. The e2e run needs
   the installed game, which is `..` from the worktree.
-- **A spec in `e2e/001` or `e2e/002` needs `e2e/000/foundation.spec.ts`
-  first** in the same run — it writes the `.env` the later phases read.
+- **Any e2e spec runs alone.** `e2e/setup.ts` tells the app where the game is
+  before every run, so `e2e/000/foundation.spec.ts` is not put in front of
+  other specs: it runs when the app's start, the welcome screen or the archive
+  list changed.
 - **The unit suite never runs beside an e2e run in the same slot**:
   `e2e/scratch.ts` clears `_tmp/saves` and `_tmp/profile` at the start and
   end of every Playwright run, so a unit run beside it fails on the profile.

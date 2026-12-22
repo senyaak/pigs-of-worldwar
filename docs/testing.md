@@ -83,11 +83,10 @@ untagged.
 
 Tests live in `e2e/` at the repo root. Each **phase is a folder** named by
 its number — `e2e/000/`, `e2e/001/`, … — holding every suite that belongs to
-that number. Phases run in order (the suite is serial, one worker), and each
-phase leaves the world in the state the next phase starts from. A spec that
-creates something is written before the spec that uses it. Within a folder,
-files run alphabetically — the suite that creates the phase's state must sort
-first (`000/foundation.spec.ts` before `000/model-viewer.spec.ts`).
+that number. The suite is serial, one worker. **No spec needs another to have
+run**: any file runs alone, on a game that is already located (§ Isolation).
+`000/foundation.spec.ts` runs when the start of the app, the welcome screen or
+the archive list changed, not before other specs.
 
 - `000/` is the foundation, all of it: every structural thing the engine
   needs before anything real happens — cold start with no saved state,
@@ -232,10 +231,8 @@ expires.**
   finer than 640x480 shows, or a tree High swaps (`target-marker`, `madness-puffs`,
   `model-filter-paint`).
 
-  Playwright groups the specs sharing a worker fixture, so they no longer run
-  strictly in phase order. Nothing depends on that beyond `PHASE_ENV` having
-  been written by the cold-start spec, and the fixture fails with that
-  sentence if it has not.
+  Playwright groups the specs sharing a worker fixture, so they do not run
+  strictly in phase order, and nothing depends on it.
 - A genuinely long operation (unpacking, converting) may wait longer — but
   only through a helper that polls for reported errors and throws the moment
   one appears, instead of waiting out the timeout and reporting a bare
@@ -316,6 +313,11 @@ await letClockGo(page)              // …and it runs on from there
 - **`press`, `release` and `tap` step the two frames they wait for** on a held
   clock, `hold`'s duration is the game's, and `chooseSkill`, `skipTurn`,
   `landed` and the rest step as far as they need.
+- **A charge is let go at a value of the gauge, never after a time**:
+  `chargeAndFire(page, 18 * GAUGE_STEP)` (`e2e/gauge.ts`) holds the clock for
+  the charge alone, so the shot leaves at the same speed every run. A weapon
+  with a gauge reads 0 before any press, so `charging()` not being null is no
+  sign that one began.
 - **A sampler on `requestAnimationFrame`** (below) needs somebody to step under
   it: `Promise.all([sampler, advance(page, ms)])`, the sampler first
   (`e2e/002/camera.spec.ts`).
@@ -330,7 +332,7 @@ instead, before the hold or with the clock let go:
 
 | not held | wait on |
 | - | - |
-| the sound: a line ends on the audio context's own time, and what waits for a line (a shot, the turn's end) waits for the machine's | `instructorDone`, `pow.saying()`, a pig's own line `pow.debug.speakers()`, `pow.audio()` |
+| the sound: a line ends on the audio context's own time, and what waits for a line (a shot, the turn's end) waits for the machine's | `instructorDone`, `pow.saying()`, a pig's own line `pow.debug.speakers()`, the sergeant's line begun `pow.sarge.started()`, `pow.audio()` |
 | the brain's process: it answers in the machine's time, while the battle's patience with it (`BRAIN_PATIENCE`, `lib/game/brainPort.ts`) is counted in the held one | `pow.debug.brain()`'s `answered` |
 | the main process: files, saves, the network | the action's end (`pow.open`), the promise asked, the state it brings |
 | the shaders of a battle that opens: the driver compiles them in the machine's time (`three/shaders.ts`) | the action's end (`pow.open`), or `shadersAwaited` (`e2e/shaderHold.ts`) to look at the page meanwhile |
@@ -430,8 +432,9 @@ same commit as the dialog.
 ## Isolation
 
 - `POW_ENV_FILE=<path>` redirects where the app reads/writes its `.env`.
-  Every spec points it at a file of its own under `_tmp/`, so tests never read
-  or clobber the developer's real `.env`.
+  The suite points it at a file under `_tmp/`, so tests never read or clobber
+  the developer's real `.env`: `PHASE_ENV`, which `e2e/setup.ts` writes with
+  the game's folder before every run, or a spec's own.
 - `POW_SAVE_DIR=<path>` redirects where the app keeps its campaign saves.
   `e2e/launch.ts` points every launch at `_tmp/saves` (`SAVE_DIR`), because
   the app's own default is `saves/` at the root of the checkout — a developer's
@@ -442,14 +445,12 @@ same commit as the dialog.
   inside the game directory). Specs treat it as **read-only**.
 - Fabricated game folders (for negative/CLI tests) and all other scratch state
   go under `_tmp/` or `os.tmpdir()`, and are wiped by the spec that made them.
-- **A run clears what a LAUNCH wrote, at both ends** — `e2e/scratch.ts`, hung
-  off `globalSetup` and `globalTeardown` in `playwright.config.ts`, removes
+- **A run clears what a LAUNCH wrote, at both ends** — `e2e/scratch.ts`,
+  called by `globalSetup` (`e2e/setup.ts`) and as `globalTeardown`, removes
   `_tmp/saves` and `_tmp/profile`. Before as well as after, because a killed
   run and a hand-driven single spec both leave state with no teardown to
   collect it. It does NOT touch `_tmp/` itself: that is the project's scratch
-  space and most of what is in it was put there on purpose. The phase chain's
-  `.env` is left alone too — it is the handover between phases, and keeping it
-  is what lets a later phase run warm on its own.
+  space and most of what is in it was put there on purpose.
 
 ## Running
 

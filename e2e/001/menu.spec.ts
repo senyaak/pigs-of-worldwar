@@ -23,7 +23,10 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV, TMP, launchApp, openAssets } from '../launch'
 import { expect, leaveBattle, test, toMenu } from '../app'
 import { tap } from '../controller'
+import { holdClock, letClockGo } from '../heldClock'
 import { choose, doubleClick, goBack, labels, lightBar, nudge, opens, selection, startGame } from '../menu'
+import type { Screen } from '../menu'
+import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -169,6 +172,13 @@ const CANVAS: Record<Machine, string> = {
   options: 'options-screen'
 }
 
+/** …and each one's name on `window.pow`. */
+const VIEW = { menu: 'menu', oneplayer: 'onePlayer', options: 'options' } as const satisfies Record<Machine, Screen>
+
+/** The most ticks a machine takes to stand clear: the longest a cloud lives,
+ * 51 (`DIES_PAST`, ui/particles/steam.ts), and as many again for the drive. */
+const SETTLES_WITHIN = 100
+
 /** A row's plate comes out this wide: one 160-wide `chose` plus the frontend's
  * global stretch of 50, so the third runs 284..494 (`LAYOUT.bars`,
  * ui/barScreen.ts; exe 0x41c073 and 0x41c0ed, `frontend/notes.md`). */
@@ -249,25 +259,50 @@ const readBand = (page: Page, screen: Machine, box: CanvasBox): Promise<number[]
     { id: CANVAS[screen], ...box }
   )
 
+/** The screen's update and its picture come once in this much of the time
+ * (`TICK_MS`, ui/barScreen.ts). */
+const TICK_MS = FRAME_SECONDS * 1000
+
 /**
- * The band once it has stopped changing: two reads a poll apart that agree. The
- * screen reports itself settled before its first tick has drawn anything, and
- * its letters are hidden while the plates turn, so only the pixels can say.
+ * The band with nothing moving over it: the screen settled, its plates turned
+ * over, and no particle on the frontend's list. A steam cloud crosses the
+ * plates by itself one tick in 120 and lives for 50 more (ui/particles/steam.ts,
+ * exe 0x419414), so the list is let run empty while the ambient arms' random
+ * number is 1, which starts neither: both start on 0 (`rand % n`, 0x419376,
+ * 0x419432). On the held clock, so what is read is the frame the state was
+ * asked of; and a tick is stepped before the first asking, because the screen
+ * calls itself settled before its first tick has drawn anything.
  */
 async function settledBand(page: Page, screen: Machine, box: CanvasBox): Promise<number[]> {
-  let last: number[] = []
-  await expect
-    .poll(
-      async () => {
-        const now = await readBand(page, screen, box)
-        const same = now.length > 0 && now.every((value, i) => value === last[i])
-        last = now
-        return same
+  await holdClock(page)
+  try {
+    await page.evaluate(
+      async ({ id, tick, most }) => {
+        const { pow, heldClock } = window
+        if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+        if (!pow) throw new Error('window.pow is missing')
+        const view = pow[id]
+        const particles = pow.frontendParticles
+        if (!view || !particles) throw new Error(`window.pow.${id} or its particles are missing`)
+        const clear = (): boolean => Object.values(particles.counts()).every((count) => count === 0)
+        const random = Math.random
+        Math.random = () => 1 / 32768
+        try {
+          for (let ticks = 0; ticks < most; ticks++) {
+            await heldClock.advance(tick)
+            if (!view.flipping() && clear()) return
+          }
+        } finally {
+          Math.random = random
+        }
+        throw new Error(`${id} after ${most} ticks: ${view.flipping() ? 'still turning over' : 'a particle is still over it'}`)
       },
-      { message: 'the plate is still turning over' }
+      { id: VIEW[screen], tick: TICK_MS, most: SETTLES_WITHIN }
     )
-    .toBe(true)
-  return last
+    return await readBand(page, screen, box)
+  } finally {
+    await letClockGo(page)
+  }
 }
 
 /** Where two reads of a band differ: its first and last column, and how many
@@ -291,6 +326,36 @@ function changedColumns(
   const runs = sorted.filter((column, i) => i === 0 || sorted[i - 1] !== column - 1).length
   return { left: sorted[0] ?? -1, right: sorted[sorted.length - 1] ?? -1, runs }
 }
+
+test('a plate is read with no steam over it, however much the menu puffs', async ({ app }) => {
+  const { page } = app
+  await choose(page, 'ONE PLAYER')
+  await expect(page.locator('#oneplayer')).toBeVisible()
+  await lightBar(page, 'NEW GAME', 'onePlayer')
+  const plate = await plateOf(page, 'oneplayer', 1)
+  const clean = await settledBand(page, 'oneplayer', plate)
+  // Random numbers of 0 and 1 by turns: the steam's arm starts a cloud on a 0,
+  // and the 1 after it picks the right-hand site, whose puffs drift left over
+  // the plates (`AMBIENT_STEAM`, ui/particles/steam.ts; exe 0x419432, 0x4C0808).
+  await page.evaluate(() => {
+    const random = Math.random
+    let drawn = 0
+    Math.random = () => (drawn++ % 2) / 32768
+    Object.assign(window, { putRandomBack: () => (Math.random = random) })
+  })
+  try {
+    await expect
+      .poll(async () => changedColumns(clean, await readBand(page, 'oneplayer', plate), plate.width).right, {
+        message: 'the steam is over the plate'
+      })
+      .toBeGreaterThan(-1)
+    const again = await settledBand(page, 'oneplayer', plate)
+    expect(changedColumns(clean, again, plate.width).right, 'the plate as it was without the steam').toBe(-1)
+  } finally {
+    await page.evaluate(() => (window as unknown as { putRandomBack(): void }).putRandomBack())
+  }
+  expect(app.errors()).toEqual([])
+})
 
 test('PROVING GROUND is drawn whole on the third plate', async ({ app }) => {
   const { page } = app

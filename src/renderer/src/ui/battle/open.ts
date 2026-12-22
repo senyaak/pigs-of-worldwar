@@ -192,6 +192,12 @@ export const start = async (
   // A restart is a fresh level: the sergeant stops mid-word and says his
   // opening again.
   speech.stop()
+  // Never paused, however the last battle was left: the pause is written by the
+  // pause button alone (0x491FD2, `anim/pause-sound.md` § Who calls them), and
+  // each battle's game object is built anew (0x48EFC0 at 0x485DE8). A pause left
+  // on would take this battle's first FIRE as its CONTINUE.
+  state.paused = false
+  state.pause = null
   state.cued = new Set()
   state.step = 0
   state.verdict = null
