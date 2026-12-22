@@ -83,9 +83,9 @@ test('an until ends on the frame it waits for, and past its limit it fails with 
   const { page } = app
   await holdClock(page)
   expect(await waited(page, 0, 1000), 'already so').toEqual({ ran: 0, failure: null })
-  const met = await waited(page, 95, 1000)
+  const met = await waited(page, 110, 1000)
   expect(met.failure).toBeNull()
-  expect(met.ran, 'the first frame past 95 ms, the sixth').toBeCloseTo(100, 0)
+  expect(met.ran, 'the first frame past 110 ms, the seventh').toBeCloseTo(7 * STEP_SECONDS * 1000, 0)
   const late = await waited(page, 5000, 500)
   expect(late.failure).toBe('Error: the thing waited for: not within 500 ms of the held clock')
   expect(late.ran).toBeCloseTo(500, 0)
