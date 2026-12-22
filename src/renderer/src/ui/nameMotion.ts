@@ -80,7 +80,9 @@ export function nameMotion(): NameMotion {
       y.value = BOUNCE.y
       y.velocity = BOUNCE.velocityY
       x.velocity = BOUNCE.velocityX
-      // The panel is asked for, once (0x424F2D).
+      // The panel is asked for, once. The exe asks on the entrance's first
+      // tick (0x424F50..0x424F7A); ours unrolls from the landing, and the
+      // request goes with it, until senyaak/pigs-of-worldwar#1526.
       unsettle()
     }
     if (bounced && gate < GATE) gate++

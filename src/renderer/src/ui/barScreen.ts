@@ -289,6 +289,8 @@ export interface MachineOverlay {
   /** Linked over the machine: it takes the keys, the machine dims under it,
    * and the machine stays where the overlay holds it. */
   up(): boolean
+  /** On its way out: a record leaving like any other (ui/settled.ts). */
+  leaving(): boolean
   handle(action: Action): void
   /** One tick, BEFORE the machine's own: the frame walker runs the record
    * above first (0x427770). `pull` springs the machine's displacement. */
@@ -820,7 +822,13 @@ export function initBarScreen(config: {
     const overlaid = overlay !== undefined && overlay.up()
     dim = Math.max(0, Math.min(DIM_TICKS, dim + (overlaid ? 1 : -1)))
     driveOn.tick(overlaid)
-    walkRecord(driveOn.phase() === 'leaving' || driveOn.phase() === 'gone')
+    // An overlay leaving clears the flag on its own walk (0x42A27A), and the
+    // machine under it does not set it again (0x427870..0x427879).
+    walkRecord(
+      driveOn.phase() === 'leaving' ||
+        driveOn.phase() === 'gone' ||
+        (overlay !== undefined && overlay.leaving())
+    )
     if (driveOn.rumbled()) bank.play(COG.name, { gain: COG.gain })
 
     // The flip: once the screen has nearly landed and the widget is not

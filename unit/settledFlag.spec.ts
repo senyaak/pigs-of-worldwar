@@ -139,7 +139,11 @@ test('#794 R1 what a key asks for never reaches the particles', { tag: '@nodata'
 })
 
 test('#794 R1 the name entry drops it on the tick its panel is asked to unroll', { tag: '@nodata' }, () => {
-  // exe: 0x424F2D - the landing asks widget 18 for frame 6, once.
+  // exe: 0x424F50..0x424F7A - widget 18, built on frame 0 (0x41BD53) and
+  // walking nowhere (0x41B3BB), is asked for frame 6, once, on the entrance's
+  // first tick. The remake unrolls it from the landing, and the drop is there
+  // with it until senyaak/pigs-of-worldwar#1526: what is held here is that the
+  // two come together.
   const motion = nameMotion()
   const dropped: number[] = []
   let tick = 0

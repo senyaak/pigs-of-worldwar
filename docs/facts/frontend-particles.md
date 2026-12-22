@@ -43,7 +43,7 @@
 - `[exe]` **So the flag drops on a REQUEST, not while a widget travels.** A
   screen that asks once drops it for that tick alone: the main menu's plates
   as they turn over (0x423F57..0x423F75), the confirm box's box and band
-  (0x4246BD, 0x4246DB), the name entry's panel (0x424F2D). LOAD ARMY and SAVE
+  (0x4246BD, 0x4246DB), the name entry's panel (0x424F7A). LOAD ARMY and SAVE
   ARMY ask for their panel every tick (0x425262), so it stays down until the
   panel is open, four ticks for its four frames. The level lists, the pig
   menu and CAREER PATH ask for nothing.
@@ -54,6 +54,16 @@
 - `[gap]` **The squad's own asks are missing.** Its update asks for two pieces
   of the furniture as they come in (0x424C06, 0x424C4F); the remake's squad
   screen does not move them, so its flag stays up on those ticks.
+- `[gap]` **The name entry's ask comes late.** The exe builds its panel on
+  frame 0 (0x41BD3D..0x41BD53) and asks for it on the entrance's first tick
+  (0x424F50..0x424F7A), so the later ask, at the landing, is always refused
+  (0x424F19, 0x424F21). The remake unrolls the panel from the landing, and the
+  flag drops there, until
+  [#1526](https://github.com/senyaak/pigs-of-worldwar/issues/1526).
+- `[exe]` **An overlay on its way out clears it as well** (0x42A27A on its own
+  walk; the record under it sets the flag only with nothing linked over it,
+  0x427870..0x427879): VOLUME CONTROL sinking away over OPTIONS, the pig menu
+  over the squad.
 - `[gap]` **SELECT TEAM's and MULTI-PLAYER's ask is missing.** Their update
   asks for the name band's first frame as the screen comes in (0x424101), which
   drops the flag for one tick; the remake's band does not walk, to be built in

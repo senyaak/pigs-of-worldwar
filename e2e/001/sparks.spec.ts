@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
-import { holdClock } from '../heldClock'
+import { advance, advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { tap } from '../controller'
 import { choose, goBack, standing } from '../menu'
 
@@ -25,6 +25,7 @@ interface SparkHooks {
       sparks(x: number, y: number, vx: number, vy: number): void
     }
     menu?: { flipping(): boolean }
+    volumeControl?: { open(): boolean; flipping(): boolean }
   }
   /** The most bursts seen on the list on any frame since the recorder began. */
   sparkWatch?: { most: number; stop: boolean }
@@ -34,6 +35,14 @@ const menuStanding = (page: Page): Promise<void> =>
   expect
     .poll(() => page.evaluate(() => (window as unknown as SparkHooks).pow?.menu?.flipping() ?? true))
     .toBe(false)
+
+/** VOLUME CONTROL: over OPTIONS or not, and still moving or not. */
+const panel = (page: Page): Promise<{ open: boolean; flipping: boolean }> =>
+  page.evaluate(() => {
+    const volume = (window as unknown as SparkHooks).pow?.volumeControl
+    if (!volume) throw new Error('window.pow.volumeControl is missing')
+    return { open: volume.open(), flipping: volume.flipping() }
+  })
 
 test('the main menu throws sparks as it slams in', async ({ app }) => {
   const { page } = app
@@ -100,6 +109,46 @@ test('#794 R1: the menu\'s plates turning over kill the sparks in the air', asyn
   const emptied = bursts.indexOf(0, thrown)
   expect(thrown, `the slam threw no sparks: ${bursts.join(' ')}`).toBeGreaterThanOrEqual(0)
   expect(bursts.slice(emptied), `the bursts on the list, change by change: ${bursts.join(' ')}`).toEqual([0, 3, 0])
+})
+
+test('#794 UNCHANGED for a record leaving, an overlay\'s too: VOLUME CONTROL sinking away kills a burst', async ({ app }) => {
+  const { page } = app
+  await menuStanding(page)
+  await choose(page, 'OPTIONS')
+  await expect(page.locator('#options')).toBeVisible()
+  await standing(page, 'options')
+  await choose(page, 'AUDIO', 'options')
+  await expect.poll(() => panel(page)).toEqual({ open: true, flipping: false })
+  await holdClock(page)
+
+  /** The bursts on the list three ticks after one was thrown, of its eight. */
+  const thrown = (): Promise<number> =>
+    page.evaluate(async () => {
+      const particles = (window as unknown as SparkHooks).pow?.frontendParticles
+      if (!particles) throw new Error('the particle list is not exposed')
+      if (!window.heldClock) throw new Error('the clock is running: hold it before stepping it')
+      particles.sparks(21, 125, 0, 0)
+      await window.heldClock.watch(120, () => {})
+      return particles.counts().bursts
+    })
+  // exe: 0x427879 - the panel stands over OPTIONS with nothing over it.
+  expect(await thrown(), 'under a panel standing').toBe(1)
+
+  await tap(page, 'menuBack')
+  await advance(page, 40)
+  // exe: 0x42A27A - the panel's own walk, on every tick of its way out; the
+  // burst whose pump finds the flag clear is dead (0x41A0C6).
+  expect(await thrown(), 'under a panel on its way out').toBe(0)
+  expect(await panel(page), 'and it is still on its way').toEqual({ open: true, flipping: true })
+
+  await advanceUntil(page, 'the panel is gone', async () => !(await panel(page)).open, 4000)
+  // The flag is up again. OPTIONS drops back to its rest and throws bursts of
+  // its own on the way (0x423F9D), so the count is no longer one.
+  expect(await thrown(), 'over OPTIONS again').toBeGreaterThan(0)
+  await letClockGo(page)
+  await goBack(page, 'options')
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(app.errors()).toEqual([])
 })
 
 test('a burst is painted where it is thrown, hot yellow going red', async ({ app }) => {
