@@ -35,7 +35,6 @@ import { seeded } from '../src/lib/game/random'
 import { pigBlips } from '../src/lib/game/scanner'
 import { SKILL } from '../src/lib/game/skills'
 import { spawnTeams } from '../src/lib/game/spawns'
-import { fromExeY } from '../src/lib/game/terrain'
 import { walkGrantFor } from '../src/lib/game/walkGrant'
 import { turnMusic } from '../src/renderer/src/audio/music'
 import type { MapObject } from '../src/lib/formats/pog'
@@ -225,7 +224,7 @@ test('R2 all five come in at once when the enemy\'s second turn starts, each fro
   )
   // exe: 0x467820 — 0xA00, 2560, above the spot.
   for (const ace of aces) {
-    expect(restingY(ground, ace.position.x, ace.position.z) - ace.position.y).toBeCloseTo(fromExeY(0xa00))
+    expect(restingY(ground, ace.position.x, ace.position.z) - ace.position.y).toBeCloseTo(0xa00)
   }
   expect(engine.dropIn.running()).toBe(true)
   // …and the turn is IZZY's still: NextTurn picks its pig (0x48F8C6) before it

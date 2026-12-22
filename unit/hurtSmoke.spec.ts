@@ -22,7 +22,6 @@ import { ObstacleField } from '../src/lib/game/obstacles'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import type { Random } from '../src/lib/game/random'
 import { seeded } from '../src/lib/game/random'
-import { fromExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
 /** One exe frame of the engine's clock (lib/game/ballistics.ts, 1/25). */
@@ -153,13 +152,13 @@ test.describe('R1 a blasted pig smokes', () => {
     // body's point cut to a whole unit first (0x4AE390), rolled x, y, z.
     const body = { x: 1000.7, y: -200.4, z: -300.2 }
     const low = puffSpot(body, () => 0)
-    expect(low).toEqual({ x: 1000 - 64, y: -200 - fromExeY(-128), z: -300 - 64 })
+    expect(low).toEqual({ x: 1000 - 64, y: -200 + 128, z: -300 - 64 })
     const high = puffSpot(body, () => 1 - 1e-9)
-    expect(high).toEqual({ x: 1000 + 63, y: -200 - fromExeY(127), z: -300 + 63 })
+    expect(high).toEqual({ x: 1000 + 63, y: -200 - 127, z: -300 + 63 })
     // Rolled in the exe's order: the first draw is x's, the second y's, the
     // third z's.
     const ordered = puffSpot({ x: 0, y: 0, z: 0 }, handing([0, 1 - 1e-9, 0.5]))
-    expect(ordered).toEqual({ x: -64, y: -fromExeY(127), z: 0 })
+    expect(ordered).toEqual({ x: -64, y: -127, z: 0 })
   })
 
   test('the same seed lets the same puffs go', { tag: '@nodata' }, () => {

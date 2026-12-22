@@ -20,43 +20,30 @@
 
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { DRAG_TAU, FALL_TAU, TERMINAL_FALL } from './locomotion'
-import { fromExeY } from './terrain'
 
 /**
  * How far above its marker one of the PLAYER's pigs starts: the loader's
  * pass, `y + 0xC00 + (rand & 0x1FF)`, so 3072 units and up to 511 more
  * (parachute/notes.md, 0x4a67ab).
  *
- * Vertical, so it goes through `fromExeY` like every other height lifted out
- * of the exe — which halves it, because the exe doubles the PMG's heights
- * and the remake does not (`lib/game/terrain.ts`). The pig starts about
- * three tiles up rather than six.
- *
- * The SPEED below does not halve, because `TERMINAL_FALL` does not either:
- * every speed in the remake is `fromExeSpeed` alone. So the descent is
- * quicker against this terrain than the original's was against its own — the
- * same trade `HEIGHT_SCALE` already makes for every fall, not a new
- * decision, and not a thing to fix here. It works out at **under three
- * seconds** from 1536 units and about three and a third from the far end of
- * the spread.
+ * The pig starts six tiles up, or up to seven.
  */
-export const DROP_HEIGHT = fromExeY(0xc00)
+export const DROP_HEIGHT = 0xc00
 /**
  * How far above its marker every OTHER pig that drops as the level opens
  * starts: the pig constructor's arm, `y + 0xA00 + (rand & 0x1FF)`, so 2560
  * units and up to 511 more — 512 lower than the player's
- * (parachute/drop-heights.md, 0x46701B). Through `fromExeY` for the reason
- * `DROP_HEIGHT` is.
+ * (parachute/drop-heights.md, 0x46701B).
  *
  * The arm cuts the sum to a signed 16-bit value (0x467025), which matters only
  * for a marker above 29696; the highest computer marker that drops is at 4768
  * (`parachute/ai-drop.py`), so the cut is not modelled.
  */
-export const BUILT_DROP_HEIGHT = fromExeY(0xa00)
+export const BUILT_DROP_HEIGHT = 0xa00
 /** The spread on top of either — `rand & 0x1FF`, so a pig lands a beat before
  * or after the pig beside it rather than the whole squad touching down at
  * once. Each pig rolls its own. */
-export const DROP_SPREAD = fromExeY(0x200)
+export const DROP_SPREAD = 0x200
 
 /**
  * Which of the exe's two lifts a pig that drops in as the level opens gets.
@@ -115,12 +102,11 @@ export function createDrop(builtY: number, roll: number, lift: DropLift): DropSt
 /**
  * How far above where it waited a pig that comes in from OFF THE FIELD
  * starts: the arrival 0x467820 lifts it `y + 0xA00` (0x46789E..0x4678C9),
- * exactly 2560 with no roll (`parachute/drop-heights.md` § The arrival).
- * Through `fromExeY` for the reason `DROP_HEIGHT` is. The arrival cuts the sum
- * to 16 bits (0x4678AA), which, as for `BUILT_DROP_HEIGHT`, no shipped marker
- * comes near.
+ * exactly 2560 with no roll (`parachute/drop-heights.md` § The arrival). The
+ * arrival cuts the sum to 16 bits (0x4678AA), which, as for
+ * `BUILT_DROP_HEIGHT`, no shipped marker comes near.
  */
-export const ARRIVAL_HEIGHT = fromExeY(0xa00)
+export const ARRIVAL_HEIGHT = 0xa00
 
 /** An off-field pig's descent onto ground at `groundY`: from `ARRIVAL_HEIGHT`,
  * every arrival from the same height. */

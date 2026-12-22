@@ -18,7 +18,6 @@
 
 import type { AiWorld, Seen } from './ai'
 import type { Order } from './orders'
-import { toExeY } from './terrain'
 import { walkOrder } from './walkOrder'
 import { pigKeep } from './pathSearch'
 
@@ -45,10 +44,9 @@ export function blowWalks(me: { x: number; z: number }, target: { x: number; z: 
 }
 
 /** **Whether the target is too far above or below** to strike: the two
- * heights in the exe's own units (`toExeY`, lib/game/terrain.ts), more than
- * 300 apart (0x444F10..0x444F71). */
+ * heights, each made whole, more than 300 apart (0x444F10..0x444F71). */
 export function blowTooHigh(me: { y: number }, target: { y: number }): boolean {
-  return Math.abs(whole(toExeY(target.y)) - whole(toExeY(me.y))) > BLOW_HEIGHT
+  return Math.abs(whole(target.y) - whole(me.y)) > BLOW_HEIGHT
 }
 
 /**

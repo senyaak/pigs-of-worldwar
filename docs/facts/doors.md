@@ -31,8 +31,7 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
 - `[gap]` The player's ACTION at a door still runs ONE scan over buildings and vehicles
   together, the nearest of either (`indoors.reachable`), and does not skip kind 6.
   The height in the distance is the remake's own: the body's origin against the
-  mount's position, with the vertical scale the open `HEIGHT_SCALE` question
-  ([space-and-scale.md](space-and-scale.md)).
+  mount's position.
 - `[exe]` **A mount keeps its occupant list**, `[+0x80]`, apart from the pig's own
   `[pig+0x170]`. A pig that goes from a building into a vehicle through 60 stays
   on the building's list, an exe defect ([exe-fixes.md](exe-fixes.md)). The
@@ -109,8 +108,8 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   `unit/doorway.spec.ts` § coming OUT of a VEHICLE. At the clip's end a pig within
   0x20 of the ground, or under it, is stood on it (0x47C94D..0x47C9C1).
 - `[exe]` **How high is the same question for both**: `0x479690` at the spot being
-  gone to (0x46A1CF, 0x469EC3), the ground there raised 128 at a time (64 here, the
-  exe's heights being doubled) until the pig's body is clear of every object.
+  gone to (0x46A1CF, 0x469EC3), the ground there raised 128 at a time until the
+  pig's body is clear of every object.
 - `[exe]` **The pig comes out facing off the mount's own angle**, a quarter on from it
   (0x46A123, 0x469C23): the record's yaw as the pig's own angle for a building
   (0x43F3A3), and the yaw negated for a vehicle (0x499C76), so a pig out of a vehicle
@@ -241,9 +240,15 @@ during a climb in). `lib/game/battle/doorCut.ts`; spec `unit/climbHit.spec.ts`.
   built, #845.
 - `[gap]` A crate the carrier is thrown into belongs to the phantom heading its
   list: the remake's vehicles do not take crates yet, #609.
-- `[gap]` The other sweeps the IN arm's bit 0 keeps a climber out of (bullets,
-  the ram, a pig thrown into it, a turning building) are not checked by the
-  remake: only the blast's is.
-- `[gap]` The OUT arm's bit 0 was not read, so a pig leaving stays in a
-  blast's sweep; the computer's door request after a blast and the blasts of a
+- `[gap]` The IN arm's bit 0 keeps a climber out of every sweep. The remake asks
+  for a blast, a gun's round, a fire-rain droplet and a gas cloud
+  ([weapons/gas.md](weapons/gas.md)), and not for the ram, a pig thrown into it
+  or a turning building
+  ([#1498](https://github.com/senyaak/pigs-of-worldwar/issues/1498)).
+- `[gap]` A pig climbing out stays in the remake's sweeps, a blast's and a gas
+  cloud's among them. In the exe the OUT arm leaves bit 0 up (vehicle 0x469EEF,
+  `objects/ai-vehicle-out.md`; building 0x46A1F5) and the clip's end takes it
+  down (0x47C8D3, 0x47CB31)
+  ([#1499](https://github.com/senyaak/pigs-of-worldwar/issues/1499)).
+- `[gap]` The computer's door request after a blast and the blasts of a
   turn-keeping shot are not read (`objects/climb-hit.md` § Open).

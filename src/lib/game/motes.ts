@@ -8,12 +8,10 @@
 // record and that loop; the effects own only which particles they lay, where
 // and when.
 //
-// Pure, game space (Y-down), stepped in whole exe frames. A vertical length out
-// of the exe goes through `fromExeY`.
+// Pure, game space (Y-down), stepped in whole exe frames.
 
 import { PARTICLE_DEAD, particleWidth } from './particleDraw'
 import type { Random } from './random'
-import { fromExeY } from './terrain'
 
 /** A particle type, read whole off its setter (`effects/jetpack-exhaust.md`,
  * § The particle types): the setter 0x486B30's arguments a1..a5, a9 and a10. */
@@ -42,9 +40,6 @@ export const MOTE_DEAD = PARTICLE_DEAD
 /** The exe's own number for the floor below (0xEC78), +y up. */
 const FLOOR = -5000
 
-/** How a vertical length of the exe's comes into game space. */
-export type ExeHeight = (units: number) => number
-
 /**
  * The loop's floor: a particle whose exe y falls under −5000 (0xEC78, a signed
  * compare, `jge` past it) has its age set to 100 and is gone (0x48A75A..0x48A762,
@@ -52,7 +47,7 @@ export type ExeHeight = (units: number) => number
  * `effects/system.md` § The particle has it). An absolute height, so in game
  * space (Y-down) it is a y past this.
  */
-export const MOTE_FLOOR = -fromExeY(FLOOR)
+export const MOTE_FLOOR = -FLOOR
 
 /** One particle. Game space; a velocity is a distance a frame. */
 export interface Mote {
@@ -80,22 +75,18 @@ export const particleJitter = (random: Random, jitter: number): number =>
  * jitter on each axis, the gravity onto the vertical velocity, the move — and
  * between the y and the z of it the floor (0x48A75A) — the age, held at 100 once
  * it gets there (the retire, 0x48CB60). Taking a dead one out is the caller's.
- *
- * `up` carries a vertical length of the exe's into game space, its sign apart:
- * `fromExeY`, which halves it, or the length whole, the exe's height unit being
- * the map file's own (senyaak/pigs-of-worldwar#811; lib/game/colouredPuffs.ts).
  */
-export const stepMote = (one: Mote, random: Random, up: ExeHeight = fromExeY): void => {
+export const stepMote = (one: Mote, random: Random): void => {
   if (one.kind.jitter > 0) {
     one.x += particleJitter(random, one.kind.jitter)
-    one.y -= up(particleJitter(random, one.kind.jitter))
+    one.y -= particleJitter(random, one.kind.jitter)
     one.z += particleJitter(random, one.kind.jitter)
   }
   // Up-positive in the exe, so the sign turns on the way into game space.
-  one.dy += up(one.kind.gravity)
+  one.dy += one.kind.gravity
   one.x += one.dx
   one.y += one.dy
-  if (one.y > -up(FLOOR)) one.age = MOTE_DEAD
+  if (one.y > MOTE_FLOOR) one.age = MOTE_DEAD
   one.z += one.dz
   one.age += one.kind.ageStep
   // At 100 or past it the pass retires it, and the retire writes the age as 100
@@ -110,8 +101,8 @@ export const moteSpent = (one: Pick<Mote, 'age'>): boolean => one.age >= MOTE_DE
  * One exe frame of the per-frame loop over a list (`stepMote`) — and a
  * particle whose age has reached 100 is gone (0x48A783). What is left.
  */
-export const advanceMotes = (motes: Mote[], random: Random, up: ExeHeight = fromExeY): Mote[] => {
-  for (const one of motes) stepMote(one, random, up)
+export const advanceMotes = (motes: Mote[], random: Random): Mote[] => {
+  for (const one of motes) stepMote(one, random)
   return motes.filter((one) => !moteSpent(one))
 }
 

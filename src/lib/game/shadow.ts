@@ -15,8 +15,7 @@
 // Where its pieces lie is `lib/game/groundSquare.ts`; drawing it is
 // `three/shadowArt.ts`; gathering who stands where is `three/battle/shadows.ts`.
 //
-// Pure. Game space, Y-down; the exe's vertical numbers go through `toExeY` /
-// `fromExeY` like every other (docs/facts/space-and-scale.md).
+// Pure. Game space, Y-down.
 
 import { laySquare } from './groundSquare'
 import type { GroundAt, LaidSquare } from './groundSquare'
@@ -31,7 +30,6 @@ import { projectileOf } from './projectile'
 import { colliderRadius, cornerRadius, projectileCollider } from './projectileCollider'
 import { SKILL } from './skills'
 import { HOMING_SKILL } from './targeting'
-import { toExeY } from './terrain'
 import type { ProjectileKind } from './waterContact'
 
 /** The disc's art: entry 15 of `EXPLTIMS.MAD`, `Shad_org.tim`
@@ -167,14 +165,13 @@ export function lobCentreOver(kind: ProjectileKind): number {
  * The whole of it for one thing: its place made whole (both callers push whole
  * numbers), how far it stands above the ground under it, and the square laid.
  * `y` is what the caller hands the exe — a pig's FEET (0x440AC2), a pickup's or
- * a projectile's CENTRE (0x45E328..0x45E330) — or, with `over`, that many of
- * the exe's units under it (`lobCentreOver`): a body's own size is the same in
- * both worlds, only a height over the ground is doubled.
+ * a projectile's CENTRE (0x45E328..0x45E330) — or, with `over`, that far under
+ * it (`lobCentreOver`).
  */
 export function shadowOf(at: { x: number; y: number; z: number }, size: number, ground: GroundAt, over = 0): LaidSquare {
   const x = Math.trunc(at.x)
   const z = Math.trunc(at.z)
-  const above = toExeY(ground(x, z) - at.y) + over
+  const above = ground(x, z) - at.y + over
   return laySquare(x, z, shadowRadius(size, above), ground)
 }
 

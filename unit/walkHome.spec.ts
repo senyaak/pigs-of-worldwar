@@ -294,8 +294,8 @@ const flightFrom = (y: number, held = true): LocomotionState => {
 }
 
 /** The soles under a body at this exe height: its body is 160 over them
- * (`BODY_OVER_FEET`, 0x479878) and the exe's height is twice ours, up-positive. */
-const solesUnder = (height: number): number => (160 - height) / 2
+ * (`BODY_OVER_FEET`, 0x479878) and the exe's height is up-positive. */
+const solesUnder = (height: number): number => 160 - height
 
 /** Where a step falling from rest starts, to end at `y`: the frame's own pull. */
 const before = (y: number): number => y - GRAVITY * STEP_SECONDS * STEP_SECONDS

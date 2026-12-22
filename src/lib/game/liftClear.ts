@@ -10,17 +10,12 @@
 // none does. The canopy's landing on an object reaches it from 0x4718B1
 // (`parachute/object-landing.md` § Landed).
 //
-// Heights, so through `fromExeY` like every height lifted out of the exe: the
-// step is 16 in this world and the most 64.
-//
 // Pure, like the rest of lib/game.
 
-import { fromExeY } from './terrain'
-
 /** One step of the lift: 32 in the exe (0x479A57). */
-export const LIFT_STEP = fromExeY(32)
+export const LIFT_STEP = 32
 /** The highest it lifts: 128 in the exe (0x479A8E..0x479AA3). */
-export const LIFT_MOST = fromExeY(128)
+export const LIFT_MOST = 128
 
 /**
  * Where feet that landed at `footY` on an object end up: there, when the body

@@ -33,7 +33,6 @@ import { restingY } from '../src/lib/game/locomotion'
 import { mapSquads } from '../src/lib/game/muster'
 import { ARRIVAL_HEIGHT } from '../src/lib/game/parachute'
 import { pigBlips } from '../src/lib/game/scanner'
-import { fromExeY } from '../src/lib/game/terrain'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { MapObject } from '../src/lib/formats/pog'
 import type { Team } from '../src/lib/game/teams'
@@ -188,12 +187,11 @@ test('R2: at handover 30 both come down from exactly 2560 under a canopy, with t
   const from = events.length
   handOver(game, engine)
   expect(game.handovers).toBe(KEEP_ARRIVES)
-  // exe: 0x46789E..0x4678C9 — y + 0xA00, no roll; through fromExeY like
-  // every lift (lib/game/parachute.ts).
-  expect(ARRIVAL_HEIGHT).toBe(fromExeY(0xa00))
+  // exe: 0x46789E..0x4678C9 — y + 0xA00, no roll.
+  expect(ARRIVAL_HEIGHT).toBe(0xa00)
   for (const pig of [c1, c2]) {
     expect(game.waiting(pig)).toBe(false)
-    expect(restingY(query, pig.position.x, pig.position.z) - pig.position.y).toBeCloseTo(fromExeY(0xa00))
+    expect(restingY(query, pig.position.x, pig.position.z) - pig.position.y).toBeCloseTo(0xa00)
   }
   // exe: 0x4678D6 the aeroplane, then 0x4678DF StartParachuting(1): the
   // canopy WITH P_CHUTE — for each, in the pig list's order (0x4973A2).

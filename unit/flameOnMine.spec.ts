@@ -17,7 +17,6 @@ import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Point } from '../src/lib/game/pose'
 import { projectileOf } from '../src/lib/game/projectile'
 import { projectileCollider } from '../src/lib/game/projectileCollider'
-import { fromExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
 /** 14 FLAME THROWER (kind 23) and the pillbox's 46 FLAME THROWER (kind 45). */
@@ -64,11 +63,11 @@ const rig = (): { bullets: Bullets; laid: Point[]; ends: () => Extract<BattleEve
 }
 
 /** Whether a flame standing `across` and `along` off the mine's middle, `up`
- * over the ground in the exe's heights, ends where it is: a round is tested
- * where it is let go, before it moves. */
+ * over the ground, ends where it is: a round is tested where it is let go,
+ * before it moves. */
 const endsAt = (skill: number, across: number, up: number, along: number): boolean => {
   const { bullets, ends } = rig()
-  expect(bullets.release(skill, { x: across, y: -fromExeY(up), z: along }, 0, 0, undefined)).toBe(true)
+  expect(bullets.release(skill, { x: across, y: -up, z: along }, 0, 0, undefined)).toBe(true)
   return ends().length === 1
 }
 
@@ -84,7 +83,7 @@ test('#632 R1 a flame ends within its 64 of a laid mine\'s box, and not outside 
   for (const [skill] of FLAMES) {
     // exe: movement/box-sphere.md § When it hits, 0x404200 — straight out from
     // a face, nearer than the radius, strictly: 96 from the mine's middle to
-    // its side and to its front, and 128 of the exe's heights over the ground.
+    // its side and to its front, and 128 over the ground.
     const side = HALF + BALL
     for (const [off, reached] of [
       [-0.1, true],
@@ -119,7 +118,7 @@ test('#632 R1 a flame flying into a laid mine ends on it, and the mine stays', {
   for (const [skill] of FLAMES) {
     const { bullets, laid, ends } = rig()
     // Level along +z at the height of the mine's middle, from 800 short of it.
-    bullets.release(skill, { x: 0, y: -fromExeY(MIDDLE), z: -800 }, 0, 0, undefined)
+    bullets.release(skill, { x: 0, y: -MIDDLE, z: -800 }, 0, 0, undefined)
     for (let frame = 0; frame < 10; frame++) bullets.update(FRAME_SECONDS)
     // exe: weapons/projectile-contacts.md § Meeting another projectile,
     // 0x438429 → 0x43845C — own kind 23 or 45 touching kinds 38..41: state 6.
@@ -137,7 +136,7 @@ test('#632 R1 a flame passing just outside the reach flies on', { tag: '@nodata'
   for (const [skill] of FLAMES) {
     const { bullets, ends } = rig()
     // exe: movement/box-sphere.md § When it hits — 64 past the mine's side.
-    bullets.release(skill, { x: HALF + BALL + 0.1, y: -fromExeY(MIDDLE), z: -800 }, 0, 0, undefined)
+    bullets.release(skill, { x: HALF + BALL + 0.1, y: -MIDDLE, z: -800 }, 0, 0, undefined)
     for (let frame = 0; frame < 10; frame++) bullets.update(FRAME_SECONDS)
     expect(ends()).toHaveLength(0)
     expect(bullets.live()).toHaveLength(1)

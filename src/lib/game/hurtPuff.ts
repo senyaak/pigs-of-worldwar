@@ -35,10 +35,9 @@
 
 import { advanceMotes } from './motes'
 import { ANGLE_UNITS } from './targeting'
-import type { ExeHeight, Mote, MoteKind } from './motes'
+import type { Mote, MoteKind } from './motes'
 import type { Point } from './pose'
 import type { Random } from './random'
-import { fromExeY } from './terrain'
 
 /** Type 0x12, setter 0x486E9C (`effects/hurt-smoke.md`, the table under § What
  * effect 0x26 is): the `ptp1` puff, born at size 0 and growing 2, age step 15
@@ -129,11 +128,11 @@ export const beginHurtPuff = (at: Point, drift: Point, kind: MoteKind = HURT_PUF
 })
 
 /** One exe frame: the tick, the arm's particle while the tick is under five, then
- * every particle's step, its vertical carried over by `up` (lib/game/motes.ts). */
-export function advanceHurtPuff(puff: HurtPuff, random: Random, up: ExeHeight = fromExeY): void {
+ * every particle's step (lib/game/motes.ts). */
+export function advanceHurtPuff(puff: HurtPuff, random: Random): void {
   puff.tick++
   if (puff.tick < HURT_PUFF_TICKS) puff.motes.push(moteAt(puff))
-  puff.motes = advanceMotes(puff.motes, random, up)
+  puff.motes = advanceMotes(puff.motes, random)
 }
 
 /** Whether it has gone: no particle left, and the arm laying no more. */

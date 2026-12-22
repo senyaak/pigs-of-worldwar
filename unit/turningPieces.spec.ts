@@ -244,8 +244,7 @@ test.describe('its box turns with it', () => {
     const lift = ((30 * 0x10) / 4096) * 2 * Math.PI
     const { box } = one.target()
     if (box === null) throw new Error('the sail has no box')
-    // On its middle line, 24 short of the end: the box in the exe's space, heights
-    // doubled (docs/facts/space-and-scale.md), is still the box of this sail.
+    // On its middle line, 24 short of the end.
     const at = { x: 0, y: -HUB - 1000 * Math.sin(lift), z: 1000 * Math.cos(lift) }
     expect(catches({ at, radius: 64 }, { box })).toBe(true)
     // exe: movement/collision-box.md — its three faces are square to one another.

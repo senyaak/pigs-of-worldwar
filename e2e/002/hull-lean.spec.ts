@@ -189,7 +189,7 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
   const touching: string[] = []
   /** How far each one's box moves as it is built, Y-down. */
   const moved = new Map<string, number>()
-  /** The highest ground on those maps, in the exe's units. */
+  /** The highest ground on those maps. */
   let highest = 0
   for (const file of pogs) {
     const records = parsePog(readFileSync(path.join(maps, file)))
@@ -205,7 +205,8 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
     // plane (lib/game/hullSetDown.ts, `setDownGround`).
     const probed = setDownGround(cellsOf(query))
     // The sampler's answer is read as a signed 16-bit word (exe: 0x49E52E):
-    // the highest of these maps' vertices, doubled (terrain/height.md, 0x4A5140).
+    // the highest of these maps' vertices, as the sampler answers it
+    // (terrain/height.md, 0x4A5140).
     const cells = cellsOf(query)
     for (let tx = 0; tx < 64; tx++) {
       for (let tz = 0; tz < 64; tz++) highest = Math.max(highest, Math.abs(2 * cells.height(tx, tz)))
@@ -272,15 +273,13 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
   // wraps on a shipped map (lib/game/hullSetDown.ts, `setDownGround`).
   expect(highest).toBeLessThan(0x8000)
   // The placements on a slope move as they are built: OASIS's TANK #11 rises
-  // 46.5 (Y-down, so its bottom goes up by that), #9 sinks 17 — the probes,
+  // 47 (Y-down, so its bottom goes up by that), #9 sinks 17 — the probes,
   // asking the ground at whole x and z (0x49E50F, 0x49E51D) and taking the
-  // sampler's whole answer there (0x49E529, 0x49E52E), ask for 46.979 and
-  // 17.094 (the exe's 93.958 and 34.188, twice ours: lib/game/terrain.ts,
-  // `toExeY`; the fraction is the leaned probes' own drop), and the height is
-  // written back whole in the exe's units, the fraction cut off on the side it
-  // came from: 93 and 34 of the exe's, 46.5 and 17 of ours (exe:
+  // sampler's whole answer there (0x49E529, 0x49E52E), ask for 47.272 and
+  // 17.094 (the fraction is the leaned probes' own drop), and the height is
+  // written back whole, the fraction cut off on the side it came from (exe:
   // objects/vehicle-collision.md, 0x49E767..0x49E788).
-  expect(moved.get('OASIS.POG TANK #11')).toBe(-46.5)
+  expect(moved.get('OASIS.POG TANK #11')).toBe(-47)
   expect(moved.get('OASIS.POG TANK #9')).toBe(17)
 })
 

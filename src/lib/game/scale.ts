@@ -29,13 +29,6 @@
 // is not a separate change; a collider that did not follow would sit
 // twice the size of the art it belongs to.
 //
-// It ALSO offers a resolution to `HEIGHT_SCALE` — the exe doubles the PMG
-// heights in three verified places and the remake does not, because a
-// doubled map "read as stretched" next to a pig twice the size it should
-// be. That is written up where the knob lives (`lib/game/terrain.ts`) and
-// deliberately NOT acted on: it changes the terrain, which is a different
-// decision from the size of a model.
-//
 // The check that says it out loud: CAMP's training ground paints a red
 // square on the ground, texture 36 of `CAMP.PTG`, whose blob covers 18x20
 // texels of 32 — 288 x 320 units on a 512 tile. In the original's own
