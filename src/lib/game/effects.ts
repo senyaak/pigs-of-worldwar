@@ -12,16 +12,16 @@
 
 import { FRAME_SECONDS } from './ballistics'
 import type { Random } from './random'
-import { advanceCloud, cloudChannel, cloudSpent, spawnCloud } from './cloud'
+import { CLOUD_DEAD, advanceCloud, cloudChannel, cloudSpent, spawnCloud } from './cloud'
 import type { Cloud, CloudStage } from './cloud'
 import { spawnJets } from './smokeJets'
 import type { JetStage } from './smokeJets'
 import { GasCloud } from './gasCloud'
 import { GAS_PUFFS, advanceGasPuffs, beginGasPuffs, gasPuffsSpent } from './gasPuffs'
 import type { GasPuffs } from './gasPuffs'
-import { MOTE_FLOOR, particleJitter } from './motes'
+import { MOTE_DEAD, MOTE_FLOOR, particleJitter } from './motes'
 import type { MoteKind } from './motes'
-import { STREAMERS_ID, STREAMER_ID, advanceStreamer, streamerSpent } from './streamers'
+import { STREAMERS_ID, TRAIL_UNTIL, advanceStreamer, streamerMotes, streamerSpent } from './streamers'
 import type { Streamer } from './streamers'
 
 /**
@@ -712,16 +712,6 @@ export const AIRBURST_EFFECT: HitEffect = { ...MORTAR_EFFECT, id: 0x5a }
  */
 export const STREAMERS_EFFECT: HitEffect = { id: STREAMERS_ID, kind: -1, rings: [] }
 
-/**
- * …and ONE streamer on its own, id **0x02**: what a broken building's dead arm
- * and a wrecked hull's arm (a downed ambient airship's included) each make
- * right after their blast, `0x487AD0(xy, z, 2, 0x3E8, 1, 1, 2)` at 0x440039 and
- * 0x49ACFD, the very call effect 0x03 makes each of its children with
- * (0x488361). One child, no row of its own, nothing drawn but the child
- * (`effects/streamers.md` § A broken building and a wrecked hull).
- */
-export const STREAMER_EFFECT: HitEffect = { id: STREAMER_ID, kind: -1, rings: [] }
-
 /** How far round the burst fans its particles: the same 1638.4-per-turn unit
  * the ring is drawn in, stepped `0x648 / count` a particle (0x48cb0b). */
 const BURST_SPREAD = 0x648 / 1638.4
@@ -791,7 +781,22 @@ export interface Particle {
   colour: [number, number, number]
 }
 
-/** An effect in flight: the stages it has still to let go, and what it has. */
+/** How many updates a parameter row's own effect stands in the list, whatever its
+ * children do: its one particle is never drawn, steps its age by 1, and is put out
+ * when the counter reads 100 (0x48BF05..0x48BF17), and the effect with it. */
+const ROW_LIFE = 100
+
+/** …and one with no row, effect 0x03: its first update ends it (0x48A5BB,
+ * `effects/streamers.md`). */
+const NO_ROW_LIFE = 1
+
+/**
+ * One entry of the world's list of effects: a PARENT, with the stages it has still
+ * to let go, or a CHILD one of them built. A child is an effect of its own, appended
+ * behind everything else (the constructor 0x4A7DB0), and carries one thing: a ring, a
+ * burst's puffs, a cloud, a smoke jet or a streamer. A gas cloud carries its puffs
+ * itself and throws nothing.
+ */
 export interface Effect {
   /** Whole frames since it was spawned — what a stage's `at` is compared to. It
    * is the exe's tick counter `[+0x9C]`: 0 at birth and ticked ahead of the
@@ -799,8 +804,12 @@ export interface Effect {
    * (`effects/fuse.md`, 0x48A5D6; `effects/stages.md`, 0x48BC81..0x48BEE3). */
   frame: number
   /** Fractional frames carried between updates, so the count stays the exe's
-   * even though the renderer's step is seconds. */
+   * even though the renderer's step is seconds. A child takes its parent's. */
   carry: number
+  /** The update a parent ends on; null for an entry that ends with what it carries. */
+  life: number | null
+  /** Built by the last object of the list, so first stepped a frame later. */
+  late: boolean
   pending: RingStage[]
   waiting: BurstStage[]
   brewing: CloudStage[]
@@ -808,41 +817,60 @@ export interface Effect {
   rings: Ring[]
   smoke: Particle[]
   clouds: Cloud[]
-  /** The smoke jets its fans threw: id-0x02 children, a grey head and a trail
-   * in the row's colour each (lib/game/smokeJets.ts). */
+  /** A smoke jet: an id-0x02 child, a grey head and a trail in the row's colour
+   * (lib/game/smokeJets.ts). */
   jets: Streamer[]
-  /** The id-0x02 children effect 0x03 threw (lib/game/streamers.ts). */
+  /** An id-0x02 child effect 0x03 threw, or one on its own (lib/game/streamers.ts). */
   streamers: Streamer[]
   /** A gas cloud's puffs (lib/game/gasPuffs.ts); null on every other effect. */
   gas: GasPuffs | null
+  /** Where it was made, and a child where its parent stands. */
   at: { x: number; y: number; z: number }
 }
 
+/** An entry that carries `carried` and nothing else. */
+const entry = (at: Effect['at'], carried: Partial<Effect>): Effect => ({
+  frame: 0,
+  carry: 0,
+  life: null,
+  late: false,
+  pending: [],
+  waiting: [],
+  brewing: [],
+  fanning: [],
+  rings: [],
+  smoke: [],
+  clouds: [],
+  jets: [],
+  streamers: [],
+  gas: null,
+  at: { ...at },
+  ...carried
+})
+
 /** Spawn one at a point in game space. */
-export function beginEffect(effect: HitEffect, at: { x: number; y: number; z: number }): Effect {
-  return {
-    frame: 0,
-    carry: 0,
+export function beginEffect(effect: HitEffect, at: Effect['at']): Effect {
+  if (effect.gas !== undefined) return entry(at, { gas: beginGasPuffs(effect.gas, at) })
+  return entry(at, {
+    life: effect.kind < 0 ? NO_ROW_LIFE : ROW_LIFE,
     pending: [...effect.rings],
     waiting: [...(effect.bursts ?? [])],
     brewing: [...(effect.clouds ?? [])],
-    fanning: [...(effect.jets ?? [])],
-    rings: [],
-    smoke: [],
-    clouds: [],
-    jets: [],
-    streamers: [],
-    gas: effect.gas === undefined ? null : beginGasPuffs(effect.gas, at),
-    at: { ...at }
-  }
+    fanning: [...(effect.jets ?? [])]
+  })
 }
 
-/** Whether anything is left of it. */
-export const spent = (effect: Effect): boolean =>
-  effect.pending.length === 0 &&
-  effect.waiting.length === 0 &&
-  effect.brewing.length === 0 &&
-  effect.fanning.length === 0 &&
+/**
+ * One STREAMER, id 0x02, an entry of its own: what effect 0x03 makes each of its
+ * children with (0x488361), and what a broken building's dead arm and a wrecked
+ * hull's (a downed ambient airship's included) each make right after their blast, the
+ * very same call at 0x440039 and 0x49ACFD (`effects/streamers.md` § A broken building
+ * and a wrecked hull).
+ */
+export const streamerEffect = (one: Streamer, at: Effect['at']): Effect => entry(at, { streamers: [one] })
+
+/** Whether nothing it carries is left. */
+const empty = (effect: Effect): boolean =>
   effect.rings.length === 0 &&
   effect.smoke.length === 0 &&
   effect.clouds.length === 0 &&
@@ -850,145 +878,192 @@ export const spent = (effect: Effect): boolean =>
   effect.streamers.length === 0 &&
   (effect.gas === null || gasPuffsSpent(effect.gas))
 
-/** Whether any child it built is still alive: in the exe each is a world object
- * of its own, appended after its parent (`effects/child-first-update.md`). */
-const hasChildren = (effect: Effect): boolean =>
-  effect.rings.length > 0 ||
-  effect.smoke.length > 0 ||
-  effect.clouds.length > 0 ||
-  effect.jets.length > 0 ||
-  effect.streamers.length > 0
+/** Whether its last update has ended it. */
+const ended = (effect: Effect): boolean => (effect.life === null ? empty(effect) : effect.frame >= effect.life)
+
+/** Whether its next step is its last. The floor is not looked for: nothing but a
+ * jet's head falls that far, and its trail outlives it. */
+const ending = (effect: Effect): boolean =>
+  effect.smoke.every((one) => one.age + one.step >= RING_DEAD) &&
+  effect.clouds.every((one) => one.age + one.step >= CLOUD_DEAD) &&
+  effect.jets.every(
+    (one) => one.lead.age >= TRAIL_UNTIL && streamerMotes(one).every((mote) => mote.age + mote.kind.ageStep >= MOTE_DEAD)
+  )
 
 /**
- * Step it. The engine counts FRAMES, so `delta` is converted and whole frames
- * are taken one at a time — a long frame must not let a stage go by unfired
- * or a ring skip its whole life.
- *
- * The rate is the battle's step, `FRAME_SECONDS`.
- *
- * `followed` says whether something built after this effect is still in the
- * world — a later effect of the field. With that, or with a child of its own
- * still alive, the effect is not the last object of the world's list, and a
- * ring it builds is stepped in the same step; otherwise the walk ends with the
- * effect and the newborn ring is first drawn at its birth values, stepped one
- * frame later (`effects/child-first-update.md`, the walk 0x4A8930, the saved
- * next at 0x4A896B).
+ * Whether the battle's waits count it. They count what they always have, stages
+ * still to go off and what is on screen, and as long as they have: not the parent
+ * that only stands in the list, and not the frame a late cloud, burst or jet runs
+ * on past the one it used to end on. What the exe waits on instead is #1189.
  */
-export function advanceEffect(
-  effect: Effect,
-  delta: number,
-  random: Random = Math.random,
-  followed = false
-): void {
-  effect.carry += delta / FRAME_SECONDS
-  while (effect.carry >= 1) {
-    effect.carry -= 1
-    // Decided before its stages run: the walk saves the next object before the
-    // update that builds the children (0x4A896B).
-    const notLast = followed || hasChildren(effect)
-    const settled = effect.rings.length
-    effect.frame++
-    for (let i = effect.pending.length - 1; i >= 0; i--) {
-      const stage = effect.pending[i]
-      if (stage.at !== effect.frame) continue
-      effect.pending.splice(i, 1)
-      // The gate: a stage whose age step is zero would never die, and the exe
-      // refuses to build it at all.
-      if (stage.step <= 0) continue
-      effect.rings.push({
-        x: effect.at.x,
-        y: effect.at.y + stage.lift,
-        z: effect.at.z,
-        radius: stage.radius,
-        growth: stage.growth,
-        drift: stage.drift,
-        width: stage.width,
-        spread: stage.spread,
-        age: 0,
-        step: stage.step,
-        colour: stage.colour
-      })
+export function waitedOn(effect: Effect): boolean {
+  if (effect.life === null) return !(effect.late && effect.rings.length === 0 && ending(effect))
+  return (
+    effect.pending.length > 0 || effect.waiting.length > 0 || effect.brewing.length > 0 || effect.fanning.length > 0
+  )
+}
+
+/** Take out of `stages` those that go off on `frame`, in the row's own order. */
+function due<Stage extends { at: number }>(stages: Stage[], frame: number): Stage[] {
+  const now = stages.filter((stage) => stage.at === frame)
+  for (const stage of now) stages.splice(stages.indexOf(stage), 1)
+  return now
+}
+
+/** What a ring stage lets go. */
+const ringOf = (stage: RingStage, at: Effect['at']): Ring => ({
+  x: at.x,
+  y: at.y + stage.lift,
+  z: at.z,
+  radius: stage.radius,
+  growth: stage.growth,
+  drift: stage.drift,
+  width: stage.width,
+  spread: stage.spread,
+  age: 0,
+  step: stage.step,
+  colour: stage.colour
+})
+
+/** …and a burst stage: its puffs, three draws of the stream each. */
+function puffsOf(stage: BurstStage, at: Effect['at'], random: Random): Particle[] {
+  const puffs: Particle[] = []
+  for (let n = 0; n < stage.count; n++) {
+    // Fanned round the horizontal, each one a random nudge off its share
+    // — the exe steps a whole 0x648 per particle and divides by the
+    // count, so the fan closes on a circle however many there are.
+    const turn = (n * BURST_SPREAD) / stage.count + random() * BURST_WOBBLE
+    const angle = turn * 2 * Math.PI
+    puffs.push({
+      x: at.x,
+      y: at.y,
+      z: at.z,
+      dx: Math.cos(angle) * stage.out * 3,
+      // Upward, so negative here, and anywhere from nothing to three
+      // times the row's own figure: `rand()%100 * p * 3 / 100`.
+      dy: -((Math.floor(random() * 100) * stage.up * 3) / 100),
+      dz: Math.sin(angle) * stage.out * 3,
+      age: 0,
+      step: stage.step,
+      gravity: stage.gravity,
+      jitter: stage.jitter,
+      colour: stage.colour
+    })
+    // The third draw, `rand() % 10 - 5` onto the particle's `[+0x1F]` (0x48C3BD,
+    // 0x48CAFE): nothing drawn reads it, and the stream moves on by it.
+    random()
+  }
+  return puffs
+}
+
+/**
+ * What the stages of this frame build, in the order the exe's tail runs them
+ * (0x48BC72..0x48BF1B): the clouds A and B, the smoke jets D and E, the rings F, G
+ * and H, then the bursts I, J, K and L. Each list of a row is in its letters' order.
+ */
+function launch(effect: Effect, random: Random): Effect[] {
+  const { at, frame } = effect
+  const born: Effect[] = []
+  for (const stage of due(effect.brewing, frame)) {
+    // The gate is the count itself: `param(base+0)` of zero and 0x48bff0
+    // builds nothing at all (0x48c017).
+    if (stage.count > 0) born.push(entry(at, { clouds: [spawnCloud(stage, at, random)] }))
+  }
+  for (const stage of due(effect.fanning, frame)) {
+    for (const jet of spawnJets(stage, at, random)) born.push(entry(at, { jets: [jet] }))
+  }
+  for (const stage of due(effect.pending, frame)) {
+    // The gate: a stage whose age step is zero would never die, and the exe
+    // refuses to build it at all.
+    if (stage.step > 0) born.push(entry(at, { rings: [ringOf(stage, at)] }))
+  }
+  for (const stage of due(effect.waiting, frame)) {
+    born.push(entry(at, { smoke: puffsOf(stage, at, random) }))
+  }
+  return born
+}
+
+/** One update of one entry, a whole frame, and the children its stages built. */
+export function advanceEffect(effect: Effect, random: Random): Effect[] {
+  effect.frame++
+  const born = launch(effect, random)
+  // 0x48a840, in its own order: the age first, then the width, then the
+  // radius, and the growth last off its own second difference.
+  for (const one of effect.rings) {
+    one.age += one.step
+    one.width += one.spread
+    one.radius += one.growth
+    one.growth += one.drift
+  }
+  effect.rings = effect.rings.filter((one) => one.age < RING_DEAD)
+  // …and the particles, in the engine's order: the jitter onto the position
+  // first, each axis, and only when there is one — flag bit 0
+  // (0x48a6d6..0x48a735); then gravity onto the y velocity, then the whole
+  // velocity added on (0x48a73e..0x48a774), and between the y and the z of it
+  // the floor: under the exe's y −5000 the age goes to 100 (0x48a75a,
+  // lib/game/motes.ts).
+  for (const one of effect.smoke) {
+    if (one.jitter > 0) {
+      one.x += particleJitter(random, one.jitter)
+      // The exe's y is up: its nudge, taken Y-down.
+      one.y -= particleJitter(random, one.jitter)
+      one.z += particleJitter(random, one.jitter)
     }
-    for (let i = effect.waiting.length - 1; i >= 0; i--) {
-      const stage = effect.waiting[i]
-      if (stage.at !== effect.frame) continue
-      effect.waiting.splice(i, 1)
-      for (let n = 0; n < stage.count; n++) {
-        // Fanned round the horizontal, each one a random nudge off its share
-        // — the exe steps a whole 0x648 per particle and divides by the
-        // count, so the fan closes on a circle however many there are.
-        const turn = (n * BURST_SPREAD) / stage.count + random() * BURST_WOBBLE
-        const angle = turn * 2 * Math.PI
-        effect.smoke.push({
-          x: effect.at.x,
-          y: effect.at.y,
-          z: effect.at.z,
-          dx: Math.cos(angle) * stage.out * 3,
-          // Upward, so negative here, and anywhere from nothing to three
-          // times the row's own figure: `rand()%100 * p * 3 / 100`.
-          dy: -((Math.floor(random() * 100) * stage.up * 3) / 100),
-          dz: Math.sin(angle) * stage.out * 3,
-          age: 0,
-          step: stage.step,
-          gravity: stage.gravity,
-          jitter: stage.jitter,
-          colour: stage.colour
-        })
+    one.dy += one.gravity
+    one.x += one.dx
+    one.y += one.dy
+    if (one.y > MOTE_FLOOR) one.age = RING_DEAD
+    one.z += one.dz
+    one.age += one.step
+  }
+  effect.smoke = effect.smoke.filter((one) => one.age < RING_DEAD)
+  for (const one of effect.clouds) advanceCloud(one)
+  effect.clouds = effect.clouds.filter((one) => !cloudSpent(one))
+  for (const one of effect.jets) advanceStreamer(one, random)
+  effect.jets = effect.jets.filter((one) => !streamerSpent(one))
+  for (const one of effect.streamers) advanceStreamer(one, random)
+  effect.streamers = effect.streamers.filter((one) => !streamerSpent(one))
+  if (effect.gas !== null) advanceGasPuffs(effect.gas, effect.frame, effect.at, random)
+  return born
+}
+
+/**
+ * Walk the list, as the world's step walks its objects (0x4A8930). The engine
+ * counts FRAMES, at the battle's step, `FRAME_SECONDS`, so `delta` is converted and
+ * whole frames are taken one walk at a time: a long frame must not let a stage go by
+ * unfired or a ring skip its whole life.
+ *
+ * What an entry builds goes to the end of the list. The walk saves an object's next
+ * before its update (0x4A896B): an entry with one is followed all the way to what was
+ * just built, which is then stepped in the same frame; the last entry has none, the
+ * walk ends with it, and its children are first drawn as they were made and stepped a
+ * frame later (`effects/child-first-update.md`). An entry that has ended goes right
+ * after its own update (0x4A8985..0x4A899F).
+ */
+export function advanceEffects(live: Effect[], delta: number, random: Random): void {
+  for (const one of live) one.carry += delta / FRAME_SECONDS
+  while (live.some((one) => one.carry >= 1)) {
+    const newborn = new Set<Effect>()
+    let last = false
+    for (let i = 0; i < live.length && !last; ) {
+      const one = live[i]
+      if (!newborn.has(one)) {
+        if (one.carry < 1) {
+          i++
+          continue
+        }
+        one.carry -= 1
       }
-    }
-    for (let i = effect.brewing.length - 1; i >= 0; i--) {
-      const stage = effect.brewing[i]
-      if (stage.at !== effect.frame) continue
-      effect.brewing.splice(i, 1)
-      // The gate is the count itself: `param(base+0)` of zero and 0x48bff0
-      // builds nothing at all (0x48c017).
-      if (stage.count <= 0) continue
-      effect.clouds.push(spawnCloud(stage, effect.at, random))
-    }
-    for (let i = effect.fanning.length - 1; i >= 0; i--) {
-      const stage = effect.fanning[i]
-      if (stage.at !== effect.frame) continue
-      effect.fanning.splice(i, 1)
-      effect.jets.push(...spawnJets(stage, effect.at, random))
-    }
-    // 0x48a840, in its own order: the age first, then the width, then the
-    // radius, and the growth last off its own second difference. A ring born
-    // this step to the last object of the list waits for the next step's walk.
-    for (const one of notLast ? effect.rings : effect.rings.slice(0, settled)) {
-      one.age += one.step
-      one.width += one.spread
-      one.radius += one.growth
-      one.growth += one.drift
-    }
-    effect.rings = effect.rings.filter((one) => one.age < RING_DEAD)
-    // …and the particles, in the engine's order: the jitter onto the position
-    // first, each axis, and only when there is one — flag bit 0
-    // (0x48a6d6..0x48a735); then gravity onto the y velocity, then the whole
-    // velocity added on (0x48a73e..0x48a774), and between the y and the z of it
-    // the floor: under the exe's y −5000 the age goes to 100 (0x48a75a,
-    // lib/game/motes.ts).
-    for (const one of effect.smoke) {
-      if (one.jitter > 0) {
-        one.x += particleJitter(random, one.jitter)
-        // The exe's y is up: its nudge, taken Y-down.
-        one.y -= particleJitter(random, one.jitter)
-        one.z += particleJitter(random, one.jitter)
+      last = i === live.length - 1
+      for (const child of advanceEffect(one, random)) {
+        child.carry = one.carry
+        child.late = last
+        newborn.add(child)
+        live.push(child)
       }
-      one.dy += one.gravity
-      one.x += one.dx
-      one.y += one.dy
-      if (one.y > MOTE_FLOOR) one.age = RING_DEAD
-      one.z += one.dz
-      one.age += one.step
+      if (ended(one)) live.splice(i, 1)
+      else i++
     }
-    effect.smoke = effect.smoke.filter((one) => one.age < RING_DEAD)
-    for (const one of effect.clouds) advanceCloud(one)
-    effect.clouds = effect.clouds.filter((one) => !cloudSpent(one))
-    for (const one of effect.jets) advanceStreamer(one, random)
-    effect.jets = effect.jets.filter((one) => !streamerSpent(one))
-    for (const one of effect.streamers) advanceStreamer(one, random)
-    effect.streamers = effect.streamers.filter((one) => !streamerSpent(one))
-    if (effect.gas !== null) advanceGasPuffs(effect.gas, effect.frame, effect.at, random)
   }
 }
 

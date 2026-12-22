@@ -195,25 +195,40 @@
   `lib/game/effects.ts` is that figure for every stage taken from a row: rows 0, 2,
   4, 6 and 14 are `effects/rows.md`, rows 9 to 12 `effects/melee-and-breaking.md`.
   `unit/effects.spec.ts` holds those rows to it.
-- **A ring an effect throws on its first frame is first drawn as it was made,
-  and grows from the frame after.** `[exe]` A stage's child is a world object
-  appended after every other (the constructor 0x4A7DB0), built inside its
-  parent's update; the world step saves the next object before each update
-  (0x4A896B), so a child is stepped the step it is born only when its parent
-  had a next object then, and otherwise first in the next step, while the draw
-  after the step shows it either way (`effects/child-first-update.md`). So a
-  `when`-0 ring of a fresh effect with nothing after it is drawn first at its
-  birth values: a hand-to-hand ring at radius 0, width 0, age 0, which shows
-  nothing, and at its first-step size and fade a frame later, its life of
-  steps unchanged. A ring whose parent still has a child of its own alive (the
-  bayonet's second ring, on frame 4) or a later effect running is stepped on its
-  birth frame. `advanceEffect` in `lib/game/effects.ts` takes the gate, and
-  `lib/game/effectField.ts` passes a later effect of its list;
-  `unit/effects.spec.ts` holds both cases. Not built: the same gate for the
-  other children (clouds, bursts, smoke jets), which are still stepped on their
-  birth step, and the world's other objects built after an effect (a
-  projectile, a damage number, an earlier effect's newer child), which the
-  remake keeps on no list beside the effects.
+- **Everything a stage makes is an effect of its own, at the end of the one list.**
+  `[exe]` A cloud, a burst, a ring and each smoke jet is a child appended to the
+  world's list (the constructor 0x4A7DB0), made in the order the stage tail runs
+  its letters, whatever order the row's bytes stand in: A and B the clouds, D and E
+  the jets, F, G and H the rings, I, J, K and L the bursts (0x48BC72..0x48BF1B). The
+  stream is rolled in that order: three draws a cloud's record (0x489890), seven a
+  jet (`effects/smoke-jets.md`), none a ring, three a burst's puff — its bearing, its
+  climb, and a `% 10 − 5` nothing drawn reads (0x48C3BD, 0x48CAFE). One that has
+  ended leaves the list right after its own update, inside the walk
+  (0x4A8985..0x4A899F). The parent draws nothing and stands in the list a hundred
+  updates (0x48BF05..0x48BF17), effect 0x03 one (0x48A5BB). `launch` and
+  `advanceEffects` in `lib/game/effects.ts`; `unit/effectWalk.spec.ts`.
+- **What an effect throws on its first frame is first drawn as it was made, and
+  moves from the frame after.** `[exe]` The world's walk saves the next object
+  before each update (0x4A896B), so a child is stepped the step it is born only
+  when its parent had a next object then, and otherwise first in the next step,
+  while the draw after the step shows it either way
+  (`effects/child-first-update.md`). So for a fresh effect with nothing after it a
+  hand-to-hand ring shows nothing at first, radius 0, width 0; a prod's fifteen
+  puffs, a mine's fireball and a missile's jets stand on the one point; and each
+  is at its first-step size and fade a frame later, its life of steps unchanged. A
+  grenade's two clouds, made on frames 1 and 2, go together on frame 21. A child
+  whose parent has anything of the list after it — an earlier child (the bayonet's
+  second ring, on frame 4), a later effect, an earlier effect's newer child — is
+  stepped on its birth frame. `unit/effects.spec.ts` and `unit/effectWalk.spec.ts`
+  hold both cases. Not built: the world's other objects built after an effect (a
+  projectile, a damage number), which the remake keeps on no list beside the
+  effects.
+- **What waits on the effects waits as long as it did before the children were
+  entries.** The remake's own until
+  [#1189](https://github.com/senyaak/pigs-of-worldwar/issues/1189): `busy()`
+  leaves out a parent with nothing more to let go, and the one frame a cloud, a
+  burst or a jet first stepped late runs on (`waitedOn`, `lib/game/effects.ts`).
+  `unit/effectWalk.spec.ts` holds each effect's frames.
 - **A cattle prod's hit throws, beside its three rings, fifteen puffs that
   shiver where the blow landed.** `[exe]` Row 9, alone of the four melee rows, has a live
   burst, its stage K: fifteen particles on the effect's first frame, up 0, out 0,

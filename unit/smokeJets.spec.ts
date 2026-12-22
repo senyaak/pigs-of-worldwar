@@ -11,8 +11,7 @@ import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createEffectField } from '../src/lib/game/effectField'
-import { BAZOOKA_EFFECT, BLAST_EFFECT, MINE_EFFECT, advanceEffect, beginEffect, spent } from '../src/lib/game/effects'
-import type { Effect } from '../src/lib/game/effects'
+import { BAZOOKA_EFFECT, BLAST_EFFECT, MINE_EFFECT } from '../src/lib/game/effects'
 import { lobOf } from '../src/lib/game/grenade'
 import { MOTE_DEAD, MOTE_FLOOR, moteWidth } from '../src/lib/game/motes'
 import type { Mote } from '../src/lib/game/motes'
@@ -23,6 +22,8 @@ import { STREAMER_TRAIL, streamerMotes } from '../src/lib/game/streamers'
 import { fromExeY } from '../src/lib/game/terrain'
 import { cloudLit } from '../src/renderer/src/three/cloudSprite'
 import { JET_FLIGHT, jetSprite } from '../src/renderer/src/three/jetSprite'
+import { carried, loneEffect } from './loneEffect'
+import type { Carried, LoneEffect } from './loneEffect'
 
 const BAZOOKA = 29
 const GRENADE = 19
@@ -36,16 +37,16 @@ const HIGH = { x: 0, y: -100_000, z: 0 }
 const TRAIL_TYPE = 0x1e
 
 /** Step an effect by whole engine frames, rolling `roll` every time. */
-const frames = (effect: Effect, n: number, roll: () => number): void => {
-  for (let i = 0; i < n; i++) advanceEffect(effect, FRAME_SECONDS, roll)
+const frames = (effect: LoneEffect, n: number, roll: () => number): void => {
+  for (let i = 0; i < n; i++) effect.step(roll)
 }
 
 /** Every head particle of every jet, jet by jet, in slot order. */
-const heads = (effect: Effect): Mote[] =>
+const heads = (effect: Pick<Carried, 'jets'>): Mote[] =>
   effect.jets.flatMap((jet) => streamerMotes(jet).filter((one) => one.kind.type === JET_HEAD_TYPE))
 
 /** …and every trail particle. */
-const trail = (effect: Effect): Mote[] =>
+const trail = (effect: Pick<Carried, 'jets'>): Mote[] =>
   effect.jets.flatMap((jet) => streamerMotes(jet).filter((one) => one.kind.type === TRAIL_TYPE))
 
 test('a bazooka round goes off as effect 0x53, which reads row 1', { tag: '@nodata' }, () => {
@@ -65,7 +66,7 @@ test('a bazooka round goes off as effect 0x53, which reads row 1', { tag: '@noda
   const field = createEffectField(() => 0.5)
   field.blast(AT, 0x53)
   for (let i = 0; i < 3; i++) field.update(FRAME_SECONDS)
-  const [effect] = field.all()
+  const effect = carried(field.all())
   expect(effect.clouds.map((one) => one.colour)).toEqual([[3, 2, 0]])
   expect(effect.jets).toHaveLength(5)
   expect(heads(effect)).toHaveLength(15)
@@ -73,11 +74,11 @@ test('a bazooka round goes off as effect 0x53, which reads row 1', { tag: '@noda
   const grenade = createEffectField(() => 0.5)
   grenade.blast(AT, 0x54)
   for (let i = 0; i < 3; i++) grenade.update(FRAME_SECONDS)
-  expect(grenade.all()[0].clouds.map((one) => one.colour)).toEqual([
+  expect(carried(grenade.all()).clouds.map((one) => one.colour)).toEqual([
     [16, 0, 0],
     [4, 3, 0]
   ])
-  expect(grenade.all()[0].jets).toHaveLength(0)
+  expect(carried(grenade.all()).jets).toHaveLength(0)
 })
 
 test("row 1's four live stages are the table's, to the number", { tag: '@nodata' }, () => {
@@ -115,7 +116,7 @@ test('the grenade and the mine throw no jets', { tag: '@nodata' }, () => {
 
 
 test('five jets leave on frame 3, three head particles each, at 200 a frame out', { tag: '@nodata' }, () => {
-  const effect = beginEffect(BAZOOKA_EFFECT, AT)
+  const effect = loneEffect(BAZOOKA_EFFECT, AT)
   const half = (): number => 0.5
   frames(effect, 2, half)
   expect(effect.jets).toHaveLength(0)
@@ -151,10 +152,10 @@ test('a jet climbs half to all of its 200, and gravity 20 brings it back', { tag
   // high, 198. Upward is −y in the remake's Y-down space, and a height out of the
   // exe goes through `fromExeY`, as every setter particle's does (lib/game/motes.ts).
   // The spawn frame has already taken one 20 of gravity off it (0x48a73e).
-  const low = beginEffect(BAZOOKA_EFFECT, AT)
+  const low = loneEffect(BAZOOKA_EFFECT, AT)
   frames(low, 3, () => 0)
   expect(heads(low)[0].dy).toBe(-fromExeY(100) + fromExeY(20))
-  const high = beginEffect(BAZOOKA_EFFECT, AT)
+  const high = loneEffect(BAZOOKA_EFFECT, AT)
   frames(high, 3, () => 0.999)
   expect(heads(high)[0].dy).toBe(-fromExeY(198) + fromExeY(20))
   // exe: effects/smoke-jets.md, row 1 — gravity 20, a frame.
@@ -164,17 +165,17 @@ test('a jet climbs half to all of its 200, and gravity 20 brings it back', { tag
 
 test('a head particle is size 3 or 4, and smokes for fifty frames', { tag: '@nodata' }, () => {
   // exe: 0x48c64e..0x48c670 — `param(b+7) + rand % param(b+8)`, 3 + rand % 2.
-  const low = beginEffect(BAZOOKA_EFFECT, AT)
+  const low = loneEffect(BAZOOKA_EFFECT, AT)
   frames(low, 3, () => 0)
   expect(heads(low).every((one) => one.kind.size === 3)).toBe(true)
-  const high = beginEffect(BAZOOKA_EFFECT, AT)
+  const high = loneEffect(BAZOOKA_EFFECT, AT)
   frames(high, 3, () => 0.999)
   expect(heads(high).every((one) => one.kind.size === 4)).toBe(true)
 
   // exe: 0x48c647 — the age step is the constant 2, so fifty frames to 100
   // (0x48a783).
   expect(MOTE_DEAD / JET_STEP).toBe(50)
-  const effect = beginEffect(BAZOOKA_EFFECT, HIGH)
+  const effect = loneEffect(BAZOOKA_EFFECT, HIGH)
   const half = (): number => 0.5
   frames(effect, 3, half)
   // Born on frame 3 and stepped in that frame's own tail.
@@ -188,24 +189,24 @@ test('a head particle is size 3 or 4, and smokes for fifty frames', { tag: '@nod
   // step is the fan's frame 3, so the last of the smoke is gone on frame 60.
   frames(effect, 7, half) // frame 59
   expect(trail(effect).length).toBeGreaterThan(0)
-  expect(spent(effect)).toBe(false)
+  expect(effect.over()).toBe(false)
   frames(effect, 1, half) // frame 60
   expect(effect.jets).toHaveLength(0)
-  expect(spent(effect)).toBe(true)
+  expect(effect.over()).toBe(true)
 })
 
 test('a head particle is nudged ±10 on each axis a frame', { tag: '@nodata' }, () => {
   // exe: effects/system.md, § The particle, 0x48a6d6..0x48a735 — with flag bit 0,
   // each axis gets `rand % 1024 × g >> 9 − g`, g the setter's a4, 0xA for a jet
   // (0x48c645). A middling roll nudges nothing, so jet 0 is out 200 a frame flat.
-  const still = beginEffect(BAZOOKA_EFFECT, AT)
+  const still = loneEffect(BAZOOKA_EFFECT, AT)
   frames(still, 3, () => 0.5)
   expect(heads(still)[0]).toMatchObject({ x: 200, z: 0 })
   frames(still, 2, () => 0.5)
   expect(heads(still)[0]).toMatchObject({ x: 600, z: 0 })
   // A roll of 0 takes the whole 10 off every axis, the exe's y included — which
   // is up-positive there, so the nudge is down here, through `fromExeY`.
-  const low = beginEffect(BAZOOKA_EFFECT, AT)
+  const low = loneEffect(BAZOOKA_EFFECT, AT)
   frames(low, 3, () => 0)
   expect(heads(low)[0].x).toBe(200 - 10)
   expect(heads(low)[0].z).toBe(0 - 10)
@@ -217,7 +218,7 @@ test('the floor at exe y −5000 retires a jet\'s head and cuts its trail short'
   // exe y falls under −5000 (0x48A75A..0x48A762), every particle of an id-2 child,
   // a jet's head included; the arm stops laying once particle 0 is at 100
   // (0x48A9D8). From the ground, a jet falls past it long before its fiftieth frame.
-  const effect = beginEffect(BAZOOKA_EFFECT, AT)
+  const effect = loneEffect(BAZOOKA_EFFECT, AT)
   const half = (): number => 0.5
   frames(effect, 3, half)
   const lead = effect.jets[0].lead
@@ -247,12 +248,9 @@ for (const row of R1_ROWS) {
   test(`R1: ${row.name} — each jet is grey at its head and trails the row's colour`, { tag: '@nodata' }, () => {
     const field = createEffectField(() => 0.5)
     field.blast(HIGH, row.id)
-    let effect = field.all()[0]
-    while (effect.jets.length === 0) {
-      field.update(FRAME_SECONDS)
-      effect = field.all()[0]
-    }
+    while (carried(field.all()).jets.length === 0) field.update(FRAME_SECONDS)
     for (let n = 0; n < 5; n++) field.update(FRAME_SECONDS)
+    const effect = carried(field.all())
     expect(heads(effect).length).toBeGreaterThan(0)
     expect(trail(effect).length).toBeGreaterThan(0)
     // exe: effects/smoke-jets.md, 0x48c62b — the spawner sets each head particle's
@@ -277,7 +275,7 @@ test('R1: the trail is laid where the head stood, two puffs a step', { tag: '@no
   // pass (0x48A68F, 0x48A694): the child moves to particle 0, and one puff goes
   // halfway back to where it stood and one where it is, with no speed
   // (0x48A9E3..0x48AAAF). So on the jet's first step both land on the blast.
-  const effect = beginEffect(BAZOOKA_EFFECT, HIGH)
+  const effect = loneEffect(BAZOOKA_EFFECT, HIGH)
   const half = (): number => 0.5
   frames(effect, 3, half)
   const jet = effect.jets[0]
@@ -309,7 +307,7 @@ test('a jet costs the stream its Init\'s three draws, its climb and its three si
 })
 
 test('a jet is drawn the exe size: a grey head, a trail in the row colour', { tag: '@nodata' }, () => {
-  const effect = beginEffect(BAZOOKA_EFFECT, { x: 1000, y: -200, z: 3000 })
+  const effect = loneEffect(BAZOOKA_EFFECT, { x: 1000, y: -200, z: 3000 })
   frames(effect, 3, () => 0.5)
   const one = heads(effect)[0]
   // exe: 0x489D01..0x489D16 — `(a1·10 + a2·age/10) × 6000`, a2 = 0 for a head
