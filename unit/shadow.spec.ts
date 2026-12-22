@@ -1,6 +1,6 @@
 // PHASE 002 (domain) — the shadow under a pig, a pickup and a projectile: how
-// big, how it shrinks, where its pieces lie and who casts one. Pure, no
-// Electron.
+// big, how it shrinks and who casts one. Where its pieces lie is
+// unit/groundSquare.spec.ts. Pure, no Electron.
 //
 // Every number is the exe's, read in `library/shadow.md` (0x44EBA0 and its two
 // callers, 0x440D42 and 0x45E38C) and `weapons/fire/collider-by-kind.md` (the
@@ -13,18 +13,16 @@ import {
   PIG_SHADOW_SIZE,
   PickupModel,
   SHADOW_ALPHA,
-  SHADOW_LIFT,
   TRODDEN_MINE_KIND,
-  layShadow,
   pickupModelOf,
   pickupShadowSize,
   pigCastsShadow,
   projectileKindOf,
   projectileShadowSize,
-  shadowCuts,
   shadowOf,
   shadowRadius
 } from '../src/lib/game/shadow'
+import { SQUARE_LIFT } from '../src/lib/game/groundSquare'
 import { ANIM } from '../src/lib/game/locomotion'
 import { SKILL } from '../src/lib/game/skills'
 import { terrain } from './fixture'
@@ -123,43 +121,6 @@ test('a skill crate, health, the medal and a drum lay 40, 36, 52 and 58', { tag:
   expect(pickupModelOf('TANK')).toBeNull()
 })
 
-test('the square is cut once per axis at the tile line it crosses', { tag: '@nodata' }, () => {
-  // exe: library/shadow.md § The cut at the tile edges, 0x44EC4D..0x44ED76.
-  expect(shadowCuts(800, 49)).toEqual([751, 849])
-  expect(shadowCuts(1000, 49 + 50)).toEqual([901, 1024, 1099])
-  expect(shadowCuts(10, 49)).toEqual([-39, 0, 59])
-  expect(shadowCuts(-10, 49)).toEqual([-59, 0, 39])
-  expect(shadowCuts(-1000, 49)).toEqual([-1049, -1024, -951])
-  // An edge exactly on a line is cut there anyway, into a piece of no width.
-  expect(shadowCuts(463, 49)).toEqual([414, 512, 512])
-  // One piece, two, or four.
-  expect(layShadow(1000, 1000, 20, FLAT).pieces).toHaveLength(1)
-  expect(layShadow(1020, 1000, 20, FLAT).pieces).toHaveLength(2)
-  expect(layShadow(1020, 1020, 20, FLAT).pieces).toHaveLength(4)
-})
-
-test('every corner sits on the ground under it, 5 up, so a piece follows its tile', { tag: '@nodata' }, () => {
-  // exe: library/shadow.md § The pieces on the ground, 0x44EE45..0x44EE97 —
-  // Map::SampleHeight at that corner, plus 5 (ours: fromExeY(5)).
-  expect(SHADOW_LIFT).toBe(fromExeY(5))
-  // A ridge along x = 1024: up 100 on one side of it per tile, flat on the other.
-  const query = terrain((x) => (x > 1024 ? ((x - 1024) / 512) * 100 : 0))
-  const ground = (x: number, z: number): number => query.height(x, z)
-  const laid = layShadow(1000, 300, 49, ground)
-  expect(laid.pieces).toHaveLength(2)
-  for (const piece of laid.pieces) {
-    for (const corner of piece) expect(corner.y).toBeCloseTo(ground(corner.x, corner.z) - SHADOW_LIFT, 6)
-  }
-  // The fold: the far piece's outer edge is up the slope, the near piece flat.
-  const [near, far] = laid.pieces
-  expect(near.every((corner) => corner.y === -SHADOW_LIFT)).toBe(true)
-  expect(Math.min(...far.map((corner) => corner.y))).toBeLessThan(-SHADOW_LIFT)
-  // The image runs over the whole square, each piece carrying its share.
-  expect(near[0]).toMatchObject({ u: 0, v: 0 })
-  expect(far[2]).toMatchObject({ u: 1, v: 1 })
-  expect(near[2].u).toBeCloseTo((1024 - 951) / 98, 9)
-})
-
 test('a pig on a deck still lays it on the terrain below, smaller for the height', { tag: '@nodata' }, () => {
   // exe: library/shadow.md § The size — the height is against Map::SampleHeight,
   // the terrain, and so are the corners: a bridge deck or a roof is in neither.
@@ -167,7 +128,7 @@ test('a pig on a deck still lays it on the terrain below, smaller for the height
   const laid = shadowOf({ x: 2000, y: -deck, z: 2000 }, PIG_SHADOW_SIZE, FLAT)
   // 300 up: d = trunc(300/512·5) = 2.
   expect(2 * laid.r).toBe(126)
-  for (const piece of laid.pieces) for (const corner of piece) expect(corner.y).toBe(-SHADOW_LIFT)
+  for (const piece of laid.pieces) for (const corner of piece) expect(corner.y).toBe(-SQUARE_LIFT)
   expect(toExeY(deck)).toBe(300)
 })
 

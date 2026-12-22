@@ -418,6 +418,12 @@ export interface DebugParts {
   /** Take every shadow off the picture, or put them back; it stays until put
    * back (e2e/002/shadow.spec.ts). */
   paintShadows: (live: boolean) => void
+  /** Every mark on the ground, the hooves' prints: its image, the centre of its
+   * square, world space, its side and its alpha, 0..1 (three/groundMarkArt.ts). */
+  groundMarks: () => { id: number; image: string; x: number; y: number; z: number; side: number; opacity: number }[]
+  /** Take every ground mark off the picture, or put them back; it stays until
+   * put back (e2e/002/hoofprints.spec.ts). */
+  paintGroundMarks: (live: boolean) => void
   water: () => { drawn: boolean; green: boolean }
   paintWater: (live: boolean) => void
   /** The tiles wearing the mine ground: what the side whose turn it is can see of
@@ -838,6 +844,9 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** The spot under every pig, pickup and projectile (lib/game/shadow.ts). */
       shadows: () => parts.shadows(),
       paintShadows: (live: boolean) => parts.paintShadows(live),
+      /** The prints the hooves leave (lib/game/groundMarks.ts). */
+      groundMarks: () => parts.groundMarks(),
+      paintGroundMarks: (live: boolean) => parts.paintGroundMarks(live),
       water: () => parts.water(),
       paintWater: (live: boolean) => parts.paintWater(live),
       /** …and the tiles wearing the mine ground for the side whose turn it is: a

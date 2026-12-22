@@ -11,13 +11,15 @@
 // seated on the TERRAIN under it 5 units up, and drawn a quarter opaque after
 // the landscape and among everything else by distance.
 //
-// This file is the arithmetic and the verdicts: how big, where its pieces lie,
-// and who casts one. Drawing it is `three/shadowArt.ts`; gathering who stands
-// where is `three/battle/shadows.ts`.
+// This file is the arithmetic and the verdicts: how big, and who casts one.
+// Where its pieces lie is `lib/game/groundSquare.ts`; drawing it is
+// `three/shadowArt.ts`; gathering who stands where is `three/battle/shadows.ts`.
 //
 // Pure. Game space, Y-down; the exe's vertical numbers go through `toExeY` /
 // `fromExeY` like every other (docs/facts/space-and-scale.md).
 
+import { laySquare } from './groundSquare'
+import type { GroundAt, LaidSquare } from './groundSquare'
 import { GUIDED_KIND } from './guided'
 import { HOMING_KIND } from './homing'
 import { lobOf } from './grenade'
@@ -27,7 +29,7 @@ import { projectileOf } from './projectile'
 import { colliderRadius, cornerRadius } from './projectileCollider'
 import { SKILL } from './skills'
 import { HOMING_SKILL } from './targeting'
-import { fromExeY, toExeY } from './terrain'
+import { toExeY } from './terrain'
 import type { ProjectileKind } from './waterContact'
 
 /** The disc's art: entry 15 of `EXPLTIMS.MAD`, `Shad_org.tim`
@@ -40,18 +42,6 @@ export const SHADOW_IMAGE = 'shad_org'
  * shows through at 0.749 (`library/shadow.md` § What the library does with it,
  * 0x44EF4A..0x44EF6C, 0x100040CF). */
 export const SHADOW_ALPHA = 0x40 / 255
-
-/** The library's alpha test, which drops a fragment under 8 of 255 — the disc's
- * filtered rim among it (`library/notes.md` § Sprite TIM transparency,
- * 0x10006540). */
-export const SHADOW_ALPHA_CUT = 8 / 255
-
-/** How far above the ground every corner of a piece is seated, in OUR heights:
- * the exe's 5 (0x44EE97), through the height scale. */
-export const SHADOW_LIFT = fromExeY(5)
-
-/** A tile's side: the cut falls on its multiples (`terrain/height.md`). */
-const TILE = 512
 
 /**
  * **A pig's size: 195**, the corner radius of the pig's box of 160 × 320 × 160
@@ -158,83 +148,16 @@ export function shadowRadius(size: number, aboveExe: number): number {
 }
 
 /**
- * Where one axis of the square is cut: its two ends, and between them the tile
- * line it crosses, if it crosses one (0x44EC4D..0x44ED76). `r` is never 256 or
- * more for anything above the ground, so one cut is all an axis can need.
- */
-export function shadowCuts(centre: number, r: number): number[] {
-  const low = centre - r
-  const high = centre + r
-  // The two ends in different 512-blocks: a bit above the ninth differs.
-  if (((low ^ high) & ~(TILE - 1)) === 0) return [low, high]
-  const cut = centre > 0 ? high - (high % TILE) : low + ((r - centre) % TILE)
-  return [low, cut, high]
-}
-
-/** One corner of a piece: game space, and where the disc's image is there. */
-export interface ShadowCorner {
-  x: number
-  y: number
-  z: number
-  /** Along world +x, 0..1 over the whole square. */
-  u: number
-  /** Along world +z, 0..1 over the whole square. */
-  v: number
-}
-
-/** One piece: four corners, `(Xa, Za)`, `(Xa, Zb)`, `(Xb, Zb)`, `(Xb, Za)` — the
- * order the library fans them in, from the first (0x44EF7E.., 0x100042D6). */
-export type ShadowPiece = [ShadowCorner, ShadowCorner, ShadowCorner, ShadowCorner]
-
-/** A laid shadow: its centre, its half-side, and the pieces it is drawn as. */
-export interface LaidShadow {
-  x: number
-  z: number
-  r: number
-  pieces: ShadowPiece[]
-}
-
-/** The ground at (x, z), game space, Y-down — `Map::SampleHeight`'s answer,
- * which is the TERRAIN: no bridge deck, roof or hull is in it
- * (lib/game/terrain.ts `height`). */
-export type GroundAt = (x: number, z: number) => number
-
-/**
- * Lay the square `x ± r` by `z ± r` on the ground: cut at the tile lines, every
- * corner seated on the ground under it and lifted `SHADOW_LIFT`, so a piece
- * tilts with its own tile and the square folds where two meet
- * (0x44ED78..0x44EF44).
- */
-export function layShadow(x: number, z: number, r: number, ground: GroundAt): LaidShadow {
-  const xs = shadowCuts(x, r)
-  const zs = shadowCuts(z, r)
-  const corner = (i: number, j: number): ShadowCorner => ({
-    x: xs[i],
-    y: ground(xs[i], zs[j]) - SHADOW_LIFT,
-    z: zs[j],
-    u: (xs[i] - xs[0]) / (2 * r),
-    v: (zs[j] - zs[0]) / (2 * r)
-  })
-  const pieces: ShadowPiece[] = []
-  for (let i = 0; i + 1 < xs.length; i++) {
-    for (let j = 0; j + 1 < zs.length; j++) {
-      pieces.push([corner(i, j), corner(i, j + 1), corner(i + 1, j + 1), corner(i + 1, j)])
-    }
-  }
-  return { x, z, r, pieces }
-}
-
-/**
  * The whole of it for one thing: its place made whole (both callers push whole
  * numbers), how far it stands above the ground under it, and the square laid.
  * `y` is what the caller hands the exe — a pig's FEET (0x440AC2), a pickup's or
  * a projectile's CENTRE (0x45E328..0x45E330).
  */
-export function shadowOf(at: { x: number; y: number; z: number }, size: number, ground: GroundAt): LaidShadow {
+export function shadowOf(at: { x: number; y: number; z: number }, size: number, ground: GroundAt): LaidSquare {
   const x = Math.trunc(at.x)
   const z = Math.trunc(at.z)
   const above = toExeY(ground(x, z) - at.y)
-  return layShadow(x, z, shadowRadius(size, above), ground)
+  return laySquare(x, z, shadowRadius(size, above), ground)
 }
 
 /**
