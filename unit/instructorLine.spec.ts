@@ -15,11 +15,8 @@ import './standInAudio'
 import { context } from '../src/renderer/src/audio/mixer'
 import { createSpeech } from '../src/renderer/src/audio/speech'
 
-/** Let every promise already settled run its course. */
-const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
-
 /** The preload's `loadSound`, answering when the test says so. */
-const heldFiles = (): { arrive(clip: number): Promise<void> } => {
+const heldFiles = (): { arrive(clip: number): void } => {
   const waiting = new Map<string, (file: { ok: true; data: ArrayBuffer }) => void>()
   const host = globalThis as unknown as { window?: unknown }
   host.window = {
@@ -31,12 +28,11 @@ const heldFiles = (): { arrive(clip: number): Promise<void> } => {
     }
   }
   return {
-    async arrive(clip) {
+    arrive(clip) {
       const path = `Speech/Sku1/Train1/tr1_en${String(clip).padStart(2, '0')}.wav`
       const answer = waiting.get(path)
       if (answer === undefined) throw new Error(`${path} was not asked for`)
       answer({ ok: true, data: new ArrayBuffer(8) })
-      await settled()
     }
   }
 }
@@ -49,10 +45,11 @@ test('he is talking from the moment a line is asked, its file still on the way',
   const files = heldFiles()
   const speech = createSpeech()
   expect(speech.saying()).toBe(0)
-  speech.play(2)
+  const started = speech.play(2)
   // exe: speech/line-handle.md, 0x43BB10 — the manager's current line is his.
   expect(speech.saying(), 'asked, and not loaded yet').toBe(2)
-  await files.arrive(2)
+  files.arrive(2)
+  await started
   expect(speech.saying()).toBe(2)
   speech.dispose()
 })
@@ -60,13 +57,15 @@ test('he is talking from the moment a line is asked, its file still on the way',
 test('a newer line has the voice, though the older file arrives last', { tag: '@nodata' }, async () => {
   const files = heldFiles()
   const speech = createSpeech()
-  speech.play(1)
-  speech.play(2)
-  await files.arrive(2)
+  const older = speech.play(1)
+  const newer = speech.play(2)
+  files.arrive(2)
+  await newer
   expect(speech.saying()).toBe(2)
   // exe: speech/line-handle.md § How a line ends, 0x43B7FC — the new line cut
   // the old one; nothing brings it back.
-  await files.arrive(1)
+  files.arrive(1)
+  await older
   expect(speech.saying(), 'the older line spoke over the newer').toBe(2)
   speech.dispose()
 })
@@ -74,9 +73,10 @@ test('a newer line has the voice, though the older file arrives last', { tag: '@
 test('stopped while its file is on the way, a line never starts', { tag: '@nodata' }, async () => {
   const files = heldFiles()
   const speech = createSpeech()
-  speech.play(2)
+  const givenUp = speech.play(2)
   speech.stop()
-  await files.arrive(2)
+  files.arrive(2)
+  await givenUp
   expect(speech.saying()).toBe(0)
   speech.dispose()
 })
@@ -93,11 +93,12 @@ test('a line asked twice while its file is on the way is spoken once', { tag: '@
     return make()
   }
   try {
-    speech.play(2)
-    const first = files.arrive(2)
-    speech.play(2)
+    const first = speech.play(2)
+    files.arrive(2)
+    const second = speech.play(2)
     await first
-    await files.arrive(2)
+    files.arrive(2)
+    await second
     expect(speech.saying()).toBe(2)
     // exe: speech/line-handle.md § How a line ends, 0x43B7FC — one line of his
     // at a time.

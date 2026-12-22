@@ -1,5 +1,5 @@
 // The source text of the repo's own TypeScript and JavaScript, for the guards
-// that read it (scripts/catches.mjs, scripts/listings.mjs).
+// that read it (scripts/catches.mjs, scripts/listings.mjs, scripts/waits.mjs).
 //
 // TypeScript 7 ships no parser to a script, so a guard blanks strings,
 // comments and regex literals here and reads what is left, or reads the
@@ -109,6 +109,19 @@ export function blank(source) {
     }
   }
   return { code: out.join(''), comments }
+}
+
+/** The offset just past the bracket that closes the one at `open` in blanked code. */
+export function closing(code, open) {
+  const pairs = { '{': '}', '(': ')' }
+  const opener = code[open]
+  const closer = pairs[opener]
+  let depth = 0
+  for (let at = open; at < code.length; at++) {
+    if (code[at] === opener) depth++
+    else if (code[at] === closer && --depth === 0) return at + 1
+  }
+  return code.length
 }
 
 /** Every script and TypeScript file under `dir`, at any depth. */
