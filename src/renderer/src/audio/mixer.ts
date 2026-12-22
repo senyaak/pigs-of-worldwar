@@ -125,14 +125,18 @@ export const musicOut = (): AudioNode | null => mixer()?.music ?? null
  * frontend left, and the other way round. They are kept apart from the gain
  * nodes because a machine with no audio device has no nodes, and the levels
  * are still what the menus show.
+ *
+ * It starts as the exe's manager is built (0x4398E6..0x43992C), and the front
+ * end hands it levels of its own as it opens (./armySound.ts), before a sound
+ * is heard.
  */
-const engine: EngineLevels = { master: 100, sfx: 100, speech: true, mode: 1 }
+const engine: EngineLevels = { master: 100, sfx: 80, speech: true, mode: 1 }
 
 /** What the engine's knobs and switch stand at now (see above). */
 export const engineMix = (): EngineLevels => ({ ...engine })
 
 /** The MODE, MONO, STEREO or SURROUND, which the engine starts on STEREO
- * (0x426E14). It is kept and changes nothing that is heard
+ * (0x439925). It is kept and changes nothing that is heard
  * (senyaak/pigs-of-worldwar#983). */
 export function setSoundMode(mode: EngineLevels['mode']): void {
   engine.mode = mode

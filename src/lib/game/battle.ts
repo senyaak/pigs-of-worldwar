@@ -443,7 +443,8 @@ export interface Battle {
   /**
    * …and whether SPEECH is switched on in the pause menu: with it off the
    * sergeant's turn-start arm says nothing and latches nothing (0x497FCE,
-   * lib/game/battle/handover.ts). The same road as the two above.
+   * lib/game/battle/handover.ts), and neither does his end-of-turn remark
+   * (0x498356, lib/game/battle/sargeBeat.ts). The same road as the two above.
    */
   setSpeechOn(on: boolean): void
   /**

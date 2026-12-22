@@ -48,9 +48,9 @@ export const nationAtTurnStart = (core: BattleCore, value: number): SargeLine | 
 /**
  * The end of a turn (0x498310 with `[0x5206F0]` > 1), the routine's gates and
  * then its arm (0x4984AA): nothing once a remark has been said this turn
- * (0x498325), on the training ground (0x498331), with the acting side down to
- * no pig on the map (0x498343), with SPEECH off (0x49835B), or while a line of
- * his still plays (0x498393).
+ * (0x498325), on the training ground (0x498331), or with the acting side down
+ * to no pig on the map (0x498343). The routine's two speech gates are
+ * `beginSarge`'s (lib/game/battle/sargeBeat.ts).
  *
  * A pig is on the map until its death has played out — state 8, `Pig.gone`
  * (0x499070) — so the side whose last pig has only just been killed still
@@ -62,11 +62,9 @@ export const nationAfterTurn = (core: BattleCore, value: number): NationRemark |
   const acting = game.currentPlayer
   if (state.sargeSpoken || core.training) return null
   if (!acting.pigs.some((pig) => !pig.gone)) return null
-  if (!state.speechOn) return null
   const others =
     game.scoreGame !== null ||
     game.players.some((player) => player !== acting && player.pigs.some((pig) => !pig.gone))
-  if (state.sargeSpeaking) return null
   // `[0x537F20]`: a foe the pass would stop on alive — hurt this turn and
   // under twenty points (0x49771E, 0x49784A).
   const wounded = core

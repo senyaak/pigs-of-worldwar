@@ -552,11 +552,27 @@
   `ui/volumeControl.ts`. **The pause opens on the engine's levels**, which
   this writes too (`audio/mixer.ts`, `engineMix`).
 - `[exe]` **VOLUME CONTROL's knobs are the army's own four bytes**, saved
-  and loaded with it ([saves.md](saves.md)). `[gap]` Not built: the frontend's cold start handing the engine 80 / 80 / STEREO / speech on
-  (0x426E05) and re-entry handing it the team's bytes TIMES EIGHT (0x426E43),
-  senyaak/pigs-of-worldwar#805; and what MODE does to the sound at all
-  (engine `+0x16`, 0x43DF20), senyaak/pigs-disasm#582 — it is shown and
-  kept, and changes nothing heard.
+  and loaded with it ([saves.md](saves.md)). `[gap]` What MODE does to the
+  sound (engine `+0x16`, 0x43DF20) is not built, senyaak/pigs-of-worldwar#983:
+  it is shown and kept, and changes nothing heard.
+- `[exe]` **The front end hands the sound engine its levels each time it
+  opens** (`army/header-fields.md`; `audio/armySound.ts`, called from `show` in
+  `src/renderer/src/main.ts`; `unit/armySound.spec.ts`,
+  `e2e/001/volume.spec.ts`, `e2e/001/saveArmy.spec.ts`):
+  - **At the program's start MASTER and SFX are 80, MODE is STEREO and the
+    speech is on** (0x426E09..0x426E39). The army is filled from the engine
+    after that (0x426F02 → 0x4822C6..0x48231B), so VOLUME CONTROL opens on 8
+    and 8, and the first battle plays at 80.
+  - **Every later opening hands it the army's MASTER and SFX TIMES EIGHT**,
+    VOICES and MODE as they are (0x426E43..0x426EA3): after a battle, once the
+    debrief or the results page is left, whatever its end was, and after the
+    film show played in place of a mission (0x47E894..0x47E89B). VOLUME
+    CONTROL still shows the army's own numbers, and a step of a knob applies
+    that knob TIMES TEN again (0x42B43E, 0x42B4D4). A defect of the exe, and a
+    new team made meanwhile inherits it: [exe-fixes.md](exe-fixes.md).
+  - Moving from screen to screen in the front end changes nothing.
+  - DEMO MODE's way back, which fills the armies again (0x426F26), is not
+    built: nothing in the exe starts it (`frontend/watch-only-flag.md`).
 - `[play]` **VOLUME CONTROL's pointer**, under the rule above that the mouse
   works every menu: hovering lights a row a tick at a time, a click on MODE
   is its SELECT and on VOICES flips it, a press or a drag on a slider's row
