@@ -3,6 +3,14 @@
 Conventions for the Playwright suite, borrowed from the `homm5-editor`
 project. Read this before writing a spec.
 
+**Before an e2e or UI spec is written, fixed or reviewed, load the skill
+`senyaak-skills:ui-testing`** (the Skill tool, by that full name). It is how a
+spec waits on an event, a promise or a state the app shows instead of a sleep,
+how a missing one is added to the app rather than worked around in the spec,
+and how a game's time is stepped by hand. Where it and this file disagree, this
+file holds: the skill asserts on state and never on pixels, and here a drawn
+subject is read off the canvas (§ A debug read is not a paint check).
+
 ## TWO SUITES, and the folder is the split
 
 **`unit/` needs nothing.** The engine is pure (`src/lib/game/`) — parsed data
