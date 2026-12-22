@@ -129,7 +129,7 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     // holds the wait (lib/game/hullWater.ts).
     hullWater: { holding: () => false },
     // …and no breakable is loose (lib/game/wokenPieces.ts).
-    woken: { awake: () => 0 },
+    woken: { awake: () => 0, counting: () => false },
     indoors: { all: () => [] },
     ejects: { live: () => 0 },
     effects: { busy: () => false },
@@ -439,7 +439,7 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     // holds the wait (lib/game/hullWater.ts).
     hullWater: { holding: () => false },
     // …and no breakable is loose (lib/game/wokenPieces.ts).
-    woken: { awake: () => 0 },
+    woken: { awake: () => 0, counting: () => false },
     indoors: { all: () => [] },
     ejects: { live: () => 0 },
     effects: { busy: () => false },

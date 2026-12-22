@@ -70,10 +70,9 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   0x461D28). The battle hands the brain all of it with every ask
   (`lib/game/pathField.ts`, the piece's own `atRest`); `unit/searchField.spec.ts`,
   `unit/pathField.spec.ts`.
-- `[gap]` Nothing in this engine knocks a piece of scenery loose (the wake
-  0x4A9720, `objects/breakable-wake.md` § What wakes a piece at rest), so a
-  floor or roof is loose only by damage
-  ([#590](https://github.com/senyaak/pigs-of-worldwar/issues/590)).
+- `[exe]` A floor or roof is knocked loose by the wall under it going, among
+  other things (0x4A9720; [loose-scenery.md](loose-scenery.md) § What knocks one
+  loose).
 - `[exe]` A dead pig's boots are a breakable of kind 1 that the object
   switch sends to the scenery arm when the grid is built: a ring of
   ⌊1.4 × 64⌋ = 89, the larger half-extent of the box 64 × 64 × 128 their kind

@@ -417,6 +417,7 @@ test.describe("R1 A LEANING HULL'S STEP goes through its lean", () => {
       game,
       query,
       scenery: { obstacles, ...noCrates },
+      targets: [],
       ...bodyParts,
       indoors,
       tumbles: { fling: () => {} },
@@ -942,6 +943,7 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
       game,
       query,
       scenery: { obstacles, ...noCrates },
+      targets: [],
       ...bodyParts,
       indoors,
       tumbles: { fling: (pig: Pig) => void flung.push(pig.id) },
@@ -1129,6 +1131,7 @@ test.describe('R1 THE SECOND TEST IS OF THE LEANED BOX', () => {
       game,
       query,
       scenery: { obstacles, ...noCrates },
+      targets: [],
       ...bodyParts,
       indoors,
       tumbles: { fling: () => {} },
@@ -1420,6 +1423,7 @@ test.describe("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS", () => {
       game,
       query,
       scenery: { obstacles, ...noCrates },
+      targets: [],
       ...bodyParts,
       indoors,
       tumbles: { fling: () => {} },
@@ -1503,6 +1507,7 @@ test.describe('THE SETTLE FRAME — set down, leaned, and undone by a solid cont
     const core = {
       query,
       scenery: { obstacles, ...noCrates },
+      targets: [],
       ...bodyParts,
       indoors,
       everyone: () => game.players.flatMap((player) => player.pigs)
@@ -1597,7 +1602,7 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     // from the corner — out of reach of a round pig of 80, inside the box's
     // own corner, which lies along the world's axes.
     const corner = hullContacts(new ObstacleField([]), pigAt(352 + 68, -192, 192 + 68), 7, tank, level)
-    expect(corner).toEqual({ touched: true, pigs: [1] })
+    expect(corner).toEqual({ touched: true, pigs: [1], solids: [] })
   })
 
   /** A hull of `name` on flat ground, pointing north at a pig of `side` 1500
@@ -1644,6 +1649,7 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
       game,
       query,
       scenery: { obstacles, ...noCrates },
+      targets: [],
       ...bodyParts,
       indoors,
       tumbles: { fling: (pig: Pig) => void flung.push(pig.id) },

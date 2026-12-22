@@ -61,7 +61,7 @@ import type { Oriented } from './orientedBox'
 import { CANOPY_MODEL, isBridge, isStructure, printsHit } from './breakable'
 import { PieceHit, takeDamage } from './pieceDamage'
 import { DAMAGE_UNIT } from './projectile'
-import { betweenProps, propBoxAt, stepProp, wakeProp } from './propBody'
+import { betweenProps, propBoxAt, spinAboutOwnZ, stepProp, wakeProp } from './propBody'
 import type { NearBody, PropBody, PropPose } from './propBody'
 import { placedBody, standAt } from './propBox'
 import { isTilted } from './ramps'
@@ -79,12 +79,9 @@ const WORN_AFTER = 0x64
 const TOO_MANY_AWAKE = 10
 
 /** The throw a building set's piece gets when its count runs out: 70 and
- * `rand() & 31` more a frame, level (0x48E70B..0x48E710)… */
+ * `rand() & 31` more a frame, level (0x48E70B..0x48E710). */
 const THROW_LEAST = 0x46
 const THROW_MORE = 0x1f
-
-/** …and its spin, 0.09 about its own z (0x48E55D). */
-const THROW_SPIN = 0.09
 
 /** A pig as the loose pieces know it (lib/game/battle/loosePigs.ts). */
 export interface PigNear extends NearBody {
@@ -139,6 +136,9 @@ export interface WokenPieces {
   /** A blow has broken this piece and taken it off the list: its break handler runs
    * on the next frame, and what stood over it is nudged. */
   broke(id: Target['id']): void
+  /** A hit on an awake piece by no weapon, in points: broken by it, it goes at its own
+   * update, and no wait after a blow begins. */
+  hurt(id: Target['id'], amount: number): void
   /** Whether something nudged is still counting down to its wake, which holds the
    * turn as the awake do (`[0x537FC0]`, 0x48E518). */
   counting(): boolean
@@ -302,11 +302,10 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
     const piece = pieces.get(id)
     if (piece === undefined) return
     const { body } = piece
-    const [along, , across] = propBoxAt(body, body.half).axes
+    const [along] = propBoxAt(body, body.half).axes
     const bearing = Math.atan2(along.x, -along.z)
     body.velocity = { x: speed * Math.sin(bearing), y: 0, z: speed * Math.cos(bearing) }
-    // The exe's own axis read over into game space, `(−x, y, −z)` of its y up.
-    body.spin = { x: -THROW_SPIN * across.x, y: -THROW_SPIN * across.y, z: -THROW_SPIN * across.z }
+    body.spin = spinAboutOwnZ(body)
   }
 
   /** One object's turn of the walk: its update, then its break handler. */
@@ -361,6 +360,16 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
       // One that was awake is found out by its own turn.
       if (record !== undefined && !pieces.has(id)) fallen.set(id, moverOf(id, boxAtRest(record), true))
     },
+    hurt(id, amount) {
+      const piece = pieces.get(id)
+      if (piece === undefined || piece.gone || broken(piece)) return
+      const { target, body } = piece
+      const hit = takeDamage(target, amount)
+      if (hit === PieceHit.Refused) return
+      const at = { x: body.x, y: body.y, z: body.z }
+      emit({ kind: 'damaged', at, amount, structure: target.structure, metal: target.metal })
+      if (hit === PieceHit.Broke) piece.gone = true
+    },
     counting,
     awake: () => [...pieces.values()].filter((one) => !broken(one)).length,
     drawn: () =>
@@ -375,7 +384,7 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
       carry += delta
       while (carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
-        for (const one of [...pieces.values()]) if (!broken(one)) move(one)
+        for (const one of [...pieces.values()]) if (!one.gone && !broken(one)) move(one)
         walk()
       }
       for (const one of pieces.values()) if (!broken(one)) show(one, betweenProps(one.body, carry / FRAME_SECONDS))

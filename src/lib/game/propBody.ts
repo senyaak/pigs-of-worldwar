@@ -62,6 +62,9 @@ const SPIN_SHARE = Math.fround(0.2)
 const SHARE_STEP = Math.fround(0.005)
 const SHARE_LEAST = Math.fround(0.02)
 
+/** (0x3DB851EC) */
+const SHOVE_SPIN = 0.09
+
 /** Where a body is and which way it is turned. */
 export interface PropPose extends Vec {
   /** Its turn, `[body+0x10..+0x1C]`: its own frame into the world. */
@@ -100,6 +103,14 @@ export const propBoxAt = (at: PropPose, half: Oriented['half']): Oriented => ({
 const dot = (a: Vec, b: Vec): number => a.x * b.x + a.y * b.y + a.z * b.z
 const toward = (a: Vec, b: Vec, t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t })
 const apart = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+
+/** The spin a hull's shove and the throw of a building set's piece both give it: 0.09
+ * a frame about its own z (0x48EC6D, 0x48E55D), the exe's axis read over into game
+ * space. */
+export function spinAboutOwnZ(body: PropBody): Velocity {
+  const [, , own] = propBoxAt(body, body.half).axes
+  return { x: -SHOVE_SPIN * own.x, y: -SHOVE_SPIN * own.y, z: -SHOVE_SPIN * own.z }
+}
 
 /** How the body answers a torque: a solid box's `3 / (m·(b² + c²))` about each of
  * its own axes (0x4125C0), turned with it (0x412740). */
