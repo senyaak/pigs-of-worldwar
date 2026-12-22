@@ -19,6 +19,7 @@ import { PAUSE_TITLE } from '../../src/lib/game/pauseMenu'
 import { passLoadingPig } from '../loadingPig'
 import { startGame } from '../menu'
 import { debugState, hud, press, release, tap } from '../controller'
+import { advance, holdClock } from '../heldClock'
 import type { Page } from '@playwright/test'
 import { openBattle } from '../load'
 import { AUTHORED_HEIGHT } from '../../src/renderer/src/ui/hud/layout'
@@ -202,8 +203,9 @@ test('escape freezes the mission, and nothing in it moves', async ({ app }) => {
   await expect
     .poll(() => greenPixels(page), { message: 'the pause menu is still painted' })
     .toBe(0)
+  await holdClock(page)
   await press(page, 'walkForward')
-  await page.waitForTimeout(200)
+  await advance(page, 200)
   await release(page, 'walkForward')
   const after = await debugState(page)
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(1)

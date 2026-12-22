@@ -22,9 +22,16 @@
   turn or viewer (`weapons/laid-mine-draw.md`, 0x45E110): the other side sees
   the "!" over a mine laid in front of it.
 - `[exe]` **White, in the plate's letters, one size on screen.** SMALL at its
-  battle stretch, the colour bytes all 0xFF (0x45E2A8), anchored at the point
-  100 units over the projectile (0x45E2CE, 0x430E90) — 50 in the remake's
-  heights, through `fromExeY`. The glyph is built in screen pixels and its size
+  battle stretch, the colour bytes all 0xFF (0x45E2A8), anchored 100 units over
+  the projectile's body's CENTRE (0x45E2CE, 0x45E324, 0x430E90), the point its
+  model is drawn on ([projectile-models.md](projectile-models.md)) — 50 in the
+  remake's heights, through `fromExeY`. So a grenade lying on flat ground, its
+  centre 63 to 70 up, wears it 113 to 120 over the ground, clear of its model,
+  and a laid TNT 82, its box's centre being 32 up (`up` in
+  `lib/game/projectileMark.ts`; `unit/projectileMark.spec.ts`). A mine's, laid
+  or counting down, still hangs from the box's underside, 16 of the remake's
+  heights too low: [#1518](https://github.com/senyaak/pigs-of-worldwar/issues/1518).
+  The glyph is built in screen pixels and its size
   never reads the depth: 24 of the 480 lines tall near or far, the "!" 4 wide
   and a digit 5 to 8, and the scope's zoom does not enlarge it. Its top edge is
   8 lines above the anchor's projection and its left edge on it (dll
