@@ -15,6 +15,7 @@ import type { BattleState } from '../src/lib/game/battle/state'
 import { menuShut } from '../src/lib/game/battle/view'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { createHiddenBarrel } from '../src/lib/game/hiddenBarrel'
 import { SKILL } from '../src/lib/game/skills'
 import { terrain } from './fixture'
 import { quietGate } from './quietGate'
@@ -73,6 +74,7 @@ const turn = (): Turn => {
     },
     state,
     drowning: { soaked: () => soaked },
+    hiddenBarrel: createHiddenBarrel(),
     skipLadder: { used: () => {} }
   } as unknown as BattleCore
   return {

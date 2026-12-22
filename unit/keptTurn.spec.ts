@@ -41,6 +41,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { HandRow } from '../src/lib/game/handRow'
 import type { Heals } from '../src/lib/game/healing'
+import { createHiddenBarrel } from '../src/lib/game/hiddenBarrel'
 import { amountOf, give } from '../src/lib/game/inventory'
 import { PilotPhase, createJetpack } from '../src/lib/game/jetpack'
 import type { Jetpack } from '../src/lib/game/jetpack'
@@ -222,6 +223,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     dropIn: { running: () => false },
     computerTurn: () => false,
     training: false,
+    hiddenBarrel: createHiddenBarrel(),
     scoreboard: createScoreboard()
   } as unknown as BattleCore
   const battle = core

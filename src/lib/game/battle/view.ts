@@ -37,6 +37,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     sighting: sights.sighting(state.holding) && !dropIn.running(),
     magnify: sights.magnify(),
     eye: core.scopeEye.at(),
+    hiddenBarrel: core.hiddenBarrel.carrier(),
     readying: state.readying,
     mayAct,
     holding: state.holding,
