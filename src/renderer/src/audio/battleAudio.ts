@@ -365,16 +365,14 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // …and the press of 33 sniffs instead of saying a line (0x4694F4,
       // lib/game/pressVoice.ts).
       sniffed: ({ at }) => play(BATTLE_SOUNDS.sniff, at),
-      // A pig heaving into a throw grunts: clip 19's event 22 (0x473C0A,
-      // lib/game/heave.ts). The grenade itself leaves with no report.
-      exerted: ({ at }) => play(BATTLE_SOUNDS.exert, at),
+      // A pig heaving grunts, at a throw, a jump and more: clip event 22, the mix
+      // rolled by the arm (0x473C0A, lib/game/heave.ts). A thrown grenade itself
+      // leaves with no report.
+      exerted: ({ at, volume, pitch }) => play({ ...BATTLE_SOUNDS.exert, volume, pitch }, at),
       // …and a winded pig pants on its clip's event 25, at the volume and
       // pitch the arm worked out (0x473CE1, lib/game/panting.ts).
       panted: ({ at, volume, pitch }) => play({ ...BATTLE_SOUNDS.pant, volume, pitch }, at),
-      // …and a pig going through a door snorts first: clip 7's event 16
-      // (0x473999, lib/game/doorRows.ts).
-      snorted: ({ at }) => play(BATTLE_SOUNDS.doorSnort, at),
-      // …and every clip's own noises, events 20..66, the mix rolled by the arm
+      // …and every clip's own noises, events 16 and 20..66, the mix rolled by the arm
       // (lib/game/clipNoises.ts, audio/clipNoiseSounds.ts).
       clipNoise: ({ noise, volume, pitch, at }) => play(clipNoiseCue(noise, volume, pitch), at),
       // A bush that sneezes is a pig hidden in it (lib/game/idlePick.ts).

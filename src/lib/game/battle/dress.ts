@@ -156,7 +156,12 @@ export const dressActing = (core: BattleCore, acting: Pig, weapon: Weapon): void
     // …and so does the swing. `Pig::Attack` puts its clip on the PRIMARY
     // channel and clears the weapon one (0x46971a).
   } else if (state.loco.commit) {
-    if (!anim.animating(acting)) anim.playOnce(acting, state.loco.clip)
+    // Over whatever else was playing, a committed clip included: a jump asked for
+    // while the pig still gets up from the last one crouches all the same, since
+    // its launch puts clip 8 on there and then (0x46C239..0x46C254).
+    if (!anim.animating(acting) || anim.wornBy(acting).index !== state.loco.clip) {
+      anim.playOnce(acting, state.loco.clip)
+    }
   } else if (anim.animating(acting) && state.loco.clip === ANIM.IDLE) {
     // **A ONCE-CLIP PLAYS OUT — while the pig is STANDING.** Play, of the charge
     // going down: "ТНТ ставится на землю — с анимацией", and there was none:

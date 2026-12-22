@@ -1,5 +1,5 @@
-// WHERE a pig's clips make their own noises: the key-frame rows of events
-// 20..66 that play a sound of the clip's own (lib/game/clipNoises.ts says what
+// WHERE a pig's clips make their own noises: the key-frame rows of event 16 and
+// of events 20..66 that play a sound of the clip's own (lib/game/clipNoises.ts says what
 // each arm does).
 //
 // `[exe]` `anim/clip-event-sounds.md` § Which clips carry them, measured over
@@ -21,6 +21,9 @@ import type { KeyRow } from './keyFrames'
 
 /** The arms of the 74-way switch 0x4736A0 built here, by event id. */
 export enum ClipEvent {
+  /** 0x473999: a snort, `P_SNORT2`, every time. Clip 7 carries it as well, the
+   * doorway's (lib/game/doorRows.ts). */
+  NoseSnort = 16,
   /** 0x473A9D: a groan, `P_MOAN`, one in eight. */
   Groan = 20,
   /** 0x473B71: the brush-off's groan, `P_MOAN`, every time. */
@@ -91,6 +94,8 @@ export const CLIP_NOISE_ROWS: Readonly<Record<number, readonly ClipNoiseRow[]>> 
   18: [row(3900, ClipEvent.Sigh)],
   // 27 STANDING 1, 30 FLASH-HEART: the sigh.
   27: [row(3729, ClipEvent.Sigh)],
+  // 28 STANDING 2: the snort (`node anim/key-events.js 28`).
+  28: [row(1485, ClipEvent.NoseSnort)],
   // 29 VERY WOUNDED: two groans a pass.
   29: [row(1020, ClipEvent.Groan), row(3060, ClipEvent.Groan)],
   30: [row(3422, ClipEvent.Sigh)],

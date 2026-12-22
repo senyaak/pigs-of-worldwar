@@ -1,5 +1,5 @@
 // PHASE 002 (domain) — A PIG'S CLIPS MAKE THEIR OWN NOISES: key-frame events
-// 20..66, the groans, sniffs, sighs, shivers, whimpers, mutters, whoops,
+// 16 and 20..66, the groans, sniffs, sighs, shivers, whimpers, mutters, whoops,
 // brushes, scratches, scrapes, flaps and claps (#710). Pure, no Electron.
 //
 // Every number below is `anim/clip-event-sounds.md`'s, in the disasm repo: the
@@ -25,7 +25,7 @@ import type { Point, Pose } from '../src/lib/game/pose'
 /** The frame counts of the clips these rows are on (`anim/clip-event-sounds.md`
  * § Which clips carry them, "frame/length"); the rest are filler. */
 const FRAMES: Readonly<Record<number, number>> = {
-  0: 17, 1: 20, 2: 17, 3: 20, 11: 8, 16: 16, 18: 21, 27: 36, 29: 40, 30: 69, 31: 61, 32: 61, 33: 40, 34: 51,
+  0: 17, 1: 20, 2: 17, 3: 20, 11: 8, 16: 16, 18: 21, 27: 36, 28: 41, 29: 40, 30: 69, 31: 61, 32: 61, 33: 40, 34: 51,
   35: 36, 36: 45, 37: 51, 38: 8, 39: 20, 41: 33, 42: 31, 43: 34, 55: 45, 56: 30, 57: 73, 58: 41, 59: 43,
   74: 69, 75: 56, 76: 66, 78: 74
 }
@@ -267,6 +267,28 @@ test('R3 the snort is P_SNORT1 or P_SNORT2 by a third draw, after the pitch and 
     { noise: ClipNoise.Snort1, pitch: 121, volume: 55 }
   ])
   expect(fire(onePig(), ClipEvent.Snort, { roll: draws(0, 0, 1).roll })).toMatchObject([{ noise: ClipNoise.Snort2 }])
+})
+
+test('#773 STANDING 2 snorts P_SNORT2 at frame 15, the pitch drawn before the volume, breathing when it is cold', { tag: '@nodata' }, () => {
+  // anim/key-events.js 28 — 1485@f14.9 id 16, of 41 frames
+  expect(clipNoiseRowsOf(28)).toEqual([{ phase: 1485, event: ClipEvent.NoseSnort }])
+  const pig = onePig()
+  // exe: 0x4739AB — the snout's emitter first, whose breath waits for a cold map
+  expect(kindsOf(run(pig, 28, { frames: 40 }))).toEqual([[15, 'clipNoise']])
+  expect(kindsOf(run(pig, 28, { frames: 40, cold: true }))).toEqual([
+    [15, 'breathed'],
+    [15, 'clipNoise']
+  ])
+  // exe: 0x473DF5..0x473E49 — `0x5A + (rand & 0x1F)`, then `0x28 + (rand & 0xF)`,
+  // and index 0x58, 88 P_SNORT2, with no draw to pick it
+  const loud = draws(31, 15)
+  expect(fire(pig, ClipEvent.NoseSnort, { roll: loud.roll })).toMatchObject([
+    { noise: ClipNoise.Snort2, pitch: 121, volume: 55, at: bodyPoint(pig) }
+  ])
+  expect(loud.used()).toBe(2)
+  expect(fire(pig, ClipEvent.NoseSnort, { cold: true })[1]).toMatchObject({ pitch: 90, volume: 40, at: snoutOf(pig) })
+  // …and it tires nobody: the arm ends at the sound (0x473E4E..0x473E5F).
+  expect(pig.exertion).toBe(0)
 })
 
 // ——— R4: cowering ———

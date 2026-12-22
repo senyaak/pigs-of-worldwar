@@ -1,10 +1,10 @@
 # The pig's clips make their own noises
 
-What the key-frame events 20..66 play: the groans, sniffs, sighs, shivers,
+What the key-frame events 16 and 20..66 play: the groans, sniffs, sighs, shivers,
 whimpers, mutters, whoops, brushes, scratches, scrapes, flaps and claps of a
 pig's clips. The footsteps are [movement.md](movement.md)'s and
 `src/lib/game/footsteps.ts`; the pant on event 25 is
-[pig-voices.md](pig-voices.md)'s.
+[pig-voices.md](pig-voices.md)'s, the grunt on event 22 [heave.md](heave.md)'s.
 
 Every statement is `[exe]` `anim/clip-event-sounds.md` (the arms of the
 74-way switch 0x4736A0, § The arms) unless it says otherwise; the clips and
@@ -52,6 +52,11 @@ setter does. Code: `src/lib/game/clipNoiseRows.ts` (the rows),
   90..121, and in the middle `P_SNORT1` or `P_SNORT2` by a third draw.
 - `[exe]` **A cowering pig (33)** has three chances a pass: after the snout's
   puff a coin, then `rand & 7`: 0 `P_COWER2`, 1 `P_COWER3`, else `P_COWER1`.
+- `[exe]` **STANDING 2 (28)** snorts every pass: event 16 at frame 15 of its 41
+  (`anim/key-events.js 28`), `P_SNORT2` at 40..55, 90..121, from the snout
+  (0x473999, 0x473DEB..0x473E49, `anim/moment-sounds.md` § Going in and coming
+  out). The doorway's clip 7 is the other clip that carries it
+  ([doors.md](doors.md)). `snort` in `src/lib/game/clipNoises.ts`.
 - `[exe]` **LOOKING AROUND (31)** mutters half the time.
 - `[exe]` **On a cold map every snout noise breathes a grey puff, whether or
   not it plays** (the emitter comes before the gate). The cold idle 75 shivers
