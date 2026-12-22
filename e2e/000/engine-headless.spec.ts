@@ -459,7 +459,7 @@ test('THE SERGEANT says well done, and the turn waits for him', async () => {
   die(victim)
   bus.emit({ kind: 'killed', pig: victim.id })
 
-  // Run the clock out and take the beats: the WALK AWAY first, then his.
+  // Run the clock out and take the beats: mode 13's wait first, then his.
   game.hurryTurn(0.1)
   const said = (): BattleEvent[] => heard.filter((event) => event.kind === 'sergeant')
   let spoke = false

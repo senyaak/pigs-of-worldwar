@@ -563,6 +563,15 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   dartGround: { sound: 'I_BULIT1', volume: 100, pitch: 100, place: Place.Point },
   /**
+   * A FLAME THROWER's flame going out, 14's and the pillbox's 46's: at its life,
+   * at the map's edge and on whatever it meets but water. DECODED with its mix:
+   * the destructor's arm for kinds 23 and 45 plays index **0x0E** at volume
+   * **100**, pitch **100**, where the flame is, and nothing else (0x434E1E..
+   * 0x434E3E; `weapons/fire/past-its-life.md`), and index 14 of
+   * `Audio/sfxday.srl` is `FT_GRASS`.
+   */
+  flameOut: { sound: 'FT_GRASS', volume: 100, pitch: 100, place: Place.Point },
+  /**
    * **SOMETHING METAL TAKING IT** — a gun, a machine, a drum, an iron gate.
    *
    * `I_METAL` had been written up as "a blast inside a bunker", which is a

@@ -124,8 +124,8 @@ export interface SceneSound {
   speakers(): ReadonlySet<PigId>
   /**
    * …and whether the SERGEANT is, which is the other poll the RULES read: the
-   * beat between the walk away and the handover lasts exactly as long as his
-   * line (lib/game/sergeant.ts).
+   * beat between the wait at the turn's end and the handover lasts exactly as
+   * long as his line (lib/game/sergeant.ts).
    */
   sargeSaying(): boolean
   /**

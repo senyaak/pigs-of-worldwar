@@ -91,7 +91,7 @@
   The exe asks the picker whenever a pig stands, whatever beat the battle is
   in (0x46F332..0x46F4C7). The remake puts 27 on the acting pig through the
   wait after a blow (`lib/game/battle/aftermathBeat.ts`), and 27 (29 for the
-  hurt) on everybody at the top of the turn's end. Through the walk-away and
+  hurt) on everybody at the top of the turn's end. Through mode 13 and
   the pass after it, nobody is dressed again, except the pig reacting to the
   sergeant (`lib/game/battle/turnEnd.ts`). #599 keeps these two.
 - **A pig the acting pig comes near flinches.** Every frame, every other pig

@@ -23,13 +23,21 @@
 // the healthy run cycle at any health**: `Pig::Walk` skips the wound's cut for
 // a released pig with its timer up (0x46AD25), and `UpdateMovement` keeps clip 0
 // for it (0x46C440, 0x46C4AF) — the one gas that does (`movement/walk-speed.md`,
-// `movement/clips.md`). Any other status leaves the wound's rule as it is.
+// `movement/clips.md`). Any other status leaves the wound's rule as it is. Both
+// tests are the legs' (lib/game/locomotion.ts, `loose`).
+//
+// **A pig walking home goes on walking home.** State 2 is not among the states
+// the arm leaves alone, so both ask for the same 0x40 (0x46D47C, 0x46E10A) and
+// raise the same bit, which one update spends: one stride a frame. So its legs
+// are the walk's own (`homeLegs`), the walk takes the step, and this hands it
+// what the arm asks for (`asks`). It is the one pig that can be in a wounded run
+// when it is released, and that clip it keeps (0x46C452..0x46C474).
 //
 // **And a mad pig thrown out of a wall faces the throw**: `Pig::EjectFromWall`
 // turns a pig to the bearing it throws it along only while its timer is up and
 // it is released (0x46FC85..0x46FCAB, `movement/flight-spin.md`). The eject is
 // the locomotion's; this writes the test onto the legs it steps and onto the
-// acting pig's state (`facesThrow`), and the tumbles onto every other flight.
+// acting pig's state (`loose`), and the tumbles onto every other flight.
 //
 // **And it steams**: the shriek's frame puffs red off the snout (0x46D440),
 // whether or not the shriek itself is heard, every frame both ears do (0x46D466)
@@ -97,6 +105,10 @@ export interface MadRun {
   /** The legs a running pig moves on, or null: what the exertion counter reads
    * its step off (lib/game/exertion.ts). */
   legs(pig: Pig): LocomotionState | null
+  /** What the arm asked of this pig's legs in its last frame, or null when it is
+   * not mad: for the walk home, which takes the step (lib/game/walkHome.ts). A hop
+   * is handed over once. */
+  asks(pig: Pig): Intent | null
   /** Where the camera's pig is, while anybody is mad (0x49EC20), else null. */
   watching(): Point | null
   /** Drop every pig's legs — a new battle, or a warp. */
@@ -117,6 +129,8 @@ export function createMadRun(world: {
   /** Put a clip on a pig. */
   wear: (pig: Pig, clip: number) => void
   emit: Emit
+  /** The legs a pig walking home is on, or null (lib/game/walkHome.ts `legs`). */
+  homeLegs: (pig: Pig) => LocomotionState | null
 }): MadRun {
   const { query } = world
   const legs = new Map<Pig['id'], Legs>()
@@ -129,8 +143,10 @@ export function createMadRun(world: {
       .map((one) => ({ ...one.position }))
 
   /** The stand it is left in when the madness is over, as everybody's
-   * (lib/game/battle/dress.ts). */
-  const stand = (pig: Pig): void => world.wear(pig, standsWounded(pig) ? ANIM.WOUNDED : ANIM.IDLE)
+   * (lib/game/battle/dress.ts) — but one walking home walks on. */
+  const stand = (pig: Pig): void => {
+    if (world.homeLegs(pig) === null) world.wear(pig, standsWounded(pig) ? ANIM.WOUNDED : ANIM.IDLE)
+  }
 
   /** Whether the physics has this pig, or it is not in the field at all: the
    * arm's gate (0x46D251..0x46D2B7). */
@@ -140,14 +156,15 @@ export function createMadRun(world: {
     world.riding(pig) ||
     (pig === acting ? loco.airborne !== null || loco.getUp > 0 : world.tumbles.has(pig))
 
-  /** The legs this pig runs on: the battle's own state for the acting pig —
-   * a fresh one whenever the battle has replaced it — and one of its own for
-   * anybody else, made where it stands. */
+  /** The legs this pig runs on: the walk home's while it is on its way, else the
+   * battle's own state for the acting pig — a fresh one whenever the battle has
+   * replaced it — and one of its own for anybody else, made where it stands. */
   const legsOf = (pig: Pig, acting: Pig, loco: LocomotionState): Legs => {
     const had = legs.get(pig.id)
-    if (had !== undefined && (pig !== acting || had.loco === loco)) return had
-    let own = loco
-    if (pig !== acting) {
+    const theirs = world.homeLegs(pig) ?? (pig === acting ? loco : null)
+    if (had !== undefined && (theirs === null || had.loco === theirs)) return had
+    let own = theirs
+    if (own === null) {
       own = createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
         y: pig.position.y,
         obstruction: world.obstacles
@@ -205,12 +222,10 @@ export function createMadRun(world: {
     loco.y = pig.position.y
     loco.z = pig.position.z
     loco.heading = pig.heading
-    // Released and mad: the wound's cut skipped and the healthy run kept
-    // (0x46AD25, 0x46C4AF); twitching, the wound as ever.
-    loco.wounded = world.madness.loose(pig) ? 0 : woundBand(pig.health)
-    // …and, released and mad, a throw out of a wall turns it to face the throw
-    // (0x46FC85..0x46FCAB, lib/game/locomotion.ts `facesThrow`).
-    loco.facesThrow = world.madness.loose(pig)
+    loco.wounded = woundBand(pig.health)
+    // Released, the wound's cut is skipped, the healthy run picked and a throw out
+    // of a wall faced; twitching, the wound as ever (lib/game/locomotion.ts `loose`).
+    loco.loose = world.madness.loose(pig)
     loco.walkGrant = walkGrantFor(pig.record)
     loco.winded = winded(pig)
     if (pig !== acting) loco.armed = false
@@ -248,10 +263,10 @@ export function createMadRun(world: {
         }
       }
       // The acting pig's own state is the battle's, which steps its walk and its
-      // flight alike: whether a throw out of a wall turns it is written here
-      // every step, whoever steps it next, so a madness that ends — or a pig that
-      // never had one — leaves it false (0x46FC85..0x46FC9A).
-      loco.facesThrow = world.madness.loose(acting)
+      // flight alike: whether it is mad and released is written here every step,
+      // whoever steps it next, so a madness that ends — or a pig that never had
+      // one — leaves it false (0x46FC85..0x46FC9A).
+      loco.loose = world.madness.loose(acting)
       for (const pig of pigs) {
         const own = legs.get(pig.id)
         if (own === undefined) continue
@@ -259,6 +274,8 @@ export function createMadRun(world: {
           legs.delete(pig.id)
           continue
         }
+        // …and one walking home takes its step there, with what `asks` hands it.
+        if (world.homeLegs(pig) !== null) continue
         stride(pig, acting, own, delta)
       }
     },
@@ -267,6 +284,13 @@ export function createMadRun(world: {
     legs(pig) {
       const own = legs.get(pig.id)
       return own === undefined ? null : own.loco
+    },
+    asks(pig) {
+      const own = legs.get(pig.id)
+      if (own === undefined) return null
+      const asked = { ...own.intent }
+      own.intent.jump = false
+      return asked
     },
     watching() {
       if (!held) return null

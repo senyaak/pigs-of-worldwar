@@ -191,8 +191,17 @@ disasm repo.
   `Pig::Walk` skips the wound's cut for a released pig with its timer up
   (0x46AD25) and `UpdateMovement` keeps clip 0 for it (0x46C440, 0x46C4AF):
   the one gas that bypasses the wound. A poisoned or frozen pig moves as its
-  health says. `movement/walk-speed.md`, `movement/clips.md`;
-  `unit/madness.spec.ts`.
+  health says. The one exception is a clip already on: a wounded run cycle is kept
+  while it fits the health, mad or not (0x46C452..0x46C474), with the exertion it
+  costs ([../movement.md](../movement.md)). The touch puts no clip on, and a pig
+  caught and not released twitches out of its run, so the one pig that meets it is
+  one walking home past the line. `movement/walk-speed.md`, `movement/clips.md`;
+  `unit/madness.spec.ts`, `unit/exertion.spec.ts`.
+- `[exe]` **A mad pig walking home still walks home, one stride a frame.** The
+  madness's arm leaves states 5, 6 and 7 alone and not state 2
+  (0x46D280..0x46D2B7), so both ask for the same 0x40 (0x46D47C, 0x46E10A) and
+  raise the same bit, which one update spends. `asks` in `lib/game/madRun.ts`,
+  spent by `lib/game/walkHome.ts`; `unit/madness.spec.ts`.
 - `[exe]` **No turn starts while any pig is mad**: every frame a timer is up
   raises `[0x537FC0]` (0x46D207), the post-blow wait's first test (0x495288).
   `settling` in `lib/game/battle/waits.ts`, `madLoose` in
@@ -248,7 +257,7 @@ disasm repo.
   (0x46FCAB) only while its timer is up and it is released (0x46FC85,
   0x46FC9A), whether it was wedged walking or landed in the wall; a sane pig
   keeps its own facing. `movement/flight-spin.md` § The other turns;
-  `facesThrow` in `lib/game/locomotion.ts`, written by `lib/game/madRun.ts`
+  `loose` in `lib/game/locomotion.ts`, written by `lib/game/madRun.ts`
   and `lib/game/tumble.ts`; `unit/madness.spec.ts`, `unit/locomotion.spec.ts`.
 - `[exe]` **The computer prices the throw** as the scorer's kind 1 does: +350
   on a pig not mad when the probe finds, which reads the map's centre tile
