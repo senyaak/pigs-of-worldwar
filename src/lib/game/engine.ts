@@ -592,7 +592,10 @@ export function createEngine(parts: EngineParts): Engine {
       stepped: ({ pig, foot, at }) => {
         const one = pigOf(pig)
         if (!one) return
-        const by = { pig: one, clip: anim.wornBy(one).index, acting: game.currentPig }
+        const acting = game.currentPig
+        const mount = indoors.inside(acting)
+        const seat = mount === null ? null : mountCentre(mount)
+        const by = { pig: one, clip: anim.wornBy(one).index, acting, seat }
         const print = hoofprintOf({ foot, at }, by, query)
         if (print !== null) groundMarks.lay(print)
       },

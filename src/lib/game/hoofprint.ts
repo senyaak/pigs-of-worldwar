@@ -19,7 +19,7 @@ import type { Pig } from './game'
 import type { GroundMark } from './groundMarks'
 import { laySquare } from './groundSquare'
 import type { LaidSquare } from './groundSquare'
-import { swimClip } from './locomotion'
+import { feetDownAt, swimClip } from './locomotion'
 import type { Point } from './pose'
 import type { TerrainQuery } from './terrain'
 import { ANGLE_UNITS, yawOfHeading } from './targeting'
@@ -101,7 +101,17 @@ export interface Stepper {
   pig: Pig
   clip: number | null
   acting: Pig
+  /** The body of the building or vehicle the acting pig sits in
+   * (lib/game/mountCentre.ts), or null for one on its own feet. */
+  seat: Point | null
 }
+
+/** The acting pig's `[+0x382]`. One inside a mount has its own body at the
+ * mount's every frame (0x4400B0, 0x49A490), so its feet are up in a building
+ * that stands tall and down in a tank (`damage/dying-inside.md` § Where the body
+ * is). */
+const actingFeetDown = (query: TerrainQuery, { acting, seat }: Stepper): boolean =>
+  seat === null ? feetDown(query, acting) : feetDownAt(query, seat.x, seat.y + acting.body.footOffset, seat.z)
 
 /**
  * The print this step leaves, or null for a step that leaves none:
@@ -119,6 +129,6 @@ export interface Stepper {
 export function hoofprintOf(step: Pick<Step, 'foot' | 'at'>, by: Stepper, query: TerrainQuery): GroundMark | null {
   if (step.foot === 0 || swimClip(by.clip)) return null
   if (query.wateryArt(Math.trunc(step.at.x), Math.trunc(step.at.z))) return null
-  if (!feetDown(query, by.acting)) return null
+  if (!actingFeetDown(query, by)) return null
   return layHoofprint(step.at, by.pig.heading, query)
 }

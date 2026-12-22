@@ -31,12 +31,12 @@ const FLAT = terrain(() => 0)
 
 /** A pig with its feet here (Y-down: above the ground is a negative y). */
 const pigAt = (id: number, y = 0, yaw = 0): Pig =>
-  ({ id, position: { x: 100, y, z: 300 }, heading: headingOfYaw(yaw) }) as unknown as Pig
+  ({ id, position: { x: 100, y, z: 300 }, heading: headingOfYaw(yaw), body: { footOffset: 160 } }) as unknown as Pig
 
 /** The acting pig running over flat ground, unless a case says otherwise. */
 const runner = (over: Partial<Stepper> = {}): Stepper => {
   const pig = pigAt(1)
-  return { pig, clip: ANIM.RUN, acting: pig, ...over }
+  return { pig, clip: ANIM.RUN, acting: pig, seat: null, ...over }
 }
 
 const printAt = (x: number, z: number, by: Stepper = runner(), query = FLAT, foot = 1): GroundMark | null =>
@@ -187,6 +187,12 @@ test('R3 none while the pig whose turn it is has its feet up, whoever stepped', 
   expect(printAt(100, 300, runner({ pig: other, acting: high }))).toBeNull()
   // …and another pig's in the air is taken while the acting one stands.
   expect(printAt(100, 300, runner({ pig: pigAt(2, -fromExeY(400)), acting: low }))).not.toBeNull()
+  // Inside, the acting pig's body is the mount's (damage/dying-inside.md § Where
+  // the body is: the feet are down while the seat is less than 192 over the
+  // ground): a tank's, 96 up, lets the others print, a tower's does not.
+  const seated = (up: number): Stepper => runner({ pig: other, acting: low, seat: { x: 0, y: -up, z: 0 } })
+  expect(printAt(100, 300, seated(96)), 'a tank').not.toBeNull()
+  expect(printAt(100, 300, seated(160 + fromExeY(32))), 'a tower').toBeNull()
 })
 
 // ——— the engine: a walk leaves a trail, and the turn's change keeps it ———

@@ -273,6 +273,7 @@
   On a BRIDGE the puff is the tile's with the feet within 32 of the landscape,
   and none with them held higher: the default arm, 0x2D
   ([bridges-and-ramps.md](bridges-and-ramps.md)).
+- **Every hoof that lands leaves its print too** ([hoofprints.md](hoofprints.md)).
 - **A bystander turning on the spot makes no step.** `[exe]` A pig that is not
   the acting one and wears clip 4 leaves the footstep routine at its first test
   (0x47503d..0x475049 → 0x4754a0, `effects/hoof-puff.md` § The call): no sound
