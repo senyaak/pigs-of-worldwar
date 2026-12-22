@@ -35,6 +35,7 @@ import { createBriefingBar } from './briefingBar'
 import type { BriefingBar } from './briefingBar'
 import { BATTLE_STRETCH, loadFont } from './font'
 import type { Font } from './font'
+import { drawChatLine } from './hud/chatLine'
 import { createDashState } from './hud/dash'
 import type { DashFrame, HudCore, TeamPaint } from './hud/frame'
 import { drawDial } from './hud/dial'
@@ -80,6 +81,9 @@ export interface HudState {
    * game still running.
    */
   paused: boolean
+  /** A network battle's chat line as it is printed, or null while none is open
+   * (ui/hud/chatLine.ts). */
+  chatLine: string | null
   /** Seconds left in the turn; the clock shows two digits of it. */
   seconds: number
   /** Every pig with a name plate, projected by the scene, and how the plates
@@ -221,11 +225,12 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
     async load() {
       if (dash.loaded) return
       try {
-        const [dashboard, markers, pointers, big, small, outline, sight] = await Promise.all([
+        const [dashboard, markers, pointers, big, tallBig, small, outline, sight] = await Promise.all([
           loadTims(DASHBOARD),
           loadTims(MARKERS),
           loadTims(POINTERS),
           loadFont(TEXT_FONT),
+          loadFont(TEXT_FONT, { stretch: BATTLE_STRETCH }),
           loadFont(PLATE_FONT, { stretch: BATTLE_STRETCH }),
           loadFont(PLATE_FONT, { colour: [0, 0, 0], stretch: BATTLE_STRETCH }),
           window.api.loadModel(SIGHT_ARCHIVE, SIGHT_MODEL)
@@ -236,6 +241,7 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
         dash.mask = maskTriangles(sight.model.positions, canvas.width, canvas.height)
         art = dashboard
         font = big
+        dash.lineFont = tallBig
         dash.plateFont = small
         dash.plateOutline = outline
         dash.digits = art.frames('timer', 0, 9)
@@ -351,6 +357,16 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
         mapView: state.paused
       })
       context.restore()
+
+      // A network battle's chat line, after the dashboard and before the
+      // weapon's icon and the menu's panel (0x44E565, between 0x457840 and
+      // 0x4591F0).
+      if (state.chatLine !== null && dash.lineFont !== null) {
+        context.save()
+        context.scale(scale, scale)
+        drawChatLine(context, dash.lineFont, state.chatLine, viewWidth)
+        context.restore()
+      }
 
       // The skill menu goes over the brass, since it is a MODE rather than
       // another gauge: while it is up the pig cannot be driven. It is drawn on
