@@ -38,7 +38,6 @@ import { SINK_FRAMES, SINK_STEP } from '../src/lib/game/waterSink'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { crateTouching, pigBox } from '../src/lib/game/bodyTouch'
 import { meetsBox } from '../src/lib/game/projectileBody'
-import { toExeY } from '../src/lib/game/terrain'
 import { createAirDrops } from '../src/lib/game/airDrop'
 import { LOB_STEP } from '../src/lib/game/lobs'
 import type { Pickup } from '../src/lib/game/pickups'
@@ -130,11 +129,10 @@ test('it takes off from at least the clearance over the ground', { tag: '@nodata
   const { pig, pigs } = commando()
   const { jetpack } = rig(pigs)
   expect(jetpack.begin(pig, AIM_45)).toBe(true)
-  // exe: 0x47C790..0x47C7C0 — the root bone, raised to ground + 0x100 (a
-  // height, so halved into this world: lib/game/terrain.ts `fromExeY`). The
+  // exe: 0x47C790..0x47C7C0 — the root bone, raised to ground + 0x100. The
   // pig's hip is its feet here (a body with no art), so it is raised.
-  expect(jetpack.state().pack?.y).toBe(-LAUNCH_CLEARANCE)
-  expect(LAUNCH_CLEARANCE).toBe(128)
+  expect(jetpack.state().pack?.y).toBe(-256)
+  expect(LAUNCH_CLEARANCE).toBe(256)
   // …and a second take-off while one is up is refused.
   expect(jetpack.begin(pig, AIM_45)).toBe(false)
 })
@@ -204,7 +202,7 @@ test('ridden down: the pilot is thrown off the top and the pack bursts for twent
   // battle's own flight takes it from there.
   expect(knocked).toEqual([pig])
   expect(pig.position.y).toBe(-THROW_LIFT + pig.body.footOffset)
-  expect(THROW_LIFT).toBe(90)
+  expect(THROW_LIFT).toBe(180)
   // exe: 0x434F91 — the blast, effect 0x52, where the pack came down.
   const blast = events.find((event) => event.kind === 'blasted')
   if (blast === undefined || blast.kind !== 'blasted') throw new Error('the pack never burst')
@@ -434,14 +432,13 @@ test('R1 an ARMED pack bursts on the pig it touches, as on landing', { tag: '@no
   const [blast] = blasts(events)
   // exe: 0x434F91 — the burst is the landing's: effect 0x52, where it met
   // the pig — the pack's box (0x4322A2, its corner radius
-  // 0x4056E2) on the pig's (lib/game/bodyTouch.ts `pigBox`), measured in the
-  // exe's space, where heights are doubled.
+  // 0x4056E2) on the pig's (lib/game/bodyTouch.ts `pigBox`).
   expect(blast.effect).toBe(0x52)
   const CORNER = colliderRadius(JETPACK_KIND)
   expect(Math.abs(blast.at.x - on.x)).toBeLessThanOrEqual(PIG_SIDE + CORNER)
-  expect(Math.abs(toExeY(blast.at.y - on.y))).toBeLessThanOrEqual(toExeY(PIG_UP) + CORNER)
+  expect(Math.abs(blast.at.y - on.y)).toBeLessThanOrEqual(PIG_UP + CORNER)
   expect(Math.abs(blast.at.z - on.z)).toBeLessThanOrEqual(PIG_SIDE + CORNER)
-  // exe: 0x434F2D, 0x434F4E — the pilot lifted 180 (90 here) off the burst
+  // exe: 0x434F2D, 0x434F4E — the pilot lifted 180 off the burst
   // and thrown, exactly as on landing — off the pack's own centre, of which
   // the burst is the whole part (0x432862..0x4328A8, lib/game/burstPoint.ts).
   expect(knocked).toEqual([pig])
@@ -660,7 +657,7 @@ test('doused R1 the pilot is lifted 180 and dropped in, with no blast', { tag: '
   const kinds = events.map((event) => event.kind)
   expect(kinds).toContain('splashed')
   expect(kinds).toContain('doused')
-  // exe: 0x437D98 — the pilot lifted 180 (90 in this world, `fromExeY`)
+  // exe: 0x437D98 — the pilot lifted 180
   // from where the pack seated it a frame before the contact (0x4A8930 runs
   // the physics before the object update)…
   expect(pig.position).toEqual({ x: before.x, y: before.y - THROW_LIFT, z: before.z })
@@ -691,11 +688,10 @@ test('doused R3 the pack sinks 32 a frame for 25 frames and is gone, quietly', {
   const doused = jetpack.state().pack
   if (doused === null) throw new Error('the pack was not doused')
   // exe: 0x437D34 — `[pack+0x86] = 0x19`; 0x435FA8..0x435FE0 lower the body
-  // 0x20 a frame (16 in this world, `fromExeY`), the first of them in the
-  // douse's own step S0 (`weapons/jetpack-doused.md` § When 0x22 is deleted,
-  // step by step).
+  // 0x20 a frame, the first of them in the douse's own step S0
+  // (`weapons/jetpack-doused.md` § When 0x22 is deleted, step by step).
   expect(SINK_FRAMES).toBe(25)
-  expect(SINK_STEP).toBe(16)
+  expect(SINK_STEP).toBe(32)
   expect(doused.sinking).toBe(SINK_FRAMES - 1)
   for (let k = 1; k < SINK_FRAMES; k++) {
     frame()

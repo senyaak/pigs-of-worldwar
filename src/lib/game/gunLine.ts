@@ -10,10 +10,10 @@
 // None of it is seen: no tracer, no sound, no mark. What the player sees is
 // the decision — the shot taken, or given up for something else.
 //
-// The flight is worked in the exe's own whole units, heights up-positive and
-// in its doubled space (lib/game/terrain.ts, `toExeY`), because every test it
-// makes is the exe's: the ground is `Map::SampleHeight`, the margin, the
-// bounds and the target's height are words compared in those units.
+// The flight is worked in the exe's own whole numbers, heights up-positive,
+// because every test it makes is the exe's: the ground is
+// `Map::SampleHeight`, the margin, the bounds and the target's height are
+// words compared as such.
 //
 // Pure: the brain's world in, an answer out.
 
@@ -31,7 +31,6 @@ import { projectileOf } from './projectile'
 import { UNTURNED, meetsBox } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
 import { TO_UNITS, solverBearing } from './shotLine'
-import { fromExeY, toExeY } from './terrain'
 
 /** The full charge, 0xFFF, that the straight branch aims every gun at
  * (0x4157F7). */
@@ -114,8 +113,7 @@ export type LineAsk = Pick<AiWorld, 'cells' | 'solids' | 'field'>
  * upright, turned only about the vertical. */
 const UPRIGHT = { pitch: 0, roll: 0 }
 
-/** Something the second flight's sweep can find: its box in the exe's space
- * (Y-down, heights doubled, as lib/game/projectileBody.ts measures), and its
+/** Something the second flight's sweep can find: its box, Y-down, and its
  * `[+0xC]`, a box's corner radius (0x405650, 0x4056E2). */
 interface Candidate {
   box: Oriented
@@ -127,17 +125,15 @@ const candidate = (centre: Vec, axes: Oriented['axes'], half: Oriented['half']):
   radius: Math.hypot(...half)
 })
 
-/** A pig's box (lib/game/pigBox.ts) round its body point (`exeBodyY`), in the
- * exe's space. */
+/** A pig's box (lib/game/pigBox.ts) round its body point (`exeBodyY`). */
 const pigCandidate = (pig: FieldPig): Candidate =>
   candidate({ x: pig.x, y: -exeBodyY(pig.y), z: pig.z }, UNTURNED, PIG_HALF)
 
-/** A box of the collision world in the exe's space: its centre and its
- * half-height doubled back (`toExeY`), turned by its yaw — and a vehicle's
- * body by the hull's lean as the remake holds it (lib/game/hullFrame.ts). */
+/** A box of the collision world, turned by its yaw — and a vehicle's body by
+ * the hull's lean as the remake holds it (lib/game/hullFrame.ts). */
 function solidCandidate(solid: Obstacle): Candidate {
-  const half: Oriented['half'] = [solid.halfX, toExeY((solid.bottom - solid.top) / 2), solid.halfZ]
-  const centre = { x: solid.x, y: toExeY((solid.top + solid.bottom) / 2), z: solid.z }
+  const half: Oriented['half'] = [solid.halfX, (solid.bottom - solid.top) / 2, solid.halfZ]
+  const centre = { x: solid.x, y: (solid.top + solid.bottom) / 2, z: solid.z }
   return candidate(centre, turnedBox(centre, solid.turn, solid.tilt ?? UPRIGHT, half).axes, half)
 }
 
@@ -209,9 +205,8 @@ export function lineWorldFor(world: LineAsk, shooter: { id: FieldPig['id']; x: n
   return {
     ground: (x, z) => sampleHeight(cells, x, z),
     struck(shot) {
-      // A ramp is in our own space: Y-down, heights halved.
       const at = centreOf(shot.body)
-      if (ramps.some((ramp) => holds(ramp, at.x, fromExeY(at.y), at.z))) return true
+      if (ramps.some((ramp) => holds(ramp, at.x, at.y, at.z))) return true
       return candidates.some((near) => inReach(shot, near) && meetsBox(shot.body, near.box))
     }
   }

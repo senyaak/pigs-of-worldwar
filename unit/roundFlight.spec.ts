@@ -18,8 +18,6 @@ import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Point } from '../src/lib/game/pose'
 import { projectileOf } from '../src/lib/game/projectile'
 import type { Shot } from '../src/lib/game/projectile'
-import { exeSpace } from '../src/lib/game/projectileBody'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { Velocity } from '../src/lib/game/tumble'
 import { TILE_WATER } from '../src/lib/formats/pmg'
@@ -278,9 +276,8 @@ test('R1: every gun\'s round comes to an end, straight up, steeply and level, on
 })
 
 test('R1: at the top of the world a bullet is held and falls back; the 15 ROCKET is over', { tag: '@nodata' }, () => {
-  // exe: 0x435F6A..0x435F7C — a height over 31766 is put at 31766, in the exe's
-  // heights (lib/game/terrain.ts `fromExeY`).
-  const top = -fromExeY(31766)
+  // exe: 0x435F6A..0x435F7C — a height over 31766 is put at 31766.
+  const top = -31766
   const range = rig(FIELD)
   const shot = range.loose(SNIPER_RIFLE, { x: 0, y: top + 1000, z: 0 }, UP)
   for (let frame = 0; frame < 20; frame++) range.bullets.update(FRAME_SECONDS)
@@ -328,9 +325,9 @@ for (const skill of FLAMES) {
       // exe: 0x438462..0x43847B — a body, bytes 11 and 33 of 0x43856C likewise.
       ['a wall', rig(LOW, { obstacles: new ObstacleField([wall]) }), LEVEL],
       // exe: 0x438429 → 0x43845C — a laid mine, kinds 38..41.
-      ['a laid mine', rig(LOW, { laid: () => [{ x: 0, y: -160 + fromExeY(32), z: 900 }] }), LEVEL],
+      ['a laid mine', rig(LOW, { laid: () => [{ x: 0, y: -160 + 32, z: 900 }] }), LEVEL],
       // exe: 0x43841E → 0x43845C — a fire-rain droplet, kind 21.
-      ['a droplet', rig(LOW, { droplets: () => [{ sphere: exeSpace({ x: 0, y: -160, z: 900 }), radius: 128 }] }), LEVEL]
+      ['a droplet', rig(LOW, { droplets: () => [{ sphere: { x: 0, y: -160, z: 900 }, radius: 128 }] }), LEVEL]
     ]
     for (const [what, range, aim] of ends) {
       range.loose(skill, from, aim)

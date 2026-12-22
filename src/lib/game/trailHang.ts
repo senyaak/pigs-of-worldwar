@@ -43,7 +43,6 @@ import type { FlameTrail } from './flameTrail'
 import type { Mote } from './motes'
 import type { Point } from './pose'
 import type { Random } from './random'
-import { fromExeY, toExeY } from './terrain'
 import { TrailId, advanceTrail, hangTrail, trailEffect, trailSpent } from './trail'
 import type { Trail } from './trail'
 import type { TrailHang } from './trailMap'
@@ -51,8 +50,7 @@ import type { TrailHang } from './trailMap'
 /** The age the update's dispatch makes its trail at (0x43674D). */
 export const TRAIL_BIRTH_AGE = 2
 
-/** A unit vector in the exe's own axes: up-positive y, heights doubled
- * (lib/game/terrain.ts `fromExeY`). */
+/** A unit vector in the exe's own axes: up-positive y. */
 type ExeDirection = Point
 
 /** A trail once it is made: one of the four that lay along the way they
@@ -96,7 +94,7 @@ export const beginCarrier = (hang: TrailHang, arming: number): TrailCarrier => (
  * null for no move at all. */
 const exeDirection = (from: Point, to: Point): ExeDirection | null => {
   const x = to.x - from.x
-  const y = -toExeY(to.y - from.y)
+  const y = -(to.y - from.y)
   const z = to.z - from.z
   const length = Math.hypot(x, y, z)
   if (length === 0) return null
@@ -113,7 +111,7 @@ export const hangPoint = (at: Point, behind: number, heading: ExeDirection | nul
   // (0, −behind, 0) in the exe's axes, unturned or turned.
   const offset = heading === null ? { x: 0, y: -behind, z: 0 } : { x: -behind * heading.x, y: -behind * heading.y, z: -behind * heading.z }
   // Up-positive in the exe, so the sign turns on the way into game space.
-  return { x: at.x + offset.x, y: at.y - fromExeY(offset.y), z: at.z + offset.z }
+  return { x: at.x + offset.x, y: at.y - offset.y, z: at.z + offset.z }
 }
 
 /** One exe frame of a trail that is up, its carrier at `at` and moving at

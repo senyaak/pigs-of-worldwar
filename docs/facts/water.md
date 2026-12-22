@@ -63,8 +63,7 @@
 
 - **A doused projectile stops dead and sinks 32 a frame for 25 frames.** The
   douse zeroes its velocity and spin where it touched and takes it out of the
-  world; the update then lowers it 32 a frame (16 in this world) for 25
-  frames, 800 under the line, through a bed that is the same plane as the
+  world; the update then lowers it 32 a frame for 25 frames, 800 under the line, through a bed that is the same plane as the
   surface, and finishes it with no blast and no sound. The same for every kind
   the water puts out — a round (the 15 ROCKET's included), a lob, the
   jetpack's pack and the 16 GUIDED and 34 HOMING MISSILES: the update's one
@@ -158,14 +157,13 @@
 
 - `[exe]` **What shows through is ONE grid under the whole map.** 33×33
   records 1024 apart, x −16384..16384 and z −16380..16388; its border ring at
-  the map's lowest vertex, its inside 256 under that in the exe's doubled
-  space (128 here); 32×32 quads, each wearing the whole of `wat02`
+  the map's lowest vertex, its inside 256 under that; 32×32 quads, each wearing the whole of `wat02`
   (`Language/Tims/wat02.tim`, never `wat01`), mirrored along x, times the
   diffuse (132, 132, 255) at alpha 0x80, blended half over what lies behind.
   It is drawn first of the world, after the sky, with its depth written, so
   the ground always lies in front of it and whatever lies deeper than it is
-  not drawn. On most maps that is 384 under the water's bed in the exe's
-  space, on CAMP's raised channel 2560. `lib/game/waterGrid.ts`,
+  not drawn. On most maps that is 320 under the water's bed, on CAMP's raised
+  channel 1408. `lib/game/waterGrid.ts`,
   `three/waterGrid.ts`. Specs `unit/waterGrid.spec.ts` R2,
   `e2e/002/water-paint.spec.ts` (the canvas: CAMP's pond and channel change
   with the grid on and off, a dry bank does not). `water/drawing.md` § The

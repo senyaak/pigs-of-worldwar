@@ -14,7 +14,6 @@ import { TrailId } from '../src/lib/game/trail'
 import { trailOf } from '../src/lib/game/trailMap'
 import type { TrailHang } from '../src/lib/game/trailMap'
 import type { Point } from '../src/lib/game/pose'
-import { fromExeY } from '../src/lib/game/terrain'
 import { ARMING_FRAMES, HOMING_KIND } from '../src/lib/game/homing'
 
 /** A draw that shakes nothing (0x48A6D6). */
@@ -94,11 +93,10 @@ test('R2 the missiles\' 0x14 hangs 200 behind along the way they moved, and swin
   close(motesOf(carrier).slice(-1), [[600, 0, 100]])
 })
 
-test('R2 behind is measured in the exe\'s own axes, where heights are doubled', { tag: '@nodata' }, () => {
-  // Straight down in game space (Y-down): 200 exe units behind is 200 up in
-  // the exe, `fromExeY(200)` up here.
+test('R2 behind is as far up as it is across', { tag: '@nodata' }, () => {
+  // Flying straight down, 200 behind is 200 up.
   const up = hangPoint({ x: 0, y: 0, z: 0 }, 200, { x: 0, y: -1, z: 0 })
-  expect(up.y).toBeCloseTo(-fromExeY(200), 9)
+  expect(up.y).toBeCloseTo(-200, 9)
   expect([up.x, up.z]).toEqual([0, 0])
 })
 
@@ -111,7 +109,7 @@ test('R2 exe defect: the trail\'s first position stands on a stale rotate byte, 
   const carrier = beginCarrier(hangOf(34), 0)
   stepCarrier(carrier, { x: 0, y: -1000, z: 0 }, STILL)
   stepCarrier(carrier, { x: 300, y: -1000, z: 0 }, STILL)
-  const below = -1000 + fromExeY(200)
+  const below = -1000 + 200
   close(motesOf(carrier), [[300, below, 0]])
   stepCarrier(carrier, { x: 600, y: -1000, z: 0 }, STILL)
   // From the first update on the byte is 1: 200 behind, and halfway between

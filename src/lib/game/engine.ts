@@ -80,7 +80,7 @@ import type { Jetpack } from './jetpack'
 import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
 import { createHoming, homingBody } from './homing'
-import { UNTURNED, bodyOf, exeBox, flightAxes } from './projectileBody'
+import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
 import type { Homing } from './homing'
 import { homingShot } from './homingShot'
@@ -1035,7 +1035,7 @@ export function createEngine(parts: EngineParts): Engine {
    * goes off (lib/game/cowerBox.ts). */
   const cowerBox = createCowerBox()
   /** …and the canister's stream itself (lib/game/gas.ts). */
-  const gas = createGas({ pigs, training, poison, freeze, madness }, bus.emit)
+  const gas = createGas({ pigs, buildings, training, poison, freeze, madness }, bus.emit)
   /** The crates as a flying round meets them: a crate still coming down is
    * met where its descent has it, and told it was touched
    * (lib/game/bodyTouch.ts, `bodyMet`). */
@@ -1541,14 +1541,14 @@ export function createEngine(parts: EngineParts): Engine {
    * remake's. */
   const outOfPhysics = objects
     .filter((one) => isBodiless(one.name) && one.shape === SHAPE_BOX && one.box.y > 0)
-    .map((one) => ({ box: exeBox(orientedOf(boxOf(one))) }))
+    .map((one) => ({ box: orientedOf(boxOf(one)) }))
   const scopeWorld: ScopeWorld = {
     network: parts.networkGame ?? false,
     ground: cellsOf(query),
     bodies: () => [
-      ...obstacles.live().map((box) => ({ box: exeBox(orientedOf(box)) })),
+      ...obstacles.live().map((box) => ({ box: orientedOf(box) })),
       ...outOfPhysics,
-      ...scenery.remaining().map((crate) => ({ box: exeBox(orientedOf(crate.body)) })),
+      ...scenery.remaining().map((crate) => ({ box: orientedOf(crate.body) })),
       ...pigs()
         .filter((pig) => !pig.gone)
         .map((pig) => ({ box: pigBox(pig) })),

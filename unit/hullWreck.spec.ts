@@ -35,7 +35,6 @@ import { seeded } from '../src/lib/game/random'
 import type { Random } from '../src/lib/game/random'
 import { createEffectField } from '../src/lib/game/effectField'
 import { STREAMER_TRAIL } from '../src/lib/game/streamers'
-import { fromExeY } from '../src/lib/game/terrain'
 import { createWrecks, setOutSpot } from '../src/lib/game/wreck'
 import type { MapObject } from '../src/lib/formats/pog'
 import { terrain } from './fixture'
@@ -305,7 +304,7 @@ test('#799 R2: a wrecked hull throws the same one grey streamer with its blast, 
   // exe: 0x4882C1, 0x4882D6, 0x4882EC — dx, up, dz, the three draws after the blast's.
   expect(first).toBeGreaterThanOrEqual(0)
   expect(one.lead.dx).toBe(Math.floor(drawn[first] * 0x320) - 0x190)
-  expect(one.lead.dy).toBe(-fromExeY(Math.floor(drawn[first + 1] * 0xc8) + 0xc8))
+  expect(one.lead.dy).toBe(-(Math.floor(drawn[first + 1] * 0xc8) + 0xc8))
   expect(one.lead.dz).toBe(Math.floor(drawn[first + 2] * 0x320) - 0x190)
   // exe: the finish 0x49A190 runs after the update that made it, so the driver is
   // put out (0x46A5B0) on the three draws AFTER the streamer's.

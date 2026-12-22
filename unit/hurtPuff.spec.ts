@@ -17,7 +17,6 @@ import {
 } from '../src/lib/game/hurtPuff'
 import { moteWidth } from '../src/lib/game/motes'
 import { particleChannel } from '../src/lib/game/particleDraw'
-import { fromExeY } from '../src/lib/game/terrain'
 
 /** No jitter: `rand() % 1024 · j >> 9 − j` at a draw of exactly half is 0. */
 const STILL = (): number => 0.5
@@ -73,7 +72,7 @@ test('R1 each rises 2, 6, 12, 20, 30, 42 and is retired on its seventh update', 
   }
   // exe: effects/hurt-smoke.md, 0x48A743..0x48A747 — gravity −2 is `dy += 2` a
   // frame, +y up: 2, 6, 12, 20, 30 and 42 above the start after frames 1..6.
-  expect(heights).toEqual([2, 6, 12, 20, 30, 42].map(fromExeY))
+  expect(heights).toEqual([2, 6, 12, 20, 30, 42])
   // exe: 0x48A783 — age step 15, so 15..90, and at 105 it is gone.
   expect(ages).toEqual([15, 30, 45, 60, 75, 90])
   advanceHurtPuff(puff, STILL)

@@ -15,7 +15,6 @@ import { surfaceCrossing } from '../src/lib/game/groundSegment'
 import type { DartEnd, DartFlight, DartWorld } from '../src/lib/game/dart'
 import { fireShot } from '../src/lib/game/projectile'
 import type { Shot } from '../src/lib/game/projectile'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
@@ -147,12 +146,11 @@ test('R1: a dart sinking past 32769 under is put at 31766 over the same spot, st
   // exe: water-skip.md, 0x435F65..0x435F7C — the height clamp compares the
   // truncated height as a word (`cmp ax, 7C16h`, 0x435F6A), so a height of
   // −32769..−33769 reads as 31767..32767 and is put at 31766 (a defect,
-  // docs/facts/exe-fixes.md). Heights go through `fromExeY` like every
-  // vertical constant of the exe (docs/facts/space-and-scale.md).
-  const deep = { x: 5344, y: fromExeY(32700), z: 100 }
+  // docs/facts/exe-fixes.md).
+  const deep = { x: 5344, y: 32700, z: 100 }
   const flown = dart(POND, deep, 198.5, 400, 101)
   expect(frame(flown)).toBeNull()
-  expect(flown.shot.y).toBeCloseTo(-fromExeY(31766), 6)
+  expect(flown.shot.y).toBeCloseTo(-31766, 6)
   expect(flown.shot.x).toBeCloseTo(5344 + 198.5, 6)
   // Still falling, gravity's 10 on: the clamp touches the height alone.
   expect(perFrame(flown.shot.vy)).toBeCloseTo(410, 6)

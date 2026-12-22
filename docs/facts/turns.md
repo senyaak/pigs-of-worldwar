@@ -357,8 +357,8 @@
 - `[exe]` **A canopy that comes down on the still top of an object stands on
   it.** On the top of a deck, a roof or a prop the landing is 0x4717D0's, but the pig is
   not put at the ground's height under the object: it is lifted clear of
-  whatever its body touches, 32 at a time and at most 128 (16 and 64 in this
-  world, `fromExeY`), and stays at the first height that touches nothing
+  whatever its body touches, 32 at a time and at most 128, and stays at the
+  first height that touches nothing
   (`parachute/object-landing.md` § Landed, 0x471840, 0x4718B1;
   `movement/collision-box.md` § Where the box stands, 0x4798B0). Over water
   the landing is still the dry one: the water's 0x471BE0 is the landscape

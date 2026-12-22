@@ -31,7 +31,6 @@ import { homingShot } from '../src/lib/game/homingShot'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Point } from '../src/lib/game/pose'
 import { STILL_STICK } from '../src/lib/game/stick'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
@@ -46,11 +45,10 @@ const NO_CRATES: Bodies['crates'] = { touching: () => null, touched: () => {} }
 
 /** exe: 0x437D3B — the douse sets the sink count to 0x19 frames. */
 const FRAMES = 0x19
-/** exe: 0x435FCA — the body's y lowered by 0x20 a frame; a height, so through
- * `fromExeY` (16 in this world). */
-const STEP = fromExeY(0x20)
+/** exe: 0x435FCA — the body's y lowered by 0x20 a frame. */
+const STEP = 0x20
 /** exe: water-douse.md § Step by step — where it stands after each of frames
- * 1..25, below where it touched: 32 to 800, so 16 to 400 in this world. */
+ * 1..25, below where it touched: 32 to 800. */
 const DEPTHS = Array.from({ length: FRAMES }, (_, k) => (k + 1) * STEP)
 
 const firer = (): Pig => {

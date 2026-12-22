@@ -64,9 +64,7 @@ it (`three/battle/watch.ts`).
   (`weapons/projectile-contacts.md` § Meeting a blast, 0x43225C, 0x409EF0):
   32 past the blast's radius square to a face, farther on a diagonal
   (`movement/box-sphere.md` § When it hits, 0x404200; `catches`,
-  `lib/game/blastCatch.ts`), the height
-  between the two taken in the exe's doubled space as for the jetpack
-  ([jetpack.md](jetpack.md)). Its push goes onto the missile's velocity —
+  `lib/game/blastCatch.ts`), as for the jetpack ([jetpack.md](jetpack.md)). Its push goes onto the missile's velocity —
   across by `F·(1 − 3d/4R)`, up by twice that whatever the side, over the
   mass 30 (`weapons/fire/blast-push-projectile.md`, 0x40A500, 0x4321D7) —
   and its own handler sets it off in any state (0x438481): it moves one

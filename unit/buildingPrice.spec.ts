@@ -17,7 +17,6 @@ import { LARD } from '../src/lib/game/nations'
 import { mountMagazine } from '../src/lib/game/mounts'
 import type { Seat } from '../src/lib/game/mountTerms'
 import { standsOnTop } from '../src/lib/game/roofTest'
-import { fromExeY } from '../src/lib/game/terrain'
 import { vehicleHealth, vehicleMagazine } from '../src/lib/game/vehicles'
 import { fieldPig } from './scorerPig'
 
@@ -186,8 +185,8 @@ test('the roof test: the target no lower than the object, within its radius + 10
   expect(standsOnTop(target(301), spot)).toBe(false)
   // exe: 0x44A372 — the target's body lower than the object's place: false.
   // The body is 160 over the soles (lib/game/aiGround.ts, `BODY_OVER_FEET`).
-  const high = { ...spot, y: -fromExeY(160) }
+  const high = { ...spot, y: -160 }
   expect(standsOnTop(target(0), high)).toBe(true)
-  const higher = { ...spot, y: -fromExeY(162) }
+  const higher = { ...spot, y: -162 }
   expect(standsOnTop(target(0), higher)).toBe(false)
 })

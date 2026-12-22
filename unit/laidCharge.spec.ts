@@ -29,7 +29,6 @@ import { NO_POSE } from '../src/lib/game/pose'
 import { birthPose, lobPose } from '../src/lib/game/projectilePose'
 import { jointToWorld } from '../src/lib/game/skeleton'
 import { SKILL } from '../src/lib/game/skills'
-import { fromExeY } from '../src/lib/game/terrain'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
 import { NO_SHELLS } from './mineWorld'
@@ -140,10 +139,10 @@ test('R1: TNT is born 181.3 forward and 10.0 to the side of its layer, outside t
   expect(Math.hypot(dx, dz)).toBeGreaterThan(80 * Math.SQRT2)
   // exe: § The point — 77.8 over the bottom of the layer's box, its feet; the
   // charge's centre there and its box half-height b = 64 (0x4322A2, halved by
-  // 0x405650) under it, an exe height through fromExeY as every one is
+  // 0x405650) under it
   expect(LAID_BIRTH.up).toBe(77.8)
-  expect(chargeHalfHeight(53)).toBe(fromExeY(64))
-  expect(at.y).toBeCloseTo(layer.position.y - fromExeY(77.8 - 64), 9)
+  expect(chargeHalfHeight(53)).toBe(64)
+  expect(at.y).toBeCloseTo(layer.position.y - (77.8 - 64), 9)
 })
 
 test('R1: TNT falls under gravity of 10 a frame squared and lies straight below', { tag: '@nodata' }, () => {
@@ -186,7 +185,7 @@ test('R1: TNT on flat ground falls the 13.8 to the ground and rests there', { ta
   const charge = lay(lobs, pigAt({ x: 1000, y: 0, z: 1000 }, 1), TNT)
   // exe: weapons/laid-charge-rest.md § Born with its box in the ground — TNT's
   // bottom face is born 13.8 over the ground under the layer (77.8 − 64)
-  expect(charge.y).toBeCloseTo(-fromExeY(13.8), 9)
+  expect(charge.y).toBeCloseTo(-13.8, 9)
   const born = { x: charge.x, z: charge.z }
   for (let i = 0; i < 5; i++) frame(lobs)
   expect(charge.resting).toBe(true)
@@ -201,8 +200,8 @@ test('R1: skill 38’s charge is born 18.2 into flat ground and is lifted onto i
   // exe: weapons/laid-charge-rest.md § Born with its box in the ground — b =
   // 96 for kind 52 (0x432296, halved by 0x405650 at 0x40568C): its bottom face
   // is born 18.2 under the ground (77.8 − 96). Y-down: under is a greater y.
-  expect(chargeHalfHeight(52)).toBe(fromExeY(96))
-  expect(charge.y).toBeCloseTo(fromExeY(18.2), 9)
+  expect(chargeHalfHeight(52)).toBe(96)
+  expect(charge.y).toBeCloseTo(18.2, 9)
   frame(lobs)
   // exe: 0x40E6D0 lifts it on the first step and the landing arm seats it at
   // the ground under the birth point (0x437FC0..0x438048): no drop, one step

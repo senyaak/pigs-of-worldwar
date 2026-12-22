@@ -11,15 +11,14 @@
 // and the lift count whole frames and whole units.
 //
 // The hull's box and the arithmetic are world units one to one, as every hull
-// number of the remake is (lib/game/vehicles.ts, `HULL_SHAPES`; a pig's flight is
-// taken the same way): only the map's heights are halved (`HEIGHT_SCALE`).
+// number of the remake is (lib/game/vehicles.ts, `HULL_SHAPES`).
 //
 // Pure, game space, Y-down.
 
 import { FIXED, groundMaterial } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
 import { contactNormal } from './boxContact'
-import { groundBox, underBox } from './boxGround'
+import { groundBox } from './boxGround'
 import { stepFree } from './freeBody'
 import { hullBoxOf } from './hullBody'
 import type { HullPose } from './hullBody'
@@ -131,7 +130,7 @@ export const flightPose = (flight: HullFlight, lean: HullTilt): HullPose => ({
  * the step, where nothing is lifted (0x40E875).
  */
 export const flightOnGround = (pose: HullPose, shape: HullShape, ground: Ground): boolean =>
-  groundBox(hullBoxOf(pose, shape), underBox(ground), false) !== null
+  groundBox(hullBoxOf(pose, shape), ground, false) !== null
 
 /**
  * **One world step of an awake hull** (0x4166A0), in its order: the integrator
@@ -170,7 +169,7 @@ export function stepHullFlight(
     if (normal !== null) answer(normal, { kind: body.building ? MetKind.Building : MetKind.Resting })
   }
   // The landscape's record is the sweep's last (`movement/sweep.md`).
-  const down = groundBox(box, underBox(ground.height), true)
+  const down = groundBox(box, ground.height, true)
   if (down !== null) {
     flight.y -= down.lift
     const { x, z } = down.point

@@ -94,7 +94,7 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
   move at the flame's velocity / 512, truncated (0x48B29D): nothing, at a
   flame's 149 a frame. Type 0x1B (0x486FB5): grey at brightness 0x20, size 1,
   growth −1, age step 10, jitter 10, gravity 5 — a brighter drop that
-  shrinks and falls about 225 (the exe's doubled heights) over nine frames.
+  shrinks and falls about 225 over nine frames.
 - `[exe]` **It lays while the flame flies** — from its second frame (row
   +0x14 is 0 for kinds 23 and 45) to its last, after its 20 or on touching
   something — and what is up fades out within eleven frames after
@@ -129,8 +129,7 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
   frame's movement over its length (0x48A428..0x48A488, 0x436163..0x436297;
   `weapons/fire/rocket-trail.md` § Where 0x4367AD hangs its 0x14,
   senyaak/pigs-disasm#352). It swings round behind the missile as its path
-  turns; a frame the missile does not move keeps the last frame's matrix. The
-  200 is in the exe's own axes, where heights are doubled (`fromExeY`).
+  turns; a frame the missile does not move keeps the last frame's matrix.
 - `[exe]` **The first position stands on a stale rotate byte, a defect of
   the exe**: 0x487620 takes it (0x487756) before it writes the byte
   (0x4878DB), so the offset is turned by whatever the effect slot last held.
