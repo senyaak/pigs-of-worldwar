@@ -19,8 +19,10 @@ import { GAME_DIR } from '../launch'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { beginTurn, press, release, warp, weaponOut } from '../controller'
+import { beginTurn, warp, weaponOut } from '../controller'
+import { chargeAndFire } from '../gauge'
 import { parsePog } from '../../src/lib/formats/pog'
+import { GAUGE_STEP } from '../../src/lib/game/gauge'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { openBattle } from '../load'
 
@@ -116,11 +118,9 @@ test('a thrown grenade rides ABOVE the middle of the frame, not in it', async ({
   expect(await give(page, GRENADE)).toBe(true)
   await weaponOut(page)
 
-  // A full charge, so the arc is high enough for the lag to show.
+  // Not quite half a charge, 0x730: the arc is high enough for the lag to show.
   const flight = watchFlight(page)
-  await press(page, 'fire')
-  await page.waitForTimeout(900)
-  await release(page, 'fire')
+  await chargeAndFire(page, 23 * GAUGE_STEP)
   const seen = await flight
 
   expect(seen.length, 'the sampler actually saw a grenade in the air').toBeGreaterThan(20)
