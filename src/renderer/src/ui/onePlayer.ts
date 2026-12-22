@@ -10,11 +10,12 @@
 // **The third row is the owner's, not a reading**: `[play]`, 2026-11-02, and
 // docs/facts/menu.md says why a later pass must not take it back out.
 //
-// **No entrance.** The per-screen table at 0x4C0A18 gives screen 14 a y of
-// +100 against the main menu's -650, but the arm that serves this family
-// (0x421BC3, kinds 1 and 7) does not replay the entrance when moving from one
-// of its screens to another — so the machine stays where it is and only the
-// plates turn over. `frontend/notes.md`.
+// **No entrance.** The start pairs at 0x4C09B8 (x) and 0x4C0A18 (y) are
+// indexed by the record's KIND, and record 14 is kind 1, so its pair is the
+// main menu's own, (0, -650) (`frontend/name-entry-motion.md`). But the arm
+// that serves this family (0x421BC3, kinds 1 and 7) does not replay the
+// entrance when moving from one of its screens to another — so the machine
+// stays where it is and only the plates turn over. `frontend/notes.md`.
 
 import { byId } from './dom'
 import { feText, initBarScreen } from './barScreen'
