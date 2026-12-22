@@ -39,9 +39,10 @@ type NetPow = {
   pow: {
     sideScreen: { sides(): SetUpSide[] }
     netBattle(): { role: string; holding: boolean } | null
+    barLine(): { text: string; x: number } | null
     battle: { pause(wanted?: boolean): boolean }
     debug: {
-      squads(): { pigs: { id: number }[] }[]
+      squads(): { name: string; pigs: { id: number }[] }[]
       bodies(): { id: number }[]
     }
   }
@@ -95,14 +96,28 @@ const barPrint = (page: Page): Promise<number> =>
     return print
   })
 
-/** Steps the battle until the line in the bar's window has moved, 200 ms of it
- * at the most: the bar's drop and its scroll both step within a thirtieth of a
- * second (`SLIDE_FPS`, ui/briefingBar.ts). */
-const barMoves = async (page: Page, what: string): Promise<void> => {
+/** The middle of the window a line runs through, 206 wide (`TEXT`,
+ * ui/briefingBar.ts). */
+const HALF_WAY = 103
+
+/** Steps the battle until the bar is down with a line half way through its
+ * window, and then until that line has moved on: what it says, once the canvas
+ * has shown it move too. */
+const movingLine = async (page: Page, what: string): Promise<string> => {
+  const line = (): Promise<{ text: string; x: number } | null> =>
+    page.evaluate(() => (window as unknown as NetPow).pow.barLine())
+  const past = async (x: number): Promise<boolean> => {
+    const now = await line()
+    return now !== null && now.x < x
+  }
   await holdClock(page)
-  const before = await barPrint(page)
-  await advanceUntil(page, what, async () => (await barPrint(page)) !== before, 200)
-  await letClockGo(page)
+  await advanceUntil(page, what, () => past(HALF_WAY), 2_000)
+  const from = await line()
+  if (from === null) throw new Error(`${what}: the bar is empty`)
+  const drawn = await barPrint(page)
+  await advanceUntil(page, `${what}, and moves on`, () => past(from.x), 200)
+  expect(await barPrint(page), `${what}, drawn moving`).not.toBe(drawn)
+  return from.text
 }
 
 test('a network battle: held until the other machine answers; a leaver gone at the step\'s 5 seconds', async () => {
@@ -167,8 +182,12 @@ test('a network battle: held until the other machine answers; a leaver gone at t
     // The turn it held is over and nothing else is queued before the next one,
     // so what moves through the bar now is the leaver's line.
     expect(await link(page)).toEqual({ role: 'Free', holding: false })
-    await barMoves(page, 'the leaver\'s line drops into the bar')
+    const said = await movingLine(page, 'the leaver\'s line drops into the bar')
+    // exe: 0x461736..0x461779 — one of thirteen lines, the team's name in it.
+    const [leaver] = await page.evaluate(() => (window as unknown as NetPow).pow.debug.squads())
+    expect(said).toContain(leaver.name)
     await shoot(page, 'net-battle-left.png')
+    await letClockGo(page)
     // exe: 0x499170 leaves the side's pigs in state 8, and the verdict calls
     // such a side down (0x4990D0..0x499111, `objects/dead-pig-put-out.md`):
     // with one side up, the change of turn decides the game.
