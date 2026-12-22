@@ -32,6 +32,23 @@
   `weapons/gas.md`), so on the pig being played they end its turn at any health
   (0x467c56, `turns/notes.md`); `lib/game/gas.ts`. The poison's own ten a turn
   are not a hit and leave the turn alone.
+- `[exe]` **A cloud never reaches a pig inside a vehicle or a building**, and
+  neither one climbing in nor one on a jetpack's ride: no points, no sneeze, no
+  poison, no freeze, no madness. Such a pig's body is out of the physics, and
+  the cloud's one sweep (0x48A587) leaves it out (0x406A3F; the bit goes up at
+  0x46A0ED for a vehicle, 0x46A3F4 for a building, 0x47D717..0x47D723 for a pig
+  that opens the level inside, 0x47C877 for the pack). So no mad pig inside ever
+  drives its carrier. Out again, it is touched by the next cloud as anybody is,
+  and a cloud that has already swept touches nobody (0x48A580..0x48A593).
+  `weapons/gas-inside.md`; `bodied` in `lib/game/bodyTouch.ts`,
+  `lib/game/gas.ts`; `unit/gasInside.spec.ts`.
+- `[exe]` **A cloud does nothing to the vehicle or the building**: no damage, no
+  number over it, no clang. The handlers of both return on an effect of id
+  0x5C..0x61 before any of it (0x49C68A, 0x4406E0; `weapons/gas-inside.md`), and
+  pass nothing on to who is in it. `unit/gasInside.spec.ts`.
+- `[gap]` A pig climbing out is in the remake's cloud, and in the exe's sweep not
+  before its clip ends ([../doors.md](../doors.md) § A door clip cut short,
+  [#1499](https://github.com/senyaak/pigs-of-worldwar/issues/1499)).
 - `[exe]` **A cloud sets off a flying jetpack pack, guided or homing
   missile** in its reach at its first moment, with no push, as a blast does
   (`weapons/projectile-contacts.md` § Meeting a blast, 0x489AAA..0x489AB3,
