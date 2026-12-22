@@ -8,6 +8,8 @@
 
 import type { Page } from '@playwright/test'
 
+import { advance, clockHeld } from './heldClock'
+
 export type Action =
   | 'walkForward'
   | 'walkBack'
@@ -51,16 +53,20 @@ export type Action =
  * then reads `holding` on the very next round trip. Two frames rather than one
  * because the scene's loop queues its next callback at the top of the current
  * one, so the first frame we see may already be under way.
+ *
+ * On a held clock (e2e/heldClock.ts) no frame comes by itself, so the two are
+ * STEPPED — as in every wait for a state in this file, `frame()` in each.
  */
 const call = (page: Page, method: string, action: Action): Promise<void> =>
   page.evaluate(
     async (o) => {
       const pow = (window as unknown as { pow?: { controller: Record<string, (a: string) => void> } }).pow
       if (!pow?.controller) throw new Error('window.pow.controller is missing — is the app built?')
+      const frame = (): Promise<void> =>
+        window.heldClock ? window.heldClock.frame() : new Promise((resolve) => requestAnimationFrame(() => resolve()))
       pow.controller[o.method](o.action)
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      )
+      await frame()
+      await frame()
     },
     { method, action }
   )
@@ -69,11 +75,14 @@ export const press = (page: Page, action: Action): Promise<void> => call(page, '
 export const release = (page: Page, action: Action): Promise<void> => call(page, 'release', action)
 export const tap = (page: Page, action: Action): Promise<void> => call(page, 'tap', action)
 
-/** Hold an action for `ms`, then release — one player "stroke". */
+/** Hold an action for `ms`, then release — one player "stroke". On a held clock
+ * the `ms` are the game's. */
 export async function hold(page: Page, action: Action, ms: number): Promise<void> {
+  const held = await clockHeld(page)
   await press(page, action)
   try {
-    await page.waitForTimeout(ms)
+    if (held) await advance(page, ms)
+    else await page.waitForTimeout(ms)
   } finally {
     await release(page, action)
   }
@@ -152,19 +161,18 @@ export const hud = (page: Page): Promise<HudState> =>
  */
 export const peakNodeY = (page: Page, above: number, ms: number): Promise<number> =>
   page.evaluate(
-    (o) => {
+    async (o) => {
       const pow = (window as unknown as { pow?: { debug?: { currentNodeY(): number } } }).pow
       if (!pow?.debug) throw new Error('no battle scene is up — window.pow.debug is missing')
-      return new Promise<number>((resolve) => {
-        let peak = Infinity
-        const deadline = performance.now() + o.ms
-        const sample = (): void => {
-          peak = Math.min(peak, pow.debug!.currentNodeY())
-          if (peak < o.above || performance.now() >= deadline) resolve(peak)
-          else requestAnimationFrame(sample)
-        }
-        requestAnimationFrame(sample)
-      })
+      const frame = (): Promise<void> =>
+        window.heldClock ? window.heldClock.frame() : new Promise((resolve) => requestAnimationFrame(() => resolve()))
+      let peak = Infinity
+      const deadline = performance.now() + o.ms
+      do {
+        await frame()
+        peak = Math.min(peak, pow.debug.currentNodeY())
+      } while (peak >= o.above && performance.now() < deadline)
+      return peak
     },
     { above, ms }
   )
@@ -185,18 +193,17 @@ export const peakNodeY = (page: Page, above: number, ms: number): Promise<number
  */
 export const landed = (page: Page, ms = 30_000): Promise<void> =>
   page.evaluate(
-    (limit) => {
+    async (limit) => {
       const pow = (window as unknown as { pow?: { debug?: { dropIn(): { running: boolean } } } }).pow
       if (!pow?.debug) throw new Error('no battle scene is up — window.pow.debug is missing')
-      return new Promise<void>((resolve, reject) => {
-        const deadline = performance.now() + limit
-        const sample = (): void => {
-          if (!pow.debug!.dropIn().running) resolve()
-          else if (performance.now() >= deadline) reject(new Error('the drop-in never landed'))
-          else requestAnimationFrame(sample)
-        }
-        requestAnimationFrame(sample)
-      })
+      const frame = (): Promise<void> =>
+        window.heldClock ? window.heldClock.frame() : new Promise((resolve) => requestAnimationFrame(() => resolve()))
+      const deadline = performance.now() + limit
+      await frame()
+      while (pow.debug.dropIn().running) {
+        if (performance.now() >= deadline) throw new Error('the drop-in never landed')
+        await frame()
+      }
     },
     ms
   )
@@ -280,7 +287,8 @@ export const weaponOut = (page: Page, ms = 10_000): Promise<void> =>
   page.evaluate(async (limit) => {
     const pow = (window as unknown as { pow?: { debug?: { mayAct(): boolean } } }).pow
     if (!pow?.debug) throw new Error('no battle scene is up — window.pow.debug is missing')
-    const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+    const frame = (): Promise<void> =>
+      window.heldClock ? window.heldClock.frame() : new Promise((resolve) => requestAnimationFrame(() => resolve()))
     const deadline = performance.now() + limit
     while (!pow.debug.mayAct()) {
       if (performance.now() >= deadline) throw new Error('the weapon never came out: the pig may not act')
@@ -301,6 +309,9 @@ export const instructorDone = (page: Page, ms = 35_000): Promise<void> =>
   page.evaluate(async (limit) => {
     const { pow } = window
     if (!pow || !pow.saying) throw new Error('no battle scene is up — window.pow.saying is missing')
+    if (window.heldClock && window.heldClock.held()) {
+      throw new Error('he talks on the sound\'s own time, which no held clock stops: wait for him before holding it')
+    }
     const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
     const deadline = performance.now() + limit
     while (pow.saying() !== 0) {
@@ -380,27 +391,21 @@ export async function skipTurn(page: Page, options: { beat?: boolean } = {}): Pr
  * should fail then, not this.
  */
 export const cutTurnBeat = (page: Page, ms = 3000): Promise<void> =>
-  page.evaluate((limit) => {
+  page.evaluate(async (limit) => {
     const pow = (
       window as unknown as {
         pow?: { debug?: { walkAway(): unknown; cutTurnBeat(): void } }
       }
     ).pow
     if (!pow?.debug) throw new Error('no battle scene is up — window.pow.debug is missing')
-    return new Promise<void>((resolve) => {
-      const deadline = performance.now() + limit
-      const sample = (): void => {
-        if (pow.debug!.walkAway() !== null) {
-          pow.debug!.cutTurnBeat()
-          resolve()
-          return
-        }
-        if (performance.now() >= deadline) {
-          resolve()
-          return
-        }
-        requestAnimationFrame(sample)
+    const frame = (): Promise<void> =>
+      window.heldClock ? window.heldClock.frame() : new Promise((resolve) => requestAnimationFrame(() => resolve()))
+    const deadline = performance.now() + limit
+    do {
+      await frame()
+      if (pow.debug.walkAway() !== null) {
+        pow.debug.cutTurnBeat()
+        return
       }
-      requestAnimationFrame(sample)
-    })
+    } while (performance.now() < deadline)
   }, ms)
