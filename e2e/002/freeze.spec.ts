@@ -290,7 +290,7 @@ test('a poisoned pig on ten points or fewer dies as its turn comes, with no card
   expect(isDead(pig), 'the pass killed it').toBe(true)
   // exe: turns/lost-turn-corpse.md § The lost turn, way 1 (0x467D4F,
   // 0x4944B6..0x4944DA) — the death writes mode 13 over mode 3: no card, and
-  // the walk-away of any turn's end.
+  // the wait of any turn's end.
   expect(engine.battle.view()).toMatchObject({ missing: false, walkAway: {} })
   expect(engine.battle.situation()).toMatchObject({ missing: false, starting: false })
 
