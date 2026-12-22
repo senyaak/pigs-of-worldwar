@@ -150,3 +150,4 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/super-grenade.md](weapons/super-grenade.md) — the super grenade's end leaves no shot to press, and it bursts childless
 - [weapons/throw.md](weapons/throw.md) — a hand throw is heard as the pig: a line or a sniff, a grunt, four steps, a breath on a cold map; no report
 - [weapons/trails.md](weapons/trails.md) — every projectile lays the trail its kind carries: the rocket's 0x14 (200 behind a missile), the grenade's 0x15, the shotguns' 0x16, the airburst children's 0x17
+- [weapons/tripped-mine.md](weapons/tripped-mine.md) — a mine a round sets off blows at once; a pig's lies half a second first, or sinks in water; an anti-personnel one throws four shells

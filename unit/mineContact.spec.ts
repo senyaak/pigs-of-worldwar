@@ -26,6 +26,7 @@ import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
+import { NO_SHELLS } from './mineWorld'
 
 /** A tile's side: the map's 512 (`(x + 0x4000) >> 9`, 0x476D62). */
 const TILE = 512
@@ -79,6 +80,7 @@ function thrown(query: TerrainQuery, z: number): Run {
   let frame = 0
   const mines = createMines(
     {
+      ...NO_SHELLS,
       pigs: () => [pig],
       targets: [],
       present: () => true,

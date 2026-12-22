@@ -22,6 +22,7 @@ import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import { createMineArt } from '../src/renderer/src/three/mineArt'
 import { terrain } from './fixture'
+import { NO_SHELLS } from './mineWorld'
 
 const MINE = 35
 const AP_MINE = 36
@@ -51,6 +52,7 @@ const field = (): { mines: ReturnType<typeof createMines>; pigs: Pig[] } => {
   const pigs: Pig[] = []
   const mines = createMines(
     {
+      ...NO_SHELLS,
       pigs: () => pigs,
       targets: [],
       present: () => true,
@@ -102,8 +104,9 @@ test('a laid mine is drawn as WE_APMIN where it lies, whoever laid it', { tag: '
   expect(mines.lay(sapper, MINE)).toBe(true)
   expect(mines.lay(enemy, AP_MINE)).toBe(true)
   // exe: 0x45E110 reads no team, class, camera or pig on turn — and the list
-  // the scene is handed carries nothing such a gate could ask.
-  for (const one of mines.laid()) expect(Object.keys(one).sort()).toEqual(['arming', 'skill', 'x', 'y', 'z'])
+  // the scene is handed carries nothing such a gate could ask: the way it
+  // faces is its layer's (0x47B31B), and names nobody.
+  for (const one of mines.laid()) expect(Object.keys(one).sort()).toEqual(['arming', 'heading', 'skill', 'x', 'y', 'z'])
 
   const { root, art, asked } = scene()
   art.draw([], mines.laid())

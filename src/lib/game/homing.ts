@@ -59,6 +59,7 @@ import { blastReach } from './grenade'
 import { LOB_STEP } from './lobs'
 import type { TerrainQuery } from './terrain'
 import type { Mines } from './mines'
+import { TrippedBy } from './trippedMine'
 import type { Random } from './random'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
@@ -295,7 +296,7 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     const ground = query.height(one.x, one.z)
     if (one.y >= ground) {
       one.y = ground
-      if (world.mines.tread(one.x, one.z)) {
+      if (world.mines.tread(one.x, one.z, TrippedBy.Round)) {
         emit({ kind: 'mineTripped', at: { x: one.x, y: ground, z: one.z } })
       }
       blow(one)

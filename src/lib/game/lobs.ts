@@ -26,6 +26,7 @@ import {
   isPlanted,
   lobOf,
   skipOffWater,
+  inOrderMade,
   shardsOf
 } from './grenade'
 import { WaterArm, contactSpeed, waterArm } from './waterContact'
@@ -47,6 +48,7 @@ import type { Gas } from './gas'
 import type { Bullets } from './bullets'
 import { fanRounds } from './bulletFan'
 import type { Mines } from './mines'
+import { TrippedBy } from './trippedMine'
 import type { BlastWorld } from './blast'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
@@ -311,17 +313,6 @@ export interface Lobs {
  * Exported for its spec, which walks it against the exe's list.
  */
 export const CLEARS_SEAT: ReadonlySet<Lob['kind']> = new Set([0, 3, 5, 7, 32, 39, 41, 42, 48, 51])
-
-/**
- * The children of a burst in the order the destructor MADE them. `shardsOf`
- * hands the camera's one first, and the exe makes that one LAST: the cluster's
- * vertical on the fifth pass (0x4329B0), the super's second airburst
- * (0x433907), the mortar's third shell (0x433C45) — so the order made is the
- * head moved to the end (`weapons/missiles.md` § Which shots one press
- * reaches).
- */
-const inOrderMade = (children: readonly Lobbed[]): Lobbed[] =>
-  children.length > 1 ? [...children.slice(1), children[0]] : [...children]
 
 /** One shot taken out of the list to go off, and whether `head()` is moved off
  * it as it goes (`reseat`) — not for a laid charge going off where it lies. */
@@ -669,7 +660,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * has still trodden on it — and AHEAD of the water arms, so a wet mine tile
    * goes off under what then sinks or skips (the arms at 0x437bfb come after). */
   const tread = (shot: Lobbed): void => {
-    if (world.mines.tread(shot.x, shot.z)) {
+    if (world.mines.tread(shot.x, shot.z, TrippedBy.Round)) {
       emit({ kind: 'mineTripped', at: { x: shot.x, y: world.query.height(shot.x, shot.z), z: shot.z } })
     }
   }
