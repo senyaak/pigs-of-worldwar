@@ -108,7 +108,52 @@ export function uploadedArt(art: TerrainTexture): { rgba: Uint8Array; punched: b
   return { rgba, punched }
 }
 
-export function buildTerrain(blocks: TerrainBlock[], textures: TerrainTexture[]): Terrain {
+/** The ground's mesh as numbers, before any of its art: what a load lays in one
+ * piece and dresses in the next (three/battle.ts). */
+export interface LaidGround {
+  blocks: TerrainBlock[]
+  positions: Float32Array
+  uvs: Float32Array
+  colors: Float32Array
+  /** The corners each texture is drawn over, by its number in the map's own. */
+  groups: { start: number; count: number; texture: number }[]
+}
+
+/** One tile of one block as the ground draws it. */
+const drawn = (block: TerrainBlock, row: number, col: number): DrawnTile => {
+  // Tile corners from the block's 5×5 height grid; world XZ from the
+  // block's place in the world. Rows advance +Z, columns +X — the exe
+  // derives both from the block's index (lib/formats/pmg.ts).
+  const corners = [
+    [col, row],
+    [col + 1, row],
+    [col, row + 1],
+    [col + 1, row + 1]
+  ].map(([c, r]) => [
+    block.x + c * TILE_STEP,
+    // PMG heights are elevation (up-positive — verified: water sits at
+    // the small values); the game's Y axis points down. The doubling is
+    // the game's own: see HEIGHT_SCALE.
+    -block.heights[r * VERTS + c] * HEIGHT_SCALE,
+    block.z + r * TILE_STEP
+  ])
+  // The same 5×5 grid carries the baked brightness. Blocks agree on the
+  // vertices they share, so a tile edge is a shade the neighbour repeats
+  // and the gradient runs on across the whole map.
+  const shades = [
+    [col, row],
+    [col + 1, row],
+    [col, row + 1],
+    [col + 1, row + 1]
+  ].map(([c, r]) => SHADE_TO_LINEAR[block.shades[r * VERTS + c]])
+  return { corners, shades }
+}
+
+/** The whole ground at once, for a page with nothing else to show meanwhile. */
+export const buildTerrain = (blocks: TerrainBlock[], textures: TerrainTexture[]): Terrain =>
+  dressGround(layGround(blocks, textures), textures)
+
+export function layGround(blocks: TerrainBlock[], textures: TerrainTexture[]): LaidGround {
   // The ground as the PMG holds it, every vertex at its own height: nothing in
   // the exe fits a level to a shipped map or flattens it (`water/drawing.md`
   // § The water level is the level generator's, exe 0x4A5359..0x4A539C).
@@ -117,8 +162,6 @@ export function buildTerrain(blocks: TerrainBlock[], textures: TerrainTexture[])
   // the map shows in its place (three/waterGrid.ts). Mixed art (kind 1) is
   // drawn with its translucent texels cut, the grid showing through the cut.
   const kinds = textures.map((texture) => textureKind(texture.palette))
-  const minX = Math.min(...blocks.map((b) => b.x))
-  const minZ = Math.min(...blocks.map((b) => b.z))
   const tiles: TileRef[] = []
   for (const block of blocks) {
     for (let row = 0; row < TILES; row++) {
@@ -134,76 +177,27 @@ export function buildTerrain(blocks: TerrainBlock[], textures: TerrainTexture[])
   const positions = new Float32Array(tiles.length * 6 * 3)
   const uvs = new Float32Array(tiles.length * 6 * 2)
   const colors = new Float32Array(tiles.length * 6 * 3)
-  const geometry = new THREE.BufferGeometry()
-  const materials: THREE.Material[] = []
-  const fallback = new THREE.MeshBasicMaterial({
-    color: 0x777777,
-    side: THREE.DoubleSide,
-    vertexColors: true
-  })
+  const groups: LaidGround['groups'] = []
+  /** A way of laying the art on a tile, worked out once: a map has a handful. */
+  const laid = new Map<TileRef['rotateFlip'], number[][]>()
+  const uvOf = (rotateFlip: TileRef['rotateFlip']): number[][] => {
+    const known = laid.get(rotateFlip)
+    if (known !== undefined) return known
+    const made = tileUvs(rotateFlip, TILE_CORNERS)
+    laid.set(rotateFlip, made)
+    return made
+  }
 
   let corner = 0
-  let groupStart = 0
-  let groupTexture = -1
-
-  const flushGroup = (): void => {
-    if (corner === groupStart) return
-    const texture = textures[groupTexture]
-    if (texture) {
-      // Cutout alpha where the upload cut a texel: no blend-sorting to go wrong.
-      const art = uploadedArt(texture)
-      materials.push(
-        new THREE.MeshBasicMaterial({
-          map: groundMap(art.rgba, texture.width, texture.height),
-          side: THREE.DoubleSide,
-          vertexColors: true,
-          ...(art.punched ? { alphaTest: 0.5 } : {})
-        })
-      )
-    } else {
-      materials.push(fallback)
-    }
-    geometry.addGroup(groupStart, corner - groupStart, materials.length - 1)
-    groupStart = corner
-  }
-
-  /** One tile of one block as the ground draws it. */
-  const drawn = (block: TerrainBlock, row: number, col: number): DrawnTile => {
-    // Tile corners from the block's 5×5 height grid; world XZ from the
-    // block's place in the world. Rows advance +Z, columns +X — the exe
-    // derives both from the block's index (lib/formats/pmg.ts).
-    const corners = [
-      [col, row],
-      [col + 1, row],
-      [col, row + 1],
-      [col + 1, row + 1]
-    ].map(([c, r]) => [
-      block.x + c * TILE_STEP,
-      // PMG heights are elevation (up-positive — verified: water sits at
-      // the small values); the game's Y axis points down. The doubling is
-      // the game's own: see HEIGHT_SCALE.
-      -block.heights[r * VERTS + c] * HEIGHT_SCALE,
-      block.z + r * TILE_STEP
-    ])
-    // The same 5×5 grid carries the baked brightness. Blocks agree on the
-    // vertices they share, so a tile edge is a shade the neighbour repeats
-    // and the gradient runs on across the whole map.
-    const shades = [
-      [col, row],
-      [col + 1, row],
-      [col, row + 1],
-      [col + 1, row + 1]
-    ].map(([c, r]) => SHADE_TO_LINEAR[block.shades[r * VERTS + c]])
-    return { corners, shades }
-  }
-
   for (const tile of tiles) {
-    if (tile.texture !== groupTexture) {
-      flushGroup()
-      groupTexture = tile.texture
+    let group = groups.at(-1)
+    if (group === undefined || group.texture !== tile.texture) {
+      group = { start: corner, count: 0, texture: tile.texture }
+      groups.push(group)
     }
+    group.count += TILE_TRIANGLES.length
     const { corners, shades } = drawn(tile.block, tile.row, tile.col)
-    const uv = tileUvs(tile.rotateFlip, TILE_CORNERS)
+    const uv = uvOf(tile.rotateFlip)
     for (const i of TILE_TRIANGLES) {
       positions.set(corners[i], corner * 3)
       uvs.set(uv[i], corner * 2)
@@ -211,7 +205,32 @@ export function buildTerrain(blocks: TerrainBlock[], textures: TerrainTexture[])
       corner++
     }
   }
-  flushGroup()
+  return { blocks, positions, uvs, colors, groups }
+}
+
+/** The mesh of a ground laid, in the map's own art. */
+export function dressGround({ blocks, positions, uvs, colors, groups }: LaidGround, textures: TerrainTexture[]): Terrain {
+  const minX = Math.min(...blocks.map((b) => b.x))
+  const minZ = Math.min(...blocks.map((b) => b.z))
+  const geometry = new THREE.BufferGeometry()
+  const fallback = new THREE.MeshBasicMaterial({
+    color: 0x777777,
+    side: THREE.DoubleSide,
+    vertexColors: true
+  })
+  const materials = groups.map(({ start, count, texture: number }, i): THREE.Material => {
+    geometry.addGroup(start, count, i)
+    const texture = textures[number]
+    if (!texture) return fallback
+    // Cutout alpha where the upload cut a texel: no blend-sorting to go wrong.
+    const art = uploadedArt(texture)
+    return new THREE.MeshBasicMaterial({
+      map: groundMap(art.rgba, texture.width, texture.height),
+      side: THREE.DoubleSide,
+      vertexColors: true,
+      ...(art.punched ? { alphaTest: 0.5 } : {})
+    })
+  })
 
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))

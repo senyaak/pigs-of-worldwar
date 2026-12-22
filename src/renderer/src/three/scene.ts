@@ -33,8 +33,9 @@ export interface SceneHost {
   onFrame: Set<(delta: number) => void>
   /**
    * Every shader the scene needs as it stands, compiled without holding the
-   * thread (three/shaders.ts); rejects when one will not compile. Every frame
-   * is held meanwhile, or the next one would draw the scene and wait for them.
+   * thread (three/shaders.ts); rejects when one will not compile. The caller
+   * holds every frame meanwhile (`holds`), or the next one would draw the scene
+   * and wait for them.
    */
   ready(): Promise<void>
   /** Frame `object` (already added to the scene) and start orbiting it. */
@@ -149,15 +150,7 @@ export function ensureScene(container: HTMLElement, mode: DisplayMode | null = n
     holds,
     onFrame,
     canvas: renderer.domElement,
-    async ready() {
-      const compiling = (): boolean => true
-      holds.add(compiling)
-      try {
-        await readyShaders(renderer, scene, camera)
-      } finally {
-        holds.delete(compiling)
-      }
-    },
+    ready: () => readyShaders(renderer, scene, camera),
     drawThrough: (lens) => renderer.render(scene, lens),
     frameObject(object) {
       framed = object
