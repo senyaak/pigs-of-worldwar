@@ -3,11 +3,12 @@
 // While one task runs, the page draws no frame and answers no key: the load
 // bar stands still. The longest such block of a load is held to a ceiling, so
 // a stage that grows is seen, and an issue that moves work off the thread
-// brings the ceiling down with it. What every stage costs, and in which
-// process, is `docs/facts/loading-page.md` § What a load costs, and this spec
-// is what measured it: `POW_LOADS=15` for as many loads of each map, the
-// tables in `test-results/`, and `POW_LOAD_PROFILE=1` for what a block does
-// (`e2e/loadBlocks.ts`).
+// brings the ceiling down with it. The battle's first frame, which comes after
+// the load, has a ceiling of its own: it waits for no shader. What every stage
+// costs, and in which process, is `docs/facts/loading-page.md` § What a load
+// costs, and this spec is what measured it: `POW_LOADS=15` for as many loads of
+// each map, the tables in `test-results/`, and `POW_LOAD_PROFILE=1` for what a
+// block does (`e2e/loadBlocks.ts`).
 
 import type { Page } from '@playwright/test'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
@@ -37,6 +38,16 @@ test.beforeAll(() => {
  * fifths of the machine's processors taken, the least of three was 93 to 103.
  */
 const CEILING_MS = 120
+
+/**
+ * [measured] this spec at POW_LOADS=15, 2026-12-22: the first frame after the
+ * load held the renderer 35 to 57 ms over the 45 loads, its median 36 on CAMP,
+ * 51 on TRENCH and 42 on the GENERATE level. The ceiling is the slowest median
+ * and a third more, put to the least held load for the same reason. A shader
+ * that is not compiled before the frame (src/renderer/src/three/shaders.ts)
+ * holds it past that by itself: two of them, 100 ms and more.
+ */
+const FIRST_FRAME_CEILING_MS = 70
 
 /** How many times each map is loaded. */
 const LOADS = Number(process.env['POW_LOADS'] ?? 3)
@@ -82,5 +93,11 @@ for (const { name, open } of LEVELS) {
       least.ms,
       `the renderer was held ${least.ms.toFixed(0)} ms without a break in the least held of ${LOADS} loads, through ${least.stages.join(', ')}`
     ).toBeLessThanOrEqual(CEILING_MS)
+
+    const first = Math.min(...loads.map((one) => one.firstFrame.ms))
+    expect(
+      first,
+      `the battle's first frame held the renderer ${first.toFixed(0)} ms in the least held of ${LOADS} loads`
+    ).toBeLessThanOrEqual(FIRST_FRAME_CEILING_MS)
   })
 }

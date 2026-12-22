@@ -43,8 +43,8 @@ export async function readyShaders(renderer: THREE.WebGLRenderer, scene: THREE.S
 
   const parallel = gl.getExtension('KHR_parallel_shader_compile')
   if (parallel !== null) {
-    // A lost context never says yes: it is told apart below.
-    while (!gl.isContextLost() && !programs().every(({ program }) => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) === true)) {
+    // A lost context says yes to all of them, and is told apart below.
+    while (!programs().every(({ program }) => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) === true)) {
       await letGo(LOOK_MS)
     }
   }
