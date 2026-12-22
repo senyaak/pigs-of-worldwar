@@ -58,6 +58,7 @@ export const paint = (core: UiCore, now: number): void => {
   const { inside, aimAngle } = state.scene.battle.view()
   hud.draw({
     delta,
+    chatLine: state.link === null ? null : state.link.chatShown(),
     paused: state.paused,
     pause: state.pause,
     seconds: state.game.timeLeft,

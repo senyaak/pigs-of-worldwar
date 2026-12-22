@@ -10,16 +10,17 @@
 // - The rows, kind 22's four boxes (0x4C1EE8): each player's name, cut at 16;
 //   the lit row light, the rest plain (0x4296C8..0x4296F4). The keys never
 //   move the light here (0x47EC1B..0x47EC22), so the first slot stays lit.
-// - The chat box (0x42E9D0) at (179, 192), left-aligned: the line typed as
-//   `> ` and the text in capitals, a `<` on 10 passes of every 21, and on the
-//   host PRESS TAB TO START (fetext 463) under it.
+// - The chat box (0x42E9D0) at (179, 192), 682 wide, left-aligned: the log's
+//   lines, the line typed as `> ` and the text in capitals, a `<` on 10 passes
+//   of every 21, and on the host PRESS TAB TO START (fetext 463) under it
+//   (lib/game/network/chatLog.ts). A typed line too long for the box goes on
+//   the next one (ui/textFlow.ts).
 // - The keys (0x47EE9F..0x47EF37): a letter, a space, `, . ? '`, BACKSPACE,
-//   ENTER or ESC go to the line (0x42ECF0); TAB on the host starts; anything
-//   else, the arrows and digits included, does nothing.
+//   ENTER or ESC go to the line (0x42ECF0), and ENTER sends it; TAB on the
+//   host starts; anything else, the arrows and digits included, does nothing.
 //
-// What is not built here, each with the issue that owns it: the chat's log
-// and ENTER's send, senyaak/pigs-of-worldwar#719. Record 49's arrival motion
-// (its update, unread) is named in senyaak/pigs-of-worldwar#701's PR.
+// What is not built here: record 49's arrival motion (its update, unread),
+// named in senyaak/pigs-of-worldwar#701's PR.
 
 import { byId } from '../dom'
 import { SCREEN, feText, loadFrontend } from '../barScreen'
@@ -29,11 +30,14 @@ import type { SpriteSet } from '../sprites'
 import { ItemKind, itemBoxes } from '../itemBox'
 import { TitledKind, titleBox } from '../titleBox'
 import { foldBox } from '../frontendBox'
+import { FRONTEND_PITCH, flowText } from '../textFlow'
 import { typedChar } from './typing'
 import { reportFailure } from '../../failures/report'
 import { FRAME_SECONDS } from '../../../../lib/game/ballistics'
 import { shownName } from '../../../../lib/game/network/lobby'
 import type { Lamps } from '../../../../lib/game/network/lobby'
+import { chatText } from '../../../../lib/game/network/chatLog'
+import type { ChatLog } from '../../../../lib/game/network/chatLog'
 import { LineTyped, chatTakes, typeLine } from '../../../../lib/game/network/line'
 import type { NetPlayer } from '../../../../lib/game/network/wire'
 import type { SetUpSide } from '../../../../lib/game/multiPlayerSetup'
@@ -89,6 +93,10 @@ export function initPlayersScreen(handlers: {
   ownSide: () => SetUpSide | null
   ownSlot: () => number
   hosting: () => boolean
+  /** The chat's log. */
+  log: () => ChatLog
+  /** ENTER on a line that holds something. */
+  onSend: (text: string) => void
   /** TAB on the host. */
   onTab: () => void
   /** ESC, or BACKSPACE on an empty line: back to the PLAYER screen. */
@@ -116,6 +124,7 @@ export function initPlayersScreen(handlers: {
     }
     if (!chatTakes(char)) return
     const next = typeLine(line, char)
+    if (next.typed === LineTyped.Sent) handlers.onSend(line)
     line = next.line
     if (next.typed === LineTyped.Back) handlers.onBack()
   }
@@ -167,12 +176,13 @@ export function initPlayersScreen(handlers: {
     })
     const title = feText(TITLE)
     plain.draw(context, title, Math.round(titleAt.x + (titleAt.width - plain.measure(title)) / 2), titleAt.y)
-    // The chat box: a new line, then `> ` and the line in capitals, the `<`
-    // blinking; on the host a new line and PRESS TAB TO START.
-    const pitch = plain.height
-    const typedLine = `> ${line.toUpperCase()}${blink > 0 ? '<' : ''}`
-    plain.draw(context, typedLine, CHAT.x, CHAT.y + pitch)
-    if (handlers.hosting()) plain.draw(context, feText(PRESS_TAB), CHAT.x, CHAT.y + 2 * pitch)
+    const chat = chatText({
+      log: handlers.log(),
+      typed: line,
+      marker: blink > 0,
+      hostPrompt: handlers.hosting() ? feText(PRESS_TAB) : null
+    })
+    flowText(plain, chat, CHAT.width).forEach((row, at) => plain.draw(context, row, CHAT.x, CHAT.y + at * FRONTEND_PITCH))
   }
 
   let frame = 0

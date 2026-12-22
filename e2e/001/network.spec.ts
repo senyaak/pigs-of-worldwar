@@ -1,12 +1,12 @@
 // PHASE 001 — the NETWORK screens: NETWORK: CONNECT (record 47), NETWORK: GAMES
-// (48) and NETWORK: PLAYERS (49), issue #701.
+// (48) and NETWORK: PLAYERS (49), issue #701, and the last one's chat, #719.
 //
 // The other machine is this spec's own process: it runs the remake's network
 // object (src/main/net/network.ts) on the loopback, hosting a game the app
 // joins, or joining the one the app hosts. The app is launched on the same
 // loopback port (src/main/net/ipcNet.ts reads POW_NET_*). What each screen
 // shows is the exe's (`frontend/network-connect.md`,
-// `frontend/network-lobby.md`, in the disasm repo); how the two machines reach
+// `frontend/network-lobby.md`, `frontend/network-chat.md`, in the disasm repo); how the two machines reach
 // each other is the remake's own (docs/netplay.md § Transport).
 
 import { copyFileSync, existsSync } from 'node:fs'
@@ -77,7 +77,7 @@ function peer(): { network: Network; heard: NetEvent[] } {
 type NetPow = {
   pow: {
     netConnect: { type(char: string): void; entering(): boolean }
-    netPlayers: { type(char: string): void; line(): string; lamps(): boolean[] }
+    netPlayers: { type(char: string): void; line(): string; log(): string[]; lamps(): boolean[] }
     sideScreen: { sides(): SetUpSide[] }
     results: { open(page: string, results: BattleResults): Promise<void> }
   }
@@ -92,6 +92,26 @@ async function typeInto(page: Page, screen: 'netConnect' | 'netPlayers', text: s
 
 const lamps = (page: Page): Promise<boolean[]> =>
   page.evaluate(() => (window as unknown as NetPow).pow.netPlayers.lamps())
+
+const chatLog = (page: Page): Promise<string[]> =>
+  page.evaluate(() => (window as unknown as NetPow).pow.netPlayers.log())
+
+/** Every line of chat the peer has heard. */
+const chatHeard = (heard: NetEvent[]): string[] =>
+  heard.flatMap((event) => (event.kind === 'heard' && event.said.kind === SaidKind.Chat ? [event.said.text] : []))
+
+/** The chat box's line `row` as it is drawn, as one number off its pixels: the
+ * box stands at (179, 192) of 1024 × 820, a line is 17 (0x42E9E8, 0x431AC0). */
+const chatRow = (page: Page, row: number): Promise<number> =>
+  page.evaluate((at) => {
+    const canvas = document.getElementById('netplayers-screen') as HTMLCanvasElement | null
+    const context = canvas === null ? null : canvas.getContext('2d')
+    if (context === null) throw new Error('no NETWORK: PLAYERS canvas')
+    const { data } = context.getImageData(111, 112 + 17 * at, 426, 16)
+    let print = 0
+    for (let i = 0; i < data.length; i++) print = (print * 31 + data[i]) | 0
+    return print
+  }, row)
 
 const shoot = async (page: Page, canvas: string, name: string): Promise<void> => {
   const path = test.info().outputPath(name)
@@ -174,6 +194,24 @@ test('a game hosted elsewhere: the address, the games, the join, the army, the l
     expect(await page.evaluate(() => (window as unknown as NetPow).pow.netPlayers.line())).toBe('hi there')
     await shoot(page, '#netplayers-screen', 'net-players.png')
 
+    // #719 R2 — exe: 0x42ED4D..0x42ED8A — ENTER sends the line, clears it, and
+    // puts it in this machine's own log under its own name; R1 — 0x42E9D0 —
+    // drawn from the box's first line down.
+    const nothing = await chatRow(page, 0)
+    await typeInto(page, 'netPlayers', '\r')
+    expect(await page.evaluate(() => (window as unknown as NetPow).pow.netPlayers.line())).toBe('')
+    await expect.poll(() => chatHeard(other.heard)).toEqual(['hi there'])
+    const sent = `[${userInfo().username}] hi there`
+    expect(await chatLog(page)).toEqual([sent])
+    await expect.poll(() => chatRow(page, 0), { message: 'the line sent is drawn' }).not.toBe(nothing)
+    // exe: 0x460FD0..0x461001 — a line heard goes under it. Its row is the
+    // typed line's gap until then.
+    const gap = await chatRow(page, 1)
+    other.network.say({ kind: SaidKind.Chat, text: 'hello, who is there?' })
+    await expect.poll(() => chatLog(page)).toEqual([sent, `[${PEER}] hello, who is there?`])
+    await expect.poll(() => chatRow(page, 1), { message: 'the line heard is drawn' }).not.toBe(gap)
+    await typeInto(page, 'netPlayers', 'hi there')
+
     // exe: 0x42ED92..0x42EDA0, 0x42D903..0x42D938 — BACKSPACE empties the line
     // and on an empty line goes back to the PLAYER screen, sending NOT READY.
     const before = other.heard.length
@@ -185,10 +223,20 @@ test('a game hosted elsewhere: the address, the games, the join, the army, the l
       )
       .toBe(true)
 
+    // #719 R2 — exe: 0x460FD0 — a line that comes while the player is on the
+    // PLAYER screen is there when he is back.
+    other.network.say({ kind: SaidKind.Chat, text: 'come back' })
+    await expect.poll(async () => (await chatLog(page)).length).toBe(3)
+    await choose(page, 'START GAME', 'sideScreen')
+    await expect(page.locator('#netplayers')).toBeVisible()
+    expect((await chatLog(page))[2]).toBe(`[${PEER}] come back`)
+
     // exe: 0x4613D6..0x4613DF, 0x42EE18 — the game lost puts the player on
     // MULTI-PLAYER, whose BACK is the main menu (R8).
     other.network.leave()
     await expect(page.locator('#multiplayer')).toBeVisible()
+    // #719 R2 — exe: 0x42E7A0 — the game lost empties the box.
+    expect(await chatLog(page)).toEqual([])
     await goBack(page, 'multiPlayer')
     await expect(page.locator('#menu')).toBeVisible()
     expect(launched.errors).toEqual([])
@@ -230,6 +278,19 @@ test('a game hosted here: the level list, a joiner, TAB to the battle, back to t
     // (R7).
     await typeInto(page, 'netPlayers', '\t')
     await expect(page.locator('#netplayers')).toBeVisible()
+
+    // #719 R1 — a message from each side, the peer's cut at 38 characters
+    // (0x42E580), a long line being typed under them and, on the host, PRESS
+    // TAB TO START (0x42EAA3): for Play.
+    await typeInto(page, 'netPlayers', 'ready when you are\r')
+    other.network.say({ kind: SaidKind.Chat, text: 'give me a minute, my pigs are still putting their boots on' })
+    await expect.poll(async () => (await chatLog(page)).slice(1)).toEqual([
+      `[${PEER}] give me a minute, my pigs are s`,
+      'till putting their boots on'
+    ])
+    await typeInto(page, 'netPlayers', 'all right, but do hurry up, the sergeant is getting rather cross with us')
+    await expect.poll(() => chatHeard(other.heard)).toEqual(['ready when you are'])
+    await shoot(page, '#netplayers-screen', 'net-chat.png')
 
     // The peer sets its army, a nation apart, and lights its lamp.
     const own = (await page.evaluate(() => (window as unknown as NetPow).pow.sideScreen.sides()))[0]

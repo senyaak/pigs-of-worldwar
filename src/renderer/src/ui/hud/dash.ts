@@ -12,6 +12,9 @@ export interface DashState {
    * comes up in (lib/game/damage.ts) — and the heart beside it. */
   healFont: Font | null
   healHeart: Sprite | null
+  /** The battle's big letters as its text object draws them, 45 tall
+   * (`BATTLE_STRETCH`, ui/font.ts), for the chat line. */
+  lineFont: Font | null
   /** The plate's own letters (PLATE_FONT), unpainted — the fallback while a
    * team's painted copy is still decoding. */
   plateFont: Font | null
@@ -48,6 +51,7 @@ export interface DashState {
 export const createDashState = (): DashState => ({
   healFont: null,
   healHeart: null,
+  lineFont: null,
   plateFont: null,
   plateOutline: null,
   digits: [],

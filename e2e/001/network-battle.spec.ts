@@ -1,5 +1,6 @@
 // PHASE 001 — A NETWORK BATTLE (#718): the start's wait for every other
-// machine, and a player who leaves while it is their turn.
+// machine, and a player who leaves while it is their turn; and the chat line
+// opened while another player's turn is on (#719).
 //
 // The other machine is this spec's own process, running the remake's network
 // object (src/main/net/network.ts) on the loopback, hosting the game the app
@@ -15,11 +16,14 @@ import { expect, leaveBattle, test } from '../app'
 import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { PHASE_ENV, launchApp } from '../launch'
 import type { Launched } from '../launch'
+import { tap } from '../controller'
 import { choose, labels, voices } from '../menu'
 import { createNetwork } from '../../src/main/net/network'
 import type { Network } from '../../src/main/net/network'
 import { Provider, SaidKind } from '../../src/lib/game/network/wire'
 import type { NetEvent } from '../../src/lib/game/network/wire'
+import type { FrameRecord } from '../../src/lib/game/network/frameRecord'
+import { freshSender, putRecord } from '../../src/lib/game/network/records'
 import type { SetUpSide } from '../../src/lib/game/multiPlayerSetup'
 
 /** A port of the spec's own, away from e2e/001/network.spec.ts's 47811. */
@@ -40,6 +44,7 @@ type NetPow = {
     sideScreen: { sides(): SetUpSide[] }
     netBattle(): { role: string; holding: boolean } | null
     barLine(): { text: string; x: number } | null
+    chatLine: { shown(): string | null; type(char: string): void }
     battle: { pause(wanted?: boolean): boolean }
     debug: {
       squads(): { name: string; pigs: { id: number }[] }[]
@@ -72,6 +77,32 @@ function peer(): { network: Network; heard: NetEvent[] } {
 
 const link = (page: Page): Promise<{ role: string; holding: boolean } | null> =>
   page.evaluate(() => (window as unknown as NetPow).pow.netBattle())
+
+/** The app joins the peer's game and is started into the battle by it, the
+ * peer's side 0 first to act. */
+async function intoBattle(page: Page, other: ReturnType<typeof peer>): Promise<void> {
+  await choose(page, 'MULTI-PLAYER')
+  await choose(page, 'NETWORK', 'multiPlayer')
+  await choose(page, '- IPX -', 'netConnect')
+  await expect.poll(() => labels(page, 'netGames')).toEqual([`${PEER}'s Game`, '- HOST GAME -'])
+  await choose(page, `${PEER}'s Game`, 'netGames')
+  await expect(page.locator('#sides')).toBeVisible()
+  await expect.poll(() => other.network.players().length).toBe(2)
+  await expect.poll(async () => (await labels(page, 'sideScreen'))[3]).toBe('START GAME')
+  await choose(page, 'START GAME', 'sideScreen')
+  await expect(page.locator('#netplayers')).toBeVisible()
+  const own = (await page.evaluate(() => (window as unknown as NetPow).pow.sideScreen.sides()))[0]
+  other.network.setSide({ ...own, nation: (own.nation + 1) % 6 })
+  other.network.say({ kind: SaidKind.Ready })
+  // The host's start (type 3, 0x4613F0), said again until the app's players
+  // carry the peer's army, which its once-a-second refresh reads.
+  await expect
+    .poll(async () => {
+      other.network.say({ kind: SaidKind.Start, start: { map: 'PLAY1', deathMatch: false, seed: 7 } })
+      return page.locator('#battle').isVisible()
+    }, { timeout: 15_000 })
+    .toBe(true)
+}
 
 const shoot = async (page: Page, name: string): Promise<void> => {
   const path = test.info().outputPath(name)
@@ -127,27 +158,7 @@ test('a network battle: held until the other machine answers; a leaver gone at t
   const launched = await launch()
   const { page } = launched
   try {
-    await choose(page, 'MULTI-PLAYER')
-    await choose(page, 'NETWORK', 'multiPlayer')
-    await choose(page, '- IPX -', 'netConnect')
-    await expect.poll(() => labels(page, 'netGames')).toEqual([`${PEER}'s Game`, '- HOST GAME -'])
-    await choose(page, `${PEER}'s Game`, 'netGames')
-    await expect(page.locator('#sides')).toBeVisible()
-    await expect.poll(() => other.network.players().length).toBe(2)
-    await expect.poll(async () => (await labels(page, 'sideScreen'))[3]).toBe('START GAME')
-    await choose(page, 'START GAME', 'sideScreen')
-    await expect(page.locator('#netplayers')).toBeVisible()
-    const own = (await page.evaluate(() => (window as unknown as NetPow).pow.sideScreen.sides()))[0]
-    other.network.setSide({ ...own, nation: (own.nation + 1) % 6 })
-    other.network.say({ kind: SaidKind.Ready })
-    // The host's start (type 3, 0x4613F0), said again until the app's players
-    // carry the peer's army, which its once-a-second refresh reads.
-    await expect
-      .poll(async () => {
-        other.network.say({ kind: SaidKind.Start, start: { map: 'PLAY1', deathMatch: false, seed: 7 } })
-        return page.locator('#battle').isVisible()
-      }, { timeout: 15_000 })
-      .toBe(true)
+    await intoBattle(page, other)
 
     // R1 — exe: 0x47F986..0x47F9D9: the battle stands still, nothing drawn,
     // until every other machine has said HERE.
@@ -196,6 +207,96 @@ test('a network battle: held until the other machine answers; a leaver gone at t
     // went in.
     await leaveBattle(page)
     expect(await voices(page)).toEqual({ army: 'ON', engine: false })
+    expect(launched.errors).toEqual([])
+  } finally {
+    other.network.leave()
+    await launched.app.close()
+  }
+})
+
+/** The dashboard's band the chat line stands in, 45 tall from the middle of
+ * the screen down and clear of the map and the clock, as how many of its
+ * pixels are drawn on. */
+const lineInk = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const canvas = document.getElementById('battle-hud') as HTMLCanvasElement | null
+    const context = canvas === null ? null : canvas.getContext('2d')
+    if (canvas === null || context === null) throw new Error('no dashboard canvas')
+    const scale = canvas.height / 480
+    const { data } = context.getImageData(0, Math.round(240 * scale), canvas.width, Math.round(45 * scale))
+    let ink = 0
+    for (let at = 3; at < data.length; at += 4) if (data[at] > 0) ink++
+    return ink
+  })
+
+test('#719: Page Up on another player\'s turn opens a line; RETURN shuts it and it goes nowhere', async () => {
+  test.setTimeout(150_000)
+  const other = peer()
+  expect(await other.network.host(), 'the peer hosts on the loopback').toBe(true)
+  const launched = await launch()
+  const { page } = launched
+  try {
+    await intoBattle(page, other)
+    await expect.poll(async () => (await link(page))?.role, { timeout: 15_000 }).toBe('Waiting')
+    other.network.say({ kind: SaidKind.Here })
+    await expect.poll(async () => (await link(page))?.role).toBe('Remote')
+
+    // The peer's turn is played by its records, three to a message
+    // (0x4611B9): one step in each, with nobody at the keys. The app runs a
+    // frame, and reads its own keys, as they come.
+    const sender = freshSender<FrameRecord>()
+    const play = (): void => {
+      for (let record = 0; record < 3; record++) {
+        const block = putRecord(sender, 0, {
+          commands: [],
+          sound: { speaking: false, sargeSpeaking: false, speechOn: false },
+          steps: 1
+        })
+        if (block !== null) other.network.say({ kind: SaidKind.Records, block })
+      }
+    }
+    const shown = (): Promise<string | null> =>
+      page.evaluate(() => (window as unknown as NetPow).pow.chatLine.shown())
+    /** Read `what` as the peer's turn plays on. */
+    const playing = <T>(what: () => Promise<T>) => (): Promise<T> => {
+      play()
+      return what()
+    }
+    const type = (text: string): Promise<void> =>
+      page.evaluate((typed) => {
+        for (const char of typed) (window as unknown as NetPow).pow.chatLine.type(char)
+      }, text)
+
+    // R3 — exe: 0x490246..0x490293: a fresh Page Up opens it, and it is drawn
+    // on the middle line of the screen (0x45B838, 0x45B840).
+    expect(await shown()).toBeNull()
+    const bare = await lineInk(page)
+    await tap(page, 'chatLine')
+    await expect.poll(playing(shown)).toBe('...')
+    await expect.poll(playing(() => lineInk(page)), { message: 'the open line is drawn' }).toBeGreaterThan(bare)
+    const dots = await lineInk(page)
+    // exe: 0x45B80A..0x45B875 — the text as typed and `...`.
+    await type('HURRY UP, WILL YOU? 10 SECONDS!')
+    expect(await shown()).toBe('HURRY UP, WILL YOU? 10 SECONDS!...')
+    await expect.poll(playing(() => lineInk(page)), { message: 'the text is drawn' }).toBeGreaterThan(dots)
+    await shoot(page, 'net-battle-chat.png')
+
+    // Page Up again shuts it (0x4902BA), and the next one opens empty.
+    await tap(page, 'chatLine')
+    await expect.poll(playing(shown)).toBeNull()
+    await expect.poll(playing(() => lineInk(page)), { message: 'the shut line is off the screen' }).toBe(bare)
+    await tap(page, 'chatLine')
+    await expect.poll(playing(shown)).toBe('...')
+    await type('Small Letters')
+    await expect.poll(playing(() => lineInk(page))).toBeGreaterThan(dots)
+    await shoot(page, 'net-battle-chat-small.png')
+
+    // R4 — exe: 0x497AD0..0x497B38: RETURN shuts it and nothing is sent.
+    await type('\r')
+    expect(await shown()).toBeNull()
+    await expect.poll(playing(() => lineInk(page))).toBe(bare)
+    expect(other.heard.some((event) => event.kind === 'heard' && event.said.kind === SaidKind.Chat)).toBe(false)
+    await leaveBattle(page)
     expect(launched.errors).toEqual([])
   } finally {
     other.network.leave()
