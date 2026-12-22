@@ -97,7 +97,7 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.on('net:event', (_event, message: unknown) => handler(message))
     }
   },
-  // The main process's failure reports (src/main/failures.ts). It keeps what
+  // The main process's failure reports (src/main/failureDesk.ts). It keeps what
   // it reported before the page asked, so nothing is lost to the start-up.
   onFailure: (handler: (report: unknown) => void): void => {
     ipcRenderer.on('failure:report', (_event, report: unknown) => handler(report))

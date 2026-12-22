@@ -33,7 +33,7 @@ import {
 import { loadProvingGround } from './provingGround'
 import { loadGeneratedLevel } from './generatedLevel'
 import type { GeneratedLevelRequest } from './generatedLevel'
-import { listenForFailures } from './failures'
+import { listenForFailures } from './failureDesk'
 import { registerNetIpc } from './net/ipcNet'
 
 function fail(context: string, error: unknown): { ok: false; error: string } {
@@ -47,7 +47,7 @@ export function registerIpc(): void {
     if (typeof line === 'string' && line.length <= 512) logTelemetry(line)
   })
 
-  // The page is ready for the main process's failure reports (main/failures.ts).
+  // The page is ready for the main process's failure reports (main/failureDesk.ts).
   ipcMain.on('failure:listen', (event) => listenForFailures(event.sender))
 
   // The AI's own process (src/main/brainHost.ts). One way in both
