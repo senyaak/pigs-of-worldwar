@@ -196,7 +196,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     homingAim: { open: () => false, putAway: () => {} },
     blastCamera: { open: () => false },
     swings: { running: () => false, swinging: () => false, update: () => {} },
-    tumbles: { barge: () => {}, live: () => 0, has: () => false, aloft: () => false },
+    tumbles: { live: () => 0, has: () => false, aloft: () => false },
     walkHome: { walking: () => false, outside: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
     madRun: { holding: () => false, watching: () => null, running: () => false },
     madness: { settle: () => {} },

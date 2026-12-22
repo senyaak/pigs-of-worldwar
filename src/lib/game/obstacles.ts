@@ -936,7 +936,7 @@ export function withPigs(field: Obstruction, pigs: PigBody[], at?: PigBody): Obs
     stopper: (x, y, z) => field.stopper(x, y, z),
     roof: (x, z, footY) => field.roof(x, z, footY),
     // …nor is one a wall in the AIR: what a flight makes of another pig is
-    // lib/game/tumble.ts's (`around`, `barge`).
+    // lib/game/battle/pigMeeting.ts's.
     touches: (feet, from) => field.touches(feet, from)
   }
 }

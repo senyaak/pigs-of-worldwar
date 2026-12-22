@@ -1,29 +1,38 @@
 # Knocks, throws and pig-to-pig contact
 
-- `[exe]` **A PIG IS NOT A WALL IN THE AIR — a body in flight BOWLS IT OVER.**
-  Two pigs briefly inside one another during a flight is not a collision bug.
-  `withPigs` is the WALKING test; the exe has no wall for a flight at all — a
-  pig in the air is a rigid body in the physics world, and its contact with
-  another pig throws THAT one: `0x4A9100(0x40, 0x200, own heading + (rand &
-  0xFF), 0)` at 0x477842, reached from either airborne regime (the plain fall
-  `[pig+0x1FD]` and the FLYING `[pig+0x21C]`), gated on the other body being
-  type 0x1357. `BARGE_SPEED` in `lib/game/tumble.ts`, 960 a second against the
-  2700 a core hit throws; the map's objects keep their boxes. **The two cannot
-  both be there** — a flight held off at the other's box can never reach a
-  contact tested at the same distance, which is what the first build measured.
-  It covers the pig's own JUMP as much as a knock: same call, same contact.
-  **Two things about it are `[CHECK — remake]`, and both are the same trap.**
-  The whole prologue arm at 0x477390 is untranscribed, so neither is a
-  reading — and each is the half that keeps a blast's knock rather than eating
-  it. (1) The contact fires ONCE as the bodies meet, keyed by the PAIR and not
-  by direction: keyed by direction, a body flung at 2700 is shoved back at 960
-  the next frame. (2) **Only a body ON THE GROUND is bowled over.** One blast
-  throws everything in reach the same way at the same instant, so the bodies
-  leave together and overlap on the way out; with airborne victims in, whichever
-  was stepped first cut the other down to 960 — measured, on
-  `002/knockback.spec.ts`, 420 units of travel where the arithmetic wanted 486.
-  Both are pinned in `e2e/002/tumble.spec.ts`.
-  A pig walking home is met otherwise: it throws the one in flight ([map-limit.md](map-limit.md)).
+- `[exe]` **A pig that comes down on another is thrown off it, and the one below
+  stays.** Built in `lib/game/battle/pigMeeting.ts`; every case is pinned in
+  `unit/pigLandsOnPig.spec.ts`.
+  - **From a jump or a plain fall** it lands on the head, with the puff and the thud
+    of any landing, and is thrown on at once, however fast it came (0x4775A6,
+    0x4775B7).
+  - **Thrown**, it bounces on the head as on any object, and is thrown off once it
+    would come to rest there, under 25 a frame (0x4777F3). One that was launched
+    while still getting up from an earlier flight is thrown at its first touch.
+  - **The throw** is 64 a frame at 45 degrees, set over whatever it had, the way it
+    faces and up to 255/4096 of a turn round from there, and it turns to face that
+    way (0x477822..0x47785F). So no pig comes to rest standing on another.
+  - **The pig below** does not move and loses one point, a blow's, credited to the
+    acting pig (0x477874). If it is the acting pig, its turn ends (0x467C56).
+  - **A pig walking home** is met the same way on its head, which ends its walk;
+    anywhere else it throws the flying one ([map-limit.md](map-limit.md)).
+
+  `movement/pig-lands-on-pig.md`.
+- `[exe]` **A pig on its feet is a wall to one in the air.** It is asleep in the
+  physics, so a flying pig that meets its side comes back off it, with its own
+  friction and bounce squared, and nothing happens to the other
+  (0x411CC2..0x411D1F). The flying one's spin is halved, and over 250 a frame it is
+  hurt as by any object (0x4776E5..0x477713), unless it was going up at less than 45
+  degrees: the exe classes the hit by the met body's velocity less the flying one's
+  (0x407976..0x40799B). `movement/pig-contact.md`,
+  `weapons/fire/contact-speed-and-class.md`.
+- `[exe]` **Two pigs in the air push each other** as two bodies of the same mass
+  (0x411D24..0x41204B). Neither is thrown off the other and neither loses the point:
+  that needs the one below not to be in the air (0x479AD4). The later built of the
+  two tests the pair (0x406F2F..0x406F3D).
+- `[exe]` **Two pigs that touch are a contact every frame of 40 ms**, not once as they
+  meet (0x407880), and a contact moves neither: they overlap until their speed parts
+  them.
 - `[exe]` **A bullet's knock is an add along the round's own line — and
   pellets STACK.** `Pig::HitByProjectile` ADDS (0x4A9260 fadds at
   0x4A9386..0x4A939E, never sets) 48 along the projectile's own launch pitch

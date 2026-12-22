@@ -21,17 +21,14 @@
 //
 // Pure, seconds and game space (Y-DOWN) like the rest of lib/game.
 
-import { createLocomotion, updateLocomotion } from './locomotion'
+import { caughtGettingUp, createLocomotion, updateLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import { chargeLanding } from './falling'
 import { tripOnContact } from './mineContact'
 import type { Mines } from './mines'
 import { crushWedged } from './crush'
 import { fromExeSpeed } from './ballistics'
-import { halveSpin } from './spin'
-import { bodiesOverlap } from './obstacles'
 import type { Obstruction } from './obstacles'
-import type { Random } from './random'
 import { isDead } from './health'
 import type { Pig } from './game'
 import type { TerrainQuery } from './terrain'
@@ -39,7 +36,7 @@ import type { Emit } from './events'
 
 export interface TumbleWorld {
   query: TerrainQuery
-  /** Every pig, so the ones NOT flying can be in the way of the one that is. */
+  /** Every pig on the field. */
   pigs: () => Pig[]
   /** The map's own objects — a flung pig hits a crate the way a jumping one
    * does. */
@@ -50,33 +47,12 @@ export interface TumbleWorld {
   /** The training ground spares a hard landing the way it spares any hit
    * (lib/game/falling.ts → health.ts). */
   training: boolean
-  /** The battle's own stream — the barge's bearing jitter is a roll everyone
-   * has to agree on (lib/game/random.ts). */
-  random: Random
   /**
-   * Throw the pig a flying body has just BARGED INTO (`BARGE_SPEED`).
-   *
-   * Not `fling` above: the pig knocked over may be the ACTING one, whose
-   * flight belongs to the battle rather than to this module, so the throw goes
-   * out through the same seam a blast's does (lib/game/battle.ts `fling`).
-   * OPTIONAL for the reason `BlastWorld.fling` is — a spec about one flight
-   * needs nobody to bowl over.
+   * Every other pig this one's flight touches where the step has just put it
+   * (lib/game/battle/pigMeeting.ts). OPTIONAL — a spec about one flight has
+   * nobody to meet.
    */
-  shove?: (pig: Pig, velocity: Velocity) => void
-  /**
-   * Whether this pig is ALREADY off the ground — a body in the air is not
-   * bowled over again (`BARGE_SPEED`). The flights this module steps it knows
-   * about itself; the ACTING pig's is the battle's, which is why this is asked
-   * rather than answered here (lib/game/battle.ts `aloft`).
-   */
-  inTheAir?: (pig: Pig) => boolean
-  /**
-   * Whether the pig a flying body has run into is walking home, and so throws the
-   * flyer rather than going over: asked on every step the two touch
-   * (lib/game/battle/homeThrow.ts `flyIntoWalker`). OPTIONAL — a spec about one
-   * flight has nobody walking home.
-   */
-  throwsBack?: (flyer: Pig, flight: LocomotionState, met: Pig) => boolean
+  meets?: (flyer: Pig, flight: LocomotionState) => void
   /**
    * Whether this pig is mad and released, so a throw out of a wall turns it to
    * face the throw (`Pig::EjectFromWall`, 0x46FC85..0x46FCAB;
@@ -133,16 +109,6 @@ export interface Tumbles {
   /** This flight is over where it stands: the body has left the world, killed past
    * the map's bound (lib/game/walkHome.ts). */
   drop(pig: Pig): void
-  /**
-   * A body in the air has moved — knock over whatever it has just run into.
-   *
-   * Called for this module's own flights by `update`, and by the battle for
-   * the ACTING pig, whose flight it drives itself (lib/game/battle.ts
-   * `flyOn`). `flight` is the flying body's own: its heading is what the
-   * bearing is measured from, and the contact halves its spin
-   * (lib/game/spin.ts).
-   */
-  barge(pig: Pig, flight: LocomotionState): void
   /** Where each one is, for a spec to measure — a flight is a thing nothing else
    * can see. */
   at(): { pig: number; y: number; vx: number; vy: number; vz: number }[]
@@ -159,28 +125,12 @@ export interface Tumbles {
 export const PITCH = Math.PI / 4
 
 /**
- * **HOW HARD A BODY IN THE AIR KNOCKS OVER THE PIG IT RUNS INTO: 0x40 a
- * frame, 45° up, along its own heading.**
- *
- * The exe's own, and the answer to what a flying body does to a standing one:
- * `Pig::OnHitObject`'s prologue, gated on the OTHER body being type 0x1357 — a
- * pig — and reached from either airborne regime, the plain fall `[pig+0x1FD]`
- * and the FLYING `[pig+0x21C]` (`movement/falling.md`). The call is
- * `0x4A9100(0x40, 0x200, own heading + (rand & 0xFF), 0)` at **0x477842**, and
- * every part of that matters: 0x4A9100 is the SET, not the add, so a body
- * already moving takes the shove whole; 0x200 is the same 45° every knock in
- * this game is thrown at; and the bearing is the FLYER's own heading with a
- * ONE-SIDED jitter of up to `0xFF` of 4096 — 22.4°, never the other way.
- *
- * Do not confuse it with its two siblings in the same prologue: 0x477695 is a
- * PARACHUTIST landing on somebody and its bearing is `rand & 0xFFF`, a whole
- * random turn with no heading in it; 0x47751F is the scripted walk pushing an
- * object. The mask is the tell.
+ * **HOW HARD A PIG IS THROWN OFF THE HEAD IT CAME DOWN ON: 0x40 a frame**, 45°
+ * up, SET over whatever it had: a jumping, falling or thrown pig on its own
+ * facing (0x477842, lib/game/battle/pigMeeting.ts), one under a canopy any way
+ * at all (0x477695, lib/game/canopyLanding.ts).
  */
-export const BARGE_SPEED = fromExeSpeed(0x40)
-
-/** …and that one-sided jitter, as an angle: `rand & 0xFF` of a 4096 turn. */
-export const BARGE_SPREAD = (0xff / 4096) * 2 * Math.PI
+export const OFF_A_PIG_SPEED = fromExeSpeed(0x40)
 
 /** The velocity a throw of this speed and bearing comes to — spherical, the way
  * `0x4a9100` builds it, and up is −Y. `pitch` is the call's second argument,
@@ -199,97 +149,7 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
   /** One locomotion state per pig in the air, by id. */
   const flying = new Map<number, LocomotionState>()
 
-  /**
-   * Everything in the way of a body in the AIR: **the map's objects, and only
-   * those.**
-   *
-   * A PIG IS NOT A WALL UP HERE. `withPigs` is the WALKING test — a body you
-   * cannot walk into — and the exe has no such thing for a flight: a pig in the
-   * air is a rigid body in the physics world (`Pig::StartFalling` pushes it
-   * there, 0x4707F0 → 0x4A9720), and what its contact with another pig does is
-   * KNOCK THAT ONE OVER (`BARGE_SPEED` — 0x477842). Wearing both, the barge can
-   * never fire: the wall stops the flyer at the other's box and the contact test
-   * is the same box, so the bodies never meet and a flight into a mate is
-   * a pig rising on the spot until it clears his head. That was measured, not
-   * reasoned — the barge fired zero times with the wall in.
-   *
-   * The map's objects keep theirs: a flight bounces off a crate's side
-   * (lib/game/flightContact.ts).
-   */
-  const around = (): Obstruction => world.obstacles
-
-  /**
-   * Which PAIRS of bodies were touching last frame, so a contact fires ONCE as
-   * they meet rather than every frame they overlap.
-   *
-   * **The key is the pair, not the direction**, and that is load-bearing. The
-   * exe's contact pump calls the handler on BOTH sides of a pair (0x4A8B4C),
-   * so a shove is symmetrical in principle — but the primitive here is the SET
-   * (0x4A9100), and a pig knocked over is a pig in the air, which is the very
-   * state that qualifies to shove back. Keyed one way round, a body flung into
-   * a mate at 2700 would be shoved back at 960 on the next frame and the
-   * blast's own knock would be gone — the bug this whole session was about,
-   * rebuilt from the other end.
-   *
-   * `[CHECK — remake]` on the ONCE. Nothing in the notes puts an
-   * already-served mask on this path, and nobody has transcribed the arm
-   * (`weapons/fire.md` says so); fired every frame the SET would pin the
-   * victim's velocity for as long as the two bodies overlapped, which is a
-   * shove lasting as long as the shover takes to pass. Once, on meeting, is
-   * the readable half of a fork nobody has read.
-   */
-  const touching = new Set<string>()
-  const pairKey = (a: number, b: number): string => (a < b ? `${a}:${b}` : `${b}:${a}`)
-
-  /** A body in the air has just moved — knock over whatever it has run into. */
-  const bargeInto = (flyer: Pig, flight: LocomotionState): void => {
-    const shove = world.shove
-    if (!shove) return
-    for (const other of world.pigs()) {
-      // Never itself, and never a corpse: a dead body is out of the flight's
-      // own obstruction list too (`around`), so it is not something this one
-      // ran into — it is something it passed through.
-      if (other.id === flyer.id || isDead(other)) continue
-      // **AND ONLY A BODY ON THE GROUND IS BOWLED OVER.** `[CHECK — remake]`,
-      // and the reason is a measurement: with airborne victims in, two pigs
-      // caught by ONE blast rob each other. They are thrown the same way at the
-      // same instant, they overlap on the way out, and the shove is a SET — so
-      // whichever is stepped first cuts the other from 2700 down to 960 and the
-      // blast's own knock is gone. `002/knockback.spec.ts` failed on exactly
-      // that, 420 units of travel where the arithmetic wanted 486.
-      //
-      // The exe is no help here and says so: `weapons/fire.md` has never
-      // transcribed the prologue arm, and the one hint cuts BOTH ways —
-      // 0x4A9100 carries a `[body+0x46] & 0x2000` live-body test that 0x4A9260
-      // does not, which either means only bodies already in the physics take
-      // the shove (the opposite of this) or that the arm enables the victim's
-      // physics first (unrecorded). What is not in doubt is which of the two
-      // readings keeps the behaviour play asked for.
-      if (flying.has(other.id) || world.inTheAir?.(other) === true) continue
-      const pair = pairKey(flyer.id, other.id)
-      if (!bodiesOverlap(flyer.position, other.position)) {
-        touching.delete(pair)
-        continue
-      }
-      // Asked first and every time: that contact keeps no count (0x47751F).
-      if (world.throwsBack?.(flyer, flight, other) === true) {
-        touching.add(pair)
-        continue
-      }
-      if (touching.has(pair)) continue
-      touching.add(pair)
-      // The bearing is the FLYER's, jittered one way only — and a pig already
-      // in the air takes it too, because the exe's primitive here is the SET
-      // and a moving body is exactly what it is written for.
-      shove(other, flingVelocity(BARGE_SPEED, flight.heading + world.random() * BARGE_SPREAD))
-      // …and the flyer has met an object in flight, which halves its spin
-      // (`movement/flight-spin.md`, 0x4776D2..0x4776DF).
-      flight.spin = halveSpin(flight.spin)
-    }
-  }
-
   return {
-    barge: bargeInto,
     fling(pig, velocity, ejected = false, struck = false) {
       // Built where the pig IS, standing on whatever it is standing on — a pig
       // blown off a crate must not be measured from the ground under it
@@ -328,7 +188,8 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
         pushIn: null,
         ejected,
         touched: struck,
-        hurled: true
+        hurled: true,
+        gettingUp: caughtGettingUp(state)
       }
       state.getUp = 0
       flying.set(pig.id, state)
@@ -350,14 +211,13 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
         state.loose = world.facesThrow === undefined ? false : world.facesThrow(pig)
         // Nothing is DRIVEN here: no walk, no turn, no jump. The exe skips the
         // whole movement update for a pig in the air and so does this.
-        updateLocomotion(state, query, { walk: 0, turn: 0, jump: false }, delta, around())
+        updateLocomotion(state, query, { walk: 0, turn: 0, jump: false }, delta, world.obstacles)
         pig.position = { x: state.x, y: state.y, z: state.z }
         // …and the way it faces: a blast's spin turns it in the air
         // (lib/game/spin.ts), and this is the pig's one owner while it flies.
         pig.heading = state.heading
-        // …and whoever it has just run into goes over (`BARGE_SPEED`). After
-        // the move, because what it has run into is decided by where it now is.
-        bargeInto(pig, state)
+        // …and what it makes of every pig it is in now, where it now is.
+        world.meets?.(pig, state)
         // Its touch on the landscape finds a mine before anything else is made of
         // it: the pig's ground contact reads the tile first (0x476D62), ahead of
         // the landing it hands on to (lib/game/mineContact.ts).
@@ -411,7 +271,6 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
       })),
     clear() {
       flying.clear()
-      touching.clear()
     }
   }
 }

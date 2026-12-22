@@ -117,7 +117,7 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     // (lib/game/battle/turnEnd.ts); it is not.
     homingAim: { open: () => false, putAway: () => {} },
     swings: { running: () => false },
-    tumbles: { barge: () => {}, live: () => 0, has: () => false },
+    tumbles: { live: () => 0, has: () => false },
     walkHome: { walking: () => false, outside: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
     // Nobody is MAD: no timer is up, nothing holds the wait (lib/game/madRun.ts).
     madRun: { holding: () => false },
@@ -427,7 +427,7 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     airStrike: { running: () => false },
     homingAim: { open: () => false },
     swings: { running: () => false },
-    tumbles: { barge: () => {}, live: () => 0, has: () => false },
+    tumbles: { live: () => 0, has: () => false },
     walkHome: { walking: () => false, outside: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
     // Nobody is MAD: no timer is up, nothing holds the wait (lib/game/madRun.ts).
     madRun: { holding: () => false },

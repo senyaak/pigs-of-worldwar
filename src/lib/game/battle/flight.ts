@@ -8,12 +8,14 @@ import { crushWedged } from '../crush'
 import { chargeLanding } from '../falling'
 import type { Pig } from '../game'
 import { isDead } from '../health'
-import { updateLocomotion, wedgedAt } from '../locomotion'
+import { caughtGettingUp, updateLocomotion, wedgedAt } from '../locomotion'
+import type { LocomotionState } from '../locomotion'
 import { tripOnContact } from '../mineContact'
 import type { Point } from '../pose'
 import type { Spin } from '../spin'
 import type { Velocity } from '../tumble'
 import type { BattleCore } from './core'
+import { meetPigs } from './pigMeeting'
 
 /**
  * The acting pig's own FLIGHT, advanced wherever the frame happens to be.
@@ -94,25 +96,20 @@ export const wallAtTurnStart = (core: BattleCore, delta: number): boolean => {
 /** One step of the acting pig with nobody driving it, dressed for a flight or a
  * get-up when it is in one. */
 const stepUndriven = (core: BattleCore, delta: number): void => {
-  const { game, query, scenery, anim, tumbles, state } = core
+  const { game, query, scenery, anim, state } = core
   const wasFlying = flying(core)
   updateLocomotion(
     state.loco,
     query,
     { walk: 0, turn: 0, jump: false },
     delta,
-    // **A PIG IS NOT A WALL IN THE AIR** — the map's objects are the whole of
-    // what is in a flight's way, and another body is something to knock over
-    // rather than something to stop at (lib/game/tumble.ts, `around` and
-    // `BARGE_SPEED`).
+    // The map's objects; the pigs it meets are answered below.
     scenery.obstacles
   )
   game.moveCurrentPig(state.loco.x, state.loco.y, state.loco.z, state.loco.heading)
-  // …and it BOWLS OVER whoever it runs into, the same as anybody else's
-  // flight. The contact belongs to `tumble.ts` and the bookkeeping with it;
-  // this pig's flight is the only one that module does not step itself, so it
-  // is the only one that has to ask (lib/game/tumble.ts `barge`).
-  if (state.loco.airborne !== null) tumbles.barge(game.currentPig, state.loco)
+  // …and what it makes of every pig it is in now: this pig's flight is the one
+  // lib/game/tumble.ts does not step.
+  meetPigs(core, game.currentPig, state.loco)
   // …and a pig only standing wedged keeps the clip it is standing in.
   if (!wasFlying && !flying(core)) return
   // The driving frame's own rule (further down `update`): a COMMITTED clip
@@ -124,6 +121,13 @@ const stepUndriven = (core: BattleCore, delta: number): void => {
   } else if (!anim.animating(game.currentPig)) {
     anim.setClip(game.currentPig, state.loco.clip)
   }
+}
+
+/** This pig's flight, wherever it is stepped; null for one not in the air, a
+ * get-up after a landing included. */
+export const flightOf = ({ game, state, tumbles }: BattleCore, pig: Pig): LocomotionState | null => {
+  const flight = pig === game.currentPig ? state.loco : tumbles.flight(pig)
+  return flight === undefined || flight.airborne === null ? null : flight
 }
 
 /** The velocity a pig is moving at (`Battle.motion`): its flight's — the acting
@@ -189,7 +193,8 @@ export const fling = (
     pushIn: null,
     ejected,
     touched: struck,
-    hurled: true
+    hurled: true,
+    gettingUp: caughtGettingUp(state.loco)
   }
   state.loco.getUp = 0
 }

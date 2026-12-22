@@ -24,7 +24,6 @@ import type { LocomotionState } from '../src/lib/game/locomotion'
 import { PHASE_UNITS } from '../src/lib/game/melee'
 import { mountArmed, mountSkills } from '../src/lib/game/mounts'
 import { ObstacleField } from '../src/lib/game/obstacles'
-import { seeded } from '../src/lib/game/random'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
 import type { TerrainQuery } from '../src/lib/game/terrain'
@@ -100,7 +99,7 @@ const carrier = (
     heard.push(event)
   }
   const tumbles = createTumbles(
-    { query, pigs: () => pigs, obstacles, mines: { tread: () => false }, training: false, random: seeded(1) },
+    { query, pigs: () => pigs, obstacles, mines: { tread: () => false }, training: false },
     emit
   )
   const ejects = createEjects(
