@@ -212,3 +212,44 @@ test('#578 R2: on the rig, the press view\'s axis comes down off mode 4\'s look 
   fresh.chase.press(feet, 0, false, null)
   expect(lookOff(fresh.camera, middle).above).toBeCloseTo(0, 9)
 })
+
+test('#782 R1: a charge the clock ran out over fades 0x46 out, not mode 4\'s look, from where the camera stood', { tag: '@nodata' }, () => {
+  const { camera, chase } = rig()
+  follow(chase, 'chase', null)
+  for (let frame = 0; frame < 40; frame++) follow(chase, 'blade', FRAME_SECONDS)
+  const from = camera.position.clone()
+  // A TNT's middle, game space, 600 in front of the pig; and a landed charge's
+  // turn, none: this engine's quarter turn (lib/game/targeting.ts).
+  const middle = { x: 0, y: -32, z: 600 }
+  const point = new THREE.Vector3(0, 32, -600)
+  const charge = (): void => chase.charge(middle, Math.PI / 2, false, FRAME_SECONDS)
+  charge()
+  // exe: 0x4A0CFD..0x4A0D67 — no cut: a fifth of the way at the most, and
+  // nowhere it could be sent, 1500 round the charge, is further off than 3400.
+  expect(camera.position.distanceTo(from)).toBeLessThan(3400 / 5)
+  // exe: 0x49ECC3 — `SetSubject` on a shot in mode 4 writes 0x46 for the look
+  // `SetMode` then starts from: 70 − trunc(70 × 0.333) = 47.
+  expect(lookOff(camera, point).above).toBeCloseTo(lookRadians(47), 9)
+  for (let frame = 0; frame < 120; frame++) charge()
+  expect(lookOff(camera, point).above).toBeCloseTo(lookRadians(3), 9)
+  // exe: weapons/fire/press-camera.md § Where it settles — about 1470 out.
+  expect(camera.position.distanceTo(point)).toBeGreaterThan(1450)
+  expect(camera.position.distanceTo(point)).toBeLessThan(1700)
+  // exe: 0x4A3965..0x4A3976 — opposite a look along 0 less 0x300: 67.5° short
+  // of the map's +x, in the exe's yaw, whichever way the pig faced.
+  const yaw = Math.atan2(-(point.z - camera.position.z), point.x - camera.position.x)
+  expect(yaw).toBeCloseTo((-0x300 * 2 * Math.PI) / 4096, 1)
+})
+
+test('#782 R2: the lens the battle is told is the one drawn', { tag: '@nodata' }, () => {
+  const { camera, chase } = rig()
+  follow(chase, 'chase', null)
+  for (let frame = 0; frame < 10; frame++) follow(chase, 'lob', FRAME_SECONDS)
+  const at = camera.position.clone()
+  const forward = camera.getWorldDirection(new THREE.Vector3())
+  chase.target(chase.lens(), FRAME_SECONDS)
+  // Put back where it said it stood, it has not moved, nor turned by more than
+  // the 4096th the angles are whole in.
+  expect(camera.position.distanceTo(at)).toBeCloseTo(0, 9)
+  expect(camera.getWorldDirection(new THREE.Vector3()).angleTo(forward)).toBeLessThan(lookRadians(1))
+})

@@ -60,6 +60,7 @@ import { MusicStage } from '../../lib/game/frontMusic'
 import { installSoundConsole } from './audio/console'
 import { sharedBank } from './audio/bank'
 import { engineMix, speechIsOn } from './audio/mixer'
+import { endShowSound, openMenusSound, reopenMenusSound } from './audio/armySound'
 import { followFocus } from './audio/focus'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { Refusal } from '../../lib/failures'
@@ -205,6 +206,9 @@ let shownView: View | null = null
 const frontendFrames = createFrontendFrames()
 let recordLeft = false
 let renameClosing = false
+/** Whether the front end has opened since the launch: its first entry is the
+ * cold one, mode 0 (0x47DFEA), and every later one a return (0x47E82E). */
+let frontendOpened = false
 
 /** The front end's Track02, on the menus and the debrief. The line that
  * holds its keeper off is the sergeant's, the one voice the front end has
@@ -255,6 +259,14 @@ function show(view: View, way = Way.Forward): void {
   // The front end opening plays Track02, the debrief plays it again, and
   // leaving them stops it (lib/game/frontMusic.ts).
   frontMusic.arrive(musicStage(view))
+  // …and right after it the sound engine is handed its levels, the title
+  // screen being inside the front end too (0x426E05..0x426EA3, after the play
+  // at 0x426D36).
+  if (isRecord(view) || view === 'title') {
+    if (frontendOpened) reopenMenusSound()
+    else openMenusSound()
+    frontendOpened = true
+  }
   // The front end's frames count while one of its records is up: the seed of
   // the next fresh level code (ui/frontendFrames.ts).
   frontendFrames.run(isRecord(view))
@@ -612,7 +624,10 @@ function leaveForMission(): void {
     startMission()
     return
   }
-  void pryingPigsShow.play().then(toSquadAfterBattle)
+  void pryingPigsShow.play().then(() => {
+    endShowSound()
+    toSquadAfterBattle()
+  })
 }
 
 /** The briefing page up, and the battle loading UNDER it: the campaign's

@@ -2,15 +2,18 @@
 // over OPTIONS (ui/volumeControl.ts). The rules — what each press does, which
 // sound it makes — are `unit/volumeControl.spec.ts`; this drives the screen
 // with the keys and a real pointer, reads the engine's levels back, and
-// checks the knob where it is DRAWN, on the canvas.
+// checks the knob where it is DRAWN, on the canvas. And what the screen and the
+// engine stand at as the program starts and after a battle
+// (`army/header-fields.md`; audio/armySound.ts).
 
 import { existsSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-import { PHASE_ENV } from '../launch'
-import { test } from '../app'
+import { PHASE_ENV, launchApp } from '../launch'
+import { leaveBattle, test } from '../app'
 import { tap } from '../controller'
+import { openBattle } from '../load'
 import { choose, labels, lightBar, selection, values } from '../menu'
 
 test.beforeAll(() => {
@@ -118,6 +121,53 @@ function shift(before: number[], after: number[], width: number, from: number): 
   }
   return best
 }
+
+/** From the main menu to VOLUME CONTROL, its panel and its knobs at rest. */
+async function openVolume(page: Page): Promise<void> {
+  await choose(page, 'OPTIONS')
+  await expect(page.locator('#options')).toBeVisible()
+  await choose(page, 'AUDIO', 'options')
+  await expect.poll(() => isOpen(page)).toBe(true)
+  await settled(page)
+}
+
+test('#805: a fresh start shows 8 and 8 and plays at 80, and the menus after a battle at 64', async () => {
+  // An app of its own: the shared one carries what earlier specs have set.
+  const launched = await launchApp({ envFile: PHASE_ENV })
+  const { page } = launched
+  try {
+    await expect(page.locator('#menu')).toBeVisible()
+    await openVolume(page)
+    // exe: 0x426F02 → 0x4822C6..0x48231B — the army is filled from the engine
+    // the front end has just set (0x426E09..0x426E39), at a tenth.
+    expect(await values(page, 'volumeControl')).toEqual(['STEREO', '8', '8', 'ON'])
+    expect(await engine(page)).toEqual({ master: 80, sfx: 80, speech: true, mode: 1 })
+    await page.locator('#options-screen').screenshot({ path: test.info().outputPath('fresh-start.png') })
+    await tap(page, 'menuEscape')
+    await expect.poll(() => isOpen(page)).toBe(false)
+    await tap(page, 'menuEscape')
+    await expect(page.locator('#menu')).toBeVisible()
+
+    await openBattle(page)
+    // exe: 0x4307D6..0x4307FD — a battle is at ten times the bytes…
+    expect(await engine(page)).toEqual({ master: 80, sfx: 80, speech: true, mode: 1 })
+    await leaveBattle(page)
+    await expect(page.locator('#menu')).toBeVisible()
+    // …and exe: 0x426E43..0x426EA3 — the menus after it at eight times, the
+    // knobs where they were.
+    expect(await engine(page)).toEqual({ master: 64, sfx: 64, speech: true, mode: 1 })
+    await openVolume(page)
+    expect(await values(page, 'volumeControl')).toEqual(['STEREO', '8', '8', 'ON'])
+    await page.locator('#options-screen').screenshot({ path: test.info().outputPath('after-battle.png') })
+    // exe: 0x42B43E — a step hands its own row's knob over, times ten.
+    await lightRow(page, 1)
+    await tap(page, 'menuRight')
+    expect(await engine(page)).toEqual({ master: 90, sfx: 64, speech: true, mode: 1 })
+    expect(launched.errors).toEqual([])
+  } finally {
+    await launched.app.close()
+  }
+})
 
 test('VOLUME CONTROL: AUDIO opens it, keys and the pointer work it, the knob is drawn where the exe puts it', async ({ app }) => {
   const { page } = app

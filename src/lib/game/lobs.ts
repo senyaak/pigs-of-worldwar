@@ -245,6 +245,10 @@ export interface Lobs {
    * the pointer measures, the computer's second press among them
    * (`ai/executor-arms.md` § 0x449E40, lib/game/battle/machineFacts.ts). */
   parkedShot(pig: Pig['id']): Lobbed | null
+  /** …and the charge it LAID, when that is what the pointer holds and it is not
+   * over yet: what the turn clock running out hands the camera
+   * (`turns/run-out-camera.md`, 0x49007B; lib/game/battle/runOut.ts). */
+  laid(pig: Pig['id']): Lobbed | null
   /**
    * How many are still LIVE: what keeps the shot sequence open and what the
    * battle's waits wait for.
@@ -1073,6 +1077,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     },
     parked: (pig) => parkedShot(pig) !== null,
     parkedShot,
+    laid(pig) {
+      const shot = chain.parkedOn(pig)
+      return shot !== undefined && isPlanted(shot.skill) && flying.includes(shot) ? shot : null
+    },
     live: () => flying.length,
     thrown: () => flying.filter((one) => !one.doused && !isPlanted(one.skill)).length,
     all: () => flying,
