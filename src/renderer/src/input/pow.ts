@@ -952,6 +952,8 @@ declare global {
         /** Whether a line of his is up. */
         saying(): boolean
         spoken(): string[]
+        /** Settles once the line last asked for has started or been given up. */
+        started(): Promise<void>
         /** What each of the 22 is, as far as the exe says — the MOMENT is read,
          * the WORDS are not, and no table in the game holds them. */
         list(): Record<number, string>
@@ -1005,6 +1007,9 @@ declare global {
        * sends the tutorial's own line 227. The tutorial script drives the
        * same bar. */
       say?(text?: string): void
+      /** The line on show in the briefing bar and where it starts, in pixels
+       * right of its window's left edge; null with none (ui/briefingBar.ts). */
+      barLine?(): { text: string; x: number } | null
       /** A network battle's link, or null in a battle of one machine: what the
        * battle is doing this frame — `Waiting`, `Local`, `Remote`, `Free` or
        * `Over` — and whether the frame is held (ui/network/battleLink.ts). */
