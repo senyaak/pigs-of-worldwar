@@ -45,11 +45,10 @@ import type { Obstacle, ObstacleField } from './obstacles'
 import { orientedOf } from './obstacles'
 import { printsHit } from './breakable'
 import { PieceHit, takeDamage } from './pieceDamage'
-import { exeBox } from './projectileBody'
 import { DAMAGE_UNIT } from './projectile'
-import { betweenProps, propBoxAt, stepProp, wakeProp } from './propBody'
+import { betweenProps, stepProp, wakeProp } from './propBody'
 import type { PropBody, PropPose } from './propBody'
-import { filedBox, placedBody } from './propBox'
+import { placedBody, standAt } from './propBox'
 import { isTilted } from './ramps'
 import type { Target } from './targets'
 import { THROWN_LIMIT } from './terrain'
@@ -66,6 +65,9 @@ export interface WokenWorld {
   /** The map's records, for the box each was placed with. */
   objects: readonly MapObject[]
   obstacles: ObstacleField
+  /** How a machine that turns where it stands is turned now, which its body wakes
+   * with; null for any other piece (lib/game/turningPieces.ts, `poseOf`). */
+  turned(id: Target['id']): PropPose | null
   ground: FlightGround
   /** The crates lying on the ground, each its body. */
   crates(): readonly Obstacle[]
@@ -117,13 +119,7 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
   const broken = ({ target }: Piece): boolean => !world.targets.includes(target)
 
   /** Put the piece, for everything that asks where it is, where it is drawn. */
-  const show = ({ target, body }: Piece, at: PropPose): void => {
-    target.x = at.x
-    target.y = at.y
-    target.z = at.z
-    target.box = exeBox(propBoxAt(at, body.half))
-    world.obstacles.moveTo(target.id, filedBox(at, body.half))
-  }
+  const show = ({ target, body }: Piece, at: PropPose): void => standAt(target, world.obstacles, at, body.half)
 
   /** It goes, where it now is. */
   const finish = (piece: Piece): void => {
@@ -188,7 +184,7 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
       const record = records.get(id)
       if (target === undefined || record === undefined || target.fixed) return null
       const { at, half } = placedBody(record)
-      const body = wakeProp(at, half)
+      const body = wakeProp(world.turned(id) ?? at, half)
       pieces.set(id, { target, body, tilted: isTilted(record), printsNumber: printsHit(record.name), updates: 0 })
       // (0x4A97EC)
       target.atRest = false

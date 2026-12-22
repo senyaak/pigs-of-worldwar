@@ -108,6 +108,14 @@ export const aboutY = (radians: number): Quat => ({
   w: Math.cos(radians / 2)
 })
 
+/** …and a turn about x. */
+export const aboutX = (radians: number): Quat => ({
+  x: Math.sin(radians / 2),
+  y: 0,
+  z: 0,
+  w: Math.cos(radians / 2)
+})
+
 /** The same rotation as a unit quaternion. */
 export function normalized(q: Quat): Quat {
   const size = Math.hypot(q.x, q.y, q.z, q.w)

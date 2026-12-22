@@ -12,13 +12,15 @@
 
 import type { MapObject } from '../formats/pog'
 import { boxOf } from './obstacles'
-import type { Obstacle, ObstaclePose } from './obstacles'
+import type { Obstacle, ObstacleField, ObstaclePose } from './obstacles'
 import type { Oriented, Vec } from './orientedBox'
+import { exeBox } from './projectileBody'
 import { propBoxAt } from './propBody'
 import type { PropPose } from './propBody'
 import { aboutY, multiply } from './quaternion'
 import type { Quat } from './quaternion'
 import { isTilted, tiltRadians } from './ramps'
+import type { Target } from './targets'
 
 /** Half the plank a tilted piece's box is: 16 through (0x4AAED8..0x4AAF3E). */
 const PLANK_HALF = 8
@@ -79,4 +81,14 @@ export function filedBox(at: PropPose, half: Oriented['half']): ObstaclePose & P
     halfZ: half[across],
     sloped: false
   }
+}
+
+/** Put a piece where it now is, for everything that asks: what a blast catches and
+ * what a pig, a shot and a hull run into. */
+export function standAt(target: Target, obstacles: Pick<ObstacleField, 'moveTo'>, at: PropPose, half: Oriented['half']): void {
+  target.x = at.x
+  target.y = at.y
+  target.z = at.z
+  target.box = exeBox(propBoxAt(at, half))
+  obstacles.moveTo(target.id, filedBox(at, half))
 }
