@@ -7,7 +7,12 @@
 // and copies what it sends ([measured], docs/facts/code-layout.md).
 //
 // Every job asked ends, answered or failed. A thread that dies, or never
-// comes up, fails what was asked of it, and the next job starts another.
+// comes up, fails what it had not answered, and the next job starts another.
+//
+// A busy main process can hear that a thread broke BEFORE the answers it
+// had posted, and hears that it is over after all of them ([measured],
+// docs/facts/code-layout.md). So the break is kept, and its jobs are settled
+// at the thread's end.
 
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
@@ -42,20 +47,27 @@ export function createWorkerHost<Jobs>(start: () => Worker): RunJob<Jobs> {
 
   const startThread = (): Running => {
     const started: Running = { thread: start(), waiting: new Map() }
-    /** The thread is of no more use: what it still owes will not come. */
-    const giveUp = (error: Error): void => {
+    /** What the thread threw, once it has: it is ending by itself. */
+    let broke: { error: Error } | null = null
+    /** The next job starts another thread. */
+    const retire = (): void => {
       if (running === started) running = null
+    }
+    /** What the thread still owes will not come. */
+    const giveUp = (error: Error): void => {
+      retire()
       for (const one of started.waiting.values()) one.reject(error)
       started.waiting.clear()
     }
-    const broke = (error: Error): void => {
+    /** What the thread says is of no use, and it would go on: it is ended here. */
+    const stop = (error: Error): void => {
       if (started.waiting.size === 0) reportFailure('running the worker', error)
       giveUp(error)
       void started.thread.terminate()
     }
     const settle = (id: Asked['id'], end: (one: Waiting) => void): void => {
       const one = started.waiting.get(id)
-      if (one === undefined) return broke(new Error(`an answer to job ${id}, which nobody is waiting on`))
+      if (one === undefined) return stop(new Error(`an answer to job ${id}, which nobody is waiting on`))
       started.waiting.delete(id)
       end(one)
     }
@@ -69,9 +81,15 @@ export function createWorkerHost<Jobs>(start: () => Worker): RunJob<Jobs> {
           return relayFailure(told.report)
       }
     })
-    started.thread.on('error', broke)
-    started.thread.on('messageerror', broke)
-    started.thread.on('exit', (code) => giveUp(new Error(`the worker stopped (${code}) before it answered`)))
+    started.thread.on('error', (error) => {
+      broke = { error }
+      retire()
+    })
+    started.thread.on('messageerror', stop)
+    started.thread.on('exit', (code) => {
+      if (broke !== null && started.waiting.size === 0) reportFailure('running the worker', broke.error)
+      giveUp(broke === null ? new Error(`the worker stopped (${code}) before it answered`) : broke.error)
+    })
     return started
   }
 

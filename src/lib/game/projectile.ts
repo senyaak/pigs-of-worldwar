@@ -6,15 +6,16 @@
 // 80-byte record. `weapons/fire.md` is the read.
 //
 // Two of its numbers are the whole of a gun: a SPEED, and a LIFETIME in
-// FRAMES. Range is not stored anywhere — it is those two multiplied, which is
-// why the sniper rifle reaches three times as far as the rifle on the same
-// speed.
+// FRAMES. No range is stored anywhere: how far a round flies STRAIGHT is those
+// two multiplied, which is why the sniper rifle's goes three times as far as the
+// rifle's on the same speed. Past its life it falls (lib/game/roundFlight.ts).
 //
 // Pure, like the rest of lib/game. Game space, Y-down.
 
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { AIM_UNITS } from './aim'
 import { GAUGE_FULL, launchSpeed } from './gauge'
+import type { Point } from './pose'
 import type { Sink } from './waterSink'
 
 /** What one weapon throws. */
@@ -26,10 +27,11 @@ export interface Projectile {
   /** Exe units a frame, straight out of the row's +0x00. */
   speed: number
   /**
-   * How many frames it lives, out of the switch at 0x4320d5. The update
-   * counts `[proj+0xA4]` up once a frame and expires it at this
-   * (0x436358) — so this times the speed IS the range, and nothing stores a
-   * range as such.
+   * Its LIFE in frames, `[proj+0xAC]`, out of the switch at 0x4320D5
+   * (`weapons/fire/past-its-life.md`): how long it flies straight, with no
+   * gravity. It does not end the round. Past it plain gravity comes on and the
+   * round flies on until something ends it; only the two flames go out there
+   * (lib/game/roundFlight.ts).
    */
   life: number
   /**
@@ -216,9 +218,11 @@ const GUNS: Record<number, Projectile> = {
    * 0x478A9D, `weapons/fire/hit-by-projectile.md`) and reads no field of the
    * row, so `shove` is absent here (lib/game/bullets.ts `SHOT_SHOVE`).
    *
-   * Both kinds are past the lifetime switch's `cmp edi, 0x2a` (0x4320c2), so
-   * they take its default of **a thousand frames** — the rocket's, which is
-   * "until it hits something" rather than a range.
+   * 46's flame lives **twenty frames**, the hand flame thrower's life: the life
+   * switch counts from kind 12, so kind 45 is its entry 33, whose arm is
+   * 0x4320E2. It goes out there (`isFlame`, lib/game/roundFlight.ts).
+   * `[gap]` 45's round is the same switch's entry 32, eighty frames (0x432112);
+   * its row still has a thousand: senyaak/pigs-of-worldwar#1201.
    *
    * **Both fire a BURST, the hand guns' own** (`weapons/fire/burst.md`): the
    * set-up map gives 45 the arm of 9 and 10 (0x479F1D -> 0x479C09) and 46 the
@@ -236,7 +240,7 @@ const GUNS: Record<number, Projectile> = {
    * 68 for seventeen.
    */
   45: { id: 432, kind: 44, speed: 300, life: 1000, damage: 1024, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60, noise: [] } },
-  46: { id: 433, kind: 45, speed: 150, life: 1000, damage: 512, blast: 0, burst: 5, cadence: { every: 5, first: 20, last: 100, noise: [20, 60] } },
+  46: { id: 433, kind: 45, speed: 150, life: 20, damage: 512, blast: 0, burst: 5, cadence: { every: 5, first: 20, last: 100, noise: [20, 60] } },
   /** 17 MEDIC DART — damage 0 ("it heals, so it must not hurt") and the heal
    * arm's own cap of forty points (`heal` above). Its life of 30 does not end
    * it: past it, gravity starts (lib/game/dart.ts). */
@@ -289,7 +293,14 @@ export interface Shot {
   vx: number
   vy: number
   vz: number
-  /** Frames since it left, against `life`. */
+  /** Where it was sent, a unit vector: the pitch and bearing it was launched
+   * on, `[proj+0x90]` and `[proj+0x94]`, which nothing writes on a round again
+   * (0x432382, 0x432388). Its velocity leaves this line when it falls, skims or
+   * is shoved, and the knock it gives a pig does not (0x478AA1). */
+  line: Point
+  /** Frames since it left, against `life`: `[proj+0xA4]` at each of the exe's
+   * frame ends, and the part of the frame under way between them
+   * (lib/game/roundFlight.ts, `flyFrames`). */
   age: number
   life: number
   /** The pig that fired it — set beside `id` by `createBullets.fire`, so a
@@ -339,18 +350,20 @@ export function fireShot(
   if (!kind) return null
   const pitch = (aim / AIM_UNITS) * 2 * Math.PI
   const speed = fromExeSpeed(shotSpeed(kind))
-  const flat = Math.cos(pitch) * speed
+  // Forward is (sin h, cos h), the same as every step a pig takes
+  // (lib/game/movement.ts), and UP is a SMALLER y.
+  const flat = Math.cos(pitch)
+  const line = { x: Math.sin(heading) * flat, y: -Math.sin(pitch), z: Math.cos(heading) * flat }
   return {
     id: 0,
     skill,
     x: from.x,
     y: from.y,
     z: from.z,
-    // Forward is (sin h, cos h), the same as every step a pig takes
-    // (lib/game/movement.ts), and UP is a SMALLER y.
-    vx: Math.sin(heading) * flat,
-    vy: -Math.sin(pitch) * speed,
-    vz: Math.cos(heading) * flat,
+    vx: line.x * speed,
+    vy: line.y * speed,
+    vz: line.z * speed,
+    line,
     age: 0,
     life: kind.life,
     sink: null
@@ -358,12 +371,8 @@ export function fireShot(
 }
 
 /**
- * One frame of flight.
- *
- * Straight, and that is a gap rather than a decision: the projectile is a body
- * in the world (type 0x135D) and whatever force generator the world puts on it
- * has not been read. Over the rifle's two seconds a real drop would be
- * visible, so this wants checking against play.
+ * A stretch of flight at the velocity it has. What changes that velocity at a
+ * frame's end, and what ends it there, is lib/game/roundFlight.ts.
  */
 export function advanceShot(shot: Shot, delta: number): void {
   shot.x += shot.vx * delta
@@ -371,9 +380,6 @@ export function advanceShot(shot: Shot, delta: number): void {
   shot.z += shot.vz * delta
   shot.age += delta / FRAME_SECONDS
 }
-
-/** Whether it has run out of range. */
-export const spentShot = (shot: Shot): boolean => shot.age >= shot.life
 
 /**
  * How big a bullet is DRAWN, in model units.
@@ -394,8 +400,8 @@ export function bulletSize(kind: Projectile): number {
   return kind.kind === 40 ? 32 : 35
 }
 
-/** How far a bullet reaches before it expires, in world units — the speed it
- * leaves at (`shotSpeed`) and the life multiplied, which is the only place a
- * range exists. */
+/** How far a round flies straight, before it starts to fall, in world units:
+ * the speed it leaves at (`shotSpeed`) and the life multiplied, which is the
+ * only place a range exists. */
 export const rangeOf = (kind: Projectile): number =>
   fromExeSpeed(shotSpeed(kind)) * kind.life * FRAME_SECONDS
