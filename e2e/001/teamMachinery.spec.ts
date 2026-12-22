@@ -14,6 +14,8 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '../app'
 import { FIRST_ARMY, choose, goBack, lightBar } from '../menu'
 import { tap } from '../controller'
+import { advance, advanceUntil, holdClock, letClockGo } from '../heldClock'
+import { EXE_FRAME_MS } from '../view'
 
 /** The pieces looked for. */
 const PIECES = [
@@ -90,7 +92,10 @@ const ART = [
 /**
  * Start watching SELECT TEAM's canvas, a sample per frontend tick, from the
  * moment `#team` shows. Everything is computed in the page so a sample is
- * the canvas and the machinery of one and the same tick.
+ * the canvas and the machinery of one and the same tick. The watch looks on
+ * every frame drawn, and the clock is held while it runs: a tick is 40 ms
+ * (exe: 0x48F02B) and a stepped frame less than half of one, so no tick goes by
+ * without its look.
  */
 async function watch(page: Page): Promise<void> {
   await page.evaluate(async (names) => {
@@ -290,19 +295,38 @@ const ENOUGH: Record<Piece, number> = {
 
 const shows = (sample: Sample, piece: Piece): boolean => sample.seen[piece][0] >= SHOWN
 
+/** Past the longest a screen takes to come up, its pictures read from the disk
+ * meanwhile, in ms of the held clock. */
+const SCREEN_UP = 20_000
+
 test('SELECT TEAM is built in front of the player and taken apart again', async ({ app }) => {
   const { page } = app
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()
+  await lightBar(page, 'NEW GAME', 'onePlayer')
   await watch(page)
-  await choose(page, 'NEW GAME', 'onePlayer')
-  await expect(page.locator('#team')).toBeVisible()
-  // Settled: the whole machine at rest, the arms the last (lightBar waits for
-  // it), then an army chosen and the screen taken apart to the name entry.
+  await holdClock(page)
+  await tap(page, 'menuSelect')
+  await advanceUntil(page, 'SELECT TEAM on the screen', () => page.locator('#team').isVisible(), SCREEN_UP)
+  // Settled: the whole machine at rest, the arms the last, and a tick of it
+  // looked at; then an army chosen and the screen taken apart to the name entry.
+  await advanceUntil(
+    page,
+    'SELECT TEAM at rest',
+    () =>
+      page.evaluate(() => {
+        const { pow } = window as unknown as { pow: { teamScreen?: { flipping(): boolean } } }
+        if (!pow.teamScreen) throw new Error('SELECT TEAM is not up')
+        return !pow.teamScreen.flipping()
+      }),
+    SCREEN_UP
+  )
+  await advance(page, EXE_FRAME_MS)
   await lightBar(page, FIRST_ARMY, 'teamScreen')
   await tap(page, 'menuSelect')
-  await expect(page.locator('#name')).toBeVisible()
+  await advanceUntil(page, 'the name entry on the screen', () => page.locator('#name').isVisible(), SCREEN_UP)
   const samples = await collect(page)
+  await letClockGo(page)
 
   const arriving = samples.filter((s) => s.phase === 'arriving' || s.phase === 'here')
   const leaving = samples.filter((s) => s.phase === 'leaving')

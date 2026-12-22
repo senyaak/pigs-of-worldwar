@@ -11,6 +11,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '../app'
 import { SAVE_DIR } from '../launch'
 import { tap } from '../controller'
+import { holdClock } from '../heldClock'
 import { choose } from '../menu'
 import { newGame, serialise } from '../../src/lib/game/save'
 import { newArmySettings } from '../../src/lib/game/armySettings'
@@ -93,6 +94,7 @@ test('the main menu glints, and only at its own five points', async ({ app }) =>
 test('a sparkle is painted where it is born, adding light, and is gone again', async ({ app }) => {
   const { page } = app
   await menuStanding(page)
+  await holdClock(page)
   // Over the title plate (261..469 × 112..176), which stands still once the
   // menu has; the steam enters at x 20 and 620, far from it.
   const seen = await page.evaluate(async () => {
@@ -109,23 +111,23 @@ test('a sparkle is painted where it is born, adding light, and is gone again', a
       for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] + pixels[i + 1] + pixels[i + 2]
       return sum
     }
-    const frame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => done()))
-    await frame()
+    const { heldClock } = window
+    if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
     const before = light()
     hooks.sparkle(360, 72)
     let most = 0
-    let frames = 0
-    while (hooks.counts().sparkles > 0 && frames < 240) {
-      await frame()
+    // Every sparkle on the list, the menu's own glints too: the wait is longer
+    // than one's life, the picture is read off this one's box alone.
+    const gone = (): boolean => {
       most = Math.max(most, light() - before)
-      frames++
+      return hooks.counts().sparkles === 0
     }
-    await frame()
-    return { most, after: light() - before, gone: hooks.counts().sparkles === 0 }
+    await heldClock.until('the sparkle gone again', gone, 4000)
+    await heldClock.frame()
+    return { most, after: light() - before }
   })
   // exe: 0x419650 — the `sparkle` texture on a square of 4..16 px at grey
   // 40..150 of 255, ADDED (flags 0x51): the box only gains, and gains.
-  expect(seen.gone).toBe(true)
   expect(seen.most).toBeGreaterThan(300)
   // exe: 0x419620 — dead on its ninth update, so the box is as it was.
   expect(Math.abs(seen.after)).toBeLessThan(seen.most / 4)
