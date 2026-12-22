@@ -16,8 +16,8 @@ SELECT LEVEL → GENERATE). The reading is in the disasm repo:
 What is built is a pure engine module: from a code to the PMG buffer the exe
 would hold, its mines included, and the object list it loads; then, on the
 loaded map, where the pigs drop and the crates stand. GENERATE's screens
-([menu.md](menu.md)) launch it: the main process makes the ground and the
-objects (`main/generatedLevel.ts`) and the battle opens on them with every
+([menu.md](menu.md)) launch it: the main process's worker makes the ground and
+the objects (`main/generatedLevel.ts`) and the battle opens on them with every
 side dropped (`fielding.ts`).
 
 ## The code
