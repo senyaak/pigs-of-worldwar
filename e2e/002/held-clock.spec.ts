@@ -142,13 +142,16 @@ test('a key is held for the game\'s time on a running clock, however busy the ma
     controller.release = wrapped(release)
     Object.assign(window, { strokes: { steps, putBack: () => Object.assign(controller, { press, release }) } })
   })
-  /** The page's own thread taken for `ms` of every tenth of a second. */
+  /** The page's own thread taken for `ms` of every tenth of a second. By an
+   * event's stamp, the machine's time: the page's stands still while it is held. */
   const busy = (ms: number): Promise<number> =>
     page.evaluate(
-      (taken) =>
-        window.setInterval(() => {
-          for (const until = Date.now() + taken; Date.now() < until; );
-        }, 100),
+      (taken) => {
+        const machine = (): number => new Event('').timeStamp
+        return window.setInterval(() => {
+          for (const until = machine() + taken; machine() < until; );
+        }, 100)
+      },
       ms
     )
   const stroke = async (): Promise<{ steps: number; walked: number }> => {
