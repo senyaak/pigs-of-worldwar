@@ -135,6 +135,9 @@ export interface HullContact {
   /** …and which pigs among it: the contacts the sweep's pump hands to each
    * pig's `OnHit`, the ram (0x49E913 → 0x478061). */
   pigs: PigAt['id'][]
+  /** …and which of the things that are not pigs: a breakable's own `OnHit` hears of
+   * it by the same pump (0x48EA80, lib/game/battle/pieceBump.ts). */
+  solids: SolidNear['id'][]
 }
 
 /** Whether two centres are near enough for their boxes to touch at all: the
@@ -185,13 +188,15 @@ export function hullContacts(
 ): HullContact {
   const mine = hullBoxOf(pose, shape)
   const reach = hullReach(shape)
-  const touched = solidsNear(world, others, self, shape, pose).some((one) => overlap(mine, one.box))
+  const solids = solidsNear(world, others, self, shape, pose)
+    .filter((one) => overlap(mine, one.box))
+    .map(({ id }) => id)
   const pigs: PigAt['id'][] = []
   for (const pig of others.pigs) {
     if (!within(mine.centre, pig, reach + PIG_CORNER_RADIUS)) continue
     if (overlap(mine, pigBoxAbout(pig))) pigs.push(pig.id)
   }
-  return { touched: touched || pigs.length > 0, pigs }
+  return { touched: solids.length > 0 || pigs.length > 0, pigs, solids }
 }
 
 /**
