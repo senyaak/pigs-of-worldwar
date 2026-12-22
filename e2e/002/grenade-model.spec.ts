@@ -172,16 +172,34 @@ const lobMeshes = (page: Page): Promise<Lob[]> =>
     return pow.debug.lobMeshes()
   })
 
-/** How far the one live lob is from the pig that threw it, on the ground. */
-const outFromPig = (page: Page): Promise<number> =>
-  page.evaluate(() => {
-    const { pow } = window
-    if (!pow || !pow.debug) throw new Error('no battle scene is up')
-    const [lob] = pow.debug.grenades()
-    if (!lob) return 0
-    const pig = pow.debug.currentPig()
-    return Math.hypot(lob.x - pig.x, lob.z - pig.z)
-  })
+/** Freeze the battle on the first drawn frame the one live lob is clear of the
+ * pig that threw it, still high in the air. Asked in the page: a poll from here
+ * caught a slow machine's throw late, rolling behind one of CAMP's props, which
+ * hid it from the eye. How it went, for the spec to read. */
+const freezeClear = (page: Page): Promise<string> =>
+  page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const { pow } = window
+        if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
+        const { debug, battle } = pow
+        let thrown = false
+        const sample = (): void => {
+          const [lob] = debug.grenades()
+          if (lob === undefined && thrown) return resolve('the lob went off before it got clear')
+          if (lob !== undefined) {
+            thrown = true
+            const pig = debug.currentPig()
+            if (Math.hypot(lob.x - pig.x, lob.z - pig.z) > 250) {
+              battle.pause(true)
+              return resolve('clear')
+            }
+          }
+          requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+      })
+  )
 
 /** How full the gauge is, 0 when nothing is charging (lib/game/gauge.ts). */
 const charging = (page: Page): Promise<number> =>
@@ -261,10 +279,7 @@ const throwAndLook = async (
   } finally {
     await release(page, 'fire')
   }
-  await expect
-    .poll(() => outFromPig(page), { timeout: 5000, message: 'the lob to get clear of the pig' })
-    .toBeGreaterThan(250)
-  await pause(page, true)
+  expect(await freezeClear(page)).toBe('clear')
   try {
     const drawn = await lobMeshes(page)
     expect(drawn, 'one lob on the scene').toHaveLength(1)
