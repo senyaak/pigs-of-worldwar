@@ -4,8 +4,9 @@
 // Chromium's own trace says it: every task the two threads ran, begin and
 // length, with no floor (the page's long-task observer starts at 50 ms, three
 // times a frame). A task is the unbroken thing: while one runs, its thread
-// draws nothing and answers nobody. Electron's main process runs its Node code
-// in such tasks too. The load leaves its stages on the same timeline
+// draws nothing and answers nobody, and what awaited it, run as it ends, is of the
+// same piece. Electron's main process runs its Node code in such tasks too. The
+// load leaves its stages on the same timeline
 // (`src/renderer/src/ui/battle/loadStages.ts`), so the two are laid over each
 // other here, outside the app, and the app is not changed by being measured.
 
@@ -93,12 +94,35 @@ export async function traceLoad(app: ElectronApplication, file: string, work: ()
   return readLoad(traceEvents)
 }
 
-/** The tasks of one thread, in milliseconds from `zero`. */
-const tasksOf = (events: readonly TraceEvent[], thread: TraceEvent, zero: number): Block[] =>
-  events
-    .filter((one) => one.name === 'ThreadControllerImpl::RunTask' && one.ph === 'X' && one.pid === thread.pid && one.tid === thread.tid)
-    .map((one) => ({ from: (one.ts - zero) / 1000, ms: (one.dur ?? 0) / 1000, cpu: (one.tdur ?? 0) / 1000, stages: [] }))
-    .sort((a, b) => a.from - b.from)
+const TASK = 'ThreadControllerImpl::RunTask'
+/** What awaited a task, run as the task ends. For most tasks it is inside
+ * them; for one the page posted itself (`scheduler.postTask`, the load's own
+ * breaks) the trace has it after the task and beside it, and the thread is no
+ * freer for that. */
+const AWAITED = 'BlinkScheduler_PerformMicrotaskCheckpoint'
+/** Between a task and what awaited it, at the most: the trace's own rounding. */
+const SEAM_MS = 0.2
+
+/** The tasks of one thread with what awaited them, in milliseconds from `zero`. */
+const tasksOf = (events: readonly TraceEvent[], thread: TraceEvent, zero: number): Block[] => {
+  const tasks: Block[] = []
+  const mine = events
+    .filter((one) => (one.name === TASK || one.name === AWAITED) && one.ph === 'X' && one.pid === thread.pid && one.tid === thread.tid)
+    .sort((a, b) => a.ts - b.ts)
+  for (const { name, ts, dur, tdur } of mine) {
+    const from = (ts - zero) / 1000
+    const ms = (dur ?? 0) / 1000
+    const cpu = (tdur ?? 0) / 1000
+    const last = tasks.at(-1)
+    if (name === TASK || last === undefined || from > last.from + last.ms + SEAM_MS) {
+      tasks.push({ from, ms, cpu, stages: [] })
+    } else if (from + ms > last.from + last.ms) {
+      last.ms = from + ms - last.from
+      last.cpu += cpu
+    }
+  }
+  return tasks
+}
 
 const longest = (blocks: readonly Block[]): number => Math.max(0, ...blocks.map((one) => one.ms))
 

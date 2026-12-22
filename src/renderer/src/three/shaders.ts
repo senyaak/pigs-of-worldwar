@@ -10,13 +10,10 @@
 
 import type * as THREE from 'three'
 
+import { letGo } from '../pieces/letGo'
+
 /** How often the programs are looked at, in milliseconds: three's own pace. */
 const LOOK_MS = 10
-
-/** Let the thread go, for `delay` milliseconds or for one task. The machine's
- * time and not the page's timers: a spec may hold those
- * (e2e/heldClockPage.ts), and the driver compiles on. */
-const letGo = (delay = 0): Promise<void> => scheduler.postTask(() => {}, { delay })
 
 /**
  * Compile every program `scene` is drawn with through `camera` and resolve with
