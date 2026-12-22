@@ -12,6 +12,7 @@ import type { BattleState } from '../src/lib/game/battle/state'
 import { ClockHold } from '../src/lib/game/clockHold'
 import type { Pig } from '../src/lib/game/game'
 import { HandRow } from '../src/lib/game/handRow'
+import { createHiddenBarrel } from '../src/lib/game/hiddenBarrel'
 import { SKILL } from '../src/lib/game/skills'
 import { quietGate, standing } from './quietGate'
 
@@ -44,6 +45,7 @@ const spentBy = (skill: number): boolean => {
       striking: () => false
     },
     state,
+    hiddenBarrel: createHiddenBarrel(),
     skipLadder: { used: () => {} }
   } as unknown as BattleCore
   fireButton(core, acting)

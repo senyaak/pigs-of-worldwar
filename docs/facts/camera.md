@@ -127,11 +127,19 @@
   `three/chase.ts` `barrel`; specs `unit/barrelCam.spec.ts`,
   `e2e/002/camera.spec.ts`. Its two black side bars and crosshair, and the
   rifle cam's mask, are the dashboard's ([hud.md](hud.md)).
-- `[gap]` **The barrel is not hidden while the barrel cam is up.** The exe
-  clears the barrel's draw byte on entering the view and sets it again the
-  frame the aim key goes up (`weapons/fire/barrel-cam.md` § The barrel is
-  hidden, 0x492E5D, 0x49290C); its three other callers (0x48F597, 0x492018,
-  0x493B8C) are not read. Not built.
+- `[exe]` **The pillbox's barrel is not drawn while the barrel cam is up.**
+  It goes the frame the view comes up with 45 or 46 in hand (0x492E5D), the
+  barrel alone: the pillbox stays. It is drawn again at the first of four: the
+  aim key let go (0x49290C), the shot, which for 45 and 46 is the press of FIRE
+  (0x493B8C), the pause opening (0x492018), and the turn handed on (0x48F597).
+  A key still down once the pause has closed takes the view back, and the
+  barrel goes again. The key is read in a turn's ordinary frames only, so a
+  clock that runs out down the view leaves the barrel hidden through the wait,
+  until the turn is handed on. No other view hides a barrel: those four only
+  ever show one, so a tank's and a big gun's are always drawn.
+  `objects/barrel-hidden.md`. Code: `lib/game/hiddenBarrel.ts`, drawn by
+  `three/mountArt.ts` `hideBarrel`; specs `unit/hiddenBarrel.spec.ts`,
+  `e2e/002/hidden-barrel.spec.ts` (the canvas).
 
 - `[exe]` **THE WEAPON-IN-HAND VIEW, mode 4**, which the acting pig is
   watched in whenever it can be moved — on the blade row (the `blade` view)
