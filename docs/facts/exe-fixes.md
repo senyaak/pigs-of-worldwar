@@ -565,6 +565,20 @@ and a mistake in it stops it. The remake handles every defect the same way
   `objects/building-to-vehicle.md` § The scan does not run again while the pig
   sits (senyaak/pigs-disasm#305); #438. Built as the exe has it: `doorScan` in
   `lib/game/indoors.ts`.
+- **A scout, a sniper or a spy inside a mount shows on the other sides' map.**
+  These three classes are kept off the map on the other sides' turns by a word
+  that means "no blip", 0xFF (0x440C89). A pig in a building or a vehicle is
+  kept out of the picture by the sign of the same word, turned round just before
+  the hand-over (0x440E0F), and the library drops the blip only for 0xFF as it
+  was written (dll 0x1000493A). So the blip comes back for such a pig inside,
+  and white, not in its side's colour, since the word's size has the white bit up
+  (dll 0x10004991, 0x100049A1). What 0xFF was meant for is inferred from its one
+  reader. Source: `scanner/inside-blip.md` § A defect of the exe
+  (senyaak/pigs-disasm#365); #812. Built as the exe has it: `pigBlips` in
+  `lib/game/scanner.ts`, pinned by `unit/insideBlip.spec.ts` and
+  `e2e/002/inside-blip.spec.ts` ([scanner.md](scanner.md)). A patch would hand
+  the library nothing for such a pig, skipping 0x440E16..0x440E20. None is
+  written.
 - **The friction cap of a two-body contact counts the second body with the
   wrong sign.** 0x410F70 cuts the friction so that it changes the contact
   point's relative velocity by no more than the slip, but it measures that
