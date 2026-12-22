@@ -5,7 +5,7 @@
 //
 // Both move-to-objective arms call the settle beat 0x495420 once their pickup
 // is made (0x4A7A2E, 0x4A7C72; `script/move-to-objective.md`). Below mode 11 —
-// the turn being played — it puts the game in mode 13, WALK AWAY, with
+// the turn being played — it puts the game in mode 13 with
 // `[game+0x517]` up and `[game+0x516]`, `[game+0x518]` down (0x495437..0x495450;
 // `weapons/fire/empty-hand-camera.md`, the row for 0x464BBD). In mode 11 or 12
 // it only raises `[game+0x517]`, and in 13 or above it does nothing

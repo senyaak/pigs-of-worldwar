@@ -6,9 +6,9 @@
 // задержки между ходами."
 //
 // Both are decoded — the ramp in the tail of the pig's own ground update
-// (`lib/game/drowning.ts`) and the beat in the exe's mode 13, WALK AWAY
-// (`lib/game/walkAway.ts`) — and NEITHER can be seen from a pure spec: the
-// verdict "this point is water" comes off the map's own art through the scene's
+// (`lib/game/drowning.ts`) and the beat in the exe's mode 13, the wait for
+// everything to stop (`lib/game/walkAway.ts`) — and NEITHER can be seen from a
+// pure spec: the verdict "this point is water" comes off the map's own art through the scene's
 // terrain query, and the beat is a phase of the running battle.
 //
 // The damage is deliberately invisible in the game itself (the exe's floating
@@ -93,8 +93,8 @@ const camp = (): { wet: { x: number; z: number }; dry: { x: number; z: number } 
 }
 
 /**
- * How long the WALK AWAY beat lasts, in seconds — watched IN THE PAGE from
- * before it starts to after it ends.
+ * How long mode 13's wait at the turn's end lasts, in seconds — watched IN THE
+ * PAGE from before it starts to after it ends.
  *
  * Polling from the test cannot do this: `expect.poll` backs off to a sample a
  * second and the beat is fifteen frames, 0.6 s, long.

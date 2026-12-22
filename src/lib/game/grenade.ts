@@ -885,7 +885,7 @@ export function shardsOf(row: Lob, heading: number): Shard[] | null {
  * MINE, 37 TNT, 38 SUPER TNT.
  *
  * A real family with two witnesses in the exe rather than a convenience: they
- * are the four skills whose record clears the "go into WALK AWAY" flag, and the
+ * are the four skills whose record clears the "go to mode 13" flag, and the
  * two that carry a WAIT are among them (lib/game/spend.ts). None of the four
  * charges, none of them aims, and what each leaves behind stays where the pig
  * put it. **35 and 36 are here without a row above**: they leave a bit in the

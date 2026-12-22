@@ -2,11 +2,32 @@
 //
 // A turn does not hand over the moment the clock stops. `Game::EndTurn`
 // (0x494430) takes the camera off the pig, plays a sound, remembers the mode it
-// came from and goes to **mode 13**, whose name in the exe's own table
-// (0x4d72b0, indexed by `[game+0x510]`) is **WALK AWAY MODE** — it even prints
-// "RUN AWAY!!! %d" with a countdown while it runs (0x4d8bac, the branch at
-// 0x491879). The turn clock does not tick in it (0x4900ff pauses modes
-// 0x0B..0x10) and nobody is driving.
+// came from and goes to **mode 13** (0x4944DA), the wait for everything to stop
+// moving (0x4918EA, 0x495240). Nobody is driving in it, and the turn clock
+// stands because `Game::EndTurn` raises its hold, `[game+0x4D8]` (0x4944B0):
+// the mode holds nothing by its number. What 0x4900FF does for modes 11..16 is
+// put off a run-out, so that a clock running out in one of them does not end
+// the turn on the spot (`turns/clock-hold.md`).
+//
+// **THE MODES A TURN ENDS THROUGH**, `[game+0x510]`, in the exe's own words: the
+// line each one's arm prints (`turns/mode-machine.md`; the exe's table of names,
+// 0x4D72B0, is one off from the machine from 11 on).
+//
+// | mode | the exe's words | entered |
+// | ---- | --------------- | ------- |
+// | 11 | "Waiting for an animation to finish" (0x491838) | by a press whose clip runs (0x494584) |
+// | 12 | "RUN AWAY!!! %d" (0x491879), WALK AWAY MODE in the table | never: nothing writes a 12 |
+// | 13 | "Waiting for all objects to stop moving" (0x4918EA) | at the turn's end (0x4944DA), after a spent press's clip (0x494641), and by two beats of its own (0x495450, 0x4978CD) |
+// | 14 | the same (0x4919BF) | after a dying pig was watched (0x4919B0) |
+// | 15 | "Pig DYING" (0x491908) | by the pass over the hurt, on a dead pig (0x4977FC) |
+// | 16 | "Pig damaged" (0x4919DD) | by the same pass, on a living one (0x497868) |
+//
+// The two beats are the drop point's (lib/game/battle/settleBeat.ts) and the
+// sergeant's remark (lib/game/battle/sargeBeat.ts).
+//
+// No turn has a run-away phase: a pig that planted TNT runs in NORMAL MODE, on
+// four seconds of the turn clock (lib/game/spend.ts). **`walkAway` in this code
+// is the remake's own name for mode 13's wait**, not the exe's mode 12.
 //
 // What the mode is FOR is the pig that is in the water. The water block of the
 // per-pig ground update calls `Pig::MakeForShore` (0x472DD0) for every pig that
@@ -71,12 +92,12 @@ export const SOAK_BEFORE_SHORE = 5 * FRAME_SECONDS
 /**
  * The quiet the beat wants before the turn is handed on.
  *
- * The exe's mode 13 runs the same wait every other beat does — 0x495230, whose
- * tail is the fifteen QUIET frames of `0x415420` (`n = 15` at 0x4952BC, with
- * `[game+0x518]` up; turns/aftermath.md) — and its own countdown
- * `[game+0x4F0]` is zero for everything but the TNT-likes, whose per-skill
- * record carries 400 hundredths (0x4D7318, four seconds of ordinary play
- * instead). Fifteen frames at the battle's step are 0.6 s
+ * Mode 13's wait, 0x495240, ends on the fifteen QUIET frames of `0x415420`
+ * (`n = 15` at 0x4952BC, with `[game+0x518]` up; turns/aftermath.md) and has no
+ * countdown of its own. `[game+0x4F0]` is not one: it is the wait a skill's
+ * record carries, 400 hundredths on the two TNTs and zero on everything else
+ * (0x4D7318), and it is spent as turn clock in NORMAL MODE (0x494598..0x494607;
+ * lib/game/spend.ts). Fifteen frames at the battle's step are 0.6 s
  * (`scale/frame-rate.md`, 0x48F02B).
  */
 export const WALK_AWAY_QUIET = fromExeFrames(BEAT_QUIET_FRAMES)
@@ -154,7 +175,7 @@ export interface WalkAway {
  *
  * `settle` is the quiet it ends on: the wait asks for fifteen quiet frames when
  * `[game+0x518]` is up and ONE when it is down (0x4952BC, `turns/aftermath.md`).
- * The end of a turn is the fifteen (`WALK_AWAY_QUIET`); the WALK AWAY a
+ * The end of a turn is the fifteen (`WALK_AWAY_QUIET`); the mode 13 a
  * jetpack's pilot is in with the turn kept is the one (lib/game/battle/wade.ts).
  */
 export function beginWalkAway(
