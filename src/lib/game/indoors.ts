@@ -232,6 +232,16 @@ export interface Indoors {
   goIn(pig: Pig, mount: Building, footing: LocomotionState): void
   /** Which building this pig is in, or null. */
   inside(pig: Pig): Building | null
+  /**
+   * **The body's point of a pig inside, or null for one outside**: the body of
+   * the mount it is seated in (lib/game/mountCentre.ts). `[exe]` the building's
+   * seat 0x4400B0 writes all three axes of the pig's body from the building's
+   * (0x440124..0x44018D), and the vehicle's 0x49A490 from the hull's
+   * (0x49A5F2..0x49A652): `objects/inside-update.md` § The smoke for a pig
+   * inside. `pig.position` keeps the pig's own height, so whatever needs the
+   * body of a pig inside asks here.
+   */
+  seatedAt(pig: Pig): Point | null
   /** How many pigs are in this one. */
   occupants(id: number): number
   /** The side of the pig on its list longest, 0x43F910, or null when it is
@@ -423,29 +433,30 @@ export function createIndoors(
    * two in the map's record order puts it (`seatOf`).
    */
   const seatIn = (pig: Pig, building: Building): void => {
-    const at = seatOf(pig, building)
-    pig.position.x = at.x
-    pig.position.z = at.z
-    pig.heading = at.heading
+    const seat = seatOf(pig, building)
+    pig.position.x = seat.box.x
+    pig.position.z = seat.box.z
+    pig.heading = seatHeading(seat)
   }
 
   /**
-   * **Where a pig in `building` ends each frame.** `[exe]` the building's seat
-   * 0x4400B0 seats every pig on its own list that is in a building, with no
-   * test of which (0x4400CE), and the world step runs the buildings' updates in
-   * the object list's order, which is the POG's record order: the later
-   * building's seat is the one left standing (`objects/building-to-vehicle.md`
-   * § A pig listed in two buildings; `objects/load-order.md`). `buildings` is in
-   * record order (`createIndoors`). A vehicle seats only its own.
+   * **The mount a pig in `building` is seated at as each frame ends.** `[exe]`
+   * the building's seat 0x4400B0 seats every pig on its own list that is in a
+   * building, with no test of which (0x4400CE), and the world step runs the
+   * buildings' updates in the object list's order, which is the POG's record
+   * order: the later building's seat is the one left standing
+   * (`objects/building-to-vehicle.md` § A pig listed in two buildings;
+   * `objects/load-order.md`). `buildings` is in record order (`createIndoors`). A
+   * vehicle seats only its own.
    */
-  const seatOf = (pig: Pig, building: Building): { x: number; z: number; heading: number } => {
+  const seatOf = (pig: Pig, building: Building): Building => {
     let last = building
     if (building.mount === 'building') {
       for (const one of buildings) {
         if (one.mount === 'building' && listOf(one.id).some((node) => node.pig === pig.id)) last = one
       }
     }
-    return { x: last.box.x, z: last.box.z, heading: seatHeading(last) }
+    return last
   }
 
   const insideOf = (pig: Pig): Building | null => {
@@ -495,6 +506,10 @@ export function createIndoors(
     holder,
     aboard: (id) => listOf(id).map((one) => one.pig),
     inside: insideOf,
+    seatedAt(pig) {
+      const mount = insideOf(pig)
+      return mount === null ? null : mountCentre(seatOf(pig, mount))
+    },
     reachable(pig) {
       if (held.has(pig.id)) return null
       const from = originOf(pig)

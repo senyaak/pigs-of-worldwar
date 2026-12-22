@@ -31,7 +31,7 @@
 import { AIM_UNITS } from './aim'
 import { fromExeSpeed } from './ballistics'
 import { originY } from './body'
-import { lobBody, mineTouching, pigTouching } from './bodyTouch'
+import { bodied, lobBody, mineTouching, pigTouching } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
 import { lobOf } from './grenade'
 import type { Lob, Lobbed } from './grenade'
@@ -48,6 +48,7 @@ import { fromExeY } from './terrain'
 import { flingVelocity } from './tumble'
 import type { Velocity } from './tumble'
 import type { ProjectileKind } from './waterContact'
+import type { Wrecks } from './wreck'
 import type { Emit } from './events'
 
 /** The droplet's kind, `id − 388` (0x431F8A). */
@@ -192,6 +193,9 @@ export const ENDS_A_DROPLET: ReadonlySet<ProjectileKind> = new Set([38, 39, 40, 
 /** What a droplet meets on its way, beside the pigs its touch scorches. */
 export interface DropletWorld extends ScorchWorld {
   pigs: () => Pig[]
+  /** …and who among them has no body to touch (lib/game/bodyTouch.ts,
+   * `bodied`). Optional the way `BlastWorld.buildings` is. */
+  buildings?: Pick<Wrecks, 'sheltered'>
   /** The map's boxes, met at the droplet's place as every lob meets them. */
   obstacles: Obstruction
   /** The crates, out of this engine's collision world (lib/game/bodyTouch.ts).
@@ -237,7 +241,7 @@ export function dropletMeets(
     }
   }
   const body = lobBody(shot, row)
-  const pig = pigTouching(body, shot.owner, false, world.pigs())
+  const pig = pigTouching(body, shot.owner, false, bodied(world.pigs(), world.buildings))
   if (pig !== null) {
     // The bearing is taken from the droplet's own place (0x44E8E0 at 0x477F7E).
     scorch(pig, { x: shot.x, y: shot.y, z: shot.z }, row, world, emit, shot.owner)
