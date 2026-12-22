@@ -91,7 +91,9 @@ brackets, the least and the most.
   25 to 35 % busy with the other sessions' work.
 - **And again** when the battle came to wait for its shaders before it is shown
   (#1520): the scene's rows, the whole load's, the renderer's longest and the
-  one after the load. 15 loads of each level, the machine 17 to 60 % busy.
+  one after the load. 15 loads of each level, the machine 17 to 60 % busy; the
+  GENERATE level's whole load over 15 more with its making on the worker, 18 to
+  27 % busy.
 
 **CAMP**
 
@@ -160,7 +162,7 @@ brackets, the least and the most.
 | the shadows | 2.5 (2.4–2.7) | 0.4 (0.3–0.6) | 1.7 (1.7–1.8) |
 | the game | 1.1 (1.0–1.1) | 1.1 (1.0–1.1) | 0.0 (0.0–0.0) |
 | the scene | 185.1 (172.8–219.9) | 66.6 (65.4–88.3) | 2.8 (2.7–5.1) |
-| the whole load | 415.0 (398.0–489.7) | 68.1 (66.8–90.0) | 12.5 (11.7–16.0) |
+| the whole load | 386.9 (373.8–410.4) | 68.1 (66.8–90.0) | 12.5 (11.7–16.0) |
 
 A block does not stop at a stage's end. The longest whole ones, and how much of
 each the thread was working rather than waiting:
@@ -214,7 +216,7 @@ With 67 to 84 % of the machine busy, half its processors taken on purpose, the
 least of three was 93 to 103 and no single load passed 114. On a GENERATE level
 it holds main's longest block of the first five stages to a frame, 16.7, over the
 least held of the three.
-The first frame has
-a ceiling of its own, 90: its least of three went up to 70 on a machine a third
-busy and its least of six was 46 to 64 with 58 to 84 % of it busy, and with the
-shaders of two looks left to it it never held under 97.
+
+The first frame has a ceiling of its own, 90: its least of three went up to 70 on
+a machine a third busy and its least of six was 46 to 64 with 58 to 84 % of it
+busy, and with the shaders of two looks left to it it never held under 97.
