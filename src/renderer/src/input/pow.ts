@@ -952,6 +952,8 @@ declare global {
         /** Whether a line of his is up. */
         saying(): boolean
         spoken(): string[]
+        /** Settles once the line last asked for has started or been given up. */
+        started(): Promise<void>
         /** What each of the 22 is, as far as the exe says — the MOMENT is read,
          * the WORDS are not, and no table in the game holds them. */
         list(): Record<number, string>

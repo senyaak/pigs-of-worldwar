@@ -12,6 +12,7 @@ import { copyFileSync, existsSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 
 import { expect, leaveBattle, test } from '../app'
+import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { PHASE_ENV, launchApp } from '../launch'
 import type { Launched } from '../launch'
 import { choose, labels, voices } from '../menu'
@@ -94,11 +95,14 @@ const barPrint = (page: Page): Promise<number> =>
     return print
   })
 
-/** Whether a line is moving through the bar's window. */
-const barMoving = async (page: Page): Promise<boolean> => {
+/** Steps the battle until the line in the bar's window has moved, 200 ms of it
+ * at the most: the bar's drop and its scroll both step within a thirtieth of a
+ * second (`SLIDE_FPS`, ui/briefingBar.ts). */
+const barMoves = async (page: Page, what: string): Promise<void> => {
+  await holdClock(page)
   const before = await barPrint(page)
-  await page.waitForTimeout(200)
-  return before !== (await barPrint(page))
+  await advanceUntil(page, what, async () => (await barPrint(page)) !== before, 200)
+  await letClockGo(page)
 }
 
 test('a network battle: held until the other machine answers; a leaver gone at the step\'s 5 seconds', async () => {
@@ -157,12 +161,13 @@ test('a network battle: held until the other machine answers; a leaver gone at t
     // R3, R4 — exe: 0x48CF5F, 0x4618B0, 0x4616B0: past 5 seconds of the
     // step's wait the leaver is handled: its line drops in at the top, its
     // pigs go without a sound, and the turn it held ends (0x461798..0x4617B4).
-    await expect.poll(async () => (await link(page))?.holding, { timeout: 12_000 }).toBe(false)
+    // Asked often, so the line is still on its way through the bar below.
+    await expect.poll(async () => (await link(page))?.holding, { timeout: 12_000, intervals: [100] }).toBe(false)
     expect((await bodies()).filter((id) => peerPigs.includes(id))).toEqual([])
     // The turn it held is over and nothing else is queued before the next one,
     // so what moves through the bar now is the leaver's line.
     expect(await link(page)).toEqual({ role: 'Free', holding: false })
-    expect(await barMoving(page), 'the leaver\'s line drops into the bar').toBe(true)
+    await barMoves(page, 'the leaver\'s line drops into the bar')
     await shoot(page, 'net-battle-left.png')
     // exe: 0x499170 leaves the side's pigs in state 8, and the verdict calls
     // such a side down (0x4990D0..0x499111, `objects/dead-pig-put-out.md`):
