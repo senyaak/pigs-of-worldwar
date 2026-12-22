@@ -417,9 +417,9 @@ export interface Battle {
    */
   setSpeaking(saying: boolean): void
   /**
-   * …and whether the SERGEANT is, which is what the beat between the walk away
-   * and the handover holds on (lib/game/sergeant.ts). The same road and the
-   * same reason as the one above.
+   * …and whether the SERGEANT is, which is what the beat between the wait at the
+   * turn's end and the handover holds on (lib/game/sergeant.ts). The same road
+   * and the same reason as the one above.
    */
   setSargeSpeaking(saying: boolean): void
   /** …as last told: a line of his still playing, `0x43BB10() == 3` — what a
