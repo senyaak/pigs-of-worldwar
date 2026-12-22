@@ -16,6 +16,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
 import { hud } from '../controller'
+import { advance, holdClock, letClockGo } from '../heldClock'
 import { openBattle } from '../load'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { provingGroundBlocks } from '../../src/lib/game/provingTerrain'
@@ -87,6 +88,7 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
   await openBattle(page, PROVING_GROUND)
   await expect.poll(async () => (await hud(page)).plates, { message: 'the camera has come to rest' }).toBe(FULLY_IN)
 
+  await holdClock(page)
   // The first dummy, hurt twenty points past what it had.
   const victim = await page.evaluate(() => {
     const { debug } = (window as unknown as DeathWindow).pow
@@ -102,13 +104,16 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
   })
   // exe: damage/dying-body.md § No blow kills on the spot, 0x467D23 — it stands
   // there, and goes on standing.
-  await page.waitForTimeout(2500)
+  await advance(page, 2500)
   const standing = await seen(page, victim)
   expect(standing.drawn, 'it is still on the field').toBe(true)
   expect(standing.plate, 'its plate is up, its health past nought').toBe(-20)
   expect(standing.acting, 'and the turn runs on').toBe(victim.acting)
   expect(standing.boots).toBe(0)
   await page.screenshot({ path: test.info().outputPath('alive-at-nothing.png') })
+  // From here the clock runs: what ends the turn waits for a voice too, which no
+  // held clock stops.
+  await letClockGo(page)
 
   // The clock runs out. The cut is one picture long, so the page itself looks
   // at every picture for it.
@@ -174,7 +179,11 @@ test('a pig brought to nothing stands with RIP over it until the turn ends, and 
   // the body is drawn, and what hides it is the camera moving (0x4A208B).
   expect(dying.plate, 'a dying pig keeps its plate').not.toBeNull()
   expect(dying.acting, 'the turn is not handed on yet').toBe(victim.acting)
-  await page.waitForTimeout(700)
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as DeathWindow).pow.debug.view()), {
+      message: 'the camera backs off'
+    })
+    .toBe('backOff')
   await page.screenshot({ path: test.info().outputPath('backing-off.png') })
 
   await expect

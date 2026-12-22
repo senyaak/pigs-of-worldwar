@@ -181,6 +181,7 @@ export const exposeDebug = (core: SceneCore): void => {
     sounds: () => sounds.played(),
     heard: () => sounds.heard(),
     barks: () => sounds.spoken(),
+    speakers: () => [...sounds.speakers()],
     platesUp: () => platesFade(core).level,
     missing: () => battle.view().missing,
     selecting: () => battle.situation().selecting,
