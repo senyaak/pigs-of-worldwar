@@ -550,6 +550,10 @@ export const exposeDebug = (core: SceneCore): void => {
     decoys: () => decoyArt.standing(),
     charging: () => battle.charging(),
     mayAct: () => battle.view().mayAct,
+    legs: () => {
+      const { airborne, windUp, getUp, jumpReadyIn } = battle.view().loco
+      return { airborne: airborne !== null, crouching: windUp > 0, gettingUp: getUp > 0, jumpReady: jumpReadyIn <= 0 }
+    },
     firing: () => battle.view().firing?.phase ?? null,
 
     shelter: () => {

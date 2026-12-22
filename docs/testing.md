@@ -319,6 +319,10 @@ await letClockGo(page)              // …and it runs on from there
 - **A sampler on `requestAnimationFrame`** (below) needs somebody to step under
   it: `Promise.all([sampler, advance(page, ms)])`, the sampler first
   (`e2e/002/camera.spec.ts`).
+- **A pig in the air and a turn's card are states too**: `pow.debug.legs()` says
+  whether the acting pig is airborne, crouched for a jump or getting up, and
+  whether its jump has recharged; `hud().startingSettled` says that the card's
+  first second is out and a press will be taken (`e2e/002/battle.spec.ts`).
 
 **It holds the page's time only**: `performance.now`, `Date`,
 `requestAnimationFrame` and the timers. What runs on, and what a spec waits on

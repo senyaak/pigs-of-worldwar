@@ -4,7 +4,6 @@ e2e/001/multiplayer.spec.ts
 e2e/001/network-battle.spec.ts
 e2e/001/promotion-hint.spec.ts
 e2e/002/audio.spec.ts
-e2e/002/battle.spec.ts
 e2e/002/bazooka-aim.spec.ts
 e2e/002/bazooka-jets.spec.ts
 e2e/002/bazooka.spec.ts
