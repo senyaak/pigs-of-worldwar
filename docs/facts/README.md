@@ -74,7 +74,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [knock-and-throw.md](knock-and-throw.md) — a flight bowls a pig over, a bullet's knock, damage throws
 - [launcher.md](launcher.md) — the dialog every start opens with, its three lists, what is remembered, its keys; the battle drawn at the mode's size, the rest at 640x480
 - [load-screen.md](load-screen.md) — the grunt that crosses the screen after every battle, before a one-player mission and back to the squad: its two branches, the nation, the overlay pig
-- [loading-page.md](loading-page.md) — the page a battle's level loads under: the campaign's mission page, or `loadmult.bmp` for a battle of more than one side; the bar it fills, and the PRESS ANY KEY hold only one side gets
+- [loading-page.md](loading-page.md) — the page a battle's level loads under: the campaign's mission page, or `loadmult.bmp` for a battle of more than one side; the bar it fills, the PRESS ANY KEY hold only one side gets, and what each of the 17 stages costs in each process
 - [loose-scenery.md](loose-scenery.md) — a breakable knocked loose: how it falls, turns and lands, that only the boots come back to rest, what wears it out, its box and its model
 - [map-limit.md](map-limit.md) — who the line holds, a thrown pig's walk home, the turn waiting for it
 - [map-records.md](map-records.md) — player counts, true world coordinates, spawn slots, the squad on its careers' markers, solidity

@@ -169,11 +169,16 @@ same version CI and the release build run on.
 npm install
 npm run dev        # start with HMR
 npm run typecheck    # TypeScript check
+npm run verify       # the quick checks at once: types, module boundaries, catches, listings, links
 npm run test:unit    # unit/ — the engine, no game installation needed
 npm run test:e2e     # build + e2e/, against your own installation
 npm run test:all     # both suites
 npm run dist         # package a Windows installer and zip into dist/
 ```
+
+`npm install` also switches on the repo's git hook ([.githooks/pre-push](.githooks/pre-push)):
+`git push` first runs `verify` over the last commit it would publish, and the
+check for exe listings over every one, and pushes nothing when one fails.
 
 The game launches borderless fullscreen. `--windowed` keeps a desktop
 window; `npm run dev` is windowed by default (`--fullscreen` overrides),

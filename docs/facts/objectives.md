@@ -265,8 +265,10 @@ object is finished.
   blast marker in camera mode 2, which drops it (0x4327FE, 0x4357F9..0x435886),
   so the crate turn meets the follow camera with no subject and the crate is
   not followed (`turns/crate-turn-camera.md` § The blast marker). The remake
-  raises mode 2 only after a SUICIDE and a strike bomb, so after any other
-  shot the crate is watched. Which projectile kinds clear the marker's flag,
+  raises mode 2 only after a SUICIDE, a SHOCKWAVE and a strike bomb, so after
+  any other shot the crate is watched; after a SHOCKWAVE the view stops dead
+  where the exe chases its user ([camera.md](camera.md) § Known gaps of the
+  blast view). Which projectile kinds clear the marker's flag,
   and the follow camera on a pig (SHOCKWAVE, a blade's hit, the madness gas,
   `EndTurn`) — the crate left alone and the chase behind that pig — are open
   in the same note.
