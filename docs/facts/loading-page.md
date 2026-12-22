@@ -94,9 +94,9 @@ brackets, the least and the most.
   main, the whole load's length and main's longest block. 15 loads, the machine
   25 to 35 % busy with the other sessions' work.
 - **And the GENERATE level once more**, with both of the last two in: its first
-  five rows, the whole load's row and its three blocks of the load, one reading. 5 loads, the
-  machine 43 to 49 % busy. What either of the two gave for that level by itself
-  is not in the tables.
+  five rows, the whole load's row and its three longest blocks in the load, all of
+  one reading. 5 loads, the machine 43 to 49 % busy. What either of the two gave
+  for that level by itself is not in the tables.
 
 **CAMP**
 
@@ -185,8 +185,8 @@ What they are, by the same spec with a CPU profile in the trace
   (`three/scene.ts`), the ground, the engine, the props and the squads built
   (`three/battle.ts`).
 - **The renderer's second is work.** On the two maps it is a piece of what is read
-  together, under 18 in every load, by the profile most of it the browser's own and in no
-  script of the game's. On a GENERATE level it is the ground's answer taken in,
+  together, under 18 in every load, by the profile most of it the browser's own
+  and in no script of the game's. On a GENERATE level it is the ground's answer taken in,
   about 15. The worker's answer is the last of the five to land there, the
   dashboard's art being in long before, so the fielding follows in the same piece
   and makes it 26.
