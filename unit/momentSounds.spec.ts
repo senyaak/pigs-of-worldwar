@@ -18,6 +18,7 @@ import { panGains } from '../src/renderer/src/audio/placing'
 import { burst, SUICIDE_EFFECT_ID, LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { isBog } from '../src/lib/game/breakable'
 import { DeathKind } from '../src/lib/game/corpses'
+import { ClipNoise } from '../src/lib/game/clipNoises'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { MapObject } from '../src/lib/formats/pog'
 import { targetsOf } from '../src/lib/game/targets'
@@ -185,25 +186,12 @@ const heardAt = (event: BattleEvent, at: number): Heard[] => {
   }
 }
 
-test('#250 R1 the doorway snorts P_SNORT2 at volume 40..55, pitch 90..121', { tag: '@nodata' }, () => {
-  const snort: BattleEvent = { kind: 'snorted', pig: 1, at: AT }
+test('#250 R1 the doorway\'s snort is P_SNORT2, at the volume and pitch the arm rolled', { tag: '@nodata' }, () => {
   // exe: anim/moment-sounds.md § Going in and coming out, 0x473999 → 0x473DEB..0x473E49 —
-  // Sound::Play(0x58 P_SNORT2, 0x28 + (rand & 0xF), 0x5A + (rand & 0x1F))
-  const low = heardAt(snort, 0.9999)
-  const high = heardAt(snort, 0)
-  expect(low.map(({ name }) => name)).toEqual(['P_SNORT2'])
-  expect(low[0].gain).toBeCloseTo(0.4, 6)
-  expect(low[0].rate).toBeCloseTo(1.21, 6)
-  expect(high[0].gain).toBeCloseTo(0.55, 6)
-  expect(high[0].rate).toBeCloseTo(0.9, 6)
-})
-
-test('#250 R1 the effort is P_EXERT at the same 40..55, 90..121', { tag: '@nodata' }, () => {
-  // exe: 0x473C0A — Sound::Play(61 P_EXERT, 0x28 + (rand & 0xF), 0x5A + (rand & 0x1F))
-  const low = heardAt({ kind: 'exerted', pig: 1, at: AT }, 0.9999)
-  expect(low.map(({ name }) => name)).toEqual(['P_EXERT'])
-  expect(low[0].gain).toBeCloseTo(0.4, 6)
-  expect(low[0].rate).toBeCloseTo(1.21, 6)
+  // Sound::Play(0x58 P_SNORT2, …); the 40..55 and 90..121 are unit/clipNoises.spec.ts's
+  expect(heard({ kind: 'clipNoise', pig: 1, noise: ClipNoise.Snort2, volume: 40, pitch: 121, at: AT })).toEqual([
+    { name: 'P_SNORT2', gain: 0.4, rate: 1.21 }
+  ])
 })
 
 test('#250 R1 the coin-flip fart, its coin come up: P_FART1..3 at 50..65, 100..115', { tag: '@nodata' }, () => {

@@ -84,7 +84,11 @@ export const advanceHands = (
     // …and a building's barrel jumps to it, which keys the gun's motor
     // (lib/game/battle/gun.ts).
     readyBarrel(core, acting, was)
-    state.readying = drawSeconds(acting.holding, core.clips)
+    // On foot only: `ReadyWeapon` puts no draw clip on a pig inside a mount, whose
+    // weapon is out at once (0x4690D5..0x4690DB, 0x4691B1..0x4691D2), so nothing of
+    // the clip is heard there and nobody heaves (lib/game/heave.ts).
+    const seated = core.indoors.inside(acting) !== null
+    state.readying = seated ? 0 : drawSeconds(acting.holding, core.clips)
     if (state.readying > 0) anim.playOnce(acting, weapon.readyClip)
   }
   state.readying = Math.max(0, state.readying - delta)

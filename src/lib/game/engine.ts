@@ -647,16 +647,17 @@ export function createEngine(parts: EngineParts): Engine {
     { pigs, anim, clips: world.clips, query, acting: () => game.currentPig, pose },
     bus.emit
   )
-  /** …and the throw's heave, clip 19's event 22: a grunt, the fatigue, and on a
-   * cold map a breath (lib/game/heave.ts). */
-  const heave = createHeave({ pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map) }, bus.emit)
+  /** One of the exe's `rand()`s, 0..0x7FFF, off the battle's own stream: what the
+   * clips' events below roll. */
+  const roll = (): number => Math.floor(random() * 0x8000)
+  /** …and the heave, event 22 on the throw, the standing jump, the blade, the
+   * heavy weapon's draw and more: a grunt, the fatigue, and on a cold map a
+   * breath (lib/game/heave.ts). */
+  const heave = createHeave({ pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map), roll }, bus.emit)
   /** …and event 25 on the run cycle and four clips more: a winded pig pants,
    * its pitch rolled off the battle's stream (lib/game/panting.ts). */
-  const panting = createPanting(
-    { pigs, anim, clips: world.clips, roll: () => Math.floor(random() * 0x8000) },
-    bus.emit
-  )
-  /** …and every clip's own noises, events 20..66: the groans, sighs, shivers,
+  const panting = createPanting({ pigs, anim, clips: world.clips, roll }, bus.emit)
+  /** …and every clip's own noises, events 16 and 20..66: the groans, sighs, shivers,
    * whimpers, brushes, scrapes, flaps and whoops, rolled off the battle's
    * stream (lib/game/clipNoises.ts). The whoop asks whether the dying pig is
    * watched and whether the game is over, both answered at the frame. */
@@ -667,7 +668,7 @@ export function createEngine(parts: EngineParts): Engine {
       clips: world.clips,
       pose,
       cold: idleColdFor(world.map),
-      roll: () => Math.floor(random() * 0x8000),
+      roll,
       ground: (x, z) => query.height(x, z),
       watchingDying: () => corpses.watching() !== null,
       ending: () => battle.situation().ending
