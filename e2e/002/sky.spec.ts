@@ -17,6 +17,7 @@ import { existsSync } from 'node:fs'
 import { expect, test } from '../app'
 import { PHASE_ENV, GAME_DIR } from '../launch'
 import { hold, swapMap } from '../controller'
+import { advance, holdClock, letClockGo } from '../heldClock'
 import type { Page } from '@playwright/test'
 import { MAP_SKY, SKY_ARCHIVES, skyArchiveFor, weatherFor } from '../../src/lib/game/sky'
 import { parseArchive } from '../../src/lib/formats/mad'
@@ -177,14 +178,16 @@ test('the battle comes up under it, and it rides the eye', async ({ app }) => {
   })
 
   // …and it is snowing on it, which is the training ground's own mood.
+  await holdClock(page)
   const falling = await weatherState(page)
   expect(falling).toMatchObject({ kind: 'snow', flakes: 128, layers: 8, onScreen: 128 })
   // **AND IT IS ACTUALLY FALLING.** The first pass of this drew a perfectly
   // correct field of flakes that hung still, because the layer that was
   // brightest was also the slowest — a count of sprites says nothing about
   // that and neither does one frame (three/weather.ts).
-  await page.waitForTimeout(400)
+  await advance(page, 400)
   const later = await weatherState(page)
+  await letClockGo(page)
   // Virtual pixels DOWN a 480-tall screen, and the sign is the point: handed
   // the camera's pitch bare the whole field rose, which is what a signed
   // measurement catches and a count of sprites never would. The exe's own rate

@@ -29,6 +29,10 @@
 // clip has played out, through the end-of-sequence byte map that hands 56 to
 // the fire dispatcher (0x473638, `weapons/espionage.md`).
 //
+// The arm then asks for camera mode 2 and hands the camera nothing (0x47CD26),
+// so the pig that used it stays the view's subject (`weapons/fire/
+// shockwave-camera.md`; lib/game/blastCamera.ts, `stand`).
+//
 // Pure, seconds, game space — like the rest of lib/game.
 
 import { SUICIDE_EFFECT_ID, burst } from './blast'
@@ -43,6 +47,7 @@ import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
 import type { Emit } from './events'
+import type { BlastCamera } from './blastCamera'
 
 /** **Fifteen points at the core** — `0x780` = 1920 in 128ths, the last
  * argument the arm hands the burst (0x47CD06). */
@@ -60,6 +65,8 @@ export const SHOCKWAVE_FORCE = 9750
 export interface ShockwaveWorld extends BlastWorld {
   /** How long every clip runs — the burst lands at the end of clip 81. */
   clips: ClipTiming[]
+  /** The camera the arm asks for mode 2 (lib/game/blastCamera.ts). */
+  camera: Pick<BlastCamera, 'stand'>
 }
 
 export interface Shockwave {
@@ -108,6 +115,8 @@ export function createShockwave(world: ShockwaveWorld, emit: Emit): Shockwave {
       emit,
       pig.id
     )
+    // …and then mode 2, the pig still the camera's subject (0x47CD26).
+    world.camera.stand(pig)
     // A slot a crate handed over runs out; the last one puts the hands away
     // when the clip ends (0x46E3EE, `weapons/melee.md`), as the MEDIC's does.
     if (amountOf(pig.carrying, SKILL.SHOCKWAVE) === 0) pig.holding = null

@@ -551,6 +551,10 @@ export const exposeDebug = (core: SceneCore): void => {
       return { inside: view.inside?.id ?? null, doorway: view.doorway?.id ?? null, drawn }
     },
     frame: () => state.lastFrame,
+    clock: () => {
+      const { step, timeLeft } = engine.snapshot()
+      return { step, timeLeft }
+    },
     view: () => state.lastView,
     brain: () => ({ remote: true, ...link.brainTally }),
     aftermath: () => battle.view().aftermath !== null,

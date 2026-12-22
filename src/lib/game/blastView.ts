@@ -1,5 +1,5 @@
 // CAMERA MODE 2 AFTER A BLAST: the view that holds where it stood when a pig
-// blew itself up, and follows the pig the blast throws.
+// blew itself up or used SHOCKWAVE, and follows the pig the blast throws.
 //
 // Read whole in `weapons/fire/follow-camera.md` (the disasm repo): the handler
 // 0x4A1320..0x4A19DA, the picker 0x4A0250, the re-pick test 0x4A0320, the
@@ -24,12 +24,20 @@
 //   between level and 67.5° down, 0x40 a frame per arrow; while it is held
 //   the camera follows nothing; 1.5 s after release it resumes.
 //
+// 56 SHOCKWAVE leaves its pig standing, and that pig is the view's subject for
+// as long as it is up (`weapons/fire/shockwave-camera.md`, 0x4A1459): with
+// nobody else followed the turning takes it (0x4A1668..0x4A1682), so the camera
+// stays on it from the start and comes back to it instead of freezing. Its
+// opening always raises the turning latch (`BURST_SLOTS`), before anybody
+// thrown can be picked; a flyer is taken only at a three-second look.
+//
 // **The exe's defect is built as it has it** (§ A defect of the exe,
 // docs/facts/exe-fixes.md): the test that starts the turning (0x4A184B..
 // 0x4A1871) reads two stack slots only the approach's call writes (0x4A1578),
 // and only on frames the approach moves the camera, and it skips the 0xFFF
-// wrap. The remake keeps what the last moving frame wrote (`leftover`), and a
-// fresh view's slots hold 0: the remake has no stack leftovers, the reading
+// wrap. The remake keeps what the last moving frame wrote (`leftover`). What the
+// slots hold when the view opens is the opener's to say: after SHOCKWAVE what
+// its burst left there, after SUICIDE and a strike's bomb 0, the reading
 // `[pig+0x80]` takes in lib/game/walkMemory.ts.
 //
 // The exe's arithmetic, as lib/game/targetView.ts carries it: positions are
@@ -72,6 +80,23 @@ export const STEEPEST_PITCH = 0xd00
 export const LATCH_YAW = 300
 /** …or a pitch more than 150 off it (0x4A186C). */
 export const LATCH_PITCH = 150
+
+/** The two stack slots the turning latch reads, `[esp+0x18]` and
+ * `[esp+0x1C]`. */
+export interface LatchSlots {
+  yaw: number
+  pitch: number
+}
+/** The slots with nothing in them. */
+export const EMPTY_SLOTS: LatchSlots = { yaw: 0, pitch: 0 }
+/** …and as SHOCKWAVE's burst leaves them (`weapons/fire/follow-camera.md`
+ * § A defect of the exe): its effect's constructor puts a code address in the
+ * pitch's (0x487CA8) and a stack address in the yaw's (0x487CAD), and nothing
+ * writes either again before the opening's test. Both are far past
+ * `LATCH_YAW` and `LATCH_PITCH` off any angle, so the latch goes up whatever
+ * the look is. The stack address is the machine's; the code address stands for
+ * it. */
+export const BURST_SLOTS: LatchSlots = { yaw: 0x4bb92a, pitch: 0x4bb92a }
 /** The hand lets go 150 hundredths after its last frame (0x4A163B). */
 export const HAND_BACK = 150
 /** A slow pig is let go only past 300 hundredths since the follow last
@@ -89,9 +114,11 @@ export const SUICIDE_REACH = 0xfa0
 /** Row 2's distance alone, 7500 (0x4D9534): `[cam+0x7A]` is 0 when
  * `SetSubject` hands the camera a new subject (0x49ECD6, 0x49ED5C) and only
  * the suicide's `0x49F6D0` sets it for mode 2 — so a marker handed over
- * before `SetMode(2, 0)` (0x434212, 0x435878) leaves the probe 7500
+ * before `SetMode(2, 0)` (0x434212, 0x435878) leaves the probe 7500, and so
+ * does SHOCKWAVE, which hands nothing over: the acting pig has been the
+ * subject since the turn opened
  * (`weapons/fire/shockwave-camera.md` § The probe reaches 7500, not 4000). */
-export const MARKER_REACH = 7500
+export const ROW_REACH = 7500
 
 /** What the camera was handed as its subject (`[cam+0x54]`). Only a pig is
  * kept: `[S+0x38]` 0x1357 (0x4A1452). */
@@ -146,9 +173,9 @@ export interface BlastView extends ProbeMemo {
   since: number
   /** The battle clock, hundredths (`[0x520878]`). */
   clock: number
-  /** The two stack slots the turning latch reads, `[esp+0x18]` and
-   * `[esp+0x1C]`: what the approach's last moving frame wrote (the defect). */
-  leftover: { yaw: number; pitch: number }
+  /** What the approach's last moving frame wrote in the latch's two slots, or
+   * what they held when the view opened (the defect). */
+  leftover: LatchSlots
   /** The probe's reach: row 2's 7500 plus `[cam+0x7A]`. */
   reach: number
 }
@@ -318,7 +345,8 @@ export function stepBlastView(view: BlastView, pigs: readonly BlastPig[], ground
  * `subject` just handed to it: `[cam+0x5C]` down (0x49F798), the arm — the
  * entry latch down, the follow's start stamped, a pick (0x49F8F3..0x49F908)
  * — and the tail — not held — and the handler once (0x49FDB4..0x49FDC7).
- * `SetSubject` keeps only a pig as the one followed (0x49EC38).
+ * `SetSubject` keeps only a pig as the one followed (0x49EC38). `slots` is
+ * what the turning latch's two slots hold as it opens.
  */
 export function openBlastView(
   camera: Spot,
@@ -326,7 +354,8 @@ export function openBlastView(
   subject: BlastSubject,
   pigs: readonly BlastPig[],
   ground: GroundAt,
-  reach: number
+  reach: number,
+  slots: LatchSlots
 ): BlastView {
   const view: BlastView = {
     camera: wholeSpot(camera),
@@ -340,7 +369,7 @@ export function openBlastView(
     heldAt: 0,
     since: 0,
     clock: 0,
-    leftover: { yaw: 0, pitch: 0 },
+    leftover: { ...slots },
     memo: 0,
     reach
   }
