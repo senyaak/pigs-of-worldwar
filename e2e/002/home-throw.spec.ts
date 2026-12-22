@@ -125,15 +125,16 @@ test('the acting pig is thrown by the one running home, a point down, and its tu
   await advanceUntil(page, 'the other never ran up to it', async () => (await nodeOf(page, runner.id)).x < STANDS_AT - 200)
   await page.screenshot({ path: test.info().outputPath('running-home.png') })
 
+  // exe: 0x47752F — one point a touch; the running one, the faster of the two, may well
+  // catch it up for another before it is far off.
+  await advanceUntil(page, 'the acting pig lost nothing', async () => (await hud(page)).health !== before.health)
+  expect((await hud(page)).health).toBe(before.health - 1)
   // exe: 0x47751F — 45 degrees up, away from the running one.
   await advanceUntil(page, 'the acting pig was never drawn off the ground', async () => {
     const now = await nodeOf(page, acting.id)
     return stood.y - now.y > 100 && now.x < stood.x - 100
   })
   await page.screenshot({ path: test.info().outputPath('acting-pig-thrown.png') })
-  // exe: 0x47752F — one point.
-  expect((await hud(page)).health).toBe(before.health - 1)
-
   // exe: 0x467C56..0x467C6B — and the turn with it.
   const ground = (await nodeOf(page, runner.id)).y
   let highest = ground
