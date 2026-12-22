@@ -1,45 +1,86 @@
-// A CLASS'S THREE MODELS in one nation's skins, off the disk: what every pig
+// CLASSES' THREE MODELS in one nation's skins, off the disk: what every pig
 // drawn whole is made of, in the battle and on the front end's screens alike
 // (three/pigBodies.ts).
+//
+// A nation is ONE read, whatever classes of it are wanted: its skin archive is
+// decoded whole for each read, and that is what the stage costs
+// (docs/facts/loading-page.md § What a load costs).
 
-import { BodyModel } from '../../../lib/game/detailLevel'
-import { SKIN_ARCHIVES } from '../../../lib/game/nations'
-import type { skinOf } from '../../../lib/game/nations'
-import type { Bone, LoadModelResult } from '../api'
+import { BodyModel, threeBodies } from '../../../lib/game/detailLevel'
+import { SKIN_ARCHIVES, skinOf } from '../../../lib/game/nations'
+import type { Bone } from '../api'
 import type { BodyArts } from '../three/pigBodies'
-import { bodyNames } from '../three/soldiers'
+import { artFor, bodyNames } from '../three/soldiers'
 import type { Dress } from '../three/soldiers'
+import type { SoldierArt } from '../three/squad'
 
 /** The models' archive, the same one every pig comes out of. */
 export const CHAR_ARCHIVE = 'Chars/british.mad'
 
-export type LoadBodiesResult = { ok: true; arts: BodyArts; skeleton: Bone[] } | { ok: false; error: string }
+/** The three of a class, in the order they are asked for. */
+const THREE = [BodyModel.Finest, BodyModel.Middle, BodyModel.Coarsest] as const
 
-export async function loadBodies(base: Dress, skin: ReturnType<typeof skinOf>): Promise<LoadBodiesResult> {
-  const names = bodyNames(base)
+export type LoadBodiesResult =
+  | {
+      ok: true
+      /** One for each class asked for, in that order. */
+      arts: BodyArts[]
+      skeleton: Bone[]
+    }
+  | { ok: false; error: string }
+
+/** The bodies of `bases` in one skin. */
+export async function loadBodies(bases: readonly Dress[], skin: ReturnType<typeof skinOf>): Promise<LoadBodiesResult> {
   // Skin 0 is British and its archive is the one paired with the models, so it
   // is asked for by omission.
-  const skins = skin === 0 ? undefined : SKIN_ARCHIVES[skin]
-  const load = (which: BodyModel): Promise<LoadModelResult> =>
-    window.api.loadModel(CHAR_ARCHIVE, names[which], skins)
-  const [finest, middle, coarsest] = await Promise.all([
-    load(BodyModel.Finest),
-    load(BodyModel.Middle),
-    load(BodyModel.Coarsest)
-  ])
-  if (!finest.ok) return finest
-  if (!middle.ok) return middle
-  if (!coarsest.ok) return coarsest
-  // One archive of skins dresses all three, so one copy of it is kept.
-  const { textures } = middle
+  const loaded = await window.api.loadModels(
+    CHAR_ARCHIVE,
+    bases.flatMap((base) => THREE.map((which) => bodyNames(base)[which])),
+    skin === 0 ? undefined : SKIN_ARCHIVES[skin]
+  )
+  if (!loaded.ok) return loaded
+  // One archive of skins dresses them all, so one copy of it is kept.
+  const { models, textures, skeleton } = loaded
   return {
     ok: true,
-    arts: {
-      [BodyModel.Finest]: { model: finest.model, textures },
-      [BodyModel.Middle]: { model: middle.model, textures },
-      [BodyModel.Coarsest]: { model: coarsest.model, textures }
-    },
+    arts: bases.map((_, at) =>
+      threeBodies((which) => ({ model: models[at * THREE.length + THREE.indexOf(which)], textures }))
+    ),
     // One skeleton for the whole archive.
-    skeleton: middle.skeleton
+    skeleton
   }
+}
+
+/** A pig as far as its art goes: what it is and whose uniform it wears. */
+export interface DressedPig {
+  pigClass: number
+  nation: SoldierArt['nation']
+}
+
+export type LoadSoldiersResult = { ok: true; soldiers: SoldierArt[]; skeleton: Bone[] } | { ok: false; error: string }
+
+/** The nations of `pigs`, each once. */
+export const wornBy = (pigs: readonly DressedPig[]): DressedPig['nation'][] => [...new Set(pigs.map((pig) => pig.nation))]
+
+/**
+ * What every pig of a battle is dressed in: the classes each nation fields, in
+ * that nation's skins. One set PER NATION wearing it, since two uniforms share
+ * the same geometry and must not share the same `SoldierArt` (three/squad.ts).
+ * Asked pig by pig, because FINAL's six enemies wear six.
+ */
+export async function loadSoldiers(pigs: readonly DressedPig[]): Promise<LoadSoldiersResult> {
+  const uniforms = wornBy(pigs).map((nation) => ({
+    nation,
+    bases: artFor(pigs.filter((pig) => pig.nation === nation).map((pig) => pig.pigClass))
+  }))
+  const loaded = await Promise.all(uniforms.map(({ nation, bases }) => loadBodies(bases, skinOf(nation))))
+  const soldiers: SoldierArt[] = []
+  let skeleton: Bone[] = []
+  for (const [index, result] of loaded.entries()) {
+    if (!result.ok) return result
+    const { nation, bases } = uniforms[index]
+    soldiers.push(...bases.map((base, at) => ({ base, nation, models: result.arts[at] })))
+    skeleton = result.skeleton
+  }
+  return { ok: true, soldiers, skeleton }
 }
