@@ -390,10 +390,10 @@ test.describe('coming OUT of a VEHICLE', () => {
   })
 
   test('…the same test, off its numbers', { tag: '@nodata' }, () => {
-    // exe: objects/getting-inside.md, 0x47C94D — 0x20 in the exe's doubled heights.
-    expect(heightOnLeaving('vehicle', 0, -15)).toBe(0)
+    // exe: objects/getting-inside.md, 0x47C94D — 0x20, 32.
+    expect(heightOnLeaving('vehicle', 0, -31)).toBe(0)
     expect(heightOnLeaving('vehicle', 0, 30), 'under it').toBe(0)
-    expect(heightOnLeaving('vehicle', 0, -17), 'on something higher').toBe(-17)
+    expect(heightOnLeaving('vehicle', 0, -33), 'on something higher').toBe(-33)
   })
 
   test('faces along +x out of a hull stored at yaw zero', { tag: '@nodata' }, () => {
@@ -461,10 +461,10 @@ test.describe('coming OUT of a VEHICLE onto a WALL tile', () => {
   test('…only for a pig the toggle stood on the ground, and never out of a building', { tag: '@nodata' }, () => {
     // exe: objects/getting-inside.md, 0x47C95A — the IsBlocked test sits inside the
     // branch that stands him on the ground; the building's toggle (0x47CB13) has neither.
-    expect(wedgeOnLeaving('vehicle', 0, -15, true)).toBe(26)
+    expect(wedgeOnLeaving('vehicle', 0, -31, true)).toBe(26)
     expect(wedgeOnLeaving('vehicle', 0, 30, true), 'under it').toBe(26)
-    expect(wedgeOnLeaving('vehicle', 0, -17, true), 'on something higher').toBe(0)
-    expect(wedgeOnLeaving('vehicle', 0, -15, false), 'open ground').toBe(0)
+    expect(wedgeOnLeaving('vehicle', 0, -33, true), 'on something higher').toBe(0)
+    expect(wedgeOnLeaving('vehicle', 0, -31, false), 'open ground').toBe(0)
     expect(wedgeOnLeaving('building', 0, 0, true), 'a building').toBe(0)
   })
 })

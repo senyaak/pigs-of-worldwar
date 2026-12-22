@@ -130,11 +130,10 @@ test('it takes off from at least the clearance over the ground', { tag: '@nodata
   const { pig, pigs } = commando()
   const { jetpack } = rig(pigs)
   expect(jetpack.begin(pig, AIM_45)).toBe(true)
-  // exe: 0x47C790..0x47C7C0 — the root bone, raised to ground + 0x100 (a
-  // height, so halved into this world: lib/game/terrain.ts `fromExeY`). The
+  // exe: 0x47C790..0x47C7C0 — the root bone, raised to ground + 0x100. The
   // pig's hip is its feet here (a body with no art), so it is raised.
-  expect(jetpack.state().pack?.y).toBe(-LAUNCH_CLEARANCE)
-  expect(LAUNCH_CLEARANCE).toBe(128)
+  expect(jetpack.state().pack?.y).toBe(-256)
+  expect(LAUNCH_CLEARANCE).toBe(256)
   // …and a second take-off while one is up is refused.
   expect(jetpack.begin(pig, AIM_45)).toBe(false)
 })
@@ -204,7 +203,7 @@ test('ridden down: the pilot is thrown off the top and the pack bursts for twent
   // battle's own flight takes it from there.
   expect(knocked).toEqual([pig])
   expect(pig.position.y).toBe(-THROW_LIFT + pig.body.footOffset)
-  expect(THROW_LIFT).toBe(90)
+  expect(THROW_LIFT).toBe(180)
   // exe: 0x434F91 — the blast, effect 0x52, where the pack came down.
   const blast = events.find((event) => event.kind === 'blasted')
   if (blast === undefined || blast.kind !== 'blasted') throw new Error('the pack never burst')
@@ -691,11 +690,10 @@ test('doused R3 the pack sinks 32 a frame for 25 frames and is gone, quietly', {
   const doused = jetpack.state().pack
   if (doused === null) throw new Error('the pack was not doused')
   // exe: 0x437D34 — `[pack+0x86] = 0x19`; 0x435FA8..0x435FE0 lower the body
-  // 0x20 a frame (16 in this world, `fromExeY`), the first of them in the
-  // douse's own step S0 (`weapons/jetpack-doused.md` § When 0x22 is deleted,
-  // step by step).
+  // 0x20 a frame, the first of them in the douse's own step S0
+  // (`weapons/jetpack-doused.md` § When 0x22 is deleted, step by step).
   expect(SINK_FRAMES).toBe(25)
-  expect(SINK_STEP).toBe(16)
+  expect(SINK_STEP).toBe(32)
   expect(doused.sinking).toBe(SINK_FRAMES - 1)
   for (let k = 1; k < SINK_FRAMES; k++) {
     frame()

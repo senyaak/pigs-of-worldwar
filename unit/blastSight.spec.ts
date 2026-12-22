@@ -9,8 +9,7 @@
 // a projectile's box or the props whose `[obj+0x29]` is 0. A gas skips the
 // lines (`[ph+0x52]`, 0x40A12B). The worked case below is the note's own, run
 // by its script `blast-sight-rays.py`: a burst 20 above flat ground at x = 0
-// and a pig 1000 away. Heights in the note are the exe's, doubled against
-// ours (`fromExeY`).
+// and a pig 1000 away.
 
 import { test, expect } from '@playwright/test'
 
@@ -86,14 +85,14 @@ const record = (over: Partial<MapObject>): MapObject => ({
   id: 1,
   type: 0,
   x: 500,
-  // Its centre's elevation: a box 128 tall standing on the ground.
-  y: 64,
+  // Its centre's elevation: a box 256 tall standing on the ground.
+  y: 128,
   z: Z,
   yaw: -Math.PI / 2,
   pitch: 0,
   roll: 0,
   shape: 0,
-  box: { x: 32, y: 128, z: 512 },
+  box: { x: 32, y: 256, z: 512 },
   flags: 0x13f,
   contents: null,
   fields: new Int16Array(31),
@@ -192,7 +191,7 @@ test('R1 what never cuts a line: the props whose [obj+0x29] is 0, a box out of t
   expect([...CLEAR_MODELS].sort()).toEqual(
     ['AIRSHIP1', 'PIST', 'PP1', 'RADAR1', 'SWILL1', 'SWILL2', 'WIND2H', 'WIND2V', 'WIN_SH', 'WIN_SV'].sort()
   )
-  // A wall 128 tall of the collision world cuts both lines…
+  // A wall 256 tall of the collision world, the worked case's, cuts both lines…
   const solid = [record({})]
   expect(hidden(grenade(), PIG_CENTRE, sightWorld(FLAT, new ObstacleField(solid), solid, () => []))).toBe(true)
   // …and the same box as a windmill's sail cuts neither.
@@ -233,10 +232,9 @@ test('R1 a burst on the ground is hidden by it from a target over its own tile; 
   // landscape's slot 0x40C010 → 0x40B980 counts a line from a start on or
   // under the surface to a point over the same 512 tile as cut
   // (movement/heightfield-segment.md, the two-sided triangle test 0x40AEF0).
-  // An overhang 45 to 60 over the ground (ours, Y-down) cuts the upper line
-  // only.
-  const overhang = (x: number): Obstacle => ({ ...wall(200, 3, x), top: -60, bottom: -45, halfX: 20 })
-  const target = { x: 400, y: -40, z: Z }
+  // An overhang 90 to 120 over the ground cuts the upper line only.
+  const overhang = (x: number): Obstacle => ({ ...wall(200, 3, x), top: -120, bottom: -90, halfX: 20 })
+  const target = { x: 400, y: -80, z: Z }
   // On the ground at x = 100, the target over the same tile: the lower line is
   // cut by the ground, the upper one by the overhang.
   expect(hidden(grenade({ x: 100, y: 0, z: Z }), target, world([overhang(250)]))).toBe(true)

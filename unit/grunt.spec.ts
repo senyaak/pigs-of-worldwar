@@ -782,16 +782,16 @@ test('a friend BEYOND the foe is not in the way', { tag: '@nodata' }, () => {
 
 test('higher ground raises the barrel: the fire’s pitch is the straight line up to the foe', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
-  // The foe's soles are 500 ABOVE (Y-DOWN: smaller y), 2400 out — where no
+  // The foe's soles are 500 ABOVE (Y-DOWN: smaller y), 2550 out — where no
   // frame end of the aim's test flight lands on the near side of his box,
   // 80 along the line (unit/gunLine.spec.ts); at a quarter of the range one
   // does and the shot is declined.
-  const uphill = world({ holding: SKILL.RIFLE, foes: [foe({ y: -500, z: 2400 })] })
+  const uphill = world({ holding: SKILL.RIFLE, foes: [foe({ y: -500, z: 2550 })] })
   const order = afterWalk(brain, uphill)
   if (order.kind !== 'shoot') throw new Error(`no fire: ${order.kind}`)
   // exe: ai/aim-solver.md § The straight branch, 0x4157E9..0x4157F3 — the
   // pitch of the straight line to the target, in aim units.
-  expect(order.aim.pitch).toBe(Math.round((Math.atan2(500, 2400) / (2 * Math.PI)) * AIM_UNITS))
+  expect(order.aim.pitch).toBe(Math.round((Math.atan2(500, 2550) / (2 * Math.PI)) * AIM_UNITS))
   // exe: 0x446D3D — the aim step's preset full charge; a gun is unaimed.
   expect(order.aim).toMatchObject({ charge: GAUGE_FULL, aimed: false, mount: null })
 })

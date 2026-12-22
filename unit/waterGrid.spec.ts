@@ -154,10 +154,10 @@ test('R2 (#550) one 33×33 grid of 1024 quads under the map, its border at the l
   expect(record(records, 32, 32).x).toBeCloseTo(16384 + 128, 6)
   expect(record(records, 32, 32).z).toBeCloseTo(-16380 + 32 * 1024, 6)
   // exe: dll 0x1000B3AB — the border ring at the lowest vertex; 0x1000B39B..
-  // 0x1000B3A7 — every inside record 256 lower, in the exe's doubled space.
+  // 0x1000B3A7 — every inside record 256 lower.
   for (const [row, col] of [[0, 0], [0, 16], [32, 5], [7, 32]]) expect(record(records, row, col).elevation).toBe(40)
-  expect(record(records, 1, 1).elevation).toBe(40 - (256 * HEIGHT_SCALE) / 2)
-  expect(record(records, 16, 16).elevation).toBe(40 - (256 * HEIGHT_SCALE) / 2)
+  expect(record(records, 1, 1).elevation).toBe(40 - 256)
+  expect(record(records, 16, 16).elevation).toBe(40 - 256)
 })
 
 test('R2 (#550) the grid wears wat02 times (132, 132, 255) at alpha 0x80, drawn first of the world', { tag: '@nodata' }, () => {

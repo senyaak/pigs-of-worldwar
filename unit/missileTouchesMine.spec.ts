@@ -159,10 +159,7 @@ test('#628 R1 the mine is touched as its own box: 64 on every side, seated on th
   expect(MINE_HALF).toBe(32)
   const box = mineBox({ x: 100, y: 0, z: 200 })
   expect(box.half).toEqual([32, 32, 32])
-  // In the exe's space, where heights are doubled, Y-down kept
-  // (docs/facts/space-and-scale.md, lib/game/projectileBody.ts).
   expect(box.centre).toEqual({ x: 100, y: -32, z: 200 })
-  expect(fromExeY(MINE_HALF)).toBe(16)
 })
 
 test('#628 R1 a guided missile goes off on a laid mine\'s box', { tag: '@nodata' }, () => {

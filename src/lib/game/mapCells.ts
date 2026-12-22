@@ -19,7 +19,8 @@ export interface MapCells {
   /** The tile's flag byte: the type in bits 0..4, water 5, a mine 6, a wall
    * 7 (`terrain/notes.md`). 0 off the map. */
   flags(tx: number, tz: number): number
-  /** The cell's stored height word, the PMG's own number, up-positive. */
+  /** The cell's stored height word, up-positive: half the PMG's own number,
+   * toward zero (0x4A568B..0x4A5698). */
   height(tx: number, tz: number): number
 }
 
@@ -54,7 +55,10 @@ export const isOpen = (flags: number): boolean =>
 /**
  * **`Map::SampleHeight` (0x4A5140)** in the exe's own units: the ground at a
  * whole (x, z), clamped to ±0x3DFF, on the tile's two triangles, every
- * product shifted down 9 (`sar`, which floors), the sum doubled. Up-positive.
+ * product shifted down 9 (`sar`, which floors), the sum doubled. Up-positive,
+ * and the map file's own units: the doubling undoes the load's halving
+ * (`terrain/height.md`), so over a vertex it is the file's height, or one unit
+ * nearer 0 where that is odd.
  */
 export function sampleHeight(cells: Pick<MapCells, 'height'>, x: number, z: number): number {
   const cx = Math.max(-0x3dff, Math.min(0x3dff, x))
@@ -74,13 +78,15 @@ export function sampleHeight(cells: Pick<MapCells, 'height'>, x: number, z: numb
 }
 
 /** The cells of a terrain: the flag byte of the tile and the stored height
- * of its low-x, high-z vertex. */
+ * of its low-x, high-z vertex — the file's word halved toward zero, as
+ * `Map::Load` halves it before it fills the cells (`cdq; sub; sar 1`,
+ * 0x4A568B..0x4A5698). */
 export function cellsOf(query: Pick<TerrainQuery, 'tileAddress' | 'storedHeight'>): MapCells {
   return {
     flags: (tx, tz) => {
       const tile = query.tileAddress(cornerOf(tx) + TILE / 2, cornerOf(tz) + TILE / 2)
       return tile === null ? 0 : tile.type
     },
-    height: (tx, tz) => query.storedHeight(cornerOf(tx), cornerOf(tz + 1))
+    height: (tx, tz) => Math.trunc(query.storedHeight(cornerOf(tx), cornerOf(tz + 1)) / 2)
   }
 }

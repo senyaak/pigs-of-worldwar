@@ -84,11 +84,10 @@ test('R1 the falloff by distance: nothing off close by, three quarters at 8192, 
   expect(placedAt(70, { distance: 8192, bearing: 0 }).volume).toBe(52)
 })
 
-test('R1 the distance counts the height, in the exe\'s doubled space', { tag: '@nodata' }, () => {
-  // exe: 0x44E850 — the root of all three differences squared, made whole. The
-  // exe's heights are twice ours (docs/facts/space-and-scale.md).
+test('R1 the distance counts the height as it counts the ground', { tag: '@nodata' }, () => {
+  // exe: 0x44E850 — the root of all three differences squared, made whole.
   expect(distanceBetween(HERE, { x: 300, y: 0, z: 400 })).toBe(500)
-  expect(distanceBetween(HERE, { x: 300, y: -200, z: 0 })).toBe(500)
+  expect(distanceBetween(HERE, { x: 300, y: -400, z: 0 })).toBe(500)
   expect(distanceBetween(HERE, { x: 100, y: 0, z: 100 })).toBe(141)
 })
 

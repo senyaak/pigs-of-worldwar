@@ -116,11 +116,11 @@ test('#483 R1 a GRENADE touches a pig as a sphere of 64', { tag: '@nodata' }, ()
   const grenade = (off: number) => bodyOf(GRENADE_KIND, { x: PIG_SIDE + off, y: 0, z: 0 }, UNTURNED)
   expect(pigTouching(grenade(50), undefined, false, [pig])).toBe(pig)
   expect(pigTouching(grenade(70), undefined, false, [pig])).toBeNull()
-  // …and over the pig's head it reaches 64 of the exe's height over the box's
-  // top: 32 of this world's (`toExeY`).
+  // …and over the pig's head it reaches 64 over the box's top, 160 over
+  // its middle.
   const over = (off: number) => bodyOf(GRENADE_KIND, { x: 0, y: -160 - off, z: 0 }, UNTURNED)
-  expect(pigTouching(over(31), undefined, false, [pig])).toBe(pig)
-  expect(pigTouching(over(33), undefined, false, [pig])).toBeNull()
+  expect(pigTouching(over(63), undefined, false, [pig])).toBe(pig)
+  expect(pigTouching(over(65), undefined, false, [pig])).toBeNull()
 })
 
 test('#483 R2 the flying pack is a box 64 × 128 × 64, long along its flight', { tag: '@nodata' }, () => {

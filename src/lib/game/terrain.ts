@@ -18,43 +18,24 @@ import { headingOfYaw } from './targeting'
 const BLOCK_SPAN = TILES_PER_SIDE * TILE_STEP
 
 /**
- * How tall the world is, per unit of stored PMG height.
+ * How tall the world is, per unit of a map file's height: as tall as the file,
+ * which is the exe's own world.
  *
- * The exe doubles: `Map::SampleHeight` ends in `shl eax,1`,
- * `afAdjustMapHeights` in `Data/_d3d.dll` doubles again when it builds the
- * visible mesh, the map's own bounds are stored doubled, and the PMG loader
- * (0x4a5250) copies the int16 across untouched — so nothing halves it first.
- * Three sites, all checked.
+ * `[exe]` `terrain/height.md`: `Map::Load` halves every vertex height as it
+ * loads it (0x4A568B..0x4A5698), and everything that reads the ground doubles
+ * it back — `Map::SampleHeight` ends in `shl eax,1` (0x4A51F3, 0x4A5246), and
+ * the drawn ground's records are doubled alike. So **there is one vertical
+ * unit**: a height of the exe is that many of the file's units, and is written
+ * here as the exe has it. Only a copy of the exe's own sampler works on the
+ * halved word (lib/game/mapCells.ts, `cellsOf`).
  *
- * And yet a doubled CAMP plays as a mountain range: median slope 26.6°
- * against 14° at 1x, and it reads as stretched next to the original. The
- * remaster's yardstick is the original's look, so 1x it is, and the exe
- * finding stays written down in `movement/notes.md` with the
- * contradiction unresolved rather than quietly dropped.
- *
- * A candidate for what resolves it exists and has been CHECKED IN PLAY at
- * half model scale: it still breaks the map. Do not raise it again without
- * being asked to. The candidate is: the engine draws every body at half size
- * (`lib/game/scale.ts`), so the "reads as stretched" judgement was made
- * against models twice the size they should be. Halved models plus doubled
- * heights would stand a pig four times smaller against the relief. That
- * changes the TERRAIN, which is a separate decision from the models, and it
- * is deliberately not taken.
- *
- * Everything horizontal — the 512 tile, the world limits — is unaffected.
+ * It is not a setting: the maps' heights and the exe's agree at 1 alone.
  */
 export const HEIGHT_SCALE = 1
 
-/**
- * A vertical constant lifted from the exe, in OUR world. The exe's own
- * numbers are in its doubled space, so they follow HEIGHT_SCALE: change the
- * scale above and step-downs, standable relief and the rest keep meaning the
- * same thing about the same terrain.
- */
-export const fromExeY = (units: number): number => (units * HEIGHT_SCALE) / 2
+export const fromExeY = (units: number): number => units
 
-/** …and back: a height of OUR world in the exe's doubled space. */
-export const toExeY = (units: number): number => (units * 2) / HEIGHT_SCALE
+export const toExeY = (units: number): number => units
 
 /**
  * The swamp's terrain type. Nothing about it makes a pig scramble: that is
@@ -251,10 +232,10 @@ export class TerrainQuery {
    * The map's HIGHEST ground, in game space — so the most negative `height`
    * anywhere on it, y being down.
    *
-   * The exe keeps the same thing at `[landscape+0x30]`, filled at heightmap
-   * load with `max(h*2)` over every vertex (0x4A5789) in its own doubled
-   * units — which `fromExeY` halves back to exactly this. The MAP VIEW camera
-   * flies at it (lib/game/mapView.ts).
+   * The exe keeps the same thing at `[landscape+0x30]`, filled as the cells are
+   * with twice the stored word, the largest over every vertex (0x4A5789): the
+   * file's own height (`terrain/height.md`). The MAP VIEW camera flies at it
+   * (lib/game/mapView.ts).
    */
   readonly peak: number
   /** Per-cell region water levels (elevation units), null where dry. */
@@ -424,10 +405,11 @@ export class TerrainQuery {
   }
 
   /**
-   * The height the PMG STORES at the vertex nearest (x, z): its own signed
-   * word, up-positive, neither doubled nor scaled — what the exe's map cell
-   * holds at `+0` (`terrain/height.md`). The map's far edges are vertices of
-   * the last block, so the block is clamped onto the map. 0 off the map.
+   * The height the PMG STORES at the vertex nearest (x, z): the file's own
+   * signed word, up-positive. The exe's map cell holds half of it at `+0`,
+   * toward zero (0x4A568B..0x4A5698; lib/game/mapCells.ts, `cellsOf`). The
+   * map's far edges are vertices of the last block, so the block is clamped
+   * onto the map. 0 off the map.
    */
   storedHeight(x: number, z: number): number {
     const col = clampIndex(Math.floor((x - this.minX) / BLOCK_SPAN), BLOCKS_PER_SIDE - 1)

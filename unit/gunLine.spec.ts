@@ -210,11 +210,11 @@ test('R2: a pig on the line is its 160 × 320 × 160 box, square across', { tag:
   // every half-extent (0x4063A2..0x40640C): exactly 80 aside is on its face,
   // declined.
   expect(shoots(ask([], [pig(5, 2163, { x: 80 })]), 5000)).toBe(false)
-  // Feet 79 of ours (158 of the exe's) below the line's: its body is 2 over
-  // the shooter's soles, 158 under the shot — inside the box's 160, declined.
-  expect(shoots(ask([], [pig(5, 2093, { y: 79 })]), 5000)).toBe(false)
-  // Feet 81 of ours below: 162 under the shot, over the box's top — taken.
-  expect(shoots(ask([], [pig(5, 2093, { y: 81 })]), 5000)).toBe(true)
+  // Feet 158 below the line's: its body is 2 over the shooter's soles, 158
+  // under the shot — inside the box's 160, declined.
+  expect(shoots(ask([], [pig(5, 2093, { y: 158 })]), 5000)).toBe(false)
+  // Feet 162 below: 162 under the shot, over the box's top — taken.
+  expect(shoots(ask([], [pig(5, 2093, { y: 162 })]), 5000)).toBe(true)
 })
 
 test('R2: a frame end on a box’s face meets it', { tag: '@nodata' }, () => {
@@ -244,12 +244,12 @@ test('R2: the sphere of 14 meets a pig by the box-and-sphere test, within the sw
   // box's corner radius) + 64 = 259.96. A frame end 30 past each of three of
   // a pig's faces — 110 aside, 190 over its body, 110 along — is in
   // 0x404200's square (30² + 30² < 64²) and 245.6 from its centre: declined.
-  // The body is 160 over the feet, so feet 95 of ours (190 of the exe's)
-  // below the shooter's soles put it at −30.
-  expect(shoots(ask([], [pig(5, 784, { x: 110, y: 95 })]), 3000, FLAME)).toBe(false)
+  // The body is 160 over the feet, so feet 190 below the shooter's soles put
+  // it at −30.
+  expect(shoots(ask([], [pig(5, 784, { x: 110, y: 190 })]), 3000, FLAME)).toBe(false)
   // 40 past each — 120, 200, 120 — is still in the square (40² + 40² < 64²)
   // but 262.3 from its centre, out of reach: taken.
-  expect(shoots(ask([], [pig(5, 774, { x: 120, y: 100 })]), 3000, FLAME)).toBe(true)
+  expect(shoots(ask([], [pig(5, 774, { x: 120, y: 200 })]), 3000, FLAME)).toBe(true)
 })
 
 test('R2: the box of 15 meets a pig when the two boxes overlap', { tag: '@nodata' }, () => {
