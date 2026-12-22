@@ -15,8 +15,7 @@
   0x5E, 0x5D and 0x5F are nothing but puffs of particle types 0x20, 0x1F and
   0x21 (`effects/gas-cloud.md`): five at birth (0x489083), one more a step while
   the cloud's tick is under 20 (0x48B392), 24 in all. A puff has no velocity and
-  no gravity; it shivers −40..+39 a step on each axis (0x48A6D6..0x48A735), the
-  vertical in the map file's own unit, not halved. It is drawn for 12 pictures,
+  no gravity; it shivers −40..+39 a step on each axis (0x48A6D6..0x48A735). It is drawn for 12 pictures,
   `12.5·(40 + age)` world units across at 640x480, so 600 growing to 1700, and
   480 over the screen's height of that on a taller screen (0x4870E1, 0x4870DF;
   `effects/particle-sprite.md` § The size); a channel fades as
@@ -241,8 +240,7 @@ disasm repo.
   (0x4755EE..0x4755FF), and the fart sounds where the puff left. Each is five
   added sprites (0x488C57, recoloured at 0x48ABB8): (15,0,3), (15,0,0) and
   (0,15,0) of five bits. They leave at 10 a frame, climb faster and faster, 380
-  in an ear's twenty frames and 42 in the others' seven, at the map file's own
-  unit, not halved, and swell to 237.5 and 225 at 640x480; each shivers
+  in an ear's twenty frames and 42 in the others' seven, and swell to 237.5 and 225 at 640x480; each shivers
   −5..+4 a frame on every axis, off the battle's stream. The snort goes
   straight ahead (0x46D415); the ears' and the rump's go by the emitter's
   mirrored yaw ([../exe-fixes.md](../exe-fixes.md), "The emitter's puffs drift
