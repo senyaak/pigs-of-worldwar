@@ -155,8 +155,9 @@ test('R1 once the droplet is gone no puff is laid, and the last ones fade out wi
 })
 
 test('R1 a droplet burns its flame, and water douses it at once', { tag: '@nodata' }, () => {
-  // exe: § The spawn — the arm 0x4324BB hangs the flame on kinds 21 and 22, the
-  // droplet's 21 (lib/game/droplet.ts, `drawsNothing`); nothing else gets one.
+  // exe: § The spawn — the arm 0x4324BB hangs the flame on the droplet, kind 21
+  // (lib/game/droplet.ts, `drawsNothing`), and on 22, which the exe never builds
+  // (0x431F00); nothing else gets one.
   expect(flameCue({ skill: DROPLET, sinking: false })).toBe(FlameCue.Burns)
   expect(flameCue({ skill: 19, sinking: false })).toBe(FlameCue.None)
   // exe: § Its end — water's douse arm finishes the droplet's effect in the
