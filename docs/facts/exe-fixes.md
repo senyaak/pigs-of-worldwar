@@ -255,6 +255,26 @@ and a mistake in it stops it. The remake handles every defect the same way
 
 ## Defects built as the exe has them
 
+- **After a battle the menus play at eight tenths of the player's levels.** The
+  front end's entry hands the sound engine the army's MASTER and SFX times
+  EIGHT (0x426E62, 0x426E82), where VOLUME CONTROL and a battle's start hand it
+  the same bytes times ten (0x42B43E, 0x42B4D4, 0x4307D6..0x4307FD). So the
+  menus come back quieter than the knobs show, until a knob is stepped, which
+  mends that knob alone, or the next battle starts. Source:
+  `army/header-fields.md`; #805. Built as the exe has it: `reopenMenusSound` in
+  `audio/armySound.ts`, `MENU_SCALE` in `lib/game/volumeControl.ts`, pinned by
+  `unit/armySound.spec.ts`, `e2e/001/volume.spec.ts` and
+  `e2e/001/saveArmy.spec.ts`. A patch would hand it the bytes times ten. None
+  is written.
+- **A new team made after a battle starts quieter than the last one.** It takes
+  a tenth of what the engine stands at (0x42BC26 → 0x4822C6..0x482301), and
+  after a battle that is the menus' eight tenths: with no knob stepped since,
+  10 becomes 8, and after another battle and another new team 8 becomes 6. It
+  is saved so, and its battles play at those levels. Loading an army does not
+  read the engine, so a loaded one keeps its own. Source:
+  `army/header-fields.md`; #805. Built as the exe has it: `takeEngineSound` in
+  `audio/armySound.ts`, pinned by `unit/armySound.spec.ts`. The patch of the
+  defect above mends this one too. None is written.
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes
   the loaded team's keys and pad buttons the ones in force only while the
   rebound flag `[0x51AC54]` is clear (0x42C4E2); with it set the copy runs the
@@ -609,7 +629,8 @@ and a mistake in it stops it. The remake handles every defect the same way
   #917.
   Built as the exe has it in `lib/game/blastView.ts`: the slots keep what
   the last gliding frame wrote; a view opened by SHOCKWAVE starts with its
-  burst's leftovers (`BURST_SLOTS`), one opened by SUICIDE or a strike's bomb
+  burst's leftovers (`BURST_SLOTS`), one opened by SUICIDE, a strike's bomb,
+  a TNT the clock ran out over or the clock running out with empty hands
   with 0, as with `[pig+0x80]` above. The value a patch would take:
   the bearing and pitch from the camera to the pig followed, which the turning
   itself takes (0x4A1764). No patch is written.

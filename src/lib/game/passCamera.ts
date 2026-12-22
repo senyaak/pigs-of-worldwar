@@ -23,12 +23,15 @@
 // of the way to it on the flat and a fifth in height, and only when it is more
 // than 20 off.
 //
-// Not built: the look above its subject the mode before leaves behind
-// (`[cam+0x6C]` takes the old `[cam+0x7C]`, 0x49F78C), which the tail eases to
-// nothing. A turn ended by a shot or with an empty hand reaches the pass in
-// mode 2, which has none; only a weapon still in hand when the clock runs out
-// leaves mode 4's (`turns/crate-turn-camera.md`, 0x494466), and the turn's end
-// does not go through those modes here yet (senyaak/pigs-of-worldwar#782).
+// It looks above its subject by what the mode before leaves behind (`tilt`:
+// `[cam+0x6C]` takes the old `[cam+0x7C]`, 0x49F78C), and only while it backs
+// off: the cut aims at the body and leaves the tilt as it is, the tail eases it
+// toward none and adds it to the pitch (0x4A0DC7..0x4A0E35), where it rests 3
+// above (lib/game/handLook.ts). A turn ended by a shot or with an empty hand
+// reaches the pass in mode 2, which has none; a weapon still in hand when the
+// clock runs out leaves mode 4's (`turns/crate-turn-camera.md`, 0x494466;
+// lib/game/battle/runOut.ts). It goes on from one pig of the pass to the next:
+// mode 3 asked for in mode 3 changes nothing (0x49F755).
 //
 // Its frame is lib/game/pressCamera.ts's — x and z the ground plane, y HEIGHT —
 // and the arithmetic the exe's (lib/game/targetView.ts). Stepped one exe frame
@@ -37,6 +40,7 @@
 import { heldOffGround, probeElevation, wholeSpot } from './cameraProbe'
 import type { ProbeMemo } from './cameraProbe'
 import type { Pig } from './game'
+import { stepLook } from './handLook'
 import type { GroundAt, Spot } from './pressCamera'
 import { CUT_RANGE, cutSpot } from './subjectCut'
 import { bearingPitch, distance, ftol, rotate, spring, swing, turn, word } from './targetView'
@@ -81,6 +85,8 @@ export interface PassSubject {
  * long as mode 3 stands (lib/game/battle/state.ts, `visited`). */
 export interface Visited extends PassSubject {
   pig: Pig['id']
+  /** The look above its subject the mode before left, 4096ths. */
+  look: number
 }
 
 /** Mode 3's camera. */
@@ -95,6 +101,8 @@ export interface PassCamera extends ProbeMemo {
   extra: number
   /** It has cut to a dead pig and backs off from here on (`[cam+0x5C]`). */
   settled: boolean
+  /** The look above the subject in use, 4096ths, `[cam+0x6C]`. */
+  tilt: number
 }
 
 /** The cut, 0x4A1AB9..0x4A1C7F, aimed at the body. */
@@ -150,7 +158,10 @@ const backOff = (view: PassCamera, subject: PassSubject, ground: GroundAt): void
     }
   const aim = bearingPitch(view.camera, look)
   view.yaw = aim.yaw
-  view.pitch = aim.pitch
+  // The tail writes the pitch with the tilt in it, and the next step's probe and
+  // elevation read that one (0x4A0E22..0x4A0E35, 0x4A204B).
+  view.tilt = stepLook(view.tilt, 0)
+  view.pitch = turn(aim.pitch + view.tilt)
 }
 
 /** One step of the handler 0x4A19E0: the cut until it has settled on a dead
@@ -162,9 +173,10 @@ export const stepPassCamera = (view: PassCamera, subject: PassSubject, ground: G
 
 /**
  * `SetMode(3, 1)` on this pig: the handler runs once inside it (0x49FDC7), so
- * the camera is on its cut at once.
+ * the camera is on its cut at once. `tilt` is the look above its subject it
+ * starts with: what the mode before left, or what the pass's last pig did.
  */
-export const openPassCamera = (subject: PassSubject, ground: GroundAt): PassCamera => {
+export const openPassCamera = (subject: PassSubject, ground: GroundAt, tilt: number): PassCamera => {
   const view: PassCamera = {
     camera: wholeSpot(subject.body),
     yaw: 0,
@@ -172,6 +184,7 @@ export const openPassCamera = (subject: PassSubject, ground: GroundAt): PassCame
     look: wholeSpot(subject.body),
     extra: 0,
     settled: false,
+    tilt,
     memo: 0
   }
   stepPassCamera(view, subject, ground)

@@ -30,18 +30,17 @@ test.beforeAll(() => {
 })
 
 /**
- * [measured] this spec at POW_LOADS=15, 2026-12-22: over the 45 loads the
- * longest block was 69 to 95 ms, its median 89 on CAMP, 82 on TRENCH and 87 on
- * the GENERATE level. The ceiling is the slowest median and a third more. Read
- * again with the battle's shaders waited for (#1520), on a busier machine: 69 to
- * 127, the medians 91, 95 and 73, the least held 70, 77 and 69.
+ * [measured] this spec at POW_LOADS=15, 2026-12-22, the scene built in pieces
+ * (#1492): over the 45 loads the longest block was 22 to 50 ms, its median 33 on
+ * CAMP, 44 on TRENCH and 24 on the GENERATE level, the least held 28, 41 and 22.
+ * The ceiling is the slowest median and a third more. The scene as one piece is
+ * far over it: 69 at the least of 30 loads.
  *
  * It is the LEAST held of the loads that is put to it: a busy machine only
  * ever makes a block longer, so the least is the nearest to the work itself,
- * and work that is added to a block is in every load. With two thirds to four
- * fifths of the machine's processors taken, the least of three was 93 to 103.
+ * and work that is added to a block is in every load.
  */
-const CEILING_MS = 120
+const CEILING_MS = 60
 
 /**
  * [measured] this spec at POW_LOADS=15, 2026-12-22: the first frame after the

@@ -47,6 +47,10 @@ export const LOOK_SHARE = 0.3330000042915344
  * 0x4A0DDD). */
 export const LOOK_STILL = 2
 
+/** The `[cam+0x7C]` every `SetMode` writes first, and the look of a mode whose
+ * arm writes none of its own: the press view's among them (0x49F794). */
+export const NO_LOOK = 0
+
 /** 4096ths of a turn, as radians. */
 export const lookRadians = (units: number): number => (units * 2 * Math.PI) / 4096
 

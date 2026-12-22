@@ -43,6 +43,29 @@ export const gesturing = ({
   airStrike.running()
 
 /**
+ * Whether something the pig has pressed is still going: its sequence, its
+ * gesture, or anything it threw.
+ */
+const pressRunning = (core: BattleCore): boolean =>
+  core.attack.busy() ||
+  gesturing(core) ||
+  // THROWN, not planted: a charge lying at the pig's feet is exactly what it
+  // has to be able to run away from (lib/game/lobs.ts `thrown`).
+  core.grenades.thrown() > 0 ||
+  // …and a gun still shooting: a round in the air, or a burst between two
+  // rounds (lib/game/bullets.ts `busy`).
+  core.shots.busy()
+
+/**
+ * Whether the clock running out has to wait for the end of a press: the exe's
+ * modes 11 and 13..16 (0x4900FF..0x490132). The press view stands exactly while
+ * mode 11 waits for the clip of the skills that have one
+ * (lib/game/pressView.ts). 34's targeting view is no press: it stands in normal
+ * mode with nothing fired, and the run-out ends the turn under it.
+ */
+export const pressHoldsTurn = (core: BattleCore): boolean => core.state.press !== null || pressRunning(core)
+
+/**
  * Whether the pig has COMMITTED to a blow, and so cannot be driven at all.
  *
  * Everything from the frame the FIRE button goes down to the frame the last
@@ -60,18 +83,11 @@ export const gesturing = ({
  * выключаться должно когда выстрел нажал, не прицел."
  */
 export const committed = (core: BattleCore): boolean =>
-  core.attack.busy() ||
+  pressRunning(core) ||
   // …and 34's TARGETING VIEW while it is up: the battle runs its input arm
   // instead of the ordinary handler (0x4916DA), so nothing of the pig's own
   // is driven — the walk keys are the view's pad (lib/game/homingAim.ts).
-  core.homingAim.open() ||
-  gesturing(core) ||
-  // THROWN, not planted: a charge lying at the pig's feet is exactly what it
-  // has to be able to run away from (lib/game/lobs.ts `thrown`).
-  core.grenades.thrown() > 0 ||
-  // …and a gun still shooting: a round in the air, or a burst between two
-  // rounds (lib/game/bullets.ts `busy`).
-  core.shots.busy()
+  core.homingAim.open()
 
 /**
  * Whether the WORLD is still doing something — what every one of the exe's

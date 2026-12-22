@@ -40,6 +40,7 @@ import type { JetpackState } from './jetpack'
 import type { AirshipView } from './airships'
 import type { AmbientView } from './ambientAirships'
 import type { AnimalView } from './animalFlock'
+import type { ChargeView } from './chargeCamera'
 import type { StrikeView } from './strikeCamera'
 import type { Visited } from './passCamera'
 import type { Point } from './pose'
@@ -304,6 +305,9 @@ export interface BattleSnapshot {
   /** What a strike airship has put the camera on, or null when none has it
    * (lib/game/strikeCamera.ts). */
   strike: StrikeView | null
+  /** The laid charge the clock ran out over and the camera is on, or null
+   * (lib/game/chargeCamera.ts). */
+  charge: ChargeView | null
   /** Where the camera a BLAST took stands and looks, camera mode 2, or null
    * when it is not up (lib/game/blastCamera.ts). */
   blast: TargetPose | null
