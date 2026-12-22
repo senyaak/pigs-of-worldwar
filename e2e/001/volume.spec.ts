@@ -262,8 +262,8 @@ test('VOLUME CONTROL: AUDIO opens it, keys and the pointer work it, the knob is 
   // letters are 16 tall. The title printer leaves kind 7 at once (0x428B73)
   // and nothing else prints fetext 74 (`frontend/volume-control-title.md`).
   // So from 212 to 387, over MODE's row at 317, the panel's art stands bare.
-  // The poll lets a cloud of OPTIONS' own steam, puffed before the panel
-  // came, thin out over it; words would stay.
+  // The poll lets a cloud of OPTIONS' own steam, drawn over everything, drift
+  // off it or thin out; words would stay.
   await expect
     .poll(() => overPanel(page, { x: 212, y: 298, width: 175, height: 16 }), {
       message: 'something is printed over the panel where a title would stand'
