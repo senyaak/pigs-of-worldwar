@@ -18,7 +18,6 @@ import { sphereTouches } from '../src/lib/game/orientedBox'
 import type { Oriented } from '../src/lib/game/orientedBox'
 import type { Point } from '../src/lib/game/pose'
 import { UNTURNED, bodyOf, flightAxes, meetsBox } from '../src/lib/game/projectileBody'
-import { toExeY } from '../src/lib/game/terrain'
 
 /** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
  * 0x466F19, 0x40568F). */
@@ -67,9 +66,9 @@ test('#483 each kind\'s body is its collider: a sphere, a box, the null point', 
   const at: Point = { x: 10, y: -20, z: 30 }
   // exe: weapons/fire/collider-by-kind.md § Every kind — 24 and 25 a sphere of
   // 64 (0x4322AE: MakeCollider(2, 64, 64, 64), its fourth argument the
-  // radius, 0x4AAA95); the heights in the exe's space, doubled (`toExeY`).
+  // radius, 0x4AAA95).
   for (const kind of [GRENADE_KIND, CLUSTER_KIND]) {
-    expect(bodyOf(kind, at, UNTURNED)).toEqual({ sphere: { x: 10, y: toExeY(-20), z: 30 }, radius: 64 })
+    expect(bodyOf(kind, at, UNTURNED)).toEqual({ sphere: { x: 10, y: -20, z: 30 }, radius: 64 })
   }
   // exe: kind 47's arm 0x4322A2, MakeCollider(0, 0x40, 0x80, 0x40) at
   // 0x4322B8, halved by 0x405650 at 0x4AA990: half-extents 32, 64, 32.
@@ -77,14 +76,13 @@ test('#483 each kind\'s body is its collider: a sphere, a box, the null point', 
   if (!('box' in pack)) throw new Error('the pack is not a box')
   expect(pack.box.half).toEqual([32, 64, 32])
   // exe: 0x432243 — the guns' rounds the null point (0x4AAF45).
-  expect(bodyOf(PISTOL_KIND, at, UNTURNED)).toEqual({ point: { x: 10, y: toExeY(-20), z: 30 } })
+  expect(bodyOf(PISTOL_KIND, at, UNTURNED)).toEqual({ point: { x: 10, y: -20, z: 30 } })
 })
 
 test('#483 a body turned to its flight lies its long side along the move', { tag: '@nodata' }, () => {
   // exe: weapons/fire/projectile-pose.md § Every frame it moves — the update
   // turns the body by Ry(a2) · Rz(a3) of the frame's move (0x4361F2..0x436297)
-  // and its own y, the nose, comes out along the move. Game space is y-down
-  // and the move's height is the exe's, doubled.
+  // and its own y, the nose, comes out along the move.
   const close = (a: Point, b: Point): void => {
     expect(a.x).toBeCloseTo(b.x, 2)
     expect(a.y).toBeCloseTo(b.y, 2)
@@ -99,9 +97,8 @@ test('#483 a body turned to its flight lies its long side along the move', { tag
   ]) {
     const axes = flightAxes(move)
     if (axes === null) throw new Error('a move gave no pose')
-    const along = { x: move.x, y: toExeY(move.y), z: move.z }
-    const length = Math.hypot(along.x, along.y, along.z)
-    close(axes[1], { x: along.x / length, y: along.y / length, z: along.z / length })
+    const length = Math.hypot(move.x, move.y, move.z)
+    close(axes[1], { x: move.x / length, y: move.y / length, z: move.z / length })
   }
   // exe: 0x4361DF — no move, the pose is left as it was.
   expect(flightAxes({ x: 0, y: 0, z: 0 })).toBeNull()

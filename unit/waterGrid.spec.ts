@@ -138,7 +138,7 @@ const record = (records: ReturnType<typeof gridRecords>, row: number, col: numbe
 test('R2 (#550) one 33×33 grid of 1024 quads under the map, its border at the lowest vertex and its inside 256 under', { tag: '@nodata' }, () => {
   // exe: water/drawing.md, dll 0x10002545..0x10002556 — the lowest vertex of
   // the whole map: the lake's dip, 40.
-  expect(lowestElevation(lake())).toBe(40 * HEIGHT_SCALE)
+  expect(lowestElevation(lake())).toBe(40)
   const records = gridRecords(40, 0)
   // exe: dll 0x1000B356..0x1000B425 — 33 rows of 33 records.
   expect(records.x.length).toBe(33 * 33)

@@ -180,8 +180,7 @@ export function buildTerrain(blocks: TerrainBlock[], textures: TerrainTexture[])
     ].map(([c, r]) => [
       block.x + c * TILE_STEP,
       // PMG heights are elevation (up-positive — verified: water sits at
-      // the small values); the game's Y axis points down. The doubling is
-      // the game's own: see HEIGHT_SCALE.
+      // the small values); the game's Y axis points down.
       -block.heights[r * VERTS + c] * HEIGHT_SCALE,
       block.z + r * TILE_STEP
     ])

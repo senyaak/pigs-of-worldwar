@@ -68,7 +68,6 @@ import type { Random } from './random'
 import type { Pig } from './game'
 import type { Target } from './targets'
 import type { Obstruction } from './obstacles'
-import { fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Emit } from './events'
 
@@ -773,7 +772,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     if (!('box' in body)) throw new Error(`lobs: a contact round of kind ${row.kind} has no box`)
     const met = groundBox(body.box, groundUnder, true)
     if (met === null) return 'none'
-    shot.y -= fromExeY(met.lift)
+    shot.y -= met.lift
     tread(shot)
     if (world.query.isWater(shot.x, shot.z)) return intoWater(shot, row, met)
     return 'burst'

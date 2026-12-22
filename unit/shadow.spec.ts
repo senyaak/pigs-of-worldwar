@@ -8,7 +8,6 @@
 
 import { test, expect } from '@playwright/test'
 
-import { fromExeY, toExeY } from '../src/lib/game/terrain'
 import {
   PIG_SHADOW_SIZE,
   PickupModel,
@@ -55,10 +54,8 @@ test('a rising pig’s disc is 10 narrower for every 512 up, and 106 from 1229 u
   expect(across(PIG_SHADOW_SIZE, 1228)).toBe(108)
   expect(across(PIG_SHADOW_SIZE, 1229)).toBe(106)
   expect(across(PIG_SHADOW_SIZE, 5000)).toBe(106)
-  // The height is the exe's, which is twice ours (docs/facts/space-and-scale.md):
-  // a pig 512 exe units up stands fromExeY(512) above the ground here.
-  const up = fromExeY(512)
-  expect(shadowOf({ x: 0, y: -up, z: 0 }, PIG_SHADOW_SIZE, FLAT).r).toBe(60)
+  // …and it is the place's height over the ground under it.
+  expect(shadowOf({ x: 0, y: -512, z: 0 }, PIG_SHADOW_SIZE, FLAT).r).toBe(60)
   // A thing BELOW the ground gets a larger one (the same arithmetic, d < 0).
   expect(across(PIG_SHADOW_SIZE, -512)).toBe(140)
 })
@@ -124,12 +121,12 @@ test('a skill crate, health, the medal and a drum lay 40, 36, 52 and 58', { tag:
 test('a pig on a deck still lays it on the terrain below, smaller for the height', { tag: '@nodata' }, () => {
   // exe: library/shadow.md § The size — the height is against Map::SampleHeight,
   // the terrain, and so are the corners: a bridge deck or a roof is in neither.
-  const deck = fromExeY(300)
+  const deck = 300
   const laid = shadowOf({ x: 2000, y: -deck, z: 2000 }, PIG_SHADOW_SIZE, FLAT)
   // 300 up: d = trunc(300/512·5) = 2.
   expect(2 * laid.r).toBe(126)
   for (const piece of laid.pieces) for (const corner of piece) expect(corner.y).toBe(-SQUARE_LIFT)
-  expect(toExeY(deck)).toBe(300)
+  expect(deck).toBe(300)
 })
 
 test('no shadow in a swim, the drowning stroke or the targeting view', { tag: '@nodata' }, () => {

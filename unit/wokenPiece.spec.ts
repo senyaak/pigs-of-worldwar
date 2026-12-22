@@ -343,7 +343,7 @@ test.describe('R3: it is solid where it is', () => {
     expect(one.obstacles.blocks(at.x, at.z, 0, STEP)).toBe(true)
     expect(one.obstacles.standOn(at.x, at.z, at.y - 64, STEP)).toBeCloseTo(at.y - 64, 0)
     expect(one.obstacles.stopper(at.x, at.y, at.z)).toBe(1)
-    // …and it is drawn there, and a blast's sweep meets it there (doubled heights).
+    // …and it is drawn there, and a blast's sweep meets it there.
     expect(one.woken.drawn()[0]).toMatchObject({ id: 1, x: at.x, y: at.y, z: at.z })
     expect(at.box!.centre).toMatchObject({ x: at.x, z: at.z })
     // …and the computer's own field, sent the change, agrees (lib/game/brainPort.ts).

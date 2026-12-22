@@ -29,7 +29,6 @@ import type { PackFrame, PackSmoke } from '../src/lib/game/packSmoke'
 import { PUFF_14, TRAIL_14, TrailId, advanceTrail, hangTrail, trailSpent } from '../src/lib/game/trail'
 import { SINK_FRAMES, SINK_STEP } from '../src/lib/game/waterSink'
 import { TILE_WATER } from '../src/lib/formats/pmg'
-import { toExeY } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import { canopyOver } from './canopyFixture'
@@ -385,7 +384,7 @@ test('#675 the water catches the pack with its deepest corner at the water line:
     for (let k = 0; k < 2000 && !sinking(jetpack.state().pack); k++) frame()
     const pack = jetpack.state().pack
     if (pack === null || !pack.doused) throw new Error(`aim ${aim}: not doused`)
-    const over = toExeY(query.surface(pack.x, pack.z) - (pack.y - SINK_STEP))
+    const over = query.surface(pack.x, pack.z) - (pack.y - SINK_STEP)
     expect(over, `aim ${aim}`).toBeGreaterThanOrEqual(64 - 2)
     expect(over, `aim ${aim}`).toBeLessThanOrEqual(71.2)
   }
@@ -414,8 +413,8 @@ const columnOfRide = () => {
     const pack = jetpack.state().pack
     advancePackSmoke(smoke, frameOf(pack), STILL)
     if (pack !== null) {
-      // Depth under the surface, in the exe's doubled units.
-      laid.push(smoke.smoke.filter((one) => one.age === EXHAUST_SMOKE.ageStep).map((one) => toExeY(one.y - surface)))
+      // Depth under the surface.
+      laid.push(smoke.smoke.filter((one) => one.age === EXHAUST_SMOKE.ageStep).map((one) => one.y - surface))
     }
     if (pack === null && smoke.smoke.length === 0) {
       gone = step

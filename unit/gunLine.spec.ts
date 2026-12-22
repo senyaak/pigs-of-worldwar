@@ -56,8 +56,7 @@ const pig = (id: number, z: number, over: Partial<FieldPig> = {}): FieldPig => (
 })
 
 /** A box standing across the line at `z`, 100 deep each side and 50 along
- * it, from the ground up 200 of our units — which holds the shot's height,
- * 160 of the exe's, 80 of ours. */
+ * it, from the ground up 200 — which holds the shot's height, 160. */
 const box = (z: number): Obstacle => ({
   id: 1,
   x: 0,

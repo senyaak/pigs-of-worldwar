@@ -28,7 +28,6 @@ import { createStrikes } from '../src/lib/game/strikes'
 import type { StrikeReport } from '../src/lib/game/strikes'
 import { DUMMY_HEALTH, targetsOf } from '../src/lib/game/targets'
 import type { Target } from '../src/lib/game/targets'
-import { fromExeY } from '../src/lib/game/terrain'
 import { isTrainingGround } from '../src/lib/game/tutorial'
 import { terrain } from './fixture'
 import { standInBox } from './standInBox'
@@ -171,7 +170,7 @@ test('R3: off the training ground a blade does not touch a dummy', { tag: '@noda
 
 /** Where a dummy stands on flat ground for a round fired level from a muzzle
  * at this height (the same height bootsProp's rifleman fires at). */
-const MUZZLE = -fromExeY(64)
+const MUZZLE = -64
 
 /** A one-point dummy at `at`, by hand: no box, so a round meets it by the
  * point test every boxless target has (lib/game/bullets.ts). */

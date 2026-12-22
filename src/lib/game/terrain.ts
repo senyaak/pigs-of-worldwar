@@ -33,10 +33,6 @@ const BLOCK_SPAN = TILES_PER_SIDE * TILE_STEP
  */
 export const HEIGHT_SCALE = 1
 
-export const fromExeY = (units: number): number => units
-
-export const toExeY = (units: number): number => units
-
 /**
  * The swamp's terrain type. Nothing about it makes a pig scramble: that is
  * the walk in a wall (`ANIM.SCRAMBLE`, lib/game/locomotion.ts). It is one of

@@ -24,13 +24,12 @@
 //   it where it went in.
 //
 // Pure, game space (Y-down) in and out. Inside, the walk runs in the exe's own
-// space and numbers: whole coordinates, heights doubled, the map's stored
-// height words (lib/game/mapCells.ts) and its sampler `sampleHeight`.
+// numbers: whole coordinates, heights up, the map's stored height words
+// (lib/game/mapCells.ts) and its sampler `sampleHeight`.
 
 import { sampleHeight } from './mapCells'
 import type { MapCells } from './mapCells'
 import type { Point } from './pose'
-import { fromExeY, toExeY } from './terrain'
 
 /** The ground the walk reads: the map's stored height words, as the exe's
  * vertex array `[map+0x14]` holds them (lib/game/mapCells.ts `cellsOf`). */
@@ -62,13 +61,13 @@ const fraction = (edge: number, start: number, d: number): number =>
  * (0x40BC57..0x40BC74, 0x40BD95..0x40BDBD). */
 const after = (f: number, d: number): number => Math.floor((f * d) / WHOLE)
 
-/** A point in the exe's space: heights up and doubled. */
+/** A point as the exe holds one: heights up. */
 interface ExeVec {
   x: number
   y: number
   z: number
 }
-const exeOf = (p: Point): ExeVec => ({ x: p.x, y: toExeY(-p.y), z: p.z })
+const exeOf = (p: Point): ExeVec => ({ x: p.x, y: -p.y, z: p.z })
 
 /**
  * The triangle test 0x40AEF0 on one cell: where the segment from `a` to `b`
@@ -167,14 +166,14 @@ enum Report {
 }
 
 /** The point on an edge, the exe's whole numbers, in game space. */
-const edgePoint = (x: number, y: number, z: number): Point => ({ x, y: -fromExeY(y), z })
+const edgePoint = (x: number, y: number, z: number): Point => ({ x, y: -y, z })
 
 function segmentWalk(ground: Ground, a: Point, b: Point, report: Report): Point | null {
   const sx = Math.trunc(a.x)
-  const sy = Math.trunc(toExeY(-a.y))
+  const sy = Math.trunc(-a.y)
   const sz = Math.trunc(a.z)
   const ex = Math.trunc(b.x)
-  const ey = Math.trunc(toExeY(-b.y))
+  const ey = Math.trunc(-b.y)
   const ez = Math.trunc(b.z)
   const dx = ex - sx
   const dy = ey - sy

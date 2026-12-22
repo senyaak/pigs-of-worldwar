@@ -14,7 +14,6 @@ import { lobFrom } from '../src/lib/game/lobSolver'
 import { PILLBOX } from '../src/lib/game/targetPick'
 import { Kind } from '../src/lib/game/lister'
 import { rowDamage } from '../src/lib/game/shotPrice'
-import { fromExeY } from '../src/lib/game/terrain'
 import { BLAST_CORE } from '../src/lib/game/grenade'
 import type { AiWorld, FieldPig, MountFact, Seen } from '../src/lib/game/ai'
 import type { Order } from '../src/lib/game/orders'
@@ -2680,7 +2679,7 @@ const FLIER = {
 }
 
 /** Soles that put the pig's body at an exe height (lib/game/aiGround.ts). */
-const jetSoles = (height: number): number => (160 - height) / 2
+const jetSoles = (height: number): number => 160 - height
 
 test('#440: the think prices the jetpack with its spot, and it is the plan', { tag: '@nodata' }, () => {
   // exe: ai/scorer-kind-2000.md § Case 2, 0x443CC1..0x443DA3 — an empty

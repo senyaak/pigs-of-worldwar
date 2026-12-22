@@ -243,8 +243,7 @@ test.describe('coming OUT of a BUILDING', () => {
     expect(scene.state.loco.x).toBeCloseTo(x, 6)
     expect(scene.state.loco.z).toBeCloseTo(z, 6)
     // exe: objects/getting-inside.md, 0x46A1CF into 0x479690 (0x47975F) — up from
-    // the ground 128 of the exe's doubled units at a time, 64 here, so a box 352
-    // tall is cleared at 384. From the middle at 176 that is 208, and a seventeenth
+    // the ground 128 at a time, so a box 352 tall is cleared at 384. From the middle at 176 that is 208, and a seventeenth
     // past it.
     expect(scene.state.loco.y).toBeCloseTo(-176 - (208 * DOOR_FRAMES) / DOOR_STEPS, 3)
     // exe: objects/getting-inside.md, 0x47CB2E — the clip's end gives him back to
@@ -256,7 +255,7 @@ test.describe('coming OUT of a BUILDING', () => {
   test('…the height, a step at a time', { tag: '@nodata' }, () => {
     const roof = -352
     const way = { ...NO_OBSTACLES, blocks: (_x: number, _z: number, y: number) => y > roof }
-    // exe: objects/getting-inside.md, 0x47975F — 128 in the exe's doubled heights.
+    // exe: objects/getting-inside.md, 0x47975F — 128 at a time.
     expect(clearHeight(0, way, 0, 0)).toBe(-384)
     expect(clearHeight(0, NO_OBSTACLES, 0, 0), 'nothing in the way').toBe(0)
     expect(clearHeight(-352, way, 0, 0), 'flush with a roof is clear').toBe(-352)

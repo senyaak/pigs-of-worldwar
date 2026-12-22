@@ -91,8 +91,7 @@ const throwAt = (force: number, radius: number, d: number): number =>
 
 /** The whole points a blast of `points` and `radius` takes off a pig whose centre is `d`
  * from the burst: whole inside 512, then down to a quarter at 512 and the divisor, the
- * row's radius + 195.96 − 512 cut to a whole number, and cut. The height in `d` is the
- * remake's own, not the exe's doubled one: #1236.
+ * row's radius + 195.96 − 512 cut to a whole number, and cut.
  * exe: weapons/fire/blast-range-and-rim.md, 0x466F19, 0x4056E2, 0x48CC4F, 0x477C4A. */
 const pointsAt = (points: number, radius: number, d: number): number =>
   Math.floor(points * (1 - (0.75 * Math.max(0, Math.floor(d) - 512)) / Math.floor(radius + 195.96 - 512)))

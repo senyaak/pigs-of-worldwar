@@ -38,7 +38,6 @@ import { SINK_FRAMES, SINK_STEP } from '../src/lib/game/waterSink'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { crateTouching, pigBox } from '../src/lib/game/bodyTouch'
 import { meetsBox } from '../src/lib/game/projectileBody'
-import { toExeY } from '../src/lib/game/terrain'
 import { createAirDrops } from '../src/lib/game/airDrop'
 import { LOB_STEP } from '../src/lib/game/lobs'
 import type { Pickup } from '../src/lib/game/pickups'
@@ -433,14 +432,13 @@ test('R1 an ARMED pack bursts on the pig it touches, as on landing', { tag: '@no
   const [blast] = blasts(events)
   // exe: 0x434F91 — the burst is the landing's: effect 0x52, where it met
   // the pig — the pack's box (0x4322A2, its corner radius
-  // 0x4056E2) on the pig's (lib/game/bodyTouch.ts `pigBox`), measured in the
-  // exe's space, where heights are doubled.
+  // 0x4056E2) on the pig's (lib/game/bodyTouch.ts `pigBox`).
   expect(blast.effect).toBe(0x52)
   const CORNER = colliderRadius(JETPACK_KIND)
   expect(Math.abs(blast.at.x - on.x)).toBeLessThanOrEqual(PIG_SIDE + CORNER)
-  expect(Math.abs(toExeY(blast.at.y - on.y))).toBeLessThanOrEqual(toExeY(PIG_UP) + CORNER)
+  expect(Math.abs(blast.at.y - on.y)).toBeLessThanOrEqual(PIG_UP + CORNER)
   expect(Math.abs(blast.at.z - on.z)).toBeLessThanOrEqual(PIG_SIDE + CORNER)
-  // exe: 0x434F2D, 0x434F4E — the pilot lifted 180 (90 here) off the burst
+  // exe: 0x434F2D, 0x434F4E — the pilot lifted 180 off the burst
   // and thrown, exactly as on landing — off the pack's own centre, of which
   // the burst is the whole part (0x432862..0x4328A8, lib/game/burstPoint.ts).
   expect(knocked).toEqual([pig])
@@ -659,7 +657,7 @@ test('doused R1 the pilot is lifted 180 and dropped in, with no blast', { tag: '
   const kinds = events.map((event) => event.kind)
   expect(kinds).toContain('splashed')
   expect(kinds).toContain('doused')
-  // exe: 0x437D98 — the pilot lifted 180 (90 in this world, `fromExeY`)
+  // exe: 0x437D98 — the pilot lifted 180
   // from where the pack seated it a frame before the contact (0x4A8930 runs
   // the physics before the object update)…
   expect(pig.position).toEqual({ x: before.x, y: before.y - THROW_LIFT, z: before.z })

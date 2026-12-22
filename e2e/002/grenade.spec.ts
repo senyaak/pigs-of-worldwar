@@ -21,7 +21,7 @@ import { parsePog } from '../../src/lib/formats/pog'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { GAUGE_SECONDS, GAUGE_STEP } from '../../src/lib/game/gauge'
 import { BLAST_CORE } from '../../src/lib/game/grenade'
-import { exeSpace, meetsSphere } from '../../src/lib/game/projectileBody'
+import { meetsSphere } from '../../src/lib/game/projectileBody'
 import { AIM_LOB } from '../../src/lib/game/aim'
 import { fromExeFrames } from '../../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
@@ -121,7 +121,7 @@ const fromFirst = (lob: Live): number => Math.hypot(lob.x - FIRST.x, lob.y - FIR
 /** Whether a sphere of `radius` round a lob meets the first dummy's box. */
 const meetsFirst = (lob: Live, radius: number): boolean => {
   if (FIRST.box === null) throw new Error('the dummy has no box')
-  return meetsSphere({ box: FIRST.box }, { sphere: exeSpace(lob), radius })
+  return meetsSphere({ box: FIRST.box }, { sphere: lob, radius })
 }
 
 test('the gauge fills while F is held and the throw comes on the release', async ({ app }) => {

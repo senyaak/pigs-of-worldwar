@@ -26,7 +26,6 @@ import {
   createDrop,
   liftHeight
 } from '../src/lib/game/parachute'
-import { fromExeY } from '../src/lib/game/terrain'
 import { bodiesOf, canopyOver, standing } from './canopyFixture'
 import { terrain } from './fixture'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -71,19 +70,19 @@ const drops = (objects: MapObject[], players?: number): (DropLift | undefined)[]
 
 test('the computer\'s lift is 0xA00, 512 lower than the player\'s 0xC00', { tag: '@nodata' }, () => {
   // exe: parachute/drop-heights.md, 0x46701B — `lea eax,[edi+eax+0xA00]`, the
-  // constructor's arm; through fromExeY like DROP_HEIGHT.
-  expect(BUILT_DROP_HEIGHT).toBe(fromExeY(0xa00))
+  // constructor's arm.
+  expect(BUILT_DROP_HEIGHT).toBe(0xa00)
   // exe: parachute/notes.md, 0x4a67ab — the pass's 0xC00, unchanged.
-  expect(DROP_HEIGHT).toBe(fromExeY(0xc00))
-  expect(liftHeight(DropLift.Pass) - liftHeight(DropLift.Built)).toBe(fromExeY(0x200))
+  expect(DROP_HEIGHT).toBe(0xc00)
+  expect(liftHeight(DropLift.Pass) - liftHeight(DropLift.Built)).toBe(0x200)
   // exe: 0x467010 and 0x4a67a0 — both spreads are `rand & 0x1FF`.
-  expect(DROP_SPREAD).toBe(fromExeY(0x200))
+  expect(DROP_SPREAD).toBe(0x200)
 })
 
 test('a computer pig starts 2560 + its roll above its marker', { tag: '@nodata' }, () => {
   // exe: parachute/drop-heights.md, 0x46701B — y + 0xA00 + (rand & 0x1FF).
-  expect(createDrop(100, 0, DropLift.Built).y).toBeCloseTo(100 - fromExeY(0xa00))
-  expect(createDrop(100, 0.5, DropLift.Built).y).toBeCloseTo(100 - fromExeY(0xa00) - fromExeY(0x100))
+  expect(createDrop(100, 0, DropLift.Built).y).toBeCloseTo(100 - 0xa00)
+  expect(createDrop(100, 0.5, DropLift.Built).y).toBeCloseTo(100 - 0xa00 - 0x100)
   // The top of the computer's range is still under the bottom of the player's:
   // 2560 + 511 against 3072 (0x46701B against 0x4a67ab).
   const highest = createDrop(0, 511 / 512, DropLift.Built).y
@@ -189,10 +188,10 @@ test('the drop-in lifts each pig by its own lift and its own roll, and stands th
   const dropIn = createDropIn(pigs, canopyOver(ground, { random: () => rolls.shift() ?? 0 }), (event) => events.push(event))
 
   const lift = (index: number): number => restingY(ground, pigs[index].position.x, pigs[index].position.z) - pigs[index].position.y
-  expect(lift(0)).toBeCloseTo(fromExeY(0xc00) + 0.25 * fromExeY(0x200))
+  expect(lift(0)).toBeCloseTo(0xc00 + 0.25 * 0x200)
   expect(lift(1)).toBeCloseTo(0)
-  expect(lift(2)).toBeCloseTo(fromExeY(0xa00))
-  expect(lift(3)).toBeCloseTo(fromExeY(0xa00) + 0.75 * fromExeY(0x200))
+  expect(lift(2)).toBeCloseTo(0xa00)
+  expect(lift(3)).toBeCloseTo(0xa00 + 0.75 * 0x200)
   expect(dropIn.state().pigs.map((one) => one.name)).toEqual(['A1', 'B1', 'B2'])
   // Opening a canopy is the canopy and the clip — both lifts pass 0 to
   // `StartParachuting`, so no sound (0x46702C, parachute/notes.md).
