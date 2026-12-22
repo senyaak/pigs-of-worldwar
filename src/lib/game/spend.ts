@@ -2,9 +2,9 @@
 //
 // Play: "использование оружия заканчивает ход — у нас нет." The exe agrees, and
 // it hangs the rule on the skill's own 80-byte record at 0x4d7300 rather than on
-// anything a weapon does: `+0x1c` goes into `[game+0x517]`, and that flag is the
-// mode machine's "go to WALK AWAY" — mode 13, the beat a turn ends through
-// (`turns/notes.md`). One press, one blow, one turn.
+// anything a weapon does: `+0x1c` goes into `[game+0x517]`, and that flag sends
+// the mode machine to mode 13 (0x494632..0x494641), the wait a turn ends through
+// (`turns/notes.md`; lib/game/walkAway.ts). One press, one blow, one turn.
 //
 // What a skill that keeps the turn leaves is the pig's to use again: nothing
 // counts its uses (`turns/kept-turn.md` § FIRE again).
@@ -43,7 +43,7 @@
 const KEEPS_TURN = new Set([0, 35, 36, 37, 38, 52, 54, 60, 61, 62, 63, 64, 66])
 
 /**
- * **50 JETPACK goes to WALK AWAY and still keeps the turn.** Its record is the
+ * **50 JETPACK goes to mode 13 and still keeps the turn.** Its record is the
  * one in the table whose `+0x1c` is 1 and whose `+0x1d`, `[game+0x518]` — the
  * flag that makes mode 13's wait PASS the turn — is 0 (`weapons/jetpack.md`,
  * the record; the fire routine's tail copies them, `[game+0x517]` = 1 and

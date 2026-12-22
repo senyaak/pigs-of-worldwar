@@ -24,7 +24,7 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   state, and the pack bursts under it for twenty points — radius 1024, force
   2600, effect 0x52 (0x434E48). **The burst ends the turn**, when its pilot
   is the acting pig (0x434F81, the `pilotThrown` event); the press does not:
-  50's record raises the WALK AWAY flag and not the one that passes the turn
+  50's record raises the flag for mode 13 and not the one that passes the turn
   (`weapons/jetpack-let-go.md`, 0x49432E..0x494340; `lib/game/spend.ts`).
 - `[exe]` **A press once the pack has armed lets go** (five frames; 0x435BB3):
   the pig drops under the drop-in's own canopy, and the pack turns round,
@@ -90,10 +90,10 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   blast and no end of turn (0x4328C9; no call of 0x494430). `douse`,
   `lib/game/jetpack.ts`.
 - `[exe]` **The doused pilot is the player's again the moment it lands in the
-  water, standing in it.** The game is in WALK AWAY, mode 13, from the launch:
-  the controls are off while the pilot falls (0x49518A). The impact handler's
-  water arm settles it with argument 1, and the settle's arm for that, on a
-  water tile with 50 in hand and `[game+0x518]` down, calls 0x494570 itself
+  water, standing in it.** The game is in mode 13, the wait for everything to
+  stop, from the launch: the controls are off while the pilot falls
+  (0x49518A). The impact handler's water arm settles it with argument 1, and
+  the settle's arm for that, on a water tile with 50 in hand and `[game+0x518]` down, calls 0x494570 itself
   (`weapons/jetpack-doused.md` § The turn comes back in the water,
   0x4714B4..0x4714E0): normal mode, the camera on the pilot (0x494729), the
   same handback as a let-go pilot's, press flag and all

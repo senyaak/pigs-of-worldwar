@@ -116,7 +116,7 @@ test('R1 WHEN a pig has used a skill that keeps the turn THEN any skill it holds
 
 test('UNCHANGED: a skill that ends the turn still ends it', { tag: '@nodata' }, () => {
   // exe: turns/notes.md § The per-SKILL wait — the record's +0x1C raises
-  // `[game+0x517]`, WALK AWAY, on everything but the thirteen.
+  // `[game+0x517]`, the way to mode 13, on everything but the thirteen.
   const one = turn()
   expect(one.press(SKILL.RIFLE)).toBe(true)
   expect(one.state.spent).toBe(true)

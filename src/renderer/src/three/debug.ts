@@ -556,7 +556,7 @@ export interface DebugParts {
   /** The pig the turn's end watches, dying or left under twenty points —
    * the exe's mode 15 or 16 (lib/game/battle/hurtWatch.ts) — or null. */
   hurtWatch: () => Pig['id'] | null
-  /** The SERGEANT's own beat, between the walk away and the handover
+  /** The SERGEANT's own beat, between that wait and the handover
    * (lib/game/sergeant.ts). */
   sergeant: () => boolean
   /** …and every line of his that has been played (audio/sarge.ts). */
@@ -893,9 +893,10 @@ export function exposeBattleDebug(parts: DebugParts): void {
       frame: () => parts.frame(),
       clock: () => parts.clock(),
       aftermath: () => parts.aftermath(),
-      /** True while the turn is ENDING: the exe's mode 13, WALK AWAY. Nobody
-       * can drive, the clock is stopped and `swimming` is how many pigs are
-       * still making for the shore (lib/game/walkAway.ts). */
+      /** True while the turn is ENDING: the exe's mode 13, the wait for
+       * everything to stop, or 14, the same after a dying. Nobody can drive,
+       * the clock is stopped and `swimming` is how many pigs are still making
+       * for the shore (lib/game/walkAway.ts). */
       walkAway: () => parts.walkAway(),
       hurtWatch: () => parts.hurtWatch(),
       sergeant: () => parts.sergeant(),
