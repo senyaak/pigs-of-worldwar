@@ -32,6 +32,7 @@ import type { SparksBurst, SparksSpawn } from './sparks'
 import { ambientSparkle, coinSparkle, sparkle, sparkleLook, tickSparkles } from './sparkles'
 import type { Sparkle, SparkleSpawn } from './sparkles'
 import { FrontendKind } from './kinds'
+import { settled } from '../settled'
 import { loadTims, tinted } from '../sprites'
 import type { Sprite } from '../sprites'
 import type { Bank } from '../../audio/bank'
@@ -50,11 +51,9 @@ const SPARKLE_ART = 'sparkle'
  * replay. The frontend is not on the battle's seeded stream. */
 const rand: Rand = () => Math.floor(Math.random() * 32768)
 
-/** What the screen pumping the list says about itself this tick. */
+/** What the screen pumping the list says about itself this tick. Whether it is
+ * settled is the front end's one flag's to say (ui/settled.ts). */
 export interface FrontendTick {
-  /** The exe's `[0x512E48]`: set each tick for a record with nothing over it
-   * (0x427879) and cleared for one that is leaving (0x42A27A). */
-  settled: boolean
   /** The layout of the screen in front — of the deepest overlay over it, as
    * 0x419520 answers: the ambient steam crosses only the machine's kind
    * (0x419419..0x419441), and the sparkles glint by kind (0x419320). */
@@ -147,9 +146,10 @@ export function setAmbient(on: boolean): void {
 /** One frontend tick of the whole list: every particle's own update, the
  * dead dropped, then the ambient spawner (0x419280, 0x419320). */
 export function tickParticles(tick: FrontendTick): void {
-  for (const cloud of clouds) tickSteam(cloud, tick.settled, rand)
+  const still = settled()
+  for (const cloud of clouds) tickSteam(cloud, still, rand)
   clouds = clouds.filter((cloud) => !cloud.dead)
-  for (const burst of bursts) tickSparks(burst, tick.settled, rand)
+  for (const burst of bursts) tickSparks(burst, still, rand)
   bursts = bursts.filter((burst) => !burst.dead)
   sparkles = tickSparkles(sparkles, born)
   born = []
@@ -157,7 +157,7 @@ export function tickParticles(tick: FrontendTick): void {
   // promotion hint not yet given this launch. The sparkles' arm runs first
   // (0x419320), then the steam's (0x419414); a sparkle born here is on the
   // list already, behind this tick's walk.
-  if (!tick.settled || !ambient) return
+  if (!still || !ambient) return
   const glint = ambientSparkle(tick.kind, tick.teams ?? 1, rand)
   if (glint) sparkles.push(sparkle(glint))
   if (tick.kind === FrontendKind.Machine) {

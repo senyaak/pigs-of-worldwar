@@ -16,6 +16,8 @@
 // The two modes are the exe's own, split on whether the widget is heading for
 // a TARGET or running a SCRIPT.
 
+import { unsettle } from './settled'
+
 /** One step of a script: a frame, and how many ticks to hold it. */
 export type Beat = readonly [frame: number, hold: number]
 
@@ -63,7 +65,8 @@ export interface Widget {
   frame(): number
   /** Walk to `target`, `step` frames at a time, a step every tick. It
    * re-aims whatever the widget was doing, script included — 0x423E10 asks
-   * no questions. Where the exe wants a request REFUSED mid-walk it tests
+   * no questions. A frame other than the one it is on clears the front end's
+   * settled flag for the tick (0x423E60, ui/settled.ts). Where the exe wants a request REFUSED mid-walk it tests
    * `0x420030(widget)` at the call site, and so does this file's caller. */
   goTo(target: number, step?: number): void
   /** Put it on a frame at once, with nothing running. */
@@ -104,6 +107,7 @@ export function widget(from: number): Widget {
         counter = 0
         return
       }
+      unsettle()
       target = to
       step = Math.abs(by)
       counter = step

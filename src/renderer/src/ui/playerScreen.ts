@@ -75,9 +75,10 @@ import {
 } from '../../../lib/game/ranks'
 import type { Career } from '../../../lib/game/ranks'
 import { reportFailure } from '../failures/report'
+import { walkRecord } from './settled'
 import { drawParticles, loadParticles, spawnCoinTrail, spawnSteam, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
-import { coinQuad } from './particles/coin'
+import { awardStarts, coinQuad } from './particles/coin'
 import { SQUAD_STEAM } from './particles/steam'
 import { missionRows, pigRows } from './playerBoard'
 import {
@@ -352,8 +353,8 @@ export function initPlayerScreen(handlers: {
   /** Coins still owed to each chain — the exe's `[0x511784]`, split by kind. */
   let owedIn = 0
   let owedOut = 0
-  /** An award announced before the screen ARRIVED — the exe consumes its
-   * flag only once the slide-in is done (`[0x512E48]`), and so does this. */
+  /** An award announced and not started yet: it waits for the settled flag
+   * alone (`[0x512E48]`, `awardStarts`), so it goes as the squad slides in. */
   let awardPending = 0
 
   const spawnCoin = (kind: 0 | 1): void => {
@@ -374,15 +375,17 @@ export function initPlayerScreen(handlers: {
     return [at, speed]
   }
 
+  /** The chain starts: the whole award leaves the number at once and comes
+   * back a coin at a time (the exe's ctor does `-= count` here). */
+  const startAward = (): void => {
+    if (!awardStarts(awardPending)) return
+    tokens -= awardPending
+    owedIn += awardPending - 1
+    awardPending = 0
+    spawnCoin(0)
+  }
+
   const tickCoins = (): void => {
-    if (awardPending > 0 && driveOn.phase() === 'here') {
-      // The chain starts: the whole award leaves the number at once and
-      // comes back a coin at a time (the exe's ctor does `-= count` here).
-      tokens -= awardPending
-      owedIn += awardPending - 1
-      awardPending = 0
-      spawnCoin(0)
-    }
     for (let i = coins.length - 1; i >= 0; i--) {
       const coin = coins[i]
       coin.age++
@@ -832,16 +835,21 @@ export function initPlayerScreen(handlers: {
       lamp.tick()
     })
     if (driveOn.phase() === 'here' && flagFly < layout.flag.fly) flagFly++
-    tickCoins()
     menu.tick()
     if (career.state() === 'open') career.tick()
-    // The particle pump, after the screen's own update (0x42766F). An overlay
-    // leaving leaves the flag clear as well (0x42A27A on the overlay's walk).
+    // The exe's order for the rest of the tick: the walk, an overlay leaving
+    // clearing the flag as the squad's own leave does (0x42A27A), the award's
+    // start inside it (0x4287CB), the promotion hint (0x42775B), and the pump
+    // (0x42766F) with the coins on it. So a token that lands is a point the hint
+    // sees on the next tick. The lamps above are the light's, which input asks
+    // for ahead of the walk (ui/settled.ts).
+    walkRecord(driveOn.phase() === 'leaving' || driveOn.phase() === 'gone' || menu.state() === 'leaving')
+    startAward()
+    giveHint()
+    tickCoins()
     // The kind is the deepest overlay's (0x419520): the pig menu's 6 and
     // CAREER PATH's 13 glint nowhere, the squad's own 5 at its points.
     tickParticles({
-      settled:
-        driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone' && menu.state() !== 'leaving',
       kind:
         career.state() === 'open'
           ? FrontendKind.CareerPath
@@ -849,7 +857,6 @@ export function initPlayerScreen(handlers: {
             ? FrontendKind.PigMenu
             : FrontendKind.Player
     })
-    giveHint()
     dim = Math.max(0, Math.min(DIM_TICKS, dim + (overlaid() ? 1 : -1)))
     if (spent && --spent.ticks <= 0) spent = null
     if (driveOn.phase() === 'gone' && leaving) {
