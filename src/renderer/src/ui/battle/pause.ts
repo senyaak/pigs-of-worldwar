@@ -1,10 +1,10 @@
 // THE PAUSE: whether the battle is the view and running, the menu opened and
 // shut, and one key press against it (lib/game/pauseMenu.ts).
 
-import { PAUSE_PITCH, newPause, pausePress, pauseStopsBattle } from '../../../../lib/game/pauseMenu'
+import { PAUSE_PITCH, pauseStopsBattle } from '../../../../lib/game/pauseMenu'
 import type { PauseVerb } from '../../../../lib/game/pauseMenu'
-import { engineMix, setMasterVolume, setSfxVolume, setSpeechOn } from '../../audio/mixer'
 import { playMenuClick } from '../../audio/menuClick'
+import { pauseOnEngine, pressOnEngine } from '../../audio/pauseLevels'
 import { controller } from '../../input/controller'
 import type { UiCore } from './core'
 import { leave } from './open'
@@ -32,9 +32,7 @@ export const setPaused = (core: UiCore, wanted: boolean): void => {
   }
   state.paused = wanted
   if (state.paused && game !== null) {
-    // The menu opens on the engine's own levels, which VOLUME CONTROL on the
-    // frontend writes too (audio/mixer.ts, `engineMix`).
-    state.pause = newPause(game.playerCount, engineMix())
+    state.pause = pauseOnEngine(game.playerCount)
     // Everything goes quiet first: the 2D effects cut for good, the world's
     // muted and playing on, the line and the music held (0x43A5F0 at
     // 0x491FB0; audio/battleSound.ts). In a player's own turn the turn
@@ -79,14 +77,10 @@ const abandonPause = (core: UiCore): void => {
 export const pauseVerb = (core: UiCore, verb: PauseVerb): void => {
   const { speech, state } = core
   if (!state.pause) return
-  const outcome = pausePress(state.pause, verb)
-  // The settings live past the menu, on the engine, so they are handed back
-  // to it — BEFORE the click, so a volume step's noise previews the NEW
-  // level, which is the whole point of the exe's volume-step pitch
-  // (audio/menuClick.ts).
-  setMasterVolume(state.pause.master)
-  setSfxVolume(state.pause.sfx)
-  setSpeechOn(state.pause.speech)
+  // The engine has the settings BEFORE the click, so a volume step's noise
+  // previews the NEW level, which is the whole point of the exe's volume-step
+  // pitch (audio/menuClick.ts).
+  const outcome = pressOnEngine(state.pause, verb)
   if (outcome.sound) playMenuClick(PAUSE_PITCH[outcome.sound])
   // Turning SPEECH off cuts the line in the air, rather than waiting for it
   // to finish quietly (0x4923EB): the instructor's, and a pig's

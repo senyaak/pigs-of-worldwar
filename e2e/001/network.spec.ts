@@ -17,7 +17,7 @@ import { expect, leaveBattle, test } from '../app'
 import { PHASE_ENV, launchApp } from '../launch'
 import type { Launched } from '../launch'
 import { tap } from '../controller'
-import { choose, goBack, labels } from '../menu'
+import { choose, goBack, labels, voices } from '../menu'
 import { createNetwork } from '../../src/main/net/network'
 import type { Network } from '../../src/main/net/network'
 import { Provider, SaidKind } from '../../src/lib/game/network/wire'
@@ -236,6 +236,7 @@ test('a game hosted here: the level list, a joiner, TAB to the battle, back to t
     other.network.setSide({ ...own, nation: (own.nation + 1) % 6 })
     other.network.say({ kind: SaidKind.Ready })
     await expect.poll(() => lamps(page)).toEqual([true, true, false, false])
+    expect(await voices(page)).toEqual({ army: 'ON', engine: true })
     // exe: 0x42EB4F..0x42EBD1 — the host's TAB with every lamp lit closes the
     // game, sends the start and goes to the battle (R7).
     await typeInto(page, 'netPlayers', '\t')
@@ -247,10 +248,16 @@ test('a game hosted here: the level list, a joiner, TAB to the battle, back to t
     expect(block).toMatchObject({ map: 'PLAY1', deathMatch: false })
     other.network.connect(Provider.Ipx, '')
     expect(await other.network.search(), 'a started game is closed to joiners').toEqual([])
+    // #761 R3 — exe: army/header-fields.md, 0x430802..0x430814: a network
+    // battle starts with the engine's VOICES off, the army's byte untouched.
+    expect(await voices(page)).toEqual({ army: 'ON', engine: false })
 
     // The battle over (its own page, then SPACE): the host back on the level
     // list, the game open to joiners again (0x47E49F..0x47E4A1, R9).
     await leaveBattle(page)
+    // exe: 0x430A40..0x430AB6, 0x4271D6..0x427203 — the battle's end is
+    // written over the first player's army, which is this one's.
+    expect(await voices(page)).toEqual({ army: 'OFF', engine: false })
     await page.evaluate(
       (results) => (window as unknown as NetPow).pow.results.open('skirmish', results),
       RESULTS
