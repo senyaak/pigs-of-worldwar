@@ -2,3 +2,4 @@
 # checkout writes CRLF, and bash outside Git for Windows reads the \r as part
 # of each command.
 *.sh text eol=lf
+.githooks/* text eol=lf

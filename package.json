@@ -7,6 +7,7 @@
   "repository": "https://github.com/senyaak/pigs-of-worldwar",
   "private": true,
   "scripts": {
+    "prepare": "git config --local core.hooksPath .githooks || exit 0",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
@@ -15,6 +16,7 @@
     "catches": "node scripts/catches.mjs",
     "listings": "node scripts/listings.mjs",
     "links": "node .claude/fleet/links.mjs",
+    "verify": "node scripts/verify.mjs",
     "e2e:locked": "node scripts/e2e-lock.mjs",
     "test:unit": "playwright test --project=unit --project=weapons",
     "test:weapons": "playwright test --project=weapons",
