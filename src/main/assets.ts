@@ -41,6 +41,12 @@ export interface LoadedModel {
   skeleton: Bone[]
 }
 
+/** Several models of one archive, dressed in one archive of textures. */
+export interface LoadedModels extends Omit<LoadedModel, 'model'> {
+  /** In the order they were asked for. */
+  models: Model[]
+}
+
 export interface NamedClip extends McapClip {
   name: string
 }
@@ -87,18 +93,26 @@ async function pairedTextures(full: string): Promise<(Tim & { name: string })[]>
   return texturesOf(path.join(dir, mtdName))
 }
 
+/** A model out of a .mad archive: geometry, textures, skeleton. */
+export async function loadModel(full: string, base: string): Promise<LoadedModel> {
+  const { models, textures, skeleton } = await loadModels(full, [base])
+  return { model: models[0], textures, skeleton }
+}
+
 /**
- * A model out of a .mad archive: geometry, textures, skeleton.
+ * Models out of one .mad archive, all dressed in the one archive of textures,
+ * which is decoded ONCE for the lot: the decoding holds the main process
+ * (docs/facts/loading-page.md § What a load costs).
  *
- * `skins` names a DIFFERENT texture archive to dress it in — one of the six
+ * `skins` names a DIFFERENT texture archive to dress them in — one of the six
  * nation `.MTD`s, which hold the same 120 entries under the same names as
  * `british.mtd` (lib/game/nations.ts). It goes through the same padding decode
  * as the paired one, so the face indices line up whichever archive is used.
  */
-export async function loadModel(full: string, base: string, skins?: string): Promise<LoadedModel> {
+export async function loadModels(full: string, bases: readonly string[], skins?: string): Promise<LoadedModels> {
   const data = await fs.readFile(full)
   const { entries } = parseArchive(data)
-  const slice = (ext: string): Uint8Array => {
+  const slice = (base: string, ext: string): Uint8Array => {
     const wanted = `${base}${ext}`.toLowerCase()
     const entry: ArchiveEntry | undefined = entries.find((e) => e.name.toLowerCase() === wanted)
     if (!entry) throw new Error(`no ${base}${ext} in ${path.basename(full)}`)
@@ -111,7 +125,7 @@ export async function loadModel(full: string, base: string, skins?: string): Pro
   const boneOffsets = skeleton.length > 0 ? boneWorldOffsets(skeleton) : undefined
 
   return {
-    model: parseModel(slice('.VTX'), slice('.NO2'), slice('.FAC'), boneOffsets),
+    models: bases.map((base) => parseModel(slice(base, '.VTX'), slice(base, '.NO2'), slice(base, '.FAC'), boneOffsets)),
     textures: await (skins ? texturesOf(skins) : pairedTextures(full)),
     skeleton
   }
