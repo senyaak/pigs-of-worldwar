@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test'
 
-// Fail-fast suite (docs/testing.md): short assertion timeout, serial order —
-// numbered specs are phases that build on one another.
+// Fail-fast suite (docs/testing.md): short assertion timeout, serial order.
+// The numbered folders group the e2e specs by milestone; no spec needs another
+// to have run.
 //
 // TWO SUITES, and which folder a spec is in IS the split:
 //
