@@ -26,7 +26,7 @@ interface Point {
 interface SparkleHooks {
   pow?: {
     frontendParticles?: {
-      counts(): { sparkles: number }
+      counts(): { clouds: number; sparkles: number }
       sparkles(): Point[]
       sparkle(x: number, y: number): void
     }
@@ -113,6 +113,9 @@ test('a sparkle is painted where it is born, adding light, and is gone again', a
     }
     const { heldClock } = window
     if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+    // Steam let out before this can drift over the plate meanwhile; what comes in
+    // from here on is still at the sides when the sparkle is gone.
+    await heldClock.until('the steam off the screen', () => hooks.counts().clouds === 0, 30_000)
     const before = light()
     hooks.sparkle(360, 72)
     let most = 0
