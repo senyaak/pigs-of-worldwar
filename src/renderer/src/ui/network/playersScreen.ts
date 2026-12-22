@@ -29,6 +29,7 @@ import { loadSprites } from '../sprites'
 import type { SpriteSet } from '../sprites'
 import { ItemKind, itemBoxes } from '../itemBox'
 import { TitledKind, titleBox } from '../titleBox'
+import { titleFont } from '../titlePrinter'
 import { foldBox } from '../frontendBox'
 import { FRONTEND_PITCH, flowText } from '../textFlow'
 import { typedChar } from './typing'
@@ -106,7 +107,7 @@ export function initPlayersScreen(handlers: {
   canvas.width = SCREEN.width
   canvas.height = SCREEN.height
   let art: SpriteSet | null = null
-  let fonts: { lit: Font; plain: Font } | null = null
+  let fonts: { lit: Font; plain: Font; titled: Font } | null = null
   let loaded = false
   let visible = false
   let line = ''
@@ -147,7 +148,7 @@ export function initPlayersScreen(handlers: {
   const draw = (): void => {
     const context = canvas.getContext('2d')
     if (!context || !art || !fonts) return
-    const { lit, plain } = fonts
+    const { lit, plain, titled } = fonts
     context.drawImage(art.get('netcha2').image, layout.board.x, layout.board.y)
     const lamps = handlers.lamps()
     const players = handlers.players()
@@ -175,7 +176,7 @@ export function initPlayersScreen(handlers: {
       font.draw(context, name, Math.round(box.x + (box.width - font.measure(name)) / 2), box.y)
     })
     const title = feText(TITLE)
-    plain.draw(context, title, Math.round(titleAt.x + (titleAt.width - plain.measure(title)) / 2), titleAt.y)
+    titled.draw(context, title, Math.round(titleAt.x + (titleAt.width - titled.measure(title)) / 2), titleAt.y)
     const chat = chatText({
       log: handlers.log(),
       typed: line,
@@ -211,7 +212,7 @@ export function initPlayersScreen(handlers: {
       if (loaded) return
       try {
         const [shared, sprites] = await Promise.all([loadFrontend(), loadSprites(ART)])
-        fonts = { lit: shared.lit, plain: shared.plain }
+        fonts = { lit: shared.lit, plain: shared.plain, titled: titleFont(TitledKind.Lobby, shared) }
         art = sprites
       } catch (error) {
         reportFailure('loading the NETWORK: PLAYERS screen', error)

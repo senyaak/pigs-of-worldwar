@@ -117,7 +117,9 @@ const SCREEN: Box = { x: 0, y: 0, width: 640, height: 480 }
  * (ui/kindTwo.ts, the kind's boxes). Everything else is the kind's. */
 const OWN: Box[] = [
   { x: 0, y: 0, width: 290, height: 480 },
-  { x: 101, y: 30, width: 425, height: 32 },
+  // exe: frontend/title-origin.md — kind 2's title box folds to (75, 38) 425
+  // wide, and its letters are CHARS3, 30 tall (0x427BD4).
+  { x: 75, y: 38, width: 425, height: 30 },
   { x: 379, y: 214, width: 165, height: 142 }
 ]
 
