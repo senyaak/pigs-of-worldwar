@@ -14,6 +14,7 @@ import { test, expect } from '@playwright/test'
 import { createAnim } from '../src/lib/game/anim'
 import type { Anim } from '../src/lib/game/anim'
 import { INOUT_CLIP } from '../src/lib/game/buildings'
+import { ClipNoise } from '../src/lib/game/clipNoises'
 import { CLIP_FPS } from '../src/lib/game/clips'
 import { DOOR_ROWS, DoorEvent, createDoorRows } from '../src/lib/game/doorRows'
 import { DOOR_FROM } from '../src/lib/game/doorway'
@@ -92,7 +93,7 @@ test('R1 going in: the snort at frame 4, the effort at 13, the coin flip at 24, 
   // event 16 P_SNORT2 (0x473999), event 22 P_EXERT (0x473C0A), event 43 the fart's
   // coin (0x474432), event 3 the footstep; event 68 at frame 26 plays nothing.
   expect(run(pig, 0)).toEqual([
-    [4, 'snorted'],
+    [4, 'clipNoise'],
     [13, 'exerted'],
     [24, 'puffed'],
     [24, 'strained'],
@@ -107,7 +108,7 @@ test('#682 R3 the coin that does not come up leaves frame 24 with no fart and no
   // exe: effects/coloured-puffs.md § Who makes them, 0x474432..0x474439 — the arm
   // is left before the emitter and the sound on the half where `rand & 1` is set
   expect(run(onePig(), 0, false, 0.5)).toEqual([
-    [4, 'snorted'],
+    [4, 'clipNoise'],
     [13, 'exerted'],
     [44, 'scuff']
   ])
@@ -118,7 +119,7 @@ test('R2 coming out: the snort, the effort and the coin flip on the first three 
   // the pump fires one row a frame, so rows 0, 1 and 2 come on frames 1, 2, 3.
   // The scuff waits for phase 3300: (3300 − 1950) / (4096 / 54) is 17.8 frames.
   expect(run(onePig(), DOOR_FROM)).toEqual([
-    [1, 'snorted'],
+    [1, 'clipNoise'],
     [2, 'exerted'],
     [3, 'puffed'],
     [3, 'strained'],
@@ -131,7 +132,7 @@ test('R1 on a cold map the snort and the effort each breathe at the snout first'
   // before their sound, which on a `[game+0x328]` map puffs effect 0x10 at the snout
   expect(run(onePig(), 0, true)).toEqual([
     [4, 'breathed'],
-    [4, 'snorted'],
+    [4, 'clipNoise'],
     [13, 'breathed'],
     [13, 'exerted'],
     [24, 'puffed'],
@@ -151,10 +152,10 @@ test('R1 the snort plays at the body on a warm map and at the snout on a cold on
     )
     anim.update(FRAME)
     rows.update()
-    return out.find((event) => event.kind === 'snorted')
+    return out.find((event) => event.kind === 'clipNoise')
   }
   // exe: 0x47555D..0x4755C1 — the emitter's point is the body's position until it puffs
-  expect(at(false)).toEqual({ kind: 'snorted', pig: 0, at: expect.objectContaining({ x: 1000, z: 2000 }) })
+  expect(at(false)).toMatchObject({ noise: ClipNoise.Snort2, pig: 0, at: { x: 1000, z: 2000 } })
   // exe: 0x47561F — past the cold gate it is bone 2 + (150, 0, 0), the snout
-  expect(at(true)).toEqual({ kind: 'snorted', pig: 0, at: expect.objectContaining({ x: 1150, z: 2000 }) })
+  expect(at(true)).toMatchObject({ noise: ClipNoise.Snort2, pig: 0, at: { x: 1150, z: 2000 } })
 })

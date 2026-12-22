@@ -1549,6 +1549,8 @@ const netPlayers = initPlayersScreen({
   ownSide: netSession.side,
   ownSlot: netSession.ownSlot,
   hosting: netSession.hosting,
+  log: netSession.log,
+  onSend: netSession.chat,
   onTab: () => {
     if (picked === null) {
       console.warn('TAB with no level picked: nothing starts')
@@ -1865,6 +1867,7 @@ if (window.pow) {
     ...view(netPlayers),
     type: netPlayers.type,
     line: netPlayers.line,
+    log: () => [...netSession.log()],
     lamps: () => [...netSession.lamps()],
     held: netSession.held,
     hosting: netSession.hosting

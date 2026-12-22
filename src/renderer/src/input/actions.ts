@@ -32,6 +32,9 @@ export const ACTIONS = [
   'menuBack',
   'menuEscape',
   'skills',
+  // PAGE UP as the network battle's chat key, beside whatever word it is
+  // bound to (`frontend/network-chat.md`, 0x45D8F2..0x45D918).
+  'chatLine',
   'assets',
   // ONE OF THE PLAYER'S SIXTEEN BOUND KEYS, held — what a film's poll asks
   // (0x480870 → 0x45D700, `lib/game/boundControls.ts`). Only a film binds it,
@@ -117,6 +120,9 @@ export const HELD_ACTIONS: readonly Action[] = [
   // it like any other.
   'idle',
   'idleOwnTurn',
+  // The chat key is a bit of that word too, read as a fresh press
+  // (0x490246..0x4902C6), and it is none of the presses a wait ends on.
+  'chatLine',
   // A film is left while a bound control is HELD, polled every pass with no
   // latch (`pigmap/films.md`, 0x43EFE6).
   'boundControl'
