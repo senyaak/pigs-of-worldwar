@@ -1585,12 +1585,33 @@ const OPEN_BUDGET_MS = 5_000
  * used to hide that — five seconds of it, every time.
  */
 const openBattle = (map: string, drop: boolean): Promise<ActionEnd> =>
+  // …and with the same trees every time: a spec that looks at the map is not to
+  // meet another one on its next run.
+  straightOnto(() => battle.open(map, drop, undefined, undefined, undefined, undefined, seeded(DEFAULT_SEED)))
+
+/**
+ * …and straight onto the level a code names, as SURVIVAL-CODE's START GAME
+ * opens it for two players: the level is the code's, and the sides' nations and
+ * ranks are off the one seed, so the same code is the same level and the same
+ * squads every time. Where they come down is off the clock, as it is there.
+ */
+const openGenerated = (code: GeneratedLevel['code']): Promise<ActionEnd> =>
+  straightOnto(() => {
+    const random = seeded(DEFAULT_SEED)
+    const level = launchFromCode(code, levelSelect.custom())
+    const dressed = [0, 1].reduce<SetUpSide[]>(
+      (sides, at) => openSide(sides, at, teams(), random),
+      newSides([SlotState.Player, SlotState.Player], teams(), random)
+    )
+    return battle.open(level.map, true, dressed.map((side) => side.nation), undefined, dressed.length, random, random, dressed, null, level)
+  })
+
+/** The action of opening a battle past the menus, whichever `open` is. */
+const straightOnto = (open: () => ReturnType<typeof battle.open>): Promise<ActionEnd> =>
   runAction(ActionName.OpenBattle, OPEN_BUDGET_MS, async () => {
     campaignBattle = false
     skirmishBattle = false
-    // …and with the same trees every time: a spec that looks at the map is not to
-    // meet another one on its next run.
-    const opened = await battle.open(map, drop, undefined, undefined, undefined, undefined, seeded(DEFAULT_SEED))
+    const opened = await open()
     // Already on the strip; the end says which kind it was. A rule of the
     // game's own is a refusal, anything else a failure (failures.md).
     if (!opened.ok) {
@@ -1810,6 +1831,7 @@ if (window.pow) {
   // is open, and the films the last show opened.
   window.pow.pryingPigs = { flag: () => pryingPigs, visit: () => frontendVisit, shown: pryingPigsShow.shown }
   window.pow.open =(map, drop = false) => openBattle(normalizeMap(map), drop)
+  window.pow.openGenerated = openGenerated
   window.pow.teamScreen = { ...view(teamScreen), machinery: teamScreen.machinery }
   window.pow.nameScreen = { ...view(nameScreen), typed: nameScreen.typed, type: nameScreen.type }
   // …and the SQUAD screen carries one more read than the rack does: what its
