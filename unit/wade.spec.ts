@@ -217,7 +217,7 @@ test('#519 R1 WHEN the doused pilot lands in the water THEN the turn comes back 
   // exe: turns/kept-turn.md, weapons/jetpack-doused.md § The turn comes back
   // in the water, 0x4714B4..0x4714E0 — the settle's arm 1 on a water tile,
   // 50 in hand and `[game+0x518]` down, calls 0x494570, which takes 0x494729:
-  // NORMAL MODE on the same pig, not WALK AWAY…
+  // NORMAL MODE on the same pig, not mode 13…
   expect(core.state.wade).toBeNull()
   expect(core.state.walkAway).toBeNull()
   expect(walkingAway(core.state)).toBe(false)

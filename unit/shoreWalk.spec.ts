@@ -92,6 +92,7 @@ const rig = (pig: Pig): { home: ReturnType<typeof createWalkHome>; worn: Map<num
     worn: (one) => worn.get(one.id) ?? null,
     soaked: (one) => drowning.soaked(one),
     mad: () => false,
+    asks: () => null,
     emit
   })
   const steps = Math.round(FRAME_SECONDS / STEP_SECONDS)
@@ -152,6 +153,7 @@ test('#1002 R1: with no dry tile on any ray the pig is gone on the spot, the dro
     worn: () => null,
     soaked: () => 0,
     mad: () => false,
+    asks: () => null,
     emit: (event) => void heard.push(event)
   })
   home.makeForShore(pig)

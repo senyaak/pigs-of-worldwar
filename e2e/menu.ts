@@ -13,6 +13,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import { beginTurn, landed, tap } from './controller'
+import { advance, onHeldClock } from './heldClock'
 import { passLoadingPig } from './loadingPig'
 
 /** Which screen's bars to read. The names are the `window.pow` keys. */
@@ -312,7 +313,8 @@ export const opens = (page: Page): Promise<number> =>
  * How far apart a player's two presses of a double click land. Inside the
  * 500 ms Windows takes as a double click by default, and several frontend
  * ticks long (FRAME_SECONDS, 40 ms): the screen has taken the first press
- * before the second arrives, the way it does under a hand.
+ * before the second arrives, the way it does under a hand. Of the held clock,
+ * so the ticks between are the same on a busy machine.
  */
 const DOUBLE_CLICK_GAP_MS = 150
 
@@ -320,11 +322,13 @@ const DOUBLE_CLICK_GAP_MS = 150
  * count of two the system gives it. */
 export async function doubleClick(page: Page, at: { x: number; y: number }): Promise<void> {
   await page.mouse.move(at.x, at.y)
-  await page.mouse.down()
-  await page.mouse.up()
-  await page.waitForTimeout(DOUBLE_CLICK_GAP_MS)
-  await page.mouse.down({ clickCount: 2 })
-  await page.mouse.up({ clickCount: 2 })
+  await onHeldClock(page, async () => {
+    await page.mouse.down()
+    await page.mouse.up()
+    await advance(page, DOUBLE_CLICK_GAP_MS)
+    await page.mouse.down({ clickCount: 2 })
+    await page.mouse.up({ clickCount: 2 })
+  })
 }
 
 /** The first of the six armies — `fetext` 25, and the one SELECT TEAM opens on. */

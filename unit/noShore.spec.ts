@@ -280,6 +280,7 @@ test('#548 the walk home’s no-shore death is nobody’s kill either', { tag: '
     worn: () => null,
     soaked: () => 0,
     mad: () => false,
+    asks: () => null,
     emit: death.core.emit
   })
   for (let step = 0; step < 300 && !isDead(death.victim); step++) {

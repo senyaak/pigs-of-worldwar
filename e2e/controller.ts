@@ -8,7 +8,7 @@
 
 import type { Page } from '@playwright/test'
 
-import { advance, clockHeld } from './heldClock'
+import { advance, onHeldClock } from './heldClock'
 
 export type Action =
   | 'walkForward'
@@ -56,8 +56,10 @@ export type Action =
  *
  * On a held clock (e2e/heldClock.ts) no frame comes by itself, so the two are
  * STEPPED — as in every wait for a state in this file, `frame()` in each.
+ *
+ * `frames` is 0 for `hold` alone, which steps the frames itself.
  */
-const call = (page: Page, method: string, action: Action): Promise<void> =>
+const call = (page: Page, method: string, action: Action, frames = 2): Promise<void> =>
   page.evaluate(
     async (o) => {
       const pow = (window as unknown as { pow?: { controller: Record<string, (a: string) => void> } }).pow
@@ -65,28 +67,30 @@ const call = (page: Page, method: string, action: Action): Promise<void> =>
       const frame = (): Promise<void> =>
         window.heldClock ? window.heldClock.frame() : new Promise((resolve) => requestAnimationFrame(() => resolve()))
       pow.controller[o.method](o.action)
-      await frame()
-      await frame()
+      for (let waited = 0; waited < o.frames; waited++) await frame()
     },
-    { method, action }
+    { method, action, frames }
   )
 
 export const press = (page: Page, action: Action): Promise<void> => call(page, 'press', action)
 export const release = (page: Page, action: Action): Promise<void> => call(page, 'release', action)
 export const tap = (page: Page, action: Action): Promise<void> => call(page, 'tap', action)
 
-/** Hold an action for `ms`, then release — one player "stroke". On a held clock
- * the `ms` are the game's. */
-export async function hold(page: Page, action: Action, ms: number): Promise<void> {
-  const held = await clockHeld(page)
-  await press(page, action)
-  try {
-    if (held) await advance(page, ms)
-    else await page.waitForTimeout(ms)
-  } finally {
-    await release(page, action)
-  }
-}
+/**
+ * Hold an action for `ms` of the GAME's time, then release — one player
+ * "stroke". The clock is held for it, so exactly `ms` of the battle's steps
+ * run with the key down, however busy the machine is; one that was running
+ * runs on after it.
+ */
+export const hold = (page: Page, action: Action, ms: number): Promise<void> =>
+  onHeldClock(page, async () => {
+    await call(page, 'press', action, 0)
+    try {
+      await advance(page, ms)
+    } finally {
+      await release(page, action)
+    }
+  })
 
 /** Release everything, so one spec's held keys never leak into the next. */
 export const releaseAll = (page: Page): Promise<void> =>
@@ -249,7 +253,7 @@ export const beginTurn = (page: Page): Promise<void> =>
  * Using a weapon ends a turn now (`lib/game/spend.ts`), so a spec that fires and
  * then wants to carry on — walk into a crate, take something else in hand — is a
  * spec that has to come through here first. Both beats are cut the way `skipTurn`
- * cuts them: the WALK AWAY at the end, then the "press any key" at the top.
+ * cuts them: mode 13's wait at the end, then the "press any key" at the top.
  *
  * `ms` is how long the blow itself is given to finish; a dummy coming apart and a
  * crate coming down under a canopy is several seconds of it.
@@ -376,8 +380,8 @@ export async function skipTurn(page: Page, options: { beat?: boolean } = {}): Pr
   await press(page, 'fire')
   await release(page, 'fire')
   // …and then the BEAT at the end of the turn is cut short, unless the caller
-  // wants it. A turn now hands over through the exe's mode 13 — a second of
-  // WALK AWAY, longer if anybody has to swim out of the water
+  // wants it. A turn now hands over through the exe's mode 13 — fifteen
+  // quiet frames, longer if anybody has to swim out of the water
   // (lib/game/walkAway.ts) — and a spec that ends four turns to get somewhere
   // should not be paying for four of them. `002/drown.spec.ts` is the one that
   // is about the beat, and it drives the keys itself instead of coming here.

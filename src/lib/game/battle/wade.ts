@@ -3,9 +3,10 @@
 // drives until the pig is the player's again (`weapons/jetpack-doused.md`
 // § The turn comes back in the water; `weapons/jetpack-let-go.md` § The turn).
 //
-// The press has already put the game into WALK AWAY, mode 13, and the douse
-// keeps it there with no `Game::EndTurn` (0x437D89..0x437E58). In mode 13 the
-// pad does nothing (0x495283 → 0x4947F0 returns at 0x49518A).
+// The press has already put the game into mode 13, the wait for everything to
+// stop (0x494641; lib/game/walkAway.ts), and the douse keeps it there with no
+// `Game::EndTurn` (0x437D89..0x437E58). In mode 13 the pad does nothing
+// (0x495283 → 0x4947F0 returns at 0x49518A).
 //
 // - **The doused pilot lands in the water and is handed back there.** The
 //   impact handler's water arm settles it with argument 1 (0x470FBE..0x470FC2),
@@ -51,9 +52,9 @@ import { settling } from './waits'
 /** The one quiet frame the wait asks for with `[game+0x518]` down (0x4952BC). */
 export const WADE_QUIET = FRAME_SECONDS
 
-/** Whether the game is in mode 13, WALK AWAY — at the end of a turn, in
- * the wade or in a drop point's settle beat (lib/game/battle/settleBeat.ts). The drowning's doubled bite and the walk home both ask it
- * (lib/game/drowning.ts, lib/game/walkHome.ts). */
+/** Whether the game is in mode 13 — at the end of a turn, in the wade or in a
+ * drop point's settle beat (lib/game/battle/settleBeat.ts). The drowning's
+ * doubled bite and the walk home both ask it (lib/game/drowning.ts, lib/game/walkHome.ts). */
 export const walkingAway = (state: BattleState): boolean =>
   state.walkAway !== null || state.wade !== null || state.settle !== null
 

@@ -44,7 +44,8 @@ const GRUNT = 'pcgru_me'
 
 /**
  * The beats a turn may spend past its clock: the aftermath of a blow, the
- * WALK AWAY, the swim to shore, the sergeant's remark, a missed turn's card.
+ * wait at the turn's end, the swim to shore, the sergeant's remark, a missed
+ * turn's card.
  *
  * The SOAK's own line, not a number of the game's: every beat waits for the
  * world to be still (`turns/aftermath.md`, 0x4952BC), and the exe puts no cap

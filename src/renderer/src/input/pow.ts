@@ -426,15 +426,16 @@ export interface DebugHooks {
    * stopped and the camera is on the spot or on the crate coming down
    * (lib/game/aftermath.ts). */
   aftermath(): boolean
-  /** The beat at the END of a turn — the exe's mode 13, WALK AWAY — and how
-   * many pigs it is still waiting to see out of the water. Null while a turn is
-   * being played (lib/game/walkAway.ts). */
+  /** The beat at the END of a turn — the exe's mode 13, the wait for
+   * everything to stop, or 14, the same after a dying — and how many pigs it
+   * is still waiting to see out of the water. Null while a turn is being
+   * played (lib/game/walkAway.ts). */
   walkAway(): { swimming: number } | null
   /** The pig the turn's end watches, dying or left under twenty points — the
    * exe's mode 15 or 16 (lib/game/battle/hurtWatch.ts). Null when there is
    * none. */
   hurtWatch(): Pig['id'] | null
-  /** The SERGEANT's own beat, between the walk away and the handover — he says
+  /** The SERGEANT's own beat, between that wait and the handover — he says
    * well done for a kill and bad luck for a loss (lib/game/sergeant.ts). */
   sergeant(): boolean
   /** …and which of his lines have been played, as file paths (audio/sarge.ts). */
@@ -968,6 +969,8 @@ declare global {
         turn(side: number): number
         stop(): void
         now(): { clip: number | null; track: string | null; played: number[] }
+        /** Settles once the clip last asked for has started or been given up. */
+        started(): Promise<void>
       }
       /** The FRONT END's music — Track02 on the menus and the debrief
        * (audio/frontMusic.ts): every play asked with its level, the track

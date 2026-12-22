@@ -137,6 +137,7 @@ const thrown = (
     worn: () => null,
     soaked: () => 0,
     mad: () => false,
+    asks: () => null,
     emit
   })
   tumbles.fling(pig, flingVelocity(speed, Math.PI / 2))
@@ -216,6 +217,7 @@ const rig = (
     worn: (pig) => worn.get(pig.id) ?? null,
     soaked: (pig) => drowning.soaked(pig),
     mad: () => mad,
+    asks: () => null,
     emit
   })
   // The engine's steps taken, and the time asked for so far in steps: a frame is not a
@@ -903,6 +905,7 @@ test('on the training ground past 15871 it is put on the line, alive, flying on'
     worn: () => null,
     soaked: () => 0,
     mad: () => false,
+    asks: () => null,
     emit
   })
   tumbles.fling(pig, flingVelocity(3000, Math.PI / 2))
@@ -1113,6 +1116,7 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
     worn: () => null,
     soaked: () => 0,
     mad: () => false,
+    asks: () => null,
     emit: bus.emit
   })
   home.update(STEP_SECONDS, { acting: ours, walkAway: false, loco: groundState(query, ours), fall: () => {}, stepsTo: () => {} })

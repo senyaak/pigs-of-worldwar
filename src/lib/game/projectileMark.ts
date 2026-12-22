@@ -17,15 +17,23 @@
 // one's fuse. How it is DRAWN — one size on screen, hung on the point and hidden
 // by what stands in front of it — is the scene's (three/projectileMarks.ts).
 //
+// ITS HEIGHTS ARE THE GROUND'S OWN UNIT, not `fromExeY`'s half of it: an exe
+// vertical number is in the PMG's unit, so "an anchor 100 up is 100 up"
+// (`terrain/height.md` § In the remake). Halved, a laid TNT's countdown hung
+// inside the stick, which hid it (#1515). Undoing the halving
+// everywhere is #811.
+//
 // Pure, seconds and game space (Y-DOWN), like the rest of lib/game.
 
 import { FRAME_SECONDS, fromExeFrames } from './ballistics'
 import { drawsNothing } from './droplet'
 import { lobOf } from './grenade'
 import type { Lobbed } from './grenade'
-import { bodyCentre } from './shellShove'
+import { stillsOnTouch } from './laidCharge'
 import type { Laid, Tripped } from './mines'
-import { fromExeY } from './terrain'
+import { projectileCollider } from './projectileCollider'
+import { bodyCentre } from './shellShove'
+import type { ProjectileKind } from './waterContact'
 
 /**
  * The kinds whose row puts them in state 1, the FUSE, and so under the
@@ -54,10 +62,24 @@ export const MARK_DIVISOR = 25
  * How far above the projectile's body's CENTRE the mark is anchored: `y + 100`
  * (0x45E2CE, 0x45E324) handed to the text's 3D anchor (0x430E90), `y` the body's
  * position, the point the model is drawn at (`weapons/fire/grenade-centre.md`
- * § The draw). A height lifted out of the exe, so it goes through `fromExeY` like every other (lib/game/terrain.ts);
- * game space is Y-DOWN, so above is a SMALLER y.
+ * § The draw). Game space is Y-DOWN, so above is a SMALLER y.
  */
-export const MARK_LIFT = fromExeY(100)
+export const MARK_LIFT = 100
+
+/**
+ * How far over the place a lob is kept at its body's centre is. A laid thing is
+ * kept at its box's underside, and half the box is over that: 64 for TNT
+ * (0x4322A2), 96 for skill 38's charge (0x432296), 32 for a mine-layer
+ * (0x432226; `weapons/laid-charge-rest.md` § Born with its box in the ground).
+ * Taken off the collider here, because `chargeHalfHeight`
+ * (lib/game/laidCharge.ts) halves it once more (#811).
+ */
+function centreUp(shot: Lobbed, kind: ProjectileKind): number {
+  const collider = projectileCollider(kind)
+  if (stillsOnTouch(kind) && 'box' in collider) return collider.box[1] / 2
+  // Y-down: the centre over the place is the smaller y.
+  return shot.y - bodyCentre(shot, kind).y
+}
 
 /**
  * The figure a fuse with `seconds` left prints: `(fuse − timer) / 25 + 1`
@@ -150,9 +172,7 @@ export function projectileMarks(
     const row = lobOf(shot.skill)
     // One with no row prints nothing, and `lobMark` has said so.
     if (text === null || row === null) continue
-    // Y-down: the centre over the place is the smaller y.
-    const up = shot.y - bodyCentre(shot, row.kind).y
-    out.push({ lob: shot.id, x: shot.x, y: shot.y, z: shot.z, up, text })
+    out.push({ lob: shot.id, x: shot.x, y: shot.y, z: shot.z, up: centreUp(shot, row.kind), text })
   }
   // A mine's place is its box's underside, and its mark is hung from there for
   // now, half the box too low (#1518).

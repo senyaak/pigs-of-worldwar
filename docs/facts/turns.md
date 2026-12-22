@@ -117,7 +117,7 @@
   four seconds. 62 EJECT PIG never reaches a shot, so it holds the clock to
   the end of the turn. A blow on the acting pig stops it again (the turn is
   ending), and the clock running out during a ride the hold let go does not
-  cut the ride: the turn walks away once it is over. Mode by mode it holds in
+  cut the ride: the turn ends once it is over. Mode by mode it holds in
   the start and end of the game, the lost turn, the start of a turn and the
   pause, and everywhere else only by the flag. What the clock is heard to do
   in its last fifteen seconds is [battle-sound.md](battle-sound.md).
@@ -139,6 +139,24 @@
   `turns/mine-four-seconds.md` § The time test beside it (0x4942E6..0x494359).
   `lib/game/battle/firing.ts`, `menuShut` in `lib/game/battle/view.ts`;
   `unit/keptTurnLimits.spec.ts`. `[exe]`
+
+- **A turn ends through waits, and none of them is a run-away.** When a turn
+  is over control goes, and the game waits for everything to stop moving:
+  mode 13, "Waiting for all objects to stop moving" (`Game::EndTurn`,
+  0x4944DA; the arm 0x4918EA, the wait 0x495240). Then it looks at the pigs
+  the turn hurt, each dying one in mode 15, "Pig DYING" (0x4977FC), and each
+  one left badly hurt in mode 16, "Pig damaged" (0x497868); after a dying it
+  waits for stillness once more, mode 14 (0x4919B0). The exe also has a mode
+  that prints "RUN AWAY!!! %d" and counts, mode 12 (0x491879, WALK AWAY MODE in
+  its table of names), and nothing ever enters it. A pig that has planted TNT
+  runs in normal mode, on four seconds of the ordinary turn clock
+  (0x494598..0x494607). The turn clock stands in mode 13 because the turn's end
+  raises its hold (0x4944B0), not by the mode's number: 0x4900FF only puts off
+  a run-out that comes in modes 11 to 16. `turns/mode-machine.md`,
+  `turns/clock-hold.md`; `lib/game/walkAway.ts` (where the modes are listed by
+  number; `walkAway` is this code's own name for mode 13's wait),
+  `lib/game/battle/stillness.ts`, `lib/game/battle/turnEnd.ts`,
+  `lib/game/battle/hurtWatch.ts`; `unit/turnEndModes.spec.ts`. `[exe]`
 
 - **The beats wait fifteen quiet frames, 0.6 s.** The end of a turn, each
   dying at its end and the aftermath of a blow all hold until everything has

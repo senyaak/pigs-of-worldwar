@@ -614,8 +614,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     const steps = stepping.run(delta, {
       // **THE LINE COMES BEFORE THE SHOT**, so the rules are told whether the
       // pig is still talking before they step (play's rule, lib/game/shot.ts).
-      // …and the SERGEANT's line the same way: the beat between the walk away
-      // and the handover lasts exactly as long as he does
+      // …and the SERGEANT's line the same way: the beat between the wait at the
+      // turn's end and the handover lasts exactly as long as he does
       // (lib/game/sergeant.ts). …and the SPEECH switch: off, the turn-start
       // arm says nothing at all.
       sound: () => ({ speaking: sounds.saying(), sargeSpeaking: sounds.sargeSaying(), speechOn: sounds.speechOn() }),

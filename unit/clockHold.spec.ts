@@ -254,7 +254,7 @@ test('R1 WHEN a pig takes off with 50 THEN the turn clock runs during the ride',
   expect(one.game.timeLeft).toBeCloseTo(tookOffAt - 60 * STEP_SECONDS, 9)
 })
 
-test('R1 a clock that runs out during the ride does not cut it: the turn walks away once the ride is over', { tag: '@nodata' }, () => {
+test('R1 a clock that runs out during the ride does not cut it: the turn ends once the ride is over', { tag: '@nodata' }, () => {
   const one = scene(SKILL.JETPACK)
   one.press()
   until(one, one.riding)
@@ -262,8 +262,8 @@ test('R1 a clock that runs out during the ride does not cut it: the turn walks a
   one.step()
   one.step()
   // exe: turns/clock-hold.md, 0x4900FF..0x4901D8 — running out with the press
-  // still busy: the clock holds at its end and `[game+0x517]` marks the walk
-  // away for when it is over; mode 13 is not entered on the spot.
+  // still busy: the clock holds at its end and `[game+0x517]` marks the turn
+  // for mode 13 when it is over, which is not entered on the spot.
   expect(one.game.timeLeft).toBeLessThanOrEqual(0)
   expect(one.core.state.walkAway).toBeNull()
   expect(one.core.state.spent).toBe(true)

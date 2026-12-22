@@ -32,7 +32,9 @@ test.beforeAll(() => {
 /**
  * [measured] this spec at POW_LOADS=15, 2026-12-22: over the 45 loads the
  * longest block was 69 to 95 ms, its median 89 on CAMP, 82 on TRENCH and 87 on
- * the GENERATE level. The ceiling is the slowest median and a third more.
+ * the GENERATE level. The ceiling is the slowest median and a third more. Read
+ * again with the battle's shaders waited for (#1520), on a busier machine: 69 to
+ * 127, the medians 91, 95 and 73, the least held 70, 77 and 69.
  *
  * It is the LEAST held of the loads that is put to it: a busy machine only
  * ever makes a block longer, so the least is the nearest to the work itself,
@@ -43,8 +45,8 @@ const CEILING_MS = 120
 
 /**
  * [measured] this spec at POW_LOADS=15, 2026-12-22: the first frame after the
- * load held the renderer 35 to 57 ms over the 45 loads, its median 36 on CAMP,
- * 51 on TRENCH and 42 on the GENERATE level. The least held of three went up to
+ * load held the renderer 35 to 67 ms over the 45 loads, its median 37 on CAMP,
+ * 53 on TRENCH and 47 on the GENERATE level. The least held of three went up to
  * 70 on a machine other work had a third of, and the least of six was 46 to 64
  * with two thirds of it and more taken.
  *
@@ -126,3 +128,33 @@ for (const { name, open, made } of LEVELS) {
     ).toBeLessThanOrEqual(FRAME_MS)
   })
 }
+
+/**
+ * The first read of a canvas waits for the graphics process, however little is
+ * read: the dashboard's art, painted through a canvas, held the renderer for 46
+ * to 50 ms of every load with 1.5 of it work (`docs/facts/loading-page.md`
+ * § What a load costs). A ceiling in milliseconds would not tell that wait from
+ * a busy machine, so what is held is that there is no read.
+ *
+ * The dashboard is made once an app, so the app is the test's own.
+ */
+test('R1 the first battle loads without reading a canvas back', async () => {
+  const { app, page } = await launchApp({ envFile: PHASE_ENV })
+  await lightBar(page, 'ONE PLAYER')
+  const reads = await page.evaluateHandle(() => {
+    const seen: string[] = []
+    const watch = (context: { getImageData: CanvasImageData['getImageData'] }): void => {
+      const read = context.getImageData
+      context.getImageData = function (this: CanvasImageData, ...area: Parameters<typeof read>) {
+        seen.push(new Error(`${area[2]} x ${area[3]} read back`).stack ?? '')
+        return read.apply(this, area)
+      }
+    }
+    watch(CanvasRenderingContext2D.prototype)
+    watch(OffscreenCanvasRenderingContext2D.prototype)
+    return seen
+  })
+  await openBattle(page, 'CAMP', Opening.Dropping)
+  expect(await reads.jsonValue()).toEqual([])
+  await app.close()
+})
