@@ -44,7 +44,7 @@ A turn is counted in 4096ths of a circle, a frame is 40 ms.
 - `[gap]` The fade of what stands between the camera and the pig tests the box the
   piece was placed with: #1342.
 - `[gap]` The pump's knock at each end of its rock (0x48E3D2) and the big
-  windmill's creak each quarter turn (0x48E4C6) are not played.
+  windmill's creak each quarter turn (0x48E4C6) are not played: #1572.
 
 Specs: `unit/turningPieces.spec.ts`, and `e2e/002/turning-pieces.spec.ts` for the
 picture.

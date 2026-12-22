@@ -657,7 +657,9 @@ export class ObstacleField implements Obstruction {
    * obstacle would be wrong in both directions at once.
    *
    * Cheap enough at the rate it is called: one mount, on the frames a player
-   * is actually driving or turning it, and the few pieces knocked loose. It
+   * is actually driving or turning it, the few pieces knocked loose, and, on
+   * every step of the battle, every sail, pump's arm and radar dish of the map
+   * (`turningPieces.ts`): five at the most on one map, FINAL's pumps. It
    * re-files the box under the cells its new footprint can reach.
    *
    * The HEIGHT moves with it: a hull is set down on the ground under it every
