@@ -45,6 +45,13 @@ bound to ([input.md](input.md)), never `menuEscape`** — that one is in
   there). Specs `e2e/001/multiplayer.spec.ts`, `unit/pauseMenu.spec.ts`,
   `e2e/001/network-battle.spec.ts`.
 
+- `[exe]` **A battle never opens paused.** The pause's mode is written by the
+  pause button alone (0x491FD2, `anim/pause-sound.md`), and each battle's game
+  object is built anew (0x48EFC0 at 0x485DE8, `turns/mode-machine.md`). So
+  `ui/battle/open.ts` clears the pause with the rest of the last battle's
+  state; left on, it took the next battle's first FIRE as its CONTINUE. Spec
+  `e2e/002/pause.spec.ts`.
+
 **THE SOUND: the pause keeps the world's sounds and the music, holds the
 line, and drops the 2D sounds for good.** `[exe]`, `anim/pause-sound.md` (the
 mute 0x43A5F0 at 0x491FB0, the unmute 0x43A6D0 at 0x491F0F and 0x492166) and
