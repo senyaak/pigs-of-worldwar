@@ -371,10 +371,12 @@ flight, and a busy machine lands it late. Two specs flaked that way for months
 (#125). A sampler armed inside the page before the action, on
 `requestAnimationFrame` and to a DEADLINE rather than a frame count (a window
 not in front is throttled), records every frame, and the spec asserts on the
-sequence: the grenade's fuse on the first frame the lob exists
-(`e2e/002/grenade.spec.ts`), and TNT's charge against the clip's own phase
-(`e2e/002/mines.spec.ts`). On [the held clock](#the-held-clock) no step runs
-while a reading is in flight, and `advanceUntil` reads on every one.
+sequence: TNT's charge against the clip's own phase (`e2e/002/mines.spec.ts`).
+A frame is not a step, though: on a slow machine one frame runs several, so a
+reading that has to be exact to the step is taken on
+[the held clock](#the-held-clock). No step runs there while a reading is in
+flight, and `advanceUntil` reads on every one: the grenade's fuse on the step
+the lob is born in (`e2e/002/grenade.spec.ts`).
 
 ## Drive the game through its controller, not through keys
 
