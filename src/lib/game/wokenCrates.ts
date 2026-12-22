@@ -49,8 +49,8 @@
 // projectile among them (#929); what stands on it when it is woken is not told
 // (0x4A9800, #939); a pig under a canopy is passed by (#1586).
 //
-// Pure, game space (Y-down), stepped in whole exe frames; one to one with the exe's
-// units, as a hull's flight is (lib/game/hullFlight.ts).
+// Pure, game space (Y-down), stepped in whole exe frames, as a hull's flight is
+// (lib/game/hullFlight.ts).
 
 import { FRAME_SECONDS } from './ballistics'
 import type { Emit } from './events'

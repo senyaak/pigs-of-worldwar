@@ -15,47 +15,44 @@
 // Pure, no Electron.
 
 import { test, expect } from '@playwright/test'
-
 import { touchGround } from '../src/lib/game/sphereGround'
-import { toExeY } from '../src/lib/game/terrain'
 import { TILE_CORNERS, TILE_TRIANGLES } from '../src/renderer/src/three/terrain'
 import { terrain } from './fixture'
 
 const RAISED = 256
 const folded = (): ReturnType<typeof terrain> => terrain((x, z) => (x === 512 && z === 512 ? RAISED : 0))
 
-/** The exe's own sum at (x, z) inside that tile, in its doubled units (0x4A5140):
+/** The exe's own sum at (x, z) inside that tile (0x4A5140), over its cells,
+ * where the raised vertex is the file's 256 halved, 128 (0x4A568B..0x4A5698):
  * x = 128 is fx 128; z = 256 is −z & 0x1FF = 256 on row 31. The near plane
  * (256 < 512 − 128) is h00 + (h10 − h00)·fz/512 + (h01 − h00)·fx/512 with
- * h00 the vertex (0, 512), h10 (0, 0) and h01 (512, 512): 0 + 0 + 256·128/512
- * = 64, doubled 128. Worked by hand from the routine for each point below. */
+ * h00 the vertex (0, 512), h10 (0, 0) and h01 (512, 512): 0 + 0 + 128·128/512
+ * = 32, doubled 64. Worked by hand from the routine for each point below. */
 const EXE = [
-  // tx < tz: the near plane, h01's share is fx/512 of 256.
-  { x: 128, z: 256, units: 128 },
+  // tx < tz: the near plane, h01's share is fx/512 of 128.
+  { x: 128, z: 256, units: 64 },
   // tx > tz: fz = 512 − 128 = 384 is not below 512 − 256 = 256, so the far
   // plane: h11 (512, 0) + (h01 − h11)·(512 − fz)/512 + (h10 − h11)·(512 − fx)/512
-  // = 0 + 256·128/512 + 0 = 64, doubled 128.
-  { x: 256, z: 128, units: 128 },
-  // The middle of the tile, on the diagonal: 256·256/512 = 128, doubled 256.
-  { x: 256, z: 256, units: 256 },
-  // tx > tz again: 512 − fz = 384, 256·384/512 = 192, doubled 384.
-  { x: 384, z: 384 - 128, units: 256 },
-  // Under the other diagonal this one would be (0.75 + 0.5 − 1)·256 = 64,
-  // doubled 128; the exe's far plane gives 256·256/512 = 128, doubled 256.
-  { x: 384, z: 256, units: 256 }
+  // = 0 + 128·128/512 + 0 = 32, doubled 64.
+  { x: 256, z: 128, units: 64 },
+  // The middle of the tile, on the diagonal: 128·256/512 = 64, doubled 128.
+  { x: 256, z: 256, units: 128 },
+  // Under the other diagonal this one would be (0.75 + 0.5 − 1)·128 = 32,
+  // doubled 64; the exe's far plane gives 128·256/512 = 64, doubled 128.
+  { x: 384, z: 256, units: 128 }
 ]
 
 test('R1 (#491) a height inside a tile is the plane of the low–far diagonal it falls beside', { tag: '@nodata' }, () => {
   const query = folded()
   for (const { x, z, units } of EXE) {
     // exe: terrain/height.md, 0x4A5140 — `height` is game Y-down, so the
-    // elevation is its negation; toExeY doubles it into the exe's units.
-    expect(toExeY(-query.height(x, z)), `ground at (${x}, ${z})`).toBe(units)
+    // elevation is its negation.
+    expect(-query.height(x, z), `ground at (${x}, ${z})`).toBe(units)
   }
-  // Off the tile the map is flat at 0, and the vertex itself is the stored 256
-  // doubled (UNCHANGED: heights at the vertices).
-  expect(toExeY(-query.height(-256, -256))).toBe(0)
-  expect(toExeY(-query.height(512, 512))).toBe(2 * RAISED)
+  // Off the tile the map is flat at 0, and the vertex itself is the file's 256
+  // (UNCHANGED: heights at the vertices).
+  expect(query.height(-256, -256)).toBeCloseTo(0, 9)
+  expect(-query.height(512, 512)).toBe(RAISED)
 })
 
 test('R1 (#491) the slope under a point is its own triangle\'s', { tag: '@nodata' }, () => {

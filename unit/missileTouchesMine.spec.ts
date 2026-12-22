@@ -36,7 +36,6 @@ import { ARMING_FRAMES, createHoming } from '../src/lib/game/homing'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Point } from '../src/lib/game/pose'
 import type { ProjectileBody } from '../src/lib/game/projectileBody'
-import { fromExeY } from '../src/lib/game/terrain'
 import { terrain, terrainBlocks } from './fixture'
 
 /** Level flight: a pitch of 0 in the aim's own units — a missile the player
@@ -45,8 +44,8 @@ const LEVEL = 0
 /** 45° up in the aim's own units. */
 const AIM_45 = 512
 /** Where the missile leaves the hand: 20 over flat ground at the origin, low
- * enough that a level flight passes through a mine's box, whose top is 64
- * exe units — 32 here — over the ground (0x432226). */
+ * enough that a level flight passes through a mine's box, whose top is 64 over
+ * the ground (0x432226). */
 const LOW_MUZZLE: Point = { x: 0, y: -20, z: 0 }
 /** How far ahead of the muzzle the mine lies. */
 const AHEAD = 1500
@@ -159,10 +158,7 @@ test('#628 R1 the mine is touched as its own box: 64 on every side, seated on th
   expect(MINE_HALF).toBe(32)
   const box = mineBox({ x: 100, y: 0, z: 200 })
   expect(box.half).toEqual([32, 32, 32])
-  // In the exe's space, where heights are doubled, Y-down kept
-  // (docs/facts/space-and-scale.md, lib/game/projectileBody.ts).
   expect(box.centre).toEqual({ x: 100, y: -32, z: 200 })
-  expect(fromExeY(MINE_HALF)).toBe(16)
 })
 
 test('#628 R1 a guided missile goes off on a laid mine\'s box', { tag: '@nodata' }, () => {
@@ -211,7 +207,7 @@ test('#628 R1 a homing missile goes off on a laid mine\'s box', { tag: '@nodata'
   if (now === null) throw new Error('gone')
   expect(burstsOf(events, HOMING_EFFECT_ID)).toHaveLength(0)
   // A mine whose box holds the missile where it is now, its top just over it.
-  mine = { x: now.x, y: now.y + fromExeY(MINE_HALF), z: now.z }
+  mine = { x: now.x, y: now.y + MINE_HALF, z: now.z }
   homing.update(FRAME_SECONDS)
   // exe: 0x438481 — row 35's a2 of 4, state 6, with no test of the state.
   expect(homing.state().missile).toBeNull()

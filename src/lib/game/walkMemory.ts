@@ -23,7 +23,6 @@
 
 import type { Fallback } from './fallbackSpot'
 import type { FieldPig } from './ai'
-import { toExeY } from './terrain'
 
 /** The battle-long half: what survives every handover. */
 export interface WalkMemory {
@@ -87,8 +86,7 @@ export function fallbackNow(engine: Fallback, takenAt: number | undefined): Fall
 export interface RethinkCount {
   count: number
   /** The exe's three words: the pig's x, height and z, each made whole
-   * (0x4AE390 truncates), the height in the exe's doubled space
-   * (lib/game/terrain.ts, `toExeY`) — not the remake's place. */
+   * (0x4AE390 truncates). */
   from: { x: number; y: number; z: number }
 }
 
@@ -97,12 +95,12 @@ export interface RethinkCount {
 export const RECOUNT_RANGE = 0x1400
 
 /** The pig's place as the reset stores it (0x44458D..0x444615 to measure,
- * 0x44465D..0x4446AE to keep): each coordinate made whole, the height put
- * back into the exe's doubled space. The field lies inside ±0x4000
+ * 0x44465D..0x4446AE to keep): each coordinate made whole. The field lies
+ * inside ±0x4000
  * (lib/game/searchGrid.ts, `GRID_OFFSET`), so a word holds each. */
 const whole = (at: { x: number; y: number; z: number }): RethinkCount['from'] => ({
   x: Math.trunc(at.x),
-  y: Math.trunc(toExeY(at.y)),
+  y: Math.trunc(at.y),
   z: Math.trunc(at.z)
 })
 

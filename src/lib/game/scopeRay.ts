@@ -18,8 +18,7 @@
 //   the exe, built as it has it (docs/facts/exe-fixes.md; `gridWalk`);
 // - in a network game no ray is cast (0x4A0550..0x4A055F).
 //
-// Pure. Worked in the exe's space as lib/game/projectileBody.ts keeps it:
-// across as it is, heights doubled, Y-down.
+// Pure, game space, Y-down.
 
 import { boxEntry } from './boxEntry'
 import { filedIn } from './filingGrid'
@@ -30,7 +29,6 @@ import type { Point } from './pose'
 import type { ProjectileBody } from './projectileBody'
 import { root, sphereTravelHit } from './spherePoint'
 import { ANGLE_UNITS } from './targeting'
-import { fromExeY, toExeY } from './terrain'
 
 /** The ray's length, `[0x4BD678]` = 8192.0 (0x4A06B0, 0x4A06F1, 0x4A06F9). */
 export const SCOPE_REACH = 8192
@@ -38,8 +36,8 @@ export const SCOPE_REACH = 8192
 /** 0x4A0550's answer when nothing stops the ray, or no ray is cast. */
 export const NOTHING_HIT = -1
 
-/** What the ray can meet: the bodies filed on the grid, each its collider in
- * the exe's space. A null point is handed in like the rest and passed over,
+/** What the ray can meet: the bodies filed on the grid, each its collider. A
+ * null point is handed in like the rest and passed over,
  * as 0x4082C0 passes over a disabled shape (`[shape+8] & 8`, 0x408364). */
 export interface ScopeWorld {
   /** 0x51ABC8: the battle is played between machines (docs/netplay.md). */
@@ -86,7 +84,7 @@ const turnOf = (i: number): number => ((i & (ANGLE_UNITS - 1)) * 2 * Math.PI) / 
  */
 export function scopeAnswer(world: ScopeWorld, sight: ScopeSight): number {
   if (world.network) return NOTHING_HIT
-  const up = Math.trunc(toExeY(-sight.eye.y))
+  const up = Math.trunc(-sight.eye.y)
   const start: Vec = { x: Math.trunc(sight.eye.x), y: -up, z: Math.trunc(sight.eye.z) }
   const pitch = turnOf(sight.pitch)
   const yaw = turnOf(sight.yaw)
@@ -112,14 +110,10 @@ export function scopeAnswer(world: ScopeWorld, sight: ScopeSight): number {
 function rayTest(world: ScopeWorld, start: Vec, end: Vec): Vec | null {
   const body = gridWalk(start, end, cellAsker(world.bodies(), start, end))
   if (body === null) return null
-  const ground = groundEdge(world.ground, gameOf(start), gameOf(end))
+  const ground = groundEdge(world.ground, start, end)
   if (ground === null) return body.point
-  const at: Vec = { x: ground.x, y: toExeY(ground.y), z: ground.z }
-  return square(at, start) < square(body.point, start) ? at : body.point
+  return square(ground, start) < square(body.point, start) ? ground : body.point
 }
-
-/** A point of the exe's space in game space: the height halved back. */
-const gameOf = (v: Vec): Point => ({ x: v.x, y: fromExeY(v.y), z: v.z })
 
 const square = (a: Vec, b: Vec): number => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2
 

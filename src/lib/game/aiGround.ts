@@ -55,12 +55,11 @@ export interface AiGround {
 export const BODY_OVER_FEET = PIG_HALF[1]
 
 /**
- * **A pig's height as the exe holds it**: its body's, in the records'
- * up-positive units. The remake's soles are half the exe's height and count
- * down (lib/game/terrain.ts, `fromExeY`), and the body's centre is
- * `BODY_OVER_FEET` above them.
+ * **A pig's height as the exe holds it**: its body's, up-positive and whole
+ * (0x4AE390 truncates). The remake's soles count down, and the body's centre
+ * is `BODY_OVER_FEET` above them.
  */
-export const exeBodyY = (soles: number): number => -2 * Math.trunc(soles) + BODY_OVER_FEET
+export const exeBodyY = (soles: number): number => Math.trunc(BODY_OVER_FEET - soles)
 
 /** Bit 6 of the tile flag byte: a mine (`terrain/notes.md`). */
 const MINE_BIT = 0x40

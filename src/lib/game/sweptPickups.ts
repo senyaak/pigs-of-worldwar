@@ -30,7 +30,6 @@ import { pushes } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { MapObject } from '../formats/pog'
 import type { Oriented } from './orientedBox'
-import { exeBox } from './projectileBody'
 import type { Velocity } from './tumble'
 import { PICKUP_MAKE } from './wokenCrates'
 
@@ -53,7 +52,7 @@ export interface SweptPickups {
 export function sweepPickups(sweep: Sweep, pickups: SweptPickups, unseen: Seen): void {
   if (!pushes(sweep.effect)) return
   for (const { id, box } of pickups.swept()) {
-    if (!catches(sweep, { box: exeBox(box) }) || unseen(box.centre, id)) continue
+    if (!catches(sweep, { box }) || unseen(box.centre, id)) continue
     const { x, y, z } = box.centre
     const off = { x: x - sweep.at.x, y: y - sweep.at.y, z: z - sweep.at.z }
     pickups.push(id, blastPush(sweep.force, sweep.radius, off, PICKUP_MAKE.mass))

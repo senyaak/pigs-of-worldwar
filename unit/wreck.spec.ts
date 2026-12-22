@@ -21,7 +21,6 @@ import { seeded } from '../src/lib/game/random'
 import type { Random } from '../src/lib/game/random'
 import { createEffectField } from '../src/lib/game/effectField'
 import { STREAMER_TRAIL } from '../src/lib/game/streamers'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { MapObject } from '../src/lib/formats/pog'
 import {
@@ -305,7 +304,7 @@ test('#799 R1: with its blast it throws one grey streamer from its own position,
   expect(one.lead.dx).toBe(Math.floor(drawn[first] * 0x320) - 0x190)
   expect(one.lead.dz).toBe(Math.floor(drawn[first + 2] * 0x320) - 0x190)
   // …up 200..399, the remake's Y-down taking it negative.
-  expect(one.lead.dy).toBe(-fromExeY(Math.floor(drawn[first + 1] * 0xc8) + 0xc8))
+  expect(one.lead.dy).toBe(-(Math.floor(drawn[first + 1] * 0xc8) + 0xc8))
   // exe: the finish 0x43F660 runs after the update that made it, so the pig inside is
   // put out (0x46A5B0) on the three draws AFTER the streamer's.
   let next = first + 3

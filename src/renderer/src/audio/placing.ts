@@ -7,7 +7,6 @@
 // audio/ears.ts, and what they come to is played by audio/bank.ts.
 
 import type { Point } from '../../../lib/game/pose'
-import { toExeY } from '../../../lib/game/terrain'
 import type { Listener } from '../contracts/sound'
 
 /**
@@ -67,9 +66,8 @@ export const bearingPan = (rel: number): number =>
  * (0x44E8A0). */
 const angleUnits = (radians: number): number => Math.trunc((radians * TURN) / (2 * Math.PI)) & 0xfff
 
-/** A point as the exe holds one: whole units, its height in its own doubled
- * space (docs/facts/space-and-scale.md). */
-const whole = (at: Point): Point => ({ x: Math.trunc(at.x), y: Math.trunc(toExeY(at.y)), z: Math.trunc(at.z) })
+/** A point as the exe holds one: whole units. */
+const whole = (at: Point): Point => ({ x: Math.trunc(at.x), y: Math.trunc(at.y), z: Math.trunc(at.z) })
 
 /** How far `at` is from `from`, the height included, rounded down
  * (0x44E850). */

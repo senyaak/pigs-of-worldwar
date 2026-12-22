@@ -18,14 +18,12 @@
 // child keeps them in the exe's thirty fixed slots, because WHICH slot a puff
 // takes, and which one is "particle 0", decide when the trail stops.
 //
-// Pure, game space (Y-down), stepped in whole exe frames. A vertical length out
-// of the exe goes through `fromExeY`, as lib/game/motes.ts has it.
+// Pure, game space (Y-down), stepped in whole exe frames.
 
 import { moteSpent, stepMote } from './motes'
 import type { Mote, MoteKind } from './motes'
 import type { Point } from './pose'
 import type { Random } from './random'
-import { fromExeY } from './terrain'
 
 /** The id the kind-2 arm pushes (0x4689DD), and the id of each child it throws
  * (0x48835B). */
@@ -136,7 +134,7 @@ export const throwStreamer = (at: Point, random: Random): Streamer => {
   const dz = roll(random, STREAMER_SIDEWAYS) - STREAMER_SIDEWAYS_OFF
   const slots: (Mote | null)[] = Array.from({ length: STREAMER_SLOTS }, () => null)
   for (let n = 0; n < STREAMER_HEADS; n++) {
-    slots[n] = { ...still(STREAMER_HEAD, at), dx, dy: -fromExeY(up), dz }
+    slots[n] = { ...still(STREAMER_HEAD, at), dx, dy: -up, dz }
   }
   const lead = slots[0]
   if (lead === null) throw new Error('streamers: the head was not laid')

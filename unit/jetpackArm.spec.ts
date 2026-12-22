@@ -29,7 +29,7 @@ import { SKILL } from '../src/lib/game/skills'
 const FLAT: MapCells = { flags: () => 0, height: () => 0 }
 
 /** The soles that put the pig's body at an exe height (lib/game/aiGround.ts). */
-const solesAt = (height: number): number => (160 - height) / 2
+const solesAt = (height: number): number => 160 - height
 
 /** Q, 4096 up z from the origin. */
 const Q = { x: 0, z: 4096 }

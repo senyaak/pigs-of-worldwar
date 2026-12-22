@@ -13,16 +13,14 @@
 // What a gas does to a pig is lib/game/gas.ts; which cloud a canister lets go is
 // lib/game/gasCloud.ts.
 //
-// The particles are the setter's `Mote`s (lib/game/motes.ts), and how big and how
-// bright one is drawn is the setter's law. They are stepped here and not by
-// `stepMote`, because that one takes a vertical nudge through `fromExeY`, which
-// halves it (senyaak/pigs-of-worldwar#811); the exe's height unit is the map
-// file's own (`terrain/height.md`), so a puff shivers as far up as it does along.
+// The particles are the setter's `Mote`s, stepped by the loop every effect's take
+// (lib/game/motes.ts), and how big and how bright one is drawn is the setter's
+// law. A puff shivers as far up as it does along.
 //
 // Pure, game space (Y-down), stepped in whole exe frames.
 
 import { GasCloud } from './gasCloud'
-import { MOTE_DEAD, moteSpent, particleJitter } from './motes'
+import { advanceMotes } from './motes'
 import type { Mote, MoteKind } from './motes'
 import type { Point } from './pose'
 import type { Random } from './random'
@@ -77,14 +75,7 @@ export const beginGasPuffs = (kind: MoteKind, at: Point): GasPuffs => ({
  */
 export function advanceGasPuffs(one: GasPuffs, tick: number, at: Point, random: Random): void {
   if (tick < GAS_LAYS_UNTIL) one.motes.push(still(one.kind, at))
-  for (const mote of one.motes) {
-    mote.x += particleJitter(random, one.kind.jitter)
-    // The exe's y is up.
-    mote.y -= particleJitter(random, one.kind.jitter)
-    mote.z += particleJitter(random, one.kind.jitter)
-    mote.age = Math.min(MOTE_DEAD, mote.age + one.kind.ageStep)
-  }
-  one.motes = one.motes.filter((mote) => !moteSpent(mote))
+  one.motes = advanceMotes(one.motes, random)
 }
 
 /** Whether the last puff has gone, and the cloud with it (0x48A796). */

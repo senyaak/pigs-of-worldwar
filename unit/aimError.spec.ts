@@ -5,7 +5,6 @@
 // pushes themselves (lib/game/aimError.ts).
 
 import { test, expect } from '@playwright/test'
-
 import {
   aimDivisor,
   aimMapId,
@@ -19,7 +18,6 @@ import { mapId } from '../src/lib/game/missions'
 import { tierOf } from '../src/lib/game/ranks'
 import { seeded } from '../src/lib/game/random'
 import { SKILL } from '../src/lib/game/skills'
-import { HEIGHT_SCALE } from '../src/lib/game/terrain'
 
 const GRUNT = 0
 const ROAD = mapId('ROAD')
@@ -151,12 +149,13 @@ test('a charge pushed past 0xFFF, or below 0, comes back as 0xFFF', { tag: '@nod
   expect(pushedCharge(66, -66)).toBe(0)
 })
 
-test('the range is measured in the exe’s units, heights doubled back', { tag: '@nodata' }, () => {
-  // exe: 0x446E21, the distance 0x44E850 between the two positions; the
-  // remake keeps heights at HEIGHT_SCALE of the exe's doubled ones
+test('the range counts the height as it counts the ground', { tag: '@nodata' }, () => {
+  // exe: 0x446E21, the distance 0x44E850 between the two positions; heights
+  // are in the map file's unit, as everything across is
   // (docs/facts/space-and-scale.md).
   expect(exeRange({ x: 0, y: 0, z: 0 }, { x: 3000, y: 0, z: 4000 })).toBe(5000)
-  expect(exeRange({ x: 0, y: 0, z: 0 }, { x: 0, y: 100, z: 0 })).toBe((100 * 2) / HEIGHT_SCALE)
+  expect(exeRange({ x: 0, y: 0, z: 0 }, { x: 0, y: 100, z: 0 })).toBe(100)
+  expect(exeRange({ x: 0, y: -300, z: 0 }, { x: 0, y: 0, z: 400 })).toBe(500)
 })
 
 test('the map id is the name table’s index, 0 for a name it lacks', { tag: '@nodata' }, () => {

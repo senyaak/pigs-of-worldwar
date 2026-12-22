@@ -54,12 +54,10 @@ test('on a peak the box meets nothing: all four bottom corners over ground more 
   expect(groundWithin(groundOf(PEAK), 0, 0, PEAK.height(0, 0))).toBe(false)
 })
 
-test('32 is the line: ground 32 under the corners holds, 34 does not', { tag: '@nodata' }, () => {
+test('32 is the line: ground 32 under the corners holds, 33 does not', { tag: '@nodata' }, () => {
   const flat = terrain(() => 0)
-  // The fixture's heights are the PMG's, halved from the exe's (lib/game/terrain.ts,
-  // `fromExeY`): feet 16 over the ground are 32 in the exe's units, 17 are 34.
   // exe: 0x47956F, 0x4BD340 — the box 32 lower; 0x40E80C — a corner counts with
   // the ground AT it, so exactly 32 down still meets the ground.
-  expect(groundWithin(groundOf(flat), 0, 0, -16), '32 down').toBe(true)
-  expect(groundWithin(groundOf(flat), 0, 0, -17), '34 down').toBe(false)
+  expect(groundWithin(groundOf(flat), 0, 0, -32), '32 down').toBe(true)
+  expect(groundWithin(groundOf(flat), 0, 0, -33), '33 down').toBe(false)
 })

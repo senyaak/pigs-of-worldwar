@@ -13,7 +13,6 @@ import type { Oriented } from '../src/lib/game/orientedBox'
 import { PIG_HALF } from '../src/lib/game/pigBox'
 import type { Point } from '../src/lib/game/pose'
 import { UNTURNED, bodyOf } from '../src/lib/game/projectileBody'
-import { fromExeY } from '../src/lib/game/terrain'
 
 const GRENADE = 1024
 const TNT = 2048
@@ -56,15 +55,15 @@ test('R1 a burst level with the pig\'s centre catches a little less of the corne
   // the exe's 0x404200 to: past the box on two axes the top and bottom faces answer, each
   // `plane` off the burst, out to √(R² − plane²) past the side. Level with the centre
   // both are 160 off.
-  const level = fromExeY(160)
+  const level = 160
   const at = (distance: number): Point => from(distance / Math.SQRT2, distance / Math.SQRT2)
   // R 512: 80 + √(512² − 160²) = 566.4 along x and along z, 800.9 on the diagonal.
   expect(pigCaught(512, { ...MID, y: -level }, at(800))).toBe(true)
   expect(pigCaught(512, { ...MID, y: -level }, at(801.5))).toBe(false)
-  // Straight over the head: the top is 320 of the exe's units over the feet, and the
+  // Straight over the head: the top is 320 over the feet, and the
   // sphere's 1024 over that.
-  expect(pigCaught(GRENADE, { ...MID, y: -fromExeY(320 + 1023) }, MID)).toBe(true)
-  expect(pigCaught(GRENADE, { ...MID, y: -fromExeY(320 + 1025) }, MID)).toBe(false)
+  expect(pigCaught(GRENADE, { ...MID, y: -(320 + 1023) }, MID)).toBe(true)
+  expect(pigCaught(GRENADE, { ...MID, y: -(320 + 1025) }, MID)).toBe(false)
 })
 
 test('R1 nothing past the burst\'s own 2048 cell and the eight round it is caught', { tag: '@nodata' }, () => {
@@ -85,7 +84,7 @@ test('R2 the flying jetpack\'s box: the note\'s table', { tag: '@nodata' }, () =
   const box: Oriented = { centre: { x: 1024, y: 0, z: 1024 }, axes: UNTURNED, half: [32, 64, 32] }
   const caught = (radius: number, way: Point, distance: number): boolean => {
     const share = distance / Math.hypot(way.x, way.y, way.z)
-    return catches({ at: from(way.x * share, way.z * share, fromExeY(way.y * share)), radius }, { box })
+    return catches({ at: from(way.x * share, way.z * share, way.y * share), radius }, { box })
   }
   const table: [Point, number, number][] = [
     [{ x: 0, y: 1, z: 0 }, 1088, 264], // along the long axis

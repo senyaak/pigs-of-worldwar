@@ -39,7 +39,7 @@ import { groundMaterial } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
 import { boxContact } from './boxContact'
 import { boxEntry } from './boxEntry'
-import { groundBox, underBox } from './boxGround'
+import { groundBox } from './boxGround'
 import { dragSpin, surfaceImpulse, takeImpulse } from './contactResponse'
 import type { Inertia } from './contactResponse'
 import { stepFree } from './freeBody'
@@ -261,7 +261,7 @@ export function stepProp(body: PropBody, bodies: readonly NearBody[], ground: Fl
   const met = sweepBodies(body, before, bodies)
   const bumped = met.flatMap((one) => one.body ?? [])
   // The landscape is the sweep's last and alone (0x4076C5).
-  const down = groundBox(propBoxAt(body, body.half), underBox(ground.height), true)
+  const down = groundBox(propBoxAt(body, body.half), ground.height, true)
   if (down !== null) {
     body.y -= down.lift
     const { x, z } = down.point

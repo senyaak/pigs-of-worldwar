@@ -47,6 +47,12 @@ test('#1075 R1: it reaches as far as its sphere touches the crate\'s box, and no
   expect(pushes).toHaveLength(1)
   sweepPickups({ ...burst, at: { x: -1121, y: -96, z: 0 } }, pickups, open)
   expect(pushes).toHaveLength(1)
+  // …and the same overhead: its top is 192 up, in the one unit every height is in
+  // (terrain/height.md § One unit).
+  sweepPickups({ ...burst, at: { x: 0, y: -192 - 1023, z: 0 } }, pickups, open)
+  expect(pushes).toHaveLength(2)
+  sweepPickups({ ...burst, at: { x: 0, y: -192 - 1025, z: 0 } }, pickups, open)
+  expect(pushes).toHaveLength(2)
 })
 
 test('a gas and a heal neither wake a crate nor push it; a blast of no force still wakes it', { tag: '@nodata' }, () => {

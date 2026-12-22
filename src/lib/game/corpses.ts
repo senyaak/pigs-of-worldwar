@@ -37,7 +37,7 @@ import type { Game, Pig } from './game'
 import type { Slot } from './inventory'
 import { insideDropBox, spillOf } from './deathSpill'
 import { QUIET_STEPS } from './restRule'
-import { SWAMP_TILE, fromExeY } from './terrain'
+import { SWAMP_TILE } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { builtHalfHeight } from './breakableBox'
 import { BOOTS_MODEL } from './targets'
@@ -153,7 +153,7 @@ export const dispatchedAtOnce = (
 export const leavesBoots = (kind: DeathKind): boolean => kind === DeathKind.Land
 
 /**
- * The BOOTS' box half-height, `[shape+0x24]`, exe units: the constructor
+ * The BOOTS' box half-height, `[shape+0x24]`: the constructor
  * builds their box through `Object::MakeCollider(0, 0x80, 0x40, 0x40)`
  * (0x48D2F6), whose resize halves the sides into the half-extents 32, 32 and
  * 64 (0x4AA942..0x4AA990, 0x40568C..0x4056A9; `damage/remains.md` § The
@@ -172,7 +172,7 @@ export const BOOTS_HALF_HEIGHT = builtHalfHeight(BOOTS_MODEL)
  *   `Map::SampleHeight` there (0x46861D) — the COLLISION ground, not the
  *   body's height, so a body dying in the air over lower ground leaves them
  *   down on it — and the new body's y is then raised by twice its
- *   half-height, 64 exe units (0x46864E..0x4686AA): its centre 64 over the
+ *   half-height, 64 (0x46864E..0x4686AA): its centre 64 over the
  *   ground, its underside 32 over it.
  *
  * In the score game none at all: after the crates the block tests
@@ -183,7 +183,7 @@ export const bootsAt = (query: TerrainQuery, kind: DeathKind, x: number, z: numb
   if (!leavesBoots(kind) || !insideDropBox(x, z)) return null
   const bx = Math.trunc(x)
   const bz = Math.trunc(z)
-  return { x: bx, y: query.height(bx, bz) - fromExeY(2 * BOOTS_HALF_HEIGHT), z: bz }
+  return { x: bx, y: query.height(bx, bz) - 2 * BOOTS_HALF_HEIGHT, z: bz }
 }
 
 /** Each kind's own bang, the numbers above (`finish` carries the read).
@@ -277,7 +277,7 @@ const sink = (pig: Pig, fall: CorpseFall, delta: number): void => {
     fall.carry -= 1
     fall.v -= fall.v / DRAG_FRAMES
     const pull = (-FALL_TERMINAL_PER_FRAME - fall.v) / FALL_FRAMES
-    pig.position.y -= fromExeY(fall.v)
+    pig.position.y -= fall.v
     fall.v += pull
   }
 }
@@ -520,7 +520,7 @@ export function createCorpses(
       x: pig.position.x,
       y:
         kind === DeathKind.Water
-          ? world.query.height(pig.position.x, pig.position.z) + fromExeY(WET_DEATH_DEPTH)
+          ? world.query.height(pig.position.x, pig.position.z) + WET_DEATH_DEPTH
           : originY(pig.position.y, pig.body),
       z: pig.position.z
     }
