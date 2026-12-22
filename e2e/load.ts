@@ -14,6 +14,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import type { GeneratedLevel } from '../src/lib/game/generated/launch'
 import { ActionOutcome } from '../src/renderer/src/actions/actions'
 import type { ActionEnd } from '../src/renderer/src/actions/actions'
 import { beginTurn } from './controller'
@@ -54,5 +55,20 @@ export async function openBattle(
     test.info().annotations.push({ type: 'load', description: `${map}: ${end.ms} ms in the app` })
     await expect(page.locator('#battle')).toBeVisible()
     if (!drop) await beginTurn(page)
+  })
+}
+
+/** A battle on the level GENERATE makes of `code`, as its squads come down: the
+ * same level and the same sides each time, two players'. */
+export async function openGenerated(page: Page, code: GeneratedLevel['code']): Promise<void> {
+  await test.step(`${LOAD_STEP}${code}`, async () => {
+    const end = await page.evaluate((wanted) => {
+      const pow = (window as unknown as { pow?: { openGenerated?(code: GeneratedLevel['code']): Promise<ActionEnd> } }).pow
+      if (!pow?.openGenerated) throw new Error('pow.openGenerated is missing — is the app up?')
+      return pow.openGenerated(wanted)
+    }, code)
+    expect(end, `opening the level of ${code}`).toMatchObject({ outcome: ActionOutcome.Done })
+    test.info().annotations.push({ type: 'load', description: `${code}: ${end.ms} ms in the app` })
+    await expect(page.locator('#battle')).toBeVisible()
   })
 }
