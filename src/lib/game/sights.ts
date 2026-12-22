@@ -26,6 +26,7 @@ import {
   updateAim
 } from './aim'
 import type { AimState } from './aim'
+import { NOTHING_HIT } from './scopeRay'
 import { createZoom, magnification, updateZoom, zoomFraction, zoomedStep, zoomsIn } from './zoom'
 import { FRAME_SECONDS } from './ballistics'
 import { isGun } from './projectile'
@@ -179,6 +180,9 @@ export function createSights(): Sights {
     refuse() {
       held = false
       refused = true
+      // …and leaving the rifle cam puts the zoom back at once
+      // (lib/game/zoom.ts), a turn ended in it included, which sees no `advance`.
+      updateZoom(zoom, 0, false, NOTHING_HIT)
     },
     push(direction) {
       push = direction

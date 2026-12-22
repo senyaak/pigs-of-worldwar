@@ -118,7 +118,7 @@ for (const [how, health, fallen] of [
     expect(visited.body).toEqual({ x: PIG_AT.x, y: 160, z: PIG_AT.z })
     // exe: the same section — "1000 out in front of the pig, 768 up, looking
     // 31.3° down".
-    const cut = openPassCamera(visited, () => 0)
+    const cut = openPassCamera(visited, () => 0, 0)
     expect(cut.camera.y).toBe(768)
     expect(((4096 - cut.pitch) * 360) / 4096).toBeCloseTo(31.3, 1)
   })
