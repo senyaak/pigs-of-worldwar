@@ -13,7 +13,7 @@
 
 import { readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
-import { blank, sources } from './source-text.mjs'
+import { blank, closing, sources } from './source-text.mjs'
 
 /** How many `new UnknownFailure`s src/ may hold. It only goes down: a change
  * that sorts one out lowers it in the same commit. */
@@ -21,19 +21,6 @@ const CEILING = 0
 
 const root = resolve(process.cwd(), process.argv[2] ?? 'src')
 const ceiling = process.argv[3] === undefined ? CEILING : Number(process.argv[3])
-
-/** The offset just past the bracket that closes the one at `open`. */
-function closing(code, open) {
-  const pairs = { '{': '}', '(': ')' }
-  const opener = code[open]
-  const closer = pairs[opener]
-  let depth = 0
-  for (let at = open; at < code.length; at++) {
-    if (code[at] === opener) depth++
-    else if (code[at] === closer && --depth === 0) return at + 1
-  }
-  return code.length
-}
 
 /** Every catch in the blanked code: where it is, its binding, its handler. */
 function catchesIn(code) {

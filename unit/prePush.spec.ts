@@ -1,5 +1,5 @@
 // The hook git runs before a push (.githooks/pre-push), through a real `git push`
-// from a throwaway repo to a throwaway remote. The five checks are stand-ins:
+// from a throwaway repo to a throwaway remote. The six checks are stand-ins:
 // `listings` fails where `src/verdict.txt` says "listings bad", and so on; what
 // each really checks is its own spec's. What is held here is that a push goes
 // out or stays by the COMMITS it publishes, whatever the working tree says
@@ -55,7 +55,7 @@ test.beforeEach(() => {
   for (const file of CARRIED) cpSync(file, path.join(repo, file))
   writeFileSync(path.join(repo, '.gitignore'), '_tmp/\n')
   writeFileSync(path.join(repo, 'check.cjs'), CHECK)
-  const checks = ['boundaries', 'catches', 'listings', 'links', 'typecheck']
+  const checks = ['boundaries', 'catches', 'listings', 'links', 'typecheck', 'waits']
   const scripts = Object.fromEntries(checks.map((name) => [name, `node check.cjs ${name}`]))
   writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'fixture', scripts }))
   git('init', '--quiet', '--initial-branch=work')
