@@ -116,7 +116,8 @@ what crosses the wire and how the steps are kept together are the remake's
   player's, which comes home with VOICES off** (0x430A40..0x430AB6,
   0x4271D6..0x427203): a defect of the exe, built as it is
   ([exe-fixes.md](exe-fixes.md)). The menus have no speech either way until
-  the next battle or a step on VOLUME CONTROL, and a new team made before
+  the next battle or a step of VOLUME CONTROL's VOICES row (0x42B5B0; the
+  other rows leave the voices alone), and a new team made before
   that starts with VOICES off on any machine (0x48230A..0x48230D).
 - `[gap]` The exe starts every machine on the FIRST player's MASTER, SFX and
   MODE, that player's record standing in the first place (0x42ECA6..0x42ECB4,

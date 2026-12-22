@@ -102,7 +102,8 @@
     defect ([exe-fixes.md](exe-fixes.md)).
   - **A LOAD gives the army its sound and leaves the engine alone**: VOLUME
     CONTROL shows the saved levels at once, and they are heard from the next
-    battle's start (0x4307B0 at 0x47E2B2) or the next step on VOLUME CONTROL.
+    battle's start (0x4307B0 at 0x47E2B2), or each from the next step of its
+    own row on VOLUME CONTROL.
     A new team takes the engine's levels, divided by ten
     (0x4822C6..0x48231B), and so does the army at a battle's end, so what the
     pause menu set is kept (0x430A40 at 0x47E5A3); a network battle's end is

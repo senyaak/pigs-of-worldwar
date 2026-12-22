@@ -15,6 +15,7 @@ import { engineMix, setSpeechOn, speechIsOn } from '../src/renderer/src/audio/mi
 import { pauseOnEngine, pressOnEngine } from '../src/renderer/src/audio/pauseLevels'
 import { PAUSE_ROWS } from '../src/lib/game/pauseMenu'
 import type { PauseState } from '../src/lib/game/pauseMenu'
+import { VolumeRow, volumeStep } from '../src/lib/game/volumeControl'
 
 const NEW_TEAM = { mode: 1, master: 10, sfx: 10, voices: 1 }
 
@@ -24,14 +25,19 @@ function toSpeech(pause: PauseState): void {
   for (let row = 0; row < speech; row++) pressOnEngine(pause, 'down')
 }
 
+/** One step of a row of VOLUME CONTROL, which works the army's own bytes
+ * (ui/volumeControl.ts). */
+const step = (row: VolumeRow, by: number): void =>
+  applyArmySound(volumeStep({ row, settings: armySound, preview: 0 }, by).apply)
+
 test.beforeEach(() => {
   Object.assign(armySound, NEW_TEAM)
-  applyArmySound()
+  startBattleSound(false)
 })
 
 test.afterAll(() => {
   Object.assign(armySound, NEW_TEAM)
-  applyArmySound()
+  startBattleSound(false)
 })
 
 test('R1 a battle starts on the army\'s VOICES, and the pause menu shows it', { tag: '@nodata' }, () => {
@@ -109,4 +115,43 @@ test('R3 after a network battle every army but the first player\'s has its VOICE
   expect(armySound).toEqual({ ...NEW_TEAM, voices: 0 })
   startBattleSound(false)
   expect(speechIsOn()).toBe(false)
+})
+
+test('R3 after a joiner\'s network battle only the VOICES row brings the engine\'s voices back', { tag: '@nodata' }, () => {
+  startBattleSound(true)
+  endBattleSound(1)
+  // exe: 0x42B3B6..0x42B3C6, 0x42B42D..0x42B444, 0x42B4CA..0x42B4E0 — MODE,
+  // MASTER and SFX each hand the engine their own setting and nothing more,
+  // so the army says ON and the engine stays off.
+  step(VolumeRow.Master, -1)
+  expect(engineMix()).toEqual({ master: 90, sfx: 100, speech: false, mode: 1 })
+  step(VolumeRow.Sfx, -1)
+  expect(engineMix()).toEqual({ master: 90, sfx: 90, speech: false, mode: 1 })
+  step(VolumeRow.Mode, 1)
+  expect(engineMix()).toEqual({ master: 90, sfx: 90, speech: false, mode: 2 })
+  expect(armySound.voices).toBe(1)
+
+  // exe: 0x48230A..0x48230D — a new team made then takes the engine's OFF.
+  takeEngineSound()
+  expect(armySound).toEqual({ mode: 2, master: 9, sfx: 9, voices: 0 })
+
+  // exe: 0x42B59C..0x42B5B0 — the VOICES row writes the flag, at its stop too:
+  // the army already says ON.
+  armySound.voices = 1
+  step(VolumeRow.Voices, 1)
+  expect(speechIsOn()).toBe(true)
+})
+
+test('a row of VOLUME CONTROL leaves the others as the engine has them', { tag: '@nodata' }, () => {
+  // An army loaded over the engine's 100, 100, on, STEREO: each setting is
+  // heard from its own row's step (0x42C48D writes the record alone).
+  Object.assign(armySound, { mode: 0, master: 4, sfx: 6, voices: 0 })
+  step(VolumeRow.Voices, -1)
+  expect(engineMix()).toEqual({ master: 100, sfx: 100, speech: false, mode: 1 })
+  // exe: 0x42B551..0x42B597 — VOICES stepped to ON plays its preview at full
+  // SFX and then puts the army's SFX back, whatever the engine had.
+  step(VolumeRow.Voices, 1)
+  expect(engineMix()).toEqual({ master: 100, sfx: 60, speech: true, mode: 1 })
+  step(VolumeRow.Master, 1)
+  expect(engineMix()).toEqual({ master: 50, sfx: 60, speech: true, mode: 1 })
 })

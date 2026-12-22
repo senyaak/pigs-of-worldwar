@@ -6,7 +6,7 @@
 // NETWORK game (`[0x51ABC8]`) starts and ends a battle its own way.
 
 import type { Position } from '../../../lib/game/network/startWait'
-import { engineLevels, settingsOf } from '../../../lib/game/volumeControl'
+import { VolumeRow, engineLevels, settingsOf } from '../../../lib/game/volumeControl'
 import type { EngineLevels, VolumeSettings } from '../../../lib/game/volumeControl'
 import { engineMix, setMasterVolume, setSfxVolume, setSoundMode, setSpeechOn } from './mixer'
 
@@ -19,10 +19,28 @@ function setEngine(levels: EngineLevels): void {
   setSoundMode(levels.mode)
 }
 
-/** The engine takes the army's sound: every step of VOLUME CONTROL
- * (0x42B43E, 0x42B4D4). */
-export function applyArmySound(): void {
-  setEngine(engineLevels(armySound))
+/** A step of VOLUME CONTROL: the engine takes the army's setting for `rows`
+ * and keeps its own for the others (MODE 0x42B3C6, MASTER 0x42B444, SFX
+ * 0x42B4E0, VOICES 0x42B5B0). So voices a network battle left off come back
+ * by a step of the VOICES row alone. */
+export function applyArmySound(rows: readonly VolumeRow[]): void {
+  const levels = engineLevels(armySound)
+  for (const row of rows) {
+    switch (row) {
+      case VolumeRow.Mode:
+        setSoundMode(levels.mode)
+        break
+      case VolumeRow.Master:
+        setMasterVolume(levels.master)
+        break
+      case VolumeRow.Sfx:
+        setSfxVolume(levels.sfx)
+        break
+      case VolumeRow.Voices:
+        setSpeechOn(levels.speech)
+        break
+    }
+  }
 }
 
 /** A battle starts (0x4307B0 at 0x47E2B2): the engine takes the army's sound,

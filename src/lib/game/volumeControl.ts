@@ -7,8 +7,8 @@
 // 0x42B780). Its four arms are the jump table at 0x42B5C4, one per row.
 //
 // The values are the TEAM's bytes — mode `+0x0C` 0..2, master `+9` 0..10, sfx
-// `+8` 0..10, voices `+0x0A` 0..1 — and each step re-applies them to the sound
-// engine: master and sfx times ten, voices as the speech flag. The live copy
+// `+8` 0..10, voices `+0x0A` 0..1 — and each step re-applies its own row's
+// to the sound engine: master and sfx times ten, voices as the speech flag. The live copy
 // is `renderer/src/audio/armySound.ts`, and SAVE ARMY writes it
 // (`lib/game/armySettings.ts`).
 //
@@ -109,11 +109,13 @@ export interface VolumeOutcome {
    * heard whatever the SFX knob says.
    */
   preview: { name: string; gain: number; full: boolean } | null
-  /** The settings were written and must be handed to the engine again. */
-  apply: boolean
+  /** The rows whose setting the engine is handed: each row's step its own and
+   * no other's, and VOICES' step to ON the army's SFX too, put back after the
+   * preview at full (0x42B580..0x42B597). */
+  apply: readonly VolumeRow[]
 }
 
-const NOTHING: VolumeOutcome = { sound: null, preview: null, apply: false }
+const NOTHING: VolumeOutcome = { sound: null, preview: null, apply: [] }
 
 /** What a player can do to the overlay. */
 export enum VolumeVerb {
@@ -151,11 +153,11 @@ export function volumeStep(state: VolumeState, by: number): VolumeOutcome {
   switch (state.row) {
     case VolumeRow.Mode:
       settings.mode = (settings.mode + by + MODES) % MODES
-      return { ...NOTHING, apply: true, sound: by !== 0 ? STEP_MODE : null }
+      return { ...NOTHING, apply: [VolumeRow.Mode], sound: by !== 0 ? STEP_MODE : null }
     case VolumeRow.Master: {
       const step = clamp(settings.master, by, SLIDER_MAX)
       settings.master = step.value
-      return { ...NOTHING, apply: true, sound: step.stopped ? CRUNCH : null }
+      return { ...NOTHING, apply: [VolumeRow.Master], sound: step.stopped ? CRUNCH : null }
     }
     case VolumeRow.Sfx: {
       const step = clamp(settings.sfx, by, SLIDER_MAX)
@@ -164,18 +166,19 @@ export function volumeStep(state: VolumeState, by: number): VolumeOutcome {
       state.preview = (state.preview + 5) % PREVIEWS.length
       return {
         ...NOTHING,
-        apply: true,
+        apply: [VolumeRow.Sfx],
         preview: { name: PREVIEWS[state.preview], gain: PREVIEW_GAIN, full: false }
       }
     }
     case VolumeRow.Voices: {
       const step = clamp(settings.voices, by, VOICES_MAX)
       settings.voices = step.value
-      if (step.stopped) return { ...NOTHING, apply: true, sound: CRUNCH }
+      if (step.stopped) return { ...NOTHING, apply: [VolumeRow.Voices], sound: CRUNCH }
+      if (step.value === 0) return { ...NOTHING, apply: [VolumeRow.Voices] }
       return {
         ...NOTHING,
-        apply: true,
-        preview: step.value === 1 ? { name: VOICES_ON, gain: PREVIEW_GAIN, full: true } : null
+        apply: [VolumeRow.Sfx, VolumeRow.Voices],
+        preview: { name: VOICES_ON, gain: PREVIEW_GAIN, full: true }
       }
     }
   }
