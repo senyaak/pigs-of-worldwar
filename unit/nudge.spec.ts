@@ -126,6 +126,7 @@ test.describe('R1, R2: what stands on it comes down', () => {
     // exe: 0x4A9D95, kind 0x1D; out of the physics, no sweep finds it (0x406A3C).
     for (const one of [
       looseField([wall(1), floor(2, { name: 'WE_CHUT2' })]),
+      looseField([wall(1), floor(2, { name: 'FLOWERS' })]),
       looseField([wall(1), floor(2)], { present: (id) => id !== 2 })
     ]) {
       one.breakAt(1)
