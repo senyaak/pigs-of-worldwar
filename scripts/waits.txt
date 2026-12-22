@@ -4,16 +4,7 @@ e2e/001/multiplayer.spec.ts
 e2e/001/network-battle.spec.ts
 e2e/001/promotion-hint.spec.ts
 e2e/002/audio.spec.ts
-e2e/002/bazooka-aim.spec.ts
-e2e/002/bazooka-jets.spec.ts
-e2e/002/bazooka.spec.ts
-e2e/002/camera-smooth.spec.ts
-e2e/002/fire-rain-shell.spec.ts
-e2e/002/grenade-aim.spec.ts
 e2e/002/hull-engine.spec.ts
-e2e/002/may-act.spec.ts
-e2e/002/mines.spec.ts
-e2e/002/shell-model.spec.ts
 e2e/controller.ts
 e2e/menu.ts
 e2e/mousecheck.spec.ts
