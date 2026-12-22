@@ -2,9 +2,11 @@
 // screen (lib/game/droplet.ts says the droplet itself is drawn as nothing).
 //
 // `[exe]` `effects/fire-rain-flame.md` in the disasm repo. The constructor's
-// arm 0x4324BB, which kinds 21 and 22 take, hangs effect 0x23 on the droplet
-// at offset zero (0x4324ED). The id reads no parameter row, so no stage runs
-// (0x4881DC, 0x48BC65); it is two arms and one particle type:
+// arm 0x4324BB hangs effect 0x23 on the droplet, kind 21, at offset zero
+// (0x4324ED); its byte map sends kind 22 there too, which the exe never builds
+// (0x431F00, `weapons/fire/projectile-builders.md`). The id reads no parameter
+// row, so no stage runs (0x4881DC, 0x48BC65); it is two arms and one particle
+// type:
 //
 // - Init 0x488DA1 → 0x48912E lays ONE particle of type 0x1C where it is born;
 // - the update arm 0x48B0CF lays TWO a frame where the droplet now is: the

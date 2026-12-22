@@ -222,12 +222,13 @@ export function shellTouching(own: BoxBody, shells: readonly ProjectileBody[]): 
 
 /**
  * The kinds that END on touching a mine or a charge of kinds 38..41: the
- * guns' rounds (12..19), the fire-rain droplets (21, 22), the two flame
+ * guns' rounds (12..19), the fire-rain droplet (21), the two flame
  * throwers' flames (23, 45), the darts (36, 54) and the HMG's (44). Their
  * handler, met by a projectile of kinds 38..41, goes to state 6 (0x438401 →
  * 0x438429 → 0x43845C); every other kind passes on, and the mine's own
  * handler does nothing to it (`weapons/projectile-contacts.md` § Meeting
- * another projectile).
+ * another projectile). The arm takes 22 too, which the exe never builds
+ * (0x431F00, `weapons/fire/projectile-builders.md`).
  */
 export const ENDS_ON_A_MINE: ReadonlySet<ProjectileKind> = new Set([
   12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 36, 44, 45, 54
