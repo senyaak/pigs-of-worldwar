@@ -85,6 +85,10 @@ brackets, the least and the most.
   decoded once (#1522): the bodies' rows, the whole load's length and main's
   longest block. 10 loads of each level, the machine 13 to 28 % busy, 59 % at
   the most, at one of the GENERATE level's.
+- **And again on the GENERATE level**, by the same spec, when its making went to
+  the worker's thread (#1523): the first five rows' lengths and what they hold
+  main, the whole load's length and main's longest block. 15 loads, the machine
+  25 to 35 % busy with the other sessions' work.
 - **And again** when the battle came to wait for its shaders before it is shown
   (#1520): the scene's rows, the whole load's, the renderer's longest and the
   one after the load. 15 loads of each level, the machine 17 to 60 % busy.
@@ -139,11 +143,11 @@ brackets, the least and the most.
 
 | stage | length | renderer held | main held |
 | - | - | - | - |
-| the ground | 112.2 (110.8–122.1) | 12.9 (12.3–16.6) | 28.5 (27.0–37.1) |
-| the clips | 47.6 (46.3–52.6) | 2.0 (1.8–2.9) | 28.5 (27.0–37.1) |
-| the front-end text | 47.8 (46.9–54.0) | 0.1 (0.1–0.2) | 28.5 (27.0–37.1) |
-| the battle text | 48.4 (47.0–53.0) | 0.0 (0.0–0.1) | 28.5 (27.0–37.1) |
-| the dashboard | 149.2 (145.1–169.0) | 49.5 (47.4–51.1) | 28.5 (27.0–37.1) |
+| the ground | 102.0 (100.5–111.4) | 12.9 (12.3–16.6) | 10.9 (9.4–12.1) |
+| the clips | 25.6 (24.2–30.4) | 2.0 (1.8–2.9) | 10.9 (9.4–12.1) |
+| the front-end text | 27.1 (24.6–30.9) | 0.1 (0.1–0.2) | 10.9 (9.4–12.1) |
+| the battle text | 26.8 (24.6–31.0) | 0.0 (0.0–0.1) | 10.9 (9.4–12.1) |
+| the dashboard | 143.2 (139.2–156.6) | 49.5 (47.4–51.1) | 10.9 (9.4–12.1) |
 | the fielding | 8.4 (8.3–8.8) | 8.4 (8.3–8.8) | 0.0 (0.0–0.7) |
 | the bodies | 30.2 (29.8–40.7) | 3.4 (3.3–4.4) | 6.6 (6.5–10.3) |
 | the hats | 4.5 (4.4–5.0) | 0.3 (0.3–0.5) | 0.3 (0.3–0.4) |
@@ -156,7 +160,7 @@ brackets, the least and the most.
 | the shadows | 2.5 (2.4–2.7) | 0.4 (0.3–0.6) | 1.7 (1.7–1.8) |
 | the game | 1.1 (1.0–1.1) | 1.1 (1.0–1.1) | 0.0 (0.0–0.0) |
 | the scene | 185.1 (172.8–219.9) | 66.6 (65.4–88.3) | 2.8 (2.7–5.1) |
-| the whole load | 415.0 (398.0–489.7) | 68.1 (66.8–90.0) | 29.1 (27.4–35.1) |
+| the whole load | 415.0 (398.0–489.7) | 68.1 (66.8–90.0) | 12.5 (11.7–16.0) |
 
 A block does not stop at a stage's end. The longest whole ones, and how much of
 each the thread was working rather than waiting:
@@ -165,7 +169,7 @@ each the thread was working rather than waiting:
 | - | - | - | - |
 | the renderer, longest | 87.8 (69.2–94.7), working 73.8 | 87.7 (78.1–97.8), working 72.6 | 68.1 (66.8–90.0), working 53.9 |
 | the renderer, second | 48.9 (42.5–66.5), working 1.5 | 45.7 (21.2–51.5), working 1.6 | 49.5 (47.4–51.1), working 1.5 |
-| main, longest | 13.1 (12.2–14.3), working 12.9 | 14.8 (13.5–16.5), working 14.6 | 28.0 (27.5–31.2), working 27.4 |
+| main, longest | 13.1 (12.2–14.3), working 12.9 | 14.8 (13.5–16.5), working 14.6 | 12.5 (11.7–16.0), working 12.2 |
 | after the load, longest | 35.9 (34.8–45.9), working 34.3 | 51.1 (49.9–54.9), working 49.6 | 41.8 (37.8–56.9), working 40.0 |
 
 What they are, by the same spec with a CPU profile in the trace
@@ -178,8 +182,14 @@ What they are, by the same spec with a CPU profile in the trace
 - **The renderer's second is a wait**: the dashboard's art is tinted, and the
   first read of a canvas back (`tinted`, `ui/sprites.ts`) waits for the
   graphics process.
-- **Main's longest is one of the five files read together**: on a GENERATE level
-  the ground's making (`main/generatedLevel.ts`), on a map decoding.
+- **Main's longest is decoding**: on a map one of the five files read together,
+  on a GENERATE level one of those, the sky or the bodies.
+- **A GENERATE level is made on the worker's thread** (`main/worker/`,
+  `main/generatedLevel.ts`), and main is held under a frame while it is. Made on
+  main, it held main 32.3 (29.0–40.6) and what is read beside it waited: the
+  clips and the texts landed at 55. The whole load is 336 (322–358) that way and
+  320 (299–336) this way, 15 loads of each build in turn, the machine 29 to 47 %
+  busy.
 - **The bodies' skins hold main under a frame**: each nation's texture archive is
   decoded once, whatever classes it fields, and one nation after another
   (`ui/bodyArts.ts`, `loadModels` in `main/assets.ts`), so a piece is one
@@ -201,7 +211,10 @@ What they are, by the same spec with a CPU profile in the trace
 `e2e/002/load-blocks.spec.ts` holds the renderer's longest block of a load to
 120, the slowest median and a third more, over the least held of three loads.
 With 67 to 84 % of the machine busy, half its processors taken on purpose, the
-least of three was 93 to 103 and no single load passed 114. The first frame has
+least of three was 93 to 103 and no single load passed 114. On a GENERATE level
+it holds main's longest block of the first five stages to a frame, 16.7, over the
+least held of the three.
+The first frame has
 a ceiling of its own, 90: its least of three went up to 70 on a machine a third
 busy and its least of six was 46 to 64 with 58 to 84 % of it busy, and with the
 shaders of two looks left to it it never held under 97.

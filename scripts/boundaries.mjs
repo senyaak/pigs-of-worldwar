@@ -14,8 +14,8 @@
 // Run: `npm run boundaries`. It names every offence and the line it is on, so
 // the build fails rather than a split quietly rotting.
 
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 
 const SRC = resolve(process.cwd(), 'src')
 
@@ -92,6 +92,31 @@ for (const rule of RULES) {
       // Which LINE, so the message is somewhere to go rather than a scolding.
       const line = source.slice(0, source.indexOf(specifier)).split('\n').length
       fault(`${pathOf(file)}:${line}`, `imports '${specifier}'`, `src/${rule.dir} may not: ${rule.why}`)
+    }
+  }
+}
+
+// ------------------------------------------------------ THE WORKER'S THREAD
+//
+// A worker thread has no Electron, and only a PACKAGED build says so: from a
+// checkout `require('electron')` finds the npm package and answers its path. So
+// everything the worker's entry reaches is followed here, file by file. What is
+// imported as a type is gone from the build and is not followed.
+const RUNTIME_IMPORT = /(?:^|\n)\s*(?:import|export)(?!\s+type\b)[^'"]*?from\s+['"]([^'"]+)['"]/g
+const WORKER = join(SRC, 'main', 'worker', 'index.ts')
+
+const reached = new Map([[WORKER, []]])
+for (const [file, through] of reached) {
+  for (const [, specifier] of readFileSync(file, 'utf8').matchAll(RUNTIME_IMPORT)) {
+    if (specifier === 'electron') {
+      fault(
+        [...through, file].map(pathOf).join(' -> '),
+        `imports 'electron'`,
+        'the worker thread has no Electron (src/main/worker/): hand it what it needs with the job.'
+      )
+    } else if (specifier.startsWith('.')) {
+      const target = [`${resolve(dirname(file), specifier)}.ts`, resolve(dirname(file), specifier, 'index.ts')].find(existsSync)
+      if (target !== undefined && !reached.has(target)) reached.set(target, [...through, file])
     }
   }
 }
