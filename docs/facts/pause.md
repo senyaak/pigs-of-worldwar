@@ -55,9 +55,12 @@ bound to ([input.md](input.md)), never `menuEscape`** — that one is in
 - `[exe]` **AIM // LOOK held through the pause is still held after it**: the
   aim view comes back when the pause closes, unless the key went up meanwhile
   (`objects/barrel-hidden.md` § What the player sees, 0x492E34..0x492E5F).
-  Every other key is let go as the pause opens. Code: `ui/battle/pause.ts`,
-  `releaseAllBut` in `input/controller.ts`; specs
+  Code: `ui/battle/pause.ts`, `releaseAllBut` in `input/controller.ts`; specs
   `unit/heldAcrossPause.spec.ts`, `e2e/002/hidden-barrel.spec.ts`.
+- `[gap]` **A walk or turn key held through the pause is let go here.** The exe
+  lets no key go: it reads those off the same word as the aim key, afresh on
+  every pass (0x492BB2), so the pig walks on when the pause closes.
+  senyaak/pigs-of-worldwar#1548.
 
 **THE SOUND: the pause keeps the world's sounds and the music, holds the
 line, and drops the 2D sounds for good.** `[exe]`, `anim/pause-sound.md` (the

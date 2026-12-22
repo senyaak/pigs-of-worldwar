@@ -42,12 +42,12 @@ export const setPaused = (core: UiCore, wanted: boolean): void => {
     // …and the battle hears of it: the barrel the barrel cam hid is drawn
     // under the pause (lib/game/hiddenBarrel.ts).
     if (state.scene !== null) state.scene.battle.pauseOpened()
-    // No key that DRIVES stays held across a pause. The controller does the
-    // same on blur, and for the same reason: a key that went down before the
-    // freeze would drive the pig the moment it lifts. AIM // LOOK does: the exe
-    // reads the key afresh on every pass, so one still down when the pause
-    // closes takes the view back (0x4928DC, `objects/barrel-hidden.md` § What
-    // the player sees). Let go under the pause, it is up here too.
+    // AIM // LOOK stays held across a pause: the exe reads the key afresh on
+    // every pass, so one still down when the pause closes takes the view back
+    // (0x4928DC, `objects/barrel-hidden.md` § What the player sees). Let go
+    // under the pause, it is up here too. Every other key is let go, which is
+    // ours: the exe reads the walk's the same way (0x492BB2), and a pig held to
+    // its walk goes on walking there (senyaak/pigs-of-worldwar#1548).
     controller.releaseAllBut('aimMode')
   } else {
     state.pause = null
