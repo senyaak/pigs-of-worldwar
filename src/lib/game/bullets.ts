@@ -12,7 +12,8 @@
 //
 // Game space (Y-down) throughout.
 
-import { DAMAGE_UNIT, advanceShot, damageOf, fireShot, firesOn, projectileOf, spentShot } from './projectile'
+import { DAMAGE_UNIT, damageOf, fireShot, firesOn, projectileOf } from './projectile'
+import { flyRound, isFlame } from './roundFlight'
 import { dousedByWater } from './waterContact'
 import { sinkFor, startSink } from './waterSink'
 import { flyDart, isDart, launchDart } from './dart'
@@ -112,9 +113,9 @@ const TARGET_RISE = 320
  * burst's rounds alike: `Knock`), and knocks a body that is not already
  * falling down beside it (state 5 at 0x470C88 through 0x470C70, clip 39 at
  * 0x478AC4; `weapons/fire/hit-by-projectile.md`). A round is sent along
- * those two angles (0x4A9100 at 0x436AAB, `weapons/fire/projectile-class.md`)
- * and `advanceShot` flies it straight, so its own velocity IS the line: a
- * level shot knocks level. 0x4A9260 has no physics gate, so a standing pig
+ * those two angles (0x4A9100 at 0x43238E, `weapons/fire/projectile-class.md`)
+ * and keeps them (`Shot.line`): a level shot knocks level, one already falling
+ * past its life included. 0x4A9260 has no physics gate, so a standing pig
  * takes the write, and 0x470C70 puts its body back in the world: on the
  * ground that is a flying pig's contact (`movement/landing.md`, lib/game/
  * locomotion.ts `fly`), whose arrival of 48 is over the 25 that settles, so
@@ -370,8 +371,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * round that reaches a pig ends here, the medic dart's heal included
    * (it rejoins at 0x478970, `weapons/medic.md` § The DART's heal).
    *
-   * The KNOCK, along the round's own line (SHOT_SHOVE above). The exe's
-   * `0x4A9260` is an ADD (`weapons/fire/hit-by-projectile.md`, 0x478AA1): the
+   * The KNOCK, along the line the round was sent on (SHOT_SHOVE above). The
+   * exe's `0x4A9260` is an ADD (`weapons/fire/hit-by-projectile.md`, 0x478AA1): the
    * round's knock goes on top of the speed the body has when the round lands.
    * So a volley's pellets, landing with no frame between them, STACK — the
    * shotgun climbs 6, 12, … 60 across its ten, the super shotgun 48, 96, …
@@ -385,12 +386,11 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     if (pig.gone) return
     if (world.knock) {
       const unit = row !== null && row.shove !== undefined ? fromExeSpeed(row.shove) : SHOT_SHOVE
-      const add = unit / Math.hypot(shot.vx, shot.vy, shot.vz)
       const now = world.knock.moving(pig)
       world.knock.fling(pig, {
-        vx: now.vx + shot.vx * add,
-        vy: now.vy + shot.vy * add,
-        vz: now.vz + shot.vz * add
+        vx: now.vx + shot.line.x * unit,
+        vy: now.vy + shot.line.y * unit,
+        vz: now.vz + shot.line.z * unit
       })
     }
     // The routine's tail, behind the same gate: the round sets the face, an
@@ -581,14 +581,32 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   /**
    * Whether this round goes off where it ended: a 15 ROCKET that met the
    * ground, a box, a pig, a dummy or a droplet — never one the water put out
-   * (the douse's quiet flag, 0x4328C1) or one that ran out in the air
-   * (lib/game/rocket.ts). Its touch plays nothing of its own (0x438168,
-   * 0x438462): the sound is its burst's.
+   * (the douse's quiet flag, 0x4328C1), nor, yet, one that met nothing
+   * (`[gap]` senyaak/pigs-of-worldwar#899; lib/game/rocket.ts). Its touch plays
+   * nothing of its own (0x438168, 0x438462): the sound is its burst's.
    */
   const goesOff = (shot: Shot, end: ShotEnd | 'air'): boolean => {
     if (end === 'water' || end === 'air') return false
     const row = projectileOf(shot.skill)
     return row !== null && goesOffOnTouch(row.kind)
+  }
+
+  /**
+   * A round is over: told where it ended, and whether that end played a sound
+   * of its own. A FLAME's does, however it ended but in water: its destructor's
+   * one arm (0x434E1E, `flameOut`), reached from its life (0x436925), the edge
+   * (0x436110), the ground (0x437F31), a body, a pig among them (0x43847B), and
+   * a laid mine or a droplet (0x43845C), while neither contact handler has a
+   * sound for it (bytes 11 and 33 of 0x4381C4 and 0x43856C are 6). On a PIG it
+   * is heard beside the round's own noise in the body, which is the pig's
+   * (0x478939). The water's douse goes past the arm (0x4328C9).
+   */
+  const tellEnd = (shot: Shot, end: ShotEnd | 'air', ownSound: boolean): void => {
+    const at = { x: shot.x, y: shot.y, z: shot.z }
+    const row = projectileOf(shot.skill)
+    const flame = row !== null && isFlame(row.kind) && end !== 'water'
+    emit({ kind: 'shotLanded', at, hit: end, ownSound: ownSound || (flame && end !== 'flesh') })
+    if (flame) emit({ kind: 'flameOut', at })
   }
 
   /** …and its burst (`explode`, lib/game/blast.ts `burst`: the name is the
@@ -627,7 +645,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       flights.delete(shot.id)
       released.delete(shot.id)
       const blows = goesOff(shot, landed)
-      emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: landed, ownSound: blows })
+      tellEnd(shot, landed, blows)
       if (blows) blowUp(shot)
     }
     // …and one the water put out at birth stays, to sink.
@@ -763,14 +781,13 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           ownSound = ended === 'ground'
           done = ended === 'ground' ? 'hard' : ended
         } else {
-          // Substep so a slow frame cannot carry a bullet clean THROUGH a body:
-          // a rifle covers 7500 units a second and a pig's box is 160 across.
-          const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
-          const steps = Math.max(1, Math.ceil((speed * delta) / SUBSTEP))
-          for (let step = 0; step < steps && !done; step++) {
-            advanceShot(shot, delta / steps)
-            done = land(shot) ?? (spentShot(shot) ? 'air' : null)
-          }
+          const row = projectileOf(shot.skill)
+          if (!row) throw new Error(`a round of skill ${shot.skill} is not a gun's`)
+          // Asked every SUBSTEP so a slow frame cannot carry a bullet clean
+          // THROUGH a body: a rifle covers 7500 units a second and a pig's box
+          // is 160 across. Its life does not end it, a flame's aside
+          // (lib/game/roundFlight.ts).
+          done = flyRound(shot, row.kind, delta, SUBSTEP, () => land(shot))
         }
         if (done) {
           flights.delete(shot.id)
@@ -778,7 +795,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           // camera's beat wants the spot, and the EAR wants to know which
           // (lib/game/battle.ts, audio/battleAudio.ts).
           const blows = goesOff(shot, done)
-          emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: done, ownSound: ownSound || blows })
+          tellEnd(shot, done, ownSound || blows)
           // The water does not end it: it sinks first.
           if (done === 'water') douse(shot)
           else {

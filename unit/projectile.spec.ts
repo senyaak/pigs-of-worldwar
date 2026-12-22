@@ -1,8 +1,9 @@
 // PHASE 002 (domain) — what a gun throws. Pure, no Electron.
 //
 // A projectile is a speed and a lifetime in frames, out of the 40-byte row per
-// kind at 0x4c2030 and the switch at 0x4320d5. Nothing stores a RANGE — it is
-// those two multiplied. `weapons/fire.md`.
+// kind at 0x4c2030 and the switch at 0x4320d5. Nothing stores a RANGE: how far a
+// round flies straight is those two multiplied. `weapons/fire.md`. What it does
+// past its life is unit/roundFlight.spec.ts's.
 
 import { test, expect } from '@playwright/test'
 
@@ -14,8 +15,7 @@ import {
   isGun,
   projectileOf,
   rangeOf,
-  roundsOf,
-  spentShot
+  roundsOf
 } from '../src/lib/game/projectile'
 
 test('a gun is a gun and a grenade is not', { tag: '@nodata' }, () => {
@@ -57,21 +57,6 @@ test('aiming UP sends it up — y counts DOWN in this space', { tag: '@nodata' }
   expect(Math.abs(up.vy)).toBeCloseTo(up.vz)
   const down = fireShot(7, { x: 0, y: 0, z: 0 }, 0, -AIM_UNITS / 8)!
   expect(down.vy).toBeGreaterThan(0)
-})
-
-test('it expires by FRAMES, which is the only range there is', { tag: '@nodata' }, () => {
-  const shot = fireShot(7, { x: 0, y: 0, z: 0 }, 0, 0)!
-  for (let frame = 0; frame < 29; frame++) advanceShot(shot, FRAME_SECONDS)
-  expect(spentShot(shot)).toBe(false)
-  advanceShot(shot, FRAME_SECONDS)
-  expect(spentShot(shot)).toBe(true)
-  expect(shot.z).toBeCloseTo(rangeOf(projectileOf(7)!))
-})
-
-test('a long frame does not let a bullet outlive its range', { tag: '@nodata' }, () => {
-  const shot = fireShot(12, { x: 0, y: 0, z: 0 }, 0, 0)! // fifteen frames
-  advanceShot(shot, FRAME_SECONDS * 20)
-  expect(spentShot(shot)).toBe(true)
 })
 
 test('nothing that is not a gun fires', { tag: '@nodata' }, () => {
