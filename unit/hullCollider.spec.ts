@@ -96,6 +96,7 @@ const scene = (more: MapObject[] = []): Scene => {
     game,
     query,
     scenery: { obstacles: field, remaining: (): never[] => [] },
+    targets: [],
     airDrops: { live: (): never[] => [] },
     corpses: { playingOut: (): boolean => false },
     indoors,

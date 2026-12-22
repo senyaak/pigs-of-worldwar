@@ -45,6 +45,9 @@ import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { offerSelection, selectionBeat } from './battle/selection'
 import { flyIntoWalker, runIntoPigs, stepIntoWalkers } from './battle/homeThrow'
+import { dropPig, pigsNearPieces } from './battle/loosePigs'
+import { runIntoPieces } from './battle/pieceBump'
+import { awakeCount } from './battle/awake'
 import { hurtWatchBeat, offerHurtWatchKey } from './battle/hurtWatch'
 import { watchObjectives } from './battle/objectives'
 import { advanceHands } from './battle/hands'
@@ -122,7 +125,7 @@ import type { FirstAid } from './firstAid'
 import type { Shockwave } from './shockwave'
 import type { TerrainQuery } from './terrain'
 import type { Target } from './targets'
-import type { WokenPieces } from './wokenPieces'
+import type { PigNear, WokenPieces } from './wokenPieces'
 import type { ScopeEye } from './scopeEye'
 import type { ScopeWorld } from './scopeRay'
 import type { Tumbles, Velocity } from './tumble'
@@ -587,6 +590,12 @@ export interface Battle {
   /** A pig in the air has run into another: whether that one, walking home, is
    * what answers it (lib/game/battle/homeThrow.ts `flyIntoWalker`). */
   flyIntoWalker(flyer: Pig, flight: LocomotionState, met: Pig): boolean
+  /** Every pig a loose piece of scenery can meet, and the one whose floor has gone
+   * dropped (lib/game/battle/loosePigs.ts). */
+  pigsNearPieces(): PigNear[]
+  dropPig(id: Pig['id']): void
+  /** How many bodies are awake now (lib/game/battle/awake.ts). */
+  awakeBodies(): number
   /** The velocity this pig is moving at — its flight's, either kind, or none on
    * the ground (lib/game/battle/flight.ts `motionOf`). */
   motion(pig: Pig): Velocity
@@ -651,6 +660,7 @@ export function createBattle(parts: BattleParts): Battle {
       stepsTo: (pig, at) => {
         runIntoHull(core, pig, at)
         runIntoPigs(core, pig, at)
+        runIntoPieces(core, pig, at)
       }
     })
     // …and every MAD pig twitches or runs, the same way (lib/game/madRun.ts).
@@ -872,6 +882,9 @@ export function createBattle(parts: BattleParts): Battle {
     airDrop: (pig, at, heading) => airDrop(core, pig, at, heading),
     still: (pig) => still(core, pig),
     flyIntoWalker: (flyer, flight, met) => flyIntoWalker(core, flyer, flight, met),
+    pigsNearPieces: () => pigsNearPieces(core),
+    dropPig: (id) => dropPig(core, id),
+    awakeBodies: () => awakeCount(core),
     motion: (pig) => motionOf(core, pig),
     warp(x, z, heading) {
       swings.reset()

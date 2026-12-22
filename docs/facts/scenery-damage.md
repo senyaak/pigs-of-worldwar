@@ -62,13 +62,10 @@ and their health `lib/game/breakable.ts`.
   § Its readers): `wake` in `lib/game/wokenPieces.ts`
   ([loose-scenery.md](loose-scenery.md)). Spec `unit/wokenPiece.spec.ts`,
   "what wakes".
-- `[gap]` **The rest of the bit's readers there are not built**: the
-  ten-awake-bodies break the wake runs before it (0x4A9786), over the count
-  of [awake-bodies.md](awake-bodies.md), is
-  [#590](https://github.com/senyaak/pigs-of-worldwar/issues/590); the nudge,
-  where a mover with the bit disturbs nothing resting on it (0x4A9826), and
-  every caller of the wake are
-  [#590](https://github.com/senyaak/pigs-of-worldwar/issues/590).
+- `[exe]` **The two other readers of the bit there**: with ten bodies awake the
+  wake breaks a piece before it asks the bit (0x4A9786), so a fixed one can go by
+  that alone; and a fixed piece that goes brings down nothing standing on it
+  (0x4A9826). [loose-scenery.md](loose-scenery.md); spec `unit/nudge.spec.ts`, R3.
 - `[gap]` **A HIDE decoy keeps its own damage path** (`lib/game/hide.ts`,
   `absorb`), without the heal-back a crate disguise gets
   (`weapons/hidden-pig-hit.md` § `TakeDamage` 0x48D990).

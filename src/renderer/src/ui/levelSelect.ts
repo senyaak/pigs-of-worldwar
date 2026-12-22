@@ -62,6 +62,7 @@ import { MENU_BINDINGS } from '../input/actions'
 import { SILENT } from '../audio/bank'
 import type { Bank } from '../audio/bank'
 import { reportFailure } from '../failures/report'
+import { walkRecord } from './settled'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
@@ -355,7 +356,9 @@ export function initLevelSelect(handlers: {
     if (due > MOST_TICKS) due = MOST_TICKS
     for (let i = 0; i < due; i++) {
       advance()
-      tickParticles({ settled: phase !== Phase.Leaving, kind: FrontendKind.LevelList })
+      // The kind's update asks no widget for a frame: the light is input's.
+      walkRecord(phase === Phase.Leaving)
+      tickParticles({ kind: FrontendKind.LevelList })
     }
     draw()
     const context = canvas.getContext('2d')

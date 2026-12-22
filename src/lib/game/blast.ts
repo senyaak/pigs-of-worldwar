@@ -23,6 +23,8 @@ import { blowExertion, exert } from './exertion'
 import { PieceHit, takeDamage } from './pieceDamage'
 import { originY } from './body'
 import type { Point } from './pose'
+import { PROP_MASS } from './propBody'
+import type { PropBody } from './propBody'
 import type { Pig } from './game'
 import type { Target } from './targets'
 import type { Emit, PigId } from './events'
@@ -155,6 +157,12 @@ export interface BlastWorld {
    * `fling` is: a world with no corpses list has nobody lying about.
    */
   wake?: (pig: Pig) => boolean
+  /**
+   * …and a BREAKABLE that something has loosened before: knock it loose, and give its
+   * body to push, or null when it is not to be moved (lib/game/wokenPieces.ts, `wake`).
+   * Optional the way `fling` is: a world with no loose pieces only breaks them.
+   */
+  loosen?: (id: Target['id']) => PropBody | null
   /**
    * What can hide a body from the blast: the ground and the boxes its two
    * sight lines may be cut by (lib/game/blastSight.ts). A body hidden from it
@@ -374,7 +382,20 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
     if (dummy.bodiless) continue
     if (dummy.box === null || !catches(sphere, { box: dummy.box })) continue
     if (unseen(dummy, dummy.id)) continue
-    const amount = took(dummy.x - at.x, dummy.y - at.y, dummy.z - at.z)
+    const off = { x: dummy.x - at.x, y: dummy.y - at.y, z: dummy.z - at.z }
+    // One that something has loosened, a blow or an earlier wake, is woken and pushed
+    // as a pig is (0x40A2C8, 0x40A309, 0x40A500), before the pump hands it the hurt.
+    // One as the map built it is only hurt, and so is any by a gas.
+    if (force > 0 && !dummy.atRest && world.loosen !== undefined) {
+      const body = world.loosen(dummy.id)
+      if (body !== null) {
+        const { vx, vy, vz } = blastPush(force, radius, off, PROP_MASS)
+        body.velocity = { x: body.velocity.x + vx, y: body.velocity.y + vy, z: body.velocity.z + vz }
+      }
+      // With ten bodies awake the wake has broken it (0x4A978E).
+      if (standing[i] !== dummy) continue
+    }
+    const amount = took(off.x, off.y, off.z)
     if (amount <= 0) continue
     // The breakable's own TakeDamage (lib/game/pieceDamage.ts): a fixed piece
     // refuses the hit before its number is made (0x48D999).
