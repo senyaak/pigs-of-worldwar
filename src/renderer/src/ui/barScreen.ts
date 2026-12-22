@@ -405,9 +405,9 @@ export function initBarScreen(config: {
   /** Whether the rows carry the MAIN MENU's own stagger (`LAYOUT.stagger`).
    * It is read off that screen's draw arm and belongs to no other. */
   stagger?: boolean
-  /** Where the screen DRIVES ON from, in the frontend's own units — the
-   * exe's per-screen table, and only the main menu's entry is claimed
-   * (`entrance.ts`). Left out, the screen is simply there. */
+  /** Where the screen DRIVES ON from, in the frontend's own units — the y of
+   * its kind's start pair in the exe (`ui/drive.ts`), and only the main menu
+   * asks for it. Left out, the screen is simply there. */
   entersFrom?: number
   /** The layout this screen's record wears — kind 1 for the machine, 2 for
    * MULTI-PLAYER — which the particle list's ambient arms read: the steam
