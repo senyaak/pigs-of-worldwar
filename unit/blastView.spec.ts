@@ -11,7 +11,9 @@
 // above level, `(pitch + 0x400) & 0xFFF` = 0x400 level, 0x100 67.5° down.
 
 import { test, expect } from '@playwright/test'
+import * as THREE from 'three'
 
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { CLOCK_TICK, createBlastCamera } from '../src/lib/game/blastCamera'
 import {
   EMPTY_SLOTS,
@@ -26,8 +28,13 @@ import type { BlastPig, BlastView } from '../src/lib/game/blastView'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import type { GroundAt, Spot } from '../src/lib/game/pressCamera'
+import { pressHoldSeconds } from '../src/lib/game/pressView'
+import { SKILL } from '../src/lib/game/skills'
 import { STILL_STICK } from '../src/lib/game/stick'
-import { turn } from '../src/lib/game/targetView'
+import { bearingPitch, turn } from '../src/lib/game/targetView'
+import { createChase } from '../src/renderer/src/three/chase'
+import { FIELD_OF_VIEW } from '../src/renderer/src/three/fieldOfView'
+import { terrain } from './fixture'
 
 const flat: GroundAt = () => 0
 /** Ground far below, so the clearance never lifts the camera. */
@@ -123,6 +130,67 @@ test('R1: the blast takes the camera close and low behind where the pig stood', 
   expect(camera.pose()).toEqual(pose)
   camera.reset()
   expect(camera.pose()).toBeNull()
+})
+
+/** How far a drawn pig's model origin, its hip, is over its feet (measured in
+ * the battle; lib/game/body.ts). */
+const HIP = 133.5
+
+/** The suicide's camera on a pig standing at the origin on flat open ground,
+ * with a model's own height. */
+const suicide = (): { sapper: Pig; pose: { camera: Spot; yaw: number; pitch: number } } => {
+  const game = new Game({
+    players: [{ name: 'A', pigNames: ['sapper'] }],
+    spawns: [{ x: 0, z: 0, heading: 0, body: { footOffset: HIP } }]
+  })
+  const [sapper] = game.players[0].pigs
+  const camera = createBlastCamera({
+    pigs: () => [sapper],
+    height: () => 0,
+    surface: () => 0,
+    aloft: () => false,
+    motion: () => ({ vx: 0, vy: 0, vz: 0 }),
+    walkingHome: () => false,
+    inside: () => false
+  })
+  camera.blast(sapper)
+  const pose = camera.pose()
+  if (pose === null) throw new Error('mode 2 did not open')
+  return { sapper, pose }
+}
+
+test('#1425 R1: the blast takes the camera looking at the middle of the pig, as the press view does', { tag: '@nodata' }, () => {
+  const { pose } = suicide()
+  // exe: weapons/fire/press-camera.md § The press's branch, steps 1 and 2 — the
+  // press view looks at the subject's body, 160 over the ground a pig stands on
+  // (0x479860, 0x479897), and mode 2 takes the yaw and the pitch it left
+  // (weapons/fire/follow-camera.md, 0x4A139B, 0x4A13A1).
+  const middle = bearingPitch(pose.camera, { x: 0, y: 160, z: 0 })
+  // Within a 4096th: the look is taken off a camera not yet made whole.
+  expect(Math.abs(pose.yaw - middle.yaw)).toBeLessThan(2)
+  expect(Math.abs(pose.pitch - middle.pitch)).toBeLessThan(2)
+})
+
+test('#1425 R1: the picture does not jump when the press view hands over to the blast', { tag: '@nodata' }, () => {
+  const { sapper, pose } = suicide()
+  const lens = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 4 / 3, 1, 100000)
+  const chase = createChase(lens, terrain(() => 0))
+  // The drawn press view, gliding for the fuse and the clip from where the
+  // weapon-in-hand view on the blade row stands…
+  chase.follow({ ...sapper.position, heading: sapper.heading, swimming: false }, -HIP, 0, null, 'blade')
+  const frames = Math.round(pressHoldSeconds(SKILL.SUICIDE) / FRAME_SECONDS)
+  for (let at = 0; at < frames; at++) chase.press(sapper.position, sapper.heading, false, FRAME_SECONDS)
+  const pressed = { at: lens.position.clone(), facing: lens.getWorldDirection(new THREE.Vector3()) }
+  // …and then the lens where mode 2 opens.
+  chase.target(pose, FRAME_SECONDS)
+  const facing = lens.getWorldDirection(new THREE.Vector3())
+  // exe: weapons/suicide.md, 0x47CC67 — `SetMode(2, 0)` moves nothing: the lens
+  // stays, within the press view's own 20 of rest (0x4A0C68)…
+  expect(lens.position.distanceTo(pressed.at)).toBeLessThan(20)
+  // …and looks the same way. What is left of the look above the pig, 3 of the
+  // 4096 (0x4A0DC7..0x4A0DF1), is 0.26°; the hip is 1° under the middle.
+  const turned = THREE.MathUtils.radToDeg(facing.angleTo(pressed.facing))
+  expect(turned).toBeLessThan(0.5)
 })
 
 test('R2: the pig followed is the one flying fastest, of either side; one walking home beats them all', { tag: '@nodata' }, () => {
