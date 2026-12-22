@@ -42,11 +42,11 @@ builder's argument; the file is one higher (`lib/game/sergeant.ts`,
   says nothing on the training ground (0x498331), with the acting side down to
   no pig on the map (0x498343), or with no other side left on it (0x4983B2): the
   kill that wins a battle has no remark. The remake asks the three only in a game
-  of more than one player.
+  of more than one player. senyaak/pigs-of-worldwar#1606.
 
 - `[gap]` **The turn's end does not wait for a line of his already playing.** In
   the exe the wait before the pass holds until it is over
   (0x4952EC..0x495303, `turns/aftermath.md`), so the remark comes after it. The
   remake's wait asks nothing about him (`settling`,
   `lib/game/battle/waits.ts`), so a line that outlasts the wait costs the turn
-  its remark.
+  its remark. senyaak/pigs-of-worldwar#1607.
