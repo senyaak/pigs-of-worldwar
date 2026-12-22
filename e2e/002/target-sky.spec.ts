@@ -22,10 +22,18 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
 import { chooseSkill, holding, tap } from '../controller'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
+import { EXE_FRAME_MS, viewOf } from '../view'
 import { skyFogFor } from '../../src/lib/game/sky'
 
 const HOMING_MISSILE = 34
+
+/** A whole fade, either way: 16 drawn frames (exe: library/sky-fade.md,
+ * 0x100033A9..0x100033BC down, 0x100033EB..0x1000340B up), and a drawn frame is
+ * a step of the battle, 40 ms (scale/frame-rate.md, 0x47FC49). */
+const FADE_MS = 16 * EXE_FRAME_MS
+
 /** A map with dark ground for the pale haze to show on — CAMP's hedges and
  * walls: the proving ground's flat snow is nearly the haze's own colour. */
 const MAP = 'CAMP'
@@ -38,7 +46,6 @@ interface Spot {
 }
 
 interface SkyDebug {
-  view(): string
   currentPig(): { x: number; z: number }
   currentNodeY(): number
   lensFrom(eye: Spot, at: Spot): { width: number; height: number }
@@ -80,9 +87,6 @@ const picture = (page: Page, eye: Spot, at: Spot): Promise<Picture> =>
 const brightness = ([r, g, b]: Rgb): number => r + g + b
 const apart = (a: Rgb, b: readonly number[]): number => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])
 
-const debugView = (page: Page): Promise<string> =>
-  page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.view())
-
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
     throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
@@ -104,10 +108,11 @@ test('the targeting view dims the sky to black and lifts the haze, and both come
   const fog = skyFogFor(MAP).color
 
   // The pause's flight first: it is mode 7, and mode 7 makes no call
-  // (exe: library/sky-fade.md, 0x49FAF9..0x49FC1D) — a second in it, and the
-  // sky is as painted.
+  // (exe: library/sky-fade.md, 0x49FAF9..0x49FC1D) — as long in it as a whole
+  // fade takes, and the sky is as painted.
+  await holdClock(page)
   await page.evaluate(() => (window as unknown as { pow: Pow }).pow.battle.pause(true))
-  await page.waitForTimeout(1000)
+  await advance(page, FADE_MS)
   const before = await picture(page, eye, at)
   expect(before.sky.filter((one) => brightness(one) > 60).length, 'the sky in the pause is painted').toBeGreaterThanOrEqual(8)
   await page.screenshot({ path: test.info().outputPath('views-sky-before.png') })
@@ -115,12 +120,10 @@ test('the targeting view dims the sky to black and lifts the haze, and both come
   // 34 in hand opens the targeting view (weapons/targeting.md, 0x493C6C).
   expect(await page.evaluate((skill) => (window as unknown as { pow: Pow }).pow.give(skill), HOMING_MISSILE)).toBe(true)
   await tap(page, 'action')
-  await expect.poll(() => holding(page), { message: 'the hand emptied' }).toBeNull()
+  expect(await holding(page), 'the hand emptied').toBeNull()
   expect(await chooseSkill(page, HOMING_MISSILE), '34 is not in the menu').toBe(true)
-  await expect.poll(() => debugView(page), { timeout: 5000 }).toBe('target')
-  // 16 drawn frames are 0.64 s at 25 a second (exe: scale/frame-rate.md,
-  // 0x47FC49); a second and a half is ample.
-  await page.waitForTimeout(1500)
+  await advanceUntil(page, 'the targeting view', async () => (await viewOf(page)) === 'target')
+  await advance(page, FADE_MS)
   await page.screenshot({ path: test.info().outputPath('views-sky-target.png') })
   const up = await picture(page, eye, at)
   // exe: 0x1000841D..0x1000843C — the dome's art times grey 0: black.
@@ -133,8 +136,8 @@ test('the targeting view dims the sky to black and lifts the haze, and both come
   // FIRE places the target and closes the view (0x4938C0..0x493A47); 16 frames
   // on, the sky and the haze are back (0x100033EB..0x1000340B).
   await tap(page, 'fire')
-  await expect.poll(() => debugView(page), { timeout: 3000 }).not.toBe('target')
-  await page.waitForTimeout(1500)
+  await advanceUntil(page, 'the targeting view closed', async () => (await viewOf(page)) !== 'target')
+  await advance(page, FADE_MS)
   const after = await picture(page, eye, at)
   // The dome is centred on the camera, which stands elsewhere now, so the sky
   // is held to being painted again; the fog is the lens's own distance, so the

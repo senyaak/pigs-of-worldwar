@@ -18,9 +18,11 @@ import { parseText } from '../../src/lib/formats/text'
 import { PAUSE_TITLE } from '../../src/lib/game/pauseMenu'
 import { passLoadingPig } from '../loadingPig'
 import { startGame } from '../menu'
-import { debugState, hud, press, release, tap } from '../controller'
+import { debugState, hold, hud, press, release, tap } from '../controller'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import type { Page } from '@playwright/test'
 import { openBattle } from '../load'
+import { EXE_FRAME_MS } from '../view'
 import { AUTHORED_HEIGHT } from '../../src/renderer/src/ui/hud/layout'
 import { LAYOUT as PAUSE_LAYOUT } from '../../src/renderer/src/ui/pauseMenu'
 
@@ -202,9 +204,8 @@ test('escape freezes the mission, and nothing in it moves', async ({ app }) => {
   await expect
     .poll(() => greenPixels(page), { message: 'the pause menu is still painted' })
     .toBe(0)
-  await press(page, 'walkForward')
-  await page.waitForTimeout(200)
-  await release(page, 'walkForward')
+  await holdClock(page)
+  await hold(page, 'walkForward', 200)
   const after = await debugState(page)
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(1)
   expect(app.errors()).toEqual([])
@@ -228,7 +229,7 @@ test('the menu is printed in SMALL, the battle s way: no tracking, twice its hei
     installFile(path.join(GAME_DIR, 'Language', 'Text'), 'gtext.ofs')
   )[PAUSE_TITLE]
   const small = parseTab(installFile(path.join(GAME_DIR, 'FEText'), 'SMALL.tab'))
-  const advance = [...text].reduce((sum, letter) => {
+  const width = [...text].reduce((sum, letter) => {
     const glyph = small.glyphs[letter.charCodeAt(0) - GLYPH_SHIFT]
     if (glyph === undefined) throw new Error(`SMALL has no glyph for ${letter}`)
     return sum + (glyph.width > 0 ? glyph.width : 8)
@@ -246,8 +247,8 @@ test('the menu is printed in SMALL, the battle s way: no tracking, twice its hei
   // last glyph: CHARS2 with the frontend's 3 after every glyph, which this
   // menu wore before, comes out tens of pixels wider. (One pixel over for the
   // canvas's scaling to the window.)
-  expect(ink.columns).toBeLessThanOrEqual(advance + 1)
-  expect(ink.columns).toBeGreaterThan(advance - 6)
+  expect(ink.columns).toBeLessThanOrEqual(width + 1)
+  expect(ink.columns).toBeGreaterThan(width - 6)
   // exe: text/notes.md, afDrawText dll 0x1000DFB6 — in a mission each glyph is
   // drawn twice its height, SMALL's 12 standing 24: the letters' ink spans
   // more than the whole of SMALL drawn once, and no more than drawn twice.
@@ -408,8 +409,9 @@ test('the pause hands the camera to the MAP VIEW, and it FLIES', async ({ app })
   // about the world origin, 11000 out along its long axis, the bearing
   // advancing every frame (lib/game/mapView.ts). Play named it: "камера летает
   // по кругу над картой".
+  await holdClock(page)
   await tap(page, 'pause')
-  await expect.poll(async () => (await eye()).view, { message: 'the camera did not survey' }).toBe('map')
+  await advanceUntil(page, 'the camera over the map', async () => (await eye()).view === 'map')
   const reach = (a: number[], b: number[]): number => Math.hypot(a[0] - b[0], a[2] - b[2])
   const survey = await eye()
   // …and it leaves the shoulder it was standing over.
@@ -417,11 +419,11 @@ test('the pause hands the camera to the MAP VIEW, and it FLIES', async ({ app })
 
   // **AND IT KEEPS FLYING**, which is the whole of what play asked for: the
   // bearing advances six of 4096 every frame whether or not anything else
-  // changes, so the camera is somewhere else half a second later. The first
+  // changes (0x4A4E5E), so the camera is somewhere else a second later. The first
   // build of this switched SUBJECT between pigs and left the camera parked —
   // that is the VICTORY camera, and on a one-pig map it did not move at all.
   const clock = (await hud(page)).seconds
-  await page.waitForTimeout(700)
+  await advance(page, 25 * EXE_FRAME_MS)
   const later = await eye()
   expect(later.view).toBe('map')
   expect(reach(later.cam, survey.cam), 'the flight is parked').toBeGreaterThan(100)
@@ -432,6 +434,6 @@ test('the pause hands the camera to the MAP VIEW, and it FLIES', async ({ app })
   // Letting go puts the turn's view back: the close restores the mode the
   // open remembered, mode 4 (`frontend/pause-camera.md`, 0x492038, 0x491F61).
   await tap(page, 'pause')
-  await expect.poll(async () => (await eye()).view, { message: 'the turn\'s view did not come back' }).toBe('blade')
+  await advanceUntil(page, "the turn's view back", async () => (await eye()).view === 'blade')
   expect(app.errors()).toEqual([])
 })

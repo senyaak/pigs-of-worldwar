@@ -20,16 +20,9 @@ e2e/002/hull-toss.spec.ts
 e2e/002/lard-eyes.spec.ts
 e2e/002/may-act.spec.ts
 e2e/002/mines.spec.ts
-e2e/002/pause.spec.ts
-e2e/002/plates.spec.ts
 e2e/002/ramp.spec.ts
-e2e/002/seethrough.spec.ts
 e2e/002/shell-model.spec.ts
 e2e/002/shelter.spec.ts
-e2e/002/sights-overlay.spec.ts
-e2e/002/skill-menu.spec.ts
-e2e/002/stick-sights.spec.ts
-e2e/002/target-sky.spec.ts
 e2e/002/walk-home-drawn.spec.ts
 e2e/controller.ts
 e2e/menu.ts
