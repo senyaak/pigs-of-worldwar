@@ -12,39 +12,25 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { press, release, tap } from '../controller'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
+import { EXE_FRAME_MS } from '../view'
 import { SKILL } from '../../src/lib/game/skills'
 
-/** Wait inside the page, a frame at a time, until the menu has come all the
- * way in (`rest`, the counter at 0 with the slot holding it) or has gone
- * (`gone`, the slot clear). A debug read: it only says when to look. */
-const slideUntil = (page: Page, want: 'rest' | 'gone', ms = 10_000): Promise<void> =>
-  page.evaluate(
-    async ({ want, ms }) => {
-      interface Slide {
-        held: number
-        counter: number
-        drawn: number | null
-      }
-      const pow = (window as unknown as { pow?: { hud?: { dial(): { slot: Slide } } } }).pow
+/** Step until the menu has come all the way in (`rest`, the counter at 0 with
+ * the slot holding it) or has gone (`gone`, the slot clear), and on to the
+ * dashboard's next picture. A debug read: it only says when to look. */
+async function slideUntil(page: Page, want: 'rest' | 'gone'): Promise<void> {
+  await advanceUntil(page, `the menu ${want}`, () =>
+    page.evaluate((want) => {
+      const pow = (window as unknown as { pow?: { hud?: { dial(): { slot: { held: number; drawn: number | null } } } } }).pow
       if (!pow?.hud) throw new Error('no dashboard is up — window.pow.hud is missing')
-      const hud = pow.hud
-      const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
-      const holds = (): boolean => {
-        const { slot } = hud.dial()
-        return want === 'rest' ? slot.held !== 0 && slot.drawn === 0 : slot.held === 0 && slot.drawn === null
-      }
-      const deadline = performance.now() + ms
-      while (!holds()) {
-        if (performance.now() >= deadline) throw new Error(`the menu never got ${want}: ${JSON.stringify(hud.dial().slot)}`)
-        await frame()
-      }
-      // Two more frames, so the picture that drew it is on the canvas.
-      await frame()
-      await frame()
-    },
-    { want, ms }
+      const { slot } = pow.hud.dial()
+      return want === 'rest' ? slot.held !== 0 && slot.drawn === 0 : slot.held === 0 && slot.drawn === null
+    }, want)
   )
+  await advance(page, EXE_FRAME_MS)
+}
 
 /** What the canvas holds of the menu, in the 640×480 units it is laid out in. */
 interface Seen {
@@ -98,7 +84,7 @@ const seen = (page: Page): Promise<Seen> =>
   })
 
 /** Walk the cursor from cell `from` to the cell of `skill`, one step right at
- * a time; returns that cell. */
+ * a time, and on to the dashboard's next picture; returns that cell. */
 async function cursorTo(page: Page, from: number, skill: number): Promise<number> {
   const index = await page.evaluate((skill) => {
     const pow = (window as unknown as { pow: { debug: { carrying(): { skill: number }[] } } }).pow
@@ -106,6 +92,7 @@ async function cursorTo(page: Page, from: number, skill: number): Promise<number
   }, skill)
   expect(index, `skill ${skill} is carried, after cell ${from}`).toBeGreaterThan(from - 1)
   for (let step = from; step < index; step++) await tap(page, 'turnRight')
+  await advance(page, EXE_FRAME_MS)
   return index
 }
 
@@ -120,6 +107,7 @@ test('the skill menu stands at W − 312 in its FACETIMS frame, captions white o
     pow.give(19, 3)
     pow.give(28, 0)
   })
+  await holdClock(page)
   const before = await seen(page)
   expect(before.body, 'no menu before it is opened').toBeLessThan(0.5)
 
@@ -129,7 +117,6 @@ test('the skill menu stands at W − 312 in its FACETIMS frame, captions white o
   // exe: 0x492FFD — every opening puts the cursor on the first cell
   // (`Game::ClearMenu`), whatever an earlier spec left it on.
   const at = await cursorTo(page, 0, SKILL.GRENADE)
-  await page.waitForTimeout(100)
   const grenade = await seen(page)
   await page.screenshot({ path: test.info().outputPath('skill-menu-grenade.png') })
 
@@ -145,7 +132,6 @@ test('the skill menu stands at W − 312 in its FACETIMS frame, captions white o
 
   // exe: 0x4593C7..0x4593DA — MORTAR X0 is printed grey (128, 128, 128).
   await cursorTo(page, at, SKILL.MORTAR)
-  await page.waitForTimeout(100)
   const mortar = await seen(page)
   await page.screenshot({ path: test.info().outputPath('skill-menu-mortar.png') })
   test.info().annotations.push({ type: 'seen', description: JSON.stringify({ before, grenade, mortar }) })
