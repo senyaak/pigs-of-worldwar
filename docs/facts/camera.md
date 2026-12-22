@@ -77,11 +77,17 @@
   flag stays down); asked for by the pass at 0x49780B..0x497821. Code:
   `lib/game/subjectCut.ts`, `lib/game/passCamera.ts`,
   `three/battle/passWatch.ts` (the `cut` view, on `chase.visit`); specs
-  `unit/subjectCut.spec.ts`, `e2e/002/hurt-visit.spec.ts`. The body here is still the pig's origin,
-  the hip (`lib/game/body.ts`), not the middle of its box the press view
-  looks at. Not built: the extra distance a pig on
-  a parachute adds, 25 a step (0x4A1E31..0x4A1E5E), which no pig carries at
-  the end of a turn.
+  `unit/subjectCut.spec.ts`, `e2e/002/hurt-visit.spec.ts`. Not built: the
+  extra distance a pig on a parachute adds, 25 a step (0x4A1E31..0x4A1E5E),
+  which no pig carries at the end of a turn.
+- `[exe]` **What mode 3 looks at is the pig's body**, alive or dying: the
+  middle of its box, 160 over the ground a pig stands or swims on (0x479860;
+  `damage/dying-camera.md` § The cut, `movement/collision-box.md` § Where the
+  box stands), so from its place 768 up it looks 31.3° down. A pig that sits
+  in a vehicle or a building has its body at the mount's, and the camera looks
+  at that (0x440124..0x44018D, 0x49A5F2..0x49A64D; `damage/dying-inside.md`
+  § Where the body is, and that it sleeps). Code: `visited`,
+  `lib/game/battle/view.ts`; spec `unit/visitedBody.spec.ts`.
 - `[exe]` **THE DYING PIG'S CAMERA, mode 3.** The pig the turn's end finds dead
   gets the same cut once: 1000 in front of it, 768 over flat ground and higher
   over a body on a rise, looking at it (0x4A1AB9, settled at 0x4A1C7F). Then
@@ -211,9 +217,10 @@
   lifts ([sky.md](sky.md)).
 
 - `[exe]` **THE BLAST VIEW, mode 2**, which 51 SUICIDE asks for once the
-  blast is made. The camera does not cut or pull back: it stays where the
-  press view left it, close and low behind where the pig stood. When the
-  blast throws pigs it takes whichever is flying fastest, either side —
+  blast is made. The camera does not cut, pull back or turn: it stays where
+  the press view left it, close and low behind where the pig stood, looking at
+  what the press view looked at, the middle of the pig (0x4A139B, 0x4A13A1).
+  When the blast throws pigs it takes whichever is flying fastest, either side —
   from the frame after the blast, when they have first moved — and swings
   its view onto it a sixth of the remaining turn a frame, the short way
   round, never more than 67.5° down; it does not move while the pig is
@@ -289,11 +296,11 @@
   the camera to the ordinary chase behind that pig
   (`turns/crate-turn-camera.md` § What the player sees); not built, so after
   SHOCKWAVE the view stops dead as it does after SUICIDE
-  (senyaak/pigs-of-worldwar#1504). SUICIDE's and a
-  strike's view look at a pig's origin, the hip, where the exe looks at the
-  middle of its box, 95 higher (`PRESS_LOOK_RISE`,
-  senyaak/pigs-of-worldwar#1505). The end of a madness canister asks for it
-  on the last caught pig (`weapons/gas.md` § MADNESS, 0x437600 → 0x49EC20,
+  (senyaak/pigs-of-worldwar#1504). A pig that
+  SUICIDE's or a strike's view follows is looked at in its model's origin, the
+  hip, where the exe looks at the middle of its box, 160 over its feet
+  (`PRESS_LOOK_RISE`, senyaak/pigs-of-worldwar#1505). The end of a madness
+  canister asks for it on the last caught pig (`weapons/gas.md` § MADNESS, 0x437600 → 0x49EC20,
   the pop at 0x432D0E, then 0x49F740(2, 0) at 0x432D22), not built either
   (senyaak/pigs-of-worldwar#1463): the remake rides the mad pig in the chase
   meanwhile ([weapons/gas.md](weapons/gas.md)).

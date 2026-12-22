@@ -3,10 +3,10 @@
 
 import type { Battle, BattleView } from '../battle'
 import { wholeHundredths } from '../battleClock'
-import { originY } from '../body'
 import { layerSights, weaponLayer } from '../controls'
 import { isDead } from '../health'
 import type { Visited } from '../passCamera'
+import { pigMiddle } from '../pigBox'
 import type { BattleCore } from './core'
 import { pigMayAct } from './mayAct'
 import { pigMayHaveMenu } from './menuGate'
@@ -14,13 +14,17 @@ import { selecting } from './selection'
 import { committed, dropHolds } from './waits'
 
 /** Camera mode 3's subject, in the camera's frame: the ground plane and height
- * up (lib/game/passCamera.ts). */
+ * up (lib/game/passCamera.ts). The exe looks at the pig's body: the middle of its
+ * box, 160 over its feet (0x479860, `damage/dying-camera.md` § The cut), or the
+ * mount's own for a pig that sits in one (0x440124..0x44018D, 0x49A5F2..0x49A64D,
+ * `damage/dying-inside.md`). */
 const visitedOf = ({ game, indoors, state }: BattleCore): Visited | null => {
   const pig = state.visited
   if (pig === null) return null
+  const body = indoors.seatedAt(pig) ?? pigMiddle(pig.position)
   return {
     pig: pig.id,
-    body: { x: pig.position.x, y: -originY(pig.position.y, pig.body), z: pig.position.z },
+    body: { x: body.x, y: -body.y, z: body.z },
     heading: pig.heading,
     fallen: isDead(pig),
     inside: indoors.inside(game.currentPig) !== null

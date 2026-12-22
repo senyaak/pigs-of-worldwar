@@ -65,7 +65,8 @@ export const ELEVATION_STEEPEST = 0x100
 
 /** The pig mode 3 is on, as its handler reads it each step. */
 export interface PassSubject {
-  /** Its body, the hip (lib/game/body.ts). */
+  /** Its body, the middle of the pig's box (lib/game/pigBox.ts) or of the mount
+   * it sits in. */
   body: Spot
   /** Its heading, the remake's own. */
   heading: number
