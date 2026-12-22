@@ -18,7 +18,7 @@ import type { TerrainTile } from '../src/lib/formats/pmg'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createBlastCamera } from '../src/lib/game/blastCamera'
 import type { BlastCamera } from '../src/lib/game/blastCamera'
-import { MARKER_REACH } from '../src/lib/game/blastView'
+import { ROW_REACH } from '../src/lib/game/blastView'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
@@ -272,7 +272,7 @@ test.describe('the third bomb', () => {
     // exe: objects/airship-camera.md, mode 2's row 0x4D9534 = 7500; SetSubject
     // zeroes `[cam+0x7A]` for the marker (0x49ED5C) and nothing sets it before
     // SetMode(2, 0) (weapons/fire/shockwave-camera.md § The probe reaches 7500).
-    expect(MARKER_REACH).toBe(7500)
+    expect(ROW_REACH).toBe(7500)
   })
 
   test('the third is not followed once the camera is off this airship', { tag: '@nodata' }, () => {

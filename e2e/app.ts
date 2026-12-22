@@ -22,6 +22,7 @@ import { PHASE_ENV, TMP, launchApp, writeLaunch } from './launch'
 import type { Launched } from './launch'
 import type { LaunchSettings } from '../src/lib/game/launchSettings'
 import { tap } from './controller'
+import { letClockGo } from './heldClock'
 import { CROSSING_MS } from './loadingPig'
 import type { Action } from './controller'
 
@@ -160,6 +161,8 @@ export const test = base.extend<{ app: App }, { launch: LaunchSettings | null; s
     await toMenu(shared.page)
     const from = shared.errors.length
     await use({ page: shared.page, errors: () => shared.errors.slice(from) })
+    // Before anything else: on a held clock no screen leaves (e2e/heldClock.ts).
+    await letClockGo(shared.page)
     await toMenu(shared.page)
   }
 })

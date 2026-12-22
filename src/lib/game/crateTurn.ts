@@ -66,6 +66,8 @@ export function createCrateTurn(): CrateTurn {
  * SUICIDE is nothing (its entry drops the marker, 0x4A1452..0x4A145F), and
  * mode 0's handler with no subject leaves at once, writing nothing
  * (0x4A0EEB..0x4A0EF0): the view stops dead where it stands, until the wait's
- * way out (`turns/crate-turn-camera.md` § The crate turn, 0x4661A0).
+ * way out (`turns/crate-turn-camera.md` § The crate turn, 0x4661A0). After 56
+ * SHOCKWAVE the subject is the pig that used it, which the exe's mode 0 would
+ * chase: a known gap (docs/facts/camera.md § Known gaps of the blast view).
  */
 export const crateTurnTakesCamera = (followCameraUp: boolean): boolean => !followCameraUp

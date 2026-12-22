@@ -14,6 +14,7 @@ import { test, expect } from '@playwright/test'
 
 import { CLOCK_TICK, createBlastCamera } from '../src/lib/game/blastCamera'
 import {
+  EMPTY_SLOTS,
   SubjectKind,
   SUICIDE_REACH,
   lookByHand,
@@ -82,7 +83,7 @@ test('R1: with nobody thrown the camera does not cut or pull back: it holds wher
   // 0x49EC45); with none followed the turning returns before it writes a
   // thing (0x4A19D3), so the camera stays where mode 0x10 left it.
   const camera = { x: 0, y: 768, z: -1450 }
-  const view = openBlastView(camera, { yaw: 0x400, pitch: 0xf80 }, { kind: SubjectKind.Thing }, [pig(1, { x: 0, y: 0, z: 0 })], flat, SUICIDE_REACH)
+  const view = openBlastView(camera, { yaw: 0x400, pitch: 0xf80 }, { kind: SubjectKind.Thing }, [pig(1, { x: 0, y: 0, z: 0 })], flat, SUICIDE_REACH, EMPTY_SLOTS)
   for (let k = 0; k < 200; k++) frame(view, [pig(1, { x: 0, y: 0, z: 0 })])
   expect(view.camera).toEqual(camera)
   expect(view.yaw).toBe(0x400)
