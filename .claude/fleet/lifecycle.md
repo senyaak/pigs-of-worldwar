@@ -1,12 +1,14 @@
 # Roles, lifecycle and labels
 
-A planner files small issues, workers take one each, reviewers check them, one
+A planner files small issues, an architect writes the spec where one is
+missing, workers take one issue each, reviewers check them, one
 merger lands them. The owner answers what only the owner can, and looks at
 what only the owner can judge.
 
 ## Roles
 
 - **Planner** — [planner.md](../agents/planner.md) — the work list → small issues; strangers triaged; owner answers → decisions
+- **Architect** — [architect.md](../agents/architect.md) — one `spec` issue → how the mechanism works, as a behaviour spec, and the issues that build it
 - **Developer** — [developer.md](../agents/developer.md) — one issue → one branch → one PR that cites its sources
 - **Reviewer** — [reviewer.md](../agents/reviewer.md) — re-checks every cited source itself, runs the checks, labels `approved`
 - **Merger** — [reviewer.md](../agents/reviewer.md) § Merger — merges approved PRs through GitHub, lowest number first
@@ -19,6 +21,11 @@ names them); they follow [workflow.md](workflow.md) like these.
 1. The planner opens an issue per work item, in the repo `project.md` § Repos
    gives its kind: labels `fleet`, the kind and `ready`, or `blocked` when it
    depends on another.
+   In a project with the kind `spec`, work and bugs that no scenario of the
+   behaviour specs describes start as a `spec` issue
+   ([planner.md](../agents/planner.md) § Spec first): the architect's PR lands
+   the spec, and the issues that build it, filed `blocked` beside it, become
+   `ready` with its merge.
 2. A worker claims it (`ready` → `in-progress`) and opens a PR in the same
    repo as the issue.
 3. A reviewer either labels the PR `approved` or posts a verdict and labels it
