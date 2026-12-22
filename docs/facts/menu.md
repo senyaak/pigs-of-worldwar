@@ -526,8 +526,10 @@
   (0x42B380): MODE wraps with `Indu006` at 50, the sliders stop at 0 and 10
   with Crunch, an SFX step previews COINFLIP, SPARKS02, STEAM001, COINDROP
   in turn, VOICES ON previews STEAM002 at full sfx; SELECT steps MODE only;
-  UP and DOWN wrap. Every step hands the engine master and sfx TIMES TEN and
-  VOICES as the speech flag. BACK slides the knobs home, then the panel
+  UP and DOWN wrap. A step hands the engine its own row's setting and no other
+  (0x42B3C6, 0x42B444, 0x42B4E0, 0x42B5B0), master and sfx TIMES TEN and
+  VOICES as the speech flag; VOICES stepped to ON puts the army's SFX back too
+  (0x42B580..0x42B597). BACK slides the knobs home, then the panel
   drops away and the machine falls back (0x4261C5). `lib/game/volumeControl.ts`,
   `ui/volumeControl.ts`. **The pause opens on the engine's levels**, which
   this writes too (`audio/mixer.ts`, `engineMix`).

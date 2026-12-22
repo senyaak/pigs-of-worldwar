@@ -108,6 +108,23 @@ test('a bullet, a grenade and the missile in the air each lay one', { tag: '@nod
   expect(whose(casts)).toEqual(['lob:2', 'missile', 'shot:1'])
 })
 
+test('R3 (#678): a grenade’s disc is sized by its centre’s height, 84 across on the ground', { tag: '@nodata' }, () => {
+  const lob = (y: number): number => gather({ lobs: [{ ...flight(2, GRENADE, false), y }] })[0].laid.r
+  // exe: weapons/fire/grenade-centre.md § The shadow — the disc is handed the
+  // centre's height (0x45E34D, 0x45E351), 63 over the ground for one lying on
+  // it, its place at the ground (lib/game/lobFlight.ts): d is 0, r = 128/3 =
+  // 42, 84 across.
+  expect(2 * lob(0)).toBe(84)
+  // …and still at the top of the bob it lies in, its centre 70 up.
+  expect(2 * lob(-7)).toBe(84)
+  // exe: 0x44EC0F — d is the height by 5/512 made whole, so it is 1 from 103
+  // up: a place 25 up is 50 of the exe's heights and the centre 113, the disc
+  // 82 across. Sized by the place, 50 up, it would still be 84.
+  expect(2 * lob(-25)).toBe(82)
+  // …and its floor is 74 (0x44EBA6..0x44EC47), a quarter of 128 and 5 a side.
+  expect(2 * lob(-300)).toBe(74)
+})
+
 test('a projectile sinking in water lays none', { tag: '@nodata' }, () => {
   // exe: 0x45E343 — `[proj+0x84]` set returns before the shadow; the douse
   // sets it (weapons/fire/water-douse.md, 0x437D34), `FlightShot.sinking`.

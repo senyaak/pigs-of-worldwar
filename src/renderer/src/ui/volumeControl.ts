@@ -167,7 +167,7 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
 
   /** Hand a press's outcome to the engine and the speakers. */
   const sound = (outcome: VolumeOutcome): void => {
-    if (outcome.apply) applyArmySound()
+    applyArmySound(outcome.apply)
     if (outcome.sound) bank.play(outcome.sound.name, { gain: outcome.sound.gain })
     if (outcome.preview) {
       bank.play(outcome.preview.name, { gain: outcome.preview.gain, full: outcome.preview.full })

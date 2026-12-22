@@ -84,6 +84,22 @@ The mixer's one `AudioContext` is never suspended: `audio/ears.ts` (`mute`,
 `ui/battle/pause.ts` the wiring. Spec `unit/pauseSound.spec.ts`, and
 `e2e/002/pause.spec.ts` for the sound playing on under the pause.
 
+**MASTER, SFX and SPEECH are the sound engine's own, shown and written
+there.** `[exe]`, `army/header-fields.md` § +0x08..+0x0D:
+
+- **A battle's start sets them from the army** (0x4307B0 at 0x47E2B2): MASTER
+  and SFX ten times the army's levels, SPEECH its VOICES, whatever the last
+  battle or menu left (0x4307D6..0x4307FD, 0x430816..0x430826). The pause
+  opens on what the engine holds, and a step writes the engine at once
+  (`frontend/escape-and-pause.md`).
+- **A battle's end puts them back into the army** (0x430A40 at 0x47E5A3), so
+  SPEECH switched off in one battle is off in the next, and on VOLUME CONTROL.
+- **A NETWORK battle starts with SPEECH off at every machine**, whatever its
+  army holds, and the panel there cannot switch it on:
+  [network-battle.md](network-battle.md) § The voices.
+
+`audio/armySound.ts`, `audio/pauseLevels.ts`; spec `unit/armySound.spec.ts`.
+
 **ALT-TAB IS NOT A PAUSE: the battle runs on, and every sound but the music
 goes silent and plays on.** `[exe]`, `library/window-focus.md`
 (senyaak/pigs-disasm#648):

@@ -245,7 +245,10 @@ test('R1 a fire-rain droplet burns where it lies, on the canvas, and goes out wi
   // Where the droplet lies, world space (Y up): the root turns game space half a
   // turn about x (three/battle.ts), so y and z change sign.
   const [lying] = await page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.grenades())
-  const droplet = { x: lying.x, y: -lying.y, z: -lying.z }
+  // It burns on the droplet's centre, 127 over the place the engine keeps: a
+  // sphere of 128 (exe: 0x432232) seated the radius less one over the ground
+  // (exe: 0x40ABFF..0x40AC2B; lib/game/lobFlight.ts).
+  const droplet = { x: lying.x, y: -lying.y + 127, z: -lying.z }
   const flame = await page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.dropletFlame())
   const middle = {
     x: flame.reduce((s, one) => s + one.x, 0) / flame.length,
