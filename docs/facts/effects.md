@@ -206,7 +206,10 @@
   ended leaves the list right after its own update, inside the walk
   (0x4A8985..0x4A899F). The parent draws nothing and stands in the list a hundred
   updates (0x48BF05..0x48BF17), effect 0x03 one (0x48A5BB). `launch` and
-  `advanceEffects` in `lib/game/effects.ts`; `unit/effectWalk.spec.ts`.
+  `advanceEffects` in `lib/game/effects.ts`; `unit/effectWalk.spec.ts`. Not built: a
+  record of row 0's red cloud, whose (16,0,0) packs to 0x4000, takes two draws more
+  and a green of its own, 0 to 14, off the second (`effects/cloud.md`,
+  0x489839..0x489855).
 - **What an effect throws on its first frame is first drawn as it was made, and
   moves from the frame after.** `[exe]` The world's walk saves the next object
   before each update (0x4A896B), so a child is stepped the step it is born only
@@ -223,12 +226,14 @@
   hold both cases. Not built: the world's other objects built after an effect (a
   projectile, a damage number), which the remake keeps on no list beside the
   effects.
-- **What waits on the effects waits as long as it did before the children were
-  entries.** The remake's own until
+- **What waits on the effects counts neither an idle parent nor a late child's last
+  frame.** The remake's own until
   [#1189](https://github.com/senyaak/pigs-of-worldwar/issues/1189): `busy()`
-  leaves out a parent with nothing more to let go, and the one frame a cloud, a
-  burst or a jet first stepped late runs on (`waitedOn`, `lib/game/effects.ts`).
-  `unit/effectWalk.spec.ts` holds each effect's frames.
+  leaves out a parent with nothing more to let go, and the last frame of a cloud, a
+  burst or a jet that was first stepped a frame late (`waitedOn`,
+  `lib/game/effects.ts`). A ring is counted to its end, so one stepped on its birth
+  frame is waited for a frame less: two landings in one step hold five frames, one
+  alone six. `unit/effectWalk.spec.ts` holds each effect's frames.
 - **A cattle prod's hit throws, beside its three rings, fifteen puffs that
   shiver where the blow landed.** `[exe]` Row 9, alone of the four melee rows, has a live
   burst, its stage K: fifteen particles on the effect's first frame, up 0, out 0,

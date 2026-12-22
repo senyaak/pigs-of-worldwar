@@ -881,8 +881,9 @@ const empty = (effect: Effect): boolean =>
 /** Whether its last update has ended it. */
 const ended = (effect: Effect): boolean => (effect.life === null ? empty(effect) : effect.frame >= effect.life)
 
-/** Whether its next step is its last. The floor is not looked for: nothing but a
- * jet's head falls that far, and its trail outlives it. */
+/** Whether its next step is its last, by the ages alone. The floor (0x48A75A) is not
+ * looked for: what falls to it goes sooner than something else of the same effect, a
+ * jet's head than its trail, a heal's motes than their ring. */
 const ending = (effect: Effect): boolean =>
   effect.smoke.every((one) => one.age + one.step >= RING_DEAD) &&
   effect.clouds.every((one) => one.age + one.step >= CLOUD_DEAD) &&
@@ -891,10 +892,10 @@ const ending = (effect: Effect): boolean =>
   )
 
 /**
- * Whether the battle's waits count it. They count what they always have, stages
- * still to go off and what is on screen, and as long as they have: not the parent
- * that only stands in the list, and not the frame a late cloud, burst or jet runs
- * on past the one it used to end on. What the exe waits on instead is #1189.
+ * Whether the battle's waits count it: stages still to go off, and what is on screen.
+ * Not the parent that only stands in the list, and not the last frame of a cloud, a
+ * burst or a jet that was first stepped a frame late. The remake's own: what the exe
+ * waits on instead is #1189.
  */
 export function waitedOn(effect: Effect): boolean {
   if (effect.life === null) return !(effect.late && effect.rings.length === 0 && ending(effect))
@@ -959,7 +960,8 @@ function puffsOf(stage: BurstStage, at: Effect['at'], random: Random): Particle[
 /**
  * What the stages of this frame build, in the order the exe's tail runs them
  * (0x48BC72..0x48BF1B): the clouds A and B, the smoke jets D and E, the rings F, G
- * and H, then the bursts I, J, K and L. Each list of a row is in its letters' order.
+ * and H, then the bursts I, J, K and L. Where a row has two of a kind on one frame,
+ * its list has them in their letters' order.
  */
 function launch(effect: Effect, random: Random): Effect[] {
   const { at, frame } = effect
