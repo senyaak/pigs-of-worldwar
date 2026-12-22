@@ -47,6 +47,8 @@ export interface Controller {
   tookPress(action: Action): boolean
   /** Release everything — used when a view closes or a turn is handed over. */
   releaseAll(): void
+  /** …everything but this one, which stays held until its own key comes up. */
+  releaseAllBut(kept: Action): void
   /** Called for one-shot actions (jump, endTurn). */
   onAction(listener: (action: Action) => void): () => void
   /**
@@ -115,6 +117,11 @@ export function createController(): Controller {
     releaseAll() {
       held.clear()
       latched.clear()
+    },
+    releaseAllBut(kept) {
+      const down = held.has(kept)
+      controller.releaseAll()
+      if (down) held.add(kept)
     },
     onAction(listener) {
       actionListeners.add(listener)

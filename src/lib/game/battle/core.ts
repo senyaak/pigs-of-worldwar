@@ -43,6 +43,8 @@ import type { Sights } from '../sights'
 import { createScoreboard } from '../scoreboard'
 import type { Scoreboard } from '../scoreboard'
 import { createSkipLadder } from '../skipLadder'
+import { createHiddenBarrel } from '../hiddenBarrel'
+import type { HiddenBarrel } from '../hiddenBarrel'
 import { SKILL } from '../skills'
 import { airlift } from '../specialOps'
 import { createStandingWedge } from '../standingWedge'
@@ -86,6 +88,9 @@ export interface BattleCore extends BattleParts {
   dummies: ProvingDummies
   /** 34 HOMING MISSILE's targeting view and target (lib/game/homingAim.ts). */
   homingAim: HomingAim
+  /** Whose barrel the barrel cam has taken off the picture
+   * (lib/game/hiddenBarrel.ts). */
+  hiddenBarrel: HiddenBarrel
   /** Every pig's passes in a row, and the crates they earn the computer's
    * (lib/game/skipLadder.ts). */
   skipLadder: SkipLadder
@@ -418,6 +423,7 @@ export function createCore(parts: BattleParts): BattleCore {
     ejects,
     standingWedge,
     homingAim,
+    hiddenBarrel: createHiddenBarrel(),
     skipLadder: createSkipLadder(),
     scoreboard: createScoreboard(),
     roundLatch: createRoundLatch(),

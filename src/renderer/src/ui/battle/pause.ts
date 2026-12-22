@@ -39,10 +39,16 @@ export const setPaused = (core: UiCore, wanted: boolean): void => {
     // clock's tick stops too, and play starts it over (audio/clockTick.ts).
     if (state.sound !== null) state.sound.pauseOpened()
     speech.hold()
-    // Nothing stays HELD across a pause. The controller does the same on
-    // blur, and for the same reason: a key that went down before the freeze
-    // would drive the pig the moment it lifts.
-    controller.releaseAll()
+    // …and the battle hears of it: the barrel the barrel cam hid is drawn
+    // under the pause (lib/game/hiddenBarrel.ts).
+    if (state.scene !== null) state.scene.battle.pauseOpened()
+    // No key that DRIVES stays held across a pause. The controller does the
+    // same on blur, and for the same reason: a key that went down before the
+    // freeze would drive the pig the moment it lifts. AIM // LOOK does: the exe
+    // reads the key afresh on every pass, so one still down when the pause
+    // closes takes the view back (0x4928DC, `objects/barrel-hidden.md` § What
+    // the player sees). Let go under the pause, it is up here too.
+    controller.releaseAllBut('aimMode')
   } else {
     state.pause = null
     // CONTINUE and the pause button give back what the opening held

@@ -300,6 +300,9 @@ export interface BattleView {
   /** Where the rifle camera stands while the view is down the barrel, game
    * space, or null (lib/game/scopeEye.ts). */
   eye: Point | null
+  /** The building or vehicle whose barrel is not drawn, the barrel cam looking
+   * along it, or null when every barrel is (lib/game/hiddenBarrel.ts). */
+  hiddenBarrel: Building['id'] | null
   /** Seconds left of the getting-it-out clip — the model is not in the hand
    * until it has run (`[pig+0x2fd]`, exe 0x4702c3). */
   readying: number
@@ -407,6 +410,13 @@ export interface Battle {
   setAim(direction: number): void
   /** Whether the aim view is HELD. */
   setSighting(held: boolean): void
+  /**
+   * The pause has opened on this machine: what its opening does to the battle
+   * before the world stops. The barrel the barrel cam hid is drawn again
+   * (0x492018, lib/game/hiddenBarrel.ts), and stays so until the view is up
+   * once more.
+   */
+  pauseOpened(): void
   /**
    * Whether the acting pig is still saying its firing LINE.
    *
@@ -788,6 +798,7 @@ export function createBattle(parts: BattleParts): Battle {
       intent.sighting = held
       sights.setHeld(held)
     },
+    pauseOpened: core.hiddenBarrel.show,
     setSpeaking: attack.setSpeaking,
     setSargeSpeaking(saying) {
       state.sargeSpeaking = saying

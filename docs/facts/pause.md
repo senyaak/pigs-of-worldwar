@@ -52,6 +52,13 @@ bound to ([input.md](input.md)), never `menuEscape`** — that one is in
   state; left on, it took the next battle's first FIRE as its CONTINUE. Spec
   `e2e/002/pause.spec.ts`.
 
+- `[exe]` **AIM // LOOK held through the pause is still held after it**: the
+  aim view comes back when the pause closes, unless the key went up meanwhile
+  (`objects/barrel-hidden.md` § What the player sees, 0x492E34..0x492E5F).
+  Every other key is let go as the pause opens. Code: `ui/battle/pause.ts`,
+  `releaseAllBut` in `input/controller.ts`; specs
+  `unit/heldAcrossPause.spec.ts`, `e2e/002/hidden-barrel.spec.ts`.
+
 **THE SOUND: the pause keeps the world's sounds and the music, holds the
 line, and drops the 2D sounds for good.** `[exe]`, `anim/pause-sound.md` (the
 mute 0x43A5F0 at 0x491FB0, the unmute 0x43A6D0 at 0x491F0F and 0x492166) and

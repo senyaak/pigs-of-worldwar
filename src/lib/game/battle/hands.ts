@@ -2,6 +2,7 @@
 // the disguise, the last resort, the gauge and the fuse, the weapon coming out
 // and the sights — all of it after the move, because it comes off the HAND bone.
 
+import { barrelCamFor } from '../barrelCam'
 import type { Pig } from '../game'
 import { switchedRow } from '../handRow'
 import { NOTHING_HIT, scopeAnswer } from '../scopeRay'
@@ -91,7 +92,16 @@ export const advanceHands = (
   // The rifle camera follows the hand while the view is down the barrel
   // (lib/game/scopeEye.ts)…
   const mayAct = pigMayAct(core)
-  core.scopeEye.update(acting, sights.scoped(state.holding, mayAct) && !core.dropIn.running())
+  const scoped = sights.scoped(state.holding, mayAct) && !core.dropIn.running()
+  core.scopeEye.update(acting, scoped)
+  // …and the barrel cam takes the barrel it looks along off the picture, until
+  // the key is let go (lib/game/hiddenBarrel.ts, 0x492E5D, 0x49290C)…
+  const housing = core.indoors.inside(acting)
+  core.hiddenBarrel.aim({
+    held: core.intent.sighting,
+    barrelCam: scoped && barrelCamFor(state.holding),
+    carrier: housing === null ? null : housing.id
+  })
   // …and the zooming two ask how far down the sights they may zoom: a ray from
   // the camera along its pitch and yaw, the aim and the pig's heading the
   // camera is drawn along (lib/game/scopeRay.ts, 0x495E64..0x495E75 →

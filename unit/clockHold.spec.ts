@@ -30,6 +30,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { createHealing } from '../src/lib/game/healing'
 import type { Heals } from '../src/lib/game/healing'
+import { createHiddenBarrel } from '../src/lib/game/hiddenBarrel'
 import type { Lobs } from '../src/lib/game/lobs'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { createPockets } from '../src/lib/game/pickpocket'
@@ -159,6 +160,7 @@ const scene = (skill: number, pigClass = COMMANDO, other = false): Scene => {
     scenery: { obstacles: NO_OBSTACLES },
     walkHome: { struck: () => {}, hurt: () => {} },
     training: false,
+    hiddenBarrel: createHiddenBarrel(),
     scoreboard: createScoreboard()
   } as unknown as BattleCore
   listen(core)

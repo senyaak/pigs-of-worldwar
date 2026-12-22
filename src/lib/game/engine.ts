@@ -1850,6 +1850,7 @@ export function createEngine(parts: EngineParts): Engine {
         scoped: view.scoped,
         sighting: view.sighting,
         hinge: hingeOf(game.currentPig),
+        hiddenBarrel: view.hiddenBarrel,
         magnify: view.magnify,
         eye: view.eye === null ? null : { ...view.eye },
         readying: view.readying,
