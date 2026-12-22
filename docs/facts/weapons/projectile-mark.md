@@ -12,8 +12,10 @@
   until it plants at the turn's end, and over each of the MINE SHELL's five
   (kind 38) from 25 frames after its birth, in the air as on the ground
   ([../buildings.md](../buildings.md) § A big gun's shells). The countdown is over the grenade family,
-  the medicine ball, both TNTs, a trodden mine (which reads 1 throughout) and a
-  laid mine the plant refused (0x43759D, 2 then 1). A grenade reads 7 for one
+  the medicine ball, both TNTs, a mine a pig set off (which reads 1 throughout,
+  while the water takes it down too; [tripped-mine.md](tripped-mine.md)) and a
+  laid mine the plant refused (0x43759D, 2 then 1). A mine a round set off is
+  never in the fuse and shows nothing. A grenade reads 7 for one
   to eight frames, then 6 down to 1 a second each; TNT 6 for a moment, then 5
   down to 1; nothing at all during the arming count before either. Bullets,
   rockets and contact shells carry nothing (the same note, § Which projectiles

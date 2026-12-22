@@ -474,7 +474,7 @@ export function createEngine(parts: EngineParts): Engine {
   const numbers = createDamageNumbers()
   /** …and the smoke a hurt pig gives off, on the same stream: the exe rolls its
    * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
-  const hurtSmoke = createHurtSmoke({ pigs, random }, bus.emit)
+  const hurtSmoke = createHurtSmoke({ pigs, random, seatedAt: (pig) => indoors.seatedAt(pig) }, bus.emit)
   /** …and the coloured puffs a mad pig steams and any pig farts, their particles
    * jittering off it too (lib/game/colouredPuffs.ts). */
   const puffs = createColouredPuffs(random)
@@ -827,7 +827,7 @@ export function createEngine(parts: EngineParts): Engine {
       // A flight's touch on a mine tile sets it off (lib/game/mineContact.ts).
       // The mines are built below and a flight is only stepped inside a step,
       // by which time they exist.
-      mines: { tread: (x, z) => mines.tread(x, z) },
+      mines: { tread: (x, z, by) => mines.tread(x, z, by) },
       // A pig BOWLED OVER by a flying body is thrown like any other — through
       // the seam that decides whose state a throw lands on, because the one
       // knocked over may be the acting pig (`battle.fling`, below).
@@ -915,7 +915,25 @@ export function createEngine(parts: EngineParts): Engine {
    * the guns and the grenades, because a bullet or a thrown thing sets one off
    * the same way a foot does. */
   const mines = createMines(
-    { pigs, targets, present, query, training, random, fling, spin, sight, soak, pose, buildings, wake },
+    {
+      pigs,
+      targets,
+      present,
+      query,
+      training,
+      random,
+      fling,
+      spin,
+      sight,
+      soak,
+      pose,
+      buildings,
+      wake,
+      side: () => game.currentPlayer.pigs,
+      // An anti-personnel mine's shells are lobs (lib/game/trippedMine.ts). The
+      // lobs are built below, and a mine only bursts inside a step.
+      drop: (skill, at, heading, aim, charge) => grenades.drop(skill, at, heading, aim, charge)
+    },
     bus.emit
   )
   /** The freeze's bit (lib/game/freeze.ts) — before the guns, because a
@@ -1604,7 +1622,7 @@ export function createEngine(parts: EngineParts): Engine {
     const pack = jetpack.state().pack
     if (pack !== null) out.push({ key: 'pack', x: pack.x, y: pack.y, z: pack.z, sinking: pack.doused })
     for (const one of mines.laid()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: false })
-    for (const one of mines.at()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: false })
+    for (const one of mines.at()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: one.sink !== null })
     return out
   }
 

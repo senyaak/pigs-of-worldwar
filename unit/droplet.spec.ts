@@ -32,6 +32,7 @@ import { exeSpace } from '../src/lib/game/projectileBody'
 import { fromExeY } from '../src/lib/game/terrain'
 import type { Velocity } from '../src/lib/game/tumble'
 import { terrain } from './fixture'
+import { NO_SHELLS } from './mineWorld'
 
 const ROW = lobOf(DROPLET)!
 /** A thrown grenade, skill 19 (kind 24). */
@@ -291,7 +292,7 @@ test('R3: a droplet that touches a laid mine ends there, and sets it off', { tag
   // The mine is level with the droplet's centre: the remake seats a sphere
   // twice the exe's height over the ground (senyaak/pigs-of-worldwar#811), so
   // one lying on the flat clears a mine beside it.
-  const mine: Laid = { x: 0, y: -111, z: 100, skill: 35, arming: 0 }
+  const mine: Laid = { x: 0, y: -111, z: 100, skill: 35, heading: 0, arming: 0 }
   const setOff: Laid[] = []
   const { lobs } = battle([], {
     mines: { tread: () => false, laid: () => [mine], put: () => false, setOff: (one: Laid) => setOff.push(one) } as never
@@ -308,6 +309,7 @@ test('R3: a laid mine set off blows its own blast where it lies, at once', { tag
   const events: BattleEvent[] = []
   const mines = createMines(
     {
+      ...NO_SHELLS,
       pigs: () => [],
       targets: [],
       present: () => true,

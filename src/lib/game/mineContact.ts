@@ -27,6 +27,7 @@
 import type { Pig } from './game'
 import type { LocomotionState } from './locomotion'
 import type { Mines } from './mines'
+import { TrippedBy } from './trippedMine'
 import type { Emit } from './events'
 
 /**
@@ -43,7 +44,7 @@ export function tripOnContact(
 ): void {
   const landscape = (state.impact !== null && !state.impact.onObject) || state.waterArm !== null
   if (!landscape) return
-  if (mines.tread(pig.position.x, pig.position.z)) {
+  if (mines.tread(pig.position.x, pig.position.z, TrippedBy.Pig)) {
     emit({ kind: 'mineTripped', at: { ...pig.position } })
   }
 }
