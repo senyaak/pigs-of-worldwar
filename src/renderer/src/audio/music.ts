@@ -132,6 +132,9 @@ export interface Music {
   playing(): number | null
   /** Every clip started, in order: the only way a spec can hear this. */
   played(): number[]
+  /** Settles once the clip last asked for has started or been given up
+   * (audio/cdPlayer.ts, `play`); at once when none has been. */
+  started(): Promise<void>
   dispose(): void
 }
 
@@ -141,6 +144,7 @@ export function createMusic(): Music {
   /** `[game+0x106]`, one a side: which of the four is up next. */
   const counters = new Map<number, number>()
   let disposed = false
+  let started: Promise<void> = Promise.resolve()
 
   // A track that will not load is simply a quiet turn: the next one steps
   // the counter on regardless, exactly as a played one would. And NOTHING
@@ -150,7 +154,7 @@ export function createMusic(): Music {
     if (disposed) return
     const wanted = Math.max(0, Math.min(MUSIC_CLIPS - 1, Math.trunc(clip)))
     heard.push(wanted)
-    cd.play(wanted + 3, level)
+    started = cd.play(wanted + 3, level)
   }
 
   return {
@@ -168,6 +172,7 @@ export function createMusic(): Music {
       return track === null ? null : track - 3
     },
     played: () => [...heard],
+    started: () => started,
     dispose() {
       disposed = true
       cd.dispose()

@@ -311,8 +311,12 @@ await letClockGo(page)              // …and it runs on from there
   stepped by the exe's own length, in `EXE_FRAME_MS`
   (`e2e/002/target-sky.spec.ts`).
 - **`press`, `release` and `tap` step the two frames they wait for** on a held
-  clock, `hold`'s duration is the game's, and `chooseSkill`, `skipTurn`,
-  `landed` and the rest step as far as they need.
+  clock, and `chooseSkill`, `skipTurn`, `landed` and the rest step as far as
+  they need.
+- **`hold`'s duration is always the game's**: it holds a running clock itself
+  and lets it go again, so a spec calls it on either. A helper of its own does
+  the same with `onHeldClock`, as `doubleClick` (`e2e/menu.ts`) and `readQuiet`
+  (`e2e/slotScreen.ts`) do.
 - **A charge is let go at a value of the gauge, never after a time**:
   `chargeAndFire(page, 18 * GAUGE_STEP)` (`e2e/gauge.ts`) holds the clock for
   the charge alone, so the shot leaves at the same speed every run. A weapon
@@ -334,7 +338,7 @@ instead, before the hold or with the clock let go:
 | - | - |
 | the sound: a line ends on the audio context's own time, and what waits for a line (a shot, the turn's end) waits for the machine's | `instructorDone`, `pow.saying()`, a pig's own line `pow.debug.speakers()`, the sergeant's line begun `pow.sarge.started()`, `pow.audio()` |
 | the brain's process: it answers in the machine's time, while the battle's patience with it (`BRAIN_PATIENCE`, `lib/game/brainPort.ts`) is counted in the held one | `pow.debug.brain()`'s `answered` |
-| the main process: files, saves, the network | the action's end (`pow.open`), the promise asked, the state it brings |
+| the main process: files, saves, the network | the action's end (`pow.open`), the promise asked, the state it brings; the battle's sound bank, before which nothing is heard, `bankArrived` (`e2e/sound.ts`) |
 | a timer set before the page's first hold: a timeout still rings once, an interval still repeats | the state it brings |
 
 Playwright's own `page.clock` is not used: put into a page that is already
