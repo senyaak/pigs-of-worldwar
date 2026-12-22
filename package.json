@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "boundaries": "node scripts/boundaries.mjs",
     "catches": "node scripts/catches.mjs",
+    "waits": "node scripts/waits.mjs",
     "listings": "node scripts/listings.mjs",
     "links": "node .claude/fleet/links.mjs",
     "verify": "node scripts/verify.mjs",

@@ -53,6 +53,10 @@ jobs:
       # (docs/fleet/project.md § Repos, scripts/listings.mjs).
       - run: npm run listings
 
+      # A spec waits for what it needs, never for time to pass
+      # (docs/testing.md § Fail fast, scripts/waits.mjs).
+      - run: npm run waits
+
       - run: npm run typecheck
 
       - run: npm run build

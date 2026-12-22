@@ -155,11 +155,13 @@ export interface PigSaid {
  * (audio/placing.ts, `asideOf`). */
 export type WhereIs = (pig: PigId) => Aside | null
 
+/** `fire`, `turn` and `death` settle once the line has started or been given
+ * up — refused, cut while it loaded — and not at its end. */
 export interface PigVoice {
   /** Say this pig's next firing line — a shot's or a swing's, the one
    * rotation. `pig` is who says it, `voice` its own 1..9 (the battle carries
    * it, lib/game/game.ts) and `language` its side's row. */
-  fire(pig: PigId, voice: number, language?: string): void
+  fire(pig: PigId, voice: number, language?: string): Promise<void>
   /**
    * …and the line at the TOP OF A TURN, which the pig's own health picks.
    *
@@ -171,12 +173,12 @@ export interface PigVoice {
    * `volume` is `LINE_VOLUME`, or `SHELTERED_TURN_VOLUME` for a pig inside a
    * vehicle or a building (audio/pigNoise.ts, `turnNoise`).
    */
-  turn(pig: PigId, voice: number, health: number, volume: number, language?: string): void
+  turn(pig: PigId, voice: number, health: number, volume: number, language?: string): Promise<void>
   /** …and the DEATH line, spoken as the dying clip starts (the `dying`
    * event, lib/game/corpses.ts) — never at the blow, and never for a
    * drowned or a poisoned pig, whose noise is the gurgle or P_SICK
    * (audio/pigNoise.ts). */
-  death(pig: PigId, voice: number, language?: string): void
+  death(pig: PigId, voice: number, language?: string): Promise<void>
   /** Where `pig` stands in its three lines now — what the campaign saves
    * when the mission is won (lib/game/voiceRotations.ts). */
   rotations(pig: PigId): VoiceRotations
@@ -362,9 +364,9 @@ export function createPigVoice(
    * exe's four callers reads what 0x43AF70 returns (`speech/line-handle.md`,
    * 0x469449, 0x4694A1, 0x46F94C, 0x472570).
    */
-  const speak = (path: string, pig: PigId, volume: number): void => {
+  const speak = (path: string, pig: PigId, volume: number): Promise<void> => {
     const asked = lines.ask(pig)
-    if (!asked) return
+    if (!asked) return Promise.resolve()
     if (asked.cut) cut(asked.cut)
     const { line } = asked
     // Placed as it starts, the camera as it stands now (0x43BD70,
@@ -376,23 +378,24 @@ export function createPigVoice(
     const said: PigSaid = { file: path, volume, ...placed }
     heard.push(said)
     placing = { line, said, out: null }
-    if (buffers.has(path)) start(path, line)
-    else void load(path).then(() => start(path, line))
+    if (!buffers.has(path)) return load(path).then(() => start(path, line))
+    start(path, line)
+    return Promise.resolve()
   }
 
   return {
     fire(pig, voice, language = DEFAULT_LANGUAGE) {
-      if (disposed) return
-      speak(voiceFile(voice, step(pig, Rotation.Fire), FIRE_CATEGORY, language), pig, LINE_VOLUME)
+      if (disposed) return Promise.resolve()
+      return speak(voiceFile(voice, step(pig, Rotation.Fire), FIRE_CATEGORY, language), pig, LINE_VOLUME)
     },
     turn(pig, voice, health, volume, language = DEFAULT_LANGUAGE) {
-      if (disposed) return
+      if (disposed) return Promise.resolve()
       const band = health > TURN_HEALTHY ? 0 : health > TURN_HURT ? 2 : 4
-      speak(voiceFile(voice, step(pig, Rotation.Turn) + band, TURN_CATEGORY, language), pig, volume)
+      return speak(voiceFile(voice, step(pig, Rotation.Turn) + band, TURN_CATEGORY, language), pig, volume)
     },
     death(pig, voice, language = DEFAULT_LANGUAGE) {
-      if (disposed) return
-      speak(voiceFile(voice, step(pig, Rotation.Death), DEATH_CATEGORY, language), pig, LINE_VOLUME)
+      if (disposed) return Promise.resolve()
+      return speak(voiceFile(voice, step(pig, Rotation.Death), DEATH_CATEGORY, language), pig, LINE_VOLUME)
     },
     rotations: (pig) => ({ ...rotationsOf(pig) }),
     spoken: () => heard.map((said) => said.file),

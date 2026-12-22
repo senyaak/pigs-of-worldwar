@@ -46,8 +46,7 @@ import { loadFrontend, SCREEN, feText } from './barScreen'
 import { byId } from './dom'
 import { FRONTEND_METRICS } from './font'
 import type { Font } from './font'
-import { launch, spring, still } from './springs'
-import type { Motion } from './springs'
+import { NamePhase, REST, nameMotion } from './nameMotion'
 import { controller } from '../input/controller'
 import { MENU_BINDINGS } from '../input/actions'
 import { trackRows } from './mouseRows'
@@ -110,28 +109,6 @@ const MAXIMA: Record<Naming, number> = { team: TEAM_NAME_MAX, pig: PIG_NAME_MAX,
 /** fetext the alphabet is read from: 0, but 784 for the level code, which
  * ships identical (0x4284D0, 0x431399; `frontend/name-entry.md` § The alphabet). */
 const ALPHABET_TEXT: Record<Naming, number> = { team: 0, pig: 0, code: 784 }
-
-/**
- * THE MOTION, all of it read (0x41B9FD to seed, 0x424EB6 to arrive, 0x4260F0
- * to leave; `frontend/notes.md` carries the pushes).
- *
- * The screen falls in on TWO axes at once, kicks itself when it lands, walks a
- * widget six frames, and only then slides the name field in behind it. It
- * leaves in the same order backwards. Nothing else on the screen moves.
- */
-const START = { x: -800, y: -250, field: -700 }
-const REST = { x: 0, y: 70, field: 0 }
-/** Both of the screen's own axes, and the field's slower one. */
-const SCREEN_SPRING = { gain: 15, damping: 30, cap: 30 }
-const FIELD_SPRING = { gain: 10, damping: 17, cap: 50 }
-/** A screen does not spring OUT — it launches, under constant acceleration. */
-const LEAVING = { accel: 12, cap: 30 }
-/** The kick the arm gives itself the frame it arrives (0x424F32). */
-const BOUNCE = { y: 1, velocityY: -40, velocityX: -20 }
-/** Widget 18 walks 0 → 6 between the screen arriving and the field moving. */
-const GATE = 6
-/** Where the field goes when the screen leaves, before the screen follows. */
-const FIELD_EXIT = -400
 
 /** Widget 18 IS the panel, and the gate the entrance walks is the panel
  * unrolling: frame 0 is `alpha02` and frame 6 `alpha08`. */
@@ -256,11 +233,8 @@ export function initNameScreen(handlers: {
     grid = alphabetOf(letters, shape)
   }
 
-  /** The three numbers the screen is made of, and the widget between them. */
-  const at = { x: still(START.x), y: still(START.y), field: still(START.field) }
-  let gate = 0
-  let bounced = false
-  let phase: 'arriving' | 'here' | 'leaving' | 'gone' = 'arriving'
+  /** Where the screen stands, and what it is doing (`ui/nameMotion.ts`). */
+  const motion = nameMotion()
   let leaving: (() => void) | null = null
 
   /** The frontend authors in 1024×820; a screen number comes back through
@@ -270,17 +244,16 @@ export function initNameScreen(handlers: {
 
   /** The arm's own two scalars: every piece of the panel is placed at
    * `2·scaleY(y) + k`, and the words ride the same thing measured from rest. */
-  const doubled = (): number => 2 * scaleY(at.y.value)
+  const doubled = (): number => 2 * scaleY(motion.cells().y)
   const screenOffset = (): { x: number; y: number } => ({
-    x: scaleX(at.x.value - REST.x),
+    x: scaleX(motion.cells().x - REST.x),
     y: doubled() - 2 * scaleY(REST.y)
   })
   /** The grid's corner: the screen's own x and y are the text object's
    * origin, squeezed once (`ui/nameGrid.ts`). */
-  const corner = (): { x: number; y: number } =>
-    gridCorner({ x: at.x.value, y: at.y.value }, layout.grid)
+  const corner = (): { x: number; y: number } => gridCorner(motion.cells(), layout.grid)
   /** …and the field carries its own, undoubled. */
-  const fieldOffset = (): number => scaleY(at.field.value - REST.field)
+  const fieldOffset = (): number => scaleY(motion.cells().field - REST.field)
 
   const move = (dx: number, dy: number): void => {
     const next = moveCursor(entry, dx, dy, grid)
@@ -290,14 +263,14 @@ export function initNameScreen(handlers: {
   }
 
   const choose = (): void => {
-    if (phase !== 'here') return
+    if (motion.phase() !== NamePhase.Here) return
     const result = press(entry, grid, nameMax())
     entry = result.entry
     bank.play(KEYPRESS.name, { gain: KEYPRESS.gain })
     if (result.accepted === undefined) return
     const name = result.accepted
     leaving = () => handlers.onName(name)
-    phase = 'leaving'
+    motion.leave()
   }
 
   const navigate = (go: () => void): void => queueMicrotask(go)
@@ -306,7 +279,7 @@ export function initNameScreen(handlers: {
    * ACCEPTS the name (0x42D969..0x42D988); with none it is the back routine.
    * Either way refused until the screen stands (`[0x512E48]`). */
   const back = (): void => {
-    if (phase !== 'here') return
+    if (motion.phase() !== NamePhase.Here) return
     if (entry.name === '') {
       navigate(handlers.onBack)
       return
@@ -335,8 +308,8 @@ export function initNameScreen(handlers: {
    * the mouse works every menu (`docs/facts/menu.md`). Empty until the panel has unrolled: cells that are
    * not drawn are not clicked. */
   const cellBoxes = (): { x: number; y: number; width: number; height: number }[] => {
-    if (!visible || phase !== 'here' || !art) return []
-    if (Math.min(gate, PLATE_FRAMES) !== PLATE_FRAMES) return []
+    if (!visible || motion.phase() !== NamePhase.Here || !art) return []
+    if (Math.min(motion.cells().gate, PLATE_FRAMES) !== PLATE_FRAMES) return []
     const topLeft = corner()
     const marginX = Math.trunc((shape.step.x - shape.cell) / 2)
     const marginY = Math.trunc((shape.step.y - CHARS2_GLYPHS.cell.height) / 2)
@@ -366,7 +339,7 @@ export function initNameScreen(handlers: {
   // cursor on the cell and presses it, the way a keyboard clicks; hovering
   // walks the light there a cell at a time, in `advance` below.
   const mouse = trackRows(canvas, cellBoxes, (cell) => {
-    if (cell < 0 || phase !== 'here') return
+    if (cell < 0 || motion.phase() !== NamePhase.Here) return
     if (entry.cursor !== cell) {
       entry = { ...entry, cursor: cell }
       bank.play(KEYPRESS.name, { gain: KEYPRESS.gain })
@@ -388,21 +361,26 @@ export function initNameScreen(handlers: {
     )
   }
 
+  /** The backdrop, which is no record's (0x418BC0), and the screen over it
+   * once it has moved off its start pair (0x4278A0..0x4278BB). */
   const draw = (): void => {
     const context = canvas.getContext('2d')
     if (!context || !art || !lit || !plain) return
+    context.drawImage(art.get('pigbkpc1').image, 0, 0)
+    if (motion.drawn()) drawScreen(context, art, lit, plain)
+  }
+
+  const drawScreen = (context: CanvasRenderingContext2D, art: SpriteSet, lit: Font, plain: Font): void => {
     const screen = screenOffset()
     // The screen's own two axes ride everything; the FIELD carries a third of
     // its own, which does not move until the gate widget has walked.
     offset = screen.y
     const alongField = fieldOffset()
 
-    context.drawImage(art.get('pigbkpc1').image, 0, 0)
-
     // The PANEL — widget 18's own frame, so it unrolls downward as the gate
     // walks. Two bands of its top edge go down first and the whole plate over
     // them, which is the arm's order (0x41DD48, 0x41DD62, then 0x41DD77).
-    const frame = Math.min(gate, PLATE_FRAMES)
+    const frame = Math.min(motion.cells().gate, PLATE_FRAMES)
     const plate = art.get(PLATES[frame])
     const plateX = layout.plate.x + screen.x
     const plateTop = doubled() + layout.plate.drop
@@ -491,40 +469,14 @@ export function initNameScreen(handlers: {
     })
   }
 
-  /**
-   * One frontend tick of the whole motion, in the exe's own order.
-   *
-   * Arriving: both axes spring together; the frame they land the screen kicks
-   * itself and the gate widget starts walking; the field only moves once that
-   * widget is at 6. Leaving: the field launches out first, the widget walks
-   * back, and the screen follows it.
-   */
+  /** One frontend tick: the motion, the pointer's half of the cursor, and the
+   * handing over once the screen has gone. */
   const advance = (): void => {
-    if (phase === 'leaving') {
-      launch(at.field, FIELD_EXIT, LEAVING)
-      if (gate > 0) gate--
-      else {
-        launch(at.x, START.x, LEAVING)
-        if (launch(at.y, START.y, LEAVING)) phase = 'gone'
-      }
-    } else if (phase !== 'gone') {
-      spring(at.x, REST.x, SCREEN_SPRING)
-      spring(at.y, REST.y, SCREEN_SPRING)
-      if (!bounced && at.x.value === REST.x && at.y.value === REST.y) {
-        bounced = true
-        at.y.value = BOUNCE.y
-        at.y.velocity = BOUNCE.velocityY
-        at.x.velocity = BOUNCE.velocityX
-      }
-      if (bounced && gate < GATE) gate++
-      if (gate === GATE) {
-        if (spring(at.field, REST.field, FIELD_SPRING) && phase === 'arriving') phase = 'here'
-      }
-    }
+    motion.tick()
     // The pointer's half of the cursor: walk it toward the hovered cell one
     // step a tick, columns first, exactly as the arrows move it — and let a
     // parked pointer go once the cursor has arrived, so the keys stay free.
-    if (phase === 'here') {
+    if (motion.phase() === NamePhase.Here) {
       const over = mouse.hovered()
       if (over === entry.cursor) mouse.clear()
       else if (over >= 0) {
@@ -536,7 +488,7 @@ export function initNameScreen(handlers: {
         else move(0, Math.sign(rowOf(over) - rowOf(entry.cursor)))
       }
     }
-    if (phase === 'gone' && leaving) {
+    if (motion.phase() === NamePhase.Gone && leaving) {
       const go = leaving
       leaving = null
       navigate(go)
@@ -555,7 +507,8 @@ export function initNameScreen(handlers: {
     // own update and paints it over itself (ui/particles/list.ts).
     for (let i = 0; i < due; i++) {
       advance()
-      tickParticles({ settled: phase !== 'leaving' && phase !== 'gone', kind: FrontendKind.NameEntry })
+      const phase = motion.phase()
+      tickParticles({ settled: phase !== NamePhase.Leaving && phase !== NamePhase.Gone, kind: FrontendKind.NameEntry })
     }
     draw()
     const context = canvas.getContext('2d')
@@ -597,12 +550,7 @@ export function initNameScreen(handlers: {
     },
     enter() {
       visible = true
-      at.x = still(START.x)
-      at.y = still(START.y)
-      at.field = still(START.field)
-      gate = 0
-      bounced = false
-      phase = 'arriving'
+      motion.restart()
       entry = newEntry()
       leaving = null
       draw()
@@ -616,9 +564,9 @@ export function initNameScreen(handlers: {
     selected: () => entry.cursor,
     labels: () => [feText(TITLES[naming])],
     values: () => [entry.name],
-    flipping: () => phase !== 'here',
+    flipping: () => motion.phase() !== NamePhase.Here,
     type(character) {
-      if (!visible || phase !== 'here') return
+      if (!visible || motion.phase() !== NamePhase.Here) return
       const next = typeCharacter(entry, grid, nameMax(), character)
       if (next === entry) return
       entry = next

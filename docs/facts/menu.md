@@ -542,6 +542,18 @@
   is its SELECT and on VOICES flips it, a press or a drag on a slider's row
   walks that knob to the pointer a step a tick, and a click off the panel is
   the back key. The exe has no pointer; this is the remake's.
+- `[exe]` **A screen starts from its KIND's pair, and nothing of it is drawn
+  while it stands there.** The tables 0x4C09B8 (x) and 0x4C0A18 (y) are indexed
+  by the record's kind, never the record: the machine's kind 1 is (0, −650),
+  record 14 ONE PLAYER included, the kind-2 screens' y 546, and NAME ENTRY's
+  kind 0 (−800, −250) (`frontend/name-entry-motion.md`). The per-frame function
+  goes past a record's words and arm both while its origin equals its kind's
+  pair, x and y (0x4278A0..0x4278BB); the backdrop is no record's and stays
+  (0x418BC0). So NAME ENTRY opens on the bare backdrop until its first tick
+  puts it at (−400, −90), and is then drawn to the last tick of its leave,
+  which ends on y alone with x at −372 (0x4261AC). `ui/nameMotion.ts`;
+  `unit/nameMotion.spec.ts`, and the blits counted in `e2e/001/name.spec.ts`:
+  from the start pair every piece misses the canvas, so the pixels cannot tell.
 - `[exe]` **NAME ENTRY's grid is ten letters across and five rows down, and
   the three keys are an eleventh column**: the DELETE icon, the SPACE icon and
   the word OK (fetext 462). `frontend/name-entry.md` § The grid: the text

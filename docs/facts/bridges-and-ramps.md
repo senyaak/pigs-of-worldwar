@@ -110,7 +110,8 @@
   and effect 0x2D, which throws no cloud. No shipped map carries a tile of
   type 2 or 3 (`objects/deck-tiles.js`), so `FT_WOOD` is never a footstep.
   `surfaceUnder` in `lib/game/footsteps.ts`; the remake's own wooden deck is
-  gone (#276).
+  gone (#276). A hoof's print is laid on the landscape under the deck, and only
+  with the acting pig's feet that near it ([hoofprints.md](hoofprints.md)).
 - `[gap]` **The three ROOFS are not in the collision world yet** — `STR06PPP`
   on MASHED, `W1R06PPP` on BAY, `SNR05PPP` on DEMO2 and ICEFLOW, the roofs of
   the ST, W1 and SN building sets, drawn at 26.54° (above). In the original

@@ -169,7 +169,7 @@ same version CI and the release build run on.
 npm install
 npm run dev        # start with HMR
 npm run typecheck    # TypeScript check
-npm run verify       # the quick checks at once: types, module boundaries, catches, listings, links
+npm run verify       # the quick checks at once: types, module boundaries, catches, listings, links, timed waits
 npm run test:unit    # unit/ — the engine, no game installation needed
 npm run test:e2e     # build + e2e/, against your own installation
 npm run test:all     # both suites
