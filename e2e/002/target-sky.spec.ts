@@ -21,7 +21,7 @@ import type { Page } from '@playwright/test'
 
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { chooseSkill, holding, tap } from '../controller'
+import { holding, tap, weaponOut } from '../controller'
 import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
 import { EXE_FRAME_MS, viewOf } from '../view'
@@ -48,6 +48,7 @@ interface Spot {
 interface SkyDebug {
   currentPig(): { x: number; z: number }
   currentNodeY(): number
+  carrying(): { skill: number }[]
   lensFrom(eye: Spot, at: Spot): { width: number; height: number }
   pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): Rgb[]
   paintPigs(live: boolean): void
@@ -83,6 +84,21 @@ const picture = (page: Page, eye: Spot, at: Spot): Promise<Picture> =>
     },
     { eye, at }
   )
+
+/** Take `skill` out of the menu and stop there: `chooseSkill` runs on until the
+ * weapon is drawn, and by then the view has been up for longer than a fade. */
+async function takeFromMenu(page: Page, skill: number): Promise<void> {
+  const cell = await page.evaluate(
+    (skill) => (window as unknown as { pow: Pow }).pow.debug.carrying().findIndex((slot) => slot.skill === skill),
+    skill
+  )
+  expect(cell, `${skill} is not in the menu`).toBeGreaterThanOrEqual(0)
+  // exe: 0x492FFD — every opening puts the cursor on the first cell.
+  await tap(page, 'skills')
+  for (let step = 0; step < cell; step++) await tap(page, 'turnRight')
+  await tap(page, 'fire')
+  expect(await holding(page), `${skill} is in hand`).toBe(skill)
+}
 
 const brightness = ([r, g, b]: Rgb): number => r + g + b
 const apart = (a: Rgb, b: readonly number[]): number => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])
@@ -121,7 +137,7 @@ test('the targeting view dims the sky to black and lifts the haze, and both come
   expect(await page.evaluate((skill) => (window as unknown as { pow: Pow }).pow.give(skill), HOMING_MISSILE)).toBe(true)
   await tap(page, 'action')
   expect(await holding(page), 'the hand emptied').toBeNull()
-  expect(await chooseSkill(page, HOMING_MISSILE), '34 is not in the menu').toBe(true)
+  await takeFromMenu(page, HOMING_MISSILE)
   await advanceUntil(page, 'the targeting view', async () => (await viewOf(page)) === 'target')
   await advance(page, FADE_MS)
   await page.screenshot({ path: test.info().outputPath('views-sky-target.png') })
@@ -135,6 +151,7 @@ test('the targeting view dims the sky to black and lifts the haze, and both come
 
   // FIRE places the target and closes the view (0x4938C0..0x493A47); 16 frames
   // on, the sky and the haze are back (0x100033EB..0x1000340B).
+  await weaponOut(page)
   await tap(page, 'fire')
   await advanceUntil(page, 'the targeting view closed', async () => (await viewOf(page)) !== 'target')
   await advance(page, FADE_MS)
