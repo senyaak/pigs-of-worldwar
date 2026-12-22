@@ -21,6 +21,7 @@ import { FAMILY_HEALTH } from '../../src/lib/game/health'
 import { FAMILY_KIT } from '../../src/lib/game/kits'
 import { expect, leaveBattle, test } from '../app'
 import { beginTurn, debugState, hud, landed, press, release, tap } from '../controller'
+import { advance, holdClock, letClockGo } from '../heldClock'
 import { changedCentre, readRegion } from '../ink'
 import {
   FIRST_ARMY,
@@ -400,13 +401,15 @@ test('the pause button pauses a MULTI-PLAYER battle on one machine, as in single
   // The world is stopped: the pig does not walk and the turn clock stands
   // (frontend/escape-and-pause.md: the tick and the world step are not run
   // while paused, 0x47FA80, 0x47FBB2).
+  await holdClock(page)
   await press(page, 'walkForward')
-  await page.waitForTimeout(1200)
+  await advance(page, 1200)
   await release(page, 'walkForward')
   const during = await debugState(page)
   expect(during.x).toBeCloseTo(before.x, 3)
   expect(during.z).toBeCloseTo(before.z, 3)
   expect((await hud(page)).seconds).toBe(clock)
+  await letClockGo(page)
 
   await tap(page, 'pause')
   expect(await paused()).toBe(false)

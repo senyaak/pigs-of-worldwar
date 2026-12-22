@@ -1,8 +1,8 @@
 // PHASE 001 — CREDITS (record 45, kind 16), the screen OPTIONS' CREDITS bar
 // goes to (ui/credits.ts). The rules — the clock, the wrap, the ten-tick
 // wait, the leave — are `unit/credits.spec.ts`; this opens the screen, times
-// the scroll against the wall clock, checks the rows where they are DRAWN, all
-// the way to the last, and leaves it by every way it has.
+// the scroll on the held clock, checks the rows where they are DRAWN, all the
+// way to the last, and leaves it by every way it has.
 
 import { existsSync } from 'node:fs'
 import { expect } from '@playwright/test'
@@ -11,6 +11,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { test } from '../app'
 import { tap } from '../controller'
+import { advance, advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { choose, goBack, labels, lightBar, values } from '../menu'
 
 test.beforeAll(() => {
@@ -88,7 +89,7 @@ async function openCredits(page: Page): Promise<void> {
 
 test('CREDITS: the rows scroll by the clock to the last, and SELECT, ESC and a click leave', async ({ app }) => {
   // exe: the last row leaves the top 24.1 s in (frontend/credits.md, the
-  // scroll at 0x424AFD), and this waits it out on the wall clock.
+  // scroll at 0x424AFD), and every frame of it is drawn.
   test.setTimeout(90_000)
   const { page } = app
   await choose(page, 'OPTIONS')
@@ -105,29 +106,28 @@ test('CREDITS: the rows scroll by the clock to the last, and SELECT, ESC and a c
   expect(names[17]).toBe('MATT DONKIN')
   expect(roles[17]).toBe('VERSION CONTROL')
 
-  // THE SPEED, against the wall clock: one unit every 10 ms of timeGetTime
+  // THE SPEED, by the screen's own clock: one unit every 10 ms of timeGetTime
   // (exe: 0x424AFD..0x424B1A), 100 units a second, squeezed by 480/820 to
   // about 58.5 pixels a second (0x41ADD0).
   await expect.poll(async () => (await drawn(page)).some((one) => one.row === 0), { message: 'the first row is drawn' }).toBe(true)
-  const timed = await page.evaluate(async () => {
-    const found = (window as unknown as { pow?: { credits?: CreditsHooks } }).pow?.credits
-    if (!found) throw new Error('window.pow.credits is missing')
-    const read = (): { at: number; y: number; row0: number } => {
+  await holdClock(page)
+  const read = (): Promise<{ y: number; row0: number }> =>
+    page.evaluate(() => {
+      const found = (window as unknown as { pow?: { credits?: CreditsHooks } }).pow?.credits
+      if (!found) throw new Error('window.pow.credits is missing')
       const first = found.drawn().find((one) => one.row === 0)
       if (!first) throw new Error('row 0 is not drawn')
-      return { at: performance.now(), y: found.scroll(), row0: first.y }
-    }
-    const from = read()
-    await new Promise((done) => setTimeout(done, 3000))
-    const to = read()
-    return { from, to }
-  })
-  const seconds = (timed.to.at - timed.from.at) / 1000
-  const units = (timed.to.y - timed.from.y) / seconds
+      return { y: found.scroll(), row0: first.y }
+    })
+  const seconds = 3
+  const from = await read()
+  await advance(page, seconds * 1000)
+  const to = await read()
+  const units = (to.y - from.y) / seconds
   // A frame's 40 ms either side is at most four units over three seconds.
   expect(units, 'the scroll falls 100 units a second').toBeGreaterThan(-104)
   expect(units).toBeLessThan(-96)
-  const pixels = (timed.to.row0 - timed.from.row0) / seconds
+  const pixels = (to.row0 - from.row0) / seconds
   expect(pixels, 'about 58.5 px a second up the screen').toBeGreaterThan(-62)
   expect(pixels).toBeLessThan(-55)
   // The columns at x 100 and 500 of the 1024 squeezed to 640, with no −25 on
@@ -139,21 +139,20 @@ test('CREDITS: the rows scroll by the clock to the last, and SELECT, ESC and a c
   // IT REACHES THE LAST ROW: MATT DONKIN / VERSION CONTROL on the canvas.
   // exe: row 17 is 1360 units under the first and is drawn while its y is
   // −50..900 (0x4290E8, 0x4290EF); on screen once its top is under 480.
-  await expect
-    .poll(async () => (await drawn(page)).some((one) => one.row === 17 && one.y + one.height < HEIGHT), {
-      message: 'the last row comes onto the screen',
-      timeout: 25_000
-    })
-    .toBe(true)
+  await advanceUntil(
+    page,
+    'the last row comes onto the screen',
+    async () => (await drawn(page)).some((one) => one.row === 17 && one.y + one.height < HEIGHT),
+    25_000
+  )
   const withLast = await snapshot(page)
   // …and after it the bare backdrop, nothing drawn until the wrap at −9440
   // (0x424AD8), 104.4 s in.
-  await expect
-    .poll(async () => (await drawn(page)).length, { message: 'the last row leaves the top', timeout: 15_000 })
-    .toBe(0)
+  await advanceUntil(page, 'the last row leaves the top', async () => (await drawn(page)).length === 0, 15_000)
   const bare = await snapshot(page)
   expect(bare.rows).toEqual([])
   expect(await phase(page), 'still on the screen, the list over').toBe('here')
+  await letClockGo(page)
 
   // THE PAINT CHECK: every row the frame says it drew changed the backdrop
   // where it says, and nothing outside those boxes changed at all.

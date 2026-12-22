@@ -23,12 +23,14 @@ import type { Page } from '@playwright/test'
 
 import { PHASE_ENV, GAME_DIR } from '../launch'
 import { expect, test } from '../app'
-import { chooseSkill, press, release, tap, warp } from '../controller'
+import { chooseSkill, tap, warp } from '../controller'
+import { chargeAndFire } from '../gauge'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
 import type { MapObject } from '../../src/lib/formats/pog'
 import { SPAWNED_MODELS, projectileModel } from '../../src/lib/game/ammo'
+import { GAUGE_STEP } from '../../src/lib/game/gauge'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { PROVING_GROUND, provingGroundObjects } from '../../src/lib/game/provingGround'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
@@ -279,10 +281,9 @@ test('R1: a 39 fired from the BIG_GUN flies as WE_REMO, nose first, on the canva
     })()
   })
 
-  // It CHARGES (the record's gauge): held a moment and let go.
-  await press(page, 'fire')
-  await page.waitForTimeout(250)
-  await release(page, 'fire')
+  // It CHARGES (the record's gauge): let go early, under the 0x400 it leaves
+  // with at least (exe: weapons/fire/gauge.md § 2, 0x493E58..0x493E6B).
+  await chargeAndFire(page, 7 * GAUGE_STEP)
   const caught = await page.evaluate(() => {
     const w = window as unknown as { __shell?: Promise<unknown> }
     if (!w.__shell) throw new Error('nobody is watching for the shell')

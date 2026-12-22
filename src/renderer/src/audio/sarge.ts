@@ -43,6 +43,9 @@ export interface Sarge {
   saying(): boolean
   /** Every file played, in order: the only way a spec can hear this. */
   spoken(): string[]
+  /** Settles once the line last asked for has started or been given up
+   * (`play`); at once when none has been. */
+  started(): Promise<void>
   dispose(): void
 }
 
@@ -122,6 +125,7 @@ export function installSargeConsole(): void {
     stop: () => sarge().stop(),
     saying: () => sarge().saying(),
     spoken: () => sarge().spoken(),
+    started: () => sarge().started(),
     list: () => ({ ...SARGE_CATEGORIES })
   }
 }
@@ -134,6 +138,7 @@ export function createSarge(): Sarge {
   let disposed = false
   /** The pause holds his line, and one whose file lands meanwhile waits. */
   let held = false
+  let started: Promise<void> = Promise.resolve()
 
   const stop = (): void => {
     const going = source
@@ -200,9 +205,11 @@ export function createSarge(): Sarge {
         saying = Math.max(0, saying - 1)
       }
       saying++
-      if (!buffers.has(path)) return load(path).then(() => start(path))
-      start(path)
-      return Promise.resolve()
+      if (buffers.has(path)) {
+        start(path)
+        started = Promise.resolve()
+      } else started = load(path).then(() => start(path))
+      return started
     },
     stop() {
       held = false
@@ -221,6 +228,7 @@ export function createSarge(): Sarge {
     },
     saying: () => saying > 0,
     spoken: () => [...heard],
+    started: () => started,
     dispose() {
       disposed = true
       saying = 0

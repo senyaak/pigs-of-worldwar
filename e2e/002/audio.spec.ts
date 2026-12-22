@@ -52,21 +52,41 @@ import {
   warp,
   weaponOut
 } from '../controller'
+import { advance, holdClock } from '../heldClock'
 import { openBattle } from '../load'
+import { bankArrived } from '../sound'
+import { EXE_FRAME_MS } from '../view'
 
 const bank = (relPath: string): ReturnType<typeof parseSrl> =>
   parseSrl(readFileSync(path.join(GAME_DIR, relPath)))
 
 /**
- * Whether the battle's bank has arrived. It loads beside the scene, and a
- * sound asked for before it lands is neither played nor heard
- * (audio/battleSound.ts) — so a spec that slices what is heard waits for it
- * first. Not on a turn's own noise: on the player's turn its pig SPEAKS
- * (audio/pigNoise.ts), which is the voice's and not the bank's. Filtered to one
- * name, the computer pig's hum, so the console lists one line, not ninety-nine.
+ * What is heard and is nobody's on the field. The war going on behind the hill
+ * comes when it comes (exe: anim/ambience.md; audio/ambience.ts), and so does
+ * the drone of the airship the battle sends over by itself (exe:
+ * objects/airship.md, 0x49C930; lib/game/ambientAirships.ts).
  */
-const bankArrived = (page: Page): Promise<boolean> =>
-  page.evaluate((name) => window.pow!.sfx!.list(name).length > 0, BATTLE_SOUNDS.ready.sound)
+const ELSEWHERE: ReadonlySet<string> = new Set([...FAMILIES.flatMap((family) => family.sounds), DRONE.sound])
+
+/** One lap of clip 4, turning on the spot, in the exe's frames. exe:
+ * anim/audio-events.md § Where the events are, whose key-events.js reads the
+ * clip out of the install: 13 frames, a footfall on the 6th and on the 12th. */
+const TURN_LAP = 13
+const HOOVES_A_LAP = 2
+/** How long the turn of these specs is, and so how many hooves are heard. */
+const TURN_LAPS = 2
+const TURN_HOOVES = TURN_LAPS * HOOVES_A_LAP
+
+/** Everything the field is heard to do while the acting pig turns on the spot
+ * for `TURN_LAPS` laps of the clip, on the held clock. */
+async function turnedOnTheSpot(page: Page): Promise<string[]> {
+  const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
+  const before = (await heard()).length
+  await press(page, 'turnLeft')
+  await advance(page, TURN_LAPS * TURN_LAP * EXE_FRAME_MS)
+  await release(page, 'turnLeft')
+  return (await heard()).slice(before).filter((sound) => !ELSEWHERE.has(sound))
+}
 
 test('the sound banks are numbered lists of files', () => {
   const battle = bank('Audio/sfxday.srl')
@@ -157,17 +177,12 @@ test('the pig is heard jumping and landing', async ({ app }) => {
   await expect.poll(() => bankArrived(page)).toBe(true)
   const beforeJump = (await heard()).length
   await tap(page, 'jump')
-  // The war going on behind the hill comes when it comes and is nobody's on the
-  // field (exe: anim/ambience.md; audio/ambience.ts): it is not the pig's. Nor
-  // is the drone of the airship the battle sends over by itself, which starts
-  // when it comes (exe: objects/airship.md, 0x49C930; lib/game/ambientAirships.ts).
-  const elsewhere = new Set([...FAMILIES.flatMap((family) => family.sounds), DRONE.sound])
   // exe: movement/landing.md § A plain landing is another routine — `Pig::Land`
   // plays I_PICKUP (0x470B0C) and then a footstep on the tile (0x470B19), which
   // is the ground's own file over the sand layer (anim/audio-events.md § THE
   // FOOTSTEP ITSELF, 0x475010).
   await expect
-    .poll(async () => (await heard()).slice(beforeJump).filter((sound) => !elsewhere.has(sound)), {
+    .poll(async () => (await heard()).slice(beforeJump).filter((sound) => !ELSEWHERE.has(sound)), {
       message: 'the jump and the landing'
     })
     .toEqual([
@@ -187,6 +202,9 @@ test('a walking pig sounds like the ground it is on', async ({ app }) => {
 
   const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
   await expect.poll(async () => (await heard()) !== null).toBe(true)
+  // The bank first, or the first hooves fall on a silent one and are not heard.
+  await expect.poll(() => bankArrived(page)).toBe(true)
+  await holdClock(page)
 
   await warp(page, -4352, 8448, 0)
   // What is under the pig right now decides which of the thirteen FT_ files it
@@ -198,23 +216,11 @@ test('a walking pig sounds like the ground it is on', async ({ app }) => {
   // TURNING on the spot rather than walking off: clip 4 carries two footfalls
   // a lap the way the run cycle does (lib/game/footsteps.ts), and a pig that
   // stays on its own tile cannot walk onto a different material.
-  // The bank first, or the first hooves fall on a silent one and are not heard.
-  await expect.poll(() => bankArrived(page)).toBe(true)
-  const before = (await heard()).length
-  await press(page, 'turnLeft')
-  await page.waitForTimeout(900)
-  await release(page, 'turnLeft')
-  // The ambient airship's drone starts whenever it comes, and is not a hoof
-  // (exe: objects/airship.md, 0x49C930).
-  const steps = (await heard()).slice(before).filter((sound) => sound !== DRONE.sound)
+  const steps = await turnedOnTheSpot(page)
 
-  // Nothing else fires while a pig merely turns, so everything heard is a hoof.
-  expect(steps.length, 'the hooves').toBeGreaterThan(2)
-  // Each one is the material over the exe's own sand layer, in that order.
-  for (let i = 0; i < steps.length; i += 2) {
-    expect(steps[i]).toBe(material)
-    expect(steps[i + 1]).toBe(STEP_UNDERLAY)
-  }
+  // Nothing else fires while a pig merely turns, so everything heard is a hoof,
+  // and each one is the material over the exe's own sand layer, in that order.
+  expect(steps, 'the hooves').toEqual(Array.from({ length: TURN_HOOVES }, () => [material, STEP_UNDERLAY]).flat())
 
   expect(app.errors()).toEqual([])
 })
@@ -234,6 +240,9 @@ test('…and up on a BRIDGE the feet are held off the ground: the default arm, s
 
   // The route 002/ramp.spec.ts walks: from the bank, west onto the near deck
   // of CAMP's first bridge — well onto it and well short of the GAP.
+  // The bank first, or the first hooves fall on a silent one and are not heard.
+  await expect.poll(() => bankArrived(page)).toBe(true)
+  await holdClock(page)
   await warp(page, 800, 7424, -Math.PI / 2)
   await beginTurn(page)
   await hold(page, 'walkForward', 1400)
@@ -245,21 +254,8 @@ test('…and up on a BRIDGE the feet are held off the ground: the default arm, s
 
   // And it is heard. Turning on the spot rather than walking on: clip 4 carries
   // two footfalls a lap (lib/game/footsteps.ts) and the pig stays on the deck.
-  // The bank first, or the first hooves fall on a silent one and are not heard.
-  await expect.poll(() => bankArrived(page)).toBe(true)
-  const before = (await heard()).length
-  await press(page, 'turnLeft')
-  await page.waitForTimeout(900)
-  await release(page, 'turnLeft')
-  // The ambient airship's drone starts whenever it comes, and is not a hoof
-  // (exe: objects/airship.md, 0x49C930).
-  const steps = (await heard()).slice(before).filter((sound) => sound !== DRONE.sound)
-
-  expect(steps.length, 'the hooves').toBeGreaterThan(2)
-  for (let i = 0; i < steps.length; i += 2) {
-    expect(steps[i]).toBe(SURFACE_DEFAULT)
-    expect(steps[i + 1]).toBe(STEP_UNDERLAY)
-  }
+  const steps = await turnedOnTheSpot(page)
+  expect(steps, 'the hooves').toEqual(Array.from({ length: TURN_HOOVES }, () => [SURFACE_DEFAULT, STEP_UNDERLAY]).flat())
 
   await releaseAll(page)
   expect(app.errors()).toEqual([])

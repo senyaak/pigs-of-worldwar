@@ -21,7 +21,9 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { beginTurn, press, release, warp, weaponOut } from '../controller'
+import { chargeAndFire } from '../gauge'
 import { parsePog } from '../../src/lib/formats/pog'
+import { GAUGE_STEP } from '../../src/lib/game/gauge'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { Opening, openBattle } from '../load'
 
@@ -188,10 +190,10 @@ test('the view rides a grenade smoothly — no step in what it is pointed at', a
   await weaponOut(page)
 
   // Charge and let go: the camera leaves the pig and rides the throw
-  // (three/battle.ts, `watch`).
-  await press(page, 'fire')
-  await page.waitForTimeout(700)
-  await release(page, 'fire')
+  // (three/battle.ts, `watch`). The clock is held for the charge and not for
+  // the ride: held, every frame is one step of the engine, and the stutter this
+  // looks for is of the frames that buy none or two.
+  await chargeAndFire(page, 18 * GAUGE_STEP)
   await expect.poll(() => grenadesUp(page), { timeout: 4000 }).toBeGreaterThan(0)
 
   const { score, frames, fps } = await roughness(page, 900)
