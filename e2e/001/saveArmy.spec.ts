@@ -225,7 +225,9 @@ test('a loaded army brings its sound and its keys, and takes them along when it 
     await expect(page.locator('#options')).toBeVisible()
     await choose(page, 'AUDIO', 'options')
     await expect.poll(() => values(page, 'volumeControl')).toEqual(['SURROUND', '4', '6', 'OFF'])
-    expect(await engine(page)).toEqual({ master: 100, sfx: 100, speech: true, mode: 1 })
+    // The engine stands at the program's start: 80, 80, STEREO, speech on
+    // (0x426E09..0x426E39).
+    expect(await engine(page)).toEqual({ master: 80, sfx: 80, speech: true, mode: 1 })
     await expect
       .poll(() =>
         page.evaluate(() =>
@@ -253,6 +255,8 @@ test('a loaded army brings its sound and its keys, and takes them along when it 
     expect(await engine(page)).toEqual({ master: 40, sfx: 60, speech: false, mode: 2 })
     await leaveBattle(page)
     await expect(page.locator('#player')).toBeVisible()
+    // exe: 0x426E43..0x426EA3: …and the menus after it at eight times them.
+    expect(await engine(page)).toEqual({ master: 32, sfx: 48, speech: false, mode: 2 })
 
     // exe: 0x42C39F..0x42C41B: the team's sound and the bindings in force go
     // into the file.

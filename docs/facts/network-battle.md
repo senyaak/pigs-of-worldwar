@@ -121,6 +121,10 @@ what crosses the wire and how the steps are kept together are the remake's
   the next battle or a step of VOLUME CONTROL's VOICES row (0x42B5B0; the
   other rows leave the voices alone), and a new team made before
   that starts with VOICES off on any machine (0x48230A..0x48230D).
+- `[exe]` **The menus after it play the battle's MASTER and SFX at eight
+  tenths**, on every machine: the front end hands the engine the record the
+  battle's end wrote (0x426E43..0x426EA3) before a joiner takes its own army
+  back (0x4271D6..0x427203). VOLUME CONTROL shows the joiner's own army.
 - `[gap]` The exe starts every machine on the FIRST player's MASTER, SFX and
   MODE, that player's record standing in the first place (0x42ECA6..0x42ECB4,
   0x4307B0); here each machine plays at its own:
