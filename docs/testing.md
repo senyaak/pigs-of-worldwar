@@ -171,7 +171,8 @@ expires.**
 - No `page.waitForTimeout()`, no sleeps, no raised default timeouts on clicks
   and assertions. Web-first assertions (`expect(locator).…`) auto-wait with the
   short default from `playwright.config.ts` — that is the only waiting a
-  normal interaction is allowed.
+  normal interaction is allowed. `npm run waits` (`scripts/waits.mjs`) fails on
+  a new timed wait; the files that still hold one are in `scripts/waits.txt`.
 - Every launch goes through `e2e/launch.ts`, which attaches listeners
   **before the page runs**: uncaught renderer errors (`pageerror`),
   `console.error` output, and the main process's stdout/stderr. A dead

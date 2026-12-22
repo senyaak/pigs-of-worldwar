@@ -283,8 +283,11 @@ npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 
 - **The guard over exe listings** is `npm run listings`
   (`scripts/listings.mjs`, § Repos): it names every listing in a comment
   and fails on any.
-- CI runs typecheck, boundaries, catches, listings, build, the unit suite, the
-  link check and `fleet.mjs verify`; the e2e suite only runs locally.
+- **The guard over timed waits** is `npm run waits` (`scripts/waits.mjs`): it
+  names every spec that sleeps and is not in `scripts/waits.txt`, and every file
+  there that no longer does ([../testing.md](../testing.md) § Fail fast).
+- CI runs typecheck, boundaries, catches, listings, waits, build, the unit suite,
+  the link check and `fleet.mjs verify`; the e2e suite only runs locally.
 - A disasm PR: `node tools/links.mjs .` in the disasm worktree.
 
 ## Review
@@ -326,8 +329,8 @@ picture is held to.
 ## Merge
 
 - The base is `master` in both repos.
-- CI on a code PR: `ci.yml` (boundaries, catches, listings, typecheck, build,
-  unit) and `docs.yml` (links, fleet verify). On a disasm PR: its `links.yml`.
+- CI on a code PR: `ci.yml` (boundaries, catches, listings, waits, typecheck,
+  build, unit) and `docs.yml` (links, fleet verify). On a disasm PR: its `links.yml`.
 - A paired disasm PR merges before its code PR.
 
 ## Slots
