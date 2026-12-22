@@ -11,14 +11,17 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
-import { expect, test } from '../app'
+import { expect, leaveBattle, test } from '../app'
 import { GAME_DIR } from '../launch'
 import { GLYPH_SHIFT, parseTab } from '../../src/lib/formats/tab'
 import { parseText } from '../../src/lib/formats/text'
+import { GAUGE_STEP } from '../../src/lib/game/gauge'
 import { PAUSE_TITLE } from '../../src/lib/game/pauseMenu'
+import { SKILL } from '../../src/lib/game/skills'
 import { passLoadingPig } from '../loadingPig'
 import { startGame } from '../menu'
-import { debugState, hud, press, release, tap } from '../controller'
+import { debugState, hud, press, release, tap, weaponOut } from '../controller'
+import { chargeAndFire } from '../gauge'
 import { advance, advanceUntil, holdClock } from '../heldClock'
 import type { Page } from '@playwright/test'
 import { openBattle } from '../load'
@@ -379,6 +382,36 @@ test('confirming the abort on the training ground goes back to the squad, with n
   await expect(page.locator('#debrief')).toBeHidden()
   await expect(page.locator('#battle')).toBeHidden()
   expect(await paused(page)).toBe(false)
+  expect(app.errors()).toEqual([])
+})
+
+test('#1486: a battle left frozen does not freeze the next, whose first FIRE charges', async ({ app }) => {
+  const { page } = app
+  await openBattle(page)
+  await page.evaluate(() => {
+    const { pow } = window
+    if (!pow || !pow.battle) throw new Error('no battle scene is up')
+    pow.battle.pause(true)
+  })
+  expect(await paused(page)).toBe(true)
+  // The toolbar's walk-out, the way every spec's battle is left.
+  await leaveBattle(page)
+  await expect(page.locator('#battle')).toBeHidden()
+
+  // exe: anim/pause-sound.md — mode 8 is written at the pause button and
+  // nowhere else (0x491FD2), and each battle's game object is built anew
+  // (0x48EFC0, called at 0x485DE8).
+  await openBattle(page)
+  expect(await paused(page), 'the new battle opened frozen').toBe(false)
+  expect(await menu(page), 'the pause menu is up over it').toBeNull()
+  await page.evaluate((skill) => {
+    const { pow } = window
+    if (!pow || !pow.give) throw new Error('no battle scene is up')
+    pow.give(skill)
+  }, SKILL.GRENADE)
+  await weaponOut(page)
+  // Frozen, the press goes to the menu's CONTINUE and the gauge stays at 0.
+  await chargeAndFire(page, 4 * GAUGE_STEP)
   expect(app.errors()).toEqual([])
 })
 

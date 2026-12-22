@@ -28,8 +28,8 @@ export const GAME_DIR = process.env.POW_GAME_DIR || path.dirname(REPO_ROOT)
 export const TMP = path.join(REPO_ROOT, '_tmp')
 
 /**
- * The .env the phase chain shares: phase 000 creates it by driving the UI,
- * every later phase launches warm from it. Standalone specs bring their own.
+ * The .env that names the game's folder, for every launch that starts located.
+ * `e2e/setup.ts` writes it before a run. Standalone specs bring their own.
  */
 export const PHASE_ENV = path.join(TMP, 'phase', '.env')
 
