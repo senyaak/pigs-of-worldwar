@@ -112,7 +112,7 @@ bound to produce the same walk on two machines or two runs
 ([facts/computer-walk.md](facts/computer-walk.md)).
 
 ```
-renderer  ── intents ──▶  main / engine     tick at STEP = 1/30
+renderer  ── intents ──▶  main / engine     tick at STEP = 1/25
    │                          │
    └──◀── snapshots ──────────┘   plain objects, never live references
 ```
@@ -282,7 +282,7 @@ players (`frontend/skirmish-level-select.md`, 0x428360..0x4283B5).
 ## Order of work
 
 1. **The engine moves out.** Entity ownership leaves `three/*`, `world.ts`
-   orders the ticks, `STEP = 1/30`, and it runs in `main`. The view reads
+   orders the ticks, `STEP = 1/25`, and it runs in `main`. The view reads
    snapshots with **no** interpolation at first — the picture judders, and
    that is the point: it shows the seam went all the way through.
 2. **The bone.** Forward kinematics in the domain, the strike off the clip

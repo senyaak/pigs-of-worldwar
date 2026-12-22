@@ -1159,8 +1159,10 @@ export const SURFACE_DEFAULT = 'FT_STONE'
 
 /**
  * …and the layer UNDER every one of them: the handler plays index **0x15
- * FT_SAND** a second time, at the same volume and pitch (0x4753fd), unless the
- * event's own arm asks it not to. Two of the seventy-four ids do, 11 and 12,
+ * FT_SAND** after it (0x4753fd), at the same pitch but not the same volume —
+ * each of the two takes its own `rand() & 15` off the one argument (0x4753AA,
+ * 0x4753E6; `anim/audio-events.md`) — unless the event's own arm asks it not
+ * to. Two of the seventy-four ids do, 11 and 12,
  * the bare steps of the scramble and the human's turn opening (0x47381F,
  * 0x473842; lib/game/footsteps.ts).
  *
@@ -1190,7 +1192,8 @@ export const stepCue = (surface: number, foot: number, soft: boolean): Cue => ({
   place: Place.Point
 })
 
-/** …and the sand under it, at the same mix. */
+/** …and the sand under it: the same pitch, and a roll of its own off the same
+ * volume (0x4753E6). */
 export const underlayCue = (foot: number, soft: boolean): Cue => ({
   ...stepCue(-1, foot, soft),
   sound: STEP_UNDERLAY

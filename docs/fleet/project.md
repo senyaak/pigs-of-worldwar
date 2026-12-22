@@ -212,6 +212,23 @@ Within that, reads before the builds that need them.
 - `CHANGELOG.md` is written when a version is cut ([../release.md](../release.md)),
   never by a PR.
 
+## Skills
+
+The repo enables the plugin `senyaak-skills` (`.claude/settings.json`; its
+source is `senyaak/claude-skills`). A skill is loaded with the Skill tool, by
+its full name:
+
+- `senyaak-skills:ui-testing` — before an e2e or UI spec is written, fixed or
+  reviewed ([../testing.md](../testing.md)).
+- `senyaak-skills:spec-writing` — when behaviour is written as numbered
+  requirements with WHEN/THEN scenarios, an issue's `R<n>` lines included, for
+  what the role's own format leaves open.
+- `senyaak-skills:game-feel` — not before rc1. It is no source: the exe decides
+  feel, numbers and timing (§ Sources).
+
+**A rule of this repo wins over a skill**: this file, `CLAUDE.md`,
+`.claude/rules/`, the role files and the docs.
+
 ## Docs
 
 1. A fact the change establishes goes into the `docs/facts/` file that owns
@@ -327,6 +344,21 @@ a broad Bash allow list, and `FLEET_SLOT` for the guard. Safe to run again;
 a slot that already exists is left alone. A slot brought to the base
 (`.claude/fleet/workflow.md` § Start from the base) runs `npm ci` in the code
 worktree when the move changed `package-lock.json`.
+
+**The plugin of § Skills is installed once per clone**, because
+`.claude/settings.json` enables it and does not download it. In a terminal, in
+the clone's folder:
+
+```bash
+claude plugin marketplace add senyaak/claude-skills   # once per machine
+claude plugin install senyaak-skills@senyaak-skills --scope project
+```
+
+The script runs the second line in each slot it makes. When it cannot, because
+`claude` is not on the PATH or the install failed, it still makes every slot,
+ends by naming the slots the install is left for, and exits with 1. A slot that
+already exists is left alone here too: run the line in it by hand. A machine
+where the plugin is installed at user scope has it in every clone already.
 
 **Six slots.** Slots 1–3 are for readers and developers, 4 and 5 for the two
 reviewers, 6 for the one merger, so it stays out of the owner's checkout and

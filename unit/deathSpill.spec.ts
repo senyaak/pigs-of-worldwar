@@ -33,7 +33,7 @@ import { terrain } from './fixture'
  * 0x84 along a quarter, a half or three quarters of a turn comes out at 131,
  * not 132. exe: 0x44E620 multiplies the length by its table's double and cuts
  * the product toward zero (0x4AE390); the tables are filled off the exe's own
- * 2π, 6.2831852 (0x4BC710, 0x44E14B), a hair short, so the sine at 0x400 is
+ * 2π, 6.2831855 (0x4BC710, 0x44E14B), a hair over, so the sine at 0x400 is
  * just under one. At bearing 0 the cosine is exactly one: 132.
  */
 const QUARTER_OUT = 131
