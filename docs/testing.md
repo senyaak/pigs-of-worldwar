@@ -171,8 +171,7 @@ expires.**
 - No `page.waitForTimeout()`, no sleeps, no raised default timeouts on clicks
   and assertions. Web-first assertions (`expect(locator).…`) auto-wait with the
   short default from `playwright.config.ts` — that is the only waiting a
-  normal interaction is allowed. `npm run waits` (`scripts/waits.mjs`) fails on
-  a new timed wait; the files that still hold one are in `scripts/waits.txt`.
+  normal interaction is allowed.
 - Every launch goes through `e2e/launch.ts`, which attaches listeners
   **before the page runs**: uncaught renderer errors (`pageerror`),
   `console.error` output, and the main process's stdout/stderr. A dead
@@ -186,6 +185,9 @@ expires.**
   on; the worker is replaced, and the specs after it get a fresh app.
   `e2e/harness.spec.ts` proves it on planted reports, run in a Playwright run of
   their own (`e2e/planted/`).
+- **`npm run waits` fails on a new timed wait** (`scripts/waits.mjs`, which says
+  what counts as one). The files that still hold one are in `scripts/waits.txt`,
+  and a file that no longer does comes off it in the same change.
 - **A helper that presses until something moves has a bound of its own**, the
   assertion timeout: `nudge` (`e2e/menu.ts`) fails there naming the bar it
   stayed on and the one it expected. The planted run proves that too, on a
