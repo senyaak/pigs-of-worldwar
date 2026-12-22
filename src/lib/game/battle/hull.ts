@@ -19,6 +19,7 @@ import { mountCentre } from '../mountCentre'
 import { ramOver, ramWasAttack } from '../ram'
 import { hullOthers } from './bodies'
 import type { BattleCore } from './core'
+import { shovePieces } from './pieceBump'
 import { tossFrom } from './toss'
 
 /** One frame of the hull the acting pig is driving. */
@@ -61,10 +62,10 @@ export const driveHull = (
   // 0x49E52E); the lean's corners still ask the plane (lib/game/hullLean.ts).
   const probed = setDownGround(cellsOf(query))
   const others = hullOthers(core)
-  // …and the pigs it touched, with where it stood when it did: the touch that
-  // takes the frame back is the one whose contacts reach the pigs' `OnHit`
-  // (0x49E913), so at most one test a frame finds any.
-  const met: { contact: HullContact; x: number; z: number }[] = []
+  // …and what it touched, with where it stood when it did: the touch that takes
+  // the frame back is the one whose contacts reach the pigs' and the pieces'
+  // `OnHit` (0x49E913), so at most one test a frame finds any.
+  const met: { contact: HullContact; x: number; y: number; z: number }[] = []
   const frame = driveStep(
     hull,
     {
@@ -78,7 +79,7 @@ export const driveHull = (
           pitch: lean.pitch,
           roll: lean.roll
         })
-        if (contact.pigs.length > 0) met.push({ contact, x, z })
+        if (contact.touched) met.push({ contact, x, y, z })
         return contact.touched
       },
       // …and SET DOWN on the ground under its five probes, turned by its yaw
@@ -135,7 +136,10 @@ export const driveHull = (
   // taken back all the same (lib/game/ram.ts). Only a frame the drive RAN
   // reaches here — a key down, the exe's own `[veh+0xC0]` (0x478092) — and
   // the settle's touches never do (lib/game/battle/lean.ts).
-  for (const { contact, x, z } of met) {
+  for (const { contact, x, y, z } of met) {
+    // A piece of scenery something has loosened is knocked loose and shoved
+    // (lib/game/battle/pieceBump.ts).
+    shovePieces(core, { x, y, z }, contact.solids)
     // **…but one on its way home from past the edge throws the HULL**, and is
     // not run over: its `OnHit` takes the state-2 arm and returns before the ram
     // (0x477539, lib/game/battle/toss.ts).
