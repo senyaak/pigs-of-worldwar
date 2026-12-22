@@ -182,3 +182,5 @@ What they are, by the same spec with a CPU profile in the trace
 
 `e2e/002/load-blocks.spec.ts` holds the renderer's longest block of a load to
 120, the slowest median and a third more, over the least held of three loads.
+With 67 to 84 % of the machine busy, half its processors taken on purpose, the
+least of three was 93 to 103 and no single load passed 114.
