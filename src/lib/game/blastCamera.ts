@@ -162,7 +162,7 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
   /** The handler's ground, height up. */
   const ground: GroundAt = (x, z) => -world.height(x, z)
 
-  /** Which point of a pig this view looks at. SHOCKWAVE's is the press view's
+  /** Which point of a pig this view follows. SHOCKWAVE's is the press view's
    * own, the middle of the box, so the handover does not tilt a view that stays
    * on the same pig; the suicide's and the strike's is the origin. */
   let pointOf: (pig: Pig) => Spot = bodyOf
@@ -189,10 +189,12 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
    * mode 4 on the blade row behind the pig, which 51 in the hand stands in
    * (0x49F6F0(0), `weapons/fire/empty-hand-camera.md`) and 56 leaves as the
    * turn has it (lib/game/inHandSwitch.ts), glided a frame at a time for the
-   * fuse and the clip (lib/game/pressView.ts), looking at the pig.
+   * fuse and the clip (lib/game/pressView.ts), looking where the press view
+   * does, at the middle of the pig (0x479860, `weapons/fire/press-camera.md`
+   * § The press's branch), so mode 2 opens on the picture it left.
    */
   const pressed = (pig: Pig, skill: Pig['holding']): { eye: Spot; aim: { yaw: number; pitch: number } } => {
-    const look = pointOf(pig)
+    const look = middleOf(pig)
     const surface: GroundAt = (x, z) => -world.surface(x, z)
     let eye = restingCamera(look, yawOfHeading(pig.heading), BLADE_REST).camera
     const frames = Math.round(pressHoldSeconds(skill) / FRAME_SECONDS)
