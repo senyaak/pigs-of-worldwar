@@ -1,6 +1,7 @@
 // PHASE 002 — the skill menu as the exe draws it: the FACETIMS frame against
 // the right edge, the caption of the cursor's cell white or grey, and the
-// menu sliding away once shut.
+// menu sliding away once shut; when it does not open, and when it shuts by
+// itself (the gate, `lib/game/menuGate.ts`, pinned by unit/menuGate.spec.ts).
 //
 // `skills/menu-draw.md` in the disasm repo; the slide picture by picture and
 // every place are pinned number by number in unit/skillMenuDraw.spec.ts. This
@@ -8,27 +9,33 @@
 // the dashboard's canvas holds is counted. The weapon slot's counter is read
 // only to know WHEN to look.
 
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
-import { press, release, tap } from '../controller'
+import { debugState, hud, press, release, tap, warp } from '../controller'
 import { advance, advanceUntil, holdClock } from '../heldClock'
+import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
 import { EXE_FRAME_MS } from '../view'
+import { parsePmg } from '../../src/lib/formats/pmg'
 import { SKILL } from '../../src/lib/game/skills'
+import { TerrainQuery } from '../../src/lib/game/terrain'
 
 /** Step until the menu has come all the way in (`rest`, the counter at 0 with
  * the slot holding it) or has gone (`gone`, the slot clear), and on to the
  * dashboard's next picture. A debug read: it only says when to look. */
-async function slideUntil(page: Page, want: 'rest' | 'gone'): Promise<void> {
-  await advanceUntil(page, `the menu ${want}`, () =>
+async function slideUntil(page: Page, want: 'rest' | 'gone', within = 5_000): Promise<void> {
+  const there = (): Promise<boolean> =>
     page.evaluate((want) => {
       const pow = (window as unknown as { pow?: { hud?: { dial(): { slot: { held: number; drawn: number | null } } } } }).pow
       if (!pow?.hud) throw new Error('no dashboard is up — window.pow.hud is missing')
       const { slot } = pow.hud.dial()
       return want === 'rest' ? slot.held !== 0 && slot.drawn === 0 : slot.held === 0 && slot.drawn === null
     }, want)
-  )
+  await advanceUntil(page, `the menu ${want}`, there, within)
   await advance(page, EXE_FRAME_MS)
 }
 
@@ -145,4 +152,83 @@ test('the skill menu stands at W − 312 in its FACETIMS frame, captions white o
   const after = await seen(page)
   expect(after.inside, 'the frame has gone').toBeLessThan(0.5)
   expect(after.body, 'all of it').toBeLessThan(0.5)
+})
+
+/** A point of CAMP's pond with water two tiles round it, off the map's own water
+ * flags, as `drown.spec.ts` finds its. */
+const pond = (): { x: number; z: number } => {
+  const query = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.PMG'))))
+  const reach = [-1024, 0, 1024]
+  for (let x = -16000; x < 16000; x += 128) {
+    for (let z = -16000; z < 16000; z += 128) {
+      if (reach.every((dx) => reach.every((dz) => query.isWater(x + dx, z + dz)))) return { x, z }
+    }
+  }
+  throw new Error('CAMP has no open water — the map is not what this spec thinks')
+}
+
+const legs = (page: Page): Promise<{ airborne: boolean; crouching: boolean }> =>
+  page.evaluate(() => {
+    const debug = (window as unknown as { pow?: { debug?: { legs(): { airborne: boolean; crouching: boolean } } } }).pow
+      ?.debug
+    if (!debug) throw new Error('no battle scene is up — window.pow.debug is missing')
+    return debug.legs()
+  })
+
+test('no menu opens on a pig in the air: its key does nothing until the jump is over', async ({ app }) => {
+  const { page } = app
+  await openBattle(page)
+  await holdClock(page)
+  await tap(page, 'jump')
+  // exe: turns/kept-turn.md § The skill menu opens again, 0x468B96 — state 5,
+  // which a standing jump is in from its crouch's first frame (0x46C243).
+  expect((await legs(page)).crouching, 'the jump has begun').toBe(true)
+  await tap(page, 'skills')
+  await advanceUntil(page, 'the pig in the air', async () => (await legs(page)).airborne)
+  await tap(page, 'skills')
+  // An open menu is all the way in five pictures after its key.
+  await advance(page, EXE_FRAME_MS * 6)
+  expect((await legs(page)).airborne, 'still in the air').toBe(true)
+  const flying = await seen(page)
+  await page.screenshot({ path: test.info().outputPath('skill-menu-in-the-air.png') })
+  expect(flying.inside, 'no frame').toBeLessThan(0.5)
+  expect(flying.body, 'none of it').toBeLessThan(0.5)
+
+  await advanceUntil(page, 'the pig is down', async () => !(await legs(page)).airborne)
+  await tap(page, 'skills')
+  await slideUntil(page, 'rest')
+  expect((await seen(page)).body, 'and on its feet the menu opens').toBeGreaterThan(0.95)
+})
+
+test('an open menu shuts by itself within half a second once its pig is in the water', async ({ app }) => {
+  const { page } = app
+  await openBattle(page)
+  await holdClock(page)
+  await tap(page, 'skills')
+  await slideUntil(page, 'rest')
+  expect((await seen(page)).body, 'the menu is up').toBeGreaterThan(0.95)
+  const { turn } = await hud(page)
+
+  const at = pond()
+  await warp(page, at.x, at.z, 0)
+  expect((await hud(page)).swimming, 'the warp put it in the water').toBe(true)
+  // exe: 0x491706..0x491716, 0x468BD6 → 0x493530 — an open menu is built anew
+  // when more than fifty hundredths have gone since the last, and a pig in the
+  // water has none (0x468BB2). It then slides out over five pictures and the
+  // slot clears. The wait is no longer than that: left in the water the trainee
+  // comes to its floor, and the turn's end shuts the menu too.
+  await slideUntil(page, 'gone', 500 + EXE_FRAME_MS * 8)
+  const after = await seen(page)
+  await page.screenshot({ path: test.info().outputPath('skill-menu-shut-in-the-water.png') })
+  expect(after.inside, 'the frame has gone').toBeLessThan(0.5)
+  expect(after.body, 'all of it').toBeLessThan(0.5)
+
+  // The turn is still the pig's, and its keys walk it again.
+  expect((await hud(page)).turn).toBe(turn)
+  const before = await debugState(page)
+  await press(page, 'walkForward')
+  await advance(page, 400)
+  await release(page, 'walkForward')
+  const walked = await debugState(page)
+  expect(Math.hypot(walked.x - before.x, walked.z - before.z), 'the walk keys drive the pig').toBeGreaterThan(20)
 })

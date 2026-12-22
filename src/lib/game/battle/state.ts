@@ -28,6 +28,9 @@ import type { ActionPress } from './actionKey'
 import { noTurnTick } from './clockTick'
 import type { TurnTick } from './clockTick'
 
+/** A pig walking home and one it met, by their ids. */
+export type HomePair = `${Pig['id']}:${Pig['id']}`
+
 export interface BattleState {
   /** Whether the machine plays this turn (`BattleCore.computer`) — LATCHED at
    * the turn's start (`focus`), not re-asked every frame: whose
@@ -248,6 +251,9 @@ export interface BattleState {
   /** Whether the skill menu is up — the exe's mode 10 against normal mode 6,
    * which the clock's line tells apart (0x491753). The renderer's poll. */
   skillMenu: boolean
+  /** The whole hundredth of the battle clock the open menu's builds are counted
+   * from, `[game+0x4C0]` (lib/game/battle/menuGate.ts). */
+  menuBuilt: number
   /**
    * The beat the sergeant's remark holds, between the wait at the turn's end
    * and the handover — the exe's mode 13 once more (0x4978CD), whose wait
@@ -278,6 +284,9 @@ export interface BattleState {
    * hero or scout skill pressed, and the pig acting it out
    * (lib/game/pressView.ts). Null otherwise. */
   press: PressView | null
+  /** When a pig walking home may next throw each pig it has met, by the pair and
+   * on `clock` (lib/game/battle/homeThrow.ts). */
+  homeTouches: Map<HomePair, BattleState['clock']>
   /** The battle clock `[0x520878]`, hundredths of a second since the battle
    * began, run in every mode (`scale/frame-rate.md`): what the computer's
    * jetpack times its let-go by (lib/game/jetpackArm.ts). */
@@ -341,10 +350,12 @@ export const createState = (
   sargeNations: new Map(),
   sargeSpoken: false,
   skillMenu: false,
+  menuBuilt: 0,
   sarge: null,
   sargeSpeaking: false,
   speechOn: true,
   riding: false,
   press: null,
+  homeTouches: new Map(),
   clock: 0
 })

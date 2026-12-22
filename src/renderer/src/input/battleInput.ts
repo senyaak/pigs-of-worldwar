@@ -313,8 +313,8 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       case 'openInventory': {
         // It opens what the pig is carrying — plus what it can always do. It
         // drives in from the right, with a noise.
-        // …but not for a pig standing in the water, nor once a planted
-        // charge's wait has run this turn (0x492A29, 0x492A36;
+        // …but not for a pig off the ground, wedged or in the water, nor once a
+        // planted charge's wait has run this turn (0x492A29, 0x492A36;
         // `turns/kept-turn.md` § The skill menu opens again;
         // lib/game/battle/view.ts `menuShut`).
         if (host.battle()?.situation().menuShut === true) return

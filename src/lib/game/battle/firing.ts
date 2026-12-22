@@ -48,6 +48,9 @@ export const useWeapon = (core: BattleCore, acting: Pig, pressed: Pig['holding']
   // scout skill: `Pig::Fire` asks for camera mode 0x10 before anything its
   // arms do (lib/game/pressView.ts). Nothing for anything else.
   state.press = pressBegins(pressed)
+  // …and a shot down the barrel cam puts the barrel back on the picture
+  // (0x493B7A..0x493B8C; lib/game/hiddenBarrel.ts).
+  core.hiddenBarrel.show()
   // …and what the fire does to mode 4's row: a mine or a charge leaves the
   // blade row, SHOCKWAVE the thrown one (lib/game/handRow.ts).
   state.handRow = firedRow(pressed, state.handRow)
