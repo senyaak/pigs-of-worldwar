@@ -476,6 +476,7 @@ test.describe('a pig that runs into a hull', () => {
       worn: () => null,
       soaked: () => 0,
       mad: () => false,
+      asks: () => null,
       emit: () => {}
     })
     const core = { ...one.core, walkHome: home } as unknown as BattleCore
