@@ -75,6 +75,7 @@ import { createMarkArt } from './projectileMarks'
 import { createMineGround } from './mineGround'
 import { castShadows } from './battle/shadows'
 import { createShadowArt } from './shadowArt'
+import { standLaterLooks } from './laterLooks'
 import { createWaterGrid } from './waterGrid'
 import { buildMapProps } from './props'
 import { createRemainsArt } from './remains'
@@ -487,6 +488,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   /** …and the spot on the ground under every pig, pickup and projectile
    * (three/shadowArt.ts). */
   const shadowArt = createShadowArt(root, assets.shadow)
+  const laterLooks = standLaterLooks(root)
   /** …and the marks lying on it, the hooves' prints (three/groundMarkArt.ts). */
   const groundMarkArt = createGroundMarkArt(root, assets.groundMarks)
   /** …and the "!" and the countdowns hung over them (three/projectileMarks.ts). */
@@ -778,6 +780,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       markArt.dispose()
       mineGround.dispose()
       shadowArt.dispose()
+      laterLooks.dispose()
       groundMarkArt.dispose()
       waterGrid.dispose()
       remainsArt.dispose()

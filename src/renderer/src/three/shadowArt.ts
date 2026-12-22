@@ -59,15 +59,6 @@ export function createShadowArt(root: THREE.Object3D, art: TimImage | null): Sha
     return mesh
   }
 
-  // The first one stands from the start, hidden: the battle's first frame lays
-  // shadows, and what is in the scene before it has its shaders compiled before
-  // it (three/shaders.ts). A hoof's print wears the same ones.
-  const first = make()
-  if (first) {
-    first.visible = false
-    pool.push({ mesh: first, of: '', side: 0 })
-  }
-
   return {
     draw(casts) {
       for (let i = 0; i < casts.length; i++) {
