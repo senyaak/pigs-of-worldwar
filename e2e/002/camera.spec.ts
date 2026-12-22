@@ -22,6 +22,7 @@ import { TerrainQuery } from '../../src/lib/game/terrain'
 import { parsePog } from '../../src/lib/formats/pog'
 import { ObstacleField } from '../../src/lib/game/obstacles'
 import { SWIM_SINK, WALL_CLIMB } from '../../src/lib/game/locomotion'
+import { advance, advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { openBattle } from '../load'
 import { barrelHinge, barrelOfRecord, carrierHeading } from '../../src/lib/game/barrel'
 import { BARREL_CAM_AHEAD } from '../../src/lib/game/barrelCam'
@@ -36,10 +37,10 @@ import { provingGroundObjects } from '../../src/lib/game/provingGround'
  *
  * A single frame proves nothing here: the camera eases toward where it wants
  * to be, so a 280-unit lurch in its target arrives as a dozen units a frame
- * and only shows up as the height it SETTLES at. Hence the wait.
+ * and only shows up as the height it SETTLES at. Hence the second it is given.
  */
 const settledGap = async (page: import('@playwright/test').Page): Promise<number> => {
-  await page.waitForTimeout(1000)
+  await advance(page, 1000)
   return page.evaluate(() => {
     const pow = (
       window as unknown as {
@@ -114,13 +115,14 @@ test('the camera holds a swimming pig up by its whole sink', async ({ app }) => 
   const shore = shoreOnCamp()
 
   // On dry land first: the gap the camera keeps when nothing is sunk.
+  await holdClock(page)
   await warp(page, shore.x, shore.z, 0) // heading 0 is +z, straight at the water
   const onLand = await settledGap(page)
 
   // Then swim out. Held down long enough to cross the shelf, land, and get
   // onto art the mask calls water.
   await press(page, 'walkForward')
-  const lowest = await lowestCamera(page, 2500)
+  const [lowest] = await Promise.all([lowestCamera(page, 2500), advance(page, 2500)])
   await release(page, 'walkForward')
   const afloat = await settledGap(page)
 
@@ -181,9 +183,10 @@ test('down the sights in a pillbox the view is the barrel cam, mode 0x11', async
 
   // exe: weapons/fire/barrel-cam.md — the aim view held with 45 is mode 0x11
   // (0x492E46), never the rifle cam the hand guns take.
+  await holdClock(page)
   await press(page, 'aimMode')
   try {
-    await expect.poll(() => viewOf(page), { message: 'the barrel cam' }).toBe('barrel')
+    await advanceUntil(page, 'the barrel cam', async () => (await viewOf(page)) === 'barrel')
 
     // exe: barrel-cam.md — it glides a third of the gap a frame onto 0xA0 in
     // front of the barrel's hinge (0x4405D0, the barrel body's own position)
@@ -200,7 +203,7 @@ test('down the sights in a pillbox the view is the barrel cam, mode 0x11', async
       y: -hinge.y,
       z: -(hinge.z + Math.cos(heading) * BARREL_CAM_AHEAD)
     }
-    await page.waitForTimeout(1500)
+    await advance(page, 1500)
     const camera = await cameraOf(page)
     expect(Math.abs(camera.x - spot.x), 'camera x').toBeLessThan(4)
     expect(Math.abs(camera.y - spot.y), 'camera height').toBeLessThan(4)
@@ -215,14 +218,13 @@ test('down the sights in a pillbox the view is the barrel cam, mode 0x11', async
     // Aiming up tilts the look, a sixth of the way a frame, and the camera
     // itself does not rise with the barrel (0x4A41F5, 0x4A42A7..0x4A42FE).
     await hold(page, 'aimUp', 1500)
-    await expect
-      .poll(() => facingOf(page).then((one) => one.y), { message: 'the look never tilted up' })
-      .toBeGreaterThan(0.2)
+    expect((await facingOf(page)).y, 'the look tilted up').toBeGreaterThan(0.2)
     const raised = await cameraOf(page)
     expect(Math.abs(raised.y - spot.y), 'the camera rose with the barrel').toBeLessThan(4)
   } finally {
     await release(page, 'aimMode')
   }
+  await letClockGo(page)
   await expect.poll(() => viewOf(page)).not.toBe('barrel')
 
   expect(app.errors()).toEqual([])

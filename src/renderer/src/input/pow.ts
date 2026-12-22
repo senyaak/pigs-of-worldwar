@@ -529,6 +529,9 @@ export interface DebugHooks {
    * a step into a RATE, which is the only way to measure judder on a machine
    * whose frame interval is itself uneven (three/debug.ts). */
   frame(): number
+  /** How many steps the engine has run in this battle, and what is left of the
+   * turn, seconds, the fraction with it. */
+  clock(): { step: number; timeLeft: number }
   /** Every sound the battle has played, in order. */
   sounds(): string[]
   /** …and how each was placed: its volume after the duck and the distance, its
