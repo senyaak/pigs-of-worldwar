@@ -173,6 +173,10 @@ expires.**
   short default from `playwright.config.ts` — that is the only waiting a
   normal interaction is allowed. Time the game itself has to run is stepped, on
   [the held clock](#the-held-clock).
+- **A spec that calls `app.evaluate` waits for the menu's words first**: right
+  after the window opens it can fail with "Resulting promise was garbage
+  collected" (measured for #1521: 2 of 12 launches, and none of 12 once the
+  words were up).
 - Every launch goes through `e2e/launch.ts`, which attaches listeners
   **before the page runs**: uncaught renderer errors (`pageerror`),
   `console.error` output, and the main process's stdout/stderr. A dead
@@ -189,6 +193,10 @@ expires.**
 - **`npm run waits` fails on a new timed wait** (`scripts/waits.mjs`, which says
   what counts as one). The files that still hold one are in `scripts/waits.txt`,
   and a file that no longer does comes off it in the same change.
+- **A limit fails the test, with its own words.** A wait inside the page that
+  gives up rejects, saying what never came ("the camera never left the dying
+  pig"). It never resolves with what it has seen so far: the test would go on,
+  and an assertion further down would fail about something else, or pass.
 - **A helper that presses until something moves has a bound of its own**, the
   assertion timeout: `nudge` (`e2e/menu.ts`) fails there naming the bar it
   stayed on and the one it expected. The planted run proves that too, on a
@@ -322,9 +330,17 @@ await letClockGo(page)              // …and it runs on from there
   the charge alone, so the shot leaves at the same speed every run. A weapon
   with a gauge reads 0 before any press, so `charging()` not being null is no
   sign that one began.
+- **A sampler inside the page steps the clock itself**: `window.heldClock.watch(ms,
+  look, every?)` runs `ms` of it and calls `look` after each frame drawn, as many
+  times on every run; `window.heldClock.until(what, reached, within, every?)` runs
+  it until `reached` says so, and fails with `what` past `within`. `every` is one
+  frame unless said, and one shorter than a step of the engine draws the frames of
+  a faster screen (`e2e/002/camera-smooth.spec.ts`). Neither the page's clock nor
+  `Date` passes between two of them, so a deadline of the spec's own never comes.
 - **A sampler on `requestAnimationFrame`** (below) needs somebody to step under
   it: `Promise.all([sampler, advance(page, ms)])`, the sampler first
-  (`e2e/002/camera.spec.ts`).
+  (`e2e/002/camera.spec.ts`), or the walk of the spec
+  (`e2e/001/teamMachinery.spec.ts`).
 - **A pig in the air and a turn's card are states too**: `pow.debug.legs()` says
   whether the acting pig is airborne, crouched for a jump or getting up, and
   whether its jump has recharged; `hud().startingSettled` says that the card's
@@ -348,7 +364,12 @@ battle keeps then waits for the time it had already seen (measured for #1482:
 not one engine step in three seconds, resumed or stepped), and it cannot be
 taken off the shared app again.
 
-`e2e/002/held-clock.spec.ts` holds the clock to all of this.
+A shot leaves once its pig's line is over, which is the sound's time: a spec that
+fires on a held clock waits for `linesOver(page)` (`e2e/sound.ts`), and steps on
+to the shot from there.
+
+`e2e/002/held-clock.spec.ts` and `e2e/002/held-clock-watch.spec.ts` hold the clock
+to all of this.
 
 ## Numbers the game can move are floors
 
@@ -368,15 +389,20 @@ A reading that the next battle step can change — a fuse burning, a charge
 about to go down on a clip's key-frame — is not taken over `page.evaluate`
 after something else was awaited: the step runs while the reading is in
 flight, and a busy machine lands it late. Two specs flaked that way for months
-(#125). A sampler armed inside the page before the action, on
-`requestAnimationFrame` and to a DEADLINE rather than a frame count (a window
-not in front is throttled), records every frame, and the spec asserts on the
-sequence: TNT's charge against the clip's own phase (`e2e/002/mines.spec.ts`).
-A frame is not a step, though: on a slow machine one frame runs several, so a
-reading that has to be exact to the step is taken on
-[the held clock](#the-held-clock). No step runs there while a reading is in
-flight, and `advanceUntil` reads on every one: the grenade's fuse on the step
-the lob is born in (`e2e/002/grenade.spec.ts`).
+(#125). So the reading is taken on [the held clock](#the-held-clock), where no
+step runs while it is in flight: from the spec with `advanceUntil`, which reads
+on every step, as the grenade's fuse is read on the step the lob is born in
+(`e2e/002/grenade.spec.ts`); or, for a sequence, inside the page with `watch` and
+`until`, as TNT's charge is read against the clip's own phase
+(`e2e/002/mines.spec.ts`). A frame of the running page is not a step: on a slow
+machine one frame runs several.
+
+**A sampler never runs for so long of real time, nor for so many frames of it**:
+a busy machine draws fewer in the one and takes longer over the other, and a
+window not in front is throttled, so the spec sees something else on every run.
+It ends on the thing it watches for, or it watches a named stretch of the held
+clock. One that has to run on the machine's time is armed before the action and
+ends on the event, with a limit that fails the test.
 
 ## Drive the game through its controller, not through keys
 

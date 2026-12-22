@@ -19,7 +19,9 @@ import { beginTurn, hud, press, release, tap, warp, weaponOut } from '../control
 import { advance, advanceUntil, holdClock } from '../heldClock'
 import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
+import { linesOver } from '../sound'
 import { TILE_STEP, TILE_WALL, TILE_WATER, parsePmg } from '../../src/lib/formats/pmg'
+import { STEP_SECONDS } from '../../src/lib/game/engine'
 import { ANIM } from '../../src/lib/game/locomotion'
 import { SKILL } from '../../src/lib/game/skills'
 import { TerrainQuery } from '../../src/lib/game/terrain'
@@ -44,36 +46,32 @@ const armed = async (page: Page): Promise<void> => {
 test('#666 R2: FIRE pressed on the landing of a jump does nothing, and pressed after it charges', async ({ app }) => {
   const { page } = app
   await armed(page)
+  await holdClock(page)
   await tap(page, 'jump')
-  // Watched in the page: the landing clip is under half a second.
-  const seen = await page.evaluate(async (land) => {
-    const { pow } = window
+  const clip = (): Promise<number | null> => page.evaluate(() => window.pow!.debug!.pose().clip)
+  await advanceUntil(page, 'the pig to land', async () => (await clip()) === ANIM.LAND, 8000)
+  // Ten frames of the press, inside the landing clip, which is under half a second.
+  const seen = await page.evaluate(async (ms) => {
+    const { pow, heldClock } = window
     if (!pow || !pow.debug) throw new Error('no battle scene is up')
-    const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
-    const limit = performance.now() + 8000
-    while (pow.debug.pose().clip !== land) {
-      if (performance.now() > limit) throw new Error('the pig never landed')
-      await frame()
-    }
-    pow.controller.press('fire')
+    if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+    const { controller, debug } = pow
+    controller.press('fire')
     const charges: (number | null)[] = []
-    for (let frames = 0; frames < 10; frames++) {
-      await frame()
-      charges.push(pow.debug.charging())
-    }
-    return { charges, clip: pow.debug.pose().clip }
-  }, ANIM.LAND)
+    await heldClock.watch(ms, () => charges.push(debug.charging()))
+    return { charges, clip: debug.pose().clip }
+  }, 10 * STEP_SECONDS * 1000)
   await still(page, 'landing-press')
   // exe: weapons/fire/may-act.md, 0x467A35 — the landing clip 10 holds the pig.
   expect(seen.clip, 'still landing while the key is held').toBe(ANIM.LAND)
   expect(Math.max(...seen.charges.map((one) => one ?? 0)), 'the gauge filled on the landing').toBe(0)
   // The key held through the landing starts nothing after it either: only a
   // press does (0x493739).
-  await expect.poll(() => page.evaluate(() => window.pow!.debug!.pose().clip)).not.toBe(ANIM.LAND)
+  await advanceUntil(page, 'the landing clip to end', async () => (await clip()) !== ANIM.LAND)
   expect(await charge(page), 'the held key charged once the clip was over').toBe(0)
   await release(page, 'fire')
   await press(page, 'fire')
-  await expect.poll(() => charge(page), { timeout: 3000 }).toBeGreaterThan(0.2)
+  await advanceUntil(page, 'the gauge a fifth full', async () => ((await charge(page)) ?? 0) > 0.2, 3000)
   await still(page, 'press-after-the-landing')
   await release(page, 'fire')
   expect(app.errors()).toEqual([])
@@ -82,37 +80,34 @@ test('#666 R2: FIRE pressed on the landing of a jump does nothing, and pressed a
 test('#666 R4: FIRE pressed again while the throw plays does nothing, and one grenade leaves', async ({ app }) => {
   const { page } = app
   await armed(page)
+  await holdClock(page)
   await press(page, 'fire')
-  await expect.poll(() => charge(page), { timeout: 4000 }).toBeGreaterThan(0.4)
+  await advanceUntil(page, 'the gauge two fifths full', async () => ((await charge(page)) ?? 0) > 0.4, 4000)
   await release(page, 'fire')
-  const seen = await page.evaluate(async () => {
-    const { pow } = window
+  await linesOver(page)
+  const firing = (): Promise<string | null> => page.evaluate(() => window.pow!.debug!.firing())
+  await advanceUntil(page, 'the throw to begin', async () => (await firing()) === 'wind', 4000)
+  const seen = await page.evaluate(async (ms) => {
+    const { pow, heldClock } = window
     if (!pow || !pow.debug) throw new Error('no battle scene is up')
-    const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
-    const limit = performance.now() + 4000
-    while (pow.debug.firing() !== 'wind') {
-      if (performance.now() > limit) throw new Error('the throw never began')
-      await frame()
-    }
-    const before = pow.debug.charging()
-    pow.controller.press('fire')
-    await frame()
-    await frame()
-    await frame()
-    const during = { phase: pow.debug.firing(), charge: pow.debug.charging(), out: pow.debug.grenades().length }
-    return { before, during }
-  })
+    if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+    const { controller, debug } = pow
+    const before = debug.charging()
+    controller.press('fire')
+    await heldClock.advance(ms)
+    return { before, during: { phase: debug.firing(), charge: debug.charging(), out: debug.grenades().length } }
+  }, 3 * STEP_SECONDS * 1000)
   await still(page, 'press-mid-throw')
   const most = await page.evaluate(async () => {
-    const { pow } = window
+    const { pow, heldClock } = window
     if (!pow || !pow.debug) throw new Error('no battle scene is up')
-    const end = performance.now() + 1500
+    if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+    const { debug } = pow
     let most = 0
-    while (performance.now() < end) {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-      most = Math.max(most, pow.debug.grenades().length)
-    }
-    return { most, left: pow.debug.grenades().length }
+    await heldClock.watch(1500, () => {
+      most = Math.max(most, debug.grenades().length)
+    })
+    return { most, left: debug.grenades().length }
   })
   await still(page, 'one-grenade-out')
   await release(page, 'fire')
