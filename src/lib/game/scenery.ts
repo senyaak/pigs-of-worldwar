@@ -637,11 +637,13 @@ export function createScenery(
       }),
     lift(id) {
       aloft.add(id)
+      obstacles.setLoose(id)
     },
     awake: (id) => aloft.has(id),
     place,
     land(id) {
       aloft.delete(id)
+      obstacles.setLoose(id, false)
       // One whose canopy was cut was still off the map when it was thrown.
       obstacles.restore(id)
       touched(id)

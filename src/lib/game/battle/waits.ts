@@ -143,6 +143,9 @@ export const settling = ({
   // …and a breakable knocked loose, which stays on that list until it wears out
   // (lib/game/wokenPieces.ts).
   woken.awake() > 0 ||
+  // …and one, or a pig, nudged and still counting down to its wake: its update
+  // raises `[0x537FC0]` on every frame of it (0x48E518; 0x46CD01).
+  woken.counting() ||
   // …and a passenger still on his way out of a carrier (lib/game/ejectPig.ts):
   // the door's glide is the pig's own, and a turn handed to him mid-air would
   // start from wherever it had got to.

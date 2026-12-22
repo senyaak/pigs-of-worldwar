@@ -24,8 +24,12 @@ import type { Pig } from '../src/lib/game/game'
 import { die } from '../src/lib/game/health'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Vec } from '../src/lib/game/orientedBox'
+import { pigBoxOn } from '../src/lib/game/pigBox'
 import type { Point } from '../src/lib/game/pose'
+import { stepProp, wakeProp } from '../src/lib/game/propBody'
+import type { NearBody } from '../src/lib/game/propBody'
 import { SKILL } from '../src/lib/game/skills'
+import { PICKUP_MAKE } from '../src/lib/game/wokenCrates'
 import { createWaterMemo } from '../src/lib/game/pathgrid'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -304,6 +308,46 @@ test('a pig a thrown crate runs into takes it, whoever\'s turn it is, and one wi
   const full = thrownAt(Array.from({ length: 15 }, (_, i) => ({ skill: 40 + i, amount: 1 })))
   expect(full.one.engine.scenery.remaining().map(({ id }) => id)).toEqual([CRATE])
   expect(placeOf(full.one, CRATE).x).toBeLessThan(700)
+})
+
+test('a crate and a pig in the air that cannot take it share the blow, each by its own mass', { tag: '@nodata' }, () => {
+  const struck: number[] = []
+  const pig: NearBody = {
+    box: pigBoxOn({ x: 0, y: 0, z: 0 }),
+    building: false,
+    awake: {
+      velocity: () => ({ x: 0, y: 0, z: 0 }),
+      material: () => ({ friction: 0.25, restitution: 0.65 }),
+      struck: (velocity) => void struck.push(velocity.y)
+    }
+  }
+  const body = wakeProp({ x: 0, y: -320 - HALF - 40, z: 0, turn: { x: 0, y: 0, z: 0, w: 1 } }, [96, 96, 128], PICKUP_MAKE)
+  // exe: 0x410DE0 — 60 a frame down once the step has taken its drag and gravity.
+  body.velocity = { x: 0, y: (50 * 128) / 127, z: 0 }
+  stepProp(body, [pig], { height: () => 10000, normal: () => ({ x: 0, y: -1, z: 0 }), tileType: () => 0 })
+  // exe: movement/prop-meets-pig.md § The body hit awake — J = (1 + e)·60 / (1/60 + 1/30),
+  // e = 0.1 × 0.65 on the pig's first touch: 1278, over 60 and over 30.
+  expect(body.velocity.y).toBeCloseTo(60 - 21.3, 6)
+  expect(struck).toHaveLength(1)
+  expect(struck[0]).toBeCloseTo(42.6, 6)
+})
+
+test('a full pig in the air is knocked on by a thrown crate', { tag: '@nodata' }, () => {
+  const one = field([crateAt(CRATE, 0, 0)])
+  const [, dog] = one.game.players[1].pigs
+  dog.position.x = 700
+  dog.position.z = 0
+  dog.carrying.push(...Array.from({ length: 15 }, (_, i) => ({ skill: 40 + i, amount: 1 })))
+  // Both up at 60 a frame, so side by side when the crate gets there.
+  one.engine.battle.fling(dog, { vx: 0, vy: -60 / FRAME, vz: 0 })
+  shoved(one, CRATE, 80, -60, 0)
+  one.until(() => one.engine.wokenCrates.awake() === 0)
+  // exe: 0x410009 — the pig's velocity takes its half of the impulse; thrown straight
+  // up it would come down where it stood.
+  one.until(() => dog.position.x > 720)
+  // …and the crate, twice as heavy, goes on, but short of where it would have come down.
+  const alone = flightOf({ x: 0, y: -HALF, z: 0 }, { x: 80, y: -60, z: 0 })
+  expect(placeOf(one, CRATE).x).toBeLessThan(alone.x - HALF)
 })
 
 test('#1075 R1: a push ADDS to the speed the crate has, and turns it not at all', { tag: '@nodata' }, () => {

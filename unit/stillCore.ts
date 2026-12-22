@@ -29,7 +29,7 @@ export const stillCore = (over: object): BattleCore => {
     airships: no,
     hullWater: no,
     indoors: { all: () => [] },
-    woken: { awake: () => 0 },
+    woken: { awake: () => 0, counting: () => false },
     ejects: no,
     state: {
       loco: { airborne: null, getUp: 0 },

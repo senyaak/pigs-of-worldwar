@@ -41,8 +41,10 @@ Specs `unit/sweptPickups.spec.ts`, `unit/thrownCrate.spec.ts`,
   (0x46642F..0x4664C6, 0x464956).
 - `[exe]` **A pig it runs into takes it**, whoever's turn it is, as if it had
   walked into it (0x4664F0, `objects/vehicle-touch.md` § On the ground). One with
-  a full kit does not, and the crate comes off it as off a wall
-  (`movement/prop-meets-pig.md`).
+  a full kit does not, and the crate comes off it: on its feet it is a wall, in the
+  air it takes its half of the blow, the crate's 60 against its 30, and hears of it
+  as of any object it flies into (0x40FA10, `movement/prop-meets-pig.md`;
+  `lib/game/battle/loosePigs.ts`).
 - `[exe]` **Off anything else at rest it hardly bounces**: its pair is friction
   0.6 and restitution 0.1 (0x46445C..0x46448E), a prop, another pickup or a
   vehicle answers with that same pair and a building with its own. On a roof it is
@@ -74,8 +76,7 @@ Specs `unit/sweptPickups.spec.ts`, `unit/thrownCrate.spec.ts`,
   Until then the vehicle is a wall.
 - `[gap]` Another body that is awake is passed through: a loose piece or a second
   crate (#1345), a projectile (#929).
-- `[gap]` A pig in the air that refuses it is met as a pig standing is; the exe
-  shares the blow between the two (0x40FAA4..0x41000B, `movement/prop-meets-pig.md`).
+- `[gap]` A pig under a canopy is passed over (#1586).
 - `[gap]` A blast that touches a crate under its canopy cuts the canopy, as any
   touch does (0x4665B1..0x4665CE, `objects/vehicle-touch.md`). Here it does not.
 - `[gap]` What stood on it when it was woken is not told (0x4A9800): #939.

@@ -545,6 +545,8 @@ export class ObstacleField implements Obstruction {
   /** …and the ones that have been DRIVEN off their filed position, so a field
    * elsewhere can be told (`changes`). */
   private readonly shifted = new Set<number>()
+  /** The breakables and the pickups knocked loose (`setLoose`). */
+  private readonly loose = new Set<Obstacle['id']>()
   /** The boxes put in mid-battle that no record placed (`add`). */
   private readonly placed = new Set<number>()
   /** The map's pickups, which are no boxes here (`CRATE_TYPES`), and where each one
@@ -732,6 +734,19 @@ export class ObstacleField implements Obstruction {
     this.placed.delete(id)
   }
 
+  /**
+   * This one is knocked LOOSE, a body of its own (lib/game/wokenPieces.ts; a drum or an
+   * empty crate, lib/game/wokenCrates.ts, until it lies still again), and a pig
+   * in the air no longer lands on it or runs into it here: the two of them are one
+   * contact, which the piece answers for both (lib/game/propBody.ts, `AwakeBody`),
+   * and the pig's landing refuses a body that moves (0x479AD0). To a pig on its feet,
+   * a shot and a hull it is still the box it was.
+   */
+  setLoose(id: Obstacle['id'], loose = true): void {
+    if (loose) this.loose.add(id)
+    else this.loose.delete(id)
+  }
+
   /** …and put one back, which is what the map SCRIPT does when it places an
    * object that started off the map (lib/game/script.ts), and what the proving
    * ground does with a crate that was taken (lib/game/scenery.ts). A collected
@@ -757,16 +772,16 @@ export class ObstacleField implements Obstruction {
    * hold a pig by its feet.
    */
   standOn(x: number, z: number, footY: number, reach: number): number | null {
-    const on = this.highestUnder(x, z, footY, reach)
+    const on = this.highestUnder(this.near(x, z), x, z, footY, reach)
     return on === null ? null : topAt(on, x, z)
   }
 
   /** …and WHICH box that top belongs to. Y counts down, so the highest face is
    * the smallest number. */
-  private highestUnder(x: number, z: number, footY: number, reach: number): Obstacle | null {
+  private highestUnder(among: readonly Obstacle[], x: number, z: number, footY: number, reach: number): Obstacle | null {
     let best: Obstacle | null = null
     let bestTop = 0
-    for (const obstacle of this.near(x, z)) {
+    for (const obstacle of among) {
       const top = topAt(obstacle, x, z)
       if (top < footY - reach) continue // too tall to step onto
       if (!holdsUp(obstacle, x, z)) continue
@@ -778,8 +793,14 @@ export class ObstacleField implements Obstruction {
     return best
   }
 
+  /** What is near a pig in the AIR: all but the pieces knocked loose (`setLoose`). */
+  private nearInTheAir(x: number, z: number): Obstacle[] {
+    const here = this.near(x, z)
+    return this.loose.size === 0 ? here : here.filter(({ id }) => !this.loose.has(id))
+  }
+
   roof(x: number, z: number, footY: number): Roof | null {
-    const on = this.highestUnder(x, z, footY, 0)
+    const on = this.highestUnder(this.nearInTheAir(x, z), x, z, footY, 0)
     if (on === null) return null
     return { top: topAt(on, x, z), normal: faceNormal(on), building: this.buildings.has(on.id) }
   }
@@ -800,7 +821,7 @@ export class ObstacleField implements Obstruction {
 
   touches(feet: Vec, from: Vec): Roof[] {
     const { x, y, z } = feet
-    const here = this.near(x, z)
+    const here = this.nearInTheAir(x, z)
     return here
       .filter((obstacle) => this.inTheWay(here, obstacle, x, z, y, 0))
       .flatMap((obstacle) => {

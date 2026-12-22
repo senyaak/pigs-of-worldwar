@@ -611,7 +611,8 @@ export interface DebugParts {
    * the edge is a long drive from where any map puts one. Staging. */
   parkHull: (id: number, x: number, z: number, turn: number) => void
   /** Knock this breakable loose with this motion, world units a frame and a spin
-   * (lib/game/wokenPieces.ts). Staging: no blow does it yet, #590. */
+   * (lib/game/wokenPieces.ts). Staging: a blow gives a piece no motion of a
+   * spec's choosing. */
   wakePiece: (
     id: number,
     velocity: { x: number; y: number; z: number },

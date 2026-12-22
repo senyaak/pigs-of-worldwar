@@ -708,7 +708,9 @@ export function createEngine(parts: EngineParts): Engine {
         tileType: (x, z) => query.tileType(x, z)
       },
       isWater: (x, z) => query.isWater(x, z),
-      pigs: () => pigs().filter((pig) => !bodiless(pig)),
+      // The battle is built below, and nothing wakes before its first step.
+      pigs: () => battle.pigsNearPieces(),
+      everyone: pigs,
       mounts: () => indoors.all(),
       loose: () => woken.drawn(),
       computer: (pig) => played(pig),
@@ -873,6 +875,9 @@ export function createEngine(parts: EngineParts): Engine {
   const wake = (pig: Pig): boolean => corpses.wake(pig)
   /** …and the crates it throws (lib/game/sweptPickups.ts). */
   const pickups: BlastWorld['pickups'] = wokenCrates
+  /** …and to a breakable something has loosened: knocks it loose
+   * (lib/game/wokenPieces.ts, `wake`), built below as the corpses are. */
+  const loosen: BlastWorld['loosen'] = (id) => woken.wake(id)
   /** Which side fields a pig: the index of the player whose squad it is in. */
   const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   /** What becomes of a body once it is killed: the dying clip, the corpse
@@ -898,7 +903,7 @@ export function createEngine(parts: EngineParts): Engine {
       // are one path; nobody is credited with the kill, because the exe
       // credits nobody either.
       blast: (at, charge) =>
-        burst(at, charge, { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, pickups }, bus.emit),
+        burst(at, charge, { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups }, bus.emit),
       // …and the crates a land death spills (lib/game/deathSpill.ts) go on the
       // field the way every crate the battle makes does.
       handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
@@ -945,6 +950,7 @@ export function createEngine(parts: EngineParts): Engine {
       pose,
       buildings,
       wake,
+      loosen,
       pickups,
       side: () => game.currentPlayer.pigs,
       // An anti-personnel mine's shells are lobs (lib/game/trippedMine.ts). The
@@ -1018,7 +1024,7 @@ export function createEngine(parts: EngineParts): Engine {
       },
       // …and the 15 ROCKET's burst throws, spins, wakes and breaks as every
       // blast does (lib/game/rocket.ts).
-      blast: { fling, spin, buildings, wake, pickups }
+      blast: { fling, spin, buildings, wake, loosen, pickups }
     },
     bus.emit
   )
@@ -1081,6 +1087,7 @@ export function createEngine(parts: EngineParts): Engine {
       soak,
       buildings,
       wake,
+      loosen,
       pickups,
       // The medicine ball's zero-amount cure gate: a pig at its ceiling is
       // healed anyway when a status is on it (lib/game/blast.ts, `mend`).
@@ -1127,6 +1134,7 @@ export function createEngine(parts: EngineParts): Engine {
       soak,
       buildings,
       wake,
+      loosen,
       pickups,
       clips: world.clips,
       camera: blastCamera
@@ -1157,6 +1165,7 @@ export function createEngine(parts: EngineParts): Engine {
       soak,
       buildings,
       wake,
+      loosen,
       pickups,
       clips: world.clips,
       camera: blastCamera
@@ -1210,6 +1219,7 @@ export function createEngine(parts: EngineParts): Engine {
             soak,
             buildings,
             wake,
+            loosen,
             pickups,
             alive: () => scenery.alive(),
             rand: exeRand(random),
@@ -1313,6 +1323,7 @@ export function createEngine(parts: EngineParts): Engine {
       soak,
       buildings,
       wake,
+      loosen,
       pickups,
       query,
       mines,
@@ -1371,6 +1382,7 @@ export function createEngine(parts: EngineParts): Engine {
       soak,
       buildings,
       wake,
+      loosen,
       pickups,
       query,
       obstacles,
@@ -1399,6 +1411,7 @@ export function createEngine(parts: EngineParts): Engine {
       soak,
       buildings,
       wake,
+      loosen,
       pickups,
       query,
       obstacles,
@@ -1510,10 +1523,26 @@ export function createEngine(parts: EngineParts): Engine {
         const falling = new Set(airDrops.live().map((one) => one.id))
         return scenery.remaining().flatMap((one) => (falling.has(one.id) ? [] : [one.body]))
       },
-      vehicles: () => new Set(indoors.all().flatMap((one) => (one.mount === 'vehicle' ? [one.id] : []))),
-      buildings: () => new Set(indoors.all().flatMap((one) => (one.mount === 'building' ? [one.id] : [])))
+      present,
+      passing: () =>
+        new Set([...indoors.all().filter((one) => one.flight !== null), ...wokenCrates.live()].map((one) => one.id)),
+      buildings: () => new Set(indoors.all().flatMap((one) => (one.mount === 'building' ? [one.id] : []))),
+      // The battle is built below, and nothing wakes before its first step.
+      pigs: () => battle.pigsNearPieces(),
+      dropPig: (id) => battle.dropPig(id),
+      awakeBodies: () => battle.awakeBodies(),
+      rand: exeRand(random)
     },
     bus.emit
+  )
+  // One a blow has broken brings down what stood on it; one that went by itself has
+  // seen to that already.
+  bus.on(
+    handling({
+      broke: ({ target, worn }) => {
+        if (worn !== true) woken.broke(target)
+      }
+    })
   )
 
   // A building's health is kept in points (lib/game/wreck.ts), a ground
@@ -1718,7 +1747,7 @@ export function createEngine(parts: EngineParts): Engine {
     // update: its pigs out, and its own blast after them (lib/game/hullWreck.ts).
     // Water's last point goes in the same update (0x49ABB9 follows 0x49C430).
     // Before the tumbles, so the pigs it throws fly on this step.
-    wreckHulls({ pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, pickups }, bus.emit)
+    wreckHulls({ pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups }, bus.emit)
     // …and every pig a blast threw, which is a flight of its own for each of them
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
     // what launched them.

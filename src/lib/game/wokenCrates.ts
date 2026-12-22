@@ -47,8 +47,7 @@
 // and a blast hurts it as well (#754); a vehicle it runs into blows it up or takes it
 // for the pig aboard (#814); another awake body is passed through (#1345), a
 // projectile among them (#929); what stands on it when it is woken is not told
-// (0x4A9800, #939); and a pig in the air that refuses it is a wall to it, where the
-// exe shares the blow between the two (0x40FAA4..0x41000B).
+// (0x4A9800, #939); a pig under a canopy is passed by (#1586).
 //
 // Pure, game space (Y-down), stepped in whole exe frames; one to one with the exe's
 // units, as a hull's flight is (lib/game/hullFlight.ts).
@@ -59,7 +58,6 @@ import type { Pig } from './game'
 import type { FlightBody, FlightGround } from './hullFlight'
 import type { Oriented, Vec } from './orientedBox'
 import type { MapObject } from '../formats/pog'
-import { pigBoxOn } from './pigBox'
 import { betweenProps, propBoxAt, stepProp, wakeProp } from './propBody'
 import type { PropBody, PropMake, PropPose } from './propBody'
 import type { Quat } from './quaternion'
@@ -67,7 +65,7 @@ import type { Rand } from './random'
 import { QUIET_MOVE, QUIET_STEPS, QUIET_TURN } from './restRule'
 import type { SweptPickup, SweptPickups } from './sweptPickups'
 import { WATER_TYPES } from './terrain'
-import type { PieceShot } from './wokenPieces'
+import type { PieceShot, PigNear } from './wokenPieces'
 
 /** What every pickup's body is made of: mass 60 (0x3C pushed at 0x46438B,
  * `movement/body-mass.md`), friction 0.6 and restitution 0.1
@@ -122,8 +120,9 @@ export interface WokenCrateWorld {
   /** Everything else at rest within `reach` of a point: the map's boxes and the
    * other pickups. */
   solids(at: Vec, reach: number): readonly FlightBody[]
-  /** The pigs whose bodies are in the physics. */
-  pigs(): readonly Pig[]
+  /** Every pig it can meet, one in the air to be pushed off as well
+   * (lib/game/battle/loosePigs.ts). */
+  pigs(): readonly PigNear[]
   /** It is awake: off whatever it lay on, and how fast it was falling already,
    * units a frame — a crate whose canopy was cut (lib/game/airDrop.ts). */
   woke(id: MapObject['id']): number
@@ -133,7 +132,7 @@ export interface WokenCrateWorld {
   touched(id: MapObject['id']): void
   /** This pig has run into it, or it into the pig: whether the pig took it
    * (lib/game/scenery.ts, `metInPassing`). */
-  met(id: MapObject['id'], pig: Pig): boolean
+  met(id: MapObject['id'], pig: Pig['id']): boolean
   /** It lies where it last moved to (lib/game/scenery.ts, `land`). */
   landed(id: MapObject['id']): void
   /** It sank out of sight: gone (lib/game/scenery.ts, `lose`). */
@@ -252,11 +251,11 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
     const { velocity, half } = body
     const reach = Math.hypot(...half) + Math.hypot(velocity.x, velocity.y, velocity.z)
     const solids = world.solids(body, reach)
-    const pigs = world.pigs().map((pig) => ({ pig, box: pigBoxOn(pig.position), building: false }))
+    const pigs = world.pigs()
     const { bodies, ground } = stepProp(body, [...solids, ...pigs], world.ground)
     if (bodies.length > 0) world.touched(id)
     if (bodies.length > 0 || ground !== null) one.unswept = false
-    for (const { pig } of pigs.filter((each) => bodies.includes(each))) if (world.met(id, pig)) return true
+    for (const pig of pigs) if (bodies.includes(pig) && world.met(id, pig.id)) return true
     if (ground !== null) return land(one, ground)
     if (rests(one)) return stop(one)
     hold(body)

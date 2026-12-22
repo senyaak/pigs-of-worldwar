@@ -22,6 +22,8 @@ export interface CrateBattle extends Pick<WokenCrateWorld, 'ground' | 'isWater' 
   mounts(): ReturnType<Indoors['all']>
   /** The breakables awake (lib/game/wokenPieces.ts). */
   loose(): readonly Pick<Obstacle, 'id'>[]
+  /** Every pig of the battle. */
+  everyone(): readonly Pig[]
   /** Whether the machine plays this pig's side. */
   computer(pig: Pig): boolean
 }
@@ -83,7 +85,11 @@ export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
     },
     moved: (body) => scenery.place(body),
     touched: (id) => scenery.touched(id),
-    met: (id, pig) => scenery.metInPassing(pig, id, { descending: false, computer: battle.computer(pig) }),
+    met(id, met) {
+      const pig = battle.everyone().find((one) => one.id === met)
+      if (pig === undefined) throw new Error(`crate ${id} met pig ${met}, who is in no squad`)
+      return scenery.metInPassing(pig, id, { descending: false, computer: battle.computer(pig) })
+    },
     landed: (id) => scenery.land(id),
     sank: (id) => scenery.lose(id)
   }

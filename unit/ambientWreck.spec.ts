@@ -130,6 +130,7 @@ const fallen = (
       ground: { height: ground, normal: () => ({ x: 0, y: -1, z: 0 }), tileType: () => (water ? 4 : 0) },
       isWater: () => water,
       pigs: () => [],
+      everyone: () => [],
       mounts: () => [],
       loose: () => [],
       computer: () => false,
@@ -378,8 +379,8 @@ const emptyAwake = (): AwakeParts =>
     homing: { state: () => ({ missile: null }) },
     indoors: { all: () => [] },
     airDrops: { falling: () => 0 },
-    woken: { awake: () => 0 },
-    corpses: { awake: () => 0 },
+    woken: { awake: () => 0, counting: () => false },
+    corpses: { awake: () => 0, counting: () => false },
     wokenCrates: { awake: () => 0 }
   }) as unknown as AwakeParts
 
