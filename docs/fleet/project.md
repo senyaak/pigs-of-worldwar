@@ -243,19 +243,22 @@ its full name:
 Each to its own log, then read the log:
 
 ```bash
-npm run typecheck > _tmp/typecheck.log 2>&1
-npm run boundaries > _tmp/boundaries.log 2>&1
-npm run catches > _tmp/catches.log 2>&1
-npm run listings > _tmp/listings.log 2>&1
-npm run links > _tmp/links.log 2>&1
+npm run verify > _tmp/verify.log 2>&1
 npm run test:unit > _tmp/unit.log 2>&1
 npm run build > _tmp/build.log 2>&1
 npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 2>&1
 ```
 
+- **`verify` is the five quick checks side by side** (`scripts/verify.mjs`):
+  `boundaries`, `catches`, `listings`, `links` and `typecheck`, each also a
+  script of its own.
+- **`git push` runs `verify` by itself** (`.githooks/pre-push`), over the
+  commit it would publish and not over the working tree, and pushes nothing
+  when a check fails: fix it, commit, push again. `npm install` and `npm ci`
+  switch the hook on for the clone and every worktree of it.
 - **No auto-fix step here**: the repo has no eslint config, so the
   `eslint --fix` of `.claude/rules/running-tests.md` is skipped and the
-  checks above start with `typecheck`.
+  checks above start with `verify`.
 - **e2e runs one at a time on the whole machine**: `npm run e2e:locked`
   takes a lock in the game folder that every slot shares and waits inside
   Node while another slot holds it. Run it with `run_in_background` and read
