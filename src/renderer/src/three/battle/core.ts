@@ -23,6 +23,7 @@ import type { MissileTrails } from '../missileTrails'
 import type { RocketArt } from '../rocketArt'
 import type { JetpackArt } from '../jetpackArt'
 import type { HeldWeapons } from '../heldWeapon'
+import type { GroundMarkArt } from '../groundMarkArt'
 import type { HoofPuffArt } from '../hoofPuffs'
 import type { ColouredPuffArt } from '../colouredPuffArt'
 import type { HurtSmokeArt } from '../hurtSmokeArt'
@@ -109,6 +110,8 @@ export interface SceneCore {
   mineGround: MineGround
   /** The spots under every pig, pickup and projectile (three/shadowArt.ts). */
   shadowArt: ShadowArt
+  /** …and the marks lying on it, the hooves' prints (three/groundMarkArt.ts). */
+  groundMarkArt: GroundMarkArt
   /** The water grid under the map (three/waterGrid.ts). */
   waterGrid: WaterGrid
   remainsArt: RemainsArt

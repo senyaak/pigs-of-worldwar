@@ -63,6 +63,8 @@ import { FIELD_OF_VIEW } from './fieldOfView'
 import { createFaces } from './faces'
 import { createGrenadeArt } from './grenades'
 import { HAND, createHeldWeapons } from './heldWeapon'
+import { createGroundMarkArt } from './groundMarkArt'
+import type { GroundMarkImages } from './groundMarkArt'
 import { createHoofPuffArt } from './hoofPuffs'
 import { createColouredPuffArt } from './colouredPuffArt'
 import { createHurtSmokeArt } from './hurtSmokeArt'
@@ -107,6 +109,9 @@ export interface BattleAssets {
   /** `Shad_org` out of `EXPLTIMS.MAD`, the spot under a pig, a pickup and a
    * projectile (lib/game/shadow.ts). Null is fine: a battle plays without it. */
   shadow: TimImage | null
+  /** The nine prints out of the same archive, by name (lib/game/hoofprint.ts).
+   * One missing is fine: a battle plays without the prints that wear it. */
+  groundMarks: GroundMarkImages
   /** `ptp1` out of the same archive, the puff the target marker wears
    * (three/targetMarkerArt.ts). Null is fine: a battle plays with no marker. */
   ptp1: TimImage | null
@@ -482,6 +487,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   /** …and the spot on the ground under every pig, pickup and projectile
    * (three/shadowArt.ts). */
   const shadowArt = createShadowArt(root, assets.shadow)
+  /** …and the marks lying on it, the hooves' prints (three/groundMarkArt.ts). */
+  const groundMarkArt = createGroundMarkArt(root, assets.groundMarks)
   /** …and the "!" and the countdowns hung over them (three/projectileMarks.ts). */
   const markArt = createMarkArt(root, letters)
   /** …and the boots a finished death leaves on the spot (three/remains.ts). */
@@ -556,6 +563,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     markArt,
     mineGround,
     shadowArt,
+    groundMarkArt,
     waterGrid,
     remainsArt,
     decoyArt,
@@ -668,7 +676,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // are the ENGINE's own art and get its model (`WE_APMIN`).
     mineArt.draw(mines.at(), mines.laid())
     // …and the mark over each of them that wears one, over a lob where the lob
-    // is drawn (lib/game/projectileMark.ts).
+    // is drawn (lib/game/projectileMark.ts; `up` takes it to the centre).
     markArt.draw(state.now.marks, (mark) => (mark.lob === null ? mark : drawnAt(core, `lob:${mark.lob}`, mark)))
     // …and the disguises, straight off the snapshot (lib/game/hide.ts).
     decoyArt.draw(state.now.decoys)
@@ -712,6 +720,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     effectArt.draw(state.now.effects)
     colouredPuffArt.draw(state.now.puffs)
     hoofPuffArt.draw(delta)
+    groundMarkArt.draw(state.now.groundMarks)
     hurtSmokeArt.draw(delta)
     targetMarkerArt.draw(delta)
     airDropArt.draw(state.now.crates, (one) => drawnAt(core, `crate:${one.id}`, { x: 0, y: one.y, z: 0 }).y)
@@ -769,6 +778,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       markArt.dispose()
       mineGround.dispose()
       shadowArt.dispose()
+      groundMarkArt.dispose()
       waterGrid.dispose()
       remainsArt.dispose()
       decoyArt.dispose()

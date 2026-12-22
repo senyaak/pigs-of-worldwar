@@ -16,9 +16,22 @@
   no stand-in kept as a fallback). Measured by `e2e/002/grenade-model.spec.ts`.
 - `[measured]` **It is centred on its own origin**: 30 vertices, y −56..56 in
   `CAMP.MAD`, where the hand's `WE_GREN` hangs off it (y 20..116) to sit on a
-  bone. A lying grenade is still lifted by the remake's `MESH_LIFT` (35 model
-  units, `three/grenades.ts`) rather than by the model's 56, so by that
-  arithmetic its lower fifth is under the ground — unchecked on the screen.
+  bone.
+- `[exe]` **A lob is drawn on its body's centre, at half size.** The draw puts
+  the model's origin at the body's position with nothing added
+  (`weapons/fire/grenade-centre.md` § The draw, 0x45E20E..0x45E21C), scaled
+  0x800 of 0x1000 on every axis (0x47B208..0x47B212). A grenade's centre is 63
+  to 70 over flat ground, so one lying there hangs over it, its underside 35
+  up unturned and never under 19 whatever its turn: it does not touch the
+  ground, and that is the original's. A contact round's centre is its place.
+  A lob's trail is laid on the same point (0x4324AC), and a fire-rain droplet's flame, 127
+  up. `lobDrawnAt` in `three/lobSeat.ts`; `unit/lobDrawn.spec.ts`, and
+  `e2e/002/grenade-model.spec.ts` on the canvas.
+- `[gap]` **A PLANTED charge is stood on the ground by its model's lowest
+  corner**, not by its body's centre: its centre here is half the exe's height
+  over its underside, by the unit
+  [#811](https://github.com/senyaak/pigs-of-worldwar/issues/811) settles, and
+  on it the model would be sunk.
 - `[exe]` **The roller flies as `WE_ROLL` and the gas grenades as
   `WE_SMOK2`.** In the same table 22 ROLLER's id 419 is `WE_ROLL`, and the gas
   grenades' ids — 414 for 24, 415 for 25, 416 for 23 and 26 — are all

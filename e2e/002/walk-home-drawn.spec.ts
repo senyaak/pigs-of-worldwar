@@ -11,6 +11,7 @@
 import path from 'node:path'
 
 import { expect, test } from '../app'
+import { holdClock, letClockGo } from '../heldClock'
 import { openBattle } from '../load'
 import { GAME_DIR } from '../launch'
 import { loadTerrain } from '../../src/main/assets'
@@ -71,14 +72,15 @@ test('a pig thrown past the line is drawn out there, and drawn coming back', asy
   const terrain = await loadTerrain(path.join(GAME_DIR, 'Maps', 'LIBERATE.PMG'))
   const query = buildQuery(terrain.blocks, terrain.textures)
 
-  // Asked at a speed of one it says who it would throw and from where, and the throw is
-  // nothing next to the one that follows.
+  // Asked at a speed of one it says who it would throw, and the clock is held, so that
+  // pig is still standing on its marker when the throw is measured and made.
+  await holdClock(page)
   const who = await flingOther(page, 1)
   expect(who, 'somebody other than the acting pig to throw').not.toBeNull()
   if (who === null) return
-  await page.waitForTimeout(500)
   const start = await nodeOf(page, who.pig)
   await flingOther(page, speedFor(query, start.x, start.y, start.z))
+  await letClockGo(page)
 
   // exe: terrain/boundary.md — no line for a thrown pig. The DRAWN node goes past it.
   await expect

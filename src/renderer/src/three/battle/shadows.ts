@@ -7,10 +7,12 @@
 // square is always on the TERRAIN under it (`Map::SampleHeight`), whatever deck,
 // roof or hull the thing stands on (`library/shadow.md` § What the player sees).
 
+import type { GroundAt } from '../../../../lib/game/groundSquare'
 import {
   PICKUP_MODELS,
   PIG_SHADOW_SIZE,
   TRODDEN_MINE_KIND,
+  lobCentreOver,
   pickupModelOf,
   pickupShadowSize,
   pigCastsShadow,
@@ -18,11 +20,11 @@ import {
   projectileShadowSize,
   shadowOf
 } from '../../../../lib/game/shadow'
-import type { GroundAt } from '../../../../lib/game/shadow'
 import { drawsNothing } from '../../../../lib/game/droplet'
 import { SKILL } from '../../../../lib/game/skills'
 import { packLook } from '../../../../lib/game/packLook'
 import type { FlightShot } from '../../../../lib/game/snapshot'
+import type { ProjectileKind } from '../../../../lib/game/waterContact'
 import type { ShadowCast } from '../shadowArt'
 import type { SceneCore } from './core'
 import { drawnAt, pigShot } from './drawn'
@@ -32,8 +34,8 @@ export function castShadows(core: SceneCore): void {
   const { query, state, squad, props, mines, shadowArt } = core
   const ground: GroundAt = (x, z) => query.height(x, z)
   const casts: ShadowCast[] = []
-  const cast = (of: string, at: { x: number; y: number; z: number }, size: number): void => {
-    const laid = shadowOf(at, size, ground)
+  const cast = (of: string, at: { x: number; y: number; z: number }, size: number, over = 0): void => {
+    const laid = shadowOf(at, size, ground, over)
     casts.push({ of, laid, ground: ground(laid.x, laid.z) })
   }
 
@@ -57,8 +59,9 @@ export function castShadows(core: SceneCore): void {
     cast(`pickup:${one.id}`, one, pickupShadowSize(model))
   }
 
-  // THE PROJECTILES still above water, at their centres (0x45E343).
-  const flight = (key: string, shot: FlightShot): void => {
+  // THE PROJECTILES still above water, at their centres (0x45E343) — a lob's
+  // `over` its place (lib/game/shadow.ts, `lobCentreOver`).
+  const flight = (key: string, shot: FlightShot, over: (kind: ProjectileKind) => number = () => 0): void => {
     if (shot.sinking) return
     const kind = projectileKindOf(shot.skill)
     if (kind === null) {
@@ -68,10 +71,10 @@ export function castShadows(core: SceneCore): void {
     // …and not a fire-rain DROPLET, which nothing draws (lib/game/droplet.ts,
     // `drawsNothing`: the gate the object draw loop tests is cleared, 0x4324F2).
     if (drawsNothing(kind)) return
-    cast(key, drawnAt(core, key, shot), projectileShadowSize(kind))
+    cast(key, drawnAt(core, key, shot), projectileShadowSize(kind), over(kind))
   }
   for (const shot of state.now.bullets) flight(`shot:${shot.id}`, shot)
-  for (const lob of state.now.lobs) flight(`lob:${lob.id}`, lob)
+  for (const lob of state.now.lobs) flight(`lob:${lob.id}`, lob, lobCentreOver)
   if (state.now.missile) flight('missile', state.now.missile)
   // …34's homing missile among them: a projectile like 16's, kind 35, which
   // the generic draw takes by its type (0x45E267) and lays at 0x45E351.
