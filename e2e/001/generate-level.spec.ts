@@ -11,8 +11,7 @@ import type { Page } from '@playwright/test'
 
 import { PHASE_ENV } from '../launch'
 import { expect, leaveBattle, test } from '../app'
-import { landed, tap } from '../controller'
-import { holdClock, letClockGo } from '../heldClock'
+import { tap } from '../controller'
 import { choose, goBack, labels, lightBar, passSides, setSlots } from '../menu'
 
 test.beforeAll(() => {
@@ -65,10 +64,8 @@ test('R1 GENERATE opens RANDOM GENERATED LEVEL\'s six items; R2 RANDOM starts a 
   // exe: 0x4A68D0 — every side that was set up, its pigs dropped.
   expect(squads.length).toBe(2)
   for (const squad of squads) expect(squad.pigs.length).toBeGreaterThan(0)
-  // The picture is of the level with its squads down on it.
-  await holdClock(page)
-  await landed(page)
-  await letClockGo(page)
+  // The picture waits for nothing: on a generated level the pigs stand where
+  // they were dropped from the first frame (docs/facts/generated-level.md).
   await page.screenshot({ path: 'test-results/generate-random-battle.png' })
   await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()
