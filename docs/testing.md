@@ -332,7 +332,7 @@ instead, before the hold or with the clock let go:
 
 | not held | wait on |
 | - | - |
-| the sound: a line ends on the audio context's own time, and what waits for a line (a shot, the turn's end) waits for the machine's | `instructorDone`, `pow.saying()`, a pig's own line `pow.debug.speakers()`, `pow.audio()` |
+| the sound: a line ends on the audio context's own time, and what waits for a line (a shot, the turn's end) waits for the machine's | `instructorDone`, `pow.saying()`, a pig's own line `pow.debug.speakers()`, the sergeant's line begun `pow.sarge.started()`, `pow.audio()` |
 | the brain's process: it answers in the machine's time, while the battle's patience with it (`BRAIN_PATIENCE`, `lib/game/brainPort.ts`) is counted in the held one | `pow.debug.brain()`'s `answered` |
 | the main process: files, saves, the network | the action's end (`pow.open`), the promise asked, the state it brings |
 | a timer set before the page's first hold: a timeout still rings once, an interval still repeats | the state it brings |

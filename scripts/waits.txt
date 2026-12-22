@@ -1,12 +1,6 @@
-e2e/001/credits.spec.ts
-e2e/001/generate-level.spec.ts
-e2e/001/multiplayer.spec.ts
-e2e/001/network-battle.spec.ts
-e2e/001/promotion-hint.spec.ts
 e2e/002/audio.spec.ts
 e2e/002/hull-engine.spec.ts
 e2e/controller.ts
 e2e/menu.ts
-e2e/mousecheck.spec.ts
 e2e/slotScreen.ts
 unit/endMusic.spec.ts
