@@ -23,6 +23,8 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
 import { beginTurn, holding, nextTurn, press, release, warp, weaponOut } from '../controller'
+import { chargeAndFire } from '../gauge'
+import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
@@ -30,6 +32,7 @@ import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { SPAWNED_MODELS, projectileModel } from '../../src/lib/game/ammo'
+import { GAUGE_STEP } from '../../src/lib/game/gauge'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { weaponModelName } from '../../src/lib/game/weapons'
 
@@ -172,42 +175,15 @@ const lobMeshes = (page: Page): Promise<Lob[]> =>
     return pow.debug.lobMeshes()
   })
 
-/** Freeze the battle on the first drawn frame the one live lob is clear of the
- * pig that threw it, still high in the air. Asked in the page: a poll from here
- * caught a slow machine's throw late, rolling behind one of CAMP's props, which
- * hid it from the eye. How it went, for the spec to read. */
-const freezeClear = (page: Page): Promise<string> =>
-  page.evaluate(
-    () =>
-      new Promise<string>((resolve) => {
-        const { pow } = window
-        if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
-        const { debug, battle } = pow
-        let thrown = false
-        const sample = (): void => {
-          const [lob] = debug.grenades()
-          if (lob === undefined && thrown) return resolve('the lob went off before it got clear')
-          if (lob !== undefined) {
-            thrown = true
-            const pig = debug.currentPig()
-            if (Math.hypot(lob.x - pig.x, lob.z - pig.z) > 250) {
-              battle.pause(true)
-              return resolve('clear')
-            }
-          }
-          requestAnimationFrame(sample)
-        }
-        requestAnimationFrame(sample)
-      })
-  )
-
-/** How full the gauge is, 0 when nothing is charging (lib/game/gauge.ts). */
-const charging = (page: Page): Promise<number> =>
+/** How far the one live lob is from the pig that threw it, on the ground. */
+const outFromPig = (page: Page): Promise<number> =>
   page.evaluate(() => {
     const { pow } = window
     if (!pow || !pow.debug) throw new Error('no battle scene is up')
-    const charge = pow.debug.charging()
-    return charge === null ? 0 : charge
+    const [lob] = pow.debug.grenades()
+    if (!lob) return 0
+    const pig = pow.debug.currentPig()
+    return Math.hypot(lob.x - pig.x, lob.z - pig.z)
   })
 
 const pause = (page: Page, wanted: boolean): Promise<void> =>
@@ -258,9 +234,10 @@ const withAndWithout = (
   }, lob)
 
 /** Throw `skill` at a third of the gauge on CAMP from 900 short of its first
- * dummy, on a turn already begun; freeze the frame once it is clear of the
- * pig, and hand back what is drawn for it and what that changes on the
- * canvas. */
+ * dummy, on a turn already begun; on the first step it is clear of the pig,
+ * the clock held and the lob still high in the air (later, it can roll behind
+ * one of CAMP's props, which hides it from the eye), hand back what is drawn for
+ * it and what that changes on the canvas. */
 const throwAndLook = async (
   page: Page,
   skill: number
@@ -272,21 +249,18 @@ const throwAndLook = async (
   await expect.poll(() => holding(page)).toBe(skill)
   await weaponOut(page)
 
-  // A third of the gauge: out of the pig's reach, short of the dummy.
-  await press(page, 'fire')
-  try {
-    await expect.poll(() => charging(page), { timeout: 4000 }).toBeGreaterThan(0.3)
-  } finally {
-    await release(page, 'fire')
-  }
-  expect(await freezeClear(page)).toBe('clear')
-  try {
-    const drawn = await lobMeshes(page)
-    expect(drawn, 'one lob on the scene').toHaveLength(1)
-    return { drawn, seen: await withAndWithout(page, drawn[0]) }
-  } finally {
-    await pause(page, false)
-  }
+  // A third of the gauge, 0x550: out of the pig's reach, short of the dummy.
+  await holdClock(page)
+  await chargeAndFire(page, 17 * GAUGE_STEP)
+  // It leaves when the pig's line is over, up to 5.83 s of the SOUND's time
+  // (exe: speech/line-handle.md § How long the shot waits, 0x46DBD6), and a held
+  // clock may be stepped through many times that meanwhile.
+  await advanceUntil(page, 'the lob to get clear of the pig', async () => (await outFromPig(page)) > 250, 120_000)
+  const drawn = await lobMeshes(page)
+  expect(drawn, 'one lob on the scene').toHaveLength(1)
+  const seen = await withAndWithout(page, drawn[0])
+  await letClockGo(page)
+  return { drawn, seen }
 }
 
 test('a thrown grenade is drawn as WE_GRE2, and its mesh is on the canvas', async ({ app }) => {

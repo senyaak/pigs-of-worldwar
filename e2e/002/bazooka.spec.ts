@@ -34,7 +34,9 @@ import { createBus } from '../../src/lib/game/events'
 import type { BattleEvent } from '../../src/lib/game/events'
 import { parsePog } from '../../src/lib/formats/pog'
 import { targetsOf } from '../../src/lib/game/targets'
-import { beginTurn, press, release, warp, weaponOut } from '../controller'
+import { GAUGE_STEP } from '../../src/lib/game/gauge'
+import { beginTurn, warp, weaponOut } from '../controller'
+import { chargeAndFire } from '../gauge'
 import { openBattle } from '../load'
 
 const CAMP = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))
@@ -51,11 +53,6 @@ const give = (page: Page, skill: number): Promise<boolean> =>
 const holdingOf = (page: Page): Promise<number | null> =>
   page.evaluate(
     () => (window as unknown as { pow: { debug: { holding(): number | null } } }).pow.debug.holding()
-  )
-
-const charging = (page: Page): Promise<number | null> =>
-  page.evaluate(
-    () => (window as unknown as { pow: { debug: { charging(): number | null } } }).pow.debug.charging()
   )
 
 const dummies = (page: Page): Promise<number> =>
@@ -241,12 +238,9 @@ test('IN THE APP: it is fired with the gauge, and the rocket flattens a dummy', 
   const before = await dummies(page)
   expect(before).toBeGreaterThan(0)
 
-  await press(page, 'fire')
-  await expect.poll(async () => charging(page), { timeout: 4000 }).not.toBeNull()
-  // Let it fill most of the way and let go — 500 a frame at full charge carries a
-  // long way, and this is a tile and a bit.
-  await page.waitForTimeout(700)
-  await release(page, 'fire')
+  // Let go at 0x5A0, about a third — 500 a frame at full charge carries a long
+  // way, and this is a tile and a bit.
+  await chargeAndFire(page, 18 * GAUGE_STEP)
 
   // …and the rocket goes off where it touches. It is worth forty points at the
   // core against a dummy's one, so anything it reaches goes down.
