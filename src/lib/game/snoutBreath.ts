@@ -18,8 +18,8 @@
 // (docs/facts/exe-fixes.md), as every puff of the emitter does
 // (lib/game/emitter.ts, `emitterYaw`).
 //
-// Arms that call it this way: event 22, the heave (lib/game/heave.ts), and
-// event 16, the doorway's snort (lib/game/doorRows.ts).
+// Arms that call it this way: event 22, the heave (lib/game/heave.ts), event 16,
+// the snort, and most of the clips' other noises (lib/game/clipNoises.ts).
 //
 // Pure, like the rest of lib/game: the pose in, events out.
 
