@@ -117,30 +117,39 @@ test('a pig speaking its turn line has its lips flap', async ({ app }) => {
   // The battle's first turn begins on the frame its drop lands
   // (lib/game/battle/handover.ts), so the map is opened dropping.
   await openBattle(page, 'ESTU', Opening.Dropping)
-  // Watched in the page, every frame, from before the turn: whose turn it
-  // is, how many lines the pigs have asked for, and every pig's drawn mouth.
-  await page.evaluate(() => {
-    const log: { acting: string; lines: number; gobs: Record<string, string> }[] = []
-    ;(window as unknown as { faceLog: typeof log }).faceLog = log
-    const look = (): void => {
-      const debug = window.pow!.debug!
-      const gobs: Record<string, string> = {}
-      for (const one of debug.faces()) gobs[one.name] = one.gob.join('/')
-      log.push({ acting: debug.hud().pig, lines: debug.barks().length, gobs })
-      if (log.length < 60 * 30) requestAnimationFrame(look)
-    }
-    look()
-  })
   const before = (await page.evaluate(() => window.pow!.debug!.barks())).length
-  await landed(page)
+  // Watched in the page, every frame, from before the turn to the end of the
+  // first line a pig asks for: whose turn it is, how many lines the pigs have
+  // asked for, and every pig's drawn mouth.
+  const watching = page.evaluate(
+    (from) =>
+      new Promise<{ acting: string; lines: number; gobs: Record<string, string> }[]>((resolve, reject) => {
+        const log: { acting: string; lines: number; gobs: Record<string, string> }[] = []
+        const deadline = performance.now() + 45_000
+        const look = (): void => {
+          const debug = window.pow!.debug!
+          const gobs: Record<string, string> = {}
+          for (const one of debug.faces()) gobs[one.name] = one.gob.join('/')
+          const lines = debug.barks().length
+          log.push({ acting: debug.hud().pig, lines, gobs })
+          if (lines > from && debug.speakers().length === 0) {
+            resolve(log)
+            return
+          }
+          if (performance.now() > deadline) {
+            reject(new Error(lines > from ? 'the line never ended' : 'no pig asked for a line'))
+            return
+          }
+          requestAnimationFrame(look)
+        }
+        look()
+      }),
+    before
+  )
+  const [log] = await Promise.all([watching, landed(page)])
   // The turn line is category 01 (audio/pigVoice.ts, `TURN_CATEGORY`).
-  await expect
-    .poll(async () => (await page.evaluate(() => window.pow!.debug!.barks())).slice(before))
-    .toContainEqual(expect.stringMatching(/\d\d[A-Z]{2}01\d\d\.wav$/))
-  // …and a few seconds of it are watched.
-  await page.waitForTimeout(4000)
-  const log = await page.evaluate(
-    () => (window as unknown as { faceLog: { acting: string; lines: number; gobs: Record<string, string> }[] }).faceLog
+  expect((await page.evaluate(() => window.pow!.debug!.barks())).slice(before)).toContainEqual(
+    expect.stringMatching(/\d\d[A-Z]{2}01\d\d\.wav$/)
   )
   const asked = log.findIndex((frame) => frame.lines > before)
   expect(asked, 'the line was asked for while the page watched').toBeGreaterThanOrEqual(0)

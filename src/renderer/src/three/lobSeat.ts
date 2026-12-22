@@ -1,7 +1,7 @@
 // How a lob's MESH sits where it is drawn: turned to the pose the engine
-// gives it (three/lobPose.ts), a planted charge drawn with the hand's model
-// stood on its end, and lifted so it rests ON the ground rather than half in
-// it.
+// gives it (three/lobPose.ts), its origin on the body's centre; a planted
+// charge lifted so it rests ON the ground instead, and one drawn with the
+// hand's model stood on its end.
 //
 // Which mesh, and everything around it — the trail, the fuse's flame — is
 // three/grenades.ts; this is the one mesh at one point.
@@ -10,23 +10,32 @@
 
 import * as THREE from 'three'
 import type { LobShot } from '../../../lib/game/snapshot'
-import { LOB_STEP } from '../../../lib/game/lobs'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import type { Point } from '../../../lib/game/pose'
-import { isPlanted } from '../../../lib/game/grenade'
+import { isPlanted, lobOf } from '../../../lib/game/grenade'
+import { bodyCentre } from '../../../lib/game/shellShove'
 import { projectileModel } from '../../../lib/game/ammo'
 import { poseLob } from './lobPose'
 
 /**
- * How far the MESH is lifted off the point that bounces.
+ * Where a lob of `skill` whose place is drawn at `at` has its body's centre:
+ * the point its model, its smoke and a droplet's flame are all put on.
  *
- * The point is the projectile's centre and the model hangs around it, so a
- * grenade resting exactly on the ground is half buried — and on a slope its
- * downhill half is under the surface, which is what play saw ("проваливается
- * под текстуры где наклон"). Lifting by the body's own radius puts it ON the
- * ground instead of in it. In MODEL units, like the mesh's scale.
+ * `[exe]` `weapons/fire/grenade-centre.md` § The draw: 0x45E110 puts a
+ * projectile's model at its body's position with nothing added
+ * (0x45E20E..0x45E21C), and the trail hangs on the projectile at no offset
+ * (`weapons/fire/grenade-trail-and-friction.md`, 0x4324AC). A grenade's is 63
+ * over the place the rules keep (lib/game/lobFlight.ts), so one lying on flat
+ * ground hangs with its underside 35 up: that is the original's, not a gap.
  */
-const MESH_LIFT = LOB_STEP
+export function lobDrawnAt(skill: number, at: Point): Point {
+  const row = lobOf(skill)
+  if (row === null) {
+    console.warn(`lobSeat: a lob of skill ${skill} has no row`)
+    return at
+  }
+  return bodyCentre(at, row.kind)
+}
 
 /**
  * **A planted charge drawn with the HAND's model stands, fuse up.** Play: "тнт
@@ -59,27 +68,24 @@ const posed = new THREE.Box3()
 const pose = new THREE.Matrix4()
 
 /**
- * How far to lift THIS mesh so it sits ON the ground rather than half in it — a
- * grenade's own radius for the things that are in the air most of the time, and
- * for a planted charge **the lowest point of the model AS POSED**.
+ * How far to lift a PLANTED charge's mesh so it sits ON the ground rather than
+ * half in it: **the lowest point of the model AS POSED**.
  *
  * Asked of the rotation the mesh is actually wearing, so the lift cannot drift
  * from the pose: the hand's `WE_TNT` stood on its end reached down to the far
  * end of its bundle (model x 77), the map's `WE_TNT2` as it lies to its model
  * y 143 (docs/facts/weapons/projectile-models.md).
  */
-const posedBox = (mesh: THREE.Mesh): THREE.Box3 | null => {
+const plantedLift = (mesh: THREE.Mesh): number => {
   if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
   const box = mesh.geometry.boundingBox
-  if (!box) return null
-  return posed.copy(box).applyMatrix4(pose.makeRotationFromEuler(mesh.rotation))
-}
-
-const liftOf = (mesh: THREE.Mesh, skill: number): number => {
-  if (!isPlanted(skill)) return MESH_LIFT
+  if (!box) {
+    console.warn(`lobSeat: ${mesh.name} has no extent to stand on the ground by`)
+    return 0
+  }
   // Y-DOWN: the LOWEST corner is the greatest y, and that is what has to come
   // off the ground.
-  return posedBox(mesh)?.max.y ?? MESH_LIFT
+  return posed.copy(box).applyMatrix4(pose.makeRotationFromEuler(mesh.rotation)).max.y
 }
 
 /** Whether this skill's charge is stood on its end (`STAND`): planted, and
@@ -87,9 +93,11 @@ const liftOf = (mesh: THREE.Mesh, skill: number): number => {
 const standsOnEnd = (skill: number): boolean => isPlanted(skill) && projectileModel(skill) === null
 
 /**
- * Turn `mesh` to the pose `shot` wears this frame and stand it at `at`, the
- * point being drawn. Answers how far it was lifted, in the root's game units:
- * what a planted charge's lowest corner is over its mesh's origin.
+ * Turn `mesh` to the pose `shot` wears this frame and put it where it goes,
+ * `at` being its place as it is drawn: on its centre (`lobDrawnAt`), or for a
+ * planted charge on the ground at `at`. Answers how far a planted one was
+ * lifted, in the root's game units — what its lowest corner is under its
+ * mesh's origin — and 0 for the rest.
  */
 export function seatLob(mesh: THREE.Mesh, shot: LobShot, at: Point): number {
   // How it SITS in the air: in the pose it was born in, and nose first
@@ -102,9 +110,14 @@ export function seatLob(mesh: THREE.Mesh, shot: LobShot, at: Point): number {
   // pose (`STAND`); one with its own projectile model is drawn as it lies.
   poseLob(mesh, shot)
   if (standsOnEnd(shot.skill)) mesh.rotation.z = STAND
+  if (!isPlanted(shot.skill)) {
+    const centre = lobDrawnAt(shot.skill, at)
+    mesh.position.set(centre.x, centre.y, centre.z)
+    return 0
+  }
   // …and the lift comes after the pose, because it is measured FROM it.
   // Y-down, so lifting is subtracting.
-  const lift = liftOf(mesh, shot.skill) * MODEL_SCALE
+  const lift = plantedLift(mesh) * MODEL_SCALE
   mesh.position.set(at.x, at.y - lift, at.z)
   return lift
 }

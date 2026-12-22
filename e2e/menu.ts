@@ -76,6 +76,16 @@ export const values = (page: Page, screen: Screen = 'menu'): Promise<(string | n
     return hooks.values()
   }, screen)
 
+/** VOICES as the army holds it and the sound engine's speech flag: VOLUME
+ * CONTROL's row 3 and what the row is applied to (ui/volumeControl.ts). */
+export const voices = (page: Page): Promise<{ army: string | null; engine: boolean }> =>
+  page.evaluate(() => {
+    const { pow } = window as unknown as {
+      pow: { volumeControl: { values(): (string | null)[]; engine(): { speech: boolean } } }
+    }
+    return { army: pow.volumeControl.values()[3], engine: pow.volumeControl.engine().speech }
+  })
+
 /** A bar as a failure names it: its row and what it says. */
 function bar(bars: string[], row: number): string {
   const label = bars[row]

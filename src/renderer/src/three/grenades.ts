@@ -18,7 +18,7 @@ import { drawsNothing } from '../../../lib/game/droplet'
 import { createLobArt } from './lobArt'
 import { createLobMeshes } from './lobMeshes'
 import { NOSE_AXIS } from './noseAlong'
-import { seatLob } from './lobSeat'
+import { lobDrawnAt, seatLob } from './lobSeat'
 import { createFuseFlames } from './fuse'
 import { fuseSeat } from '../../../lib/game/fuse'
 import { createDropletFlames } from './dropletFlames'
@@ -182,7 +182,8 @@ export function createGrenadeArt(
       }
       // The trail follows what is still up; anything gone stops laying and its
       // last few fade out on their own. Keyed by the lob itself, and laid at the
-      // point being DRAWN or the puffs would come off a stepping position. A
+      // centre being DRAWN (three/lobSeat.ts) or the puffs would come off a
+      // stepping position, or from under the mesh. A
       // planted charge has its flame instead, off the seat worked out above —
       // which is why this is the end of the frame and not the top of it.
       for (const shot of live) {
@@ -194,13 +195,14 @@ export function createGrenadeArt(
         // and nothing else (lib/game/droplet.ts, `drawsNothing`), on its centre
         // as it is drawn — until water douses it, which finishes the flame at
         // once (lib/game/dropletFlame.ts, `flameCue`).
+        const centre = lobDrawnAt(shot.skill, where(shot))
         const cue = flameCue(shot)
-        if (cue === FlameCue.Burns) droplets.follow(shot.id, where(shot))
+        if (cue === FlameCue.Burns) droplets.follow(shot.id, centre)
         else if (cue === FlameCue.Doused) droplets.douse(shot.id)
         const row = lobOf(shot.skill)
         if (row === null || drawsNothing(row.kind)) continue
         const hang = trailOf(row.kind)
-        if (hang !== null) trails.follow(shot.id, where(shot), hang, row.arming)
+        if (hang !== null) trails.follow(shot.id, centre, hang, row.arming)
       }
       trails.update(delta)
       for (const [id, seat] of alight) flames.follow(id, seat)

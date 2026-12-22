@@ -22,16 +22,18 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, holding, nextTurn, warp, weaponOut } from '../controller'
+import { beginTurn, holding, nextTurn, press, release, warp, weaponOut } from '../controller'
 import { chargeAndFire } from '../gauge'
 import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
+import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { SPAWNED_MODELS, projectileModel } from '../../src/lib/game/ammo'
 import { GAUGE_STEP } from '../../src/lib/game/gauge'
+import { TerrainQuery } from '../../src/lib/game/terrain'
 import { weaponModelName } from '../../src/lib/game/weapons'
 
 const GRENADE = 19
@@ -184,6 +186,13 @@ const outFromPig = (page: Page): Promise<number> =>
     return Math.hypot(lob.x - pig.x, lob.z - pig.z)
   })
 
+const pause = (page: Page, wanted: boolean): Promise<void> =>
+  page.evaluate((wanted) => {
+    const { pow } = window
+    if (!pow || !pow.battle) throw new Error('no battle scene is up')
+    pow.battle.pause(wanted)
+  }, wanted)
+
 /** The frozen frame from just above and beyond the lob, looking back at it
  * over its own shoulder — the pig is behind it, not in front — drawn with its
  * mesh and without, at a grid of pixels around where its centre projects. */
@@ -226,8 +235,9 @@ const withAndWithout = (
 
 /** Throw `skill` at a third of the gauge on CAMP from 900 short of its first
  * dummy, on a turn already begun; on the first step it is clear of the pig,
- * the clock held, hand back what is drawn for it and what that changes on the
- * canvas. */
+ * the clock held and the lob still high in the air (later, it can roll behind
+ * one of CAMP's props, which hides it from the eye), hand back what is drawn for
+ * it and what that changes on the canvas. */
 const throwAndLook = async (
   page: Page,
   skill: number
@@ -295,5 +305,110 @@ test('a thrown gas grenade is drawn as WE_SMOK2, and its mesh is on the canvas',
   expect(drawn[0].name).toBe('WE_SMOK2')
   expect(drawn[0].box).toEqual(extentIn(CAMP_MAD, 'WE_SMOK2'))
   expect(seen.changed, `pixels the mesh changes, of ${seen.spots}`).toBeGreaterThan(seen.spots / 2)
+  expect(app.errors()).toEqual([])
+})
+
+/** CAMP's own ground, as the engine loads it. */
+const GROUND = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.PMG'))))
+
+/** Freeze the battle once the one live lob is lying: down on the ground and
+ * bobbing, no more than that, for thirty drawn frames. How it went, for the
+ * spec to read. */
+const freezeLying = (page: Page): Promise<string> =>
+  page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const { pow } = window
+        if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
+        const { debug, battle } = pow
+        const heights: number[] = []
+        const sample = (): void => {
+          const [lob] = debug.grenades()
+          if (lob === undefined && heights.length > 0) return resolve('the lob went off before it lay still')
+          if (lob !== undefined) {
+            heights.push(lob.y)
+            const lately = heights.slice(-30)
+            // A bob is 7 high (exe: weapons/fire/grenade-centre.md § Where the
+            // centre stands), and the rest is the slope it may roll on. One
+            // over the top of its throw falls hundreds in half as long.
+            if (lately.length === 30 && Math.max(...lately) - Math.min(...lately) < 16) {
+              battle.pause(true)
+              return resolve('lying')
+            }
+          }
+          requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+      })
+  )
+
+/** Which heights over `ground` the lob's mesh covers on the canvas, straight
+ * up through its middle: the frozen frame from level with it and beside it,
+ * drawn with the mesh and without. */
+const heightsCovered = (page: Page, lob: Lob, ground: number, heights: number[]): Promise<number[]> =>
+  page.evaluate(
+    ({ lob, ground, heights }) => {
+      const { pow } = window
+      if (!pow || !pow.debug) throw new Error('no battle scene is up')
+      const { debug } = pow
+      const at = { x: lob.x, y: ground + 60, z: lob.z }
+      const eye = { x: at.x + 400, y: at.y, z: at.z }
+      const { view, projection, width, height } = debug.lensFrom(eye, at)
+      const through = (m: number[], v: number[]): number[] =>
+        [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
+      const spots = heights.map((up): [number, number] => {
+        const clip = through(projection, through(view, [at.x, ground + up, at.z, 1]))
+        return [
+          Math.floor(((clip[0] / clip[3] + 1) / 2) * width),
+          Math.floor(((1 - clip[1] / clip[3]) / 2) * height)
+        ]
+      })
+      debug.paintPigs(false)
+      debug.paintLobs(true)
+      const lit = debug.pixelsFrom(eye, at, spots)
+      debug.paintLobs(false)
+      const bare = debug.pixelsFrom(eye, at, spots)
+      debug.paintLobs(true)
+      debug.paintPigs(true)
+      return heights.filter((_, i) => lit[i].some((channel, c) => Math.abs(channel - bare[i][c]) > 10))
+    },
+    { lob, ground, heights }
+  )
+
+test('R2 (#678): a grenade lying on the ground hangs over it at half size, on the canvas', async ({ app }) => {
+  test.setTimeout(60_000)
+  const { page } = app
+  await openBattle(page)
+  await beginTurn(page)
+  await warp(page, FIRST.x, FIRST.z - 900, 0)
+  expect(
+    await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), GRENADE)
+  ).toBe(true)
+  await expect.poll(() => holding(page)).toBe(GRENADE)
+  await weaponOut(page)
+  // A bare tap: it drops at the pig's feet and lies there out its fuse.
+  await press(page, 'fire')
+  await release(page, 'fire')
+  expect(await freezeLying(page)).toBe('lying')
+
+  const [lob] = await lobMeshes(page)
+  // World space: up is +y and a game z is a world −z.
+  const ground = -GROUND.height(lob.x, -lob.z)
+  const heights = Array.from({ length: 36 }, (_, i) => i * 4)
+  const covered = await heightsCovered(page, lob, ground, heights)
+  console.log(`mesh ${(lob.y - ground).toFixed(1)} over the ground, covers ${covered.join(' ')}`)
+  // exe: weapons/fire/grenade-centre.md § Where the centre stands — its centre
+  // is 63 to 70.8 over the ground, up to 73.9 on a slope — and § The art
+  // against the centre: drawn at 0x800 of 0x1000 (0x47B208..0x47B212) about
+  // it (0x45E20E..0x45E21C) its nearest side is 28 off and its farthest
+  // vertex 43.7. So it covers every height from 50 to 84 …
+  expect(covered).toEqual(expect.arrayContaining(heights.filter((up) => up >= 50 && up <= 84)))
+  // … and none under 19 nor over 118: it never touches the ground.
+  expect(Math.min(...covered), 'its underside').toBeGreaterThanOrEqual(19)
+  expect(Math.max(...covered), 'its top').toBeLessThanOrEqual(118)
+  // … at half size: no taller than twice 43.7, where the art whole is 112 at
+  // the least.
+  expect(Math.max(...covered) - Math.min(...covered)).toBeLessThanOrEqual(88)
+  await pause(page, false)
   expect(app.errors()).toEqual([])
 })

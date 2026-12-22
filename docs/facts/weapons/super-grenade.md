@@ -16,8 +16,10 @@
   6 PISTOL's row, twenty points, twenty frames of life. The loop's yaw runs
   from 0 by 0x199 while under 0xFFA (0x433021..0x43302D), so 0, 0x199, …
   0xE61, world-aligned (0x432FAD); aim 0 (0x432FBF), level; charge 0xFFF
-  (0x432F59), a gun's full speed; from the burst shot's own place, with no
-  lift; and the thrower as owner (0x432FE9), so the `killed` one raises
+  (0x432F59), a gun's full speed; from the burst shot's own centre, with no
+  lift, so 63 to 70 over flat ground when it lay there
+  (`weapons/fire/grenade-centre.md`) and none of the ten meets it; and the
+  thrower as owner (0x432FE9), so the `killed` one raises
   names the thrower (`weapons/missiles.md` § What that makes of a press);
   the kill itself counts for the pig whose turn it is
   ([../debrief.md](../debrief.md)). The arm

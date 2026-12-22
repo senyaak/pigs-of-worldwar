@@ -47,7 +47,7 @@ import { nations } from '../../../../lib/game/teams'
 import { swapTrees } from '../../../../lib/game/treeSwap'
 import { isTrainingGround } from '../../../../lib/game/tutorial'
 import type { Bone, Model, Texture, TimImage } from '../../api'
-import { applyArmySound, takeEngineSound } from '../../audio/armySound'
+import { endBattleSound, startBattleSound } from '../../audio/armySound'
 import { GAME_SOUNDS, createBattleSound } from '../../audio/battleSound'
 import { loadMenuClick } from '../../audio/menuClick'
 import { reportFailure } from '../../failures/report'
@@ -455,8 +455,8 @@ export const start = async (
     }
   }
   // A battle plays at the army's own levels, a loaded army's for the first
-  // time (0x4307B0 at 0x47E2B2).
-  applyArmySound()
+  // time, and a network one with VOICES off (0x4307B0 at 0x47E2B2).
+  startBattleSound(networkGame)
   state.sound = createBattleSound(bus, {
     training: isTrainingGround(name),
     rotations,
@@ -570,10 +570,10 @@ export const unlink = (core: UiCore): void => {
 /** Put the battle away: the LEAVE button, and the end of a mission. */
 export const leave = (core: UiCore): void => {
   const { hud, speech, onLeave, state } = core
-  unlink(core)
   // The army keeps the sound the battle ends on, the pause menu's changes
-  // included (0x430A40 at 0x47E5A3).
-  takeEngineSound()
+  // included (0x430A40 at 0x47E5A3; audio/armySound.ts, a network game's).
+  endBattleSound(state.link === null ? null : state.link.slot)
+  unlink(core)
   // Where side 0's pigs left off in their lines, by roster slot, read before
   // the game is let go — a won mission saves them (lib/game/roster.ts,
   // `voiced`).

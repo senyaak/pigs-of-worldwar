@@ -101,6 +101,33 @@ what crosses the wire and how the steps are kept together are the remake's
   says the line drops in at the change of turn; the paired disasm PR corrects
   it.
 
+## The voices
+
+- `[exe]` **A network battle starts with VOICES off at every machine**,
+  whatever its army holds: no pig and no sergeant speaks in it. With
+  `[0x51ABC8]` set the battle's start writes 0 into the sound engine's speech
+  flag and does not read the army's byte (0x430802..0x430814;
+  `army/header-fields.md`). MULTI-PLAYER on one machine and the campaign keep
+  the army's setting.
+- `[exe]` **It stays off to the end**: the pause panel's SPEECH row does
+  nothing in this game, left or right (0x4923AA..0x4923B2,
+  0x4924F1..0x4924F9; `frontend/network-pause.md`).
+- `[exe]` **After it, each army has the VOICES it went in with, but the first
+  player's, which comes home with VOICES off** (0x430A40..0x430AB6,
+  0x4271D6..0x427203): a defect of the exe, built as it is
+  ([exe-fixes.md](exe-fixes.md)). The menus have no speech either way until
+  the next battle or a step of VOLUME CONTROL's VOICES row (0x42B5B0; the
+  other rows leave the voices alone), and a new team made before
+  that starts with VOICES off on any machine (0x48230A..0x48230D).
+- `[gap]` The exe starts every machine on the FIRST player's MASTER, SFX and
+  MODE, that player's record standing in the first place (0x42ECA6..0x42ECB4,
+  0x4307B0); here each machine plays at its own:
+  senyaak/pigs-of-worldwar#886.
+
+`audio/armySound.ts`, called from `ui/battle/open.ts`; specs
+`unit/armySound.spec.ts`, `e2e/001/network.spec.ts` (the first player),
+`e2e/001/network-battle.spec.ts` (the second).
+
 ## The pause button
 
 - `[exe]` **In a network battle the pause button stops nothing.** With

@@ -19,7 +19,10 @@ import { PHASE_ENV, SAVE_DIR } from '../launch'
 import { expect, test } from '../app'
 import { passLoadingPig } from '../loadingPig'
 import { beginTurn, landed, tap } from '../controller'
+import { advance, advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { choose } from '../menu'
+import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
+import { BLINK_SHORTEST, BLINK_SPREAD } from '../../src/lib/game/face/roll'
 import { newSquad } from '../../src/lib/game/roster'
 import { newGame, serialise } from '../../src/lib/game/save'
 import { newArmySettings } from '../../src/lib/game/armySettings'
@@ -101,15 +104,27 @@ test('R1, R2: every Lard pig rests in its own row of the table', async ({ app })
   expect(lard.skin).toBe(6)
   expect(lard.pigs.length, 'Lard pigs standing about').toBeGreaterThanOrEqual(3)
 
-  // Roll 0 starts a blink on every pig (0x46DC6B); pinned high after that, no
-  // other starts and the roll the blink ends in is the coin's other half: its
-  // own resting eyes over an open mouth (0x472C00).
-  await page.evaluate(() => window.pow!.debug!.pinFaceRolls(0))
-  await page.waitForTimeout(400)
-  await page.evaluate(() => window.pow!.debug!.pinFaceRolls(0.99))
   const ids = lard.pigs.map((pig) => pig.id)
   const read = (): Promise<{ id: number; eyes: string[]; gob: string[] }[]> =>
     page.evaluate((wanted) => window.pow!.debug!.faces().filter((one) => wanted.includes(one.id)), ids)
+  // Roll 0 starts a blink on every pig (0x46DC6B); pinned high after that, no
+  // other starts and the roll the blink ends in is the coin's other half: its
+  // own resting eyes over an open mouth (0x472C00). The change is made while
+  // every one of them has its eyes shut (eyes002, 0x472DA0): one whose blink had
+  // ended on roll 0 would keep the coin's first half. So the blinks already up
+  // run out first (0x472DB1..0x472DBA), and the next ones start together.
+  await holdClock(page)
+  await page.evaluate(() => window.pow!.debug!.pinFaceRolls(0.99))
+  await advance(page, (BLINK_SHORTEST + BLINK_SPREAD) * FRAME_SECONDS * 1000)
+  await page.evaluate(() => window.pow!.debug!.pinFaceRolls(0))
+  await advanceUntil(
+    page,
+    'every Lard pig in a blink',
+    async () => (await read()).every(({ eyes }) => eyes.every((one) => one === 'eyes002')),
+    200
+  )
+  await page.evaluate(() => window.pow!.debug!.pinFaceRolls(0.99))
+  await letClockGo(page)
   const wanted = lard.pigs.map(({ id, voice, origin }) => ({ id, eyes: RESTS_IN[`${voice - 1},${origin}`] }))
   await expect
     .poll(async () => (await read()).map(({ id, eyes }) => ({ id, eyes: [...new Set(eyes)].join('/') })), {
