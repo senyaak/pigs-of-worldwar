@@ -239,7 +239,7 @@ test('#519 R1 WHEN the doused pilot lands in the water THEN the turn comes back 
 
 test('#519 R1 handed back in the water, the pilot takes the water\'s bite twice', { tag: '@nodata' }, () => {
   // A GRUNT, with a jetpack out of a crate (docs/facts/weapons/reachable.md,
-  // the random drop and the generated level's crates): the commando and the heroes, the classes
+  // the maps' own crates and the generated level's): the commando and the heroes, the classes
   // whose kits carry 50, take no bite at all in a game of one player
   // (water/notes.md, 0x47008D..0x4700BC; lib/game/drowning.ts `SWIMMERS`).
   const { core, pig, heard, step } = doused(shore(), GRUNT)
