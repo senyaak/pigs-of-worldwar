@@ -124,7 +124,8 @@ export interface Obstacle {
   /** Mutable, and only for the boxes that move: a VEHICLE being driven, and
    * set down on the ground under it (lib/game/hullSetDown.ts), a BIG_GUN or
    * PILLBOX being turned (lib/game/drive.ts, lib/game/gunTurn.ts), and a
-   * breakable knocked loose (lib/game/wokenPieces.ts), and the ambient airship
+   * breakable knocked loose (lib/game/wokenPieces.ts) or turning where it stands
+   * (lib/game/turningPieces.ts), and the ambient airship
    * flying (lib/game/ambientAirships.ts), all through `ObstacleField.moveTo`.
    * Everything else is placed once at load and never touched. */
   x: number
@@ -404,7 +405,7 @@ function local(obstacle: Obstacle, x: number, z: number): { x: number; z: number
  * centre does gets the ramp's own foot rather than a level off the end of it.
  */
 export function topAt(obstacle: Obstacle, x: number, z: number): number {
-  if (obstacle.tilt !== undefined) return bodyTopAt(obstacle, obstacle.tilt, x, z)
+  if (obstacle.tilt !== undefined) return onTopOf(obstacle, obstacle.tilt, x, z).y
   if (!obstacle.sloped) return obstacle.top
   const along = local(obstacle, x, z).x
   const climbed = (Math.max(-obstacle.halfX, Math.min(obstacle.halfX, along)) + obstacle.halfX) / (2 * obstacle.halfX)
@@ -447,16 +448,22 @@ function rampNormal(ramp: Obstacle, feet: Vec, from: Vec): Velocity {
 }
 
 /**
- * A vehicle's body's upper face over (x, z), game Y-down: the plane its top
- * face leans in, asked over the nearest point of its footprint — `top` itself
- * while it stands level.
+ * The point of a leaning body's upper face that is over (x, z), or the one nearest
+ * under it when the face ends short of there: a face leans in over less ground than
+ * it covers lying flat, and a long sail half way up over far less
+ * (lib/game/turningPieces.ts).
  */
-function bodyTopAt(body: Obstacle, tilt: HullTilt, x: number, z: number): number {
-  const box = bodyBox(body, tilt)
-  const up = box.axes[1]
-  const at = nearestOn(body, x, z)
+function onTopOf(body: Obstacle, tilt: HullTilt, x: number, z: number): Vec {
+  const { centre, axes, half } = bodyBox(body, tilt)
+  const [along, up, across] = axes
+  const over = { x: x - centre.x, z: z - centre.z }
   // The top face is where the box's own vertical reads `−half` (Y-down).
-  return box.centre.y + (-box.half[1] - up.x * (at.x - box.centre.x) - up.z * (at.z - box.centre.z)) / up.y
+  const y = (-half[1] - up.x * over.x - up.z * over.z) / up.y
+  const on = (axis: Vec, reach: number): number =>
+    Math.max(-reach, Math.min(reach, axis.x * over.x + axis.y * y + axis.z * over.z))
+  const [u, v] = [on(along, half[0]), on(across, half[2])]
+  const at = (from: keyof Vec): number => centre[from] - up[from] * half[1] + along[from] * u + across[from] * v
+  return { x: at('x'), y: at('y'), z: at('z') }
 }
 
 /**
@@ -479,9 +486,13 @@ function bodyIn(obstacle: Obstacle, x: number, z: number, footY: number): boolea
   return overlap(pigBoxOn({ x, y: footY, z }), orientedOf(obstacle))
 }
 
-/** How far out a pig is HELD UP by a box: its own length rather than its width
- * (`PIG_HOLD`). A slope still holds a pig by the feet alone. */
-const holdReachOf = (obstacle: Obstacle): number => (obstacle.sloped ? 0 : PIG_HOLD)
+/** Whether a box holds up a pig at (x, z): as far out as its own length rather than
+ * its width (`PIG_HOLD`). A slope still holds a pig by the feet alone. */
+function holdsUp(obstacle: Obstacle, x: number, z: number): boolean {
+  if (obstacle.tilt === undefined) return penetrates(obstacle, x, z, obstacle.sloped ? 0 : PIG_HOLD)
+  const on = onTopOf(obstacle, obstacle.tilt, x, z)
+  return Math.hypot(on.x - x, on.z - z) <= PIG_HOLD
+}
 
 /** The point of this box nearest (x, z) — in the world, not its own frame. */
 function nearestOn(obstacle: Obstacle, x: number, z: number): { x: number; z: number } {
@@ -646,7 +657,9 @@ export class ObstacleField implements Obstruction {
    * obstacle would be wrong in both directions at once.
    *
    * Cheap enough at the rate it is called: one mount, on the frames a player
-   * is actually driving or turning it, and the few pieces knocked loose. It
+   * is actually driving or turning it, the few pieces knocked loose, and, on
+   * every step of the battle, every sail, pump's arm and radar dish of the map
+   * (`turningPieces.ts`): five at the most on one map, FINAL's pumps. It
    * re-files the box under the cells its new footprint can reach.
    *
    * The HEIGHT moves with it: a hull is set down on the ground under it every
@@ -739,7 +752,7 @@ export class ObstacleField implements Obstruction {
     for (const obstacle of this.near(x, z)) {
       const top = topAt(obstacle, x, z)
       if (top < footY - reach) continue // too tall to step onto
-      if (!penetrates(obstacle, x, z, holdReachOf(obstacle))) continue
+      if (!holdsUp(obstacle, x, z)) continue
       if (best === null || top < bestTop) {
         best = obstacle
         bestTop = top

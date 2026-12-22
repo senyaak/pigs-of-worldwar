@@ -151,6 +151,7 @@ const world = (
           normal: (x: number, z: number) => query.normal(x, z),
           tileType: (x: number, z: number) => query.tileType(x, z)
         },
+        turned: () => null,
         crates: () => [],
         vehicles: () => new Set(),
         buildings: () => new Set()

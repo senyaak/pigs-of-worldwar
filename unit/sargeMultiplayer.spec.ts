@@ -36,7 +36,7 @@ import {
   sargeNationAtTurnStart
 } from '../src/lib/game/sargeMultiplayer'
 import type { ClockField, NationTally } from '../src/lib/game/sargeMultiplayer'
-import { SARGE_AHEAD, sargeFile } from '../src/lib/game/sergeant'
+import { sargeFile } from '../src/lib/game/sergeant'
 import { terrain } from './fixture'
 
 /** Two players, a 45-second turn, eight seconds left, nothing in the way. */
@@ -271,19 +271,13 @@ const said = (heard: BattleEvent[]): string[] =>
   heard.flatMap((event) => (event.kind === 'sergeant' ? [sargeFile(event.section, event.line)] : []))
 
 test('a game of two players praises by nation at the top of a turn, and no goad', { tag: '@nodata' }, () => {
-  // Our side behind on health: the one-player goad (section 3) would be one
-  // turn in four, and the multiplayer arm says nothing for a side
-  // behind (0x497FF6 → 0x498276).
+  // Our side behind on health: the multiplayer arm says nothing for a side
+  // behind (0x497FF6 → 0x498276). The one-player goad of the same battle, and
+  // its silence in a game of two, are unit/sargeGoad.spec.ts.
   const behind = bench(2, () => 0)
   behind.ours.health = 10
   announceTurn(behind.core)
   expect(said(behind.heard)).toEqual([])
-  // …the same battle for one player goads (the arm the multiplayer one
-  // replaces), so the routing is what kept it quiet.
-  const one = bench(1, () => 0)
-  one.ours.health = 10
-  announceTurn(one.core)
-  expect(one.heard.some((event) => event.kind === 'sergeant' && event.section === SARGE_AHEAD)).toBe(true)
 
   // Ahead: British praise, file 15, line 1 — and that turn ends in silence,
   // `[game+0x538]` raised (0x4982D2, gate 0x498325).

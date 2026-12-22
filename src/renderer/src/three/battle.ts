@@ -612,8 +612,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     const steps = stepping.run(delta, {
       // **THE LINE COMES BEFORE THE SHOT**, so the rules are told whether the
       // pig is still talking before they step (play's rule, lib/game/shot.ts).
-      // …and the SERGEANT's line the same way: the beat between the walk away
-      // and the handover lasts exactly as long as he does
+      // …and the SERGEANT's line the same way: the beat between the wait at the
+      // turn's end and the handover lasts exactly as long as he does
       // (lib/game/sergeant.ts). …and the SPEECH switch: off, the turn-start
       // arm says nothing at all.
       sound: () => ({ speaking: sounds.saying(), sargeSpeaking: sounds.sargeSaying(), speechOn: sounds.speechOn() }),
@@ -683,8 +683,10 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // …and every mount where its box has been driven or turned, its barrel at
     // its tilt (lib/game/barrel.ts).
     mountArt.draw(state.now.mounts)
-    // …and every breakable knocked loose where its body is, turned as it is
-    // (lib/game/wokenPieces.ts).
+    // …and every sail, pump arm and radar dish as it has turned
+    // (lib/game/turningPieces.ts), and every breakable knocked loose where its body
+    // is, turned as it is (lib/game/wokenPieces.ts).
+    for (const one of state.now.turning) props.pose(one.id, one)
     for (const one of state.now.loose) props.pose(one.id, one)
     // …and every strike airship where it has flown to (lib/game/airships.ts).
     airshipArt.draw(state.now.airships, (ship) => drawnAt(core, `airship:${ship.id}`, ship), () => 0)

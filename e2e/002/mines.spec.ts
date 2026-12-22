@@ -387,7 +387,8 @@ test('a mine is HIDDEN, and only a nearby pig of the right class sees it', () =>
 
 test('planting one keeps the turn and cuts the clock to four seconds', () => {
   // The two halves of "plant it and run", and they are the same record's two
-  // fields: no WALK AWAY flag, and a wait of 400 hundredths (lib/game/spend.ts).
+  // fields: no "go to mode 13" flag, and a wait of 400 hundredths
+  // (lib/game/spend.ts).
   expect(endsTurn(TNT)).toBe(false)
   expect(hurryFor(TNT)).toBe(PLANTED_SECONDS)
   expect(hurryFor(38)).toBe(PLANTED_SECONDS)

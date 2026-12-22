@@ -69,9 +69,9 @@ export const beginSarge = (core: BattleCore): boolean => {
   const said = sargeAfterTurn(state.tally, value, state.sargeLines)
   clearTally(core)
   if (!said) return false
-  // **He speaks to the PLAYER and to nobody else** — `[play]`, the same rule
-  // that moved the turn-start goad. This remark reads the ACTING side's own
-  // tally, so on the machine's turn it congratulated the enemy for killing
+  // **He speaks to the PLAYER and to nobody else** — `[play]`, and the
+  // turn-start goad asks the same (lib/game/sergeant.ts). This remark reads
+  // the ACTING side's own tally, so on the machine's turn it congratulated the enemy for killing
   // one of ours. The tally above is still cleared, because that happens at
   // every turn's start whoever took it (0x48FD92).
   if (computerTurn()) return false
@@ -120,7 +120,7 @@ export const sargeBeat = (core: BattleCore, delta: number): boolean => {
     attack.swallow()
     // A pig the last blow threw is still in the air — its flight owns its
     // position for as long as it lasts, remark or no remark (the same
-    // rule the walk-away beat holds above).
+    // rule the turn's end holds before this).
     flyOn(core, delta)
     // The pig reacting stands about through the beat, as the standing state
     // has it in mode 13: its reaction's passes, then the idle picker

@@ -15,7 +15,7 @@ const OPEN_VEHICLES: ReadonlySet<number> = new Set([0, 4])
 /**
  * The raiser's mode gate, the game's mode under 0xB (0x471DD7..0x471DDF), as
  * the battle that dresses its bystanders has it: not the beat after a blow
- * (the exe's waits, modes 11 and 14..16), and no blow committed — a press of
+ * (the exe's waits, modes 11 and 13), and no blow committed — a press of
  * FIRE puts the game in mode 11 or 13 (`ai/targeting-arm-after.md` § The mode
  * each press leaves) — but for a gauge still filling or 34's targeting view,
  * both of which come before the press and are normal mode. The beats that
