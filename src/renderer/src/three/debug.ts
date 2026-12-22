@@ -460,6 +460,10 @@ export interface DebugParts {
   /** Every voice line the pigs have said, in order — the only way a spec can
    * hear one (audio/pigVoice.ts). */
   barks: () => string[]
+  /** The pigs with a line of their own still going, from the ask to the end or
+   * the cut: a line ends on the sound's own time, so this is how a spec waits
+   * for it (contracts/sound.ts, `speakers`). */
+  speakers: () => Pig['id'][]
   /**
    * How long the LAST drawn frame took, seconds — the very delta the battle's
    * own `onFrame` was handed (three/battle.ts).
@@ -855,6 +859,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       firing: () => parts.firing(),
       /** Every line a pig has said. */
       barks: () => parts.barks(),
+      speakers: () => parts.speakers(),
       /** True while the turn is held on what the blow left behind — the clock
        * is stopped and the camera is off the pig (lib/game/aftermath.ts). */
       shelter: () => parts.shelter(),

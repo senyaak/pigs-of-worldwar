@@ -29,6 +29,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
 import { press, release, tap } from '../controller'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 
@@ -204,11 +205,12 @@ test('fired, the camera rides the missile, the walk keys fly it and FIRE blows i
 
   // THE WALK KEYS FLY IT. Forward is the pad's UP, which noses it DOWN
   // (0x49489D, −0x40 a frame); left adds to the yaw (0x4948C7, +0x40).
+  await holdClock(page)
   const before = await missile(page)
   if (before === null) throw new Error('the missile went before it was flown')
   await press(page, 'walkForward')
   await press(page, 'turnLeft')
-  await page.waitForTimeout(300)
+  await advance(page, 300)
   await release(page, 'walkForward')
   await release(page, 'turnLeft')
   const after = await missile(page)
@@ -223,7 +225,5 @@ test('fired, the camera rides the missile, the walk keys fly it and FIRE blows i
 
   // …AND FIRE ENDS IT where it is (0x494839 → 0x435B90).
   await tap(page, 'fire')
-  await expect
-    .poll(async () => missile(page), { timeout: 2000, message: 'the press to blow the missile up' })
-    .toBeNull()
+  await advanceUntil(page, 'the press to blow the missile up', async () => (await missile(page)) === null, 2000)
 })

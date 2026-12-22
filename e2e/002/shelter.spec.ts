@@ -20,17 +20,16 @@ import path from 'node:path'
 import { GAME_DIR } from '../launch'
 import {
   chooseSkill,
-  cutTurnBeat,
   debugState,
   hold,
   holding,
   hud,
-  landed,
   press,
   release,
   tap,
   warp
 } from '../controller'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import { parsePog } from '../../src/lib/formats/pog'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseMcapClip } from '../../src/lib/formats/mcap'
@@ -63,7 +62,9 @@ import { sightBlockers } from '../../src/lib/game/seeThrough'
 import { ObstacleField, boxOf, isSolid } from '../../src/lib/game/obstacles'
 import { SKILL } from '../../src/lib/game/skills'
 import { DAMAGE_UNIT } from '../../src/lib/game/projectile'
-import { Game } from '../../src/lib/game/game'
+import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
+import { STEP_SECONDS } from '../../src/lib/game/engine'
+import { Game, TURN_START_FLOOR_SECONDS } from '../../src/lib/game/game'
 import { NO_BODY } from '../../src/lib/game/body'
 import { createBus } from '../../src/lib/game/events'
 import type { BattleEvent } from '../../src/lib/game/events'
@@ -117,6 +118,29 @@ const pose = (page: Page): Promise<{ clip: number | null }> =>
     () =>
       (window as unknown as { pow: { debug: { pose(): { clip: number | null } } } }).pow.debug.pose()
   )
+
+/** Clip 7's frames, the climb in (counted off the archive below). */
+const CLIMB_FRAMES = 54
+
+/** The clips of a jump: its crouch, the air, and getting up off the landing. */
+const HOPPING: ReadonlySet<number | null> = new Set([ANIM.JUMP_START, ANIM.JUMP_MIDDLE, ANIM.LAND])
+
+/** Step until the acting pig's drawn height has stood still for `ms`. */
+const heightAtRest = async (page: Page, what: string, ms: number, within: number): Promise<void> => {
+  let last = NaN
+  let still = 0
+  await advanceUntil(
+    page,
+    what,
+    async () => {
+      const { nodeY } = await debugState(page)
+      still = Math.abs(nodeY - last) < 0.5 ? still + STEP_SECONDS * 1000 : 0
+      last = nodeY
+      return still >= ms
+    },
+    within
+  )
+}
 
 /** How many records are faded right now (three/props.ts). */
 const faded = (page: Page): Promise<number> =>
@@ -276,7 +300,7 @@ test('the way IN is CLIP 7, and the archive says it is a climb', () => {
     const ys = Array.from({ length: clip.frameCount }, (_, f) => clip.roots[f * 3 + 1])
     return Math.max(...ys) - Math.min(...ys)
   }
-  expect(clipAt(INOUT_CLIP).frameCount).toBe(54)
+  expect(clipAt(INOUT_CLIP).frameCount).toBe(CLIMB_FRAMES)
   expect(Math.round(lift(INOUT_CLIP))).toBe(494)
   // 320 is the pig's own height in MODEL units, which is what a root track is in.
   expect(lift(INOUT_CLIP)).toBeGreaterThan(320)
@@ -348,12 +372,15 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   await expect.poll(async () => (await shelter(page)).doorway, { timeout: 4000 }).not.toBeNull()
   expect((await shelter(page)).inside, 'not in it yet').toBeNull()
   expect((await shelter(page)).drawn, 'and drawn while it is outside').toBe(true)
+  await holdClock(page)
 
-  // JUMP is only a jump: a pig standing against a shelter can hop.
+  // JUMP is only a jump: a pig standing against a shelter can hop. The door puts
+  // a pig in when its clip has run, so that is how long the key is given; and
+  // the hop is over, the pig on its feet, before anything is read off it.
   await tap(page, 'jump')
-  await page.waitForTimeout(300)
+  await advance(page, (CLIMB_FRAMES + 1) * FRAME_SECONDS * 1000)
   expect((await shelter(page)).inside, 'the jump key put it inside').toBeNull()
-  await landed(page)
+  await advanceUntil(page, 'the hop to end', async () => !HOPPING.has((await pose(page)).clip))
 
   // Where he is standing when he goes in — the doorstep, which is what he has
   // to be given back when he comes out again.
@@ -365,9 +392,7 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   // and the clip is read rather than invented: skill 61's own attack clip is 7,
   // fifty-four frames that lift the body 494 units (lib/game/buildings.ts). He is
   // still outside and still drawn while it runs.
-  await expect
-    .poll(async () => (await pose(page)).clip, { timeout: 2000 })
-    .toBe(INOUT_CLIP)
+  await advanceUntil(page, 'the climb', async () => (await pose(page)).clip === INOUT_CLIP, 2000)
   expect((await shelter(page)).inside, 'he was inside before the clip ran').toBeNull()
   expect((await shelter(page)).drawn, 'and he is on screen for it').toBe(true)
   // **AND THE CLIP CARRIES HIM INTO THE MIDDLE.** Play: "свин прыгает на месте —
@@ -376,27 +401,23 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   // (lib/game/doorway.ts), so he is nearer the middle a moment into the clip than he
   // was at the door.
   const reach = Math.hypot(doorstep.x - box.x, doorstep.z - box.z)
-  await expect
-    .poll(
-      async () => {
-        const now = await debugState(page)
-        return Math.hypot(now.x - box.x, now.z - box.z)
-      },
-      { timeout: 3000, message: 'the climb left him standing at the door' }
-    )
-    .toBeLessThan(reach - 32)
+  const fromTheMiddle = async (): Promise<number> => {
+    const now = await debugState(page)
+    return Math.hypot(now.x - box.x, now.z - box.z)
+  }
+  await advanceUntil(page, 'the climb to take him off the door', async () => (await fromTheMiddle()) < reach - 32, 3000)
   // …and the clip finishing is what takes him in.
-  await expect.poll(async () => (await shelter(page)).inside, { timeout: 4000 }).not.toBeNull()
+  await advanceUntil(page, 'the clip to take him in', async () => (await shelter(page)).inside !== null, 4000)
   // **AND IT IS NOT DRAWN.** The exe clears `[pig+0x30]`, which is the byte its
   // own draw loop gates every object on.
-  await expect.poll(async () => (await shelter(page)).drawn, { timeout: 4000 }).toBe(false)
+  await advanceUntil(page, 'the pig off the picture', async () => !(await shelter(page)).drawn, 4000)
   // …nor is the shelter faded for it: there is nothing behind the wall to see.
   expect(await faded(page), 'the shelter went see-through').toBe(0)
 
   // Driving does nothing at all in there.
   const held = await debugState(page)
   await press(page, 'walkForward')
-  await page.waitForTimeout(400)
+  await advance(page, 400)
   await release(page, 'walkForward')
   const now = await debugState(page)
   expect(Math.hypot(now.x - held.x, now.z - held.z), 'it walked out of the shelter').toBeLessThan(1)
@@ -412,10 +433,9 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   // of what a pig sitting one out in a bomb shelter is there to do.
   await press(page, 'fire')
   await release(page, 'fire')
-  await expect.poll(async () => (await hud(page)).turn, { timeout: 6000 }).toBeGreaterThan(
-    turnBefore
-  )
-  await cutTurnBeat(page)
+  await advanceUntil(page, 'SKIP TURN to end the turn', async () => (await hud(page)).turn > turnBefore, 6000)
+  // The next turn's card takes no press for its first second.
+  await advance(page, (TURN_START_FLOOR_SECONDS + STEP_SECONDS) * 1000)
 
   // **AND OUT OF THE MIDDLE, STRAIGHT UP.** Play: "должен … выпрыгивать из центра
   // строения наверх", and the exe says the same thing in one line: the leave arm
@@ -423,35 +443,22 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   // vertical a value. So he reappears at the building's own middle and rises,
   // and nothing moves him sideways while he does.
   await tap(page, 'action')
-  await expect.poll(async () => (await shelter(page)).inside, { timeout: 4000 }).toBeNull()
-  await expect.poll(async () => (await shelter(page)).drawn, { timeout: 4000 }).toBe(true)
-  // He reappears at the building's own middle. Polled rather than read once:
+  await advanceUntil(page, 'the door to let him out', async () => (await shelter(page)).inside === null, 4000)
+  await advanceUntil(page, 'the pig on the picture again', async () => (await shelter(page)).drawn, 4000)
+  // He reappears at the building's own middle. Stepped to rather than read once:
   // `leave` puts the pig back on its doorstep and the door moves it to the
   // middle on the frame after, so a single read can catch the doorstep.
-  await expect
-    .poll(
-      async () => {
-        const now = await debugState(page)
-        return Math.hypot(now.x - box.x, now.z - box.z)
-      },
-      { timeout: 3000, message: 'he did not come out of the middle' }
-    )
-    .toBeLessThan(32)
+  await advanceUntil(page, 'him coming out of the middle', async () => (await fromTheMiddle()) < 32, 3000)
   const out = await debugState(page)
   // exe: objects/getting-inside.md, 0x46A123 on 0x43F3A3 — he comes out turned off
   // the building's own yaw, not the way he walked in.
   const facing = exitHeading(createIndoors(CAMP, () => {}, ONE_SIDE).all()[0])
   expect(Math.sin(out.heading), 'the way he faces coming out').toBeCloseTo(Math.sin(facing), 3)
   expect(Math.cos(out.heading), 'the way he faces coming out').toBeCloseTo(Math.cos(facing), 3)
-  // …rising. Game space is Y-DOWN, so going up is the number going DOWN. POLLED
+  // …rising. Game space is Y-DOWN, so going up is the number going DOWN. STEPPED
   // only for the frames the door block takes to start: the arm puts the clip's
   // cursor on event 68 at once (0x46A200), so there is no crouch on the way out.
-  await expect
-    .poll(async () => (await debugState(page)).nodeY, {
-      timeout: 4000,
-      message: 'he came out and did not rise'
-    })
-    .toBeLessThan(out.nodeY - 8)
+  await advanceUntil(page, 'his rise', async () => (await debugState(page)).nodeY < out.nodeY - 8, 4000)
   const risen = await debugState(page)
   expect(Math.hypot(risen.x - out.x, risen.z - out.z), 'the rise drifted sideways')
     .toBeLessThan(1)
@@ -460,18 +467,12 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   // сквозь крышу." The glide aims at the first clear step over the roof
   // (lib/game/doorway.ts, `clearHeight`) and the door hands him to gravity from
   // where it left him, which is above the box (lib/game/battle/doors.ts).
-  // The rise takes the clip's own length, so wait it out and THEN watch: the
-  // question is where he is left, not where he passes through.
-  await expect
-    .poll(
-      async () => {
-        const a = (await debugState(page)).nodeY
-        await page.waitForTimeout(300)
-        return Math.abs((await debugState(page)).nodeY - a) < 0.5
-      },
-      { timeout: 8000, message: 'he never stopped moving' }
-    )
-    .toBe(true)
+  // The rise is over before the clip is, and he hangs there until it runs out: so
+  // the clip first, then the drop onto the roof, and THEN look, him on his feet.
+  // The question is where he is left, not where he passes through.
+  await advanceUntil(page, 'the leap out to end', async () => (await pose(page)).clip !== INOUT_CLIP)
+  await heightAtRest(page, 'him to stop moving', 300, 8000)
+  await advanceUntil(page, 'him on his feet', async () => !HOPPING.has((await pose(page)).clip))
   const settled = await debugState(page)
   // …and he is UP: a whole shelter above the doorstep, not back on the ground
   // inside it. Y-DOWN, so up is the smaller number.

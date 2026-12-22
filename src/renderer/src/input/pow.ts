@@ -408,6 +408,8 @@ export interface DebugHooks {
   firing(): string | null
   /** Every voice line the pigs have said, in order (audio/pigVoice.ts). */
   barks(): string[]
+  /** The pigs with a line of their own still going (contracts/sound.ts). */
+  speakers(): Pig['id'][]
   /** Whether the game is holding on what a blow left behind — the clock is
    * stopped and the camera is on the spot or on the crate coming down
    * (lib/game/aftermath.ts). */
