@@ -163,7 +163,8 @@ expires.**
 - No `page.waitForTimeout()`, no sleeps, no raised default timeouts on clicks
   and assertions. Web-first assertions (`expect(locator).…`) auto-wait with the
   short default from `playwright.config.ts` — that is the only waiting a
-  normal interaction is allowed.
+  normal interaction is allowed. Time the game itself has to run is stepped, on
+  [the held clock](#the-held-clock).
 - Every launch goes through `e2e/launch.ts`, which attaches listeners
   **before the page runs**: uncaught renderer errors (`pageerror`),
   `console.error` output, and the main process's stdout/stderr. A dead
@@ -344,7 +345,8 @@ flight, and a busy machine lands it late. Two specs flaked that way for months
 not in front is throttled), records every frame, and the spec asserts on the
 sequence: the grenade's fuse on the first frame the lob exists
 (`e2e/002/grenade.spec.ts`), and TNT's charge against the clip's own phase
-(`e2e/002/mines.spec.ts`).
+(`e2e/002/mines.spec.ts`). On [the held clock](#the-held-clock) no step runs
+while a reading is in flight, and `advanceUntil` reads on every one.
 
 ## Drive the game through its controller, not through keys
 
