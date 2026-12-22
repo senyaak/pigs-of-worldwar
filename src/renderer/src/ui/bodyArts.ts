@@ -67,20 +67,20 @@ export const wornBy = (pigs: readonly DressedPig[]): DressedPig['nation'][] => [
  * that nation's skins. One set PER NATION wearing it, since two uniforms share
  * the same geometry and must not share the same `SoldierArt` (three/squad.ts).
  * Asked pig by pig, because FINAL's six enemies wear six.
+ *
+ * One nation after another: asked for together, two could be decoded in one
+ * piece of the main process's time, and nothing is won by it, because it does
+ * them in turn anyway.
  */
 export async function loadSoldiers(pigs: readonly DressedPig[]): Promise<LoadSoldiersResult> {
-  const uniforms = wornBy(pigs).map((nation) => ({
-    nation,
-    bases: artFor(pigs.filter((pig) => pig.nation === nation).map((pig) => pig.pigClass))
-  }))
-  const loaded = await Promise.all(uniforms.map(({ nation, bases }) => loadBodies(bases, skinOf(nation))))
   const soldiers: SoldierArt[] = []
   let skeleton: Bone[] = []
-  for (const [index, result] of loaded.entries()) {
-    if (!result.ok) return result
-    const { nation, bases } = uniforms[index]
-    soldiers.push(...bases.map((base, at) => ({ base, nation, models: result.arts[at] })))
-    skeleton = result.skeleton
+  for (const nation of wornBy(pigs)) {
+    const bases = artFor(pigs.filter((pig) => pig.nation === nation).map((pig) => pig.pigClass))
+    const loaded = await loadBodies(bases, skinOf(nation))
+    if (!loaded.ok) return loaded
+    soldiers.push(...bases.map((base, at) => ({ base, nation, models: loaded.arts[at] })))
+    skeleton = loaded.skeleton
   }
   return { ok: true, soldiers, skeleton }
 }

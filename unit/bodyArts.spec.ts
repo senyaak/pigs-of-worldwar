@@ -49,15 +49,22 @@ const skinsOf = (archive: string): Texture[] => [{ name: archive, width: 1, heig
 /** The bridge, keeping what it was asked; `broken` is an archive it cannot read. */
 const listen = (broken?: string): Ask[] => {
   const asked: Ask[] = []
-  const loadModels = (archive: string, names: readonly string[], skins?: string): Promise<LoadModelsResult> => {
+  let answering = false
+  const loadModels = async (archive: string, names: readonly string[], skins?: string): Promise<LoadModelsResult> => {
     asked.push({ archive, names, skins })
-    if (skins === broken && broken !== undefined) return Promise.resolve({ ok: false, error: `${skins}: unreadable` })
-    return Promise.resolve({
+    // issue #1522 R2: no two decodings in one piece of the main process's time,
+    // so a nation is asked for once the one before it is in.
+    expect(answering, `${skins} asked for while another is read`).toBe(false)
+    answering = true
+    await Promise.resolve()
+    answering = false
+    if (skins === broken && broken !== undefined) return { ok: false, error: `${skins}: unreadable` }
+    return {
       ok: true,
       models: names.map((name) => model(NAMES.indexOf(name))),
       textures: skinsOf(skins ?? SKIN_ARCHIVES[0]),
       skeleton: [ROOT]
-    })
+    }
   }
   ;(globalThis as unknown as { window: unknown }).window = { api: { loadModels } }
   return asked
