@@ -639,9 +639,12 @@ and a mistake in it stops it. The remake handles every defect the same way
   (0x42D940..0x42D948); only entering that screen again clears it (0x42D42E),
   and no key can leave it so. LOAD and SAVE ARMY read the same lock, in the arm
   the three screens share (0x42812B, the table 0x42846C). Until then:
-  - The light stays on the first slot of both, for the keys and the pad, and no
-    plate blinks (0x428137..0x42814E, 0x427809..0x42780F). So SAVE ARMY writes
-    the first slot alone, and LOAD loads it alone.
+  - The light cannot be moved on either, by the keys or the pad, and no plate
+    blinks (0x428137..0x42814E). LOAD puts it on the first slot every frame
+    (0x427809..0x42780F) and loads that alone. SAVE ARMY holds it on the slot
+    the screen arrives on and writes that alone: the first, unless UP or DOWN
+    was pressed while the squad's screen was still leaving (0x42DDDF,
+    0x427CA5..0x427CAC).
   - LOAD hangs as it comes up with the first slot empty and a save in another
     (0x4277E6..0x427807). With the first slot full it hangs on DOWN when the
     second is empty and on UP when the last is (0x42A8CF..0x42A900,

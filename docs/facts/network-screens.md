@@ -121,7 +121,7 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
 
 - `[gap]` **What a joystick's BACK out of the address entry leaves behind**: in
   the exe the entry's lock stays set until NETWORK: CONNECT is entered again,
-  and it pins the light of LOAD and SAVE ARMY to the first slot and can hang
+  and it holds the light of LOAD and SAVE ARMY where it is and can hang
   LOAD, one of [the exe's defects](exe-fixes.md). Here both work as usual
   after it: senyaak/pigs-of-worldwar#1628.
 - `[gap]` **How records 47..49 come in**: the entry seeds of kind 18's motion
