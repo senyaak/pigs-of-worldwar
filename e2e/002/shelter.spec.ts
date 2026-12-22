@@ -414,7 +414,11 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   // …nor is the shelter faded for it: there is nothing behind the wall to see.
   expect(await faded(page), 'the shelter went see-through').toBe(0)
 
-  // Driving does nothing at all in there.
+  // Driving does nothing at all in there. The door held the controls, and the
+  // frame that gives them back lets go of every key that is down
+  // (input/battleInput.ts, `liveMode`): it is stepped first, or the walk key
+  // below would never reach the pig.
+  await advance(page, STEP_SECONDS * 1000)
   const held = await debugState(page)
   await press(page, 'walkForward')
   await advance(page, 400)
