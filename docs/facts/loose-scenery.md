@@ -22,7 +22,8 @@ a blow does to a piece that stands is [scenery-damage.md](scenery-damage.md).
   speed, moves, and takes gravity's 10 (0x410DE0; `lib/game/freeBody.ts`).
 - `[exe]` **It turns by its spin**, about the world's axes: 5% of the spin is
   lost, then it turns by `2·atan(|ω|/2)` (0x4147D0; `objects/woken-matrix.md`).
-  A tilted piece starts from its tilt.
+  A tilted piece starts from its tilt, and a machine that turns where it stands
+  from the turn it had ([turning-scenery.md](turning-scenery.md)).
 - `[exe]` **It meets a thing at rest as a wall of its own material.** Its mass
   is 30 and its pair friction 0.6, restitution 0.4 (0x48D2BF,
   0x48D47F..0x48D49C); at rest another piece, a crate or a prop answers with
