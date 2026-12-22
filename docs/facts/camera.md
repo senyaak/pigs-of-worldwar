@@ -108,9 +108,19 @@
   `lib/game/battle/runOut.ts`, `three/battle/chargeWatch.ts`; specs
   `unit/runOutCamera.spec.ts`, `unit/handLook.spec.ts`,
   `e2e/002/charge-camera.spec.ts`.
-- **Known gaps**, each the note's § Still open: the 0x4000 button in mode 11
-  may hand the view to the map view (senyaak/pigs-disasm#154), not built;
-  the snap branch (0x4A36C0..0x4A3894) no caller is seen taking, not built.
+- `[exe]` **A pause while it is on that charge cuts to a place off the CHARGE.**
+  The wait for the charge takes the pause button (0x495258..0x49525C), the map
+  view keeps the subject it found (0x49FB08, 0x49FB1E) and the close gives it
+  back (0x49F86C), so the cut above is made from the charge: 1500 out by the
+  charge's own turn and 0x600 more, 300 over its middle and never lower than 768
+  over the ground, looking at its middle (0x4A36CB..0x4A3765). There the camera
+  stands until the charge is over, a charge thrown meanwhile included, and mode 2
+  opens from there. A second pause cuts again, off the charge where it is by
+  then. A cut a pause made in the pig's press window has no part in it: the
+  charge is a new subject, asked for with no snap (0x49EC81, 0x49009D). Code:
+  `giveCameraBack` in `lib/game/battle/cameraBack.ts`, `stand` and `cut` in
+  `lib/game/chargeCamera.ts`, `three/battle/chargeWatch.ts`; spec
+  `unit/chargePause.spec.ts`.
 
 - `[exe]` **THE CUT TO A HURT PIG, mode 3.** When the turn's end looks at a
   pig it left under twenty points ([turns.md](turns.md)), the camera is put
@@ -148,7 +158,8 @@
   pause that ends over it cuts once more, 1000 and the extra distance the
   camera had come to in front of the body, and the backing off goes on from
   there (0x491F61, 0x49219E; the extra is given back at 0x49F7E8 and not
-  zeroed, 0x49F872; `frontend/pause-camera.md`). It
+  zeroed, 0x49F872; `frontend/pause-camera.md`), with nothing left of the look
+  above it that is told below (0x49F78C..0x49F790, 0x4A4D5E). It
   belongs to the turn-end pass (0x49780B..0x497821): a pig that drowns while the
   turn runs never gets it (0x46F60D). `damage/dying-camera.md`,
   `damage/dying-body.md` § The camera on a dying pig. Code:

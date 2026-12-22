@@ -641,9 +641,12 @@ and a mistake in it stops it. The remake handles every defect the same way
   Mode 0x10 takes a cut for it, raises its settled flag and from then on
   returns before it does anything (0x4A36C0..0x4A3894, 0x4A36C5): the camera
   that slid round and swung with the pig stands dead still until the skill
-  hands it on. Source: `frontend/pause-camera.md`; #779. Built as the exe has
+  hands it on. On a TNT the turn's clock ran out over it stands so until the
+  charge is over, and does not follow one that is thrown. Source:
+  `frontend/pause-camera.md`; #779. Built as the exe has
   it: `giveCameraBack` in `lib/game/battle/cameraBack.ts`, `pressCut` in
-  `lib/game/pressCamera.ts`, pinned by `unit/pressPause.spec.ts` and
+  `lib/game/pressCamera.ts`, pinned by `unit/pressPause.spec.ts`,
+  `unit/chargePause.spec.ts` and
   `e2e/002/press-pause.spec.ts` ([camera.md](camera.md)). The value a patch
   would take: 0, the press's own, for which the view glides on. No patch is
   written.

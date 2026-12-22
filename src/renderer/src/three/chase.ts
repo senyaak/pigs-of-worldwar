@@ -789,8 +789,8 @@ export interface Chase {
   press(feet: { x: number; y: number; z: number }, heading: number, inside: boolean, delta: number | null): void
   /**
    * **THE PRESS VIEW AFTER A PAUSE**: standing where the pause's end cut it to,
-   * aimed where it was aimed then, with no look above the pig
-   * (lib/game/pressCamera.ts, `pressCut`). Nothing here follows the pig.
+   * aimed where it was aimed then, with no look above the pig, or the charge
+   * (lib/game/pressCamera.ts, `pressCut`). Nothing here follows either.
    */
   stand(cut: PressCut, delta: number | null): void
   /**

@@ -228,8 +228,8 @@ export interface PressCut {
  * from then on the handler returns before it writes anything (0x4A36C5): the
  * camera neither moves nor turns, whatever the pig does.
  *
- * `body` is the middle of the pig's box, or of the mount it sits in; `ground`
- * the collision ground, height up.
+ * `body` is the middle of the pig's box, of the mount it sits in, or of the
+ * charge the view is on; `ground` the collision ground, height up.
  */
 export const pressCut = (body: Spot, heading: number, ground: GroundAt): PressCut => ({
   eye: cutSpot(body, heading - PRESS_CUT_TURN, PRESS_RANGE, ground),

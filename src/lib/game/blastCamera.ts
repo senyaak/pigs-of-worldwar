@@ -131,9 +131,10 @@ export interface BlastCamera {
    * behind the pig, where a turn is watched from. */
   setLens(pose: TargetPose): void
   /** The charge `pig` laid ended with the camera on it: a marker at its place
-   * and mode 2, from where the camera stands (0x4357F9..0x435886). The entry
-   * drops the marker (0x4A1452..0x4A145F), so it holds there. */
-  burst(pig: Pig): void
+   * and mode 2, from where the camera stands (0x4357F9..0x435886): `cut` when
+   * a pause's end put it there (lib/game/chargeCamera.ts). The entry drops the
+   * marker (0x4A1452..0x4A145F), so it holds there. */
+  burst(pig: Pig, cut: PressCut | null): void
   /** `Game::EndTurn`: mode 2 on `pig`, who is the subject already, from where
    * the camera stands (0x49445E). The view turns onto the middle of its box. */
   follow(pig: Pig): void
@@ -215,6 +216,12 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
       }
     })
 
+  /** The camera a pause's end cut to, `cut`, as mode 2 takes it over. */
+  const cutPose = (cut: PressCut): TargetPose => ({
+    camera: { ...cut.eye },
+    ...bearingPitch(whole(cut.eye), whole(cut.look))
+  })
+
   /**
    * Where the press view on `pig` has the camera after `skill`'s hold: from
    * mode 4 on the blade row behind the pig, which 51 in the hand stands in
@@ -226,9 +233,9 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
    * the press view cut it to a place it has stood in since, and that is then the
    * picture it left (`frontend/pause-camera.md`).
    */
-  const pressed = (pig: Pig, skill: Pig['holding']): { eye: Spot; aim: { yaw: number; pitch: number } } => {
+  const pressed = (pig: Pig, skill: Pig['holding']): TargetPose => {
     const stood = world.pressCut()
-    if (stood !== null) return { eye: { ...stood.eye }, aim: bearingPitch(whole(stood.eye), whole(stood.look)) }
+    if (stood !== null) return cutPose(stood)
     const look = middleOf(pig)
     const surface: GroundAt = (x, z) => -world.surface(x, z)
     let eye = restingCamera(look, yawOfHeading(pig.heading), BLADE_REST).camera
@@ -236,25 +243,25 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
     for (let frame = 0; frame < frames; frame++) {
       eye = pressEase(eye, pressSpot(eye, look, pig.heading, surface, world.inside(pig)), 1)
     }
-    return { eye, aim: bearingPitch(whole(eye), whole(look)) }
+    return { camera: eye, ...bearingPitch(whole(eye), whole(look)) }
   }
 
   return {
     blast(pig) {
       pointOf = bodyOf
-      const { eye, aim } = pressed(pig, SKILL.SUICIDE)
+      const from = pressed(pig, SKILL.SUICIDE)
       // The subject is the blast's effect, not a pig (0x47CC4D).
-      view = openBlastView(eye, aim, { kind: SubjectKind.Thing }, read(), ground, SUICIDE_REACH, EMPTY_SLOTS)
+      view = openBlastView(from.camera, from, { kind: SubjectKind.Thing }, read(), ground, SUICIDE_REACH, EMPTY_SLOTS)
       frozen = false
       carry = 0
     },
     stand(pig) {
       pointOf = middleOf
-      const { eye, aim } = pressed(pig, SKILL.SHOCKWAVE)
+      const from = pressed(pig, SKILL.SHOCKWAVE)
       // No `SetSubject` and no reach of its own: the subject is the press
       // view's, the acting pig (0x47CD26 → 0x47CD88).
       const field = read()
-      view = openBlastView(eye, aim, { kind: SubjectKind.Pig, pig: pig.id }, field, ground, ROW_REACH, BURST_SLOTS)
+      view = openBlastView(from.camera, from, { kind: SubjectKind.Pig, pig: pig.id }, field, ground, ROW_REACH, BURST_SLOTS)
       // The arm's own frame still has the camera's update to come (0x49FEA0 at
       // 0x47FC3E), and nobody the burst threw has moved by then: the physics
       // takes the push in the next step (`weapons/fire/follow-camera.md`
@@ -283,8 +290,8 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
     setLens(pose) {
       lens = pose
     },
-    burst(pig) {
-      const from = standing(pig)
+    burst(pig, cut) {
+      const from = cut === null ? standing(pig) : cutPose(cut)
       pointOf = middleOf
       view = openBlastView(from.camera, from, { kind: SubjectKind.Thing }, read(), ground, ROW_REACH, EMPTY_SLOTS)
       frozen = false

@@ -11,7 +11,7 @@ import { test, expect } from '@playwright/test'
 import * as THREE from 'three'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { openPassCamera, stepPassCamera } from '../src/lib/game/passCamera'
+import { cutAgain, openPassCamera, stepPassCamera } from '../src/lib/game/passCamera'
 import type { PassCamera, PassSubject, Visited } from '../src/lib/game/passCamera'
 import type { GroundAt } from '../src/lib/game/pressCamera'
 import { createChase } from '../src/renderer/src/three/chase'
@@ -231,6 +231,21 @@ test('the look the mode before left is no part of the cut, and fades to 3 above 
   // exe: 0x4A0E22..0x4A0E35 — added to the pitch the camera then has.
   const bearing = Math.atan2(view.camera.y - view.look.y, Math.hypot(view.camera.x - view.look.x, view.camera.z - view.look.z))
   expect(4096 - view.pitch).toBeCloseTo((bearing * 4096) / (2 * Math.PI) - 3, -0.5)
+})
+
+test('a pause cuts to a dying pig with nothing left of the look above it', { tag: '@nodata' }, () => {
+  const view = openPassCamera(CORPSE, flat, HAND)
+  for (let at = 0; at < 2; at++) stepPassCamera(view, CORPSE, flat)
+  expect(view.tilt, 'some of it is left as the pause comes').toBe(77)
+  cutAgain(view, CORPSE, flat)
+  // exe: 0x49F78C..0x49F790 with 0x4A4D5E — the look in use becomes what MAP
+  // VIEW wanted, none, and leaving it (0x49F7C4..0x49F84E) puts back no look.
+  expect(view.tilt).toBe(0)
+  // …so the backing off from there looks straight at the body.
+  stepPassCamera(view, CORPSE, flat)
+  expect(view.tilt).toBe(0)
+  const bearing = Math.atan2(view.camera.y - view.look.y, Math.hypot(view.camera.x - view.look.x, view.camera.z - view.look.z))
+  expect(4096 - view.pitch).toBeCloseTo((bearing * 4096) / (2 * Math.PI), -0.5)
 })
 
 test('the look goes on from one dying pig of the pass to the next', { tag: '@nodata' }, () => {

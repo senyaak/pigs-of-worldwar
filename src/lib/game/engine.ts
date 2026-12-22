@@ -1890,6 +1890,7 @@ export function createEngine(parts: EngineParts): Engine {
     alpha: () => carry / STEP_SECONDS,
     snapshot() {
       const view = battle.view()
+      const chargeCut = chargeCamera.cut()
       return {
         step: stepped,
         turn: game.turn,
@@ -1935,6 +1936,7 @@ export function createEngine(parts: EngineParts): Engine {
         animals: animals.view(),
         strike: strikeShot(strikeCamera.view()),
         charge: chargeCamera.view(),
+        chargeCut: chargeCut === null ? null : { eye: { ...chargeCut.eye }, look: { ...chargeCut.look } },
         blast: blastCamera.pose(),
         crates: [
           ...airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),

@@ -313,6 +313,9 @@ export interface BattleSnapshot {
   /** The laid charge the clock ran out over and the camera is on, or null
    * (lib/game/chargeCamera.ts). */
   charge: ChargeView | null
+  /** Where the end of a pause cut that camera to, and it stands since; null
+   * while it glides. */
+  chargeCut: PressCut | null
   /** Where the camera a BLAST took stands and looks, camera mode 2, or null
    * when it is not up (lib/game/blastCamera.ts). */
   blast: TargetPose | null

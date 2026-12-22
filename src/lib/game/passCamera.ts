@@ -43,7 +43,7 @@
 import { heldOffGround, probeElevation, wholeSpot } from './cameraProbe'
 import type { ProbeMemo } from './cameraProbe'
 import type { Pig } from './game'
-import { stepLook } from './handLook'
+import { NO_LOOK, stepLook } from './handLook'
 import type { GroundAt, Spot } from './pressCamera'
 import { CUT_RANGE, cutSpot } from './subjectCut'
 import { bearingPitch, distance, ftol, rotate, spring, swing, turn, word } from './targetView'
@@ -186,9 +186,14 @@ export const stepPassCamera = (view: PassCamera, subject: PassSubject, ground: G
  * The end of a pause, `SetMode(3, 1)` on the pig the camera was already on
  * (0x491F61, 0x49219E): leaving MAP VIEW puts the extra distance back and skips
  * mode 3's zeroing of it (0x49F7E8, 0x49F872), the settled flag is down again
- * (0x49F798), and the handler, run once inside (0x49FDC7), cuts.
+ * (0x49F798), and the handler, run once inside (0x49FDC7), cuts. No look above
+ * the body is left: the one in use becomes what MAP VIEW wanted, which is none
+ * (0x49F78C..0x49F790, 0x4A4D5E), and leaving it puts back no look.
  */
-export const cutAgain = (view: PassCamera, subject: PassSubject, ground: GroundAt): void => cut(view, subject, ground)
+export const cutAgain = (view: PassCamera, subject: PassSubject, ground: GroundAt): void => {
+  view.tilt = NO_LOOK
+  cut(view, subject, ground)
+}
 
 /**
  * `SetMode(3, 1)` on this pig: the handler runs once inside it (0x49FDC7), so
