@@ -176,16 +176,19 @@ test('the clock running out over a laid TNT puts the camera on it until it goes 
   })
   expect((await see(page)).view).toBe('blast')
   await page.screenshot({ path: test.info().outputPath('charge-blast.png') })
-  // The burst shakes the picture round where the view stands, so that is read
-  // once two frames running have the lens in one place.
-  let resting = await see(page)
-  await advance(page, STEP_SECONDS * 1000)
-  await advanceUntil(page, 'the shake over', async () => {
+  // The burst shakes the lens evenly about where the view stands, by less than a
+  // hundred each way and dying out (three/chase.ts, `rattle`), so it is the middle
+  // of the frames until the turn moves on that is held against where it stood.
+  const shaken: Spot[] = []
+  await advanceUntil(page, 'the turn moved on', async () => {
     const seen = await see(page)
-    const still = apart(seen.eye, resting.eye) === 0
-    resting = seen
-    return still
+    if (seen.view !== 'blast') return true
+    shaken.push(seen.eye)
+    return false
   })
-  expect(resting.view).toBe('blast')
-  expect(apart(resting.eye, last.eye), 'mode 2 holds where the view stood').toBeLessThan(25)
+  // exe: turns/aftermath.md — fifteen quiet frames at the least, 0.6 s.
+  expect(shaken.length).toBeGreaterThan(0.6 / STEP_SECONDS)
+  const mean = (of: (one: Spot) => number): number => shaken.reduce((sum, one) => sum + of(one), 0) / shaken.length
+  const held: Spot = { x: mean((one) => one.x), y: mean((one) => one.y), z: mean((one) => one.z) }
+  expect(apart(held, last.eye), 'mode 2 holds where the view stood').toBeLessThan(25)
 })
