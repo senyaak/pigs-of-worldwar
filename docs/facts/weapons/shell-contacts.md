@@ -46,7 +46,8 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   (`movement/box-sphere.md` § When it hits, 0x404200): its centre ends it
   nearer than 64 past a side of the box or over its top, and off the box's
   edges in a square, not a circle, so on the diagonal level with the top it
-  reaches 1.41 times as far. `mineTouching` in `lib/game/bodyTouch.ts`.
+  reaches 1.41 times as far. `mineTouching` in `lib/game/bodyTouch.ts`. It is
+  heard going out there, as anywhere ([round-life.md](round-life.md)).
 - `[exe]` **Each projectile touches with its own kind's collider.** Every
   projectile is born with a box of side 35, and its constructor at once gives
   it its kind's own collider instead (`weapons/fire/collider-by-kind.md`, the

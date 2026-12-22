@@ -244,17 +244,22 @@ export type BattleEvent =
    * what three headless probes could not. */
   | { kind: 'flung'; pig: PigId; at: Point; vx: number; vy: number; vz: number }
   /** A BULLET is done, wherever it ended — a body, the ground, a box, the
-   * water that put it out, or the end of its reach (lib/game/bullets.ts).
+   * water that put it out, or `'air'`, nothing at all: the map's edge, the top
+   * of the world, a flame's life (lib/game/bullets.ts, lib/game/roundFlight.ts).
    * What the beat after a blow hangs off for a gun: the exe's wait runs after
    * EVERY weapon use, not only the ones that break something
    * (`turns/aftermath.md`). `ownSound` is set when the arm that ended it
-   * played a sound of its own — a dart on dry ground, `dartGrounded` — so the
-   * ear adds no impact noise. */
+   * played a sound of its own — a dart on dry ground, `dartGrounded`, a flame,
+   * `flameOut` — so the ear adds no impact noise. */
   | { kind: 'shotLanded'; at: Point; hit: ShotEnd | 'air'; ownSound: boolean }
   /** A DART (17 MEDIC, 18 TRANQUILLISER) ended on dry ground, here: the
    * landscape handler's I_BULIT1 at 100/100 on the spot, and its destructor's
    * effect 0x3F (lib/game/dart.ts). */
   | { kind: 'dartGrounded'; at: Point }
+  /** A FLAME (14 FLAME THROWER's, the pillbox's 46's) is over here, whatever
+   * ended it but water: its destructor's one sound, and no effect (0x434E1E,
+   * lib/game/bullets.ts). */
+  | { kind: 'flameOut'; at: Point }
   /** This pig has JUMPED INTO a building, and stops being drawn from here
    * (lib/game/indoors.ts). */
   | { kind: 'wentIn'; pig: PigId; building: number }

@@ -1421,6 +1421,7 @@ export function createEngine(parts: EngineParts): Engine {
     worn: (pig) => anim.wornBy(pig).index,
     soaked: drowning.soaked,
     mad: (pig) => madness.mad(pig),
+    asks: (pig) => madRun.asks(pig),
     emit: bus.emit
   })
   /** …and what a MAD pig does every frame: twitch, then run (lib/game/madRun.ts).
@@ -1435,7 +1436,8 @@ export function createEngine(parts: EngineParts): Engine {
     random,
     pose,
     wear: (pig, clip) => anim.setClip(pig, clip),
-    emit: bus.emit
+    emit: bus.emit,
+    homeLegs: (pig) => walkHome.legs(pig)
   })
 
   /** The sails, the pump arms and the radar dishes, turning where they stand
