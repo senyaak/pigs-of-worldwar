@@ -279,7 +279,8 @@ test('R4: a pig standing in front of the point covers the mark', async ({ app })
     }
     const hidden = await lookAt(page, eye, mark, true)
     const open = await lookAt(page, eye, mark, false)
-    // Without the pig the mark is there; with it, the pig's body covers it.
+    // Without the pig the mark is there, clear of the stick it hangs over
+    // (docs/facts/weapons/projectile-mark.md); with it, the pig's body covers it.
     expect(open.changed, 'the mark, with nothing in front of it').toBeGreaterThan(20)
     expect(hidden.changed, 'the mark, behind the pig').toBeLessThan(open.changed / 10)
   } finally {
