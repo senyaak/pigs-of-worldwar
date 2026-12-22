@@ -36,6 +36,8 @@ import { createAnim } from './anim'
 import type { Anim } from './anim'
 import { createFootsteps } from './footsteps'
 import { createColouredPuffs } from './colouredPuffs'
+import { createGroundMarks } from './groundMarks'
+import { hoofprintOf } from './hoofprint'
 import { createDoorRows } from './doorRows'
 import { createHeave } from './heave'
 import { createClipNoises } from './clipNoises'
@@ -475,6 +477,9 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the coloured puffs a mad pig steams and any pig farts, their particles
    * jittering off it too (lib/game/colouredPuffs.ts). */
   const puffs = createColouredPuffs(random)
+  /** …and what lies on the ground, the prints the hooves leave
+   * (lib/game/groundMarks.ts, lib/game/hoofprint.ts). */
+  const groundMarks = createGroundMarks()
 
   // The engine hears its OWN announcements before anything is built that can
   // make one — a record the script is holding back is announced hidden while
@@ -583,6 +588,16 @@ export function createEngine(parts: EngineParts): Engine {
       gasPuffed: ({ at, cloud }) => effects.gas(at, cloud),
       // A mad pig's steam and snort, and any fart (lib/game/colouredPuffs.ts).
       puffed: ({ puff, at, drift }) => puffs.lay(puff, at, drift),
+      // Every hoof set down on land leaves its print (lib/game/hoofprint.ts)…
+      stepped: ({ pig, foot, at }) => {
+        const one = pigOf(pig)
+        if (!one) return
+        const by = { pig: one, clip: anim.wornBy(one).index, acting: game.currentPig }
+        const print = hoofprintOf({ foot, at }, by, query)
+        if (print !== null) groundMarks.lay(print)
+      },
+      // …whose time runs on the clock this restarts (0x48F4E5).
+      nextTurn: () => groundMarks.nextTurn(),
       // The splash is drawn on the WATER LINE however deep it gets, because
       // effect 0x0E snaps its own y there (0x488c19).
       skimmed: ({ at }) => effects.splash(at),
@@ -1572,6 +1587,7 @@ export function createEngine(parts: EngineParts): Engine {
    * the lists below to decide what the turn is still waiting on — and then
    * everything running burns down by the same amount. */
   const step = (): void => {
+    groundMarks.advance(STEP_SECONDS)
     battle.update(STEP_SECONDS)
     // A frame whose beat dressed nobody has the flinch cleared (lib/game/flinch.ts).
     flinch.settle()
@@ -1647,6 +1663,7 @@ export function createEngine(parts: EngineParts): Engine {
     // …and last, this step's blasts reach the pack and the missiles, every
     // projectile's frame taken: they go off in their next one.
     flightSweeps.deliver()
+    groundMarks.walk()
   }
 
   /** Real time that has arrived and not been stepped yet. */
@@ -1851,6 +1868,7 @@ export function createEngine(parts: EngineParts): Engine {
         loose: woken.drawn(),
         effects: [...effects.all()],
         puffs: [...puffs.all()],
+        groundMarks: groundMarks.all(),
         numbers: [...numbers.all()],
         marks: projectileMarks(grenades.all(), mines.laid(), mines.at())
       }

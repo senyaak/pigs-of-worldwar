@@ -149,7 +149,7 @@ const PROBES = [
  * Build the mask, or null when the map has nothing to answer with.
  * `wet(x, z)` answers for a world point as `IsInWater` (0x4a6fa0) does: the
  * tile's water bit, then the art, and no type — the swim's type test is
- * `TerrainQuery.isWater`'s.
+ * `TerrainQuery.isWater`'s. `watery(x, z)` is the art alone.
  */
 export function buildWaterMask(blocks: TerrainBlock[], textures: TerrainArt[]): WaterMask | null {
   const kinds = textures.map((art) => textureKind(art.palette))
@@ -166,27 +166,35 @@ export function buildWaterMask(blocks: TerrainBlock[], textures: TerrainArt[]): 
     const texY = Math.max(0, Math.min(art.height - 1, Math.floor(v * art.height)))
     return texelIsWater(art, texY * art.width + texX)
   }
-  return {
-    wet(x: number, z: number): boolean {
-      const row = Math.floor((z - minZ) / TILE_STEP)
-      const col = Math.floor((x - minX) / TILE_STEP)
-      const cell = cells[row]?.[col]
-      if (!cell || !cell.water) return false
-      const art = textures[cell.texture]
-      // An unknown texture is water: the flag already said so, and a map
-      // whose art failed to load should not turn its lake into a floor.
-      if (!art) return true
-      const kind = kinds[cell.texture]
-      if (kind === WATER_KIND) return true
-      if (kind === SOLID_KIND) return false
-      // Mixed: all nine probes, clamped to the tile's own box as the
-      // original clamps to its mask cell.
-      for (const [dx, dz] of PROBES) {
-        const tx = Math.max(0, Math.min(0.999, (x + dx - minX) / TILE_STEP - col))
-        const tz = Math.max(0, Math.min(0.999, (z + dz - minZ) / TILE_STEP - row))
-        if (!texelWet(cell, art, tx, tz)) return false
-      }
-      return true
-    }
+  const cellAt = (x: number, z: number): { cell: Cell; row: number; col: number } | null => {
+    const row = Math.floor((z - minZ) / TILE_STEP)
+    const col = Math.floor((x - minX) / TILE_STEP)
+    const cell = cells[row]?.[col]
+    return cell ? { cell, row, col } : null
   }
+  const watery = (x: number, z: number): boolean => {
+    const at = cellAt(x, z)
+    if (at === null) return false
+    const { cell, row, col } = at
+    const art = textures[cell.texture]
+    // An unknown texture is what the flag says: a map whose art failed to load
+    // should not turn its lake into a floor.
+    if (!art) return cell.water
+    const kind = kinds[cell.texture]
+    if (kind === WATER_KIND) return true
+    if (kind === SOLID_KIND) return false
+    // Mixed: all nine probes, clamped to the tile's own box as the
+    // original clamps to its mask cell.
+    for (const [dx, dz] of PROBES) {
+      const tx = Math.max(0, Math.min(0.999, (x + dx - minX) / TILE_STEP - col))
+      const tz = Math.max(0, Math.min(0.999, (z + dz - minZ) / TILE_STEP - row))
+      if (!texelWet(cell, art, tx, tz)) return false
+    }
+    return true
+  }
+  const wet = (x: number, z: number): boolean => {
+    const at = cellAt(x, z)
+    return at !== null && at.cell.water && watery(x, z)
+  }
+  return { wet, watery }
 }

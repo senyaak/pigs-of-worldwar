@@ -32,6 +32,7 @@ import type { LocomotionState } from './locomotion'
 import type { BirthPose } from './projectilePose'
 import type { Effect } from './effects'
 import type { HurtPuff } from './hurtPuff'
+import type { GroundMarkShot } from './groundMarks'
 import type { FloatingDamage } from './damage'
 import type { ProjectileMark } from './projectileMark'
 import type { PieceShot } from './wokenPieces'
@@ -315,6 +316,8 @@ export interface BattleSnapshot {
   effects: Effect[]
   /** The coloured puffs the pigs let go (lib/game/colouredPuffs.ts), as plain. */
   puffs: HurtPuff[]
+  /** The marks lying on the ground, the hoofprints (lib/game/groundMarks.ts). */
+  groundMarks: GroundMarkShot[]
   /** The damage floating off whatever was hit. */
   numbers: FloatingDamage[]
   /** The "!" over a laid mine and the countdown over a burning fuse
