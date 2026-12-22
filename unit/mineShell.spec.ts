@@ -295,9 +295,9 @@ test.describe('where it lands', () => {
     expect(laid.every((one) => one.y === 0 && one.skill === SHELL_MINE)).toBe(true)
     // The upright one drops on the spot: aim 0x400, charge 0x80 (0x434AF6,
     // 0x434AE8).
-    // Round where the SHELL itself landed: the blast stands on its centre made
-    // whole (lib/game/burstPoint.ts), the mines are born off its place.
-    const off = laid.map((one) => ({ dx: one.x - shell.x, dz: one.z - shell.z }))
+    // exe: 0x434A0A..0x434A2D — each is made at the shell's own centre with
+    // every coordinate cut toward zero, which is where the blast stands too.
+    const off = laid.map((one) => ({ dx: one.x - blast.at.x, dz: one.z - blast.at.z }))
     const upright = off.filter((one) => Math.hypot(one.dx, one.dz) < 1e-6)
     expect(upright).toHaveLength(1)
     // The four round it a quarter turn apart off the SHELL's own yaw

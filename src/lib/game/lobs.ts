@@ -445,7 +445,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // burst so none is inside the one before it (Y-down: higher is smaller),
     // flies at its row's charge on its own row, and credits the same thrower.
     // They are born off the burst's own point, its centre made whole, like the
-    // blast (`weapons/cluster.md` § The height step goes up, 0x43230B..0x432362).
+    // blast (`weapons/cluster.md` § The height step goes up; each coordinate
+    // through 0x4AE390, the mine shell's at 0x434A0A..0x434A2D).
     const shards = shardsOf(row, shot.heading)
     if (shards) {
       const made: Lobbed[] = []
