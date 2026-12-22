@@ -1579,6 +1579,7 @@ const netPlayers = initPlayersScreen({
       reportFailure('starting the network game', error)
     )
   },
+  onSelect: () => netSession.pollAt(PollAt.Players),
   onBack: () => {
     netSession.leftPlayers()
     toSide(0)

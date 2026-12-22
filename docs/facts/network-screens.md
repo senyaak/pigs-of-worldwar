@@ -23,7 +23,8 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   (0x42A739, 0x42A8A9). `ui/network/kindEighteen.ts`, `ui/itemBox.ts`;
   `unit/itemBox.spec.ts`, `unit/titleBox.spec.ts`.
 - `[exe]` **The connections**: `- TCP/IP -` and `- IPX -`, asked for again
-  every 20 s (0x42979F..0x429849, 0x42F076). `lib/game/network/rows.ts`.
+  every 20 s, and at once on a SELECT (0x42979F..0x429849, 0x42F076,
+  0x42E7F9..0x42E804). `lib/game/network/rows.ts`.
 - `[exe]` **The address entry.** TCP/IP with no address confirmed opens ENTER
   TARGET IP ADDRESS, the field below it with a `<` after (0x42E92A..0x42E94F).
   It takes digits and dots only. BACKSPACE deletes, and on an empty field gives
@@ -80,8 +81,9 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
 - `[exe]` **A joystick works the menu while the line is typed** (0x418394), one
   of [the exe's defects](exe-fixes.md): UP and DOWN walk the light over the
   names, wrapping, with no sound (0x42A739, 0x42A8A9); BACK goes back to the
-  PLAYER screen whatever is typed (0x42D90D..0x42D938); SELECT, LEFT and RIGHT
-  do nothing (0x42E83A..0x42E9A5, 0x42AAE8, 0x42AC83). The keys never move the
+  PLAYER screen whatever is typed (0x42D90D..0x42D938); SELECT chooses nothing
+  and makes the one-second read above run at once (0x42E7F9..0x42E804); LEFT
+  and RIGHT do nothing (0x42AAE8, 0x42AC83). The keys never move the
   light, and each visit starts it on the first name (0x42DD97).
   `ui/network/playersScreen.ts`, `unit/menuPad.spec.ts`.
 - `[exe]` **ENTER sends the line** to every other machine and clears it; the

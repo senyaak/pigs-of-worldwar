@@ -16,7 +16,8 @@ import { MenuPad, MenuPress } from '../src/lib/game/menuPad'
 import type { MenuPadScreen } from '../src/lib/game/menuPad'
 import { stepRow } from '../src/lib/game/network/lobby'
 import { reopenEntry } from '../src/lib/game/network/address'
-import { Provider } from '../src/lib/game/network/wire'
+import { Provider, SaidKind } from '../src/lib/game/network/wire'
+import type { Said } from '../src/lib/game/network/wire'
 import type { Action } from '../src/renderer/src/input/actions'
 import type { MenuPadHost, MenuPadPoll } from '../src/renderer/src/input/menuPad'
 
@@ -327,6 +328,7 @@ test('R6 WHEN the lobby\'s typing has the keys THEN the pad still walks the ligh
     log: () => [],
     onSend: () => {},
     onTab: () => {},
+    onSelect: () => {},
     onBack: () => backs++
   })
   const { pad, poll } = await menus({ press: controller.tap })
@@ -349,8 +351,8 @@ test('R6 WHEN the lobby\'s typing has the keys THEN the pad still walks the ligh
   press([0, -1])
   press([0, -1])
   expect(lobby.selected()).toBe(2)
-  // exe: 0x42E83A..0x42E9A5, 0x42AAE8, 0x42AC83 — SELECT, LEFT and RIGHT do
-  // nothing there.
+  // exe: 0x42E83A..0x42E9A5, 0x42AAE8, 0x42AC83 — SELECT, LEFT and RIGHT
+  // choose nothing there.
   press([0, 0], BUTTON_1)
   press([1, 0])
   press([-1, 0])
@@ -401,6 +403,88 @@ test('R6 WHEN the address is being typed THEN the pad leaves the light and still
     expect(backs).toBe(0)
     press([0, 0], BUTTON_5)
     expect(backs).toBe(1)
+  } finally {
+    connect.leave()
+  }
+})
+
+test('R6 WHEN button 1 is pressed in the lobby THEN the game\'s pass runs at once', { tag: '@nodata' }, async () => {
+  blankPage()
+  const said: Said[] = []
+  let reads = 0
+  const net = {
+    state: async () => {
+      reads++
+      return { held: true, hosting: false, ownId: 1, players: [{ id: 0, name: 'A', side: null }, { id: 1, name: 'B', side: null }] }
+    },
+    say: async (one: Said) => void said.push(one),
+    leave: async () => {},
+    onEvent: () => {}
+  }
+  Object.assign(page.window as object, { api: { net } })
+  const { controller } = await import('../src/renderer/src/input/controller')
+  const { PollAt, createNetSession } = await import('../src/renderer/src/ui/network/session')
+  const { initPlayersScreen } = await import('../src/renderer/src/ui/network/playersScreen')
+  const session = createNetSession({ teams: () => [], random: () => 0, onStart: () => {}, onLost: () => {} })
+  await session.begin()
+  // As main.ts wires the two.
+  const lobby = initPlayersScreen({
+    players: session.players,
+    lamps: session.lamps,
+    ownSide: session.side,
+    ownSlot: session.ownSlot,
+    hosting: session.hosting,
+    log: session.log,
+    onSend: session.chat,
+    onTab: () => {},
+    onSelect: () => session.pollAt(PollAt.Players),
+    onBack: () => {}
+  })
+  const { pad, poll } = await menus({ press: controller.tap })
+  lobby.enter()
+  try {
+    const before = reads
+    pad.hold(BUTTON_1)
+    poll.pass()
+    // exe: 0x42E7F9..0x42E804 — the next poll is stamped to now before any test
+    // of the record; 0x42EF05..0x42F002, 0x42F0AE..0x42F0D8 — the pass: the
+    // players read, READY sent, this machine's lamp lit.
+    await expect.poll(() => session.lamps()).toEqual([false, true, false, false])
+    expect(reads).toBe(before + 1)
+    expect(said).toEqual([{ kind: SaidKind.Ready }])
+  } finally {
+    lobby.leave()
+    session.leave()
+  }
+})
+
+test('R6 WHEN SELECT is pressed on NETWORK: CONNECT THEN the connections are read again at once', { tag: '@nodata' }, async () => {
+  blankPage()
+  let reads = 0
+  const connections = async (): Promise<Provider[]> => {
+    reads++
+    return [Provider.TcpIp, Provider.Ipx]
+  }
+  Object.assign(page.window as object, { api: { net: { connections } } })
+  const { controller } = await import('../src/renderer/src/input/controller')
+  const { initConnectScreen } = await import('../src/renderer/src/ui/network/connectScreen')
+  const connect = initConnectScreen({ onConnected: () => {}, onBack: () => {}, onEscape: () => {} })
+  const { pad, poll } = await menus({ press: controller.tap })
+  connect.enter()
+  try {
+    await expect.poll(() => connect.labels()).toHaveLength(2)
+    expect(reads).toBe(1)
+    // exe: 0x42E7F9..0x42E804 — the stamp; 0x42F076..0x42F0AC — record 47's
+    // pass. The press that opens the address entry, and the one that opens it
+    // again, read them alike.
+    for (const read of [2, 3]) {
+      pad.hold(BUTTON_1)
+      poll.pass()
+      pad.hold()
+      poll.pass()
+      expect(connect.entering()).toBe(true)
+      expect(reads).toBe(read)
+    }
   } finally {
     connect.leave()
   }

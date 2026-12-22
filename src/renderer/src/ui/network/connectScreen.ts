@@ -14,6 +14,8 @@
 //   works the menu under it (`frontend/pad-menu-poll.md` § The pad past the two
 //   network locks): UP and DOWN leave the light, SELECT opens the entry again
 //   and BACK leaves the screen.
+// - SELECT also asks for the connections again at once, whatever it chooses, and
+//   the 20 s count from there (0x42E7F9..0x42E804).
 
 import { byId } from '../dom'
 import { feText, loadFrontend } from '../barScreen'
@@ -52,6 +54,8 @@ export function initConnectScreen(handlers: {
   let up = false
 
   const poll = async (): Promise<void> => {
+    if (timer !== null) clearTimeout(timer)
+    timer = null
     try {
       const listed = await window.api.net.connections()
       if (!up) return
@@ -59,6 +63,8 @@ export function initConnectScreen(handlers: {
     } catch (error) {
       reportFailure('listing the network connections', error)
     }
+    // One count at a time: a poll SELECT made meanwhile may have started its own.
+    if (timer !== null) clearTimeout(timer)
     if (up) timer = setTimeout(() => void poll(), CONNECTIONS_EVERY_MS)
   }
 
@@ -67,6 +73,7 @@ export function initConnectScreen(handlers: {
 
   /** SELECT (0x42E8DE..0x42E9A5). */
   const choose = (): void => {
+    void poll()
     const provider = connections[lit]
     if (provider === undefined) return
     if (asksAddress(provider) && !confirmed) {

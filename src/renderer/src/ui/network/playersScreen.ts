@@ -21,8 +21,9 @@
 //   host starts; anything else, the arrows and digits included, does nothing.
 // - The pad has no such lock (0x418394; `frontend/pad-menu-poll.md` § The pad
 //   past the two network locks), the exe's own defect: UP and DOWN walk the
-//   light over the names, BACK goes back whatever is typed, and SELECT, LEFT
-//   and RIGHT do nothing.
+//   light over the names, BACK goes back whatever is typed, SELECT makes the
+//   game's one-second pass at once and chooses nothing (0x42E7F9..0x42E804),
+//   and LEFT and RIGHT do nothing.
 //
 // What is not built here: record 49's arrival motion (its update, unread),
 // named in senyaak/pigs-of-worldwar#701's PR.
@@ -106,6 +107,8 @@ export function initPlayersScreen(handlers: {
   onSend: (text: string) => void
   /** TAB on the host. */
   onTab: () => void
+  /** The pad's SELECT: the game's pass is due now. */
+  onSelect: () => void
   /** ESC, or BACKSPACE on an empty line: back to the PLAYER screen. */
   onBack: () => void
 }): PlayersScreen {
@@ -142,6 +145,7 @@ export function initPlayersScreen(handlers: {
     if (!visible) return
     if (action === 'menuUp') lit = stepRow(lit, -1, names().length)
     else if (action === 'menuDown') lit = stepRow(lit, 1, names().length)
+    else if (action === 'menuSelect') handlers.onSelect()
     else if (action === 'menuBack') handlers.onBack()
   })
 
