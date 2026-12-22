@@ -27,11 +27,14 @@ const ALONG = new THREE.Vector3(1, 0, 0)
 export interface MountArt {
   /** Put every mount where the engine says it is. Once a frame. */
   draw(mounts: readonly MountShot[]): void
+  /** Draw every barrel but this carrier's, or every one of them for null: the
+   * barrel cam looks along its own (lib/game/hiddenBarrel.ts). */
+  hideBarrel(carrier: MountShot['id'] | null): void
   /** The barrel hung on one record's carrier, or null where it has none — the
    * drawn node a spec reads (three/debug.ts). */
   barrelOf(id: number): THREE.Object3D | null
-  /** Take every barrel off the picture, or put them back — a paint check
-   * draws with and without (three/debug.ts). */
+  /** Take every barrel off the picture, or put them back, until the next
+   * frame — a paint check draws with and without (three/debug.ts). */
   show(live: boolean): void
   /** Draw every hull level, or leaning again, at once and until it is put
    * back — a paint check draws with and without (three/debug.ts). */
@@ -104,6 +107,9 @@ export function createMountArt(objects: readonly MapObject[], props: MapProps): 
     draw(mounts) {
       drawn = mounts
       place(mounts)
+    },
+    hideBarrel(carrier) {
+      for (const [id, barrel] of barrels) barrel.visible = id !== carrier
     },
     barrelOf: (id) => barrels.get(id) ?? null,
     show(live) {
