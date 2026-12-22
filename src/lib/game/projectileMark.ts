@@ -23,6 +23,7 @@ import { FRAME_SECONDS, fromExeFrames } from './ballistics'
 import { drawsNothing } from './droplet'
 import { lobOf } from './grenade'
 import type { Lobbed } from './grenade'
+import { bodyCentre } from './shellShove'
 import type { Laid, Tripped } from './mines'
 import { fromExeY } from './terrain'
 
@@ -50,9 +51,10 @@ export const PARKED_MARK = '!'
 export const MARK_DIVISOR = 25
 
 /**
- * How far above the projectile the mark is anchored: `y + 100` (0x45E2CE,
- * 0x45E324) handed to the text's 3D anchor (0x430E90). A height lifted out of
- * the exe, so it goes through `fromExeY` like every other (lib/game/terrain.ts);
+ * How far above the projectile's body's CENTRE the mark is anchored: `y + 100`
+ * (0x45E2CE, 0x45E324) handed to the text's 3D anchor (0x430E90), `y` the body's
+ * position, the point the model is drawn at (`weapons/fire/grenade-centre.md`
+ * § The draw). A height lifted out of the exe, so it goes through `fromExeY` like every other (lib/game/terrain.ts);
  * game space is Y-DOWN, so above is a SMALLER y.
  */
 export const MARK_LIFT = fromExeY(100)
@@ -118,8 +120,8 @@ export const laidMark = (mine: Laid): string | null => (mine.arming > 0 ? null :
  */
 export const trippedMark = (mine: Tripped): string => String(countdownFigure(mine.fuse))
 
-/** One mark the battle shows, over the projectile at (x, y, z) — its own
- * position, not yet lifted by `MARK_LIFT`. */
+/** One mark the battle shows, over the projectile kept at (x, y, z): its place,
+ * which is its own body's centre only where `up` is 0. */
 export interface ProjectileMark {
   /** The lob it hangs over, by id, so it is drawn where that lob is drawn; null
    * over a mine, which does not move. */
@@ -127,6 +129,9 @@ export interface ProjectileMark {
   x: number
   y: number
   z: number
+  /** How far over that place its body's centre is, game units: what `MARK_LIFT`
+   * is counted from. */
+  up: number
   /** What it prints: `PARKED_MARK` or a figure. */
   text: string
 }
@@ -142,14 +147,21 @@ export function projectileMarks(
   const out: ProjectileMark[] = []
   for (const shot of lobs) {
     const text = lobMark(shot)
-    if (text !== null) out.push({ lob: shot.id, x: shot.x, y: shot.y, z: shot.z, text })
+    const row = lobOf(shot.skill)
+    // One with no row prints nothing, and `lobMark` has said so.
+    if (text === null || row === null) continue
+    // Y-down: the centre over the place is the smaller y.
+    const up = shot.y - bodyCentre(shot, row.kind).y
+    out.push({ lob: shot.id, x: shot.x, y: shot.y, z: shot.z, up, text })
   }
+  // A mine's place is its box's underside, and its mark is hung from there for
+  // now, half the box too low (#1518).
   for (const mine of laid) {
     const text = laidMark(mine)
-    if (text !== null) out.push({ lob: null, x: mine.x, y: mine.y, z: mine.z, text })
+    if (text !== null) out.push({ lob: null, x: mine.x, y: mine.y, z: mine.z, up: 0, text })
   }
   for (const mine of tripped) {
-    out.push({ lob: null, x: mine.x, y: mine.y, z: mine.z, text: trippedMark(mine) })
+    out.push({ lob: null, x: mine.x, y: mine.y, z: mine.z, up: 0, text: trippedMark(mine) })
   }
   return out
 }

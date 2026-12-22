@@ -86,8 +86,9 @@ export interface DrawnMark {
 }
 
 export interface MarkArt {
-  /** Show exactly these, once a frame. `where` is where a lob is DRAWN
-   * (three/tween.ts) — the mark hangs over the lob the picture shows. */
+  /** Show exactly these, once a frame. `where` is a mark's place as it is DRAWN
+   * between two steps (three/tween.ts), so it hangs over the lob the picture
+   * shows, from the centre its model is on (three/lobSeat.ts). */
   draw(marks: readonly ProjectileMark[], where: (mark: ProjectileMark) => Point): void
   /** Every mark on the scene, with its anchor — what a spec aims a paint check
    * at. */
@@ -183,10 +184,10 @@ export function createMarkArt(root: THREE.Object3D, letters: MarkLetters): MarkA
         }
         const centre = markCentre(art.height)
         sprite.center.set(centre.x, centre.y)
-        // The point MARK_LIFT above the projectile (up is a smaller y), moved
-        // half the glyph's width along −x (`markShift`).
+        // The point MARK_LIFT above the projectile's centre (up is a smaller y),
+        // moved half the glyph's width along −x (`markShift`).
         const under = where(mark)
-        const at = { x: under.x - markShift(art.width), y: under.y - MARK_LIFT, z: under.z }
+        const at = { x: under.x - markShift(art.width), y: under.y - mark.up - MARK_LIFT, z: under.z }
         sprite.position.set(at.x, at.y, at.z)
         sprite.visible = true
         shown.push({ text: mark.text, at })
