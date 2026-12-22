@@ -11,7 +11,7 @@ import { runLauncher } from './launcher'
 import { PARKED } from './parked'
 import { watchRenderer, watchdogWanted } from './watchdog'
 import { stopBrain } from './brainHost'
-import { watchFailures } from './failures'
+import { watchFailures } from './failureDesk'
 
 /**
  * Electron's own menu, minus ONE accelerator: **F11**.
