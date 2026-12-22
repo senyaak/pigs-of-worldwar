@@ -2,6 +2,7 @@
 // brain may not be in this process at all (docs/ai.md).
 
 import type { AiFacts, MountFact } from '../ai'
+import { wholeHundredths } from '../battleClock'
 import { mountCentre } from '../mountCentre'
 import { mountRoom } from '../mounts'
 import { cornerOf as recordCorner } from '../searchMarks'
@@ -28,10 +29,6 @@ const TILE_HALF = 256
 /** A tile's mine bit, 0x40, which the live mines answer instead of the file
  * (lib/game/mines.ts). */
 const MINE_BIT = 0x40
-
-/** What the battle clock's sum of steps may fall short of a whole hundredth
- * by in floating point (`state.clock`). */
-export const CLOCK_SLACK = 1e-6
 
 /**
  * **Every building and ground vehicle as the computer reads it**: its body's
@@ -217,8 +214,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
         const pilot = core.jetpack.state().pilot
         return pilot === null || pilot.pig !== acting.id ? null : pilot.phase
       })(),
-      // Whole hundredths: the exe's clock counts them (`scale/frame-rate.md`).
-      clock: Math.floor(state.clock + CLOCK_SLACK),
+      clock: wholeHundredths(state.clock),
       players: game.playerCount,
       // The machine's own shot its second press can set off — the parked
       // one, measured where IT is (0x449E94..0x449EFC), not the camera's

@@ -376,6 +376,11 @@ export interface DebugHooks {
   shadows(): { of: string; x: number; y: number; z: number; side: number }[]
   /** Take every shadow off the picture, or put them back. */
   paintShadows(live: boolean): void
+  /** Every mark on the ground, the hooves' prints: its image, the centre of its
+   * square, world space, its side and its alpha, 0..1 (three/groundMarkArt.ts). */
+  groundMarks(): { id: number; image: string; x: number; y: number; z: number; side: number; opacity: number }[]
+  /** Take every ground mark off the picture, or put them back. */
+  paintGroundMarks(live: boolean): void
   /** Whether this map built the water grid, and whether it is green — the
    * library's memory of the run included (three/waterGrid.ts). */
   water(): { drawn: boolean; green: boolean }

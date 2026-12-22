@@ -589,9 +589,10 @@ export type BattleEvent =
    * is which hoof and pitches it, `soft` is the quiet arm. `at` is the hoof
    * itself, where the exe plays the sound and throws the puff
    * (lib/game/hoofPuff.ts). `bare` is the step with no `FT_SAND` under it,
-   * ids 11 and 12 (0x47381F, 0x473842).
+   * ids 11 and 12 (0x47381F, 0x473842). `pig` is whose hoof: the print it leaves
+   * lies the way that pig faces (lib/game/hoofprint.ts).
    */
-  | { kind: 'stepped'; at: Point; surface: number; foot: number; soft: boolean; bare: boolean }
+  | { kind: 'stepped'; pig: PigId; at: Point; surface: number; foot: number; soft: boolean; bare: boolean }
   /** Put the camera behind the pig NOW — it teleports rather than flying. */
   | { kind: 'cameraReset' }
   /** SKIP TURN was used — in silence, but for the card put away after it. */
