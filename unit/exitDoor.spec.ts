@@ -10,7 +10,7 @@ import { test, expect } from '@playwright/test'
 import { createExitDoor } from '../src/renderer/src/ui/exitDoor'
 
 /** An open that loads until the spec lets it finish. */
-function loading(): { open: () => Promise<boolean>; calls: () => number; finish(opened: boolean): Promise<void> } {
+function loading(): { open: () => Promise<boolean>; calls: () => number; finish(opened: boolean): void } {
   let calls = 0
   let settle: (opened: boolean) => void = () => {
     throw new Error('the open was never begun')
@@ -23,12 +23,7 @@ function loading(): { open: () => Promise<boolean>; calls: () => number; finish(
       })
     },
     calls: () => calls,
-    async finish(opened) {
-      settle(opened)
-      // `arrive` and the door's release run on the promise's own tail, as
-      // microtasks: a task boundary is past all of them.
-      await new Promise<void>((resolve) => setTimeout(resolve, 0))
-    }
+    finish: (opened) => settle(opened)
   }
 }
 
@@ -36,12 +31,14 @@ test('a second launch while the first loads is refused, and the first arrives on
   const door = createExitDoor()
   const battle = loading()
   let arrived = 0
-  door.launch(battle.open, () => (arrived += 1))
-  door.launch(battle.open, () => (arrived += 1))
+  const launch = door.launch(battle.open, () => (arrived += 1))
+  const second = door.launch(battle.open, () => (arrived += 1))
   expect(battle.calls(), 'opens begun by two presses').toBe(1)
   expect(door.launching()).toBe(true)
+  await second
 
-  await battle.finish(true)
+  battle.finish(true)
+  await launch
   expect(arrived, 'the battle shown').toBe(1)
   expect(door.launching()).toBe(false)
 })
@@ -50,13 +47,15 @@ test('a launch that does not open leaves the door free', { tag: '@nodata' }, asy
   const door = createExitDoor()
   const battle = loading()
   let arrived = 0
-  door.launch(battle.open, () => (arrived += 1))
-  await battle.finish(false)
+  const refused = door.launch(battle.open, () => (arrived += 1))
+  battle.finish(false)
+  await refused
   expect(arrived, 'nothing to show').toBe(0)
   expect(door.launching()).toBe(false)
 
-  door.launch(battle.open, () => (arrived += 1))
+  const again = door.launch(battle.open, () => (arrived += 1))
   expect(battle.calls(), 'the next press launches again').toBe(2)
-  await battle.finish(true)
+  battle.finish(true)
+  await again
   expect(arrived).toBe(1)
 })
