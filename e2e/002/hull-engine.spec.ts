@@ -13,7 +13,11 @@
 
 import { expect, test } from '../app'
 import { debugState, press, release, swapMap, tap, warp } from '../controller'
+import type { Action } from '../controller'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
+import { bankArrived } from '../sound'
+import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { provingGroundObjects } from '../../src/lib/game/provingGround'
 import { POND } from '../../src/lib/game/provingTerrain'
@@ -44,30 +48,51 @@ const engineStarts = async (page: Page): Promise<number> =>
 /** The shortest way round from `from` to `to`, radians. */
 const across = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
-/** Turn the hull until it faces `heading` (forward is `(sin h, cos h)`). */
+/** One frame of the exe's, 40 ms: what every count below is of
+ * (scale/frame-rate.md, 0x48F02B). */
+const EXE_FRAME = FRAME_SECONDS * 1000
+
+/** Run this many frames of the exe's on the held clock. */
+const frames = (page: Page, count: number): Promise<void> => advance(page, count * EXE_FRAME)
+
+/** exe: anim/engine-sound.md § The ramp, 0x49DC72..0x49DCCF — the count is 0 on
+ * a hold's first frame and the pitch the last to be full, at 25: the 26th. */
+const REVVED = 26
+/** exe: anim/engine-sound.md § The ramp, 0x49D80F..0x49D86D — after a long hold
+ * the loop is stopped on the 26th frame from the release. */
+const WOUND_DOWN = 26
+
+/** Start the engine with this key, which it does on the hold's first frame
+ * (0x49D9B7): as the `count`th loop of the battle. */
+const starts = async (page: Page, key: Action, count: number, what: string): Promise<void> => {
+  await press(page, key)
+  await advanceUntil(page, what, async () => (await engineStarts(page)) === count, 2 * EXE_FRAME)
+}
+
+/** How near a heading counts as facing it, radians: about two frames' turn. */
+const FACING = 0.05
+
+/** Turn the hull until it faces `heading` (forward is `(sin h, cos h)`), the
+ * key let go on the step it does. The left key lowers the heading
+ * (exe: 0x492C46, lib/game/locomotion.ts). */
 const face = async (page: Page, heading: number): Promise<void> => {
-  // Which key turns which way, measured.
-  const start = (await debugState(page)).heading
-  await press(page, 'turnLeft')
-  await page.waitForTimeout(300)
-  await release(page, 'turnLeft')
-  const leftward = Math.sign(across(start, (await debugState(page)).heading))
-  for (let tries = 0; tries < 400; tries++) {
-    const off = across((await debugState(page)).heading, heading)
-    if (Math.abs(off) < 0.05) return
-    const key = Math.sign(off) === leftward ? 'turnLeft' : 'turnRight'
-    await press(page, key)
-    await page.waitForTimeout(Math.min(400, Math.abs(off) * 1000))
-    await release(page, key)
-  }
-  throw new Error(`the hull never came round to ${heading}`)
+  const off = async (): Promise<number> => across((await debugState(page)).heading, heading)
+  const key = (await off()) < 0 ? 'turnLeft' : 'turnRight'
+  await press(page, key)
+  await advanceUntil(page, `the hull facing ${heading}`, async () => Math.abs(await off()) < FACING, 10_000)
+  await release(page, key)
+  expect(Math.abs(await off()), `it stopped facing ${heading}`).toBeLessThan(FACING)
 }
 
 test('a driven AM_TANK revs, winds down, starts again, and splashes at the pond', async ({ app }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(60_000)
   const { page } = app
   await openBattle(page)
   expect(await swapMap(page, 'PROVING')).toBe(true)
+  // An engine started on a silent bank is not heard: the bank first, and from
+  // there on every length is the battle's own.
+  await expect.poll(() => bankArrived(page)).toBe(true)
+  await holdClock(page)
 
   // In through its door, the way the barrel spec reaches the pillbox's: up
   // against its side, facing in (objects/door-scan.md, 0x46CB09).
@@ -77,53 +102,54 @@ test('a driven AM_TANK revs, winds down, starts again, and splashes at the pond'
   const reach = box.halfX + 40
   const at = { x: box.x + Math.cos(box.turn) * reach, z: box.z - Math.sin(box.turn) * reach }
   await warp(page, at.x, at.z, Math.atan2(box.x - at.x, box.z - at.z))
-  await expect.poll(async () => (await shelter(page)).doorway, { timeout: 4000 }).toBe(record.id)
+  await advanceUntil(page, 'he stands at its door', async () => (await shelter(page)).doorway === record.id)
   await tap(page, 'action')
-  await expect.poll(async () => (await shelter(page)).inside, { timeout: 6000, message: 'he never got in' }).toBe(record.id)
+  await advanceUntil(page, 'he is in', async () => (await shelter(page)).inside === record.id)
+  // The keys down as the climb ends go up with it, on the frame after
+  // (input/battleInput.ts, `liveMode`): the first of the drive comes behind that.
+  await frames(page, 1)
   expect(await engineStarts(page), 'silent before a key').toBe(0)
 
   // A turn key: the engine starts, riding the hull (exe: 0x49D9B7, argument 7).
-  await press(page, 'turnLeft')
-  await expect.poll(() => engineStarts(page), { timeout: 3000, message: 'no engine' }).toBe(1)
-  await page.waitForTimeout(1500)
-  await release(page, 'turnLeft')
+  await starts(page, 'turnLeft', 1, 'the engine starts')
+  await frames(page, REVVED)
   const first = (await heard(page)).find((one) => one.sound === 'EN_TANK')
+  await release(page, 'turnLeft')
   expect(first?.riding, 'it rides the hull').toBe(true)
-  // exe: 0x49DC72..0x49DCCF — held past 25 frames, full: volume 100, pitch 150
-  // (the entry carries the level last set).
+  // exe: anim/engine-sound.md § The ramp, 0x49DC72..0x49DCCF — held past 25
+  // frames, full: volume 100, pitch 150 (the entry carries the level last set).
   expect([first?.asked, first?.pitch], 'revved up to full').toEqual([100, 150])
 
   // Let go a while, then a key again: the loop was stopped (0x49D86D), so a
   // new one starts (0x49D9B7).
-  await page.waitForTimeout(2000)
-  await press(page, 'turnLeft')
-  await expect.poll(() => engineStarts(page), { timeout: 3000, message: 'the loop was never stopped' }).toBe(2)
-  await page.waitForTimeout(600)
-  // …but let go for a moment only, it is the same loop going on (0x49DA0D).
+  await frames(page, WOUND_DOWN)
+  await starts(page, 'turnLeft', 2, 'the loop was stopped, and a new one starts')
+  await frames(page, 15)
+  // …but let go for a moment only, it is the same loop going on (0x49DA0D):
+  // ten frames or more are left of the fade (0x49D80F..0x49D841).
   await release(page, 'turnLeft')
-  await page.waitForTimeout(120)
+  await frames(page, 3)
   await press(page, 'turnLeft')
-  await page.waitForTimeout(600)
+  await frames(page, 15)
   await release(page, 'turnLeft')
   expect(await engineStarts(page), 'pressed again during the fade: no new start').toBe(2)
 
   // Down the side of the strip clear of the dummies, then across into the pond.
   await face(page, Math.PI)
   // …and the turn's loop let die away first (0x49D86D), so the drive starts its own.
-  await page.waitForTimeout(1500)
+  await frames(page, WOUND_DOWN)
   const before = await engineStarts(page)
   await press(page, 'walkForward')
-  await expect.poll(async () => (await debugState(page)).z, { timeout: 30_000, message: 'it never got level with the pond' }).toBeLessThan((POND.z0 + POND.z1) / 2)
+  const level = (POND.z0 + POND.z1) / 2
+  await advanceUntil(page, 'level with the pond', async () => (await debugState(page)).z < level, 30_000)
   await release(page, 'walkForward')
   expect(await engineStarts(page), 'one hold, one loop').toBe(before + 1)
   await face(page, -Math.PI / 2)
-  await page.waitForTimeout(1500)
+  await frames(page, WOUND_DOWN)
   const dry = await engineStarts(page)
   expect(await hullSplashes(page), 'no splash on dry ground').toEqual([])
   await press(page, 'walkForward')
-  await expect
-    .poll(async () => (await hullSplashes(page)).length, { timeout: 20_000, message: 'no splash at the water' })
-    .toBe(1)
+  await advanceUntil(page, 'a splash at the water', async () => (await hullSplashes(page)).length > 0, 20_000)
   await release(page, 'walkForward')
   const splashes = await hullSplashes(page)
   // exe: 0x49DC6D — I_SPLASH at 60/100, once, not riding.
