@@ -8,7 +8,5 @@ and 34 HOMING MISSILE
 ([docs/facts/weapons/homing-missile.md](../facts/weapons/homing-missile.md)).
 What is still open:
 
-- Smaller threads, none blocking: the per-turn pass's own gate
-  `[[0x537f24]+0x510]` and the `0x47D080(0)` at its tail (B20);
-  `0x49F6D0(0xFA0)` and the `[[pig+0x194]+0x18]` counter in the suicide
-  arm.
+- A smaller thread, not blocking: the per-turn pass's own gate
+  `[[0x537f24]+0x510]` and the `0x47D080(0)` at its tail (B20).

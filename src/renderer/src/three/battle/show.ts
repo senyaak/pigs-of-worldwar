@@ -47,15 +47,18 @@ export const show = (core: SceneCore, delta: number): void => {
   // They hold while the battle does — and run on through the end of the
   // game's beat, as the exe's mode 2 does.
   sounds.stepped(state.now.step)
+  // The acting pig's body — none once the pig is off the field with its turn
+  // still running, a removed one's (lib/game/health.ts, `remove`) or a dead
+  // one's whose dying has played out. Everything else goes on being drawn.
   const active = squad.of(state.now.acting)
-  if (!active) return
+  if (active === undefined) marker.hide()
   // The acting pig stands where the locomotion state says, through the START OF
   // TURN card too: a wall may throw it from under that (lib/game/battle/flight.ts,
   // `wallAtTurnStart`). One still on its canopy is the drop's to draw — and one
   // thrown off another as it came down is in a flight again, while the rest of
   // the drop goes on.
   const placed = !state.now.dropping || state.now.loco.airborne !== null
-  if (placed && !state.now.over && pigShot(core, active.pig.id)?.arriving !== true) {
+  if (active !== undefined && placed && !state.now.over && pigShot(core, active.pig.id)?.arriving !== true) {
     // BETWEEN the last two steps. The rules move in fixed quanta and the
     // screen does not, so what is drawn is the pig partway from where it
     // stood to where it now stands (lib/game/engine.ts, STEP_SECONDS). The
