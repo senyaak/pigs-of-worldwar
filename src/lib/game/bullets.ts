@@ -46,7 +46,7 @@ import type { Target } from './targets'
 import type { TerrainQuery } from './terrain'
 import type { Emit, PigId, ShotEnd } from './events'
 import { HitBy } from './face/hit'
-import { ENDS_ON_A_MINE, mineTouching } from './bodyTouch'
+import { ENDS_ON_A_MINE, bodied, mineTouching } from './bodyTouch'
 import { touchesDroplet } from './droplet'
 import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import type { SphereBody } from './projectileBody'
@@ -441,7 +441,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // (lib/game/droplet.ts).
       if (world.droplets !== undefined && touchesDroplet(body, world.droplets())) return 'hard'
     }
-    for (const pig of world.pigs()) {
+    for (const pig of bodied(world.pigs(), world.blast?.buildings)) {
       // Never the shooter's own body: the muzzle test in `fire` made the
       // SPAWN POINT live, and a barrel leaned back over the shoulder starts
       // inside the shooter — a pig must not gun itself down. (A bazooka still
