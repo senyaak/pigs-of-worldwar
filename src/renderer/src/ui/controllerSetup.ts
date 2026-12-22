@@ -55,6 +55,7 @@ import type { SpriteSet } from './sprites'
 import { reportFailure } from '../failures/report'
 import { ItemKind, itemBoxes } from './itemBox'
 import { TitledKind, titleBox } from './titleBox'
+import { titleFont } from './titlePrinter'
 
 /** The frontend's 1024×820 squeezed to 640×480 (0x41ADB0, 0x41ADD0). */
 const scaleX = (x: number): number => Math.trunc((x * 640) / 1024)
@@ -158,6 +159,7 @@ export function initControllerSetup(handlers: {
   let bank: Bank = SILENT
   let art: SpriteSet | null = null
   let font: Font | null = null
+  let titled: Font | null = null
   let visible = false
   let phase: SetupPhase = 'gone'
   let wordsShown = false
@@ -299,8 +301,13 @@ export function initControllerSetup(handlers: {
     poster.tick()
   }
 
-  const words = (context: CanvasRenderingContext2D, text: string, box: { x: number; width: number }, y: number): void => {
-    if (!font) return
+  const words = (
+    context: CanvasRenderingContext2D,
+    font: Font,
+    text: string,
+    box: { x: number; width: number },
+    y: number
+  ): void => {
     const line = printable(text)
     font.draw(context, line, Math.round(box.x + shift() + (box.width - font.measure(line)) / 2), y)
   }
@@ -314,18 +321,19 @@ export function initControllerSetup(handlers: {
     context.drawImage(art.get(POSTER[poster.frame()]).image, layout.poster.x + scaleX(x.value), layout.poster.y)
     // The lit row's counter steps whenever the rows are drawn (0x42DF0E).
     litShown = blinkTick(setup)
-    if (!wordsShown || !font) return
-    words(context, feText(SETUP_TITLE), layout.title, layout.title.y)
+    if (!wordsShown || !font || !titled) return
+    const letters = font
+    words(context, titled, feText(SETUP_TITLE), layout.title, layout.title.y)
     shownRows(setup).forEach((row, i) => {
       const lit = row === setup.lit
-      if (!lit || litShown) words(context, feText(ROW_LABEL_TEXT + row), layout.label, layout.rowsY[i])
+      if (!lit || litShown) words(context, letters, feText(ROW_LABEL_TEXT + row), layout.label, layout.rowsY[i])
       const pad = rowTakesPad(row)
       const top = rowTop(i, pad)
       if (lit) lastKeyBox = { x: layout.key.x + shift(), y: top, width: layout.key.width, height: pad ? 2 * layout.padLine : layout.padLine }
       // During a capture the lit row's key blinks with its label (0x42DFFF).
       if (lit && setup.armed && !litShown) return
-      words(context, keyName(row), layout.key, top)
-      if (pad) words(context, padName(row), layout.key, top + layout.padLine)
+      words(context, letters, keyName(row), layout.key, top)
+      if (pad) words(context, letters, padName(row), layout.key, top + layout.padLine)
     })
   }
 
@@ -352,6 +360,7 @@ export function initControllerSetup(handlers: {
         const [shared, posters] = await Promise.all([loadFrontend(), loadSprites(POSTER)])
         bank = shared.bank
         font = shared.plain
+        titled = titleFont(TitledKind.Controls, shared)
         art = {
           get: (name) => (POSTER.includes(name) ? posters.get(name) : shared.art.get(name)),
           frames: (prefix, from, to, digits) => shared.art.frames(prefix, from, to, digits)
