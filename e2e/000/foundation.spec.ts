@@ -19,12 +19,12 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
 
-import { GAME_DIR, PHASE_ENV, TMP, launchApp, openAssets } from '../launch'
+import { GAME_DIR, TMP, launchApp, openAssets } from '../launch'
 import { expect, test } from '../app'
 
-/** The phase chain's .env — created by the app HERE, consumed by every later
- * phase (docs/testing.md): this spec runs first and leaves a located game. */
-const ENV_FILE = PHASE_ENV
+/** A `.env` of this spec's own, which the app creates in the first test and
+ * starts from in the second. The rest of the suite has `PHASE_ENV`. */
+const ENV_FILE = path.join(TMP, 'cold-start', '.env')
 
 test.beforeAll(() => {
   if (!existsSync(path.join(GAME_DIR, 'warhogs_.exe'))) {
