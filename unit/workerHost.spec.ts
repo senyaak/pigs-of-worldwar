@@ -156,9 +156,12 @@ test.describe('the host', () => {
       port.postMessage({ kind: '${ToldKind.Answered}', id, value: 0 })
       setImmediate(() => { throw new Error('after the answer') })
     })`)
-    expect(await run('double', 1)).toBe(0)
-    expect(reports).toEqual([report])
-    await new Promise((resolve) => threads[0].once('exit', resolve))
+    const answer = run('double', 1)
+    const ended = over(threads[0])
+    expect(await answer).toBe(0)
+    // The first of them, and not the only one: the break can come with the answer.
+    expect(reports[0]).toEqual(report)
+    await ended
     expect(reports.slice(1)).toEqual([{ kind: ReportKind.Failure, text: 'running the worker: after the answer' }])
   })
 
