@@ -473,6 +473,10 @@ export interface DebugParts {
    * displacement it produced, this turns a step into a rate.
    */
   frame: () => number
+  /** How many steps the engine has run in this battle, and what is left of the
+   * turn, seconds, the fraction with it — `hud().seconds` is whole ones
+   * (lib/game/snapshot.ts). */
+  clock: () => { step: number; timeLeft: number }
   /**
    * The SHELTER the acting pig is in, the one it could jump into, and whether its
    * model is on the scene at all (lib/game/indoors.ts).
@@ -859,6 +863,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       weather: () => parts.weather(),
       paintWeather: (live) => parts.paintWeather(live),
       frame: () => parts.frame(),
+      clock: () => parts.clock(),
       aftermath: () => parts.aftermath(),
       /** True while the turn is ENDING: the exe's mode 13, WALK AWAY. Nobody
        * can drive, the clock is stopped and `swimming` is how many pigs are
