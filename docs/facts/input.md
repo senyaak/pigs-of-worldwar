@@ -70,6 +70,9 @@ and `e2e/001/controls.spec.ts` for a key rebound.
   `[0x520840]` is raised by every key the window hears (0x47EBAD..0x47ED8B,
   0x480870). The pig map's phases, the loading pig, the briefing and the
   newspaper ask it through `anyKey`, one phase or page a key.
+- `[exe]` **PAGE UP is the network battle's chat key besides**, whatever word
+  holds it and even with none (0x45D8F2..0x45D918; [network-battle.md](network-battle.md)
+  § The chat line). It ends no wait.
 - `F1`, the asset browsers, is the remake's own tool and no binding. The
   training ground's steps are `pow.step(n)` on the console, with no key.
 - `[gap]` **The pad's buttons do nothing in a battle yet**:

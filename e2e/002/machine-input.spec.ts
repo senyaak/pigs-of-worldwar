@@ -124,6 +124,7 @@ const firstWalk = async (poll: boolean): Promise<WalkRun> => {
     },
     up: () => true,
     drives: () => true,
+    chatKey: () => {},
     paused: () => false,
     togglePause: () => {},
     pauseVerb: () => {}

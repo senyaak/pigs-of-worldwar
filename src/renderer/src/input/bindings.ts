@@ -42,6 +42,10 @@ export const WORD_ACTIONS: readonly Action[] = [
 /** Every word, in the order the controller tests them (0x45D74C..0x45D8EB). */
 const EVERY_WORD: readonly BindingWord[] = Array.from({ length: WORDS }, (_, word) => word)
 
+/** The network battle's chat key, PAGE UP: a key of its own that no binding
+ * moves, read besides whatever word holds it (0xC9, 0x45D8F2..0x45D918). */
+const CHAT_KEY = 0xc9
+
 /**
  * What a key is to the battle: the action of every word that holds it in the
  * bindings in force (`[0x5208D8]`, copied to the battle's side,
@@ -52,7 +56,8 @@ const EVERY_WORD: readonly BindingWord[] = Array.from({ length: WORDS }, (_, wor
 export function battleKeys(event: Pick<KeyboardEvent, 'code'>): readonly Action[] {
   const scan = SCAN_CODES.get(event.code)
   if (scan === undefined) return []
-  return EVERY_WORD.filter((word) => bindings.keys[word] === scan).map((word) => WORD_ACTIONS[word])
+  const words = EVERY_WORD.filter((word) => bindings.keys[word] === scan).map((word) => WORD_ACTIONS[word])
+  return scan === CHAT_KEY ? [...words, 'chatLine'] : words
 }
 
 /**
