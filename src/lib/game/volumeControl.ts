@@ -1,7 +1,7 @@
 // VOLUME CONTROL's rules — record 20, kind 7: MODE, MASTER, SFX, VOICES.
 //
 // The overlay AUDIO opens on OPTIONS (`frontend/options-family.md`). Its four
-// rows are fetext 74's items, 75..78 (`frontend/menus.js`, record 20), and a
+// rows are record 20's items, fetext 75..78 (`frontend/menus.js`), and a
 // press on them is the one routine 0x42B380(±1), which LEFT and RIGHT call
 // (0x42AB50, 0x42A9B0) and SELECT reaches on MODE alone (action 19 →
 // 0x42B780). Its four arms are the jump table at 0x42B5C4, one per row.
@@ -13,9 +13,6 @@
 // (`lib/game/armySettings.ts`).
 //
 // Pure: state in, state out. No canvas, no audio, no Electron.
-
-/** fetext: the overlay's title, VOLUME CONTROL (record 20's own). */
-export const VOLUME_TITLE = 74
 
 /** The four rows, top to bottom — the jump table's own order (0x42B5C4). */
 export enum VolumeRow {

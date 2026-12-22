@@ -267,10 +267,10 @@ export interface Bar {
   choose?(): void
 }
 
-/** The frontend's three shades of CHARS2, which an overlay writes in too. */
+/** The two of the frontend's shades of CHARS2 an overlay writes in: the light
+ * and the dark. */
 export interface OverlayFonts {
   lit: Font
-  plain: Font
   off: Font
 }
 
@@ -802,7 +802,7 @@ export function initBarScreen(config: {
       context.fillStyle = `rgba(0, 0, 0, ${((dim / DIM_TICKS) * DIM_SHADE).toFixed(3)})`
       context.fillRect(0, 0, SCREEN.width, SCREEN.height)
     }
-    if (config.overlay) config.overlay.draw(context, { lit, plain, off })
+    if (config.overlay) config.overlay.draw(context, { lit, off })
 
     // The frontend's particles, over everything (ui/particles/list.ts).
     drawParticles(context)
