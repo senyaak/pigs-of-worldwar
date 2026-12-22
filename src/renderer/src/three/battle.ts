@@ -33,6 +33,7 @@ import type {
 } from '../api'
 import type { FloatingNumber, MarkLetters, PigPlate, PlatesFade } from '../contracts/overlay'
 import type { SceneSound } from '../contracts/sound'
+import type { Made } from '../pieces/made'
 import type { SoundFlags } from '../../../lib/game/network/frameRecord'
 import { ONE_MACHINE } from '../../../lib/game/network/netBattle'
 import type { LeavePort } from '../../../lib/game/network/netBattle'
@@ -89,7 +90,7 @@ import { buildSky } from './sky'
 import { advanceSkyFade, createSkyFadeClock } from './skyFade'
 import { fieldSquad } from './squad'
 import type { SoldierArt } from './squad'
-import { buildTerrain } from './terrain'
+import { dressGround, layGround } from './terrain'
 import type { Terrain } from './terrain'
 import { createTween } from './tween'
 import { createWear } from './wear'
@@ -255,6 +256,12 @@ export interface BattleSceneParts {
   /** In a network battle, what a departure reads of the network object
    * (lib/game/network/netBattle.ts); null in a battle of one machine. */
   network: LeavePort | null
+  /** Everything the scene is made of, as it is made: what lets go of it all,
+   * whole or half built. `BattleScene.dispose` is its `release`. */
+  made: Made
+  /** Between two pieces of the building: the page may draw. Rejects when the
+   * battle was put away meanwhile, and nothing more is built. */
+  turn: () => Promise<void>
 }
 
 /** What a frame's stepping is handed. */
@@ -282,7 +289,16 @@ export const OWN_STEPS: BattleSteps = {
   }
 }
 
-export function buildBattle(parts: BattleSceneParts): BattleScene {
+/**
+ * The battle built IN PIECES, the page let draw between two of them: the sky,
+ * the ground, what lies and stands on it, the squads, the engine, the art that
+ * shows what it moves (docs/facts/loading-page.md § What a load costs). Their
+ * order is the battle's own and the same in every load.
+ *
+ * Whoever calls it holds the scene's frames till it is done (`SceneHost.holds`):
+ * a half-built scene is neither stepped nor drawn.
+ */
+export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene> {
   const {
     host,
     assets,
@@ -300,17 +316,19 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     running,
     paused,
     steps: stepping,
-    network
+    network,
+    made,
+    turn
   } = parts
   const root = new THREE.Group()
   root.rotation.x = Math.PI
 
   // The sky goes in FIRST so it is the scene's first child, though what
   // actually keeps it behind everything is its own render order (three/sky.ts).
-  const sky = assets.sky ? buildSky({ root, sky: assets.sky }) : null
+  const sky = assets.sky ? made.keep(buildSky({ root, sky: assets.sky })) : null
   // The mood's fog is a table, not an asset: it is set whether the dome
   // loaded or not, as the exe's `afSetFog` is once every battle (three/fog.ts).
-  const fog = buildFog({ scene: host.scene, fog: skyFogFor(map) })
+  const fog = made.keep(buildFog({ scene: host.scene, fog: skyFogFor(map) }))
   /** Where the targeting view's sky fade stands, and the time toward its next
    * step (three/skyFade.ts). */
   const skyFade = createSkyFadeClock()
@@ -318,30 +336,40 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   // effect and lives on the camera's own plane, so the game-space flip has
   // nothing to say about it (three/weather.ts).
   const weather = assets.weather
-    ? buildWeather({
-        scene: host.scene,
-        camera: host.camera,
-        ...assets.weather,
-        screen: { width: host.canvas.width, height: host.canvas.height },
-        ...WEATHER_DEFAULTS
-      })
+    ? made.keep(
+        buildWeather({
+          scene: host.scene,
+          camera: host.camera,
+          ...assets.weather,
+          screen: { width: host.canvas.width, height: host.canvas.height },
+          ...WEATHER_DEFAULTS
+        })
+      )
     : null
 
-  const terrain: Terrain = buildTerrain(assets.blocks, assets.terrainTextures)
-  // buildTerrain wraps in its own converted group; unwrap into ours. Its
+  await turn()
+  const laid = layGround(assets.blocks, assets.terrainTextures)
+
+  await turn()
+  const terrain: Terrain = made.keep(dressGround(laid, assets.terrainTextures))
+  // The ground comes in its own converted group; unwrap into ours. Its
   // one child is the inner game-space group — ground and water together.
   root.add(terrain.group.children[0])
+
+  await turn()
   /** …and the water the player sees through every tile the ground leaves out:
    * the library's one grid under the whole map (three/waterGrid.ts). */
-  const waterGrid = createWaterGrid(root, assets.blocks, assets.terrainTextures, assets.water)
+  const waterGrid = made.keep(createWaterGrid(root, assets.blocks, assets.terrainTextures, assets.water))
 
   // Whatever the map stands on its ground: trees, crates, bridges, and on
   // the training map the dummies and the gate.
-  const props = buildMapProps(assets.objects, assets.props)
+  const props = made.keep(buildMapProps(assets.objects, assets.props))
   root.add(props.group)
   // What could stand between the camera and the pig (`battle/seeThrough.ts`).
   const blockers = buildBlockers(assets)
-  const squad = fieldSquad(assets, game.players.map((player) => player.pigs), query, root)
+
+  await turn()
+  const squad = made.keep(fieldSquad(assets, game.players.map((player) => player.pigs), query, root))
   // A pig that starts OFF THE FIELD is not drawn until it comes in: its drawn
   // byte is cleared by the constructor's off-field arm (0x466FB9,
   // `objects/getting-inside.md`). Off the scene like a finished body, and back
@@ -349,13 +377,13 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   for (const pig of game.players.flatMap((player) => player.pigs)) if (game.waiting(pig)) squad.bury(pig.id)
   // The level opens with whoever the map's markers say drops in. Built after
   // the squad because it LIFTS them off it.
-  const dropInArt = createDropInArt(squad, assets.canopy)
+  const dropInArt = made.keep(createDropInArt(squad, assets.canopy))
   /** …and every pig's face, rolled off its clip, health and poison
    * (three/faces.ts). */
-  const faces = createFaces(squad, assets.faces)
+  const faces = made.keep(createFaces(squad, assets.faces))
   /** The canopy art a descent wears, and the record it lifts (three/airDrop). */
-  const airDropArt = createAirDropArt(props, assets.canopy)
-  const marker = buildMarker(root)
+  const airDropArt = made.keep(createAirDropArt(props, assets.canopy))
+  const marker = made.keep(buildMarker(root))
   const chase = createChase(host.camera, query, (x, y, z) => {
     // What the projectile camera swings around: the map's boxes, and the
     // ground itself where it stands above the line. `surface` rather than
@@ -368,13 +396,13 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   })
   /** …and the puff each hoof throws, heard off the step itself
    * (three/hoofPuffs.ts). */
-  const hoofPuffArt = createHoofPuffArt(root)
+  const hoofPuffArt = made.keep(createHoofPuffArt(root))
   /** …and the puffs a hurt pig lets go, heard off the engine's `smoked`
    * (three/hurtSmokeArt.ts). */
-  const hurtSmokeArt = createHurtSmokeArt(root)
+  const hurtSmokeArt = made.keep(createHurtSmokeArt(root))
   /** …and the marker a placed target leaves, heard off the engine's
    * `targetPlaced` (three/targetMarkerArt.ts). */
-  const targetMarkerArt = createTargetMarkerArt(root, assets.ptp1)
+  const targetMarkerArt = made.keep(createTargetMarkerArt(root, assets.ptp1))
 
   /**
    * The SCENE's subscription: everything the engine announces that has to be
@@ -388,7 +416,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
    */
   /** 50 JETPACK: the pack worn and let go, its exhaust and its puff
    * (three/jetpackArt.ts). Before the listeners, which hand it the let-go. */
-  const jetpackArt = createJetpackArt(root, (name) => props.spawn(name))
+  const jetpackArt = made.keep(createJetpackArt(root, (name) => props.spawn(name)))
   listen({
     bus,
     props,
@@ -404,6 +432,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     faces,
     remainsArt: () => remainsArt
   })
+
+  await turn()
   /**
    * The battle itself, assembled: the terrain, the map's script, the
    * projectiles, the effects, the drop-in and the frame's own order of events —
@@ -413,6 +443,10 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
    */
   const link = createBrainLink()
   const brain = remoteBrainFor(link, map, assets.objects)
+  // The AI's process is told the battle is over and the reply subscription goes
+  // with it (lib/game/brainPort.ts). The process itself stays up for the next
+  // battle; main kills it with the window.
+  made.undo(() => brain.close())
   const engine = createEngine({
     world: {
       game,
@@ -443,6 +477,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   const { battle, scenery, obstacles, anim, swings, heals, shots, grenades, mines, effects, numbers, airDrops, dropIn } =
     engine
   link.field = obstacles
+
+  await turn()
   /** The mixers, brought into line once a frame with what the engine says each
    * pig is wearing (three/wear.ts). */
   const wear = createWear(squad, assets.clips)
@@ -451,62 +487,63 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   dropInArt.draw(engine.snapshot().pigs.filter((one) => one.arriving), (one) => one)
 
   host.scene.add(root)
+  made.undo(() => host.scene.remove(root))
   host.camera.near = 10
   host.camera.far = 100_000
   host.camera.fov = FIELD_OF_VIEW
   host.camera.updateProjectionMatrix()
 
   /** The weapons in hand, one mesh per pig that has one out. */
-  const weapons = createHeldWeapons(HAND)
+  const weapons = made.keep(createHeldWeapons(HAND))
   /** The bands, puffs and sprites that show what the engine's effect field is
    * running (three/effects.ts). */
-  const effectArt = createEffectArt(root, () => host.canvas.height)
+  const effectArt = made.keep(createEffectArt(root, () => host.canvas.height))
   /** …and the sprites that show its coloured puffs (three/colouredPuffArt.ts). */
-  const colouredPuffArt = createColouredPuffArt(root, () => host.canvas.height)
+  const colouredPuffArt = made.keep(createColouredPuffArt(root, () => host.canvas.height))
   /** The field of view the camera had before anything magnified it. */
   const openFov = FIELD_OF_VIEW
   /** The spheres that show the bullets (three/shots.ts). */
-  const bulletArt = createBulletArt(root)
+  const bulletArt = made.keep(createBulletArt(root))
   /** The grenade models and the smoke behind them (three/grenades.ts). */
-  const grenadeArt = createGrenadeArt(root, (name) => props.spawn(name))
+  const grenadeArt = made.keep(createGrenadeArt(root, (name) => props.spawn(name)))
   /** …and the rounds that wear a model of their own, the 15 ROCKET's
    * `WE_ROCKT`, nose along the flight (three/rocketArt.ts). */
-  const rocketArt = createRocketArt(root, (name) => props.spawn(name))
+  const rocketArt = made.keep(createRocketArt(root, (name) => props.spawn(name)))
   /** …and the smoke behind the GUIDED and HOMING MISSILES
    * (three/missileTrails.ts)… */
-  const missileTrails = createMissileTrails(root)
+  const missileTrails = made.keep(createMissileTrails(root))
   /** …and the guided one's body, `WE_ROCKT` like the ROCKET's round
    * (three/rocketArt.ts). */
-  const missileRocket = createRocketArt(root, (name) => props.spawn(name))
+  const missileRocket = made.keep(createRocketArt(root, (name) => props.spawn(name)))
   /** …and the HOMING MISSILE's body, row 423's `WE_ROCKT` (three/rocketArt.ts). */
-  const homingRocket = createRocketArt(root, (name) => props.spawn(name))
+  const homingRocket = made.keep(createRocketArt(root, (name) => props.spawn(name)))
   /** …and the trodden mines and the laid ones, which wear the MAP's own
    * `WE_APMIN` (three/mineArt.ts). */
-  const mineArt = createMineArt(root, (name) => props.spawn(name))
+  const mineArt = made.keep(createMineArt(root, (name) => props.spawn(name)))
   /** …and the ground a detector sees the buried ones in (three/mineGround.ts). */
-  const mineGround = createMineGround(root, terrain, assets.mineGround)
+  const mineGround = made.keep(createMineGround(root, terrain, assets.mineGround))
   /** …and the spot on the ground under every pig, pickup and projectile
    * (three/shadowArt.ts). */
-  const shadowArt = createShadowArt(root, assets.shadow)
-  const laterLooks = standLaterLooks(root)
+  const shadowArt = made.keep(createShadowArt(root, assets.shadow))
+  made.keep(standLaterLooks(root))
   /** …and the marks lying on it, the hooves' prints (three/groundMarkArt.ts). */
-  const groundMarkArt = createGroundMarkArt(root, assets.groundMarks)
+  const groundMarkArt = made.keep(createGroundMarkArt(root, assets.groundMarks))
   /** …and the "!" and the countdowns hung over them (three/projectileMarks.ts). */
-  const markArt = createMarkArt(root, letters)
+  const markArt = made.keep(createMarkArt(root, letters))
   /** …and the boots a finished death leaves on the spot (three/remains.ts). */
-  const remainsArt = createRemainsArt(root, (name) => props.spawn(name))
+  const remainsArt = made.keep(createRemainsArt(root, (name) => props.spawn(name)))
   /** …and the DISGUISES — a bush where a hidden pig stands
    * (three/decoyArt.ts). */
-  const decoyArt = createDecoyArt(root, (name) => props.spawn(name))
+  const decoyArt = made.keep(createDecoyArt(root, (name) => props.spawn(name)))
   /** …and the MOUNTS: a hull driven, a gun turned, and the barrel hung on
    * each that has one (three/mountArt.ts). */
-  const mountArt = createMountArt(assets.objects, props)
+  const mountArt = made.keep(createMountArt(assets.objects, props))
   /** …and the AIR STRIKE's airships (three/airshipArt.ts). */
-  const airshipArt = createAirshipArt(root, (name) => props.spawn(name))
+  const airshipArt = made.keep(createAirshipArt(root, (name) => props.spawn(name)))
   /** …and the airship the battle sends by itself (three/airshipArt.ts). */
-  const ambientArt = createAirshipArt(root, (name) => props.spawn(name))
+  const ambientArt = made.keep(createAirshipArt(root, (name) => props.spawn(name)))
   /** …and the birds, bees, butterflies and leaping fish (three/animalArt.ts). */
-  const animalArt = createAnimalArt(root, (name) => props.spawn(name))
+  const animalArt = made.keep(createAnimalArt(root, (name) => props.spawn(name)))
   /**
    * …and everything else the engine moves that has an IDENTITY: what is in the
    * air, what is coming down under a canopy, and the spot a blow left behind
@@ -745,6 +782,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     chooseBodies(core)
   }
   host.onFrame.add(onFrame)
+  made.undo(() => host.onFrame.delete(onFrame))
 
   exposeDebug(core)
 
@@ -760,49 +798,6 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     charging: battle.charging,
     scoped: () => state.now.scoped,
     trainingStep: (step) => trainingStep(core, step),
-    dispose() {
-      host.onFrame.delete(onFrame)
-      // The AI's process is told the battle is over and the reply
-      // subscription goes with it (lib/game/brainPort.ts). The process itself
-      // stays up for the next battle; main kills it with the window.
-      brain.close()
-      host.scene.remove(root)
-      sky?.dispose()
-      fog.dispose()
-      weather?.dispose()
-      terrain.dispose()
-      props.dispose()
-      dropInArt.dispose()
-      faces.dispose()
-      marker.dispose()
-      effectArt.dispose()
-      colouredPuffArt.dispose()
-      hoofPuffArt.dispose()
-      hurtSmokeArt.dispose()
-      targetMarkerArt.dispose()
-      bulletArt.dispose()
-      grenadeArt.dispose()
-      missileTrails.dispose()
-      missileRocket.dispose()
-      homingRocket.dispose()
-      jetpackArt.dispose()
-      rocketArt.dispose()
-      mineArt.dispose()
-      markArt.dispose()
-      mineGround.dispose()
-      shadowArt.dispose()
-      laterLooks.dispose()
-      groundMarkArt.dispose()
-      waterGrid.dispose()
-      remainsArt.dispose()
-      decoyArt.dispose()
-      mountArt.dispose()
-      airshipArt.dispose()
-      ambientArt.dispose()
-      animalArt.dispose()
-      airDropArt.dispose()
-      weapons.dispose()
-      squad.dispose()
-    }
+    dispose: made.release
   }
 }

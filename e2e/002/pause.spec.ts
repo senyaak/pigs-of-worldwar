@@ -274,8 +274,8 @@ test('the volume bars draw the white track OVER the red fill, as the exe does', 
   // colours — the fill is drawn first (0x45AE57) and the full track second at
   // the same point (0x45B0BF), the unlit rows' pair the same way (0x45B16C,
   // 0x45B232), so the track covers the level: no red shows inside a bar, lit
-  // or not, though both volumes stand at 100 and their fill is all twenty
-  // cells. The fix, the track first, is a patch switched off
+  // or not, though both volumes stand at 80 and their fill is sixteen of the
+  // twenty cells. The fix, the track first, is a patch switched off
   // (docs/facts/exe-fixes.md, lib/game/patches.ts `pauseBar`).
   for (const row of [1, 2]) {
     const ink = await barInk(page, row)
@@ -343,7 +343,15 @@ test('the volumes step in fives and stop at both ends', async ({ app }) => {
       return (pow?.battle?.menu() ?? { master: -1, sfx: -1 }) as { master: number; sfx: number }
     })
 
-  expect(await level()).toMatchObject({ master: 100 })
+  // A battle opens on the army's levels times ten, 80 and 80 for one nobody has
+  // touched (exe: 0x426E22..0x426E2F, 0x4307D6..0x4307FD) and lower after
+  // whatever an earlier spec set, so MASTER is walked up to its stop first.
+  const opened = await level()
+  expect(opened.master % 10).toBe(0)
+  for (let at = opened.master; at < 100; at += 5) {
+    await tap(page, 'turnRight')
+    expect(await level()).toMatchObject({ master: at + 5 })
+  }
   // The turning keys work a slider, and RIGHT on a full one is refused by the
   // clamp rather than by the key.
   await tap(page, 'turnRight')
@@ -351,7 +359,7 @@ test('the volumes step in fives and stop at both ends', async ({ app }) => {
   await tap(page, 'turnLeft')
   expect(await level()).toMatchObject({ master: 95 })
   // The two sliders are separate: stepping one leaves the other where it was.
-  expect(await level()).toMatchObject({ sfx: 100 })
+  expect(await level()).toMatchObject({ sfx: opened.sfx })
   await tap(page, 'pause')
   expect(app.errors()).toEqual([])
 })
