@@ -22,13 +22,16 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, holding, nextTurn, press, release, warp, weaponOut } from '../controller'
+import { beginTurn, holding, nextTurn, warp, weaponOut } from '../controller'
+import { chargeAndFire } from '../gauge'
+import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
 import { parsePog } from '../../src/lib/formats/pog'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { SPAWNED_MODELS, projectileModel } from '../../src/lib/game/ammo'
+import { GAUGE_STEP } from '../../src/lib/game/gauge'
 import { weaponModelName } from '../../src/lib/game/weapons'
 
 const GRENADE = 19
@@ -181,22 +184,6 @@ const outFromPig = (page: Page): Promise<number> =>
     return Math.hypot(lob.x - pig.x, lob.z - pig.z)
   })
 
-/** How full the gauge is, 0 when nothing is charging (lib/game/gauge.ts). */
-const charging = (page: Page): Promise<number> =>
-  page.evaluate(() => {
-    const { pow } = window
-    if (!pow || !pow.debug) throw new Error('no battle scene is up')
-    const charge = pow.debug.charging()
-    return charge === null ? 0 : charge
-  })
-
-const pause = (page: Page, wanted: boolean): Promise<void> =>
-  page.evaluate((wanted) => {
-    const { pow } = window
-    if (!pow || !pow.battle) throw new Error('no battle scene is up')
-    pow.battle.pause(wanted)
-  }, wanted)
-
 /** The frozen frame from just above and beyond the lob, looking back at it
  * over its own shoulder — the pig is behind it, not in front — drawn with its
  * mesh and without, at a grid of pixels around where its centre projects. */
@@ -238,8 +225,8 @@ const withAndWithout = (
   }, lob)
 
 /** Throw `skill` at a third of the gauge on CAMP from 900 short of its first
- * dummy, on a turn already begun; freeze the frame once it is clear of the
- * pig, and hand back what is drawn for it and what that changes on the
+ * dummy, on a turn already begun; on the first step it is clear of the pig,
+ * the clock held, hand back what is drawn for it and what that changes on the
  * canvas. */
 const throwAndLook = async (
   page: Page,
@@ -252,24 +239,18 @@ const throwAndLook = async (
   await expect.poll(() => holding(page)).toBe(skill)
   await weaponOut(page)
 
-  // A third of the gauge: out of the pig's reach, short of the dummy.
-  await press(page, 'fire')
-  try {
-    await expect.poll(() => charging(page), { timeout: 4000 }).toBeGreaterThan(0.3)
-  } finally {
-    await release(page, 'fire')
-  }
-  await expect
-    .poll(() => outFromPig(page), { timeout: 5000, message: 'the lob to get clear of the pig' })
-    .toBeGreaterThan(250)
-  await pause(page, true)
-  try {
-    const drawn = await lobMeshes(page)
-    expect(drawn, 'one lob on the scene').toHaveLength(1)
-    return { drawn, seen: await withAndWithout(page, drawn[0]) }
-  } finally {
-    await pause(page, false)
-  }
+  // A third of the gauge, 0x550: out of the pig's reach, short of the dummy.
+  await holdClock(page)
+  await chargeAndFire(page, 17 * GAUGE_STEP)
+  // It leaves when the pig's line is over, up to 5.83 s of the SOUND's time
+  // (exe: speech/line-handle.md § How long the shot waits, 0x46DBD6), and a held
+  // clock may be stepped through many times that meanwhile.
+  await advanceUntil(page, 'the lob to get clear of the pig', async () => (await outFromPig(page)) > 250, 120_000)
+  const drawn = await lobMeshes(page)
+  expect(drawn, 'one lob on the scene').toHaveLength(1)
+  const seen = await withAndWithout(page, drawn[0])
+  await letClockGo(page)
+  return { drawn, seen }
 }
 
 test('a thrown grenade is drawn as WE_GRE2, and its mesh is on the canvas', async ({ app }) => {
