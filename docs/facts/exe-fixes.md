@@ -854,9 +854,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   is written: it would have to say where and how a message that arrives is
   shown in a battle, and the exe has no picture of one.
 - **Small letters typed in a battle come out as slivers and accents.** The
-  network battle's chat line prints what is typed as it was typed (0x45B80A..0x45B875),
-  where the lobby's box makes capitals of it (0x431D90), and the battle's font
-  has no small letters: their places hold narrow blanks and accented capitals.
+  network battle's chat line prints what is typed as it was typed
+  (0x45B80A..0x45B875), where the lobby's box makes capitals of it (0x431D90),
+  and the battle's font has no small letters: their places hold slivers, four
+  marks and accented capitals.
   Source: `frontend/network-chat.md` § The battle: typing; #719. Built as the
   exe has it: `battleLineShown` in `lib/game/network/battleLine.ts`, pinned by
   `unit/battleLine.spec.ts` ([network-battle.md](network-battle.md)). No patch

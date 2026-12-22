@@ -144,11 +144,14 @@ what crosses the wire and how the steps are kept together are the remake's
   does nothing (0x497A90). `lib/game/network/battleLine.ts`,
   `ui/network/battleTyping.ts`.
 - `[exe]` **What is typed is printed as typed**, where the lobby makes capitals
-  of it, and the battle's font has no small letters: `a` to `k` come out as
-  slivers a pixel to six wide, `l` to `z` as accented capitals, and a character
-  past the font's table, every accented one included, as nothing (0x45B80A..0x45B875; the
-  library's draw indexes the table by the character, 0x1000DC80). A defect,
-  built as it is ([exe-fixes.md](exe-fixes.md)).
+  of it, and the battle's font has no small letters: `a` to `j` come out as
+  slivers, `k` to `n` as `¡ © ® ¿`, `o` to `z` as accented capitals
+  (0x45B80A..0x45B875; the library's draw indexes the font's table by the
+  character, 0x1000DC80). A defect, built as it is
+  ([exe-fixes.md](exe-fixes.md)).
+- `[gap]` **A tab or an accented capital typed there** reads outside the font's
+  table in the exe, and what that puts on the screen was not measured. Here
+  nothing is drawn for it.
 - `[exe]` **While it is open the pig's keys do nothing** (0x45DB73..0x45DB95),
   and nor does the pause (0x490252).
 - `[exe]` **PAGE UP again, or the start of this player's own turn, shuts it**,
