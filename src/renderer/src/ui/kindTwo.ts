@@ -584,7 +584,9 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     // at kind 2's points and neither is crossed by the steam (0x419320).
     for (let i = 0; i < due; i++) {
       advance()
-      // The kind's update asks no widget for a frame: the reel is input's.
+      // The reel is input's. The one frame this kind's update asks for is the
+      // name band's (0x424101), which does not walk yet
+      // (senyaak/pigs-of-worldwar#839).
       walkRecord(driveOn.phase() === 'leaving' || driveOn.phase() === 'gone')
       tickParticles({ kind: FrontendKind.Team })
     }

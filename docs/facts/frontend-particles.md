@@ -45,9 +45,8 @@
   as they turn over (0x423F57..0x423F75), the confirm box's box and band
   (0x4246BD, 0x4246DB), the name entry's panel (0x424F2D). LOAD ARMY and SAVE
   ARMY ask for their panel every tick (0x425262), so it stays down until the
-  panel is open, four ticks for its four frames. SELECT TEAM and
-  MULTI-PLAYER, the level lists, the pig menu and CAREER PATH ask for
-  nothing.
+  panel is open, four ticks for its four frames. The level lists, the pig
+  menu and CAREER PATH ask for nothing.
 - `[gap]` **LOAD ARMY's and SAVE ARMY's flag is down for one tick, not four**,
   until [#1612](https://github.com/senyaak/pigs-of-worldwar/issues/1612): the
   remake's widgets reach any frame in a single step (`ui/frames.ts`), so the
@@ -55,6 +54,10 @@
 - `[gap]` **The squad's own asks are missing.** Its update asks for two pieces
   of the furniture as they come in (0x424C06, 0x424C4F); the remake's squad
   screen does not move them, so its flag stays up on those ticks.
+- `[gap]` **SELECT TEAM's and MULTI-PLAYER's ask is missing.** Their update
+  asks for the name band's first frame as the screen comes in (0x424101), which
+  drops the flag for one tick; the remake's band does not walk, to be built in
+  [#839](https://github.com/senyaak/pigs-of-worldwar/issues/839).
 - `[exe]` **A key never drops it for the particles.** A needle or a lamp the
   light sends to another frame is asked for in 1, and 2 sets the flag again
   before anything a tick reads it.
