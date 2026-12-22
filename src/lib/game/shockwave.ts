@@ -1,8 +1,9 @@
 // SHOCKWAVE — skill 56, the ACE's unlimited push.
 //
 // Only class 16, the ACE, carries it (lib/game/kits.ts), and the ACE is an
-// enemy on FINAL; a player gets one by stealing it, from the ACE's death
-// spill or off the random drop (docs/facts/weapons/reachable.md). Read in
+// enemy on FINAL; a player gets one only by stealing it: a death spills no kit
+// slot, and the random drop that lists it never makes a crate on a shipped map
+// (docs/facts/weapons/reachable.md). Read in
 // `weapons/fire/hero-five.md`, the arm **0x47CCA0** off the fire table at
 // 0x47CF8C, and it is the SUICIDE's arm (lib/game/suicide.ts) with the pig
 // left standing:

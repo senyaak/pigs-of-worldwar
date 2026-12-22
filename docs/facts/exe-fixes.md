@@ -775,6 +775,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   `anim/pause-sound.md` § The unmute, `anim/audio-events.md` § Where the sound
   is; #714. Built as the exe has it: `unmute` in `audio/ears.ts`, pinned by
   `unit/pauseSound.spec.ts` ([pause.md](pause.md)). No patch is written.
+- **A line of speech stopped in mid-refill freezes the game for a tenth of a
+  second. Not reproduced: a thread race.** A line plays from a stream that
+  Windows' timer thread refills every 200 ms under a lock (0x43CF41,
+  0x43D810). The stop, which ends every line, played out or cut, takes the
+  same lock before it kills the timer; when a refill holds it, the stop waits
+  for it with a flat `Sleep(100)` on the thread that called it, the game's own
+  (0x43DDAF..0x43DDBB), so no picture is drawn and no input taken meanwhile.
+  Only the timing of the two threads decides it, never a state of the game: the
+  same play can stall once and not the next time. So nothing deterministic can
+  be built, the core stops a line at once (`stop` in `audio/speech.ts` and
+  `audio/sarge.ts`, `cut` in `audio/pigVoice.ts`), and no patch is needed.
+  Source: `speech/stream-stop.md` § The stop 0x43DD80; #780.
 - **The local player's aim dial keeps the last weapon's face after a quick
   menu.** The face, the stops and the needle's first angle are chosen for that
   side only when the skill menu shuts with the weapon slot's counter at 0
