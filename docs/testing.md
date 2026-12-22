@@ -172,7 +172,8 @@ expires.**
 - No `page.waitForTimeout()`, no sleeps, no raised default timeouts on clicks
   and assertions. Web-first assertions (`expect(locator).…`) auto-wait with the
   short default from `playwright.config.ts` — that is the only waiting a
-  normal interaction is allowed.
+  normal interaction is allowed. Time the game itself has to run is stepped, on
+  [the held clock](#the-held-clock).
 - Every launch goes through `e2e/launch.ts`, which attaches listeners
   **before the page runs**: uncaught renderer errors (`pageerror`),
   `console.error` output, and the main process's stdout/stderr. A dead
@@ -283,6 +284,56 @@ never plays on, so the line never ends — and the shot waits out that line
 reads once the thing to be read is up, as `e2e/002/bazooka-jets.spec.ts` does
 (#453).
 
+## The held clock
+
+"Let the battle run a second" is a second of the GAME's. A spec holds the app's
+time and steps it by hand (`e2e/heldClock.ts`), and the second is the same on a
+busy machine and an idle one:
+
+```ts
+await holdClock(page)               // stopped, on a drawn frame
+await press(page, 'walkForward')    // …the controller's helpers work as ever
+await advance(page, 1000)           // one second; resolves with its last frame drawn
+await advanceUntil(page, 'the barrel cam', async () => (await viewOf(page)) === 'barrel')
+await letClockGo(page)              // …and it runs on from there
+```
+
+- **Hold it once the state to start from is up** (`openBattle`, `swapMap`, a
+  menu walk), and only for as long as time is the matter. The shared app's
+  fixture lets it go after every spec, a failed one too.
+- **A frame is one step of the engine**, a sixtieth of a second, so
+  `advanceUntil` reads on every step and a key let go after it is let go on the
+  very step the state came. Its fourth argument is the most game time it may
+  take. A frontend screen ticks once every 40 ms of it, as it always does.
+- **Nothing moves between two calls**, so a reading over `page.evaluate` is as
+  good as one inside the page, and `expect.poll` waits for nothing: it has no
+  time to poll over. Use `advanceUntil`.
+- **`press`, `release` and `tap` step the two frames they wait for** on a held
+  clock, `hold`'s duration is the game's, and `chooseSkill`, `skipTurn`,
+  `landed` and the rest step as far as they need.
+- **A sampler on `requestAnimationFrame`** (below) needs somebody to step under
+  it: `Promise.all([sampler, advance(page, ms)])`, the sampler first
+  (`e2e/002/camera.spec.ts`).
+
+**It holds the page's time only**: `performance.now`, `Date`,
+`requestAnimationFrame` and the timers. What runs on, and what a spec waits on
+instead, before the hold or with the clock let go:
+
+| not held | wait on |
+| - | - |
+| the sound: a line ends on the audio context's own time, and what waits for a line (a shot, the turn's end) waits for the machine's | `instructorDone`, `pow.saying()`, `pow.audio()` |
+| the brain's process: it answers in the machine's time, while the battle's patience with it (`BRAIN_PATIENCE`, `lib/game/brainPort.ts`) is counted in the held one | `pow.debug.brain()`'s `answered` |
+| the main process: files, saves, the network | the action's end (`pow.open`), the promise asked, the state it brings |
+| a timer set before the page's first hold: a timeout still rings once, an interval still repeats | the state it brings |
+
+Playwright's own `page.clock` is not used: put into a page that is already
+running, it starts `performance.now` again from nought, and every clock the
+battle keeps then waits for the time it had already seen (measured for #1482:
+not one engine step in three seconds, resumed or stepped), and it cannot be
+taken off the shared app again.
+
+`e2e/002/held-clock.spec.ts` holds the clock to all of this.
+
 ## Numbers the game can move are floors
 
 Specs run against the real installation, read-only, with counts asserted as
@@ -306,7 +357,8 @@ flight, and a busy machine lands it late. Two specs flaked that way for months
 not in front is throttled), records every frame, and the spec asserts on the
 sequence: the grenade's fuse on the first frame the lob exists
 (`e2e/002/grenade.spec.ts`), and TNT's charge against the clip's own phase
-(`e2e/002/mines.spec.ts`).
+(`e2e/002/mines.spec.ts`). On [the held clock](#the-held-clock) no step runs
+while a reading is in flight, and `advanceUntil` reads on every one.
 
 ## Drive the game through its controller, not through keys
 
