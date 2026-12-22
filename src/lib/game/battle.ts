@@ -38,6 +38,7 @@ import { tireEveryone } from './battle/exertion'
 import { fireButton, refuseCharge } from './battle/firing'
 import { pressTicks } from './pressView'
 import { airDrop, answerContact, fling, motionOf, spin, still, wallAtTurnStart } from './battle/flight'
+import { inTheDoor } from './battle/doorClip'
 import { climbingIn, doorAfterBlow } from './battle/doorCut'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
@@ -665,7 +666,10 @@ export function createBattle(parts: BattleParts): Battle {
     // (lib/game/battle/exertion.ts).
     tireEveryone(core, delta)
     // …and every pig's door scan, which its own update runs (lib/game/indoors.ts).
-    for (const pig of core.everyone()) parts.indoors.doorScan(pig)
+    for (const pig of core.everyone()) {
+      if (inTheDoor(state, pig)) parts.indoors.carried(pig)
+      else parts.indoors.doorScan(pig)
+    }
     // …and a passenger a carrier's EJECT put out glides off its side in every
     // mode, the turn's end included (lib/game/ejectPig.ts).
     core.ejects.update(delta)

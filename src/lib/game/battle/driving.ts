@@ -3,16 +3,17 @@
 
 import { aimRadians } from '../aim'
 import { weaponLayer } from '../controls'
-import { advanceCarry } from '../doorway'
 import type { Pig } from '../game'
 import { winded } from '../exertion'
 import { isDead, woundBand } from '../health'
+import { leans } from '../hullLean'
 import { stepAhead, updateLocomotion } from '../locomotion'
 import { buildingTurns } from '../gunTurn'
 import { mountArmed, mountBarrel } from '../mounts'
 import { withPigs } from '../obstacles'
 import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
+import { glideOn } from './doorClip'
 import { turnGun } from './gun'
 import { stepIntoWalkers } from './homeThrow'
 import { driveHull } from './hull'
@@ -70,8 +71,11 @@ export const drivePig = (
    * tracks, and the pig's own heading follows the hull (lib/game/drive.ts).
    * The gun does not ask the pig: it points where the hull and its barrel do,
    * the hull's lean included (lib/game/barrel.ts, `barrelBearing`).
+   *
+   * A flying airship is the exception: the keys raise its request byte and its
+   * flight never reads it (0x49A81E..0x49A826; `objects/airship-boarding.md`).
    */
-  const driving = housing?.mount === 'vehicle' ? housing : null
+  const driving = housing !== null && leans(housing) ? housing : null
   /** How far this mount's gun elevates — half a pig's in a pillbox, and a
    * tank's turret twice that but only upwards (lib/game/mounts.ts). */
   const barrel = emplaced ? mountBarrel(emplaced.mount, emplaced.kind) : null
@@ -154,7 +158,7 @@ export const drivePig = (
   // position every frame the clip runs (0x46e1a1), after the movement update
   // and regardless of what the ground said, which is what carries the pig into
   // the middle and back up out of it (lib/game/doorway.ts).
-  if (state.carry && !advanceCarry(state.carry, state.loco, delta)) state.carry = null
+  glideOn(state, delta)
   // **IN THE WATER THE WEAPON GOES AWAY.** Play: "в воде оружие убирается пока
   // не вылезешь — у нас нет." Play's rule and NOT a reading: the holster proper
   // is `Pig::HoldWeapon(0)` (0x469090, whose refusal prints "Forced holstering

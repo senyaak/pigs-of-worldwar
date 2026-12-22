@@ -5,7 +5,6 @@ import { INOUT_CLIP } from '../buildings'
 import { clipSeconds } from '../clips'
 import {
   DOOR_FROM,
-  advanceCarry,
   carryIn,
   carryOut,
   clearHeight,
@@ -25,6 +24,7 @@ import { setWedge } from '../wedge'
 import { withPigs } from '../obstacles'
 import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
+import { glideOn } from './doorClip'
 import { footingAt } from './handover'
 
 /** The door's skill for a mount of this class: 60 VEHICLE INOUT or 61
@@ -215,7 +215,7 @@ export const doorThroughBlow = (core: BattleCore, acting: Pig, delta: number): v
   const leaving = state.leaving !== null && state.leaving.pig === acting
   if (state.climbing !== acting && !leaving) return
   if (doorBeat(core, acting)) return
-  if (state.carry !== null && !advanceCarry(state.carry, state.loco, delta)) state.carry = null
+  glideOn(state, delta)
   // A pig climbing from a building into a vehicle is still in the building, and
   // not on the map (lib/game/battle/driving.ts).
   if (indoors.inside(acting) === null) {
@@ -246,7 +246,7 @@ export const askDoor = (core: BattleCore, acting: Pig, skill: DoorSkill): void =
   const scan = indoors.doorScan(acting)
   const id = skill === BUILDING_DOOR ? scan.building : scan.vehicle
   if (id === null) throw new Error(`door ${skill} asked with no mount in the door scan`)
-  const mount = indoors.all().find((one) => one.id === id)
-  if (mount === undefined) throw new Error(`door ${skill} asked of mount ${id}, which is off the map`)
+  const mount = indoors.mount(id)
+  if (mount === null) throw new Error(`door ${skill} asked of mount ${id}, which is off the map`)
   state.doorInto = mount
 }
