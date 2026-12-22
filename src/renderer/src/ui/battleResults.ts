@@ -24,7 +24,7 @@ import { byId } from './dom'
 import { loadFont } from './font'
 import type { Font } from './font'
 import { loadDebriefSprites, loadTims, tinted } from './sprites'
-import type { Sprite, SpriteSet } from './sprites'
+import type { PaintableSprite, Sprite, SpriteSet } from './sprites'
 import { trackRows } from './mouseRows'
 import { controller } from '../input/controller'
 import { bindings } from '../input/bindings'
@@ -129,7 +129,7 @@ export function initBattleResults(handlers: { onExit: (exit: PageExit) => void }
   canvas.height = SCREEN.height
 
   let art: SpriteSet | null = null
-  let pill: Sprite | null = null
+  let pill: PaintableSprite | null = null
   /** The pill in each nation's colour, made once each. */
   const pills = new Map<number, Sprite>()
   let big: Font | null = null
