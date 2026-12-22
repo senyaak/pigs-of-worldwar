@@ -42,24 +42,45 @@ export type ProjectileBody = { point: Vec } | { sphere: Vec; radius: number } | 
 /** A point of game space in the exe's: the height doubled back (`toExeY`). */
 export const exeSpace = (at: Point): Vec => ({ x: at.x, y: toExeY(at.y), z: at.z })
 
-/** A box taken into the exe's space, where heights are doubled: each axis
+const dot = (a: Vec, b: Vec): number => a.x * b.x + a.y * b.y + a.z * b.z
+
+/** Two stretched axes nearer square than this are square. */
+const SQUARE = 1e-9
+
+/**
+ * A box taken into the exe's space, where heights are doubled: each axis
  * stretched and made a unit again, its half-extent stretched with it. Exact
- * for a box that stands upright; a leaning hull's comes out a hair off
- * square. */
+ * for a box that stands upright.
+ *
+ * A LEANING one the stretch skews, a windmill's sail half way round most of all
+ * (lib/game/turningPieces.ts), and a box has square corners. So it is squared
+ * again from its longest side: that side keeps its place and its length, and each
+ * of the other two is what is left of it square to those before it. The box
+ * holds as much as the skewed one, and lies where it lies.
+ */
 export function exeBox(box: Oriented): Oriented {
-  const stretch = box.axes.map((axis) => ({ x: axis.x, y: toExeY(axis.y), z: axis.z }))
-  const lengths = stretch.map((axis) => Math.hypot(axis.x, axis.y, axis.z))
-  const unit = (i: number): Vec => ({
-    x: stretch[i].x / lengths[i],
-    y: stretch[i].y / lengths[i],
-    z: stretch[i].z / lengths[i]
-  })
-  return {
-    centre: exeSpace(box.centre),
-    axes: [unit(0), unit(1), unit(2)],
-    half: [box.half[0] * lengths[0], box.half[1] * lengths[1], box.half[2] * lengths[2]]
+  const axes: [Vec, Vec, Vec] = [box.axes[0], box.axes[1], box.axes[2]]
+  const half: [number, number, number] = [box.half[0], box.half[1], box.half[2]]
+  const stretch = axes.map((axis) => ({ x: axis.x, y: toExeY(axis.y), z: axis.z }))
+  const longest = [0, 1, 2].sort((a, b) => Math.hypot(...along(stretch[b], half[b])) - Math.hypot(...along(stretch[a], half[a])))
+  const squared: Vec[] = []
+  for (const i of longest) {
+    let axis = stretch[i]
+    for (const before of squared) {
+      const share = dot(axis, before)
+      if (Math.abs(share) < SQUARE) continue
+      axis = { x: axis.x - before.x * share, y: axis.y - before.y * share, z: axis.z - before.z * share }
+    }
+    const length = Math.hypot(axis.x, axis.y, axis.z)
+    axes[i] = { x: axis.x / length, y: axis.y / length, z: axis.z / length }
+    half[i] = half[i] * length
+    squared.push(axes[i])
   }
+  return { centre: exeSpace(box.centre), axes, half }
 }
+
+/** A side of a box, its half-extent along its stretched axis. */
+const along = (axis: Vec, half: number): [number, number, number] => [axis.x * half, axis.y * half, axis.z * half]
 
 /** No turn at all: the identity 3×3 (slot +0x48 handed (0, 0, 0)). */
 export const UNTURNED: Axes = [

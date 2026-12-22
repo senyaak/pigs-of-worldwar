@@ -73,6 +73,7 @@ const field = (...objects: MapObject[]) => {
       objects,
       obstacles,
       ground,
+      turned: () => null,
       crates: () => [],
       vehicles: () => new Set(),
       buildings: () => new Set()
