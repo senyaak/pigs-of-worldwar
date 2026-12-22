@@ -51,7 +51,8 @@ export type BattleEvent =
   /**
    * A skill ACTED: where the exe reaches `Pig::Shoot` (0x479F60) for it — a
    * mine or charge laid at its clip's key-frame, the jetpack's take-off, the
-   * healing hands landing, a pocket picked at the clip's end. The turn clock's
+   * healing hands landing, a pocket picked at the clip's end, a door's climb
+   * ending (60 or 61, a passenger EJECT put out included). The turn clock's
    * hold listens (lib/game/clockHold.ts); the skills that hold it to the end
    * of the turn whatever their shot does are not announced.
    */
