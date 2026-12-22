@@ -2,8 +2,15 @@
 // canvases: what a piece of it inks, read by pushing that piece off the canvas
 // and reading again.
 
-import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { advanceUntil, onHeldClock } from './heldClock'
+
+/** The screen draws on its tick and not on every frame (ui/slotScreen.ts,
+ * `TICK_MS`), so this much of the held time always ends on a picture drawn
+ * after it began. */
+const TICK_MS = FRAME_SECONDS * 1000
 
 /** Which of the two screens is read: its name in `pow.screen.layout`. */
 export type SlotView = 'load' | 'save'
@@ -39,11 +46,14 @@ export const layoutOf = (page: Page, view: SlotView): Promise<SlotLayout> =>
  * pushed off the canvas for that reading: each pixel packed as `0xRRGGBB`. A
  * frontend particle passing through would change pixels too, so the readings
  * count only when every frame they were taken from had no particle — null
- * otherwise, and the caller polls again.
+ * otherwise, and the caller asks again. On the held clock only: the screen's
+ * next tick is stepped for each reading.
  */
 const readings = (page: Page, view: SlotView, region: Region, pushes: Piece[][]): Promise<number[][] | null> =>
   page.evaluate(
-    async ({ view, region, pushes }) => {
+    async ({ view, region, pushes, tick }) => {
+      const clock = window.heldClock
+      if (!clock) throw new Error("the clock is running: hold it, and the screen's tick can be stepped")
       const pow = (
         window as unknown as {
           pow: {
@@ -56,12 +66,6 @@ const readings = (page: Page, view: SlotView, region: Region, pushes: Piece[][])
       const canvas = document.getElementById(`${view}-screen`) as HTMLCanvasElement
       const context = canvas.getContext('2d')
       if (!context) throw new Error(`#${view}-screen has no 2d context`)
-      // The screen draws on its 40 ms tick, not on every animation frame, so
-      // a reading waits out three ticks and then two frames.
-      const painted = (): Promise<void> =>
-        new Promise((done) =>
-          setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => done())), 120)
-        )
       const quiet = (): boolean => {
         const counts = pow.frontendParticles.counts()
         return counts.puffs + counts.sparks + counts.sparkles === 0
@@ -76,7 +80,7 @@ const readings = (page: Page, view: SlotView, region: Region, pushes: Piece[][])
       for (const off of pushes) {
         const home = off.map((piece) => boxes[piece].x)
         off.forEach((piece) => (boxes[piece].x = -100000))
-        await painted()
+        await clock.advance(tick)
         const still = quiet()
         const data = context.getImageData(region.left, region.top, region.width, region.height).data
         off.forEach((piece, i) => (boxes[piece].x = home[i]))
@@ -89,30 +93,31 @@ const readings = (page: Page, view: SlotView, region: Region, pushes: Piece[][])
       }
       return out
     },
-    { view, region, pushes }
+    { view, region, pushes, tick: TICK_MS }
   )
 
-/** Polls `readings` until every frame it took was free of particles. */
-export const readQuiet = async (
+/** Steps the screen until every frame `readings` took was free of particles. */
+export const readQuiet = (
   page: Page,
   view: SlotView,
   region: Region,
   pushes: Piece[][],
   what: string
-): Promise<number[][]> => {
-  let got: number[][] | null = null
-  await expect
-    .poll(
+): Promise<number[][]> =>
+  onHeldClock(page, async () => {
+    let got: number[][] | null = null
+    await advanceUntil(
+      page,
+      `frames of the ${view} screen with no particle on them, for ${what}`,
       async () => {
         got = await readings(page, view, region, pushes)
         return got !== null
       },
-      { message: `frames of the ${view} screen with no particle on them, for ${what}`, timeout: 20_000 }
+      20_000
     )
-    .toBe(true)
-  if (got === null) throw new Error(`no reading of ${what}`)
-  return got
-}
+    if (got === null) throw new Error(`no reading of ${what}`)
+    return got
+  })
 
 /** The pixels a piece inks: `on` against the same region with it pushed off,
  * as `[index, colour]` of every pixel that differs. */

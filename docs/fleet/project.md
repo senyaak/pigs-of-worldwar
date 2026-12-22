@@ -264,8 +264,12 @@ npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 
   checks above start with `verify`.
 - **e2e runs one at a time on the whole machine**: `npm run e2e:locked`
   takes a lock in the game folder that every slot shares and waits inside
-  Node while another slot holds it. Run it with `run_in_background` and read
-  its log when notified; never `npx playwright test --project=e2e` directly.
+  Node while another slot holds it. **The line is first come, first served**,
+  and the waiting line of the log says the run's place in it; a waiter that is
+  gone holds nobody up, and a slot whose branch still has the script from
+  before #1542 waits for the same lock but keeps no order.
+  Run it with `run_in_background` and read its log when notified; never
+  `npx playwright test --project=e2e` directly.
   Every argument after `--` reaches Playwright whole, with no shell between
   (`scripts/playwright.mjs`), so `-g "a|b"` or a title with spaces works.
   Playwright does not build, so the build line comes first. The e2e run needs

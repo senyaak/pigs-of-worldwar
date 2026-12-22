@@ -64,3 +64,18 @@ export const letClockGo = (page: Page): Promise<void> => page.evaluate(() => win
 /** Whether the clock is held now. */
 export const clockHeld = (page: Page): Promise<boolean> =>
   page.evaluate(() => window.heldClock !== undefined && window.heldClock.held())
+
+/**
+ * Do `work` on the held clock and leave the clock as it was: one that runs is
+ * held for it and let go after it, one the spec holds stays held. For a helper
+ * whose own time is the matter, whatever the clock of the spec that calls it.
+ */
+export async function onHeldClock<T>(page: Page, work: () => Promise<T>): Promise<T> {
+  if (await clockHeld(page)) return work()
+  await holdClock(page)
+  try {
+    return await work()
+  } finally {
+    await letClockGo(page)
+  }
+}

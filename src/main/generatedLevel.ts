@@ -10,6 +10,9 @@
 // `largeObjects`); what comes off the disk is the `.GEN` text, the template
 // POG, and the art — the set's `.PTG` textures and the models out of its `.MAD`.
 //
+// It is a job of the worker's (./worker/jobs.ts): the making alone is longer
+// than a frame, and the main process answers everybody else meanwhile.
+//
 // The answer has the shape `loadTerrain` and `loadMapObjects` give a shipped
 // map, so the battle that opens on it treats it as one.
 
@@ -26,6 +29,8 @@ import type { LevelParameters } from '../lib/game/generated/levelCode'
 import { GROUND_SET_MAPS } from '../lib/game/generated/levelCode'
 import { fileIn, loadProps } from './assets'
 import type { LoadedMapObjects, LoadedTerrain } from './assets'
+import { buffersUnder } from './worker/thread'
+import type { JobAnswer } from './worker/thread'
 
 /** What the renderer asks for: the level's parameters, the generator's seed and
  * the pigs on the field, which the siting reads (0x452CC8..0x452CD5). */
@@ -43,14 +48,10 @@ export interface LoadedGeneratedLevel {
   generator: number
 }
 
-/** Build the level `request` names. `resolve` turns a path relative to the
- * install into one on disk — the IPC handler's validated one. */
-export async function loadGeneratedLevel(
-  resolve: (relPath: string) => string,
-  request: GeneratedLevelRequest
-): Promise<LoadedGeneratedLevel> {
+/** Build the level `request` names out of the set's files in `maps`, the
+ * install's `Maps/` folder — the IPC handler's validated path. */
+export async function loadGeneratedLevel(maps: string, request: GeneratedLevelRequest): Promise<LoadedGeneratedLevel> {
   const stem = GROUND_SET_MAPS[request.parameters.groundSet]
-  const maps = resolve('Maps')
   const file = (ext: string): Promise<string> => fileIn(maps, `${stem}.${ext}`)
   const settings = parseGen((await fs.readFile(await file('GEN'))).toString('latin1'))
   const ground = generateGround(settings, request.parameters, request.seed, request.pigsOnField)
@@ -63,4 +64,26 @@ export async function loadGeneratedLevel(
     ...barrelModels(names)
   ])
   return { terrain: { blocks: ground.blocks, textures }, objects: { objects, props }, generator: ground.rand.state }
+}
+
+/** The level as the worker's job, its pictures, its models and its blocks
+ * handed over. */
+export async function generatedLevelJob({
+  maps,
+  request
+}: {
+  maps: string
+  request: GeneratedLevelRequest
+}): Promise<JobAnswer<LoadedGeneratedLevel>> {
+  const level = await loadGeneratedLevel(maps, request)
+  const { terrain, objects } = level
+  const pictures = [...terrain.textures, ...objects.props.flatMap((prop) => prop.textures)]
+  return {
+    value: level,
+    transfer: buffersUnder([
+      ...terrain.blocks.flatMap(({ heights, shades }) => [heights, shades]),
+      ...pictures.flatMap(({ rgba, palette, indices }) => [rgba, palette, indices]),
+      ...objects.props.flatMap(({ model }) => [model.positions, model.normals, model.uvs, model.boneIndices])
+    ])
+  }
 }
