@@ -12,8 +12,18 @@
 // centred 10 px left of and 20 px above its point, its y doubled from the
 // frontend's half-height space.
 //
+// And when an award's chain of them starts, which is the settled flag's word.
+//
 // The coin's flight still lives in ui/playerScreen.ts; its art and its move
 // onto the frontend's particle list are senyaak/pigs-of-worldwar#796.
+
+import { settled } from '../settled'
+
+/** Whether a squad's award starts to fly in on this tick: one is waiting, and
+ * the front end's settled flag is up (0x4287CB..0x428830). The flag is up from
+ * the first tick of the squad's slide-in (ui/settled.ts), so nothing waits for
+ * the squad to be home. */
+export const awardStarts = (award: number): boolean => award > 0 && settled()
 
 /** The quad's width and height, edge to edge (0x419980, 0x419985, 0x419989;
  * _d3d.dll 0x1000F292). */

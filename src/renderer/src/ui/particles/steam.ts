@@ -98,8 +98,7 @@ const jitter = (rand: Rand, n: number, k: number): number => (rand() % n) - k
 
 /**
  * ONE frontend tick of a cloud (0x419D80). `settled` is the exe's
- * `[0x512E48]` as the particle pump reads it: the screen in front is not
- * leaving.
+ * `[0x512E48]` as the particle pump reads it (ui/settled.ts).
  */
 export function tickSteam(cloud: SteamCloud, settled: boolean, rand: Rand): void {
   // Every live puff: move, age, then its own step (0x419AC0's loop).
