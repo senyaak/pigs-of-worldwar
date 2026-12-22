@@ -17,6 +17,7 @@ import path from 'node:path'
 
 import { GAME_DIR } from '../launch'
 import { debugState, hold, hud, warp, weaponOut } from '../controller'
+import { advance, holdClock, letClockGo } from '../heldClock'
 import { parsePmg, TILE_MINE, TILE_STEP } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import {
@@ -824,6 +825,7 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
 
   // …and it cannot plant a SECOND one: nothing is in hand, and the charge's
   // wait shuts the skill menu (lib/game/battle/view.ts, `menuShut`).
+  await holdClock(page)
   await page.evaluate(() => {
     const c = (
       window as unknown as { pow: { controller: { press(a: string): void; release(a: string): void } } }
@@ -831,8 +833,12 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
     c.press('fire')
     c.release('fire')
   })
-  await page.waitForTimeout(600)
+  await advance(page, 600)
   expect((await thrown(page)).length, 'a second charge went down').toBe(1)
+  // Nor is one on its way: a press that took would still be in its ten frames
+  // and the pig's line (exe: speech/line-handle.md, 0x46DBD6), or in the clip.
+  expect(await page.evaluate(() => window.pow!.debug!.firing()), 'a second lay has begun').toBeNull()
+  expect(await wearing(page), 'it is bending over again').not.toBe(LAY_CLIP)
 
   // **AND IT BURNS — the ENGINE's own way.** Play: "динамит не горит", and then
   // "горение динамита не из игры", which was fair: the first answer was an
@@ -849,12 +855,13 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   // (lib/game/lobs.ts). A placed charge is not simulated at all now — only its
   // fuse runs.
   const laid = (await thrown(page))[0]
-  await page.waitForTimeout(1500)
+  await advance(page, 1500)
   const still = (await thrown(page))[0]
   expect(still, 'it went off early').toBeTruthy()
   expect(Math.hypot(still.x - laid.x, still.y - laid.y, still.z - laid.z), 'it moved').toBeLessThan(
     1
   )
+  await letClockGo(page)
 
   // Its fuse outlasts the run: the clock goes first, and the beat the turn ends
   // through waits for the charge rather than handing over on top of it

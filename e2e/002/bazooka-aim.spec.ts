@@ -14,11 +14,14 @@
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { beginTurn, hold, press, release, warp, weaponOut } from '../controller'
+import { beginTurn, hold, warp, weaponOut } from '../controller'
+import { chargeAndFire } from '../gauge'
+import { holdClock, letClockGo } from '../heldClock'
 import { parsePog } from '../../src/lib/formats/pog'
+import { GAUGE_STEP } from '../../src/lib/game/gauge'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { openBattle } from '../load'
 
@@ -40,25 +43,56 @@ const give = (page: Page, skill: number): Promise<boolean> =>
     skill
   )
 
-/** Degrees of elevation the rocket sits ABOVE the lens's own axis. */
-const above = (page: Page): Promise<number | null> =>
-  page.evaluate(() => {
-    const pow = (window as unknown as { pow: Record<string, never> }).pow as unknown as {
-      debug: {
-        grenades(): { x: number; y: number; z: number }[]
-        camera(): { x: number; y: number; z: number }
-        facing(): { x: number; y: number; z: number }
-      }
+interface Climb {
+  /** Degrees of elevation the rocket sits ABOVE the lens's own axis, a reading a
+   * drawn frame from the first one it exists on to the last. */
+  above: number[]
+  /** The first frame of it past `top`, as a data URL: a helper for `## Play`,
+   * never judged. */
+  picture: string | null
+}
+
+/** Watch the rocket's whole flight in the page, from before the press: when it
+ * leaves is the pig's line's to say (exe: speech/line-handle.md § How long the
+ * shot waits, 0x46DBD6). */
+const watchClimb = (page: Page, top: number): Promise<Climb> =>
+  page.evaluate((top) => {
+    const { pow } = window
+    if (!pow || !pow.debug) throw new Error('no battle scene is up')
+    const { debug } = pow
+    const degreesAbove = (shot: { x: number; y: number; z: number }): number | null => {
+      const eye = debug.camera()
+      const look = debug.facing()
+      const to = { x: shot.x - eye.x, y: -shot.y - eye.y, z: -shot.z - eye.z }
+      const len = Math.hypot(to.x, to.y, to.z)
+      if (len < 1) return null
+      return ((Math.asin(to.y / len) - Math.asin(look.y)) * 180) / Math.PI
     }
-    const shot = pow.debug.grenades()[0]
-    if (!shot) return null
-    const eye = pow.debug.camera()
-    const look = pow.debug.facing()
-    const to = { x: shot.x - eye.x, y: -shot.y - eye.y, z: -shot.z - eye.z }
-    const len = Math.hypot(to.x, to.y, to.z)
-    if (len < 1) return null
-    return ((Math.asin(to.y / len) - Math.asin(look.y)) * 180) / Math.PI
-  })
+    return new Promise<Climb>((resolve, reject) => {
+      const above: number[] = []
+      let picture: string | null = null
+      let flown = false
+      const deadline = performance.now() + 20_000
+      const frame = (): void => {
+        const [shot] = debug.grenades()
+        if (shot !== undefined) {
+          flown = true
+          const one = degreesAbove(shot)
+          if (one !== null) above.push(one)
+          if (one !== null && one > top && picture === null) {
+            const canvas = document.querySelector<HTMLCanvasElement>('#battle-canvas canvas:not(#battle-hud)')
+            if (canvas === null) return reject(new Error('no battle canvas'))
+            picture = canvas.toDataURL('image/png')
+          }
+        } else if (flown) return resolve({ above, picture })
+        if (performance.now() >= deadline) {
+          return reject(new Error(flown ? 'the rocket never went off' : 'the rocket never left the tube'))
+        }
+        requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    })
+  }, top)
 
 test('a rocket fired high climbs out of the top of the frame', async ({ app }) => {
   const { page } = app
@@ -68,26 +102,16 @@ test('a rocket fired high climbs out of the top of the frame', async ({ app }) =
   expect(await give(page, BAZOOKA)).toBe(true)
   await weaponOut(page)
 
-  // Barrel UP — as far as the aim keys take it in a second and a half — and a
-  // full charge, so the rocket climbs as hard as a rocket can.
+  // Barrel UP — as far as the aim keys take it in a second and a half — and over
+  // half a charge, 0x960, so the rocket climbs hard.
+  await holdClock(page)
   await hold(page, 'aimUp', 1500)
-  await press(page, 'fire')
-  await page.waitForTimeout(1200)
-  await release(page, 'fire')
-
-  const seen: number[] = []
-  let pictured = false
-  const until = Date.now() + 4000
-  while (Date.now() < until) {
-    const one = await above(page)
-    if (one !== null) seen.push(one)
-    else if (seen.length > 0) break
-    if (one !== null && one > TOP && !pictured) {
-      // A helper for `## Play`, never judged: the frame with the rocket gone.
-      pictured = true
-      await page.screenshot({ path: test.info().outputPath('rocket-out-of-frame.png') })
-    }
-    await page.waitForTimeout(16)
+  const climb = watchClimb(page, TOP)
+  await chargeAndFire(page, 30 * GAUGE_STEP)
+  await letClockGo(page)
+  const { above: seen, picture } = await climb
+  if (picture !== null) {
+    writeFileSync(test.info().outputPath('rocket-out-of-frame.png'), Buffer.from(picture.split(',')[1], 'base64'))
   }
 
   expect(seen.length, 'the sampler actually saw the rocket in the air').toBeGreaterThan(10)

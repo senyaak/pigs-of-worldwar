@@ -31,11 +31,13 @@ import path from 'node:path'
 
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
+import { GAUGE_STEP } from '../../src/lib/game/gauge'
 import { targetsOf } from '../../src/lib/game/targets'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { GAME_DIR, PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { beginTurn, press, release, warp, weaponOut } from '../controller'
+import { beginTurn, warp, weaponOut } from '../controller'
+import { chargeAndFire } from '../gauge'
 import { openBattle } from '../load'
 
 type Page = import('@playwright/test').Page
@@ -155,13 +157,6 @@ const holding = (page: Page): Promise<number | null> =>
     const { pow } = window
     if (!pow || !pow.debug) throw new Error('no battle scene is up')
     return pow.debug.holding()
-  })
-
-const charging = (page: Page): Promise<number | null> =>
-  page.evaluate(() => {
-    const { pow } = window
-    if (!pow || !pow.debug) throw new Error('no battle scene is up')
-    return pow.debug.charging()
   })
 
 /** Start watching for the jets in the page — they change every engine frame, and
@@ -381,14 +376,11 @@ test("a bazooka's blast throws five jets of smoke, and no red fireball", async (
   await warp(page, from.x, from.z, 0)
   await beginTurn(page)
 
-  // It charges on a held fire key (e2e/002/bazooka.spec.ts); a part charge carries
-  // it down the range, and it goes off where it first touches.
+  // It charges on a held fire key (e2e/002/bazooka.spec.ts); a part charge, 0x410
+  // of 0xFFF, carries it down the range, and it goes off where it first touches.
   await weaponOut(page)
   await watchTheJets(page)
-  await press(page, 'fire')
-  await expect.poll(() => charging(page), { timeout: 4000 }).not.toBeNull()
-  await page.waitForTimeout(500)
-  await release(page, 'fire')
+  await chargeAndFire(page, 13 * GAUGE_STEP)
   const frames = await jetFrames(page)
 
   console.log('age | heads shown/grey | apart | at the byte | trail shown/grey | at the byte | fire shown | red spots | red sprites')
