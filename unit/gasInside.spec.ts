@@ -155,19 +155,26 @@ const release = ({ engine }: Scene, skill: number, at: Point = BESIDE): void =>
 
 const puffs = ({ heard }: Scene): number => heard.filter((event) => event.kind === 'gasPuffed').length
 
-/** What `pig` has taken from a cloud: the points, the squeal, the sneeze and the
- * three bits. */
-const taken = ({ engine, heard }: Scene, pig: Pig): string[] => {
-  const said = heard.flatMap((event) =>
-    (event.kind === 'damaged' || event.kind === 'gassed' || event.kind === 'hurt') && event.pig === pig.id
-      ? [event.kind]
-      : []
-  )
-  if (engine.poison.poisoned(pig)) said.push('poisoned')
-  if (engine.freeze.frozen(pig)) said.push('frozen')
-  if (engine.madness.mad(pig)) said.push('mad')
-  if (pig.health !== HEALTH) said.push('points')
-  return said
+/** What a cloud can leave on a pig. */
+enum Taken {
+  Points = 'points',
+  Number = 'the number over it',
+  Sneeze = 'the sneeze',
+  Poison = 'the poison bit',
+  Freeze = 'the freeze bit',
+  Madness = 'the madness bit'
+}
+
+/** …and what `pig` has had of it. */
+const taken = ({ engine, heard }: Scene, pig: Pig): Taken[] => {
+  const had: Taken[] = []
+  if (pig.health !== HEALTH) had.push(Taken.Points)
+  if (heard.some((event) => event.kind === 'damaged' && event.pig === pig.id)) had.push(Taken.Number)
+  if (heard.some((event) => event.kind === 'gassed' && event.pig === pig.id)) had.push(Taken.Sneeze)
+  if (engine.poison.poisoned(pig)) had.push(Taken.Poison)
+  if (engine.freeze.frozen(pig)) had.push(Taken.Freeze)
+  if (engine.madness.mad(pig)) had.push(Taken.Madness)
+  return had
 }
 
 test.describe('R1 no cloud reaches a pig that is out of the physics', () => {
