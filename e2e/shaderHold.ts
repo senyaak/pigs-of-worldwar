@@ -11,7 +11,9 @@ const COMPLETION_STATUS = 0x91b1
 interface Hold {
   /** How often the page asked whether a program is compiled. */
   asked: number
-  /** How many draw calls went to WebGL. */
+  /** How many draw calls the battle's own canvas had. The other screens have
+   * renderers of theirs, and the team screen's draws its pig on behind the
+   * loading page once that screen has been opened. */
   draws: number
   letGo(): void
 }
@@ -28,6 +30,8 @@ export const holdShaders = (page: Page): Promise<void> =>
     if (window.shaderHold !== undefined) throw new Error('the shaders are held already')
     const gl = WebGL2RenderingContext.prototype
     const { getProgramParameter, drawElements, drawArrays } = gl
+    const battles = (drawn: WebGL2RenderingContext): boolean =>
+      drawn.canvas instanceof HTMLCanvasElement && drawn.canvas.closest('#battle-canvas') !== null
     const hold: Hold = {
       asked: 0,
       draws: 0,
@@ -42,11 +46,11 @@ export const holdShaders = (page: Page): Promise<void> =>
       return false
     }
     gl.drawElements = function (...call) {
-      hold.draws += 1
+      if (battles(this)) hold.draws += 1
       drawElements.apply(this, call)
     }
     gl.drawArrays = function (...call) {
-      hold.draws += 1
+      if (battles(this)) hold.draws += 1
       drawArrays.apply(this, call)
     }
     window.shaderHold = hold
@@ -63,7 +67,7 @@ export const shadersAwaited = async (page: Page): Promise<void> => {
   })
 }
 
-/** What went to WebGL over the next `frames` frames of the page. */
+/** What the battle's canvas is drawn over the next `frames` frames of the page. */
 export const drawsOver = (page: Page, frames: number): Promise<number> =>
   page.evaluate(async (count) => {
     const hold = window.shaderHold

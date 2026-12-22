@@ -42,12 +42,15 @@ const CEILING_MS = 120
 /**
  * [measured] this spec at POW_LOADS=15, 2026-12-22: the first frame after the
  * load held the renderer 35 to 57 ms over the 45 loads, its median 36 on CAMP,
- * 51 on TRENCH and 42 on the GENERATE level. The ceiling is the slowest median
- * and a third more, put to the least held load for the same reason. A shader
- * that is not compiled before the frame (src/renderer/src/three/shaders.ts)
- * holds it past that by itself: two of them, 100 ms and more.
+ * 51 on TRENCH and 42 on the GENERATE level. The least held of three went up to
+ * 70 on a machine other work had a third of, and the least of six was 46 to 64
+ * with two thirds of it and more taken.
+ *
+ * The ceiling is between that and what a missing shader costs: with all of them
+ * left to the frame it held 317 ms and more, and with two (what is only made in
+ * the frame, src/renderer/src/three/laterLooks.ts) never under 97.
  */
-const FIRST_FRAME_CEILING_MS = 70
+const FIRST_FRAME_CEILING_MS = 90
 
 /** How many times each map is loaded. */
 const LOADS = Number(process.env['POW_LOADS'] ?? 3)

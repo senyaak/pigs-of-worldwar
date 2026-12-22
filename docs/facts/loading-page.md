@@ -202,4 +202,6 @@ What they are, by the same spec with a CPU profile in the trace
 120, the slowest median and a third more, over the least held of three loads.
 With 67 to 84 % of the machine busy, half its processors taken on purpose, the
 least of three was 93 to 103 and no single load passed 114. The first frame has
-a ceiling of its own, 70, made the same way.
+a ceiling of its own, 90: its least of three went up to 70 on a machine a third
+busy and its least of six was 46 to 64 with 58 to 84 % of it busy, and with the
+shaders of two looks left to it it never held under 97.
