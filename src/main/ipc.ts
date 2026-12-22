@@ -32,10 +32,10 @@ import {
   loadTims
 } from './assets'
 import { loadProvingGround } from './provingGround'
-import { loadGeneratedLevel } from './generatedLevel'
 import type { GeneratedLevelRequest } from './generatedLevel'
-import { listenForFailures } from './failures'
+import { listenForFailures } from './failureDesk'
 import { registerNetIpc } from './net/ipcNet'
+import { runJob } from './worker/host'
 
 function fail(context: string, error: unknown): { ok: false; error: string } {
   return { ok: false, error: `${context}: ${error instanceof Error ? error.message : String(error)}` }
@@ -48,7 +48,7 @@ export function registerIpc(): void {
     if (typeof line === 'string' && line.length <= 512) logTelemetry(line)
   })
 
-  // The page is ready for the main process's failure reports (main/failures.ts).
+  // The page is ready for the main process's failure reports (main/failureDesk.ts).
   ipcMain.on('failure:listen', (event) => listenForFailures(event.sender))
 
   // The AI's own process (src/main/brainHost.ts). One way in both
@@ -259,11 +259,11 @@ export function registerIpc(): void {
   })
 
   // A generated level has no files of its own either: the engine makes its
-  // ground and objects from the set's .GEN and template POG
-  // (main/generatedLevel.ts).
+  // ground and objects from the set's .GEN and template POG, on the worker's
+  // thread (main/generatedLevel.ts).
   ipcMain.handle('generatedLevel:load', async (_event, request: GeneratedLevelRequest) => {
     try {
-      return { ok: true, ...(await loadGeneratedLevel(insideGameDir, request)) }
+      return { ok: true, ...(await runJob('generatedLevel', { maps: insideGameDir('Maps'), request })) }
     } catch (error) {
       return fail('generated level', error)
     }

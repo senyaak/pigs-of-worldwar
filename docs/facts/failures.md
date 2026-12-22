@@ -25,9 +25,10 @@ the rule is.
 - **The renderer**: `reportFailure(what, error)`,
   `src/renderer/src/failures/report.ts`. It also puts on the screen and in the
   log what no catch took, an uncaught throw or a rejection nobody waits on.
-- **The main process**: `reportFailure(what, error)`, `src/main/failures.ts`. It
-  writes the log and stderr and sends the report to the page, whose reporter
-  shows it. What it reports before the page listens waits for the page. A
+- **The main process**: `reportFailure(what, error)`, `src/main/failures.ts`. Its
+  desk (`src/main/failureDesk.ts`) writes the log and stderr and sends the report
+  to the page, whose reporter shows it. The worker thread's reports cross to the
+  main thread and are said there as its own (`src/main/worker/`). What it reports before the page listens waits for the page. A
   rejection nobody waits on is reported; an uncaught throw keeps Electron's own
   dialog.
 - **`lib/`** has no reporter and no I/O. A catch in it throws, returns the error
