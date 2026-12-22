@@ -40,10 +40,18 @@ export type Told =
   | { kind: ToldKind.Failed; id: Asked['id']; message: string }
   | { kind: ToldKind.Reported; report: FailureReport }
 
-/** The buffers `arrays` lie on, each once, as a transfer list takes them. */
-export function buffersUnder(arrays: Iterable<{ buffer: ArrayBufferLike }>): ArrayBuffer[] {
+/** The buffers `arrays` lie on, each once, as a transfer list takes them. A
+ * buffer goes whole, so an array on a part of one is refused: it would take
+ * along what lies beside it, and a small `Buffer` of Node's lies on a pool that
+ * cannot go at all. Nothing in the worker may read an array it has given. */
+export function buffersUnder(arrays: Iterable<ArrayBufferView>): ArrayBuffer[] {
   const buffers = new Set<ArrayBuffer>()
-  for (const { buffer } of arrays) if (buffer instanceof ArrayBuffer) buffers.add(buffer)
+  for (const { buffer, byteLength } of arrays) {
+    if (!(buffer instanceof ArrayBuffer) || byteLength !== buffer.byteLength) {
+      throw new Error(`an array of ${byteLength} bytes on a buffer of ${buffer.byteLength} cannot be handed over: copy it first`)
+    }
+    buffers.add(buffer)
+  }
   return [...buffers]
 }
 

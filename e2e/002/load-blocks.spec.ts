@@ -1,4 +1,5 @@
-// PHASE 002 — how long a battle's load holds the renderer without a break.
+// PHASE 002 — how long a battle's load holds the renderer without a break, and
+// the main process while it makes a level.
 //
 // While one task runs, the page draws no frame and answers no key: the load
 // bar stands still. The longest such block of a load is held to a ceiling, so
@@ -13,11 +14,12 @@ import type { Page } from '@playwright/test'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { LoadStage } from '../../src/renderer/src/ui/battle/loadStages'
 import { expect, test } from '../app'
 import { PHASE_ENV, TMP, launchApp } from '../launch'
 import { Opening, openBattle, openGenerated } from '../load'
 import { loadTable, machineLoad, traceLoad } from '../loadBlocks'
-import type { LoadCost } from '../loadBlocks'
+import type { LoadCost, StageCost } from '../loadBlocks'
 import { lightBar } from '../menu'
 
 test.beforeAll(() => {
@@ -38,6 +40,12 @@ test.beforeAll(() => {
  */
 const CEILING_MS = 120
 
+/** A frame at 60 a second. The main process answers the ground, the clips, the
+ * texts and the dashboard in turn, and none of them holds it longer than this
+ * (#1523, R1): a generated level's ground, which is longer, is the worker's
+ * (src/main/worker/). Put to the least held of the loads, as the ceiling is. */
+const FRAME_MS = 1000 / 60
+
 /** How many times each map is loaded. */
 const LOADS = Number(process.env['POW_LOADS'] ?? 3)
 
@@ -46,6 +54,12 @@ const LOADS = Number(process.env['POW_LOADS'] ?? 3)
 const PROFILE = path.join(TMP, 'load-blocks-profile')
 
 test.afterAll(() => rmSync(PROFILE, { recursive: true, force: true }))
+
+const stageOf = (load: LoadCost, stage: LoadStage): StageCost => {
+  const cost = load.stages.find((one) => one.stage === stage)
+  if (cost === undefined) throw new Error(`no ${stage} in the load`)
+  return cost
+}
 
 const LEVELS: { name: string; open: (page: Page) => Promise<void> }[] = [
   { name: 'CAMP', open: (page) => openBattle(page, 'CAMP', Opening.Dropping) },
@@ -56,7 +70,7 @@ const LEVELS: { name: string; open: (page: Page) => Promise<void> }[] = [
 ]
 
 for (const { name, open } of LEVELS) {
-  test(`R2 loading ${name} never holds the renderer past the ceiling`, async () => {
+  test(`R2 loading ${name} never holds the renderer past the ceiling, nor main past a frame for its ground`, async () => {
     test.setTimeout(LOADS * 30_000)
     const loads: LoadCost[] = []
     const busy: number[] = []
@@ -82,5 +96,11 @@ for (const { name, open } of LEVELS) {
       least.ms,
       `the renderer was held ${least.ms.toFixed(0)} ms without a break in the least held of ${LOADS} loads, through ${least.stages.join(', ')}`
     ).toBeLessThanOrEqual(CEILING_MS)
+
+    const ground = Math.min(...loads.map((one) => stageOf(one, LoadStage.Ground).main))
+    expect(
+      ground,
+      `the main process was held ${ground.toFixed(1)} ms without a break in the least held of ${LOADS} loads, making the ground and what is read beside it`
+    ).toBeLessThanOrEqual(FRAME_MS)
   })
 }

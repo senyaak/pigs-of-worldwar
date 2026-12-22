@@ -1,3 +1,7 @@
 // The jobs the worker does, by name. Each is a `Job` (./thread.ts).
 
-export const JOBS = {}
+import { generatedLevelJob } from '../generatedLevel'
+
+export const JOBS = {
+  generatedLevel: generatedLevelJob
+}

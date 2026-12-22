@@ -6,6 +6,8 @@
 // The host runs against real worker threads, written here as text because a
 // thread does not go through Playwright's TypeScript. The thread's own side is
 // served over a real channel, which clones and hands over as a thread's does.
+// The two together, built, are what every battle GENERATE opens runs on
+// (`e2e/000/generated-worker.spec.ts`).
 
 import { expect, test } from '@playwright/test'
 import path from 'node:path'
@@ -141,6 +143,19 @@ test.describe('the thread', () => {
     })
     // Handed over rather than copied: a transferred buffer is left empty.
     expect(picture.byteLength).toBe(0)
+  })
+
+  test('an array on a part of its buffer is not handed over', { tag: '@nodata' }, async () => {
+    // Two arrays on one buffer: giving the first would empty the second.
+    const both = new Uint8Array(8)
+    expect(() => buffersUnder([both.subarray(0, 4)])).toThrow('an array of 4 bytes on a buffer of 8 cannot be handed over')
+    // A small Buffer of Node's, which lies on its pool.
+    expect(() => buffersUnder([Buffer.from('pooled')])).toThrow('cannot be handed over')
+    expect(await told({ part: async () => ({ value: 0, transfer: buffersUnder([both.subarray(4)]) }) }, 'part', null)).toMatchObject({
+      kind: ToldKind.Failed,
+      message: expect.stringContaining('copy it first')
+    })
+    expect(buffersUnder([both])).toEqual([both.buffer])
   })
 
   test('a job that throws, one nobody has, and an answer that cannot cross are each told as failed', { tag: '@nodata' }, async () => {
