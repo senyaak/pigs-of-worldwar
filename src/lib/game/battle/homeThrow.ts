@@ -101,7 +101,7 @@ const touch = (core: BattleCore, walker: Pig, other: Pig): boolean => {
  *
  * `[gap]` A pig under a canopy, or on a jetpack, is passed over: what it comes down
  * on is its descent's (lib/game/canopyLanding.ts), and its side touching a walking
- * pig is not built.
+ * pig is not built (#1586).
  */
 export const runIntoPigs = (core: BattleCore, walker: Pig, at: Point): void => {
   const { dropIn, game, jetpack, state, tumbles } = core

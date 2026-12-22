@@ -61,7 +61,8 @@
 - `[gap]` **The same arm throws anything else it meets that can move** (0x4773BA..
   0x4773DA), a loose prop among them, and a pig swimming ashore at a turn's end is in
   the same state (`lib/game/walkAway.ts`). Neither is built, nor the side of a pig under
-  a canopy.
+  a canopy:
+  [#1586](https://github.com/senyaak/pigs-of-worldwar/issues/1586).
 - `[exe]` **The end of a turn waits for it.** `[0x537FC0]` is the first test of the wait
   (0x495288). `settling`, `lib/game/battle/waits.ts`, asks
   `walkHome.waiting()`. In the exe a blow on the acting pig is mode 13 at once; here it
