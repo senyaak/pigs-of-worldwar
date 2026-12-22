@@ -1,6 +1,6 @@
 // A PIG'S CLIPS MAKE THEIR OWN NOISES: the groans, sniffs, sighs, shivers,
 // whimpers, mutters, whoops, brushes, scratches, scrapes, flaps and claps that
-// key-frame events 20..66 play (lib/game/clipNoiseRows.ts says on which clips
+// key-frame events 16 and 20..66 play (lib/game/clipNoiseRows.ts says on which clips
 // and frames).
 //
 // `[exe]` `anim/clip-event-sounds.md` § The arms: each event's arm of the
@@ -94,6 +94,9 @@ interface Spread {
 
 /** The volumes and pitches of `anim/clip-event-sounds.md` § The arms, by arm. */
 export const SPREADS = {
+  /** 16: volume `0x28 + (rand & 0xF)`, pitch `0x5A + (rand & 0x1F)`
+   * (0x473DF5..0x473E43, `anim/moment-sounds.md` § Going in and coming out). */
+  noseSnort: { volume: { base: 40, mask: 15 }, pitch: { base: 90, mask: 31 } },
   /** 20: volume `0x19 + (rand & 7)`, pitch `0x64 + (rand & 3)` (0x473AE2..0x473AFA). */
   groan: { volume: { base: 25, mask: 7 }, pitch: { base: 100, mask: 3 } },
   /** 23: volume `0x14 + (rand & 0xF)`, pitch `0x5A + (rand & 0x1F)` (0x473C3E..0x473C56). */
@@ -192,6 +195,17 @@ export interface ClipNoiseParts extends BreathParts, WhoopModes {
   ground: (x: number, z: number) => number
 }
 
+/** Event 16's arm, whichever clip carried it: the breath at the snout, the
+ * pitch's draw, the volume's, and `P_SNORT2` where the emitter put it
+ * (0x473999..0x4739BA, then 0x473DEB..0x473E49). */
+export function snort(parts: BreathParts & { roll: Roll }, pig: Pig, emit: Emit): void {
+  const at = breatheAtSnout(parts, pig, emit)
+  const { noseSnort } = SPREADS
+  const pitch = noseSnort.pitch.base + (parts.roll() & noseSnort.pitch.mask)
+  const volume = noseSnort.volume.base + (parts.roll() & noseSnort.volume.mask)
+  emit({ kind: 'clipNoise', pig: pig.id, noise: ClipNoise.Snort2, volume, pitch, at })
+}
+
 /** Which of the emitter's two points it makes: its second argument. */
 enum Pick {
   First = 0,
@@ -238,6 +252,9 @@ export function fireClipNoise(parts: ClipNoiseParts, pig: Pig, event: ClipEvent,
   const second = (points: [Point, Point]): Point => points[1]
 
   switch (event) {
+    case ClipEvent.NoseSnort:
+      snort(parts, pig, emit)
+      return
     case ClipEvent.Groan: {
       const at = snout()
       if (!groansAlways(anim.wornBy(pig).index) && (roll() & GROAN_MASK) !== 0) return
