@@ -88,7 +88,7 @@
   homing missile, 0x0A, would be rigid behind their subject from then on
   (0x4A43C0, 0x4A0C1F); hand to hand, 0x13, would stand still, as the press
   view does (0x4A49E0..0x4A4BAA); the blast view, 2, would pick its pig again
-  (0x49F8F3..0x49F908). The targeting view, 9, refuses the map view
+  (0x49F8F3..0x49F908). senyaak/pigs-of-worldwar#1617. The targeting view, 9, refuses the map view
   (0x49F75B..0x49F763; senyaak/pigs-of-worldwar#1214).
 - `[gap]` **The turn clock running out** can put this mode on the pig's last
   shot or laid charge (0x49009D; reach unread, senyaak/pigs-disasm#153).
