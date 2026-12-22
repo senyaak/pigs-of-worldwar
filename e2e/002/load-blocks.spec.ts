@@ -4,11 +4,12 @@
 // While one task runs, the page draws no frame and answers no key: the load
 // bar stands still. The longest such block of a load is held to a ceiling, so
 // a stage that grows is seen, and an issue that moves work off the thread
-// brings the ceiling down with it. What every stage costs, and in which
-// process, is `docs/facts/loading-page.md` § What a load costs, and this spec
-// is what measured it: `POW_LOADS=15` for as many loads of each map, the
-// tables in `test-results/`, and `POW_LOAD_PROFILE=1` for what a block does
-// (`e2e/loadBlocks.ts`).
+// brings the ceiling down with it. The battle's first frame, which comes after
+// the load, has a ceiling of its own: it waits for no shader. What every stage
+// costs, and in which process, is `docs/facts/loading-page.md` § What a load
+// costs, and this spec is what measured it: `POW_LOADS=15` for as many loads of
+// each map, the tables in `test-results/`, and `POW_LOAD_PROFILE=1` for what a
+// block does (`e2e/loadBlocks.ts`).
 
 import type { Page } from '@playwright/test'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
@@ -31,7 +32,9 @@ test.beforeAll(() => {
 /**
  * [measured] this spec at POW_LOADS=15, 2026-12-22: over the 45 loads the
  * longest block was 69 to 95 ms, its median 89 on CAMP, 82 on TRENCH and 87 on
- * the GENERATE level. The ceiling is the slowest median and a third more.
+ * the GENERATE level. The ceiling is the slowest median and a third more. Read
+ * again with the battle's shaders waited for (#1520), on a busier machine: 69 to
+ * 127, the medians 91, 95 and 73, the least held 70, 77 and 69.
  *
  * It is the LEAST held of the loads that is put to it: a busy machine only
  * ever makes a block longer, so the least is the nearest to the work itself,
@@ -39,6 +42,19 @@ test.beforeAll(() => {
  * fifths of the machine's processors taken, the least of three was 93 to 103.
  */
 const CEILING_MS = 120
+
+/**
+ * [measured] this spec at POW_LOADS=15, 2026-12-22: the first frame after the
+ * load held the renderer 35 to 67 ms over the 45 loads, its median 37 on CAMP,
+ * 53 on TRENCH and 47 on the GENERATE level. The least held of three went up to
+ * 70 on a machine other work had a third of, and the least of six was 46 to 64
+ * with two thirds of it and more taken.
+ *
+ * The ceiling is between that and what a missing shader costs: with all of them
+ * left to the frame it held 317 ms and more, and with two (what is only made in
+ * the frame, src/renderer/src/three/laterLooks.ts) never under 97.
+ */
+const FIRST_FRAME_CEILING_MS = 90
 
 /** A frame at 60 a second. The making of a GENERATE level is longer, so it is
  * the worker's (src/main/worker/, #1523) and the main process is held no longer
@@ -97,6 +113,12 @@ for (const { name, open, made } of LEVELS) {
       least.ms,
       `the renderer was held ${least.ms.toFixed(0)} ms without a break in the least held of ${LOADS} loads, through ${least.stages.join(', ')}`
     ).toBeLessThanOrEqual(CEILING_MS)
+
+    const first = Math.min(...loads.map((one) => one.firstFrame.ms))
+    expect(
+      first,
+      `the battle's first frame held the renderer ${first.toFixed(0)} ms in the least held of ${LOADS} loads`
+    ).toBeLessThanOrEqual(FIRST_FRAME_CEILING_MS)
 
     if (!made) return
     const ground = Math.min(...loads.map((one) => stageOf(one, LoadStage.Ground).main))

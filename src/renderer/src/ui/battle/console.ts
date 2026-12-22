@@ -67,6 +67,14 @@ export const exposeConsole = (core: UiCore): void => {
     // A network battle's link: what the battle is doing this frame, and
     // whether the frame is held (ui/network/battleLink.ts).
     netBattle: () => (state.link === null ? null : { role: Role[state.link.role()], holding: state.link.holding() }),
+    // …and its chat line: what is printed of it, and a character typed into it
+    // as the window's WM_CHAR would hand it.
+    chatLine: {
+      shown: () => (state.link === null ? null : state.link.chatShown()),
+      type: (char) => {
+        if (state.link !== null) state.link.chatType(char)
+      }
+    },
     // Every clip the sergeant has spoken — **the APP's list, not this
     // battle's**, and it used to say otherwise here. The bank deliberately
     // outlives a mission (audio/speech.ts, and `002/audio.spec.ts` pins it),

@@ -6,7 +6,8 @@
 // (type 2, 0x47F986..0x47F9D9), § The acting side's input (one record a step,
 // every third sent, replayed at the other machine: 0x45DC12, 0x4614F0,
 // 0x48CEF0; the flush, 0x48F4C9), § The remote clock (0x48CF5F, 0x48CF7B) and
-// § What the player sees 1..3.
+// § What the player sees 1..3; and `frontend/network-chat.md` § The battle, for
+// the chat line (#719 R3, R4), which no machine but its own ever hears of.
 
 import { test, expect } from '@playwright/test'
 
@@ -46,8 +47,14 @@ const shutMenu: SkillMenu = {
 }
 
 /** The transport, in memory: what one machine says reaches the others, kept
- * until each listens, as the session keeps it (ui/network/session.ts). */
-function transport(): { channel: (own: PlayerId) => BattleChannel; cut: (id: PlayerId) => void } {
+ * until each listens, as the session keeps it (ui/network/session.ts), and
+ * everything each said. */
+function transport(): {
+  channel: (own: PlayerId) => BattleChannel
+  cut: (id: PlayerId) => void
+  said: { from: PlayerId; said: Said }[]
+} {
+  const spoken: { from: PlayerId; said: Said }[] = []
   const ears = new Map<PlayerId, ((news: BattleNews) => void) | null>()
   const kept = new Map<PlayerId, BattleNews[]>()
   const cut = new Set<PlayerId>()
@@ -62,6 +69,7 @@ function transport(): { channel: (own: PlayerId) => BattleChannel; cut: (id: Pla
       own,
       say(said: Said) {
         if (cut.has(own)) return
+        spoken.push({ from: own, said })
         for (const id of IDS) if (id !== own) deliver(id, { kind: 'heard', from: own, said })
       },
       listen(hear) {
@@ -71,7 +79,8 @@ function transport(): { channel: (own: PlayerId) => BattleChannel; cut: (id: Pla
         return () => ears.set(own, null)
       }
     }),
-    cut: (id) => cut.add(id)
+    cut: (id) => cut.add(id),
+    said: spoken
   }
 }
 
@@ -186,6 +195,10 @@ test.describe('two machines', () => {
     expect(host.frame(idle)).toBe(true)
     expect(host.link.role()).toBe(Role.Waiting)
     expect(host.engine.snapshot().step).toBe(0)
+    // …so the poll that reads Page Up (0x490220) is not reached, and the chat
+    // line stays shut.
+    host.link.chatKey()
+    expect(host.link.chatShown()).toBeNull()
     // The other machine's battle opens and says HERE (0x461490 at 0x47F974);
     // it has heard the host's, kept for it.
     const guest = machine(wire.channel(2), clock)
@@ -233,6 +246,44 @@ test.describe('two machines', () => {
     expect(looks(guest)).toBe(looks(host))
     const walked = host.engine.snapshot().pigs[0]
     expect(Math.hypot(walked.x, walked.z)).toBeGreaterThan(100)
+  })
+
+  test('#719 R3, R4: the chat line is its machine\'s alone, and shuts as that machine\'s turn starts', { tag: '@nodata' }, () => {
+    const clock = { now: 0 }
+    const wire = transport()
+    const host = machine(wire.channel(1), clock)
+    const guest = machine(wire.channel(2), clock)
+    const type = (text: string): void => {
+      for (const char of text) guest.link.chatType(char)
+    }
+    const guestSaid = (): Said[] => wire.said.filter((one) => one.from === 2).map((one) => one.said)
+    const opened = guestSaid().length
+    // The host acts; at the guest's machine a message is typed and "sent".
+    guest.link.chatKey()
+    type('hello\r')
+    // exe: 0x497AD0..0x497B38 — the line shut, and nothing gone out.
+    expect(guest.link.chatShown()).toBeNull()
+    expect(guestSaid()).toHaveLength(opened)
+    // …and another is left open while the turn runs to its end.
+    guest.link.chatKey()
+    type('wait')
+    let frames = 0
+    while (host.link.role() === Role.Local && frames < 60 * 30) {
+      host.frame(walker(frames))
+      clock.now += FRAME_MS
+      frames++
+      guest.frame(idle)
+      if (guest.link.role() === Role.Remote) expect(guest.link.chatShown()).toBe('wait...')
+    }
+    for (let more = 0; more < 10 && guest.link.role() === Role.Remote; more++) guest.frame(idle)
+    expect(guest.link.role()).toBe(Role.Local)
+    // exe: 0x48FB88 — `Game::NextTurn` shuts it when the side whose turn starts
+    // is this machine's.
+    expect(guest.link.chatShown()).toBeNull()
+    // The machines kept in step throughout, and nothing of it was said.
+    expect(looks(guest)).toBe(looks(host))
+    expect(guestSaid()).toHaveLength(opened)
+    expect(host.link.chatShown()).toBeNull()
   })
 
   test('R3: with nothing coming, the frame is held; leavers past 5 seconds, the acting side gone past 15', { tag: '@nodata' }, () => {

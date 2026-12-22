@@ -3,12 +3,13 @@
 MULTI-PLAYER's NETWORK leads through three records of the exe's front end:
 47 NETWORK: CONNECT, 48 NETWORK: GAMES and 49 NETWORK: PLAYERS, with the level
 list (record 28) and the PLAYER screen (record 34) between them
-(`frontend/network-connect.md`, `frontend/network-lobby.md`). What each shows
-and what each key does is the exe's. How the machines find and reach each other
+(`frontend/network-connect.md`, `frontend/network-lobby.md`,
+`frontend/network-chat.md`). What each shows and what each key does is the exe's. How the machines find and reach each other
 is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
 `ui/network/`, `lib/game/network/`, `main/net/`; specs
 `unit/networkAddress.spec.ts`, `unit/networkLobby.spec.ts`,
 `unit/networkSide.spec.ts`, `unit/networkLine.spec.ts`,
+`unit/networkChat.spec.ts`,
 `unit/networkTransport.spec.ts`, `e2e/001/network.spec.ts`.
 
 ## NETWORK: CONNECT and NETWORK: GAMES
@@ -68,7 +69,30 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   shown as `> TEXT<` in capitals with the `<` blinking, at most 106
   characters. ESC, or BACKSPACE on an empty line, goes back to the PLAYER
   screen and puts the lamp out (0x42ECF0..0x42EDA7, 0x42D903..0x42D938).
-  PRESS TAB TO START is under it on the host. `lib/game/network/line.ts`.
+  PRESS TAB TO START is under it on the host. A line too long for the box goes
+  on the next one, broken at the character that would pass its right edge
+  (0x4316F9..0x431729); a line of the box is 17 pixels. `lib/game/network/line.ts`,
+  `ui/textFlow.ts`.
+- `[exe]` **ENTER sends the line** to every other machine and clears it; the
+  sender's own box shows it too. On an empty line ENTER does nothing
+  (0x42ED4D..0x42ED8A). `chat` in `ui/network/session.ts`.
+- `[exe]` **The chat's log** stands over the typed line with an empty line
+  between: at most eight lines, the oldest on top, in capitals (0x42E9D0,
+  0x42E510..0x42E547). A message is headed `[NAME]` and cut every 38
+  characters, in the middle of a word or not; a `/` is kept off the last two
+  places of a line (0x42E580). A name from another machine is the player
+  list's, cut at 16 characters; one's own is whole, and one of 33 or more is a
+  single space (0x460FEF..0x460FF8, 0x42E59D..0x42E5B4).
+  `lib/game/network/chatLog.ts`.
+- `[exe]` **The log is the session's, not the screen's**: a line that comes
+  while the player is on another menu is there when he is back
+  (0x460FD0..0x461001). It empties with the lamps, when a game is hosted,
+  joined, left or lost (0x42E7A0). A line that reaches a machine in its battle
+  is dropped (0x46106D). `ui/network/session.ts`.
+- `[gap]` **What the front end's printer draws for the byte 1** a name of 16
+  characters or more is followed by in the player list
+  (`frontend/network-lobby.md`) was not read. It counts as a character of its
+  line in the log, and here nothing is drawn for it.
 - `[exe]` **The host's TAB** with two players or more, every lamp lit, closes
   the game and sends every machine to the battle at once, the sides in list
   order (0x42EAF0..0x42EBE8). Otherwise nothing happens, silently.
@@ -81,8 +105,6 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
 
 ## Not built yet
 
-- `[gap]` **The chat's log, ENTER's send and the battle's chat line**:
-  senyaak/pigs-of-worldwar#719.
 - `[gap]` **How records 47..49 come in**: the entry seeds of kind 18's motion
   and record 49's update were not read, so the screens are drawn at rest
   (`frontend/network-connect.md` § What the five screens share); the read is

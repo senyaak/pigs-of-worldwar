@@ -71,11 +71,9 @@ frame 14, and footsteps at frames 27, 31 and 34.
 - `[exe]` **The four footsteps are the ground's**, each the hoof's file over
   the sand layer, as every footstep is (`FOOTFALLS[19]` in
   `src/lib/game/footsteps.ts`). Spec: `e2e/002/audio.spec.ts`.
-- `[gap]` **Event 22 is authored on seven other clips** — 7 getting into a
-  vehicle, 8 the jump's start, 15 drawing the heavy weapon, 21 the sword or
-  knife, 40 getting to its feet, 42 and 43 two celebrations
-  (`anim/key-events.js`) — and the same arm would grunt, tire and breathe on
-  each. Only clip 19's is built; the rest is #773.
+- `[exe]` **Event 22 is authored on seven other clips**, the jump's start and a
+  heavy weapon's draw among them, and the same arm grunts, tires and breathes on
+  each: [../heave.md](../heave.md).
 
 ## After it has left
 

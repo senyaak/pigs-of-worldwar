@@ -68,6 +68,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [frontend-particles.md](frontend-particles.md) — the frontend's one particle list, its art, the steam clouds on the menus and the squad, the machinery's sparks, the sparkles and the coin's trail
 - [generated-level.md](generated-level.md) — a GEN map made from a level code as the exe's generator makes it: the heights, the flood, the bands, the interior, the large sites, the tiles and mines, the objects, the pigs' drop, the crates
 - [heal.md](heal.md) — the first-aid kit heals and cures its user, the healing hands with nobody to heal act it out and only say "oww", the medicine ball's ring
+- [heave.md](heave.md) — the grunt, the fatigue and the breath of a throw, a standing jump, a blade, a heavy weapon drawn, a door and the celebrations
 - [hoofprints.md](hoofprints.md) — the marks a hoof leaves on the ground: which steps, what refuses one, how it lies and how long
 - [hud.md](hud.md) — the name plates: when they are up, where they stand, what they say; the dashboard's own numbers, the gauge and icons; the sights overlay of the rifle cam and the barrel cam
 - [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the battle's keys, the joystick's stick
@@ -85,8 +86,8 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [multi-player-setup.md](multi-player-setup.md) — MULTI-PLAYER's slots and DONE, each side's PLAYER screen (record 34): its nation draw, actions, light and drawing; the battle the sides field
 - [music.md](music.md) — the CD plays one track a cue at its level; Track31 at 80 for a won battle, silence for any other end; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints
-- [network-battle.md](network-battle.md) — a network battle: the start's wait for every machine, the others' turns played here, the waits on a slow link, a player who leaves
-- [network-screens.md](network-screens.md) — NETWORK: CONNECT, GAMES and PLAYERS: the address entry, the games list, joining and hosting, the own army, the four-slot lobby and its lamps, the host's TAB
+- [network-battle.md](network-battle.md) — a network battle: the start's wait for every machine, the others' turns played here, the waits on a slow link, a player who leaves, the chat line
+- [network-screens.md](network-screens.md) — NETWORK: CONNECT, GAMES and PLAYERS: the address entry, the games list, joining and hosting, the own army, the four-slot lobby and its lamps, the chat, the host's TAB
 - [newspaper.md](newspaper.md) — the page a campaign win prints: the own front page opaque, the story and photo keyed on their own corner, no tint
 - [objectives.md](objectives.md) — a finished object's command: opcodes 1 and 13 make a supply or medical crate at its tile, and the sergeant says so
 - [pause.md](pause.md) — the pause, its flying camera, its menu and font, ABORT, a battle stepping only once shown

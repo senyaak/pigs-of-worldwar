@@ -26,10 +26,12 @@
 // stepped past the first four by the fourth frame, long before the cursor can
 // reach 3300 from 1950, so it fires on the frame the exe fires it.
 //
-// Pure, like the rest of lib/game: clips and the pose in, events out.
+// Pure, like the rest of lib/game: clips, the pose and the battle's stream in,
+// events out.
 
 import type { Anim } from './anim'
 import { INOUT_CLIP } from './buildings'
+import { snort } from './clipNoises'
 import type { ClipTiming } from './clips'
 import { DOOR_FROM } from './doorway'
 import type { Emit } from './events'
@@ -39,13 +41,12 @@ import type { StrainParts } from './fart'
 import { heave } from './heave'
 import { createRowPump } from './keyFrames'
 import type { KeyRow } from './keyFrames'
-import { breatheAtSnout } from './snoutBreath'
 import type { BreathParts } from './snoutBreath'
 
 /** The event ids clip 7 carries before its scuff, as the 74-way switch 0x4736A0
  * takes them. */
 export enum DoorEvent {
-  /** 0x473999: the snout's emitter 0x4754F0(0, 0, 5), then 88 `P_SNORT2`. */
+  /** 0x473999: the snort, 88 `P_SNORT2` (lib/game/clipNoises.ts, `snort`). */
   Snort = 16,
   /** 0x473BC1: the heave (lib/game/heave.ts). */
   Heave = 22,
@@ -85,16 +86,16 @@ interface Parts extends BreathParts, StrainParts {
 
 export function createDoorRows({ pigs, anim, clips, pose, cold, random }: Parts, emit: Emit): DoorRows {
   const pump = createRowPump(anim, clips, doorRowsOf)
+  /** What the snort and the heave roll off: the same stream as the coin. */
+  const snout = { pose, cold, roll: () => Math.floor(random() * 0x8000) }
 
   const fire = (pig: Pig, row: DoorRow): void => {
     switch (row.event) {
-      case DoorEvent.Snort: {
-        const at = breatheAtSnout({ pose, cold }, pig, emit)
-        emit({ kind: 'snorted', pig: pig.id, at })
+      case DoorEvent.Snort:
+        snort(snout, pig, emit)
         return
-      }
       case DoorEvent.Heave:
-        heave({ pose, cold }, pig, emit)
+        heave(snout, pig, emit)
         return
       case DoorEvent.Fart:
         strain({ pose, random }, pig, emit)

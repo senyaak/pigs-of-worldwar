@@ -195,8 +195,8 @@ dependency (`src/main/net/`):
 - **The wire** is newline-delimited JSON (`lib/game/network/wire.ts`). A join
   is answered with the player's id, or refused when the game holds four or is
   closed. The host sends the player list on every change. A player's army is
-  set as its data, and what a machine says (READY, NOT READY, the start) is
-  relayed to every other.
+  set as its data, and what a machine says (READY, NOT READY, a chat line, the
+  start) is relayed to every other.
 - **The host gone** closes the joiners' sockets, which is the game lost.
 - `POW_NET_PORT`, `POW_NET_BIND` and `POW_NET_BROADCAST` move the port and the
   addresses (`src/main/net/ipcNet.ts`): the e2e suite keeps its games on the

@@ -7,8 +7,9 @@
 // - ESC goes back (0x42ED3B..0x42ED45); BACKSPACE deletes, and on an empty line
 //   goes back (0x42ED92..0x42EDA0); any other character is added up to 106
 //   (0x42ED26..0x42ED31).
-// - ENTER sends a non-empty line (0x42ED4D..0x42ED8A): the chat, which is
-//   senyaak/pigs-of-worldwar#719; here it leaves the line as it is.
+// - ENTER sends a non-empty line and clears it, and does nothing on an empty
+//   one (0x42ED4D..0x42ED8A). Where it goes is the session's
+//   (ui/network/session.ts, `chat`).
 //
 // Pure: a line and a character in, a line and what came of it out.
 
@@ -23,6 +24,8 @@ export enum LineTyped {
   /** Nothing changed. */
   Kept,
   Changed,
+  /** The line is sent, and the next one starts empty. */
+  Sent,
   /** Back to the record NETWORK: PLAYERS was entered from. */
   Back
 }
@@ -30,6 +33,7 @@ export enum LineTyped {
 export function typeLine(line: string, char: string): { line: string; typed: LineTyped } {
   if (char === '\u001b') return { line, typed: LineTyped.Back }
   if (char === '\b') return line === '' ? { line, typed: LineTyped.Back } : { line: line.slice(0, -1), typed: LineTyped.Changed }
-  if (char === '\r' || !chatTakes(char) || line.length >= LINE_MOST) return { line, typed: LineTyped.Kept }
+  if (char === '\r') return line === '' ? { line, typed: LineTyped.Kept } : { line: '', typed: LineTyped.Sent }
+  if (!chatTakes(char) || line.length >= LINE_MOST) return { line, typed: LineTyped.Kept }
   return { line: line + char, typed: LineTyped.Changed }
 }

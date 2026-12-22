@@ -24,6 +24,8 @@ export type Action =
   | 'aimUp'
   | 'aimDown'
   | 'skills'
+  // PAGE UP as the network battle's chat key (input/actions.ts).
+  | 'chatLine'
   | 'endTurn'
   // PAUSE, ESC by default: the pause and its menu (lib/game/pauseMenu.ts).
   | 'pause'

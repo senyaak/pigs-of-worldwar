@@ -12,6 +12,11 @@
 //   (0x461006..0x46103A); the first start heard starts the battle and the
 //   repeats do nothing (0x46103F..0x46106B); the game lost goes to the caller
 //   (0x4613D6..0x4613DF).
+// - The chat's log is kept here, so a line heard while the player is on
+//   another menu is there on NETWORK: PLAYERS (0x460FD0..0x461001). A line
+//   sent goes to every other machine and into this one's own log
+//   (0x42ED4D..0x42ED8A); one that reaches a battle is dropped (0x46106D). The
+//   log empties with the lamps (0x42E7A0).
 // - In the battle, what the battle says and hears goes through its channel
 //   (`BattleChannel`, ui/network/battleLink.ts): HERE, the records, LEFT and a
 //   player gone. What arrives before the battle listens is kept for it, from
@@ -19,6 +24,8 @@
 
 import { DARK_LAMPS, MOST_PLAYERS, PLAYERS_EVERY_MS, bySlot, setLamp, startable } from '../../../../lib/game/network/lobby'
 import type { Lamps } from '../../../../lib/game/network/lobby'
+import { EMPTY_LOG, addMessage, heardName } from '../../../../lib/game/network/chatLog'
+import type { ChatLog } from '../../../../lib/game/network/chatLog'
 import { SaidKind } from '../../../../lib/game/network/wire'
 import type { NetEvent, NetPlayer, PlayerId, Said, StartBlock } from '../../../../lib/game/network/wire'
 import { keepApart } from '../../../../lib/game/network/side'
@@ -67,15 +74,20 @@ export interface NetSession {
   /** The players by slot, as last asked for. */
   players(): NetPlayer[]
   lamps(): Lamps
+  /** The chat's log, the oldest line first. */
+  log(): ChatLog
+  /** ENTER on NETWORK: PLAYERS: a line to everyone, this machine's own log
+   * included, under its own name (0x42ED4D..0x42ED8A). */
+  chat(text: string): void
   /** This machine's own slot, or −1 while the players do not list it. */
   ownSlot(): number
   /** This machine's own army, or null before its PLAYER screen dressed it. */
   side(): SetUpSide | null
   setSide(side: SetUpSide): void
-  /** A game hosted or joined: the lamps cleared (0x42E7A0), and what the
+  /** A game hosted or joined: the lamps and the log cleared (0x42E7A0), and what the
    * network object holds read. */
   begin(): Promise<void>
-  /** The game left (0x460B20): the lamps cleared. */
+  /** The game left (0x460B20): the lamps and the log cleared. */
   leave(): void
   /** Where the front end stands; the poll runs at once on arriving. */
   pollAt(at: PollAt): void
@@ -102,6 +114,7 @@ export function createNetSession(handlers: {
   let ownId: PlayerId | null = null
   let players: NetPlayer[] = []
   let lamps: Lamps = DARK_LAMPS
+  let log: ChatLog = EMPTY_LOG
   let side: SetUpSide | null = null
   let started = false
   let at = PollAt.Nowhere
@@ -161,6 +174,15 @@ export function createNetSession(handlers: {
     handlers.onStart({ start: block, sides, ownSlot: slotOf(own), channel })
   }
 
+  const heardChat = (slot: number, text: string): void => {
+    const sender = players[slot]
+    if (sender === undefined) {
+      console.warn('a chat line from a player this machine has not listed yet: not shown')
+      return
+    }
+    log = addMessage(log, heardName(sender.name), text)
+  }
+
   api.onEvent((event: NetEvent) => {
     if (event.kind === 'lost') {
       handlers.onLost()
@@ -176,6 +198,8 @@ export function createNetSession(handlers: {
     else if (said.kind === SaidKind.NotReady) lamps = setLamp(lamps, slot, false)
     else if (said.kind === SaidKind.Start) {
       if (!started) start(said.start)
+    } else if (said.kind === SaidKind.Chat) {
+      if (!started) heardChat(slot, said.text)
     } else toBattle(event)
   })
 
@@ -210,6 +234,16 @@ export function createNetSession(handlers: {
     hosting: () => hosting,
     players: () => players,
     lamps: () => lamps,
+    log: () => log,
+    chat(text) {
+      const own = players[slotOf(ownId)]
+      if (own === undefined) {
+        console.warn('a chat line typed on a machine the players do not list: not sent')
+        return
+      }
+      void api.say({ kind: SaidKind.Chat, text })
+      log = addMessage(log, own.name, text)
+    },
     ownSlot: () => slotOf(ownId),
     side: () => side,
     setSide(next) {
@@ -217,6 +251,7 @@ export function createNetSession(handlers: {
     },
     async begin() {
       lamps = DARK_LAMPS
+      log = EMPTY_LOG
       started = false
       side = null
       await refresh()
@@ -228,6 +263,7 @@ export function createNetSession(handlers: {
       ownId = null
       players = []
       lamps = DARK_LAMPS
+      log = EMPTY_LOG
       at = PollAt.Nowhere
       schedule()
     },

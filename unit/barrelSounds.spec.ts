@@ -185,20 +185,13 @@ test('R1 a thrown grenade makes no report of its own', { tag: '@nodata' }, () =>
   for (const skill of [19, 20, 21, 22, 24, 25, 26, 27, 33]) expect(report(skill), `skill ${skill}`).toEqual([])
 })
 
-test('R1 the heave grunts P_EXERT at 40..55, pitch 90..121', { tag: '@nodata' }, () => {
-  // exe: weapons/fire/throw-sounds.md, 0x473C0A — Sound::Play(0x3D, 0x28 + (rand & 0xF),
-  // 0x5A + (rand & 0x1F)); 61 is P_EXERT
-  const grunt = (draw: number): Heard[] => {
-    const random = Math.random
-    Math.random = () => draw
-    try {
-      return heard({ kind: 'exerted', pig: 0, at: { x: 0, y: 0, z: 0 } })
-    } finally {
-      Math.random = random
-    }
-  }
-  expect(grunt(0)).toEqual([{ name: 'P_EXERT', gain: 0.55, rate: 0.9 }])
-  expect(grunt(0.999999)).toEqual([{ name: 'P_EXERT', gain: 0.4, rate: 1.21 }])
+test('R1 the heave grunts P_EXERT, at the volume and pitch the arm rolled', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/throw-sounds.md, 0x473C0A — Sound::Play(0x3D, …); 61 is
+  // P_EXERT. The rolls, 40..55 and 90..121, are the battle's, unit/heave.spec.ts.
+  const grunt = (volume: number, pitch: number): Heard[] =>
+    heard({ kind: 'exerted', pig: 0, volume, pitch, at: { x: 0, y: 0, z: 0 } })
+  expect(grunt(55, 90)).toEqual([{ name: 'P_EXERT', gain: 0.55, rate: 0.9 }])
+  expect(grunt(40, 121)).toEqual([{ name: 'P_EXERT', gain: 0.4, rate: 1.21 }])
 })
 
 test('R1 the medicine ball’s press sniffs: P_SNIFF, flat', { tag: '@nodata' }, () => {

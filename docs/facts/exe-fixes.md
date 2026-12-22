@@ -775,6 +775,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   `anim/pause-sound.md` § The unmute, `anim/audio-events.md` § Where the sound
   is; #714. Built as the exe has it: `unmute` in `audio/ears.ts`, pinned by
   `unit/pauseSound.spec.ts` ([pause.md](pause.md)). No patch is written.
+- **A line of speech stopped in mid-refill freezes the game for a tenth of a
+  second. Not reproduced: a thread race.** A line plays from a stream that
+  Windows' timer thread refills every 200 ms under a lock (0x43CF41,
+  0x43D810). The stop, which ends every line, played out or cut, takes the
+  same lock before it kills the timer; when a refill holds it, the stop waits
+  for it with a flat `Sleep(100)` on the thread that called it, the game's own
+  (0x43DDAF..0x43DDBB), so no picture is drawn and no input taken meanwhile.
+  Only the timing of the two threads decides it, never a state of the game: the
+  same play can stall once and not the next time. So nothing deterministic can
+  be built, the core stops a line at once (`stop` in `audio/speech.ts` and
+  `audio/sarge.ts`, `cut` in `audio/pigVoice.ts`), and no patch is needed.
+  Source: `speech/stream-stop.md` § The stop 0x43DD80; #780.
 - **The local player's aim dial keeps the last weapon's face after a quick
   menu.** The face, the stops and the needle's first angle are chosen for that
   side only when the skill menu shuts with the weapon slot's counter at 0
@@ -842,6 +854,26 @@ and a mistake in it stops it. The remake handles every defect the same way
   `frontend/network-lobby.md`; #701. Built as the exe has it: `setLamp` and
   the session in `ui/network/session.ts`, pinned by
   `unit/networkLobby.spec.ts`. No patch is written.
+- **A message typed in a battle goes nowhere.** RETURN shuts the network
+  battle's chat line as if the message were sent, and it is not: the send asks
+  the front end's pointer to the network object (0x497ADC), which every way
+  into a battle clears (0x42EDDC), and a chat message that did reach another
+  machine's battle would be dropped there (0x46106D). Nothing says so to the
+  one who typed it. Source: `frontend/network-chat.md` § The battle: typing;
+  #719. Built as the exe has it: `typeBattleLine` in
+  `lib/game/network/battleLine.ts`, pinned by `unit/battleLine.spec.ts` and
+  `unit/networkLink.spec.ts` ([network-battle.md](network-battle.md)). No patch
+  is written: it would have to say where and how a message that arrives is
+  shown in a battle, and the exe has no picture of one.
+- **Small letters typed in a battle come out as slivers and accents.** The
+  network battle's chat line prints what is typed as it was typed
+  (0x45B80A..0x45B875), where the lobby's box makes capitals of it (0x431D90),
+  and the battle's font has no small letters: their places hold slivers, four
+  marks and accented capitals.
+  Source: `frontend/network-chat.md` § The battle: typing; #719. Built as the
+  exe has it: `battleLineShown` in `lib/game/network/battleLine.ts`, pinned by
+  `unit/battleLine.spec.ts` ([network-battle.md](network-battle.md)). No patch
+  is written.
 - **The network level list ignores the player count.** MULTI-PLAYER SELECT
   LEVEL in a network game offers the levels two sides can play whatever the
   game holds (0x428354..0x4283B5), so a four-player game is offered BOOM,

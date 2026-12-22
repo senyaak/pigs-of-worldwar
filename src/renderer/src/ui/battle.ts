@@ -17,11 +17,12 @@ import { battleKeys } from '../input/bindings'
 import { controller } from '../input/controller'
 import { exposeConsole } from './battle/console'
 import type { UiCore } from './battle/core'
-import { DEFAULT_MAP, leave, start, unlink } from './battle/open'
+import { DEFAULT_MAP, leave, putAway, start } from './battle/open'
 import { tapedBattle, tapedSkills } from '../input/commandTape'
 import type { CommandTape } from '../input/commandTape'
 import { Command } from '../../../lib/game/network/frameRecord'
 import type { Battle } from '../../../lib/game/battle'
+import { listenBattleLine } from './network/battleTyping'
 import type { BattleChannel } from './network/session'
 import type { CampaignSquad, Opened } from './battle/open'
 import { isBattleUp, pauseVerb, setPaused } from './battle/pause'
@@ -180,6 +181,9 @@ export function initBattle(
     },
     up: () => isBattleUp(core),
     drives: () => state.link === null || state.link.drives(),
+    chatKey: () => {
+      if (state.link !== null) state.link.chatKey()
+    },
     paused: () => state.paused,
     pauseVerb: (verb) => pauseVerb(core, verb),
     // PAUSE, read in the battle's own poll like every other verb — and the
@@ -189,6 +193,7 @@ export function initBattle(
     togglePause: () => setPaused(core, !state.paused)
   })
   controller.bindKeyboard(() => isBattleUp(core), battleKeys)
+  listenBattleLine(() => (isBattleUp(core) ? state.link : null))
 
   const core: UiCore = {
     canvasHost,
@@ -234,16 +239,6 @@ export function initBattle(
       start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated, channel, stage),
     arrived: () => hud.arrived(),
     lastScreen: () => state.lastScreen,
-    close() {
-      unlink(core)
-      state.scene?.dispose()
-      state.scene = null
-      state.game = null
-      if (state.frame !== 0) cancelAnimationFrame(state.frame)
-      state.frame = 0
-      state.painted = 0
-      speech.stop()
-      hud.clear()
-    }
+    close: () => putAway(core)
   }
 }
