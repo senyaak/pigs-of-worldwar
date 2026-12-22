@@ -26,11 +26,13 @@ import { AIM_LOB } from '../../src/lib/game/aim'
 import { fromExeFrames } from '../../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
 import { chargeAndFire } from '../gauge'
-import { advanceUntil } from '../heldClock'
+import { advance, advanceUntil } from '../heldClock'
 import { openBattle } from '../load'
 
 const CAMP = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))
 const GRENADE = 19
+/** The frames it is in the air before a press may set it off: row 24's +0x14. */
+const ARMING_FRAMES = 3
 /** The one dummy CAMP has standing before the map script does anything.
  *
  * Filtered by NAME first, because every scenery record on the map is a target
@@ -183,14 +185,15 @@ test('a SECOND press sets it off where it lies', async ({ app }) => {
   const { page } = app
   await armed(page, 900)
 
-  // Throw one, and catch it while it is still live: five seconds of fuse is a
-  // long time to be standing next to something.
-  await press(page, 'fire')
-  await release(page, 'fire')
-  await expect
-    .poll(async () => (await look(page)).live.length, { timeout: 4000 })
-    .toBeGreaterThan(0)
-  const left = (await look(page)).live[0].fuse
+  // Throw one, and let it through its arming: a press in the first three frames
+  // finds it in state 0 and is turned away (exe: weapons/missiles.md § The
+  // HAND-DETONATE, 0x435BBE..0x435BC0; the count is its row's +0x14, 3,
+  // weapons/fire/grenade-state-machine.md, 0x4369E3; unit/armingPress.spec.ts
+  // holds the refusal). A press in the frame after them is the first that counts.
+  await chargeAndFire(page, GAUGE_STEP)
+  await holdAtBirth(page)
+  await advance(page, fromExeFrames(ARMING_FRAMES + 1) * 1000)
+  const left = (await theLob(page)).fuse
   expect(left, 'it has seconds to run').toBeGreaterThan(2)
 
   // Play's own rule — "при повторном нажатии f граната должна взрываться" — and it
@@ -200,7 +203,9 @@ test('a SECOND press sets it off where it lies', async ({ app }) => {
   // a blow, not a second one.
   await press(page, 'fire')
   await release(page, 'fire')
-  await expect.poll(async () => (await look(page)).live.length, { timeout: 3000 }).toBe(0)
+  // …and it is the press and not the fuse, which has its two seconds still: a
+  // fifth of one is all the time it gets.
+  await advanceUntil(page, 'the press sets it off', async () => (await look(page)).live.length === 0, 200)
 
   expect(app.errors()).toEqual([])
 })
