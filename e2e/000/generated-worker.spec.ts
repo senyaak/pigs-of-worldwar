@@ -152,7 +152,8 @@ test('the app quits with the worker idle, and in the middle of a job, and says n
   expect(await quit(idle.app, closeWindow)).toBe(0)
   expect(idle.log.filter((one) => one.startsWith('[failure]'))).toEqual([])
 
-  // The window closes as the job is handed to the thread.
+  // The window closes as the job is handed to the thread. A level that comes
+  // with no job asked closes it too, so that the quit is not waited for in vain.
   const busy = await launchApp({ envFile: ENV_FILE })
   await atTheMenu(busy.page)
   const asked = busy.app.evaluate(({ BrowserWindow }, request) => {
@@ -163,7 +164,7 @@ test('the app quits with the worker idle, and in the middle of a job, and says n
       console.log('the job is asked')
       setImmediate(() => BrowserWindow.getAllWindows()[0].close())
     }
-    void BrowserWindow.getAllWindows()[0].webContents.executeJavaScript(`void window.api.loadGeneratedLevel(${JSON.stringify(request)})`)
+    void BrowserWindow.getAllWindows()[0].webContents.executeJavaScript(`void window.api.loadGeneratedLevel(${JSON.stringify(request)}).then(() => window.close())`)
   }, requestOf('ABCDEFGHIJK'))
   expect(await quit(busy.app, asked)).toBe(0)
   expect(busy.log).toContain('the job is asked')
