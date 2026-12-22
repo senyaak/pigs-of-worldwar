@@ -47,8 +47,9 @@ file is one higher (`lib/game/sergeant.ts`, `sargeFile`). The rules are
 
 - **At the end of a turn, praise or commiseration** (0x4984AA), while another
   side still has a pig on the map — a pig whose death is still playing
-  counts — and not with SPEECH off, on the training ground or while he still
-  talks (0x498325..0x498393):
+  counts — and not on the training ground (0x498331), nor with SPEECH off or
+  while he still talks, the gates of every game
+  ([sergeant-turn-end.md](sergeant-turn-end.md)):
   - the side ahead on health is praised for a foe killed, else one turn in
     four for a foe left hurt this turn under 20 points;
   - the side behind is commiserated when it killed none and lost a pig of

@@ -3,8 +3,9 @@
 // Read out of the exe 2026-09-01, arm 0x47CBA0: the pig is taken out of the
 // world FIRST (0x4A8BA0 / 0x4A9EE0 / 0x4A9E50) and only then is the blast
 // spawned (0x47CC3D, weapons/suicide.md): effect 0x56, fifty points over a
-// field of 2048. So it does not take its own fifty; it simply dies, and
-// everybody standing near it pays. lib/game/suicide.ts.
+// field of 2048. So it does not take its own fifty; it is off the field, and
+// everybody standing near it pays. lib/game/suicide.ts. What follows from its
+// being off the field is unit/suicideRemoved.spec.ts.
 
 import { test, expect } from '@playwright/test'
 
@@ -73,7 +74,7 @@ test('the numbers are the arm literals: fifty over 2048, effect 0x56', { tag: '@
   expect(endsTurn(SKILL.SUICIDE)).toBe(true)
 })
 
-test('the pig DIES, and it does not take its own blast', { tag: '@nodata' }, () => {
+test('the pig is REMOVED, and it does not take its own blast', { tag: '@nodata' }, () => {
   const pigs = squad([{ x: 0, z: 0, pigClass: 6 }])
   const { go, events } = field(pigs)
   // Class 6 ENGINEER carries exactly one out of its own kit (lib/game/kits.ts)
@@ -81,11 +82,12 @@ test('the pig DIES, and it does not take its own blast', { tag: '@nodata' }, () 
   expect(amountOf(pigs[0].carrying, SKILL.SUICIDE)).toBe(1)
   expect(go.begin(pigs[0])).toBe(true)
   expect(isDead(pigs[0])).toBe(true)
-  // ONE damage line against it, and it is the whole of its health — not that
-  // plus fifty off the burst it is standing in.
-  const mine = events.filter((one) => one.kind === 'damaged' && one.pig === pigs[0].id)
-  expect(mine).toHaveLength(1)
-  expect(events.some((one) => one.kind === 'killed' && one.pig === pigs[0].id)).toBe(true)
+  // exe: weapons/suicide.md § State 8 — state 8, REMOVED (0x47CBDE), not drawn
+  // (0x47CBE4), with no `TakeDamage` and no kill handler: its going is all that
+  // is said of it, and the burst it stood in adds nothing.
+  expect(pigs[0].gone).toBe(true)
+  const mine = events.filter((one) => 'pig' in one && one.pig === pigs[0].id && !['muttered', 'clip'].includes(one.kind))
+  expect(mine).toEqual([{ kind: 'pigRemoved', pig: pigs[0].id }])
   expect(events.some((one) => one.kind === 'blasted' && one.effect === SUICIDE_EFFECT_ID)).toBe(true)
   // …and the charge went with it.
   expect(amountOf(pigs[0].carrying, SKILL.SUICIDE)).toBe(0)
@@ -151,13 +153,20 @@ test('a second press while the gesture runs is refused', { tag: '@nodata' }, () 
   expect(go.running()).toBe(false)
 })
 
-test('the TRAINING floor holds — on CAMP the pig walks away from it', { tag: '@nodata' }, () => {
-  const pigs = squad([{ x: 0, z: 0, pigClass: 6 }])
+test('the TRAINING floor holds whoever stands by, and not the pig itself', { tag: '@nodata' }, () => {
+  const pigs = squad([
+    { x: 0, z: 0, pigClass: 6 },
+    { x: 0, z: 300 }
+  ])
   const { go, events } = field(pigs, true)
   go.begin(pigs[0])
-  expect(isDead(pigs[0])).toBe(false)
-  expect(pigs[0].health).toBe(1)
-  // The bang is still real; nobody died in it.
-  expect(events.some((one) => one.kind === 'blasted' && one.effect === SUICIDE_EFFECT_ID)).toBe(true)
+  // exe: weapons/suicide.md, arm 0x47CBA0..0x47CC9B — the floor is
+  // `TakeDamage`'s, and the arm writes its own pig's health (0x47CBD7) without
+  // asking for it…
+  expect(pigs[0].gone).toBe(true)
+  expect(pigs[0].health).toBe(0)
+  // …while the blast reaches the others through `TakeDamage`, which keeps them
+  // at a point (damage/notes.md).
+  expect(pigs[1].health).toBe(1)
   expect(events.some((one) => one.kind === 'killed')).toBe(false)
 })

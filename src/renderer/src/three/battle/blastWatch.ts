@@ -3,10 +3,9 @@
 // (lib/game/blastCamera.ts) — it holds where the view before left it and
 // follows the pig the blast throws; SHOCKWAVE's comes back to its user.
 
-import { unseen } from '../../../../lib/game/snapshot'
 import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
-import { pigShot } from './drawn'
+import { drawActing } from './drawn'
 
 /**
  * Put the camera where the blast's mode 2 has it; false when mode 2 does not
@@ -14,14 +13,14 @@ import { pigShot } from './drawn'
  *
  * Mode 2 is the exe's own camera for a body the blast threw: it follows the
  * pig moving fastest (`weapons/fire/follow-camera.md`).
- * `active` is the acting pig, whose visibility the ordinary chain keeps.
+ * `active` is the acting pig, whose visibility the ordinary chain keeps, or
+ * none when it is off the field: 51 SUICIDE's always is (lib/game/suicide.ts).
  */
-export const watchBlast = (core: SceneCore, active: Soldier, delta: number): boolean => {
+export const watchBlast = (core: SceneCore, active: Soldier | undefined, delta: number): boolean => {
   const pose = core.state.now.blast
   if (pose === null) return false
   core.chase.target(pose, delta)
-  const shot = pigShot(core, active.pig.id)
-  active.node.visible = shot === undefined || !unseen(shot)
+  drawActing(core, active)
   core.state.lastView = 'blast'
   return true
 }
