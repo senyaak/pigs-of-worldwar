@@ -222,6 +222,15 @@ export interface EngineLevels {
   mode: number
 }
 
+/** What the engine is built with, before a menu or a battle hands it anything
+ * (0x4398E6..0x43992C). */
+export const BUILT_LEVELS: EngineLevels = { master: 100, sfx: 80, speech: true, mode: 1 }
+
+/** The level a step of MASTER on OPTIONS puts the music at, whatever its cue
+ * asked for (0x42B44F..0x42B451): a defect of the exe
+ * (docs/facts/exe-fixes.md). */
+export const MASTER_STEP_MUSIC = 100
+
 /** What the engine is handed for the settings: master and sfx in its own
  * 0..100, the speech flag, and the mode as it stands (0x42B43E, 0x42B4D4,
  * 0x42B5A3, 0x42B3C6). */
