@@ -18,7 +18,8 @@ import type { ActionEnd } from '../src/renderer/src/actions/actions'
 import { tap } from './controller'
 import { GAME_DIR, TMP, launchApp, openAssets } from './launch'
 import { openBattle } from './load'
-import { labels, openSaveArmy, raiseCampaign } from './menu'
+import { choose, labels, openSaveArmy, passSides, raiseCampaign, setSlots } from './menu'
+import { holdShaders, letShadersGo, shadersAwaited } from './shaderHold'
 
 const ROOT = path.join(TMP, 'e2e-failures')
 const ENV_FILE = path.join(ROOT, '.env')
@@ -341,6 +342,95 @@ test('a battle that will not load ends its action as failed, not refused', async
     expect(end).toMatchObject({ name: ActionName.OpenBattle, outcome: ActionOutcome.Failed })
     await expect(line(page, 'opening CAMP')).toBeVisible()
     await expect.poll(() => launched.errors.filter((e) => expected.test(e)).length).toBe(1)
+  } finally {
+    await launched.app.close()
+  }
+})
+
+test('a battle whose shader does not compile fails as any other load does, and the next one opens', async () => {
+  // failures.md, "Kinds of failure"; the level that will not open goes back to
+  // where its page came from (docs/facts/loading-page.md § The bar). The driver
+  // is given a real bad shader, one of the scene's several, so what is refused
+  // is the driver's own answer (src/renderer/src/three/shaders.ts).
+  test.setTimeout(60_000)
+  const realEnv = path.join(ROOT, 'real.env')
+  writeFileSync(realEnv, `GAME_DIR=${GAME_DIR}\n`)
+  const expected = /^\[failure\] opening \S+: the physical shader did not compile: /
+  const launched = await launchApp({ envFile: realEnv, expected: [expected] })
+  try {
+    const { page } = launched
+    await expect(page.locator('#menu')).toBeVisible()
+    const driver = await page.evaluateHandle(() => {
+      const gl = WebGL2RenderingContext.prototype
+      const { shaderSource } = gl
+      gl.shaderSource = function (shader, source) {
+        const bad = source.includes('#define SHADER_TYPE MeshStandardMaterial')
+        shaderSource.call(this, shader, bad ? `${source}\nthis is no shader` : source)
+      }
+      return { mend: () => Object.assign(gl, { shaderSource }) }
+    })
+
+    // Under the loading page: back to the main menu, a skirmish's way out.
+    await choose(page, 'MULTI-PLAYER')
+    await expect(page.locator('#multiplayer')).toBeVisible()
+    await setSlots(page, ['PLAYER', 'PLAYER', 'OFF', 'OFF'])
+    await choose(page, 'DONE', 'multiPlayer')
+    await expect(page.locator('#levelselect')).toBeVisible()
+    await choose(page, 'SURVIVAL-NOVICE', 'levelSelect')
+    await choose(page, 'PLAY PEN', 'levelSelect')
+    await passSides(page)
+    // The side screens leave first, as e2e/001/multiplayer-load-page.spec.ts has it.
+    await expect(line(page, 'did not compile')).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('#menu')).toBeVisible()
+    await expect(page.locator('#battle')).toBeHidden()
+
+    // …and as an action: failed, with the driver's word for it.
+    const end = await openAction(page, 'CAMP')
+    expect(end).toMatchObject({ name: ActionName.OpenBattle, outcome: ActionOutcome.Failed })
+    expect(end.reason).toMatch(/^the physical shader did not compile: ./)
+    await expect(line(page, 'opening CAMP: the physical shader did not compile')).toBeVisible()
+    await expect.poll(() => launched.errors.filter((e) => expected.test(e)).length).toBe(2)
+    expect(launched.errors.filter((e) => !expected.test(e))).toEqual([])
+
+    // Nothing of the failed one is left behind, its bad program included.
+    await driver.evaluate(({ mend }) => void mend())
+    await openBattle(page, 'CAMP')
+  } finally {
+    await launched.app.close()
+  }
+})
+
+test('a battle that loses the graphics while its shaders compile fails, and does not hang', async () => {
+  // The same, with no driver left to answer: the context is lost for real, by
+  // the extension made for trying it.
+  const realEnv = path.join(ROOT, 'real.env')
+  writeFileSync(realEnv, `GAME_DIR=${GAME_DIR}\n`)
+  const expected = /^\[failure\] opening CAMP: the WebGL context was lost$/
+  const launched = await launchApp({ envFile: realEnv, expected: [expected] })
+  try {
+    const { page } = launched
+    await expect(page.locator('#menu')).toBeVisible()
+    await holdShaders(page)
+    const opening = openAction(page, 'CAMP')
+    await shadersAwaited(page)
+    const graphics = await page.evaluateHandle(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('#battle-canvas canvas:not(#battle-hud)')
+      const gl = canvas === null ? null : canvas.getContext('webgl2')
+      const lose = gl === null ? null : gl.getExtension('WEBGL_lose_context')
+      if (canvas === null || lose === null) throw new Error('the battle has no WebGL to lose')
+      const back = new Promise<void>((done) => canvas.addEventListener('webglcontextrestored', () => done()))
+      lose.loseContext()
+      return { restore: () => (lose.restoreContext(), back) }
+    })
+    await letShadersGo(page)
+
+    expect(await opening).toMatchObject({ outcome: ActionOutcome.Failed, reason: 'the WebGL context was lost' })
+    await expect(line(page, 'opening CAMP: the WebGL context was lost')).toBeVisible()
+    await expect(page.locator('#menu')).toBeVisible()
+
+    // With the graphics back the same battle opens.
+    await graphics.evaluate(({ restore }) => restore())
+    await openBattle(page, 'CAMP')
   } finally {
     await launched.app.close()
   }

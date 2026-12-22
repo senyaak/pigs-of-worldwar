@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { DisplayMode } from '../../../lib/game/launchSettings'
 import { opaqueOrder } from './drawOrder'
+import { readyShaders } from './shaders'
 
 export interface SceneHost {
   scene: THREE.Scene
@@ -30,6 +31,12 @@ export interface SceneHost {
   holds: Set<() => boolean>
   /** Called every frame with the elapsed seconds since the previous one. */
   onFrame: Set<(delta: number) => void>
+  /**
+   * Every shader the scene needs as it stands, compiled without holding the
+   * thread (three/shaders.ts); rejects when one will not compile. Every frame
+   * is held meanwhile, or the next one would draw the scene and wait for them.
+   */
+  ready(): Promise<void>
   /** Frame `object` (already added to the scene) and start orbiting it. */
   frameObject(object: THREE.Object3D): void
   /** What everything is drawn on. */
@@ -142,6 +149,15 @@ export function ensureScene(container: HTMLElement, mode: DisplayMode | null = n
     holds,
     onFrame,
     canvas: renderer.domElement,
+    async ready() {
+      const compiling = (): boolean => true
+      holds.add(compiling)
+      try {
+        await readyShaders(renderer, scene, camera)
+      } finally {
+        holds.delete(compiling)
+      }
+    },
     drawThrough: (lens) => renderer.render(scene, lens),
     frameObject(object) {
       framed = object

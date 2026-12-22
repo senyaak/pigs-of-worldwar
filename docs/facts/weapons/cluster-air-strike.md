@@ -3,7 +3,7 @@
 59 is [58 AIR STRIKE](air-strike.md) with one argument different: the same
 press, whistle, clip, airship, flight, drone and camera seat, and three fire
 bombs in the hold instead of five bombs. The HERO carries it, and the airship's
-wreck, the random drop and the generated level's crates hand it out
+wreck, ICE's and RUMBLE's crates and the generated level's hand it out
 ([reachable.md](reachable.md)).
 
 - `[exe]` **The same call, cargo 2.** The targeting view, the PAGE keys'

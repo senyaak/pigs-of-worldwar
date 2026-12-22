@@ -159,7 +159,7 @@ for the whole side.
 
 ## 25 MADNESS
 
-Skirmish only: crates on DBOWL, CMASS and DEMO2, and the random drops
+Skirmish only: crates on DBOWL and CMASS, and the generated level's
 ([reachable.md](reachable.md)). The read is `weapons/gas.md` § MADNESS in the
 disasm repo.
 
