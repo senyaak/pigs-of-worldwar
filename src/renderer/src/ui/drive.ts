@@ -15,9 +15,10 @@
 // is the mirror: the screen flies UP first, and only once it is gone do the
 // tracks walk back out.
 //
-// - WHERE a screen starts is a pair of tables in `.data` indexed by the screen
-//   id (0x4C09B8 x, 0x4C0A18 y). The main menu is screen 1 and its pair is
-//   `(0, -650)`, so it drops straight down and does not slide across.
+// - WHERE a screen starts is a pair of tables in `.data` indexed by the
+//   record's KIND, not by the record (0x4C09B8 x, 0x4C0A18 y). The main menu is
+//   kind 1 and its pair is `(0, -650)`, so it drops straight down and does not
+//   slide across.
 // - The numbers are in the frontend's OWN space, 1024×820, which the exe
 //   squeezes into the 640×480 the art is drawn at (0x41ADB0/0x41ADD0, with
 //   `[0x51F120]` shipped as 1). -650 is 380 screen pixels.

@@ -49,8 +49,9 @@ export function initMenu(handlers: {
     // And its WORDS have boxes of their own, out of the exe's `.data` — the
     // words do not follow the stagger the plates carry.
     text: MENU_TEXT,
-    // Screen 1 comes DOWN, from 650 of the frontend's own units above its
-    // resting place — the exe's per-screen table at 0x4C0A18 (`entrance.ts`).
+    // The menu comes DOWN, from 650 of the frontend's own units above its
+    // resting place — kind 1's y in the exe's start pairs, 0x4C0A18
+    // (`ui/drive.ts`).
     entersFrom: -650,
     // Kind 1: a cloud of steam crosses it now and then, and its brasswork
     // glints (ui/particles/list.ts).

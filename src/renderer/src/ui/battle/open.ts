@@ -15,6 +15,7 @@ import type { VoiceRotations } from '../../../../lib/game/voiceRotations'
 import { mapRaster } from '../../../../lib/game/mapRaster'
 import { MINE_GROUND_ART } from '../../../../lib/game/mines'
 import { WATER_ART } from '../../../../lib/game/waterGrid'
+import { HOOFPRINT_IMAGES } from '../../../../lib/game/hoofprint'
 import { SHADOW_IMAGE } from '../../../../lib/game/shadow'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
 import { PLAYERS, fieldMap, fielded, musterGame } from '../../../../lib/game/muster'
@@ -362,11 +363,12 @@ export const start = async (
   const waterResult = await staged(LoadStage.Water, window.api.loadTim(WATER_ART))
   if (!waterResult.ok) reportFailure(`opening ${name} without its water`, waterResult.error)
 
-  // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts)
-  // and the puff a target marker is made of, out of one archive
-  // (lib/game/explTims.ts). Failing an image costs what wears it and nothing else.
+  // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts),
+  // the puff a target marker is made of and the prints the hooves leave
+  // (lib/game/hoofprint.ts), out of one archive (lib/game/explTims.ts). Failing
+  // an image costs what wears it and nothing else.
   const explTims = await staged(LoadStage.Shadows, window.api.loadTims(EXPLTIMS_ARCHIVE))
-  if (!explTims.ok) reportFailure(`opening ${name} without shadows or a target marker`, explTims.error)
+  if (!explTims.ok) reportFailure(`opening ${name} without shadows, a target marker or hoofprints`, explTims.error)
   const explTim = (image: string, wearer: string): TimImage | null => {
     if (!explTims.ok) return null
     const found = explTims.images.find((one) => one.name === image)
@@ -376,6 +378,12 @@ export const start = async (
   }
   const shadow = explTim(SHADOW_IMAGE, 'shadows')
   const ptp1 = explTim(PTP1, 'a target marker')
+  const groundMarks = new Map(
+    HOOFPRINT_IMAGES.flatMap((image) => {
+      const print = explTim(image, 'some hoofprints')
+      return print === null ? [] : [[image, print] as const]
+    })
+  )
 
   // The squads, standing (lib/game/muster.ts). All the renderer supplies is
   // the MEASUREMENT — how big a pig of this class is, off its own art
@@ -468,6 +476,7 @@ export const start = async (
       water: waterResult.ok ? waterResult.texture : null,
       shadow,
       ptp1,
+      groundMarks,
       soldiers,
       hats,
       skeleton,

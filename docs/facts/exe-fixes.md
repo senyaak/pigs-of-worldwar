@@ -847,3 +847,21 @@ and a mistake in it stops it. The remake handles every defect the same way
   LECPROD and BHILL, lit. Source: `frontend/skirmish-level-select.md`; #701.
   Built as the exe has it: the level list opened for two in
   `renderer/src/main.ts` (`NET_SIDES`). No patch is written.
+- **A hoofprint outlives its turn.** A mark on the ground keeps the battle
+  clock of its birth (0x44B2F2) and its life left is birth + life − clock
+  (0x44B440), while `Game::NextTurn` puts that clock back to 0 (0x48F4E5): a
+  print whose ten seconds are not out at the change gains the whole of the
+  turn's clock. It goes only when some turn's clock gets to its birth plus ten
+  seconds, so every turn that changes sooner carries it on again, with no upper
+  limit. Source: `effects/hoof-print.md` § A print outlives its turn; #764. Built as the exe has it: `nextTurn` in
+  `lib/game/groundMarks.ts`, pinned by `unit/groundMarks.spec.ts` and
+  `unit/hoofprint.spec.ts` ([hoofprints.md](hoofprints.md)). No patch is
+  written.
+- **A hoofprint asks whether the wrong pig is in the air.** The mark is handed
+  a place and a yaw and not the pig, and its builder asks the feet of the pig
+  whose turn it is (0x44BCD9..0x44BCE1), where the footstep that lays it asks
+  the feet of the pig stepping (0x4750CD). So another pig's step on the ground
+  leaves nothing while the acting one is in the air. Source:
+  `effects/hoof-print.md` § Type 3; #764. Built as the exe has it: `hoofprintOf`
+  in `lib/game/hoofprint.ts`, pinned by `unit/hoofprint.spec.ts` R3. The value a
+  patch would use is the stepping pig's own `[pig+0x382]`. No patch is written.

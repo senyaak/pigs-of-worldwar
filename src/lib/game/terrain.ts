@@ -84,7 +84,11 @@ export const WORLD_LIMIT = 12288
 
 /** The per-texel water verdict — see lib/game/watermask. */
 export interface WaterMask {
+  /** `IsInWater` (0x4a6fa0): the tile's water bit, then the art. */
   wet(x: number, z: number): boolean
+  /** `afIsPointWatery` alone (_d3d.dll 0x10010210): the art, whatever the
+   * tile's bit says. */
+  watery(x: number, z: number): boolean
 }
 
 /**
@@ -576,6 +580,21 @@ export class TerrainQuery {
     if (tile === null || (tile.type & TILE_WATER) === 0) return false
     if (!WATER_TYPES.has(tile.type & 0x1f)) return false
     return this.waterMask === null ? true : this.waterMask.wet(x, z)
+  }
+
+  /**
+   * Is the ART under (x, z) water, whatever its tile says? `afIsPointWatery`
+   * asked by itself, with neither the water bit nor the type in front of it, as
+   * a hoofprint asks (0x44BCB9, `effects/hoof-print.md`). The two part on the
+   * maps whose shore art lies on tiles without the bit: `[measured]`
+   * `effects/hoof-print-water.py`, over the 55 maps that are not generated at
+   * load (the six GEN* are not counted): 104 tiles of TRENCH, 80 of MEDIX, 38 of
+   * EMPLACE and 31 of BOOM, and a few on eight more. With no mask the bit decides alone, as in `isWater`.
+   */
+  wateryArt(x: number, z: number): boolean {
+    if (this.waterMask !== null) return this.waterMask.watery(x, z)
+    const tile = this.tileAt(x, z)
+    return tile !== null && (tile.type & TILE_WATER) !== 0
   }
 
   /**

@@ -513,6 +513,12 @@ export const exposeDebug = (core: SceneCore): void => {
         return { of, x: world.x, y: world.y, z: world.z, side }
       }),
     paintShadows: (live) => core.shadowArt.show(live),
+    groundMarks: () =>
+      core.groundMarkArt.drawn().map((mark) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(mark.x, mark.y, mark.z))
+        return { ...mark, x, y, z }
+      }),
+    paintGroundMarks: (live) => core.groundMarkArt.show(live),
     water: () => ({ drawn: core.waterGrid.mesh !== null, green: core.waterGrid.look.green }),
     paintWater: (live) => core.waterGrid.show(live),
     mineGround: () => mineGround.stamped(),
