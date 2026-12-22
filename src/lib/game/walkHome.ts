@@ -211,7 +211,8 @@ export interface WalkHome {
    * edge: its flight is the battle's, where everybody else's goes to the tumbles.
    * `stepsTo` hears where every step of a walk home is about to put the pig, feet
    * at `y`, before anything in the way is asked: what it runs into there hears of
-   * it whatever becomes of the step (0x46B6B9, 0x46B753; lib/game/battle/toss.ts).
+   * it whatever becomes of the step (0x46B6B9, 0x46B753; lib/game/battle/toss.ts,
+   * lib/game/battle/homeThrow.ts).
    */
   update(
     delta: number,
@@ -432,7 +433,8 @@ export function createWalkHome(world: {
     loco.walkGrant = walkGrantFor(pig.record)
     loco.winded = winded(pig)
     const inTheWay = withPigs(world.obstacles, others(pig), { ...pig.position })
-    if (intent.walk !== 0) stepsTo(pig, { ...stepAhead(loco, query, world.obstacles, delta), y: loco.y })
+    const ahead = stepAhead(loco, query, world.obstacles, intent.walk, delta)
+    if (ahead !== null) stepsTo(pig, { ...ahead, y: loco.y })
     updateLocomotion(loco, query, intent, delta, inTheWay)
     const stopped = intent.walk !== 0 && loco.x === pig.position.x && loco.z === pig.position.z
     pig.position = { x: loco.x, y: loco.y, z: loco.z }

@@ -1182,19 +1182,31 @@ const runCycle = (state: LocomotionState): number => {
   return state.loose && state.clip !== byBand ? ANIM.RUN : byBand
 }
 
+/** How fast a walk key moves it, units a second. Backwards is half as fast on
+ * land and the same in water, because the exe's clamp lands differently either
+ * side of it: -32 scaled by the grant is 26 to 30 walking, and the water cap of
+ * 16 swallows both directions whatever the grant. Forward alone carries the
+ * wound (`WOUND_SPEED` — backwards and the swim are the exe's own exemptions). */
+const stepSpeed = (state: LocomotionState, swimming: boolean, walk: Intent['walk']): number =>
+  walk < 0 && !swimming ? walkBackSpeed(state.walkGrant) : forwardSpeed(state, swimming)
+
 /**
- * Where a step straight ahead would put it, whatever is in the way: the spot
- * `TryMove`'s first sweep is made at (0x478E73), the one whose contacts are told
- * to what it met (`objects/hull-wake.md` § When a pig in state 2 meets a hull).
+ * Where the step this walk asks for would put it, whatever is in the way: the
+ * spot `TryMove`'s first sweep is made at (0x478E73), the one whose contacts are
+ * told to what it met (`objects/hull-wake.md` § When a pig in state 2 meets a
+ * hull). Null when it takes no step: no walk asked, crouched for a jump, or in
+ * the air.
  */
 export function stepAhead(
   state: LocomotionState,
   query: TerrainQuery,
   obstruction: Obstruction,
+  walk: Intent['walk'],
   delta: number
-): { x: number; z: number } {
+): { x: number; z: number } | null {
+  if (walk === 0 || state.windUp > 0 || state.airborne !== null) return null
   const swimming = !standing(state, obstruction) && query.isWater(state.x, state.z)
-  const dist = forwardSpeed(state, swimming) * delta
+  const dist = stepSpeed(state, swimming, walk) * delta * walk
   return { x: state.x + Math.sin(state.heading) * dist, z: state.z + Math.cos(state.heading) * dist }
 }
 
@@ -1248,12 +1260,7 @@ function ground(
   // the 16-a-frame cap and the waterline for a resting height, forty feet up.
   const swimming = !onWalkway && query.isWater(state.x, state.z)
   state.swimming = swimming
-  // Backwards is half as fast on land and the same in water, because the
-  // exe's clamp lands differently either side of it: -32 scaled by the grant
-  // is 26 to 30 walking, and the water cap of 16 swallows both directions
-  // whatever the grant. Forward alone carries the wound (`WOUND_SPEED` —
-  // backwards and the swim are the exe's own exemptions).
-  const speed = intent.walk < 0 && !swimming ? walkBackSpeed(state.walkGrant) : forwardSpeed(state, swimming)
+  const speed = stepSpeed(state, swimming, intent.walk)
   const forwardX = Math.sin(state.heading)
   const forwardZ = Math.cos(state.heading)
 
