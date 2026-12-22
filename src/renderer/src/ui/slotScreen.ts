@@ -47,6 +47,7 @@ import type { SavedArmy } from '../../../lib/game/save'
 import { CAMPAIGN_LENGTH } from '../../../lib/game/missions'
 import { careerOf, stepOf } from '../../../lib/game/ranks'
 import { reportFailure } from '../failures/report'
+import { walkRecord } from './settled'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 import { TitledKind, titleBox } from './titleBox'
@@ -277,6 +278,7 @@ function initSlotScreen(
 
   const advance = (): void => {
     if (phase === 'leaving') {
+      walkRecord(true)
       // The panel rolls shut and the plates park mid-shade; only once the
       // panel is home does the screen drop back out the bottom (0x42639C).
       panel.goTo(0)
@@ -306,8 +308,6 @@ function initSlotScreen(
 
     const home = spring(y, REST.y, CLIMB)
     spring(words, REST.words, CLIMB)
-    if (!panel.walking() && panel.frame() !== PANEL_OPEN) panel.goTo(PANEL_OPEN)
-    panel.tick()
 
     // The lit plate blinks on its script; every other walks to the dark one.
     plates.forEach((plate, i) => {
@@ -318,6 +318,13 @@ function initSlotScreen(
       }
       plate.tick()
     })
+
+    // The panel is asked for on EVERY tick, walking or not (0x425262), so the
+    // settled flag is down until it is open. The plates above are the light's,
+    // which input asks for ahead of the walk (ui/settled.ts).
+    walkRecord(false)
+    panel.goTo(PANEL_OPEN)
+    panel.tick()
 
     // ONLY the arrival may latch 'here' — a click is chosen INSIDE this very
     // tick now (the queue in ui/mouseRows.ts), and an unguarded latch undid
@@ -421,7 +428,7 @@ function initSlotScreen(
     // own update and paints it over itself (ui/particles/list.ts).
     for (let i = 0; i < due; i++) {
       advance()
-      tickParticles({ settled: phase !== 'leaving', kind: FrontendKind.Load })
+      tickParticles({ kind: FrontendKind.Load })
     }
     draw()
     const context = canvas.getContext('2d')

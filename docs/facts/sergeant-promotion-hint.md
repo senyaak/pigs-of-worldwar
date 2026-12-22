@@ -12,7 +12,10 @@ every tick by `src/renderer/src/ui/playerScreen.ts`, wired in `main.ts`.
 - **A team that had no points hears it as the first token lands**, not as the
   screen comes up: the award leaves the team's points as its tokens start to
   fly in, and each that lands gives one back. `[exe]` `frontend/coins.md`,
-  0x419762, 0x4197E2.
+  0x419762, 0x4197E2. The tokens start with the squad's slide-in, and the
+  question is asked before the tick's landings (0x42775B, 0x42766F), so he
+  speaks on the tick after the first one lands
+  ([frontend-particles.md](frontend-particles.md)).
 - **The light goes to the first pig with a click, the music stops, and he
   speaks `SGEN2201` at 100.** The click is `click2` at 20, and it sounds even
   if the first pig was lit already. `[exe]` 0x42CD19..0x42CD5E,
@@ -40,4 +43,5 @@ every tick by `src/renderer/src/ui/playerScreen.ts`, wired in `main.ts`.
   remake has none. `[exe]` `frontend/help-box.md` § The drawer,
   0x429EB7..0x429F72.
 - Specs: `unit/promotionHint.spec.ts`, `unit/promotion.spec.ts`,
-  `unit/save.spec.ts`; end to end in `e2e/001/promotion-hint.spec.ts`.
+  `unit/save.spec.ts`; end to end in `e2e/001/promotion-hint.spec.ts`
+  and, for a first award, `e2e/002/first-award.spec.ts`.
