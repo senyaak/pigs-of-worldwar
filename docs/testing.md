@@ -313,6 +313,11 @@ await letClockGo(page)              // …and it runs on from there
 - **`press`, `release` and `tap` step the two frames they wait for** on a held
   clock, `hold`'s duration is the game's, and `chooseSkill`, `skipTurn`,
   `landed` and the rest step as far as they need.
+- **A charge is let go at a value of the gauge, never after a time**:
+  `chargeAndFire(page, 18 * GAUGE_STEP)` (`e2e/gauge.ts`) holds the clock for
+  the charge alone, so the shot leaves at the same speed every run. A weapon
+  with a gauge reads 0 before any press, so `charging()` not being null is no
+  sign that one began.
 - **A sampler on `requestAnimationFrame`** (below) needs somebody to step under
   it: `Promise.all([sampler, advance(page, ms)])`, the sampler first
   (`e2e/002/camera.spec.ts`).

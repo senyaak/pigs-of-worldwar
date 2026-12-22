@@ -16,6 +16,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { beginTurn, hud, press, release, tap, warp, weaponOut } from '../controller'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
 import { TILE_STEP, TILE_WALL, TILE_WATER, parsePmg } from '../../src/lib/formats/pmg'
@@ -149,20 +150,25 @@ test('#666 R5: a charge the pig may no longer hold is lost, and nothing is throw
   await armed(page)
   const at = wall()
   const { turn } = await hud(page)
+  await holdClock(page)
   await press(page, 'fire')
-  await expect.poll(() => charge(page), { timeout: 4000 }).toBeGreaterThan(0.3)
+  await advanceUntil(page, 'the gauge a third full', async () => ((await charge(page)) ?? 0) > 0.3)
   await still(page, 'the-gauge-filling')
   // The pig stuck in a wall with the key still down: the gate's own hold
   // (0x467A7E), reached the one way a spec can while the gauge fills.
   await warp(page, at.x, at.z, 0)
-  await expect.poll(() => charge(page), { message: 'the gauge to empty', timeout: 1000, intervals: [20] }).toBe(0)
+  await advanceUntil(page, 'the gauge to empty', async () => (await charge(page)) === 0, 1000)
   await still(page, 'the-charge-lost')
   // exe: 0x49376D — the charge is put back to nought, the key held or not, and
   // nothing has been used: letting go throws nothing and the turn is the pig's.
-  await page.waitForTimeout(600)
+  // Watched past the wall's throwing him out, on his 26th frame in it
+  // (movement/walls.md, 0x46D8A9): until then the gate alone holds the gauge.
+  await advanceUntil(page, 'the wall to throw him out', () => page.evaluate(() => window.pow!.debug!.mayAct()))
+  await advance(page, 600)
   expect(await charge(page), 'the held key filled it again').toBe(0)
   await release(page, 'fire')
-  await page.waitForTimeout(800)
+  // Twice the ten frames a shot waits after the release (0x46DBD6).
+  await advance(page, 800)
   expect(await page.evaluate(() => window.pow!.debug!.grenades().length), 'something was thrown').toBe(0)
   expect(await page.evaluate(() => window.pow!.debug!.firing()), 'something is on its way').toBeNull()
   expect((await hud(page)).turn, 'the turn went on').toBe(turn)

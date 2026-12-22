@@ -18,8 +18,10 @@ import { existsSync } from 'node:fs'
 
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { chooseSkill, press, release, tap, warp } from '../controller'
+import { chooseSkill, tap, warp } from '../controller'
+import { chargeAndFire } from '../gauge'
 import { openBattle } from '../load'
+import { GAUGE_FLOOR, GAUGE_STEP } from '../../src/lib/game/gauge'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { PROVING_GROUND, provingGroundObjects } from '../../src/lib/game/provingGround'
 import type { MapObject } from '../../src/lib/formats/pog'
@@ -211,12 +213,13 @@ test('42 from the BIG_GUN: L_ARTIL, E_1000P, and eight droplets burning on the c
   const count = async (name: string): Promise<number> => (await sounds(page)).filter((one) => one === name).length
   const before = { artillery: await count('L_ARTIL'), bang: await count('E_1000P') }
 
-  // It CHARGES (the record's gauge): held a moment and let go, so it lands
-  // near the gun rather than off the strip.
+  // It CHARGES (the record's gauge): let go early, so it lands near the gun
+  // rather than off the strip. Under 0x400 it leaves with 0x400, the least there
+  // is (exe: weapons/fire/gauge.md § 2, 0x493E58..0x493E6B).
+  const early = 7 * GAUGE_STEP
+  expect(early).toBeLessThan(GAUGE_FLOOR)
   await watchForTheRain(page)
-  await press(page, 'fire')
-  await page.waitForTimeout(250)
-  await release(page, 'fire')
+  await chargeAndFire(page, early)
   await expect
     .poll(async () => (await count('L_ARTIL')) - before.artillery, { timeout: 5000, message: 'L_ARTIL as it leaves' })
     .toBe(1)
