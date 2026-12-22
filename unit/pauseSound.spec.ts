@@ -71,9 +71,6 @@ const fourSounds = (one: Field): ReturnType<Ears['play']>[] => [
   one.ears.play({ sound: 'S_CLOCK', volume: 60, pitch: 100, place: Place.FlatKept, pan: 50, loop: true }, null)
 ]
 
-/** Let every promise already settled run its course. */
-const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
-
 /** The preload's `loadSound`, answering every file at once with eight bytes. */
 const anyFile = (): void => {
   const host = globalThis as unknown as { window?: unknown }
@@ -81,16 +78,15 @@ const anyFile = (): void => {
 }
 
 /** …or holding each file until the test says it lands. */
-const heldFiles = (): { arrive(): Promise<void> } => {
+const heldFiles = (): { arrive(): void } => {
   const waiting: ((file: { ok: true; data: ArrayBuffer }) => void)[] = []
   const host = globalThis as unknown as { window?: unknown }
   host.window = { api: { loadSound: () => new Promise((resolve) => waiting.push(resolve)) } }
   return {
-    async arrive() {
+    arrive() {
       const answer = waiting.shift()
       if (answer === undefined) throw new Error('no file was asked for')
       answer({ ok: true, data: new ArrayBuffer(8) })
-      await settled()
     }
   }
 }
@@ -215,8 +211,7 @@ test('R2 R4 a held sound stops where it is and goes on from that very place', { 
 test('R2 R4 the sergeant stops dead in the pause and carries on, still talking', { tag: '@nodata' }, async () => {
   anyFile()
   const sarge = createSarge()
-  sarge.play(2, 1)
-  await settled()
+  await sarge.play(2, 1)
   const line = newest()
   expect(line.playing).toBe(true)
   clockTo(0.8)
@@ -235,8 +230,7 @@ test('R2 R4 the sergeant stops dead in the pause and carries on, still talking',
 test('R3 SPEECH off in the pause throws the stopped line away for good', { tag: '@nodata' }, async () => {
   anyFile()
   const sarge = createSarge()
-  sarge.play(2, 1)
-  await settled()
+  await sarge.play(2, 1)
   sarge.hold()
   const made = sources.length
   sarge.stop()
@@ -248,8 +242,7 @@ test('R3 SPEECH off in the pause throws the stopped line away for good', { tag: 
   sarge.dispose()
 
   const voice = createPigVoice(new Map(), { sergeant: () => false, speechOn: () => true }, atTheCamera)
-  voice.fire(0, 1)
-  await settled()
+  await voice.fire(0, 1)
   const line = newest()
   voice.hold()
   // exe: the pig's line, held, is still up — a shot waits on it.
@@ -265,8 +258,7 @@ test('R3 SPEECH off in the pause throws the stopped line away for good', { tag: 
 test('R2 R4 a pig\'s line held by the pause carries on from the syllable it stopped at', { tag: '@nodata' }, async () => {
   anyFile()
   const voice = createPigVoice(new Map(), { sergeant: () => false, speechOn: () => true }, atTheCamera)
-  voice.fire(0, 1)
-  await settled()
+  await voice.fire(0, 1)
   clockTo(0.25)
   voice.hold()
   voice.resume()
@@ -279,8 +271,7 @@ test('R2 R4 a pig\'s line held by the pause carries on from the syllable it stop
 test('R4 a pig\'s line comes back at the new MASTER, the sergeant\'s at its old one', { tag: '@nodata' }, async () => {
   anyFile()
   const voice = createPigVoice(new Map(), { sergeant: () => false, speechOn: () => true }, atTheCamera)
-  voice.fire(0, 1)
-  await settled()
+  await voice.fire(0, 1)
   const line = newest().to as unknown as StandInGain
   setMasterVolume(50)
   const sergeants = lineOut()
@@ -306,8 +297,7 @@ test('R4 a pig\'s line comes back at the new MASTER, the sergeant\'s at its old 
 test('R2 R4 the CD pauses and plays on from where it paused', { tag: '@nodata' }, async () => {
   anyFile()
   const cd = createCdPlayer()
-  cd.play(5, 70)
-  await settled()
+  await cd.play(5, 70)
   const track = newest()
   clockTo(12)
   cd.pause()
@@ -328,14 +318,16 @@ test('R2 a CD that is not playing is left alone, and one still loading starts pa
   // exe: 0x43C770 answers 1 only for MCI_MODE_PLAY; otherwise `[mgr+0x134]`
   // stays 0 from the head (0x43A5FF) and the CD is not paused.
   cd.pause()
-  cd.play(4, 70)
-  await files.arrive()
+  const unpaused = cd.play(4, 70)
+  files.arrive()
+  await unpaused
   expect(newest().playing).toBe(true)
   cd.resume()
-  cd.play(6, 70)
+  const paused = cd.play(6, 70)
   const made = sources.length
   cd.pause()
-  await files.arrive()
+  files.arrive()
+  await paused
   // The track was asked before the pause: it lands paused, and starts on the
   // close, from its top (0x43A6B1 marks only a CD the pause found playing).
   expect(sources).toHaveLength(made)
@@ -348,15 +340,13 @@ test('R2 a CD that is not playing is left alone, and one still loading starts pa
 test('R5 after ABORT nothing held comes back, and the next play is heard', { tag: '@nodata' }, async () => {
   anyFile()
   const cd = createCdPlayer()
-  cd.play(5, 70)
-  await settled()
+  await cd.play(5, 70)
   cd.pause()
   // exe: 0x492289..0x4922DE — ABORT writes mode 17 with no unmute: the music
   // stays paused, and the loss page's play is a play of its own (0x48491F).
   cd.stop()
   const made = sources.length
-  cd.play(2, 60)
-  await settled()
+  await cd.play(2, 60)
   // One source more, the new track's, and it is heard: nothing of the
   // battle's comes back, and the pause holds nothing after it.
   expect(sources).toHaveLength(made + 1)
@@ -364,14 +354,12 @@ test('R5 after ABORT nothing held comes back, and the next play is heard', { tag
   cd.dispose()
 
   const sarge = createSarge()
-  sarge.play(2, 1)
-  await settled()
+  await sarge.play(2, 1)
   sarge.hold()
   // exe: § Left by ABORT — the line stays stopped until the level's exit
   // deletes its slot (0x43C5A0 at 0x47E471); the next line is a line of its own.
   sarge.stop()
-  sarge.play(21, 1)
-  await settled()
+  await sarge.play(21, 1)
   expect(newest().playing).toBe(true)
   sarge.dispose()
 })

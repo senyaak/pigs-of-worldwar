@@ -19,9 +19,10 @@ export interface ExitDoor {
   /**
    * Launch a battle: `open` loads it and answers whether it opened, `arrive`
    * shows it once it has. Refused, silently as the original's navigate arm
-   * is, while another launch is under way.
+   * is, while another launch is under way. Settles once the launch is over and
+   * the door is free again; a refused one is over at once.
    */
-  launch(open: () => Promise<boolean>, arrive: () => void): void
+  launch(open: () => Promise<boolean>, arrive: () => void): Promise<void>
   /** Whether a launch is under way. */
   launching(): boolean
 }
@@ -30,9 +31,9 @@ export function createExitDoor(): ExitDoor {
   let launching = false
   return {
     launch(open, arrive) {
-      if (launching) return
+      if (launching) return Promise.resolve()
       launching = true
-      void open()
+      return open()
         .then((opened) => {
           if (opened) arrive()
         })

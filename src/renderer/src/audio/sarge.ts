@@ -21,8 +21,9 @@ import { sargeFile } from '../../../lib/game/sergeant'
 import { reportFailure } from '../failures/report'
 
 export interface Sarge {
-  /** Say a line. Silent and harmless if the install has no Speech folder. */
-  play(section: number, line: number): void
+  /** Say a line. Silent and harmless if the install has no Speech folder.
+   * Settles once the line has started or been given up, not at its end. */
+  play(section: number, line: number): Promise<void>
   /** Cut whatever he is saying, a line the pause holds included. */
   stop(): void
   /** The pause opens: the line he is saying stops dead, its place kept, and a
@@ -189,7 +190,7 @@ export function createSarge(): Sarge {
 
   return {
     play(section, line) {
-      if (disposed) return
+      if (disposed) return Promise.resolve()
       const path = sargeFile(section, line)
       heard.push(path)
       // A new line CUTS the old one, and the count goes with it: the exe stops
@@ -199,8 +200,9 @@ export function createSarge(): Sarge {
         saying = Math.max(0, saying - 1)
       }
       saying++
-      if (buffers.has(path)) start(path)
-      else void load(path).then(() => start(path))
+      if (!buffers.has(path)) return load(path).then(() => start(path))
+      start(path)
+      return Promise.resolve()
     },
     stop() {
       held = false
