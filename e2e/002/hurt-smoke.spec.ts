@@ -64,6 +64,7 @@ interface Debug {
   holding(): number | null
   hurtSmoke(): Particle[]
   pose(): { clip: number | null; elapsed: number }
+  speakers(): number[]
   smoking(): { pig: number; left: number }[]
   paintHurtSmoke(live: boolean): void
   paintPigs(live: boolean): void
@@ -87,6 +88,8 @@ const THROWING = 19
 /** Where the throw heaves: event 22 at phase 1170 of 4096, in a clip of 35 frames
  * (exe: weapons/fire/throw-sounds.md, the clip's table). */
 const HEAVE_FRAME = (1170 / 4096) * 35
+/** Past the longest of the pigs' own lines, 5.7 s (audio/pigVoice.ts), in ms. */
+const LONGEST_LINE = 8_000
 
 /** exe: effects/hurt-smoke.md — type 0x12's colour, 0x4210, (16, 16, 16). */
 const PUFF_GREY: Rgb = [16, 16, 16]
@@ -348,7 +351,7 @@ test('R3 a pig throwing on a cold map breathes a grey puff, on the canvas', asyn
   // at frame 32.8 of 36, whose emitter runs before the test of the fatigue the
   // sound waits for (exe: anim/clip-event-sounds.md, 0x473D5C before 0x473D67). One
   // is let come and go, and the next is most of a pass away: longer than the ten
-  // frames a press waits before the throw (exe: weapons/fire/may-act.md, 0x469374).
+  // frames from a press to the throw (exe: weapons/fire/may-act.md, 0x469374).
   await holdClock(page)
   await advanceUntil(page, 'the pig to stand with nothing in the air', async () => {
     const { clip, ages } = await breathing(page)
@@ -361,6 +364,16 @@ test('R3 a pig throwing on a cold map breathes a grey puff, on the canvas', asyn
   // throwing clip, four frames before the grenade leaves (anim/key-events.js).
   await press(page, 'fire')
   await release(page, 'fire')
+  // The throw waits for the line the pig is saying, too (exe: speech/line-handle.md,
+  // 0x46DBD6): the turn's opening one, or the press's own when the instructor has
+  // stopped talking. A line ends on the sound's own time, so it is let end with the
+  // pig held where it is, and no breath comes meanwhile.
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.speakers().length), {
+      timeout: LONGEST_LINE,
+      message: 'the pig is still talking'
+    })
+    .toBe(0)
   await advanceUntil(page, 'the throw', async () => (await breathing(page)).clip === THROWING)
   expect(await puffsUp(page), 'nothing smokes as the throw begins').toBe(0)
   await advanceUntil(page, 'the breath of the heave', async () => (await puffsUp(page)) > 0)
