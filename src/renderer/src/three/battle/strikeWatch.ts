@@ -5,11 +5,10 @@
 // (three/battle/watch.ts).
 
 import { StrikeLook } from '../../../../lib/game/strikeCamera'
-import { unseen } from '../../../../lib/game/snapshot'
 import type { Point } from '../../../../lib/game/pose'
 import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
-import { drawnAt, pigShot } from './drawn'
+import { drawActing, drawnAt } from './drawn'
 
 /** What the seat looks at this frame, or null when its subject is gone. */
 const lookAt = (core: SceneCore): { seat: Point; look: Point | null } | null => {
@@ -34,17 +33,17 @@ const lookAt = (core: SceneCore): { seat: Point; look: Point | null } | null => 
  * at its seat, and the ordinary chain goes on.
  *
  * `active` is the acting pig, whose visibility the ordinary chain keeps: a pig
- * aboard 57's airship is not drawn (lib/game/snapshot.ts, `unseen`).
+ * aboard 57's airship is not drawn (lib/game/snapshot.ts, `unseen`). None when
+ * it is off the field.
  */
-export const watchStrike = (core: SceneCore, active: Soldier, delta: number): boolean => {
+export const watchStrike = (core: SceneCore, active: Soldier | undefined, delta: number): boolean => {
   const seated = lookAt(core)
   if (seated === null) return false
   // A subject gone — the airship out of the map — is looked after by
   // nothing: the camera stands as it last stood. A sinking bomb is still in
   // the lobs, and the camera turns down after it (lib/game/strikeCamera.ts).
   if (seated.look !== null) core.chase.seat(seated.seat, seated.look, delta)
-  const shot = pigShot(core, active.pig.id)
-  active.node.visible = shot === undefined || !unseen(shot)
+  drawActing(core, active)
   core.state.lastView = 'strike'
   return true
 }

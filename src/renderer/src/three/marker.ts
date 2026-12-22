@@ -12,8 +12,10 @@ const LIFT = 700 * MODEL_SCALE
 const BOB = 40 * MODEL_SCALE
 
 export interface ActiveMarker {
-  /** Park it over a pig standing on ground at `groundY`. */
+  /** Park it over a pig standing on ground at `groundY`, and show it. */
   moveTo(x: number, groundY: number, z: number): void
+  /** Off the picture: whoever is acting is off the field. */
+  hide(): void
   /** The bob, once a frame. */
   bob(time: number): void
   dispose(): void
@@ -31,6 +33,10 @@ export function buildMarker(root: THREE.Object3D): ActiveMarker {
     moveTo(x, groundY, z) {
       base = new THREE.Vector3(x, groundY - LIFT, z)
       mesh.position.copy(base)
+      mesh.visible = true
+    },
+    hide() {
+      mesh.visible = false
     },
     bob(time) {
       mesh.position.y = base.y - Math.sin(time * 3) * BOB

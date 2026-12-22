@@ -137,10 +137,11 @@
   ([water.md](water.md)); off the ground, wedged or acting a skill out it opens
   none either, and an open one shuts ([hud.md](hud.md)).
   `turns/kept-turn.md` § FIRE again (0x493E40..0x493E9C),
-  § The skill menu opens again (0x492A36) and § `[game+0x519]` (0x494627);
+  § The skill menu opens again (0x492A36) and § `[game+0x519]` (0x494627; the
+  hand-over lowers it, 0x48F51B, so the next turn's menu opens);
   `turns/mine-four-seconds.md` § The time test beside it (0x4942E6..0x494359).
   `lib/game/battle/firing.ts`, `menuShut` in `lib/game/battle/view.ts`;
-  `unit/keptTurnLimits.spec.ts`. `[exe]`
+  `unit/keptTurnLimits.spec.ts`, `unit/chargeWait.spec.ts`. `[exe]`
 
 - **A turn ends through waits, and none of them is a run-away.** When a turn
   is over control goes, and the game waits for everything to stop moving:
