@@ -489,3 +489,108 @@ test('R6 WHEN SELECT is pressed on NETWORK: CONNECT THEN the connections are rea
     connect.leave()
   }
 })
+
+/** The atlases the frontend's two letters come in, told apart by width. */
+const LIGHT_ATLAS = 1
+const PLAIN_ATLAS = 2
+
+test('R6 WHEN the pad moves the lobby\'s light THEN that player\'s name is the one drawn in the light letters', { tag: '@nodata' }, async () => {
+  // The picture is asked for here, not only the row: every letter the screen
+  // blits, as the atlas it came out of and the point it went to.
+  let blits: { atlas: number; x: number; y: number }[] = []
+  let frame: ((now: number) => void) | null = null
+  const browser = globalThis as unknown as Record<
+    'ImageData' | 'createImageBitmap' | 'requestAnimationFrame' | 'cancelAnimationFrame',
+    unknown
+  >
+  const { ImageData, createImageBitmap, requestAnimationFrame, cancelAnimationFrame } = browser
+  const picture = (name: string, width: number): object => ({ name, width, height: 1, rgba: new Uint8Array(4 * width) })
+  blankPage()
+  Object.assign(page.window as object, {
+    api: {
+      loadSoundBank: async () => ({ ok: true, bank: { entries: [] } }),
+      loadGameText: async () => ({ ok: true, strings: [] }),
+      loadFrontendImages: async (names: string[]) => ({ ok: true, images: names.map((name) => picture(name, 9)) }),
+      loadFont: async (name: string) => ({
+        ok: true,
+        font: {
+          name,
+          atlas: picture(name, name === 'chars2L' ? LIGHT_ATLAS : name === 'CHARS2' ? PLAIN_ATLAS : 3),
+          table: { height: 16, space: 8, glyphs: Array.from({ length: 96 }, () => ({ x: 0, y: 0, width: 8, height: 16 })) }
+        }
+      })
+    }
+  })
+  page.document = Object.assign(new EventTarget(), {
+    getElementById: () =>
+      Object.assign(new EventTarget(), {
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          save: () => {},
+          restore: () => {},
+          translate: () => {},
+          scale: () => {},
+          // The nine-argument blit is a letter's or a nation tab's.
+          drawImage: (image: { width: number }, ...at: number[]) => {
+            if (at.length === 8) blits.push({ atlas: image.width, x: at[4], y: at[5] })
+          }
+        })
+      })
+  })
+  Object.assign(browser, {
+    ImageData: class {
+      constructor(
+        readonly data: Uint8ClampedArray,
+        readonly width: number,
+        readonly height: number
+      ) {}
+    },
+    createImageBitmap: async (pixels: { width: number; height: number }) => ({ width: pixels.width, height: pixels.height }),
+    requestAnimationFrame: (run: (now: number) => void) => {
+      frame = run
+      return 1
+    },
+    cancelAnimationFrame: () => {}
+  })
+  try {
+    const { controller } = await import('../src/renderer/src/input/controller')
+    const { initPlayersScreen } = await import('../src/renderer/src/ui/network/playersScreen')
+    const { ItemKind, itemBoxes } = await import('../src/renderer/src/ui/itemBox')
+    const lobby = initPlayersScreen({
+      players: () => ['A', 'B', 'C'].map((name, id) => ({ id, name, side: null })),
+      lamps: () => [true, true, true, false],
+      ownSide: () => null,
+      ownSlot: () => 0,
+      hosting: () => false,
+      log: () => [],
+      onSend: () => {},
+      onTab: () => {},
+      onSelect: () => {},
+      onBack: () => {}
+    })
+    const { pad, poll } = await menus({ press: controller.tap })
+    await lobby.load()
+    lobby.enter()
+    let now = performance.now()
+    /** The atlas each of the three names is drawn out of, in slot order. */
+    const drawn = (): (number | undefined)[] => {
+      blits = []
+      if (frame === null) throw new Error('the lobby asked for no frame')
+      now += 1000
+      frame(now)
+      return itemBoxes(ItemKind.Lobby)
+        .slice(0, 3)
+        .map((box) => blits.find((blit) => blit.y === box.y && blit.x >= box.x && blit.x < box.x + box.width)?.atlas)
+    }
+    // exe: 0x4296C8..0x4296F4 — the lit row in the light colour, the rest plain.
+    expect(drawn()).toEqual([LIGHT_ATLAS, PLAIN_ATLAS, PLAIN_ATLAS])
+    // exe: 0x42A8A9 — down, one name.
+    pad.axes = [0, 1]
+    poll.pass()
+    expect(drawn()).toEqual([PLAIN_ATLAS, LIGHT_ATLAS, PLAIN_ATLAS])
+    lobby.leave()
+  } finally {
+    Object.assign(browser, { ImageData, createImageBitmap, requestAnimationFrame, cancelAnimationFrame })
+  }
+})

@@ -33,7 +33,8 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   locked out (0x418394): UP and DOWN leave the light where it is
   (0x428137..0x428144), SELECT opens the entry again with the address kept
   (0x42E92A..0x42E94F), and BACK leaves for MULTI-PLAYER
-  (0x42D88C..0x42D948). IPX, or an address
+  (0x42D88C..0x42D948), in the exe with the entry's lock still set (§ Not built
+  yet). IPX, or an address
   confirmed, goes on to NETWORK: GAMES. `lib/game/network/address.ts`.
 - `[exe]` **The games**: up to seven, each `<user>'s Game`, then
   `- HOST GAME -` (0x429876..0x4298B5). The search runs on entry and then
@@ -118,6 +119,11 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
 
 ## Not built yet
 
+- `[gap]` **What a joystick's BACK out of the address entry leaves behind**: in
+  the exe the entry's lock stays set until NETWORK: CONNECT is entered again,
+  and it pins the light of LOAD and SAVE ARMY to the first slot and can hang
+  LOAD, one of [the exe's defects](exe-fixes.md). Here both work as usual
+  after it: senyaak/pigs-of-worldwar#1628.
 - `[gap]` **How records 47..49 come in**: the entry seeds of kind 18's motion
   and record 49's update were not read, so the screens are drawn at rest
   (`frontend/network-connect.md` § What the five screens share); the read is

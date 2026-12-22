@@ -634,6 +634,23 @@ and a mistake in it stops it. The remake handles every defect the same way
   `ui/network/kindEighteen.ts` and `ui/network/connectScreen.ts`, pinned by
   `unit/menuPad.spec.ts` R6 ([network-screens.md](network-screens.md)). The
   test a patch would make is the keys' own two. None is written.
+- **The joystick's BACK out of the address entry breaks LOAD and SAVE ARMY.**
+  BACK leaves NETWORK: CONNECT with the entry's lock still set
+  (0x42D940..0x42D948); only entering that screen again clears it (0x42D42E),
+  and no key can leave it so. LOAD and SAVE ARMY read the same lock, in the arm
+  the three screens share (0x42812B, the table 0x42846C). Until then:
+  - The light stays on the first slot of both, for the keys and the pad, and no
+    plate blinks (0x428137..0x42814E, 0x427809..0x42780F). So SAVE ARMY writes
+    the first slot alone, and LOAD loads it alone.
+  - LOAD hangs as it comes up with the first slot empty and a save in another
+    (0x4277E6..0x427807). With the first slot full it hangs on DOWN when the
+    second is empty and on UP when the last is (0x42A8CF..0x42A900,
+    0x42A75B..0x42A78C).
+
+  Source: `frontend/pad-menu-poll.md` § The lock BACK leaves behind; #949. Not
+  built yet: here the lock ends with the screen, and LOAD and SAVE ARMY work as
+  usual after it, senyaak/pigs-of-worldwar#1628. The value a patch would write
+  on BACK is 0, the screen's own at its entry.
 - **The blast view starts turning off two stale stack slots.** Camera mode
   2's handler starts turning onto the pig it follows only once the look is
   more than 300 off in yaw or 150 in pitch from two stack slots
