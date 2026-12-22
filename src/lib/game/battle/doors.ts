@@ -11,6 +11,7 @@ import {
   doorwayStart,
   exitHeading,
   exitSpot,
+  hangOn,
   heightOnLeaving,
   wedgeOnLeaving
 } from '../doorway'
@@ -165,6 +166,9 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     // `[pig+0x170]` and adds nothing (0x47CB5B..0x47CB9B).
     if (into === null) console.warn(`doors: pig ${acting.id} finished a climb with no mount named`)
     else indoors.settle(acting, into, state.doorstep ?? state.loco)
+    // …and one that climbed to an airship is left where the climb ended
+    // (`objects/airship-boarding.md`).
+    if (indoors.hanging(acting)) hangOn(state.loco, acting)
     state.doorstep = null
     return true
   }

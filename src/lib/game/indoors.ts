@@ -241,7 +241,9 @@ export interface Indoors {
    * into that one from, and stays on its list (`goIn`).
    *
    * **A flying airship seats nobody** (`flies`): the pig stays where the climb
-   * left it, facing the hull's way then, and the airship flies on without it.
+   * left it, handed the hull's object angle (0x47CAE4), which is its flight's
+   * heading negated (0x49CE1C), so it faces the mirrored way: under an airship
+   * flying along −z it faces +z (`hangHeading`). The airship flies on without it.
    */
   settle(pig: Pig, mount: Building, footing: LocomotionState): void
   /**
@@ -266,6 +268,9 @@ export interface Indoors {
    * own place.
    */
   seatedAt(pig: Pig): Point | null
+  /** Whether this pig hangs in the air where it climbed to a flying airship: in
+   * its mount, and seated nowhere (`settle`). */
+  hanging(pig: Pig): boolean
   /** How many pigs are in this one. */
   occupants(id: number): number
   /** The side of the pig on its list longest, 0x43F910, or null when it is
@@ -543,6 +548,7 @@ export function createIndoors(
       const mount = insideOf(pig)
       return mount === null ? null : mountCentre(seatOf(pig, mount))
     },
+    hanging: (pig) => (held.get(pig.id)?.hangsAt ?? null) !== null,
     reachable(pig) {
       if (held.has(pig.id)) return null
       const named = scans.get(pig.id)?.scan.vehicle ?? null

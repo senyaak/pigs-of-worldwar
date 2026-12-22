@@ -3,6 +3,7 @@
 
 import { aimRadians } from '../aim'
 import { weaponLayer } from '../controls'
+import { offItsFeet } from '../doorway'
 import type { Pig } from '../game'
 import { winded } from '../exertion'
 import { isDead, woundBand } from '../health'
@@ -13,7 +14,7 @@ import { mountArmed, mountBarrel } from '../mounts'
 import { withPigs } from '../obstacles'
 import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
-import { glideOn } from './doorClip'
+import { climbingToAirship, glideOn } from './doorClip'
 import { turnGun } from './gun'
 import { stepIntoWalkers } from './homeThrow'
 import { driveHull } from './hull'
@@ -120,36 +121,44 @@ export const drivePig = (
   state.loco.winded = winded(acting)
   const ahead = stepAhead(state.loco, query, scenery.obstacles, walking, delta)
   const feet = state.loco.y
-  updateLocomotion(
-    state.loco,
-    query,
-    { walk: walking, turn: scoping ? 0 : turning, jump: sheltered ? false : state.jumpRequested },
-    delta,
-    // The squad is in the way too: every pig but the acting one, as the body
-    // its own spawn marker measured (lib/game/obstacles).
-    //
-    // **…but not the dead.** `Pig::TryMove`'s sweep meets no body with bit 0
-    // of `[body+0x44]` (`movement/sweep.md`, 0x406A3F), and a death sets it on
-    // the way into the dying clip and again on the way off the map
-    // (`outByDeath`, lib/game/battle/bodies.ts). A corpse still lying,
-    // the one a lost turn left, is in the way like anyone.
-    //
-    // **WALKING ONLY.** A body in the air has the map's objects in its way
-    // and nothing else — another pig is something to knock over up there, not
-    // something to stop at, and holding a flyer off at the other's box is what
-    // makes the contact unreachable (lib/game/tumble.ts, `around`). The same
-    // call serves both states, so the choice is here: this is the pig's OWN
-    // jump as much as it is a knock, and the two must not behave differently.
-    state.loco.airborne === null
-      ? withPigs(
-          scenery.obstacles,
-          everyone()
-            .filter((pig) => pig !== acting && !outByDeath(core)(pig))
-            .map((pig) => ({ ...pig.position })),
-          { x: state.loco.x, y: state.loco.y, z: state.loco.z }
-        )
-      : scenery.obstacles
-  )
+  // **A pig on its climb to a flying airship, or hanging where that ended, takes
+  // no step**: the walk would stand it on the ground, or swim it in the water,
+  // thousands of units below, and `state.loco` is what the camera follows. In any
+  // other mount the step only keeps a pig nobody sees on the ground at the mount.
+  if (climbingToAirship(state, acting) || indoors.hanging(acting)) {
+    offItsFeet(state.loco)
+  } else {
+    updateLocomotion(
+      state.loco,
+      query,
+      { walk: walking, turn: scoping ? 0 : turning, jump: sheltered ? false : state.jumpRequested },
+      delta,
+      // The squad is in the way too: every pig but the acting one, as the body
+      // its own spawn marker measured (lib/game/obstacles).
+      //
+      // **…but not the dead.** `Pig::TryMove`'s sweep meets no body with bit 0
+      // of `[body+0x44]` (`movement/sweep.md`, 0x406A3F), and a death sets it on
+      // the way into the dying clip and again on the way off the map
+      // (`outByDeath`, lib/game/battle/bodies.ts). A corpse still lying,
+      // the one a lost turn left, is in the way like anyone.
+      //
+      // **WALKING ONLY.** A body in the air has the map's objects in its way
+      // and nothing else — another pig is something to knock over up there, not
+      // something to stop at, and holding a flyer off at the other's box is what
+      // makes the contact unreachable (lib/game/tumble.ts, `around`). The same
+      // call serves both states, so the choice is here: this is the pig's OWN
+      // jump as much as it is a knock, and the two must not behave differently.
+      state.loco.airborne === null
+        ? withPigs(
+            scenery.obstacles,
+            everyone()
+              .filter((pig) => pig !== acting && !outByDeath(core)(pig))
+              .map((pig) => ({ ...pig.position })),
+            { x: state.loco.x, y: state.loco.y, z: state.loco.z }
+          )
+        : scenery.obstacles
+    )
+  }
   // …and in the air it BOWLS OVER whoever it lands on, its own jump included
   // (lib/game/tumble.ts `barge`).
   if (state.loco.airborne !== null) tumbles.barge(acting, state.loco)

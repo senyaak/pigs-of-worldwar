@@ -3,12 +3,18 @@
 
 import { advanceCarry } from '../doorway'
 import type { Pig } from '../game'
+import { flies } from '../hullLean'
 import type { BattleState } from './state'
 
 /** Whether this pig is on its way through a door: climbing in, or on the leap
  * out. */
 export const inTheDoor = (state: BattleState, pig: Pig): boolean =>
   state.climbing === pig || (state.leaving !== null && state.leaving.pig === pig)
+
+/** Whether this pig is on its climb to a flying airship, and nothing has thrown
+ * it: carried by the glide alone (`offItsFeet`, lib/game/doorway.ts). */
+export const climbingToAirship = (state: BattleState, pig: Pig): boolean =>
+  state.climbing === pig && !state.climbThrown && state.climbingInto !== null && flies(state.climbingInto)
 
 /**
  * One frame of the glide, over whatever the walk made of the footing.

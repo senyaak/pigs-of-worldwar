@@ -27,6 +27,12 @@ the one the battle sends by itself. The reading is `objects/airship-boarding.md`
   drive alone (0x49DF50), which a flying airship never comes to (0x49AA10). It
   hangs there undrawn and out of the physics (0x47CAA7..0x47CABC): no blast or
   round reaches it. An exe defect ([exe-fixes.md](exe-fixes.md)).
+- `[exe]` **Nothing under it touches it, and the view stays up with it.** Its body
+  is out of the physics from the press (0x46A0ED), its wedge count is put to
+  nothing while it climbs (0x46FE18 → 0x470149) and not run while it hangs
+  (0x46D755..0x46D758), so rock below throws it nowhere; the camera reads that
+  body (0x4A2311..0x4A236B). `offItsFeet` and `hangOn` in `lib/game/doorway.ts`:
+  the state the camera follows takes no step of the walk.
 - `[exe]` **While it hangs it is a pig in a vehicle that does nothing**: the walk
   and turn keys move neither it nor the airship (0x49A81E..0x49A826), and the
   airship has no magazine, so its menu offers no round (0x499AF9..0x499C27). Its

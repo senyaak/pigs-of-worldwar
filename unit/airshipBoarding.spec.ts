@@ -12,9 +12,11 @@ import { expect, test } from '@playwright/test'
 
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
+import { TILE_WATER } from '../src/lib/formats/pmg'
 import { Cargo, GONE_PAST, STRIKE_HEIGHT } from '../src/lib/game/airship'
 import type { AirshipView } from '../src/lib/game/airships'
 import { sendAmbient } from '../src/lib/game/ambientAirship'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { ActionPress } from '../src/lib/game/battle/actionKey'
 import { NO_BODY } from '../src/lib/game/body'
 import type { ClipFrames } from '../src/lib/game/clipPose'
@@ -141,10 +143,11 @@ test('R3 WHEN a pig stands under the battle\'s own airship THEN it is out of the
 
 /** Every clip this long, and not a frame of it moving a bone. */
 const CLIP_FRAMES = 20
-const CLIPS: ClipFrames[] = Array.from({ length: 100 }, () => ({
-  frameCount: CLIP_FRAMES,
-  rotations: new Float32Array(CLIP_FRAMES * 15 * 3)
-}))
+/** …or this long, so that a climb outlasts the 25 frames a wall throws a pig
+ * out after (0x46D8A9). */
+const LONG_CLIP = 60
+const clipsOf = (frames: number): ClipFrames[] =>
+  Array.from({ length: 100 }, () => ({ frameCount: frames, rotations: new Float32Array(frames * 15 * 3) }))
 
 /** How high the perch's top is over the map's highest ground, 0: the airship
  * passes STRIKE_HEIGHT over it, so 848 over the pig on it. */
@@ -172,7 +175,9 @@ interface Scene {
   until: (what: string, done: () => boolean, limit?: number) => void
 }
 
-const scene = (): Scene => {
+/** @param tile the ground's tiles, open ground by default.
+ * @param clipFrames how long every clip is. */
+const scene = (tile?: Parameters<typeof terrain>[1], clipFrames = CLIP_FRAMES): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['acting', 'friend'] },
@@ -193,17 +198,17 @@ const scene = (): Scene => {
   const engine = createEngine({
     world: {
       game,
-      blocks: terrainBlocks(flat),
+      blocks: terrainBlocks(flat, tile),
       terrainArt: [],
       objects: [PERCH],
-      clips: CLIPS,
+      clips: clipsOf(clipFrames),
       skeleton: [],
       map: 'SPEC',
       parachutes: false
     },
     bus,
     onChanged: () => {},
-    query: terrain(flat),
+    query: terrain(flat, tile),
     computer: () => false,
     // No ambient airship in a network game (0x4916A3): the strike's alone.
     networkGame: true
@@ -223,10 +228,20 @@ const scene = (): Scene => {
   return { game, engine, acting, heard, step, until }
 }
 
+/** A CLUSTER AIR STRIKE called on the perch. */
+const bomber = ({ engine }: Scene): void => engine.airships.launch({ x: 0, y: 0, z: 0 }, 0, Cargo.FireBombs)
+
+/** How far past the perch the airlift lets its pig go. */
+const LET_GO = 7000
+/** A SPECIAL OPS airship with the friend aboard, on the same line: no blast of
+ * its own, so no beat after a blow holds the acting pig's step. */
+const airlift = ({ game, engine }: Scene): void =>
+  engine.airships.airlift({ x: 0, y: 0, z: LET_GO }, 0, game.players[0].pigs[1])
+
 /** The airship in the air, sent over the perch along +z, up to where it is this
  * far past it. */
-const passing = (one: Scene, past: number): AirshipView => {
-  one.engine.airships.launch({ x: 0, y: 0, z: 0 }, 0, Cargo.FireBombs)
+const passing = (one: Scene, past: number, send: (one: Scene) => void = bomber): AirshipView => {
+  send(one)
   one.until('it passes over', () => {
     const [ship] = one.engine.airships.all()
     return Math.max(Math.abs(ship.x), Math.abs(ship.z)) <= 256
@@ -246,8 +261,8 @@ const passing = (one: Scene, past: number): AirshipView => {
 const press = ({ engine }: Scene): void => engine.battle.action(ActionPress.DoorOrPutAway)
 
 /** Boarded and hanging, the airship pressed at when it was `past` the perch. */
-const hanging = (one: Scene, past = 3000): AirshipView => {
-  const at = passing(one, past)
+const hanging = (one: Scene, past = 3000, send: (one: Scene) => void = bomber): AirshipView => {
+  const at = passing(one, past, send)
   press(one)
   one.until('in', () => one.engine.indoors.inside(one.acting) !== null, 400)
   return at
@@ -295,6 +310,82 @@ test('R2 WHEN it hangs THEN the walk and turn keys move neither it nor the airsh
   expect(engine.indoors.inside(acting)?.magazine).toEqual([])
   // …and no drive is asked of it: the hull's motion register stays down.
   expect(engine.indoors.inside(acting)?.motorKeys.size).toBe(0)
+})
+
+/** Where the scene draws the acting pig, and what the camera looks at. */
+const drawnAt = ({ engine }: Scene): { x: number; y: number; z: number } => {
+  const { x, y, z } = engine.battle.view().loco
+  return { x, y, z }
+}
+
+test('R2 WHEN it hangs and no beat after a blow runs THEN what the camera follows hangs with it, over rock too', { tag: '@nodata' }, () => {
+  // Rock under the place it hangs at, and nowhere a pig stands.
+  const one = scene((x, z) => (Math.abs(x) < 1500 && Math.abs(z) > 1500 && Math.abs(z) < 5000 ? { type: 0x80, slip: 0 } : {}))
+  hanging(one, 3000, airlift)
+  const { game, engine, acting } = one
+  const hung = { ...acting.position }
+  expect(hung.y, 'high over the ground').toBeLessThan(-TOP)
+  engine.battle.setIntent(1, 1, true)
+  for (let k = 0; k < 120; k++) {
+    one.step()
+    expect(game.currentPig, 'still its turn').toBe(acting)
+    expect(engine.battle.view().aftermath, 'no blow').toBeNull()
+    // exe: 0x4A2311..0x4A236B — the camera reads its subject's own body, which
+    // hangs where the climb ended (0x47CABC).
+    expect(drawnAt(one), `step ${k}`).toEqual(hung)
+    // exe: 0x46D755..0x46D758 — a pig in state 3 skips its ground update, the
+    // wedge count's one home: no throw off the rock below.
+    expect(engine.battle.aloft(acting), `step ${k}`).toBe(false)
+  }
+  expect(engine.battle.view().loco.wedgedFrames).toBe(0)
+  engine.battle.setIntent(0, 0, false)
+  // …and it goes on from there when the airship is finished: 127 at the most
+  // (0x46A66F..0x46A783).
+  one.until('put out', () => engine.battle.aloft(acting))
+  expect(Math.abs(drawnAt(one).y - hung.y), 'from where it hung').toBeLessThanOrEqual(200)
+  one.until('down', () => !engine.battle.aloft(acting))
+})
+
+for (const [name, under] of [
+  ['water', { type: TILE_WATER | 4 }],
+  ['rock', { type: 0x80, slip: 0 }]
+] as const) {
+  test(`R1, R2 WHEN it climbs over ${name} THEN the climb takes it all the way to where the airship was`, { tag: '@nodata' }, () => {
+    const one = scene((x, z) => (Math.abs(x) < 1500 && Math.abs(z) > 1500 && Math.abs(z) < 5000 ? under : {}), LONG_CLIP)
+    const at = passing(one, 3000, airlift)
+    const { engine, acting } = one
+    press(one)
+    one.step()
+    expect(engine.battle.climbingIn(acting)).toBe(true)
+    let steps = 0
+    for (; engine.battle.climbingIn(acting) && steps < 400; steps++) {
+      // exe: 0x46A0ED — out of the physics from the press, and 0x46FE18 — its
+      // wedge count is not run while the climb is: nothing under it reaches it.
+      expect(engine.battle.view().loco.swimming, `step ${steps}`).toBe(false)
+      expect(engine.battle.view().loco.wedgedFrames, `step ${steps}`).toBe(0)
+      expect(engine.battle.aloft(acting), `step ${steps}`).toBe(false)
+      one.step()
+    }
+    // The clip played out, every frame of it, and was not cut by a stroke or a
+    // tumble (0x47CAA7, the clip's end).
+    expect(steps * STEP_SECONDS).toBeGreaterThan((LONG_CLIP - 2) * FRAME_SECONDS)
+    expect(engine.indoors.inside(acting)?.kind).toBe(5)
+    // exe: 0x469FDE..0x46A0E3 — eighteen seventeenths of the way.
+    expect(acting.position.z).toBeCloseTo((at.z * 18) / 17, 0)
+  })
+}
+
+test('R2 WHEN its own turn starts while it hangs THEN what the camera follows is still where it hangs', { tag: '@nodata' }, () => {
+  const one = scene()
+  hanging(one, 3000, airlift)
+  const { engine, acting } = one
+  const hung = { ...acting.position }
+  // exe: 0x4A2311..0x4A236B — the body again, whoever's turn begins.
+  engine.battle.focus(acting)
+  expect(drawnAt(one), 'as the turn starts').toEqual(hung)
+  one.step(30)
+  expect(drawnAt(one)).toEqual(hung)
+  expect(acting.position).toEqual(hung)
 })
 
 test('R2 WHEN the airship leaves the map THEN the pig is put out beside where it hangs, and falls', { tag: '@nodata' }, () => {
@@ -393,8 +484,9 @@ test('WHEN the door is pressed again THEN the pig comes out over where it hangs,
   expect(Math.hypot(acting.position.x - hung.x, acting.position.z - hung.z)).toBeLessThan(200)
   expect(Math.hypot(ship.x - acting.position.x, ship.z - acting.position.z)).toBeGreaterThan(200)
   one.until('down', () => engine.battle.situation().locked === false, 400)
-  // exe: 0x469C8C, 0x469C9B — 1024 off along the hull's own angle less a quarter,
-  // glided a seventeenth past, and 0x47C94D — stood on the ground.
+  // exe: 0x469C87..0x469CA0 — 1024 off along the hull's own angle NEGATED and
+  // less a quarter, (−0x400 − yaw) & 0xFFF, glided a seventeenth past, and
+  // 0x47C94D — stood on the ground.
   const off = Math.hypot(acting.position.x - hung.x, acting.position.z - hung.z)
   expect(off).toBeCloseTo((1024 * 18) / 17, 0)
   expect(acting.position.y).toBeCloseTo(0, 6)
