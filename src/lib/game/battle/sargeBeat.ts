@@ -120,7 +120,7 @@ export const sargeBeat = (core: BattleCore, delta: number): boolean => {
     attack.swallow()
     // A pig the last blow threw is still in the air — its flight owns its
     // position for as long as it lasts, remark or no remark (the same
-    // rule the walk-away beat holds above).
+    // rule the turn's end holds before this).
     flyOn(core, delta)
     // The pig reacting stands about through the beat, as the standing state
     // has it in mode 13: its reaction's passes, then the idle picker

@@ -96,10 +96,11 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
         if (!crateTurnTakesCamera(core.blastCamera.open())) core.blastCamera.freeze()
         return true
       }
-      // **THE CAMERA NEVER GOES BACK TO THE SHOOTER.** The exe's wait exits
-      // straight into WALK AWAY (0x495316 → 0x494570), and play remembers no
-      // return: "возврата к свинье в оригинале вообще нет". So when the
-      // weapon SPENT the turn, the spot stays the camera's through the beat
+      // **THE CAMERA NEVER GOES BACK TO THE SHOOTER.** The exe's wait is
+      // mode 13 itself and goes straight on to the pass over the hurt pigs
+      // (0x495316 → 0x494570 → 0x497760), and play remembers no return:
+      // "возврата к свинье в оригинале вообще нет". So when the weapon
+      // SPENT the turn, the spot stays the camera's through the beat
       // at the end of it — the aftermath is left standing for the view and
       // the next pig's `focus` is what clears it. Only a blow that did NOT
       // end the turn (a mine trodden mid-walk, a training break) hands the

@@ -242,6 +242,112 @@ test('a pig that has run 260 frames stands winded for eleven', { tag: '@nodata' 
   expect(standing).toBe(11)
 })
 
+// ——— the wounded run ———
+
+/** A pig's legs and its counter, run forward from rest a battle frame at a time,
+ * until the counter first stands at 250; how many frames that took. */
+const framesToWinded = (wounded: 0 | 1 | 2): number => {
+  const pig = pigAt(0)
+  const legs = createLocomotion(FLAT, 0, 0, NORTH)
+  legs.wounded = wounded
+  let frames = 0
+  while (!winded(pig)) {
+    updateLocomotion(legs, FLAT, FORWARD, FRAME_SECONDS)
+    tire(pig, legs.effort)
+    frames++
+    if (frames > 1000) throw new Error('never winded')
+  }
+  return frames
+}
+
+test.describe('#781: the wounded run cycles cost exertion of their own', () => {
+  test('R1: run clips 1 and 2 add two a frame, the pick\'s frame included', { tag: '@nodata' }, () => {
+    for (const [band, clip] of [
+      [1, ANIM.RUN_WOUNDED],
+      [2, ANIM.RUN_HURT]
+    ] as const) {
+      const pig = pigAt(0)
+      const legs = createLocomotion(FLAT, 0, 0, NORTH)
+      legs.wounded = band
+      for (let frame = 1; frame <= 3; frame++) {
+        updateLocomotion(legs, FLAT, FORWARD, FRAME_SECONDS)
+        expect(legs.clip).toBe(clip)
+        tire(pig, legs.effort)
+        // exe: movement/walk-speed.md, 0x46B254 — one for the forward bit; and
+        // one more on the frame clip 1 or 2 is picked (0x46C4DA, 0x46C4F3) or on
+        // every later one, in the cursor's tail (0x46C5C6). Never both: the pick
+        // leaves before the cursor (0x46C533).
+        expect(pig.exertion, `clip ${clip}, frame ${frame}`).toBeCloseTo(2 * frame, 9)
+      }
+    }
+  })
+
+  test('R1: a wounded runner is winded in 125 frames, a sound one in 250', { tag: '@nodata' }, () => {
+    // exe: movement/walk-speed.md, "How fast a run winds a pig" — two a frame
+    // against the winded stand's 250 (0x47221D), and one a frame in clip 0, whose
+    // tail (0x46C5EE..0x46C605) and pick (0x46C4FB) add nothing.
+    expect(framesToWinded(1)).toBe(125)
+    expect(framesToWinded(2)).toBe(125)
+    expect(framesToWinded(0)).toBe(250)
+  })
+
+  test('R1: only the forward run: a wounded pig backing, swimming or in the wall slot pays as any', { tag: '@nodata' }, () => {
+    const paid = (query: TerrainQuery, intent: Intent, at = { x: 0, z: 0 }): number => {
+      const pig = pigAt(0)
+      const legs = createLocomotion(query, at.x, at.z, NORTH)
+      legs.wounded = 2
+      updateLocomotion(legs, query, intent, FRAME_SECONDS)
+      tire(pig, legs.effort)
+      return pig.exertion
+    }
+    // exe: 0x46C5CE..0x46C5EC — the backward clip's tail adds nothing, and bit 2
+    // skips the counter (0x46B257).
+    expect(paid(FLAT, BACK)).toBe(0)
+    // exe: 0x46B287 — the water's and the wall slot's two; the swim never reaches
+    // the clip block (0x46C265) and the Scramble's tail adds nothing (0x46C55F).
+    expect(paid(SEA, FORWARD)).toBeCloseTo(2, 9)
+    expect(paid(FACE, FORWARD, { x: 0, z: 1024 + 40 })).toBeCloseTo(2, 9)
+  })
+
+  test('R2: a pig gone mad in a wounded run keeps the clip and the two a frame until it is picked again', { tag: '@nodata' }, () => {
+    const pig = pigAt(0)
+    const legs = createLocomotion(FLAT, 0, 0, NORTH)
+    const step = (intent: Intent): number => {
+      const had = pig.exertion
+      updateLocomotion(legs, FLAT, intent, FRAME_SECONDS)
+      tire(pig, legs.effort)
+      return pig.exertion - had
+    }
+    legs.wounded = 1
+    expect(step(FORWARD)).toBeCloseTo(2, 9)
+    legs.loose = true
+    for (let frame = 0; frame < 5; frame++) {
+      // exe: movement/walk-speed.md, 0x46C452..0x46C466 — clip 1 is kept over 10
+      // points and up to 25 with no madness test, so its tail goes on adding.
+      expect(step(FORWARD)).toBeCloseTo(2, 9)
+      expect(legs.clip).toBe(ANIM.RUN_WOUNDED)
+    }
+    // A stand between, and the next forward frame picks: mad, clip 0 at one a frame.
+    step(STILL)
+    // exe: 0x46C4AF..0x46C4C0, 0x46C4FB — over 25 points or mad, clip 0.
+    expect(step(FORWARD)).toBeCloseTo(1, 9)
+    expect(legs.clip).toBe(ANIM.RUN)
+  })
+
+  test('R2: a band crossed while mad is a pick, and the pick takes clip 0', { tag: '@nodata' }, () => {
+    const legs = createLocomotion(FLAT, 0, 0, NORTH)
+    legs.wounded = 1
+    updateLocomotion(legs, FLAT, FORWARD, FRAME_SECONDS)
+    legs.loose = true
+    legs.wounded = 2
+    updateLocomotion(legs, FLAT, FORWARD, FRAME_SECONDS)
+    // exe: 0x46C45F, 0x46C468..0x46C46B — clip 1 does not fit ten points or under
+    // and is not clip 2, so it is picked anew (0x46C49A), and mad takes clip 0.
+    expect(legs.clip).toBe(ANIM.RUN)
+    expect(legs.effort).toBe(Effort.Forward)
+  })
+})
+
 // ——— the blows ———
 
 /** Two pigs a long way apart on a fresh battle: the first at the origin. */

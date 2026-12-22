@@ -24,19 +24,27 @@
 - `[exe]` **White, in the plate's letters, one size on screen.** SMALL at its
   battle stretch, the colour bytes all 0xFF (0x45E2A8), anchored 100 units over
   the projectile's body's CENTRE (0x45E2CE, 0x45E324, 0x430E90), the point its
-  model is drawn on ([projectile-models.md](projectile-models.md)) — 50 in the
-  remake's heights, through `fromExeY`. So a grenade lying on flat ground, its
-  centre 63 to 70 up, wears it 113 to 120 over the ground, clear of its model,
-  and a laid TNT 82, its box's centre being 32 up (`up` in
-  `lib/game/projectileMark.ts`; `unit/projectileMark.spec.ts`). A mine's, laid
-  or counting down, still hangs from the box's underside, 16 of the remake's
-  heights too low: [#1518](https://github.com/senyaak/pigs-of-worldwar/issues/1518).
+  model is drawn on ([projectile-models.md](projectile-models.md)), and those
+  100 are 100 of the ground's own unit (`terrain/height.md` § In the remake),
+  not half of them through `fromExeY`. So a grenade lying on flat ground, its
+  centre 63 to 70 up, wears it 163 to 170 over the ground, and a laid TNT 164,
+  its box's centre being 64 up (`up` in `lib/game/projectileMark.ts`;
+  `unit/projectileMark.spec.ts`). A mine's, laid or counting down, still hangs
+  from the box's underside, 32 too low:
+  [#1518](https://github.com/senyaak/pigs-of-worldwar/issues/1518).
   The glyph is built in screen pixels and its size
   never reads the depth: 24 of the 480 lines tall near or far, the "!" 4 wide
   and a digit 5 to 8, and the scope's zoom does not enlarge it. Its top edge is
   8 lines above the anchor's projection and its left edge on it (dll
   0x1000DE2C). `three/projectileMarks.ts`, letters from
   `ui/hud/markLetters.ts`; `e2e/002/projectile-mark.spec.ts`.
+- `[measured]` **A laid TNT's countdown stands over the stick, not in it.** The
+  stick is drawn 149 tall (`WE_TNT2`, y −154..143 at half size, stood on its
+  lowest corner), so the figure's point at 164 is clear of it. At 82, both
+  numbers halved, it was inside the stick, which hid it: 0 to 3 pixels of it
+  from nine eyes behind the pig that laid it, 0 to 500 over the mark, with the
+  pig off the picture, and 108 to 123 from the same nine with the stick off it
+  too (#1515).
 - `[exe]` **The anchor sits half the glyph's width along world −x of that
   point.** The text's centring subtracts half the measured width — a whole
   divide — from the anchor's WORLD x before it is projected (0x43103E..0x431054

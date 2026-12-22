@@ -9,6 +9,10 @@
 //   the next update hands the byte to `Pig::UpdateMovement`, which adds 1 for
 //   forward, 2 for the wall slot or the water and nothing for back
 //   (0x46b22f..0x46b289);
+// - the wounded run cycles, clips 1 and 2, add 1 more to the forward step's: on
+//   the frame one is picked (0x46C4DA, 0x46C4F3) or, on every later one, where
+//   its cursor moves (0x46C5C6), never both (0x46C533). It goes with the clip
+//   that is worn and not with the health (lib/game/locomotion.ts, `runCycle`);
 // - a byte with no bit up, a pig nobody walked, takes 1 off instead (0x46d563 for
 //   the acting pig, 0x46d73b for the rest). A pig in the air is never walked
 //   (`Pig::Walk` returns on state 5, 0x46aa32), so it drains too.
@@ -43,8 +47,10 @@ import { DAMAGE_UNIT } from './projectile'
 export enum Effort {
   /** No bit: nobody walked the pig. */
   Still = 'still',
-  /** Bit 1, the forward step. */
+  /** Bit 1, the forward step, in the sound run cycle. */
   Forward = 'forward',
+  /** Bit 1 in a wounded run cycle, clip 1 or 2, which adds one of its own. */
+  Limping = 'limping',
   /** Bit 2, the backward step. */
   Back = 'back',
   /** Bit 0x10, the wall slot, or bit 0x20, the water: the two that add 2. */
@@ -57,6 +63,9 @@ export const EXERTION_PER_FRAME: Readonly<Record<Effort, number>> = {
   [Effort.Still]: -1,
   // exe: movement/walk-speed.md, 0x46b254 — one on, for bit 1.
   [Effort.Forward]: 1,
+  // exe: movement/walk-speed.md, 0x46b254 and 0x46c4da / 0x46c4f3 or 0x46c5c6 — the
+  // forward bit's one, and the wounded cycle's: its pick's or its cursor's.
+  [Effort.Limping]: 2,
   // exe: 0x46b257 — bit 2 takes its step and skips the write at 0x46b289.
   [Effort.Back]: 0,
   // exe: 0x46b287 — two on (set at 0x46b23d), for bits 0x10 and 0x20.

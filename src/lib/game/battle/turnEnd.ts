@@ -1,5 +1,6 @@
-// How a turn ENDS: the beat it ends through (`endTurnBeat`, the exe's mode 13
-// WALK AWAY), and the three things that start that beat — the clock running
+// How a turn ENDS: the beat it ends through (`endTurnBeat`, the exe's mode 13,
+// the wait for everything to stop; lib/game/walkAway.ts has the modes by
+// number), and the three things that start that beat — the clock running
 // out or the acting pig dead, a weapon that has spent the turn, and (in
 // lib/game/battle/firing.ts) SKIP TURN.
 
@@ -18,14 +19,14 @@ import { beginStillness } from './stillness'
 import { committed, settling } from './waits'
 
 /**
- * Finish the turn the way the exe finishes one: into the WALK AWAY beat, and
+ * Finish the turn the way the exe finishes one: into mode 13's wait, and
  * only out the far side of it to the next pig.
  *
  * `Game::EndTurn` (0x494430) does not advance anybody — it sets mode 13 and
  * lets that mode's own wait decide when the handover happens
  * (lib/game/walkAway.ts).
  *
- * `carry` is a WALK AWAY already running that becomes this one: a doused
+ * `carry` is a mode 13 already running that becomes this one: a doused
  * pilot's wade whose clock ran out (lib/game/battle/wade.ts) — the exe stays
  * in the same mode 13 and the same swim goes on (`turns/clock-hold.md`).
  */
@@ -124,10 +125,10 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
   attack.swallow()
 }
 
-/** The WALK AWAY beat, while it runs; true while it has the frame. */
+/** Mode 13's wait at the turn's end, while it runs; true while it has the frame. */
 export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
   const { game, query, attack, state } = core
-  // The beat at the END of a turn: mode 13, WALK AWAY. Nobody is driving, the
+  // The beat at the END of a turn, mode 13's wait. Nobody is driving, the
   // clock does not run, and everyone still in the water makes for the nearest
   // shore (lib/game/walkAway.ts). It holds until they are all out and the
   // world has been quiet for fifteen frames (WALK_AWAY_QUIET).
@@ -197,8 +198,9 @@ const blowRunning = (core: BattleCore): boolean => {
  * 0x48FEEA) never reach this beat: the opening drop, the ending, the missed
  * turn and the pause return before it, and the start of the turn burns its
  * own beat instead (`Game.tick`). In every other mode the flag alone holds
- * it, the beat after a blow included: that beat is the exe's waits (modes 11,
- * 14..16), which hold nothing by their number.
+ * it, the beat after a blow included: that beat is the exe's waits for the clip
+ * and for everything to stop (modes 11 and 13), which hold nothing by their
+ * number.
  */
 export const clockHeld = ({ state }: BattleCore): boolean => state.clockHold !== ClockHold.Down
 
@@ -245,10 +247,11 @@ export const clockBeat = (core: BattleCore, delta: number): boolean => {
   const ranOut = runClock(core, delta, clockHeld(core))
   // **RUNNING OUT INSIDE A BLOW** — one the hold let go of, a jetpack's ride
   // or a mine's clip: the turn is not cut there. The run-out finds the press
-  // still busy, keeps the clock at its end and marks the turn to walk away
-  // once the blow is over (0x4900FF..0x4901D8, `turns/clock-hold.md`) — the
-  // same quiet a spent turn waits for (`spentBeat`). Busy is the pig's clip
-  // (mode 11) or anything of the blow's still going (modes 12..16).
+  // still busy, keeps the clock at its end and marks the turn, `[game+0x517]`,
+  // to go to mode 13 once the blow is over (0x4900FF..0x4901E3,
+  // `turns/clock-hold.md`) — the same quiet a spent turn waits for
+  // (`spentBeat`). Busy is the pig's clip (mode 11) or anything of the blow's
+  // still going (modes 13..16).
   if (ranOut && (committed(core) || blowRunning(core))) {
     core.state.spent = true
     return false
@@ -268,11 +271,12 @@ export const spentBeat = (core: BattleCore, acting: Pig): boolean => {
   // **AND USING A WEAPON HAS ENDED THE TURN.** Play: "использование оружия
   // заканчивает ход — у нас нет."
   //
-  // Not on the press — on the QUIET after it. The exe reaches mode 13 through
-  // the same wait the beat after a blow is (0x495316 -> 0x494570 -> WALK AWAY),
-  // so the bullet flies, the swing plays out, the dummy comes apart and the
-  // crate lands first; this sits below the aftermath block because that beat is
-  // part of the wait rather than something that happens after it.
+  // Not on the press — on the QUIET after it. The exe plays the clip out in mode
+  // 11 and goes from it to mode 13 (0x4951ED -> 0x494570 -> 0x494641), which is
+  // the same wait the beat after a blow is, so the bullet flies, the swing plays
+  // out, the dummy comes apart and the crate lands first; this sits below the
+  // aftermath block because that beat is part of the wait rather than something
+  // that happens after it.
   //
   // `anim.animating` is the pig's own half of it — the exe asks the same thing
   // (`0x47D800`, no pig still busy) — so a bayonet's 36-frame swing is finished

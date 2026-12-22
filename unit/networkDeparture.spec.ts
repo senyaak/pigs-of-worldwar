@@ -65,7 +65,7 @@ function rig(ids: number[], own: number, patches: Patches = SHIPPED_PATCHES): Ri
 const lines = (heard: BattleEvent[]): number[] =>
   heard.flatMap((event) => (event.kind === 'sideLeft' ? [event.line] : []))
 
-/** Step until the turn passes, the walk away cut short. */
+/** Step until the turn passes, the wait at the turn's end cut short. */
 const toNextTurn = ({ engine, heard }: Rig): void => {
   for (let step = 0; step < 60 * 120; step++) {
     if (heard.some((event) => event.kind === 'nextTurn')) return
