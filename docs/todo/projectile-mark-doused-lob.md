@@ -14,7 +14,7 @@ Left open by senyaak/pigs-of-worldwar#269, read in senyaak/pigs-disasm#166
   with the timer where the step before the douse left it: a grenade with fuse
   153 doused at timer 60 shows 4 in every picture of the sink.
 - **It goes down with the lob.** The anchor is 100 over the body's centre
-  (0x45E2CE) — 50 in the remake's heights — and the body goes down 32 a step
+  (0x45E2CE) — 100 in the remake's heights too — and the body goes down 32 a step
   (0x435FC5..0x435FE0), 16 in the remake's.
 - **It stays full white while the lob's model fades.** The figure's colour
   bytes are all 0xFF (0x45E2A8); the model's alpha is the sink count times 5

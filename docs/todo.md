@@ -47,7 +47,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [getting-inside.md](todo/getting-inside.md) — driving and EJECT
 - [objectives-machine.md](todo/objectives-machine.md) — the camera on a drop point's crate, what a made crate does not show yet
 - [projectile-mark-doused-lob.md](todo/projectile-mark-doused-lob.md) — a doused lob keeps its countdown, frozen, sinking with it for 24 steps
-- [sergeant-medals.md](todo/sergeant-medals.md) — the 02/04 goad gap
 - [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the night ambience
 - [water-skip-disagreements.md](todo/water-skip-disagreements.md) — the jetpack's pack still asks the water gate without its rising arm
 
@@ -76,7 +75,7 @@ above; closed ones are records in [history/worklist/](history/worklist/).
 | id | now |
 | - | - |
 | P0 batches | `todo/play/` by date; the AI's was closed into `history/worklist/ai-rewrite-2026-08-24.md` |
-| P1 | [sergeant-medals.md](todo/sergeant-medals.md) |
+| P1 | closed: [facts/sergeant-turn-start.md](facts/sergeant-turn-start.md) |
 | P2 | [sound-bank-unwired.md](todo/sound-bank-unwired.md) |
 | P2b | [gas-family.md](todo/gas-family.md) |
 | 0 | closed: `history/worklist/campaign-spine.md`, `propoint-tokens.md`, `what-gates-what.md`; open: [objectives-machine.md](todo/objectives-machine.md), [frontend-open-threads.md](todo/frontend-open-threads.md), [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) |

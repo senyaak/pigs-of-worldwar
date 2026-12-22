@@ -15,6 +15,7 @@ import { missesTurn, nobodyCanAct } from '../missedTurn'
 import { mountBarrel } from '../mounts'
 import { isDummySide } from '../provingDummies'
 import { sargeAtTurnStart, sargeHint } from '../sergeant'
+import type { SargeLine, SideCount } from '../sergeant'
 import { pickupCap } from '../skipLadder'
 import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
@@ -24,7 +25,7 @@ import { handoverCounted, nextTurnBegins, roundStrip } from './roundStrip'
 import type { BattleCore } from './core'
 import { answerContact, anyoneAloft, flyOn } from './flight'
 import { watchable } from './ending'
-import { hintField } from './hintField'
+import { hintField, sideCount } from './hintField'
 import { enterMissedTurn } from './missedTurn'
 import { standing } from './sargeBeat'
 import { nationAtTurnStart } from './sargeMultiplayer'
@@ -69,36 +70,45 @@ export const announceTurn = (core: BattleCore): void => {
   // over, mode 5 for NORMAL's 6 (0x48FE4B..0x48FE61) — the first turn's too,
   // which START OF GAME hands to mode 4 the same way (0x490D05..0x490D0F).
   if (game.selectPig) openSelection(core)
-  // …and the SERGEANT's own remark on the top of a turn (0x497F80): the goad
-  // when the enemy is behind, the challenge when they are ahead, one turn in
-  // four. It holds nothing up — unlike the end-of-turn remark there is no
-  // state 13 here, the line simply plays over the card.
+  // …and the SERGEANT's own remark on the top of a turn (0x497F80): the goad,
+  // file 04 when the player leads and the enemy is nearly beaten, 02 when he
+  // trails with three of his own gone, one turn in four (lib/game/sergeant.ts,
+  // `sargeAtTurnStart`). The line plays over the card.
   //
-  // **Only over OUR turn.** `[play]` — he is the player's sergeant, and the
-  // exe's own moment (the top of the enemy's) had him talking to the machine.
-  // The words turn over with the moment, in lib/game/sergeant.ts.
+  // **Only over the player's OWN turn**: the arm wants the acting side of kind
+  // 0, the human at this machine, where 2 is the computer (0x498009,
+  // `army/team-kind.md`).
   //
   // **His two HINTS come first, in the same arm** (lib/game/sergeant.ts,
   // `sargeHint`): once the enemy is down to its last pig, medals still to be
   // had and a medal on the ground. A hint said is the turn's one remark, the
   // goad is not looked at (0x498166).
   //
-  // **Not a word of it with SPEECH off, or while he is still talking.** Two
-  // gates over the whole arm leave it before anything is looked at or rolled:
-  // the sound manager's SPEECH byte clear (0x497FCE; the pause menu's switch,
+  // **Not a word of it for a side with no pig on the map (0x497FBD), with
+  // SPEECH off, or while he is still talking.** Three gates over the whole
+  // arm leave it before anything is looked at or rolled: that one, the sound
+  // manager's SPEECH byte clear (0x497FCE; the pause menu's switch,
   // `frontend/escape-and-pause.md`), and a line of his still playing
   // (`0x43BB10() == 3`, 0x497FDC). So a hint owed waits for a turn he is
   // quiet at, its latch with it, and the stream is not touched.
-  if (!state.speechOn || state.sargeSpeaking) return
+  const own = sideCount(game.currentPlayer.pigs)
+  if (own.standing === 0 || !state.speechOn || state.sargeSpeaking) return
   // **A game of more than one player has an arm of its own** (0x497FF6): the
   // acting side praised in its own nation's file, and neither hint nor goad
   // (lib/game/battle/sargeMultiplayer.ts).
-  const said =
-    game.playerCount > 1
-      ? nationAtTurnStart(core, standing(core))
-      : (sargeHint(hintField(core), state.sargeHints, core.random) ??
-        sargeAtTurnStart(!computerTurn(), standing(core), core.random, state.sargeLines))
+  const said = game.playerCount > 1 ? nationAtTurnStart(core, standing(core)) : hintOrGoad(core, own.gone)
   if (said) emit({ kind: 'sergeant', section: said.section, line: said.line })
+}
+
+/** The one-player arm (0x497FFC): a hint, else the goad. `gone` is how many of
+ * the acting side's own pigs are gone. */
+const hintOrGoad = (core: BattleCore, gone: SideCount['gone']): SargeLine | null => {
+  const { state } = core
+  const field = hintField(core)
+  return (
+    sargeHint(field, state.sargeHints, core.random) ??
+    sargeAtTurnStart(field, gone, standing(core), core.random, state.sargeLines)
+  )
 }
 
 /**

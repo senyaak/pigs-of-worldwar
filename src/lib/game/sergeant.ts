@@ -128,33 +128,24 @@ export function sargeAfterTurn(
 }
 
 /**
- * The two GOAD sections — files **02** and **04** — and they are the same pair
- * as 01/03 at the OTHER end of a turn. Read at 0x497F80, whose first three
- * tests name the moment: a flag that says he has already spoken this turn
- * (`[turn+0x537]`), and `[turn+0x510] == 4`, which is the START OF TURN card
- * (the same mode the side's music steps in, 0x491222).
+ * The two GOAD sections — files **02** and **04** — said at the top of a turn,
+ * the same pair as 01/03 at its end (0x497F80, `turns/sarge-turn-start.md`).
  *
- * **The exe speaks over somebody ELSE's turn, and `[play]` OVERRIDES that.**
- * The arm wants the acting controller's kind to be 0 and a controller of kind
- * 2 — the local human, the value the music and the pig's own grunt both test
- * for (0x491208, 0x4724E5) — to exist beside it, so in the original these are
- * remarks made to you while the enemy moves. Play watched it and ruled the
- * other way, 2026-08-25: "генерал говорит с нпс в начале хода — такого не
- * должно быть — говорит только игрокам." He is the PLAYER's sergeant; a line
- * delivered over the machine's turn reads as him coaching the enemy.
- *
- * So the moment moves to the top of OUR turn, and the section mapping turns
- * over with it. The health value is the ACTING side's in both readings
- * (0x498656 takes `[turn+0x4fc]`'s own total and compares it to every other),
- * and the exe's acting side is the enemy: enemy ahead gets file 04, enemy
- * behind file 02, which is how the words read — "will you really let these
- * AMATEURS beat you" about a side that is LOSING, "a victory of legendary
- * proportions" about a hole you would have to climb out of. Now the acting
- * side is OURS, so the same words want the opposite sign: we are ahead means
- * the amateurs are behind (file 02), we are behind means the climb (file 04).
+ * **They are said over the PLAYER's own turn, about the player's own side.**
+ * The arm wants the acting side's kind to be 0 (0x498009), and kind 0 is the
+ * human at this machine, 2 the computer (`army/team-kind.md`). The health value
+ * is the acting side's (`winOrLose`), so: behind is file 02, ahead file 04.
  */
 export const SARGE_BEHIND = 1
 export const SARGE_AHEAD = 3
+
+/** The most pigs the enemy may still have on the map for file 04 (0x498190). */
+export const SARGE_AHEAD_STANDING = 2
+/** …and the fewest it must have lost (0x4981A0). */
+export const SARGE_AHEAD_GONE = 1
+/** The fewest of its own pigs the player must have lost for file 02
+ * (0x498215). */
+export const SARGE_BEHIND_GONE = 3
 
 /**
  * One turn in four. The exe rolls `rand()` and tests `al & 3`, speaking only
@@ -163,38 +154,66 @@ export const SARGE_AHEAD = 3
  */
 export const SARGE_GOAD_ODDS = 4
 
+/** A side's pigs as the arm counts them: still on the map (state not 8,
+ * 0x499070) and gone (state 8, 0x4990A0). One still dying, or waiting off the
+ * field, is on the map. */
+export interface SideCount {
+  standing: number
+  gone: number
+}
+
+/** Whose turn it is, and what the arm counts: what the hints and the goad ask
+ * alike, gathered by the battle (lib/game/battle/hintField.ts). */
+export interface TurnStartField {
+  /** Whether the side whose turn starts is the player's at this machine —
+   * the exe's acting kind 0 (0x498009, `army/team-kind.md`). */
+  ours: boolean
+  /** How many PLAYERS the game is for, `[0x5206F0]`: more than one goes to
+   * another arm, with neither hint nor goad (0x497FF6). */
+  players: number
+  /** The training ground, `[game+0x329]`: nothing at all is said (0x497F96). */
+  training: boolean
+  /** The first computer side in the team list (0x49800F..0x498032). Null when
+   * no side is the computer's. */
+  computer: SideCount | null
+}
+
+/** Whether the one-player arm is entered at all: the player's own turn, one
+ * player, off the training ground. */
+const hears = (field: TurnStartField): boolean => field.ours && field.players === 1 && !field.training
+
 /**
- * What he says as somebody else's turn STARTS, or null for a turn he sits out.
+ * The goad as a turn starts, or null for a turn he sits out. Asked only when no
+ * hint was said (0x498166).
  *
- * `roll` is drawn only once the section is settled, because the exe rolls
- * inside the arm rather than before it — a battle's random stream has to be
- * touched in the same order on both machines to stay in lockstep.
+ * `value` is the acting side's WIN OR LOSE value and `gone` how many of its own
+ * pigs are gone. File 04 wants the player strictly ahead and the enemy down to
+ * two pigs or fewer with one gone; file 02 wants him strictly behind with three
+ * of his own gone, and asks nothing about the enemy.
  *
- * **Two gates are READ AND NOT APPLIED**, and they are counts of the squad by
- * the pig's own movement state (`[pig+0x2ec]`, the field 0x470C88 puts at 5
- * for a body in flight): file 04 wants the human side under a count of two and
- * at least one the other way (0x49818B, 0x49819B), file 02 wants three or more
- * of the acting side's (0x498210). Which way round the two routines 0x499070
- * and 0x4990A0 count — one totals the pigs whose state IS 8, the other the
- * pigs whose state is NOT — decides whether those read as "alive" or "lost",
- * and state 8 has exactly one writer in the image (0x468232), too little to
- * settle it. They are filters on top of the section, never the choice of it,
- * so leaving them out makes him speak MORE often, not wrongly.
+ * `roll` is drawn only once every gate is passed, so the battle's random stream
+ * is touched in the exe's order (0x4981A9, 0x49821E).
  */
 export function sargeAtTurnStart(
-  /** Whether the side taking this turn is the PLAYER's — he says nothing over
-   * anybody else's (see the section pair above, and `[play]`). */
-  human: boolean,
+  field: TurnStartField,
+  gone: SideCount['gone'],
   value: number,
   roll: () => number,
   counters: Map<number, number>
 ): SargeLine | null {
-  if (!human) return null
-  const section = value === 1 ? SARGE_BEHIND : value === -1 ? SARGE_AHEAD : null
+  if (!hears(field)) return null
+  const section =
+    value === 1 && nearlyBeaten(field.computer) ? SARGE_AHEAD
+    : value === -1 && gone >= SARGE_BEHIND_GONE ? SARGE_BEHIND
+    : null
   if (section === null) return null
   if (roll() >= 1 / SARGE_GOAD_ODDS) return null
   return take(section, counters)
 }
+
+/** File 04's count of the enemy (0x498183..0x4981A3). */
+const nearlyBeaten = (side: SideCount | null): boolean =>
+  side !== null && side.standing <= SARGE_AHEAD_STANDING && side.gone >= SARGE_AHEAD_GONE
 
 /**
  * The two HINTS — files **11** and **12** — said by the same arm as the goad,
@@ -230,19 +249,7 @@ export interface HintLatches {
 export const noHints = (): HintLatches => ({ lyingAbout: false, promotion: false })
 
 /** What the hints look at, gathered by the battle (lib/game/battle/hintField.ts). */
-export interface HintField {
-  /** Whether the side whose turn starts is the player's at this machine —
-   * the exe's acting kind 0 (0x498009, `army/team-kind.md`). */
-  ours: boolean
-  /** How many PLAYERS the game is for, `[0x5206F0]`: more than one goes to
-   * another arm, with neither hint (0x497FF6). */
-  players: number
-  /** The training ground, `[game+0x329]`: nothing at all is said (0x497F96). */
-  training: boolean
-  /** The first computer side: its pigs still on the map (state not 8,
-   * 0x499070) and its pigs gone (state 8, 0x4990A0). Null when no side is the
-   * computer's. */
-  computer: { standing: number; gone: number } | null
+export interface HintField extends TurnStartField {
   /** An object on the map still carrying an unspent command of a
    * `MEDAL_OPCODES` opcode (0x498090..0x4980C1). */
   medalCommand: boolean
@@ -261,14 +268,14 @@ export interface HintField {
  * the gate is passed and neither first time is said, whether or not either
  * flag is up (0x498129), so the stream is touched in the exe's order.
  *
- * Two gates over the WHOLE arm, the goad's included, are the caller's
- * (lib/game/battle/handover.ts, `announceTurn`): the sound manager's SPEECH
- * byte clear (`[[0x51BBD4]+0x18]`, 0x497FCE — the pause menu's switch,
+ * Three gates over the WHOLE arm, the goad's included, are the caller's
+ * (lib/game/battle/handover.ts, `announceTurn`): the acting side with no pig
+ * on the map (0x497FBD), the sound manager's SPEECH byte clear (`[[0x51BBD4]+0x18]`, 0x497FCE — the pause menu's switch,
  * written at 0x4923E1 and 0x492529) and a sergeant line still playing
- * (`0x43BB10() == 3`, 0x497FDC). Either one and this is not called at all.
+ * (`0x43BB10() == 3`, 0x497FDC). Any one and this is not called at all.
  */
 export function sargeHint(field: HintField, latches: HintLatches, roll: () => number): SargeLine | null {
-  if (!field.ours || field.players !== 1 || field.training) return null
+  if (!hears(field)) return null
   const side = field.computer
   if (side === null || side.standing !== 1 || side.gone < 1) return null
   if (field.medalCommand && !latches.lyingAbout) {

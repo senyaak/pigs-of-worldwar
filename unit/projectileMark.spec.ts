@@ -19,6 +19,7 @@ import {
   createMines
 } from '../src/lib/game/mines'
 import { ObstacleField } from '../src/lib/game/obstacles'
+import { MODEL_SCALE } from '../src/lib/game/scale'
 import { TILE_MINE } from '../src/lib/formats/pmg'
 import {
   FUSED_KINDS,
@@ -28,7 +29,6 @@ import {
   projectileMarks
 } from '../src/lib/game/projectileMark'
 import type { ProjectileMark } from '../src/lib/game/projectileMark'
-import { fromExeY } from '../src/lib/game/terrain'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import type { Random } from '../src/lib/game/random'
@@ -306,27 +306,37 @@ test("R2 (#678): a lying grenade's countdown hangs over its body's centre, not o
   // exe: weapons/fire/mark-over-projectile.md, 0x45E2CE, 0x45E324 — 100 over the
   // body's position, the point the model is drawn at; and a grenade lying on
   // flat ground has that point 63 to 70.27 over it (weapons/fire/grenade-centre.md
-  // § Where the centre stands). The last second of its fuse, lying.
+  // § Where the centre stands). Both are in the ground's own unit: "an anchor
+  // 100 up is 100 up" (terrain/height.md § In the remake). The last second of
+  // its fuse, lying.
   const lying = anchorsOver(GRENADE).slice(-25)
   expect(lying).toHaveLength(25)
-  expect(Math.min(...lying)).toBeGreaterThanOrEqual(63 + fromExeY(100) - 1e-9)
-  expect(Math.max(...lying)).toBeLessThanOrEqual(70.3 + fromExeY(100))
+  expect(Math.min(...lying)).toBeGreaterThanOrEqual(63 + 100 - 1e-9)
+  expect(Math.max(...lying)).toBeLessThanOrEqual(70.3 + 100)
 })
 
 test("R2 (#678): a laid TNT's countdown hangs over its box's centre", { tag: '@nodata' }, () => {
   // exe: the same 100 (0x45E2CE, 0x45E324) over a body whose centre is half its
   // box's height, 64, over the ground it lies on (weapons/laid-charge-rest.md
-  // § Born with its box in the ground, 0x4322A2).
+  // § Born with its box in the ground, 0x4322A2), both in the ground's own unit
+  // (terrain/height.md § In the remake).
   const lying = anchorsOver(TNT)
   expect(lying.length).toBeGreaterThan(0)
-  for (const height of lying) expect(height).toBeCloseTo(fromExeY(64) + fromExeY(100), 9)
+  for (const height of lying) {
+    expect(height).toBeCloseTo(64 + 100, 9)
+    // …so clear of the stick itself: measured, `WE_TNT2` runs y −154..143 of
+    // the file (docs/facts/weapons/projectile-models.md), drawn at half size
+    // and stood on its lowest corner (three/lobSeat.ts). Under its top the
+    // stick hides the figure (#1515).
+    expect(height).toBeGreaterThan((154 + 143) * MODEL_SCALE)
+  }
 })
 
 test("the mark is anchored 100 units over the projectile's centre", { tag: '@nodata' }, () => {
   // exe: `y + 100` (0x45E2CE, 0x45E324) into the anchor (0x430E90) — a height,
-  // so through `fromExeY` (lib/game/terrain.ts); up is a smaller y in game space,
-  // which the scene subtracts (three/projectileMarks.ts).
-  expect(MARK_LIFT).toBe(fromExeY(100))
+  // in the ground's own unit (terrain/height.md § In the remake); up is a
+  // smaller y in game space, which the scene subtracts (three/projectileMarks.ts).
+  expect(MARK_LIFT).toBe(100)
 })
 
 test('R4: a glyph is 24 lines of 480 tall near or far, and under any zoom', { tag: '@nodata' }, () => {

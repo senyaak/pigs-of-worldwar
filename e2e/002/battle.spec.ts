@@ -114,7 +114,7 @@ const holdingOf = (page: Page): Promise<number | null> =>
     () => (window as unknown as { pow: { debug: { holding(): number | null } } }).pow.debug.holding()
   )
 
-/** Whether the beat at the END of a turn is running — mode 13, WALK AWAY. */
+/** Whether the beat at the END of a turn is running — mode 13's wait. */
 const handingOver = (page: Page): Promise<boolean> =>
   page.evaluate(
     () =>

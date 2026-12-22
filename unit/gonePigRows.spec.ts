@@ -7,7 +7,7 @@
 // none of its rows. A pig gibbed on the spot skips its dying clip and keeps
 // clip 39, BOUNCING ON B-HIND, whose row at 1 of 20 is the thud and its dust
 // (event 44); were that row to fire, its dust would keep the field busy and the
-// walk away's fifteen quiet frames would never come round.
+// fifteen quiet frames of the wait at the turn's end would never come round.
 
 import { test, expect } from '@playwright/test'
 
@@ -24,7 +24,7 @@ import { terrain, terrainBlocks } from './fixture'
  * carry them: event 44 at 1 of 20). */
 const BOUNCE_CLIP = 39
 
-test('R2 a pig lying in clip 39 gibbed on the spot: the walk away ends and the turn hands over', { tag: '@nodata' }, () => {
+test('R2 a pig lying in clip 39 gibbed on the spot: the wait for stillness ends and the turn hands over', { tag: '@nodata' }, () => {
   const spot = (x: number, z: number) => ({ x, z, body: NO_BODY })
   const game = new Game({
     players: [
@@ -56,7 +56,7 @@ test('R2 a pig lying in clip 39 gibbed on the spot: the walk away ends and the t
   expect(gibbed.gone).toBe(true)
   expect(engine.anim.wornBy(gibbed).index).toBe(BOUNCE_CLIP)
 
-  // Our turn runs out on its clock, and the walk away follows.
+  // Our turn runs out on its clock, and mode 13 follows.
   heard.length = 0
   while (game.timeLeft > STEP_SECONDS) game.tick(STEP_SECONDS)
   let handedOver = false
@@ -64,7 +64,7 @@ test('R2 a pig lying in clip 39 gibbed on the spot: the walk away ends and the t
     engine.update(STEP_SECONDS)
     handedOver = game.currentPlayer === game.players[1]
   }
-  // exe: turns/aftermath.md, 0x4952BC — the walk away waits for fifteen quiet
+  // exe: turns/aftermath.md, 0x4952BC — mode 13 waits for fifteen quiet
   // frames, which come: the removed pig raised no dust (0x46CBF9..0x46CC05).
   expect(handedOver, 'the other side\'s turn').toBe(true)
   const fromIt = heard.filter((event) => 'pig' in event && event.pig === gibbed.id)

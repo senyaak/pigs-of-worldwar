@@ -24,8 +24,8 @@ type Skill = NonNullable<Pig['holding']>
  * to):
  *
  * - `weapon` — back to the weapon-in-hand view, mode 4: 35..38, 52, 54. The
- *   mines and charges on the run-away countdown (37, 38) take the same mode
- *   down another arm of the same routine (0x494598..0x494622).
+ *   two charges whose record has a wait (37, 38) take the same mode down
+ *   another arm of the same routine (0x494598..0x494622).
  * - `blast` — the blast camera, mode 2: 51 SUICIDE (0x47CC67) and 56
  *   SHOCKWAVE (0x47CD26).
  * - `still` — nothing: 53 MEDIC and 55 HIDE leave the game in mode 13 without
