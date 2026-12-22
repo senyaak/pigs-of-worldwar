@@ -474,7 +474,7 @@ export function createEngine(parts: EngineParts): Engine {
   const numbers = createDamageNumbers()
   /** …and the smoke a hurt pig gives off, on the same stream: the exe rolls its
    * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
-  const hurtSmoke = createHurtSmoke({ pigs, random }, bus.emit)
+  const hurtSmoke = createHurtSmoke({ pigs, random, seatedAt: (pig) => indoors.seatedAt(pig) }, bus.emit)
   /** …and the coloured puffs a mad pig steams and any pig farts, their particles
    * jittering off it too (lib/game/colouredPuffs.ts). */
   const puffs = createColouredPuffs(random)
