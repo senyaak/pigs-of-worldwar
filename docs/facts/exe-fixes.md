@@ -609,7 +609,8 @@ and a mistake in it stops it. The remake handles every defect the same way
   #917.
   Built as the exe has it in `lib/game/blastView.ts`: the slots keep what
   the last gliding frame wrote; a view opened by SHOCKWAVE starts with its
-  burst's leftovers (`BURST_SLOTS`), one opened by SUICIDE or a strike's bomb
+  burst's leftovers (`BURST_SLOTS`), one opened by SUICIDE, a strike's bomb,
+  a TNT the clock ran out over or the clock running out with empty hands
   with 0, as with `[pig+0x80]` above. The value a patch would take:
   the bearing and pitch from the camera to the pig followed, which the turning
   itself takes (0x4A1764). No patch is written.
