@@ -22,6 +22,7 @@ import { freshClockLatch, noPassTally } from '../sargeMultiplayer'
 import type { ClockLatch, NationLines, PassTally } from '../sargeMultiplayer'
 import { noHints, noTally } from '../sergeant'
 import type { HintLatches, TurnTally } from '../sergeant'
+import type { Target } from '../targets'
 import type { TerrainQuery } from '../terrain'
 import type { WalkAway } from '../walkAway'
 import type { ActionPress } from './actionKey'
@@ -29,7 +30,7 @@ import { noTurnTick } from './clockTick'
 import type { TurnTick } from './clockTick'
 
 /** A pig walking home and one it met, by their ids. */
-export type HomePair = `${Pig['id']}:${Pig['id']}`
+export type HomePair = `${Pig['id']}:${Pig['id']}` | `${Pig['id']}:piece ${Target['id']}`
 
 export interface BattleState {
   /** Whether the machine plays this turn (`BattleCore.computer`) — LATCHED at

@@ -46,13 +46,14 @@
   top 0.26; and each touch after leaves the pig deader and grippier, or on a
   wall livelier and more slippery. A plain jump or fall never bounces:
   `Pig::Land` zeroes its velocity (0x47095c).
-- `[gap]` **A body on the exe's awake list is met with its own pair, and both
-  take the impulse** (slots 8 and 10's awake arms, `movement/pig-contact.md`):
-  a roof piece knocked loose and not yet at rest, a hull a pig walking home has
-  thrown. The remake meets every object's top but a building's at rest: no roof piece
-  is knocked loose yet (#590), and a thrown hull
-  ([hull-and-world.md](vehicles/hull-and-world.md) § Thrown by a pig walking home) is
-  a still box to a flying pig. The two-body response, its
+- `[exe]` **A piece of scenery knocked loose is met with its own pair, and both
+  take the impulse** (slot 10's awake arm and the piece's slot 8, one formula,
+  `movement/prop-meets-pig.md`): the piece answers it for the two of them
+  ([loose-scenery.md](loose-scenery.md) § How it moves).
+- `[gap]` **So is any other body on the exe's awake list** (slot 8's awake arm,
+  `movement/pig-contact.md`), a hull a pig walking home has thrown among them:
+  here ([hull-and-world.md](vehicles/hull-and-world.md) § Thrown by a pig walking home)
+  it is a still box to a flying pig. The two-body response of a pig, its
   friction cap's defect included ([exe-fixes.md](exe-fixes.md)), is built
   (`respondPigToBody`) and nothing calls it yet: two pigs meeting in the air is
   #769.

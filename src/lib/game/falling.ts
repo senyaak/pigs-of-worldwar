@@ -105,9 +105,14 @@ export function chargeLanding(
   answerLanding(pig, state, landed, emit)
 }
 
+/** A FLYING pig met by a body in the air, a piece of scenery knocked loose
+ * (lib/game/battle/loosePigs.ts): the object hit's own price (0x47770B). */
+export const slamOnObject = (pig: Pig, speed: number, training: boolean, emit: Emit): void =>
+  chargeFall(pig, { speed, onObject: true }, training, emit)
+
 function chargeFall(
   pig: Pig,
-  landed: NonNullable<LocomotionState['impact']>,
+  landed: Pick<NonNullable<LocomotionState['impact']>, 'speed' | 'onObject'>,
   training: boolean,
   emit: Emit
 ): void {

@@ -6,7 +6,8 @@ list (0x410BD0), one down wherever one is taken off (0x410C00). A body linked
 already is not linked again, and one not on the list is not taken off, so the
 count is the list's length. The wake reads it: a breakable woken while ten or
 more bodies are awake breaks instead (0x4A978E..0x4A9796,
-`objects/breakable-wake.md` § The wake). The ten-body break itself is #590.
+`objects/breakable-wake.md` § The wake;
+[loose-scenery.md](loose-scenery.md)).
 
 The remake keeps no world list: each body lives in the module that moves it.
 The count is read off those modules, one counter a kind

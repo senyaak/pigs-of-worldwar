@@ -37,15 +37,13 @@ import { createMines } from '../src/lib/game/mines'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
 import { SKILL } from '../src/lib/game/skills'
 import { STILL_STICK } from '../src/lib/game/stick'
-import { setDownGround } from '../src/lib/game/hullSetDown'
-import { cellsOf } from '../src/lib/game/mapCells'
-import { targetsOf } from '../src/lib/game/targets'
 import { createTumbles } from '../src/lib/game/tumble'
 import { createWokenPieces } from '../src/lib/game/wokenPieces'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { MapObject } from '../src/lib/formats/pog'
 import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
+import { looseWorld } from './looseField'
 import { NO_SHELLS } from './mineWorld'
 
 /** 45° up in the aim's own units. */
@@ -142,23 +140,7 @@ const world = (
       { ground: () => 0, isWater: () => false, landed: () => {}, sank: () => {}, rand: () => 0 },
       emit
     ),
-    woken: createWokenPieces(
-      {
-        targets: targetsOf(pieces),
-        objects: pieces,
-        obstacles: new ObstacleField(pieces),
-        ground: {
-          height: setDownGround(cellsOf(query)),
-          normal: (x: number, z: number) => query.normal(x, z),
-          tileType: (x: number, z: number) => query.tileType(x, z)
-        },
-        turned: () => null,
-        crates: () => [],
-        vehicles: () => new Set(),
-        buildings: () => new Set()
-      },
-      emit
-    ),
+    woken: createWokenPieces(looseWorld(pieces), emit),
     // The real deaths, a blast's throw the real tumble's and the water's stop
     // the battle's `still` for a pig not acting (lib/game/battle/flight.ts).
     corpses: createCorpses(
