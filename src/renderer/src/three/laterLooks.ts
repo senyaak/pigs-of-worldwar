@@ -6,8 +6,13 @@
 // material that wears it.
 //
 // `[measured]` #1520: these three are every look the first frames of CAMP,
-// TRENCH and a GENERATE level were still short of. Each is made by the maker of
-// the real ones, so a change of the look is a change here.
+// TRENCH and a GENERATE level were still short of. The shadow and the model are
+// made by the makers of the real ones, so a change of theirs is a change here.
+// The puff is not: its material is a copy of the one each art of a puff writes
+// out for itself (three/effects.ts, hurtSmokeArt.ts, hoofPuffs.ts, trailArt.ts,
+// jetpackArt.ts, colouredPuffArt.ts), and only the texture is shared. A change
+// there that makes another shader, the fog or the encoding, is made here too, or
+// the first frame compiles it again.
 
 import * as THREE from 'three'
 import { buildPuffTexture } from './effects'
