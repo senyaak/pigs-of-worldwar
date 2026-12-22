@@ -60,6 +60,10 @@ export type LoadModelResult =
   | { ok: true; model: Model; textures: Texture[]; skeleton: Bone[] }
   | { ok: false; error: string }
 
+export type LoadModelsResult =
+  | { ok: true; models: Model[]; textures: Texture[]; skeleton: Bone[] }
+  | { ok: false; error: string }
+
 export interface Sky {
   /** The mood's archive name: `sunny`, `coldsky`, … (lib/game/sky.ts). */
   name: string
@@ -233,10 +237,13 @@ export interface Api {
   setGameDir(dir: string): Promise<SetDirResult>
   listFiles(): Promise<FileEntry[]>
   listArchive(relPath: string): Promise<ListArchiveResult>
-  /** One model's geometry and skeleton, dressed from its paired `.mtd` — or
-   * from `skins`, another archive with the same entry layout, which is how a
-   * nation's uniform is put on (lib/game/nations.ts). */
-  loadModel(relPath: string, base: string, skins?: string): Promise<LoadModelResult>
+  /** One model's geometry and skeleton, dressed from its paired `.mtd`. */
+  loadModel(relPath: string, base: string): Promise<LoadModelResult>
+  /** Several models of one archive, in the order asked, and the textures all of
+   * them wear, read once: the paired `.mtd`'s, or those of `skins`, another
+   * archive with the same entry layout, which is how a nation's uniform is put
+   * on (lib/game/nations.ts). */
+  loadModels(relPath: string, bases: readonly string[], skins?: string): Promise<LoadModelsResult>
   /** The sky dome and one mood's skins — by mood, not by path. */
   loadSky(archive: string): Promise<LoadSkyResult>
   loadClips(relPath: string): Promise<LoadClipsResult>
