@@ -23,6 +23,7 @@ import {
   loadGameText,
   loadMapObjects,
   loadModel,
+  loadModels,
   loadSky,
   loadSound,
   loadSoundBank,
@@ -110,11 +111,19 @@ export function registerIpc(): void {
     }
   })
 
-  ipcMain.handle('model:load', async (_event, relPath: string, base: string, skins?: string) => {
+  ipcMain.handle('model:load', async (_event, relPath: string, base: string) => {
+    try {
+      return { ok: true, ...(await loadModel(insideGameDir(relPath), base)) }
+    } catch (error) {
+      return fail(relPath, error)
+    }
+  })
+
+  ipcMain.handle('models:load', async (_event, relPath: string, bases: string[], skins?: string) => {
     try {
       return {
         ok: true,
-        ...(await loadModel(insideGameDir(relPath), base, skins ? insideGameDir(skins) : undefined))
+        ...(await loadModels(insideGameDir(relPath), bases, skins ? insideGameDir(skins) : undefined))
       }
     } catch (error) {
       return fail(relPath, error)

@@ -20,8 +20,10 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke('game:listFiles'),
   listArchive: (relPath: string): Promise<unknown> =>
     ipcRenderer.invoke('archive:list', relPath),
-  loadModel: (relPath: string, base: string, skins?: string): Promise<unknown> =>
-    ipcRenderer.invoke('model:load', relPath, base, skins),
+  loadModel: (relPath: string, base: string): Promise<unknown> =>
+    ipcRenderer.invoke('model:load', relPath, base),
+  loadModels: (relPath: string, bases: readonly string[], skins?: string): Promise<unknown> =>
+    ipcRenderer.invoke('models:load', relPath, bases, skins),
   loadSky: (archive: string): Promise<unknown> => ipcRenderer.invoke('sky:load', archive),
   loadClips: (relPath: string): Promise<unknown> =>
     ipcRenderer.invoke('clips:load', relPath),
