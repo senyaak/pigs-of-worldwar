@@ -1089,7 +1089,20 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the ACE's SHOCKWAVE, a blast with no projectile like the suicide's,
    * whose burst sweeps the pig that set it off (lib/game/shockwave.ts). */
   const shockwave = createShockwave(
-    { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, clips: world.clips },
+    {
+      pigs,
+      targets,
+      present,
+      training,
+      fling,
+      spin,
+      sight,
+      soak,
+      buildings,
+      wake,
+      clips: world.clips,
+      camera: blastCamera
+    },
     bus.emit
   )
 
