@@ -37,6 +37,7 @@ import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
 import { climbingIn } from './doorCut'
 import { fling } from './flight'
+import type { HomePair } from './state'
 
 /** The throw: 0x40 a frame at 45°, SET over whatever the pig met was doing
  * (0x47751F). */
@@ -81,7 +82,7 @@ const throwOff = (core: BattleCore, walker: Pig, other: Pig): void => {
  * remake's smaller steps inside one are the same touch. Answers whether it threw. */
 const touch = (core: BattleCore, walker: Pig, other: Pig): boolean => {
   const { clock, homeTouches } = core.state
-  const pair = `${walker.id}:${other.id}`
+  const pair: HomePair = `${walker.id}:${other.id}`
   const last = homeTouches.get(pair)
   if (last !== undefined && clock - last < FRAME_ON_CLOCK - 1e-6) return false
   homeTouches.set(pair, clock)

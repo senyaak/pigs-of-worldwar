@@ -28,6 +28,9 @@ import type { ActionPress } from './actionKey'
 import { noTurnTick } from './clockTick'
 import type { TurnTick } from './clockTick'
 
+/** A pig walking home and one it met, by their ids. */
+export type HomePair = `${Pig['id']}:${Pig['id']}`
+
 export interface BattleState {
   /** Whether the machine plays this turn (`BattleCore.computer`) — LATCHED at
    * the turn's start (`focus`), not re-asked every frame: whose
@@ -280,7 +283,7 @@ export interface BattleState {
   press: PressView | null
   /** When a pig walking home last threw each pig it met, by the pair and on
    * `clock` (lib/game/battle/homeThrow.ts). */
-  homeTouches: Map<string, number>
+  homeTouches: Map<HomePair, BattleState['clock']>
   /** The battle clock `[0x520878]`, hundredths of a second since the battle
    * began, run in every mode (`scale/frame-rate.md`): what the computer's
    * jetpack times its let-go by (lib/game/jetpackArm.ts). */
