@@ -9,6 +9,7 @@
 // All of it is in the frontend's own units (1024×820); `nameScreen.ts` folds
 // them to pixels.
 
+import { unsettle } from './settled'
 import { launch, spring, still } from './springs'
 
 /** Where the screen starts: kind 0's start pair, (−800, −250) (0x4C09B8 x,
@@ -79,6 +80,10 @@ export function nameMotion(): NameMotion {
       y.value = BOUNCE.y
       y.velocity = BOUNCE.velocityY
       x.velocity = BOUNCE.velocityX
+      // The panel is asked for, once. The exe asks on the entrance's first
+      // tick (0x424F50..0x424F7A); ours unrolls from the landing, and the
+      // request goes with it, until senyaak/pigs-of-worldwar#1526.
+      unsettle()
     }
     if (bounced && gate < GATE) gate++
     if (gate === GATE && spring(field, REST.field, FIELD_SPRING) && phase === NamePhase.Arriving) phase = NamePhase.Here

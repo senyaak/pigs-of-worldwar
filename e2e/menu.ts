@@ -177,7 +177,7 @@ export async function lightBar(
 
 /** Wait until the screen stands still: SELECT and BACKSPACE are refused before
  * (`[0x512E48]`). */
-const standing = (page: Page, screen: Screen): Promise<void> =>
+export const standing = (page: Page, screen: Screen): Promise<void> =>
   expect
     .poll(
       () =>

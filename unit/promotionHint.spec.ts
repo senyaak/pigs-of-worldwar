@@ -21,6 +21,7 @@ import {
   spawnSparkle,
   tickParticles
 } from '../src/renderer/src/ui/particles/list'
+import { walkRecord } from '../src/renderer/src/ui/settled'
 
 /** A team the hint is for: a point unspent, all grunts, one mission in. */
 const DUE: HintTeam = { naughty: false, careerChosen: false, points: 1, award: 0, position: 1 }
@@ -130,6 +131,8 @@ test.describe('#698 R4 the ambient gate', () => {
     Math.random = () => 0
     clearParticles()
     setAmbient(true)
+    // A record standing, nothing asked of its widgets: the flag stays up.
+    walkRecord(false)
   })
   test.afterEach(() => {
     Math.random = random
@@ -141,13 +144,13 @@ test.describe('#698 R4 the ambient gate', () => {
     // exe: frontend/help-box.md § The gate 0x419630 - `[0x512E48]` set and
     // `[0x51ABA0]` clear; its callers are the two ambient arms (0x41935F the
     // glints, 0x419426 the steam).
-    tickParticles({ settled: true, kind: FrontendKind.Machine })
+    tickParticles({ kind: FrontendKind.Machine })
     expect(particleCounts()).toMatchObject({ clouds: 1, sparkles: 1 })
 
     setAmbient(false)
     for (const kind of [FrontendKind.NameEntry, FrontendKind.Machine, FrontendKind.Team, FrontendKind.Player]) {
       clearParticles()
-      for (let tick = 0; tick < 200; tick++) tickParticles({ settled: true, kind })
+      for (let tick = 0; tick < 200; tick++) tickParticles({ kind })
       expect(particleCounts(), `kind ${kind}`).toMatchObject({ clouds: 0, sparkles: 0 })
     }
   })
@@ -155,11 +158,11 @@ test.describe('#698 R4 the ambient gate', () => {
   test('what is in the air lives out its life, and the screens\' own still come', { tag: '@nodata' }, () => {
     // exe: 0x419630 is asked by the spawner alone: a cloud dies at 51
     // (0x419D8B) and a sparkle past 8 (0x419620) as they always did.
-    tickParticles({ settled: true, kind: FrontendKind.Machine })
+    tickParticles({ kind: FrontendKind.Machine })
     setAmbient(false)
-    for (let tick = 0; tick < 8; tick++) tickParticles({ settled: true, kind: FrontendKind.Machine })
+    for (let tick = 0; tick < 8; tick++) tickParticles({ kind: FrontendKind.Machine })
     expect(particleCounts()).toMatchObject({ clouds: 1, sparkles: 1 })
-    for (let tick = 0; tick < 50; tick++) tickParticles({ settled: true, kind: FrontendKind.Machine })
+    for (let tick = 0; tick < 50; tick++) tickParticles({ kind: FrontendKind.Machine })
     expect(particleCounts()).toMatchObject({ clouds: 0, sparkles: 0 })
     // The squad's pair (0x42A399) and a coin's trail (0x4198E1) do not ask it.
     spawnSteam({ x: 600, y: 0, vx: 0, vy: 0 })
