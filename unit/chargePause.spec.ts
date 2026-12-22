@@ -20,7 +20,6 @@ import type { Point } from '../src/lib/game/pose'
 import type { PressCut } from '../src/lib/game/pressCamera'
 import { SKILL } from '../src/lib/game/skills'
 import type { BattleSnapshot } from '../src/lib/game/snapshot'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { SceneCore } from '../src/renderer/src/three/battle/core'
 import { watchCharge } from '../src/renderer/src/three/battle/chargeWatch'
 import { createChase } from '../src/renderer/src/three/chase'
@@ -33,7 +32,7 @@ const FLAT = (): number => 0
 const LAYING = { clip: 77, frames: 28 }
 /** Half the height of TNT's box (exe: 0x437FC0): what its middle lies over the
  * ground. */
-const HALF = fromExeY(64)
+const HALF = 64
 
 /** Where the screen's camera is told to stand: somewhere over the map, which the
  * view after a pause has nothing to do with. */
