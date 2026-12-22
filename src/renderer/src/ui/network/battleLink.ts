@@ -26,7 +26,7 @@ import { createNetBattle, heardHere, heardLeft, heardRecords, leavePortOf } from
 import type { LeavePort } from '../../../../lib/game/network/netBattle'
 import { ringEmpty, ringTake } from '../../../../lib/game/network/ring'
 import { startGivenUp } from '../../../../lib/game/network/startWait'
-import type { Millis } from '../../../../lib/game/network/startWait'
+import type { Millis, Position } from '../../../../lib/game/network/startWait'
 import { StallStep, freshStall, stallStep } from '../../../../lib/game/network/stall'
 import type { Stall } from '../../../../lib/game/network/stall'
 import type { FrameRecord } from '../../../../lib/game/network/frameRecord'
@@ -66,6 +66,9 @@ export interface BattleLinkParts {
 }
 
 export interface BattleLink {
+  /** This machine's place among the players, which is its side's
+   * (`[net+0x2FC]`, 0x460D70). */
+  readonly slot: Position
   /** What a departure reads of the network object, for the engine. */
   readonly network: LeavePort
   /** How each frame's steps are run (three/battle.ts). */
@@ -223,6 +226,7 @@ export function createBattleLink(parts: BattleLinkParts): BattleLink {
   }
 
   return {
+    slot: net.own,
     network,
     steps,
     hold() {

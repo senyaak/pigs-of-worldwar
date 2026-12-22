@@ -228,6 +228,21 @@ and a mistake in it stops it. The remake handles every defect the same way
   `[exe-fix]` The patch `flushSlot` keeps the slot index across the flush, so
   the slots go on with the numbers.
 
+- **A network battle leaves VOICES off in armies it should not touch.** The
+  battle's start turns the voices off in the sound engine only (0x430810), and
+  on the way back to the menus each machine takes its own
+  army back as the launch kept it (0x4271D6..0x427203). But the battle's end
+  has by then written the engine's sound over the first player's army and its
+  kept copy alike (0x430A40..0x430AB6), so that one player gets VOICES off
+  back, and that army's battles are mute until VOLUME CONTROL switches them on
+  or another army is loaded. And on every machine the engine itself stays off
+  until the next battle or a step of VOLUME CONTROL's VOICES row, so a new team
+  made before that takes VOICES off from it (0x48230A..0x48230D).
+  Source: `army/header-fields.md` § In a network game; #761. Built as the exe
+  has it: `endBattleSound` and `takeEngineSound` in `audio/armySound.ts`,
+  pinned by `unit/armySound.spec.ts` and `e2e/001/network.spec.ts`. No patch is
+  written.
+
 - **The leaver's line draws a random number on one machine only.** 0x4616B0
   draws `rand() % 13` for the line first of all (0x4616C0), on the machine
   that handles the leaver, before it knows whether there is anything to say;
