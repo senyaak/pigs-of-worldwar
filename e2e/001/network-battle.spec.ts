@@ -11,10 +11,10 @@
 import { copyFileSync, existsSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 
-import { expect, test } from '../app'
+import { expect, leaveBattle, test } from '../app'
 import { PHASE_ENV, launchApp } from '../launch'
 import type { Launched } from '../launch'
-import { choose, labels } from '../menu'
+import { choose, labels, voices } from '../menu'
 import { createNetwork } from '../../src/main/net/network'
 import type { Network } from '../../src/main/net/network'
 import { Provider, SaidKind } from '../../src/lib/game/network/wire'
@@ -134,6 +134,9 @@ test('a network battle: held until the other machine answers; a leaver gone at t
     // until every other machine has said HERE.
     await expect.poll(() => link(page), { timeout: 15_000 }).toEqual({ role: 'Waiting', holding: true })
     await shoot(page, 'net-battle-waiting.png')
+    // #761 R3 — exe: army/header-fields.md, 0x430802..0x430814: VOICES off at
+    // a joiner's machine too, whatever its army holds.
+    expect(await voices(page)).toEqual({ army: 'ON', engine: false })
 
     // The peer's battle is up (type 2), and then it is gone (type 7), with its
     // side, 0, acting and no record ever sent.
@@ -165,6 +168,10 @@ test('a network battle: held until the other machine answers; a leaver gone at t
     // such a side down (0x4990D0..0x499111, `objects/dead-pig-put-out.md`):
     // with one side up, the change of turn decides the game.
     await expect.poll(async () => (await link(page))?.role, { timeout: 10_000 }).toBe('Over')
+    // #761 R3 — exe: 0x4271D6..0x427203: a joiner's army comes home as it
+    // went in.
+    await leaveBattle(page)
+    expect(await voices(page)).toEqual({ army: 'ON', engine: false })
     expect(launched.errors).toEqual([])
   } finally {
     other.network.leave()

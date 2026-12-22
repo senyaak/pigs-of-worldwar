@@ -279,7 +279,50 @@ test('R3: a bullet, a bazooka rocket and a contact shell carry no mark', { tag: 
   // takes the lobs and the mines and nothing else, so no bullet ever wears one.
 })
 
-test('the mark is anchored 100 units over the projectile', { tag: '@nodata' }, () => {
+/** Where the scene hangs each lob's mark, a FRAME at a time, as the exe draws it
+ * (0x44E290 after the world step, weapons/fire/grenade-centre.md § Against the
+ * last drawn frame): the anchor's height
+ * over flat ground at 0, in game units, from the lob as the engine flies it. */
+const anchorsOver = (skill: number): number[] => {
+  const { lobs, mines } = world(() => 0)
+  const pig = pigAt(0, 0)
+  pig.holding = skill
+  const put = skill === TNT ? lobs.plant(pig, LAID_CHARGE) : lobs.throwOne(pig, 512, GAUGE_FULL / 4)
+  expect(put).toBe(true)
+  const art = createMarkArt(new Group(), (text) => ({ width: widthOf(text), height: 24 }) as HTMLCanvasElement)
+  const heights: number[] = []
+  for (let i = 0; i < 25 * 30; i++) {
+    lobs.update(FRAME)
+    if (lobs.all().length === 0) break
+    art.draw(projectileMarks(lobs.all(), mines.laid(), mines.at()), (mark) => ({ x: mark.x, y: mark.y, z: mark.z }))
+    // Game space is y-down: a height over the ground at 0 is −y.
+    for (const one of art.drawn()) heights.push(-one.at.y)
+  }
+  art.dispose()
+  return heights
+}
+
+test("R2 (#678): a lying grenade's countdown hangs over its body's centre, not over the ground", { tag: '@nodata' }, () => {
+  // exe: weapons/fire/mark-over-projectile.md, 0x45E2CE, 0x45E324 — 100 over the
+  // body's position, the point the model is drawn at; and a grenade lying on
+  // flat ground has that point 63 to 70.27 over it (weapons/fire/grenade-centre.md
+  // § Where the centre stands). The last second of its fuse, lying.
+  const lying = anchorsOver(GRENADE).slice(-25)
+  expect(lying).toHaveLength(25)
+  expect(Math.min(...lying)).toBeGreaterThanOrEqual(63 + fromExeY(100) - 1e-9)
+  expect(Math.max(...lying)).toBeLessThanOrEqual(70.3 + fromExeY(100))
+})
+
+test("R2 (#678): a laid TNT's countdown hangs over its box's centre", { tag: '@nodata' }, () => {
+  // exe: the same 100 (0x45E2CE, 0x45E324) over a body whose centre is half its
+  // box's height, 64, over the ground it lies on (weapons/laid-charge-rest.md
+  // § Born with its box in the ground, 0x4322A2).
+  const lying = anchorsOver(TNT)
+  expect(lying.length).toBeGreaterThan(0)
+  for (const height of lying) expect(height).toBeCloseTo(fromExeY(64) + fromExeY(100), 9)
+})
+
+test("the mark is anchored 100 units over the projectile's centre", { tag: '@nodata' }, () => {
   // exe: `y + 100` (0x45E2CE, 0x45E324) into the anchor (0x430E90) — a height,
   // so through `fromExeY` (lib/game/terrain.ts); up is a smaller y in game space,
   // which the scene subtracts (three/projectileMarks.ts).
@@ -339,11 +382,11 @@ test('R1: the scene hangs each mark from its shifted anchor', { tag: '@nodata' }
   const root = new Group()
   // A lettering of the measured size; the scene reads only its width and height.
   const art = createMarkArt(root, (text) => ({ width: widthOf(text), height: 24 }) as HTMLCanvasElement)
-  const over = (x: number, z: number, text: string): ProjectileMark => ({ lob: null, x, y: -30, z, text })
+  const over = (x: number, z: number, text: string): ProjectileMark => ({ lob: null, x, y: -30, z, up: 0, text })
   art.draw([over(1000, 2000, '!'), over(-500, 700, '3')], (mark) => ({ x: mark.x, y: mark.y, z: mark.z }))
   // exe: weapons/fire/mark-over-projectile.md, 0x431B5A / 0x431115 — the point
-  // 100 units over the projectile (0x45E2CE), 2 along −x under a "!" and 3
-  // under a "3" (7 wide); y and z untouched.
+  // 100 units over the projectile's centre (0x45E2CE), 2 along −x under a "!"
+  // and 3 under a "3" (7 wide); y and z untouched.
   expect(art.drawn()).toEqual([
     { text: '!', at: { x: 998, y: -30 - MARK_LIFT, z: 2000 } },
     { text: '3', at: { x: -503, y: -30 - MARK_LIFT, z: 700 } }

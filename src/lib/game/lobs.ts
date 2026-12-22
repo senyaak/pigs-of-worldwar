@@ -58,7 +58,7 @@ import type { Touch } from './contactResponse'
 import { groundBox } from './boxGround'
 import type { BoxOnGround } from './boxGround'
 import type { ProjectileBody } from './projectileBody'
-import { driftLob, endLobFrame, framesFlown, groundLob, lobLift } from './lobFlight'
+import { driftLob, endLobFrame, framesFlown, fuseOut, groundLob, lobLift } from './lobFlight'
 import { clickOnBounce, countClickFrame } from './lobClick'
 import { countGravityFrame, landingDropsGravity } from './rollerGravity'
 import { projectileCollider } from './projectileCollider'
@@ -828,9 +828,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * Fly `shot` from `from` seconds of age to its age now. Each of the exe's
    * frames is a straight line at the velocity it began with, walked in steps
    * no longer than `LOB_STEP` for what the lob meets on the way (`settle`),
-   * and ended where the battle's clock passes it: gravity, the spin drag, and
-   * the ground (`land`, `contactLanding`). True when it is spent — its fuse
-   * ran out or a contact set it off.
+   * and ended where the battle's clock passes it: gravity, the spin drag, the
+   * ground (`land`, `contactLanding`), and last the fuse (`fuseOut`). True
+   * when it is spent — its fuse ran out or a contact set it off.
    */
   const fly = (shot: Lobbed, from: number): boolean => {
     const row = lobOf(shot.skill)
@@ -853,19 +853,20 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       countClickFrame(shot)
       if (row !== null) countGravityFrame(shot, row)
       if (shot.doused || down.has(shot)) return false
+      if (fuseOut(shot)) return true
     }
   }
 
   /** `seconds` of a frame's straight line, in steps no longer than
-   * `LOB_STEP`. True when it is spent. */
+   * `LOB_STEP`. True when what it met set it off. */
   const walk = (shot: Lobbed, seconds: number): boolean => {
     const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
     const steps = Math.max(1, Math.ceil((speed * seconds) / LOB_STEP))
     let spent = false
     for (let step = 0; step < steps && !spent && !shot.doused && !down.has(shot); step++) {
       const wasY = shot.y
-      spent = driftLob(shot, seconds / steps)
-      if (settle(shot, wasY) === 'burst') spent = true
+      driftLob(shot, seconds / steps)
+      spent = settle(shot, wasY) === 'burst'
     }
     return spent
   }

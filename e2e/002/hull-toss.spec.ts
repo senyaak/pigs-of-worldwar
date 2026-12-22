@@ -213,12 +213,14 @@ test('the TANK is drawn hopping away from the pig', async ({ app }) => {
 
   await openBattle(page)
   expect(await swapMap(page, MAP)).toBe(true)
+  // Any pig but the acting one, standing on its marker.
   const runner = await page.evaluate(() => {
-    const { debug } = (window as unknown as { pow: { debug: { flingOther(speed: number): { pig: number } | null } } }).pow
-    return debug.flingOther(1)?.pig ?? null
+    const { pow } = window
+    if (!pow || !pow.debug) throw new Error('no battle scene is up — window.pow.debug is missing')
+    const acting = pow.debug.hud().pig
+    return pow.debug.squads().flatMap((side) => side.pigs).find((pig) => pig.name !== acting)
   })
-  if (runner === null) throw new Error(`${MAP} fields one pig`)
-  await page.waitForTimeout(500)
+  if (runner === undefined) throw new Error(`${MAP} fields one pig`)
   // The acting pig looks on from inside the line, the TANK before it.
   await warp(page, x + 1100, PARKED_AT - 1100, -Math.PI / 4)
   await debug(page, (d, at) => d.parkHull(at.id, at.x, at.z, at.turn), {
@@ -230,7 +232,7 @@ test('the TANK is drawn hopping away from the pig', async ({ app }) => {
   await expect.poll(() => debug(page, (d, id) => d.hull(id)?.centre.z ?? null, tank.id)).toBe(PARKED_AT)
   const parked = await debug(page, (d, id) => d.hull(id), tank.id)
   if (parked === null) throw new Error('the TANK is not drawn')
-  await debug(page, (d, at) => d.standPig(at.pig, at.x, at.z), { pig: runner, x, z: STANDS_AT })
+  await debug(page, (d, at) => d.standPig(at.pig, at.x, at.z), { pig: runner.id, x, z: STANDS_AT })
 
   // exe: objects/hull-wake.md § The flight — out of its stand by about 95 on the first
   // step and on up: the DRAWN node, Y-down.

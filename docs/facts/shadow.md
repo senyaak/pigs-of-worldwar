@@ -14,9 +14,12 @@
   exe's own heights (twice ours, `toExeY`). A pig's size is 195, the corner
   radius of its box of 160 × 320 × 160, 195.96, made whole: 130 across on the
   ground, 106 from 1229 up. A
-  projectile passes twice its collider's radius — 84 under a grenade, 26 under
-  a dart, 72 under a laid mine; a pickup a third of its box's corner radius —
-  40 under a skill crate, 36 under health, 52 under the medal, 58 under a drum.
+  projectile passes twice its collider's radius, and its centre's height
+  (0x45E34D; `weapons/fire/grenade-centre.md` § The shadow): a lob's is its
+  collider's own lift over the place the engine keeps, 63 for a grenade,
+  undoubled (`lobCentreOver`; `unit/shadowCasts.spec.ts`) — 84 under a grenade
+  lying or bobbing on the ground, 26 under a dart, 72 under a laid mine; a
+  pickup a third of its box's corner radius — 40 under a skill crate, 36 under health, 52 under the medal, 58 under a drum.
   `library/shadow.md` § The size, 0x44EBA6..0x44EC47; the collider of every
   projectile kind is `weapons/fire/collider-by-kind.md`, the switch at
   0x432211. `[exe]`

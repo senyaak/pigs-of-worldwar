@@ -1,7 +1,7 @@
 // PHASE 002 — the mark over a projectile, on the canvas (docs/testing.md: a
 // debug read is not a paint check): a white "!" over a laid mine, a countdown
 // over a thrown grenade, one size near and far, hung off the point 100 units
-// over the projectile, and covered by a pig that stands in front of that point.
+// over the projectile's centre, and covered by a pig that stands in front of that point.
 //
 // exe: weapons/fire/mark-over-projectile.md — 0x45E110 prints "!" in state 3
 // (0x45E299) and `(fuse − timer) / 25 + 1` in state 1 (0x45E2D5); afDrawText's
