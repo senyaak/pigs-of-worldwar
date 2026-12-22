@@ -104,8 +104,8 @@
   does not hold ([space-and-scale.md](space-and-scale.md)); drawing it 1:1 is
   [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005). Its height
   goes through `fromExeY`, as every setter particle's does (`lib/game/motes.ts`).
-  Not built: the child's flag `[+0xD1]`, whose reader is not traced. The shells'
-  and missiles' ids that read row 1 too (0x44, 0x45, 0x4D, 0x4E, 0x50..0x52) reach
+  The child's flag `[+0xD1]` is read by nothing (below). The shells' and
+  missiles' ids that read row 1 too (0x44, 0x45, 0x4D, 0x4E, 0x50..0x52) reach
   it with their weapons.
 - **The guided and homing missiles go off as row 16: seven grey smoke jets
   trailing rust, no fire.** `[exe]` Kind 34's destructor arm (0x433133, 16 GUIDED) spawns effect
@@ -121,10 +121,12 @@
   bytes at 0, so there is no fireball. `GUIDED_EFFECT` and `HOMING_EFFECT` in
   `lib/game/effects.ts` carry it, and `unit/missileBursts.spec.ts` holds both ids
   to the row.
-- `[gap]` **The jet child's flag `[+0xD1]` is not built.** `[exe]` Row 16 sets it
-  to 1 and row 1 to 0 (`effects/smoke-jets.md`, the spawner's write at 0x48C502),
-  and its reader is not traced (`effects/smoke-jets.md`, § Open). The read is
-  [senyaak/pigs-disasm#206](https://github.com/senyaak/pigs-disasm/issues/206).
+- `[exe]` **The jet child's flag `[+0xD1]` is written and never read.** Row 16
+  sets it to 1 and row 1 to 0 (the spawner's write at 0x48C507). Five more
+  places write it (0x4881BA, 0x4888C1, 0x488E66, 0x489221, 0x48CB3F), and no
+  instruction of the exe was found to read it (`effects/flag-d1.md`, § The
+  readers: none). Row 16's jets look and live as they would with 0 there, so
+  nothing is built for it.
 - **A burst's puffs are their own stage's colour.** `[exe]` The K and L spawner
   0x48C860 takes its colour from the row, `param(base+6..8)`; only the I and J
   spawner 0x48C160 hard-codes the 0x4210 grey (0x48c35d) (`effects/burst.md`).

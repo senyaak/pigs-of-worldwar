@@ -22,6 +22,7 @@ import { isProvingGround } from './provingGround'
 import { bootsTarget, targetsOf } from './targets'
 import type { Target } from './targets'
 import { missionTargetIds } from './endOfGame'
+import { createTurningPieces } from './turningPieces'
 import { createWokenPieces } from './wokenPieces'
 import type { WokenPieces } from './wokenPieces'
 import { createScenery, restingPlaceOf } from './scenery'
@@ -1440,6 +1441,10 @@ export function createEngine(parts: EngineParts): Engine {
     homeLegs: (pig) => walkHome.legs(pig)
   })
 
+  /** The sails, the pump arms and the radar dishes, turning where they stand
+   * (lib/game/turningPieces.ts). */
+  const turning = createTurningPieces({ targets, objects, obstacles, rand: exeRand(random) })
+
   /** The breakables knocked loose, on the ground and among the bodies a flying hull
    * meets (lib/game/wokenPieces.ts, lib/game/battle/toss.ts). */
   const woken = createWokenPieces(
@@ -1447,6 +1452,7 @@ export function createEngine(parts: EngineParts): Engine {
       targets,
       objects,
       obstacles,
+      turned: turning.poseOf,
       ground: {
         height: setDownGround(cellsOf(query)),
         normal: (x, z) => query.normal(x, z),
@@ -1666,7 +1672,9 @@ export function createEngine(parts: EngineParts): Engine {
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
     // what launched them.
     tumbles.update(STEP_SECONDS)
-    // …and every breakable knocked loose, by the same world step.
+    // …and every machine that turns where it stands, and every breakable knocked
+    // loose, by the same world step.
+    turning.update(STEP_SECONDS)
     woken.update(STEP_SECONDS)
     // The deaths playing out — after the tumbles, so a thrown corpse lands
     // before it goes off (lib/game/corpses.ts).
@@ -1884,6 +1892,7 @@ export function createEngine(parts: EngineParts): Engine {
           pitch: one.lean.pitch,
           roll: one.lean.roll
         })),
+        turning: turning.drawn(),
         loose: woken.drawn(),
         effects: [...effects.all()],
         puffs: [...puffs.all()],

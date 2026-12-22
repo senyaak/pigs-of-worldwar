@@ -101,7 +101,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [scenery-damage.md](scenery-damage.md) — a hit on a breakable piece of scenery: a fixed piece takes none, a hard hit gives a quarter of its health back once, and who never gets it
 - [sergeant-multiplayer.md](sergeant-multiplayer.md) — what he says in a game of more than one player: the hurry-up pool of files 13 and 14 between ten and six seconds left, and praise or commiseration in the acting side's own nation's file, 15 + its skin
 - [sergeant-promotion-hint.md](sergeant-promotion-hint.md) — what he says on the squad screen, once a launch, to a team with points and no career: file 22, with the light on the first pig and the music stopped; no help box is ever drawn
-- [sergeant-turn-start.md](sergeant-turn-start.md) — what he says as the player's turn starts: the two once-a-battle hints when the enemy is down to its last pig, files 11 and 12, then the goad
+- [sergeant-turn-start.md](sergeant-turn-start.md) — what he says as the player's turn starts: the two once-a-battle hints when the enemy is down to its last pig, files 11 and 12, then the goad, file 04 when he leads and 02 when he trails
 - [shadow.md](shadow.md) — the round spot under a pig, a pickup and a projectile: its size, its shrink, its pieces on the terrain, who casts none
 - [sky.md](sky.md) — the sky dome, its size, snow and rain; the targeting view's fade to black and lifted haze
 - [space-and-scale.md](space-and-scale.md) — Y-down models, rotations, half-size models, height scale, +X facing, +y up
@@ -109,6 +109,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [strength-strip.md](strength-strip.md) — the bar's tall strip of each side's health at a round's first turn and a death match's comeback, its shrink to the losses, the death match's score lines, the bar cut at every turn
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte
 - [time.md](time.md) — the battle's step: 40 ms, 25 a second, one clock
+- [turning-scenery.md](turning-scenery.md) — a windmill's sails, a pump's arm and a radar dish turn every frame, their boxes with them, until they are knocked loose or broken
 - [turns.md](turns.md) — the second pig opens, a kept turn counts no uses, the skip-turn ladder hands a passing computer pig crates, the computer's one side, FINAL's IZZY and five ACEs, who drops in and from how high, the off-field computer pigs who arrive later, one FIRE cuts every canopy on every side, a battle ends only at a handover, with nobody left too
 - [tutorial.md](tutorial.md) — clip 22's building is no building in particular
 - [vehicles.md](vehicles.md) — a tank drives 32 a frame and a carrier 64, half on water, a hull's one box, turned and leaned with it, a contact takes the frame back, the ground never stops it, a tank's magazine (47 once and 48, or 48 and 49 once), a carrier's EJECT puts its last passenger out

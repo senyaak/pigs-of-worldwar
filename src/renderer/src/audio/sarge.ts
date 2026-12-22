@@ -72,9 +72,9 @@ export interface Sarge {
  */
 export const SARGE_CATEGORIES: Readonly<Record<number, string>> = {
   1: 'end of turn, you LOST a pig and your side is behind — BUILT. A threat',
-  2: "START of a turn that is not yours, THEY are behind — BUILT. Amateurs",
+  2: 'START of your turn, your side is behind and three of its pigs are gone — BUILT, one in four. Amateurs',
   3: 'end of turn, you KILLED and your side is ahead — BUILT. Praise',
-  4: "START of a turn that is not yours, THEY are ahead — BUILT. A comeback",
+  4: 'START of your turn, your side is ahead and the enemy is down to two pigs or fewer — BUILT, one in four. A comeback',
   5: 'an OBJECT finished, action kind 1 or 13, value not 0xFF — BUILT. A SUPPLY drop',
   6: 'the same, value 0xFF — BUILT. MEDICAL supplies, and do not waste them',
   7: 'action kind 2 or 14 — a MEDAL dropped: "I am dropping you a medal"',

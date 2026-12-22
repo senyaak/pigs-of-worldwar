@@ -28,7 +28,7 @@ import {
   sargeHint,
   winOrLose
 } from '../src/lib/game/sergeant'
-import type { HintField } from '../src/lib/game/sergeant'
+import type { HintField, TurnStartField } from '../src/lib/game/sergeant'
 
 test('a section and a line make a file, spill and all', { tag: '@nodata' }, () => {
   // CC is the section PLUS ONE — the exe increments after the spill test
@@ -103,53 +103,42 @@ test('…and commiserates a loss only from BEHIND', { tag: '@nodata' }, () => {
   expect(sargeAfterTurn({ kills: 1, losses: 0 }, 1, counters)?.line).toBe(1)
 })
 
-test('…and he GOADS you over the top of YOUR OWN turn', { tag: '@nodata' }, () => {
-  const counters = new Map<number, number>()
+/** The player's own turn in a one-player battle, the enemy at two pigs with
+ * three gone. */
+const goaded = (over: Partial<TurnStartField> = {}): TurnStartField => ({
+  ours: true,
+  players: 1,
+  training: false,
+  computer: { standing: 2, gone: 3 },
+  ...over
+})
+
+test('…and he GOADS you at the top of YOUR OWN turn', { tag: '@nodata' }, () => {
   const always = (): number => 0
-  const never = (): number => 1 / SARGE_GOAD_ODDS
-
-  // The value is the ACTING side's, and the acting side is ours now (`[play]`,
-  // lib/game/sergeant.ts). US strictly BEHIND is the enemy strictly ahead:
-  // the hole you would have to climb out of.
-  expect(sargeAtTurnStart(true, -1, always, counters)).toEqual({
-    section: SARGE_AHEAD,
-    line: 1
-  })
-  // …and US strictly AHEAD is "will you really let these amateurs beat you?"
-  expect(sargeAtTurnStart(true, 1, always, counters)).toEqual({
-    section: SARGE_BEHIND,
-    line: 1
-  })
-  // Level either way is silence, the same as the end-of-turn pair.
-  expect(sargeAtTurnStart(true, 0, always, counters)).toBe(null)
-  expect(sargeAtTurnStart(true, 2, always, counters)).toBe(null)
-
-  // **It is not the MACHINE's turn he says these on.** The exe's own arm wants
-  // exactly that turn (0x497F80) and play overruled it — he is the player's
-  // sergeant, not the enemy's.
-  expect(sargeAtTurnStart(false, -1, always, counters)).toBe(null)
-
-  // One turn in FOUR — and the roll is drawn only once the section is
-  // settled, so the battle's stream is touched in the exe's own order.
-  let rolled = 0
-  const counted = (): number => {
-    rolled++
-    return 1 / SARGE_GOAD_ODDS
-  }
-  expect(sargeAtTurnStart(true, 0, counted, counters)).toBe(null)
-  expect(rolled).toBe(0)
-  expect(sargeAtTurnStart(true, 1, never, counters)).toBe(null)
-
-  // The rotation is the same one the end-of-turn lines walk, a byte a section.
-  expect(sargeAtTurnStart(true, -1, always, counters)?.line).toBe(2)
-  for (let i = 3; i <= SARGE_LINES; i++) {
-    expect(sargeAtTurnStart(true, -1, always, counters)?.line).toBe(i)
-  }
-  expect(sargeAtTurnStart(true, -1, always, counters)?.line).toBe(1)
-
-  // And the files they come to are 02 and 04.
-  expect(sargeFile(SARGE_BEHIND, 1)).toBe('Speech/Sku1/Sarge/SGEN0201.wav')
+  // exe: turns/sarge-turn-start.md, 0x4981CC and 0x498241 — ahead is section 3,
+  // behind section 1; the file is one higher (0x43B920).
+  expect(sargeAtTurnStart(goaded(), 0, 1, always, new Map())).toEqual({ section: SARGE_AHEAD, line: 1 })
+  expect(sargeAtTurnStart(goaded(), 3, -1, always, new Map())).toEqual({ section: SARGE_BEHIND, line: 1 })
   expect(sargeFile(SARGE_AHEAD, 1)).toBe('Speech/Sku1/Sarge/SGEN0401.wav')
+  expect(sargeFile(SARGE_BEHIND, 1)).toBe('Speech/Sku1/Sarge/SGEN0201.wav')
+
+  // exe: 0x498174 and 0x498201 — between (0) and level (2) are neither, and
+  // nothing is rolled.
+  const never = (): number => {
+    throw new Error('a goad outside its gate touches no roll')
+  }
+  expect(sargeAtTurnStart(goaded(), 3, 0, never, new Map())).toBe(null)
+  expect(sargeAtTurnStart(goaded(), 3, 2, never, new Map())).toBe(null)
+
+  // exe: 0x4981A0 — two on the map with nobody gone is not enough. The other
+  // counts are walked through the battle in unit/sargeGoad.spec.ts.
+  expect(sargeAtTurnStart(goaded({ computer: { standing: 2, gone: 0 } }), 0, 1, never, new Map())).toBe(null)
+  expect(sargeAtTurnStart(goaded({ computer: { standing: 2, gone: 1 } }), 0, 1, always, new Map())?.section).toBe(
+    SARGE_AHEAD
+  )
+
+  // exe: 0x4981AE — `rand() & 3`, spoken on nought: a quarter.
+  expect(sargeAtTurnStart(goaded(), 0, 1, () => 1 / SARGE_GOAD_ODDS, new Map())).toBe(null)
 })
 
 /** The player's own turn in a one-player battle, the enemy down to its last
