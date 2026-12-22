@@ -131,10 +131,10 @@ const watchBlast = (page: Page, ids: { ours: number; other: number }, at: Place)
     { ...ids, at }
   )
 
-/** How far apart two pixels may be, over the three channels, and still be the
- * same thing drawn. */
-const SAME = 24
-const same = (a: Rgb, b: Rgb): boolean => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) <= SAME
+/** How far apart two pixels are, over the three channels. */
+const off = (a: Rgb, b: Rgb): number => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])
+/** …and how far for them to be two things drawn, and not one. */
+const ANOTHER = 100
 
 test('R1, R3 the suicider is off the canvas from its blast on, and the blast camera and the thrown pig go on', async ({ app }) => {
   const { page } = app
@@ -153,7 +153,7 @@ test('R1, R3 the suicider is off the canvas from its blast on, and the blast cam
   expect(await page.evaluate((skill) => (window as unknown as { pow: Pow }).pow.give(skill), SKILL.SUICIDE)).toBe(true)
   const before = await place(page, ids.ours)
   // The pig is what those pixels show.
-  const its = before.shown.flatMap((pixel, at) => (same(pixel, before.hidden[at]) ? [] : [at]))
+  const its = before.shown.flatMap((pixel, at) => (off(pixel, before.hidden[at]) > ANOTHER ? [at] : []))
   expect(its.length, 'the pig is not in the lens').toBeGreaterThan(15)
 
   // The press does nothing while the skill is still being got out, so it is a
@@ -185,13 +185,16 @@ test('R1, R3 the suicider is off the canvas from its blast on, and the blast cam
   // exe: weapons/suicide.md § State 8 — no death dispatcher, so no boots.
   expect(seen.boots).toBe(0)
   // …and on the canvas what stood behind it is seen where it stood.
-  const cleared = its.filter((at) => same(seen.after[at], before.hidden[at]))
-  expect(cleared.length / its.length, 'something is still drawn where it stood').toBeGreaterThan(0.8)
-  // …and the pointer over it is gone with it: the one thing there the two looks
-  // before had in common that is not the sky, a yellow with little blue in it.
-  const pointed = before.hidden.flatMap(([red, , blue], at) => (red - blue > 50 ? [at] : []))
-  expect(pointed.length, 'the pointer is not in the lens').toBeGreaterThan(3)
-  expect(pointed.filter((at) => same(seen.after[at], before.hidden[at])), 'the pointer still hangs there').toEqual([])
+  // The clouds behind have moved on, so each pixel is asked which of the two
+  // looks it is far nearer to.
+  const left = its.filter((at) => 2 * off(seen.after[at], before.hidden[at]) > off(seen.after[at], before.shown[at]))
+  expect(left.length / its.length, 'something is still drawn where it stood').toBeLessThan(0.05)
+  // …and the pointer over it is gone with it: all there is above the pig but
+  // the sky, and the one yellow thing there.
+  const top = Math.min(...its.map((at) => before.place.spots[at][1]))
+  const pointed = before.hidden.flatMap(([red, , blue], at) => (before.place.spots[at][1] < top && red - blue > 40 ? [at] : []))
+  expect(pointed.length, 'the pointer is not in the lens').toBeGreaterThan(0)
+  expect(pointed.filter((at) => seen.after[at][0] - seen.after[at][2] > 40), 'the pointer still hangs there').toEqual([])
   // exe: weapons/fire/follow-camera.md — mode 2 has the camera, for the pig that
   // was thrown; and that pig is drawn where it flies, with the acting pig off
   // the scene.
