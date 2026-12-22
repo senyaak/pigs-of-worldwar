@@ -18,8 +18,10 @@
   end a centre less than 64 above the ground under it is seated 63 above
   it, `x` and `z` untouched (`movement/heightfield-sphere.md`,
   0x40ABE9..0x40AC2B). A lob's place is kept 63 under its centre — on the
-  flat, the ground itself — where it is drawn and meets water; it bursts on
-  the centre ([blast.md](blast.md)).
+  flat, the ground itself — where it meets water; it is drawn
+  ([projectile-models.md](projectile-models.md)), shadowed
+  ([../shadow.md](../shadow.md)) and burst ([blast.md](blast.md)) on the
+  centre.
   `liftCentre` in `src/lib/game/sphereGround.ts`.
 - `[exe]` **The ground touches it at the nearest point of its surface**, if
   that is nearer than 64: over the tiles the sphere spans, the nearest point
@@ -58,7 +60,11 @@
   hop settles at `30e / (1 + e)` a frame and rises that far: 7.27 for a
   restitution of 0.80 (the grenade's, the launcher's) on grass (`e` = 0.32). It goes off wherever its fuse
   finds it in that hop, never under the ground (the lift is inside the step,
-  0x4166B0). `unit/grenadeLauncher.spec.ts`.
+  0x4166B0): the fuse is asked at a frame's end, after its contacts, as the
+  world step runs its updates after its physics (`weapons/fire/grenade-centre.md`
+  § Against the last drawn frame, 0x4A8945 before 0x4A895A; `fuseOut` in
+  `src/lib/game/lobFlight.ts`). `unit/grenadeLauncher.spec.ts`,
+  `unit/superGrenadeFan.spec.ts`.
 - `[exe]` **Nothing stills a grenade lying on the ground, however slow.** It
   is stepped every frame until its fuse, and the bob it settles into is the
   note's: let go at rest 300 over flat ground, its centre goes 63, 70.27,

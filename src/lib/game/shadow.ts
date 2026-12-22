@@ -23,10 +23,12 @@ import type { GroundAt, LaidSquare } from './groundSquare'
 import { GUIDED_KIND } from './guided'
 import { HOMING_KIND } from './homing'
 import { lobOf } from './grenade'
+import { stillsOnTouch } from './laidCharge'
+import { lobLift } from './lobFlight'
 import { ANIM } from './locomotion'
 import { PIG_CORNER_RADIUS } from './pigBox'
 import { projectileOf } from './projectile'
-import { colliderRadius, cornerRadius } from './projectileCollider'
+import { colliderRadius, cornerRadius, projectileCollider } from './projectileCollider'
 import { SKILL } from './skills'
 import { HOMING_SKILL } from './targeting'
 import { toExeY } from './terrain'
@@ -148,15 +150,31 @@ export function shadowRadius(size: number, aboveExe: number): number {
 }
 
 /**
+ * How far over a LOB's place its body's centre is, in the exe's own units: the
+ * place is what the engine keeps (lib/game/lobFlight.ts), and the exe hands
+ * the shadow the centre (0x45E34D; `weapons/fire/grenade-centre.md` § The
+ * shadow). A sphere's is the lift the ground seats it by, 63 for a grenade; a
+ * laid thing's half its box's height, its place being its underside
+ * (lib/game/laidCharge.ts); any other box's is its place.
+ */
+export function lobCentreOver(kind: ProjectileKind): number {
+  const collider = projectileCollider(kind)
+  if ('sphere' in collider) return lobLift(collider.sphere)
+  return stillsOnTouch(kind) ? collider.box[1] / 2 : 0
+}
+
+/**
  * The whole of it for one thing: its place made whole (both callers push whole
  * numbers), how far it stands above the ground under it, and the square laid.
  * `y` is what the caller hands the exe — a pig's FEET (0x440AC2), a pickup's or
- * a projectile's CENTRE (0x45E328..0x45E330).
+ * a projectile's CENTRE (0x45E328..0x45E330) — or, with `over`, that many of
+ * the exe's units under it (`lobCentreOver`): a body's own size is the same in
+ * both worlds, only a height over the ground is doubled.
  */
-export function shadowOf(at: { x: number; y: number; z: number }, size: number, ground: GroundAt): LaidSquare {
+export function shadowOf(at: { x: number; y: number; z: number }, size: number, ground: GroundAt, over = 0): LaidSquare {
   const x = Math.trunc(at.x)
   const z = Math.trunc(at.z)
-  const above = toExeY(ground(x, z) - at.y)
+  const above = toExeY(ground(x, z) - at.y) + over
   return laySquare(x, z, shadowRadius(size, above), ground)
 }
 
