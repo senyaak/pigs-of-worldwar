@@ -3,7 +3,8 @@
 
 import { byId } from './ui/dom'
 import { controller } from './input/controller'
-import { probePad } from './input/pad'
+import { createMenuPad } from './input/menuPad'
+import { probePad, watchFirstPad } from './input/pad'
 import type { BarScreenView } from './input/pow'
 import { initWelcome } from './ui/welcome'
 import { initMenu } from './ui/menu'
@@ -137,6 +138,7 @@ import {
 } from './ui/particles/list'
 
 watchFailures()
+watchFirstPad()
 
 /** What the launcher was started on (src/main/launcher.ts)… */
 const launchSettings = window.api.launch
@@ -270,6 +272,8 @@ function show(view: View, way = Way.Forward): void {
   // The front end's frames count while one of its records is up: the seed of
   // the next fresh level code (ui/frontendFrames.ts).
   frontendFrames.run(isRecord(view))
+  // …and the pad is polled on those frames alone (input/menuPad.ts).
+  menuPad.run(isRecord(view))
   // …and frees the speech with the disc: the sergeant's line is cut
   // (0x426CA0, whose manager's end 0x439D80 frees the 24 voices at 0x439B4D).
   if (left !== null && !isRecord(view)) sarge().stop()
@@ -1665,6 +1669,15 @@ const screens = {
   netgames: netGames,
   netplayers: netPlayers
 } satisfies Record<FrontendRecord, unknown>
+
+/** The joystick in the menus, the one poll for all of them. */
+const menuPad = createMenuPad({
+  screen: () => ({ capturing: controls.armed(), controllerSetup: shownView === 'controls' }),
+  held: () => shownView === 'netgames' && netGames.searching(),
+  capture: controls.capture,
+  press: controller.tap
+})
+
 /**
  * …and the mission chain's four, which have no bars to read. The DEBRIEF
  * belongs here too now: it started life as a bar machine and became the

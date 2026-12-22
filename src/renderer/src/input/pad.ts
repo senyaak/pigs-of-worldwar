@@ -8,9 +8,11 @@
 // Which pad: the first that answers, probed on every visit to the main menu
 // (0x426D4E..0x426D70) — nothing chooses it.
 //
-// The browser shows a pad only once it has been touched, which is its own
-// rule; a pad that has not answered by the main menu is not used until the
-// next visit, as in the exe.
+// The browser shows no pad until a button of one is pressed, which is its own
+// rule. DirectInput has a plugged-in pad from the start, so the first pads the
+// browser shows are probed at once, as the visit to the main menu before the
+// press would have found them (`watchFirstPad`). After that a pad that has not
+// answered by the main menu is not used until the next visit, as in the exe.
 
 import type { ButtonMask } from '../../../lib/game/controlBindings'
 import type { StickAxis } from '../../../lib/game/stick'
@@ -58,6 +60,11 @@ let chosen: number | null = null
 /** Pick the pad, as every entry to the main menu does. */
 export function probePad(): void {
   chosen = firstPad(navigator.getGamepads())
+}
+
+/** Probe once more when the browser first shows a pad: see the head. */
+export function watchFirstPad(): void {
+  window.addEventListener('gamepadconnected', probePad, { once: true })
 }
 
 /** The chosen pad's X and Y, DirectInput's way — or null when there is none

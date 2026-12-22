@@ -28,7 +28,11 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   TARGET IP ADDRESS, the field below it with a `<` after (0x42E92A..0x42E94F).
   It takes digits and dots only. BACKSPACE deletes, and on an empty field gives
   up. The arrows, ESC and the menu keys do nothing (0x47EC0A..0x47EC15). ENTER
-  on a malformed address buzzes, sound 21 at 100 (0x42E739). IPX, or an address
+  on a malformed address buzzes, sound 21 at 100 (0x42E739). A joystick is not
+  locked out (0x418394): UP and DOWN leave the light where it is
+  (0x428137..0x428144), SELECT opens the entry again with the address kept
+  (0x42E92A..0x42E94F), and BACK leaves for MULTI-PLAYER
+  (0x42D88C..0x42D948). IPX, or an address
   confirmed, goes on to NETWORK: GAMES. `lib/game/network/address.ts`.
 - `[exe]` **The games**: up to seven, each `<user>'s Game`, then
   `- HOST GAME -` (0x429876..0x4298B5). The search runs on entry and then
@@ -73,6 +77,13 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   on the next one, broken at the character that would pass its right edge
   (0x4316F9..0x431729); a line of the box is 17 pixels. `lib/game/network/line.ts`,
   `ui/textFlow.ts`.
+- `[exe]` **A joystick works the menu while the line is typed** (0x418394), one
+  of [the exe's defects](exe-fixes.md): UP and DOWN walk the light over the
+  names, wrapping, with no sound (0x42A739, 0x42A8A9); BACK goes back to the
+  PLAYER screen whatever is typed (0x42D90D..0x42D938); SELECT, LEFT and RIGHT
+  do nothing (0x42E83A..0x42E9A5, 0x42AAE8, 0x42AC83). The keys never move the
+  light, and each visit starts it on the first name (0x42DD97).
+  `ui/network/playersScreen.ts`, `unit/menuPad.spec.ts`.
 - `[exe]` **ENTER sends the line** to every other machine and clears it; the
   sender's own box shows it too. On an empty line ENTER does nothing
   (0x42ED4D..0x42ED8A). `chat` in `ui/network/session.ts`.

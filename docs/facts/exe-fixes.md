@@ -614,6 +614,25 @@ and a mistake in it stops it. The remake handles every defect the same way
   Not built yet: senyaak/pigs-of-worldwar#955. `[exe-fix]` The patch, for rc2, sets the byte
   back to 1, the value its one writer gives (0x47F119, 0x47F18B), when the
   window is restored.
+- **A drifting stick leaves the joystick dead in the menus.** The menus' poll
+  acts only when the whole word of the poll before was 0 (0x418376), and the
+  stick is four bits of that word (0x45DA0B). So a stick that rests past its
+  dead zone gives one step and then no push of the stick or of any button does
+  anything, in every menu, until it is centred; CONTROLLER SETUP's capture
+  takes no button either (0x41838B). Source: `frontend/pad-menu-poll.md`; #949.
+  Built as the exe has it: `MenuPad` in `lib/game/menuPad.ts`, pinned by
+  `unit/menuPad.spec.ts` R3 and `e2e/001/pad-menus.spec.ts`
+  ([input.md](input.md) § The joystick in the menus). No patch is written.
+- **The joystick ignores the lobby's typing lock.** While a line is typed on
+  NETWORK: PLAYERS, or an address on NETWORK: CONNECT, the window keeps every
+  key from the menu (0x47EC1B, 0x47EC0A); the joystick's poll asks neither flag
+  (0x418394). So a push walks the light over the players' names under the
+  typing, and button 5 leaves the screen with the line unsent. Source:
+  `frontend/pad-menu-poll.md` § The pad past the two network locks; #949. Built
+  as the exe has it: `ui/network/playersScreen.ts`,
+  `ui/network/kindEighteen.ts` and `ui/network/connectScreen.ts`, pinned by
+  `unit/menuPad.spec.ts` R6 ([network-screens.md](network-screens.md)). The
+  test a patch would make is the keys' own two. None is written.
 - **The blast view starts turning off two stale stack slots.** Camera mode
   2's handler starts turning onto the pig it follows only once the look is
   more than 300 off in yaw or 150 in pitch from two stack slots

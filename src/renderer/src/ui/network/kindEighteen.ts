@@ -66,11 +66,12 @@ export function initKindEighteen(spec: {
   rows: () => string[]
   /** The lit row. */
   lit: () => number
-  /** Whether the menu keys are shut out (the address entry, 0x47EC0A). */
+  /** Whether the menu KEYS are shut out (the address entry, 0x47EC0A). The pad
+   * is not: its poll has no such test (0x418394). */
   locked: () => boolean
   /** Whether the screen stands still, a search running (0x4605F9). */
   frozen: () => boolean
-  /** A menu action while the keys are not shut out. */
+  /** A menu action: a key's while they are not shut out, the pad's always. */
   onAction: (action: Action) => void
   /** A typed character. */
   onChar: (char: string) => void
@@ -91,7 +92,7 @@ export function initKindEighteen(spec: {
   const titleAt = titleBox(TitledKind.Network)
 
   controller.onAction((action) => {
-    if (!visible || spec.locked() || spec.frozen()) return
+    if (!visible || spec.frozen()) return
     spec.onAction(action)
   })
   controller.bindKeyboard(() => visible && !spec.locked() && !spec.frozen(), MENU_BINDINGS)
