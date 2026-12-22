@@ -22,14 +22,16 @@ import { defineConfig } from '@playwright/test'
 // a killed run or a hand-driven single spec leaves state with no teardown to
 // collect it, and after, so the tree is left as it was found. It never touches
 // `_tmp/` itself: that folder is the project's scratch space and most of what
-// is in it was put there on purpose.
+// is in it was put there on purpose. `e2e/setup.ts` is the half before a run:
+// it also writes the `.env` that tells a launched app where the game is, so any
+// one spec runs alone.
 //
 // WHERE THE TIME WENT: `e2e/timing.ts` prints, after an e2e run, how long each
 // spec spent in the fixture, in LOADING its starting state and in the test
 // itself.
 export default defineConfig({
   reporter: [[process.env.CI ? 'dot' : 'list'], ['./e2e/timing.ts']],
-  globalSetup: './e2e/scratch.ts',
+  globalSetup: './e2e/setup.ts',
   globalTeardown: './e2e/scratch.ts',
   timeout: 30_000,
   expect: { timeout: 5_000 },
