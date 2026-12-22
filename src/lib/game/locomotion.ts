@@ -276,7 +276,7 @@ export const ANIM = {
    * The HURT run cycles — clips 1 and 2, picked by ABSOLUTE health at
    * 0x46C4A5 in `Pig::UpdateMovement`: over 25 points clip 0, over 10 clip
    * 1 ("Run cycle (wounded)"), at or under 10 clip 2 ("more wounded"). The
-   * same bands scale the stride (`WOUND_SPEED`).
+   * same bands scale the stride (`WOUND_SPEED`). `runCycle` picks.
    */
   RUN_WOUNDED: 1,
   RUN_HURT: 2,
@@ -485,8 +485,8 @@ export interface LocomotionState extends WedgeCount {
    * lib/game/health.ts) — WRITTEN BY THE DRIVER each frame, because this
    * state knows no pig. It scales the forward stride (`WOUND_SPEED`), picks
    * the hurt run cycles, and at 2 stands an UNARMED pig in the wounded
-   * stance. All read out of the exe 2026-08-24 (0x46AD38 / 0x46C4A5 /
-   * 0x472040 test 8).
+   * stance; what madness skips of it is `loose`'s. All read out of the exe
+   * 2026-08-24 (0x46AD38 / 0x46C4A5 / 0x472040 test 8).
    */
   wounded: 0 | 1 | 2
   /**
@@ -515,9 +515,10 @@ export interface LocomotionState extends WedgeCount {
   /**
    * The step this state's legs took, as the bit `Pig::Walk` raises in the
    * movement byte (0x46adfe..0x46af18): the water or the wall slot, forward,
-   * back, or none. Written by every grounded walk; whoever owns the PIG spends it
-   * on the exertion counter and lowers it again, as the pig update spends the
-   * byte (lib/game/exertion.ts) — this state knows no pig.
+   * back, or none; forward tells the wounded run cycles apart. Written by every
+   * grounded walk; whoever owns the PIG spends it on the exertion counter and
+   * lowers it again, as the pig update spends the byte (lib/game/exertion.ts) —
+   * this state knows no pig.
    */
   effort: Effort
   /**
@@ -558,16 +559,22 @@ export interface LocomotionState extends WedgeCount {
    */
   goingHome: boolean
   /**
-   * Whether a throw out of a wall TURNS the pig to face it: the eject's one
-   * write of the facing, 0x46FCAB, runs only while the madness timer is up and
-   * the canister that set it has finished (`[pig+0x3AE] > 0` and
-   * `[pig+0x3B0] == 1`, 0x46FC85..0x46FC9A, `weapons/gas.md`,
-   * `movement/flight-spin.md`); a sane pig keeps its own. Written by whoever
-   * owns the PIG before each step — the madness's run for its legs and the
-   * acting pig's (lib/game/madRun.ts), the tumbles for every other flight
+   * Whether the pig is mad AND released: the madness timer up and the canister
+   * that set it finished (`[pig+0x3AE] > 0` and `[pig+0x3B0] == 1`,
+   * `weapons/gas.md`; lib/game/madness.ts `loose`). Three places ask it:
+   *
+   * - the stride, which skips the wound's cut (0x46AD25, `forwardSpeed`);
+   * - the run cycle's PICK, which takes the healthy one (0x46C4AF, `runCycle`);
+   * - a throw out of a wall, which turns the pig to face it: the eject's one
+   *   write of the facing (0x46FC85..0x46FCAB, `movement/flight-spin.md`); a
+   *   sane pig keeps its own.
+   *
+   * Written by whoever owns the PIG before each step — the madness's run for its
+   * legs and the acting pig's (lib/game/madRun.ts), the walk home for its own
+   * (lib/game/walkHome.ts), the tumbles for every other flight
    * (lib/game/tumble.ts) — because this state knows no pig.
    */
-  facesThrow: boolean
+  loose: boolean
 }
 
 /**
@@ -687,7 +694,7 @@ export function createLocomotion(
     waterArm: null,
     heldAtLimit: true,
     goingHome: false,
-    facesThrow: false
+    loose: false
   }
 }
 
@@ -1154,10 +1161,26 @@ function fly(
   state.commit = true
 }
 
-/** How fast it goes forward, units a second: the wound's share of its walk, or
- * the swim's own. */
+/** How fast it goes forward, units a second: the wound's share of its walk — the
+ * whole of it for a mad pig released, which skips the cut (0x46AD25) — or the
+ * swim's own. */
 const forwardSpeed = (state: LocomotionState, swimming: boolean): number =>
-  swimming ? SWIM_SPEED : walkSpeed(state.walkGrant) * WOUND_SPEED[state.wounded]
+  swimming ? SWIM_SPEED : walkSpeed(state.walkGrant) * (state.loose ? 1 : WOUND_SPEED[state.wounded])
+
+/** The run cycle each wound band picks (0x46C4A5..0x46C4FB). */
+const RUN_CYCLES = [ANIM.RUN, ANIM.RUN_WOUNDED, ANIM.RUN_HURT] as const
+
+/**
+ * The run cycle a forward step wears (0x46C429..0x46C4FB, `movement/walk-speed.md`).
+ * The clip already worn is kept while it fits the wound's band, and that test asks
+ * no madness of clips 1 and 2 (0x46C452..0x46C474); any other clip is picked anew,
+ * and there a mad pig takes the healthy one at any health (0x46C4AF). So a pig that
+ * goes mad in a wounded run keeps its limp until it stands, falls or crosses a band.
+ */
+const runCycle = (state: LocomotionState): number => {
+  const byBand = RUN_CYCLES[state.wounded]
+  return state.loose && state.clip !== byBand ? ANIM.RUN : byBand
+}
 
 /**
  * Where a step straight ahead would put it, whatever is in the way: the spot
@@ -1271,9 +1294,19 @@ function ground(
   // stands, as if nothing drove it.
   const slotStep = wallSlotStep(intent.walk)
   if (intent.walk !== 0 && !(wallSlot && slotStep === 0)) {
+    const run = runCycle(state)
     // …and raises one bit for it: the water, then the wall slot, then the
-    // direction (0x46adfe, 0x46ae2c, 0x46ae44, 0x46af18).
-    state.effort = swimming || wallSlot ? Effort.Hard : intent.walk > 0 ? Effort.Forward : Effort.Back
+    // direction (0x46adfe, 0x46ae2c, 0x46ae44, 0x46af18). Forward in a wounded
+    // cycle costs more, whether or not the step is taken: a refused one goes on to
+    // the clip all the same (0x46B8B9..0x46B8CF, 0x46C35C).
+    state.effort =
+      swimming || wallSlot
+        ? Effort.Hard
+        : intent.walk < 0
+          ? Effort.Back
+          : run === ANIM.RUN
+            ? Effort.Forward
+            : Effort.Limping
     // Straight ahead, as the original walks. Only the world edge and an object
     // refuse; the GROUND never does, up or down, wall tile or not — the pig is
     // put on the ground under it in the same frame (`movement/walk-off.md`,
@@ -1320,9 +1353,7 @@ function ground(
       state.clip = swimming
         ? ANIM.SWIM
         : intent.walk > 0
-          ? // A hurt pig runs a hurt cycle — clips 1 and 2 by the same bands
-            // that slowed the stride (0x46C4A5).
-            [ANIM.RUN, ANIM.RUN_WOUNDED, ANIM.RUN_HURT][state.wounded]
+          ? run
           : ANIM.WALK_BACK
       // The wall bit wins over the run cycle (0x46c49a jumps past the health
       // bands, and 0x46c507 turns the bit into clip 11).
@@ -1462,7 +1493,7 @@ function sidestep(
 
 /**
  * `EjectFromWall` (0x46fbd0): pushed OUT and UP, and **a sane pig is not
- * turned** — a mad one faces the throw (`facesThrow`).
+ * turned** — a mad one faces the throw (`loose`).
  *
  * Read to its last instruction after play stood on CAMP 18,12 — a wall tile
  * whose floor is 128 BELOW the open ground beside it — and reported "прыгает по
@@ -1513,6 +1544,6 @@ function eject(state: LocomotionState, query: TerrainQuery): Airborne {
   setWedge(state, 1)
   // …and a mad pig, the madness's timer up and released, faces the throw
   // (0x46FC85..0x46FCAB).
-  if (state.facesThrow) state.heading = bearing
+  if (state.loose) state.heading = bearing
   return thrown
 }

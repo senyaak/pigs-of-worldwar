@@ -13,70 +13,73 @@ export interface Sprite {
   image: ImageBitmap
 }
 
-export interface SpriteSet {
+/** A sprite with its picture's own bytes kept beside it, which is what `tinted`
+ * paints. */
+export interface PaintableSprite extends Sprite {
+  /** Four bytes a pixel, the colour not multiplied by the alpha. */
+  rgba: Uint8Array
+}
+
+export interface SpriteSet<S extends Sprite = Sprite> {
   /** By entry name without the extension: `fullmenu`, `chose1`. */
-  get(name: string): Sprite
+  get(name: string): S
   /** A numbered animation: `frames('chose', 1, 6)` is chose1..chose6. */
-  frames(prefix: string, from: number, to: number, digits?: number): Sprite[]
+  frames(prefix: string, from: number, to: number, digits?: number): S[]
 }
 
 interface RawImage {
   name: string
   width: number
   height: number
-  rgba: Uint8Array
+  rgba: Uint8Array | Uint8ClampedArray
 }
 
-/** Turn decoded images into blittable ones, looked up by name. */
-export async function spriteSet(images: RawImage[]): Promise<SpriteSet> {
-  const sprites = new Map<string, Sprite>()
-  await Promise.all(
-    images.map(async (image) => {
-      const pixels = new Uint8ClampedArray(image.rgba.byteLength)
-      pixels.set(image.rgba)
-      const bitmap = await createImageBitmap(new ImageData(pixels, image.width, image.height))
-      sprites.set(image.name.toLowerCase(), {
-        name: image.name,
-        width: image.width,
-        height: image.height,
-        image: bitmap
-      })
-    })
-  )
+/** A decoded image as a blittable one. */
+async function spriteOf({ name, width, height, rgba }: RawImage): Promise<Sprite> {
+  const pixels = new ImageData(new Uint8ClampedArray(rgba), width, height)
+  return { name, width, height, image: await createImageBitmap(pixels) }
+}
 
-  const get = (name: string): Sprite => {
-    const sprite = sprites.get(name.toLowerCase())
+/** Blittable images looked up by name. */
+function setOf<S extends Sprite>(sprites: readonly S[]): SpriteSet<S> {
+  const named = new Map(sprites.map((sprite) => [sprite.name.toLowerCase(), sprite]))
+
+  const get = (name: string): S => {
+    const sprite = named.get(name.toLowerCase())
     if (!sprite) throw new Error(`sprite ${name} was never loaded`)
     return sprite
   }
   return {
     get,
     frames(prefix, from, to, digits = 1) {
-      const out: Sprite[] = []
+      const out: S[] = []
       for (let i = from; i <= to; i++) out.push(get(`${prefix}${String(i).padStart(digits, '0')}`))
       return out
     }
   }
 }
 
+/** Turn decoded images into blittable ones, looked up by name. */
+const spriteSet = async (images: readonly RawImage[]): Promise<SpriteSet> =>
+  setOf(await Promise.all(images.map(spriteOf)))
+
 /**
  * The same sprite in a colour. Several pieces ship WHITE so the game can
  * paint them — the map markers, the angle fan — so this multiplies through,
- * keeping the shading and the alpha.
+ * keeping the shading and the alpha: the exe hands the colour over as the
+ * polygon's diffuse, texel x diffuse / 255 (`pigmap/notes.md`, 0x100064A0).
+ *
+ * It works on the picture's bytes and never asks a canvas for them: the first
+ * read of one waits for the graphics process, which held the page for 50 ms of
+ * every battle's load (`docs/facts/loading-page.md` § What a load costs).
  */
-export async function tinted(sprite: Sprite, colour: [number, number, number]): Promise<Sprite> {
-  const canvas = new OffscreenCanvas(sprite.width, sprite.height)
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('no 2d context to tint with')
-  context.drawImage(sprite.image, 0, 0)
-  const pixels = context.getImageData(0, 0, sprite.width, sprite.height)
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    for (let channel = 0; channel < 3; channel++) {
-      pixels.data[i + channel] = (pixels.data[i + channel] * colour[channel]) / 255
-    }
+export async function tinted(sprite: PaintableSprite, colour: [number, number, number]): Promise<Sprite> {
+  const { name, width, height } = sprite
+  const rgba = new Uint8ClampedArray(sprite.rgba)
+  for (let i = 0; i < rgba.length; i += 4) {
+    for (let channel = 0; channel < 3; channel++) rgba[i + channel] = (rgba[i + channel] * colour[channel]) / 255
   }
-  context.putImageData(pixels, 0, 0)
-  return { ...sprite, image: await createImageBitmap(canvas) }
+  return spriteOf({ name, width, height, rgba })
 }
 
 /** Load the named FEBMP entries. Rejects if the archive has none of a name. */
@@ -86,11 +89,14 @@ export async function loadSprites(names: string[]): Promise<SpriteSet> {
   return spriteSet(result.images)
 }
 
-/** Load every TIM in an archive — the dashboard, the message box. */
-export async function loadTims(relPath: string): Promise<SpriteSet> {
+/** Load every TIM in an archive — the dashboard, the message box. Every piece
+ * the game paints comes this way, so these keep their bytes. */
+export async function loadTims(relPath: string): Promise<SpriteSet<PaintableSprite>> {
   const result = await window.api.loadTims(relPath)
   if (!result.ok) throw new Error(result.error)
-  return spriteSet(result.images)
+  return setOf(
+    await Promise.all(result.images.map(async (image) => ({ ...(await spriteOf(image)), rgba: image.rgba })))
+  )
 }
 
 /** Load every BMP in an archive — the skill menu's frame and its icons,

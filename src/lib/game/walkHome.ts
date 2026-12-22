@@ -286,6 +286,9 @@ export function createWalkHome(world: {
   /** Whether a pig is mad, `[pig+0x3AE]` up (lib/game/madness.ts): the water's
    * search leaves it be (0x470053). */
   mad: (pig: Pig) => boolean
+  /** What madness asks of a walking pig's legs this step, or null: its jitter, and
+   * once it is released a step and now and then a hop (lib/game/madRun.ts `asks`). */
+  asks: (pig: Pig) => Intent | null
   /** Where a death is announced: the corpse, the tally and the turn hear `killed`. */
   emit: Emit
 }): WalkHome {
@@ -394,16 +397,25 @@ export function createWalkHome(world: {
   /** The walk over: the old state back (0x46E0D4). If it is still outside, the
    * counter is still over 0x32 and the next step searches again. */
   const stopWalking = (pig: Pig, record: Out): void => {
+    // A mad pig runs on with these legs (lib/game/madRun.ts), no longer in state 2.
+    if (record.walk !== null) record.walk.loco.goingHome = false
     record.walk = null
     stand(pig)
   }
+
+  /** The step this walk asks for and what madness asks besides: one update spends
+   * the bits both raise (0x46D2CD and 0x46D47C beside 0x46DEC8 and 0x46E10A). */
+  const withMadness = (own: Intent, asked: Intent | null): Intent =>
+    asked === null
+      ? own
+      : { walk: Math.max(own.walk, asked.walk), turn: own.turn + asked.turn, jump: own.jump || asked.jump }
 
   /** One step of the pig's own legs, and what became of it. */
   const stride = (
     pig: Pig,
     record: Out,
     walk: Walk,
-    intent: Intent,
+    wanted: Intent,
     delta: number,
     fall: (loco: LocomotionState) => void,
     stepsTo: StepsTo
@@ -412,7 +424,11 @@ export function createWalkHome(world: {
     loco.x = pig.position.x
     loco.y = pig.position.y
     loco.z = pig.position.z
+    const asked = world.asks(pig)
+    const intent = withMadness(wanted, asked)
     loco.wounded = woundBand(pig.health)
+    // Madness asks for a step only of a released pig (0x46D46B).
+    loco.loose = asked !== null && asked.walk !== 0
     loco.walkGrant = walkGrantFor(pig.record)
     loco.winded = winded(pig)
     const inTheWay = withPigs(world.obstacles, others(pig), { ...pig.position })
@@ -587,6 +603,7 @@ export function createWalkHome(world: {
         console.warn(`a struck pig ${id} is not on the map`)
         return
       }
+      record.walk.loco.goingHome = false
       record.walk = null
       if (!isDead(pig)) stand(pig)
     },
