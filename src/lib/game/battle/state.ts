@@ -100,8 +100,9 @@ export interface BattleState {
   arriving: boolean
   /** The beat after a kill: the camera stays on the spot. */
   aftermath: Aftermath | null
-  /** …and the beat at the END of a turn: the exe's mode 13, WALK AWAY. Nobody
-   * is driving and anyone in the water is swimming out (lib/game/walkAway.ts). */
+  /** …and the beat at the END of a turn: the exe's mode 13, the wait for
+   * everything to stop, and its mode 14, the same after a dying. Nobody is
+   * driving and anyone in the water is swimming out (lib/game/walkAway.ts). */
   walkAway: WalkAway | null
   /** …and the same mode 13 in the MIDDLE of a turn: a doused jetpack's pilot
    * falling into the water, or a let-go one down on dry ground, after which
@@ -248,9 +249,10 @@ export interface BattleState {
    * which the clock's line tells apart (0x491753). The renderer's poll. */
   skillMenu: boolean
   /**
-   * The beat the sergeant's remark holds, between the WALK AWAY and the
-   * handover — the exe's state 13 (0x4978CD), which it stays in until the wav
-   * is done (0x491192) with a floor of 125 ms under it (0x490CBD).
+   * The beat the sergeant's remark holds, between the wait at the turn's end
+   * and the handover — the exe's mode 13 once more (0x4978CD), whose wait
+   * holds while the wav plays (0x4952F5..0x495303), here with a floor under it
+   * (`SARGE_FLOOR`, lib/game/sergeant.ts).
    *
    * The camera is on the ACTING pig for it: `0x49EC20` takes the current
    * squad's own pig as its subject, which is the one that took the shot, and

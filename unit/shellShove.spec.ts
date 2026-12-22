@@ -439,7 +439,10 @@ test('R3 a round over a laid mine\'s box, and a rocket into it, fly on', { tag: 
   const over = gunRig(-fromExeY(64) - 1, [mine])
   over.fire(RIFLE)
   flyOut(over.bullets)
-  expect(over.landed().map((end) => end.hit)).toEqual(['air'])
+  // It flies on over the mine and comes down far past it (lib/game/roundFlight.ts).
+  const [end] = over.landed()
+  expect(over.landed()).toHaveLength(1)
+  expect(end.at.z).toBeGreaterThan(8000)
   // exe: 0x438429 — kind 46 is not on the list: the rocket's handler goes on
   // to nothing (0x438462).
   const rocket = gunRig(-fromExeY(64) + 1, [mine])
@@ -457,8 +460,9 @@ test('R3 two bullets meet in flight and pass through each other', { tag: '@nodat
   const other = fired(RIFLE, 0, 2000, Math.PI, 2)
   flyOut(bullets)
   const ends = landed()
-  expect(ends.map((end) => end.hit)).toEqual(['air', 'air'])
-  // Each flew its whole range, past where the other was met.
-  expect(one.z).toBeGreaterThan(2000)
-  expect(other.z).toBeLessThan(0)
+  expect(ends).toHaveLength(2)
+  // Each flew on past where the other was met, for its whole life of 30 frames
+  // at 299 and the fall after it (lib/game/roundFlight.ts).
+  expect(one.z).toBeGreaterThan(8000)
+  expect(other.z).toBeLessThan(2000 - 8000)
 })

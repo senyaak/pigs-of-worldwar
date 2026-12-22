@@ -253,7 +253,7 @@ export const beginTurn = (page: Page): Promise<void> =>
  * Using a weapon ends a turn now (`lib/game/spend.ts`), so a spec that fires and
  * then wants to carry on — walk into a crate, take something else in hand — is a
  * spec that has to come through here first. Both beats are cut the way `skipTurn`
- * cuts them: the WALK AWAY at the end, then the "press any key" at the top.
+ * cuts them: mode 13's wait at the end, then the "press any key" at the top.
  *
  * `ms` is how long the blow itself is given to finish; a dummy coming apart and a
  * crate coming down under a canopy is several seconds of it.
@@ -380,8 +380,8 @@ export async function skipTurn(page: Page, options: { beat?: boolean } = {}): Pr
   await press(page, 'fire')
   await release(page, 'fire')
   // …and then the BEAT at the end of the turn is cut short, unless the caller
-  // wants it. A turn now hands over through the exe's mode 13 — a second of
-  // WALK AWAY, longer if anybody has to swim out of the water
+  // wants it. A turn now hands over through the exe's mode 13 — fifteen
+  // quiet frames, longer if anybody has to swim out of the water
   // (lib/game/walkAway.ts) — and a spec that ends four turns to get somewhere
   // should not be paying for four of them. `002/drown.spec.ts` is the one that
   // is about the beat, and it drives the keys itself instead of coming here.

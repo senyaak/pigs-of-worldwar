@@ -4,7 +4,7 @@
 import { newAimDial } from '../../../../lib/game/aimDial'
 import type { AimDial } from '../../../../lib/game/aimDial'
 import type { Font } from '../font'
-import type { Sprite } from '../sprites'
+import type { PaintableSprite, Sprite } from '../sprites'
 import type { ScreenTriangle } from './sights'
 
 export interface DashState {
@@ -39,7 +39,7 @@ export interface DashState {
   painted: string
   /** The fans, the heart and the plates' arrow as the files ship them, for
    * painting. */
-  white: { fans: Sprite[]; heart: Sprite; pointer: Sprite } | null
+  white: { fans: PaintableSprite[]; heart: PaintableSprite; pointer: PaintableSprite } | null
   /** The sights mask's triangles on the screen, laid once the model has loaded
    * (ui/hud/sights.ts). */
   mask: ScreenTriangle[]
