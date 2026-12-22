@@ -59,12 +59,16 @@ setter does. Code: `src/lib/game/clipNoiseRows.ts` (the rows),
   first hand, a dust puff) and mutters half the time; the hot idle 76 pants
   once (`P_PANT` at 30/100) and fans, `P_FLAP1` at 20, 99..102, at the second
   hand.
-- `[exe]` **So a pig standing on a cold map breathes a puff every second and a
-  half, a weapon in its hand or not**: STANDING 1 (27) carries event 26 at frame
-  32.8 of its 36, and the stand loops for a drawn weapon too, while none of its
-  actions is under way (0x46F249; `anim/standing-arm.md` § The stand). A check
-  that looks for another grey puff there waits for this one to go
-  (`e2e/002/hurt-smoke.spec.ts`, which throws in the gap between two).
+- `[exe]` **So on a cold map every pass of STANDING 1 (27) breathes a puff**, at
+  its event 26, frame 32.8 of 36. A pig with a weapon drawn stands too, while
+  none of its actions is under way (0x46F249), and the weapon says in what
+  (`anim/standing-arm.md` § The stand): one that aims, a grenade among them,
+  loops 27, a puff every second and a half (0x472139); one that is only held, the
+  knife or the TNT, loops it but can cower (0x4721CE); one with nothing in the
+  hand, the trotters or an air strike, leaves the pig the idles of an unarmed
+  one, 27 most often among them (0x4721D9). A check that looks for another grey
+  puff there waits for this one to go (`e2e/002/hurt-smoke.spec.ts`, which
+  throws in the gap between two).
 - `[exe]` **The itch (56)**, the one-in-45 pick and the computer's thinking
   pig empty-handed, is five `P_ITCH` at the first hand and two `P_BRUSH` at the
   second, a dust puff each.

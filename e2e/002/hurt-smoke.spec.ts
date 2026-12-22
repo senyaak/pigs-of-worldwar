@@ -80,8 +80,9 @@ interface Pow {
 
 const GRENADE = 19
 
-/** STANDING 1, which a pig with a weapon in its hand stands in, pass after pass
- * (exe: anim/idle.md, 0x472139 and 0x4721CE; anim/standing-arm.md, 0x46F249). */
+/** STANDING 1, which a pig with a grenade drawn stands in, pass after pass: a
+ * weapon that aims gets no other idle (exe: anim/standing-arm.md § The stand,
+ * 0x46F249 and 0x472139). */
 const STANDING = 27
 /** "Using Grenade", the throw (exe: weapons/fire/throw-sounds.md). */
 const THROWING = 19
