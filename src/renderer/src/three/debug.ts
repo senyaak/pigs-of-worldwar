@@ -84,6 +84,14 @@ export interface DrawnAmbient extends DrawnAirship {
   across: { x: number; y: number; z: number }
 }
 
+/** What the acting pig's legs are at (`DebugParts.legs`). */
+export interface ActingLegs {
+  airborne: boolean
+  crouching: boolean
+  gettingUp: boolean
+  jumpReady: boolean
+}
+
 /** A hull as the scene draws it (`DebugParts.hull`): which way its own axes
  * point, read off the drawn node. */
 export interface DrawnHull {
@@ -460,6 +468,10 @@ export interface DebugParts {
   /** Whether the acting pig may act: FIRE does nothing while it may not
    * (lib/game/mayAct.ts). */
   mayAct: () => boolean
+  /** What the acting pig's legs are at (lib/game/locomotion.ts): in the air, in
+   * a standing jump's crouch, getting up off a landing, and whether the jump
+   * has recharged. */
+  legs: () => ActingLegs
   /** Where the shot SEQUENCE has got to: the fuse, the flight, or nothing at
    * all (lib/game/shot.ts). */
   firing: () => string | null
@@ -681,6 +693,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
         ),
         plates: parts.platesUp(),
         starting: game.starting,
+        startingSettled: game.startingSettled,
         missing: parts.missing(),
         selecting: parts.selecting()
       }),
@@ -861,6 +874,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       decoys: () => parts.decoys(),
       charging: () => parts.charging(),
       mayAct: () => parts.mayAct(),
+      legs: () => parts.legs(),
       /** Where the shot sequence is: 'fuse' while the ten frames run down,
        * 'wind' while a throw's clip runs up to its release event,
        * 'flight' while the camera rides the bullet, null when the pig is its
