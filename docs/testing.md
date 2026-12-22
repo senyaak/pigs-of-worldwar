@@ -309,8 +309,12 @@ await letClockGo(page)              // …and it runs on from there
   good as one inside the page, and `expect.poll` waits for nothing: it has no
   time to poll over. Use `advanceUntil`.
 - **`press`, `release` and `tap` step the two frames they wait for** on a held
-  clock, `hold`'s duration is the game's, and `chooseSkill`, `skipTurn`,
-  `landed` and the rest step as far as they need.
+  clock, and `chooseSkill`, `skipTurn`, `landed` and the rest step as far as
+  they need.
+- **`hold`'s duration is always the game's**: it holds a running clock itself
+  and lets it go again, so a spec calls it on either. A helper of its own does
+  the same with `onHeldClock`, as `doubleClick` (`e2e/menu.ts`) and `readQuiet`
+  (`e2e/slotScreen.ts`) do.
 - **A sampler on `requestAnimationFrame`** (below) needs somebody to step under
   it: `Promise.all([sampler, advance(page, ms)])`, the sampler first
   (`e2e/002/camera.spec.ts`).
