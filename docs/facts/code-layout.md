@@ -78,6 +78,14 @@ would show it. A worker and not a utility process like the AI's, `[measured]`
 2026-12-22 on this machine, six starts of each under Electron 43: a worker answers
 19 to 23 ms after it is started, a utility process 103 to 115.
 
+**A thread's break can be heard before the answers it had posted, its end only
+after them**, when the main process was busy meanwhile: a break and an answer come
+on two channels. `[measured]` 2026-12-22, Node 24.16 and Electron 43.2 (Node
+24.18), ten threads for each way to break and each busy time from 0 to 200 ms: an
+`exit` followed every `error`, that of a file which is not there included, and no
+message came after it. So `main/worker/host.ts` settles a broken thread's jobs at
+`exit` (#1560).
+
 **THE MACHINE THINKS IN ANOTHER PROCESS, and its orders are INPUTS.** A
 turn's plan floods the whole map — about 25 000 cells, a few hundred
 milliseconds — and it used to do that inside one engine step, which the
