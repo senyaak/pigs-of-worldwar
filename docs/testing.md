@@ -311,8 +311,12 @@ await letClockGo(page)              // …and it runs on from there
   stepped by the exe's own length, in `EXE_FRAME_MS`
   (`e2e/002/target-sky.spec.ts`).
 - **`press`, `release` and `tap` step the two frames they wait for** on a held
-  clock, `hold`'s duration is the game's, and `chooseSkill`, `skipTurn`,
-  `landed` and the rest step as far as they need.
+  clock, and `chooseSkill`, `skipTurn`, `landed` and the rest step as far as
+  they need.
+- **`hold`'s duration is always the game's**: it holds a running clock itself
+  and lets it go again, so a spec calls it on either. A helper of its own does
+  the same with `onHeldClock`, as `doubleClick` (`e2e/menu.ts`) and `readQuiet`
+  (`e2e/slotScreen.ts`) do.
 - **A charge is let go at a value of the gauge, never after a time**:
   `chargeAndFire(page, 18 * GAUGE_STEP)` (`e2e/gauge.ts`) holds the clock for
   the charge alone, so the shot leaves at the same speed every run. A weapon
