@@ -835,6 +835,10 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   })
   await advance(page, 600)
   expect((await thrown(page)).length, 'a second charge went down').toBe(1)
+  // Nor is one on its way: a press that took would still be in its ten frames
+  // and the pig's line (exe: speech/line-handle.md, 0x46DBD6), or in the clip.
+  expect(await page.evaluate(() => window.pow!.debug!.firing()), 'a second lay has begun').toBeNull()
+  expect(await wearing(page), 'it is bending over again').not.toBe(LAY_CLIP)
 
   // **AND IT BURNS — the ENGINE's own way.** Play: "динамит не горит", and then
   // "горение динамита не из игры", which was fair: the first answer was an
