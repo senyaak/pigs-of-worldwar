@@ -26,7 +26,7 @@ import { AIM_LOB } from '../../src/lib/game/aim'
 import { fromExeFrames } from '../../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
 import { chargeAndFire } from '../gauge'
-import { advance, advanceUntil } from '../heldClock'
+import { advance, advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { openBattle } from '../load'
 
 const CAMP = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))
@@ -95,19 +95,17 @@ const armed = async (page: Page, backBy: number): Promise<void> => {
 }
 
 /**
- * Hold the clock on the first frame a lob is in the air. The clock runs until
- * then: the throw waits for the pig's line to be over, which is the sound's
- * time and not the game's (exe: speech/line-handle.md § How long the shot
- * waits, 0x46DBD6), and the hold is made in the page, so no frame of the
- * flight goes by before it. `chargeAndFire` has put the clock there.
+ * Step the held clock to the step a lob is born in. How many that takes is not
+ * the game's to say: the throw waits for the pig's line to be over, which is
+ * the sound's time (exe: speech/line-handle.md § How long the shot waits,
+ * 0x46DBD6). So the steps are taken in the page, as many as it needs.
  */
-const holdAtBirth = (page: Page): Promise<void> =>
+const stepToBirth = (page: Page): Promise<void> =>
   page.evaluate(async () => {
     const { heldClock, pow } = window
-    if (!heldClock) throw new Error('no clock to hold: fire with chargeAndFire first')
+    if (!heldClock || !heldClock.held()) throw new Error('the clock is running: hold it before the throw')
     if (!pow || !pow.debug) throw new Error('no battle scene is up')
     while (pow.debug.grenades().length === 0) await heldClock.frame()
-    await heldClock.hold()
   })
 
 /** The one lob in the air. */
@@ -146,36 +144,22 @@ test('the gauge fills while F is held and the throw comes on the release', async
   // jitter of up to seven — 153..160, which is **6.12 to 6.40 seconds** at the
   // engine's 25 Hz.
   //
-  // **Caught on the FIRST FRAME it exists, from inside the page.** This used to
-  // read the fuse over a round trip and check it against a flat 4.5..5.5
-  // window, which measured the machine: the fuse burns while the reading is in
-  // flight, so a busy run came back under the floor (#125) and a fast
-  // one would now come back OVER the ceiling, the window having been written
-  // when the clock was 1/30. A watcher armed before the release sees the lob
-  // appear and takes the fuse there and then; the only slack left is the step
-  // the lob was born in.
-  const watching = page.evaluate(
-    () =>
-      new Promise<number | null>((done) => {
-        const pow = (window as unknown as { pow: { debug: { grenades(): { fuse: number }[] } } })
-          .pow
-        const until = performance.now() + 8000
-        const tick = (): void => {
-          const live = pow.debug.grenades()
-          if (live.length > 0) done(live[0].fuse)
-          else if (performance.now() > until) done(null)
-          else requestAnimationFrame(tick)
-        }
-        requestAnimationFrame(tick)
-      })
-  )
+  // **Read on the very step it is born in.** The clock is held before the
+  // release: on a running one the page's first look at the lob comes as many
+  // steps late as the machine's frame is long, three of them on a frame of 57
+  // ms, and the reading measures the machine (#125, #1529).
+  await holdClock(page)
   await release(page, 'fire')
-  const fuse = await watching
-  expect(fuse, 'the lob never appeared').not.toBeNull()
-  // One engine step of slack under the floor, and none over the ceiling: the
-  // jitter is the only thing that can put it above 153 frames.
-  expect(fuse!).toBeGreaterThan(fromExeFrames(153) - 2 * STEP_SECONDS)
-  expect(fuse!).toBeLessThanOrEqual(fromExeFrames(160))
+  await stepToBirth(page)
+  const { fuse } = await theLob(page)
+  // To the number, then: a whole count of the exe's frames, 40 ms each, less
+  // the one step of ours the lob was born in, 1/60 s (docs/facts/time.md). The
+  // count is 3 + 150 + `rand() & 7` (exe: weapons/fire/grenade-state-machine.md,
+  // 0x432066, 0x432072..0x432095).
+  const frames = (fuse + STEP_SECONDS) / fromExeFrames(1)
+  expect(frames, 'the fuse at its birth is a whole count of frames').toBeCloseTo(Math.round(frames), 6)
+  expect([153, 154, 155, 156, 157, 158, 159, 160]).toContain(Math.round(frames))
+  await letClockGo(page)
 
   // …and it goes off on its own, without having hit anything.
   await expect.poll(async () => (await look(page)).live.length, { timeout: 12000 }).toBe(0)
@@ -190,8 +174,9 @@ test('a SECOND press sets it off where it lies', async ({ app }) => {
   // HAND-DETONATE, 0x435BBE..0x435BC0; the count is its row's +0x14, 3,
   // weapons/fire/grenade-state-machine.md, 0x4369E3; unit/armingPress.spec.ts
   // holds the refusal). A press in the frame after them is the first that counts.
+  await holdClock(page)
   await chargeAndFire(page, GAUGE_STEP)
-  await holdAtBirth(page)
+  await stepToBirth(page)
   await advance(page, fromExeFrames(ARMING_FRAMES + 1) * 1000)
   const left = (await theLob(page)).fuse
   expect(left, 'it has seconds to run').toBeGreaterThan(2)
@@ -261,8 +246,9 @@ test('a blast flattens a dummy inside its core that the grenade never touched', 
   // fuse from 412 short of this dummy it goes over it, turns back on the slope
   // beyond and bursts 1800 away (measured for #1529), which no blast of 1024
   // reaches. So WHERE it goes off is not left to the roll.
+  await holdClock(page)
   await chargeAndFire(page, GAUGE_STEP)
-  await holdAtBirth(page)
+  await stepToBirth(page)
 
   // In to 100 inside the CORE — 512 units, over which the exe takes nothing off
   // the damage (exe: weapons/fire/damage.md § The falloff, 0x48CC25..0x48CC33)
