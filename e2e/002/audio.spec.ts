@@ -51,7 +51,7 @@ import {
   warp,
   weaponOut
 } from '../controller'
-import { advance, holdClock } from '../heldClock'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
 import { bankArrived } from '../sound'
 import { EXE_FRAME_MS } from '../view'
@@ -550,20 +550,23 @@ test('#250 going into the shelter snorts, strains and scuffs; coming out snorts 
   // The turn skipped from inside, and back to the same pig: CAMP fields one.
   const turn = (await hud(page)).turn
   expect(await chooseSkill(page, SKILL.SKIP_TURN)).toBe(true)
+  const beforeSkip = (await heard()).length
   await press(page, 'fire')
   await release(page, 'fire')
   await expect.poll(async () => (await hud(page)).turn, { timeout: 6000 }).toBeGreaterThan(turn)
   await beginTurn(page)
+  // The skip is heard as two scuffs, the second about as the turn changes: it is
+  // waited for, and the clock held, so that nothing of it comes after the press.
+  await holdClock(page)
+  await advanceUntil(page, "the skip's second scuff", async () =>
+    (await since(beforeSkip)).filter((sound) => sound.startsWith('FT_')).length === 2)
 
   // OUT: the snort and the effort come first, before any scuff or landing.
   const beforeOut = (await heard()).length
   await tap(page, 'action')
-  await expect.poll(async () => (await shelter()).inside, { timeout: 4000 }).toBeNull()
-  await expect
-    .poll(async () => (await since(beforeOut)).filter((sound) => sound === snort || sound === exert), {
-      message: 'the snort and the effort coming out'
-    })
-    .toEqual([snort, exert])
+  await advanceUntil(page, 'the pig out of the shelter', async () => (await shelter()).inside === null)
+  await advanceUntil(page, 'the snort and the effort coming out', async () =>
+    (await since(beforeOut)).filter((sound) => sound === snort || sound === exert).length === 2)
   const comingOut = await since(beforeOut)
   expect(comingOut.slice(0, 2), 'on the first frames out, ahead of anything else').toEqual([snort, exert])
 
