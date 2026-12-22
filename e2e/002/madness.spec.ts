@@ -16,6 +16,8 @@ import { existsSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 import { GAME_DIR } from '../launch'
+import { bonePoint } from '../bonePoint'
+import type { ModelPoint } from '../bonePoint'
 import { loadClips, loadGameText, loadMapObjects, loadModel, loadTerrain } from '../../src/main/assets'
 import { nations } from '../../src/lib/game/teams'
 import { fielded, mapSquads, musterGame } from '../../src/lib/game/muster'
@@ -46,7 +48,19 @@ interface Built {
 interface Puffed {
   event: Extract<BattleEvent, { kind: 'puffed' }>
   from: Point
+  /** The way the pig faced, and where its head was. */
+  heading: number
+  head: Point
+  /** The head and the snout's row off it, worked out from the clip's own frame. */
+  file: { head: ModelPoint; snout: ModelPoint }
 }
+
+/** Bone 2, the head, and the snout's row off it.
+ * exe: effects/coloured-puffs.md § The point and the direction, 0x46D3F0 — row 7
+ * of 0x4D0EE0. */
+const HEAD = 2
+const SNOUT_ROW: Point = { x: 150, y: 0, z: 0 }
+const ORIGIN: Point = { x: 0, y: 0, z: 0 }
 
 const build = async (): Promise<Built> => {
   const maps = path.join(GAME_DIR, 'Maps')
@@ -72,7 +86,17 @@ const build = async (): Promise<Built> => {
     if (event.kind !== 'puffed') return
     const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === event.pig)
     if (pig === undefined) throw new Error(`puffed pig ${event.pig} is not on the map`)
-    puffed.push({ event, from: { ...pig.position } })
+    const worn = engine.anim.wornBy(pig)
+    const head = engine.pose.boneToWorld(pig, HEAD, ORIGIN)
+    if (worn.index === null || head === null) throw new Error(`puffed pig ${event.pig} has no pose`)
+    const posed = { skeleton: art.skeleton, clip: clips[worn.index], worn }
+    puffed.push({
+      event,
+      from: { ...pig.position },
+      heading: pig.heading,
+      head,
+      file: { head: bonePoint(posed, HEAD, ORIGIN), snout: bonePoint(posed, HEAD, SNOUT_ROW) }
+    })
   })
   // A hotseat: nobody's brain moves anybody, so whatever moves is the madness.
   const engine = createEngine({
@@ -154,6 +178,10 @@ test('R4: a madness canister at the thrower\'s feet sets it running, and no turn
   expect(handedAt, 'the turn handed over').toBeGreaterThanOrEqual(stoppedAt)
 })
 
+/** How near a point has to be to the one worked out from the clip, in world units:
+ * the engine turns between two whole frames and `bonePoint` goes straight. */
+const NEAR = 1
+
 /** Facing the map's +x, the exe's h = 0, and its +z, h = 0x400. */
 const FACINGS = [
   { name: 'along x', heading: Math.PI / 2, along: 'x', aside: 'z' },
@@ -182,6 +210,16 @@ for (const { name, heading, along, aside } of FACINGS) {
       y: one.from.y - one.event.at.y,
       z: one.event.at.z - one.from.z
     })
+    /** Where a world point is from the pig: ahead of it, and out to its +z side.
+     * exe: anim/bone-point.md § The model's own matrix, 0x4410FF..0x441168 — the
+     * model's +x goes to (cos h, sin h) and its +z to (−sin h, cos h), the
+     * exe's h being a quarter turn less our heading. */
+    const offPig = (one: Puffed, at: Point): { ahead: number; side: number } => {
+      const x = at.x - one.from.x
+      const z = at.z - one.from.z
+      const h = Math.PI / 2 - one.heading
+      return { ahead: x * Math.cos(h) + z * Math.sin(h), side: z * Math.cos(h) - x * Math.sin(h) }
+    }
 
     // Caught, the canister still flying: it twitches where it stands.
     engine.madness.afflict(pig)
@@ -207,21 +245,48 @@ for (const { name, heading, along, aside } of FACINGS) {
     // …one ear on each side.
     expect(new Set(ears.slice(0, 2).map((one) => Math.sign(off(one)[aside]))).size).toBe(2)
 
-    // Let loose, it runs; each time it is turned back to its facing, and the first
-    // of each puff that comes while it still faces that way is the one looked at.
-    let snort: Puffed | undefined
+    // The canister thrown at its own trotters, up to its pop: a pig runs only in the
+    // wait after the blow (exe: weapons/gas.md § MADNESS, 0x432D0E, 0x46D207), never
+    // in a turn still being driven. There the driven pig's stand and the run take
+    // turns at its clip, and the idle clip 32 has the head 8 behind the pig's middle.
+    pig.holding = MADNESS
+    expect(engine.grenades.throwOne(pig, 0, 0), 'the canister is thrown').toBe(true)
+    for (let f = 0; f < 20 / FRAME_SECONDS && !engine.madness.loose(pig); f++) engine.update(FRAME_SECONDS)
+    expect(engine.madness.loose(pig), 'the pop released it').toBe(true)
+
+    // Let loose, it runs; each time it is turned back to its facing, and every
+    // snort of the run is looked at, and the first fart.
+    const onItsLegs = (): boolean => !engine.battle.aloft(pig) && !engine.anim.animating(pig)
+    const snorts: Puffed[] = []
     let fart: Puffed | undefined
-    for (let turn = 0; turn < 60 && (snort === undefined || fart === undefined); turn++) {
+    for (let turn = 0; turn < 60; turn++) {
       engine.madness.afflict(pig)
-      engine.madness.release([pig])
+      // A hop is flown and got up from before it is turned.
+      for (let f = 0; f < 5 / FRAME_SECONDS && !onItsLegs(); f++) engine.update(FRAME_SECONDS)
       const all = puffsOver(3)
-      snort ??= of(all, PuffId.Snort)[0]
+      snorts.push(...of(all, PuffId.Snort))
       fart ??= of(all, PuffId.Fart)[0]
     }
-    if (snort === undefined || fart === undefined) throw new Error('180 frames with no snort or no fart')
-    // exe: 0x46D3F0, 0x46D415 — in front of the head and straight ahead.
-    expect(off(snort)[along]).toBeGreaterThan(75)
-    expect(snort.event.drift[along]).toBeGreaterThanOrEqual(9)
+    if (snorts.length === 0 || fart === undefined) throw new Error('180 frames with no snort or no fart')
+    for (const snort of snorts) {
+      const { file, head } = snort
+      const { at, drift } = snort.event
+      // exe: 0x46D3F0, anim/bone-point.md — the head bone where the clip's own frame
+      // has it, and row 7, (150, 0, 0), off it along the head, at half size.
+      const headOff = offPig(snort, head)
+      const puffOff = offPig(snort, at)
+      expect(Math.hypot(at.x - head.x, at.y - head.y, at.z - head.z), 'the row off the head').toBeCloseTo(75, 1)
+      expect(Math.abs(headOff.ahead - file.head.x), 'the head, ahead').toBeLessThan(NEAR)
+      expect(Math.abs(puffOff.ahead - file.snout.x), 'the puff, ahead').toBeLessThan(NEAR)
+      expect(Math.abs(puffOff.side - headOff.side - (file.snout.z - file.head.z)), 'the puff, aside of the head').toBeLessThan(NEAR)
+      expect(Math.abs(at.y - head.y - (file.snout.y - file.head.y)), 'the puff, below the head').toBeLessThan(NEAR)
+      // exe: 0x46D3F0, 0x46D415 — in front of the head and straight ahead. A running
+      // pig carries its head ahead of its own middle, so the puff is more than the
+      // row's 75 in front of the pig as well ([measured] 94 to 130 over the run's 17
+      // frames, clip 0 of MCAP.MAD, by `bonePoint`).
+      expect(off(snort)[along]).toBeGreaterThan(75)
+      expect(drift[along]).toBeGreaterThanOrEqual(9)
+    }
     // exe: 0x475682 — behind the hip. 0x47552B..0x475535 — back facing along x,
     // and forward, through the pig, along z.
     expect(off(fart)[along]).toBeLessThan(0)
