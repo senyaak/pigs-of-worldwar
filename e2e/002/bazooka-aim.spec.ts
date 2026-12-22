@@ -24,6 +24,7 @@ import { parsePog } from '../../src/lib/formats/pog'
 import { GAUGE_STEP } from '../../src/lib/game/gauge'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { openBattle } from '../load'
+import { linesOver } from '../sound'
 
 const CAMP = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))
 const BAZOOKA = 29
@@ -52,13 +53,13 @@ interface Climb {
   picture: string | null
 }
 
-/** Watch the rocket's whole flight in the page, from before the press: when it
- * leaves is the pig's line's to say (exe: speech/line-handle.md § How long the
- * shot waits, 0x46DBD6). */
+/** Step the held clock through the rocket's whole flight, from the shot in its
+ * fuse to the last frame the rocket is up. */
 const watchClimb = (page: Page, top: number): Promise<Climb> =>
-  page.evaluate((top) => {
-    const { pow } = window
+  page.evaluate(async (top) => {
+    const { pow, heldClock } = window
     if (!pow || !pow.debug) throw new Error('no battle scene is up')
+    if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
     const { debug } = pow
     const degreesAbove = (shot: { x: number; y: number; z: number }): number | null => {
       const eye = debug.camera()
@@ -68,30 +69,23 @@ const watchClimb = (page: Page, top: number): Promise<Climb> =>
       if (len < 1) return null
       return ((Math.asin(to.y / len) - Math.asin(look.y)) * 180) / Math.PI
     }
-    return new Promise<Climb>((resolve, reject) => {
-      const above: number[] = []
-      let picture: string | null = null
-      let flown = false
-      const deadline = performance.now() + 20_000
-      const frame = (): void => {
-        const [shot] = debug.grenades()
-        if (shot !== undefined) {
-          flown = true
-          const one = degreesAbove(shot)
-          if (one !== null) above.push(one)
-          if (one !== null && one > top && picture === null) {
-            const canvas = document.querySelector<HTMLCanvasElement>('#battle-canvas canvas:not(#battle-hud)')
-            if (canvas === null) return reject(new Error('no battle canvas'))
-            picture = canvas.toDataURL('image/png')
-          }
-        } else if (flown) return resolve({ above, picture })
-        if (performance.now() >= deadline) {
-          return reject(new Error(flown ? 'the rocket never went off' : 'the rocket never left the tube'))
-        }
-        requestAnimationFrame(frame)
+    const above: number[] = []
+    let picture: string | null = null
+    const over = (): boolean => {
+      const [shot] = debug.grenades()
+      if (shot === undefined) return true
+      const one = degreesAbove(shot)
+      if (one !== null) above.push(one)
+      if (one !== null && one > top && picture === null) {
+        const canvas = document.querySelector<HTMLCanvasElement>('#battle-canvas canvas:not(#battle-hud)')
+        if (canvas === null) throw new Error('no battle canvas')
+        picture = canvas.toDataURL('image/png')
       }
-      requestAnimationFrame(frame)
-    })
+      return false
+    }
+    await heldClock.until('the rocket out of the tube', () => debug.grenades().length > 0, 5_000)
+    await heldClock.until('the rocket to go off', over, 15_000)
+    return { above, picture }
   }, top)
 
 test('a rocket fired high climbs out of the top of the frame', async ({ app }) => {
@@ -106,10 +100,10 @@ test('a rocket fired high climbs out of the top of the frame', async ({ app }) =
   // half a charge, 0x960, so the rocket climbs hard.
   await holdClock(page)
   await hold(page, 'aimUp', 1500)
-  const climb = watchClimb(page, TOP)
   await chargeAndFire(page, 30 * GAUGE_STEP)
+  await linesOver(page)
+  const { above: seen, picture } = await watchClimb(page, TOP)
   await letClockGo(page)
-  const { above: seen, picture } = await climb
   if (picture !== null) {
     writeFileSync(test.info().outputPath('rocket-out-of-frame.png'), Buffer.from(picture.split(',')[1], 'base64'))
   }

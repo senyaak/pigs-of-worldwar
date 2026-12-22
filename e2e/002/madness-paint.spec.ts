@@ -11,6 +11,7 @@ import { existsSync } from 'node:fs'
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
 import { beginTurn, hud } from '../controller'
+import { holdClock } from '../heldClock'
 import { openBattle } from '../load'
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 import { MAD_FRAMES } from '../../src/lib/game/madness'
@@ -55,59 +56,51 @@ interface Watched {
  * nodes stand in the game's space, inside the scene's root turned 180° about X
  * (three/battle.ts), and the camera in the scene's: (x, y, z) is (x, −y, −z)
  * there (docs/facts/space-and-scale.md). The run is watched to its end,
- * `watchMs`, so a camera left behind has the whole run to lose the pig. */
+ * `watchMs` of the held clock, so a camera left behind has the whole run to
+ * lose the pig. */
 const watchRun = (page: Page, watchMs: number): Promise<Watched> =>
   page.evaluate(
-    (ms) =>
-      new Promise<Watched>((resolve, reject) => {
-        const { pow } = window
-        if (!pow || !pow.debug) throw new Error('no battle scene is up')
-        const { debug } = pow
-        const at = debug.currentPig()
-        // The acting pig is the drawn node nearest the engine's acting body.
-        const ids = debug.faces().map((one) => one.id)
-        const near = (id: number): number => {
-          const node = debug.nodeAt(id)
-          return node ? Math.hypot(node.x - at.x, node.z - at.z) : Infinity
+    async (ms) => {
+      const { pow, heldClock } = window
+      if (!pow || !pow.debug) throw new Error('no battle scene is up')
+      if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+      const { debug } = pow
+      const at = debug.currentPig()
+      // The acting pig is the drawn node nearest the engine's acting body.
+      const ids = debug.faces().map((one) => one.id)
+      const near = (id: number): number => {
+        const node = debug.nodeAt(id)
+        return node ? Math.hypot(node.x - at.x, node.z - at.z) : Infinity
+      }
+      const pig = ids.reduce((best, id) => (near(id) < near(best) ? id : best), ids[0])
+      const start = debug.nodeAt(pig)
+      if (!start) throw new Error('the acting pig is not drawn')
+      /** The camera, on the game's ground plane. */
+      const eyeOnGround = (): { x: number; z: number } => {
+        const eye = debug.camera()
+        return { x: eye.x, z: -eye.z }
+      }
+      const flat = (a: { x: number; z: number }, b: { x: number; z: number }): number =>
+        Math.hypot(a.x - b.x, a.z - b.z)
+      const nearAtStart = flat(eyeOnGround(), start)
+      debug.madden(pig)
+      let ran = 0
+      let farthest = 0
+      let setOff: { x: number; z: number } | null = null
+      let cameraMoved = 0
+      await heldClock.watch(ms, () => {
+        const node = debug.nodeAt(pig)
+        if (!node) throw new Error('the acting pig stopped being drawn')
+        const eye = eyeOnGround()
+        ran = Math.max(ran, flat(node, start))
+        if (ran > 300) {
+          if (setOff === null) setOff = eye
+          farthest = Math.max(farthest, flat(eye, node))
+          cameraMoved = Math.max(cameraMoved, flat(eye, setOff))
         }
-        const pig = ids.reduce((best, id) => (near(id) < near(best) ? id : best), ids[0])
-        const start = debug.nodeAt(pig)
-        if (!start) throw new Error('the acting pig is not drawn')
-        /** The camera, on the game's ground plane. */
-        const eyeOnGround = (): { x: number; z: number } => {
-          const eye = debug.camera()
-          return { x: eye.x, z: -eye.z }
-        }
-        const flat = (a: { x: number; z: number }, b: { x: number; z: number }): number =>
-          Math.hypot(a.x - b.x, a.z - b.z)
-        const nearAtStart = flat(eyeOnGround(), start)
-        debug.madden(pig)
-        let ran = 0
-        let farthest = 0
-        let setOff: { x: number; z: number } | null = null
-        let cameraMoved = 0
-        const deadline = performance.now() + ms
-        const sample = (): void => {
-          const node = debug.nodeAt(pig)
-          if (!node) {
-            reject(new Error('the acting pig stopped being drawn'))
-            return
-          }
-          const eye = eyeOnGround()
-          ran = Math.max(ran, flat(node, start))
-          if (ran > 300) {
-            if (setOff === null) setOff = eye
-            farthest = Math.max(farthest, flat(eye, node))
-            cameraMoved = Math.max(cameraMoved, flat(eye, setOff))
-          }
-          if (performance.now() >= deadline) {
-            resolve({ ran, cameraMoved, farthest, nearAtStart })
-            return
-          }
-          requestAnimationFrame(sample)
-        }
-        requestAnimationFrame(sample)
-      }),
+      })
+      return { ran, cameraMoved, farthest, nearAtStart }
+    },
     watchMs
   )
 
@@ -126,6 +119,7 @@ test('R3: the camera goes with the pig the madness sets running', async ({ app }
       { message: 'the turn begun' }
     )
     .toBe(false)
+  await holdClock(page)
   // The run's 250 frames (0x477B09) and a second over.
   const seen = await watchRun(page, (MAD_FRAMES * FRAME_SECONDS + 1) * 1000)
   console.log(`ran ${seen.ran.toFixed(0)}, camera moved ${seen.cameraMoved.toFixed(0)}, farthest ${seen.farthest.toFixed(0)}, at the start ${seen.nearAtStart.toFixed(0)}`)

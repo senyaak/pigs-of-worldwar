@@ -251,6 +251,9 @@ export interface BattleState {
   /** Whether the skill menu is up — the exe's mode 10 against normal mode 6,
    * which the clock's line tells apart (0x491753). The renderer's poll. */
   skillMenu: boolean
+  /** The whole hundredth of the battle clock the open menu's builds are counted
+   * from, `[game+0x4C0]` (lib/game/battle/menuGate.ts). */
+  menuBuilt: number
   /**
    * The beat the sergeant's remark holds, between the wait at the turn's end
    * and the handover — the exe's mode 13 once more (0x4978CD), whose wait
@@ -347,6 +350,7 @@ export const createState = (
   sargeNations: new Map(),
   sargeSpoken: false,
   skillMenu: false,
+  menuBuilt: 0,
   sarge: null,
   sargeSpeaking: false,
   speechOn: true,

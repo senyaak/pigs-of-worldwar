@@ -16,7 +16,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { GAME_DIR } from '../launch'
-import { debugState, hold, hud, warp, weaponOut } from '../controller'
+import { debugState, hold, hud, press, release, warp, weaponOut } from '../controller'
 import { advance, holdClock, letClockGo } from '../heldClock'
 import { parsePmg, TILE_MINE, TILE_STEP } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
@@ -39,6 +39,7 @@ import { NO_BODY } from '../../src/lib/game/body'
 import { createBus } from '../../src/lib/game/events'
 import type { BattleEvent } from '../../src/lib/game/events'
 import { openBattle } from '../load'
+import { linesOver } from '../sound'
 import { loadClips } from '../../src/main/assets'
 import { clipSeconds } from '../../src/lib/game/clips'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
@@ -509,31 +510,41 @@ const trippedShown = (page: Page): Promise<number> =>
 /** The acting pig's flight, sampled in the page every frame: where its DRAWN
  * body stood when the sampling began (`currentNodeY`, game space, Y-down), and
  * the highest point it reached with the engine's x and z there. Runs until the
- * pig has been up and come back down, or ten seconds have gone: a pig that never
- * leaves the ground is a failure of the assertion after it, not a hang. */
+ * pig has been in the air and is out of it again; one that has not in ten
+ * seconds fails the test. */
 const flightOf = (
   page: Page
 ): Promise<{ standing: number; top: { x: number; y: number; z: number } }> =>
   page.evaluate(
     () =>
-      new Promise<{ standing: number; top: { x: number; y: number; z: number } }>((done) => {
+      new Promise<{ standing: number; top: { x: number; y: number; z: number } }>((done, fail) => {
         const debug = (
           window as unknown as {
-            pow: { debug: { currentPig(): { x: number; z: number }; currentNodeY(): number } }
+            pow: {
+              debug: {
+                currentPig(): { x: number; z: number }
+                currentNodeY(): number
+                legs(): { airborne: boolean }
+              }
+            }
           }
         ).pow.debug
         // A deadline, not a frame count: a window not in front is throttled,
-        // and the frame loop with it (the TNT test below).
+        // and the frame loop with it.
         const until = performance.now() + 10_000
         const begin = (): void => {
           const standing = debug.currentNodeY()
           let top = { ...debug.currentPig(), y: standing }
+          let thrown = false
           const tick = (): void => {
             const y = debug.currentNodeY()
             if (y < top.y) top = { ...debug.currentPig(), y }
-            const down = standing - top.y > 50 && standing - y < 10
-            if (down || performance.now() > until) done({ standing, top })
-            else requestAnimationFrame(tick)
+            const { airborne } = debug.legs()
+            if (airborne) thrown = true
+            if (thrown && !airborne) done({ standing, top })
+            else if (performance.now() > until) {
+              fail(new Error(thrown ? 'the pig the mine threw never came down' : 'the mine never threw the pig off the ground'))
+            } else requestAnimationFrame(tick)
           }
           tick()
         }
@@ -630,17 +641,14 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   expect(await give(page, TNT)).toBe(true)
   await weaponOut(page)
   const quiet = (await sounds(page)).length
+  await holdClock(page)
 
   // One press. There is no gauge to hold and no aim view to enter — the record's
   // +0x14 is nil, so the press fires at a charge of one and `speed * charge >> 12`
   // is nothing at all (lib/game/grenade.ts).
-  await page.evaluate(() => {
-    const c = (
-      window as unknown as { pow: { controller: { press(a: string): void; release(a: string): void } } }
-    ).pow.controller
-    c.press('fire')
-    c.release('fire')
-  })
+  await press(page, 'fire')
+  await release(page, 'fire')
+  await linesOver(page)
 
   // FIRST THE ANIMATION. Play: "ТНТ ставится на землю — с анимацией", and the
   // clip is not a decoration over the placing — its own key-frame event is what
@@ -648,48 +656,24 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   // `PLANT_PHASE` = 1314 of 4096), so the pig is wearing clip 77 for a while
   // before anything exists.
   //
-  // **SAMPLED IN THE PAGE, because over a round trip this is a race** — and it
-  // was one, flaking for a fortnight (#125): the spec polled for the clip and
-  // then asked, in a second call, whether anything was down, and a poll that
-  // landed past the key-frame found a charge already there and called it a
-  // failure. A frame-rate sampler inside the page cannot land late: it sees
-  // the clip frame by frame, with how far into it the pig is, and the
-  // assertion is on the clip's PHASE rather than on one lucky reading.
+  // **SAMPLED IN THE PAGE, a step at a time**: it sees the clip frame by frame,
+  // with how far into it the pig is, and the assertion is on the clip's PHASE
+  // rather than on one lucky reading (#125).
   type Sample = { clip: number | null; elapsed: number; down: number; drawn: number }
-  const laying = await page.evaluate(
-    () =>
-      new Promise<Sample[]>((done) => {
-        const pow = (
-          window as unknown as {
-            pow: {
-              debug: {
-                pose(): { clip: number | null; elapsed: number }
-                grenades(): unknown[]
-                charges(): unknown[]
-              }
-            }
-          }
-        ).pow
-        const seen: Sample[] = []
-        // Runs to a DEADLINE, not to a frame count. A count was tried first and
-        // it went red under a full suite: the window is not in front, the frame
-        // loop is throttled with it, and a hundred and eighty ticks stopped
-        // short of the key-frame. What the sampler is for is not landing late,
-        // and a clock keeps that whatever the frame rate does.
-        const until = performance.now() + 10_000
-        const tick = (): void => {
-          seen.push({
-            clip: pow.debug.pose().clip,
-            elapsed: pow.debug.pose().elapsed,
-            down: pow.debug.grenades().length,
-            drawn: pow.debug.charges().length
-          })
-          if (seen[seen.length - 1].down > 0 || performance.now() > until) done(seen)
-          else requestAnimationFrame(tick)
-        }
-        requestAnimationFrame(tick)
-      })
-  )
+  const laying = await page.evaluate(async () => {
+    const { pow, heldClock } = window
+    if (!pow || !pow.debug) throw new Error('no battle scene is up')
+    if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+    const { debug } = pow
+    const seen: Sample[] = []
+    const down = (): boolean => {
+      const { clip, elapsed } = debug.pose()
+      seen.push({ clip, elapsed, down: debug.grenades().length, drawn: debug.charges().length })
+      return seen[seen.length - 1].down > 0
+    }
+    await heldClock.until('the charge down', down, 10_000)
+    return seen
+  })
   const bending = laying.filter((one) => one.clip === LAY_CLIP && one.down === 0)
   expect(bending.length, 'the pig bends over with nothing down yet').toBeGreaterThan(4)
   const first = laying.findIndex((one) => one.down > 0)
@@ -699,9 +683,7 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   // event list (`_d3d.dll` 0x1002c778 + clip*88) puts event 65, the shot
   // (0x474DA8 → `Pig::Shoot` 0x479F60), at phase 1314 of 4096; the clip's own
   // length is read out of the shipped `Chars/mcap.mad`. Nothing is down before
-  // that phase, and the charge is down within one battle step of it — each
-  // sample read against the phase it was taken at, so a sample that lands
-  // late in a throttled frame loop still asserts the right thing.
+  // that phase, and the charge is down within one battle step of it.
   const layClip = (await loadClips(path.join(GAME_DIR, 'Chars')))[LAY_CLIP]
   const plantAt = (clipSeconds(layClip) * 1314) / 4096
   for (const one of laying.filter((sample) => sample.clip === LAY_CLIP)) {
@@ -721,6 +703,7 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   // nothing for long enough that the read of the mesh below came back empty
   // (#481). Its `WE_TNT2` comes with the map now (`SPAWNED_MODELS`, #759).
   expect(laying[first].drawn, 'the charge was not drawn on the frame it went down').toBe(1)
+  await letClockGo(page)
 
   // It is on the ground, and the pig still has the controls: the turn was NOT
   // spent, it was HURRIED (lib/game/spend.ts).

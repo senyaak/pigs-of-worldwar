@@ -7,6 +7,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
+import { holdClock } from '../heldClock'
 import { choose, goBack } from '../menu'
 
 interface Counts {
@@ -71,6 +72,7 @@ test('the main menu throws sparks as it slams in', async ({ app }) => {
 test('a burst is painted where it is thrown, hot yellow going red', async ({ app }) => {
   const { page } = app
   await menuStanding(page)
+  await holdClock(page)
   // The left rack's own site (21, 125), thrown still so its sparks stay in
   // the box: they fall from it, a unit more each tick (0x41A1C0).
   const added = await page.evaluate(async () => {
@@ -89,12 +91,13 @@ test('a burst is painted where it is thrown, hot yellow going red', async ({ app
       }
       return sum
     }
-    const frame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => done()))
+    const { heldClock } = window
+    if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
     const before = channels()
     hooks.sparks(21, 125, 0, 0)
     // Three ticks of throwing is twelve sparks; read the frame that shows them.
-    for (let i = 0; i < 120 && hooks.counts().sparks < 12; i++) await frame()
-    await frame()
+    await heldClock.until('twelve sparks thrown', () => hooks.counts().sparks >= 12, 2000)
+    await heldClock.frame()
     const after = channels()
     return { sparks: hooks.counts().sparks, added: after.map((value, i) => value - before[i]) }
   })

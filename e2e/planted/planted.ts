@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test'
 
 import { launchApp } from '../launch'
 import type { LaunchOptions, Launched } from '../launch'
-import { nudge } from '../menu'
+import { labels, nudge } from '../menu'
 import { ENV_FILE, SAVES } from './paths'
 
 /** Nothing comes: only the harness can end a test waiting on this. */
@@ -40,7 +40,11 @@ test('an uncaught throw nobody named', async () => {
 test('a main-process failure nobody named', async () => {
   // On stderr only, in the marker the main reporter writes (src/main/failures.ts):
   // the page never hears of it, so only the main-process watch can end the test.
-  const { app } = await atTheMenu([])
+  const { app, page } = await atTheMenu([])
+  // `app.evaluate` can fail before this (docs/testing.md § Fail fast).
+  await expect
+    .poll(async () => (await labels(page)).some((one) => one.length > 0), { message: 'the menu has no words yet' })
+    .toBe(true)
   await app.evaluate(() => {
     process.stderr.write('[failure] planted: said by the main process\n')
   })

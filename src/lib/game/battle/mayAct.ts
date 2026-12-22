@@ -7,34 +7,55 @@ import { drawSeconds } from '../weaponDraw'
 import type { BattleCore } from './core'
 import { gesturing } from './waits'
 
+/** State 5, the acting pig off the ground (0x467A28, 0x468B96). A standing jump
+ * is in it from the first frame of its crouch (0x46C243). */
+export const offTheGround = ({ game, jetpack, state }: BattleCore): boolean =>
+  state.loco.airborne !== null || state.loco.windUp > 0 || jetpack.holds(game.currentPig)
+
+/** `[pig+0x388]` above 0 (0x467A7E, 0x468BA8). Going in zeroes the count
+ * (`objects/building-to-vehicle.md`, 0x469F7B), and a pig inside is not on the
+ * map to be wedged. */
+export const wedged = ({ game, indoors, state }: BattleCore): boolean =>
+  state.loco.wedgedFrames > 0 && indoors.inside(game.currentPig) === null
+
+/** `[pig+0x384]` above 0 (0x467A88, 0x468BB2). */
+export const soaked = ({ game, drowning }: BattleCore): boolean => drowning.soaked(game.currentPig) > 0
+
+/** A shot pending or its attack running, `[pig+0x230]` and `[pig+0x2FC]`
+ * (0x467AA4..0x467AAC, 0x468BBE..0x468BC6). */
+export const attacking = (core: BattleCore): boolean => core.attack.striking() || gesturing(core)
+
+/** Whether a skill taken in hand is out at once, with no clip: inside a mount,
+ * off the ground or in the water (0x4690D5..0x4690E7 → 0x4691B1). */
+export const drawsAtOnce = (core: BattleCore): boolean =>
+  core.indoors.inside(core.game.currentPig) !== null || offTheGround(core) || soaked(core)
+
 /**
  * Whether the acting pig is getting its weapon out, on foot: the clip the
  * hands started (lib/game/battle/hands.ts), and the frame before they do — the
  * exe empties the hand of its model and starts the clip in the call that takes
  * the skill (0x469100, 0x46911A), where the hands here see it at the frame's
- * end. Off foot nothing is drawn (0x4690D5 → 0x4691B1).
+ * end. Off foot nothing is drawn (`drawsAtOnce`).
  */
-const drawing = ({ game, indoors, clips, state }: BattleCore): boolean => {
+const drawing = (core: BattleCore): boolean => {
+  const { game, clips, state } = core
   const { currentPig: pig } = game
-  if (indoors.inside(pig) !== null) return false
+  if (drawsAtOnce(core)) return false
   return pig.holding === state.holding ? state.readying > 0 : drawSeconds(pig.holding, clips) > 0
 }
 
 /** **Whether the acting pig may act now.** */
 export const pigMayAct = (core: BattleCore): boolean => {
-  const { game, indoors, jetpack, drowning, attack, state } = core
+  const { game, jetpack, state } = core
   const { currentPig: pig } = game
   return mayAct({
     holding: pig.holding,
-    // A standing jump is state 5 from the first frame of its crouch (0x46C243).
-    airborne: state.loco.airborne !== null || state.loco.windUp > 0 || jetpack.holds(pig),
+    airborne: offTheGround(core),
     gettingUp: state.loco.getUp > 0,
     packOn: jetpack.worn(pig),
     drawing: drawing(core),
-    // Going in zeroes the count (`objects/building-to-vehicle.md`, 0x469F7B),
-    // and a pig inside is not on the map to be wedged.
-    wedged: state.loco.wedgedFrames > 0 && indoors.inside(pig) === null,
-    soaked: drowning.soaked(pig) > 0,
-    attacking: attack.striking() || gesturing(core)
+    wedged: wedged(core),
+    soaked: soaked(core),
+    attacking: attacking(core)
   })
 }

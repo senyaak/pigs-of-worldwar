@@ -209,6 +209,27 @@
   last shut is forgotten. The refresh while the menu is up (0x491725) builds
   without it and keeps the cursor. `src/renderer/src/ui/skillMenu.ts`;
   `unit/skillMenuCursor.spec.ts`.
+- `[exe]` **The skill menu does not open on a pig that is off the ground,
+  wedged, in the water, dead or acting a skill out** (`turns/kept-turn.md` § The
+  skill menu opens again, 0x468B90 asked at 0x492A29): state 5, which is a jump
+  from its crouch's first frame (0x46C243), a fall, a flight, a jetpack's ride
+  and a canopy (0x468B96); 6 and up, dying to removed (0x468B9E); a frame or more
+  with its point in a wall (0x468BA8) or in water (0x468BB2); a shot pending or
+  its attack running (0x468BBE, 0x468BC6). It is not the gate of a press
+  ([weapons/may-act.md](weapons/may-act.md)): a pig getting up off a landing, or
+  still drawing, opens it. The planted charge's own refusal is in
+  [turns.md](turns.md). `lib/game/menuGate.ts`, `lib/game/battle/menuGate.ts`;
+  `unit/menuGate.spec.ts`, `e2e/002/skill-menu.spec.ts`.
+- `[exe]` **An open menu asks the same every half second, and shuts by itself at
+  a no.** Once more than fifty hundredths have gone since it opened, or since the
+  last time was due, the menu is built anew (0x491706..0x491716), and the
+  builder asks the gate first (0x468BD6): the menu shuts with a sound
+  ([moment-sounds.md](moment-sounds.md)), the turn goes on and the old skill is
+  drawn again (0x493530). A pig back on its feet before the half second is up
+  keeps its menu.
+- `[exe]` **The turn's end shuts it at once** (`Game::EndTurn`,
+  `turns/notes.md` § The END of a turn, 0x494482..0x4944A2): a blow on the acting pig, or the clock run out, with the
+  skill put away. `menuBeat`, `lib/game/battle/menuGate.ts`.
 - `[gap]` **What the skill menu does not draw yet** (`skills/menu-draw.md`): a
   cell's count is the frontend's CHARS2 letters where the exe blits one 6×10
   digit of `smlfont.bmp`; a cell with none left is not half-toned with

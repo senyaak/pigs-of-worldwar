@@ -27,6 +27,7 @@ import type { EndCode } from './endOfGame'
 import type { Target } from './targets'
 import type { MotorAxis } from './gunMotor'
 import type { Building } from './indoors'
+import type { MenuShut } from './menuGate'
 import type { Pig } from './game'
 
 /**
@@ -695,6 +696,9 @@ export type BattleEvent =
   /** …and the CURSOR stepped inside it — the tick the highlight moves on.
    * Play: "нет звука когда в инвентаре перемещаешь выделение вообще". */
   | { kind: 'menuMoved' }
+  /** …and it was shut by the battle, not by a key: its pig may no longer have
+   * one, or the turn ended under it (lib/game/battle/menuGate.ts). */
+  | { kind: 'menuShut'; by: MenuShut }
   /** …and something came OUT of it, into the pig's hands. The training
    * ground's script counts these (lib/game/tutorial.ts). */
   | { kind: 'chose'; skill: number }

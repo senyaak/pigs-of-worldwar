@@ -14,7 +14,9 @@ arms all ask that one answer.
   - it holds nothing, or 64, which nothing gives (0x467A49..0x467A56);
   - it holds 50 JETPACK with no pack on its back (0x467A58..0x467A65);
   - on foot, its weapon is still being drawn, from the pick to the draw
-    clip's end (0x467A67..0x467A7C, 0x467A92..0x467AA2). A skill that plays
+    clip's end (0x467A67..0x467A7C, 0x467A92..0x467AA2). One taken in hand off
+    the ground, in the water or inside a mount is out at once, with no clip
+    (0x4690D5..0x4690E7, 0x4691B1; `drawsAtOnce`). A skill that plays
     no draw, 53, 55, 56, 60, 61, 63 and 66, has nothing to wait for
     (`anim/draw-clips.py`, 0x493BC8);
   - it is wedged in a wall (0x467A7E) or in water (0x467A88);
