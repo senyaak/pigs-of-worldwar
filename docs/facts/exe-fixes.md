@@ -588,13 +588,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   with whatever the slots held — and keeps its look, the pig off to the
   side, until something else writes them; and the test takes no `& 0xFFF`,
   so a look just under a full turn (0xFF0 against 0) starts the turning at
-  once. After SHOCKWAVE it also decides what is watched first, the pig that
-  used it or the fastest one thrown (`weapons/fire/shockwave-camera.md` § Step 6
-  takes the user when nobody is followed). Source:
-  `weapons/fire/follow-camera.md` § A defect of the exe; #54, #917.
+  once. After SHOCKWAVE the slots hold what the burst's constructor left there
+  (0x487CA8, 0x487CAD), far off any angle, so the turning is up from the
+  opening. Source: `weapons/fire/follow-camera.md` § A defect of the exe; #54,
+  #917.
   Built as the exe has it in `lib/game/blastView.ts`: the slots keep what
-  the last gliding frame wrote, and a fresh view's hold 0 — the remake has
-  no stack leftovers, as with `[pig+0x80]` above. The value a patch would take:
+  the last gliding frame wrote; a view opened by SHOCKWAVE starts with its
+  burst's leftovers (`BURST_SLOTS`), one opened by SUICIDE or a strike's bomb
+  with 0, as with `[pig+0x80]` above. The value a patch would take:
   the bearing and pitch from the camera to the pig followed, which the turning
   itself takes (0x4A1764). No patch is written.
 - **A display-overlay pig at phase 4095 shows the next clip's first frame.**

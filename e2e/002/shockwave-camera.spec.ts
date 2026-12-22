@@ -4,7 +4,7 @@
 // its clip SHOCKWAVE asks for camera mode 2 (0x47CD26) from where the press
 // view left the camera and hands it nothing, so the pig that used it stays the
 // view's subject, and the picture holds on it while the others fly. The
-// handler, both openings, the three seconds, the way back and the long reach
+// handler, the opening, the three seconds, the way back and the long reach
 // are pinned headless (unit/shockwaveCamera.spec.ts); this is what the player
 // sees at the handover and while a thrown pig is in the air.
 //

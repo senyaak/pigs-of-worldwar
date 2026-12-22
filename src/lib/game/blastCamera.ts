@@ -42,7 +42,16 @@
 // is height-up, and the two meet here.
 
 import { FRAME_SECONDS } from './ballistics'
-import { lookByHand, openBlastView, ROW_REACH, stepBlastView, SubjectKind, SUICIDE_REACH } from './blastView'
+import {
+  BURST_SLOTS,
+  EMPTY_SLOTS,
+  lookByHand,
+  openBlastView,
+  ROW_REACH,
+  stepBlastView,
+  SubjectKind,
+  SUICIDE_REACH
+} from './blastView'
 import type { BlastPig, BlastView } from './blastView'
 import { originY } from './body'
 import type { Pig } from './game'
@@ -198,7 +207,7 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
       pointOf = bodyOf
       const { eye, aim } = pressed(pig, SKILL.SUICIDE)
       // The subject is the blast's effect, not a pig (0x47CC4D).
-      view = openBlastView(eye, aim, { kind: SubjectKind.Thing }, read(), ground, SUICIDE_REACH)
+      view = openBlastView(eye, aim, { kind: SubjectKind.Thing }, read(), ground, SUICIDE_REACH, EMPTY_SLOTS)
       frozen = false
       carry = 0
     },
@@ -208,14 +217,14 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
       // No `SetSubject` and no reach of its own: the subject is the press
       // view's, the acting pig (0x47CD26 → 0x47CD88).
       const field = read()
-      view = openBlastView(eye, aim, { kind: SubjectKind.Pig, pig: pig.id }, field, ground, ROW_REACH)
+      view = openBlastView(eye, aim, { kind: SubjectKind.Pig, pig: pig.id }, field, ground, ROW_REACH, BURST_SLOTS)
       // The arm's own frame still has the camera's update to come (0x49FEA0 at
       // 0x47FC3E), and nobody the burst threw has moved by then: the physics
       // takes the push in the next step (`weapons/fire/follow-camera.md`
       // § When a thrown pig can first be picked, points 3 and 4). The remake's
       // flights move in the blast's own step, so that update is made here, on
-      // the field as it stood. With the turning latch up it takes the user
-      // before anybody can be picked.
+      // the field as it stood. The turning latch is up since the opening
+      // (`BURST_SLOTS`), so it takes the user before anybody can be picked.
       stepBlastView(view, field, ground)
       frozen = false
       carry = 0
@@ -230,7 +239,7 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
       const camera = upright(eye)
       const aim = bearingPitch(whole(camera), whole(upright(at)))
       pointOf = bodyOf
-      view = openBlastView(camera, aim, { kind: SubjectKind.Thing }, read(), ground, ROW_REACH)
+      view = openBlastView(camera, aim, { kind: SubjectKind.Thing }, read(), ground, ROW_REACH, EMPTY_SLOTS)
       frozen = false
       carry = 0
     },

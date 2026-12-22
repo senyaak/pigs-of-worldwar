@@ -238,16 +238,13 @@
   `unit/shockwaveCamera.spec.ts`, `e2e/002/shockwave-camera.spec.ts`.
   - **The opening.** At the end of the clip the view stays where the press view
     left it, looking at the middle of the user (0x47CD26, with no new
-    subject). Then it is one of two, as the stale turning latch decides
-    (0x4A184B..0x4A1871,
-    [exe-fixes.md](exe-fixes.md) § Defects built as the exe has them). With the
-    latch up before anybody thrown has moved, the view takes the user
-    (0x4A1668..0x4A1682) and keeps it, looking every three seconds for a pig
-    still moving fast to swing onto (0x4A0360). With the latch still down, the
-    first frame that sees a pig fly takes the fastest (0x4A161E), and the view
-    swings onto it once the latch is up. A fresh view's slots hold 0 here, and
-    the press view looks 22° down, more than 150 4096ths off 0, so in the
-    remake's battles the latch is up at once and the user is watched.
+    subject). The turning latch is up from the pass inside `SetMode`: its two
+    stale slots hold what the burst's constructor left there (0x487CA8,
+    0x487CAD; [exe-fixes.md](exe-fixes.md) § Defects built as the exe has them),
+    far off any angle (0x4A184B..0x4A1871). So before anybody thrown has moved
+    the view takes the user (0x4A1668..0x4A1682) and keeps it. Every three
+    seconds it looks for a pig still moving fast, and only then swings onto one
+    (0x4A0360, 0x4A161E).
   - **The way back.** When the pig it follows has landed and slowed, three
     seconds after the last look, or has gone, and nothing else moves, the view
     turns back to the user, who stays the subject for the whole mode

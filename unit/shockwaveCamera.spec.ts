@@ -1,7 +1,7 @@
 // PHASE 002 (domain) — 56 SHOCKWAVE'S CAMERA: mode 2 with the pig that used it
-// for its subject. It stays where the press view left it, watches the user or
-// swings onto the fastest flyer, and comes back to the user when nobody else
-// moves. lib/game/blastCamera.ts (`stand`), lib/game/blastView.ts,
+// for its subject. It stays where the press view left it and watches the user,
+// swings onto the fastest flyer at a three-second look, and comes back to the
+// user when nobody else moves. lib/game/blastCamera.ts (`stand`), lib/game/blastView.ts,
 // lib/game/shockwave.ts.
 //
 // Read in the disasm repo's `weapons/fire/shockwave-camera.md`, on the handler
@@ -11,9 +11,10 @@
 
 import { test, expect } from '@playwright/test'
 
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { CLOCK_TICK, createBlastCamera } from '../src/lib/game/blastCamera'
 import type { BlastCamera, BlastLook } from '../src/lib/game/blastCamera'
-import { ROW_REACH, SUICIDE_REACH, SubjectKind, openBlastView, stepBlastView } from '../src/lib/game/blastView'
+import { BURST_SLOTS, LATCH_PITCH, LATCH_YAW, ROW_REACH, SUICIDE_REACH, SubjectKind, openBlastView, stepBlastView } from '../src/lib/game/blastView'
 import type { BlastPig, BlastView } from '../src/lib/game/blastView'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
@@ -36,6 +37,11 @@ const NEAR = 2
 const FAST = 3
 
 const flat: GroundAt = () => 0
+
+/** How high the user of the hill's test stands, and how far its flyer goes a
+ * frame. */
+const HILL = 700
+const FLIGHT = 160
 
 /** exe: weapons/fire/follow-camera.md, 0x4A0360 — `cmp ecx, 0x12C; jbe`: the
  * follow is looked at again only PAST three hundred hundredths. */
@@ -64,7 +70,7 @@ const still = (one: BlastPig): BlastPig => ({ ...one, awake: false, moved: 0, sp
 const EYE: Spot = { x: -1350, y: 768, z: -560 }
 
 const open = (look: { yaw: number; pitch: number }, reach = ROW_REACH, ground = flat): BlastView =>
-  openBlastView(EYE, look, { kind: SubjectKind.Pig, pig: USER }, [user, still(near), still(fast)], ground, reach)
+  openBlastView(EYE, look, { kind: SubjectKind.Pig, pig: USER }, [user, still(near), still(fast)], ground, reach, BURST_SLOTS)
 
 const frame = (view: BlastView, pigs: BlastPig[], ground: GroundAt = flat): void => {
   view.clock += CLOCK_TICK
@@ -75,10 +81,11 @@ const frame = (view: BlastView, pigs: BlastPig[], ground: GroundAt = flat): void
 const off = (view: { camera: Spot; yaw: number }, at: Spot): number =>
   Math.abs(((((view.yaw - bearingPitch(view.camera, at).yaw) % 4096) + 6144) % 4096) - 2048)
 
-test('R1 WHEN the turning latch is up before a flyer can be picked THEN the camera watches the user, and looks for a fast pig every 3 s', { tag: '@nodata' }, () => {
+test('R1 WHEN SHOCKWAVE takes the camera THEN the camera watches the user, and looks for a fast pig every 3 s', { tag: '@nodata' }, () => {
   const view = open(bearingPitch(EYE, user.at))
   // exe: 0x4A184B..0x4A1871 — the opening pass inside `SetMode` (0x49FDC7)
-  // raises the latch off its stale slots, and picks nobody (0x4A02CE).
+  // raises the latch off what the burst's constructor left in its two slots
+  // (0x487CA8, 0x487CAD), and picks nobody (0x4A02CE).
   expect(view.turning).toBe(true)
   expect(view.followed).toBeNull()
   const opened = { camera: view.camera, yaw: view.yaw, pitch: view.pitch }
@@ -125,37 +132,13 @@ test('R1 WHEN nobody flies at the 3 s look THEN the camera stays on the user, an
   expect(view.followed).toBe(FAST)
 })
 
-test('R1 WHEN the stale slots hold the look THEN the first frame that sees a flyer takes the fastest, not the user', { tag: '@nodata' }, () => {
-  // exe: 0x4A184B..0x4A1871 — slots within 300 of the yaw and 150 of the pitch
-  // leave the latch down. A fresh view's slots hold 0 here
-  // (docs/facts/exe-fixes.md), so this look is one of 0.
-  const view = open({ yaw: 0, pitch: 0 })
-  expect(view.turning).toBe(false)
-  frame(view, [user, still(near), still(fast)])
-  // exe: 0x4A1658 — with the latch down step 6 is not reached: the user is not
-  // made the pig followed.
-  expect(view.followed).toBeNull()
-  // exe: 0x4A161E — the pick comes before the turning in a pass.
-  frame(view, [user, near, fast])
-  expect(view.followed).toBe(FAST)
-  // The camera does not turn while the latch is down…
-  expect(view.yaw).toBe(0)
-  // …and once other leftovers have raised it, it swings onto the flyer.
-  view.leftover = { yaw: 0x800, pitch: 0 }
-  frame(view, [user, near, fast])
-  expect(view.turning).toBe(true)
-  for (let k = 0; k < 40; k++) frame(view, [user, near, fast])
-  expect(view.followed).toBe(FAST)
-  expect(off(view, fast.at)).toBeLessThan(10)
-})
-
 for (const { how, after } of [
   { how: 'has landed and slowed', after: still(fast) },
   { how: 'is gone', after: { ...still(fast), gone: true } }
 ]) {
   test(`R2 WHEN the pig followed ${how} and nothing else moves THEN the camera turns back to the user`, { tag: '@nodata' }, () => {
     const view = open(bearingPitch(EYE, user.at))
-    // On the flyer, as either opening gets there.
+    // On the flyer, as a look three seconds on gets there.
     view.followed = FAST
     for (let k = 0; k < 40; k++) frame(view, [user, near, fast])
     expect(view.followed).toBe(FAST)
@@ -239,6 +222,69 @@ test('R3 the battle\'s SHOCKWAVE camera has the long reach', { tag: '@nodata' },
   if (climbed === null) throw new Error('mode 2 let go')
   // exe: 0x4A0079 with 0x4D9534 — the ridge is past the suicide's 4000.
   expect(climbed.camera.y).toBeGreaterThan(opened.camera.y + 100)
+})
+
+test('R1 WHEN the press view looks within 300 and 150 of 0 THEN the user is watched for the 3 s all the same, whoever flies', { tag: '@nodata' }, () => {
+  // The user on a hill, its camera over the low ground behind, and twice as far
+  // off as for a pig on foot (`inside`, 0x4A0991..0x4A09C9): the glide ends a
+  // few units over level, which at that distance is a pitch of 0. On foot it is
+  // the 4095 under it, which the test, taking no wrap, reads as far off.
+  const hill = (x: number, z: number): number => (Math.hypot(x, z) < 400 ? -HILL : 0)
+  const game = new Game({
+    players: [
+      { name: 'A', pigNames: ['ace'] },
+      { name: 'B', pigNames: ['grunt'] }
+    ],
+    spawns: [
+      { x: 0, z: 0, heading: 0, pigClass: ACE },
+      { x: 700, z: 0, heading: 0, pigClass: GRUNT }
+    ]
+  })
+  const [ace, grunt] = game.players.flatMap((player) => player.pigs)
+  ace.position.y = -HILL
+  let flying = false
+  const camera: BlastCamera = createBlastCamera({
+    pigs: () => [ace, grunt],
+    height: hill,
+    surface: hill,
+    aloft: (one) => flying && one === grunt,
+    motion: (one) => ({ vx: flying && one === grunt ? FLIGHT / FRAME_SECONDS : 0, vy: 0, vz: 0 }),
+    walkingHome: () => false,
+    inside: () => true
+  })
+  const idle: BlastLook = { sighting: false, walk: 0, turn: 0, walkKeys: false, stick: STILL_STICK }
+  const look = (): TargetPose => {
+    const pose = camera.pose()
+    if (pose === null) throw new Error('mode 2 is not up')
+    return pose
+  }
+  camera.update(FRAME_SECONDS, idle)
+  camera.stand(ace)
+  const opened = look()
+  // exe: 0x4A1856, 0x4A186C — the case itself: a look the turning latch's test
+  // would take for the slots' own, were they 0.
+  expect(opened.yaw).toBeLessThan(LATCH_YAW)
+  expect(opened.pitch).toBeLessThan(LATCH_PITCH)
+
+  // exe: weapons/fire/follow-camera.md § A defect of the exe — after the burst
+  // the slots hold its constructor's leftovers (0x487CA8, 0x487CAD), so the
+  // latch is up from the opening pass and the user is the one followed
+  // (0x4A1668..0x4A1682) until past 300 hundredths (0x4A0360): a flyer that
+  // goes past 7000, where a camera following it would glide, moves nothing.
+  flying = true
+  const frames = Math.floor(RECHECK / CLOCK_TICK)
+  for (let k = 0; k < frames; k++) {
+    grunt.position.x += FLIGHT
+    camera.update(FRAME_SECONDS, idle)
+    expect(look()).toEqual(opened)
+  }
+  expect(grunt.position.x - opened.camera.x, 'the flyer is past the 7000').toBeGreaterThan(7000)
+  // …and the look then takes the flyer (0x4A161E).
+  for (let k = 0; k < 40; k++) {
+    grunt.position.x += FLIGHT
+    camera.update(FRAME_SECONDS, idle)
+  }
+  expect(look().camera.x).toBeGreaterThan(opened.camera.x + 100)
 })
 
 /** An ACE at the origin with 56 in hand, its turn running, on flat open ground,
