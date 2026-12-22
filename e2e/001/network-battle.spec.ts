@@ -12,6 +12,7 @@ import { copyFileSync, existsSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 
 import { expect, leaveBattle, test } from '../app'
+import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { PHASE_ENV, launchApp } from '../launch'
 import type { Launched } from '../launch'
 import { choose, labels, voices } from '../menu'
@@ -38,9 +39,10 @@ type NetPow = {
   pow: {
     sideScreen: { sides(): SetUpSide[] }
     netBattle(): { role: string; holding: boolean } | null
+    barLine(): { text: string; x: number } | null
     battle: { pause(wanted?: boolean): boolean }
     debug: {
-      squads(): { pigs: { id: number }[] }[]
+      squads(): { name: string; pigs: { id: number }[] }[]
       bodies(): { id: number }[]
     }
   }
@@ -94,11 +96,28 @@ const barPrint = (page: Page): Promise<number> =>
     return print
   })
 
-/** Whether a line is moving through the bar's window. */
-const barMoving = async (page: Page): Promise<boolean> => {
-  const before = await barPrint(page)
-  await page.waitForTimeout(200)
-  return before !== (await barPrint(page))
+/** The middle of the window a line runs through, 206 wide (`TEXT`,
+ * ui/briefingBar.ts). */
+const HALF_WAY = 103
+
+/** Steps the battle until the bar is down with a line half way through its
+ * window, and then until that line has moved on: what it says, once the canvas
+ * has shown it move too. */
+const movingLine = async (page: Page, what: string): Promise<string> => {
+  const line = (): Promise<{ text: string; x: number } | null> =>
+    page.evaluate(() => (window as unknown as NetPow).pow.barLine())
+  const past = async (x: number): Promise<boolean> => {
+    const now = await line()
+    return now !== null && now.x < x
+  }
+  await holdClock(page)
+  await advanceUntil(page, what, () => past(HALF_WAY), 2_000)
+  const from = await line()
+  if (from === null) throw new Error(`${what}: the bar is empty`)
+  const drawn = await barPrint(page)
+  await advanceUntil(page, `${what}, and moves on`, () => past(from.x), 200)
+  expect(await barPrint(page), `${what}, drawn moving`).not.toBe(drawn)
+  return from.text
 }
 
 test('a network battle: held until the other machine answers; a leaver gone at the step\'s 5 seconds', async () => {
@@ -157,13 +176,18 @@ test('a network battle: held until the other machine answers; a leaver gone at t
     // R3, R4 — exe: 0x48CF5F, 0x4618B0, 0x4616B0: past 5 seconds of the
     // step's wait the leaver is handled: its line drops in at the top, its
     // pigs go without a sound, and the turn it held ends (0x461798..0x4617B4).
-    await expect.poll(async () => (await link(page))?.holding, { timeout: 12_000 }).toBe(false)
+    // Asked often, so the line is still on its way through the bar below.
+    await expect.poll(async () => (await link(page))?.holding, { timeout: 12_000, intervals: [100] }).toBe(false)
     expect((await bodies()).filter((id) => peerPigs.includes(id))).toEqual([])
     // The turn it held is over and nothing else is queued before the next one,
     // so what moves through the bar now is the leaver's line.
     expect(await link(page)).toEqual({ role: 'Free', holding: false })
-    expect(await barMoving(page), 'the leaver\'s line drops into the bar').toBe(true)
+    const said = await movingLine(page, 'the leaver\'s line drops into the bar')
+    // exe: 0x461736..0x461779 — one of thirteen lines, the team's name in it.
+    const [leaver] = await page.evaluate(() => (window as unknown as NetPow).pow.debug.squads())
+    expect(said).toContain(leaver.name)
     await shoot(page, 'net-battle-left.png')
+    await letClockGo(page)
     // exe: 0x499170 leaves the side's pigs in state 8, and the verdict calls
     // such a side down (0x4990D0..0x499111, `objects/dead-pig-put-out.md`):
     // with one side up, the change of turn decides the game.

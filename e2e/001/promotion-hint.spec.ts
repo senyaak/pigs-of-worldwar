@@ -14,9 +14,11 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '../app'
 import { PHASE_ENV, TMP, launchApp } from '../launch'
 import { tap } from '../controller'
+import { holdClock, letClockGo } from '../heldClock'
 import { openBattle } from '../load'
 import { choose, leaveSquad, selection } from '../menu'
 import { newArmySettings } from '../../src/lib/game/armySettings'
+import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 import { newGame, serialise } from '../../src/lib/game/save'
 import type { SaveGame } from '../../src/lib/game/save'
 import { newSquad } from '../../src/lib/game/roster'
@@ -57,29 +59,33 @@ const read = (
     }
   })
 
-/** The most clouds and glints on the list over 1.5 s with every random number
- * 0, which is a hit on each ambient arm's every tick (`rand % n`, 0x419376,
- * 0x419432). */
-const ambient = (page: Page): Promise<{ clouds: number; sparkles: number }> =>
-  page.evaluate(async () => {
+/** The most clouds and glints on the list over 1.5 s of the held clock with
+ * every random number 0, which is a hit on each ambient arm's every tick
+ * (`rand % n`, 0x419376, 0x419432). */
+async function ambient(page: Page): Promise<{ clouds: number; sparkles: number }> {
+  await holdClock(page)
+  const most = await page.evaluate(async (tick) => {
     const { pow } = window as unknown as { pow?: HintHooks }
     if (!pow) throw new Error('window.pow is missing')
+    if (!window.heldClock) throw new Error('the clock is running: hold it before stepping it')
     const random = Math.random
-    const most = { clouds: 0, sparkles: 0 }
+    const seen = { clouds: 0, sparkles: 0 }
     Math.random = () => 0
     try {
-      const until = performance.now() + 1500
-      while (performance.now() < until) {
-        await new Promise((done) => requestAnimationFrame(done))
+      for (let ms = 0; ms < 1500; ms += tick) {
+        await window.heldClock.advance(tick)
         const { clouds, sparkles } = pow.frontendParticles.counts()
-        most.clouds = Math.max(most.clouds, clouds)
-        most.sparkles = Math.max(most.sparkles, sparkles)
+        seen.clouds = Math.max(seen.clouds, clouds)
+        seen.sparkles = Math.max(seen.sparkles, sparkles)
       }
     } finally {
       Math.random = random
     }
-    return most
-  })
+    return seen
+  }, FRAME_SECONDS * 1000)
+  await letClockGo(page)
+  return most
+}
 
 /** A campaign two missions in, three points unspent and all grunts. */
 const team = (name: string): SaveGame => ({
@@ -159,11 +165,14 @@ test('#91 #698 the squad hints at a promotion once, and the menus are quiet afte
 
     // exe: 0x426CA0 frees the front end's sounds as it closes, the speech among
     // them (0x439B4D): a line still up is cut by leaving for a battle.
-    await page.evaluate(() =>
-      (window as unknown as { pow: { sarge: { play(section: number, line: number): string } } }).pow.sarge.play(21, 1)
-    )
-    await expect.poll(async () => (await read(page)).saying).toBe(true)
-    await page.waitForTimeout(500)
+    await page.evaluate(() => {
+      const { sarge } = (
+        window as unknown as { pow: { sarge: { play(section: number, line: number): string; started(): Promise<void> } } }
+      ).pow
+      sarge.play(21, 1)
+      return sarge.started()
+    })
+    expect((await read(page)).saying, 'the line is up').toBe(true)
     await openBattle(page, 'CAMP')
     expect((await read(page)).saying, 'the line is cut').toBe(false)
     expect(launched.errors).toEqual([])
