@@ -28,7 +28,6 @@ import {
 } from '../../src/renderer/src/audio/battle'
 import { CLIP_NOISE_SOUNDS } from '../../src/renderer/src/audio/clipNoiseSounds'
 import { FAMILIES } from '../../src/renderer/src/audio/ambience'
-import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 import { DEFAULT_ARM } from '../../src/lib/game/footsteps'
 import { turnSecondsFor } from '../../src/lib/game/turns'
 import { AI_START_SECONDS } from '../../src/lib/game/ai'
@@ -56,6 +55,7 @@ import {
 import { advance, holdClock } from '../heldClock'
 import { openBattle } from '../load'
 import { bankArrived } from '../sound'
+import { EXE_FRAME_MS } from '../view'
 
 const bank = (relPath: string): ReturnType<typeof parseSrl> =>
   parseSrl(readFileSync(path.join(GAME_DIR, relPath)))
@@ -83,7 +83,7 @@ async function turnedOnTheSpot(page: Page): Promise<string[]> {
   const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
   const before = (await heard()).length
   await press(page, 'turnLeft')
-  await advance(page, TURN_LAPS * TURN_LAP * FRAME_SECONDS * 1000)
+  await advance(page, TURN_LAPS * TURN_LAP * EXE_FRAME_MS)
   await release(page, 'turnLeft')
   return (await heard()).slice(before).filter((sound) => !ELSEWHERE.has(sound))
 }

@@ -17,7 +17,7 @@ import type { Action } from '../controller'
 import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
 import { bankArrived } from '../sound'
-import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
+import { EXE_FRAME_MS } from '../view'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { provingGroundObjects } from '../../src/lib/game/provingGround'
 import { POND } from '../../src/lib/game/provingTerrain'
@@ -48,12 +48,8 @@ const engineStarts = async (page: Page): Promise<number> =>
 /** The shortest way round from `from` to `to`, radians. */
 const across = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
-/** One frame of the exe's, 40 ms: what every count below is of
- * (scale/frame-rate.md, 0x48F02B). */
-const EXE_FRAME = FRAME_SECONDS * 1000
-
 /** Run this many frames of the exe's on the held clock. */
-const frames = (page: Page, count: number): Promise<void> => advance(page, count * EXE_FRAME)
+const frames = (page: Page, count: number): Promise<void> => advance(page, count * EXE_FRAME_MS)
 
 /** exe: anim/engine-sound.md § The ramp, 0x49DC72..0x49DCCF — the count is 0 on
  * a hold's first frame and the pitch the last to be full, at 25: the 26th. */
@@ -66,7 +62,7 @@ const WOUND_DOWN = 26
  * (0x49D9B7): as the `count`th loop of the battle. */
 const starts = async (page: Page, key: Action, count: number, what: string): Promise<void> => {
   await press(page, key)
-  await advanceUntil(page, what, async () => (await engineStarts(page)) === count, 2 * EXE_FRAME)
+  await advanceUntil(page, what, async () => (await engineStarts(page)) === count, 2 * EXE_FRAME_MS)
 }
 
 /** How near a heading counts as facing it, radians: about two frames' turn. */
