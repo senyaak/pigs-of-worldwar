@@ -130,6 +130,7 @@ const scene = (training = false): Scene => {
     worn: () => null,
     soaked: () => 0,
     mad: () => false,
+    asks: () => null,
     emit: bus.emit
   })
   listen({
