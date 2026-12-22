@@ -20,14 +20,8 @@ import { debugState, hold, hud, warp, weaponOut } from '../controller'
 import { advance, holdClock, letClockGo } from '../heldClock'
 import { parsePmg, TILE_MINE, TILE_STEP } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
-import {
-  DETECT_TILES,
-  MINE_BLAST,
-  MINE_DAMAGE,
-  MINE_FUSE_FRAMES,
-  createMines,
-  detectsMines
-} from '../../src/lib/game/mines'
+import { DETECT_TILES, createMines, detectsMines } from '../../src/lib/game/mines'
+import { MINE_BLAST, MINE_DAMAGE, MINE_FUSE_FRAMES } from '../../src/lib/game/trippedMine'
 import { FUSE_JITTER, fuseSeconds, isPlanted, lobOf } from '../../src/lib/game/grenade'
 import { FRAME_SECONDS, fromExeFrames } from '../../src/lib/game/ballistics'
 import { layerFires, layerSights, weaponLayer } from '../../src/lib/game/controls'

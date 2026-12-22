@@ -19,15 +19,8 @@ import { NO_POSE } from '../src/lib/game/pose'
 
 import { createBullets } from '../src/lib/game/bullets'
 import { createLobs } from '../src/lib/game/lobs'
-import {
-  ARM_FRAMES,
-  LAID_FUSE_FRAMES,
-  MINE_DAMAGE,
-  MINE_FORCE,
-  TRODDEN_AP_FORCE,
-  createMines,
-  isMine
-} from '../src/lib/game/mines'
+import { ARM_FRAMES, createMines, isMine } from '../src/lib/game/mines'
+import { LAID_FUSE_FRAMES, MINE_DAMAGE, MINE_FORCE, TRODDEN_AP_FORCE } from '../src/lib/game/trippedMine'
 import { fromExeFrames } from '../src/lib/game/ballistics'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { ObstacleField } from '../src/lib/game/obstacles'

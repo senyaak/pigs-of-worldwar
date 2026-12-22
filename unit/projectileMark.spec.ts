@@ -12,12 +12,8 @@ import { fromExeFrames } from '../src/lib/game/ballistics'
 import { GAUGE_FULL, LAID_CHARGE } from '../src/lib/game/gauge'
 import { lobOf } from '../src/lib/game/grenade'
 import { createLobs } from '../src/lib/game/lobs'
-import {
-  ARM_FRAMES,
-  LAID_FUSE_FRAMES,
-  MINE_FUSE_FRAMES,
-  createMines
-} from '../src/lib/game/mines'
+import { ARM_FRAMES, createMines } from '../src/lib/game/mines'
+import { LAID_FUSE_FRAMES, MINE_FUSE_FRAMES } from '../src/lib/game/trippedMine'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { MODEL_SCALE } from '../src/lib/game/scale'
 import { TILE_MINE } from '../src/lib/formats/pmg'
