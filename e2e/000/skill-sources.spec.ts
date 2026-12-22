@@ -122,7 +122,10 @@ const DOOR_MODELS: ReadonlyMap<number, readonly string[]> = new Map([
 enum Part {
   /** One of the 26 maps the campaign walks (0x4D17F0). */
   Campaign = 'campaign',
-  /** A map id past the campaign: the skirmish arenas and the GEN* sets. */
+  /** A map id past the campaign: the skirmish arenas, the GEN* sets, and DEMO,
+   * DVAL and DEMO2, which no menu offers (exe: frontend/skirmish-level-select.md,
+   * the lists 0x4D2B10..0x4D2ED0). The table prints those three too; no
+   * verdict rests on them. */
   Other = 'other',
   /** A file no map id names (0x4D1990), which nothing can load. */
   Unnamed = 'unnamed'
@@ -186,8 +189,8 @@ enum Verdict {
   /** In the campaign, in the player's own hands. */
   Campaign = 'CAMPAIGN',
   /** In the campaign only in an ENEMY's hands — used against the player, and
-   * the player's only by theft (54 PICK POCKET, lib/game/pickpocket.ts) or
-   * from the crates its death spills (`damage/remains.md`, 0x4684F7). */
+   * the player's only by theft (54 PICK POCKET, lib/game/pickpocket.ts): a
+   * death spills no kit slot (`skills/shockwave-held.md`, 0x468477). */
   CampaignEnemy = 'CAMPAIGN-ENEMY',
   /** Only off the campaign: another map, or a drop only those games have. */
   Skirmish = 'SKIRMISH',
