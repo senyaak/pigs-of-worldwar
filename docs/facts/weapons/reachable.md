@@ -153,4 +153,5 @@ table is the reference; this file says what it found.
   `frontend/network-game-flag.md`). In the campaign, the training ground and
   MULTI-PLAYER on one machine a crate holds what was placed.
 - `[gap]` The swap is not built: a crate in a network battle hands over what
-  was placed (`lib/game/scenery.ts`).
+  was placed (`lib/game/scenery.ts`;
+  [#1574](https://github.com/senyaak/pigs-of-worldwar/issues/1574)).
