@@ -90,10 +90,12 @@
 - `[gap]` **In the targeting view the map keeps the blip of the pig on turn
   alone**: the exe hands the library no other pig there (0x440B3B..0x440B9B) and
   stands a flag over each in the field instead
-  (senyaak/pigs-of-worldwar#1381). The remake's map still shows every pig.
+  (senyaak/pigs-of-worldwar#1381). The remake's map still shows every pig
+  (senyaak/pigs-of-worldwar#1641).
 - `[gap]` **Which of two blips on one spot lies on top**: the library lays them
   far to near by the depth each model carries (dll 0x10008DB0), and the remake
-  in squad order, the crates last. `scanner/inside-blip.md` § What is still open.
+  in squad order, the crates last. `scanner/inside-blip.md` § What is still open;
+  senyaak/pigs-of-worldwar#1642.
 - **A minefield IS on the map — as red GROUND, not as a marker, and only the
   mines that were there when the battle opened.** The same fill loop writes a
   solid red texel wherever the tile's mine bit is set, unconditionally and for
