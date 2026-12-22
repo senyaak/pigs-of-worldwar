@@ -12,6 +12,7 @@
 // battle (renderer/src/ui/network/battleLink.ts).
 
 import { ClockHold } from '../clockHold'
+import { remove } from '../health'
 import { exeRand } from '../random'
 import type { Position } from '../network/startWait'
 import type { BattleCore } from './core'
@@ -69,12 +70,7 @@ const removeSide = (core: BattleCore, side: Position): void => {
     return
   }
   for (const pig of player.pigs) {
-    if (pig.gone) continue
-    // State 8, REMOVED (0x468232), which is a death (lib/game/health.ts,
-    // `Mortal`), and not drawn (0x4682C0).
-    pig.dead = true
-    pig.gone = true
-    core.emit({ kind: 'pigRemoved', pig: pig.id })
+    if (!pig.gone) remove(pig, core.emit)
   }
 }
 

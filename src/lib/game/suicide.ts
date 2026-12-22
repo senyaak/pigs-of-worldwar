@@ -22,14 +22,17 @@
 //
 // And the pig is gone BEFORE the blast is spawned, in that order, which is
 // what settles the question the arm is really asked: it does not take its own
-// fifty. It simply dies.
+// fifty. Nor does it die the way a hurt pig does: the arm calls neither
+// `TakeDamage`, nor the kill handler, nor the death dispatcher, so it is
+// REMOVED, state 8 (`weapons/suicide.md` § State 8; lib/game/health.ts,
+// `remove`) — no corpse, no dying, and nobody's kill.
 //
 // Pure, seconds, game space — like the rest of lib/game.
 
 import { SUICIDE_EFFECT_ID, burst } from './blast'
 import { blastReach } from './grenade'
 import type { BlastWorld } from './blast'
-import { die, hurtPig, isDead } from './health'
+import { isDead, remove } from './health'
 import { originY } from './body'
 import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
@@ -95,19 +98,10 @@ export function createSacrifice(world: SacrificeWorld, emit: Emit): Sacrifice {
     const { pig } = pending
     pending = null
     const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-    if (!isDead(pig)) {
-      // The training ground's floor keeps a dummy pig at one point, and it
-      // applies here as everywhere: on CAMP the gesture goes off and the pig
-      // walks away from it (lib/game/health.ts, TRAINING_FLOOR).
-      const outcome = hurtPig(pig, pig.health, world.training, emit)
-      emit({ kind: 'damaged', at, amount: pig.health, pig: pig.id, blow: true })
-      // The gesture is no `TakeDamage` in the exe: the arm takes the pig out of
-      // the world itself (`weapons/suicide.md`, 0x47CBD7..0x47CC01).
-      if (outcome !== 'spared') {
-        die(pig)
-        emit({ kind: 'killed', pig: pig.id, by: pig.id })
-      }
-    }
+    // No `TakeDamage`: the arm takes the pig out of the world itself
+    // (0x47CBD7..0x47CC01), so the training ground's floor, which is
+    // `TakeDamage`'s, does not hold it here.
+    if (!isDead(pig)) remove(pig, emit)
     burst(
       at,
       {
