@@ -7,8 +7,7 @@
 // § Heightfield and box), what it does to a box-shaped projectile
 // (`weapons/fire/box-burst-height.md`, its script running the exe's own
 // 0x40E6D0) and to the bazooka on water (`weapons/fire/bazooka-after-skim.md`,
-// its script part 3 running 0x40E6D0 and 0x414010). Boxes and the ground are
-// measured in the exe's space, heights doubled (lib/game/projectileBody.ts).
+// its script part 3 running 0x40E6D0 and 0x414010).
 
 import { test, expect } from '@playwright/test'
 
@@ -25,7 +24,6 @@ import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Oriented } from '../src/lib/game/orientedBox'
 import { flightAxes } from '../src/lib/game/projectileBody'
 import { lobBody } from '../src/lib/game/bodyTouch'
-import { fromExeY, toExeY } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
@@ -37,19 +35,19 @@ const HALF: [number, number, number] = [32, 64, 32]
 
 /** A movement of `perFrame` along +x at `degrees` below level, in the exe's
  * whole units as the update poses it — each script makes its fall whole its
- * own way — handed to `flightAxes` in game space (its y halved back). */
+ * own way. */
 const movement = (
   perFrame: number,
   degrees: number,
   fall: (units: number) => number = Math.trunc
 ): { x: number; y: number; z: number } => {
   const a = (degrees * Math.PI) / 180
-  return { x: Math.trunc(perFrame * Math.cos(a)), y: fromExeY(fall(perFrame * Math.sin(a))), z: 0 }
+  return { x: Math.trunc(perFrame * Math.cos(a)), y: fall(perFrame * Math.sin(a)), z: 0 }
 }
 
 /** The box turned to a movement of 300 a frame at `degrees`, the fall
  * rounded (`box-burst-height.py` § 2), its centre `height` over flat ground
- * at 0 (the exe's space, Y-down). */
+ * at 0 (Y-down). */
 const posed = (degrees: number, height: number): Oriented => {
   const axes = flightAxes(movement(300, degrees, Math.round))
   if (axes === null) throw new Error('no movement')
@@ -60,7 +58,6 @@ const posed = (degrees: number, height: number): Oriented => {
 const reach = (box: Oriented): number => [0, 1, 2].reduce((sum, i) => sum + box.half[i] * Math.abs(box.axes[i].y), 0)
 
 const FLAT = (): number => 0
-
 
 test('R1: a box with a corner at or under the ground meets it, and one clear of it does not', { tag: '@nodata' }, () => {
   // exe: movement/pig-ground-step.md § 0x40E6D0, whole — a corner is COUNTED
@@ -101,8 +98,8 @@ test('R1: inside the step a box is lifted until its deepest corner is 1 to 2 und
   expect(groundBox(sunk, FLAT, false)?.lift).toBe(0)
 })
 
-/** The script's contact point `r` from the lifted centre, the exe's space
- * Y-up (`weapons/fire/bazooka-after-skim.py` part 3: 499 a frame, the box along
+/** The script's contact point `r` from the lifted centre, Y-up
+ * (`weapons/fire/bazooka-after-skim.py` part 3: 499 a frame, the box along
  * the movement, its deepest corner 30 under; the note's § The box is lifted
  * onto the surface: "under the nose, 24 to 63 ahead of the centre"). */
 const SKIM_LEVERS: [number, number, number][] = [
@@ -162,9 +159,8 @@ const fired = (lobs: Lobs, at: { x: number; y: number; z: number }, velocity: { 
 const blasts = (heard: BattleEvent[]): { x: number; y: number; z: number }[] =>
   heard.flatMap((event) => (event.kind === 'blasted' ? [event.at] : []))
 
-/** How deep the deepest corner of `shot`'s box is under `elevation` (game
- * units, up-positive), in the exe's units: its body as the round touches
- * things (lib/game/bodyTouch.ts, `lobBody`), turned along `moved`, the
+/** How deep the deepest corner of `shot`'s box is under `elevation`
+ * (up-positive): its body as the round touches things (lib/game/bodyTouch.ts, `lobBody`), turned along `moved`, the
  * velocity of the frame's move that brought it there — the frame's gravity
  * has gone into its own velocity since. */
 const deepest = (
@@ -186,7 +182,7 @@ const deepest = (
           at.y += signs[i] * half[i] * axes[i].y
           at.z += signs[i] * half[i] * axes[i].z
         }
-        depth = Math.max(depth, toExeY(elevation(Math.trunc(at.x), Math.trunc(at.z))) + at.y)
+        depth = Math.max(depth, elevation(Math.trunc(at.x), Math.trunc(at.z)) + at.y)
       }
     }
   }
@@ -195,8 +191,8 @@ const deepest = (
 
 test('R1: fired flat with its centre clear of the ground and its box not, it goes off at its first frame\'s end', { tag: '@nodata' }, () => {
   const { lobs, heard } = battle(terrain(() => 0))
-  // Its centre 10 over flat ground — 20 in the exe's units — so the bottom of
-  // its level box, 32 under its centre, is 12 in the ground: a contact
+  // Its centre 10 over flat ground, so the bottom of its level box, 32 under
+  // its centre, is 22 in the ground: a contact
   // (exe: movement/pig-ground-step.md, 0x40E80C). The centre alone is 10 over
   // it, and would fly on.
   const velocity = { x: fromExeSpeed(250), y: 0, z: 0 }
@@ -224,8 +220,8 @@ test('R1: flown flat at rising ground, it meets the ground when its nose does, n
   const { lobs, heard } = battle(terrain(rise))
   // Level at 40 over the flat, along +x, 250 a frame: its centre would reach
   // the slope's ground at x 1080, two frames on at 1300. Its box's
-  // nose-bottom edge — 64 ahead of its centre and 32 under it, 16 in game
-  // height — is in it from x 984, so at the first frame's end, 1050.
+  // nose-bottom edge — 64 ahead of its centre and 32 under it — is in it from
+  // x 952, so at the first frame's end, 1050.
   const velocity = { x: fromExeSpeed(250), y: 0, z: 0 }
   const shot = fired(lobs, { x: 800, y: -40, z: 0 }, velocity)
   lobs.update(FRAME_SECONDS)
@@ -250,7 +246,7 @@ test('R2: skimming water, the response takes its lever from the box\'s corners',
     () => ({ type: TILE_WATER | 4 })
   )
   const { lobs, heard } = battle(query)
-  // 499 a frame, 10° down in the exe's space (the box posed by its movement,
+  // 499 a frame, 10° down (the box posed by its movement,
   // `flightAxes`), its deepest corner 30 under the surface — the script's
   // row. Its first step takes it deeper; the lift leaves the same two
   // corners under, wherever it went in.
@@ -260,7 +256,7 @@ test('R2: skimming water, the response takes its lever from the box\'s corners',
   const axes = flightAxes(velocity)
   if (axes === null) throw new Error('no movement')
   const deep = reach({ centre: { x: 0, y: 0, z: 0 }, axes, half: HALF })
-  const shot = fired(lobs, { x: 0, y: -fromExeY(deep - 30), z: 0 }, velocity)
+  const shot = fired(lobs, { x: 0, y: -(deep - 30), z: 0 }, velocity)
   const before = { ...shot, spin: { ...shot.spin } }
   // …and the physics sweeps it once a frame, after the frame's whole move
   // (0x4166A0): no skim before the frame's end, and then one, not one every

@@ -28,10 +28,8 @@
   up. `lobDrawnAt` in `three/lobSeat.ts`; `unit/lobDrawn.spec.ts`, and
   `e2e/002/grenade-model.spec.ts` on the canvas.
 - `[gap]` **A PLANTED charge is stood on the ground by its model's lowest
-  corner**, not by its body's centre: its centre here is half the exe's height
-  over its underside, by the unit
-  [#811](https://github.com/senyaak/pigs-of-worldwar/issues/811) settles, and
-  on it the model would be sunk.
+  corner**, not by its body's centre, 64 over its underside for TNT and 96 for
+  38 SUPER TNT ([laid-charge.md](laid-charge.md)). `three/lobSeat.ts`.
 - `[exe]` **The roller flies as `WE_ROLL` and the gas grenades as
   `WE_SMOK2`.** In the same table 22 ROLLER's id 419 is `WE_ROLL`, and the gas
   grenades' ids — 414 for 24, 415 for 25, 416 for 23 and 26 — are all

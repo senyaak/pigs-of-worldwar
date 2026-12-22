@@ -22,7 +22,6 @@ import {
   ringOffset
 } from '../src/lib/game/targetMarker'
 import type { TargetMarker } from '../src/lib/game/targetMarker'
-import { fromExeY } from '../src/lib/game/terrain'
 import { moteGlow } from '../src/renderer/src/three/moteSprite'
 
 /** A stream that hands out `values` in turn, then 0 for ever. */
@@ -34,8 +33,8 @@ const scripted = (...values: number[]): Random => {
 /** The roll that comes out as `n` of `rand() % spread` here. */
 const roll = (n: number, spread: number): number => (n + 0.5) / spread
 
-/** Every ring's height above the point, in the exe's units (up-positive). */
-const lifts = (marker: TargetMarker): number[] => marker.rings.map((ring) => -ring.motes[0].y / fromExeY(1))
+/** Every ring's height above the point, up-positive. */
+const lifts = (marker: TargetMarker): number[] => marker.rings.map((ring) => -ring.motes[0].y)
 
 test.describe('R1 the marker', () => {
   test('five rings of forty puffs, each on a circle of radius 200 about the point', { tag: '@nodata' }, () => {
@@ -86,15 +85,15 @@ test.describe('R1 the marker', () => {
     )
     const [first, second, third] = marker.rings
     for (const one of first.motes) {
-      expect(one.dy).toBe(-fromExeY(15))
+      expect(one.dy).toBe(-15)
       expect(one.kind.colour).toEqual([2, 3, 4])
     }
     for (const one of second.motes) {
-      expect(one.dy).toBe(-fromExeY(54))
+      expect(one.dy).toBe(-54)
       expect(one.kind.colour).toEqual([6, 5, 4])
     }
     // The stream ran dry: 0 again, the least of each roll.
-    expect(third.motes[0].dy).toBe(-fromExeY(15))
+    expect(third.motes[0].dy).toBe(-15)
     expect(third.motes[0].kind.colour).toEqual([2, 2, 2])
   })
 

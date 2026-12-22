@@ -24,7 +24,6 @@
 import type { FieldPig } from './ai'
 import type { Pig } from './game'
 import { qsort } from './qsort'
-import { toExeY } from './terrain'
 
 /** The enemy list's room: fourteen entries (0x44A7D5..0x44A858). */
 export const LIST_ROOM = 14
@@ -55,15 +54,14 @@ export const SURGEON = 13
 
 /**
  * 0x4A8800: the 3-D distance between two bodies, whole units, held to 16
- * bits as every caller masks it (`ai/walk-choice.md`, its head). The remake's
- * heights are half the exe's (lib/game/terrain.ts, `toExeY`).
+ * bits as every caller masks it (`ai/walk-choice.md`, its head).
  */
 export const exeDistance = (
   a: { x: number; y: number; z: number },
   b: { x: number; y: number; z: number }
 ): number => {
   const dx = Math.trunc(b.x) - Math.trunc(a.x)
-  const dy = Math.trunc(toExeY(b.y)) - Math.trunc(toExeY(a.y))
+  const dy = Math.trunc(b.y) - Math.trunc(a.y)
   const dz = Math.trunc(b.z) - Math.trunc(a.z)
   return Math.trunc(Math.sqrt(dx * dx + dy * dy + dz * dz)) & 0xffff
 }

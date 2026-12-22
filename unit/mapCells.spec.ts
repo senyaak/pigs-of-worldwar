@@ -1,8 +1,9 @@
 // The map's cells as the computer's choosers read them, and the exe's ground
 // sampler over them. Pure, no Electron.
 //
-// The numbers asserted are the exe's: `terrain/height.md` (world y is twice
-// the stored vertex, 0x4A5140) and `terrain/notes.md` (the flag byte).
+// The numbers asserted are the exe's: `terrain/height.md` (the cell holds the
+// file's height halved toward zero, 0x4A568B..0x4A5698, and world y is twice
+// that, 0x4A5140) and `terrain/notes.md` (the flag byte).
 
 import { test, expect } from '@playwright/test'
 
@@ -12,20 +13,20 @@ import { terrain } from './fixture'
 
 /** Elevation that differs at every vertex, so a cell read off by one tile or
  * one row reads another number. */
-const ridged = (x: number, z: number): number => ((x / 512 + 40) * 7 + (z / 512 + 40) * 3) % 97
+const ridged = (x: number, z: number): number => 2 * (((x / 512 + 40) * 7 + (z / 512 + 40) * 3) % 97)
 
-test('a vertex of the ground is twice its stored height', { tag: '@nodata' }, () => {
+test('a vertex of the ground is as high as the file says', { tag: '@nodata' }, () => {
   const cells = cellsOf(terrain(ridged))
   // exe: terrain/height.md § Two triangles, 0x4A5140 — at a vertex fx and fz
-  // are 0 and the sample is h00 · 2; the row counts down z, so a cell read
-  // from the wrong corner of its tile shows here.
+  // are 0 and the sample is h00 · 2, h00 the file's halved; the row counts down
+  // z, so a cell read from the wrong corner of its tile shows here.
   for (const [x, z] of [
     [0, 0],
     [512, -1024],
     [-3072, 2560],
     [6144, 4608]
   ]) {
-    expect(sampleHeight(cells, x, z)).toBe(2 * ridged(x, z))
+    expect(sampleHeight(cells, x, z)).toBe(ridged(x, z))
   }
 })
 
@@ -38,9 +39,10 @@ test('inside a tile the two triangles split along the exe’s diagonal', { tag: 
   // exe: 0x4A51B1 — fz < 512 − fx is the near triangle (h00, h01, h10),
   // which does not hold the raised corner: fx = 100, fz = 512 − 400 = 112.
   expect(sampleHeight(cells, 4096 + 100, 400)).toBe(0)
-  // exe: 0x4A51FC..0x4A5246 — the far triangle: 512 + (0 − 512)·(512 − 412)
-  // >> 9 + (0 − 512)·(512 − 400) >> 9 = 512 − 100 − 112 = 300, doubled.
-  expect(sampleHeight(cells, 4096 + 400, 100)).toBe(600)
+  // exe: 0x4A51FC..0x4A5246 — the far triangle, off the cell's 256: 256 +
+  // (0 − 256)·(512 − 412) >> 9 + (0 − 256)·(512 − 400) >> 9 = 256 − 50 − 56 =
+  // 150, doubled.
+  expect(sampleHeight(cells, 4096 + 400, 100)).toBe(300)
 })
 
 test('a tile is open unless water, a wall or a mine', { tag: '@nodata' }, () => {

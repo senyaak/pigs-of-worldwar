@@ -73,7 +73,7 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   move, in the physics step: the heightfield's box test lifts it straight up
   until its deepest corner is 1 to 2 under the surface (0x40E875..0x40E8C2,
   `lib/game/boxGround.ts`), so the douse finds a ridden pack's centre 62.5
-  to 71.2 over the water (31 to 36 in this world), whatever its speed
+  to 71.2 over the water, whatever its speed
   (`weapons/jetpack-doused.md` § Where the pack stands at the douse).
 - `[exe]` **Water to the pack is water to a pig**: a tile of type 4 or 11, its
   water bit, and art that is wet at the point (`weapons/fire/water-arm-types.md`,
@@ -150,8 +150,7 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   left or not (0x477652); with the canopy lost, the pack is back only with 50
   drawn and a round left (0x471BA4..0x471BBE); stood on an object, the back
   stays bare (0x4717D0). `unit/keptTurn.spec.ts`.
-- `[exe]` **The doused pack sinks 32 a frame for 25 frames** (16 in this
-  world, `fromExeY`), the first in the douse's own step, and is gone in the
+- `[exe]` **The doused pack sinks 32 a frame for 25 frames**, the first in the douse's own step, and is gone in the
   25th step after it with no burst, no hit camera and no ground mark
   (0x435FA8..0x435FF0, 0x43614C, 0x4357F9, 0x435975; `weapons/jetpack-doused.md`
   § When 0x22 is deleted, step by step; the shared sink,
@@ -190,12 +189,10 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   the two short sides, 1492.7 between a long and a short one and 1200.1 toward a
   corner (`movement/box-sphere.md` § The flying jetpack's box, 0x404200;
   `catches`, `lib/game/blastCatch.ts`; `unit/blastCatch.spec.ts`). The distance
-  is the exe's: the height between the two is taken in its doubled space
-  (0x40438F, 0x40A539..0x40A718; `toExeY`,
-  [space-and-scale.md](../space-and-scale.md)), so a pack 800 of our units
-  above a grenade's burst is 1600 off and out of its reach. Its push goes onto
+  is taken in three dimensions (0x40438F, 0x40A539..0x40A718), so a pack 1600
+  above a grenade's burst is out of its reach. Its push goes onto
   the pack's velocity — across by `F·(1 − 3d/4R)` from the centre, along the
-  bearing in that same space, up by twice that whatever the side, over the
+  bearing, up by twice that whatever the side, over the
   mass 30 (`weapons/fire/blast-push-projectile.md`, 0x40A500, 0x4321D7) —
   and the pack's effect arm sets it off in any state,
   its first five frames included (0x4383E6..0x4383F6 → 0x43845C): it moves one
@@ -279,7 +276,7 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   douse** (0x48A607, 0x48A77F..0x48A788, 0x48CC80). **Only the column over
   the water grid is seen**: a puff is drawn at its own depth after the
   depth-writing grid (0x489DA4; dll 0x10003505), so through open water the
-  puffs of the first ten frames show over a grid 384 under the surface, six
+  puffs of the first eight frames show over a grid 320 under the surface, six
   over one 256 under, and a deeper puff is hidden ([../water.md](../water.md);
   `weapons/jetpack-doused.md` § How much of that line the water shows).
   `lib/game/packLook.ts`; `unit/jetpackDoused.spec.ts`,

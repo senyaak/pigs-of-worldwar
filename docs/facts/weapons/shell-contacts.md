@@ -62,9 +62,8 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   `movement/box-box.md`); a point inside a box or on a face (0x4084C0). A box
   of a row whose +0x26 is 1 lies its long side along each frame's move
   (`weapons/fire/projectile-pose.md`, 0x4361F2..0x436297); the others keep
-  the pose they were born or laid in. The engine measures each pair in the
-  exe's space, its heights doubled (`lib/game/projectileBody.ts`), against a
-  pig's box, 160 × 320 × 160 from its feet up (`movement/collision-box.md`,
+  the pose they were born or laid in (`lib/game/projectileBody.ts`). Each is
+  measured against a pig's box, 160 × 320 × 160 from its feet up (`movement/collision-box.md`,
   0x466F19, 0x479860; `lib/game/pigBox.ts`).
 - `[gap]` **The map's boxes and the crates are met at a round's centre
   alone**, not by its collider (`lib/game/bodyTouch.ts` `bodyMet`,

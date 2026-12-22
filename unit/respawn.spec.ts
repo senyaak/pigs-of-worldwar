@@ -25,7 +25,6 @@ import { ANIM, restingY } from '../src/lib/game/locomotion'
 import { ARRIVAL_HEIGHT } from '../src/lib/game/parachute'
 import { RESPAWN_RISE } from '../src/lib/game/respawn'
 import { headingOfYaw } from '../src/lib/game/targeting'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { ScoreGame } from '../src/lib/game/deathMatch'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -140,7 +139,6 @@ function handOver(on: Rig): void {
   throw new Error('the turn never handed over')
 }
 
-
 test('R2: a pig killed in a death match is off the field until the next turn, made whole at its side\'s point', { tag: '@nodata' }, () => {
   const on = rig({ target: 5 })
   const [charlie] = on.theirs
@@ -176,7 +174,7 @@ test('R2: a pig killed in a death match is off the field until the next turn, ma
   // exe: 0x46762E — its side's one point; 0x467664..0x46767A at its x and z,
   // 0x40 over the ground; 0x4676D0..0x4676E0 facing the point's yaw & 0xFFF.
   expect([charlie.position.x, charlie.position.z]).toEqual([POINT.x, POINT.z])
-  expect(RESPAWN_RISE).toBe(fromExeY(0x40))
+  expect(RESPAWN_RISE).toBe(0x40)
   expect(charlie.position.y).toBeCloseTo(GROUND - RESPAWN_RISE)
   expect(charlie.heading).toBeCloseTo(headingOfYaw(POINT.yaw))
   // No body meanwhile: a blast cannot reach it (`Game.onField`).

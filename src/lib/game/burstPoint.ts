@@ -14,21 +14,19 @@
 //
 // Where the centre itself is — a sphere's over its lob's place, a laid
 // charge's over its underside — is the projectile's own business
-// (lib/game/bodyTouch.ts, `lobCentreOf`); this only makes it whole, in the
-// exe's space: x and z as they are, the height doubled and back
-// (lib/game/terrain.ts, `toExeY`). A truncation is odd, so the exe's height
-// running up where ours runs down changes nothing.
+// (lib/game/bodyTouch.ts, `lobCentreOf`); this only makes it whole. A
+// truncation is odd, so the exe's height running up where ours runs down
+// changes nothing.
 //
 // Pure.
 
 import type { Point } from './pose'
-import { fromExeY, toExeY } from './terrain'
 
 /** The point a projectile centred at `centre` (game space) bursts at: each
  * of the exe's coordinates cut toward zero (0x4AE390 at 0x43285B,
  * 0x43287F, 0x4328A1). */
 export const burstPoint = (centre: Point): Point => ({
   x: Math.trunc(centre.x),
-  y: fromExeY(Math.trunc(toExeY(centre.y))),
+  y: Math.trunc(centre.y),
   z: Math.trunc(centre.z)
 })

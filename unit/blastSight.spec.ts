@@ -9,8 +9,7 @@
 // a projectile's box or the props whose `[obj+0x29]` is 0. A gas skips the
 // lines (`[ph+0x52]`, 0x40A12B). The worked case below is the note's own, run
 // by its script `blast-sight-rays.py`: a burst 20 above flat ground at x = 0
-// and a pig 1000 away. Heights in the note are the exe's, doubled against
-// ours (`fromExeY`).
+// and a pig 1000 away.
 
 import { test, expect } from '@playwright/test'
 
@@ -29,7 +28,6 @@ import { packBody } from '../src/lib/game/jetpack'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Obstacle } from '../src/lib/game/obstacles'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { Velocity } from '../src/lib/game/tumble'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -45,10 +43,10 @@ const FLAT = terrain(() => 0)
 const GRENADE_RADIUS = 1024
 const GRENADE_FORCE = 2600
 /** The worked case's burst, 20 above the ground at x = 0. */
-const BURST = { x: 0, y: -fromExeY(20), z: Z }
+const BURST = { x: 0, y: -20, z: Z }
 /** …and its pig 1000 away, its centre 160 up: the middle of its 320-tall box
  * standing on the ground (`movement/sweep.md`, 0x466F19). */
-const PIG_CENTRE = { x: 1000, y: -fromExeY(160), z: Z }
+const PIG_CENTRE = { x: 1000, y: -160, z: Z }
 
 const grenade = (at = BURST, effect = LOB_EFFECT_ID, radius = GRENADE_RADIUS): Sweep => ({
   at,
@@ -57,12 +55,12 @@ const grenade = (at = BURST, effect = LOB_EFFECT_ID, radius = GRENADE_RADIUS): S
   force: GRENADE_FORCE
 })
 
-/** A wall across the line, `tall` of the exe's units over the ground, halfway. */
+/** A wall across the line, `tall` over the ground, halfway. */
 const wall = (tall: number, id = 1, x = 500): Obstacle => ({
   id,
   x,
   z: Z,
-  top: -fromExeY(tall),
+  top: -tall,
   bottom: 0,
   halfX: 16,
   halfZ: 256,
@@ -76,9 +74,9 @@ const world = (boxes: Obstacle[], ground: TerrainQuery = FLAT, spheres: SightSph
   spheres: () => spheres
 })
 
-/** A ridge across the map at x = 512, `high` of the exe's units, falling to the
- * flat a tile either side. */
-const ridge = (high: number): TerrainQuery => terrain((x) => (x === 512 ? fromExeY(high) : 0))
+/** A ridge across the map at x = 512, `high`, falling to the flat a tile either
+ * side. */
+const ridge = (high: number): TerrainQuery => terrain((x) => (x === 512 ? high : 0))
 
 /** A .POG record, with only the fields the collision world reads spelled out. */
 const record = (over: Partial<MapObject>): MapObject => ({
@@ -86,14 +84,14 @@ const record = (over: Partial<MapObject>): MapObject => ({
   id: 1,
   type: 0,
   x: 500,
-  // Its centre's elevation: a box 128 tall standing on the ground.
-  y: 64,
+  // Its centre's elevation: a box 256 tall standing on the ground.
+  y: 128,
   z: Z,
   yaw: -Math.PI / 2,
   pitch: 0,
   roll: 0,
   shape: 0,
-  box: { x: 32, y: 128, z: 512 },
+  box: { x: 32, y: 256, z: 512 },
   flags: 0x13f,
   contents: null,
   fields: new Int16Array(31),
@@ -192,7 +190,7 @@ test('R1 what never cuts a line: the props whose [obj+0x29] is 0, a box out of t
   expect([...CLEAR_MODELS].sort()).toEqual(
     ['AIRSHIP1', 'PIST', 'PP1', 'RADAR1', 'SWILL1', 'SWILL2', 'WIND2H', 'WIND2V', 'WIN_SH', 'WIN_SV'].sort()
   )
-  // A wall 128 tall of the collision world cuts both lines…
+  // A wall 256 tall of the collision world, the worked case's, cuts both lines…
   const solid = [record({})]
   expect(hidden(grenade(), PIG_CENTRE, sightWorld(FLAT, new ObstacleField(solid), solid, () => []))).toBe(true)
   // …and the same box as a windmill's sail cuts neither.
@@ -218,7 +216,7 @@ test('R1 what never cuts a line: the props whose [obj+0x29] is 0, a box out of t
 test('R1 the ground cuts a line only when the blast\'s sphere reaches it', { tag: '@nodata' }, () => {
   // A burst 300 above the flat and a ridge 400 high halfway to the pig: both
   // lines run under its crest.
-  const high = { x: 0, y: -fromExeY(300), z: Z }
+  const high = { x: 0, y: -300, z: Z }
   const ground = ridge(400)
   expect(hidden(grenade(high), PIG_CENTRE, world([], ground))).toBe(true)
   // exe: weapons/fire/blast-sight-rays.md § What is in the list — the
@@ -233,10 +231,9 @@ test('R1 a burst on the ground is hidden by it from a target over its own tile; 
   // landscape's slot 0x40C010 → 0x40B980 counts a line from a start on or
   // under the surface to a point over the same 512 tile as cut
   // (movement/heightfield-segment.md, the two-sided triangle test 0x40AEF0).
-  // An overhang 45 to 60 over the ground (ours, Y-down) cuts the upper line
-  // only.
-  const overhang = (x: number): Obstacle => ({ ...wall(200, 3, x), top: -60, bottom: -45, halfX: 20 })
-  const target = { x: 400, y: -40, z: Z }
+  // An overhang 90 to 120 over the ground cuts the upper line only.
+  const overhang = (x: number): Obstacle => ({ ...wall(200, 3, x), top: -120, bottom: -90, halfX: 20 })
+  const target = { x: 400, y: -80, z: Z }
   // On the ground at x = 100, the target over the same tile: the lower line is
   // cut by the ground, the upper one by the overhang.
   expect(hidden(grenade({ x: 100, y: 0, z: Z }), target, world([overhang(250)]))).toBe(true)
@@ -260,14 +257,14 @@ test('R1 a burst on the ground is hidden by a ridge its lines meet after being s
 })
 
 /** A grenade lying about, a ball of 64 (kind 24, the plain grenade; 0x4322AE),
- * its centre `high` of the exe's units over the ground at `x`, `off` across
+ * its centre `high` over the ground at `x`, `off` across
  * the lines. */
 const lying = (x: number, high: number, off = 0): SightSphere => {
-  const ball = sightSphere(24, { x, y: -fromExeY(high), z: Z + off }, {})
+  const ball = sightSphere(24, { x, y: -high, z: Z + off }, {})
   if (ball === null) throw new Error('kind 24 is a ball')
   return ball
 }
-/** The worked case's two lines at `x`, in the exe's heights: from the burst,
+/** The worked case's two lines at `x`: from the burst,
  * 20 up, and from 128 above it, both to the pig's centre 160 up at 1000. */
 const lower = (x: number): number => 20 + ((160 - 20) * x) / 1000
 const upper = (x: number): number => 148 + ((160 - 148) * x) / 1000
@@ -301,7 +298,7 @@ test('R1 a line straight through a grenade\'s centre, more than its radius along
   // sliver along the line, and d comes out near ±u, 300 here (0x40921E,
   // 0x4094FD..0x409645). A true sphere would cut it.
   // An overhang across the upper line only, 140 to 175 up at x = 700.
-  const overhang: Obstacle = { ...wall(0, 4, 700), top: -fromExeY(175), bottom: -fromExeY(140) }
+  const overhang: Obstacle = { ...wall(0, 4, 700), top: -175, bottom: -140 }
   expect(hidden(grenade(), PIG_CENTRE, world([overhang]))).toBe(false)
   // A grenade whose centre lies on the lower line, 300 along: not cut, hit.
   expect(hidden(grenade(), PIG_CENTRE, world([overhang], FLAT, [lying(300, lower(300))]))).toBe(false)
@@ -323,7 +320,7 @@ test('R1 which balls can cut a line, and never the target\'s own', { tag: '@noda
   // whose centre lies 20 off a target 200 from the burst cuts both its lines
   // (a line ending inside the ball, movement/sphere-point.md § What the
   // player sees)…
-  const near = { x: 200, y: -fromExeY(100), z: Z }
+  const near = { x: 200, y: -100, z: Z }
   const round = lying(200, 100, 20)
   expect(hidden(grenade(), near, world([], FLAT, [round]))).toBe(true)
   // …unless it is the target's own.

@@ -43,7 +43,6 @@
 import type { HullPose } from './hullBody'
 import { leanBasis } from './hullFrame'
 import type { Ground } from './hullLean'
-import { toExeY } from './terrain'
 import type { HullShape } from './vehicles'
 
 /** The eight corners' signs along the box's own x, y and z. */
@@ -51,14 +50,13 @@ const SIGNS = [-1, 1] as const
 
 /**
  * **Whether the heightfield's box test counts a corner of this hull's box**
- * (0x40E6D0, 0x40E80C): a corner whose whole height, in the exe's units, is
- * at or under the ground there.
+ * (0x40E6D0, 0x40E80C): a corner whose whole height is at or under the ground
+ * there.
  *
- * `ground` is the exe's own whole ground in game units, as the set-down asks
- * it (lib/game/hullSetDown.ts, `setDownGround`): `Map::SampleHeight` at the
- * corner's whole x and z, its word sign-extended. It comes back to the exe's
- * word exactly through `toExeY`, and the corner's height is cut toward zero
- * in those units (0x4AE390), Y-up there and Y-down here.
+ * `ground` is the exe's own whole ground, as the set-down asks it
+ * (lib/game/hullSetDown.ts, `setDownGround`): `Map::SampleHeight` at the
+ * corner's whole x and z, its word sign-extended. The corner's height is cut
+ * toward zero (0x4AE390), Y-up there and Y-down here.
  */
 export function boxOnGround(pose: HullPose, shape: HullShape, ground: Ground): boolean {
   const rotate = leanBasis(pose.turn, pose)
@@ -68,8 +66,8 @@ export function boxOnGround(pose: HullPose, shape: HullShape, ground: Ground): b
         const p = rotate({ x: sx * shape.along, y: sy * shape.up, z: sz * shape.across })
         const x = Math.trunc(pose.x + p.x)
         const z = Math.trunc(pose.z + p.z)
-        const height = Math.trunc(-toExeY(pose.y + p.y))
-        if (-toExeY(ground(x, z)) >= height) return true
+        const height = Math.trunc(-(pose.y + p.y))
+        if (-ground(x, z) >= height) return true
       }
     }
   }

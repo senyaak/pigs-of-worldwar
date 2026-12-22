@@ -21,15 +21,14 @@
 //   eight round it (0x40686D..0x4068C2; lib/game/filingGrid.ts), which only a
 //   blast of 2048 can reach out of.
 //
-// Pure, game space (Y-down); the pair test is made in the exe's space, where
-// heights are doubled (lib/game/projectileBody.ts).
+// Pure, game space (Y-down).
 
 import { filedIn, filedRound } from './filingGrid'
 import type { Pig } from './game'
 import { PIG_HALF } from './pigBox'
 import type { Oriented, Vec } from './orientedBox'
 import type { Point } from './pose'
-import { UNTURNED, exeSpace, meetsSphere } from './projectileBody'
+import { UNTURNED, meetsSphere } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
 
 /** Where a blast's sphere stands, game space, and how big it is: the row's +0x04,
@@ -40,25 +39,25 @@ export interface BlastSphere {
 }
 
 /**
- * A pig's collider as a blast meets it, in the exe's space: never turned (the
- * identity 3×3, 0x4065FA), standing on its feet, its centre 160 over them
+ * A pig's collider as a blast meets it: never turned (the identity 3×3,
+ * 0x4065FA), standing on its feet, its centre 160 over them
  * (`Pig::GetGroundY`, 0x479860).
  */
 export function pigCollider(pig: Pick<Pig, 'position'>): Oriented {
-  const feet = exeSpace(pig.position)
-  return { centre: { x: feet.x, y: feet.y - PIG_HALF[1], z: feet.z }, axes: UNTURNED, half: PIG_HALF }
+  const { x, y, z } = pig.position
+  return { centre: { x, y: y - PIG_HALF[1], z }, axes: UNTURNED, half: PIG_HALF }
 }
 
 const centreOf = (body: ProjectileBody): Vec =>
   'point' in body ? body.point : 'sphere' in body ? body.sphere : body.box.centre
 
-/** Whether a blast catches this body, in the exe's space. */
+/** Whether a blast catches this body. */
 export function catches(blast: BlastSphere, body: ProjectileBody): boolean {
   if ('point' in body) return false
   const home = filedIn(blast.at.x, blast.at.z)
   const centre = centreOf(body)
   if (home === null || !filedRound(home, centre.x, centre.z)) return false
-  return meetsSphere(body, { sphere: exeSpace(blast.at), radius: blast.radius })
+  return meetsSphere(body, { sphere: blast.at, radius: blast.radius })
 }
 
 /** …and whether it catches this pig. */

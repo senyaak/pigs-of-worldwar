@@ -14,7 +14,6 @@ import type { MapObject } from '../formats/pog'
 import { boxOf } from './obstacles'
 import type { Obstacle, ObstacleField, ObstaclePose } from './obstacles'
 import type { Oriented, Vec } from './orientedBox'
-import { exeBox } from './projectileBody'
 import { propBoxAt } from './propBody'
 import type { PropPose } from './propBody'
 import { aboutY, multiply } from './quaternion'
@@ -89,6 +88,6 @@ export function standAt(target: Target, obstacles: Pick<ObstacleField, 'moveTo'>
   target.x = at.x
   target.y = at.y
   target.z = at.z
-  target.box = exeBox(propBoxAt(at, half))
+  target.box = propBoxAt(at, half)
   obstacles.moveTo(target.id, filedBox(at, half))
 }

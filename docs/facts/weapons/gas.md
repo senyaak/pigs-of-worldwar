@@ -15,8 +15,7 @@
   0x5E, 0x5D and 0x5F are nothing but puffs of particle types 0x20, 0x1F and
   0x21 (`effects/gas-cloud.md`): five at birth (0x489083), one more a step while
   the cloud's tick is under 20 (0x48B392), 24 in all. A puff has no velocity and
-  no gravity; it shivers −40..+39 a step on each axis (0x48A6D6..0x48A735), the
-  vertical in the map file's own unit, not halved. It is drawn for 12 pictures,
+  no gravity; it shivers −40..+39 a step on each axis (0x48A6D6..0x48A735). It is drawn for 12 pictures,
   `12.5·(40 + age)` world units across at 640x480, so 600 growing to 1700, and
   480 over the screen's height of that on a taller screen (0x4870E1, 0x4870DF;
   `effects/particle-sprite.md` § The size); a channel fades as
@@ -32,6 +31,23 @@
   `weapons/gas.md`), so on the pig being played they end its turn at any health
   (0x467c56, `turns/notes.md`); `lib/game/gas.ts`. The poison's own ten a turn
   are not a hit and leave the turn alone.
+- `[exe]` **A cloud never reaches a pig inside a vehicle or a building**, and
+  neither one climbing in nor one on a jetpack's ride: no points, no sneeze, no
+  poison, no freeze, no madness. Such a pig's body is out of the physics, and
+  the cloud's one sweep (0x48A587) leaves it out (0x406A3F; the bit goes up at
+  0x46A0ED for a vehicle, 0x46A3F4 for a building, 0x47D717..0x47D723 for a pig
+  that opens the level inside, 0x47C877 for the pack). So no mad pig inside ever
+  drives its carrier. Out again, it is touched by the next cloud as anybody is,
+  and a cloud that has already swept touches nobody (0x48A580..0x48A593).
+  `weapons/gas-inside.md`; `bodied` in `lib/game/bodyTouch.ts`,
+  `lib/game/gas.ts`; `unit/gasInside.spec.ts`.
+- `[exe]` **A cloud does nothing to the vehicle or the building**: no damage, no
+  number over it, no clang. The handlers of both return on an effect of id
+  0x5C..0x61 before any of it (0x49C68A, 0x4406E0; `weapons/gas-inside.md`), and
+  pass nothing on to who is in it. `unit/gasInside.spec.ts`.
+- `[gap]` A pig climbing out is in the remake's cloud, and in the exe's sweep not
+  before its clip ends ([../doors.md](../doors.md) § A door clip cut short,
+  [#1499](https://github.com/senyaak/pigs-of-worldwar/issues/1499)).
 - `[exe]` **A cloud sets off a flying jetpack pack, guided or homing
   missile** in its reach at its first moment, with no push, as a blast does
   (`weapons/projectile-contacts.md` § Meeting a blast, 0x489AAA..0x489AB3,
@@ -241,8 +257,7 @@ disasm repo.
   (0x4755EE..0x4755FF), and the fart sounds where the puff left. Each is five
   added sprites (0x488C57, recoloured at 0x48ABB8): (15,0,3), (15,0,0) and
   (0,15,0) of five bits. They leave at 10 a frame, climb faster and faster, 380
-  in an ear's twenty frames and 42 in the others' seven, at the map file's own
-  unit, not halved, and swell to 237.5 and 225 at 640x480; each shivers
+  in an ear's twenty frames and 42 in the others' seven, and swell to 237.5 and 225 at 640x480; each shivers
   −5..+4 a frame on every axis, off the battle's stream. The snort goes
   straight ahead (0x46D415); the ears' and the rump's go by the emitter's
   mirrored yaw ([../exe-fixes.md](../exe-fixes.md), "The emitter's puffs drift

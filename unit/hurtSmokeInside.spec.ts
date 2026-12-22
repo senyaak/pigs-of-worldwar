@@ -24,7 +24,6 @@ import type { Pig } from '../src/lib/game/game'
 import { DROPLET } from '../src/lib/game/grenade'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import type { Point } from '../src/lib/game/pose'
-import { fromExeY } from '../src/lib/game/terrain'
 import { terrain, terrainBlocks } from './fixture'
 
 const BONE_FLOATS = 15 * 3
@@ -136,12 +135,11 @@ const scene = (name: 'TANK' | 'SHELTER'): Scene => {
 }
 
 /** exe: effects/hurt-smoke.md, 0x46CC63..0x46CC9E — how far a puff may lie from
- * the body's point: −64..+63 across, −128..+127 up (game space is Y-down, and an
- * exe height comes in through `fromExeY`). */
+ * the body's point: −64..+63 across, −128..+127 up (game space is Y-down). */
 const boxed = (at: Point, body: Point): boolean =>
   at.x >= body.x - 64 && at.x <= body.x + 63 &&
   at.z >= body.z - 64 && at.z <= body.z + 63 &&
-  at.y >= body.y - fromExeY(127) && at.y <= body.y + fromExeY(128)
+  at.y >= body.y - 127 && at.y <= body.y + 128
 
 test.describe('R1 a smoking pig that goes inside smokes on, at the mount', () => {
   for (const [name, up, seat] of [
