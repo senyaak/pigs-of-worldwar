@@ -33,7 +33,7 @@ const NORTH = 1024
 test('the solver’s bearing: a quarter turn less atan2(dx, dz), in 4096ths', { tag: '@nodata' }, () => {
   // exe: 0x41571D..0x415767 — `fpatan` on dx, dz, × 4096/2π (0x4BC2F0),
   // `fsubr` 1024 (0x4BC2F8), truncated: +z is 1024, +x is 0, −x 2047 (the
-  // double's 2π a hair short of the true one), −z −1023.
+  // double's 2π a hair over the true one), −z −1023.
   expect(solverBearing(ORIGIN, { x: 0, z: 4000 })).toBe(1024)
   expect(solverBearing(ORIGIN, { x: 4000, z: 0 })).toBe(0)
   expect(solverBearing(ORIGIN, { x: -4000, z: 0 })).toBe(2047)
