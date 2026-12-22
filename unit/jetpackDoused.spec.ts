@@ -454,8 +454,8 @@ test('#675 R4 the dark column starts about 120 under the water, and its first 10
   expect(laid[SINK_FRAMES - 1].at(-1) as number).toBeLessThanOrEqual(888)
   // exe: § How much of that line the water shows — a puff is drawn at its own
   // depth, z-tested, after the depth-writing grid (dll 0x10003505, 0x489DA4):
-  // over a grid 384 under the surface (most maps' open water) the first 37 or
-  // 38 of the 100 puffs, laid at S0..S9; over one 256 under, 21 or 22, S0..S5.
+  // over a grid 320 under the surface (most maps' open water) the first 29 or
+  // 30 of the 100 puffs, laid at S0..S7; over one 256 under, 21 or 22, S0..S5.
   const over = (grid: number): number[] => laid.flatMap((step) => step).filter((depth) => depth < grid)
   /** The last step any of whose puffs lies over the grid. */
   const lastOver = (grid: number): number => {
@@ -465,8 +465,8 @@ test('#675 R4 the dark column starts about 120 under the water, and its first 10
     })
     return last
   }
-  expect([37, 38]).toContain(over(384).length)
-  expect(lastOver(384)).toBe(9)
+  expect([29, 30]).toContain(over(320).length)
+  expect(lastOver(320)).toBe(7)
   expect([21, 22]).toContain(over(256).length)
   expect(lastOver(256)).toBe(5)
 })
