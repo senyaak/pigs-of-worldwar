@@ -73,6 +73,8 @@ const ANGLE_STEP = 0x648
 /** The trig's doubles: 1/4096 (0x4BD3E0), the exe's 2π (0x4BD3E8), its
  * 2π/8192 (0x4BD3D0) and the scale 4096 (0x4BD3D8). */
 const QUARTER = 1 / 4096
+// exe: effects/marker.md, 0x4BD3E8 (0x488435): the effects' own double, 6.2831854
+// to the bit, and not the angle tables' at 0x4BC710 (`TWO_PI_EXE`, lib/game/targetView.ts).
 const TURN = 6.2831854
 const HALF_TURN_UNIT = 0.0007669904052734375
 const TRIG_SCALE = 4096

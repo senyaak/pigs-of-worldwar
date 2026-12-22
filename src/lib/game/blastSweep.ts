@@ -84,9 +84,10 @@ export const PROJECTILE_MASS = 30
  * sweep drops a body that carries it, in its candidate builder (0x406A44) and
  * per hit (0x40A11B) — `weapons/projectile-contacts.md` § The projectile's
  * body. The airburst's shell (0) and sub-shell (11), the air strike's bomb
- * (2), the fire-rain droplets (21, 22), the cluster's bomblet (33), the plain
+ * (2), the fire-rain droplet (21), the cluster's bomblet (33), the plain
  * MINE (38), the tank's airburst (48), and 3 and 50: neither set off nor
- * moved.
+ * moved. The compares name 22 too, which the exe never builds (0x431F00,
+ * `weapons/fire/projectile-builders.md`).
  */
 export const BLAST_PROOF: ReadonlySet<ProjectileKind> = new Set([0, 2, 3, 11, 21, 22, 33, 38, 48, 50])
 

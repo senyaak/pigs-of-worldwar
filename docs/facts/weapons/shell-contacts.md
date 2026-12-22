@@ -27,9 +27,11 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
 - `[exe]` **A gas or healing cloud shoves nothing**, and does not wake a shell
   lying still (0x40A2FA..0x40A30E).
 - `[exe]` **Explosion-proof:** the airburst's shell and sub-shell, the air
-  strike's bomb, the cluster's bomblet, the fire-rain droplets, the plain MINE
-  and the tank's airburst (kinds 0, 2, 11, 21, 22, 33, 38, 48; 3 and 50 too)
-  are neither set off nor moved (0x4322D3..0x432307, 0x406A44, 0x40A11B).
+  strike's bomb, the cluster's bomblet, the fire-rain droplet, the plain MINE
+  and the tank's airburst (kinds 0, 11, 2, 33, 21, 38, 48; 3 and 50 too)
+  are neither set off nor moved (0x4322D3..0x432307, 0x406A44, 0x40A11B). The
+  exe's list names kind 22 as well, but it never builds one: no call of the
+  constructor 0x431F00 hands it id 410 (`weapons/fire/projectile-builders.md`).
 - `[exe]` **A gun's round or a dart that touches a laid mine ends there, and
   the mine stays** (0x438429 → 0x43845C). A mine lies with its box of 64
   seated on the ground (`weapons/laid-charge-rest.md`, 0x437FA5); the round's

@@ -281,6 +281,7 @@ test('R2 the explosion-proof kinds are the exe\'s list', { tag: '@nodata' }, () 
   // exe: weapons/projectile-contacts.md § The projectile's body — bit 1 of
   // `[body+0x44]` for kinds 0, 2, 3, 11, 21, 22, 33, 38, 48 and 50 only (the
   // compares 0x4322D3..0x432302), which the sweep skips (0x406A44, 0x40A11B).
+  // The compares name 22, but the exe never builds one (0x431F00).
   expect([...BLAST_PROOF].sort((a, b) => a - b)).toEqual([0, 2, 3, 11, 21, 22, 33, 38, 48, 50])
 })
 
@@ -400,13 +401,14 @@ const flyOut = (bullets: ReturnType<typeof createBullets>): void => {
 test('R3 a gun\'s round that touches a laid mine ends there, and the mine stays', { tag: '@nodata' }, () => {
   // exe: weapons/projectile-contacts.md § Meeting another projectile —
   // 0x438429: own kind 12..19, 21, 22, 23, 36, 44, 45, 54 touching kinds
-  // 38..41 → state 6 (0x43845C).
+  // 38..41 → state 6 (0x43845C). The arm takes 22, but the exe never builds
+  // one (0x431F00).
   expect([...ENDS_ON_A_MINE].sort((a, b) => a - b)).toEqual([12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 36, 44, 45, 54])
   // exe: weapons/projectile-contacts.md § The projectile's body, 0x432243 —
   // the guns' rounds, the darts and the HMG's are the null point, met as a
   // point (movement/collision-box.md § Box and point, 0x403ED0). The flames,
   // kinds 23 and 45, are spheres of 64 (0x4322AE): unit/flameOnMine.spec.ts;
-  // the droplets 21 and 22 spheres of 128: unit/droplet.spec.ts.
+  // the droplet, kind 21, a sphere of 128 (0x432232): unit/droplet.spec.ts.
   expect([...ENDS_ON_A_MINE].filter(isNullPoint).sort((a, b) => a - b)).toEqual([12, 13, 14, 15, 16, 17, 18, 19, 36, 44, 54])
   // exe: weapons/fire/collider-by-kind.md — kinds 38..41 a box of 64, 32 a
   // side from its centre; weapons/laid-charge-rest.md, 0x437FA5..0x438048 —
