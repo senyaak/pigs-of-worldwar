@@ -36,8 +36,9 @@ export type CdLevel = number
 export const trackFile = (track: CdTrack): string => `MUSIC/Track${String(Math.trunc(track)).padStart(2, '0')}.ogg`
 
 export interface CdPlayer {
-  /** Stop what plays, then play `track` to its end at `level` (0..100). */
-  play(track: CdTrack, level: CdLevel): void
+  /** Stop what plays, then play `track` to its end at `level` (0..100).
+   * Settles once the track has started or been given up, not at its end. */
+  play(track: CdTrack, level: CdLevel): Promise<void>
   /** Cut the track, or the one still loading — a paused one included. */
   stop(): void
   /**
@@ -129,11 +130,12 @@ export function createCdPlayer(): CdPlayer {
 
   return {
     play(track, level) {
-      if (disposed) return
+      if (disposed) return Promise.resolve()
       const ask = { track: Math.trunc(track), level }
       wanted = ask
-      if (buffers.has(ask.track)) start(ask)
-      else void fetch(ask.track).then(() => start(ask))
+      if (!buffers.has(ask.track)) return fetch(ask.track).then(() => start(ask))
+      start(ask)
+      return Promise.resolve()
     },
     stop() {
       wanted = null

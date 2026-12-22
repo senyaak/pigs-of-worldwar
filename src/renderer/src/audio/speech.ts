@@ -24,8 +24,9 @@ const LANGUAGE = 'en'
 const FOLDER = `Speech/Sku1/Train${SET}`
 
 export interface Speech {
-  /** Say clip 1..28. Silent, and reported, if the install has no Speech. */
-  play(clip: number): void
+  /** Say clip 1..28. Silent, and reported, if the install has no Speech.
+   * Settles once the line has started or been given up, not at its end. */
+  play(clip: number): Promise<void>
   /** Cut whatever is being said, a line the pause holds included. */
   stop(): void
   /** The pause opens: the line stops dead, its place kept, and one still
@@ -115,14 +116,15 @@ export function createSpeech(): Speech {
 
   return {
     play(clip) {
-      if (disposed || clip <= 0) return
+      if (disposed || clip <= 0) return Promise.resolve()
       heard.push(clip)
       stop()
       saying = clip
       // The clips are seconds long apiece, so they are fetched on demand and
       // kept: the first line of a level lands a beat late, the rest do not.
-      if (buffers.has(clip)) start(clip)
-      else void fetch(clip).then(() => start(clip))
+      if (!buffers.has(clip)) return fetch(clip).then(() => start(clip))
+      start(clip)
+      return Promise.resolve()
     },
     stop() {
       held = false

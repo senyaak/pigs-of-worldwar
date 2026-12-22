@@ -187,6 +187,9 @@ expires.**
   on; the worker is replaced, and the specs after it get a fresh app.
   `e2e/harness.spec.ts` proves it on planted reports, run in a Playwright run of
   their own (`e2e/planted/`).
+- **`npm run waits` fails on a new timed wait** (`scripts/waits.mjs`, which says
+  what counts as one). The files that still hold one are in `scripts/waits.txt`,
+  and a file that no longer does comes off it in the same change.
 - **A helper that presses until something moves has a bound of its own**, the
   assertion timeout: `nudge` (`e2e/menu.ts`) fails there naming the bar it
   stayed on and the one it expected. The planted run proves that too, on a
