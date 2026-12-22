@@ -375,7 +375,8 @@ for (const skill of FLAMES) {
     const range = rig(LOW)
     range.loose(skill, { x: 0, y: -160, z: 15500 }, LEVEL)
     expect(flyOut(range)).toBeLessThan(FLAME_LIFE)
-    // exe: 0x436110..0x43614C — state 6, so the same arm.
+    // exe: 0x436110..0x43614C — the round is put back inside and finished at
+    // once, with no state 6, and so in the same arm.
     expect(of(range.events, 'flameOut')).toHaveLength(1)
     expect(heard(range.events)).toEqual([GOING_OUT])
   })
