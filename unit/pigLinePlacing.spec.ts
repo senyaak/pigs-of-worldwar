@@ -31,9 +31,6 @@ import type { PigId } from '../src/lib/game/events'
  * against 25 (scale/frame-rate.md, 0x48F02B). */
 const at = (frame: number): number => Math.ceil((frame * 60) / 25)
 
-/** Let every promise already settled run its course. */
-const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
-
 /** The preload's `loadSound`, answering every file at once with eight bytes. */
 const anyFile = (): void => {
   const host = globalThis as unknown as { window?: unknown }
@@ -82,8 +79,7 @@ const field = (): Field => {
 /** `pig` at `where` says its next firing line, and it sounds. */
 const says = async (one: Field, pig: PigId, where: Point): Promise<StandInSource> => {
   one.pigs.set(pig, where)
-  one.voice.fire(pig, 1)
-  await settled()
+  await one.voice.fire(pig, 1)
   return newest()
 }
 
@@ -197,22 +193,18 @@ test('R4 the opening line said from shelter starts at half volume and falls sile
   // exe: 0x47255B passes 50, kept as the slot's base volume (0x43D060, read
   // by the re-placer at 0x43D462): −17.5 dB close by.
   one.pigs.set(0, { x: 0, y: 0, z: 0 })
-  one.voice.turn(0, 1, 100, SHELTERED_TURN_VOLUME)
-  await settled()
+  await one.voice.turn(0, 1, 100, SHELTERED_TURN_VOLUME)
   expect(ears(newest()).level).toBeCloseTo(decibels(-17.5), 10)
   // …and silent from 14656, where a line at 100 is still heard
   // (speech/pig-line-placing.md § The numbers).
   one.pigs.set(1, { x: 0, y: 0, z: 14655 })
-  one.voice.turn(1, 1, 100, SHELTERED_TURN_VOLUME)
-  await settled()
+  await one.voice.turn(1, 1, 100, SHELTERED_TURN_VOLUME)
   expect(ears(newest()).level).toBeGreaterThan(0)
   one.pigs.set(2, { x: 0, y: 0, z: 14656 })
-  one.voice.turn(2, 1, 100, SHELTERED_TURN_VOLUME)
-  await settled()
+  await one.voice.turn(2, 1, 100, SHELTERED_TURN_VOLUME)
   expect(ears(newest()).level).toBe(0)
   one.pigs.set(3, { x: 0, y: 0, z: 14656 })
-  one.voice.turn(3, 1, 100, LINE_VOLUME)
-  await settled()
+  await one.voice.turn(3, 1, 100, LINE_VOLUME)
   expect(ears(newest()).level).toBeGreaterThan(0)
   one.voice.dispose()
 })
@@ -223,8 +215,7 @@ test('R5 the sergeant\'s and the instructor\'s lines are not placed: in the midd
   // and pan 0, never re-placed (`[slot+0x14]` stays 0, 0x43CE89;
   // speech/pig-line-placing.md § Which lines are placed).
   const sarge = createSarge()
-  sarge.play(2, 1)
-  await settled()
+  await sarge.play(2, 1)
   const his = newest()
   expect(his.to).toBeInstanceOf(StandInGain)
   expect(his.to).not.toBeInstanceOf(StandInMerger)
@@ -233,8 +224,7 @@ test('R5 the sergeant\'s and the instructor\'s lines are not placed: in the midd
   sarge.dispose()
   // …and the training ground's instructor (0x43B530 → 0x43BB80 at 0x43B82E).
   const instructor = createSpeech()
-  instructor.play(2)
-  await settled()
+  await instructor.play(2)
   const theirs = newest()
   expect(theirs).not.toBe(his)
   expect((theirs.to as StandInGain).outs).toHaveLength(1)
