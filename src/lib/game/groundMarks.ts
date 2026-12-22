@@ -15,8 +15,9 @@
 // **The clock restarts with every turn, and a mark's time does not** — the
 // exe's defect (docs/facts/exe-fixes.md). `Game::NextTurn` puts the battle clock
 // back to 0 (0x48F4E5), and the life left is birth + life − clock (0x44B440). So
-// a mark still up when the turn changes gains the whole of the turn's length:
-// ten seconds become seventy at most.
+// a mark still up when the turn changes gains the whole of the turn's length. It
+// dies only once some turn's clock gets to its birth plus its life, and every
+// turn that changes sooner carries it on again: there is no upper limit.
 //
 // Pure. Game space, Y-down.
 

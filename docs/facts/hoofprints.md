@@ -15,7 +15,9 @@
   - water by the ART under the hoof alone (`afIsPointWatery`, 0x44BCB9), with
     neither the tile's water bit nor its type asked: `wateryArt` in
     `lib/game/terrain.ts`. `[measured]` Shore art lies on tiles without the bit
-    on twelve maps, TRENCH's 104 tiles the most. Stone, which throws no puff,
+    on twelve of the 55 shipped maps, TRENCH's 104 tiles the most
+    (`effects/hoof-print-water.py`; the six `GEN*` maps, whose ground is made at
+    load, are not counted). Stone, which throws no puff,
     takes a print;
   - the feet of the pig whose TURN it is more than 32 over the ground (0x44BCD9),
     whoever stepped: a defect ([exe-fixes.md](exe-fixes.md)). A pig inside a
@@ -31,8 +33,10 @@
   lies under a deck, never on it.
 - `[exe]` **It lasts ten seconds of the battle clock**, at 0x80 of 255 until the
   last 1.28, which it fades over (0x44B440). The clock restarts with every turn
-  and a print's time does not, so one laid in a turn's last ten seconds stays up
-  to seventy: a defect ([exe-fixes.md](exe-fixes.md)). There is no cap on them.
+  and a print's time does not, so one still down at the change lies on until some
+  turn has run to its birth plus ten seconds: laid at 55 s, it goes 65 s into the
+  next turn, or into the first later one that runs so long. A defect, with no upper
+  limit ([exe-fixes.md](exe-fixes.md)). There is no cap on their number either.
 - **The mark is not the print's own.** The exe has one object for a blast's
   scorch, a vehicle's splodges and a print, 0x44B2B0: `lib/game/groundMarks.ts`
   holds its list, life and fade, and `three/groundMarkArt.ts` draws whatever is on

@@ -257,6 +257,10 @@ test('a walk leaves half-strength brown prints along the pig\'s facing, and they
   }
   if (last === null) throw new Error('no walk was taken')
   const { id } = last
+  // A picture for a reader and read by nothing: from beside where the walk began,
+  // the trail ahead.
+  const way = (WALKS[WALKS.length - 1].degrees * Math.PI) / 180
+  await warp(page, place.x + 200 * Math.cos(way), place.z - 200 * Math.sin(way), way)
   await page.screenshot({ path: 'test-results/hoofprints.png' })
 
   // exe: 0x44B440..0x44B448 — over its last 1.28 s it fades to nothing, and at ten

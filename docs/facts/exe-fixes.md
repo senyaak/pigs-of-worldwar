@@ -831,8 +831,9 @@ and a mistake in it stops it. The remake handles every defect the same way
   clock of its birth (0x44B2F2) and its life left is birth + life − clock
   (0x44B440), while `Game::NextTurn` puts that clock back to 0 (0x48F4E5): a
   print whose ten seconds are not out at the change gains the whole of the
-  turn's clock, and lies up to seventy. Source: `effects/hoof-print.md` § A
-  print outlives its turn; #764. Built as the exe has it: `nextTurn` in
+  turn's clock. It goes only when some turn's clock gets to its birth plus ten
+  seconds, so every turn that changes sooner carries it on again, with no upper
+  limit. Source: `effects/hoof-print.md` § A print outlives its turn; #764. Built as the exe has it: `nextTurn` in
   `lib/game/groundMarks.ts`, pinned by `unit/groundMarks.spec.ts` and
   `unit/hoofprint.spec.ts` ([hoofprints.md](hoofprints.md)). No patch is
   written.

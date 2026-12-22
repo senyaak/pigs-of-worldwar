@@ -586,9 +586,10 @@ export class TerrainQuery {
    * Is the ART under (x, z) water, whatever its tile says? `afIsPointWatery`
    * asked by itself, with neither the water bit nor the type in front of it, as
    * a hoofprint asks (0x44BCB9, `effects/hoof-print.md`). The two part on the
-   * maps whose shore art lies on tiles without the bit: `[measured]` over the 61
-   * maps, 104 tiles of TRENCH, 80 of MEDIX, 38 of EMPLACE and 31 of BOOM, and a
-   * few on eight more. With no mask the bit decides alone, as in `isWater`.
+   * maps whose shore art lies on tiles without the bit: `[measured]`
+   * `effects/hoof-print-water.py`, over the 55 maps that are not generated at
+   * load (the six GEN* are not counted): 104 tiles of TRENCH, 80 of MEDIX, 38 of
+   * EMPLACE and 31 of BOOM, and a few on eight more. With no mask the bit decides alone, as in `isWater`.
    */
   wateryArt(x: number, z: number): boolean {
     if (this.waterMask !== null) return this.waterMask.watery(x, z)

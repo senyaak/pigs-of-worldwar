@@ -51,7 +51,7 @@ test('R2 a mark lies at half strength for 8.72 s, fades over 1.28 s and is gone 
   expect(marks.all()).toEqual([])
 })
 
-test('R2 the exe\'s defect: a mark still down when the turn changes stays up to seventy seconds', { tag: '@nodata' }, () => {
+test('R2 the exe\'s defect: a mark still down when the turn changes gains that turn\'s length', { tag: '@nodata' }, () => {
   const marks = createGroundMarks()
   // One laid with more than its ten seconds of the turn left…
   run(marks, 45)
@@ -71,6 +71,28 @@ test('R2 the exe\'s defect: a mark still down when the turn changes stays up to 
   run(marks, 1)
   expect(alphas(marks)).toEqual([30])
   run(marks, 0.3)
+  expect(marks.all()).toEqual([])
+})
+
+test('R2 a mark is carried through every turn that changes before its end, with no upper limit', { tag: '@nodata' }, () => {
+  const marks = createGroundMarks()
+  run(marks, 55)
+  marks.lay(MARK)
+  // exe: effects/hoof-print.md § A print outlives its turn — it dies when a turn's
+  // clock gets to its birth plus 1000 (0x44B440..0x44B44E), 65 s here, and each
+  // change before that puts the clock back to 0 (0x48F4E5). Two turns of 60 s
+  // after its own, and it lies at half strength 125 s after it was laid.
+  run(marks, 5)
+  for (const turn of ['first', 'second']) {
+    marks.nextTurn()
+    run(marks, 60)
+    expect(alphas(marks), `at the end of the ${turn} turn after its own`).toEqual([0x80])
+  }
+  // The first turn to run to 65 s is the end of it.
+  marks.nextTurn()
+  run(marks, 64.9)
+  expect(alphas(marks)).toEqual([10])
+  run(marks, 0.1)
   expect(marks.all()).toEqual([])
 })
 

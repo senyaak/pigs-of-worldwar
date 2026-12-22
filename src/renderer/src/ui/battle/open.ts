@@ -358,7 +358,8 @@ export const start = async (
 
   // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts),
   // the puff a target marker is made of and the prints the hooves leave
-  // (lib/game/hoofprint.ts), out of one archive (lib/game/explTims.ts). Failing an image costs what wears it and nothing else.
+  // (lib/game/hoofprint.ts), out of one archive (lib/game/explTims.ts). Failing
+  // an image costs what wears it and nothing else.
   const explTims = await staged(window.api.loadTims(EXPLTIMS_ARCHIVE))
   if (!explTims.ok) reportFailure(`opening ${name} without shadows, a target marker or hoofprints`, explTims.error)
   const explTim = (image: string, wearer: string): TimImage | null => {
