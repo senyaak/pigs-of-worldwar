@@ -51,16 +51,22 @@ section numbers are the builder's argument; the file is one higher
   `lib/game/battle/handover.ts`, `announceTurn`; `unit/sargeHints.spec.ts`.
   `[exe]`
 
-- `[gap]` **The goad does not follow this arm yet.** `sargeAtTurnStart` was
-  built on the reading that the exe says it over the computer's turn, kind 2
-  taken for the local human, and turned its two files over to fit a `[play]`
-  ruling. Kind 0 is the local human, so the exe says it over the player's own
-  turn already: file 04 (section 3) when the player LEADS on health, file 02
-  (section 1) when the player TRAILS — the remake has them the other way
-  round. The two count gates the code calls unsettled are settled by state 8:
-  file 04 also wants the computer's first side down to two pigs or fewer on
-  the map with one gone (0x49818B, 0x49819B), file 02 the player's own side
-  with three or more gone (0x498215). Nor is the goad kept off the training
-  ground — a game of more than one player goes to its own arm
-  ([sergeant-multiplayer.md](sergeant-multiplayer.md)) —
-  [#752](https://github.com/senyaak/pigs-of-worldwar/issues/752).
+- **Nor for a side with no pig on the map** (0x497FBD): the whole arm leaves
+  at once. `[exe]`
+
+- **The goad is about the player's own side, over the player's own turn**: file
+  04 (section 3) when he leads on health, file 02 (section 1) when he trails.
+  Both are strict: ahead of every other side, or behind every other
+  (0x498174, 0x498201; `winOrLose`). `lib/game/sergeant.ts`,
+  `sargeAtTurnStart`; `unit/sargeGoad.spec.ts`. `[exe]`
+
+- **File 04 also wants the enemy nearly beaten**: the computer's first side
+  with two pigs or fewer on the map and at least one gone (0x498190,
+  0x4981A0). **File 02 wants three or more of the player's own gone**
+  (0x498215), and asks nothing about the enemy. A pig still dying, or waiting
+  off the field, counts as on the map in both. `[exe]`
+
+- **One turn in four, each file's eight lines in turn.** `rand() & 3` nought
+  (0x4981AE, 0x498223), drawn only once the counts are met; the line's byte
+  steps after it is said and goes back to 1 past eight (0x4981D1, 0x498246).
+  `[exe]`
