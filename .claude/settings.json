@@ -42,5 +42,17 @@
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "senyaak-skills": {
+      "source": {
+        "source": "github",
+        "repo": "senyaak/claude-skills"
+      },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "senyaak-skills@senyaak-skills": true
   }
 }

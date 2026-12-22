@@ -7,9 +7,11 @@
 #
 # Slot n is pow-fleet-<n> and pigs-disasm-fleet-<n>, each detached at
 # origin/master; a worker branches from there per issue. The code worktree
-# gets its own node_modules. A slot's worktrees that already exist are left
-# alone and only its permissions file is rewritten, so the script is safe to
-# run again — to add slots, or to change what every slot may do.
+# gets its own node_modules and the plugin .claude/settings.json enables; a
+# slot whose plugin could not be installed is named at the end, with exit
+# code 1 (docs/fleet/project.md, Slots). A slot's worktrees that already exist
+# are left alone and only its permissions file is rewritten, so the script is
+# safe to run again — to add slots, or to change what every slot may do.
 set -euo pipefail
 
 count="${1:?usage: scripts/fleet-slots.sh <count>}"
@@ -22,6 +24,9 @@ disasm="$game/pigs-disasm"
 git -C "$code" fetch -q origin
 git -C "$disasm" fetch -q origin
 
+plugin_install="claude plugin install senyaak-skills@senyaak-skills --scope project"
+plugin_left=()
+
 for n in $(seq 1 "$count"); do
   slot="$game/pow-fleet-$n"
   if [ -e "$slot" ]; then
@@ -30,6 +35,14 @@ for n in $(seq 1 "$count"); do
     git -C "$code" worktree add -q --detach "$slot" origin/master
     (cd "$slot" && npm ci --no-audit --no-fund --loglevel=error > /dev/null)
     echo "pow-fleet-$n made"
+    # No stdin, so an install that wanted an answer is refused, not left waiting.
+    if ! command -v claude > /dev/null; then
+      echo "pow-fleet-$n: claude is not on the PATH, plugin not installed" >&2
+      plugin_left+=("$slot")
+    elif ! (cd "$slot" && $plugin_install < /dev/null); then
+      echo "pow-fleet-$n: the plugin install failed" >&2
+      plugin_left+=("$slot")
+    fi
   fi
 
   # The slot's own permissions, rewritten on every run. A fleet session has no
@@ -67,3 +80,14 @@ SETTINGS
     echo "pigs-disasm-fleet-$n made"
   fi
 done
+
+if [ "${#plugin_left[@]}" -gt 0 ]; then
+  {
+    echo "the slots are made, but the plugin is left to install by hand:"
+    echo "in a terminal where claude runs, in each folder below:"
+    echo "  $plugin_install"
+    echo "(a machine new to the plugin first: claude plugin marketplace add senyaak/claude-skills)"
+    printf '  %s\n' "${plugin_left[@]}"
+  } >&2
+  exit 1
+fi
