@@ -308,6 +308,11 @@ await letClockGo(page)              // …and it runs on from there
 - **Nothing moves between two calls**, so a reading over `page.evaluate` is as
   good as one inside the page, and `expect.poll` waits for nothing: it has no
   time to poll over. Use `advanceUntil`.
+- **A canvas is read after a view's first picture**: `drawnIn(page, 'scope')`
+  (`e2e/view.ts`) steps until the view has the camera and on to a frame drawn
+  wholly in it, and `drawnOutOf` the same once it is left. A fade or a flight is
+  stepped by the exe's own length, in `EXE_FRAME_MS`
+  (`e2e/002/target-sky.spec.ts`).
 - **`press`, `release` and `tap` step the two frames they wait for** on a held
   clock, `hold`'s duration is the game's, and `chooseSkill`, `skipTurn`,
   `landed` and the rest step as far as they need.
