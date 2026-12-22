@@ -30,13 +30,13 @@ const out = (view: PassCamera, subject: PassSubject): number =>
 const down = (pitch: number): number => ((4096 - pitch) * 360) / 4096
 
 const after = (steps: number, subject: PassSubject, ground: GroundAt = flat): PassCamera => {
-  const view = openPassCamera(subject, ground)
+  const view = openPassCamera(subject, ground, 0)
   for (let at = 0; at < steps; at++) stepPassCamera(view, subject, ground)
   return view
 }
 
 test('R1 the camera is put 1000 out in front of the pig, 768 over the ground, looking down at its body', { tag: '@nodata' }, () => {
-  const view = openPassCamera(CORPSE, flat)
+  const view = openPassCamera(CORPSE, flat, 0)
   // exe: damage/dying-camera.md § The cut, 0x4A1AB9..0x4A1C7F.
   expect(view.camera).toEqual({ x: 1000, y: 768, z: 0 })
   // exe: 0x4A1C11 — aimed at the body, back along its heading: yaw half a turn
@@ -48,7 +48,7 @@ test('R1 the camera is put 1000 out in front of the pig, 768 over the ground, lo
 
 test('R1 over a body on a hill the cut is 300 above it', { tag: '@nodata' }, () => {
   // exe: 0x4A1B97 — 0x12C above the body where that clears the floor.
-  expect(openPassCamera({ ...CORPSE, body: { x: 0, y: 2000, z: 0 } }, flat).camera.y).toBe(2300)
+  expect(openPassCamera({ ...CORPSE, body: { x: 0, y: 2000, z: 0 } }, flat, 0).camera.y).toBe(2300)
 })
 
 test('R2 from a dying pig it backs off as the replay has it, at the cut’s height', { tag: '@nodata' }, () => {
@@ -66,7 +66,7 @@ test('R2 from a dying pig it backs off as the replay has it, at the cut’s heig
     [69, 2274, 15.0],
     [101, 2914, 11.8]
   ]
-  const view = openPassCamera(CORPSE, flat)
+  const view = openPassCamera(CORPSE, flat, 0)
   let step = 0
   for (const [at, distance, degrees] of replay) {
     for (; step < at; step++) stepPassCamera(view, CORPSE, flat)
@@ -89,7 +89,7 @@ test('R2 whichever way the pig faces, it backs off in front of it', { tag: '@nod
 })
 
 test('R2 the look point goes a third of the way to a body that moves', { tag: '@nodata' }, () => {
-  const view = openPassCamera(CORPSE, flat)
+  const view = openPassCamera(CORPSE, flat, 0)
   stepPassCamera(view, { ...CORPSE, body: { x: 0, y: 160, z: 300 } }, flat)
   // exe: 0x4A0A70 at 0x4A1F9D — 0.333 of what is left, truncated.
   expect(view.look.z).toBe(99)
@@ -147,8 +147,8 @@ const rig = (): { camera: THREE.PerspectiveCamera; chase: ReturnType<typeof crea
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 4 / 3, 1, 100000)
   return { camera, chase: createChase(camera, terrain(() => 0)) }
 }
-const FIRST: Visited = { ...CORPSE, pig: 4, returns: 0 }
-const SECOND: Visited = { ...CORPSE, pig: 5, returns: 0, body: { x: 5000, y: 160, z: 2000 }, heading: 0 }
+const FIRST: Visited = { ...CORPSE, pig: 4, returns: 0, look: 0 }
+const SECOND: Visited = { ...CORPSE, pig: 5, returns: 0, look: 0, body: { x: 5000, y: 160, z: 2000 }, heading: 0 }
 
 test('R3 the rig cuts to each dying pig in turn and backs off from it from the start', { tag: '@nodata' }, () => {
   const { camera, chase } = rig()
@@ -210,4 +210,43 @@ test('back on the pig whose turn it is, the next visit is a cut again', { tag: '
   chase.reset()
   chase.visit(FIRST, FRAME_SECONDS)
   expect(camera.position.x).toBeCloseTo(1000, 6)
+})
+
+/** Mode 4's look above its subject, what a weapon put away by the clock running
+ * out leaves (exe: 0x49FCED; turns/crate-turn-camera.md, 0x494466). */
+const HAND = 0xac
+
+test('the look the mode before left is no part of the cut, and fades to 3 above as the camera backs off', { tag: '@nodata' }, () => {
+  const view = openPassCamera(CORPSE, flat, HAND)
+  const plain = openPassCamera(CORPSE, flat, 0)
+  // exe: 0x4A1C7F — the cut aims at the body and never reaches the tail.
+  expect(view.pitch).toBe(plain.pitch)
+  // exe: 0x4A0DC7..0x4A0DF1, damage/dying-camera.md — 0.333 of what is left a
+  // step, truncated: it stops at 3.
+  const tilts = Array.from({ length: 13 }, () => {
+    stepPassCamera(view, CORPSE, flat)
+    return view.tilt
+  })
+  expect(tilts).toEqual([115, 77, 52, 35, 24, 17, 12, 9, 7, 5, 4, 3, 3])
+  // exe: 0x4A0E22..0x4A0E35 — added to the pitch the camera then has.
+  const bearing = Math.atan2(view.camera.y - view.look.y, Math.hypot(view.camera.x - view.look.x, view.camera.z - view.look.z))
+  expect(4096 - view.pitch).toBeCloseTo((bearing * 4096) / (2 * Math.PI) - 3, -0.5)
+})
+
+test('the look goes on from one dying pig of the pass to the next', { tag: '@nodata' }, () => {
+  const { camera, chase } = rig()
+  const pitch = (): number => Math.asin(camera.getWorldDirection(new THREE.Vector3()).y)
+  chase.visit({ ...FIRST, look: HAND }, FRAME_SECONDS)
+  // Two steps on the first, so 77 is left (above).
+  for (let at = 0; at < 2; at++) chase.visit({ ...FIRST, look: HAND }, FRAME_SECONDS)
+  chase.visit({ ...SECOND, look: HAND }, FRAME_SECONDS)
+  const fresh = rig()
+  fresh.chase.visit({ ...SECOND, look: HAND }, FRAME_SECONDS)
+  const freshPitch = (): number => Math.asin(fresh.camera.getWorldDirection(new THREE.Vector3()).y)
+  // The cut is the same…
+  expect(pitch()).toBeCloseTo(freshPitch(), 6)
+  for (const one of [chase, fresh.chase]) for (let at = 0; at < 2; at++) one.visit({ ...SECOND, look: HAND }, FRAME_SECONDS)
+  // exe: 0x49F755 — …and mode 3 asked for in mode 3 changes nothing: after one
+  // step drawn, 52 of the first pig's against a fresh 115.
+  expect(((freshPitch() - pitch()) * 4096) / (2 * Math.PI)).toBeCloseTo(115 - 52, -0.5)
 })

@@ -12,7 +12,7 @@ import { clearHeading } from '../../../lib/game/sightline'
 import type { Blocked } from '../../../lib/game/sightline'
 import { pressEase, pressLook, pressSpot } from '../../../lib/game/pressCamera'
 import { HAND_ROWS, HandRow, elevationOfColumn } from '../../../lib/game/handRow'
-import { CHASE_LOOK, HAND_LOOK, drawnLook, easeLook, lookRadians, restingLook } from '../../../lib/game/handLook'
+import { CHASE_LOOK, HAND_LOOK, NO_LOOK, drawnLook, easeLook, lookRadians, restingLook } from '../../../lib/game/handLook'
 import type { Look } from '../../../lib/game/handLook'
 import { JET_AHEAD, JET_PITCH, JET_RANGE, JET_TURN } from '../../../lib/game/jetCamera'
 import type { PressCut, Spot } from '../../../lib/game/pressCamera'
@@ -551,11 +551,6 @@ const handRig = (
   }
 }
 
-/** The look above the subject of a view whose mode's own is not built here:
- * the `0` every `SetMode` writes first (0x49F794). Mode 4's is `HAND_LOOK`
- * and mode 0's, on a crate the camera rides (`ride`), `CHASE_LOOK`. */
-const NO_LOOK = 0
-
 /**
  * **THE ACTING PIG IS WATCHED IN MODE 4, on whichever row was stamped last.**
  * Every turn opens on the blade row (`Game::NextTurn` stamps it, 0x48FB2E, and
@@ -799,6 +794,18 @@ export interface Chase {
    */
   stand(cut: PressCut, delta: number | null): void
   /**
+   * **THE CHARGE THE CLOCK RAN OUT OVER**: the press view on a TNT still lying
+   * (lib/game/chargeCamera.ts). `middle` is the middle of its box, game space,
+   * and `heading` the way the view takes it to face; `inside` is still the
+   * acting pig's (0x4A0991). The look the view fades out is 0x46 and not mode
+   * 4's own: a shot made mode 4's subject lowers it to that first (0x49ECC3).
+   */
+  charge(middle: { x: number; y: number; z: number }, heading: number, inside: boolean, delta: number | null): void
+  /** Where the camera stands and looks, in the frame `target` takes: what the
+   * battle's follow camera goes on from (lib/game/blastCamera.ts, `setLens`).
+   * Without the shake, which is laid over the view and not part of it. */
+  lens(): TargetPose
+  /**
    * **THE TARGETING VIEW**, camera mode 9: 34 HOMING MISSILE in hand, and the
    * camera up over the field. Where it stands and looks is the engine's own,
    * stepped a frame at a time with the exe's arithmetic (lib/game/targetView.ts,
@@ -947,6 +954,42 @@ export function createChase(
       camera.lookAt(
         new THREE.Vector3(target.x, at.y + flat * Math.tan(Math.atan2(target.y - at.y, flat) + lean), target.z)
       )
+  }
+
+  /** The press view on `look`, height up (lib/game/pressCamera.ts): the pig
+   * acting a skill out, or the charge the clock ran out over. */
+  const pressOn = (look: Spot, heading: number, inside: boolean, delta: number | null): void => {
+    chasing = false
+    barrelled = null
+    visiting = null
+    const ground = (x: number, z: number): number => -query.surface(x, z)
+    const next = (from: Spot, frames: number): Spot =>
+      pressEase(from, pressSpot(from, look, heading, ground, inside), frames)
+    let eye: Spot = { x: at.x, y: at.y, z: -at.z }
+    const snap = delta === null || !snapped
+    // The look above the subject: the press view's own is none (0x49F794), so
+    // the old mode's fades out through the common tail — a third a frame,
+    // truncated, resting 3 above it (0x4A0DC7..0x4A0DF1). A snap has no old
+    // view to fade from.
+    lookToward(NO_LOOK, delta, snap)
+    if (snap) {
+      // Nowhere to glide from — a new pig, a warp: put it where the glide
+      // would come to rest.
+      eye = { x: look.x, y: look.y, z: look.z - 1 }
+      for (let frame = 0; frame < 200; frame++) {
+        const moved = next(eye, 1)
+        if (moved.x === eye.x && moved.y === eye.y && moved.z === eye.z) break
+        eye = moved
+      }
+    } else {
+      eye = next(eye, delta / FRAME_SECONDS)
+    }
+    at.set(eye.x, eye.y, -eye.z)
+    snapped = true
+    camera.position.copy(at)
+    rattle(delta)
+    // Aimed at it, with what is left of the old view's look above it.
+    aimWithLook(new THREE.Vector3(look.x, look.y, -look.z))
   }
 
   /**
@@ -1216,41 +1259,23 @@ export function createChase(
       rattle(delta)
       aimWithLook(target)
     },
+    // The view's own frame is the game's ground plane with height UP; the
+    // scene's is three's, z the game's negated (the root's half turn).
     press(feet, heading, inside, delta) {
-      chasing = false
-      barrelled = null
-      visiting = null
-      // The press view's own frame is the game's ground plane with height UP;
-      // the scene's is three's, z the game's negated (the root's half turn).
-      const look: Spot = pressLook({ x: feet.x, y: -feet.y, z: feet.z })
-      const ground = (x: number, z: number): number => -query.surface(x, z)
-      const next = (from: Spot, frames: number): Spot =>
-        pressEase(from, pressSpot(from, look, heading, ground, inside), frames)
-      let eye: Spot = { x: at.x, y: at.y, z: -at.z }
-      const snap = delta === null || !snapped
-      // The look above the pig: the press view's own is none (0x49F794), so the
-      // old mode's fades out through the common tail — a third a frame,
-      // truncated, resting 3 above the pig (0x4A0DC7..0x4A0DF1). A snap has no
-      // old view to fade from.
-      lookToward(NO_LOOK, delta, snap)
-      if (snap) {
-        // Nowhere to glide from — a new pig, a warp: put it where the glide
-        // would come to rest.
-        eye = { x: look.x, y: look.y, z: look.z - 1 }
-        for (let frame = 0; frame < 200; frame++) {
-          const moved = next(eye, 1)
-          if (moved.x === eye.x && moved.y === eye.y && moved.z === eye.z) break
-          eye = moved
-        }
-      } else {
-        eye = next(eye, delta / FRAME_SECONDS)
+      pressOn(pressLook({ x: feet.x, y: -feet.y, z: feet.z }), heading, inside, delta)
+    },
+    charge(middle, heading, inside, delta) {
+      if (above.wanted === HAND_LOOK) above = { ...above, wanted: CHASE_LOOK }
+      pressOn({ x: middle.x, y: -middle.y, z: middle.z }, heading, inside, delta)
+    },
+    lens() {
+      const forward = camera.getWorldDirection(new THREE.Vector3())
+      const units = (radians: number): number => Math.round((radians * 4096) / (2 * Math.PI)) & 4095
+      return {
+        camera: { x: at.x, y: at.y, z: -at.z },
+        yaw: units(Math.atan2(-forward.z, forward.x)),
+        pitch: units(Math.asin(forward.y))
       }
-      at.set(eye.x, eye.y, -eye.z)
-      snapped = true
-      camera.position.copy(at)
-      rattle(delta)
-      // Aimed at the pig, with what is left of the old view's look above it.
-      aimWithLook(new THREE.Vector3(look.x, look.y, -look.z))
     },
     stand(cut, delta) {
       chasing = false
@@ -1330,7 +1355,8 @@ export function createChase(
       // The collision ground, `Map::SampleHeight` (0x4A5140), height up.
       const ground = (x: number, z: number): number => -query.height(x, z)
       if (visiting === null || visiting.pig !== subject.pig) {
-        const now = openPassCamera(subject, ground)
+        // The look above goes on from the last pig of the pass (0x49F755).
+        const now = openPassCamera(subject, ground, visiting === null ? subject.look : visiting.now.tilt)
         visiting = { pig: subject.pig, returns: subject.returns, before: now, now, clock: 0 }
       } else if (visiting.returns !== subject.returns) {
         const now = { ...visiting.now }
@@ -1347,7 +1373,8 @@ export function createChase(
           visiting.clock -= 1
         }
       }
-      // Mode 3 has no look of its own above the subject (0x49F794).
+      // Mode 3 has no look of its own above the subject (0x49F794); the one it
+      // eases out is its camera's (lib/game/passCamera.ts, `tilt`).
       above = restingLook(NO_LOOK)
       const { before, now, clock } = visiting
       const between = (from: number, to: number): number => from + (to - from) * clock

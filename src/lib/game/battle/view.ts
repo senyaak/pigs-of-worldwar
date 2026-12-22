@@ -36,7 +36,8 @@ const visitedOf = (core: BattleCore): Visited | null => {
     heading: pig.heading,
     fallen: isDead(pig),
     inside: indoors.inside(game.currentPig) !== null,
-    returns: state.cameraReturns
+    returns: state.cameraReturns,
+    look: state.leftLook
   }
 }
 

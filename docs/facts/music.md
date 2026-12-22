@@ -79,4 +79,11 @@ file holds the disc itself, the end of a battle and the front end's piece.
   ([sergeant-promotion-hint.md](sergeant-promotion-hint.md)).
 - `[gap]` **MASTER moved on the VOLUME screen does not put the piece at
   100.** In the exe the playing piece then plays at full × MASTER until the
-  keeper next restarts it. `anim/cd-music.md` § The level, 0x42B451.
+  keeper next restarts it. `anim/cd-music.md` § The level, 0x42B451;
+  senyaak/pigs-of-worldwar#879.
+- `[gap]` **The front end's first Track02 is played before MASTER is set.** The
+  exe plays it on a sound manager just built, at MASTER 100 (0x4398FD,
+  0x426D36..0x426D43), and hands the engine the menus' MASTER after it
+  (0x426E2F, 0x426E86), which a playing piece does not follow: it is louder
+  than the keeper's later ones. Here the piece follows MASTER at once.
+  `anim/cd-music.md` § The level; senyaak/pigs-of-worldwar#879.

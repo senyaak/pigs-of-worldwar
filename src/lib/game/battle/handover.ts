@@ -371,6 +371,11 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   state.aftermath = null
   state.pending.length = 0
   state.spent = false
+  // …and so has its run-out, and what that left (`Game::NextTurn`, 0x48F66A;
+  // lib/game/battle/runOut.ts).
+  state.clockOut = false
+  state.mineOwed = false
+  state.leftLook = 0
   // …and the turn clock's hold goes down with the turn (`Game::NextTurn`,
   // 0x48F591; lib/game/clockHold.ts).
   state.clockHold = ClockHold.Down
@@ -404,6 +409,8 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   // end of the wait moves it on (`objects/airship-camera.md` § When it hands
   // back, 0x497760; lib/game/strikeCamera.ts).
   core.strikeCamera.clear()
+  // …and the one on a charge the clock ran out over (lib/game/chargeCamera.ts).
+  core.chargeCamera.clear()
   // …and so is the one a blast took, after the suicide's cut short has gone
   // off above: the next turn's camera takes over (lib/game/blastCamera.ts).
   core.blastCamera.reset()

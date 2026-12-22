@@ -6,8 +6,11 @@
 // only the whole battle can show, on CAMP's signpost: its mesh goes with the body,
 // turned as it is, and the picture has it there and no longer where it stood.
 //
-// Nothing in a battle knocks a piece loose yet (senyaak/pigs-of-worldwar#590), so the
-// spec wakes it through the debug surface.
+// …and on RIDGE's house, a floor whose wall is knocked out from under it comes down by
+// itself (`objects/breakable-wake.md`; unit/nudge.spec.ts has the numbers).
+//
+// The spec wakes the first piece through the debug surface, with a motion of its own
+// choosing.
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'
@@ -171,5 +174,44 @@ test('a signpost knocked loose flies, lies down where it lands and wears out', a
       { timeout: 20_000, message: 'the sign never wore out' }
     )
     .toBe(false)
+  expect(app.errors()).toEqual([])
+})
+
+test('a wall knocked out from under a floor brings the floor down', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  const { objects } = await loadMapObjects(path.join(GAME_DIR, 'Maps', 'RIDGE.POG'))
+  const find = (name: string) => {
+    const one = objects.find((each) => each.name === name)
+    if (one === undefined) throw new Error(`RIDGE places no ${name}`)
+    return one
+  }
+  const floor = find('STF03PPP')
+  const wall = find('STW05_W_')
+
+  await openBattle(page, 'RIDGE')
+  const stood = await drawn(page, floor.id)
+  if (stood === null) throw new Error('the floor is not drawn')
+  await picture(page, stood.centreWorld, 'floor-standing.png')
+
+  // Out from under it, 60 a frame.
+  const away = { x: wall.x - floor.x, z: wall.z - floor.z }
+  const by = 60 / Math.hypot(away.x, away.z)
+  await page.evaluate(
+    ([id, x, z]) => {
+      const { debug } = (window as unknown as { pow: { debug: LooseDebug } }).pow
+      debug.wakePiece(id, { x, y: 0, z }, { x: 0, y: 0, z: 0 })
+    },
+    [wall.id, away.x * by, away.z * by] as const
+  )
+  // exe: 0x4A9DF3 — nobody touches the floor: two to nine frames, and it falls.
+  await expect
+    .poll(async () => ((await drawn(page, floor.id))?.centre.y ?? stood.centre.y) - stood.centre.y, {
+      timeout: 10_000,
+      intervals: [15],
+      message: 'the floor never came down'
+    })
+    .toBeGreaterThan(60)
+  await picture(page, stood.centreWorld, 'floor-coming-down.png')
   expect(app.errors()).toEqual([])
 })

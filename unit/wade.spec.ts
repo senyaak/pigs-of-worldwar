@@ -129,12 +129,12 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     // holds the wait (lib/game/hullWater.ts).
     hullWater: { holding: () => false },
     // …and no breakable is loose (lib/game/wokenPieces.ts).
-    woken: { awake: () => 0 },
+    woken: { awake: () => 0, counting: () => false },
     indoors: { all: () => [] },
     ejects: { live: () => 0 },
     effects: { busy: () => false },
     shots: { busy: () => false },
-    grenades: { live: () => 0, thrown: () => 0, all: () => [] },
+    grenades: { laid: () => null, live: () => 0, thrown: () => 0, all: () => [] },
     mines: { live: () => 0, bedAll: () => {} },
     corpses: { playing: () => 0, mark: () => {} },
     numbers: { live: () => 0 },
@@ -439,12 +439,12 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     // holds the wait (lib/game/hullWater.ts).
     hullWater: { holding: () => false },
     // …and no breakable is loose (lib/game/wokenPieces.ts).
-    woken: { awake: () => 0 },
+    woken: { awake: () => 0, counting: () => false },
     indoors: { all: () => [] },
     ejects: { live: () => 0 },
     effects: { busy: () => false },
     shots: { busy: () => false },
-    grenades: { live: () => 0, thrown: () => 0, all: () => [] },
+    grenades: { laid: () => null, live: () => 0, thrown: () => 0, all: () => [] },
     mines: { live: () => 0, bedAll: () => {} },
     corpses: { playing: () => 0, mark: () => {} },
     numbers: { live: () => 0 },
