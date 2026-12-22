@@ -64,7 +64,8 @@ test('R1 GENERATE opens RANDOM GENERATED LEVEL\'s six items; R2 RANDOM starts a 
   // exe: 0x4A68D0 — every side that was set up, its pigs dropped.
   expect(squads.length).toBe(2)
   for (const squad of squads) expect(squad.pigs.length).toBeGreaterThan(0)
-  await page.waitForTimeout(3000)
+  // The picture waits for nothing: on a generated level the pigs stand where
+  // they were dropped from the first frame (docs/facts/generated-level.md).
   await page.screenshot({ path: 'test-results/generate-random-battle.png' })
   await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()

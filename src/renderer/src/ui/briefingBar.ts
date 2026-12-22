@@ -108,8 +108,16 @@ export interface BriefingBar {
   draw(context: CanvasRenderingContext2D, viewWidth: number): void
   /** Whether a line is up or waiting — the tutorial script's cue to wait. */
   busy(): boolean
+  /** The line on show and where it starts, in pixels right of its window's left
+   * edge; null while the bar is still dropping, for a strip, and with no line. */
+  line(): BarLine | null
   /** Drop everything: the battle is no longer the view. */
   clear(): void
+}
+
+export interface BarLine {
+  text: string
+  x: number
 }
 
 /** How far one character moves the pen: its own width less the kern, and a
@@ -349,6 +357,8 @@ export function createBriefingBar(): BriefingBar {
     },
 
     busy: () => phase !== 'idle' || queue.length > 0,
+
+    line: () => (phase === 'showing' && line !== '' ? { text: line, x: offset - progress } : null),
 
     clear() {
       queue.length = 0

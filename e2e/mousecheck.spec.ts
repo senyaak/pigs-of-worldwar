@@ -19,11 +19,26 @@ import path from 'node:path'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 
 import { test, expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { GAME_DIR, launchApp, TMP } from './launch'
-import { choose, FIRST_ARMY, nameTeam, saveArmy } from './menu'
+import { choose, FIRST_ARMY, leaveSquad, nameTeam, saveArmy } from './menu'
 
 const ENV_DIR = path.join(TMP, 'mousecheck')
+
+/** The screen has driven in and stands, so a click on it is taken. */
+const stands = (page: Page, screen: 'menu' | 'playerScreen' | 'loadScreen'): Promise<void> =>
+  expect
+    .poll(
+      () =>
+        page.evaluate((which) => {
+          const view = window.pow ? window.pow[which] : undefined
+          if (!view) throw new Error(`window.pow.${which} is missing`)
+          return view.flipping()
+        }, screen),
+      { message: `${screen} is still driving in` }
+    )
+    .toBe(false)
 
 test('the mouse drives the menu and the load slots', async () => {
   test.setTimeout(180_000)
@@ -51,7 +66,7 @@ test('the mouse drives the menu and the load slots', async () => {
       )
 
     // 1. The MENU by mouse alone: ONE PLAYER is the lit top bar.
-    await page.waitForTimeout(2500) // the machine drives in
+    await stands(page, 'menu')
     const bar = await point('menu-screen', 364, 192)
     await page.mouse.move(bar.x - 3, bar.y)
     await page.mouse.move(bar.x, bar.y)
@@ -64,38 +79,18 @@ test('the mouse drives the menu and the load slots', async () => {
     await choose(page, FIRST_ARMY, 'teamScreen')
     await nameTeam(page, 'MOUSE')
     await expect(page.locator('#player')).toBeVisible()
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            (window as unknown as { pow?: { playerScreen?: { flipping(): boolean } } }).pow
-              ?.playerScreen?.flipping() ?? true
-        )
-      )
-      .toBe(false)
+    await stands(page, 'playerScreen')
 
     // 3. The LOAD screen: the click on the lit occupied slot loads it, the
     // first one, saved there by keys.
     await saveArmy(page, 0)
-    for (let hop = 0; hop < 6; hop++) {
-      if (await page.locator('#menu').isVisible()) break
-      await page.keyboard.press('Escape')
-      await page.waitForTimeout(900)
-    }
-    await expect(page.locator('#menu')).toBeVisible()
+    await stands(page, 'playerScreen')
+    await leaveSquad(page)
     await choose(page, 'ONE PLAYER')
     await expect(page.locator('#oneplayer')).toBeVisible()
     await choose(page, 'LOAD GAME', 'onePlayer')
     await expect(page.locator('#load')).toBeVisible()
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            (window as unknown as { pow?: { loadScreen?: { flipping(): boolean } } }).pow
-              ?.loadScreen?.flipping() ?? true
-        )
-      )
-      .toBe(false)
+    await stands(page, 'loadScreen')
     const slot = await point('load-screen', 234, 120)
     await page.mouse.move(slot.x - 3, slot.y)
     await page.mouse.move(slot.x, slot.y)
