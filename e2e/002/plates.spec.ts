@@ -16,7 +16,9 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '../app'
 import { beginTurn, hud, press, release, tap, warp } from '../controller'
 import { GAME_DIR } from '../launch'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
+import { EXE_FRAME_MS } from '../view'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { FULLY_IN } from '../../src/lib/game/platesUp'
 import { TerrainQuery } from '../../src/lib/game/terrain'
@@ -109,16 +111,18 @@ test('a swimming pig keeps its plate while the camera moves, and a walking one d
 test('the pause has the plates up while its camera flies', async ({ app }) => {
   const { page } = app
   await openBattle(page)
+  await holdClock(page)
   await press(page, 'turnLeft')
-  await expect.poll(async () => (await hud(page)).plates).toBe(0)
+  await advanceUntil(page, 'the plates out', async () => (await hud(page)).plates === 0)
   await release(page, 'turnLeft')
   // exe: 0x49205F the pause's camera is mode 7, and 0x4A0E83 holds the plates up
   // in it on every step, flying or not.
   await tap(page, 'pause')
-  await expect.poll(async () => (await hud(page)).plates, { message: 'up under the pause' }).toBe(FULLY_IN)
+  await advanceUntil(page, 'the plates up under the pause', async () => (await hud(page)).plates === FULLY_IN)
   const eye = (): Promise<{ x: number; z: number }> => page.evaluate(() => window.pow!.debug!.camera())
   const was = await eye()
-  await page.waitForTimeout(500)
+  // exe: 0x4A4E5E — mode 7's bearing goes up on every frame: ten of them.
+  await advance(page, 10 * EXE_FRAME_MS)
   const now = await eye()
   expect(Math.hypot(now.x - was.x, now.z - was.z), 'the camera flies').toBeGreaterThan(10)
   expect((await hud(page)).plates, 'and they stay up').toBe(FULLY_IN)

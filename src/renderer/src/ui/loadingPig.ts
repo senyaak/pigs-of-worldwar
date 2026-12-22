@@ -115,12 +115,12 @@ export function initLoadingPig(detail: DetailInForce): LoadingPig {
     const known = dressed.get(skin)
     if (known) return known
     // Class 0 is kind 1 (0x4C2E50), the grunt.
-    const loaded = await loadBodies(GRUNT_ART, skin)
+    const loaded = await loadBodies([GRUNT_ART], skin)
     if (!loaded.ok) {
       reportFailure(`loading the load screen pig in skin ${skin}`, loaded.error)
       return null
     }
-    const parts = { arts: loaded.arts, skeleton: loaded.skeleton }
+    const parts = { arts: loaded.arts[0], skeleton: loaded.skeleton }
     dressed.set(skin, parts)
     return parts
   }
