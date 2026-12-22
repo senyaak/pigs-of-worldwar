@@ -94,6 +94,8 @@
   ([../ambient-airship.md](../ambient-airship.md)).
   `objects/airship-hits.md`, 0x499EE1, 0x4A8B00; `lib/game/airships.ts`,
   `unit/strikeAirshipHits.spec.ts`.
+- `[exe]` **A pig close enough can get into it**, and is left hanging where it was:
+  [../airship-boarding.md](../airship-boarding.md).
 - `[exe]` **The press leaves the target marker**, effect 5, at the point
   (0x494009, `effects/marker.md`): the one 34's placement leaves
   ([homing-missile.md](homing-missile.md)). `lib/game/targetMarker.ts`.
