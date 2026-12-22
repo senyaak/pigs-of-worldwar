@@ -338,18 +338,23 @@ test.describe('R5 two in the air', () => {
     })
   }
 
-  test('neither is thrown off the other, nor loses a point', { tag: '@nodata' }, () => {
-    const scene = battle()
-    const { engine, one, two } = scene
-    one.position = { x: 0, y: -1500, z: 2000 }
-    engine.battle.fling(one, { vx: 0, vy: 0, vz: 0 })
-    over(scene, two, one, { above: 1, down: 40 })
-    scene.until(() => engine.battle.motion(one).vy > fromExeSpeed(20), 'they met')
-    scene.step(10)
-    // exe: 0x479AD4 — the gate refuses a body awake.
-    expect([...scene.throws(one), ...scene.throws(two)]).toEqual([])
-    expect([...scene.blows(one), ...scene.blows(two)]).toEqual([])
-  })
+  for (const [name, falling, down] of [
+    ['a plain fall onto the other', true, 40],
+    ['a thrown pig slow enough to settle', false, 5]
+  ] as const) {
+    test(`neither is thrown off the other, nor loses a point: ${name}`, { tag: '@nodata' }, () => {
+      const scene = battle()
+      const { engine, one, two } = scene
+      one.position = { x: 0, y: -1500, z: 2000 }
+      engine.battle.fling(one, { vx: 0, vy: 0, vz: 0 })
+      over(scene, two, one, { above: 1, down, falling })
+      scene.until(() => engine.battle.motion(one).vy > engine.battle.motion(two).vy, 'they met')
+      scene.step(10)
+      // exe: 0x479AD4 — the gate refuses a body awake.
+      expect([...scene.throws(one), ...scene.throws(two)]).toEqual([])
+      expect([...scene.blows(one), ...scene.blows(two)]).toEqual([])
+    })
+  }
 })
 
 test.describe('R6 no pig comes to rest standing on another', () => {
