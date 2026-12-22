@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const CHECKS = ['boundaries', 'catches', 'listings', 'links', 'typecheck']
+export const CHECKS = ['boundaries', 'catches', 'listings', 'links', 'typecheck', 'waits']
 
 function runCheck(check, root, env) {
   return new Promise((done, failed) => {

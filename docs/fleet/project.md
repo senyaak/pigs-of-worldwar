@@ -249,9 +249,9 @@ npm run build > _tmp/build.log 2>&1
 npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 2>&1
 ```
 
-- **`verify` is the five quick checks side by side** (`scripts/verify.mjs`):
-  `boundaries`, `catches`, `listings`, `links` and `typecheck`, each also a
-  script of its own.
+- **`verify` is the six quick checks side by side** (`scripts/verify.mjs`):
+  `boundaries`, `catches`, `listings`, `links`, `typecheck` and `waits`, each
+  also a script of its own.
 - **`git push` runs `verify` by itself** (`.githooks/pre-push`), over the last
   commit it would publish and not over the working tree, and `listings` over
   every commit it would publish. When one fails nothing is pushed: fix it,
