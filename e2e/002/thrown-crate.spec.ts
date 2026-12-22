@@ -44,9 +44,11 @@ const HALF = 96
 /** The crate of the row looked at: six thousand from the acting pig, out of the
  * blast's reach. */
 const ROW = 12
-/** The dummy this far to the crate's side, on the side away from its signpost:
- * inside the blast's 0x400, and clear of the crate's box. */
-const BESIDE = 400
+/** The dummy this far to the crate's side, between it and its signpost and clear of
+ * both boxes: the crate flies away from the sign, over open ground. The blast throws
+ * it up at some 90 a frame there (exe: 0xCB2 over 0x400 and the mass 60, 0x40A500),
+ * which gravity's 10 turns some 370 up. */
+const BESIDE = 230
 
 const woken = (page: Page, id: number): Promise<Woken | null> =>
   page.evaluate(
@@ -99,24 +101,24 @@ test("#1075 R1: a corpse's blast throws the crate beside it, and it lies where i
       debug.standPig(dummy, x, z)
       debug.fell(dummy)
     },
-    { x: place.x - BESIDE, z: place.z }
+    { x: place.x + BESIDE, z: place.z }
   )
 
   // exe: 0x40A309 — asleep until the blast wakes it; 0x40A500 — up, and away from the
-  // blast along x. Looked at once it is a crate's height clear of where it stood.
+  // blast along x. Looked at once it is its own height clear of where it stood.
   let air: Woken | null = null
   await advanceUntil(
     page,
     'the crate in the air',
     async () => {
       air = (await woken(page, crate.id)) ?? air
-      return air !== null && air.y < stood.y - 4 * HALF
+      return air !== null && air.y < stood.y - 3 * HALF
     },
     20_000
   )
   if (air === null) throw new Error('the crate was never woken')
   const flying: Woken = air
-  expect(flying.x).toBeGreaterThan(stood.x)
+  expect(flying.x).toBeLessThan(stood.x)
   expect(await share(page, flying, crate.id), 'the flying crate, drawn where the engine has it').toBeGreaterThan(1 / 8)
   expect(await share(page, stood, crate.id), 'no crate drawn where it stood').toBe(0)
   await picture(page, eyeOn(world(flying)), world(flying), 'thrown-crate/flying.png')
@@ -139,7 +141,7 @@ test("#1075 R1: a corpse's blast throws the crate beside it, and it lies where i
     { x: last.x, z: last.z }
   )
   expect(Math.hypot(rest.x - last.x, rest.z - last.z)).toBeLessThan(100)
-  expect(rest.x, 'thrown clear of where it stood').toBeGreaterThan(stood.x + 2 * HALF)
+  expect(rest.x, 'thrown clear of where it stood').toBeLessThan(stood.x - 4 * HALF)
   // The ground is flat here: down on it, its own height over it but the 1 to 2 the
   // box test leaves it sunk (0x40E875).
   expect(Math.abs(rest.y - stood.y)).toBeLessThanOrEqual(2)
