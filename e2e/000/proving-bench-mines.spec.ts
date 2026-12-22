@@ -389,10 +389,12 @@ test('37 TNT: a 175-frame fuse, 50 points over a 2048 field', async () => {
   expectThrow(target.throws[0], target.from[0], 5200, 2048)
   expect(target.throws[0].up / 2).toBeLessThan(5200 / 30 - 3)
 
-  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 2048 + 195.96 - 512 is 1731, cut;
-  // 0x477C4A: 14.91 here, cut to 14.
-  expect(inside.damage).toEqual([14])
-  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R from the burst, 38.0 here.
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 2048 + 195.96 - 512 is 1731, cut.
+  // 2127 across and 56.5 up is 2127.7 from the burst. weapons/fire/damage.md,
+  // 0x48CC5D..0x48CC6F: what 6400 loses there is 3 · 1615 · 6400 / (4 · 1731), cut to
+  // 4478, and the 1922 left is 15 points (0x477C4A).
+  expect(inside.damage).toEqual([15])
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R from the burst, 38.3 here.
   expect(inside.throws).toHaveLength(1)
   expectThrow(inside.throws[0], inside.from[0], 5200, 2048)
   expect(outside.damage).toEqual([])
