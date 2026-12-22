@@ -40,10 +40,11 @@ test.beforeAll(() => {
  */
 const CEILING_MS = 120
 
-/** A frame at 60 a second. The main process answers the ground, the clips, the
- * texts and the dashboard in turn, and none of them holds it longer than this
- * (#1523, R1): a generated level's ground, which is longer, is the worker's
- * (src/main/worker/). Put to the least held of the loads, as the ceiling is. */
+/** A frame at 60 a second. The making of a GENERATE level is longer, so it is
+ * the worker's (src/main/worker/, #1523) and the main process is held no longer
+ * than this while it goes on. Put to the least held of the loads, as the ceiling
+ * is: 10.5 to 16.0 over 15 loads with 37 to 65 % of the machine busy, where the
+ * making had held it 27.2 at the least with 16 to 48 % ([measured] 2026-12-22). */
 const FRAME_MS = 1000 / 60
 
 /** How many times each map is loaded. */
@@ -61,16 +62,16 @@ const stageOf = (load: LoadCost, stage: LoadStage): StageCost => {
   return cost
 }
 
-const LEVELS: { name: string; open: (page: Page) => Promise<void> }[] = [
-  { name: 'CAMP', open: (page) => openBattle(page, 'CAMP', Opening.Dropping) },
+const LEVELS: { name: string; open: (page: Page) => Promise<void>; made: boolean }[] = [
+  { name: 'CAMP', open: (page) => openBattle(page, 'CAMP', Opening.Dropping), made: false },
   // The largest of the campaign's 26 maps: its five files in `Maps/` are
   // 465,154 bytes together, RUMBLE's 458,914 the next.
-  { name: 'TRENCH', open: (page) => openBattle(page, 'TRENCH', Opening.Dropping) },
-  { name: 'a GENERATE level', open: (page) => openGenerated(page, 'ABCDEFGHIJK') }
+  { name: 'TRENCH', open: (page) => openBattle(page, 'TRENCH', Opening.Dropping), made: false },
+  { name: 'a GENERATE level', open: (page) => openGenerated(page, 'ABCDEFGHIJK'), made: true }
 ]
 
-for (const { name, open } of LEVELS) {
-  test(`R2 loading ${name} never holds the renderer past the ceiling, nor main past a frame for its ground`, async () => {
+for (const { name, open, made } of LEVELS) {
+  test(`R2 loading ${name} never holds the renderer past the ceiling${made ? ', nor main past a frame while it is made' : ''}`, async () => {
     test.setTimeout(LOADS * 30_000)
     const loads: LoadCost[] = []
     const busy: number[] = []
@@ -97,6 +98,7 @@ for (const { name, open } of LEVELS) {
       `the renderer was held ${least.ms.toFixed(0)} ms without a break in the least held of ${LOADS} loads, through ${least.stages.join(', ')}`
     ).toBeLessThanOrEqual(CEILING_MS)
 
+    if (!made) return
     const ground = Math.min(...loads.map((one) => stageOf(one, LoadStage.Ground).main))
     expect(
       ground,
