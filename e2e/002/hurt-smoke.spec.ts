@@ -25,11 +25,19 @@
 // throw on a cold map (exe: weapons/fire/throw-sounds.md, 0x473BD3 and
 // 0x4755CE..0x4755E8; lib/game/heave.ts): at frame 10 of clip 19, four frames
 // before the grenade leaves the hand. The last test reads that one on the canvas.
+//
+// It is not the only grey puff there (docs/facts/clip-sounds.md). A human's pig
+// flaps twice as its turn opens, a puff of dust at the hand each time; and on a cold
+// map STANDING 1, which a pig with a grenade in its hand loops, breathes one a pass.
+// So the last test lets the opening play out and throws in the gap between two of
+// those breaths, on the held clock.
 
 import { existsSync } from 'node:fs'
 
+import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 import { expect, test } from '../app'
 import { press, release, warp, weaponOut } from '../controller'
+import { advanceUntil, holdClock } from '../heldClock'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 
@@ -55,6 +63,7 @@ interface Debug {
   grenades(): unknown[]
   holding(): number | null
   hurtSmoke(): Particle[]
+  pose(): { clip: number | null; elapsed: number }
   smoking(): { pig: number; left: number }[]
   paintHurtSmoke(live: boolean): void
   paintPigs(live: boolean): void
@@ -69,6 +78,15 @@ interface Pow {
 }
 
 const GRENADE = 19
+
+/** STANDING 1, which a pig with a weapon in its hand stands in, pass after pass
+ * (exe: anim/idle.md, 0x472139 and 0x4721CE; anim/standing-arm.md, 0x46F249). */
+const STANDING = 27
+/** "Using Grenade", the throw (exe: weapons/fire/throw-sounds.md). */
+const THROWING = 19
+/** Where the throw heaves: event 22 at phase 1170 of 4096, in a clip of 35 frames
+ * (exe: weapons/fire/throw-sounds.md, the clip's table). */
+const HEAVE_FRAME = (1170 / 4096) * 35
 
 /** exe: effects/hurt-smoke.md — type 0x12's colour, 0x4210, (16, 16, 16). */
 const PUFF_GREY: Rgb = [16, 16, 16]
@@ -242,6 +260,15 @@ const pause = (page: Page, wanted: boolean): Promise<void> =>
 const puffsUp = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.hurtSmoke().length)
 
+/** The acting pig's clip, how many of the clip's frames it is into it, and the
+ * puffs' particles by age: all of one step. */
+const breathing = (page: Page): Promise<{ clip: number | null; frame: number; ages: number[] }> =>
+  page.evaluate((frameSeconds) => {
+    const { debug } = (window as unknown as { pow: Pow }).pow
+    const { clip, elapsed } = debug.pose()
+    return { clip, frame: elapsed / frameSeconds, ages: debug.hurtSmoke().map((one) => one.age) }
+  }, FRAME_SECONDS)
+
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
     throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
@@ -312,16 +339,39 @@ test('R3 a pig throwing on a cold map breathes a grey puff, on the canvas', asyn
   expect(await page.evaluate((s) => (window as unknown as { pow: Pow }).pow.give(s), GRENADE)).toBe(true)
   await expect.poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.holding())).toBe(GRENADE)
   await weaponOut(page)
-  expect(await puffsUp(page), 'nothing smokes before the throw').toBe(0)
+
+  // The turn's opening clip flaps twice, a puff of the same grey dust at the second
+  // hand each time (exe: anim/clip-event-sounds.md, event 56 at frames 14 and 29 of
+  // clip 55's 45, 0x4749E5), so the pig is let get to its stand first.
+  //
+  // And it breathes the same puff as it stands, once a pass of its clip: event 26
+  // at frame 32.8 of 36, whose emitter runs before the test of the fatigue the
+  // sound waits for (exe: anim/clip-event-sounds.md, 0x473D5C before 0x473D67). One
+  // is let come and go, and the next is most of a pass away: longer than the ten
+  // frames a press waits before the throw (exe: weapons/fire/may-act.md, 0x469374).
+  await holdClock(page)
+  await advanceUntil(page, 'the pig to stand with nothing in the air', async () => {
+    const { clip, ages } = await breathing(page)
+    return clip === STANDING && ages.length === 0
+  })
+  await advanceUntil(page, 'the breath of the standing pig', async () => (await puffsUp(page)) > 0)
+  await advanceUntil(page, 'that breath to be gone', async () => (await puffsUp(page)) === 0)
 
   // A bare tap throws it at the pig's feet; the breath comes at frame 10 of the
   // throwing clip, four frames before the grenade leaves (anim/key-events.js).
-  await watchForAPuff(page, PUFF_GREY)
   await press(page, 'fire')
   await release(page, 'fire')
-  const outcome = await puffOutcome(page)
-  expect(outcome, 'the heave breathed no puff').toBe('puff')
-  // Frozen while the grenade is still in the hand: no blast has hurt anybody, so
+  await advanceUntil(page, 'the throw', async () => (await breathing(page)).clip === THROWING)
+  expect(await puffsUp(page), 'nothing smokes as the throw begins').toBe(0)
+  await advanceUntil(page, 'the breath of the heave', async () => (await puffsUp(page)) > 0)
+  const heaved = await breathing(page)
+  expect(heaved.clip, 'the puff came after the throw').toBe(THROWING)
+  expect(heaved.frame, 'the puff came before the heave').toBeGreaterThanOrEqual(HEAVE_FRAME)
+  expect(heaved.frame, 'the puff came after the heave').toBeLessThan(HEAVE_FRAME + 1)
+  await advanceUntil(page, 'the breath to swell', async () =>
+    (await breathing(page)).ages.some((age) => age >= FROZEN_AGE)
+  )
+  // Held while the grenade is still in the hand: no blast has hurt anybody, so
   // the grey puff on the field is the breath.
   expect(await page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.grenades().length)).toBe(0)
 
@@ -335,7 +385,6 @@ test('R3 a pig throwing on a cold map breathes a grey puff, on the canvas', asyn
   }
   if (best === null) throw new Error('no look was taken')
   expect(best.shown, 'the breath is not on the canvas from any side').toBeGreaterThanOrEqual(SHOWN_FLOOR)
-  await pause(page, false)
 
   expect(app.errors()).toEqual([])
 })

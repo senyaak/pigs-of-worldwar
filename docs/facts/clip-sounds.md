@@ -59,6 +59,12 @@ setter does. Code: `src/lib/game/clipNoiseRows.ts` (the rows),
   first hand, a dust puff) and mutters half the time; the hot idle 76 pants
   once (`P_PANT` at 30/100) and fans, `P_FLAP1` at 20, 99..102, at the second
   hand.
+- `[exe]` **So a pig standing on a cold map breathes a puff every second and a
+  half, a weapon in its hand or not**: STANDING 1 (27) carries event 26 at frame
+  32.8 of its 36, and the stand loops for a drawn weapon too, while none of its
+  actions is under way (0x46F249; `anim/standing-arm.md` § The stand). A check
+  that looks for another grey puff there waits for this one to go
+  (`e2e/002/hurt-smoke.spec.ts`, which throws in the gap between two).
 - `[exe]` **The itch (56)**, the one-in-45 pick and the computer's thinking
   pig empty-handed, is five `P_ITCH` at the first hand and two `P_BRUSH` at the
   second, a dust puff each.
@@ -75,7 +81,8 @@ setter does. Code: `src/lib/game/clipNoiseRows.ts` (the rows),
 - `[exe]` **In the air**: FLYING 38 flaps (`P_FLAP1` at 20 at the second hand)
   once a pass of its eight frames; BOUNCING ON B-HIND 39 thuds, `I_PICKUP` at
   50, 95..126, on the ground under it, once a pass of its twenty. A human pig
-  opening its turn (55) flaps twice.
+  opening its turn (55) flaps twice, at frames 14 and 29 of 45. Every flap puts
+  a grey dust puff at that hand, whatever the map (0x4749E5).
 - `[exe]` **Death**: 57 and 59 end with `I_PICKUP` at 50 on the ground and
   `P_BREAT1` at 40..55, 90..121, from the snout (event 66); the deaths sigh
   only when tired; no death clip groans.
