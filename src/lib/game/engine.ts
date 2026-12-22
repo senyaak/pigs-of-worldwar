@@ -70,6 +70,7 @@ import type { AnimalFlock } from './animalFlock'
 import { thingsOf } from './animalThings'
 import { isFishRecord } from './animals'
 import type { AmbientAirships } from './ambientAirships'
+import { createChargeCamera } from './chargeCamera'
 import { createStrikeCamera, strikeShot } from './strikeCamera'
 import { createBlastCamera } from './blastCamera'
 import { createJetpack, packBody } from './jetpack'
@@ -1161,6 +1162,9 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the camera each one takes as it is sent, which hands on to mode 2
    * at its bomb's end (lib/game/strikeCamera.ts). */
   const strikeCamera = createStrikeCamera({ blast: blastCamera })
+  /** …and the one on a charge still lying as the clock runs out, which hands on
+   * to mode 2 the same way (lib/game/chargeCamera.ts). */
+  const chargeCamera = createChargeCamera({ blast: blastCamera })
   const airships = createAirships(
     {
       ceiling: query.peak,
@@ -1580,6 +1584,7 @@ export function createEngine(parts: EngineParts): Engine {
     ambient,
     animals,
     strikeCamera,
+    chargeCamera,
     blastCamera,
     hullWater,
     hulls: buildings.hulls,
@@ -1695,6 +1700,8 @@ export function createEngine(parts: EngineParts): Engine {
     // …and the camera on the bomb it follows, which takes its droplet or its
     // burst once it is gone.
     strikeCamera.update(grenades)
+    // …and on the charge, once that is over.
+    chargeCamera.update(grenades)
     mines.update(STEP_SECONDS)
     // …and the tail of every projectile's update: the box round it, cleared
     // first if one has gone off (lib/game/cowerBox.ts).
@@ -1925,6 +1932,7 @@ export function createEngine(parts: EngineParts): Engine {
         ambient: ambient.view(),
         animals: animals.view(),
         strike: strikeShot(strikeCamera.view()),
+        charge: chargeCamera.view(),
         blast: blastCamera.pose(),
         crates: [
           ...airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),

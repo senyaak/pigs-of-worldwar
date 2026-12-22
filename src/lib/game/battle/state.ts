@@ -165,6 +165,17 @@ export interface BattleState {
   /** Whether the weapon in hand has been USED, and so the turn is over as soon
    * as the world it disturbed goes quiet (lib/game/spend.ts). */
   spent: boolean
+  /** The clock has run out this turn, the exe's `[game+0x4F9]`: up from the
+   * first run-out, whichever way the turn goes on, to the handover (0x4901A4,
+   * 0x49015F; 0x48F66A), so its sound and its camera come once. */
+  clockOut: boolean
+  /** It ran out in a mine's clip, whose end still owes the pig four seconds
+   * (lib/game/battle/runOut.ts). */
+  mineOwed: boolean
+  /** The look above the pig the camera mode the turn ended in left, 4096ths:
+   * mode 4's after a weapon put away by the clock running out, else none
+   * (lib/game/battle/runOut.ts, lib/game/passCamera.ts). */
+  leftLook: number
   /** The turn clock's hold, the exe's `[game+0x4D8]` (lib/game/clockHold.ts):
    * raised by a press of FIRE and by the end of a turn, let go at the shot of
    * a skill that keeps the turn, and at the handover. */
@@ -334,6 +345,9 @@ export const createState = (
   carry: null,
   doorstep: null,
   spent: false,
+  clockOut: false,
+  mineOwed: false,
+  leftLook: 0,
   clockHold: ClockHold.Down,
   clockTick: noTurnTick(),
   minesLaid: 0,

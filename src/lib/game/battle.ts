@@ -90,6 +90,7 @@ import type { AirStrike } from './airStrike'
 import type { Airships } from './airships'
 import type { AmbientAirships } from './ambientAirships'
 import type { AnimalFlock } from './animalFlock'
+import type { ChargeCamera } from './chargeCamera'
 import type { StrikeCamera } from './strikeCamera'
 import type { BlastCamera } from './blastCamera'
 import type { HandRow } from './handRow'
@@ -182,6 +183,9 @@ export interface BattleParts {
   animals: AnimalFlock
   /** …and the camera they take (lib/game/strikeCamera.ts). */
   strikeCamera: StrikeCamera
+  /** …and the one a charge still lying takes as the clock runs out
+   * (lib/game/chargeCamera.ts). */
+  chargeCamera: ChargeCamera
   /** …and the camera a blast takes, mode 2 (lib/game/blastCamera.ts). */
   blastCamera: BlastCamera
   /** What water costs a TANK or a CARRY resting on it, and whether that held
@@ -447,6 +451,10 @@ export interface Battle {
    * (0x498356, lib/game/battle/sargeBeat.ts). The same road as the two above.
    */
   setSpeechOn(on: boolean): void
+  /** Where the screen's camera stands: what the follow camera starts from when
+   * the turn ends under it (lib/game/blastCamera.ts, `setLens`). Each machine's
+   * own, and only ever a place to draw from. */
+  setLens(pose: TargetPose): void
   /**
    * …and whether the SKILL MENU is up: the exe's mode 10, which the clock's
    * line tells from normal mode (0x491753, lib/game/sargeMultiplayer.ts).
@@ -832,6 +840,7 @@ export function createBattle(parts: BattleParts): Battle {
       state.sargeSpeaking = saying
     },
     sargeSpeaking: () => state.sargeSpeaking,
+    setLens: core.blastCamera.setLens,
     setSpeechOn(on) {
       state.speechOn = on
     },
@@ -883,6 +892,7 @@ export function createBattle(parts: BattleParts): Battle {
       shockwave.reset()
       core.airStrike.reset()
       core.strikeCamera.clear()
+      core.chargeCamera.clear()
       core.blastCamera.reset()
       core.jetpack.reset()
       core.guided.reset()

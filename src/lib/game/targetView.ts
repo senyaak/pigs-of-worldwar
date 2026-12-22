@@ -94,8 +94,9 @@ export interface TargetView {
    * the exe's: 0x400 added to it, 0 looks straight down and 0x400 level. */
   yaw: number
   pitch: number
-  /** How far above the subject it still looks, 4096ths, easing to none
-   * (`[cam+0x6C]`). */
+  /** How far above the subject it still looks, 4096ths, easing toward none
+   * until 3 are left, from where the view aims at the subject itself
+   * (`[cam+0x6C]`, 0x4A2D18). */
   tilt: number
   /** Whether it has arrived (`[cam+0x5C]`). */
   settled: boolean
@@ -256,7 +257,8 @@ export function openTargetView(
  * vertical plane through both (0x4A2BB9, 0x4A2BE7) — and the frame its step
  * is under 5 the view has arrived and the cursor is put where the CAMERA
  * stands (0x4A2C04..0x4A2C16). Then the look above the pig eases a third of
- * the way to none and the camera is aimed (0x4A2C1A..0x4A2D32).
+ * the way toward none, until 3 of it are left, and the camera is aimed
+ * (0x4A2C1A..0x4A2D32).
  *
  * Arrived (0x4A2D79): height, pitch and yaw stay; x and z close a third of
  * the gap to the cursor.
