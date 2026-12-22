@@ -96,6 +96,8 @@ import {
 import type { PlayerStage } from './playerDraw'
 import { COLUMN, placeOf, playerLayout } from './playerLayout'
 import type { PlayerLayout } from './playerLayout'
+import { TitledKind } from './titleBox'
+import { titleFont } from './titlePrinter'
 
 /** The six career badges, in the order the exe's own table counts them —
  * `careerOf` returns that order (0x4D29C0's first byte). */
@@ -266,6 +268,9 @@ export function initPlayerScreen(handlers: {
   let art: SpriteSet | null = null
   let lit: Font | null = null
   let plain: Font | null = null
+  let titled: Font | null = null
+  /** CAREER PATH's title's, which is of a kind of its own. */
+  let careerTitled: Font | null = null
   let loaded = false
   let visible = false
   let offset = 0
@@ -632,12 +637,12 @@ export function initPlayerScreen(handlers: {
 
   const draw = (): void => {
     const context = canvas.getContext('2d')
-    if (!context || !art || !lit || !plain) return
+    if (!context || !art || !lit || !plain || !titled || !careerTitled) return
     const sprites = art
     const light = lit
     const dark = plain
     offset = driveOn.offset()
-    const stage: PlayerStage = { context, sprites, light, dark, layout, offset }
+    const stage: PlayerStage = { context, sprites, light, dark, titled, layout, offset }
     drawBoard(stage)
     writeBoard(stage)
     drawPanels(stage, COLUMN.length)
@@ -680,7 +685,7 @@ export function initPlayerScreen(handlers: {
 
     drawDim(stage, dim)
     menu.draw(context, sprites, dark)
-    career.draw(context, sprites, light)
+    career.draw(context, sprites, light, careerTitled)
 
     // The floating spend — the number of points a promotion just took,
     // pinned where the exe pins its popup.
@@ -884,6 +889,8 @@ export function initPlayerScreen(handlers: {
         bank = shared.bank
         lit = shared.lit
         plain = shared.plain
+        titled = titleFont(TitledKind.Player, shared)
+        careerTitled = titleFont(TitledKind.Career, shared)
         art = sprites
       } catch (error) {
         reportFailure('loading the player screen', error)

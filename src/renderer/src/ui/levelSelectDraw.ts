@@ -90,6 +90,7 @@ export function drawLevelSelect(
   context: CanvasRenderingContext2D,
   art: SpriteSet,
   fonts: Record<Shade, Font>,
+  titleLetters: Font,
   layout: LevelSelectLayout,
   picture: LevelSelectPicture
 ): void {
@@ -144,8 +145,7 @@ export function drawLevelSelect(
     slice(lamp, lamps.cut, lamp.width, lamps.right, y)
   })
 
-  // The title's colour is (100, 100, 60), mean 87: the plain atlas.
-  line(fonts[Shade.Plain], feText(LEVEL_SELECT_TITLE), layout.title, layout.title.y + titled)
+  line(titleLetters, feText(LEVEL_SELECT_TITLE), layout.title, layout.title.y + titled)
   if (picture.words) column(picture.items, layout.items)
 
   const down = ridden(picture.wheel) + whole

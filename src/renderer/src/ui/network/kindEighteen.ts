@@ -21,6 +21,7 @@ import { loadSprites } from '../sprites'
 import type { SpriteSet } from '../sprites'
 import { ItemKind, itemBoxes } from '../itemBox'
 import { TitledKind, titleBox } from '../titleBox'
+import { titleFont } from '../titlePrinter'
 import { controller } from '../../input/controller'
 import { MENU_BINDINGS } from '../../input/actions'
 import type { Action } from '../../input/actions'
@@ -82,7 +83,7 @@ export function initKindEighteen(spec: {
   canvas.width = SCREEN.width
   canvas.height = SCREEN.height
   let art: SpriteSet | null = null
-  let fonts: { lit: Font; plain: Font } | null = null
+  let fonts: { lit: Font; plain: Font; titled: Font } | null = null
   let loaded = false
   let visible = false
   const layout = kindEighteenLayout()
@@ -116,7 +117,7 @@ export function initKindEighteen(spec: {
     context.drawImage(art.get('pcsav').image, layout.frame.x, layout.frame.y)
     const plate = art.get('pclit0').image
     for (const y of layout.plates.y) context.drawImage(plate, layout.plates.x, y)
-    const { lit: light, plain } = fonts
+    const { lit: light, plain, titled } = fonts
     const lit = spec.lit()
     spec.rows().forEach((text, row) => {
       const box = boxes[row]
@@ -125,7 +126,7 @@ export function initKindEighteen(spec: {
       font.draw(context, text, centred(font, text, box.x, box.width), box.y)
     })
     const title = feText(spec.title)
-    plain.draw(context, title, centred(plain, title, titleAt.x, titleAt.width), titleAt.y)
+    titled.draw(context, title, centred(titled, title, titleAt.x, titleAt.width), titleAt.y)
   }
 
   let frame = 0
@@ -147,7 +148,7 @@ export function initKindEighteen(spec: {
       if (loaded) return
       try {
         const [shared, sprites] = await Promise.all([loadFrontend(), loadSprites(ART)])
-        fonts = { lit: shared.lit, plain: shared.plain }
+        fonts = { lit: shared.lit, plain: shared.plain, titled: titleFont(TitledKind.Network, shared) }
         art = sprites
       } catch (error) {
         reportFailure(`loading the ${feText(spec.title)} screen`, error)

@@ -49,6 +49,7 @@ import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 import { ItemKind, itemBoxes } from './itemBox'
 import { TitledKind, titleBox } from './titleBox'
+import { titleFont } from './titlePrinter'
 
 /** A fetext string's index. */
 type FeTextIndex = Parameters<typeof feText>[0]
@@ -227,6 +228,7 @@ export function initConfirmBox(
   let art: SpriteSet | null = null
   let lit: Font | null = null
   let plain: Font | null = null
+  let titled: Font | null = null
   let loaded = false
   let visible = false
 
@@ -383,7 +385,7 @@ export function initConfirmBox(
 
   const draw = (): void => {
     const context = canvas.getContext('2d')
-    if (!context || !art || !lit || !plain) return
+    if (!context || !art || !lit || !plain || !titled) return
     const sprites = art
     const xOff = scaleX(x.value)
     const yOff = 2 * scaleY(y.value)
@@ -436,10 +438,10 @@ export function initConfirmBox(
       const title = feText(record.text.question)
       // The question's origin is (−80, the vertical [0x512954]): it rides
       // the vertical once, undoubled, and never the slide (0x4247A6..0x4247C4).
-      lit.draw(
+      titled.draw(
         context,
         title,
-        centred(lit, title, layout.text.title.x, layout.text.title.width),
+        centred(titled, title, layout.text.title.x, layout.text.title.width),
         layout.text.title.y + scaleY(y.value)
       )
       const answers = [feText(record.text.yes), feText(record.text.no)]
@@ -493,6 +495,7 @@ export function initConfirmBox(
         bank = shared.bank
         lit = shared.lit
         plain = shared.plain
+        titled = titleFont(TitledKind.Confirm, shared)
         art = sprites
       } catch (error) {
         reportFailure(`loading ${record.name}`, error)

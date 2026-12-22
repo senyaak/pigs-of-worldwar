@@ -62,6 +62,7 @@ import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 import { ItemKind, itemBoxes } from './itemBox'
 import { TitledKind, titleBox } from './titleBox'
+import { printBigTitle, titleFont } from './titlePrinter'
 
 /** What the kind-2 loader arm (0x422270) decompresses, less the pieces this
  * kind's own arm never blits. `pigbkpc1` is the backdrop every screen sits
@@ -288,6 +289,7 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
   let bank: Bank = SILENT
   let art: SpriteSet | null = null
   let fonts: Record<Shade, Font> | null = null
+  let titled: Font | null = null
 
   let selection = 0
   let visible = false
@@ -432,7 +434,7 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
 
   const draw = (): void => {
     const context = canvas.getContext('2d')
-    if (!context || !art || !fonts) return
+    if (!context || !art || !fonts || !titled) return
     const shades = fonts
     const cells = driveOn.cells()
     /** The console's own travel, which the words ride too. */
@@ -530,15 +532,10 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
       lamp: `lit${Math.min(lamp.frame(), 2) + 1}`
     })
 
-    // The title wears this family's LIGHT shade — its enter arm sets the
-    // colour to (120, 120, 80), mean 107, and over 100 is the light one
-    // (0x41B5F4, and 0x4317ed for the rule).
-    // It rides the ARMS' cell, [0x512954], not the console's travel: the
-    // update hands the title that cell as its origin's y (0x424171).
-    words(context, shades[Shade.Lit], feText(record.title), {
-      ...layout.text.title,
-      y: layout.text.title.y + armY - offset
-    })
+    // The title rides the ARMS' cell, [0x512954], not the console's travel:
+    // the update hands it that cell as its origin's y (0x424171).
+    const { title } = layout.text
+    printBigTitle(context, titled, feText(record.title), { ...title, y: title.y + armY })
     record.rows(selection).forEach((row, i) => {
       words(context, shades[row.shade], row.text, layout.text.rows[i])
     })
@@ -617,6 +614,7 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
           [Shade.Plain]: shared.plain,
           [Shade.Dark]: shared.off
         }
+        titled = titleFont(TitledKind.Team, shared)
         art = sprites
       } catch (error) {
         // A stripped install has no frontend to wear.

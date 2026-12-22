@@ -9,6 +9,7 @@ import { COLUMN, placeOf } from './playerLayout'
 import type { PlayerLayout } from './playerLayout'
 import { ICON_RISE, boardCentre } from './playerBoard'
 import type { SpriteSet } from './sprites'
+import { printBigTitle } from './titlePrinter'
 import type { Pig } from '../../../lib/game/roster'
 
 /** The art the arm itself blits, whichever record is up. */
@@ -45,6 +46,8 @@ export interface PlayerStage {
   sprites: SpriteSet
   light: Font
   dark: Font
+  /** The title's, which is the team's name here. */
+  titled: Font
   layout: PlayerLayout
   offset: number
 }
@@ -230,9 +233,9 @@ export function drawActions(stage: PlayerStage, actions: readonly ShownAction[])
 }
 
 /** The team's own name across the top. */
-export function drawTeamName({ context, light, layout, offset }: PlayerStage, name: string): void {
+export function drawTeamName({ context, titled, layout, offset }: PlayerStage, name: string): void {
   const { title } = layout.text
-  light.draw(context, name, centred(light, name, title.x, title.width), title.y + offset)
+  printBigTitle(context, titled, name, { ...title, y: title.y + offset })
 }
 
 /** How many ticks the screen takes to DIM behind an overlay — `[+0x20]`
