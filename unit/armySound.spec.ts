@@ -10,7 +10,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { applyArmySound, armySound, endBattleSound, startBattleSound } from '../src/renderer/src/audio/armySound'
+import { applyArmySound, armySound, endBattleSound, startBattleSound, takeEngineSound } from '../src/renderer/src/audio/armySound'
 import { engineMix, setSpeechOn, speechIsOn } from '../src/renderer/src/audio/mixer'
 import { pauseOnEngine, pressOnEngine } from '../src/renderer/src/audio/pauseLevels'
 import { PAUSE_ROWS } from '../src/lib/game/pauseMenu'
@@ -93,6 +93,14 @@ test('R3 after a network battle every army but the first player\'s has its VOICE
   expect(armySound).toEqual(NEW_TEAM)
   startBattleSound(false)
   expect(speechIsOn()).toBe(true)
+
+  // exe: 0x48230A..0x48230D — but the engine's flag is still off until then,
+  // and a new team made meanwhile takes it, on any machine.
+  startBattleSound(true)
+  endBattleSound(1)
+  takeEngineSound()
+  expect(armySound.voices).toBe(0)
+  Object.assign(armySound, NEW_TEAM)
 
   // exe: 0x430A40..0x430AB6 — the end writes record 0 AND its snapshot, so
   // what the first player's machine takes back is the battle's: VOICES off.
