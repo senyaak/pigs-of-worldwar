@@ -67,6 +67,8 @@ import type { Emit } from './events'
 import type { Pig } from './game'
 import type { Madness } from './madness'
 import { SKILL } from './skills'
+import { bodied } from './bodyTouch'
+import type { Wrecks } from './wreck'
 
 /** The frame of the flight the valve opens on (0x4365ba's compare). */
 export const GAS_OPEN_FRAMES = 15
@@ -101,6 +103,9 @@ export function streamRow(row: Lob): Lob {
 
 export interface GasWorld {
   pigs: () => Pig[]
+  /** …and who among them has no body for a cloud to reach (lib/game/bodyTouch.ts,
+   * `bodied`). Optional the way `BlastWorld.buildings` is. */
+  buildings?: Pick<Wrecks, 'sheltered'>
   training: boolean
   /** The bit each cloud leaves on a pig: 0x5E's poison (lib/game/poison.ts),
    * 0x5D's freeze (lib/game/freeze.ts), 0x5F's madness (lib/game/madness.ts). */
@@ -173,10 +178,13 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
     // amount; the poison's gate in the square's corners is #865's.
     const points = row.damage / DAMAGE_UNIT
     const status = statusOf(cloud)
-    for (const pig of world.pigs()) {
-      // A body that is gone — inside a shelter, off the field — is not in the
-      // cloud, whatever the distance says (the same skip the hands make,
-      // lib/game/healing.ts).
+    // A pig INSIDE a building or a vehicle, climbing in, or on a jetpack's ride
+    // is in no sweep (`bodied`, 0x406A3F), and nothing hands it the touch: the
+    // mounts' own handlers return on a cloud's id (0x49C68A, 0x4406E0;
+    // `weapons/gas-inside.md`), so a cloud asks nothing of the mounts either.
+    // It is not serviced: out again, the next cloud is its first of the throw.
+    for (const pig of bodied(world.pigs(), world.buildings)) {
+      // …and neither a dead pig nor one taken off the map is in the cloud.
       if (pig.gone || isDead(pig)) continue
       // …and a DISGUISED one is untouchable by gas ENTIRELY — read both ways
       // (2026-08-27): the hidden pig's body is inert (`[body+0x44] & 1`, the
