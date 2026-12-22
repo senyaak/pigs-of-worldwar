@@ -280,12 +280,14 @@
   dispatcher, 0x468ABF..0x468ADE; `weapons/fire/shockwave-camera.md` § A pig
   that dies while the view is up), so the view rests on where it died; not
   built, after any blast: the view freezes after SUICIDE and goes back to the
-  user after SHOCKWAVE. A crate switched on while the subject is a pig sends
+  user after SHOCKWAVE (senyaak/pigs-of-worldwar#1503). A crate switched on while the subject is a pig sends
   the camera to the ordinary chase behind that pig
   (`turns/crate-turn-camera.md` § What the player sees); not built, so after
-  SHOCKWAVE the view stops dead as it does after SUICIDE. SUICIDE's and a
+  SHOCKWAVE the view stops dead as it does after SUICIDE
+  (senyaak/pigs-of-worldwar#1504). SUICIDE's and a
   strike's view look at a pig's origin, the hip, where the exe looks at the
-  middle of its box, 95 higher (`PRESS_LOOK_RISE`). The end of a madness canister asks for it
+  middle of its box, 95 higher (`PRESS_LOOK_RISE`,
+  senyaak/pigs-of-worldwar#1505). The end of a madness canister asks for it
   on the last caught pig (`weapons/gas.md` § MADNESS, 0x437600 → 0x49EC20,
   the pop at 0x432D0E, then 0x49F740(2, 0) at 0x432D22), not built either
   (senyaak/pigs-of-worldwar#1463): the remake rides the mad pig in the chase
