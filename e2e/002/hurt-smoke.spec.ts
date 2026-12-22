@@ -365,7 +365,7 @@ test('R3 a pig throwing on a cold map breathes a grey puff, on the canvas', asyn
   expect(await puffsUp(page), 'nothing smokes as the throw begins').toBe(0)
   await advanceUntil(page, 'the breath of the heave', async () => (await puffsUp(page)) > 0)
   const heaved = await breathing(page)
-  expect(heaved.clip, 'the puff came after the throw').toBe(THROWING)
+  expect(heaved.clip, 'the clip the first puff since the press came in').toBe(THROWING)
   expect(heaved.frame, 'the puff came before the heave').toBeGreaterThanOrEqual(HEAVE_FRAME)
   expect(heaved.frame, 'the puff came after the heave').toBeLessThan(HEAVE_FRAME + 1)
   await advanceUntil(page, 'the breath to swell', async () =>
