@@ -46,6 +46,7 @@ import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { MapObject } from '../src/lib/formats/pog'
 import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
+import { NO_SHELLS } from './mineWorld'
 
 /** 45° up in the aim's own units. */
 const AIM_45 = 512
@@ -116,7 +117,7 @@ const world = (
   const query = wet ? terrain(() => 0, () => ({ type: TILE_WATER | 4 })) : terrain(() => 0)
   const hand = { boneToWorld: (pig: Pig) => ({ x: pig.position.x, y: pig.position.y - 300, z: pig.position.z }) }
   const blastWorld = { pigs: () => pigs, targets: [], present: () => true, training: false, query, random: () => 0.5 }
-  const mines = createMines({ ...blastWorld, pose: hand }, emit)
+  const mines = createMines({ ...NO_SHELLS, ...blastWorld, pose: hand }, emit)
   const crates = { touching: () => null, touched: () => {} }
   const missileWorld = { ...blastWorld, obstacles: NO_OBSTACLES, crates, mines, pose: hand, shells: () => [] }
   const lobWorld = { ...blastWorld, pose: hand, obstacles: new ObstacleField([]), mines }

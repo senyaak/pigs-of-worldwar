@@ -33,6 +33,7 @@ import type { TerrainQuery } from '../src/lib/game/terrain'
 import { fromExeY } from '../src/lib/game/terrain'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
+import { NO_SHELLS } from './mineWorld'
 
 const TNT = SKILL.TNT
 /** Skill 38, kind 52: TNT's taller twin. */
@@ -93,7 +94,7 @@ function field(wetFromZ = Infinity): Field {
     pose: NO_POSE,
     random: () => 0
   }
-  const mines = createMines(shared, emit)
+  const mines = createMines({ ...shared, ...NO_SHELLS }, emit)
   const lobs = createLobs({ ...shared, obstacles: new ObstacleField([]), mines }, emit)
   return { lobs, query, heard }
 }

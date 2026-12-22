@@ -41,6 +41,7 @@ import type { Mounted } from './barrel'
 import type { Pig } from './game'
 import type { Hulls } from './hullDamage'
 import type { Mines } from './mines'
+import { TrippedBy } from './trippedMine'
 import type { Target } from './targets'
 import type { TerrainQuery } from './terrain'
 import type { Emit, PigId, ShotEnd } from './events'
@@ -340,7 +341,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (shot.y >= level && dousedByWater(row.kind, shot)) {
         // The mine arm comes before the water arm in the same handler
         // (0x437a50, then 0x437bfb), as it does for a grenade.
-        if (world.mines.tread(shot.x, shot.z)) {
+        if (world.mines.tread(shot.x, shot.z, TrippedBy.Round)) {
           emit({ kind: 'mineTripped', at: { x: shot.x, y: level, z: shot.z } })
         }
         emit({ kind: 'doused', at: { x: shot.x, y: level, z: shot.z } })
@@ -358,7 +359,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // it (0x437a50) asks nothing of the kind, so a bullet is as good as a
       // grenade (lib/game/lobs.ts). On the contact: a round passing over the
       // tile touches nothing and sets nothing off.
-      if (world.mines.tread(shot.x, shot.z)) {
+      if (world.mines.tread(shot.x, shot.z, TrippedBy.Round)) {
         emit({ kind: 'mineTripped', at: { x: shot.x, y: ground, z: shot.z } })
       }
       return 'hard'

@@ -137,11 +137,20 @@ export function lobMark(shot: Lobbed): string | null {
 export const laidMark = (mine: Laid): string | null => (mine.arming > 0 ? null : PARKED_MARK)
 
 /**
- * What a counting mine prints — trodden on (kinds 40/41, no arming: straight
+ * What a mine going off prints — trodden on (kinds 40/41, no arming: straight
  * into state 1, 0x43203C) or laid and refused its tile (state 1 at 0x43759D):
- * its countdown.
+ * its countdown, for as long as it is in state 1. Nothing on the frame of state
+ * 6 before the blast, and nothing for one a round set off, which is in state 6
+ * from the start.
+ *
+ * One the water has put out stays in state 1 with its count standing, and
+ * prints on until the frame its sink runs out makes it 6 (0x435FF0): the text
+ * asks for the state alone (0x45E290).
  */
-export const trippedMark = (mine: Tripped): string => String(countdownFigure(mine.fuse))
+export function trippedMark(mine: Tripped): string | null {
+  const burning = mine.left >= 0 && (mine.sink === null || mine.sink.frames > 0)
+  return burning ? String(countdownFigure(fromExeFrames(mine.left))) : null
+}
 
 /** One mark the battle shows, over the projectile kept at (x, y, z): its place,
  * which is its own body's centre only where `up` is 0. */
@@ -182,7 +191,8 @@ export function projectileMarks(
     if (text !== null) out.push({ lob: null, x: mine.x, y: mine.y, z: mine.z, up: 0, text })
   }
   for (const mine of tripped) {
-    out.push({ lob: null, x: mine.x, y: mine.y, z: mine.z, up: 0, text: trippedMark(mine) })
+    const text = trippedMark(mine)
+    if (text !== null) out.push({ lob: null, x: mine.x, y: mine.y, z: mine.z, up: 0, text })
   }
   return out
 }

@@ -23,7 +23,7 @@ import { MINE_LAYER, lobOf, shardsOf } from '../src/lib/game/grenade'
 import type { Lob } from '../src/lib/game/grenade'
 import { CLEARS_SEAT, createLobs } from '../src/lib/game/lobs'
 import { ARM_FRAMES, PLANT_OFF_GROUND, SHELL_MINE, createMines } from '../src/lib/game/mines'
-import { laidDamage } from '../src/lib/game/trippedMine'
+import { laidDamage, TrippedBy } from '../src/lib/game/trippedMine'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { PARKED_MARK, laidMark, lobMark } from '../src/lib/game/projectileMark'
 import { trailOf } from '../src/lib/game/trailMap'
@@ -38,6 +38,7 @@ import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
 import { press } from './weapons/kit'
 import { earsThat } from './listening'
+import { NO_SHELLS } from './mineWorld'
 
 const SHELL = SKILL.MINE_SHELL
 
@@ -110,7 +111,7 @@ function field(
     pose: { boneToWorld: () => from },
     random: () => 0
   }
-  const mines = createMines(shared, emit)
+  const mines = createMines({ ...shared, ...NO_SHELLS }, emit)
   const lobs = createLobs({ ...shared, obstacles: new ObstacleField(options.boxes ?? []), mines }, emit)
   const gunner = { ...pigAt(from.x, from.z, 9), holding: SHELL, heading: 0.3 } as Pig
   return { lobs, mines, pigs, heard, gunner }
@@ -323,7 +324,7 @@ test.describe('where it lands', () => {
     mines.bedAll()
     expect(mines.laid()).toHaveLength(0)
     for (const one of where) expect(mines.buried(one.x, one.z)).toBe(true)
-    expect(mines.tread(where[0].x, where[0].z)).toBe(true)
+    expect(mines.tread(where[0].x, where[0].z, TrippedBy.Pig)).toBe(true)
     expect(mines.buried(where[0].x, where[0].z)).toBe(false)
   })
 

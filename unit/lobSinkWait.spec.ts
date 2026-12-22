@@ -35,6 +35,7 @@ import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
 import { stillCore } from './stillCore'
 import { pigOf } from './weapons/kit'
+import { NO_SHELLS } from './mineWorld'
 
 const ROCKET = 15
 const GRENADE = 19
@@ -70,7 +71,7 @@ const pond = (from: { x: number; y: number; z: number }) => {
     pose: { boneToWorld: () => from },
     random: () => 0.5
   }
-  const mines = createMines(shared, emit)
+  const mines = createMines({ ...shared, ...NO_SHELLS }, emit)
   const world = { ...shared, obstacles: new ObstacleField([]), mines }
   return { heard, bullets: createBullets(world, emit), lobs: createLobs(world, emit) }
 }

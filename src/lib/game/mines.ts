@@ -17,17 +17,15 @@
 // So a mine is ONE-SHOT, it goes off at the TILE'S CENTRE rather than under the
 // foot that found it, and what it spawns is an ordinary projectile with no arming
 // and a 12-frame fuse — you hear the trigger, and then it goes off. The slip
-// byte's bit 7 picks 429 over 428 (`Map::SetMine`'s fourth argument writes it),
-// and the two rows have the same speed, the same 2560 of damage and the same
-// 1024 of blast. They differ in the effect id, 0x55 against 0x4c, and in the
-// FORCE: 3900 for the plain tile, 2600 for the anti-personnel one
-// (`TRODDEN_AP_FORCE`).
+// byte's bit 7 picks 429 over 428 (`Map::SetMine`'s fourth argument writes it).
+// What that projectile does from there is lib/game/trippedMine.ts.
 //
 // **A PROJECTILE IS THE SAME TRIGGER AS A FOOT.** The block above stands a second
 // time in `Projectile::OnHitLandscape` (0x437a50, inside 0x4377d0), the handler
 // every projectile's landscape contact runs. It asks nothing of the kind, so a
 // bullet, a rocket and a grenade all set one off by MEETING the ground on the
-// tile (lib/game/bullets.ts, lib/game/lobs.ts). Row +0x26, once read as the gate
+// tile (lib/game/bullets.ts, lib/game/lobs.ts) — and at once, with no fuse
+// (`TrippedBy.Round`). Row +0x26, once read as the gate
 // on this, is not one: its only reader, 0x436201, turns the body along its flight.
 //
 // **The mine WEAPON is the same mechanic from the other end**, and it lands
@@ -88,26 +86,15 @@
 //
 // 35 against 36 is a FLAVOUR (SetMine's fourth argument, the slip byte's bit
 // 7): trigger kinds 40/41, identical damage (2560) and blast (1024), the
-// force (3900 against 2600) and the effect id apart (0x55 against 0x4c) —
-// and both effects read parameter row 14,
+// force (3900 against 2600), four sub-shells for the 36 alone, and the effect
+// id apart (0x55 against 0x4c) — and both effects read parameter row 14,
 // so the remake detonates both through `MINE_EFFECT_ID`. No shipped kit
 // carries 36 at all.
 //
 // Pure, seconds and game space (Y-DOWN), like the rest of lib/game.
 
-import { FUSE_JITTER } from './grenade'
-import type { BlastWorld } from './blast'
-import {
-  LAID_FUSE_FRAMES,
-  MINE_DAMAGE,
-  MINE_FORCE,
-  MINE_FUSE_FRAMES,
-  TRODDEN_AP_FORCE,
-  blow,
-  laidBurst,
-  laidDamage
-} from './trippedMine'
-import type { Tripped } from './trippedMine'
+import { MineStep, TrippedBy, blow, laidBody, refusedMine, stepTripped, trippedMine } from './trippedMine'
+import type { MineBlastWorld, Tripped } from './trippedMine'
 import { fromExeFrames } from './ballistics'
 import { isDead } from './health'
 import { HAND_BONE } from './pose'
@@ -199,12 +186,19 @@ export interface Laid {
   z: number
   /** Which skill laid it — the flavour, 35 or 36. */
   skill: number
+  /** The way its layer faced, which it keeps as its own yaw (0x47B31B): an
+   * anti-personnel one refused its tile throws its shells round from it
+   * (lib/game/trippedMine.ts). */
+  heading: number
   /** Seconds to the arming click, then 0. */
   arming: number
 }
 
-export interface MineWorld extends BlastWorld {
+export interface MineWorld extends MineBlastWorld {
   query: TerrainQuery
+  /** The side whose turn it is: the pigs whose sight has the mine tiles round
+   * them wearing the reveal's art (`revealed`, 0x476A49). */
+  side: () => readonly Pig[]
   /** Where the hand is — a charge is laid from it (lib/game/pose.ts). */
   pose: Pose
   /** The battle's own stream: the fuse takes the same `rand() & 7` of jitter a
@@ -233,14 +227,22 @@ export interface RevealedMine {
 
 export interface Mines {
   /**
-   * Whatever is buried under (x, z) — set it off, by a foot or by a projectile
-   * meeting the ground there (top of this file).
+   * Whatever is buried under (x, z) — set it off, by a pig or by a projectile
+   * meeting the ground there (top of this file), which goes off at once.
    *
    * True the frame one is trodden on, which is the caller's cue to make the
    * noise. The tile is cleared in the same breath, so standing on the spot does
    * not trip it twice and neither does the next pig.
    */
-  tread(x: number, z: number): boolean
+  tread(x: number, z: number, by: TrippedBy): boolean
+  /**
+   * Whether (x, z) is water by the picture its tile shows NOW. The water test
+   * reads the tile's current record, and the reveal's stamp has put
+   * `MINE_GROUND_ART` there, which is dry all over (`weapons/wet-mine-tiles.md`):
+   * so a mine tile the side on turn sees is dry ground wherever its own picture
+   * is wet. What a mine and the feet that find it ask; nobody else does yet.
+   */
+  wet(x: number, z: number): boolean
   /**
    * Lay one IN FRONT of the pig — the lay clip's key-frame calls this the
    * way TNT's calls `plant` (lib/game/attack.ts), and out of the same hand
@@ -283,10 +285,10 @@ export interface Mines {
   /** Burn the fuses down, blast whatever runs out — and walk the laid mines
    * through their arming click. */
   update(delta: number): void
-  /** How many are counting down — what the turn cannot end through
-   * (lib/game/battle.ts). */
+  /** How many are going off, one sinking included — what the turn cannot end
+   * through (lib/game/battle.ts). */
   live(): number
-  /** Every one of them, for a spec to measure. */
+  /** Every one of them, one the water has put out and is sinking included. */
   at(): readonly Tripped[]
   /** Whether a mine is still buried here: the map's bit, less the ones already
    * spent. */
@@ -374,9 +376,26 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
     return null
   }
 
-  /** Set off whatever live bit is under (x, z) — `tread`, and the bed-in's
-   * own goes-off-under-your-feet case (`bedAll`). */
-  const trip = (x: number, z: number): boolean => {
+  /** Whether the side on turn has this tile's picture stamped with the
+   * reveal's: a live mine in one of its detectors' 3×3, or a trodden one still
+   * wearing the stamp (`lingering`). `revealed` is the whole list of them. */
+  const stamped = (x: number, z: number): boolean => {
+    const tile = query.tileCentre(x, z)
+    if (tile === null) return false
+    const seeing = world.side().filter(gated)
+    const lit = lingering.get(key(tile.col, tile.row))
+    if (lit !== undefined && lit.holders.some((pig) => seeing.includes(pig))) return true
+    if (liveTile(x, z) === null) return false
+    return seeing.some((pig) => {
+      const eye = eyeOf(pig)
+      return eye !== null && inBlock(eye, tile.col, tile.row)
+    })
+  }
+
+  const wet = (x: number, z: number): boolean => query.isWater(x, z) && !stamped(x, z)
+
+  /** Set off whatever live bit is under (x, z) — `tread`. */
+  const trip = (x: number, z: number, by: TrippedBy): boolean => {
     const tile = liveTile(x, z)
     if (tile === null) return false
     const k = key(tile.col, tile.row)
@@ -397,15 +416,9 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
     if (holders.length > 0) {
       lingering.set(k, { tile: { col: tile.col, row: tile.row, x: tile.x, z: tile.z }, holders })
     }
-    counting.push({
-      x: tile.x,
-      z: tile.z,
-      // On the ground at the tile's middle, which is where the exe samples it.
-      y: query.height(tile.x, tile.z),
-      fuse: fromExeFrames(MINE_FUSE_FRAMES + Math.floor(world.random() * (FUSE_JITTER + 1))),
-      damage: MINE_DAMAGE,
-      force: antiPersonnel ? TRODDEN_AP_FORCE : MINE_FORCE
-    })
+    // On the ground at the tile's middle, which is where the exe samples it.
+    const at = { x: tile.x, y: query.height(tile.x, tile.z), z: tile.z }
+    counting.push(trippedMine(at, antiPersonnel, by, world.random))
     return true
   }
 
@@ -442,6 +455,7 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
       return liveTile(x, z) !== null
     },
     tread: trip,
+    wet,
     lay(pig, skill) {
       // The hand, not the soles (`LAY_FROM`) — and a battle nobody is drawing
       // has no hand to ask (`NO_POSE`), which is what the fallback is for.
@@ -454,7 +468,7 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
       // argues the same for TNT). Straight below, too: the exe's shot arm makes
       // a mine with a charge of 0 and a pitch of 0, so it is born with no speed
       // and drops where it appears (`weapons/laid-charge-rest.md`, 0x47B336).
-      laid.push({ x, y: query.height(x, z), z, skill, arming: fromExeFrames(ARM_FRAMES) })
+      laid.push({ x, y: query.height(x, z), z, skill, heading: pig.heading, arming: fromExeFrames(ARM_FRAMES) })
       return true
     },
     put(at, age) {
@@ -464,6 +478,8 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
         y: at.y,
         z: at.z,
         skill: SHELL_MINE,
+        // Nothing reads the plain MINE's: it throws no shells.
+        heading: 0,
         arming: Math.max(0, fromExeFrames(ARM_FRAMES) - age)
       })
       return true
@@ -476,8 +492,7 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
         return
       }
       laid.splice(i, 1)
-      // Rows 38 and 39 both throw with 3900 (`MINE_FORCE`).
-      blow(laidBurst(mine), laidDamage(mine.skill), MINE_FORCE, world, emit)
+      blow(laidBody(mine), world, emit)
     },
     bedAll() {
       for (const mine of laid.splice(0, laid.length)) {
@@ -493,15 +508,7 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
           // MINE, not at the tile's centre: this is a projectile's own
           // destructor rather than the ground going off.
           emit({ kind: 'mineTripped', at: { x: mine.x, y: mine.y, z: mine.z } })
-          counting.push({
-            ...laidBurst(mine),
-            fuse: fromExeFrames(
-              LAID_FUSE_FRAMES + Math.floor(world.random() * (FUSE_JITTER + 1))
-            ),
-            damage: laidDamage(mine.skill),
-            // Rows 38 and 39 both carry 3900, the flavour aside.
-            force: MINE_FORCE
-          })
+          counting.push(refusedMine(mine, world.random))
           continue
         }
         // …and one that CAN plant becomes the ground: a spent map tile is
@@ -548,10 +555,10 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
       }
       for (let i = counting.length - 1; i >= 0; i--) {
         const mine = counting[i]
-        mine.fuse -= delta
-        if (mine.fuse > 0) continue
+        const after = stepTripped(mine, delta, { height: query.height.bind(query), wet }, emit)
+        if (after === MineStep.Waits) continue
         counting.splice(i, 1)
-        blow({ x: mine.x, y: mine.y, z: mine.z }, mine.damage, mine.force, world, emit)
+        if (after === MineStep.Bursts) blow(mine, world, emit)
       }
     },
     revealed(watchers) {

@@ -16,9 +16,10 @@ import path from 'node:path'
 
 import { GAME_DIR } from '../launch'
 import { parsePmg, TILE_MINE, TILE_STEP } from '../../src/lib/formats/pmg'
-import { TerrainQuery } from '../../src/lib/game/terrain'
+import { sweepFalloff } from '../../src/lib/game/blastPush'
+import { TerrainQuery, fromExeY } from '../../src/lib/game/terrain'
 import { createMines } from '../../src/lib/game/mines'
-import { MINE_DAMAGE, MINE_FORCE } from '../../src/lib/game/trippedMine'
+import { MINE_BLAST, MINE_DAMAGE, MINE_FORCE, TrippedBy } from '../../src/lib/game/trippedMine'
 import { DAMAGE_UNIT } from '../../src/lib/game/projectile'
 import { PIG_MASS, burst, flingSpeed } from '../../src/lib/game/blast'
 import { BARGE_SPEED, PITCH, createTumbles, flingVelocity } from '../../src/lib/game/tumble'
@@ -31,6 +32,7 @@ import type { Pig } from '../../src/lib/game/game'
 import { NO_BODY } from '../../src/lib/game/body'
 import { createBus } from '../../src/lib/game/events'
 import type { BattleEvent } from '../../src/lib/game/events'
+import { NO_SHELLS } from '../../unit/mineWorld'
 
 /** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
  * 0x466F19, 0x40568F). */
@@ -98,7 +100,7 @@ function fielded(apart: number): {
       obstacles: NO_OBSTACLES,
       // The battle's own seam: a flight's touch on a mine tile sets it off
       // (lib/game/mineContact.ts). The mines are built below.
-      mines: { tread: (x, z) => mines.tread(x, z) },
+      mines: { tread: (x, z, by) => mines.tread(x, z, by) },
       training: true,
       random: () => 0,
       // The battle routes a bowled-over pig through its own fling seam, which
@@ -121,6 +123,7 @@ function fielded(apart: number): {
   )
   const mines = createMines(
     {
+      ...NO_SHELLS,
       pigs,
       targets: [],
       present: () => true,
@@ -191,7 +194,7 @@ test('a mine THROWS the pig that trod on it — straight UP, and down again', ()
   const from = { ...pig.position }
   const ground = query.height(from.x, from.z)
 
-  mines.tread(from.x, from.z)
+  mines.tread(from.x, from.z, TrippedBy.Pig)
   mines.update(1)
   expect(mines.live(), 'it went off').toBe(0)
 
@@ -204,11 +207,14 @@ test('a mine THROWS the pig that trod on it — straight UP, and down again', ()
   expect(launch.vy, 'it was not thrown upward').toBeLessThan(0)
   expect(Math.abs(launch.vx), 'a charge under the trotters has no sideways to give').toBeLessThan(1)
   expect(Math.abs(launch.vz)).toBeLessThan(1)
-  // The mine's own FORCE at the core, over the pig's mass: 3900 / 30 = 130 a
-  // frame, and up twice that; the twenty points it takes off do not come into
-  // it. exe: weapons/fire/blast-push-projectile.md, 0x40A500, 0x40A82A — the
-  // vertical is 2M whatever the bearing.
-  expect(-launch.vy).toBeCloseTo(2 * flingSpeed(MINE_FORCE, 1), 4)
+  // The mine's own FORCE, over the pig's mass: 3900 / 30 = 130 a frame at the
+  // burst itself, and up twice that; the twenty points it takes off do not come
+  // into it. exe: weapons/fire/blast-push-projectile.md, 0x40A500, 0x40A82A —
+  // the vertical is 2M whatever the bearing. This pig has no body, so its centre
+  // is the ground it stands on, and the burst is on the mine's own centre, 32 of
+  // the exe's over it (weapons/tripped-mine.md, 0x437FC0..0x438048).
+  const share = sweepFalloff(fromExeY(32), MINE_BLAST)
+  expect(-launch.vy).toBeCloseTo(2 * flingSpeed(MINE_FORCE, share), 4)
 
   // …and then it FLIES. Game space is Y-down, so off the ground is a smaller y.
   let highest = pig.position.y
@@ -237,7 +243,7 @@ test('…and the pig NEXT to it is thrown too, away from the blast and less hard
   const [near, far] = game.players[0].pigs
   const from = { ...far.position }
 
-  mines.tread(near.position.x, near.position.z)
+  mines.tread(near.position.x, near.position.z, TrippedBy.Pig)
   mines.update(1)
 
   expect(tumbles.live(), 'both of them').toBe(2)

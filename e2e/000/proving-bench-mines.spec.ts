@@ -222,7 +222,8 @@ async function trodden(skill: Skill): Promise<{ fuse: number; line: Record<keyof
   expect(heardOf(bench, 'mineTripped'), 'nobody was near: it planted').toBe(0)
   expect(engine.mines.buried(mine.x, mine.z), 'it is the ground now').toBe(true)
 
-  // exe: weapons/mines.md, 0x46C048: the blast is at the tile's centre, on the ground.
+  // exe: weapons/mines.md, 0x46C048: the blast is at the tile's centre, and
+  // weapons/tripped-mine.md, 0x437FC0: 32 over the ground there.
   const tile = engine.query.tileCentre(mine.x, mine.z)
   if (tile === null) throw new Error(`skill ${skill} was laid off the map`)
   const centre = { x: tile.x, y: engine.query.height(tile.x, tile.z), z: tile.z }
@@ -243,14 +244,15 @@ test.beforeEach(() => {
   test.skip(!benchInstalled(), `no game install at ${GAME_DIR}`)
 })
 
-test('35 MINE refused: clicks in 25 frames, blows 25 frames after the turn, 20 points over a 1024 field', async () => {
+test('35 MINE refused: clicks in 25 frames, blows 27 frames after the turn, 20 points over a 1024 field', async () => {
   const { armed, fuse, line } = await refused(MINE)
   // exe: weapons/mines.md, 0x4C2634: row 38's arming 25, then arm 1's click (0x43699d).
   expect(armed).toBeCloseTo(25, 0)
   // exe: weapons/mines.md, 0x43759d: refused, it runs row 38's fuse, 0x4C2638 = 25,
   // and `rand & 7` on top.
-  expect(fuse).toBeGreaterThanOrEqual(25 - 1e-9)
-  expect(fuse).toBeLessThan(25 + 8)
+  // …and two updates past it (weapons/tripped-mine.md, 0x436A6E, 0x43614C).
+  expect(fuse).toBeGreaterThanOrEqual(27 - 1e-9)
+  expect(fuse).toBeLessThan(27 + 8)
 
   // exe: weapons/mines.md, 0x4C262C: row 38's 2560 is 20 points, whole inside 512 units
   // (weapons/fire/damage.md, 0x48CC33).
@@ -276,12 +278,14 @@ test('35 MINE refused: clicks in 25 frames, blows 25 frames after the turn, 20 p
   expect(line.outside.throws).toEqual([])
 })
 
-test('35 MINE trodden: it plants at the turn end, and a foot on its tile sets off 20 points in 12 frames', async () => {
+test('35 MINE trodden: it plants at the turn end, and a foot on its tile sets off 20 points in 13 frames', async () => {
   const { fuse, line } = await trodden(MINE)
   // exe: weapons/mines.md, 0x4C2684: row 40's arming 0 sends it straight to the fuse,
   // 0x4C2688 = 12, and `rand & 7` on top.
-  expect(fuse).toBeGreaterThanOrEqual(12 - 1e-9)
-  expect(fuse).toBeLessThan(12 + 8)
+  // …and two updates past it, the first one of all in the frame of the trip:
+  // 13 to 21 frames after it (weapons/tripped-mine.md).
+  expect(fuse).toBeGreaterThanOrEqual(13 - 1e-9)
+  expect(fuse).toBeLessThan(13 + 8)
 
   // exe: weapons/mines.md, 0x4C267C: row 40's 2560 is 20 points.
   expect(line.target.damage).toEqual([20])
@@ -302,8 +306,9 @@ test('36 ANTI-PERSONNEL refused: the same clicks, 25 points where a trodden tile
   // exe: weapons/mines.md, 0x4C265C: row 39's arming 25, then the click (0x43699d).
   expect(armed).toBeCloseTo(25, 0)
   // exe: weapons/mines.md, 0x43759d: row 39's fuse, 0x4C2660 = 25, and `rand & 7`.
-  expect(fuse).toBeGreaterThanOrEqual(25 - 1e-9)
-  expect(fuse).toBeLessThan(25 + 8)
+  // …and two updates past it (weapons/tripped-mine.md, 0x436A6E, 0x43614C).
+  expect(fuse).toBeGreaterThanOrEqual(27 - 1e-9)
+  expect(fuse).toBeLessThan(27 + 8)
 
   // exe: weapons/mines.md, 0x4C2654: row 39's 3200 is 25 points; the destructor table
   // sends 39 to 0x433D1F, which reads the row by kind.
@@ -325,8 +330,10 @@ test('36 ANTI-PERSONNEL trodden: its own flavour of tile, 20 points, and a softe
   const { fuse, line } = await trodden(AP_MINE)
   // exe: weapons/mines.md, 0x46C0E3: the flavour bit sets off row 41; its arming 0
   // (0x4C26AC), its fuse 12 (0x4C26B0), and `rand & 7` on top.
-  expect(fuse).toBeGreaterThanOrEqual(12 - 1e-9)
-  expect(fuse).toBeLessThan(12 + 8)
+  // …and two updates past it, the first one of all in the frame of the trip:
+  // 13 to 21 frames after it (weapons/tripped-mine.md).
+  expect(fuse).toBeGreaterThanOrEqual(13 - 1e-9)
+  expect(fuse).toBeLessThan(13 + 8)
 
   // exe: weapons/mines.md, 0x4C26A4: row 41's 2560 is 20 points, as row 40's.
   expect(line.target.damage).toEqual([20])

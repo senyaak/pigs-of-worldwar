@@ -13,7 +13,7 @@ import { GAUGE_FULL, LAID_CHARGE } from '../src/lib/game/gauge'
 import { lobOf } from '../src/lib/game/grenade'
 import { createLobs } from '../src/lib/game/lobs'
 import { ARM_FRAMES, createMines } from '../src/lib/game/mines'
-import { LAID_FUSE_FRAMES, MINE_FUSE_FRAMES } from '../src/lib/game/trippedMine'
+import { LAID_FUSE_FRAMES, MINE_FUSE_FRAMES, TrippedBy } from '../src/lib/game/trippedMine'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { MODEL_SCALE } from '../src/lib/game/scale'
 import { TILE_MINE } from '../src/lib/formats/pmg'
@@ -38,6 +38,7 @@ import {
   markShift
 } from '../src/renderer/src/three/projectileMarks'
 import { terrain } from './fixture'
+import { NO_SHELLS } from './mineWorld'
 
 const GRENADE = 19
 const BAZOOKA = 29
@@ -72,7 +73,7 @@ const HAND = { boneToWorld: () => ({ x: 0, y: -300, z: 0 }) }
 const world = (random: Random) => {
   const query = terrain(() => 0)
   const shared = { pigs: () => [], targets: [], present: () => true, training: false, query, pose: HAND, random }
-  const mines = createMines(shared, () => undefined)
+  const mines = createMines({ ...shared, ...NO_SHELLS }, () => undefined)
   const obstacles = new ObstacleField([])
   return {
     mines,
@@ -176,10 +177,10 @@ test('R2: a trodden mine reads 1 throughout its 12 to 19 frames', { tag: '@nodat
       (x, z) => (x === 0 && z === 0 ? { type: TILE_MINE } : {})
     )
     const mines = createMines(
-      { pigs: () => [], targets: [], present: () => true, training: false, query, pose: NO_POSE, random },
+      { ...NO_SHELLS, pigs: () => [], targets: [], present: () => true, training: false, query, pose: NO_POSE, random },
       () => undefined
     )
-    expect(mines.tread(256, 256)).toBe(true)
+    expect(mines.tread(256, 256, TrippedBy.Pig)).toBe(true)
     const runs = runsOf(
       () => {
         mines.update(STEP)
@@ -187,7 +188,12 @@ test('R2: a trodden mine reads 1 throughout its 12 to 19 frames', { tag: '@nodat
       },
       () => mines.at().length > 0
     )
-    expect(runs.map((one) => one.text)).toEqual(['1'])
+    // exe: weapons/tripped-mine.md — state 1 while the count is at most the
+    // fuse (0x436A62), then one update in state 6 (0x436A6E), which prints
+    // nothing (0x45E290), and the next one bursts it.
+    expect(runs.map((one) => one.text)).toEqual(['1', null])
+    lasts(runs[0].seconds, MINE_FUSE_FRAMES + (random() === 0 ? 0 : 7))
+    lasts(runs[1].seconds, 1)
   }
 })
 
@@ -237,7 +243,7 @@ test('a laid mine refused its tile reads 2 for one to eight frames, then 1', { t
   const query = terrain(() => 0)
   const sapper = pigAt(256, 256)
   const mines = createMines(
-    { pigs: () => [sapper], targets: [], present: () => true, training: false, query, pose: NO_POSE, random: () => 0.999 },
+    { ...NO_SHELLS, pigs: () => [sapper], targets: [], present: () => true, training: false, query, pose: NO_POSE, random: () => 0.999 },
     () => undefined
   )
   expect(mines.lay(sapper, MINE)).toBe(true)
@@ -250,7 +256,8 @@ test('a laid mine refused its tile reads 2 for one to eight frames, then 1', { t
     },
     () => mines.at().length > 0
   )
-  expect(runs.map((one) => one.text)).toEqual(['2', '1'])
+  // …and nothing on its one frame of state 6 before the blast (0x436A6E).
+  expect(runs.map((one) => one.text)).toEqual(['2', '1', null])
   lasts(runs[0].seconds, 8)
 })
 

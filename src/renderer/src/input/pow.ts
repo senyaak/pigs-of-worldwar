@@ -365,7 +365,7 @@ export interface DebugHooks {
   /** …and the fish's leap points (lib/game/fishLeap.ts). */
   leapPoints(): LeapPoint[]
   /** Mines that have been trodden on and are counting down (lib/game/mines.ts). */
-  mines(): { x: number; y: number; z: number; fuse: number }[]
+  mines(): { x: number; y: number; z: number; fuse: number; sinking: boolean }[]
   /** How many mine MODELS are on the scene, trodden and laid (three/mineArt.ts). */
   mineModels(): number
   /** Every laid mine's mesh on the scene: the model's name off the drawn node,
