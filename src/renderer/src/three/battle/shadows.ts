@@ -7,6 +7,7 @@
 // square is always on the TERRAIN under it (`Map::SampleHeight`), whatever deck,
 // roof or hull the thing stands on (`library/shadow.md` § What the player sees).
 
+import type { GroundAt } from '../../../../lib/game/groundSquare'
 import {
   PICKUP_MODELS,
   PIG_SHADOW_SIZE,
@@ -18,7 +19,6 @@ import {
   projectileShadowSize,
   shadowOf
 } from '../../../../lib/game/shadow'
-import type { GroundAt } from '../../../../lib/game/shadow'
 import { drawsNothing } from '../../../../lib/game/droplet'
 import { SKILL } from '../../../../lib/game/skills'
 import { packLook } from '../../../../lib/game/packLook'

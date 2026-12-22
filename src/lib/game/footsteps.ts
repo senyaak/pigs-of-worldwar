@@ -39,10 +39,10 @@
 // spot in clip 4, leaves the routine at its first test: no sound and no puff
 // (0x47503d..0x475049).
 //
-// WHERE the hoof is goes on the event too, because the exe puts both the sound
-// and the puff a step throws there (lib/game/hoofPuff.ts): hoof 1 is bone 11
-// and hoof 2 bone 14, each at the bone's own origin (0x475293, 0x475311), and a
-// whole-body scuff is the feet (0x4751da..0x475270).
+// WHERE the hoof is goes on the event too, because the exe puts the sound, the
+// puff (lib/game/hoofPuff.ts) and the print (lib/game/hoofprint.ts) there: hoof
+// 1 is bone 11 and hoof 2 bone 14, each at the bone's own origin (0x475293,
+// 0x475311), and a whole-body scuff is the feet (0x4751da..0x475270).
 //
 // Pure, like the rest of lib/game: clips and a terrain query in, events out.
 
@@ -238,24 +238,30 @@ export const hoofAt = (pose: Pose, pig: Pig, foot: Footfall['foot']): Point => {
 export const DEFAULT_ARM = -1
 
 /**
- * WHAT this hoof landed on, in the tile's own alphabet: the tile the pig is
- * over, read only with its feet DOWN — within 32 of the landscape, the flag the
- * routine tests before its switch (`[pig+0x382]`, 0x4750cd..0x4750e0,
- * `anim/audio-events.md`). A deck, a roof or the air holds them up, and the
- * step takes the default arm.
+ * Whether a pig's feet are DOWN: within 32 of the landscape, the flag
+ * `[pig+0x382]` (`movement/walls.md`, 0x479B30). A deck, a roof or the air holds
+ * them up.
  *
  * A SWIMMER's feet are down: the exe's swimming is the feet down on a wet tile
  * (`anim/standing-arm.md`, 0x46F268..0x46F338). The remake floats a swimmer off
  * the water's surface (`restingY`), so the feet are asked of the water first.
+ */
+export const feetDown = (query: TerrainQuery, pig: Pig): boolean => {
+  const { x, y, z } = pig.position
+  return inWater(query, x, z, y) || feetDownAt(query, x, y, z)
+}
+
+/**
+ * WHAT this hoof landed on, in the tile's own alphabet: the tile the pig is
+ * over, read only with its feet down, the flag the routine tests before its
+ * switch (0x4750cd..0x4750e0, `anim/audio-events.md`). With them up the step
+ * takes the default arm.
  *
  * Positional, so it answers for every pig on the map and not only the one
  * being driven: a footfall can come off a clip any pig is wearing.
  */
-export const surfaceUnder = (query: TerrainQuery, pig: Pig): number => {
-  const { x, y, z } = pig.position
-  const down = inWater(query, x, z, y) || feetDownAt(query, x, y, z)
-  return down ? query.tileType(x, z) : DEFAULT_ARM
-}
+export const surfaceUnder = (query: TerrainQuery, pig: Pig): number =>
+  feetDown(query, pig) ? query.tileType(pig.position.x, pig.position.z) : DEFAULT_ARM
 
 /**
  * Whether the routine makes this pig's step at all: not for a pig that is not
@@ -279,6 +285,7 @@ export function createFootsteps(
     for (const fall of falls) {
       emit({
         kind: 'stepped',
+        pig: pig.id,
         at: hoofAt(pose, pig, fall.foot),
         surface,
         foot: fall.foot,
