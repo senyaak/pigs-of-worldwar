@@ -137,7 +137,8 @@ test('R3 the cut is silent, the fall after it too, and the ground plays the land
   // exe: parachute/notes.md § Landing, 0x4717D0 — Sound::Play(30 I_PICKUP, 40,
   // 150) at 0x4719DC, then Pig::Footstep(0, 0x3C, 1, 0) at 0x4719E9: foot 0 is
   // pitch 100 (0x475275), grass is FT_GRASS (table 0x4754B8), and FT_SAND
-  // under it at the same mix (0x4753FD).
+  // under it at the same pitch, its own roll off the same 0x3C (0x4753E6,
+  // 0x4753FD) held at 0 above like the first's.
   expect(hear(landing)).toEqual([
     { name: 'I_PICKUP', gain: 0.4, rate: 1.5 },
     { name: 'FT_GRASS', gain: 0.6, rate: 1 },
