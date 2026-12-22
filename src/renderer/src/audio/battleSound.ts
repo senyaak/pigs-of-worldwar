@@ -257,7 +257,8 @@ export function createBattleSound(
       now: () => {
         const clip = music.playing()
         return { clip, track: clip === null ? null : trackFor(clip), played: music.played() }
-      }
+      },
+      started: () => music.started()
     }
   }
 
