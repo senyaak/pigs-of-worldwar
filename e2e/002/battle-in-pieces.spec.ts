@@ -44,6 +44,14 @@ const passed = (page: Page): Promise<string[]> =>
 /** Whether the load that stands has come to its last wait, the driver's. */
 const atShaders = (page: Page): Promise<boolean> => page.evaluate(() => (window.shaderHold?.asked ?? 0) > 0)
 
+/** How many draw calls one picture of the battle that is up takes. */
+const callsAPicture = async (page: Page): Promise<number> => {
+  await holdShaders(page)
+  const calls = await drawsOver(page, 1)
+  await letShadersGo(page)
+  return calls
+}
+
 /** The page's next frame: it draws, whatever the load is doing. */
 const frame = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())))
 
@@ -126,6 +134,9 @@ test('R4 a made level\'s ground is taken in and the page draws before its squads
 test('R3 a battle left at any break stays left, builds nothing more, and the next one opens', async ({ app }) => {
   const { page } = app
   test.setTimeout(90_000)
+  await openBattle(page, 'CAMP', Opening.Standing)
+  const alone = await callsAPicture(page)
+  expect(alone).toBeGreaterThan(0)
   let breaks = 0
   for (let at = 1, last = false; !last; at++) {
     await openBattle(page, 'CAMP', Opening.Standing)
@@ -157,7 +168,11 @@ test('R3 a battle left at any break stays left, builds nothing more, and the nex
     await letBreaksGo(page)
   }
   expect(breaks).toBeGreaterThanOrEqual(7)
+  // The scene is one for every battle of the app: a piece of ARTGUN's left in it,
+  // its ground above all with a call for each of its textures, would be drawn
+  // with CAMP. What the camera sees moves the count a little.
   await openBattle(page, 'CAMP', Opening.Standing)
+  expect(await callsAPicture(page)).toBeLessThan(alone * 1.25)
 })
 
 test('R3 a battle opened over one that stands at a break is the one that is up', async ({ app }) => {
