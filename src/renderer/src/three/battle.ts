@@ -676,7 +676,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // are the ENGINE's own art and get its model (`WE_APMIN`).
     mineArt.draw(mines.at(), mines.laid())
     // …and the mark over each of them that wears one, over a lob where the lob
-    // is drawn (lib/game/projectileMark.ts).
+    // is drawn (lib/game/projectileMark.ts; `up` takes it to the centre).
     markArt.draw(state.now.marks, (mark) => (mark.lob === null ? mark : drawnAt(core, `lob:${mark.lob}`, mark)))
     // …and the disguises, straight off the snapshot (lib/game/hide.ts).
     decoyArt.draw(state.now.decoys)

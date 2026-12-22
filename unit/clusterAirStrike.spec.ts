@@ -297,9 +297,9 @@ test.describe('the fire bomb', () => {
     const bomb = world.lobs.drop(FIRE_BOMB, { x: 0, y: -3000, z: 0 }, heading, 0xc00, 0x800)
     if (bomb === null) throw new Error('no fire bomb')
     let frames = 0
-    let last = { x: bomb.x, y: bomb.y, z: bomb.z }
+    let last = { y: bomb.y, vy: bomb.vy }
     while (world.lobs.all().includes(bomb) && frames < 1000) {
-      last = { x: bomb.x, y: bomb.y, z: bomb.z }
+      last = { y: bomb.y, vy: bomb.vy }
       world.lobs.update(FRAME_SECONDS)
       frames++
     }
@@ -336,7 +336,8 @@ test.describe('the fire bomb', () => {
     const heights = droplets.map((one) => one.y).sort((a, b) => b - a)
     expect(heights.map((y) => heights[0] - y)).toEqual([0, 40, 80, 120])
     expect(up[0].y).toBe(heights[3])
-    expect(heights[0]).toBeCloseTo(last.y + bomb.vy * FRAME_SECONDS, 0)
+    // exe: 0x410EAD — the last frame moved it by the velocity it began with.
+    expect(heights[0]).toBeCloseTo(last.y + last.vy * FRAME_SECONDS, 0)
   })
 
   test('it is heard and makes no blast', { tag: '@nodata' }, () => {

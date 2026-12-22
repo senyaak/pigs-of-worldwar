@@ -97,7 +97,7 @@ export function shoveLob(sweep: Sweep, shot: Lobbed, sight?: SightWorld): boolea
  * its underside (lib/game/laidCharge.ts, `chargeCentre`); any other box's
  * centre is the place.
  */
-export const bodyCentre = (shot: Lobbed, kind: ProjectileKind): Point => {
+export const bodyCentre = (shot: Point, kind: ProjectileKind): Point => {
   const collider = projectileCollider(kind)
   if ('sphere' in collider) return lobCentre(shot, collider.sphere)
   if (stillsOnTouch(kind)) return chargeCentre(shot, kind)
