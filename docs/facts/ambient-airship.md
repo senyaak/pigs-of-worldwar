@@ -216,7 +216,7 @@ The whole of 0x49C850..0x49CBD7, every frame (`stepAmbient`).
 The wreck arm, `objects/airship.md` § The wreck and
 `objects/airship-crate-fall.md` in the disasm repo. `lib/game/ambientWreck.ts`
 is the arm, run from `go` in `lib/game/ambientAirships.ts`;
-`lib/game/wreckCrates.ts` is its crate's fall (`unit/ambientWreck.spec.ts`,
+`lib/game/wokenCrates.ts` is its crate's fall (`unit/ambientWreck.spec.ts`,
 `e2e/002/ambient-airship-wreck.spec.ts`).
 
 - `[exe]` **E_1, at 100 and pitch 90** (0x49AC56), at the hull, the sound a
@@ -257,24 +257,20 @@ is the arm, run from `go` in `lib/game/ambientAirships.ts`;
   a slope it rests on its highest corner's ground, level, its downhill side
   over the ground. `lib/game/boxGround.ts` is the test, on the exe's own
   whole ground (`setDownGround`); the scenery's place and box for the crate
-  are moved to that height (`Scenery.land`).
+  move with it (`Scenery.place`).
 - `[exe]` **In water it splashes and sinks**: on a water tile with the water
   verdict (0x46642F), FT_WATER at 80 and a pitch of 95 + (`rand()` & 31)
   (0x46646E, 0x466482), that `rand` drawn off the battle's seeded stream at
-  the landing and carried on `wreckCrateSplashed` for the ear to play, and
+  the landing and carried on `crateSplashed` for the ear to play, and
   effect 0x0E at the contact point (0x4664B5); it sinks 48 a frame for 25
   frames from where it stopped, holding mode 13's wait (0x4648F2), and is
   gone (0x464956).
-- `[exe]` **Blasts pass it by until its first touch** (0x49AFDC). The
-  remake's blasts reach no crate at all ([remains.md](remains.md)), so the
-  bit has nothing to do here yet.
+- `[exe]` **Blasts pass it by until its first touch** (0x49AFDC). From then on
+  it is a pickup like any other: what it meets on the way down, the map's lines,
+  and a later blast are [thrown-crate.md](thrown-crate.md)'s.
 
 ## Not built yet
 
-- `[gap]` The wreck crate meeting anything but the ground: a pig or a hull it
-  falls on, a building, a prop or another crate it would land on, and the
-  map's lines (`objects/airship-crate-fall.md` § The landing, § Past the
-  map's lines). It falls through to the ground under it.
 - `[gap]` The nudge 0x4A9800 at the wake (0x4A97DF) is not read for what it
   does to the crate.
 - `[gap]` The computer's own copy of the collision world

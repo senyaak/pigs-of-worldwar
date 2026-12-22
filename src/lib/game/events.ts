@@ -14,6 +14,7 @@
 // Positions are game space (Y-down).
 
 import type { Point } from './pose'
+import type { PropPose } from './propBody'
 import type { Order } from './orders'
 import type { Thought } from './ai'
 import type { Outcome, Refusal } from './actuator'
@@ -515,17 +516,17 @@ export type BattleEvent =
   | { kind: 'crateCut'; id: number }
   /** …and it is down. */
   | { kind: 'crateLanded'; id: number; at: Point }
-  /** The downed ambient airship's crate is down on dry ground, where it stops
-   * dead: no sound and no dust, its landing slot calling neither
-   * (0x466200..0x4664ED, `objects/airship-crate-fall.md`; lib/game/wreckCrates.ts).
-   * `at` is its centre where the step's box test left it, which the art is
-   * put on. */
-  | { kind: 'wreckCrateLanded'; id: number; at: Point }
+  /** A pickup that was awake — thrown by a blast, or fallen out of a downed
+   * airship — lies still: stopped dead on dry ground, or at rest on what it came
+   * down on. No sound and no dust, its landing slot calling neither
+   * (0x466200..0x4664ED, `objects/airship-crate-fall.md`; lib/game/wokenCrates.ts).
+   * `at` is where its body stopped and how it is turned, which the art is put on. */
+  | { kind: 'crateStopped'; id: number; at: PropPose }
   /** …or it came down in WATER here, at the contact point: FT_WATER at 80 and
    * `pitch`, 95 + (`rand()` & 31) drawn off the battle's stream at the landing
    * (0x46646E, 0x466482), and effect 0x0E, the splash (0x4664B5); then it
    * sinks. */
-  | { kind: 'wreckCrateSplashed'; id: number; at: Point; pitch: number }
+  | { kind: 'crateSplashed'; id: number; at: Point; pitch: number }
   /** A pig that waited OFF THE FIELD comes in: its body is back on the map,
    * and the aeroplane that brings it is heard, BG_PLANE at volume 70 (the
    * arrival 0x467820, 0x4678D6; `parachute/drop-heights.md` § The arrival).

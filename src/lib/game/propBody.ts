@@ -1,6 +1,8 @@
-// A BREAKABLE'S BODY KNOCKED LOOSE: what one world step does to it.
+// THE BODY OF A BREAKABLE KNOCKED LOOSE, or of a pickup: what one world step does
+// to it.
 //
-// `[exe]` A placed breakable is a body of the prop class 0x4BC1C8, born asleep;
+// `[exe]` A placed breakable is a body of the prop class 0x4BC1C8, born asleep, and
+// a crate, a medal or a drum is another, heavier and duller (`PropMake`);
 // the wake 0x4A9720 puts it on the world's awake list
 // (`objects/breakable-wake.md`), and from then on the world step 0x4166A0 moves it
 // each frame, in this order:
@@ -16,13 +18,14 @@
 //   impulse it takes through 0x4104E0: whole in its travel, and in its spin only a
 //   share that fades with every impulse (`movement/prop-impulse.md`).
 //
-// So what a contact changes is seen on the NEXT step. What the piece's own update
-// and its contact handlers make of it — what it loses, when it goes — is
-// lib/game/wokenPieces.ts.
+// So what a contact changes is seen on the NEXT step. What the body's own update
+// and its contact handlers make of it is its owner's: lib/game/wokenPieces.ts for
+// a breakable, lib/game/wokenCrates.ts for a pickup.
 //
 // `[gap]` A body that is itself awake is not met: another loose piece, a crate
-// coming down, a projectile (0x40F180's awake arm, #929). Nor is a pig or a
-// vehicle, which is the class's slot 8, 0x40FA10 (senyaak/pigs-disasm#653).
+// coming down, a projectile (0x40F180's awake arm, #929). A pig or a vehicle at
+// rest is a wall like the rest (the class's slot 8, 0x40FA10,
+// `movement/prop-meets-pig.md`), which only a pickup's caller hands in.
 //
 // Pure, game space, Y-down, world units one to one; units a FRAME.
 
@@ -40,11 +43,19 @@ import { BUILDING_MATERIAL } from './pigContact'
 import { multiply, normalized, slerp, turn } from './quaternion'
 import type { Quat } from './quaternion'
 
-/** Its mass: `push 1Eh` at 0x48D2BF, the body maker's argument (`movement/body-mass.md`). */
+/** What a kind of these bodies is made of. */
+export interface PropMake {
+  /** `[body+0x90]`. */
+  mass: number
+  /** Its own pair, `[body+0x58]` and `[body+0x5C]`. */
+  material: Bounciness
+}
+
+/** A breakable's mass: `push 1Eh` at 0x48D2BF, the body maker's argument (`movement/body-mass.md`). */
 export const PROP_MASS = 30
 
-/** Its own pair: friction 0.6, restitution 0.4 (0x48D47F..0x48D49C). */
-export const PROP_MATERIAL: Bounciness = { friction: 0.6, restitution: 0.4 }
+/** …and its pair: friction 0.6, restitution 0.4 (0x48D47F..0x48D49C). */
+const BREAKABLE: PropMake = { mass: PROP_MASS, material: { friction: 0.6, restitution: 0.4 } }
 
 /** The share of an impulse its spin takes, `[body+0xBC]`: 0.2 from every wake
  * (0x40F0CD, 0x4A9781), one step down before each impulse while it is over 0.02
@@ -64,6 +75,7 @@ export interface PropPose extends Vec {
 export interface PropBody extends PropPose {
   /** Its box's half-extents along its own x, y and z. */
   half: Oriented['half']
+  make: PropMake
   /** …and where the frame before left it, for the picture between the two. */
   from: PropPose
   /** `[body+0x64]`, units a frame. */
@@ -77,10 +89,10 @@ export interface PropBody extends PropPose {
 
 /** A body at rest put on the awake list: where it stands, with no motion of its
  * own (0x4A9720 writes none), its share of the spin back to 0.2. */
-export function wakeProp(at: PropPose, half: Oriented['half']): PropBody {
+export function wakeProp(at: PropPose, half: Oriented['half'], make = BREAKABLE): PropBody {
   const { x, y, z, turn: turned } = at
   const still = (): Velocity => ({ x: 0, y: 0, z: 0 })
-  return { x, y, z, turn: turned, half, from: { x, y, z, turn: turned }, velocity: still(), spin: still(), share: SPIN_SHARE }
+  return { x, y, z, turn: turned, half, make, from: { x, y, z, turn: turned }, velocity: still(), spin: still(), share: SPIN_SHARE }
 }
 
 /** Its box where the pose has it. */
@@ -96,11 +108,11 @@ const apart = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y, a.z -
 
 /** How the body answers a torque: a solid box's `3 / (m·(b² + c²))` about each of
  * its own axes (0x4125C0), turned with it (0x412740). */
-export function inertiaOf(box: Oriented): Inertia {
+export function inertiaOf(box: Oriented, mass = PROP_MASS): Inertia {
   const [a, b, c] = box.half
-  const about = [b * b + c * c, a * a + c * c, a * a + b * b].map((size) => 3 / (PROP_MASS * size))
+  const about = [b * b + c * c, a * a + c * c, a * a + b * b].map((size) => 3 / (mass * size))
   return {
-    mass: PROP_MASS,
+    mass,
     spinOf(torque) {
       const out = { x: 0, y: 0, z: 0 }
       box.axes.forEach((axis, i) => {
@@ -130,9 +142,14 @@ interface Met {
   pair: Bounciness
 }
 
-const product = (one: Bounciness): Bounciness => ({
-  friction: PROP_MATERIAL.friction * one.friction,
-  restitution: PROP_MATERIAL.restitution * one.restitution
+/** …and which of the bodies. */
+interface Bumped extends Met {
+  body: FlightBody
+}
+
+const product = (one: Bounciness, other: Bounciness): Bounciness => ({
+  friction: one.friction * other.friction,
+  restitution: one.restitution * other.restitution
 })
 
 /**
@@ -145,12 +162,13 @@ const product = (one: Bounciness): Bounciness => ({
  * tried half way back to the way in, then at it, and failing both it stays where
  * the move took it.
  */
-function sweepBodies(body: PropBody, before: Vec, bodies: readonly FlightBody[]): Met[] {
+function sweepBodies(body: PropBody, before: Vec, bodies: readonly FlightBody[]): Bumped[] {
   const moved: Vec = { x: body.x, y: body.y, z: body.z }
-  const meet = (at: Vec, one: FlightBody): Met[] => {
+  const own = body.make.material
+  const meet = (at: Vec, one: FlightBody): Bumped[] => {
     const contact = boxContact(propBoxAt({ ...at, turn: body.turn }, body.half), one.box)
     // Anything at rest is met as a wall of the mover's OWN material (0x40F1B2..0x40F20F).
-    return contact === null ? [] : [{ ...contact, pair: product(one.building ? BUILDING_MATERIAL : PROP_MATERIAL) }]
+    return contact === null ? [] : [{ ...contact, body: one, pair: product(own, one.building ? BUILDING_MATERIAL : own) }]
   }
   const put = (at: Vec): void => {
     body.x = at.x
@@ -187,14 +205,14 @@ function sweepBodies(body: PropBody, before: Vec, bodies: readonly FlightBody[])
 
 /** What one step ran into, each a contact its handlers are told of. */
 export interface PropContacts {
-  /** How many bodies. */
-  bodies: number
-  /** Whether a corner of its box is at or under the ground. */
-  ground: boolean
+  /** The bodies, of those handed in. */
+  bodies: readonly FlightBody[]
+  /** Where the ground, a corner of its box being at or under it; null when none is. */
+  ground: Vec | null
 }
 
 /**
- * **One world step of an awake breakable** among `bodies`, the solids near it that
+ * **One world step of an awake body** among `bodies`, the solids near it that
  * are at rest. `FlightBody.building` is a static body's own pair (0x43F339).
  */
 export function stepProp(body: PropBody, bodies: readonly FlightBody[], ground: FlightGround): PropContacts {
@@ -207,8 +225,8 @@ export function stepProp(body: PropBody, bodies: readonly FlightBody[], ground: 
   body.velocity = free.velocity
   body.spin = dragSpin(body.spin)
   body.turn = spun(body.turn, body.spin)
-  const met = sweepBodies(body, before, bodies)
-  const bumped = met.length
+  const bumped = sweepBodies(body, before, bodies)
+  const met: Met[] = [...bumped]
   // The landscape is the sweep's last and alone (0x4076C5).
   const down = groundBox(propBoxAt(body, body.half), underBox(ground.height), true)
   if (down !== null) {
@@ -216,11 +234,11 @@ export function stepProp(body: PropBody, bodies: readonly FlightBody[], ground: 
     const { x, z } = down.point
     // The tile type's pair, never a wall's: 0x415590 asks `Map::IsBlocked` for a
     // pig's box alone (0x40E964, 0x40E997).
-    met.push({ normal: ground.normal(x, z), point: down.point, pair: product(groundMaterial(ground.tileType(x, z), false)) })
+    met.push({ normal: ground.normal(x, z), point: down.point, pair: product(body.make.material, groundMaterial(ground.tileType(x, z), false)) })
   }
   // …and the answers after the whole of it, each lever from where the sweep left
   // the body (0x410C90).
-  const inertia = inertiaOf(propBoxAt(body, body.half))
+  const inertia = inertiaOf(propBoxAt(body, body.half), body.make.mass)
   for (const { normal, point, pair } of met) {
     const lever = { x: point.x - body.x, y: point.y - body.y, z: point.z - body.z }
     const impulse = surfaceImpulse(body, { normal, lever }, pair, inertia)
@@ -230,7 +248,7 @@ export function stepProp(body: PropBody, bodies: readonly FlightBody[], ground: 
     body.velocity = after.velocity
     body.spin = after.spin
   }
-  return { bodies: bumped, ground: down !== null }
+  return { bodies: bumped.map((one) => one.body), ground: down === null ? null : down.point }
 }
 
 /** Where it is drawn, `t` of the way from its last frame but one to its last. */

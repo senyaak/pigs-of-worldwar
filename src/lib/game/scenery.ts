@@ -25,12 +25,17 @@ import { SARGE_TAKE_BACK, medalTaken, medalsTakenBack } from './medalTally'
 import { MEDAL_OPCODES } from './sergeant'
 import { downOn, tileOf } from './moveObjective'
 import { ObstacleField, boxOf } from './obstacles'
+import { pigMiddle } from './pigBox'
+import { filedBox, placedBody } from './propBox'
+import { aboutY } from './quaternion'
+import { pickupModelOf } from './shadow'
 import { MAX_SLOTS, amountOf, clearSlots, give } from './inventory'
 import type { GiveResult } from './inventory'
 import { heal } from './health'
 import { originY } from './body'
 import { HEIGHT_SCALE } from './terrain'
 import type { Point } from './pose'
+import type { PickupBody } from './wokenCrates'
 import type { Pig } from './game'
 import type { MapObject } from '../formats/pog'
 import type { Emit } from './events'
@@ -149,26 +154,36 @@ export interface Scenery {
    */
   medalCommands(): number[]
   /**
-   * Put a crate holding `amount` of `skill` on the ground at `at` (game space,
-   * `y` the ground) — one the battle makes out of nothing, with a SKILL id in
-   * it rather than a crate byte: the skip-turn ladder's (lib/game/skipLadder.ts),
-   * model 0x14, the art of CRATE1.
+   * Make a crate holding `amount` of `skill` at a pig whose SOLES are at `at` —
+   * one the battle makes out of nothing, with a SKILL id in it rather than a crate
+   * byte: the skip-turn ladder's (lib/game/skipLadder.ts) and a land death's
+   * (lib/game/deathSpill.ts), model 0x14, the art of CRATE1.
+   *
+   * `[exe]` Its CENTRE is put at the pig's body centre, 160 over the soles
+   * (0x4684F7, `damage/remains.md`; 0x497084, `objects/pickup-height.md` § The
+   * height), and it is born asleep: its bottom hangs 64 over the ground until
+   * something wakes it (lib/game/wokenCrates.ts).
    */
   handOut(skill: number, amount: number, at: Point): void
-  /**
-   * …and one made in the AIR, to fall: the downed ambient airship's
-   * (lib/game/ambientWreck.ts), the same CRATE1 holding `amount` of `skill`, its
-   * record stood on the ground under `at` until `land` says where it stopped.
-   * It is a pickup alive from now (`alive`, the constructor's count,
-   * 0x464393), but nothing walks into it until it is down (`land`): `[exe]` it
-   * meets a pig only by its body, and its body is up where the wreck made it
-   * (`objects/airship-crate-fall.md`). Its id.
-   */
+  /** …and one made in the AIR, its centre at `at`: the downed ambient airship's
+   * (lib/game/ambientWreck.ts), the same CRATE1 holding `amount` of `skill`, which
+   * is woken as it is made (`objects/airship-crate-fall.md`). Its id. */
   fallFrom(skill: number, amount: number, at: Point): MapObject['id']
-  /** …that one is DOWN on dry ground, its centre at height `at.y`, and
-   * takeable: its landing slot (0x466200), which writes no position, so it
-   * stays where the step's box test left it (lib/game/wreckCrates.ts). */
-  land(id: MapObject['id'], at: Point): void
+  /** The body of a pickup — a crate, a medal, a drum, an empty crate — as it was
+   * placed or last moved to; null for one no longer there. */
+  bodyOf(id: MapObject['id']): PickupBody | null
+  /** Every one on the map that is not awake, those under a canopy included. */
+  lying(): readonly PickupBody[]
+  /** This one is AWAKE (lib/game/wokenCrates.ts): a pig meets it only by its body
+   * from now, so nothing walks into it where it lay. */
+  lift(id: MapObject['id']): void
+  /** …and whether it is. */
+  awake(id: MapObject['id']): boolean
+  /** …this is where it now is, for everything that asks… */
+  place(body: PickupBody): void
+  /** …and it is down and takeable, where it last was: its landing slot
+   * (0x466200), which writes no position. */
+  land(id: MapObject['id']): void
   /** …or it is gone, sunk out of sight in water (`[obj+0x31]` = 1, 0x464956;
    * `objects/pickup-height.md`): off the map with nothing handed over. */
   lose(id: MapObject['id']): void
@@ -294,24 +309,60 @@ export function createScenery(
   /** The made pickups holding the turn clock until they are down
    * (lib/game/crateClock.ts). */
   const clock = createCrateClock()
-  /** The made crates still in the air, falling to their place (`fallFrom`). */
+  /** The pickups awake, whatever woke them (`lift`). */
   const aloft = new Set<MapObject['id']>()
+  /** Every pickup's body, the ones that hold nothing among them: those stand in the
+   * collision world as boxes. */
+  const bodies = new Map<MapObject['id'], PickupBody>()
+  for (const object of objects) {
+    if (pickupModelOf(object.name) !== null) bodies.set(object.id, { id: object.id, ...placedBody(object) })
+  }
+  /** …and where the map put the ones that have moved, for the map whose crates
+   * come back. */
+  const homes = new Map<MapObject['id'], PickupBody>()
+
+  /** Where this pickup's body is, for everything that asks: the art and the camera
+   * (`at`), whoever walks into it or weighs walking to it, and the collision world. */
+  const place = (body: PickupBody): void => {
+    const { id, at, half } = body
+    const was = bodies.get(id)
+    if (was !== undefined && !homes.has(id)) homes.set(id, was)
+    bodies.set(id, body)
+    places.set(id, { x: at.x, y: at.y, z: at.z })
+    const box = filedBox(at, half)
+    const pickup = pickups.find((one) => one.id === id)
+    if (pickup !== undefined) {
+      pickup.x = at.x
+      pickup.z = at.z
+      pickup.body = { ...pickup.body, ...box }
+    }
+    obstacles.moveTo(id, box)
+  }
+
+  /** A pickup the battle has made, on the field at `centre`: not turned, its maker
+   * handing the constructor an angle of 0 (0x46444D; 0x4AA215), as its art is not
+   * (three/props.ts, `add`). */
+  const field = (record: MapObject, centre: Point, pickup: Pickup): void => {
+    const { half } = placedBody(record)
+    const at = { ...centre, turn: aboutY(0) }
+    bodies.set(record.id, { id: record.id, at, half })
+    places.set(record.id, centre)
+    pickups.push({ ...pickup, body: { ...pickup.body, ...filedBox(at, half) } })
+    emit({ kind: 'crateMade', id: record.id, name: record.name, at: centre })
+  }
 
   /**
    * A CRATE1 the battle makes out of nothing, holding `amount` of `skill`, its
-   * centre standing on `ground` at (x, z) — the art's record, never a crate
-   * byte for 0x4D9DC8 to turn into something else, so the record's own contents
-   * are left empty. Its id.
+   * centre at `at` — the art's record, never a crate byte for 0x4D9DC8 to turn
+   * into something else, so the record's own contents are left empty. Its id.
    */
-  const madeCrate = (skill: number, amount: number, at: Point, ground: number): MapObject['id'] => {
+  const madeCrate = (skill: number, amount: number, at: Point): MapObject['id'] => {
     const crate = CRATE_RECORDS.supply
     const x = Math.round(at.x)
     const z = Math.round(at.z)
-    const record = crateRecord({ name: crate.name, fields: crateFields(crate, x, z, 0, 0) }, nextId++, ground)
-    const place = restingPlaceOf(record)
-    places.set(record.id, place)
-    pickups.push({ id: record.id, x, z, kind: 'crate', skill, amount, body: boxOf(record) })
-    emit({ kind: 'crateMade', id: record.id, name: record.name, at: place })
+    // The record gives the model and the box; the centre is the maker's.
+    const record = crateRecord({ name: crate.name, fields: crateFields(crate, x, z, 0, 0) }, nextId++, at.y)
+    field(record, { x, y: at.y, z }, { id: record.id, x, z, kind: 'crate', skill, amount, body: boxOf(record) })
     return record.id
   }
 
@@ -335,10 +386,7 @@ export function createScenery(
    */
   const make = (drop: ScriptDrop, hold: MadeHold): MapObject['id'] => {
     const record = crateRecord(drop, nextId++, groundAt(drop.x, drop.z))
-    const place = restingPlaceOf(record)
-    places.set(record.id, place)
-    pickups.push(...pickupsOf([record]))
-    emit({ kind: 'crateMade', id: record.id, name: record.name, at: place })
+    for (const pickup of pickupsOf([record])) field(record, restingPlaceOf(record), pickup)
     if (hold === MadeHold.CrateTurn) turn.hold(record.id)
     else countdown.hold(record.id, ARRIVAL_COUNT)
     // Not drawn (`[obj+0x30]` = 0, 0x464559) until 0x466010 draws it again.
@@ -367,6 +415,7 @@ export function createScenery(
   /** A pig has just walked this one out of `pickups`. */
   const takeOff = (index: number, pickup: Pickup): void => {
     pickups.splice(index, 1)
+    aloft.delete(pickup.id)
     // It was something to push against a frame ago; leaving it in the
     // collision world would leave an invisible crate behind.
     obstacles.remove(pickup.id)
@@ -548,6 +597,8 @@ export function createScenery(
     return true
   }
 
+  const remaining = (): Pickup[] => pickups.filter((one) => !script.absent(one.id) && !waits(one.id) && !aloft.has(one.id))
+
   return {
     obstacles,
     objects,
@@ -555,7 +606,7 @@ export function createScenery(
     touched,
     absent: (id) => script.absent(id),
     waiting: () => script.waiting(),
-    remaining: () => pickups.filter((one) => !script.absent(one.id) && !waits(one.id) && !aloft.has(one.id)),
+    remaining,
     uncollected: () => pickups,
     heldAt(id) {
       const place = places.get(id)
@@ -571,31 +622,34 @@ export function createScenery(
     claimId: () => nextId++,
     handOut(skill, amount, at) {
       // What it holds is a skill id as the ladder pushes it (0x496FD5).
-      madeCrate(skill, amount, at, at.y)
+      madeCrate(skill, amount, pigMiddle(at))
     },
     fallFrom(skill, amount, at) {
       // `[exe]` 0x464150 with the wreck's skill and an amount of 1 (0x49AD93,
       // 0x49AE4A, 0x49AF0A; `objects/airship-crate-fall.md`).
-      const id = madeCrate(skill, amount, at, groundAt(Math.round(at.x), Math.round(at.z)))
-      aloft.add(id)
-      return id
+      return madeCrate(skill, amount, at)
     },
-    land(id, at) {
+    bodyOf: (id) => bodies.get(id) ?? null,
+    lying: () =>
+      [...remaining(), ...obstacles.live()].flatMap(({ id }) => {
+        const body = bodies.get(id)
+        return body === undefined || aloft.has(id) ? [] : [body]
+      }),
+    lift(id) {
+      aloft.add(id)
+    },
+    awake: (id) => aloft.has(id),
+    place,
+    land(id) {
       aloft.delete(id)
-      const place = places.get(id)
-      const pickup = pickups.find((one) => one.id === id)
-      if (place === undefined || pickup === undefined) {
-        console.warn(`wreck crate ${id} landed with no place or pickup`)
-      } else {
-        // Its place and its box moved to where it stopped, x and z as made.
-        const shift = at.y - place.y
-        places.set(id, { x: place.x, y: at.y, z: place.z })
-        pickup.body = { ...pickup.body, top: pickup.body.top + shift, bottom: pickup.body.bottom + shift }
-      }
+      // One whose canopy was cut was still off the map when it was thrown.
+      obstacles.restore(id)
       touched(id)
     },
     lose(id) {
       aloft.delete(id)
+      bodies.delete(id)
+      obstacles.remove(id)
       const index = pickups.findIndex((one) => one.id === id)
       if (index >= 0) pickups.splice(index, 1)
       emit({ kind: 'taken', id })
@@ -623,6 +677,12 @@ export function createScenery(
       for (const pickup of away.splice(0)) {
         pickups.push(pickup)
         obstacles.restore(pickup.id)
+        // Where the map put it, wherever a blast had thrown it.
+        const home = homes.get(pickup.id)
+        if (home !== undefined) {
+          place(home)
+          emit({ kind: 'crateStopped', id: home.id, at: home.at })
+        }
         // A new crate as far as a full pig is concerned: its refusal is said
         // again, or a crate that came back would refuse in silence.
         refused.delete(pickup.id)
@@ -647,7 +707,7 @@ export function createScenery(
         // …nor one a command made that is still waiting 2560 up, out of the
         // physics (0x464553), for the crate turn or its count.
         if (waits(pickup.id)) continue
-        // …nor one still falling out of a wreck, up where its body is (`fallFrom`).
+        // …nor one awake, which meets a pig by its body (lib/game/wokenCrates.ts).
         if (aloft.has(pickup.id)) continue
         if (!reached(pickup, pig.position.x, pig.position.z)) continue
         // The pig touches it: the contact slot's head lets the clock go before

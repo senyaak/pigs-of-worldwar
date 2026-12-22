@@ -424,7 +424,7 @@ export function createCorpses(
     blast: (at: Point, charge: Charge) => void
     /**
      * Put a crate holding `amount` of `skill` on the field at `at` (game
-     * space, `y` what it stands on) — the scenery's `handOut`
+     * space, `y` the body's soles) — the scenery's `handOut`
      * (lib/game/scenery.ts): what a land death spills (lib/game/deathSpill.ts).
      */
     handOut: (skill: Slot['skill'], amount: Slot['amount'], at: Point) => void
@@ -497,8 +497,9 @@ export function createCorpses(
     // A land death first spills, as crates, the first four slots the pig
     // filled in the battle — the kind-0 block, before the shared tail and the
     // blast (`damage/remains.md` § Kind 0 only, 0x468335..0x468504;
-    // lib/game/deathSpill.ts). Each stands at the body's own height, the way
-    // the skip-turn ladder's crate stands at the pig's (lib/game/battle/handover.ts).
+    // lib/game/deathSpill.ts). Each has its centre at the body's own, the way the
+    // skip-turn ladder's has at the pig's (lib/game/battle/handover.ts), and hangs
+    // there until the corpse's own blast below throws it (lib/game/blast.ts).
     if (kind === DeathKind.Land) {
       for (const crate of spillOf(pig.carrying, pig.position.x, pig.position.z)) {
         world.handOut(crate.skill, crate.amount, { x: crate.x, y: pig.position.y, z: crate.z })

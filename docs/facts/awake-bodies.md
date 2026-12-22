@@ -43,8 +43,11 @@ The count is read off those modules, one counter a kind
 - `[exe]` **A crate out of a downed ambient airship's wreck**, from its wake
   on the wreck's frame (0x4A9720 at 0x49AFE0) to its first touch of the ground
   (0x46640E), where it stops dead (`objects/airship-crate-fall.md`;
-  [ambient-airship.md](ambient-airship.md) § Its wreck). `lib/game/wreckCrates.ts`,
-  `cratesOutOfAWreck`.
+  [ambient-airship.md](ambient-airship.md) § Its wreck).
+- `[exe]` **A pickup a blast has thrown**, from the sweep's wake (0x40A309) to its
+  first touch of the ground (0x46640E), or the rest rule on a roof (0x4154DA)
+  ([thrown-crate.md](thrown-crate.md)). `lib/game/wokenCrates.ts` moves both,
+  `cratesWoken` counts them.
 - `[exe]` **A breakable piece knocked loose**, from its wake (0x4A97CE) until
   it is gone: broken or worn out, it is deleted (0x4A8985) and its body's
   destructor unlinks it. The rest rule never puts it to sleep, its first awake

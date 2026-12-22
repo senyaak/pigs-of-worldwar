@@ -127,7 +127,8 @@ test('only crates and propoints get a marker — a drum does not', { tag: '@noda
       object('DRUM2', 6),
       object('TREEG', 7)
     ],
-    () => false
+    () => false,
+    () => null
   )
   expect(blips.map((one) => one.icon)).toEqual(['iconpkup', 'iconhart', 'iconpkup', 'iconprop'])
   // CRATE1 and CRATE4 share a marker AND a colour, so the map cannot tell
@@ -137,7 +138,14 @@ test('only crates and propoints get a marker — a drum does not', { tag: '@noda
 
 test('a crate that has been taken leaves the map with its object', { tag: '@nodata' }, () => {
   const crates = [object('CRATE1', 1), object('CRATE1', 2)]
-  expect(objectBlips(crates, (id) => id === 1)).toHaveLength(1)
+  expect(objectBlips(crates, (id) => id === 1, () => null)).toHaveLength(1)
+})
+
+test('a crate a blast has thrown is marked where it lies now', { tag: '@nodata' }, () => {
+  // exe: scanner/blips.md § Props and pickups — the marker is the object's own, whose body a
+  // blast's sweep moves (weapons/fire/phantom-sweep.md, 0x40A309, 0x40A500).
+  const [blip] = objectBlips([object('CRATE1', 1)], () => false, () => ({ x: 640, z: -384 }))
+  expect(blip).toMatchObject({ x: 640, z: -384 })
 })
 
 test('the picture is one pixel a tile, and the board overreaches it', { tag: '@nodata' }, () => {

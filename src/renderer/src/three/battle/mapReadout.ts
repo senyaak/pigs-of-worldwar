@@ -43,7 +43,7 @@ export const listener = (core: SceneCore): Listener => {
  * belongs to the OBJECT in the original and dies with it, so the art is
  * asked whether the record is still standing.
  */
-export const blips = ({ assets, game, props }: SceneCore): Blip[] => [
+export const blips = ({ assets, engine, game, props }: SceneCore): Blip[] => [
   ...pigBlips(
     game.players,
     game.players.indexOf(game.currentPlayer),
@@ -51,5 +51,9 @@ export const blips = ({ assets, game, props }: SceneCore): Blip[] => [
     (pig) => game.waiting(pig),
     SHIPPED_PATCHES
   ),
-  ...objectBlips(assets.objects, (id) => !props.drawn(id))
+  ...objectBlips(
+    assets.objects,
+    (id) => !props.drawn(id),
+    (id) => engine.scenery.at(id)
+  )
 ]

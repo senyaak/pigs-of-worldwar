@@ -409,14 +409,20 @@ export function pigBlips(
 /**
  * Every crate and propoint the map shows. `taken` answers for a crate that
  * has already been collected — the object is gone from the world, so it is
- * gone from the map with it (lib/game/scenery.ts).
+ * gone from the map with it, and `at` for where it is now: a blast may have
+ * thrown it (lib/game/scenery.ts).
  */
-export function objectBlips(objects: readonly MapObject[], taken: (id: number) => boolean): Blip[] {
+export function objectBlips(
+  objects: readonly MapObject[],
+  taken: (id: number) => boolean,
+  at: (id: number) => Pick<MapObject, 'x' | 'z'> | null
+): Blip[] {
   const blips: Blip[] = []
   for (const object of objects) {
     const marker = BLIP_OBJECTS[object.name]
     if (!marker || taken(object.id)) continue
-    blips.push({ x: object.x, z: object.z, icon: marker.icon, colour: marker.colour })
+    const { x, z } = at(object.id) ?? object
+    blips.push({ x, z, icon: marker.icon, colour: marker.colour })
   }
   return blips
 }

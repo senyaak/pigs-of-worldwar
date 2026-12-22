@@ -163,8 +163,8 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
     const { body, target, tilted } = piece
     const { x, z } = body
     const met = stepProp(body, atRestNear(piece), world.ground)
-    let gone = tilted && met.ground
-    for (let i = met.bodies + (met.ground ? 1 : 0); i > 0; i--) gone = touch(piece) || gone
+    let gone = tilted && met.ground !== null
+    for (let i = met.bodies.length + (met.ground === null ? 0 : 1); i > 0; i--) gone = touch(piece) || gone
     if (target.healBack === null) gone = true
     piece.updates++
     if (Math.abs(Math.trunc(body.x)) > THROWN_LIMIT || Math.abs(Math.trunc(body.z)) > THROWN_LIMIT) {

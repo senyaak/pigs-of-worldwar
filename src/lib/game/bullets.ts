@@ -186,7 +186,7 @@ export interface BulletWorld {
    * pigs and dummies above (lib/game/rocket.ts) — the blast's own optional
    * seams (`BlastWorld`), optional here the way they are there: a bare spec's
    * rocket still hurts what is in reach, and throws nobody. */
-  blast?: Pick<BlastWorld, 'fling' | 'spin' | 'buildings' | 'wake'>
+  blast?: Pick<BlastWorld, 'fling' | 'spin' | 'buildings' | 'wake' | 'pickups'>
 }
 
 /**

@@ -1,0 +1,152 @@
+// PHASE 002 (app) — A BLAST THROWS A CRATE, in the app: up into the air, and down
+// to lie in its new place (#1075).
+//
+// `[exe]` `weapons/fire/phantom-sweep.md` (the disasm repo): a blast wakes every
+// pickup with no canopy that it reaches and throws it (0x40A2C8, 0x40A309,
+// 0x40A500); the first touch of the ground stops it dead (0x466407, 0x46640E). The
+// numbers are pinned headless (unit/sweptPickups.spec.ts, unit/thrownCrate.spec.ts);
+// this is what the player sees.
+//
+// The blast is a corpse's own, id 0x56 over 0x400 (0x4688AD): a dummy of the proving
+// ground is stood beside a crate far down the row and felled. A PAINT check
+// (docs/testing.md): on the held clock, the same frame drawn with the crate and
+// without it differs where the engine has it, in the air and at rest, and does not
+// where it stood. A picture of each look is written to test-results/ for the
+// reviewer to open; no assertion reads it.
+
+import { existsSync } from 'node:fs'
+import type { Page } from '@playwright/test'
+
+import { expect, test } from '../app'
+import { advanceUntil, holdClock, letClockGo } from '../heldClock'
+import { PHASE_ENV } from '../launch'
+import { openBattle } from '../load'
+import { picture, withAndWithout, world } from '../recordLook'
+import type { Spot } from '../recordLook'
+import { pickupsOf } from '../../src/lib/game/pickups'
+import { crateAt, PROVING_GROUND, provingGroundObjects } from '../../src/lib/game/provingGround'
+
+interface Woken extends Spot {
+  id: number
+  sinking: number
+}
+
+interface Debug {
+  squads(): { pigs: { id: number }[] }[]
+  standPig(id: number, x: number, z: number): void
+  fell(id: number): void
+  wokenCrates(): Woken[]
+  props(): { at: { name: string; x: number; y: number; z: number; visible: boolean }[] }
+}
+
+/** CRATE1's half-height (`objects/pickup-height.md`). */
+const HALF = 96
+/** The crate of the row looked at: six thousand from the acting pig, out of the
+ * blast's reach. */
+const ROW = 12
+/** The dummy this far to the crate's side, on the side away from its signpost:
+ * inside the blast's 0x400, and clear of the crate's box. */
+const BESIDE = 400
+
+const woken = (page: Page, id: number): Promise<Woken | null> =>
+  page.evaluate(
+    (id) =>
+      (window as unknown as { pow: { debug: Debug } }).pow.debug.wokenCrates().find((one) => one.id === id) ?? null,
+    id
+  )
+
+/** The drawn CRATE1 standing at (x, z), game space, or null. */
+const drawnAt = (page: Page, at: { x: number; z: number }): Promise<Spot | null> =>
+  page.evaluate((at) => {
+    const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
+    const found = debug
+      .props()
+      .at.find((one) => one.name === 'CRATE1' && one.visible && Math.hypot(one.x - at.x, one.z - at.z) < 1)
+    return found ? { x: found.x, y: found.y, z: found.z } : null
+  }, at)
+
+/** A look at `at`, world space, from the acting pig's side of the row. */
+const eyeOn = (at: Spot): Spot => ({ x: at.x - 1200, y: at.y + 500, z: at.z })
+
+/** How much of the frame round `at`, game space, is the crate's. */
+const share = async (page: Page, at: Spot, id: number): Promise<number> => {
+  const middle = world(at)
+  const seen = await withAndWithout(page, eyeOn(middle), middle, id, HALF)
+  return seen.changed / seen.spots
+}
+
+test.beforeAll(() => {
+  if (!existsSync(PHASE_ENV)) {
+    throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
+  }
+})
+
+test("#1075 R1: a corpse's blast throws the crate beside it, and it lies where it comes down", async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  await openBattle(page, PROVING_GROUND)
+  const place = crateAt(ROW)
+  const crate = pickupsOf(provingGroundObjects()).find((one) => one.x === place.x && one.z === place.z)
+  if (!crate) throw new Error('no crate where the row puts one')
+  const stood = await drawnAt(page, place)
+  if (stood === null) throw new Error('the crate is not drawn before the blast')
+
+  await holdClock(page)
+  await page.evaluate(
+    ({ x, z }) => {
+      const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
+      const dummy = debug.squads()[1].pigs[0].id
+      debug.standPig(dummy, x, z)
+      debug.fell(dummy)
+    },
+    { x: place.x - BESIDE, z: place.z }
+  )
+
+  // exe: 0x40A309 — asleep until the blast wakes it; 0x40A500 — up, and away from the
+  // blast along x. Looked at once it is a crate's height clear of where it stood.
+  let air: Woken | null = null
+  await advanceUntil(
+    page,
+    'the crate in the air',
+    async () => {
+      air = (await woken(page, crate.id)) ?? air
+      return air !== null && air.y < stood.y - 4 * HALF
+    },
+    20_000
+  )
+  if (air === null) throw new Error('the crate was never woken')
+  const flying: Woken = air
+  expect(flying.x).toBeGreaterThan(stood.x)
+  expect(await share(page, flying, crate.id), 'the flying crate, drawn where the engine has it').toBeGreaterThan(1 / 8)
+  expect(await share(page, stood, crate.id), 'no crate drawn where it stood').toBe(0)
+  await picture(page, eyeOn(world(flying)), world(flying), 'thrown-crate/flying.png')
+
+  // exe: 0x466407, 0x46640E — it stops where it first touches the ground, and stays.
+  let last = flying
+  await advanceUntil(page, 'the crate down', async () => {
+    const now = await woken(page, crate.id)
+    if (now !== null) last = now
+    return now === null
+  })
+  // Its last step is not in `last`: no more than a step of its speed away.
+  const rest = await page.evaluate(
+    ({ x, z }) => {
+      const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
+      const near = debug.props().at.filter((one) => one.name === 'CRATE1' && one.visible)
+      const [first] = near.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
+      return { x: first.x, y: first.y, z: first.z }
+    },
+    { x: last.x, z: last.z }
+  )
+  expect(Math.hypot(rest.x - last.x, rest.z - last.z)).toBeLessThan(100)
+  expect(rest.x, 'thrown clear of where it stood').toBeGreaterThan(stood.x + 2 * HALF)
+  // The ground is flat here: down on it, its own height over it but the 1 to 2 the
+  // box test leaves it sunk (0x40E875).
+  expect(Math.abs(rest.y - stood.y)).toBeLessThanOrEqual(2)
+  expect(await share(page, rest, crate.id), 'the crate at rest, drawn where it lies').toBeGreaterThan(1 / 8)
+  expect(await share(page, stood, crate.id), 'still none where it stood').toBe(0)
+  await picture(page, eyeOn(world(rest)), world(rest), 'thrown-crate/at-rest.png')
+
+  await letClockGo(page)
+  expect(app.errors()).toEqual([])
+})

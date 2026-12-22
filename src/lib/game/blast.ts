@@ -35,6 +35,8 @@ import type { Spin } from './spin'
 import type { Random } from './random'
 import { hiddenFrom } from './blastSight'
 import type { Seen, SightWorld } from './blastSight'
+import { sweepPickups } from './sweptPickups'
+import type { SweptPickups } from './sweptPickups'
 
 /** What a blast is, once everything about WHERE it came from is forgotten. */
 export interface Charge {
@@ -163,6 +165,11 @@ export interface BlastWorld {
    * blast in the open have no ground and no boxes.
    */
   sight?: SightWorld
+  /**
+   * The crates, the medals and the drums a sweep finds, and the push it gives one
+   * (lib/game/sweptPickups.ts). Optional the way `fling` is.
+   */
+  pickups?: SweptPickups
 }
 
 /**
@@ -386,6 +393,7 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
       emit({ kind: 'broke', target: dummy.id, at: { x: dummy.x, y: dummy.y, z: dummy.z }, bog: dummy.bog })
     }
   }
+  if (world.pickups !== undefined) sweepPickups({ at, radius, force, effect }, world.pickups, unseen)
   if (buildings === undefined || !hurtsBuildings(effect)) return
   // …and the BUILDINGS, through their own contact handler (lib/game/wreck.ts):
   // the same falloff, the number over it, and a gun's clang on half the blows.

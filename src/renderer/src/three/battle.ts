@@ -692,8 +692,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // …all but the one the barrel cam looks along (lib/game/hiddenBarrel.ts).
     mountArt.hideBarrel(state.now.hiddenBarrel)
     // …and every sail, pump arm and radar dish as it has turned
-    // (lib/game/turningPieces.ts), and every breakable knocked loose where its body
-    // is, turned as it is (lib/game/wokenPieces.ts).
+    // (lib/game/turningPieces.ts), and every breakable knocked loose and every
+    // crate thrown where its body is, turned as it is (lib/game/wokenPieces.ts,
+    // lib/game/wokenCrates.ts).
     for (const one of state.now.turning) props.pose(one.id, one)
     for (const one of state.now.loose) props.pose(one.id, one)
     // …and every strike airship where it has flown to (lib/game/airships.ts).

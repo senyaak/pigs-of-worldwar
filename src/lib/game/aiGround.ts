@@ -191,8 +191,11 @@ export function oraclesFor(
 /** The boxes still in the collision world, and the crates still lying as the
  * exe's pickup cubes (`AiOracles.solids`). */
 export function solidsOf(ground: AiGround): Obstacle[] {
-  const { gone } = ground.obstacles.changes()
+  const { gone, moved } = ground.obstacles.changes()
   const away = new Set(gone)
-  const crates = ground.objects.filter((one) => isPickup(one) && !away.has(one.id)).map(pickupBox)
+  const now = new Map(moved.map((one) => [one.id, one]))
+  const crates = ground.objects
+    .filter((one) => isPickup(one) && !away.has(one.id))
+    .map((one) => pickupBox(one, now.get(one.id)))
   return [...ground.obstacles.live(), ...crates]
 }

@@ -880,6 +880,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   LECPROD and BHILL, lit. Source: `frontend/skirmish-level-select.md`; #701.
   Built as the exe has it: the level list opened for two in
   `renderer/src/main.ts` (`NET_SIDES`). No patch is written.
+- **A blast throws one crate in 256 from under its canopy.** The sweep's gate
+  on what it may throw reads the byte `[obj+0x89]` (0x40A2C8), which only a
+  breakable has. On a pickup it is the middle byte of the pointer to its canopy
+  (`[obj+0x88]`), so a crate still under its canopy is thrown when that byte of
+  the address happens to be 0. Source: `weapons/fire/phantom-sweep.md` § What the
+  type switch spares; #1075. The remake has no heap address to read and never
+  throws one: `lib/game/crateWorld.ts`, `sweepable`
+  ([thrown-crate.md](thrown-crate.md)). No patch is written.
 - **A hoofprint outlives its turn.** A mark on the ground keeps the battle
   clock of its birth (0x44B2F2) and its life left is birth + life − clock
   (0x44B440), while `Game::NextTurn` puts that clock back to 0 (0x48F4E5): a
