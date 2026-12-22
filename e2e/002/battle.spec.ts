@@ -31,6 +31,7 @@ import { TerrainQuery, WORLD_LIMIT } from '../../src/lib/game/terrain'
 import { turnSecondsFor } from '../../src/lib/game/turns'
 import { AI_START_SECONDS } from '../../src/lib/game/ai'
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
+import type { DebugHooks } from '../../src/renderer/src/input/pow'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { GAME_DIR } from '../launch'
@@ -81,7 +82,7 @@ const RIFLE = 7
 type Page = import('@playwright/test').Page
 
 /** What the acting pig's legs are at (`pow.debug.legs`). */
-const legsOf = (page: Page): Promise<{ airborne: boolean; crouching: boolean; gettingUp: boolean; jumpReady: boolean }> =>
+const legsOf = (page: Page): Promise<ReturnType<DebugHooks['legs']>> =>
   page.evaluate(() => {
     const debug = window.pow?.debug
     if (!debug) throw new Error('no battle scene is up — window.pow.debug is missing')
@@ -571,7 +572,9 @@ test('a jump cannot be started from inside a wall, so it is no ladder', async ({
 
     const inside = await debugState(page)
     await tap(page, 'jump')
-    await advance(page, 150)
+    // A running jump is up in about seven of the exe's frames, 40 ms each
+    // (lib/game/locomotion.ts, `jumpVelocity`): read where its top would be.
+    await advance(page, 7 * FRAME_SECONDS * 1000)
     const after = await debugState(page)
     // It may be shuddering on that near-elastic floor, but not JUMPING: a
     // jump clears far more than the contact does.
