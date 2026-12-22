@@ -19,16 +19,10 @@ import { NO_POSE } from '../src/lib/game/pose'
 
 import { createBullets } from '../src/lib/game/bullets'
 import { createLobs } from '../src/lib/game/lobs'
-import {
-  ARM_FRAMES,
-  LAID_FUSE_FRAMES,
-  MINE_DAMAGE,
-  MINE_FORCE,
-  TRODDEN_AP_FORCE,
-  createMines,
-  isMine
-} from '../src/lib/game/mines'
+import { ARM_FRAMES, createMines, isMine } from '../src/lib/game/mines'
+import { LAID_FUSE_FRAMES, MINE_DAMAGE, MINE_FORCE, MineKind, TRODDEN_AP_FORCE, TrippedBy } from '../src/lib/game/trippedMine'
 import { fromExeFrames } from '../src/lib/game/ballistics'
+import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { SLIP_AP_MINE, TILE_MINE, TILE_WATER } from '../src/lib/formats/pmg'
@@ -39,6 +33,7 @@ import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
 import { die } from '../src/lib/game/health'
 import { terrain, terrainBlocks } from './fixture'
+import { NO_SHELLS } from './mineWorld'
 
 const MINE = 35
 /** 36 ANTI-PERSONNEL — row 39, the one whose refused blast is 3200. */
@@ -70,6 +65,7 @@ const field = (): {
   const heard: BattleEvent[] = []
   const mines = createMines(
     {
+      ...NO_SHELLS,
       pigs: () => pigs,
       targets: [],
       present: () => true,
@@ -96,6 +92,7 @@ test('a mine laid or set off in the battle changes nothing on the map\'s picture
   const pigs: Pig[] = []
   const mines = createMines(
     {
+      ...NO_SHELLS,
       pigs: () => pigs,
       targets: [],
       present: () => true,
@@ -126,7 +123,7 @@ test('a mine laid or set off in the battle changes nothing on the map\'s picture
   expect(mapRaster(blocks).rgba).toEqual(before)
 
   // The map's own one goes off: gone from the ground, still red on the map.
-  expect(mines.tread(-768, -768)).toBe(true)
+  expect(mines.tread(-768, -768, TrippedBy.Pig)).toBe(true)
   expect(mines.buried(-768, -768)).toBe(false)
   expect(red(mapRaster(blocks).rgba, 30, 30)).toBe(true)
   expect(mapRaster(blocks).rgba).toEqual(before)
@@ -148,7 +145,7 @@ test('a laid mine arms with the click and stays FURNITURE through the turn', { t
   mines.update(1)
   expect(mines.laid()).toHaveLength(1)
   expect(mines.buried(256, 256)).toBe(false)
-  expect(mines.tread(256, 256)).toBe(false)
+  expect(mines.tread(256, 256, TrippedBy.Pig)).toBe(false)
 })
 
 test('the turn ends and the layer never walked away: it CANNOT plant, so it blows', { tag: '@nodata' }, () => {
@@ -163,7 +160,9 @@ test('the turn ends and the layer never walked away: it CANNOT plant, so it blow
   expect(mines.laid()).toHaveLength(0)
   expect(heard.some((one) => one.kind === 'mineTripped')).toBe(true)
   expect(mines.live()).toBe(1)
-  mines.update(1)
+  // exe: row 38's fuse of 25 frames (0x4C2628) and the two updates after it
+  // (0x436A6E, 0x43614C): over a second.
+  mines.update(2)
   expect(heard.some((one) => one.kind === 'blasted')).toBe(true)
   // …and the tile is spent by it: one-shot, like any mine.
   expect(mines.buried(256, 256)).toBe(false)
@@ -203,7 +202,7 @@ test('the reveal is exactly the one tile either way, on both axes', { tag: '@nod
   expect(mines.revealed([pigAt(256, 256 + 1024, 2)])).toEqual([])
   // exe: scanner/visibility.md, 0x476B4A — it is the bit that is tested, so a
   // spent mine lights nothing for a detector that comes to it after it went off.
-  mines.tread(256, 256)
+  mines.tread(256, 256, TrippedBy.Pig)
   expect(mines.revealed([pigAt(256 + 512, 256, 2)])).toEqual([])
 })
 
@@ -238,7 +237,7 @@ test('a mine a detector sees stays lit after it is trodden, until that detector 
   const { mines, pigs, engineer } = litField()
   const grunt = gruntAt(256, 256, 3)
   pigs.push(grunt)
-  expect(mines.tread(256, 256)).toBe(true)
+  expect(mines.tread(256, 256, TrippedBy.Pig)).toBe(true)
   // exe: scanner/visibility.md, 0x4A6E30, 0x4A6F82 — the stamp writes nothing into
   // the tile and the tread's `Map::SetMine` clears only the bit, so the tile
   // wears Mine.tim on after the bit has gone.
@@ -267,7 +266,7 @@ test('a trodden tile goes plain when the turn passes, or when a pig leaves the m
   {
     const { mines, pigs, engineer } = litField()
     pigs.push(gruntAt(256, 256, 3))
-    mines.tread(256, 256)
+    mines.tread(256, 256, TrippedBy.Pig)
     expect(mines.revealed([engineer])).toHaveLength(1)
     // exe: scanner/visibility.md, 0x48F73C — `Game::NextTurn` restores every
     // gated pig's block before the turn passes.
@@ -279,7 +278,7 @@ test('a trodden tile goes plain when the turn passes, or when a pig leaves the m
     const grunt = gruntAt(256, 256, 3)
     pigs.push(grunt)
     mines.update(0)
-    mines.tread(256, 256)
+    mines.tread(256, 256, TrippedBy.Pig)
     mines.update(0.04)
     expect(mines.revealed([engineer])).toHaveLength(1)
     // exe: scanner/visibility.md, 0x468229 — a body leaving the map, of any
@@ -299,7 +298,7 @@ test('a detector that treads its mine itself puts its ground back at once', { ta
   // 0x4A7730), which writes back the 3×3 round the tile it left
   // (scanner/visibility.md, 0x47690B) — and that block holds the mine's tile.
   engineer.position.x = 256
-  expect(mines.tread(256, 256)).toBe(true)
+  expect(mines.tread(256, 256, TrippedBy.Pig)).toBe(true)
   mines.update(0.04)
   expect(mines.revealed([engineer])).toEqual([])
 })
@@ -307,7 +306,7 @@ test('a detector that treads its mine itself puts its ground back at once', { ta
 test('a trodden tile stays lit only for the eyes that had it lit when it went off', { tag: '@nodata' }, () => {
   const { mines, pigs, engineer } = litField()
   pigs.push(gruntAt(256, 256, 3))
-  mines.tread(256, 256)
+  mines.tread(256, 256, TrippedBy.Pig)
   // exe: scanner/visibility.md, 0x476B4A, 0x476A49 — a stamp is made only on a
   // tile whose bit is set, by the side whose turn it is: a detector that comes
   // up after the tread was never one the tile was lit for.
@@ -333,7 +332,7 @@ test('bedded clear of everyone it waits in the ground, revealed to detectors', {
   ).toBe(true)
   // …and anyone treading it — the layer come back included — sets it off.
   sapper.position.x = 256
-  expect(mines.tread(256, 256)).toBe(true)
+  expect(mines.tread(256, 256, TrippedBy.Pig)).toBe(true)
   expect(mines.buried(256, 256)).toBe(false)
 })
 
@@ -355,11 +354,11 @@ test('two mines on ONE spot: the first plants, the SECOND is refused and blows',
   expect(mines.buried(256, 256)).toBe(true)
   // …and the other is already counting down where it lay.
   expect(mines.live()).toBe(1)
-  mines.update(1)
+  mines.update(2)
   expect(heard.filter((one) => one.kind === 'blasted')).toHaveLength(1)
   // The bit is still there, and it is the one-shot it always was.
-  expect(mines.tread(256, 256)).toBe(true)
-  expect(mines.tread(256, 256), 'one bit, and it is spent').toBe(false)
+  expect(mines.tread(256, 256, TrippedBy.Pig)).toBe(true)
+  expect(mines.tread(256, 256, TrippedBy.Pig), 'one bit, and it is spent').toBe(false)
 })
 
 test('TWO laid beside an enemy: both arm, both stay up, and both blow when the turn ENDS', { tag: '@nodata' }, () => {
@@ -388,9 +387,11 @@ test('TWO laid beside an enemy: both arm, both stay up, and both blow when the t
   mines.bedAll()
   expect(mines.buried(256, 256), 'no bit was written').toBe(false)
   expect(mines.live(), 'both are counting').toBe(2)
-  // …and NOT IMMEDIATELY: each has its own row's 25 frames to burn first.
+  // …and NOT IMMEDIATELY: each has its own row's 25 frames to burn first, and
+  // state 6 comes on the update after them and the blast on the next one
+  // (weapons/tripped-mine.md, 0x436A62..0x436A6E, 0x43614C).
   expect(heard.some((one) => one.kind === 'blasted')).toBe(false)
-  mines.update(fromExeFrames(LAID_FUSE_FRAMES) - 0.01)
+  mines.update(fromExeFrames(LAID_FUSE_FRAMES + 2) - 0.01)
   expect(heard.some((one) => one.kind === 'blasted'), 'still burning').toBe(false)
 
   mines.update(0.02)
@@ -402,20 +403,21 @@ test('an ANTI-PERSONNEL that could not plant hits harder than a trodden one', { 
   // Rows 38 and 39 differ in one field, +0x0C: 2560 against 3200. A trodden
   // tile is rows 40/41, 2560 either way — so the anti-personnel does MORE
   // refused than stepped on.
-  const { mines, pigs } = field()
-  const sapper = pigAt(256, 256)
-  pigs.push(sapper)
-  mines.lay(sapper, AP_MINE)
-  mines.bedAll()
-  expect(mines.at()).toHaveLength(1)
-  expect(mines.at()[0].damage).toBe(3200)
+  /** What the layer standing on it loses, in the exe's 128ths of a point. */
+  const refused = (skill: number): number => {
+    const { mines, pigs } = field()
+    const sapper = pigAt(256, 256)
+    sapper.health = 100
+    pigs.push(sapper)
+    mines.lay(sapper, skill)
+    mines.bedAll()
+    expect(mines.at()).toHaveLength(1)
+    mines.update(2)
+    return (100 - sapper.health) * DAMAGE_UNIT
+  }
+  expect(refused(AP_MINE)).toBe(3200)
   // …and the plain one, refused the same way, is the tile's own figure.
-  const plain = field()
-  const other = pigAt(256, 256)
-  plain.pigs.push(other)
-  plain.mines.lay(other, MINE)
-  plain.mines.bedAll()
-  expect(plain.mines.at()[0].damage).toBe(MINE_DAMAGE)
+  expect(refused(MINE)).toBe(MINE_DAMAGE)
 })
 
 /** The force of every blast the bus has heard, in order. */
@@ -432,7 +434,7 @@ const trodden = (skill: number): number[] => {
   sapper.position.x = 9000
   mines.bedAll()
   expect(mines.buried(256, 256), 'nobody near: it planted').toBe(true)
-  expect(mines.tread(256, 256)).toBe(true)
+  expect(mines.tread(256, 256, TrippedBy.Pig)).toBe(true)
   mines.update(1)
   return forces(heard)
 }
@@ -458,6 +460,7 @@ test('a map\'s own anti-personnel tile throws with 2600, and a 35 bedded on it l
   const heard: BattleEvent[] = []
   const mines = createMines(
     {
+      ...NO_SHELLS,
       pigs: () => pigs,
       targets: [],
       present: () => true,
@@ -470,10 +473,10 @@ test('a map\'s own anti-personnel tile throws with 2600, and a 35 bedded on it l
   )
   // exe: weapons/mines/tread.md, 0x46C08D: the word's bit 15 sets off row 41, whose
   // force is 2600 (weapons/mines/tripped-rows.md, 0x4C26A0)…
-  expect(mines.tread(256, 256)).toBe(true)
+  expect(mines.tread(256, 256, TrippedBy.Pig)).toBe(true)
   mines.update(1)
   // …and the plain tile beside it row 40's 3900 (0x4C2678).
-  expect(mines.tread(768, 256)).toBe(true)
+  expect(mines.tread(768, 256, TrippedBy.Pig)).toBe(true)
   mines.update(1)
   expect(forces(heard)).toEqual([TRODDEN_AP_FORCE, MINE_FORCE])
 
@@ -484,7 +487,7 @@ test('a map\'s own anti-personnel tile throws with 2600, and a 35 bedded on it l
   mines.lay(sapper, MINE)
   sapper.position.x = 9000
   mines.bedAll()
-  expect(mines.tread(256, 256)).toBe(true)
+  expect(mines.tread(256, 256, TrippedBy.Pig)).toBe(true)
   mines.update(1)
   expect(forces(heard)).toEqual([TRODDEN_AP_FORCE, MINE_FORCE, MINE_FORCE])
 })
@@ -499,7 +502,7 @@ test('a REFUSED mine throws with 3900 whichever its flavour', { tag: '@nodata' }
     pigs.push(sapper)
     mines.lay(sapper, skill)
     mines.bedAll()
-    mines.update(1)
+    mines.update(2)
     expect(forces(heard), `skill ${skill}`).toEqual([MINE_FORCE])
   }
 })
@@ -511,6 +514,7 @@ test('a charge is laid IN FRONT, off the hand, and not under the soles', { tag: 
   const pigs: Pig[] = []
   const mines = createMines(
     {
+      ...NO_SHELLS,
       pigs: () => pigs,
       targets: [],
       present: () => true,
@@ -567,7 +571,7 @@ const minefield = (
   )
   const pose = { boneToWorld: () => from }
   const shared = { pigs: () => [], targets: [], present: () => true, training: false, query, pose, random: () => 0.5 }
-  const mines = createMines(shared, emit)
+  const mines = createMines({ ...shared, ...NO_SHELLS }, emit)
   const obstacles = new ObstacleField([])
   return {
     mines,
@@ -589,7 +593,7 @@ test('a rifle round that meets the ground on a mine tile sets it off', { tag: '@
   expect(heard.some((one) => one.kind === 'mineTripped')).toBe(true)
   // exe: 0x437a94 -- at the tile's CENTRE, not where the round came down.
   expect(mines.at()).toHaveLength(1)
-  expect(mines.at()[0]).toMatchObject({ x: 256, z: 256, damage: MINE_DAMAGE })
+  expect(mines.at()[0]).toMatchObject({ x: 256, z: 256, kind: MineKind.Buried })
   // exe: 0x437bbf -- `Map::SetMine` clears the bit: one shot.
   expect(mines.buried(256, 256)).toBe(false)
 })

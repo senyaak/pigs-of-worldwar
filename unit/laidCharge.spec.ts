@@ -32,6 +32,7 @@ import { SKILL } from '../src/lib/game/skills'
 import { fromExeY } from '../src/lib/game/terrain'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
+import { NO_SHELLS } from './mineWorld'
 
 /** The top of a pig's box over its feet (exe: movement/collision-box.md,
  * 0x466F19, 0x479860). */
@@ -83,7 +84,7 @@ function field(
     pose: NO_POSE,
     random: () => 0
   }
-  const mines = createMines(shared, emit)
+  const mines = createMines({ ...shared, ...NO_SHELLS }, emit)
   const lobs = createLobs(
     { ...shared, obstacles: new ObstacleField([]), mines, ...(options.crates ? { crates: options.crates } : {}) },
     emit

@@ -38,6 +38,7 @@ import type { Sights } from '../src/lib/game/sights'
 import type { Anim } from '../src/lib/game/anim'
 import { terrain } from './fixture'
 import { pigOf } from './weapons/kit'
+import { NO_SHELLS } from './mineWorld'
 
 const GRENADE = 19
 const MORTAR = 28
@@ -234,6 +235,7 @@ test('R2: the real plant puts TNT down with no speed, and it comes to rest strai
 test('R2: the real lay puts a MINE straight below where it appears', { tag: '@nodata' }, () => {
   const mines: Mines = createMines(
     {
+      ...NO_SHELLS,
       pigs: () => [],
       targets: [],
       present: () => true,

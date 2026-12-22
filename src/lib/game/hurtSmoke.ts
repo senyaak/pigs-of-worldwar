@@ -20,6 +20,14 @@
 // when the pig is taken off the map (0x46823C, the death dispatcher setting
 // state 8): a dying pig smokes on until then.
 //
+// A pig INSIDE a building or a vehicle runs the same block: no test of its state
+// stands before it. Its body's point is the mount's, which seats it there every
+// frame (`objects/inside-update.md`, 0x4400B0, 0x49A490; lib/game/indoors.ts,
+// `seatedAt`), so the puffs come up about the mount's middle. Nothing raises the
+// word in there: the body is out of the physics (0x406A3F), so no blast, round
+// or droplet reaches it (lib/game/wreck.ts, `Wrecks.sheltered`; lib/game/
+// bodyTouch.ts, `bodied`).
+//
 // The hits ANNOUNCE what they raise it to (`scorched`, lib/game/events.ts), and
 // this module keeps the count, as the engine's listener hands them over. The
 // puff is announced too (`smoked`); what it looks like is lib/game/hurtPuff.ts,
@@ -68,6 +76,9 @@ export const HURT_PUFF_ID = 0x26
 /** What the smoke needs of the battle. */
 export interface HurtSmokeWorld {
   pigs: () => Pig[]
+  /** The body's point of a pig inside a building or a vehicle, or null for one
+   * outside (lib/game/indoors.ts, `seatedAt`). */
+  seatedAt: (pig: Pig) => Point | null
   /** The battle's stream (lib/game/random.ts). */
   random: Random
 }
@@ -112,7 +123,8 @@ export function createHurtSmoke(world: HurtSmokeWorld, emit: Emit): HurtSmoke {
       const word = words.get(pig.id) ?? 0
       if (word <= 0) continue
       if (roll(world.random, PUFF_GATE) === 0) {
-        const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
+        const own = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
+        const body = world.seatedAt(pig) ?? own
         emit({ kind: 'smoked', pig: pig.id, at: puffSpot(body, world.random) })
       }
       // Down by one on both paths, puff or none (0x46CCFA).

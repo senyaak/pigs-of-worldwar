@@ -29,6 +29,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
+import { NO_SHELLS } from './mineWorld'
 
 const ROCKET = 15
 const GRENADE = 19
@@ -75,7 +76,7 @@ const pond = (from: { x: number; y: number; z: number }) => {
     random: () => 0.5
   }
   // No mine anywhere: the pond's tiles carry only the water bit.
-  const mines = createMines(shared, emit)
+  const mines = createMines({ ...shared, ...NO_SHELLS }, emit)
   const world = { ...shared, obstacles: new ObstacleField([]), mines }
   return {
     heard,

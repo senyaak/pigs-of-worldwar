@@ -59,7 +59,7 @@ import { fartPuff } from './fart'
 import { standsWounded, winded } from './exertion'
 import type { Pig } from './game'
 import { isDead, woundBand } from './health'
-import { ANIM, TURN_REQUEST, createLocomotion, updateLocomotion } from './locomotion'
+import { ANIM, TURN_REQUEST, createLocomotion, stepAhead, updateLocomotion } from './locomotion'
 import type { Intent, LocomotionState } from './locomotion'
 import { snortRed, steamEars } from './madPuffs'
 import type { Madness } from './madness'
@@ -71,6 +71,7 @@ import { ANGLE_UNITS, yawOfHeading } from './targeting'
 import type { TerrainQuery } from './terrain'
 import type { Tumbles } from './tumble'
 import { walkGrantFor } from './walkGrant'
+import type { StepsTo } from './walkHome'
 
 /** `Pig::Walk(0x40)` (0x46D478): the whole of a held key's request, which is
  * a walk of 1 in the intent (lib/game/movement.ts, `WALK_REQUEST`). */
@@ -94,9 +95,10 @@ export interface MadRun {
   /**
    * One step over every pig on the map, in every mode, as the pig update runs.
    * `acting` runs on `loco`, the battle's own state, the one its flight is
-   * stepped on.
+   * stepped on. `stepped` hears where each step of a pig still on its feet was
+   * made for, once the step is answered (lib/game/battle/homeThrow.ts).
    */
-  update(delta: number, where: { acting: Pig; loco: LocomotionState }): void
+  update(delta: number, where: { acting: Pig; loco: LocomotionState; stepped: StepsTo }): void
   /** `[0x537FC0]` raised this frame: some pig's timer is up. */
   holding(): boolean
   /** Whether this pig is out of its own control — twitching or running — so
@@ -216,7 +218,7 @@ export function createMadRun(world: {
   }
 
   /** One step of a pig's own legs, under the request its frame made. */
-  const stride = (pig: Pig, acting: Pig, own: Legs, delta: number): void => {
+  const stride = (pig: Pig, acting: Pig, own: Legs, delta: number, stepped: StepsTo): void => {
     const { loco } = own
     loco.x = pig.position.x
     loco.y = pig.position.y
@@ -230,6 +232,8 @@ export function createMadRun(world: {
     loco.winded = winded(pig)
     if (pig !== acting) loco.armed = false
     const inTheWay = withPigs(world.obstacles, others(pig), { ...pig.position })
+    const ahead = stepAhead(loco, query, world.obstacles, own.intent.walk, delta)
+    const feet = loco.y
     updateLocomotion(loco, query, own.intent, delta, inTheWay)
     // A hop is asked for once.
     own.intent.jump = false
@@ -243,10 +247,11 @@ export function createMadRun(world: {
       return
     }
     world.wear(pig, loco.clip)
+    if (ahead !== null) stepped(pig, { ...ahead, y: feet })
   }
 
   return {
-    update(delta, { acting, loco }) {
+    update(delta, { acting, loco, stepped }) {
       carry += delta
       const pigs = world.pigs()
       while (carry >= FRAME_SECONDS) {
@@ -276,7 +281,7 @@ export function createMadRun(world: {
         }
         // …and one walking home takes its step there, with what `asks` hands it.
         if (world.homeLegs(pig) !== null) continue
-        stride(pig, acting, own, delta)
+        stride(pig, acting, own, delta, stepped)
       }
     },
     holding: () => held,

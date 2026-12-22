@@ -622,6 +622,10 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     if (!running()) {
       if (paused()) {
         survey(core, delta)
+        // Read off the battle itself: the pause's opening has just put the
+        // barrel back, and no step has run since the snapshot (0x492018,
+        // lib/game/hiddenBarrel.ts).
+        mountArt.hideBarrel(battle.view().hiddenBarrel)
         chooseBodies(core)
         // A paused battle is drawn every picture still, plates and all.
         stepPlates(core, delta)
@@ -722,6 +726,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // …and every mount where its box has been driven or turned, its barrel at
     // its tilt (lib/game/barrel.ts).
     mountArt.draw(state.now.mounts)
+    // …all but the one the barrel cam looks along (lib/game/hiddenBarrel.ts).
+    mountArt.hideBarrel(state.now.hiddenBarrel)
     // …and every sail, pump arm and radar dish as it has turned
     // (lib/game/turningPieces.ts), and every breakable knocked loose where its body
     // is, turned as it is (lib/game/wokenPieces.ts).

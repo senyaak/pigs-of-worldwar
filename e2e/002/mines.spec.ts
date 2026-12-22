@@ -20,14 +20,8 @@ import { debugState, hold, hud, warp, weaponOut } from '../controller'
 import { advance, holdClock, letClockGo } from '../heldClock'
 import { parsePmg, TILE_MINE, TILE_STEP } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
-import {
-  DETECT_TILES,
-  MINE_BLAST,
-  MINE_DAMAGE,
-  MINE_FUSE_FRAMES,
-  createMines,
-  detectsMines
-} from '../../src/lib/game/mines'
+import { DETECT_TILES, createMines, detectsMines } from '../../src/lib/game/mines'
+import { MINE_BLAST, MINE_DAMAGE, MINE_FUSE_FRAMES, TrippedBy } from '../../src/lib/game/trippedMine'
 import { FUSE_JITTER, fuseSeconds, isPlanted, lobOf } from '../../src/lib/game/grenade'
 import { FRAME_SECONDS, fromExeFrames } from '../../src/lib/game/ballistics'
 import { layerFires, layerSights, weaponLayer } from '../../src/lib/game/controls'
@@ -48,6 +42,7 @@ import { openBattle } from '../load'
 import { loadClips } from '../../src/main/assets'
 import { clipSeconds } from '../../src/lib/game/clips'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
+import { NO_SHELLS } from '../../unit/mineWorld'
 
 const TNT = 37
 /** Clip 77 of `Chars/mcap.mad` — the record's attack clip for all four planted
@@ -110,6 +105,7 @@ const fielded = (
   bus.on((event) => heard.push(event))
   const mines = createMines(
     {
+      ...NO_SHELLS,
       pigs: () => game.players.flatMap((player) => player.pigs),
       targets: [],
       present: () => true,
@@ -130,7 +126,7 @@ test('a mine is ONE-SHOT: trodden on it counts down, and the tile is spent', () 
   const { mines } = fielded(at)
 
   expect(mines.buried(at.x, at.z), 'the map put one here').toBe(true)
-  expect(mines.tread(at.x, at.z), 'and a foot found it').toBe(true)
+  expect(mines.tread(at.x, at.z, TrippedBy.Pig), 'and a foot found it').toBe(true)
   expect(mines.live()).toBe(1)
   // Twelve frames and no jitter with this roll. **The bound is in FRAMES**, and
   // the exe is where it comes from: rows 40 and 41 of 0x4c2030 carry arming 0
@@ -140,13 +136,13 @@ test('a mine is ONE-SHOT: trodden on it counts down, and the tile is spent', () 
   // the mine. Nineteen frames is under a second at any rate this repo has run,
   // and that is the whole claim: the click before the bang, not a delay before
   // anything is decided.
-  expect(mines.at()[0].fuse).toBeCloseTo(fromExeFrames(MINE_FUSE_FRAMES), 5)
+  expect(mines.at()[0].left).toBe(MINE_FUSE_FRAMES)
   expect(MINE_FUSE_FRAMES + FUSE_JITTER, 'the row reads fuse 12, jittered by rand & 7').toBe(19)
   expect(fromExeFrames(MINE_FUSE_FRAMES + FUSE_JITTER)).toBeLessThan(1)
 
   // The same tile cannot be trodden on twice — the exe clears the bit in the
   // breath it spawns the blast (`Map::SetMine(col, row, 0, 0)`).
-  expect(mines.tread(at.x, at.z), 'twice').toBe(false)
+  expect(mines.tread(at.x, at.z, TrippedBy.Pig), 'twice').toBe(false)
   expect(mines.buried(at.x, at.z)).toBe(false)
   expect(mines.live()).toBe(1)
 })
@@ -157,7 +153,7 @@ test('…and then it goes off where the TILE is, and takes twenty off a grunt', 
   const pig = game.currentPig
   expect(pig.health).toBe(50)
 
-  mines.tread(pig.position.x, pig.position.z)
+  mines.tread(pig.position.x, pig.position.z, TrippedBy.Pig)
   // Nothing has happened yet: the fuse is the whole point of the click.
   mines.update(0.1)
   expect(heard.filter((one) => one.kind === 'blasted')).toHaveLength(0)
@@ -380,7 +376,7 @@ test('a mine is HIDDEN, and only a nearby pig of the right class sees it', () =>
   expect(mines.revealed([away])).toEqual([])
 
   // A mine already SPENT is not revealed either — there is nothing there.
-  mines.tread(at.x, at.z)
+  mines.tread(at.x, at.z, TrippedBy.Pig)
   expect(mines.revealed([engineer]).some((one) => one.x === at.x && one.z === at.z)).toBe(false)
 })
 

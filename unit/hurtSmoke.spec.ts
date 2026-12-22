@@ -49,7 +49,7 @@ const handing = (draws: number[]): Random => {
 /** The smoke over `pigs` on `random`, and every puff it lets go. */
 const smokeOver = (pigs: Pig[], random: Random): { smoke: HurtSmoke; puffs: Extract<BattleEvent, { kind: 'smoked' }>[] } => {
   const puffs: Extract<BattleEvent, { kind: 'smoked' }>[] = []
-  const smoke = createHurtSmoke({ pigs: () => pigs, random }, (event) => {
+  const smoke = createHurtSmoke({ pigs: () => pigs, random, seatedAt: () => null }, (event) => {
     if (event.kind === 'smoked') puffs.push(event)
   })
   return { smoke, puffs }
@@ -72,7 +72,7 @@ const scorchedBy = (at: { x: number; y: number; z: number }, pigs: Pig[]): Map<n
 
 test.describe('R1 a blasted pig smokes', () => {
   test('a blast raises the word to points·25/30, never lowering it', { tag: '@nodata' }, () => {
-    // exe: weapons/fire/blast-throw-not-in-onhit.md, 0x477C91 — `[pig+0x1B4] =
+    // exe: weapons/fire/blast-throw-not-in-onhit.md, 0x477C90 — `[pig+0x1B4] =
     // max(that, 25 * points / 30)`; effects/hurt-smoke.md 0x477C6A..0x477C8A:
     // ×25, then ÷30 by the 0x88888889 magic, rounded toward zero.
     expect(blastSmoke(30)).toBe(25)

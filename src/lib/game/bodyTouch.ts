@@ -44,6 +44,7 @@ import { projectileCollider } from './projectileCollider'
 import { lobPose, turnsToFlight } from './projectilePose'
 import { fromExeY } from './terrain'
 import type { ProjectileKind } from './waterContact'
+import type { Wrecks } from './wreck'
 
 /**
  * A PIG's body as a round touches it: its box, 160 × 320 × 160 from its feet up
@@ -76,6 +77,20 @@ export function lobBody(shot: Lobbed, row: Lob): ProjectileBody {
   const axes = turnsToFlight(row.kind) ? (flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? born) : born
   return bodyOf(row.kind, centre, axes)
 }
+
+/**
+ * The pigs with a body for a round to meet: all but the ones out of the physics
+ * (`Wrecks.sheltered`: inside a building or a vehicle, on the way in, or on a
+ * jetpack's ride).
+ *
+ * `[exe]` such a pig's body carries bit 0 of `[body+0x44]`, and no sweep takes
+ * it as a candidate (0x406A3F, `movement/pairing.md`): a gun's round and a
+ * fire-rain droplet, which ask here, pass through it, so neither hurts, throws
+ * or scorches it (`objects/inside-update.md`, `objects/climb-hit.md`).
+ * `buildings` is absent in a bare spec, which has nothing to be inside of.
+ */
+export const bodied = (pigs: readonly Pig[], buildings: Pick<Wrecks, 'sheltered'> | undefined): readonly Pig[] =>
+  buildings === undefined ? pigs : pigs.filter((pig) => !buildings.sheltered(pig))
 
 /**
  * The THROWER's launch hold, in the engine's frames.
