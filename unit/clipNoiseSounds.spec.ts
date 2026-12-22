@@ -40,11 +40,11 @@ test('#710 R9 a bare step plays the ground alone; any other step the ground over
   const { asks, listen } = heard()
   const at = { x: 0, y: 0, z: 0 }
   // exe: 0x4753C5..0x4753CB — argument 4 set, past the second play
-  listen({ kind: 'stepped', at, surface: 1, foot: 2, soft: false, bare: true })
+  listen({ kind: 'stepped', pig: 0, at, surface: 1, foot: 2, soft: false, bare: true })
   expect(asks.map(({ ask }) => ask.sound)).toEqual(['FT_GRASS'])
   asks.length = 0
   // exe: 0x4753FD — argument 4 clear, FT_SAND under it
-  listen({ kind: 'stepped', at, surface: 1, foot: 2, soft: false, bare: false })
+  listen({ kind: 'stepped', pig: 0, at, surface: 1, foot: 2, soft: false, bare: false })
   expect(asks.map(({ ask }) => ask.sound)).toEqual(['FT_GRASS', 'FT_SAND'])
 })
 
@@ -57,8 +57,8 @@ test('#1196 the ground\'s sound and FT_SAND share the pitch, and each rolls its 
   let asked = 0
   Math.random = () => (rolls[asked++] + 0.5) / 16
   try {
-    listen({ kind: 'stepped', at, surface: 1, foot: 2, soft: false, bare: false })
-    listen({ kind: 'stepped', at, surface: 1, foot: 1, soft: true, bare: false })
+    listen({ kind: 'stepped', pig: 0, at, surface: 1, foot: 2, soft: false, bare: false })
+    listen({ kind: 'stepped', pig: 0, at, surface: 1, foot: 1, soft: true, bare: false })
   } finally {
     Math.random = random
   }

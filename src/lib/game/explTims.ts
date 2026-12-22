@@ -1,6 +1,9 @@
 // `Language/Tims/EXPLTIMS.MAD`: the images the effects, the shadows and the
 // marks on the ground wear, and which of them an effect particle draws.
 //
+// The nine a hoofprint picks from are lib/game/hoofprint.ts's, and the shadow's
+// is lib/game/shadow.ts's.
+//
 // `[exe]` A particle's setter names an entry of the archive (its a0,
 // `[p+0x16]`), and the draw adds it to the archive's base (0x489D36..0x489D58;
 // `effects/particle-setter.md`, `library/notes.md`). An image is asked for by

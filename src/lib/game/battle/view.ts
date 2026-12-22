@@ -2,12 +2,12 @@
 // input layer's of which control set is live.
 
 import type { Battle, BattleView } from '../battle'
+import { wholeHundredths } from '../battleClock'
 import { originY } from '../body'
 import { layerSights, weaponLayer } from '../controls'
 import { isDead } from '../health'
 import type { Visited } from '../passCamera'
 import type { BattleCore } from './core'
-import { CLOCK_SLACK } from './machineFacts'
 import { pigMayAct } from './mayAct'
 import { selecting } from './selection'
 import { committed, dropHolds } from './waits'
@@ -58,7 +58,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     hurtWatch: state.hurtWatch === null ? null : state.hurtWatch.pig,
     visited: visitedOf(core),
     ending: state.ending,
-    clock: Math.floor(state.clock + CLOCK_SLACK),
+    clock: wholeHundredths(state.clock),
     inside,
     aboard: inside === null ? 0 : indoors.occupants(inside.id),
     doorway: indoors.reachable(game.currentPig)
