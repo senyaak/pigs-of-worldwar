@@ -81,6 +81,10 @@ brackets, the least and the most.
   landed in, the dashboard's the longest of the rest. The main process answers
   all five in turn, so its longest block is given once for them all. Every
   other stage begins where the one before it ends.
+- **Measured again since**, by the same spec, when a nation's skins came to be
+  decoded once (#1522): the bodies' rows, the whole load's length and main's
+  longest block. 10 loads of each level, the machine 13 to 28 % busy, 59 % at
+  the most, at one of the GENERATE level's.
 
 **CAMP**
 
@@ -92,7 +96,7 @@ brackets, the least and the most.
 | the battle text | 46.1 (23.9–55.9) | 0.1 (0.0–0.1) | 13.2 (12.2–18.7) |
 | the dashboard | 140.2 (129.7–170.2) | 48.9 (42.5–66.5) | 13.2 (12.2–18.7) |
 | the fielding | 3.4 (3.1–4.0) | 3.4 (3.1–4.0) | 0.0 (0.0–0.7) |
-| the bodies | 15.7 (15.3–16.8) | 1.5 (1.4–1.7) | 5.8 (3.3–7.0) |
+| the bodies | 10.0 (9.8–10.3) | 1.9 (1.8–1.9) | 3.5 (3.3–3.7) |
 | the hats | 0.1 (0.0–0.1) | 0.1 (0.0–0.1) | 0.0 (0.0–0.0) |
 | the canopy | 5.7 (5.5–6.6) | 1.3 (1.2–1.4) | 3.0 (2.9–3.5) |
 | the faces | 1.5 (1.3–1.9) | 0.2 (0.1–0.9) | 0.8 (0.6–0.8) |
@@ -103,7 +107,7 @@ brackets, the least and the most.
 | the shadows | 2.5 (2.4–2.6) | 0.4 (0.3–0.4) | 1.7 (1.6–1.8) |
 | the game | 0.7 (0.7–0.8) | 0.7 (0.7–0.8) | 0.0 (0.0–0.1) |
 | the scene | 85.2 (65.5–89.9) | 85.2 (65.5–89.9) | 0.8 (0.8–1.0) |
-| the whole load | 268.1 (244.6–308.5) | 89.1 (69.3–94.5) | 13.2 (12.2–18.7) |
+| the whole load | 260.7 (243.8–290.6) | 89.1 (69.3–94.5) | 13.1 (12.2–14.3) |
 
 **TRENCH**
 
@@ -115,7 +119,7 @@ brackets, the least and the most.
 | the battle text | 25.2 (24.0–56.3) | 0.0 (0.0–0.1) | 14.3 (13.1–15.6) |
 | the dashboard | 143.5 (116.9–157.1) | 45.7 (21.2–51.5) | 14.3 (13.1–15.6) |
 | the fielding | 3.0 (2.8–4.0) | 3.0 (2.8–4.0) | 0.0 (0.0–0.9) |
-| the bodies | 70.6 (60.1–83.3) | 2.4 (1.6–3.3) | 37.7 (27.7–48.6) |
+| the bodies | 24.6 (22.3–25.9) | 2.9 (2.8–3.1) | 5.0 (3.6–6.0) |
 | the hats | 4.3 (4.1–6.6) | 0.6 (0.3–2.6) | 0.4 (0.3–0.5) |
 | the canopy | 5.2 (4.9–5.8) | 1.0 (0.9–1.5) | 2.8 (2.6–3.1) |
 | the faces | 1.3 (1.3–1.5) | 0.1 (0.1–0.2) | 0.6 (0.6–0.7) |
@@ -126,7 +130,7 @@ brackets, the least and the most.
 | the shadows | 2.5 (2.4–2.8) | 0.3 (0.3–0.6) | 1.7 (1.7–1.8) |
 | the game | 1.2 (1.1–1.6) | 1.2 (1.1–1.6) | 0.0 (0.0–0.0) |
 | the scene | 77.8 (74.1–82.9) | 77.8 (74.1–82.9) | 1.0 (1.0–1.1) |
-| the whole load | 319.1 (295.3–345.9) | 82.2 (78.7–87.5) | 37.7 (27.7–48.6) |
+| the whole load | 293.9 (271.5–310.8) | 82.2 (78.7–87.5) | 14.8 (13.5–16.5) |
 
 **A GENERATE level**
 
@@ -138,7 +142,7 @@ brackets, the least and the most.
 | the battle text | 48.4 (47.0–53.0) | 0.0 (0.0–0.1) | 28.5 (27.0–37.1) |
 | the dashboard | 149.2 (145.1–169.0) | 49.5 (47.4–51.1) | 28.5 (27.0–37.1) |
 | the fielding | 8.4 (8.3–8.8) | 8.4 (8.3–8.8) | 0.0 (0.0–0.7) |
-| the bodies | 99.8 (93.7–107.1) | 2.4 (2.3–2.9) | 61.2 (53.0–70.9) |
+| the bodies | 30.2 (29.8–40.7) | 3.4 (3.3–4.4) | 6.6 (6.5–10.3) |
 | the hats | 4.5 (4.4–5.0) | 0.3 (0.3–0.5) | 0.3 (0.3–0.4) |
 | the canopy | 5.6 (5.5–6.0) | 1.2 (1.2–1.4) | 2.9 (2.7–3.1) |
 | the faces | 1.4 (1.3–1.5) | 1.0 (0.1–1.1) | 0.7 (0.6–0.7) |
@@ -149,7 +153,7 @@ brackets, the least and the most.
 | the shadows | 2.5 (2.4–2.7) | 0.4 (0.3–0.6) | 1.7 (1.7–1.8) |
 | the game | 1.1 (1.0–1.1) | 1.1 (1.0–1.1) | 0.0 (0.0–0.0) |
 | the scene | 82.8 (72.0–84.4) | 82.8 (72.0–84.4) | 0.6 (0.5–0.8) |
-| the whole load | 365.7 (357.8–388.7) | 87.2 (76.6–88.8) | 61.2 (53.0–70.9) |
+| the whole load | 290.9 (286.9–379.7) | 87.2 (76.6–88.8) | 28.0 (27.5–31.2) |
 
 A block does not stop at a stage's end. The longest whole ones, and how much of
 each the thread was working rather than waiting:
@@ -158,7 +162,7 @@ each the thread was working rather than waiting:
 | - | - | - | - |
 | the renderer, longest | 89.1 (69.3–94.5), working 74.8 | 82.2 (78.7–87.5), working 68.3 | 87.2 (76.6–88.8), working 72.9 |
 | the renderer, second | 48.9 (42.5–66.5), working 1.5 | 45.7 (21.2–51.5), working 1.6 | 49.5 (47.4–51.1), working 1.5 |
-| main, longest | 13.2 (12.2–18.7), working 13.0 | 37.7 (27.7–48.6), working 37.1 | 61.2 (53.0–70.9), working 60.5 |
+| main, longest | 13.1 (12.2–14.3), working 12.9 | 14.8 (13.5–16.5), working 14.6 | 28.0 (27.5–31.2), working 27.4 |
 | after the load, longest | 362.3 (356.5–425.0), working 55.2 | 382.1 (374.8–393.0), working 75.7 | 326.0 (303.9–368.5), working 58.1 |
 
 What they are, by the same spec with a CPU profile in the trace
@@ -171,11 +175,15 @@ What they are, by the same spec with a CPU profile in the trace
 - **The renderer's second is a wait**: the dashboard's art is tinted, and the
   first read of a canvas back (`tinted`, `ui/sprites.ts`) waits for the
   graphics process.
-- **Main's longest is the bodies' skins** on TRENCH and GENERATE: a nation's
-  texture archive decoded whole for each of a class's three models
-  (`texturesOf`, `main/assets.ts`). It grows with the nations and classes on
-  the field; on CAMP it holds main for 7 at the most. A GENERATE level has a
-  second one, the ground's making (`main/generatedLevel.ts`).
+- **Main's longest is one of the five files read together**: on a GENERATE level
+  the ground's making (`main/generatedLevel.ts`), on a map decoding.
+- **The bodies' skins hold main under a frame**: each nation's texture archive is
+  decoded once, whatever classes it fields, and one nation after another
+  (`ui/bodyArts.ts`, `loadModels` in `main/assets.ts`), so a piece is one
+  nation's and does not grow with the nations on the field. It held main 10 at
+  the most over the 30 loads, so it stays in the main process. Decoded once for
+  each of a class's three models, as it was, it held main 38 on TRENCH and 61 on
+  a GENERATE level.
 - **The longest of all comes after the load**: the battle's first frame waits
   for its shaders to be compiled. The bar is at 17 by then, so it is no
   stage's.

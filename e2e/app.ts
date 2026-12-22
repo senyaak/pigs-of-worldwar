@@ -10,15 +10,14 @@
 // `launchApp` themselves. They are the reason it stays exported.
 //
 // The fixture is worker-scoped, so it comes up lazily on the first spec that
-// asks for it. That matters: the cold-start spec is what creates PHASE_ENV,
-// and it must run before anything can launch warm from it.
+// asks for it.
 
 import { test as base, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 
-import { PHASE_ENV, TMP, launchApp, writeLaunch } from './launch'
+import { GAME_DIR, PHASE_ENV, TMP, launchApp, writeLaunch } from './launch'
 import type { Launched } from './launch'
 import type { LaunchSettings } from '../src/lib/game/launchSettings'
 import { tap } from './controller'
@@ -143,7 +142,8 @@ export const test = base.extend<{ app: App }, { launch: LaunchSettings | null; s
     async ({ launch }, use, worker) => {
       if (!existsSync(PHASE_ENV)) {
         throw new Error(
-          'the shared app launches warm from the .env the cold-start spec saves — run the whole suite'
+          `the suite needs a real Hogs of War install — no warhogs_.exe in ${GAME_DIR}` +
+            ' (set POW_GAME_DIR if the game lives elsewhere)'
         )
       }
       let launchFile: string | undefined

@@ -27,4 +27,4 @@
 - **A nation is a REPAINT.** All seven `Chars/*.MTD` hold the same 120 entries
   under the same names at the same sizes, and 105 of the ~110 that differ from
   the British ones differ only in their palette. So one geometry load dresses
-  any nation, and `loadModel` takes the archive as an argument. `[measured]`
+  any nation, and `loadModels` takes the archive as an argument. `[measured]`

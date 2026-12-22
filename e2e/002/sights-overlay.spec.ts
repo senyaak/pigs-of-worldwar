@@ -19,14 +19,15 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
 import { chooseSkill, holding, press, release, swapMap, tap, warp } from '../controller'
+import { holdClock } from '../heldClock'
 import { openBattle } from '../load'
+import { drawnIn, drawnOutOf } from '../view'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { PROVING_GROUND, provingGroundObjects } from '../../src/lib/game/provingGround'
 import { SKILL } from '../../src/lib/game/skills'
 
 /** What this spec asks of the app's own `pow.debug`. */
 interface SightsDebug {
-  view(): string
   shelter(): { inside: number | null; doorway: number | null }
 }
 
@@ -71,8 +72,6 @@ const readHud = (page: Page, spots: readonly (readonly [number, number])[]): Pro
 const black = (pixel: Rgba): boolean => pixel[3] === 255 && pixel[0] + pixel[1] + pixel[2] === 0
 const clear = (pixel: Rgba): boolean => pixel[3] === 0
 
-const viewOf = (page: Page): Promise<string> =>
-  page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.view())
 const shelterOf = (page: Page): Promise<{ inside: number | null; doorway: number | null }> =>
   page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.shelter())
 const sizeOf = (page: Page): Promise<{ width: number; height: number }> =>
@@ -105,10 +104,10 @@ test('the rifle cam lays the black mask with its round hole, and the crosshair',
   ]
 
   // exe: 0x492DFA — the aim view held with a gun on foot is mode 0x0E.
+  await holdClock(page)
   await press(page, 'aimMode')
   try {
-    await expect.poll(() => viewOf(page), { message: 'the rifle cam' }).toBe('scope')
-    await page.waitForTimeout(300)
+    await drawnIn(page, 'scope')
     await page.screenshot({ path: test.info().outputPath('views-rifle-mask.png') })
     const up = await readHud(page, spots)
     // Outside the hole: opaque black (0xFF000000, 0x454BC3..0x454BFC).
@@ -121,8 +120,10 @@ test('the rifle cam lays the black mask with its round hole, and the crosshair',
     await release(page, 'aimMode')
   }
   // exe: 0x49F8A9 — leaving 0x0E drops the flag: the overlay goes.
-  await expect.poll(() => viewOf(page)).not.toBe('scope')
-  await expect.poll(() => readHud(page, spots).then((read) => read.at.slice(0, 3).every(clear) && read.grey === 0)).toBe(true)
+  await drawnOutOf(page, 'scope')
+  const down = await readHud(page, spots)
+  for (const one of down.at.slice(0, 3)) expect(clear(one), `no mask left: ${one}`).toBe(true)
+  expect(down.grey, 'no crosshair left').toBe(0)
 
   expect(app.errors()).toEqual([])
 })
@@ -158,10 +159,10 @@ test('down a pillbox’s gun the barrel cam lays two black bars 240 wide, and th
     [width / 2, 20]
   ]
   // exe: barrel-cam.md — the aim view held with 45 is mode 0x11 (0x492E46).
+  await holdClock(page)
   await press(page, 'aimMode')
   try {
-    await expect.poll(() => viewOf(page), { message: 'the barrel cam' }).toBe('barrel')
-    await page.waitForTimeout(300)
+    await drawnIn(page, 'barrel')
     await page.screenshot({ path: test.info().outputPath('views-barrel-bars.png') })
     const up = await readHud(page, spots)
     // exe: barrel-cam-sights.md — the pig is in its pillbox, state 4: the bars,
@@ -173,9 +174,11 @@ test('down a pillbox’s gun the barrel cam lays two black bars 240 wide, and th
   } finally {
     await release(page, 'aimMode')
   }
-  await expect.poll(() => viewOf(page)).not.toBe('barrel')
   // exe: 0x49F8A9 — leaving 0x11 drops the flag: the bars and the crosshair go.
-  await expect.poll(() => readHud(page, spots).then((read) => read.at.slice(0, 4).every(clear) && read.grey === 0)).toBe(true)
+  await drawnOutOf(page, 'barrel')
+  const down = await readHud(page, spots)
+  for (const one of down.at.slice(0, 4)) expect(clear(one), `no bar left: ${one}`).toBe(true)
+  expect(down.grey, 'no crosshair left').toBe(0)
 
   expect(app.errors()).toEqual([])
 })

@@ -46,7 +46,7 @@ import { skyArchiveFor, weatherFor } from '../../../../lib/game/sky'
 import { nations } from '../../../../lib/game/teams'
 import { swapTrees } from '../../../../lib/game/treeSwap'
 import { isTrainingGround } from '../../../../lib/game/tutorial'
-import type { Bone, Model, Texture, TimImage } from '../../api'
+import type { Model, Texture, TimImage } from '../../api'
 import { endBattleSound, startBattleSound } from '../../audio/armySound'
 import { GAME_SOUNDS, createBattleSound } from '../../audio/battleSound'
 import { loadMenuClick } from '../../audio/menuClick'
@@ -54,9 +54,8 @@ import { reportFailure } from '../../failures/report'
 import { controller } from '../../input/controller'
 import { OWN_STEPS, buildBattle } from '../../three/battle'
 import { ensureScene } from '../../three/scene'
-import { artFor, classArt } from '../../three/soldiers'
-import type { SoldierArt } from '../../three/squad'
-import { CHAR_ARCHIVE, loadBodies } from '../bodyArts'
+import { classArt } from '../../three/soldiers'
+import { CHAR_ARCHIVE, loadSoldiers, wornBy } from '../bodyArts'
 import { loadGeneratedMapData, loadMapData } from '../mapData'
 import { missionTitle } from '../titleCard'
 import { collected, listenBar } from './bar'
@@ -287,27 +286,15 @@ export const start = async (
   )
 
   // Which models to load is only known once the squads are: a map fields
-  // the classes its own markers name — and one set PER NATION wearing it,
-  // since two uniforms share the same geometry and must not share the same
-  // `SoldierArt` (three/squad.ts). Asked pig by pig, because FINAL's six enemies
-  // wear six.
+  // the classes its own markers name (ui/bodyArts.ts).
   const pigs = squads.flatMap((squad) =>
     squad.spawns.map((at, slot) => ({ pigClass: at.pigClass ?? 0, nation: squad.pigNations[slot] }))
   )
-  const wornBy = (list: typeof pigs): number[] => [...new Set(list.map((pig) => pig.nation))]
-  const wanted = wornBy(pigs).flatMap((nation) =>
-    artFor(pigs.filter((pig) => pig.nation === nation).map((pig) => pig.pigClass)).map((base) => ({ base, nation }))
-  )
   // …and all three models of each: which one a pig is drawn in is the camera's
   // distance, frame by frame (three/battle/bodies.ts).
-  const loaded = await Promise.all(wanted.map(({ base, nation }) => loadBodies(base, skinOf(nation))))
-  const soldiers: SoldierArt[] = []
-  let skeleton: Bone[] = []
-  for (const [index, result] of loaded.entries()) {
-    if (!result.ok) return refuse(result.error)
-    soldiers.push({ ...wanted[index], models: result.arts })
-    skeleton = result.skeleton
-  }
+  const dressed = await loadSoldiers(pigs)
+  if (!dressed.ok) return refuse(dressed.error)
+  const { soldiers, skeleton } = dressed
   passed(LoadStage.Bodies)
 
   // The nation HATS, one per nation worn by a class which wears one. Their
