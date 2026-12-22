@@ -14,4 +14,5 @@
   the press `weapons/fire/press-camera.md`, 0x469501; the clip's end
   `weapons/espionage.md`, 0x473638. Only the ACE carries it, the five
   enemy ACEs of FINAL ([reachable.md](reachable.md)). `lib/game/shockwave.ts`,
-  `unit/shockwave.spec.ts`.
+  `unit/shockwave.spec.ts`. Its camera:
+  [../camera.md](../camera.md) § THE BLAST VIEW.

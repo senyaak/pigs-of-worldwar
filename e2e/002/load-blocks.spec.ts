@@ -1,0 +1,86 @@
+// PHASE 002 — how long a battle's load holds the renderer without a break.
+//
+// While one task runs, the page draws no frame and answers no key: the load
+// bar stands still. The longest such block of a load is held to a ceiling, so
+// a stage that grows is seen, and an issue that moves work off the thread
+// brings the ceiling down with it. What every stage costs, and in which
+// process, is `docs/facts/loading-page.md` § What a load costs, and this spec
+// is what measured it: `POW_LOADS=15` for as many loads of each map, the
+// tables in `test-results/`, and `POW_LOAD_PROFILE=1` for what a block does
+// (`e2e/loadBlocks.ts`).
+
+import type { Page } from '@playwright/test'
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+
+import { expect, test } from '../app'
+import { PHASE_ENV, TMP, launchApp } from '../launch'
+import { Opening, openBattle, openGenerated } from '../load'
+import { loadTable, machineLoad, traceLoad } from '../loadBlocks'
+import type { LoadCost } from '../loadBlocks'
+import { lightBar } from '../menu'
+
+test.beforeAll(() => {
+  if (!existsSync(PHASE_ENV)) {
+    throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
+  }
+})
+
+/**
+ * [measured] this spec at POW_LOADS=15, 2026-12-22: over the 45 loads the
+ * longest block was 69 to 95 ms, its median 89 on CAMP, 82 on TRENCH and 87 on
+ * the GENERATE level. The ceiling is the slowest median and a third more.
+ *
+ * It is the LEAST held of the loads that is put to it: a busy machine only
+ * ever makes a block longer, so the least is the nearest to the work itself,
+ * and work that is added to a block is in every load. With two thirds to four
+ * fifths of the machine's processors taken, the least of three was 93 to 103.
+ */
+const CEILING_MS = 120
+
+/** How many times each map is loaded. */
+const LOADS = Number(process.env['POW_LOADS'] ?? 3)
+
+/** A profile of the spec's own, new for every load: a first start, with no
+ * shader and no compiled script kept from the last. */
+const PROFILE = path.join(TMP, 'load-blocks-profile')
+
+test.afterAll(() => rmSync(PROFILE, { recursive: true, force: true }))
+
+const LEVELS: { name: string; open: (page: Page) => Promise<void> }[] = [
+  { name: 'CAMP', open: (page) => openBattle(page, 'CAMP', Opening.Dropping) },
+  // The largest of the campaign's 26 maps: its five files in `Maps/` are
+  // 465,154 bytes together, RUMBLE's 458,914 the next.
+  { name: 'TRENCH', open: (page) => openBattle(page, 'TRENCH', Opening.Dropping) },
+  { name: 'a GENERATE level', open: (page) => openGenerated(page, 'ABCDEFGHIJK') }
+]
+
+for (const { name, open } of LEVELS) {
+  test(`R2 loading ${name} never holds the renderer past the ceiling`, async () => {
+    test.setTimeout(LOADS * 30_000)
+    const loads: LoadCost[] = []
+    const busy: number[] = []
+    for (let i = 0; i < LOADS; i++) {
+      rmSync(PROFILE, { recursive: true, force: true })
+      const { app, page } = await launchApp({ envFile: PHASE_ENV, args: [`--user-data-dir=${PROFILE}`] })
+      // The menu standing with its words up: its own art is in, and none of
+      // its loading is left to run into the battle's.
+      await lightBar(page, 'ONE PLAYER')
+      const machine = machineLoad()
+      loads.push(await traceLoad(app, test.info().outputPath(`load-${i}.json`), () => open(page)))
+      busy.push(machine())
+      await app.close()
+    }
+    const percent = busy.map((one) => Math.round(one * 100))
+    writeFileSync(
+      test.info().outputPath('load-blocks.md'),
+      `${name}, ${LOADS} loads, the machine ${Math.min(...percent)} to ${Math.max(...percent)} % busy\n\n${loadTable(loads)}\n`
+    )
+
+    const least = loads.map((one) => one.renderer[0]).sort((a, b) => a.ms - b.ms)[0]
+    expect(
+      least.ms,
+      `the renderer was held ${least.ms.toFixed(0)} ms without a break in the least held of ${LOADS} loads, through ${least.stages.join(', ')}`
+    ).toBeLessThanOrEqual(CEILING_MS)
+  })
+}

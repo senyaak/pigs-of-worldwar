@@ -61,6 +61,7 @@ import { missionTitle } from '../titleCard'
 import { collected, listenBar } from './bar'
 import { captureScreen } from './lastScreen'
 import type { UiCore } from './core'
+import { LoadStage, markLoadBegins, markStageEnds } from './loadStages'
 import { createBattleLink } from '../network/battleLink'
 import type { BattleLink } from '../network/battleLink'
 import type { BattleChannel } from '../network/session'
@@ -136,10 +137,16 @@ export const start = async (
   stage: () => void = () => {}
 ): Promise<Opened> => {
   const networkGame = channel !== null
+  markLoadBegins()
+  /** A stage over: its end on the timeline (./loadStages.ts), the bar a step on. */
+  const passed = (which: LoadStage): void => {
+    markStageEnds(which)
+    stage()
+  }
   /** A load that steps the bar the moment it lands. */
-  const staged = <T>(load: Promise<T>): Promise<T> =>
+  const staged = <T>(which: LoadStage, load: Promise<T>): Promise<T> =>
     load.then((result) => {
-      stage()
+      passed(which)
       return result
     })
   const { canvasHost, hud, speech, input, mode, level, detail, state } = core
@@ -167,14 +174,14 @@ export const start = async (
       // A shipped map's own files — or the proving ground, which is built, or
       // a generated level, which is made.
       generated === null
-        ? staged(loadMapData(name).then(([terrain, objects]) => [terrain, objects, null] as const))
-        : staged(loadGeneratedMapData({ parameters: generated.parameters, seed: generated.seed, pigsOnField })),
-      staged(window.api.loadClips(CHAR_ARCHIVE)),
-      staged(window.api.loadGameText('fetext')),
+        ? staged(LoadStage.Ground, loadMapData(name).then(([terrain, objects]) => [terrain, objects, null] as const))
+        : staged(LoadStage.Ground, loadGeneratedMapData({ parameters: generated.parameters, seed: generated.seed, pigsOnField })),
+      staged(LoadStage.Clips, window.api.loadClips(CHAR_ARCHIVE)),
+      staged(LoadStage.FrontText, window.api.loadGameText('fetext')),
       // The battle's own strings: the mission titles and, next, everything
       // the tutorial says.
-      staged(window.api.loadGameText('gtext')),
-      staged(hud.load())
+      staged(LoadStage.BattleText, window.api.loadGameText('gtext')),
+      staged(LoadStage.Dashboard, hud.load())
     ])
   if (!terrainResult.ok) return refuse(terrainResult.error)
   if (!textResult.ok) return refuse(textResult.error)
@@ -259,7 +266,7 @@ export const start = async (
     )
   }
 
-  stage()
+  passed(LoadStage.Fielding)
 
   // Who is fighting where, at the top of every battle's telemetry — the
   // fifth AI session had to be identified by matching raw spawn
@@ -294,7 +301,7 @@ export const start = async (
     soldiers.push({ ...wanted[index], models: result.arts })
     skeleton = result.skeleton
   }
-  stage()
+  passed(LoadStage.Bodies)
 
   // The nation HATS, one per nation worn by a class which wears one. Their
   // textures are shared (`FHATS.MTD`), so the archive is asked plainly; a hat
@@ -306,12 +313,12 @@ export const start = async (
     if (wear.ok) hats.set(nation, { model: wear.model, textures: wear.textures })
     else reportFailure(`opening ${name} without the hat ${SKIN_HATS[skinOf(nation)]}`, wear.error)
   }
-  stage()
+  passed(LoadStage.Hats)
 
   // The canopy the level opens under. A squad that drops in without it
   // would be hanging from nothing, so a failed load stands them on their
   // markers instead of taking the battle down with it.
-  const canopyResult = await staged(window.api.loadModel(WEAPON_ARCHIVE, CANOPY_MODEL))
+  const canopyResult = await staged(LoadStage.Canopy, window.api.loadModel(WEAPON_ARCHIVE, CANOPY_MODEL))
   if (!canopyResult.ok) reportFailure(`opening ${name} without canopies`, canopyResult.error)
   const canopy = canopyResult.ok
     ? { model: canopyResult.model, textures: canopyResult.textures }
@@ -319,14 +326,14 @@ export const start = async (
 
   // …and the faces every pig's eyes and mouth are drawn in (three/faces.ts).
   // Failing it costs only the expression: everyone keeps the pair its head bakes in.
-  const facesResult = await staged(window.api.loadTims('Chars/FACES.MTD'))
+  const facesResult = await staged(LoadStage.Faces, window.api.loadTims('Chars/FACES.MTD'))
   if (!facesResult.ok) reportFailure(`opening ${name} without face art`, facesResult.error)
   const faces = facesResult.ok ? facesResult.images : []
 
   // …and the sky the map stands under, which the exe picks by MAP out of its
   // mission records (lib/game/sky.ts). Failing it costs the dome and nothing
   // else, so it is reported and stepped over like the props.
-  const skyResult = await staged(window.api.loadSky(skyArchiveFor(name)))
+  const skyResult = await staged(LoadStage.Sky, window.api.loadSky(skyArchiveFor(name)))
   if (!skyResult.ok) reportFailure(`opening ${name} without a sky`, skyResult.error)
 
   // …and what falls out of it, on the two moods that draw any: the ten cold
@@ -337,7 +344,7 @@ export const start = async (
     ? await window.api.loadTims(`Language/Tims/${falling}.mtd`)
     : null
   // A map with no weather passes the stage at once.
-  stage()
+  passed(LoadStage.Weather)
   if (weatherResult && !weatherResult.ok) {
     reportFailure(`opening ${name} without its ${falling}`, weatherResult.error)
   }
@@ -346,19 +353,19 @@ export const start = async (
 
   // …and the ground a detector sees mines in (three/mineGround.ts). The exe loads
   // it with the map's own textures; failing it costs the reveal and nothing else.
-  const mineResult = await staged(window.api.loadTim(MINE_GROUND_ART))
+  const mineResult = await staged(LoadStage.MineGround, window.api.loadTim(MINE_GROUND_ART))
   if (!mineResult.ok) reportFailure(`opening ${name} without mine ground`, mineResult.error)
 
   // …and the ripple the water grid wears, which the exe's map loader loads with
   // the map's own textures (lib/game/waterGrid.ts). Failing it costs the water
   // grid and nothing else.
-  const waterResult = await staged(window.api.loadTim(WATER_ART))
+  const waterResult = await staged(LoadStage.Water, window.api.loadTim(WATER_ART))
   if (!waterResult.ok) reportFailure(`opening ${name} without its water`, waterResult.error)
 
   // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts)
   // and the puff a target marker is made of, out of one archive
   // (lib/game/explTims.ts). Failing an image costs what wears it and nothing else.
-  const explTims = await staged(window.api.loadTims(EXPLTIMS_ARCHIVE))
+  const explTims = await staged(LoadStage.Shadows, window.api.loadTims(EXPLTIMS_ARCHIVE))
   if (!explTims.ok) reportFailure(`opening ${name} without shadows or a target marker`, explTims.error)
   const explTim = (image: string, wearer: string): TimImage | null => {
     if (!explTims.ok) return null
@@ -398,7 +405,7 @@ export const start = async (
     // 0x430862..0x430A01; lib/game/battleSetup.ts).
     battleSetup(fields, players, name)
   )
-  stage()
+  passed(LoadStage.Game)
 
   unlink(core)
   state.scene?.dispose()
@@ -493,7 +500,7 @@ export const start = async (
     steps: link === null ? OWN_STEPS : link.steps,
     network: link === null ? null : link.network
   })
-  stage()
+  passed(LoadStage.Scene)
   // The dashboard's map, built once off the same ground the mesh came from
   // — one pixel a tile, the whole world (lib/game/mapRaster.ts). Not
   // awaited: it is a picture appearing on a widget that is still sliding
