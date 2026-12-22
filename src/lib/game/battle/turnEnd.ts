@@ -4,19 +4,18 @@
 // out or the acting pig dead, a weapon that has spent the turn, and (in
 // lib/game/battle/firing.ts) SKIP TURN.
 
-import { beginAftermath } from '../aftermath'
 import { ClockHold } from '../clockHold'
 import { standsWounded } from '../exertion'
 import type { Pig } from '../game'
-import { isPlanted } from '../grenade'
 import { isDead } from '../health'
 import { ANIM, inWater } from '../locomotion'
 import type { WalkAway } from '../walkAway'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
 import { turnEndPass } from './hurtWatch'
+import { cameraToCharge, payMine, putOffTheEnd, runOutCamera } from './runOut'
 import { beginStillness } from './stillness'
-import { committed, settling } from './waits'
+import { committed, pressHoldsTurn, settling } from './waits'
 
 /**
  * Finish the turn the way the exe finishes one: into mode 13's wait, and
@@ -35,7 +34,6 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
     game,
     query,
     anim,
-    grenades,
     mines,
     tumbles,
     walkHome,
@@ -106,18 +104,6 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
           : ANIM.IDLE
     )
   }
-  // **AND THE CAMERA GOES TO THE CHARGE.** Play: "камера должна перемещаться
-  // на динамит - а она остаётся на свине." It goes at the END of the turn and
-  // not the moment the charge is laid, because those four seconds are the
-  // whole of "plant it and run" (lib/game/spend.ts) and a camera that leaves
-  // the pig takes the running with it. From here nobody is driving anything,
-  // the beat is already waiting for the fuse (`settling`), and what there is
-  // to watch is the thing that is about to go off.
-  //
-  // `[CHECK — remake]`: the exe's own camera arm for a burning charge has not
-  // been read. This is the aftermath camera a broken object already uses.
-  const burning = grenades.all().find((one) => isPlanted(one.skill) && !one.doused)
-  if (burning) state.aftermath = beginAftermath({ x: burning.x, y: burning.y, z: burning.z })
   if (carry === undefined) beginStillness(core)
   else state.walkAway = carry
   state.jumpRequested = false
@@ -224,14 +210,20 @@ const handBack = ({ attack, state }: BattleCore): void => {
 export const runClock = (core: BattleCore, delta: number, held: boolean): boolean => {
   const { game, emit, state } = core
   const ranOut = !held && game.tick(delta)
-  // The run-out's own sound, once a turn, in whatever beat the time ran out
+  // The end of a mine's four seconds after a run-out in its clip: the turn's
+  // run-out has been, and its arm is once a turn (`[game+0x4F9]`, 0x48FFFF).
+  if (!ranOut || state.clockOut) return ranOut
+  state.clockOut = true
+  // The run-out's own sound, in whatever beat the time ran out
   // (0x48FFF9..0x490049); the tick stops with it (lib/game/battle/clockTick.ts).
-  if (ranOut) emit({ kind: 'clockRanOut' })
+  emit({ kind: 'clockRanOut' })
+  // …and a TNT still lying takes the camera (0x490055..0x49009D).
+  cameraToCharge(core)
   // **THE TURN NOBODY DID ANYTHING WITH.** The exe says a line about it, in
   // this exact block and on this exact condition (0x4900A2): the clock ran
   // out — not a pig dying, not a turn spent — and the weapon count is still
   // at nought. Writing 2 is what makes it once a level.
-  if (ranOut && core.training && state.weaponUses === 0) {
+  if (core.training && state.weaponUses === 0) {
     state.weaponUses = 2
     emit({ kind: 'turnWasted' })
   }
@@ -241,6 +233,7 @@ export const runClock = (core: BattleCore, delta: number, held: boolean): boolea
 /** The turn clock; true when it, or a dead acting pig, ended the turn. */
 export const clockBeat = (core: BattleCore, delta: number): boolean => {
   const { game } = core
+  payMine(core)
   // A pig that FELL this turn ends it the same way the clock does — the exe
   // hands the turn on from inside the damage itself (0x467d4f).
   handBack(core)
@@ -250,16 +243,19 @@ export const clockBeat = (core: BattleCore, delta: number): boolean => {
   // still busy, keeps the clock at its end and marks the turn, `[game+0x517]`,
   // to go to mode 13 once the blow is over (0x4900FF..0x4901E3,
   // `turns/clock-hold.md`) — the same quiet a spent turn waits for
-  // (`spentBeat`). Busy is the pig's clip (mode 11) or anything of the blow's
-  // still going (modes 13..16).
-  if (ranOut && (committed(core) || blowRunning(core))) {
-    core.state.spent = true
+  // (`spentBeat`), or a mine's own four seconds first
+  // (lib/game/battle/runOut.ts). Busy is the pig's clip (mode 11) or anything
+  // of the blow's still going (modes 13..16; `pressHoldsTurn`).
+  if (ranOut && (pressHoldsTurn(core) || blowRunning(core))) {
+    putOffTheEnd(core)
     return false
   }
   if (ranOut || (!blowRunning(core) && isDead(game.currentPig))) {
     // …and the turn does not hand over on the spot. `Game::EndTurn` goes into
     // mode 13 first — the beat above, which the next step runs.
+    const held = game.currentPig.holding
     endTurnBeat(core)
+    if (ranOut) runOutCamera(core, held)
     return true
   }
   return false

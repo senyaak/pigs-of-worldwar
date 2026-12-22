@@ -17,6 +17,7 @@ import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
 import { watchStrike } from './strikeWatch'
 import { watchBlast } from './blastWatch'
+import { watchCharge } from './chargeWatch'
 import { watchVisited } from './passWatch'
 import { watch } from './watch'
 
@@ -60,6 +61,9 @@ export const followSubject = (core: SceneCore, active: Soldier, delta: number): 
   // …and so does the camera a BLAST took, mode 2 after 51 SUICIDE or 56 SHOCKWAVE: a body the
   // blast throws is its own to follow (lib/game/blastCamera.ts).
   if (!state.now.ending && watchBlast(core, active, delta)) return
+  // …and the TNT the turn's clock ran out over, until it goes off and hands the
+  // camera to that same mode 2 (lib/game/chargeCamera.ts).
+  if (!state.now.ending && watchCharge(core, active, delta)) return
   // **THE MISSION IS OVER**, and the camera is no longer the acting pig's: the
   // exe's END OF GAME walks the survivors, one every two seconds, and hands
   // each to the camera as its subject (lib/game/endOfGame.ts). Which pig is the

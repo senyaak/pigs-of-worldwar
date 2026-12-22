@@ -146,12 +146,17 @@ for (const [what, thing] of [
     expect(streamers(one)).toEqual([1])
     // exe: 0x440067..0x440077, 0x49AD28..0x49AD38 never run — nothing hands the
     // streamer the camera: through the streamer's whole flight the beat after the
-    // break stays on the spot, as for any break, and mode 2 never takes it.
+    // break stays on the spot, as for any break. The mode 2 that is up by then is
+    // the CHARGE's: its layer's four seconds ran out over it, so the camera was on
+    // it as it went off and holds where it stood (exe: 0x49007B, 0x4357F9..0x435886;
+    // lib/game/chargeCamera.ts). It never sets off after the streamer.
+    const held = one.engine.snapshot().blast
+    if (held === null) throw new Error('the camera is not on the charge\'s blast')
     let flown = 0
     while (streamers(one).length > 0 && flown < 400) {
       const now = one.engine.snapshot()
       if (now.aftermath !== null) expect(now.aftermath.at).toEqual(spot)
-      expect(now.blast).toBeNull()
+      if (now.blast !== null) expect(now.blast.camera).toEqual(held.camera)
       one.step()
       flown++
     }

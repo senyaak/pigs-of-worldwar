@@ -602,6 +602,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     if (delta > 0.1) {
       window.api.logTelemetry(`[perf] frame gap ${(delta * 1000).toFixed(0)}ms`)
     }
+    // Where this screen's camera stands, for the view that goes on from it when
+    // the turn ends under it (lib/game/blastCamera.ts, `setLens`).
+    battle.setLens(chase.lens())
     // The GAME, in whole steps — the order of events and everything running
     // with it, the engine's own business from end to end. A step that is about
     // to run leaves behind where the pig stood, which is what the picture is

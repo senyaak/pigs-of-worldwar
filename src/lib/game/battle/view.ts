@@ -22,7 +22,8 @@ const visitedOf = ({ game, indoors, state }: BattleCore): Visited | null => {
     body: { x: pig.position.x, y: -originY(pig.position.y, pig.body), z: pig.position.z },
     heading: pig.heading,
     fallen: isDead(pig),
-    inside: indoors.inside(game.currentPig) !== null
+    inside: indoors.inside(game.currentPig) !== null,
+    look: state.leftLook
   }
 }
 

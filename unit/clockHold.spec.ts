@@ -149,7 +149,7 @@ const scene = (skill: number, pigClass = COMMANDO, other = false): Scene => {
     airStrike: quiet,
     homingAim: { open: () => false },
     swings: { running: () => false },
-    grenades: { parked: () => false, thrown: () => 0 },
+    grenades: { parked: () => false, laid: () => null, thrown: () => 0 },
     shots: { busy: () => false, bursting: () => false },
     // The pack is on the back until a let-go pilot lands (lib/game/jetpack.ts
     // `worn`); nobody lets go here.
