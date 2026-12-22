@@ -24,11 +24,13 @@ import {
   warp,
   weaponOut
 } from '../controller'
+import { advance, advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { TEST_TEAM, choose, startGame, startMission, toBattle } from '../menu'
 import { TILE_STEP, TILE_WALL, TILE_WATER, parsePmg } from '../../src/lib/formats/pmg'
 import { TerrainQuery, WORLD_LIMIT } from '../../src/lib/game/terrain'
 import { turnSecondsFor } from '../../src/lib/game/turns'
 import { AI_START_SECONDS } from '../../src/lib/game/ai'
+import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { GAME_DIR } from '../launch'
@@ -77,6 +79,28 @@ const positionOf = (at: { x: number; z: number }): [number, number] => [at.x, at
 const RIFLE = 7
 
 type Page = import('@playwright/test').Page
+
+/** What the acting pig's legs are at (`pow.debug.legs`). */
+const legsOf = (page: Page): Promise<{ airborne: boolean; crouching: boolean; gettingUp: boolean; jumpReady: boolean }> =>
+  page.evaluate(() => {
+    const debug = window.pow?.debug
+    if (!debug) throw new Error('no battle scene is up — window.pow.debug is missing')
+    return debug.legs()
+  })
+
+/** Whether the pig is on its feet: no jump, no flight, no getting up. */
+const onItsFeet = async (page: Page): Promise<boolean> => {
+  const { airborne, crouching, gettingUp } = await legsOf(page)
+  return !airborne && !crouching && !gettingUp
+}
+
+/** Whether the skill menu holds its slot on the dashboard. */
+const menuUp = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const hud = window.pow?.hud
+    if (!hud) throw new Error('no dashboard is up — window.pow.hud is missing')
+    return hud.dial().slot.held !== 0
+  })
 
 const give = (page: Page, skill: number): Promise<boolean> =>
   page.evaluate(
@@ -247,6 +271,9 @@ test('a turn waits a beat before it starts, and any input cuts it short', async 
   // NOT `startGame`, which lands the drop and then the beat is already
   // running вЂ” this wants to catch it.
   await toBattle(page)
+  // Held while the squad is still coming down, so the beat is caught on its
+  // first frame.
+  await holdClock(page)
   await landed(page)
 
   // "START OF TURN": the clock is full and not moving.
@@ -268,7 +295,7 @@ test('a turn waits a beat before it starts, and any input cuts it short', async 
   // …and once the floor is out, a press ends the beat AND is acted on —
   // nothing a player does is swallowed, which is the whole risk in putting a
   // pause here.
-  await page.waitForTimeout(1000)
+  await advanceUntil(page, "the card's first second out", async () => (await hud(page)).startingSettled)
   await hold(page, 'walkForward', 400)
   expect((await hud(page)).starting).toBe(false)
   const walked = await debugState(page)
@@ -277,6 +304,7 @@ test('a turn waits a beat before it starts, and any input cuts it short', async 
   // Every later turn gets its own beat. That it also runs out UNAIDED is
   // pinned in game-logic.spec.ts, where it costs nothing вЂ” here it would be
   // ten seconds of watching a still screen.
+  await letClockGo(page)
   await skipTurn(page)
   await expect.poll(async () => (await hud(page)).starting).toBe(true)
 
@@ -316,6 +344,7 @@ test('the controller drives the pig: walking moves it, turning aims it', async (
   const { page } = app
   await openBattle(page)
   await expect(page.locator('#battle')).toBeVisible()
+  await holdClock(page)
 
   // Walking moves the pig вЂ” position read off the scene, the ground truth
   // the HUD only summarises.
@@ -338,7 +367,7 @@ test('the controller drives the pig: walking moves it, turning aims it', async (
   // that tile is `standable`, where 700ms of walking lands is whatever the
   // map has there, and a pig that walked into the drink cannot jump.
   await warp(page, start.x, start.z, turned.heading)
-  await page.waitForTimeout(120)
+  await advanceUntil(page, 'the pig on its feet', () => onItsFeet(page))
   const grounded = await debugState(page)
   await tap(page, 'jump')
   // Not on the next frame: the pig crouches for one pass of the wind-up clip
@@ -353,11 +382,10 @@ test('the controller drives the pig: walking moves it, turning aims it', async (
   // And it recharges. The cooldown once ticked down inside the turn-change
   // block, where the next line reset it вЂ” so a pig could jump exactly once
   // per turn and never again.
-  await expect
-    .poll(async () => (await debugState(page)).nodeY, { message: 'back on the ground' })
-    .toBeGreaterThan(airborne.nodeY + 20)
-  await page.waitForTimeout(600)
+  await advanceUntil(page, 'the pig back on its feet', () => onItsFeet(page))
+  await advanceUntil(page, 'the jump recharged', async () => (await legsOf(page)).jumpReady)
   const standing = await debugState(page)
+  expect(standing.nodeY, 'back on the ground').toBeGreaterThan(airborne.nodeY + 20)
   await tap(page, 'jump')
   expect(await peakNodeY(page, standing.nodeY - 20, 2000), 'jumped a second time').toBeLessThan(
     standing.nodeY - 20
@@ -370,6 +398,7 @@ test('opening the inventory STOPS the pig, with the key still down', async ({ ap
   const { page } = app
   await openBattle(page)
   await expect(page.locator('#battle')).toBeVisible()
+  await holdClock(page)
 
   // Play's own bug, twice over: "при открытии инвентаря продолжаю идти", and the
   // sights' half of it — "нажимаю прицел, останавливаюсь, и надо снова нажимать
@@ -382,15 +411,15 @@ test('opening the inventory STOPS the pig, with the key still down', async ({ ap
   // see this at all (`input/battleInput.ts`).
   await press(page, 'walkForward')
   const start = await debugState(page)
-  await page.waitForTimeout(300)
+  await advance(page, 300)
   const walking = await debugState(page)
   expect(Math.hypot(walking.x - start.x, walking.z - start.z), 'it is walking').toBeGreaterThan(50)
 
   // The menu's key, and the walk's is never let go of.
   await tap(page, 'skills')
-  await page.waitForTimeout(300)
+  await advanceUntil(page, 'the skill menu up', () => menuUp(page))
   const opened = await debugState(page)
-  await page.waitForTimeout(300)
+  await advance(page, 300)
   const later = await debugState(page)
   expect(Math.hypot(later.x - opened.x, later.z - opened.z), 'and it stopped').toBeLessThan(1)
 
@@ -398,12 +427,12 @@ test('opening the inventory STOPS the pig, with the key still down', async ({ ap
   // key means now. Out of the menu and it drives once more:
   // ACTION shuts it (exe: 0x4934B7..0x4934F3), the menu's own key does not.
   await press(page, 'walkForward')
-  await page.waitForTimeout(300)
+  await advance(page, 300)
   const inMenu = await debugState(page)
   expect(Math.hypot(inMenu.x - later.x, inMenu.z - later.z), 'the menu has the key').toBeLessThan(1)
   await tap(page, 'action')
   await press(page, 'walkForward')
-  await page.waitForTimeout(300)
+  await advance(page, 300)
   const freed = await debugState(page)
   expect(Math.hypot(freed.x - inMenu.x, freed.z - inMenu.z), 'and it drives again').toBeGreaterThan(
     50
@@ -417,17 +446,22 @@ test('G with nothing that points does nothing, and losing focus lets go', async 
   const { page } = app
   await openBattle(page)
   await expect(page.locator('#battle')).toBeVisible()
+  await holdClock(page)
 
   // A pig fresh off the drop holds nothing, so the aim view is not reachable and
   // the key must be inert. It was not: entering the sights hands over a control
   // SET, a set change drops the driving keys, and so G stopped a walking pig for
   // no reason at all. Play: "нажатие g когда нельзя прицеливаться всё ещё
   // отменяет движение — БАГ."
+  const start = await debugState(page)
   await press(page, 'walkForward')
-  await page.waitForTimeout(200)
+  await advanceUntil(page, 'the pig walking', async () => {
+    const { x, z } = await debugState(page)
+    return Math.hypot(x - start.x, z - start.z) > 1
+  })
   await press(page, 'aimMode')
   const before = await debugState(page)
-  await page.waitForTimeout(300)
+  await advance(page, 300)
   const after = await debugState(page)
   expect(
     Math.hypot(after.x - before.x, after.z - before.z),
@@ -439,9 +473,10 @@ test('G with nothing that points does nothing, and losing focus lets go', async 
   // which is how play lost the sights AND the walk in one go: "нажал g, сделал
   // альт-таб, вернулся, прицел не вышел… и кстати поломалась ходьба от этого."
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
-  await page.waitForTimeout(150)
+  // The battle reads its keys once a frame: the next exe frame has none.
+  await advance(page, FRAME_SECONDS * 1000)
   const dropped = await debugState(page)
-  await page.waitForTimeout(300)
+  await advance(page, 300)
   const stopped = await debugState(page)
   expect(
     Math.hypot(stopped.x - dropped.x, stopped.z - dropped.z),
@@ -460,6 +495,7 @@ test('walk into a wall long enough and the pig is thrown out of it', async ({ ap
   const { page } = app
   await openBattle(page)
   await expect(page.locator('#battle')).toBeVisible()
+  await holdClock(page)
 
   // A real wall on the battle map with the ground falling away behind it:
   // the pig starts a tile and a half west of it, facing straight at it.
@@ -472,11 +508,11 @@ test('walk into a wall long enough and the pig is thrown out of it', async ({ ap
   try {
     // Nothing refuses the step, so it walks IN вЂ” and lands on a floor with
     // 0.99 restitution and 0.01 friction, which shakes it about.
-    await expect
-      .poll(async () => !wall.query.walkable(...positionOf(await debugState(page))), {
-        message: 'walked into the wall'
-      })
-      .toBe(true)
+    await advanceUntil(
+      page,
+      'walked into the wall',
+      async () => !wall.query.walkable(...positionOf(await debugState(page)))
+    )
     inside = await debugState(page)
   } finally {
     // Let go before asking whether it got out: held, the key just walks it
@@ -489,25 +525,18 @@ test('walk into a wall long enough and the pig is thrown out of it', async ({ ap
   // throws it clear if the ground is too flat to slide on вЂ” but out it goes,
   // and that is the property worth holding: a pig left in a wall is a pig
   // that cannot be played.
-  await expect
-    .poll(async () => wall.query.walkable(...positionOf(await debugState(page))), {
-      message: 'came back out of the wall',
-      timeout: 8000
-    })
-    .toBe(true)
+  await advanceUntil(
+    page,
+    'came back out of the wall',
+    async () => wall.query.walkable(...positionOf(await debugState(page))),
+    8000
+  )
 
-  // It comes back down rather than sailing off.
-  await expect
-    .poll(
-      async () => {
-        const before = await debugState(page)
-        await page.waitForTimeout(200)
-        const after = await debugState(page)
-        return Math.abs(after.nodeY - before.nodeY) < 1
-      },
-      { message: 'stopped bouncing', timeout: 10000 }
-    )
-    .toBe(true)
+  // It comes back down rather than sailing off, and stays down.
+  await advanceUntil(page, 'stopped bouncing', () => onItsFeet(page), 10_000)
+  const down = await debugState(page)
+  await advance(page, 200)
+  expect(Math.abs((await debugState(page)).nodeY - down.nodeY), 'stopped bouncing').toBeLessThan(1)
 
   // And it is OUT: standing where a pig may stand. This is the one that
   // matters вЂ” a pig left inside a wall is a pig that cannot be played.
@@ -521,6 +550,7 @@ test('a jump cannot be started from inside a wall, so it is no ladder', async ({
   const { page } = app
   await openBattle(page)
   await expect(page.locator('#battle')).toBeVisible()
+  await holdClock(page)
 
   // Riding a jump into a cliff face, landing higher up it and going again is
   // how a pig once climbed over everything and off the map. Walking in is
@@ -533,15 +563,15 @@ test('a jump cannot be started from inside a wall, so it is no ladder', async ({
 
   await press(page, 'walkForward')
   try {
-    await expect
-      .poll(async () => !wall.query.walkable(...positionOf(await debugState(page))), {
-        message: 'walked into the wall'
-      })
-      .toBe(true)
+    await advanceUntil(
+      page,
+      'walked into the wall',
+      async () => !wall.query.walkable(...positionOf(await debugState(page)))
+    )
 
     const inside = await debugState(page)
     await tap(page, 'jump')
-    await page.waitForTimeout(150)
+    await advance(page, 150)
     const after = await debugState(page)
     // It may be shuddering on that near-elastic floor, but not JUMPING: a
     // jump clears far more than the contact does.
@@ -565,6 +595,7 @@ test('NOTHING IS FIRED FROM THE AIR — a jump swallows the fire key', async ({ 
   await page.evaluate(() => {
     ;(window as unknown as { pow: { give(s: number, a?: number): boolean } }).pow.give(19, 5)
   })
+  await holdClock(page)
   await weaponOut(page)
   const charging = (): Promise<number | null> =>
     page.evaluate(
@@ -572,22 +603,32 @@ test('NOTHING IS FIRED FROM THE AIR — a jump swallows the fire key', async ({ 
         (window as unknown as { pow: { debug: { charging(): number | null } } }).pow.debug.charging()
     )
 
-  // On the ground the key FILLS it. The gauge is up for any weapon that has one,
-  // so what says "charging" is the number rising rather than the number existing.
-  await press(page, 'fire')
-  await expect.poll(charging, { timeout: 3000 }).toBeGreaterThan(0)
-  await release(page, 'fire')
-  await page.waitForTimeout(600)
-
-  // …and in the AIR it does nothing at all. Play: "можно во время прыжка начать
+  // In the AIR the key does nothing at all. Play: "можно во время прыжка начать
   // заряжать оружие — баг." `Pig::MayAct` refuses outright while the pig's own
   // mode is 5, which is being airborne (0x467a28, and 0x46b205 is the same value
-  // the movement update returns on).
+  // the movement update returns on), and a standing jump is in it from its crouch
+  // on (0x46C243).
   await tap(page, 'jump')
-  await page.waitForTimeout(300)
+  expect((await legsOf(page)).crouching, 'the jump crouches').toBe(true)
   await press(page, 'fire')
-  await page.waitForTimeout(300)
+  await advance(page, 300)
+  expect((await legsOf(page)).crouching, 'still crouched').toBe(true)
+  expect(await charging(), 'it started charging in the crouch').toBe(0)
+  await release(page, 'fire')
+
+  await advanceUntil(page, 'the pig in the air', async () => (await legsOf(page)).airborne)
+  await press(page, 'fire')
+  await advance(page, 200)
+  expect((await legsOf(page)).airborne, 'still in the air').toBe(true)
   expect(await charging(), 'it started charging in mid-air').toBe(0)
+  await release(page, 'fire')
+
+  // …and on the ground the same key FILLS it. The gauge is up for any weapon that
+  // has one, so what says "charging" is the number rising rather than the number
+  // existing.
+  await advanceUntil(page, 'the pig back on its feet', () => onItsFeet(page))
+  await press(page, 'fire')
+  await advanceUntil(page, 'the gauge filling', async () => ((await charging()) ?? 0) > 0, 3000)
   await release(page, 'fire')
 
   expect(app.errors()).toEqual([])
