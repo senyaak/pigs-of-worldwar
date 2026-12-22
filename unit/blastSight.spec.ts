@@ -312,9 +312,9 @@ test('R1 a line straight through a grenade\'s centre, more than its radius along
 test('R1 which balls can cut a line, and never the target\'s own', { tag: '@nodata' }, () => {
   // exe: weapons/fire/blast-sight-rays.md § [obj+0x29], the projectile rows —
   // the sphere kinds 23..32, 37 and 45 are balls of 64 (0x4322AE, 0x432278);
-  // the droplets 21, 22 and the bomblet 33 carry [body+0x44] & 2 and are in
-  // no sweep's list (0x406A44, 0x40A182); a box's owner, a projectile,
-  // carries [+0x29] 0 (0x4321EA).
+  // the droplet 21, the bomblet 33 and kind 22, which the exe never builds
+  // (0x431F00), carry [body+0x44] & 2 and are in no sweep's list (0x406A44,
+  // 0x40A182); a box's owner, a projectile, carries [+0x29] 0 (0x4321EA).
   for (const kind of [23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 37, 45]) {
     expect(sightSphere(kind, PIG_CENTRE, {}), `kind ${kind}`).toMatchObject({ radius: 64 })
   }
