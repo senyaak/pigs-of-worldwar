@@ -56,7 +56,7 @@ test('UP and DOWN wrap round the four rows and make no sound', { tag: '@nodata' 
   // exe: kind 7 takes the default arms through the table at 0x42A80C, which
   // wrap by the item count (0x42A739..0x42A746).
   const state = fresh(VolumeRow.Mode)
-  expect(volumePress(state, VolumeVerb.Up)).toEqual({ sound: null, preview: null, apply: false })
+  expect(volumePress(state, VolumeVerb.Up)).toEqual({ sound: null, preview: null, apply: [] })
   expect(state.row).toBe(VolumeRow.Voices)
   volumePress(state, VolumeVerb.Down)
   expect(state.row).toBe(VolumeRow.Mode)
@@ -68,7 +68,8 @@ test('MODE cycles its three both ways with INDU006 at 50, and SELECT steps it fo
   const right = volumePress(state, VolumeVerb.Right)
   expect(state.settings.mode).toBe(2)
   expect(right.sound).toEqual({ name: 'INDU006', gain: 0.5 })
-  expect(right.apply).toBe(true)
+  // exe: 0x42B3C6 — the mode setter and no other.
+  expect(right.apply).toEqual([VolumeRow.Mode])
   volumePress(state, VolumeVerb.Right)
   expect(state.settings.mode, 'SURROUND wraps to MONO').toBe(0)
   volumePress(state, VolumeVerb.Left)
@@ -85,15 +86,15 @@ test('MASTER steps 0..10 silently, Crunch at a stop, and is applied every press'
   const state = fresh(VolumeRow.Master, { mode: 1, master: 9, sfx: 5, voices: 1 })
   const up = volumePress(state, VolumeVerb.Right)
   expect(state.settings.master).toBe(10)
-  expect(up).toEqual({ sound: null, preview: null, apply: true })
+  expect(up).toEqual({ sound: null, preview: null, apply: [VolumeRow.Master] })
   const stop = volumePress(state, VolumeVerb.Right)
   expect(state.settings.master).toBe(10)
-  expect(stop).toEqual({ sound: { name: 'CRUNCH', gain: 1 }, preview: null, apply: true })
+  expect(stop).toEqual({ sound: { name: 'CRUNCH', gain: 1 }, preview: null, apply: [VolumeRow.Master] })
   pressing(state, VolumeVerb.Left, 10)
   expect(state.settings.master).toBe(0)
   expect(volumePress(state, VolumeVerb.Left).sound, 'Crunch at the bottom too').toEqual({ name: 'CRUNCH', gain: 1 })
   // SELECT on a slider is action 0: nothing at all.
-  expect(volumePress(state, VolumeVerb.Select)).toEqual({ sound: null, preview: null, apply: false })
+  expect(volumePress(state, VolumeVerb.Select)).toEqual({ sound: null, preview: null, apply: [] })
 })
 
 test('SFX previews COINFLIP, SPARKS02, STEAM001, COINDROP in turn; a stop is Crunch and nothing else', { tag: '@nodata' }, () => {
@@ -106,12 +107,13 @@ test('SFX previews COINFLIP, SPARKS02, STEAM001, COINDROP in turn; a stop is Cru
   expect(state.settings.sfx).toBe(7)
   const one = volumePress(state, VolumeVerb.Left)
   expect(one.preview).toEqual({ name: 'SPARKS02', gain: 0.99, full: false })
-  expect(one.apply).toBe(true)
+  // exe: 0x42B4E0 — the SFX setter and no other.
+  expect(one.apply).toEqual([VolumeRow.Sfx])
   // exe: 0x42B48C..0x42B4AD — at a stop, Crunch and a return: no write to
   // the engine, no preview, and the counter stays put.
   state.settings.sfx = 10
   const stop = volumePress(state, VolumeVerb.Right)
-  expect(stop).toEqual({ sound: { name: 'CRUNCH', gain: 1 }, preview: null, apply: false })
+  expect(stop).toEqual({ sound: { name: 'CRUNCH', gain: 1 }, preview: null, apply: [] })
   expect(volumePress(state, VolumeVerb.Left).preview?.name, 'the counter did not move at the stop').toBe('STEAM001')
 })
 
@@ -121,11 +123,14 @@ test('VOICES is 0..1: ON previews STEAM002 at full sfx, OFF is silent, a stop is
   const state = fresh(VolumeRow.Voices, { mode: 1, master: 5, sfx: 5, voices: 1 })
   const off = volumePress(state, VolumeVerb.Left)
   expect(state.settings.voices).toBe(0)
-  expect(off).toEqual({ sound: null, preview: null, apply: true })
-  expect(volumePress(state, VolumeVerb.Left).sound).toEqual({ name: 'CRUNCH', gain: 1 })
+  expect(off).toEqual({ sound: null, preview: null, apply: [VolumeRow.Voices] })
+  // exe: 0x42B543..0x42B5B0 — the flag is written at a stop too.
+  expect(volumePress(state, VolumeVerb.Left)).toEqual({ sound: { name: 'CRUNCH', gain: 1 }, preview: null, apply: [VolumeRow.Voices] })
   const on = volumePress(state, VolumeVerb.Right)
   expect(state.settings.voices).toBe(1)
   expect(on.preview).toEqual({ name: 'STEAM002', gain: 0.99, full: true })
+  // exe: 0x42B580..0x42B5B0 — the army's SFX put back after it, then the flag.
+  expect(on.apply).toEqual([VolumeRow.Sfx, VolumeRow.Voices])
   expect(volumePress(state, VolumeVerb.Right).sound).toEqual({ name: 'CRUNCH', gain: 1 })
 })
 
