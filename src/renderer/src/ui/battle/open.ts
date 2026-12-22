@@ -158,7 +158,7 @@ export const start = async (
   state.opens += 1
   // A battle that cannot load stays unopened and says why on the strip: a file
   // it needs is a failure, a rule of the game's own a `Refusal`.
-  const refuse = (error: string | Refusal): Opened => {
+  const refuse = (error: string | Error): Opened => {
     const why = typeof error === 'string' ? new Error(error) : error
     reportFailure(state.scene ? `staying on ${state.map}` : `opening ${name}`, why)
     return { ok: false, why }
@@ -466,7 +466,7 @@ export const start = async (
   listenBar(core, bus)
   listenTutorial(core, bus)
   listenTelemetry(core, bus)
-  state.scene = buildBattle({
+  const scene = buildBattle({
     host,
     query: state.query,
     assets: {
@@ -509,6 +509,26 @@ export const start = async (
     steps: link === null ? OWN_STEPS : link.steps,
     network: link === null ? null : link.network
   })
+  state.scene = scene
+  // …and its shaders, while the page before it is still up. The scene's frame
+  // is held for as long as it takes (three/scene.ts, `ready`), and over a
+  // battle that is being replaced the dashboard's stands still with it.
+  stopPainting(core)
+  const failed = await host.ready().then(
+    () => null,
+    (error: unknown) => (error instanceof Error ? error : new Error(String(error)))
+  )
+  // The one wait with a battle to walk out of: LEAVE, or another map opened
+  // over this one, has put this scene away and what stands now is not ours.
+  if (state.scene !== scene) {
+    const why = new Refusal('put away before it was up')
+    reportFailure(`opening ${name}`, why)
+    return { ok: false, why }
+  }
+  if (failed !== null) {
+    putAway(core)
+    return refuse(failed)
+  }
   passed(LoadStage.Scene)
   // The dashboard's map, built once off the same ground the mesh came from
   // — one pixel a tile, the whole world (lib/game/mapRaster.ts). Not
@@ -561,9 +581,28 @@ export const unlink = (core: UiCore): void => {
   link.left()
 }
 
+/** The dashboard's own frames, stopped (./paint.ts). */
+const stopPainting = ({ state }: UiCore): void => {
+  if (state.frame !== 0) cancelAnimationFrame(state.frame)
+  state.frame = 0
+  state.painted = 0
+}
+
+/** Let go of the battle that is up, or of one that did not come up. */
+export const putAway = (core: UiCore): void => {
+  const { hud, speech, state } = core
+  unlink(core)
+  state.scene?.dispose()
+  state.scene = null
+  state.game = null
+  stopPainting(core)
+  speech.stop()
+  hud.clear()
+}
+
 /** Put the battle away: the LEAVE button, and the end of a mission. */
 export const leave = (core: UiCore): void => {
-  const { hud, speech, onLeave, state } = core
+  const { onLeave, state } = core
   // The army keeps the sound the battle ends on, the pause menu's changes
   // included (0x430A40 at 0x47E5A3; audio/armySound.ts, a network game's).
   endBattleSound(state.link === null ? null : state.link.slot)
@@ -589,13 +628,6 @@ export const leave = (core: UiCore): void => {
   // …and its last frame, before the scene that drew it is let go.
   state.lastScreen = captureScreen(core)
   controller.releaseAll()
-  state.scene?.dispose()
-  state.scene = null
-  state.game = null
-  if (state.frame !== 0) cancelAnimationFrame(state.frame)
-  state.frame = 0
-  state.painted = 0
-  speech.stop()
-  hud.clear()
+  putAway(core)
   onLeave(state.verdict ?? 'aborted', state.fallen, kills, medals, rotations, results)
 }
