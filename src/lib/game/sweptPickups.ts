@@ -18,7 +18,8 @@
 // What it does from then on is lib/game/wokenCrates.ts.
 //
 // `[gap]` What the blast takes off it is #754's; and a crate under its canopy that a
-// blast touches loses the canopy, as at any touch (its `OnHit`, 0x4665B1..0x4665CE).
+// blast touches loses the canopy, as at any touch (its `OnHit`, 0x4665B1..0x4665CE),
+// #1631.
 //
 // Pure, game space (Y-down).
 

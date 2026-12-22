@@ -78,5 +78,6 @@ Specs `unit/sweptPickups.spec.ts`, `unit/thrownCrate.spec.ts`,
   crate (#1345), a projectile (#929).
 - `[gap]` A pig under a canopy is passed over (#1586).
 - `[gap]` A blast that touches a crate under its canopy cuts the canopy, as any
-  touch does (0x4665B1..0x4665CE, `objects/vehicle-touch.md`). Here it does not.
+  touch does (0x4665B1..0x4665CE, `objects/vehicle-touch.md`). Here it does not:
+  #1631.
 - `[gap]` What stood on it when it was woken is not told (0x4A9800): #939.
