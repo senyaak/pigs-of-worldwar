@@ -137,7 +137,9 @@ test.describe('R2 who gets a line', () => {
         hear = listener
       }
     }
-    if (!('window' in globalThis)) Object.assign(globalThis, { window: globalThis })
+    // The value and not the key: a spec before this one in the worker may have
+    // put `window` back as undefined.
+    if (globalThis.window === undefined) Object.assign(globalThis, { window: globalThis })
     Object.assign(window, { api: { net } })
     const { createNetSession } = await import('../src/renderer/src/ui/network/session')
     const session = createNetSession({ teams: () => [], random: () => 0, onStart: () => {}, onLost: () => session.leave() })

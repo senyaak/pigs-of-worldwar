@@ -87,9 +87,11 @@ test.describe('R4 the defect', () => {
 })
 
 /** The app's input layer hangs its controller on `window.pow` as it is
- * imported (input/controller.ts): Node is handed a window first. */
+ * imported (input/controller.ts): Node is handed a window first. The value is
+ * asked and not the key: a spec before this one in the worker may have put
+ * `window` back as undefined. */
 const withWindow = (): void => {
-  if (!('window' in globalThis)) Object.assign(globalThis, { window: globalThis })
+  if (globalThis.window === undefined) Object.assign(globalThis, { window: globalThis })
 }
 
 test.describe('R3 the keys', () => {

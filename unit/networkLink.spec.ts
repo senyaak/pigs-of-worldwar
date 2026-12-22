@@ -195,6 +195,10 @@ test.describe('two machines', () => {
     expect(host.frame(idle)).toBe(true)
     expect(host.link.role()).toBe(Role.Waiting)
     expect(host.engine.snapshot().step).toBe(0)
+    // …so the poll that reads Page Up (0x490220) is not reached, and the chat
+    // line stays shut.
+    host.link.chatKey()
+    expect(host.link.chatShown()).toBeNull()
     // The other machine's battle opens and says HERE (0x461490 at 0x47F974);
     // it has heard the host's, kept for it.
     const guest = machine(wire.channel(2), clock)

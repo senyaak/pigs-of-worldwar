@@ -157,6 +157,8 @@ what crosses the wire and how the steps are kept together are the remake's
 - `[exe]` **PAGE UP again, or the start of this player's own turn, shuts it**,
   and what was typed is gone (0x4902BA, 0x48FB88). On one's own turn PAGE UP
   opens nothing: the pass that opens the line shuts it (0x490744).
+- `[exe]` **While the start still waits for the other machines PAGE UP does
+  nothing**: the wait reads no key (0x47F986..0x47F9D9).
 - `[exe]` **RETURN shuts it, and the message goes nowhere**: no other player
   sees it and nothing says so (0x497ADC, 0x42EDDC, 0x46106D). A defect, built
   as it is ([exe-fixes.md](exe-fixes.md)).

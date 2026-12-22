@@ -263,6 +263,9 @@ export function createBattleLink(parts: BattleLinkParts): BattleLink {
     tape: () => (role() === Role.Local ? tape : null),
     role,
     chatKey() {
+      // The start's wait reads no key: the driver spins and never comes to the
+      // poll (0x47F986..0x47F9D9, 0x490220).
+      if (role() === Role.Waiting) return
       line = pageUp(line)
     },
     chatType(char) {
