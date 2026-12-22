@@ -47,7 +47,7 @@ every breach the repo has had compiled cleanly.
 - `src/main/` — `index.ts` lifecycle only, `gameDir.ts` locating the install,
   `assets.ts` loading through the readers, `saves.ts` the campaign saves,
   `ipc.ts` the IPC surface, `brainHost.ts` forking the AI's process and
-  relaying its two channels. **A save crosses as TEXT**: the shape is
+  relaying its two channels, `worker/` the process's own second thread (below). **A save crosses as TEXT**: the shape is
   `lib/game/save.ts` and neither the main process nor the preload parses one,
   so a new field never reaches either.
 - `src/brain/` — **a PLAIN NODE PROCESS, and the third one the app runs.** It
@@ -64,6 +64,19 @@ like any other — `lib/game/random.ts`, seeded per battle, threaded to the drop
 stagger and the smoke. Both together are what lockstep
 needs: same seed, same inputs, same battle, proved in
 `e2e/000/engine-headless.spec.ts`. Never reach for `Math.random` in `lib/game`.
+
+**A LOADER'S LONG WORK IS A JOB ON THE MAIN PROCESS'S SECOND THREAD.** The main
+process answers every loader and every window in turn, so work longer than a
+frame (about 16 ms) is asked of the worker: `runJob` (`main/worker/host.ts`), a
+job by its name out of `main/worker/jobs.ts`, plain data in and plain data out,
+its buffers handed over and not copied (`main/worker/thread.ts`). Every job asked
+ends, answered or failed, whatever becomes of the thread
+(`unit/workerHost.spec.ts`). The thread has no Electron: what a job needs of it,
+a validated path, comes in with its input, and `npm run boundaries` follows the
+worker's imports to the end to hold it to that, because only a packaged build
+would show it. A worker and not a utility process like the AI's, `[measured]`
+2026-12-22 on this machine, six starts of each under Electron 43: a worker answers
+19 to 23 ms after it is started, a utility process 103 to 115.
 
 **THE MACHINE THINKS IN ANOTHER PROCESS, and its orders are INPUTS.** A
 turn's plan floods the whole map — about 25 000 cells, a few hundred

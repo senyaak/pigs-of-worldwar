@@ -140,6 +140,8 @@ export interface Hud {
   readonly skills: SkillMenu
   /** Whether the bar still has anything to say. */
   speaking(): boolean
+  /** The line on show in the bar (ui/briefingBar.ts). */
+  barLine: BriefingBar['line']
   /** Wipe it — the battle is no longer the view. */
   clear(): void
   /** Whether the dashboard has finished arriving: the map's entrance is the
@@ -261,6 +263,7 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
     markLetters: markLettersOf(dash),
     skills,
     speaking: () => bar.busy(),
+    barLine: () => bar.line(),
     arrived: () => battleMap.arrived(),
 
     clear() {
