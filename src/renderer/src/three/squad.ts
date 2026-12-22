@@ -21,7 +21,7 @@ import type { BodyArt, BodyArts, PigBodies } from './pigBodies'
 import { bodyNames, classArt } from './soldiers'
 import type { Dress } from './soldiers'
 import { HEAD, unresolve } from './heldWeapon'
-import { buildModelGeometry, buildTextureMaterials } from './modelMesh'
+import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
 import { HAT_CLASSES, skinOf } from '../../../lib/game/nations'
 
 /**
@@ -129,6 +129,9 @@ export interface SquadAssets {
   hats: ReadonlyMap<number, BodyArt>
 }
 
+/** A hat on a head: a mesh of its own, let go with the squad. */
+type Hat = THREE.Mesh<THREE.BufferGeometry, THREE.Material[]>
+
 /**
  * Put a nation's hat on a pig's head — bone 2, the bone's whole matrix and no
  * offset, exactly as the weapon hangs off bone 5 (three/heldWeapon.ts).
@@ -146,14 +149,14 @@ function wearHat(
   mesh: PigMesh,
   hat: BodyArt | null,
   pigClass: number
-): boolean {
-  if (!hat || !HAT_CLASSES.has(pigClass)) return false
+): Hat | null {
+  if (!hat || !HAT_CLASSES.has(pigClass)) return null
   const geometry = buildModelGeometry(hat.model, hat.textures)
   unresolve(hat.model, geometry, mesh.bones)
   const worn = new THREE.Mesh(geometry, buildTextureMaterials(hat.model, hat.textures))
   worn.rotation.y = Math.PI
   ;(mesh.bones[HEAD] ?? mesh.bones[0]).add(worn)
-  return true
+  return worn
 }
 
 /**
@@ -181,11 +184,13 @@ export function fieldSquad(
     for (const pig of side) sideOf.set(pig.id, index)
   })
 
+  const hats: Hat[] = []
   const members = pigs.map((pig) => {
     const { nation } = pig
     const art = artFor(pig.pigClass, nation)
     const { pig: mesh, bodies } = buildWholePig(art.models, assets.skeleton, BodyModel.Middle)
     const hat = wearHat(mesh, assets.hats.get(nation) ?? null, pig.pigClass)
+    if (hat !== null) hats.push(hat)
     // buildPig wraps the mesh in its own converted group; the battle has one
     // already, so only the mesh moves across.
     const node = mesh.group.children[0]
@@ -202,7 +207,7 @@ export function fieldSquad(
       art: art.base,
       drawnArt: () => bodyNames(art.base)[bodies.worn()],
       nation: art.nation,
-      hat,
+      hat: hat !== null,
       side: sideOf.get(pig.id) ?? 0,
       pose(turns, root) {
         const count = Math.min(turns.length, mesh.bones.length)
@@ -283,6 +288,7 @@ export function fieldSquad(
     },
     dispose() {
       for (const { bodies } of [...members, ...fallen]) bodies.dispose()
+      for (const { geometry, material } of hats) disposeMesh(geometry, material)
     }
   }
 }
