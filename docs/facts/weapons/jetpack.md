@@ -276,7 +276,7 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   douse** (0x48A607, 0x48A77F..0x48A788, 0x48CC80). **Only the column over
   the water grid is seen**: a puff is drawn at its own depth after the
   depth-writing grid (0x489DA4; dll 0x10003505), so through open water the
-  puffs of the first ten frames show over a grid 384 under the surface, six
+  puffs of the first eight frames show over a grid 320 under the surface, six
   over one 256 under, and a deeper puff is hidden ([../water.md](../water.md);
   `weapons/jetpack-doused.md` § How much of that line the water shows).
   `lib/game/packLook.ts`; `unit/jetpackDoused.spec.ts`,
