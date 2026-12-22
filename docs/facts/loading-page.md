@@ -85,6 +85,10 @@ brackets, the least and the most.
   decoded once (#1522): the bodies' rows, the whole load's length and main's
   longest block. 10 loads of each level, the machine 13 to 28 % busy, 59 % at
   the most, at one of the GENERATE level's.
+- **And again** when the dashboard's art came to be painted off no canvas
+  (#1524): the dashboard's length and what it holds of the renderer, the ground's
+  length on a GENERATE level, the whole load's length and the renderer's second
+  block. 5 loads of each level, the machine 25 to 35 % busy.
 
 **CAMP**
 
@@ -94,7 +98,7 @@ brackets, the least and the most.
 | the clips | 23.6 (23.0–26.5) | 1.9 (1.8–2.3) | 13.2 (12.2–18.7) |
 | the front-end text | 25.6 (23.5–49.6) | 0.1 (0.1–0.8) | 13.2 (12.2–18.7) |
 | the battle text | 46.1 (23.9–55.9) | 0.1 (0.0–0.1) | 13.2 (12.2–18.7) |
-| the dashboard | 140.2 (129.7–170.2) | 48.9 (42.5–66.5) | 13.2 (12.2–18.7) |
+| the dashboard | 88.8 (85.3–91.8) | 13.4 (12.1–14.2) | 13.2 (12.2–18.7) |
 | the fielding | 3.4 (3.1–4.0) | 3.4 (3.1–4.0) | 0.0 (0.0–0.7) |
 | the bodies | 10.0 (9.8–10.3) | 1.9 (1.8–1.9) | 3.5 (3.3–3.7) |
 | the hats | 0.1 (0.0–0.1) | 0.1 (0.0–0.1) | 0.0 (0.0–0.0) |
@@ -107,7 +111,7 @@ brackets, the least and the most.
 | the shadows | 2.5 (2.4–2.6) | 0.4 (0.3–0.4) | 1.7 (1.6–1.8) |
 | the game | 0.7 (0.7–0.8) | 0.7 (0.7–0.8) | 0.0 (0.0–0.1) |
 | the scene | 85.2 (65.5–89.9) | 85.2 (65.5–89.9) | 0.8 (0.8–1.0) |
-| the whole load | 260.7 (243.8–290.6) | 89.1 (69.3–94.5) | 13.1 (12.2–14.3) |
+| the whole load | 223.1 (218.3–236.2) | 89.1 (69.3–94.5) | 13.1 (12.2–14.3) |
 
 **TRENCH**
 
@@ -117,7 +121,7 @@ brackets, the least and the most.
 | the clips | 23.9 (23.4–26.9) | 2.0 (1.9–2.4) | 14.3 (13.1–15.6) |
 | the front-end text | 47.7 (24.1–55.5) | 0.1 (0.1–0.1) | 14.3 (13.1–15.6) |
 | the battle text | 25.2 (24.0–56.3) | 0.0 (0.0–0.1) | 14.3 (13.1–15.6) |
-| the dashboard | 143.5 (116.9–157.1) | 45.7 (21.2–51.5) | 14.3 (13.1–15.6) |
+| the dashboard | 93.8 (90.5–108.2) | 14.1 (13.1–16.9) | 14.3 (13.1–15.6) |
 | the fielding | 3.0 (2.8–4.0) | 3.0 (2.8–4.0) | 0.0 (0.0–0.9) |
 | the bodies | 24.6 (22.3–25.9) | 2.9 (2.8–3.1) | 5.0 (3.6–6.0) |
 | the hats | 4.3 (4.1–6.6) | 0.6 (0.3–2.6) | 0.4 (0.3–0.5) |
@@ -130,17 +134,17 @@ brackets, the least and the most.
 | the shadows | 2.5 (2.4–2.8) | 0.3 (0.3–0.6) | 1.7 (1.7–1.8) |
 | the game | 1.2 (1.1–1.6) | 1.2 (1.1–1.6) | 0.0 (0.0–0.0) |
 | the scene | 77.8 (74.1–82.9) | 77.8 (74.1–82.9) | 1.0 (1.0–1.1) |
-| the whole load | 293.9 (271.5–310.8) | 82.2 (78.7–87.5) | 14.8 (13.5–16.5) |
+| the whole load | 254.1 (247.3–263.1) | 82.2 (78.7–87.5) | 14.8 (13.5–16.5) |
 
 **A GENERATE level**
 
 | stage | length | renderer held | main held |
 | - | - | - | - |
-| the ground | 112.2 (110.8–122.1) | 12.9 (12.3–16.6) | 28.5 (27.0–37.1) |
+| the ground | 88.2 (87.7–91.4) | 12.9 (12.3–16.6) | 28.5 (27.0–37.1) |
 | the clips | 47.6 (46.3–52.6) | 2.0 (1.8–2.9) | 28.5 (27.0–37.1) |
 | the front-end text | 47.8 (46.9–54.0) | 0.1 (0.1–0.2) | 28.5 (27.0–37.1) |
 | the battle text | 48.4 (47.0–53.0) | 0.0 (0.0–0.1) | 28.5 (27.0–37.1) |
-| the dashboard | 149.2 (145.1–169.0) | 49.5 (47.4–51.1) | 28.5 (27.0–37.1) |
+| the dashboard | 113.5 (111.2–117.2) | 3.5 (3.1–4.3) | 28.5 (27.0–37.1) |
 | the fielding | 8.4 (8.3–8.8) | 8.4 (8.3–8.8) | 0.0 (0.0–0.7) |
 | the bodies | 30.2 (29.8–40.7) | 3.4 (3.3–4.4) | 6.6 (6.5–10.3) |
 | the hats | 4.5 (4.4–5.0) | 0.3 (0.3–0.5) | 0.3 (0.3–0.4) |
@@ -153,7 +157,7 @@ brackets, the least and the most.
 | the shadows | 2.5 (2.4–2.7) | 0.4 (0.3–0.6) | 1.7 (1.7–1.8) |
 | the game | 1.1 (1.0–1.1) | 1.1 (1.0–1.1) | 0.0 (0.0–0.0) |
 | the scene | 82.8 (72.0–84.4) | 82.8 (72.0–84.4) | 0.6 (0.5–0.8) |
-| the whole load | 290.9 (286.9–379.7) | 87.2 (76.6–88.8) | 28.0 (27.5–31.2) |
+| the whole load | 263.3 (261.8–270.1) | 87.2 (76.6–88.8) | 28.0 (27.5–31.2) |
 
 A block does not stop at a stage's end. The longest whole ones, and how much of
 each the thread was working rather than waiting:
@@ -161,7 +165,7 @@ each the thread was working rather than waiting:
 | block | CAMP | TRENCH | GENERATE |
 | - | - | - | - |
 | the renderer, longest | 89.1 (69.3–94.5), working 74.8 | 82.2 (78.7–87.5), working 68.3 | 87.2 (76.6–88.8), working 72.9 |
-| the renderer, second | 48.9 (42.5–66.5), working 1.5 | 45.7 (21.2–51.5), working 1.6 | 49.5 (47.4–51.1), working 1.5 |
+| the renderer, second | 13.4 (12.1–14.2), working 12.8 | 14.1 (13.1–16.9), working 14.0 | 14.1 (13.4–15.0), working 13.8 |
 | main, longest | 13.1 (12.2–14.3), working 12.9 | 14.8 (13.5–16.5), working 14.6 | 28.0 (27.5–31.2), working 27.4 |
 | after the load, longest | 362.3 (356.5–425.0), working 55.2 | 382.1 (374.8–393.0), working 75.7 | 326.0 (303.9–368.5), working 58.1 |
 
@@ -172,9 +176,18 @@ What they are, by the same spec with a CPU profile in the trace
   last stage, one piece of work — the renderer and its WebGL context made
   (`three/scene.ts`), the ground, the engine, the props and the squads built
   (`three/battle.ts`).
-- **The renderer's second is a wait**: the dashboard's art is tinted, and the
-  first read of a canvas back (`tinted`, `ui/sprites.ts`) waits for the
-  graphics process.
+- **The renderer's second is work**, 17 at the most: on a GENERATE level the
+  ground's answer taken in, on the two maps a piece of what is read together,
+  by the profile most of it the browser's own and in no script of the game's.
+- **No canvas is read back while a battle loads.** The first read of one waits
+  for the graphics process, however small it is. The dashboard's art was painted
+  through a canvas and held the renderer 46 to 50 for it, 1.5 of it work; the
+  colour is multiplied into the picture's own bytes now (`tinted`,
+  `ui/sprites.ts`). Three ways of painting it, taken in turn in one run, 5 loads
+  each, the machine 29 to 67 % busy, CAMP / TRENCH / GENERATE: read off a canvas
+  80 / 81 / 82, off a canvas kept in ordinary memory (`willReadFrequently`)
+  14 / 14 / 4, off the bytes 14 / 13 / 4. The last two are the same load, and the
+  bytes need no canvas.
 - **Main's longest is one of the five files read together**: on a GENERATE level
   the ground's making (`main/generatedLevel.ts`), on a map decoding.
 - **The bodies' skins hold main under a frame**: each nation's texture archive is
