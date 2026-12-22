@@ -220,7 +220,7 @@ const GUNS: Record<number, Projectile> = {
    *
    * 46's flame lives **twenty frames**, the hand flame thrower's life: the life
    * switch counts from kind 12, so kind 45 is its entry 33, whose arm is
-   * 0x4320E2. It goes out there (`goesOutAtLife`, lib/game/roundFlight.ts).
+   * 0x4320E2. It goes out there (`isFlame`, lib/game/roundFlight.ts).
    * `[gap]` 45's round is the same switch's entry 32, eighty frames (0x432112);
    * its row still has a thousand: senyaak/pigs-of-worldwar#1201.
    *
