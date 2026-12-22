@@ -21,6 +21,7 @@ import path from 'node:path'
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
 import { beginTurn, debugState, hud, press, release, tap, warp, weaponOut } from '../controller'
+import { advance, advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { TRAINING_FLOOR } from '../../src/lib/game/health'
@@ -131,20 +132,22 @@ test('standing in it costs health, and the training ground still will not kill',
   await warp(page, at.wet.x, at.wet.z, 0)
   await beginTurn(page)
   expect((await hud(page)).swimming, 'the warp put it in the water').toBe(true)
+  await holdClock(page)
 
   const started = (await hud(page)).health
   expect(started).toBeGreaterThan(10)
   // The bite RAMPS — it is the frame counter itself, in 128ths — so the first
   // points go slowly and then it bites half a point a frame. Doubled here,
   // because this is the pig whose turn it is.
-  await expect.poll(async () => (await hud(page)).health, { timeout: 15_000 }).toBeLessThan(started - 5)
+  await advanceUntil(page, 'more than five points gone', async () => (await hud(page)).health < started - 5, 15_000)
 
   // …and then it stops at ONE POINT, whatever else the water does: CAMP is the
   // training ground and its floor is the exe's own (0x467c85).
   const turn = (await hud(page)).turn
-  await expect.poll(async () => (await hud(page)).health, { timeout: 30_000 }).toBe(TRAINING_FLOOR)
-  await page.waitForTimeout(1000)
+  await advanceUntil(page, 'the floor', async () => (await hud(page)).health === TRAINING_FLOOR, 30_000)
+  await advance(page, 1000)
   expect((await hud(page)).health, 'the floor holds').toBe(TRAINING_FLOOR)
+  await letClockGo(page)
 
   // …and it costs the turn. Water is no blow, so nothing else ends it here:
   // exe: `damage/training-floor.md`, 0x467c76 — at the floor the turn is handed
@@ -191,6 +194,7 @@ test('standing in the water, the skill menu does not open and FIRE does nothing'
   const { page } = app
   const at = camp()
   await openBattle(page)
+  await holdClock(page)
   const dry = (await hud(page)).health
   await warp(page, at.wet.x, at.wet.z, 0)
   expect((await hud(page)).swimming, 'the warp put it in the water').toBe(true)
@@ -199,9 +203,7 @@ test('standing in the water, the skill menu does not open and FIRE does nothing'
   // counted none: until the battle's next step the menu would still open. The
   // first frame it counts is the first that costs health (exe: water/notes.md,
   // 0x470000, 0x4700E5), so the bite is what says it is counted.
-  await expect
-    .poll(async () => (await hud(page)).health, { intervals: [20], message: 'the first frame in the water' })
-    .toBeLessThan(dry)
+  await advanceUntil(page, 'the first frame in the water', async () => (await hud(page)).health < dry)
   const turn = (await hud(page)).turn
 
   // exe: turns/kept-turn.md § The skill menu opens again — the opening asks
@@ -211,7 +213,7 @@ test('standing in the water, the skill menu does not open and FIRE does nothing'
   await tap(page, 'skills')
   const before = await debugState(page)
   await press(page, 'walkForward')
-  await page.waitForTimeout(400)
+  await advance(page, 400)
   await release(page, 'walkForward')
   const after = await debugState(page)
   expect(Math.hypot(after.x - before.x, after.z - before.z), 'the menu took the walk keys').toBeGreaterThan(20)
@@ -220,14 +222,15 @@ test('standing in the water, the skill menu does not open and FIRE does nothing'
   // exe: weapons/fire/may-act.md, 0x467A88 — `Pig::MayAct` refuses the press
   // in the water, SKIP TURN's included (`Pig::Attack`, 0x46963A): the turn
   // does not end. The skill's draw, clip 17's 12 frames, is over first
-  // (anim/audio-events.md), so it is the water that refuses. Both waits
-  // are short: the water takes a grunt's fifty points in about three seconds
-  // (lib/game/drowning.ts), and a pig out of health ends its turn by itself.
+  // (anim/audio-events.md), so it is the water that refuses. All that is
+  // stepped here is under two seconds: the water takes a grunt's fifty points
+  // in about three (lib/game/drowning.ts), and a pig out of health ends its
+  // turn by itself.
   await tap(page, 'endTurn')
-  await page.waitForTimeout(600)
+  await advance(page, 600)
   await press(page, 'fire')
   await release(page, 'fire')
-  await page.waitForTimeout(600)
+  await advance(page, 600)
   const still = await hud(page)
   expect(still.swimming, 'still in the water').toBe(true)
   expect(still.turn, 'SKIP TURN ended the turn from the water').toBe(turn)
