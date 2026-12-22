@@ -45,7 +45,6 @@ import { MOTE_DEAD, moteWidth } from '../src/lib/game/motes'
 import type { Mote, MoteKind } from '../src/lib/game/motes'
 import { moteSprite } from '../src/renderer/src/three/moteSprite'
 import { PROJECTILE_MODEL, SPAWNED_MODELS } from '../src/lib/game/ammo'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
@@ -128,12 +127,12 @@ test('R2 the exhaust hangs 150 below and 100 behind the LAUNCH heading', { tag: 
   // exe: effects/jetpack-exhaust.md — 0x44E620(map, −100, yaw) at 0x432510,
   // y −150 at 0x432547, and the rotate byte 0 (0x4878D5, 0x48A428).
   expect(EXHAUST_BEHIND).toBe(100)
-  expect(EXHAUST_BELOW).toBe(fromExeY(150))
+  expect(EXHAUST_BELOW).toBe(150)
   const at = exhaustAt({ x: 0, y: -1000, z: 0 }, 90 * DEG)
   expect(at.x).toBeCloseTo(-100, 9)
   expect(at.z).toBeCloseTo(0, 9)
   // Below is +y in game space (Y-down).
-  expect(at.y).toBe(-1000 + fromExeY(150))
+  expect(at.y).toBe(-1000 + 150)
 })
 
 test('R2 the exhaust lays six grey and four dark a frame, and moves with the pack', { tag: '@nodata' }, () => {
@@ -248,7 +247,7 @@ test('R3 the let-go finishes the grey jet, the dark smoke stays on the pack, and
   advancePackSmoke(smoke, null, STILL)
   advancePackSmoke(smoke, null, STILL)
   // Rising (up is −y here), faster each frame: −5 then −10.
-  expect(smoke.puffs[0].y).toBe(-1000 - fromExeY(5) - fromExeY(10))
+  expect(smoke.puffs[0].y).toBe(-1000 - 5 - 10)
   for (let n = 0; n < 18; n++) advancePackSmoke(smoke, null, STILL)
   expect(smoke.puffs).toHaveLength(0)
 })

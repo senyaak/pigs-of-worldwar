@@ -26,8 +26,7 @@
 //
 // Every quantity is a float, rounded after each single operation; only the
 // sums of three squares are summed wide and rounded once
-// (`movement/sphere-point.md` § The helpers). The positions are the exe's
-// space, where heights are doubled (lib/game/projectileBody.ts, `exeSpace`).
+// (`movement/sphere-point.md` § The helpers).
 
 import type { Vec } from './orientedBox'
 

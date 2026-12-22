@@ -60,12 +60,7 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   live out when it ends, and go at once when water douses it
   (`effects/fire-rain-flame.md`; [../effects.md](../effects.md),
   `lib/game/dropletFlame.ts`).
-- `[gap]` **One lying on the flat clears a mine or a TNT beside it.** The
-  remake seats a lob's sphere its radius over the ground in its own halved
-  heights, twice the exe's over the ground once the pair is measured in the
-  exe's space, so a droplet's sphere stops short of a box lying on the ground;
-  one that falls onto it meets it
-  ([#811](https://github.com/senyaak/pigs-of-worldwar/issues/811)).
+
 - `[gap]` **A trodden mine counting down is not met**: the remake keeps it
   outside the projectiles
   ([#740](https://github.com/senyaak/pigs-of-worldwar/issues/740)).

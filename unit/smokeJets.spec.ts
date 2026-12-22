@@ -19,7 +19,6 @@ import { particleChannel } from '../src/lib/game/particleDraw'
 import type { Random } from '../src/lib/game/random'
 import { JET_HEAD_TYPE, JET_STEP, spawnJets } from '../src/lib/game/smokeJets'
 import { STREAMER_TRAIL, streamerMotes } from '../src/lib/game/streamers'
-import { fromExeY } from '../src/lib/game/terrain'
 import { cloudLit } from '../src/renderer/src/three/cloudSprite'
 import { JET_FLIGHT, jetSprite } from '../src/renderer/src/three/jetSprite'
 import { carried, loneEffect } from './loneEffect'
@@ -114,7 +113,6 @@ test('the grenade and the mine throw no jets', { tag: '@nodata' }, () => {
   expect(MINE_EFFECT.jets).toBeUndefined()
 })
 
-
 test('five jets leave on frame 3, three head particles each, at 200 a frame out', { tag: '@nodata' }, () => {
   const effect = loneEffect(BAZOOKA_EFFECT, AT)
   const half = (): number => 0.5
@@ -149,18 +147,17 @@ test('five jets leave on frame 3, three head particles each, at 200 a frame out'
 
 test('a jet climbs half to all of its 200, and gravity 20 brings it back', { tag: '@nodata' }, () => {
   // exe: 0x48c5c7..0x48c5ec — `up × (rand % 64 + 64) >> 7`. Rolled low, 100; rolled
-  // high, 198. Upward is −y in the remake's Y-down space, and a height out of the
-  // exe goes through `fromExeY`, as every setter particle's does (lib/game/motes.ts).
+  // high, 198. Upward is −y in the remake's Y-down space.
   // The spawn frame has already taken one 20 of gravity off it (0x48a73e).
   const low = loneEffect(BAZOOKA_EFFECT, AT)
   frames(low, 3, () => 0)
-  expect(heads(low)[0].dy).toBe(-fromExeY(100) + fromExeY(20))
+  expect(heads(low)[0].dy).toBe(-100 + 20)
   const high = loneEffect(BAZOOKA_EFFECT, AT)
   frames(high, 3, () => 0.999)
-  expect(heads(high)[0].dy).toBe(-fromExeY(198) + fromExeY(20))
+  expect(heads(high)[0].dy).toBe(-198 + 20)
   // exe: effects/smoke-jets.md, row 1 — gravity 20, a frame.
   frames(high, 1, () => 0.999)
-  expect(heads(high)[0].dy).toBe(-fromExeY(198) + fromExeY(40))
+  expect(heads(high)[0].dy).toBe(-198 + 40)
 })
 
 test('a head particle is size 3 or 4, and smokes for fifty frames', { tag: '@nodata' }, () => {
@@ -205,12 +202,12 @@ test('a head particle is nudged ±10 on each axis a frame', { tag: '@nodata' }, 
   frames(still, 2, () => 0.5)
   expect(heads(still)[0]).toMatchObject({ x: 600, z: 0 })
   // A roll of 0 takes the whole 10 off every axis, the exe's y included — which
-  // is up-positive there, so the nudge is down here, through `fromExeY`.
+  // is up-positive there, so the nudge is down here.
   const low = loneEffect(BAZOOKA_EFFECT, AT)
   frames(low, 3, () => 0)
   expect(heads(low)[0].x).toBe(200 - 10)
   expect(heads(low)[0].z).toBe(0 - 10)
-  expect(heads(low)[0].y).toBe(-fromExeY(100) + fromExeY(20) + fromExeY(10))
+  expect(heads(low)[0].y).toBe(-100 + 20 + 10)
 })
 
 test('the floor at exe y −5000 retires a jet\'s head and cuts its trail short', { tag: '@nodata' }, () => {

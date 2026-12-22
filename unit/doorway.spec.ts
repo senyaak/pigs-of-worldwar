@@ -243,8 +243,7 @@ test.describe('coming OUT of a BUILDING', () => {
     expect(scene.state.loco.x).toBeCloseTo(x, 6)
     expect(scene.state.loco.z).toBeCloseTo(z, 6)
     // exe: objects/getting-inside.md, 0x46A1CF into 0x479690 (0x47975F) — up from
-    // the ground 128 of the exe's doubled units at a time, 64 here, so a box 352
-    // tall is cleared at 384. From the middle at 176 that is 208, and a seventeenth
+    // the ground 128 at a time, so a box 352 tall is cleared at 384. From the middle at 176 that is 208, and a seventeenth
     // past it.
     expect(scene.state.loco.y).toBeCloseTo(-176 - (208 * DOOR_FRAMES) / DOOR_STEPS, 3)
     // exe: objects/getting-inside.md, 0x47CB2E — the clip's end gives him back to
@@ -256,7 +255,7 @@ test.describe('coming OUT of a BUILDING', () => {
   test('…the height, a step at a time', { tag: '@nodata' }, () => {
     const roof = -352
     const way = { ...NO_OBSTACLES, blocks: (_x: number, _z: number, y: number) => y > roof }
-    // exe: objects/getting-inside.md, 0x47975F — 128 in the exe's doubled heights.
+    // exe: objects/getting-inside.md, 0x47975F — 128 at a time.
     expect(clearHeight(0, way, 0, 0)).toBe(-384)
     expect(clearHeight(0, NO_OBSTACLES, 0, 0), 'nothing in the way').toBe(0)
     expect(clearHeight(-352, way, 0, 0), 'flush with a roof is clear').toBe(-352)
@@ -390,10 +389,10 @@ test.describe('coming OUT of a VEHICLE', () => {
   })
 
   test('…the same test, off its numbers', { tag: '@nodata' }, () => {
-    // exe: objects/getting-inside.md, 0x47C94D — 0x20 in the exe's doubled heights.
-    expect(heightOnLeaving('vehicle', 0, -15)).toBe(0)
+    // exe: objects/getting-inside.md, 0x47C94D — 0x20, 32.
+    expect(heightOnLeaving('vehicle', 0, -31)).toBe(0)
     expect(heightOnLeaving('vehicle', 0, 30), 'under it').toBe(0)
-    expect(heightOnLeaving('vehicle', 0, -17), 'on something higher').toBe(-17)
+    expect(heightOnLeaving('vehicle', 0, -33), 'on something higher').toBe(-33)
   })
 
   test('faces along +x out of a hull stored at yaw zero', { tag: '@nodata' }, () => {
@@ -461,10 +460,10 @@ test.describe('coming OUT of a VEHICLE onto a WALL tile', () => {
   test('…only for a pig the toggle stood on the ground, and never out of a building', { tag: '@nodata' }, () => {
     // exe: objects/getting-inside.md, 0x47C95A — the IsBlocked test sits inside the
     // branch that stands him on the ground; the building's toggle (0x47CB13) has neither.
-    expect(wedgeOnLeaving('vehicle', 0, -15, true)).toBe(26)
+    expect(wedgeOnLeaving('vehicle', 0, -31, true)).toBe(26)
     expect(wedgeOnLeaving('vehicle', 0, 30, true), 'under it').toBe(26)
-    expect(wedgeOnLeaving('vehicle', 0, -17, true), 'on something higher').toBe(0)
-    expect(wedgeOnLeaving('vehicle', 0, -15, false), 'open ground').toBe(0)
+    expect(wedgeOnLeaving('vehicle', 0, -33, true), 'on something higher').toBe(0)
+    expect(wedgeOnLeaving('vehicle', 0, -31, false), 'open ground').toBe(0)
     expect(wedgeOnLeaving('building', 0, 0, true), 'a building').toBe(0)
   })
 })

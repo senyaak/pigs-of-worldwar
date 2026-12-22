@@ -29,11 +29,11 @@
 // The pickup itself — what it holds, who walks into it — is the scenery's
 // (lib/game/scenery.ts, `fallFrom`); this is its body in the air.
 //
-// Pure, game space (Y-down), stepped in whole exe frames; one to one with the
-// exe's units, as a hull's flight is (lib/game/hullFlight.ts).
+// Pure, game space (Y-down), stepped in whole exe frames, as a hull's flight is
+// (lib/game/hullFlight.ts).
 
 import { FRAME_SECONDS } from './ballistics'
-import { groundBox, underBox } from './boxGround'
+import { groundBox } from './boxGround'
 import type { GroundUnder } from './boxGround'
 import type { Emit } from './events'
 import { stepFree } from './freeBody'
@@ -124,8 +124,6 @@ export function createWreckCrates(world: WreckCrateWorld, emit: Emit): WreckCrat
   const live: WreckCrate[] = []
   /** Real time not yet stepped, against `FRAME_SECONDS`. */
   let carry = 0
-  /** The box test's ground: the crate's box is in world units one to one. */
-  const ground = underBox(world.ground)
 
   /** One frame of the pickup's update on a sinking one: down 48, one count
    * less, and gone at 0 (0x4648FC..0x464956). */
@@ -147,7 +145,7 @@ export function createWreckCrates(world: WreckCrateWorld, emit: Emit): WreckCrat
     const free = stepFree({ x: one.x, y: one.y, z: one.z }, { x: 0, y: one.fall, z: 0 })
     one.y = free.at.y
     one.fall = free.velocity.y
-    const down = groundBox(boxOf(one), ground, true)
+    const down = groundBox(boxOf(one), world.ground, true)
     if (down === null) return false
     // The step's lift (0x40E875..0x40E8C2), then the landing slot: the velocity
     // zeroed and off the awake list (0x466407, 0x46640E), no position written.

@@ -417,6 +417,7 @@ test.describe("R1 A LEANING HULL'S STEP goes through its lean", () => {
       game,
       query,
       scenery: { obstacles, ...noCrates },
+      targets: [],
       ...bodyParts,
       indoors,
       tumbles: { fling: () => {} },
@@ -942,6 +943,7 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
       game,
       query,
       scenery: { obstacles, ...noCrates },
+      targets: [],
       ...bodyParts,
       indoors,
       tumbles: { fling: (pig: Pig) => void flung.push(pig.id) },
@@ -1129,6 +1131,7 @@ test.describe('R1 THE SECOND TEST IS OF THE LEANED BOX', () => {
       game,
       query,
       scenery: { obstacles, ...noCrates },
+      targets: [],
       ...bodyParts,
       indoors,
       tumbles: { fling: () => {} },
@@ -1377,15 +1380,15 @@ test.describe("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS", () => {
     expect(at.z).toBe(7.25)
   })
 
-  test('R2 driven over ground with a fraction, the hull is set down at a height whole in the exe’s units', { tag: '@nodata' }, () => {
+  test('R2 driven over ground with a fraction, the hull is set down at a whole height', { tag: '@nodata' }, () => {
     // exe: objects/vehicle-collision.md § Setting the hull down,
     // 0x49E767..0x49E788 — the height written back whole: the body's old
     // height cut toward zero, less the least clearance cut toward zero.
     const shape = HULL_SHAPES[TANK]
-    // Ground 100 up at x = 0 and 101 from the next vertex on (x = 512),
+    // Ground 100 up at x = 0 and 102 from the next vertex on (x = 512),
     // rising evenly between: under the TANK's probes, 176 to each side of
-    // x = 256, it is 100.84375 up at the highest (Y-down −100.84375).
-    const query = terrain((x) => (x >= 512 ? 101 : 100))
+    // x = 256, it is 101.6875 up at the highest (Y-down −101.6875).
+    const query = terrain((x) => (x >= 512 ? 102 : 100))
     const objects = [
       {
         id: 7,
@@ -1420,6 +1423,7 @@ test.describe("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS", () => {
       game,
       query,
       scenery: { obstacles, ...noCrates },
+      targets: [],
       ...bodyParts,
       indoors,
       tumbles: { fling: () => {} },
@@ -1433,21 +1437,21 @@ test.describe("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS", () => {
     // The record's box is centred on 0, 384 high: the body 96 over its bottom.
     expect(was).toBe(96)
     const plane = (x: number, z: number): number => query.height(x, z)
-    // Where the plane would ask for the body, a frame's step on: −196.84375…
+    // Where the plane would ask for the body, a frame's step on: −197.6875…
     const at = { x: 256, z: 32, turn: hullTurn(NORTH) }
-    expect(probesBody(at, LEVEL, shape, plane)).toBeCloseTo(-196.84375, 9)
+    expect(probesBody(at, LEVEL, shape, plane)).toBeCloseTo(-197.6875, 9)
     // …but the probes stand on the exe's whole ground (0x49E529, 0x49E52E),
-    // the sampler, whose products are each shifted down before the sum is
-    // doubled (terrain/height.md, 0x4A51E9, 0x4A51EC; 0x4A5227, 0x4A523E):
-    // under the probes at x = 432 it is 2·(100 + (1·432 >> 9)) = 200 on the
-    // near triangle and 2·(101 + (−1·80 >> 9)) = 200 on the far one, 100 of
-    // ours. So the probes ask for −196, whole already.
+    // the sampler, whose cells are the file's 100 and 102 halved and whose
+    // products are each shifted down before the sum is doubled
+    // (terrain/height.md, 0x4A51E9, 0x4A51EC; 0x4A5227, 0x4A523E): under the
+    // probes at x = 432 it is 2·(50 + (1·432 >> 9)) = 100 on the near
+    // triangle and 2·(51 + (−1·80 >> 9)) = 100 on the far one. So the probes
+    // ask for −196, whole already.
     expect(probesBody(at, LEVEL, shape, setDownGround(cellsOf(query)))).toBe(-196)
     driveHull(core, driver, tank, frame)
-    // In the exe's heights, twice ours (lib/game/terrain.ts, `HEIGHT_SCALE`
-    // 1, `toExeY`): from 192, below it (Y-down), w − asked = 584, so the body
-    // is −392 of the exe's, −196 of ours — where the probes asked, not the
-    // −196.5 the plane's −196.84375 would be cut to.
+    // From 96, below it (Y-down), w − asked = 292, so the body is −196 —
+    // where the probes asked, not the −197 the plane's −197.6875 would be cut
+    // to.
     expect(tank.box.z).toBe(32)
     expect(bodyOf(tank.box, shape)).toBe(-196)
     expect(mountCentre(tank).y).toBe(-196)
@@ -1503,6 +1507,7 @@ test.describe('THE SETTLE FRAME — set down, leaned, and undone by a solid cont
     const core = {
       query,
       scenery: { obstacles, ...noCrates },
+      targets: [],
       ...bodyParts,
       indoors,
       everyone: () => game.players.flatMap((player) => player.pigs)
@@ -1597,7 +1602,7 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     // from the corner — out of reach of a round pig of 80, inside the box's
     // own corner, which lies along the world's axes.
     const corner = hullContacts(new ObstacleField([]), pigAt(352 + 68, -192, 192 + 68), 7, tank, level)
-    expect(corner).toEqual({ touched: true, pigs: [1] })
+    expect(corner).toEqual({ touched: true, pigs: [1], solids: [] })
   })
 
   /** A hull of `name` on flat ground, pointing north at a pig of `side` 1500
@@ -1644,6 +1649,7 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
       game,
       query,
       scenery: { obstacles, ...noCrates },
+      targets: [],
       ...bodyParts,
       indoors,
       tumbles: { fling: (pig: Pig) => void flung.push(pig.id) },

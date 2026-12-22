@@ -26,7 +26,6 @@ import type { DrawnFlame } from './dropletFlames'
 import { FlameCue, flameCue } from '../../../lib/game/dropletFlame'
 import { createTrailArt } from './trailArt'
 import { trailOf } from '../../../lib/game/trailMap'
-import { fromExeY } from '../../../lib/game/terrain'
 
 /** A PLANTED charge as it was last drawn — which is a thing about the mesh and
  * not about the rules, so this is the only place it can be asked. */

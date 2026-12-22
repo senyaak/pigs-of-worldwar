@@ -8,11 +8,6 @@
 // alone, slows their ageing (0x48ACB6). So the ears' steam lives twenty frames and
 // the others seven.
 //
-// **The vertical is whole.** The exe's height unit is the map file's own
-// (`terrain/height.md`), so a puff climbs `dy += 2` a frame in the units it drifts
-// in; the grey puffs' climb still goes through `fromExeY`, which halves it
-// (senyaak/pigs-of-worldwar#811).
-//
 // The jitter rolls the battle's stream, three draws a particle a frame, as the
 // exe's rolls its one `rand` (0x48A6D6..0x48A735). Nothing in the battle waits for
 // a puff, so this list is beside the effect field (lib/game/effectField.ts) and
@@ -46,9 +41,6 @@ export const COLOURED_PUFFS: Record<PuffId, MoteKind> = {
   [PuffId.Fart]: { ...HURT_PUFF_MOTE, colour: [0, 15, 0] }
 }
 
-/** An exe height as it is, the map file's own unit. */
-const whole = (units: number): number => units
-
 export interface ColouredPuffs {
   /** A pig let one go here, every particle setting off with `drift` a frame. */
   lay(puff: PuffId, at: Point, drift: Point): void
@@ -70,7 +62,7 @@ export function createColouredPuffs(random: Random): ColouredPuffs {
       carry += delta / FRAME_SECONDS
       while (carry >= 1 - 1e-9) {
         carry -= 1
-        for (const puff of live) advanceHurtPuff(puff, random, whole)
+        for (const puff of live) advanceHurtPuff(puff, random)
         live = live.filter((puff) => !hurtPuffSpent(puff))
       }
     },

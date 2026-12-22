@@ -39,7 +39,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { die } from '../src/lib/game/health'
 import type { Point } from '../src/lib/game/pose'
-import { TerrainQuery, fromExeY } from '../src/lib/game/terrain'
+import { TerrainQuery } from '../src/lib/game/terrain'
 import { buildWaterMask } from '../src/lib/game/watermask'
 import type { TerrainArt } from '../src/lib/game/watermask'
 import { terrain, terrainBlocks } from './fixture'
@@ -364,14 +364,14 @@ test('a death in the water lies still WHILE the clip plays and goes off under th
     corpses.update(STEP_SECONDS)
     expect(pig.position).toEqual({ x: 0, y: 0, z: 0 })
   }
-  // …and the clip ending is what sets it off, 1000 exe units under the BED at
+  // …and the clip ending is what sets it off, 1000 under the BED at
   // the body's x and z: exe: damage/remains.md, 0x4688E0..0x4688EF —
   // `SampleHeight(x, z) − 0x3E8` over the point's height (exe y is up).
   anim.busy = false
   corpses.update(STEP_SECONDS)
   expect(events.map((one) => one.kind)).toEqual(['dying', 'blasted', 'remains'])
   const blasted = events[1] as Extract<BattleEvent, { kind: 'blasted' }>
-  expect(blasted.at).toEqual({ x: 0, y: query.height(0, 0) + fromExeY(0x3e8), z: 0 })
+  expect(blasted.at).toEqual({ x: 0, y: query.height(0, 0) + 0x3e8, z: 0 })
   // A drowned body's bang is the weaker, wider one (0x468927) and wears its
   // own effect id.
   expect(bang.charges).toEqual([
@@ -579,7 +579,7 @@ test('R4 a LOST TURN’s corpse a blast threw into the wet of the swamp FALLS th
   // Clip 74 is 69 keyframes, one a frame (exe: damage/dying-body.md,
   // damage/dying-body.py): 69 frames of the clip, each one of the physics'.
   for (let frame = 0; frame < 69; frame++) death.step(FRAME_SECONDS)
-  expect(pig.position.y).toBeCloseTo(fromExeY(-fallen(69)), 6)
+  expect(pig.position.y).toBeCloseTo(-fallen(69), 6)
   // Straight down: the velocity was zeroed (0x46F614) and the force has no
   // sideways part.
   expect(pig.position.x).toBe(256)
@@ -588,7 +588,7 @@ test('R4 a LOST TURN’s corpse a blast threw into the wet of the swamp FALLS th
   // (exe: damage/dying-body.md, the world update 0x4A8930): about 11,719
   // exe units down.
   death.finish(FRAME_SECONDS)
-  expect(pig.position.y).toBeCloseTo(fromExeY(11719.4), 0)
+  expect(pig.position.y).toBeCloseTo(11719.4, 0)
   expect(death.events.map((one) => one.kind)).toEqual(['dying', 'blasted', 'streamersThrown', 'remains'])
   const streamers = death.events[2]
   if (streamers.kind !== 'streamersThrown') throw new Error('not the streamers')
@@ -605,12 +605,12 @@ test('R4 …and in open water it falls too, and its bang stays under the bed', {
   death.finish(FRAME_SECONDS)
   // exe: damage/dying-body.md § The one awake corpse found — the same fall in
   // any wet water.
-  expect(pig.position.y).toBeCloseTo(fromExeY(-fallen(70)), 6)
+  expect(pig.position.y).toBeCloseTo(-fallen(70), 6)
   // exe: damage/remains.md, 0x4688E0..0x4688EF — the wet arm's point is the
   // bed's, `SampleHeight − 0x3E8`, wherever the body went.
   const blasted = death.events.find((one) => one.kind === 'blasted')
   if (blasted === undefined || blasted.kind !== 'blasted') throw new Error('no bang')
-  expect(blasted.at).toEqual({ x: 256, y: query.height(256, 1500) + fromExeY(0x3e8), z: 1500 })
+  expect(blasted.at).toEqual({ x: 256, y: query.height(256, 1500) + 0x3e8, z: 1500 })
 })
 
 /** A corpse list over `query` that nothing marks, with the flights it was told to stop recorded and `flying` the bodies still thrown. */
@@ -665,7 +665,7 @@ test('R4 a woken corpse in wet water starts its dying at once, and falls from th
   // …and its fall starts from that point, from rest (exe: damage/dying-body.md,
   // the step 0x4167DD..0x4167F5, the integrator 0x410DE0).
   for (let frame = 0; frame < 69; frame++) corpses.update(FRAME_SECONDS)
-  expect(pig.position.y).toBeCloseTo(fromExeY(-fallen(69)), 6)
+  expect(pig.position.y).toBeCloseTo(-fallen(69), 6)
   expect(pig.position.x).toBe(256)
   expect(pig.position.z).toBe(1500)
 })
@@ -674,7 +674,7 @@ test('R1 the water waits for the feet to come down, and no longer', { tag: '@nod
   // Thrown up over the water by the blast that woke it: the feet are 0x40
   // over the bed, past the 0x20 that counts as down (exe: 0x479B30,
   // movement/walls.md; `FEET_DOWN`).
-  const pig = pigAt(256, -fromExeY(0x40), 1500)
+  const pig = pigAt(256, -0x40, 1500)
   const flying = new Set([pig])
   const { corpses, anim, stilled } = unsettled(watered(OPEN_WATER), flying)
   corpses.claim(pig, null)
@@ -785,7 +785,7 @@ test('R2 a blast WAKES a corpse still lying, throws it, and hurts it no more', {
   expect(stilled).toEqual([playing, lying])
   expect(anim.played).toEqual([ANIM.DROWNING, ANIM.DROWNING])
   for (let frame = 0; frame < 69; frame++) corpses.update(FRAME_SECONDS)
-  expect(lying.position.y).toBeCloseTo(fromExeY(-fallen(69)), 6)
+  expect(lying.position.y).toBeCloseTo(-fallen(69), 6)
   // The one that was not woken lies where it is.
   expect(playing.position.y).toBe(0)
 })
@@ -941,7 +941,7 @@ test('R2 the boots stand on the collision ground under the body, raised by twice
   // 0x46864E..0x4686AA — the new body's y += 2 × [shape+0x24], the half-height
   // 32 of MakeCollider(0, 0x80, 0x40, 0x40) (0x48D2F6, 0x4AA942..0x4AA990):
   // 64 exe units over the ground.
-  expect(remainsOf(events).boots).toMatchObject({ x: 1000, y: -100 - fromExeY(64), z: -500 })
+  expect(remainsOf(events).boots).toMatchObject({ x: 1000, y: -100 - 64, z: -500 })
   // …and the body's own point is still where it was, for the bang (0x46824B).
   expect(remainsOf(events).at).toEqual({ x: 1000.7, y: -300, z: -500.2 })
 })

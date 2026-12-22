@@ -16,8 +16,6 @@ import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
-import { setDownGround } from '../src/lib/game/hullSetDown'
-import { cellsOf } from '../src/lib/game/mapCells'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { PieceHit, takeDamage } from '../src/lib/game/pieceDamage'
 import type { Point } from '../src/lib/game/pose'
@@ -27,6 +25,7 @@ import { createTurningPieces } from '../src/lib/game/turningPieces'
 import { createWokenPieces } from '../src/lib/game/wokenPieces'
 import type { MapObject } from '../src/lib/formats/pog'
 import { terrain, terrainBlocks } from './fixture'
+import { looseWorld } from './looseField'
 
 /** How high over flat ground at 0 the hub is: every end of a sail clears it. */
 const HUB = 1400
@@ -245,8 +244,7 @@ test.describe('its box turns with it', () => {
     const lift = ((30 * 0x10) / 4096) * 2 * Math.PI
     const { box } = one.target()
     if (box === null) throw new Error('the sail has no box')
-    // On its middle line, 24 short of the end: the box in the exe's space, heights
-    // doubled (docs/facts/space-and-scale.md), is still the box of this sail.
+    // On its middle line, 24 short of the end.
     const at = { x: 0, y: -HUB - 1000 * Math.sin(lift), z: 1000 * Math.cos(lift) }
     expect(catches({ at, radius: 64 }, { box })).toBe(true)
     // exe: movement/collision-box.md — its three faces are square to one another.
@@ -276,22 +274,8 @@ test.describe('R3: a piece woken stops turning', () => {
   test('its body wakes turned as it was, and it turns no more', { tag: '@nodata' }, () => {
     const objects = [record(1, SAIL)]
     const one = field(objects)
-    const query = terrain(() => 0)
     const woken = createWokenPieces(
-      {
-        targets: one.targets,
-        objects,
-        obstacles: one.obstacles,
-        turned: one.turning.poseOf,
-        ground: {
-          height: setDownGround(cellsOf(query)),
-          normal: (x, z) => query.normal(x, z),
-          tileType: (x, z) => query.tileType(x, z)
-        },
-        crates: () => [],
-        vehicles: () => new Set(),
-        buildings: () => new Set()
-      },
+      looseWorld(objects, { targets: one.targets, obstacles: one.obstacles, turned: one.turning.poseOf }),
       () => {}
     )
     one.frames(20)

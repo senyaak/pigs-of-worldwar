@@ -37,7 +37,7 @@ import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
 import { climbingIn } from './doorCut'
 import { fling } from './flight'
-import type { HomePair } from './state'
+import type { BattleState, HomePair } from './state'
 
 /** The throw: 0x40 a frame at 45°, SET over whatever the pig met was doing
  * (0x47751F). */
@@ -78,18 +78,22 @@ const throwOff = (core: BattleCore, walker: Pig, other: Pig): void => {
   if (outcome === 'gibbed') emit({ kind: 'killed', pig: other.id, by: game.currentPig.id, gibbed: true })
 }
 
-/** One contact of the two, which the exe finds once a frame while they touch: the
+/** Whether a contact of this pair is due, which the exe finds once a frame while they touch: the
  * remake's smaller steps inside a frame are the same touch. The next is due a frame
  * after this one WAS due, not after the step that met it, so the part of a step it
  * came late by is not lost. A pair met half a frame late or more had parted, a step
- * being shorter than that, and counts from now. Answers whether it threw. */
-const touch = (core: BattleCore, walker: Pig, other: Pig): boolean => {
-  const { clock, homeTouches } = core.state
-  const pair: HomePair = `${walker.id}:${other.id}`
+ * being shorter than that, and counts from now. */
+export const touchDue = ({ clock, homeTouches }: Pick<BattleState, 'clock' | 'homeTouches'>, pair: HomePair): boolean => {
   const due = homeTouches.get(pair) ?? clock
   const late = clock - due
   if (late < -1e-6) return false
   homeTouches.set(pair, (late < FRAME_ON_CLOCK / 2 ? due : clock) + FRAME_ON_CLOCK)
+  return true
+}
+
+/** One contact of the two. Answers whether it threw. */
+const touch = (core: BattleCore, walker: Pig, other: Pig): boolean => {
+  if (!touchDue(core.state, `${walker.id}:${other.id}`)) return false
   throwOff(core, walker, other)
   return true
 }

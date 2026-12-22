@@ -4,9 +4,8 @@
 // Pure.
 //
 // Every case is run on the exe by `movement/heightfield-segment.py` (the
-// disasm repo) on the same synthetic map; its numbers are the exe's, y up and
-// doubled, so here (Y-down, heights halved) a point (x, y, z) of the script is
-// (x, −y/2, z).
+// disasm repo) on the same synthetic map; its numbers are the exe's, y up, so
+// here (Y-down) a point (x, y, z) of the script is (x, −y, z).
 
 import { test, expect } from '@playwright/test'
 
@@ -15,25 +14,25 @@ import { cellsOf } from '../src/lib/game/mapCells'
 import type { Point } from '../src/lib/game/pose'
 import { terrain } from './fixture'
 
-/** A point given as the script gives it, in the exe's space. */
-const exe = (x: number, y: number, z: number): Point => ({ x, y: -y / 2, z })
+/** A point given as the script gives it, y up. */
+const exe = (x: number, y: number, z: number): Point => ({ x, y: -y, z })
 
 /** The walk on `ground` from `a` to `b` (both the script's), answered in the
- * script's space, to a tenth. */
+ * script's own numbers, to a tenth. */
 function walk(ground: ReturnType<typeof terrain>, a: Point, b: Point): [number, number, number] | null {
   const at = surfaceCrossing(cellsOf(ground), a, b)
   if (at === null) return null
   const tenth = (v: number): number => Math.round(v * 10) / 10
-  return [tenth(at.x), tenth(-2 * at.y), tenth(at.z)]
+  return [tenth(at.x), tenth(-at.y), tenth(at.z)]
 }
 
 /** Map A: the cell x 0..512, z 0..512 with its low corner and its far one 400
  * high (word 200), every other vertex 0 — a ridge on the cell's diagonal. */
-const DIAGONAL = terrain((x, z) => ((x === 0 && z === 0) || (x === 512 && z === 512) ? 200 : 0))
+const DIAGONAL = terrain((x, z) => ((x === 0 && z === 0) || (x === 512 && z === 512) ? 400 : 0))
 /** Map B: a ridge across x = 1024, 400 high, flat 0 a cell either side. */
-const RIDGE_1024 = terrain((x) => (x === 1024 ? 200 : 0))
+const RIDGE_1024 = terrain((x) => (x === 1024 ? 400 : 0))
 /** Map C: a ridge across x = 512, 200 high. */
-const RIDGE_512 = terrain((x) => (x === 512 ? 100 : 0))
+const RIDGE_512 = terrain((x) => (x === 512 ? 200 : 0))
 
 test('a line from above that dips under a crest between two edges, seen above at both, is not stopped', { tag: '@nodata' }, () => {
   // measured: heightfield-segment.py A — level at 300 from x = −400 to 900 is
@@ -75,7 +74,7 @@ test('asked with a fourth argument of 0, an edge found in the ground answers the
   // 600 high along x = 3072 is found in the ground at that line, and 0x40B980 called
   // by the scope's ray test (0x408100, fourth argument 0) writes the point on the
   // edge and asks no triangle (0x40BCCB → 0x40BF96; movement/heightfield-segment.md).
-  const ridge = cellsOf(terrain((x) => (x === 3072 ? 300 : 0)))
+  const ridge = cellsOf(terrain((x) => (x === 3072 ? 600 : 0)))
   const at = groundEdge(ridge, exe(100, 300, 100), exe(8100, 300, 100))
   expect(at).toEqual(exe(3072, 300, 100))
   // …where the triangle test, the fourth argument 1, finds the slope before it.

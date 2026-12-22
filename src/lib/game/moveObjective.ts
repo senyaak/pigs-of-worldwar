@@ -45,7 +45,6 @@
 import type { MapObject } from '../formats/pog'
 import { CRATE_RECORDS, HEALTH_BYTE, MEDAL_RECORD, SARGE_MEDICAL, crateFields } from './scriptDrop'
 import type { ScriptDrop } from './scriptDrop'
-import { fromExeY } from './terrain'
 
 /** The three opcodes 0x4A7730 runs (0x4A779E..0x4A77AC: above 6, below 10).
  * The arm 10 would reach (0x4A7909) is behind that gate and never runs. */
@@ -106,7 +105,7 @@ export const onObjective = (objective: MoveObjective, x: number, z: number): boo
  * (0x4A7823..0x4A78B4), which for a box standing on its bottom face is the
  * bottom less than 32 over the ground.
  */
-export const downOn = (soles: number, ground: number): boolean => ground - soles < fromExeY(ARRIVAL_CLEARANCE)
+export const downOn = (soles: number, ground: number): boolean => ground - soles < ARRIVAL_CLEARANCE
 
 /**
  * What the command makes when its object arrives at x, z: a crate (7) or a

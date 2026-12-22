@@ -3,18 +3,59 @@
 A breakable piece of scenery stands asleep, a record that never moves, until
 something WAKES it. From then on it is a moving body. The build is
 `lib/game/wokenPieces.ts` (what wakes it, what wears it out),
-`lib/game/propBody.ts` (how it moves) and `lib/game/propBox.ts` (its box). What
-a blow does to a piece that stands is [scenery-damage.md](scenery-damage.md).
+`lib/game/nudge.ts` (what it brings down with it), `lib/game/propBody.ts` (how
+it moves) and `lib/game/propBox.ts` (its box). What a blow does to a piece that
+stands is [scenery-damage.md](scenery-damage.md).
 
-- `[gap]` **Nothing in a battle wakes one yet.** What does, and the pieces it
-  wakes beside it, and what a tenth body awake does, is #590; the count of
-  bodies awake is [awake-bodies.md](awake-bodies.md). A spec wakes
-  one itself, `pow.debug.wakePiece` in the app.
 - `[exe]` **The wake** puts the body on the awake list and takes the piece's
   heal-back from it (0x4A9720, 0x4A97EC; `objects/breakable-wake.md`). It
   gives no motion: whoever calls it does. It is refused by a piece the map
   marks fixed (0x4A97AE..0x4A97BB) and changes nothing on one already awake
   (0x4A9741..0x4A9767).
+- `[exe]` **With ten bodies or more awake the piece breaks instead**
+  (0x4A9786..0x4A97A5), a fixed one too, that test being before the fixed bit's
+  (0x4A97AE). The piece itself is not in the count
+  ([awake-bodies.md](awake-bodies.md)). It is the one way a fixed piece goes.
+
+## What knocks one loose
+
+`objects/breakable-wake.md` § What wakes a piece at rest.
+
+- `[exe]` **What stood on a piece that breaks or comes loose comes down after
+  it**: the wall blown away brings down its roof. The piece nudges (0x4A9800,
+  from the wake at 0x4A97DF and the break at 0x48D795): whatever breakable has
+  its middle more than 32 over the piece's own, and touches the piece's box
+  raised by 32 and narrowed across by 16 a side (80 for a side longer than 64
+  from the middle), counts down 2 to 9 of its own frames (0x4A9DF3..0x4A9DF9)
+  and is woken. A **bridge piece**, kinds 2 to 11, takes what is within 32 of it
+  on any side and at any height, so a bridge comes down from the blow along its
+  length. That goes on from piece to piece, each waking in its turn.
+- `[exe]` A piece as the map built it is taken only by one that woke, or broke
+  where it stood. One broken once it was loose takes only what something has
+  loosened (`[obj+0xA5]`, `[obj+0x89]`; 0x4A9D9E..0x4A9DBE).
+- `[exe]` **The countdown holds the turn** (`[0x537FC0]`, 0x48E518), and a piece
+  of a building set whose count runs out is **thrown** as well: 70 to 101 a
+  frame, level, spinning 0.09 about its own z (0x48E534..0x48E714,
+  `objects/woken-matrix.md` § The push). The bearing is its yaw's with z the
+  other way, as the exe has it.
+- `[exe]` **A pig on a piece that goes is found the same way** and drops at the
+  end of its own count (0x4A9DE2, 0x46CD01..0x46CD1B):
+  `lib/game/battle/loosePigs.ts`.
+- `[exe]` **Once something has loosened a piece**, a hit that took it under two
+  thirds of its health for one ([scenery-damage.md](scenery-damage.md)), two
+  more things wake it: **a blast** that catches it pushes it as it pushes a pig,
+  over its mass of 30 (0x40A2C8, 0x40A309; `lib/game/blast.ts`, `loosen`), and
+  **the hull the acting pig drives** shoves it 64 a frame away from the hull's
+  middle (0x48EB46..0x48EE0D; `lib/game/battle/pieceBump.ts`). A gas pushes
+  nothing. A piece as it was built only stops the hull.
+- `[exe]` **A pig walking home throws any piece it walks into**, loosened or not:
+  64 a frame at 45 degrees away from it, and a point, on every frame of the
+  touch (0x4773BA..0x4773DA, 0x47740A, 0x47751F, 0x47752F; the same file).
+- `[gap]` What else nudges, and so finds only what is loosened: a pig walking
+  (#939), a vehicle, a building and a crate (0x4A9800's other callers). A crate
+  resting on a piece is not found by it: #1075.
+- `[gap]` A HIDE decoy's own break nudges what is loosened over it
+  (0x48D76D..0x48D788); here it does not.
 
 ## How it moves
 
@@ -36,10 +77,20 @@ a blow does to a piece that stands is [scenery-damage.md](scenery-damage.md).
 - `[exe]` **One fast enough to pass through a thing in a frame is stopped at
   it**: the frame's path of its centre is tested when it is longer than its
   smallest half-extent (0x406E9A, 0x4071A5..0x407242; `movement/sweep.md`).
-- `[gap]` **A body that is itself moving is passed through**: another loose
-  piece and a falling crate (#1345), a projectile (#929), and a pig and a
-  vehicle standing or not (slot 8, 0x40FA10, senyaak/pigs-disasm#653). The
-  pig's side of it, his own step, meets the piece as a wall.
+- `[exe]` **A pig on its feet, or a vehicle on the ground, is a wall to it**, of
+  its own pair squared: it bounces, and neither hurts nor moves them
+  (0x40FA10, `movement/prop-meets-pig.md`). Dropped flat on a pig's head at 60 a
+  frame, a floor goes back up at 9.6.
+- `[exe]` **A pig in the air is knocked away**: the two of them take the one
+  impulse, each over its own mass, 30 and 30, by the product of their two pairs
+  (0x40FCB0..0x410009). The pig then hears of it as of any object it flies into:
+  its spin halved and, FLYING, its pair stepped and a slam past 250 a frame
+  charged (0x4776D2..0x47777A). The pair is answered once, by the piece: a pig in
+  the air passes over a loose piece in its own step (`ObstacleField.setLoose`),
+  and does not land on one, which the exe's landing refuses too (0x479AD0).
+- `[gap]` **Any other body that is itself moving is passed through**: another
+  loose piece and a falling crate (#1345), a projectile (#929), a pig under a
+  canopy (#1586), and a hull a pig walking home has thrown.
 
 ## How long it lasts
 
@@ -90,5 +141,7 @@ a blow does to a piece that stands is [scenery-damage.md](scenery-damage.md).
   (`three/battle/seeThrough.ts`) still tests the box the piece was placed with:
   #1342.
 
-Specs: `unit/wokenPiece.spec.ts`, `unit/boxContact.spec.ts`, and
+Specs: `unit/nudge.spec.ts` (what stands on it), `unit/pieceContacts.spec.ts` (what
+knocks it loose, and pigs and vehicles), `unit/wokenBattle.spec.ts` (a whole
+battle), `unit/wokenPiece.spec.ts`, `unit/boxContact.spec.ts`, and
 `e2e/002/woken-piece.spec.ts` for the picture.

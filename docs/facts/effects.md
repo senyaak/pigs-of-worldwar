@@ -52,12 +52,10 @@
   depth and nothing else, while a position also goes through the focal length, 480
   in the battle's 640x480 (`library/notes.md`, § The SIZE unit, `_d3d.dll`
   0x1000F1B4). So they are specks, and what reads as a flame is ten of them. The
-  flame's size and flight are drawn in world units with no `MODEL_SCALE` and no
-  `fromExeY`: the exe's pig is this one, five box units at half size
-  ([space-and-scale.md](space-and-scale.md), `PIG_HEIGHT`), and `fromExeY` keeps a
-  number meaning the same against the terrain, while this flame is measured against
-  the pig, so a rise of 64 is a fifth of a pig in both worlds and through `fromExeY`
-  it would be a tenth.
+  flame's size and flight are drawn in world units with no `MODEL_SCALE`: the exe's
+  pig is this one, five box units at half size
+  ([space-and-scale.md](space-and-scale.md), `PIG_HEIGHT`), so a rise of 64 is a
+  fifth of a pig in both worlds.
 - **A blast's fireball is specks, and its black smoke shows between the red ones.**
   `[exe]` Every cloud record is drawn at `cloudWidth`, the reading above: row 0's
   are 21 units across at birth and 11 at the end, against a pig of 320
@@ -102,9 +100,7 @@
   opacity; and how far a jet has flown sideways is halved by the model scale
   (`JET_FLIGHT`), on the reason the ring's and the fireball's halving had, which
   does not hold ([space-and-scale.md](space-and-scale.md)); drawing it 1:1 is
-  [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005). Its height
-  goes through `fromExeY`, as every setter particle's does (`lib/game/motes.ts`).
-  The child's flag `[+0xD1]` is read by nothing (below). The shells' and
+  [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005). The child's flag `[+0xD1]` is read by nothing (below). The shells' and
   missiles' ids that read row 1 too (0x44, 0x45, 0x4D, 0x4E, 0x50..0x52) reach
   it with their weapons.
 - **The guided and homing missiles go off as row 16: seven grey smoke jets
@@ -254,9 +250,7 @@
   The advance loop of `lib/game/effects.ts` applies it through the one law every
   setter particle shares (`particleJitter`, `lib/game/motes.ts`), rolled off the
   battle's seeded stream, three draws a puff a frame; `unit/burstJitter.spec.ts`
-  holds it. The vertical nudge is taken in the exe's units, as the burst's own
-  velocity and gravity are, not through `fromExeY`
-  ([#811](https://github.com/senyaak/pigs-of-worldwar/issues/811)).
+  holds it.
 - **Every particle that falls under the exe's y −5000 is gone that frame, young
   as it is.** `[exe]` In the one per-frame pass every effect's particles take, the
   y move is followed by a signed compare against −5000 (0xEC78): under it the age

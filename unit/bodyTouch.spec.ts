@@ -30,7 +30,6 @@ import type { Pig } from '../src/lib/game/game'
 import type { Point } from '../src/lib/game/pose'
 import type { BattleEvent } from '../src/lib/game/events'
 import { cornerRadius } from '../src/lib/game/projectileCollider'
-import { toExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
 /** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
@@ -75,12 +74,11 @@ const centreOf = (pig: Pig): Point => ({ x: pig.position.x, y: pig.position.y - 
 const apart = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
 /** Whether the round's centre at `burst` is no farther from the pig's box
- * about `centre` than the round's corner radius on any axis — in the exe's
- * space, where heights are doubled (`toExeY`): as far as the round's box can
- * reach the pig's. */
+ * about `centre` than the round's corner radius on any axis: as far as the
+ * round's box can reach the pig's. */
 const withinReach = (burst: Point, centre: Point): boolean =>
   Math.abs(burst.x - centre.x) <= PIG_SIDE + ROUND_CORNER &&
-  Math.abs(toExeY(burst.y - centre.y)) <= toExeY(160) + ROUND_CORNER &&
+  Math.abs(burst.y - centre.y) <= 160 + ROUND_CORNER &&
   Math.abs(burst.z - centre.z) <= PIG_SIDE + ROUND_CORNER
 
 interface Flight {

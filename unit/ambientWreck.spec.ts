@@ -370,8 +370,8 @@ const emptyAwake = (): AwakeParts =>
     homing: { state: () => ({ missile: null }) },
     indoors: { all: () => [] },
     airDrops: { falling: () => 0 },
-    woken: { awake: () => 0 },
-    corpses: { awake: () => 0 },
+    woken: { awake: () => 0, counting: () => false },
+    corpses: { awake: () => 0, counting: () => false },
     wreckCrates: { falling: () => 0 }
   }) as unknown as AwakeParts
 

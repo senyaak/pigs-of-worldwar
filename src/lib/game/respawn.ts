@@ -25,13 +25,13 @@ import { pickRespawn, releaseRespawn } from './respawnPoints'
 import type { PickedPoint, RespawnPoint, RespawnStore } from './respawnPoints'
 import { headingOfYaw } from './targeting'
 import type { TerrainQuery } from './terrain'
-import { HEIGHT_SCALE, fromExeY } from './terrain'
+import { HEIGHT_SCALE } from './terrain'
 
 /** How far over the ground the respawn leaves the pig while it waits:
  * `Map::SampleHeight(x, z) + 0x40` (0x46767A). The arrival lifts it 0xA00 from
  * there (lib/game/dropIn.ts, `arrive`), 2624 in all
  * (`parachute/drop-heights.md` § The arrival). */
-export const RESPAWN_RISE = fromExeY(0x40)
+export const RESPAWN_RISE = 0x40
 
 /** The yaw word's mask on the way to vtbl+0x48, `& 0xFFF` (0x4676D6). */
 const YAW_MASK = 0xfff

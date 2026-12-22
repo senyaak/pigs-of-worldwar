@@ -28,8 +28,6 @@ import { lobMark } from '../src/lib/game/projectileMark'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { NO_POSE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
-import { exeSpace } from '../src/lib/game/projectileBody'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { Velocity } from '../src/lib/game/tumble'
 import { terrain } from './fixture'
 import { NO_SHELLS } from './mineWorld'
@@ -221,7 +219,7 @@ test('R2: it lifts the pig 50 and throws it 96 a frame at 900/4096 of a turn, fr
     expect(tossed).toHaveLength(1)
     const [{ velocity, from }] = tossed
     // exe: 0x477FA2..0x477FC7 — the body's y plus 0x32, up (Y-down here).
-    expect(from).toEqual({ x, y: -fromExeY(50), z })
+    expect(from).toEqual({ x, y: -50, z })
     // exe: 0x4A9100(0x60, 0x384, bearing, 0) at 0x477FD6 — 96 a frame…
     const flat = Math.hypot(velocity.vx, velocity.vz)
     expect(Math.hypot(flat, velocity.vy)).toBeCloseTo(fromExeSpeed(0x60), 6)
@@ -289,10 +287,11 @@ test('R3: a planted TNT a droplet falls on goes off where it lies', { tag: '@nod
 })
 
 test('R3: a droplet that touches a laid mine ends there, and sets it off', { tag: '@nodata' }, () => {
-  // The mine is level with the droplet's centre: the remake seats a sphere
-  // twice the exe's height over the ground (senyaak/pigs-of-worldwar#811), so
-  // one lying on the flat clears a mine beside it.
-  const mine: Laid = { x: 0, y: -111, z: 100, skill: 35, heading: 0, arming: 0 }
+  // Both on the flat: the droplet's sphere of 128 stands on the ground
+  // (exe: 0x432232) and the mine's box is 64 on a side, its bottom on it
+  // (0x432226; weapons/laid-charge-rest.md, 0x437FA5..0x438048). From the
+  // sphere's centre the box is 68 across and 63 or so down: 93, inside 128.
+  const mine: Laid = { x: 0, y: 0, z: 100, skill: 35, heading: 0, arming: 0 }
   const setOff: Laid[] = []
   const { lobs } = battle([], {
     mines: { tread: () => false, laid: () => [mine], put: () => false, setOff: (one: Laid) => setOff.push(one) } as never
@@ -399,8 +398,8 @@ test('R3: a gun\'s round that touches a droplet ends there', { tag: '@nodata' },
 })
 
 test('the pair tests against a droplet\'s sphere are strict', { tag: '@nodata' }, () => {
-  const droplet = { sphere: exeSpace(ORIGIN), radius: 128 }
-  const at = (z: number): Point => exeSpace({ x: 0, y: 0, z })
+  const droplet = { sphere: ORIGIN, radius: 128 }
+  const at = (z: number): Point => ({ x: 0, y: 0, z })
   // exe: 0x408FC0's no-move arm, 0x409967..0x409971 — a point strictly inside.
   expect(touchesDroplet({ point: at(127.9) }, [droplet])).toBe(true)
   expect(touchesDroplet({ point: at(128) }, [droplet])).toBe(false)

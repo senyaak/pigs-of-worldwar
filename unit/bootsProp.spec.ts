@@ -30,7 +30,6 @@ import { ObstacleField } from '../src/lib/game/obstacles'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { bootsTarget } from '../src/lib/game/targets'
 import type { Target } from '../src/lib/game/targets'
-import { fromExeY } from '../src/lib/game/terrain'
 import { terrain, terrainBlocks } from './fixture'
 import { standInBox } from './standInBox'
 
@@ -43,7 +42,7 @@ const BOOTS_POINTS = 0x6400 / 128
 
 /** Where boots on flat ground at height 0 stand: their box's centre 64 exe
  * units over it (`damage/remains.md` § The boots' body, 0x46864E..0x4686AA). */
-const ON_FLAT = -fromExeY(64)
+const ON_FLAT = -64
 
 test('R1: a land death leaves its boots in the battle as a prop of 200 points', { tag: '@nodata' }, () => {
   // Two pigs a side on flat ground in a whole headless engine.

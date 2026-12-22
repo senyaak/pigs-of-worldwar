@@ -6,7 +6,6 @@ import { test, expect } from '@playwright/test'
 import { BLOWS_MASK, HEALED_MASK, STEP_BACK_WITHIN, afterHeal } from '../src/lib/game/healArm'
 import type { AfterHealAsk } from '../src/lib/game/healArm'
 import { TurnBit } from '../src/lib/game/stepBack'
-import { fromExeY } from '../src/lib/game/terrain'
 
 const OPEN = { flags: (): number => 0, height: (): number => 0 }
 
@@ -32,7 +31,7 @@ test('#505 R2: under 0x600 of the friend it steps back, from 0x600 it thinks aga
 test('#505 R2: the distance is the 3-D one, the height in the exe’s own units', { tag: '@nodata' }, () => {
   // exe: ai/executor-arms.md (its head) — distances are 0x4A8800's, the 3-D
   // distance masked to 16 bits: 1400 flat and 700 up is 1565, past 0x600.
-  expect(afterHeal(ask({ friend: { x: 0, y: fromExeY(700), z: 1400 } }))).toEqual({ kind: 'rethinkHead' })
+  expect(afterHeal(ask({ friend: { x: 0, y: 700, z: 1400 } }))).toEqual({ kind: 'rethinkHead' })
   expect(afterHeal(ask({ friend: { x: 0, y: 0, z: 1400 } }))).toEqual({ kind: 'back', turn: null })
 })
 

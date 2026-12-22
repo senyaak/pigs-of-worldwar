@@ -96,7 +96,7 @@ test('R1 (#550) CAMP\'s raised channel is a hole at 1216 between banks drawn at 
   terrain.dispose()
 })
 
-test('R2 (#550) CAMP builds the grid: border at its lowest vertex, 64, and the inside 256 under in the exe\'s doubled space', () => {
+test('R2 (#550) CAMP builds the grid: border at its lowest vertex, 64, and the inside 256 under', () => {
   // exe: dll 0x100027B6..0x100027C1 — a tile of kind 1 or 2 raises the flag
   // that builds the grid; CAMP has no type-11 tile, so blue.
   expect(enterMap(createWaterRun(), BLOCKS, TEXTURES)).toEqual({ drawn: true, green: false })
@@ -106,5 +106,5 @@ test('R2 (#550) CAMP builds the grid: border at its lowest vertex, 64, and the i
   expect(lowest).toBe(64 * HEIGHT_SCALE)
   const records = gridRecords(lowest, 0)
   expect(records.elevation[0]).toBe(64 * HEIGHT_SCALE)
-  expect(records.elevation[33 + 1]).toBe((64 * 2 - 256) * HEIGHT_SCALE / 2)
+  expect(records.elevation[33 + 1]).toBe(64 - 256)
 })

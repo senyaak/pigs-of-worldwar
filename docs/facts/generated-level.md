@@ -131,8 +131,7 @@ side dropped (`fielding.ts`).
   gives the same ground, objects and mines but other pig spots and crates
   each time. 0x45398A..0x4539A2. `dropStream`.
 - `[exe]` **Busy tiles**: water, lava, a wall or a mine with the 3×3 round
-  it; a tile whose corners differ by more than 700 in the sampler's doubled
-  units; ten tiles on every side; the 2×2 of tiles meeting at each large
+  it; a tile whose corners differ by more than 700; ten tiles on every side; the 2×2 of tiles meeting at each large
   object. `objects/gen-objects.md` § The pigs, 0x4539DA..0x453CBF.
   `busyGrid` in `pigDrop.ts`.
 - `[exe]` **Each pig**, in the list's order: a free tile at column, then row,

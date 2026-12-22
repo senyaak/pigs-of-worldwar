@@ -10,88 +10,20 @@
 
 import { expect, test } from '@playwright/test'
 
-import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { surfaceImpulse, takeImpulse } from '../src/lib/game/contactResponse'
-import type { BattleEvent } from '../src/lib/game/events'
-import { setDownGround } from '../src/lib/game/hullSetDown'
-import { cellsOf } from '../src/lib/game/mapCells'
 import { ObstacleField, orientedOf } from '../src/lib/game/obstacles'
 import { PROP_MASS, inertiaOf, propBoxAt, stepProp, wakeProp } from '../src/lib/game/propBody'
-import type { PropBody } from '../src/lib/game/propBody'
 import { filedBox } from '../src/lib/game/propBox'
 import { normalized, turn } from '../src/lib/game/quaternion'
 import { seeded } from '../src/lib/game/random'
-import { targetsOf } from '../src/lib/game/targets'
-import { createWokenPieces } from '../src/lib/game/wokenPieces'
 import type { MapObject } from '../src/lib/formats/pog'
-import { terrain } from './fixture'
+import { looseField, record } from './looseField'
 
 /** How far up a pig steps, as its locomotion asks (lib/game/locomotion.ts). */
 const STEP = 64
 
-/** A wall piece of a building set: it has the heal-back, so it lives past its first
- * update (`objects/breakable-wake.md` § The heal-back). */
-const WALL = 'STW04PPP'
-
-/** A record `up` over flat ground at 0 — its middle, as the map stores it. */
-const record = (id: number, x: number, up: number, z: number, more: Partial<MapObject> = {}, health = 60): MapObject => {
-  const fields = new Int16Array(31)
-  fields[12] = health
-  return {
-    id,
-    name: WALL,
-    type: 0,
-    x,
-    y: up,
-    z,
-    // Turned by nothing: a record's yaw is a quarter ahead (lib/game/recordTurn.ts).
-    yaw: Math.PI / 2,
-    pitch: 0,
-    roll: 0,
-    shape: 0,
-    box: { x: 128, y: 128, z: 128 },
-    flags: 0,
-    contents: null,
-    fields,
-    ...more
-  }
-}
-
-const field = (...objects: MapObject[]) => {
-  const query = terrain(() => 0)
-  const heard: BattleEvent[] = []
-  const targets = targetsOf(objects)
-  const obstacles = new ObstacleField(objects)
-  const ground = {
-    height: setDownGround(cellsOf(query)),
-    normal: (x: number, z: number) => query.normal(x, z),
-    tileType: (x: number, z: number) => query.tileType(x, z)
-  }
-  const woken = createWokenPieces(
-    {
-      targets,
-      objects,
-      obstacles,
-      ground,
-      turned: () => null,
-      crates: () => [],
-      vehicles: () => new Set(),
-      buildings: () => new Set()
-    },
-    (event) => void heard.push(event)
-  )
-  /** `n` whole frames of the exe's. */
-  const frames = (n: number): void => {
-    for (let i = 0; i < n; i++) woken.update(FRAME_SECONDS)
-  }
-  const wake = (id: number): PropBody => {
-    const body = woken.wake(id)
-    if (body === null) throw new Error(`the piece ${id} did not wake`)
-    return body
-  }
-  const target = (id: number) => targets.find((one) => one.id === id)
-  return { woken, heard, targets, obstacles, ground, frames, wake, target }
-}
+/** These records on flat ground, with nothing else going on. */
+const field = (...objects: MapObject[]) => looseField(objects)
 
 test.describe('R1: a woken piece falls and turns', () => {
   test('it falls under plain gravity, the drag first and the fall after the move', { tag: '@nodata' }, () => {
@@ -343,7 +275,7 @@ test.describe('R3: it is solid where it is', () => {
     expect(one.obstacles.blocks(at.x, at.z, 0, STEP)).toBe(true)
     expect(one.obstacles.standOn(at.x, at.z, at.y - 64, STEP)).toBeCloseTo(at.y - 64, 0)
     expect(one.obstacles.stopper(at.x, at.y, at.z)).toBe(1)
-    // …and it is drawn there, and a blast's sweep meets it there (doubled heights).
+    // …and it is drawn there, and a blast's sweep meets it there.
     expect(one.woken.drawn()[0]).toMatchObject({ id: 1, x: at.x, y: at.y, z: at.z })
     expect(at.box!.centre).toMatchObject({ x: at.x, z: at.z })
     // …and the computer's own field, sent the change, agrees (lib/game/brainPort.ts).

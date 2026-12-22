@@ -22,7 +22,6 @@
 import { mapId } from './missions'
 import { SKILL } from './skills'
 import { tierOf } from './ranks'
-import { toExeY } from './terrain'
 import type { Pig } from './game'
 
 /**
@@ -134,14 +133,13 @@ export function pushedCharge(solved: number, push: number): number {
 
 /**
  * The range the divisor reads: the distance between the shooter and the
- * target, 0x44E850 over the two positions, in the exe's units — the remake's
- * heights are put back into the exe's doubled space first
- * (lib/game/terrain.ts, `HEIGHT_SCALE`).
+ * target, 0x44E850 over the two positions, the height counted as the ground
+ * is.
  */
 export const exeRange = (
   from: { x: number; y: number; z: number },
   to: { x: number; y: number; z: number }
-): number => Math.hypot(to.x - from.x, toExeY(to.y - from.y), to.z - from.z)
+): number => Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z)
 
 /**
  * A map's id as the aim error reads it, `[0x520700]`: its index in the map
