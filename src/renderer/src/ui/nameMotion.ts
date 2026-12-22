@@ -54,6 +54,9 @@ export interface NameMotion {
   restart(): void
   /** Start flying out. Watch `phase()` for `Gone`. */
   leave(): void
+  /** Whether anything of the screen is drawn: not while its x and y both
+   * still stand on the start pair (0x4278A0..0x4278BB). */
+  drawn(): boolean
   cells(): NameCells
 }
 
@@ -110,6 +113,7 @@ export function nameMotion(): NameMotion {
     leave() {
       phase = NamePhase.Leaving
     },
+    drawn: () => x.value !== START.x || y.value !== START.y,
     cells: () => ({ x: x.value, y: y.value, field: field.value, gate })
   }
 }

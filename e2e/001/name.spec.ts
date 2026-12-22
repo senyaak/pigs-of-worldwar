@@ -268,6 +268,63 @@ test('the grid is painted ten across and five down from (225, 174), the keys at 
   expect(app.errors()).toEqual([])
 })
 
+/**
+ * Counts what the name screen blits over its backdrop, draw by draw, from now
+ * until its second draw is whole. The counts are taken inside the page: the
+ * first draw is on the screen for one tick, less than a round trip.
+ */
+const watchDraws = (page: import('@playwright/test').Page): Promise<void> =>
+  page.evaluate(() => {
+    const prototype = CanvasRenderingContext2D.prototype
+    const blit = prototype.drawImage
+    const draws: number[] = []
+    const hooks = window as unknown as { nameDraws?: Promise<number[]> }
+    hooks.nameDraws = new Promise((done) => {
+      prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]): void {
+        if (this.canvas.id === 'name-screen') {
+          // The backdrop, whole at the corner, opens every draw.
+          if (args.length === 3 && args[1] === 0 && args[2] === 0) {
+            if (draws.length === 2) {
+              prototype.drawImage = blit
+              done(draws)
+            } else draws.push(0)
+          } else draws[draws.length - 1]++
+        }
+        Reflect.apply(blit, this, args)
+      } as typeof blit
+    })
+  })
+
+test('nothing of the screen is drawn while it still stands on its start pair', async ({ app }) => {
+  const { page } = app
+  await choose(page, 'ONE PLAYER')
+  await expect(page.locator('#oneplayer')).toBeVisible()
+  await choose(page, 'NEW GAME', 'onePlayer')
+  await expect(page.locator('#team')).toBeVisible()
+  // The first visit loads the art; the second draws the moment it opens.
+  await choose(page, FIRST_ARMY, 'teamScreen')
+  await expect(page.locator('#name')).toBeVisible()
+  await settled(page)
+  await tap(page, 'menuBack')
+  await expect(page.locator('#team')).toBeVisible()
+
+  await watchDraws(page)
+  await choose(page, FIRST_ARMY, 'teamScreen')
+  const [atStart, moved] = await page.evaluate(
+    () => (window as unknown as { nameDraws: Promise<number[]> }).nameDraws
+  )
+  // exe: frontend/name-entry-motion.md, 0x4278A0..0x4278BB — the per-frame
+  // function draws nothing of a record, words or arm, while its origin still
+  // equals its kind's start pair, (-800, -250) for kind 0 (0x4C09B8,
+  // 0x4C0A18). The backdrop is not the record's (frontend/load-save.md,
+  // 0x418BC0). Counted and not read off the pixels: from that far out every
+  // piece misses the canvas, so the picture is the bare backdrop either way.
+  expect(atStart, 'blits over the backdrop on the first draw').toBe(0)
+  // …and the first tick has moved it off, so the next draw has all of it.
+  expect(moved, 'blits over the backdrop on the second draw').toBeGreaterThan(0)
+  expect(app.errors()).toEqual([])
+})
+
 test('the grid types, deletes and accepts', async ({ app }) => {
   const { page } = app
   await choose(page, 'ONE PLAYER')

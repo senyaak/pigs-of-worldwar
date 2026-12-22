@@ -361,16 +361,21 @@ export function initNameScreen(handlers: {
     )
   }
 
+  /** The backdrop, which is no record's (0x418BC0), and the screen over it
+   * once it has moved off its start pair (0x4278A0..0x4278BB). */
   const draw = (): void => {
     const context = canvas.getContext('2d')
     if (!context || !art || !lit || !plain) return
+    context.drawImage(art.get('pigbkpc1').image, 0, 0)
+    if (motion.drawn()) drawScreen(context, art, lit, plain)
+  }
+
+  const drawScreen = (context: CanvasRenderingContext2D, art: SpriteSet, lit: Font, plain: Font): void => {
     const screen = screenOffset()
     // The screen's own two axes ride everything; the FIELD carries a third of
     // its own, which does not move until the gate widget has walked.
     offset = screen.y
     const alongField = fieldOffset()
-
-    context.drawImage(art.get('pigbkpc1').image, 0, 0)
 
     // The PANEL — widget 18's own frame, so it unrolls downward as the gate
     // walks. Two bands of its top edge go down first and the whole plate over
