@@ -30,7 +30,7 @@ import { controller } from '../input/controller'
 import { trackRows } from './mouseRows'
 import { anyKey } from '../input/bindings'
 import { loadLanguageSprites, loadTims, tinted } from './sprites'
-import type { Sprite, SpriteSet } from './sprites'
+import type { PaintableSprite, Sprite, SpriteSet } from './sprites'
 import {
   BANNERS,
   FLAG_STANDS,
@@ -91,7 +91,7 @@ export function initPigMap(handlers: { onDone: () => void }): PigMap {
   canvas.height = SCREEN.height
 
   let world: SpriteSet | null = null
-  let tims: SpriteSet | null = null
+  let tims: SpriteSet<PaintableSprite> | null = null
   let banners: SpriteSet | null = null
   /** The region pages, by archive stem, fetched the first time a region
    * comes up. */
@@ -139,7 +139,7 @@ export function initPigMap(handlers: { onDone: () => void }): PigMap {
    * (`spriteSet.get` is case-insensitive; this key is not, so it makes its
    * own case.)
    */
-  const tintOf = async (set: SpriteSet, name: string, nation: number): Promise<void> => {
+  const tintOf = async (set: SpriteSet<PaintableSprite>, name: string, nation: number): Promise<void> => {
     const key = `${name.toLowerCase()}:${nation}`
     if (tints.has(key)) return
     tints.set(key, await tinted(set.get(name), [...nationColour(nation)]))
