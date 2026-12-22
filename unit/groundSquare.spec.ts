@@ -7,7 +7,6 @@
 import { test, expect } from '@playwright/test'
 
 import { SQUARE_LIFT, laySquare, squareCuts } from '../src/lib/game/groundSquare'
-import { fromExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
 /** Flat ground at elevation 0: game y 0 everywhere. */
@@ -31,9 +30,8 @@ test('the square is cut once per axis at the tile line it crosses', { tag: '@nod
 
 test('every corner sits on the ground under it, 5 up, so a piece follows its tile', { tag: '@nodata' }, () => {
   // exe: library/shadow.md § The pieces on the ground, 0x44EE45..0x44EE97 —
-  // Map::SampleHeight at that corner, plus 5; effects/hoof-print.md § Type 3, 0x44BED3..0x44BEE9
-  // (ours: fromExeY(5)).
-  expect(SQUARE_LIFT).toBe(fromExeY(5))
+  // Map::SampleHeight at that corner, plus 5; effects/hoof-print.md § Type 3, 0x44BED3..0x44BEE9.
+  expect(SQUARE_LIFT).toBe(5)
   // A ridge along x = 1024: up 100 on one side of it per tile, flat on the other.
   const query = terrain((x) => (x > 1024 ? ((x - 1024) / 512) * 100 : 0))
   const ground = (x: number, z: number): number => query.height(x, z)

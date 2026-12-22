@@ -29,7 +29,6 @@
 import { overlap } from './orientedBox'
 import type { Oriented } from './orientedBox'
 import type { Rand } from './random'
-import { fromExeY } from './terrain'
 
 /** How far over the mover its box is looked through, and how far over its middle a
  * thing's own must be: a height (0x4A99A2, 0x4A9D7F). */
@@ -64,11 +63,11 @@ const narrowed = (half: number): number => half - (half > WIDE ? NARROWER_WIDE :
 /** The box a mover looks through. */
 export function nudgeBox({ box, bridge }: Mover): Oriented {
   const [x, y, z] = box.half
-  if (bridge) return { ...box, half: [x + BRIDGE_GROWS, y + fromExeY(BRIDGE_GROWS), z + BRIDGE_GROWS] }
+  if (bridge) return { ...box, half: [x + BRIDGE_GROWS, y + BRIDGE_GROWS, z + BRIDGE_GROWS] }
   const { centre } = box
   return {
     ...box,
-    centre: { ...centre, y: Math.trunc(centre.y) - fromExeY(OVER) },
+    centre: { ...centre, y: Math.trunc(centre.y) - OVER },
     half: [narrowed(x), y, narrowed(z)]
   }
 }
@@ -77,7 +76,7 @@ export function nudgeBox({ box, bridge }: Mover): Oriented {
 export function nudges(mover: Mover, thing: Oriented): boolean {
   // Whole heights, cut toward zero (0x4A9D6B, 0x4AE390).
   const over = Math.trunc(mover.box.centre.y) - Math.trunc(thing.centre.y)
-  if (!mover.bridge && over <= fromExeY(OVER)) return false
+  if (!mover.bridge && over <= OVER) return false
   return overlap(nudgeBox(mover), thing)
 }
 

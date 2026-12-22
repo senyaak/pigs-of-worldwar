@@ -26,7 +26,6 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Point } from '../src/lib/game/pose'
 import { UNTURNED, bodyOf } from '../src/lib/game/projectileBody'
 import type { ProjectileBody } from '../src/lib/game/projectileBody'
-import { toExeY } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import { terrain } from './fixture'
 import { colliderRadius } from '../src/lib/game/projectileCollider'
@@ -334,10 +333,10 @@ test('R2 it goes off on touching another projectile, which takes nothing', { tag
     const at = blast[0].at
     // Met where the missile's box reaches the grenade's sphere (0x404200):
     // no farther on any axis than the box's corner radius and the sphere's
-    // radius, in the exe's space, where heights are doubled.
+    // radius.
     const reach = rig.corner + GRENADE_SPHERE
     expect(Math.abs(at.x - placed.x)).toBeLessThanOrEqual(reach)
-    expect(Math.abs(toExeY(at.y - placed.y))).toBeLessThanOrEqual(reach)
+    expect(Math.abs(at.y - placed.y)).toBeLessThanOrEqual(reach)
     expect(Math.abs(at.z - placed.z)).toBeLessThanOrEqual(reach)
     // exe: 0x4382DE — the touch passes the damage call for a projectile
     // toucher: nothing is said of the other before the missile's own burst,

@@ -30,7 +30,6 @@ import { NO_POSE } from '../src/lib/game/pose'
 import { lobPose } from '../src/lib/game/projectilePose'
 import { SKILL } from '../src/lib/game/skills'
 import type { TerrainQuery } from '../src/lib/game/terrain'
-import { fromExeY } from '../src/lib/game/terrain'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
 import { NO_SHELLS } from './mineWorld'
@@ -50,8 +49,8 @@ const TNT_BLAST = { effect: 0x59, radius: 2048, force: 5200 }
  * there (`weapons/fire/blast-push-projectile.md` § Where the blast is
  * centred): a grenade lying on the ground bursts 63 up; a laid charge's
  * centre is its seat, b = 64 for TNT, 96 for skill 38's. Game space, Y-down. */
-const GRENADE_BURST_UP = fromExeY(63)
-const TNT_CENTRE_UP = fromExeY(64)
+const GRENADE_BURST_UP = 63
+const TNT_CENTRE_UP = 64
 
 const pigAt = (at: Point, id: number, heading = 0): Pig =>
   ({
@@ -206,7 +205,7 @@ test('R1: a GRENADE lying 256 from a skill 38 charge throws it the exe’s 30 fr
   const lay = { x: charge.x, z: charge.z }
   // exe: weapons/laid-charge-rest.md § Born with its box in the ground — b = 96
   // for kind 52 (0x432296, halved by 0x405650).
-  expect(chargeHalfHeight(52)).toBe(fromExeY(96))
+  expect(chargeHalfHeight(52)).toBe(96)
   // A grenade lying on the ground bursts 63 up, 256 to the charge's −z side.
   lobs.blasted({ ...GRENADE_BLAST, at: { x: lay.x, y: -GRENADE_BURST_UP, z: lay.z - 256 } })
   // exe: weapons/fire/blast-push-projectile.md, the table (§ 7 b): GRENADE on
@@ -291,7 +290,7 @@ test('R2: the same blast 512 from a plain MINE does not move it', { tag: '@nodat
   const mine = lobs.drop(MINE_LAYER, { x: 1000, y: 0, z: 1000 }, 0, 0, 0)
   if (mine === null) throw new Error('the MINE has no row')
   mine.resting = true
-  lobs.blasted({ ...GRENADE_BLAST, at: { x: 1000, y: -fromExeY(32), z: 1000 - 512 } })
+  lobs.blasted({ ...GRENADE_BLAST, at: { x: 1000, y: -32, z: 1000 - 512 } })
   // exe: weapons/laid-charge-rest.md § After it rests — kind 38 carries bit 1
   // of `[body+0x44]` from 0x432307, which the sweep skips (0x40A11B): no
   // blast ever finds it.

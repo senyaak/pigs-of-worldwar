@@ -38,8 +38,8 @@
     step, after its camera has moved, and a stalled pass draws one
     (`scale/frame-rate.md`). It is not counted in the battle's steps, which a
     pause stops and the camera's flight does not.
-  - **Unmoved is less than one of the exe's units**: a world unit along an axis
-    (the height in the exe's doubled scale), a 4096th of a turn in yaw or pitch.
+  - **Unmoved is less than one of the exe's units**: a world unit along an axis, a
+    4096th of a turn in yaw or pitch.
     The exe compares whole numbers, so nothing smaller is a move of its camera;
     the remake's eases run on under that after the exe's has stopped. The pose is
     the drawn one, so a blast's shake is a move, as it is in the exe.

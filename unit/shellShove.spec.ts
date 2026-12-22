@@ -29,7 +29,6 @@ import type { Shot } from '../src/lib/game/projectile'
 import { colliderRadius, isNullPoint } from '../src/lib/game/projectileCollider'
 import { shoveRound } from '../src/lib/game/shellShove'
 import { ROCKET_KIND } from '../src/lib/game/rocket'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { Velocity } from '../src/lib/game/tumble'
 import { terrain } from './fixture'
 
@@ -413,12 +412,12 @@ test('R3 a gun\'s round that touches a laid mine ends there, and the mine stays'
   // exe: weapons/fire/collider-by-kind.md — kinds 38..41 a box of 64, 32 a
   // side from its centre; weapons/laid-charge-rest.md, 0x437FA5..0x438048 —
   // seated with its centre half its height over the ground, so its top is 64
-  // of the exe's heights up.
+  // up.
   expect(MINE_HALF).toBe(32)
   const mine: Point = { x: 0, y: 0, z: 1024 }
   const laid = [mine]
   // Level, a hair under the box's top.
-  const { bullets, fire, landed } = gunRig(-fromExeY(64) + 1, laid)
+  const { bullets, fire, landed } = gunRig(-64 + 1, laid)
   fire(RIFLE)
   flyOut(bullets)
   const ends = landed()
@@ -435,8 +434,8 @@ test('R3 a gun\'s round that touches a laid mine ends there, and the mine stays'
 
 test('R3 a round over a laid mine\'s box, and a rocket into it, fly on', { tag: '@nodata' }, () => {
   const mine: Point = { x: 0, y: 0, z: 1024 }
-  // A hair over the box's top, in the exe's doubled heights (lib/game/terrain.ts).
-  const over = gunRig(-fromExeY(64) - 1, [mine])
+  // A hair over the box's top, 64 up.
+  const over = gunRig(-64 - 1, [mine])
   over.fire(RIFLE)
   flyOut(over.bullets)
   // It flies on over the mine and comes down far past it (lib/game/roundFlight.ts).
@@ -445,7 +444,7 @@ test('R3 a round over a laid mine\'s box, and a rocket into it, fly on', { tag: 
   expect(end.at.z).toBeGreaterThan(8000)
   // exe: 0x438429 — kind 46 is not on the list: the rocket's handler goes on
   // to nothing (0x438462).
-  const rocket = gunRig(-fromExeY(64) + 1, [mine])
+  const rocket = gunRig(-64 + 1, [mine])
   const shot = rocket.fired(ROCKET)
   for (let step = 0; step < 60; step++) rocket.bullets.update(1 / 60)
   expect(rocket.landed()).toHaveLength(0)

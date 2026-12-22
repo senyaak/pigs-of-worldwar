@@ -24,7 +24,6 @@ import { colliderSpan } from './hullCollider'
 import type { HullHealth, StandingHull } from './hullDamage'
 import { orientedOf } from './obstacles'
 import type { Obstacle, ObstaclePose } from './obstacles'
-import { exeBox } from './projectileBody'
 import { headingOfYaw } from './targeting'
 import { HULL_SHAPES, vehicleHealth } from './vehicles'
 
@@ -62,10 +61,9 @@ export const ambientHealth = (id: HullHealth['id']): HullHealth => ({
 })
 
 /** The airship as a blast meets it, the way a ground hull is met
- * (lib/game/hullDamage.ts, `StandingHull`): its body, and its box in the exe's
- * space. */
+ * (lib/game/hullDamage.ts, `StandingHull`): its body, and its box. */
 export const standingAmbient = (ship: Readonly<AmbientAirship>, health: HullHealth): StandingHull => ({
   hull: health,
   at: { x: ship.x, y: ship.y, z: ship.z },
-  box: exeBox(orientedOf(ambientBox(ship, health.id)))
+  box: orientedOf(ambientBox(ship, health.id))
 })

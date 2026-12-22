@@ -31,7 +31,6 @@ import { NO_POSE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { SKILL } from '../src/lib/game/skills'
-import { fromExeY, toExeY } from '../src/lib/game/terrain'
 import type { Velocity } from '../src/lib/game/tumble'
 import { terrain } from './fixture'
 import { NO_SHELLS } from './mineWorld'
@@ -48,7 +47,7 @@ const rowOf = (skill: number): Lob => {
 const GRENADE_LIFT = 63
 
 /** A height made whole as the exe makes it: in its own space, toward zero. */
-const wholeY = (y: number): number => fromExeY(Math.trunc(toExeY(y)))
+const wholeY = (y: number): number => Math.trunc(y)
 
 const pigAt = (x: number, z: number, id: number): Pig =>
   ({
@@ -119,8 +118,8 @@ test('R1: a grenade going off in the air bursts on its own centre, made whole', 
   // by 0x4AE390 (0x43285B, 0x43287F, 0x4328A1): x 100, z −50 …
   expect(at.x).toBe(100)
   expect(at.z).toBe(-50)
-  // … and the height its sphere's centre, 63 over the place, whole in the
-  // exe's own space (`weapons/fire/blast-push-projectile.md` § Where the blast
+  // … and the height its sphere's centre, 63 over the place, made whole
+  // (`weapons/fire/blast-push-projectile.md` § Where the blast
   // is centred: "every blast is centred on the exploding projectile's own
   // centre, made whole").
   expect(at.y).toBe(wholeY(-1000.3 - GRENADE_LIFT))
@@ -174,7 +173,7 @@ test('R1: a laid TNT bursts on its box\'s centre, half its height over the groun
   expect(at.x).toBe(0)
   expect(at.z).toBe(0)
   expect(at.y).toBe(wholeY(-chargeHalfHeight(53)))
-  expect(toExeY(-at.y)).toBe(64)
+  expect(-at.y).toBe(64)
 })
 
 test('R1: the medicine ball heals from its own centre too', { tag: '@nodata' }, () => {
@@ -264,5 +263,5 @@ test('R1: a laid mine set off bursts on its box\'s centre, not on the ground', {
   // the table — a laid charge goes off at its seat, a mine's box 32 of the
   // exe's height over the ground (0x432226), made whole (0x4AE390).
   expect(at).toEqual({ x: 0, y: wholeY(-chargeHalfHeight(38)), z: 0 })
-  expect(toExeY(-at.y)).toBe(32)
+  expect(-at.y).toBe(32)
 })

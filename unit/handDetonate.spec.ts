@@ -33,7 +33,6 @@ import type { Heals } from '../src/lib/game/healing'
 import type { Sights } from '../src/lib/game/sights'
 import type { Anim } from '../src/lib/game/anim'
 import type { Target } from '../src/lib/game/targets'
-import { toExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 import { pigOf } from './weapons/kit'
 import { standInBox } from './standInBox'
@@ -125,10 +124,10 @@ interface Burst {
  * ground at 0 here, at height `y`: where the step's lift left its box, its
  * centre (a/2)·cos φ + (b/2)·sin φ less 1 to 2 over the ground for an arrival
  * at φ (`weapons/fire/box-burst-height.md` § The lift, 0x40E875..0x40E8C2) —
- * so between a/2 − 2 and √((a/2)² + (b/2)²) − 1, in the exe's units.
+ * so between a/2 − 2 and √((a/2)² + (b/2)²) − 1.
  */
 const onTheGround = (y: number, a: number, b: number): boolean => {
-  const over = toExeY(-y)
+  const over = -y
   return over >= a / 2 - 2 && over <= Math.hypot(a / 2, b / 2) - 1
 }
 

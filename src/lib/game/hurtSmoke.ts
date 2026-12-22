@@ -43,7 +43,6 @@ import type { Pig } from './game'
 import type { Point } from './pose'
 import type { Projectile } from './projectile'
 import type { Random } from './random'
-import { fromExeY } from './terrain'
 
 /** The blast arm's share: the points TakeDamage was handed, times 25, over 30,
  * rounded toward zero (0x477C6A..0x477C8A). */
@@ -96,13 +95,13 @@ export interface HurtSmoke {
 const roll = (random: Random, mask: number): number => Math.floor(random() * (mask + 1))
 
 /** Where a puff goes: the body's point cut to whole units (0x4AE390) and the box
- * added, three rolls in the exe's order — x, y, z. The vertical goes through
- * `fromExeY` and turns its sign, game space being Y-down. */
+ * added, three rolls in the exe's order — x, y, z. The vertical turns its sign,
+ * game space being Y-down. */
 export const puffSpot = (body: Point, random: Random): Point => {
   const x = Math.trunc(body.x) + roll(random, PUFF_BOX.x.mask) - PUFF_BOX.x.half
   const up = roll(random, PUFF_BOX.y.mask) - PUFF_BOX.y.half
   const z = Math.trunc(body.z) + roll(random, PUFF_BOX.z.mask) - PUFF_BOX.z.half
-  return { x, y: Math.trunc(body.y) - fromExeY(up), z }
+  return { x, y: Math.trunc(body.y) - up, z }
 }
 
 export function createHurtSmoke(world: HurtSmokeWorld, emit: Emit): HurtSmoke {

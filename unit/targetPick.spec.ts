@@ -20,7 +20,6 @@ import { SKILL } from '../src/lib/game/skills'
 import { UNLIMITED } from '../src/lib/game/inventory'
 import { enemyList, giveUp, pickTarget, LIST_ROOM, NEAR_RANGE } from '../src/lib/game/targetPick'
 import type { Pick } from '../src/lib/game/targetPick'
-import { fromExeY } from '../src/lib/game/terrain'
 
 /** One marker as the script prints it: its record, side (0 the player's, 1
  * the computer's), class, state (0 on foot, 4 inside), the building it is in
@@ -35,7 +34,7 @@ const fieldOf = (markers: Marker[]): FieldPig[] =>
     return {
       id: rec,
       x,
-      y: fromExeY(y),
+      y,
       z,
       side,
       nation: side,

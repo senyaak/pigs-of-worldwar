@@ -26,7 +26,6 @@ import { healBackOf } from './pieceDamage'
 import type { Piece } from './pieceDamage'
 import { boxOf, orientedOf } from './obstacles'
 import type { Oriented } from './orientedBox'
-import { exeBox } from './projectileBody'
 import { HEIGHT_SCALE } from './terrain'
 
 /** What the training ground's dummies are called in a map's own `.MAD`. */
@@ -81,8 +80,8 @@ export interface Target extends Piece {
    * (lib/game/breakable.ts, `bladeStrikes`; lib/game/strikes.ts). */
   bladed: boolean
   /**
-   * Its collider as a blast's sweep meets it (lib/game/blastCatch.ts), in the
-   * exe's space: its record's box, turned as it stands (0x4A6245,
+   * Its collider as a blast's sweep meets it (lib/game/blastCatch.ts): its
+   * record's box, turned as it stands (0x4A6245,
    * `objects/pog-format.md`). A TILTED piece — a ramp, a step, a roof — is the
    * record's whole box here, where the exe's is a thin plank turned inside it
    * (0x4AAB4A): #393. Null for a piece no blast meets, the boots (`bootsTarget`).
@@ -174,7 +173,7 @@ export function targetsOf(objects: MapObject[]): Target[] {
       bog: isBog(object.name),
       bodiless: isBodiless(object.name),
       bladed: bladeStrikes(object.name),
-      box: exeBox(orientedOf(boxOf(object)))
+      box: orientedOf(boxOf(object))
     })
   }
   return out

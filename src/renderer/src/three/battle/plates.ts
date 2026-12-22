@@ -10,7 +10,6 @@ import { plateCamera, platesSpread, stepPlatesUp } from '../../../../lib/game/pl
 import { TURN_UNITS } from '../../../../lib/game/mapView'
 import { HIDDEN_CLASSES } from '../../../../lib/game/scanner'
 import { pigCastsShadow } from '../../../../lib/game/shadow'
-import { toExeY } from '../../../../lib/game/terrain'
 import type { PigPlate, PlatesFade } from '../../contracts/overlay'
 import type { SceneCore } from './core'
 import { pigShot } from './drawn'
@@ -28,7 +27,7 @@ export const stepPlates = ({ host, root, state }: SceneCore, delta: number): voi
     plateCamera(state.lastView, state.now.visited?.fallen === true),
     {
       x: eye.x,
-      y: toExeY(eye.y),
+      y: eye.y,
       z: eye.z,
       yaw: units(Math.atan2(look.z, look.x)),
       pitch: units(Math.atan2(look.y, Math.hypot(look.x, look.z)))

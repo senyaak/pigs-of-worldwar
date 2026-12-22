@@ -9,7 +9,6 @@
 import { expect, test } from '@playwright/test'
 
 import { pigBoxOn } from '../src/lib/game/pigBox'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { PigNear } from '../src/lib/game/wokenPieces'
 import type { MapObject } from '../src/lib/formats/pog'
 import { looseField, record } from './looseField'
@@ -82,10 +81,10 @@ test.describe('R1, R2: what stands on it comes down', () => {
     // exe: 0x4A9D6B..0x4A9D84, whole heights, a strict `jg`.
     const over = (by: number) =>
       looseField([record(1, 0, 64, 0), record(2, 0, 64 + by, 0, { box: { x: 128, y: 8, z: 128 } })])
-    const exactly = over(fromExeY(0x20))
+    const exactly = over(0x20)
     exactly.breakAt(1)
     expect(framesToWake(exactly)).toBeNull()
-    const more = over(fromExeY(0x20) + 1)
+    const more = over(0x20 + 1)
     more.breakAt(1)
     expect(framesToWake(more)).toBe(2)
     const under = over(-60)

@@ -12,7 +12,7 @@
 // swaying across the ground on the battle clock (dll 0x10013F20).
 
 import type { TerrainBlock } from '../formats/pmg'
-import { HEIGHT_SCALE, SWAMP_TILE, fromExeY } from './terrain'
+import { HEIGHT_SCALE, SWAMP_TILE } from './terrain'
 import { SOLID_KIND, textureKind } from './watermask'
 import type { TerrainArt } from './watermask'
 
@@ -30,9 +30,9 @@ export const GRID_STEP = 1024
 export const GRID_X0 = -16384
 /** The first record's z (dll 0x1000B35A, `0xFFFFC004`). */
 export const GRID_Z0 = -16380
-/** How far the grid's inside lies under its border: 256 in the exe's doubled
- * space (`[0x10020164]` = 256.0, dll 0x1000B39B..0x1000B3A7). */
-export const GRID_DIP = fromExeY(256)
+/** How far the grid's inside lies under its border (`[0x10020164]` = 256.0,
+ * dll 0x1000B39B..0x1000B3A7). */
+export const GRID_DIP = 256
 
 /** z an inside record moves a picture: `fsub` of −4.0 (`[0x10020168]`, dll 0x1000B4D0). */
 export const DRIFT_STEP = 4

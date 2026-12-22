@@ -72,7 +72,7 @@ export const FUSE_TRAIL: FuseRow = {
 
 /** How far above the charge the exe hangs the effect: the y of the offset
  * 0x487620 is handed at 0x432447 (`effects/fuse.md`, § The spawn). World units,
- * drawn 1:1 like every effect's (docs/facts/space-and-scale.md): no `fromExeY`. */
+ * drawn 1:1 like every effect's (docs/facts/space-and-scale.md). */
 export const FUSE_LIFT = 0x3c
 
 /**
