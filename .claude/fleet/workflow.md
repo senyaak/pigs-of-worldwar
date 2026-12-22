@@ -72,6 +72,42 @@ so a slot left on an old commit works to old rules and old code.
 4. **A dirty tree with no claim of yours behind it** is somebody's work: leave
    it untouched and report it as a `fleet-process` issue (§ Process problems).
 
+## Work mark
+
+What a session works on is marked, so that the cost of each PR can be told:
+the Skill tool, skill `senyaak-skills:work`, args `<link> <kind>` — the full
+link of the PR, or of the issue while there is no PR.
+
+1. **One PR, one subagent.** A subagent of a role marks its issue or PR as its
+   first step: the architect `spec`, the developer `implementation`, also when
+   it fixes a verdict, the reviewer `review`, the merger's `merge`; a role of
+   the project's own the kind that fits. It takes no second one: the skill
+   refuses it.
+2. **A session that hands out work** (a dispatcher, a reviewer's or the
+   merger's session) marks itself once, `none other`, and does the work of no
+   PR itself but the merger's step 1 (`reviewer.md` § Merger).
+3. Where the skill is not installed, go on without it and say so in the report.
+
+## Models
+
+Each role names its model in its front matter: `opus` for the architect and the
+reviewer, `sonnet` for the developer and the planner. The session that spawns a
+subagent takes the first of these that says something:
+
+1. what the owner said in this session ("Opus everywhere", "the developer on
+   Opus"): pass it as `model` with every spawn it covers, until the owner says
+   otherwise;
+2. `models` in the front matter of `docs/fleet/project.md`: `models: opus` for
+   every role, or `models: [developer => opus]` for some: pass it the same way;
+3. nothing said: pass no `model`, and the role's own holds.
+
+A session's own model is the one it was opened with.
+
+**The context** of every role is held to 400,000 tokens by `autoCompactWindow`
+in its front matter: past that, Claude Code compacts the conversation. A role of
+the project's own has the same line; a session has it from its slot's settings
+([starting.md](starting.md)).
+
 ## Claim
 
 0. **Only the owner's account counts.** Take only issues and PRs authored by
@@ -117,7 +153,7 @@ so a slot left on an old commit works to old rules and old code.
 
 ## Priority
 
-One `priority:<level>` label per issue says how soon the owner wants it:
+One `priority:<level>` label per issue says how soon it is taken:
 
 | label | means |
 | - | - |
@@ -128,10 +164,19 @@ One `priority:<level>` label per issue says how soon the owner wants it:
 | `priority:low` | when nothing higher is eligible |
 | `priority:never` | parked by the owner: never claimed, never filed into an issue's dependencies |
 
-The owner sets priorities. The planner gives one only on the owner's word, and
-an issue filed to unblock a higher one takes that one's level. A PR has the
-priority of the issue it closes. A worker in the middle of a task finishes it;
-`immediately` changes what is taken next, it does not stop work.
+The planner sets priorities, in a fleet run and outside one, and never asks the
+owner for one; a worker who thinks an issue needs another level tells the
+planner. A level the owner names is set as said and stays until the owner
+changes it, and only the owner parks an issue with `priority:never`.
+
+A label above or below medium has a reason that belongs to that one issue, in a
+comment on it: other work waits for it, its failing check reddens other PRs, the
+project crashes or cannot be used to the end. A whole area is never raised at
+once, and what the owner asks for one run is that run's order, not a priority.
+An issue filed to unblock a higher one takes that one's level.
+
+A PR has the priority of the issue it closes. A worker in the middle of a task
+finishes it; `immediately` changes what is taken next, it does not stop work.
 
 ## Three strikes
 
@@ -197,6 +242,18 @@ progress in the tree. The guard refuses the commands that break these rules.
    or a copy, move or rewrite of the files that gets the same result. Take
    the way the refusal's reason names; when it names none that fits, the
    work stops at the report.
+5. **The architect's drafts are filed by the dispatcher**, after the spec PR is
+   open: dependencies first, each `fleet` + its kind + `blocked`, with the
+   `spec` issue's priority. A search for each comes first: an open issue for
+   the same thing is edited instead. A question to the owner becomes a
+   `needs-owner` issue, and what hangs on it names that under `Depends on`. A
+   verdict that changes the spec changes the filed issues too. When all are
+   filed, look at the `spec` issue again: if it is closed by then, those with
+   nothing else open go `ready`.
+6. **An architect that opened no PR**: a scenario that only lacks its test →
+   file the drafted `bug` issue `ready` and close the `spec` issue with its
+   number; everything waits on a question → the `spec` issue goes `blocked`,
+   the question under its `Depends on`.
 
 ## Open the PR
 
