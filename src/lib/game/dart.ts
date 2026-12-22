@@ -29,6 +29,7 @@ import { clampHeight, fall, flyFrames, pastEdge } from './roundFlight'
 import type { TerrainQuery } from './terrain'
 import { WATER_DOUSE_SPEED, contactSpeed } from './waterContact'
 import type { Mines } from './mines'
+import { TrippedBy } from './trippedMine'
 import type { Point } from './pose'
 import type { Emit, ShotEnd } from './events'
 
@@ -127,7 +128,7 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
     flight.spin = after.spin
     // Then the landscape handler: the mine arm first, for any projectile
     // (0x437A50, lib/game/mines.ts)…
-    if (world.mines.tread(shot.x, shot.z)) {
+    if (world.mines.tread(shot.x, shot.z, TrippedBy.Round)) {
       emit({ kind: 'mineTripped', at: { x: shot.x, y: query.height(shot.x, shot.z), z: shot.z } })
     }
     // …dry ground ends it, a rising contact out of it included: state 6

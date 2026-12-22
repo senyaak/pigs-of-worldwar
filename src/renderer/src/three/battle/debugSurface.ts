@@ -1,6 +1,7 @@
 // The window the e2e suite looks through (three/debug.ts).
 
 import * as THREE from 'three'
+import { fromExeFrames } from '../../../../lib/game/ballistics'
 import { flingSpeed } from '../../../../lib/game/blast'
 import { originY } from '../../../../lib/game/body'
 import { die, hurtPig, isDead } from '../../../../lib/game/health'
@@ -500,7 +501,7 @@ export const exposeDebug = (core: SceneCore): void => {
     paintAnimals: (live) => core.animalArt.paint(live),
     animals: () => engine.animals.all().map((one) => ({ ...one, target: { ...one.target } })),
     leapPoints: () => engine.animals.points().map((one) => ({ ...one })),
-    mines: () => mines.at().map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
+    mines: () => mines.at().map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: fromExeFrames(one.left), sinking: one.sink !== null })),
     mineModels: () => mineArt.shown(),
     laidMines: () =>
       mineArt.laid().map(({ name, at, box }) => {

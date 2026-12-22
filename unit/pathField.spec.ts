@@ -21,6 +21,8 @@ import { bootsTarget, targetsOf } from '../src/lib/game/targets'
 import { builtMarks } from '../src/lib/game/searchMarks'
 import { GRID_OFFSET } from '../src/lib/game/searchGrid'
 import { terrain } from './fixture'
+import { TrippedBy } from '../src/lib/game/trippedMine'
+import { NO_SHELLS } from './mineWorld'
 
 /** Skill 35, the plain MINE (lib/game/mines.ts, `isMine`). */
 const MINE = 35
@@ -125,6 +127,7 @@ test('R2: a mine that goes off is a cleared bit; one bedded is a set one', { tag
   const pigs: Pig[] = []
   const mines = createMines(
     {
+      ...NO_SHELLS,
       pigs: () => pigs,
       targets: [],
       present: () => true,
@@ -142,7 +145,7 @@ test('R2: a mine that goes off is a cleared bit; one bedded is a set one', { tag
   expect(mines.bits()).toEqual([])
   // exe: ai/path-search.md § A mine that has gone off — the tread clears the
   // live byte's bit, Map::SetMine(…, 0) at 0x46C169.
-  expect(mines.tread(-768, -768)).toBe(true)
+  expect(mines.tread(-768, -768, TrippedBy.Pig)).toBe(true)
   expect(mines.bits()).toEqual([{ x: -768, z: -768, live: false }])
   // exe: the same table — the plant pass sets it, Map::SetMine(…, 1) at
   // 0x4374CF; the spent tile is live again under a fresh mine.

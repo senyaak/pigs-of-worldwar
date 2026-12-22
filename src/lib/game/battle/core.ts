@@ -47,6 +47,8 @@ import { createHiddenBarrel } from '../hiddenBarrel'
 import type { HiddenBarrel } from '../hiddenBarrel'
 import { SKILL } from '../skills'
 import { airlift } from '../specialOps'
+import { createMineTread } from '../mineTread'
+import type { MineTread } from '../mineTread'
 import { createStandingWedge } from '../standingWedge'
 import type { StandingWedge } from '../standingWedge'
 import { createRoundLatch } from '../strengthStrip'
@@ -83,6 +85,8 @@ export interface BattleCore extends BattleParts {
   ejects: Ejects
   /** The wedge count of every pig nothing else steps (lib/game/standingWedge.ts). */
   standingWedge: StandingWedge
+  /** Which steps of a pig's feet find the mine under them (lib/game/mineTread.ts). */
+  mineTread: MineTread
   /** The proving ground's dummies, and each one's place on the strip
    * (lib/game/provingDummies.ts). */
   dummies: ProvingDummies
@@ -422,6 +426,7 @@ export function createCore(parts: BattleParts): BattleCore {
     brain,
     ejects,
     standingWedge,
+    mineTread: createMineTread(mines),
     homingAim,
     hiddenBarrel: createHiddenBarrel(),
     skipLadder: createSkipLadder(),

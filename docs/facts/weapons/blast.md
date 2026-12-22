@@ -67,7 +67,7 @@
   (`weapons/mines/set-mine.md`, 0x4A6F48, 0x4A6F57), and the map's file may carry. A
   laid mine refused its tile throws with 3900 either way: rows 38 and 39 both carry it
   (`weapons/mines/laying.md`, 0x4C2628, 0x4C2650). `MINE_FORCE` and
-  `TRODDEN_AP_FORCE` in `lib/game/mines.ts`; `e2e/000/proving-bench-mines.spec.ts`
+  `TRODDEN_AP_FORCE` in `lib/game/trippedMine.ts`; `e2e/000/proving-bench-mines.spec.ts`
   pins them. `[measured]` No tile of the 61 shipped PMGs has bit 15 set, by a
   throwaway count over the files, and no generated mine is an anti-personnel one
   ([../generated-level.md](../generated-level.md)), so every anti-personnel tile a

@@ -25,6 +25,7 @@ import { ObstacleField } from '../src/lib/game/obstacles'
 import { fromExeY } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import { terrain } from './fixture'
+import { NO_SHELLS } from './mineWorld'
 
 /** 19 GRENADE, kind 24: a ball of 64 (0x4322AE). */
 const GRENADE = 19
@@ -64,7 +65,7 @@ function field(): { lobs: Lobs; heard: BattleEvent[] } {
     random: () => 0.5,
     sight
   }
-  const mines = createMines(shared, emit)
+  const mines = createMines({ ...shared, ...NO_SHELLS }, emit)
   lobs = createLobs({ ...shared, obstacles, mines }, emit)
   return { lobs, heard }
 }
