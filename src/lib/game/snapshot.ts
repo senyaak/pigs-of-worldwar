@@ -309,6 +309,8 @@ export interface BattleSnapshot {
   decoys: DecoyShot[]
   /** Every building and vehicle, as driven, turned and tilted. */
   mounts: MountShot[]
+  /** Every machine turning where it stands, as it is drawn (lib/game/turningPieces.ts). */
+  turning: PieceShot[]
   /** Every breakable knocked loose, where it is drawn (lib/game/wokenPieces.ts). */
   loose: PieceShot[]
   /** The rings, smoke and clouds a blow threw (lib/game/effects.ts) — already
