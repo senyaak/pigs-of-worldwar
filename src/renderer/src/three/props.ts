@@ -75,8 +75,9 @@ export interface MapProps {
   /** Move one record's art up or down, game space. What a crate coming down
    * under a canopy needs, and nothing else uses. */
   raise(id: number, y: number): void
-  /** Move and turn one record's art, game space: a breakable knocked loose, whose
-   * model is its body's, centre and turn both (lib/game/wokenPieces.ts). */
+  /** Move and turn one record's art, game space: a breakable knocked loose or a
+   * machine turning where it stands, whose model is its body's, centre and turn both
+   * (lib/game/wokenPieces.ts, lib/game/turningPieces.ts). */
   pose(id: number, at: PropPose): void
   /** Where a record's art was placed, or null if it got none. */
   restingY(id: number): number | null
