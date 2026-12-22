@@ -41,7 +41,14 @@ export const standing = (core: BattleCore): number => {
 }
 
 /**
- * Open the sergeant's beat, or answer false for a turn he sits out.
+ * Open the sergeant's beat, or answer false for a turn he sits out: the turn
+ * then goes straight to the next one (0x4978A3..0x4978B1).
+ *
+ * **Not a word with SPEECH off, or while a line of his still plays.** Both
+ * gates stand over the whole routine, ahead of the split by players (0x498356,
+ * 0x498393; `turns/turn-end-arm.md`), so nothing is rolled and no line of
+ * either arm is used up. The two flags are the acting machine's, the same at
+ * every machine of a network battle (lib/game/network/frameRecord.ts).
  *
  * **The remark is gated on the SCORE as well as on the kill** and that is the
  * arm, not a taste (0x4983CD): well done for killing only while your side
@@ -58,6 +65,10 @@ export const standing = (core: BattleCore): number => {
  */
 export const beginSarge = (core: BattleCore): boolean => {
   const { game, computerTurn, state } = core
+  if (!state.speechOn || state.sargeSpeaking) {
+    clearTally(core)
+    return false
+  }
   const value = standing(core)
   if (game.playerCount > 1) {
     const remark = nationAfterTurn(core, value)

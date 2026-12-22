@@ -264,8 +264,9 @@
   ([exe-fixes.md](exe-fixes.md) § Defects built as the exe has them). Code:
   `lib/game/blastView.ts`, `lib/game/blastCamera.ts`, the `looking` control
   set (`lib/game/controls.ts`), `three/battle/blastWatch.ts`; spec
-  `unit/blastView.spec.ts`. The remake's suicider stays a corpse rather than
-  leaving the field, so it is never one of the pigs followed.
+  `unit/blastView.spec.ts`. The suicider is off the field before the blast
+  ([weapons/suicide.md](weapons/suicide.md)), so it is never one of the pigs
+  followed.
 - `[exe]` **56 SHOCKWAVE takes the same view, with the pig that used it for
   its subject.** `weapons/fire/shockwave-camera.md`; code `stand` in
   `lib/game/blastCamera.ts`, called by `lib/game/shockwave.ts`; specs
