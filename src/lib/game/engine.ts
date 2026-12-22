@@ -1095,7 +1095,8 @@ export function createEngine(parts: EngineParts): Engine {
     aloft: (pig) => battle.aloft(pig),
     motion: (pig) => battle.motion(pig),
     walkingHome: (pig) => walkHome.walking(pig),
-    inside: (pig) => indoors.inside(pig) !== null
+    inside: (pig) => indoors.inside(pig) !== null,
+    pressCut: () => battle.view().pressCut
   })
   /** …and SUICIDE, which is a blast rather than a projectile and so is built
    * with the blast's own world (lib/game/suicide.ts). */
@@ -1885,6 +1886,7 @@ export function createEngine(parts: EngineParts): Engine {
         clock: view.clock,
         swinging: swings.running(),
         pressing: view.pressing,
+        pressCut: view.pressCut === null ? null : { eye: { ...view.pressCut.eye }, look: { ...view.pressCut.look } },
         target: view.target === null ? null : { ...view.target, camera: { ...view.target.camera } },
         dropping: battle.situation().dropping,
         bullets: shots.live().map(flightOf),

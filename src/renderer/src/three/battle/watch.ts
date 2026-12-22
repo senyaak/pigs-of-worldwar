@@ -91,18 +91,24 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   // out — the exe's mode 0x10, on the pig, looking at the middle of its box
   // (lib/game/pressView.ts says how long, three/chase.ts `press` where).
   // A blast, a death or a body thrown takes the camera off it, above.
+  // …and once a pause has given it back, it stands where that cut put it
+  // (lib/game/battle/cameraBack.ts).
   if (acting && state.now.pressing) {
-    const stance = drawnStance(core, soldier)
     const shot = pigShot(core, soldier.pig.id)
-    chase.press(
-      { x: stance.x, y: stance.y, z: stance.z },
-      stance.heading,
-      shot !== undefined && shot.sheltered,
-      delta
-    )
+    const { pressCut } = state.now
+    if (pressCut !== null) chase.stand(pressCut, delta)
+    else {
+      const stance = drawnStance(core, soldier)
+      chase.press(
+        { x: stance.x, y: stance.y, z: stance.z },
+        stance.heading,
+        shot !== undefined && shot.sheltered,
+        delta
+      )
+    }
     // A pig in a shelter or under a disguise is not drawn, here as anywhere.
     soldier.node.visible = shot === undefined || !unseen(shot)
-    state.lastView = 'press'
+    state.lastView = pressCut === null ? 'press' : 'pressCut'
     return
   }
   // THE BARREL CAM: the aim view held with a pillbox's 45 or 46 is the exe's

@@ -42,6 +42,7 @@ import type { AmbientView } from './ambientAirships'
 import type { AnimalView } from './animalFlock'
 import type { StrikeView } from './strikeCamera'
 import type { Visited } from './passCamera'
+import type { PressCut } from './pressCamera'
 import type { Point } from './pose'
 import type { PigId } from './events'
 
@@ -264,6 +265,10 @@ export interface BattleSnapshot {
    * hero or scout skill, and the camera low round the acting pig
    * (lib/game/pressView.ts, lib/game/pressCamera.ts). */
   pressing: boolean
+  /** Where a pause's end cut the press view's camera to, and it stands still, or
+   * null while it glides (lib/game/battle/cameraBack.ts). Read with
+   * `pressing`, which it outlives. */
+  pressCut: PressCut | null
   /** 34 HOMING MISSILE's TARGETING VIEW, camera mode 9: where its camera
    * stands and looks, or null when it is not up (lib/game/homingAim.ts). */
   target: TargetPose | null

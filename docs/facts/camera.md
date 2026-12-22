@@ -60,11 +60,38 @@
   `weapons/fire/press-camera.md` § The press's branch, steps 1 and 2).
   `PRESS_LOOK_RISE`, `pressLook`, `lib/game/pressCamera.ts`;
   `unit/pressCamera.spec.ts`.
-- **Known gaps**, each the note's § Still open: the turn clock running out
-  can put this mode on the pig's last shot or laid charge (0x49009D; reach
-  unread, senyaak/pigs-disasm#153), not built; the 0x4000 button in mode 11
-  may hand the view to the map view (senyaak/pigs-disasm#154), not built;
-  the snap branch (0x4A36C0..0x4A3894) no caller is seen taking, not built.
+- `[exe]` **A PAUSE in the press view flies over the map, and gives the camera
+  back cut and standing still.** PAUSE puts the camera in mode 7 whatever mode
+  has it (0x49205F; [pause.md](pause.md)). CONTINUE and the pause button ask
+  for the press view again with a snap (0x49219E, 0x491F61), and its snap
+  branch puts the camera 1500 out from the pig, 135° round from the way it
+  faces and to its left, 300 over its body and never lower than 768 over the
+  ground under the camera (inside ±15000 of the middle) — 768 up on flat
+  ground — looking straight at the middle of the pig (0x4A36C0..0x4A3894). It
+  is the same 1500 inside a building or vehicle. Then it neither moves nor
+  turns again, whatever the pig does (0x4A36C5): a defect of the exe, built as
+  the exe has it ([exe-fixes.md](exe-fixes.md)). What ends it is what ends the
+  view: the weapon-in-hand view, or mode 2, which opens from where the camera
+  stood. A press cannot be let go of or taken back in between. A second pause
+  cuts it again, from the pig as it stands then; the next press glides. The
+  name plates keep what the map view left, up ([hud.md](hud.md)).
+  `frontend/pause-camera.md`. Code: `lib/game/battle/cameraBack.ts`,
+  `pressCut` in `lib/game/pressCamera.ts`, `three/chase.ts` `stand`; specs
+  `unit/pressPause.spec.ts`, `e2e/002/press-pause.spec.ts`.
+- `[gap]` **A pause in the other camera modes gives the camera back with no
+  cut.** The exe asks for each with the same snap (0x491F61, 0x49219E;
+  `frontend/pause-camera.md`); here the camera goes on from where it stood
+  when the pause began. The weapon in hand, mode 4, which the aim views come
+  back as too (0x49204C), would be cut straight behind the pig and glide on
+  (0x4A2121..0x4A2272); mode 0 likewise (0x4A0FDC); the ride round a thrown
+  weapon, 0x0D, would start over (0x49F912, 0x4A0C1F); the jetpack and the
+  homing missile, 0x0A, would be rigid behind their subject from then on
+  (0x4A43C0, 0x4A0C1F); hand to hand, 0x13, would stand still, as the press
+  view does (0x4A49E0..0x4A4BAA); the blast view, 2, would pick its pig again
+  (0x49F8F3..0x49F908). The targeting view, 9, refuses the map view
+  (0x49F75B..0x49F763; senyaak/pigs-of-worldwar#1214).
+- `[gap]` **The turn clock running out** can put this mode on the pig's last
+  shot or laid charge (0x49009D; reach unread, senyaak/pigs-disasm#153).
 
 - `[exe]` **THE CUT TO A HURT PIG, mode 3.** When the turn's end looks at a
   pig it left under twenty points ([turns.md](turns.md)), the camera is put
@@ -98,12 +125,17 @@
   the way lifts it. It ends 9200 from the body (0x4A1FA9: the extra distance
   stops on 8200). With several dead, each is cut to in turn, in the pigs'
   order, and backed off from afresh; after the last the camera goes on
-  backing off over its boots until the sergeant's remark or the next turn. It
+  backing off over its boots until the sergeant's remark or the next turn. A
+  pause that ends over it cuts once more, 1000 and the extra distance the
+  camera had come to in front of the body, and the backing off goes on from
+  there (0x491F61, 0x49219E; the extra is given back at 0x49F7E8 and not
+  zeroed, 0x49F872; `frontend/pause-camera.md`). It
   belongs to the turn-end pass (0x49780B..0x497821): a pig that drowns while the
   turn runs never gets it (0x46F60D). `damage/dying-camera.md`,
   `damage/dying-body.md` § The camera on a dying pig. Code:
   `lib/game/passCamera.ts`, `lib/game/cameraProbe.ts`,
-  `lib/game/battle/hurtWatch.ts` (`visited`), `three/battle/passWatch.ts`;
+  `lib/game/battle/hurtWatch.ts` (`visited`), `lib/game/battle/cameraBack.ts`,
+  `three/battle/passWatch.ts`;
   specs `unit/passCamera.spec.ts`, `unit/deathAtTurnEnd.spec.ts`,
   `e2e/002/death-at-turn-end.spec.ts`. No key moves it: the camera's hand keys
   in the wait after a death (0x49540A) have no arm for mode 3

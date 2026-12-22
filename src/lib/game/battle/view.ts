@@ -4,30 +4,39 @@
 import type { Battle, BattleView } from '../battle'
 import { wholeHundredths } from '../battleClock'
 import { layerSights, weaponLayer } from '../controls'
+import type { Pig } from '../game'
 import { isDead } from '../health'
 import type { Visited } from '../passCamera'
 import { pigMiddle } from '../pigBox'
+import type { Spot } from '../pressCamera'
 import type { BattleCore } from './core'
 import { pigMayAct } from './mayAct'
 import { pigMayHaveMenu } from './menuGate'
 import { selecting } from './selection'
 import { committed, dropHolds } from './waits'
 
-/** Camera mode 3's subject, in the camera's frame: the ground plane and height
- * up (lib/game/passCamera.ts). The exe looks at the pig's body: the middle of its
- * box, 160 over its feet (0x479860, `damage/dying-camera.md` § The cut), or the
- * mount's own for a pig that sits in one (0x440124..0x44018D, 0x49A5F2..0x49A64D,
- * `damage/dying-inside.md`). */
-const visitedOf = ({ game, indoors, state }: BattleCore): Visited | null => {
+/** What a camera looks at for a pig, in the camera's frame: the ground plane and
+ * height up (lib/game/pressCamera.ts). The exe looks at the pig's body: the
+ * middle of its box, 160 over its feet (0x479860, `damage/dying-camera.md` § The
+ * cut), or the mount's own for a pig that sits in one (0x440124..0x44018D,
+ * 0x49A5F2..0x49A64D, `damage/dying-inside.md`). */
+export const bodyOf = ({ indoors }: BattleCore, pig: Pig): Spot => {
+  const body = indoors.seatedAt(pig) ?? pigMiddle(pig.position)
+  return { x: body.x, y: -body.y, z: body.z }
+}
+
+/** Camera mode 3's subject (lib/game/passCamera.ts). */
+const visitedOf = (core: BattleCore): Visited | null => {
+  const { game, indoors, state } = core
   const pig = state.visited
   if (pig === null) return null
-  const body = indoors.seatedAt(pig) ?? pigMiddle(pig.position)
   return {
     pig: pig.id,
-    body: { x: body.x, y: -body.y, z: body.z },
+    body: bodyOf(core, pig),
     heading: pig.heading,
     fallen: isDead(pig),
-    inside: indoors.inside(game.currentPig) !== null
+    inside: indoors.inside(game.currentPig) !== null,
+    returns: state.cameraReturns
   }
 }
 
@@ -52,6 +61,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     // a mode of its own, 3, on the pig that earned the remark
     // (lib/game/sergeant.ts) — the end of a MEDIC's or a HIDE's hold.
     pressing: state.press !== null && state.sarge === null,
+    pressCut: state.pressCut,
     firing: attack.firing(),
     target: homingAim.pose(),
     handRow: state.handRow,

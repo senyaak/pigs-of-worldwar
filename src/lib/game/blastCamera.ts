@@ -58,7 +58,7 @@ import type { Pig } from './game'
 import type { TargetPose } from './homingAim'
 import type { Point } from './pose'
 import { pressEase, pressLook, pressSpot } from './pressCamera'
-import type { GroundAt, Spot } from './pressCamera'
+import type { GroundAt, PressCut, Spot } from './pressCamera'
 import { pressHoldSeconds } from './pressView'
 import { SKILL } from './skills'
 import type { StickBytes } from './stick'
@@ -88,6 +88,9 @@ export interface BlastCameraWorld {
   /** Whether it is inside a building or vehicle: the press view keeps twice
    * the distance then (lib/game/pressCamera.ts `pressRange`). */
   inside(pig: Pig): boolean
+  /** Where a pause's end cut the acting pig's press view to, or null when none
+   * did (lib/game/battle/cameraBack.ts). */
+  pressCut(): PressCut | null
 }
 
 /** The keys as the sights input reads them, this step. */
@@ -191,9 +194,13 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
    * turn has it (lib/game/inHandSwitch.ts), glided a frame at a time for the
    * fuse and the clip (lib/game/pressView.ts), looking where the press view
    * does, at the middle of the pig (0x479860, `weapons/fire/press-camera.md`
-   * § The press's branch), so mode 2 opens on the picture it left.
+   * § The press's branch), so mode 2 opens on the picture it left. A pause in
+   * the press view cut it to a place it has stood in since, and that is then the
+   * picture it left (`frontend/pause-camera.md`).
    */
   const pressed = (pig: Pig, skill: Pig['holding']): { eye: Spot; aim: { yaw: number; pitch: number } } => {
+    const stood = world.pressCut()
+    if (stood !== null) return { eye: { ...stood.eye }, aim: bearingPitch(whole(stood.eye), whole(stood.look)) }
     const look = middleOf(pig)
     const surface: GroundAt = (x, z) => -world.surface(x, z)
     let eye = restingCamera(look, yawOfHeading(pig.heading), BLADE_REST).camera
