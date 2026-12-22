@@ -106,3 +106,33 @@ for (const { name, open, made } of LEVELS) {
     ).toBeLessThanOrEqual(FRAME_MS)
   })
 }
+
+/**
+ * The first read of a canvas waits for the graphics process, however little is
+ * read: the dashboard's art, painted through a canvas, held the renderer for 46
+ * to 50 ms of every load with 1.5 of it work (`docs/facts/loading-page.md`
+ * § What a load costs). A ceiling in milliseconds would not tell that wait from
+ * a busy machine, so what is held is that there is no read.
+ *
+ * The dashboard is made once an app, so the app is the test's own.
+ */
+test('R1 the first battle loads without reading a canvas back', async () => {
+  const { app, page } = await launchApp({ envFile: PHASE_ENV })
+  await lightBar(page, 'ONE PLAYER')
+  const reads = await page.evaluateHandle(() => {
+    const seen: string[] = []
+    const watch = (context: { getImageData: CanvasImageData['getImageData'] }): void => {
+      const read = context.getImageData
+      context.getImageData = function (this: CanvasImageData, ...area: Parameters<typeof read>) {
+        seen.push(new Error(`${area[2]} x ${area[3]} read back`).stack ?? '')
+        return read.apply(this, area)
+      }
+    }
+    watch(CanvasRenderingContext2D.prototype)
+    watch(OffscreenCanvasRenderingContext2D.prototype)
+    return seen
+  })
+  await openBattle(page, 'CAMP', Opening.Dropping)
+  expect(await reads.jsonValue()).toEqual([])
+  await app.close()
+})

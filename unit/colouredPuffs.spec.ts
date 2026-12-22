@@ -99,7 +99,8 @@ const runMad = (
     random: () => rolls[at++ % rolls.length],
     pose: POSE,
     wear: () => {},
-    emit: (event) => heard.push(event)
+    emit: (event) => heard.push(event),
+    homeLegs: () => null
   })
   madness.afflict(pig)
   if (released) madness.release(pigs)

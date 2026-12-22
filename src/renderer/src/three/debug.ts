@@ -785,8 +785,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** The records still off the map, and how many crates are coming down
        * under a canopy right now (lib/game/script.ts). */
       script: () => parts.script(),
-      /** Bullets still flying. A gun's range is a LIFETIME in frames, so this
-       * goes back to zero on its own (lib/game/projectile.ts). */
+      /** Bullets still flying. Every one comes down or leaves the map, so this
+       * goes back to zero on its own (lib/game/roundFlight.ts). */
       shots: () => parts.shots(),
       aim: () => parts.aim(),
       grenades: () => parts.grenades(),

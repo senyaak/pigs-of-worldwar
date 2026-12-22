@@ -5,7 +5,8 @@
 // Three things every case asserts, and where each is read:
 //
 // - **Reach**: the row's speed (0x4C2030 + kind × 40) times the lifetime the switch
-//   at 0x4320D5 gives the kind, weapons/fire/projectile-class.md. The kind comes
+//   at 0x4320D5 gives the kind, weapons/fire/projectile-class.md: how far the round
+//   flies straight, before it falls (weapons/fire/past-its-life.md). The kind comes
 //   off the weapon's record, field +0x10.
 // - **Damage**: the row's +0x0C (weapons/fire/damage.md) times the hit handler's
 //   `edi` (0x478796, 0x47878F, weapons/fire/hit-by-projectile.md).
@@ -129,12 +130,16 @@ test('10 HEAVY M-GUN: eleven rounds, 7500 of reach, the first round ×5, the dum
   expectKnock(knock, Array<number>(7).fill(48))
 })
 
-test('11 SNIPER RIFLE: one round, 27000 of reach, 40 points and a knock of 48', async () => {
+test('11 SNIPER RIFLE: one round, straight to the map\'s edge, 40 points and a knock of 48', async () => {
   const { rounds, reach, damage, lost, knock } = await fireAtDummy(SNIPER_RIFLE)
   // exe: weapons/fire/shot-and-muzzle.md, 0x47A298: the common shape, one projectile.
   expect(rounds).toBe(1)
-  // exe: weapons/fire/projectile-class.md, 0x4320D5: kind 15, speed 300 for 90 frames.
-  expect(reach).toBeCloseTo(300 * 90, 3)
+  // exe: weapons/fire/past-its-life.md, 0x436044..0x43614C: a round is over at the
+  // map's edge, x past 15871, which is nearer the muzzle here than the 90 frames of
+  // kind 15 (0x4320D5) carry it. It gets there straight, long past where a rifle's
+  // would fall; the 90 are unit/roundFlight.spec.ts's.
+  expect(reach).toBeGreaterThan(300 * 50)
+  expect(reach).toBeLessThan(300 * 90)
   // exe: weapons/fire/damage.md: row +0x0C 5120; 0x478796: kind 0x0F has `edi` 1.
   expect(damage).toEqual([40])
   expect(lost).toBe(40)

@@ -144,7 +144,19 @@
   drains (0x46b257), and a pig nobody walked — standing, or in the air, where
   `Pig::Walk` raises nothing (0x46aa32) — loses 1 (0x46d563, 0x46d73b). The
   counter is held between 0 and 300 (0x46dcb2), and a hard landing's 60 rides
-  on it. A pig running from rest is winded after 250 frames of it.
+  on it. A sound pig running from rest is winded after 250 frames of it, ten
+  seconds.
+- `[exe]` **A wounded run winds a pig twice as fast** (`movement/walk-speed.md`
+  § The wound). The run cycles of 25 points and under, clips 1 and 2, add 1 of
+  their own to the forward step's: on the frame one is picked (0x46C4DA,
+  0x46C4F3), and where its cursor moves on every later one (0x46C5C6), never
+  both on one frame (0x46C533). So it is winded in 125 frames, five seconds, and
+  since the wound cuts its stride too, after a third of a sound pig's ground, or
+  a sixth. The extra goes with the CLIP and not with the health: the test that
+  keeps clip 1 or 2 asks no madness (0x46C452..0x46C474), and only the pick gives
+  a mad pig the healthy cycle (0x46C4AF). `runCycle` in `lib/game/locomotion.ts`,
+  `Effort.Limping` in `lib/game/exertion.ts`; `unit/exertion.spec.ts`,
+  `e2e/002/wounded-run.spec.ts`.
 - `[exe]` **At 250 and up an unarmed pig stands WINDED**: clip 29, the stand ten
   points or under also buys — the idle picker's tests 9 and 8 (0x472210,
   `anim/idle.md`). A weapon drawn wins, test 3 before both. Standing drains it,

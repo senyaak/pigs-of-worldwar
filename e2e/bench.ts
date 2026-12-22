@@ -30,7 +30,6 @@ import { give } from '../src/lib/game/inventory'
 import { restingY } from '../src/lib/game/locomotion'
 import { fielded, mapSquads, musterGame } from '../src/lib/game/muster'
 import type { Point } from '../src/lib/game/pose'
-import { spentShot } from '../src/lib/game/projectile'
 import type { Shot } from '../src/lib/game/projectile'
 import { PROVING_GROUND } from '../src/lib/game/provingGround'
 import { nations } from '../src/lib/game/teams'
@@ -182,7 +181,8 @@ interface Line {
   uz: number
 }
 
-/** A battle with no dummy in the way: what one press looses and how far it goes. */
+/** A battle with no dummy in the way: what one press looses and how far it goes
+ * before it starts to fall. */
 async function flightOf(skill: Skill): Promise<{ rounds: number; reach: number; line: Line }> {
   const bench = await openBench()
   const { engine, heard, dummies } = bench
@@ -191,9 +191,12 @@ async function flightOf(skill: Skill): Promise<{ rounds: number; reach: number; 
   pressFire(bench)
 
   let line: Line | null = null
-  /** Every round that flew, by its id, with where it left from: a burst's rounds
-   * leave over many frames, each from wherever the muzzle is by then. */
-  const flown = new Map<Shot['id'], { shot: Shot; from: Point }>()
+  /** Where every round that flew left from, by its id: a burst's rounds leave
+   * over many frames, each from wherever the muzzle is by then. */
+  const left = new Map<Shot['id'], Point>()
+  /** The furthest from there a round got within its life, which is how far it
+   * flies straight (lib/game/roundFlight.ts). */
+  let reach = 0
   stepUntil(
     bench,
     () => firedAny(heard) && !engine.shots.busy(),
@@ -201,10 +204,11 @@ async function flightOf(skill: Skill): Promise<{ rounds: number; reach: number; 
     () => {
       const live = engine.shots.live()
       for (const shot of live) {
-        if (flown.has(shot.id)) continue
         // Back along its own flight to where it left: `age` is in the exe's frames.
         const ago = shot.age * FRAME_SECONDS
-        flown.set(shot.id, { shot, from: { x: shot.x - shot.vx * ago, y: shot.y - shot.vy * ago, z: shot.z - shot.vz * ago } })
+        const from = left.get(shot.id) ?? { x: shot.x - shot.vx * ago, y: shot.y - shot.vy * ago, z: shot.z - shot.vz * ago }
+        left.set(shot.id, from)
+        if (shot.age <= shot.life + 1e-6) reach = Math.max(reach, Math.hypot(shot.x - from.x, shot.y - from.y, shot.z - from.z))
       }
       if (line !== null || live.length === 0) return
       // Back along its own flight to where it left: `age` is in the exe's frames.
@@ -225,14 +229,6 @@ async function flightOf(skill: Skill): Promise<{ rounds: number; reach: number; 
   )
   if (line === null) throw new Error(`skill ${skill} loosed nothing that flew`)
   const landed = heard.flatMap((event) => (event.kind === 'shotLanded' ? [event] : []))
-  // The end of its reach is a round that ran out in thin air, measured from where
-  // THAT round left: a fan's low pellet can meet the ground first. A spent round
-  // keeps the place it stopped at.
-  const spent = [...flown.values()].filter(({ shot }) => spentShot(shot))
-  expect(spent.length, `a round of skill ${skill} flew its whole reach`).toBeGreaterThan(0)
-  const reach = Math.max(
-    ...spent.map(({ shot, from }) => Math.hypot(shot.x - from.x, shot.y - from.y, shot.z - from.z))
-  )
   return { rounds: landed.length, reach, line }
 }
 
@@ -279,8 +275,9 @@ async function blowOf(skill: Skill, line: Line): Promise<Omit<GunReport, 'rounds
 export interface GunReport {
   /** How many rounds that one press loosed. */
   rounds: number
-  /** How far a round flies before it expires, in world units: an exe unit a frame
-   * is one of these a frame, so this is the exe's speed × its life. */
+  /** How far a round flies straight, before its life is up and it falls, in world
+   * units: an exe unit a frame is one of these a frame, so this is the exe's
+   * speed × its life, or less where the map's edge ends it first. */
   reach: number
   /** Each round's points off the dummy, in the order they landed, a round that
    * took none leaving no entry. */
