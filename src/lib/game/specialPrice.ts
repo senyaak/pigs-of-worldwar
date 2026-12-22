@@ -33,11 +33,12 @@ import type { Slot } from './inventory'
 import type { Rand } from './random'
 import { lobOf } from './grenade'
 import type { CrateSpot } from './lister'
-import { isMine, laidDamage } from './mines'
+import { isMine } from './mines'
 import { BIG_GUN } from './shotPrice'
 import { SKILL } from './skills'
 import { HOMING_SKILL } from './targeting'
 import { crowd, crowdMiddle, exeDistance } from './targetPick'
+import { laidDamage } from './trippedMine'
 
 /** A building on the map as the spot search reads it, from the list
  * `[0x51BC00]` in its order (lib/game/ai.ts, `MountFact`): its place, its
@@ -171,7 +172,7 @@ const points = (health: number): number => Math.round(health * 128) >> 7
 /**
  * **The damage of a charge's row**, `[0x4C203C + (id − 388)·40]` with the row
  * id at `+8` of its record (0x443710..0x443747): the rows the engine lays and
- * plants — 35 MINE 2560 and 36 AP MINE 3200 (lib/game/mines.ts, `laidDamage`),
+ * plants — 35 MINE 2560 and 36 AP MINE 3200 (lib/game/trippedMine.ts, `laidDamage`),
  * 37 TNT 6400 and 38 25600 (lib/game/grenade.ts).
  */
 export function chargeDamage(skill: Slot['skill']): number {

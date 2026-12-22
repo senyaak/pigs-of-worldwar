@@ -74,6 +74,7 @@ import type { Bodies } from './bodyTouch'
 import { LOB_STEP } from './lobs'
 import type { Point } from './pose'
 import type { Mines } from './mines'
+import { TrippedBy } from './trippedMine'
 import type { Pig } from './game'
 import type { Emit } from './events'
 import { SKILL } from './skills'
@@ -534,7 +535,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     const ground = query.height(one.x, one.z)
     if (one.y >= ground) {
       one.y = ground
-      if (world.mines.tread(one.x, one.z)) {
+      if (world.mines.tread(one.x, one.z, TrippedBy.Round)) {
         emit({ kind: 'mineTripped', at: { x: one.x, y: ground, z: one.z } })
       }
       // Still arming, a landing is only a landing. Born a clearance over the

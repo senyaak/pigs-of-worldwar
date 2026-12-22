@@ -410,7 +410,7 @@ export interface DebugParts {
   /** Mines that have been trodden on and are counting down. Nothing is DRAWN for
    * a buried one unless somebody can SEE it, so this is the only way a spec can
    * find one at all (lib/game/mines.ts). */
-  mines: () => { x: number; y: number; z: number; fuse: number }[]
+  mines: () => { x: number; y: number; z: number; fuse: number; sinking: boolean }[]
   /** How many mine MODELS are on the scene, trodden and laid (three/mineArt.ts). */
   mineModels: () => number
   /** Every LAID mine's mesh on the scene: the model's name off the drawn node,

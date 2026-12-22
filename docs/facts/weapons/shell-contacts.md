@@ -99,9 +99,9 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
 - `[exe]` **A shell that touches a fire-rain droplet goes off** (0x43841E →
   0x43845C), and so does a laid mine a droplet touches, which ends the
   droplet (0x438429): see [fire-rain-droplet.md](fire-rain-droplet.md).
-- `[gap]` **A round meets only the mines still laid**, not one counting down
-  after a trip: where a tripped mine's body (kinds 40, 41) sits after its
-  birth at the tile is not read: senyaak/pigs-disasm#359.
+- `[gap]` **A round meets only the mines still laid**, not one a pig has set
+  off: that one lies with its box on the ground at the tile's middle
+  ([tripped-mine.md](tripped-mine.md)), and nothing here meets it.
 - `[exe]` **A shell hidden from a blast is not shoved**: the sweep's two sight
   lines gate it as they gate a pig (`weapons/fire/blast-sight-rays.md`,
   0x40A272; `lib/game/blastSight.ts`, [blast.md](blast.md)).
