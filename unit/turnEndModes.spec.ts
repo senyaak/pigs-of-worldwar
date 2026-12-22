@@ -16,21 +16,10 @@
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
+import { STEP_SECONDS } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
-import { createBus } from '../src/lib/game/events'
-import type { BattleEvent } from '../src/lib/game/events'
-import { Game } from '../src/lib/game/game'
-import { SKILL } from '../src/lib/game/skills'
-import { terrain, terrainBlocks } from './fixture'
+import { CAP, plantTnt, twoSappers } from './twoSappers'
 
-/** The SAPPER, whose kit holds 37 TNT (lib/game/kits.ts). */
-const SAPPER = 5
-/** Every clip as long as the laying clip, 77. exe: weapons/fire/press-camera.md
- * § How long it lasts — 28 frames. */
-const CLIP_FRAMES = 28
-/** A minute of steps: a turn that lasts it never ends. */
-const CAP = 60 / STEP_SECONDS
 /** The exe's frames, as this engine's steps. */
 const frames = (count: number): number => Math.round((count * FRAME_SECONDS) / STEP_SECONDS)
 
@@ -57,48 +46,11 @@ const phaseOf = (engine: Engine): Phase => {
   return Phase.Unknown
 }
 
-/** Two sides of one sapper each, far apart on flat ground, the first one's turn
- * running. */
-const rig = () => {
-  const game = new Game({
-    players: [
-      { name: 'OURS', pigNames: ['ABLE'] },
-      { name: 'THEIRS', pigNames: ['CHARLIE'] }
-    ],
-    spawns: [
-      { x: 0, z: 0, heading: 0, pigClass: SAPPER },
-      { x: -8192, z: -8192, heading: 0, pigClass: SAPPER }
-    ]
-  })
-  game.cutTurnStart()
-  const bus = createBus()
-  const heard: BattleEvent[] = []
-  bus.on((event) => heard.push(event))
-  const flat = (): number => 0
-  const engine = createEngine({
-    world: {
-      game,
-      blocks: terrainBlocks(flat),
-      terrainArt: [],
-      objects: [],
-      clips: Array.from({ length: 128 }, () => ({ frameCount: CLIP_FRAMES, rotations: new Float32Array(CLIP_FRAMES * 15 * 3) })),
-      skeleton: [],
-      map: 'SPEC',
-      parachutes: false
-    },
-    bus,
-    onChanged: () => {},
-    query: terrain(flat)
-  })
-  engine.update(STEP_SECONDS)
-  return { game, engine, heard, able: game.players[0].pigs[0] }
-}
-
 /** The run of `phases` as it is met: each phase once, in order. */
 const inOrder = (phases: readonly Phase[]): Phase[] => phases.filter((phase, at) => phase !== phases[at - 1])
 
 test('R1 WHEN the clock runs a turn out THEN it is the wait for stillness and nothing else, and the next turn after its fifteen quiet frames', { tag: '@nodata' }, () => {
-  const { game, engine } = rig()
+  const { game, engine } = twoSappers()
   while (game.timeLeft > 3 * STEP_SECONDS) game.tick(STEP_SECONDS)
   const phases: Phase[] = []
   while (game.currentPlayer === game.players[0] && phases.length < CAP) {
@@ -115,15 +67,9 @@ test('R1 WHEN the clock runs a turn out THEN it is the wait for stillness and no
 })
 
 test('R1 WHEN TNT is planted THEN its four seconds are the turn clock\'s, with the pig in hand, and the wait for stillness follows', { tag: '@nodata' }, () => {
-  const { game, engine, heard, able } = rig()
-  able.holding = SKILL.TNT
-  for (let at = 0; !engine.battle.view().mayAct; at++) {
-    if (at > CAP) throw new Error('the pig never may act with TNT in hand')
-    engine.update(STEP_SECONDS)
-  }
-  engine.battle.setFiring(true, true)
-  engine.update(STEP_SECONDS)
-  engine.battle.setFiring(false, false)
+  const one = twoSappers()
+  const { game, engine, heard, able } = one
+  plantTnt(one)
   // Run: straight ahead from the charge, for as long as the pig is in hand.
   engine.battle.setIntent(1, 0, true)
   const phases: Phase[] = [phaseOf(engine)]

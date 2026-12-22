@@ -51,6 +51,7 @@ import { endBattleSound, startBattleSound } from '../../audio/armySound'
 import { GAME_SOUNDS, createBattleSound } from '../../audio/battleSound'
 import { loadMenuClick } from '../../audio/menuClick'
 import { reportFailure } from '../../failures/report'
+import { createMade } from '../../pieces/made'
 import { controller } from '../../input/controller'
 import { OWN_STEPS, buildBattle } from '../../three/battle'
 import { ensureScene } from '../../three/scene'
@@ -61,6 +62,8 @@ import { missionTitle } from '../titleCard'
 import { collected, listenBar } from './bar'
 import { captureScreen } from './lastScreen'
 import type { UiCore } from './core'
+import { createLoad } from './load'
+import type { Load } from './load'
 import { LoadStage, markLoadBegins, markStageEnds } from './loadStages'
 import { createBattleLink } from '../network/battleLink'
 import type { BattleLink } from '../network/battleLink'
@@ -102,8 +105,40 @@ export interface CampaignSquad extends OwnSquad {
   lap: LapByte
 }
 
-/** (Re)start the battle on `name` — fresh spawns, fresh turn order. A load
- * failure leaves whatever battle was running untouched. `drop` is whether the
+/** (Re)start the battle on `name` — fresh spawns, fresh turn order — and
+ * answer how that ended.
+ *
+ * The load is one piece of work after another, and the page may draw between two
+ * of them (docs/facts/loading-page.md § What a load costs), so the battle may be
+ * put away before it is up: by the player walking out, or by another one opened
+ * after it that is ready first. It ends as a `Refusal` then, at its next piece.
+ * However it ends without a battle, what it had made is let go (./load.ts). A
+ * load that fails while it still reads leaves whatever battle was running
+ * untouched. */
+export const start = async (core: UiCore, name: string, ...asked: Asked): Promise<Opened> => {
+  const { state } = core
+  const load = createLoad()
+  state.loads.add(load)
+  try {
+    await open(core, load, name, ...asked)
+    return { ok: true }
+  } catch (error) {
+    const why = error instanceof Error ? error : new Error(String(error))
+    const replaced = load.isPutAway()
+    load.putAway()
+    // A battle that cannot load stays unopened and says why on the strip: a file
+    // it needs is a failure, a rule of the game's own a `Refusal`.
+    reportFailure(state.scene !== null && !replaced ? `staying on ${state.map}` : `opening ${name}`, why)
+    return { ok: false, why }
+  } finally {
+    state.loads.delete(load)
+  }
+}
+
+/** What `start` hands on to `open`. */
+type Asked = typeof open extends (core: UiCore, load: Load, name: string, ...asked: infer A) => Promise<void> ? A : never
+
+/** The load itself: it returns with the battle up, or throws. `drop` is whether the
  * squads come down under canopies or stand on their markers at once. `trees`
  * is the map's own chance, which its trees are picked by at High Detail.
  * `setUp` is a MULTI-PLAYER game's sides, none in any other; `scoreGame` a
@@ -122,8 +157,9 @@ export interface CampaignSquad extends OwnSquad {
  * the faces, the sky, the weather, the mine ground, the water, the shadows,
  * the game and the scene. It steps the loading page's bar (ui/briefing.ts);
  * which of our loads makes a stage is ours, the count is the exe's. */
-export const start = async (
+const open = async (
   core: UiCore,
+  load: Load,
   name: string,
   drop: boolean,
   wearing: readonly number[] = [],
@@ -136,11 +172,13 @@ export const start = async (
   generated: GeneratedLevel | null = null,
   channel: BattleChannel | null = null,
   stage: () => void = () => {}
-): Promise<Opened> => {
+): Promise<void> => {
   const networkGame = channel !== null
   markLoadBegins()
-  /** A stage over: its end on the timeline (./loadStages.ts), the bar a step on. */
+  /** A stage over: its end on the timeline (./loadStages.ts), the bar a step on.
+   * A load put away meanwhile passes no more of them. */
   const passed = (which: LoadStage): void => {
+    load.goOn()
     markStageEnds(which)
     stage()
   }
@@ -156,13 +194,6 @@ export const start = async (
   const fields = core.fields()
   const sides = { sides: setUp, pigs: fields[FieldRow.Pigs] }
   state.opens += 1
-  // A battle that cannot load stays unopened and says why on the strip: a file
-  // it needs is a failure, a rule of the game's own a `Refusal`.
-  const refuse = (error: string | Error): Opened => {
-    const why = typeof error === 'string' ? new Error(error) : error
-    reportFailure(state.scene ? `staying on ${state.map}` : `opening ${name}`, why)
-    return { ok: false, why }
-  }
   // The one sample the pause menu makes every one of its noises with. Only
   // here: before a battle there may be no game folder yet to read it from
   // (audio/menuClick.ts).
@@ -184,11 +215,12 @@ export const start = async (
       staged(LoadStage.BattleText, window.api.loadGameText('gtext')),
       staged(LoadStage.Dashboard, hud.load())
     ])
-  if (!terrainResult.ok) return refuse(terrainResult.error)
-  if (!textResult.ok) return refuse(textResult.error)
+  if (!terrainResult.ok) throw new Error(terrainResult.error)
+  if (!textResult.ok) throw new Error(textResult.error)
   // An install with no gtext simply gets no card; it is not worth a battle.
   if (!battleTextResult.ok) reportFailure(`opening ${name} without its words`, battleTextResult.error)
-  state.battleText = battleTextResult.ok ? battleTextResult.strings : []
+  const battleText = battleTextResult.ok ? battleTextResult.strings : []
+  state.battleText = battleText
   state.title = missionTitle(state.battleText, name)
   // A restart is a fresh level: the sergeant stops mid-word and says his
   // opening again.
@@ -212,10 +244,13 @@ export const start = async (
   // about mines until a crate sends the pig into a minefield.
   state.mineLineArmed = false
   const teams = nations(textResult.strings)
-  if (teams.length === 0) return refuse('the install names no teams')
+  if (teams.length === 0) throw new Error('the install names no teams')
 
   if (!objectsResult.ok) reportFailure(`opening ${name} without its objects`, objectsResult.error)
   if (!clipsResult.ok) reportFailure(`opening ${name} without its animations`, clipsResult.error)
+
+  // The last of the answers was taken in in this piece: a made level's is long.
+  await load.turn()
 
   // Only the records this many players get, and the squads off them: a map
   // does not place the same things in every game, and the count is the
@@ -228,7 +263,8 @@ export const start = async (
   // The map as the rules see it, built ONCE and handed to the scene, which
   // hands it to the engine — the water mask walks every texel of the ground
   // and there was a second copy of it here (lib/game/engine.ts).
-  state.query = buildQuery(terrainResult.blocks, terrainResult.textures)
+  const query = buildQuery(terrainResult.blocks, terrainResult.textures)
+  state.query = query
   const records = objectsResult.ok ? objectsResult.objects : []
   // A generated level drops its pigs on the made ground (0x4A68D0 → 0x453980,
   // lib/game/generated/fielding.ts), from the clock's stream on one machine
@@ -239,7 +275,7 @@ export const start = async (
       : {
           objects: fielded(records, players),
           squads: fieldGenerated(
-            cellsOf(state.query),
+            cellsOf(query),
             fielded(records, players),
             sides,
             generated.parameters.mirrored,
@@ -264,12 +300,10 @@ export const start = async (
   // …and a MULTI-PLAYER map with too few markers of a side for its pigs, which
   // the exe's draw would loop on for ever (lib/game/multiPlayerFielding.ts).
   if (squads.length === 0) {
-    return refuse(
-      new Refusal(
-        setUp.length > 0
-          ? `${name} carries too few spawn markers for ${setUp.length} sides — nothing to field`
-          : `${name} carries no spawn markers — nothing to field`
-      )
+    throw new Refusal(
+      setUp.length > 0
+        ? `${name} carries too few spawn markers for ${setUp.length} sides — nothing to field`
+        : `${name} carries no spawn markers — nothing to field`
     )
   }
 
@@ -294,7 +328,7 @@ export const start = async (
   // …and all three models of each: which one a pig is drawn in is the camera's
   // distance, frame by frame (three/battle/bodies.ts).
   const dressed = await loadSoldiers(pigs)
-  if (!dressed.ok) return refuse(dressed.error)
+  if (!dressed.ok) throw new Error(dressed.error)
   const { soldiers, skeleton } = dressed
   passed(LoadStage.Bodies)
 
@@ -388,11 +422,11 @@ export const start = async (
   // campaign's lap byte above 0 raises the computer's second-lap flag
   // (0x430A19..0x430A25, `Game.secondLap`); a battle with no campaign team
   // behind it has the byte 0.
-  state.game = musterGame(
+  const game = musterGame(
     {
       squads,
       map: name,
-      ground: state.query,
+      ground: query,
       bodyOf: (pigClass) =>
         bodyExtent(
           (soldiers.find((one) => one.base === classArt(pigClass)) ?? soldiers[0]).models[BodyModel.Middle].model
@@ -409,12 +443,31 @@ export const start = async (
   )
   passed(LoadStage.Game)
 
+  await load.turn()
+  // The battle before this one goes, up or still loading, and its dashboard
+  // stands still; this one's game is the view's in the same piece, or the last
+  // scene would be drawn for a frame off it.
+  for (const older of state.loads) {
+    if (older === load) break
+    older.putAway()
+  }
   unlink(core)
   state.scene?.dispose()
+  state.scene = null
+  stopPainting(core)
+  load.made.undo(() => clear(core))
+  state.game = game
   // The poll rides the scene's frame, ahead of the game's step — a Set, so
   // asking for it again on every map swap registers it once.
   const host = ensureScene(canvasHost, mode)
   host.onInput.add(input.poll)
+  // No frame of the battle until it is whole and its shaders are ready: neither
+  // a step, nor a press, nor a picture.
+  const unfinished = (): boolean => true
+  host.holds.add(unfinished)
+  load.made.undo(() => host.holds.delete(unfinished))
+
+  await load.turn()
   // A network battle's link, before the battle is built: the engine reads the
   // network object through it (lib/game/battle/departure.ts).
   const link = channel === null ? null : linkBattle(core, channel)
@@ -434,7 +487,7 @@ export const start = async (
   // counters live on the roster slot every battle pig points at
   // (lib/game/voiceRotations.ts). Side 0 is the campaign's (`mapSquads`).
   const rotations = new Map<PigId, VoiceRotations>()
-  const fieldedPigs = state.game.players[0].pigs
+  const fieldedPigs = game.players[0].pigs
   if (own) {
     // As many as stand: the map's markers may field fewer than the roster
     // offers (`mapSquads`), never more.
@@ -445,11 +498,17 @@ export const start = async (
   // A battle plays at the army's own levels, a loaded army's for the first
   // time, and a network one with VOICES off (0x4307B0 at 0x47E2B2).
   startBattleSound(networkGame)
-  state.sound = createBattleSound(bus, {
+  const sound = createBattleSound(bus, {
     training: isTrainingGround(name),
     rotations,
     // A pig says nothing over the instructor (audio/pigLines.ts).
     instructor: () => speech.saying() !== 0
+  })
+  state.sound = sound
+  // A battle that was up leaves its sound to the page after it.
+  load.made.undo(() => {
+    sound.dispose()
+    state.sound = null
   })
   // The instructor is a listener like any other. A crate the SCRIPT has just
   // put on the map is the half of the tutorial that says where to go next,
@@ -461,9 +520,11 @@ export const start = async (
   listenTutorial(core, bus)
   listenMenu(core, bus)
   listenTelemetry(core, bus)
-  const scene = buildBattle({
+  const made = createMade()
+  load.made.undo(made.release)
+  const scene = await buildBattle({
     host,
-    query: state.query,
+    query,
     assets: {
       blocks: terrainResult.blocks,
       terrainTextures: terrainResult.textures,
@@ -480,13 +541,13 @@ export const start = async (
       // is reported and stepped over rather than taking the battle down.
       objects,
       props,
-      strings: state.battleText,
+      strings: battleText,
       canopy,
       faces,
       sky: skyResult.ok ? skyResult.sky : null,
       weather
     },
-    game: state.game,
+    game,
     detail: detail.battleLoads(networkGame),
     // The MACHINE's sides: in a MULTI-PLAYER game the ones whose slot said CPU
     // (0x42D068..0x42D0AD), in any other everyone but side 0 — the campaign's
@@ -497,34 +558,21 @@ export const start = async (
     drop,
     onCollected: (one) => collected(core, one),
     bus,
-    sound: state.sound,
+    sound,
     letters: hud.markLetters,
     running: () => isRunning(core),
     paused: () => state.paused,
     steps: link === null ? OWN_STEPS : link.steps,
-    network: link === null ? null : link.network
+    network: link === null ? null : link.network,
+    made,
+    turn: load.turn
   })
-  state.scene = scene
-  // …and its shaders, while the page before it is still up. The scene's frame
-  // is held for as long as it takes (three/scene.ts, `ready`), and over a
-  // battle that is being replaced the dashboard's stands still with it.
-  stopPainting(core)
-  const failed = await host.ready().then(
-    () => null,
-    (error: unknown) => (error instanceof Error ? error : new Error(String(error)))
-  )
-  // The one wait with a battle to walk out of: LEAVE, or another map opened
-  // over this one, has put this scene away and what stands now is not ours.
-  if (state.scene !== scene) {
-    const why = new Refusal('put away before it was up')
-    reportFailure(`opening ${name}`, why)
-    return { ok: false, why }
-  }
-  if (failed !== null) {
-    putAway(core)
-    return refuse(failed)
-  }
+  // …and its shaders, while the page before it is still up (three/shaders.ts).
+  await host.ready()
   passed(LoadStage.Scene)
+  // Up: from here on it is the view's, and goes as one does.
+  state.scene = scene
+  host.holds.delete(unfinished)
   // The dashboard's map, built once off the same ground the mesh came from
   // — one pixel a tile, the whole world (lib/game/mapRaster.ts). Not
   // awaited: it is a picture appearing on a widget that is still sliding
@@ -533,7 +581,6 @@ export const start = async (
   state.map = name
   updateHud(core)
   if (state.frame === 0) state.frame = requestAnimationFrame((now) => paint(core, now))
-  return { ok: true }
 }
 
 /** A network battle's link, made for the battle about to open. */
@@ -583,8 +630,14 @@ const stopPainting = ({ state }: UiCore): void => {
   state.painted = 0
 }
 
-/** Let go of the battle that is up, or of one that did not come up. */
+/** Let go of the battle that is up, and of every one on its way there. */
 export const putAway = (core: UiCore): void => {
+  for (const load of core.state.loads) load.putAway()
+  clear(core)
+}
+
+/** The view left with no battle in it. */
+const clear = (core: UiCore): void => {
   const { hud, speech, state } = core
   unlink(core)
   state.scene?.dispose()

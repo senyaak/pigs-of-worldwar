@@ -187,9 +187,26 @@ export const healsBack = (name: string): boolean => !NO_HEAL_BACK.has(name.toUpp
  * prints only over pigs, buildings and enterable vehicles — not over every
  * bush and fir the blast catches ("дамаг земли показывает урон — надо
  * показывать урон только по свинам и строениям"). `[play]`
+ *
+ * They are the kinds 0x6E to 0x15F, all 242 of them and no other, by the name table
+ * 0x4D9680: the ones a nudge that wakes them throws as well (0x48E534..0x48E548,
+ * lib/game/wokenPieces.ts). `[exe]`
  */
 export const isStructure = (name: string): boolean =>
   /^(S1|ST|BR|M1|SN|CA|W1)[FRWS]/.test(name.toUpperCase())
+
+/**
+ * Whether this model is a piece of a BRIDGE, the kinds 2 to 11: what goes with it is
+ * what is beside it, not only over it (0x4A9883..0x4A98A6, lib/game/nudge.ts;
+ * `objects/breakable-wake.md`). `[exe]`
+ */
+const BRIDGES = new Set([
+  'BRIDG_C2', 'BRIDGE_C', 'BRIDGE_S', 'BRID2_C', 'BRID2_C1', 'BRID2_C2', 'BRID2C3', 'BRID2_S', 'BRID2_S2', 'D_BRID',
+])
+export const isBridge = (name: string): boolean => BRIDGES.has(name.toUpperCase())
+
+/** The spent canopy, kind 0x1D: no nudge finds it (0x4A9D95, `effects/chimney-smoke.md`). `[exe]` */
+export const CANOPY_MODEL = 'WE_CHUT2'
 
 /**
  * The breakables whose own TakeDamage prints the number of a hit: the kinds

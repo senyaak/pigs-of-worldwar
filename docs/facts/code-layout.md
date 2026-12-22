@@ -41,6 +41,10 @@ every breach the repo has had compiled cleanly.
   waits on runs as one named action that ends once — done, refused or
   failed — with its time, and an overrun of its budget is reported as an
   error. Opening a battle straight onto a map (`pow.open`) is the first.
+- `src/renderer/src/pieces/` — a long work done in PIECES, for whichever domain
+  has one: `letGo.ts` lets the thread go between two of them, so the page draws,
+  and `made.ts` lists what they have made, so a work stopped halfway is let go
+  whole. A battle's load is the one there is (`ui/battle/load.ts`).
 - `src/renderer/src/contracts/` — the shapes two domains share, importing
   nobody: `overlay.ts` what the scene projects for the dashboard, `sound.ts`
   the polls the scene owes sound, the speaking pigs among them.

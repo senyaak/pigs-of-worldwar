@@ -49,6 +49,10 @@ export const VOICES_MAX = 1
  * eax,1` before 0x43DE40 and 0x43DE90, 0x42B43E and 0x42B4D4). */
 export const ENGINE_SCALE = 10
 
+/** …and TIMES EIGHT as the menus open again after a battle (0x426E62,
+ * 0x426E82): a defect of the exe (docs/facts/exe-fixes.md). */
+export const MENU_SCALE = 8
+
 /**
  * Where a slider's knob is drawn: `230 + trunc(25·v/2)`, v the frame of the
  * slider's widget (0x41EE70..0x41EE7B) — 230 at 0, 355 at 10, so the knob
@@ -227,6 +231,18 @@ export const engineLevels = (settings: VolumeSettings): EngineLevels => ({
   speech: settings.voices !== 0,
   mode: settings.mode
 })
+
+/** What the engine is handed as the menus open again: only the two levels are
+ * at the menus' scale, MODE and VOICES are copied (0x426E43..0x426EA3). */
+export const menuLevels = (settings: VolumeSettings): EngineLevels => ({
+  ...engineLevels(settings),
+  master: settings.master * MENU_SCALE,
+  sfx: settings.sfx * MENU_SCALE
+})
+
+/** …and as they open for the first time, at the program's start: SFX and
+ * MASTER at 80, STEREO, the speech on (0x426E09..0x426E39). */
+export const COLD_LEVELS: EngineLevels = { master: 80, sfx: 80, speech: true, mode: 1 }
 
 /** The team's bytes off the engine, as a new team and a battle's end read them
  * (0x4822C6..0x48231B, 0x430A40): the levels as whole steps of ten, whatever

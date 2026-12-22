@@ -1,22 +1,59 @@
 // THE ARMY'S SOUND: the team's four bytes, MODE, MASTER, SFX and VOICES
 // (`army/header-fields.md`), one live copy for the app. VOLUME CONTROL works
 // it, SAVE ARMY writes it and LOAD GAME puts a saved one here. The engine
-// (./mixer.ts) holds levels of its own, and the two meet at four moments: a
-// step of VOLUME CONTROL, a new team, a battle's start and a battle's end. A
-// NETWORK game (`[0x51ABC8]`) starts and ends a battle its own way.
+// (./mixer.ts) holds levels of its own, and the two meet at five moments: the
+// menus' opening, a step of VOLUME CONTROL, a new team, a battle's start and a
+// battle's end. A NETWORK game (`[0x51ABC8]`) starts and ends a battle its own
+// way.
 
 import type { Position } from '../../../lib/game/network/startWait'
-import { VolumeRow, engineLevels, settingsOf } from '../../../lib/game/volumeControl'
+import { COLD_LEVELS, VolumeRow, engineLevels, menuLevels, settingsOf } from '../../../lib/game/volumeControl'
 import type { EngineLevels, VolumeSettings } from '../../../lib/game/volumeControl'
 import { engineMix, setMasterVolume, setSfxVolume, setSoundMode, setSpeechOn } from './mixer'
 
 export const armySound: VolumeSettings = settingsOf(engineMix())
+
+/** What the first team's record holds while the menus are away, for their
+ * return to hand the engine; null while they are open. */
+let onReturn: VolumeSettings | null = null
 
 function setEngine(levels: EngineLevels): void {
   setMasterVolume(levels.master)
   setSfxVolume(levels.sfx)
   setSpeechOn(levels.speech)
   setSoundMode(levels.mode)
+}
+
+/** The menus open for the first time since the program's start: the engine is
+ * handed constants (0x426E09..0x426E39), and the army is filled from the
+ * engine after it (0x426F02), so it starts at 8 and 8 and not at 10. */
+export function openMenusSound(): void {
+  setEngine(COLD_LEVELS)
+  takeEngineSound()
+}
+
+/**
+ * The menus are open again (every entry but the first, 0x426E43..0x426EA3):
+ * the engine takes MASTER and SFX at EIGHT times the first team's bytes, where
+ * a battle and VOLUME CONTROL give it ten, and VOICES and MODE as they are. A
+ * defect of the exe, built as it is (docs/facts/exe-fixes.md).
+ *
+ * The record is what the battle's end left there: in a network game the
+ * battle's own sound on every machine, VOICES off, the machine's own army
+ * coming back only after this (0x4271D6..0x427203).
+ *
+ * Nothing while the menus have not been away for a battle or the film show.
+ */
+export function reopenMenusSound(): void {
+  if (onReturn === null) return
+  setEngine(menuLevels(onReturn))
+  onReturn = null
+}
+
+/** The film show played in place of a mission (0x47E894..0x47E89B): the menus
+ * open again with no battle's end between, on the army as it stood. */
+export function endShowSound(): void {
+  onReturn = { ...armySound }
 }
 
 /** A step of VOLUME CONTROL: the engine takes the army's setting for `rows`
@@ -51,8 +88,11 @@ export function startBattleSound(networkGame: boolean): void {
   setEngine(networkGame ? { ...levels, speech: false } : levels)
 }
 
-/** The army takes the engine's sound, in whole steps of ten: a new team
- * (0x4822C6..0x48231B), and a battle's end (`endBattleSound`). */
+/** The army takes the engine's sound, in whole steps of ten: the program's
+ * start (`openMenusSound`), a new team (0x4822C6..0x48231B), and a battle's
+ * end (`endBattleSound`). A new team made in menus open again after a battle
+ * takes their lowered levels, 10 become 8 and 8 become 6: a defect of the exe,
+ * built as it is (docs/facts/exe-fixes.md). */
 export function takeEngineSound(): void {
   Object.assign(armySound, settingsOf(engineMix()))
 }
@@ -69,6 +109,7 @@ export function takeEngineSound(): void {
  * built as it is (docs/facts/exe-fixes.md).
  */
 export function endBattleSound(networkSlot: Position | null): void {
+  onReturn = settingsOf(engineMix())
   if (networkSlot === null || networkSlot === 0) takeEngineSound()
 }
 

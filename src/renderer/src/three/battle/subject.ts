@@ -7,7 +7,8 @@
 // taking the pig moving fastest as its second subject
 // (`objects/airship-camera.md` § Mode 2 with a marker for its subject,
 // 0x4A0250). That is built where the remake raises mode 2 so far, after 51
-// SUICIDE, 56 SHOCKWAVE and a strike's bomb (three/battle/blastWatch.ts);
+// SUICIDE, 56 SHOCKWAVE, a strike's bomb, a TNT the clock ran out over and a turn
+// the clock ended with empty hands (three/battle/blastWatch.ts);
 // after an ordinary shot the camera rode, whose blast marker raises it too
 // (`turns/crate-turn-camera.md` § The blast marker, 0x4357F9..0x435886), it is
 // not built yet (#1130, senyaak/pigs-disasm#903).
@@ -17,6 +18,7 @@ import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
 import { watchStrike } from './strikeWatch'
 import { watchBlast } from './blastWatch'
+import { watchCharge } from './chargeWatch'
 import { watchVisited } from './passWatch'
 import { watch } from './watch'
 
@@ -44,8 +46,10 @@ export const inFlight = ({ state }: SceneCore): FlightShot | null =>
       ? (state.now.bullets.find((one) => one.id === state.now.ridden) ?? null)
       : (state.now.lobs.find((one) => one.id === state.now.tracked) ?? null)
 
-/** The camera handed to whoever outranks the acting pig this frame. */
-export const followSubject = (core: SceneCore, active: Soldier, delta: number): void => {
+/** The camera handed to whoever outranks the acting pig this frame. `active` is
+ * none when the acting pig is off the field: with nobody else to watch either,
+ * the camera stands where it last stood. */
+export const followSubject = (core: SceneCore, active: Soldier | undefined, delta: number): void => {
   const { squad, state } = core
   // **THE PIG THE TURN'S END LOOKS AT has the camera**, dead or badly hurt, and
   // keeps it until the turn moves on: the pass 0x497760 comes once mode 13's
@@ -60,9 +64,13 @@ export const followSubject = (core: SceneCore, active: Soldier, delta: number): 
   // …and so does the camera a BLAST took, mode 2 after 51 SUICIDE or 56 SHOCKWAVE: a body the
   // blast throws is its own to follow (lib/game/blastCamera.ts).
   if (!state.now.ending && watchBlast(core, active, delta)) return
+  // …and the TNT the turn's clock ran out over, until it goes off and hands the
+  // camera to that same mode 2 (lib/game/chargeCamera.ts).
+  if (!state.now.ending && watchCharge(core, active, delta)) return
   // **THE MISSION IS OVER**, and the camera is no longer the acting pig's: the
   // exe's END OF GAME walks the survivors, one every two seconds, and hands
   // each to the camera as its subject (lib/game/endOfGame.ts). Which pig is the
   // engine's to say; all this does is point the ordinary chase at it.
-  watch(core, (state.now.ending ? squad.of(state.now.ending.watching) : null) ?? active, delta)
+  const watched = (state.now.ending ? squad.of(state.now.ending.watching) : undefined) ?? active
+  if (watched !== undefined) watch(core, watched, delta)
 }

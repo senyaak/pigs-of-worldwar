@@ -364,9 +364,11 @@ export type BattleEvent =
    */
   | { kind: 'sideLeft'; side: number; line: number }
   /**
-   * A pig TAKEN OFF the map with nothing more: the death dispatcher's kind 4
-   * (0x499170 → 0x4680E0, `damage/remains.md` § Kind 4), a departed side's.
-   * No blast, no sound, no boots; the pig stops being drawn from here.
+   * A pig TAKEN OFF the map with nothing more (lib/game/health.ts, `remove`):
+   * the death dispatcher's kind 4 (0x499170 → 0x4680E0, `damage/remains.md`
+   * § Kind 4), a departed side's, or 51 SUICIDE's own arm (0x47CBDE,
+   * `weapons/suicide.md` § State 8). No `killed` and no `remains` come with it:
+   * no corpse, no boots; the pig stops being drawn from here.
    */
   | { kind: 'pigRemoved'; pig: PigId }
   /**

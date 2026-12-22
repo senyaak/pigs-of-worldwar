@@ -126,6 +126,30 @@
   `turns/notes.md` § The per-SKILL wait; `weapons/fire/press-camera.md`;
   `lib/game/clockHold.ts`, `lib/game/battle/turnEnd.ts`. `[exe]`
 
+- **The clock running out ends the turn at once, or after what the pig is
+  doing.** It is once a turn: its sound plays then and not again
+  (`[game+0x4F9]`, 0x48FFF9..0x490049, cleared at the next turn, 0x48F66A).
+  - With a TNT or SUPER TNT of the pig's still lying, the camera goes to it and
+    stays until it goes off (0x490055..0x49009D, 0x494456;
+    [camera.md](camera.md)). The turn's end waits for the fuse all the same.
+  - With nothing lying, the turn ends with the follow camera on the pig
+    (0x49445E), or behind the pig when a weapon is put away (0x494466).
+  - In the tail of HEALING HANDS or PICK POCKET the gesture plays out, and the
+    turn ends once everything is still, the view kept as it was
+    (0x4901A4..0x4901E3, 0x494641).
+  - In the tail of a mine's clip the pig still gets its four seconds, counted
+    afresh from the clip's end (0x494598..0x494631); when they end the turn ends
+    with no second sound and the camera sent to no charge.
+
+  A turn ended any other way, by a shot, SKIP TURN, a hit, a death or a pig off
+  the map, goes past the run-out's arm: no sound, and a lying charge gets no
+  camera. The exe's half and double clock rates (`[game+0x4A0]`) are never set,
+  so the clock has one rate. `turns/run-out-camera.md`, `turns/clock-hold.md`,
+  `turns/mine-four-seconds.md`. `lib/game/battle/runOut.ts`,
+  `lib/game/battle/turnEnd.ts`, `lib/game/chargeCamera.ts`;
+  `unit/runOutCamera.spec.ts`. The computer's or the player's second mine laid
+  by itself is not built (senyaak/pigs-of-worldwar#933). `[exe]`
+
 - **Nothing counts a pig's uses of a turn.** After a skill that keeps the
   turn the pig is the player's again: it walks, opens the skill menu, chooses
   any skill it holds and fires again, as often as it has rounds and time.
@@ -137,10 +161,11 @@
   ([water.md](water.md)); off the ground, wedged or acting a skill out it opens
   none either, and an open one shuts ([hud.md](hud.md)).
   `turns/kept-turn.md` § FIRE again (0x493E40..0x493E9C),
-  § The skill menu opens again (0x492A36) and § `[game+0x519]` (0x494627);
+  § The skill menu opens again (0x492A36) and § `[game+0x519]` (0x494627; the
+  hand-over lowers it, 0x48F51B, so the next turn's menu opens);
   `turns/mine-four-seconds.md` § The time test beside it (0x4942E6..0x494359).
   `lib/game/battle/firing.ts`, `menuShut` in `lib/game/battle/view.ts`;
-  `unit/keptTurnLimits.spec.ts`. `[exe]`
+  `unit/keptTurnLimits.spec.ts`, `unit/chargeWait.spec.ts`. `[exe]`
 
 - **A turn ends through waits, and none of them is a run-away.** When a turn
   is over control goes, and the game waits for everything to stop moving:

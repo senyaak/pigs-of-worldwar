@@ -94,8 +94,8 @@
   (`army/header-fields.md`), the sixteen keys at `+0x0E` and the sixteen pad
   buttons at `+0x2E` (`frontend/control-bindings.md`), and the whole record is
   the file. `lib/game/armySettings.ts`; version 5 of the remake's file added
-  them, and an older one reads with a new team's: 10, 10, on, STEREO
-  (0x482322..0x48232E) and the default bindings.
+  them, and an older one reads with what a team gets where no engine hands it
+  levels: 10, 10, on, STEREO (0x482322..0x48232E), and the default bindings.
   - **The bindings in force go into the team as it is saved**
     (0x42C39F..0x42C3C8) and come back into force on LOAD, unless something
     was rebound since the program started: then the saved ones are lost, a
@@ -105,7 +105,8 @@
     battle's start (0x4307B0 at 0x47E2B2), or each from the next step of its
     own row on VOLUME CONTROL.
     A new team takes the engine's levels, divided by ten
-    (0x4822C6..0x48231B), and so does the army at a battle's end, so what the
-    pause menu set is kept (0x430A40 at 0x47E5A3); a network battle's end is
-    [network-battle.md](network-battle.md) § The voices.
+    (0x4822C6..0x48231B): 8 and 8 at the program's start, and lower after a
+    battle ([menu.md](menu.md), VOLUME CONTROL). So does the army at a
+    battle's end, so what the pause menu set is kept (0x430A40 at 0x47E5A3); a
+    network battle's end is [network-battle.md](network-battle.md) § The voices.
     `audio/armySound.ts`.

@@ -1,0 +1,73 @@
+// A BREAKABLE PIECE KNOCKED LOOSE BY A BUMP: by a hull driven into it, or by a pig
+// walking home. Nothing else that touches one at rest moves it.
+//
+// `[exe]` **The hull**: the vehicle's arm of the breakable's own `OnHit` 0x48EA80
+// (0x48EB46..0x48EE0D, `objects/vehicle-touch.md` § The vehicle arm). It answers the
+// hull the acting pig drives, on a frame the drive ran, and moves only a piece asleep
+// that something has loosened before (`[obj+0x89]` 0, 0x48EBC6..0x48EBCE): woken, it
+// leaves at 64 a frame along the line from the hull's middle to its own, with a spin
+// of 0.09 about its own z (0x48EE0D). A piece as it was built only stops the hull.
+//
+// `[exe]` **The pig walking home**: the arm of `Pig::OnHit` that tosses a hull and a
+// pig (0x4773AD..0x477539; toss.ts, homeThrow.ts), which asks nothing about the piece:
+// it is woken whatever state it is in, thrown 64 a frame at 45 degrees along the
+// bearing from the pig, and hurt for a point, on every frame of the touch.
+//
+// `[gap]` A crate either of them meets, a dead pig's boots under a hull and what the
+// hull's touch costs a loose piece are #609's; the walking pig's crate is #1586's.
+
+import { FRAME_SECONDS } from '../ballistics'
+import type { Pig } from '../game'
+import { orientedOf } from '../obstacles'
+import { overlap } from '../orientedBox'
+import type { Vec } from '../orientedBox'
+import { pigBoxOn } from '../pigBox'
+import type { Point } from '../pose'
+import { DAMAGE_UNIT } from '../projectile'
+import { spinAboutOwnZ } from '../propBody'
+import type { Target } from '../targets'
+import { flingVelocity } from '../tumble'
+import type { BattleCore } from './core'
+import { HOME_THROW_DAMAGE, HOME_THROW_SPEED, touchDue } from './homeThrow'
+
+/** How hard a hull shoves it, units a frame (0x48EE0D). */
+const HULL_SHOVE = 0x40
+
+const pieceOf = ({ scenery, targets }: BattleCore, id: Target['id']): Target | null =>
+  targets.find((one) => one.id === id && !one.bodiless && !scenery.absent(id)) ?? null
+
+/** The driven hull, its middle at `hull`, has touched these of the map's things. */
+export const shovePieces = (core: BattleCore, hull: Vec, met: readonly Target['id'][]): void => {
+  for (const id of met) {
+    const piece = pieceOf(core, id)
+    if (piece === null || piece.atRest || core.woken.drawn().some((one) => one.id === id)) continue
+    const body = core.woken.wake(id)
+    if (body === null) continue
+    const away = { x: body.x - hull.x, y: body.y - hull.y, z: body.z - hull.z }
+    const by = HULL_SHOVE / Math.max(1, Math.hypot(away.x, away.y, away.z))
+    body.velocity = { x: away.x * by, y: away.y * by, z: away.z * by }
+    body.spin = spinAboutOwnZ(body)
+  }
+}
+
+/**
+ * **A pig walking home steps into a piece**: `at` is where its step is about to put
+ * it, feet at the height they have, as `runIntoHull` has it.
+ */
+export const runIntoPieces = (core: BattleCore, walker: Pig, at: Point): void => {
+  const { scenery, state, woken } = core
+  const pig = pigBoxOn(at)
+  for (const box of scenery.obstacles.around(at.x, at.z, Math.hypot(...pig.half))) {
+    const piece = pieceOf(core, box.id)
+    if (piece === null || !overlap(pig, orientedOf(box))) continue
+    if (!touchDue(state, `${walker.id}:piece ${box.id}`)) continue
+    // A fixed piece refuses the point as it does the wake (0x48D999), and with ten
+    // bodies awake the wake has broken the piece already.
+    const body = woken.wake(box.id)
+    if (body === null) continue
+    const bearing = Math.atan2(body.x - walker.position.x, body.z - walker.position.z)
+    const { vx, vy, vz } = flingVelocity(HOME_THROW_SPEED, bearing)
+    body.velocity = { x: vx * FRAME_SECONDS, y: vy * FRAME_SECONDS, z: vz * FRAME_SECONDS }
+    woken.hurt(box.id, HOME_THROW_DAMAGE / DAMAGE_UNIT)
+  }
+}
