@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test'
 
 import './standInAudio'
 import * as campaign from '../src/renderer/src/campaign'
-import { applyArmySound, armySound } from '../src/renderer/src/audio/armySound'
+import { armySound, startBattleSound } from '../src/renderer/src/audio/armySound'
 import { engineMix, setMasterVolume, setSfxVolume, setSoundMode, setSpeechOn } from '../src/renderer/src/audio/mixer'
 import { bindings } from '../src/renderer/src/input/bindings'
 import { defaultBindings, storeKey } from '../src/lib/game/controlBindings'
@@ -174,7 +174,7 @@ test('the sound goes with the army, and a loaded one is heard from the next batt
   expect(armySound).toEqual({ mode: 2, master: 4, sfx: 6, voices: 0 })
   expect(engineMix()).toEqual({ master: 100, sfx: 100, speech: true, mode: 1 })
   // exe: 0x4307B0 at 0x47E2B2: a battle starts at ten times the bytes.
-  applyArmySound()
+  startBattleSound(false)
   expect(engineMix()).toEqual({ master: 40, sfx: 60, speech: false, mode: 2 })
 })
 

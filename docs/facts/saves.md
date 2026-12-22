@@ -105,5 +105,6 @@
     battle's start (0x4307B0 at 0x47E2B2) or the next step on VOLUME CONTROL.
     A new team takes the engine's levels, divided by ten
     (0x4822C6..0x48231B), and so does the army at a battle's end, so what the
-    pause menu set is kept (0x430A40 at 0x47E5A3).
+    pause menu set is kept (0x430A40 at 0x47E5A3); a network battle's end is
+    [network-battle.md](network-battle.md) § The voices.
     `audio/armySound.ts`.
