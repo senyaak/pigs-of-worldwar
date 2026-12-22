@@ -25,7 +25,7 @@ import type { Point, Pose } from '../src/lib/game/pose'
 /** The frame counts of the clips these rows are on (`anim/clip-event-sounds.md`
  * § Which clips carry them, "frame/length"); the rest are filler. */
 const FRAMES: Readonly<Record<number, number>> = {
-  0: 17, 1: 20, 2: 17, 3: 20, 11: 8, 16: 16, 18: 21, 27: 36, 28: 41, 29: 40, 30: 69, 31: 61, 32: 61, 33: 40, 34: 51,
+  0: 17, 1: 20, 2: 17, 3: 20, 11: 8, 13: 15, 14: 15, 16: 16, 18: 21, 27: 36, 28: 41, 29: 40, 30: 69, 31: 61, 32: 61, 33: 40, 34: 51,
   35: 36, 36: 45, 37: 51, 38: 8, 39: 20, 41: 33, 42: 31, 43: 34, 55: 45, 56: 30, 57: 73, 58: 41, 59: 43,
   74: 69, 75: 56, 76: 66, 78: 74
 }
@@ -269,6 +269,28 @@ test('R3 the snort is P_SNORT1 or P_SNORT2 by a third draw, after the pitch and 
   expect(fire(onePig(), ClipEvent.Snort, { roll: draws(0, 0, 1).roll })).toMatchObject([{ noise: ClipNoise.Snort2 }])
 })
 
+for (const { clip, phase, frame, drawn } of [
+  { clip: 13, phase: 2730, frame: 10, drawn: 'a rifle' },
+  { clip: 14, phase: 2457, frame: 9, drawn: 'a machine gun' }
+]) {
+  test(`#773 ${drawn} drawn, clip ${clip}, snorts P_SNORT2 once at frame ${frame}, breathing when it is cold`, { tag: '@nodata' }, () => {
+    // anim/key-events.js, this clip — its one id 16, of 15 frames; exe: 0x473999
+    expect(clipNoiseRowsOf(clip)).toEqual([{ phase, event: ClipEvent.NoseSnort }])
+    const pig = onePig()
+    const warm = run(pig, clip, { frames: 30, once: true })
+    expect(kindsOf(warm)).toEqual([[frame, 'clipNoise']])
+    expect(noisesOf(warm)).toMatchObject([{ noise: ClipNoise.Snort2 }])
+    expect(kindsOf(run(pig, clip, { frames: 30, once: true, cold: true }))).toEqual([
+      [frame, 'breathed'],
+      [frame, 'clipNoise']
+    ])
+    expect(pig.exertion).toBe(0)
+  })
+}
+test('#773 a pistol drawn, clip 12, makes no noise of its own', { tag: '@nodata' }, () => {
+  // anim/draw-clips.py — skill 6 draws on clip 12; anim/key-events.js 12 — no id 16
+  expect(kindsOf(run(onePig(), 12, { frames: 30, once: true, cold: true }))).toEqual([])
+})
 test('#773 STANDING 2 snorts P_SNORT2 at frame 15, the pitch drawn before the volume, breathing when it is cold', { tag: '@nodata' }, () => {
   // anim/key-events.js 28 — 1485@f14.9 id 16, of 41 frames
   expect(clipNoiseRowsOf(28)).toEqual([{ phase: 1485, event: ClipEvent.NoseSnort }])

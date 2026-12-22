@@ -55,8 +55,16 @@ setter does. Code: `src/lib/game/clipNoiseRows.ts` (the rows),
 - `[exe]` **STANDING 2 (28)** snorts every pass: event 16 at frame 15 of its 41
   (`anim/key-events.js 28`), `P_SNORT2` at 40..55, 90..121, from the snout
   (0x473999, 0x473DEB..0x473E49, `anim/moment-sounds.md` § Going in and coming
-  out). The doorway's clip 7 is the other clip that carries it
-  ([doors.md](doors.md)). `snort` in `src/lib/game/clipNoises.ts`.
+  out). `snort` in `src/lib/game/clipNoises.ts`. The doorway's clip 7 carries it
+  too ([doors.md](doors.md)), and the two draws below.
+- `[exe]` **A pig snorts as it draws most of its guns**: event 16 again, at frame
+  10 of the 15 of clip 13 (7, 8, 11, 12, 13, 17, 18, 62, 64: the rifles, the
+  shotguns, the dart guns) and at frame 9 of the 15 of clip 14 (3, 5, 9, 10, 14,
+  45, 46: the bayonet, the cattle prod, the machine guns, the flame throwers),
+  with the breath on a cold map and no fatigue (`anim/key-events.js`,
+  `anim/draw-clips.py`). The 6 PISTOL draws on clip 12, which has no snort.
+  `[gap]` The exe plays the clip backward as the weapon is put away and snorts
+  then as well; no clip is played for that here, #1009 ([heave.md](heave.md)).
 - `[exe]` **LOOKING AROUND (31)** mutters half the time.
 - `[exe]` **On a cold map every snout noise breathes a grey puff, whether or
   not it plays** (the emitter comes before the gate). The cold idle 75 shivers
