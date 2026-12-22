@@ -13,6 +13,7 @@
 
 import { test, expect } from '@playwright/test'
 
+import { MenuShut } from '../src/lib/game/menuGate'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { panGains } from '../src/renderer/src/audio/placing'
 import { burst, SUICIDE_EFFECT_ID, LOB_EFFECT_ID } from '../src/lib/game/blast'
@@ -51,6 +52,14 @@ test('R1 a skill chosen clicks twice on the right: S_OPEN, then S_SELECT, both 9
     { name: 'S_OPEN', gain: 0.9, rate: 1, pan: 100 },
     { name: 'S_SELECT', gain: 0.9, rate: 1, pan: 100 }
   ])
+})
+
+test('a menu the battle shuts is one S_OPEN at 100/100: on the right for its pig, half way there for the turn\'s end', { tag: '@nodata' }, () => {
+  // exe: anim/sound-placement.md, Panned, 2D — 0x493555 at pan 100 (`skills/menu.md`,
+  // the shut 0x493530) and 0x49449D at pan 50 (`Game::EndTurn`); both push volume
+  // 100 and pitch 100.
+  expect(heard({ kind: 'menuShut', by: MenuShut.Gate })).toEqual([{ name: 'S_OPEN', gain: 1, rate: 1, pan: 100 }])
+  expect(heard({ kind: 'menuShut', by: MenuShut.TurnEnd })).toEqual([{ name: 'S_OPEN', gain: 1, rate: 1, pan: 50 }])
 })
 
 test('R1 pan 100 is hard right: the left speaker silent, the right whole', { tag: '@nodata' }, () => {
