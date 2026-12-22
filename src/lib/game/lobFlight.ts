@@ -12,8 +12,8 @@
 // (lib/game/projectileCollider.ts), and the ground seats its centre `LOB_LIFT`
 // above the ground under it (lib/game/sphereGround.ts); the lob's `y` is kept
 // that far under the centre — on flat ground, the ground itself — which is
-// where the remake has always drawn it and tested it against water. It bursts
-// on the centre (lib/game/burstPoint.ts).
+// where it is tested against water. It is drawn (three/lobSeat.ts), shadowed
+// (lib/game/shadow.ts) and burst (lib/game/burstPoint.ts) on the centre.
 //
 // Pure, game space (Y-down), units a second.
 
@@ -25,8 +25,8 @@ import { liftCentre, touchGround } from './sphereGround'
 import type { SphereTouch } from './sphereGround'
 import type { TerrainQuery } from './terrain'
 
-/** How far over a frame's end the battle's clock may sit and still count as
- * on it: the battle adds sixtieths, which never land exactly on a
+/** How far off a frame's end the battle's clock, or a fuse, may sit and still
+ * count as on it: the battle adds sixtieths, which never land exactly on a
  * twenty-fifth. */
 const ON_THE_FRAME = 1e-9
 
@@ -40,15 +40,25 @@ export const lobLift = (radius: number): number => radius - 1
 
 /**
  * Part of a frame: along the frame's straight line for `seconds`, the fuse
- * running down with it. True when the fuse has run out.
+ * running down with it. What a fuse run out does waits for the frame's end
+ * (`fuseOut`).
  */
-export function driftLob(shot: Lobbed, seconds: number): boolean {
+export function driftLob(shot: Lobbed, seconds: number): void {
   shot.x += shot.vx * seconds
   shot.y += shot.vy * seconds
   shot.z += shot.vz * seconds
   shot.fuse -= seconds
-  return shot.fuse <= 0
 }
+
+/**
+ * Whether the fuse has run out, asked at a frame's end, after its contacts:
+ * the exe's world step runs the physics, the lift out of the ground among it,
+ * and only then the updates that count the fuse and burst it
+ * (`weapons/fire/grenade-centre.md` § Against the last drawn frame, 0x4A8945
+ * before 0x4A895A). So one lying on the ground goes off with its centre
+ * seated, never sunk by the frame's fall.
+ */
+export const fuseOut = (shot: Lobbed): boolean => shot.fuse <= ON_THE_FRAME
 
 /** A frame's end, before its contacts: a frame of plain gravity into the
  * velocity (0x410F12) — none while its body has no gravity in its force list,
@@ -60,7 +70,7 @@ export function endLobFrame(shot: Lobbed): void {
 }
 
 /** The centre of a lob whose collider is a sphere of `radius`. */
-export const lobCentre = (shot: Lobbed, radius: number): Point => ({
+export const lobCentre = (shot: Point, radius: number): Point => ({
   x: shot.x,
   y: shot.y - lobLift(radius),
   z: shot.z

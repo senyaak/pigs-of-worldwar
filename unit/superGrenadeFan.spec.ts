@@ -189,6 +189,49 @@ test('R1: a 27 that bursts lets ten bullets go flat, evenly round, from where it
   expect(bullets.head()).toBeNull()
 })
 
+// #678 R1a — a 27 lying on the ground bursts at its centre, over the ground
+// whatever moment of its bob the fuse finds it at.
+for (const frames of [153, 154, 155, 156, 157, 158, 159, 160]) {
+  test(`R1a (#678): a 27 lying on flat ground, out after ${frames} frames, sends all ten level over it`, { tag: '@nodata' }, () => {
+    const heard: BattleEvent[] = []
+    const world = {
+      pigs: () => [],
+      targets: [],
+      present: () => true,
+      training: false,
+      query: terrain(() => 0),
+      obstacles: new ObstacleField([]),
+      mines: { tread: () => false } as never,
+      pose: { boneToWorld: () => null },
+      random: () => 0
+    }
+    const bullets = createBullets(world, (event) => void heard.push(event))
+    const lobs = createLobs({ ...world, bullets }, (event) => void heard.push(event))
+    const shot = lobs.drop(SUPER_GRENADE, { x: 0, y: -300, z: 0 }, 0, 0, 0)
+    if (shot === null) throw new Error('the 27 row is the read')
+    // Out in the middle of a frame, so no rounding of the clock moves it.
+    shot.fuse = (frames - 0.5) * FRAME_SECONDS
+    for (let frame = 0; frame < frames; frame++) lobs.update(FRAME_SECONDS)
+    expect(lobs.live()).toBe(0)
+    const live = bullets.live()
+    // exe: 0x433021..0x43302D — ten of them.
+    expect(live).toHaveLength(10)
+    // exe: weapons/fire/grenade-centre.md § Where the centre stands, § The
+    // burst — made from the centre's own words, 63 to 70.8 over flat ground
+    // (up is −y), and level (0x432FBF).
+    for (const round of live) {
+      expect(-round.y).toBeGreaterThanOrEqual(62.5)
+      expect(-round.y).toBeLessThanOrEqual(71)
+      expect(round.vy).toBeCloseTo(0, 6)
+    }
+    // …so none meets the ground it flies level over: all ten live their
+    // twenty frames out (0x4320B3).
+    for (let frame = 0; frame < 19; frame++) bullets.update(FRAME_SECONDS)
+    expect(bullets.live()).toHaveLength(10)
+    expect(heard.filter((event) => event.kind === 'shotLanded')).toHaveLength(0)
+  })
+}
+
 test('R1: a bullet of the fan that meets a pig hits it as the pistol’s does, credited to the thrower', { tag: '@nodata' }, () => {
   const row = projectileOf(PISTOL)
   const blast = lobOf(SUPER_GRENADE)
