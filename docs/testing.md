@@ -390,17 +390,19 @@ about to go down on a clip's key-frame — is not taken over `page.evaluate`
 after something else was awaited: the step runs while the reading is in
 flight, and a busy machine lands it late. Two specs flaked that way for months
 (#125). So the reading is taken on [the held clock](#the-held-clock), where no
-step runs while it is in flight: from the spec with `advanceUntil`, or, for a
-sequence, inside the page with `watch` and `until`, as TNT's charge is read
-against the clip's own phase (`e2e/002/mines.spec.ts`).
+step runs while it is in flight: from the spec with `advanceUntil`, which reads
+on every step, as the grenade's fuse is read on the step the lob is born in
+(`e2e/002/grenade.spec.ts`); or, for a sequence, inside the page with `watch` and
+`until`, as TNT's charge is read against the clip's own phase
+(`e2e/002/mines.spec.ts`). A frame of the running page is not a step: on a slow
+machine one frame runs several.
 
 **A sampler never runs for so long of real time, nor for so many frames of it**:
-a busy machine draws fewer in the one and takes longer over the other, so the
-spec sees something else on every run. It ends on the thing it watches for, or it
-watches a named stretch of the held clock. One that has to run on the machine's
-time is armed before the action and ends on the event, with a limit that fails
-the test: the grenade's fuse on the first frame the lob exists
-(`e2e/002/grenade.spec.ts`).
+a busy machine draws fewer in the one and takes longer over the other, and a
+window not in front is throttled, so the spec sees something else on every run.
+It ends on the thing it watches for, or it watches a named stretch of the held
+clock. One that has to run on the machine's time is armed before the action and
+ends on the event, with a limit that fails the test.
 
 ## Drive the game through its controller, not through keys
 
