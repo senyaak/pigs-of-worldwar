@@ -80,8 +80,9 @@ const face = async (page: Page, heading: number): Promise<void> => {
   const key = (await off()) < 0 ? 'turnLeft' : 'turnRight'
   await press(page, key)
   await advanceUntil(page, `the hull facing ${heading}`, async () => Math.abs(await off()) < FACING, 10_000)
+  const reached = await off()
   await release(page, key)
-  expect(Math.abs(await off()), `it stopped facing ${heading}`).toBeLessThan(FACING)
+  expect(await off(), 'it turned no further than the step it came round on').toBeCloseTo(reached, 6)
 }
 
 test('a driven AM_TANK revs, winds down, starts again, and splashes at the pond', async ({ app }) => {
