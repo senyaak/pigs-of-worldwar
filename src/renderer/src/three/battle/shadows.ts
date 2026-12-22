@@ -92,6 +92,8 @@ export function castShadows(core: SceneCore): void {
     if (kind !== null) cast(`laid:${index}`, mine, projectileShadowSize(kind))
   }
   for (const [index, mine] of mines.at().entries()) {
+    // …until the water puts one out (0x45E343..0x45E34B).
+    if (mine.sink !== null) continue
     cast(`trodden:${index}`, mine, projectileShadowSize(TRODDEN_MINE_KIND))
   }
 

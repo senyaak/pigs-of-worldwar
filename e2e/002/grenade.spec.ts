@@ -19,15 +19,20 @@ import path from 'node:path'
 import { beginTurn, chooseSkill, press, release, tap, warp, weaponOut } from '../controller'
 import { parsePog } from '../../src/lib/formats/pog'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
-import { GAUGE_SECONDS } from '../../src/lib/game/gauge'
+import { GAUGE_SECONDS, GAUGE_STEP } from '../../src/lib/game/gauge'
 import { BLAST_CORE } from '../../src/lib/game/grenade'
+import { exeSpace, meetsSphere } from '../../src/lib/game/projectileBody'
 import { AIM_LOB } from '../../src/lib/game/aim'
 import { fromExeFrames } from '../../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
+import { chargeAndFire } from '../gauge'
+import { advance, advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { openBattle } from '../load'
 
 const CAMP = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))
 const GRENADE = 19
+/** The frames it is in the air before a press may set it off: row 24's +0x14. */
+const ARMING_FRAMES = 3
 /** The one dummy CAMP has standing before the map script does anything.
  *
  * Filtered by NAME first, because every scenery record on the map is a target
@@ -89,6 +94,36 @@ const armed = async (page: Page, backBy: number): Promise<void> => {
   await weaponOut(page)
 }
 
+/**
+ * Step the held clock to the step a lob is born in. How many that takes is not
+ * the game's to say: the throw waits for the pig's line to be over, which is
+ * the sound's time (exe: speech/line-handle.md § How long the shot waits,
+ * 0x46DBD6). So the steps are taken in the page, as many as it needs.
+ */
+const stepToBirth = (page: Page): Promise<void> =>
+  page.evaluate(async () => {
+    const { heldClock, pow } = window
+    if (!heldClock || !heldClock.held()) throw new Error('the clock is running: hold it before the throw')
+    if (!pow || !pow.debug) throw new Error('no battle scene is up')
+    while (pow.debug.grenades().length === 0) await heldClock.frame()
+  })
+
+/** The one lob in the air. */
+const theLob = async (page: Page): Promise<Live> => {
+  const { live } = await look(page)
+  expect(live, 'one grenade in the air').toHaveLength(1)
+  return live[0]
+}
+
+/** How far a lob is from the first dummy, centre to centre. */
+const fromFirst = (lob: Live): number => Math.hypot(lob.x - FIRST.x, lob.y - FIRST.y, lob.z - FIRST.z)
+
+/** Whether a sphere of `radius` round a lob meets the first dummy's box. */
+const meetsFirst = (lob: Live, radius: number): boolean => {
+  if (FIRST.box === null) throw new Error('the dummy has no box')
+  return meetsSphere({ box: FIRST.box }, { sphere: exeSpace(lob), radius })
+}
+
 test('the gauge fills while F is held and the throw comes on the release', async ({ app }) => {
   const { page } = app
   await armed(page, 900)
@@ -109,36 +144,22 @@ test('the gauge fills while F is held and the throw comes on the release', async
   // jitter of up to seven — 153..160, which is **6.12 to 6.40 seconds** at the
   // engine's 25 Hz.
   //
-  // **Caught on the FIRST FRAME it exists, from inside the page.** This used to
-  // read the fuse over a round trip and check it against a flat 4.5..5.5
-  // window, which measured the machine: the fuse burns while the reading is in
-  // flight, so a busy run came back under the floor (#125) and a fast
-  // one would now come back OVER the ceiling, the window having been written
-  // when the clock was 1/30. A watcher armed before the release sees the lob
-  // appear and takes the fuse there and then; the only slack left is the step
-  // the lob was born in.
-  const watching = page.evaluate(
-    () =>
-      new Promise<number | null>((done) => {
-        const pow = (window as unknown as { pow: { debug: { grenades(): { fuse: number }[] } } })
-          .pow
-        const until = performance.now() + 8000
-        const tick = (): void => {
-          const live = pow.debug.grenades()
-          if (live.length > 0) done(live[0].fuse)
-          else if (performance.now() > until) done(null)
-          else requestAnimationFrame(tick)
-        }
-        requestAnimationFrame(tick)
-      })
-  )
+  // **Read on the very step it is born in.** The clock is held before the
+  // release: on a running one the page's first look at the lob comes as many
+  // steps late as the machine's frame is long, three of them on a frame of 57
+  // ms, and the reading measures the machine (#125, #1529).
+  await holdClock(page)
   await release(page, 'fire')
-  const fuse = await watching
-  expect(fuse, 'the lob never appeared').not.toBeNull()
-  // One engine step of slack under the floor, and none over the ceiling: the
-  // jitter is the only thing that can put it above 153 frames.
-  expect(fuse!).toBeGreaterThan(fromExeFrames(153) - 2 * STEP_SECONDS)
-  expect(fuse!).toBeLessThanOrEqual(fromExeFrames(160))
+  await stepToBirth(page)
+  const { fuse } = await theLob(page)
+  // To the number, then: a whole count of the exe's frames, 40 ms each, less
+  // the one step of ours the lob was born in, 1/60 s (docs/facts/time.md). The
+  // count is 3 + 150 + `rand() & 7` (exe: weapons/fire/grenade-state-machine.md,
+  // 0x432066, 0x432072..0x432095).
+  const frames = (fuse + STEP_SECONDS) / fromExeFrames(1)
+  expect(frames, 'the fuse at its birth is a whole count of frames').toBeCloseTo(Math.round(frames), 6)
+  expect([153, 154, 155, 156, 157, 158, 159, 160]).toContain(Math.round(frames))
+  await letClockGo(page)
 
   // …and it goes off on its own, without having hit anything.
   await expect.poll(async () => (await look(page)).live.length, { timeout: 12000 }).toBe(0)
@@ -148,14 +169,16 @@ test('a SECOND press sets it off where it lies', async ({ app }) => {
   const { page } = app
   await armed(page, 900)
 
-  // Throw one, and catch it while it is still live: five seconds of fuse is a
-  // long time to be standing next to something.
-  await press(page, 'fire')
-  await release(page, 'fire')
-  await expect
-    .poll(async () => (await look(page)).live.length, { timeout: 4000 })
-    .toBeGreaterThan(0)
-  const left = (await look(page)).live[0].fuse
+  // Throw one, and let it through its arming: a press in the first three frames
+  // finds it in state 0 and is turned away (exe: weapons/missiles.md § The
+  // HAND-DETONATE, 0x435BBE..0x435BC0; the count is its row's +0x14, 3,
+  // weapons/fire/grenade-state-machine.md, 0x4369E3; unit/armingPress.spec.ts
+  // holds the refusal). A press in the frame after them is the first that counts.
+  await holdClock(page)
+  await chargeAndFire(page, GAUGE_STEP)
+  await stepToBirth(page)
+  await advance(page, fromExeFrames(ARMING_FRAMES + 1) * 1000)
+  const left = (await theLob(page)).fuse
   expect(left, 'it has seconds to run').toBeGreaterThan(2)
 
   // Play's own rule — "при повторном нажатии f граната должна взрываться" — and it
@@ -165,7 +188,9 @@ test('a SECOND press sets it off where it lies', async ({ app }) => {
   // a blow, not a second one.
   await press(page, 'fire')
   await release(page, 'fire')
-  await expect.poll(async () => (await look(page)).live.length, { timeout: 3000 }).toBe(0)
+  // …and it is the press and not the fuse, which has its two seconds still: a
+  // fifth of one is all the time it gets.
+  await advanceUntil(page, 'the press sets it off', async () => (await look(page)).live.length === 0, 200)
 
   expect(app.errors()).toEqual([])
 })
@@ -207,26 +232,43 @@ test('holding F to the top throws by itself', async ({ app }) => {
   }
 })
 
-test('what it drops at its feet flattens a dummy inside the blast', async ({ app }) => {
+test('a blast flattens a dummy inside its core that the grenade never touched', async ({ app }) => {
   const { page } = app
-  // Inside the blast's own CORE — 512 units, the radius the exe pays full
-  // damage over (lib/game/grenade.ts) — and far enough out that this is the
-  // BLAST doing it rather than the thing landing on the dummy's head.
-  await armed(page, BLAST_CORE - 100)
-
-  // A bare tap charges almost nothing, so `row.speed * charge >> 12` is almost
-  // nothing and the thing drops where the pig stands. A HALF-charged level
-  // throw sails clean past a target this close and rolls on for a second and a
-  // half, which is the first thing this spec measured — worth knowing before
-  // anyone calls that a bug.
+  // Far enough back that the lob is still well short of the dummy when it
+  // leaves the hand, with room to be caught on its way in.
+  await armed(page, 1200)
   const before = (await look(page)).dummies
-  await press(page, 'fire')
-  await release(page, 'fire')
-  await expect
-    .poll(async () => (await look(page)).live.length, { timeout: 4000 })
-    .toBeGreaterThan(0)
 
-  await expect.poll(async () => (await look(page)).dummies, { timeout: 14000 }).toBe(before - 1)
+  // The softest throw there is, let go on the gauge's first step — and it does
+  // not drop at the feet: the fire routine raises any charge under 0x400 to it
+  // (exe: weapons/fire/gauge.md § 2, 0x493E58..0x493E6B), so the grenade leaves
+  // at a quarter of its row's 300, 75 a frame (0x432159..0x432173). Left to its
+  // fuse from 412 short of this dummy it goes over it, turns back on the slope
+  // beyond and bursts 1800 away (measured for #1529), which no blast of 1024
+  // reaches. So WHERE it goes off is not left to the roll.
+  await holdClock(page)
+  await chargeAndFire(page, GAUGE_STEP)
+  await stepToBirth(page)
+
+  // In to 100 inside the CORE — 512 units, over which the exe takes nothing off
+  // the damage (exe: weapons/fire/damage.md § The falloff, 0x48CC25..0x48CC33)
+  // — the 100 being more than it flies in the steps of a press.
+  const inside = BLAST_CORE - 100
+  await advanceUntil(page, `the grenade ${inside} from the dummy`, async () => fromFirst(await theLob(page)) <= inside)
+  // …where it is still clear of the dummy by more than those steps too: its
+  // collider is a sphere of 64 (exe: weapons/fire/collider-by-kind.md,
+  // 0x4322AE), and one 100 bigger does not meet the dummy's box. So what
+  // reaches the dummy is the BLAST and not the grenade.
+  expect(meetsFirst(await theLob(page), 64 + 100), 'the grenade is at the dummy').toBe(false)
+  expect((await look(page)).dummies, 'the dummy fell before the blast').toBe(before)
+
+  // The second press sets it off where it is (exe: weapons/missiles.md § The
+  // HAND-DETONATE, 0x494839, 0x435B90), and a dummy has one point against the
+  // blast's thirty (exe: damage/dummy.md, 0x4D6E44; the row's +0x0C, 3840).
+  await tap(page, 'fire')
+  await advanceUntil(page, 'the grenade goes off', async () => (await look(page)).live.length === 0, 200)
+  await advanceUntil(page, 'the dummy goes down', async () => (await look(page)).dummies < before, 200)
+  expect((await look(page)).dummies, 'the one dummy it was beside').toBe(before - 1)
 })
 
 test('a thrown weapon has a camera of its own, and two of them', async ({ app }) => {

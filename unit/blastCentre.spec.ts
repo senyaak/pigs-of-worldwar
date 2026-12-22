@@ -34,6 +34,7 @@ import { SKILL } from '../src/lib/game/skills'
 import { fromExeY, toExeY } from '../src/lib/game/terrain'
 import type { Velocity } from '../src/lib/game/tumble'
 import { terrain } from './fixture'
+import { NO_SHELLS } from './mineWorld'
 
 /** A row the spec cannot do without. */
 const rowOf = (skill: number): Lob => {
@@ -221,6 +222,7 @@ test('R2: a grenade bursting over a pig hurts and throws it from its centre, not
 function minefield(heard: BattleEvent[]): ReturnType<typeof createMines> {
   return createMines(
     {
+      ...NO_SHELLS,
       pigs: () => [],
       targets: [],
       present: () => true,

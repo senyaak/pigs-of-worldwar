@@ -292,10 +292,11 @@
   (0x4751da..0x475270). `three/battle/listeners.ts` throws it off `thudded`.
 - **A pig a blast or a flame-thrower round has hurt smokes for a while after.**
   `[exe]` The pig's word `[pig+0x1B4]` is raised, never lowered, by a blast to
-  `points·25/30` (0x477C91, `weapons/fire/blast-throw-not-in-onhit.md`) and by a
+  `points·25/30` (0x477C90, `weapons/fire/blast-throw-not-in-onhit.md`) and by a
   round of kind 0x17 (14 FLAME THROWER) or 0x2D (the pillbox's 46) to 125, every
   round that lands, the absorbed ones included (0x478773..0x478781,
-  `weapons/fire/hit-by-projectile.md`). While it is above nought the pig's update
+  `weapons/fire/hit-by-projectile.md`): five seconds, at the battle's 25 steps a
+  second (`scale/frame-rate.md`). While it is above nought the pig's update
   falls it by one a frame and, one frame in sixteen at random, lets effect 0x26
   go in a box about the body's point, ±64 across and −128..+127 up
   (0x46CC0A..0x46CD01); it is zeroed when the pig is taken off the map (0x46823C),
@@ -342,9 +343,30 @@
   orange to near white (`effects/particle-sprite.md` § The puff textures; senyaak/pigs-of-worldwar#910); a second step the particle carries, which the draw does not read; and the effect
   pool's fifty slots, of which each burning droplet keeps one
   (`effects/pool.md`), since the remake has no pool to run out of.
-- `[gap]` **Whether a pig in a vehicle or a building smokes is not read.** The
-  remake smokes it where its body is
-  ([senyaak/pigs-disasm#159](https://github.com/senyaak/pigs-disasm/issues/159)).
+- `[exe]` **A smoking pig that goes into a building or a vehicle smokes on in
+  there, about the middle of the mount.** The pig's update runs on every step in
+  every state (0x4A8982) and its smoke block tests none (0x46CC0C..0x46CD01), so
+  the count goes on falling and the puffs go on until it is out. The body they
+  come up around is the mount's: a building's seat 0x4400B0 writes the
+  building's x, y and z on it every frame (0x440124..0x44018D), a vehicle's
+  0x49A490 the hull's (0x49A5F2..0x49A652) (`objects/inside-update.md`). That is
+  the point the mount is drawn at (`lib/game/mountCentre.ts`): a building's
+  record centre, 96 over the ground for a hull. `Indoors.seatedAt` hands it to
+  `lib/game/hurtSmoke.ts`; a puff stays where it was made, so a hull that drives
+  off leaves its puffs behind. `unit/hurtSmokeInside.spec.ts`.
+- `[exe]` **Nothing starts a smoke on a pig inside.** Its body is out of the
+  physics from the door in to the door out (bit 0 of `[body+0x44]`, 0x46A0ED,
+  0x46A3F4), and no sweep takes such a body (0x406A3F), so none of the three
+  raisers is reached (`objects/inside-update.md`): a blast passes it by
+  (`lib/game/wreck.ts`, `Wrecks.sheltered`), and a gun's round and a fire-rain
+  droplet go through it (`lib/game/bodyTouch.ts`, `bodied`), with no damage, no
+  knock and no smoke. It matters where a pig stands out of its mount's box: the
+  top of a TANK's is 288 over the ground, a pig's 320.
+- `[gap]` **A moving hull's puff can be one step behind it.** The world step runs
+  a pig's update and its hull's in the map's record order
+  (`objects/load-order.md`), so a pig listed before its hull puffs about the place
+  the hull had the step before, 32 or 64 units back
+  (`objects/inside-update.md`). The remake puffs about where the hull now is.
 - **An effect's collider is a sphere of radius 35** (0x4a8f42, via
   `jmp [eax*4+0x4a90CC]` at 0x4a8ece where `eax = type - 0x1357`, built by
   `0x407AF0` at 0x4a9044). It does not need to grow — that idea was invented to

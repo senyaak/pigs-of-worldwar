@@ -1,7 +1,7 @@
 // PHASE 002 (app) — A BLASTED PIG SMOKES, AND THE SMOKE IS ON THE CANVAS (#332).
 //
 // A blast leaves every pig it hurts smoking for 25 frames a 30 points
-// (exe: weapons/fire/blast-throw-not-in-onhit.md, 0x477C91), and while it smokes
+// (exe: weapons/fire/blast-throw-not-in-onhit.md, 0x477C90), and while it smokes
 // one frame in sixteen lets a puff go beside it: effect 0x26, five grey particles
 // that rise and swell (exe: effects/hurt-smoke.md, 0x46CC0A..0x46CD01). The word,
 // the gate and the puff are pinned in unit/hurtSmoke.spec.ts and

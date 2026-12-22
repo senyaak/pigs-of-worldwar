@@ -83,7 +83,11 @@ const scene = (name: string, mined = true): Scene => {
       { name: 'B', pigNames: ['enemy'] }
     ],
     spawns: [
-      { x: SPOT.x, z: SPOT.z, heading: -Math.PI / 2, body: NO_BODY },
+      // A body of its own, its centre off the ground: the mine goes off 32 over
+      // the tile (exe: weapons/tripped-mine.md, 0x437FC0), and from there a line
+      // to a centre lying on the ground is one the ground cuts
+      // (lib/game/blastSight.ts).
+      { x: SPOT.x, z: SPOT.z, heading: -Math.PI / 2, body: { footOffset: 80 } },
       { x: 9000, z: 9000, heading: 0, body: NO_BODY },
       // The other side, facing the same mount from 600 off the other way.
       { x: 0, z: -600, heading: 0, body: NO_BODY }
