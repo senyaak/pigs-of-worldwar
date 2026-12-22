@@ -45,6 +45,7 @@ import {
   silhouetteOf
 } from '../../src/lib/game/seeThrough'
 import { PIG_HEIGHT, PIG_HOLD } from '../../src/lib/game/obstacles'
+import { advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
 
 /** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
@@ -115,6 +116,20 @@ test('the eye above the house sees it in the way, and out on the path it does no
 
 const fadedCount = (page: Page): Promise<number> =>
   page.evaluate(() => window.pow!.debug!.props().faded)
+const cameraAt = (page: Page): Promise<{ x: number; y: number; z: number }> =>
+  page.evaluate(() => window.pow!.debug!.camera())
+
+/** Step until the chase has glided up behind the pig and stands: within a unit
+ * of where it was three frames before. */
+async function chaseAtRest(page: Page): Promise<void> {
+  const seen: { x: number; y: number; z: number }[] = []
+  await advanceUntil(page, 'the chase camera at rest', async () => {
+    seen.push(await cameraAt(page))
+    if (seen.length <= 3) return false
+    const [was, now] = [seen[seen.length - 4], seen[seen.length - 1]]
+    return Math.hypot(now.x - was.x, now.y - was.y, now.z - was.z) < 1
+  })
+}
 
 test('the app fades the house round a pig inside it, and nothing in the open', async ({
   app
@@ -122,22 +137,18 @@ test('the app fades the house round a pig inside it, and nothing in the open', a
   const { page } = app
   await openBattle(page)
   // Out on the map first: nothing between the camera and the pig.
+  await holdClock(page)
   await warp(page, 3000, 3000, 0)
-  await page.waitForTimeout(700)
+  await chaseAtRest(page)
   expect(await fadedCount(page), 'something was faded in the open').toBe(0)
 
   // …and inside the house, where the camera has nowhere to swing to.
   await warp(page, INDOORS.x, INDOORS.z, 0)
-  await expect
-    .poll(async () => fadedCount(page), {
-      timeout: 4000,
-      message: 'the house to go see-through'
-    })
-    .toBeGreaterThan(0)
+  await advanceUntil(page, 'the house see-through', async () => (await fadedCount(page)) > 0)
 
   // Back out, and it goes solid again — the fade is per frame, not a one-way door.
   await warp(page, 3000, 3000, 0)
-  await expect.poll(async () => fadedCount(page), { timeout: 4000 }).toBe(0)
+  await advanceUntil(page, 'nothing faded in the open again', async () => (await fadedCount(page)) === 0)
 
   expect(app.errors()).toEqual([])
 })

@@ -12,6 +12,7 @@ issues cite them.
 
 | # | Problem | Fix | Where |
 | - | ------- | --- | ----- |
+| L9 | Every e2e run was told to put `e2e/000/foundation.spec.ts` first, for the `.env` it wrote: in run 20 it was in 103 of the first 112 runs, starting the app twice each time to check the same thing; Playwright did not even keep it first (#186). | `e2e/setup.ts` writes the `.env` before every run; foundation runs only for its own subject. Replaces the second half of L4. | `project.md` § Verify |
 | L8 | The merger's steps deleted the branch before confirming GitHub had marked the PR merged; `in-progress` stayed on the closed issue. | Shared since fleet v1.0.0. | shared F22 |
 | L7 | The reviewer had no line between blocking and non-blocking, no rule for a PR back after a verdict, and an approval left no record of what was checked. | Shared since fleet v1.0.0. | shared F21 |
 | L6 | The planner cut one work-list item into two issues and found no rule for the item's file in between (#1, #2). | Shared since fleet v1.0.0. | shared F20; `project.md` § Work list |

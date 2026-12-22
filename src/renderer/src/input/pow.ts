@@ -98,6 +98,9 @@ export interface DebugHooks {
     /** Whether the turn has not begun yet — the beat before the clock
      * starts, which any input ends (lib/game/game.ts). */
     starting: boolean
+    /** Whether that beat takes an answer yet: false for its first second
+     * (lib/game/game.ts, `TURN_START_FLOOR_SECONDS`). */
+    startingSettled: boolean
     /** Whether a side is missing its turn, the card ">S MISSES A TURN!" up
      * (lib/game/battle/missedTurn.ts). */
     missing: boolean
@@ -407,6 +410,10 @@ export interface DebugHooks {
   /** Whether the acting pig may act: FIRE does nothing while it may not
    * (lib/game/mayAct.ts). */
   mayAct(): boolean
+  /** What the acting pig's legs are at: in the air, in a standing jump's
+   * crouch, getting up off a landing — none of the three on its feet — and
+   * whether the jump has recharged (lib/game/locomotion.ts). */
+  legs(): { airborne: boolean; crouching: boolean; gettingUp: boolean; jumpReady: boolean }
   /** Where the shot sequence has got to — 'fuse', 'wind' (a throw's clip is
    * on and the grenade not yet out), 'flight', or null when the pig is its
    * own again (lib/game/shot.ts). */

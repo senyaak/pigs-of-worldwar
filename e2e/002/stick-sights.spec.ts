@@ -20,14 +20,15 @@ import type { Page } from '@playwright/test'
 
 import { PHASE_ENV } from '../launch'
 import { expect, leaveBattle, test } from '../app'
-import { chooseSkill, holding, press, release, tap } from '../controller'
+import { chooseSkill, hold, holding, press, release, tap } from '../controller'
+import { advance, holdClock } from '../heldClock'
 import { openBattle } from '../load'
+import { EXE_FRAME_MS, drawnIn } from '../view'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { SKILL } from '../../src/lib/game/skills'
 
 /** What this spec asks of the app's own `pow.debug`. */
 interface StickDebug {
-  view(): string
   aim(): number | null
   currentHeading(): number
 }
@@ -79,12 +80,14 @@ const push = (page: Page, x: number, y: number): Promise<void> =>
     [x, y]
   )
 
-const viewOf = (page: Page): Promise<string> =>
-  page.evaluate(() => (window as unknown as Window).pow.debug.view())
 const aimOf = (page: Page): Promise<number | null> =>
   page.evaluate(() => (window as unknown as Window).pow.debug.aim())
 const headingOf = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as Window).pow.debug.currentHeading())
+
+/** How long the sights are left alone, and how long a stick or a key is held
+ * over: ten passes of the exe's, on the ramp of 1 a pass to 16 (0x495EB3). */
+const TEN_PASSES = 10 * EXE_FRAME_MS
 
 /** The smallest turn between two headings, radians. */
 const turned = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -112,15 +115,15 @@ test('down the rifle cam the stick aims and turns the view', async ({ app }) => 
     expect(await chooseSkill(page, SKILL.RIFLE), 'the rifle is not in the menu').toBe(true)
 
     // exe: 0x492DFA — the aim view held with a gun on foot is mode 0x0E.
+    await holdClock(page)
     await press(page, 'aimMode')
     try {
-      await expect.poll(() => viewOf(page), { message: 'the rifle cam' }).toBe('scope')
-      await page.waitForTimeout(300)
+      await drawnIn(page, 'scope')
       await page.screenshot({ path: test.info().outputPath('stick-sights-before.png') })
 
       // Resting, nothing moves: there is no tremor (weapons/fire/aim-view-input.md).
       const rest = { aim: await aimOf(page), heading: await headingOf(page) }
-      await page.waitForTimeout(400)
+      await advance(page, TEN_PASSES)
       expect(await aimOf(page)).toBe(rest.aim)
       expect(turned(rest.heading, await headingOf(page))).toBe(0)
 
@@ -128,28 +131,26 @@ test('down the rifle cam the stick aims and turns the view', async ({ app }) => 
       // ChangeAimAngle as BACK's own push).
       if (rest.aim === null) throw new Error('nothing that aims is out')
       await push(page, 0, 1)
-      await expect.poll(() => aimOf(page), { message: 'the stick never aimed' }).toBeGreaterThan(rest.aim)
-      await page.waitForTimeout(400)
+      await advance(page, TEN_PASSES)
+      expect(await aimOf(page), 'the stick never aimed').toBeGreaterThan(rest.aim)
       await push(page, 0, 0)
-      await page.waitForTimeout(200)
+      await advance(page, EXE_FRAME_MS)
       await page.screenshot({ path: test.info().outputPath('stick-sights-aimed.png') })
 
       // Right, fully: the same way the RIGHT key turns (0x496113..0x496167).
       const keyFrom = await headingOf(page)
-      await press(page, 'turnRight')
-      await page.waitForTimeout(300)
-      await release(page, 'turnRight')
+      await hold(page, 'turnRight', TEN_PASSES)
       const keyWay = Math.sign(turned(keyFrom, await headingOf(page)))
       expect(keyWay, 'the RIGHT key did not turn the sights').not.toBe(0)
-      await page.waitForTimeout(200)
+      // A pass with the key up and the stick centred, so that what turns from
+      // here on is the stick.
+      await advance(page, EXE_FRAME_MS)
       const stickFrom = await headingOf(page)
       await push(page, 1, 0)
-      await expect
-        .poll(() => headingOf(page).then((now) => Math.sign(turned(stickFrom, now))), { message: 'the stick never turned' })
-        .toBe(keyWay)
-      await page.waitForTimeout(400)
+      await advance(page, TEN_PASSES)
+      expect(Math.sign(turned(stickFrom, await headingOf(page))), 'the stick never turned').toBe(keyWay)
       await push(page, 0, 0)
-      await page.waitForTimeout(200)
+      await advance(page, EXE_FRAME_MS)
       await page.screenshot({ path: test.info().outputPath('stick-sights-turned.png') })
     } finally {
       await release(page, 'aimMode')

@@ -190,10 +190,11 @@ export function initTeamScreen(detail: DetailInForce, handlers: {
       // goes wrong leaves it out rather than taking the list down with it.
       try {
         const [built, clips] = await Promise.all([
-          loadBodies(PIG_ART, BRITISH),
+          loadBodies([PIG_ART], BRITISH),
           window.api.loadClips(CHAR_ARCHIVE)
         ])
         if (!built.ok) throw new Error(built.error)
+        const [arts] = built.arts
         // The British skins come WITH the model, so they are the one nation
         // that needs no archive of its own — kept here so row 0 can be
         // returned to like any other. Its HAT still comes out of FHATS.
@@ -201,14 +202,14 @@ export function initTeamScreen(detail: DetailInForce, handlers: {
         if (!britishHat.ok) reportFailure(`loading the hat ${SKIN_HATS[0]}`, britishHat.error)
         if (!clips.ok) reportFailure("loading the team screen pig's animations", clips.error)
         outfits.set(0, {
-          textures: built.arts[BodyModel.Finest].textures,
+          textures: arts[BodyModel.Finest].textures,
           hat: britishHat.ok ? { model: britishHat.model, textures: britishHat.textures } : null
         })
         pig = buildFrontendPig(
           byId<HTMLDivElement>('team-pig'),
           { width: PIG_LAYOUT.pig.width, height: PIG_LAYOUT.pig.height },
           {
-            arts: built.arts,
+            arts,
             skeleton: built.skeleton,
             idle: clips.ok ? (clips.clips[IDLE_CLIP] ?? null) : null
           }
