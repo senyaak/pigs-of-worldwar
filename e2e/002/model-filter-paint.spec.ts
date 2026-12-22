@@ -33,6 +33,7 @@ import path from 'node:path'
 
 import { expect, test } from '../app'
 import { warp } from '../controller'
+import { holdClock, letClockGo } from '../heldClock'
 import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
@@ -466,26 +467,22 @@ const FROZEN_COUNT = 8
 /** Each puff's square is read on a grid this many a side, over its middle half. */
 const PUFF_GRID = 5
 
-const sowAndFreeze = (page: Page, x: number, z: number): Promise<string> =>
+const sowAndFreeze = (page: Page, x: number, z: number): Promise<void> =>
   page.evaluate(
-    ({ x, z, landed, frozenCount }) => {
-      const { pow } = window
+    async ({ x, z, landed, frozenCount }) => {
+      const { pow, heldClock } = window
       if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
+      if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
       const { debug, battle } = pow
-      if (debug.sowDroplet(x, z) === null) return 'no droplet row'
-      return new Promise<string>((resolve) => {
-        const sown = performance.now()
-        const sample = (): void => {
-          const up = debug.dropletFlame().length
-          if (debug.grenades().length === 0) resolve(`the droplet ended with ${up} puffs up`)
-          else if (performance.now() - sown >= landed && up >= frozenCount) {
-            battle.pause(true)
-            resolve('burning')
-          } else if (performance.now() - sown >= 15_000) resolve(`no flame in fifteen seconds: ${up} puffs up`)
-          else requestAnimationFrame(sample)
-        }
-        requestAnimationFrame(sample)
-      })
+      if (debug.sowDroplet(x, z) === null) throw new Error('the droplet has no row')
+      const burning = (): boolean => {
+        const up = debug.dropletFlame().length
+        if (debug.grenades().length === 0) throw new Error(`the droplet sown at ${x}, ${z} ended with ${up} puffs up`)
+        return up >= frozenCount
+      }
+      await heldClock.advance(landed)
+      await heldClock.until(`${frozenCount} puffs up over the droplet at ${x}, ${z}`, burning, 15_000)
+      battle.pause(true)
     },
     { x, z, landed: LANDED_MS, frozenCount: FROZEN_COUNT }
   )
@@ -579,8 +576,9 @@ test('R3 (#353) a flame in front of a fir is drawn over it', async ({ app }) => 
     // World (x, z) is game (x, −z).
     const sowX = origin[0] + away[0] * (reach + SOW_CLEAR)
     const sowZ = -(origin[2] + away[2] * (reach + SOW_CLEAR))
-    const outcome = await sowAndFreeze(page, sowX, sowZ)
-    expect(outcome, `the droplet sown ${reach + SOW_CLEAR} from record ${fir.id}`).toBe('burning')
+    await holdClock(page)
+    await sowAndFreeze(page, sowX, sowZ)
+    await letClockGo(page)
     const { lit, bare, litNoFir, bareNoFir } = await flameReads(page, away, fir.id)
     // The fir behind: it changes the pixel when the flame is not drawn. The
     // flame in front: it changes the pixel when the fir is not drawn.

@@ -15,6 +15,7 @@
 // before.
 
 import { expect, test } from '../app'
+import { holdClock } from '../heldClock'
 import { openBattle } from '../load'
 
 type Page = import('@playwright/test').Page
@@ -32,7 +33,7 @@ interface FlingCameraDebug {
   facing(): Vector
 }
 
-/** Sample, every animation frame for `ms`, how far the camera's facing turned
+/** Sample, every frame of `ms` of the held clock, how far the camera's facing turned
  * from `from` (radians, the most it reached) and how far the thrown pig's
  * DRAWN node travelled from where it was thrown. */
 const watchFlight = (
@@ -42,29 +43,26 @@ const watchFlight = (
   ms: number
 ): Promise<{ turned: number; travel: number; moved: number }> =>
   page.evaluate(
-    ({ thrown, from, ms }) => {
+    async ({ thrown, from, ms }) => {
       const pow = (window as unknown as { pow?: { debug?: FlingCameraDebug } }).pow
       if (!pow?.debug) throw new Error('no battle scene is up')
+      const { heldClock } = window
+      if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
       const debug = pow.debug
       const stood = debug.camera()
-      return new Promise<{ turned: number; travel: number; moved: number }>((resolve) => {
-        let turned = 0
-        let travel = 0
-        let moved = 0
-        const start = performance.now()
-        const sample = (): void => {
-          const facing = debug.facing()
-          const dot = facing.x * from.x + facing.y * from.y + facing.z * from.z
-          turned = Math.max(turned, Math.acos(Math.min(1, Math.max(-1, dot))))
-          const node = debug.nodeAt(thrown.pig)
-          if (node !== null) travel = Math.max(travel, Math.hypot(node.x - thrown.x, node.z - thrown.z))
-          const at = debug.camera()
-          moved = Math.max(moved, Math.hypot(at.x - stood.x, at.y - stood.y, at.z - stood.z))
-          if (performance.now() - start < ms) requestAnimationFrame(sample)
-          else resolve({ turned, travel, moved })
-        }
-        requestAnimationFrame(sample)
+      let turned = 0
+      let travel = 0
+      let moved = 0
+      await heldClock.watch(ms, () => {
+        const facing = debug.facing()
+        const dot = facing.x * from.x + facing.y * from.y + facing.z * from.z
+        turned = Math.max(turned, Math.acos(Math.min(1, Math.max(-1, dot))))
+        const node = debug.nodeAt(thrown.pig)
+        if (node !== null) travel = Math.max(travel, Math.hypot(node.x - thrown.x, node.z - thrown.z))
+        const at = debug.camera()
+        moved = Math.max(moved, Math.hypot(at.x - stood.x, at.y - stood.y, at.z - stood.z))
       })
+      return { turned, travel, moved }
     },
     { thrown, from, ms }
   )
@@ -98,6 +96,7 @@ test('R1: a pig thrown by a blow does not take the camera off the acting pig', a
   // LIBERATE fields two full sides, so there is somebody to throw.
   await openBattle(page, 'LIBERATE')
   const from = await settledFacing(page)
+  await holdClock(page)
 
   const thrown = await page.evaluate(() => {
     const pow = (window as unknown as { pow?: { debug?: FlingCameraDebug } }).pow

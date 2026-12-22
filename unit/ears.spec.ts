@@ -317,9 +317,10 @@ test('how each cue stands in the world is its call site\'s own', { tag: '@nodata
     ].sort()
   )
   // exe: the panned entry 0x43A780, which places nothing: the plane 0x46606B
-  // and 0x4678D6, the run-out 0x490049, the skill menu 0x492A5F, 0x4930BF,
+  // and 0x4678D6, the run-out 0x490049, the skill menu shut by its gate 0x493555
+  // and by the turn's end 0x49449D; the menu's own 0x492A5F, 0x4930BF,
   // 0x493355, 0x49336E with argument 8 at 2.
-  expect(placed(Place.Flat)).toEqual(['clockOut', 'plane'])
+  expect(placed(Place.Flat)).toEqual(['clockOut', 'menuShut', 'menuShutTurnEnd', 'plane'])
   expect(placed(Place.FlatWorld)).toEqual(['choseOpen', 'choseSelect', 'menuMove', 'menuOpen'])
   // exe: 0x47A41F, 0x47A5BD, 0x47A6B2, 0x47B62F — a gun that fires a burst
   // passes no argument 6: its reports take the 2D ring and cut one another.
