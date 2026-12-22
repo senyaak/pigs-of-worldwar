@@ -58,6 +58,7 @@ import { drawParticles, loadParticles, spawnSparks, tickParticles } from './part
 import { menuSparks } from './particles/sparks'
 import { ItemKind, itemBoxes } from './itemBox'
 import { TitledKind, titleBox } from './titleBox'
+import { printBigTitle, titleFont } from './titlePrinter'
 import type { FrontendKind } from './particles/kinds'
 
 /** The frontend's own bank — 27 sounds, the menu's clicks among them. */
@@ -175,8 +176,6 @@ export const LAYOUT = {
  * moves under them.
  */
 export const MENU_TEXT = {
-  /** exe (518, 227) 210+80 × 30 — one line of a 16-tall font in a 17-tall box. */
-  title: titleBox(TitledKind.Machine),
   /** exe (528, 329/398/468/537) 205+80 wide. The pitch is 40, 41, 41 — the
    * plates' own is a flat 40 with two rows nudged, so the two only agree at
    * the ends. */
@@ -190,6 +189,9 @@ export const MENU_TEXT = {
  * seam are the ones repeated (0x41c073, 0x41c0ed).
  */
 const SEAM = 24
+
+/** Where the machine's title is printed, whichever of its records is up. */
+const TITLE = titleBox(TitledKind.Machine)
 
 /**
  * The plates and the title are ONE widget in the original, and turning them
@@ -364,31 +366,33 @@ let shared: Promise<{
   lit: Font
   plain: Font
   off: Font
+  big: Font
 }> | null = null
 
 /**
- * The bank, the three font shades and the strings — shared by every frontend
+ * The bank, the fonts and the strings — shared by every frontend
  * screen, machine or not. `ui/teamScreen.ts` is not built on this file's
  * layout at all and still wears the same letters and hears the same clicks,
  * so this is exported rather than kept to the machine.
  */
 export function loadFrontend(): NonNullable<typeof shared> {
   shared ??= (async () => {
-    const [bank, sprites, text, litFont, plainFont, offFont] = await Promise.all([
+    const [bank, sprites, text, litFont, plainFont, offFont, bigFont] = await Promise.all([
       loadBank(FRONTEND_SOUNDS),
       loadSprites(ART),
       window.api.loadGameText('fetext'),
-      // CHARS2 in its three shades and NOTHING else: the frontend builds one
-      // text object out of the three and writes every screen with it, title
-      // included (0x426AA6). The light one is the chosen bar, the plain one
-      // the rest and the title, the dark one a bar with nothing behind it.
+      // The frontend's two text objects. CHARS2 in its three shades (0x426AA6)
+      // writes the items: the light one is the chosen bar, the plain one the
+      // rest, the dark one a bar with nothing behind it. CHARS3 (0x426B16) is
+      // the titles' (ui/titlePrinter.ts) and CREDITS' rows.
       loadFont('chars2L', { metrics: FRONTEND_METRICS }),
       loadFont('CHARS2', { metrics: FRONTEND_METRICS }),
-      loadFont('chars2D', { metrics: FRONTEND_METRICS })
+      loadFont('chars2D', { metrics: FRONTEND_METRICS }),
+      loadFont('CHARS3', { metrics: FRONTEND_METRICS })
     ])
     if (!text.ok) throw new Error(text.error)
     strings = text.strings
-    return { bank, art: sprites, lit: litFont, plain: plainFont, off: offFont }
+    return { bank, art: sprites, lit: litFont, plain: plainFont, off: offFont, big: bigFont }
   })()
   return shared
 }
@@ -398,7 +402,7 @@ export function initBarScreen(config: {
   /** The plate at the top — the screen's own fetext string. */
   title: () => string
   bars: Bar[]
-  /** Where this screen's WORDS go, when its own boxes have been read off the
+  /** Where this screen's ROWS go, when its own boxes have been read off the
    * exe — `MENU_TEXT` is screen 1's. Left out, a label is centred on its
    * plate and hidden while the plate turns, which is the remake's own. */
   text?: typeof MENU_TEXT
@@ -435,6 +439,7 @@ export function initBarScreen(config: {
   let lit: Font | null = null
   let plain: Font | null = null
   let off: Font | null = null
+  let titled: Font | null = null
   let dials: Sprite[] = []
   let plates: Sprite[] = []
   let titles: Sprite[] = []
@@ -655,7 +660,7 @@ export function initBarScreen(config: {
 
   const draw = (): void => {
     const context = canvas.getContext('2d')
-    if (!context || !art || !lit || !plain || !off) return
+    if (!context || !art || !lit || !plain || !off || !titled) return
     // Everything the machine draws is displaced by the arrival — everything
     // except the backdrop, which the exe blits before the switch that applies
     // it, so the sky stays put while the machine drives on. And except the
@@ -743,23 +748,8 @@ export function initBarScreen(config: {
 
     const title = titles[plate.frame() % titles.length]
     drawPlate(title, layout.title.x, layout.title.y + arrivalOffset, layout.title.seam)
-    // The whole frontend is written in CHARS2 — the screen builds ONE text
-    // object out of CHARS2, CHARS2L and CHARS2D and hands it to every screen
-    // but one (0x426AA6; screen 3 gets a CHARS3 of its own). Which of the
-    // three shades a line wears is decided by the MEAN of the colour it is
-    // asked for: under 50 the dark one, over 100 the light one, otherwise
-    // plain (0x4317ed..0x431823). The title's own colour is (100, 100, 60),
-    // so the title is always the plain shade.
     const frame = plate.frame() % TITLE_TURN.length
-    if (text) words(context, plain, config.title(), text.title, TITLE_TURN[frame])
-    else if (!turning) {
-      centred(context, plain, config.title(), {
-        x: layout.title.x,
-        y: layout.title.y + arrivalOffset,
-        width: title.width + layout.bars.stretch,
-        height: title.height
-      })
-    }
+    printBigTitle(context, titled, config.title(), { ...TITLE, y: TITLE.y + arrivalOffset }, TITLE_TURN[frame])
 
     for (let i = 0; i < bars.length; i++) {
       const row = rowBox(i, face)
@@ -774,7 +764,10 @@ export function initBarScreen(config: {
       }
 
       const bar = bars[i]
-      // The lit row is asked for in (120, 120, 75) against the others'
+      // The rows are in CHARS2, and which of its three shades a line wears is
+      // decided by the MEAN of the colour it is asked for: under 50 the dark
+      // one, over 100 the light one, otherwise plain (0x4317ed..0x431823). The
+      // lit row is asked for in (120, 120, 75) against the others'
       // (80, 80, 45), and a row that leads nowhere has its colour divided by
       // three — which is what puts the three shades on the three states
       // (0x428DBD). The words are drawn on the row's own box, which does NOT
@@ -916,6 +909,7 @@ export function initBarScreen(config: {
         lit = pieces.lit
         plain = pieces.plain
         off = pieces.off
+        titled = titleFont(TitledKind.Machine, pieces)
         dials = art.frames('dial', 1, 12, 4)
         plates = art.frames('chose', 1, 6)
         titles = art.frames('title', 1, 6)

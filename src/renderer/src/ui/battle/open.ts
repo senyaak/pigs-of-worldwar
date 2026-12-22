@@ -72,6 +72,7 @@ import { paint, updateHud, updateTileText } from './paint'
 import { isRunning } from './pause'
 import { listenRecord } from './record'
 import { listenTelemetry } from './telemetry'
+import { listenMenu } from './menu'
 import { listenTutorial } from './tutorial'
 
 // The training ground — the first map the original ever shows a player, and
@@ -517,6 +518,7 @@ const open = async (
   listenRecord(core, bus, () => leave(core))
   listenBar(core, bus)
   listenTutorial(core, bus)
+  listenMenu(core, bus)
   listenTelemetry(core, bus)
   const made = createMade()
   load.made.undo(made.release)

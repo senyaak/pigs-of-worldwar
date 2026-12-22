@@ -22,6 +22,8 @@ import path from 'node:path'
 
 import { beginTurn, press, release, warp, weaponOut } from '../controller'
 import { chargeAndFire } from '../gauge'
+import { advanceUntil, holdClock } from '../heldClock'
+import { linesOver } from '../sound'
 import { parsePog } from '../../src/lib/formats/pog'
 import { GAUGE_STEP } from '../../src/lib/game/gauge'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
@@ -47,9 +49,15 @@ const grenadesUp = (page: Page): Promise<number> =>
         .length
   )
 
+/** A frame of a 144 Hz display, ms: under half a step of the engine, so most of
+ * the frames buy none, which is where a view drawn straight off the steps shows
+ * (the first test). A frame as long as a step would hide it. */
+const FRAME_AT_144 = 1000 / 144
+
 /**
- * Watch the view for `ms`, one reading a rendered frame, and score its
- * roughness: mean |change in turn RATE| over mean |turn rate|.
+ * Watch the view for `ms` of the held clock, drawn at 144 frames a second and
+ * read on every one, and score its roughness: mean |change in turn RATE| over
+ * mean |turn rate|.
  *
  * **The rate, not the step, and that is the whole of what this measure got
  * wrong.** The first version scored the second difference of the facing itself,
@@ -67,9 +75,7 @@ const grenadesUp = (page: Page): Promise<number> =>
  * that buy two, which is a change in RATE and survives the division.
  *
  * The time each step was given is the app's own (`pow.debug.frame()`), not the
- * gap between two of these readings. This callback runs after the battle's in the
- * same frame, so its own gaps carry the app's work as noise — measuring with them
- * would put back a good part of what the division just took out.
+ * gap between two of these readings.
  *
  * Frames where the view does not move at all are dropped from the denominator — a
  * camera holding still is not judder, and including them would flatter the number.
@@ -78,58 +84,54 @@ const roughness = (
   page: Page,
   ms: number
 ): Promise<{ score: number; frames: number; fps: number }> =>
-  page.evaluate((limit) => {
-    const pow = (
-      window as unknown as {
-        pow: { debug: { facing(): { x: number; y: number; z: number }; frame(): number } }
-      }
-    ).pow
-    return new Promise<{ score: number; frames: number; fps: number }>((resolve) => {
+  page.evaluate(
+    async ({ ms, every }) => {
+      const pow = (
+        window as unknown as {
+          pow: { debug: { facing(): { x: number; y: number; z: number }; frame(): number } }
+        }
+      ).pow
+      const { heldClock } = window
+      if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
       const seen: { x: number; y: number; z: number }[] = []
       /** How long the frame that produced each reading took, seconds. */
       const took: number[] = []
-      const start = performance.now()
-      const sample = (): void => {
-        seen.push(pow.debug.facing())
-        took.push(pow.debug.frame())
-        if (performance.now() - start < limit) {
-          requestAnimationFrame(sample)
-          return
-        }
-        const size = (a: { x: number; y: number; z: number }): number =>
-          Math.hypot(a.x, a.y, a.z)
-        const minus = (
-          a: { x: number; y: number; z: number },
-          b: { x: number; y: number; z: number }
-        ): { x: number; y: number; z: number } => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })
-        // Reading i came out of a frame that lasted `took[i]`, so that is the time
-        // the step into it was given. A frame with no length to it — the very
-        // first, before the battle has been handed one — cannot be a rate.
-        const rates: { x: number; y: number; z: number }[] = []
-        for (let i = 1; i < seen.length; i++) {
-          const span = took[i]
-          if (!(span > 0)) continue
-          const step = minus(seen[i], seen[i - 1])
-          rates.push({ x: step.x / span, y: step.y / span, z: step.z / span })
-        }
-        const moving = rates.filter((one) => size(one) > 1e-6)
-        if (moving.length < 3) {
-          resolve({ score: 0, frames: seen.length, fps: 0 })
-          return
-        }
-        const jerks = rates.slice(1).map((one, i) => size(minus(one, rates[i])))
-        const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length
-        resolve({
-          score: mean(jerks) / mean(moving.map(size)),
-          frames: seen.length,
-          // …and how fast the app was actually drawing, which the readings
-          // are logged with.
-          fps: took.filter((one) => one > 0).length / took.reduce((a, b) => a + b, 0)
-        })
+      await heldClock.watch(
+        ms,
+        () => {
+          seen.push(pow.debug.facing())
+          took.push(pow.debug.frame())
+        },
+        every
+      )
+      const size = (a: { x: number; y: number; z: number }): number => Math.hypot(a.x, a.y, a.z)
+      const minus = (
+        a: { x: number; y: number; z: number },
+        b: { x: number; y: number; z: number }
+      ): { x: number; y: number; z: number } => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })
+      // Reading i came out of a frame that lasted `took[i]`, so that is the time
+      // the step into it was given. A frame with no length to it — the very
+      // first, before the battle has been handed one — cannot be a rate.
+      const rates: { x: number; y: number; z: number }[] = []
+      for (let i = 1; i < seen.length; i++) {
+        const span = took[i]
+        if (!(span > 0)) continue
+        const step = minus(seen[i], seen[i - 1])
+        rates.push({ x: step.x / span, y: step.y / span, z: step.z / span })
       }
-      requestAnimationFrame(sample)
-    })
-  }, ms)
+      const moving = rates.filter((one) => size(one) > 1e-6)
+      if (moving.length < 3) throw new Error(`the view moved on ${moving.length} frames of ${seen.length}: nothing to score`)
+      const jerks = rates.slice(1).map((one, i) => size(minus(one, rates[i])))
+      const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length
+      return {
+        score: mean(jerks) / mean(moving.map(size)),
+        frames: seen.length,
+        // …and how fast the app was drawing, which the readings are logged with.
+        fps: took.filter((one) => one > 0).length / took.reduce((a, b) => a + b, 0)
+      }
+    },
+    { ms, every: FRAME_AT_144 }
+  )
 
 test('the view comes down with the squad smoothly', async ({ app }) => {
   const { page } = app
@@ -142,6 +144,7 @@ test('the view comes down with the squad smoothly', async ({ app }) => {
   // the landing before it hands back — so the sampler watched a pig already
   // standing and passed without ever seeing a canopy.
   await openBattle(page, 'CAMP', Opening.Dropping)
+  await holdClock(page)
   const { score, frames, fps } = await roughness(page, 900)
   console.log(
     `opening drop: view roughness ${score.toFixed(3)} over ${frames} frames at ${fps.toFixed(0)} fps`
@@ -164,6 +167,7 @@ test('the view follows a walking pig smoothly', async ({ app }) => {
   await openBattle(page)
   await warp(page, FIRST.x, FIRST.z - 2000, 0)
   await beginTurn(page)
+  await holdClock(page)
 
   // The control reading. The acting pig is drawn BETWEEN steps
   // (three/battle.ts, `tween`), so a turn — which moves the view most — has to
@@ -190,11 +194,11 @@ test('the view rides a grenade smoothly — no step in what it is pointed at', a
   await weaponOut(page)
 
   // Charge and let go: the camera leaves the pig and rides the throw
-  // (three/battle.ts, `watch`). The clock is held for the charge and not for
-  // the ride: held, every frame is one step of the engine, and the stutter this
-  // looks for is of the frames that buy none or two.
+  // (three/battle.ts, `watch`).
+  await holdClock(page)
   await chargeAndFire(page, 18 * GAUGE_STEP)
-  await expect.poll(() => grenadesUp(page), { timeout: 4000 }).toBeGreaterThan(0)
+  await linesOver(page)
+  await advanceUntil(page, 'the grenade out of the hand', async () => (await grenadesUp(page)) > 0)
 
   const { score, frames, fps } = await roughness(page, 900)
   console.log(

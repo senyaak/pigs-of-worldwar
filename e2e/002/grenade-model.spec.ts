@@ -26,6 +26,7 @@ import { beginTurn, holding, nextTurn, press, release, warp, weaponOut } from '.
 import { chargeAndFire } from '../gauge'
 import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { openBattle } from '../load'
+import { linesOver } from '../sound'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
 import { parsePmg } from '../../src/lib/formats/pmg'
@@ -311,36 +312,30 @@ test('a thrown gas grenade is drawn as WE_SMOK2, and its mesh is on the canvas',
 /** CAMP's own ground, as the engine loads it. */
 const GROUND = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.PMG'))))
 
-/** Freeze the battle once the one live lob is lying: down on the ground and
- * bobbing, no more than that, for thirty drawn frames. How it went, for the
- * spec to read. */
-const freezeLying = (page: Page): Promise<string> =>
-  page.evaluate(
-    () =>
-      new Promise<string>((resolve) => {
-        const { pow } = window
-        if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
-        const { debug, battle } = pow
-        const heights: number[] = []
-        const sample = (): void => {
-          const [lob] = debug.grenades()
-          if (lob === undefined && heights.length > 0) return resolve('the lob went off before it lay still')
-          if (lob !== undefined) {
-            heights.push(lob.y)
-            const lately = heights.slice(-30)
-            // A bob is 7 high (exe: weapons/fire/grenade-centre.md § Where the
-            // centre stands), and the rest is the slope it may roll on. One
-            // over the top of its throw falls hundreds in half as long.
-            if (lately.length === 30 && Math.max(...lately) - Math.min(...lately) < 16) {
-              battle.pause(true)
-              return resolve('lying')
-            }
-          }
-          requestAnimationFrame(sample)
-        }
-        requestAnimationFrame(sample)
-      })
-  )
+/** Step the held clock until the one live lob is lying — down on the ground and
+ * bobbing, no more than that, for thirty frames, half a second — and freeze the
+ * battle there. */
+const freezeLying = (page: Page): Promise<void> =>
+  page.evaluate(async () => {
+    const { pow, heldClock } = window
+    if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
+    if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+    const { debug, battle } = pow
+    const heights: number[] = []
+    const lying = (): boolean => {
+      const [lob] = debug.grenades()
+      if (lob === undefined) throw new Error('the lob went off before it lay still')
+      heights.push(lob.y)
+      const lately = heights.slice(-30)
+      // A bob is 7 high (exe: weapons/fire/grenade-centre.md § Where the
+      // centre stands), and the rest is the slope it may roll on. One
+      // over the top of its throw falls hundreds in half as long.
+      return lately.length === 30 && Math.max(...lately) - Math.min(...lately) < 16
+    }
+    await heldClock.until('the lob out of the hand', () => debug.grenades().length > 0, 5_000)
+    await heldClock.until('the lob lying still', lying, 10_000)
+    battle.pause(true)
+  })
 
 /** Which heights over `ground` the lob's mesh covers on the canvas, straight
  * up through its middle: the frozen frame from level with it and beside it,
@@ -387,9 +382,12 @@ test('R2 (#678): a grenade lying on the ground hangs over it at half size, on th
   await expect.poll(() => holding(page)).toBe(GRENADE)
   await weaponOut(page)
   // A bare tap: it drops at the pig's feet and lies there out its fuse.
+  await holdClock(page)
   await press(page, 'fire')
   await release(page, 'fire')
-  expect(await freezeLying(page)).toBe('lying')
+  await linesOver(page)
+  await freezeLying(page)
+  await letClockGo(page)
 
   const [lob] = await lobMeshes(page)
   // World space: up is +y and a game z is a world −z.

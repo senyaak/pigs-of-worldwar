@@ -16,18 +16,24 @@ export const listenRecord = (core: UiCore, bus: BattleBus, putAway: () => void):
   const { state } = core
   /** The pig, when it is one of side 0's: the player's, in the campaign. */
   const ours = (id: PigId): Pig | undefined => state.game?.players[0]?.pigs.find((p) => p.id === id)
+  /**
+   * **A pig of OURS went down.** Its squad index is its slot in the save's
+   * roster — side 0 fields `squad.slice(0, fieldedAt(position))` in roster
+   * order — and the ORDER of this list is what `fell` encodes
+   * (lib/game/roster.ts). The KILLS are not counted here: they are the
+   * engine's scoreboard, read when the battle is put away (./open.ts, `leave`).
+   */
+  const down = ({ pig }: { pig: PigId }): void => {
+    const one = ours(pig)
+    if (one && !state.fallen.includes(one.index)) state.fallen.push(one.index)
+  }
   bus.on(
     handling({
-      // **A pig of OURS went down.** Its squad index is its slot in the
-      // save's roster — side 0 fields `squad.slice(0, fieldedAt(position))`
-      // in roster order — and the ORDER of this list is what `fell` encodes
-      // (lib/game/roster.ts). The KILLS are not counted here: they are the
-      // engine's scoreboard, read when the battle is put away (./open.ts,
-      // `leave`).
-      killed: ({ pig }) => {
-        const one = ours(pig)
-        if (one && !state.fallen.includes(one.index)) state.fallen.push(one.index)
-      },
+      killed: down,
+      // …and one taken off the field gets its order of death too: 51 SUICIDE's
+      // arm copies the team's count onto the pig and puts it up (0x47CC8A,
+      // `weapons/suicide.md`), as the death kind 4 does (0x46830C).
+      pigRemoved: down,
       // **THE LAST DUMMY IS DOWN.** The sergeant signs off — one of two lines,
       // by how many turns it took (lib/game/tutorial.ts) — over the beat the
       // engine holds the battle in.

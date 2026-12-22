@@ -9,7 +9,9 @@
 // the ones it wears in clip 27 once the pass is over.
 
 import { expect, test } from '../app'
-import { openBattle } from '../load'
+import { beginTurn, landed } from '../controller'
+import { holdClock } from '../heldClock'
+import { Opening, openBattle } from '../load'
 
 type Page = import('@playwright/test').Page
 
@@ -29,24 +31,22 @@ const actingId = async (page: Page): Promise<number> => {
   return face.id
 }
 
-/** Every frame for `seconds`: the clips the pig is in, and the mesh's bones in
- * 0x37 and in 27. */
+/** Every frame for `seconds` of the held clock: the clips the pig is in, and the
+ * mesh's bones in 0x37 and in 27. */
 const watch = (page: Page, id: number, seconds: number): Promise<Watched> =>
   page.evaluate(
-    ({ id, seconds }) =>
-      new Promise<Watched>((resolve) => {
-        const seen: Watched = { clips: [], opening: [], standing: [] }
-        const until = performance.now() + seconds * 1000
-        const look = (): void => {
-          const pose = window.pow!.debug!.poseOf(id)
-          if (pose.clip !== null && !seen.clips.includes(pose.clip)) seen.clips.push(pose.clip)
-          if (pose.clip === 0x37) seen.opening.push(pose.bones)
-          if (pose.clip === 27) seen.standing.push(pose.bones)
-          if (performance.now() >= until) resolve(seen)
-          else requestAnimationFrame(look)
-        }
-        look()
-      }),
+    async ({ id, seconds }) => {
+      const { heldClock } = window
+      if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
+      const seen: Watched = { clips: [], opening: [], standing: [] }
+      await heldClock.watch(seconds * 1000, () => {
+        const pose = window.pow!.debug!.poseOf(id)
+        if (pose.clip !== null && !seen.clips.includes(pose.clip)) seen.clips.push(pose.clip)
+        if (pose.clip === 0x37) seen.opening.push(pose.bones)
+        if (pose.clip === 27) seen.standing.push(pose.bones)
+      })
+      return seen
+    },
     { id, seconds }
   )
 
@@ -73,7 +73,12 @@ const apart = (opening: number[][][], standing: number[][][]): number => {
 test('R1: a human\'s pig opens its turn in clip 0x37, then stands about', async ({ app }) => {
   test.setTimeout(60_000)
   const { page } = app
-  await openBattle(page, 'LIBERATE')
+  // Opened dropping and stepped down, so that the watch starts on the turn's first
+  // frame: the pass is under two seconds long.
+  await openBattle(page, 'LIBERATE', Opening.Dropping)
+  await holdClock(page)
+  await landed(page)
+  await beginTurn(page)
   const id = await actingId(page)
   const seen = await watch(page, id, 8)
   test.info().annotations.push({

@@ -50,6 +50,8 @@ import { byId } from './dom'
 import type { Font } from './font'
 import { BLINK_1006, widget } from './frames'
 import { LEVEL_SELECT_ART, FRAMES_PER_ROW, drawLevelSelect, levelSelectLayout } from './levelSelectDraw'
+import { TitledKind } from './titleBox'
+import { titleFont } from './titlePrinter'
 import type { LevelSelectLayout } from './levelSelectDraw'
 import { launch, springSilent, still } from './springs'
 import type { Launch, Spring } from './springs'
@@ -164,6 +166,7 @@ export function initLevelSelect(handlers: {
   let bank: Bank = SILENT
   let art: SpriteSet | null = null
   let fonts: Record<Shade, Font> | null = null
+  let titled: Font | null = null
   let visible = false
   let loaded = false
 
@@ -301,8 +304,8 @@ export function initLevelSelect(handlers: {
 
   const draw = (): void => {
     const context = canvas.getContext('2d')
-    if (!context || !art || !fonts) return
-    drawLevelSelect(context, art, fonts, layout, {
+    if (!context || !art || !fonts || !titled) return
+    drawLevelSelect(context, art, fonts, titled, layout, {
       state,
       items: itemRows(state),
       list: listRows(state, sides, custom, fields),
@@ -380,6 +383,7 @@ export function initLevelSelect(handlers: {
         const [shared, sprites] = await Promise.all([loadFrontend(), loadSprites(LEVEL_SELECT_ART)])
         bank = shared.bank
         fonts = { [Shade.Lit]: shared.lit, [Shade.Plain]: shared.plain, [Shade.Dark]: shared.off }
+        titled = titleFont(TitledKind.LevelSelect, shared)
         art = sprites
       } catch (error) {
         reportFailure('loading MULTI-PLAYER SELECT LEVEL', error)

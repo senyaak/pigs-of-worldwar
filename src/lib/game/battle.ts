@@ -32,6 +32,7 @@ import type { ActionPress } from './battle/actionKey'
 import { doorBeat, doorThroughBlow } from './battle/doors'
 import { dressActing, dressBystanders, startingBeat } from './battle/dress'
 import { drivePig } from './battle/driving'
+import { menuBeat, tellMenu } from './battle/menuGate'
 import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton, refuseCharge } from './battle/firing'
@@ -439,13 +440,15 @@ export interface Battle {
   /**
    * …and whether SPEECH is switched on in the pause menu: with it off the
    * sergeant's turn-start arm says nothing and latches nothing (0x497FCE,
-   * lib/game/battle/handover.ts). The same road as the two above.
+   * lib/game/battle/handover.ts), and neither does his end-of-turn remark
+   * (0x498356, lib/game/battle/sargeBeat.ts). The same road as the two above.
    */
   setSpeechOn(on: boolean): void
   /**
    * …and whether the SKILL MENU is up: the exe's mode 10, which the clock's
    * line tells from normal mode (0x491753, lib/game/sargeMultiplayer.ts).
-   * The same road as the two above.
+   * The same road as the two above. The battle shuts it by itself too, and says
+   * so: `menuShut` (lib/game/battle/menuGate.ts).
    */
   setSkillMenu(up: boolean): void
   /** How full the power gauge is, 0..1 — or null when nothing in hand charges,
@@ -480,9 +483,10 @@ export interface Battle {
      * (lib/game/blastCamera.ts). */
     looking: boolean
     sights: boolean
-    /** The skill menu does not open: the acting pig stands in the water
-     * (0x468B90 at 0x492A29) or a planted charge's wait has run this turn
-     * (`[game+0x519]`, 0x492A36; lib/game/battle/view.ts `menuShut`). */
+    /** The skill menu does not open: the acting pig is off the ground, wedged,
+     * in the water or acting a skill out (0x468B90 at 0x492A29), or a planted
+     * charge's wait has run this turn (`[game+0x519]`, 0x492A36;
+     * lib/game/battle/view.ts `menuShut`). */
     menuShut: boolean
     /** The machine is playing this turn: input must drive nothing
      * (lib/game/ai.ts). */
@@ -775,6 +779,9 @@ export function createBattle(parts: BattleParts): Battle {
     // The clock's tick, in every beat: the exe's own block runs on each step
     // of the mode machine, after the clock's (lib/game/battle/clockTick.ts).
     tickBeat(core, delta)
+    // An open skill menu, whichever beat had the frame: the turn's end shuts it,
+    // and so does a pig that may no longer have one (lib/game/battle/menuGate.ts).
+    menuBeat(core)
     onChanged()
   }
 
@@ -819,7 +826,7 @@ export function createBattle(parts: BattleParts): Battle {
       state.speechOn = on
     },
     setSkillMenu(up) {
-      state.skillMenu = up
+      tellMenu(state, up)
     },
     charging: () => attack.gauge(game.currentPig.holding),
     aim: () => (weaponOf(state.holding).aims ? sights.angle() : null),

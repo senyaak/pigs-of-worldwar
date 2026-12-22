@@ -25,6 +25,7 @@
 import { existsSync } from 'node:fs'
 
 import { expect, test } from '../app'
+import { holdClock, letClockGo } from '../heldClock'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 
@@ -93,47 +94,27 @@ const SHOWN_FLOOR = 8
  * twelve frames (exe: 0x48A6D6..0x48A735). */
 const NEAR = 250
 
-/** Sow a droplet beside the pig and watch in the page from then on, freezing
- * the battle once it has had time to come down and has its flame up. The
- * droplet's id, or null with no row; `flameOutcome` says how it went. */
-const sowAndWatch = (page: Page): Promise<number | null> =>
+/** Sow a droplet beside the pig, step the held clock while it comes down, and
+ * freeze the battle on the frame its flame is up. */
+const sowAndFreeze = (page: Page): Promise<void> =>
   page.evaluate(
-    ({ frozenCount, beside, landed }) => {
+    async ({ frozenCount, beside, landed }) => {
       const { debug, battle } = (window as unknown as { pow: Pow }).pow
+      const { heldClock } = window
+      if (!heldClock) throw new Error('the clock is running: hold it before stepping it')
       const me = debug.currentPig()
-      const id = debug.sowDroplet(me.x + beside, me.z)
-      if (id === null) return null
-      const w = window as unknown as { __flame?: Promise<string> }
-      w.__flame = new Promise<string>((resolve) => {
-        const sown = performance.now()
-        const deadline = sown + 15_000
-        const sample = (): void => {
-          const [droplet] = debug.grenades()
-          const up = debug.dropletFlame().length
-          if (droplet === undefined) {
-            resolve(`the droplet ended before the look, with ${up} puffs up`)
-          } else if (performance.now() - sown >= landed && up >= frozenCount) {
-            battle.pause(true)
-            resolve('burning')
-          } else if (performance.now() >= deadline) {
-            resolve(`no flame in fifteen seconds: ${up} puffs up`)
-          } else {
-            requestAnimationFrame(sample)
-          }
-        }
-        requestAnimationFrame(sample)
-      })
-      return id
+      if (debug.sowDroplet(me.x + beside, me.z) === null) throw new Error('the droplet has no row')
+      const burning = (): boolean => {
+        const up = debug.dropletFlame().length
+        if (debug.grenades().length === 0) throw new Error(`the droplet ended before the look, with ${up} puffs up`)
+        return up >= frozenCount
+      }
+      await heldClock.advance(landed)
+      await heldClock.until(`${frozenCount} puffs of the flame up`, burning, 15_000)
+      battle.pause(true)
     },
     { frozenCount: FROZEN_COUNT, beside: BESIDE, landed: LANDED_MS }
   )
-
-const flameOutcome = (page: Page): Promise<string> =>
-  page.evaluate(() => {
-    const w = window as unknown as { __flame?: Promise<string> }
-    if (!w.__flame) throw new Error('nobody is watching the flame')
-    return w.__flame
-  })
 
 /** Where the frozen flame's particles are on the canvas, from one side: a grid
  * over the middle of each one's square, and the droplet's own centre last. */
@@ -237,10 +218,9 @@ test('R1 a fire-rain droplet burns where it lies, on the canvas, and goes out wi
   await openBattle(page, 'CAMP')
   expect(await puffsUp(page), 'no flame before a droplet').toBe(0)
 
-  const id = await sowAndWatch(page)
-  expect(id, 'the droplet has no row').not.toBeNull()
-  const outcome = await flameOutcome(page)
-  expect(outcome).toBe('burning')
+  await holdClock(page)
+  await sowAndFreeze(page)
+  await letClockGo(page)
 
   // Where the droplet lies, world space (Y up): the root turns game space half a
   // turn about x (three/battle.ts), so y and z change sign.

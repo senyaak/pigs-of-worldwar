@@ -91,6 +91,8 @@ test.describe('the departed side', () => {
     // (`damage/remains.md` § Kind 4).
     const side = run.game.players[1].pigs
     expect(side.every((pig) => pig.dead && pig.gone)).toBe(true)
+    // exe: 0x46823C — the dispatcher zeroes the health for every kind.
+    expect(side.map((pig) => pig.health)).toEqual(side.map(() => 0))
     expect(run.heard.filter((event) => event.kind === 'pigRemoved').map((event) => event.pig)).toEqual(side.map((pig) => pig.id))
     expect(run.heard.some((event) => ['remains', 'killed', 'blasted', 'died'].includes(event.kind))).toBe(false)
     expect(run.game.players[0].pigs.every((pig) => !pig.dead)).toBe(true)

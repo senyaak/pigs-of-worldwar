@@ -50,6 +50,7 @@ import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 import { TitledKind, titleBox } from './titleBox'
+import { titleFont } from './titlePrinter'
 
 /** The two screens' own canvases and titles: fetext 45 is LOAD and 79 SAVE
  * ARMY, the records' strings (`frontend/load-save.md`). */
@@ -190,6 +191,7 @@ function initSlotScreen(
 
   let art: SpriteSet | null = null
   let plain: Font | null = null
+  let titled: Font | null = null
   let loaded = false
   let visible = false
 
@@ -330,7 +332,7 @@ function initSlotScreen(
 
   const draw = (): void => {
     const context = canvas.getContext('2d')
-    if (!context || !art || !plain) return
+    if (!context || !art || !plain || !titled) return
     const sprites = art
     const font = plain
     const yOff = scaleY(y.value) - scaleY(REST.y)
@@ -371,10 +373,10 @@ function initSlotScreen(
     // (0x41B35E..0x41B379), mean 86, and nothing on the way to kind 8 changes
     // it (0x428C0C prints it as it stands).
     const title = feText(SCREENS[screen].title)
-    font.draw(
+    titled.draw(
       context,
       title,
-      centred(font, title, layout.text.title.x + wordsOff, layout.text.title.width),
+      centred(titled, title, layout.text.title.x + wordsOff, layout.text.title.width),
       layout.text.title.y + yOff
     )
 
@@ -442,6 +444,7 @@ function initSlotScreen(
       try {
         const [shared, sprites] = await Promise.all([loadFrontend(), loadSprites(ART)])
         plain = shared.plain
+        titled = titleFont(TitledKind.Load, shared)
         art = sprites
       } catch (error) {
         reportFailure(`loading the ${screen === SlotScreen.Load ? 'LOAD GAME' : 'SAVE ARMY'} screen`, error)

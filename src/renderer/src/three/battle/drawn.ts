@@ -2,11 +2,20 @@
 // the tween over everything else that moves, and the snapshot's own pigs.
 
 import type { Point } from '../../../../lib/game/pose'
+import { unseen } from '../../../../lib/game/snapshot'
 import type { PigShot } from '../../../../lib/game/snapshot'
 import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
 
 export const pigShot = ({ state }: SceneCore, id: number): PigShot | undefined => state.now.pigs.find((one) => one.id === id)
+
+/** The acting pig's model drawn, or not, as the engine has it, while the camera
+ * is on something else. A pig off the field has no model to draw. */
+export const drawActing = (core: SceneCore, active: Soldier | undefined): void => {
+  if (active === undefined) return
+  const shot = pigShot(core, active.pig.id)
+  active.node.visible = shot === undefined || !unseen(shot)
+}
 
 /** Where the acting pig stood at a step boundary — the two the picture is
  * drawn between. */

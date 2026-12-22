@@ -27,6 +27,7 @@ import type { EndCode } from './endOfGame'
 import type { Target } from './targets'
 import type { MotorAxis } from './gunMotor'
 import type { Building } from './indoors'
+import type { MenuShut } from './menuGate'
 import type { Pig } from './game'
 
 /**
@@ -363,9 +364,11 @@ export type BattleEvent =
    */
   | { kind: 'sideLeft'; side: number; line: number }
   /**
-   * A pig TAKEN OFF the map with nothing more: the death dispatcher's kind 4
-   * (0x499170 → 0x4680E0, `damage/remains.md` § Kind 4), a departed side's.
-   * No blast, no sound, no boots; the pig stops being drawn from here.
+   * A pig TAKEN OFF the map with nothing more (lib/game/health.ts, `remove`):
+   * the death dispatcher's kind 4 (0x499170 → 0x4680E0, `damage/remains.md`
+   * § Kind 4), a departed side's, or 51 SUICIDE's own arm (0x47CBDE,
+   * `weapons/suicide.md` § State 8). No `killed` and no `remains` come with it:
+   * no corpse, no boots; the pig stops being drawn from here.
    */
   | { kind: 'pigRemoved'; pig: PigId }
   /**
@@ -693,6 +696,9 @@ export type BattleEvent =
   /** …and the CURSOR stepped inside it — the tick the highlight moves on.
    * Play: "нет звука когда в инвентаре перемещаешь выделение вообще". */
   | { kind: 'menuMoved' }
+  /** …and it was shut by the battle, not by a key: its pig may no longer have
+   * one, or the turn ended under it (lib/game/battle/menuGate.ts). */
+  | { kind: 'menuShut'; by: MenuShut }
   /** …and something came OUT of it, into the pig's hands. The training
    * ground's script counts these (lib/game/tutorial.ts). */
   | { kind: 'chose'; skill: number }
