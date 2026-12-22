@@ -1,5 +1,6 @@
 // NETWORK: PLAYERS's typed line and the menus' UP and DOWN on records 47 and 48
-// (lib/game/network/line.ts, lobby.ts; issue #701 R2, R3, R8). Every value
+// (lib/game/network/line.ts, lobby.ts; issue #701 R2, R3, R8; ENTER, issue #719
+// R2). Every value
 // asserted is the exe's, cited beside it (`frontend/network-lobby.md` § The
 // keys on record 49, `frontend/network-connect.md` § What the five screens
 // share, in the disasm repo).
@@ -30,15 +31,20 @@ test('R8: BACKSPACE deletes, and on an empty line goes back; ESC goes back', { t
   expect(typeLine('ab', '\u001b')).toEqual({ line: 'ab', typed: LineTyped.Back })
 })
 
-test('R8: the line holds at most 106 characters; ENTER is the chat\'s', { tag: '@nodata' }, () => {
+test('R8: the line holds at most 106 characters', { tag: '@nodata' }, () => {
   // exe: 0x42ED26..0x42ED31 — a character is added only while the line is under
-  // 106. ENTER's send (0x42ED4D..0x42ED8A) is the chat, issue #719: here it
-  // leaves the line as it is.
+  // 106.
   expect(LINE_MOST).toBe(106)
   const full = 'a'.repeat(106)
   expect(typeLine(full, 'b')).toEqual({ line: full, typed: LineTyped.Kept })
   expect(typeLine('a'.repeat(105), 'b').line).toHaveLength(106)
-  expect(typeLine('hello', '\r')).toEqual({ line: 'hello', typed: LineTyped.Kept })
+})
+
+test('#719 R2: ENTER sends the line and clears it; on an empty line it does nothing', { tag: '@nodata' }, () => {
+  // exe: 0x42ED4D..0x42ED4F — an empty line returns; 0x42ED6B, 0x42ED8A — any
+  // other is sent and cleared.
+  expect(typeLine('hello', '\r')).toEqual({ line: '', typed: LineTyped.Sent })
+  expect(typeLine('', '\r')).toEqual({ line: '', typed: LineTyped.Kept })
 })
 
 test('R1, R3: UP and DOWN wrap over the rows; a screen of none ignores both', { tag: '@nodata' }, () => {

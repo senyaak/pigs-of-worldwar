@@ -854,6 +854,26 @@ and a mistake in it stops it. The remake handles every defect the same way
   `frontend/network-lobby.md`; #701. Built as the exe has it: `setLamp` and
   the session in `ui/network/session.ts`, pinned by
   `unit/networkLobby.spec.ts`. No patch is written.
+- **A message typed in a battle goes nowhere.** RETURN shuts the network
+  battle's chat line as if the message were sent, and it is not: the send asks
+  the front end's pointer to the network object (0x497ADC), which every way
+  into a battle clears (0x42EDDC), and a chat message that did reach another
+  machine's battle would be dropped there (0x46106D). Nothing says so to the
+  one who typed it. Source: `frontend/network-chat.md` § The battle: typing;
+  #719. Built as the exe has it: `typeBattleLine` in
+  `lib/game/network/battleLine.ts`, pinned by `unit/battleLine.spec.ts` and
+  `unit/networkLink.spec.ts` ([network-battle.md](network-battle.md)). No patch
+  is written: it would have to say where and how a message that arrives is
+  shown in a battle, and the exe has no picture of one.
+- **Small letters typed in a battle come out as slivers and accents.** The
+  network battle's chat line prints what is typed as it was typed
+  (0x45B80A..0x45B875), where the lobby's box makes capitals of it (0x431D90),
+  and the battle's font has no small letters: their places hold slivers, four
+  marks and accented capitals.
+  Source: `frontend/network-chat.md` § The battle: typing; #719. Built as the
+  exe has it: `battleLineShown` in `lib/game/network/battleLine.ts`, pinned by
+  `unit/battleLine.spec.ts` ([network-battle.md](network-battle.md)). No patch
+  is written.
 - **The network level list ignores the player count.** MULTI-PLAYER SELECT
   LEVEL in a network game offers the levels two sides can play whatever the
   game holds (0x428354..0x4283B5), so a four-player game is offered BOOM,

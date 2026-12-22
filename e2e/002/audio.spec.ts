@@ -28,6 +28,7 @@ import {
 } from '../../src/renderer/src/audio/battle'
 import { CLIP_NOISE_SOUNDS } from '../../src/renderer/src/audio/clipNoiseSounds'
 import { FAMILIES } from '../../src/renderer/src/audio/ambience'
+import { ClipNoise } from '../../src/lib/game/clipNoises'
 import { DEFAULT_ARM } from '../../src/lib/game/footsteps'
 import { turnSecondsFor } from '../../src/lib/game/turns'
 import { AI_START_SECONDS } from '../../src/lib/game/ai'
@@ -176,6 +177,10 @@ test('the pig is heard jumping and landing', async ({ app }) => {
   await expect.poll(() => bankArrived(page)).toBe(true)
   const beforeJump = (await heard()).length
   await tap(page, 'jump')
+  // From a stand the jump winds up first, clip 8, whose event 22 at frame 11 of
+  // its 14 is the heave's P_EXERT (exe: anim/key-events.js 8, 0x473C0A), and the
+  // launch's own snort follows at the clip's end (0x46C239..0x46C254).
+  //
   // exe: movement/landing.md § A plain landing is another routine — `Pig::Land`
   // plays I_PICKUP (0x470B0C) and then a footstep on the tile (0x470B19), which
   // is the ground's own file over the sand layer (anim/audio-events.md § THE
@@ -185,6 +190,7 @@ test('the pig is heard jumping and landing', async ({ app }) => {
       message: 'the jump and the landing'
     })
     .toEqual([
+      BATTLE_SOUNDS.exert.sound,
       BATTLE_SOUNDS.jump.sound,
       BATTLE_SOUNDS.land.sound,
       SURFACE_SOUNDS[surface] ?? SURFACE_DEFAULT,
@@ -521,7 +527,7 @@ test('#250 going into the shelter snorts, strains and scuffs; coming out snorts 
    * the player's own pig, whose turn opens on its line and not on a bank
    * sound (exe: anim/idle.md row 7, 0x4724E2; army/team-kind.md). */
   const since = async (from: number): Promise<string[]> => (await heard()).slice(from)
-  const snort = BATTLE_SOUNDS.doorSnort.sound
+  const snort = CLIP_NOISE_SOUNDS[ClipNoise.Snort2]
   const exert = BATTLE_SOUNDS.exert.sound
 
   // Against the CAMP SHELTER's long face, facing its middle (e2e/002/shelter.spec.ts).

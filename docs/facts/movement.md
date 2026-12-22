@@ -178,10 +178,12 @@
   The whoop of the celebrations 41 to 43, clip event 36, adds 8 (0x474243),
   behind the same end-of-game gate and one-in-four roll as its sound
   (0x4741BA..0x4741E5; `lib/game/clipNoises.ts`).
-- `[gap]` **Clip event 22's write is not built everywhere.** Its 50
-  (0x473C0F) is built on the throw's clip 19 (`lib/game/heave.ts`) and the
-  doorway's clip 7 (`lib/game/doorRows.ts`, [doors.md](doors.md)); on clips 8,
-  15, 21, 40, 42 and 43 it is #773.
+- `[exe]` **A heave tires a pig by 50** (0x473C0F), clip event 22: at a throw, a
+  standing jump, a blade's blow, a heavy weapon drawn, the doorway and three
+  clips more ([heave.md](heave.md)). It is the only charge a jump makes: no other
+  write of the counter is on its way (`weapons/fire/blast-fatigue-retraction.md`
+  lists them all), and the crouch and the flight drain it a frame at a time, as
+  standing does. So a jump off the run, which has no crouch, costs nothing.
 - `[gap]` **The turn ramp is not modelled.** The original accelerates a turn
   over eight frames to the 32/4096-of-a-circle cap that `TURN_SPEED` now is;
   here the cap applies from the first frame. A tenth of a second. Only the

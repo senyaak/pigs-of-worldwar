@@ -19,9 +19,14 @@
 //   steps run on this machine's clock with nobody's controls until the turn
 //   passes;
 // - OVER, the END OF GAME beat: each machine on its own.
+//
+// And it holds the battle's chat line, which is this machine's alone: nothing
+// of it is taped, sent or read by the rules (lib/game/network/battleLine.ts).
 
 import { Acting, flushRecords, putRecord } from '../../../../lib/game/network/records'
 import type { RecordBlock } from '../../../../lib/game/network/records'
+import { SHUT, battleLineShown, pageUp, typeBattleLine } from '../../../../lib/game/network/battleLine'
+import type { BattleLine } from '../../../../lib/game/network/battleLine'
 import { createNetBattle, heardHere, heardLeft, heardRecords, leavePortOf } from '../../../../lib/game/network/netBattle'
 import type { LeavePort } from '../../../../lib/game/network/netBattle'
 import { ringEmpty, ringTake } from '../../../../lib/game/network/ring'
@@ -83,6 +88,13 @@ export interface BattleLink {
   /** The tape this frame's calls go on, on this machine's own turns. */
   tape(): CommandTape | null
   role(): Role
+  /** Page Up, pressed on a pass the controls do not drive
+   * (input/battleInput.ts): the chat line opens, or shuts. */
+  chatKey(): void
+  /** A character typed into the chat line; a shut one takes none. */
+  chatType(char: string): void
+  /** The chat line as it is printed, or null while it is shut. */
+  chatShown(): string | null
   /** The battle over here: LEFT said to the others (0x4614C0 at 0x47E494),
    * and nothing heard any more. */
   left(): void
@@ -98,6 +110,7 @@ export function createBattleLink(parts: BattleLinkParts): BattleLink {
   /** The wait of a step with nothing to run on, or null while records come. */
   let stall: Stall | null = null
   let gaveUp = false
+  let line: BattleLine = SHUT
 
   const actingSide = (): number => {
     const game = parts.game()
@@ -156,40 +169,49 @@ export function createBattleLink(parts: BattleLinkParts): BattleLink {
     return () => actingSide() !== side || ending()
   }
 
+  /** The frame's steps, by what the battle is doing. */
+  const runSteps: BattleSteps['run'] = (delta, work) => {
+    const now = role()
+    if (now === Role.Local) {
+      const sound = work.sound()
+      work.setSound(sound)
+      const ran = work.update(delta, stopper())
+      send(putRecord(net.sender, net.own, { commands: tape.take(), sound, steps: ran }))
+      // The flush, when the turn that ends was this machine's (0x48F4C9).
+      if (role() !== Role.Local) send(flushRecords(net.sender, parts.patches.flushSlot))
+      return ran
+    }
+    if (now === Role.Remote) {
+      const side = actingSide()
+      const target = parts.target()
+      let ran = 0
+      while (target !== null && role() === Role.Remote && actingSide() === side) {
+        const entry = ringTake(net.rings[side])
+        if (entry === null) break
+        playCommands(entry.commands, target)
+        work.setSound(entry.sound)
+        ran += work.advance(entry.steps, stopper())
+      }
+      return ran
+    }
+    if (now === Role.Free) {
+      const free = (): boolean => role() !== Role.Free
+      return work.update(delta, free)
+    }
+    if (now === Role.Over) {
+      work.setSound(work.sound())
+      return work.update(delta)
+    }
+    return 0
+  }
+
   const steps: BattleSteps = {
     run(delta, work) {
-      const now = role()
-      if (now === Role.Local) {
-        const sound = work.sound()
-        work.setSound(sound)
-        const ran = work.update(delta, stopper())
-        send(putRecord(net.sender, net.own, { commands: tape.take(), sound, steps: ran }))
-        // The flush, when the turn that ends was this machine's (0x48F4C9).
-        if (role() !== Role.Local) send(flushRecords(net.sender, parts.patches.flushSlot))
-        return ran
-      }
-      if (now === Role.Remote) {
-        const side = actingSide()
-        const target = parts.target()
-        let ran = 0
-        while (target !== null && role() === Role.Remote && actingSide() === side) {
-          const entry = ringTake(net.rings[side])
-          if (entry === null) break
-          playCommands(entry.commands, target)
-          work.setSound(entry.sound)
-          ran += work.advance(entry.steps, stopper())
-        }
-        return ran
-      }
-      if (now === Role.Free) {
-        const free = (): boolean => role() !== Role.Free
-        return work.update(delta, free)
-      }
-      if (now === Role.Over) {
-        work.setSound(work.sound())
-        return work.update(delta)
-      }
-      return 0
+      const ran = runSteps(delta, work)
+      // The turn that starts is this machine's: the chat line shuts, and what
+      // was typed goes with it (`Game::NextTurn`, 0x48FB88).
+      if (role() === Role.Local) line = SHUT
+      return ran
     }
   }
 
@@ -240,6 +262,16 @@ export function createBattleLink(parts: BattleLinkParts): BattleLink {
     },
     tape: () => (role() === Role.Local ? tape : null),
     role,
+    chatKey() {
+      // The start's wait reads no key: the driver spins and never comes to the
+      // poll (0x47F986..0x47F9D9, 0x490220).
+      if (role() === Role.Waiting) return
+      line = pageUp(line)
+    },
+    chatType(char) {
+      line = typeBattleLine(line, char)
+    },
+    chatShown: () => battleLineShown(line),
     left() {
       stop()
       channel.say({ kind: SaidKind.Left })

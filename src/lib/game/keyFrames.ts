@@ -72,10 +72,11 @@ export function createKeyCursor<Row extends KeyRow>(
       // Absolute phase: it climbs past 4096 with every lap of a looping clip,
       // so a walk cycle's two steps come round again without any wrap
       // arithmetic. A COMMITTED clip is played through once and its last frame
-      // held, so it stops at the end instead (lib/game/anim.ts).
+      // held, so it stops at the end instead (lib/game/anim.ts) — on the last
+      // phase, short of the next lap, whose first row would else come round.
       const lap = frames / CLIP_FPS
       const reached = (worn.elapsed / lap) * PHASE_UNITS
-      const now = worn.once ? Math.min(reached, PHASE_UNITS) : reached
+      const now = worn.once ? Math.min(reached, PHASE_UNITS - 1) : reached
 
       const was = cursors.get(pig.id)
       // −1 rather than 0, so a row authored AT phase 0 — the run cycle's own
