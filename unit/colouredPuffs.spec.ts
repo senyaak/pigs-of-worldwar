@@ -105,7 +105,7 @@ const runMad = (
   madness.afflict(pig)
   if (released) madness.release(pigs)
   const loco = createLocomotion(query, acting.position.x, acting.position.z, 0)
-  for (let i = 0; i < frames; i++) run.update(FRAME_SECONDS, { acting, loco })
+  for (let i = 0; i < frames; i++) run.update(FRAME_SECONDS, { acting, loco, stepped: () => {} })
   return heard
 }
 

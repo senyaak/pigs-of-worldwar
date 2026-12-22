@@ -7,13 +7,14 @@ import { advanceCarry } from '../doorway'
 import type { Pig } from '../game'
 import { winded } from '../exertion'
 import { isDead, woundBand } from '../health'
-import { updateLocomotion } from '../locomotion'
+import { stepAhead, updateLocomotion } from '../locomotion'
 import { buildingTurns } from '../gunTurn'
 import { mountArmed, mountBarrel } from '../mounts'
 import { withPigs } from '../obstacles'
 import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
 import { turnGun } from './gun'
+import { stepIntoWalkers } from './homeThrow'
 import { driveHull } from './hull'
 import { pigMayAct } from './mayAct'
 import { committed } from './waits'
@@ -30,7 +31,7 @@ export const drivePig = (
     query,
     scenery,
     indoors,
-    mines,
+    mineTread,
     tumbles,
     emit,
     everyone,
@@ -113,6 +114,8 @@ export const drivePig = (
   // …and so does the WIND: 250 on the counter stands it in the same clip
   // (lib/game/exertion.ts).
   state.loco.winded = winded(acting)
+  const ahead = stepAhead(state.loco, query, scenery.obstacles, walking, delta)
+  const feet = state.loco.y
   updateLocomotion(
     state.loco,
     query,
@@ -184,6 +187,9 @@ export const drivePig = (
   } else if (gun && !committed(core)) {
     turnGun(core, gun, delta)
   }
+  // …and a pig walking home that the step ran into throws it, unless the step took
+  // it off its feet (lib/game/battle/homeThrow.ts).
+  if (ahead !== null && state.loco.airborne === null) stepIntoWalkers(core, acting, { ...ahead, y: feet })
   // Walking INTO a crate is how one is collected; there is no button — and a
   // pig standing in a shelter is not walking into anything.
   if (!sheltered) scenery.collect(acting)
@@ -194,18 +200,21 @@ export const drivePig = (
   // standing on (`[pig+0x382]`, lib/game/mines.ts). The trigger is one-shot, so
   // standing on the spot is safe once it has gone off, and the noise is the
   // whole warning the player gets.
+  //
+  // Which steps count is lib/game/mineTread.ts.
   for (const pig of everyone()) {
-    if (isDead(pig)) continue
-    if (pig === acting && state.loco.airborne !== null) continue
-    // …nor does one standing INSIDE a building, which is where the exe's own
-    // `[pig+0x382]` (feet down) would say the same thing.
-    if (indoors.inside(pig)) continue
+    // Nor does one standing INSIDE a building find any, which is where the
+    // exe's own `[pig+0x382]` (feet down) would say the same thing.
+    if (isDead(pig) || indoors.inside(pig)) {
+      mineTread.forget(pig)
+      continue
+    }
     // …nor does a pig a blast has THROWN find one in mid-air: the tile under a
     // flying pig is not the tile it is standing on (lib/game/tumble.ts). What
     // its body TOUCHES on the way is its flight's contact, which finds a mine
     // the frame it touches (lib/game/mineContact.ts).
-    if (tumbles.has(pig)) continue
-    if (mines.tread(pig.position.x, pig.position.z)) {
+    const down = !(pig === acting && state.loco.airborne !== null) && !tumbles.has(pig)
+    if (mineTread.step(pig, down)) {
       emit({ kind: 'mineTripped', at: { ...pig.position } })
     }
   }

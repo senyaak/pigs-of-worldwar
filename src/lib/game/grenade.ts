@@ -853,9 +853,12 @@ export interface Shard {
  * where there is not — and `lobs.ts` need only push them in the order given
  * for `head()` to be looking at the right thing.
  */
-export function shardsOf(row: Lob, heading: number): Shard[] | null {
-  const scatter = row.scatter
-  if (!scatter) return null
+export const shardsOf = (row: Lob, heading: number): Shard[] | null =>
+  row.scatter === undefined ? null : scattered(row.scatter, heading)
+
+/** …and the same for a scatter that is no lob's: the anti-personnel mine's
+ * (lib/game/trippedMine.ts). */
+export function scattered(scatter: Scatter, heading: number): Shard[] {
   const from = scatter.seeded ? heading : 0
   const ring: Shard[] = []
   // The super steps its yaw DOWN by 0x800 (0x4338AF `sub`) where the others
@@ -879,6 +882,17 @@ export function shardsOf(row: Lob, heading: number): Shard[] | null {
   }
   return [up, ...ring]
 }
+
+/**
+ * The children of a burst in the order the destructor MADE them. `shardsOf`
+ * hands the camera's one first, and the exe makes that one LAST: the cluster's
+ * vertical on the fifth pass (0x4329B0), the super's second airburst
+ * (0x433907), the mortar's third shell (0x433C45) — so the order made is the
+ * head moved to the end (`weapons/missiles.md` § Which shots one press
+ * reaches).
+ */
+export const inOrderMade = <T>(children: readonly T[]): T[] =>
+  children.length > 1 ? [...children.slice(1), children[0]] : [...children]
 
 /**
  * The explosives a pig PLANTS rather than throws — 35 MINE, 36 ANTI-PERSONNEL
