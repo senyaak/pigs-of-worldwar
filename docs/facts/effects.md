@@ -264,7 +264,11 @@
   not read (`effects/hoof-puff.md` § Open, senyaak/pigs-disasm#81).
   `lib/game/hoofPuff.ts` holds the table, `lib/game/footsteps.ts`
   puts the hoof's point on the step, and `three/hoofPuffs.ts` draws each record the
-  way every cloud is drawn (`three/cloudSprite.ts`, `LIT` included). The second
+  way every cloud is drawn (`three/cloudSprite.ts`, `LIT` included). Not built: the
+  exe's record is a flat square with no image, added to the picture (`effects/cloud.md`,
+  0x489FED, 0x489FF5), and a cloud's here wears the soft blob, a dark one laid over.
+  So the ground shows through a record's rim, the more the fewer pixels it is across
+  (`e2e/002/hoof-puff.spec.ts`, `SIDES`). The second
   register the switch loads goes to the controller on a landing, never on a walk
   (0x47549D), and is not built. Two choices are the remake's own, neither of them
   something the player sees: the puffs live beside the scene rather than in the

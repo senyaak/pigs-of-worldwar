@@ -228,7 +228,7 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // nothing at all, and a round the water put out has already made its
       // noise — `doused`, below (lib/game/bullets.ts carries the verdict).
       // …unless the arm that ended it played its own: a dart on dry ground,
-      // `dartGrounded`, below.
+      // `dartGrounded`, or a flame, `flameOut`, below.
       shotLanded: ({ at, hit, ownSound }) => {
         if (hit === 'air' || hit === 'water' || ownSound) return
         play(hit === 'flesh' ? BATTLE_SOUNDS.hitFlesh : BATTLE_SOUNDS.hitHard, at)
@@ -236,6 +236,9 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // A DART ending on dry ground: the landscape handler's I_BULIT1 at
       // 100/100 (0x43806C..0x4380FC, lib/game/dart.ts).
       dartGrounded: ({ at }) => play(BATTLE_SOUNDS.dartGround, at),
+      // A FLAME going out, at its life or on what it met: its destructor's
+      // FT_GRASS at 100/100 (0x434E1E, lib/game/bullets.ts).
+      flameOut: ({ at }) => play(BATTLE_SOUNDS.flameOut, at),
       // A PIG hurting: `pig` is only on the event when the body is one — a
       // dummy takes its points in silence.
       // …with the SQUEAL, `0x59 + (rand & 1)` — the exe's one pain noise,
