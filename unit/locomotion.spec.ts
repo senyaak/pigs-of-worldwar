@@ -556,11 +556,11 @@ test('R1 #537: a MAD pig thrown out of a wall faces the throw', { tag: '@nodata'
   // exe: movement/flight-spin.md § The other turns, weapons/gas.md § MADNESS —
   // `Pig::EjectFromWall` turns the pig to the bearing it throws it along
   // (vtbl+0x48, 0x46FCAB) only while the madness timer is up and the pig is
-  // released (0x46FC85, 0x46FC9A); `facesThrow` is that test, written by the
+  // released (0x46FC85, 0x46FC9A); `loose` is that test, written by the
   // madness's run (lib/game/madRun.ts).
   const face = wallFace()
   const s = createLocomotion(face, 0, 1024 - 256, NORTH)
-  s.facesThrow = true
+  s.loose = true
   run(s, face, { walk: 1 }, fromExeFrames(EJECT_FRAMES) + 1, (t) => t.airborne !== null)
   expect(s.airborne?.ejected, 'thrown out').toBe(true)
   // Downhill is south here: the throw's bearing, and the pig faces it — the
@@ -577,7 +577,7 @@ test('R1 #537: a mad pig landing in a wall is thrown out facing the throw', { ta
   // arrival, under the 0x32 the arm tests — so the throw's bearing is east.
   const tilted = terrain((x) => -x / 64, () => ({ type: 0x80, slip: 0 }))
   const s = createLocomotion(tilted, 0, 0, NORTH)
-  s.facesThrow = true
+  s.loose = true
   s.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null, hurled: true }
   s.y = tilted.height(0, 0) - 10
   run(s, tilted, {}, 1, (t) => t.airborne?.ejected === true)
@@ -611,7 +611,7 @@ test('R1 #537: on flat wall ground the throw is +x or -x by the triangle, and on
   const flat = terrain(() => 0, () => ({ type: 0x80, slip: 0 }))
   const thrownFrom = (x: number, z: number, mad: boolean): LocomotionState => {
     const s = createLocomotion(flat, x, z, NORTH)
-    s.facesThrow = mad
+    s.loose = mad
     s.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null, hurled: true }
     s.y = flat.height(x, z) - 10
     run(s, flat, {}, 1, (t) => t.airborne?.ejected === true)

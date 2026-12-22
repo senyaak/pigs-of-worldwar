@@ -12,6 +12,8 @@
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import type { BattleCore } from '../src/lib/game/battle/core'
+import { tireEveryone } from '../src/lib/game/battle/exertion'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { NO_BODY } from '../src/lib/game/body'
@@ -27,6 +29,7 @@ import { NO_POSE } from '../src/lib/game/pose'
 import type { Random } from '../src/lib/game/random'
 import { createTumbles } from '../src/lib/game/tumble'
 import { walkGrantFor } from '../src/lib/game/walkGrant'
+import { createWalkHome } from '../src/lib/game/walkHome'
 import { terrain } from './fixture'
 
 const pigAt = (x: number, z: number, id = 1): Pig =>
@@ -84,7 +87,8 @@ const field = (random: Random = CALM): Field => {
     random,
     pose: NO_POSE,
     wear: (pig, clip) => worn.set(pig.id, clip),
-    emit: (event) => heard.push(event)
+    emit: (event) => heard.push(event),
+    homeLegs: () => null
   })
   // The acting pig stands far off, out of everything, on the battle's own state.
   const acting = pigAt(-6000, -6000, 99)
@@ -317,6 +321,92 @@ test.describe('the gas bypass: MADNESS alone skips the wound', () => {
   })
 })
 
+test.describe('#781: a pig walking home goes mad', () => {
+  /** A wounded pig past the line on flat ground, the walk home and the madness's
+   * run over it in the battle's order (lib/game/battle.ts), and its counter. */
+  const outside = (): {
+    pig: Pig
+    madness: ReturnType<typeof createMadness>
+    home: ReturnType<typeof createWalkHome>
+    frame: () => { gone: number; tired: number; clip: number | undefined }
+  } => {
+    const query = terrain(() => 0)
+    const pig = pigAt(-14000, 256)
+    pig.health = HOBBLED_AT
+    pig.heading = Math.PI / 2
+    const acting = pigAt(-6000, -6000, 99)
+    const pigs = [acting, pig]
+    const loco = createLocomotion(query, acting.position.x, acting.position.z, 0)
+    const worn = new Map<Pig['id'], number>()
+    const wear = (one: Pig, clip: number): void => void worn.set(one.id, clip)
+    const adopt = (): void => {
+      throw new Error('nobody flies here')
+    }
+    const madness = createMadness(() => {})
+    const shared = { pigs: () => pigs, query, riding: () => false, wear, emit: (): void => {} }
+    const home = createWalkHome({
+      ...shared,
+      obstacles: { ...NO_OBSTACLES, live: () => [] },
+      training: false,
+      tumbles: { has: () => false, aloft: () => false, adopt, flight: () => undefined, drop: () => {} },
+      worn: (one) => worn.get(one.id) ?? null,
+      soaked: () => 0,
+      mad: madness.mad,
+      asks: (one) => run.asks(one)
+    })
+    const run = createMadRun({
+      ...shared,
+      obstacles: NO_OBSTACLES,
+      madness,
+      tumbles: { has: () => false, adopt },
+      random: CALM,
+      pose: NO_POSE,
+      homeLegs: home.legs
+    })
+    const core = { game: { currentPig: acting }, walkHome: home, madRun: run, everyone: () => pigs, state: { loco } }
+    return {
+      pig,
+      madness,
+      home,
+      frame() {
+        const [from, had] = [pig.position.x, pig.exertion]
+        home.update(FRAME_SECONDS, { acting, walkAway: false, loco, fall: adopt, stepsTo: () => {} })
+        run.update(FRAME_SECONDS, { acting, loco })
+        tireEveryone(core as unknown as BattleCore, FRAME_SECONDS)
+        return { gone: pig.position.x - from, tired: pig.exertion - had, clip: worn.get(pig.id) }
+      }
+    }
+  }
+
+  test('R2: it keeps the wounded clip and the two a frame, on one stride a frame, now at full speed', { tag: '@nodata' }, () => {
+    const { pig, madness, home, frame } = outside()
+    for (let i = 0; i < 60 && !home.walking(pig); i++) frame()
+    frame()
+    frame()
+    const whole = walkSpeed(walkGrantFor(pig.record)) * FRAME_SECONDS
+    const step = (label: string, gone: number): void => {
+      const now = frame()
+      expect(now.gone, label).toBeCloseTo(gone, 3)
+      // exe: movement/walk-speed.md, 0x46B254 + 0x46C5C6 — two a frame in clip 1.
+      expect(now.tired, label).toBeCloseTo(2, 9)
+      expect(now.clip, label).toBe(ANIM.RUN_WOUNDED)
+    }
+    step('sane', whole * WOUND_SPEED[1])
+    // Caught while the canister flies: not released, the wound's cut stands
+    // (0x46AD25), and state 2 walks on (0x46E106).
+    madness.afflict(pig)
+    for (let i = 0; i < 3; i++) step('mad, not released', whole * WOUND_SPEED[1])
+    madness.release([pig])
+    // The arm's own request comes a frame after its test (0x46D46B..0x46D47C).
+    frame()
+    // exe: weapons/gas.md, 0x46D47C and 0x46E10A — the arm and state 2 ask for the
+    // same 0x40 and raise the same bit, which one update spends: one stride; the
+    // wound's cut is skipped (0x46AD25) and clip 1 is kept, mad or not
+    // (0x46C452..0x46C466).
+    for (let i = 0; i < 3; i++) step('mad and released', whole)
+  })
+})
+
 test.describe('#537: thrown out of a wall, a mad pig faces the throw', () => {
   /** Ground rising 2 units per unit north of z = 1024, every tile on it a whole
    * wall (the locomotion spec's face): a pig running north is wedged in it,
@@ -344,7 +434,8 @@ test.describe('#537: thrown out of a wall, a mad pig faces the throw', () => {
       random: CALM,
       pose: NO_POSE,
       wear: () => {},
-      emit: () => {}
+      emit: () => {},
+      homeLegs: () => null
     })
     const loco = createLocomotion(query, acting.position.x, acting.position.z, 0)
     madness.afflict(pig)
@@ -363,16 +454,16 @@ test.describe('#537: thrown out of a wall, a mad pig faces the throw', () => {
     const { madness, acting, loco, frames, pigs } = field()
     frames(1)
     // exe: 0x46FC85..0x46FC9A — a sane pig keeps its facing.
-    expect(loco.facesThrow, 'sane').toBe(false)
+    expect(loco.loose, 'sane').toBe(false)
     madness.afflict(acting)
     frames(1)
-    expect(loco.facesThrow, 'mad, the canister still flying: not released').toBe(false)
+    expect(loco.loose, 'mad, the canister still flying: not released').toBe(false)
     madness.release(pigs)
     frames(1)
-    expect(loco.facesThrow, 'mad and released').toBe(true)
+    expect(loco.loose, 'mad and released').toBe(true)
     madness.cure(acting.id)
     frames(1)
-    expect(loco.facesThrow, 'healed').toBe(false)
+    expect(loco.loose, 'healed').toBe(false)
   })
 
   test('R1: a mad pig\'s flight that lands in a wall throws it out facing the throw', { tag: '@nodata' }, () => {
