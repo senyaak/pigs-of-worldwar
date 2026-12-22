@@ -8,14 +8,18 @@
 // where it lies when its fuse runs out: its destructor makes nothing
 // (0x4357F9). lib/game/lobs.ts flies it; this is its touch.
 //
+// The exe's arms for it take kind 22 (0x16) beside 21, but only 21 is a
+// droplet: 22 is never built, no call of the constructor 0x431F00 handing it
+// id 410 (`weapons/fire/projectile-builders.md`).
+//
 // - A PIG that touches one is the pig's arm 0x477DAD of `Pig::OnHitObject`
-//   for kinds 0x15 and 0x16 (`weapons/fire/contact-toss.md`): 25 points, the
-//   smoke word raised to 125, and — when the pig is not in states 5..8 — it is
-//   lifted 50 and thrown 96 a frame at 900/4096 of a turn along the bearing
-//   from the droplet, knocked down. The droplet ends the same frame
-//   (0x477FEE, `[proj+0x31]` = 1). `scorch`.
+//   (`weapons/fire/contact-toss.md`): 25 points, the smoke word raised to 125,
+//   and — when the pig is not in states 5..8 — it is lifted 50 and thrown 96 a
+//   frame at 900/4096 of a turn along the bearing from the droplet, knocked
+//   down. The droplet ends the same frame (0x477FEE, `[proj+0x31]` = 1).
+//   `scorch`.
 // - ANOTHER PROJECTILE that touches one goes off: its own contact handler
-//   sends any kind but 21 that a kind 21 or 22 touches to state 6
+//   sends any kind but 21 that a droplet touches to state 6
 //   (0x438401 → 0x43841E → 0x43845C, `weapons/projectile-contacts.md`
 //   § Meeting another projectile). `touchesDroplet`.
 // - The droplet itself ENDS on a mine or charge of kinds 38..41 (0x438429)
@@ -51,11 +55,12 @@ export const DROPLET_KIND = 21
 
 /**
  * The kinds that are drawn as NOTHING: the constructor's arm 0x4324BB, which
- * kinds 21 and 22 take (`[0x4326E8]`, `[0x4326E9]` both 0), hangs their flame
- * on them and clears `[obj+0x30]` (0x4324F2), the gate of the object draw
- * loop, so neither the model nor the shadow behind it is drawn; and it hangs
- * no other trail (`effects/fire-rain-flame.md` § The spawn). The flame is
- * lib/game/dropletFlame.ts.
+ * its byte map gives the droplet's 21 and 22 (`[0x4326E8]`, `[0x4326E9]` both
+ * 0), hangs the flame on it and clears `[obj+0x30]` (0x4324F2), the gate of the
+ * object draw loop, so neither the model nor the shadow behind it is drawn; and
+ * it hangs no other trail (`effects/fire-rain-flame.md` § The spawn). The flame
+ * is lib/game/dropletFlame.ts. Kind 22 is only in the map: the exe never builds
+ * one (0x431F00, `weapons/fire/projectile-builders.md`).
  */
 export const UNDRAWN_KINDS: ReadonlySet<ProjectileKind> = new Set([21, 22])
 

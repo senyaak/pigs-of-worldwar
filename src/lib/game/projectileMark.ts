@@ -29,11 +29,13 @@ import { fromExeY } from './terrain'
 /**
  * The kinds whose row puts them in state 1, the FUSE, and so under the
  * countdown: `[+0xA2]` = 2, entered at 0x4369ED once the arming count runs out
- * (or at once, 0x43203C). The grenade family 24..33, kinds 3, 21, 22 and 37 —
- * though 21 and 22 are never drawn, so print nothing (`lobMark`) —
+ * (or at once, 0x43203C). The grenade family 24..33, kinds 3, 21 and 37 —
+ * though 21 is never drawn, so prints nothing (`lobMark`) —
  * the trodden mine 40/41, and TNT and SUPER TNT 52/53 (the same section of the
- * same note). A contact round sits in state 2 and a rocket in 4: neither is
- * here, and neither carries text.
+ * same note). Kind 22 is in the set because its row (0x4C23A0) says the fuse
+ * too, but the exe never builds one: no call of the constructor 0x431F00 hands
+ * it id 410 (`weapons/fire/projectile-builders.md`). A contact round sits in
+ * state 2 and a rocket in 4: neither is here, and neither carries text.
  */
 export const FUSED_KINDS: ReadonlySet<number> = new Set([
   3, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 37, 40, 41, 52, 53
