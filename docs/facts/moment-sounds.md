@@ -31,7 +31,9 @@ the pitch percentages of nominal. The corpse's own noises are
   clip carries key-frame event 45, whose drawing arm plays 98 `S_UNHOLS` at
   60/130 (0x474662): frame 11 of clip 12, 3 of 13, 1 of 14, 7 of 15, 6 of 17,
   9 of 18 (`anim/key-events.js`). `lib/game/weaponDraw.ts` announces `drew`
-  as the clip of the skill in hand crosses its row. Specs
+  as the clip of the skill in hand crosses its row. A pig inside a mount plays no
+  draw clip, so none of it is heard there (0x4690D5..0x4690DB;
+  `lib/game/battle/hands.ts`). Specs
   `unit/weaponDraw.spec.ts`, `unit/momentSounds.spec.ts`,
   `e2e/002/audio.spec.ts`.
 - `[exe]` **A skill whose byte +8 is clear plays no draw clip** (0x493BC8):

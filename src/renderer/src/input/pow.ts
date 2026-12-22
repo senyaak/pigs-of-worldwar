@@ -872,6 +872,7 @@ declare global {
       netPlayers?: BarScreenView & {
         type(char: string): void
         line(): string
+        log(): string[]
         lamps(): boolean[]
         held(): boolean
         hosting(): boolean
@@ -1017,6 +1018,9 @@ declare global {
        * battle is doing this frame — `Waiting`, `Local`, `Remote`, `Free` or
        * `Over` — and whether the frame is held (ui/network/battleLink.ts). */
       netBattle?(): { role: string; holding: boolean } | null
+      /** A network battle's chat line: what is printed while it is open, or
+       * null, and a character typed into it (lib/game/network/battleLine.ts). */
+      chatLine?: { shown(): string | null; type(char: string): void }
       /** Every training clip spoken this battle, in order — the tutorial
        * script runs on speech, so this is how it is watched (ui/battle.ts). */
       spoken?(): number[]

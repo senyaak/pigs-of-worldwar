@@ -125,25 +125,22 @@ export type BattleEvent =
   | { kind: 'scorched'; pig: PigId; frames: number }
   /** …and a smoking pig let a puff go here, effect 0x26 (lib/game/hurtPuff.ts). */
   | { kind: 'smoked'; pig: PigId; at: Point }
-  /** A pig HEAVED: clip event 22 of its throw or of the doorway's clip 7, the
-   * grunt played where the snout's emitter put it (0x473C0A,
+  /** A pig HEAVED: clip event 22, its throw's, its jump's, the doorway's and
+   * five clips' more, the grunt played where the snout's emitter put it, at the
+   * volume and pitch the arm rolled off the battle's stream (0x473C0A,
    * `weapons/fire/throw-sounds.md`; lib/game/heave.ts, lib/game/doorRows.ts).
    * `at` is the snout on a cold map, the body's middle otherwise. */
-  | { kind: 'exerted'; pig: PigId; at: Point }
+  | { kind: 'exerted'; pig: PigId; volume: number; pitch: number; at: Point }
   /** A WINDED pig panted: clip event 25 with its fatigue over 201, 48
    * `P_BREAT2` at `volume` (half the fatigue over 200, up to 40) and `pitch`
    * (97..104, off the battle's stream), at the body (0x473CE1,
    * `anim/audio-events.md`; lib/game/panting.ts). */
   | { kind: 'panted'; pig: PigId; volume: number; pitch: number; at: Point }
-  /** A pig SNORTED, going through a door: clip 7's event 16, 88 `P_SNORT2`
-   * played where the snout's emitter put it (0x473999 → 0x473DEB,
-   * `anim/moment-sounds.md` § Going in and coming out; lib/game/doorRows.ts). */
-  | { kind: 'snorted'; pig: PigId; at: Point }
   /** …and on a cold, night, ominous or sunrise map breathed out a puff there,
    * effect 0x10, drifting `drift` a frame (0x4754F0; lib/game/snoutBreath.ts,
    * lib/game/hurtPuff.ts). */
   | { kind: 'breathed'; pig: PigId; at: Point; drift: Point }
-  /** A pig's CLIP made one of its own noises: a key-frame event of 20..66,
+  /** A pig's CLIP made one of its own noises: key-frame event 16 or one of 20..66,
    * `noise` the bank's index, at the volume and pitch the arm rolled off the
    * battle's stream, at the point its emitter handed back
    * (`anim/clip-event-sounds.md`; lib/game/clipNoises.ts). */

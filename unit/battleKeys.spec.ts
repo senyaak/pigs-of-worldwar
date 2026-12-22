@@ -47,7 +47,10 @@ test.describe('R1 the defaults', () => {
 
   test('each of the sixteen words answers its own key', { tag: '@nodata' }, () => {
     expect(DEFAULTS.map(([code]) => SCAN_CODES.get(code))).toEqual(KEY_DEFAULTS)
-    for (const [code, action] of DEFAULTS) expect(key(code), code).toEqual([action])
+    // PAGE UP is the network battle's chat key too, the test below.
+    for (const [code, action] of DEFAULTS) {
+      expect(key(code), code).toEqual(code === 'PageUp' ? [action, 'chatLine'] : [action])
+    }
   })
 
   test('R3 every other key is bound to nothing: C, G, F11 and F12 among them', { tag: '@nodata' }, () => {
@@ -76,6 +79,14 @@ test.describe('the bindings in force', () => {
     storeKey(bindings, 5, 0x1c)
     expect(key('Enter')).toEqual(['fire'])
     expect(key('Space')).toEqual(['skills'])
+  })
+
+  test('PAGE UP is the chat key whatever it is bound to, and no other key is', { tag: '@nodata' }, () => {
+    // exe: 0x45D8F2..0x45D918 — DirectInput's key 0xC9 asked for by itself,
+    // beside the sixteen words. ANGLE UP (row 10) goes to KeyJ here.
+    storeKey(bindings, 10, 0x24)
+    expect(key('PageUp')).toEqual(['chatLine'])
+    expect(key('KeyJ')).toEqual(['aimUp'])
   })
 
   test('one key can hold two words, and does both', { tag: '@nodata' }, () => {

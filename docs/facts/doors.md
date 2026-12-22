@@ -70,9 +70,9 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   the same way (0x46A238..0x46A25C) and sounds the same as one coming out; so
   does the passenger the remake's EJECT PIG puts out on clip 7 from 1950
   (`lib/game/ejectPig.ts`). `lib/game/doorRows.ts`
-  (`snorted`, `exerted`, `strained`), the scuff `FOOTFALLS[7]` in
-  `lib/game/footsteps.ts`; the cues `doorSnort`, `exert`, `fart1..3` in
-  `audio/battle.ts`. Specs `unit/doorRows.spec.ts`, `unit/momentSounds.spec.ts`,
+  (the `clipNoise` of `snort`, `exerted`, `strained`), the scuff `FOOTFALLS[7]` in
+  `lib/game/footsteps.ts`; the cues `exert`, `fart1..3` in
+  `audio/battle.ts`, the snort's in `audio/clipNoiseSounds.ts`. Specs `unit/doorRows.spec.ts`, `unit/momentSounds.spec.ts`,
   `e2e/002/audio.spec.ts`.
 - `[exe]` **Event 43's fart lets a green puff go off the rump**, on the same
   half of the coin, before the sound (0x4754F0(4, 0, 6) at 0x474451, effect

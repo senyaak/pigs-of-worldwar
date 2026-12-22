@@ -13,8 +13,8 @@
 // - a PLAYER as the lobby shows it: its id, which orders the slots (0x460E40),
 //   its name, and its data, the team record it set (SetPlayerData, 0x460D80);
 // - what one machine SAYS to the others: READY and NOT READY (types 0 and 1,
-//   0x461450) and the start block (type 3, 0x4613F0); in the battle, HERE
-//   (type 2), the acting machine's records (types 4 and 5, carrying the
+//   0x461450), a line of the lobby's chat (type 6, 0x461430) and the start
+//   block (type 3, 0x4613F0); in the battle, HERE (type 2), the acting machine's records (types 4 and 5, carrying the
 //   remake's own record, lib/game/network/frameRecord.ts) and LEFT (type 7)
 //   (`frontend/network-messages.md`);
 // - a player GONE from the game, DirectPlay's DPSYS_DESTROYPLAYERORGROUP
@@ -80,6 +80,8 @@ export enum SaidKind {
   NotReady = 'notReady',
   /** Type 3: the host started the battle (0x4613F0). */
   Start = 'start',
+  /** Type 6: a line of the lobby's chat (0x461430 at 0x42ED6B). */
+  Chat = 'chat',
   /** Type 2: this machine's battle is up, sent at the driver's first pass
    * (0x461490 at 0x47F974). */
   Here = 'here',
@@ -95,6 +97,7 @@ export type Said =
   | { kind: SaidKind.Ready }
   | { kind: SaidKind.NotReady }
   | { kind: SaidKind.Start; start: StartBlock }
+  | { kind: SaidKind.Chat; text: string }
   | { kind: SaidKind.Here }
   | { kind: SaidKind.Records; block: RecordBlock<FrameRecord> }
   | { kind: SaidKind.Left }

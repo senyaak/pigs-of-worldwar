@@ -462,14 +462,15 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   sniff: { sound: 'P_SNIFF', volume: 100, pitch: 100, place: Place.Point },
   /**
-   * A pig HEAVING into a throw — clip 19's key-frame event 22, at frame 10
-   * (lib/game/heave.ts). DECODED, mix and all: the arm plays index **0x3D**,
-   * 61 **P_EXERT**, at a volume of `0x28 + (rand & 0xF)`, 40..55, and a pitch
-   * of `0x5A + (rand & 0x1F)`, 90..121 (0x473C0A,
-   * `weapons/fire/throw-sounds.md`). The volume's spread is sixteen steps taken
-   * off its top.
+   * A pig HEAVING — key-frame event 22, on a throw, a standing jump, a blade, a
+   * heavy weapon drawn and more (lib/game/heave.ts). DECODED, mix and all: the
+   * arm plays index **0x3D**, 61 **P_EXERT** (0x473C0A,
+   * `weapons/fire/throw-sounds.md`). Its volume and pitch ride the `exerted`
+   * event — `0x28 + (rand & 0xF)`, 40..55, and `0x5A + (rand & 0x1F)`, 90..121,
+   * off the battle's stream — so the 55 and 90 here are only the loudest and the
+   * lowest of them.
    */
-  exert: { sound: 'P_EXERT', volume: 55, pitch: 90, jitter: 31, duck: 15, place: Place.Point },
+  exert: { sound: 'P_EXERT', volume: 55, pitch: 90, place: Place.Point },
   /**
    * A WINDED pig panting — key-frame event 25 on the run cycle and four clips
    * more, once its fatigue is over 201 (lib/game/panting.ts). DECODED: the arm
@@ -479,15 +480,6 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * 97 here are only the loudest and the lowest of them.
    */
   pant: { sound: 'P_BREAT2', volume: 40, pitch: 97, place: Place.Point },
-  /**
-   * A pig SNORTING as it goes through a door — clip 7's event 16, at frame 4
-   * going in and on the first frame coming out (lib/game/doorRows.ts).
-   * DECODED: the arm plays index **0x58**, 88 **P_SNORT2**, at a volume of
-   * `0x28 + (rand & 0xF)`, 40..55, and a pitch of `0x5A + (rand & 0x1F)`,
-   * 90..121 (0x473999 → 0x473DEB..0x473E49, `anim/moment-sounds.md` § Going in
-   * and coming out).
-   */
-  doorSnort: { sound: 'P_SNORT2', volume: 55, pitch: 90, jitter: 31, duck: 15, place: Place.Point },
   /**
    * A HIDDEN pig sneezing in its bush: one pick of its idle in 32
    * (`Pig::ChooseIdleAnim`'s first arm, 0x47204D..0x472098, `anim/idle.md`)

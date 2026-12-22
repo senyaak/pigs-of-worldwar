@@ -4,14 +4,16 @@ A battle the NETWORK screens start ([network-screens.md](network-screens.md))
 is the exe's network game, `[0x51ABC8]` and `[game+0x320]` set
 (`frontend/network-game-flag.md`). Its machines run one battle in lockstep:
 the acting machine's turn is played on every other one. What the player sees
-is the exe's (`frontend/network-battle-sync.md`, `frontend/network-messages.md`);
+is the exe's (`frontend/network-battle-sync.md`, `frontend/network-messages.md`,
+`frontend/network-chat.md`);
 what crosses the wire and how the steps are kept together are the remake's
 ([../netplay.md](../netplay.md) § The battle). Code: `lib/game/network/`
 (`records.ts`, `ring.ts`, `startWait.ts`, `stall.ts`, `leavers.ts`,
-`netBattle.ts`, `frameRecord.ts`), `lib/game/battle/departure.ts`,
+`netBattle.ts`, `frameRecord.ts`, `battleLine.ts`), `lib/game/battle/departure.ts`,
 `ui/network/battleLink.ts`, `input/commandTape.ts`; specs
 `unit/networkRecords.spec.ts`, `unit/networkWaits.spec.ts`,
 `unit/networkDeparture.spec.ts`, `unit/networkLink.spec.ts`,
+`unit/battleLine.spec.ts`,
 `e2e/001/network-battle.spec.ts`.
 
 ## The start
@@ -128,6 +130,48 @@ what crosses the wire and how the steps are kept together are the remake's
 `unit/armySound.spec.ts`, `e2e/001/network.spec.ts` (the first player),
 `e2e/001/network-battle.spec.ts` (the second).
 
+## The chat line
+
+- `[exe]` **PAGE UP on another player's turn opens a line in the middle of the
+  screen**: what is typed, in the battle's big white letters, and `...` after
+  it, centred, the top of the letters on the middle line (0x490246..0x490293,
+  0x45B800). It is the key itself, whatever it is bound to (0xC9,
+  0x45D8F2..0x45D918). `ui/hud/chatLine.ts`, `battleKeys` in
+  `input/bindings.ts`.
+- `[exe]` **It takes 123 characters** out of a list of its own: letters,
+  digits, the space, most marks (no `/`), and Latin-1's accented capitals
+  (0x497A56, 0x4D1A98). BACKSPACE takes the last one off and on an empty line
+  does nothing (0x497A90). `lib/game/network/battleLine.ts`,
+  `ui/network/battleTyping.ts`.
+- `[exe]` **What is typed is printed as typed**, where the lobby makes capitals
+  of it, and the battle's font has no small letters: `a` to `j` come out as
+  slivers, `k` to `n` as `¡ © ® ¿`, `o` to `z` as accented capitals
+  (0x45B80A..0x45B875; the library's draw indexes the font's table by the
+  character, 0x1000DC80). A defect, built as it is
+  ([exe-fixes.md](exe-fixes.md)).
+- `[gap]` **A tab or an accented capital typed there** reads outside the font's
+  table in the exe, and what that puts on the screen was not measured. Here
+  nothing is drawn for it.
+- `[exe]` **While it is open the pig's keys do nothing** (0x45DB73..0x45DB95),
+  and nor does the pause (0x490252).
+- `[exe]` **PAGE UP again, or the start of this player's own turn, shuts it**,
+  and what was typed is gone (0x4902BA, 0x48FB88). On one's own turn PAGE UP
+  opens nothing: the pass that opens the line shuts it (0x490744).
+- `[exe]` **While the start still waits for the other machines PAGE UP does
+  nothing**: the wait reads no key (0x47F986..0x47F9D9).
+- `[exe]` **RETURN shuts it, and the message goes nowhere**: no other player
+  sees it and nothing says so (0x497ADC, 0x42EDDC, 0x46106D). A defect, built
+  as it is ([exe-fixes.md](exe-fixes.md)).
+- **It is this machine's alone.** The line lives on the battle's link
+  (`ui/network/battleLink.ts`), nothing of it goes on the tape or the wire, and
+  the engine never hears of it, so the machines stay in step.
+- `[gap]` **On one's own turn PAGE UP takes one pass of keys from the pig** in
+  the exe: the poll that opens the line has the acting word cut to PAGE UP's
+  own bit before the acting arm shuts it (0x45DB73..0x45DB91, 0x490744), so a
+  key held is let go for that pass. What that does to a throw being charged was
+  not followed, and here nothing happens: senyaak/pigs-of-worldwar#719's PR
+  names it for the planner.
+
 ## The pause button
 
 - `[exe]` **In a network battle the pause button stops nothing.** With
@@ -150,4 +194,3 @@ what crosses the wire and how the steps are kept together are the remake's
 - `[gap]` **The screen after the start's wait gives up**: the battle ends with
   no page and the front end goes where a walk-out goes
   (`frontend/network-battle-sync.md` § Still open).
-- `[gap]` **The battle chat line**: senyaak/pigs-of-worldwar#719.

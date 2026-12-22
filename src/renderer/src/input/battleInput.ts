@@ -60,6 +60,9 @@ export interface BattleInputHost {
    * of one machine; in a network battle on its own turns alone
    * (ui/network/battleLink.ts). */
   drives(): boolean
+  /** The chat key, pressed while they do not (lib/game/network/battleLine.ts).
+   * On this machine's own turn it does nothing. */
+  chatKey(): void
   /** Whether the game is frozen. While it is, nothing here drives the pig. */
   paused(): boolean
   /** Freeze the game, or let it go again (ui/battle.ts). */
@@ -444,8 +447,12 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     // from its records, and nothing of this machine's is read or kept — the
     // latches of the held keys included, or a press made while the turn was
     // theirs would be a press of the next one of ours.
+    //
+    // …but the CHAT KEY, which is read on exactly these passes. The line it
+    // opens is this machine's own: the battle and its records never hear of it.
     if (!host.drives()) {
       forget()
+      if (controller.tookPress('chatLine')) host.chatKey()
       for (const action of HELD_ACTIONS) controller.tookPress(action)
       return
     }

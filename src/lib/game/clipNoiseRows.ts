@@ -1,5 +1,5 @@
-// WHERE a pig's clips make their own noises: the key-frame rows of events
-// 20..66 that play a sound of the clip's own (lib/game/clipNoises.ts says what
+// WHERE a pig's clips make their own noises: the key-frame rows of event 16 and
+// of events 20..66 that play a sound of the clip's own (lib/game/clipNoises.ts says what
 // each arm does).
 //
 // `[exe]` `anim/clip-event-sounds.md` § Which clips carry them, measured over
@@ -21,6 +21,9 @@ import type { KeyRow } from './keyFrames'
 
 /** The arms of the 74-way switch 0x4736A0 built here, by event id. */
 export enum ClipEvent {
+  /** 0x473999: a snort, `P_SNORT2`, every time. Of the four clips that carry it,
+   * 7, 13, 14 and 28, the doorway's 7 is fired by lib/game/doorRows.ts. */
+  NoseSnort = 16,
   /** 0x473A9D: a groan, `P_MOAN`, one in eight. */
   Groan = 20,
   /** 0x473B71: the brush-off's groan, `P_MOAN`, every time. */
@@ -74,8 +77,8 @@ export interface ClipNoiseRow extends KeyRow {
 const row = (phase: number, event: ClipEvent): ClipNoiseRow => ({ phase, event })
 
 /**
- * Every counted row of these events, clip by clip (`node
- * anim/clip-event-sounds.js 20 21 23 24 26 29 30 31 32 36 37 44 47 48 49 50
+ * Every counted row of these events, clip by clip, clip 7's left out (`node
+ * anim/clip-event-sounds.js 16 20 21 23 24 26 29 30 31 32 36 37 44 47 48 49 50
  * 52 53 56 59 60 66`, and `rawClip` for the phases).
  */
 export const CLIP_NOISE_ROWS: Readonly<Record<number, readonly ClipNoiseRow[]>> = {
@@ -87,10 +90,17 @@ export const CLIP_NOISE_ROWS: Readonly<Record<number, readonly ClipNoiseRow[]>> 
   3: [row(2040, ClipEvent.Sigh)],
   // 11 SCRAMBLE: a scrape at each hand, each beside a bare step.
   11: [row(1024, ClipEvent.ScrapeFirst), row(3072, ClipEvent.ScrapeSecond)],
+  // 13 a rifle, a shotgun or a dart gun drawn, 14 the bayonet, the cattle prod, a
+  // machine gun or the flame thrower (`anim/draw-clips.py`): the snort. The
+  // pistol's 12 has none.
+  13: [row(2730, ClipEvent.NoseSnort)],
+  14: [row(2457, ClipEvent.NoseSnort)],
   16: [row(2816, ClipEvent.Sigh)],
   18: [row(3900, ClipEvent.Sigh)],
   // 27 STANDING 1, 30 FLASH-HEART: the sigh.
   27: [row(3729, ClipEvent.Sigh)],
+  // 28 STANDING 2: the snort (`node anim/key-events.js 28`).
+  28: [row(1485, ClipEvent.NoseSnort)],
   // 29 VERY WOUNDED: two groans a pass.
   29: [row(1020, ClipEvent.Groan), row(3060, ClipEvent.Groan)],
   30: [row(3422, ClipEvent.Sigh)],
