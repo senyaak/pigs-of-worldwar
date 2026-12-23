@@ -92,12 +92,14 @@
 //
 // Pure, seconds and game space (Y-DOWN), like the rest of lib/game.
 
-import { MineStep, TrippedBy, blow, laidBody, refusedMine, stepTripped, trippedMine } from './trippedMine'
+import { MineStep, TrippedBy, blow, fuseOf, laidBody, laidKind, lyingMine, stepTripped, trippedMine } from './trippedMine'
 import type { MineBlastWorld, Tripped } from './trippedMine'
+import type { FallingMine } from './fallingMine'
 import { fromExeFrames } from './ballistics'
 import { isDead } from './health'
 import type { Pig } from './game'
 import type { Lobbed } from './grenade'
+import type { Point } from './pose'
 import type { Random } from './random'
 import type { TerrainQuery } from './terrain'
 import type { Emit } from './events'
@@ -272,8 +274,19 @@ export interface Mines {
    * a tile already mined, or water (the exe's plant pass, top of this file).
    * Called from the end-of-turn beat, whose wait already holds for the fuses
    * this sets counting (lib/game/battle.ts).
+   *
+   * `falling` are the mines still in the air that it meets as well, when the
+   * wait lets it run over them (lib/game/battle/plantPass.ts): it walks the
+   * projectiles in the order they were made (0x43219C..0x4321AC).
    */
-  bedAll(): void
+  bedAll(falling?: readonly FallingMine[]): void
+  /**
+   * One the pass refused in the air has COME DOWN and lies there with its fuse
+   * running (lib/game/fallingMine.ts): `left` frames of it, and `carry` seconds
+   * of its flight not counted off them yet, less the step of its own it still
+   * has coming.
+   */
+  takeOver(shot: Pick<Lobbed, 'x' | 'y' | 'z' | 'heading'>, skill: Laid['skill'], left: Tripped['left'], carry: Tripped['carry']): void
   /** Burn the fuses down, blast whatever runs out — and walk the laid mines
    * through their arming click. */
   update(delta: number): void
@@ -431,8 +444,8 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
    * Order does not matter, they all clear the same flag. What matters is
    * that a "no" is an EXPLOSION and not a shrug (top of this file).
    */
-  const refused = (mine: Laid): boolean => {
-    // OFF THE GROUND: left on top of something (`put`). Y is
+  const refused = (mine: Point): boolean => {
+    // OFF THE GROUND: left on top of something (`put`), or still falling. Y is
     // down, so a mine over the ground has the smaller y.
     if (query.height(mine.x, mine.z) - mine.y > PLANT_OFF_GROUND) return true
     // WATER. It used to drown quietly, which was this engine's own idea; the
@@ -470,8 +483,13 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
     setOff(mine) {
       if (takeUp(mine)) blow(laidBody(mine), world, emit)
     },
-    bedAll() {
-      for (const mine of laid.splice(0, laid.length)) {
+    bedAll(falling = []) {
+      const lying = laid.splice(0, laid.length).map((mine) => ({
+        mine,
+        refuse: (left: Tripped['left']): void => void counting.push(lyingMine(laidBody(mine), left, 0)),
+        planted: (): void => undefined
+      }))
+      for (const { mine, refuse, planted: gone } of [...lying, ...falling].sort((a, b) => a.mine.id - b.mine.id)) {
         const tile = query.tileCentre(mine.x, mine.z)
         // Off the grid there is nothing to plant into and nothing read for
         // it — and `put` already refused that ground, so it cannot happen.
@@ -483,15 +501,19 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
           // MINE, not at the tile's centre: this is a projectile's own
           // destructor rather than the ground going off.
           emit({ kind: 'mineTripped', at: { x: mine.x, y: mine.y, z: mine.z } })
-          counting.push(refusedMine(mine, world.random))
+          refuse(fuseOf(laidKind(mine.skill), world.random))
           continue
         }
+        gone()
         // …and one that CAN plant becomes the ground: a spent map tile is
         // live again under a fresh mine.
         spent.delete(k)
         lingering.delete(k)
         planted.set(k, { x: tile.x, z: tile.z, skill: mine.skill })
       }
+    },
+    takeOver({ x, y, z, heading }, skill, left, carry) {
+      counting.push(lyingMine(laidBody({ x, y, z, heading, skill }), left, carry))
     },
     update(delta) {
       // **THE RESTORES that put a trodden tile's ground back** (`lingering`),

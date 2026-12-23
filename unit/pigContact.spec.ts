@@ -36,6 +36,7 @@ import {
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { LANDS_AT, UPRIGHT, acrossTo, downTo } from './airFixture'
 import { terrain } from './fixture'
+import { unturnedYaw } from './unturnedYaw'
 
 /** Up, out of a level surface: −y in game space. */
 const UP: Velocity = { x: 0, y: -1, z: 0 }
@@ -138,7 +139,7 @@ test('R1: on a wall tile nearly two thirds comes back, and almost all the slide 
 })
 
 /** A .POG record, with only the fields collision reads: a 512 cube at the origin,
- * lying along the world's axes (`modelRotationY` of −π/2 is no turn). */
+ * lying along the world's axes. */
 const record = (name: string): MapObject => ({
   name,
   id: 1,
@@ -146,7 +147,7 @@ const record = (name: string): MapObject => ({
   x: 0,
   y: 0,
   z: 0,
-  yaw: -Math.PI / 2,
+  yaw: unturnedYaw(name),
   pitch: 0,
   roll: 0,
   shape: 0,

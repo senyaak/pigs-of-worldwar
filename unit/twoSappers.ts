@@ -1,6 +1,7 @@
 // A whole headless battle of two sides, one sapper each, far apart on flat ground:
 // the turn a planted charge ends and the one after it, played by the engine itself.
 
+import type { TerrainTile } from '../src/lib/formats/pmg'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
@@ -26,8 +27,9 @@ export interface TwoSappers {
   able: Pig
 }
 
-/** Both sides played by hand, the first one's turn running. */
-export const twoSappers = (): TwoSappers => {
+/** Both sides played by hand, the first one's turn running, on ground whose
+ * tiles are `tile`. */
+export const twoSappers = (tile: (x: number, z: number) => Partial<TerrainTile> = () => ({})): TwoSappers => {
   const game = new Game({
     players: [
       { name: 'OURS', pigNames: ['ABLE'] },
@@ -46,7 +48,7 @@ export const twoSappers = (): TwoSappers => {
   const engine = createEngine({
     world: {
       game,
-      blocks: terrainBlocks(flat),
+      blocks: terrainBlocks(flat, tile),
       terrainArt: [],
       objects: [],
       clips: Array.from({ length: 128 }, () => ({ frameCount: CLIP_FRAMES, rotations: new Float32Array(CLIP_FRAMES * 15 * 3) })),
@@ -56,7 +58,7 @@ export const twoSappers = (): TwoSappers => {
     },
     bus,
     onChanged: () => {},
-    query: terrain(flat)
+    query: terrain(flat, tile)
   })
   engine.update(STEP_SECONDS)
   return { game, engine, heard, able: game.players[0].pigs[0] }

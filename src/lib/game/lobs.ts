@@ -48,7 +48,9 @@ import { sightSphere } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { SightSphere } from './blastSight'
 import { bodyCentre, shoveLob } from './shellShove'
-import type { Lob, Lobbed } from './grenade'
+import type { Lob, LobCounts, Lobbed } from './grenade'
+import { countRefused, refusedFuse, uncounted } from './fallingMine'
+import type { FallingMine } from './fallingMine'
 import { createShotChain } from './shotChain'
 import { announceBurst, mend, sweepBurst } from './blast'
 import { burstPoint } from './burstPoint'
@@ -75,7 +77,7 @@ import { flightAxes, spunAxes } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
 import { turnsToFlight } from './projectilePose'
 import { inertiaOf } from './propBody'
-import { beginsFrame, framesFlown } from './frameClock'
+import { ON_THE_FRAME, beginsFrame, framesFlown } from './frameClock'
 import { driftLob, endLobFrame, fuseOut, groundLob, lobLift } from './lobFlight'
 import { clickOnBounce, countClickFrame } from './lobClick'
 import { countGravityFrame, landingDropsGravity } from './rollerGravity'
@@ -315,6 +317,9 @@ export interface Lobs {
    * for a sinking round (lib/game/bullets.ts `busy`).
    */
   live(): number
+  /** The mines among them the plant pass can still meet in the air: not one
+   * sinking, nor one it has refused already (lib/game/battle/plantPass.ts). */
+  falling(): FallingMine[]
   /**
    * …and how many of the ones not sinking were THROWN rather than planted.
    *
@@ -435,6 +440,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * it back on. All three are what the update measures the frame's movement from
    * (0x436163, 0x4362C1). */
   const filed = new WeakMap<Lobbed, Point>()
+  /** …and its counts as that frame's update left them: what a douse in the
+   * next stops them at (`intoWater`). */
+  const counted = new WeakMap<Lobbed, LobCounts>()
   /** The box lobs already said to have gone under the ground (`land`). */
   const sunk = new WeakSet<Lobbed>()
   /**
@@ -832,12 +840,33 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     shot.spin = { x: 0, y: 0, z: 0 }
     shot.unturned = true
     world.hangs?.landed(shot)
-    if (row.lays === true) {
-      const mine = world.mines.put(shot, shot.skill === MINE_LAYER ? SHELL_MINE : shot.skill)
+    if (row.lays !== true) shot.resting = true
+    // One refused in the air is counting down: it is handed over with its
+    // count, once the step is known to be over for it (`update`).
+    else if (shot.refused === undefined) {
+      const mine = world.mines.put(shot, flavourOf(shot))
       if (mine !== null) layers.set(mine, shot)
-    } else shot.resting = true
+    }
     down.add(shot)
   }
+
+  /** Which mine a lob that lays comes down as, 35 or 36: a MINE SHELL's is a
+   * plain MINE (`SHELL_MINE`). */
+  const flavourOf = (shot: Lobbed): Laid['skill'] => (shot.skill === MINE_LAYER ? SHELL_MINE : shot.skill)
+
+  /** `flying[i]` is a projectile no more, or the mines' now: out of the air,
+   * with no blast and nothing born of it, and no destructor run, so its owner's
+   * press goes where it went. */
+  const leaveAir = (shot: Lobbed): void => {
+    flying.splice(flying.indexOf(shot), 1)
+    reseat(shot, flying.length)
+    chain.retire(shot, undefined, false)
+  }
+
+  /** Where the plant pass finds a falling mine: where its last frame left it,
+   * since the pass runs between two of the exe's steps. */
+  const standsAt = (shot: Lobbed): Point =>
+    shot.age - fromExeFrames(framesFlown(shot.age)) > ON_THE_FRAME ? lastFiled(shot) : whole(shot)
 
   /**
    * A laid thing against a BODY, every `LOB_STEP`: a box the map stands for,
@@ -1043,7 +1072,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // FIRST in the handler (0x437c74) and the douse sets the quiet flag the
     // destructor reads before anything else (0x4328c9), so nothing that goes
     // in the water goes off — contact weapon or not.
-    douseInWater(shot, level)
+    const stood = counted.get(shot)
+    if (stood === undefined) throw new Error(`lobs: a shot of skill ${shot.skill} doused before it began a frame`)
+    douseInWater(shot, level, stood)
     emit({ kind: 'doused', at: on })
     return 'settled'
   }
@@ -1141,6 +1172,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       if (beginsFrame(at, to)) {
         answered.clear()
         filed.set(shot, whole(shot))
+        counted.set(shot, { age: fromExeFrames(framesFlown(at)), fuse: shot.fuse })
         // The step turns the body by its spin, less the frame's drag, before the
         // contacts are found (0x4147D0).
         if (row !== null && turnsToFlight(row.kind)) shot.axes = spunAxes(shot.axes, perFrame(dragSpin(shot.spin)))
@@ -1168,6 +1200,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       if (row !== null) countGravityFrame(shot, row)
       if (shot.doused || down.has(shot)) return false
       if (fuseOut(shot)) return true
+      if (shot.refused !== undefined && countRefused(shot.refused)) return true
     }
   }
 
@@ -1326,13 +1359,6 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         // flying alike, so the plume follows wherever it goes (lib/game/gas.ts).
         const row = lobOf(shot.skill)
         if (row?.gas !== undefined) world.gas?.stream(shot)
-        // A mine clicks when its 25 frames of arming are up, in the air
-        // as on the ground: state 0 counts from its birth and its a2 of 1
-        // plays L_MINETR as it parks (0x436961, 0x43699D). One that comes
-        // down later is laid already armed (lib/game/mines.ts, `put`).
-        if (row?.lays === true && was < fromExeFrames(row.arming) && armed(shot, row)) {
-          emit({ kind: 'mineArmed', at: { x: shot.x, y: shot.y, z: shot.z } })
-        }
         // **A LAID CHARGE THAT HAS COME DOWN DOES NOT MOVE.** Play: "динамит
         // катится по склону." It did, when a placed bundle was stepped as a
         // bouncing lob: the contact carried the slope-parallel part on.
@@ -1352,14 +1378,24 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           if (shot.fuse <= 0 || struck) takeOff(off, i, false)
           continue
         }
-        if (!fly(shot, shot.age - delta)) {
-          // A mine that came to rest is the mines' now: out of the air, with
-          // no blast and nothing born of it, and no destructor run, so its
-          // owner's press goes where it went. A charge stays, at rest.
+        const spent = fly(shot, shot.age - delta)
+        // A mine clicks when its 25 frames of arming are up, in the air
+        // as on the ground: state 0 counts from its birth and its a2 of 1
+        // plays L_MINETR as it parks (0x436961, 0x43699D). One that comes
+        // down later is laid already armed (lib/game/mines.ts, `put`). The
+        // water's contact is ahead of the update that would park it, and one
+        // it douses never does (0x435F8E).
+        if (row?.lays === true && !shot.doused && was < fromExeFrames(row.arming) && armed(shot, row)) {
+          emit({ kind: 'mineArmed', at: { x: shot.x, y: shot.y, z: shot.z } })
+        }
+        if (!spent) {
+          // A mine that came to rest is the mines' now. A charge stays, at rest.
           if (down.delete(shot) && row !== null && row.lays === true) {
-            flying.splice(i, 1)
-            reseat(shot, flying.length)
-            chain.retire(shot, undefined, false)
+            leaveAir(shot)
+            // …whose own step comes after this one, `delta` long.
+            if (shot.refused !== undefined) {
+              world.mines.takeOver(shot, flavourOf(shot), shot.refused.left, uncounted(shot.refused, shot.age) - delta)
+            }
           }
           continue
         }
@@ -1437,6 +1473,21 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       return shot !== undefined && isPlanted(shot.skill) && flying.includes(shot) ? shot : null
     },
     live: () => flying.length,
+    falling: () =>
+      flying.flatMap((shot) => {
+        const row = lobOf(shot.skill)
+        if (row === null || row.lays !== true || shot.doused || shot.refused !== undefined) return []
+        return [
+          {
+            mine: { id: shot.id, ...standsAt(shot), skill: flavourOf(shot), heading: shot.heading },
+            parked: armed(shot, row),
+            refuse: (left) => {
+              shot.refused = refusedFuse(left, shot.age)
+            },
+            planted: () => leaveAir(shot)
+          }
+        ]
+      }),
     thrown: () => flying.filter((one) => !one.doused && !isPlanted(one.skill)).length,
     all: () => flying,
     at: () => flying.map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),

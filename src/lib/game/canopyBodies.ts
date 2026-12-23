@@ -25,7 +25,7 @@ import { MAX_SLOTS } from './inventory'
 import type { Obstacle, ObstacleField } from './obstacles'
 import { PIG_HALF } from './pigBox'
 import type { Pickup } from './pickups'
-import { pickupModelOf } from './shadow'
+import { pickupModelOf } from './pickupModel'
 import type { MapObject } from '../formats/pog'
 
 export interface CanopyBodiesWorld {

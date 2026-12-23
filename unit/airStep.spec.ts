@@ -4,6 +4,7 @@
 
 import { expect, test } from '@playwright/test'
 
+import { beginFrame, frameStart } from '../src/lib/game/airStep'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { copyLocomotion, createLocomotion, redirect, TURN_SPEED, updateLocomotion } from '../src/lib/game/locomotion'
@@ -17,6 +18,7 @@ import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { MapObject } from '../src/lib/formats/pog'
 import { UPRIGHT } from './airFixture'
 import { terrain } from './fixture'
+import { unturnedYaw } from './unturnedYaw'
 
 const STILL = { walk: 0, turn: 0, jump: false }
 const FLAT = terrain(() => 0)
@@ -339,7 +341,7 @@ const block = (x: number, size: [number, number, number]): MapObject => ({
   x,
   y: size[1] / 2,
   z: 0,
-  yaw: -Math.PI / 2,
+  yaw: unturnedYaw('CRATE1'),
   pitch: 0,
   roll: 0,
   shape: 0,
@@ -441,4 +443,17 @@ test('a pig that skims a crest between two frames flies on', { tag: '@nodata' },
   }
   expect(held, 'the crest was in its way').toBe(true)
   expect(-pig.y).toBeCloseTo(495, 6)
+})
+
+test('a flight part way through a frame knows where the frame began and how fast it was there', { tag: '@nodata' }, () => {
+  // exe: 0x410DF3..0x410F0F — the move is the speed the frame began with, less a 128th.
+  const flight = { vx: 300, vy: -400, vz: 1200 }
+  const frame = beginFrame(flight)
+  frame.seconds = FRAME_SECONDS / 4
+  const flown = (3 / 4) * FRAME_SECONDS * (127 / 128)
+  const start = frameStart({ x: 10 + 300 * flown, y: 20 - 400 * flown, z: 30 + 1200 * flown }, frame)
+  expect(start.at.x).toBeCloseTo(10, 9)
+  expect(start.at.y).toBeCloseTo(20, 9)
+  expect(start.at.z).toBeCloseTo(30, 9)
+  expect(start.speed).toBeCloseTo(1300, 9)
 })

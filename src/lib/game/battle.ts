@@ -56,6 +56,7 @@ import { offerSelection, selectionBeat } from './battle/selection'
 import { pigMetByLob } from './battle/lobbedPig'
 import { vehicleMeetsPickup } from './battle/hullCrates'
 import { dropPig, pigsNearPieces } from './battle/loosePigs'
+import { meetCrates } from './battle/crateMeeting'
 import { meetPigs } from './battle/pigMeeting'
 import { awakeCount } from './battle/awake'
 import { hurtWatchBeat, offerHurtWatchKey } from './battle/hurtWatch'
@@ -67,7 +68,7 @@ import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
 import { clockLine } from './battle/sargeMultiplayer'
-import { clockBeat, spentBeat, walkAwayBeat } from './battle/turnEnd'
+import { clockBeat, plantAfterShot, spentBeat, walkAwayBeat } from './battle/turnEnd'
 import { newTurnBeat } from './battle/turnPass'
 import { wadeBeat } from './battle/wade'
 import { settleBeat } from './battle/settleBeat'
@@ -644,9 +645,9 @@ export interface Battle {
   /** Whether this pig is climbing in, its body out of the physics, and so out of
    * every blast's sweep (lib/game/battle/bodies.ts, `climbingIn`). */
   climbingIn(pig: Pig): boolean
-  /** What a pig in the air makes of every other it touches, its flight just stepped
-   * (lib/game/battle/pigMeeting.ts). */
-  meetPigs(flyer: Pig, flight: LocomotionState): void
+  /** What a pig in the air makes of every crate that lies and every other pig it
+   * touches, its flight just stepped (lib/game/battle/crateMeeting.ts, pigMeeting.ts). */
+  meetInFlight(flyer: Pig, flight: LocomotionState): void
   /** Every pig a loose piece of scenery can meet, and the one whose floor has gone
    * dropped (lib/game/battle/loosePigs.ts). */
   pigsNearPieces(): PigNear[]
@@ -780,6 +781,9 @@ export function createBattle(parts: BattleParts): Battle {
     // beat after a blow, then a weapon that has spent the turn.
     doorAfterBlow(core, acting, delta)
     doorThroughBlow(core, acting, delta)
+    // …the mines of a shell that spent it planted or refused meanwhile, some
+    // still in the air (lib/game/battle/plantPass.ts).
+    plantAfterShot(core, acting)
     if (aftermathBeat(core, acting, delta, standing)) return
     if (spentBeat(core, acting)) return
     // …and the turn is being played: a fish may leap (lib/game/battle/animalGate.ts).
@@ -897,7 +901,10 @@ export function createBattle(parts: BattleParts): Battle {
     spin: (pig, amount) => spin(core, pig, amount),
     airDrop: (pig, at, heading) => airDrop(core, pig, at, heading),
     still: (pig) => still(core, pig),
-    meetPigs: (flyer, flight) => meetPigs(core, flyer, flight),
+    meetInFlight(flyer, flight) {
+      meetCrates(core, flyer, flight)
+      meetPigs(core, flyer, flight)
+    },
     pigsNearPieces: () => pigsNearPieces(core),
     pigMetByLob: (pig, lostCanopy) => pigMetByLob(core, pig, lostCanopy),
     dropPig: (id) => dropPig(core, id),

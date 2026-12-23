@@ -16,7 +16,7 @@ import { createBus } from '../src/lib/game/events'
 
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { DROPLET } from '../src/lib/game/grenade'
+import { DROPLET, MINE_LAYER } from '../src/lib/game/grenade'
 import type { Point } from '../src/lib/game/pose'
 import { hungId, trailMotes } from '../src/lib/game/hungEffect'
 import type { HungEffect } from '../src/lib/game/hungEffect'
@@ -237,6 +237,36 @@ test('#807: a mine shell\'s five children carry 0x14 from the step it bursts, an
   while (down() < 5) {
     step()
     expect(hung().filter((one) => one.seat !== null)).toHaveLength(children())
+  }
+})
+
+test('R7 (#790): a mine shell\'s child ends its trail at its first touch: ground, a pig and water', { tag: '@nodata' }, () => {
+  // exe: weapons/cluster.md § The five children — the ground's arm 0x437F82..0x437FA0,
+  // a body's 0x43850A..0x438530 and the douse 0x437E0B..0x437E29 each finish the first
+  // effect on the child's chain, the 0x14 the shell hung on it (0x434A99, 0x434BBD).
+  const wet = { type: TILE_WATER | 4 }
+  for (const [what, tile, at] of [
+    ['ground', {}, SPOT],
+    // Onto the pig standing at (3000, 3000).
+    ['a pig', {}, { x: 3000, y: -900, z: 3000 }],
+    ['water', wet, SPOT]
+  ] as const) {
+    const { engine, hung, ids, step } = scene(tile)
+    const child = engine.grenades.drop(MINE_LAYER, at, 0, 0, 0)
+    if (child === null) throw new Error('the child has no row')
+    const flying = (): boolean => engine.grenades.all().includes(child) && child.sink === null
+    while (flying()) {
+      expect(hung().filter((one) => one.seat !== null), `${what}: in the air`).toHaveLength(1)
+      expect(ids()).toEqual([0x14])
+      step()
+    }
+    expect(ids(), `${what}: the step it touches`).toEqual([])
+    if (what === 'a pig') expect(engine.mines.laid()[0].y).toBeLessThan(-200)
+    // …and nothing hangs a new one on it as it lies, or sinks.
+    for (let i = 0; i < 90; i++) {
+      step()
+      expect(ids(), `${what}: after`).toEqual([])
+    }
   }
 })
 

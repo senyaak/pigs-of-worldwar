@@ -49,6 +49,18 @@ mine at rest does at the turn's end is in [../terrain.md](../terrain.md) and
   REFUSED IN THAT WAIT** (0x4952B7 → 0x436E40): one still falling as the turn
   ended, or an AP MINE the wait's explosions threw. `bedLateMines` in
   `src/lib/game/battle/turnEnd.ts`.
+- `[exe]` **WITH THE OLDEST AT REST THE PASS DOES NOT WAIT FOR THE OTHERS.** The
+  test in front of it asks every projectile whether it has parked, but only the
+  oldest one's body whether it lies still (0x436DD0, 0x436E02;
+  `turns/aftermath.md` § `0x436DD0`). One still falling, more than 0x20 over the
+  ground, is refused where it is (0x436F25..0x436F4D): the click, a countdown in
+  place of its "!" (0x437596..0x4375A7), and it goes off 27 to 34 frames after,
+  in the air or where it has come down; in water it sinks under the figure it
+  had, with no blast. It takes a MINE SHELL burst about 1,650 or more over the
+  ground (`weapons/mine-shell-plant-race.py`), or an AP MINE thrown while an
+  older mine lies. The pass takes the mines in the order they were made
+  (0x43219C..0x4321AC). `src/lib/game/battle/plantPass.ts`,
+  `src/lib/game/fallingMine.ts`; `unit/fallingMine.spec.ts`.
 - `[exe]` **IT LIES LEVEL AND UNTURNED.** In the air it wears the layer's yaw
   at a pitch of 0 (0x432371); stilling it calls slot +0x48 with (0, 0, 0)
   (0x437FBD, 0x4384DF), so it lies turned the same way on the map whichever
