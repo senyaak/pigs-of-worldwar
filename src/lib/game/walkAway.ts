@@ -167,6 +167,9 @@ export interface WalkAway {
    * (`turns/clock-hold.md`, 0x49004E; lib/game/battle/wade.ts).
    */
   settleOn(settle: number): void
+  /** The quiet starts again from nought, the wait staying: its last hold has moved a
+   * pig (0x495329..0x49533D; lib/game/battle/dropAndShove.ts). */
+  again(): void
 }
 
 /**
@@ -283,6 +286,9 @@ export function beginWalkAway(
       // The quiet already counted still counts, against the new length.
       quiet += next - ending
       ending = next
+    },
+    again() {
+      quiet = ending
     }
   }
 }

@@ -38,6 +38,7 @@ import type { Strikes } from '../src/lib/game/strikes'
 import { STAND_OUTSIDE, createWalkHome } from '../src/lib/game/walkHome'
 import type { WalkHome } from '../src/lib/game/walkHome'
 import { terrain } from './fixture'
+import { noEjects } from './quietWalk'
 
 /** Outside the box (±0x3000) and inside the bound (±0x3DFF): where a pig
  * thrown past the line stands and counts (`terrain/boundary.md`). */
@@ -147,7 +148,8 @@ const scene = (training = false): Scene => {
     shockwave: { hurt: () => {} },
     walkHome: home,
     training,
-    scoreboard: createScoreboard()
+    scoreboard: createScoreboard(),
+    ejects: noEjects()
   } as unknown as BattleCore)
   const loco = createLocomotion(query, 0, 0, 0)
   return {

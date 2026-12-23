@@ -114,6 +114,7 @@ const carrier = (
       tumbles: {
         aloft: tumbles.aloft,
         drop: tumbles.drop,
+        has: tumbles.has,
         adopt: (pig, state) => {
           adopted.push({ pig, state })
           tumbles.adopt(pig, state)

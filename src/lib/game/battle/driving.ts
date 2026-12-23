@@ -14,7 +14,7 @@ import { mountArmed, mountBarrel } from '../mounts'
 import { withPigs } from '../obstacles'
 import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
-import { climbingToAirship, glideOn } from './doorClip'
+import { climbingToAirship, glideOn, inTheDoor } from './doorClip'
 import { turnGun } from './gun'
 import { stepIntoWalkers } from './homeThrow'
 import { driveHull } from './hull'
@@ -231,7 +231,11 @@ export const drivePig = (
     // flying pig is not the tile it is standing on (lib/game/tumble.ts). What
     // its body TOUCHES on the way is its flight's contact, which finds a mine
     // the frame it touches (lib/game/mineContact.ts).
-    const down = !(pig === acting && state.loco.airborne !== null) && !tumbles.has(pig)
+    // …nor one the door's clip carries: the arm is in the walk's own update, run only
+    // for a pig that was asked to move (`[pig+0x318]`, 0x46D550..0x46D55C,
+    // 0x46D728..0x46D734), and nobody is while a door's clip runs.
+    const carried = inTheDoor(state, pig) || core.ejects.has(pig)
+    const down = !carried && !(pig === acting && state.loco.airborne !== null) && !tumbles.has(pig)
     if (mineTread.step(pig, down)) {
       emit({ kind: 'mineTripped', at: { ...pig.position } })
     }

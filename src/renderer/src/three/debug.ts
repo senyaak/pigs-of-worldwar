@@ -492,6 +492,8 @@ export interface DebugParts {
   /** Whether the acting pig may act: FIRE does nothing while it may not
    * (lib/game/mayAct.ts). */
   mayAct: () => boolean
+  /** Whether nobody drives (lib/game/battle/view.ts, `locked`). */
+  locked: () => boolean
   /** What the acting pig's legs are at (lib/game/locomotion.ts): in the air, in
    * a standing jump's crouch, getting up off a landing, and whether the jump
    * has recharged. */
@@ -911,6 +913,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       decoys: () => parts.decoys(),
       charging: () => parts.charging(),
       mayAct: () => parts.mayAct(),
+      locked: () => parts.locked(),
       legs: () => parts.legs(),
       /** Where the shot sequence is: 'fuse' while the ten frames run down,
        * 'wind' while a throw's clip runs up to its release event,

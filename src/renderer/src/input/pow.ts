@@ -434,6 +434,9 @@ export interface DebugHooks {
   /** Whether the acting pig may act: FIRE does nothing while it may not
    * (lib/game/mayAct.ts). */
   mayAct(): boolean
+  /** Whether nobody drives: a door's clip, a wait for a still world, a turn spent
+   * (lib/game/battle/view.ts, `locked`). */
+  locked(): boolean
   /** What the acting pig's legs are at: in the air, in a standing jump's
    * crouch, getting up off a landing — none of the three on its feet — and
    * whether the jump has recharged (lib/game/locomotion.ts). */

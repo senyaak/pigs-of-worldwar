@@ -880,6 +880,11 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   batted: { sound: 'P_SQUEA2', volume: 100, pitch: 100, place: Place.Point },
   /**
+   * A pig pressed deep into another or into a thing (lib/game/battle/dropAndShove.ts):
+   * the same index at 100/100, at the other pig (0x47DC5F) or at the thing (0x47DDE3).
+   */
+  pressedOut: { sound: 'P_SQUEA2', volume: 100, pitch: 100, place: Place.Point },
+  /**
    * A MINE found by a foot. DECODED, mix and all, and the bank NAMES it: the
    * trigger plays index **0x28 at 100/100** (0x46c072, and the same call from the
    * two other things that set one off), and index 40 of `Audio/sfxday.srl` is
