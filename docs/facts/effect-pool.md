@@ -45,7 +45,7 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   | stage | seen |
   | ----- | ---- |
   | A, a cloud | 1140 huge pale green squares thrown steeply up at thousands a frame: over the view at once by a near blast, a bright mass high in the sky by a far one |
-  | B, a cloud | 460 huge dark red squares on one spot, a glow that shrinks for its twenty frames |
+  | B, a cloud | 460 huge dark red squares on one spot: added to one another they are one white square ([effects.md](effects.md)), which shrinks for its twenty frames |
   | D, the jets | that jet and every later one of its fan is a huge grey glow, thrown five times as fast |
   | F and G, rings | nothing: gone in the step it is made in |
   | H, a ring | it never fades, grows past the field, and at a radius of 32,768 jumps to the other side of its point and shrinks from there, over and over for four seconds |
@@ -58,9 +58,7 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   `effects/ring.md`), so the low byte is drawn and the rest goes into the channel above. The
   ring that never fades asks for five to thirteen times 255 and is a dull pink there, white
   here; the first frames of nearly every other ring are off the same way
-  ([#1731](https://github.com/senyaak/pigs-of-worldwar/issues/1731)). The A and B clouds are light added to
-  light (`LIT` in `three/cloudSprite.ts`, the remake's pick), so hundreds of squares on one
-  spot come out white here, B's with a red rim.
+  ([#1731](https://github.com/senyaak/pigs-of-worldwar/issues/1731)).
 - `[gap]` **A target marker with five slots or fewer open to it crashes the exe**
   (0x48857D, `effects/self-destroy.md` § Effect 5). The remake goes on with the rings
   there is room for ([exe-fixes.md](exe-fixes.md);

@@ -1,16 +1,18 @@
-// PHASE 002 (domain) — how a cloud's record is laid out on screen: its width, its
-// strength and its blend (three/cloudSprite.ts). Pure, no Electron.
-//
-// The black smoke was drawn and buried: seventy red sprites a remake-invented
-// size each, at a remake-invented alpha, saturated into a ball the near-black
-// cloud sat inside for its whole life (#34). The width
-// is the exe's now, and so is the strength.
+// PHASE 002 (domain) — how a cloud's record is laid out on screen: its width and its
+// colour (three/cloudSprite.ts), and the square it is drawn as (three/flatSquare.ts).
+// No Electron: the squares are built and not drawn.
 
 import { test, expect } from '@playwright/test'
 
+import * as THREE from 'three'
+
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { CLOUD_DEAD } from '../src/lib/game/cloud'
+import { createEffectField } from '../src/lib/game/effectField'
 import { BLAST_EFFECT } from '../src/lib/game/effects'
 import { cloudSprite } from '../src/renderer/src/three/cloudSprite'
+import { buildFlatSquare } from '../src/renderer/src/three/flatSquare'
+import { createHoofPuffArt } from '../src/renderer/src/three/hoofPuffs'
 import { loneEffect } from './loneEffect'
 
 /** A seeded stream, so the spread is the same every run. */
@@ -73,20 +75,83 @@ test("a fireball's record is drawn where it has flown, not half as far", { tag: 
   expect(flown).toBeGreaterThan(100)
 })
 
-test("a fireball's records are drawn whole, the red adding and the black covering", { tag: '@nodata' }, () => {
+/** The squares a hoof on sand puts up, as they are drawn at `updates` frames old. */
+const sandSquares = (updates: number): THREE.Sprite[] => {
+  const field = createEffectField(seeded())
+  // Terrain type 7, sand: effect 0x29, (7,5,0) — too dark for the line that laid a
+  // cloud over the picture (exe: effects/hoof-puff.md, 0x475421, 0x4892e5).
+  field.hoof(7, AT)
+  for (let n = 0; n < updates; n++) field.update(FRAME_SECONDS)
+  const root = new THREE.Group()
+  createHoofPuffArt(root).draw(field.all())
+  return root.children.filter((one) => one instanceof THREE.Sprite).filter((one) => one.visible)
+}
+
+/** A square's colour in the byte it lands on the canvas as (three/byteColour.ts). */
+const byteOf = (square: THREE.Sprite): number[] => {
+  const { r, g, b } = square.material.color.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace)
+  return [r, g, b].map((c) => Math.round(c * 255))
+}
+
+test('R1 (#1558): a record is a square of one colour, with no image and no fog on it', { tag: '@nodata' }, () => {
+  const squares = sandSquares(1)
+  // exe: effects/hoof-puff.md, 0x489268 — twenty records.
+  expect(squares).toHaveLength(20)
+  for (const square of squares) {
+    // exe: effects/cloud.md, 0x489FED — the texture field is −1: no image, so no rim.
+    expect(square.material.map).toBeNull()
+    expect(square.material.alphaMap).toBeNull()
+    // exe: effects/particle-sprite.md § No fog on it, _d3d.dll 0x1000F40F — every
+    // corner is nearer than any fog begins.
+    expect(square.material.fog).toBe(false)
+    // exe: effects/hoof-puff.md, 0x1CA0 is (7,5,0); effects/cloud.md,
+    // 0x48A03E..0x48A086 — `c × 400 >> 6`: 7 → 43, 5 → 31.
+    expect(byteOf(square)).toEqual([43, 31, 0])
+  }
+})
+
+test('R2 (#1558): a record is added to the picture whole, however dark its colour', { tag: '@nodata' }, () => {
+  for (const square of [...sandSquares(1), new THREE.Sprite(buildFlatSquare())]) {
+    // exe: effects/cloud.md, 0x489FF5 — the flags 0x5A for every record, whatever its
+    // colour; library/notes.md, _d3d.dll 0x1000ECC8..0x1000ED2F — ONE : ONE. Three's
+    // additive is SRC_ALPHA : ONE, which is that at an opacity of 1.
+    expect(square.material.blending).toBe(THREE.AdditiveBlending)
+    expect(square.material.opacity).toBe(1)
+  }
+  // …and the blast's near-black cloud is (25,18,0) of light.
   const random = seeded()
   const effect = loneEffect(BLAST_EFFECT, AT)
   for (let frame = 0; frame < 2; frame++) effect.step(random)
-  const [red, black] = effect.clouds
-  // exe: effects/cloud.md, 0x489FED — the record is a flat quad with no map and
-  // nothing in the struct to thin it; 0x489FA0 hands the draw its colour whole.
-  // Whatever blends it, a record is not a fraction of itself.
-  expect(cloudSprite(red, red.blobs[0]).opacity).toBe(1)
-  expect(cloudSprite(black, black.blobs[0]).opacity).toBe(1)
-  // Row 0's (16,0,0) is light and its (4,3,0) is shadow: the remake's split
-  // (three/cloudSprite.ts, `LIT`), which this issue was told not to touch.
-  expect(cloudSprite(red, red.blobs[0]).lit).toBe(true)
-  expect(cloudSprite(black, black.blobs[0]).lit).toBe(false)
-  // exe: effects/cloud.md, 0x48A04A..0x48A086 — `c × 400 >> 6`: 4 → 25, 3 → 18.
+  const [, black] = effect.clouds
+  // exe: effects/cloud.md, 0x48A03E..0x48A086 — `c × 400 >> 6`: 4 → 25, 3 → 18.
   expect(cloudSprite(black, black.blobs[0]).colour.map((c) => Math.round(c * 255))).toEqual([25, 18, 0])
+})
+
+test('R3 (#1558): a cloud is drawn whole to its last step and is gone at age 100', { tag: '@nodata' }, () => {
+  const random = seeded()
+  const effect = loneEffect(BLAST_EFFECT, AT)
+  const reds: number[] = []
+  for (let frame = 0; frame < 30; frame++) {
+    effect.step(random)
+    const red = effect.clouds.find((one) => one.colour[0] === 16)
+    if (red === undefined) continue
+    reds.push(red.age)
+    // exe: effects/cloud.md, 0x489FB5 — the one test on the age is against 100, and
+    // the colour takes nothing off for it: (16,0,0) is 100 of red at every age. What
+    // is laid out is a place, a width and a colour, and nothing that thins them.
+    const { x, y, z } = red.blobs[0]
+    expect(cloudSprite(red, red.blobs[0])).toEqual({
+      x,
+      y,
+      z,
+      width: ((200 - red.age) * 4 * 12.5) / 480,
+      colour: [100 / 255, 0, 0]
+    })
+  }
+  // exe: effects/cloud.md, 0x48C118 — five a step, so 95 is the last one drawn.
+  expect(reds.at(-1)).toBe(95)
+  // The hoof's puff steps by twenty (exe: effects/hoof-puff.md, 0x48946F): whole at
+  // 80, and no square at all a step later.
+  expect(sandSquares(4).map((one) => one.material.opacity)).toEqual(Array.from({ length: 20 }, () => 1))
+  expect(sandSquares(5)).toHaveLength(0)
 })

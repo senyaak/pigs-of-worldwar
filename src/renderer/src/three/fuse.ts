@@ -1,11 +1,10 @@
 // Drawing a planted charge's burning fuse, effect 0x1D: the entries of the engine's list
 // that have one (lib/game/fuse.ts, the snapshot's `effects`).
 //
-// Ten of the cloud's records, at the cloud's own size and colour laws. It takes nothing
-// else of the fireball's: a record is a flat quad with no map and no alpha
-// (`effects/cloud.md`, 0x489FED), at the exe's own size (`lib/game/cloud.ts`,
-// `cloudWidth`), added to what is behind it: flags 0x5A (`effects/cloud.md`, 0x489FA0),
-// and play's "в оригинале там не дым а искры когда он горит".
+// Ten of the cloud's records, at the cloud's own size and colour laws
+// (`lib/game/cloud.ts`, `cloudWidth`), each the flat square every cloud's record is
+// (three/flatSquare.ts): added to what is behind it, as play has it too, "в оригинале
+// там не дым а искры когда он горит".
 //
 // The exe's records and sizes are world units, and the exe draws its models at half
 // size as the remake does (docs/facts/space-and-scale.md, 0x45de90, 0x45e443), so its
@@ -21,6 +20,7 @@ import { cloudChannel, cloudWidth } from '../../../lib/game/cloud'
 import type { Effect } from '../../../lib/game/effects'
 import { fuseOut } from '../../../lib/game/fuse'
 import type { Point } from '../../../lib/game/pose'
+import { buildFlatSquare } from './flatSquare'
 
 export interface FuseArt {
   /** Lay out the fuses of exactly these effects and hide the rest; with none, the
@@ -39,13 +39,7 @@ export function createFuseArt(root: THREE.Object3D): FuseArt {
 
   const spriteAt = (i: number): THREE.Sprite => {
     while (sprites.length <= i) {
-      const sprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending
-        })
-      )
+      const sprite = new THREE.Sprite(buildFlatSquare())
       root.add(sprite)
       sprites.push(sprite)
     }
