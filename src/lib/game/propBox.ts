@@ -18,11 +18,8 @@ import { propBoxAt } from './propBody'
 import type { PropPose } from './propBody'
 import { aboutY, multiply } from './quaternion'
 import type { Quat } from './quaternion'
-import { isTilted, tiltRadians } from './ramps'
+import { tiltRadians } from './ramps'
 import type { Target } from './targets'
-
-/** Half the plank a tilted piece's box is: 16 through (0x4AAED8..0x4AAF3E). */
-const PLANK_HALF = 8
 
 /** A turn about a piece's own z. */
 const aboutZ = (radians: number): Quat => ({ x: 0, y: 0, z: Math.sin(radians / 2), w: Math.cos(radians / 2) })
@@ -32,18 +29,18 @@ const aboutZ = (radians: number): Quat => ({ x: 0, y: 0, z: Math.sin(radians / 2
  * as its art is, the one 3×3 (three/props.ts) — and its box's half-extents.
  *
  * A TILTED piece, a ramp, a step or a roof, is turned about its own z as well, and
- * its box is the exe's: a plank 16 through the slope's plane, as long along the
- * slope as the piece is wide and the other way about (`objects/ramps.md` § The
- * tilted piece's box). At rest it is still the remake's sloped stand-in (#393).
+ * its box is the plank it stands as (lib/game/ramps.ts, `plankOf`).
  */
 export function placedBody(object: MapObject): { at: PropPose; half: Oriented['half'] } {
   const box = boxOf(object)
-  const at = { x: box.x, y: (box.top + box.bottom) / 2, z: box.z }
-  const yaw = aboutY(box.turn)
-  if (!isTilted(object)) return { at: { ...at, turn: yaw }, half: [box.halfX, (box.bottom - box.top) / 2, box.halfZ] }
   return {
-    at: { ...at, turn: multiply(yaw, aboutZ(-tiltRadians(object))) },
-    half: [object.box.z / 2, PLANK_HALF, Math.hypot(object.box.y, object.box.x) / 2]
+    at: {
+      x: box.x,
+      y: (box.top + box.bottom) / 2,
+      z: box.z,
+      turn: multiply(aboutY(box.turn), aboutZ(-tiltRadians(object)))
+    },
+    half: [box.halfX, (box.bottom - box.top) / 2, box.halfZ]
   }
 }
 
@@ -53,7 +50,7 @@ const LEAN_UNITS = 4096 / (2 * Math.PI)
 const back = (a: Vec): Vec => ({ x: -a.x, y: -a.y, z: -a.z })
 
 /** The box filed for the collision world: upright on the side nearest up. */
-export function filedBox(at: PropPose, half: Oriented['half']): ObstaclePose & Pick<Obstacle, 'halfX' | 'halfZ' | 'sloped'> {
+export function filedBox(at: PropPose, half: Oriented['half']): ObstaclePose & Pick<Obstacle, 'halfX' | 'halfZ'> {
   const { axes } = propBoxAt(at, half)
   const up = [0, 1, 2].reduce((best, i) => (Math.abs(axes[i].y) > Math.abs(axes[best].y) ? i : best))
   // The other two in the order that keeps the three right-handed…
@@ -77,8 +74,7 @@ export function filedBox(at: PropPose, half: Oriented['half']): ObstaclePose & P
     top: at.y - half[up],
     bottom: at.y + half[up],
     halfX: half[along],
-    halfZ: half[across],
-    sloped: false
+    halfZ: half[across]
   }
 }
 

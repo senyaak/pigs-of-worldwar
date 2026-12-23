@@ -328,12 +328,12 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
   }
 
   /**
-   * What it is touching where it now is: water first, the landscape handler's
+   * What it is touching where it now is, come there `from`: water first, the landscape handler's
    * own order, then the ground, a box, a crate and a pig. Every one of them
    * but the water turns it to state 6 — the row's a2 of 3 is the whole test,
    * in both handlers (0x437F37, 0x438481). True when it has ended.
    */
-  const touch = (one: Missile): boolean => {
+  const touch = (one: Missile, from: Point): boolean => {
     const { query } = world
     // Row +0x1C's low byte is 3, and the water arm douses 3 whatever the speed
     // (0x437CBC, lib/game/waterContact.ts): out, with no burst. The douse
@@ -365,7 +365,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     // ten frames (0x47AB14, 0x47AB1E), and a body like any other after it
     // (`weapons/missiles.md`).
     const body = guidedBody(one)
-    if (bodyMet(body, world, one.by, one.timer <= LAUNCH_HOLD)) {
+    if (bodyMet(body, from, world, one.by, one.timer <= LAUNCH_HOLD)) {
       blow(one)
       return true
     }
@@ -424,10 +424,11 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     one.mz = one.vz
     const pieces = Math.max(1, Math.ceil(LAUNCH_SPEED / LOB_STEP))
     for (let piece = 0; piece < pieces; piece++) {
+      const from = { x: one.x, y: one.y, z: one.z }
       one.x += one.vx / pieces
       one.y += one.vy / pieces
       one.z += one.vz / pieces
-      if (touch(one)) return
+      if (touch(one, from)) return
     }
     aim(one)
     // The fuse (0x436AB0..0x436AC4): state 6.

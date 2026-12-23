@@ -47,8 +47,7 @@
     catches nothing (0x406B01).
   - `[gap]` Past the falloff's end, inside the square, the remake does nothing to what
     it caught: the exe's pull, heal and gas there are #865.
-  - `[gap]` The struck body's own term in the divisor is #1260, and a ramp's, step's or
-    roof's turned plank in place of its record's whole box #393.
+  - `[gap]` The struck body's own term in the divisor is #1260.
 - `[exe]` **A blast's throw has no core.** It falls off from the burst itself, as
   1 − 3d/4R over the row's radius, d to the body's centre (`weapons/fire/phantom-sweep.md`,
   0x40A500; `weapons/fire/blast-push-projectile.md`, 0x40A726..0x40A7D5): a grenade

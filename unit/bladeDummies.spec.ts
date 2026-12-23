@@ -21,7 +21,6 @@ import { createBullets } from '../src/lib/game/bullets'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { blastReach } from '../src/lib/game/grenade'
-import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Point } from '../src/lib/game/pose'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { createStrikes } from '../src/lib/game/strikes'
@@ -30,7 +29,7 @@ import { DUMMY_HEALTH, targetsOf } from '../src/lib/game/targets'
 import type { Target } from '../src/lib/game/targets'
 import { isTrainingGround } from '../src/lib/game/tutorial'
 import { terrain } from './fixture'
-import { standInBox } from './standInBox'
+import { standInBox, standInField } from './standInBox'
 
 const TROTTER = 1
 const KNIFE = 2
@@ -172,9 +171,8 @@ test('R3: off the training ground a blade does not touch a dummy', { tag: '@noda
  * at this height (the same height bootsProp's rifleman fires at). */
 const MUZZLE = -64
 
-/** A one-point dummy at `at`, by hand: no box, so a round meets it by the
- * point test every boxless target has (lib/game/bullets.ts). */
-const handDummy = (at: Point, box: boolean): Target => ({
+/** A one-point dummy at `at`, by hand. */
+const handDummy = (at: Point): Target => ({
   id: 7,
   ...at,
   health: DUMMY_HEALTH,
@@ -186,7 +184,7 @@ const handDummy = (at: Point, box: boolean): Target => ({
   bog: false,
   bodiless: false,
   bladed: true,
-  box: box ? standInBox(at) : null
+  box: standInBox(at)
 })
 
 for (const training of [true, false]) {
@@ -194,7 +192,7 @@ for (const training of [true, false]) {
 
   test(`UNCHANGED: a rifle round breaks a dummy ${where}`, { tag: '@nodata' }, () => {
     const events: BattleEvent[] = []
-    const targets = [handDummy({ x: 0, y: MUZZLE, z: 512 }, false)]
+    const targets = [handDummy({ x: 0, y: MUZZLE, z: 512 })]
     const shooter = { id: 99, holding: RIFLE, carrying: [], position: { x: 0, y: 0, z: 0 }, body: NO_BODY, heading: 0, gone: false } as unknown as Pig
     const bullets = createBullets(
       {
@@ -203,7 +201,7 @@ for (const training of [true, false]) {
         present: () => true,
         training,
         query: terrain(() => 0),
-        obstacles: new ObstacleField([]),
+        obstacles: standInField(targets),
         mines: { tread: () => false },
         pose: { boneToWorld: () => ({ x: 0, y: MUZZLE, z: 0 }) },
         random: () => 0.5,
@@ -222,7 +220,7 @@ for (const training of [true, false]) {
   test(`UNCHANGED: a blast breaks a dummy ${where}`, { tag: '@nodata' }, () => {
     const events: BattleEvent[] = []
     const at = { x: 0, y: MUZZLE, z: 0 }
-    const targets = [handDummy(at, true)]
+    const targets = [handDummy(at)]
     burst(
       at,
       { damage: 50 * DAMAGE_UNIT, reach: blastReach(1024) },

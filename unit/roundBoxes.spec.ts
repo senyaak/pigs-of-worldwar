@@ -11,24 +11,17 @@
 
 import { test, expect } from '@playwright/test'
 
-import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { bodyMet } from '../src/lib/game/bodyTouch'
-import { boxesMet, touchesObstacle } from '../src/lib/game/boxesMet'
-import { createBullets } from '../src/lib/game/bullets'
-import type { BulletWorld, Bullets } from '../src/lib/game/bullets'
-import type { BattleEvent } from '../src/lib/game/events'
 import { DROPLET } from '../src/lib/game/grenade'
-import type { Lobbed } from '../src/lib/game/grenade'
-import { LOB_STEP, createLobs } from '../src/lib/game/lobs'
-import type { LobWorld, Lobs } from '../src/lib/game/lobs'
+import { LOB_STEP } from '../src/lib/game/lobs'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
-import type { Point } from '../src/lib/game/pose'
-import { NO_POSE } from '../src/lib/game/pose'
 import { projectileOf } from '../src/lib/game/projectile'
 import { UNTURNED, bodyOf } from '../src/lib/game/projectileBody'
 import { SKILL } from '../src/lib/game/skills'
 import type { ProjectileKind } from '../src/lib/game/waterContact'
 import { terrain } from './fixture'
+import { guns, inTheAir } from './roundFlight'
 import { NO_CRATES, block, cratesOf, crateIn, fieldOf } from './roundWorld'
 import type { Extent } from './roundWorld'
 
@@ -81,11 +74,11 @@ for (const { what, kinds, across, up } of REACHES) {
           const body = bodyOf(kind, at, UNTURNED)
           const word = `kind ${kind}, ${off} past ${reach} off ${face}`
           const box = { obstacles: fieldOf(block(1, extent)), crates: NO_CRATES, pigs: () => [] }
-          expect(bodyMet(body, box, undefined, false), `${word} of a box`).toBe(met)
+          expect(bodyMet(body, at, box, undefined, false), `${word} of a box`).toBe(met)
           // exe: 0x4382EB -> 0x438462 — a crate (0x135B) takes the same path.
           const { contact, told } = cratesOf([crateIn(7, extent)])
           const crate = { obstacles: NO_OBSTACLES, crates: contact, pigs: () => [] }
-          expect(bodyMet(body, crate, undefined, false), `${word} of a crate`).toBe(met)
+          expect(bodyMet(body, at, crate, undefined, false), `${word} of a crate`).toBe(met)
           expect(told, `${word}: whether the crate is told`).toEqual(met ? [7] : [])
         }
       }
@@ -99,40 +92,6 @@ const GRENADE = 19
 /** 28 MORTAR (kind 42) and 29 BAZOOKA (kind 10). */
 const MORTAR = 28
 const BAZOOKA = 29
-
-interface Air {
-  lobs: Lobs
-  shot: Lobbed
-  bursts: () => Point[]
-}
-
-/** A lob of `skill` high over the ground at `from`, flying at `speed` exe units a
- * frame. */
-function inTheAir(skill: number, from: Point, speed: Point, more: Partial<LobWorld>): Air {
-  const events: BattleEvent[] = []
-  const lobs = createLobs(
-    {
-      pigs: () => [],
-      targets: [],
-      present: () => true,
-      training: false,
-      query: terrain(() => 0),
-      obstacles: NO_OBSTACLES,
-      mines: { tread: () => false, laid: () => [], put: () => false } as never,
-      pose: NO_POSE,
-      random: () => 0,
-      ...more
-    },
-    (event) => events.push(event)
-  )
-  const shot = lobs.drop(skill, from, 0, 0, 0)
-  if (shot === null) throw new Error(`skill ${skill} is not a lob`)
-  shot.vx = fromExeSpeed(speed.x)
-  shot.vy = fromExeSpeed(speed.y)
-  shot.vz = fromExeSpeed(speed.z)
-  const bursts = (): Point[] => events.flatMap((one) => (one.kind === 'blasted' ? [one.at] : []))
-  return { lobs, shot, bursts }
-}
 
 const HIGH = -5000
 /** Along +z, past what stands at z 500 to 700. */
@@ -295,27 +254,6 @@ test('#880 a fire-rain droplet ends on a wall and on a crate its ball of 128 rea
 
 // ── the guns' rounds ────────────────────────────────────────────────────────
 
-/** The guns over flat ground, and whether each round let go has ended. */
-function guns(more: Partial<BulletWorld>): { bullets: Bullets; ended: () => number } {
-  const events: BattleEvent[] = []
-  const bullets = createBullets(
-    {
-      pigs: () => [],
-      targets: [],
-      present: () => true,
-      training: false,
-      query: terrain(() => 0),
-      obstacles: NO_OBSTACLES,
-      mines: { tread: () => false },
-      pose: NO_POSE,
-      random: () => 0.5,
-      ...more
-    },
-    (event) => events.push(event)
-  )
-  return { bullets, ended: () => events.filter((one) => one.kind === 'shotLanded').length }
-}
-
 test("#880 a flame, the 15 ROCKET and a rifle's round end on a box and a crate by their own shapes", { tag: '@nodata' }, () => {
   for (const [skill, kind, reach] of [
     // exe: 0x4322AE, a sphere of 64; 0x43225C, a box of 64; 0x432243, a point.
@@ -334,12 +272,12 @@ test("#880 a flame, the 15 ROCKET and a rifle's round end on a box and a crate b
       const word = `skill ${skill}, ${off} past ${reach}`
       const box = guns({ obstacles: fieldOf(block(1, on)), query: terrain(() => -900) })
       box.bullets.release(skill, at, 0, 0, undefined)
-      expect(box.ended(), `${word} of a box`).toBe(met)
+      expect(box.ends(), `${word} of a box`).toHaveLength(met)
       const { contact, told } = cratesOf([crateIn(7, on)])
       const crate = guns({ crates: contact, query: terrain(() => -900) })
       crate.bullets.release(skill, at, 0, 0, undefined)
       // exe: 0x4382EB -> 0x438462, 0x4665B1.
-      expect(crate.ended(), `${word} of a crate`).toBe(met)
+      expect(crate.ends(), `${word} of a crate`).toHaveLength(met)
       expect(told, word).toEqual(met === 1 ? [7] : [])
     }
   }
@@ -357,18 +295,4 @@ test('#880 a round takes its damage to the first box it touches, and to no other
   // exe: 0x4382B5..0x4382C2 — a round already in state 6 leaves its handler
   // before the damage call at 0x43832D.
   expect(hurt).toEqual([1])
-})
-
-// ── the ramp ────────────────────────────────────────────────────────────────
-
-test('#880 over a ramp a body touches the slope, not the box round it', { tag: '@nodata' }, () => {
-  // The remake's own wedge, a stand-in for the exe's turned plank
-  // (lib/game/obstacles.ts; senyaak/pigs-of-worldwar#393): 45° up along +x.
-  const ramp = { ...block(1, { x: [-400, 400], y: [-800, 0], z: [-400, 400] }), sloped: true }
-  /** Square off the slope's middle, `by` out. */
-  const off = (by: number): Point => ({ x: -by * Math.SQRT1_2, y: -400 - by * Math.SQRT1_2, z: 0 })
-  expect(touchesObstacle(bodyOf(24, off(63), UNTURNED), ramp)).toBe(true)
-  expect(touchesObstacle(bodyOf(24, off(65), UNTURNED), ramp)).toBe(false)
-  expect(boxesMet(fieldOf(ramp), bodyOf(12, off(-1), UNTURNED))).toHaveLength(1)
-  expect(boxesMet(fieldOf(ramp), bodyOf(12, off(1), UNTURNED))).toHaveLength(0)
 })

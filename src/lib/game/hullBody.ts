@@ -28,8 +28,9 @@
 // collider:
 //
 // - the map's solid records, the remake's collision world (lib/game/obstacles.ts):
-//   upright boxes, walkways included. The ground is not one of them: the
-//   landscape never stops a hull;
+//   boxes, walkways included, upright but for a tilted ramp, step or roof piece,
+//   whose box is a turned plank (lib/game/ramps.ts). The ground is not one of
+//   them: the landscape never stops a hull;
 // - ANOTHER VEHICLE as its own kind's box, turned and leaned as it stands
 //   (`HULL_SHAPES`), not its record's: the vehicle constructor resizes its one
 //   collider into that box (0x499CB7..0x499D88), and the sweep meets it as a
@@ -84,12 +85,9 @@ export const hullBoxOf = (pose: HullPose, shape: HullShape): Oriented =>
  * (objects/vehicle-collision.md § The box turns with the hull, 0x402960),
  * which differs in two cases: a leaning hull against a yawed body, and a
  * yawed hull against a body tilted out of the vertical (the kind-1 pieces
- * from name index 110 up, 0x4AAB4A). Every record's box is upright, turned
- * about the vertical only, so against a piece at rest only the first can arise
- * — how often it shows is senyaak/pigs-disasm#178.
- *
- * A RAMP counts as its whole box: its slope is a walking surface for a pig, and
- * to a hull the piece is a solid like any other (the read's own words).
+ * from name index 110 up, 0x4AAB4A) — how often each shows is
+ * senyaak/pigs-disasm#178. `[gap]` The exe's own composition is
+ * senyaak/pigs-of-worldwar#942's.
  */
 export const hullTouches = (pose: HullPose, shape: HullShape, box: Obstacle): boolean =>
   overlap(hullBoxOf(pose, shape), orientedOf(box))

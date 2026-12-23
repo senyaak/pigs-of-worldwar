@@ -33,10 +33,9 @@ export interface Spot {
  *
  * **A TILTED PIECE is not in the way either** — a ramp, step or roof
  * (lib/game/ramps.ts). Play: "просвечивание включается на рампе — не должно,
- * ведь она за свином, не между ним и камерой." A ramp's box is the whole
- * triangular prism (lib/game/ramps.ts) and a pig standing on its LOW end
- * has its middle well below the box's top, so a camera behind and above looks
- * down THROUGH the slab to reach it. It is a walkway, not a wall: you stand on
+ * ведь она за свином, не между ним и камерой." A pig
+ * standing on a ramp's LOW end has its middle well below the slab's upper end,
+ * so a camera behind and above looks down THROUGH it to reach the pig. It is a walkway, not a wall: you stand on
  * it, and what you stand on is never between you and anything.
  *
  * Play: "просвечивать должны стены, которые мы взрываем — не бомбоубежище." And a

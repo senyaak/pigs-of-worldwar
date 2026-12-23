@@ -398,9 +398,10 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
   }
 
   /**
-   * Whether the pack's own body meets a BODY at `at`, having moved by `move`
-   * — a pig, a box (a building, a vehicle, a prop) or a crate, each by the
-   * pack's box (`packBody`) — and the other side's half of it. Only
+   * Whether the pack's own body meets a BODY at `at`, come there `from`, having
+   * moved by `move` in the frame — a pig, a box (a building, a vehicle, a prop)
+   * or a crate, each by the pack's box (`packBody`) — and the other side's half
+   * of it. Only
    * the pack touches: the pilot's body is out of the physics for the ride
    * (0x47C877), so its own pilot is never a body to it, and a pig sunk
    * into the RIDER is touched by nothing (`weapons/jetpack.md` § Meeting a box,
@@ -408,9 +409,9 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
    * from the touch (0x478052, 0x49C650, 0x4406B0, 0x48EE12); a crate still
    * under its canopy drops (0x4665B1..0x46664E).
    */
-  const meets = (one: Pack, at: Point, move: Point): boolean => {
+  const meets = (one: Pack, at: Point, from: Point, move: Point): boolean => {
     const pilot = one.pilot
-    return bodyMet(packBody(at, move), world, pilot === null ? undefined : pilot.id, pilot !== null)
+    return bodyMet(packBody(at, move), from, world, pilot === null ? undefined : pilot.id, pilot !== null)
   }
 
   /**
@@ -428,6 +429,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     const dz = one.z - from.z
     const pieces = Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) / LOB_STEP))
     const { query } = world
+    let was = from
     for (let piece = 1; piece <= pieces; piece++) {
       const at = {
         x: from.x + (dx * piece) / pieces,
@@ -436,7 +438,9 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       }
       if (query.isWater(at.x, at.z) && at.y >= query.surface(at.x, at.z)) return false
       if (at.y >= query.height(at.x, at.z)) return false
-      if (!meets(one, at, { x: dx, y: dy, z: dz })) continue
+      const met = meets(one, at, was, { x: dx, y: dy, z: dz })
+      was = at
+      if (!met) continue
       one.x = at.x
       one.y = at.y
       one.z = at.z
@@ -558,14 +562,13 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
   const descend = (delta: number): void => {
     if (!canopy) return
     const { pig, drop } = canopy
-    const was = pig.position
     canopyCarry += delta
     while (canopyCarry >= FRAME_SECONDS) {
       canopyCarry -= FRAME_SECONDS
       const to = steerCanopy(pig.position, canopy.input, pig.heading)
       pig.position = { x: to.x, y: pig.position.y, z: to.z }
     }
-    const end = descendPig(drop, world.canopy, pig, was, delta)
+    const end = descendPig(drop, world.canopy, pig, delta)
     if (end !== null) comeDown(pig, end)
   }
 

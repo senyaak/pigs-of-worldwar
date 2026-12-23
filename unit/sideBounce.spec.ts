@@ -298,6 +298,6 @@ test('a way with nothing on it is gone the whole way; a body leaving an object i
   const field = new ObstacleField([record('CRATE1')])
   const inside = { x: beside(-256) + 40, y: 0, z: 0 }
   const out = { x: beside(-256) + 10, y: 0, z: 0 } // still in it, by less
-  expect(field.touches(inside, inside).length, 'in it').toBe(1)
+  expect(field.touches(inside).length, 'in it').toBe(1)
   expect(sweepFlight(inside, out, { vx: -50, vy: 0, vz: 0 }, field)).toEqual({ at: out, sides: [], top: null })
 })

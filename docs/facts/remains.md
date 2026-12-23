@@ -89,8 +89,8 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   `lib/game/battle/bodies.ts`), and driving into it removes them
   ([loose-scenery.md](loose-scenery.md)).
 - `[gap]` **Nothing else meets that box here**: in the exe it stops a round at its
-  faces and is bumped by a pig walking itself home; here a round meets them by the
-  point test every boxless target has (`lib/game/bullets.ts`), and nothing walks into
+  faces and is bumped by a pig walking itself home; here a round meets them by a
+  point test of their own (`nearBoots`, `lib/game/bullets.ts`), and nothing walks into
   them (#1192).
 - `[exe]` **A land death spills, as crates, the first four slots the pig
   filled in the battle.** In the same kind-0 block, with the body strictly

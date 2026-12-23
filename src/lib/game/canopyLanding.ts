@@ -86,9 +86,8 @@ export interface CanopyWorld {
 }
 
 /**
- * One frame of a pig's descent, the pig already steered to its (x, z) of now;
- * `was` is where its feet were a frame ago. Null while it is still under way,
- * and after; on the frame that ends it, how. The pig's position follows.
+ * One frame of a pig's descent, the pig already steered to its (x, z) of now.
+ * Null while it is still under way, and after; on the frame that ends it, how. The pig's position follows.
  *
  * `[gap]` Two bodies touched in one frame reach the exe's handler one after the
  * other, and the first one to end the canopy decides (0x4A8B00): that order is
@@ -98,7 +97,6 @@ export function descendPig(
   drop: DropState,
   world: CanopyWorld,
   pig: Pig,
-  was: Point,
   delta: number
 ): CanopyEnd | null {
   if (drop.landed) return null
@@ -108,7 +106,7 @@ export function descendPig(
   const { vy } = drop
   const at: Point = { x, y: Math.min(drop.y, ground), z }
   const bodies = world.bodies(pig, x, z)
-  const met = bodies.map((body) => ({ body, touch: touchOf(body, was, at) }))
+  const met = bodies.map((body) => ({ body, touch: touchOf(body, at) }))
 
   /** The canopy has ended with the feet at `y`. */
   const over = (y: number, end: CanopyEnd): CanopyEnd => {
