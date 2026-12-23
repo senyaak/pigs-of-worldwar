@@ -139,7 +139,13 @@ export function answerPlain(
   landed: NonNullable<LocomotionState['impact']>,
   emit: Emit
 ): void {
-  emit({ kind: 'landed', pig: pig.id, at: { ...pig.position }, surface: landed.surface })
+  emit({ kind: 'landed', pig: pig.id, at: { ...pig.position }, surface: landed.surface, dropped: false })
+}
+
+/** …and the same ring, sound and footstep from 0x471A10 (0x471B35, 0x471B58, 0x471B65):
+ * a canopy lost on something, or an airship's drop touching its first thing. */
+export function answerDropped(pig: Pig, surface: number, emit: Emit): void {
+  emit({ kind: 'landed', pig: pig.id, at: { ...pig.position }, surface, dropped: true })
 }
 
 /** Which way the water arm went (0x470ecd..0x470ee1). */

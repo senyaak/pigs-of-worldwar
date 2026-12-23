@@ -95,8 +95,9 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   0x469F43).
 - `[exe]` **A pig going in stays where the glide ended for the rest of the clip**:
   its body is out of the physics from the press (0x46A3F4, 0x46A0ED), so nothing
-  drops it to the ground before the clip's end seats it. `glideOn` in
-  `lib/game/battle/doorClip.ts`.
+  drops it to the ground before the clip's end seats it. **One coming out hangs where
+  its glide ended just so**, over the roof or the ground, until the clip's end gives its
+  body back (0x47CB2E..0x47CB34). `glideOn` in `lib/game/battle/doorClip.ts`.
 - `[exe]` **OUT has no crouch at all**: both arms put the clip's cursor on event 68
   (0x46A200, 0x469EFF), so the pig moves on the first frame and the clip plays only
   from there.
@@ -234,13 +235,19 @@ during a climb in). `lib/game/battle/doorCut.ts`; spec `unit/climbHit.spec.ts`.
   ([vehicles/magazine-and-eject.md](vehicles/magazine-and-eject.md)).
 - `[exe]` **Cut going out, the pig leaves cleanly**: the OUT arm has already
   taken it off the list.
-- `[exe]` **Another pig's plain fall throws a climber out of its climb in**:
-  `Pig::Land` (0x470B20) runs 0x47D800, which throws a pig climbing in into the
-  same flying state (0x47D9E6). Unhurt, it drops straight down, lands, gets up
-  (clip 10), and the climb goes on to the toggle's IN half: it is inside all
+- `[exe]` **Another pig's plain fall throws a climber out of its climb in**, whoever
+  climbs, a chum a carrier picked up and EJECT's phantom too: `Pig::Land` (0x470B20)
+  looks for pigs on nothing ([turns.md](turns.md)), and a pig climbing in, its body out
+  of the physics, is one (0x47D800), thrown into the same flying state (0x47D9E6).
+  Unhurt, it drops straight down, lands, gets up (clip 10), and the climb goes on to the toggle's IN half: it is inside all
   the same, listed once, and its turn goes on (`objects/climb-thrown.md`
   § The turn). Hurt while it drops, it is the arm above instead. Its own
-  landing does not throw it. `listenDoorCut`, `throwClimber`.
+  landing does not throw it. `throwDown` in `lib/game/battle/dropAndShove.ts`,
+  `throwClimb` in `lib/game/ejectPig.ts`; `unit/climbHit.spec.ts`,
+  `unit/dropAndShove.spec.ts`.
+- `[exe]` **A pig the door's clip carries over a mine does not tread on it**: the tread's
+  arm (0x46BFD9) is in the update of a pig that was asked to move (`[pig+0x318]`,
+  0x46D550..0x46D55C, 0x46D728..0x46D734). `lib/game/battle/driving.ts`.
 - `[exe]` **The door clip runs on through a blow's aftermath**: the exe's door
   sequence is the pig's own update (0x46E704, 0x473600), not stopped by what a
   blast does elsewhere. The remake's aftermath beat would otherwise hold the
@@ -258,9 +265,6 @@ during a climb in). `lib/game/battle/doorCut.ts`; spec `unit/climbHit.spec.ts`.
 - `[gap]` A lob, a guided or a homing missile, a jetpack's pack and what comes
   down under a canopy still meet a climber
   ([#1498](https://github.com/senyaak/pigs-of-worldwar/issues/1498)).
-- `[gap]` Another pig's plain fall throws only the acting pig out of its climb in
-  here: a chum a carrier picked up and EJECT's phantom, whom 0x47D800 takes the
-  same way, climb on (#908 has the rest of 0x47D800).
 - `[gap]` A pig climbing out stays in the remake's sweeps, a blast's and a gas
   cloud's among them. In the exe the OUT arm leaves bit 0 up (vehicle 0x469EEF,
   `objects/ai-vehicle-out.md`; building 0x46A1F5) and the clip's end takes it

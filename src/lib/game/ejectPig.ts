@@ -106,7 +106,7 @@ export interface EjectParts {
   clips: ClipTiming[]
   /** Where a pig the glide leaves in the air goes on falling, and where one it
    * stands on a wall tile is thrown off it. */
-  tumbles: Pick<Tumbles, 'adopt' | 'aloft' | 'drop'>
+  tumbles: Pick<Tumbles, 'adopt' | 'aloft' | 'drop' | 'has'>
 }
 
 export interface Ejects {
@@ -123,15 +123,27 @@ export interface Ejects {
    * (0x469FBA). It makes no sound of its own, where EJECT's does (0x46A4A3).
    */
   climbIn(pig: Pig, carrier: Building): void
-  /** One frame of every pig on its way out or in; true when one was put out on
-   * a tile that is not water, which raises the settle beat (0x47CAA0). */
-  update(delta: number): boolean
+  /** One frame of every pig on its way out or in; the pigs put out on a tile that
+   * is not water, each of which raises the settle beat (0x47CAA0). */
+  update(delta: number): Pig[]
   /** How many are still on their way out or in — a turn is not handed over on
    * top of one (lib/game/battle/waits.ts). */
   live(): number
   /** Whether this pig is climbing IN: its body is out of the physics
-   * (0x46A0ED; lib/game/battle/bodies.ts, `climbingIn`). */
+   * (0x46A0ED; lib/game/battle/bodies.ts, `climbingIn`), until it is thrown. */
   climbingIn(pig: Pig): boolean
+  /** Whether this pig is on its way OUT, in state 3 until the clip ends. */
+  leaving(pig: Pig): boolean
+  /**
+   * **This pig is thrown out of its climb in** (lib/game/battle/dropAndShove.ts,
+   * `objects/climb-thrown.md`): its flight has it from here, back in the physics,
+   * and it goes in where it was going once it is down and up again, still listed.
+   */
+  throwClimb(pig: Pig): void
+  /** …and hurt before that, the climb is cut: 60 is shot and the pig stays on foot
+   * and on the list (0x467BAA..0x467BD1). The pig, or null when it was in no thrown
+   * climb. */
+  cutThrown(pig: Pig['id']): Pig | null
   /** Whether this pig is on its way out or in: the glide has its place
    * (lib/game/standingWedge.ts leaves it to the glide). */
   has(pig: Pig): boolean
@@ -145,6 +157,8 @@ interface Glide {
   /** A pig climbing IN, the mount it goes into and the footing it climbed from;
    * null for a passenger put out. */
   into: { mount: Building; footing: LocomotionState } | null
+  /** Thrown out of its climb in: the flight has its place. */
+  thrown: boolean
 }
 
 export function createEjects(parts: EjectParts, emit: Emit): Ejects {
@@ -166,7 +180,7 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
     indoors.list(pig, mount)
     const carry = carryIn(mount, loco, clipSeconds(parts.clips[INOUT_CLIP]), inTheAir)
     anim.playOnce(pig, INOUT_CLIP, inTheAir ? DOOR_FROM : 0)
-    glides.push({ pig, loco, carry, into: { mount, footing } })
+    glides.push({ pig, loco, carry, into: { mount, footing }, thrown: false })
   }
 
   /** The phantom handed 60: the vehicle IN arm onto its own scan's vehicle;
@@ -205,15 +219,21 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
       const to = { x, y: clearHeight(query.height(x, z), parts.way(pig), x, z), z }
       const carry = carryOut(loco, to, clipSeconds(parts.clips[INOUT_CLIP]))
       anim.playOnce(pig, INOUT_CLIP, DOOR_FROM)
-      glides.push({ pig, loco, carry, into: null })
+      glides.push({ pig, loco, carry, into: null, thrown: false })
       emit({ kind: 'pigEjected', pig: pig.id, building: carrier.id })
       return true
     },
     update(delta) {
-      let settles = false
+      const setDown: Pig[] = []
       for (let i = glides.length - 1; i >= 0; i--) {
         const glide = glides[i]
         const { pig, loco } = glide
+        if (glide.thrown) {
+          // Down, and up again: the tumbling clip never runs out in the air, and the
+          // get-up after it is the climb's last (0x46E5E6..0x46E5F4, 0x4714E7).
+          if (parts.tumbles.has(pig)) continue
+          Object.assign(loco, pig.position, { heading: pig.heading })
+        }
         if (glide.carry && !advanceCarry(glide.carry, loco, delta)) glide.carry = null
         pig.position.x = loco.x
         pig.position.y = loco.y
@@ -229,7 +249,7 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
           indoors.settle(pig, glide.into.mount, glide.into.footing)
           continue
         }
-        if (!query.isWater(loco.x, loco.z)) settles = true
+        if (!query.isWater(loco.x, loco.z)) setDown.push(pig)
         // The clip's end: within reach of the ground, or under it, he is stood
         // on it; left higher, he falls from there (doorway.ts,
         // `heightOnLeaving`, 0x47C94D).
@@ -252,10 +272,24 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
         if (y !== ground) footing.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null }
         parts.tumbles.adopt(pig, footing)
       }
-      return settles
+      return setDown
     },
     live: () => glides.length,
-    climbingIn: (pig) => glides.some((glide) => glide.pig === pig && glide.into !== null),
+    climbingIn: (pig) => glides.some((glide) => glide.pig === pig && glide.into !== null && !glide.thrown),
+    leaving: (pig) => glides.some((glide) => glide.pig === pig && glide.into === null),
+    throwClimb(pig) {
+      const glide = glides.find((one) => one.pig === pig && one.into !== null)
+      if (glide === undefined) throw new Error(`eject: pig ${pig.id} is thrown out of a climb it is not in`)
+      glide.thrown = true
+      glide.carry = null
+    },
+    cutThrown(id) {
+      const at = glides.findIndex(({ pig, thrown }) => thrown && pig.id === id)
+      if (at < 0) return null
+      const [{ pig }] = glides.splice(at, 1)
+      emit({ kind: 'shot', pig: pig.id, skill: VEHICLE_DOOR })
+      return pig
+    },
     has: (pig) => glides.some((glide) => glide.pig === pig)
   }
 }
