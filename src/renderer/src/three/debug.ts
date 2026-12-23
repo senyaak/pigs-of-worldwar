@@ -270,8 +270,17 @@ export interface DebugParts {
   /** Lay the trails out as they are, or as if none were up (three/trailArt.ts). */
   paintTrails: (live: boolean) => void
   /** …and where each of their puffs was last drawn, WORLD space, with the id of its
-   * effect, its age and drawn width (e2e/002/trail-paint.spec.ts). */
-  trails: () => { effect: number; x: number; y: number; z: number; age: number; width: number }[]
+   * effect, its age, drawn width and the colour it was drawn in, 0..1
+   * (e2e/002/trail-paint.spec.ts). */
+  trails: () => {
+    effect: number
+    x: number
+    y: number
+    z: number
+    age: number
+    width: number
+    colour: [number, number, number]
+  }[]
   /** Let a fire-rain droplet go from no hand, a little over the ground at this
    * point, as a shell or a fire bomb sows one (lib/game/lobs.ts, `Lobs.drop`):
    * nothing a player holds sows one yet (docs/facts/weapons/fire-rain-droplet.md).

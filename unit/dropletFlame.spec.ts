@@ -1,4 +1,4 @@
-// EFFECT 0x23, THE FIRE-RAIN DROPLET'S FLAME (#503): one grey puff at birth,
+// EFFECT 0x23, THE FIRE-RAIN DROPLET'S FLAME (#503): one puff at birth,
 // then two a frame at the droplet's centre, laid still and shaken 30 a frame,
 // each swelling from nothing and fading away over 3 to 12 frames. Pure, no
 // Electron.

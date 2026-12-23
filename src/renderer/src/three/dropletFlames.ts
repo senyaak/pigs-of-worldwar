@@ -5,28 +5,18 @@
 // Each particle goes through the setter's law (three/moteSprite.ts) ADDED to what is
 // behind it, as the exe draws it — flags 0x5A (0x489D9D; `effects/fire-rain-flame.md`
 // § Particle type 0x1C) — so it brightens the picture and fades away rather than going
-// black. Its texture is the soft blob every effect sprite wears (three/effects.ts,
-// `buildPuffTexture`), not the exe's `ptp0` (senyaak/pigs-of-worldwar#910).
+// black. It wears `ptp0`, the flame its setter names (0x486FFD), tinted and added as the
+// library does it (three/puffPool.ts).
 //
 // Game space (Y-down), under the battle's converted root.
 
-import * as THREE from 'three'
-import { setByteColour } from './byteColour'
+import type * as THREE from 'three'
 import type { Effect } from '../../../lib/game/effects'
-import type { Mote } from '../../../lib/game/motes'
 import { liveMotes } from '../../../lib/game/particleSlots'
-import type { Point } from '../../../lib/game/pose'
-import { buildPuffTexture } from './effects'
+import type { TimImage } from '../api'
 import { moteGlow } from './moteSprite'
-
-/** One particle as the last layout left it: where its sprite stands, game
- * space, its age, its drawn width and the colour it was drawn in, 0..1. */
-export interface DrawnFlame {
-  at: Point
-  age: Mote['age']
-  width: number
-  colour: [number, number, number]
-}
+import { createPuffPool } from './puffPool'
+import type { DrawnPuff } from './puffPool'
 
 export interface DropletFlameArt {
   /** Lay out the flames of exactly these effects and hide the rest; with
@@ -34,60 +24,20 @@ export interface DropletFlameArt {
    * frozen world (e2e/002/droplet-flame.spec.ts). */
   draw(effects: readonly Effect[]): void
   /** Every particle the last layout put up. */
-  drawn(): readonly DrawnFlame[]
+  drawn(): readonly DrawnPuff[]
   dispose(): void
 }
 
-export function createDropletFlameArt(root: THREE.Object3D): DropletFlameArt {
-  const sprites: THREE.Sprite[] = []
-  const texture = buildPuffTexture()
-  let drawn: DrawnFlame[] = []
-
-  const spriteAt = (i: number): THREE.Sprite => {
-    while (sprites.length <= i) {
-      const sprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: texture,
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending
-        })
-      )
-      root.add(sprite)
-      sprites.push(sprite)
-    }
-    return sprites[i]
-  }
-
+/** The flames under `root`, in `art`, `ptp0`. */
+export function createDropletFlameArt(root: THREE.Object3D, art: TimImage | null): DropletFlameArt {
+  const pool = createPuffPool(root, art)
   return {
-    draw(effects) {
-      let n = 0
-      drawn = []
-      for (const { hung } of effects) {
-        if (hung === null || !('flame' in hung.art)) continue
-        for (const one of liveMotes(hung.art.flame.slots)) {
-          const shown = moteGlow(one)
-          const at = { x: shown.x, y: shown.y, z: shown.z }
-          const sprite = spriteAt(n++)
-          sprite.visible = true
-          sprite.position.set(at.x, at.y, at.z)
-          sprite.scale.setScalar(shown.width)
-          setByteColour(sprite.material.color, shown.colour)
-          sprite.material.opacity = shown.opacity
-          drawn.push({ at, age: one.age, width: shown.width, colour: shown.colour })
-        }
-      }
-      for (let rest = n; rest < sprites.length; rest++) sprites[rest].visible = false
-    },
-    drawn: () => drawn,
-    dispose() {
-      for (const sprite of sprites) {
-        root.remove(sprite)
-        sprite.material.dispose()
-      }
-      texture.dispose()
-      sprites.length = 0
-      drawn = []
-    }
+    draw: (effects) =>
+      pool.draw(
+        effects.flatMap(({ hung }) => (hung !== null && 'flame' in hung.art ? liveMotes(hung.art.flame.slots) : [])),
+        moteGlow
+      ),
+    drawn: pool.drawn,
+    dispose: pool.dispose
   }
 }

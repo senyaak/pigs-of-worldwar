@@ -5,8 +5,8 @@
 // Pure, with no three.js in it, so a unit spec can hold it to the exe's numbers.
 //
 // The exe ADDS a particle and fades its colour to nothing over the hundred ticks
-// (`particleChannel`). The remake lays its smoke over the map instead, the way it
-// draws every particle (`three/effects.ts`, `drape`), and laid over, a colour
+// (`particleChannel`). The remake lays a particle in its soft blob (three/effects.ts,
+// `buildPuffTexture`) over the map instead, and laid over, a colour
 // going to black is a puff going black, not going away. So the colour is held at
 // the one the draw gives at birth and the same linear fade goes onto the opacity:
 // the exe's fade, carried into the remake's blend (`particleLook`). A particle
@@ -37,9 +37,9 @@ export function particleLook(colour: readonly [number, number, number], brightne
  * …and the exe's own blend, for a particle the remake ADDS as the exe does
  * (flags 0x5A, 0x489D9D; `effects/particle-setter.md`): the draw's colour at
  * this age, fading to nothing, whole. Added, a colour going to black is a
- * particle going away, so nothing is put on the opacity. The fire-rain flame
- * (three/dropletFlames.ts) and the gas clouds (three/gasSprite.ts) are drawn this
- * way.
+ * particle going away, so nothing is put on the opacity. Every particle in
+ * the original's own puffs is drawn this way (three/moteSprite.ts, `moteGlow`;
+ * three/puffPool.ts).
  */
 export function particleGlow(colour: readonly [number, number, number], brightness: number, age: number): ParticleLook {
   return {

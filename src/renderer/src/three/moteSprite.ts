@@ -3,8 +3,7 @@
 // themselves).
 //
 // Pure, with no three.js in it, so a unit spec can hold it to the exe's numbers;
-// `three/packSmokeArt.ts`, `three/hurtSmokeArt.ts` and `three/dropletFlames.ts` put
-// what this returns on a sprite and nothing else.
+// whoever draws the particle puts what this returns on a sprite and nothing else.
 //
 // Game space (Y-down), under the battle's converted root.
 
@@ -24,7 +23,7 @@ export interface MoteSprite extends ParticleLook {
 }
 
 /** Lay one out: the exe's width (`moteWidth`), and its colour carried into the
- * remake's blend as every particle's is (`three/particleLook.ts`). */
+ * remake's blend (`three/particleLook.ts`), for a particle in the soft blob. */
 export const moteSprite = (one: Mote): MoteSprite => ({
   x: one.x,
   y: one.y,
@@ -34,7 +33,10 @@ export const moteSprite = (one: Mote): MoteSprite => ({
 })
 
 /** …or lay one out added to the picture, in the exe's own blend
- * (`particleGlow`): the fire-rain flame's (three/dropletFlames.ts). */
+ * (`particleGlow`), for a particle in `ptp0` or `ptp1`: the fire-rain flame's
+ * (three/dropletFlames.ts), the flame throwers' trail's (three/trailArt.ts), the target
+ * marker's (three/targetMarkerArt.ts), and with the screen's own width the rest
+ * (three/gasSprite.ts). */
 export const moteGlow = (one: Mote): MoteSprite => ({
   x: one.x,
   y: one.y,
