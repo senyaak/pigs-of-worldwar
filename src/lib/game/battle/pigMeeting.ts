@@ -22,6 +22,7 @@
 //
 // `[gap]` A pig under a canopy, met in the air, is passed over (#1586), and so is one on
 // a jetpack (#776).
+// `[gap]` This is the flyer's own sweep; a walker's step into a flyer built earlier is #1652.
 
 import { approachOf } from '../approach'
 import type { Approach } from '../approach'

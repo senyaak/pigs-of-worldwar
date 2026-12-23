@@ -22,14 +22,20 @@
   physics, so a flying pig that meets its side comes back off it, with its own
   friction and bounce squared, and nothing happens to the other
   (0x411CC2..0x411D1F). The flying one's spin is halved, and over 250 a frame it is
-  hurt as by any object (0x4776E5..0x477713), unless it was going up at less than 45
-  degrees: the exe classes the hit by the met body's velocity less the flying one's
-  (0x407976..0x40799B). `movement/pig-contact.md`,
+  hurt as by any object (0x4776E5..0x477713), unless it was level or going up at less
+  than 45 degrees: the exe classes the hit by the met body's velocity less the flying
+  one's (0x407976..0x40799B). `movement/pig-contact.md`,
   `weapons/fire/contact-speed-and-class.md`.
+- `[gap]` **A pig on its feet that steps into one in the air** gets no answer out of
+  that one here. In the exe the step meets it when it was built the earlier of the two
+  (0x40736B..0x407395), and the one in the air answers by its own arm, the class being
+  of its own velocity, not turned over: falling flatter than 45 degrees, or level, it is
+  not hurt. `movement/pig-onhit.md`; senyaak/pigs-of-worldwar#1652.
 - `[exe]` **Two pigs in the air push each other** as two bodies of the same mass
   (0x411D24..0x41204B). Neither is thrown off the other and neither loses the point:
   that needs the one below not to be in the air (0x479AD4). The later built of the
-  two tests the pair (0x406F2F..0x406F3D).
+  two tests the pair (0x406F2F..0x406F3D). Meeting at over 250 a frame, and not
+  grazing, both thrown ones are hurt, each by its own arm (0x4776E5..0x477713).
 - `[exe]` **Two pigs that touch are a contact every frame of 40 ms**, not once as they
   meet (0x407880), and a contact moves neither: they overlap until their speed parts
   them.

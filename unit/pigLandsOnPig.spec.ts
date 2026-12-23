@@ -18,7 +18,7 @@ import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { ANIM } from '../src/lib/game/locomotion'
+import { ANIM, DRAG_TAU, FALL_TAU, GRAVITY } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { WORLD_LIMIT } from '../src/lib/game/terrain'
 import { terrain, terrainBlocks } from './fixture'
@@ -32,6 +32,10 @@ const flat = (): number => 0
 const HEAD = -320
 /** One axis of 64 a frame at 45 degrees (0x477842: 0x40, 0x200). */
 const LEG = fromExeSpeed(64) * Math.SQRT1_2
+/** The way up that one step of the air takes to nothing: level where it ends. */
+const LEVEL_IN_A_STEP = (-GRAVITY * STEP_SECONDS) / (1 - STEP_SECONDS * (1 / FALL_TAU + 1 / DRAG_TAU))
+/** A slam on an object, the fall's own charge at 250: 635 of 128ths (0x477713). */
+const SLAM = 635 / 128
 /** The most the throw turns the pig round: `rand() & 0xFF` of a 4096 turn (0x477828). */
 const MOST_TURN = (0xff / 4096) * 2 * Math.PI
 
@@ -294,7 +298,7 @@ test.describe('R4 a side', () => {
   }
 
   for (const [name, speed, up, cost] of [
-    ['over 250 a frame it costs the thrown pig its points', 300, 0, 635 / 128],
+    ['over 250 a frame it costs the thrown pig its points', 300, 0, SLAM],
     ['…not at 250 or less', 240, 0, 0],
     ['…nor on the way up, more along than up', 300, 100, 0]
   ] as const) {
@@ -307,11 +311,26 @@ test.describe('R4 a side', () => {
       // exe: 0x4776E5..0x477713 — the fall's own charge at 250 (635 of 128ths,
       // lib/game/falling.ts), the flying pig's alone, and never on a contact whose
       // class is grazing: the class is of the one met's velocity less the flyer's
-      // (0x407976..0x40799B), so only a flyer going up can graze one at rest.
+      // (0x407976..0x40799B), so only a flyer level or going up can graze one at rest.
       expect(health[1] - two.health).toBeCloseTo(cost, 6)
       expect(one.health).toBe(health[0])
     })
   }
+
+  test('…nor level', { tag: '@nodata' }, () => {
+    const scene = battle()
+    const { one, two } = scene
+    const health = [one.health, two.health]
+    const state = into(scene, two, one, 300)
+    if (state.airborne === null) throw new Error('it is not in the air')
+    state.airborne.vy = LEVEL_IN_A_STEP
+    scene.step()
+    expect(state.airborne.vz, 'it came back off it').toBeLessThan(0)
+    expect(Math.abs(state.airborne.vy), 'it was level').toBe(0)
+    // exe: 0x4079D6 — rising is strictly over 0, so level is not it, and under
+    // vx² + vz² it is grazing (0x407A2F..0x407A3A), which 0x4776EA lets off.
+    expect([one.health, two.health]).toEqual(health)
+  })
 })
 
 test.describe('R5 two in the air', () => {
@@ -355,6 +374,21 @@ test.describe('R5 two in the air', () => {
       expect([...scene.blows(one), ...scene.blows(two)]).toEqual([])
     })
   }
+
+  test('over 250 a frame between them, not grazing, both are hurt', { tag: '@nodata' }, () => {
+    const scene = battle()
+    const { engine, one, two } = scene
+    const health = [one.health, two.health]
+    one.position = { x: 0, y: -1500, z: 2000 }
+    engine.battle.fling(one, { vx: 0, vy: 0, vz: 0 })
+    over(scene, two, one, { above: 1, down: 300 })
+    scene.until(() => engine.battle.motion(one).vy > engine.battle.motion(two).vy, 'they met')
+    // exe: 0x4776E5..0x47777A — the one contact, of the two's relative speed and class
+    // (0x407976..0x407A44), is handed to both (0x4A8B4C, 0x4A8B5D), and the arm asks
+    // nothing about the pig met: each FLYING one is charged for itself.
+    expect(health[0] - one.health).toBeCloseTo(SLAM, 6)
+    expect(health[1] - two.health).toBeCloseTo(SLAM, 6)
+  })
 })
 
 test.describe('R6 no pig comes to rest standing on another', () => {
