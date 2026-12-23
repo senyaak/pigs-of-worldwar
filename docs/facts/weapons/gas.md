@@ -262,7 +262,7 @@ disasm repo.
   straight ahead (0x46D415); the ears' and the rump's go by the emitter's
   mirrored yaw ([../exe-fixes.md](../exe-fixes.md), "The emitter's puffs drift
   mirrored"). `effects/coloured-puffs.md`; `lib/game/madPuffs.ts`,
-  `lib/game/fart.ts`, `lib/game/colouredPuffs.ts`, `lib/game/emitter.ts`,
+  `lib/game/fart.ts`, `lib/game/hurtPuff.ts`, `lib/game/emitter.ts`,
   `three/colouredPuffArt.ts`; `unit/colouredPuffs.spec.ts`,
   `e2e/002/madness.spec.ts`, `e2e/002/madness-puffs.spec.ts`. They wear the
   remake's soft blob, not the exe's `ptp1`

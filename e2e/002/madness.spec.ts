@@ -29,7 +29,7 @@ import { bodyExtent } from '../../src/lib/game/body'
 import type { Game } from '../../src/lib/game/game'
 import { MAD_FRAMES } from '../../src/lib/game/madness'
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
-import { PuffId } from '../../src/lib/game/colouredPuffs'
+import { PuffId } from '../../src/lib/game/hurtPuff'
 import type { Point } from '../../src/lib/game/pose'
 
 const MAP = 'TRENCH'
