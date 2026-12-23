@@ -10,6 +10,8 @@
   magazines, 0x499B09). It never offers 49.
 - `[exe]` **An AM_TANK is built with 48 unlimited and 49 TANK MORTAR with one
   round** (0x499B90). It never offers 47.
+- `[exe]` **The turret elevates 0..1024 and never below level** (`objects/vehicles.md`;
+  `lib/game/vehicles.ts`), so a tank cannot shoot downhill.
 - `[exe]` **The rounds are the vehicle's, not the pig's.** Sat in a tank, a
   pig's menu is the tank's cells in that order (`skills/menu.md` § The
   builder, 0x468C26). A shot from the seat is paid by the pig's own slot of

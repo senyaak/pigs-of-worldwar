@@ -16,6 +16,7 @@ import { byId } from './dom'
 import { initKindTwo } from './kindTwo'
 import type { KindTwoLayout, KindTwoMachinery } from './kindTwo'
 import type { SpriteSet } from './sprites'
+import { FRONT_END_COLOURS } from '../../../lib/game/missionColours'
 import { SKIN_HATS, skinOf } from '../../../lib/game/nations'
 import { NATIONS } from '../../../lib/game/teams'
 import { Shade } from '../../../lib/game/textShade'
@@ -113,8 +114,8 @@ export function initTeamScreen(detail: DetailInForce, handlers: {
     const skin = NATION_SKINS[nation]
     if (skin === null || skin === undefined) return
     const [loaded, hat] = await Promise.all([
-      window.api.loadTims(skin),
-      window.api.loadModel(HAT_ARCHIVE, SKIN_HATS[skinOf(nation)] ?? '')
+      window.api.loadTims(skin, FRONT_END_COLOURS),
+      window.api.loadModel(HAT_ARCHIVE, SKIN_HATS[skinOf(nation)] ?? '', FRONT_END_COLOURS)
     ])
     if (!loaded.ok) {
       reportFailure("loading a nation's skins", loaded.error)
@@ -190,7 +191,7 @@ export function initTeamScreen(detail: DetailInForce, handlers: {
       // goes wrong leaves it out rather than taking the list down with it.
       try {
         const [built, clips] = await Promise.all([
-          loadBodies([PIG_ART], BRITISH),
+          loadBodies([PIG_ART], BRITISH, FRONT_END_COLOURS),
           window.api.loadClips(CHAR_ARCHIVE)
         ])
         if (!built.ok) throw new Error(built.error)
@@ -198,7 +199,7 @@ export function initTeamScreen(detail: DetailInForce, handlers: {
         // The British skins come WITH the model, so they are the one nation
         // that needs no archive of its own — kept here so row 0 can be
         // returned to like any other. Its HAT still comes out of FHATS.
-        const britishHat = await window.api.loadModel(HAT_ARCHIVE, SKIN_HATS[0])
+        const britishHat = await window.api.loadModel(HAT_ARCHIVE, SKIN_HATS[0], FRONT_END_COLOURS)
         if (!britishHat.ok) reportFailure(`loading the hat ${SKIN_HATS[0]}`, britishHat.error)
         if (!clips.ok) reportFailure("loading the team screen pig's animations", clips.error)
         outfits.set(0, {
