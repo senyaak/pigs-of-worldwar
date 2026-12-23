@@ -83,6 +83,12 @@ export interface Against {
   mass: number
 }
 
+/** The pair a contact is answered with: the two bodies' multiplied (0x414209..0x41422C). */
+export const product = (one: Bounciness, other: Bounciness): Bounciness => ({
+  friction: one.friction * other.friction,
+  restitution: one.restitution * other.restitution
+})
+
 /** A torque over a projectile's inertia. */
 const PROJECTILE: Inertia = {
   mass: PROJECTILE_MASS,
@@ -152,8 +158,10 @@ export function takeImpulse(body: Motion, lever: Point, impulse: Velocity, inert
   }
 }
 
-/** A projectile's response: the impulse, taken whole (slot +0x2C, 0x414480). */
-export function respondToSurface(body: Motion, touch: Touch, pair: Bounciness): Motion {
-  const impulse = surfaceImpulse(body, touch, pair, PROJECTILE)
+/** A projectile's response: the impulse, taken whole (slot +0x2C, 0x414480). Against
+ * a body that is awake too it is 0x4139B0's arm, the same formula with the other's
+ * speed and mass in it (0x413A44..0x413FEB). */
+export function respondToSurface(body: Motion, touch: Touch, pair: Bounciness, against: Against | null = null): Motion {
+  const impulse = surfaceImpulse(body, touch, pair, PROJECTILE, against)
   return impulse === null ? body : takeImpulse(body, touch.lever, impulse, PROJECTILE, 1)
 }

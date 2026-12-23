@@ -25,7 +25,7 @@ import type { BoxContact } from './boxContact'
 import { boxEntry } from './boxEntry'
 import { orientedOf } from './obstacles'
 import type { Obstacle, Obstruction } from './obstacles'
-import type { Vec } from './orientedBox'
+import type { Oriented, Vec } from './orientedBox'
 import { meetsBox } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
 import { sphereContact } from './sphereContact'
@@ -95,11 +95,10 @@ export function boxesMet(
 }
 
 /**
- * The contact a projectile's body makes on a box it touches: where, and the
+ * The contact a projectile's body makes on a box it touches, the map's or a pig's: where, and the
  * normal out of the box. A sphere's by 0x404200 (`sphereContact`), a box's by
  * 0x402610 (`boxContact`).
  */
-export function contactOn(body: SolidBody, box: Obstacle): BoxContact | null {
-  const met = orientedOf(box)
+export function contactOn(body: SolidBody, met: Oriented): BoxContact | null {
   return 'sphere' in body ? sphereContact(met, body.sphere, body.radius) : boxContact(body.box, met)
 }
