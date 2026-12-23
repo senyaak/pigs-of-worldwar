@@ -436,8 +436,10 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   state.riding = false
   // …and so does the wade its douse started (lib/game/battle/wade.ts).
   state.wade = null
-  // …and the settle beat a drop point opened (lib/game/battle/settleBeat.ts).
+  // …and the settle beat a drop point or a vehicle's way out opened, or owes
+  // (lib/game/battle/settleBeat.ts).
   state.settle = null
+  state.settleOwed = false
   // A turn is a fresh start for the machine too (lib/game/ai.ts) — and the
   // moment its SEAT is decided (`machineTurn` above). The hands let go of
   // whatever they were doing and still every control they hold.

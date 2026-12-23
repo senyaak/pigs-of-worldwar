@@ -41,7 +41,7 @@ export const cameraToCharge = ({ game, grenades, chargeCamera, state }: BattleCo
  * - 52 HEALING HANDS and 54 PICK POCKET go to the turn's end from their clip
  *   with no call of a camera (0x494641), where the pig handed back would have
  *   had mode 4: the press view stays up until the next turn.
- * - Anything else is waited out as a spent turn is.
+ * - Anything else, a door's clip among it, is waited out as a spent turn is.
  */
 export const putOffTheEnd = ({ state }: BattleCore): void => {
   if (state.press !== null && isMine(state.press.skill)) {

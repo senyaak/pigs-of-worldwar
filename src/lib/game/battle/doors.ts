@@ -198,6 +198,11 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     state.loco = createLocomotion(query, x, z, heading, { y, obstruction: scenery.obstacles })
     state.loco.y = y
     setWedge(state.loco, wedged)
+    // Out of a vehicle on a tile that is not water, the toggle raises the settle
+    // beat (0x47CA79..0x47CAA0; lib/game/battle/settleBeat.ts). A building's does
+    // only when 0x47D800 has moved a pig (0x47CB3E..0x47CB51), which is not built
+    // (docs/facts/turns.md).
+    if (mount === 'vehicle' && !query.isWater(x, z)) state.settleOwed = true
     if (y !== ground) state.loco.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null }
     return true
   }

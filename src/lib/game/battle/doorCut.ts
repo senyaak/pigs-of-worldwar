@@ -9,20 +9,12 @@ import { handling } from '../events'
 import type { Pig } from '../game'
 import { ANIM } from '../locomotion'
 import { ActionPress, isCall } from './actionKey'
+import { climbingIn } from './bodies'
 import type { BattleCore } from './core'
 import { dropDoorClip, inTheDoor } from './doorClip'
 import { climbInto, doorShot } from './doors'
 import { fling } from './flight'
-
-/**
- * **Whether this pig's body is out of the physics for its climb in**: the IN arm
- * raises `[body+0x44]` bit 0 as its last write (building 0x46A3F4, vehicle
- * 0x46A0ED) and the clip's end keeps it up (0x47CB70), so a blast's sweep never
- * finds it (0x406A3F, 0x416867; `objects/climb-hit.md` § When the arm can run).
- * A thrown climb is back in the physics: 0x470C70 clears the bit (0x470D09).
- */
-export const climbingIn = (core: BattleCore, pig: Pig): boolean =>
-  core.state.climbing === pig && !core.state.climbThrown
+import { doorPlaying } from './waits'
 
 /** The flying state with nothing in it: 0x470C70 writes no velocity
  * (0x470C70..0x470D0E), and the IN arm stilled the body (0x46A264), so the pig
@@ -88,7 +80,7 @@ export const doorAfterBlow = (core: BattleCore, acting: Pig, delta: number): voi
     return
   }
   if (state.actionRequested !== ActionPress.DoorOrPutAway) return
-  if (state.climbing !== null || state.leaving !== null || state.carry !== null) return
+  if (doorPlaying(core)) return
   if (indoors.inside(acting) !== null || isCall(acting.holding)) return
   const doorway = indoors.reachable(acting)
   if (doorway === null) return

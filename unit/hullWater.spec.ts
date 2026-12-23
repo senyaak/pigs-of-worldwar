@@ -169,6 +169,7 @@ const coreOf = (one: Rig, walk: number): BattleCore =>
     targets: [],
     airDrops: { live: (): never[] => [] },
     corpses: { playingOut: (): boolean => false },
+    ejects: { climbingIn: (): boolean => false },
     indoors: one.indoors,
     tumbles: { fling: () => {} },
     walkHome: { walking: (): boolean => false },

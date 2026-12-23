@@ -164,6 +164,7 @@ const scene = (skill: number, pigClass = COMMANDO, other = false): Scene => {
     skipLadder: { used: () => {} },
     scenery: { obstacles: NO_OBSTACLES },
     walkHome: { struck: () => {}, hurt: () => {} },
+    ejects: { live: () => 0 },
     training: false,
     hiddenBarrel: createHiddenBarrel(),
     scoreboard: createScoreboard()
@@ -404,7 +405,7 @@ const carrier = (aboard: number) => {
   const mount = indoors.all()[0]
   const pigs = game.players[0].pigs
   for (const pig of pigs.slice(0, aboard))
-    indoors.board(pig, mount, createLocomotion(query, pig.position.x, pig.position.z, 0))
+    indoors.goIn(pig, mount, createLocomotion(query, pig.position.x, pig.position.z, 0))
   const [driver] = pigs
   driver.holding = SKILL.EJECT_PIG
   const step = (): void => {
