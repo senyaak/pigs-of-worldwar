@@ -194,9 +194,14 @@ const stateAt = (engine: Engine, game: Game, heard: BattleEvent[], battleSeconds
 const allHidden = (game: Game, side: number): boolean =>
   game.players.every((player, at) => at === side || player.pigs.every((pig) => isDead(pig) || pig.hidden))
 
-/** How far apart the ground is looked at under a shot's line: an eighth of a
- * tile. */
-const LINE_STEP = 64
+/** A gun's shot flies 299 a frame, and the ground is looked at once a frame
+ * (exe: `ai/aim-solver.md` § The straight branch). */
+const SHOT_FRAME = 299
+
+/** …and the shot is lost where the ground comes nearer under it than this (exe:
+ * 0x4161B5..0x4161D3, the bullets' row; the flames' and the rocket's is wider,
+ * so one of those given up between the two counts as a shot to take). */
+const SHOT_CLEARANCE = 48
 
 /** A pig's body stands this far over its soles, and a gun's shot flies from
  * body to body (`ai/aim-solver.md` § The straight branch, 0x479878). */
@@ -207,14 +212,15 @@ const BODY_OVER_SOLES = 160
  * charges laid at a pig's feet, 35 to 38, are not among them. */
 const thrown = (skill: number): boolean => skill >= SKILL.GRENADE && skill <= 34 && skill !== SKILL.MEDICINE_BALL
 
-/** Whether the straight line from one pig's body to another's stays over the
- * ground. Heights are Y-down. */
+/** Whether the straight line from one pig's body to another's stays clear of
+ * the ground. Heights are Y-down. */
 const groundClear = (query: TerrainQuery, from: Pig['position'], to: Pig['position']): boolean => {
-  const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / LINE_STEP)
-  for (let step = 1; step < steps; step++) {
-    const part = step / steps
+  const far = Math.hypot(to.x - from.x, to.z - from.z)
+  for (let out = SHOT_FRAME; out < far; out += SHOT_FRAME) {
+    const part = out / far
     const line = from.y + (to.y - from.y) * part - BODY_OVER_SOLES
-    if (query.height(from.x + (to.x - from.x) * part, from.z + (to.z - from.z) * part) < line) return false
+    const ground = query.height(from.x + (to.x - from.x) * part, from.z + (to.z - from.z) * part)
+    if (ground < line + SHOT_CLEARANCE) return false
   }
   return true
 }
@@ -225,9 +231,9 @@ const groundClear = (query: TerrainQuery, from: Pig['position'], to: Pig['positi
  * own aim (lib/game/gunLine.ts), so that a fault there is seen.
  *
  * - A gun that hurts, at an enemy that is not hidden, within the gun's
- *   straight reach and with the ground under the whole line. The reach is
+ *   straight reach and with the whole line clear of the ground. The reach is
  *   exe: `ai/aim-solver.md` § The straight branch, its life and three frames
- *   more at 299 a frame.
+ *   more (`SHOT_FRAME`).
  * - Anything thrown or launched, with any enemy not hidden: the late drop
  *   throws a lob even where its search found no landing
  *   (exe: 0x445766..0x445797), so a pig that holds one does not hide.
@@ -248,7 +254,7 @@ const hasShot = (game: Game, query: TerrainQuery): boolean => {
     if (thrown(skill)) return seen.length > 0
     const gun = projectileOf(skill)
     if (gun === null || gun.damage === 0) return false
-    const reach = (gun.life + 3) * 299
+    const reach = (gun.life + 3) * SHOT_FRAME
     return seen.some(
       ({ position }) =>
         Math.hypot(position.x - me.position.x, position.z - me.position.z) <= reach &&

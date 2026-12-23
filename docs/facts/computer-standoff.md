@@ -40,6 +40,9 @@ give-up, `ai/walk/think.md` and `weapons/espionage.md`.
   (`ai/aim-solver.md` § The straight branch), and their enemies stand 12300 to
   16800 away: there it is the ground alone. DEVI's SCOUT holds 7 RIFLE, 9867,
   with its enemies 10800 to 18100 away: there it is both.
+- `[measured]` A MEDIC with a hurt friend among those who pass lists the heal it
+  cannot walk to all through its turn, and passes at the end (seen on GUNS): the
+  battle stands as still, and the soak below does not take it for this one.
 - `[measured]` The missing walk is most of it: with the patch `walk` on, DEVI
   has 2 of 12 instead of 6. There the hider finds no path, or walks and still has no line of fire.
 - A player who meets it is not stuck: the disguise is an object he can see and
