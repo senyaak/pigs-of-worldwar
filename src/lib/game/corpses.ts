@@ -25,7 +25,8 @@
 // in; `dying`, `blasted` and `remains` out. What the boots LOOK like is the
 // renderer's (three/remains.ts).
 
-import { ANIM, DRAG_TAU, FALL_TAU, TERMINAL_FALL, feetDownAt, inWater } from './locomotion'
+import { DRAG_TAU, FALL_TAU, TERMINAL_FALL } from './airStep'
+import { ANIM, feetDownAt, inWater } from './locomotion'
 import { FRAME_SECONDS } from './ballistics'
 import { blastReach } from './grenade'
 import { originY } from './body'

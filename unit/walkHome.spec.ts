@@ -25,7 +25,6 @@ import type { Pig } from '../src/lib/game/game'
 import { die, isDead } from '../src/lib/game/health'
 import {
   ANIM,
-  GRAVITY,
   TURN_SPEED,
   WOUND_SPEED,
   createLocomotion,
@@ -277,8 +276,9 @@ test('a jump past the line is put at 12256 and stilled', { tag: '@nodata' }, () 
   expect(state.x).toBe(12256)
   expect(state.airborne?.vx).toBe(0)
   expect(state.airborne?.vz).toBe(0)
-  // Stilled, then the frame's own pull: it falls from rest.
-  expect(state.airborne?.vy).toBeCloseTo(GRAVITY * STEP_SECONDS, 5)
+  // The hold is the pig's update, after the world's step (0x4A8945): stilled whole, and
+  // the pull is the next frame's.
+  expect(state.airborne?.vy).toBe(0)
 })
 
 /** A flight of one step from soles at `y`, falling from rest or as given. */
@@ -296,9 +296,6 @@ const flightFrom = (y: number, held = true): LocomotionState => {
  * (`BODY_OVER_FEET`, 0x479878) and the exe's height is up-positive. */
 const solesUnder = (height: number): number => 160 - height
 
-/** Where a step falling from rest starts, to end at `y`: the frame's own pull. */
-const before = (y: number): number => y - GRAVITY * STEP_SECONDS * STEP_SECONDS
-
 test('a flight under the line’s height is put at −14968 and stilled', { tag: '@nodata' }, () => {
   const state = flightFrom(solesUnder(-15040))
   // exe: terrain/boundary.md, 0x46D638 — a word under 0xC568 (−15000) is put at
@@ -310,7 +307,7 @@ test('a flight under the line’s height is put at −14968 and stilled', { tag:
 })
 
 test('a flight over the line’s height is put at 32734 and stilled', { tag: '@nodata' }, () => {
-  const state = flightFrom(before(solesUnder(32767.5)))
+  const state = flightFrom(solesUnder(32767.5))
   // exe: terrain/boundary.md, 0x46D67C — a word over 0x7FFE is put at 0x46FFBC00 =
   // 32734 (0x46D682), stilled (0x46D693). `ftol` 0x4AE390 truncates: 32767.5 reads 32767.
   expect(state.y).toBe(solesUnder(32734))

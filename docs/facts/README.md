@@ -61,6 +61,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's missing deaths count, whose turn a kill counts for, the pages' lettering, the skirmish table and the death match page
 - [detail-level.md](detail-level.md) — the launcher's Detail Level: a pig's three models by distance, the trees swapped for their "H" versions, the menus' pigs
 - [doors.md](doors.md) — the four door arms: the glide's window and steps, the way out of a building and of a vehicle
+- [effect-pool.md](effect-pool.md) — at most fifty effects: which one goes for a fifty-first, the kept ones, and the damage number, which is one
 - [effects.md](effects.md) — an explosion's sprites and puffs, an effect's collider
 - [exe-fixes.md](exe-fixes.md) — the exe's own defects: built as the exe has them, fixed by patches after rc1; the walk's patch already written
 - [failures.md](failures.md) — how a failure reaches the person: the strip, the log, the console, the reporters, the guard
@@ -84,7 +85,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names
 - [mission-colours.md](mission-colours.md) — each mission recolours its map's models and ground and the pigs: night and space dark blue, two maps brown, the rest a little lighter; which art takes it, and what pigs wear outside a battle
 - [moment-sounds.md](moment-sounds.md) — a skill chosen clicks twice on the right, a weapon drawn sounds S_UNHOLS, a promotion point whoops, a break is silent but for the outhouse, a bouncing grenade clicks, a parachute is heard only at the ground; a crate's canopy, a missed swing and SKIP TURN have no sound
-- [movement.md](movement.md) — contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
+- [movement.md](movement.md) — a pig in the air, frame by frame; contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
 - [multi-player-setup.md](multi-player-setup.md) — MULTI-PLAYER's slots and DONE, each side's PLAYER screen (record 34): its nation draw, actions, light and drawing; the battle the sides field
 - [music.md](music.md) — the CD plays one track a cue at its level; Track31 at 80 for a won battle, silence for any other end; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints

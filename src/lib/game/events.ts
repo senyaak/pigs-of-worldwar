@@ -238,9 +238,10 @@ export type BattleEvent =
   /** A drum has been brought under a point and burns from here on: its flash, effect
    * 0x13, where its middle is (0x464887, lib/game/pickupDamage.ts). */
   | { kind: 'drumLit'; id: number; at: Point }
-  /** …and it threw a spark here: effect 0x0A, off along `yaw`, 0..4095, and sound 27 at
-   * 80 and `pitch`, 95 + (`rand()` & 15) off the battle's stream (0x4650EE, 0x46511B). */
-  | { kind: 'drumSparked'; at: Point; yaw: number; pitch: number }
+  /** …and it sparked, its middle being here: sound 27 at 80 and `pitch`, 95 +
+   * (`rand()` & 15) off the battle's stream (0x46511B). The spark itself is an effect,
+   * thrown by lib/game/pickupDamage.ts. */
+  | { kind: 'drumSparked'; at: Point; pitch: number }
   /** …and a body that burned in the swamp threw its STREAMERS here: effect
    * 0x03, set off at the corpse right after its blast (0x4689DD,
    * lib/game/corpses.ts; the picture is lib/game/streamers.ts). */

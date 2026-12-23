@@ -28,8 +28,11 @@ const CLIPS: ClipFrames[] = Array.from({ length: 100 }, () => ({
 }))
 const SKELETON: Bone[] = Array.from({ length: 15 }, (_, bone) => ({ parentIndex: bone === 0 ? -1 : 0, x: 0, y: 0, z: 0 }))
 
-/** The middle of a wall, flat as everything else here. */
+/** The middle of a wall, flat as everything else here, and half its width: one the
+ * throw out of it clears. On a wide flat one a pig down at 57 a frame is kept bouncing
+ * by the kick and a frame's whole pull (0x471247, 0x4166A0). */
 const WALL = 6000
+const WALL_HALF = 512
 /** The engine steps a sixtieth and an exe frame is 2.4 of those steps
  * (docs/facts/time.md): the 26th frame, the first past 25, is the 63rd step. */
 const THROWN_ON = 63
@@ -64,7 +67,7 @@ const scene = (): Scene => {
   game.cutTurnStart()
   const flat = (): number => 0
   const ground = (x: number, z: number): Partial<TerrainTile> =>
-    Math.abs(x - WALL) < 2000 && Math.abs(z) < 2000 ? { type: TILE_WALL } : {}
+    Math.abs(x - WALL) < WALL_HALF && Math.abs(z) < WALL_HALF ? { type: TILE_WALL } : {}
   const bus = createBus()
   const engine = createEngine({
     world: {

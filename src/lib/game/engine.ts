@@ -487,7 +487,7 @@ export function createEngine(parts: EngineParts): Engine {
   const effects = createEffectField(random, nightFor(world.map))
   /** …and what hangs on each projectile (lib/game/projectileEffects.ts). */
   const hangs = createProjectileEffects(effects, random)
-  const numbers = createDamageNumbers()
+  const numbers = createDamageNumbers(effects)
   /** …and the smoke a hurt pig gives off, on the same stream: the exe rolls its
    * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
   const hurtSmoke = createHurtSmoke({ pigs, random, seatedAt: (pig) => indoors.seatedAt(pig) }, bus.emit)
@@ -544,9 +544,8 @@ export function createEngine(parts: EngineParts): Engine {
       crateCut: ({ at }) => effects.broke(at),
       // …and its first touch puffs (0x4663CD the ground's, 0x46661E a body's).
       crateThud: ({ at }) => effects.dark(at),
-      // A drum catches, and throws its sparks (lib/game/pickupDamage.ts).
+      // A drum catches (lib/game/pickupDamage.ts).
       drumLit: ({ at }) => effects.lit(at),
-      drumSparked: ({ at, yaw }) => effects.spark(at, yaw),
       // The effect field and the floating damage are the ENGINE's — the beat
       // after a blow waits on both (lib/game/effectField.ts, damage.ts) — so
       // they are started here and not by whoever happens to be drawing.
@@ -808,6 +807,7 @@ export function createEngine(parts: EngineParts): Engine {
       },
       wake: wokenCrates.wake,
       blow,
+      spark: effects.spark,
       rand: exeRand(random)
     },
     bus.emit
@@ -1925,7 +1925,6 @@ export function createEngine(parts: EngineParts): Engine {
     clipNoises.update()
     doorRows.update()
     weaponDraw.update()
-    numbers.update(STEP_SECONDS)
     // The effects that are up by now are owed this step's frame, and take it below,
     // once every projectile has moved: what hangs on one stands behind it in the exe's
     // list and is put where it now is (0x48A62D, lib/game/projectileEffects.ts). What a
@@ -2208,7 +2207,7 @@ export function createEngine(parts: EngineParts): Engine {
         loose: [...woken.drawn(), ...wokenCrates.drawn()],
         effects: [...effects.all()],
         groundMarks: groundMarks.all(),
-        numbers: [...numbers.all()],
+        numbers: numbers.all(),
         marks: projectileMarks(grenades.all(), mines.laid(), mines.at())
       }
     },

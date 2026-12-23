@@ -282,10 +282,9 @@ test("…and the gap IS jumpable, which is what settles how a pig is held up", (
   // The tutorial says JUMP THE GAP, so the step has to be possible — and that
   // is the whole argument for holding a pig up by its own BODY rather than by
   // its feet (lib/game/obstacles.ts `PIG_HOLD`). The gap is 512 and a running
-  // jump carries 303: by the feet it cannot be done at any launch the exe gives,
+  // jump carries 493: by the feet it cannot be done at any launch the exe gives,
   // and by the pig's own LENGTH it is 512 less 196 either side, which the jump
-  // clears. Its WIDTH cannot do it — 91 either side leaves 330 — which is the
-  // measurement that split the two reaches apart.
+  // clears. The exe's own reach, its box's 80 a side, clears it too (#1301).
   const CAMP = parsePog(mapFile('CAMP.POG'))
   const query = new TerrainQuery(parsePmg(mapFile('CAMP.PMG')))
   const field = new ObstacleField(CAMP)
