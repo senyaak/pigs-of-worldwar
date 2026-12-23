@@ -317,9 +317,9 @@ test('R1: a fire-rain droplet takes 25 off the building it comes down on, and is
   for (let step = 0; step < 240 && lobs.all().length > 0; step++) lobs.update(STEP_SECONDS)
   expect(lobs.all()).toEqual([])
   // exe: 0x4C2384 — kind 0x15's row, 0xC80, through the same call 0x43832D; then its
-  // state 6 (0x43853F), whose end makes nothing (0x4357F9).
+  // state 6 (0x43853F), whose end makes no effect (0x4357F9).
   expect(one.left()).toEqual([175])
-  expect(one.events).toEqual([{ kind: 'damaged', at: AT, amount: 25, structure: true }])
+  expect(one.events.filter((event) => event.kind !== 'detonated')).toEqual([{ kind: 'damaged', at: AT, amount: 25, structure: true }])
 })
 
 test('R1: a hit holds the turn\'s waits for a step, one that takes nothing too', { tag: '@nodata' }, () => {

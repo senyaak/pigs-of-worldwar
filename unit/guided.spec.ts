@@ -534,6 +534,11 @@ test('a second FIRE blows it up where it is, from its first frame', { tag: '@nod
     // whole (0x432862..0x4328A8, lib/game/burstPoint.ts).
     { kind: 'blasted', at: burstPoint(at), effect: GUIDED_EFFECT_ID, radius: GUIDED_BLAST, force: GUIDED_FORCE }
   ])
+  // …and its destructor's end is told, for the scorch: kind 34 and row +0x0C, 75
+  // points of 128 (effects/blast-scorch.md § Kind by kind, 0x435A16).
+  expect(events.filter((event) => event.kind === 'detonated')).toEqual([
+    { kind: 'detonated', at: burstPoint(at), projectile: 34, damage: 9600 }
+  ])
   // …and it HURTS: the burst's falloff, a pig a few hundred off taking some
   // of the seventy-five.
   const hurt = events.filter((event) => event.kind === 'damaged' && event.pig === near.id)

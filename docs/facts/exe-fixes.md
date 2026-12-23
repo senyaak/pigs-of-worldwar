@@ -1293,6 +1293,22 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/groundMarks.ts`, pinned by `unit/groundMarks.spec.ts` and
   `unit/hoofprint.spec.ts` ([hoofprints.md](hoofprints.md)). No patch is
   written.
+- **A scorch outlives its turn.** The same sum as the hoofprint's, on a mark of twenty
+  seconds: its birth (0x44B2F2) plus its life less a clock (0x44B440) that
+  `Game::NextTurn` puts back to 0 (0x48F4E5). So one laid in a turn's last twenty
+  seconds, or in the wait after a shot that ends the turn, lies on into the next,
+  at full strength, until some turn's clock gets to its birth plus twenty seconds.
+  Source: `effects/blast-scorch.md` § The draw; #846. Built as the exe has it:
+  `nextTurn` in `lib/game/groundMarks.ts`, pinned by `unit/scorch.spec.ts` R5
+  ([scorches.md](scorches.md)). A patch would restart the births with the clock. None
+  is written.
+- **SUPER TNT's scorch lacks a strip of its far sides.** The mark's builder keeps eight
+  points a side (0x44C122, 0x44C186), one too few for the widest square, 3584, unless
+  its near edge lies on a tile line: it stops at the last line it had room for, up to
+  511 short along +x and along +z, and the image is cut there with it. No other weapon
+  is that wide. Source: `effects/blast-scorch.md` § The builder; #846. Built as the exe
+  has it: `SCORCH_POINTS` in `lib/game/scorch.ts`, pinned by `unit/scorch.spec.ts` R4
+  ([scorches.md](scorches.md)). A patch would keep nine. None is written.
 - **A hoofprint asks whether the wrong pig is in the air.** The mark is handed
   a place and a yaw and not the pig, and its builder asks the feet of the pig
   whose turn it is (0x44BCD9..0x44BCE1), where the footstep that lays it asks

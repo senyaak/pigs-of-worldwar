@@ -8,14 +8,16 @@
 // the alpha test at 8, the depth buffer tested and written, drawn after the
 // landscape among the models by distance. Here that is an unlit, see-through
 // material, so three draws it in its transparent pass — after the ground, and
-// sorted by distance with the rest of what blends — with the square's centre as
-// the mesh's own place, which is what that sort measures. No light touches it,
+// sorted by distance with the rest of what blends, by the mesh's own place: a
+// shadow's is its square's centre, and a mark's piece stands at its first corner,
+// which is what the library sorts it by. No light touches it,
 // and none is added to the ground (docs/facts/terrain.md).
 //
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
-import type { LaidSquare } from '../../../lib/game/groundSquare'
+import type { SquarePiece } from '../../../lib/game/groundSquare'
+import type { Point } from '../../../lib/game/pose'
 import type { TimImage } from '../api'
 
 /** The library's alpha test, which drops a fragment under 8 of 255 — an image's
@@ -23,11 +25,11 @@ import type { TimImage } from '../api'
  * 0x10006540). */
 const ALPHA_CUT = 8 / 255
 
-/** Four pieces at most, two triangles each. */
-const MOST_VERTICES = 4 * 6
-
 /** The fan from a piece's first corner (0x100042D6): (0,1,2) and (0,2,3). */
 const FAN = [0, 1, 2, 0, 2, 3]
+
+/** The most a square cut once an axis comes to. */
+const CUT_ONCE = 4
 
 /** The image as the pieces wear it: its first row at v 0, the library's linear
  * filters on stage 0 (0x10006521, 0x10006535). */
@@ -57,27 +59,25 @@ export const groundMaterial = (map: THREE.Texture, opacity: number): THREE.MeshB
     polygonOffsetUnits: -1
   })
 
-/** A mesh with room for any square's pieces, with none laid on it yet. */
-export function groundMesh(material: THREE.Material): THREE.Mesh {
+/** A mesh with room for this many pieces, with none laid on it yet. */
+export function groundMesh(material: THREE.Material, pieces = CUT_ONCE): THREE.Mesh {
+  const vertices = pieces * FAN.length
   const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(MOST_VERTICES * 3), 3))
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(MOST_VERTICES * 2), 2))
-  const mesh = new THREE.Mesh(geometry, material)
-  mesh.frustumCulled = false
-  return mesh
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(vertices * 3), 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(vertices * 2), 2))
+  return new THREE.Mesh(geometry, material)
 }
 
-/** Lay the square's pieces on the mesh, which stands at the square's centre on
- * `ground`, the terrain there. */
-export function layPieces(mesh: THREE.Mesh, laid: LaidSquare, ground: number): void {
-  mesh.position.set(laid.x, ground, laid.z)
+/** Lay these pieces on the mesh, which stands at `origin`. */
+export function layPieces(mesh: THREE.Mesh, pieces: readonly SquarePiece[], origin: Point): void {
+  mesh.position.set(origin.x, origin.y, origin.z)
   const position = mesh.geometry.getAttribute('position') as THREE.BufferAttribute
   const uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute
   let at = 0
-  for (const piece of laid.pieces) {
+  for (const piece of pieces) {
     for (const index of FAN) {
       const corner = piece[index]
-      position.setXYZ(at, corner.x - laid.x, corner.y - ground, corner.z - laid.z)
+      position.setXYZ(at, corner.x - origin.x, corner.y - origin.y, corner.z - origin.z)
       uv.setXY(at, corner.u, corner.v)
       at++
     }
