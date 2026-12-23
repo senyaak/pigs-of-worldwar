@@ -20,6 +20,10 @@
 // from both weapon-in-hand views the press can start from (§ Where it
 // settles).
 //
+// **A PAUSE makes a second cut, and the view stands dead still after it**
+// (`frontend/pause-camera.md`; `pressCut` below, lib/game/battle/cameraBack.ts):
+// an exe defect, built as the exe has it (docs/facts/exe-fixes.md).
+//
 // When the view holds is lib/game/pressView.ts; this is only WHERE. The look
 // above the pig the old view leaves, which the same tail fades toward the
 // press view's none, is the common tail's and lives in lib/game/handLook.ts.
@@ -30,6 +34,7 @@
 // step and swing in lib/game uses. Pure: numbers in, a point out.
 
 import { PIG_HALF } from './pigBox'
+import { cutSpot } from './subjectCut'
 
 /** A place in the press view's frame: the ground plane, and height UP. */
 export interface Spot {
@@ -67,6 +72,12 @@ export const PRESS_SLACK = 5
  * to the right — and the exe's minus is this frame's plus.
  */
 export const PRESS_TURN = 0x300 * UNIT
+
+/** How far round from the pig's heading the CUT puts the camera: the exe adds
+ * 0x600, 135°, to it (0x4A3762..0x4A378F), which in this frame is taken off
+ * (`PRESS_TURN` above says why) — behind the pig and to its left, 22.5° further
+ * round than the glide comes to rest. */
+export const PRESS_CUT_TURN = 0x600 * UNIT
 
 /**
  * What the view looks at: the subject's body position, which for a pig is
@@ -200,3 +211,27 @@ export const pressEase = (camera: Spot, spot: Spot, frames: number): Spot => {
     z: camera.z + (spot.z - camera.z) * flat
   }
 }
+
+/** The press view after a pause: where its camera stands and the point it was
+ * aimed at when it was put there. */
+export interface PressCut {
+  eye: Spot
+  look: Spot
+}
+
+/**
+ * THE CUT, the arm mode 0x10 takes when it is asked for with a snap
+ * (0x4A36C0..0x4A3894), which only the end of a pause does (0x491F61,
+ * 0x49219E): row 16's 1500 out, 300 over the body or 768 over the ground,
+ * whichever is higher, aimed straight at the body. The 1500 is not doubled for
+ * a pig inside something, as the glide's is. It raises the settled flag, and
+ * from then on the handler returns before it writes anything (0x4A36C5): the
+ * camera neither moves nor turns, whatever the pig does.
+ *
+ * `body` is the middle of the pig's box, of the mount it sits in, or of the
+ * charge the view is on; `ground` the collision ground, height up.
+ */
+export const pressCut = (body: Spot, heading: number, ground: GroundAt): PressCut => ({
+  eye: cutSpot(body, heading - PRESS_CUT_TURN, PRESS_RANGE, ground),
+  look: { ...body }
+})

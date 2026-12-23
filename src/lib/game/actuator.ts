@@ -330,6 +330,8 @@ export function createActuator(rig: Rig): Actuator {
         // spaces the next ask (lib/game/ai.ts).
         finish('done')
         return
+      case 'exeFault':
+        throw new Error('an exe fault was handed to the hands: the seat takes it')
       case 'hold':
         rig.hold(order.skill)
         finish('done')
