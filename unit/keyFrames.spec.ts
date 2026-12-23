@@ -176,3 +176,26 @@ test('R1 a gone pig fires none of its rows, through the cursor or the pump, what
   }
   expect(fired).toBe(0)
 })
+
+test('a clip held still fires none of its rows, and goes on where it stood once let go', { tag: '@nodata' }, () => {
+  // exe: the pump is the end of the routine that moves the cursor (0x473467..0x473498
+  // in 0x473350), so a pig whose cursor is not moved asks for no row: a pig inside a
+  // building or a vehicle, outside an attack (objects/inside-update.md, 0x46E12E)
+  const anim = createAnim(CLIPS)
+  const looping = onePig()
+  const once = onePig()
+  anim.setClip(looping, 1)
+  anim.playOnce(once, 3, 2000)
+  const cursor = createKeyCursor(anim, CLIPS, rowsOf)
+  const pump = createRowPump(anim, CLIPS, rowsOf)
+  const seen = (): number[] => [...cursor.crossed(looping), ...pump.crossed(once)].map((row) => row.phase)
+  for (let frame = 0; frame < 30; frame++) {
+    anim.hold(looping)
+    anim.hold(once)
+    anim.update(FRAME)
+    expect(seen(), `held frame ${frame}`).toEqual([])
+  }
+  expect(anim.wornBy(looping).elapsed).toBe(0)
+  anim.update(FRAME)
+  expect(seen()).toEqual([0, 1170])
+})

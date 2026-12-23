@@ -71,6 +71,7 @@ function stubAnim(): Anim & {
       stub.worn.push(index)
     },
     hold: () => {},
+    held: () => false,
     pace: () => {},
     update: () => {},
     wornBy: () => ({ index: null, once: false, revision: 0, left: 0, elapsed: 0, passes: 1 }),

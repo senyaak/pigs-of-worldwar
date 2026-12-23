@@ -67,6 +67,7 @@ export const advanceHands = (
   // what starts it: the exe plays the getting-it-out clip and only puts the
   // model in the hand once that has run (`Pig::ReadyWeapon` 0x469090).
   const weapon = weaponOf(acting.holding)
+  const housing = core.indoors.inside(acting)
   if (acting.holding !== state.holding) {
     // The weapon-in-hand handler stamps mode 4's row: a player's change puts
     // the old skill away first, the computer's does not (lib/game/handRow.ts).
@@ -78,9 +79,9 @@ export const advanceHands = (
     const was = state.holding
     state.holding = acting.holding
     // A weapon comes up pointing where its own record says: a rifle level, a
-    // grenade already lobbing at 45° — and no further than the mount it is
-    // bolted to allows.
-    sights.rearm(state.holding, barrel)
+    // grenade already lobbing at 45°, one that does not aim at 0 — and no
+    // further than the mount it is bolted to allows.
+    sights.rearm(state.holding, barrel, housing !== null)
     // …and a building's barrel jumps to it, which keys the gun's motor
     // (lib/game/battle/gun.ts).
     readyBarrel(core, acting, was)
@@ -100,7 +101,6 @@ export const advanceHands = (
   core.scopeEye.update(acting, scoped)
   // …and the barrel cam takes the barrel it looks along off the picture, until
   // the key is let go (lib/game/hiddenBarrel.ts, 0x492E5D, 0x49290C)…
-  const housing = core.indoors.inside(acting)
   core.hiddenBarrel.aim({
     held: core.intent.sighting,
     barrelCam: scoped && barrelCamFor(state.holding),
@@ -128,6 +128,7 @@ export const advanceHands = (
     walkKeys: core.intent.walkKeys,
     stick: core.stick.now,
     barrel,
+    inside: housing !== null,
     delta,
     ray
   })
