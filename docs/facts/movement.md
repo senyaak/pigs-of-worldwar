@@ -37,7 +37,8 @@
   (`lib/game/parachute.ts`). Not yet: a crate whose canopy is cut
   (`lib/game/airDrop.ts`). On a wall flat for ever a pig down at some 57 a frame or
   more would bounce without end by these numbers; the maps' walls slope or are too
-  small, but for a few spots (#937).
+  small, and the kick's lean walks a pig off all but a few spots
+  ([exe-fixes.md](exe-fixes.md) § Defects built as the exe has them).
 - `[CHECK — remake]` **Contact softening is not modelled.** The original lets a
   body penetrate and pushes it out by a decaying bias (0.2 → 0.02); a landing
   here pins to the ground height, so there is nothing to decay. `BOUNCE_CUTOFF`
@@ -72,7 +73,8 @@
   pair, so it is squared and the thing does not move (0x411CD2..0x411CEC,
   0x411662..0x41167C). The normal part comes back at `e` of itself and the
   friction takes `mu (1 + e) |vn|` off the slide, never more than all of it
-  (0x412070). On the landscape the bounce arm then adds its kick straight up,
+  (0x412070). On the landscape the bounce arm then adds its kick, straight up on a
+  free tile and leaning on a blocked one (below),
   `((arrival >> 3) * restitution) >> 12` of the pig's own restitution, none at
   or under 0xCC (0x471247..0x471305); an object's top gets none (0x471256). A
   flight starts at 0.25 / 0.65 and every contact steps the pig's own pair: off
@@ -95,9 +97,19 @@
   friction cap's defect included ([exe-fixes.md](exe-fixes.md)), is built
   (`respondPigToBody`) and nothing calls it yet: two pigs meeting in the air is
   #769.
-- `[gap]` **On a blocked tile the kick is tilted** up to 15/4096 of a turn off
-  the vertical on a random bearing, two draws of the battle's stream
-  (0x471247..0x471305); here it goes straight up. senyaak/pigs-of-worldwar#937.
+- `[exe]` **On a blocked tile the kick leans** up to 15/4096 of a turn off the
+  vertical, on a bearing of its own (0x471247..0x471305, `movement/landing.md`
+  § The bounce; `bounceKick` in `lib/game/landing.ts`). Two draws of the battle's
+  stream, the bearing (0x4712B4) and then the lean (0x4712BF), made even where the
+  kick then comes to nothing. None on a free tile, off an object, or at or under
+  0xCC, where there is no kick. A wall's throw on the landing frame has the same
+  kick, lean and all. Pinned by `unit/wallKick.spec.ts`.
+- `[exe]` **A plain fall is FLYING after 25 frames off a run or an edge, and after
+  26 from a standing jump** (0x46E95D, `movement/jump.md`; `Airborne.counted` in
+  `lib/game/locomotion.ts`): the count past 25 is the push's own, and starts the
+  same frame apart. The ground is answered before the count (0x4A8955, 0x4A8982),
+  so a landing in that very frame is still a plain one. Pinned by
+  `unit/fallCount.spec.ts`.
 - `[exe]` **A plain jump or fall lands dead, with a ring, a sound and a scuff,
   at any speed** (`movement/landing.md` § A plain landing is another routine,
   `lib/game/landing.ts` `answerPlain`). It comes down through `Pig::Land`

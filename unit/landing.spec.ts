@@ -39,7 +39,7 @@ import type { Obstruction } from '../src/lib/game/obstacles'
 import type { Ears } from '../src/renderer/src/audio/ears'
 import { createBattleSounds } from '../src/renderer/src/audio/battle'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
-import { acrossTo, downTo } from './airFixture'
+import { UPRIGHT, acrossTo, downTo } from './airFixture'
 import { terrain } from './fixture'
 import { earsThat, noted } from './listening'
 import type { Noted } from './listening'
@@ -77,7 +77,7 @@ function contact(ground: typeof FREE_GROUND, across: number, down: number, obstr
     pushIn: null,
     hurled: true
   }
-  updateLocomotion(state, ground, STILL, FRAME_SECONDS, obstruction)
+  updateLocomotion(state, ground, STILL, FRAME_SECONDS, obstruction, UPRIGHT)
   expect(state.impact, 'the fixture made a ground contact').not.toBeNull()
   return state
 }
@@ -117,7 +117,7 @@ function wallLanding(down: number, restitution: number) {
   const state = createLocomotion(WALL_GROUND, 0, 0, 0)
   state.bounciness = { friction: FRICTION_FREE, restitution: restitution / FIXED }
   state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: false, pushIn: null, hurled: true }
-  updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS)
+  updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS, NO_OBSTACLES, UPRIGHT)
   expect(state.airborne?.ejected, 'thrown out of the wall').toBe(true)
   return state
 }
@@ -230,7 +230,7 @@ test('a slide on a wall runs down under the bar and is thrown out', { tag: '@nod
   state.airborne = { vx: fromExeSpeed(50), vy: 100, vz: 0, bouncing: true, pushIn: null, hurled: true }
   let ejected = false
   for (let i = 0; i < 600 && !ejected; i++) {
-    updateLocomotion(state, WALL_GROUND, STILL, 1 / 60)
+    updateLocomotion(state, WALL_GROUND, STILL, 1 / 60, NO_OBSTACLES, UPRIGHT)
     ejected = state.airborne?.ejected === true
   }
   expect(ejected, 'the slide never ended').toBe(true)
@@ -470,7 +470,7 @@ function plainContact(ground: typeof FREE_GROUND, down: number, obstruction: Obs
   const state = createLocomotion(ground, 0, 0, 0)
   if (obstruction !== NO_OBSTACLES) state.y = ROOF_TOP
   state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: false, pushIn: null }
-  updateLocomotion(state, ground, STILL, FRAME_SECONDS, obstruction)
+  updateLocomotion(state, ground, STILL, FRAME_SECONDS, obstruction, UPRIGHT)
   expect(state.impact, 'the fixture made a ground contact').toMatchObject({ flying: false })
   return state
 }

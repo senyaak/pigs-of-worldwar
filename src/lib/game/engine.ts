@@ -939,6 +939,7 @@ export function createEngine(parts: EngineParts): Engine {
       pigs,
       obstacles,
       training,
+      random,
       // A flight's touch on a mine tile sets it off (lib/game/mineContact.ts).
       // The mines are built below and a flight is only stepped inside a step,
       // by which time they exist.

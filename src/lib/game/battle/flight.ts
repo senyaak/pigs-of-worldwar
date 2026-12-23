@@ -112,7 +112,8 @@ const stepUndriven = (core: BattleCore, delta: number): void => {
     { walk: 0, turn: 0, jump: false },
     delta,
     // The map's objects; the pigs it meets are answered below.
-    scenery.obstacles
+    scenery.obstacles,
+    core.random
   )
   game.moveCurrentPig(state.loco.x, state.loco.y, state.loco.z, state.loco.heading)
   // …and what it makes of every pig it is in now: this pig's flight is the one

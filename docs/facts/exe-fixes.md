@@ -1211,3 +1211,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   the rustle were meant for the plants, which is a guess. Source: `objects/prop-thud.md`; #813. Built as
   the exe has it: `rustles` in `lib/game/pieceThud.ts`, pinned by
   `unit/pieceThud.spec.ts` ([loose-scenery.md](loose-scenery.md)). No patch is written.
+- **Possibly: a flung pig bounces between two walls without end.** Nothing in the
+  exe stops a flight by time: the flying arm has no count (0x46EA21..0x46EB22), its
+  clip never runs out, the rest rule passes a flying body over
+  (`movement/flight-asleep.md`), and the turn's wait has no clock and stands while
+  one is up (0x495250..0x49533D, 0x415428). What ends it is the ground: under 25 on
+  a free tile, or water. A wall tile sends back nearly all it takes and the kick
+  makes up the rest, and the kick's lean moves a pig by little, so in a pit, or on
+  level rock, one can go on for minutes.
+  By the remake's own flights of pigs thrown up off the shipped maps' wall tiles,
+  9 of 130,000 from the tiles' corners were still up after ten minutes, and 37 of
+  150,000 from elsewhere, nearly all of them outside the line at ±12288; ONEWAY has
+  a pit inside it, at 4096, 5120. "Possibly" is for the contact: here a flying pig
+  touches the ground under its centre, in the exe with its box's corners (#798).
+  Source: `movement/landing.md` § What ends the bouncing; #937. Built as the exe has
+  it: `fly` in `lib/game/locomotion.ts`. No patch is written.

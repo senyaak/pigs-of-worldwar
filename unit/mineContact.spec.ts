@@ -20,6 +20,7 @@ import { WaterArm } from '../src/lib/game/landing'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { ObstacleField } from '../src/lib/game/obstacles'
+import { NO_STREAM } from '../src/lib/game/random'
 import { NO_POSE } from '../src/lib/game/pose'
 import { NO_BODY } from '../src/lib/game/body'
 import { TILE_MINE, TILE_WATER } from '../src/lib/formats/pmg'
@@ -93,7 +94,7 @@ function thrown(query: TerrainQuery, z: number): Run {
     () => undefined
   )
   const tumbles = createTumbles(
-    { query, pigs: () => [pig], obstacles: new ObstacleField([]), mines, training: false },
+    { query, pigs: () => [pig], obstacles: new ObstacleField([]), mines, training: false, random: NO_STREAM },
     (event) => {
       if (event.kind !== 'mineTripped') return
       tripped.push({ frame, x: event.at.x, z: event.at.z, tumbling: tumbles.has(pig) })

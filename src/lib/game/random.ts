@@ -22,6 +22,12 @@ export const exeRand =
   () =>
     Math.floor(random() * 0x8000)
 
+/** The stream of a step whose caller handed it none: a draw off it is that caller's
+ * mistake, and says so. */
+export const NO_STREAM: Random = () => {
+  throw new Error("a draw with no stream: the step's caller has to hand it the battle's")
+}
+
 /**
  * mulberry32: 32 bits of state, one multiply-xor-shift round.
  *

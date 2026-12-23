@@ -102,8 +102,8 @@
   eject's 38 (0x471320) and loops for the rest of the flight
   (`movement/flight-clip.md`), as it does after any bounce. A pig landing on a
   wall tile is thrown out with a little extra lift. Only a FLYING pig's: a plain
-  fall lands through `Pig::Land`. The kick is built straight up; the exe tilts
-  it up to 15/4096 of a turn on a random bearing there (#937).
+  fall lands through `Pig::Land`. Like any kick off a wall tile it leans up to
+  15/4096 of a turn on a bearing of its own ([movement.md](movement.md)).
   `movement/landing.md` § Blocked ground never settles. `fly` in
   `lib/game/locomotion.ts`; pinned in `unit/landing.spec.ts`.
 

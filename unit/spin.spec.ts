@@ -18,7 +18,8 @@ import { createTumbles, flingVelocity } from '../src/lib/game/tumble'
 import type { Tumbles } from '../src/lib/game/tumble'
 import { createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
-import { ObstacleField } from '../src/lib/game/obstacles'
+import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
+import { NO_STREAM } from '../src/lib/game/random'
 import { SPIN_UNITS, blastSpin, halveSpin, spinTurn } from '../src/lib/game/spin'
 import type { Spin } from '../src/lib/game/spin'
 import { Game } from '../src/lib/game/game'
@@ -28,6 +29,7 @@ import { createBus } from '../src/lib/game/events'
 import { die } from '../src/lib/game/health'
 import { createChase } from '../src/renderer/src/three/chase'
 import { FIELD_OF_VIEW } from '../src/renderer/src/three/fieldOfView'
+import { UPRIGHT } from './airFixture'
 import { terrain } from './fixture'
 
 const STILL = { walk: 0, turn: 0, jump: false }
@@ -221,7 +223,7 @@ test('a pig nobody is driving faces the way its flight turns it', { tag: '@nodat
   const flat = terrain(() => 0)
   const pig = pigAt(0, 0)
   const tumbles = createTumbles(
-    { query: flat, pigs: () => [pig], obstacles: new ObstacleField([]), mines: { tread: () => false }, training: false },
+    { query: flat, pigs: () => [pig], obstacles: new ObstacleField([]), mines: { tread: () => false }, training: false, random: NO_STREAM },
     () => {}
   )
   tumbles.fling(pig, flingVelocity(flingSpeed(GRENADE_FORCE, 1), 0))
@@ -255,12 +257,12 @@ test('a landing the wall throws back out carries the halved spin into the hop', 
   state.y = -5
   state.airborne = { vx: 0, vy: fromExeSpeed(10), vz: 0, bouncing: true, pushIn: null, hurled: true }
   state.spin = 100
-  updateLocomotion(state, wall, STILL, FRAME_SECONDS)
+  updateLocomotion(state, wall, STILL, FRAME_SECONDS, NO_OBSTACLES, UPRIGHT)
   expect(state.airborne?.ejected, 'thrown back out of the wall').toBe(true)
   // exe: 0x47724B..0x47725C — halved by the contact, and not zeroed.
   expect(state.spin).toBe(50)
   const was = state.heading
-  updateLocomotion(state, wall, STILL, FRAME_SECONDS)
+  updateLocomotion(state, wall, STILL, FRAME_SECONDS, NO_OBSTACLES, UPRIGHT)
   // exe: 0x46EACA — the hop is flying, and turns by what is left.
   expect(state.heading - was).toBeCloseTo(spinTurn(50, FRAME_SECONDS), 9)
 })
@@ -292,7 +294,7 @@ test('the camera on a thrown pig aims at where it is, never at which way it face
   const flat = terrain(() => 0)
   const pig = pigAt(0, 0)
   const tumbles = createTumbles(
-    { query: flat, pigs: () => [pig], obstacles: new ObstacleField([]), mines: { tread: () => false }, training: false },
+    { query: flat, pigs: () => [pig], obstacles: new ObstacleField([]), mines: { tread: () => false }, training: false, random: NO_STREAM },
     () => {}
   )
   tumbles.fling(pig, flingVelocity(flingSpeed(GRENADE_FORCE, 1), 0))

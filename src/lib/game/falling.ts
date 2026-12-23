@@ -7,7 +7,7 @@
 // 0x4717d0, none either — the campaign drop-in is exempt STRUCTURALLY, and
 // cutting the canopy deliberately leaves the flag set. What can be hurt is
 // FLYING (`+0x21c`, clip 38): a pig thrown by anything, a pig ejected from a
-// wall — and a plain fall that has lasted more than 25 frames, which 0x46e95d
+// wall — and a plain fall past a count of 25 frames (`FLY_PAST`), which 0x46e95d
 // converts (with a yelp) into the flying state mid-drop.
 //
 // The damage arm is `0x4aa010`, two call sites in the whole image: the
