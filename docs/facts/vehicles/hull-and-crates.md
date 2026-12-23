@@ -13,7 +13,8 @@
   slots, not onto the vehicle's menu; a health crate heals the pig and not the hull; a
   promotion point is the pig's (0x4668AD → 0x465420).
 - **With fifteen skills it blows up instead** (0x466851..0x466888): any weapon crate,
-  one of a skill the pig holds included, and with no line about too many toys. A health
+  one of a skill the pig holds and an empty one included, as the kind is asked and not
+  what is in it, and with no line about too many toys. A health
   crate is taken all the same, and so is a promotion point, but for a computer's pig.
 - **With the acting pig not on that list it blows up** (0x466808..0x46682F).
 - **A drum always does** (0x46691B).
@@ -37,15 +38,15 @@ its reach like anything else; the pig inside is not.
 - **The turn goes on through it**: no weapon was used, so no wait follows one
   (`unwatched` on the bus's `blasted`). A building or a hull it wrecks begins the
   remake's own beat, as a mine's does.
-- The cloud pays a pig once an attack, whoever's cloud paid it first: the mark is on the
-  pig (`[pig+0x3B1]` bit 8, cleared at 0x46965E; `lib/game/gas.ts`, `loose`).
+- The cloud pays a pig once an attack, whoever's cloud paid it first, a canister's
+  included: the mark is on the pig ([../weapons/gas.md](../weapons/gas.md)).
 - `[measured]` No shipped `DRUM` or `DRUM2` waits on a script command (the POGs' field 16
   on), so none comes down under a parachute there.
 
 ## Open
 
 - `[gap]` A pickup with nothing in it, for which the exe rolls a gift, stops the hull
-  whose driver would take it: #1669.
+  whose driver has room for it: #1669.
 - `[gap]` A crate on the move that meets a parked hull: #814. A crate or a drum that is
   hit, a drum's fuse, and one blast setting off the next: #754.
 - `[gap]` A death match's crates and what a drum touched under its parachute does: #1653.

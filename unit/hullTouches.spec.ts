@@ -10,6 +10,7 @@
 import { expect, test } from '@playwright/test'
 
 import type { MapObject } from '../src/lib/formats/pog'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import type { BlastWorld } from '../src/lib/game/blast'
 import { NO_BODY } from '../src/lib/game/body'
 import { CRATE_BLAST, DRUM_BLAST, blowCrate } from '../src/lib/game/crateBlast'
@@ -173,6 +174,18 @@ test.describe('R2: and what blows up', () => {
     expect(hull.box.x).toBeLessThan(x - 200)
   })
 
+  test('an empty weapon crate with fifteen skills aboard goes up too, an empty health crate does not', { tag: '@nodata' }, () => {
+    for (const [name, type, bursts] of [['CRATE1', 67, 1], ['CRATE4', 70, 1], ['CRATE2', 68, 0]] as const) {
+      const one = field([pickup(name, type, null)])
+      expect(one.engine.scenery.holds(MET)).toBe(false)
+      drive(one)
+      fill(one.acting)
+      one.step(200)
+      // exe: 0x466851..0x466888 — the slots and the kind, and never what is in it.
+      expect(count(one, 'crateBurst'), name).toBe(bursts)
+    }
+  })
+
   test('a drum always, for 75 points over 2048', { tag: '@nodata' }, () => {
     const one = field([drum])
     drive(one)
@@ -194,6 +207,38 @@ test.describe('R2: and what blows up', () => {
     // exe: 0x465314..0x465322 — the row at 0x4C2494: 512 of radius, 0 of force, 15 points.
     expect(cloud).toMatchObject({ radius: 512, force: 0 })
     expect(health - one.other.health).toBe(15)
+    // exe: 0x4A896B, `scale/frame-rate.md` 0x48F02B — one update a 40 ms frame, the one it
+    // is born in included: never a second inside the first.
+    for (let step = 0; step <= 12; step++, one.step()) {
+      const clouds = one.engine.effects.all().filter(({ gas }) => gas !== null)
+      const whole = Math.floor((step * STEP_SECONDS) / FRAME_SECONDS + 1e-9)
+      expect(clouds).toHaveLength(1)
+      expect(clouds[0].frame, `${step} steps on`).toBeLessThanOrEqual(whole + 1)
+      expect(clouds[0].frame, `${step} steps on`).toBeGreaterThanOrEqual(whole)
+    }
+  })
+
+  test('a second one\'s cloud pays a pig again only past an attack or the turn\'s end', { tag: '@nodata' }, () => {
+    const { id } = field([]).acting
+    const between: [BattleEvent | null, number][] = [
+      [null, 15],
+      // exe: 0x46965E — a gun or a throw, a blow, and a skill that answers with neither.
+      [{ kind: 'fired', skill: SKILL.GRENADE }, 30],
+      [{ kind: 'whoosh' }, 30],
+      [{ kind: 'shot', pig: id, skill: SKILL.TNT }, 30],
+      // exe: 0x467ED8 — the pass over every pig between two turns.
+      [{ kind: 'turnBegan', pig: id, player: 0, computer: false, health: 75, voice: 0, origin: 0, poisoned: false, sheltered: true }, 30]
+    ]
+    for (const [event, points] of between) {
+      const one = field([drum2, { ...pickup('DRUM2', 435, null, AHEAD - 500), id: MET + 1 }])
+      one.other.position = { x: AHEAD - 250, y: 0, z: 300 }
+      const { health } = one.other
+      drive(one)
+      untilGone(one)
+      if (event !== null) one.bus.emit(event)
+      until(one, () => count(one, 'gasPuffed') === 2)
+      expect(health - one.other.health, event?.kind ?? 'neither').toBe(points)
+    }
   })
 
   test('a crate that meets a hull the acting pig is not in, empty or with another in it', { tag: '@nodata' }, () => {
