@@ -43,6 +43,10 @@ export interface AirshipWorld {
    * `heading` (this engine's), and falling (`Pig::DropFromAirship`, 0x471640;
    * lib/game/battle/flight.ts). */
   release(pig: Pig, at: Point, heading: number): void
+  /** One has flown off the map and is finished (0x49CC9E..0x49CD2B): its finish
+   * puts out whoever climbed to it (0x49A190; lib/game/flyingMounts.ts). Told
+   * while it is still among `all`. */
+  finished(ship: AirshipView['id']): void
 }
 
 /** One airship as whoever draws it needs it: where, and which way the hull
@@ -121,7 +125,10 @@ export function createAirships(world: AirshipWorld, emit: Emit): Airships {
         }
       }
       tune(id, flight, was)
-      if (flight.gone) ships.splice(i, 1)
+      if (flight.gone) {
+        world.finished(id)
+        ships.splice(i, 1)
+      }
     }
   }
 

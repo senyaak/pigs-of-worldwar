@@ -30,6 +30,8 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   (`askDoor` in `lib/game/battle/doors.ts`; `objects/building-to-vehicle.md`).
 - `[gap]` The player's ACTION at a door still runs ONE scan over buildings and vehicles
   together, the nearest of either (`indoors.reachable`), and does not skip kind 6.
+  An airship in the air is one of its vehicles
+  ([airship-boarding.md](airship-boarding.md)).
   The height in the distance is the remake's own: the body's origin against the
   mount's position.
 - `[exe]` **A mount keeps its occupant list**, `[+0x80]`, apart from the pig's own
@@ -91,6 +93,10 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   own transform (building 0x46A338, 0x46A392, 0x46A3EA; vehicle 0x46A031, 0x46A08B,
   0x46A0E3), after the crouch. A pig falling or flying skips the crouch (0x46A24A,
   0x469F43).
+- `[exe]` **A pig going in stays where the glide ended for the rest of the clip**:
+  its body is out of the physics from the press (0x46A3F4, 0x46A0ED), so nothing
+  drops it to the ground before the clip's end seats it. `glideOn` in
+  `lib/game/battle/doorClip.ts`.
 - `[exe]` **OUT has no crouch at all**: both arms put the clip's cursor on event 68
   (0x46A200, 0x469EFF), so the pig moves on the first frame and the clip plays only
   from there.
