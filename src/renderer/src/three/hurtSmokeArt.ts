@@ -2,8 +2,8 @@
 // and a clip raises at a hand: the entries of effects 0x26 and 0x10 in the engine's
 // list, five particles each (lib/game/hurtPuff.ts, the snapshot's `effects`).
 //
-// Each particle goes through `moteSprite`, the layout every setter particle has
-// (three/moteSprite.ts), on the puff texture every effect sprite wears.
+// Each particle goes through `moteSprite` (three/moteSprite.ts), laid over the picture
+// in the soft blob (three/effects.ts, `buildPuffTexture`).
 //
 // Game space (Y-down), under the battle's converted root.
 

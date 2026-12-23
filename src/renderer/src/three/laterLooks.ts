@@ -11,9 +11,10 @@
 // of its own. The shadow, the model and the square are made by the makers of the
 // real ones, so a change of theirs is a change here. The puff is not: its material
 // is a copy of the one each art of a puff writes out for itself (three/effects.ts,
-// hurtSmokeArt.ts, trailArt.ts, packSmokeArt.ts, colouredPuffArt.ts), and only the
-// texture is shared. A change there that makes another shader, the fog or the
-// encoding, is made here too, or the first frame compiles it again.
+// hurtSmokeArt.ts, trailArt.ts, packSmokeArt.ts), and only the texture is shared. A
+// puff in the original's own art has a shader of its own, which three/puffPool.ts stands.
+// A change there that makes another shader, the fog or the encoding, is made here too,
+// or the first frame compiles it again.
 
 import * as THREE from 'three'
 import { buildPuffTexture } from './effects'
@@ -34,7 +35,7 @@ export function standLaterLooks(root: THREE.Object3D): LaterLooks {
   // An unlit model with see-through texels: a map without one on its field has
   // it in its birds (three/animalArt.ts).
   const model = new THREE.Mesh(new THREE.BoxGeometry(), textureMaterial(TEXEL, false))
-  // A puff: the smoke's, the gas's and the trails' alike.
+  // A puff: the smoke's and the trails' alike.
   const puff = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: buildPuffTexture(), transparent: true, depthWrite: false })
   )
