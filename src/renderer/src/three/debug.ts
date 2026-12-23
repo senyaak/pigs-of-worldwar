@@ -711,7 +711,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
           ? { x: node.position.x, y: node.position.y, z: node.position.z, yaw: node.rotation.y }
           : null
       },
-      /** What the acting pig is carrying, in the order it picked things up:
+      /** What the acting pig is carrying, in its slots' order, rising by skill:
        * the skill's id, its name, and how many (−1 is unlimited, which is
        * everything on the training ground). */
       carrying: () =>

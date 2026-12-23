@@ -108,7 +108,7 @@ export interface DebugHooks {
      * (lib/game/battle/selection.ts). */
     selecting: boolean
   }
-  /** What the acting pig is carrying, in pickup order — skill id, name and
+  /** What the acting pig is carrying, rising by skill — skill id, name and
    * amount, where −1 means unlimited (lib/game/inventory.ts). */
   carrying(): { skill: number; name: string; amount: number }[]
   /** The skill in hand, chosen out of the menu, or null. */

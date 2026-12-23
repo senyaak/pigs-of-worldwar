@@ -236,10 +236,11 @@ test('R3 an ACE has 200 points, the Hero\'s walk and the SHOCKWAVE without end; 
   const [izzy, ...aces] = enemy(gameFor(0))
   for (const ace of aces) {
     // exe: class record 16, 0x4D0AE0 — health 0x6400, walk 15, the kit's last
-    // pair 56 ∞ (army/final-army.md § 4).
+    // pair 56 ∞ (army/final-army.md § 4), the eleventh slot once the copy is
+    // re-sorted (skills/shockwave-held.md, 0x466D10).
     expect(ace).toMatchObject({ pigClass: ACE, health: 200 })
     expect(walkGrantFor(ace.record)).toBe(15)
-    expect(ace.carrying.at(-1)).toEqual({ skill: SKILL.SHOCKWAVE, amount: UNLIMITED })
+    expect(ace.carrying[10]).toEqual({ skill: SKILL.SHOCKWAVE, amount: UNLIMITED })
     // exe: 0x441277 — Lard's angry eyes go by skin 6, and an ACE's is its own.
     expect(wearerOf(ace.pigClass, skinOf(ace.nation)).lard).toBe(false)
   }

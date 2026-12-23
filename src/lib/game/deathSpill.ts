@@ -14,12 +14,9 @@
 // 0xC00, and the rest of the inventory is gone with it.
 //
 // The byte is the slot's `gained` (lib/game/inventory.ts): a crate's or a
-// theft's new slot, never the kit. The exe's slots are always in rising skill
-// order — the re-sort 0x468F80 runs after the kit copy (0x466D10), every new
-// slot (0x4657CE), a theft (0x47C652) and a slot spent to nothing, carrying the
-// byte with its slot (0x46906D..0x469070; `skills/shockwave-held.md`) — while
-// the remake's keep the order they were filled in. So "the first four in slot
-// order" is taken here as the four lowest skills among the marked slots.
+// theft's new slot, never the kit. The slots lie in rising skill order (the
+// re-sort 0x468F80, `resort` in lib/game/inventory.ts), so the first four are
+// the four lowest skills among the marked ones.
 //
 // Pure: the slots and the body's x and z in, the crates to make out. When it
 // runs is the corpse's (lib/game/corpses.ts); where a crate goes on the field
@@ -69,7 +66,7 @@ export function spillOf(slots: readonly Slot[], x: number, z: number): Spilled[]
   if (!insideDropBox(x, z)) return []
   const bx = Math.trunc(x)
   const bz = Math.trunc(z)
-  const marked = slots.filter((slot) => slot.gained === true).sort((a, b) => a.skill - b.skill)
+  const marked = slots.filter((slot) => slot.gained === true)
   const crates: Spilled[] = []
   let bearing = 0
   for (const slot of marked) {

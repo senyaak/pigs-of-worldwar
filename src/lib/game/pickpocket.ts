@@ -27,7 +27,7 @@
 // keep list), and nothing counts a pig's uses of a turn
 // (lib/game/battle/firing.ts).
 
-import { UNLIMITED, amountOf, spend } from './inventory'
+import { UNLIMITED, amountOf, resort, spend } from './inventory'
 import type { Slot } from './inventory'
 import { HEAL_ARC, HEAL_RANGE } from './healing'
 import { PHASE_UNITS, turnBetween } from './melee'
@@ -114,6 +114,8 @@ export function createPockets(world: PocketWorld, emit: Emit): Pockets {
       emit({ kind: 'stealFailed', pig: thief.id, at, reason: 'reach' })
       return
     }
+    // The slots in their order, which the roll picks from by place
+    // (0x47C46A..0x47C48E, 0x47C4F6..0x47C504).
     const stealable = victim.carrying.filter((slot) => slot.amount !== 0)
     if (stealable.length === 0) {
       // "This pig has nothing left to steal....poor little porker."
@@ -122,8 +124,13 @@ export function createPockets(world: PocketWorld, emit: Emit): Pockets {
     }
     const slot = stealable[Math.floor(world.random() * stealable.length)]
     const index = victim.carrying.indexOf(slot)
-    victim.carrying.splice(index, 1)
     take(thief, slot)
+    // Each side's slots are re-sorted after EVERY theft: the thief's whether the
+    // loot was stacked, took a new slot or vanished (0x47C5FB and 0x47C605 both
+    // go to 0x47C650), then the victim's, its slot gone (0x47C6A9).
+    resort(thief.carrying)
+    victim.carrying.splice(index, 1)
+    resort(victim.carrying)
     emit({
       kind: 'stole',
       thief: thief.id,

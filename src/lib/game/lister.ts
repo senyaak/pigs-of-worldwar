@@ -121,7 +121,7 @@ export interface ListerAsk {
   mask: number
   /** The acting pig as the pig list holds it. */
   me: FieldPig
-  /** Its slots, in kit order: `[pig+0x2E8]` of them (0x441A9A). */
+  /** Its slots, in slot order, rising by skill: `[pig+0x2E8]` of them (0x441A9A). */
   carrying: readonly Slot[]
   /** The building or vehicle it sits in, with its magazine, or null on foot. */
   inside: { mount: MountClass; id: number; kind: number; magazine: readonly Slot[] } | null
