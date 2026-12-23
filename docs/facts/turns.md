@@ -234,7 +234,9 @@
   count back to nought, and a turn the clock ran out leaves it alone. At the
   start of the turn of a pig of the COMPUTER's side, holding fewer than fifteen
   skills, with fewer than 20 pickups alive (10 in a game of more than one
-  player), a crate appears at its feet: an unlimited 29 BAZOOKA after four
+  player), a crate appears at its body ([thrown-crate.md](thrown-crate.md)
+  § Where a crate the battle makes is born; that the exe lets it down there by
+  parachute is not built): an unlimited 29 BAZOOKA after four
   passes, two 57 SPECIAL OPS after three more, an unlimited 50 JETPACK after
   three more, five 58 AIR STRIKE after two more; each rung starts the count
   over, and after the fourth no more crates come. Each mark is an exact count,
@@ -396,7 +398,7 @@
   0x4BD344). All of it in `parachute/object-landing.md`; `touchOf` in
   lib/game/canopyContact.ts, the bodies in lib/game/canopyBodies.ts, what
   follows in lib/game/canopyLanding.ts; `unit/canopyTouch.spec.ts`,
-  `unit/canopyDropPhase.spec.ts`:
+  `unit/canopyDropPhase.spec.ts`, `unit/canopyCharge.spec.ts`:
   - **a side, or anything moving**, a pig included: the canopy is lost and the
     pig falls on as a thrown one, at the speed it had (0x471A10, 0x470C70;
     0x47788A..0x477893);
@@ -409,7 +411,30 @@
     unless all fifteen slots are full: then landed on (0x4775EF..0x477606), and
     its side passed with nothing taken. A crate under a canopy of its own is
     handed over with no look at the slots, and is gone (0x466690);
-  - **CRATE2 and the promotion point**: never landed on, taken in passing.
+  - **CRATE2 and the promotion point**: never landed on, taken in passing;
+  - **a projectile**, of any kind, since the pairing asks nothing of a body's
+    type (`movement/pairing.md`): it is awake from its birth (0x4322BF) and
+    never sleeps, so the canopy is lost to one in flight and to a grenade lying
+    on the ground alike, from above too. A mine, TNT or SUPER TNT stilled where
+    it lies is off the awake list (0x4A9E50 at 0x437FAE,
+    `weapons/laid-charge-rest.md`): its top is a landing, its side a loss. The
+    touch neither sets the charge off (0x4384DF) nor hurts the pig
+    (0x478735..0x478756). A mine a pig has set off is stilled from its first
+    step to the end of its fuse (`weapons/tripped-mine.md`), and nothing the
+    water has put out is met (0x437D57..0x437D60);
+  - **a projectile that flies into the pig**, a gun's round, a flame, a dart, a
+    rocket, a missile or a lob: the touch itself takes the canopy, whatever the
+    kind and whatever it does to the pig next. The pump hands the contact to
+    both sides (0x4A8B4C, 0x4A8B5D) and the pig's own arm for a canopy comes
+    first (0x4775DA, 0x47788A..0x477893), the hit after it (0x477898): its
+    damage, a killing one too, and its knock, added to the speed the pig falls
+    at (0x478AA1). The pig is FLYING by then, so it keeps clip 38 and is not
+    knocked down into 39 (0x478AA6..0x478AAE), and a fire-rain droplet does not
+    toss it (0x477E1A..0x477E23). `Canopies`, lib/game/bodyTouch.ts;
+  - **a HIDE decoy**: a prop like any other (0x48D063), its box the one its
+    kind is built with, on the hidden pig's floor and turned by the pig's yaw
+    less a quarter (0x47D31B..0x47D3A6, 0x47D2CC, 0x48D51F..0x48D54C;
+    `lib/game/decoyBox.ts`): its top is landed on, its side loses the canopy.
 
   The first turn waits for a pig thrown off another to lie still, as modes 1
   and 4 wait for the world (0x490C50, 0x491198): `dropHolds`,
@@ -422,10 +447,17 @@
 - `[gap]` **A pig stood on a crate it could not take has no crate under it
   afterwards**: the collision world holds no pickups, so its first step is
   taken from the ground's height. #1307.
-- `[gap]` **A projectile and a HIDE decoy are not met**: the exe's gate takes
-  any body, so the top of a charge at rest or of a decoy (a breakable, 0x48D063)
-  is a landing, and a side or a projectile in flight loses the canopy
-  (0x479AD0, 0x47788A..0x477893); here the pig comes down through them. #1319.
+- `[gap]` **A pig stood on a charge or a decoy has nothing under it once it is
+  walked**: the walking world holds neither, so its first step is taken from the
+  ground's height, as off a crate. #1663.
+- `[gap]` **A blast that catches a pig under a canopy without a touch leaves
+  the canopy up**: #1310. (A gun's round has no blast: its touch is all there
+  is, and it is built.) **The jetpack's own pack** that runs into one bursts and
+  takes no canopy: #776.
+- `[gap]` **A thrown mine or TNT that comes down on the head of a pig under a
+  canopy takes the canopy**: in the exe the charge is stilled first, so its
+  touch from above is a landing and the pig counts as landed in mid-air
+  (0x4384E8, 0x4717D0). #1682.
 - `[gap]` **Which of two bodies touched in one frame counts is not read.** The
   engine takes the one that is a landing. senyaak/pigs-disasm#939.
 

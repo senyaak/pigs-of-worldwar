@@ -349,15 +349,16 @@ export function boxOf(object: MapObject): Obstacle {
  * the record's own place (`movement/sweep.md` § What is IN the list,
  * 0x4A8F2A), not the record's extents — and not in this remake's walking
  * world (`CRATE_TYPES` says why). The computer's gun test meets it
- * (lib/game/gunLine.ts).
+ * (lib/game/gunLine.ts). One a blast has thrown is where it was `moved` to.
  */
 export const PICKUP_BOX = 128
 
-export function pickupBox(object: MapObject): Obstacle {
-  const centre = -object.y * HEIGHT_SCALE
+export function pickupBox(object: MapObject, moved?: ObstaclePose): Obstacle {
+  const box = { ...boxOf(object), ...moved }
+  const centre = (box.top + box.bottom) / 2
   const half = PICKUP_BOX / 2
   return {
-    ...boxOf(object),
+    ...box,
     top: centre - half,
     bottom: centre + half,
     halfX: PICKUP_BOX / 2,
@@ -543,16 +544,21 @@ export class ObstacleField implements Obstruction {
   /** …and the ones that have been DRIVEN off their filed position, so a field
    * elsewhere can be told (`changes`). */
   private readonly shifted = new Set<number>()
-  /** The breakables knocked loose (`setLoose`). */
+  /** The breakables and the pickups knocked loose (`setLoose`). */
   private readonly loose = new Set<Obstacle['id']>()
   /** The boxes put in mid-battle that no record placed (`add`). */
   private readonly placed = new Set<number>()
+  /** The map's pickups, which are no boxes here (`CRATE_TYPES`), and where each one
+   * a blast has thrown now lies: kept for `changes` alone. */
+  private readonly pickups: ReadonlySet<number>
+  private readonly thrown = new Map<number, ObstaclePose>()
   readonly obstacles: Obstacle[] = []
   /** The records that are BUILDINGS (`buildingKind`), the one class here a
    * flying pig meets with a pair of its own (`roof`). */
   private readonly buildings = new Set<number>()
 
   constructor(objects: MapObject[]) {
+    this.pickups = new Set(objects.filter(isPickup).map(({ id }) => id))
     for (const object of objects) {
       const obstacle = obstacleOf(object)
       if (!obstacle) continue
@@ -638,13 +644,16 @@ export class ObstacleField implements Obstruction {
   } {
     return {
       gone: [...this.gone],
-      moved: [...this.shifted].flatMap((id) => {
-        const box = this.obstacles.find((one) => one.id === id)
-        if (!box) return []
-        const { x, z, turn, top, bottom, halfX, halfZ, sloped } = box
-        const pose = { id, x, z, turn, top, bottom, halfX, halfZ, sloped }
-        return [box.tilt === undefined ? pose : { ...pose, tilt: { ...box.tilt } }]
-      })
+      moved: [
+        ...[...this.shifted].flatMap((id) => {
+          const box = this.obstacles.find((one) => one.id === id)
+          if (!box) return []
+          const { x, z, turn, top, bottom, halfX, halfZ, sloped } = box
+          const pose = { id, x, z, turn, top, bottom, halfX, halfZ, sloped }
+          return [box.tilt === undefined ? pose : { ...pose, tilt: { ...box.tilt } }]
+        }),
+        ...[...this.thrown].map(([id, pose]) => ({ ...pose, id }))
+      ]
     }
   }
 
@@ -667,8 +676,15 @@ export class ObstacleField implements Obstruction {
    * The HEIGHT moves with it: a hull is set down on the ground under it every
    * frame it drives (lib/game/hullSetDown.ts), and a pig walking up to one, or
    * another hull, meets it where it now stands.
+   *
+   * A PICKUP has no box here, and is remembered for `changes`: the computer weighs
+   * walking to it and shooting past it where it lies now.
    */
   moveTo(id: number, pose: ObstaclePose): void {
+    if (this.pickups.has(id)) {
+      this.thrown.set(id, pose)
+      return
+    }
     const box = this.obstacles.find((one) => one.id === id)
     if (!box) return
     this.unfile(box)
@@ -718,14 +734,16 @@ export class ObstacleField implements Obstruction {
   }
 
   /**
-   * This one is knocked LOOSE, a body of its own (lib/game/wokenPieces.ts), and a pig
+   * This one is knocked LOOSE, a body of its own (lib/game/wokenPieces.ts; a drum or an
+   * empty crate, lib/game/wokenCrates.ts, until it lies still again), and a pig
    * in the air no longer lands on it or runs into it here: the two of them are one
    * contact, which the piece answers for both (lib/game/propBody.ts, `AwakeBody`),
    * and the pig's landing refuses a body that moves (0x479AD0). To a pig on its feet,
    * a shot and a hull it is still the box it was.
    */
-  setLoose(id: Obstacle['id']): void {
-    this.loose.add(id)
+  setLoose(id: Obstacle['id'], loose = true): void {
+    if (loose) this.loose.add(id)
+    else this.loose.delete(id)
   }
 
   /** …and put one back, which is what the map SCRIPT does when it places an
@@ -936,7 +954,7 @@ export function withPigs(field: Obstruction, pigs: PigBody[], at?: PigBody): Obs
     stopper: (x, y, z) => field.stopper(x, y, z),
     roof: (x, z, footY) => field.roof(x, z, footY),
     // …nor is one a wall in the AIR: what a flight makes of another pig is
-    // lib/game/tumble.ts's (`around`, `barge`).
+    // lib/game/battle/pigMeeting.ts's.
     touches: (feet, from) => field.touches(feet, from)
   }
 }

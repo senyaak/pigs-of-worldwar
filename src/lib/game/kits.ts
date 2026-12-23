@@ -23,6 +23,7 @@
 
 import type { ClassRecord } from './classRecords'
 import { UNLIMITED } from './inventory'
+import { resort } from './inventory'
 import type { Slot } from './inventory'
 
 const INF = UNLIMITED
@@ -111,10 +112,13 @@ export const FAMILY_KIT: ReadonlyMap<ClassRecord, Kit> = new Map<ClassRecord, Ki
  * pairs copied straight into the slots, as `Pig::Pig` copies them
  * (0x466CB7..0x466CEB) — not handed over like a crate, so no slot carries the
  * byte a crate's new slot gets (`gained`, written 0 at 0x466CD7;
- * `skills/shockwave-held.md`). No kit names a skill twice. A record off the
+ * `skills/shockwave-held.md`) — and re-sorted at once into rising skill order
+ * (0x466D10, the respawn's 0x46748A). No kit names a skill twice. A record off the
  * end of the table is a grunt — the same fallback its health and its art take.
  */
 export function outfit(record: ClassRecord): Slot[] {
   const kit = CLASS_KIT[record] ?? FAMILY_KIT.get(record) ?? CLASS_KIT[0]
-  return kit.map(([skill, amount]) => ({ skill, amount }))
+  const slots: Slot[] = kit.map(([skill, amount]) => ({ skill, amount }))
+  resort(slots)
+  return slots
 }

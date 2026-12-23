@@ -36,21 +36,40 @@ export const BUILDING_MATERIAL: Bounciness = { friction: 0.6, restitution: 0.4 }
  *   piece never woken, a crate, a parked vehicle, a standing pig. Slots 8 and
  *   10 build a static stand-in with **the pig's own pair** and hand it to slot
  *   9 (0x411CD2..0x411CEC, 0x411662..0x41167C): so the pig's pair is squared,
- *   and the other body is never read nor moved.
+ *   and the other body is never read nor moved;
+ * - `Awake`: another pig in the air, with its own pair (0x411ea9..0x411ebe).
  */
 export enum MetKind {
   Ground,
   Building,
-  Resting
+  Resting,
+  Awake
 }
 
-export type Met = { kind: MetKind.Ground; material: Bounciness } | { kind: MetKind.Building } | { kind: MetKind.Resting }
+export type Met =
+  | { kind: MetKind.Ground; material: Bounciness }
+  | { kind: MetKind.Building }
+  | { kind: MetKind.Resting }
+  | { kind: MetKind.Awake; material: Bounciness }
+
+/** The pair the body met brings. */
+const materialOf = (pig: Bounciness, met: Met): Bounciness => {
+  switch (met.kind) {
+    case MetKind.Ground:
+    case MetKind.Awake:
+      return met.material
+    case MetKind.Building:
+      return BUILDING_MATERIAL
+    case MetKind.Resting:
+      return pig
+  }
+}
 
 /** The pair a contact uses: the PRODUCT of the pig's and the other's
  * (`e = e_pig * e_other`, `mu = mu_pig * mu_other`,
  * 0x41209e..0x4120ab). */
 export function contactPair(pig: Bounciness, met: Met): Bounciness {
-  const other = met.kind === MetKind.Ground ? met.material : met.kind === MetKind.Building ? BUILDING_MATERIAL : pig
+  const other = materialOf(pig, met)
   return { friction: pig.friction * other.friction, restitution: pig.restitution * other.restitution }
 }
 
