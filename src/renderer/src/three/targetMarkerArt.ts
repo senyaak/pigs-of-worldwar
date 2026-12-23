@@ -6,31 +6,20 @@
 // it, as the exe draws every effect particle — flags 0x5A (0x489D9D;
 // `effects/marker.md` § How it is drawn) — so the marker only brightens the
 // picture, and fades on its colour. It wears `ptp1`, the grey puff type 7 names
-// (0x486D1A), tinted and added as the library does it (three/puffSprite.ts).
-// This file is the sprite pool and nothing else.
+// (0x486D1A), tinted and added as the library does it (three/puffPool.ts).
 //
 // The rings are the entries of the engine's list that have one (the snapshot's
 // `effects`).
 //
 // Game space (Y-down), under the battle's converted root.
 
-import * as THREE from 'three'
+import type * as THREE from 'three'
 import type { Effect } from '../../../lib/game/effects'
-import type { Mote } from '../../../lib/game/motes'
 import { liveMotes } from '../../../lib/game/particleSlots'
-import type { Point } from '../../../lib/game/pose'
 import type { TimImage } from '../api'
 import { moteGlow } from './moteSprite'
-import { buildPuffMap, buildPuffMaterial, tintPuff } from './puffSprite'
-
-/** One particle as the last layout left it: where its sprite stands, game
- * space, its age, its drawn width and the colour it was drawn in, 0..1. */
-export interface DrawnMarkerPuff {
-  at: Point
-  age: Mote['age']
-  width: number
-  colour: [number, number, number]
-}
+import { createPuffPool } from './puffPool'
+import type { DrawnPuff } from './puffPool'
 
 export interface TargetMarkerArt {
   /** Lay out the markers of exactly these effects and hide the rest; with none, the
@@ -38,56 +27,20 @@ export interface TargetMarkerArt {
    * (e2e/002/target-marker.spec.ts). */
   draw(effects: readonly Effect[]): void
   /** Every particle the last layout put up. */
-  drawn(): readonly DrawnMarkerPuff[]
+  drawn(): readonly DrawnPuff[]
   dispose(): void
 }
 
-/** `art` is `ptp1` out of `EXPLTIMS.MAD`; null is a battle that failed to load
- * it, which draws no marker rather than anything standing in for one. */
+/** The markers under `root`, in `art`, `ptp1`. */
 export function createTargetMarkerArt(root: THREE.Object3D, art: TimImage | null): TargetMarkerArt {
-  const sprites: THREE.Sprite[] = []
-  const map = art ? buildPuffMap(art) : null
-  let drawn: DrawnMarkerPuff[] = []
-
-  const spriteAt = (map: THREE.Texture, i: number): THREE.Sprite => {
-    while (sprites.length <= i) {
-      const sprite = new THREE.Sprite(buildPuffMaterial(map))
-      root.add(sprite)
-      sprites.push(sprite)
-    }
-    return sprites[i]
-  }
-
+  const pool = createPuffPool(root, art)
   return {
-    draw(effects) {
-      let n = 0
-      drawn = []
-      if (map !== null) {
-        for (const { marker } of effects) {
-          if (marker === null) continue
-          for (const one of liveMotes(marker.slots)) {
-            const shown = moteGlow(one)
-            const at = { x: shown.x, y: shown.y, z: shown.z }
-            const sprite = spriteAt(map, n++)
-            sprite.visible = true
-            sprite.position.set(at.x, at.y, at.z)
-            sprite.scale.setScalar(shown.width)
-            tintPuff(sprite.material, shown.colour)
-            drawn.push({ at, age: one.age, width: shown.width, colour: shown.colour })
-          }
-        }
-      }
-      for (let rest = n; rest < sprites.length; rest++) sprites[rest].visible = false
-    },
-    drawn: () => drawn,
-    dispose() {
-      for (const sprite of sprites) {
-        root.remove(sprite)
-        sprite.material.dispose()
-      }
-      map?.dispose()
-      sprites.length = 0
-      drawn = []
-    }
+    draw: (effects) =>
+      pool.draw(
+        effects.flatMap(({ marker }) => (marker === null ? [] : liveMotes(marker.slots))),
+        moteGlow
+      ),
+    drawn: pool.drawn,
+    dispose: pool.dispose
   }
 }

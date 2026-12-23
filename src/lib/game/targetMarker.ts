@@ -30,6 +30,7 @@
 // Pure, game space (Y-down), stepped in whole exe frames. The point is whole and every
 // roll is too, so the arm's test — below the point or not — is exact.
 
+import { cosWord, sinWord } from './effectTrig'
 import { EMBER } from './motes'
 import type { MoteKind } from './motes'
 import { layMote, particleArray, particleAt, stepSlots } from './particleSlots'
@@ -75,14 +76,6 @@ export const TINT_SPREAD = 5
 /** The ring's angle step, 0x648 over the forty, times five halves, in
  * 4096ths of a turn (0x488418..0x4884F2). */
 const ANGLE_STEP = 0x648
-/** The trig's doubles: 1/4096 (0x4BD3E0), the exe's 2π (0x4BD3E8), its
- * 2π/8192 (0x4BD3D0) and the scale 4096 (0x4BD3D8). */
-const QUARTER = 1 / 4096
-// exe: effects/marker.md, 0x4BD3E8 (0x488435): the effects' own double, 6.2831854
-// to the bit, and not the angle tables' at 0x4BC710 (`TWO_PI_EXE`, lib/game/targetView.ts).
-const TURN = 6.2831854
-const HALF_TURN_UNIT = 0.0007669904052734375
-const TRIG_SCALE = 4096
 
 /** Where puff `i` of a ring stands off the point, flat: the angle
  * `(i·0x648/40)·5 >> 1`, its cosine and sine at 4096 made whole by truncation,
@@ -90,11 +83,9 @@ const TRIG_SCALE = 4096
  * (0x488418..0x4884C9). The x and z are the game's. */
 export function ringOffset(i: number): { x: number; z: number } {
   const angle = (Math.trunc((i * ANGLE_STEP) / RING_PUFFS) * 5) >> 1
-  const cos = Math.trunc(Math.cos(angle * QUARTER * TURN) * TRIG_SCALE)
-  const sin = Math.trunc(Math.sin(2 * angle * HALF_TURN_UNIT) * TRIG_SCALE)
   // A negative zero is the whole number 0.
   const scale = (word: number): number => Math.trunc(((word >> 4) * RING_RADIUS) / 256) || 0
-  return { x: scale(cos), z: scale(sin) }
+  return { x: scale(cosWord(angle)), z: scale(sinWord(angle)) }
 }
 
 /** One ring: its forty particles. */

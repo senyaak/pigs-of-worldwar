@@ -399,12 +399,12 @@ const open = async (
   if (!waterResult.ok) reportFailure(`opening ${name} without its water`, waterResult.error)
 
   // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts),
-  // the puff a target marker is made of, the prints the hooves leave
+  // the puff a target marker and a chimney's smoke are made of, the prints the hooves leave
   // (lib/game/hoofprint.ts) and the scorches of the projectiles
   // (lib/game/scorch.ts), out of one archive (lib/game/explTims.ts). Failing
   // an image costs what wears it and nothing else.
   const explTims = await staged(LoadStage.Shadows, window.api.loadTims(EXPLTIMS_ARCHIVE))
-  if (!explTims.ok) reportFailure(`opening ${name} without shadows, a target marker, hoofprints or scorches`, explTims.error)
+  if (!explTims.ok) reportFailure(`opening ${name} without shadows, a target marker, a chimney's smoke, hoofprints or scorches`, explTims.error)
   const explTim = (image: string, wearer: string): TimImage | null => {
     if (!explTims.ok) return null
     const found = explTims.images.find((one) => one.name === image)
@@ -413,7 +413,7 @@ const open = async (
     return null
   }
   const shadow = explTim(SHADOW_IMAGE, 'shadows')
-  const ptp1 = explTim(PTP1, 'a target marker')
+  const ptp1 = explTim(PTP1, 'a target marker or a chimney\'s smoke')
   const groundMarks = new Map(
     [...HOOFPRINT_IMAGES.map((image) => ({ image, wearer: 'some hoofprints' })), { image: SCORCH_IMAGE, wearer: 'scorches' }].flatMap(
       ({ image, wearer }) => {

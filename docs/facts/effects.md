@@ -24,8 +24,9 @@
   edges (dll 0x1000EED2..0x1000EF39) and is never fogged (§ No fog on it).
   `three/puffSprite.ts` is that material: both numbers go in bare and three.js's
   sRGB encoding is taken out of the shader, since it multiplies in linear light.
-  `lib/game/explTims.ts` names the archive and its images. The target marker wears
-  `ptp1` so ([weapons/homing-missile.md](weapons/homing-missile.md)); every other
+  `lib/game/explTims.ts` names the archive and its images. The target marker and a
+  chimney's smoke wear `ptp1` so ([weapons/homing-missile.md](weapons/homing-missile.md),
+  [chimney-smoke.md](chimney-smoke.md); `three/puffPool.ts`); every other
   particle still wears the remake's soft blob (`three/effects.ts`,
   `buildPuffTexture`; senyaak/pigs-of-worldwar#910, #1262).
 - **A projectile that ends within 512 of dry ground leaves a scorch on it**, a gun's
