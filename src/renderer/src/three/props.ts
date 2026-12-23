@@ -100,11 +100,12 @@ export interface MapProps {
   spawn(name: string): THREE.Mesh | null
   /**
    * Stand a record that no map placed — a crate the script has just MADE
-   * (lib/game/scriptDrop.ts) — at `at`, game space, the centre of its box.
+   * (lib/game/scriptDrop.ts) — at `at`, game space, the centre of its box, turned
+   * as its body is.
    * From then on it is a record like the rest: `take` removes it, `drawn`
    * answers for it. Nothing is stood when the archive has no such model.
    */
-  add(id: number, name: string, at: { x: number; y: number; z: number }): void
+  add(id: number, name: string, at: PropPose): void
   /**
    * **Fade exactly these records, and put every other one back solid.**
    *
@@ -336,9 +337,8 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
       if (!model) return
       const mesh = new THREE.Mesh(model.geometry, model.materials)
       mesh.name = name
-      // The made crate is not turned: the constructor is handed a heading of 0
-      // (0x4AA215).
       mesh.position.set(at.x, at.y, at.z)
+      mesh.quaternion.set(at.turn.x, at.turn.y, at.turn.z, at.turn.w)
       mesh.scale.setScalar(MODEL_SCALE)
       // Its own slot in the draw order, past every record's — the flicker fix
       // above.
