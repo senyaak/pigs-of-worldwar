@@ -94,8 +94,9 @@ const SOAK: readonly { map: string; seeds: readonly number[] }[] = [
 
 /** How long one battle may run on this machine before it is stopped: a step
  * that never ends is no turn to time, and would hang the run instead of
- * failing it. The longest here takes about five seconds. */
-const BATTLE_MS = 60_000
+ * failing it. The longest here, DEVI's seed 4, takes about 45 seconds alone and
+ * went past 60 beside other slots' runs (#1295). */
+const BATTLE_MS = 120_000
 
 /** What one map is built from: read once, a battle built from it per seed. */
 interface MapData {
@@ -286,11 +287,12 @@ const skipWithoutGame = (): void => {
 }
 
 for (const { map, seeds } of SOAK) {
-  test(`machine against machine on ${map}: every turn hands over, to a verdict or the exe's standoff (seeds ${seeds.join(', ')})`, async () => {
-    test.setTimeout(120_000)
-    skipWithoutGame()
-    const data = await loadMap(map)
-    for (const seed of seeds) {
+  // A test for each battle, so the line of one is not spent by those before it.
+  for (const seed of seeds) {
+    test(`machine against machine on ${map}, seed ${seed}: every turn hands over, to a verdict or the exe's standoff`, async () => {
+      test.setTimeout(BATTLE_MS + 30_000)
+      skipWithoutGame()
+      const data = await loadMap(map)
       const battle = runInNewContext('work()', { work: () => soak(data, seed) }, { timeout: BATTLE_MS }) as Soaked
       const survivors = battle.game.players.map((player) => player.pigs.filter((pig) => !isDead(pig)).length)
       console.log(
@@ -300,6 +302,6 @@ for (const { map, seeds } of SOAK) {
       // exe: a standoff is the exe's own, docs/facts/computer-standoff.md; any
       // other battle nobody wins is a fault.
       expect(battle.outcome, `${map} seed ${seed}: no side won\n${battle.state}`).not.toBe(Outcome.Stalemate)
-    }
-  })
+    })
+  }
 }
