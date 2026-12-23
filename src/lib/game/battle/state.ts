@@ -30,8 +30,12 @@ import type { ActionPress } from './actionKey'
 import { noTurnTick } from './clockTick'
 import type { TurnTick } from './clockTick'
 
-/** A pig walking home and one it met, by their ids. */
-export type HomePair = `${Pig['id']}:${Pig['id']}` | `${Pig['id']}:piece ${Target['id']}`
+/** A pig walking home and one it met, or it or a vehicle and a piece of scenery, by
+ * their ids. */
+export type HomePair =
+  | `${Pig['id']}:${Pig['id']}`
+  | `${Pig['id']}:piece ${Target['id']}`
+  | `hull ${Building['id']}:piece ${Target['id']}`
 
 export interface BattleState {
   /** Whether the machine plays this turn (`BattleCore.computer`) — LATCHED at

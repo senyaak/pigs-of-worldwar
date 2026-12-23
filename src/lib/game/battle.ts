@@ -119,6 +119,7 @@ import type { CowerBox } from './cowerBox'
 import type { Flinch } from './flinch'
 import type { Random } from './random'
 import type { Scenery } from './scenery'
+import type { PickupModel } from './shadow'
 import { bleedOut, isDead } from './health'
 import type { Firing } from './shot'
 import type { Strikes } from './strikes'
@@ -212,6 +213,8 @@ export interface BattleParts {
   airDrops: AirDrops
   /** Every pickup a blast threw or a wreck let fall, flying or sinking (lib/game/wokenCrates.ts). */
   wokenCrates: WokenCrates
+  /** A crate or a drum, already off the map, goes up here (lib/game/crateBlast.ts). */
+  blowCrate: (model: PickupModel, at: Point) => void
   dropIn: DropIn
   /** A death match's pigs coming back, and their points freed as they drop
    * in (lib/game/respawn.ts). */

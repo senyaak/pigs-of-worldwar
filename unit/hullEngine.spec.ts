@@ -120,7 +120,9 @@ const coreOf = (one: Rig, keys: { walk: number; turn: number }, aim = 0): Battle
   ({
     game: one.game,
     query: one.query,
-    scenery: { obstacles: one.obstacles, remaining: (): never[] => [] },
+    scenery: { obstacles: one.obstacles, remaining: (): never[] => [], pickupModel: () => null },
+    woken: { drawn: (): never[] => [] },
+    targets: [],
     airDrops: { live: (): never[] => [] },
     corpses: { playingOut: (): boolean => false },
     indoors: one.indoors,

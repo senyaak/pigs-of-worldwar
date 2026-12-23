@@ -101,6 +101,8 @@ import type { Sink } from './waterSink'
 import { lobPose } from './projectilePose'
 import { createMines } from './mines'
 import type { Mines } from './mines'
+import { blowCrate } from './crateBlast'
+import { PIG_HEADING_OFFSET } from './skeleton'
 import { createGas } from './gas'
 import { createPoison } from './poison'
 import type { Poison } from './poison'
@@ -949,9 +951,9 @@ export function createEngine(parts: EngineParts): Engine {
       // in the order the battle makes things and in the one target list the
       // barrel, the blade and the blast share (lib/game/targets.ts,
       // `bootsTarget`).
-      leaveBoots: (at) => {
+      leaveBoots: (at, heading) => {
         const id = scenery.claimId()
-        targets.push(bootsTarget(id, at))
+        targets.push(bootsTarget(id, at, heading + PIG_HEADING_OFFSET))
         return id
       },
       // …and its command is its marker's: the record it was built from
@@ -1127,6 +1129,10 @@ export function createEngine(parts: EngineParts): Engine {
     { pigs, buildings, training, poison, freeze, madness, behind: (shot) => hangs.behind(shot) },
     bus.emit
   )
+  // An attack clears the gas's marks (0x46965E), whichever of these says it began, and
+  // the pass a turn ends in clears them again (0x467ED8).
+  const unmark = (): void => gas.unmark()
+  bus.on(handling({ fired: unmark, whoosh: unmark, shot: unmark, turnBegan: unmark }))
   /** …and what a GRENADE does, which is a parabola rather than a line. */
   const grenades = createLobs(
     {
@@ -1744,6 +1750,13 @@ export function createEngine(parts: EngineParts): Engine {
     numbers,
     airDrops,
     wokenCrates,
+    blowCrate: (model, at) =>
+      blowCrate(
+        model,
+        at,
+        { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups, cloud: gas.loose },
+        bus.emit
+      ),
     dropIn,
     respawns,
     drowning,

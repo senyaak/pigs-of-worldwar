@@ -145,7 +145,7 @@ const BOOTS_HEAL_LINE = Math.trunc((2 * 0x6400) / 3) / 128
 
 test('R1: rounds wear the boots down; the hit that first leaves them under 133⅓ points gives 50 back, once', { tag: '@nodata' }, () => {
   const at = { x: 0, y: ON_FLAT, z: 512 }
-  const boots = bootsTarget(7, at)
+  const boots = bootsTarget(7, at, 0)
   // exe: damage/remains.md, 0x4D6D1C — 200 points; objects/breakable-wake.md
   // § Its writers — the constructor leaves every breakable at rest, "the
   // boots" named (0x48D09B); § The heal-back — kind 1 is not one the
@@ -183,15 +183,15 @@ test('R1: rounds wear the boots down; the hit that first leaves them under 133�
 
 test('R1: boots whose heal-back is spent break at 0x7F or less, and stand at 0x80', { tag: '@nodata' }, () => {
   const at = { x: 0, y: ON_FLAT, z: 512 }
-  const probe = rifleAt(bootsTarget(7, at)).shoot()
+  const probe = rifleAt(bootsTarget(7, at, 0)).shoot()
   // A pair already given its 50: [obj+0x89] cleared (0x48DBE7).
-  const standing = { ...bootsTarget(7, at), atRest: false, health: probe.amount + 0x80 / 128 }
+  const standing = { ...bootsTarget(7, at, 0), atRest: false, health: probe.amount + 0x80 / 128 }
   const one = rifleAt(standing)
   // exe: objects/breakable-wake.md § The heal-back — the break is 0x7F or
   // less left in 128ths (0x48DB23): 0x80, a whole point, stands.
   expect(one.shoot()).toMatchObject({ after: 1, broke: false })
   expect(one.targets).toHaveLength(1)
-  const breaking = { ...bootsTarget(8, at), atRest: false, health: probe.amount + 0x7f / 128 }
+  const breaking = { ...bootsTarget(8, at, 0), atRest: false, health: probe.amount + 0x7f / 128 }
   const two = rifleAt(breaking)
   // exe: …and 0x7F left breaks it (0x48DB2C..0x48DBAB).
   expect(two.shoot()).toMatchObject({ broke: true })
@@ -200,7 +200,7 @@ test('R1: boots whose heal-back is spent break at 0x7F or less, and stand at 0x8
 
 test('R1: no blast hurts the boots; one hurts the tree beside them', { tag: '@nodata' }, () => {
   const at = { x: 0, y: ON_FLAT, z: 0 }
-  const boots = bootsTarget(7, at)
+  const boots = bootsTarget(7, at, 0)
   // A map's breakable on the very same spot, 80 points: what the blast does to
   // a piece of scenery it meets.
   const tree: Target = { id: 8, ...at, health: 80, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false, bladed: false, box: standInBox(at) }
@@ -222,7 +222,7 @@ test('R1: no blast hurts the boots; one hurts the tree beside them', { tag: '@no
 
 test('R1: the blade passes the boots by; it strikes the dummy beside them', { tag: '@nodata' }, () => {
   const at = { x: 0, y: ON_FLAT, z: 200 }
-  const boots = bootsTarget(7, at)
+  const boots = bootsTarget(7, at, 0)
   // A DUMMY on the very same spot, on the training ground: the one place and
   // the one kind the blade's scenery pass strikes (damage/dummy.md, 0x4762E0).
   const dummy: Target = { id: 8, ...at, health: 1, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false, bladed: true, box: standInBox(at) }

@@ -105,7 +105,7 @@ test('#591 R2: a dead pig\'s boots standing are on the field, a ring of 1.4 × 6
     decoys: [],
     mines: [],
     objects: [tree],
-    targets: [...targetsOf([tree]), bootsTarget(2, { x: 3000.6, y: -40, z: -700.2 })]
+    targets: [...targetsOf([tree]), bootsTarget(2, { x: 3000.6, y: -40, z: -700.2 }, 0)]
   })
   // exe: ai/path-search.md § The other pigs — what a death leaves is no pig:
   // the boots are a breakable of kind 1 (0x48D000(0x1D, ...) at 0x468634),

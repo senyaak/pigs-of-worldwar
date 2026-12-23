@@ -119,7 +119,7 @@ export interface HullOthers {
   /** Every ground vehicle on the map. Its record's box in `HullWorld` is
    * passed over for this, its own. */
   hulls: readonly HullAt[]
-  /** The crates, each its record's box where it now is. */
+  /** The crates, each its record's box where it now is, and any dead pig's boots. */
   crates: readonly Obstacle[]
   /** The pigs whose bodies are in the physics. */
   pigs: readonly PigAt[]
