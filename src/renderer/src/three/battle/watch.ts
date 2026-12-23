@@ -62,7 +62,10 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     const thrown = weaponLayer(pigShot(core, soldier.pig.id)?.holding ?? null) === 'lob'
     if (thrown) chase.pursue(at, Math.atan2(bullet.vx, bullet.vz), delta)
     else chase.watch(at, delta)
-    soldier.node.visible = true
+    // A pig in a shelter is not drawn, here as anywhere: a round fired from a
+    // seat leaves its pig hidden.
+    const shot = pigShot(core, soldier.pig.id)
+    soldier.node.visible = shot === undefined || !unseen(shot)
     state.lastView = thrown ? 'pursue' : 'watch'
     return
   }
@@ -71,7 +74,9 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   // (0x4661c2).
   if (state.now.aftermath && acting) {
     chase.ride(drawnAt(core, 'aftermath', state.now.aftermath.at), soldier.pig.heading, delta)
-    soldier.node.visible = true
+    // …nor here: the crate its round broke.
+    const shot = pigShot(core, soldier.pig.id)
+    soldier.node.visible = shot === undefined || !unseen(shot)
     state.lastView = 'ride'
     return
   }

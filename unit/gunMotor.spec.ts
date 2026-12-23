@@ -29,6 +29,7 @@ import { createLocomotion } from '../src/lib/game/locomotion'
 import { mountBarrel } from '../src/lib/game/mounts'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { NOTHING_HIT } from '../src/lib/game/scopeRay'
+import { createSeatAim } from '../src/lib/game/seatShot'
 import { createSights } from '../src/lib/game/sights'
 import { STILL_STICK } from '../src/lib/game/stick'
 import { SKILL } from '../src/lib/game/skills'
@@ -94,6 +95,8 @@ const scene = (name = 'BIG_GUN'): Scene => {
     intent: { walk: 0, turn: 0, walkKeys: false },
     stick: { now: STILL_STICK, last: STILL_STICK },
     sights,
+    seatAim: createSeatAim(),
+    attack: { striking: () => false },
     state: { holding: null, ...standing() },
     emit,
     hiddenBarrel: createHiddenBarrel(),
