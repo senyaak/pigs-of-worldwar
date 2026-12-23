@@ -52,12 +52,15 @@ test('R1 #1095: the mesh leaves the wall while the card is still up', async ({ a
       }
       // Drawn in the wall first: a mesh not yet moved there has left nothing.
       await heldClock.until('the mesh drawn in the wall', () => away() < 1, 1000)
+      await heldClock.until('the mesh leaving it', () => away() > 1, 4000)
+      const { clip } = debug.poseOf(next.id)
       await heldClock.until('the mesh out of the wall', () => away() > 50, 4000)
-      return { starting: debug.hud().starting, clip: debug.poseOf(next.id).clip }
+      return { starting: debug.hud().starting, clip }
     },
     { at: IN_WALL, stoodBy: STOOD_BY_MS }
   )
-  // exe: movement/walls.md, 0x470C70 — the throw is clip 38, and nobody pressed a
-  // key to end the card.
+  // exe: movement/walls.md, 0x470C70 — the throw is clip 38, until the wall's face meets
+  // the box's corners again two frames on and the bounce puts on 39 (0x471320,
+  // unit/pigGround.spec.ts); and nobody pressed a key to end the card.
   expect(left).toEqual({ starting: true, clip: 38 })
 })
