@@ -87,7 +87,7 @@
   a frame, its sign a coin off the battle's stream (0x40A3B1..0x40A414); a
   second blast adds its own. Every frame the pig is FLYING its facing moves by
   the spin (0x46EACA), every contact in flight halves it toward zero — the
-  ground, a roof, an object, a pig it bowls over (0x47724B..0x47725C,
+  ground, a roof, an object, another pig (0x47724B..0x47725C,
   0x4776D2..0x4776DF) — and the settle that ends the flight zeroes it
   (0x471600); a landing the wall throws back out does not settle, so the
   halved spin flies on. A grenade under the trotters gives 346, about 30° a

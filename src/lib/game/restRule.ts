@@ -13,5 +13,8 @@
 /** A step that moves the body this much squared or less is a quiet one
  * (1600.0, 0x4BC2D8)… */
 export const QUIET_MOVE = 1600
+/** …and that turns it this much or less, the squares of what its quaternion's four
+ * parts moved by, summed (0x4BC2DC; 0x4169E0..0x416B20)… */
+export const QUIET_TURN = 2e-5
 /** …and more than this many running put it to sleep (0x4154C4..0x4154D0). */
 export const QUIET_STEPS = 12

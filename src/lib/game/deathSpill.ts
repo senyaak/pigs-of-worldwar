@@ -8,7 +8,8 @@
 // (0x468477) while the bearing is under 0x1000 (0x46846B). Each holds its
 // slot's skill and amount, 0x84 out from the body along the bearing through
 // the polar helper 0x44E620 (cos into x, sin into z, each cut toward zero off
-// the exe's tables: 132 at bearing 0, 131 at the others), at the body's height; the
+// the exe's tables: 132 at bearing 0, 131 at the others), at the body's height and
+// turned about the vertical by that bearing (0x4684DA, 0x46444D); the
 // bearing moves 0x400 only after a crate is made (0x468504). So the first FOUR
 // slots the pig filled in the battle come out, at bearings 0, 0x400, 0x800 and
 // 0xC00, and the rest of the inventory is gone with it.
@@ -41,7 +42,7 @@ export interface Spilled {
   /** World x and z, the body's whole-number position plus the offset. */
   x: number
   z: number
-  /** The exe bearing it lies along, in 4096ths. */
+  /** The exe bearing it lies along and is turned by, in 4096ths. */
   bearing: number
 }
 

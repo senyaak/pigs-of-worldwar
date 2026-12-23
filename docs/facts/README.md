@@ -73,7 +73,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [hoofprints.md](hoofprints.md) — the marks a hoof leaves on the ground: which steps, what refuses one, how it lies and how long
 - [hud.md](hud.md) — the name plates: when they are up, where they stand, what they say; the dashboard's own numbers, the gauge and icons; the sights overlay of the rifle cam and the barrel cam
 - [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the battle's keys, the joystick in the menus, the joystick's stick
-- [knock-and-throw.md](knock-and-throw.md) — a flight bowls a pig over, a bullet's knock, damage throws
+- [knock-and-throw.md](knock-and-throw.md) — a pig that lands on another, two pigs in the air, a bullet's knock, damage throws
 - [launcher.md](launcher.md) — the dialog every start opens with, its three lists, what is remembered, its keys; the battle drawn at the mode's size, the rest at 640x480
 - [load-screen.md](load-screen.md) — the grunt that crosses the screen after every battle, before a one-player mission and back to the squad: its two branches, the nation, the overlay pig
 - [loading-page.md](loading-page.md) — the page a battle's level loads under: the campaign's mission page, or `loadmult.bmp` for a battle of more than one side; the bar it fills, the PRESS ANY KEY hold only one side gets, and what each of the 17 stages costs in each process
@@ -111,6 +111,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [sprites.md](sprites.md) — a sprite TIM is drawn whole, its alignment padding included
 - [strength-strip.md](strength-strip.md) — the bar's tall strip of each side's health at a round's first turn and a death match's comeback, its shrink to the losses, the death match's score lines, the bar cut at every turn
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte
+- [thrown-crate.md](thrown-crate.md) — a crate, medal or drum a blast throws: who, how hard, the flight, where it stops, and where a crate the battle makes is born
 - [time.md](time.md) — the battle's step: 40 ms, 25 a second, one clock
 - [turning-scenery.md](turning-scenery.md) — a windmill's sails, a pump's arm and a radar dish turn every frame, their boxes with them, until they are knocked loose or broken
 - [turns.md](turns.md) — the second pig opens, a kept turn counts no uses, the skip-turn ladder hands a passing computer pig crates, the computer's one side, FINAL's IZZY and five ACEs, who drops in and from how high, the off-field computer pigs who arrive later, one FIRE cuts every canopy on every side, a battle ends only at a handover, with nobody left too

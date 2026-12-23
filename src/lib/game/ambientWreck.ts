@@ -14,7 +14,7 @@
 //
 // The flight and the hit are lib/game/ambientAirships.ts, which calls this
 // once its airship is off every list; how the crate falls is
-// lib/game/wreckCrates.ts.
+// lib/game/wokenCrates.ts.
 //
 // Pure, and game space (Y-down) like the rest of lib/game.
 
@@ -79,7 +79,7 @@ export interface AmbientWreckWorld extends BlastWorld {
   /** The battle's stream as the exe's `rand()` (lib/game/random.ts). */
   rand: Rand
   /** Make the crate holding `amount` of `skill`, its centre at `at`, and let it
-   * fall (lib/game/scenery.ts, `fallFrom`; lib/game/wreckCrates.ts). */
+   * fall (lib/game/scenery.ts, `fallFrom`; lib/game/wokenCrates.ts). */
   fall(skill: number, amount: number, at: Point): void
 }
 

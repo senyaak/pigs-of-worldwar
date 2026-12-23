@@ -30,7 +30,7 @@ export type AwakeParts = Pick<
   | 'homing'
   | 'indoors'
   | 'airDrops'
-  | 'wreckCrates'
+  | 'wokenCrates'
   | 'woken'
   | 'corpses'
 >
@@ -99,12 +99,13 @@ const hullsInTheAir = ({ indoors }: AwakeParts): number => indoors.all().filter(
 const cratesUnderCanopy = ({ airDrops }: AwakeParts): number => airDrops.falling()
 
 /**
- * **A crate falling out of a wreck**, the downed ambient airship's: woken as it
- * is made (0x4A9720 at 0x49AFE0, onto the list at 0x4A97CE) until its landing
- * takes it off (0x46640E) (`objects/airship-crate-fall.md`;
- * lib/game/wreckCrates.ts).
+ * **A pickup thrown by a blast, or fallen out of a wreck**: woken by the sweep
+ * (0x40A309) or as it is made (0x49AFE0), onto the list at 0x4A97CE, until its
+ * landing takes it off (0x46640E), or the rest rule on a roof (0x4154DA)
+ * (`weapons/fire/phantom-sweep.md`, `objects/airship-crate-fall.md`;
+ * lib/game/wokenCrates.ts).
  */
-const cratesOutOfAWreck = ({ wreckCrates }: AwakeParts): number => wreckCrates.falling()
+const cratesWoken = ({ wokenCrates }: AwakeParts): number => wokenCrates.awake()
 
 /**
  * **A breakable piece knocked loose**, from its wake (0x4A97CE) until it is gone:
@@ -132,7 +133,7 @@ const KINDS: readonly ((parts: AwakeParts) => number)[] = [
   projectilesInFlight,
   hullsInTheAir,
   cratesUnderCanopy,
-  cratesOutOfAWreck,
+  cratesWoken,
   piecesKnockedLoose,
   corpsesWoken
 ]

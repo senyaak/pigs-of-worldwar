@@ -143,7 +143,7 @@
   is the owner's rule for this map. Walked into, a crate hands over its one round
   and disappears, as anywhere (`Pig::GiveSkill` 0x465425, the crate table 0x4D9DC8,
   `skills/notes.md`). At the start of the next turn, whoever's turn that is, it
-  stands in its place again, drawn and takeable. A pig that stays on the spot takes
+  stands in its place again, drawn and takeable, wherever a blast had thrown it. A pig that stays on the spot takes
   nothing more that turn, and takes it again when its own next turn comes. A pig
   already carrying fifteen skills is refused and the crate stays (`MAX_SLOTS`, exe
   0x465787, `lib/game/inventory.ts`), and a crate that has come back says its
