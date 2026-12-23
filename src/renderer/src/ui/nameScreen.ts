@@ -265,15 +265,18 @@ export function initNameScreen(handlers: {
     bank.play(KEYPRESS.name, { gain: KEYPRESS.gain })
   }
 
-  const choose = (): void => {
-    if (motion.phase() !== NamePhase.Here) return
+  /** SELECT on the lit cell: true only when it accepts a name, a letter, SPACE
+   * or DELETE having no answer (0x42B0C2..0x42B0C8; `frontend/return-click.md`). */
+  const choose = (): boolean => {
+    if (motion.phase() !== NamePhase.Here) return false
     const result = press(entry, grid, nameMax())
     entry = result.entry
     bank.play(KEYPRESS.name, { gain: KEYPRESS.gain })
-    if (result.accepted === undefined) return
+    if (result.accepted === undefined) return false
     const name = result.accepted
     leaving = () => handlers.onName(name)
     motion.leave()
+    return true
   }
 
   const navigate = (go: () => void): void => queueMicrotask(go)
@@ -297,7 +300,7 @@ export function initNameScreen(handlers: {
     else if (action === 'menuDown') move(0, 1)
     else if (action === 'menuLeft') move(-1, 0)
     else if (action === 'menuRight') move(1, 0)
-    else if (action === 'menuSelect') choose()
+    else if (action === 'menuSelect') return choose()
     else if (action === 'menuBack') back()
     else if (action === 'menuEscape') navigate(handlers.onEscape)
   })

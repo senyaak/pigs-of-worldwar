@@ -48,6 +48,7 @@ import type { Action } from '../input/actions'
 import type { Spring } from './springs'
 import type { RowBox } from './mouseRows'
 import { controller } from '../input/controller'
+import type { SelectAnswer } from '../input/controller'
 import { MENU_BINDINGS } from '../input/actions'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { drive } from './drive'
@@ -291,7 +292,7 @@ export interface MachineOverlay {
   up(): boolean
   /** On its way out: a record leaving like any other (ui/settled.ts). */
   leaving(): boolean
-  handle(action: Action): void
+  handle(action: Action): SelectAnswer
   /** One tick, BEFORE the machine's own: the frame walker runs the record
    * above first (0x427770). `pull` springs the machine's displacement. */
   tick(machine: { pull(target: number, tuning: Spring): boolean }): void
@@ -515,11 +516,12 @@ export function initBarScreen(config: {
    * climbs back out of the top of the screen and the tracks walk out after
    * it, and only then does the next screen get its press (exe 0x425467).
    */
-  const choose = (): void => {
+  const choose = (): boolean => {
     const bar = bars[selection]
-    if (!bar.enabled() || !bar.choose) return
-    if (driveOn.phase() !== 'here') return
+    if (!bar.enabled() || !bar.choose) return false
+    if (driveOn.phase() !== 'here') return false
     leaveFor(bar.choose)
+    return true
   }
   /** Leave for `go` — through the leave, on a screen that drives, and only
    * from a standstill. */
@@ -537,13 +539,10 @@ export function initBarScreen(config: {
 
   controller.onAction((action) => {
     if (!visible) return
-    if (config.overlay && config.overlay.up()) {
-      config.overlay.handle(action)
-      return
-    }
+    if (config.overlay && config.overlay.up()) return config.overlay.handle(action)
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
-    else if (action === 'menuSelect') choose()
+    else if (action === 'menuSelect') return choose()
     else if (action === 'menuBack') {
       // BACKSPACE and ESC leave like any choice (0x42DE40), which only a
       // screen that drives has to show.

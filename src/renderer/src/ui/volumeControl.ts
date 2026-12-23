@@ -292,13 +292,18 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
     up: () => phase !== 'closed',
     leaving: () => phase === 'leaving',
     handle(action: Action) {
-      if (phase === 'closed' || phase === 'leaving') return
+      if (phase === 'closed' || phase === 'leaving') return false
       if (action === 'menuUp') press(VolumeVerb.Up)
       else if (action === 'menuDown') press(VolumeVerb.Down)
       else if (action === 'menuLeft') press(VolumeVerb.Left)
       else if (action === 'menuRight') press(VolumeVerb.Right)
-      else if (action === 'menuSelect') press(VolumeVerb.Select)
-      else if (action === 'menuBack' || action === 'menuEscape') close()
+      else if (action === 'menuSelect') {
+        press(VolumeVerb.Select)
+        // MODE steps (action 19); the other three rows' action is 0
+        // (`frontend/return-click.md` § Record by record, record 20).
+        return state.row === VolumeRow.Mode
+      } else if (action === 'menuBack' || action === 'menuEscape') close()
+      return false
     },
     tick(machine) {
       if (phase === 'closed') return

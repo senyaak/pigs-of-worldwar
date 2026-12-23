@@ -99,7 +99,7 @@ test.describe('the bindings in force', () => {
 })
 
 test.describe('the menus', () => {
-  test('R2 RETURN selects, BACKSPACE goes back and ESC is its own key; no letter and no SPACE', { tag: '@nodata' }, () => {
+  test('R2 RETURN is its own key, BACKSPACE goes back and ESC is its own key; no letter and no SPACE', { tag: '@nodata' }, () => {
     // exe: the window procedure's byte map 0x47F08C into 0x47F06C — the four
     // arrows, RETURN, BACKSPACE (0x42D790) and ESC (0x47ECC0). F1 is the
     // remake's own tool, the asset browsers.
@@ -108,7 +108,7 @@ test.describe('the menus', () => {
       ArrowDown: 'menuDown',
       ArrowLeft: 'menuLeft',
       ArrowRight: 'menuRight',
-      Enter: 'menuSelect',
+      Enter: 'menuReturn',
       Backspace: 'menuBack',
       Escape: 'menuEscape',
       F1: 'assets'
