@@ -104,7 +104,14 @@
   is met by no hull, its body being out of the sweep (0x47D3B6). The
   ram is refused unless the frame's drive ran — a key down, `[veh+0xC0]`
   (0x478092) — so a settling hull a pig stands in is held still and hurts
-  nobody (0x49D5DA). The knock's bearing is from where the hull's box stood
+  nobody (0x49D5DA). The pig a carrier takes climbs in by the vehicle's own
+  door from where it was touched, listed at once and inside at the clip's end
+  (0x4782B0..0x4782BD → 0x469F21), its disguise shed first (0x478236), and
+  always from the crouch: one caught in the air hangs there through it (0x47825F,
+  0x47827D). His body is out of the physics from the first frame (0x46A0ED), so
+  the carrier settles through him. Nothing asks how many are aboard. Nobody
+  drives meanwhile ([../turns.md](../turns.md)).
+  `climbIn` in `lib/game/ejectPig.ts`. The knock's bearing is from where the hull's box stood
   when it touched (`ramOver` in `lib/game/ram.ts`).
 
 - `[measured]` **No shipped vehicle is parked touching anything**: over all

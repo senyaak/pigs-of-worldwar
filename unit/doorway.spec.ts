@@ -561,9 +561,7 @@ test.describe('sitting INSIDE', () => {
     const indoors = createIndoors(objects, () => {}, () => 0)
     const carrier = indoors.all()[0]
     for (const pig of pigs) {
-      expect(indoors.board(pig, carrier, createLocomotion(query, pig.position.x, pig.position.z, pig.heading))).toBe(
-        true
-      )
+      indoors.goIn(pig, carrier, createLocomotion(query, pig.position.x, pig.position.z, pig.heading))
     }
     indoors.driveTo(carrier, { ...carrier.box, x: 300, z: 200, turn: 0.7 }, pigs)
     // exe: objects/getting-inside.md § The angle a pig sits at — 0x49A490 walks the

@@ -99,6 +99,7 @@ const scene = (more: MapObject[] = []): Scene => {
     targets: [],
     airDrops: { live: (): never[] => [] },
     corpses: { playingOut: (): boolean => false },
+    ejects: { climbingIn: (): boolean => false },
     indoors,
     tumbles: { fling: () => {} },
     everyone: () => game.players.flatMap((player) => player.pigs),

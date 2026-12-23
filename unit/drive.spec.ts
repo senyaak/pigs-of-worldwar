@@ -25,6 +25,9 @@ import { hullOthers } from '../src/lib/game/battle/bodies'
 import { leanHulls } from '../src/lib/game/battle/lean'
 import { WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { BattleCore } from '../src/lib/game/battle/core'
+import { INOUT_CLIP } from '../src/lib/game/buildings'
+import type { ClipTiming } from '../src/lib/game/clips'
+import { createEjects } from '../src/lib/game/ejectPig'
 import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
 import { bodyOf, boxHeight, probesBody, setDownBody, setDownBox, setDownGround, setDownInPlace } from '../src/lib/game/hullSetDown'
@@ -66,6 +69,7 @@ const noCrates = { remaining: (): never[] => [] }
 const bodyParts = {
   airDrops: { live: (): never[] => [] },
   corpses: { playingOut: (): boolean => false },
+  ejects: { climbingIn: (): boolean => false },
   walkHome: { walking: (): boolean => false }
 }
 
@@ -771,7 +775,6 @@ test.describe('the RAM', () => {
         friendly: (pig) => mine.includes(pig),
         board: (pig) => {
           aboard.push(pig.id)
-          return true
         }
       },
       () => {}
@@ -799,7 +802,7 @@ test.describe('the RAM', () => {
         4,
         driver,
         [driver, chum],
-        { training: false, friendly: () => true, board: () => true, taken: () => taken },
+        { training: false, friendly: () => true, board: () => {}, taken: () => taken },
         () => {}
       )
     }
@@ -809,27 +812,6 @@ test.describe('the RAM', () => {
     expect(run(1, 0)).toEqual({ struck: [], boarded: [chum] })
     expect(run(20, 20)).toEqual({ struck: [chum], boarded: [] })
     expect(run(20, 19)).toEqual({ struck: [], boarded: [chum] })
-  })
-
-  test('a FULL carrier simply does not take him', { tag: '@nodata' }, () => {
-    const { mine } = squad()
-    const [driver, chum] = mine
-    put(driver, 0, 0)
-    put(chum, 100, 0)
-    const out = ramOver(
-      HULL_AT,
-      4,
-      driver,
-      [driver, chum],
-      {
-        training: false,
-        friendly: () => true,
-        board: () => false
-      },
-      () => {}
-    )
-    expect(out.boarded).toEqual([])
-    expect(out.struck).toEqual([])
   })
 })
 
@@ -1540,6 +1522,7 @@ test.describe('THE SETTLE FRAME — set down, leaned, and undone by a solid cont
       targets: [],
       ...bodyParts,
       indoors,
+      state: { climbing: null, climbThrown: false },
       everyone: () => game.players.flatMap((player) => player.pigs)
     } as unknown as BattleCore
     return { core, tank, driver, obstacles, far: game.players[1].pigs[0] }
@@ -1641,7 +1624,7 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     name: 'TANK' | 'CARRY',
     side: 'mine' | 'theirs',
     seated: 'standing' | 'inTent' = 'standing'
-  ): { core: BattleCore; hull: Building; driver: Pig; victim: Pig; heard: BattleEvent[]; flung: Pig['id'][] } => {
+  ): { core: BattleCore; hull: Building; driver: Pig; victim: Pig; heard: BattleEvent[]; flung: Pig['id'][]; shed: Pig['id'][] } => {
     const query = flat()
     const box = name === 'TANK' ? { x: 640, y: 384, z: 384 } : { x: 768, y: 384, z: 512 }
     const objects = [{ id: 7, name, x: 0, y: 0, z: 0, yaw: 0, shape: 0, box, contents: null } as unknown as MapObject]
@@ -1675,6 +1658,16 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     }
     const heard: BattleEvent[] = []
     const flung: Pig['id'][] = []
+    const shed: Pig['id'][] = []
+    const everyone = (): Pig[] => game.players.flatMap((player) => player.pigs)
+    const tumbles = {
+      fling: (pig: Pig) => void flung.push(pig.id),
+      adopt: () => {},
+      aloft: () => false,
+      drop: () => {}
+    }
+    const clips: ClipTiming[] = []
+    clips[INOUT_CLIP] = { frameCount: 54 }
     const core = {
       game,
       query,
@@ -1684,14 +1677,27 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
       indoors,
       // The damage since the last wound pass (lib/game/reaction.ts).
       reaction: { taken: () => 0 },
-      tumbles: { fling: (pig: Pig) => void flung.push(pig.id) },
-      everyone: () => game.players.flatMap((player) => player.pigs),
+      tumbles,
+      hides: { reveal: (id: Pig['id']) => void shed.push(id) },
+      ejects: createEjects(
+        {
+          indoors,
+          pigs: everyone,
+          query,
+          way: () => obstacles,
+          anim: { playOnce: () => {}, animating: () => true },
+          clips,
+          tumbles
+        },
+        () => {}
+      ),
+      everyone,
       intent: { walk: 1, turn: 0 },
       emit: (event: BattleEvent) => void heard.push(event),
       training: false,
       state: { spent: false }
     } as unknown as BattleCore
-    return { core, hull, driver, victim, heard, flung }
+    return { core, hull, driver, victim, heard, flung, shed }
   }
 
   /** Drive until the frame something stops it, and answer where it was. */
@@ -1725,10 +1731,10 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     expect(core.state.spent).toBe(true)
   })
 
-  test('R1: a CARRIER driven at a chum stops where it was, and takes him aboard', { tag: '@nodata' }, () => {
+  test('R1: a CARRIER driven at a chum stops where it was, and he starts his climb aboard', { tag: '@nodata' }, () => {
     // exe: 0x478061 → 0x4781F3 — same side: the candidate slot, out of the
     // physics; the frame is taken back all the same (0x49E7CE).
-    const { core, hull, driver, victim, flung } = scene('CARRY', 'mine')
+    const { core, hull, driver, victim, flung, shed } = scene('CARRY', 'mine')
     const health = victim.health
     const stop = driveToTouch(core, hull, driver)
     expect(stop.undone).toBe(true)
@@ -1736,7 +1742,12 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     const step = fromExeSpeed(driveRequest(CARRY, 1, false)) * FRAME_SECONDS
     expect(stop.z + 384).toBeLessThanOrEqual(1500 - 85)
     expect(stop.z + 384).toBeGreaterThan(1500 - 85 - step)
-    expect(core.indoors.inside(victim)).toBe(hull)
+    // …on its list from the climb's first frame (0x469FBA), inside at its end
+    // (unit/plantedChargeModes.spec.ts, R2).
+    expect(core.indoors.aboard(hull.id)).toEqual([driver.id, victim.id])
+    expect(core.ejects.climbingIn(victim)).toBe(true)
+    // …its disguise shed first (0x478236).
+    expect(shed).toEqual([victim.id])
     expect(victim.health).toBe(health)
     expect(flung).toEqual([])
     // Picking a chum up is not a blow (lib/game/ram.ts, `ramWasAttack`).

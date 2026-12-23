@@ -55,9 +55,8 @@ export interface RamWorld {
   training: boolean
   /** Throw a pig — the blast's own hook, and the same one (lib/game/tumble.ts). */
   fling?: (pig: Pig, velocity: Velocity) => void
-  /** Put a pig INSIDE the vehicle. False when it would not fit — a carrier
-   * holds ten and the tenth is the last (lib/game/indoors.ts). */
-  board?: (pig: Pig) => boolean
+  /** Start the pig's climb INTO the vehicle (lib/game/ejectPig.ts, `climbIn`). */
+  board?: (pig: Pig) => void
   /**
    * Whether this pig is on the DRIVER's own side.
    *
@@ -75,7 +74,7 @@ export interface RamWorld {
 export interface RamOutcome {
   /** Pigs knocked flying, with what they took. */
   struck: number[]
-  /** …and pigs a carrier took aboard. */
+  /** …and pigs a carrier picked up, on their climb aboard. */
   boarded: number[]
 }
 
@@ -115,7 +114,9 @@ export function ramOver(
     // Same side only (0x478201), and not one with less than a point left once
     // this turn's damage is taken off again (0x478214..0x478222).
     if (carries && (world.friendly?.(pig) ?? false) && pig.health - (world.taken?.(pig) ?? 0) >= DEAD_BELOW) {
-      if (world.board?.(pig)) out.boarded.push(pig.id)
+      if (world.board === undefined) continue
+      world.board(pig)
+      out.boarded.push(pig.id)
       continue
     }
     const outcome = hurtPig(pig, RAM_DAMAGE / 128, world.training, emit)

@@ -106,6 +106,7 @@ test.describe('R1 a vehicle stands at its yaw, negated', () => {
       scenery: { obstacles: field, remaining: (): never[] => [] },
       airDrops: { live: (): never[] => [] },
       corpses: { playingOut: (): boolean => false },
+      ejects: { climbingIn: (): boolean => false },
       indoors,
       tumbles: { fling: () => {} },
       everyone: () => game.players.flatMap((player) => player.pigs),

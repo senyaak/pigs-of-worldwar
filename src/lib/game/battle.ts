@@ -42,7 +42,8 @@ import type { PressCut } from './pressCamera'
 import { pressTicks } from './pressView'
 import { airDrop, answerContact, fling, motionOf, spin, still, wallAtTurnStart } from './battle/flight'
 import { inTheDoor } from './battle/doorClip'
-import { climbingIn, doorAfterBlow } from './battle/doorCut'
+import { climbingIn } from './battle/bodies'
+import { doorAfterBlow } from './battle/doorCut'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
@@ -605,7 +606,7 @@ export interface Battle {
    */
   aloft(pig: Pig): boolean
   /** Whether this pig is climbing in, its body out of the physics, and so out of
-   * every blast's sweep (lib/game/battle/doorCut.ts, `climbingIn`). */
+   * every blast's sweep (lib/game/battle/bodies.ts, `climbingIn`). */
   climbingIn(pig: Pig): boolean
   /** What a pig in the air makes of every other it touches, its flight just stepped
    * (lib/game/battle/pigMeeting.ts). */
@@ -705,7 +706,9 @@ export function createBattle(parts: BattleParts): Battle {
     }
     // …and a passenger a carrier's EJECT put out glides off its side in every
     // mode, the turn's end included (lib/game/ejectPig.ts).
-    core.ejects.update(delta)
+    // …and one it set down on dry ground raises the settle beat as the driver
+    // getting out does: the toggle is whichever pig's it runs on (0x47CAA0).
+    if (core.ejects.update(delta)) state.settleOwed = true
     // …and every hull a pig walking home has tossed flies on, in every mode: the
     // world step moves it, whoever's turn it is (lib/game/battle/toss.ts).
     flyHulls(core, delta)
@@ -753,7 +756,8 @@ export function createBattle(parts: BattleParts): Battle {
     if (missedTurnBeat(core, delta)) return
     // A doused jetpack's pilot wading ashore: mode 13 with the turn kept.
     if (wadeBeat(core, delta)) return
-    // A pig's crate or medal made at its drop point: mode 13 with the turn kept.
+    // A pig's crate or medal made at its drop point, or a pig out of a vehicle on
+    // dry ground: mode 13 with the turn kept.
     if (settleBeat(core, delta)) return
     // Pigs from off the field coming down at the top of the turn, its card held.
     if (arrivalBeat(core, delta)) return
@@ -930,6 +934,7 @@ export function createBattle(parts: BattleParts): Battle {
       state.riding = false
       state.wade = null
       state.settle = null
+      state.settleOwed = false
       effects.clear()
       state.loco = createLocomotion(query, x, z, heading)
       game.moveCurrentPig(x, state.loco.y, z, heading)

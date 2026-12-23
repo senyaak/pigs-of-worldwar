@@ -141,8 +141,9 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // weapon has SPENT: the blow is over, the handover has not happened yet,
     // and those few frames are not a last chance to walk (lib/game/spend.ts).
     // …and so does a DOOR: the clip carries the pig through it and nothing may
-    // be driven, chosen or fired while it runs. Play found the hole by spamming
-    // the key — "запрыгивание и выпрыгивание не блокирует ввод".
+    // be driven, chosen or fired while it runs (`doorPlaying`, in `committed`;
+    // lib/game/battle/waits.ts). Play found the hole by spamming the key —
+    // "запрыгивание и выпрыгивание не блокирует ввод".
     locked:
       committed(core) ||
       // …and a skill the menu has fired, from the choice on (mode 11,
@@ -154,12 +155,11 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
       state.hurtWatch !== null ||
       // …and so does the wade of a doused jetpack's pilot (lib/game/battle/wade.ts).
       state.wade !== null ||
-      // …and the settle beat of a drop point (lib/game/battle/settleBeat.ts).
+      // …and the settle beat of a drop point or a vehicle's way out, owed or
+      // running (lib/game/battle/settleBeat.ts).
       state.settle !== null ||
-      state.sarge !== null ||
-      state.climbing !== null ||
-      state.leaving !== null ||
-      state.carry !== null,
+      state.settleOwed ||
+      state.sarge !== null,
     sights: layerSights(weaponLayer(game.currentPig.holding)) && !dropIn.running(),
     // The input layer does not open the skill menu then (input/battleInput.ts).
     menuShut: menuShut(core),
