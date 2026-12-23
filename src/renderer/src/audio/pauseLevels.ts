@@ -13,7 +13,9 @@ import { engineMix, setMasterVolume, setSfxVolume, setSpeechOn } from './mixer'
  * frontend writes too. */
 export const pauseOnEngine = (players: Game['playerCount']): PauseState => newPause(players, engineMix())
 
-/** One press against the menu, its settings handed to the engine at once. */
+/** One press against the menu, its settings handed to the engine at once. The
+ * music is no part of it: a MASTER moved here is heard from the next cue
+ * (0x49245A, 0x492579; ./mixer.ts, `setMusicVolume`). */
 export function pressOnEngine(pause: PauseState, verb: PauseVerb): PauseOutcome {
   const outcome = pausePress(pause, verb)
   setMasterVolume(pause.master)

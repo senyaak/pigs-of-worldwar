@@ -12,10 +12,24 @@ file holds the disc itself, the end of a battle and the front end's piece.
   carries; every play first stops what was playing.** The exe's play asks for
   the start of track `from` up to the start of track `to`, and MCI stops at
   `to`, so the front end's (2, 3) is Track02 alone and a battle clip's
-  (clip + 3, clip + 4) is one sting. A level is on the exe's 0..100 scale,
-  under MASTER; there is no music slider. `[exe]` `anim/cd-music.md` § One
-  play, § The range, § The level; 0x43C5F0, 0x45FB10, 0x43C720. Code:
-  `src/renderer/src/audio/cdPlayer.ts`.
+  (clip + 3, clip + 4) is one sting. `[exe]` `anim/cd-music.md` § One play,
+  § The range; 0x43C5F0, 0x45FB10. Code: `src/renderer/src/audio/cdPlayer.ts`.
+- **A level is on the exe's 0..100 scale, with the MASTER of the moment it is
+  set taken into it**, rounded toward zero; there is no music slider, and SFX
+  and VOICES are not in it. A piece keeps the level it was given, so MASTER
+  moved in the pause menu leaves the one playing as loud as it is, on the
+  pause's close too, and the next cue is the first at the new MASTER. `[exe]`
+  `anim/cd-music.md` § The level: 0x43C720, 0x43E060, and its ten callers, of
+  which the pause has none (0x49245A and 0x492579 write the MASTER alone, and
+  its close only plays the disc on, 0x43C6D0 at 0x43A764). Code:
+  `setMusicVolume` in `src/renderer/src/audio/mixer.ts`.
+- **MASTER moved on OPTIONS puts the playing piece at full × MASTER**, not at
+  its cue's level, on every press of the row, one into a stop included; it
+  stays there until the next play, on the menus the keeper's. `[exe]`
+  0x42B40D..0x42B451, a defect of the exe
+  ([exe-fixes.md](exe-fixes.md)). Code: `applyArmySound` in
+  `src/renderer/src/audio/armySound.ts`.
+- Specs of the level: `unit/musicLevel.spec.ts`.
 - **The Steam shim plays one track more** (2..3 is Track02 then Track03), always
   at full level. The remake follows the exe, not the shim. `[exe]`
   `anim/cd-music.md` § The Steam build's `winmm.dll`.
@@ -48,6 +62,15 @@ file holds the disc itself, the end of a battle and the front end's piece.
   already playing under the title screen, and back from every battle. Moving
   between the menus does not restart it. `[exe]` `anim/cd-music.md` § Every
   play, 0x426D36, 0x426D43; `frontend/title-screen.md`, 0x427299.
+- **That first piece is at full MASTER, whatever the army's is**, at the
+  launch and after every battle: it is played on a sound engine just built, at
+  MASTER 100, which is handed the menus' MASTER only after it
+  ([menu.md](menu.md)). So it is louder than the keeper's later ones: 60
+  against 48 at the program's start. `[exe]` `anim/cd-music.md` § The level; 0x426D1E,
+  0x4398FD, 0x426D36..0x426D43, then 0x426E2F or 0x426E86. The front end sets
+  the level to 100 as it ends as well (0x4272F4), but frees the disc right
+  after (0x426CA0), so nothing of it is heard. Code: `newEngine` in
+  `src/lib/game/frontMusic.ts`.
 - **On the menus a keeper brings it back.** It counts one pass a menu frame,
   one per display refresh. At every 200th pass it starts the count again and,
   if no track plays and no speech line is up, plays Track02 at 60 again. From
@@ -77,13 +100,3 @@ file holds the disc itself, the end of a battle and the front end's piece.
   speaks over the silence; the keeper brings the piece back after his line.
   `[exe]` `frontend/help-box.md` § The hint, 0x42CD4A
   ([sergeant-promotion-hint.md](sergeant-promotion-hint.md)).
-- `[gap]` **MASTER moved on the VOLUME screen does not put the piece at
-  100.** In the exe the playing piece then plays at full × MASTER until the
-  keeper next restarts it. `anim/cd-music.md` § The level, 0x42B451;
-  senyaak/pigs-of-worldwar#879.
-- `[gap]` **The front end's first Track02 is played before MASTER is set.** The
-  exe plays it on a sound manager just built, at MASTER 100 (0x4398FD,
-  0x426D36..0x426D43), and hands the engine the menus' MASTER after it
-  (0x426E2F, 0x426E86), which a playing piece does not follow: it is louder
-  than the keeper's later ones. Here the piece follows MASTER at once.
-  `anim/cd-music.md` § The level; senyaak/pigs-of-worldwar#879.
