@@ -46,12 +46,15 @@
 import type { WedgeCount } from './wedge'
 import type { Pig } from './game'
 import type { Building } from './indoors'
+import { ANIM } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import type { MountClass } from './mounts'
 import type { Obstruction } from './obstacles'
 import type { Point } from './pose'
 import { PHASE_UNITS } from './melee'
 import { mountCentre } from './mountCentre'
+import { setWedge } from './wedge'
+import { flies } from './hullLean'
 
 /** Where clip 7's own event 68 sits — the phase the pig leaves the ground. */
 export const DOOR_FROM = 1950
@@ -203,16 +206,60 @@ export const exitHeading = (mount: Building): number => -mount.box.turn
 export const seatHeading = (mount: Building): Pig['heading'] => mount.box.turn + Math.PI / 2
 
 /**
+ * Which way a pig that climbed to a flying airship faces while it hangs there:
+ * the angle the clip's end hands it, the hull's own with no quarter (0x47CAE4),
+ * which nothing seats over (`flies`). An exe angle a is a heading of π/2 − a
+ * (`exitHeading`).
+ */
+export const hangHeading = (mount: Building): Pig['heading'] => Math.PI / 2 - mount.box.turn
+
+/**
+ * Off its feet and in no flight: a pig on its climb to a flying airship, or
+ * hanging where that ended. Its body is out of the physics (0x46A0ED, 0x47CABC),
+ * so the ground and the water far below are nothing to it, and its wedge count is
+ * put to nothing while it climbs (0x46FE18 → 0x470149) and not run while it hangs
+ * (0x46D755..0x46D758).
+ */
+export const offItsFeet = (state: LocomotionState): void => {
+  state.airborne = null
+  state.windUp = 0
+  state.getUp = 0
+  state.impact = null
+  state.waterArm = null
+  state.swimming = false
+  state.commit = false
+  state.clip = ANIM.IDLE
+  setWedge(state, 0)
+}
+
+/** The state the battle keeps of a pig hanging there, put where it hangs. The
+ * camera reads the pig's own body (0x4A2311..0x4A236B), so the view stays up with
+ * it. */
+export const hangOn = (state: LocomotionState, pig: Pig): void => {
+  state.x = pig.position.x
+  state.y = pig.position.y
+  state.z = pig.position.z
+  state.heading = pig.heading
+  offItsFeet(state)
+}
+
+/**
  * Where a pig leaving one starts: the mount's own position, its body's
  * (lib/game/mountCentre.ts), on the footing it had, so the state the scene
- * draws it out of is coherent from the first frame. The vehicle's arm says so
- * outright for the height: the hull's body, `[body+8]` (0x469C7B).
+ * draws it out of is coherent from the first frame.
+ *
+ * The vehicle's arm writes the height alone, the hull's body, `[body+8]`
+ * (0x469C7B): x and z are the seat's already. A flying airship seats nobody, so
+ * a pig out of one starts at the airship's height NOW over the place it hangs
+ * at, which is the footing's.
  */
 export function doorwayStart(building: Building, footing: LocomotionState): LocomotionState {
   const body = mountCentre(building)
-  footing.x = body.x
+  if (!flies(building)) {
+    footing.x = body.x
+    footing.z = body.z
+  }
   footing.y = body.y
-  footing.z = body.z
   footing.airborne = null
   return footing
 }

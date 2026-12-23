@@ -92,6 +92,9 @@ over only after the gate (0x4916DA).
   (0x4706CF) — 2560 higher than the strike airship. Taken whole, in object
   units, for the reason [weapons/air-strike.md](weapons/air-strike.md) gives
   for the strike airship's 2048.
+- `[exe]` **No pig ever boards it**: the door scan offers it, and at that height
+  no pig comes within the scan's 1024
+  ([airship-boarding.md](airship-boarding.md)); 0x4706C5..0x4706CF.
 - `[exe]` **Headed for the middle of the map, give or take 45°**: the bearing
   to (0, 0, 0) plus `(rand & 0x3FF) − 0x200` (0x47072B..0x47074A).
 - `[exe]` **At 64 a frame**, the vehicle constructor's speed (0x470796), half

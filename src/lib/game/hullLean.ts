@@ -164,6 +164,13 @@ export function leanAtBuild(lean: HullLean, at: HullFootprint, shape: HullShape,
 export const leans = (one: Pick<Building, 'mount' | 'kind'>): boolean =>
   one.mount === 'vehicle' && leansWithGround(one.kind)
 
+/** Whether a mount is one of the two flyers, whose per-frame goes to their
+ * flight and never to the drive (0x49A81E..0x49A82C): nothing drives it, and it
+ * seats nobody (0x49A490's one caller is the drive, 0x49DF50;
+ * `objects/airship-boarding.md`). */
+export const flies = (one: Pick<Building, 'mount' | 'kind'>): boolean =>
+  one.mount === 'vehicle' && !leansWithGround(one.kind)
+
 /** **Every hull on the map as the battle is built**, each leaned four times
  * where it was placed (0x499E3D calls 0x49E200 from the constructor). */
 export function leanBuilt(mounts: readonly Building[], ground: Ground): void {

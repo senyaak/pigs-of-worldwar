@@ -599,6 +599,19 @@ and a mistake in it stops it. The remake handles every defect the same way
   Built as the exe has it: `lib/game/battle/doorCut.ts`, `list` in
   `lib/game/indoors.ts`, `phantomIn` in `lib/game/ejectPig.ts`. No patch is
   written.
+- **The door scan offers a flying airship.** The vehicle scan skips kind 6, PP1,
+  which nothing builds, and not kind 5, AIRSHIP1, the one flyer the game builds
+  (0x46C742). So a pig within 1024 of a strike's airship boards it
+  ([airship-boarding.md](airship-boarding.md)). A patch would skip kind 5 too,
+  and the next defect would go with it. Source: `objects/airship-boarding.md`;
+  #819. Built as the exe has it: `lib/game/flyingMounts.ts`. No patch is written.
+- **A pig that boards an airship is never seated in it.** A vehicle's seat
+  0x49A490 is run only by the ground drive (0x49DF50, reached at 0x49AA10), so
+  the pig hangs unseen where its climb ended while the airship flies on, and
+  drops when it leaves the map (0x49A1CE → 0x46A5B0). A patch would seat it from
+  the flight as well, if the door is kept. Source: `objects/airship-boarding.md`;
+  #819. Built as the exe has it: `settle` and `remove` in `lib/game/indoors.ts`,
+  pinned by `unit/airshipBoarding.spec.ts`. No patch is written.
 - **The vehicle a seated pig's scan named stays named after it drives off**,
   until it is destroyed (0x49A1A0..0x49A1A8). A seated pig never scans again
   (0x46D906..0x46D965), and from a full BIG_GUN or TENT_S the building scan

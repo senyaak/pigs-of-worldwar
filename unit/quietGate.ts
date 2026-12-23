@@ -12,7 +12,7 @@ const still = { running: () => false }
 export const quietGate = () => ({
   // Dry ground, on foot, no building or hull about, no pack to put on.
   drowning: { soaked: () => 0 },
-  indoors: { inside: () => null, all: () => [] },
+  indoors: { inside: () => null, all: () => [], hanging: () => false },
   jetpack: { holds: () => false, worn: () => true, bailable: () => false, live: () => false },
   // No draw clip to wait for.
   clips: [],
