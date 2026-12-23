@@ -166,10 +166,11 @@ export function buildWaterMask(blocks: TerrainBlock[], textures: TerrainArt[]): 
     return texelIsWater(art, texY * art.width + texX)
   }
   // The library's own index (`effects/blast-scorch.md` § Past the map's end): cut
-  // toward zero (dll 0x10010227..0x1001024D), so a point under a tile past the low
-  // ends is still on the edge tile. Its table has a 65th row and column
-  // (0x100025F8..0x10002614): past the high z end the edge tile over again, past
-  // the high x end the low x edge's tile a row further down. A whole tile past an
+  // toward zero (dll 0x10010227..0x1001024D), so a point under a tile past the west
+  // or the south end (low x, low z) is still on the edge tile. Its table has a 65th
+  // row and column (0x100025F8..0x10002614): past the north end the edge tile over
+  // again, but past the EAST end the WEST edge's tile, one row further south, and
+  // at the southmost row the south-east corner's. A whole tile past an
   // end or more is not read, and answers dry (senyaak/pigs-of-worldwar#1772).
   const cellAt = (x: number, z: number): { cell: Cell; row: number; col: number } | null => {
     const row = Math.trunc((z - minZ) / TILE_STEP)

@@ -290,7 +290,7 @@ test('R1 past the map\'s end a corner lies at the height the end has', { tag: '@
   for (const corner of past) expect(corner.y).toBeCloseTo(rising.height(0x3dff, corner.z) - 15, 6)
 })
 
-test('R2 past the map\'s end the bit is the far side\'s and the art the near edge\'s', { tag: '@nodata' }, () => {
+test('R2 past the map\'s end the bit is the far side\'s and the art the near edge\'s, but the west\'s past the east', { tag: '@nodata' }, () => {
   const art = (palette: number[]): TerrainArt => ({
     width: 1,
     height: 1,
@@ -312,9 +312,7 @@ test('R2 past the map\'s end the bit is the far side\'s and the art the near edg
   const ends = [
     { name: 'west', at: [-15872, 0], far: (x: number) => x === high, near: (x: number) => x === low },
     { name: 'south', at: [0, -15872], far: (_x: number, z: number) => z === high, near: (_x: number, z: number) => z === low },
-    { name: 'north', at: [0, 15872], far: (_x: number, z: number) => z === low, near: (_x: number, z: number) => z === high },
-    // Past the east end the library's next tile is the west edge's, a row south.
-    { name: 'east', at: [15872, 0], far: (x: number) => x === low, near: (x: number) => x === low }
+    { name: 'north', at: [0, 15872], far: (_x: number, z: number) => z === low, near: (_x: number, z: number) => z === high }
   ] as const
   for (const { name, at, far, near } of ends) {
     const [x, z] = at
@@ -322,11 +320,19 @@ test('R2 past the map\'s end the bit is the far side\'s and the art the near edg
     expect(shell(x, z, far, (tx, tz) => !near(tx, tz)), `${name}: the art of the near edge dry`).not.toBeNull()
     expect(shell(x, z, () => false, near), `${name}: no bit`).not.toBeNull()
   }
-  // The row south: the points past the east end lie at z −1000..1000, the art asked
-  // at −1536..0 and the bit at −1024..512.
+  // Past the east end both are the west edge's, however the east edge itself is.
+  const [west, east] = [(x: number) => x === low, (x: number) => x === high]
+  expect(shell(15872, 0, west, west), 'east: the west edge wet, the east dry').toBeNull()
+  expect(shell(15872, 0, west, east), 'east: the east edge wet, the west dry').not.toBeNull()
+  // …and the art's is one row further south: the points past the end lie at
+  // z −1000..1000, the art asked at −1536..0 and the bit at −1024..512.
   const row = (from: number) => (x: number, z: number) => x === low && z === from
   expect(shell(15872, 0, row(-1024), row(-1536)), 'east: the row south').toBeNull()
   expect(shell(15872, 0, row(-1024), row(-1024)), 'east: its own row').not.toBeNull()
+  // At the southmost row the table is held to its last tile, the south-east corner's.
+  const corner = (cx: number) => (x: number, z: number) => x === cx && z === low
+  expect(shell(15872, -15872, corner(low), corner(high)), 'the south-east corner').toBeNull()
+  expect(shell(15872, -15872, corner(low), corner(low)), 'and not the south-west one').not.toBeNull()
 })
 
 // ——— R3 and R5 in a battle ———

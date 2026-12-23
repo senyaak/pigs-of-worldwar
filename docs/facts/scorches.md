@@ -40,10 +40,11 @@
   `three/groundMarkArt.ts` stands a mesh a piece there. It writes depth: a print or a
   shadow drawn after it is hidden under it, and one drawn before shows through.
 - `[exe]` **A point past the map's end** is asked about water of two tiles: the bit of
-  the far side's (0x4A6FC1, 0x4A6FC4) and the art of the near edge's, which the
-  library answers with (dll 0x10010210; `effects/blast-scorch.md` § Past the map's
-  end). So a big scorch at a dry edge is there even where the map's other side is
-  sea. Only 16's, 21's, 39's and 43's reach past an end, and a SUPER TNT charge's
+  the far side's (0x4A6FC1, 0x4A6FC4), and the art of the one the library's own index
+  gives (dll 0x10010210; `effects/blast-scorch.md` § Past the map's end). Past the
+  west, south and north ends that is the near edge's, so a big scorch at such a dry
+  edge is there even where the map's other side is sea. Past the east end it is the
+  west edge's, one row further south, however dry the east edge itself is. Only 16's, 21's, 39's and 43's reach past an end, and a SUPER TNT charge's
   that a blast has thrown there.
 - `[gap]` **A point a whole tile or more past an end** is not read: only a SUPER TNT
   charge thrown to within about 1300 of the end has one. The remake counts it as dry,

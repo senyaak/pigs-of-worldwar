@@ -62,7 +62,8 @@ export const WORLD_LIMIT = 12288
 /** The per-texel water verdict — see lib/game/watermask. */
 export interface WaterMask {
   /** `afIsPointWatery` alone (_d3d.dll 0x10010210): the art, whatever the
-   * tile's bit says, and up to a tile past the map's end the near edge's. */
+   * tile's bit says, and up to a tile past the map's end of the tile the library's own index
+   * gives (lib/game/watermask.ts, `cellAt`). */
   watery(x: number, z: number): boolean
 }
 
@@ -564,7 +565,9 @@ export class TerrainQuery {
    * `isWater`: the 14 tiles with the bit and another type wear dry art
    * (`weapons/fire/water-arm-types.md`). A point off the map takes its bit from
    * the tile the exe's index comes round to, the far edge's (0x4A6FC1), and its
-   * art from the near edge (`WaterMask.watery`).
+   * art by the library's own index (`WaterMask.watery`): past the west, south and
+   * north ends the near edge's tile, past the east end the west edge's, one row
+   * further south.
    */
   inWater(x: number, z: number): boolean {
     const side = BLOCKS_PER_SIDE * TILES_PER_SIDE * TILE_STEP
