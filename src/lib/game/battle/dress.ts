@@ -13,6 +13,7 @@ import type { IdleFacts } from '../idlePick'
 import { ANIM } from '../locomotion'
 import { weaponOf } from '../weapons'
 import type { Weapon } from '../weapons'
+import { ArmsPose, updateArmsPose } from './armsPose'
 import type { BattleCore } from './core'
 import { flinchCalm, flinchStand } from './flinch'
 import { swims } from './swimmer'
@@ -225,13 +226,14 @@ export const dressActing = (core: BattleCore, acting: Pig, weapon: Weapon): void
 
   // And over the top of it, the arms: the weapon's aiming clip held at the
   // frame its angle points at. A SECOND channel, not a replacement. The splash
-  // clears it (0x47030A..0x470313), so a swimmer's arms swim with the weapon in
-  // them, and the step off the water puts it back (0x46BE1B..0x46BE63).
+  // clears it, so a swimmer's arms swim with the weapon in them, and what puts it
+  // back is lib/game/battle/armsPose.ts's.
+  updateArmsPose(core)
   const holdingUp =
     state.readying === 0 &&
     !swings.swinging() &&
     state.loco.airborne === null &&
-    !state.loco.swimming &&
+    state.armsPose === ArmsPose.Up &&
     scrubsPose(state.holding)
   anim.overlay(acting, holdingUp ? weapon.aimClip : -1, aimPhase(sights.angle()))
 }

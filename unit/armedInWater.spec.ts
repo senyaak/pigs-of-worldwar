@@ -11,130 +11,14 @@
 
 import { expect, test } from '@playwright/test'
 
-import { SHAPE_BOX } from '../src/lib/formats/pog'
-import type { MapObject } from '../src/lib/formats/pog'
 import { ActionPress } from '../src/lib/game/battle/actionKey'
-import { NO_BODY } from '../src/lib/game/body'
-import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
-import type { Engine } from '../src/lib/game/engine'
-import { createBus } from '../src/lib/game/events'
-import type { BattleBus, BattleEvent } from '../src/lib/game/events'
-import { Game } from '../src/lib/game/game'
-import type { Pig } from '../src/lib/game/game'
+import { STEP_SECONDS } from '../src/lib/game/engine'
+import type { BattleEvent } from '../src/lib/game/events'
 import { kill } from '../src/lib/game/health'
-import { give } from '../src/lib/game/inventory'
-import { ANIM, createLocomotion } from '../src/lib/game/locomotion'
+import { ANIM } from '../src/lib/game/locomotion'
 import { SKILL } from '../src/lib/game/skills'
 import { weaponOf } from '../src/lib/game/weapons'
-import { terrain, terrainBlocks } from './fixture'
-
-/** Type 4 under the water bit. */
-const WATER = 0x24
-/** The shore runs along x = 1024: water on the near side, dry land past it. */
-const SHORE = 1024
-const wetTile = (x: number, z: number): { type?: number } =>
-  x < SHORE && x > -8192 && Math.abs(z) < 8192 ? { type: WATER } : {}
-const CLIPS = Array.from({ length: 128 }, () => ({ frameCount: 20, rotations: new Float32Array(20 * 15 * 3) }))
-
-const mount = (name: string): MapObject =>
-  ({
-    id: 1,
-    name,
-    x: 0,
-    y: 176,
-    z: 0,
-    yaw: 0,
-    shape: SHAPE_BOX,
-    flags: 0,
-    box: { x: 640, y: 352, z: 640 },
-    contents: null,
-    fields: []
-  }) as unknown as MapObject
-
-interface Scene {
-  engine: Engine
-  bus: BattleBus
-  game: Game
-  pig: Pig
-  step: (count?: number) => void
-  /** Step until `done`, within half a minute. */
-  until: (done: () => boolean, what: string) => void
-  /** What the picture has of the pig: the clip on the legs, the one over the arms. */
-  worn: () => { clip: number | null; arms: number; holding: number | null }
-  /** `skill` in the hand. */
-  take: (skill: number) => void
-  press: () => void
-}
-
-/** A pig at `x`, a while into its turn. It faces the shore, or the water. */
-const scene = (x: number, { facing = 'shore', mounts = [] }: { facing?: 'shore' | 'water'; mounts?: MapObject[] } = {}): Scene => {
-  const game = new Game({
-    players: [
-      { name: 'A', pigNames: ['acting'] },
-      { name: 'B', pigNames: ['enemy'] }
-    ],
-    spawns: [
-      // Class 4 is spared by the water in a one-player game (0x47008D).
-      { x, z: 0, heading: facing === 'shore' ? Math.PI / 2 : -Math.PI / 2, body: NO_BODY, pigClass: 4 },
-      { x: 9000, z: 9000, heading: 0, body: NO_BODY }
-    ]
-  })
-  game.cutTurnStart()
-  const flat = (): number => 0
-  const bus = createBus()
-  const engine = createEngine({
-    world: {
-      game,
-      blocks: terrainBlocks(flat, wetTile),
-      terrainArt: [],
-      objects: mounts,
-      clips: CLIPS,
-      skeleton: Array.from({ length: 15 }, (_, bone) => ({ parentIndex: bone === 0 ? -1 : 0, x: 0, y: 0, z: 0 })),
-      map: 'SPEC',
-      parachutes: false
-    },
-    bus,
-    onChanged: () => {},
-    query: terrain(flat, wetTile),
-    computer: () => false
-  })
-  const step = (count = 1): void => {
-    for (let k = 0; k < count; k++) engine.update(STEP_SECONDS)
-  }
-  step(2)
-  const pig = game.currentPig
-  return {
-    engine,
-    bus,
-    game,
-    pig,
-    step,
-    until: (done, what) => {
-      for (let k = 0; !done(); k++) {
-        if (k > 30 / STEP_SECONDS) throw new Error(`not in half a minute: ${what}`)
-        step()
-      }
-    },
-    worn: () => {
-      const shot = engine.snapshot().pigs.find((one) => one.id === pig.id)
-      if (shot === undefined) throw new Error('the pig is not in the picture')
-      return { clip: shot.clip, arms: shot.overlay, holding: shot.holding }
-    },
-    take: (skill) => {
-      give(pig.carrying, skill, 9)
-      pig.holding = skill
-      step()
-    },
-    press: () => {
-      engine.battle.setFiring(true, true)
-      step()
-      engine.battle.setFiring(true, false)
-    }
-  }
-}
-
-const swimming = ({ engine }: Scene): boolean => engine.battle.view().loco.swimming
-const drawn = (one: Scene): void => one.until(() => one.engine.battle.view().readying <= 0, 'the weapon is out')
+import { SHORE, drawn, mount, scene, seat, swimming } from './waterScene'
 
 test.describe('inside a mount that stands on water', () => {
   for (const { name, skill } of [
@@ -145,10 +29,9 @@ test.describe('inside a mount that stands on water', () => {
   ]) {
     test(`WHEN a pig sits in a ${name} on a water tile THEN its weapon stays in its hand and it can shoot`, { tag: '@nodata' }, () => {
       // Off dry ground: a pig keeps the clip it goes in with.
-      const one = scene(SHORE + 300, { mounts: [mount(name)] })
+      const one = scene(SHORE + 300, { objects: [mount(name)] })
       const { engine, pig } = one
-      engine.indoors.seat(pig, engine.indoors.all()[0], createLocomotion(engine.query, pig.position.x, pig.position.z, pig.heading))
-      one.step(2)
+      seat(one)
       one.take(skill)
       one.step(10)
       expect(pig.holding, 'in the hand').toBe(skill)
@@ -165,10 +48,9 @@ test.describe('inside a mount that stands on water', () => {
   }
 
   test('WHEN the turn ends THEN no pig in a mount on water is put into the swim', { tag: '@nodata' }, () => {
-    const one = scene(SHORE + 300, { mounts: [mount('AMLAUNCH')] })
-    const { engine, pig, game } = one
-    engine.indoors.seat(pig, engine.indoors.all()[0], createLocomotion(engine.query, pig.position.x, pig.position.z, pig.heading))
-    one.step(2)
+    const one = scene(SHORE + 300, { objects: [mount('AMLAUNCH')] })
+    const { pig, game } = one
+    seat(one)
     while (game.timeLeft > STEP_SECONDS) game.tick(STEP_SECONDS)
     one.until(
       () => {
