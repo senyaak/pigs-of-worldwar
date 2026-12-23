@@ -17,7 +17,7 @@ import type { MapProps } from './props'
 export interface AirDropArt {
   /** Put a canopy over this record and show it. */
   open(id: number): void
-  /** Take this one's canopy away: something touched the crate. */
+  /** Take this one's canopy away: its time is out, or something touched the crate. */
   cut(id: number): void
   /**
    * It is DOWN: the canopy goes, and the art goes back on its own spot.

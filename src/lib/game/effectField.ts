@@ -17,7 +17,6 @@ import {
   BOMBLET_EFFECT,
   BREAK_EFFECT,
   DART_EFFECT,
-  DUST_EFFECT,
   FIRE_RAIN_SHELL_EFFECT,
   FISH_SPLASH_EFFECT,
   LANDING_DUST_EFFECT,
@@ -75,9 +74,6 @@ export interface EffectField {
    * grenade's.
    */
   blast(at: Point, effect: number): void
-  /** …and something heavy LANDED here. Row 0's smoke without its fire, so a
-   * crate arriving raises dust rather than going off (lib/game/effects.ts). */
-  dust(at: Point): void
   /** A flying pig's hard landing raises its ring (lib/game/landing.ts). */
   landingDust(at: Point): void
   /** …and a leaping fish falling back its 0x1F, the same ring
@@ -188,7 +184,6 @@ export function createEffectField(random: Random = Math.random): EffectField {
     // which row) falls to the grenade's picture (lib/game/effects.ts).
     blast: (at, effect) =>
       void live.push(beginEffect(BLASTS.find((one) => one.id === effect) ?? BLAST_EFFECT, at)),
-    dust: (at) => void live.push(beginEffect(DUST_EFFECT, at)),
     landingDust: (at) => void live.push(beginEffect(LANDING_DUST_EFFECT, at)),
     fishSplash: (at) => void live.push(beginEffect(FISH_SPLASH_EFFECT, at)),
     gas(at, cloud) {
