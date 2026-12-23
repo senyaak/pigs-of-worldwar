@@ -86,7 +86,10 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   put to sleep where it lies, after thirteen quiet steps running (0x4154C4..0x4154DA).
 - `[exe]` **It is held on the map's lines** at x ±12288 and z −12288 on every
   frame it is awake, its speed left alone (0x464ADC..0x464B60,
-  `objects/pickup-bounds.md`). Past ±15871 it goes up instead
+  `objects/pickup-bounds.md`). **Past z +12288 it is put on the opposite edge**, at z
+  −12288, its x, its height and its speed as they were, and flies on from there
+  (0x4651A9..0x4651BF): a defect of the exe ([exe-fixes.md](exe-fixes.md)). A wreck's
+  crate too. Past ±15871 it goes up instead
   ([pickup-damage.md](pickup-damage.md) § Past the outer line).
 - `[exe]` **The turn waits for it**, flying (0x415428) and sinking (0x4648F2).
 - `[exe]` **A pig takes it when the two boxes meet, up and down as well as
@@ -121,7 +124,6 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   lifted 2560 over it and let down by parachute at the top of the same turn, the
   camera on it (0x496FC8, 0x46450D, 0x497376; `skills/crate-makers.md` § The
   skip-turn ladder): #1666.
-- `[gap]` Past z +12288 the exe sends it to the far edge: #813.
 - `[gap]` A vehicle it runs into takes it for the pig aboard or blows it up: #814.
   Until then the vehicle is a wall.
 - `[gap]` Another body that is awake is passed through: a loose piece or a second

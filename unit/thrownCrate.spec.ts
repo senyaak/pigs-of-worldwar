@@ -496,6 +496,45 @@ test("a crate thrown over the map's line is held on it", { tag: '@nodata' }, () 
   }
 })
 
+test('#813 R3: a crate that crosses z +12288 is put on z -12288 and flies on as it was', { tag: '@nodata' }, () => {
+  const one = field([crateAt(CRATE, 700, 12000)])
+  shoved(one, CRATE, 30, -100, 80)
+  const [{ body }] = one.engine.wokenCrates.live()
+  let before = { ...body, velocity: { ...body.velocity } }
+  one.until(() => {
+    if (body.z < 0) return true
+    before = { ...body, velocity: { ...body.velocity } }
+    expect(body.z).toBeLessThanOrEqual(0x3000)
+    return false
+  })
+  // exe: objects/pickup-bounds.md, 0x4651A9..0x4651BF - a defect: the arm for +0x3000
+  // writes the negative bound, over z alone.
+  expect(body.z).toBe(-0x3000)
+  // exe: 0x410DE0 - the step that took it over: a 128th off, the move, then gravity's 10.
+  const kept = 127 / 128
+  const { velocity } = before
+  expect(body.x).toBeCloseTo(before.x + velocity.x * kept, 6)
+  expect(body.y).toBeCloseTo(before.y + velocity.y * kept, 6)
+  expect(body.velocity.x).toBeCloseTo(velocity.x * kept, 6)
+  expect(body.velocity.y).toBeCloseTo(velocity.y * kept + 10, 6)
+  expect(body.velocity.z).toBeCloseTo(velocity.z * kept, 6)
+  // Nothing of it is drawn between the two edges.
+  const drawn = one.engine.wokenCrates.drawn().find(({ id }) => id === CRATE)
+  expect(drawn?.z).toBe(-0x3000)
+  // ...and it comes down inside the far edge, where everything else finds it.
+  one.until(() => one.engine.wokenCrates.awake() === 0)
+  expect(placeOf(one, CRATE).z).toBeGreaterThan(-0x3000)
+  expect(placeOf(one, CRATE).z).toBeLessThan(-0x3000 + 4000)
+})
+
+test("#813 R3: so is a downed airship's crate made past that line", { tag: '@nodata' }, () => {
+  const one = field([record('CRATE1', CRATE, { type: 67, x: 700, y: 2000, z: 13000, box: [4, 3, 3] }, 1)])
+  one.engine.wokenCrates.drop(CRATE)
+  one.until(() => one.engine.wokenCrates.live()[0].body.z < 0)
+  // exe: 0x4651A9..0x4651BF
+  expect(one.engine.wokenCrates.live()[0].body).toMatchObject({ x: 700, z: -0x3000 })
+})
+
 test('a crate whose canopy was cut is thrown out of the air', { tag: '@nodata' }, () => {
   const one = field([crateAt(CRATE, 0, 0)])
   one.engine.airDrops.send(CRATE, -HALF, 900)

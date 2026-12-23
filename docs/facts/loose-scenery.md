@@ -130,7 +130,27 @@ stands is [scenery-damage.md](scenery-damage.md).
   `broke`).
 - `[exe]` **Every wait for the world to be still waits for it**, the awake list
   being what they ask (0x415420; `settling` in `lib/game/battle/waits.ts`).
-- `[gap]` The thud a touch makes is #813.
+## The thud
+
+`objects/prop-thud.md` in the disasm repo; `lib/game/pieceThud.ts`,
+`unit/pieceThud.spec.ts`.
+
+- `[exe]` **It thuds when it hits the ground or a body**, a vehicle's touch
+  included: the contact's speed over 10 a frame, and more than three of its updates since
+  the last (0x48E97F..0x48E98F, 0x48EE4F..0x48EE5F). So it is heard at most once in four
+  frames, and one just knocked loose is silent for its first four. One a nudge
+  brought down has counted while it waited (0x4A9DF3).
+- `[exe]` **At a tenth of that speed, up to 60**, and a pitch of `100 + (rand & 63)`
+  off the battle's stream (0x48E9AF..0x48EA38, 0x48EE7F..0x48EF08).
+- `[exe]` **The name table's place decides which sound it is**: 30 `I_PICKUP` for the
+  kinds under 0x4E (the bridges, signs, barrels, gates, windmills and targets, and
+  BUSH1 and BUSH2 too), 52 `P_BUSH` from BUSH3 up (every other plant, and every wall, floor
+  and roof of a building set). A defect of the exe ([exe-fixes.md](exe-fixes.md)).
+- `[exe]` **One lying on the ground ticks**, at a volume of 1: the slot has no gate for a
+  piece that lies, as a grenade's has none ([moment-sounds.md](moment-sounds.md)).
+- `[exe]` **Against a vehicle the speed is the piece's own**, a hull driven or settling
+  having none in its body, and the two's together for a hull a toss has thrown. The
+  piece a drive shoves makes no thud at it: it was at rest when they met.
 
 ## Where it is
 

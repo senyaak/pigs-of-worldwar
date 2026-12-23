@@ -1172,3 +1172,19 @@ and a mistake in it stops it. The remake handles every defect the same way
   `effects/hoof-print.md` § Type 3; #764. Built as the exe has it: `hoofprintOf`
   in `lib/game/hoofprint.ts`, pinned by `unit/hoofprint.spec.ts` R3. The value a
   patch would use is the stepping pig's own `[pig+0x382]`. No patch is written.
+- **A crate thrown past one edge of the map comes in from the other.** An awake pickup's
+  update holds it to ±12288 on x and z, but the arm for z over +12288 writes the
+  negative bound (0x4651A9..0x4651BF) where its twin for x writes the positive one
+  (0x464B17). So a crate, a promotion point or a drum thrown over that line is at the
+  opposite edge the same frame, still flying as it was. Source:
+  `objects/pickup-bounds.md`; #813. Built as the exe has it: `hold` in
+  `lib/game/wokenCrates.ts`, pinned by `unit/thrownCrate.spec.ts`
+  ([thrown-crate.md](thrown-crate.md)). A patch would write +12288. None is written.
+- **Bushes thud like crates and houses rustle like bushes.** A loose piece of scenery
+  picks its thud by two pairs of tests on its kind, and the first leaves the second
+  nothing to decide (0x48E99B..0x48E9AD on the ground, 0x48EE6B..0x48EE7D on a body): all
+  under 0x4E, BUSH1 and BUSH2 among them, thud `I_PICKUP`, and all from there up, every
+  wall, floor and roof among them, rustle `P_BUSH`. The ranges the tests name read as if
+  the rustle were meant for the plants, which is a guess. Source: `objects/prop-thud.md`; #813. Built as
+  the exe has it: `rustles` in `lib/game/pieceThud.ts`, pinned by
+  `unit/pieceThud.spec.ts` ([loose-scenery.md](loose-scenery.md)). No patch is written.

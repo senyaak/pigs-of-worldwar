@@ -45,8 +45,10 @@
 // is done for, its break handler (0x4A8982, 0x4A8985). So does `walk`: one that is
 // nudged by a piece made before it counts on that same frame.
 //
-// `[gap]` The thud a touch makes is #813's. A dead pig's boots, which the exe
-// wakes and the ground puts back to sleep (0x48EA42..0x48EA54), are #1344's.
+// The thud a touch makes is lib/game/pieceThud.ts's.
+//
+// `[gap]` A dead pig's boots, which the exe wakes and the ground puts back to sleep
+// (0x48EA42..0x48EA54), are #1344's.
 
 import { FRAME_SECONDS } from './ballistics'
 import type { MapObject } from '../formats/pog'
@@ -57,9 +59,10 @@ import { createCountdowns, nudges } from './nudge'
 import type { Mover } from './nudge'
 import type { Obstacle, ObstacleField } from './obstacles'
 import { orientedOf } from './obstacles'
-import type { Oriented } from './orientedBox'
+import type { Oriented, Vec } from './orientedBox'
 import { CANOPY_MODEL, isBridge, isStructure, printsHit } from './breakable'
 import { PieceHit, takeDamage } from './pieceDamage'
+import { countAtRest, rustles, THUD_JITTER, THUD_PITCH, thudVolume } from './pieceThud'
 import { DAMAGE_UNIT } from './projectile'
 import { betweenProps, propBoxAt, spinAboutOwnZ, stepProp, wakeProp } from './propBody'
 import type { NearBody, PropBody, PropPose } from './propBody'
@@ -143,9 +146,10 @@ export interface WokenPieces {
   /** A hit on an awake piece by no weapon, in points: broken by it, it goes at its own
    * update, and no wait after a blow begins. */
   hurt(id: Target['id'], amount: number): void
-  /** A vehicle's box has touched it: an awake piece pays what any contact costs it (the
-   * shared tail 0x48EE12..0x48EF32); one at rest pays nothing. */
-  touched(id: Target['id']): void
+  /** The box of a vehicle going at `velocity`, units a frame, has touched it: an awake
+   * piece thuds and pays what any contact costs it (the shared tail
+   * 0x48EE12..0x48EF32); one at rest does neither. */
+  touched(id: Target['id'], velocity: Vec): void
   /** It is done for with no blow, `[obj+0x31]` = 1, and goes in its smoke: a dead pig's
    * boots under a hull (0x48EB87..0x48EB8F). */
   finish(id: Target['id']): void
@@ -168,6 +172,10 @@ interface Piece {
   printsNumber: boolean
   /** `[obj+0xB0]`: its updates awake. */
   updates: number
+  /** `[obj+0xAC]`: its updates since its last thud. */
+  sinceThud: number
+  /** Whether it makes the bush's sound and not the crate's. */
+  rustles: boolean
   /** It has nothing left, and goes at its own update. */
   gone: boolean
 }
@@ -178,6 +186,9 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
   /** The counts a nudge has started, 0x48E50D of a piece and 0x46CD01 of a pig. */
   const counts = createCountdowns<Target['id']>(world.rand)
   const pigCounts = createCountdowns<Pig['id']>(world.rand)
+  /** The updates each has had at rest, a nudge's count running: `[obj+0xAC]` before it
+   * wakes. */
+  const atRest = new Map<Target['id'], number>()
   /** The pieces that have broken, and nudge at their turn of the next walk. */
   const fallen = new Map<Target['id'], Mover>()
   /** Real time not stepped yet: every awake body steps on the world's one clock. */
@@ -223,8 +234,15 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
     emit({ kind: 'broke', target: target.id, at: { x: at.x, y: at.y, z: at.z }, bog: target.bog, worn: true })
   }
 
-  /** One contact; true when the piece has nothing left. */
-  const touch = ({ target, body, updates, printsNumber }: Piece): boolean => {
+  /** One contact at `speed`, units a frame; true when the piece has nothing left. */
+  const touch = (piece: Piece, speed: number): boolean => {
+    const { target, body, updates, printsNumber } = piece
+    const volume = thudVolume(speed, piece.sinceThud)
+    if (volume !== null) {
+      piece.sinceThud = 0
+      const at = { x: Math.trunc(body.x), y: Math.trunc(body.y), z: Math.trunc(body.z) }
+      emit({ kind: 'pieceThudded', at, rustles: piece.rustles, volume, pitch: THUD_PITCH + (world.rand() & THUD_JITTER) })
+    }
     if (takeDamage(target, TOUCH_DAMAGE) === PieceHit.Broke) return true
     if (updates <= WORN_AFTER) return false
     const amount = target.health
@@ -255,7 +273,7 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
   const move = (piece: Piece): void => {
     const met = stepProp(piece.body, bodiesNear(piece), world.ground)
     if (piece.tilted && met.ground !== null) piece.gone = true
-    for (let i = met.bodies.length + (met.ground === null ? 0 : 1); i > 0; i--) piece.gone = touch(piece) || piece.gone
+    for (const speed of met.speeds) piece.gone = touch(piece, speed) || piece.gone
   }
 
   /** The awake end of its own update; what it nudges as, when it is done for. */
@@ -295,7 +313,16 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
     }
     if (target.fixed) return null
     const body = wakeProp(at, half)
-    pieces.set(id, { target, body, tilted: isTilted(record), printsNumber: printsHit(record.name), updates: 0, gone: false })
+    pieces.set(id, {
+      target,
+      body,
+      tilted: isTilted(record),
+      printsNumber: printsHit(record.name),
+      updates: 0,
+      sinceThud: atRest.get(id) ?? countAtRest(record.name),
+      rustles: rustles(record.name),
+      gone: false
+    })
     // A pig in the air is answered by the piece from here on (`bodiesNear`).
     world.obstacles.setLoose(id)
     nudge(mover, id)
@@ -321,6 +348,10 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
 
   /** One object's turn of the walk: its update, then its break handler. */
   const turnOf = (id: Target['id']): void => {
+    // (0x48DC33..0x48DC42)
+    const awake = pieces.get(id)
+    if (awake !== undefined) awake.sinceThud++
+    else if (counts.running().includes(id)) atRest.set(id, (atRest.get(id) ?? 0) + 1)
     if (counts.due(id)) {
       wake(id)
       const record = records.get(id)
@@ -381,10 +412,11 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
       emit({ kind: 'damaged', at, amount, structure: target.structure, metal: target.metal })
       if (hit === PieceHit.Broke) piece.gone = true
     },
-    touched(id) {
+    touched(id, { x, y, z }) {
       const piece = pieces.get(id)
       if (piece === undefined || piece.gone || broken(piece)) return
-      piece.gone = touch(piece)
+      const { velocity } = piece.body
+      piece.gone = touch(piece, Math.hypot(velocity.x - x, velocity.y - y, velocity.z - z))
     },
     finish(id) {
       const target = world.targets.find((one) => one.id === id)
