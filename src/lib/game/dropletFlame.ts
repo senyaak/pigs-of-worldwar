@@ -23,18 +23,16 @@
 // effect finds no parent, lays no more, and its puffs live out (0x48A5FB,
 // 0x48A607, 0x48A99E). On WATER the douse arm finishes the flame with all its
 // particles in the same world step (0x437E0B..0x437E29): it is gone at once.
+// Who makes it and who ends it is lib/game/projectileEffects.ts.
 //
 // Pure, game space (Y-down), stepped in whole exe frames. A renderer draws the
 // particles by the setter's law, added to what is behind them
 // (three/dropletFlames.ts).
 
-import { drawsNothing } from './droplet'
-import { lobOf } from './grenade'
-import { advanceMotes } from './motes'
 import type { Mote, MoteKind } from './motes'
+import { layMote, liveCount, particleAt, stepSlots } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
-import type { LobShot } from './snapshot'
 
 /** The effect's id (0x4324E8, `push 23h`). */
 export const DROPLET_FLAME_ID = 0x23
@@ -71,24 +69,21 @@ export const FLAME_CAPACITY = 40
 export const flamePuffStep = (random: Random): number =>
   FLAME_STEP_LEAST + Math.floor(random() * FLAME_STEP_SPREAD)
 
-/** A flame on one droplet: the particles it has up. */
+/** A flame on one droplet: its particles' slots (lib/game/particleSlots.ts). */
 export interface DropletFlame {
-  motes: Mote[]
+  slots: Mote[]
 }
 
-const puff = (at: Point, random: Random): Mote => ({
-  x: at.x,
-  y: at.y,
-  z: at.z,
-  dx: 0,
-  dy: 0,
-  dz: 0,
-  age: 0,
-  kind: { ...FLAME_PUFF, ageStep: flamePuffStep(random) }
-})
+/** One particle by its setter, which rolls twice: the age step, and `rand() % 10 − 5`
+ * into the byte `[+0x1F]` (0x487005..0x487011), which nothing drawn reads. */
+const puff = (at: Point, random: Random): Mote => {
+  const one = particleAt({ ...FLAME_PUFF, ageStep: flamePuffStep(random) }, at)
+  random()
+  return one
+}
 
 /** The flame built on a droplet at `at`: Init's one particle (0x48912E). */
-export const beginDropletFlame = (at: Point, random: Random): DropletFlame => ({ motes: [puff(at, random)] })
+export const beginDropletFlame = (at: Point, random: Random): DropletFlame => ({ slots: [puff(at, random)] })
 
 /**
  * One exe frame of the flame. `at` is where the droplet's centre is now, or
@@ -99,29 +94,11 @@ export const beginDropletFlame = (at: Point, random: Random): DropletFlame => ({
  */
 export function advanceDropletFlame(flame: DropletFlame, at: Point | null, random: Random): void {
   if (at !== null) {
-    for (let i = 0; i < FLAME_PUFFS_A_FRAME && flame.motes.length < FLAME_CAPACITY; i++) {
-      flame.motes.push(puff(at, random))
-    }
+    for (let i = 0; i < FLAME_PUFFS_A_FRAME; i++) layMote(flame.slots, FLAME_CAPACITY, () => puff(at, random))
   }
-  flame.motes = advanceMotes(flame.motes, random)
+  stepSlots(flame.slots, random)
 }
 
 /** Whether nothing of it is left: with no particle alive the effect finishes
  * itself (0x48A796 → 0x48CC80). */
-export const dropletFlameSpent = (flame: DropletFlame): boolean => flame.motes.length === 0
-
-/** What a lob's flame does this frame: none hangs on it, it BURNS on the lob,
- * or water has DOUSED the lob and the flame is finished at once. The kinds
- * that carry one are the kinds the constructor's arm 0x4324BB takes, the ones
- * it leaves undrawn (lib/game/droplet.ts, `drawsNothing`). */
-export enum FlameCue {
-  None,
-  Burns,
-  Doused
-}
-
-export function flameCue(shot: Pick<LobShot, 'skill' | 'sinking'>): FlameCue {
-  const row = lobOf(shot.skill)
-  if (row === null || !drawsNothing(row.kind)) return FlameCue.None
-  return shot.sinking ? FlameCue.Doused : FlameCue.Burns
-}
+export const dropletFlameSpent = (flame: DropletFlame): boolean => liveCount(flame.slots) === 0

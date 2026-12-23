@@ -1,5 +1,6 @@
 // PHASE 002 (domain) — WHERE a thrown thing is drawn: on its body's centre,
-// its model at half size, its smoke or its flame on the same point (#678).
+// its model at half size (#678); its smoke and its flame stand there by the rules
+// (unit/projectileEffects.spec.ts).
 // Pure, no Electron: the grenade art over a bare root.
 //
 // exe: weapons/fire/grenade-centre.md (disasm repo) — the generic draw
@@ -10,10 +11,8 @@
 // at the ground and is drawn 63 over it.
 
 import { test, expect } from '@playwright/test'
-import { Box3, BufferGeometry, Float32BufferAttribute, Group, Mesh, Sprite } from 'three'
+import { Box3, BufferGeometry, Float32BufferAttribute, Group, Mesh } from 'three'
 
-import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { DROPLET } from '../src/lib/game/grenade'
 import { SKILL } from '../src/lib/game/skills'
 import type { LobShot } from '../src/lib/game/snapshot'
 import { createGrenadeArt } from '../src/renderer/src/three/grenades'
@@ -22,21 +21,19 @@ import { createGrenadeArt } from '../src/renderer/src/three/grenades'
  * (weapons/fire/grenade-centre.md § The art against the centre). */
 const GRE2 = [-85, -56, -65, 76, 56, 65]
 
-/** What the art asks of the browser: the archive the hand's models come from,
- * which has none of these, and a canvas to paint a puff's blob on. */
-const browser = globalThis as unknown as Record<'window' | 'document', unknown>
+/** What the art asks of the browser: the archive the hand's models come from, which has
+ * none of these. */
+const browser = globalThis as unknown as Record<'window', unknown>
 
-let kept: Pick<typeof browser, 'window' | 'document'>
+let kept: Pick<typeof browser, 'window'>
 
 test.beforeAll(() => {
-  kept = { window: browser.window, document: browser.document }
+  kept = { window: browser.window }
   browser.window = { api: { loadModel: () => Promise.resolve({ ok: false, error: 'not in this spec' }) } }
-  browser.document = { createElement: () => ({ width: 0, height: 0, getContext: () => null }) }
 })
 
 test.afterAll(() => {
   browser.window = kept.window
-  browser.document = kept.document
 })
 
 /** A lob of `skill` lying still with its place on flat ground at y 0. */
@@ -54,9 +51,8 @@ const lying = (skill: number): LobShot => ({
   pose: { pitch: 0, yaw: 0 }
 })
 
-/** The art after two of the exe's frames of `shot`: what stands on the scene
- * for it, in game space. */
-function drawn(shot: LobShot): { mesh: Mesh | null; box: Box3; puffs: Sprite[]; flame: { y: number }[] } {
+/** What stands on the scene for `shot`, in game space. */
+function drawn(shot: LobShot): { mesh: Mesh | null; box: Box3 } {
   const root = new Group()
   const art = createGrenadeArt(root, (name) => {
     const geometry = new BufferGeometry()
@@ -65,14 +61,12 @@ function drawn(shot: LobShot): { mesh: Mesh | null; box: Box3; puffs: Sprite[]; 
     mesh.name = name
     return mesh
   })
-  for (let frame = 0; frame < 2; frame++) art.draw([shot], FRAME_SECONDS * 1.001, (one) => one)
+  art.draw([shot], (one) => one)
   root.updateMatrixWorld(true)
   const mesh = root.children.find((one): one is Mesh => one instanceof Mesh && one.name !== '') ?? null
   return {
     mesh,
-    box: mesh === null ? new Box3() : new Box3().setFromObject(mesh),
-    puffs: root.children.filter((one): one is Sprite => one instanceof Sprite && one.visible),
-    flame: art.dropletFlames().map((one) => ({ y: one.at.y }))
+    box: mesh === null ? new Box3() : new Box3().setFromObject(mesh)
   }
 }
 
@@ -100,23 +94,4 @@ test('R2: a contact round is drawn on its place, which is its box’s centre', {
   const { mesh } = drawn({ ...lying(SKILL.BAZOOKA), y: -500 })
   if (mesh === null) throw new Error('nothing was drawn')
   expect(mesh.position.y).toBeCloseTo(-500, 6)
-})
-
-test('R2: a grenade’s smoke is laid on the point it is drawn at', { tag: '@nodata' }, () => {
-  const { puffs } = drawn(lying(SKILL.GRENADE))
-  expect(puffs.length).toBeGreaterThan(0)
-  // exe: weapons/fire/grenade-trail-and-friction.md § The trail is in the
-  // CONSTRUCTOR — effect 0x15 hangs on the projectile at an offset of zero on
-  // every axis, and its puffs have neither jitter nor gravity (0x486F8D).
-  for (const puff of puffs) expect(puff.position.y).toBeCloseTo(-63, 6)
-})
-
-test('R2: a fire-rain droplet’s flame burns on its centre', { tag: '@nodata' }, () => {
-  const { flame } = drawn(lying(DROPLET))
-  expect(flame.length).toBeGreaterThan(0)
-  // exe: effects/fire-rain-flame.md § How it follows the droplet — the effect
-  // stands on the droplet's centre, a sphere of 128 (0x432232) the ground
-  // seats 127 up, and its puffs are shaken by up to 30 a frame (−30..+29).
-  // Two frames of it is 60 at most.
-  for (const puff of flame) expect(Math.abs(puff.y + 127)).toBeLessThanOrEqual(60)
 })

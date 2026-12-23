@@ -27,6 +27,7 @@ import {
   lobOf,
   skipOffWater,
   inOrderMade,
+  fuseSeconds,
   shardsOf
 } from './grenade'
 import { WaterArm, contactSpeed, waterArm } from './waterContact'
@@ -43,7 +44,7 @@ import type { SightSphere } from './blastSight'
 import { bodyCentre, shoveLob } from './shellShove'
 import type { Lob, Lobbed } from './grenade'
 import { createShotChain } from './shotChain'
-import { burst, mend } from './blast'
+import { announceBurst, mend, sweepBurst } from './blast'
 import { burstPoint } from './burstPoint'
 import type { Gas } from './gas'
 import type { Bullets } from './bullets'
@@ -140,6 +141,10 @@ export interface LobWorld extends BlastWorld, Pick<ScorchWorld, 'aloft' | 'toss'
    * it (`stopOnBody`). Optional the way `gas` is: a bare spec whose lobs meet
    * no crate needs none. */
   crates?: CrateContact
+  /** Told of every lob as it is made and of every laid thing as it comes down: what
+   * hangs an effect on one and takes it off (lib/game/projectileEffects.ts). Optional
+   * the way `gas` is. */
+  hangs?: LobHangs
   /** The canopies a lob takes off the pigs it touches (lib/game/bodyTouch.ts).
    * Optional the way `gas` is: a bare spec drops nobody. */
   canopies?: Canopies
@@ -149,6 +154,12 @@ export interface LobWorld extends BlastWorld, Pick<ScorchWorld, 'aloft' | 'toss'
    * jitter of up to seven frames and that decides when it goes off, so it is
    * a roll the whole battle has to agree on. */
   random: Random
+}
+
+/** See `LobWorld.hangs`. */
+export interface LobHangs {
+  made(shot: Lobbed): void
+  landed(shot: Lobbed): void
 }
 
 export interface Lobs {
@@ -456,9 +467,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // They are born off the burst's own point, its centre made whole, like the
     // blast (`weapons/cluster.md` § The height step goes up; each coordinate
     // through 0x4AE390, the mine shell's at 0x434A0A..0x434A2D).
+    // Each one's fuse is rolled as it is made, below (`raise`).
     const shards = shardsOf(row, shot.heading)
+    const made: Lobbed[] = []
     if (shards) {
-      const made: Lobbed[] = []
       const at = { x: shot.x + centre.x - body.x, y: shot.y + centre.y - body.y, z: shot.z + centre.z - body.z }
       for (const shard of shards) {
         const child = lob(
@@ -467,7 +479,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           shard.heading,
           shard.aim,
           shard.charge,
-          world.random
+          () => 0
         )
         if (!child) continue
         child.id = named++
@@ -484,17 +496,29 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // The head is the one the camera riding this shot is handed (`heir`).
       if (made.length > 0) heirs.set(shot, made[0])
     }
-    if (row.blastless === true) return
-    burst(
-      centre,
-      // The row's own effect id where it has one — the bomblet's 0x47 dry
-      // crack, an airburst's 0x53 on the mark; everything else takes the
-      // family's 0x54 default.
-      { damage: row.damage, reach: blastRange(row), effect, force: row.force },
-      world,
-      emit,
-      shot.owner
-    )
+    /** The children's constructors, one after another in the order made: a child's
+     * fuse is rolled (0x432080, 0x43209D), then what hangs on it is made, with that
+     * one's rolls, and then the next child's. All of it behind the burst's own blast,
+     * which every arm draws before it makes one (`weapons/cluster.md`), and before
+     * that blast sweeps, at its first update (0x48A587). */
+    const raise = (): void => {
+      for (const child of inOrderMade(made)) {
+        const own = lobOf(child.skill)
+        if (own !== null) child.fuse = fuseSeconds(own, world.random)
+        world.hangs?.made(child)
+      }
+    }
+    if (row.blastless === true) {
+      raise()
+      return
+    }
+    // The row's own effect id where it has one — the bomblet's 0x47 dry
+    // crack, an airburst's 0x53 on the mark; everything else takes the
+    // family's 0x54 default.
+    const charge = { damage: row.damage, reach: blastRange(row), effect, force: row.force }
+    announceBurst(centre, charge, emit)
+    raise()
+    sweepBurst(centre, charge, world, emit, shot.owner)
     // …and a FAN of a gun's rounds after the blast: the SUPER GRENADE's ten
     // bullets, flat and evenly round from where it burst — its centre, made
     // whole, as the blast's (`weapons/missiles/press-chain.md`: "from where it
@@ -643,6 +667,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     shot.vz = 0
     shot.spin = { x: 0, y: 0, z: 0 }
     shot.unturned = true
+    world.hangs?.landed(shot)
     if (row.lays === true) world.mines.put({ x: shot.x, y: bottom, z: shot.z }, shot.age)
     else shot.resting = true
     down.add(shot)
@@ -962,6 +987,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       flying.push(shot)
       tracked = shot
       chain.park(pig.id, shot)
+      world.hangs?.made(shot)
       // …and the barrel is heard. Every weapon's fire arm plays a sound of its
       // own — the bazooka's is decoded (audio/battle.ts) — and a lob whose sound
       // nobody has read simply makes none.
@@ -992,6 +1018,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       flying.push(shot)
       tracked = shot
       chain.park(pig.id, shot)
+      world.hangs?.made(shot)
       // **AND IT IS NOT A WEAPON FIRING.** `fired` was emitted here for one
       // commit and play threw it out on sight — "какой ещё файред на динамит".
       // Right: nothing is loosed, nothing reports, and the noise a charge makes
@@ -1003,6 +1030,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       if (!shot) return null
       shot.id = named++
       flying.push(shot)
+      world.hangs?.made(shot)
       return shot
     },
     update(delta) {

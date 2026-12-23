@@ -240,7 +240,7 @@ test.describe("the stream is the POISON canister's", () => {
     // radius 512 and force 0, hard-wired (0x4366EF..0x4366FD), not the
     // shell's 2048 and 2600.
     expect(heard.filter((one) => one.kind === 'gasPuffed')).toEqual([
-      { kind: 'gasPuffed', at: { x: 0, y: 0, z: 0 }, cloud: GasCloud.Poison, radius: 512, force: 0 }
+      { kind: 'gasPuffed', at: { x: 0, y: 0, z: 0 }, cloud: GasCloud.Poison, radius: 512, force: 0, reached: false }
     ])
     // exe: weapons/gas.md § The touch, 0x477b25 — fifteen flat and the bit,
     // inside the 512-cloud only.

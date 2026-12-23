@@ -47,12 +47,10 @@ export interface DrawnHeld {
 }
 
 /** 50 JETPACK as the scene draws it (`DebugParts.jetpackDrawn`), world space:
- * the pack on the acting pig's back, the exhaust's and the puff's particles
- * as one sphere round them all, and the pack flying on its own
+ * the pack on the acting pig's back, and the pack flying on its own
  * (three/jetpackArt.ts). Each null when nothing of it is drawn. */
 export interface DrawnJetpackParts {
   worn: DrawnHeld | null
-  exhaust: { x: number; y: number; z: number; radius: number; count: number } | null
   pack: { name: string; x: number; y: number; z: number; radius: number } | null
 }
 
@@ -258,6 +256,11 @@ export interface DebugParts {
    * age, drawn width and the colour it was drawn in, 0..1
    * (e2e/002/droplet-flame.spec.ts). */
   dropletFlame: () => { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
+  /** Lay the trails out as they are, or as if none were up (three/trailArt.ts). */
+  paintTrails: (live: boolean) => void
+  /** …and where each of their puffs was last drawn, WORLD space, with the id of its
+   * effect, its age and drawn width (e2e/002/trail-paint.spec.ts). */
+  trails: () => { effect: number; x: number; y: number; z: number; age: number; width: number }[]
   /** Let a fire-rain droplet go from no hand, a little over the ground at this
    * point, as a shell or a fire bomb sows one (lib/game/lobs.ts, `Lobs.drop`):
    * nothing a player holds sows one yet (docs/facts/weapons/fire-rain-droplet.md).
@@ -379,6 +382,12 @@ export interface DebugParts {
   /** Take one of its pictures off, or put it back, until put back: a paint
    * check's with and without. */
   paintJetpack: (part: JetpackPart, live: boolean) => void
+  /** Lay the jetpack's smoke out as it is, or as if none were up
+   * (three/packSmokeArt.ts). */
+  paintPackSmoke: (live: boolean) => void
+  /** …and where each particle of it was last drawn, WORLD space, with the id of the
+   * effect it is of, its age and drawn width (e2e/002/jetpack-art.spec.ts). */
+  packSmoke: () => { effect: number; x: number; y: number; z: number; age: number; width: number }[]
   /** 58 AIR STRIKE's airships as drawn (three/airshipArt.ts). */
   airshipsDrawn: () => DrawnAirship[]
   /** Take them off the picture, or put them back. */
@@ -782,6 +791,10 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * and a droplet sown to burn one. */
       paintDropletFlame: (live) => parts.paintDropletFlame(live),
       dropletFlame: () => parts.dropletFlame(),
+      /** The trails of everything in flight, effects 0x14..0x17 and 0x1B
+       * (lib/game/trailMap.ts). */
+      paintTrails: (live) => parts.paintTrails(live),
+      trails: () => parts.trails(),
       sowDroplet: (x, z) => parts.sowDroplet(x, z),
       /** The records still off the map, and how many crates are coming down
        * under a canopy right now (lib/game/script.ts). */
@@ -828,11 +841,13 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * (lib/game/weapons.ts). */
       heldWeapon: () => parts.heldWeapon(),
       paintHeld: (live: boolean) => parts.paintHeld(live),
-      /** The jetpack's pack, worn or flying, and its exhaust, read off what the
-       * scene draws (three/jetpackArt.ts). */
+      /** The jetpack's pack, worn or flying, read off what the scene draws
+       * (three/jetpackArt.ts), and its smoke (three/packSmokeArt.ts). */
       jetpackDrawn: () => parts.jetpackDrawn(),
       jetpack: () => parts.jetpack(),
       paintJetpack: (part: JetpackPart, live: boolean) => parts.paintJetpack(part, live),
+      paintPackSmoke: (live) => parts.paintPackSmoke(live),
+      packSmoke: () => parts.packSmoke(),
       /** The strike airships, read off what the scene draws (three/airshipArt.ts). */
       airshipsDrawn: () => parts.airshipsDrawn(),
       paintAirships: (live: boolean) => parts.paintAirships(live),

@@ -152,7 +152,7 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   `rideJet` in `three/chase.ts`.
 - `[exe]` **It trails the rocket's smoke 200 behind it** along its flight,
   effect 0x14 from 0x4367AD, made on its second frame of seeking
-  ([trails.md](trails.md)); `three/missileTrails.ts`.
+  ([trails.md](trails.md)).
 - `[exe]` **The placement leaves a marker at the target**, effect 5
   (0x493A4F; the air calls' press makes the same one, 0x494009): five rings
   of forty dim puffs on one circle of radius 200 about the point, at the
@@ -167,11 +167,11 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   255 to nothing; the whole marker is gone on its hundredth frame, four
   seconds, and it does not follow a target that moves
   (`effects/marker.md`, 0x488511, 0x4883A2, 0x48AAB9, 0x486D1A).
-  `lib/game/targetMarker.ts` is the marker, `three/targetMarkerArt.ts` draws
-  it off the engine's `targetPlaced`, and `unit/targetMarker.spec.ts` and
-  `e2e/002/target-marker.spec.ts` hold it to the note and the canvas. Its
-  rolls take the renderer's `Math.random`, as every particle the scene keeps
-  beside it does ([../effects.md](../effects.md)).
+  `lib/game/targetMarker.ts` is the marker, an entry of the battle's list of
+  effects and five more behind it, rolled from its stream
+  ([../effects.md](../effects.md)); `three/targetMarkerArt.ts` draws it, and
+  `unit/targetMarker.spec.ts` and `e2e/002/target-marker.spec.ts` hold it to
+  the note and the canvas.
 - `[gap]` **The snap does not take a crate's canopy**, though it is a
   breakable the second pass meets (`objects/breakable-box.md`;
   senyaak/pigs-of-worldwar#1125). A dead pig's boots are on the breakable

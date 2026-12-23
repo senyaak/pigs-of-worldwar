@@ -3,8 +3,7 @@
 // charge lifted so it rests ON the ground instead, and one drawn with the
 // hand's model stood on its end.
 //
-// Which mesh, and everything around it — the trail, the fuse's flame — is
-// three/grenades.ts; this is the one mesh at one point.
+// Which mesh is three/grenades.ts's; this is the one mesh at one point.
 //
 // Game space (Y-down), under the battle's converted root.
 
@@ -19,7 +18,8 @@ import { poseLob } from './lobPose'
 
 /**
  * Where a lob of `skill` whose place is drawn at `at` has its body's centre:
- * the point its model, its smoke and a droplet's flame are all put on.
+ * the point its model is put on, as what hangs on it is by the rules
+ * (lib/game/carriers.ts).
  *
  * `[exe]` `weapons/fire/grenade-centre.md` § The draw: 0x45E110 puts a
  * projectile's model at its body's position with nothing added

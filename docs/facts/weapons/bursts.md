@@ -115,6 +115,21 @@
   homing missiles — wired in lib/game/battle/listeners.ts; the same arm
   restarts the count of frames outside the box
   ([../map-limit.md](../map-limit.md)). `unit/hitCancelsShot.spec.ts`.
+- `[exe]` **…and every other skill still in its fuse.** `Pig::Fire` raises the
+  same pending shot for each of them (0x469374), so the hit calls off a swing,
+  the HEALING HANDS, the first-aid kit and the shockwave too: no clip, no act,
+  and nothing spent, the clip and the spend being `Pig::Attack`'s (0x46971A,
+  0x46975E). The press's shout or mutter plays on. A blow has then ended the
+  turn (0x467C6B), the HEALING HANDS' too, which keep it when they land. A hit
+  after the clip has started finds the kit or the blade's use spent. Built as
+  `hurt` in lib/game/strikes.ts, lib/game/healing.ts, lib/game/firstAid.ts and
+  lib/game/shockwave.ts, wired beside `Attack.hurt`.
+  `unit/hitCallsOffSkill.spec.ts`.
+- `[exe]` **The turn after a shot called off ends as it would have after the
+  shot.** What it does is settled at the press, by the skill's record
+  (0x494315..0x494340), and a blow on the acting pig ends it anyway (0x467C6B).
+  `damage/hit-cancels-attack.md` § A single shot in its fuse. The remake's turn
+  is spent at the press too (lib/game/spend.ts).
 - **The beat after a blow waits for the burst's last round**, not its first:
   the wait comes after the weapon's use and a burst is one use. Every wait that
   asks whether the shooting is over asks `Bullets.busy()`, which counts a burst
@@ -122,17 +137,9 @@
 
 ## Divergences
 
-- `[gap]` **A hit during the fuse of a swing, the first-aid kit, the
-  shockwave or the other skills that keep a fuse of their own.** `Pig::Fire`
-  raises the same pending shot for every skill it is pressed with (0x469374),
-  and the hit clears it for all of them (0x467BE8); the remake calls off only
-  the attack's own fuse (lib/game/attack.ts), not those in lib/game/strikes.ts,
-  lib/game/firstAid.ts, lib/game/shockwave.ts and their like (senyaak/pigs-of-worldwar#871).
-- **Not read: the turn after a shot called off.** The remake's turn is spent
-  at the press (lib/game/spend.ts) and ends on the quiet after it, shot or no
-  shot. What the exe's turn does when no shot follows the press — the clock's
-  hold raised at the press, `Pig::MayAct` open again — is not read
-  (senyaak/pigs-disasm#696). A blow on the acting pig ends its turn anyway (0x467C6B).
+- `[gap]` **51 SUICIDE, 54 PICK POCKET and 55 HIDE have no fuse to be hit in.**
+  The exe gives them the same ten frames (0x46937B); the remake starts their
+  clip at the press (senyaak/pigs-of-worldwar#1268).
 - **Not read: a hit while a throw's or a lay's clip runs.** The same arm
   lowers the mid-attack flag (0x467BDB); whether the clip's own event still
   throws the grenade or lays the charge after it is not read, so the remake

@@ -175,7 +175,12 @@ const battleField = (): {
     state,
     bus,
     walkHome: { struck: () => {}, hurt: () => {} },
+    // A hit calls off whatever is in its fuse: nothing is, here.
     attack: { hurt: () => {} },
+    swings: { hurt: () => {} },
+    heals: { hurt: () => {} },
+    firstAid: { hurt: () => {} },
+    shockwave: { hurt: () => {} },
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.
     scoreboard: createScoreboard()

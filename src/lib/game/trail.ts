@@ -25,13 +25,15 @@
 // effect is born. The particles are every effect's (lib/game/motes.ts): the
 // effect step calls the arm (0x48A68F) before its particle loop
 // (0x48A6AB..0x48A788), so a particle is laid, then jittered, moved and aged
-// the same frame.
+// the same frame. Each id has room for so many (lib/game/particleSlots.ts), and
+// what the arm lays past it is refused: 0x17's two a frame meet their six on the
+// third update already, 0x15's six and 0x16's three meet theirs on the fifth.
 //
 // Pure, game space (Y-down), stepped in whole exe frames. Positions are kept
 // unrounded: the remake's are not the exe's 16-bit words.
 
-import { advanceMotes } from './motes'
 import type { Mote, MoteKind } from './motes'
+import { layMote, particleAt, stepSlots } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 
@@ -116,16 +118,18 @@ export interface TrailEffect {
   lay: Lay
   /** How many the arm lays a frame. */
   count: number
+  /** How many it has room for: its id's in the count table (0x487D34..0x488088). */
+  room: number
 }
 
 /** Effect 0x14: Init 0x488CCC, update 0x48ACFE, two type-0x14 a frame. */
-export const TRAIL_14: TrailEffect = { id: TrailId.Rocket, puff: PUFF_14, lay: Lay.Halfway, count: 2 }
+export const TRAIL_14: TrailEffect = { id: TrailId.Rocket, puff: PUFF_14, lay: Lay.Halfway, count: 2, room: 30 }
 /** Effect 0x15: Init 0x488D87, update 0x48B024, six type-0x16 a frame. */
-export const TRAIL_15: TrailEffect = { id: TrailId.Grenade, puff: PUFF_16, lay: Lay.Along, count: 6 }
+export const TRAIL_15: TrailEffect = { id: TrailId.Grenade, puff: PUFF_16, lay: Lay.Along, count: 6, room: 30 }
 /** Effect 0x16: Init 0x488DB2, update 0x48B0F5, three type-0x19 a frame. */
-export const TRAIL_16: TrailEffect = { id: TrailId.Shotgun, puff: PUFF_19, lay: Lay.Along, count: 3 }
+export const TRAIL_16: TrailEffect = { id: TrailId.Shotgun, puff: PUFF_19, lay: Lay.Along, count: 3, room: 15 }
 /** Effect 0x17: Init 0x488D6D, update 0x48AF85, two type-0x15 a frame. */
-export const TRAIL_17: TrailEffect = { id: TrailId.Burst, puff: PUFF_15, lay: Lay.Halfway, count: 2 }
+export const TRAIL_17: TrailEffect = { id: TrailId.Burst, puff: PUFF_15, lay: Lay.Halfway, count: 2, room: 6 }
 
 const ALONG: Readonly<Record<AlongId, TrailEffect>> = {
   [TrailId.Rocket]: TRAIL_14,
@@ -137,15 +141,13 @@ const ALONG: Readonly<Record<AlongId, TrailEffect>> = {
 /** The trail effect of an id that lays along the way it came. */
 export const trailEffect = (id: AlongId): TrailEffect => ALONG[id]
 
-/** One trail: its particles, and where the effect stood last frame — the
+/** One trail: its particles' slots, and where the effect stood last frame — the
  * engine's `[+0xB0..0xB4]`. */
 export interface Trail {
   effect: TrailEffect
-  motes: Mote[]
+  slots: Mote[]
   last: Point
 }
-
-const mote = (kind: MoteKind, at: Point): Mote => ({ x: at.x, y: at.y, z: at.z, dx: 0, dy: 0, dz: 0, age: 0, kind })
 
 /**
  * The effect is made, standing at `at`: Init lays its one particle there, and
@@ -153,28 +155,26 @@ const mote = (kind: MoteKind, at: Point): Mote => ({ x: at.x, y: at.y, z: at.z, 
  */
 export const hangTrail = (effect: TrailEffect, at: Point): Trail => ({
   effect,
-  motes: [mote(effect.puff, at)],
+  slots: [particleAt(effect.puff, at)],
   last: { x: at.x, y: at.y, z: at.z }
 })
 
-/** The arm: this frame's particles along the way from `last` to `now`. */
-const lay = (effect: TrailEffect, last: Point, now: Point): Mote[] => {
+/** The arm: where this frame's particles go along the way from `last` to `now`, in
+ * the order they are laid. */
+const along = (effect: TrailEffect, last: Point, now: Point): Point[] => {
   if (effect.lay === Lay.Halfway) {
-    const half = { x: (last.x + now.x) / 2, y: (last.y + now.y) / 2, z: (last.z + now.z) / 2 }
-    return [mote(effect.puff, half), mote(effect.puff, now)]
+    return [{ x: (last.x + now.x) / 2, y: (last.y + now.y) / 2, z: (last.z + now.z) / 2 }, now]
   }
   const n = effect.count
-  const laid: Mote[] = []
+  const points: Point[] = []
   for (let k = 1; k <= n; k++) {
-    laid.push(
-      mote(effect.puff, {
-        x: last.x + ((now.x - last.x) * k) / n,
-        y: last.y + ((now.y - last.y) * k) / n,
-        z: last.z + ((now.z - last.z) * k) / n
-      })
-    )
+    points.push({
+      x: last.x + ((now.x - last.x) * k) / n,
+      y: last.y + ((now.y - last.y) * k) / n,
+      z: last.z + ((now.z - last.z) * k) / n
+    })
   }
-  return laid
+  return points
 }
 
 /**
@@ -185,11 +185,9 @@ const lay = (effect: TrailEffect, last: Point, now: Point): Mote[] => {
  */
 export function advanceTrail(trail: Trail, at: Point | null, random: Random): void {
   if (at !== null) {
-    trail.motes.push(...lay(trail.effect, trail.last, at))
+    const { puff, room } = trail.effect
+    for (const point of along(trail.effect, trail.last, at)) layMote(trail.slots, room, () => particleAt(puff, point))
     trail.last = { x: at.x, y: at.y, z: at.z }
   }
-  trail.motes = advanceMotes(trail.motes, random)
+  stepSlots(trail.slots, random)
 }
-
-/** Whether anything of it is left to draw. */
-export const trailSpent = (trail: Trail): boolean => trail.motes.length === 0
