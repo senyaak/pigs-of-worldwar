@@ -16,6 +16,7 @@ import type { LocomotionState } from '../locomotion'
 import type { MissedTurn } from '../missedTurn'
 import type { MountClass } from '../mounts'
 import type { DoorSkill, Order } from '../orders'
+import type { PressCut } from '../pressCamera'
 import type { PressView } from '../pressView'
 import type { Selection } from '../selectPig'
 import { freshClockLatch, noPassTally } from '../sargeMultiplayer'
@@ -299,6 +300,15 @@ export interface BattleState {
    * hero or scout skill pressed, and the pig acting it out
    * (lib/game/pressView.ts). Null otherwise. */
   press: PressView | null
+  /** Where the end of a pause cut the press view's camera to, and it has stood
+   * since (lib/game/battle/cameraBack.ts). Null until one does, and again from
+   * the next weapon used; it outlives `press`, because 51 and
+   * 56 open their blast's camera from where the press view left it
+   * (lib/game/blastCamera.ts). */
+  pressCut: PressCut | null
+  /** How many pauses have given the camera back this battle
+   * (lib/game/battle/cameraBack.ts). */
+  cameraReturns: number
   /** When a pig walking home may next throw each pig it has met, by the pair and
    * on `clock` (lib/game/battle/homeThrow.ts). */
   homeTouches: Map<HomePair, BattleState['clock']>
@@ -375,6 +385,8 @@ export const createState = (
   speechOn: true,
   riding: false,
   press: null,
+  pressCut: null,
+  cameraReturns: 0,
   homeTouches: new Map(),
   clock: 0
 })

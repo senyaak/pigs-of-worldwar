@@ -223,6 +223,24 @@ test('#849 the turn’s end puts the camera on each dying pig in turn, and leave
   expect(on.engine.snapshot().visited, 'the next turn has its own camera').toBeNull()
 })
 
+test('#779 a pause that ends over a dying pig is counted for its camera, and cuts no press view', { tag: '@nodata' }, () => {
+  const on = field()
+  const [charlie] = on.theirs
+  blow(on, charlie, 0)
+  outOfTime(on.game)
+  until(on, 'the visit', () => on.engine.snapshot().visited !== null)
+  on.step(frames(20))
+  const before = on.engine.snapshot().visited
+  if (before === null) throw new Error('the camera left the dying pig')
+  on.engine.battle.pauseOpened()
+  expect(on.engine.battle.view().visited, 'nothing until it closes').toEqual(before)
+  on.engine.battle.pauseClosed()
+  // exe: frontend/pause-camera.md, 0x491F61, 0x49219E — the mode it was in is
+  // asked for once more, which the rig cuts on (unit/passCamera.spec.ts).
+  expect(on.engine.battle.view().visited).toEqual({ ...before, returns: before.returns + 1 })
+  expect(on.engine.battle.view().pressCut).toBeNull()
+})
+
 test('#849 a pig that drowns while the turn runs does not take the camera', { tag: '@nodata' }, () => {
   const on = field(true)
   const [charlie] = on.theirs

@@ -19,7 +19,7 @@ test('the cut stands 1000 out in front of the pig along its heading', { tag: '@n
   expect(CUT_RANGE).toBe(1000)
   for (const heading of [0, Math.PI / 2, 2.5]) {
     const body = { x: 100, y: 160, z: -300 }
-    const spot = cutSpot(body, heading, flat)
+    const spot = cutSpot(body, heading, CUT_RANGE, flat)
     expect(Math.hypot(spot.x - body.x, spot.z - body.z)).toBeCloseTo(1000, 6)
     // In front: along the remake's forward, (sin h, cos h).
     expect((spot.x - body.x) / 1000).toBeCloseTo(Math.sin(heading), 9)
@@ -33,12 +33,12 @@ test('it is 300 above the body, and no lower than the ground plus 0x300', { tag:
   // exe: 0x4A1BDC..0x4A1BF2 — `Map::SampleHeight` + 0x300.
   expect(CUT_CLEARANCE).toBe(0x300)
   // A body 160 over flat ground: 460 is under the floor, so 768.
-  expect(cutSpot({ x: 0, y: 160, z: 0 }, 0, flat).y).toBe(768)
+  expect(cutSpot({ x: 0, y: 160, z: 0 }, 0, CUT_RANGE, flat).y).toBe(768)
   // A body high over the ground: 300 above it.
-  expect(cutSpot({ x: 0, y: 2000, z: 0 }, 0, flat).y).toBe(2300)
+  expect(cutSpot({ x: 0, y: 2000, z: 0 }, 0, CUT_RANGE, flat).y).toBe(2300)
   // The floor is the ground under the CAMERA, not under the pig.
   const hill = (x: number, z: number): number => (z > 500 ? 1000 : 0)
-  expect(cutSpot({ x: 0, y: 160, z: 0 }, 0, hill).y).toBe(1000 + 0x300)
+  expect(cutSpot({ x: 0, y: 160, z: 0 }, 0, CUT_RANGE, hill).y).toBe(1000 + 0x300)
 })
 
 test('outside ±15000 the ground is not asked', { tag: '@nodata' }, () => {
@@ -46,7 +46,7 @@ test('outside ±15000 the ground is not asked', { tag: '@nodata' }, () => {
   expect(CUT_BOUND).toBe(15000)
   const high = (): number => 5000
   // The camera lands at x = 15000 exactly: on the bound, so no floor.
-  expect(cutSpot({ x: 15000, y: 160, z: -1000 }, 0, high).y).toBe(460)
+  expect(cutSpot({ x: 15000, y: 160, z: -1000 }, 0, CUT_RANGE, high).y).toBe(460)
   // …and just inside it, the floor.
-  expect(cutSpot({ x: 14999, y: 160, z: -1000 }, 0, high).y).toBe(5000 + 0x300)
+  expect(cutSpot({ x: 14999, y: 160, z: -1000 }, 0, CUT_RANGE, high).y).toBe(5000 + 0x300)
 })
