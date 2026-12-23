@@ -124,9 +124,9 @@ export const jetGoing = (core: Pick<BattleCore, 'attack' | 'jetpack'>, acting: P
  * included: in state 2 the executor is not called (0x44153D..0x441554).
  */
 const targetMoved = (core: Pick<BattleCore, 'state' | 'actuator' | 'game' | 'walkHome'>, acting: Pig): boolean => {
-  const { state, actuator, game, walkHome } = core
+  const { state, actuator, game } = core
   const watched = state.replan
-  if (watched === null || actuator.fired() || walkHome.walking(acting)) return false
+  if (watched === null || actuator.fired() || core.walkHome.walking(acting)) return false
   const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === watched.id)
   if (pig === undefined) {
     console.warn(`machine: the computer's target ${watched.id} is no pig of this battle`)
