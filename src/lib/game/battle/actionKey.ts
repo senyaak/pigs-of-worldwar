@@ -17,6 +17,7 @@
 import type { Pig } from '../game'
 import { putAwayRow } from '../handRow'
 import type { BattleCore } from './core'
+import { doorPlaying } from './waits'
 
 /** What an ACTION press may do: both, or the put-away alone. */
 export enum ActionPress {
@@ -41,6 +42,8 @@ export const answerAction = (core: BattleCore, acting: Pig): void => {
   // A missile in flight or a jetpack's canopy has the controls: the press is
   // the shot's and reaches neither handler (0x494829, 0x494839).
   if (guided.live() || jetpack.steerable()) return
+  // …and with a door's clip running, the pad is not read (mode 11).
+  if (doorPlaying(core)) return
   const atDoor = indoors.inside(acting) !== null || indoors.reachable(acting) !== null
   if (atDoor && !isCall(acting.holding)) {
     if (press !== ActionPress.DoorOrPutAway) return

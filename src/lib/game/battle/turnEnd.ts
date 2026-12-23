@@ -266,7 +266,7 @@ export const clockBeat = (core: BattleCore, delta: number): boolean => {
   // to go to mode 13 once the blow is over (0x4900FF..0x4901E3,
   // `turns/clock-hold.md`) — the same quiet a spent turn waits for
   // (`spentBeat`), or a mine's own four seconds first
-  // (lib/game/battle/runOut.ts). Busy is the pig's clip (mode 11) or anything
+  // (lib/game/battle/runOut.ts). Busy is the pig's clip or a door's (mode 11) or anything
   // of the blow's still going (modes 13..16; `pressHoldsTurn`).
   if (ranOut && (pressHoldsTurn(core) || blowRunning(core))) {
     putOffTheEnd(core)

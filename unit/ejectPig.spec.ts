@@ -90,7 +90,7 @@ const carrier = (
   const indoors = createIndoors(objects, () => {}, () => 0)
   const mount = indoors.all()[0]
   for (const pig of pigs.slice(0, aboard))
-    expect(indoors.board(pig, mount, createLocomotion(query, pig.position.x, pig.position.z, 0))).toBe(true)
+    indoors.goIn(pig, mount, createLocomotion(query, pig.position.x, pig.position.z, 0))
   const clips: ClipTiming[] = []
   clips[INOUT_CLIP] = { frameCount: 54 }
   const anim = createAnim(clips as never)
@@ -111,6 +111,8 @@ const carrier = (
       anim,
       clips,
       tumbles: {
+        aloft: tumbles.aloft,
+        drop: tumbles.drop,
         adopt: (pig, state) => {
           adopted.push({ pig, state })
           tumbles.adopt(pig, state)
@@ -238,7 +240,7 @@ test.describe('who goes', () => {
     const mount = indoors.all()[0]
     expect(indoors.aboard(mount.id)).toEqual([pigs[0].id, pigs[1].id, pigs[2].id])
     const footing = indoors.leave(pigs[1])!
-    indoors.board(pigs[1], mount, footing)
+    indoors.goIn(pigs[1], mount, footing)
     expect(indoors.aboard(mount.id)).toEqual([pigs[0].id, pigs[2].id, pigs[1].id])
   })
 })

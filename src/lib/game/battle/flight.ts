@@ -69,24 +69,31 @@ export const anyoneAloft = ({ tumbles, everyone, state }: BattleCore): boolean =
 const flying = ({ state }: BattleCore): boolean => state.loco.airborne !== null || state.loco.getUp > 0
 
 /**
- * **THE WALL THROUGH START OF TURN**: one step of the acting pig while its card
- * is up, when it is wedged or already thrown; true while it is in the air or
- * getting up, and then the card does not stand it about.
+ * **THE WALL THROUGH START OF TURN**: the acting pig wedged under its card
+ * (`wallThrow`); true while it is in the air or getting up, and then the card
+ * does not stand it about.
+ */
+export const wallAtTurnStart = (core: BattleCore, delta: number): boolean =>
+  core.game.starting && wallThrow(core, delta)
+
+/**
+ * One step of the acting pig in a beat nobody drives, when it is wedged or
+ * already thrown; true while it is in the air or getting up.
  *
  * The exe's world step runs every pig's update in every mode (0x4A8982), so the
- * wedge count goes on under the card and the throw past 25 comes then
- * (`movement/walls.md`, 0x46D8A9..0x46D901). The walk that counts it here is the
- * driving frame's, which the card holds off (lib/game/battle/dress.ts,
- * `startingBeat`).
+ * wedge count goes on under the card and in the settle beat, and the throw past
+ * 25 comes then (`movement/walls.md`, 0x46D8A9..0x46D901). The walk that counts
+ * it here is the driving frame's, which those hold off
+ * (lib/game/battle/dress.ts, `startingBeat`; lib/game/battle/settleBeat.ts).
  *
  * Not a pig inside something, nor a dead one, whose count the update skips
  * (0x46D755..0x46D77C), nor one whose own legs are stepping it
  * (lib/game/madRun.ts, lib/game/walkHome.ts).
  */
-export const wallAtTurnStart = (core: BattleCore, delta: number): boolean => {
+export const wallThrow = (core: BattleCore, delta: number): boolean => {
   const { game, query, scenery, indoors, madRun, walkHome, state } = core
   const pig = game.currentPig
-  if (!game.starting || isDead(pig) || indoors.inside(pig) !== null) return false
+  if (isDead(pig) || indoors.inside(pig) !== null) return false
   if (madRun.running(pig) || walkHome.walking(pig)) return false
   const { x, y, z } = state.loco
   if (!flying(core) && !wedgedAt(query, scenery.obstacles, x, y, z)) return false

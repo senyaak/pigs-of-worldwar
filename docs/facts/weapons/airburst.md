@@ -72,7 +72,7 @@
   `parked` in `lobs.ts` leaves planted charges out, which answers the same in
   every mode and keeps the ARMED control set down while the pig runs;
   `unit/plantedChargePress.spec.ts`. What a jump or a door does in the four
-  seconds is #836's, a mine's own four seconds #933's.
+  seconds is in [../turns.md](../turns.md); a mine's own four seconds are #933's.
 - `[exe]` **A press does nothing to a shot still arming.** 0x435B90's entry
   turns away a shot in state 0, its row's +0x14 arming frames
   (0x435BB3..0x435BC0; `weapons/missiles.md` § The HAND-DETONATE), and the

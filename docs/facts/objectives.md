@@ -233,7 +233,8 @@ object is finished.
   where the pad does nothing; the wait holds on the count and the descent, then
   asks one quiet frame and hands the same pig back in normal mode, the camera
   on it (0x495288 → 0x494570 → 0x494729). In a wait or a shot's sequence that
-  already stands it opens nothing (0x495426..0x49545B). The clock hold the arms
+  already stands it opens nothing (0x495426..0x49545B); in a door's clip it opens as the clip ends
+  (0x49542B, 0x494641). The clock hold the arms
   raise (0x4A7A5F, 0x4A7CB1; [turns.md](turns.md)) lasts until the crate lands.
   `lib/game/battle/settleBeat.ts`; `unit/arrivalDrop.spec.ts`. `[exe]`
 - **…and the pig whistles**: `Pig::React(14)` on the pig whose turn it is

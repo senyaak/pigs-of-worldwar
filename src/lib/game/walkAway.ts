@@ -22,8 +22,8 @@
 // | 15 | "Pig DYING" (0x491908) | by the pass over the hurt, on a dead pig (0x4977FC) |
 // | 16 | "Pig damaged" (0x4919DD) | by the same pass, on a living one (0x497868) |
 //
-// The two beats are the drop point's (lib/game/battle/settleBeat.ts) and the
-// sergeant's remark (lib/game/battle/sargeBeat.ts).
+// The two beats are the settle beat of a drop point or a vehicle's way out
+// (lib/game/battle/settleBeat.ts) and the sergeant's remark (lib/game/battle/sargeBeat.ts).
 //
 // No turn has a run-away phase: a pig that planted TNT runs in NORMAL MODE, on
 // four seconds of the turn clock (lib/game/spend.ts). **`walkAway` in this code

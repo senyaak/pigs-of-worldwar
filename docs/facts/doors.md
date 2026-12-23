@@ -186,6 +186,9 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   flag (0x47CA17, the one every wedged frame raises, 0x46FE83) is not raised: the
   remake's waits do not count a wedged frame, and see the hop from the frame after.
 
+- `[exe]` **What the game does while the clip runs, and after a way out**, is the
+  turn's: [turns.md](turns.md) § A door takes the pig out of the player's hands.
+
 ## A door clip cut short
 
 `objects/climb-hit.md` (the arm 0x467BAA), `objects/climb-thrown.md` (0x47D800
