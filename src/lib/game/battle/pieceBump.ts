@@ -23,6 +23,10 @@
 // **A dead pig's BOOTS** go at the drive's touch, whatever state they are in, in
 // grey smoke and without a noise (0x48EB87..0x48EB8F).
 //
+// `[gap]` A pig's touch ends in that tail as well (0x48EAF0..0x48EAFA), out of its own
+// walk (0x46B753): the thud and the eighth of a point. Here the pig walking home charges
+// its point alone, and any other pig's walk does nothing to a loose piece: #950.
+//
 // `[gap]` The walking pig's crate is #1586's.
 
 import { FRAME_SECONDS } from '../ballistics'

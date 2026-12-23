@@ -158,6 +158,15 @@ stands is [scenery-damage.md](scenery-damage.md).
 - `[exe]` **Against a vehicle the speed is the piece's own**, a hull driven or settling
   having none in its body, and the two's together for a hull a toss has thrown. The
   piece a drive shoves makes no thud at it: it was at rest when they met.
+- `[gap]` **A pig that walks into a loose piece** makes it thud, by the same speed and
+  count, and costs it the eighth of a point, handed out from the pig's own walk
+  (0x46B753, 0x48EAF0..0x48EAFA, 0x48EE12). Here a pig walking home takes its own point
+  alone, and any other pig's walk does nothing to the piece: only the piece's own step
+  finds the pig. #950.
+- `[gap]` **A hull a toss has thrown** can be heard a frame early on a loose piece: its
+  flight and the piece step on clocks of their own here, so its touch can come after the
+  piece's update of that frame and see the count one higher than the exe's world step
+  does, which hands its contacts out before every update (0x4A8955, 0x4A8982).
 
 ## Where it is
 
