@@ -321,16 +321,16 @@ test('R5: with unequal masses the cap measures the difference of the two shares'
   expect(parting[0]).toEqual({ x: 0, y: -10, z: 0 })
 })
 
-// ——— the remake's own faces ———
+// ——— the faces ———
 
 test('an object\'s top looks up, a ramp\'s square to its slope', { tag: '@nodata' }, () => {
-  // Not the exe's: its bridge and ramp pieces are ellipsoids (docs/facts/
-  // bridges-and-ramps.md), and the remake's box with a sloped top is its own
-  // stand-in. The normal is that face's, and never the ground's under it.
+  // exe: movement/box-box.md § What the record says (0x403320) — the normal is an
+  // axis of the box that was hit, and a tilted piece's box is turned with it
+  // (0x4AAD65..0x4AAE86, objects/ramps.md). Never the ground's under it.
   const box: Obstacle = { id: 1, x: 0, z: 0, top: -512, bottom: 0, halfX: 256, halfZ: 256, turn: 0, sloped: false }
   expect(faceNormal(box)).toEqual(UP)
-  const ramp = faceNormal({ ...box, sloped: true })
-  // Rising 512 over 512 along +x: 45°, facing back down towards −x.
+  const ramp = faceNormal({ ...box, sloped: true, tilt: { pitch: -512, roll: 0 } })
+  // Climbing along +x at 45°, 512 of the turn's 4096: facing back down towards −x.
   expect(ramp.x).toBeCloseTo(-Math.SQRT1_2, 6)
   expect(ramp.y).toBeCloseTo(-Math.SQRT1_2, 6)
   expect(ramp.z).toBeCloseTo(0, 6)

@@ -155,8 +155,7 @@ test.describe('R3 a pig\'s box never turns', () => {
     // "a thrown pig flies and lands with its box on the world's axes". A flying
     // pig's contacts are its box against the object (0x402610).
     const { field } = boxOf(record('LAMP', 0x600, POST))
-    const from = { x: 400, y: -100, z: 0 }
-    expect(field.touches({ x: 165, y: -100, z: 0 }, from), '165 out').not.toHaveLength(0)
-    expect(field.touches({ x: 175, y: -100, z: 0 }, from), '175 out').toHaveLength(0)
+    expect(field.touches({ x: 165, y: -100, z: 0 }), '165 out').not.toHaveLength(0)
+    expect(field.touches({ x: 175, y: -100, z: 0 }), '175 out').toHaveLength(0)
   })
 })

@@ -202,10 +202,10 @@ test("CAMP's second bridge is one 45° ramp from the deck to the ground", () => 
 
 test('a pig walks up the ramp and onto the deck', () => {
   // The other half of what play asked for, and the reason the geometry had to
-  // be right first: a ramp is field-11 shape 1, so nothing about it is a
-  // collider in the original and terrain height is all a pig is pinned to.
-  // The remake gives it the record's own box with a sloped top
-  // (lib/game/obstacles.ts) and the ordinary step-up envelope does the rest.
+  // be right first. exe: objects/ramps.md § The tilted piece's box,
+  // 0x4AAD65..0x4AAF3E — what a pig walks on is a plank 16 thick turned with
+  // the art, and the ordinary step-up takes it over the lower edge
+  // (movement/step.md, 0x478EF9..0x4790D4; unit/plank.spec.ts has its heights).
   const CAMP = parsePog(mapFile('CAMP.POG'))
   const query = new TerrainQuery(parsePmg(mapFile('CAMP.PMG')))
   const field = new ObstacleField(CAMP)
@@ -245,8 +245,8 @@ test('a pig walks up the ramp and onto the deck', () => {
 
 test("CAMP's first bridge is walked over, and the gap in it is not", () => {
   // The bridge the tutorial says JUMP THE GAP at. Its abutments are `BRIDGE_S`
-  // — flat-topped, untilted (0x4AA9AA), and walkable by the same stand-in the
-  // ramps are (lib/game/ramps.ts, `isWalkway`) — and there is a 512 hole between its two
+  // — flat-topped, untilted (0x4AA9AA), standing on their record's own
+  // box — and there is a 512 hole between its two
   // deck sections that no piece covers at all.
   const CAMP = parsePog(mapFile('CAMP.POG'))
   const query = new TerrainQuery(parsePmg(mapFile('CAMP.PMG')))

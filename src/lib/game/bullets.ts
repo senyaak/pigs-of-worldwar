@@ -99,12 +99,13 @@ export const muzzleOffset = (skill: number): Point | null => MUZZLE[skill] ?? nu
 const SUBSTEP = PIG_HALF[0]
 
 /**
- * How near a round has to pass the middle of a target whose collider the remake
- * does not have yet (`meets` below, the kind-1 roofs): the remake's stand-in,
- * borrowed from the pig's box.
+ * How near a round has to pass a dead pig's BOOTS to hit them: the remake's
+ * stand-in, borrowed from the pig's box, for the one target with no box in the
+ * collision world yet (lib/game/targets.ts, `bootsTarget`). `[gap]` Their own box
+ * is senyaak/pigs-of-worldwar#1192.
  */
-const TARGET_REACH = PIG_HALF[0]
-const TARGET_RISE = 320
+const BOOTS_REACH = PIG_HALF[0]
+const BOOTS_RISE = 320
 
 /**
  * **A bullet KNOCKS the body it hits FLYING, along its own line.**
@@ -315,7 +316,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
 
   /** Take a shot's damage off the target at `at`, and knock it down if that
    * finished it. One place, because two callers reach it now: the box that
-   * stopped the bullet, and the point test for a target that has no box. */
+   * stopped the bullet, and a dead pig's boots (`nearBoots`). */
   const breakInto = (at: number, skill: number): void => {
     const dummy = standing[at]
     const amount = damageOf(skill)
@@ -330,11 +331,11 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     }
   }
 
-  /** Whether this bullet is inside the stand-in for a target with no collider. */
-  const nearTarget = (shot: Shot, target: Point): boolean =>
-    Math.abs(shot.x - target.x) < TARGET_REACH &&
-    Math.abs(shot.z - target.z) < TARGET_REACH &&
-    Math.abs(shot.y - target.y) < TARGET_RISE
+  /** Whether this bullet is inside the boots' stand-in (`BOOTS_REACH`). */
+  const nearBoots = (shot: Shot, boots: Point): boolean =>
+    Math.abs(shot.x - boots.x) < BOOTS_REACH &&
+    Math.abs(shot.z - boots.z) < BOOTS_REACH &&
+    Math.abs(shot.y - boots.y) < BOOTS_RISE
 
   /** The ground and the water under a round that is not a dart. */
   const landscape = (shot: Shot): ShotEnd | null => {
@@ -411,9 +412,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     emit({ kind: 'hit', pig: pig.id, by: HitBy.Projectile })
   }
 
-  /** What a round meets standing on the landscape, where it now is: a box, a
-   * pig, a dummy. */
-  const meets = (shot: Shot): ShotEnd | null => {
+  /** What a round meets standing on the landscape, where it now is, come there
+   * `from`: a box, a pig, a dummy. */
+  const meets = (shot: Shot, from: Point): ShotEnd | null => {
     /** A 15 ROCKET's touch hurts nothing: the box, the dummy and the pig it
      * meets take only its burst (lib/game/rocket.ts, `goesOffOnTouch`). */
     const own = projectileOf(shot.skill)
@@ -437,8 +438,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
      * takes the damage. The first one alone: the touch puts the round in state
      * 6, and its handler does nothing for another after that (0x4382C2).
      */
-    const stopper = boxesMet(world.obstacles, shape).find(({ id }) => !clearsCarrier(shot.carrier, id, shot.age))
-    if (stopper !== undefined) {
+    const { boxes } = boxesMet(world.obstacles, shape, from, (id) => clearsCarrier(shot.carrier, id, shot.age))
+    if (boxes.length > 0) {
+      const [stopper] = boxes
       const at = standing.findIndex((one) => one.id === stopper.id)
       if (at >= 0 && world.present(stopper.id) && touchHurts) breakInto(at, shot.skill)
       // A HULL takes the round's own row whole, if its kind hurts one
@@ -562,14 +564,14 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       knockOver(pig, shot, row)
       return 'flesh'
     }
-    // …and a target whose collider the remake does not have yet — the kind-1
-    // roofs (`isSolid`, lib/game/obstacles.ts) — is shot by the point test. The
-    // flowers and the grass have no body in the exe either, so a round flies
-    // through them (bit 0, 0x406A3F; lib/game/bodiless.ts).
+    // …and a dead pig's boots, by the point test. Every other target that has a
+    // body is met by its box above; the flowers and the grass have none in the exe
+    // either, so a round flies through them (bit 0, 0x406A3F;
+    // lib/game/bodiless.ts).
     for (let i = standing.length - 1; i >= 0; i--) {
       const dummy = standing[i]
-      if (dummy.bodiless || !world.present(dummy.id)) continue
-      if (!nearTarget(shot, dummy)) continue
+      if (dummy.built === undefined || !world.present(dummy.id)) continue
+      if (!nearBoots(shot, dummy)) continue
       if (touchHurts) breakInto(i, shot.skill)
       return 'hard'
     }
@@ -582,8 +584,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * different impact noise (audio/battleAudio.ts). The landscape first, then
    * what stands on it. A DART meets the landscape at its frame's end instead
    * (lib/game/dart.ts), and only `meets` here. */
-  const land = (shot: Shot): ShotEnd | null =>
-    flights.has(shot.id) ? meets(shot) : (landscape(shot) ?? meets(shot))
+  const land = (shot: Shot, from: Point): ShotEnd | null =>
+    flights.has(shot.id) ? meets(shot, from) : (landscape(shot) ?? meets(shot, from))
 
   /** The water put it out: it stops dead where it touched, on the line, and
    * sinks (0x4A9EE0, 0x437D3B; lib/game/waterSink.ts). */
@@ -670,7 +672,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   /** Test a round where it is born — the muzzle, or a burst's point — and keep
    * it unless that already ended it (`loose` has why). */
   const launch = (shot: Shot): void => {
-    const landed = land(shot)
+    // Born here, it has come from nowhere else.
+    const landed = land(shot, shot)
     if (landed) {
       flights.delete(shot.id)
       released.delete(shot.id)
@@ -820,7 +823,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           // THROUGH a body: a rifle covers 7500 units a second and a pig's box
           // is 160 across. Its life does not end it, a flame's aside
           // (lib/game/roundFlight.ts).
-          done = flyRound(shot, row.kind, delta, SUBSTEP, () => land(shot))
+          done = flyRound(shot, row.kind, delta, SUBSTEP, (from) => land(shot, from))
         }
         if (done) {
           flights.delete(shot.id)

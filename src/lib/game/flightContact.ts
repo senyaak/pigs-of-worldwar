@@ -66,7 +66,7 @@ const looksUp = ({ normal }: Roof): boolean => -normal.y >= LANDS_ON
 export function sweepFlight(from: Vec, to: Vec, motion: Motion, obstruction: Obstruction): Swept {
   const closingAt = (feet: Vec): Roof[] =>
     obstruction
-      .touches(feet, from)
+      .touches(feet)
       .filter(({ normal }) => motion.vx * normal.x + motion.vy * normal.y + motion.vz * normal.z < 0)
   const legs = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) / EXTENT))
   let clear = from

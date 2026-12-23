@@ -78,7 +78,7 @@
   prop on a tile farther from the pig than that never refuses it
   ([exe-fixes.md](exe-fixes.md)). `terrain/boundary.md`, `movement/walk-off.md`,
   `movement/sweep.md`. `probeAccepts`, `lib/game/homeProbe.ts`; a ramp is met as its
-  whole box, the remake's stand-in for the exe's plank (`lib/game/ramps.ts`).
+  turned plank ([bridges-and-ramps.md](bridges-and-ramps.md)).
 - `[exe]` **A pig standing in the water out there sets off after five frames.** The bite
   restarts the counter every frame, so the walk home starts from the water's own call of
   the same search: after more than five frames in it, not while mad, in any mode, and the

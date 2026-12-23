@@ -269,13 +269,13 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
   }
 
   /**
-   * What it is touching where it now is: water first, the landscape handler's
+   * What it is touching where it now is, come there `from`: water first, the landscape handler's
    * own order, then the ground, a box, a crate and a pig. Every one of them
    * but the water turns it to state 6 in either state, the arming fall or the
    * seek — row +0x1C's 4 is the whole test, in both handlers (0x437F37,
    * 0x438481). True when it has ended.
    */
-  const touch = (one: Missile): boolean => {
+  const touch = (one: Missile, from: Point): boolean => {
     // WATER first: the water arm douses a2 3 and 4 whatever the speed
     // (0x437CBC) — out, with no burst (lib/game/waterContact.ts). The splash
     // comes first either way, as every projectile's does (lib/game/lobs.ts).
@@ -309,7 +309,7 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     // hold its fire arm sets, ten frames (0x47AFED), and a body like any
     // other after it.
     const body = homingBody(one)
-    if (bodyMet(body, world, one.by, one.age <= LAUNCH_HOLD)) {
+    if (bodyMet(body, from, world, one.by, one.age <= LAUNCH_HOLD)) {
       blow(one)
       return true
     }
@@ -354,10 +354,11 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     // lib/game/guided.ts does the same).
     const pieces = Math.max(1, Math.ceil(Math.hypot(one.vx, one.vy, one.vz) / LOB_STEP))
     for (let piece = 0; piece < pieces; piece++) {
+      const from = { x: one.x, y: one.y, z: one.z }
       one.x += one.vx / pieces
       one.y += one.vy / pieces
       one.z += one.vz / pieces
-      if (touch(one)) return
+      if (touch(one, from)) return
     }
     if (!one.seeking) one.vy += ARMING_GRAVITY
   }
