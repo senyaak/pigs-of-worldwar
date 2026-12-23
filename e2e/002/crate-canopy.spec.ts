@@ -32,6 +32,7 @@ interface Debug {
   carrying(): { skill: number }[]
   script(): { falling: number }
   smoke(): number
+  jetpackDrawn(): { exhaust: (Spot & { count: number }) | null }
   props(): { at: { name: string; x: number; y: number; z: number; visible: boolean }[] }
 }
 
@@ -48,6 +49,10 @@ const falling = (page: Page): Promise<number> =>
 
 const smoke = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as { pow: { debug: Debug } }).pow.debug.smoke())
+
+/** The motes of effect 6 as drawn, world space (three/jetpackArt.ts). */
+const puff = (page: Page): Promise<(Spot & { count: number }) | null> =>
+  page.evaluate(() => (window as unknown as { pow: { debug: Debug } }).pow.debug.jetpackDrawn().exhaust)
 
 /** Where the CRATE1 at (x, z) is drawn, game space. */
 const drawnAt = async (page: Page, at: { x: number; z: number }): Promise<Spot> => {
@@ -134,9 +139,18 @@ test('#932 R1, R2: a dropped crate has a canopy for 45 frames, falls on without 
   await advance(page, 4 * FRAME_MS)
   await photograph(page, bare, 'burst')
   expect(await smoke(page)).toBe(14)
+  expect(await puff(page)).toBeNull()
 
   await advanceUntil(page, 'the crate down', async () => (await falling(page)) === 0)
+  await advance(page, FRAME_MS)
   const down = await drawnAt(page, rifle)
+  // exe: 0x4663CD — effect 6 at the crate on its first touch, the ground's here: five
+  // particles on the one point (lib/game/packSmoke.ts, `letGoPuff`).
+  const landed = await puff(page)
+  if (landed === null) throw new Error('no puff on the ground')
+  const spot = world(down)
+  expect(landed.count).toBe(5)
+  expect(Math.hypot(landed.x - spot.x, landed.y - spot.y, landed.z - spot.z)).toBeLessThan(HALF)
   await photograph(page, down, 'landed')
   expect(down.y).toBeCloseTo(rest, 3)
   expect(await share(page, down, rifle.id, CLOTH), 'nothing over it on the ground').toBe(0)
