@@ -27,6 +27,7 @@ import { chargeAndFire } from '../gauge'
 import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { openBattle } from '../load'
 import { linesOver } from '../sound'
+import { EXE_FRAME_MS } from '../view'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
 import { parsePmg } from '../../src/lib/formats/pmg'
@@ -264,6 +265,19 @@ const throwAndLook = async (
   return { drawn, seen }
 }
 
+/** The longest a grenade's kind lives from its throw: it goes off on its frame
+ * 156 to 163 (exe: weapons/fire/grenade-state-machine.md, the row's +0x14 and
+ * +0x18 and the roll of 0..7). */
+const LONGEST_FUSE = 163 * EXE_FRAME_MS
+
+/** Run the held clock until the one live lob has gone off by its own fuse, and
+ * let it go again. */
+const burnOut = async (page: Page): Promise<void> => {
+  await holdClock(page)
+  await advanceUntil(page, 'the lob to go off by its fuse', async () => (await lobMeshes(page)).length === 0, LONGEST_FUSE)
+  await letClockGo(page)
+}
+
 test('a thrown grenade is drawn as WE_GRE2, and its mesh is on the canvas', async ({ app }) => {
   test.setTimeout(60_000)
   await openBattle(app.page)
@@ -293,7 +307,14 @@ test('a thrown roller is drawn as the map’s WE_ROLL, and its mesh is on the ca
     // — the builder takes the map's (weapons/laid-mine-draw.md, 0x4A6D00).
     expect(drawn[0].box, throwing).toEqual(extentIn(CAMP_MAD, 'WE_ROLL'))
     expect(seen.changed, `${throwing}: pixels the mesh changes, of ${seen.spots}`).toBeGreaterThan(seen.spots / 2)
-    if (throwing === 'first') await nextTurn(page)
+    // R1 (#1732): it goes off by its fuse, and then the turn ends. It comes to
+    // rest against the first dummy (exe: movement/box-sphere.md, 0x404200; the
+    // response 0x414010), so what ends the turn is the dummy breaking and its
+    // crate coming down, which is what `nextTurn` gives its time to.
+    if (throwing === 'first') {
+      await burnOut(page)
+      await nextTurn(page)
+    }
   }
   expect(app.errors()).toEqual([])
 })
