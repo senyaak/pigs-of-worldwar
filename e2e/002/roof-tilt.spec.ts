@@ -29,9 +29,10 @@ type Page = import('@playwright/test').Page
 /** How far off the roof's middle the eye stands: past the end of the longest, which
  * reaches 1024. */
 const EYE_OUT = 2400
-/** How far either side of the middle the slope is read, on the roof's near end: short
- * of its lower edge, where the eave turns up. */
-const READ_OUT = 350
+/** How far from the middle up to its high end, 512 out, the slope is read, on the
+ * roof's near end. Its lower half is not read: the eave turned up along its low edge
+ * stands over the line. */
+const READ_OUT = 450
 /** How many columns of pixels are read. */
 const COLUMNS = 41
 /** Two pixels closer than this, over the three channels, are the same thing drawn
@@ -60,7 +61,7 @@ const slopeOnCanvas = (
       // Pixels to a world unit on the near end's plane; the same both ways.
       const scale = (projection[5] * height) / 2 / near
       const reach = Math.floor(out * scale)
-      const across = Array.from({ length: columns }, (_, i) => Math.round(((2 * i) / (columns - 1) - 1) * reach))
+      const across = Array.from({ length: columns }, (_, i) => Math.round((i / (columns - 1)) * reach))
       const down = Array.from({ length: 2 * reach + 1 }, (_, i) => i - reach)
       const spots = across.flatMap((x) =>
         down.map((y): [number, number] => [Math.floor(width / 2) + x, Math.floor(height / 2) + y])
