@@ -116,7 +116,11 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     // The run-out's holster puts 50 away, which closes 34's view were it up
     // (lib/game/battle/turnEnd.ts); it is not.
     homingAim: { open: () => false, putAway: () => {} },
-    swings: { running: () => false },
+    swings: { running: () => false, hurt: () => {} },
+    // The water's bite calls off a skill in its fuse: none is.
+    heals: { hurt: () => {} },
+    firstAid: { hurt: () => {} },
+    shockwave: { hurt: () => {} },
     tumbles: { live: () => 0, has: () => false },
     walkHome: { walking: () => false, outside: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
     // Nobody is MAD: no timer is up, nothing holds the wait (lib/game/madRun.ts).
@@ -418,15 +422,15 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     attack,
     // What the clock's beat asks after the handback (lib/game/battle/waits.ts
     // `committed`): nothing of these runs here.
-    heals: { running: () => false },
+    heals: { running: () => false, hurt: () => {} },
     pockets: { running: () => false },
     hides: { running: () => false },
     sacrifice: { running: () => false },
-    firstAid: { running: () => false },
-    shockwave: { running: () => false },
+    firstAid: { running: () => false, hurt: () => {} },
+    shockwave: { running: () => false, hurt: () => {} },
     airStrike: { running: () => false },
     homingAim: { open: () => false },
-    swings: { running: () => false },
+    swings: { running: () => false, hurt: () => {} },
     tumbles: { live: () => 0, has: () => false },
     walkHome: { walking: () => false, outside: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
     // Nobody is MAD: no timer is up, nothing holds the wait (lib/game/madRun.ts).

@@ -43,8 +43,12 @@ export const listen = (core: BattleCore): void => {
         // frames outside the box starts again (0x467BF4, lib/game/walkHome.ts)…
         walkHome.hurt(pig)
         // …and a shot still in its fuse never leaves (0x467BE8,
-        // lib/game/attack.ts). Only the acting pig has one.
-        if (pig === game.currentPig.id) core.attack.hurt()
+        // lib/game/attack.ts), nor does a skill go off that counts the fuse
+        // itself: `Pig::Fire` raises the one pending shot for all of them
+        // (0x469374). Only the acting pig has one.
+        if (pig === game.currentPig.id) {
+          for (const pressed of [core.attack, core.swings, core.heals, core.firstAid, core.shockwave]) pressed.hurt()
+        }
         const hurt = everyone().find((one) => one.id === pig)
         if (!hurt) return
         // The damage it has taken this turn, `[pig+0x1AC]`, which the turn-end
