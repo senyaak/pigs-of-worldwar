@@ -75,6 +75,22 @@ test('R1 a canopy over a block lands on the block\'s top, not the ground under i
   expect(landedOn(events)).toMatchObject({ kind: 'dropLanded', wet: false })
 })
 
+test('#798 on a hillside a canopy lands once a corner of the box is down, on the ground under its centre', { tag: '@nodata' }, () => {
+  const hill = terrain((x) => x / 2)
+  const ground = restingY(hill, AT.x, AT.z)
+  const pig = onePig()
+  // exe: movement/pig-ground-step.md, 0x40E80C — the corners 80 up the hill are 40 up it,
+  // so the feet 41 over the ground are clear and 39 over it are not.
+  const from = (over: number) => {
+    pig.position = { ...AT, y: ground - over }
+    return descendPig(hangAt(ground - over), canopyOver(hill), pig, 0)
+  }
+  expect(from(41.5)).toBeNull()
+  // exe: 0x47188F, 0x4718AA — put at `GetGroundY`.
+  expect(from(39)).toEqual({ touchdown: Touchdown.Ground })
+  expect(pig.position.y).toBeCloseTo(ground, 9)
+})
+
 test('R1 the lift: 32 at a time, up to 128, until the body touches nothing', { tag: '@nodata' }, () => {
   // exe: movement/collision-box.md § Where the box stands, 0x479A57 and
   // 0x479A8E..0x479AA3 — the steps are 32 and the last 128.

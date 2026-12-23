@@ -47,7 +47,7 @@ function flown(query: TerrainQuery, v: Velocity): { touchdown: number; rest: num
   let touchdown: number | null = null
   for (let frame = 0; frame < 1200 && s.airborne; frame++) {
     updateLocomotion(s, query, { walk: 0, turn: 0, jump: false }, STEP_SECONDS)
-    if (touchdown === null && Math.abs(s.y - query.height(s.x, s.z)) < 0.5) touchdown = s.x
+    if (touchdown === null && s.impact !== null) touchdown = s.x
   }
   // Settled — an endless slide would be its own bug.
   expect(s.airborne).toBeNull()

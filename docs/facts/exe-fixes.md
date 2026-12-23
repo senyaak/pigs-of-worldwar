@@ -597,8 +597,21 @@ and a mistake in it stops it. The remake handles every defect the same way
   0x4182A0). That is right only for a pure yaw. Source: PR #460,
   senyaak/pigs-disasm#310.
 - **The corner table does not advance at the map's edge**: in 0x40E6D0, a
-  corner outside ±16384 skips `add esi,0xc` (0x40E85A). Source:
-  senyaak/pigs-disasm#251.
+  corner outside [−16384, 16384) skips `add esi,0xc` (0x40E85A), so no corner after it
+  is asked. Source: `movement/pig-ground-step.md` § The corner walk's end,
+  senyaak/pigs-disasm#251. Built as the exe has it: `count` in
+  `lib/game/boxGround.ts`, pinned by `unit/pigGround.spec.ts` (R4 of #798). A patch
+  would go on to the next corner. No patch is written.
+- **A pig that lands on the very end of a deck can be put under it.** The contacts of a
+  frame are kept as a stack (0x409D24..0x409D37) and the ground's is the last one put on
+  it (0x4076C5), so it is the first one answered. A pig on the deck's end with a corner
+  in the bank and its middle over the gap stops by the ground's contact, and is put on the
+  ground under its middle, with no look at the deck (0x4709BF); the deck's contact then
+  finds it landed. Source: `movement/landing.md` § A top and the ground in one frame.
+  Built as the exe has it: `touchDown` in `lib/game/locomotion.ts`, pinned by
+  `unit/pigGround.spec.ts`. `[measured]` 3,649 of 440,128 jumps tried on the shipped
+  maps' bridges end so. The change a patch would make: answer the object first. No patch
+  is written.
 - **The effect after a swamp death can start on another's particles.** The death's
   thrower of streamers, effect 0x03, leaves its slot marked (0x48838B), and the next
   Init in that slot reads the mark (0x488104) before it writes it (0x48816C), and so does

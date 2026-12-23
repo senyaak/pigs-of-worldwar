@@ -50,7 +50,7 @@ import { STEP_SECONDS } from '../src/lib/game/engine'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import type { TerrainQuery } from '../src/lib/game/terrain'
-import { UPRIGHT } from './airFixture'
+import { LANDS_AT, UPRIGHT } from './airFixture'
 import { terrain } from './fixture'
 
 const NORTH = 0 // heading 0 is +z; forward is (sin h, cos h)
@@ -505,7 +505,7 @@ test('a splashdown swims from its very first frame — water is not bounced on',
   // A blast's toss: fast, flat, coming down onto the sheet — hypot ≈ 900/s
   // against the settle's 625/s cutoff, the exact shape that used to skip.
   s.y = SWIM_SINK - 40
-  s.airborne = { vx: 800, vy: 400, vz: 0, bouncing: true, pushIn: null }
+  s.airborne = { vx: 800, vy: 400, vz: 0, bouncing: true, pushIn: null, counted: LANDS_AT }
   const frames = run(s, sea, {}, 1, (t) => t.airborne === null)
   // Down in the couple of frames the fall itself takes — not one bounce.
   expect(frames).toBeLessThanOrEqual(3)

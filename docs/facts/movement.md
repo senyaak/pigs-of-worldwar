@@ -117,14 +117,14 @@
   speed into it, its 0.99 by the pig's own highest 0.85 (0x41564C..0x415669, 0xD99 at
   0x477350), and the kick adds about a tenth of the arrival's whole speed. The slide
   is kept nearly whole: friction there is 0.01 by the pig's own.
-- `[measured]` **A few flung pigs bounce on for minutes here.** By a throwaway run of
-  the remake's own `fly` over the shipped maps, pigs thrown up off their wall tiles
-  (#937): 9 of 130,000 from the tiles' corners were still up after ten minutes, and 37
-  of 150,000 from elsewhere, nearly all of them outside the line at ±12288, where
-  nobody held them. ONEWAY has a pit inside the line, at 4096, 5120.
-- `[gap]` **Open: whether the exe's own pig can go on without end.** Here a flying pig
-  touches the ground under its centre, in the exe with its box's corners, and that
-  contact decides it: senyaak/pigs-of-worldwar#798.
+- `[measured]` **A few flung pigs bounce on for half a minute and more here.** By a
+  throwaway run of the remake's own `fly` over the shipped maps, pigs thrown up off
+  their wall tiles, with the ground met by the box's corners (#798): 28 of 151,396 from
+  the tiles' corners were still up after 30 s, 3 of them inside the line at ±12288, and
+  32 of 154,252 from elsewhere, 1 inside it, in CAMP's pit at 5722, −7540. The rest
+  are outside the line, where nobody holds them.
+- `[gap]` **Open: whether the exe's own pig can go on without end.** Nothing read
+  forbids it (above), and nobody has run the exe's own arithmetic over such a pit.
 - `[exe]` **A plain fall is FLYING after 25 frames off a run or an edge, and after
   26 from a standing jump** (0x46E95D, `movement/jump.md`; `Airborne.counted` in
   `lib/game/locomotion.ts`): the count past 25 is the push's own, and starts the

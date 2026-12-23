@@ -144,7 +144,9 @@ test('R3 #1701: a throw comes down as far off and as late as the exe’s, at the
   }
   updateLocomotion(pig, FLAT, STILL, left)
   expect(pig.z).toBeCloseTo(exe.at.z, 6)
-  expect(pig.y).toBeCloseTo(0, 6)
+  // exe: movement/pig-ground-step.md, 0x40E875..0x40E88C — lifted by its corners' depth,
+  // made whole, less 1, and not onto the ground.
+  expect(-pig.y).toBeCloseTo(exe.at.y + Math.trunc(-exe.at.y) - 1, 6)
   // exe: 0x4166A0 — the contact is answered after the integration, so it reads the
   // speed the frame ends on.
   const impact = pig.impact
@@ -184,10 +186,12 @@ test('R3 #1701: a bounce rises off the ground as high as its own speed takes it'
     most = Math.max(most, exe.at.y)
   }
   expect(most).toBeGreaterThan(20)
+  // From where the lift left it, 1 to 2 under the ground (0x40E88C).
+  const from = -pig.y
   let rise = 0
   for (let i = 0; i < 40 && pig.impact === null || i === 0; i++) {
     step(pig)
-    rise = Math.max(rise, -pig.y)
+    rise = Math.max(rise, -pig.y - from)
   }
   expect(Math.abs(rise - most)).toBeLessThan(1)
 })
@@ -410,7 +414,8 @@ test('a pig is judged by what is under it at the end of the frame, and held up t
   let last = pig.x
   for (let i = 0; pig.impact === null && i < 3; i++) {
     step(pig, edge)
-    expect(pig.y, 'never under the ground on the way').toBeLessThanOrEqual(1e-9)
+    // exe: 0x40E875 — a depth under 2 is let be.
+    expect(pig.y, 'never under the ground on the way').toBeLessThan(2)
     // Till it is thrown out, which is at a speed of its own.
     if (pig.impact === null) expect(pig.x - last, 'and never at a jump').toBeLessThanOrEqual(30 / 2.4)
     last = pig.x
@@ -421,16 +426,17 @@ test('a pig is judged by what is under it at the end of the frame, and held up t
 })
 
 test('a pig that skims a crest between two frames flies on', { tag: '@nodata' }, () => {
-  // Over a crest of 1 in 1, level, 60 across it: 485 up at both ends, where the ground is
-  // 482, and 512 the ground between them, which the exe never asks.
+  // Its fore corners, 80 ahead of it, over a crest of 1 in 1, level, 60 across it: 485 up
+  // at both ends, where the ground is 482, and 512 the ground between them, which the exe
+  // never asks.
   const crest = terrain((x) => 512 - Math.min(512, Math.abs(x)))
-  const pig = pigAt(crest, { x: -30, y: 495, z: 0 })
+  const pig = pigAt(crest, { x: -30 - PIG_HALF[0], y: 495, z: 0 })
   pig.airborne = thrown({ x: 60, y: 0, z: 0 })
   let held = false
   for (const seconds of [STEP_SECONDS, STEP_SECONDS, FRAME_SECONDS - 2 * STEP_SECONDS]) {
     updateLocomotion(pig, crest, STILL, seconds)
     expect(pig.impact, 'nothing touched').toBeNull()
-    expect(pig.y, 'and never under the ground').toBeLessThanOrEqual(crest.height(pig.x, 0) + 1e-9)
+    expect(pig.y, 'and never under the ground').toBeLessThan(crest.height(pig.x + PIG_HALF[0], 0) + 2)
     held ||= -pig.y > 495
   }
   expect(held, 'the crest was in its way').toBe(true)
