@@ -66,7 +66,11 @@ const BROWN: Rgb = [(7 * 255) / 31, (4 * 255) / 31, 0]
 /** exe: 0x44B333 — the alpha byte it lies at. */
 const HALF = 0x80 / 255
 
-/** Level open ground 600 each way round, nothing standing on it. */
+/** How far off the nearest object is: past where a walk is let go, two prints on. One
+ * that ran into a thing would slide along it, its prints one upon another (#941). */
+const CLEAR = 1500
+
+/** Level open ground 600 each way round, nothing standing near it. */
 function flatPlace(): { x: number; z: number } {
   for (let x = -15000; x < 15000; x += 256) {
     for (let z = -15000; z < 15000; z += 256) {
@@ -82,7 +86,7 @@ function flatPlace(): { x: number; z: number } {
             !QUERY.hasMine(px, pz)
         }
       }
-      if (flat && !OBJECTS.some((object) => Math.hypot(object.x - x, object.z - z) < 1000)) return { x, z }
+      if (flat && !OBJECTS.some((object) => Math.hypot(object.x - x, object.z - z) < CLEAR)) return { x, z }
     }
   }
   throw new Error('CAMP has no open flat ground')
