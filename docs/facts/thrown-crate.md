@@ -151,8 +151,10 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   (0x46443A..0x46444D; `skills/crate-makers.md` § How a crate is turned at birth):
   a land death's four by the bearing each lies at from the body, none, a quarter, a
   half and three quarters (0x4684DA), so the second and the fourth lie crosswise;
-  every other one the battle makes by 0. The art, the box and the flight all take
-  it. `unit/thrownCrate.spec.ts`, `e2e/002/thrown-crate.spec.ts`.
+  every other one the battle makes by 0; a map's own by its record's field 5
+  ([walls-and-slopes.md](walls-and-slopes.md)). The art, the box and the flight all
+  take it. `unit/thrownCrate.spec.ts`, `unit/pickupTurn.spec.ts`,
+  `e2e/002/thrown-crate.spec.ts`.
 
 ## Not built yet
 

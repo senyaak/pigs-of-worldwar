@@ -26,6 +26,7 @@ import { JETPACK_KIND } from './jetpack'
 import { stillsOnTouch } from './laidCharge'
 import { lobLift } from './lobFlight'
 import { ANIM } from './locomotion'
+import { PickupModel } from './pickupModel'
 import { PIG_CORNER_RADIUS } from './pigBox'
 import { projectileOf } from './projectile'
 import { colliderRadius, cornerRadius, projectileCollider } from './projectileCollider'
@@ -80,26 +81,8 @@ export function projectileKindOf(skill: number): ProjectileKind | null {
  * 40, a box of 64 like the laid ones (0x432226). */
 export const TRODDEN_MINE_KIND: ProjectileKind = 40
 
-/**
- * The pickups, by the model that names their kind (`[obj+0x80]` = model −
- * 0x14, `skills/crate-makers.md` 0x4641D8), and the box the pickup
- * constructor gives each kind (0x4643AF..0x4643E2, `library/shadow.md` § A
- * pickup and a projectile).
- */
-export enum PickupModel {
-  /** kind 0, a skill crate */
-  Crate = 'CRATE1',
-  /** kind 1, health */
-  Health = 'CRATE2',
-  /** kind 2, a skill crate */
-  Crate4 = 'CRATE4',
-  /** kind 3, the medal */
-  Medal = 'PROPOINT',
-  /** kinds 4 and 5, the drums */
-  Drum = 'DRUM',
-  Drum2 = 'DRUM2'
-}
-
+/** The box the pickup constructor gives each kind (0x4643AF..0x4643E2,
+ * `library/shadow.md` § A pickup and a projectile). */
 const PICKUP_BOXES: Readonly<Record<PickupModel, readonly [number, number, number]>> = {
   [PickupModel.Crate]: [256, 192, 192],
   [PickupModel.Health]: [256, 128, 128],
@@ -107,15 +90,6 @@ const PICKUP_BOXES: Readonly<Record<PickupModel, readonly [number, number, numbe
   [PickupModel.Medal]: [192, 384, 192],
   [PickupModel.Drum]: [256, 384, 256],
   [PickupModel.Drum2]: [256, 384, 256]
-}
-
-/** The models a pickup is drawn as, upper case — what the scene looks for. */
-export const PICKUP_MODELS: ReadonlySet<string> = new Set(Object.values(PickupModel))
-
-/** The pickup model a drawn record's name is, or null for anything else. */
-export const pickupModelOf = (name: string): PickupModel | null => {
-  const wanted = name.toUpperCase()
-  return Object.values(PickupModel).find((model) => model === wanted) ?? null
 }
 
 /**

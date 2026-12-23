@@ -48,9 +48,10 @@ const NEAR = 20
 const FAR = 44
 
 /** CRATE1's half along the row, and its half towards the pig (`objects/pickup-box.md`,
- * 0x4643AF): 96 by 128, and the row's records stand a quarter turned. */
-const CRATE_HALF = 96
-const CRATE_DEPTH = 128
+ * 0x4643AF): 128 along its own z by 96 along its own x, and the row's records are
+ * stored at 0, which turns them by nothing (0x46444D). */
+const CRATE_HALF = 128
+const CRATE_DEPTH = 96
 /** The crate of the row looked at: far down it, no dummy behind it. */
 const ROW = 12
 /** How far to the pig's side its muzzle stands as the round leaves, measured here:

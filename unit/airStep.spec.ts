@@ -18,6 +18,7 @@ import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { MapObject } from '../src/lib/formats/pog'
 import { UPRIGHT } from './airFixture'
 import { terrain } from './fixture'
+import { unturnedYaw } from './unturnedYaw'
 
 const STILL = { walk: 0, turn: 0, jump: false }
 const FLAT = terrain(() => 0)
@@ -340,7 +341,7 @@ const block = (x: number, size: [number, number, number]): MapObject => ({
   x,
   y: size[1] / 2,
   z: 0,
-  yaw: -Math.PI / 2,
+  yaw: unturnedYaw('CRATE1'),
   pitch: 0,
   roll: 0,
   shape: 0,

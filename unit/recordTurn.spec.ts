@@ -1,5 +1,6 @@
 // R1 (#657) — A VEHICLE STANDS AT ITS STORED YAW, turned by the yaw NEGATED;
-// every other record by the yaw itself.
+// a building or a prop by the yaw itself, each less a quarter. A pickup, which takes
+// no quarter off, is unit/pickupTurn.spec.ts's.
 //
 // exe: objects/getting-inside.md § What `yaw` is differs by class — a building's
 // constructor turns field 5 into `F − 0x400` (0x43F3A3), a vehicle's into
