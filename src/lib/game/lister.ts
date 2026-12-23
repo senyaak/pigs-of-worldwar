@@ -7,7 +7,9 @@
 // A deed is the exe's record `{kind, pig, target, skill}`. Each kind runs when
 // its bit is in the think's mask, and the kinds run in this order: 0x10000,
 // 0x80, 0x100, 0x200, 0x400, 0x40, 2, 0x20000, 1, 0x10, 4, 0x2000. Within a
-// kind, the pig's slots go in kit order and a mount's cells in magazine order.
+// kind, the pig's slots go in slot order, rising by skill (0x441D8A..0x441DAB,
+// 0x442118..0x442124; the re-sort 0x468F80, docs/facts/pig-slots.md), and a
+// mount's cells in magazine order.
 //
 // With no target there are no deeds at all: the exe's lister runs the picker
 // 0x448F70(pig, 0) first when its target is 0 (0x441A62..0x441A70), and when
