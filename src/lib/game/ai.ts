@@ -260,6 +260,10 @@ export interface AiFacts {
    * non-swimmer by degrees (docs/ai.md), so a swimming brain has exactly
    * one thought: the shore (lib/game/grunt.ts). */
   swimming: boolean
+  /** The acting pig is on its way home, the exe's state 2 (lib/game/walkHome.ts,
+   * `walking`): the turn step leaves before the executor there, whoever sent it
+   * (0x44153D..0x441554), so nothing re-plans until it is out. */
+  goingHome: boolean
   /** Whether the acting pig's CLASS crosses water alive — the commando
    * family (lib/game/drowning.ts, `SWIMMERS`). Play's rule on what that
    * buys: water is TRANSIT, never a destination — "в воде делать нечего,

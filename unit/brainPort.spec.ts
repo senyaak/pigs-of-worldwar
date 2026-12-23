@@ -52,6 +52,7 @@ const FACTS = {
   gone: [],
   friends: [],
   swimming: false,
+  goingHome: false,
   swims: false,
   thrown: null,
   chargeWait: false,

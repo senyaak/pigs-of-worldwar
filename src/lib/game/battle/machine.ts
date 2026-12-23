@@ -119,12 +119,14 @@ export const jetGoing = (core: Pick<BattleCore, 'attack' | 'jetpack'>, acting: P
  * pressed for the plan: the executor's re-plan is owed on this call
  * (`ai/kind-10000-inside.md` § The re-plan 0x444237, 0x444110..0x4441B0). A pig
  * no longer on the field lies still, as the exe's does from state 8 on
- * (`ai/dying-target.md` § The executor and its arms).
+ * (`ai/dying-target.md` § The executor and its arms). Nor is anything owed while
+ * the ACTING pig is on its way home, the shore a fire or a charge sent it to
+ * included: in state 2 the executor is not called (0x44153D..0x441554).
  */
-const targetMoved = (core: Pick<BattleCore, 'state' | 'actuator' | 'game'>): boolean => {
-  const { state, actuator, game } = core
+const targetMoved = (core: Pick<BattleCore, 'state' | 'actuator' | 'game' | 'walkHome'>, acting: Pig): boolean => {
+  const { state, actuator, game, walkHome } = core
   const watched = state.replan
-  if (watched === null || actuator.fired()) return false
+  if (watched === null || actuator.fired() || walkHome.walking(acting)) return false
   const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === watched.id)
   if (pig === undefined) {
     console.warn(`machine: the computer's target ${watched.id} is no pig of this battle`)
@@ -214,7 +216,7 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     }
     // **THE TARGET HAS MOVED**: no arm runs on this call, and the plan is
     // thought again on its own kind (`targetMoved` above; lib/game/grunt.ts).
-    if (called() && targetMoved(core)) {
+    if (called() && targetMoved(core, acting)) {
       actuator.reset()
       ask(true)
       return
@@ -250,7 +252,7 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     state.mullSeconds += delta
     // A target that moved is a re-plan on the next exe frame, and after one the
     // arm runs on the frame after it, its mull none: the exe has none.
-    const moved = targetMoved(core)
+    const moved = targetMoved(core, acting)
     const due =
       moved || state.armOwed
         ? called()

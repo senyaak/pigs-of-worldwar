@@ -13,9 +13,12 @@ import { expect, test } from '@playwright/test'
 
 import type { AiFacts } from '../src/lib/game/ai'
 import { NO_BODY } from '../src/lib/game/body'
-import { remoteBrain } from '../src/lib/game/brainPort'
+import { localBrain, remoteBrain } from '../src/lib/game/brainPort'
 import type { BrainPort, BrainReply } from '../src/lib/game/brainPort'
 import type { ClipFrames } from '../src/lib/game/clipPose'
+import { createGruntBrain } from '../src/lib/game/grunt'
+import { createWaterMemo } from '../src/lib/game/pathgrid'
+import { stillClock } from '../src/lib/game/searchClock'
 import { createDrowning } from '../src/lib/game/drowning'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -25,7 +28,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { isDead } from '../src/lib/game/health'
 import { ANIM, createLocomotion, inWater } from '../src/lib/game/locomotion'
-import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
 import type { Order } from '../src/lib/game/orders'
 import { SKILL } from '../src/lib/game/skills'
 import type { TerrainQuery } from '../src/lib/game/terrain'
@@ -325,4 +328,84 @@ test('#574: a brain down a pipe is asked on how the swim ended too, as the brain
   one.steps(240)
   expect(pig.position.x).toBeGreaterThanOrEqual(EDGE)
   expect(one.asked[1]?.previous).toBe('reaim')
+})
+
+/**
+ * **The brain itself on the lake**: a COMMANDO, whose class swims, with grenades
+ * and the other side's pig in the open on the dry side, so its shot's first
+ * step is the swim (0x448ACC). Every decision's rung, with whether the pig was
+ * on its way home, and the draws of the brain's stream.
+ */
+const commando = (): {
+  foe: Pig
+  step: () => void
+  told: { rung: string; home: boolean }[]
+  draws: () => number
+  home: () => boolean
+} => {
+  const game = new Game({
+    players: [
+      { name: 'A', pigNames: ['one'] },
+      { name: 'B', pigNames: ['two'] }
+    ],
+    spawns: [
+      { x: START.x, z: START.z, heading: Math.PI / 2, body: NO_BODY, pigClass: 14 },
+      { x: START.x + 5000, z: START.z, heading: 0, body: NO_BODY }
+    ]
+  })
+  game.cutTurnStart()
+  const pig = game.currentPig
+  pig.carrying.splice(0, pig.carrying.length, { skill: SKILL.GRENADE, amount: 9 })
+  let draws = 0
+  const tile = (x: number): { type: number } => ({ type: tileType(x) })
+  const query = terrain(flat, tile)
+  const bus = createBus()
+  const told: { rung: string; home: boolean }[] = []
+  const engine: ReturnType<typeof createEngine> = createEngine({
+    world: { game, blocks: terrainBlocks(flat, tile), terrainArt: [], objects: [], clips: STILL, skeleton: SKELETON, map: 'SPEC', parachutes: false },
+    bus,
+    onChanged: () => {},
+    query,
+    computer: () => true,
+    brain: localBrain(
+      createGruntBrain(),
+      { query, obstacles: new ObstacleField([]), water: createWaterMemo(), objects: [] },
+      () => {
+        draws++
+        return 0.5
+      },
+      stillClock
+    )
+  })
+  const home = (): boolean => engine.walkHome.walking(pig)
+  bus.on((event) => {
+    if (event.kind === 'aiDecided') told.push({ rung: event.thought === null ? '?' : event.thought.rung, home: home() })
+  })
+  return { foe: game.players[1].pigs[0], step: () => engine.update(STEP_SECONDS), told, draws: () => draws, home }
+}
+
+test('#1012 R1: a target that moves while the fire’s pig swims for the shore is one re-plan, once it is out', { tag: '@nodata' }, () => {
+  const one = commando()
+  for (let k = 0; k < 400 && !one.home(); k++) one.step()
+  expect(one.home(), 'sent for the shore').toBe(true)
+  const asked = one.told.length
+  const draws = one.draws()
+  let swum = 0
+  let drawsAtShore = draws
+  while (one.home() && swum < 600) {
+    one.foe.position.x += 1
+    one.step()
+    if (one.home()) drawsAtShore = one.draws()
+    swum++
+  }
+  expect(swum, 'steps of the swim').toBeGreaterThan(30)
+  // exe: 0x44153D..0x441554 — in state 2 the turn step leaves before the
+  // executor: nothing is thought and nothing drawn.
+  expect(one.told.slice(asked).filter((told) => told.home)).toEqual([])
+  expect(drawsAtShore).toBe(draws)
+  for (let k = 0; k < 30; k++) one.step()
+  // exe: 0x444134..0x44423C — out of it, the first call finds the target off
+  // the words, once: it stands still now. The arm runs on the next.
+  const after = one.told.slice(asked).map((told) => told.rung)
+  expect(after).toEqual(['replan', 'shoot'])
 })

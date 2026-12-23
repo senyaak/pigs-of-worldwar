@@ -267,9 +267,10 @@ export function createGruntBrain(): Brain {
    * and `called` it shuts the re-plan's gate (0x444118). Cleared by a re-think's
    * reset (0x4443F0). */
   let fireHeld = false
-  /** The last order was the swim to the shore: the pig is on its way out of the
-   * water, state 2 in the exe, where the step answers nothing and the executor
-   * is not called (0x44153D..0x441554). */
+  /** The last order was the brain's own walk out of the water (`swimOut`), a walk
+   * by the hands and not the walk home, so `goingHome` does not say it. It
+   * stands for the exe's, a pig in state 2 on whose steps the executor is not
+   * called (0x44153D..0x441554), and is not watched either. */
   let ashoreBound = false
   /** `[ai+0x45C]`, the presses counted for the plan: by the heal's arm on
    * 52's FIRE (0x446C84..0x446C8D), from then on stepping back or re-thinking
@@ -862,7 +863,8 @@ export function createGruntBrain(): Brain {
       // that comes out empty: on a friend the whole think is made, here on this
       // same call, on an enemy the turn is given up (`rethink`), its answer the
       // arm's.
-      if (chosen !== null && !fired && !fireHeld && !called && offWords(words, bodyPoint(chosen))) {
+      // Not while the pig is on its way home, where the executor is not called.
+      if (chosen !== null && !fired && !fireHeld && !called && !world.goingHome && offWords(words, bodyPoint(chosen))) {
         words = bodyPoint(chosen)
         // A walk to shoot that was still out never ended, so `[ai+0x47C]` is not
         // set yet (0x447D7A) and the next plan may walk.

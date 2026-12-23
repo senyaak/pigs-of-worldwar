@@ -189,8 +189,16 @@ of each, and the order they are tried in. Whom it goes for is
   most turns.
 - The exe asks once each frame of 40 ms. The seat does the same while the target
   moves: an order still going is cut, and neither the re-plan nor the arm after
-  it waits out the mull. A swim to the shore is not cut: the exe's pig is in
-  state 2 there and the executor is not called (0x44153D..0x441554).
+  it waits out the mull.
+- `[exe]` **Nothing re-plans while the acting pig is on its way home**, state 2:
+  the turn step leaves before the executor (0x44153D..0x441554). That is the
+  swim to the shore a shot or a charge sends it on (0x448ACC, 0x446300). Out of
+  the water, a target that has moved meanwhile is one re-plan. The step also
+  leaves in states 1 and 6 to 8, a pig not on the field yet, dying or dead, and
+  once a blow, 51 SUICIDE or the give-up has pressed FIRE (`[ai+0x460]`,
+  0x44152E); the seat asks nothing of a dead pig, and a plan whose FIRE is
+  pressed is not watched. The brain's own walk out of the water, the remake's,
+  is not watched either.
 
 ## The price of the late drop's list
 

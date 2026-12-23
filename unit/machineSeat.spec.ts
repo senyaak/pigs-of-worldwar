@@ -54,6 +54,8 @@ const seat = (over: {
   dead?: boolean
   /** The running order has come to FIRE. */
   fired?: boolean
+  /** The acting pig is on its way home, state 2. */
+  goingHome?: boolean
 }): Seat => {
   const did = { begun: 0, resets: 0, steps: 0, asks: 0 }
   const target = {
@@ -80,6 +82,7 @@ const seat = (over: {
     attack: { firing: (): object | null => (over.fuse === true ? {} : null) },
     emit: (): void => {},
     tumbles: { has: (): boolean => false },
+    walkHome: { walking: (): boolean => over.goingHome ?? false },
     indoors: { inside: (): object | null => (over.inside === true ? { id: 1, mount: 'building' } : null) },
     proving: false,
     actuator: {
@@ -241,13 +244,14 @@ test('#440: while the machine’s own jetpack is going the seat does not mull', 
  * soles. */
 const WATCHED: WatchedTarget = { id: TARGET, at: { x: 0, y: 160, z: 0 } }
 
-test('#1012 R2, R3: the order goes on with FIRE pressed, no target watched, the target still, or dead', { tag: '@nodata' }, () => {
-  // exe: 0x444110..0x4441B0; a pig in state 8 keeps its body where it is
+test('#1012 R2, R3: the order goes on with FIRE pressed, no target watched, the pig on its way home, the target still, or dead', { tag: '@nodata' }, () => {
+  // exe: 0x444110..0x4441B0; 0x44153D..0x441554, state 2; a pig in state 8 keeps its body where it is
   // (ai/dying-target.md, 0x468232).
   const moved = { x: 1, y: 0, z: 0 }
   for (const over of [
     { replan: WATCHED, stands: moved, fired: true },
     { replan: null, stands: moved },
+    { replan: WATCHED, stands: moved, goingHome: true },
     { replan: WATCHED, stands: { x: 0.9, y: -0.9, z: -0.9 } },
     { replan: WATCHED, stands: moved, dead: true }
   ]) {

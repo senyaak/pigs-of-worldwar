@@ -142,6 +142,8 @@ const world = (over: {
    * test says so. */
   swimClip?: boolean
   swims?: boolean
+  /** The pig is on its way home, state 2: never unless a test says so. */
+  goingHome?: boolean
   wits?: number
   roll?: AiWorld['roll']
   timeLeft?: number
@@ -257,6 +259,7 @@ const world = (over: {
   gone: [],
   wet: over.wet ?? (() => false),
   swimming: over.swimming ?? false,
+  goingHome: over.goingHome ?? false,
   swims: over.swims ?? false,
   players: over.players ?? 1,
   // One per decision, the way the exe builds one per think.
@@ -3959,6 +3962,30 @@ test('#1012: a swim to the shore is not watched, and the late drop leaves the wo
   late.decide(moved)
   expect(late.explain?.()?.rung).toBe('replan')
   expect(kindsOf(late)).toEqual([Kind.Stand])
+})
+
+test('#1012 R1: a target that moves while the charge’s pig swims for the shore is one re-plan, once it is out', { tag: '@nodata' }, () => {
+  // exe: 0x4462FD..0x44630C puts the pig in state 2, and 0x44153D..0x441554
+  // leaves the step before the executor until it is out.
+  let draws = 0
+  const wet = { ...LAYER, swims: true, roll: () => (draws++, 0.5) }
+  const brain = createGruntBrain()
+  brain.decide(world(wet))
+  const swimming = { ...wet, at: LAID_AT, swimming: true, swimClip: true }
+  expect(brain.decide(world(swimming))).toEqual({ kind: 'shore' })
+  const before = draws
+  const [target] = world(wet).foes
+  const moved = (x: number): { foes: Seen[] } => ({ foes: [{ ...target, x }] })
+  for (const x of [100, 200, 300]) {
+    expect(brain.decide(world({ ...swimming, ...moved(x), goingHome: true }))).toEqual({ kind: 'watch' })
+    expect(brain.explain?.()?.rung, `the target at ${x}`).toBe('lay-stand')
+  }
+  expect(draws, 'nothing drawn while it swims').toBe(before)
+  const out = world({ ...wet, ...moved(300), at: { x: 1000, z: LAID_AT.z } })
+  brain.decide(out)
+  expect(brain.explain?.()?.rung).toBe('replan')
+  brain.decide(out)
+  expect(brain.explain?.()?.rung).not.toBe('replan')
 })
 
 test('#1012: the give-up’s last step takes its list’s head back without its place, so that plan is thought twice', { tag: '@nodata' }, () => {
