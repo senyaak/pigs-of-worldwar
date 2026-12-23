@@ -655,12 +655,23 @@ and a mistake in it stops it. The remake handles every defect the same way
   squeal (0x47DA73, 0x47DDBC, 0x47DDE3); a thrown pig that settled there gets the same
   from the turn's end (0x49530B, 0x4953D5; `turns/drop-and-shove.md`).
   The landing is built as the exe has it: `touchDown` in `lib/game/locomotion.ts`, pinned
-  by `unit/pigGround.spec.ts`. The hop is not (#908; what happens here instead is in
-  [walls-and-slopes.md](walls-and-slopes.md)). `[measured]` In the remake, without the
-  hop, 5,365 of 524,784 jumps tried on the bridges of the 22 shipped maps that have one
-  are put under the deck; in 3,765 of them the exe's hop would follow. The change a patch
+  by `unit/pigGround.spec.ts`, and the hop too: `lib/game/battle/dropAndShove.ts`.
+  `[measured]` 5,365 of 524,784 jumps tried on the bridges of the 22 shipped maps that
+  have one are put under the deck; in 3,765 of them the hop follows. The change a patch
   would make: answer the object first, so that the pig stays on the deck, neither put
   under it nor hopped out. No patch is written.
+- **Nothing bounds the wait that drops and shoves pigs.** A pig moved starts the wait's
+  quiet again (0x49530B → 0x495329, 0x4953D5), and 0x47D800 counts nothing, so a pig that
+  comes down where it has to be moved again holds the turn's end for as long as it does
+  ([turns.md](turns.md); `turns/drop-and-shove.md` § What is still open). Built as read,
+  with no bound of ours: `lib/game/battle/dropAndShove.ts`.
+  `[measured]` In the core, on the 55 shipped maps with a ground of their own, eight pigs
+  a turn: of 2,200 turn ends after throws from free ground beside the objects none went on
+  for ever; of 450 with every pig put on a knife-edge peak one did, two crests of DBOWL
+  by (10736, 9207) handing the pig to each other; of 825 with pigs also put at random deep
+  inside the objects 57 did, most in the middle of a tree, which sends the pig straight up
+  to come straight down. Whether the exe's own fall comes back to the same spot was not
+  measured.
 - **The effect after a swamp death can start on another's particles.** The death's
   thrower of streamers, effect 0x03, leaves its slot marked (0x48838B), and the next
   Init in that slot reads the mark (0x488104) before it writes it (0x48816C), and so does

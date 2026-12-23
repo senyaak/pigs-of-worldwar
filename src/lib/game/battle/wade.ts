@@ -42,6 +42,7 @@ import { inWater } from '../locomotion'
 import { SKILL } from '../skills'
 import { WALK_AWAY_QUIET, beginWalkAway } from '../walkAway'
 import type { BattleCore } from './core'
+import { stillToMove } from './dropAndShove'
 import type { BattleState } from './state'
 import { flyOn } from './flight'
 import { footingAt } from './handover'
@@ -199,7 +200,9 @@ export const wadeBeat = (core: BattleCore, delta: number): boolean => {
     handBack(core)
     return true
   }
-  if (done) {
+  if (done && stillToMove(core)) {
+    wade.again()
+  } else if (done) {
     state.wade = null
     handBack(core)
   }

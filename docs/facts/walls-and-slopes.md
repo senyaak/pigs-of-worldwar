@@ -172,11 +172,9 @@
   and the landing can hurt (0x46E95D..0x46E992). `movement/walk-off.md`.
   `lib/game/movement.ts`, `lib/game/nothingUnder.ts`, `lib/game/locomotion.ts`;
   pinned in `unit/locomotion.spec.ts` (R1..R3 #647) and `unit/nothingUnder.spec.ts`.
-- `[gap]` **A pig left on a knife-edge crest or a peak is not dropped at the
-  turn's end, nor when a plain fall lands** (0x47D800, `movement/walk-off.md`
-  § Thrown afterwards): #908. What kept it out, R4 of #647, was a flying pig that
-  met the ground at the point under its centre and so landed back on the peak at
-  once; it meets it with its corners now (below).
+- `[exe]` **A pig left on a knife-edge crest or a peak stands there through its turn, and
+  is dropped at the turn's end or when a plain fall lands** (0x47D800,
+  `movement/walk-off.md` § Thrown afterwards; [turns.md](turns.md)).
 - `[exe]` **A pig in the air meets the ground with the eight corners of its box**,
   half-sides 80, 160, 80, never turned (`movement/pig-ground-step.md`, 0x40E6D0).
   On a slope its uphill edge touches while its middle is still over the ground, by
@@ -211,14 +209,12 @@
   `lib/game/pigGround.ts`, `lib/game/boxGround.ts`, `lib/game/locomotion.ts`,
   `lib/game/canopyLanding.ts`; pinned by `unit/pigGround.spec.ts` and
   `unit/canopyLanding.spec.ts`. The normal's length is #943.
-- `[gap]` **A pig the ground has put under a deck's end is not hopped out of the deck**:
-  the exe does it at once when a plain fall lands, and at the turn's end for a thrown
-  pig, with a squeal, where the deck is more than 32 into its box (0x470B20, 0x49530B,
-  0x4953D5; 0x47DA73, 0x47DDBC, 0x47DDE3, `turns/drop-and-shove.md`): #908. Here a pig
-  whose feet are at most 128 under the deck's top is stood on it by its next step
-  (`WALL_CLIMB`); one deeper stays, and walks out. `[measured]` Of 5,365 jumps that ended
-  under a deck, the exe would hop 3,765; 4,952 were back on the deck a second and a half
-  later, 404 walked out, 9 needed a jump, and none was stuck.
+- `[exe]` **A pig the ground has put under a deck's end is hopped out of the deck**, at
+  once when a plain fall lands and at the turn's end for a thrown pig, with a squeal,
+  where the deck is more than 32 into its box (0x470B20, 0x49530B, 0x4953D5; 0x47DA73,
+  0x47DDBC, 0x47DDE3; [turns.md](turns.md)). `[measured]` That was 3,765 of the 5,365
+  jumps that ended under a deck. One the deck is less into stays: here a pig whose feet
+  are at most 128 under the deck's top is stood on it by its next step (`WALL_CLIMB`).
 - `[gap]` **A pig that comes down on an object's top alone is put on it here.** The
   exe's `Pig::Land` and settle lift it too, by 32s from where its last step left it sunk
   in the top (0x4709E1, 0x4715C2). And a pig lifted off a top is stood on it again by

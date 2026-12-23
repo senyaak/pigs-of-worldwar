@@ -1,0 +1,430 @@
+// PHASE 002 (domain) — THE LAST HOLD OF THE WAITS (#908): a pig left on nothing
+// drops, pigs pressed deep into a pig or an object hop out of it, and the battle
+// waits for them (lib/game/battle/dropAndShove.ts). In a whole headless engine on
+// fixture ground; the pigs are put where the scene wants them, as a blast, a broken
+// deck or a hull driven off leaves them.
+//
+// `[exe]`, the disasm repo: `turns/drop-and-shove.md` (0x47D800..0x47DE39, whole),
+// `turns/run-away-modes.md` § The settle beat, `objects/climb-thrown.md`.
+
+import { expect, test } from '@playwright/test'
+
+import { SHAPE_BOX } from '../src/lib/formats/pog'
+import type { MapObject } from '../src/lib/formats/pog'
+import { TILE_MINE } from '../src/lib/formats/pmg'
+import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
+import { ActionPress } from '../src/lib/game/battle/actionKey'
+import { NO_BODY } from '../src/lib/game/body'
+import { INOUT_CLIP } from '../src/lib/game/buildings'
+import type { ClipFrames } from '../src/lib/game/clipPose'
+import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
+import type { Engine } from '../src/lib/game/engine'
+import { createBus } from '../src/lib/game/events'
+import type { BattleEvent } from '../src/lib/game/events'
+import { Game } from '../src/lib/game/game'
+import type { Pig } from '../src/lib/game/game'
+import { hurtPig } from '../src/lib/game/health'
+import { answerDropped, answerPlain } from '../src/lib/game/landing'
+import { ANIM, copyLocomotion } from '../src/lib/game/locomotion'
+import { SKILL } from '../src/lib/game/skills'
+import { terrain, terrainBlocks } from './fixture'
+
+const BONE_FLOATS = 15 * 3
+const clipOf = (frameCount: number): ClipFrames => ({ frameCount, rotations: new Float32Array(frameCount * BONE_FLOATS) })
+/** The doorway's clip 7 is 54 frames, the get-up's 11 (`anim/moment-sounds.md`). */
+const CLIPS: ClipFrames[] = Array.from({ length: 100 }, (_, index) =>
+  clipOf(index === INOUT_CLIP ? 54 : index === ANIM.LAND ? 11 : 20)
+)
+
+const BUILDING = 1
+const CRATE = 2
+/** A thing with its middle at (x, 0, z), standing on the flat ground. */
+const thing = (id: number, name: string, x: number, size: { x: number; y: number; z: number }): MapObject =>
+  ({
+    id,
+    name,
+    x,
+    y: size.y / 2,
+    z: 0,
+    yaw: 0,
+    shape: SHAPE_BOX,
+    flags: 0,
+    box: size,
+    contents: null,
+    fields: []
+  }) as unknown as MapObject
+const mount = (name: string): MapObject => thing(BUILDING, name, 0, { x: 640, y: 352, z: 640 })
+/** A crate with nothing in it: a wall like any other prop. */
+const crate = thing(CRATE, 'CRATE4', 4000, { x: 256, y: 256, z: 256 })
+
+interface Scene {
+  game: Game
+  engine: Engine
+  acting: Pig
+  friend: Pig
+  enemy: Pig
+  heard: BattleEvent[]
+  emit: (event: BattleEvent) => void
+  step: (count?: number) => void
+  until: (what: string, done: () => boolean, limit?: number) => void
+  /** The clock run out, up to the frame the turn's end has begun. */
+  endTurn: () => void
+}
+
+const scene = ({ objects = [crate], mined = false }: { objects?: MapObject[]; mined?: boolean } = {}): Scene => {
+  const game = new Game({
+    players: [
+      { name: 'A', pigNames: ['acting', 'friend'] },
+      { name: 'B', pigNames: ['enemy'] }
+    ],
+    spawns: [
+      { x: 600, z: 0, heading: -Math.PI / 2, body: NO_BODY },
+      { x: 0, z: 3000, heading: 0, body: NO_BODY },
+      { x: 0, z: -3000, heading: 0, body: NO_BODY }
+    ]
+  })
+  game.cutTurnStart()
+  const [acting, friend] = game.players[0].pigs
+  const [enemy] = game.players[1].pigs
+  const flat = (): number => 0
+  const tiles = (x: number, z: number): { type?: number } => (mined && x === 0 && z === 0 ? { type: TILE_MINE } : {})
+  const bus = createBus()
+  const heard: BattleEvent[] = []
+  bus.on((event) => heard.push(event))
+  const engine = createEngine({
+    world: {
+      game,
+      blocks: terrainBlocks(flat, tiles),
+      terrainArt: [],
+      objects,
+      clips: CLIPS,
+      skeleton: [],
+      map: 'SPEC',
+      parachutes: false
+    },
+    bus,
+    onChanged: () => {},
+    query: terrain(flat, tiles),
+    computer: () => false
+  })
+  const step = (count = 1): void => {
+    for (let at = 0; at < count; at++) engine.update(STEP_SECONDS)
+  }
+  const until = (what: string, done: () => boolean, limit = 3000): void => {
+    for (let at = 0; at < limit && !done(); at++) step()
+    expect(done(), what).toBe(true)
+  }
+  step(2)
+  return {
+    game,
+    engine,
+    acting,
+    friend,
+    enemy,
+    heard,
+    emit: bus.emit,
+    step,
+    until,
+    endTurn: () => {
+      game.hurryTurn(STEP_SECONDS)
+      step(3)
+    }
+  }
+}
+
+const put = (pig: Pig, x: number, y: number, z: number): void => {
+  pig.position = { x, y, z }
+}
+const flings = (heard: readonly BattleEvent[], pig: Pig): Extract<BattleEvent, { kind: 'flung' }>[] =>
+  heard.flatMap((event) => (event.kind === 'flung' && event.pig === pig.id ? [event] : []))
+const squeals = (heard: readonly BattleEvent[]): Extract<BattleEvent, { kind: 'pressedOut' }>[] =>
+  heard.flatMap((event) => (event.kind === 'pressedOut' ? [event] : []))
+const land = ({ emit }: Scene, pig: Pig): void => answerPlain(pig, { flying: false, speed: 10, surface: 0 } as never, emit)
+/** 32 a frame at 45 degrees: that much along the ground, and that much up. */
+const HOP = fromExeSpeed(32) * Math.SQRT1_2
+
+test.describe('R1, R4 a pig left on nothing at a turn\'s end', () => {
+  test('WHEN the turn ends THEN it tumbles down from rest onto what is below, and only then does the next turn come', { tag: '@nodata' }, () => {
+    const one = scene()
+    const { game, engine, acting, friend, heard } = one
+    put(friend, 0, -900, 3000)
+    one.endTurn()
+    // exe: 0x4952D3 before 0x49530B — asked once the world has been quiet for fifteen
+    // frames, not at once.
+    one.step(Math.floor((14 * FRAME_SECONDS) / STEP_SECONDS) - 3)
+    expect(flings(heard, friend)).toHaveLength(0)
+    one.until('thrown', () => flings(heard, friend).length > 0, 10)
+    // exe: 0x47D9E6 → 0x470C70, which writes no velocity.
+    expect(flings(heard, friend)[0]).toMatchObject({ vx: 0, vy: 0, vz: 0 })
+    one.step()
+    // exe: 0x470CF5 — clip 0x26.
+    expect(engine.anim.wornBy(friend).index).toBe(ANIM.EJECTED)
+    // exe: no sound in the throw's arm, 0x47D9BD..0x47D9EB.
+    expect(squeals(heard)).toHaveLength(0)
+    one.until('down', () => friend.position.y === 0)
+    expect(friend.position.x).toBeCloseTo(0, 0)
+    expect(game.currentPig, 'the wait stays').toBe(acting)
+    const down = heard.length
+    one.until('the next turn', () => game.currentPig !== acting)
+    // exe: 0x495329 — the quiet starts from nought: no pig moved again.
+    expect(heard.slice(down).filter((event) => event.kind === 'flung')).toHaveLength(0)
+  })
+
+  test('…32 over the ground it is held, 33 over it is not', { tag: '@nodata' }, () => {
+    // exe: 0x47D9A1..0x47D9CD — the second sweep is the box 32.0 lower (0x4BD340), and a
+    // corner exactly on the ground counts (0x40E80C).
+    for (const [up, thrown] of [
+      [32, 0],
+      [34, 1]
+    ] as const) {
+      const one = scene()
+      put(one.friend, 0, -up, 3000)
+      one.endTurn()
+      one.until('the next turn', () => one.game.currentPig !== one.acting)
+      expect(flings(one.heard, one.friend), `${up} over it`).toHaveLength(thrown)
+    }
+  })
+
+  test('…and the acting pig itself is no exception', { tag: '@nodata' }, () => {
+    const one = scene()
+    const { game, acting, heard } = one
+    one.endTurn()
+    put(acting, 600, -900, 0)
+    one.until('thrown', () => flings(heard, acting).length > 0)
+    one.until('down', () => acting.position.y === 0)
+    expect(game.currentPig).toBe(acting)
+    one.until('the next turn', () => game.currentPig !== acting)
+  })
+})
+
+test.describe('R2 pigs pressed into each other', () => {
+  test('WHEN one is more than 32 into another at the turn\'s end THEN they hop apart at 32 a frame, 45 degrees up, each with a squeal where it stood', { tag: '@nodata' }, () => {
+    const one = scene()
+    const { game, acting, friend, enemy, heard } = one
+    put(friend, 0, 0, 3000)
+    put(enemy, 100, 0, 3000)
+    one.endTurn()
+    one.until('the hop', () => squeals(heard).length > 0)
+    // exe: 0x47DC38 — 0x4A9100(32, 0x200, the bearing from the one to the other, 0);
+    // each is the other pig in its own turn of the walk (0x47D83B..0x47DE12), the box
+    // 48 against the box 80 either way round (0x47DA73).
+    const [mine] = flings(heard, friend)
+    const [theirs] = flings(heard, enemy)
+    expect(mine.vx).toBeCloseTo(-HOP, 0)
+    expect(theirs.vx).toBeCloseTo(HOP, 0)
+    for (const { vy, vz } of [mine, theirs]) {
+      expect(vy).toBeCloseTo(-HOP, 0)
+      expect(vz).toBeCloseTo(0, 0)
+    }
+    // exe: 0x47DC5F — the sound at the pig sent off.
+    expect(squeals(heard).map(({ at }) => at.x).sort((a, b) => a - b)).toEqual([0, 100])
+    // exe: no TakeDamage in the routine.
+    expect(heard.some(({ kind }) => kind === 'hurt')).toBe(false)
+    one.until('the next turn', () => game.currentPig !== acting)
+    expect(Math.abs(enemy.position.x - friend.position.x)).toBeGreaterThan(128)
+  })
+
+  test('…128 apart they are left alone', { tag: '@nodata' }, () => {
+    // exe: 0x47DA73 — half 48 against half 80.
+    const one = scene()
+    put(one.friend, 0, 0, 3000)
+    put(one.enemy, 128, 0, 3000)
+    one.endTurn()
+    one.until('the next turn', () => one.game.currentPig !== one.acting)
+    expect(squeals(one.heard)).toHaveLength(0)
+  })
+
+  test('…in the very same spot each goes any way at all, and they part', { tag: '@nodata' }, () => {
+    // exe: 0x47DBF9 — `rand & 0xFFF` for the bearing.
+    const one = scene()
+    const { friend, enemy } = one
+    put(friend, 0, 0, 3000)
+    put(enemy, 0, 0, 3000)
+    one.endTurn()
+    one.until('the next turn', () => one.game.currentPig !== one.acting)
+    expect(Math.max(Math.abs(enemy.position.x - friend.position.x), Math.abs(enemy.position.z - friend.position.z))).toBeGreaterThanOrEqual(128)
+  })
+})
+
+test.describe('R3 a pig pressed into an object', () => {
+  test('WHEN it is more than 32 into a crate THEN it hops out, away from the crate\'s middle, with a squeal there', { tag: '@nodata' }, () => {
+    const one = scene()
+    const { game, acting, friend, heard } = one
+    // 48 into the crate's face: 128 + 80 is a bare touch.
+    put(friend, 4160, 0, 0)
+    one.endTurn()
+    one.until('the hop', () => squeals(heard).length > 0)
+    const [hop] = flings(heard, friend)
+    // exe: 0x47DDBC — along the line from the thing's middle, 128 up, to the pig's,
+    // 160 up: 160 across and 32 up.
+    const line = Math.hypot(160, 32)
+    // …the pitch cut to a whole 4096th of a turn (0x44E8E0).
+    const cut = (fromExeSpeed(32) * 2 * Math.PI) / 4096
+    expect(Math.abs(hop.vx - (fromExeSpeed(32) * 160) / line)).toBeLessThan(cut)
+    expect(Math.abs(hop.vy + (fromExeSpeed(32) * 32) / line)).toBeLessThan(cut)
+    // exe: 0x47DDE3 — the sound at the object.
+    expect(squeals(heard)[0].at).toEqual({ x: 4000, y: -128, z: 0 })
+    one.until('the next turn', () => game.currentPig !== acting)
+    expect(friend.position.x, 'out of it').toBeGreaterThan(4000 + 128 + 48)
+  })
+
+  test('…and out of a building or a vehicle just so', { tag: '@nodata' }, () => {
+    for (const name of ['SHELTER', 'TANK']) {
+      const one = scene({ objects: [mount(name)] })
+      const { game, acting, friend, heard } = one
+      put(friend, 0, 0, 320)
+      one.endTurn()
+      one.until('the hop', () => squeals(heard).length > 0)
+      one.until('the next turn', () => game.currentPig !== acting)
+      expect(friend.position.z, name).toBeGreaterThan(320)
+    }
+  })
+})
+
+test('R5 WHEN they are dead, hidden, inside or off the field THEN the wait moves none of them', { tag: '@nodata' }, () => {
+  // exe: 0x47D857..0x47D88D (states 1, 3, 4, 6, 7, 8), 0x47D893 (hidden).
+  const inside = scene({ objects: [mount('SHELTER')] })
+  inside.engine.indoors.goIn(inside.friend, inside.engine.indoors.all()[0], copyLocomotion(inside.engine.battle.view().loco))
+  const hidden = scene()
+  put(hidden.friend, 0, -900, 3000)
+  hidden.friend.hidden = true
+  const gone = scene()
+  put(gone.friend, 0, -900, 3000)
+  Object.assign(gone.friend, { gone: true, health: 0 })
+  for (const one of [inside, hidden, gone]) {
+    one.endTurn()
+    one.until('the next turn', () => one.game.currentPig !== one.acting)
+    expect(flings(one.heard, one.friend)).toHaveLength(0)
+  }
+})
+
+test.describe('R6 a plain landing, and a way out of a building', () => {
+  test('WHEN a jump lands THEN a pig left on nothing drops there and then, and the jumper waits for it', { tag: '@nodata' }, () => {
+    const one = scene()
+    const { game, engine, acting, friend, heard } = one
+    put(friend, 0, -900, 3000)
+    engine.battle.jump()
+    one.until('up', () => engine.battle.view().loco.airborne !== null)
+    expect(flings(heard, friend)).toHaveLength(0)
+    one.until('landed', () => heard.some(({ kind }) => kind === 'landed'))
+    // exe: 0x470B20 at the end of `Pig::Land`, 0x495420 on its answer (0x470B25..0x470B2F).
+    expect(flings(heard, friend)).toHaveLength(1)
+    one.step()
+    expect(engine.battle.situation().locked, 'nobody drives').toBe(true)
+    const left = game.timeLeft
+    one.until('down', () => friend.position.y === 0)
+    // exe: 0x48FEE1 — mode 13 holds the clock only while `[game+0x4D8]` is up.
+    expect(game.timeLeft, 'the clock runs').toBeLessThan(left)
+    one.until('given back', () => !engine.battle.situation().locked, 120)
+    expect(game.currentPig).toBe(acting)
+  })
+
+  test('…and with every pig where it belongs the jumper goes on at once', { tag: '@nodata' }, () => {
+    const one = scene()
+    one.engine.battle.jump()
+    one.until('landed', () => one.heard.some(({ kind }) => kind === 'landed'))
+    one.step(2)
+    expect(one.engine.battle.situation().locked).toBe(false)
+    expect(one.heard.some(({ kind }) => kind === 'flung')).toBe(false)
+  })
+
+  test('…a canopy lost on something, or an airship\'s drop touching down, asks after nobody', { tag: '@nodata' }, () => {
+    // exe: `callers 47D800` — 0x470B20, 0x47CA95, 0x47CB3E, 0x49530B, 0x4953D5: 0x471A10
+    // is none of them.
+    const one = scene()
+    put(one.friend, 0, -900, 3000)
+    answerDropped(one.enemy, 0, one.emit)
+    expect(flings(one.heard, one.friend)).toHaveLength(0)
+  })
+
+  for (const [name, waits] of [
+    ['SHELTER', false],
+    ['TANK', true]
+  ] as const) {
+    test(`WHEN a pig gets out of a ${name} THEN a pig on nothing drops, and the wait opens`, { tag: '@nodata' }, () => {
+      const one = scene({ objects: [mount(name)] })
+      const { engine, acting, friend, heard } = one
+      engine.indoors.goIn(acting, engine.indoors.all()[0], copyLocomotion(engine.battle.view().loco))
+      put(friend, 0, -900, 3000)
+      engine.battle.action(ActionPress.DoorOrPutAway)
+      one.until('out', () => engine.indoors.inside(acting) === null)
+      expect(flings(heard, friend)).toHaveLength(0)
+      one.until('the clip has run', () => heard.some(({ kind }) => kind === 'shot'))
+      // exe: 0x47CB3E, 0x47CA95 — in the toggle, at the clip's end.
+      expect(flings(heard, friend)).toHaveLength(1)
+      expect(waits || squeals(heard).length === 0).toBe(true)
+      one.step(2)
+      expect(engine.battle.situation().locked).toBe(true)
+      one.until('down', () => friend.position.y === 0)
+      one.until('given back', () => !engine.battle.situation().locked)
+      expect(one.game.currentPig).toBe(acting)
+    })
+  }
+})
+
+test.describe('R7 a climb thrown by a plain landing, whoever climbs', () => {
+  /** The friend a phantom on the carrier's list, picked by the driver's EJECT: it climbs
+   * in again from where it stands (`objects/climb-hit.md` § EJECT on the phantom). */
+  const climbing = (): Scene => {
+    const one = scene({ objects: [mount('CARRY')] })
+    const { engine, acting, friend } = one
+    const carrier = engine.indoors.all()[0]
+    engine.indoors.goIn(acting, carrier, copyLocomotion(engine.battle.view().loco))
+    engine.indoors.list(friend, carrier)
+    put(friend, 0, 0, 500)
+    friend.heading = Math.PI
+    one.step(2)
+    acting.holding = SKILL.EJECT_PIG
+    one.until('EJECT is up', () => engine.battle.view().mayAct)
+    engine.battle.setFiring(true, true)
+    one.step()
+    engine.battle.setFiring(false, false)
+    one.until('the friend climbs', () => engine.battle.climbingIn(friend), 60)
+    one.step(70)
+    expect(engine.battle.climbingIn(friend), 'gliding').toBe(true)
+    return one
+  }
+
+  test('WHEN another pig lands THEN the phantom drops, gets up, and is in all the same, listed once', { tag: '@nodata' }, () => {
+    const one = climbing()
+    const { engine, friend, enemy, heard } = one
+    const listed = engine.indoors.occupants(BUILDING)
+    land(one, enemy)
+    // exe: 0x47D96A, 0x47D9CD, 0x47D9E6 — bit 0 up, both sweeps find nothing, whoever
+    // climbs (`objects/climb-thrown.md` § The throw); 0x470D09 clears the bit.
+    expect(flings(heard, friend)).toHaveLength(1)
+    expect(engine.battle.climbingIn(friend)).toBe(false)
+    one.step()
+    expect(engine.battle.aloft(friend)).toBe(true)
+    one.until('down', () => !engine.battle.aloft(friend))
+    expect(engine.indoors.inside(friend)).toBeNull()
+    // exe: 0x46E5E6..0x46E5F4, 0x4714E7 — the climb goes on past the get-up.
+    one.until('in after all', () => engine.indoors.inside(friend) !== null)
+    expect(engine.indoors.occupants(BUILDING)).toBe(listed)
+  })
+
+  test('…and hurt while it drops, it stays outside and on the list', { tag: '@nodata' }, () => {
+    const one = climbing()
+    const { engine, friend, enemy, emit } = one
+    const listed = engine.indoors.occupants(BUILDING)
+    land(one, enemy)
+    one.step()
+    // exe: 0x467BAA..0x467BD1.
+    hurtPig(friend, 1, false, emit)
+    one.until('down', () => !engine.battle.aloft(friend))
+    one.step(120)
+    expect(engine.indoors.inside(friend)).toBeNull()
+    expect(engine.indoors.occupants(BUILDING)).toBe(listed)
+  })
+
+  test('A mine under the way in is not trodden on by the pig the door carries over it', { tag: '@nodata' }, () => {
+    // exe: 0x46D550..0x46D55C, 0x46D728..0x46D734 — the tread's arm (0x46BFD9) is in the
+    // walk's update, run only for a pig asked to move, `[pig+0x318]`.
+    const one = scene({ objects: [mount('SHELTER')], mined: true })
+    const { engine, acting, heard } = one
+    engine.battle.action(ActionPress.DoorOrPutAway)
+    one.until('in', () => engine.indoors.inside(acting) !== null)
+    expect(acting.position.x, 'over the mine\'s tile').toBeLessThan(512)
+    expect(heard.some(({ kind }) => kind === 'mineTripped')).toBe(false)
+  })
+})

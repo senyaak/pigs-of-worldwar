@@ -107,7 +107,7 @@ test('#807: a landing raises its ring and then throws its footstep\'s puff', { t
   const { pig, emit, names } = scene()
   // exe: movement/landing.md, `Pig::Land` — the ring's constructor call 0x470AE9,
   // then the footstep 0x470B19.
-  emit({ kind: 'landed', pig: pig.id, at: AT, surface: SAND })
+  emit({ kind: 'landed', pig: pig.id, at: AT, surface: SAND, dropped: false })
   expect(names()).toEqual(['parent', 'hoof 29'])
 })
 

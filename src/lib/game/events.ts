@@ -200,6 +200,10 @@ export type BattleEvent =
    * at volume and pitch 100 at the pig, standing or flying (0x440531,
    * lib/game/gunSweep.ts). */
   | { kind: 'batted'; pig: PigId; at: Point }
+  /** A pig pressed deep into another pig or a thing, and one of them sent off:
+   * P_SQUEA2 at volume and pitch 100 at what was met, the other pig or the thing's
+   * middle (0x47DC5F, 0x47DDE3; lib/game/battle/dropAndShove.ts). */
+  | { kind: 'pressedOut'; at: Point }
   /** …and now its DYING CLIP has started (lib/game/corpses.ts). The moment is
    * the exe's own state 6 → 7 edge: death at `killed` is a state change, and
    * the dying is played out here, once the corpse is marked. `wet` is the drowning clip's arm — what the
@@ -609,8 +613,10 @@ export type BattleEvent =
   /** A PLAIN fall or jump came down, through `Pig::Land` (lib/game/landing.ts
    * `answerPlain`): at any speed the ring of dust at `at`, the feet, I_PICKUP at
    * 40/150, and a whole-body footstep at 60 on `surface`, the tile's type, with
-   * its puff. */
-  | { kind: 'landed'; pig: PigId; at: Point; surface: number }
+   * its puff. `dropped` is the same noise from another routine, 0x471A10's: a canopy
+   * lost on something, or an airship's drop touching its first thing. Only `Pig::Land`
+   * asks after who it left on nothing (lib/game/battle/dropAndShove.ts). */
+  | { kind: 'landed'; pig: PigId; at: Point; surface: number; dropped: boolean }
   /** …or met WATER fast and flat, and skipped off it: the 0x0E spray and
    * FT_MUD (lib/game/landing.ts `answerWater`; 0x470f1d, 0x470f42). */
   | { kind: 'pigSkipped'; pig: PigId; at: Point }

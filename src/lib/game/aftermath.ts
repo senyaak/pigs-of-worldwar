@@ -6,8 +6,9 @@
 // § The wait): no pig is still mad (0x495288); no projectile is still live
 // (0x49529b), and that has held for FIFTEEN frames (0x4952d3); nothing was
 // placed on the map this frame (0x4952dd); the sergeant has finished talking,
-// in training (0x4952fb); and no pig is still busy (0x49530b). Only then does
-// it go on with the turn (0x495316).
+// in training (0x4952fb); and no pig was left on nothing or pressed deep into
+// another body (0x49530b, lib/game/battle/dropAndShove.ts). Only then does it go
+// on with the turn (0x495316).
 //
 // The fifteen frames are counted by one frame counter (0x415420) that every
 // objection on that list resets to zero, so they are fifteen QUIET ones, a beat
