@@ -19,6 +19,7 @@ import { turnGun } from './gun'
 import { stepIntoWalkers } from './homeThrow'
 import { driveHull } from './hull'
 import { pigMayAct } from './mayAct'
+import { meetPigs } from './pigMeeting'
 import { committed } from './waits'
 import { walkGrantFor } from '../walkGrant'
 
@@ -142,12 +143,8 @@ export const drivePig = (
       // (`outByDeath`, lib/game/battle/bodies.ts). A corpse still lying,
       // the one a lost turn left, is in the way like anyone.
       //
-      // **WALKING ONLY.** A body in the air has the map's objects in its way
-      // and nothing else — another pig is something to knock over up there, not
-      // something to stop at, and holding a flyer off at the other's box is what
-      // makes the contact unreachable (lib/game/tumble.ts, `around`). The same
-      // call serves both states, so the choice is here: this is the pig's OWN
-      // jump as much as it is a knock, and the two must not behave differently.
+      // **WALKING ONLY.** In the air the pigs it meets are answered by its flight's
+      // own contacts, below, its jump's as much as a throw's.
       state.loco.airborne === null
         ? withPigs(
             scenery.obstacles,
@@ -159,9 +156,6 @@ export const drivePig = (
         : scenery.obstacles
     )
   }
-  // …and in the air it BOWLS OVER whoever it lands on, its own jump included
-  // (lib/game/tumble.ts `barge`).
-  if (state.loco.airborne !== null) tumbles.barge(acting, state.loco)
   state.jumpRequested = false
   // …and the DOOR overrules all of it. The exe adds its own step to the body's
   // position every frame the clip runs (0x46e1a1), after the movement update
@@ -200,6 +194,9 @@ export const drivePig = (
   } else if (gun && !committed(core)) {
     turnGun(core, gun, delta)
   }
+  // …and what it makes of every pig it is in now, its own jump included
+  // (lib/game/battle/pigMeeting.ts).
+  meetPigs(core, acting, state.loco)
   // …and a pig walking home that the step ran into throws it, unless the step took
   // it off its feet (lib/game/battle/homeThrow.ts).
   if (ahead !== null && state.loco.airborne === null) stepIntoWalkers(core, acting, { ...ahead, y: feet })
