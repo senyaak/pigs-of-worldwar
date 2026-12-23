@@ -444,10 +444,33 @@
   its leave (0x425E50) does not call the reset 0x426740, so the display may
   still be on when record 44 arrives; nothing read settles it, and none is
   drawn: senyaak/pigs-disasm#726.
-- `[gap]` **NAUGHTY PIGS's other half**: the same match sets the team's
-  promotion points to 99 every time the squad is entered (0x42B24D) and
-  marks the team (0x42B34D..0x42B35B, a byte whose reader is unread); neither
-  is built: senyaak/pigs-of-worldwar#892.
+- `[exe]` **A team named NAUGHTY PIGS has 99 promotion points** at every
+  compare: the same match stores 99 over whatever the team had (0x42B24D,
+  `frontend/mardy-pigs.md`). `lib/game/squadEntry.ts` has when, `naughtyPoints`
+  in `lib/game/cheatLevelSelect.ts` the store, wired in `main.ts` (`toSquad`);
+  `unit/squadEntry.spec.ts`, `unit/spendCoins.spec.ts`,
+  `e2e/001/cheat.spec.ts`.
+  - **Every navigation to the squad compares**, forward (0x42DDD0) and back
+    (0x42DBB2): a new team's name, LOAD GAME, SAVE ARMY saved or not, NO or
+    BACKSPACE on a quit question, BACKSPACE on the level select, and the return
+    after a battle (0x426FDE). A pig's RENAME accepted does too, on the team's name
+    (0x42B190).
+  - **An overlay closing onto the squad does not** (0x42DBAA): PROMOTE, CAREER
+    PATH, SWAP POSITION, a RENAME given up. So a point spent stays spent until
+    the squad is left.
+  - **After a win the award is no extra**: it is on the points before the
+    compare (0x484EFF) and its coins still fly, so the board opens at 99 less
+    the award and climbs back to 99 (0x419762, 0x4197E2).
+  - **A team that has just gone round has its 99 as MARDY PIGS**: the compare
+    runs before the lap test writes that name
+    ([campaign-lap.md](campaign-lap.md)).
+  - The match also marks the team's `+0x29F` (0x42B35B), which is saved with it
+    and which nothing reads: the remake has no such mark.
+- `[gap]` **The level select's flag outlives the name on one entry.** On the
+  return that names a NAUGHTY PIGS team MARDY PIGS, nothing compares the new
+  name (0x4270A6), so START MISSION still opens CHEAT LEVEL SELECT until the
+  squad is entered again (0x42C11E). The remake's START MISSION asks the name
+  and plays the next mission; the promotion hint has the flag (0x42CCC0).
 - `[exe]` **A team named MARDY PIGS becomes TEAM LARD**
   (`frontend/mardy-pigs.md`). The same compare matches the name against
   fetext 749, MARDY PIGS, letter for letter, when the squad is entered and
