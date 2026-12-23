@@ -58,7 +58,7 @@ export function clampHeight(shot: Shot): boolean {
 
 /** Whether it is past the map's edge: x or z past ±15871, or a height past
  * ±32766 (0x436044..0x43610E). */
-export function pastEdge(shot: Shot): boolean {
+export function pastEdge(shot: Point): boolean {
   const x = word(shot.x)
   const z = word(shot.z)
   const height = word(-shot.y)

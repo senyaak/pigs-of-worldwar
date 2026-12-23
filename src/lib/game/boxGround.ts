@@ -1,6 +1,6 @@
 // A BOX against the ground: where the heightfield's box slot touches a body
-// whose collider is a box — a contact round's (lib/game/projectileCollider.ts)
-// — and how far it lifts it.
+// whose collider is a box — a contact round's (lib/game/projectileCollider.ts),
+// a pig's in the air (lib/game/pigGround.ts) — and how far it lifts it.
 //
 // `[exe]` movement/pig-ground-step.md § 0x40E6D0, whole, and
 // movement/collision-box.md § Heightfield and box:
@@ -19,13 +19,12 @@
 //   lifted centre to it (`weapons/fire/static-contact-response.md` § Where it
 //   runs; `weapons/fire/bazooka-after-skim.md` § The box is lifted onto the
 //   surface).
-// - The corner walk also ends at the first corner outside ±16384 (0x40E7AA,
-//   movement/pig-ground-step.md § The corner walk's end). A projectile never
-//   takes that arm: its update finishes it once its centre is past ±15871
-//   (0x436044..0x43614C, weapons/fire/bazooka-after-skim.md § What ends it),
-//   and the farthest a box kind's corner reaches from its centre is the BIG
-//   GUN's shell's 183.8 (weapons/fire/collider-by-kind.md § Every kind), so
-//   every corner it has is inside ±16055. Not built.
+// - The corner walk ENDS at the first corner outside [−16384, 16384)
+//   (0x40E7AA, movement/pig-ground-step.md § The corner walk's end): the exe's
+//   defect, built as it has it (docs/facts/exe-fixes.md). Nothing living comes
+//   to it: a pig past ±0x3DFF is killed by its own update (0x46CF10), and a
+//   projectile past ±15871 finished by its (0x436044..0x43614C). The corners
+//   at the bottom come first only in a box handed over with its y axis up.
 //
 // The box's axes are the exe's columns mirrored into Y-down, as `flightAxes`
 // and `birthAxes` give them (lib/game/projectileBody.ts). "Whole" is
@@ -73,12 +72,20 @@ const corner = (box: Oriented, signs: readonly [number, number, number]): Vec =>
   }
 }
 
-/** One pass of the corner walk: the corners counted and the depth. */
+/** The map's reach on x and z, from its low side up to but not with its high one
+ * (0x40E7AA). */
+const REACH = 16384
+
+const onMap = (at: number): boolean => at >= -REACH && at < REACH
+
+/** One pass of the corner walk: the corners counted and the depth. It stops at a
+ * corner off the map, whatever comes after it. */
 function count(box: Oriented, ground: GroundUnder): { counted: Vec[]; depth: number } {
   const counted: Vec[] = []
   let depth = 0
   for (const signs of CORNERS) {
     const at = corner(box, signs)
+    if (!onMap(at.x) || !onMap(at.z)) break
     // Y-up in the exe: the ground's height and the corner's.
     const under = -ground(Math.trunc(at.x), Math.trunc(at.z))
     const height = -at.y

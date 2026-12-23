@@ -239,6 +239,22 @@ test('R1: flown flat at rising ground, it meets the ground when its nose does, n
   expect(under).toBeLessThan(2)
 })
 
+test('a round past the map\'s edge is over in the air, where the frame before left it', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/bazooka-after-skim.md § What ends it, 0x436044..0x43614C — x or z past
+  // 15871: put back on the whole units of the end of the frame before, and finished, so
+  // its blast goes off there.
+  const { lobs, heard } = battle(terrain(() => 0))
+  fired(lobs, { x: 15600.75, y: -3000, z: 40.5 }, { x: fromExeSpeed(250), y: 0, z: 0 })
+  lobs.update(FRAME_SECONDS)
+  expect(blasts(heard), '15850.75 is inside').toHaveLength(0)
+  lobs.update(FRAME_SECONDS)
+  const [blast] = blasts(heard)
+  expect(blast).toBeDefined()
+  expect(blast.x).toBe(15850)
+  expect(blast.z).toBe(40)
+  expect(blast.y).toBeLessThan(-2900)
+})
+
 test('R2: skimming water, the response takes its lever from the box\'s corners', { tag: '@nodata' }, () => {
   // Flat water at 0 everywhere.
   const query = terrain(

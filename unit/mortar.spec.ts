@@ -149,6 +149,7 @@ test('a STEEPER come-up lands it SHORTER — the pitch is the range', { tag: '@n
     until(1)
     return Math.hypot(spot.x, spot.z)
   }
-  expect(where(0x200)).toBeGreaterThan(where(0x300))
-  expect(where(0x300)).toBeGreaterThan(where(0x3c0))
+  // All three short of the map's edge, past which it is over in the air (0x436044).
+  expect(where(0x340)).toBeGreaterThan(where(0x380))
+  expect(where(0x380)).toBeGreaterThan(where(0x3c0))
 })

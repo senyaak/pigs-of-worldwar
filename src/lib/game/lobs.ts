@@ -75,6 +75,7 @@ import { clickOnBounce, countClickFrame } from './lobClick'
 import { countGravityFrame, landingDropsGravity } from './rollerGravity'
 import { projectileCollider } from './projectileCollider'
 import type { Random } from './random'
+import { pastEdge } from './roundFlight'
 import type { Pig } from './game'
 import type { Target } from './targets'
 import { orientedOf } from './obstacles'
@@ -1053,8 +1054,14 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       endLobFrame(shot)
       if (row !== null && shot.within !== undefined) meetSeat(shot, row, began)
       if (row !== null && box !== null) {
+        // Past the map's edge it is put back where the frame before left it, in whole
+        // units, and is over there (0x436044..0x43614C): on what it touched in that
+        // frame, or else where it flies (`weapons/fire/bazooka-after-skim.md` § What
+        // ends it).
+        const past = pastEdge(shot)
+        if (past) Object.assign(shot, { x: Math.trunc(began.x), z: Math.trunc(began.z) })
         const landed = contactLanding(shot, row, box)
-        if (landed === 'burst') return true
+        if (landed === 'burst' || (past && landed === 'none')) return true
         if (landed !== 'none') endHold(shot)
       } else if (row !== null && land(shot, row) !== 'none') endHold(shot)
       // The update's counts run after the frame's contacts (lib/game/lobClick.ts,
