@@ -210,9 +210,9 @@
   same wait with the turn kept: nobody drives, the turn clock runs, and once all lie
   still the pig is the player's again; after a planted charge it ends the turn.
   `lib/game/battle/dropAndShove.ts`; `unit/dropAndShove.spec.ts`.
-- `[gap]` In that look a dead pig's boots are no body (#1192), and a pig on a jetpack or
-  under a canopy is passed over, where the exe throws it off when another pig's plain
-  fall lands (0x47C877, 0x470C70): no issue has the second yet.
+- `[gap]` In that look a dead pig's boots are no body (#1192).
+- `[gap]` In that look a pig on a jetpack or under a canopy is passed over, where the exe
+  throws it off when another pig's plain fall lands (0x47C877, 0x470C70; #1777).
 
 - **53 MEDIC and 55 HIDE go off as the skill menu takes them, and never stop
   the clock.** SELECT's own tail calls the fire routine for these two, with no

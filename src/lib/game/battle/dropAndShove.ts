@@ -36,8 +36,8 @@
 // A dead pig's boots are left out until a pig walks on them as on any box (#1192).
 // `[gap]` A pig on a jetpack or under a canopy is passed over and met by nobody. In the
 // exe another pig's plain landing throws the rider, whose body is out of the physics
-// (0x47C877), and a canopy in the air is lost with its pig thrown (0x470C70). No issue
-// owns this one yet.
+// (0x47C877), and a canopy in the air is lost with its pig thrown (0x470C70)
+// (#1777).
 // `[gap]` A pig stands up to 196 past an edge here, the exe's 80 (`PIG_HOLD`,
 // lib/game/obstacles.ts, #1301): what holds it up there holds it up here too, or it
 // would be thrown and put back for ever.
