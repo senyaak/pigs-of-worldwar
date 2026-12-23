@@ -68,6 +68,7 @@ import { sargeBeat } from './battle/sargeBeat'
 import { clockLine } from './battle/sargeMultiplayer'
 import { clockBeat, spentBeat, walkAwayBeat } from './battle/turnEnd'
 import { newTurnBeat } from './battle/turnPass'
+import { offerTurnStart } from './battle/turnStart'
 import { wadeBeat } from './battle/wade'
 import { settleBeat } from './battle/settleBeat'
 import { departSide, handleLeavers } from './battle/departure'
@@ -560,8 +561,8 @@ export interface Battle {
   /**
    * End the beat at the top of a turn: any input does — and it only OFFERS the
    * press, the way `leaveMission` does. Nothing happens for the beat's first
-   * second (`TURN_START_FLOOR_SECONDS`, lib/game/game.ts): the card has to be
-   * on screen long enough to read.
+   * half second (`TURN_START_FLOOR_SECONDS`, lib/game/game.ts), nor while the
+   * sergeant's line plays (lib/game/battle/turnStart.ts).
    */
   beginTurn(): void
   /** The players' words this pass while the PREGAME CARD stands
@@ -865,7 +866,7 @@ export function createBattle(parts: BattleParts): Battle {
     charging: () => attack.gauge(game.currentPig.holding),
     aim: () => (weaponOf(state.holding).aims ? sights.angle() : null),
     situation: () => situationOf(core),
-    beginTurn: () => game.beginTurn(),
+    beginTurn: () => offerTurnStart(core),
     pregamePass: (input) => takePregamePass(core, input),
     selectPass: (input) => offerSelection(core, input),
     cutMissedTurn: () => offerMissedTurnKey(core),

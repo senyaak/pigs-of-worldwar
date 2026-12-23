@@ -99,8 +99,9 @@ export interface DebugHooks {
     /** Whether the turn has not begun yet — the beat before the clock
      * starts, which any input ends (lib/game/game.ts). */
     starting: boolean
-    /** Whether that beat takes an answer yet: false for its first second
-     * (lib/game/game.ts, `TURN_START_FLOOR_SECONDS`). */
+    /** Whether that beat takes an answer yet: false for its first half
+     * second (lib/game/game.ts, `TURN_START_FLOOR_SECONDS`) and while the
+     * sergeant's line plays (lib/game/battle/turnStart.ts). */
     startingSettled: boolean
     /** Whether a side is missing its turn, the card ">S MISSES A TURN!" up
      * (lib/game/battle/missedTurn.ts). */

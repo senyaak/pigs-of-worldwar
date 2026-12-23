@@ -302,26 +302,18 @@ export const DEFAULT_TURN_SECONDS = 45
 export const TURN_START_SECONDS = 9.98
 
 /**
- * …and how much of that beat NOBODY can skip.
+ * …and how much of it no key ends: half a second, and a key counts only PAST it
+ * (exe: 0x4912D7, 0x4912DA; `turns/start-waits.md`). A key pressed before that is
+ * dropped, not kept: each step asks its own input. While the sergeant's line
+ * plays nothing ends the beat at all (lib/game/battle/turnStart.ts).
  *
- * The card can otherwise be dismissed on the frame it appears — a key still
- * down from the turn just ended does not do it (`freshHeld` in
- * `input/battleInput.ts` only reads what went down this frame), but a player
- * tapping through the handover never sees GET READY at all. Play: **at least a
- * second** before any press moves the game on.
- *
- * It lives HERE and not in the input layer because it is a rule about the
- * turn, not about the keyboard: the timeout, the pad and the pause button are
- * all three ways out of the same mode in the original (0x49134d, 0x491314,
- * 0x491329), and a floor only one of them respects would be a floor in name.
- * The original's own mode machine is not decoded far enough to say whether it
- * has one, so this is `[play]`.
- *
- * The machine's side waits `AI_START_SECONDS` (lib/game/ai.ts), which is
- * longer — keep it that way, or its `begin` will be refused and the brain will
- * think a turn it has not started.
+ * The computer's side answers after `AI_START_SECONDS` (lib/game/ai.ts), which
+ * is longer.
  */
-export const TURN_START_FLOOR_SECONDS = 1
+export const TURN_START_FLOOR_SECONDS = 0.5
+
+/** Far under a step: a sum of steps that comes to the floor is not past it. */
+const ROUNDING = 1e-6
 
 export class Game {
   readonly players: Player[]
@@ -368,8 +360,9 @@ export class Game {
   private currentPlayerIndex = 0
   private turnNumber = 1
   private timeLeftSeconds: number
-  /** Seconds left of the pause at the top of the turn (TURN_START_SECONDS). */
-  private startingFor = TURN_START_SECONDS
+  /** Seconds the pause at the top of the turn has stood, null once the turn has
+   * begun (TURN_START_SECONDS). */
+  private startingSince: number | null = 0
   /**
    * How many PLAYERS the game is for — the exe's `[0x5206F0]`, not how many
    * sides stand on the map: the campaign is one player against two sides
@@ -616,16 +609,15 @@ export class Game {
    * before it starts counting (TURN_START_SECONDS).
    */
   get starting(): boolean {
-    return this.startingFor > 0
+    return this.startingSince !== null
   }
 
   /**
-   * Whether the beat will take an answer yet — false for its first
-   * TURN_START_FLOOR_SECONDS, so the card is always on screen long enough to
-   * be read.
+   * Whether the beat has stood long enough to take an answer: not until it is
+   * past TURN_START_FLOOR_SECONDS.
    */
   get startingSettled(): boolean {
-    return this.startingFor <= TURN_START_SECONDS - TURN_START_FLOOR_SECONDS
+    return this.startingSince === null || this.startingSince > TURN_START_FLOOR_SECONDS + ROUNDING
   }
 
   /** Begin the turn now: what any input does, and what the wait does on its
@@ -633,7 +625,7 @@ export class Game {
    * above still holds. */
   beginTurn(): boolean {
     if (!this.startingSettled) return false
-    this.startingFor = 0
+    this.startingSince = null
     return true
   }
 
@@ -649,7 +641,7 @@ export class Game {
    * through `beginTurn` like a player and gets the floor with it.
    */
   cutTurnStart(): void {
-    this.startingFor = 0
+    this.startingSince = null
   }
 
   /**
@@ -668,12 +660,16 @@ export class Game {
    * Advance the turn clock. Returns true exactly when this tick ran the
    * clock out — the caller ends the turn (and owns whatever ceremony that
    * involves).
+   *
+   * `startHeld` keeps the pause at the top of the turn from ending on its own;
+   * its time goes on, so one held past its end is over on the first tick free.
    */
-  tick(deltaSeconds: number): boolean {
-    // The turn has not started yet: the pause burns down instead of the
-    // clock, and nothing can run out.
-    if (this.startingFor > 0) {
-      this.startingFor = Math.max(0, this.startingFor - deltaSeconds)
+  tick(deltaSeconds: number, startHeld = false): boolean {
+    // The turn has not started yet: the pause runs instead of the clock, and
+    // nothing can run out.
+    if (this.startingSince !== null) {
+      this.startingSince += deltaSeconds
+      if (this.startingSince >= TURN_START_SECONDS && !startHeld) this.startingSince = null
       return false
     }
     if (this.timeLeftSeconds <= 0) return false
@@ -837,6 +833,6 @@ export class Game {
       break
     }
     this.timeLeftSeconds = this.turnSeconds
-    this.startingFor = TURN_START_SECONDS
+    this.startingSince = 0
   }
 }
