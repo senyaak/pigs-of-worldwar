@@ -1037,6 +1037,17 @@ and a mistake in it stops it. The remake handles every defect the same way
   `objects/gen-objects.md` § The pigs, `terrain/gen-ground.md` § The mirrored
   level; #544. Built as the exe has it for the pigs, in `dropPigs`; the
   mirrored ground is not built yet. No patch is written.
+- **A network game's custom level can have other hills on one machine.** The
+  host sends one seed so that every machine draws the same hills, and the front
+  end's particles keep off the shared random while a session is held (0x419230).
+  The pig on the PLAYER screen does not: while that screen is still leaving, its
+  idle draws from it (0x41907F), and the hills are the next two draws (0x41A83A).
+  It takes NEXT PLAYER pressed within 12 pictures of leaving a pig's row, the
+  start inside the screen's leaving, 21 or 17 pictures by the row, and the end
+  of the pig's idle clip between the two. Read in the exe, not seen in play.
+  Source: `terrain/gen-ground.md` § The generator and its seed; #925. A patch would
+  make the hills from the start's seed itself, whatever was drawn since. The
+  defect is not built yet: #1786 ([generated-level.md](generated-level.md)).
 - **A generated level's crates share one budget of busy draws.** The count
   of draws that met a busy tile starts at 0 once for the whole level and is
   never reset between crates (0x4532DE, 0x45351E, 0x4535DF); once it passes

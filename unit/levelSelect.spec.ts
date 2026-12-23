@@ -6,6 +6,8 @@
 import { test, expect } from '@playwright/test'
 
 import {
+  backToGenerate,
+  backToItems,
   FRESH_LEVEL_SELECT,
   Focus,
   ITEM_COUNT,
@@ -23,6 +25,7 @@ import {
   stepLevelSelect
 } from '../src/lib/game/levelSelect'
 import type { LevelSelect } from '../src/lib/game/levelSelect'
+import { GENERATE_ITEMS, GenerateItem } from '../src/lib/game/generateItems'
 import { DEFAULT_STATES } from '../src/lib/game/generated/customLevel'
 import { FIRST_FIELD_STATES } from '../src/lib/game/fieldConditions'
 import { LevelList } from '../src/lib/game/skirmishLevels'
@@ -136,4 +139,26 @@ test('coming from MULTI-PLAYER lights the first item; back from a skirmish, the 
   // exe: frontend/generate-cursor.md § Back from a skirmish, 0x427151..0x42721D
   // — record 28's row is written by nobody on the way back.
   expect(reopenLevelSelect(played)).toEqual(on(LevelItem.Strategy, 4))
+})
+
+test('#925 R1 BACK from the PLAYER screen of a generated level is RANDOM GENERATED LEVEL on the item chosen', { tag: '@nodata' }, () => {
+  for (let chosen: GenerateItem = 0; chosen < GENERATE_ITEMS; chosen++) {
+    const back = backToGenerate(chosen)
+    // exe: 0x42DA8F..0x42DAD2 — record 29 for any generated level, the CUSTOM
+    // items' too, whose record 46 it is not; 0x42A3F1..0x42A440 — record 28
+    // behind it, lit on GENERATE; no row is written on the way.
+    expect(back).toEqual({ item: LevelItem.Generate, focus: Focus.Generate, row: chosen, custom: false })
+    // exe: frontend/menus.js record 29 — its six rows, fetext 113..118.
+    expect(listRows(back, 2, DEFAULT_STATES, FIRST_FIELD_STATES).map((row) => row.text)).toEqual([113, 114, 115, 116, 117, 118])
+    // exe: 0x42D9A2..0x42D9B1 — BACK once more is record 28's items.
+    expect(leaveLevelList(back)).toEqual({ ...back, focus: Focus.Items })
+  }
+})
+
+test('#925 R1 a network game\'s host goes back to the items, not into the record beside', { tag: '@nodata' }, () => {
+  // exe: 0x42D83F..0x42D847 — record 28 whatever was picked; 0x42822C..0x428238
+  // — its own record comes beside it on the first row.
+  expect(backToItems(on(LevelItem.Strategy, 4, Focus.List))).toEqual(on(LevelItem.Strategy))
+  expect(backToItems(on(LevelItem.Generate, GenerateItem.DeathmatchRandom, Focus.Generate))).toEqual(on(LevelItem.Generate))
+  expect(backToItems({ item: LevelItem.Generate, focus: Focus.Custom, row: 8, custom: true })).toEqual(on(LevelItem.Generate))
 })

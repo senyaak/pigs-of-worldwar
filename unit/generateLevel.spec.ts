@@ -127,6 +127,17 @@ test.describe('R2 RANDOM starts a level from a fresh code', () => {
   })
 })
 
+test('#925 the launch of a code\'s level writes its set over THEME and no other row; a custom one writes none', { tag: '@nodata' }, () => {
+  // CHALKY, no code of this test's.
+  const rows = [1, 4, 2, 0, 2, 1, 2, 2]
+  // measured: 'HOGSOFWAR' is ground 3. exe: 0x41A756 — `[0x520748]`, which is
+  // the THEME row's state (frontend/custom-generated-level.md § The rows, row
+  // 1); 0x41A710..0x41A7C7 writes no other row's.
+  expect(launchFromCode('HOGSOFWAR', rows).states).toEqual([1, 3, 2, 0, 2, 1, 2, 2])
+  // exe: 0x41A7D0..0x41A8A7 — the rows are read there, none is written.
+  expect(launchFromCustom(rows, new FrontendRandom()).states).toEqual(rows)
+})
+
 test.describe('R2 CODE starts a level from a code the player types', () => {
   test('the code\'s first four letters do not count, and under four the hash starts from nothing', { tag: '@nodata' }, () => {
     // measured: 'ZZZZEFGHIJK' and 'Q9-*EFGHIJK' = 'ABCDEFGHIJK'; 'A' = 'PIG' = 'ABC'.
