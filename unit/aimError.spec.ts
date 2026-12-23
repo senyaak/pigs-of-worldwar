@@ -11,6 +11,7 @@ import {
   aimPushes,
   exeRange,
   isAimed,
+  lightPushes,
   pushedCharge
 } from '../src/lib/game/aimError'
 import type { AimShot } from '../src/lib/game/aimError'
@@ -164,4 +165,25 @@ test('the map id is the name table’s index, 0 for a name it lacks', { tag: '@n
   expect(aimMapId('ESTU')).toBe(25)
   expect(aimMapId('PLAY1')).toBe(44)
   expect(aimMapId('nowhere')).toBe(0)
+})
+
+test('#859 R2: the light branch — one draw in three adds nothing, else half the divisor each way on two coins', { tag: '@nodata' }, () => {
+  /** The pushes on these draws in turn, and how many were taken. */
+  const on = (rank: number, divisor: number, ...rolls: number[]): { push: ReturnType<typeof lightPushes>; drawn: number } => {
+    let drawn = 0
+    const push = lightPushes(divisor, rank, () => rolls[drawn++])
+    return { push, drawn }
+  }
+  const SCOUT = 8
+  // exe: ai/aim-error.md, 0x44705E..0x44706F — `rand % 3` of 0 ends it, one draw.
+  expect(on(GRUNT, 8, 0.33)).toEqual({ push: null, drawn: 1 })
+  // exe: 0x447075..0x4470A0 the pitch, a coin of 1 adds; 0x4470A7..0x4470DA the
+  // bearing, a coin of 1 adds to the word, which is a push of −4 off it.
+  expect(on(GRUNT, 8, 0.34, 0.5, 0.5)).toEqual({ push: { charge: 0, pitch: 4, bearing: -4 }, drawn: 3 })
+  expect(on(GRUNT, 8, 0.99, 0.49, 0.49)).toEqual({ push: { charge: 0, pitch: -4, bearing: 4 }, drawn: 3 })
+  // …half truncated: a tier 3's 5 is 2.
+  expect(on(3, 5, 0.99, 0.5, 0.49)).toEqual({ push: { charge: 0, pitch: 2, bearing: 2 }, drawn: 3 })
+  // exe: 0x447046..0x44705C — a SCOUT's first draw is a coin.
+  expect(on(SCOUT, 7, 0.49)).toEqual({ push: null, drawn: 1 })
+  expect(on(SCOUT, 7, 0.5, 0.5, 0.5).push).toEqual({ charge: 0, pitch: 3, bearing: -3 })
 })

@@ -14,6 +14,7 @@
 //
 // Pure, game space, Y-DOWN — like the rest of lib/game.
 
+import type { ExePoint } from './aimFlight'
 import type { WaterMemo } from './pathgrid'
 import type { TerrainQuery } from './terrain'
 import { isPickup, pickupBox } from './obstacles'
@@ -60,6 +61,14 @@ export const BODY_OVER_FEET = PIG_HALF[1]
  * is `BODY_OVER_FEET` above them.
  */
 export const exeBodyY = (soles: number): number => Math.trunc(BODY_OVER_FEET - soles)
+
+/** **A pig's body as the aim's words**: where it stands, its height the
+ * body's (0x4458B9..0x44592F, 0x445A61..0x445ADF). */
+export const bodyPoint = (at: { x: number; y: number; z: number }): ExePoint => ({
+  x: Math.trunc(at.x),
+  y: exeBodyY(at.y),
+  z: Math.trunc(at.z)
+})
 
 /** Bit 6 of the tile flag byte: a mine (`terrain/notes.md`). */
 const MINE_BIT = 0x40

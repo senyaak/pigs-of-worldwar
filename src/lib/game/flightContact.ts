@@ -57,7 +57,7 @@ const between = (from: Vec, to: Vec, t: number): Vec => ({
 
 /** Whether a face looks up enough to be landed on: the gate 0x479AD0's 0.65
  * (0x479B04..0x479B1A). Up is −y. */
-const looksUp = ({ normal }: Roof): boolean => -normal.y >= LANDS_ON
+export const looksUp = ({ normal }: Roof): boolean => -normal.y >= LANDS_ON
 
 /**
  * The way of a pig's feet from `from` to `to`, in the air at `motion`, up to the

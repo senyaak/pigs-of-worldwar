@@ -25,6 +25,11 @@
 //
 // The contact stops the feet on the top they met, and the lift then raises them
 // clear of anything else the body is in.
+//
+// The ground is met with the corners of the pig's box, as by any pig in the air
+// (lib/game/pigGround.ts), and answered before anything else met with it: the landscape's
+// contact is the last found and the first delivered (0x4076C5, 0x409D24..0x409D37). The
+// pig is put on the ground under its centre (0x47188F).
 
 import { CanopyBodyKind, CanopyTouch, topOf, touchOf, touches } from './canopyContact'
 import type { CanopyBody } from './canopyContact'
@@ -37,6 +42,7 @@ import { ANIM, restingY } from './locomotion'
 import { fallDrop, landDrop } from './parachute'
 import type { DropState } from './parachute'
 import type { Pickup } from './pickups'
+import { pigOnGround } from './pigGround'
 import type { Point } from './pose'
 import { DAMAGE_UNIT } from './projectile'
 import type { Random } from './random'
@@ -91,7 +97,7 @@ export interface CanopyWorld {
  *
  * `[gap]` Two bodies touched in one frame reach the exe's handler one after the
  * other, and the first one to end the canopy decides (0x4A8B00): that order is
- * not read. Here a top is taken before a side.
+ * not read, the ground's before both apart. Here a top is taken before a side.
  */
 export function descendPig(
   drop: DropState,
@@ -118,6 +124,9 @@ export function descendPig(
   for (const { body, touch } of met) {
     if (touch === CanopyTouch.Passed && body.kind === CanopyBodyKind.Pickup) world.passed(pig, body.id)
   }
+  if (pigOnGround(world.query, { x, y: drop.y, z }, (atX, atZ) => restingY(world.query, atX, atZ)) !== null) {
+    return over(ground, { touchdown: Touchdown.Ground })
+  }
   const tops = met.filter(({ touch }) => touch === CanopyTouch.Landed).map(({ body }) => body)
   // Y counts down: the highest top is the smallest.
   const on = tops.reduce<CanopyBody | null>(
@@ -130,7 +139,6 @@ export function descendPig(
     return over(y, { touchdown: Touchdown.Object })
   }
   if (met.some(({ touch }) => touch === CanopyTouch.Lost)) return over(at.y, { touchdown: Touchdown.Lost, vy })
-  if (drop.y >= ground) return over(ground, { touchdown: Touchdown.Ground })
   pig.position = { x, y: drop.y, z }
   return null
 }

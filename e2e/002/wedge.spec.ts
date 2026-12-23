@@ -54,8 +54,9 @@ test('coming down on a wall tile it SETTLES, and is then thrown out', () => {
   const field = new ObstacleField(parsePog(mapFile('CAMP.POG')))
   const at = tileAt(query, 43, 17)
   const state = createLocomotion(query, at.x, at.z, 0)
-  // Slid off the rise onto it: in the air, with a walk's worth of speed.
-  state.airborne = { vy: 0, vx: 120, vz: 120, bouncing: false, pushIn: null }
+  // Slid off the rise onto it: in the air, with a walk's worth of speed, and long enough
+  // for the ground to land it (exe: 0x4770DD, a count over 2).
+  state.airborne = { vy: 0, vx: 120, vz: 120, bouncing: false, pushIn: null, counted: 3 }
 
   let settled = false
   let settledBy = 0

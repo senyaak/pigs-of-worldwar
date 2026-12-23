@@ -13,7 +13,8 @@
 // dashboard's map of Team Lard's blips (lib/game/scanner.ts); the snow and
 // rain for how a camera turn drags them (renderer/src/three/weather.ts); the
 // battle's animals for a bird's wings (lib/game/animalFlock.ts); the brain for
-// the guided missile's pitch (lib/game/guidedPatch.ts); a network battle's
+// the guided missile's pitch (lib/game/guidedPatch.ts) and a pillbox gunner's
+// (lib/game/pillboxPatch.ts); a network battle's
 // records for the flush's slot (lib/game/network/records.ts) and its
 // departures for the line's draw (lib/game/battle/departure.ts); the brain for
 // its re-think with nobody to target (lib/game/grunt.ts); a breaking building's
@@ -79,6 +80,14 @@ export interface Patches {
    */
   readonly guidedPitch: boolean
   /**
+   * **A computer pillbox gunner fires at a target more than 45° below his
+   * barrel too** (lib/game/pillboxPatch.ts): the pitch the brain hands the fire
+   * is raised to the barrel's floor, −0x200, where the exe hands it the line
+   * from the hinge, as the pillbox faces when he aims, and under −0x205 the
+   * fire does not come within 5 of it.
+   */
+  readonly pillboxPitch: boolean
+  /**
    * **A missed flush replays nothing stale** (lib/game/network/records.ts,
    * `flushRecords`): the flush at the end of a turn puts the count back to 0
    * and lets the slot index run on, where the exe puts both back to 0 while
@@ -118,6 +127,7 @@ export const SHIPPED_PATCHES: Patches = {
   weatherSeam: false,
   birdWings: false,
   guidedPitch: false,
+  pillboxPitch: false,
   flushSlot: false,
   departureDraw: false,
   rethinkTarget: false,
