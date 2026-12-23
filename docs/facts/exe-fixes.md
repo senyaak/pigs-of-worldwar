@@ -312,6 +312,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `army/header-fields.md`; #805. Built as the exe has it: `takeEngineSound` in
   `audio/armySound.ts`, pinned by `unit/armySound.spec.ts`. The patch of the
   defect above mends this one too. None is written.
+- **MASTER moved on OPTIONS turns the front end's music up.** The step sets the
+  music's level again, so that the piece playing follows the new MASTER, but
+  at 100 (0x42B44F..0x42B451) where the piece's own level is 60 (0x426D43,
+  0x427595). So Track02 jumps to full times MASTER, a step down included, and
+  is back at 60 only when the keeper next plays it. Source: `anim/cd-music.md`
+  § The level; #879. Built as the exe has it: `applyArmySound` in
+  `audio/armySound.ts`, `MASTER_STEP_MUSIC` in `lib/game/volumeControl.ts`,
+  pinned by `unit/musicLevel.spec.ts` R1 ([music.md](music.md)). A patch would
+  set the piece's own 60. None is written.
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes
   the loaded team's keys and pad buttons the ones in force only while the
   rebound flag `[0x51AC54]` is clear (0x42C4E2); with it set the copy runs the
@@ -482,10 +491,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   hand, the aim-up key pressed, until the turn ends: no gesture and no heal.
   Source: `ai/late-drop.md` § The fire's pitch step (senyaak/pigs-disasm#905);
   #611. Built as the exe has it: the brain hands the fire the throw's aim
-  (`lib/game/grunt.ts`), the fire waits on the pitch (`lib/game/fireStep.ts`),
-  pinned by `unit/computerFire.spec.ts`; the remake's sights still hold such
-  a weapon at 0x200 ([computer-walk.md](computer-walk.md) § The turn round
-  it). No patch is written.
+  (`lib/game/grunt.ts`), the fire waits on the pitch (`lib/game/fireStep.ts`)
+  and the sights hold the aim at 0 (`lib/game/sights.ts`), pinned by
+  `unit/computerFire.spec.ts` and `unit/aimless.spec.ts`. No patch is
+  written.
 - **A computer's charge pushed below 0 by its aim error comes back full**:
   the clamp at 0x446EC9 is unsigned. Source: PR #459.
 - **Possibly: the ground walk misses ground a segment dips under between two
@@ -645,7 +654,7 @@ and a mistake in it stops it. The remake handles every defect the same way
   Source: `movement/pig-contact.md` § The friction cap with a second body; #194.
   Built as the exe has it: `surfaceImpulse` in `lib/game/contactResponse.ts`, for
   a loose piece of scenery and a pig in the air, and `respondPigToBody` in
-  `lib/game/pigContact.ts`, which nothing calls yet (#769).
+  `lib/game/pigContact.ts`, for two pigs in the air (#769).
 - **A box met on a z face is touched on the opposite face.** 0x403320 works out
   where the line to the overlap goes through the met box, and for a z face
   writes the point with the sign of z turned round (0x403C46..0x403C52,
@@ -1026,6 +1035,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   LECPROD and BHILL, lit. Source: `frontend/skirmish-level-select.md`; #701.
   Built as the exe has it: the level list opened for two in
   `renderer/src/main.ts` (`NET_SIDES`). No patch is written.
+- **Whether a blast throws a crate still under its canopy is the heap's.** The
+  sweep's gate on what it may throw reads the byte `[obj+0x89]` (0x40A2C8), which
+  only a breakable has. On a pickup it is a byte of the pointer to its canopy
+  (`[obj+0x88]`), so such a crate is thrown when that byte of the address the
+  canopy was given happens to be 0. Source: `weapons/fire/phantom-sweep.md` § What
+  the type switch spares; #1075. The core keeps no heap and never throws one: `lib/game/crateWorld.ts`, `sweepable`
+  ([thrown-crate.md](thrown-crate.md)). No patch is written.
 - **A hoofprint outlives its turn.** A mark on the ground keeps the battle
   clock of its birth (0x44B2F2) and its life left is birth + life − clock
   (0x44B440), while `Game::NextTurn` puts that clock back to 0 (0x48F4E5): a

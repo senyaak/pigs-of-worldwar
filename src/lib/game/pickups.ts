@@ -23,6 +23,7 @@
 import { PROPOINT_TYPE, boxOf, isPickup, orientedOf } from './obstacles'
 import type { Obstacle } from './obstacles'
 import { overlap } from './orientedBox'
+import type { Vec } from './orientedBox'
 import { pigBoxOn } from './pigBox'
 import type { MapObject } from '../formats/pog'
 import { skillFromCrate } from './skills'
@@ -82,14 +83,14 @@ export function pickupsOf(objects: MapObject[]): Pickup[] {
 }
 
 /**
- * Whether a pig standing here has walked into this crate: its box
- * (lib/game/pigBox.ts) against the crate's own, box against box
- * (`movement/collision-box.md`, 0x402610), which it is free to be inside of
- * because a pickup is kept out of the collision world. Across the ground only:
- * the pig is asked as if it stood at the crate's foot.
+ * Whether a pig with its feet at `feet`, game space, has walked into this crate:
+ * its box (lib/game/pigBox.ts) against the crate's own, box against box, up and
+ * down as well as across (`movement/collision-box.md`, 0x402610). So one on a roof
+ * is not taken from the ground under it. The pig is free to be inside it because a
+ * pickup is kept out of the collision world.
  */
-export function reached(pickup: Pickup, x: number, z: number): boolean {
-  return overlap(pigBoxOn({ x, y: pickup.body.bottom, z }), orientedOf(pickup.body))
+export function reached(pickup: Pickup, feet: Vec): boolean {
+  return overlap(pigBoxOn(feet), orientedOf(pickup.body))
 }
 
 /**

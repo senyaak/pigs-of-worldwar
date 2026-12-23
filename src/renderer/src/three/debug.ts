@@ -389,10 +389,10 @@ export interface DebugParts {
   paintAmbient: (live: boolean) => void
   /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
   ambient: () => AmbientView | null
-  /** …and the crate a downed one let fall, while it falls or sinks
-   * (lib/game/wreckCrates.ts): its record's id, its centre and its frames of
+  /** …and every crate a blast threw or a downed one let fall, while it flies or
+   * sinks (lib/game/wokenCrates.ts): its record's id, its centre and its frames of
    * sinking left (e2e/002/ambient-airship-wreck.spec.ts). */
-  wreckCrates: () => { id: number; x: number; y: number; z: number; sinking: number }[]
+  wokenCrates: () => { id: number; x: number; y: number; z: number; sinking: number }[]
   /** Let a gun's round go from no muzzle, at a point of game space on the exe's
    * aim, as a super grenade's burst lets its ten go (lib/game/bullets.ts,
    * `Bullets.release`): what can reach the ambient airship high over the map
@@ -711,7 +711,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
           ? { x: node.position.x, y: node.position.y, z: node.position.z, yaw: node.rotation.y }
           : null
       },
-      /** What the acting pig is carrying, in the order it picked things up:
+      /** What the acting pig is carrying, in its slots' order, rising by skill:
        * the skill's id, its name, and how many (−1 is unlimited, which is
        * everything on the training ground). */
       carrying: () =>
@@ -840,7 +840,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       ambientDrawn: () => parts.ambientDrawn(),
       paintAmbient: (live: boolean) => parts.paintAmbient(live),
       ambient: () => parts.ambient(),
-      wreckCrates: () => parts.wreckCrates(),
+      wokenCrates: () => parts.wokenCrates(),
       looseRound: (skill: number, at: { x: number; y: number; z: number }, aim: number) => parts.looseRound(skill, at, aim),
       /** The animals, read off what the scene draws, and the engine's. */
       animalsDrawn: () => parts.animalsDrawn(),
@@ -969,9 +969,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
           // A mesh the view has switched off is still a child: held back by the
           // script, or a crate taken on the proving ground (three/props.ts, `show`).
           visible: mesh.visible,
-          // …and WHEN it is drawn. Not decoration: CAMP's house has twelve pairs
-          // of coplanar wall faces, and a FIXED draw order is the whole of why
-          // they stop flickering (three/props.ts).
+          // …and WHEN it was drawn in the last view, which says which of two
+          // faces in one plane shows (three/sortList.ts).
           order: mesh.renderOrder,
           // What it is drawn in, off the mesh's own materials.
           maps: drawnMaps(mesh),

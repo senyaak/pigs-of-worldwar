@@ -19,6 +19,13 @@
 // slots that carry it (lib/game/deathSpill.ts), and the skill menu orders by
 // it (#407).
 //
+// The slots lie in rising skill order: the exe re-sorts them (`resort` below)
+// at seven places and no other (`skills/slot-resort.md`) — a kit copied in
+// (0x466D10, the respawn's 0x46748A; lib/game/kits.ts), a NEW slot from a crate
+// (0x4657CE), a slot spent to nothing (0x4697CC, the healing hands' 0x47BDDE),
+// and a theft, on the thief (0x47C652) and on the victim (0x47C6A9). A crate
+// that adds to a slot already held re-sorts nothing.
+//
 // An amount of −1 is UNLIMITED, and it is contagious: a slot already at −1
 // stays there, and anything given while the training flag is up arrives as
 // −1 (0x465625). On the training ground nothing runs out, which is what
@@ -32,6 +39,9 @@ export const MAX_SLOTS = 15
 /** An amount that never runs down. */
 export const UNLIMITED = -1
 
+/** The most a slot holds after a re-sort (0x469060..0x469067). */
+export const MOST_AFTER_RESORT = 99
+
 export interface Slot {
   /** Skill id — lib/game/skills.ts names them. */
   skill: number
@@ -44,6 +54,19 @@ export interface Slot {
    * too and has no such byte.
    */
   gained?: boolean
+}
+
+/**
+ * **The re-sort 0x468F80**, in place: the slots in rising skill order, a slot
+ * of skill 0 left out (0x469056), an amount above 99 cut to 99
+ * (0x469060..0x469067), and each slot's byte +8 going with it
+ * (0x46906D..0x469070). Which events call it is in this file's head: between
+ * two of them a slot a crate added to may hold more than 99.
+ */
+export function resort(slots: Slot[]): void {
+  const kept = slots.filter((slot) => slot.skill !== 0).sort((a, b) => a.skill - b.skill)
+  for (const slot of kept) slot.amount = Math.min(slot.amount, MOST_AFTER_RESORT)
+  slots.splice(0, slots.length, ...kept)
 }
 
 /** What happened when something was offered to a pig. */
@@ -62,7 +85,8 @@ export type GiveResult =
  *
  * The order is the exe's: look for a slot with this skill first and add to
  * it, and only take a new slot if there is none. `UNLIMITED` given, or
- * already held, wins over any count.
+ * already held, wins over any count. Only a new slot re-sorts them (0x4657CE);
+ * a stack leaves the order alone, and its amount uncapped.
  */
 export function give(slots: Slot[], skill: number, amount: number): GiveResult {
   const held = slots.find((slot) => slot.skill === skill)
@@ -80,6 +104,7 @@ export function give(slots: Slot[], skill: number, amount: number): GiveResult {
   if (slots.length >= MAX_SLOTS) return 'full'
   // A new slot is one filled in the battle: its byte is written 1 (0x4657B6).
   slots.push({ skill, amount, gained: true })
+  resort(slots)
   return 'taken'
 }
 
@@ -107,7 +132,8 @@ export function clearSlots(slots: Slot[]): void {
 }
 
 /** Spend one of `skill`. Unlimited slots never run down; a slot that hits
- * zero is dropped, which is what leaves the pig with nothing to select. */
+ * zero is dropped, which is what leaves the pig with nothing to select, and the
+ * rest are re-sorted (0x4697CC; the healing hands' own spend, 0x47BDDE). */
 export function spend(slots: Slot[], skill: number): boolean {
   const index = slots.findIndex((slot) => slot.skill === skill)
   if (index < 0) return false
@@ -115,6 +141,9 @@ export function spend(slots: Slot[], skill: number): boolean {
   if (slot.amount === UNLIMITED) return true
   if (slot.amount <= 0) return false
   slot.amount -= 1
-  if (slot.amount === 0) slots.splice(index, 1)
+  if (slot.amount === 0) {
+    slots.splice(index, 1)
+    resort(slots)
+  }
   return true
 }

@@ -33,7 +33,6 @@ import {
   ROW_TEXT,
   MODE_TEXT,
   VOICES_TEXT,
-  VOLUME_TITLE,
   VolumeRow,
   VolumeVerb,
   knobX,
@@ -78,21 +77,16 @@ const KNOB_SIZE = 48
 const SHADES = ['vollit01', 'vollit02', 'vollit03']
 
 /**
- * The words' boxes, in pixels at rest, and they ride `scaleY(y)` — the
+ * The rows' boxes, in pixels at rest, and they ride `scaleY(y)` — the
  * update writes the panel's cell as the box origin (0x425048..0x425058).
- * Out of `.data` in the frontend's 1024×820, squeezed:
+ * They are kind 7's item records 35..38 at 0x4C1728, in the frontend's
+ * 1024×820, squeezed, at an origin of x 0 (0x425048, `ui/itemBox.ts`): x 208.
+ * Their drawer switches the printer to mode 0, LEFT at the box's edge, before
+ * it prints the label (0x429598 → 0x431B90).
  *
- * - the TITLE is kind 7's own string box, (380, 510) 160+80 wide (0x4C1548,
- *   0x4C15A8, 0x4C1608 at index 7), and is CENTRED across it, the
- *   frontend's alignment mode 2. The exe's title printer never prints it
- *   (`docs/facts/menu.md`, the `[gap]` on this screen), and the x still
- *   carries the main menu's −25;
- * - the ROWS are kind 7's item records 35..38 at 0x4C1728, at an origin of x
- *   0 (0x425048, `ui/itemBox.ts`): x 208. Their drawer switches the printer
- *   to mode 0, LEFT at the box's edge, before it prints the label
- *   (0x429598 → 0x431B90).
+ * The rows are the panel's only words: the title printer leaves kind 7 at
+ * once (0x428B73; `frontend/volume-control-title.md`).
  */
-const TITLE_BOX = { x: 212, y: 298, width: 150 }
 const ROW_BOXES = itemBoxes(ItemKind.Volume)
 /**
  * A row's VALUE is printed after its label on the same line, seven spaces on:
@@ -105,8 +99,8 @@ const VALUE_GAP = '       '
  * prints and wraps past 100 (0x4295A4..0x4295B6); the lit row's value is
  * printed in colour 200 above 30 and 20 at or below it (0x4295D3..0x4295DD) —
  * the light shade and the dark one. Everything else on the panel is printed
- * in (120, 120, 80), the light shade, and the title in (100, 100, 60), the
- * plain one (0x42956F..0x429582; `frontend/words-and-boxes.md` for the mean).
+ * in (120, 120, 80), the light shade (0x42956F..0x429582;
+ * `frontend/words-and-boxes.md` for the mean).
  */
 const FLASH_WRAP = 100
 const FLASH_DARK_AT = 30
@@ -371,15 +365,8 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
     }
   }
 
-  /** The title and the four rows, MODE and VOICES with their values. */
+  /** The four rows, MODE and VOICES with their values. */
   function wordsOf(context: CanvasRenderingContext2D, fonts: OverlayFonts, ride: number): void {
-    const title = feText(VOLUME_TITLE)
-    fonts.plain.draw(
-      context,
-      title,
-      Math.round(TITLE_BOX.x + (TITLE_BOX.width - fonts.plain.measure(title)) / 2),
-      TITLE_BOX.y + ride
-    )
     ROW_BOXES.forEach((box, row) => {
       const label = feText(ROW_TEXT[row as VolumeRow])
       const left = box.x

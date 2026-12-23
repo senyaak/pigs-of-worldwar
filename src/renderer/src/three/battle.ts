@@ -88,6 +88,7 @@ import { createJetpackArt } from './jetpackArt'
 import { buildFog } from './fog'
 import { buildSky } from './sky'
 import { advanceSkyFade, createSkyFadeClock } from './skyFade'
+import { orderEachView } from './sortList'
 import { fieldSquad } from './squad'
 import type { SoldierArt } from './squad'
 import { dressGround, layGround } from './terrain'
@@ -365,6 +366,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   // the training map the dummies and the gate.
   const props = made.keep(buildMapProps(assets.objects, assets.props))
   root.add(props.group)
+  made.keep(orderEachView(host.scene, props.order))
   // What could stand between the camera and the pig (`battle/seeThrough.ts`).
   const blockers = buildBlockers(assets)
 
@@ -534,7 +536,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   const remainsArt = made.keep(createRemainsArt(root, (name) => props.spawn(name)))
   /** …and the DISGUISES — a bush where a hidden pig stands
    * (three/decoyArt.ts). */
-  const decoyArt = made.keep(createDecoyArt(root, (name) => props.spawn(name)))
+  const decoyArt = made.keep(createDecoyArt(root, (name) => props.spawn(name), props.sorted))
   /** …and the MOUNTS: a hull driven, a gun turned, and the barrel hung on
    * each that has one (three/mountArt.ts). */
   const mountArt = made.keep(createMountArt(assets.objects, props))
@@ -732,8 +734,9 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // …all but the one the barrel cam looks along (lib/game/hiddenBarrel.ts).
     mountArt.hideBarrel(state.now.hiddenBarrel)
     // …and every sail, pump arm and radar dish as it has turned
-    // (lib/game/turningPieces.ts), and every breakable knocked loose where its body
-    // is, turned as it is (lib/game/wokenPieces.ts).
+    // (lib/game/turningPieces.ts), and every breakable knocked loose and every
+    // crate thrown where its body is, turned as it is (lib/game/wokenPieces.ts,
+    // lib/game/wokenCrates.ts).
     for (const one of state.now.turning) props.pose(one.id, one)
     for (const one of state.now.loose) props.pose(one.id, one)
     // …and every strike airship where it has flown to (lib/game/airships.ts).

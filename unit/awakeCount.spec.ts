@@ -10,7 +10,7 @@
 import { test, expect } from '@playwright/test'
 
 import { createAirDrops } from '../src/lib/game/airDrop'
-import { createWreckCrates } from '../src/lib/game/wreckCrates'
+import { createWokenCrates } from '../src/lib/game/wokenCrates'
 import type { Anim } from '../src/lib/game/anim'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { awakeCount } from '../src/lib/game/battle/awake'
@@ -120,7 +120,7 @@ const world = (
   const missileWorld = { ...blastWorld, obstacles: NO_OBSTACLES, crates, mines, pose: hand, shells: () => [] }
   const lobWorld = { ...blastWorld, pose: hand, obstacles: new ObstacleField([]), mines }
   const state = createState(game, query, () => false)
-  const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: new ObstacleField([]), mines, training: false, random: () => 0 }, emit)
+  const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: new ObstacleField([]), mines, training: false }, emit)
   const clip = dyingClip()
   const parts = {
     game,
@@ -136,8 +136,22 @@ const world = (
     homing: createHoming(missileWorld, emit),
     indoors: { all: () => hulls as unknown as Building[] },
     airDrops: createAirDrops({ groundOf: () => 0, at: () => ({ x: 0, y: 0, z: 0 }) }, emit),
-    wreckCrates: createWreckCrates(
-      { ground: () => 0, isWater: () => false, landed: () => {}, sank: () => {}, rand: () => 0 },
+    wokenCrates: createWokenCrates(
+      {
+        ground: { height: () => 0, normal: () => ({ x: 0, y: -1, z: 0 }), tileType: () => 0 },
+        isWater: () => false,
+        bodyOf: (id) => ({ id, at: { x: 0, y: -1000, z: 0, turn: { x: 0, y: 0, z: 0, w: 1 } }, half: [96, 96, 128] }),
+        sweepable: () => [],
+        solids: () => [],
+        pigs: () => [],
+        woke: () => 0,
+        moved: () => {},
+        touched: () => {},
+        met: () => false,
+        landed: () => {},
+        sank: () => {},
+        rand: () => 0
+      },
       emit
     ),
     woken: createWokenPieces(looseWorld(pieces), emit),

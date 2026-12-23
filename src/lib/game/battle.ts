@@ -19,7 +19,7 @@
 
 import type { Aftermath } from './aftermath'
 import type { AirDrops } from './airDrop'
-import type { WreckCrates } from './wreckCrates'
+import type { WokenCrates } from './wokenCrates'
 import type { Anim } from './anim'
 import { aftermathBeat, payScriptStep } from './battle/aftermathBeat'
 import { ambientGate } from './battle/ambientGate'
@@ -46,8 +46,9 @@ import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { offerSelection, selectionBeat } from './battle/selection'
-import { flyIntoWalker, runIntoPigs, stepIntoWalkers } from './battle/homeThrow'
+import { runIntoPigs, stepIntoWalkers } from './battle/homeThrow'
 import { dropPig, pigsNearPieces } from './battle/loosePigs'
+import { meetPigs } from './battle/pigMeeting'
 import { runIntoPieces } from './battle/pieceBump'
 import { awakeCount } from './battle/awake'
 import { hurtWatchBeat, offerHurtWatchKey } from './battle/hurtWatch'
@@ -207,8 +208,8 @@ export interface BattleParts {
   effects: EffectField
   numbers: DamageNumbers
   airDrops: AirDrops
-  /** The downed ambient airship's crate, falling or sinking (lib/game/wreckCrates.ts). */
-  wreckCrates: WreckCrates
+  /** Every pickup a blast threw or a wreck let fall, flying or sinking (lib/game/wokenCrates.ts). */
+  wokenCrates: WokenCrates
   dropIn: DropIn
   /** A death match's pigs coming back, and their points freed as they drop
    * in (lib/game/respawn.ts). */
@@ -596,15 +597,15 @@ export interface Battle {
    * Whether this pig is OFF THE GROUND — for anybody but the acting one that is
    * `tumbles.has`, and for the acting one it is the flight the battle drives
    * itself. One question, one answer, because a caller that has to know which
-   * kind of pig it is holding will get it wrong (lib/game/tumble.ts, `barge`).
+   * kind of pig it is holding will get it wrong.
    */
   aloft(pig: Pig): boolean
   /** Whether this pig is climbing in, its body out of the physics, and so out of
    * every blast's sweep (lib/game/battle/doorCut.ts, `climbingIn`). */
   climbingIn(pig: Pig): boolean
-  /** A pig in the air has run into another: whether that one, walking home, is
-   * what answers it (lib/game/battle/homeThrow.ts `flyIntoWalker`). */
-  flyIntoWalker(flyer: Pig, flight: LocomotionState, met: Pig): boolean
+  /** What a pig in the air makes of every other it touches, its flight just stepped
+   * (lib/game/battle/pigMeeting.ts). */
+  meetPigs(flyer: Pig, flight: LocomotionState): void
   /** Every pig a loose piece of scenery can meet, and the one whose floor has gone
    * dropped (lib/game/battle/loosePigs.ts). */
   pigsNearPieces(): PigNear[]
@@ -648,6 +649,9 @@ export function createBattle(parts: BattleParts): Battle {
    * one that answers true has the frame to itself, and nothing after it runs.
    */
   const frame = (delta: number): void => {
+    // The battle clock runs, hundredths (`[0x520878]`), the opening drop and the end
+    // of the game included: what times the contacts of two pigs is read in both.
+    state.clock += delta * 100
     // The level's opening drop, and the first turn's card the frame it lands.
     if (openingDrop(core, delta)) return
     // The mission over: the tour of the survivors (mode 2).
@@ -721,9 +725,7 @@ export function createBattle(parts: BattleParts): Battle {
     // point, in every mode as the exe's world step asks (lib/game/battle/objectives.ts).
     watchObjectives(core)
 
-    // The battle clock runs, hundredths (`[0x520878]`).
-    state.clock += delta * 100
-    // …and so does the press view's hold: the beats below return early, and a
+    // The press view's hold runs too: the beats below return early, and a
     // MEDIC's or a HIDE's view is held through the end-of-turn one.
     state.press = pressTicks(state.press, delta)
     // …and the camera a blast took, in every beat, the hand on it first
@@ -898,7 +900,7 @@ export function createBattle(parts: BattleParts): Battle {
     spin: (pig, amount) => spin(core, pig, amount),
     airDrop: (pig, at, heading) => airDrop(core, pig, at, heading),
     still: (pig) => still(core, pig),
-    flyIntoWalker: (flyer, flight, met) => flyIntoWalker(core, flyer, flight, met),
+    meetPigs: (flyer, flight) => meetPigs(core, flyer, flight),
     pigsNearPieces: () => pigsNearPieces(core),
     dropPig: (id) => dropPig(core, id),
     awakeBodies: () => awakeCount(core),

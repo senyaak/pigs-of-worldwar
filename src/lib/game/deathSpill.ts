@@ -8,18 +8,16 @@
 // (0x468477) while the bearing is under 0x1000 (0x46846B). Each holds its
 // slot's skill and amount, 0x84 out from the body along the bearing through
 // the polar helper 0x44E620 (cos into x, sin into z, each cut toward zero off
-// the exe's tables: 132 at bearing 0, 131 at the others), at the body's height; the
+// the exe's tables: 132 at bearing 0, 131 at the others), at the body's height and
+// turned about the vertical by that bearing (0x4684DA, 0x46444D); the
 // bearing moves 0x400 only after a crate is made (0x468504). So the first FOUR
 // slots the pig filled in the battle come out, at bearings 0, 0x400, 0x800 and
 // 0xC00, and the rest of the inventory is gone with it.
 //
 // The byte is the slot's `gained` (lib/game/inventory.ts): a crate's or a
-// theft's new slot, never the kit. The exe's slots are always in rising skill
-// order — the re-sort 0x468F80 runs after the kit copy (0x466D10), every new
-// slot (0x4657CE), a theft (0x47C652) and a slot spent to nothing, carrying the
-// byte with its slot (0x46906D..0x469070; `skills/shockwave-held.md`) — while
-// the remake's keep the order they were filled in. So "the first four in slot
-// order" is taken here as the four lowest skills among the marked slots.
+// theft's new slot, never the kit. The slots lie in rising skill order (the
+// re-sort 0x468F80, `resort` in lib/game/inventory.ts), so the first four are
+// the four lowest skills among the marked ones.
 //
 // Pure: the slots and the body's x and z in, the crates to make out. When it
 // runs is the corpse's (lib/game/corpses.ts); where a crate goes on the field
@@ -44,7 +42,7 @@ export interface Spilled {
   /** World x and z, the body's whole-number position plus the offset. */
   x: number
   z: number
-  /** The exe bearing it lies along, in 4096ths. */
+  /** The exe bearing it lies along and is turned by, in 4096ths. */
   bearing: number
 }
 
@@ -69,7 +67,7 @@ export function spillOf(slots: readonly Slot[], x: number, z: number): Spilled[]
   if (!insideDropBox(x, z)) return []
   const bx = Math.trunc(x)
   const bz = Math.trunc(z)
-  const marked = slots.filter((slot) => slot.gained === true).sort((a, b) => a.skill - b.skill)
+  const marked = slots.filter((slot) => slot.gained === true)
   const crates: Spilled[] = []
   let bearing = 0
   for (const slot of marked) {

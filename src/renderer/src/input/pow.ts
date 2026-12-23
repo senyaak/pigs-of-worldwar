@@ -108,7 +108,7 @@ export interface DebugHooks {
      * (lib/game/battle/selection.ts). */
     selecting: boolean
   }
-  /** What the acting pig is carrying, in pickup order — skill id, name and
+  /** What the acting pig is carrying, rising by skill — skill id, name and
    * amount, where −1 means unlimited (lib/game/inventory.ts). */
   carrying(): { skill: number; name: string; amount: number }[]
   /** The skill in hand, chosen out of the menu, or null. */
@@ -347,10 +347,10 @@ export interface DebugHooks {
   paintAmbient(live: boolean): void
   /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
   ambient(): AmbientView | null
-  /** …and the crate a downed one let fall, while it falls or sinks
-   * (lib/game/wreckCrates.ts): its record's id, its centre, game space, and its
+  /** …and every crate a blast threw or a downed one let fall, while it flies or
+   * sinks (lib/game/wokenCrates.ts): its record's id, its centre, game space, and its
    * frames of sinking left. */
-  wreckCrates(): { id: number; x: number; y: number; z: number; sinking: number }[]
+  wokenCrates(): { id: number; x: number; y: number; z: number; sinking: number }[]
   /** Let `skill`'s round go from no muzzle at `at`, game space, on the exe's
    * `aim` — 0x400 straight up — and no heading (lib/game/bullets.ts,
    * `Bullets.release`): false when `skill` is not a gun. */

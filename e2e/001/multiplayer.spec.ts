@@ -311,8 +311,9 @@ test('the battle is for two players: every pig is built from its family', async 
     const family = recordFor(pig.pigClass, 2)
     expect(pig.record, `class ${pig.pigClass}`).toBe(family)
     expect(pig.health, `class ${pig.pigClass}`).toBe(FAMILY_HEALTH.get(family))
+    // exe: skills/slot-resort.md, 0x466D10 — re-sorted by skill once copied.
     expect(pig.carrying, `class ${pig.pigClass}`).toEqual(
-      (FAMILY_KIT.get(family) ?? []).map(([skill, amount]) => ({ skill, amount }))
+      (FAMILY_KIT.get(family) ?? []).map(([skill, amount]) => ({ skill, amount })).sort((a, b) => a.skill - b.skill)
     )
   }
 
