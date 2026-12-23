@@ -1394,6 +1394,192 @@ test('#565 R2: a medic heals a hurt friend — the MEDIC DART through the shot�
   expect(brain.explain?.()?.chose?.kind).toBe(Kind.Heal)
 })
 
+/** A medic whose only heal is 33, a hurt friend 3000 down +z and 300 up, and no
+ * aim error: the second lap draws none (exe: 0x446DF5), so the fire carries the
+ * searched aim. Every foe stands past 4144 of the medic, the picker's first
+ * stage, so its own stage takes the friend (lib/game/targetPick.ts). */
+const BALL_FRIEND = { x: 0, y: -300, z: 3000, health: 10 }
+const BALL_SCENE = {
+  rank: 12,
+  secondLap: true,
+  carrying: [{ skill: SKILL.MEDICINE_BALL, amount: UNLIMITED }],
+  friends: [BALL_FRIEND],
+  friendCeiling: 80
+}
+
+/** What the throw search answers for the ball thrown at `to` from where the
+ * medic stands (lib/game/lobSolver.ts). */
+const ballAt = (scene: Parameters<typeof world>[0], to: { x: number; y: number; z: number }): { bearing: number; pitch: number; charge: number } => {
+  const at = world(scene)
+  const solved = lobFrom(at, SKILL.MEDICINE_BALL, at.acting, to, false)
+  if (solved === null) throw new Error('no throw was searched')
+  expect(solved.landed, 'the throw lands').toBe(true)
+  return { bearing: solved.aim.bearing, pitch: solved.aim.pitch, charge: Math.round(solved.aim.charge) }
+}
+
+test('#830 R1: with no enemy within 1536 of the friend the ball is lobbed at the friend', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § 33 MEDICINE BALL — 0x447640 packs a point only for
+  // one enemy or more nearer than 0x600 (`jge` at 0x447749), so an enemy 1536
+  // off leaves the record as it was, and the arm aims at the friend's body
+  // (0x445A61..0x445ADF).
+  const scene = { ...BALL_SCENE, foes: [foe({ y: -300, z: 3000 + 1536 })] }
+  const brain = createGruntBrain()
+  const aim = aimOf(handsTo(brain, scene))
+  expect(brain.explain?.()?.chose?.kind).toBe(Kind.Heal)
+  expect(aim).toMatchObject({ skill: SKILL.MEDICINE_BALL, ...ballAt(scene, BALL_FRIEND) })
+  // Straight down +z.
+  expect(aim.bearing).toBe(1024)
+})
+
+test('#830 R2: among enemies the ball is lobbed at the middle of the friend and all of them, at the friend’s height', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § 33 MEDICINE BALL — 0x442E69 passes 0x447640 the
+  // shot's side, so each enemy nearer than 1536 of the friend joins the mean
+  // on x and z (0x447744, 0x4478E0..0x447914), and the arm aims there at the
+  // friend's own height (0x445A00..0x445A57). An exe defect
+  // (docs/facts/exe-fixes.md).
+  const near = foe({ x: 800, z: 4100 })
+  const nearToo = foe({ x: -400, z: 4200 })
+  // One enemy: halfway, (400, 3550), the bearing 1024 − atan2(400, 3550) in
+  // 4096ths. Two: a third of the three's sums, (400, 11300) / 3 truncated
+  // (`idiv`, 0x4478EC, 0x4478F5).
+  for (const [foes, middle, bearing] of [
+    [[near], { x: 400, z: 3550 }, 950],
+    [[near, nearToo], { x: 133, z: 3766 }, 1000]
+  ] as const) {
+    const scene = { ...BALL_SCENE, foes: [...foes, foe({ z: 12000 })] }
+    const aim = aimOf(handsTo(createGruntBrain(), scene))
+    expect(aim, `${foes.length} near`).toMatchObject({
+      skill: SKILL.MEDICINE_BALL,
+      ...ballAt(scene, { ...middle, y: BALL_FRIEND.y })
+    })
+    expect(aim.bearing, `${foes.length} near`).toBe(bearing)
+    // The enemies stand on the ground, 300 under the friend: at their height,
+    // or at the group's, the search answers another throw.
+    expect(ballAt(scene, { ...middle, y: 0 })).not.toMatchObject({ pitch: aim.pitch, charge: aim.charge })
+  }
+})
+
+test('#830 R3: the late drop’s ball is lobbed at the friend whoever stands near', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § 33 MEDICINE BALL — kind 0x20000's price
+  // (0x443E32..0x443F5D) does not call 0x447640, so its record carries no
+  // point and its arm (0x4455C3) aims at the friend's body.
+  const scene = { ...BALL_SCENE, foes: [foe({ x: 800, z: 4100 })] }
+  const brain = createGruntBrain()
+  brain.decide(world({ ...scene, timeLeft: 30 }))
+  expect(brain.decide(world({ ...scene, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(standList(brain)[0]).toMatchObject({ kind: Kind.Stand, skill: SKILL.MEDICINE_BALL })
+  expect(aimOf(brain.decide(world({ ...scene, timeLeft: 4 })))).toMatchObject({
+    skill: SKILL.MEDICINE_BALL,
+    ...ballAt(scene, BALL_FRIEND)
+  })
+})
+
+/** A crate 1024 behind the pig: it heads the think's list (4600), and in the
+ * shipped game its walk is refused (docs/facts/exe-fixes.md), so the next plan
+ * is carried out a step after the think. */
+const REFUSED_CRATE = { x: 0, y: 0, z: -1024, skill: SKILL.SNIPER_RIFLE, amount: 5 }
+
+/** The order of the step after the think: `before` as the think saw it, the
+ * crate's plan dropped, and `after` as the next plan's arm finds it. */
+const stepAfterThink = (
+  brain: ReturnType<typeof createGruntBrain>,
+  before: Parameters<typeof world>[0],
+  after: Parameters<typeof world>[0]
+): Order => {
+  const shipped = { patches: SHIPPED_PATCHES, crates: [REFUSED_CRATE] }
+  brain.decide(world({ ...before, ...shipped }))
+  expect(brain.explain?.()?.rung).toBe('crate-no-path')
+  return brain.decide(world({ ...after, ...shipped }))
+}
+
+test('#830 R2: the height is the friend’s as the ball is aimed, not as the think found it', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § Where the shot is aimed — the point is the record's,
+  // and the height is read off the friend's own body on the step the arm aims
+  // (0x445A34..0x445A57).
+  const foes = [foe({ x: 800, z: 4100 }), foe({ z: 12000 })]
+  const before = { ...BALL_SCENE, foes }
+  const after = { ...before, friends: [{ ...BALL_FRIEND, y: -900 }] }
+  const aim = aimOf(stepAfterThink(createGruntBrain(), before, after))
+  const middle = { x: 400, z: 3550 }
+  expect(aim).toMatchObject({ skill: SKILL.MEDICINE_BALL, ...ballAt(after, { ...middle, y: -900 }) })
+  expect(aim.bearing).toBe(950)
+  // The search answers another throw for the height the think saw.
+  expect(ballAt(after, { ...middle, y: BALL_FRIEND.y }).charge).not.toBe(aim.charge)
+})
+
+/** A rifle's foe as the think saw it and as it stands a step later, 800 across,
+ * 203 up and 100 out, and the aim at it there: 1024 − atan2(800, 3100) and
+ * atan2(203, √(800² + 3100²)), in 4096ths, 859.36 and 41.29. The exe makes
+ * both whole by truncation (0x4157E9 calls 0x4AE390 for the pitch), and 41 is
+ * the nearest whole number too (exe: ai/aim-solver.md § The straight branch,
+ * 0x41571D..0x415767, 0x4157BA..0x4157F3). */
+const RIFLE_BEFORE = { carrying: [{ skill: SKILL.RIFLE, amount: UNLIMITED }], foes: [foe({ z: 3000 })] }
+const RIFLE_AFTER = { ...RIFLE_BEFORE, foes: [foe({ x: 800, y: -203, z: 3100 })] }
+const RIFLE_AT_MOVED = { skill: SKILL.RIFLE, bearing: 859, pitch: 41 }
+
+test('#830: a shot with no point is aimed at its target’s body as it stands on the step it aims', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § Where the shot is aimed — the record holds the
+  // target, not a place: x, y and z are read off its body on the step the arm
+  // aims (0x445A61..0x445ADF).
+  expect(aimOf(stepAfterThink(createGruntBrain(), RIFLE_BEFORE, RIFLE_AFTER))).toMatchObject(RIFLE_AT_MOVED)
+})
+
+test('#830: a target that died since the think is aimed at where its body last stood', { tag: '@nodata' }, () => {
+  // exe: ai/dying-target.md § The executor and its arms — a target that has
+  // died is still aimed at, where its body came to rest (0x468232). A second
+  // crate refused puts a step between its move and the aim.
+  for (const gone of [false, true]) {
+    const brain = createGruntBrain()
+    const seen = { ...RIFLE_AFTER, patches: SHIPPED_PATCHES, crates: [REFUSED_CRATE, { ...REFUSED_CRATE, z: -2048 }] }
+    for (const step of [{ ...seen, foes: RIFLE_BEFORE.foes }, seen]) {
+      brain.decide(world(step))
+      expect(brain.explain?.()?.rung).toBe('crate-no-path')
+    }
+    expect(aimOf(brain.decide(dying(world(seen), FOE_IDS, gone)))).toMatchObject(RIFLE_AT_MOVED)
+  }
+})
+
+test('#830: a throw with no point, and its error’s range, are measured to the target as it stands', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § Where the shot is aimed, 0x445A61..0x445ADF; the
+  // aim error is handed the same place (0x445C1B, 0x446E11..0x446E21). From
+  // 3000 off to 3401: past 3072 the divisor of a GRUNT on ROAD is 9, not 8
+  // (ai/aim-error.md § 0x446DF0, 0x446E66..0x446E73), and at the top of every
+  // draw the bearing is pushed by −(9 + 3·8) = −33, not −29, and the pitch by
+  // −(9 + 2·8) = −25, not −22.
+  const before = { carrying: [{ skill: SKILL.GRENADE, amount: UNLIMITED }], foes: [foe({ z: 3000 })], roll: () => 1 }
+  const after = { ...before, foes: [foe({ x: 600, y: -300, z: 3334 })] }
+  // 1024 − atan2(600, 3334) in 4096ths.
+  expect(aimOf(stepAfterThink(createGruntBrain(), before, after))).toMatchObject({
+    skill: SKILL.GRENADE,
+    bearing: 907 + 33,
+    pitch: searched(world(after)).pitch - 25
+  })
+})
+
+test('#830: a blow goes by its target’s body as it stands too', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms — the blow's arm reads the record's
+  // target's body on every call (0x444D16..0x444D66): nearer than 300 it
+  // turns to face it (0x444EB7, 0x444EEB), where the shipped game's refused
+  // walk to the think's target, 1000 off, would drop the plan.
+  const blade = { carrying: [{ skill: SKILL.BAYONET, amount: UNLIMITED }] }
+  expect(stepAfterThink(createGruntBrain(), { ...blade, foes: [foe({ z: 1000 })] }, { ...blade, foes: [foe({ x: 100, z: 250 })] })).toMatchObject({
+    kind: 'face',
+    at: { x: 100, z: 250 }
+  })
+})
+
+test('#830: a charge goes by its target’s body as it stands too', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms — the charge's arm walks to the
+  // record's target's body (0x4460EF..0x446165, 0x446242). Seen with the
+  // walk's patch on, the shipped game refusing that walk, and the crate's own
+  // tile walled off.
+  const brain = createGruntBrain()
+  const charge = { ...LAYER, crates: [REFUSED_CRATE], tiles: (tx: number, tz: number) => (tz <= 31 ? 0x80 : 0) }
+  brain.decide(world({ ...charge, foes: [foe({ z: 3000 })] }))
+  expect(brain.explain?.()?.rung).toBe('crate-no-path')
+  expect(walkEnd(brain.decide(world({ ...charge, foes: [foe({ x: 1000, z: 3500 })] })))).toEqual({ end: { x: 1000, z: 3500 }, radius: 340 })
+})
+
 /**
  * **#505: a heal by hand, past its strike.** A MEDIC with 52 HEALING HANDS
  * and a rifle, a hurt friend up +z, and an enemy beyond the picker's first

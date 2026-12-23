@@ -41,6 +41,8 @@ import {
   advanceEffects,
   beginEffect,
   hitEffectOf,
+  hoofEffect,
+  puffEffect,
   streamerEffect,
   waitedOn
 } from './effects'
@@ -48,6 +50,10 @@ import type { Effect, HitEffect } from './effects'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { GasCloud } from './gasCloud'
+import { throwHoofPuff } from './hoofPuff'
+import type { HoofSurface } from './hoofPuff'
+import { beginHurtPuff } from './hurtPuff'
+import type { PuffId } from './hurtPuff'
 import { throwStreamer, throwStreamers } from './streamers'
 
 export interface EffectField {
@@ -109,6 +115,20 @@ export interface EffectField {
    * 0x49ACFD): its launch rolled now, off the battle's stream, as the child's
    * Init rolls it (0x4882C1..0x4882EC). */
   streamer(at: Point): void
+  /**
+   * …and a HOOF came down here on this ground: one of effects 0x27..0x2D, its cloud's
+   * twenty records rolled now, off the battle's stream, as Init rolls them. Stone and
+   * the lava tile make an effect that shows nothing (lib/game/hoofPuff.ts).
+   *
+   * Made in a pig's update, or by a landing ahead of them all (0x4A8955), so it takes
+   * its first step in the next `update` whatever is left of the older ones' frame, and
+   * no wait counts it.
+   */
+  hoof(surface: HoofSurface, at: Point): void
+  /** …and a pig let one of its five-particle PUFFS go here, every particle setting off
+   * with `drift` a frame: its smoke, its breath, a mad one's steam (lib/game/hurtPuff.ts).
+   * Stepped and waited on as a hoof's is. */
+  puff(id: PuffId, at: Point, drift: Point): void
   /** Step them; call once a frame. */
   update(delta: number): void
   /** Every entry, in the order they were made: the parents, which draw nothing of
@@ -161,7 +181,9 @@ const GAS_EFFECTS: Record<GasCloud, HitEffect> = {
   [GasCloud.Madness]: MADNESS_GAS_EFFECT
 }
 
-export function createEffectField(random: Random = Math.random): EffectField {
+/** `night`: whether the map is a night one, where a hoof's puff is not filled
+ * (lib/game/sky.ts, `nightFor`). */
+export function createEffectField(random: Random = Math.random, night = false): EffectField {
   const live: Effect[] = []
 
   return {
@@ -199,6 +221,8 @@ export function createEffectField(random: Random = Math.random): EffectField {
       for (const one of throwStreamers(at, random)) live.push(streamerEffect(one, at))
     },
     streamer: (at) => void live.push(streamerEffect(throwStreamer(at, random), at)),
+    hoof: (surface, at) => void live.push(hoofEffect(throwHoofPuff(surface, at, night, random), at)),
+    puff: (id, at, drift) => void live.push(puffEffect(beginHurtPuff(id, at, drift), at)),
     update: (delta) => advanceEffects(live, delta, random),
     all: () => live,
     rings: () => live.reduce((n, effect) => n + effect.rings.length, 0),

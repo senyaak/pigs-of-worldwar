@@ -273,16 +273,17 @@ test('R3 WHEN the weapon is still being drawn THEN FIRE and the aim keys do noth
   expect(shooting(one)).toBe(true)
 })
 
-test('R3 WHEN a skill that is not drawn is taken THEN no clip plays and FIRE answers at once', { tag: '@nodata' }, () => {
+test('R3 WHEN a skill that is not drawn is taken THEN no clip plays and it is ready at once', { tag: '@nodata' }, () => {
   const one = scene()
   give(one.pig.carrying, SKILL.HIDE, 1)
   one.pig.holding = SKILL.HIDE
+  one.engine.battle.announce({ kind: 'chose', skill: SKILL.HIDE })
   one.step()
   // exe: anim/draw-clips.py, 0x493BC8 — 55's record has byte +8 clear, so the
   // pick draws nothing, though the record names a clip.
   expect(weaponOf(SKILL.HIDE).readyClip).toBeGreaterThan(0)
   expect(one.engine.battle.view().readying).toBe(0)
-  one.press()
+  // exe: turns/clock-hold.md, 0x4935E3 — and the menu's SELECT has fired it.
   expect(one.engine.battle.situation().locked, 'the pig is hiding').toBe(true)
 })
 

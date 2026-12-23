@@ -34,6 +34,7 @@ import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 import type { Point } from '../src/lib/game/pose'
 import { colliderRadius, projectileCollider } from '../src/lib/game/projectileCollider'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 
 /** 45° in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
 const AIM_45 = 512
@@ -353,7 +354,9 @@ test('R3 the rider is not reached by the blast that sets the pack off', { tag: '
     setDown: () => {},
     hulls: createHulls({ objects: [], mounts: () => [] }, emit),
     // No ambient airship in this sky (lib/game/ambientAirships.ts).
-    ambient: { standing: () => [], blasted: () => {} }
+    ambient: { standing: () => [], blasted: () => {} },
+    revive: () => {},
+    patches: SHIPPED_PATCHES
   })
   const flung: Pig[] = []
   const world = {

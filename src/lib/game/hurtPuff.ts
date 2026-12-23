@@ -1,9 +1,12 @@
-// EFFECT 0x26: the puff a hurt pig lets go (lib/game/hurtSmoke.ts says when),
-// and EFFECT 0x10, the same grey puff breathed out at the snout as a pig heaves
-// (lib/game/snoutBreath.ts).
+// THE PUFFS A PIG LETS GO, five particles each: EFFECT 0x26, a hurt pig's smoke
+// (lib/game/hurtSmoke.ts says when) and a clip's dust at a hand
+// (lib/game/clipNoises.ts); EFFECT 0x10, the same grey puff breathed out at the snout
+// (lib/game/snoutBreath.ts); and the coloured ones, 0x11 and 0x12, a mad pig's ear
+// steam and its snort (lib/game/madPuffs.ts), and 0x24, a fart (lib/game/fart.ts).
 //
-// `[exe]` `effects/hurt-smoke.md` § What effect 0x26 is, in the disasm repo. The
-// id reads no parameter row, so no stage runs; it is two arms:
+// `[exe]` `effects/hurt-smoke.md` § What effect 0x26 is, and
+// `effects/coloured-puffs.md`, in the disasm repo. No id of them reads a parameter
+// row, so no stage runs; each is two arms:
 //
 // - Init 0x488C57..0x488CAD lays ONE particle of type 0x12 at the effect's point
 //   (0x488CA8), with no velocity: the constructor's words that would give it
@@ -12,32 +15,46 @@
 //   tick is raised before the arm runs (0x48A5D6, then 0x48A68F) — at the same
 //   point, and none from tick 5 on.
 //
-// Effect 0x10 takes the same two arms: Init's byte map gives 0x10 and 0x26 the
-// arm 0x488C57 and the update's gives both 0x48AB3D (`effects/coloured-puffs.md`
-// § One Init arm, one Update arm). The one difference is the velocity: the
-// emitter 0x4754F0 hands the constructor a yaw, and every particle the effect
-// lays carries it (`puffDrift` below).
-//
-// Effects 0x11, 0x12 and 0x24 are the same five particles tinted, under an update
-// arm of their own: lib/game/colouredPuffs.ts, which lays and steps them here.
+// Init's byte map gives all five ids the arm 0x488C57, and the update's gives 0x10
+// the arm of 0x26 (`effects/coloured-puffs.md` § One Init arm, one Update arm). What
+// the emitter 0x4754F0 makes has a yaw besides, and every particle the effect lays
+// carries it (`puffDrift` below). The coloured ids' own update arm, 0x48ABB8, lays at
+// the same ticks, writes the particles' colour over every frame and, for 0x11 alone,
+// slows their ageing (0x48ACB6): the ears' steam lives twenty frames, the others
+// seven.
 //
 // So FIVE particles on five frames in a row, from one spot. Each rises faster
 // and faster, jitters a little, swells from nothing and fades out over seven
 // frames; the effect goes when its last particle does (0x48A796..0x48A7C6).
 //
 // The particle loop (0x48A6AB..0x48A790) runs after the arm in the same update,
-// so a particle the arm lays is stepped the frame it is laid. Whether a new
-// effect is updated in the pass that made it is open in the note and changes
-// nothing visible; here Init's particle waits for the next frame.
+// so a particle the arm lays is stepped the frame it is laid. The jitter is three
+// draws of the battle's stream a particle a frame, as the exe's rolls its one `rand`
+// (0x48A6D6..0x48A735).
 //
-// Pure, game space (Y-down), stepped in whole exe frames. A renderer draws the
-// particles by the setter's law (three/moteSprite.ts).
+// A puff is an entry of the battle's list of effects (lib/game/effectField.ts,
+// `puff`), whose counter is the tick and whose point is where the puff was made: it
+// does not follow the pig (0x487AD0 takes no parent).
+//
+// Pure, game space (Y-down), stepped in whole exe frames. The grey ones are drawn by
+// three/hurtSmokeArt.ts, the coloured by three/colouredPuffArt.ts.
 
 import { advanceMotes } from './motes'
 import { ANGLE_UNITS } from './targeting'
 import type { Mote, MoteKind } from './motes'
 import type { Point } from './pose'
 import type { Random } from './random'
+
+/** The effects, by the exe's own ids. */
+export enum PuffId {
+  /** The snout's breath (the emitter's table 0x475930). */
+  Breath = 0x10,
+  EarSteam = 0x11,
+  Snort = 0x12,
+  Fart = 0x24,
+  /** A hurt pig's (0x46CCE0) and a clip's dust. */
+  Hurt = 0x26
+}
 
 /** Type 0x12, setter 0x486E9C (`effects/hurt-smoke.md`, the table under § What
  * effect 0x26 is): the `ptp1` puff, born at size 0 and growing 2, age step 15
@@ -52,6 +69,18 @@ export const HURT_PUFF_MOTE: MoteKind = {
   gravity: -2,
   colour: [16, 16, 16],
   brightness: 8
+}
+
+/** What each lays: type 0x12's particle, and for the coloured ones as their update arm
+ * leaves it, the colour out of its pairs (0x48AC3A..0x48ACAF), red (15, 0, 3), red
+ * (15, 0, 0) and green (0, 15, 0), and 0x11's age step of 5 in place of the type's 15
+ * (0x48ACB6). */
+export const PUFF_MOTES: Readonly<Record<PuffId, MoteKind>> = {
+  [PuffId.Breath]: HURT_PUFF_MOTE,
+  [PuffId.EarSteam]: { ...HURT_PUFF_MOTE, colour: [15, 0, 3], ageStep: 5 },
+  [PuffId.Snort]: { ...HURT_PUFF_MOTE, colour: [15, 0, 0] },
+  [PuffId.Fart]: { ...HURT_PUFF_MOTE, colour: [0, 15, 0] },
+  [PuffId.Hurt]: HURT_PUFF_MOTE
 }
 
 /** The arm lays a particle while the tick is under this (0x48AB3D): ticks 1..4,
@@ -94,19 +123,14 @@ export function puffDrift(yaw: number): Point {
 
 /** One puff in the air. */
 export interface HurtPuff {
-  /** Where it was made: it does not follow the pig (0x487AD0 takes no parent). */
-  at: Point
+  id: PuffId
   /** What every particle it lays sets off with, a frame: `NO_DRIFT` for a
    * hurt pig's, `puffDrift` for a breath (lib/game/snoutBreath.ts). */
   drift: Point
-  /** The particle it lays. */
-  kind: MoteKind
-  /** `[+0x9C]`, the effect's tick. */
-  tick: number
   motes: Mote[]
 }
 
-const moteAt = ({ at, drift, kind }: Pick<HurtPuff, 'at' | 'drift' | 'kind'>): Mote => ({
+const moteAt = (id: PuffId, at: Point, drift: Point): Mote => ({
   x: at.x,
   y: at.y,
   z: at.z,
@@ -114,27 +138,23 @@ const moteAt = ({ at, drift, kind }: Pick<HurtPuff, 'at' | 'drift' | 'kind'>): M
   dy: drift.y,
   dz: drift.z,
   age: 0,
-  kind
+  kind: PUFF_MOTES[id]
 })
 
-/** The effect built at `at`: Init's one particle, the grey one unless another is
- * asked for (lib/game/colouredPuffs.ts). */
-export const beginHurtPuff = (at: Point, drift: Point, kind: MoteKind = HURT_PUFF_MOTE): HurtPuff => ({
-  at: { ...at },
+/** The effect as Init leaves it at `at`: its one particle, not yet stepped. */
+export const beginHurtPuff = (id: PuffId, at: Point, drift: Point): HurtPuff => ({
+  id,
   drift: { ...drift },
-  kind,
-  tick: 0,
-  motes: [moteAt({ at, drift, kind })]
+  motes: [moteAt(id, at, drift)]
 })
 
-/** One exe frame: the tick, the arm's particle while the tick is under five, then
- * every particle's step (lib/game/motes.ts). */
-export function advanceHurtPuff(puff: HurtPuff, random: Random): void {
-  puff.tick++
-  if (puff.tick < HURT_PUFF_TICKS) puff.motes.push(moteAt(puff))
+/** One exe frame, `tick` being the effect's counter after it has gone up: the arm's
+ * particle while the tick is under five, then every particle's step
+ * (lib/game/motes.ts). */
+export function advanceHurtPuff(puff: HurtPuff, tick: number, at: Point, random: Random): void {
+  if (tick < HURT_PUFF_TICKS) puff.motes.push(moteAt(puff.id, at, puff.drift))
   puff.motes = advanceMotes(puff.motes, random)
 }
 
-/** Whether it has gone: no particle left, and the arm laying no more. */
-export const hurtPuffSpent = (puff: HurtPuff): boolean =>
-  puff.tick >= HURT_PUFF_TICKS - 1 && puff.motes.length === 0
+/** Whether its last particle has gone, and the effect with it (0x48A796). */
+export const hurtPuffSpent = (puff: HurtPuff): boolean => puff.motes.length === 0

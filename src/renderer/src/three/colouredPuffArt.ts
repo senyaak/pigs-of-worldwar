@@ -1,6 +1,6 @@
 // THE COLOURED PUFFS, DRAWN: a mad pig's red ear steam and snort and the green of
-// a fart, as the engine has them (lib/game/colouredPuffs.ts, the snapshot's
-// `puffs`).
+// a fart, the entries of effects 0x11, 0x12 and 0x24 in the engine's list
+// (lib/game/hurtPuff.ts, the snapshot's `effects`).
 //
 // Each particle goes through `gasSprite` (three/gasSprite.ts): added to the
 // picture, as the exe draws every one (flags 0x5A, 0x489D9D;
@@ -13,7 +13,8 @@
 
 import * as THREE from 'three'
 import { setByteColour } from './byteColour'
-import type { HurtPuff } from '../../../lib/game/hurtPuff'
+import type { Effect } from '../../../lib/game/effects'
+import { PuffId } from '../../../lib/game/hurtPuff'
 import type { Mote } from '../../../lib/game/motes'
 import type { Point } from '../../../lib/game/pose'
 import { buildPuffTexture } from './effects'
@@ -29,13 +30,17 @@ export interface DrawnPuffMote {
 }
 
 export interface ColouredPuffArt {
-  /** Lay out exactly these puffs and hide the rest; with none, the picture has
-   * none. Once a frame, and a paint check's two draws of one frozen world. */
-  draw(puffs: readonly HurtPuff[]): void
+  /** Lay out the coloured puffs of exactly these effects and hide the rest; with
+   * none, the picture has none. Once a frame, and a paint check's two draws of one
+   * frozen world. */
+  draw(effects: readonly Effect[]): void
   /** Every sprite the last layout put up. */
   drawn(): readonly DrawnPuffMote[]
   dispose(): void
 }
+
+/** The effects drawn in their own colour, added to the picture. */
+const COLOURED: readonly PuffId[] = [PuffId.EarSteam, PuffId.Snort, PuffId.Fart]
 
 /** The puffs under `root`, on a screen `height()` pixels tall. */
 export function createColouredPuffArt(root: THREE.Object3D, height: () => number): ColouredPuffArt {
@@ -60,10 +65,11 @@ export function createColouredPuffArt(root: THREE.Object3D, height: () => number
   }
 
   return {
-    draw(puffs) {
+    draw(effects) {
       let n = 0
       drawn = []
-      for (const one of puffs.flatMap((puff) => puff.motes)) {
+      const motes = effects.flatMap(({ puff }) => (puff !== null && COLOURED.includes(puff.id) ? puff.motes : []))
+      for (const one of motes) {
         const shown = gasSprite(one, height())
         const at = { x: shown.x, y: shown.y, z: shown.z }
         const sprite = spriteAt(n++)

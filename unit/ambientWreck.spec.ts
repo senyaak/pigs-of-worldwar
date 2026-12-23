@@ -40,6 +40,7 @@ import { createWrecks } from '../src/lib/game/wreck'
 import { crateWorldOf } from '../src/lib/game/crateWorld'
 import { CRATE_SINK, SINK_FRAMES, createWokenCrates } from '../src/lib/game/wokenCrates'
 import type { WokenCrates } from '../src/lib/game/wokenCrates'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 
 /** A whole exe frame, and a hair over. */
 const FRAME = FRAME_SECONDS + 1e-9
@@ -66,7 +67,9 @@ const world = (
     evict: () => [],
     setDown: () => {},
     hulls: createHulls({ objects: [], mounts: () => [] }, emit),
-    ambient: { standing: () => [], blasted: () => {} }
+    ambient: { standing: () => [], blasted: () => {} },
+    revive: () => {},
+    patches: SHIPPED_PATCHES
   }),
   alive: () => 0,
   rand: () => 0,

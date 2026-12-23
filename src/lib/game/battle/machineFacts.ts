@@ -175,7 +175,9 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
         const side = game.players.findIndex((player) => player.pigs.some((pig) => pig.id === id))
         const pig = game.players[side].pigs.find((one) => one.id === id)
         if (pig === undefined || !onField(pig, game.waiting(pig))) return []
-        const mount = core.indoors.inside(pig)
+        // State 3 or 4 to the picker (0x44910C..0x449122, 0x4497EB..0x4497F0): a
+        // corpse lying in the mount it died in is in 6, and inside nothing.
+        const mount = isDead(pig) ? null : core.indoors.inside(pig)
         return [
           {
             id,

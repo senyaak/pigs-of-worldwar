@@ -28,6 +28,16 @@
   for a still field busy. The gate is in both `createKeyCursor` and
   `createRowPump`; specs `unit/keyFrames.spec.ts`, `unit/clipNoises.spec.ts`,
   `unit/gonePigRows.spec.ts`. `[exe]`
+- **A pig inside a building or a vehicle moves its clip only in an attack**, one
+  hanging from an airship too: its arm of the update leaves at once unless the pig
+  is mid-attack, and moves the cursor only past that test (0x46E112..0x46E12E,
+  0x46E266; `objects/inside-update.md`). So it takes no step and makes no noise in
+  there, and the idle picker is not asked for it: the clip it went in with stands
+  still. A hurt one rolls its brushoff at the pass and shows none. `Anim.held` in
+  `lib/game/anim.ts`, `step` in `lib/game/engine.ts`, `idle` in
+  `lib/game/battle/dress.ts`, `lib/game/reaction.ts`; specs
+  `unit/insideClip.spec.ts`, `unit/keyFrames.spec.ts`, `unit/reaction.spec.ts`,
+  `unit/airshipBoarding.spec.ts`. `[exe]`
 - `[gap]` The other families — the footsteps, the heave, the draw — each keep a
   cursor that fires every row crossed in the frame (`createKeyCursor`), the
   same as the pump wherever their rows come a frame apart from a clip played
@@ -104,7 +114,10 @@
   eight, and stands about after it; any other pig plays out its idle pass and
   COWERS (clip 33), pass after pass, while the acting pig stays close. A pig
   starting its mutter, or cowering off a clip that is not an idle one, holds
-  still for that pass, and turns to follow the acting pig after it. The flinch
+  still for that pass, and turns to follow the acting pig after it. Every end
+  of a pass counts, in a clip asked for several passes too (0x46F210..0x46F21F):
+  a pig that has turned and stands facing holds still through the pass after
+  its next one ends, then turns again. The flinch
   comes before the stand, so a pig in the water flinches too.
   `lib/game/flinch.ts`, `lib/game/battle/flinch.ts`. `[exe]` `anim/idle.md`
   § The flinch, 0x471D70, the picker's 0x472180; `anim/standing-arm.md`

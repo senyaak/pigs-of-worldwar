@@ -47,6 +47,10 @@ export interface RespawnWorld {
    * picker).
    */
   bodies: () => readonly Pig[]
+  /** Out of the mount it died in, if it did: its death cleared `[pig+0x170]`
+   * (0x467D7E), so it waits and comes down inside nothing (lib/game/indoors.ts,
+   * `clear`). */
+  outside: (pig: Pig) => void
   /** The status byte `[pig+0x3A4]` zeroed (0x467570): the poison's bit… */
   poison: { cure(pig: PigId): void }
   /** …and the freeze's. */
@@ -130,6 +134,7 @@ export function createRespawns(world: RespawnWorld, stores: readonly RespawnStor
       anim.overlay(pig, -1, 0)
       // At the point's x and z, 0x40 over the ground there (0x467664..
       // 0x46767A), facing the point's yaw as it is (0x4676D0..0x4676E0).
+      world.outside(pig)
       pig.position = { x: picked.x, y: restingY(query, picked.x, picked.z) - RESPAWN_RISE, z: picked.z }
       pig.heading = headingOfYaw(picked.yaw & YAW_MASK)
       // …until the next player's turn (0x467702).
