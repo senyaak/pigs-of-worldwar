@@ -32,6 +32,10 @@ import type { ClipTiming } from '../src/lib/game/clips'
 import type { Velocity } from '../src/lib/game/tumble'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
+import { createHulls } from '../src/lib/game/hullDamage'
+import { createLaunchHolds } from '../src/lib/game/launchHold'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
+import { createWrecks } from '../src/lib/game/wreck'
 
 const ACE = 16
 const GRUNT = 0
@@ -72,6 +76,24 @@ interface Field {
 const field = (pigs: Pig[]): Field => {
   const events: BattleEvent[] = []
   const thrown = new Map<number, Velocity>()
+  const holds = createLaunchHolds()
+  const buildings = createWrecks(
+    {
+      objects: [],
+      pigs: () => pigs,
+      random: () => 0,
+      inside: (pig) => holds.misses(pig),
+      firing: () => false,
+      mounts: () => [],
+      evict: () => [],
+      setDown: () => {},
+      hulls: createHulls({ objects: [], mounts: () => [] }, () => {}),
+      ambient: { standing: () => [], blasted: () => {} },
+      revive: () => {},
+      patches: SHIPPED_PATCHES
+    },
+    () => {}
+  )
   const wave = createShockwave(
     {
       pigs: () => pigs,
@@ -81,7 +103,9 @@ const field = (pigs: Pig[]): Field => {
       fling: (pig, velocity) => thrown.set(pig.id, velocity),
       clips: clips(),
       // unit/shockwaveCamera.spec.ts has the camera.
-      camera: { stand: () => {} }
+      camera: { stand: () => {} },
+      holds,
+      buildings
     },
     (event) => events.push(event)
   )

@@ -12,6 +12,7 @@
 // remake does not build yet, so the hull here is set on a wet tile in a rig.
 // lib/game/hullWater.ts.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { BEAT_QUIET_FRAMES, beginAftermath } from '../src/lib/game/aftermath'
@@ -133,6 +134,7 @@ function rig(
       pigs,
       random: seeded(7),
       inside: (pig) => indoors.inside(pig) !== null,
+      firing: () => false,
       mounts: () => indoors.all(),
       evict: (id) => indoors.remove(id),
       setDown: () => {},
@@ -171,6 +173,7 @@ const coreOf = (one: Rig, walk: number): BattleCore =>
     airDrops: { live: (): never[] => [] },
     corpses: { playingOut: (): boolean => false, takeSpin: (): number => 0 },
     revival: { revive: () => {} },
+    holds: createLaunchHolds(),
     ejects: { climbingIn: (): boolean => false },
     indoors: one.indoors,
     tumbles: { fling: () => {}, flight: () => undefined },

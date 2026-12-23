@@ -89,6 +89,7 @@ import type { Heals } from './healing'
 import type { Hides } from './hide'
 import type { Building, Indoors } from './indoors'
 import type { Jetpack } from './jetpack'
+import type { Held } from './launchHold'
 import type { Guided } from './guided'
 import type { Homing } from './homing'
 import type { AirStrike } from './airStrike'
@@ -178,6 +179,8 @@ export interface BattleParts {
   jetpack: Jetpack
   /** …and the missile the player flies (lib/game/guided.ts). */
   guided: Guided
+  /** …and who is out of the world while its shot leaves (lib/game/launchHold.ts). */
+  holds: Held
   /** …and the one that flies itself to a placed target (lib/game/homing.ts). */
   homing: Homing
   /** …and the HERO's air strike: the call (lib/game/airStrike.ts) and the

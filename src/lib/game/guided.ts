@@ -49,7 +49,7 @@ import { GUIDED_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
 import { burstPoint } from './burstPoint'
 import { bodyMet, shellTouching } from './bodyTouch'
-import { LAUNCH_HOLD } from './launchHold'
+import type { LaunchHolds } from './launchHold'
 import { lastMove, strike } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
@@ -196,6 +196,10 @@ export interface GuidedWorld extends BlastWorld {
   obstacles: Bodies['obstacles']
   crates: Bodies['crates']
   canopies?: Bodies['canopies']
+  /** Who is out of the world while its shot leaves, and what brings it back
+   * (lib/game/launchHold.ts). Optional the way `canopies` is: with none, a shot meets its
+   * shooter from the first. */
+  holds?: Pick<LaunchHolds, 'raise' | 'touched' | 'reached' | 'setOff' | 'passes'>
   /** Whatever is buried under a landing, set off as any projectile's landing
    * sets it off (0x437A50, lib/game/mines.ts). */
   mines: Pick<Mines, 'tread'>
@@ -231,7 +235,7 @@ interface Missile {
   timer: number
   /** The frames of flight it has, `[+0xB8]`. */
   fuse: number
-  /** Who fired it, for the kills it makes and the launch hold. */
+  /** Who fired it, for the kills it makes and its launch hold. */
   by: Pig['id']
   /** State 6: a blast's sweep has reached it (0x438481, from the next
    * frame's pump) or its fuse has run out (0x436AB0..0x436AC4). Either way
@@ -328,6 +332,13 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     )
   }
 
+  /** It has touched something, so its firer is back for the burst it goes off in
+   * (0x43828C, 0x437869; lib/game/launchHold.ts). */
+  const hit = (one: Missile): void => {
+    world.holds?.touched(one.by)
+    blow(one)
+  }
+
   /**
    * What it is touching where it now is, come there `from`: water first, the landscape handler's
    * own order, then the ground, a box, a crate and a pig. Every one of them
@@ -351,6 +362,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       one.vy = 0
       one.vz = 0
       one.sink = startSink(one)
+      world.holds?.touched(one.by)
       return true
     }
     const ground = query.height(one.x, one.z)
@@ -359,20 +371,20 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       if (world.mines.tread(one.x, one.z, TrippedBy.Round)) {
         emit({ kind: 'mineTripped', at: { x: one.x, y: ground, z: one.z } })
       }
-      blow(one)
+      hit(one)
       return true
     }
-    // The firer is out of the world for the launch hold its fire arm sets,
-    // ten frames (0x47AB14, 0x47AB1E), and a body like any other after it
-    // (`weapons/missiles.md`).
+    // The firer is out of the world for the launch hold its fire arm sets
+    // (0x47AB14, 0x47AB1E; lib/game/launchHold.ts), and a body like any other
+    // after it (`weapons/missiles.md`).
     const body = guidedBody(one)
-    if (bodyMet(body, from, world, one.by, one.timer <= LAUNCH_HOLD)) {
-      blow(one)
+    if (bodyMet(body, from, world)) {
+      hit(one)
       return true
     }
     // …and any other projectile (0x4382DE → 0x438401 → 0x438481).
     if (shellTouching(body, world.shells())) {
-      blow(one)
+      hit(one)
       return true
     }
     return false
@@ -472,6 +484,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       missile.mz = missile.vz
       held = LET_GO
       carry = 0
+      world.holds?.raise(pig)
       emit({ kind: 'fired', skill: SKILL.GUIDED_MISSILE })
       return true
     },
@@ -483,6 +496,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       // the press is taken only with it at 1 (0x494839;
       // `weapons/missiles/pad-steering.md`).
       if (!missile || missile.ending || missile.sink !== null) return false
+      world.holds?.setOff(missile.by)
       blow(missile)
       return true
     },
@@ -493,6 +507,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       // 0x437D57..0x437D60; the sweep's candidates skip it, 0x406A3F).
       if (missile !== null && missile.sink === null && strike(sweep, missile, guidedBody(missile), world.sight)) {
         missile.ending = true
+        world.holds?.reached(missile.by)
       }
     },
     live: () => missile !== null,

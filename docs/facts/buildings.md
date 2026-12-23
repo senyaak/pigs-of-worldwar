@@ -160,11 +160,9 @@ house pieces are scenery ([scenery-damage.md](scenery-damage.md)).
   `lib/game/battle/waits.ts`.
 - `[exe]` **A round passes through a gun's barrel**, whose body is out of the
   physics for good (0x43E5F9): only the building's own box stops one.
-- `[exe]` **Its own gun's round passes out through it** for the launch hold, up
-  to ten updates (0x47B46D, 0x476CE0; `clearsCarrier` in `lib/game/barrel.ts`).
-- `[gap]` In the exe the building is out of the physics for every round and blast
-  while that hold runs, and the round's first touch ends it:
-  [#739](https://github.com/senyaak/pigs-of-worldwar/issues/739).
+- `[exe]` **Its own gun's round passes out through it**, and every other round and
+  blast passes it by, for the launch hold of that shot
+  ([weapons/launch-hold.md](weapons/launch-hold.md)).
 - `[exe]` **A blade does nothing to it.** The strike (0x475A00) walks the pigs
   and the training dummies, and a building is on neither list.
 - `[exe]` **The computer lists a shot against an enemy pig alone**

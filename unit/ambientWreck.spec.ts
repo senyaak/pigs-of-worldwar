@@ -63,6 +63,7 @@ const world = (
     pigs: () => pigs,
     random: seeded(7),
     inside: () => false,
+    firing: () => false,
     mounts: () => [],
     evict: () => [],
     setDown: () => {},

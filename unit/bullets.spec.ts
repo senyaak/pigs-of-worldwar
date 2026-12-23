@@ -7,6 +7,7 @@
 // body being GONE (state 8). `SHOT_SHOVE` in lib/game/bullets.ts carries the
 // whole derivation.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { createBullets, SHOT_SHOVE } from '../src/lib/game/bullets'
@@ -21,6 +22,7 @@ import type { Velocity } from '../src/lib/game/tumble'
 import type { BattleEvent } from '../src/lib/game/events'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
+import { heldRig } from './launchHoldFixture'
 
 const RIFLE = 7
 const RIFLE_BURST = 8
@@ -73,6 +75,7 @@ function range(
   const bullets = createBullets(
     {
       pigs: () => [victim],
+      holds: createLaunchHolds(),
       targets: [],
       present: () => true,
       training: false,
@@ -134,6 +137,7 @@ test('a round fired upwards knocks along its own pitch', { tag: '@nodata' }, () 
   const bullets = createBullets(
     {
       pigs: () => [victim],
+      holds: createLaunchHolds(),
       targets: [],
       present: () => true,
       training: false,
@@ -233,6 +237,7 @@ function burstAt(
   const bullets = createBullets(
     {
       pigs: () => [victim],
+      holds: createLaunchHolds(),
       targets: [],
       present: () => true,
       training: false,
@@ -340,6 +345,7 @@ test('a burst is not over between its rounds, nor until its last frame has passe
   const bullets = createBullets(
     {
       pigs: () => [victim],
+      holds: createLaunchHolds(),
       targets: [],
       present: () => true,
       training: false,
@@ -387,6 +393,7 @@ function burstHitOnFrame26(damage: number): { frames: number[]; shooter: Pig } {
   const bullets = createBullets(
     {
       pigs: () => [victim],
+      holds: createLaunchHolds(),
       targets: [],
       present: () => true,
       training: false,
@@ -436,6 +443,7 @@ test('R1: the machine gun\'s round of frame 24 adds its 48 to the speed the body
   const bullets = createBullets(
     {
       pigs: () => [victim],
+      holds: createLaunchHolds(),
       targets: [],
       present: () => true,
       training: false,
@@ -499,6 +507,7 @@ function pointBlank(
   victim: Pig
 ): { shooter: Pig; fire: () => void; events: BattleEvent[] } {
   const events: BattleEvent[] = []
+  const held = heldRig()
   const shooter = pigAt(0, 0, 99)
   shooter.holding = 6 // PISTOL — the weapon play caught missing point-blank.
   const bullets = createBullets(
@@ -511,6 +520,7 @@ function pointBlank(
       obstacles: new ObstacleField([]),
       mines: { tread: () => false },
       pose: { boneToWorld: () => muzzle },
+      holds: held.holds,
       random: () => 0.5
     },
     (event) => events.push(event)
@@ -519,7 +529,7 @@ function pointBlank(
     shooter,
     fire: () => {
       expect(bullets.fire(shooter, 0)).toBe(true)
-      for (let step = 0; step < 240 && bullets.live().length > 0; step++) bullets.update(1 / 60)
+      for (let step = 0; step < 240 && bullets.live().length > 0; step++) held.step(() => bullets.update(1 / 60), 1 / 60)
     },
     events
   }
@@ -539,10 +549,11 @@ test('a point-blank shot lands — the muzzle itself is tested', { tag: '@nodata
   expect(events.some((one) => one.kind === 'shotLanded' && one.hit === 'flesh')).toBe(true)
 })
 
-test('the live muzzle never guns the shooter down', { tag: '@nodata' }, () => {
-  // With the spawn point tested, the one body that must never answer it is
-  // the shooter's own — a barrel leaned back over the shoulder starts inside
-  // it. The victim a tile on still takes the bullet.
+test('a round born inside its shooter leaves it', { tag: '@nodata' }, () => {
+  // exe: weapons/projectile-contacts.md § Meeting its own shooter, 0x47A24B — the
+  // shooter's body is out of the world as the round leaves, so a barrel leaned
+  // back over the shoulder, which starts inside it, does not gun it down. The
+  // victim a tile on still takes the bullet.
   const victim = pigAt(0, 512)
   const { shooter, fire, events } = pointBlank({ x: 0, y: -160, z: 40 }, victim)
   fire()
@@ -664,6 +675,7 @@ function pond(skill: number, aim: number): BattleEvent[] {
   const bullets = createBullets(
     {
       pigs: () => [shooter],
+      holds: createLaunchHolds(),
       targets: [],
       present: () => true,
       training: false,

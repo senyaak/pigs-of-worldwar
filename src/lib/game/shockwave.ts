@@ -48,6 +48,8 @@ import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
 import type { Emit } from './events'
+import { SHOCKWAVE_HOLD } from './launchHold'
+import type { LaunchHolds } from './launchHold'
 import type { BlastCamera } from './blastCamera'
 
 /** **Fifteen points at the core** — `0x780` = 1920 in 128ths, the last
@@ -68,6 +70,8 @@ export interface ShockwaveWorld extends BlastWorld {
   clips: ClipTiming[]
   /** The camera the arm asks for mode 2 (lib/game/blastCamera.ts). */
   camera: Pick<BlastCamera, 'stand'>
+  /** What keeps the user out of its own burst (lib/game/launchHold.ts). */
+  holds: Pick<LaunchHolds, 'raise'>
 }
 
 export interface Shockwave {
@@ -101,12 +105,13 @@ export function createShockwave(world: ShockwaveWorld, emit: Emit): Shockwave {
   }
 
   /** The clip is out: the arm. The burst is centred on the pig, and the pig
-   * is out of its sweep — its body is out of the physics for the whole of the
-   * burst's one sweep (`weapons/fire/hero-five.md` § 56, 0x47CCC8, 0x47CCD6,
-   * 0x406A3F) — so it hurts and throws everybody in reach but the user. */
+   * is out of its sweep — the arm takes its body out of the physics as a shot's
+   * does, for two frames (`weapons/fire/hero-five.md` § 56, 0x47CCC8, 0x47CCD6,
+   * 0x406A3F; lib/game/launchHold.ts) — so it hurts and throws everybody in reach
+   * but the user. */
   const land = (pig: Pig): void => {
     const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-    const others = (): Pig[] => world.pigs().filter((other) => other !== pig)
+    world.holds.raise(pig, undefined, SHOCKWAVE_HOLD)
     burst(
       at,
       {
@@ -115,7 +120,7 @@ export function createShockwave(world: ShockwaveWorld, emit: Emit): Shockwave {
         effect: SUICIDE_EFFECT_ID,
         force: SHOCKWAVE_FORCE
       },
-      { ...world, pigs: others },
+      world,
       emit,
       pig.id
     )

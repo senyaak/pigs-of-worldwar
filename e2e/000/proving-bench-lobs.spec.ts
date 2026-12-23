@@ -753,7 +753,7 @@ test('28 MORTAR and 29 BAZOOKA go off on a dummy in the way', async () => {
     // and the remake tests a round at most every `LOB_STEP` along its flight: so it
     // goes off touching the dummy, and one step back it did not.
     const touches = (at: Point): boolean =>
-      pigTouching(lobBody({ ...last, ...at }, row), undefined, false, [standing]) !== null
+      pigTouching(lobBody({ ...last, ...at }, row), [standing]) !== null
     expect(touches(burst.at), `skill ${skill}: it goes off touching the dummy`).toBe(true)
     const speed = Math.hypot(last.vx, last.vy, last.vz)
     const stepBack = {

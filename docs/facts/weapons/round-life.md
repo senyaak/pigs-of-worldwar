@@ -35,8 +35,8 @@ How long a round flies straight, and what becomes of it then. The flight is
   there until it falls; the 15 ROCKET is over there (0x435F85).
 - `[gap]` **45 HEAVY M-GUN's round has a life of a thousand frames**, not the
   exe's 80 (0x432112): senyaak/pigs-of-worldwar#1201.
-- `[gap]` **A round that falls back on the pig that fired it** passes through:
-  senyaak/pigs-of-worldwar#739.
+- `[exe]` **A round that falls back on the pig that fired it hits it**
+  ([launch-hold.md](launch-hold.md)).
 
 A dart's flight has the same life and the same fall, and skims water on the way
 (`lib/game/dart.ts`). The computer's test flight always fell past the life
