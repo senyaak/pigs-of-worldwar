@@ -121,17 +121,12 @@ test('what counts as solid at all', { tag: '@nodata' }, () => {
   expect(isSolid(record({ ...crate, contents: null }))).toBe(true)
   // A spawn marker is a pig, not scenery.
   expect(isSolid(record({ name: 'GR_ME', box: { x: 640, y: 640, z: 640 } }))).toBe(false)
-  // Shape kind 1 is every bridge, ramp, step and roof piece. In the exe each is
-  // a box, a turned plank for the tilted kinds (objects/ramps.md); until that
-  // plank is built (#393) the remake walks the record's own box of six models
-  // (lib/game/ramps.ts, `isWalkway`).
+  // Shape kind 1 is every bridge, ramp, step and roof piece, and each is a box
+  // body (exe: objects/ramps.md § How a pig walks on one, 0x4AA99A).
   const piece = { shape: 1, box: { x: 1024, y: 1024, z: 1024 } }
   expect(isSolid(record({ ...piece, name: 'BRIDGE_S' })), 'an abutment').toBe(true)
   expect(isSolid(record({ ...piece, name: 'BRID2_S' })), 'a ramp').toBe(true)
-  // …and the three roofs are not among them yet.
-  expect(isSolid(record({ ...piece, name: 'STR06PPP' })), 'a roof').toBe(false)
-  // Nor is a kind-1 record of any other model.
-  expect(isSolid(record({ ...piece, name: 'TREEP' })), 'not a walkway at all').toBe(false)
+  expect(isSolid(record({ ...piece, name: 'STR06PPP' })), 'a roof').toBe(true)
 })
 
 test('a tall object refuses the step, and the pig scrapes along it', { tag: '@nodata' }, () => {

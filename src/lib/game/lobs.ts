@@ -525,31 +525,31 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * box, a pig. The ground and the water it meets only at the frame's end
    * (`land`, `contactLanding`).
    */
-  const settle = (shot: Lobbed, wasY: number): Landing => {
+  const settle = (shot: Lobbed, was: Point): Landing => {
     // Its own row's physics material — the surface multiplies its half in.
     const row = lobOf(shot.skill)
     if (!row) return 'none'
     // A fire-rain DROPLET meets things by its own handler (lib/game/droplet.ts)
     // and ends, with nothing, on what stops it.
-    if (row.burnsOut === true) return dropletMeets(shot, row, flying, world, emit, strike) ? 'burst' : 'none'
+    if (row.burnsOut === true) return dropletMeets(shot, was, row, flying, world, emit, strike) ? 'burst' : 'none'
     // …and anything else that touches one goes off, whatever it is and
     // whatever state it is in (0x43841E → 0x43845C): a grenade on its fuse, a
     // laid charge on its way down, a mine-layer.
     if (struck.delete(shot) || touchesDroplet(lobBody(shot, row), dropletBodies(flying))) return 'burst'
-    if (stillsOnTouch(row.kind)) return stopOnBody(shot, row, wasY)
+    if (stillsOnTouch(row.kind)) return stopOnBody(shot, row, was)
     // A box is a flat stop rather than a surface: the map's obstacles carry no
     // normal, so a grenade that goes into one is put back where it came from
     // and bounced off the vertical. Crude, and the same crudeness a bullet's
     // `solid` test has.
     // …except the mount a tank's round was fired from, on its way out of it
     // (lib/game/barrel.ts, `clearsCarrier`).
-    const stopper = world.obstacles.stopper(shot.x, shot.y, shot.z)
+    const stopper = world.obstacles.stopper(shot.x, shot.y, shot.z, was)
     if (stopper !== null && !clearsCarrier(shot.carrier, stopper, shot.age / FRAME_SECONDS)) {
       if (row.contact) {
-        shot.y = wasY
+        shot.y = was.y
         return 'burst'
       }
-      shot.y = wasY
+      shot.y = was.y
       const speed = speedOf(shot)
       bounceLob(shot, levelTouch(row), 0, lobBounce(row))
       // …and an object's handler clicks it like the ground's (0x43837B).
@@ -595,9 +595,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * state 2's alone (0x438462), and a laid thing is in 0, 1 or 3. A box or a
    * crate puts it back where the step began, as a box does every lob.
    */
-  const stopOnBody = (shot: Lobbed, row: Lob, wasY: number): Landing => {
-    if (world.obstacles.stopper(shot.x, shot.y, shot.z) !== null) {
-      layDown(shot, row, wasY)
+  const stopOnBody = (shot: Lobbed, row: Lob, was: Point): Landing => {
+    if (world.obstacles.stopper(shot.x, shot.y, shot.z, was) !== null) {
+      layDown(shot, row, was.y)
       return 'settled'
     }
     if (world.crates !== undefined) {
@@ -606,7 +606,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         // The crate's own side of the touch: one still under its canopy drops
         // (lib/game/bodyTouch.ts, `bodyMet`).
         world.crates.touched(crate)
-        layDown(shot, row, wasY)
+        layDown(shot, row, was.y)
         return 'settled'
       }
     }
@@ -862,9 +862,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     const steps = Math.max(1, Math.ceil((speed * seconds) / LOB_STEP))
     let spent = false
     for (let step = 0; step < steps && !spent && !shot.doused && !down.has(shot); step++) {
-      const wasY = shot.y
+      const was = { x: shot.x, y: shot.y, z: shot.z }
       driftLob(shot, seconds / steps)
-      spent = settle(shot, wasY) === 'burst'
+      spent = settle(shot, was) === 'burst'
     }
     return spent
   }

@@ -186,7 +186,7 @@ export interface Bodies {
 }
 
 /**
- * Whether a round whose centre is at `at` meets a BODY — a box (a building, a
+ * Whether a round whose centre is at `at`, come there `from`, meets a BODY — a box (a building, a
  * vehicle, a prop) or a crate at that point, or a pig by its own `body`
  * (`pigTouching`) — and the other side's half of it. `owner` is passed over
  * while `held` is up.
@@ -203,11 +203,12 @@ export interface Bodies {
 export function bodyMet(
   body: ProjectileBody,
   at: Point,
+  from: Point,
   bodies: Bodies,
   owner: Pig['id'] | undefined,
   held: boolean
 ): boolean {
-  if (bodies.obstacles.stopper(at.x, at.y, at.z) !== null) return true
+  if (bodies.obstacles.stopper(at.x, at.y, at.z, from) !== null) return true
   const crate = bodies.crates.touching(at)
   if (crate !== null) {
     bodies.crates.touched(crate)

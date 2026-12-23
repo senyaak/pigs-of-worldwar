@@ -22,7 +22,6 @@ import { exeBodyY } from './aiGround'
 import { FlightMode, aimFlight, word } from './aimFlight'
 import type { ExePoint, FlightRow, FlyingShot, GunAim, LineWorld } from './aimFlight'
 import { sampleHeight } from './mapCells'
-import { holds } from './obstacles'
 import type { Obstacle } from './obstacles'
 import { turnedBox } from './orientedBox'
 import type { Oriented, Vec } from './orientedBox'
@@ -180,18 +179,12 @@ function inReach(shot: FlyingShot, near: Candidate): boolean {
  * box's 0x403ED0 with no move, its static test 0x4063A2..0x40640C
  * (`movement/box-point.md`) — the sphere of 14 and 46 by 0x404200, the box of
  * 15 by 0x402610 (`ai/aim-solver.md` § When flight 2 stops in a box).
- *
- * `[gap]` A ramp (`Obstacle.sloped`) is the remake's sloped box, asked at the
- * shot's centre: the exe's tilted plank is not built anywhere in the remake
- * (`objects/ramps.md` § In the remake). Owned by #393, which builds a ramp
- * piece as the exe's turned box.
  */
 export function lineWorldFor(world: LineAsk, shooter: { id: FieldPig['id']; x: number; z: number }): LineWorld {
   const cells = world.cells()
   const home = gridCell(shooter.x, shooter.z)
   const solids: readonly Obstacle[] =
     home === null ? [] : world.solids().filter((box) => filedRound(home, box.x, box.z))
-  const ramps = solids.filter((solid) => solid.sloped)
   const pigs: readonly FieldPig[] =
     home === null
       ? []
@@ -199,14 +192,12 @@ export function lineWorldFor(world: LineAsk, shooter: { id: FieldPig['id']; x: n
           (pig) => pig.id !== shooter.id && pig.inside === null && !pig.hidden && filedRound(home, pig.x, pig.z)
         )
   const candidates: readonly Candidate[] = [
-    ...solids.filter((solid) => !solid.sloped).map(solidCandidate),
+    ...solids.map(solidCandidate),
     ...pigs.map(pigCandidate)
   ]
   return {
     ground: (x, z) => sampleHeight(cells, x, z),
     struck(shot) {
-      const at = centreOf(shot.body)
-      if (ramps.some((ramp) => holds(ramp, at.x, at.y, at.z))) return true
       return candidates.some((near) => inReach(shot, near) && meetsBox(shot.body, near.box))
     }
   }

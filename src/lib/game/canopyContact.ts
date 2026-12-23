@@ -18,19 +18,16 @@
 //
 // The touch is the exe's: the two boxes where they stand (0x402610,
 // lib/game/boxContact.ts), the pig's own 160 across and 320 tall
-// (`movement/collision-box.md`, 0x466F19). A RAMP is the one body met
-// otherwise: this world walks its slope under the pig's middle, where the exe
-// has a thin plank (lib/game/ramps.ts), so it is touched there too, and its
-// top is the slope the feet came down through.
+// (`movement/collision-box.md`, 0x466F19).
 //
 // Pure, game space, Y-down.
 
 import { contactNormal } from './boxContact'
 import type { Pig } from './game'
-import { PIG_HEIGHT, faceNormal, orientedOf, penetrates, topAt } from './obstacles'
+import { PIG_HEIGHT, orientedOf, topAt } from './obstacles'
 import type { Obstacle } from './obstacles'
 import { overlap } from './orientedBox'
-import type { Oriented, Vec } from './orientedBox'
+import type { Oriented } from './orientedBox'
 import type { Pickup } from './pickups'
 import { pigBoxOn } from './pigBox'
 import type { Point } from './pose'
@@ -83,10 +80,6 @@ export enum CanopyTouch {
 const boxOfBody = (body: CanopyBody): Oriented =>
   body.kind === CanopyBodyKind.Pig ? pigBoxOn(body.pig.position) : orientedOf(body.box)
 
-/** The slope of a ramp, or null for a body that is none. */
-const slopeOf = (body: CanopyBody): Obstacle | null =>
-  body.kind === CanopyBodyKind.Object && body.box.sloped ? body.box : null
-
 /** The top of a body over (x, z). */
 export const topOf = (body: CanopyBody, at: Point): number =>
   body.kind === CanopyBodyKind.Pig ? body.pig.position.y - PIG_HEIGHT : topAt(body.box, at.x, at.z)
@@ -97,29 +90,15 @@ const HAIR = 1e-6
 
 /** Whether a pig with its feet at `at` touches this body. */
 export function touches(body: CanopyBody, at: Point): boolean {
-  const raised = { ...at, y: at.y - HAIR }
-  const slope = slopeOf(body)
-  if (slope === null) return overlap(pigBoxOn(raised), boxOfBody(body))
-  return penetrates(slope, at.x, at.z, 0) && raised.y > topAt(slope, at.x, at.z) && at.y - PIG_HEIGHT < slope.bottom
+  return overlap(pigBoxOn({ ...at, y: at.y - HAIR }), boxOfBody(body))
 }
 
-/**
- * The normal of the touch, out of the body met; null when the two boxes make no
- * contact. On a ramp, the slope's when the feet came from over it, and else a
- * side's, which faces no way up.
- */
-function normalOf(body: CanopyBody, was: Point, at: Point): Vec | null {
-  const slope = slopeOf(body)
-  if (slope === null) return contactNormal(pigBoxOn(at), boxOfBody(body))
-  const over = was.y <= topAt(slope, was.x, was.z) + HAIR
-  return over ? faceNormal(slope) : { x: 1, y: 0, z: 0 }
-}
-
-/** What touching this body is to a pig under a canopy whose feet were at `was`
- * a frame ago and are at `at` now; null when it does not touch it. */
-export function touchOf(body: CanopyBody, was: Point, at: Point): CanopyTouch | null {
+/** What touching this body is to a pig under a canopy with its feet at `at`; null
+ * when it does not touch it. */
+export function touchOf(body: CanopyBody, at: Point): CanopyTouch | null {
   if (!touches(body, at)) return null
-  const normal = normalOf(body, was, at)
+  // Out of the body met; null when the two boxes make no contact.
+  const normal = contactNormal(pigBoxOn(at), boxOfBody(body))
   if (normal === null) return null
   // The gate 0x479AD0: still, and the face looking up (Y counts down).
   const landed = !body.moving && -normal.y >= LANDS_ON

@@ -212,9 +212,9 @@ function sweepBodies(body: PropBody, before: Vec, bodies: readonly NearBody[]): 
   let entered: NearBody | null = null
   if (apart(moved, before) > extent) {
     for (const one of bodies) {
-      const at = boxEntry(one.box, before, entry)
-      if (at === null) continue
-      entry = at
+      const met = boxEntry(one.box, before, entry)
+      if (met === null) continue
+      entry = met.point
       entered = one
     }
   }

@@ -130,7 +130,7 @@ export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropI
       for (const arrival of arrivals) {
         if (arrival.done) continue
         busy = true
-        const end = descendPig(arrival.drop, world, arrival.pig, arrival.pig.position, delta)
+        const end = descendPig(arrival.drop, world, arrival.pig, delta)
         if (end === null) continue
         // The phase is over for this pig the moment its canopy is: one thrown
         // off another, or fallen on past a side, is a flight of the battle's

@@ -64,9 +64,9 @@ test('a box swallowed whole is touched at its centre, put on the face nearest it
 
 test('a centre that passed right through is met on the face it came in by', { tag: '@nodata' }, () => {
   // exe: box-point.md § The contact it reports.
-  near(boxEntry(PIG, { x: -300, y: 0, z: 10 }, { x: 300, y: 0, z: 10 })!, -80, 0, 10)
+  near(boxEntry(PIG, { x: -300, y: 0, z: 10 }, { x: 300, y: 0, z: 10 })!.point, -80, 0, 10)
   // …inside and staying in, where it is now;
-  near(boxEntry(PIG, { x: 10, y: 0, z: 0 }, { x: 20, y: 0, z: 0 })!, 20, 0, 0)
+  near(boxEntry(PIG, { x: 10, y: 0, z: 0 }, { x: 20, y: 0, z: 0 })!.point, 20, 0, 0)
   // …and going out, or past the side, not at all.
   expect(boxEntry(PIG, { x: 10, y: 0, z: 0 }, { x: 300, y: 0, z: 0 })).toBeNull()
   expect(boxEntry(PIG, { x: -300, y: 0, z: 90 }, { x: 300, y: 0, z: 90 })).toBeNull()

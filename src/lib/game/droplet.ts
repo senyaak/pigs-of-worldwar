@@ -225,13 +225,15 @@ export interface DropletWorld extends ScorchWorld {
  */
 export function dropletMeets(
   shot: Lobbed,
+  /** Where its step began. */
+  from: Point,
   row: Lob,
   others: readonly Lobbed[],
   world: DropletWorld,
   emit: Emit,
   strike: (other: Lobbed) => void
 ): boolean {
-  if (world.obstacles.stopper(shot.x, shot.y, shot.z) !== null) return true
+  if (world.obstacles.stopper(shot.x, shot.y, shot.z, from) !== null) return true
   if (world.crates !== undefined) {
     const crate = world.crates.touching(shot)
     if (crate !== null) {

@@ -20,35 +20,49 @@
   1216..1728 under exactly the first piece, and ISLAND's twelve ramps each top
   out at their deck's own walking surface with the yaw picking which way they
   climb. Untilted the pieces are 725 across a 512 spacing, overlap by 213, and
-  sit 256 BELOW the deck. `e2e/002/ramp.spec.ts` pins all of it.
-- `[deliberate]` **A RAMP is WALKED UP, and the SHAPE it is walked on is
-  still the remake's stand-in for the exe's.** `[exe]` `movement/collision-box.md`,
-  `objects/ramps.md` § The tilted piece's box: in the original every
-  field-11 = 1 piece is an ORIENTED BOX (class 0x4BC070; its pair tests work
-  on faces, edges and corners, 0x401000, 0x404200, 0x40E6D0) — the record's own
-  box for `BRIDGE_S` and `D_BRID`, and for the seven tilted pieces a plank 16
-  thick through the piece's centre, turned with the art (0x4AAD65..0x4AAF3E) —
-  swept like any object, so the walk climbs it through the step-up. Building
-  that plank is the rest of #393; its lip, 88 over the ground at a ramp's foot,
-  is within the step-up's 128 (`WALL_CLIMB`). The 3×3 block of TILE values once
-  suspected of letting an object touch the ground is the MINE REVEAL
+  sit 256 BELOW the deck. `e2e/002/ramp.spec.ts` pins all of it, and
+  `e2e/002/roof-tilt.spec.ts` reads the roofs' slope off the canvas.
+- `[exe]` **Its box is a thin PLANK, turned with the art, and that is what a pig
+  walks on.** Every field-11 = 1 piece is a box body like any prop
+  (`movement/collision-box.md`, class 0x4BC070): the record's own box for
+  `BRIDGE_S` and `D_BRID` (0x4AA9AA..0x4AA9FD), and for the seven tilted pieces
+  a plank 16 thick through the piece's centre, in the slope's plane
+  (0x4AAD65..0x4AAF3E, `objects/ramps.md` § The tilted piece's box). `plankOf` in
+  `lib/game/ramps.ts` is its size, `boxOf` in `lib/game/obstacles.ts` the box
+  every pig, round, hull, blast and canopy meets. The 3×3 block of TILE values
+  once suspected of letting an object touch the ground is the MINE REVEAL
   (`[obj+0x182]`, `Map::SetTile`, 0x4767a0 / 0x4768c0 / 0x476ba5), not this.
-  The stand-in's shape comes off the record: a 45° piece joins the collision
-  world with the box the record carries and a top that CLIMBS across it,
-  `bottom` at the box's local −x end to `top` at its +x (`sloped` in
-  `lib/game/obstacles.ts`). The ordinary step-up envelope then walks it, and
-  three things had to give first, each of them the same mistake — measuring
-  against the ground the pig is over rather than the surface it is ON:
-  - **the pig's own width is not applied to a ramp.** Its front is 80 ahead
-    of its feet and 80 up a 45° slope is 80 higher, so a body with a width
-    both stalls short of the join and pops up onto a piece it is not over.
-    A slope holds a pig up by its FEET.
-  - **anything flush with a ramp is not a wall.** Same 80: a support pillar
-    and the deck at the top both read as walls from a stride away. The test is
-    the surface at the box's own EDGE, where the pig will be standing when it
-    touches (`rampLeadsTo`). What it costs is that a pig walks THROUGH the
-    pillars under a bridge.
-  - **standing on a walkway is open footing, and it is not the ground.** CAMP's
+  - **Its length and width are exchanged**, a defect of the exe
+    ([exe-fixes.md](exe-fixes.md)): a `BRID2_S`, 512 wide on a slope 724 long,
+    has a plank 512 along the slope and 724 across it. It covers the middle of
+    the slope and sticks out 106 past each side.
+  - **A pig lies on it by its own box** (`restingOn`): 160 across and never
+    turned (0x466F19), so it is the box's uphill side that touches a slope
+    (0x402610, 0x401000), and on a 45° piece climbed straight the feet are 80 over
+    the face under the pig's middle. Past the slope's upper end the upper edge
+    holds it, until its box is off.
+  - **The lower edge is a step up**: 81 over the foot of a 45° piece 512 wide,
+    within the step-up's 128 (0x478EF9..0x4790D4), so CAMP's and ISLAND's ramps
+    are walked. On the two 256 wide, `M1S_ST01` and `STS_ST01`, it is 171 over the
+    foot, and **no pig walks up one**: it has to jump. So the upper floors of
+    ICEFLOW's (and DEMO2's) house and SEPIA1's, whose one way up is that step, are
+    out of a walk's reach; from the step's upper edge the floor is 224 up, more
+    than a jump's 213. `[measured]` by a throwaway flood of the pieces' surroundings on
+    the 61 maps and a sweep of jumps.
+  - **There is nothing under the slope but the plank.** A pig walks beneath it as
+    far as its head goes, and a wall or a pillar under one stands like any other
+    (`movement/sweep.md`, 0x406BB0: every box is tested). A roof's plank reaches
+    past the house the same way, its lower end down among the heads outside: some
+    300 over the ground on MASHED and on BAY, where a pig is 320 tall.
+  - **What is pushed back goes out along the face it met**: a point by
+    `movement/box-point.md` (0x405F00, 0x4053F0, 0x405190; `boxEntry`), and
+    straight up when it was inside already; a pig's box by `movement/box-box.md`
+    (0x403320; `contactNormal`). A round's and a lob's whole step is tested
+    (`movement/sweep-point-mover.md`), so none passes through a plank it is longer
+    than. `[gap]` A lob still bounces off it as off level ground: #1581.
+  - `[gap]` A hull against it by the exe's own composition of the two turns,
+    short of the high end or inside the side: #942.
+  - **Standing on a walkway is open footing, and it is not the ground.** CAMP's
     bridge crosses tiles the map flags WALL — the plateau's own edge — so
     the wedge counter threw the pig off the deck after 25 frames, and the
     scrabble clip played the whole way across. ISLAND's spans are all over
@@ -57,15 +71,12 @@
     now asks what the pig is standing on (`standing` in
     `lib/game/locomotion.ts`).
 
+  `unit/plank.spec.ts` pins the plank, `unit/ramps.spec.ts` its sizes, and
   `e2e/002/ramp.spec.ts` walks CAMP's own bridge end to end, 1216 to 2240,
   and ISLAND's from the beach onto a deck over water.
-- `[CHECK — remake]` **A BRIDGE is walked over too**, and the same stand-in
-  says which pieces carry it. For six of the nine field-11 = 1 models the box's
-  upper face is exactly the face the ART draws (+256 on both, off by 0.0); the
-  three roofs are not walked on. So
-  the six join the collision world on their own box — the four ramps sloped,
-  `BRIDGE_S` and `D_BRID` flat, which is what makes them the abutments at a
-  bridge's ends (CAMP: tops of 1724 and 1733 against deck sections at 1728).
+- `[CHECK — remake]` **A BRIDGE is walked over too.** `BRIDGE_S` and `D_BRID`
+  stand on their record's own box, flat, which is what makes them the abutments at
+  a bridge's ends (CAMP: tops of 1724 and 1733 against deck sections at 1728).
   Play found this the way it finds everything: "мост который идёт дальше после
   рампы — без коллизии, проваливаюсь под него." Three more things followed, and
   all three were the same mistake once more — asking the LANDSCAPE about a pig
@@ -74,16 +85,15 @@
     than the pig's own feet. Walking up a bank at something level with the crest
     the two differ by the slope times the pig's radius, and CAMP's abutment came
     out 65 against an envelope of 64 — a wall by one unit.
-  - **what holds a pig up is its own BOX resting on something** — the 320 the
-    spawn markers give it — so it is held while any part of it is over the edge,
+  - **what holds a pig up is its own BODY resting on something** — half its
+    length, 196 (`PIG_HOLD` in `lib/game/obstacles.ts`), where the exe's is its
+    box's 80: #1301 — so it is held while any part of it is over the edge,
     the way a box on a ledge is. That was tried the other way, by the feet
     alone, and the TUTORIAL says no: the gap is 512, a running jump carries 303,
     and by the feet the step is impossible at any launch the exe gives, while by
-    the box it is 512 less 160 either side. The cost is that a pig stands up to
-    160 out over a drop before it falls, which is what a box on a ledge does in
-    a solver that cannot tip it. A RAMP is still held by the feet
-    (`holdReachOf` in `lib/game/obstacles.ts`), and is a wall only to the feet
-    too (`bodyIn`, which says why).
+    its length it is 512 less 196 either side. The cost is that a pig stands up to
+    196 out over a drop before it falls, which is what a box on a ledge does in
+    a solver that cannot tip it. A tilted piece holds it by the exe's box (above).
   - **whether a pig is IN the water is the ENGINE's to say**, not the tile's.
     Two other domains were asking the landscape and both got it wrong the moment
     CAMP's deck crossed the water line: the bank played a SPLASH and the camera
@@ -111,10 +121,6 @@
   `surfaceUnder` in `lib/game/footsteps.ts`; the remake's own wooden deck is
   gone (#276). A hoof's print is laid on the landscape under the deck, and only
   with the acting pig's feet that near it ([hoofprints.md](hoofprints.md)).
-- `[gap]` **The three ROOFS are not in the collision world yet** — `STR06PPP`
-  on MASHED, `W1R06PPP` on BAY, `SNR05PPP` on DEMO2 and ICEFLOW, the roofs of
-  the ST, W1 and SN building sets, drawn at 26.54° (above). In the original
-  each is the tilted plank too (`objects/ramps.md`); it is the rest of #393.
 - `[measured]` **The GAP in CAMP's first bridge is real, stays, and is
   JUMPABLE.** Nothing covers x −1536..−1024 between its two deck sections, so
   the walk ends in the air — which is what the tutorial's own JUMP THE GAP line

@@ -17,19 +17,20 @@
 // a full stop either: its top is ground when it is within the envelope, and
 // a wall only above that.
 
-import { SHAPE_BOX } from '../formats/pog'
+import { SHAPE_BOX, SHAPE_PIECE } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import { colliderSpan } from './hullCollider'
 import type { Velocity } from './ballistics'
 import { contactNormal } from './boxContact'
+import { boxEntry } from './boxEntry'
 import { isBodiless } from './bodiless'
 import { buildingKind } from './buildings'
 import type { HullTilt } from './hullFrame'
 import { mountCentre } from './mountCentre'
-import { contains, overlap, turnedBox } from './orientedBox'
+import { contains, highestOver, overlap, turnedBox } from './orientedBox'
 import type { Oriented, Vec } from './orientedBox'
 import { PIG_HALF, pigBoxOn } from './pigBox'
-import { isTilted, isWalkway } from './ramps'
+import { isTilted, plankOf, tiltUnits } from './ramps'
 import { recordTurn } from './recordTurn'
 import { isSpawnMarker } from './spawns'
 import { HEIGHT_SCALE } from './terrain'
@@ -99,20 +100,17 @@ export const isPickup = (object: MapObject): boolean =>
  * the body out of the physics, the flowers, the grass and the animals
  * (lib/game/bodiless.ts).
  *
- * Field 11 is the collision shape: kind 0 is a box. Kind 1 —
- * every bridge, ramp, step and roof piece, 94 records of nine models — is a
- * box in the exe too, a thin turned plank for the tilted kinds
- * (objects/ramps.md § How a pig walks on one); building that is the rest of
- * #393. Until it is, the remake walks the record's own box for six of the nine
- * (`isWalkway`, lib/game/ramps.ts): a ramp's box gets a top that CLIMBS across
- * it — its y extent is the rise and its x extent the run — and an abutment's
- * stays flat.
+ * Field 11 is the collision shape: kind 0 is a box, and kind 1 — every bridge,
+ * ramp, step and roof piece, 94 records of nine models — is one too: a thin
+ * turned plank for the tilted kinds (lib/game/ramps.ts, `plankOf`), the record's
+ * own box for the rest, a bridge's abutments (0x4AA99A..0x4AAA4A,
+ * objects/ramps.md § How a pig walks on one).
  */
 export function isSolid(object: MapObject): boolean {
   if (isSpawnMarker(object)) return false
   if (isPickup(object)) return false
   if (isBodiless(object.name)) return false
-  if (object.shape !== SHAPE_BOX && !isWalkway(object.name)) return false
+  if (object.shape !== SHAPE_BOX && object.shape !== SHAPE_PIECE) return false
   return object.box.y > 0
 }
 
@@ -141,18 +139,18 @@ export interface Obstacle {
    * +x then points along `(cos turn, −sin turn)` in game (x, z). */
   turn: number
   /**
-   * A tilted piece's upper face is not level: it climbs from `bottom` at the
-   * box's local −x end to `top` at its +x end, the way the art's own slope runs
-   * once it is tilted (lib/game/ramps.ts) — the remake's stand-in for the exe's
-   * turned plank (`isWalkway`). False everywhere else, where `top` is the
-   * whole face.
+   * A tilted piece — a ramp, a step, a roof: its box is the thin turned plank
+   * (`plankOf`, lib/game/ramps.ts), and a pig rests on it by its own box
+   * (`restingOn`).
    */
   sloped: boolean
   /**
-   * A VEHICLE's body, and how it leans: its pitch and roll after the yaw
-   * (lib/game/hullFrame.ts), so the box is turned AND leaned as the hull is
-   * (`vehicleBodyOf`). A breakable knocked loose has one too, from its first
-   * move on. Absent on every other record, whose box stands upright.
+   * How the box leans: its pitch and roll after the yaw (lib/game/hullFrame.ts).
+   * A VEHICLE's body has it, so its box is turned AND leaned as the hull is
+   * (`vehicleBodyOf`), and so have a tilted piece, whose pitch is its slope, and
+   * a breakable knocked loose, from its first move on. `top` and `bottom` are
+   * then the box's own faces before the lean, half its height either side of its
+   * centre. Absent on every other record, whose box stands upright.
    */
   tilt?: HullTilt
 }
@@ -162,7 +160,7 @@ export interface Obstacle {
  * body, how it leans. A breakable knocked loose may come to stand on another of
  * its sides (lib/game/propBox.ts), so its extents across go with it. */
 export type ObstaclePose = Pick<Obstacle, 'x' | 'z' | 'turn' | 'top' | 'bottom' | 'tilt'> &
-  Partial<Pick<Obstacle, 'halfX' | 'halfZ' | 'sloped'>>
+  Partial<Pick<Obstacle, 'halfX' | 'halfZ'>>
 
 /** What locomotion asks about the things in its way. */
 export interface Obstruction {
@@ -195,8 +193,13 @@ export interface Obstruction {
    * without hurting the dummy is a shot that hit and did nothing. Play found
    * exactly that — "пуля врезается в манекен и ничего не происходит"
    * (lib/game/bullets.ts).
+   *
+   * `from` is where the point was at the test before this one, no more than a pig's
+   * box away: a tilted piece's plank is thinner than a round's step, and the exe
+   * tests the whole of a point's travel (`movement/sweep-point-mover.md`,
+   * lib/game/boxEntry.ts). Absent for a point that has not travelled.
    */
-  stopper(x: number, y: number, z: number): number | null
+  stopper(x: number, y: number, z: number, from?: Vec): number | null
   /**
    * The top a FALLING body comes down on here — `standOn`'s with no reach, the
    * highest face at or below the feet — with which way that face looks and
@@ -211,10 +214,9 @@ export interface Obstruction {
   /**
    * Every box that stops a body in the AIR with its feet at `feet`, one per
    * box — the ones `blocks` answers for with no reach — and the face each is
-   * met on (lib/game/flightContact.ts). `from` is where the feet came from,
-   * which only a ramp asks (`rampNormal`).
+   * met on (lib/game/flightContact.ts).
    */
-  touches(feet: Vec, from: Vec): Roof[]
+  touches(feet: Vec): Roof[]
 }
 
 /** The face of an object a body in the air meets: what a falling one lands on
@@ -285,7 +287,7 @@ function vehicleBodyOf(object: MapObject, kind: number): Obstacle {
   }
 }
 
-/** A vehicle's body in the world: its kind's box, turned by its yaw and lean. */
+/** A box in the world, turned by its yaw and lean. */
 const bodyBox = (body: Obstacle, tilt: HullTilt): Oriented =>
   turnedBox({ x: body.x, y: (body.top + body.bottom) / 2, z: body.z }, body.turn, tilt, [
     body.halfX,
@@ -293,13 +295,12 @@ const bodyBox = (body: Obstacle, tilt: HullTilt): Oriented =>
     body.halfZ
   ])
 
-/** A box that does not lean: every record but a vehicle's body. */
+/** A box that does not lean. */
 const UPRIGHT: HullTilt = { pitch: 0, roll: 0 }
 
-/** Any box of this world as an oriented box, game space: a vehicle's body or a
- * loose piece turned and leaned (`bodyBox`), every other record upright and turned by its
- * yaw, from its `top` to its `bottom` — a ramp's whole box, the slope not
- * cut off it. */
+/** Any box of this world as an oriented box, game space: a vehicle's body, a
+ * tilted piece's plank or a loose piece turned and leaned (`bodyBox`), every
+ * other record upright and turned by its yaw, from its `top` to its `bottom`. */
 export function orientedOf(box: Obstacle): Oriented {
   if (box.tilt !== undefined) return bodyBox(box, box.tilt)
   return bodyBox(box, UPRIGHT)
@@ -310,8 +311,7 @@ export function orientedOf(box: Obstacle): Oriented {
 const PIG_CORNER_ACROSS = Math.hypot(PIG_HALF[0], PIG_HALF[2])
 
 /** How far round a box it is filed: anything a pig's box about that spot could
- * touch, both corner radii — a vehicle's body may lean, so its own is the whole
- * box's. */
+ * touch, both corner radii — a box that leans has its whole corner radius. */
 const spanOf = (box: Obstacle): number =>
   PIG_CORNER_ACROSS +
   (box.tilt === undefined
@@ -331,17 +331,22 @@ export function boxOf(object: MapObject): Obstacle {
   // `three/props.ts` scales the same way, and the two must not drift.
   const centre = -object.y * HEIGHT_SCALE
   const across = TRANSPOSED_BOX.has(object.name.toUpperCase())
-  return {
+  const sloped = isTilted(object)
+  // A tilted piece's box is not the record's but the plank turned with the art
+  // about the record's own place; the slope lifts its +x, a negative pitch.
+  const { x, y, z } = sloped ? plankOf(object) : object.box
+  const box: Obstacle = {
     id: object.id,
     x: object.x,
     z: object.z,
-    top: centre - object.box.y / 2,
-    bottom: centre + object.box.y / 2,
-    halfX: (across ? object.box.z : object.box.x) / 2,
-    halfZ: (across ? object.box.x : object.box.z) / 2,
+    top: centre - y / 2,
+    bottom: centre + y / 2,
+    halfX: (across ? z : x) / 2,
+    halfZ: (across ? x : z) / 2,
     turn: recordTurn(object),
-    sloped: isTilted(object)
+    sloped
   }
+  return sloped ? { ...box, tilt: { pitch: -tiltUnits(object), roll: 0 } } : box
 }
 
 /**
@@ -399,53 +404,29 @@ function local(obstacle: Obstacle, x: number, z: number): { x: number; z: number
 }
 
 /**
- * The upper face at (x, z), game Y-down — `top` on a box, and on a RAMP the
- * height of the slope over that spot.
- *
- * Clamped to the box, so a pig whose radius reaches the low end before its
- * centre does gets the ramp's own foot rather than a level off the end of it.
+ * The upper face at (x, z), game Y-down — `top` on an upright box, on a tilted
+ * piece the height a pig's box there rests at (`restingOn`), and otherwise on one
+ * that leans the height of its face over that spot, or of the point of it nearest
+ * there.
  */
 export function topAt(obstacle: Obstacle, x: number, z: number): number {
-  if (obstacle.tilt !== undefined) return onTopOf(obstacle, obstacle.tilt, x, z).y
-  if (!obstacle.sloped) return obstacle.top
-  const along = local(obstacle, x, z).x
-  const climbed = (Math.max(-obstacle.halfX, Math.min(obstacle.halfX, along)) + obstacle.halfX) / (2 * obstacle.halfX)
-  return obstacle.bottom + (obstacle.top - obstacle.bottom) * climbed
+  const { tilt } = obstacle
+  if (tilt === undefined) return obstacle.top
+  const rest = obstacle.sloped ? restingOn(obstacle, tilt, x, z) : null
+  return rest ?? onTopOf(obstacle, tilt, x, z).y
 }
 
 /**
- * Which way a box's upper face looks, out of it (up is −y): straight up on a
- * level box; on a RAMP square to the slope `topAt` climbs, which rises along
- * the box's own +x, `(cos turn, −sin turn)` in game (x, z); on a vehicle's body
- * its own up as it leans.
+ * Which way a box's upper face looks, out of it (up is −y): straight up on an
+ * upright box, and its own up on one that leans — square to its slope on a
+ * tilted piece.
  */
 export function faceNormal(obstacle: Obstacle): Velocity {
   if (obstacle.tilt !== undefined) {
     const up = bodyBox(obstacle, obstacle.tilt).axes[1]
     return { x: -up.x, y: -up.y, z: -up.z }
   }
-  if (!obstacle.sloped) return { x: 0, y: -1, z: 0 }
-  // Y-down height per unit along: negative, since the top is the smaller y.
-  const rise = (obstacle.top - obstacle.bottom) / (2 * obstacle.halfX)
-  const size = Math.hypot(rise, 1)
-  return { x: (rise * Math.cos(obstacle.turn)) / size, y: -1 / size, z: (-rise * Math.sin(obstacle.turn)) / size }
-}
-
-/**
- * Which face of a RAMP a body in the air is met on, its feet now at `feet` and
- * come from `from`: the slope itself when they came down or across onto it from
- * over it, and otherwise the side of its footprint nearest them. The exe's
- * turned plank is met by its own box; this slope is the remake's stand-in for
- * it, held under the feet alone (`bodyIn`), so its faces are asked there too.
- */
-function rampNormal(ramp: Obstacle, feet: Vec, from: Vec): Velocity {
-  if (penetrates(ramp, from.x, from.z, 0) && from.y <= topAt(ramp, from.x, from.z) + STANDING_ON) return faceNormal(ramp)
-  const at = local(ramp, feet.x, feet.z)
-  const along = ramp.halfX - Math.abs(at.x) < ramp.halfZ - Math.abs(at.z)
-  const out = along ? { x: Math.sign(at.x), z: 0 } : { x: 0, z: Math.sign(at.z) }
-  const cos = Math.cos(ramp.turn)
-  const sin = Math.sin(ramp.turn)
-  return { x: out.x * cos + out.z * sin, y: 0, z: -out.x * sin + out.z * cos }
+  return { x: 0, y: -1, z: 0 }
 }
 
 /**
@@ -473,36 +454,41 @@ function onTopOf(body: Obstacle, tilt: HullTilt, x: number, z: number): Vec {
  * with its side 80 from its middle on a face square to the world and with its
  * corner, 113 out, on one at 45 degrees. The circle through its corners is asked
  * first, because the routes ask this thousands of times.
- *
- * A RAMP is asked at the feet alone. Measured on CAMP's own bridge: with the
- * body's width, a pig climbing the lower ramp stalls short of the join, because
- * the body ahead of it touches the upper ramp's footprint while the feet are
- * still below the low end of it — a clamped top that far above the feet is a
- * wall by the envelope. A slope has no side to be shouldered into; walk at the
- * high side of one and the envelope still refuses it, off the centre.
  */
 function bodyIn(obstacle: Obstacle, x: number, z: number, footY: number): boolean {
-  if (obstacle.sloped) return penetrates(obstacle, x, z, 0)
   if (!penetrates(obstacle, x, z, PIG_CORNER_ACROSS)) return false
   return overlap(pigBoxOn({ x, y: footY, z }), orientedOf(obstacle))
 }
 
-/** Whether a box holds up a pig at (x, z): as far out as its own length rather than
- * its width (`PIG_HOLD`). A slope still holds a pig by the feet alone. */
-function holdsUp(obstacle: Obstacle, x: number, z: number): boolean {
-  if (obstacle.tilt === undefined) return penetrates(obstacle, x, z, obstacle.sloped ? 0 : PIG_HOLD)
-  const on = onTopOf(obstacle, obstacle.tilt, x, z)
-  return Math.hypot(on.x - x, on.z - z) <= PIG_HOLD
+/** Two boxes that only share a face touch nothing, whatever the sums round to. */
+const HAIR = 1e-6
+
+/**
+ * **Where a pig's box rests on a tilted piece's plank**: the feet's height at
+ * which the box's bottom face comes down on it, or null where the plank reaches
+ * under no part of the box.
+ *
+ * `[exe]` The walk moves the pig's whole box, 160 across and never turned, and
+ * tests it against the plank's (`TryMove`, movement/step.md, 0x478EF9..0x4790D4;
+ * box and box 0x402610, whose crossings of edges and faces are 0x401000;
+ * `movement/collision-box.md`). So it is the box's uphill side that lies on the
+ * slope: on a 45° piece climbed straight the feet are 80 over the face under the
+ * pig's middle, and past the slope's upper edge the pig is held by that edge.
+ */
+function restingOn(plank: Obstacle, tilt: HullTilt, x: number, z: number): number | null {
+  if (Math.hypot(x - plank.x, z - plank.z) > spanOf(plank)) return null
+  return highestOver(bodyBox(plank, tilt), { x, z }, { x: PIG_HALF[0] - HAIR, z: PIG_HALF[2] - HAIR })
 }
 
-/** The point of this box nearest (x, z) — in the world, not its own frame. */
-function nearestOn(obstacle: Obstacle, x: number, z: number): { x: number; z: number } {
-  const point = local(obstacle, x, z)
-  const nearX = Math.max(-obstacle.halfX, Math.min(obstacle.halfX, point.x))
-  const nearZ = Math.max(-obstacle.halfZ, Math.min(obstacle.halfZ, point.z))
-  const cos = Math.cos(obstacle.turn)
-  const sin = Math.sin(obstacle.turn)
-  return { x: obstacle.x + nearX * cos + nearZ * sin, z: obstacle.z - nearX * sin + nearZ * cos }
+/** The height a box holds a pig up at over (x, z), or null where it does not: a
+ * tilted piece by the pig's own box on its plank (`restingOn`), anything else as
+ * far out as the pig's own length rather than its width (`PIG_HOLD`). */
+function heldAt(obstacle: Obstacle, x: number, z: number): number | null {
+  const { tilt } = obstacle
+  if (tilt === undefined) return penetrates(obstacle, x, z, PIG_HOLD) ? obstacle.top : null
+  if (obstacle.sloped) return restingOn(obstacle, tilt, x, z)
+  const on = onTopOf(obstacle, tilt, x, z)
+  return Math.hypot(on.x - x, on.z - z) <= PIG_HOLD ? on.y : null
 }
 
 /** How near the pig's centre comes to a box, in its own frame. */
@@ -648,8 +634,8 @@ export class ObstacleField implements Obstruction {
         ...[...this.shifted].flatMap((id) => {
           const box = this.obstacles.find((one) => one.id === id)
           if (!box) return []
-          const { x, z, turn, top, bottom, halfX, halfZ, sloped } = box
-          const pose = { id, x, z, turn, top, bottom, halfX, halfZ, sloped }
+          const { x, z, turn, top, bottom, halfX, halfZ } = box
+          const pose = { id, x, z, turn, top, bottom, halfX, halfZ }
           return [box.tilt === undefined ? pose : { ...pose, tilt: { ...box.tilt } }]
         }),
         ...[...this.thrown].map(([id, pose]) => ({ ...pose, id }))
@@ -699,7 +685,6 @@ export class ObstacleField implements Obstruction {
     // …and a piece knocked loose stands on whichever side is down.
     box.halfX = pose.halfX ?? box.halfX
     box.halfZ = pose.halfZ ?? box.halfZ
-    box.sloped = pose.sloped ?? box.sloped
     if (!this.placed.has(id)) this.shifted.add(id)
     this.file(box)
   }
@@ -767,27 +752,28 @@ export class ObstacleField implements Obstruction {
    * before it falls, and that is what a box on a ledge does in a solver that cannot
    * tip it.
    *
-   * A RAMP still gets none of it — see `bodyIn` for why a slope has to
-   * hold a pig by its feet.
+   * A TILTED piece gets none of that length: it holds a pig by the pig's own
+   * box (`restingOn`).
    */
   standOn(x: number, z: number, footY: number, reach: number): number | null {
     const on = this.highestUnder(this.near(x, z), x, z, footY, reach)
-    return on === null ? null : topAt(on, x, z)
+    return on === null ? null : on.top
   }
 
-  /** …and WHICH box that top belongs to. Y counts down, so the highest face is
-   * the smallest number. */
-  private highestUnder(among: readonly Obstacle[], x: number, z: number, footY: number, reach: number): Obstacle | null {
-    let best: Obstacle | null = null
-    let bestTop = 0
-    for (const obstacle of among) {
-      const top = topAt(obstacle, x, z)
-      if (top < footY - reach) continue // too tall to step onto
-      if (!holdsUp(obstacle, x, z)) continue
-      if (best === null || top < bestTop) {
-        best = obstacle
-        bestTop = top
-      }
+  /** …and WHICH box holds it there. Y counts down, so the highest is the smallest
+   * number. */
+  private highestUnder(
+    among: readonly Obstacle[],
+    x: number,
+    z: number,
+    footY: number,
+    reach: number
+  ): { box: Obstacle; top: number } | null {
+    let best: { box: Obstacle; top: number } | null = null
+    for (const box of among) {
+      const top = heldAt(box, x, z)
+      if (top === null || top < footY - reach) continue // too tall to step onto
+      if (best === null || top < best.top) best = { box, top }
     }
     return best
   }
@@ -801,61 +787,32 @@ export class ObstacleField implements Obstruction {
   roof(x: number, z: number, footY: number): Roof | null {
     const on = this.highestUnder(this.nearInTheAir(x, z), x, z, footY, 0)
     if (on === null) return null
-    return { top: topAt(on, x, z), normal: faceNormal(on), building: this.buildings.has(on.id) }
+    return { top: on.top, normal: faceNormal(on.box), building: this.buildings.has(on.box.id) }
   }
 
   blocks(x: number, z: number, footY: number, reach: number): boolean {
-    const here = this.near(x, z)
-    return here.some((obstacle) => this.inTheWay(here, obstacle, x, z, footY, reach))
+    return this.near(x, z).some((obstacle) => inTheWay(obstacle, x, z, footY, reach))
   }
 
-  /** Whether this one box, of those `here`, is in the way (`blocks`). */
-  private inTheWay(here: Obstacle[], obstacle: Obstacle, x: number, z: number, footY: number, reach: number): boolean {
-    if (obstacle.tilt !== undefined) return bodyBlocks(obstacle, obstacle.tilt, x, z, footY, reach)
-    if (topAt(obstacle, x, z) >= footY - reach) return false // a step, not a wall
-    if (obstacle.bottom <= footY - PIG_HEIGHT) return false // the pig walks under
-    if (!bodyIn(obstacle, x, z, footY)) return false
-    return !rampLeadsTo(here, obstacle, x, z)
-  }
-
-  touches(feet: Vec, from: Vec): Roof[] {
+  touches(feet: Vec): Roof[] {
     const { x, y, z } = feet
-    const here = this.nearInTheAir(x, z)
-    return here
-      .filter((obstacle) => this.inTheWay(here, obstacle, x, z, y, 0))
+    return this.nearInTheAir(x, z)
+      .filter((obstacle) => inTheWay(obstacle, x, z, y, 0))
       .flatMap((obstacle) => {
-        const normal = obstacle.sloped ? rampNormal(obstacle, feet, from) : contactNormal(pigBoxOn(feet), orientedOf(obstacle))
+        const normal = contactNormal(pigBoxOn(feet), orientedOf(obstacle))
         return normal === null ? [] : [{ top: topAt(obstacle, x, z), normal, building: this.buildings.has(obstacle.id) }]
       })
   }
-
-  /**
-   * Whether a RAMP over this spot delivers the pig to that box's top — in
-   * which case the box is where the ramp GOES and not a wall across it.
-   *
-   * The envelope is measured from the pig's feet, and a pig on a slope has its
-   * feet half its box behind its front: 80 further up a 45° ramp is 80 higher.
-   * So what is flush with a ramp reads as a wall from a stride away — measured
-   * on CAMP, a pig stalls short of the join between the two ramp pieces and
-   * again short of the deck at the top, both times against something exactly
-   * level with the ramp under its own feet. The test is therefore the surface at the box's own EDGE,
-   * where the pig will be standing when it touches: level with the box's top
-   * or above it, and the box is the end of the climb.
-   *
-   * What it costs is written down: a pig can walk through the pillars UNDER a
-   * bridge, since their tops are under the same walkway. Nothing in the exe
-   * has been read either way: the exe's ramp is a turned plank, and this
-   * whole surface is the remake's stand-in for it (lib/game/ramps.ts,
-   * `isWalkway`).
-   */
 
   solid(x: number, y: number, z: number): boolean {
     return this.stopper(x, y, z) !== null
   }
 
-  stopper(x: number, y: number, z: number): number | null {
+  stopper(x: number, y: number, z: number, from?: Vec): number | null {
+    const at = { x, y, z }
     for (const obstacle of this.near(x, z)) {
-      if (holds(obstacle, x, y, z)) return obstacle.id
+      const met = from === undefined ? holds(obstacle, x, y, z) : boxEntry(orientedOf(obstacle), from, at) !== null
+      if (met) return obstacle.id
     }
     return null
   }
@@ -869,33 +826,36 @@ export class ObstacleField implements Obstruction {
 }
 
 /** Whether a POINT is inside a box. Y counts DOWN, so inside is between the
- * top and the bottom that way round; a point has no radius of its own. A
- * vehicle's body is its kind's box, turned and leaned (`vehicleBodyOf`): the
- * point is taken into its frame (`contains`). */
+ * top and the bottom that way round; a point has no radius of its own. Into a
+ * box that leans, a vehicle's body or a tilted piece's plank, the point is taken
+ * by its frame (`contains`). */
 export function holds(obstacle: Obstacle, x: number, y: number, z: number): boolean {
   if (obstacle.tilt !== undefined) return contains(bodyBox(obstacle, obstacle.tilt), { x, y, z })
-  if (y < topAt(obstacle, x, z) || y > obstacle.bottom) return false
+  if (y < obstacle.top || y > obstacle.bottom) return false
   return penetrates(obstacle, x, z, 0)
 }
 
 /**
- * Whether a vehicle's body is a WALL to a pig whose step ends at (x, z): its
- * top over that spot within the step-up is a step onto it (`standOn`), as any
- * object's is; otherwise the pig's box (lib/game/pigBox.ts) in its own, turned
- * and leaned, is refused. No ramp leads onto one: a ramp's exception is for the
- * walkways' pieces (`rampLeadsTo`).
+ * Whether a box is a WALL to a pig whose step ends at (x, z) with its feet at
+ * `footY`: the pig's box (lib/game/pigBox.ts) is in it, and its top there is more
+ * than `reach` over the feet; a lower one is a step onto it (`standOn`).
+ *
+ * A tilted piece overhead is a wall like any box: the pig's head meets its
+ * underside (`movement/sweep.md`, 0x406BB0: every box is tested, and nothing is
+ * let past for what stands over it).
  */
-function bodyBlocks(body: Obstacle, tilt: HullTilt, x: number, z: number, footY: number, reach: number): boolean {
-  if (topAt(body, x, z) >= footY - reach) return false
-  return overlap(pigBoxOn({ x, y: footY, z }), bodyBox(body, tilt))
-}
-
-function rampLeadsTo(near: Obstacle[], box: Obstacle, x: number, z: number): boolean {
-  if (box.sloped) return false
-  const edge = nearestOn(box, x, z)
-  return near.some(
-    (ramp) => ramp.sloped && penetrates(ramp, x, z, 0) && topAt(ramp, edge.x, edge.z) <= box.top
-  )
+function inTheWay(obstacle: Obstacle, x: number, z: number, footY: number, reach: number): boolean {
+  const { tilt } = obstacle
+  if (tilt === undefined) {
+    if (obstacle.top >= footY - reach) return false // a step, not a wall
+    if (obstacle.bottom <= footY - PIG_HEIGHT) return false // the pig walks under
+    return bodyIn(obstacle, x, z, footY)
+  }
+  if (obstacle.sloped) {
+    const rest = restingOn(obstacle, tilt, x, z)
+    if (rest === null || rest >= footY - reach - HAIR) return false
+  } else if (topAt(obstacle, x, z) >= footY - reach) return false
+  return overlap(pigBoxOn({ x, y: footY, z }), bodyBox(obstacle, tilt))
 }
 
 /** Where another pig is standing: its feet, its box over them (lib/game/pigBox.ts). */
@@ -951,10 +911,10 @@ export function withPigs(field: Obstruction, pigs: PigBody[], at?: PigBody): Obs
     solid: (x, y, z) => field.solid(x, y, z),
     // A PIG is not a record and has no id, so it can never be the stopper: a
     // bullet is resolved against bodies by its own test (lib/game/bullets.ts).
-    stopper: (x, y, z) => field.stopper(x, y, z),
+    stopper: (x, y, z, from) => field.stopper(x, y, z, from),
     roof: (x, z, footY) => field.roof(x, z, footY),
     // …nor is one a wall in the AIR: what a flight makes of another pig is
     // lib/game/battle/pigMeeting.ts's.
-    touches: (feet, from) => field.touches(feet, from)
+    touches: (feet) => field.touches(feet)
   }
 }

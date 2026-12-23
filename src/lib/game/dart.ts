@@ -81,9 +81,9 @@ export const launchDart = (shot: Shot): DartFlight => ({
 export interface DartWorld {
   query: TerrainQuery
   mines: Pick<Mines, 'tread'>
-  /** What it meets in the air where it now is — a pig, a box, a dummy — or
-   * null. The bullets' own test (lib/game/bullets.ts). */
-  meets: (shot: Shot) => ShotEnd | null
+  /** What it meets in the air where it now is, come there `from` — a pig, a box,
+   * a dummy — or null. The bullets' own test (lib/game/bullets.ts). */
+  meets: (shot: Shot, from: Point) => ShotEnd | null
   /** The longest step the air test may be asked across, in world units. */
   reach: number
 }
@@ -171,5 +171,5 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
  * exe's frames where the battle's clock passes it.
  */
 export function flyDart(shot: Shot, flight: DartFlight, delta: number, world: DartWorld, emit: Emit): DartEnd | null {
-  return flyFrames<DartEnd>(shot, delta, world.reach, () => world.meets(shot), () => endDartFrame(shot, flight, world, emit))
+  return flyFrames<DartEnd>(shot, delta, world.reach, (from) => world.meets(shot, from), () => endDartFrame(shot, flight, world, emit))
 }
