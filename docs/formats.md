@@ -350,13 +350,10 @@ median object sits 1464 units UNDER the ground — and it is the model's
 CENTRE, not its feet, so each type sits its own constant amount above the
 terrain (TREEG 352, CRATE1 96, BRIDGE_S 0).
 
-**The yaw is negated and a quarter turn off**: `phi = −yaw − π/2`, for art
-that faces +x as the pig's does. Neither half is read from the disassembly;
-both are measured, from CAMP's bridge (whose two ramp pieces only form one
-walkway under the negation) and its training dummy (stored at yaw 0, and
-facing the green path only under `−π/2`). Full derivation, including two
-tests that look decisive and are backwards:
-`objects/notes.md`.
+**What the yaw means goes by the record's class**, for art that faces +x as the
+pig's does: a prop or a building stands at `yaw − π/2` (0x48D51F, 0x43F3A3), a
+vehicle at `−yaw − π/2` (0x499C76), a pickup at the yaw itself (0x46444D).
+`movement/turned-bodies.md`; [facts/walls-and-slopes.md](facts/walls-and-slopes.md).
 
 ## SRL — sound banks (Audio/, FESounds/)
 

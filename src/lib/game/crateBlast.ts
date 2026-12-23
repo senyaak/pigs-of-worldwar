@@ -19,8 +19,8 @@ import { burst } from './blast'
 import type { BlastWorld, Charge } from './blast'
 import type { Emit } from './events'
 import { blastReach } from './grenade'
+import { PickupModel } from './pickupModel'
 import type { Point } from './pose'
-import { PickupModel } from './shadow'
 
 /** A weapon crate, a health crate, a promotion point: range 0x400, force 0x640, 0xF00
  * of damage, 30 points, in the grenade's fireball, id 0x57 (0x4653A0..0x4653B7). */

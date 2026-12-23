@@ -271,8 +271,8 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
     // the negation.
     mesh.position.set(object.x, -object.y * HEIGHT_SCALE, object.z)
     restingY.set(object.id, mesh.position.y)
-    // The yaw is about the vertical and outside everything else, a vehicle's
-    // negated (lib/game/recordTurn.ts, the box's own turn); a tilted
+    // The yaw is about the vertical and outside everything else, by the
+    // record's class (lib/game/recordTurn.ts, the box's own turn); a tilted
     // piece is then turned about its OWN z, lifting its +x (lib/game/ramps.ts,
     // 0x4AAD65, drawn through 0x45E110). Game space is Y-down, so the lift is
     // a negative turn here.

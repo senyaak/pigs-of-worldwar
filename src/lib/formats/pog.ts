@@ -166,9 +166,10 @@ const NO_WEAPON = 0xff
  * faces its path and the bridge still forms one walkway, because the path
  * and the ditch mirrored with them.
  *
- * Every record but a vehicle is turned by this, which a vehicle's constructor
- * turns by its yaw NEGATED instead (0x499C76), and EVERYTHING that turns a
- * record goes through `lib/game/recordTurn.ts`, which picks between the two:
+ * Every record but a vehicle and a pickup is turned by this. A vehicle's
+ * constructor turns by the yaw NEGATED instead (0x499C76), a pickup's by the yaw
+ * with no quarter off (0x46444D), and EVERYTHING that turns a record goes
+ * through `lib/game/recordTurn.ts`, which picks between the three:
  * the art in `three/props.ts` and the collision box in
  * `lib/game/obstacles.ts`. They
  * were once two expressions of the same rule, and the box spent a while

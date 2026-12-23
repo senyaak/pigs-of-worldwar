@@ -8,12 +8,11 @@
 
 import { test, expect } from '@playwright/test'
 
+import { PickupModel, pickupModelOf } from '../src/lib/game/pickupModel'
 import {
   PIG_SHADOW_SIZE,
-  PickupModel,
   SHADOW_ALPHA,
   TRODDEN_MINE_KIND,
-  pickupModelOf,
   pickupShadowSize,
   pigCastsShadow,
   projectileKindOf,
