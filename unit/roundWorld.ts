@@ -2,7 +2,7 @@
 // the engine's own test (lib/game/boxesMet.ts), never a stub that answers for a
 // point. Game space, Y-down: `top` is the smaller y.
 
-import type { Bodies, CrateContact } from '../src/lib/game/bodyTouch'
+import type { Bodies, HurtCrates } from '../src/lib/game/bodyTouch'
 import { crateTouching } from '../src/lib/game/bodyTouch'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Obstacle } from '../src/lib/game/obstacles'
@@ -42,15 +42,21 @@ export const crateIn = (id: number, extent: Extent): Pickup => {
 }
 
 /** These crates as a round meets them, `lift` off their resting places, and the
- * ones told they were touched. */
-export function cratesOf(crates: readonly Pickup[], lift = 0): { contact: CrateContact; told: number[] } {
+ * ones told they were touched, and what each was hurt for. */
+export function cratesOf(
+  crates: readonly Pickup[],
+  lift = 0
+): { contact: HurtCrates; told: number[]; hurt: { id: number; amount: number }[] } {
   const told: number[] = []
+  const hurt: { id: number; amount: number }[] = []
   return {
     contact: {
       touching: (body) => crateTouching(body, crates, () => lift),
-      touched: (id) => void told.push(id)
+      touched: (id) => void told.push(id),
+      hurt: (id, amount) => void hurt.push({ id, amount })
     },
-    told
+    told,
+    hurt
   }
 }
 

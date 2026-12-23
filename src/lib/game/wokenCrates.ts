@@ -34,7 +34,10 @@
 //   sleep (0x415460; lib/game/restRule.ts).
 //
 // Its own update holds it inside the map's ±12288 lines while it is awake
-// (0x464ADC..0x464B60, `objects/pickup-bounds.md`).
+// (0x464ADC..0x464B60, `objects/pickup-bounds.md`), and past ±15871, which takes a jump
+// of 3583 in one frame or a wreck's crate made out there, blows it up where it is
+// (0x4649E6..0x464AB3, 0x4651C9), a promotion point too. `[gap]` The test's third axis, a
+// height past ±32766, is not built: nothing falls or is thrown that far.
 //
 // The physics runs before the object walk in the world step (0x4A8930,
 // `effects/child-first-update.md`), and blasts sweep and wrecks go off in the walk:
@@ -43,8 +46,7 @@
 // The pickup itself — what it holds, where everything else finds it — is the
 // scenery's (lib/game/scenery.ts); this is its body on the move.
 //
-// `[gap]` Past z +12288 it is sent across the map (#813); past ±15871 it blows up,
-// and a blast hurts it as well (#754); a vehicle it runs into blows it up or takes it
+// `[gap]` Past z +12288 it is sent across the map (#813); a vehicle it runs into blows it up or takes it
 // for the pig aboard (#814); another awake body is passed through (#1345), a
 // projectile among them (#929); what stands on it when it is woken is not told
 // (0x4A9800, #939); a pig under a canopy is passed by (#1586).
@@ -64,7 +66,7 @@ import type { Quat } from './quaternion'
 import type { Rand } from './random'
 import { QUIET_MOVE, QUIET_STEPS, QUIET_TURN } from './restRule'
 import type { SweptPickup, SweptPickups } from './sweptPickups'
-import { WATER_TYPES } from './terrain'
+import { THROWN_LIMIT, WATER_TYPES } from './terrain'
 import type { PieceShot, PigNear } from './wokenPieces'
 
 /** What every pickup's body is made of: mass 60 (0x3C pushed at 0x46438B,
@@ -114,9 +116,9 @@ export interface WokenCrateWorld {
   /** The pickup with this id as it lies (lib/game/scenery.ts, `bodyOf`), or null
    * when there is none. */
   bodyOf(id: MapObject['id']): PickupBody | null
-  /** Every pickup in the physics with no canopy over it but the ones awake here:
-   * what a sweep finds. */
-  sweepable(): readonly PickupBody[]
+  /** Every pickup in the physics but the ones awake here, `hung` under a canopy: what a
+   * sweep finds. */
+  sweepable(): readonly (PickupBody & Pick<SweptPickup, 'hung'>)[]
   /** Everything else at rest within `reach` of a point: the map's boxes and the
    * other pickups. */
   solids(at: Vec, reach: number): readonly FlightBody[]
@@ -137,14 +139,22 @@ export interface WokenCrateWorld {
   landed(id: MapObject['id']): void
   /** It sank out of sight: gone (lib/game/scenery.ts, `lose`). */
   sank(id: MapObject['id']): void
+  /** It goes up where it is (lib/game/pickupBlow.ts). */
+  blow(id: MapObject['id']): void
   /** The battle's stream as the exe's `rand()`, which the splash's pitch draws
    * from (0x4AE3E0 at 0x46646E). */
   rand: Rand
 }
 
-export interface WokenCrates extends SweptPickups {
+export interface WokenCrates extends Pick<SweptPickups, 'swept' | 'push'> {
   /** Let a wreck's crate fall from where it was made, from rest. */
   drop(id: MapObject['id']): void
+  /** Wake one where it lies, from rest (0x4A9720); one awake is left as it is. */
+  wake(id: MapObject['id']): void
+  /** Put the middle of one awake here, its motion left alone; false for any other. */
+  shift(id: MapObject['id'], to: Vec): boolean
+  /** It is gone by another road, and is no longer stepped. */
+  forget(id: MapObject['id']): void
   /** Step them all, a whole exe frame at a time. */
   update(delta: number): void
   /** How many are on the awake list: from the wake (0x4A97CE) to the landing
@@ -243,7 +253,7 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
   /**
    * One exe frame of one: the world step, its contact slots for what it met, the
    * rest rule, then its own update. True when it is done with: down, at rest,
-   * collected or sunk.
+   * collected, sunk or blown up.
    */
   const frame = (one: WokenCrate): boolean => {
     if (one.sinking > 0) return sink(one)
@@ -258,19 +268,40 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
     for (const pig of pigs) if (bodies.includes(pig) && world.met(id, pig.id)) return true
     if (ground !== null) return land(one, ground)
     if (rests(one)) return stop(one)
+    if (Math.abs(Math.trunc(body.x)) > THROWN_LIMIT || Math.abs(Math.trunc(body.z)) > THROWN_LIMIT) {
+      show(one, body)
+      world.blow(id)
+      return true
+    }
     hold(body)
     return false
+  }
+
+  const forget = (id: MapObject['id']): void => {
+    const index = live.findIndex((one) => one.id === id)
+    if (index >= 0) live.splice(index, 1)
   }
 
   return {
     drop(id) {
       wake(id, true)
     },
+    wake(id) {
+      if (!live.some((one) => one.id === id)) wake(id, false)
+    },
+    shift(id, to) {
+      const one = live.find((each) => each.id === id)
+      if (one === undefined) return false
+      Object.assign(one.body, { x: to.x, y: to.y, z: to.z })
+      show(one, one.body)
+      return true
+    },
+    forget,
     swept: () => [
       ...live
         .filter((one) => one.sinking === 0 && !one.unswept)
-        .map(({ id, body }): SweptPickup => ({ id, box: propBoxAt(body, body.half) })),
-      ...world.sweepable().map(({ id, at, half }): SweptPickup => ({ id, box: propBoxAt(at, half) }))
+        .map(({ id, body }): SweptPickup => ({ id, box: propBoxAt(body, body.half), hung: false })),
+      ...world.sweepable().map(({ id, at, half, hung }): SweptPickup => ({ id, box: propBoxAt(at, half), hung }))
     ],
     push(id, by) {
       const one = live.find((each) => each.id === id) ?? wake(id, false)
@@ -286,7 +317,8 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
       carry += delta
       while (carry >= FRAME_SECONDS && live.length > 0) {
         carry -= FRAME_SECONDS
-        for (let i = live.length - 1; i >= 0; i--) if (frame(live[i])) live.splice(i, 1)
+        // One that goes up wakes others, whose first step is the next frame's.
+        for (const one of [...live].reverse()) if (frame(one)) forget(one.id)
       }
       for (const one of live) show(one, betweenProps(one.body, carry / FRAME_SECONDS))
     },

@@ -137,6 +137,7 @@ const fallen = (
       mounts: () => [],
       loose: () => [],
       computer: () => false,
+      blow: () => {},
       rand
     }),
     (event) => heard.push(event)
