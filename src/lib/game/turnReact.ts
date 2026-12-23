@@ -22,6 +22,11 @@
 //   (odd). With a model in the hand (`[pig+0x58]`) clip 27 for three passes
 //   (0x4727E4, 0x4727EE). Neither arm makes a sound (0x472784..0x4727F8): the
 //   remark is the sergeant's.
+// - kind 5, the CELEBRATION (0x472430), asked of the winners as the battle ends
+//   (lib/game/battle/celebration.ts): one of the thirteen clips from 0x29 on,
+//   `rand() % 13 + 0x29` (0x472466..0x472480), with the repeat count 0xFFFF
+//   (0x472471), which no wrap counts down: it loops until something else picks
+//   a clip.
 // - kind 14, the WHISTLE (0x472746), asked by the move-to-objective arms on
 //   the pig whose turn it is once its crate or medal is made (0x4A7CCE;
 //   `script/move-to-objective.md`): clip 0x50 for three passes (0x472755,
@@ -48,6 +53,20 @@ export const OPENING_COMPUTER: ReactClip = { clip: 0x1c, passes: 1 }
 /** The turn's opening, by the acting side's kind: 2, the computer, takes the
  * other arm (`cmp eax, 2` at 0x4724E5). */
 export const openingReact = (computer: boolean): ReactClip => (computer ? OPENING_COMPUTER : OPENING_HUMAN)
+
+/** The repeat count no wrap takes from: the clip loops for good
+ * (`cmp eax, 0xffff` ahead of every countdown, `anim/standing-arm.md`). */
+export const FOR_EVER = 0xffff
+
+/** Kind 5's first clip and how many there are: 41..53 (0x472466..0x47247D). */
+const FIRST_CELEBRATION = 0x29
+const CELEBRATIONS = 13
+
+/** Kind 5, the celebration: one draw, one of the thirteen, looped. */
+export const celebration = (roll: Roll): ReactClip => ({
+  clip: FIRST_CELEBRATION + (roll() % CELEBRATIONS),
+  passes: FOR_EVER
+})
 
 /** Kind 14, the whistle: clip 0x50 (80), three passes (`[pig+0x36C]` = 0x50 at
  * 0x472755, `[pig+0x364]` = 3 at 0x47275F). */

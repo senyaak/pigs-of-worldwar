@@ -188,7 +188,11 @@ export function createFlinch(world: FlinchWorld): Flinch {
       }
       const worn = anim.wornBy(pig)
       const idle = worn.index !== null && IDLE_CLIPS.has(worn.index)
-      const passOver = worn.index !== null && worn.elapsed >= clipSeconds(stand.clips[worn.index])
+      // The LAST pass asked for: the count drops at each wrap and the picker is
+      // asked at its 0 (0x46F1F1..0x46F22D), so a clip looped for good is never
+      // over (lib/game/turnReact.ts, `FOR_EVER`).
+      const passOver =
+        worn.index !== null && worn.elapsed >= worn.passes * clipSeconds(stand.clips[worn.index])
       if (!mark.settled && stand.ownSide(pig, acting)) {
         if (worn.index !== MUTTER_CLIP) {
           anim.setClip(pig, MUTTER_CLIP)

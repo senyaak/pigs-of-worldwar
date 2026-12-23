@@ -122,8 +122,15 @@ setter does. Code: `src/lib/game/clipNoiseRows.ts` (the rows),
   as `Pig::Land`'s plain landing (0x470AE9, `parachute/object-landing.md`;
   the ring itself is [movement.md](movement.md)'s, effect 0x1E, row 5). So the
   bounce of clip 39 puffs every twenty frames and deaths 57 and 59 once.
-- `[gap]` **The winners' clips** (senyaak/pigs-of-worldwar#1367): the remake's
-  ending plays one of 41..43 once as the camera reaches a winner
-  (`src/lib/game/battle/ending.ts`), not the exe's `React(5)`, one of thirteen
-  for ever (`anim/idle.md`, 0x4723D5). The whoop is heard on whichever of
-  41..43 is played.
+- `[exe]` **The winners' clips** (`turns/winners-celebration.md`): as the battle
+  ends every pig of the winning sides empties its hands and draws one of the
+  thirteen, all in one step, and loops it (0x496790, 0x4976A0,
+  0x472430..0x472486). The winners are the sides on the top score in the score
+  game, a tie's all, and the sides still in otherwise: the computer's after a
+  loss, nobody's with nobody left. Not all of them go on: the flinch runs in END OF GAME
+  too (0x471DD7), so a winner within 0x400 of the acting pig, on its side, turns
+  to it, plays clip 0x36 once and stands about (0x46F083..0x46F11E). The acting
+  pig is by then the next side's still in, on the pig that last played for it
+  (0x4965D0), and the last to play in the score game. In
+  `lib/game/battle/celebration.ts` and `dressEnding` of
+  `lib/game/battle/dress.ts`; `unit/winnersCelebration.spec.ts`.

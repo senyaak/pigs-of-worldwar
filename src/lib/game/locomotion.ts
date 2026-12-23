@@ -299,16 +299,6 @@ export const ANIM = {
    * is no property of the ground: `movement/clips.md`. */
   SCRAMBLE: 11,
   IDLE: 27,
-  /**
-   * **The victory dances — three real ones.** The name table's 41/42/43 are
-   * "Celebration #1..#3" (44 "Salute" beside them), they sit BELOW the
-   * tail's +24 drift, and the skeleton reads them as upright in-place clips
-   * of ~30 frames each — everything a cheer should be. No call site in the
-   * exe ever plays them; the remake spends them on the END OF GAME tour,
-   * one per pig as the camera arrives (lib/game/battle.ts). `[deliberate]`
-   * — dead art put to the use its name declares.
-   */
-  CELEBRATIONS: [41, 42, 43] as const,
   /** Thrown out of a wall — what `0x470c70` plays, and the only thing that
    * does. Ordinary falling is JUMP_MIDDLE; the impact handler plays BOUNCE. */
   EJECTED: 38,

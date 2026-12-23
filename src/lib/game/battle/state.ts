@@ -143,9 +143,9 @@ export interface BattleState {
   ending: EndOfGame | null
   /** Whether the ending has already asked to be put away, so it asks once. */
   ended: boolean
-  /** Who the ending's tour has already cheered — one celebration per pig,
-   * fired the frame the camera arrives (the mode-2 block). */
-  cheeredPigs: Set<number>
+  /** The acting pig of the ending (lib/game/game.ts, `pigAtTheEnd`), whom the
+   * winners beside it turn to (lib/game/battle/dress.ts, `dressEnding`). */
+  endingPig: Pig | null
   /** A key pressed during the ending, latched for the step the way the jump is. */
   leaveRequested: boolean
   /** The script steps owed to what has broken, in the order it broke, and not
@@ -352,7 +352,7 @@ export const createState = (
   visited: null,
   ending: null,
   ended: false,
-  cheeredPigs: new Set<number>(),
+  endingPig: null,
   leaveRequested: false,
   pending: [],
   leaving: null,

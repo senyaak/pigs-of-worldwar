@@ -154,6 +154,26 @@ test('R1: an enemy turns 0x20 a frame toward the acting pig, its clip held, then
   expect(flinch.flinching(enemy)).toBe(false)
 })
 
+test('R1: an enemy in a clip looped for good turns, and is never asked for the cower', { tag: '@nodata' }, () => {
+  const acting = pigAt(1, 600, 0)
+  const enemy = pigAt(2, 0, 0, 0)
+  const flinch = createFlinch({ pigs: () => [acting, enemy], afflicted: () => false })
+  const anim = createAnim(CLIPS)
+  const stand = standWith(anim, flinch, () => 0x4000, [])
+  // A winner's celebration, `React(5)`: 0x29 with the count 0xFFFF (0x472471).
+  anim.replay(enemy, 0x29, 0xffff)
+  for (let pass = 0; pass < 10; pass++) {
+    flinch.raise(acting, true)
+    expect(flinch.stand(stand, enemy, acting)).toBe(true)
+    anim.update(1)
+  }
+  // exe: anim/standing-arm.md § The flinch, 0x46F1F1..0x46F22D — the count is
+  // compared with 0xFFFF before it is taken from, and the picker is asked only
+  // at 0: ten passes in, the clip is the one it wore.
+  expect(anim.wornBy(enemy)).toMatchObject({ index: 0x29, revision: 1 })
+  expect(anim.wornBy(enemy).elapsed).toBeCloseTo(10)
+})
+
 test('R1: off a clip that is not an idle one the enemy cowers at once, and holds still that pass', { tag: '@nodata' }, () => {
   const acting = pigAt(1, 600, 0)
   const enemy = pigAt(2, 0, 0, 0)
