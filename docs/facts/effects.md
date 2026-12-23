@@ -61,7 +61,8 @@
   the models the depth is 24 bits and not 16
   ([#1665](https://github.com/senyaak/pigs-of-worldwar/issues/1665)). And while a prop is
   faded out of the camera's way, which the exe does not do, no square hides anything, or
-  it would cut a hole in the prop (`three/battle.ts`).
+  it would cut a hole in the prop (`three/battle.ts`); the fade goes with
+  [#1342](https://github.com/senyaak/pigs-of-worldwar/issues/1342).
 - `[exe]` **Which particle wears which puff.** `ptp1`, a neutral grey that takes the
   particle's tint: the target marker (0x486D1A;
   [weapons/homing-missile.md](weapons/homing-missile.md)), a chimney's smoke (0x487191;
