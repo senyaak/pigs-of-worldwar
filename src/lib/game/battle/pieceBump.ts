@@ -13,11 +13,18 @@
 // it is woken whatever state it is in, thrown 64 a frame at 45 degrees along the
 // bearing from the pig, and hurt for a point, on every frame of the touch.
 //
-// `[gap]` A crate either of them meets, a dead pig's boots under a hull and what the
-// hull's touch costs a loose piece are #609's; the walking pig's crate is #1586's.
+// `[exe]` **What a hull's touch costs**: the arm falls into the tail every toucher's
+// contact ends in (0x48EE12..0x48EF32), and so does any other gather of a vehicle's, a
+// settling one's or one's in the air: an awake piece, one just shoved among them, pays an
+// eighth of a point, or all it has once it has been awake 100 updates. A piece at rest pays
+// nothing. **A dead pig's BOOTS** go at the drive's touch, whatever state they are in, in
+// grey smoke and without a noise (0x48EB87..0x48EB8F).
+//
+// `[gap]` The thud of the tail is #813's; the walking pig's crate is #1586's.
 
 import { FRAME_SECONDS } from '../ballistics'
 import type { Pig } from '../game'
+import type { Building } from '../indoors'
 import { orientedOf } from '../obstacles'
 import { overlap } from '../orientedBox'
 import type { Vec } from '../orientedBox'
@@ -25,6 +32,7 @@ import { pigBoxOn } from '../pigBox'
 import type { Point } from '../pose'
 import { DAMAGE_UNIT } from '../projectile'
 import { spinAboutOwnZ } from '../propBody'
+import { BOOTS_MODEL } from '../targets'
 import type { Target } from '../targets'
 import { flingVelocity } from '../tumble'
 import type { BattleCore } from './core'
@@ -36,10 +44,23 @@ const HULL_SHOVE = 0x40
 const pieceOf = ({ scenery, targets }: BattleCore, id: Target['id']): Target | null =>
   targets.find((one) => one.id === id && !one.bodiless && !scenery.absent(id)) ?? null
 
+/** A vehicle's gather has touched these of the map's things: the awake pieces among them
+ * pay for it, once a frame however many steps the remake takes in one. */
+export const scuffPieces = (core: BattleCore, hull: Building['id'], met: readonly Target['id'][]): void => {
+  for (const id of met) {
+    if (!core.woken.drawn().some((one) => one.id === id)) continue
+    if (touchDue(core.state, `hull ${hull}:piece ${id}`)) core.woken.touched(id)
+  }
+}
+
 /** The driven hull, its middle at `hull`, has touched these of the map's things. */
 export const shovePieces = (core: BattleCore, hull: Vec, met: readonly Target['id'][]): void => {
   for (const id of met) {
     const piece = pieceOf(core, id)
+    if (piece !== null && piece.built === BOOTS_MODEL) {
+      core.woken.finish(id)
+      continue
+    }
     if (piece === null || piece.atRest || core.woken.drawn().some((one) => one.id === id)) continue
     const body = core.woken.wake(id)
     if (body === null) continue

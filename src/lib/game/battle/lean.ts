@@ -16,6 +16,8 @@ import { cellsOf } from '../mapCells'
 import type { ObstaclePose } from '../obstacles'
 import { hullOthers } from './bodies'
 import type { BattleCore } from './core'
+import { meetCrates } from './hullCrates'
+import { scuffPieces } from './pieceBump'
 import { tossFrom } from './toss'
 
 /** One frame of the settle, for every hull on the map. */
@@ -56,7 +58,7 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
     // Anything solid: a pig, a crate and another hull too (lib/game/hullBody.ts)
     // — and a pig touched here is not run over, the hull not being driven
     // (`[veh+0xC0]` is clear on a settle frame, 0x49D5DA; 0x478092).
-    const { touched: blocked, pigs } = hullContacts(
+    const { touched: blocked, pigs, solids } = hullContacts(
       scenery.obstacles,
       hullOthers(core),
       one.id,
@@ -83,5 +85,9 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
     // A pig on its way home met by the settle's gather wakes it like any other
     // touch: the gather pumps its contacts at once (0x49D679, 0x49E913).
     tossFrom(core, one, pigs)
+    // …and so are a loose piece and a crate handed theirs. A piece at rest and a dead
+    // pig's boots are not: that arm asks for the drive (`[veh+0xC0]`, 0x48EB6E).
+    scuffPieces(core, one.id, solids)
+    meetCrates(core, one, solids)
   }
 }

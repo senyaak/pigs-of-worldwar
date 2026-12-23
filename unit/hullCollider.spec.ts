@@ -95,7 +95,8 @@ const scene = (more: MapObject[] = []): Scene => {
   const core = {
     game,
     query,
-    scenery: { obstacles: field, remaining: (): never[] => [] },
+    scenery: { obstacles: field, remaining: (): never[] => [], pickupModel: () => null },
+    woken: { drawn: (): never[] => [] },
     targets: [],
     airDrops: { live: (): never[] => [] },
     corpses: { playingOut: (): boolean => false },

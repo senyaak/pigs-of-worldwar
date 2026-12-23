@@ -1,0 +1,52 @@
+# A vehicle against a crate
+
+`[exe]` throughout, `objects/vehicle-touch.md`; `lib/game/battle/hullCrates.ts` and
+`lib/game/crateBlast.ts`, pinned by `unit/hullTouches.spec.ts`.
+
+- **The touch is the hull's own**: every gather of a vehicle's hands over the crate it
+  found (0x49E913), a driven hull's, a settling one's or one's thrown in the air. The
+  frame is taken back as for any solid ([hull-and-world.md](hull-and-world.md)), and as
+  no crate outlives the touch (0x466782) the hull drives on at the next. It takes no
+  damage from the touch itself.
+- **The acting pig takes it if the hull's own list holds it** (0x49A680, `[veh+0x80]`),
+  whoever's the hull is and whoever plays the pig. A weapon goes into the PIG's fifteen
+  slots, not onto the vehicle's menu; a health crate heals the pig and not the hull; a
+  promotion point is the pig's (0x4668AD → 0x465420).
+- **With fifteen skills it blows up instead** (0x466851..0x466888): any weapon crate,
+  one of a skill the pig holds and an empty one included, as the kind is asked and not
+  what is in it, and with no line about too many toys. A health
+  crate is taken all the same, and so is a promotion point, but for a computer's pig.
+- **With the acting pig not on that list it blows up** (0x466808..0x46682F).
+- **A drum always does** (0x46691B).
+- **Under its parachute the slots are not counted** (0x4665B1..0x4666BE): the touch
+  puffs and thuds as anybody's does, the pig on the list gets the hand-over, and the
+  crate is gone even if a full kit had no room for it.
+
+## The blast
+
+0x465200. It is nobody's, so nobody is credited with what it kills, and the hull is in
+its reach like anything else; the pig inside is not.
+
+| what | effect | radius | force | points |
+| - | - | - | - | - |
+| any crate, a promotion point | 0x57 | 1024 | 1600 | 30 |
+| `DRUM` | 0x59, the TNT's | 2048 | 2400 | 75 |
+| `DRUM2` | 0x5E, one poison cloud | 512 | 0 | 15 |
+
+- A crate's noise is `E_1` at 80; a drum's, of either kind, `E_1` at 100 and `BG_GAS` at
+  50 over it, each a little off in pitch (0x4653BC, 0x46535F, 0x4653DC).
+- **The turn goes on through it**: no weapon was used, so no wait follows one
+  (`unwatched` on the bus's `blasted`). A building or a hull it wrecks begins the
+  remake's own beat, as a mine's does.
+- The cloud pays a pig once an attack, whoever's cloud paid it first, a canister's
+  included: the mark is on the pig ([../weapons/gas.md](../weapons/gas.md)).
+- `[measured]` No shipped `DRUM` or `DRUM2` waits on a script command (the POGs' field 16
+  on), so none comes down under a parachute there.
+
+## Open
+
+- `[gap]` A pickup with nothing in it, for which the exe rolls a gift, stops the hull
+  whose driver has room for it: #1669.
+- `[gap]` A crate on the move that meets a parked hull: #814. A crate or a drum that is
+  hit, a drum's fuse, and one blast setting off the next: #754.
+- `[gap]` A death match's crates and what a drum touched under its parachute does: #1653.

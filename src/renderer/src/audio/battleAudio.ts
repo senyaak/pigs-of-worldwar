@@ -171,6 +171,15 @@ export function createBattleAudio(ears: Ears): BattleAudio {
           at
         )
       },
+      // A crate or a drum going up, its blast `quiet` (lib/game/crateBlast.ts).
+      crateBurst: ({ at, drum }) => {
+        if (!drum) {
+          play(BATTLE_SOUNDS.crateBlast, at)
+          return
+        }
+        play(BATTLE_SOUNDS.drumBlast, at)
+        play(BATTLE_SOUNDS.drumGas, at)
+      },
       // ——— the air strike ———
       // The pig whistles for it (0x469BC9), each bomb goes with a mortar's
       // report (0x49B6BD), and the airship drones as it flies — one looping
