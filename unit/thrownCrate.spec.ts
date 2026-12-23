@@ -458,7 +458,7 @@ test('a crate that lies on a roof is taken from the roof, not from the ground un
   // A block 640 high, its near side 512 off, and the crate thrown onto its edge.
   const block = record('STW02_', 7, { type: 200, x: 1280, y: 320, z: 0, box: [24, 10, 24] })
   const one = field([crateAt(CRATE, 0, 0), block])
-  shoved(one, CRATE, 30, -130, 0)
+  shoved(one, CRATE, 25, -140, 0)
   const rest = restOf(one, CRATE)
   expect(rest.y + HALF).toBeLessThan(-512)
   const [able] = one.game.players[0].pigs

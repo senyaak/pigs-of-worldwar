@@ -134,7 +134,8 @@ export interface Obstacle {
   halfZ: number
   /** How the box is turned about the vertical — `recordTurn` of the record,
    * which is the SAME turn the art gets: the stored yaw less a quarter, a
-   * vehicle's yaw negated less a quarter (lib/game/recordTurn.ts). The model's
+   * vehicle's yaw negated less a quarter, a pickup's yaw as it is
+   * (lib/game/recordTurn.ts). The model's
    * +x then points along `(cos turn, −sin turn)` in game (x, z). */
   turn: number
   /**
