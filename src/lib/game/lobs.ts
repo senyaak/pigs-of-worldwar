@@ -69,7 +69,7 @@ import type { Oriented } from './orientedBox'
 import { groundBox } from './boxGround'
 import type { BoxOnGround } from './boxGround'
 import type { ProjectileBody } from './projectileBody'
-import { driftLob, endLobFrame, framesFlown, fuseOut, groundLob, lobLift } from './lobFlight'
+import { beginsFrame, driftLob, endLobFrame, framesFlown, fuseOut, groundLob, lobLift } from './lobFlight'
 import { clickOnBounce, countClickFrame } from './lobClick'
 import { countGravityFrame, landingDropsGravity } from './rollerGravity'
 import { projectileCollider } from './projectileCollider'
@@ -391,6 +391,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   /** What each burst that threw children handed the camera: its head shard
    * (`heir`). Weak, so a burst nobody asks about is forgotten with it. */
   const heirs = new WeakMap<Lobbed, Lobbed>()
+  /** The pigs in the air each lob has met this frame (`pigsStruck`). */
+  const answeredBy = new WeakMap<Lobbed, Set<Pig>>()
   /** The box lobs already said to have gone under the ground (`land`). */
   const sunk = new WeakSet<Lobbed>()
   /**
@@ -595,8 +597,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * One on its feet is asleep, a wall of the lob's OWN material (0x4139B0 →
    * 0x414010, the pair the lob's twice over). One in the air is awake and
    * brings its own pair and its half of the push (0x413A44..0x413FEB;
-   * lib/game/lobPig.ts). `answered` is who has had the frame's contact: the
-   * exe finds one a frame, this walks the frame in pieces.
+   * lib/game/lobPig.ts). `answered` is who of those has had the frame's contact:
+   * the exe finds one a frame, this walks the frame in pieces.
    */
   const pigsStruck = (
     shot: Lobbed,
@@ -979,11 +981,17 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    */
   const fly = (shot: Lobbed, from: number): boolean => {
     const row = lobOf(shot.skill)
-    const answered = new Set<Pig>()
+    const answered = answeredBy.get(shot) ?? new Set<Pig>()
+    answeredBy.set(shot, answered)
     let at = from
     for (;;) {
       const ends = framesFlown(shot.age) > framesFlown(at)
       const to = ends ? (framesFlown(at) + 1) * FRAME_SECONDS : shot.age
+      if (beginsFrame(at, to)) {
+        answered.clear()
+        // The thrower's update counted its hold down after the step before.
+        if (framesFlown(at) > 0) countHoldFrame(shot)
+      }
       if (walk(shot, Math.max(0, to - at), answered)) return true
       if (!ends || shot.doused || down.has(shot)) return false
       at = to
@@ -1160,8 +1168,6 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           continue
         }
         if (!fly(shot, shot.age - delta)) {
-          // The thrower's update counts its hold down after the step.
-          if (framesFlown(shot.age) > framesFlown(shot.age - delta)) countHoldFrame(shot)
           // A MINE-LAYER that came to rest is the mines' now: out of the air,
           // with no blast and nothing born of it. A charge stays, at rest.
           if (down.delete(shot) && row !== null && row.lays === true) {

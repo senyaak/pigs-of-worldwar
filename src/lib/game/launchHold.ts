@@ -30,7 +30,7 @@ export function endHold(shot: Pick<Lobbed, 'launchHold'>): void {
   shot.launchHold = Math.min(shot.launchHold, 1)
 }
 
-/** One frame of the count, after the frame's contacts. */
+/** One frame of the count: the thrower's update, after the frame's step. */
 export function countHoldFrame(shot: Pick<Lobbed, 'launchHold'>): void {
   shot.launchHold = Math.max(0, shot.launchHold - 1)
 }

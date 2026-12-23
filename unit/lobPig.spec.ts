@@ -31,6 +31,9 @@ const ROLLER = 22
 
 /** The sphere's middle over a lob's place: 63 (lib/game/lobFlight.ts, `lobLift`). */
 const LIFT = 63
+/** The battle's step is finer than the exe's frame, so a frame is flown in pieces;
+ * what is counted a frame is counted once however many. */
+const PIECES = 4
 /** Halfway up the pig. */
 const MIDDLE = -160
 /** Half its box, and the lob's sphere (exe: 0x466F19, 0x4322AE). */
@@ -43,7 +46,7 @@ interface Range {
   heard: BattleEvent[]
   /** A lob whose MIDDLE is at `at`, going at `velocity`. */
   let(skill: number, at: Point, velocity: Velocity): Lobbed
-  /** `frames` of the exe's. */
+  /** `frames` of the exe's, each in `PIECES`. */
   run(frames: number): void
 }
 
@@ -79,7 +82,7 @@ function range(at: Point[] = [{ x: 0, y: 0, z: 0 }], hand: Point = { x: 0, y: 0,
       return send(shot, velocity)
     },
     run(frames) {
-      for (let i = 0; i < frames; i++) lobs.update(FRAME_SECONDS)
+      for (let i = 0; i < frames * PIECES; i++) lobs.update(FRAME_SECONDS / PIECES)
     }
   }
 }
@@ -328,6 +331,11 @@ function battle(drop: boolean): Battle {
   }
 }
 
+/** One frame of the lobs alone: the pig's own frame has a drag of its own. */
+const flyLobs = ({ engine }: Battle): void => {
+  for (let i = 0; i < PIECES; i++) engine.grenades.update(FRAME_SECONDS / PIECES)
+}
+
 /** A grenade at the pig's middle height, `off` short of its side, going in at `speed`. */
 /** The pig's own pair as its touches have left it: `[body+0x58]`, `[body+0x5C]`. */
 const pairOf = ({ engine, pig }: Battle): Bounciness => {
@@ -348,8 +356,7 @@ test('#855 R3 WHEN it touches a pig under a canopy THEN the canopy is lost, it b
   for (let i = 0; i < 2000 && one.pig.position.y < -1500; i++) one.step(1)
   const health = one.pig.health
   const shot = at(one, 5, 60)
-  // The lobs alone: the pig's own frame has a drag of its own.
-  one.engine.grenades.update(FRAME_SECONDS)
+  flyLobs(one)
   // exe: 0x47788A..0x477893.
   expect(one.heard.filter((event) => event.kind === 'dropCut')).toHaveLength(1)
   // exe: 0x413A44..0x413FEB — both weigh 30 and the pig's pair is the fresh one, so
@@ -365,7 +372,7 @@ test('#855 R3 WHEN it touches a pig under a canopy THEN the canopy is lost, it b
   // The first out of the way, so that the second's is the one touch.
   shot.x += 5000
   at(one, 5, 60)
-  one.engine.grenades.update(FRAME_SECONDS)
+  flyLobs(one)
   // exe: 0x477718..0x47777A — the next touch meets a thrown pig: +0x15E and −0x199.
   expect(pairOf(one).friction).toBeCloseTo(fresh.friction + 0x15e / 4096, 6)
   expect(pairOf(one).restitution).toBeCloseTo(fresh.restitution - 0x199 / 4096, 6)
@@ -385,7 +392,7 @@ test('#855 R3 WHEN it touches a pig thrown by a blast THEN both take the push an
   const shot = at(one, 5, 280)
   const came = shot.vz
   const own = pairOf(one)
-  one.engine.grenades.update(FRAME_SECONDS)
+  flyLobs(one)
   const after = one.engine.battle.motion(one.pig)
   const stepped = pairOf(one)
   // exe: 0x4122E0 — the pig's velocity takes the impulse over its own 30.
