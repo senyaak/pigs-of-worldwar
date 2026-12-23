@@ -108,15 +108,14 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   spill `lib/game/deathSpill.ts`, made at the corpse's end
   (`lib/game/corpses.ts`) through the scenery's `handOut`. Spec
   `unit/deathSpill.spec.ts`.
-- `[gap]` **Where a spilled crate ends up.** The exe makes it asleep with its
-  centre at the body's centre, which is 64 above where a crate standing on
-  the ground has its own (0x464150 wakes nothing for a crate with no
-  parachute, `objects/airship-crate-fall.md`), and the land death's own blast,
-  set off after it, wakes and throws every pickup without a canopy within its
-  reach (`weapons/fire/phantom-sweep.md`, the type gate 0x40A2C8, the wake
-  0x4A9720). The remake stands the crate on the body's soles where it is made,
-  as it stands the skip-turn ladder's, and no blast moves a crate.
-  [#1075](https://github.com/senyaak/pigs-of-worldwar/issues/1075)
+- `[exe]` **Where a spilled crate ends up: the corpse's own blast throws it.**
+  It is made asleep with its centre at the body's centre, 160 over the ground
+  (0x4684F7), turned about the vertical by its own bearing, so every second one
+  lies crosswise (0x4684DA), and the land death's blast, set off after the spill (0x4688AD)
+  132 units away, wakes it and throws it like any pickup with no canopy
+  (0x40A2C8, 0x40A309, 0x40A500): out along its own bearing, up twice as hard,
+  to stop dead where it first touches the ground
+  ([thrown-crate.md](thrown-crate.md)). Spec `unit/thrownCrate.spec.ts`.
 - `[exe]` **The four bangs** (the arm table at 0x468B78):
 
   | kind | id | range | force | damage | heard |
