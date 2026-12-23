@@ -152,7 +152,9 @@ test('a pig thrown in while the acting pig is driven swims out, and the turn goe
   await openBattle(page, PROVING_GROUND)
   await beginTurn(page)
   await holdClock(page)
-  const x = (POND.x0 + POND.x1) / 2
+  // Near the side it swims to: it turns half round on the spot first, and from the
+  // middle a pig of 50 points drowns on the way.
+  const x = POND.x1 - 300
   const other = await standOther(page, x, POND.z0 - 400)
   await warp(page, x, POND.z1 + 1100, Math.PI)
   await advance(page, 400)
