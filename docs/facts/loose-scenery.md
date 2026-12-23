@@ -130,7 +130,43 @@ stands is [scenery-damage.md](scenery-damage.md).
   `broke`).
 - `[exe]` **Every wait for the world to be still waits for it**, the awake list
   being what they ask (0x415420; `settling` in `lib/game/battle/waits.ts`).
-- `[gap]` The thud a touch makes is #813.
+
+## The thud
+
+`objects/prop-thud.md` in the disasm repo; `lib/game/pieceThud.ts`,
+`unit/pieceThud.spec.ts`.
+
+- `[exe]` **It thuds when it hits the ground or a body**, a vehicle's touch
+  included: the contact's speed over 10 a frame, and more than three of its updates since
+  the last (0x48E97F..0x48E98F, 0x48EE4F..0x48EE5F). So it is heard at most once in four
+  frames. A touch that breaks the piece is heard too: the thud is before its end.
+- `[exe]` **The first thud after a wake from rest** is five frames after the frame of the
+  wake for a blast's, and for a vehicle's or a pig's whose record is behind the piece's in
+  the map; four when that record is before it, the piece's own update still coming in that
+  frame (0x4A7DDC..0x4A7E00, 0x4A8955..0x4A8982). The touch of the hull that drives into
+  it is heard from the fourth either way. One a nudge brought down has counted while it
+  waited, through a second nudge as well (0x4A9DEC..0x4A9DF9); a machine that turns has
+  counted since the battle began, and a chimney has counted one (0x48DF2D, 0x48E21C).
+- `[exe]` **At a tenth of that speed, up to 60**, and a pitch of `100 + (rand & 63)`
+  off the battle's stream (0x48E9AF..0x48EA38, 0x48EE7F..0x48EF08).
+- `[exe]` **The name table's place decides which sound it is**: 30 `I_PICKUP` for the
+  kinds under 0x4E (the bridges, signs, barrels, gates, windmills and targets, and
+  BUSH1 and BUSH2 too), 52 `P_BUSH` from BUSH3 up (every other plant, and every wall, floor
+  and roof of a building set). A defect of the exe ([exe-fixes.md](exe-fixes.md)).
+- `[exe]` **One lying on the ground ticks**, at a volume of 1: the slot has no gate for a
+  piece that lies, as a grenade's has none ([moment-sounds.md](moment-sounds.md)).
+- `[exe]` **Against a vehicle the speed is the piece's own**, a hull driven or settling
+  having none in its body, and the two's together for a hull a toss has thrown. The
+  piece a drive shoves makes no thud at it: it was at rest when they met.
+- `[gap]` **A pig that walks into a loose piece** makes it thud, by the same speed and
+  count, and costs it the eighth of a point, handed out from the pig's own walk
+  (0x46B753, 0x48EAF0..0x48EAFA, 0x48EE12). Here a pig walking home takes its own point
+  alone, and any other pig's walk does nothing to the piece: only the piece's own step
+  finds the pig. #950.
+- `[gap]` **A hull a toss has thrown** can be heard a frame early on a loose piece: its
+  flight and the piece step on clocks of their own here, so its touch can come after the
+  piece's update of that frame and see the count one higher than the exe's world step
+  does, which hands its contacts out before every update (0x4A8955, 0x4A8982).
 
 ## Where it is
 

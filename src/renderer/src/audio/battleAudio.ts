@@ -338,6 +338,8 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // A downed airship's crate coming down in water, at the pitch its landing
       // drew off the battle's stream (0x46646E, lib/game/wokenCrates.ts).
       crateSplashed: ({ at, pitch }) => play({ ...BATTLE_SOUNDS.crateSplash, pitch }, at),
+      pieceThudded: ({ at, rustles, volume, pitch }) =>
+        play({ ...(rustles ? BATTLE_SOUNDS.pieceRustle : BATTLE_SOUNDS.pieceThud), volume, pitch }, at),
       fishLanded: ({ at }) => play(BATTLE_SOUNDS.fishLanded, at),
       // A grenade bouncing: I_PICKUP at the bounce's own volume
       // (lib/game/lobClick.ts).

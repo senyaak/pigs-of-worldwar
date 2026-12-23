@@ -149,6 +149,10 @@ interface Scene {
 }
 
 /** The acting pig and one of the other side far off, among these records. */
+/** The two pigs' own markers in the map's file. */
+const ACTING = 50
+const OTHER = 51
+
 const battle = (...objects: MapObject[]): Scene => {
   const game = new Game({
     players: [
@@ -156,8 +160,8 @@ const battle = (...objects: MapObject[]): Scene => {
       { name: 'B', pigNames: ['other'] }
     ],
     spawns: [
-      { x: -8000, z: -8000, heading: 0, body: NO_BODY },
-      { x: 8000, z: 8000, heading: 0, body: NO_BODY }
+      { x: -8000, z: -8000, heading: 0, body: NO_BODY, record: ACTING },
+      { x: 8000, z: 8000, heading: 0, body: NO_BODY, record: OTHER }
     ]
   })
   game.cutTurnStart()
@@ -249,6 +253,20 @@ test.describe('R5: in a battle', () => {
   })
 })
 
+/** The frame after its wake's on which the piece just woken in this battle is first heard
+ * on the ground, held down on it far from everything. */
+const firstThud = (one: Scene, id: number): number => {
+  const body = one.engine.woken.wake(id)
+  if (body === null) throw new Error(`the piece ${id} is not awake`)
+  // The step of the wake was the first of the piece's clock.
+  for (let steps = 2; steps < 60; steps++) {
+    Object.assign(body, { x: 4000, y: -64 - 1, z: 4000, velocity: { x: 0, y: 100, z: 0 }, spin: { x: 0, y: 0, z: 0 } })
+    one.step()
+    if (one.heard.some(({ kind }) => kind === 'pieceThudded')) return Math.floor((steps * STEP_SECONDS) / FRAME_SECONDS + 1e-6)
+  }
+  throw new Error('it was never heard')
+}
+
 test.describe('R4: a bump', () => {
   const TANK = record(2, 0, 96, 0, { name: 'TANK', flags: PLACED, box: { x: 640, y: 384, z: 384 } }, 255)
 
@@ -272,6 +290,49 @@ test.describe('R4: a bump', () => {
     // exe: 0x48EE0D — away from the hull's middle.
     expect(piece.x).toBeLessThan(-700 - 64)
     expect(Math.hypot(piece.turn.x, piece.turn.y, piece.turn.z)).toBeGreaterThan(0)
+  })
+
+  test('#813 R1: the piece is first heard by which of the two the map has first', { tag: '@nodata' }, () => {
+    // exe: 0x4A8982 - the walk of the updates is in the map's order, and the drive wakes the
+    // piece from the vehicle's (0x49E913): a piece behind it still has its own that frame.
+    for (const [id, frame] of [[1, 5], [3, 4]]) {
+      const one = battle(TANK, record(id, -700, 64, 0, { flags: PLACED }))
+      const [hull] = one.engine.indoors.all()
+      one.engine.indoors.seat(one.acting, hull, createLocomotion(one.engine.query, 0, 0, 0))
+      target(one, id)!.atRest = false
+      one.engine.battle.setIntent(1, 0, true)
+      for (let k = 0; one.engine.woken.awake() === 0; k++) {
+        if (k > 600) throw new Error('the hull never reached it')
+        one.step()
+      }
+      expect(firstThud(one, id), `record ${id}`).toBe(frame)
+    }
+  })
+
+  test('#813 R1: the hull that woke it is heard on it from the fourth frame, on either side', { tag: '@nodata' }, () => {
+    for (const id of [1, 3]) {
+      const one = battle(TANK, record(id, -700, 64, 0, { flags: PLACED }))
+      const [hull] = one.engine.indoors.all()
+      one.engine.indoors.seat(one.acting, hull, createLocomotion(one.engine.query, 0, 0, 0))
+      target(one, id)!.atRest = false
+      one.engine.battle.setIntent(1, 0, true)
+      for (let k = 0; one.engine.woken.awake() === 0; k++) {
+        if (k > 600) throw new Error('the hull never reached it')
+        one.step()
+      }
+      const body = one.engine.woken.wake(id)!
+      const heard = (): number => one.heard.filter(({ kind }) => kind === 'pieceThudded').length
+      let steps = 0
+      for (; heard() === 0; steps++) {
+        if (steps > 60) throw new Error('it was never heard')
+        // Held in the air across the hull's nose, its own way up and down.
+        Object.assign(body, { x: hull.box.x - 320, y: -200, z: 0, velocity: { x: 0, y: -50, z: 0 }, spin: { x: 0, y: 0, z: 0 } })
+        one.step()
+      }
+      // exe: 0x49E913, 0x48EE58 - the drive's own contact, over 3 updates of the piece.
+      // The two clocks are a step apart, so the nearest frame.
+      expect(Math.round((steps * STEP_SECONDS) / FRAME_SECONDS), `record ${id}`).toBe(4)
+    }
   })
 
   test('one as it was built only stops the hull', { tag: '@nodata' }, () => {
@@ -301,5 +362,19 @@ test.describe('R4: a bump', () => {
     expect(velocity.y).toBeCloseTo(-64 * Math.SQRT1_2, 1)
     expect(target(one, 1)!.health).toBe(59)
     expect(engine.walkHome.walking(other)).toBe(true)
+  })
+
+  test('#813 R1: a piece it throws is first heard by which of the two the map has first', { tag: '@nodata' }, () => {
+    // exe: 0x46B753 - the walk hands its contacts out inside the pig's own update.
+    for (const [id, frame] of [[1, 5], [OTHER + 1, 4]]) {
+      const one = battle(record(id, WORLD_LIMIT + 150, 128, 256, { flags: PLACED, box: { x: 128, y: 256, z: 128 } }))
+      one.other.position = { x: WORLD_LIMIT + 400, y: 0, z: 256 }
+      one.other.heading = -Math.PI / 2
+      for (let k = 0; one.engine.woken.awake() === 0; k++) {
+        if (k > 3600) throw new Error('the pig never reached it')
+        one.step()
+      }
+      expect(firstThud(one, id), `record ${id}`).toBe(frame)
+    }
   })
 })

@@ -173,7 +173,8 @@ test.describe('R2: the rest rule never puts it to sleep', () => {
     // exe: 0x415477..0x415480 passes a body with bit 0x20 clear, and the piece
     // clears its own, 0x48E772..0x48E77E.
     expect(one.woken.awake()).toBe(1)
-    expect(one.heard).toEqual([])
+    // All it does is tick on the ground (unit/pieceThud.spec.ts).
+    expect(one.heard.filter(({ kind }) => kind !== 'pieceThudded')).toEqual([])
   })
 })
 
@@ -196,9 +197,10 @@ test.describe('R2a: it wears out', () => {
     // exe: 0x48EA59..0x48EA6D — the count over 0x64, all it has at the next touch;
     // 0x48D9C2..0x48D9D4 lets only the kinds 0x43..0x4B print it, so a wall prints
     // none (damage/dummy.md).
-    expect(one.heard.map((event) => event.kind)).toEqual(['damaged', 'broke'])
-    expect(one.heard[0]).toMatchObject({ amount: Math.trunc(last - 0.125), structure: false })
-    expect(one.heard[1]).toMatchObject({ target: 1, worn: true })
+    const ended = one.heard.filter((event) => event.kind !== 'pieceThudded')
+    expect(ended.map((event) => event.kind)).toEqual(['damaged', 'broke'])
+    expect(ended[0]).toMatchObject({ amount: Math.trunc(last - 0.125), structure: false })
+    expect(ended[1]).toMatchObject({ target: 1, worn: true })
     expect(one.woken.awake()).toBe(0)
     expect(one.woken.drawn()).toEqual([])
   })
@@ -230,8 +232,9 @@ test.describe('R2a: it wears out', () => {
     one.wake(1)
     while (one.target(1) !== undefined) one.frames(1)
     // exe: 0x48D9C2..0x48D9D4 — TARGET is kind 0x43, the first that prints.
-    expect(one.heard.map((event) => event.kind)).toEqual(['damaged', 'broke'])
-    expect(one.heard[0]).toMatchObject({ structure: true })
+    const ended = one.heard.filter((event) => event.kind !== 'pieceThudded')
+    expect(ended.map((event) => event.kind)).toEqual(['damaged', 'broke'])
+    expect(ended[0]).toMatchObject({ structure: true })
   })
 
   test('a tilted piece goes at its first touch of the ground', { tag: '@nodata' }, () => {
@@ -247,7 +250,8 @@ test.describe('R2a: it wears out', () => {
       frames++
     }
     expect(frames).toBeLessThan(20)
-    expect(one.heard.map((event) => event.kind)).toEqual(['broke'])
+    // It thuds as it goes: the slot goes on past the mark (0x48E966, 0x48E97F).
+    expect(one.heard.map((event) => event.kind)).toEqual(['pieceThudded', 'broke'])
   })
 })
 

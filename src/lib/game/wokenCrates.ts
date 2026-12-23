@@ -34,9 +34,11 @@
 //   sleep (0x415460; lib/game/restRule.ts).
 //
 // Its own update holds it inside the map's ±12288 lines while it is awake
-// (0x464ADC..0x464B60, `objects/pickup-bounds.md`), and past ±15871, which takes a jump
-// of 3583 in one frame or a wreck's crate made out there, blows it up where it is
-// (0x4649E6..0x464AB3, 0x4651C9), a promotion point too. `[gap]` The test's third axis, a
+// (0x464ADC..0x464B60, `objects/pickup-bounds.md`), but for one that crosses z +12288:
+// that one is put on the OPPOSITE line, z −12288, and flies on from there
+// (0x4651A9..0x4651BF), a defect of the exe kept as it is (docs/facts/exe-fixes.md).
+// Past ±15871, which takes a jump of 3583 in one frame or a wreck's crate made out there,
+// it blows up where it is (0x4649E6..0x464AB3, 0x4651C9), a promotion point too. `[gap]` The test's third axis, a
 // height past ±32766, is not built: nothing falls or is thrown that far.
 //
 // The physics runs before the object walk in the world step (0x4A8930,
@@ -46,8 +48,8 @@
 // The pickup itself — what it holds, where everything else finds it — is the
 // scenery's (lib/game/scenery.ts); this is its body on the move.
 //
-// `[gap]` Past z +12288 it is sent across the map (#813); a vehicle it runs into blows it up or takes it
-// for the pig aboard (#814); another awake body is passed through (#1345), a
+// `[gap]` A vehicle it runs into blows it up or takes it for the pig aboard (#814);
+// another awake body is passed through (#1345), a
 // projectile among them (#929); what stands on it when it is woken is not told
 // (0x4A9800, #939); a pig under a canopy is passed by (#1586).
 //
@@ -234,11 +236,17 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
     return sink(one)
   }
 
-  /** Its update's arm at the map's lines (0x464ADC..0x464B60): the position alone. */
+  /** Its update's arm at the map's lines (0x464ADC..0x464B60, 0x4651A9..0x4651BF): the
+   * position alone. */
   const hold = (body: PropBody): void => {
     if (Math.trunc(body.x) < -MAP_LINE) body.x = -MAP_LINE
     if (Math.trunc(body.x) > MAP_LINE) body.x = MAP_LINE
     if (Math.trunc(body.z) < -MAP_LINE) body.z = -MAP_LINE
+    if (Math.trunc(body.z) > MAP_LINE) {
+      body.z = -MAP_LINE
+      // It is there at once: nothing of it is drawn on the way over.
+      body.from.z = -MAP_LINE
+    }
   }
 
   /** The world's rest rule: thirteen quiet steps running put it to sleep. */
