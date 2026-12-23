@@ -190,6 +190,7 @@ export function createBattleAudio(ears: Ears): BattleAudio {
         play(BATTLE_SOUNDS.drumBlast, at)
         play(BATTLE_SOUNDS.drumGas, at)
       },
+      drumSparked: ({ at, pitch }) => play({ ...BATTLE_SOUNDS.drumSpark, pitch }, at),
       // ——— the air strike ———
       // The pig whistles for it (0x469BC9), each bomb goes with a mortar's
       // report (0x49B6BD), and the airship drones as it flies — one looping

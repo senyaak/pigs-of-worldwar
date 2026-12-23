@@ -42,6 +42,7 @@ import {
   SKIN_HATS,
   skinOf
 } from '../../../../lib/game/nations'
+import { missionColoursFor } from '../../../../lib/game/missionColours'
 import { skyArchiveFor, weatherFor } from '../../../../lib/game/sky'
 import { nations } from '../../../../lib/game/teams'
 import { swapTrees } from '../../../../lib/game/treeSwap'
@@ -328,7 +329,10 @@ const open = async (
   )
   // …and all three models of each: which one a pig is drawn in is the camera's
   // distance, frame by frame (three/battle/bodies.ts).
-  const dressed = await loadSoldiers(pigs)
+  // The pigs' own art, skins to weapons, is drawn in the map's colours
+  // (0x486066); the map's art takes them where it is read (main/assets.ts).
+  const colours = missionColoursFor(name)
+  const dressed = await loadSoldiers(pigs, colours)
   if (!dressed.ok) throw new Error(dressed.error)
   const { soldiers, skeleton } = dressed
   passed(LoadStage.Bodies)
@@ -339,7 +343,7 @@ const open = async (
   // battle, since the same load fails for every map.
   const hats = new Map<number, { model: Model; textures: Texture[] }>()
   for (const nation of wornBy(pigs.filter((pig) => HAT_CLASSES.has(pig.pigClass)))) {
-    const wear = await window.api.loadModel(HAT_ARCHIVE, SKIN_HATS[skinOf(nation)] ?? '')
+    const wear = await window.api.loadModel(HAT_ARCHIVE, SKIN_HATS[skinOf(nation)] ?? '', colours)
     if (wear.ok) hats.set(nation, { model: wear.model, textures: wear.textures })
     else reportFailure(`opening ${name} without the hat ${SKIN_HATS[skinOf(nation)]}`, wear.error)
   }
@@ -348,7 +352,7 @@ const open = async (
   // The canopy the level opens under. A squad that drops in without it
   // would be hanging from nothing, so a failed load stands them on their
   // markers instead of taking the battle down with it.
-  const canopyResult = await staged(LoadStage.Canopy, window.api.loadModel(WEAPON_ARCHIVE, CANOPY_MODEL))
+  const canopyResult = await staged(LoadStage.Canopy, window.api.loadModel(WEAPON_ARCHIVE, CANOPY_MODEL, colours))
   if (!canopyResult.ok) reportFailure(`opening ${name} without canopies`, canopyResult.error)
   const canopy = canopyResult.ok
     ? { model: canopyResult.model, textures: canopyResult.textures }
@@ -356,7 +360,7 @@ const open = async (
 
   // …and the faces every pig's eyes and mouth are drawn in (three/faces.ts).
   // Failing it costs only the expression: everyone keeps the pair its head bakes in.
-  const facesResult = await staged(LoadStage.Faces, window.api.loadTims('Chars/FACES.MTD'))
+  const facesResult = await staged(LoadStage.Faces, window.api.loadTims('Chars/FACES.MTD', colours))
   if (!facesResult.ok) reportFailure(`opening ${name} without face art`, facesResult.error)
   const faces = facesResult.ok ? facesResult.images : []
 
@@ -383,13 +387,13 @@ const open = async (
 
   // …and the ground a detector sees mines in (three/mineGround.ts). The exe loads
   // it with the map's own textures; failing it costs the reveal and nothing else.
-  const mineResult = await staged(LoadStage.MineGround, window.api.loadTim(MINE_GROUND_ART))
+  const mineResult = await staged(LoadStage.MineGround, window.api.loadGroundTim(MINE_GROUND_ART, colours))
   if (!mineResult.ok) reportFailure(`opening ${name} without mine ground`, mineResult.error)
 
   // …and the ripple the water grid wears, which the exe's map loader loads with
   // the map's own textures (lib/game/waterGrid.ts). Failing it costs the water
   // grid and nothing else.
-  const waterResult = await staged(LoadStage.Water, window.api.loadTim(WATER_ART))
+  const waterResult = await staged(LoadStage.Water, window.api.loadGroundTim(WATER_ART, colours))
   if (!waterResult.ok) reportFailure(`opening ${name} without its water`, waterResult.error)
 
   // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts),

@@ -13,9 +13,11 @@
 import { promises as fs } from 'node:fs'
 
 import { parsePtg } from '../lib/formats/ptg'
+import { groundRepaint } from '../lib/formats/repaint'
 import { SPAWNED_MODELS } from '../lib/game/ammo'
 import { barrelModels } from '../lib/game/barrel'
-import { provingGroundObjects, provingGroundSigns } from '../lib/game/provingGround'
+import { missionColoursFor } from '../lib/game/missionColours'
+import { PROVING_GROUND, provingGroundObjects, provingGroundSigns } from '../lib/game/provingGround'
 import { provingGroundBlocks } from '../lib/game/provingTerrain'
 import { signBoardArt } from '../lib/game/provingSigns'
 import {
@@ -41,7 +43,9 @@ export interface LoadedProvingGround {
  * a plain join in a headless spec.
  */
 export async function loadProvingGround(resolve: (relPath: string) => string): Promise<LoadedProvingGround> {
-  const textures = parsePtg(await fs.readFile(resolve(GROUND_TEXTURES)))
+  // Everything on it in ONE map's colours, its own, whichever map a piece is from.
+  const colours = missionColoursFor(PROVING_GROUND)
+  const textures = parsePtg(await fs.readFile(resolve(GROUND_TEXTURES)), groundRepaint(colours))
   const objects = provingGroundObjects()
   const wanted = new Set(objects.map((object) => object.name.toUpperCase()))
 
@@ -50,11 +54,11 @@ export async function loadProvingGround(resolve: (relPath: string) => string): P
     const carried = models.filter((name) => wanted.has(name))
     // …and the BARREL each carrier hangs on itself, out of the carrier's own
     // archive — every shipped one carries all four (lib/game/barrel.ts).
-    props.push(...(await loadProps(resolve(archive), [...carried, ...barrelModels(carried)])))
+    props.push(...(await loadProps(resolve(archive), [...carried, ...barrelModels(carried)], colours)))
   }
   // What the engine spawns rather than places — a mine on the ground, a
   // rocket in flight — comes off a map archive too (lib/game/ammo.ts).
-  props.push(...(await loadProps(resolve(SPAWNED_ARCHIVE), SPAWNED_MODELS)))
+  props.push(...(await loadProps(resolve(SPAWNED_ARCHIVE), SPAWNED_MODELS, colours)))
 
   // Each signpost wears the skill of the crate beside it, in the menu's own art.
   const icons = await loadArchiveBmps(resolve(SIGN_ICONS))

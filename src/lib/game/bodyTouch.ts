@@ -200,6 +200,14 @@ export interface CrateContact {
   touched(id: Pickup['id']): void
 }
 
+/** …and as a gun's round and a droplet do, whose touch hurts one. */
+export interface HurtCrates extends CrateContact {
+  /** A round of a kind that hurts one has hit this body for `amount`, in 128ths, whole
+   * (0x43832D, lib/game/pickupDamage.ts). A drum and an empty crate stand among the map's
+   * boxes and are told by the same id; nothing for a box that is no pickup. */
+  hurt(id: Pickup['id'], amount: number): void
+}
+
 /** Every BODY a flying round can meet: the map's boxes, the crates and the
  * pigs. */
 export interface Bodies {

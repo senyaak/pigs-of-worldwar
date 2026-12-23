@@ -55,7 +55,8 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   (0x40A41A), so a second blast adds to the first. It gives no spin and draws no
   random number.
 - `[exe]` **A gas and a heal neither wake a crate nor push it** (ids 0x5D..0x60,
-  0x489AAA). Any other blast wakes it, one with no force too.
+  0x489AAA). Any other blast wakes it, one with no force too. What a blast takes off
+  it is [pickup-damage.md](pickup-damage.md)'s.
 - `[exe]` **A wreck's crate is passed by until it has touched something**
   (0x49AFDC, cleared at 0x466530 and 0x4662E5).
 
@@ -85,7 +86,8 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   put to sleep where it lies, after thirteen quiet steps running (0x4154C4..0x4154DA).
 - `[exe]` **It is held on the map's lines** at x ±12288 and z −12288 on every
   frame it is awake, its speed left alone (0x464ADC..0x464B60,
-  `objects/pickup-bounds.md`).
+  `objects/pickup-bounds.md`). Past ±15871 it goes up instead
+  ([pickup-damage.md](pickup-damage.md) § Past the outer line).
 - `[exe]` **The turn waits for it**, flying (0x415428) and sinking (0x4648F2).
 - `[exe]` **A pig takes it when the two boxes meet, up and down as well as
   across** (0x402610, `movement/collision-box.md`; the pig's reaches 320 over its
@@ -120,8 +122,6 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   camera on it (0x496FC8, 0x46450D, 0x497376; `skills/crate-makers.md` § The
   skip-turn ladder): #1666.
 - `[gap]` Past z +12288 the exe sends it to the far edge: #813.
-- `[gap]` What a blast takes off it, and its own fireball past ±15871 or at no
-  points left: #754.
 - `[gap]` A vehicle it runs into takes it for the pig aboard or blows it up: #814.
   Until then the vehicle is a wall.
 - `[gap]` Another body that is awake is passed through: a loose piece or a second

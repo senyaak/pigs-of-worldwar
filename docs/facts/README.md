@@ -82,6 +82,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [map-records.md](map-records.md) — player counts, true world coordinates, spawn slots, the squad on its careers' markers, solidity
 - [menu-back-keys.md](menu-back-keys.md) — BACKSPACE goes back to where the player came from, ESC to the main menu or the question whether to quit
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names
+- [mission-colours.md](mission-colours.md) — each mission recolours its map's models and ground and the pigs: night and space dark blue, two maps brown, the rest a little lighter; which art takes it, and what pigs wear outside a battle
 - [moment-sounds.md](moment-sounds.md) — a skill chosen clicks twice on the right, a weapon drawn sounds S_UNHOLS, a promotion point whoops, a break is silent but for the outhouse, a bouncing grenade clicks, a parachute is heard only at the ground; a crate's canopy, a missed swing and SKIP TURN have no sound
 - [movement.md](movement.md) — contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
 - [multi-player-setup.md](multi-player-setup.md) — MULTI-PLAYER's slots and DONE, each side's PLAYER screen (record 34): its nation draw, actions, light and drawing; the battle the sides field
@@ -92,6 +93,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [newspaper.md](newspaper.md) — the page a campaign win prints: the photo and story by the pigs lost, the own front page opaque, the story and photo keyed on their own corner, no tint
 - [objectives.md](objectives.md) — a finished object's command: opcodes 1 and 13 make a supply or medical crate at its tile, and the sergeant says so
 - [pause.md](pause.md) — the pause, its flying camera, its menu and font, ABORT, a battle stepping only once shown
+- [pickup-damage.md](pickup-damage.md) — what hurts a crate or a drum, a crate that goes up under a point, a drum that burns first, how they set each other off, the one knocked from below, the one past the map's outer line
 - [pig-slots.md](pig-slots.md) — a pig's slots in rising skill order: which events re-sort them, the cap at 99, who reads the order
 - [pig-voices.md](pig-voices.md) — a human's turn opens on its pig's line, the computer's on a hum and the music; a shot and a swing say one line from one rotation; the swing does not wait for it; a pig's line is heard from the pig, faint and to the side when far; a pig's place in its lines is saved with the campaign; the press of 51..53 mutters; a poisoned pig makes P_SICK, never a cough; a winded pig pants P_BREAT2
 - [pigmap.md](pigmap.md) — territories are grey masks added to the map

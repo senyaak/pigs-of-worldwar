@@ -16,7 +16,7 @@ import {
   hullTurn,
   wholeStep
 } from '../src/lib/game/drive'
-import { RAM_DAMAGE, RAM_SHOVE, ramOver, ramWasAttack } from '../src/lib/game/ram'
+import { RAM_DAMAGE, ramOver, ramWasAttack } from '../src/lib/game/ram'
 import { TURN_SPEED, createLocomotion } from '../src/lib/game/locomotion'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
@@ -736,7 +736,9 @@ test.describe('the RAM', () => {
     expect(push.velocity.vx).toBeGreaterThan(0)
     expect(push.velocity.vy).toBeLessThan(0)
     expect(Math.hypot(push.velocity.vx, push.velocity.vy, push.velocity.vz)).toBeCloseTo(
-      RAM_SHOVE,
+      // exe: 0x4781C9 — 120 a battle step of 40 ms (scale/frame-rate.md), as every
+      // speed given to 0x4A9100 is (movement/physics.md).
+      120 * 25,
       0
     )
   })
@@ -756,7 +758,7 @@ test.describe('the RAM', () => {
     expect(out.struck).toEqual([])
   })
 
-  test('A CARRIER PICKS UP CHUMS AND IGNORES THE ENEMY', { tag: '@nodata' }, () => {
+  test('#1704 R1: A CARRIER PICKS UP CHUMS AND KNOCKS THE ENEMY', { tag: '@nodata' }, () => {
     const { mine, theirs } = squad()
     const [driver, chum] = mine
     const enemy = theirs[0]
@@ -781,9 +783,37 @@ test.describe('the RAM', () => {
     )
     expect(out.boarded).toEqual([chum.id])
     expect(aboard).toEqual([chum.id])
-    // Nobody is knocked, and the chum is not hurt by being picked up.
-    expect(out.struck).toEqual([])
+    // The chum is not hurt by being picked up…
     expect(chum.health).toBe(before)
+    // …and the enemy takes the tank's own knock (exe: 0x478201 → 0x4782ED).
+    expect(out.struck).toEqual([enemy.id])
+    expect(ramWasAttack(out)).toBe(true)
+  })
+
+  test('#1704 R2: a chum with under a point left is knocked, not taken aboard', { tag: '@nodata' }, () => {
+    // exe: 0x478214..0x478222 — the health less the damage since the last wound
+    // pass, which the health has lost already, at 0x7F or under goes to the knock.
+    const run = (health: number, taken: number): ReturnType<typeof ramOver> => {
+      const { mine } = squad()
+      const [driver, chum] = mine
+      put(driver, 0, 0)
+      put(chum, 100, 0)
+      chum.health = health
+      return ramOver(
+        HULL_AT,
+        4,
+        driver,
+        [driver, chum],
+        { training: false, friendly: () => true, board: () => {}, taken: () => taken },
+        () => {}
+      )
+    }
+    const chum = squad().mine[1].id
+    expect(run(0.5, 0)).toEqual({ struck: [chum], boarded: [] })
+    // 0x80 is a whole point, and he is taken aboard.
+    expect(run(1, 0)).toEqual({ struck: [], boarded: [chum] })
+    expect(run(20, 20)).toEqual({ struck: [chum], boarded: [] })
+    expect(run(20, 19)).toEqual({ struck: [], boarded: [chum] })
   })
 })
 
@@ -1648,6 +1678,8 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
       targets: [],
       ...bodyParts,
       indoors,
+      // The damage since the last wound pass (lib/game/reaction.ts).
+      reaction: { taken: () => 0 },
       tumbles,
       hides: { reveal: (id: Pig['id']) => void shed.push(id) },
       ejects: createEjects(
@@ -1725,14 +1757,30 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     expect(core.state.spent).toBe(false)
   })
 
-  test('R1: …and a CARRIER is stopped by an ENEMY too, who is neither taken nor hurt', { tag: '@nodata' }, () => {
-    // exe: 0x4781F3 refuses the other side; the touch still undoes the frame.
+  test('#1704 R1: …and a CARRIER is stopped by an ENEMY too, who is run over', { tag: '@nodata' }, () => {
+    // exe: 0x478201 → 0x4782ED — twenty points (0x4783DE), the shove (0x4783FF)
+    // and `Game::EndTurn` (0x478411); the touch still undoes the frame.
     const { core, hull, driver, victim, flung } = scene('CARRY', 'theirs')
     const health = victim.health
     expect(driveToTouch(core, hull, driver).undone).toBe(true)
     expect(core.indoors.inside(victim)).toBe(null)
+    expect(health - victim.health).toBe(RAM_DAMAGE / DAMAGE_UNIT)
+    expect(flung).toEqual([victim.id])
+    expect(core.state.spent).toBe(true)
+  })
+
+  test('#1704 R3: a CARRIER meets no hidden pig, so the disguise its knock would take off stays', { tag: '@nodata' }, () => {
+    // exe: 0x4782ED would un-hide him, but a hidden pig's body is out of every
+    // sweep (0x47D3B6, 0x406A3F; weapons/hidden-pig-fires.md).
+    const { core, hull, driver, victim, heard, flung } = scene('CARRY', 'theirs')
+    victim.hidden = true
+    const health = victim.health
+    for (let frame = 0; frame < 400 && hull.box.z < 2500; frame++) driveHull(core, driver, hull, FRAME_SECONDS)
+    expect(hull.box.z).toBeGreaterThanOrEqual(2500)
     expect(victim.health).toBe(health)
+    expect(victim.hidden).toBe(true)
     expect(flung).toEqual([])
+    expect(heard.filter((event) => event.kind === 'damaged')).toEqual([])
   })
 
   test('R1: …and a CARRIER never picks up a pig sitting in a building', { tag: '@nodata' }, () => {

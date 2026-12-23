@@ -83,6 +83,10 @@ export interface Found {
 export interface Reaction {
   /** This pig took damage; it has something to show at the next pass. */
   hurt(pig: PigId): void
+  /** …and this much of it, `[pig+0x1ac]` (0x467B53). */
+  took(pig: PigId, amount: number): void
+  /** The damage since the pass last read this pig. */
+  taken(pig: PigId): number
   /**
    * The pass: each pig's damage is read and forgotten, in the walk's order,
    * and each one under a point dies, until a corpse or a pig left under twenty
@@ -94,17 +98,23 @@ export interface Reaction {
 
 export function createReaction(world: ReactionWorld, emit: Emit): Reaction {
   const hurtSinceLastPass = new Set<PigId>()
+  const takenSinceLastPass = new Map<PigId, number>()
 
   return {
     hurt(pig) {
       hurtSinceLastPass.add(pig)
     },
+    took(pig, amount) {
+      takenSinceLastPass.set(pig, (takenSinceLastPass.get(pig) ?? 0) + amount)
+    },
+    taken: (pig) => takenSinceLastPass.get(pig) ?? 0,
     settle() {
       for (const pig of world.pigs()) {
         // The walk skips state 8, gone (0x497709).
         if (pig.gone) continue
         // The wound pass reads the damage and zeroes it (0x467ECA, 0x467EFD)…
         const hurt = hurtSinceLastPass.delete(pig.id)
+        takenSinceLastPass.delete(pig.id)
         // …and kills a pig under a point. A dead one plays no reaction
         // (0x467f06), and the walk stops on it (0x49772F).
         if (isDead(pig) || bleedOut(pig, emit)) return { pig, dead: true }

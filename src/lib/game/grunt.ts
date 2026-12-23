@@ -218,10 +218,13 @@ export function createGruntBrain(): Brain {
    * `[ai+0x4E0]`, which the exe's crate code sets (0x4653F8, 0x4659F7). Set
    * in `decide` when a crate is gone from what the brain saw the decision
    * before: on its own turn only the acting pig collects
-   * (lib/game/battle/driving.ts), and one its vehicle blew up counts
-   * the same, both tails writing it (lib/game/battle/hullCrates.ts). Cleared by `reset()` at the
+   * (lib/game/battle/driving.ts). One that goes up counts the same, a drum too, whoever
+   * set it off: the blast's own tail asks only whose turn it is
+   * (0x4653E1..0x465409, lib/game/pickupBlow.ts). Cleared by `reset()` at the
    * handover. */
   let handed = false
+  /** The crates and the drums gone up when it last looked, or null. */
+  let lastBursts: number | null = null
   let lastCrates: { x: number; z: number }[] | null = null
   /** The shot's walk has been walked, `[ai+0x47C]` (`ai/walk.md` § The shot's
    * walk): cleared only by the turn's first think (0x444546, on the reset's
@@ -369,6 +372,8 @@ export function createGruntBrain(): Brain {
         handed = true
       }
       lastCrates = now
+      if (lastBursts !== null && world.bursts > lastBursts) handed = true
+      lastBursts = world.bursts
 
       // Every pig's body as the field now shows it; a pig gone from the field
       // keeps the last (`bodies` above).
@@ -1189,7 +1194,7 @@ export function createGruntBrain(): Brain {
         // There: a target more than 300 apart in height is given up for the
         // next plan (0x444F65..0x444F73); otherwise the skill in hand
         // (0x444F82..0x444F96), then the blow (0x444FA5..0x444FB8).
-        if (blowTooHigh(me, target)) return dropPlan('blow-too-high')
+        if (blowTooHigh(me, target, world.mounts)) return dropPlan('blow-too-high')
         if (me.holding !== skill) return say('hold', { kind: 'hold', skill })
         // No `Pig::MayAct`, no FIRE this step (0x444FA8 → 0x444FC7).
         if (!world.mayAct) return say('strike-wait', { kind: 'watch' })
@@ -1543,6 +1548,7 @@ export function createGruntBrain(): Brain {
       picked = null
       handed = false
       lastCrates = null
+      lastBursts = null
       shotWalked = false
       scriptPoint = false
       shotWalkOut = false

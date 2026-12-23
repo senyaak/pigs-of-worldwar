@@ -150,6 +150,7 @@ const world = (
         met: () => false,
         landed: () => {},
         sank: () => {},
+        blow: () => {},
         rand: () => 0
       },
       emit

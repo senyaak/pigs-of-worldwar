@@ -403,6 +403,7 @@ test.describe('R3 in the air', () => {
       airships: { holding: () => false },
       hullWater: { holding: () => false },
       walkHome: { waiting: () => 0 },
+      pickupDamage: { counting: () => false },
       woken: { awake: () => 0, counting: () => false }
     } as unknown as BattleCore
     expect(settling(idle)).toBe(true)

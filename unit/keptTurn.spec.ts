@@ -207,6 +207,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     airships: { holding: () => false },
     hullWater: { holding: () => false },
     // …and no breakable is loose (lib/game/wokenPieces.ts).
+    pickupDamage: { counting: () => false },
     woken: { awake: () => 0, counting: () => false },
     ejects: { live: () => 0 },
     effects: { busy: () => false },

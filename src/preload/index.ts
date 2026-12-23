@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
+import type { PaletteChange } from '../lib/formats/repaint'
+
 // The watchdog's heartbeat (src/main/watchdog.ts). It is answered HERE, on
 // the page's own thread, so a page stuck in a loop cannot answer — which is
 // the whole measurement.
@@ -20,10 +22,14 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke('game:listFiles'),
   listArchive: (relPath: string): Promise<unknown> =>
     ipcRenderer.invoke('archive:list', relPath),
-  loadModel: (relPath: string, base: string): Promise<unknown> =>
-    ipcRenderer.invoke('model:load', relPath, base),
-  loadModels: (relPath: string, bases: readonly string[], skins?: string): Promise<unknown> =>
-    ipcRenderer.invoke('models:load', relPath, bases, skins),
+  loadModel: (relPath: string, base: string, colours?: PaletteChange): Promise<unknown> =>
+    ipcRenderer.invoke('model:load', relPath, base, colours),
+  loadModels: (
+    relPath: string,
+    bases: readonly string[],
+    skins?: string,
+    colours?: PaletteChange
+  ): Promise<unknown> => ipcRenderer.invoke('models:load', relPath, bases, skins, colours),
   loadSky: (archive: string): Promise<unknown> => ipcRenderer.invoke('sky:load', archive),
   loadClips: (relPath: string): Promise<unknown> =>
     ipcRenderer.invoke('clips:load', relPath),
@@ -49,8 +55,10 @@ contextBridge.exposeInMainWorld('api', {
     cornerKeyed: string[] = []
   ): Promise<unknown> => ipcRenderer.invoke('language:images', folder, names, keyed, cornerKeyed),
   loadFont: (name: string): Promise<unknown> => ipcRenderer.invoke('frontend:font', name),
-  loadTim: (relPath: string): Promise<unknown> => ipcRenderer.invoke('tim:load', relPath),
-  loadTims: (relPath: string): Promise<unknown> => ipcRenderer.invoke('tims:load', relPath),
+  loadGroundTim: (relPath: string, colours: PaletteChange): Promise<unknown> =>
+    ipcRenderer.invoke('groundTim:load', relPath, colours),
+  loadTims: (relPath: string, colours?: PaletteChange): Promise<unknown> =>
+    ipcRenderer.invoke('tims:load', relPath, colours),
   loadArchiveBmps: (relPath: string): Promise<unknown> =>
     ipcRenderer.invoke('bmps:load', relPath),
   loadGameText: (which: string): Promise<unknown> => ipcRenderer.invoke('text:load', which),

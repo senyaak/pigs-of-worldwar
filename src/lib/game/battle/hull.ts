@@ -30,7 +30,7 @@ export const driveHull = (
   driving: Building,
   delta: number
 ): void => {
-  const { game, query, scenery, indoors, tumbles, emit, everyone, intent, state } = core
+  const { game, query, scenery, indoors, tumbles, emit, everyone, intent, state, reaction } = core
   // **A drive or turn request raises the engine's key**, the motion register's
   // bits 0x0F, before the motion and whatever it does: the drive slot for any
   // walk (0x49B9A4, 0x49B9BD), the turn slot for a turn that halves to more
@@ -161,6 +161,7 @@ export const driveHull = (
         fling: (pig, velocity) => fling(core, pig, velocity, false, true),
         revive: core.revival.revive,
         friendly: (pig) => game.currentPlayer.pigs.includes(pig),
+        taken: (pig) => reaction.taken(pig.id),
         // …its disguise shed first (0x478236; lib/game/hide.ts).
         board: (pig) => {
           core.hides.reveal(pig.id)

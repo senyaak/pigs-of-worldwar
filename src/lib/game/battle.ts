@@ -17,9 +17,11 @@
 // (`battle/core.ts`) and one state (`battle/state.ts`); this file is their
 // ORDER, and the battle's face to the rest of the game.
 
+import type { MapObject } from '../formats/pog'
 import type { Aftermath } from './aftermath'
 import type { AirDrops } from './airDrop'
 import type { WokenCrates } from './wokenCrates'
+import type { PickupDamage } from './pickupDamage'
 import type { Anim } from './anim'
 import { aftermathBeat, payScriptStep } from './battle/aftermathBeat'
 import { ambientGate } from './battle/ambientGate'
@@ -120,7 +122,6 @@ import type { CowerBox } from './cowerBox'
 import type { Flinch } from './flinch'
 import type { Random } from './random'
 import type { Scenery } from './scenery'
-import type { PickupModel } from './shadow'
 import { bleedOut, isDead } from './health'
 import type { Firing } from './shot'
 import type { Strikes } from './strikes'
@@ -216,8 +217,11 @@ export interface BattleParts {
   airDrops: AirDrops
   /** Every pickup a blast threw or a wreck let fall, flying or sinking (lib/game/wokenCrates.ts). */
   wokenCrates: WokenCrates
-  /** A crate or a drum, already off the map, goes up here (lib/game/crateBlast.ts). */
-  blowCrate: (model: PickupModel, at: Point) => void
+  /** This crate or drum goes up where it is (lib/game/pickupBlow.ts). */
+  blowPickup: (id: MapObject['id']) => void
+  /** What the crates and the drums have left, and the fuses burning
+   * (lib/game/pickupDamage.ts). */
+  pickupDamage: Pick<PickupDamage, 'counting'>
   dropIn: DropIn
   /** A death match's pigs coming back, and their points freed as they drop
    * in (lib/game/respawn.ts). */
@@ -335,6 +339,9 @@ export interface BattleView {
   /** The turn clock's tick, or null while none sounds
    * (lib/game/battle/clockTick.ts). */
   clockTick: ClockTickView | null
+  /** The seconds the dashboard's clock shows
+   * (lib/game/battle/vehicleBlow.ts). */
+  clockShown: number
   /** Whether the player is driving — what the camera stops holding for. */
   driving: boolean
   /** Whether the PRESS VIEW is up — camera mode 0x10 on the acting pig

@@ -158,7 +158,8 @@
 - `[exe]` **What shows through is ONE grid under the whole map.** 33×33
   records 1024 apart, x −16384..16384 and z −16380..16388; its border ring at
   the map's lowest vertex, its inside 256 under that; 32×32 quads, each wearing the whole of `wat02`
-  (`Language/Tims/wat02.tim`, never `wat01`), mirrored along x, times the
+  (`Language/Tims/wat02.tim`, never `wat01`, in the
+  [mission's colours](mission-colours.md)), mirrored along x, times the
   diffuse (132, 132, 255) at alpha 0x80, blended half over what lies behind.
   It is drawn first of the world, after the sky, with its depth written, so
   the ground always lies in front of it and whatever lies deeper than it is

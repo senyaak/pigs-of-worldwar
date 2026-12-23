@@ -235,6 +235,12 @@ export type BattleEvent =
    * oil drum's `BG_GAS` with it (0x46535F, 0x4653DC). Its blast, or a DRUM2's cloud, is
    * raised beside it. */
   | { kind: 'crateBurst'; at: Point; drum: boolean }
+  /** A drum has been brought under a point and burns from here on: its flash, effect
+   * 0x13, where its middle is (0x464887, lib/game/pickupDamage.ts). */
+  | { kind: 'drumLit'; id: number; at: Point }
+  /** …and it threw a spark here: effect 0x0A, off along `yaw`, 0..4095, and sound 27 at
+   * 80 and `pitch`, 95 + (`rand()` & 15) off the battle's stream (0x4650EE, 0x46511B). */
+  | { kind: 'drumSparked'; at: Point; yaw: number; pitch: number }
   /** …and a body that burned in the swamp threw its STREAMERS here: effect
    * 0x03, set off at the corpse right after its blast (0x4689DD,
    * lib/game/corpses.ts; the picture is lib/game/streamers.ts). */
@@ -542,7 +548,8 @@ export type BattleEvent =
    * airship — lies still: stopped dead on dry ground, or at rest on what it came
    * down on. No sound and no dust, its landing slot calling neither
    * (0x466200..0x4664ED, `objects/airship-crate-fall.md`; lib/game/wokenCrates.ts).
-   * `at` is where its body stopped and how it is turned, which the art is put on. */
+   * `at` is where its body stopped and how it is turned, which the art is put on. So
+   * is a DRUM alight, on every frame it shakes (lib/game/pickupDamage.ts). */
   | { kind: 'crateStopped'; id: number; at: PropPose }
   /** …or it came down in WATER here, at the contact point: FT_WATER at 80 and
    * `pitch`, 95 + (`rand()` & 31) drawn off the battle's stream at the landing

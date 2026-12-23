@@ -99,8 +99,12 @@
 - `[exe]` **Touching a pig is the RAM, and the frame is taken back all the
   same.** The touch that undoes the frame is the one the sweep's pump hands
   to the pig's `OnHit` (0x49E913 → 0x478061): a tank stops where it was and
-  the pig takes twenty points and the throw, a carrier stops and takes its
-  own side's pig aboard, and an enemy stops a carrier and is left alone. The
+  the pig takes twenty points and the throw, and a carrier stops and takes its
+  own side's pig aboard. Any pig a carrier refuses takes the tank's knock
+  (0x4782ED..0x478411), and the turn ends as it does from a tank's: a pig of
+  another side (0x478201), and one of its own whose health, less the damage it
+  took this turn once more, is under a point (0x478214..0x478222). A hidden pig
+  is met by no hull, its body being out of the sweep (0x47D3B6). The
   ram is refused unless the frame's drive ran — a key down, `[veh+0xC0]`
   (0x478092) — so a settling hull a pig stands in is held still and hurts
   nobody (0x49D5DA). The pig a carrier takes climbs in by the vehicle's own

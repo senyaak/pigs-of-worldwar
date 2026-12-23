@@ -7,6 +7,7 @@ import path from 'node:path'
 import { promises as fs } from 'node:fs'
 
 import { parseArchive } from '../lib/formats/mad'
+import type { PaletteChange } from '../lib/formats/repaint'
 import { getGameDir, insideGameDir, setGameDir, walkDir } from './gameDir'
 import { launchSettings } from './launchFile'
 import { deleteSave, listSaves, readSave, savesDir, writeSave } from './saves'
@@ -21,6 +22,7 @@ import {
   loadLanguageImages,
   loadFrontendImages,
   loadGameText,
+  loadGroundTim,
   loadMapObjects,
   loadModel,
   loadModels,
@@ -28,7 +30,6 @@ import {
   loadSound,
   loadSoundBank,
   loadTerrain,
-  loadTim,
   loadTims
 } from './assets'
 import { loadProvingGround } from './provingGround'
@@ -111,19 +112,19 @@ export function registerIpc(): void {
     }
   })
 
-  ipcMain.handle('model:load', async (_event, relPath: string, base: string) => {
+  ipcMain.handle('model:load', async (_event, relPath: string, base: string, colours?: PaletteChange) => {
     try {
-      return { ok: true, ...(await loadModel(insideGameDir(relPath), base)) }
+      return { ok: true, ...(await loadModel(insideGameDir(relPath), base, colours)) }
     } catch (error) {
       return fail(relPath, error)
     }
   })
 
-  ipcMain.handle('models:load', async (_event, relPath: string, bases: string[], skins?: string) => {
+  ipcMain.handle('models:load', async (_event, relPath: string, bases: string[], skins?: string, colours?: PaletteChange) => {
     try {
       return {
         ok: true,
-        ...(await loadModels(insideGameDir(relPath), bases, skins ? insideGameDir(skins) : undefined))
+        ...(await loadModels(insideGameDir(relPath), bases, skins ? insideGameDir(skins) : undefined, colours))
       }
     } catch (error) {
       return fail(relPath, error)
@@ -196,17 +197,17 @@ export function registerIpc(): void {
     }
   })
 
-  ipcMain.handle('tims:load', async (_event, relPath: string) => {
+  ipcMain.handle('tims:load', async (_event, relPath: string, colours?: PaletteChange) => {
     try {
-      return { ok: true, images: await loadTims(insideGameDir(relPath)) }
+      return { ok: true, images: await loadTims(insideGameDir(relPath), colours) }
     } catch (error) {
       return fail(relPath, error)
     }
   })
 
-  ipcMain.handle('tim:load', async (_event, relPath: string) => {
+  ipcMain.handle('groundTim:load', async (_event, relPath: string, colours: PaletteChange) => {
     try {
-      return { ok: true, texture: await loadTim(insideGameDir(relPath)) }
+      return { ok: true, texture: await loadGroundTim(insideGameDir(relPath), colours) }
     } catch (error) {
       return fail(relPath, error)
     }
