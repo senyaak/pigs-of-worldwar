@@ -22,6 +22,7 @@ import { isProvingGround } from './provingGround'
 import { bootsTarget, targetsOf } from './targets'
 import type { Target } from './targets'
 import { missionTargetIds } from './endOfGame'
+import { createChimneys } from './chimneys'
 import { createTurningPieces } from './turningPieces'
 import { createWokenPieces } from './wokenPieces'
 import type { WokenPieces } from './wokenPieces'
@@ -1735,6 +1736,9 @@ export function createEngine(parts: EngineParts): Engine {
    * (lib/game/turningPieces.ts). */
   const turning = createTurningPieces({ targets, objects, obstacles, rand: exeRand(random) })
 
+  /** …and the chimneys, smoking where they were placed (lib/game/chimneys.ts). */
+  const chimneys = createChimneys({ targets, objects, effects, rand: exeRand(random) })
+
   /** The breakables knocked loose, on the ground and among the bodies a flying hull
    * meets (lib/game/wokenPieces.ts, lib/game/battle/toss.ts). */
   const woken = createWokenPieces(
@@ -1770,6 +1774,7 @@ export function createEngine(parts: EngineParts): Engine {
   bus.on(
     handling({
       broke: ({ target, worn }) => {
+        chimneys.broke(target)
         if (worn !== true) woken.broke(target)
       }
     })
@@ -1966,6 +1971,8 @@ export function createEngine(parts: EngineParts): Engine {
     clipNoises.update()
     doorRows.update()
     weaponDraw.update()
+    // The world's first step lights the chimneys (lib/game/chimneys.ts).
+    chimneys.update()
     // The effects that are up by now are owed this step's frame, and take it below,
     // once every projectile has moved: what hangs on one stands behind it in the exe's
     // list and is put where it now is (0x48A62D, lib/game/projectileEffects.ts). What a

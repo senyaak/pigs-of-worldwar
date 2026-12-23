@@ -24,8 +24,9 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   longer.
 - `[exe]` **Six effects are kept: never the one destroyed, and one slot fewer for the
   rest while they live.** 0x1B a flame thrower's trail, 0x21 a jetpack's jet, 0x23 a
-  fire-rain flame, 0x35 a damage number, and 0x3A and 0x3B, a chimney's smoke among
-  them, which are not built (0x487410, called at 0x488CFD, 0x488E6D, 0x488F3B,
+  fire-rain flame, 0x35 a damage number, 0x3B a chimney's smoke, which lives as long as
+  the chimney ([chimney-smoke.md](chimney-smoke.md)), and 0x3A, a bigger chimney's, which
+  no shipped map has and is not built (0x487410, called at 0x488CFD, 0x488E6D, 0x488F3B,
   0x489139 and 0x489168). `Effect.kept` in `lib/game/effects.ts`.
 - `[exe]` **With all fifty kept nothing is made**, and nothing of it is rolled: the
   slot comes before the Init (0x487506). What its maker rolls for it goes too: a lit
@@ -75,11 +76,9 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
 - `[gap]` **It can also come later than in the exe**, since the remake does not
   make every effect the exe does: the muzzle's of every shot first
   ([#1695](https://github.com/senyaak/pigs-of-worldwar/issues/1695)),
-  the small ones
+  and the small ones
   ([#1696](https://github.com/senyaak/pigs-of-worldwar/issues/1696),
-  [#1697](https://github.com/senyaak/pigs-of-worldwar/issues/1697)),
-  and the chimneys' smoke 0x3A and 0x3B, kept ones
-  ([#928](https://github.com/senyaak/pigs-of-worldwar/issues/928)).
+  [#1697](https://github.com/senyaak/pigs-of-worldwar/issues/1697)).
   Each takes its slot when it is built.
 - `[exe]` **A slot hands on to the next effect what this one left in it**, for nothing
   clears it. Built is the one field a player can see, the mark of a swamp death's thrower
