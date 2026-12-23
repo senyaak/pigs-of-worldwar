@@ -107,7 +107,7 @@ const bench = (record: MapObject): Bench => {
       sideOf: () => 0,
       poisoned: () => false,
       blast: () => log.push({ kind: 'blast' }),
-      handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
+      handOut: (skill, amount, at, bearing) => scenery.handOut(skill, amount, at, bearing),
       leaveBoots: () => scenery.claimId(),
       // The engine's wiring: the pig's marker record (`Game.recordOf`).
       runScript: (_pig, fromY) => scenery.advance(record.id, fromY),

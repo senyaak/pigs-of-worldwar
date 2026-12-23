@@ -55,5 +55,9 @@ export const blips = ({ assets, engine, game, props, state }: SceneCore): Blip[]
     },
     SHIPPED_PATCHES
   ),
-  ...objectBlips(assets.objects, (id) => !props.drawn(id))
+  ...objectBlips(
+    assets.objects,
+    (id) => !props.drawn(id),
+    (id) => engine.scenery.at(id)
+  )
 ]

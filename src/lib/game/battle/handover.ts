@@ -295,9 +295,9 @@ const ladderAtTurnStart = (core: BattleCore): void => {
     scoreGame: game.scoreGame !== null
   })
   // At the pig's own position (0x496F4A..0x496FA0 hand the constructor its
-  // coordinates), its soles the ground the crate stands on.
+  // coordinates), not turned (0x496F64).
   if (rung === null) return
-  scenery.handOut(rung.skill, rung.amount, pig.position)
+  scenery.handOut(rung.skill, rung.amount, pig.position, 0)
   // The air strikes' rung raises `[game+0x536]` with its crate (0x4972F9).
   if (rung.skill === SKILL.AIR_STRIKE) core.state.airCalled = true
 }
