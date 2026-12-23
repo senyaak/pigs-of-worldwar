@@ -4,13 +4,14 @@
 // pig sits in tilted with its aim (lib/game/barrel.ts) or jumped by a weapon
 // taken up. All three raise the gun's motor keys (lib/game/gunMotor.ts).
 
-import { barrelOf, barrelTilt } from '../barrel'
+import { barrelOf, barrelTilt, isEmplaced } from '../barrel'
 import { hullTurn } from '../drive'
 import type { Pig } from '../game'
 import { MotorAxis } from '../gunMotor'
 import { gunTurnShare, gunTurnStep } from '../gunTurn'
 import { sweepTurn } from '../gunSweep'
 import type { Building } from '../indoors'
+import { amountOf } from '../inventory'
 import { weaponOf } from '../weapons'
 import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
@@ -86,7 +87,26 @@ export const tiltBarrel = (core: BattleCore, acting: Pig): void => {
   const housing = core.indoors.inside(acting)
   if (!housing || !barrelOf(housing.mount, housing.kind)) return
   if (core.sights.handed() !== 0) housing.motorKeys.add(MotorAxis.Aim)
-  housing.tilt = barrelTilt(core.state.holding, core.sights.angle())
+  housing.tilt = lastSpent(core, acting) ? 0 : barrelTilt(core.state.holding, core.sights.angle())
+}
+
+/**
+ * Whether the pig's own weapon has gone with its last round: the exe puts it
+ * away then, which lowers the barrel (0x469317) — the MEDIC DART in the step it
+ * is fired, having no clip (0x46A4CB..0x46A4FB), the MEDICINE BALL at the end of
+ * its throw (0x46E3EE..0x46E40D; `weapons/heal-from-vehicle.md`).
+ */
+const lastSpent = (core: BattleCore, acting: Pig): boolean => {
+  const { holding } = core.state
+  if (holding === null || isEmplaced(holding) || core.attack.striking()) return false
+  return amountOf(acting.carrying, holding) === 0
+}
+
+/** The barrel of the pig whose weapon goes away with its turn: level, as putting
+ * any weapon away leaves it (0x469317..0x46932B, 0x4692AE), and in silence. */
+export const levelBarrel = (core: BattleCore, pig: Pig): void => {
+  const housing = core.indoors.inside(pig)
+  if (housing !== null && barrelOf(housing.mount, housing.kind)) housing.tilt = 0
 }
 
 /**

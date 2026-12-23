@@ -79,3 +79,39 @@
   `lib/game/effects.ts` (`HEAL_EFFECT`), `unit/healBurst.spec.ts`,
   `e2e/002/heal-ring.spec.ts`. What the ball heals, and how far, is
   `lib/game/blast.ts` (`mend`).
+
+- `[exe]` **A player's medic is offered no heal in a vehicle.** The skill menu
+  there is the vehicle's own weapons, the pig's own 57..59 and SKIP TURN
+  (0x468C26, 0x468DEF..0x468DFC; `skills/menu.md` § The builder), so only the
+  computer ever uses 17, 33 or 52 from inside one
+  (`weapons/heal-from-vehicle.md`). `lib/game/indoors.ts` (`choosableIn`),
+  `unit/healFromVehicle.spec.ts` R1.
+
+- `[exe]` **A computer medic lays the HEALING HANDS on from the middle of its
+  vehicle, the way the hull faces.** The pig in a seat has the hull's place and
+  heading (0x49A5F2..0x49A652), and the arm measures its 1024 and its 45° from
+  there and makes its sounds there (0x47B894). The gesture is not seen, the pig
+  being hidden, and afterwards the medic backs the vehicle off
+  ([computer-vehicle.md](computer-vehicle.md)). `weapons/heal-from-vehicle.md`.
+  `lib/game/healing.ts`, `unit/healFromVehicle.spec.ts` R2.
+
+- `[exe]` **No heal reaches a pig inside a vehicle or a building**, a fellow
+  passenger of the medic's included: the hands pass over it
+  (0x47B8E6..0x47B90A), and its body is no candidate for the dart or the ball's
+  burst (0x406A3F). `weapons/heal-from-vehicle.md` § To whom.
+  `lib/game/healing.ts`, `lib/game/blast.ts` (`mend`), `lib/game/bullets.ts`,
+  `unit/healFromVehicle.spec.ts` R3.
+
+- `[exe]` **The MEDIC DART and the MEDICINE BALL leave a tank from its middle,
+  not from its gun.** Taking either up lifts the gun to 45°
+  (0x469228..0x469250; [barrels.md](barrels.md)), but the round leaves the
+  hidden pig's hand, at the hull's middle, along the hull's heading and at the
+  pig's OWN aim (0x47A0A7, 0x47ACB0, 0x47B24E), which the draw does not move.
+  The pitch keys move both by the same change (0x46A821, 0x46A8B6), so the round
+  leaves 45° under the gun it was aimed with
+  ([exe-fixes.md](exe-fixes.md)). The gun drops as the last dart is fired
+  (0x46A4CB..0x46A4FB), at the end of the last ball's throw
+  (0x46E3EE..0x46E40D), and otherwise as the turn puts the weapon away
+  (0x469317..0x46932B). `weapons/heal-from-vehicle.md`.
+  `lib/game/seatShot.ts`, `lib/game/battle/gun.ts`,
+  `unit/healFromVehicle.spec.ts` R4.

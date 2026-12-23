@@ -26,15 +26,17 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   to 45° up, a pillbox 45° either way, a tank level to 90° up
   (`lib/game/buildings.ts` `barrelRange`, `lib/game/vehicles.ts`
   `turretRange`). The tilt is the mount's (`Building.tilt`, lib/game/indoors.ts)
-  and follows the aim of whoever is inside while they hold one of the five
-  emplaced skills; anything else levels it (`weapons/emplaced.md` 0x440200,
-  `objects/barrels.md` 0x4692AE).
+  and follows the aim of whoever is inside while they hold a weapon that aims:
+  one of the five emplaced skills, or the MEDIC DART or MEDICINE BALL of a
+  computer's medic ([heal.md](heal.md)). Anything else levels it, and so does
+  putting the weapon away, at a turn's end too (`weapons/emplaced.md` 0x440200,
+  `objects/barrels.md` 0x4692AE, 0x469317).
 
 - `[exe]` **Taking a gun up JUMPS the barrel** with no movement in between:
-  level for the pillbox's 45 and 46, 45° up for the tank's 47, 48 and 49
-  (`objects/barrels.md`, `Pig::ReadyWeapon` 0x46927C, 0x46922E). The remake's
-  aim already comes up at those angles (`lib/game/aim.ts` `readyAim`), and the
-  barrel follows the aim.
+  level for the pillbox's 45 and 46, 45° up for everything else
+  (`objects/barrels.md`, `Pig::ReadyWeapon` 0x46927C, 0x469281, 0x46922E). The
+  aim comes up at those angles for a pig in a mount (`lib/game/aim.ts`
+  `readyBarrelAim`), and the barrel follows the aim.
 
 - `[exe]` **It never swings sideways by itself.** Left and right turn the whole
   gun or pillbox about its centre, at a quarter of a pig's turn

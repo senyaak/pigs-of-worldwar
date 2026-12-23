@@ -9,7 +9,9 @@ import { cellsOf } from '../mapCells'
 import type { Actuator } from '../actuator'
 import { createAttack } from '../attack'
 import type { Attack } from '../attack'
-import { TIP_LIFT, barrelBearing, barrelOf, barrelTip } from '../barrel'
+import { TIP_LIFT, barrelBearing, barrelOf, barrelTip, isEmplaced } from '../barrel'
+import { createSeatAim, seatShot } from '../seatShot'
+import type { SeatAim } from '../seatShot'
 import type { BattleParts } from '../battle'
 import { localBrain } from '../brainPort'
 import type { BrainPort } from '../brainPort'
@@ -79,6 +81,9 @@ export interface BattleCore extends BattleParts {
   /** The stick's bytes, this pass's and last pass's (lib/game/stick.ts). */
   stick: StickPair
   sights: Sights
+  /** The own aim of a pig in a seat, which its own weapon's round leaves at
+   * while the sights point the mount's barrel (lib/game/seatShot.ts). */
+  seatAim: SeatAim
   attack: Attack
   actuator: Actuator
   brain: BrainPort
@@ -146,6 +151,7 @@ export function createCore(parts: BattleParts): BattleCore {
   /** Where the weapon points, the sniper's zoom and the stick down the sights —
    * one thing, because they only ever move together (lib/game/sights.ts). */
   const sights = createSights()
+  const seatAim = createSeatAim()
   /** The troop carrier's EJECT: the passenger goes out by the vehicle's own door,
    * raised over everything still in the world but itself — the same way out the
    * door beat builds for the acting pig (lib/game/battle/doors.ts). */
@@ -258,7 +264,14 @@ export function createCore(parts: BattleParts): BattleCore {
     // the shot is aimed by (lib/game/barrel.ts).
     mount: (pig) => {
       const housing = indoors.inside(pig)
-      if (!housing || !mountArmed(housing.mount, housing.kind)) return null
+      if (!housing) return null
+      // …and the pig's OWN weapon out of its own hand, the seat's middle and
+      // the pig's own aim (lib/game/seatShot.ts).
+      const seat = indoors.seatedAt(pig)
+      if (seat !== null && pig.holding !== null && !isEmplaced(pig.holding)) {
+        return seatShot(parts.pose, pig, seat, housing.id, pig.holding, seatAim.of(pig))
+      }
+      if (!mountArmed(housing.mount, housing.kind)) return null
       const row = barrelOf(housing.mount, housing.kind)
       if (!row) return null
       const tilt = sights.angle()
@@ -425,6 +438,7 @@ export function createCore(parts: BattleParts): BattleCore {
     intent,
     stick: stillPair(),
     sights,
+    seatAim,
     attack,
     actuator,
     brain,

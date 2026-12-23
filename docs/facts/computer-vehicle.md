@@ -55,5 +55,8 @@ and never drives it. How it gets in and out is
   `unit/grunt.spec.ts`.
 - `[exe]` **It backs only around a heal by hand**, the step back 0x44A9E0,
   16 a frame for a tank (0x49B7C5), which only a medic is offered: the heal
-  from a vehicle is
-  [#867](https://github.com/senyaak/pigs-of-worldwar/issues/867).
+  from a vehicle is in [heal.md](heal.md). On level ground a TANK gives it
+  nobody: the arm asks for a friend it faces, within 300 of its middle
+  (0x444EB7) and no more than 300 off its height (0x444F65..0x444F73), and the
+  nose is 352 long. `unit/healFromVehicle.spec.ts` R2 stands the friend on the
+  nose, down a hill.

@@ -132,5 +132,8 @@ export const advanceHands = (
     delta,
     ray
   })
+  // …and a pig in a seat has an aim of its own under the barrel's
+  // (lib/game/seatShot.ts).
+  core.seatAim.advance(acting, housing !== null, sights.handed())
   return weapon
 }

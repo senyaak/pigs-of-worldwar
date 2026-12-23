@@ -12,6 +12,7 @@ import { ANIM, inWater } from '../locomotion'
 import type { WalkAway } from '../walkAway'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
+import { levelBarrel } from './gun'
 import { turnEndPass } from './hurtWatch'
 import { cameraToCharge, payMine, putOffTheEnd, runOutCamera } from './runOut'
 import { beginStillness } from './stillness'
@@ -78,6 +79,8 @@ const waitOutTheTurn = (core: BattleCore, carry?: WalkAway): void => {
   // event is the sound's (S_UNHOLS, audio/battle.ts).
   if (game.currentPig.holding !== null && !isDead(game.currentPig)) {
     game.currentPig.holding = null
+    // …and a mount's barrel comes down with it (lib/game/battle/gun.ts).
+    levelBarrel(core, game.currentPig)
     // …and the AIMING ARMS come down with it: the overlay is written by the
     // driving frame (see `holdingUp` below), which this beat never reaches,
     // so left alone the pig walked into the next turn still sighting.
