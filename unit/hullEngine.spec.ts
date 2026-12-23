@@ -29,6 +29,7 @@ import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import { ObstacleField } from '../src/lib/game/obstacles'
+import { createOwnAim } from '../src/lib/game/ownAim'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { MapObject } from '../src/lib/formats/pog'
 import { ThingKind } from '../src/renderer/src/contracts/sound'
@@ -134,7 +135,8 @@ const coreOf = (one: Rig, keys: { walk: number; turn: number }, aim = 0): Battle
     emit: () => {},
     training: false,
     // 48, a tank shell: its record aims (weapons/emplaced.md).
-    state: { spent: false, holding: 48 }
+    state: { spent: false, holding: 48 },
+    ownAim: createOwnAim()
   }) as unknown as BattleCore
 
 /** One exe frame: the drive on these keys, the barrel on this aim, then the

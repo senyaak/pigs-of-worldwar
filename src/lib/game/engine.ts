@@ -1298,7 +1298,10 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the HEALING HANDS: the cone, the nearest body in it and the points
    * back on — and, at full health, the cure when a status is on it, the same
    * gate (lib/game/healing.ts). */
-  const heals = createHealing({ pigs, clips: world.clips, afflicted }, bus.emit)
+  const heals = createHealing(
+    { pigs, clips: world.clips, afflicted, seatedAt: (pig) => indoors.seatedAt(pig) },
+    bus.emit
+  )
   /** …and the ACE's SHOCKWAVE, a blast with no projectile like the suicide's,
    * whose burst sweeps the pig that set it off (lib/game/shockwave.ts). */
   const shockwave = createShockwave(

@@ -57,7 +57,7 @@ const scene = (grunt: { x: number; z: number; health: number }) => {
   listenBar(core, bus)
 
   const clips = Array.from({ length: 83 }, () => ({ frameCount: 74 }))
-  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false }, bus.emit)
+  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false, seatedAt: () => null }, bus.emit)
   /** Press 52 and run the fuse and the whole clip out, the arm at its event
    * 65 included (`weapons/healing-hands.md` § From FIRE to the heal). */
   const layHands = (): void => {
