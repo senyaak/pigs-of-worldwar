@@ -1418,10 +1418,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   is shoved out.** A step an object refuses ends the walk ashore (0x46B8CC..0x46B8DB), and
   the count in the water sends the pig off again (0x47004A), to be refused every second
   frame with nothing that gives up (0x46DCEB..0x46E10D). The step is refused where the spot
-  16 ahead meets the piece, the same spot 128 up meets it too (0x478F6C), and so do the
-  spots 32 to either side (0x47911A..0x4793A8); else it climbs on or slides round. What it
+  64 ahead is not clear (0x46AB36..0x46AC1B; with it clear the pig swims out through the
+  piece, 0x46B3E3..0x46B52C), the spot 16 ahead meets the piece (0x478E73), the same spot
+  128 up meets it too (0x478F6C), and so do the spots 32 to either side
+  (0x47911A..0x4793A8); else it climbs on or slides round. So it takes a pig 64 or more
+  inside the side it makes for. What it
   runs into is knocked loose (0x4773E0..0x47752F), but not a piece the map marks fixed
-  (0x4A97AE), as it does most bridges, unless ten bodies are awake (0x4A978E). Its frames
+  (0x4A97AE), as it does most bridges, unless ten bodies are awake (0x4A978E), nor a
+  building, which is never woken (0x4773CE). Its frames
   in the water keep the wait up (0x47000D), and the wait has no limit
   (0x495288..0x495329). A class the water bites dies there and frees it; a class it spares
   in a one-player game (0x47009C) does not. The one other way out is the drop and shove
@@ -1433,9 +1437,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   § How it walks, `turns/drop-and-shove.md`; #1357. Built as the exe has it: `stride` in
   `lib/game/walkHome.ts` and `lib/game/battle/dropAndShove.ts`, pinned by
   `unit/swimHold.spec.ts` ([water.md](water.md)). `[gap]` The spots to either side are
-  asked nearer here, until #941.
-  `[measured]` in the remake, over every spot of water inside an object on a grid of 10
-  units: on LAKE and ONEWAY alone, at the ends BRID2_S and BRIDGE_S, and four of 586
-  pigs thrown at one of ONEWAY's lay there. A patch would let a walk refused so many
+  asked 13 away here and not 32, which holds a pig in a few spots more, until #941.
+  `[measured]` in the remake, a pig alone put down at each spot of water inside an object,
+  on a grid of 10 units: held at 2 of LAKE's 128 and 25 of ONEWAY's 132, in the bridge
+  ends BRID2_S and BRIDGE_S, and on no other map. None of 586 pigs thrown into the water at
+  one of ONEWAY's came down so deep. A patch would let a walk refused so many
   times running go through the piece; the exe's own rescue of a pig stuck in a wall
   passes this walk over (0x46FE24). None is written.
