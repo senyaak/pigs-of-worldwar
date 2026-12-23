@@ -1663,6 +1663,9 @@ export function createEngine(parts: EngineParts): Engine {
    * the lists below to decide what the turn is still waiting on — and then
    * everything running burns down by the same amount. */
   const step = (): void => {
+    // The exe has crashed: the picture stays on the frame it was making
+    // (`library/exception-filter.md` § What the player sees).
+    if (battle.faulted()) return
     groundMarks.advance(STEP_SECONDS)
     battle.update(STEP_SECONDS)
     // A frame whose beat dressed nobody has the flinch cleared (lib/game/flinch.ts).

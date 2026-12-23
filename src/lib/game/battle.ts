@@ -462,6 +462,9 @@ export interface Battle {
    * so: `menuShut` (lib/game/battle/menuGate.ts).
    */
   setSkillMenu(up: boolean): void
+  /** Whether the exe has crashed in this battle (lib/game/exeFault.ts): nothing
+   * of it is stepped again. */
+  faulted(): boolean
   /** How full the power gauge is, 0..1 — or null when nothing in hand charges,
    * which is what the dashboard hides it on. */
   charging(): number | null
@@ -871,6 +874,7 @@ export function createBattle(parts: BattleParts): Battle {
     depart: (side) => departSide(core, side),
     handleLeavers: () => handleLeavers(core),
     announce: emit,
+    faulted: () => state.faulted,
     aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.has(pig)),
     climbingIn: (pig) => climbingIn(core, pig),
     fling: (pig, velocity, ejected, struck, from) => fling(core, pig, velocity, ejected, struck, from),
