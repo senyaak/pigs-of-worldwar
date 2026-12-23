@@ -58,6 +58,7 @@ import { CANOPY_STILL, steerCanopy } from './canopySteer'
 import type { CanopyInput } from './canopySteer'
 import { Touchdown, descendPig, loseCanopy, touchDown } from './canopyLanding'
 import type { CanopyEnd, CanopyWorld } from './canopyLanding'
+import { hangAt } from './parachute'
 import type { DropState } from './parachute'
 import { WORLD_LIMIT } from './terrain'
 import type { TerrainQuery } from './terrain'
@@ -656,7 +657,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       // The pilot: `Pig::StartParachuting` (0x4716C0) — the velocity zeroed,
       // the parachute's force on, clip 82, the canopy on its back in the
       // pack's place (`[pig+0x5C]` = 0x18).
-      canopy = { pig, drop: { y: pig.position.y, vy: 0, chute: true, landed: false }, input: CANOPY_STILL }
+      canopy = { pig, drop: hangAt(pig.position.y), input: CANOPY_STILL }
       canopyCarry = 0
       bare.add(pig.id)
       // …called with 1 (0x435DB8), so the canopy opens with P_CHUTE.

@@ -19,7 +19,8 @@
 // parachute/drop-heights.md
 
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
-import { DRAG_TAU, FALL_TAU, TERMINAL_FALL } from './locomotion'
+import { FALL, axisFrame, spent } from './airStep'
+import type { Pull } from './airStep'
 
 /**
  * How far above its marker one of the PLAYER's pigs starts: the loader's
@@ -76,6 +77,7 @@ export const liftHeight = (lift: DropLift): number =>
  */
 export const CHUTE_TERMINAL = fromExeSpeed(50)
 export const CHUTE_TAU = 51 * FRAME_SECONDS
+const CHUTE: Pull = { terminal: CHUTE_TERMINAL, tau: CHUTE_TAU }
 
 /** A pig on its way down. Game space, Y-down: `y` is the FEET, as
  * `LocomotionState.y` is, and smaller means higher. */
@@ -83,10 +85,17 @@ export interface DropState {
   y: number
   /** Downward speed, units a second. `StartParachuting` zeroes it. */
   vy: number
+  /** The speed the exe's frame it is in moves it at (lib/game/airStep.ts)… */
+  move: number
+  /** …and the seconds of that frame still to fall; none, and the next one begins. */
+  frameLeft: number
   /** Still under the canopy. False once the player has cut it — see `cut`. */
   chute: boolean
   landed: boolean
 }
+
+/** A body hung under a canopy with its soles at `y`, at rest. */
+export const hangAt = (y: DropState['y']): DropState => ({ y, vy: 0, move: 0, frameLeft: 0, chute: true, landed: false })
 
 /**
  * A drop of a pig built with its soles at `builtY` — its marker, on the ground
@@ -96,7 +105,7 @@ export interface DropState {
  * stagger it.
  */
 export function createDrop(builtY: number, roll: number, lift: DropLift): DropState {
-  return { y: builtY - liftHeight(lift) - roll * DROP_SPREAD, vy: 0, chute: true, landed: false }
+  return hangAt(builtY - liftHeight(lift) - roll * DROP_SPREAD)
 }
 
 /**
@@ -111,7 +120,7 @@ export const ARRIVAL_HEIGHT = 0xa00
 /** An off-field pig's descent onto ground at `groundY`: from `ARRIVAL_HEIGHT`,
  * every arrival from the same height. */
 export function createArrival(groundY: number): DropState {
-  return { y: groundY - ARRIVAL_HEIGHT, vy: 0, chute: true, landed: false }
+  return hangAt(groundY - ARRIVAL_HEIGHT)
 }
 
 /**
@@ -132,18 +141,27 @@ export function cutChute(drop: DropState): void {
 }
 
 /**
- * One frame of falling. The integrator is the one `locomotion.fly` uses —
- * the force toward the terminal velocity, plus the engine's own `v -= v/128`
- * drag — with the parachute's constants while the canopy is up and the
+ * `delta` seconds of falling. The step is the one every pig in the air takes
+ * (lib/game/airStep.ts), the exe's own frames inside the engine's, with the parachute's constants while the canopy is up and the
  * fall's own once it is cut. Swapping the constants IS what the exe does:
  * the two are force generators on the same body, and starting or cutting a
  * chute adds one and removes the other.
  */
 export function fallDrop(drop: DropState, delta: number): void {
-  const terminal = drop.chute ? CHUTE_TERMINAL : TERMINAL_FALL
-  const tau = drop.chute ? CHUTE_TAU : FALL_TAU
-  drop.vy += ((terminal - drop.vy) / tau - drop.vy / DRAG_TAU) * delta
-  drop.y += drop.vy * delta
+  let left = delta
+  while (!spent(left)) {
+    if (spent(drop.frameLeft)) {
+      const { terminal, tau } = drop.chute ? CHUTE : FALL
+      const frame = axisFrame(drop.vy, terminal, tau)
+      drop.move = frame.move
+      drop.vy = frame.left
+      drop.frameLeft = FRAME_SECONDS
+    }
+    const stretch = Math.min(left, drop.frameLeft)
+    drop.y += drop.move * stretch
+    drop.frameLeft -= stretch
+    left -= stretch
+  }
 }
 
 /** Down, with the feet at `y`. Meeting the floor is the whole of the landing —

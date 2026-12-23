@@ -34,6 +34,7 @@ import {
   touched
 } from '../src/lib/game/pigContact'
 import type { TerrainQuery } from '../src/lib/game/terrain'
+import { acrossTo, downTo } from './airFixture'
 import { terrain } from './fixture'
 
 /** Up, out of a level surface: −y in game space. */
@@ -96,12 +97,12 @@ test('nothing answers a pig already leaving, and the friction never takes more t
 
 // ——— R1, R3, R4: the flight's own contact ———
 
-/** A thrown pig `above` its floor, `along` and `down` exe units a frame; one
- * short step, so gravity and drag move the arrival by a hair. */
+/** A thrown pig on its floor, ARRIVING at `along` and `down` exe units a frame: the
+ * speed the exe's frame ends on (unit/airFixture.ts). */
 function contact(ground: TerrainQuery, obstruction: Obstruction, floor: number, along: number, down: number): LocomotionState {
   const state = createLocomotion(ground, 0, 0, 0)
-  state.y = floor - 0.05
-  state.airborne = { vx: fromExeSpeed(along), vy: fromExeSpeed(down), vz: 0, bouncing: true, pushIn: null, hurled: true }
+  state.y = floor
+  state.airborne = { vx: fromExeSpeed(acrossTo(along)), vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: true, pushIn: null, hurled: true }
   updateLocomotion(state, ground, { walk: 0, turn: 0, jump: false }, 1 / 600, obstruction)
   expect(state.impact, 'the fixture made a contact').not.toBeNull()
   return state
@@ -263,11 +264,16 @@ test('R2: each contact of the flight steps the pair the next one uses', { tag: '
   const crate = new ObstacleField([record('CRATE1')])
   expect(fixed(contact(WALL_GROUND, crate, TOP, 100, 100).bounciness)).toEqual([0x55e, 0x8cd])
   // The second touch of type-0 ground meets 0.34 / 0.55: e 0.55 × 0.40.
-  free.y = -0.05
+  free.y = 0
   const second = free.airborne
   expect(second).not.toBeNull()
   if (second === null) return
-  free.airborne = { ...second, vx: fromExeSpeed(100), vy: fromExeSpeed(100) }
+  free.airborne = {
+    ...second,
+    frame: undefined,
+    vx: fromExeSpeed(acrossTo(100)),
+    vy: fromExeSpeed(downTo(100))
+  }
   updateLocomotion(free, FREE_GROUND, { walk: 0, turn: 0, jump: false }, 1 / 600)
   const kick = bounceKick(fromExeSpeed(141.4), 0x8cd / FIXED, true) * FRAME_SECONDS
   expect(bounced(free).up).toBeCloseTo((0x8cd / FIXED) * TILE_MATERIALS[0].restitution * 100 + kick, 0)

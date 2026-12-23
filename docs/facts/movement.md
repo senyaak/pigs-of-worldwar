@@ -1,5 +1,28 @@
 # The walk and the turn
 
+- `[exe]` **A pig in the air moves once a frame of 40 ms: by the speed the frame
+  began with, less a 128th, and only then is it pulled** (`movement/physics.md`,
+  0x4166A0). The pull is worked out from the speed as it was, (320 down less it)
+  over 32 (0x40A950, before the move at 0x410DE0), and moves the pig in the next
+  frame. So a launch counts whole: a running jump, 74 a frame (0x46C1E7..0x46C1F8),
+  rises 262, a standing one, 48, rises 125; they carry 450 and 297. The jump's push
+  forward is added after three frames and moves the pig in the fourth
+  (0x46E92F..0x46E958). Nothing is made whole on the way.
+
+  What a pig touches is answered after the move, with the speed the frame ends on
+  (0x416896, 0x4168B6), so even a level pig is met at 10 down, and the answer moves
+  it from the next frame.
+
+  `lib/game/airStep.ts` works out a frame; `fly` in `lib/game/locomotion.ts` flies it
+  as one straight line in pieces, at the engine's own step, and asks at each piece
+  what is in the way, as a lob does ([time.md](time.md)). The ground is answered
+  once a frame, and the rest of that frame goes along what was met. Jumps, falls,
+  throws, knocks, a wall's throw, tumbles and bounces all fly by it, and so does
+  whatever sinks under a canopy, with the canopy's own pull
+  (`lib/game/parachute.ts`). Not yet: a crate whose canopy is cut
+  (`lib/game/airDrop.ts`). On a wall flat for ever a pig down at some 57 a frame or
+  more would bounce without end by these numbers; the maps' walls slope or are too
+  small, but for a few spots (#937).
 - `[CHECK — remake]` **Contact softening is not modelled.** The original lets a
   body penetrate and pushes it out by a decaying bias (0.2 → 0.02); a landing
   here pins to the ground height, so there is nothing to decay. `BOUNCE_CUTOFF`

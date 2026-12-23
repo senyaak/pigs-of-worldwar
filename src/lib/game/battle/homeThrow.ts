@@ -25,6 +25,7 @@ import { FRAME_SECONDS, fromExeSpeed } from '../ballistics'
 import { originY } from '../body'
 import type { Pig } from '../game'
 import { hurtPig, isDead } from '../health'
+import { redirect } from '../locomotion'
 import { bodiesOverlap } from '../obstacles'
 import type { Point } from '../pose'
 import { DAMAGE_UNIT } from '../projectile'
@@ -54,7 +55,7 @@ export const throwOff = (core: BattleCore, walker: Pig, other: Pig): void => {
   const flight = other === game.currentPig ? state.loco : tumbles.flight(other)
   if (flight !== undefined && flight.airborne !== null) {
     // Awake already: its velocity alone is written, and a jump stays a jump.
-    Object.assign(flight.airborne, velocity)
+    redirect(flight.airborne, velocity)
   } else {
     if (isDead(other)) corpses.wake(other)
     // Woken off its feet, its own next update makes it FLYING in clip 38

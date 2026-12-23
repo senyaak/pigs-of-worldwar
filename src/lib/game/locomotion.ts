@@ -30,7 +30,9 @@ import {
   fromExeSpeed,
   groundMaterial
 } from './ballistics'
-import type { Bounciness } from './ballistics'
+import type { Bounciness, Velocity } from './ballistics'
+import { beginFrame, spent } from './airStep'
+import type { AirFrame } from './airStep'
 import { FALL_SPEED_FACTOR, WALK_BACK_REQUEST, WALK_REQUEST, step, walkBackSpeed, walkSpeed } from './movement'
 import { groundWithin } from './nothingUnder'
 import { MODEL_SCALE } from './scale'
@@ -97,28 +99,6 @@ export const TURN_SPEED = ((TURN_REQUEST / 4096) * 2 * Math.PI) / FRAME_SECONDS
 export const SWIM_SINK = 140
 
 /**
- * FALLING — and the original's pull is a terminal velocity, not a constant.
- *
- * A falling pig is a body in the engine's own physics world: `StartFalling`
- * (0x4707f0) sets the launch velocity and hands it over, and the integrator
- * (0x410de0) does `v -= v/128; a = F/m; p += v; v += a` once a logic frame.
- * The world builds three force generators (0x414f50) and `0x4aa0d0` picks by
- * type — and `Pig` is type 0x1357, which gets the SECOND: `(target - v)/32`
- * a frame towards 320 down, not the flat 10 the other bodies get.
- *
- * At rest the two agree exactly — 320/32 is 10 a frame squared either way,
- * so the first few frames of every fall are the same. What the pig's
- * one adds is a cap, and the same 32-frame bleed on the HORIZONTAL, which is
- * why a pig thrown off a cliff stops travelling long before it lands.
- */
-export const TERMINAL_FALL = fromExeSpeed(320)
-/** The falling force's time constant, and the integrator's own drag. */
-export const FALL_TAU = 32 * FRAME_SECONDS
-export const DRAG_TAU = 128 * FRAME_SECONDS
-/** The pull from rest, which is what a plain gravity would have been. */
-export const GRAVITY = TERMINAL_FALL / FALL_TAU
-
-/**
  * JUMPING, game Y-down: negative velocity is upward.
  *
  * `TryJump` only raises an intent bit; the launch is in the walking
@@ -146,10 +126,9 @@ export const GRAVITY = TERMINAL_FALL / FALL_TAU
  * damped the launch by √½ on the argument that a model drawn at half size
  * against ground that did not shrink with it turned the same hop into twice the
  * pig's height. Play says the opposite — "прыжёк не долетел — может высота ниже
- * чем должна быть?" — and the measurement agrees with play: damped, the running
- * apex is 114 units against a grunt 325 tall, a third of its own height and a
- * feeble thing to look at; at the exe's own 0x30 it is 220, about two thirds,
- * and the reach goes from 303 to 430. The premise was wrong somewhere, and an
+ * чем должна быть?" — and the measurement agrees with play: damped, a running
+ * jump was a feeble thing to look at against a grunt 325 tall; at the exe's own 0x30
+ * it rises 262 and carries 450 (unit/airStep.spec.ts). The premise was wrong somewhere, and an
  * invented number loses to what the game looks like.
  *
  * It stays as a named 1 rather than being deleted, because the argument is
@@ -405,6 +384,18 @@ export interface Airborne {
    * (0x4777F3, lib/game/battle/pigMeeting.ts).
    */
   gettingUp?: boolean
+  /**
+   * The exe's frame this flight is in (lib/game/airStep.ts), absent between two of
+   * them: the velocity above is then the one the next begins with. While it is there
+   * the pig moves along its line, and the velocity is what the frame ends on.
+   */
+  frame?: AirFrame
+}
+
+/** Set the velocity of a flight under way from outside it: the frame it was in is
+ * over, and the next begins with this. */
+export function redirect(flight: Airborne, { vx, vy, vz }: Pick<Airborne, 'vx' | 'vy' | 'vz'>): void {
+  Object.assign(flight, { vx, vy, vz, frame: undefined })
 }
 
 export interface Intent {
@@ -713,12 +704,14 @@ export function createLocomotion(
  * box's own top it gives the box top back — so the answer depends on a number
  * the door has, and it should use the one it has.
  *
- * The two nested pieces are copied too, or the stored footing would follow
+ * The nested pieces are copied too, or the stored footing would follow
  * whatever the live one did next.
  */
 export const copyLocomotion = (state: LocomotionState): LocomotionState => ({
   ...state,
-  airborne: state.airborne ? { ...state.airborne } : null,
+  airborne: state.airborne
+    ? { ...state.airborne, frame: state.airborne.frame ? { ...state.airborne.frame } : undefined }
+    : null,
   bounciness: { ...state.bounciness },
   impact: state.impact ? { ...state.impact } : null
 })
@@ -826,8 +819,14 @@ export const isFlying = (a: Airborne): boolean =>
 export const caughtGettingUp = ({ airborne, getUp, afterFlight }: LocomotionState): boolean =>
   airborne !== null ? airborne.gettingUp === true : getUp > 0 && afterFlight
 
+/** A body stilled in the air (0x4A9EE0): it falls from rest, from the next frame on. */
+function stillInAir(a: Airborne, frame: AirFrame): void {
+  Object.assign(a, { vx: 0, vy: 0, vz: 0 })
+  Object.assign(frame, { x: 0, y: 0, z: 0 })
+}
+
 /**
- * Where this frame of a flight ends, the line's half of it.
+ * Where this stretch of a flight ends, the world line's half of it.
  *
  * **HELD** (the acting pig, not in mode 13): past ±0x3000 on either axis it is put
  * at ±12256 and stilled, and falls from there (0x46D5B2..0x46D721).
@@ -837,15 +836,13 @@ export const caughtGettingUp = ({ airborne, getUp, afterFlight }: LocomotionStat
  * What happens past ±0x3DFF is the pig's per-frame update's, not the flight's
  * (0x46CF10, lib/game/walkHome.ts).
  */
-function flightStep(state: LocomotionState, a: Airborne, delta: number): { x: number; z: number } {
-  const x = state.x + a.vx * delta
-  const z = state.z + a.vz * delta
+function flightStep(state: LocomotionState, a: Airborne, frame: AirFrame, delta: number): { x: number; z: number } {
+  const x = state.x + frame.x * delta
+  const z = state.z + frame.z * delta
   if (!state.heldAtLimit) return { x, z }
   if (Math.abs(x) <= WORLD_LIMIT && Math.abs(z) <= WORLD_LIMIT) return { x, z }
   const hold = (at: number): number => (Math.abs(at) > WORLD_LIMIT ? Math.sign(at) * AIR_HOLD : at)
-  a.vx = 0
-  a.vy = 0
-  a.vz = 0
+  stillInAir(a, frame)
   return { x: hold(x), z: hold(z) }
 }
 
@@ -856,14 +853,12 @@ function flightStep(state: LocomotionState, a: Airborne, delta: number): { x: nu
  * past 32767 reads under −15000 and is put at −14968, under the map
  * (docs/facts/exe-fixes.md).
  */
-function heightHold(state: LocomotionState, a: Airborne, y: number): number {
+function heightHold(state: LocomotionState, a: Airborne, frame: AirFrame, y: number): number {
   if (!state.heldAtLimit) return y
   const word = heightWord(y)
   const put = word < AIR_LOW ? AIR_LOW_HOLD : word > AIR_HIGH ? AIR_HIGH_HOLD : null
   if (put === null) return y
-  a.vx = 0
-  a.vy = 0
-  a.vz = 0
+  stillInAir(a, frame)
   // The soles under a body put at that height.
   return BODY_OVER_FEET - put
 }
@@ -881,17 +876,39 @@ function heightHold(state: LocomotionState, a: Airborne, y: number): number {
  * Every contact halves the spin (0x4776D2..0x4776DF) and, of a FLYING pig, steps
  * its own pair as an object does, with no test of the map (`Pig::OnHit`'s FLYING
  * arm, 0x477718..0x47777A).
+ *
+ * The rest of the frame's line goes on along the face and not into it: in the exe the
+ * new velocity moves the body from its next frame on.
  */
-function bounceOff(state: LocomotionState, a: Airborne, sides: readonly Roof[], flying: boolean): void {
+function bounceOff(state: LocomotionState, a: Airborne, frame: AirFrame, sides: readonly Roof[], flying: boolean): void {
   for (const { normal, building } of sides) {
     const pair = contactPair(state.bounciness, { kind: building ? MetKind.Building : MetKind.Resting })
     const hit = respondToStill({ x: a.vx, y: a.vy, z: a.vz }, normal, pair)
     a.vx = hit.x
     a.vy = hit.y
     a.vz = hit.z
+    const into = Math.min(0, frame.x * normal.x + frame.y * normal.y + frame.z * normal.z)
+    frame.x -= normal.x * into
+    frame.y -= normal.y * into
+    frame.z -= normal.z * into
     state.spin = halveSpin(state.spin)
     if (flying) state.bounciness = touched(state.bounciness, false)
   }
+}
+
+/**
+ * A whole frame flown. The jump's forward half goes on at the end of the third: the
+ * pig's update counts it, and that follows the world's step (0x46E92F..0x46E958,
+ * 0x4A8945), so it moves the pig in the fourth.
+ */
+function endFrame(state: LocomotionState, a: Airborne): void {
+  a.frame = undefined
+  if (a.pushIn === null) return
+  a.pushIn -= FRAME_SECONDS
+  if (!spent(a.pushIn)) return
+  a.vx += Math.sin(state.heading) * JUMP_PUSH
+  a.vz += Math.cos(state.heading) * JUMP_PUSH
+  a.pushIn = null
 }
 
 /** Momentum carries; gravity does the rest. */
@@ -926,37 +943,54 @@ function fly(
   // it: a plain fall is another arm and leaves past it (0x46E9AD), and the
   // airship's drop is not flying until its first touch (0x477287..0x477299).
   if (flying && !(a.dropped === true && !a.touched)) state.heading += spinTurn(state.spin, delta)
-  // The jump's forward half, three frames in.
-  if (a.pushIn !== null) {
-    a.pushIn -= delta
-    // Half a step of slack: the delay is a whole number of frames, and
-    // subtracting one of them three times does not land on zero.
-    if (a.pushIn < delta / 2) {
-      a.vx += Math.sin(state.heading) * JUMP_PUSH
-      a.vz += Math.cos(state.heading) * JUMP_PUSH
-      a.pushIn = null
-    }
+  // The exe's frames inside this step, a stretch of each. A contact with what is under
+  // it ends the step: it is the step's one `impact`.
+  let left = delta
+  while (!spent(left) && state.airborne === a) {
+    const frame = (a.frame ??= beginFrame(a))
+    const stretch = Math.min(left, frame.seconds)
+    left -= stretch
+    frame.seconds -= stretch
+    flyStretch(state, query, obstruction, a, frame, stretch, flying)
+    if (spent(frame.seconds)) endFrame(state, a)
   }
-  const to = flightStep(state, a, delta)
-  // Towards the terminal velocity rather than away from rest, with the
-  // integrator's own drag on top — and the horizontal bleeds by the same
-  // two, because the force's target has no sideways component.
-  a.vy += ((TERMINAL_FALL - a.vy) / FALL_TAU - a.vy / DRAG_TAU) * delta
-  const bleed = Math.max(0, 1 - delta * (1 / FALL_TAU + 1 / DRAG_TAU))
-  a.vx *= bleed
-  a.vz *= bleed
+}
+
+/** The flight thrown back off the ground, or off a top: the new velocity is the next
+ * frame's, and what is left of this one goes along what it met. */
+const offGround = (a: Airborne, frame: AirFrame, { x, y, z }: Velocity): Airborne => ({
+  ...a,
+  vx: x,
+  vy: y,
+  vz: z,
+  bouncing: true,
+  touched: true,
+  frame: spent(frame.seconds) ? undefined : { ...frame, y: 0, grounded: true }
+})
+
+/** A stretch of one frame's line, and what it runs into on the way. */
+function flyStretch(
+  state: LocomotionState,
+  query: TerrainQuery,
+  obstruction: Obstruction,
+  a: Airborne,
+  frame: AirFrame,
+  seconds: number,
+  flying: boolean
+): void {
+  const to = flightStep(state, a, frame, seconds)
   // A body in the air is STILL A BODY: the world step sweeps it where the
   // integration left it and answers what it met (0x416896, 0x4168B6), so the
-  // velocity an object is met with is the one above. Across first, then up.
+  // velocity an object is met with is the frame's last. Across first, then up.
   const across = sweepFlight({ x: state.x, y: state.y, z: state.z }, { x: to.x, y: state.y, z: to.z }, a, obstruction)
   state.x = across.at.x
   state.z = across.at.z
-  bounceOff(state, a, across.sides, flying)
-  let y = heightHold(state, a, state.y + a.vy * delta)
+  bounceOff(state, a, frame, across.sides, flying)
+  let y = heightHold(state, a, frame, state.y + frame.y * seconds)
   if (y < state.y) {
     const up = sweepFlight({ x: state.x, y: state.y, z: state.z }, { x: state.x, y, z: state.z }, a, obstruction)
     y = up.at.y
-    bounceOff(state, a, up.sides, flying)
+    bounceOff(state, a, frame, up.sides, flying)
   }
   // A roof to land on: the highest object top still BELOW the falling pig.
   // `standOn`'s reach is what makes it that — nothing above the feet counts.
@@ -967,6 +1001,11 @@ function fly(
   const onObject = roof !== null
   const floor = roof !== null ? roof.top : ground
   const ontoTop = roof !== null && roof === across.top
+  if (frame.grounded) {
+    // Down already in this frame, and answered.
+    state.y = Math.min(y, floor)
+    return
+  }
   if (!ontoTop && !(a.vy > 0 && y >= floor)) {
     state.y = y
     return
@@ -1020,14 +1059,7 @@ function fly(
       state.spin = halveSpin(state.spin)
       state.bounciness = touched(own, false)
       state.y = floor
-      state.airborne = {
-        ...a,
-        vx: hit.x,
-        vy: hit.y - waterSkipKick(arrival),
-        vz: hit.z,
-        bouncing: true,
-        touched: true
-      }
+      state.airborne = offGround(a, frame, { ...hit, y: hit.y - waterSkipKick(arrival) })
       // Clip 39, "Bouncing on B-Hind", unless it is on already (0x470f47..0x470f5d).
       state.clip = ANIM.BOUNCE
       state.waterArm = WaterArm.Skip
@@ -1153,7 +1185,7 @@ function fly(
     // blocked tile the exe tilts it up to 15/4096 of a turn off the vertical on a
     // random bearing (0x471247..0x471305): not built, senyaak/pigs-of-worldwar#937.
     const kick = bounceKick(arrival, own.restitution, !onObject)
-    state.airborne = { ...a, vx: hit.x, vy: hit.y - kick, vz: hit.z, bouncing: true, touched: true }
+    state.airborne = offGround(a, frame, { ...hit, y: hit.y - kick })
     return
   }
   state.airborne = null

@@ -21,10 +21,10 @@
 //   a jump is committed and refused in a wall (`TryJump` 0x46afc0)
 
 import { test, expect } from '@playwright/test'
+import { GRAVITY } from '../src/lib/game/airStep'
 import {
   ANIM,
   EJECT_SPEED,
-  GRAVITY,
   JUMP_PUSH,
   JUMP_PUSH_DELAY,
   JUMP_RISE,
@@ -44,7 +44,7 @@ import { Effort } from '../src/lib/game/exertion'
 import { Game } from '../src/lib/game/game'
 import { recordFor } from '../src/lib/game/classRecords'
 import { GRUNT_WALK_GRANT, walkGrantFor } from '../src/lib/game/walkGrant'
-import { FRAME_SECONDS, RESTITUTION_FREE, fromExeFrames } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS, RESTITUTION_FREE, fromExeFrames, fromExeSpeed } from '../src/lib/game/ballistics'
 import { EJECT_FRAMES } from '../src/lib/game/wedge'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
@@ -721,8 +721,11 @@ test('a landing inside a wall never RESTS — the touch-down throws it out', { t
   const s = createLocomotion(allWall, 0, 0, NORTH)
   // Knocked back: a throw, so FLYING (lib/game/tumble.ts) — a plain fall lands
   // through `Pig::Land` instead, which rests anywhere (0x470910).
-  s.airborne = { vx: 0, vy: 2000, vz: 0, bouncing: false, pushIn: null, hurled: true }
-  s.y = allWall.height(0, 0) - 800
+  // Down again at 49 a frame, the most the eject answers (0x471045): on a wall flat for
+  // ever a harder one is kept bouncing by the kick and a frame's whole pull (0x471247,
+  // 0x4166A0), and no map has such a wall.
+  s.airborne = { vx: 0, vy: -fromExeSpeed(40), vz: 0, bouncing: false, pushIn: null, hurled: true }
+  s.y = allWall.height(0, 0)
   let restedAcrossFrames = false
   let stoodUp = false
   let ejected = false
