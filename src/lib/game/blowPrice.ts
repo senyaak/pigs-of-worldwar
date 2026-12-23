@@ -19,6 +19,7 @@ import type { Slot } from './inventory'
 import type { MountClass } from './mounts'
 import { tierOf } from './ranks'
 import { crowd, exeDistance } from './targetPick'
+import { VEHICLE_BLOW } from './weapons'
 
 /** What a blow is priced with. */
 export interface BlowAsk {
@@ -51,9 +52,6 @@ const BLOW_WORDS: ReadonlyMap<number, number> = new Map([
   [4, 400],
   [5, 500]
 ])
-
-/** The skill kind 2 lists for a pig in a vehicle (0x441D3E, 0x442729). */
-const VEHICLE_BLOW = 0x43
 
 /** The COMMANDO's class, 4 (0x447967, 0x44284C). */
 const COMMANDO = 4

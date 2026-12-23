@@ -561,6 +561,8 @@ export function createEngine(parts: EngineParts): Engine {
       // TakeDamage clears the burst flag (0x467BD6, lib/game/bullets.ts `cut`).
       hurt: ({ pig, amount }) => {
         shots.cut(pig)
+        // …and the damage adds up to the next wound pass (0x467B53).
+        reaction.took(pig, amount)
         // …and any damage above zero brings a mad pig to its senses within 25
         // frames (0x467BE1, lib/game/madness.ts).
         madness.hurt(pig, amount)

@@ -57,15 +57,19 @@ export const cutTick = ({ state, computerTurn }: BattleCore): void => {
  * Whether the tick may sound on this step. Not in the modes that stop it by
  * their number, 0..4 (0x4907EC) — the opening drop, the end of the game, a side
  * missing its turn, the start of a turn — and not while the clock is held
- * (0x490807). Every other mode lets it run, the end of a turn included. The
- * pause, mode 8, steps no battle: its stop is the sound's (audio/clockTick.ts).
+ * (0x490807). Nor in a turn a computer's blow from a vehicle holds, whose
+ * elapsed time is the length whenever it is asked (0x490825,
+ * lib/game/battle/vehicleBlow.ts). Every other mode lets it run, the end of a
+ * turn included. The pause, mode 8, steps no battle: its stop is the sound's
+ * (audio/clockTick.ts).
  */
 const maySound = ({ game, dropIn, state }: BattleCore): boolean =>
   !dropIn.running() &&
   state.ending === null &&
   state.missed === null &&
   !game.starting &&
-  state.clockHold === ClockHold.Down
+  state.clockHold === ClockHold.Down &&
+  !state.blowPressed
 
 /** One step of the tick, after the clock's own (0x4907E6..0x490960). */
 export const tickBeat = (core: BattleCore, delta: number): void => {

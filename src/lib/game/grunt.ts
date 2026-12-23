@@ -1189,7 +1189,7 @@ export function createGruntBrain(): Brain {
         // There: a target more than 300 apart in height is given up for the
         // next plan (0x444F65..0x444F73); otherwise the skill in hand
         // (0x444F82..0x444F96), then the blow (0x444FA5..0x444FB8).
-        if (blowTooHigh(me, target)) return dropPlan('blow-too-high')
+        if (blowTooHigh(me, target, world.mounts)) return dropPlan('blow-too-high')
         if (me.holding !== skill) return say('hold', { kind: 'hold', skill })
         // No `Pig::MayAct`, no FIRE this step (0x444FA8 → 0x444FC7).
         if (!world.mayAct) return say('strike-wait', { kind: 'watch' })

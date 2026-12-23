@@ -500,6 +500,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   Built as the exe has it: `priceHeal` and `healPoint` in
   `lib/game/healPrice.ts`, pinned by `unit/healPrice.spec.ts` and
   `unit/grunt.spec.ts`. No patch is written.
+- **A computer's blow from a vehicle holds its turn, nearly always for good.**
+  The skill it presses, 0x43, is past the fire routine's switch and past the
+  skill records (0x493E8B, 0x4D87F0), so nothing is fired and the press leaves
+  the press flag up, `[game+0x45D]`: every step presses again (0x493B57) and the
+  clock's run-out counts the flag as busy (0x490137). The player's way out is
+  the pause. The exception, very rare: a wait for everything to be still, opened
+  by what the hull has just knocked loose, lowers the flag as it ends, and the
+  turn passes (0x494729, 0x49455D, 0x4947DD). A hold takes an enemy on the downhill
+  nose end of the roof of a leaning hull ([computer-plan.md](computer-plan.md) §
+  The blow from a vehicle). Source: `ai/vehicle-blow.md`; #838. Built as the exe
+  has it: `lib/game/battle/vehicleBlow.ts`, pinned by
+  `unit/vehicleBlow.spec.ts`. No patch is written.
 - **Possibly: plan kind 0x200 compares raw health with points**
   (0x443589..0x4435BA). Source: senyaak/pigs-disasm#303; #441. Built as the
   exe has it in `lib/game/vehiclePrice.ts` (#566).

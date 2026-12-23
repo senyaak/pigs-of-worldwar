@@ -187,9 +187,11 @@ export const drivePig = (
   // Only one that is actually inside stops — it is not on the map at all then.
   if (indoors.inside(acting) === null) {
     game.moveCurrentPig(state.loco.x, state.loco.y, state.loco.z, state.loco.heading)
-  } else if (driving && driving.flight === null && !committed(core)) {
+  } else if (driving && driving.flight === null && !committed(core) && !state.spent) {
     // …and one in the air answers no key: its update runs the airborne arm
-    // instead of the drive (0x49A86D → 0x49A873, lib/game/battle/toss.ts).
+    // instead of the drive (0x49A86D → 0x49A873, lib/game/battle/toss.ts). Nor
+    // does one whose turn is over: running a pig over is `Game::EndTurn` there
+    // and then (0x4781DF), and mode 13 reads no keys (0x49518A).
     driveHull(core, acting, driving, delta)
   } else if (gun && !committed(core)) {
     turnGun(core, gun, delta)

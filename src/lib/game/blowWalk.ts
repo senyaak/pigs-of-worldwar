@@ -16,7 +16,8 @@
 //
 // Pure: positions in, answers out.
 
-import type { AiWorld, Seen } from './ai'
+import type { AiWorld, FieldPig, Seen } from './ai'
+import { exeBodyY } from './aiGround'
 import type { Order } from './orders'
 import { walkOrder } from './walkOrder'
 import { pigKeep } from './pathSearch'
@@ -32,6 +33,11 @@ export const BLOW_RADIUS = 0xc8
  * (`cmp eax, 0x12C; jle`, 0x444F6C), in the exe's own vertical units. */
 export const BLOW_HEIGHT = 0x12c
 
+/** What the arm asks of a pig for its height. */
+interface Stands extends Pick<FieldPig, 'x' | 'y' | 'z'> {
+  inside: Pick<NonNullable<FieldPig['inside']>, 'mount'> | null
+}
+
 /** A float coordinate as the arm holds it: 0x4AE390, then a signed word. */
 const whole = (value: number): number => Math.trunc(value)
 
@@ -43,10 +49,24 @@ export function blowWalks(me: { x: number; z: number }, target: { x: number; z: 
   return dx * dx + dz * dz >= BLOW_WALK_FROM
 }
 
+/**
+ * A pig's height as the arm reads it, its BODY's (`[[pig+0x18]+8]`, 0x444F13,
+ * 0x444F2C): on foot 160 over its soles (`exeBodyY`), and inside the mount's
+ * own, which the seat writes on it (0x49A64D).
+ */
+function bodyHeight(pig: Stands, mounts: AiWorld['mounts']): number {
+  const { inside } = pig
+  const seat =
+    inside === null
+      ? undefined
+      : mounts.find((one) => one.mount === inside.mount && one.x === pig.x && one.z === pig.z)
+  return seat === undefined ? exeBodyY(pig.y) : whole(-seat.y)
+}
+
 /** **Whether the target is too far above or below** to strike: the two
- * heights, each made whole, more than 300 apart (0x444F10..0x444F71). */
-export function blowTooHigh(me: { y: number }, target: { y: number }): boolean {
-  return Math.abs(whole(target.y) - whole(me.y)) > BLOW_HEIGHT
+ * bodies' heights, each made whole, more than 300 apart (0x444F10..0x444F71). */
+export function blowTooHigh(me: Stands, target: Stands, mounts: AiWorld['mounts']): boolean {
+  return Math.abs(bodyHeight(target, mounts) - bodyHeight(me, mounts)) > BLOW_HEIGHT
 }
 
 /**
