@@ -394,9 +394,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // buried in it.
     return y - query.surface(x, z) > 100
   })
-  /** …and the puff each hoof throws, heard off the step itself
-   * (three/hoofPuffs.ts). */
-  const hoofPuffArt = made.keep(createHoofPuffArt(root))
   /** …and the puffs a hurt pig lets go, heard off the engine's `smoked`
    * (three/hurtSmokeArt.ts). */
   const hurtSmokeArt = made.keep(createHurtSmokeArt(root))
@@ -426,7 +423,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     chase,
     airDropArt,
     onCollected,
-    hoofPuffArt,
     hurtSmokeArt,
     targetMarkerArt,
     faces,
@@ -498,6 +494,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   /** The bands, puffs and sprites that show what the engine's effect field is
    * running (three/effects.ts). */
   const effectArt = made.keep(createEffectArt(root, () => host.canvas.height))
+  /** …and the sprites that show the hooves' puffs (three/hoofPuffs.ts). */
+  const hoofPuffArt = made.keep(createHoofPuffArt(root))
   /** …and the sprites that show its coloured puffs (three/colouredPuffArt.ts). */
   const colouredPuffArt = made.keep(createColouredPuffArt(root, () => host.canvas.height))
   /** The field of view the camera had before anything magnified it. */
@@ -769,7 +767,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     fadeBlockers(core)
     effectArt.draw(state.now.effects)
     colouredPuffArt.draw(state.now.puffs)
-    hoofPuffArt.draw(delta)
+    hoofPuffArt.draw(state.now.effects)
     groundMarkArt.draw(state.now.groundMarks)
     hurtSmokeArt.draw(delta)
     targetMarkerArt.draw(delta)

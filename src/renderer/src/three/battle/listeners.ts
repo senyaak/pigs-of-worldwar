@@ -10,7 +10,6 @@ import type { AirDropArt } from '../airDrop'
 import type { Chase } from '../chase'
 import type { DropInArt } from '../dropIn'
 import type { Faces } from '../faces'
-import type { HoofPuffArt } from '../hoofPuffs'
 import type { HurtSmokeArt } from '../hurtSmokeArt'
 import type { JetpackArt } from '../jetpackArt'
 import type { MapProps } from '../props'
@@ -28,9 +27,7 @@ export interface SceneListeners {
   chase: Chase
   airDropArt: AirDropArt
   onCollected: (collected: Collected) => void
-  /** The puffs the hooves throw (three/hoofPuffs.ts). */
-  hoofPuffArt: HoofPuffArt
-  /** …and the puffs a hurt pig lets go (three/hurtSmokeArt.ts). */
+  /** The puffs a hurt pig lets go (three/hurtSmokeArt.ts). */
   hurtSmokeArt: HurtSmokeArt
   /** …and the marker a placed target leaves (three/targetMarkerArt.ts). */
   targetMarkerArt: TargetMarkerArt
@@ -61,7 +58,6 @@ export const listen = (scene: SceneListeners): void => {
     chase,
     airDropArt,
     onCollected,
-    hoofPuffArt,
     hurtSmokeArt,
     targetMarkerArt,
     faces,
@@ -115,19 +111,6 @@ export const listen = (scene: SceneListeners): void => {
       // effect carries no force at all (lib/game/blast.ts, `mend`).
       blasted: ({ at, effect }) => {
         if (effect !== HEAL_EFFECT_ID) chase.shake(at)
-      },
-      // A HOOF HAS LANDED, and it throws the ground's puff where it touched
-      // (lib/game/hoofPuff.ts; the sound is the audio's half of the same event).
-      stepped: ({ at, surface }) => hoofPuffArt.throw(at, surface),
-      // …and so does a plain landing's footstep, at the feet (`Pig::Land`
-      // 0x470b19 calls the same footstep; lib/game/landing.ts `answerPlain`).
-      landed: ({ at, surface }) => hoofPuffArt.throw(at, surface),
-      // …and so does a flying contact's scuff on the landscape, at the feet: the
-      // thud calls the same footstep, `Pig::Footstep(0, 0x28, 0, 0)` (0x4711b8),
-      // whose whole-body point is the body less its foot offset (0x4751da..
-      // 0x475270). An object's contact has no scuff (`surface` null).
-      thudded: ({ at, surface }) => {
-        if (surface !== null) hoofPuffArt.throw(at, surface)
       },
       // A HURT PIG SMOKES: effect 0x26 where the engine rolled it
       // (lib/game/hurtSmoke.ts, lib/game/hurtPuff.ts).

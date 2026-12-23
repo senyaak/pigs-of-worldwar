@@ -19,6 +19,8 @@ import type { JetStage } from './smokeJets'
 import { GasCloud } from './gasCloud'
 import { GAS_PUFFS, advanceGasPuffs, beginGasPuffs, gasPuffsSpent } from './gasPuffs'
 import type { GasPuffs } from './gasPuffs'
+import { HOOF_PUFF_LIFE } from './hoofPuff'
+import type { HoofPuff } from './hoofPuff'
 import { MOTE_DEAD, MOTE_FLOOR, particleJitter } from './motes'
 import type { MoteKind } from './motes'
 import { STREAMERS_ID, TRAIL_UNTIL, advanceStreamer, streamerMotes, streamerSpent } from './streamers'
@@ -795,7 +797,7 @@ const NO_ROW_LIFE = 1
  * to let go, or a CHILD one of them built. A child is an effect of its own, appended
  * behind everything else (the constructor 0x4A7DB0), and carries one thing: a ring, a
  * burst's puffs, a cloud, a smoke jet or a streamer. A gas cloud carries its puffs
- * itself and throws nothing.
+ * itself and throws nothing, and so does what a pig lets go.
  */
 export interface Effect {
   /** Whole frames since it was spawned — what a stage's `at` is compared to. It
@@ -810,6 +812,10 @@ export interface Effect {
   life: number | null
   /** Built by the last object of the list, so first stepped a frame later. */
   late: boolean
+  /** Built in a pig's own update, which the walk goes on from to the end of the list
+   * and so to this one: stepped in the step that made it (0x4A896B,
+   * `effects/child-first-update.md`). Down once that step is taken. */
+  fresh: boolean
   pending: RingStage[]
   waiting: BurstStage[]
   brewing: CloudStage[]
@@ -824,6 +830,8 @@ export interface Effect {
   streamers: Streamer[]
   /** A gas cloud's puffs (lib/game/gasPuffs.ts); null on every other effect. */
   gas: GasPuffs | null
+  /** A hoof's puff (lib/game/hoofPuff.ts); null on every other effect. */
+  hoof: HoofPuff | null
   /** Where it was made, and a child where its parent stands. */
   at: { x: number; y: number; z: number }
 }
@@ -834,6 +842,7 @@ const entry = (at: Effect['at'], carried: Partial<Effect>): Effect => ({
   carry: 0,
   life: null,
   late: false,
+  fresh: false,
   pending: [],
   waiting: [],
   brewing: [],
@@ -844,6 +853,7 @@ const entry = (at: Effect['at'], carried: Partial<Effect>): Effect => ({
   jets: [],
   streamers: [],
   gas: null,
+  hoof: null,
   at: { ...at },
   ...carried
 })
@@ -868,6 +878,14 @@ export function beginEffect(effect: HitEffect, at: Effect['at']): Effect {
  * and a wrecked hull).
  */
 export const streamerEffect = (one: Streamer, at: Effect['at']): Effect => entry(at, { streamers: [one] })
+
+/**
+ * A HOOF's puff, ids 0x27..0x2D. It ends by its one undrawn particle, whose age steps
+ * 0x14 (0x4890BE), so an id that shows nothing stands in the list as long as one
+ * that does (`effects/hoof-puff.md`).
+ */
+export const hoofEffect = (hoof: HoofPuff, at: Effect['at']): Effect =>
+  entry(at, { life: HOOF_PUFF_LIFE, fresh: true, hoof })
 
 /** Whether nothing it carries is left. */
 const empty = (effect: Effect): boolean =>
@@ -1026,6 +1044,7 @@ export function advanceEffect(effect: Effect, random: Random): Effect[] {
   for (const one of effect.streamers) advanceStreamer(one, random)
   effect.streamers = effect.streamers.filter((one) => !streamerSpent(one))
   if (effect.gas !== null) advanceGasPuffs(effect.gas, effect.frame, effect.at, random)
+  if (effect.hoof !== null && effect.hoof.cloud !== null) advanceCloud(effect.hoof.cloud)
   return born
 }
 
@@ -1041,9 +1060,16 @@ export function advanceEffect(effect: Effect, random: Random): Effect[] {
  * walk ends with it, and its children are first drawn as they were made and stepped a
  * frame later (`effects/child-first-update.md`). An entry that has ended goes right
  * after its own update (0x4A8985..0x4A899F).
+ *
+ * What a pig let go since the last walk takes its first step in this one, at its
+ * place behind everything older, and counts its frames from there.
  */
 export function advanceEffects(live: Effect[], delta: number, random: Random): void {
-  for (const one of live) one.carry += delta / FRAME_SECONDS
+  const frames = delta / FRAME_SECONDS
+  for (const one of live) {
+    one.carry = one.fresh ? Math.max(1, frames) : one.carry + frames
+    one.fresh = false
+  }
   while (live.some((one) => one.carry >= 1)) {
     const newborn = new Set<Effect>()
     let last = false

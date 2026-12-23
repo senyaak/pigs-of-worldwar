@@ -176,7 +176,7 @@ import type { MapObject } from '../formats/pog'
 import type { TerrainBlock } from '../formats/pmg'
 import type { ClipTiming } from './clips'
 import { ANIM, createLocomotion } from './locomotion'
-import { idleColdFor } from './sky'
+import { idleColdFor, nightFor } from './sky'
 import type { Game, Pig } from './game'
 
 /** The map, as data. Every field of it comes out of `lib/formats`. */
@@ -471,7 +471,7 @@ export function createEngine(parts: EngineParts): Engine {
   const bones = createBonePose({ skeleton: world.skeleton, clips: world.clips, anim })
   const pose: Pose = parts.pose ?? bones
   /** The rings a blow throws, and the numbers that float off it. */
-  const effects = createEffectField(random)
+  const effects = createEffectField(random, nightFor(world.map))
   const numbers = createDamageNumbers()
   /** …and the smoke a hurt pig gives off, on the same stream: the exe rolls its
    * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
@@ -569,12 +569,22 @@ export function createEngine(parts: EngineParts): Engine {
         madness.cure(pig)
       },
       struck: ({ skill, at }) => effects.hit(skill, at),
-      thudded: ({ at, dust }) => {
+      // A flying contact's ring, then its scuff's puff on the landscape, at the
+      // feet: the ring is built first (0x471143) and the thud's footstep,
+      // `Pig::Footstep(0, 0x28, 0, 0)`, after it (0x4711B8, 0x4711C2), its point
+      // the body less its foot offset (0x4751DA..0x475270). An object's contact has
+      // no scuff (`surface` null).
+      thudded: ({ at, dust, surface }) => {
         if (dust) effects.landingDust(at)
+        if (surface !== null) effects.hoof(surface, at)
       },
       // …and every plain landing raises the same ring, `Pig::Land`'s 0x1E
-      // (0x470ae9), whatever its speed.
-      landed: ({ at }) => effects.landingDust(at),
+      // (0x470AE9), whatever its speed, and then its footstep's puff (0x470B19); a
+      // canopy's landing the same two (0x4719B9, 0x4719E9; 0x471B35, 0x471B65).
+      landed: ({ at, surface }) => {
+        effects.landingDust(at)
+        effects.hoof(surface, at)
+      },
       // …and so does a clip's thud on the ground, events 44 and 66: the same
       // 0x1E through the same spawner (0x47457A, 0x474E45; lib/game/clipNoises.ts).
       thudDust: ({ at }) => effects.landingDust(at),
@@ -590,8 +600,10 @@ export function createEngine(parts: EngineParts): Engine {
       gasPuffed: ({ at, cloud }) => effects.gas(at, cloud),
       // A mad pig's steam and snort, and any fart (lib/game/colouredPuffs.ts).
       puffed: ({ puff, at, drift }) => puffs.lay(puff, at, drift),
-      // Every hoof set down on land leaves its print (lib/game/hoofprint.ts)…
-      stepped: ({ pig, foot, at }) => {
+      // Every hoof set down throws the ground's puff (lib/game/hoofPuff.ts), and on
+      // land leaves its print (lib/game/hoofprint.ts)…
+      stepped: ({ pig, foot, at, surface }) => {
+        effects.hoof(surface, at)
         const one = pigOf(pig)
         if (!one) return
         const acting = game.currentPig
