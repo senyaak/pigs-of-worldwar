@@ -236,9 +236,9 @@ export interface Lob {
    */
   effect?: number
   /**
-   * **Whether it is a MINE-LAYER** — kind 38, the projectile skills 35 and 36
-   * lay, which the MINE SHELL's destructor also lets go. Its +0x1C is 1
-   * (row 0x4C2620): the arming count of 25 ends in the L_MINETR click and
+   * **Whether it comes to rest as a LAID MINE** — kinds 38 and 39, the
+   * projectiles skills 35 and 36 lay, 38 also the one the MINE SHELL's
+   * destructor lets go. Its +0x1C is 1 (rows 0x4C2620 and 0x4C2648): the arming count of 25 ends in the L_MINETR click and
    * state 3, which does nothing (0x43699D, 0x4369C6), so it carries no fuse
    * and nothing it touches sets it off (0x437F1D, 0x438462 take state 2
    * alone). Whatever it first touches stills it where it is — the ground
@@ -348,6 +348,30 @@ export interface Lob {
  * speed-500 row, is id 418, and skill 30 GRENADE LAUNCHER claims it (its
  * record's +0x10 at 0x4D7C70 is 0x1A2).
  */
+/**
+ * What an ANTI-PERSONNEL mine throws out as it bursts, buried or laid, on the
+ * ground or in the air: FOUR of the mortar's sub-shells (kind 11, id 399). The
+ * destructor's arm for kinds 39 and 41 (0x433D1F) lets three go at a pitch of
+ * 0x3B6, 0x555 of yaw apart from the mine's own (0x433E45), each 40 over the
+ * last, and the fourth straight up at 0x400 over them all (0x433F66); every
+ * one at half a charge, 0x800, and nobody's. `weapons/tripped-mine.md`.
+ *
+ * `step` is **−0x555** where the exe steps +0x555, and the two are the same
+ * way round: the engine's heading turns against the exe's yaw
+ * (senyaak/pigs-of-worldwar#922).
+ */
+export const AP_SHELLS: Scatter = {
+  child: 0x101,
+  count: 3,
+  aim: 0x3b6,
+  step: -0x555,
+  upright: 0x400,
+  seeded: true,
+  lift: 40,
+  charge: 0x800,
+  ownerless: true
+}
+
 const LOBS: Record<number, Lob> = {
   /** 19 GRENADE — the plain one. Friction 0.30, restitution 0.80, so 0.12 and
    * 0.32 against grass: a few hops and then a long roll. */
@@ -392,6 +416,20 @@ const LOBS: Record<number, Lob> = {
    * 2048 field that HEAL (`heals` above) — full inside the 512 core, falling
    * off past it, clamped to each body's own deficit. */
   33: { id: 425, kind: 37, speed: 300, fuse: 150, arming: 2, damage: 5120, blast: 2048, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, heals: true },
+  /**
+   * **35 MINE and 36 ANTI-PERSONNEL MINE — PLANTED**, on the rows of kinds 38
+   * (0x4C2620) and 39 (0x4C2648), which differ in the damage alone: 2560 and
+   * 3200, twenty points and twenty-five, what each blows for when its tile
+   * refuses it (`weapons/mines/laying.md`). A speed of 512 the shot arm's charge
+   * of 0 makes nothing of (0x47B336), 25 frames of arming, a fuse of 25 nothing
+   * runs (+0x1C is 1: the click and state 3, `lays`), no hand-detonate, and the
+   * mines' 3686/40 material. Each is a lob only while it moves; at rest it is
+   * lib/game/mines.ts's. Should one go off in the air — a fire-rain droplet's
+   * touch (0x43841E, lib/game/droplet.ts) — its destructor is the laid mine's
+   * (0x435A6C, `weapons/tripped-mine.md`): the blast, and the AP MINE's shells.
+   */
+  35: { id: 426, kind: 38, speed: 512, fuse: 25, arming: 25, damage: 2560, blast: 1024, force: 3900, friction: 3686 / FIXED, restitution: 40 / FIXED, contact: false, handDetonate: false, lays: true, effect: 0x4c },
+  36: { id: 427, kind: 39, speed: 512, fuse: 25, arming: 25, damage: 3200, blast: 1024, force: 3900, friction: 3686 / FIXED, restitution: 40 / FIXED, contact: false, handDetonate: false, lays: true, effect: 0x4c, scatter: AP_SHELLS },
   /**
    * **37 TNT — PLANTED, not thrown**, and its row says so in three places: a
    * speed of 50 where a grenade has 300 and no power gauge to multiply it by —
@@ -906,9 +944,8 @@ export const inOrderMade = <T>(children: readonly T[]): T[] =>
  * are the four skills whose record clears the "go to mode 13" flag, and the
  * two that carry a WAIT are among them (lib/game/spend.ts). None of the four
  * charges, none of them aims, and what each leaves behind stays where the pig
- * put it. **35 and 36 are here without a row above**: they leave a bit in the
- * ground instead of a thing with a fuse (lib/game/mines.ts), and this answers for
- * them so the control set is right the day they land.
+ * put it. 35 and 36 leave a mine there rather than a thing with a fuse
+ * (lib/game/mines.ts).
  */
 const PLANTED = new Set([35, 36, 37, 38])
 

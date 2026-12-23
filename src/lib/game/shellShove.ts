@@ -14,7 +14,7 @@
 // - a bullet or a dart in flight is never touched by an explosion, however
 //   close (`shoveRound`, 0x408AF7);
 // - a grenade lying still is thrown back into the air;
-// - a laid TNT or skill 38's charge lying still is thrown too, and stilled
+// - a laid AP MINE, TNT or skill 38's charge lying still is thrown too, and stilled
 //   again where it comes down (lib/game/lobs.ts, `layDown`), its countdown
 //   running on; the plain MINE never moves (`BLAST_PROOF`);
 // - the airburst's shells, the cluster's bomblets and the rest of

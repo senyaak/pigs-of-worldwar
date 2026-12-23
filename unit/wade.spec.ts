@@ -406,7 +406,6 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     shockwave: { begin: () => false },
     jetpack,
     guided: { launch: () => false, detonate: () => false, live: () => false },
-    mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => 512 } as unknown as Sights,
     anim: { playOnce: () => {} } as unknown as Anim,
     clips: [],

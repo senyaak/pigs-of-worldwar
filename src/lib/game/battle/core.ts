@@ -260,7 +260,6 @@ export function createCore(parts: BattleParts): BattleCore {
         return true
       }
     },
-    mines,
     ejects,
     sights,
     // An EMPLACED gun is the MOUNT's, so its round is born at the tip of the

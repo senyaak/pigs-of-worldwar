@@ -14,7 +14,6 @@
 import { test, expect } from '@playwright/test'
 import { Group, Mesh } from 'three'
 
-import { NO_POSE } from '../src/lib/game/pose'
 import { SPAWNED_MODELS, projectileModel } from '../src/lib/game/ammo'
 import { createMines } from '../src/lib/game/mines'
 import { weaponModelName } from '../src/lib/game/weapons'
@@ -22,7 +21,7 @@ import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import { createMineArt } from '../src/renderer/src/three/mineArt'
 import { terrain } from './fixture'
-import { NO_SHELLS } from './mineWorld'
+import { NO_SHELLS, layUnder } from './mineWorld'
 
 const MINE = 35
 const AP_MINE = 36
@@ -58,9 +57,7 @@ const field = (): { mines: ReturnType<typeof createMines>; pigs: Pig[] } => {
       present: () => true,
       training: false,
       query: terrain(() => 0),
-      random: () => 0,
-      // A pure spec draws nobody, so a charge falls back on the feet.
-      pose: NO_POSE
+      random: () => 0
     },
     () => undefined
   )
@@ -101,12 +98,12 @@ test('a laid mine is drawn as WE_APMIN where it lies, whoever laid it', { tag: '
   const sapper = pigAt(256, 256, 1, SAPPER)
   const enemy = pigAt(-2304, -2304, 2, GRUNT)
   pigs.push(sapper, enemy)
-  expect(mines.lay(sapper, MINE)).toBe(true)
-  expect(mines.lay(enemy, AP_MINE)).toBe(true)
+  layUnder(mines, sapper, MINE)
+  layUnder(mines, enemy, AP_MINE)
   // exe: 0x45E110 reads no team, class, camera or pig on turn — and the list
   // the scene is handed carries nothing such a gate could ask: the way it
   // faces is its layer's (0x47B31B), and names nobody.
-  for (const one of mines.laid()) expect(Object.keys(one).sort()).toEqual(['arming', 'heading', 'skill', 'x', 'y', 'z'])
+  for (const one of mines.laid()) expect(Object.keys(one).sort()).toEqual(['arming', 'heading', 'id', 'skill', 'x', 'y', 'z'])
 
   const { root, art, asked } = scene()
   art.draw([], mines.laid())
@@ -127,7 +124,7 @@ test('once the turn’s end plants it, nothing of the mine is drawn', { tag: '@n
   const { mines, pigs } = field()
   const sapper = pigAt(256, 256, 1, GRUNT)
   pigs.push(sapper)
-  mines.lay(sapper, MINE)
+  layUnder(mines, sapper, MINE)
   const { root, art } = scene()
   art.draw(mines.at(), mines.laid())
   expect(art.shown()).toBe(1)
@@ -155,7 +152,7 @@ test('a laid mine’s mesh can be taken off the picture and put back', { tag: '@
   const { mines, pigs } = field()
   const sapper = pigAt(256, 256, 1, SAPPER)
   pigs.push(sapper)
-  mines.lay(sapper, MINE)
+  layUnder(mines, sapper, MINE)
   const { root, art } = scene()
   art.draw([], mines.laid())
   art.showLaid(false)

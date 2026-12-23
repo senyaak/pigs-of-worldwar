@@ -28,6 +28,7 @@ import { projectileOf } from './projectile'
 import type { Shot } from './projectile'
 import type { Carrier } from './projectileEffects'
 import { bodyCentre } from './shellShove'
+import { lobTrail, trailOf } from './trailMap'
 import { SINK_FRAMES } from './waterSink'
 
 /** A round's arming frames, its row's `+0x14`: none for every fired round, the
@@ -64,6 +65,7 @@ export function roundCarrier(shot: Shot): Carrier {
   return {
     key: shot,
     kind: row.kind,
+    trail: trailOf(row.kind),
     ...atFrameEnd({ x, y, z }, aFrame(shot), shot.age, Math.floor(shot.age + ON_THE_FRAME)),
     arming: ROUND_ARMING,
     sinking: shot.sink !== null
@@ -78,6 +80,7 @@ export function lobCarrier(shot: Lobbed): Carrier {
   return {
     key: shot,
     kind: row.kind,
+    trail: lobTrail(shot.skill, row.kind),
     ...atFrameEnd({ x, y, z }, aFrame(shot), shot.age / FRAME_SECONDS, framesFlown(shot.age)),
     arming: row.arming,
     sinking: shot.sink !== null
@@ -98,13 +101,13 @@ const wholeFrames = (
 export const guidedCarrier = (one: GuidedState['missile']): Carrier[] =>
   one === null
     ? []
-    : [{ key: 'guided', kind: GUIDED_KIND, ...wholeFrames(one, one.timer), arming: ROUND_ARMING, sinking: one.sinking }]
+    : [{ key: 'guided', kind: GUIDED_KIND, trail: trailOf(GUIDED_KIND), ...wholeFrames(one, one.timer), arming: ROUND_ARMING, sinking: one.sinking }]
 
 /** 34 HOMING MISSILE, or none. */
 export const homingCarrier = (one: HomingState['missile']): Carrier[] =>
   one === null
     ? []
-    : [{ key: 'homing', kind: HOMING_KIND, ...wholeFrames(one, one.age), arming: ARMING_FRAMES, sinking: one.sinking }]
+    : [{ key: 'homing', kind: HOMING_KIND, trail: trailOf(HOMING_KIND), ...wholeFrames(one, one.age), arming: ARMING_FRAMES, sinking: one.sinking }]
 
 /** 50 JETPACK's pack, or none. Its age stops at the douse, whose own frame has taken
  * the first of the sink's. */
@@ -115,6 +118,7 @@ export const packCarrier = (one: JetpackState['pack']): Carrier[] =>
         {
           key: 'pack',
           kind: JETPACK_KIND,
+          trail: trailOf(JETPACK_KIND),
           ...wholeFrames(one, one.age + (one.doused ? SINK_FRAMES - 1 - one.sinking : 0)),
           arming: 0,
           sinking: one.doused

@@ -17,7 +17,8 @@
 // the release, the fuse, the laying clip and the throw. Only the leaves are
 // stubbed, and the throw's and the plant's stubs hand the charge they are
 // given to the real constructor line (`lob`, lib/game/grenade.ts). The last
-// two cases put a charge down with the real `plant` and `lay`.
+// case puts a TNT down with the real `plant`; the mines' is
+// unit/laidMineFall.spec.ts.
 
 import { test, expect } from '@playwright/test'
 
@@ -27,8 +28,6 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { GAUGE_FULL, GAUGE_STEP, LAID_CHARGE, leavesWith } from '../src/lib/game/gauge'
 import { createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
-import { createMines } from '../src/lib/game/mines'
-import type { Mines } from '../src/lib/game/mines'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { SKILL } from '../src/lib/game/skills'
 import type { Bullets } from '../src/lib/game/bullets'
@@ -38,18 +37,18 @@ import type { Sights } from '../src/lib/game/sights'
 import type { Anim } from '../src/lib/game/anim'
 import { terrain } from './fixture'
 import { pigOf } from './weapons/kit'
-import { NO_SHELLS } from './mineWorld'
 
 const GRENADE = 19
 const MORTAR = 28
 const MINE = 35
+const AP_MINE = 36
 const SUPER_TNT = 38
 /** A class with nothing to do with the throw: the attack is under test, not
  * the kit (unit/weapons/kit.ts puts the skill in the hand anyway). */
 const GRUNT = 0
 const AIM = 0x200
-/** Where the stubs build their lob from, and where the real `plant` and `lay`
- * find the hand — any point will do, the speed is the subject. */
+/** Where the stubs build their lob from, and where the real `plant` finds the
+ * hand — any point will do, the speed is the subject. */
 const HAND = { x: 0, y: -300, z: 0 }
 
 interface Made {
@@ -62,8 +61,6 @@ interface Made {
 interface Fired {
   thrown: Made | null
   planted: Made | null
-  /** How many mines the laying clip put down. */
-  laid: number
 }
 
 const madeWith = (skill: number, aim: number, charge: number): Made => {
@@ -78,8 +75,8 @@ const madeWith = (skill: number, aim: number, charge: number): Made => {
  * (0x4937b7 → 0x493b46; lib/game/gauge.ts).
  */
 function fireAfter(skill: number, frames: number): Fired {
-  const fired: Fired = { thrown: null, planted: null, laid: 0 }
-  const done = (): boolean => fired.thrown !== null || fired.planted !== null || fired.laid > 0
+  const fired: Fired = { thrown: null, planted: null }
+  const done = (): boolean => fired.thrown !== null || fired.planted !== null
   const grenades = {
     parked: () => false,
     thrown: () => 0,
@@ -105,12 +102,6 @@ function fireAfter(skill: number, frames: number): Fired {
     shockwave: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     guided: { launch: () => false, detonate: () => false, live: () => false },
-    mines: {
-      lay: () => {
-        fired.laid++
-        return true
-      }
-    },
     sights: { refuse: () => {}, angle: () => AIM } as unknown as Sights,
     anim: { playOnce: () => {} } as unknown as Anim,
     // Every clip as long as the laying one, so a laid charge's clip has an
@@ -177,7 +168,10 @@ test('R2 UNCHANGED: the mortar has no gauge and still leaves at full charge', { 
 
 for (const [name, skill, arm] of [
   ['TNT', SKILL.TNT, '0x47B3EC'],
-  ['skill 38', SUPER_TNT, '0x47B3EC']
+  ['skill 38', SUPER_TNT, '0x47B3EC'],
+  // exe: weapons/laid-charge-rest.md, 0x47B336 — the arm 0x47B2C8 of 35 and 36
+  ['a MINE', MINE, '0x47B336'],
+  ['an AP MINE', AP_MINE, '0x47B336']
 ] as const) {
   test(`R2: ${name} is laid with a charge of 0 and no speed, not the quarter`, { tag: '@nodata' }, () => {
     const fired = fireAfter(skill, 0)
@@ -185,22 +179,13 @@ for (const [name, skill, arm] of [
     expect(fired.planted, 'the laying clip put it down').not.toBeNull()
     // exe: weapons/laid-charge-rest.md, 0x47B3EC (and 0x47B3F3, the pitch) —
     // the shot arm 0x47B3B1 for 37 and 38 pushes a literal 0 as the
-    // constructor's charge, not the floored 0x400 `Pig::Fire` holds
+    // constructor's charge, and so does the mines' at 0x47B336, not the floored 0x400 `Pig::Fire` holds
     expect(fired.planted!.charge, `the arm at ${arm}`).toBe(0)
     // exe: weapons/laid-charge-rest.md, 0x432159..0x432173 — `row.speed * 0
-    // >> 12` = 0; the quarter would have started it at 50 * 0x400 >> 12 = 12
+    // >> 12` = 0; the quarter would have started a TNT at 50 * 0x400 >> 12 = 12
     expect(fired.planted!.perFrame).toBe(0)
   })
 }
-
-test('R2: a MINE is laid, not thrown — nothing hands it a charge', { tag: '@nodata' }, () => {
-  const fired = fireAfter(MINE, 0)
-  // exe: weapons/laid-charge-rest.md, 0x47B336 — the shot arm 0x47B2C8 for 35
-  // and 36 makes the mine with a charge of 0: the floored 0x400 reaches no
-  // throw, and the laying clip's event is what puts it down
-  expect(fired.thrown, 'nothing is thrown').toBeNull()
-  expect(fired.laid).toBe(1)
-})
 
 test('R2: the real plant puts TNT down with no speed, and it comes to rest straight below', { tag: '@nodata' }, () => {
   const lobs = createLobs(
@@ -230,27 +215,4 @@ test('R2: the real plant puts TNT down with no speed, and it comes to rest strai
   // exe: weapons/laid-charge-rest.md § What the player sees — it rests directly
   // below the point it appeared at: no distance across the ground
   expect([charge.x, charge.z]).toEqual([born.x, born.z])
-})
-
-test('R2: the real lay puts a MINE straight below where it appears', { tag: '@nodata' }, () => {
-  const mines: Mines = createMines(
-    {
-      ...NO_SHELLS,
-      pigs: () => [],
-      targets: [],
-      present: () => true,
-      training: false,
-      query: terrain(() => 0),
-      random: () => 0,
-      pose: { boneToWorld: () => ({ x: 120, y: -300, z: -40 }) }
-    },
-    () => undefined
-  )
-  const pig = pigOf(GRUNT)
-  expect(mines.lay(pig, MINE)).toBe(true)
-  // exe: weapons/laid-charge-rest.md, 0x47B336 — charge 0 and pitch 0, so the
-  // mine drops straight down from where it is made and goes nowhere across
-  // the ground
-  const [mine] = mines.laid()
-  expect([mine.x, mine.z]).toEqual([120, -40])
 })

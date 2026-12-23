@@ -29,6 +29,7 @@ import type { Shot } from '../src/lib/game/projectile'
 import { SKILL } from '../src/lib/game/skills'
 import type { MapObject } from '../src/lib/formats/pog'
 import { terrain, terrainBlocks } from './fixture'
+import { restMine } from './mineWorld'
 
 const PISTOL = 6
 const RIFLE_BURST = 8
@@ -232,8 +233,7 @@ test('#739 R1 WHEN a mine goes off at a pig that has just fired THEN it misses i
   for (const fired of [true, false]) {
     const one = battle()
     if (fired) letFly(one, PISTOL)
-    one.engine.mines.put({ x: 200, y: 0, z: 200 }, 100)
-    one.engine.mines.setOff(one.engine.mines.laid()[0])
+    one.engine.mines.setOff(restMine(one.engine.mines, { x: 200, y: 0, z: 200 }, { age: 100 }))
     // exe: 0x406A3F, whatever made the blast.
     expect(one.hurt(one.other)).toHaveLength(1)
     expect(one.hurt(one.shooter)).toHaveLength(fired ? 0 : 1)

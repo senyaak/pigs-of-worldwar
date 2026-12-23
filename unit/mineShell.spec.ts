@@ -26,7 +26,7 @@ import { ARM_FRAMES, PLANT_OFF_GROUND, SHELL_MINE, createMines } from '../src/li
 import { laidDamage, TrippedBy } from '../src/lib/game/trippedMine'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { PARKED_MARK, laidMark, lobMark } from '../src/lib/game/projectileMark'
-import { trailOf } from '../src/lib/game/trailMap'
+import { lobTrail } from '../src/lib/game/trailMap'
 import { TrailId } from '../src/lib/game/trail'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
@@ -38,7 +38,7 @@ import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
 import { press } from './weapons/kit'
 import { earsThat } from './listening'
-import { NO_SHELLS } from './mineWorld'
+import { NO_SHELLS, restMine } from './mineWorld'
 
 const SHELL = SKILL.MINE_SHELL
 
@@ -251,7 +251,7 @@ test.describe('the shell and its children', () => {
     // exe: weapons/cluster.md § 40 ARTILLERY CLUSTER — 0x487620(child, 0x14, …)
     // at 0x434A99 for the ring and 0x434BBD for the upright; the update's map
     // gives kind 38 none of its own ([0x436D68 + 0x26] = 0x10).
-    expect(trailOf(rowOf(MINE_LAYER).kind)).toEqual({ effect: TrailId.Rocket, behind: 0, made: true })
+    expect(lobTrail(MINE_LAYER, rowOf(MINE_LAYER).kind)).toEqual({ effect: TrailId.Rocket, behind: 0, made: true })
   })
 })
 
@@ -411,9 +411,9 @@ test.describe('what a mine-layer comes down on', () => {
     // exe: weapons/mines.md, 0x436F3D..0x436F4B — `ground + half + 0x20`
     // against the centre, `jle` to plant.
     expect(PLANT_OFF_GROUND).toBeGreaterThan(0)
-    expect(mines.put({ x: 256, y: 0, z: 256 }, 0)).toBe(true)
-    expect(mines.put({ x: 256 + 2048, y: -PLANT_OFF_GROUND, z: 256 }, 0)).toBe(true)
-    expect(mines.put({ x: 256 + 4096, y: -PLANT_OFF_GROUND - 1, z: 256 }, 0)).toBe(true)
+    restMine(mines, { x: 256, y: 0, z: 256 })
+    restMine(mines, { x: 256 + 2048, y: -PLANT_OFF_GROUND, z: 256 })
+    restMine(mines, { x: 256 + 4096, y: -PLANT_OFF_GROUND - 1, z: 256 })
     mines.bedAll()
     expect(mines.buried(256, 256)).toBe(true)
     expect(mines.buried(256 + 2048, 256)).toBe(true)
