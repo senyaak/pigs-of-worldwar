@@ -25,10 +25,13 @@ import { advanceHung, hungKept, hungSpent } from './hungEffect'
 import type { HungEffect } from './hungEffect'
 import { advanceHurtPuff, hurtPuffSpent } from './hurtPuff'
 import type { HurtPuff } from './hurtPuff'
-import { MOTE_DEAD, MOTE_FLOOR, particleJitter } from './motes'
-import type { MoteKind } from './motes'
+import { throwDarkPuff } from './darkPuff'
+import { MOTE_DEAD, MOTE_FLOOR, advanceMotes, particleJitter } from './motes'
+import type { Mote, MoteKind } from './motes'
 import { STREAMERS_ID, TRAIL_UNTIL, advanceStreamer, streamerMotes, streamerSpent } from './streamers'
 import type { Streamer } from './streamers'
+import { advanceRing, placeMarker, ringSpent } from './targetMarker'
+import type { MarkerRing } from './targetMarker'
 
 /**
  * One ring the parent effect lets go, decoded straight out of its row.
@@ -818,9 +821,9 @@ export interface Effect {
   /** Built by the last object of the list, so first stepped a frame later. */
   late: boolean
   /** Built in a pig's own update, which the walk goes on from to the end of the list
-   * and so to this one, or by a landing before the walk began (0x4A8955): stepped in
-   * the step that made it (0x4A896B, `effects/child-first-update.md`). Down once that
-   * step is taken. */
+   * and so to this one, or by a landing (0x4A8955) or a press (the fire routine 0x48FCA0)
+   * before the walk began: stepped in the step that made it (0x4A896B,
+   * `effects/child-first-update.md`). Down once that step is taken. */
   fresh: boolean
   /** Whether a full pool passes it by when it looks for a slot to take
    * (`effects/pool.md`; lib/game/hungEffect.ts, `hungKept`). */
@@ -844,8 +847,13 @@ export interface Effect {
   /** A puff of five particles a pig let go: its smoke, its breath, a mad one's steam
    * (lib/game/hurtPuff.ts); null on every other effect. */
   puff: HurtPuff | null
-  /** What hangs on a projectile: a charge's fuse, a droplet's flame, a trail
-   * (lib/game/hungEffect.ts); null on every other effect. */
+  /** Effect 6's dark particles (lib/game/darkPuff.ts). */
+  dark: Mote[]
+  /** One of a target marker's five rings (lib/game/targetMarker.ts); null on every other
+   * effect. */
+  marker: MarkerRing | null
+  /** What hangs on a projectile: a charge's fuse, a droplet's flame, the jetpack's
+   * exhaust, a trail (lib/game/hungEffect.ts); null on every other effect. */
   hung: HungEffect | null
   /** Where it was made, and a child where its parent stands. */
   at: { x: number; y: number; z: number }
@@ -871,6 +879,8 @@ const entry = (at: Effect['at'], carried: Partial<Effect>): Effect => ({
   gas: null,
   hoof: null,
   puff: null,
+  dark: [],
+  marker: null,
   hung: null,
   at: { ...at },
   ...carried
@@ -909,6 +919,20 @@ export const hoofEffect = (hoof: HoofPuff, at: Effect['at']): Effect =>
  * its last particle. */
 export const puffEffect = (puff: HurtPuff, at: Effect['at']): Effect => entry(at, { fresh: true, puff })
 
+/** The DARK PUFF where a rider lets go of the jetpack or a decoy goes, id 6, which ends
+ * with its particles (lib/game/darkPuff.ts). */
+export const darkEffect = (at: Effect['at']): Effect => entry(at, { fresh: true, dark: throwDarkPuff(at) })
+
+/**
+ * The TARGET MARKER, id 5, and the five 4s its Init builds behind it (0x488539..0x48856A).
+ * It shows nothing itself: its own particles are of type 1, which the draw skips, and go
+ * out on its hundredth update as a row's does (`effects/marker.md`).
+ */
+export const markerEffects = (at: Effect['at'], random: Random): Effect[] => [
+  entry(at, { life: ROW_LIFE, fresh: true }),
+  ...placeMarker(at, random).map((marker) => entry(at, { fresh: true, marker }))
+]
+
 /** What HANGS on a projectile, where it is first put (lib/game/projectileEffects.ts). */
 export const hangingEffect = (hung: HungEffect, at: Effect['at']): Effect => entry(at, { kept: hungKept(hung.art), hung })
 
@@ -921,6 +945,8 @@ const empty = (effect: Effect): boolean =>
   effect.streamers.length === 0 &&
   (effect.gas === null || gasPuffsSpent(effect.gas)) &&
   (effect.puff === null || hurtPuffSpent(effect.puff)) &&
+  effect.dark.length === 0 &&
+  (effect.marker === null || ringSpent(effect.marker)) &&
   (effect.hung === null || hungSpent(effect.hung))
 
 /** Whether its last update has ended it. */
@@ -941,10 +967,12 @@ const ending = (effect: Effect): boolean =>
  * Not the parent that only stands in the list, and not the last frame of a cloud, a
  * burst or a jet that was first stepped a frame late, nor what a pig lets go, which a
  * smoking one does for seconds, nor what hangs on a projectile, which is waited on
- * itself. The remake's own: what the exe waits on instead is #1189.
+ * itself, nor the puff of a let-go, nor a target marker. The remake's own: what the exe
+ * waits on instead is #1189.
  */
 export function waitedOn(effect: Effect): boolean {
   if (effect.hoof !== null || effect.puff !== null || effect.hung !== null) return false
+  if (effect.dark.length > 0 || effect.marker !== null) return false
   if (effect.life === null) return !(effect.late && effect.rings.length === 0 && ending(effect))
   return (
     effect.pending.length > 0 || effect.waiting.length > 0 || effect.brewing.length > 0 || effect.fanning.length > 0
@@ -1075,6 +1103,8 @@ export function advanceEffect(effect: Effect, random: Random): Effect[] {
   if (effect.gas !== null) advanceGasPuffs(effect.gas, effect.frame, effect.at, random)
   if (effect.hoof !== null && effect.hoof.cloud !== null) advanceCloud(effect.hoof.cloud)
   if (effect.puff !== null) advanceHurtPuff(effect.puff, effect.frame, effect.at, random)
+  effect.dark = advanceMotes(effect.dark, random)
+  if (effect.marker !== null) advanceRing(effect.marker, effect.at, random)
   if (effect.hung !== null) advanceHung(effect.hung, random)
   return born
 }
@@ -1084,8 +1114,8 @@ export function advanceEffect(effect: Effect, random: Random): Effect[] {
  * take. The engine counts FRAMES, at the battle's step, `FRAME_SECONDS`, so `delta` is
  * converted.
  *
- * What a pig let go since the last walk takes its first step in this one, at its
- * place behind everything older, and counts its frames from there. What hangs on a
+ * What a pig let go since the last walk, and what a press made, takes its first step in
+ * this one, at its place behind everything older, and counts its frames from there. What hangs on a
  * projectile is owed its projectile's frames instead (`HungEffect.due`).
  */
 export function oweFrames(live: Effect[], delta: number): void {

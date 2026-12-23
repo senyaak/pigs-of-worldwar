@@ -8,25 +8,28 @@
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { packCarrier } from '../src/lib/game/carriers'
+import { createEffectField } from '../src/lib/game/effectField'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { flightFacing } from '../src/lib/game/flightFacing'
+import { hungId, trailMotes } from '../src/lib/game/hungEffect'
 import { ARMING_FRAMES, PACK_GRAVITY, THRUST, createJetpack } from '../src/lib/game/jetpack'
-import type { PackState } from '../src/lib/game/jetpack'
+import type { JetpackWorld, PackState } from '../src/lib/game/jetpack'
 import { MOTE_DEAD } from '../src/lib/game/motes'
+import type { Mote } from '../src/lib/game/motes'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { SINK_FADE, SOLID_ALPHA, packLook } from '../src/lib/game/packLook'
 import {
   EXHAUST_BEHIND,
   EXHAUST_BELOW,
   EXHAUST_SMOKE,
+  ExhaustId,
   SMOKE_A_FRAME,
-  advancePackSmoke,
-  beginPackSmoke,
   exhaustAt
 } from '../src/lib/game/packSmoke'
-import type { PackFrame, PackSmoke } from '../src/lib/game/packSmoke'
-import { liveCount } from '../src/lib/game/particleSlots'
+import { liveCount, liveMotes } from '../src/lib/game/particleSlots'
+import { createProjectileEffects } from '../src/lib/game/projectileEffects'
 import { PUFF_14, TRAIL_14, TrailId, advanceTrail, hangTrail } from '../src/lib/game/trail'
 import type { Trail } from '../src/lib/game/trail'
 import { SINK_FRAMES, SINK_STEP } from '../src/lib/game/waterSink'
@@ -54,7 +57,7 @@ const commando = (): { pig: Pig; pigs: Pig[] } => {
   return { pig: pigs[0], pigs }
 }
 
-const rig = (pigs: Pig[], query: TerrainQuery) => {
+const rig = (pigs: Pig[], query: TerrainQuery, hooks: Pick<JetpackWorld, 'made' | 'letGo'> = {}) => {
   const events: BattleEvent[] = []
   const jetpack = createJetpack(
     {
@@ -67,12 +70,46 @@ const rig = (pigs: Pig[], query: TerrainQuery) => {
       knock: () => {},
       obstacles: NO_OBSTACLES,
       crates: { touching: () => null, touched: () => {} },
-      canopy: canopyOver(query)
+      canopy: canopyOver(query),
+      ...hooks
     },
     (event) => events.push(event)
   )
   return { jetpack, events, frame: (): void => jetpack.update(FRAME_SECONDS) }
 }
+
+/** …and the same with what hangs on the pack, as the battle's step runs it
+ * (lib/game/engine.ts): one exe frame a call of `frame`. */
+const smokingRig = (pigs: Pig[], query: TerrainQuery) => {
+  const field = createEffectField(STILL)
+  const hangs = createProjectileEffects(field, STILL)
+  const { jetpack } = rig(pigs, query, {
+    made: () => packCarrier(jetpack.state().pack).forEach(hangs.made),
+    letGo: () => packCarrier(jetpack.state().pack).forEach(hangs.letGo)
+  })
+  /** What effect `id` has up, or null when it is not in the list. */
+  const smoke = (id: number): Mote[] | null => {
+    for (const { hung } of field.all()) {
+      if (hung === null || hungId(hung.art) !== id) continue
+      return 'exhaust' in hung.art ? liveMotes(hung.art.exhaust.slots) : trailMotes(hung.art)
+    }
+    return null
+  }
+  return {
+    jetpack,
+    smoke,
+    frame(): void {
+      field.owe(FRAME_SECONDS)
+      jetpack.update(FRAME_SECONDS)
+      hangs.update(packCarrier(jetpack.state().pack))
+      field.walk()
+    }
+  }
+}
+
+/** What of it was laid this frame: the ones aged once, the arm laying before the
+ * particle loop ages them (0x48A68F, 0x48A6AB). */
+const freshOf = (motes: Mote[] | null): Mote[] => (motes ?? []).filter((one) => one.age === one.kind.ageStep)
 
 /** Flat ground at 0 whose far half, z past 6000, is water: the take-off is on
  * dry land and the ride comes down plunging into the water. */
@@ -108,19 +145,6 @@ const letGoIntoWater = () => {
   return { ...rigged, pig, before }
 }
 
-/** What a frame of the pack hands its exhaust, as the renderer hands it. */
-const frameOf = (pack: PackState | null): PackFrame | null => {
-  if (pack === null) return null
-  const look = packLook(pack)
-  return {
-    at: { x: pack.x, y: pack.y, z: pack.z },
-    launch: pack.launch,
-    velocity: { x: pack.vx, y: pack.vy, z: pack.vz },
-    sparking: look.sparking,
-    smoking: look.smoking
-  }
-}
-
 test('R1 a ridden pack the water puts out is not drawn while it sinks', { tag: '@nodata' }, () => {
   const { jetpack, frame } = rideIntoWater()
   const doused = jetpack.state().pack
@@ -143,60 +167,53 @@ test('R1 a ridden pack the water puts out is not drawn while it sinks', { tag: '
 
 test('R1 the ridden pack doused: its grey jet stops, its dark smoke follows it down 25 frames from 150 below the contact, then fades in 20', { tag: '@nodata' }, () => {
   const { pig, pigs } = commando()
-  const { jetpack, frame } = rig(pigs, lake())
+  const { jetpack, frame, smoke } = smokingRig(pigs, lake())
   jetpack.begin(pig, AIM_45)
-  const smoke: PackSmoke = beginPackSmoke()
-  // The ride: both effects on the pack lay theirs.
-  for (let k = 0; k < 2000 && !sinking(jetpack.state().pack); k++) {
-    advancePackSmoke(smoke, frameOf(jetpack.state().pack), STILL)
+  let grey = 0
+  while (!sinking(jetpack.state().pack)) {
+    grey = smoke(ExhaustId.Jet)?.length ?? 0
     frame()
   }
   const contact = jetpack.state().pack
   if (contact === null || contact.sinking !== SINK_FRAMES - 1) throw new Error('the pack was not doused')
-  expect(smoke.sparks.length).toBeGreaterThan(0)
+  expect(grey, 'the grey jet laid along the ride').toBeGreaterThan(0)
   // exe: 0x437E0B..0x437E29 — the douse finishes the first effect parented to
   // the pack; on a ridden pack that is 0x21, the grey jet (0x488D58 builds
   // 0x22 inside 0x21's Init, and Init appends to the chain's end,
-  // 0x487CEF..0x487D0D). Its particles go with it (0x48CC80).
-  const look = packLook(contact)
-  expect([look.sparking, look.smoking]).toEqual([false, true])
+  // 0x487CEF..0x487D0D). It goes in the douse's own step, its particles with
+  // it (0x48CC80, 0x4A8985).
+  expect(smoke(ExhaustId.Jet)).toBeNull()
   // exe: 0x48A5E1..0x48A62D — 0x22 stays parented, placed at the pack plus
   // its fixed offset every frame: 150 below (0x432547) and 100 off along the
   // launch heading (0x432510), from the pack's point at the contact.
   const start = exhaustAt({ x: contact.x, y: contact.y, z: contact.z }, contact.launch)
   expect(start.y - contact.y).toBe(EXHAUST_BELOW)
   expect(Math.hypot(start.x - contact.x, start.z - contact.z)).toBeCloseTo(EXHAUST_BEHIND, 9)
-  advancePackSmoke(smoke, frameOf(contact), STILL)
-  expect(smoke.sparks).toEqual([])
   // exe: 0x48AD9D — four type-0x18 a frame along the way it came; the sink
   // lowers the pack 0x20 a frame (0x435FCA) for its 25 frames (0x437D34), so
   // they go down a vertical line under the contact.
   for (let k = 1; k < SINK_FRAMES; k++) {
     frame()
-    const pack = jetpack.state().pack
-    if (pack === null) throw new Error(`gone after ${k} frames`)
-    advancePackSmoke(smoke, frameOf(pack), STILL)
-    // Laid this frame: the ones aged once — the arm lays before the particle
-    // loop ages them (0x48A68F, 0x48A6AB), so a fresh one ends its frame at
-    // type 0x18's age step.
-    const fresh = smoke.smoke.filter((one) => one.age === EXHAUST_SMOKE.ageStep)
+    const fresh = freshOf(smoke(ExhaustId.Smoke))
     expect(fresh).toHaveLength(SMOKE_A_FRAME)
     expect(fresh.every((one) => one.kind === EXHAUST_SMOKE)).toBe(true)
-    expect(fresh.at(-1)).toMatchObject({ x: start.x, y: start.y + k * SINK_STEP, z: start.z })
-    expect(smoke.sparks).toEqual([])
+    expect(fresh.at(-1)?.y).toBeCloseTo(start.y + k * SINK_STEP, 9)
+    expect(fresh.at(-1)?.x).toBeCloseTo(start.x, 9)
+    expect(fresh.at(-1)?.z).toBeCloseTo(start.z, 9)
+    expect(smoke(ExhaustId.Jet)).toBeNull()
   }
   // exe: 0x435FF0, 0x43614C — the pack is gone; 0x48A607 parks 0x22 (`[+0xA0]`
   // = 3), and the update returns on 3 (0x48A9A4): nothing more is laid.
   frame()
   expect(jetpack.state().pack).toBeNull()
-  const left = smoke.smoke.length
-  advancePackSmoke(smoke, frameOf(jetpack.state().pack), STILL)
-  expect(smoke.smoke.length).toBeLessThanOrEqual(left)
+  expect(freshOf(smoke(ExhaustId.Smoke))).toEqual([])
   // exe: 0x48A780..0x48A791 — type 0x18 ages 5 a frame: twenty frames, and
-  // the last one laid is gone.
+  // the last one laid is gone, the effect with it.
   expect(MOTE_DEAD / EXHAUST_SMOKE.ageStep).toBe(20)
-  for (let k = 1; k < 20; k++) advancePackSmoke(smoke, null, STILL)
-  expect(smoke.smoke).toEqual([])
+  for (let k = 2; k < 19; k++) frame()
+  expect(smoke(ExhaustId.Smoke)).toHaveLength(SMOKE_A_FRAME)
+  frame()
+  expect(smoke(ExhaustId.Smoke)).toBeNull()
 })
 
 test('R2 a pack let go, then doused: drawn, sliding straight down unturned, fading from half to nothing, no shadow', { tag: '@nodata' }, () => {
@@ -234,26 +251,6 @@ test('R2 a pack let go, then doused: drawn, sliding straight down unturned, fadi
   }
   expect(jetpack.state().pack).toBeNull()
   expect([SOLID_ALPHA, (SINK_FRAMES - 1) * SINK_FADE]).toEqual([0xff, 120])
-})
-
-test('R2 a pack let go, then doused: its dark smoke is finished', { tag: '@nodata' }, () => {
-  const { jetpack } = letGoIntoWater()
-  const doused = jetpack.state().pack
-  if (doused === null || !doused.doused) throw new Error('the pack let go was not doused')
-  // exe: 0x435DF8 finished 0x21 at the let-go and 0x435E1B hung 0x14 after
-  // 0x22, so the douse's 0x437E0B finishes 0x22; 0x14 stays on the pack.
-  const look = packLook(doused)
-  expect([look.sparking, look.smoking]).toEqual([false, false])
-  const at = frameOf(doused)
-  if (at === null) throw new Error('no frame for the doused pack')
-  const smoke = beginPackSmoke()
-  advancePackSmoke(smoke, { ...at, at: { x: doused.x, y: doused.y - 100, z: doused.z }, smoking: true }, STILL)
-  advancePackSmoke(smoke, { ...at, smoking: true }, STILL)
-  expect(smoke.smoke.length).toBeGreaterThan(0)
-  // 0x48CC80: a finished effect is deleted, its particles with it, and lays
-  // nothing more.
-  advancePackSmoke(smoke, at, STILL)
-  expect(smoke.smoke).toEqual([])
 })
 
 test('R3 the 0x14 trail lays two grey type-0x14 puffs a frame, halfway and where it is now', { tag: '@nodata' }, () => {
@@ -385,13 +382,9 @@ test('#675 the water catches the pack with its deepest corner at the water line:
 const columnOfRide = () => {
   const { pig, pigs } = commando()
   const query = lake()
-  const { jetpack, frame } = rig(pigs, query)
+  const { jetpack, frame, smoke } = smokingRig(pigs, query)
   jetpack.begin(pig, AIM_45)
-  const smoke: PackSmoke = beginPackSmoke()
-  for (let k = 0; k < 2000 && !sinking(jetpack.state().pack); k++) {
-    advancePackSmoke(smoke, frameOf(jetpack.state().pack), STILL)
-    frame()
-  }
+  while (!sinking(jetpack.state().pack)) frame()
   const contact = jetpack.state().pack
   if (contact === null) throw new Error('the pack was not doused')
   const surface = query.surface(contact.x, contact.z)
@@ -399,13 +392,10 @@ const columnOfRide = () => {
   let gone = -1
   for (let step = 0; step < 80; step++) {
     if (step > 0) frame()
-    const pack = jetpack.state().pack
-    advancePackSmoke(smoke, frameOf(pack), STILL)
-    if (pack !== null) {
-      // Depth under the surface.
-      laid.push(smoke.smoke.filter((one) => one.age === EXHAUST_SMOKE.ageStep).map((one) => one.y - surface))
-    }
-    if (pack === null && smoke.smoke.length === 0) {
+    const dark = smoke(ExhaustId.Smoke)
+    // Depth under the surface.
+    if (jetpack.state().pack !== null) laid.push(freshOf(dark).map((one) => one.y - surface))
+    if (dark === null) {
       gone = step
       break
     }
@@ -462,37 +452,29 @@ test('#675 R4 the dark column starts about 120 under the water, and its first 10
 
 test('#675 R3 a pack let go, then doused: its dark trail goes in the splash step, its 0x14 trail 36 steps later', { tag: '@nodata' }, () => {
   const { pig, pigs } = commando()
-  const { jetpack, frame } = rig(pigs, sea())
+  const { jetpack, frame, smoke } = smokingRig(pigs, sea())
   jetpack.begin(pig, AIM_45)
-  const smoke: PackSmoke = beginPackSmoke()
-  while (!(jetpack.bailable() && pig.position.y < -2000)) {
-    advancePackSmoke(smoke, frameOf(jetpack.state().pack), STILL)
-    frame()
-  }
+  while (!(jetpack.bailable() && pig.position.y < -2000)) frame()
   expect(jetpack.bail()).toBe(true)
-  const trail = hangTrail(TRAIL_14, jetpack.state().pack as PackState)
-  for (let k = 0; k < 2000 && !sinking(jetpack.state().pack); k++) {
-    advancePackSmoke(smoke, frameOf(jetpack.state().pack), STILL)
-    advanceTrail(trail, jetpack.state().pack, STILL)
+  let dark = 0
+  while (!sinking(jetpack.state().pack)) {
+    dark = smoke(ExhaustId.Smoke)?.length ?? 0
     frame()
   }
-  expect(smoke.smoke.length, 'the dark trail laid along the flight').toBeGreaterThan(0)
+  expect(dark, 'the dark trail laid along the flight').toBeGreaterThan(0)
   // S0, the douse's step: exe: weapons/jetpack-doused.md § A pack let go, then
-  // doused — the douse finishes 0x22 from the pump, before the walk
+  // doused — 0x435DF8 finished 0x21 at the let-go and 0x435E1B hung 0x14 after
+  // 0x22, so the douse finishes 0x22 from the pump, before the walk
   // (0x437E0B..0x437E29 → 0x48CC80), and the walk deletes it that same step
   // (0x4A8985..0x4A899F): its whole trail vanishes with the splash.
-  advancePackSmoke(smoke, frameOf(jetpack.state().pack), STILL)
-  advanceTrail(trail, jetpack.state().pack, STILL)
-  expect(smoke.smoke).toEqual([])
+  expect(smoke(ExhaustId.Smoke)).toBeNull()
   // exe: the same § — 0x14 rides the pack down S0..S24 (0x48ACFE), parks at
   // S25 with it, and its S24 particles, aged 8 a step from 8, reach 100 at
   // S36: deleted 36 steps after the douse.
   for (let step = 1; step < 36; step++) {
     frame()
-    advanceTrail(trail, jetpack.state().pack, STILL)
-    expect(trailSpent(trail), `S${step}`).toBe(false)
+    expect(smoke(TrailId.Rocket), `S${step}`).not.toBeNull()
   }
   frame()
-  advanceTrail(trail, jetpack.state().pack, STILL)
-  expect(trailSpent(trail)).toBe(true)
+  expect(smoke(TrailId.Rocket)).toBeNull()
 })

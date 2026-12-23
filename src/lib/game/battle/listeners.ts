@@ -150,11 +150,12 @@ export const listen = (core: BattleCore): void => {
         state.handRow = drawnRow(skill, state.handRow)
       },
       // A HIDE decoy that wore out with nothing left over goes in the break
-      // handler's grey smoke, effect 0x3E (0x48D909, lib/game/hide.ts); the
-      // puff of one that passed a left-over on is the scene's
-      // (three/battle/listeners.ts).
+      // handler's grey smoke, effect 0x3E (0x48D909, lib/game/hide.ts), and one
+      // that passed a left-over on in the small dark puff, effect 6 (0x48D8D3).
       revealed: ({ broke }) => {
-        if (broke !== undefined && broke.goes === DecoyGoes.Smoke) effects.broke(broke.at)
+        if (broke === undefined) return
+        if (broke.goes === DecoyGoes.Smoke) effects.broke(broke.at)
+        else effects.dark(broke.at)
       },
       broke: ({ target, at, worn }) => {
         // A different effect from the hit, and the one play remembers as smoke.

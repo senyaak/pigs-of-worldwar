@@ -54,6 +54,7 @@ export const exposeDebug = (core: SceneCore): void => {
     hoofPuffArt,
     hurtSmokeArt,
     trailArt,
+    packSmokeArt,
     fuseArt,
     dropletFlameArt,
     targetMarkerArt,
@@ -249,7 +250,7 @@ export const exposeDebug = (core: SceneCore): void => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         return { x, y, z, colour, age, width }
       }),
-    paintTargetMarker: (live) => targetMarkerArt.paint(live),
+    paintTargetMarker: (live) => targetMarkerArt.draw(live ? state.now.effects : []),
     targetMarker: () =>
       targetMarkerArt.drawn().map(({ at, age, width, colour }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
@@ -442,9 +443,6 @@ export const exposeDebug = (core: SceneCore): void => {
       const sphereOf = (object: THREE.Object3D): THREE.Sphere =>
         new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere())
       const worn = drawn.worn === null ? null : { mesh: drawn.worn.mesh, bone: drawn.worn.bone, round: sphereOf(drawn.worn.mesh) }
-      const motes = new THREE.Box3()
-      for (const sprite of drawn.motes) motes.expandByPoint(sprite.getWorldPosition(new THREE.Vector3()))
-      const cloud = motes.getBoundingSphere(new THREE.Sphere())
       const pack = drawn.pack
       const packAt = pack === null ? null : root.localToWorld(new THREE.Vector3(pack.at.x, pack.at.y, pack.at.z))
       return {
@@ -452,10 +450,6 @@ export const exposeDebug = (core: SceneCore): void => {
           worn === null
             ? null
             : { name: worn.mesh.name, x: worn.round.center.x, y: worn.round.center.y, z: worn.round.center.z, radius: worn.round.radius, bone: worn.bone },
-        exhaust:
-          drawn.motes.length === 0
-            ? null
-            : { x: cloud.center.x, y: cloud.center.y, z: cloud.center.z, radius: cloud.radius, count: drawn.motes.length },
         pack:
           pack === null || packAt === null
             ? null
@@ -469,6 +463,12 @@ export const exposeDebug = (core: SceneCore): void => {
       }
     },
     paintJetpack: (part, live) => core.jetpackArt.paint(part, live),
+    paintPackSmoke: (live) => packSmokeArt.draw(live ? state.now.effects : []),
+    packSmoke: () =>
+      packSmokeArt.drawn().map(({ effect, at, age, width }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { effect, x, y, z, age, width }
+      }),
     jetpack: () => engine.jetpack.state().pack,
     airshipsDrawn: () => {
       root.updateMatrixWorld(true)

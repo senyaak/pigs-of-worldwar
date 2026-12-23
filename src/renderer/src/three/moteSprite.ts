@@ -3,7 +3,7 @@
 // themselves).
 //
 // Pure, with no three.js in it, so a unit spec can hold it to the exe's numbers;
-// `three/jetpackArt.ts`, `three/hurtSmokeArt.ts` and `three/dropletFlames.ts` put
+// `three/packSmokeArt.ts`, `three/hurtSmokeArt.ts` and `three/dropletFlames.ts` put
 // what this returns on a sprite and nothing else.
 //
 // Game space (Y-down), under the battle's converted root.
