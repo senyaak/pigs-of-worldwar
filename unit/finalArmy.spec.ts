@@ -298,7 +298,8 @@ test('the battle map colours each ACE by its own uniform', { tag: '@nodata' }, (
     handOver()
     land()
   }
-  const colours = pigBlips([game.players[1]], -1, 0, (pig) => game.waiting(pig), SHIPPED_PATCHES).map((blip) => blip.colour.join())
+  const scene = { away: (pig: Pig) => game.waiting(pig), inside: () => false, targeting: false }
+  const colours = pigBlips([game.players[1]], -1, 0, scene, SHIPPED_PATCHES).map((blip) => blip.colour.join())
   // exe: scanner/blips.md, 0x440C13 — `[pig+0x1E4]` picks the colour, so five
   // uniforms are five colours.
   expect(new Set(colours.slice(1)).size).toBe(5)
