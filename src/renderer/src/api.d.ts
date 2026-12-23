@@ -321,7 +321,7 @@ export interface NetApi {
   onEvent(handler: (event: NetEvent) => void): void
 }
 
-/** One TIM out of an archive, ready to blit — colour 0 already transparent. */
+/** One TIM out of an archive, ready to blit — its see-through texels already transparent. */
 export interface TimImage {
   name: string
   width: number
