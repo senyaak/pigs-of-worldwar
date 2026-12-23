@@ -17,7 +17,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { FIRST_AID_POINTS } from '../src/lib/game/firstAid'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { kill, maxHealthFor } from '../src/lib/game/health'
+import { hurtPig, kill, maxHealthFor } from '../src/lib/game/health'
 import { give } from '../src/lib/game/inventory'
 import { Command } from '../src/lib/game/network/frameRecord'
 import type { BattleCommand } from '../src/lib/game/network/frameRecord'
@@ -226,6 +226,7 @@ for (const [name, skill] of FIRED) {
     // A foe left under twenty points this turn, which the camera goes to once
     // all is still: mode 16 (0x49780B..0x497868).
     one.other.health = 10
+    hurtPig(one.other, 5, false, one.engine.battle.announce)
     one.engine.battle.announce({ kind: 'damaged', at: { x: 0, y: 0, z: 0 }, pig: one.other.id, amount: 5, blow: true })
     const seen = { gesture: 0, wait: 0, watch: 0 }
     let left = one.game.timeLeft

@@ -3,7 +3,7 @@
 // (`turns/top-of-turn-pass.md` in the disasm repo).
 //
 // WHEN it runs is by the turn. An ordinary one's comes the frame after START OF
-// TURN ends (0x48FE8C, `turnPassBeat` below): a pig poisoned or in a tent has
+// TURN ends (0x48FE8C, `newTurnBeat` below): a pig poisoned or in a tent has
 // its card on the health it ended its last turn with. A lost turn, which has no
 // START OF TURN, gets it at the handover (0x48F91F, 0x48F946;
 // lib/game/battle/handover.ts), and under SELECT PIG it runs when the side's pig
@@ -12,6 +12,7 @@
 
 import type { Pig } from '../game'
 import { isDead } from '../health'
+import { noTally } from '../sergeant'
 import type { BattleCore } from './core'
 import { endTurnBeat } from './turnEnd'
 
@@ -39,21 +40,29 @@ export const turnPass = (core: BattleCore, pig: Pig): void => {
 }
 
 /**
- * An ordinary turn's pass, once: the first frame START OF TURN is over, ahead
- * of the turn's clock and of anything that drives the pig (the new-turn block,
- * 0x48FD3E..0x48FEA9, before the clock's at 0x48FEAE). True when it ended the
- * turn.
+ * **THE NEW-TURN BLOCK**, once a turn that is played: the first frame START OF
+ * TURN is over, ahead of the turn's clock and of anything that drives the pig
+ * (0x48FD3E..0x48FEA9, before the clock's at 0x48FEAE). True when it ended the turn.
  *
- * **A PIG IT KILLS HAS HAD ITS CARD**: the block asks for the end of the turn
- * in the same frame (0x48FEA1..0x48FEA9). Only a pig on more than ten points
+ * First the sergeant's counts are cleared, all of them (0x48FD92..0x48FDBC;
+ * lib/game/sergeant.ts, `TurnTally`): whatever died at a death site since the
+ * last remark, under his line or under the card, is no part of this turn. A corpse
+ * left lying on land is not in them yet: this turn's own pass finds it (0x4977C8).
+ * The battle's first turn and one under SELECT PIG clear them too, and have no pass
+ * here.
+ *
+ * Then the pass. **A PIG IT KILLS HAS HAD ITS CARD**: the block asks for the end of
+ * the turn in the same frame (0x48FEA1..0x48FEA9). Only a pig on more than ten points
  * and under eleven gets here — on ten or fewer it lost its turn at the handover
  * (lib/game/missedTurn.ts, `missesTurn`; docs/facts/exe-fixes.md) — or one the
  * sudden death struck down to a point after the handover had looked at it.
  */
-export const turnPassBeat = (core: BattleCore): boolean => {
+export const newTurnBeat = (core: BattleCore): boolean => {
   const { game, state } = core
-  if (!state.passOwed || game.starting) return false
-  state.passOwed = false
+  if (!state.newTurn || game.starting) return false
+  state.newTurn = false
+  state.tally = noTally()
+  if (game.selectPig || game.handovers === 0) return false
   const pig = game.currentPig
   // One killed under its card has nothing to be paid, and the clock's beat ends
   // its turn.

@@ -227,10 +227,10 @@ export const handOver = (core: BattleCore): void => {
   // **THE PER-TURN PASS** on the pig the handover has reached
   // (lib/game/battle/turnPass.ts), here on a lost or a missed turn alone
   // (0x48F946, 0x48F91F). A turn that is played gets it once START OF TURN is
-  // over (0x48FE8C, `turnPassBeat`), and under SELECT PIG at the pick instead
+  // over (0x48FE8C, `newTurnBeat`), and under SELECT PIG at the pick instead
   // (0x48FE61; lib/game/battle/selection.ts).
   const played = !lost && !missing
-  state.passOwed = played && !game.selectPig
+  state.newTurn = played
   if (!played) turnPass(core, next)
   // **A LOST TURN'S POISON LEAVES ITS CORPSE LYING** — on land, through the
   // turns after, until one ends the ordinary way (`turns/lost-turn-corpse.md`;

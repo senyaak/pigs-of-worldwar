@@ -568,13 +568,13 @@ export function createEngine(parts: EngineParts): Engine {
         // lib/game/hide.ts). A hit on a hidden pig lands on its decoy first
         // (`absorb`), which has revealed it by the time a left-over arrives.
         if (pig !== undefined) hides.reveal(pig)
-        if (pig !== undefined && amount > 0) reaction.hurt(pig)
       },
       // A pig that takes damage, from anything, stops its burst: the exe's
       // TakeDamage clears the burst flag (0x467BD6, lib/game/bullets.ts `cut`).
       hurt: ({ pig, amount }) => {
         shots.cut(pig)
-        // …and the damage adds up to the next wound pass (0x467B53).
+        // …and the damage adds up to the next wound pass, whatever dealt it: the
+        // water's bite sends this event alone (0x467B53, 0x4700FF).
         reaction.took(pig, amount)
         // …and any damage above zero brings a mad pig to its senses within 25
         // frames (0x467BE1, lib/game/madness.ts).

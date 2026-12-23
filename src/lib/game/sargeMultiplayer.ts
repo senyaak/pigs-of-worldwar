@@ -11,8 +11,8 @@
 // Pure: what the battle saw in, a line out. The battle gathers the facts
 // (lib/game/battle/sargeMultiplayer.ts).
 
-import type { PigId } from './events'
-import type { SargeLine } from './sergeant'
+import { foeDied } from './sergeant'
+import type { SargeLine, TurnTally } from './sergeant'
 
 /** The "hurry up" pool's section: 12, whose lines past eight spill into the
  * next, so files 13 and 14 are one pool of sixteen (0x491672, 0x4917E9). */
@@ -46,10 +46,6 @@ export const NATION_START_ODDS = 8
 /** At the end of one, the fall-back for each is one turn in four:
  * `rand() & 3` (0x4984E8, 0x498591). */
 export const NATION_END_ODDS = 4
-/** A foe left hurt counts below this many points: `[pig+0x4C]` < 0xA00, in
- * 128ths (0x49771E). */
-export const WOUNDED_UNDER = 20
-
 /** What the clock's line looks at, one battle step. */
 export interface ClockField {
   /** `[0x5206F0]`: how many players the game is for. */
@@ -154,39 +150,6 @@ export function sargeNationAtTurnStart(
   return praise(skin, lines)
 }
 
-/**
- * What the turn-end pass counted, the five globals the end-of-turn arm reads
- * (`turns/sarge-multiplayer.md` § The five counters).
- */
-export interface NationTally {
-  /** A foe died this turn: `[0x537F14]` or `[0x537F08]`. */
-  kills: number
-  /** One of the acting side's own died this turn, `[0x537F18]`. */
-  losses: number
-  /** …and of those, the ones the pass found dying, `[0x537F0C]` (0x4977DF):
-   * not a corpse in the water, which marks itself (0x46F60D), nor a body the
-   * dispatcher took at once, an overkill or a crush, which never lies dying
-   * (`damage/dying-body.md`, `damage/remains.md`). */
-  found: number
-  /** Foes the pass found hurt this turn and under `WOUNDED_UNDER` points,
-   * `[0x537F20]`. */
-  wounded: number
-}
-
-/**
- * What the battle keeps over a turn to answer `found` and `wounded`: the pigs
- * that took damage — the exe's `[pig+0x1AC]`, which the pass reads and zeroes
- * (0x467ECA, 0x467EFD) — and the acting side's own corpses whose dying began
- * on dry ground, the ones the pass marks (lib/game/battle/listeners.ts,
- * `dying`).
- */
-export interface PassTally {
-  hurt: Set<PigId>
-  found: number
-}
-
-export const noPassTally = (): PassTally => ({ hurt: new Set(), found: 0 })
-
 /** The end-of-turn arm's answer: the line, and whether it is the praise —
  * the caller's `out` word, 1 the pig cheers (react 15), 2 it slumps (16). */
 export interface NationRemark {
@@ -203,14 +166,19 @@ export interface NationRemark {
  *
  * - **ahead** (`value` 1): praise for a foe killed; else, with a foe left
  *   wounded, one turn in four;
- * - **behind** (`value` −1): commiseration when no foe died and a pig of its
- *   own died that the pass found; else, with NO foe left wounded, one turn
- *   in four — whether or not it lost anything.
+ * - **behind** (`value` −1): commiseration when no foe died and pigs of its
+ *   own died BOTH ways, one the pass found and one at a death site
+ *   (0x498571..0x498581); else, with NO foe left wounded, one turn in four —
+ *   whether or not it lost anything. Deaths of one kind alone, however many,
+ *   leave it to the roll.
+ *
+ * "Foe" and "own" are as each death was counted when it happened: over a missed turn
+ * a count can hold the other side's (lib/game/sergeant.ts, `TurnTally`).
  *
  * The roll is drawn only on those fall-backs, where the exe draws it.
  */
 export function sargeNationAfterTurn(
-  tally: NationTally,
+  tally: TurnTally,
   value: number,
   others: boolean,
   skin: number,
@@ -219,13 +187,13 @@ export function sargeNationAfterTurn(
 ): NationRemark | null {
   if (!others) return null
   if (value === 1) {
-    if (tally.kills > 0) return { said: praise(skin, lines), praise: true }
+    if (foeDied(tally)) return { said: praise(skin, lines), praise: true }
     if (tally.wounded <= 0) return null
     if (roll() >= 1 / NATION_END_ODDS) return null
     return { said: praise(skin, lines), praise: true }
   }
   if (value === -1) {
-    if (!(tally.kills === 0 && tally.losses > 0 && tally.found > 0)) {
+    if (foeDied(tally) || tally.sites.own <= 0 || tally.found.own <= 0) {
       if (tally.wounded !== 0) return null
       if (roll() >= 1 / NATION_END_ODDS) return null
     }

@@ -20,8 +20,8 @@ import type { PregameItem } from '../pregameCard'
 import type { PressCut } from '../pressCamera'
 import type { PressView } from '../pressView'
 import type { Selection } from '../selectPig'
-import { freshClockLatch, noPassTally } from '../sargeMultiplayer'
-import type { ClockLatch, NationLines, PassTally } from '../sargeMultiplayer'
+import { freshClockLatch } from '../sargeMultiplayer'
+import type { ClockLatch, NationLines } from '../sargeMultiplayer'
 import { noHints, noTally } from '../sergeant'
 import type { HintLatches, TurnTally } from '../sergeant'
 import type { Target } from '../targets'
@@ -136,10 +136,12 @@ export interface BattleState {
   /** …and MODE 3, a side missing its turn: the card is up and nothing plays
    * until the next side's handover (lib/game/battle/missedTurn.ts). */
   missed: MissedTurn | null
-  /** An ordinary turn's per-turn pass still to run: raised at the handover, and
-   * cashed the first frame START OF TURN is over (the new-turn block's flag
-   * `[game+0x4F8]`, put down at 0x48FE16; lib/game/battle/turnPass.ts). */
-  passOwed: boolean
+  /** A turn that is PLAYED is about to begin: the new-turn block's flag
+   * `[game+0x4F8]`, raised with the battle's first card (0x490D0F) and at the
+   * handover (0x48F857), but not for a turn missed (0x48F90A) or lost (0x48F837),
+   * and cashed the first frame START OF TURN is over (0x48FE16;
+   * lib/game/battle/turnPass.ts, `newTurnBeat`). */
+  newTurn: boolean
   /** …and MODES 15 AND 16 at the end of a turn: the camera on a pig the turn
    * left dying, or under twenty points, until its watch is over — then mode
    * 14's wait after a dying, the pass again after a hurt pig
@@ -264,13 +266,10 @@ export interface BattleState {
    * changes or is warped. */
   loco: LocomotionState
   /**
-   * WHAT THIS TURN DID, by side — the exe's `[0x537F14]` and `[0x537F18]`,
-   * which six separate death sites all step and which are cleared at the START
-   * of every turn (0x48FD92). It is what the sergeant's end-of-turn remark is
-   * decided by (lib/game/sergeant.ts).
-   *
-   * A pig that kills its OWN counts for both, because the exe steps the second
-   * tally unconditionally after comparing the sides.
+   * WHAT THE SERGEANT'S END-OF-TURN REMARK IS DECIDED BY: the deaths at the exe's
+   * death sites, and what its turn-end pass found. The two halves are cleared at
+   * different moments, and the first outlives a turn that is missed
+   * (lib/game/sergeant.ts, `TurnTally`).
    */
   tally: TurnTally
   /** The sergeant's own rotation, one counter a section — the exe steps its
@@ -281,10 +280,6 @@ export interface BattleState {
    * exe's `[game+0x53A]` and `[game+0x53B]` (lib/game/sergeant.ts,
    * `sargeHint`). */
   sargeHints: HintLatches
-  /** What the exe's turn-end pass counts beyond the deaths: the pigs hurt this
-   * turn and the acting side's own deaths it would find dying
-   * (lib/game/sargeMultiplayer.ts, `NationTally`). Cleared with `tally`. */
-  passTally: PassTally
   /** The clock's line in a game of more than one player: said this turn, and
    * the next of its sixteen (`[game+0x539]`, `[game+0x540]`;
    * lib/game/sargeMultiplayer.ts). */
@@ -378,7 +373,7 @@ export const createState = (
   settle: null,
   settleOwed: false,
   missed: null,
-  passOwed: false,
+  newTurn: true,
   hurtWatch: null,
   selection: null,
   visited: null,
@@ -410,7 +405,6 @@ export const createState = (
   tally: noTally(),
   sargeLines: new Map<number, number>(),
   sargeHints: noHints(),
-  passTally: noPassTally(),
   sargeClock: freshClockLatch(),
   sargeNations: new Map(),
   sargeSpoken: false,

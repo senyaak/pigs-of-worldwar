@@ -1098,10 +1098,11 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
       }
     })
   )
-  // Its first death: it lies there unmarked.
+  // Its first death: it lies there unmarked, and no death site's: the turn-end pass
+  // would count it when it found it (0x4977D2).
   die(theirs)
   bus.emit({ kind: 'killed', pig: theirs.id })
-  expect(core.state.tally.kills).toBe(1)
+  expect(core.state.tally.sites.foes).toBe(0)
   expect(corpses.live()).toBe(1)
   // …and lies past the bound.
   theirs.position = { x: THROWN_LIMIT + 100, y: 0, z: 0 }
@@ -1120,9 +1121,9 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
     emit: bus.emit
   })
   home.update(STEP_SECONDS, { acting: ours, walkAway: false, loco: groundState(query, ours), fall: () => {}, stepsTo: () => {} })
-  // exe: terrain/boundary.md, 0x46D049..0x46D06C — the counters again, 0x537F14 for a pig
+  // exe: terrain/boundary.md, 0x46D049..0x46D06C — the site's counter, 0x537F14 for a pig
   // of another side than the acting one's…
-  expect(core.state.tally.kills).toBe(2)
+  expect(core.state.tally.sites.foes).toBe(1)
   // …and 0x46D044, the kill handler, which credits the acting pig
   // (damage/kill-handler.md, 0x467DB9..0x467DC5) a second time.
   expect(credited).toEqual([ours.id, ours.id])
