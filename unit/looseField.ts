@@ -63,7 +63,7 @@ export const looseWorld = (objects: MapObject[], more: Partial<WokenWorld> = {})
     present: () => true,
     turned: () => null,
     crates: () => [],
-    flyingHulls: () => new Set(),
+    passing: () => new Set(),
     buildings: () => new Set(),
     pigs: () => [],
     dropPig: () => {},

@@ -234,7 +234,9 @@
   count back to nought, and a turn the clock ran out leaves it alone. At the
   start of the turn of a pig of the COMPUTER's side, holding fewer than fifteen
   skills, with fewer than 20 pickups alive (10 in a game of more than one
-  player), a crate appears at its feet: an unlimited 29 BAZOOKA after four
+  player), a crate appears at its body ([thrown-crate.md](thrown-crate.md)
+  § Where a crate the battle makes is born; that the exe lets it down there by
+  parachute is not built): an unlimited 29 BAZOOKA after four
   passes, two 57 SPECIAL OPS after three more, an unlimited 50 JETPACK after
   three more, five 58 AIR STRIKE after two more; each rung starts the count
   over, and after the fourth no more crates come. Each mark is an exact count,
