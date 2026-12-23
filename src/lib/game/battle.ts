@@ -26,6 +26,7 @@ import type { Anim } from './anim'
 import { aftermathBeat } from './battle/aftermathBeat'
 import { ambientGate } from './battle/ambientGate'
 import { animalGate } from './battle/animalGate'
+import { ArmsPose } from './battle/armsPose'
 import { tickBeat } from './battle/clockTick'
 import type { ClockTickView } from './battle/clockTick'
 import { giveCameraBack } from './battle/cameraBack'
@@ -917,6 +918,7 @@ export function createBattle(parts: BattleParts): Battle {
       state.settleOwed = false
       effects.clear()
       state.loco = createLocomotion(query, x, z, heading)
+      state.armsPose = ArmsPose.Up
       game.moveCurrentPig(x, state.loco.y, z, heading)
     }
   }
