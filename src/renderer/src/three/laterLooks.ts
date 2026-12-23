@@ -5,17 +5,19 @@
 // hidden, and stays as long as the battle: a program goes with the last
 // material that wears it.
 //
-// `[measured]` #1520: these three are every look the first frames of CAMP,
-// TRENCH and a GENERATE level were still short of. The shadow and the model are
-// made by the makers of the real ones, so a change of theirs is a change here.
-// The puff is not: its material is a copy of the one each art of a puff writes
-// out for itself (three/effects.ts, hurtSmokeArt.ts, hoofPuffs.ts, trailArt.ts,
-// packSmokeArt.ts, colouredPuffArt.ts), and only the texture is shared. A change
-// there that makes another shader, the fog or the encoding, is made here too, or
-// the first frame compiles it again.
+// `[measured]` #1520: the shadow, the model and the puff were every look the first
+// frames of CAMP, TRENCH and a GENERATE level were still short of. The hoofs' puffs
+// were among the puffs then; they wear a cloud's flat square since #1558, a shader
+// of its own. The shadow, the model and the square are made by the makers of the
+// real ones, so a change of theirs is a change here. The puff is not: its material
+// is a copy of the one each art of a puff writes out for itself (three/effects.ts,
+// hurtSmokeArt.ts, trailArt.ts, packSmokeArt.ts, colouredPuffArt.ts), and only the
+// texture is shared. A change there that makes another shader, the fog or the
+// encoding, is made here too, or the first frame compiles it again.
 
 import * as THREE from 'three'
 import { buildPuffTexture } from './effects'
+import { buildFlatSquare } from './flatSquare'
 import { groundMaterial, groundMesh, groundTexture } from './groundPieces'
 import { textureMaterial } from './modelMesh'
 
@@ -32,12 +34,15 @@ export function standLaterLooks(root: THREE.Object3D): LaterLooks {
   // An unlit model with see-through texels: a map without one on its field has
   // it in its birds (three/animalArt.ts).
   const model = new THREE.Mesh(new THREE.BoxGeometry(), textureMaterial(TEXEL, false))
-  // A puff: the smoke's, the gas's, the hoofs' and the trails' alike.
+  // A puff: the smoke's, the gas's and the trails' alike.
   const puff = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: buildPuffTexture(), transparent: true, depthWrite: false })
   )
 
-  const looks = [square, model, puff]
+  // A cloud's record: a hoof's puff, a blast, a fuse.
+  const record = new THREE.Sprite(buildFlatSquare())
+
+  const looks = [square, model, puff, record]
   for (const look of looks) {
     look.visible = false
     root.add(look)

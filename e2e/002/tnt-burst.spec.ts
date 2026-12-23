@@ -61,11 +61,13 @@ const MEANS_LIT = 5
  * rising out of its middle hide part of a ring this new. */
 const BAND_FLOOR = 8
 
-/** A spot that turned red: it gained this much red, and its red stands this much
- * over its green and its blue. Row 0's red cloud adds `cloudChannel(16)` = 100 of
- * red alone; row 15's (5,2,0) is laid over and stands under it
- * (e2e/002/bazooka-jets.spec.ts). */
+/** A spot the fireball turned red: this much more red with it than without it, and
+ * hardly any more green. Row 0's red cloud adds `cloudChannel(16)` = 100 of red alone;
+ * row 15's (5,2,0) adds 31 of red and 12 of green a record, however many are stacked
+ * (exe: effects/rows.md; effects/cloud.md, 0x489FF5). A green the picture has at white
+ * already cannot say (e2e/002/bazooka-jets.spec.ts). */
 const RED_GAIN = 20
+const GREEN_SHARE = 0.2
 
 const lobs = (page: Page): Promise<{ x: number; z: number }[]> =>
   page.evaluate(() => {
@@ -156,14 +158,27 @@ const lookAtTheBurst = (page: Page, colour: Rgb): Promise<BurstLook> =>
     colour
   )
 
-/** The same look over the same frozen world, drawn with the effects and without,
- * with no frame between the two — or, for `smoke`, with all of them and with the
- * burst puffs of those colours alone. */
-const withAndWithout = (
+/** The same look over the same frozen world, drawn with all the effects and without
+ * the fireball, with no frame between the two. */
+const withAndWithoutFire = (page: Page, look: BurstLook): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
+  page.evaluate(({ eye, at, fire }) => {
+    const { pow } = window
+    if (!pow || !pow.debug) throw new Error('no battle scene is up')
+    const { debug } = pow
+    debug.paintEffects(true)
+    const lit = debug.pixelsFrom(eye, at, fire)
+    debug.paintFireball(false)
+    const bare = debug.pixelsFrom(eye, at, fire)
+    debug.paintFireball(true)
+    return { lit, bare }
+  }, look)
+
+/** …and with all of them and with the burst puffs of these colours alone. */
+const withAllAndSmoke = (
   page: Page,
   look: BurstLook,
   spots: Pixel[],
-  smoke: Rgb[] = []
+  smoke: Rgb[]
 ): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
   page.evaluate(
     ({ eye, at, spots, smoke }) => {
@@ -227,7 +242,7 @@ test('TNT goes off with a warm ring over the charge, and no red fireball', async
   // The ring is on the canvas: a grenade's row 0 has none to draw.
   const { bursts } = TNT_EFFECT
   if (bursts === undefined) throw new Error('row 15 throws no smoke')
-  const band = await withAndWithout(page, look, look.band, bursts.map((one) => one.colour))
+  const band = await withAllAndSmoke(page, look, look.band, bursts.map((one) => one.colour))
   const gains = band.lit.map((pixel, index) => pixel.map((c, k) => c - band.bare[index][k]))
   const lit = gains.filter((one) => one.every((channel) => channel >= MEANS_LIT))
   expect(lit.length, `the ring's band is not on the canvas: ${JSON.stringify(gains)}`).toBeGreaterThanOrEqual(BAND_FLOOR)
@@ -235,9 +250,10 @@ test('TNT goes off with a warm ring over the charge, and no red fireball', async
   // …and its fireball is not the grenade's red, in the view or in the picture.
   expect(look.fire.length, 'the cloud is in the picture').toBeGreaterThan(0)
   expect(look.redSprites, 'a red fireball sprite went up').toBe(0)
-  const fire = await withAndWithout(page, look, look.fire)
-  const red = fire.lit.filter(([r, g, b], index) => {
-    return r - fire.bare[index][0] >= RED_GAIN && r >= g + RED_GAIN && r >= b + RED_GAIN
+  const fire = await withAndWithoutFire(page, look)
+  const red = fire.lit.filter(([r, g], index) => {
+    const gain = r - fire.bare[index][0]
+    return gain >= RED_GAIN && g < 255 && g - fire.bare[index][1] <= gain * GREEN_SHARE
   })
   expect(red.length, `spots under the cloud gained red: ${JSON.stringify(red)}`).toBe(0)
   await pause(page, false)

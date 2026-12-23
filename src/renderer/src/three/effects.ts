@@ -24,6 +24,7 @@ import type { Cloud } from '../../../lib/game/cloud'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { cloudSprite } from './cloudSprite'
 import type { CloudSprite } from './cloudSprite'
+import { buildFlatSquare } from './flatSquare'
 import { gasSprite } from './gasSprite'
 import { jetSprite } from './jetSprite'
 import { moteSprite } from './moteSprite'
@@ -117,6 +118,9 @@ export interface EffectArt {
   /** Every fireball sprite the last draw put up: what a paint check needs to
    * know where to look (e2e/002/black-smoke.spec.ts). */
   fireball(): readonly DrawnBlob[]
+  /** Show the fireball sprites the last draw laid out, or hide them: in a pause,
+   * the same frozen world with them and without them, and nothing else changed. */
+  paintFireball(live: boolean): void
   /** …and every smoke-jet particle it put up (e2e/002/bazooka-jets.spec.ts). */
   jets(): readonly DrawnJet[]
   /** Show the smoke-jet particles of the listed types the last draw laid out,
@@ -307,17 +311,15 @@ export function createEffectArt(root: THREE.Object3D, height: () => number): Eff
     return gasPuffs[i]
   }
 
-  /** One of a fireball's sprites, blending the way its cloud asks
-   * (`three/cloudSprite.ts`, `LIT`). */
-  const blobAt = (i: number, lit: boolean): THREE.Sprite => {
-    const want = lit ? THREE.AdditiveBlending : THREE.NormalBlending
-    while (blobs.length <= i) blobs.push(newSprite(want))
-    const sprite = blobs[i]
-    if (sprite.material.blending !== want) {
-      sprite.material.blending = want
-      sprite.material.needsUpdate = true
+  /** One of a fireball's sprites: a cloud's flat square, added whatever its
+   * colour (`three/flatSquare.ts`). */
+  const blobAt = (i: number): THREE.Sprite => {
+    while (blobs.length <= i) {
+      const sprite = new THREE.Sprite(buildFlatSquare())
+      root.add(sprite)
+      blobs.push(sprite)
     }
-    return sprite
+    return blobs[i]
   }
 
   /** Lay one puff out, in its own stage's colour (`puffColour`): row 0's is
@@ -353,7 +355,6 @@ export function createEffectArt(root: THREE.Object3D, height: () => number): Eff
     sprite.position.set(shown.x, shown.y, shown.z)
     sprite.scale.set(shown.width, shown.width, shown.width)
     setByteColour(sprite.material.color, shown.colour)
-    sprite.material.opacity = shown.opacity
   }
 
   /** Lay one setter particle out, a streamer's as `moteSprite` has it, a smoke
@@ -395,7 +396,7 @@ export function createEffectArt(root: THREE.Object3D, height: () => number): Eff
       for (const cloud of effect.clouds) {
         for (const blob of cloud.blobs) {
           const shown = cloudSprite(cloud, blob)
-          const sprite = blobAt(b++, shown.lit)
+          const sprite = blobAt(b++)
           sprite.visible = true
           kindle(sprite, shown)
           const { x, y, z } = sprite.position
@@ -459,6 +460,11 @@ export function createEffectArt(root: THREE.Object3D, height: () => number): Eff
   return {
     draw: redraw,
     fireball: () => drawn,
+    paintFireball(live) {
+      blobs.forEach((sprite, n) => {
+        sprite.visible = live && n < drawn.length
+      })
+    },
     jets: () => drawnJets,
     paintJets(types) {
       jetPuffs.forEach((sprite, n) => {
