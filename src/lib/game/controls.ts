@@ -101,10 +101,6 @@ export interface Intent {
   /** Whether the scene should treat fire as having just been PRESSED. Passed
    * wherever `firing` is passed and false everywhere else. */
   fired: boolean
-  /** Where the inventory cursor should step, this change. Zero everywhere but
-   * `inventory`, and the caller is the one that de-edges it — a held key must
-   * not walk the cursor every frame. */
-  cursor: { x: number; y: number }
 }
 
 /** What the game is doing, in the only terms this decision needs. */
@@ -318,8 +314,30 @@ const STILL: Intent = {
   aim: 0,
   sighting: false,
   firing: false,
-  fired: false,
-  cursor: { x: 0, y: 0 }
+  fired: false
+}
+
+/** The four keys that walk the pig and step an open skill menu's cursor. */
+export type CursorKey = 'walkForward' | 'walkBack' | 'turnLeft' | 'turnRight'
+
+/** One step of the skill menu's cursor, in cells. */
+export interface CursorStep {
+  dx: number
+  dy: number
+}
+
+/**
+ * The steps a pass's PRESSES give the skill menu's cursor: up or down, then left
+ * or right. A key held steps once, on the pass it went down; of a pair pressed on
+ * one pass the first is taken, FORWARD or LEFT (0x493096..0x49328E).
+ */
+export function cursorSteps(pressed: (key: CursorKey) => boolean): CursorStep[] {
+  const steps: CursorStep[] = []
+  if (pressed('walkForward')) steps.push({ dx: 0, dy: -1 })
+  else if (pressed('walkBack')) steps.push({ dx: 0, dy: 1 })
+  if (pressed('turnLeft')) steps.push({ dx: -1, dy: 0 })
+  else if (pressed('turnRight')) steps.push({ dx: 1, dy: 0 })
+  return steps
 }
 
 /**
@@ -341,8 +359,8 @@ const STILL: Intent = {
  *   second press sets off what is already in the air. Play found this one the
  *   moment `locked` stopped letting fire through: "пока граната летит — не могу
  *   взорвать её."
- * - **inventory**: nothing drives the pig; the axes step the CURSOR instead, and
- *   the vertical is inverted because forward is up the list.
+ * - **inventory**: nothing that is HELD does anything; the walk keys' presses
+ *   step the cursor (`cursorSteps`).
  * - **starting**: nothing, because the caller never gets this far — the beat's own
  *   rule is that ANY input starts the turn and is then re-read in the set that
  *   follows, so `starting` is resolved away before the axes are asked for
@@ -355,12 +373,6 @@ const STILL: Intent = {
  * - **locked**: nothing at all.
  */
 export function readControls(mode: ControlMode, held: Held): Intent {
-  if (mode === 'inventory') {
-    return {
-      ...STILL,
-      cursor: { x: held.turn, y: held.walk > 0 ? -1 : held.walk < 0 ? 1 : 0 }
-    }
-  }
   // The two sets whose only business is the fire button — and the aim VIEW is
   // not the fire button's to take away.
   //
@@ -398,6 +410,7 @@ export function readControls(mode: ControlMode, held: Held): Intent {
   // resolves the beat and the axes are never asked for in it.
   if (
     mode === 'locked' ||
+    mode === 'inventory' ||
     mode === 'dropping' ||
     mode === 'missing' ||
     mode === 'watching' ||
@@ -418,8 +431,7 @@ export function readControls(mode: ControlMode, held: Held): Intent {
       aim: held.aim !== 0 ? held.aim : held.walk,
       sighting: true,
       firing: held.firing,
-      fired: held.fired,
-      cursor: { x: 0, y: 0 }
+      fired: held.fired
     }
   }
   // …and the STICK walks and turns the pig here, whenever no walk key is
@@ -441,8 +453,7 @@ export function readControls(mode: ControlMode, held: Held): Intent {
     aim: held.aim,
     sighting: held.sighting,
     firing: held.firing,
-    fired: held.fired,
-    cursor: { x: 0, y: 0 }
+    fired: held.fired
   }
 }
 

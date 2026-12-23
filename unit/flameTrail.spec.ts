@@ -20,7 +20,7 @@ import {
 import type { FlameTrail } from '../src/lib/game/flameTrail'
 import { moteSize } from '../src/lib/game/motes'
 import type { Mote } from '../src/lib/game/motes'
-import { liveCount } from '../src/lib/game/particleSlots'
+import { layMote, particleAt } from '../src/lib/game/particleSlots'
 import { TrailId } from '../src/lib/game/trail'
 import type { Random } from '../src/lib/game/random'
 
@@ -140,7 +140,7 @@ test('R2 every update lays the same line from where the flame is now, along the 
   // exe: the arm before the pass (0x48A68F, 0x48A6AB): laid, then aged 9 the
   // same update, as Init's are.
   expect(trail.slots.map((one) => one.age)).toEqual(Array(10).fill(9))
-  expect(liveCount(trail.slots)).toBe(10)
+  expect(trail.live).toBe(10)
 })
 
 test('R2 sixty at most: the eleventh update fills it, the twelfth lays none, the thirteenth reuses the first dead slots', { tag: '@nodata' }, () => {
@@ -151,16 +151,16 @@ test('R2 sixty at most: the eleventh update fills it, the twelfth lays none, the
   const trail = hangFlameTrail(ORIGIN, ALONG_X, STILL)
   const at = (u: number): { x: number; y: number; z: number } => ({ x: u * 149, y: 0, z: 0 })
   for (let u = 1; u <= 10; u++) advanceFlameTrail(trail, at(u), FLAME, STILL)
-  expect(liveCount(trail.slots)).toBe(55)
+  expect(trail.live).toBe(55)
   advanceFlameTrail(trail, at(11), FLAME, STILL)
-  expect([liveCount(trail.slots), trail.slots.length]).toEqual([60, 60])
+  expect([trail.live, trail.slots.length]).toEqual([60, 60])
   // Init's puffs are still drawn at age 99: eleven frames.
   expect(trail.slots[0].age).toBe(99)
   advanceFlameTrail(trail, at(12), FLAME, STILL)
-  expect(liveCount(trail.slots)).toBe(50)
+  expect(trail.live).toBe(50)
   expect(trail.slots.some((one) => one.x >= at(12).x)).toBe(false)
   advanceFlameTrail(trail, at(13), FLAME, STILL)
-  expect(liveCount(trail.slots)).toBe(50)
+  expect(trail.live).toBe(50)
   expect(where(trail.slots.slice(0, 5)).map((one) => one[0])).toEqual([1937, 1962, 1988, 2013, 2039])
   // The first update's five stay dead, and the second's die in this pass.
   expect(trail.slots.slice(5, 15).every((one) => one.age >= 100)).toBe(true)
@@ -169,15 +169,15 @@ test('R2 sixty at most: the eleventh update fills it, the twelfth lays none, the
 test('R2 each spawn is refused by itself at sixty, so a line can come short', { tag: '@nodata' }, () => {
   // exe: 0x48A91C..0x48A923 — the spawn's own test against the 60.
   const trail = hangFlameTrail(ORIGIN, ALONG_X, STILL)
-  for (let n = 0; n < 52; n++) trail.slots.push({ x: -1, y: 0, z: 0, dx: 0, dy: 0, dz: 0, age: 0, kind: PUFF_1A })
-  expect(liveCount(trail.slots)).toBe(57)
+  for (let n = 0; n < 52; n++) layMote(trail, () => particleAt(PUFF_1A, { x: -1, y: 0, z: 0 }))
+  expect(trail.live).toBe(57)
   advanceFlameTrail(trail, { x: 1000, y: 0, z: 0 }, FLAME, STILL)
   expect(where(trail.slots.slice(57))).toEqual([
     [1000, 0, 0],
     [1025, 0, 0],
     [1051, 0, 0]
   ])
-  expect(liveCount(trail.slots)).toBe(60)
+  expect(trail.live).toBe(60)
 })
 
 test('R2 one update in three lays two drops on slot rand() % count, and they fall', { tag: '@nodata' }, () => {
@@ -213,12 +213,14 @@ test('R2 the slot picked may be a dead one: the drops stand where it died', { ta
   const trail: FlameTrail = {
     effect: TRAIL_1B,
     direction: ALONG_X,
+    live: 2,
+    room: TRAIL_1B.cap,
     slots: [dead(-100), dead(-200), dead(-300), dead(-400), dead(-500), dead(-600), dead(-700), dead(-800), live(1), live(2)]
   }
   // The five fill slots 0..4; 5, 6, 7 stay dead; the count is 7, and 0.9
   // picks slot 6, dead at −700.
   advanceFlameTrail(trail, { x: 5000, y: 0, z: 0 }, FLAME, afterLine([0, 0.9]))
-  expect(liveCount(trail.slots)).toBe(9)
+  expect(trail.live).toBe(9)
   expect(trail.slots.slice(5, 7).map((one) => [one.kind.type, one.x, one.y, one.z])).toEqual([
     [0x1b, -700, -35, 9],
     [0x1b, -700, -35, 9]
@@ -244,8 +246,8 @@ test('R2 once the flame is gone it lays nothing more, and what is up fades withi
   const trail = hangFlameTrail(ORIGIN, ALONG_X, STILL)
   advanceFlameTrail(trail, FLAME, FLAME, STILL)
   for (let n = 0; n < 10; n++) advanceFlameTrail(trail, null, null, drawing([0]))
-  expect(liveCount(trail.slots)).toBe(10)
+  expect(trail.live).toBe(10)
   expect(trail.slots.every((one) => one.kind === PUFF_1A)).toBe(true)
   advanceFlameTrail(trail, null, null, STILL)
-  expect(liveCount(trail.slots)).toBe(0)
+  expect(trail.live).toBe(0)
 })

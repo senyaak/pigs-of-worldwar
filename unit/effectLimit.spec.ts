@@ -162,13 +162,14 @@ test('#807 R1: a child in its own parent\'s slot has the rest of the parent\'s u
     const { slot } = parent
     numbers(field, kept)
     field.update(FRAME_SECONDS)
-    const [one] = field.all().filter(({ smoke }) => smoke.length > 0)
-    return { ages: one.smoke.map(({ age }) => age), slot: one.slot === slot }
+    const [one] = field.all().filter(({ number, particles }) => number === null && particles.room === 10)
+    return { ages: one.particles.slots.map(({ age }) => age), slot: one.slot === slot }
   }
   // One slot is free and goes to the cloud, so the burst is given the parent's.
   // exe: 0x48A694, effects/self-destroy.md § The rest of the parent's update runs on the
-  // child — two particle passes in the step it is born, that one and its own.
-  expect(burst(48)).toEqual({ ages: Array(10).fill(2 * 3), slot: true })
+  // child — two particle passes in the step it is born, that one and its own; § The child
+  // reads row −1 — of 17 each, and still the ten the parent's row counts.
+  expect(burst(48)).toEqual({ ages: Array(10).fill(2 * 17), slot: true })
   // With room for both it has its own alone.
   expect(burst(47)).toEqual({ ages: Array(10).fill(3), slot: false })
 })
@@ -187,7 +188,7 @@ test('#807 R1: the walk goes on behind an effect destroyed ahead of it', { tag: 
       .all()
       .filter((one) => one.number === null)
       .map((one) => {
-        const what = one.life !== null ? 'parent' : one.jets.length > 0 ? 'jet' : one.rings.length > 0 ? 'ring' : 'smoke'
+        const what = one.row !== null ? 'parent' : one.jets.length > 0 ? 'jet' : one.rings.length > 0 ? 'ring' : 'smoke'
         return [one.at.x, what, one.frame]
       })
   expect(seen()).toHaveLength(7)

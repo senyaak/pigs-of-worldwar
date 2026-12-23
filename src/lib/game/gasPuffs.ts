@@ -20,8 +20,9 @@
 // Pure, game space (Y-down), stepped in whole exe frames.
 
 import { GasCloud } from './gasCloud'
-import { advanceMotes } from './motes'
-import type { Mote, MoteKind } from './motes'
+import type { MoteKind } from './motes'
+import { layMote, particleAt, stepSlots } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 
@@ -52,19 +53,19 @@ export const GAS_PUFFS: Record<GasCloud, MoteKind> = {
   [GasCloud.Madness]: { ...GAS_PUFF, type: 0x21, colour: [22, 3, 0] }
 }
 
+/** How many it has room for: the count table's thirty for all three (0x487D34..0x488088). */
+export const GAS_ROOM = 30
+
 /** One cloud's puffs in flight. */
-export interface GasPuffs {
+export interface GasPuffs extends ParticleArray {
   kind: MoteKind
-  motes: Mote[]
 }
 
-const still = (kind: MoteKind, at: Point): Mote => ({ x: at.x, y: at.y, z: at.z, dx: 0, dy: 0, dz: 0, age: 0, kind })
-
 /** A cloud as Init leaves it: five puffs on one point, not yet stepped. */
-export const beginGasPuffs = (kind: MoteKind, at: Point): GasPuffs => ({
-  kind,
-  motes: Array.from({ length: GAS_PUFFS_AT_BIRTH }, () => still(kind, at))
-})
+export const beginGasPuffs = (kind: MoteKind, at: Point, array: ParticleArray): GasPuffs => {
+  for (let n = 0; n < GAS_PUFFS_AT_BIRTH; n++) layMote(array, () => particleAt(kind, at))
+  return Object.assign(array, { kind })
+}
 
 /**
  * One exe frame, `tick` being the cloud's own counter after it has gone up: the
@@ -74,9 +75,6 @@ export const beginGasPuffs = (kind: MoteKind, at: Point): GasPuffs => ({
  * (0x48A6D6..0x48A735, then the age's test at 0x48A783).
  */
 export function advanceGasPuffs(one: GasPuffs, tick: number, at: Point, random: Random): void {
-  if (tick < GAS_LAYS_UNTIL) one.motes.push(still(one.kind, at))
-  one.motes = advanceMotes(one.motes, random)
+  if (tick < GAS_LAYS_UNTIL) layMote(one, () => particleAt(one.kind, at))
+  stepSlots(one, random)
 }
-
-/** Whether the last puff has gone, and the cloud with it (0x48A796). */
-export const gasPuffsSpent = (one: GasPuffs): boolean => one.motes.length === 0

@@ -17,6 +17,7 @@
 import * as THREE from 'three'
 import type { Effect } from '../../../lib/game/effects'
 import type { Mote } from '../../../lib/game/motes'
+import { liveMotes } from '../../../lib/game/particleSlots'
 import type { Point } from '../../../lib/game/pose'
 import type { TimImage } from '../api'
 import { moteGlow } from './moteSprite'
@@ -64,7 +65,7 @@ export function createTargetMarkerArt(root: THREE.Object3D, art: TimImage | null
       if (map !== null) {
         for (const { marker } of effects) {
           if (marker === null) continue
-          for (const one of marker.motes) {
+          for (const one of liveMotes(marker.slots)) {
             const shown = moteGlow(one)
             const at = { x: shown.x, y: shown.y, z: shown.z }
             const sprite = spriteAt(map, n++)

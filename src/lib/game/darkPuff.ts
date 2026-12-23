@@ -13,8 +13,9 @@
 // An entry of the battle's list (lib/game/effectField.ts, `dark`). Pure, game space
 // (Y-down), stepped in whole exe frames.
 
-import type { Mote, MoteKind } from './motes'
-import { particleAt } from './particleSlots'
+import type { MoteKind } from './motes'
+import { layMote, particleAt } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 
 /** The effect's id. */
@@ -37,4 +38,6 @@ export const DARK_MOTE: MoteKind = {
 export const DARK_MOTES = 5
 
 /** The puff as Init leaves it at `at`. */
-export const throwDarkPuff = (at: Point): Mote[] => Array.from({ length: DARK_MOTES }, () => particleAt(DARK_MOTE, at))
+export function throwDarkPuff(at: Point, array: ParticleArray): void {
+  for (let n = 0; n < DARK_MOTES; n++) layMote(array, () => particleAt(DARK_MOTE, at))
+}

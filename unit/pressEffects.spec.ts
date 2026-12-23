@@ -38,12 +38,12 @@ interface Scene {
   step: () => void
 }
 
-const nameOf = ({ marker, dark, hung, gas, life }: Effect): string => {
+const nameOf = ({ marker, dark, hung, gas, row }: Effect): string => {
   if (marker !== null) return 'ring'
   if (dark.length > 0) return 'dark'
   if (hung !== null) return hungId(hung.art).toString(16)
   if (gas !== null) return 'gas'
-  return life === null ? 'child' : 'parent'
+  return row === null ? 'marker' : 'parent'
 }
 
 const scene = (seed = 7): Scene => {
@@ -93,7 +93,7 @@ test('#807: a target put down makes the marker, its rings behind it, on whole un
   emit(placed({ x: 500.7, y: -40.7, z: -300.7 }))
   // exe: effects/marker.md — effect 5 is in the list before its Init (0x488539..0x48856A)
   // makes the five 4s, each at its point; the press hands over whole words (0x493A84).
-  expect(names()).toEqual(['parent', 'ring', 'ring', 'ring', 'ring', 'ring'])
+  expect(names()).toEqual(['marker', 'ring', 'ring', 'ring', 'ring', 'ring'])
   for (const { at } of engine.snapshot().effects) expect(at).toEqual({ x: 500, y: -40, z: -300 })
 })
 
@@ -107,7 +107,7 @@ test('#807: what a press makes takes its first step in the battle step of the pr
   const all = engine.snapshot().effects
   expect(all.map((one) => one.frame)).toEqual(Array(7).fill(1))
   // Type 7's age step 1 (0x486D1A), type 8's 5 (0x486D41).
-  expect(all.flatMap((one) => (one.marker === null ? [] : [one.marker.motes[0].age]))).toEqual(Array(5).fill(1))
+  expect(all.flatMap((one) => (one.marker === null ? [] : [one.marker.slots[0].age]))).toEqual(Array(5).fill(1))
   expect(all[6].dark.map((one) => one.age)).toEqual(Array(5).fill(5))
 })
 

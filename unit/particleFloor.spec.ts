@@ -15,8 +15,9 @@
 import { test, expect } from '@playwright/test'
 
 import type { BurstStage, HitEffect } from '../src/lib/game/effects'
-import { MOTE_DEAD, advanceMotes, moteSpent, stepMote } from '../src/lib/game/motes'
+import { MOTE_DEAD, moteSpent, stepMote } from '../src/lib/game/motes'
 import type { Mote, MoteKind } from '../src/lib/game/motes'
+import { stepSlots } from '../src/lib/game/particleSlots'
 import { loneEffect } from './loneEffect'
 
 /** exe: 0x48A75A — `cmp word [y], 0xEC78`, −5000, the exe's y up-positive. */
@@ -43,23 +44,29 @@ const falling = (above: number, fall: number): Mote => ({
   kind: STILL
 })
 
+/** How many an effect with this one alone has up after a pass over it. */
+const leftOf = (one: Mote): number => {
+  const array = { slots: [one], live: 1, room: 1 }
+  stepSlots(array, noDraw)
+  return array.live
+}
+
 test('R1: a mote that falls under exe y −5000 is retired that step, young as it is', { tag: '@nodata' }, () => {
   // exe: effects/streamers.md step 3, 0x48A75A..0x48A762 — the age goes to 100 on
   // the step the y passes the floor, and the pass retires it (0x48CB60).
-  const motes = [falling(1, 2)]
-  expect(advanceMotes(motes, noDraw)).toEqual([])
+  const one = falling(1, 2)
+  expect(leftOf(one)).toBe(0)
   // Its age of 10 would have kept it ninety more steps; the retire writes 100
   // (exe: 0x48CB60, effects/streamers.md step 4).
-  expect(motes[0].age).toBe(MOTE_DEAD)
+  expect(one.age).toBe(MOTE_DEAD)
 })
 
 test('R1: a mote on exactly exe y −5000 lives; one unit past it does not', { tag: '@nodata' }, () => {
   // exe: 0x48A760 — `jge`: a y of −5000 is not under the floor, −5001 is.
   const on = falling(1, 1)
-  expect(advanceMotes([on], noDraw)).toEqual([on])
+  expect(leftOf(on)).toBe(1)
   expect(on.y).toBe(FLOOR)
-  const past = falling(1, 2)
-  expect(advanceMotes([past], noDraw)).toEqual([])
+  expect(leftOf(falling(1, 2))).toBe(0)
 })
 
 test('R1: the floor is the per-frame step itself, so a flame trail\'s drops take it too', { tag: '@nodata' }, () => {

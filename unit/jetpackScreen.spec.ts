@@ -44,7 +44,7 @@ import type { Exhaust } from '../src/lib/game/packSmoke'
 import { DARK_MOTE, DARK_MOTES, DARK_PUFF_ID } from '../src/lib/game/darkPuff'
 import { MOTE_DEAD, moteWidth } from '../src/lib/game/motes'
 import type { Mote, MoteKind } from '../src/lib/game/motes'
-import { liveCount, liveMotes } from '../src/lib/game/particleSlots'
+import { liveMotes } from '../src/lib/game/particleSlots'
 import { PUFF_14 } from '../src/lib/game/trail'
 import { moteSprite } from '../src/renderer/src/three/moteSprite'
 import { PROJECTILE_MODEL, SPAWNED_MODELS } from '../src/lib/game/ammo'
@@ -185,7 +185,7 @@ test('R2 the exhaust lays six grey and four dark a frame, and moves with the pac
   // 10), twenty for the dark (5), the one they were laid in counted.
   const lives = (exhaust: Exhaust): number => {
     let frames = 1
-    for (; liveCount(exhaust.slots) > 0; frames++) advanceExhaust(exhaust, null, STILL)
+    for (; exhaust.live > 0; frames++) advanceExhaust(exhaust, null, STILL)
     return frames
   }
   expect([lives(jet), lives(smoke)]).toEqual([MOTE_DEAD / 10, MOTE_DEAD / 5])

@@ -42,10 +42,10 @@ interface Scene {
 
 /** What an entry is, by what it carries; a landing's ring stands in the list as the
  * parent that has yet to build it. */
-const nameOf = ({ hoof, puff, life }: Effect): string => {
+const nameOf = ({ hoof, puff, row }: Effect): string => {
   if (hoof !== null) return `hoof ${hoof.id.toString(16)}`
   if (puff !== null) return `puff ${puff.id.toString(16)}`
-  return life === null ? 'child' : 'parent'
+  return row === null ? 'child' : 'parent'
 }
 
 const scene = (map = 'SPEC'): Scene => {
@@ -163,7 +163,7 @@ test('#807: a puff takes its first step in the battle step that made it', { tag:
   // exe: effects/child-first-update.md § The two cases — the walk that updates the pig
   // comes to its puff. effects/hurt-smoke.md — Init's particle and tick 1's
   // (0x48AB3D), each a step of 15 old (0x48A783).
-  expect(puff.motes.map((one) => one.age)).toEqual([15, 15])
+  expect(puff.slots.map((one) => one.age)).toEqual([15, 15])
 })
 
 test('#807: a mad pig that smokes lets its smoke go before its steam', { tag: '@nodata' }, () => {

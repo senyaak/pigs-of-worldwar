@@ -32,8 +32,9 @@
 // Pure, game space (Y-down), stepped in whole exe frames. Positions are kept
 // unrounded: the remake's are not the exe's 16-bit words.
 
-import type { Mote, MoteKind } from './motes'
-import { layMote, particleAt, stepSlots } from './particleSlots'
+import type { MoteKind } from './motes'
+import { layMote, particleArray, particleAt, stepSlots } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 
@@ -141,11 +142,10 @@ const ALONG: Readonly<Record<AlongId, TrailEffect>> = {
 /** The trail effect of an id that lays along the way it came. */
 export const trailEffect = (id: AlongId): TrailEffect => ALONG[id]
 
-/** One trail: its particles' slots, and where the effect stood last frame — the
+/** One trail: its particles, and where the effect stood last frame — the
  * engine's `[+0xB0..0xB4]`. */
-export interface Trail {
+export interface Trail extends ParticleArray {
   effect: TrailEffect
-  slots: Mote[]
   last: Point
 }
 
@@ -153,11 +153,10 @@ export interface Trail {
  * The effect is made, standing at `at`: Init lays its one particle there, and
  * that is where the first update measures the way it came from.
  */
-export const hangTrail = (effect: TrailEffect, at: Point): Trail => ({
-  effect,
-  slots: [particleAt(effect.puff, at)],
-  last: { x: at.x, y: at.y, z: at.z }
-})
+export const hangTrail = (effect: TrailEffect, at: Point, array: ParticleArray = particleArray(effect.room)): Trail => {
+  layMote(array, () => particleAt(effect.puff, at))
+  return Object.assign(array, { effect, last: { x: at.x, y: at.y, z: at.z } })
+}
 
 /** The arm: where this frame's particles go along the way from `last` to `now`, in
  * the order they are laid. */
@@ -185,9 +184,9 @@ const along = (effect: TrailEffect, last: Point, now: Point): Point[] => {
  */
 export function advanceTrail(trail: Trail, at: Point | null, random: Random): void {
   if (at !== null) {
-    const { puff, room } = trail.effect
-    for (const point of along(trail.effect, trail.last, at)) layMote(trail.slots, room, () => particleAt(puff, point))
+    const { puff } = trail.effect
+    for (const point of along(trail.effect, trail.last, at)) layMote(trail, () => particleAt(puff, point))
     trail.last = { x: at.x, y: at.y, z: at.z }
   }
-  stepSlots(trail.slots, random)
+  stepSlots(trail, random)
 }
