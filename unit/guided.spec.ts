@@ -75,8 +75,6 @@ const field = (...at: { x: number; z: number }[]): Pig[] => {
 /** How high over the ground the stub hand holds the muzzle. */
 const HAND = 300
 
-/** No crate anywhere. */
-
 interface RigOptions {
   roll?: number
   wet?: boolean

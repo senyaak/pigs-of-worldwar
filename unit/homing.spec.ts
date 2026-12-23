@@ -75,8 +75,6 @@ const field = (...at: { x: number; z: number }[]): Pig[] => {
   return game.players.flatMap((player) => player.pigs)
 }
 
-/** No crate anywhere. */
-
 interface RigOptions {
   roll?: number
   wet?: boolean
