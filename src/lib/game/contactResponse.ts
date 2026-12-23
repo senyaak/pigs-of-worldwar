@@ -27,8 +27,9 @@ export const PROJECTILE_MASS = 30
  * `s = 17.5·√3` (a box of side 35, 0x4A8ED5..0x4A8EF9, halved by 0x402290) on
  * all three axes, and 0x4125C0 writes a solid box's `3 / (m·(b² + c²))`
  * (0x4125C0..0x412730). Every kind but 12 and 40, whose boxes are 100 and 32,
- * and the laid charges, whose collider recomputes it
- * (`weapons/fire/static-contact-response.md` § The projectile body's own
+ * and those whose collider is a box, which recomputes it from its own sides
+ * (0x4AA8C3..0x4AA931; `movement/box-inertia.md`,
+ * `weapons/fire/static-contact-response.md` § The projectile body's own
  * numbers). The same on every axis, so the world inverse inertia 0x412740 is
  * this times the identity however the body is turned.
  */
@@ -89,8 +90,9 @@ export const product = (one: Bounciness, other: Bounciness): Bounciness => ({
   restitution: one.restitution * other.restitution
 })
 
-/** A torque over a projectile's inertia. */
-const PROJECTILE: Inertia = {
+/** A torque over the inertia a projectile is born with, which one whose collider
+ * is a sphere or the null point keeps. */
+export const PROJECTILE: Inertia = {
   mass: PROJECTILE_MASS,
   spinOf: (torque) => scale(torque, PROJECTILE_INVERSE_INERTIA)
 }
@@ -160,8 +162,16 @@ export function takeImpulse(body: Motion, lever: Point, impulse: Velocity, inert
 
 /** A projectile's response: the impulse, taken whole (slot +0x2C, 0x414480). Against
  * a body that is awake too it is 0x4139B0's arm, the same formula with the other's
- * speed and mass in it (0x413A44..0x413FEB). */
-export function respondToSurface(body: Motion, touch: Touch, pair: Bounciness, against: Against | null = null): Motion {
-  const impulse = surfaceImpulse(body, touch, pair, PROJECTILE, against)
-  return impulse === null ? body : takeImpulse(body, touch.lever, impulse, PROJECTILE, 1)
+ * speed and mass in it (0x413A44..0x413FEB). `inertia` is a box's own when that is
+ * its collider (0x4AA8C3..0x4AA931, `movement/box-inertia.md`; lib/game/propBody.ts,
+ * `inertiaOf`). */
+export function respondToSurface(
+  body: Motion,
+  touch: Touch,
+  pair: Bounciness,
+  against: Against | null = null,
+  inertia: Inertia = PROJECTILE
+): Motion {
+  const impulse = surfaceImpulse(body, touch, pair, inertia, against)
+  return impulse === null ? body : takeImpulse(body, touch.lever, impulse, inertia, 1)
 }

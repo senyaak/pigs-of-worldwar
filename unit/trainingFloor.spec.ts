@@ -35,6 +35,7 @@ import { createFreeze } from '../src/lib/game/freeze'
 import { createMadness } from '../src/lib/game/madness'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { TILE_WATER } from '../src/lib/formats/pmg'
+import { UNTURNED } from '../src/lib/game/projectileBody'
 import { terrain } from './fixture'
 
 const FULL_HEALTH = 90
@@ -142,6 +143,7 @@ const CAUSES: Record<Cause, (pig: Pig, emit: Emit) => void> = {
       gravityCount: 0,
       launchHold: 0,
       spin: { x: 0, y: 0, z: 0 },
+      axes: UNTURNED,
       resting: false,
       unturned: false,
       doused: false,

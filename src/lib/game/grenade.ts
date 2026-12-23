@@ -35,8 +35,11 @@ import type { Bounciness, Velocity } from './ballistics'
 import { launchSpeed } from './gauge'
 import { AIM_UNITS } from './aim'
 import { GasCloud } from './gasCloud'
-import { product, respondToSurface } from './contactResponse'
-import type { Against, Touch } from './contactResponse'
+import { PROJECTILE, product, respondToSurface } from './contactResponse'
+import type { Against, Inertia, Touch } from './contactResponse'
+import { birthAxes } from './projectileBody'
+import type { Axes } from './projectileBody'
+import { birthPose } from './projectilePose'
 import { startSink } from './waterSink'
 import type { Sink } from './waterSink'
 import type { Fan } from './bulletFan'
@@ -1151,8 +1154,15 @@ export interface Lobbed {
   launchHold: number
   /** Its body's spin, `[body+0x94]`, a turn a second about each axis: zero at
    * birth (0x412430..0x412448), written by a contact's response (0x414480)
-   * and losing 5% a frame (0x4147D0). Only the contacts read it. */
+   * and losing 5% a frame (0x4147D0). The contacts read it, and it turns
+   * `axes`. */
   spin: Velocity
+  /** Its body's 3×3 as the physics has it, for a row that turns to its flight:
+   * born in its aim's pose (0x432371), turned each frame's end to that frame's
+   * movement (0x4361F2..0x436297) and by its spin in the next frame's step
+   * before anything is touched (0x4147D0). So what it touches in a frame it
+   * touches lying along the frame before (lib/game/lobs.ts, `fly`). */
+  axes: Axes
   /** Whether a landing has STILLED it: a laid thing where it first touched
    * (`layDown`, lib/game/lobs.ts; `weapons/laid-charge-rest.md`), off the
    * step with only its fuse running. A grenade never is: nothing stills it
@@ -1237,6 +1247,7 @@ export function lob(
     gravityCount: 0,
     launchHold: 0,
     spin: { x: 0, y: 0, z: 0 },
+    axes: birthAxes(birthPose(aim, heading)),
     resting: false,
     unturned: false,
     doused: false,
@@ -1403,17 +1414,25 @@ export function bounceLob(
    * reason a grenade behaves differently on stone and on sand. */
   tileType: number,
   /** What the projectile brings — its row's own pair (`lobBounce`). */
-  self: Bounciness
+  self: Bounciness,
+  /** How it answers a torque: a box's own, else what every projectile is born with. */
+  inertia: Inertia = PROJECTILE
 ): void {
-  answerContact(shot, touch, product(self, lobSurface(tileType)))
+  answerContact(shot, touch, product(self, lobSurface(tileType)), null, inertia)
 }
 
 /** One contact of `shot` whatever it touched, `pair` the two materials multiplied
  * and `against` the other body when it is awake: the response, written into its
  * velocity and its spin. */
-export function answerContact(shot: Lobbed, touch: Touch, pair: Bounciness, against: Against | null = null): void {
+export function answerContact(
+  shot: Lobbed,
+  touch: Touch,
+  pair: Bounciness,
+  against: Against | null = null,
+  inertia: Inertia = PROJECTILE
+): void {
   const motion = { velocity: { x: shot.vx, y: shot.vy, z: shot.vz }, spin: shot.spin }
-  const after = respondToSurface(motion, touch, pair, against)
+  const after = respondToSurface(motion, touch, pair, against, inertia)
   shot.vx = after.velocity.x
   shot.vy = after.velocity.y
   shot.vz = after.velocity.z

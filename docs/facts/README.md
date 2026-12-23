@@ -128,6 +128,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [water.md](water.md) — water is see-through art, how it is drawn, and when a thrown thing skips off it
 - [weapons/air-strike.md](weapons/air-strike.md) — the air strike is aimed in the targeting view, and the airship flies in, bombs and flies out
 - [weapons/airburst.md](weapons/airburst.md) — the airburst bursts on contact and throws five sub-shells
+- [weapons/bazooka-on-water.md](weapons/bazooka-on-water.md) — the bazooka's rocket is lifted onto the water by its box, skims it frame after frame, and is doused under 150
 - [weapons/blast.md](weapons/blast.md) — what a blast does to a pig, and where the remake is short of it
 - [weapons/bursts.md](weapons/bursts.md) — the rifle burst, the machine guns, the flame thrower and the pillbox's two guns loose a burst a press
 - [weapons/cluster-air-strike.md](weapons/cluster-air-strike.md) — the cluster air strike is the air strike with three fire bombs that burst in the air into twelve droplets
@@ -142,6 +143,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/jetpack.md](weapons/jetpack.md) — the jetpack rides a straight line, falls, and bursts or lets go
 - [weapons/laid-charge.md](weapons/laid-charge.md) — a laid TNT is born in front of its layer, drops or is lifted onto what is under it, and lies level, unturned; an explosion throws it
 - [weapons/lob-bounce.md](weapons/lob-bounce.md) — a thrown grenade is a sphere of 64 that bounces, spins and rolls by the exe's contact response
+- [weapons/lob-map-edge.md](weapons/lob-map-edge.md) — anything thrown or lobbed goes off at the map's edge, in the air; on the ground there it is held
 - [weapons/lob-pig.md](weapons/lob-pig.md) — a thrown lob bounces off a pig without bursting or hurting it, and passes its thrower for ten frames
 - [weapons/may-act.md](weapons/may-act.md) — when a pig may press FIRE, aim or be given FIRE by the computer, and what a refused press loses
 - [weapons/mines.md](weapons/mines.md) — what a projectile, or a thrown pig, does to a mine in the ground

@@ -150,7 +150,9 @@ function fireAndPress(
       query: terrain(() => 0),
       obstacles: new ObstacleField([]),
       mines: { tread: () => false } as never,
-      pose: { boneToWorld: () => ({ x: 0, y: -300, z: 0 }) },
+      // By the map's near side: a shell at full charge flies past its far edge
+      // from the middle, and goes off there (0x43614C).
+      pose: { boneToWorld: () => ({ x: 0, y: -300, z: -14000 }) },
       random: () => 0
     },
     (event) => {
