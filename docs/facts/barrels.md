@@ -28,9 +28,11 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   `turretRange`). The tilt is the mount's (`Building.tilt`, lib/game/indoors.ts)
   and follows the aim of whoever is inside while they hold a weapon that aims:
   one of the five emplaced skills, or the MEDIC DART or MEDICINE BALL of a
-  computer's medic ([heal.md](heal.md)). Anything else levels it, and so does
-  putting the weapon away, at a turn's end too (`weapons/emplaced.md` 0x440200,
-  `objects/barrels.md` 0x4692AE, 0x469317).
+  computer's medic ([heal.md](heal.md)). Putting a weapon away that is out levels
+  it, at a turn's end too and as the last round is fired (`objects/barrels.md`
+  0x4692AE, 0x469317), and so does the pitch key over a weapon that does not aim
+  (`weapons/emplaced.md` 0x440200). With nothing out it stays where it is: up after
+  the last MEDICINE BALL ([heal.md](heal.md)). `lib/game/battle/weaponOut.ts`.
 
 - `[exe]` **Taking a gun up JUMPS the barrel** with no movement in between:
   level for the pillbox's 45 and 46, 45° up for everything else

@@ -27,7 +27,7 @@ import type { Cadence, Projectile, Shot } from './projectile'
 import { contains } from './orientedBox'
 import { PIG_HALF, pigBoxOn } from './pigBox'
 import { boxesMet } from './boxesMet'
-import type { Obstruction } from './obstacles'
+import type { Obstacle, Obstruction } from './obstacles'
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { AIM_UNITS } from './aim'
 import type { Random } from './random'
@@ -38,7 +38,7 @@ import { PieceHit, takeDamage } from './pieceDamage'
 import { originY } from './body'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
-import { clearsCarrier, shotAim, shotHeading } from './barrel'
+import { clearsCarrier, isEmplaced, shotAim, shotHeading } from './barrel'
 import type { Mounted } from './barrel'
 import type { Pig } from './game'
 import { roundOnHull } from './hullDamage'
@@ -420,6 +420,30 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     emit({ kind: 'hit', pig: pig.id, by: HitBy.Projectile })
   }
 
+  /**
+   * …and whatever BOX stopped a round takes the hit, if that box is something
+   * that breaks.
+   *
+   * Play: "пуля врезается в манекен и ничего не происходит — там что-то с
+   * регистрацией попаданий." A DUMMY is BOTH a collision box (128 × 512 × 256)
+   * and a target, and a box that only stopped the round left the dummy to the
+   * point test in `meets`, which the round never reached. So the box is asked WHICH
+   * record it is: a bullet is stopped by geometry, and the geometry's owner
+   * takes the damage. The first one alone: the touch puts the round in state
+   * 6, and its handler does nothing for another after that (0x4382C2).
+   */
+  const stoppedBy = (shot: Shot, stopper: Obstacle, touchHurts: boolean): ShotEnd => {
+    const at = standing.findIndex((one) => one.id === stopper.id)
+    if (at >= 0 && world.present(stopper.id) && touchHurts) breakInto(at, shot.skill)
+    // A HULL takes the round's own row whole, if its kind hurts one
+    // (`Projectile::OnHit` 0x43832D, lib/game/hullDamage.ts).
+    if (world.hulls) world.hulls.shot(stopper.id, shot.skill)
+    // …and so does a drum or an empty crate, which are boxes here.
+    const bite = roundOnHull(shot.skill)
+    if (bite !== null) world.crates?.hurt(stopper.id, bite)
+    return 'hard'
+  }
+
   /** What a round meets standing on the landscape, where it now is, come there
    * `from`: a box, a pig, a dummy. */
   const meets = (shot: Shot, from: Point): ShotEnd | null => {
@@ -434,32 +458,17 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       own === null
         ? { point: { x: shot.x, y: shot.y, z: shot.z } }
         : bodyOf(own.kind, shot, flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? UNTURNED)
-    /**
-     * **…and whatever BOX stopped it takes the hit, if that box is something
-     * that breaks.**
-     *
-     * Play: "пуля врезается в манекен и ничего не происходит — там что-то с
-     * регистрацией попаданий." A DUMMY is BOTH a collision box (128 × 512 × 256)
-     * and a target, and a box that only stopped the round left the dummy to the
-     * point test below, which the round never reached. So the box is asked WHICH
-     * record it is: a bullet is stopped by geometry, and the geometry's owner
-     * takes the damage. The first one alone: the touch puts the round in state
-     * 6, and its handler does nothing for another after that (0x4382C2).
-     */
-    const { boxes } = boxesMet(world.obstacles, shape, from, (id) => clearsCarrier(shot.carrier, id, shot.age))
-    /** What it takes off a hull, a crate or a drum (lib/game/hullDamage.ts). */
+    /** The mount a dart is leaving is asked at its frame's end (`leavesSeat`). */
+    const within = flights.get(shot.id)?.within
+    const { boxes } = boxesMet(
+      world.obstacles,
+      shape,
+      from,
+      (id) => id === within || clearsCarrier(shot.carrier, id, shot.age)
+    )
+    if (boxes.length > 0) return stoppedBy(shot, boxes[0], touchHurts)
+    /** What it takes off a crate or a drum (lib/game/hullDamage.ts). */
     const bite = roundOnHull(shot.skill)
-    if (boxes.length > 0) {
-      const [stopper] = boxes
-      const at = standing.findIndex((one) => one.id === stopper.id)
-      if (at >= 0 && world.present(stopper.id) && touchHurts) breakInto(at, shot.skill)
-      // A HULL takes the round's own row whole, if its kind hurts one
-      // (`Projectile::OnHit` 0x43832D, lib/game/hullDamage.ts).
-      if (world.hulls) world.hulls.shot(stopper.id, shot.skill)
-      // …and so does a drum or an empty crate, which are boxes here.
-      if (bite !== null) world.crates?.hurt(stopper.id, bite)
-      return 'hard'
-    }
     // …and a CRATE, a body like any other (0x4382EB → 0x438462): the round ends
     // on it, hurts it (0x43832D, lib/game/pickupDamage.ts), and one still under its
     // canopy drops (0x4665B1).
@@ -619,8 +628,24 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     shot.sink = startSink(shot)
   }
 
+  /**
+   * A dart fired out of a seat, at the end of its first frame, against the mount it
+   * started in.
+   *
+   * `[exe]` Nothing takes that hull out of the physics (0x47AC0F raises the pig's own
+   * body bit alone), and the point is asked once, about the whole frame
+   * (`movement/sweep-point-mover.md`): ending inside, it is met (0x4063A2..0x40645C),
+   * as is one that began under the bottom and went in through it; going out, it is
+   * not. So a dart aimed steeply, or up at all from under the bottom, ends in its own
+   * tank: the exe's defect, built as it is (docs/facts/exe-fixes.md).
+   */
+  const leavesSeat = (shot: Shot, from: Point, mount: Obstacle['id']): ShotEnd | null => {
+    const { boxes } = boxesMet(world.obstacles, { point: { x: shot.x, y: shot.y, z: shot.z } }, from, (id) => id !== mount)
+    return boxes.length > 0 ? stoppedBy(shot, boxes[0], true) : null
+  }
+
   /** A dart's air test and ground, for lib/game/dart.ts. */
-  const dartWorld: DartWorld = { query: world.query, mines: world.mines, meets, reach: SUBSTEP }
+  const dartWorld: DartWorld = { query: world.query, mines: world.mines, meets, leaves: leavesSeat, reach: SUBSTEP }
 
   /** Where this pig's barrel is now — or null when it cannot be found. A
    * burst asks again for every round: the exe works the muzzle out of bone 5
@@ -739,8 +764,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (!shot) throw new Error(`skill ${skill} is not a gun`)
       shot.id = named++
       shot.owner = pig.id
-      if (mounted) shot.carrier = mounted.carrier
-      if (isDart(row)) flights.set(shot.id, launchDart(shot))
+      // A mount's own gun passes through it on the way out; a pig's own does not.
+      const own = mounted !== undefined && !isEmplaced(skill)
+      if (mounted && !own) shot.carrier = mounted.carrier
+      if (isDart(row)) flights.set(shot.id, launchDart(shot, own ? mounted.carrier : undefined))
       // **THE MUZZLE IS THE FLIGHT'S FIRST POINT, AND IT IS TESTED.** A
       // pistol's barrel sits ~115 world units past the hand bone and the
       // hand rides forward in the firing pose, so fired point-blank the

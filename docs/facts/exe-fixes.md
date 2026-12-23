@@ -1195,19 +1195,36 @@ and a mistake in it stops it. The remake handles every defect the same way
   `effects/hoof-print.md` § Type 3; #764. Built as the exe has it: `hoofprintOf`
   in `lib/game/hoofprint.ts`, pinned by `unit/hoofprint.spec.ts` R3. The value a
   patch would use is the stepping pig's own `[pig+0x382]`. No patch is written.
-- **A medic's dart or ball out of a tank leaves 45° under its aim.** Taking the
-  weapon up in a vehicle lifts the barrel by 0x200 and leaves the pig's own aim
-  where it was (0x4691B1..0x469250), the computer aims by the barrel (0x448D3D),
-  and the round leaves at the pig's own (0x47ACB0, 0x47B24E). Source:
-  `weapons/heal-from-vehicle.md` § The computer's aim with 17 and 33; #867. Built
-  as the exe has it: `lib/game/seatShot.ts`, pinned by
+- **A medic's dart or ball out of a tank leaves off its aim.** Taking the weapon up
+  in a vehicle lifts the barrel to 0x200 and leaves the pig's own aim where it was
+  (0x4691B1..0x469250), the computer aims by the barrel (0x448D3D), and the round
+  leaves at the pig's own (0x47ACB0, 0x47B24E): 45° under for a pig that got in level,
+  and by whatever its aim has kept since otherwise, from a last ball thrown on foot or
+  from an earlier draw in the seat. Source: `weapons/heal-from-vehicle.md` § The
+  computer's aim with 17 and 33; #867. Built as the exe has it:
+  `lib/game/ownAim.ts` and `lib/game/seatShot.ts`, pinned by
   `unit/healFromVehicle.spec.ts` R4 ([heal.md](heal.md)). A patch would hand the
   round the barrel's angle. None is written.
+- **A tank's gun stays up after the last MEDICINE BALL.** The throw takes the weapon
+  out of the hand itself (0x47B287..0x47B298), so the put-away at the clip's end and at
+  the turn's leaves before it lowers the turret (0x4692B6..0x4692BD), until a weapon
+  drawn there is put away. Source: `weapons/heal-from-vehicle.md` § The clip runs in the
+  vehicle; #867. Built as the exe has it: `letGo` in `lib/game/ownAim.ts`, pinned by
+  `unit/healFromVehicle.spec.ts` R4. A patch would lower the turret with the hand
+  emptied. None is written.
+- **A medic's dart ends in the tank it is fired from, or under the ground.** It starts
+  at the bottom of the hull, 96 under flat ground (0x47A0DC), and nothing takes the
+  hull out of the physics (0x47AC0F). Aimed steeply it is met by its own tank
+  (0x4063A2..0x40645C), and level or down it flies on under the ground. Source:
+  `weapons/heal-from-vehicle.md` § The round and its own hull; #867. Built as the exe
+  has it: `SEAT_HAND` in `lib/game/seatShot.ts` and `leavesSeat` in
+  `lib/game/bullets.ts`, pinned by `unit/healFromVehicle.spec.ts` R4. A patch would
+  start the round at the muzzle. None is written.
 - **A weak MEDICINE BALL bounces about inside the tank it was thrown from.** The
   throw takes the pig's own body out of the physics and not the hull's
-  (0x47B1DB), and no sweep asks whose a shot is (0x406660). A ball slow enough to
-  be near a wall as a frame ends is turned back from the inside; a full throw is
-  past the wall before it is asked. Source: `weapons/heal-from-vehicle.md` § The
+  (0x47B1DB), and no sweep asks whose a shot is (0x406660). The least throw at a level
+  aim is turned back by the nose from the inside, in a TANK and an AM_TANK alike; one of
+  half the gauge or more is out. Source: `weapons/heal-from-vehicle.md` § The
   round and its own hull; #867. Built as the exe has it: `meetSeat` in
   `lib/game/lobs.ts`, pinned by `unit/healFromVehicle.spec.ts` R4. A patch would
   pass over the thrower's own hull. None is written.

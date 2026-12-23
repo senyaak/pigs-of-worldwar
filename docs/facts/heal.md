@@ -107,13 +107,45 @@
 - `[exe]` **The MEDIC DART and the MEDICINE BALL leave a tank from its middle,
   not from its gun.** Taking either up lifts the gun to 45°
   (0x469228..0x469250; [barrels.md](barrels.md)), but the round leaves the
-  hidden pig's hand, at the hull's middle, along the hull's heading and at the
-  pig's OWN aim (0x47A0A7, 0x47ACB0, 0x47B24E), which the draw does not move.
-  The pitch keys move both by the same change (0x46A821, 0x46A8B6), so the round
-  leaves 45° under the gun it was aimed with
-  ([exe-fixes.md](exe-fixes.md)). The gun drops as the last dart is fired
-  (0x46A4CB..0x46A4FB), at the end of the last ball's throw
-  (0x46E3EE..0x46E40D), and otherwise as the turn puts the weapon away
-  (0x469317..0x46932B). `weapons/heal-from-vehicle.md`.
-  `lib/game/seatShot.ts`, `lib/game/battle/gun.ts`,
+  hidden pig's hand, the pig standing at the hull's middle, along the hull's
+  heading and at the pig's OWN aim (0x47A0A7, 0x47ACB0, 0x47B24E). The ball starts
+  35 behind the middle and 160 over it, the dart 143 ahead and 192.5 under it, the
+  hull's very bottom (`weapons/heal-from-vehicle.py`); a dart fired in the turn the
+  pig got in starts 8 less to the side in the exe, which is not told apart (`[gap]`).
+  `weapons/heal-from-vehicle.md`. `lib/game/seatShot.ts`,
   `unit/healFromVehicle.spec.ts` R4.
+
+- `[exe]` **The pig's own aim outlives its seat, and is not the gun's.** One byte
+  says whether the weapon is out, `[pig+0x2FD]`, and one angle is the pig's,
+  `[pig+0x304]`. A draw on foot sets the angle, level for a gun and 45° up for the
+  rest, and a put-away on foot levels it; in a vehicle the draw lifts the gun to 45°
+  and the put-away lowers it, and neither writes the pig's angle. The pitch keys
+  move both by the same change (0x46A821, 0x46A8B6). So the first round a pig fires
+  after getting in level leaves 45° under the gun it was aimed with, and one after
+  the weapon was taken up again there by 45° less what the pig's angle has kept
+  ([exe-fixes.md](exe-fixes.md)). Getting in and out writes nothing.
+  `lib/game/ownAim.ts`, `lib/game/battle/weaponOut.ts`,
+  `unit/healFromVehicle.spec.ts` R4.
+
+- `[exe]` **The last MEDICINE BALL leaves the gun up.** The throw of a last round
+  takes the weapon out of the hand itself (0x47B287..0x47B298), and every put-away
+  after it asks for that byte and leaves (0x46915C, 0x4692B6): the gun stays where it
+  was, into later turns, until a weapon drawn in that vehicle is put away. On foot
+  the pig's own angle stays the same way, and is carried in. A charge laid, a turn's
+  second mine and the calls of 58 and 59 do as much. The last dart's put-away finds
+  the weapon out, and lowers the gun in the step it is fired (0x46A4CB..0x46A4FB); a
+  mount's own shells do the same, and the pillbox's 45 and 46 at the end of the burst
+  (0x479E96..0x479EC3). `weapons/heal-from-vehicle.md` § The clip runs in the vehicle.
+  A hit that knocks the weapon out of the hand lowers the byte too (0x4723DE,
+  0x472439, 0x472494): `[gap]`, the remake puts the weapon away there.
+  `lib/game/battle/weaponOut.ts`, `unit/healFromVehicle.spec.ts`.
+
+- `[exe]` **Both rounds can meet the tank they leave.** Nothing takes the hull out of
+  the physics (0x47AC0F, 0x47B1DB), and it is asked once a frame. The dart ends in it
+  when its first frame ends inside: aimed from 46° up in a TANK, from 54° in an
+  AM_TANK; and on ground that lies high, where its start is cut to just under the
+  bottom, at any aim over level. It also starts under flat ground, so fired level or
+  down it goes on under it and heals nobody. The least throw of the ball at a level aim
+  comes back off the nose of either; half the gauge is out. `lib/game/lobs.ts`
+  (`meetSeat`), `lib/game/bullets.ts` (`leavesSeat`), `unit/healFromVehicle.spec.ts`
+  R4.

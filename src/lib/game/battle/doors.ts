@@ -27,6 +27,7 @@ import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
 import { glideOn } from './doorClip'
 import { footingAt } from './handover'
+import { stowWeapon } from './weaponOut'
 
 /** The door's skill for a mount of this class: 60 VEHICLE INOUT or 61
  * BUILDING INOUT, the one the door button puts in hand (0x492F6C..0x492F84). */
@@ -109,6 +110,9 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     state.doorRequested = false
     const within = indoors.inside(acting)
     if (within) {
+      // The hands are emptied inside, before the clip (0x492F61). On the way in the
+      // hands' own step does it, on foot, as the climb begins.
+      stowWeapon(core, acting)
       // OUT: he is put back on the picture at the mount's own middle, turned the
       // way the arm turns him, and goes from the clip's first marker — there is no
       // crouch on the way out. `leave` hands back the footing he walked in on,

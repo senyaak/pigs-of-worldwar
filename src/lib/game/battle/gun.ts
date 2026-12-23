@@ -4,14 +4,13 @@
 // pig sits in tilted with its aim (lib/game/barrel.ts) or jumped by a weapon
 // taken up. All three raise the gun's motor keys (lib/game/gunMotor.ts).
 
-import { barrelOf, barrelTilt, isEmplaced } from '../barrel'
+import { barrelOf, barrelTilt } from '../barrel'
 import { hullTurn } from '../drive'
 import type { Pig } from '../game'
 import { MotorAxis } from '../gunMotor'
 import { gunTurnShare, gunTurnStep } from '../gunTurn'
 import { sweepTurn } from '../gunSweep'
 import type { Building } from '../indoors'
-import { amountOf } from '../inventory'
 import { weaponOf } from '../weapons'
 import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
@@ -82,37 +81,22 @@ export const turnGun = (core: BattleCore, gun: Building, delta: number): void =>
  * `Vehicle::ChangeAim` is the same shape, its bits 0x30 in the motion register
  * (`objects/vehicle-turret.md`, 0x49B6E7, 0x49B70E, 0x49B75C..0x49B771): a
  * TANK's or AM_TANK's turret motor (lib/game/hullEngine.ts).
+ *
+ * With nothing out the barrel is left where it is: level after a put-away, and
+ * still up after the last MEDICINE BALL (lib/game/battle/weaponOut.ts).
  */
 export const tiltBarrel = (core: BattleCore, acting: Pig): void => {
   const housing = core.indoors.inside(acting)
   if (!housing || !barrelOf(housing.mount, housing.kind)) return
   if (core.sights.handed() !== 0) housing.motorKeys.add(MotorAxis.Aim)
-  housing.tilt = lastSpent(core, acting) ? 0 : barrelTilt(core.state.holding, core.sights.angle())
-}
-
-/**
- * Whether the pig's own weapon has gone with its last round: the exe puts it
- * away then, which lowers the barrel (0x469317) — the MEDIC DART in the step it
- * is fired, having no clip (0x46A4CB..0x46A4FB), the MEDICINE BALL at the end of
- * its throw (0x46E3EE..0x46E40D; `weapons/heal-from-vehicle.md`).
- */
-const lastSpent = (core: BattleCore, acting: Pig): boolean => {
   const { holding } = core.state
-  if (holding === null || isEmplaced(holding) || core.attack.striking()) return false
-  return amountOf(acting.carrying, holding) === 0
-}
-
-/** The barrel of the pig whose weapon goes away with its turn: level, as putting
- * any weapon away leaves it (0x469317..0x46932B, 0x4692AE), and in silence. */
-export const levelBarrel = (core: BattleCore, pig: Pig): void => {
-  const housing = core.indoors.inside(pig)
-  if (housing !== null && barrelOf(housing.mount, housing.kind)) housing.tilt = 0
+  if (core.ownAim.out(acting) && weaponOf(holding).aims) housing.tilt = barrelTilt(holding, core.sights.angle())
 }
 
 /**
- * A weapon taken up or put away by the acting pig inside a building, `was`
- * being what it held before — called where the hand changes, after the sights
- * are rearmed and before `tiltBarrel` makes the jump.
+ * A weapon taken up by the acting pig inside a building — called where the hand
+ * changes, after the old one is put away (lib/game/battle/weaponOut.ts,
+ * `stowWeapon`) and the sights are rearmed, and before `tiltBarrel` makes the jump.
  *
  * `Pig::ReadyWeapon` moves the barrel in one jump through `Building::ChangeAim`,
  * handing it the ready angle less where the barrel stands (`objects/barrels.md`
@@ -130,13 +114,10 @@ export const levelBarrel = (core: BattleCore, pig: Pig): void => {
  * computer), so the new one jumps from level: a BIG_GUN's shell raises the key
  * every time, the pillbox's 45 and 46 never.
  */
-export const readyBarrel = (core: BattleCore, acting: Pig, was: Pig['holding']): void => {
+export const readyBarrel = (core: BattleCore, acting: Pig): void => {
   const housing = core.indoors.inside(acting)
   if (!housing || housing.mount !== 'building' || !barrelOf(housing.mount, housing.kind)) return
-  // The put-away: levelled, in silence — only a record that aims can have
-  // left it anywhere else.
-  if (weaponOf(was).aims) housing.tilt = 0
-  // The draw: only a record that aims jumps it (0x4691FF), by what it hands on.
+  // Only a record that aims jumps it (0x4691FF), by what it hands on.
   const holding = core.state.holding
   if (!weaponOf(holding).aims) return
   if (barrelTilt(holding, core.sights.angle()) !== housing.tilt) housing.motorKeys.add(MotorAxis.Aim)

@@ -660,12 +660,15 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    *
    * `[exe]` Nothing takes that hull out of the physics: the throw raises the
    * pig's own body bit alone (0x47B1DB), and no sweep asks whose the shot is
-   * (0x406660, 0x406BB0). The pair is asked once a frame where the move left the
-   * ball (`movement/sweep.md` § The test), so one at the full 300 a frame is
-   * out before it is asked at all, and a weak one near a wall comes off it, from
-   * the inside as from the outside (0x404200, `movement/box-sphere.md`): the
-   * exe's defect, built as it is (docs/facts/exe-fixes.md). Asked every
-   * `LOB_STEP` like the rest, the full one would hit the wall on its way out.
+   * (0x406660, 0x406BB0). The pair is asked once a frame, about the whole of it
+   * (`movement/sweep.md` § The test; lib/game/boxesMet.ts), and a wall turns the
+   * ball back from the inside as from the outside (0x404200,
+   * `movement/box-sphere.md`): the exe's defect, built as it is
+   * (docs/facts/exe-fixes.md). Which throws come back is a matter of where the
+   * frames fall: thrown level, the least comes back off the nose of either tank,
+   * and one of half the gauge or more is out
+   * (`weapons/heal-from-vehicle.py`). Asked every `LOB_STEP` like the rest, they
+   * would hit the wall on their way.
    *
    * Once the ball stands clear outside, the hull is a box like any other.
    */

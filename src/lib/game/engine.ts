@@ -1791,7 +1791,6 @@ export function createEngine(parts: EngineParts): Engine {
     indoors,
     mountHealth,
     anim,
-    pose,
     clips: world.clips,
     shots,
     grenades,

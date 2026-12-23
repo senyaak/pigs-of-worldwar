@@ -15,6 +15,7 @@ import type { BattleCore } from './core'
 import { useWeapon } from './firing'
 import { readyBarrel } from './gun'
 import { drawsAtOnce, pigMayAct } from './mayAct'
+import { drawWeapon, followSights, lastRoundAway, stowWeapon } from './weaponOut'
 
 /** The hands' frame; answers the weapon in hand. */
 export const advanceHands = (
@@ -58,6 +59,8 @@ export const advanceHands = (
   // A gauge let go is the weapon used.
   const used = acting.holding
   if (attack.update(delta, acting, state.holding)) useWeapon(core, acting, used)
+  // …and the last round away takes the weapon out of the hand, each its own way.
+  lastRoundAway(core, acting)
   // …and the sequence is over when there is nothing left in the air. The
   // camera comes back off the bullet by TELEPORTING behind the pig rather
   // than flying home from wherever it ended up.
@@ -76,15 +79,17 @@ export const advanceHands = (
     // closes it (0x493BB0, lib/game/homingAim.ts). 34 stamps nothing, so the
     // row is the one the put-away left.
     core.homingAim.hand(acting, acting.holding, state.handRow)
-    const was = state.holding
+    // The old one goes away before the new one comes out.
+    stowWeapon(core, acting)
     state.holding = acting.holding
+    if (state.holding !== null) drawWeapon(core, acting)
     // A weapon comes up pointing where its own record says: a rifle level, a
     // grenade already lobbing at 45°, one that does not aim at 0 — and no
     // further than the mount it is bolted to allows.
     sights.rearm(state.holding, barrel, housing !== null)
     // …and a building's barrel jumps to it, which keys the gun's motor
     // (lib/game/battle/gun.ts).
-    readyBarrel(core, acting, was)
+    readyBarrel(core, acting)
     // On foot only: `ReadyWeapon` puts no draw clip on a pig inside a mount, off
     // the ground or in the water, whose weapon is out at once
     // (0x4690D5..0x4690E7, 0x4691B1..0x4691D2), so nothing of the clip is heard
@@ -132,8 +137,7 @@ export const advanceHands = (
     delta,
     ray
   })
-  // …and a pig in a seat has an aim of its own under the barrel's
-  // (lib/game/seatShot.ts).
-  core.seatAim.advance(acting, housing !== null, sights.handed())
+  // …and the pig's own aim with them (lib/game/ownAim.ts).
+  followSights(core, acting, mayAct)
   return weapon
 }

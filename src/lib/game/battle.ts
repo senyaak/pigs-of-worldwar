@@ -110,7 +110,7 @@ import type { Lobs } from './lobs'
 import { createLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import type { Mines } from './mines'
-import type { Point, Pose } from './pose'
+import type { Point } from './pose'
 import type { Visited } from './passCamera'
 import type { Pockets } from './pickpocket'
 import type { Poison } from './poison'
@@ -154,9 +154,6 @@ export interface BattleParts {
    * computer prices a mount by (lib/game/battle/machineFacts.ts). */
   mountHealth: (id: Building['id']) => number | null
   anim: Anim
-  /** Where a pig's bones are: the hand a pig's own weapon leaves from, in a seat
-   * (lib/game/seatShot.ts). */
-  pose: Pose
   clips: ClipTiming[]
   shots: Bullets
   grenades: Lobs
