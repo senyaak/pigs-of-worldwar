@@ -28,6 +28,15 @@
   script and nothing drops in. `lib/game/provingGround.ts`,
   `lib/game/provingTerrain.ts`.
 
+- `[measured]` **A blast at the player's marker takes the whole crate row up.** The
+  row is 768 in front of the marker, inside TNT's 2048, and each crate that goes up
+  brings the next one under a point, 480 on, with a blast of its own
+  ([pickup-damage.md](pickup-damage.md)). TNT there: all 48 crates and their 48
+  signs, a dummy hurt two or three times over instead of once, and with nobody
+  thrown 176 steps from the burst to the handover, where 3000 back from the marker it
+  is 36. A spec about one blow stands 3000 back
+  (`e2e/000/proving-ground-headless.spec.ts`, `backFromTheRow`).
+
 - `[measured]` **The ground is built in code, out of a shipped map's bytes.**
   The blocks come from the same builder the unit fixture uses
   (`lib/game/terrainBlocks.ts`); no file is read for them and nothing is written

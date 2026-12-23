@@ -261,6 +261,8 @@ export interface BattleSceneParts {
   /** In a network battle, what a departure reads of the network object
    * (lib/game/network/netBattle.ts); null in a battle of one machine. */
   network: LeavePort | null
+  /** Whether it opens on the PREGAME CARD (lib/game/pregameCard.ts). */
+  pregame: boolean
   /** Everything the scene is made of, as it is made: what lets go of it all,
    * whole or half built. `BattleScene.dispose` is its `release`. */
   made: Made
@@ -322,6 +324,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     paused,
     steps: stepping,
     network,
+    pregame,
     made,
     turn
   } = parts
@@ -468,6 +471,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // The exe's `[game+0x320]` (`frontend/network-game-flag.md`), and the
     // network object a departure reads (lib/game/battle/departure.ts).
     networkGame: network !== null,
+    pregame,
     network: network === null ? ONE_MACHINE : network
   })
   const { battle, scenery, obstacles, anim, swings, heals, shots, grenades, mines, effects, numbers, airDrops, dropIn } =
@@ -641,7 +645,9 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
       }
       return
     }
-    state.flying = false
+    // The pregame card's camera is the pause's: one flight, which a pause over
+    // the card neither starts again nor ends (`SetMode(7)` in mode 7 returns).
+    if (state.now.pregame === null) state.flying = false
     state.time += delta
     state.lastFrame = delta
     // A GAP between two frames says a stall happened SOMEWHERE — render,

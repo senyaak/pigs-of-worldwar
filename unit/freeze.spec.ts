@@ -158,6 +158,7 @@ const still: Held = {
 
 const at = (over: Partial<Situation> = {}): Situation => ({
   ending: false,
+  pregame: false,
   dropping: false,
   missing: false,
   watching: false,

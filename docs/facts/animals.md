@@ -2,7 +2,7 @@
 
 The birds, bees, butterflies and fish of the exe's animal class (0x4BC4D0,
 update 0x438920). The reading is `objects/animals.md` in the disasm repo; the
-battle's start that sends the fliers in is `turns/pregame-card.md` § PLAY THIS
+START OF GAME that sends the fliers in is `turns/pregame-card.md` § PLAY THIS
 LEVEL.
 
 `lib/game/animals.ts` is the birth and the battle's start
@@ -25,8 +25,11 @@ snapshot's `animals`; `e2e/002/animals.spec.ts`).
   list, each fish's constructor adding its own (0x4A5A87..0x4A5B31,
   0x43882D..0x438854). No FISH record is drawn where it stands
   (`isFishRecord`, three/props.ts). 292 records on 13 maps.
-- `[exe]` **The battle's start sends ten rounds of a bird, a bee and a
-  butterfly**, on one machine only (`[game+0x320]`, 0x496A19..0x496A21).
+- `[exe]` **START OF GAME sends ten rounds of a bird, a bee and a
+  butterfly**, on one machine only (`[game+0x320]`, 0x496A19..0x496A21): as
+  the battle opens, and on a generated level as PLAY THIS LEVEL closes its
+  card, with none about under it ([generated-level.md](generated-level.md)
+  § The pregame card).
   Each round takes a point of its own on the map's edge: a coin for the side,
   ±0x3700 on it and `rand % 0x7BFE − 0x3DFF` along it, at the highest ground
   plus 0x200..0x3FF (0x496A2F..0x496AAE; the loop's back edge at 0x496BAF is

@@ -190,6 +190,7 @@ export const exposeDebug = (core: SceneCore): void => {
     platesUp: () => platesFade(core).level,
     missing: () => battle.view().missing,
     selecting: () => battle.situation().selecting,
+    pregame: () => battle.view().pregame,
     strings: () => assets.strings,
     swinging: () => swings.running(),
     strike: () => swings.lastStrike(),

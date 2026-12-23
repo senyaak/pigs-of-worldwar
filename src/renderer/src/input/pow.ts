@@ -10,6 +10,7 @@ import type { FieldStates } from '../../../lib/game/fieldConditions'
 import type { SetUpSide } from '../../../lib/game/multiPlayerSetup'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
+import type { PregameItem } from '../../../lib/game/pregameCard'
 import type { AmbientView } from '../../../lib/game/ambientAirships'
 import type { Animal } from '../../../lib/game/animals'
 import type { LeapPoint } from '../../../lib/game/fishLeap'
@@ -107,6 +108,9 @@ export interface DebugHooks {
     /** Whether PIG SELECTION stands, under the SELECT PIG option
      * (lib/game/battle/selection.ts). */
     selecting: boolean
+    /** The PREGAME CARD's lit item while it stands, or null
+     * (lib/game/battle/pregame.ts). */
+    pregame: PregameItem | null
   }
   /** What the acting pig is carrying, rising by skill — skill id, name and
    * amount, where −1 means unlimited (lib/game/inventory.ts). */

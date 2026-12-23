@@ -56,6 +56,15 @@ file holds the disc itself, the end of a battle and the front end's piece.
 - `[exe]` **A death match ended on its target score is code 1, and silent**
   (0x4966EA..0x49672C; [death-match.md](death-match.md)).
 
+## A generated level's card: silence, then a sting
+
+- `[exe]` **Nothing plays under the card, and PLAY THIS LEVEL plays one of the
+  four stings, Track27 to Track30, at 70.** The card opens on the empty range
+  2..2, which stops what was playing (0x496C58); the sting is `rand() & 3 + 24`
+  (0x496C25). `turns/pregame-card.md`; [generated-level.md](generated-level.md)
+  § The pregame card. Code: `pregameClosed` in
+  `src/renderer/src/audio/battleSound.ts`; `unit/pregameCard.spec.ts`.
+
 ## Track02 on the menus and the debrief
 
 - **The front end opening plays Track02 at 60**: at the launch, where it is

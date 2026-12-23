@@ -4,6 +4,7 @@
 
 import type { EndCode } from '../../../../lib/game/endOfGame'
 import type { Game } from '../../../../lib/game/game'
+import type { GeneratedLevel } from '../../../../lib/game/generated/launch'
 import type { PauseState } from '../../../../lib/game/pauseMenu'
 import type { TerrainQuery } from '../../../../lib/game/terrain'
 import type { Cue } from '../../../../lib/game/tutorial'
@@ -25,6 +26,9 @@ export interface UiState {
   sound: BattleSound | null
   query: TerrainQuery | null
   map: string
+  /** The level GENERATE made when the battle is on one, for its code on the
+   * pregame card (lib/game/pregameCard.ts). */
+  generated: GeneratedLevel | null
   /** How many opens have BEGUN since the app started (`open.ts`, `start`),
    * whether they went on to finish or not — `pow.opens()`. */
   opens: number
@@ -125,6 +129,7 @@ export const createUiState = (): UiState => ({
   sound: null,
   query: null,
   map: DEFAULT_MAP,
+  generated: null,
   opens: 0,
   loads: new Set<Load>(),
   title: null,
