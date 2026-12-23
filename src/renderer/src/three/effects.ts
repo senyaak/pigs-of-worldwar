@@ -18,7 +18,7 @@
 
 import * as THREE from 'three'
 import { setByteColour } from './byteColour'
-import { RING_DEAD, RING_SEGMENTS, RING_SWEEP, puffColour, ringColour } from '../../../lib/game/effects'
+import { RING_DEAD, RING_SEGMENTS, RING_SWEEP, puffColour, ringBand, ringColour } from '../../../lib/game/effects'
 import type { Effect, Ring } from '../../../lib/game/effects'
 import type { Cloud } from '../../../lib/game/cloud'
 import { MODEL_SCALE } from '../../../lib/game/scale'
@@ -181,15 +181,9 @@ function buildBand(): Band {
  * 0x45e443), and a pig stands 320 in both (`PIG_HEIGHT`, `lib/game/obstacles.ts`).
  * So a bayonet's ring, out to 175 (`effects/melee-and-breaking.md`, row 0x0A), is
  * over half a pig across its radius in both (e2e/002/bayonet-ring.spec.ts).
- *
- * Both are signed, and neither is held at 0 (0x48A0DE, 0x48A250..0x48A2F9): a radius that
- * has come round past the sixteen bits, a stage H's from the row ahead of the table
- * (lib/game/rowMinusOne.ts), draws its band on the other side of the point, and a band
- * wider than its radius reaches past the middle.
  */
 function shape(band: Band, one: Ring): void {
-  const outer = one.radius
-  const inner = one.radius - one.width
+  const { outer, inner } = ringBand(one)
   const array = band.position.array as Float32Array
   for (let s = 0; s <= RING_SEGMENTS; s++) {
     const angle = (s / RING_SEGMENTS) * RING_SWEEP

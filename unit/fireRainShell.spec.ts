@@ -341,7 +341,7 @@ test.describe('what is seen and heard', () => {
       const field = createEffectField(() => 0)
       field.blast({ x: 0, y: 0, z: 0 }, effect)
       field.update(0.2)
-      return field.all()
+      return field.all().map(({ row, ...rest }) => ({ ...rest, kind: row === null ? null : row.kind }))
     }
     expect(drawn(0x4d)).toEqual(drawn(0x53))
     expect(drawn(0x4d)).not.toEqual(drawn(0x54))

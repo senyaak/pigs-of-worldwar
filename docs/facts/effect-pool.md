@@ -44,8 +44,8 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
 
   | stage | seen |
   | ----- | ---- |
-  | A, a cloud | 1140 huge squares thrown apart, a pale green flash |
-  | B, a cloud | 460 huge squares on one spot, a dark red glow that shrinks |
+  | A, a cloud | 1140 huge pale green squares thrown steeply up at thousands a frame: over the view at once by a near blast, a bright mass high in the sky by a far one |
+  | B, a cloud | 460 huge dark red squares on one spot, a glow that shrinks for its twenty frames |
   | D, the jets | that jet and every later one of its fan is a huge grey glow, thrown five times as fast |
   | F and G, rings | nothing: gone in the step it is made in |
   | H, a ring | it never fades, grows past the field, and at a radius of 32,768 jumps to the other side of its point and shrinks from there, over and over for four seconds |
@@ -55,7 +55,9 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   times, a burst each time, and a puff of smoke is missing from each.
 - `[gap]` **How brightly the exe's library draws a colour past 255 was not read**: the ring
   that never fades asks for five to thirteen times as much. Here every channel stops at 255,
-  as every other ring's does on its first frame.
+  as every other ring's does on its first frame. The A and B clouds are light added to
+  light (`LIT` in `three/cloudSprite.ts`, the remake's pick), so hundreds of squares on one
+  spot come out white here, B's with a red rim.
 - `[gap]` **A target marker with five slots or fewer open to it crashes the exe**
   (0x48857D, `effects/self-destroy.md` § Effect 5). The remake goes on with the rings
   there is room for ([exe-fixes.md](exe-fixes.md);

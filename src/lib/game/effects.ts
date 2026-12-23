@@ -1271,6 +1271,17 @@ export function advanceEffect(effect: Effect, random: Random, raise: Raise): Eff
 }
 
 /**
+ * How far out its band begins and ends, along every angle alike. Both are signed, and
+ * neither is held at 0 (0x48A0DE, 0x48A250..0x48A2F9; `effects/ring.md`): one below it lies on
+ * the other side of the point. So a band wider than its radius reaches past the middle, and
+ * a ring slowed past a stop, the sword's second, closes on its point and opens again.
+ */
+export const ringBand = ({ radius, width }: Pick<Ring, 'radius' | 'width'>): { outer: number; inner: number } => ({
+  outer: radius,
+  inner: radius - width
+})
+
+/**
  * What a ring is painted, 0..1 per channel.
  *
  * `c * 400 / (age + 1)`, and the vertex takes it as a byte — so a ring is

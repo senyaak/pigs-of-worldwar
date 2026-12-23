@@ -38,6 +38,7 @@ one `lib/game/effectList.ts`. The slots the effects themselves live in are
   - memory nothing has used: an effect of one particle, a ring, a cloud or a blast's own,
     is as it should be; any other finds no slot for its particles, shows nothing, and is
     never over;
+  - a burst over particles that are out shows one puff fewer, and is never over either;
   - particles still up when their effect was deleted: they are seen again, where they were
     and as old as they were, and each that goes out counts against the new effect, which
     is over that much sooner.

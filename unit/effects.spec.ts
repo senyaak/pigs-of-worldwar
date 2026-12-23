@@ -19,6 +19,7 @@ import {
   RING_DEAD,
   SPLASH_EFFECT,
   hitEffectOf,
+  ringBand,
   ringColour
 } from '../src/lib/game/effects'
 import type { HitEffect } from '../src/lib/game/effects'
@@ -257,6 +258,23 @@ test("the sword's big rings SLOW as they go out — the only negative drift", { 
   expect(one.growth).toBe(30)
   // It is still going: an age step of 4 is twenty-five frames.
   expect(one.age).toBeLessThan(RING_DEAD)
+})
+
+test("the sword's second ring closes on its point and opens again on the far side", { tag: '@nodata' }, () => {
+  const effect = loneEffect(hitEffectOf(4)!, { x: 0, y: 0, z: 0 })
+  frames(effect, 4)
+  const two = effect.rings[1]
+  // exe: effects/melee-and-breaking.md, row 0x0C — growth 50, drift −6, spread 20, age step
+  // 2; born behind the first ring, it takes its first step on its birth frame.
+  expect(two).toMatchObject({ radius: 50, width: 20, age: 2 })
+  frames(effect, 8)
+  expect(ringBand(two)).toEqual({ outer: 234, inner: 234 - 180 })
+  // exe: effects/ring.md, 0x48A0DE and 0x48A250..0x48A2F9 — both are signed, and a negative
+  // one goes the other way along its angle.
+  frames(effect, 9)
+  expect(ringBand(two)).toEqual({ outer: -18, inner: -18 - 360 })
+  frames(effect, 31)
+  expect(ringBand(two)).toEqual({ outer: -4606, inner: -4606 - 980 })
 })
 
 test('a hit is a white flash that collapses into the row own colour', { tag: '@nodata' }, () => {

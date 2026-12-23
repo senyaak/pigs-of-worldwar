@@ -328,7 +328,7 @@
   its point and out the other side, and a ring slowed past a stop closes on its point and
   opens again from there. A sword's second does: it is out to about 200, closes by its
   eighteenth frame and has a radius of some 4,600 the other way, faint, by its last.
-  `three/effects.ts`, `shape`.
+  `ringBand` in `lib/game/effects.ts`, `unit/effects.spec.ts`.
 - `[exe]` **A burst's children are made one after another behind its blast**: a
   child's fuse is rolled (0x432080, a droplet's a second time at 0x43209D), then its own
   effect is made and rolls, and then the next child's. The ones of the ring come first
