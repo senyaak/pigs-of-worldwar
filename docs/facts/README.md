@@ -36,6 +36,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 
 ## The subjects
 
+- [airship-boarding.md](airship-boarding.md) — getting into a strike's airship from within 1024, hanging where it was, and dropping when it leaves; never the battle's own
 - [ambient-airship.md](ambient-airship.md) — the airship the battle sends by itself: the gate, the way in, the one-way banking cruise, the drone, the box and the one hit that downs it
 - [animals.md](animals.md) — the birds, bees, butterflies and fish: where they come from, the bird's one-way circling and its wings, what a bee goes to, the fish's leap and splash
 - [animation.md](animation.md) — the library, clip indices from call sites, clip events, the slide, the idle cycle, the face
