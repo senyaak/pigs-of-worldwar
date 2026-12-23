@@ -4,6 +4,7 @@
 
 import type { Aftermath } from '../aftermath'
 import { ClockHold } from '../clockHold'
+import type { WatchedTarget } from '../replan'
 import type { Carry } from '../doorway'
 import type { EndOfGame } from '../endOfGame'
 import type { Game, Pig } from '../game'
@@ -101,6 +102,15 @@ export interface BattleState {
    * (lib/game/brainPort.ts, `Decision`): false until the turn's first
    * decision. */
   lateDroppable: boolean
+  /** …and the brain's half of the re-plan's, the target it watches
+   * (`Decision.replan`; lib/game/replan.ts). */
+  replan: WatchedTarget | null
+  /** The last ask was a re-plan, so the arm is owed on the next exe frame, with
+   * no mull before it (0x44423C). */
+  armOwed: boolean
+  /** The exe frame of the last ask (lib/game/replan.ts, `executorCall`), or null
+   * before the turn's first. */
+  askedOn: number | null
   /** The exe has crashed on this step (lib/game/exeFault.ts): nothing of the
    * battle is stepped again (lib/game/engine.ts). */
   faulted: boolean
@@ -363,6 +373,9 @@ export const createState = (
   mullSeconds: 0,
   lastOrder: null,
   lateDroppable: false,
+  replan: null,
+  armOwed: false,
+  askedOn: null,
   faulted: false,
   wasDropping: true,
   pregame: null,

@@ -107,6 +107,7 @@ const world = (over: {
     gone: [],
     friends: [],
     swimming: false,
+    goingHome: false,
     swims: false,
     players: over.players ?? 1,
     thrown: null,

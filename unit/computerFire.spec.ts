@@ -741,3 +741,21 @@ test('#574: a think’s reset lets the shore’s latch down, so a pig still swim
   b.run(shoot(RIFLE, true), 5)
   expect(b.shores(), 'a think’s reset since: the latch is down').toBe(2)
 })
+
+test('#1012 R2: the hands say when the order has come to FIRE', { tag: '@nodata' }, () => {
+  // exe: `[ai+0x458]` set by the press (0x448EA0), `[ai+0x45C]` by the aimed
+  // weapon's release (0x448E69): from then on no re-plan (0x444118, 0x444126).
+  for (const [aim, gauge] of [[RIFLE, false], [GRENADE, true]] as const) {
+    const pig = bench({ yaw: 1024, gauge })
+    pig.actuator.take(shoot(aim))
+    expect(pig.actuator.fired(), 'taken').toBe(false)
+    const pressed = (): boolean => pig.fires.some((one) => one.held)
+    for (let ticks = 0; ticks < 400 && !pig.actuator.idle(); ticks++) {
+      pig.tick()
+      expect(pig.actuator.fired(), `skill ${aim.skill}, tick ${ticks}`).toBe(pressed())
+    }
+    expect(pig.actuator.fired(), 'over').toBe(true)
+    pig.actuator.take({ kind: 'watch' })
+    expect(pig.actuator.fired(), 'the next order').toBe(false)
+  }
+})
