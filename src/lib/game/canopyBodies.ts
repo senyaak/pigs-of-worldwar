@@ -1,22 +1,26 @@
 // The bodies a canopy can come down on, as they now stand: the map's boxes, the
-// other pigs, the crates and the promotion points — and which of them MOVE.
+// other pigs, the crates and the promotion points, the projectiles and the HIDE
+// decoys — and which of them MOVE.
 //
 // `[exe]` `parachute/object-landing.md` § The gate, 0x479AD4..0x479B01: a body
 // moves when it is of the moving class and on the awake list. Of the pigs that
 // is one in the air — jumping, thrown, under a canopy of its own; one that
 // stands, walks or gets up is asleep. Of the rest it is a hull that has been
-// tossed, and a crate still coming down.
+// tossed, a crate still coming down, and every projectile but a mine or a charge
+// stilled where it lies (lib/game/canopyContact.ts).
 //
 // Out of the list, as out of the physics (0x406A3C..0x406A42): a pig inside a
 // building or a vehicle, one under HIDE, one on a jetpack, one waiting off the
-// field, and a corpse whose dying plays. One still LYING is in it.
-//
-// Not here: a projectile and a HIDE decoy, which the exe's canopy meets too
-// (senyaak/pigs-of-worldwar#1319).
+// field, a corpse whose dying plays, and a projectile the water has put out.
+// A pig still LYING is in it, and so is the decoy of one under HIDE. No other
+// projectile is left out: the pairing asks nothing of a body's type
+// (`movement/pairing.md`).
 
 import { CanopyBodyKind } from './canopyContact'
-import type { CanopyBody } from './canopyContact'
+import type { CanopyBody, FiledProjectile } from './canopyContact'
+import { decoyBox } from './decoyBox'
 import type { Pig } from './game'
+import type { Decoy } from './hide'
 import { MAX_SLOTS } from './inventory'
 import type { Obstacle, ObstacleField } from './obstacles'
 import { PIG_HALF } from './pigBox'
@@ -40,6 +44,10 @@ export interface CanopyBodiesWorld {
   /** How far off its resting place one still coming down is, Y-down; null for
    * one at rest (lib/game/airDrop.ts). */
   descending(id: Pickup['id']): number | null
+  /** Every projectile in the physics, flying or lying. */
+  projectiles(): readonly FiledProjectile[]
+  /** The disguises standing (lib/game/hide.ts). */
+  decoys(): readonly Decoy[]
 }
 
 /** Whether a pig with its canopy up lands on this pickup: a weapon crate, met
@@ -76,6 +84,10 @@ export function createCanopyBodies(world: CanopyBodiesWorld): (pig: Pig, x: numb
         moving: lift !== null,
         held: heldUp(pig, pickup)
       }
-    })
+    }),
+    ...world
+      .decoys()
+      .map((decoy): CanopyBody => ({ kind: CanopyBodyKind.Object, box: decoyBox(decoy), moving: false, pickup: false })),
+    ...world.projectiles().map((one): CanopyBody => ({ kind: CanopyBodyKind.Projectile, ...one }))
   ]
 }
