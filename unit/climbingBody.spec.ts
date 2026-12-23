@@ -38,6 +38,7 @@ const scene = ({ acting = false, thrown = false, other = false }: Climb): { core
     corpses: { playingOut: () => false },
     scenery: { remaining: () => [] },
     airDrops: { live: () => [] },
+    targets: [],
     state: { climbing: acting ? pigs[0] : null, climbThrown: thrown },
     ejects: { climbingIn: (pig: Pig) => other && pig === pigs[1] }
   } as unknown as BattleCore

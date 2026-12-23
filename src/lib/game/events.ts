@@ -222,8 +222,13 @@ export type BattleEvent =
    * its own bang (`wrecked`, lib/game/wreck.ts). `radius` and `force` are its
    * phantom's, the row's +0x04 and +0x08: what its one sweep reaches a
    * projectile in flight with, and how hard it shoves it
-   * (lib/game/blastSweep.ts). */
-  | { kind: 'blasted'; at: Point; effect: number; radius: number; force: number; quiet?: true }
+   * (lib/game/blastSweep.ts). `unwatched` when it goes off in the middle of the
+   * turn's own play, which goes on through it (lib/game/blast.ts, `Charge.unwatched`). */
+  | { kind: 'blasted'; at: Point; effect: number; radius: number; force: number; quiet?: true; unwatched?: true }
+  /** A crate or a drum went up here (lib/game/crateBlast.ts): its noise, `E_1`, and an
+   * oil drum's `BG_GAS` with it (0x46535F, 0x4653DC). Its blast, or a DRUM2's cloud, is
+   * raised beside it. */
+  | { kind: 'crateBurst'; at: Point; drum: boolean }
   /** …and a body that burned in the swamp threw its STREAMERS here: effect
    * 0x03, set off at the corpse right after its blast (0x4689DD,
    * lib/game/corpses.ts; the picture is lib/game/streamers.ts). */
@@ -422,8 +427,9 @@ export type BattleEvent =
   /** Something on it has been knocked down. `bog` when it is the outhouse,
    * the one breakable whose break makes a noise (lib/game/targets.ts). `worn`
    * when no blow did it: a piece knocked loose goes by itself, up to seconds later
-   * (lib/game/wokenPieces.ts). */
-  | { kind: 'broke'; target: number; at: Point; bog: boolean; worn?: boolean }
+   * (lib/game/wokenPieces.ts). `unwatched` when a blast that opens no wait broke it
+   * (lib/game/blast.ts, `Charge.unwatched`). */
+  | { kind: 'broke'; target: number; at: Point; bog: boolean; worn?: boolean; unwatched?: true }
   /** A BUILDING has run out of health and goes (lib/game/wreck.ts), or a ground
    * VEHICLE does (lib/game/hullWreck.ts): `at` is its own position, or the hull's
    * body, where its blast goes off right after this. Its art and its box come off

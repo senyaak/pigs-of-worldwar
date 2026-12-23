@@ -18,7 +18,8 @@ import { mountCentre } from '../mountCentre'
 import { ramOver, ramWasAttack } from '../ram'
 import { hullOthers } from './bodies'
 import type { BattleCore } from './core'
-import { shovePieces } from './pieceBump'
+import { meetCrates } from './hullCrates'
+import { scuffPieces, shovePieces } from './pieceBump'
 import { tossFrom } from './toss'
 
 /** One frame of the hull the acting pig is driving. */
@@ -137,8 +138,11 @@ export const driveHull = (
   // the settle's touches never do (lib/game/battle/lean.ts).
   for (const { contact, x, y, z } of met) {
     // A piece of scenery something has loosened is knocked loose and shoved
-    // (lib/game/battle/pieceBump.ts).
+    // (lib/game/battle/pieceBump.ts), and pays for the touch…
     shovePieces(core, { x, y, z }, contact.solids)
+    scuffPieces(core, driving.id, contact.solids)
+    // …and a crate is the driver's, or goes up (lib/game/battle/hullCrates.ts).
+    meetCrates(core, driving, contact.solids)
     // **…but one on its way home from past the edge throws the HULL**, and is
     // not run over: its `OnHit` takes the state-2 arm and returns before the ram
     // (0x477539, lib/game/battle/toss.ts).

@@ -8,8 +8,10 @@ import { HULL_SHAPES } from '../vehicles'
 import type { HullOthers } from '../hullBody'
 import { colliderPose } from '../hullCollider'
 import { leans } from '../hullLean'
+import { builtHalfHeight, builtHalves } from '../breakableBox'
 import type { Obstacle } from '../obstacles'
 import { pigMiddle } from '../pigBox'
+import { BOOTS_MODEL } from '../targets'
 import type { BattleCore } from './core'
 
 /**
@@ -61,11 +63,23 @@ export const cratesNow = (core: BattleCore): Obstacle[] =>
     return { ...crate.body, top: crate.body.top + lift, bottom: crate.body.bottom + lift }
   })
 
+/** A dead pig's boots where they lie, each the box its kind is built with
+ * (lib/game/breakableBox.ts), turned as the pig was. `[gap]` Only a hull meets it: a
+ * round's and a walker's are #1192's. */
+export const bootsNow = (core: Pick<BattleCore, 'targets'>): Obstacle[] =>
+  core.targets.flatMap(({ id, x, y, z, built, turn }) => {
+    if (built !== BOOTS_MODEL) return []
+    if (turn === undefined) throw new Error(`the boots ${id} lie no way at all`)
+    const [halfX, halfZ] = builtHalves(built)
+    const half = builtHalfHeight(built)
+    return [{ id, x, z, top: y - half, bottom: y + half, halfX, halfZ, turn, sloped: false }]
+  })
+
 /**
  * **Every body a hull meets that is not one of the map's boxes**
  * (lib/game/hullBody.ts, `HullOthers`): each ground vehicle as its own kind's
  * box about its body, where it stands and as it leans (lib/game/hullCollider.ts),
- * the crates, and every pig in the physics at the middle of its box, 160 over
+ * the crates, a dead pig's boots, and every pig in the physics at the middle of its box, 160 over
  * its feet (lib/game/pigBox.ts, 0x479860).
  */
 export const hullOthers = (core: BattleCore): HullOthers => {
@@ -79,7 +93,7 @@ export const hullOthers = (core: BattleCore): HullOthers => {
         shape: HULL_SHAPES[one.kind],
         pose: colliderPose(one)
       })),
-    crates: cratesNow(core),
+    crates: [...cratesNow(core), ...bootsNow(core)],
     pigs: core
       .everyone()
       .filter((pig) => !out(pig))

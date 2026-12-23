@@ -103,7 +103,9 @@ test.describe('R1 a vehicle stands at its yaw, negated', () => {
     const core = {
       game,
       query,
-      scenery: { obstacles: field, remaining: (): never[] => [] },
+      scenery: { obstacles: field, remaining: (): never[] => [], pickupModel: () => null },
+      woken: { drawn: (): never[] => [] },
+      targets: [],
       airDrops: { live: (): never[] => [] },
       corpses: { playingOut: (): boolean => false },
       ejects: { climbingIn: (): boolean => false },

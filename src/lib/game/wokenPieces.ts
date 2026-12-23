@@ -64,6 +64,7 @@ import { DAMAGE_UNIT } from './projectile'
 import { betweenProps, propBoxAt, spinAboutOwnZ, stepProp, wakeProp } from './propBody'
 import type { NearBody, PropBody, PropPose } from './propBody'
 import { placedBody, standAt } from './propBox'
+import { NO_TURN } from './quaternion'
 import { isTilted } from './ramps'
 import type { Rand } from './random'
 import type { Target } from './targets'
@@ -140,6 +141,12 @@ export interface WokenPieces {
   /** A hit on an awake piece by no weapon, in points: broken by it, it goes at its own
    * update, and no wait after a blow begins. */
   hurt(id: Target['id'], amount: number): void
+  /** A vehicle's box has touched it: an awake piece pays what any contact costs it (the
+   * shared tail 0x48EE12..0x48EF32); one at rest pays nothing. */
+  touched(id: Target['id']): void
+  /** It is done for with no blow, `[obj+0x31]` = 1, and goes in its smoke: a dead pig's
+   * boots under a hull (0x48EB87..0x48EB8F). */
+  finish(id: Target['id']): void
   /** Whether something nudged is still counting down to its wake, which holds the
    * turn as the awake do (`[0x537FC0]`, 0x48E518). */
   counting(): boolean
@@ -370,6 +377,17 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
       const at = { x: body.x, y: body.y, z: body.z }
       emit({ kind: 'damaged', at, amount, structure: target.structure, metal: target.metal })
       if (hit === PieceHit.Broke) piece.gone = true
+    },
+    touched(id) {
+      const piece = pieces.get(id)
+      if (piece === undefined || piece.gone || broken(piece)) return
+      piece.gone = touch(piece)
+    },
+    finish(id) {
+      const target = world.targets.find((one) => one.id === id)
+      if (target === undefined) return
+      const { x, y, z } = target
+      remove(target, { x, y, z, turn: NO_TURN })
     },
     counting,
     awake: () => [...pieces.values()].filter((one) => !broken(one)).length,

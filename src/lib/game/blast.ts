@@ -74,6 +74,12 @@ export interface Charge {
    * raises plays nothing (lib/game/wreck.ts, `wreckCharge`).
    */
   quiet?: true
+  /**
+   * Nobody's weapon went off and the turn goes on through it, so the battle opens no
+   * wait on it or on what it breaks (`blasted.unwatched`): a crate a vehicle drove into
+   * (lib/game/crateBlast.ts).
+   */
+  unwatched?: true
 }
 
 /** What a GRENADE's destructor spawns (0x432e75) — parameter row 0. */
@@ -293,11 +299,15 @@ export function announceBurst(at: Point, charge: Charge, emit: Emit): void {
   // flight (lib/game/blastSweep.ts).
   const radius = blastRadius(charge.reach)
   const force = charge.force ?? 0
-  emit(
-    charge.quiet === true
-      ? { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect, radius, force, quiet: true }
-      : { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect, radius, force }
-  )
+  emit({
+    kind: 'blasted',
+    at: { x: at.x, y: at.y, z: at.z },
+    effect,
+    radius,
+    force,
+    ...(charge.quiet === true ? { quiet: true } : {}),
+    ...(charge.unwatched === true ? { unwatched: true } : {})
+  })
 }
 
 /** `burst`'s second half, the SWEEP: everything within reach hurt, thrown,
@@ -411,7 +421,13 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
     emit({ kind: 'damaged', at: dummy, amount, structure: dummy.structure, metal: dummy.metal })
     if (hit === PieceHit.Broke) {
       standing.splice(i, 1)
-      emit({ kind: 'broke', target: dummy.id, at: { x: dummy.x, y: dummy.y, z: dummy.z }, bog: dummy.bog })
+      emit({
+        kind: 'broke',
+        target: dummy.id,
+        at: { x: dummy.x, y: dummy.y, z: dummy.z },
+        bog: dummy.bog,
+        ...(charge.unwatched === true ? { unwatched: true } : {})
+      })
     }
   }
   if (world.pickups !== undefined) sweepPickups({ at, radius, force, effect }, world.pickups, unseen)
