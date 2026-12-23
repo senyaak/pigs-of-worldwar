@@ -132,7 +132,10 @@ const stop = (core: BattleCore, pig: Pig, flight: LocomotionState): void => {
 const throwOffHead = (core: BattleCore, pig: Pig, flight: LocomotionState, under: Pig): void => {
   const turn = Math.floor(core.random() * BEARINGS)
   pig.heading += (turn / SPIN_UNITS) * 2 * Math.PI
-  fling(core, pig, flingVelocity(OFF_A_PIG_SPEED, pig.heading), false, false, { ...pig.position })
+  // Its flight goes on from where it was stopped. Not `fling`'s `from`, which is a
+  // pig put out of a mount: this throw leaves a thrown climb going on.
+  Object.assign(flight, pig.position, { heading: pig.heading })
+  fling(core, pig, flingVelocity(OFF_A_PIG_SPEED, pig.heading))
   // The settle's byte is spent (0x477800).
   if (flight.airborne !== null) flight.airborne.gettingUp = false
   landedOn(under, core.training, core.emit, core.game.currentPig.id)
