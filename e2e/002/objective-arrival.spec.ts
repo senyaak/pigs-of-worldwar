@@ -194,13 +194,13 @@ test('on BAY a pig of the player\'s on its own turn reaches the drop point: it w
   expect(waited).toBeGreaterThan(fromExeFrames(49))
   expect(waited).toBeLessThanOrEqual(fromExeFrames(50) + FRAME)
   expect(heard.slice(from).some((event) => event.kind === 'collected')).toBe(false)
-  // It comes down on the pig's own spot; once all is still the pig is handed
-  // back (0x494729) and takes it where it stands (lib/game/scenery.ts).
+  // exe: 0x466690, movement/pairing.md — it comes down on the pig's own spot, and the
+  // pig has it at the touch, over its head (lib/game/fallingCrates.ts).
   const collected = (): BattleEvent | undefined => heard.slice(from).find((event) => event.kind === 'collected')
   runUntil(engine, () => collected() !== undefined, 30)
-  expect(heard.slice(from).some((event) => event.kind === 'crateLanded')).toBe(true)
+  expect(heard.slice(from).some((event) => event.kind === 'crateLanded')).toBe(false)
   const taken = collected()
-  if (taken?.kind !== 'collected') throw new Error('the pig did not take the crate at its feet')
+  if (taken?.kind !== 'collected') throw new Error('the pig did not take the crate over its head')
   expect({ skill: taken.skill, amount: taken.amount }).toEqual({ skill: skillFromCrate(14), amount: 5 })
   expect(game.currentPig).toBe(acting)
 })

@@ -53,6 +53,8 @@ export interface SkyArt {
   fade(level: SkyFadeLevel): void
   /** What a spec can hold the dome to (three/debug.ts). */
   state(eye: THREE.Vector3): SkyState
+  /** Take the dome off the picture, or put it back. */
+  show(live: boolean): void
   dispose(): void
 }
 
@@ -174,6 +176,9 @@ export function buildSky({ root, sky }: SkyParts): SkyArt {
       offEye: group.position.distanceTo(eye),
       radius: SKY_RADIUS
     }),
+    show(live) {
+      group.visible = live
+    },
     dispose() {
       root.remove(group)
       for (const half of halves) {

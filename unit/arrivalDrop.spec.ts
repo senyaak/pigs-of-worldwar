@@ -204,7 +204,7 @@ const walkOn = (one: Field): void => {
 
 const count = (one: Field, kind: BattleEvent['kind']): number => one.heard.filter((event) => event.kind === kind).length
 
-test('R2 WHEN the 50 frames end THEN the crate comes down under its canopy, and the settle beat holds the turn until it is down', { tag: '@nodata' }, () => {
+test('R2 WHEN the 50 frames end THEN the crate comes down under its canopy, and the settle beat holds the turn until the pig under it has it', { tag: '@nodata' }, () => {
   const one = field()
   carry(one)
   const from = one.heard.length
@@ -231,13 +231,16 @@ test('R2 WHEN the 50 frames end THEN the crate comes down under its canopy, and 
   expect(one.engine.airDrops.falling()).toBe(1)
   // exe: 0x495288 — the wait holds while it comes down…
   let steps = 0
-  while (count(one, 'crateLanded') === 0 && steps++ < 2000) {
+  while (one.engine.airDrops.falling() > 0 && steps++ < 2000) {
     one.engine.update(STEP_SECONDS)
     expect(one.engine.battle.situation().locked).toBe(true)
   }
-  expect(count(one, 'crateLanded')).toBe(1)
+  // exe: 0x466690, movement/pairing.md — it comes down on the pig, which has it at the
+  // touch, over its head: never down on the ground.
+  expect(count(one, 'collected')).toBe(1)
+  expect(count(one, 'crateLanded')).toBe(0)
   // …and the clock with it: `[game+0x4D8]`, raised by the arm, holds mode 13's
-  // clock until the landing lets it go (0x48FEE1, 0x466421).
+  // clock until its first touch lets it go (0x48FEE1, 0x466421).
   expect(one.game.timeLeft).toBe(timeLeft)
   // exe: 0x4952BC — `[game+0x518]` down, one quiet frame once all is still
   // (lib/game/battle/waits.ts); then 0x494570 →

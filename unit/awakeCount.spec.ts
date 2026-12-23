@@ -150,6 +150,7 @@ const world = (
         moved: () => {},
         touched: () => {},
         met: () => false,
+        metVehicle: () => false,
         landed: () => {},
         sank: () => {},
         blow: () => {},

@@ -21,9 +21,12 @@
 // kit is not asked: the pig gets the hand-over and the crate is gone (0x4665B1..0x4666BE).
 //
 // `[gap]` A pickup with nothing written in it, which the exe rolls a gift for, stops the
-// hull whose driver has room for it: #1669. A crate on the move that meets a hull is
-// #814's; the crate of a death match that comes back, and the ring of a drum touched
-// under its parachute, which only a death match has, #1653's.
+// hull whose driver has room for it: #1669. The crate of a death match that comes back,
+// and the ring of a drum touched under its parachute, which only a death match has, are
+// #1653's.
+//
+// A crate on the move that meets a hull is the same touch (0x4A8955): thrown
+// (lib/game/wokenCrates.ts) or coming down (lib/game/fallingCrates.ts).
 
 import type { Building } from '../indoors'
 import { isDrum } from '../crateBlast'
@@ -38,24 +41,29 @@ import type { BattleCore } from './core'
 const kitRefuses = (pig: Pig, model: PickupModel, computer: boolean): boolean =>
   pig.carrying.length >= MAX_SLOTS && model !== PickupModel.Health && (model !== PickupModel.Medal || computer)
 
+/** This vehicle and this one of the map's things have touched, whichever of them moved.
+ * Whether it was a pickup and is gone. */
+export const vehicleMeetsPickup = (core: BattleCore, hull: Building['id'], id: Obstacle['id']): boolean => {
+  const { airDrops, game, indoors, scenery } = core
+  const model = scenery.pickupModel(id)
+  if (model === null) return false
+  scenery.touched(id)
+  const descending = airDrops.touched(id)
+  const acting = game.currentPig
+  const computer = core.computer(game.players.indexOf(game.currentPlayer))
+  if (!isDrum(model) && indoors.aboard(hull).includes(acting.id)) {
+    if (!scenery.holds(id)) {
+      if (descending || !kitRefuses(acting, model, computer)) return false
+    } else if (scenery.metInPassing(acting, id, { descending, computer })) {
+      airDrops.taken(id)
+      return true
+    }
+  }
+  core.blowPickup(id)
+  return true
+}
+
 /** The hull's gather has touched these of the map's things. */
 export const meetCrates = (core: BattleCore, hull: Building, met: readonly Obstacle['id'][]): void => {
-  const { airDrops, game, indoors, scenery } = core
-  for (const id of met) {
-    const model = scenery.pickupModel(id)
-    if (model === null) continue
-    scenery.touched(id)
-    const descending = airDrops.touched(id)
-    const acting = game.currentPig
-    const computer = core.computer(game.players.indexOf(game.currentPlayer))
-    if (!isDrum(model) && indoors.aboard(hull.id).includes(acting.id)) {
-      if (!scenery.holds(id)) {
-        if (descending || !kitRefuses(acting, model, computer)) continue
-      } else if (scenery.metInPassing(acting, id, { descending, computer })) {
-        airDrops.taken(id)
-        continue
-      }
-    }
-    core.blowPickup(id)
-  }
+  for (const id of met) vehicleMeetsPickup(core, hull.id, id)
 }
