@@ -523,7 +523,9 @@ export type BattleEvent =
    * healer.
    */
   | { kind: 'healFailed'; pig: PigId; at: Point }
-  /** …or had no room for: "THIS LITTLE PIG ALREADY HAS TOO MANY TOYS". */
+  /** …or had no room for: "THIS LITTLE PIG ALREADY HAS TOO MANY TOYS". Of a crate out
+   * of the air alone, and after `collected` too when it went onto a slot of fifteen
+   * (0x46577B → 0x46584A, lib/game/scenery.ts). */
   | { kind: 'refused'; skill: number | null; amount: number; pig: PigId }
   /**
    * A PROMOTION POINT taken off the ground — the campaign's own currency,

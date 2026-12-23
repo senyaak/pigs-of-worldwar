@@ -154,9 +154,8 @@
   `skills/notes.md`). At the start of the next turn, whoever's turn that is, it
   stands in its place again, drawn and takeable, wherever a blast had thrown it. A pig that stays on the spot takes
   nothing more that turn, and takes it again when its own next turn comes. A pig
-  already carrying fifteen skills is refused and the crate stays (`MAX_SLOTS`, exe
-  0x465787, `lib/game/inventory.ts`), and a crate that has come back says its
-  refusal anew. Crates on every other map are taken for good. `returning` and
+  already carrying fifteen skills takes nothing and the crate stays, even one of a skill
+  it holds (exe 0x466851, [thrown-crate.md](thrown-crate.md) § Who takes it). Crates on every other map are taken for good. `returning` and
   `turnStarted` in `lib/game/scenery.ts`, asked by `handOver` in
   `lib/game/battle/handover.ts`.
 

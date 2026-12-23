@@ -7,19 +7,21 @@
 import type { AirDrops, Descent } from './airDrop'
 import { FRAME_SECONDS } from './ballistics'
 import type { Pig } from './game'
-import type { FlightBody } from './hullFlight'
-import type { Indoors } from './indoors'
+import type { Building, Indoors } from './indoors'
 import type { Obstacle } from './obstacles'
 import { orientedOf } from './obstacles'
 import { propBoxAt } from './propBody'
 import type { Scenery } from './scenery'
-import type { PickupBody, WokenCrateWorld } from './wokenCrates'
+import type { CrateSolid, PickupBody, WokenCrateWorld } from './wokenCrates'
 
-export interface CrateBattle extends Pick<WokenCrateWorld, 'ground' | 'isWater' | 'pigs' | 'rand'> {
+export interface CrateBattle extends Pick<WokenCrateWorld, 'ground' | 'isWater' | 'pigs' | 'rand' | 'metVehicle'> {
   scenery: Scenery
   airDrops: Pick<AirDrops, 'live' | 'taken' | 'touched'>
   /** The buildings and the vehicles, one of which may be in the air. */
   mounts(): ReturnType<Indoors['all']>
+  /** The ambient airship's body in the collision world, or null with none in the air
+   * (lib/game/ambientAirships.ts). */
+  airship(): Building['id'] | null
   /** The breakables awake (lib/game/wokenPieces.ts). */
   loose(): readonly Pick<Obstacle, 'id'>[]
   /** Every pig of the battle. */
@@ -41,7 +43,7 @@ const bodiesOf = ({ scenery, airDrops }: Pick<CrateBattle, 'scenery' | 'airDrops
   })
 
 export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
-  const { scenery, airDrops, ground, isWater, pigs, rand } = battle
+  const { scenery, airDrops, ground, isWater, pigs, rand, metVehicle } = battle
 
   const descentOf = (id: PickupBody['id']): Descent | undefined => airDrops.live().find((one) => one.id === id)
   /** One whose canopy is gone is where its fall has it, over where it was to rest. */
@@ -55,6 +57,7 @@ export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
     isWater,
     pigs,
     rand,
+    metVehicle,
     bodyOf(id) {
       const body = scenery.bodyOf(id)
       const descent = descentOf(id)
@@ -64,9 +67,13 @@ export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
     solids(at, reach) {
       const awake = new Set(battle.loose().map((one) => one.id))
       const buildings = new Set<Obstacle['id']>()
+      const vehicles = new Set<Obstacle['id']>()
+      const airship = battle.airship()
+      if (airship !== null) vehicles.add(airship)
       for (const { id, mount, flight } of battle.mounts()) {
         if (mount === 'building') buildings.add(id)
         else if (flight !== null) awake.add(id)
+        else vehicles.add(id)
       }
       const lying = scenery.lying().filter(({ id }) => descentOf(id) === undefined)
       // The empty crates and the drums stand in the collision world too: met once, by
@@ -75,8 +82,16 @@ export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
       const boxes = scenery.obstacles
         .around(at.x, at.z, reach)
         .filter(({ id }) => !awake.has(id) && !pickups.has(id) && !scenery.awake(id))
-        .map((box): FlightBody => ({ box: orientedOf(box), building: buildings.has(box.id) }))
-      const crates = lying.map(({ at: pose, half }): FlightBody => ({ box: propBoxAt(pose, half), building: false }))
+        .map(
+          (box): CrateSolid => ({
+            box: orientedOf(box),
+            building: buildings.has(box.id),
+            vehicle: vehicles.has(box.id) ? box.id : null
+          })
+        )
+      const crates = lying.map(
+        ({ at: pose, half }): CrateSolid => ({ box: propBoxAt(pose, half), building: false, vehicle: null })
+      )
       // The sweep's own pre-test, the two corner radii (0x406A2D).
       return [...boxes, ...crates].filter(
         ({ box: { centre, half } }) =>
@@ -98,7 +113,12 @@ export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
     met(id, met) {
       const pig = battle.everyone().find((one) => one.id === met)
       if (pig === undefined) throw new Error(`crate ${id} met pig ${met}, who is in no squad`)
-      return scenery.metInPassing(pig, id, { descending: false, computer: battle.computer(pig) })
+      // Its first touch since it was sent under a canopy hands it over whatever the kit
+      // (0x4665B1, 0x466690); any other's descent is over already.
+      const how = { descending: airDrops.touched(id), computer: battle.computer(pig) }
+      if (!scenery.metInPassing(pig, id, how)) return false
+      airDrops.taken(id)
+      return true
     },
     landed: (id) => scenery.land(id),
     sank: (id) => scenery.lose(id),
