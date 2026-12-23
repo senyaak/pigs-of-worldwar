@@ -194,6 +194,8 @@ export interface HomingState {
     pitch: number
     yaw: number
     seeking: boolean
+    /** Its frames since it was let go. */
+    age: number
     timer: number
     /** The frames of seeking it was given. */
     fuse: number
@@ -440,6 +442,7 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
             pitch: missile.pitch,
             yaw: missile.yaw,
             seeking: missile.seeking,
+            age: missile.age,
             timer: missile.timer,
             fuse: missile.fuse,
             sinking: missile.sink !== null

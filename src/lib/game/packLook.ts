@@ -1,7 +1,7 @@
 // WHAT OF THE JETPACK'S PACK IS SEEN, frame by frame: whether the pack itself
-// is drawn, how solid, whether it casts a shadow, and which of the three
-// effects on it still lay smoke — the grey jet 0x21, the dark smoke 0x22 and
-// the rocket's trail 0x14.
+// is drawn, how solid, whether it casts a shadow, and which of the exhaust's two
+// effects on it still lay smoke — the grey jet 0x21 and the dark smoke 0x22. The
+// rocket's trail 0x14 is in the battle's list (lib/game/projectileEffects.ts).
 //
 // Read in `weapons/jetpack.md`, `effects/jetpack-exhaust.md` and
 // `weapons/jetpack-doused.md` § What is on screen while the pack sinks (the
@@ -43,8 +43,6 @@ export interface PackLook {
   sparking: boolean
   /** Whether the dark smoke, 0x22, is still on the pack. */
   smoking: boolean
-  /** Whether the rocket's trail, 0x14, is on the pack. */
-  trailing: boolean
 }
 
 export function packLook(pack: Pick<PackState, 'cut' | 'doused' | 'sinking'>): PackLook {
@@ -56,7 +54,6 @@ export function packLook(pack: Pick<PackState, 'cut' | 'doused' | 'sinking'>): P
     // The first effect on the pack is finished by the let-go and by the douse:
     // 0x21 by whichever comes first, then 0x22 by the douse after a let-go.
     sparking: !pack.cut && !doused,
-    smoking: !(pack.cut && doused),
-    trailing: pack.cut
+    smoking: !(pack.cut && doused)
   }
 }

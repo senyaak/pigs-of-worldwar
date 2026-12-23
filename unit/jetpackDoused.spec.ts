@@ -26,13 +26,18 @@ import {
   exhaustAt
 } from '../src/lib/game/packSmoke'
 import type { PackFrame, PackSmoke } from '../src/lib/game/packSmoke'
-import { PUFF_14, TRAIL_14, TrailId, advanceTrail, hangTrail, trailSpent } from '../src/lib/game/trail'
+import { liveCount } from '../src/lib/game/particleSlots'
+import { PUFF_14, TRAIL_14, TrailId, advanceTrail, hangTrail } from '../src/lib/game/trail'
+import type { Trail } from '../src/lib/game/trail'
 import { SINK_FRAMES, SINK_STEP } from '../src/lib/game/waterSink'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
+
+/** Whether every puff of it has died (0x48A796). */
+const trailSpent = (trail: Trail): boolean => liveCount(trail.slots) === 0
 
 /** 45° in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
 const AIM_45 = 512
@@ -130,10 +135,8 @@ test('R1 a ridden pack the water puts out is not drawn while it sinks', { tag: '
     if (pack === null) break
     const look = packLook(pack)
     expect(look.drawn).toBe(false)
-    // exe: 0x45E343..0x45E34B — no shadow while doused; and 0x435E1B, the
-    // let-go alone, hangs the rocket's trail: a ridden pack has none.
+    // exe: 0x45E343..0x45E34B — no shadow while doused.
     expect(look.shadow).toBe(false)
-    expect(look.trailing).toBe(false)
     frame()
   }
 })
@@ -233,14 +236,14 @@ test('R2 a pack let go, then doused: drawn, sliding straight down unturned, fadi
   expect([SOLID_ALPHA, (SINK_FRAMES - 1) * SINK_FADE]).toEqual([0xff, 120])
 })
 
-test('R2 a pack let go, then doused: its dark smoke is finished and the rocket trail rides it down', { tag: '@nodata' }, () => {
-  const { jetpack, frame } = letGoIntoWater()
+test('R2 a pack let go, then doused: its dark smoke is finished', { tag: '@nodata' }, () => {
+  const { jetpack } = letGoIntoWater()
   const doused = jetpack.state().pack
   if (doused === null || !doused.doused) throw new Error('the pack let go was not doused')
   // exe: 0x435DF8 finished 0x21 at the let-go and 0x435E1B hung 0x14 after
   // 0x22, so the douse's 0x437E0B finishes 0x22; 0x14 stays on the pack.
   const look = packLook(doused)
-  expect([look.sparking, look.smoking, look.trailing]).toEqual([false, false, true])
+  expect([look.sparking, look.smoking]).toEqual([false, false])
   const at = frameOf(doused)
   if (at === null) throw new Error('no frame for the doused pack')
   const smoke = beginPackSmoke()
@@ -251,20 +254,6 @@ test('R2 a pack let go, then doused: its dark smoke is finished and the rocket t
   // nothing more.
   advancePackSmoke(smoke, at, STILL)
   expect(smoke.smoke).toEqual([])
-  // exe: 0x48ACFE — the trail lays two a frame down the pack's way.
-  const trail = hangTrail(TRAIL_14, doused)
-  for (let k = 1; k < SINK_FRAMES; k++) {
-    frame()
-    const pack = jetpack.state().pack
-    if (pack === null) throw new Error(`gone after ${k} frames`)
-    advanceTrail(trail, pack, STILL)
-    // The two this frame: halfway down the 0x20 the sink took (0x435FCA), and
-    // where the pack is now.
-    expect(trail.motes.slice(-TRAIL_14.count).map((one) => [one.x, one.y, one.z])).toEqual([
-      [doused.x, doused.y + (k - 0.5) * SINK_STEP, doused.z],
-      [doused.x, doused.y + k * SINK_STEP, doused.z]
-    ])
-  }
 })
 
 test('R3 the 0x14 trail lays two grey type-0x14 puffs a frame, halfway and where it is now', { tag: '@nodata' }, () => {
@@ -280,21 +269,21 @@ test('R3 the 0x14 trail lays two grey type-0x14 puffs a frame, halfway and where
   // The frame it is hung there is no way come yet: only Init's one type-0x14
   // particle where it is born (0x488CCC).
   const trail = hangTrail(TRAIL_14, { x: 0, y: 0, z: 0 })
-  expect(trail.motes.map((one) => [one.x, one.y, one.z, one.kind.type])).toEqual([[0, 0, 0, 0x14]])
+  expect(trail.slots.map((one) => [one.x, one.y, one.z, one.kind.type])).toEqual([[0, 0, 0, 0x14]])
   advanceTrail(trail, { x: 600, y: -300, z: 40 }, STILL)
   // exe: 0x48AD19..0x48AD72 — one at (last + now) / 2; 0x48AD93 — one at now.
-  expect(trail.motes.slice(1).map((one) => [one.x, one.y, one.z])).toEqual([
+  expect(trail.slots.slice(1).map((one) => [one.x, one.y, one.z])).toEqual([
     [300, -150, 20],
     [600, -300, 40]
   ])
   // Still: type 0x14 carries no velocity; the arm runs before the particle
   // loop (0x48A68F, 0x48A6AB), so a puff is aged the frame it is laid.
-  expect(trail.motes.slice(1).map((one) => [one.dx, one.dy, one.dz, one.age])).toEqual([
+  expect(trail.slots.slice(1).map((one) => [one.dx, one.dy, one.dz, one.age])).toEqual([
     [0, 0, 0, 8],
     [0, 0, 0, 8]
   ])
   advanceTrail(trail, { x: 1200, y: -600, z: 80 }, STILL)
-  expect(trail.motes).toHaveLength(5)
+  expect(trail.slots).toHaveLength(5)
   // Gone: nothing more laid, and the last ones age out — age step 8 against
   // the 100 a particle dies at (0x48A783): drawn at 8, 16 … 96, twelve frames.
   for (let k = 0; k < 11; k++) advanceTrail(trail, null, STILL)
@@ -308,7 +297,7 @@ test('R3 the 0x14 trail shakes 30 a frame on each axis', { tag: '@nodata' }, () 
   // −30, of the top is +29.
   const trail = hangTrail(TRAIL_14, { x: 0, y: 0, z: 0 })
   advanceTrail(trail, { x: 600, y: 0, z: 0 }, () => 0)
-  expect(trail.motes.slice(1).map((one) => [one.x, one.z])).toEqual([
+  expect(trail.slots.slice(1).map((one) => [one.x, one.z])).toEqual([
     [270, -30],
     [570, -30]
   ])

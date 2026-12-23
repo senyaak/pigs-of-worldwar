@@ -138,12 +138,22 @@ export interface LobWorld extends BlastWorld, Pick<ScorchWorld, 'aloft' | 'toss'
    * top of it (`stopOnBody`). Optional the way `gas` is: a bare spec that
    * lays nothing on a crate needs none. */
   crates?: CrateContact
+  /** Told of every lob as it is made and of every laid thing as it comes down: what
+   * hangs an effect on one and takes it off (lib/game/projectileEffects.ts). Optional
+   * the way `gas` is. */
+  hangs?: LobHangs
   /** Where the hand is (lib/game/pose.ts). */
   pose: Pose
   /** The battle's own stream (lib/game/random.ts). The fuse is thrown with a
    * jitter of up to seven frames and that decides when it goes off, so it is
    * a roll the whole battle has to agree on. */
   random: Random
+}
+
+/** See `LobWorld.hangs`. */
+export interface LobHangs {
+  made(shot: Lobbed): void
+  landed(shot: Lobbed): void
 }
 
 export interface Lobs {
@@ -452,8 +462,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // blast (`weapons/cluster.md` § The height step goes up; each coordinate
     // through 0x4AE390, the mine shell's at 0x434A0A..0x434A2D).
     const shards = shardsOf(row, shot.heading)
+    const made: Lobbed[] = []
     if (shards) {
-      const made: Lobbed[] = []
       const at = { x: shot.x + centre.x - body.x, y: shot.y + centre.y - body.y, z: shot.z + centre.z - body.z }
       for (const shard of shards) {
         const child = lob(
@@ -479,7 +489,15 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // The head is the one the camera riding this shot is handed (`heir`).
       if (made.length > 0) heirs.set(shot, made[0])
     }
-    if (row.blastless === true) return
+    /** What hangs on each child stands in the effects' list behind the burst's own
+     * blast: every arm draws that before it makes one (`weapons/cluster.md`). */
+    const hang = (): void => {
+      for (const child of made) world.hangs?.made(child)
+    }
+    if (row.blastless === true) {
+      hang()
+      return
+    }
     burst(
       centre,
       // The row's own effect id where it has one — the bomblet's 0x47 dry
@@ -490,6 +508,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       emit,
       shot.owner
     )
+    hang()
     // …and a FAN of a gun's rounds after the blast: the SUPER GRENADE's ten
     // bullets, flat and evenly round from where it burst — its centre, made
     // whole, as the blast's (`weapons/missiles/press-chain.md`: "from where it
@@ -582,6 +601,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     shot.vz = 0
     shot.spin = { x: 0, y: 0, z: 0 }
     shot.unturned = true
+    world.hangs?.landed(shot)
     if (row.lays === true) world.mines.put({ x: shot.x, y: bottom, z: shot.z }, shot.age)
     else shot.resting = true
     down.add(shot)
@@ -901,6 +921,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       flying.push(shot)
       tracked = shot
       chain.park(pig.id, shot)
+      world.hangs?.made(shot)
       // …and the barrel is heard. Every weapon's fire arm plays a sound of its
       // own — the bazooka's is decoded (audio/battle.ts) — and a lob whose sound
       // nobody has read simply makes none.
@@ -931,6 +952,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       flying.push(shot)
       tracked = shot
       chain.park(pig.id, shot)
+      world.hangs?.made(shot)
       // **AND IT IS NOT A WEAPON FIRING.** `fired` was emitted here for one
       // commit and play threw it out on sight — "какой ещё файред на динамит".
       // Right: nothing is loosed, nothing reports, and the noise a charge makes
@@ -942,6 +964,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       if (!shot) return null
       shot.id = named++
       flying.push(shot)
+      world.hangs?.made(shot)
       return shot
     },
     update(delta) {

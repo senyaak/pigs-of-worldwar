@@ -169,6 +169,9 @@ export interface BulletWorld {
    * (lib/game/freeze.ts `roundFreezes`). Optional the way `soak` is: a bare
    * spec has no statuses. */
   freeze?: Pick<Freeze, 'afflict'>
+  /** Told of every round that leaves: what hangs an effect on it
+   * (lib/game/projectileEffects.ts). Optional the way `soak` is. */
+  made?: (shot: Shot) => void
   /** Where the muzzle is (lib/game/pose.ts). */
   pose: Pose
   /** The battle's one stream of chance (lib/game/random.ts) — the pellet
@@ -651,7 +654,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     }
     // …and one the water put out at birth stays, to sink.
     if (landed === 'water') douse(shot)
-    if (!landed || landed === 'water') flying.push(shot)
+    if (!landed || landed === 'water') {
+      flying.push(shot)
+      world.made?.(shot)
+    }
   }
 
   /**

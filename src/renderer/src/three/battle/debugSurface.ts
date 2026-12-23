@@ -53,6 +53,9 @@ export const exposeDebug = (core: SceneCore): void => {
     colouredPuffArt,
     hoofPuffArt,
     hurtSmokeArt,
+    trailArt,
+    fuseArt,
+    dropletFlameArt,
     targetMarkerArt,
     airDrops,
     dropIn,
@@ -252,11 +255,17 @@ export const exposeDebug = (core: SceneCore): void => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         return { x, y, z, age, width, colour }
       }),
-    paintDropletFlame: (live) => grenadeArt.paintDropletFlames(live),
+    paintDropletFlame: (live) => dropletFlameArt.draw(live ? state.now.effects : []),
     dropletFlame: () =>
-      grenadeArt.dropletFlames().map(({ at, age, width, colour }) => {
+      dropletFlameArt.drawn().map(({ at, age, width, colour }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         return { x, y, z, age, width, colour }
+      }),
+    paintTrails: (live) => trailArt.draw(live ? state.now.effects : []),
+    trails: () =>
+      trailArt.drawn().map(({ effect, at, age, width }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { effect, x, y, z, age, width }
       }),
     // Up is −y in game space: sown its own height over the ground, it falls and
     // lies where it lands.
@@ -274,9 +283,9 @@ export const exposeDebug = (core: SceneCore): void => {
     aim: () => battle.aim(),
     grenades: () => grenades.at(),
     charges: () => grenadeArt.charges(),
-    burning: () => grenadeArt.burning(),
+    burning: () => fuseArt.burning().length,
     fuseFlames: () =>
-      grenadeArt.fuseFlames().map((seat) => {
+      fuseArt.burning().map((seat) => {
         const at = root.localToWorld(new THREE.Vector3(seat.x, seat.y, seat.z)).project(host.camera)
         return { x: at.x, y: at.y, z: at.z }
       }),

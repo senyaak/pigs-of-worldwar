@@ -39,13 +39,15 @@ import {
   THOUSAND_LBS_EFFECT,
   TNT_EFFECT,
   advanceEffect,
-  advanceEffects,
   beginEffect,
+  hangingEffect,
   hitEffectOf,
   hoofEffect,
+  oweFrames,
   puffEffect,
   streamerEffect,
-  waitedOn
+  waitedOn,
+  walkEffects
 } from './effects'
 import type { Effect, HitEffect } from './effects'
 import type { Point } from './pose'
@@ -53,6 +55,7 @@ import type { Random } from './random'
 import { GasCloud } from './gasCloud'
 import { throwHoofPuff } from './hoofPuff'
 import type { HoofSurface } from './hoofPuff'
+import type { HungArt, HungEffect, Seat } from './hungEffect'
 import { beginHurtPuff } from './hurtPuff'
 import type { PuffId } from './hurtPuff'
 import { throwStreamer, throwStreamers } from './streamers'
@@ -132,7 +135,18 @@ export interface EffectField {
    * with `drift` a frame: its smoke, its breath, a mad one's steam (lib/game/hurtPuff.ts).
    * Stepped and waited on as a hoof's is. */
   puff(id: PuffId, at: Point, drift: Point): void
-  /** Step them; call once a frame. */
+  /**
+   * …and this HANGS on a projectile from here on, standing at `seat`: the entry's own
+   * record, for whoever knows the projectile to move, to step and to finish
+   * (lib/game/projectileEffects.ts). No wait counts it.
+   */
+  hang(art: HungArt, seat: Seat): HungEffect
+  /** Owe everything in the list this step's frame: what is made from here to the
+   * `walk` is first stepped in the next step, as what a projectile's burst raises is. */
+  owe(delta: number): void
+  /** …and step them. */
+  walk(): void
+  /** Both at once, for a caller that has nothing between them. */
   update(delta: number): void
   /** Every entry, in the order they were made: the parents, which draw nothing of
    * their own, and each thing their stages built — what a renderer draws. */
@@ -227,7 +241,17 @@ export function createEffectField(random: Random = Math.random, night = false): 
     streamer: (at) => void live.push(streamerEffect(throwStreamer(at, random), at)),
     hoof: (surface, at) => void live.push(hoofEffect(throwHoofPuff(surface, at, night, random), at)),
     puff: (id, at, drift) => void live.push(puffEffect(beginHurtPuff(id, at, drift), at)),
-    update: (delta) => advanceEffects(live, delta, random),
+    hang(art, seat) {
+      const hung: HungEffect = { art, seat, finished: false, due: 0 }
+      live.push(hangingEffect(hung, seat.at))
+      return hung
+    },
+    owe: (delta) => oweFrames(live, delta),
+    walk: () => walkEffects(live, random),
+    update(delta) {
+      oweFrames(live, delta)
+      walkEffects(live, random)
+    },
     all: () => live,
     rings: () => live.reduce((n, effect) => n + effect.rings.length, 0),
     smoke: () => live.reduce((n, effect) => n + effect.smoke.length, 0),

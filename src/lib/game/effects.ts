@@ -21,6 +21,8 @@ import { GAS_PUFFS, advanceGasPuffs, beginGasPuffs, gasPuffsSpent } from './gasP
 import type { GasPuffs } from './gasPuffs'
 import { HOOF_PUFF_LIFE } from './hoofPuff'
 import type { HoofPuff } from './hoofPuff'
+import { advanceHung, hungKept, hungSpent } from './hungEffect'
+import type { HungEffect } from './hungEffect'
 import { advanceHurtPuff, hurtPuffSpent } from './hurtPuff'
 import type { HurtPuff } from './hurtPuff'
 import { MOTE_DEAD, MOTE_FLOOR, particleJitter } from './motes'
@@ -799,7 +801,8 @@ const NO_ROW_LIFE = 1
  * to let go, or a CHILD one of them built. A child is an effect of its own, appended
  * behind everything else (the constructor 0x4A7DB0), and carries one thing: a ring, a
  * burst's puffs, a cloud, a smoke jet or a streamer. A gas cloud carries its puffs
- * itself and throws nothing, and so does what a pig lets go.
+ * itself and throws nothing, and so do what a pig lets go and what hangs on a
+ * projectile.
  */
 export interface Effect {
   /** Whole frames since it was spawned — what a stage's `at` is compared to. It
@@ -818,6 +821,9 @@ export interface Effect {
    * and so to this one: stepped in the step that made it (0x4A896B,
    * `effects/child-first-update.md`). Down once that step is taken. */
   fresh: boolean
+  /** Whether a full pool passes it by when it looks for a slot to take
+   * (`effects/pool.md`; lib/game/hungEffect.ts, `hungKept`). */
+  kept: boolean
   pending: RingStage[]
   waiting: BurstStage[]
   brewing: CloudStage[]
@@ -837,6 +843,9 @@ export interface Effect {
   /** A puff of five particles a pig let go: its smoke, its breath, a mad one's steam
    * (lib/game/hurtPuff.ts); null on every other effect. */
   puff: HurtPuff | null
+  /** What hangs on a projectile: a charge's fuse, a droplet's flame, a trail
+   * (lib/game/hungEffect.ts); null on every other effect. */
+  hung: HungEffect | null
   /** Where it was made, and a child where its parent stands. */
   at: { x: number; y: number; z: number }
 }
@@ -848,6 +857,7 @@ const entry = (at: Effect['at'], carried: Partial<Effect>): Effect => ({
   life: null,
   late: false,
   fresh: false,
+  kept: false,
   pending: [],
   waiting: [],
   brewing: [],
@@ -860,6 +870,7 @@ const entry = (at: Effect['at'], carried: Partial<Effect>): Effect => ({
   gas: null,
   hoof: null,
   puff: null,
+  hung: null,
   at: { ...at },
   ...carried
 })
@@ -897,6 +908,9 @@ export const hoofEffect = (hoof: HoofPuff, at: Effect['at']): Effect =>
  * its last particle. */
 export const puffEffect = (puff: HurtPuff, at: Effect['at']): Effect => entry(at, { fresh: true, puff })
 
+/** What HANGS on a projectile, where it is first put (lib/game/projectileEffects.ts). */
+export const hangingEffect = (hung: HungEffect, at: Effect['at']): Effect => entry(at, { kept: hungKept(hung.art), hung })
+
 /** Whether nothing it carries is left. */
 const empty = (effect: Effect): boolean =>
   effect.rings.length === 0 &&
@@ -905,7 +919,8 @@ const empty = (effect: Effect): boolean =>
   effect.jets.length === 0 &&
   effect.streamers.length === 0 &&
   (effect.gas === null || gasPuffsSpent(effect.gas)) &&
-  (effect.puff === null || hurtPuffSpent(effect.puff))
+  (effect.puff === null || hurtPuffSpent(effect.puff)) &&
+  (effect.hung === null || hungSpent(effect.hung))
 
 /** Whether its last update has ended it. */
 const ended = (effect: Effect): boolean => (effect.life === null ? empty(effect) : effect.frame >= effect.life)
@@ -924,11 +939,11 @@ const ending = (effect: Effect): boolean =>
  * Whether the battle's waits count it: stages still to go off, and what is on screen.
  * Not the parent that only stands in the list, and not the last frame of a cloud, a
  * burst or a jet that was first stepped a frame late, nor what a pig lets go, which a
- * smoking one does for seconds. The remake's own: what the exe waits on instead is
- * #1189.
+ * smoking one does for seconds, nor what hangs on a projectile, which is waited on
+ * itself. The remake's own: what the exe waits on instead is #1189.
  */
 export function waitedOn(effect: Effect): boolean {
-  if (effect.hoof !== null || effect.puff !== null) return false
+  if (effect.hoof !== null || effect.puff !== null || effect.hung !== null) return false
   if (effect.life === null) return !(effect.late && effect.rings.length === 0 && ending(effect))
   return (
     effect.pending.length > 0 || effect.waiting.length > 0 || effect.brewing.length > 0 || effect.fanning.length > 0
@@ -1059,14 +1074,32 @@ export function advanceEffect(effect: Effect, random: Random): Effect[] {
   if (effect.gas !== null) advanceGasPuffs(effect.gas, effect.frame, effect.at, random)
   if (effect.hoof !== null && effect.hoof.cloud !== null) advanceCloud(effect.hoof.cloud)
   if (effect.puff !== null) advanceHurtPuff(effect.puff, effect.frame, effect.at, random)
+  if (effect.hung !== null) advanceHung(effect.hung, random)
   return born
 }
 
 /**
- * Walk the list, as the world's step walks its objects (0x4A8930). The engine
- * counts FRAMES, at the battle's step, `FRAME_SECONDS`, so `delta` is converted and
- * whole frames are taken one walk at a time: a long frame must not let a stage go by
- * unfired or a ring skip its whole life.
+ * Give every entry of the list the frames this step owes it, for `walkEffects` to
+ * take. The engine counts FRAMES, at the battle's step, `FRAME_SECONDS`, so `delta` is
+ * converted.
+ *
+ * What a pig let go since the last walk takes its first step in this one, at its
+ * place behind everything older, and counts its frames from there. What hangs on a
+ * projectile is owed its projectile's frames instead (`HungEffect.due`).
+ */
+export function oweFrames(live: Effect[], delta: number): void {
+  const frames = delta / FRAME_SECONDS
+  for (const one of live) {
+    if (one.hung !== null && one.hung.seat !== null) continue
+    one.carry = one.fresh ? Math.max(1, frames) : one.carry + frames
+    one.fresh = false
+  }
+}
+
+/**
+ * Walk the list, as the world's step walks its objects (0x4A8930), once for every
+ * whole frame owed: a long frame must not let a stage go by unfired or a ring skip its
+ * whole life. What was made since the frames were owed waits for the next step.
  *
  * What an entry builds goes to the end of the list. The walk saves an object's next
  * before its update (0x4A896B): an entry with one is followed all the way to what was
@@ -1074,15 +1107,12 @@ export function advanceEffect(effect: Effect, random: Random): Effect[] {
  * walk ends with it, and its children are first drawn as they were made and stepped a
  * frame later (`effects/child-first-update.md`). An entry that has ended goes right
  * after its own update (0x4A8985..0x4A899F).
- *
- * What a pig let go since the last walk takes its first step in this one, at its
- * place behind everything older, and counts its frames from there.
  */
-export function advanceEffects(live: Effect[], delta: number, random: Random): void {
-  const frames = delta / FRAME_SECONDS
+export function walkEffects(live: Effect[], random: Random): void {
   for (const one of live) {
-    one.carry = one.fresh ? Math.max(1, frames) : one.carry + frames
-    one.fresh = false
+    if (one.hung === null) continue
+    one.carry += one.hung.due
+    one.hung.due = 0
   }
   while (live.some((one) => one.carry >= 1)) {
     const newborn = new Set<Effect>()

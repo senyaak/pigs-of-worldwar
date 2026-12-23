@@ -15,17 +15,22 @@
 // and colour laws. Only the renewal is this effect's.
 //
 // Where it stands is this file's too (`fuseSeat`): 0x3C straight up off the
-// charge, the exe's own offset.
+// charge, the exe's own offset. A record keeps its own place from there on: one
+// thrown up while the charge falls is left above it.
 //
-// Pure. Offsets from that seat, Y-down, exe units a frame. The roll is the
-// caller's, because a flame is drawn rather than played and `lib/game` never
-// reaches for `Math.random`.
+// Its end is not the records'. The effect has one particle besides them, never
+// drawn, whose age the arm pins at 90 with theirs (0x48B920); the pass adds that
+// particle's own step of 1 (type 1, the setter's arm 0x486C2F). So once nothing pins
+// the two the records are past the draw's gate on the second frame, and the effect,
+// which ends with its particle (0x48A796), holds its place in the list nine frames.
+//
+// Pure, game space (Y-down), exe units a frame.
 
 import { CLOUD_STEP, advanceCloud, aimBlob, cloudSpent } from './cloud'
 import type { Blob, CloudRecords } from './cloud'
-import { chargeCentre } from './laidCharge'
+import { MOTE_DEAD } from './motes'
 import type { Point } from './pose'
-import type { ProjectileKind } from './waterContact'
+import type { Random } from './random'
 
 /** One channel triple, five bits each, as everywhere in the effect system. */
 export type FlameColour = [number, number, number]
@@ -45,7 +50,7 @@ export interface FuseRow {
   gravity: number
   /** What scales the sprite, `[+0x7E]`. */
   size: number
-  /** The age the arm pins the whole array at, every frame. */
+  /** The age the arm pins the whole array at, every frame, and the particle. */
   heldAt: number
   /** A record's red: the same for every one. */
   red: number
@@ -81,18 +86,18 @@ export const FUSE_LIFT = 0x3c
  * a record on the effect's position, and 0x48A3D0 puts that position at the
  * parent's plus the offset every frame the parent is found, `effects/system.md`).
  *
- * The charge's position is its BODY's, the centre of its box: `chargeCentre`, over
- * the underside a laid charge is kept at (lib/game/laidCharge.ts). Straight up
- * whatever way the charge faces: the constructor asks for the offset to be turned
- * by the charge's matrix (0x487620's ninth argument, 1, `effects/system.md`), and
- * that matrix is a yaw alone in the air and none once the charge has come down
- * (lib/game/projectilePose.ts, 0x432371, 0x437FBD), so a vertical offset stays
- * vertical. Y-down: up is a smaller y.
+ * `centre` is the charge's position, its BODY's: the centre of its box, over the
+ * underside a laid charge is kept at (lib/game/shellShove.ts, `bodyCentre`).
+ * Straight up whatever way the charge faces: the constructor asks for the offset to
+ * be turned by the charge's matrix (0x487620's ninth argument, 1,
+ * `effects/system.md`), and that matrix is a yaw alone in the air and none once the
+ * charge has come down (lib/game/projectilePose.ts, 0x432371, 0x437FBD), so a
+ * vertical offset stays vertical. Y-down: up is a smaller y.
  */
-export const fuseSeat = (at: Point, kind: ProjectileKind): Point => {
-  const centre = chargeCentre(at, kind)
-  return { x: centre.x, y: centre.y - FUSE_LIFT, z: centre.z }
-}
+export const fuseSeat = (centre: Point): Point => ({ x: centre.x, y: centre.y - FUSE_LIFT, z: centre.z })
+
+/** What the undrawn particle's age steps a frame: type 1's (0x486C2F). */
+const EMBER_STEP = 1
 
 /** One fuse alight: the cloud's records, each with a colour of its own. */
 export interface Fuse extends CloudRecords {
@@ -100,53 +105,63 @@ export interface Fuse extends CloudRecords {
   colours: FlameColour[]
   /** The effect's tick counter, `[+0x9C]`, wrapped: which record is renewed. */
   frame: number
+  /** The age of the effect's one particle, which is never drawn. */
+  ember: number
 }
 
 /**
- * Light one. All ten start on the seat with no velocity (Init passes 0x489740 an
+ * Light one on `seat`. All ten start there with no velocity (Init passes 0x489740 an
  * up and an out of nothing) and only gravity moves them until each one's turn
- * comes round.
+ * comes round. Each takes five rolls: the three of an aim that comes to nothing
+ * (0x489890), one thrown away and its green (0x489839..0x489855).
  */
-export function beginFuse(random: () => number): Fuse {
+export function beginFuse(seat: Point, random: Random): Fuse {
   const { records, gravity, size, red, greens, blue } = FUSE_TRAIL
   const blobs: Blob[] = []
   const colours: FlameColour[] = []
   for (let n = 0; n < records; n++) {
-    blobs.push({ x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 })
+    aimBlob(FUSE_TRAIL, random)
+    random()
+    blobs.push({ x: seat.x, y: seat.y, z: seat.z, dx: 0, dy: 0, dz: 0 })
     colours.push([red, Math.floor(random() * greens), blue])
   }
   // The trail's step is Init's 5 (0x4892aa), the same as a stage's cloud.
-  return { age: 0, step: CLOUD_STEP, gravity, size, blobs, colours, frame: 0 }
+  return { age: 0, step: CLOUD_STEP, gravity, size, blobs, colours, frame: 0, ember: 0 }
 }
 
 /**
  * One frame, in the engine's order: the cloud's step over all ten, then the arm
  * (`effects/fuse.md`, § The frame: 0x48A63B comes ahead of the arm's call at
- * 0x48A68F). So a renewed record is drawn on the seat the frame it is renewed and
- * the age drawn is the pinned one.
+ * 0x48A68F), then the particle's. So a renewed record is drawn on the seat the frame
+ * it is renewed and the age drawn is the pinned one.
  *
- * `alight` false is the charge gone: nothing renews and nothing pins the age
+ * `seat` null is the charge gone: nothing renews and nothing pins the ages
  * (`effects/fuse.md`, § The frame: 0x48A607 parks the effect and the arm is gated on
- * that), so the step takes it past the draw's gate two frames on.
+ * that), so they run on.
  */
-export function advanceFuse(fuse: Fuse, alight: boolean, random: () => number): void {
-  advanceCloud(fuse)
-  if (!alight) return
-  // The counter ticks ahead of the arm (`effects/fuse.md`, 0x48A5D6), so the first
-  // renewal is record 1.
-  fuse.frame = (fuse.frame + 1) % fuse.blobs.length
-  const aim = aimBlob(FUSE_TRAIL, random)
-  const quarter = (speed: number): number => Math.trunc(speed / FUSE_TRAIL.slowed)
-  const record = fuse.blobs[fuse.frame]
-  record.x = 0
-  record.y = 0
-  record.z = 0
-  record.dx = quarter(aim.dx)
-  record.dy = quarter(aim.dy)
-  record.dz = quarter(aim.dz)
-  fuse.age = FUSE_TRAIL.heldAt
+export function advanceFuse(fuse: Fuse, seat: Point | null, random: Random): void {
+  if (!cloudSpent(fuse)) advanceCloud(fuse)
+  if (seat !== null) {
+    // The counter ticks ahead of the arm (`effects/fuse.md`, 0x48A5D6), so the first
+    // renewal is record 1.
+    fuse.frame = (fuse.frame + 1) % fuse.blobs.length
+    const aim = aimBlob(FUSE_TRAIL, random)
+    const quarter = (speed: number): number => Math.trunc(speed / FUSE_TRAIL.slowed)
+    const record = fuse.blobs[fuse.frame]
+    record.x = seat.x
+    record.y = seat.y
+    record.z = seat.z
+    record.dx = quarter(aim.dx)
+    record.dy = quarter(aim.dy)
+    record.dz = quarter(aim.dz)
+    fuse.age = FUSE_TRAIL.heldAt
+    fuse.ember = FUSE_TRAIL.heldAt
+  }
+  fuse.ember += EMBER_STEP
 }
 
-/** Whether it is finished with: past the draw's gate, which only a gone charge
- * ever is. */
-export const fuseSpent = (fuse: Fuse): boolean => cloudSpent(fuse)
+/** Whether its records are past the draw's gate (0x489FB5): nothing of it is seen. */
+export const fuseOut = (fuse: Fuse): boolean => cloudSpent(fuse)
+
+/** Whether the effect is finished with: its one particle has died (0x48A796). */
+export const fuseSpent = (fuse: Fuse): boolean => fuse.ember >= MOTE_DEAD

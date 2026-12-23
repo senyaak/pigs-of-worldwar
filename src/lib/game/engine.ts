@@ -121,6 +121,9 @@ import type { BlastWorld } from './blast'
 import { createFlightSweeps } from './flightSweeps'
 import { sightWorld } from './blastSight'
 import { createEffectField } from './effectField'
+import { guidedCarrier, homingCarrier, lobCarrier, packCarrier, roundCarrier } from './carriers'
+import { createProjectileEffects } from './projectileEffects'
+import type { Carrier } from './projectileEffects'
 import { NO_DRIFT, PuffId } from './hurtPuff'
 import { createHurtSmoke } from './hurtSmoke'
 import type { HurtSmoke } from './hurtSmoke'
@@ -472,6 +475,8 @@ export function createEngine(parts: EngineParts): Engine {
   const pose: Pose = parts.pose ?? bones
   /** The rings a blow throws, and the numbers that float off it. */
   const effects = createEffectField(random, nightFor(world.map))
+  /** …and what hangs on each projectile (lib/game/projectileEffects.ts). */
+  const hangs = createProjectileEffects(effects, random)
   const numbers = createDamageNumbers()
   /** …and the smoke a hurt pig gives off, on the same stream: the exe rolls its
    * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
@@ -1024,7 +1029,8 @@ export function createEngine(parts: EngineParts): Engine {
       },
       // …and the 15 ROCKET's burst throws, spins, wakes and breaks as every
       // blast does (lib/game/rocket.ts).
-      blast: { fling, spin, buildings, wake, loosen }
+      blast: { fling, spin, buildings, wake, loosen },
+      made: (shot) => hangs.made(roundCarrier(shot))
     },
     bus.emit
   )
@@ -1081,6 +1087,10 @@ export function createEngine(parts: EngineParts): Engine {
       bullets: shots,
       // …and a laid charge comes down on a crate as on any body (0x4384DF).
       crates,
+      hangs: {
+        made: (shot) => hangs.made(lobCarrier(shot)),
+        landed: (shot) => hangs.landed(lobCarrier(shot))
+      },
       fling,
       spin,
       sight,
@@ -1323,7 +1333,8 @@ export function createEngine(parts: EngineParts): Engine {
       knock: (pig) => battle.fling(pig, { vx: 0, vy: 0, vz: 0 }, false, false, pig.position),
       obstacles,
       crates,
-      canopy
+      canopy,
+      letGo: () => packCarrier(jetpack.state().pack).forEach((pack) => hangs.letGo(pack))
     },
     bus.emit
   )
@@ -1676,6 +1687,15 @@ export function createEngine(parts: EngineParts): Engine {
     return out
   }
 
+  /** …and the ones an effect can hang on (lib/game/carriers.ts). */
+  const carriers = (): Carrier[] => [
+    ...shots.live().map(roundCarrier),
+    ...grenades.all().map(lobCarrier),
+    ...guidedCarrier(guided.state().missile),
+    ...homingCarrier(homing.state().missile),
+    ...packCarrier(jetpack.state().pack)
+  ]
+
   /** One STEP of the rules: the frame's own order of events first — it reads
    * the lists below to decide what the turn is still waiting on — and then
    * everything running burns down by the same amount. */
@@ -1701,7 +1721,11 @@ export function createEngine(parts: EngineParts): Engine {
     doorRows.update()
     weaponDraw.update()
     numbers.update(STEP_SECONDS)
-    effects.update(STEP_SECONDS)
+    // The effects that are up by now are owed this step's frame, and take it below,
+    // once every projectile has moved: what hangs on one stands behind it in the exe's
+    // list and is put where it now is (0x48A62D, lib/game/projectileEffects.ts). What a
+    // projectile's burst raises on the way waits a step.
+    effects.owe(STEP_SECONDS)
     shots.update(STEP_SECONDS)
     grenades.update(STEP_SECONDS)
     // …and the jetpack's pack and pilot, which the battle reads back next
@@ -1725,6 +1749,8 @@ export function createEngine(parts: EngineParts): Engine {
     // …and on the charge, once that is over.
     chargeCamera.update(grenades)
     mines.update(STEP_SECONDS)
+    hangs.update(carriers())
+    effects.walk()
     // …and the tail of every projectile's update: the box round it, cleared
     // first if one has gone off (lib/game/cowerBox.ts).
     cowerBox.update(inFlight(), pigs(), game.currentPig)
