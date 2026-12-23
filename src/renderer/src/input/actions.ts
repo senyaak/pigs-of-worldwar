@@ -27,6 +27,9 @@ export const ACTIONS = [
   'menuLeft',
   'menuRight',
   'menuSelect',
+  // RETURN: the select, and the click the pad's never makes
+  // (`input/returnKey.ts`, 0x47EC43..0x47EC5D).
+  'menuReturn',
   // BACKSPACE, the back routine 0x42D790, and ESC, its own arm 0x47ECC0:
   // two keys that go to different places (`frontend/escape-and-pause.md`).
   'menuBack',
@@ -77,6 +80,7 @@ export const MENU_ACTIONS: readonly Action[] = [
   'menuLeft',
   'menuRight',
   'menuSelect',
+  'menuReturn',
   'menuBack',
   'menuEscape'
 ]
@@ -147,7 +151,7 @@ export const MENU_BINDINGS: Readonly<Record<string, Action>> = {
   ArrowDown: 'menuDown',
   ArrowLeft: 'menuLeft',
   ArrowRight: 'menuRight',
-  Enter: 'menuSelect',
+  Enter: 'menuReturn',
   Backspace: 'menuBack',
   Escape: 'menuEscape',
   F1: 'assets'

@@ -247,8 +247,9 @@ export interface KindTwoRecord {
   underlay(context: CanvasRenderingContext2D, art: SpriteSet, drop: number): void
   /** The lit row — the cursor, on a scrolling list — moved to `row`. */
   onStep(row: number): void
-  /** SELECT on `row`: where to go once the screen has left, or null to stay. */
-  choose(row: number, play: Play): (() => void) | null
+  /** SELECT on `row`: where to go once the screen has left, or, staying,
+   * whether the press came to something. */
+  choose(row: number, play: Play): (() => void) | boolean
   /** LEFT (−1) or RIGHT (+1) on `row`: of the kind's records only record 16's
    * rows answer it (0x42AA93..0x42AAB6, 0x42AC33..0x42AC4E). */
   sideways(row: number, by: 1 | -1, play: Play): void
@@ -337,12 +338,13 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
 
   const play: Play = ({ name, gain }) => void bank.play(name, { gain })
 
-  const choose = (): void => {
-    if (driveOn.phase() !== 'here') return
+  const choose = (): boolean => {
+    if (driveOn.phase() !== 'here') return false
     const go = record.choose(selection, play)
-    if (go === null) return
+    if (typeof go === 'boolean') return go
     leaving = go
     driveOn.leave()
+    return true
   }
 
   /** BACKSPACE and ESC go through the same leave: every frontend navigation
@@ -360,7 +362,7 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     else if (action === 'menuDown') step(1)
     else if (action === 'menuLeft' || action === 'menuRight') {
       if (leaving === null) record.sideways(selection, action === 'menuRight' ? 1 : -1, play)
-    } else if (action === 'menuSelect') choose()
+    } else if (action === 'menuSelect') return choose()
     else if (action === 'menuBack') {
       // Refused until the screen stands (`[0x512E48]`).
       if (driveOn.phase() === 'here') leaveBy(record.onBack)

@@ -252,10 +252,11 @@ export function initConfirmBox(
     dial.goTo(selection * BOX_LANDED)
   }
 
-  const choose = (): void => {
-    if (phase !== 'here' || box.frame() !== BOX_LANDED) return
+  const choose = (): boolean => {
+    if (phase !== 'here' || box.frame() !== BOX_LANDED) return false
     leavingTo = selection === 0 ? handlers.onYes : handlers.onNo
     phase = 'leaving'
+    return true
   }
 
   /** The back routine is refused until the screen stands (`[0x512E48]`). */
@@ -275,7 +276,7 @@ export function initConfirmBox(
     if (!visible) return
     if (action === 'menuUp' || action === 'menuDown') toggle()
     else if (action === 'menuLeft' || action === 'menuRight') toggle()
-    else if (action === 'menuSelect') choose()
+    else if (action === 'menuSelect') return choose()
     else if (action === 'menuBack') goBack()
     else if (action === 'menuEscape') escape()
   })

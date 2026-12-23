@@ -515,32 +515,34 @@ export function initPlayerScreen(handlers: {
    * one that opens the menu and the one that completes a swap alike. */
   const PIG_CLICK = { name: 'INDU037', gain: 1.0 }
 
-  const choose = (): void => {
-    if (driveOn.phase() !== 'here') return
+  const choose = (): boolean => {
+    if (driveOn.phase() !== 'here') return false
     if (selection < SQUAD_SIZE) {
-      if (!squad[selection]) return
+      if (!squad[selection]) return false
       bank.play(PIG_CLICK.name, { gain: PIG_CLICK.gain })
       if (armed >= 0) {
         // The second pick of a SWAP: the whole pigs change places and the
         // squad disarms — the root writes and shows the moved roster.
         handlers.swap(armed, selection)
         armed = -1
-        return
+        return true
       }
       menu.open(selection, squad[selection].rank)
-      return
+      return true
     }
     if (selection === START) {
       leaving = handlers.onStart
       driveOn.leave()
       steamPair()
-      return
+      return true
     }
     if (selection === SAVE) {
       leaving = handlers.onSaveTeam
       driveOn.leave()
       steamPair()
+      return true
     }
+    return false
   }
 
   const navigate = (go: () => void): void => queueMicrotask(go)
@@ -548,19 +550,18 @@ export function initPlayerScreen(handlers: {
   controller.onAction((action) => {
     if (!visible) return
     // An overlay holds the screen while it is up.
-    if (menu.state() !== 'closed') {
-      menu.handle(action)
-      return
-    }
+    if (menu.state() !== 'closed') return menu.handle(action)
     if (career.state() === 'open') {
+      // CAREER PATH's choice answers nothing: it closes back onto the squad,
+      // which still holds it as its overlay (0x42DC47..0x42DC4C).
       career.handle(action)
-      return
+      return false
     }
     if (action === 'menuUp') vertical(-1)
     else if (action === 'menuDown') vertical(1)
     else if (action === 'menuLeft') sideways(-1)
     else if (action === 'menuRight') sideways(1)
-    else if (action === 'menuSelect') choose()
+    else if (action === 'menuSelect') return choose()
     else if (action === 'menuBack') {
       // Refused until the screen stands (`[0x512E48]`), and with a swap armed
       // it only disarms (0x42D7ED) — no leaving, no sound.

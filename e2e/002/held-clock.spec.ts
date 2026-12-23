@@ -134,9 +134,10 @@ test('a key is held for the game\'s time on a running clock, however busy the ma
     const { controller, debug } = pow
     const { press, release } = controller
     const steps: number[] = []
-    const wrapped = (run: typeof press): typeof press => (action) => {
+    type Pressed = Parameters<typeof press>[0]
+    const wrapped = <Answer>(run: (action: Pressed) => Answer) => (action: Pressed): Answer => {
       if (action === 'walkForward') steps.push(debug.clock().step)
-      run(action)
+      return run(action)
     }
     controller.press = wrapped(press)
     controller.release = wrapped(release)

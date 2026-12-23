@@ -211,6 +211,9 @@
   кликались") and must not accrue again. A key painted into backdrop ART
   still gets an invisible box over the painted words (the debrief's bar); an
   any-key screen takes a click anywhere as the any-key.
+- `[exe]` **RETURN clicks**: `click3` at 60 after a select that came to
+  something, never after the pad's (0x47EC51..0x47EC5D). Which presses click,
+  screen by screen: [menu-return-click.md](menu-return-click.md).
 - `[play]` **ONE PLAYER has three rows, and the third is the owner's.** Asked
   for on 2026-11-02: "a third bar under NEW GAME and LOAD GAME" that opens the
   proving ground, so testing does not start with `pow.swapMap('PROVING')`, and

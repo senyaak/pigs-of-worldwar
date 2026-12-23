@@ -2,8 +2,9 @@
 // the front end at once (`frontend/pad-menu-poll.md`, 0x418350; the rule is
 // `lib/game/menuPad.ts`).
 //
-// A press goes to the controller as the same action a key gives, so no screen
-// reads the pad itself. The locks the keys have — the lobby's typing, the
+// A press goes to the controller as the action a key gives, so no screen reads
+// the pad itself; RETURN's is one more, with the click the pad's select never
+// makes (./returnKey.ts). The locks the keys have — the lobby's typing, the
 // address entry — sit where the keys are bound, and the pad passes them: the
 // exe's own defect (docs/facts/exe-fixes.md).
 //
