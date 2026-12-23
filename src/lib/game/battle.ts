@@ -67,7 +67,7 @@ import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
 import { clockLine } from './battle/sargeMultiplayer'
-import { clockBeat, spentBeat, walkAwayBeat } from './battle/turnEnd'
+import { clockBeat, plantAfterShot, spentBeat, walkAwayBeat } from './battle/turnEnd'
 import { newTurnBeat } from './battle/turnPass'
 import { wadeBeat } from './battle/wade'
 import { settleBeat } from './battle/settleBeat'
@@ -778,6 +778,9 @@ export function createBattle(parts: BattleParts): Battle {
     // beat after a blow, then a weapon that has spent the turn.
     doorAfterBlow(core, acting, delta)
     doorThroughBlow(core, acting, delta)
+    // …the mines of a shell that spent it planted or refused meanwhile, some
+    // still in the air (lib/game/battle/plantPass.ts).
+    plantAfterShot(core, acting)
     if (aftermathBeat(core, acting, delta, standing)) return
     if (spentBeat(core, acting)) return
     // …and the turn is being played: a fish may leap (lib/game/battle/animalGate.ts).
