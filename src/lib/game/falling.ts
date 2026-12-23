@@ -29,6 +29,7 @@
 //
 // Pure: a pig, a locomotion state, an emit.
 
+import { Approach } from './approach'
 import { fromExeSpeed } from './ballistics'
 import { Cause, hurtPig, isDead } from './health'
 import { originY } from './body'
@@ -83,6 +84,10 @@ export const OBJECT_FALL_POINTS = 635 / 128
  * A plain contact does neither, because its landing path is another routine
  * (0x470910): its ring, sound and scuff, lib/game/landing.ts `answerPlain`.
  *
+ * A flying pig that met an object's top in the same frame is charged for that one too, at
+ * the object's gate and price (0x477713), and winded again (0x471325): `topImpact`,
+ * `movement/landing.md` § A top and the ground in one frame.
+ *
  * A flying contact on a wet tile makes no landing: the damage arm is passed by
  * there (0x47726c..0x477274) and the handler takes its water arm, whose noise
  * `answerWater` makes.
@@ -94,15 +99,20 @@ export function chargeLanding(
   emit: Emit
 ): void {
   answerWater(pig, state, emit)
-  const landed = state.impact
-  if (!landed) return
+  const { impact: landed, topImpact: top } = state
   state.impact = null
-  if (!landed.flying) {
+  state.topImpact = null
+  if (landed !== null && !landed.flying) {
     answerPlain(pig, landed, emit)
-    return
+  } else if (landed !== null) {
+    chargeFall(pig, landed, training, emit)
+    answerLanding(pig, state, landed, emit)
   }
-  chargeFall(pig, landed, training, emit)
-  answerLanding(pig, state, landed, emit)
+  if (top === null) return
+  // The top's own contact, after the landscape's: a grazing one costs nothing (0x4776EA),
+  // and the ladder is climbed again, the landscape's thud having just shut the gate.
+  if (top.approach !== Approach.Grazing) chargeFall(pig, top, training, emit)
+  answerLanding(pig, state, top, emit)
 }
 
 /** A FLYING pig met by a body in the air, a piece of scenery knocked loose

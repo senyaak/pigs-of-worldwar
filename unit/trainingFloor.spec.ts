@@ -114,7 +114,7 @@ const CAUSES: Record<Cause, (pig: Pig, emit: Emit) => void> = {
   },
   // exe: `movement/falling.md`, 0x4aa010 — cause 4, a hard landing's flat four.
   [Cause.Landing]: (pig, emit) => {
-    const landed = { impact: { flying: true, speed: FALL_GATE + 1 } }
+    const landed = { impact: { flying: true, speed: FALL_GATE + 1 }, topImpact: null }
     chargeLanding(pig, landed as unknown as LocomotionState, true, emit)
   },
   // exe: `weapons/gas.md`, 0x477b54 — the touch is fifteen flat, and cause 0, so

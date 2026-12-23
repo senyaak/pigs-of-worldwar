@@ -21,7 +21,7 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import { seeded } from '../src/lib/game/random'
 import type { Random } from '../src/lib/game/random'
-import { downTo } from './airFixture'
+import { LANDS_AT, downTo } from './airFixture'
 import { terrain, terrainBlocks } from './fixture'
 
 const STILL = { walk: 0, turn: 0, jump: false }
@@ -56,7 +56,7 @@ const landing = (
   const state = createLocomotion(ground, 0, 0, 0)
   if (on !== NO_OBSTACLES) state.y = TOP
   state.bounciness = { friction: FRICTION_FREE, restitution: restitution / FIXED }
-  state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: hurled, pushIn: null, hurled }
+  state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: hurled, pushIn: null, hurled, counted: LANDS_AT }
   updateLocomotion(state, ground, STILL, FRAME_SECONDS, on, random)
   expect(state.impact, 'the fixture made a contact').not.toBeNull()
   return state
@@ -217,7 +217,8 @@ test('R2 #937: a fall that has turned into FLYING leans by the battle’s stream
     expect(acting.health, 'unhurt').toBe(health)
     return { x: acting.position.x - OVER_ROCK, z: acting.position.z }
   }
-  const first = landedAt(1)
+  // Not seed 1, whose draw is a lean of nothing.
+  const first = landedAt(2)
   expect(Math.hypot(first.x, first.z), 'it went to a side').toBeGreaterThan(0)
-  expect(landedAt(2)).not.toEqual(first)
+  expect(landedAt(3)).not.toEqual(first)
 })
