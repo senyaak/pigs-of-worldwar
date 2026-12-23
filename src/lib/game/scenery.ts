@@ -101,7 +101,10 @@ export interface Scenery {
   /**
    * Walk everything within reach into the pig, and answer with the SKILL the
    * last crate handed over — null for a health crate, a promotion point, or
-   * nothing within reach at all.
+   * nothing within reach at all. One in the air is met by its own body
+   * (lib/game/fallingCrates.ts), so whoever has any gives their ids, `falling`. A full
+   * kit's pig gets no weapon crate and a `computer`'s no promotion point: nothing
+   * happens, and it stays (0x466851..0x466880).
    *
    * The answer exists for the training ground's step jump, which has to put
    * what it just collected in the pig's hands (three/battle.ts). That used to
@@ -112,9 +115,10 @@ export interface Scenery {
    * appending, so the jump to the bayonet put a grenade in hand. Nothing else
    * reads this; the ordinary frame collects and ignores it.
    */
-  collect(pig: Pig): number | null
+  collect(pig: Pig, how?: { computer?: boolean; falling?: ReadonlySet<Pickup['id']> }): number | null
   /**
-   * A pig under a canopy has met this pickup in passing, so its contact slot
+   * A pig has met this pickup by no step of its own, coming down under a canopy or
+   * met by a pickup that moves, so its contact slot
    * runs (`objects/vehicle-touch.md`). `descending`, the crate is under a canopy
    * of its own: the hand-over at once, with no look at the kit, and the crate
    * gone (0x466690). On the ground a full kit takes no weapon crate, not even of
@@ -305,9 +309,6 @@ export function createScenery(
   const script = createScript(objects, training)
   const places = new Map<number, Point>()
   for (const object of objects) places.set(object.id, restingPlaceOf(object))
-  /** Crates a full pig has already been told it cannot carry: the refusal is
-   * said once, not once a frame while it stands there. */
-  const refused = new Set<number>()
   /** Taken off the ground on a map whose crates come back, until the next turn
    * starts. Empty on every other map. */
   const away: Pickup[] = []
@@ -547,12 +548,14 @@ export function createScenery(
     return id
   }
 
-  /**
-   * The pickup at `index` handed to this pig, and off the map; false for one a
-   * full pig leaves where it is — unless it is `gone` whatever the pig makes of
-   * it, as one touched under its own canopy is.
-   */
-  const handOver = (pig: Pig, index: number, gone: boolean): boolean => {
+  /** Whether a pig's kit keeps it from this pickup on the ground, whatever skill is in
+   * it: asked before the hand-over (0x466851..0x466878). */
+  const kitRefuses = (pig: Pig, pickup: Pickup, computer: boolean): boolean =>
+    pig.carrying.length >= MAX_SLOTS && (pickup.kind === 'point' ? computer : pickup.skill !== null)
+
+  /** The pickup at `index` handed to this pig, and off the map whatever the pig makes
+   * of it. */
+  const handOver = (pig: Pig, index: number): void => {
     const pickup = pickups[index]
     // **A PROMOTION POINT IS NOT A CRATE.** It never reaches the pig's
     // inventory, it cannot be refused, and what it is worth is not in the
@@ -564,11 +567,12 @@ export function createScenery(
       takeOff(index, pickup)
       advance(pickup.id, places.get(pickup.id)?.y ?? 0)
       emit({ kind: 'promotionPoint', pig: pig.id, total: pig.medals })
-      return true
+      return
     }
     const worth = worthOf(pickup, training)
     let result: GiveResult = 'taken'
     let given = worth
+    let tooMany = false
     // **COLLECTING A CRATE TAKES NOTHING AWAY**, and the invention that said
     // otherwise is gone — both halves of it, on play's word: "ящик с оружием
     // при подборе всё ещё забирает то, что несёшь — а вот это давай сразу
@@ -613,16 +617,12 @@ export function createScenery(
         pig: pig.id
       })
     } else {
+      const stacked = pig.carrying.some((slot) => slot.skill === pickup.skill)
       result = give(pig.carrying, pickup.skill, worth)
-      // A pig with fifteen skills already leaves the crate where it is.
-      if (result === 'full') {
-        if (!refused.has(pickup.id)) {
-          refused.add(pickup.id)
-          emit({ kind: 'refused', skill: pickup.skill, amount: pickup.amount, pig: pig.id })
-        }
-        // …and one out of the air goes all the same (0x466690).
-        if (!gone) return false
-      }
+      // A kit of fifteen comes here only for a crate out of the air (0x466690). It is
+      // told it has too many toys whether there was no slot for it or it has just gone
+      // onto one, a defect of the exe (0x46577B → 0x46584A, docs/facts/exe-fixes.md).
+      tooMany = (stacked || result === 'full') && pig.carrying.length >= MAX_SLOTS
       given = amountOf(pig.carrying, pickup.skill)
     }
     takeOff(index, pickup)
@@ -630,7 +630,7 @@ export function createScenery(
     // the pickup class (0x464633).
     advance(pickup.id, places.get(pickup.id)?.y ?? 0)
     if (result !== 'full') emit({ kind: 'collected', skill: pickup.skill, amount: pickup.amount, given, pig: pig.id })
-    return true
+    if (tooMany) emit({ kind: 'refused', skill: pickup.skill, amount: pickup.amount, pig: pig.id })
   }
 
   /** Sunk or gone up: off the map, nothing handed over. */
@@ -738,9 +738,6 @@ export function createScenery(
           place(home)
           emit({ kind: 'crateStopped', id: home.id, at: home.at })
         }
-        // A new crate as far as a full pig is concerned: its refusal is said
-        // again, or a crate that came back would refuse in silence.
-        refused.delete(pickup.id)
         emit({ kind: 'shown', id: pickup.id, visible: true })
       }
     },
@@ -748,12 +745,11 @@ export function createScenery(
       const index = pickups.findIndex((one) => one.id === id)
       if (index < 0) return false
       touched(id)
-      const pickup = pickups[index]
-      const refuses = pickup.kind === 'point' ? computer : pickup.skill !== null
-      if (!descending && refuses && pig.carrying.length >= MAX_SLOTS) return false
-      return handOver(pig, index, descending)
+      if (!descending && kitRefuses(pig, pickups[index], computer)) return false
+      handOver(pig, index)
+      return true
     },
-    collect(pig) {
+    collect(pig, { computer = false, falling } = {}) {
       let handed: number | null = null
       for (let i = pickups.length - 1; i >= 0; i--) {
         const pickup = pickups[i]
@@ -764,12 +760,16 @@ export function createScenery(
         if (waits(pickup.id)) continue
         // …nor one awake, which meets a pig by its body (lib/game/wokenCrates.ts).
         if (aloft.has(pickup.id)) continue
+        // …nor one still coming down, the same.
+        if (falling?.has(pickup.id)) continue
         if (!reached(pickup, pig.position)) continue
         // The pig touches it: the contact slot's head lets the clock go before
         // it asks anything else — what the crate is, whether the kit is full
         // (0x46650E..0x46651C, `objects/vehicle-touch.md`).
         touched(pickup.id)
-        if (handOver(pig, i, false) && pickup.kind === 'crate') handed = pickup.skill
+        if (kitRefuses(pig, pickup, computer)) continue
+        handOver(pig, i)
+        if (pickup.kind === 'crate') handed = pickup.skill
       }
       return handed
     }
