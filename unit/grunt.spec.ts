@@ -1508,11 +1508,13 @@ test('#830 R2: the height is the friend’s as the ball is aimed, not as the thi
 })
 
 /** A rifle's foe as the think saw it and as it stands a step later, 800 across,
- * 200 up and 100 out, and the aim at it there: 1024 − atan2(800, 3100) and
- * atan2(200, √(800² + 3100²)), in 4096ths (exe: ai/aim-solver.md § The
- * straight branch, 0x41571D..0x415767, 0x4157F3). */
+ * 203 up and 100 out, and the aim at it there: 1024 − atan2(800, 3100) and
+ * atan2(203, √(800² + 3100²)), in 4096ths, 859.36 and 41.29. The exe makes
+ * both whole by truncation (0x4157E9 calls 0x4AE390 for the pitch), and 41 is
+ * the nearest whole number too (exe: ai/aim-solver.md § The straight branch,
+ * 0x41571D..0x415767, 0x4157BA..0x4157F3). */
 const RIFLE_BEFORE = { carrying: [{ skill: SKILL.RIFLE, amount: UNLIMITED }], foes: [foe({ z: 3000 })] }
-const RIFLE_AFTER = { ...RIFLE_BEFORE, foes: [foe({ x: 800, y: -200, z: 3100 })] }
+const RIFLE_AFTER = { ...RIFLE_BEFORE, foes: [foe({ x: 800, y: -203, z: 3100 })] }
 const RIFLE_AT_MOVED = { skill: SKILL.RIFLE, bearing: 859, pitch: 41 }
 
 test('#830: a shot with no point is aimed at its target’s body as it stands on the step it aims', { tag: '@nodata' }, () => {
