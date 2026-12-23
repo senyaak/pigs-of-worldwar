@@ -246,7 +246,12 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   heading it was launched on, not turning with it: six grey particles a frame
   thrown downward 100 a frame and gone in ten frames, and four dark ones a
   frame that stand and swell for twenty (effects 0x21 and 0x22,
-  `effects/jetpack-exhaust.md`). `lib/game/packSmoke.ts`.
+  `effects/jetpack-exhaust.md`). Each lays one more where it is born, with the pack:
+  0x21 a grey one (0x488CE6), 0x22 one of the rocket trail's (0x488CCC); and the setter
+  of the grey and the dark ones rolls once a particle, `rand() % 20 − 10`, which nothing
+  drawn reads (0x486F48). Both are in the battle's list, on the pack, and rolled from its
+  stream ([../effects.md](../effects.md)). `lib/game/packSmoke.ts`,
+  `three/packSmokeArt.ts`.
 - `[exe]` **Each of those particles, and the let-go's puff, is drawn by the
   setter's law**, as a smoke jet's is: `(a1·10 + a2·age/10) × 6000` wide in the
   size unit, 12.5 world units for each of the law's (0x489D01..0x489D16,
@@ -258,7 +263,7 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   of the exe's additive fade into its blend ([../effects.md](../effects.md), the
   bazooka's row 1). `lib/game/particleDraw.ts`, `three/moteSprite.ts`.
 - `[exe]` **Letting go** puffs five dark particles where the pack was, rising
-  faster and faster for twenty frames (effect 6, 0x435C7F); the grey jet stops
+  faster and faster for twenty frames (effect 6, 0x435C7F; `lib/game/darkPuff.ts`); the grey jet stops
   at once and its particles go, while the dark smoke stays on the pack
   (0x435DF8 finishes the first effect parented to it, 0x21); and the pack is
   drawn on its own from then (0x435DE9), as the map's row 435 `RPACK` nose
