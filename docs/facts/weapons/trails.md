@@ -1,4 +1,4 @@
-# The trails: the smoke a projectile, or a pack let go, leaves behind it
+# The trails: the smoke a projectile, or a pack let go, leaves behind it, and a flame's fire
 
 Every trail is a parented effect that follows what it hangs on and lays
 puffs each frame. Five are built: 0x14, 0x15, 0x16 and 0x17 lay along the way

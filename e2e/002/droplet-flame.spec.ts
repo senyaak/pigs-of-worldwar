@@ -2,7 +2,7 @@
 // (#503).
 //
 // The droplet itself is drawn as nothing (exe: effects/fire-rain-flame.md,
-// 0x4324F2); what is seen is effect 0x23, its flame: one grey puff at birth,
+// 0x4324F2); what is seen is effect 0x23, its flame: one puff of fire at birth,
 // then two a frame at the droplet's centre, each swelling from nothing and
 // fading over 3..12 frames, ADDED to the picture (exe: 0x48B0CF, 0x486FDC,
 // flags 0x5A at 0x489D9D). The numbers are pinned in unit/dropletFlame.spec.ts;
@@ -91,7 +91,7 @@ const FROZEN_COUNT = 8
  * channels. The two draws are otherwise the same to the last bit. */
 const MOVED = 15
 /** Each particle's square is read on a grid this many a side, over its middle
- * half, where the soft blob is solid enough to show. */
+ * half, where `ptp0`'s strongest channel is 123 of 255 or more. */
 const GRID = 5
 /** Pixels of the grid that must move from the best side. */
 const SHOWN_FLOOR = 8

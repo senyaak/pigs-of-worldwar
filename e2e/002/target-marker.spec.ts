@@ -101,7 +101,7 @@ const FROZEN_AGE = 5
  * channels. The two draws are otherwise the same to the last bit. */
 const MOVED = 15
 /** Each ring point's square is read on a grid this many a side, over its
- * middle half, where the soft blob is solid enough to show. */
+ * middle half, where `ptp1` is 74 to 173 of 255. */
 const GRID = 3
 /** Pixels that must move from the best side. */
 const SHOWN_FLOOR = 40

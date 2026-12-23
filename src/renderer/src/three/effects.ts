@@ -219,14 +219,14 @@ export function createEffectArt(root: THREE.Object3D, height: () => number, ptp1
     return puffs[i]
   }
 
-  /** A jet's particle is laid over the map like every setter particle
+  /** A jet's particle is laid over the map like every one in the soft blob
    * (`three/jetSprite.ts`, `three/particleLook.ts`). */
   const jetAt = (i: number): THREE.Sprite => {
     while (jetPuffs.length <= i) jetPuffs.push(newSprite())
     return jetPuffs[i]
   }
 
-  /** A streamer's particle is laid over the map like every setter particle
+  /** A streamer's particle is laid over the map like every one in the soft blob
    * (`three/moteSprite.ts`, `three/particleLook.ts`). */
   const streamerAt = (i: number): THREE.Sprite => {
     while (streamerPuffs.length <= i) streamerPuffs.push(newSprite())

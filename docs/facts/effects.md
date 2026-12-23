@@ -9,12 +9,13 @@
   bazooka's jet, 50 of 255, is (50,50,50) on the screen, and row 0's black cloud
   adds (25,18,0). Three.js takes a bare colour as linear and encodes it to sRGB on the
   way out, which drew those as (124,124,124) and a mid brown
-  (senyaak/pigs-of-worldwar#251); every effect's colour is now set as sRGB
-  (`three/byteColour.ts`), as the sky's haze already was. The rings, the
-  fireball and its smoke, the jets, the burst puffs, the streamers, the hoof
-  puffs, the fuse, the hurt smoke, the jetpack's smoke and trails, the fire-rain
-  flame all go through it, and the target marker's bytes go in bare (below);
-  textures that declare sRGB (terrain, models, sky, faces, weather) were already right.
+  (senyaak/pigs-of-worldwar#251). So the colour is set as sRGB
+  (`three/byteColour.ts`), as the sky's haze is, for the rings, the fireball and
+  its smoke, the jets, the burst puffs, the streamers, the hoof puffs, the fuse, the
+  hurt smoke and the breath, the jetpack's smoke and the trails 0x14..0x17. Whatever
+  wears `ptp0` or `ptp1` goes in bare instead, into a shader that encodes nothing
+  (below); textures that declare sRGB (terrain, models, sky, faces, weather) were
+  already right.
   `e2e/002/bazooka-jets.spec.ts` and `e2e/002/black-smoke.spec.ts` read the bytes
   on the canvas.
 - **A particle's own art is added texel times colour, byte by byte.** `[exe]` The
@@ -141,7 +142,7 @@
   particle out, `unit/smokeJets.spec.ts` holds the head and the trail to the exe
   for rows 1 and 16, and `e2e/002/bazooka-jets.spec.ts` reads the five heads and
   their trails on the canvas. Two choices are the remake's own: a jet is laid over
-  the map like every particle it draws, so the exe's fade to black goes onto the
+  the map like every particle in the soft blob, so the exe's fade to black goes onto the
   opacity; and how far a jet has flown sideways is halved by the model scale
   (`JET_FLIGHT`), on the reason the ring's and the fireball's halving had, which
   does not hold ([space-and-scale.md](space-and-scale.md)); drawing it 1:1 is
@@ -530,8 +531,8 @@
   then three draws a particle a frame, the one it is retired in too
   (0x48A6D6..0x48A735), `three/hurtSmokeArt.ts` draws it through
   `three/moteSprite.ts`, and `e2e/002/hurt-smoke.spec.ts` reads it on the canvas.
-  A puff is laid over the map like every particle the remake
-  draws, so the exe's fade to black goes onto the opacity.
+  A puff is laid over the map like every particle in the
+  soft blob, so the exe's fade to black goes onto the opacity.
 - `[exe]` **A fire-rain droplet's touch smokes a pig too.** The contact arm
   for kinds 0x15 and 0x16 raises the word to 125 (0x477E05..0x477E13,
   `weapons/fire/contact-toss.md`). Kind 0x15 is the droplet
@@ -546,7 +547,7 @@
   droplet's centre (0x48B0CF), laid still. Type 0x1C (the setter arm 0x486FDC) is
   the 0x4210 grey at brightness 22, size 0 growing 12, jitter 30 a frame on every
   axis, no gravity, and an age step of `rand() % 20 + 8` each: so a puff is
-  first drawn 112 to 400 across in a grey of 100 to 126, and in 3 to 12 frames
+  first drawn 112 to 400 across, tinted a grey of 100 to 126, and in 3 to 12 frames
   swells past a thousand while it fades to nothing, about a dozen alive at once.
   It is ADDED (flags 0x5A, 0x489D9D), so it brightens what is behind it, and it is
   drawn that way, the fade on the colour and none on the opacity

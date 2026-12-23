@@ -48,11 +48,11 @@ const PUFFS: { name: string; colour: Rgb; growsTo: number; waitFor: number }[] =
  * as bright as it ever is. */
 const FRESH = 60
 /** Nine pixels are read a particle, its middle and eight this share of its width
- * away: where the soft blob is over half solid. */
+ * away: where `ptp1` is 115 of 255 or more, and 173 is the most it has. */
 const REACH = 1 / 6
 /** How much the puff's strongest channel must rise for a pixel to count as lit, of
  * 255. exe: effects/coloured-puffs.md § The particle — 15·8·(100 − 60)/256 is 18 at
- * the age of 60, and the blob is over half of it there. */
+ * the age of 60, and `ptp1`'s dimmest texel there, 115 of 255, gives 8 of it. */
 const LIT = 8
 /** What reading a canvas back may be out by, one level of 255. */
 const ROUNDING = 1
