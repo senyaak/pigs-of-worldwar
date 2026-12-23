@@ -161,6 +161,7 @@ test('the made medal is on the ground, the sergeant says file 07, and walking in
 
   // exe: 0x4659D2 — kind 3 is `[pig+0x1DE]` + 1, and nothing else: no skill.
   const finder = pigAt(2, medal[0].x, medal[0].z)
+  finder.position.y = GROUND
   expect(scenery.collect(finder)).toBeNull()
   expect(finder.medals).toBe(1)
   expect(finder.carrying).toEqual([])
