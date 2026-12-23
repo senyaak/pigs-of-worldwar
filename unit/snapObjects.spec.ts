@@ -180,7 +180,7 @@ test.describe('R1 of two candidates at one flat distance, the snap takes the one
     // appended after every object the map placed, in the order it is made.
     const objects = [record('TREEG', 1, 600, 352, 0)]
     const scenery = sceneryOf(objects)
-    scenery.handOut(7, 1, { x: -600, y: 0, z: 0 })
+    scenery.handOut(7, 1, { x: -600, y: 0, z: 0 }, 0)
     expect(snapTarget(ORIGIN, [], candidatesOf(objects, scenery)).target.x).toBe(600)
   })
 
@@ -314,7 +314,7 @@ test.describe('R1 (#607) a HIDE decoy is a candidate as a breakable', () => {
     expect(snapTarget(ORIGIN, [], candidatesOf(tree, withTree, treeHides.decoys())).target.x).toBe(600)
 
     const crateFirst = sceneryOf([])
-    crateFirst.handOut(7, 1, { x: 0, y: 0, z: 600 })
+    crateFirst.handOut(7, 1, { x: 0, y: 0, z: 600 }, 0)
     const [early] = field({ x: -600, z: 0 })
     const lateHides = hidesOf(crateFirst, [early])
     lateHides.begin(early)
@@ -324,7 +324,7 @@ test.describe('R1 (#607) a HIDE decoy is a candidate as a breakable', () => {
     const [first] = field({ x: -600, z: 0 })
     const firstHides = hidesOf(decoyFirst, [first])
     firstHides.begin(first)
-    decoyFirst.handOut(7, 1, { x: 0, y: 0, z: 600 })
+    decoyFirst.handOut(7, 1, { x: 0, y: 0, z: 600 }, 0)
     expect(snapTarget(ORIGIN, [], candidatesOf([], decoyFirst, firstHides.decoys())).target.x).toBe(-600)
   })
 })
