@@ -51,10 +51,15 @@
   `movement/turned-bodies.md` § The other classes, `skills/crate-makers.md` § How a
   crate is turned at birth. `lib/game/recordTurn.ts`, spec `unit/pickupTurn.spec.ts`
   (#1670). One the battle makes: [thrown-crate.md](thrown-crate.md).
-- `[gap]` A promotion point keeps that turn only until its first update in the exe:
-  from then on it spins by a count of its own that starts at 0, less a quarter,
-  whatever its record says (0x46456C, 0x464EBC..0x464EEC). Here it stands still:
-  #1654.
+- `[gap]` A promotion point never lies still at that turn in the exe. One that
+  stands on the ground from the start spins from its first update by a count of its
+  own that starts at 0, less a quarter, whatever its record says (0x46456C,
+  0x464EBC..0x464EEC). One its record holds back by field 12 (EMPLACE's 29 and 30,
+  BAY's 32) is hidden until its turn, comes down turning 0x40 a frame from its
+  record's angle (0x464C16), canopy gone or not, and goes over to the count, with a
+  jump, after its first touch (0x466318, 0x4665D6). Here every one lies on the ground
+  from the start and stands still: the spin is #1654, the holding back #1666, the
+  turning on the way down #1690. `movement/turned-bodies.md` § The other classes.
 - `[exe]` **A pig held against a free-standing object goes ROUND it, however
   small.** A step that hits an object gets the step-up and then the sidestep,
   and nothing else: `Pig::TryMove`, dispatch 0x478e78, sidestep
