@@ -11,15 +11,16 @@ import { test, expect } from '@playwright/test'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { HEAL_EFFECT_ID } from '../src/lib/game/blast'
 import { createEffectField } from '../src/lib/game/effectField'
-import { HEAL_EFFECT, RING_DEAD, advanceEffect, beginEffect } from '../src/lib/game/effects'
-import type { Effect } from '../src/lib/game/effects'
+import { HEAL_EFFECT, RING_DEAD } from '../src/lib/game/effects'
 import { lobOf } from '../src/lib/game/grenade'
 import { SKILL } from '../src/lib/game/skills'
+import { loneEffect } from './loneEffect'
+import type { LoneEffect } from './loneEffect'
 
 const AT = { x: 0, y: 0, z: 0 }
 
-const frames = (effect: Effect, n: number): void => {
-  for (let i = 0; i < n; i++) advanceEffect(effect, FRAME_SECONDS, () => 0)
+const frames = (effect: LoneEffect, n: number): void => {
+  for (let i = 0; i < n; i++) effect.step(() => 0)
 }
 
 test('R1: row 4 is F, K and L, to the number, and nothing else', { tag: '@nodata' }, () => {
@@ -46,7 +47,7 @@ test('R1: row 4 is F, K and L, to the number, and nothing else', { tag: '@nodata
 })
 
 test('R1: the ring grows a hundred frames, to 7520 units, and no cloud goes up', { tag: '@nodata' }, () => {
-  const effect = beginEffect(HEAL_EFFECT, AT)
+  const effect = loneEffect(HEAL_EFFECT, AT)
   frames(effect, 1)
   // exe: effects/rows.md, § Row 4 — all three stages on frame 1; the ring sits 100
   // above the burst (effects/ring.md, +9, +y up), so at -100 Y-down.

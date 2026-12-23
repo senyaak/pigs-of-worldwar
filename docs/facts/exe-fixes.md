@@ -312,6 +312,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `army/header-fields.md`; #805. Built as the exe has it: `takeEngineSound` in
   `audio/armySound.ts`, pinned by `unit/armySound.spec.ts`. The patch of the
   defect above mends this one too. None is written.
+- **MASTER moved on OPTIONS turns the front end's music up.** The step sets the
+  music's level again, so that the piece playing follows the new MASTER, but
+  at 100 (0x42B44F..0x42B451) where the piece's own level is 60 (0x426D43,
+  0x427595). So Track02 jumps to full times MASTER, a step down included, and
+  is back at 60 only when the keeper next plays it. Source: `anim/cd-music.md`
+  § The level; #879. Built as the exe has it: `applyArmySound` in
+  `audio/armySound.ts`, `MASTER_STEP_MUSIC` in `lib/game/volumeControl.ts`,
+  pinned by `unit/musicLevel.spec.ts` R1 ([music.md](music.md)). A patch would
+  set the piece's own 60. None is written.
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes
   the loaded team's keys and pad buttons the ones in force only while the
   rebound flag `[0x51AC54]` is clear (0x42C4E2); with it set the copy runs the
@@ -591,6 +600,19 @@ and a mistake in it stops it. The remake handles every defect the same way
   Built as the exe has it: `lib/game/battle/doorCut.ts`, `list` in
   `lib/game/indoors.ts`, `phantomIn` in `lib/game/ejectPig.ts`. No patch is
   written.
+- **The door scan offers a flying airship.** The vehicle scan skips kind 6, PP1,
+  which nothing builds, and not kind 5, AIRSHIP1, the one flyer the game builds
+  (0x46C742). So a pig within 1024 of a strike's airship boards it
+  ([airship-boarding.md](airship-boarding.md)). A patch would skip kind 5 too,
+  and the next defect would go with it. Source: `objects/airship-boarding.md`;
+  #819. Built as the exe has it: `lib/game/flyingMounts.ts`. No patch is written.
+- **A pig that boards an airship is never seated in it.** A vehicle's seat
+  0x49A490 is run only by the ground drive (0x49DF50, reached at 0x49AA10), so
+  the pig hangs unseen where its climb ended while the airship flies on, and
+  drops when it leaves the map (0x49A1CE → 0x46A5B0). A patch would seat it from
+  the flight as well, if the door is kept. Source: `objects/airship-boarding.md`;
+  #819. Built as the exe has it: `settle` and `remove` in `lib/game/indoors.ts`,
+  pinned by `unit/airshipBoarding.spec.ts`. No patch is written.
 - **The vehicle a seated pig's scan named stays named after it drives off**,
   until it is destroyed (0x49A1A0..0x49A1A8). A seated pig never scans again
   (0x46D906..0x46D965), and from a full BIG_GUN or TENT_S the building scan
@@ -664,6 +686,46 @@ and a mistake in it stops it. The remake handles every defect the same way
   Not built yet: senyaak/pigs-of-worldwar#955. `[exe-fix]` The patch, for rc2, sets the byte
   back to 1, the value its one writer gives (0x47F119, 0x47F18B), when the
   window is restored.
+- **A drifting stick leaves the joystick dead in the menus.** The menus' poll
+  acts only when the whole word of the poll before was 0 (0x418376), and the
+  stick is four bits of that word (0x45DA0B). So a stick that rests past its
+  dead zone gives one step and then no push of the stick or of any button does
+  anything, in every menu, until it is centred; CONTROLLER SETUP's capture
+  takes no button either (0x41838B). Source: `frontend/pad-menu-poll.md`; #949.
+  Built as the exe has it: `MenuPad` in `lib/game/menuPad.ts`, pinned by
+  `unit/menuPad.spec.ts` R3 and `e2e/001/pad-menus.spec.ts`
+  ([input.md](input.md) § The joystick in the menus). No patch is written.
+- **The joystick ignores the lobby's typing lock.** While a line is typed on
+  NETWORK: PLAYERS, or an address on NETWORK: CONNECT, the window keeps every
+  key from the menu (0x47EC1B, 0x47EC0A); the joystick's poll asks neither flag
+  (0x418394). So a push walks the light over the players' names under the
+  typing, and button 5 leaves the screen with the line unsent. Source:
+  `frontend/pad-menu-poll.md` § The pad past the two network locks; #949. Built
+  as the exe has it: `ui/network/playersScreen.ts`,
+  `ui/network/kindEighteen.ts` and `ui/network/connectScreen.ts`, pinned by
+  `unit/menuPad.spec.ts` R6 ([network-screens.md](network-screens.md)). The
+  test a patch would make is the keys' own two. None is written.
+- **The joystick's BACK out of the address entry breaks LOAD and SAVE ARMY.**
+  BACK leaves NETWORK: CONNECT with the entry's lock still set
+  (0x42D940..0x42D948); only entering that screen again clears it (0x42D42E),
+  and no key can leave it so. LOAD and SAVE ARMY read the same lock, in the arm
+  the three screens share (0x42812B, the table 0x42846C). Until then:
+  - The light cannot be moved on either, by the keys or the pad, and no plate
+    blinks (0x428137..0x42814E). LOAD puts it on the first slot every frame
+    (0x427809..0x42780F) and loads that alone. SAVE ARMY comes up with it on
+    the second slot, holds it there and writes that alone: the end of the
+    leave hands the new screen the row of the one that leaves, SAVE TEAM's, 1
+    (0x42A2AC..0x42A2EC). UP or DOWN pressed while the squad's screen is still
+    leaving changes nothing.
+  - LOAD hangs as it comes up with the first slot empty and a save in another
+    (0x4277E6..0x427807). With the first slot full it hangs on DOWN when the
+    second is empty and on UP when the last is (0x42A8CF..0x42A900,
+    0x42A75B..0x42A78C).
+
+  Source: `frontend/pad-menu-poll.md` § The lock BACK leaves behind; #949. Not
+  built yet: here the lock ends with the screen, and LOAD and SAVE ARMY work as
+  usual after it, senyaak/pigs-of-worldwar#1628. The value a patch would write
+  on BACK is 0, the screen's own at its entry.
 - **The blast view starts turning off two stale stack slots.** Camera mode
   2's handler starts turning onto the pig it follows only once the look is
   more than 300 off in yaw or 150 in pitch from two stack slots

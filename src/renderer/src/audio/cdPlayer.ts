@@ -18,11 +18,16 @@
 // battle's clips (audio/music.ts) and the front end's piece
 // (audio/frontMusic.ts). This only fetches, decodes, starts and stops.
 //
+// **The level is set with the play**, 0x43C720 right after 0x45FB10, so a play
+// asked for stops the old track and sets the new level at once, and whatever
+// moves the level while the file still loads is what the track starts at.
+//
 // Nothing here throws. An install with no MUSIC folder is a quiet one, which
 // is the same rule the sample bank keeps.
 
 import { playHoldable } from './holdable'
 import type { Holdable } from './holdable'
+import type { EngineLevels } from '../../../lib/game/volumeControl'
 import { context, musicOut, setMusicVolume, wakeAudio } from './mixer'
 import { reportFailure } from '../failures/report'
 
@@ -36,9 +41,10 @@ export type CdLevel = number
 export const trackFile = (track: CdTrack): string => `MUSIC/Track${String(Math.trunc(track)).padStart(2, '0')}.ogg`
 
 export interface CdPlayer {
-  /** Stop what plays, then play `track` to its end at `level` (0..100).
-   * Settles once the track has started or been given up, not at its end. */
-  play(track: CdTrack, level: CdLevel): Promise<void>
+  /** Stop what plays, then play `track` to its end at `level` (0..100), under
+   * the engine's MASTER of now or the one given. Settles once the track has
+   * started or been given up, not at its end. */
+  play(track: CdTrack, level: CdLevel, master?: EngineLevels['master']): Promise<void>
   /** Cut the track, or the one still loading — a paused one included. */
   stop(): void
   /**
@@ -65,7 +71,7 @@ export function createCdPlayer(): CdPlayer {
   let sounding: CdTrack | null = null
   /** The play last asked for; a load that lands after a newer ask or a stop
    * starts nothing. */
-  let wanted: { track: CdTrack; level: CdLevel } | null = null
+  let wanted: { track: CdTrack } | null = null
   let disposed = false
   /** `[mgr+0x134]`: the pause paused the track, and it is the pause's to go on. */
   let paused = false
@@ -97,7 +103,7 @@ export function createCdPlayer(): CdPlayer {
     }
   }
 
-  const start = (ask: { track: CdTrack; level: CdLevel }): void => {
+  const start = (ask: { track: CdTrack }): void => {
     if (wanted !== ask || disposed) return
     const ctx = context()
     const buffer = buffers.get(ask.track)
@@ -108,8 +114,6 @@ export function createCdPlayer(): CdPlayer {
     }
     // Chromium keeps the context suspended until the page has been clicked.
     wakeAudio()
-    setMusicVolume(ask.level)
-    cut()
     const going: Holdable = playHoldable(
       ctx,
       buffer,
@@ -129,10 +133,12 @@ export function createCdPlayer(): CdPlayer {
   }
 
   return {
-    play(track, level) {
+    play(track, level, master) {
       if (disposed) return Promise.resolve()
-      const ask = { track: Math.trunc(track), level }
+      const ask = { track: Math.trunc(track) }
       wanted = ask
+      cut()
+      setMusicVolume(level, master)
       if (!buffers.has(ask.track)) return fetch(ask.track).then(() => start(ask))
       start(ask)
       return Promise.resolve()

@@ -10,6 +10,7 @@ import type { Pig } from '../game'
 import { ANIM } from '../locomotion'
 import { ActionPress, isCall } from './actionKey'
 import type { BattleCore } from './core'
+import { dropDoorClip, inTheDoor } from './doorClip'
 import { climbInto, doorShot } from './doors'
 import { fling } from './flight'
 
@@ -46,12 +47,7 @@ const dropInPlace = (core: BattleCore, acting: Pig): void => {
  */
 export const cutDoorClip = (core: BattleCore, acting: Pig): void => {
   const { state } = core
-  state.climbing = null
-  state.climbingInto = null
-  state.climbThrown = false
-  state.leaving = null
-  state.carry = null
-  state.doorstep = null
+  dropDoorClip(state)
   doorShot(core, acting)
   dropInPlace(core, acting)
 }
@@ -122,8 +118,7 @@ export const listenDoorCut = (core: BattleCore): void => {
       hurt: ({ pig }) => {
         const acting = game.currentPig
         if (pig !== acting.id) return
-        const leaving = state.leaving !== null && state.leaving.pig === acting
-        if (state.climbing === acting || leaving) cutDoorClip(core, acting)
+        if (inTheDoor(state, acting)) cutDoorClip(core, acting)
       },
       // Another pig's plain landing, `Pig::Land`'s, while the acting pig climbs in
       // on foot.
