@@ -99,8 +99,8 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   crate is made (0x468504; `damage/remains.md` § Kind 0 only). The byte is 1
   only on a new slot from a crate (0x4657B6) or a theft (0x47C63A); the kit
   copy writes it 0 (0x466CD7) and adding to a slot already held leaves it
-  (`skills/shockwave-held.md`). The exe keeps the slots in rising skill order
-  (the re-sort 0x468F80), so the four are the lowest four skills so marked; the
+  (`skills/shockwave-held.md`). The slots lie in rising skill order
+  ([pig-slots.md](pig-slots.md)), so the four are the lowest four skills so marked; the
   rest of the inventory is gone with the pig, and the kit never spills. A
   spilled crate is an ordinary one: any pig that walks into it takes it, into
   a new slot of its own that it spills in turn. The byte is the remake's
