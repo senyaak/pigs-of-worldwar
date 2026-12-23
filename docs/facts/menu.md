@@ -647,12 +647,51 @@
   works every menu: its boxes tile the grid a step each, 16 × 34 around a
   letter's cell and an icon's width plus the same margin for a key. The exe
   has no pointer; this is the remake's.
-- `[gap]` **NAME ENTRY's lit cell blinks** in the exe, six frames in ten for a
-  letter or OK and seven for an icon (0x431650, `frontend/name-entry.md`
-  § The layout); the remake draws it in the light shade and boxes a lit icon
-  instead. senyaak/pigs-of-worldwar#862.
-- `[exe]` **A name is judged and kept as typed.** ENTER refuses only an empty
-  buffer and otherwise copies the buffer whole to its destination (0x42AF50:
+- `[exe]` **NAME ENTRY's lit cell blinks**, six frames in ten for a letter or
+  OK (0x431650, 0x4318AB) and seven for the DELETE and SPACE icons (0x431C51;
+  `frontend/name-entry.md` § The layout). It is in the shade of every other
+  cell, with no box round it. The count runs on across the cursor's moves:
+  `litCellShows` in `lib/game/nameEntry.ts`.
+- `[exe]` **The name being typed is a line of small letters over the grid**,
+  16 tall in the plain shade, centred on x 315 with its top at y 88, riding the
+  panel (`frontend/name-entry-line.md`). It and the grid appear one tick after
+  the panel is wholly open and are gone on the first of the leave
+  (`[0x512EB0]`: 0x424F7F..0x424FA2, 0x4260B5..0x4260C3;
+  `frontend/name-entry-motion.md`). `lettered` in `ui/nameMotion.ts`,
+  `ui/nameScreen.ts`; `unit/nameMotion.spec.ts`, the paint checks in
+  `e2e/001/name.spec.ts`.
+- `[exe]` **NAME ENTRY opens on OK with the old name blinking**, on for 20
+  frames and off for 21 (0x42869B..0x4286CD): the pig's, the team's, or for a
+  new team its nation's (0x42CFE7..0x42D032). The first letter, SPACE or DELETE
+  lets go of it (0x42AFF2, 0x42B098, 0x42B0B3); from then on the line is what
+  was typed and dots up to the maximum, steady. The level code has no old name
+  and starts on its eleven dots (0x42CE8C).
+- `[exe]` **ENTER before any of those keys keeps the old name** (0x42B033 →
+  0x42B085), and a side's pig that kept its name is not marked as renamed
+  (0x42B118..0x42B11E). After one of them ENTER on an empty line is refused with
+  sound 21, `Crunch`, at 100 over the keypress's own click
+  (0x42B03B..0x42B050); on the level code from the start.
+- `[exe]` The two blinks count display refreshes, the exe's front-end frame
+  (`scale/frontend-frame-rate.md`): one step an animation frame.
+- `[gap]` **NAME ENTRY's entrance and leave run on the battle's 40 ms step**, as
+  the other front-end screens' do, where the exe steps them once a display
+  refresh (`scale/frontend-frame-rate.md`).
+- `[gap]` **ESC over a pig's or a side's name entry is silent.** In the exe it
+  runs the back routine until the screen shuts, which first deletes what was
+  typed a letter at a time, each with its `click1` (0x47ED39..0x47ED54;
+  `frontend/name-entry-back.md` § ESC). The name is given up either way.
+- `[gap]` **ESC pressed right after RENAME freezes the exe**, and here closes the
+  name entry at once: the exe's defect, in [exe-fixes.md](exe-fixes.md). It waits
+  on what a screen coming in does with a key,
+  [#1622](https://github.com/senyaak/pigs-of-worldwar/issues/1622).
+- `[gap]` **BACK is refused until NAME ENTRY stands**, where the exe refuses it
+  only while its settled flag is down (0x42D791..0x42D7A7):
+  [#1622](https://github.com/senyaak/pigs-of-worldwar/issues/1622).
+- `[gap]` **The keyboard's letters type nothing.** In the exe one is pressed as
+  its cell is, and the cursor then stands on OK (0x42E4E8..0x42E4F8):
+  [#1317](https://github.com/senyaak/pigs-of-worldwar/issues/1317).
+- `[exe]` **A name is judged and kept as typed.** After a key ENTER refuses only
+  an empty buffer and otherwise copies the buffer whole to its destination (0x42AF50:
   0x42B03B..0x42B050, 0x42B052..0x42B083; `frontend/name-entry.md`
   § The alphabet, `frontend/level-code.md`). SPACE is byte 1, not 0, so a
   name of one SPACE passes, and spaces at either end are kept: `press` in
