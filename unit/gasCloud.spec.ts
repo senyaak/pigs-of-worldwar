@@ -13,16 +13,14 @@ import { createEffectField } from '../src/lib/game/effectField'
 import {
   FREEZE_GAS_EFFECT,
   GAS_EFFECT,
-  MADNESS_GAS_EFFECT,
-  advanceEffect,
-  beginEffect,
-  spent
+  MADNESS_GAS_EFFECT
 } from '../src/lib/game/effects'
-import type { Effect } from '../src/lib/game/effects'
 import { GasCloud } from '../src/lib/game/gasCloud'
 import type { Mote } from '../src/lib/game/motes'
 import { seeded } from '../src/lib/game/random'
 import { gasSprite } from '../src/renderer/src/three/gasSprite'
+import { loneEffect } from './loneEffect'
+import type { LoneEffect } from './loneEffect'
 
 const AT = { x: 100, y: -300, z: 50 }
 
@@ -31,7 +29,7 @@ const STILL = (): number => 0.5
 
 const CLOUDS = [FREEZE_GAS_EFFECT, GAS_EFFECT, MADNESS_GAS_EFFECT]
 
-const puffs = (effect: Effect): Mote[] => {
+const puffs = (effect: Pick<LoneEffect, 'gas'>): Mote[] => {
   if (effect.gas === null) throw new Error('the effect has no gas puffs')
   return effect.gas.motes
 }
@@ -40,13 +38,13 @@ const place = (one: Mote): [number, number, number] => [one.x, one.y, one.z]
 
 test('R1 five puffs where the cloud is made, then one more a step while its tick is under 20', { tag: '@nodata' }, () => {
   for (const kind of CLOUDS) {
-    const cloud = beginEffect(kind, AT)
+    const cloud = loneEffect(kind, AT)
     // exe: effects/gas-cloud.md § Init, 0x489098 — FIVE on the birth point.
     expect(puffs(cloud).map(place)).toEqual(Array.from({ length: 5 }, () => [AT.x, AT.y, AT.z]))
     const laid = new Set(puffs(cloud))
     for (let tick = 1; tick <= 31; tick++) {
       const before = laid.size
-      advanceEffect(cloud, FRAME_SECONDS, STILL)
+      cloud.step(STILL)
       for (const one of puffs(cloud)) laid.add(one)
       // exe: § Update, 0x48B392 — one more while [+0x9C] < 20, so ticks 1..19.
       expect(laid.size - before, `laid at tick ${tick}`).toBe(tick < 20 ? 1 : 0)
@@ -59,18 +57,18 @@ test('R1 five puffs where the cloud is made, then one more a step while its tick
 test('R2 a puff shivers by −40..+39 a step on every axis, and goes nowhere else', { tag: '@nodata' }, () => {
   // exe: § How a puff moves, 0x48A6D6..0x48A735 — `rand() % 1024 · 40 >> 9 − 40`
   // on x, y and z alike. The game's y is down.
-  const low = beginEffect(GAS_EFFECT, AT)
-  advanceEffect(low, FRAME_SECONDS, () => 0)
+  const low = loneEffect(GAS_EFFECT, AT)
+  low.step(() => 0)
   for (const one of puffs(low)) expect(place(one)).toEqual([AT.x - 40, AT.y + 40, AT.z - 40])
-  const high = beginEffect(GAS_EFFECT, AT)
-  advanceEffect(high, FRAME_SECONDS, () => 0.99999)
+  const high = loneEffect(GAS_EFFECT, AT)
+  high.step(() => 0.99999)
   for (const one of puffs(high)) expect(place(one)).toEqual([AT.x + 39, AT.y - 39, AT.z + 39])
   // exe: 0x48A739, 0x48A74B..0x48A774 — no gravity and no velocity: with no nudge
   // every puff stays on the birth point for the cloud's whole life.
-  const cloud = beginEffect(GAS_EFFECT, AT)
-  while (!spent(cloud)) {
+  const cloud = loneEffect(GAS_EFFECT, AT)
+  while (!cloud.over()) {
     for (const one of puffs(cloud)) expect(place(one)).toEqual([AT.x, AT.y, AT.z])
-    advanceEffect(cloud, FRAME_SECONDS, STILL)
+    cloud.step(STILL)
   }
 })
 
@@ -78,9 +76,9 @@ test("R2 the shiver takes three draws of the battle's stream a puff a step, and 
   // exe: § How a puff moves — one `rand()` an axis, in all of a puff's 13 passes,
   // the one that retires it included; the setter's arm 0x48706D rolls nothing.
   let draws = 0
-  const cloud = beginEffect(GAS_EFFECT, AT)
-  while (!spent(cloud)) {
-    advanceEffect(cloud, FRAME_SECONDS, () => {
+  const cloud = loneEffect(GAS_EFFECT, AT)
+  while (!cloud.over()) {
+    cloud.step(() => {
       draws++
       return 0.5
     })
@@ -102,13 +100,13 @@ test("R3 R4 a puff's width and colour at every age the note tabulates", { tag: '
     [96, 1700, [0, 2, 3], [0, 4, 0], [4, 0, 0]]
   ]
   CLOUDS.forEach((kind, n) => {
-    const cloud = beginEffect(kind, AT)
+    const cloud = loneEffect(kind, AT)
     const [first] = puffs(cloud)
     const shown = new Map<number, ReturnType<typeof gasSprite>>()
     const ages: number[] = []
     shown.set(first.age, gasSprite(first, 480))
     while (puffs(cloud).includes(first)) {
-      advanceEffect(cloud, FRAME_SECONDS, STILL)
+      cloud.step(STILL)
       if (!puffs(cloud).includes(first)) break
       ages.push(first.age)
       shown.set(first.age, gasSprite(first, 480))
@@ -130,7 +128,7 @@ test('R3 on a taller screen a puff is smaller in the world, by 480 over its heig
   // exe: effects/particle-sprite.md § The size — `(a1·10 + a2·age/10) × 6000 / H`
   // (0x1000F1B4..0x1000F1CB): "At 800x600 it is 480/600 of that, and at 1024x768
   // 480/768 of it".
-  const [born] = puffs(beginEffect(GAS_EFFECT, AT))
+  const [born] = puffs(loneEffect(GAS_EFFECT, AT))
   expect(gasSprite(born, 480).width).toBe(500)
   expect(gasSprite(born, 600).width).toBeCloseTo(400, 9)
   expect(gasSprite(born, 768).width).toBeCloseTo(312.5, 9)
@@ -139,11 +137,11 @@ test('R3 on a taller screen a puff is smaller in the world, by 480 over its heig
 test('R4 a cloud is drawn in 30 pictures and gone in its 31st step', { tag: '@nodata' }, () => {
   // exe: § One cloud, picture by picture — puffs alive after each update, and the
   // summed green of the poison's.
-  const cloud = beginEffect(GAS_EFFECT, AT)
+  const cloud = loneEffect(GAS_EFFECT, AT)
   const alive: number[] = []
   const green: number[] = []
-  while (!spent(cloud)) {
-    advanceEffect(cloud, FRAME_SECONDS, STILL)
+  while (!cloud.over()) {
+    cloud.step(STILL)
     alive.push(puffs(cloud).length)
     green.push(puffs(cloud).reduce((sum, one) => sum + Math.round(gasSprite(one, 480).colour[1] * 255), 0))
   }

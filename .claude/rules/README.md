@@ -17,6 +17,7 @@ own docs.
 
 ## Every session
 
+- [bugs.md](bugs.md) — a bug has an artifact, and a test that failed before its fix
 - [commits.md](commits.md) — the owner authors, Claude commits, staged by name, no trailer
 - [investigating.md](investigating.md) — search before reading, a negative is a list of searches, prove the cause
 - [owner.md](owner.md) — English in the repo, other languages only in separate localization files, the owner's language in chat; terms explained, lists citable, plain reports, no estimates
@@ -28,10 +29,11 @@ own docs.
 - [code.md](code.md) — source files: small single-purpose modules, no leftovers, one code path, the task and nothing beside it
 - [docs.md](docs.md) — markdown: one thing per file or an index; sorted one-line entries; corrections replace
 - [failures.md](failures.md) — source files: every catch hands the error on, reports it, or says why it is none; no raw error reaches a client
+- [specs.md](specs.md) — behaviour specs: requirements and scenarios, a code for each scenario that its tests cite, drafts and locked files
 - [testing.md](testing.md) — test files: a test fails at the moment something goes wrong; a gesture is an action it waits on
 - [typescript.md](typescript.md) — TypeScript sources: types from their definitions, no `any` or `Record<string, …>`, enums, no `?.` / `!` shortcuts
 - [writing-rules.md](writing-rules.md) — rules, roles, skills, CLAUDE.md: a rule is a protocol, loaded when it is needed
 
-The procedures run now and then are skills in `.claude/skills/`, loaded when a
-task calls for one: `failures-pass` brings a project's catches to
-[failures.md](failures.md).
+The general procedures run now and then are skills of the `senyaak-skills`
+plugin (`senyaak/claude-skills`), loaded when a task calls for one:
+`failures-pass` brings a project's catches to [failures.md](failures.md).

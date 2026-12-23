@@ -21,6 +21,7 @@ import { ObstacleField } from '../src/lib/game/obstacles'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
 import { earsThat, noted } from './listening'
+import { carried } from './loneEffect'
 
 const MEDIC_DART = 17
 const TRANQUILLISER_DART = 18
@@ -148,7 +149,7 @@ test('R2: the dart on dry ground leaves that ring where it stopped, gone on its 
   expect(effects.rings()).toBe(1)
   // exe: weapons/fire/water-skip.md, 0x434D73 — the effect is put down at the
   // dart's own x, y and z (0x487AD0's packed x | y << 16 and z), lift 0.
-  const [ring] = effects.all()[0].rings
+  const [ring] = carried(effects.all()).rings
   expect(ring).toMatchObject({ x: spot.x, y: spot.y, z: spot.z })
   // exe: effects/child-first-update.md, § The two cases — the effect is the last
   // object, so its frame-1 ring is drawn at its birth values, age 0, and stepped

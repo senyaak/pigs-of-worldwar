@@ -1,5 +1,9 @@
-// CAMERA MODE 3's CUT: where the camera is put when the turn's end hands it a
-// pig to look at.
+// THE CUT ONTO A PIG: where a camera is put outright, out from the pig's body
+// and over the ground. Mode 3's is below; the press view's second cut, which a
+// pause makes, is the same with a bearing and a distance of its own
+// (lib/game/pressCamera.ts, `pressCut`).
+//
+// **Mode 3's**, when the turn's end hands the camera a pig to look at.
 //
 // The pass 0x497760 makes the pig the camera's subject and asks for mode 3
 // with the snap argument 1 (0x49780B..0x497821). Mode 3's handler 0x4A19E0
@@ -19,12 +23,13 @@
 // 4. aimed at the body (0x44E8E0 at 0x4A1C11).
 //
 // A dying subject takes the same cut once and then the camera backs off it (the
-// settled branch, lib/game/passCamera.ts).
+// settled branch, lib/game/passCamera.ts), which grows the extra distance
+// `[cam+0x7A]` the cut adds to its 1000 (0x4A1B61..0x4A1B7F).
 //
-// The extra distance `[cam+0x7A]` that the shared end grows by 0x19 a step for
-// a subject whose `[pig+0x225]` is up (0x4A1E31..0x4A1E5E) is a pig on a
-// parachute (`movement/falling.md`), which no pig is once a turn has come to
-// rest: not built.
+// That the shared end also grows it by 0x19 a step for a subject whose
+// `[pig+0x225]` is up (0x4A1E31..0x4A1E5E) is a pig on a parachute
+// (`movement/falling.md`), which no pig is once a turn has come to rest: not
+// built.
 //
 // The same frame as the press view (lib/game/pressCamera.ts): x and z the
 // game's ground plane and y HEIGHT, up-positive; a heading the remake's own,
@@ -45,11 +50,12 @@ export const CUT_CLEARANCE = 0x300
  * 0x4A1BB8, 0x4A1BBE, 0x4A1BC5). */
 export const CUT_BOUND = 0x3a98
 
-/** Where the cut puts the camera for a subject whose body is at `body`, facing
- * `heading`. It looks at `body`. */
-export const cutSpot = (body: Spot, heading: number, ground: GroundAt): Spot => {
-  const x = body.x + Math.sin(heading) * CUT_RANGE
-  const z = body.z + Math.cos(heading) * CUT_RANGE
+/** Where a cut puts the camera for a subject whose body is at `body`: `range`
+ * out along `bearing`, which for mode 3 is the pig's own heading. It looks at
+ * `body`. */
+export const cutSpot = (body: Spot, bearing: number, range: number, ground: GroundAt): Spot => {
+  const x = body.x + Math.sin(bearing) * range
+  const z = body.z + Math.cos(bearing) * range
   let y = body.y + CUT_RISE
   if (Math.abs(x) < CUT_BOUND && Math.abs(z) < CUT_BOUND) y = Math.max(y, ground(x, z) + CUT_CLEARANCE)
   return { x, y, z }

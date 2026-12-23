@@ -55,6 +55,8 @@ the app reports what happened and the test listens.
 
 ## Every test is proven
 
+- A test of a scenario in a spec names it, code and place: `cast:r1s1#k7f3q`
+  ([specs.md](specs.md)).
 - A new test is broken on purpose once — the line it guards changed — and must
   go red, then restored. A hang is a finding, not a pass.
 - A check done by hand in a console goes into a test in the same change.

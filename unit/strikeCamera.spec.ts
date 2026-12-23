@@ -110,7 +110,7 @@ const strike = (
   })
   const released: Pig[] = []
   const airships = createAirships(
-    { ceiling, lobs, camera, release: (pig) => released.push(pig) },
+    { ceiling, lobs, camera, release: (pig) => released.push(pig), finished: () => {} },
     () => {}
   )
   return { lobs, airships, camera, released, events, markers }
@@ -230,7 +230,8 @@ test.describe('the third bomb', () => {
       aloft: () => aloft,
       motion: () => (aloft ? { vx: 600, vy: -900, vz: 0 } : { vx: 0, vy: 0, vz: 0 }),
       walkingHome: () => false,
-      inside: () => false
+      inside: () => false,
+      pressCut: () => null
     })
     const world = strike(() => ({}), blast)
     world.airships.launch(target, 0x300, Cargo.Bombs)
