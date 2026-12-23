@@ -166,8 +166,9 @@
   rings, the same but 300 and 600 up and shorter-lived (steps 12 and 15). So a
   column of shockwaves climbs over the blast where a grenade throws a red
   fireball. `TNT_EFFECT` in `lib/game/effects.ts` carries it, `unit/tntBurst.spec.ts`
-  holds it to the row and `e2e/002/tnt-burst.spec.ts` reads the rings on the
-  canvas. What the charges do is unchanged: damage, reach and force are their rows'
+  holds it to the row and `e2e/002/tnt-burst.spec.ts` reads the first ring on the
+  canvas, from under it: over a ring there is nothing of it to see (below).
+  What the charges do is unchanged: damage, reach and force are their rows'
   (`lib/game/grenade.ts`).
 - **A mortar shell and an airburst go off as row 3: grey puffs, and no fire.**
   `[exe]` The 28 MORTAR's shell bursts as effect 0x58 and the 31 and 32
@@ -344,6 +345,36 @@
   from the 18th it is a ring again, 18 to 378 out, that opens to 4,606 and 5,586, faint, by
   its last, the 49th. It never closes on its point.
   `ringBand` in `lib/game/effects.ts`, `unit/effects.spec.ts`.
+- `[exe]` **A ring is closed, its last quad lying over the start of its first**: it is laid
+  in thirty-three quads of 50, one more than its count of 32 (0x48A1B8,
+  0x48A3AD..0x48A3B4; `effects/ring.md` § It is drawn FLAT), where a whole turn is 1638.4.
+  The last goes 11.6 past the turn, 2.5°, a sliver from the ring's +x towards its +z. The
+  light is added twice there only where the quad drawn later passes the depth test, so the
+  sliver is brighter in part or not at all, by the angle. `RING_QUADS` in
+  `lib/game/effects.ts`, `three/ringMesh.ts`, `unit/ringMesh.spec.ts`.
+- `[gap]` **That sliver is always twice as bright here.** The exe writes depth and tests it
+  quad by quad (`_d3d.dll` 0x1000638C, 0x1000639B, 0x100063AA), which drops a part of the
+  second layer; a ring here writes no depth, so both quads always add:
+  [#1750](https://github.com/senyaak/pigs-of-worldwar/issues/1750).
+- `[exe]` **A ring is seen from one side only, and a plain one from below**
+  (`effects/ring.md` § Only one side of it is drawn; 0x48A296..0x48A37D, `_d3d.dll`
+  0x10006404). An eye over a ring sees nothing of it while its radius is above its width,
+  a star of needles while it is between 0 and the width, and the whole band once it is
+  below 0; an eye under it sees the rest. So of the hand-to-hand rings only the sword's
+  second is ever seen from above, from its 12th frame on. A defect of the exe
+  ([exe-fixes.md](exe-fixes.md)). `three/ringMesh.ts`, `unit/ringMesh.spec.ts`;
+  `e2e/002/ring-side.spec.ts` reads both sides on the canvas.
+- `[exe]` **A young ring's colour wraps**: each figure is `c × 400 / (age + 1)`, and of one
+  past 255 the low byte is drawn and the rest is ORed into the channel above, blue's into
+  green, green's into red (`effects/ring.md` § Over 255 a channel wraps; `_d3d.dll`
+  0x10003E9D..0x10003EB6). So a blow is no white flash: the sword's second ring is
+  (187,39,208), (113,228,176) and (233,10,154) at ages 2, 4 and 8. Once all three are within
+  a byte it thins in its row's own colour, by the age alone and to its last frame. A defect
+  too ([exe-fixes.md](exe-fixes.md)). `ringColour` in `lib/game/effects.ts`,
+  `unit/effects.spec.ts`.
+- `[exe]` **A splash's three rings lie 500 under the water** (0x48C71E, onto the y of
+  0x488C22), so what is seen from over it is the white cloud and the grey spray.
+  `SPLASH_EFFECT` in `lib/game/effects.ts`, `unit/effects.spec.ts`.
 - `[exe]` **A burst's children are made one after another behind its blast**: a
   child's fuse is rolled (0x432080, a droplet's a second time at 0x43209D), then its own
   effect is made and rolls, and then the next child's. The ones of the ring come first

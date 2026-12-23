@@ -631,6 +631,23 @@ and a mistake in it stops it. The remake handles every defect the same way
   room for, a `[gap]`
   ([#1709](https://github.com/senyaak/pigs-of-worldwar/issues/1709)). A patch would keep
   the parent's row for its child. No patch is written.
+- **A ring is not seen from above.** A shockwave is drawn as a flat band whose corners are
+  laid the other way round from the ground shadow's (0x48A296..0x48A37D against
+  0x44EF7E..0x44F05B), and the library drops every triangle whose corners turn
+  counter-clockwise on the screen (`_d3d.dll` 0x10006404). So the rings of a blow, a blast,
+  a heal and a landing show their undersides alone, to an eye below them, and from above
+  only the sword's second does, once its radius has gone under its width. Source:
+  `effects/ring.md` § Only one side of it is drawn; #1731. Built as the exe has it:
+  `ringLight` and `buildRing` in `three/ringMesh.ts`, pinned by `unit/ringMesh.spec.ts` and
+  `e2e/002/ring-side.spec.ts` ([effects.md](effects.md)). A patch would draw both sides. No
+  patch is written.
+- **A young ring's colour wraps past 255.** A ring's colour is divided by its age, so its
+  first frames ask for thousands, and the library packs the three figures with no mask and
+  no clamp (`_d3d.dll` 0x10003E9D..0x10003EB6): the low byte of each is drawn and the rest
+  goes into the channel above. So a ring's first colours jump about where a flash was
+  written. Source: `effects/ring.md` § Over 255 a channel wraps; #1731. Built as the exe has
+  it: `ringColour` in `lib/game/effects.ts`, pinned by `unit/effects.spec.ts`
+  ([effects.md](effects.md)). A patch would hold each figure at 255. No patch is written.
 - **A missile's trail is born on a stale rotate byte.** 0x487620 takes the
   effect's first position (0x48A3D0 at 0x487756) before it writes the rotate
   byte `[+0xD0]` (0x4878DB), and neither the allocator 0x4874F0 nor the

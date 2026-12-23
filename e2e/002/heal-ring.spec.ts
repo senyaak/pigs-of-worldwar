@@ -7,7 +7,9 @@
 // unit/healBurst.spec.ts; a debug read says what the view thinks and the canvas says
 // what was laid down (docs/testing.md), so here a ball is thrown on the proving
 // ground, the battle is frozen once its ring is a few hundred units out, and the
-// canvas is read.
+// canvas is read — from under the ring with the map out of the picture, the one side
+// of it that is drawn, and from over it, where it shows nothing (exe: effects/ring.md
+// § Only one side of it is drawn, _d3d.dll 0x10006404).
 //
 // Frozen, nothing else moves, and the same look drawn with the effects and without
 // them differs by the effects and nothing else (e2e/002/tnt-burst.spec.ts).
@@ -49,11 +51,12 @@ const CLEAR_OF_BALL = 3000
 
 /** The radius to freeze on: seven of the ring's frames past its first, 20 + 75 × 7
  * (exe: effects/rows.md, § Row 4). By then its fade, `c × 400 / (age + 1)`, still
- * lights every channel of (4,2,10) (lib/game/effects.ts, `ringColour`), and the
- * band is wide enough to sample round. */
+ * lights every channel of (4,2,10): at an age of 7 it asks for (200,100,500) and is
+ * drawn (200,101,244), the green one up from what the blue spills into it
+ * (lib/game/effects.ts, `ringColour`). And the band is wide enough to sample round. */
 const FREEZE_RADIUS = 20 + 75 * 7
 
-/** The ring is LIGHT, added to whatever is under it (three/effects.ts), so a few
+/** The ring is LIGHT, added to whatever is under it (three/ringMesh.ts), so a few
  * levels on every channel is the band (e2e/002/landing-dust.spec.ts). */
 const MEANS_LIT = 5
 
@@ -105,10 +108,16 @@ const freezeOnTheRing = (page: Page, colour: Rgb, radius: number): Promise<void>
     { colour, radius }
   )
 
-/** Where the frozen ring is on the canvas, from above and to one side of it. */
-const lookAtTheRing = (page: Page, colour: Rgb): Promise<RingLook> =>
+/** How far off the ring's plane the eye stands, +y up. */
+enum Height {
+  Over = 1200,
+  Under = -1200
+}
+
+/** Where the frozen ring is on the canvas, from over it or under it and to one side. */
+const lookAtTheRing = (page: Page, colour: Rgb, up: Height): Promise<RingLook> =>
   page.evaluate(
-    (colour) => {
+    ({ colour, up }) => {
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
@@ -118,7 +127,7 @@ const lookAtTheRing = (page: Page, colour: Rgb): Promise<RingLook> =>
       // World space, as the camera stands in it: the battle's root is a half turn
       // about x, so y and z negate (docs/facts/space-and-scale.md).
       const at = { x: ring.x, y: -ring.y, z: -ring.z }
-      const eye = { x: at.x - 1200, y: at.y + 1200, z: at.z }
+      const eye = { x: at.x - 1200, y: at.y + up, z: at.z }
       const { view, projection, width, height } = debug.lensFrom(eye, at)
       const through = (m: number[], v: number[]): number[] =>
         [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
@@ -130,7 +139,7 @@ const lookAtTheRing = (page: Page, colour: Rgb): Promise<RingLook> =>
         if (x < 0 || y < 0 || x >= width || y >= height) return null
         return [x, y]
       }
-      // The band's vertices, three/effects.ts `shape`: game space, in the XZ plane
+      // The band's vertices, three/ringMesh.ts `shapeRing`: game space, in the XZ plane
       // at the ring's own (lifted) y, the radius in world units as the exe has it.
       const middle = ring.radius - ring.width / 2
       const band = Array.from({ length: 64 }, (_, step) => {
@@ -139,22 +148,25 @@ const lookAtTheRing = (page: Page, colour: Rgb): Promise<RingLook> =>
       }).filter((one): one is Pixel => one !== null)
       return { eye, at, band, colour: ring.colour, radius: ring.radius, sprites: debug.fireball().length }
     },
-    colour
+    { colour, up }
   )
 
 /** The same look over the same frozen world, drawn with the effects and without,
- * with no frame between the two. */
+ * with no frame between the two, and with the map — ground, water and sky — out of
+ * both. */
 const withAndWithout = (page: Page, look: RingLook, spots: Pixel[]): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
   page.evaluate(
     ({ eye, at, spots }) => {
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
+      debug.paintMap(false)
       debug.paintEffects(true)
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(false)
       const bare = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(true)
+      debug.paintMap(true)
       return { lit, bare }
     },
     { eye: look.eye, at: look.at, spots }
@@ -203,7 +215,7 @@ test('R1: a medicine ball bursts as a blue-violet ring on the canvas, and no clo
   expect(HEAL_EFFECT.rings.map((one) => one.colour)).toEqual([colour])
   await freezeOnTheRing(page, colour, FREEZE_RADIUS)
   try {
-    const look = await lookAtTheRing(page, colour)
+    const look = await lookAtTheRing(page, colour, Height.Under)
     expect(look.colour).toEqual(colour)
     expect(look.radius).toBeGreaterThanOrEqual(FREEZE_RADIUS)
 
@@ -214,6 +226,12 @@ test('R1: a medicine ball bursts as a blue-violet ring on the canvas, and no clo
     expect(lit.length, `the ring's band is not on the canvas: ${JSON.stringify(gains)}`).toBeGreaterThanOrEqual(
       BAND_FLOOR
     )
+
+    // exe: effects/ring.md § Only one side of it is drawn — from over it there is none.
+    const over = await lookAtTheRing(page, colour, Height.Over)
+    const above = await withAndWithout(page, over, over.band)
+    const seen = above.lit.filter((pixel, index) => pixel.every((c, k) => c - above.bare[index][k] >= MEANS_LIT))
+    expect(seen.length, 'the ring from above').toBe(0)
 
     // exe: effects/rows.md, § Row 4 — no clouds: not one cloud sprite is up.
     expect(look.sprites, 'a cloud went up with the heal').toBe(0)
