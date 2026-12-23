@@ -106,9 +106,10 @@ export const SWIM_SINK = 140
  * `|nDist|/2 + 0x30` a frame. So a standing hop leaves at 48 and a running
  * one at 74, and neither carries any forward speed out of the ground.
  *
- * Forward is a SECOND impulse: three frames into the fall the pig update
- * adds 0x30 a frame along the facing (0x46e943). That delay is what gives
- * the original's jump its shape — up first, then out.
+ * Forward is a SECOND impulse: the pig update adds 0x30 a frame along the
+ * facing when its count of the fall comes to 3 (0x46e92f..0x46e958). That delay is
+ * what gives the original's jump its shape — up first, then out. The two launches
+ * below are counted apart (`PUSH_AFTER_RUNNING`, `PUSH_AFTER_STANDING`).
  *
  * **The wind-up belongs to a STANDING jump only.** The dispatcher branches on
  * the walking step it was handed (0x46c220): a pig with `nDist > 0` — moving
@@ -127,9 +128,9 @@ export const SWIM_SINK = 140
  * against ground that did not shrink with it turned the same hop into twice the
  * pig's height. Play says the opposite — "прыжёк не долетел — может высота ниже
  * чем должна быть?" — and the measurement agrees with play: damped, a running
- * jump was a feeble thing to look at against a grunt 325 tall; at the exe's own 0x30
- * it rises 262 and carries 450 (unit/airStep.spec.ts). The premise was wrong somewhere, and an
- * invented number loses to what the game looks like.
+ * jump was a feeble thing to look at against a grunt 325 tall; at the exe's own
+ * 0x30 it rises 262 and carries 481 (docs/facts/movement.md). The premise was wrong
+ * somewhere, and an invented number loses to what the game looks like.
  *
  * It stays as a named 1 rather than being deleted, because the argument is
  * worth keeping next to the number: if a hop ever reads too big again, this is
@@ -138,7 +139,18 @@ export const SWIM_SINK = 140
 export const JUMP_RISE = 1
 export const JUMP_SPEED = fromExeSpeed(0x30) * JUMP_RISE
 export const JUMP_PUSH = fromExeSpeed(0x30)
-export const JUMP_PUSH_DELAY = 3 * FRAME_SECONDS
+/**
+ * How long each launch flies before the push. The count is the pig's update's, after
+ * the world's step (0x4A8945), and the push goes on when it comes to 3.
+ *
+ * A STANDING jump is launched in the update's switch on the state, which it then leaves
+ * (0x46E8FA, 0x46E8FF): it is counted first after its first frame, and flies three.
+ */
+export const PUSH_AFTER_STANDING = 3 * FRAME_SECONDS
+/** A RUNNING one is launched before that switch (0x46C22F, inside 0x46D55C and
+ * 0x46D734), which finds it falling in the same update (0x46DCD5..0x46DCE4) and counts
+ * it before it has flown: it flies two. */
+export const PUSH_AFTER_RUNNING = 2 * FRAME_SECONDS
 /**
  * How long the wind-up holds: one pass of clip 8, which is 14 keyframes of
  * `Chars/mcap.mad`.
@@ -334,8 +346,8 @@ export interface Airborne {
   vz: number
   /** Riding out an impact rather than jumping. */
   bouncing: boolean
-  /** Seconds until the jump's forward impulse, or null when there is none
-   * left to spend. Only a jump sets it; a fall off a ledge keeps its walking
+  /** Seconds of flight until the jump's forward impulse (`PUSH_AFTER_RUNNING`,
+   * `PUSH_AFTER_STANDING`), or null when there is none left to spend. Only a jump sets it; a fall off a ledge keeps its walking
    * speed instead and an eject was already launched outward. */
   pushIn: number | null
   /** Thrown out of a wall — wears the EJECTED clip until it lands. */
@@ -897,9 +909,10 @@ function bounceOff(state: LocomotionState, a: Airborne, frame: AirFrame, sides: 
 }
 
 /**
- * A whole frame flown. The jump's forward half goes on at the end of the third: the
- * pig's update counts it, and that follows the world's step (0x46E92F..0x46E958,
- * 0x4A8945), so it moves the pig in the fourth.
+ * A whole frame flown. The jump's forward half goes on at a frame's end, the running
+ * one's second and the standing one's third: the pig's update counts it, and that
+ * follows the world's step (0x46E92F..0x46E958, 0x4A8945), so it moves the pig in the
+ * next.
  */
 function endFrame(state: LocomotionState, a: Airborne): void {
   a.frame = undefined
@@ -1270,12 +1283,12 @@ function ground(
     state.commit = false
     state.airborne = {
       // Straight up, faster the faster the pig was going — and forwards
-      // only once JUMP_PUSH_DELAY is up.
+      // only once PUSH_AFTER_STANDING is up.
       vy: jumpVelocity(state.windUpStride),
       vx: 0,
       vz: 0,
       bouncing: false,
-      pushIn: JUMP_PUSH_DELAY
+      pushIn: PUSH_AFTER_STANDING
     }
     state.jumpReadyIn = JUMP_COOLDOWN_SECONDS
     state.clip = ANIM.JUMP_MIDDLE
@@ -1322,7 +1335,7 @@ function ground(
         vx: 0,
         vz: 0,
         bouncing: false,
-        pushIn: JUMP_PUSH_DELAY
+        pushIn: PUSH_AFTER_RUNNING
       }
       state.jumpReadyIn = JUMP_COOLDOWN_SECONDS
       state.clip = ANIM.JUMP_MIDDLE

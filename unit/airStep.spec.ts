@@ -162,24 +162,35 @@ test('R3 #1701: a bounce rises off the ground as high as its own speed takes it'
   expect(Math.abs(rise - most)).toBeLessThan(1)
 })
 
-test('R3 #1701: the push goes on after three whole frames, and moves the pig in the fourth', { tag: '@nodata' }, () => {
-  // exe: movement/jump.md, 0x46E92F..0x46E958 — counted by the pig's update, which
-  // follows the world's step (0x4A8945), so three steps are flown when it is added.
-  const pig = createLocomotion(FLAT, 0, 0, 0)
-  updateLocomotion(pig, FLAT, { walk: 1, turn: 0, jump: true }, STEP_SECONDS)
-  let exe: Flight = { at: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 74, z: 0 } }
-  for (let i = 0; i < STEPS_IN_FIVE; i++) {
-    step(pig)
-    // 7 steps are 2.9 frames.
-    if (i < 7) expect(pig.z).toBe(0)
-  }
-  for (let frame = 1; frame <= 5; frame++) {
-    exe = exeFrame(exe)
-    if (frame === 3) exe.v.z += 48
-  }
-  expect(pig.z).toBeCloseTo(exe.at.z, 6)
-  expect(-pig.y).toBeCloseTo(exe.at.y, 6)
-})
+for (const [name, walk, launch, flown] of [
+  // exe: 0x46C22F, inside `UpdateMovement` (0x46D55C, 0x46D734): the state switch after
+  // it in the same update (0x46DCD5..0x46DCE4) finds the pig falling and counts one
+  // before it has flown, so the count of 3 comes after two frames.
+  ['running', 1, 74, 2],
+  // exe: 0x46E8FA..0x46E8FF — launched in the switch itself, and the update left at
+  // once: nothing is counted, and it is three.
+  ['standing', 0, 48, 3]
+] as const) {
+  test(`R3 #1701: the push of a ${name} jump goes on after ${flown} frames flown, and moves the pig in the next`, { tag: '@nodata' }, () => {
+    // exe: movement/jump.md, 0x46E92F..0x46E958 — counted by the pig's update, which
+    // follows the world's step (0x4A8945).
+    const pig = createLocomotion(FLAT, 0, 0, 0)
+    updateLocomotion(pig, FLAT, { walk, turn: 0, jump: true }, STEP_SECONDS)
+    for (let i = 0; pig.airborne === null && i < 120; i++) step(pig)
+    expect(pig.airborne, 'it is off the ground').not.toBeNull()
+    let exe: Flight = { at: { x: 0, y: 0, z: 0 }, v: { x: 0, y: launch, z: 0 } }
+    for (let i = 1; i <= STEPS_IN_FIVE; i++) {
+      step(pig)
+      if (i * STEP_SECONDS <= flown * FRAME_SECONDS) expect(pig.z, `step ${i}`).toBe(0)
+    }
+    for (let frame = 1; frame <= 5; frame++) {
+      exe = exeFrame(exe)
+      if (frame === flown) exe.v.z += 48
+    }
+    expect(pig.z).toBeCloseTo(exe.at.z, 6)
+    expect(-pig.y).toBeCloseTo(exe.at.y, 6)
+  })
+}
 
 test('R3 #1701: under a canopy, and once it is cut, a pig sinks by the same step', { tag: '@nodata' }, () => {
   // exe: movement/physics.md § The forces — the parachute draws to 50 over 51 frames

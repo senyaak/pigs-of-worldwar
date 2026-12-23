@@ -26,7 +26,7 @@ import {
   ANIM,
   EJECT_SPEED,
   JUMP_PUSH,
-  JUMP_PUSH_DELAY,
+  PUSH_AFTER_STANDING,
   JUMP_RISE,
   JUMP_SPEED,
   JUMP_WINDUP,
@@ -752,8 +752,8 @@ test('wedged, the pig grows bouncier; free, it recovers only on landing', { tag:
 
 test('a jump crouches first, then leaves straight UP and pushes forward', { tag: '@nodata' }, () => {
   // The exe's launch (0x46c199) is pitch 0x400 — vertical, at |nDist|/2 +
-  // 0x30 — and the forward half is a separate impulse the pig update adds on
-  // the third frame of the fall (0x46e943). Standing still, that is 48 up
+  // 0x30 — and the forward half is a separate impulse the pig update adds
+  // at a count of 3 (0x46e943). Standing still, that is 48 up
   // and then 48 out; running, 74 up and the same 48 out.
   //
   // But NOT on the frame the key is pressed. `TryJump` only starts the
@@ -780,7 +780,7 @@ test('a jump crouches first, then leaves straight UP and pushes forward', { tag:
   expect(s.jumpReadyIn).toBeGreaterThan(0)
 
   // Two more frames and it is still going straight up; the third pushes.
-  run(s, flat, {}, JUMP_PUSH_DELAY - FRAME_SECONDS)
+  run(s, flat, {}, PUSH_AFTER_STANDING - FRAME_SECONDS)
   expect(s.airborne!.vz).toBe(0)
   run(s, flat, {}, FRAME_SECONDS)
   expect(s.airborne!.vz, 'the delayed push, less one frame of bleed').toBeGreaterThan(JUMP_PUSH * 0.9)
