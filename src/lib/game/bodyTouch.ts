@@ -56,12 +56,10 @@ export const pigBox = (pig: Pick<Pig, 'position'>): Oriented => pigBoxOn(pig.pos
  * A LOB's body where it now is (lib/game/projectileBody.ts): its kind's
  * collider about its centre — a sphere's centre is `lobCentre` over its
  * place, a laid thing's `chargeCentre` over its underside
- * (lib/game/laidCharge.ts), a contact round's its place — turned as its
- * model is: to its flight for a
- * row whose +0x26 is 1 (`turnsToFlight`, 0x4361F2), else the pose it was born
- * or laid in (`lobPose`, 0x432371, 0x437FBD). One of the first that has
- * stopped keeps the pose it was born in here, where the exe keeps its last
- * flight's; a contact round has burst by then.
+ * (lib/game/laidCharge.ts), a contact round's its place — turned as the
+ * physics has it: along its last frame's movement and by its spin for a
+ * row whose +0x26 is 1 (`Lobbed.axes`; `turnsToFlight`, 0x4361F2), else the pose
+ * it was born or laid in (`lobPose`, 0x432371, 0x437FBD).
  */
 export function lobBody(shot: Lobbed, row: Lob): ProjectileBody {
   const collider = projectileCollider(row.kind)
@@ -71,8 +69,7 @@ export function lobBody(shot: Lobbed, row: Lob): ProjectileBody {
       : stillsOnTouch(row.kind)
         ? chargeCentre(shot, row.kind)
         : shot
-  const born = birthAxes(lobPose(shot))
-  const axes = turnsToFlight(row.kind) ? (flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? born) : born
+  const axes = turnsToFlight(row.kind) ? shot.axes : birthAxes(lobPose(shot))
   return bodyOf(row.kind, centre, axes)
 }
 

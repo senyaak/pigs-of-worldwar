@@ -33,6 +33,7 @@ import { createScoreboard } from '../src/lib/game/scoreboard'
 import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { die } from '../src/lib/game/health'
+import { UNTURNED } from '../src/lib/game/projectileBody'
 import { terrain } from './fixture'
 
 const GAS = 26
@@ -74,6 +75,7 @@ const canister = (age = 0, skill = GAS): Lobbed => ({
   gravityCount: 0,
   launchHold: 0,
   spin: { x: 0, y: 0, z: 0 },
+  axes: UNTURNED,
   resting: false,
   unturned: false,
   doused: false,

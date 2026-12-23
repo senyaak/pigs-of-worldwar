@@ -20,6 +20,7 @@ import type { Lobs } from '../src/lib/game/lobs'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { projectileCollider } from '../src/lib/game/projectileCollider'
 import type { Velocity } from '../src/lib/game/ballistics'
+import { UNTURNED } from '../src/lib/game/projectileBody'
 import { terrain } from './fixture'
 
 const GRENADE = 19
@@ -49,6 +50,7 @@ const at = (velocity: Velocity): Lobbed => ({
   gravityCount: 0,
   launchHold: 0,
   spin: { x: 0, y: 0, z: 0 },
+  axes: UNTURNED,
   resting: false,
   unturned: false,
   doused: false,

@@ -405,9 +405,14 @@
   tutorial flag stays down on NO: skipped is not finished
   (`frontend/confirm-box.md`). `answerTraining` in
   `lib/game/save.ts`, wired in `main.ts`; spec `unit/save.spec.ts`.
-- `[gap]` **ESC on PLAY TRAINING MISSION? goes back to the squad**, where the
-  same arm sends record 39 to the MAIN MENU (0x47ED2B → 0x47ED5F; its parent,
-  the squad, carries no overlay link): senyaak/pigs-of-worldwar#826.
+- `[exe]` **ESC on PLAY TRAINING MISSION? is the MAIN MENU, BACKSPACE the
+  squad.** ESC is the arm's general case, record 39's parent, the squad,
+  carrying no overlay link (0x47ED2B → 0x47ED5F): no REALLY QUIT? between, and
+  no sound of its own. BACKSPACE, and the pad's back button, which has no ESC
+  beside it, is the back routine 0x42D790: the squad, START MISSION still lit.
+  The main menu is left linked to the question (0x42DE60), so BACKSPACE there
+  asks it again (`frontend/confirm-box.md`). Wired in `main.ts`; spec
+  `e2e/001/quit.spec.ts`.
 - `[exe]` **A team named NAUGHTY PIGS gets CHEAT LEVEL SELECT** — record 44,
   kind 2, fetext 151 — from START MISSION in place of the next mission
   (`frontend/cheat-mission-select.md`). Every entry to the squad compares the

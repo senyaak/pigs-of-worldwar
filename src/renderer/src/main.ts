@@ -919,8 +919,9 @@ const ask = initConfirmBox(TRAINING, {
   onYes: () => answerTraining(TrainingAnswer.Yes),
   onNo: () => answerTraining(TrainingAnswer.No),
   onBack: goBack,
-  // The exe's ESC goes to the main menu here: senyaak/pigs-of-worldwar#826.
-  onEscape: goBack
+  // The arm's general case: the squad under it carries no overlay link
+  // (0x47ED2B → 0x47ED5F, `frontend/confirm-box.md`).
+  onEscape: toMainMenu
 })
 
 // REALLY QUIT? — record 24, which ESC on the squad, on CHEAT LEVEL SELECT and
