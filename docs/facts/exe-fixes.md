@@ -647,7 +647,7 @@ and a mistake in it stops it. The remake handles every defect the same way
   Source: `movement/pig-contact.md` § The friction cap with a second body; #194.
   Built as the exe has it: `surfaceImpulse` in `lib/game/contactResponse.ts`, for
   a loose piece of scenery and a pig in the air, and `respondPigToBody` in
-  `lib/game/pigContact.ts`, which nothing calls yet (#769).
+  `lib/game/pigContact.ts`, for two pigs in the air (#769).
 - **A box met on a z face is touched on the opposite face.** 0x403320 works out
   where the line to the overlap goes through the met box, and for a z face
   writes the point with the sign of z turned round (0x403C46..0x403C52,

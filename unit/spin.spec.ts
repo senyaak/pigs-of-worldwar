@@ -220,7 +220,7 @@ test('a pig nobody is driving faces the way its flight turns it', { tag: '@nodat
   const flat = terrain(() => 0)
   const pig = pigAt(0, 0)
   const tumbles = createTumbles(
-    { query: flat, pigs: () => [pig], obstacles: new ObstacleField([]), mines: { tread: () => false }, training: false, random: () => 0 },
+    { query: flat, pigs: () => [pig], obstacles: new ObstacleField([]), mines: { tread: () => false }, training: false },
     () => {}
   )
   tumbles.fling(pig, flingVelocity(flingSpeed(GRENADE_FORCE, 1), 0))
@@ -277,37 +277,6 @@ test('an airship’s drop does not turn until it first touches', { tag: '@nodata
   expect(state.heading).toBe(0)
 })
 
-test('a flyer that bowls a pig over has met an object, and its spin halves', { tag: '@nodata' }, () => {
-  // exe: movement/flight-spin.md, 0x4776D2..0x4776DF — the object contact, which
-  // is where a flying pig meets another (lib/game/tumble.ts `BARGE_SPEED`, 0x477842).
-  const flat = terrain(() => 0)
-  const flyer = pigAt(0, 0, 1)
-  flyer.position.y = -150
-  const stander = pigAt(0, 100, 2)
-  const shoved: number[] = []
-  const tumbles = createTumbles(
-    {
-      query: flat,
-      pigs: () => [flyer, stander],
-      obstacles: new ObstacleField([]),
-      mines: { tread: () => false },
-      training: false,
-      random: () => 0,
-      shove: (pig) => void shoved.push(pig.id)
-    },
-    () => {}
-  )
-  // A flyer a little over the ground and inside the other pig's reach: the
-  // first frame meets it, well before any landing.
-  tumbles.fling(flyer, { vx: 0, vy: 0, vz: fromExeSpeed(5) })
-  const state = flightOf(tumbles, flyer)
-  state.spin = 200
-  tumbles.update(FRAME_SECONDS)
-  expect(state.airborne, 'still in the air').not.toBeNull()
-  expect(state.spin).toBe(halveSpin(200))
-  expect(shoved, 'the flyer met the pig standing in its way').toEqual([2])
-})
-
 test('the camera on a thrown pig aims at where it is, never at which way it faces', { tag: '@nodata' }, () => {
   // exe: weapons/fire/shot-camera-modes.md, 0x4A11E0..0x4A1318 — mode 1 writes no
   // position and aims along the line from the camera to the subject
@@ -322,7 +291,7 @@ test('the camera on a thrown pig aims at where it is, never at which way it face
   const flat = terrain(() => 0)
   const pig = pigAt(0, 0)
   const tumbles = createTumbles(
-    { query: flat, pigs: () => [pig], obstacles: new ObstacleField([]), mines: { tread: () => false }, training: false, random: () => 0 },
+    { query: flat, pigs: () => [pig], obstacles: new ObstacleField([]), mines: { tread: () => false }, training: false },
     () => {}
   )
   tumbles.fling(pig, flingVelocity(flingSpeed(GRENADE_FORCE, 1), 0))

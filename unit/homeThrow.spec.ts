@@ -297,14 +297,15 @@ test.describe('R1 a pig in the air, by which of the two is asked', () => {
   }
 
   for (const [name, hurled, down, points] of [
-    ['a plain fall that lands on its top is not thrown by it', false, 30, []],
-    ['a thrown pig that comes to rest on its top is not either', true, 5, []],
-    ['a thrown pig too fast to settle there is', true, 60, [1]]
+    ['a plain fall that lands on its top throws itself off, and is not thrown by it', false, 30, []],
+    ['a thrown pig that comes to rest on its top does too', true, 5, []],
+    ['a thrown pig too fast to settle there is thrown by it', true, 60, [1]]
   ] as const) {
     test(name, { tag: '@nodata' }, () => {
       const one = battle({ out: 1500 })
       const { engine, walker, other } = one
       other.position = { x: walker.position.x, y: -321, z: walker.position.z }
+      const { heading } = other
       engine.battle.fling(other, { vx: 0, vy: fromExeSpeed(down), vz: 0 })
       const flight = engine.tumbles.flight(other)
       if (flight === undefined || flight.airborne === null) throw new Error('it is not in the air')
@@ -312,8 +313,12 @@ test.describe('R1 a pig in the air, by which of the two is asked', () => {
       one.step()
       // exe: movement/pig-lands-on-pig.md, 0x4711D8, 0x477874 — a landing there costs
       // the walking pig its walk before its own arm is asked. A bounce does not.
-      expect(other.position.y).toBeGreaterThan(-320)
       expect(one.blows(other)).toEqual(points)
+      const itself = points.length === 0
+      expect(one.blows(walker)).toEqual(itself ? [1] : [])
+      expect(engine.walkHome.walking(walker)).toBe(!itself)
+      // Off a head it goes the way it faced, and up to 255/4096 of a turn on (0x477836).
+      if (itself) expect(other.heading - heading).toBeGreaterThanOrEqual(0)
     })
   }
 })
