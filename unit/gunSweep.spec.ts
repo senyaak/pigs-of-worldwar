@@ -186,7 +186,7 @@ test.describe('R1 the bat', () => {
     expect(batReaches(rest, target), 'clear of the gun at rest').toBe(false)
     const health = target.health
     const gunnerHealth = gunner.health
-    turnGun(core, gun, DELTA)
+    turnGun(core, gun, core.intent.turn, DELTA)
     // exe: objects/buildings.md, 0x44045B — TakeDamage(0xA00): 2560 128ths, twenty points.
     expect(target.health).toBeCloseTo(health - 20, 9)
     // exe: 0x406A3C..0x406A42 (movement/sweep.md § The candidates, objects/buildings.md
@@ -204,7 +204,7 @@ test.describe('R1 the bat', () => {
 
   test('…and squeals: P_SQUEA2 at 100/100, and no second squeal off the damage', { tag: '@nodata' }, () => {
     const { core, gun, heard } = scene()
-    turnGun(core, gun, DELTA)
+    turnGun(core, gun, core.intent.turn, DELTA)
     const played: { name: string; gain: number; rate: number }[] = []
     const ears = earsThat((ask) => void played.push(noted(ask)))
     const audio = createBattleAudio(ears)
@@ -218,7 +218,7 @@ test.describe('R1 the bat', () => {
     const { core, gun, target, heard, flung, flying } = scene()
     flying.add(target.id)
     const health = target.health
-    turnGun(core, gun, DELTA)
+    turnGun(core, gun, core.intent.turn, DELTA)
     // exe: objects/buildings.md, 0x44044E — a body already flying skips the damage…
     expect(target.health).toBe(health)
     expect(heard.some((event) => event.kind === 'damaged')).toBe(false)
@@ -232,7 +232,7 @@ test.describe('R1 the bat', () => {
     const { core, gun, target, flung } = scene()
     target.hidden = true
     const health = target.health
-    turnGun(core, gun, DELTA)
+    turnGun(core, gun, core.intent.turn, DELTA)
     // exe: 0x406A3C..0x406A42 (movement/sweep.md § The candidates, weapons/espionage.md)
     // — a hidden pig's body has `[body+0x44] & 1` set (0x47D3B0), and the candidate
     // builder of the turn's sweep drops it.
@@ -249,7 +249,7 @@ test.describe('R1 the bat, on the dead', () => {
     // the exe's state 6 (lib/game/corpses.ts).
     corpses.claim(target, null)
     expect(corpses.playingOut(target), 'still lying').toBe(false)
-    turnGun(core, gun, DELTA)
+    turnGun(core, gun, core.intent.turn, DELTA)
     // exe: objects/buildings.md § It turns whole, damage/notes.md — TakeDamage
     // returns at once in states 6..8 (0x467AC9): no points off, no number.
     expect(target.health).toBe(0)
@@ -269,7 +269,7 @@ test.describe('R1 the bat, on the dead', () => {
     corpses.mark(target)
     corpses.update(DELTA)
     expect(corpses.playingOut(target), 'its dying plays').toBe(true)
-    turnGun(core, gun, DELTA)
+    turnGun(core, gun, core.intent.turn, DELTA)
     // exe: objects/buildings.md § It turns whole — the state-6 arm sets
     // [body+0x44] bit 0 at 0x46F6F4 before it writes state 7 (0x46F732), and
     // the candidate builder drops such a body (0x406A3C..0x406A42).
@@ -281,7 +281,7 @@ test.describe('R1 the bat, on the dead', () => {
     const { core, gun, target, heard, flung } = scene()
     die(target)
     target.gone = true
-    turnGun(core, gun, DELTA)
+    turnGun(core, gun, core.intent.turn, DELTA)
     // exe: damage/remains.md — the death dispatcher sets [body+0x44] bit 0 as
     // it writes state 8 (0x4682D5, 0x468232); the builder drops it (0x406A3C).
     expect(flung).toEqual([])
@@ -304,7 +304,7 @@ test.describe('R2 the block', () => {
       const { core, gun, target, flung } = scene(more)
       const rest = { ...gun.box }
       const health = target.health
-      turnGun(core, gun, DELTA)
+      turnGun(core, gun, core.intent.turn, DELTA)
       // exe: objects/buildings.md, 0x44053F then 0x440571 — anything but a pig, a
       // projectile or the world blocks, and the old yaw is put back.
       expect(gun.box.turn).toBe(rest.turn)
@@ -318,7 +318,7 @@ test.describe('R2 the block', () => {
   test('a thing that is NOT in the swept box does not stop the turn', { tag: '@nodata' }, () => {
     const { core, gun } = scene((spot) => [record(2, 'SIGN', spot.x + 2000, spot.z, { x: 128, y: 352, z: 128 })])
     const rest = { ...gun.box }
-    turnGun(core, gun, DELTA)
+    turnGun(core, gun, core.intent.turn, DELTA)
     expect(gun.box.turn).toBeCloseTo(turnedOf(rest), 9)
   })
 

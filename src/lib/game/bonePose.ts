@@ -13,7 +13,7 @@
 
 import { poseTurns, rootAt } from './clipPose'
 import type { ClipFrames } from './clipPose'
-import { clipSeconds } from './clips'
+import { clipSeconds, loopedAt } from './clips'
 import { jointToWorld, poseSkeleton } from './skeleton'
 import type { Joint } from './skeleton'
 import type { Quat } from './quaternion'
@@ -48,8 +48,8 @@ export function createBonePose(parts: BonePoseParts): BonePose {
   const cursorOf = (clip: ClipFrames | null, seconds: number, once: boolean): number => {
     if (!clip) return 0
     const runs = clipSeconds(clip)
-    if (once || runs <= 0) return seconds
-    return seconds % runs
+    if (once || runs <= 0) return Math.max(0, seconds)
+    return loopedAt(seconds, runs)
   }
 
   const turnsOf = (pig: Pig, seconds: number): Quat[] => {
@@ -58,7 +58,7 @@ export function createBonePose(parts: BonePoseParts): BonePose {
     const over = anim.overlayOf(pig)
     return poseTurns({
       clip,
-      seconds: cursorOf(clip, Math.max(0, seconds), worn.once),
+      seconds: cursorOf(clip, seconds, worn.once),
       overlay: framesOf(over.index),
       phase: over.phase
     })
@@ -69,7 +69,7 @@ export function createBonePose(parts: BonePoseParts): BonePose {
     const clip = framesOf(worn.index)
     // The body's own offset rides on the root, so the blade and the muzzle bob
     // with the pig exactly as the drawn model does (lib/game/clipPose.ts).
-    const lift = rootAt(clip, cursorOf(clip, Math.max(0, worn.elapsed), worn.once))
+    const lift = rootAt(clip, cursorOf(clip, worn.elapsed, worn.once))
     return poseSkeleton(skeleton, turnsOf(pig, worn.elapsed), lift)
   }
 

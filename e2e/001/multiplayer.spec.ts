@@ -36,6 +36,7 @@ import {
   selection,
   setSlots,
   sideOnScreen,
+  standing,
   startSkirmish,
   values
 } from '../menu'
@@ -589,11 +590,32 @@ test('R2 R3 R4 every side gets its PLAYER screen, set up there, and the battle f
   await tap(page, 'menuSelect')
   await expect.poll(async () => (await sideView(page)).menu).toBe(true)
   expect((await sideView(page)).menuLabels).toEqual(['RENAME', 'SWAP POSITION'])
+  // RENAME and OK at once: the pig's name stands, and its slot is not marked as
+  // named by hand (0x42B118..0x42B11E); the light is on the pig still.
+  const unnamed = (await setUp(page))[0]
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#name')).toBeVisible()
+  await standing(page, 'nameScreen')
+  await tap(page, 'menuSelect')
+  await sideStands(page, 0)
+  expect((await setUp(page))[0]).toEqual(unnamed)
+  expect(await selection(page, 'sideScreen')).toBe(4)
+  await tap(page, 'menuSelect')
+  await expect.poll(async () => (await sideView(page)).menu).toBe(true)
   await tap(page, 'menuBack')
   await expect.poll(async () => (await sideView(page)).menu).toBe(false)
   // BACK on a pig puts the light on NEXT PLAYER (0x42DA14..0x42DA32).
   await tap(page, 'menuBack')
   await expect.poll(() => selection(page, 'sideScreen')).toBe(3)
+
+  // RENAME TEAM and OK at once keeps the side's name (0x42B033 → 0x42B085).
+  await lightRow(page, 0, 'sideScreen')
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#name')).toBeVisible()
+  await standing(page, 'nameScreen')
+  await tap(page, 'menuSelect')
+  await sideStands(page, 0)
+  expect((await setUp(page))[0]).toEqual(unnamed)
 
   // RENAME TEAM: the team-name entry over the screen; the light stays where it
   // was when it closes (0x42DC47..0x42DC4C).

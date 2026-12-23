@@ -185,12 +185,16 @@ interface Line {
  * before it starts to fall. */
 async function flightOf(skill: Skill): Promise<{ rounds: number; reach: number; line: Line }> {
   const bench = await openBench()
-  const { engine, heard, dummies } = bench
+  const { engine, heard, pig, dummies } = bench
   for (const dummy of dummies) standAt(bench, dummy, dummy.position.x, OFF_THE_LINE_Z)
   inHand(bench, skill)
+  // The way it faces as the key goes down, before a burst turns it.
+  const facing = { x: Math.sin(pig.heading), z: Math.cos(pig.heading) }
   pressFire(bench)
 
   let line: Line | null = null
+  /** How nearly that line runs the way the press faced: 1 is dead along it. */
+  let straightest = -Infinity
   /** Where every round that flew left from, by its id: a burst's rounds leave
    * over many frames, each from wherever the muzzle is by then. */
   const left = new Map<Shot['id'], Point>()
@@ -203,6 +207,7 @@ async function flightOf(skill: Skill): Promise<{ rounds: number; reach: number; 
     `skill ${skill} goes off and its rounds come down`,
     () => {
       const live = engine.shots.live()
+      const fresh = live.filter((shot) => !left.has(shot.id))
       for (const shot of live) {
         // Back along its own flight to where it left: `age` is in the exe's frames.
         const ago = shot.age * FRAME_SECONDS
@@ -210,14 +215,20 @@ async function flightOf(skill: Skill): Promise<{ rounds: number; reach: number; 
         left.set(shot.id, from)
         if (shot.age <= shot.life + 1e-6) reach = Math.max(reach, Math.hypot(shot.x - from.x, shot.y - from.y, shot.z - from.z))
       }
-      if (line !== null || live.length === 0) return
+      if (fresh.length === 0) return
       // Back along its own flight to where it left: `age` is in the exe's frames.
-      const [first] = live
+      const [first] = fresh
       const back = first.age * FRAME_SECONDS
       // A fan's jitter goes either side, so its middle is the line of the sights.
-      const vx = live.reduce((sum, shot) => sum + shot.vx, 0)
-      const vz = live.reduce((sum, shot) => sum + shot.vz, 0)
+      const vx = fresh.reduce((sum, shot) => sum + shot.vx, 0)
+      const vz = fresh.reduce((sum, shot) => sum + shot.vz, 0)
       const flat = Math.hypot(vx, vz)
+      // A burst that sweeps its shooter puts its rounds to both sides of where the
+      // press faced (`weapons/fire/burst.md`): the line is the round's that went
+      // straight on, and the first round's of a gun that turns nobody.
+      const straight = (vx * facing.x + vz * facing.z) / flat
+      if (straight <= straightest + 1e-9) return
+      straightest = straight
       line = {
         x: first.x - first.vx * back,
         y: first.y - first.vy * back,
