@@ -709,9 +709,12 @@ and a mistake in it stops it. The remake handles every defect the same way
   start and after entry mode 3, the way back from DEMO MODE, which the shipped
   game never plays (`[host+0x488]`, 0x47E817..0x47E821), until a battle
   (0x42702C, 0x4271AA), a button bound on CONTROLLER SETUP (0x42E2FD) or a LOAD
-  with nothing rebound (0x42C4D8) gives it the ones in force. Nobody can see it:
-  the menus ask neither word for anything, and either button only holds off the
-  next press (0x418376..0x4183EF). A battle's controllers get the right ones
+  with nothing rebound (0x42C4D8) gives it the ones in force. The controller of the
+  films and the results page, `[0x520888]`, keeps them always (built at
+  0x45D326, 0x47E4CC, 0x47F553). Nobody can see it: the menus ask neither word
+  for anything, and either button only holds off the next press
+  (0x418376..0x4183EF); a film ends on any bit (0x480870); the results page asks
+  FIRE and ACTION alone (0x48526D, 0x485291). A battle's controllers get the right ones
   (0x485B72, 0x485CFE). Source: `frontend/control-bindings.md`; #802. Built as
   the exe has it: `CONTROLLER_PAD_DEFAULTS` in `lib/game/controlBindings.ts`,
   pinned by `unit/battlePad.spec.ts` R3 ([input.md](input.md) § The joystick in

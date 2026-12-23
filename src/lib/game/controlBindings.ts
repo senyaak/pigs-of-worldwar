@@ -51,8 +51,10 @@ export const PAD_DEFAULTS: readonly ButtonMask[] = [
  * The pad as the controller's own class sets it (0x45DD90..0x45DDFC): the same
  * masks with words 14 and 15 the other way round (0x45DDD8, 0x45DDE1 against
  * 0x482417, 0x482420), a defect of the exe (docs/facts/exe-fixes.md). Nothing
- * comes of it: the one controller it stays in is the front end's, whose poll
- * takes either bit only for something held (0x418376..0x4183EF).
+ * comes of it in the two controllers it stays in. The front end's poll takes
+ * either bit only for something held (0x418376..0x4183EF). The one at
+ * `[0x520888]` keeps it always: a film ends on any bit (0x480870), and the
+ * results page asks FIRE and ACTION alone (0x48526D, 0x485291).
  */
 export const CONTROLLER_PAD_DEFAULTS: readonly ButtonMask[] = [...PAD_DEFAULTS.slice(0, 14), 0x0200, 0x0100]
 

@@ -55,7 +55,12 @@ export class BattlePad {
   /** One pass: `pad` is the pad's word, `keys` the bits the keys hold. */
   pass(pad: InputWord, keys: InputWord, turn: PadTurn): PadPass {
     const before = this.turn
-    if (before === null || before.battle !== turn.battle) this.last = turn.computer ? 0 : EVERY_BIT
+    if (before === null || before.battle !== turn.battle) {
+      // The full word is the battle's first pass alone. A machine whose own
+      // turn comes later in a network game hears of the battle then, at the
+      // first pass of a turn.
+      this.last = turn.computer || turn.handovers > 0 ? 0 : EVERY_BIT
+    }
     else if (before.handovers !== turn.handovers && !(before.computer && turn.computer)) this.last = 0
     this.turn = turn
     const fresh = pad & ~this.last
@@ -64,6 +69,9 @@ export class BattlePad {
   }
 }
 
+/** Whether PAUSE is down, on a key or a button: no wait ends under it. */
+export const holdsWaits = (word: InputWord): boolean => (word & PAUSE_BIT) !== 0
+
 /**
  * Whether a held word ends a wait that ends on any key: any bit does, held or
  * fresh, and none while PAUSE is down (0x490CDB..0x490CE7, 0x490FBF..0x490FDB,
@@ -71,6 +79,6 @@ export class BattlePad {
  * 0x491A37..0x491A43).
  */
 export function endsWait(held: InputWord, computer: boolean): boolean {
-  if ((held & PAUSE_BIT) !== 0) return false
+  if (holdsWaits(held)) return false
   return (computer ? held & ~OWN_TURN_BIT : held) !== 0
 }

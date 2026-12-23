@@ -118,10 +118,12 @@ press. Specs `unit/battlePad.spec.ts`, `e2e/002/pad-battle.spec.ts`.
     [#1689](https://github.com/senyaak/pigs-of-worldwar/issues/1689).
 - `[exe]` **A wait on any key ends on a button HELD** as much as on one pressed,
   and not while PAUSE is down (0x490FBF, 0x491085, 0x4912E0, 0x491966,
-  0x491A37).
+  0x491A37), on a key or a button.
 - `[gap]` The KEYS still ask for a fresh press in both: a key held over the
   handover presses nothing on the new turn, and one held through GET READY,
-  MISSION OVER or a missed turn does not end it:
+  MISSION OVER or a missed turn does not end it. And the press that ends GET
+  READY, on a key or a button, is read again by the control set that follows, so
+  FIRE pressed there fires; in the exe it is spent (0x491383):
   [#1689](https://github.com/senyaak/pigs-of-worldwar/issues/1689).
 
 ## The joystick in the menus

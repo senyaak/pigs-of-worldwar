@@ -29,7 +29,7 @@ import type { Action } from './actions'
 import { WORD_ACTIONS, bindings } from './bindings'
 import { controller } from './controller'
 import { readPadWord } from './padWord'
-import { BattlePad, endsWait } from '../../../lib/game/battlePad'
+import { BattlePad, endsWait, holdsWaits } from '../../../lib/game/battlePad'
 import type { InputWord } from '../../../lib/game/controlBindings'
 import { machineTurnVerb, modeOf, readControls, verbOf, wakes } from '../../../lib/game/controls'
 import type { ControlMode, Held } from '../../../lib/game/controls'
@@ -571,8 +571,10 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     const before = wasMode
     // The waits any key ends take whatever the pad HOLDS, a button kept down
     // over the handover as well (lib/game/battlePad.ts, `endsWait`).
+    // Under PAUSE none of them ends, whether a key or a button holds it.
+    const waitsHeld = holdsWaits(padWord | keyWord())
     const padWakes = endsWait(padWord, computerActs(battle))
-    let mode = liveMode(down('aimMode'), padWakes || wakes(freshHeld(), verbs.length))
+    let mode = liveMode(down('aimMode'), !waitsHeld && (padWakes || wakes(freshHeld(), verbs.length)))
     // **PIG SELECTION reads the side's word itself** (0x492660): AIM held, the
     // two ANGLE keys fresh, the walk keys held, the stick and a fresh FIRE
     // (lib/game/selectPig.ts, `selectionPass`). Not on the poll that ended
@@ -592,7 +594,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     // fresh one: mode 16's arm reads the whole acting word, held or new
     // (0x491A37, `frontend/battle-input-bits.md` § The readers that take any
     // key; lib/game/hurtWatch.ts).
-    if (mode === 'watching' && (padWakes || wakes(readHeld(), verbs.length))) battle.cutHurtWatch()
+    if (mode === 'watching' && !waitsHeld && (padWakes || wakes(readHeld(), verbs.length))) battle.cutHurtWatch()
     // The VERBS go first, because some of them hand over a different set — the
     // menu opens, or shuts on the skill chosen — and the axes belong to the set
     // that is live after it rather than to the one before. Then ask again: the change is what drops

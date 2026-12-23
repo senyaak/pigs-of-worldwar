@@ -132,6 +132,7 @@ async function rig(
   const { controller } = await import('../src/renderer/src/input/controller')
   const { bindings } = await import('../src/renderer/src/input/bindings')
   const { probePad } = await import('../src/renderer/src/input/pad')
+  const { KEPT_ACROSS_PAUSE } = await import('../src/renderer/src/input/actions')
   controller.releaseAll()
   Object.assign(bindings, defaultBindings())
   const pad = new FakePad()
@@ -198,6 +199,7 @@ async function rig(
     paused: () => pause.on,
     togglePause: () => {
       pause.on = !pause.on
+      if (pause.on) controller.releaseAllBut(KEPT_ACROSS_PAUSE)
       calls.push(['pause', pause.on])
     },
     pauseVerb: (does: PauseVerb) => {
@@ -408,6 +410,35 @@ test.describe('R1 a button held through', () => {
     expect(endsWait(0x8000, false)).toBe(true)
   })
 
+  test('…PAUSE on the keyboard holds them off a button too, and on a button a fresh press', { tag: '@nodata' }, async () => {
+    // exe: 0x4912EA — one word of keys and buttons, and none of it counts while
+    // 0x4000 is in it.
+    const { pad, controller, pass, stand, pause } = await rig({ starting: true })
+    pass()
+    controller.press('pause')
+    expect(has(pass(), 'pause', true)).toBe(true)
+    // The pad's CONTINUE closes the pause with ESC still down.
+    pad.hold(FIRE)
+    expect(has(pass(), 'pauseVerb', 'select')).toBe(true)
+    expect(pause.on).toBe(false)
+    pad.hold(JUMP)
+    expect(has(pass(), 'beginTurn')).toBe(false)
+    stand.starting = false
+    stand.watching = true
+    // exe: 0x491A41.
+    expect(has(pass(), 'cutHurtWatch')).toBe(false)
+    stand.watching = false
+    stand.starting = true
+    controller.release('pause')
+    expect(has(pass(), 'beginTurn')).toBe(true)
+    // PAUSE's own button down and FIRE pressed under it.
+    pad.hold(PAUSE)
+    pass()
+    pause.on = false
+    pad.hold(PAUSE, FIRE)
+    expect(has(pass(), 'beginTurn')).toBe(false)
+  })
+
   test('the skill menu: FIRE that chose does not fire what it chose', { tag: '@nodata' }, async () => {
     const { pad, pass, menu } = await rig()
     pass()
@@ -501,6 +532,20 @@ test.describe('whose turn it is', () => {
     // exe: 0x490398..0x4903C1.
     pad.hold(PAUSE)
     expect(pass()).toEqual([['pause', true]])
+  })
+
+  test('a button held through another machine\'s turn is a press on this one\'s first', { tag: '@nodata' }, async () => {
+    // exe: 0x48FBAD — `NextTurn` empties the word for every turn; the full one
+    // (0x48F19C) is the battle's first pass alone.
+    const { pad, pass, turn, game, stand } = await rig()
+    turn.ours = false
+    pad.hold(FIRE)
+    pass()
+    turn.ours = true
+    game.handovers = 1
+    stand.dropping = true
+    expect(has(pass(), 'cutCanopies')).toBe(true)
+    expect(has(pass(), 'cutCanopies')).toBe(false)
   })
 
   test('another machine\'s turn: nothing, and this one\'s goes on the tape', { tag: '@nodata' }, async () => {
