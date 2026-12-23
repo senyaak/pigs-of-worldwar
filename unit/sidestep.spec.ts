@@ -11,7 +11,7 @@ import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { ANIM, SWIM_SINK, WALL_CLIMB, createLocomotion, stepAhead, updateLocomotion } from '../src/lib/game/locomotion'
+import { ANIM, SWIM_SINK, WALL_CLIMB, createLocomotion, stepAhead, updateLocomotion, wayIsFree } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
@@ -253,6 +253,9 @@ test('R4: a pig a slide left 32 and more over the water does not swim', { tag: '
   // than before (0x479B9F..0x479BBB).
   const again = createLocomotion(shore, s.x, s.z, NORTH, { y: s.y, obstruction: NO_OBSTACLES, steps: s.steps })
   expect([again.y, again.swimming]).toEqual([s.y, false])
+  // exe: 0x46ABFD: nor does the walk look ahead for a free way with its feet up.
+  const [open, over] = [createLocomotion(shore, s.x, s.z, NORTH), again]
+  expect([open, over].map((one) => wayIsFree(one, shore, NO_OBSTACLES, 1))).toEqual([true, false])
 })
 
 test('R4: a slide into the water ends in it, as deep as any swimmer', { tag: '@nodata' }, () => {

@@ -32,9 +32,9 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   unrelated tile happens to be water, and the land death otherwise, boots and
   crates included ([exe-fixes.md](exe-fixes.md)). The arm steps the side
   counters and calls no kill handler: it is nobody's kill
-  (`damage/kill-handler.md` § The deaths that reach none of them). Both callers,
-  the end of a turn's swim (`lib/game/walkAway.ts`) and the walk home
-  (`lib/game/walkHome.ts`), raise `noShoreDeath` (`lib/game/noShore.ts`), whose
+  (`damage/kill-handler.md` § The deaths that reach none of them). The one search
+  behind the swim ashore and the walk home (`lib/game/walkHome.ts`) raises
+  `noShoreDeath` (`lib/game/noShore.ts`), whose
   `killed` carries `noShore`, the kind: `dispatchedAtOnce` hands it to the
   corpse list and the battle's listener credits no kill
   (`lib/game/battle/listeners.ts`). Spec `unit/noShore.spec.ts`.
@@ -245,8 +245,8 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   The launches are rolled off the battle's stream, as the exe rolls them inside
   the dispatcher. `lib/game/streamers.ts` throws and steps them, announced by
   the corpse as `streamersThrown` (`lib/game/corpses.ts`), and
-  `three/effects.ts` draws each particle as every setter particle is drawn
-  (`three/moteSprite.ts`). Specs `unit/streamers.spec.ts`,
+  `three/effects.ts` draws each particle as every one in the soft blob is drawn
+  (`three/moteSprite.ts`, `moteSprite`). Specs `unit/streamers.spec.ts`,
   `e2e/002/swamp-streamers.spec.ts` (the canvas).
 
 ## A pig that dies in a vehicle or a building

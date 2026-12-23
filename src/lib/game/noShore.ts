@@ -2,9 +2,8 @@
 // its eight rays (`water/notes.md` § Out of the water, `damage/remains.md` § The
 // drowning with no way out picks it from the wrong tile, 0x4730D5..0x47321E).
 //
-// Two callers meet it, both the same routine's end: the end of a turn's swim
-// (lib/game/walkAway.ts) and the walk home from past the line
-// (lib/game/walkHome.ts). What the player sees, in the order the arm runs:
+// The one search of lib/game/walkHome.ts meets it, for a pig in the water and for
+// one past the line. What the player sees, in the order the arm runs:
 //
 // - **no dying at all.** States 6 and 7 are skipped and nothing on the path sets
 //   a clip: the pig goes from alive to removed on the spot, the death dispatcher

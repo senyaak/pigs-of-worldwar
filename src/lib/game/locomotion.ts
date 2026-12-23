@@ -660,8 +660,8 @@ export const restingY = (query: TerrainQuery, x: number, z: number): number =>
  * holds them above it (game space is Y-DOWN, so above is a smaller y).
  *
  * Play found the missing half of this the hard way — "кончился ход, я провалился
- * на мосту в текстуры", which is what happens when the end-of-turn beat decides a
- * pig standing on a bridge needs swimming to shore (lib/game/walkAway.ts).
+ * на мосту в текстуры", which is what happens when a pig standing on a bridge is
+ * taken for one that needs swimming to shore (lib/game/walkHome.ts).
  */
 export const inWater = (query: TerrainQuery, x: number, z: number, footY: number): boolean =>
   query.isWater(x, z) && footY >= query.surface(x, z)
@@ -1516,9 +1516,7 @@ function ground(
   // Nor is one a slide left over it: the swim asks for the feet down (0x46AD7A).
   const swimming = !feetUp && query.isWater(state.x, state.z)
   state.swimming = swimming
-  /** The footing every reach is measured from — where the feet are NOW. A swimmer's are
-   * on the bed (0x479860, 0x46B511), not where the picture sinks it to. */
-  const footY = keptFoot(state.steps, state) ?? (swimming ? query.height(state.x, state.z) : state.y)
+  const footY = footOf(state, query, swimming)
   const speed = stepSpeed(state, swimming, intent.walk)
   const forwardX = Math.sin(state.heading)
   const forwardZ = Math.cos(state.heading)
@@ -1690,6 +1688,11 @@ function standing(state: LocomotionState, obstruction: Obstruction): boolean {
   return standsOn(obstruction, state.x, state.y, state.z)
 }
 
+/** The footing every reach is measured from — where the feet are NOW. A swimmer's are
+ * on the bed (0x479860, 0x46B511), not where the picture sinks it to. */
+const footOf = (state: LocomotionState, query: TerrainQuery, swimming: boolean): number =>
+  keptFoot(state.steps, state) ?? (swimming ? query.height(state.x, state.z) : state.y)
+
 /** Whether the feet are UP, `[pig+0x382]` at 0: on an object, or 32 and more over the
  * ground where a slide beside a slope left them (`StepMemory.keptAt`). */
 const feetUpAt = (state: LocomotionState, query: TerrainQuery, obstruction: Obstruction): boolean =>
@@ -1727,12 +1730,55 @@ function inWallSlot(
   walk: number
 ): boolean {
   if (walk === 0 || feetUp || query.walkable(state.x, state.z)) return false
-  const request = Math.max(walk * WALK_REQUEST, -WALK_BACK_REQUEST)
-  const x = state.x + Math.sin(state.heading) * request
-  const z = state.z + Math.cos(state.heading) * request
+  const { x, z } = requestedSpot(state, walk)
   const ahead = query.height(x, z)
   // Game space is Y-down: higher ground is a SMALLER height value.
   return ahead < query.height(state.x, state.z) && !obstruction.blocks(x, z, ahead, 0)
+}
+
+/** The spot one whole request away, before anything cuts the step (0x46AB36). */
+const requestedSpot = (state: LocomotionState, walk: Intent['walk']): { x: number; z: number } => {
+  const request = Math.max(walk * WALK_REQUEST, -WALK_BACK_REQUEST)
+  return { x: state.x + Math.sin(state.heading) * request, z: state.z + Math.cos(state.heading) * request }
+}
+
+/**
+ * Whether `Pig::Walk` finds the way free (0x46ABFD..0x46AC1B, `movement/pig-ground-step.md`
+ * § In the walk): the feet down, and the pig's box, on the ground a whole request away,
+ * clear of everything but the landscape. The step is then taken whatever stands where it
+ * ends, and nothing there is told of it (0x46B3E3..0x46B52C).
+ */
+export function wayIsFree(
+  state: LocomotionState,
+  query: TerrainQuery,
+  obstruction: Obstruction,
+  walk: Intent['walk']
+): boolean {
+  if (walk === 0 || state.windUp > 0 || state.airborne !== null || feetUpAt(state, query, obstruction)) return false
+  const { x, z } = requestedSpot(state, walk)
+  return !obstruction.blocks(x, z, query.height(x, z), 0)
+}
+
+/**
+ * Where the step of a whole frame puts a pig out of the thing it stands in, its feet down,
+ * or null when this engine's own shorter step of `delta` is clear, or that one is not.
+ * `TryMove`'s first sweep asks where the whole step ends, at the height the pig has
+ * (0x478E73); clear there, it is taken, and neither the step up nor the sides are asked
+ * (0x478E7C).
+ */
+export function strideOut(
+  state: LocomotionState,
+  query: TerrainQuery,
+  obstruction: Obstruction,
+  walk: Intent['walk'],
+  delta: number
+): { x: number; z: number } | null {
+  if (feetUpAt(state, query, obstruction)) return null
+  const footY = footOf(state, query, query.isWater(state.x, state.z))
+  const met = (to: { x: number; z: number }): boolean => obstruction.blocks(to.x, to.z, footY, 0)
+  const own = stepAhead(state, query, obstruction, walk, delta)
+  const whole = stepAhead(state, query, obstruction, walk, FRAME_SECONDS)
+  return own !== null && whole !== null && met(own) && !met(whole) ? whole : null
 }
 
 /**

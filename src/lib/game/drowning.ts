@@ -20,8 +20,8 @@
 // * the bite RAMPS. It is the frame counter itself, in the 128ths the exe's
 //   health counts, so it climbs from a hundred-and-twenty-eighth of a point to
 //   half a point a frame over 64 frames and stays there;
-// * **the pig whose turn it is takes it TWICE** — unless the mode is 13, WALK
-//   AWAY, which is the phase at the end of a turn where nobody is driving;
+// * **the pig whose turn it is takes it TWICE** — unless the mode is 13, the wait
+//   for a still world, where nobody is driving (`turns/mode-machine.md`);
 // * one class GROUP does not drown, and `drowns()` below is it: class 4 and
 //   classes 14..16 are spared in a one-player game. The one
 //   `TakeDamage(1, 1)` at 0x7f or under is that pig's death, paid once

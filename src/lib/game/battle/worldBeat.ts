@@ -31,8 +31,8 @@ export const worldBeat = (core: BattleCore, delta: number): void => {
     attacking: (pig) => midAttack(core, pig),
     riding: core.indoors.holdsBody
   })
-  // …and past the line, the same: on every frame of every pig, in every mode
-  // (lib/game/walkHome.ts).
+  // …and out of the water, and back from past the line, the same: on every frame
+  // of every pig, in every mode (lib/game/walkHome.ts).
   core.walkHome.update(delta, {
     acting: game.currentPig,
     walkAway: walkingAway(state),

@@ -3,8 +3,8 @@
 // decoy goes or a dropped crate first touches (lib/game/darkPuff.ts) — the entries of the engine's list that have one (the
 // snapshot's `effects`).
 //
-// Each particle goes through `moteSprite`, the layout every setter particle has
-// (three/moteSprite.ts), on the texture every effect sprite wears.
+// Each particle goes through `moteSprite` (three/moteSprite.ts), laid over the picture
+// in the soft blob (three/effects.ts, `buildPuffTexture`).
 //
 // Game space (Y-down), under the battle's converted root.
 

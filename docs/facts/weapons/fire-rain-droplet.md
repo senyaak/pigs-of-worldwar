@@ -59,7 +59,8 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
 - `[exe]` **Water douses it whatever its speed** (kinds 0x0C..0x17,
   `src/lib/game/waterContact.ts`), and a blast neither sets it off nor moves
   it ([shell-contacts.md](shell-contacts.md)).
-- `[exe]` **What is seen of it is its flame**, effect 0x23: grey puffs added
+- `[exe]` **What is seen of it is its flame**, effect 0x23: puffs
+  of fire, dark red through orange to near white (`ptp0`, 0x486FFD), added
   to the picture on its centre, two a frame, each living 3 to 12 frames; they
   live out when it ends, and go at once when water douses it
   (`effects/fire-rain-flame.md`; [../effects.md](../effects.md),

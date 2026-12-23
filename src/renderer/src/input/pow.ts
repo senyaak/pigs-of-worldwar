@@ -217,8 +217,8 @@ export interface DebugHooks {
   /** Lay the trails out as they are, or as if none were up (three/trailArt.ts). */
   paintTrails(live: boolean): void
   /** Each of their puffs as last drawn: WORLD space, with the id of its effect, its
-   * age and drawn width (three/trailArt.ts). */
-  trails(): { effect: number; x: number; y: number; z: number; age: number; width: number }[]
+   * age, drawn width and the colour it was drawn in, 0..1 (three/trailArt.ts). */
+  trails(): { effect: number; x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
   /** Let a fire-rain droplet go a little over the ground at this point, from no
    * hand (lib/game/lobs.ts, `Lobs.drop`): its id, or null with no row. */
   sowDroplet(x: number, z: number): number | null

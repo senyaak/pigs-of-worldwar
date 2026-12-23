@@ -113,9 +113,7 @@ export const aftermathBeat = (
     // beats that never get here).
     payScriptStep(core)
     // The world, plus the three things only this wait knows about: the script
-    // step it owes, the blow's own animation, and the pig playing it out. A pig
-    // swimming for the shore is on the exe's list too and is not modelled —
-    // nothing knocks one into the water yet.
+    // step it owes, the blow's own animation, and the pig playing it out.
     const held =
       state.aftermath !== standing ||
       state.pending.length > 0 ||

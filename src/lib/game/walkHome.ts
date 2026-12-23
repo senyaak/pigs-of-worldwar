@@ -1,22 +1,24 @@
-// A pig thrown past the line WALKS HOME.
+// A pig thrown past the line WALKS HOME, and one in the water SWIMS ASHORE.
 //
 // Play, 2026-08-26: "там можно чтобы взрывом отбросило за проходимую границу
 // вроде - но потом обратно свин сам бежит." The exe's whole of it is
-// `terrain/boundary.md` in the disasm repo:
+// `terrain/boundary.md` and `water/notes.md` in the disasm repo:
 //
 // - the counter, `[pig+0x1A8]`, in the pig's per-frame update on every frame of
 //   every pig, 0x46CD20..0x46CEB0: frames outside the box, zero in the air and
 //   riding, and on any hurt but one of exactly 0 (0x467BF4, `hurt` below);
 // - past 0x32 of them the shore search, `Pig::MakeForShore` 0x472DD0 (`homeFrom`
 //   below), for any pig but the acting one, and for that one in mode 13 only;
-// - and the water's own call of the same search, after five frames in it and not
-//   while mad (0x47004A..0x470079, `water/notes.md`), on the same terms: the bite
-//   restarts the counter every frame, so out there in the water this is what
-//   starts the walk;
+// - and the water's own call of the same search, inside the box as well as out,
+//   after five frames in it and not while mad (0x47004A..0x470079), on the same
+//   terms: any pig but the acting one whatever the mode, that one in mode 13 only.
+//   Past the line the bite restarts the counter every frame, so in the water out
+//   there too this is what starts the walk;
 // - state 2, 0x46DCEB..0x46E10A: turn on the spot, then the pig's ordinary walk
 //   along the bearing, out on the first step on dry, clear ground inside the box;
-// - the wait: every frame of the counter and of the walk raises `[0x537FC0]`, the
-//   first test of the wait a turn ends through (0x495288, `waiting` below).
+// - the wait: every frame of the counter, in the water (0x47000D) and of the walk
+//   raises `[0x537FC0]`, the first test of the wait a turn ends through (0x495288,
+//   `waiting` below).
 //
 // The same search and the same state 2 have a third caller in the battle, the
 // computer's: the arm of a mine or a charge calls `Pig::MakeForShore` on its own
@@ -53,24 +55,48 @@ import type { Pig } from './game'
 import { isDead, kill, woundBand } from './health'
 import {
   ANIM,
+  WALL_CLIMB,
   createLocomotion,
   heightWord,
   inWater,
   restingY,
   stepAhead,
   swimClip,
-  updateLocomotion
+  updateLocomotion,
+  strideOut,
+  wayIsFree
 } from './locomotion'
 import type { Intent, LocomotionState } from './locomotion'
 import { probeAccepts } from './homeProbe'
 import { noShoreDeath } from './noShore'
-import { withPigs } from './obstacles'
+import { NO_OBSTACLES, withPigs } from './obstacles'
 import type { ObstacleField, Obstruction } from './obstacles'
 import { THROWN_LIMIT, WATER_TYPES, WORLD_LIMIT, clampToWorld } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Tumbles } from './tumble'
-import { RAYS, RAY_TILES, SOAK_BEFORE_SHORE } from './walkAway'
 import { walkGrantFor } from './walkGrant'
+
+/** The eight compass steps, in TILES — the pair table at 0x4D1010 read in
+ * order, `(dx at +0, dz at +4)` every 8 bytes. */
+const RAYS: readonly (readonly [number, number])[] = [
+  [0, 1],
+  [1, 1],
+  [1, 0],
+  [1, -1],
+  [0, -1],
+  [-1, -1],
+  [-1, 0],
+  [-1, 1]
+]
+
+/** How far along one ray the search looks (`cmp eax,10h`, 0x4730a3). */
+const RAY_TILES = 16
+
+/**
+ * How long a pig is in the water before it makes for the shore: more than five
+ * frames of `[pig+0x384]` (`cmp dword ptr [esi+384h],5`, 0x47004a).
+ */
+const SOAK_BEFORE_SHORE = 5 * FRAME_SECONDS
 
 /** How long a pig stands outside before it looks for home: past this many frames
  * of the counter (`cmp [pig+0x1A8],0x32`, 0x46CE84). */
@@ -181,7 +207,7 @@ export function homeFrom(
   return found ? target : null
 }
 
-/** One pig outside the box. */
+/** One pig outside the box, or in the water. */
 interface Out {
   /** `[pig+0x1A8]`, as time. */
   seconds: number
@@ -212,7 +238,8 @@ export interface WalkHome {
    * `stepsTo` hears where every step of a walk home is about to put the pig, feet
    * at `y`, before anything in the way is asked: what it runs into there hears of
    * it whatever becomes of the step (0x46B6B9, 0x46B753; lib/game/battle/toss.ts,
-   * lib/game/battle/homeThrow.ts).
+   * lib/game/battle/homeThrow.ts). Not of a step with the way ahead free (`wayIsFree`),
+   * which runs into nothing.
    */
   update(
     delta: number,
@@ -237,13 +264,6 @@ export interface WalkHome {
   struck(pig: Pig['id']): void
   /** Whether this pig is on its way home, which nothing else may dress or move. */
   walking(pig: Pig): boolean
-  /**
-   * Whether this pig is the line's to bring home: outside the box, or on its way
-   * back from there. In the water out there it is this walk that gets it out, the
-   * water's own search's (0x47004A..0x470079), so the end of a turn's swim
-   * (lib/game/walkAway.ts) leaves it alone.
-   */
-  outside(pig: Pig): boolean
   /** The legs a pig on its way home walks on, or null while it stands: what
    * the exertion counter reads its step off (lib/game/exertion.ts). */
   legs(pig: Pig): LocomotionState | null
@@ -257,7 +277,7 @@ export interface WalkHome {
    */
   makeForShore(pig: Pig): void
   /**
-   * How many pigs the turn's end is waiting to see home — `[0x537FC0]`.
+   * How many pigs the turn's end is waiting to see home or ashore — `[0x537FC0]`.
    *
    * The acting pig counts only in mode 13. In the exe a blow on it IS mode 13
    * (0x467C6B); this engine cashes that on the quiet after the blow, and the quiet
@@ -310,10 +330,27 @@ export function createWalkHome(world: {
       .filter((one) => one !== pig && !isDead(one) && !one.gone)
       .map((one) => ({ ...one.position }))
 
+  /**
+   * What the walk's own look ahead meets (`wayIsFree`): the map's objects and every body a
+   * sweep finds, so a corpse still lying and a pig this one stands in too, which its step
+   * itself passes (`others`, `withPigs`). `[gap]` A body out of the exe's sweep that is not
+   * riding, one hidden, climbing in or playing its dying out, is met here as well: the step
+   * is then the ordinary one.
+   */
+  const aheadOf = (pig: Pig): Obstruction =>
+    withPigs(
+      world.obstacles,
+      world.pigs()
+        .filter((one) => one !== pig && !one.gone && !world.riding(one))
+        .map((one) => ({ ...one.position }))
+    )
+
   /** The stand a pig is left in, the same pick as everybody else's
-   * (lib/game/battle/dress.ts). */
+   * (lib/game/battle/dress.ts): the swim where it is still in the water. */
   const stand = (pig: Pig): void => {
-    world.wear(pig, standsWounded(pig) ? ANIM.WOUNDED : ANIM.IDLE)
+    const { x, y, z } = pig.position
+    if (inWater(query, x, z, y)) world.wear(pig, ANIM.SWIM)
+    else world.wear(pig, standsWounded(pig) ? ANIM.WOUNDED : ANIM.IDLE)
   }
 
   /**
@@ -411,6 +448,22 @@ export function createWalkHome(world: {
       ? own
       : { walk: Math.max(own.walk, asked.walk), turn: own.turn + asked.turn, jump: own.jump || asked.jump }
 
+  /**
+   * A refused step tried again as long as the exe's, a whole frame's at once (16 in
+   * water, 0x46ADF7): `TryMove` refuses it by what is where it ENDS, at the pig's height
+   * (`strideOut`) and then 128 up (0x478F6C), so a pig inside the edge of a piece
+   * may climb it in one, where a stroke of this engine's shorter step ends inside it for
+   * ever. Whether it was taken.
+   */
+  const wholeStep = (loco: LocomotionState, intent: Intent, inTheWay: Obstruction): boolean => {
+    const to = stepAhead(loco, query, world.obstacles, intent.walk, FRAME_SECONDS)
+    if (to === null || inTheWay.blocks(to.x, to.z, Math.min(loco.y, query.height(to.x, to.z)), WALL_CLIMB)) return false
+    loco.x = to.x
+    loco.y = restingY(query, to.x, to.z)
+    loco.z = to.z
+    return true
+  }
+
   /** One step of the pig's own legs, and what became of it. */
   const stride = (
     pig: Pig,
@@ -434,10 +487,22 @@ export function createWalkHome(world: {
     loco.walkGrant = walkGrantFor(pig.record)
     loco.winded = winded(pig)
     const inTheWay = withPigs(world.obstacles, others(pig), { ...pig.position })
-    const ahead = stepAhead(loco, query, world.obstacles, intent.walk, delta)
+    // The way free, the pig goes through whatever it stands in, and runs into nothing: that
+    // arm neither asks nor queues a contact (0x46B3E3..0x46B52C).
+    const free = wayIsFree(loco, query, aheadOf(pig), intent.walk)
+    // …and where it is not, one whole frame's step may still take it out, before any
+    // sidestep (`strideOut`).
+    const out = free ? null : strideOut(loco, query, inTheWay, intent.walk, delta)
+    const ahead = free || out !== null ? null : stepAhead(loco, query, world.obstacles, intent.walk, delta)
     if (ahead !== null) stepsTo(pig, { ...ahead, y: loco.y })
-    updateLocomotion(loco, query, intent, delta, inTheWay)
-    const stopped = intent.walk !== 0 && loco.x === pig.position.x && loco.z === pig.position.z
+    updateLocomotion(loco, query, intent, delta, free || out !== null ? NO_OBSTACLES : inTheWay)
+    if (out !== null) {
+      loco.x = out.x
+      loco.y = restingY(query, out.x, out.z)
+      loco.z = out.z
+    }
+    const refused = intent.walk !== 0 && loco.x === pig.position.x && loco.z === pig.position.z
+    const stopped = refused && !wholeStep(loco, intent, inTheWay)
     pig.position = { x: loco.x, y: loco.y, z: loco.z }
     pig.heading = loco.heading
     if (loco.airborne !== null) {
@@ -535,10 +600,13 @@ export function createWalkHome(world: {
           return
         }
         const held = out.get(pig.id)
-        const { x, y, z } = pig.position
-        // Inside the box the counter is zero and nothing here happens — but a walk
-        // already under way runs to its own end (0x46CE26, then the state switch).
-        if (insideTheBox(pig.position) && (held === undefined || held.walk === null)) {
+        // In the water, its frames there counted: `[pig+0x384]` over nought, which
+        // the ground update has just asked (0x46FF9B..0x470006, lib/game/drowning.ts).
+        const wet = world.soaked(pig) > 0
+        // Inside the box the counter is zero, and on dry ground nothing here happens
+        // — but a walk already under way runs to its own end (0x46CE26, then the
+        // state switch).
+        if (insideTheBox(pig.position) && !wet && (held === undefined || held.walk === null)) {
           out.delete(pig.id)
           return
         }
@@ -571,18 +639,13 @@ export function createWalkHome(world: {
           if (!out.has(pig.id)) return
         }
         // …and the water's own search, in the ground update before the state switch
-        // (0x46D799, 0x46DCE7), so the walk it starts takes its first step this frame.
-        // Standing in the water out there the bite restarts the counter above every
-        // frame (0x467BF4), so this is what gets it out: after more than five frames in
-        // it, not while mad, and on the counter's terms for the acting pig
-        // (0x47004A..0x470079). A pig already walking is passed by (0x470045).
-        if (
-          record.walk === null &&
-          free &&
-          inWater(query, x, z, y) &&
-          world.soaked(pig) > SOAK_BEFORE_SHORE &&
-          !world.mad(pig)
-        ) {
+        // (0x46D799, 0x46DCE7), so the walk it starts takes its first step this frame:
+        // after more than five frames in it, not while mad, and on the counter's terms
+        // for the acting pig (0x47004A..0x470079). It asks nothing of the box, and past
+        // the line the bite restarts the counter above every frame (0x467BF4), so this
+        // is what gets a pig out of the water there too. A pig already walking is
+        // passed by (0x470045).
+        if (record.walk === null && free && world.soaked(pig) > SOAK_BEFORE_SHORE && !world.mad(pig)) {
           setOff(pig, record)
           if (!out.has(pig.id)) return
         }
@@ -613,10 +676,6 @@ export function createWalkHome(world: {
     walking(pig) {
       const record = out.get(pig.id)
       return record !== undefined && record.walk !== null
-    },
-    outside(pig) {
-      const record = out.get(pig.id)
-      return (record !== undefined && record.walk !== null) || !insideTheBox(pig.position)
     },
     legs(pig) {
       const record = out.get(pig.id)
