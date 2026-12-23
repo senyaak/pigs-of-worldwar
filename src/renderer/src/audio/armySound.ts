@@ -91,12 +91,17 @@ export function applyArmySound(rows: readonly VolumeRow[]): void {
   }
 }
 
-/** A battle starts (0x4307B0 at 0x47E2B2): the engine takes the army's sound,
- * but for VOICES in a network game, which is off whatever the army holds
- * (0x430802..0x430810). The army's own byte is not written. */
-export function startBattleSound(networkGame: boolean): void {
-  const levels = engineLevels(armySound)
-  setEngine(networkGame ? { ...levels, speech: false } : levels)
+/**
+ * A battle starts (0x4307B0 at 0x47E2B2): the engine takes the army's sound.
+ *
+ * In a NETWORK game it is `firstSound`, the first player's, on every machine:
+ * each reads the first team's record, and the players' records were copied in
+ * by their places (0x42ECA6..0x42ECB4). VOICES are off there whatever that
+ * army holds (0x430802..0x430810). Null in every other game. This machine's
+ * own army is not written.
+ */
+export function startBattleSound(firstSound: VolumeSettings | null): void {
+  setEngine(firstSound === null ? engineLevels(armySound) : { ...engineLevels(firstSound), speech: false })
 }
 
 /** The army takes the engine's sound, in whole steps of ten: the program's

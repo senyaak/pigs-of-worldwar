@@ -9,8 +9,7 @@ import { ipcMain } from 'electron'
 import type { WebContents } from 'electron'
 import { userInfo } from 'node:os'
 
-import type { Found, Provider, Said } from '../../lib/game/network/wire'
-import type { SetUpSide } from '../../lib/game/multiPlayerSetup'
+import type { Found, Provider, Said, TeamRecord } from '../../lib/game/network/wire'
 import { reportFailure } from '../failures'
 import { createNetwork } from './network'
 
@@ -52,7 +51,7 @@ export function registerNetIpc(): void {
   })
   ipcMain.handle('net:leave', () => network.leave())
   ipcMain.handle('net:state', () => ({ held: network.held(), hosting: network.hosting(), ownId: network.ownId(), players: network.players() }))
-  ipcMain.handle('net:side', (_event, side: SetUpSide) => network.setSide(side))
+  ipcMain.handle('net:side', (_event, side: TeamRecord) => network.setSide(side))
   ipcMain.handle('net:say', (_event, said: Said) => network.say(said))
   ipcMain.handle('net:open', (_event, open: boolean) => network.setOpen(open))
 }

@@ -337,7 +337,7 @@ export interface TimImage {
   name: string
   width: number
   height: number
-  /** RGBA; a TIM's colour 0 is already transparent (lib/formats/tim.ts). */
+  /** RGBA; what a TIM shows nothing of is already transparent (lib/formats/tim.ts). */
   rgba: Uint8Array
 }
 

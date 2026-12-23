@@ -63,7 +63,7 @@ import { MusicStage } from '../../lib/game/frontMusic'
 import { installSoundConsole } from './audio/console'
 import { sharedBank } from './audio/bank'
 import { engineMix, speechIsOn } from './audio/mixer'
-import { endShowSound, openMenusSound, reopenMenusSound } from './audio/armySound'
+import { armySound, endShowSound, openMenusSound, reopenMenusSound } from './audio/armySound'
 import { followFocus } from './audio/focus'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { Refusal } from '../../lib/failures'
@@ -1469,6 +1469,7 @@ let addressConfirmed = false
 const netSession = createNetSession({
   teams,
   random: Math.random,
+  sound: () => armySound,
   onStart: (started) => startNetBattle(started),
   onLost: () => netLost()
 })

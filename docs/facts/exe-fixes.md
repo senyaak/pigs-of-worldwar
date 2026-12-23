@@ -335,6 +335,12 @@ and a mistake in it stops it. The remake handles every defect the same way
   `army/header-fields.md`; #805. Built as the exe has it: `takeEngineSound` in
   `audio/armySound.ts`, pinned by `unit/armySound.spec.ts`. The patch of the
   defect above mends this one too. None is written.
+- **A battle's end drops the pause menu's half steps.** The pause menu moves
+  MASTER and SFX by 5 out of 100, and the battle's end stores a tenth of them,
+  the rest cut off (0x430A60..0x430AA7). So 85 comes back as 80, and a battle
+  left at 5 comes back silent. Source: `army/header-fields.md`; #696. Built as
+  the exe has it: `settingsOf` in `lib/game/volumeControl.ts`, pinned by
+  `unit/armySound.spec.ts`. No patch is written.
 - **MASTER moved on OPTIONS turns the front end's music up.** The step sets the
   music's level again, so that the piece playing follows the new MASTER, but
   at 100 (0x42B44F..0x42B451) where the piece's own level is 60 (0x426D43,
