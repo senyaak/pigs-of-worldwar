@@ -192,6 +192,7 @@ const dyingClip = (): Anim & { busy: boolean } => {
     animating: () => clip.busy,
     replay: () => {},
     hold: () => {},
+    held: () => false,
     pace: () => {},
     keepRows: () => {},
     update: () => {},

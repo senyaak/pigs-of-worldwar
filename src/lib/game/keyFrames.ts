@@ -27,7 +27,11 @@
 // 0x46CBF9..0x46CC05 (`anim/clip-event-sounds.md` § Which rows fire at all).
 // It keeps whatever clip it wore, and a death that skips the dying clip can
 // leave one looping, so the gate is here, where every family's rows pass,
-// rather than in each caller's list of pigs.
+// rather than in each caller's list of pigs. A pig whose cursor was HELD this
+// frame (`Anim.held`) fires none either: the pump is part of the routine that
+// moves the cursor (0x473350), and a held pig's is not called — a pig inside a
+// building or a vehicle, outside an attack (0x46E12E;
+// `objects/inside-update.md`).
 //
 // Pure, like the rest of lib/game: clips in, rows out.
 
@@ -73,7 +77,7 @@ export function createKeyCursor<Row extends KeyRow>(
         return []
       }
       const frames = clips[worn.index]?.frameCount ?? 0
-      if (frames <= 0) return []
+      if (frames <= 0 || anim.held(pig)) return []
 
       // Absolute phase: it climbs past 4096 with every lap of a looping clip,
       // so a walk cycle's two steps come round again without any wrap
@@ -133,7 +137,7 @@ export function createRowPump<Row extends KeyRow>(
       }
       if (!worn.once) throw new Error(`the row pump was given clip ${worn.index}, which loops`)
       const frames = worn.index < clips.length ? clips[worn.index].frameCount : 0
-      if (frames <= 0) return []
+      if (frames <= 0 || anim.held(pig)) return []
       const was = indices.get(pig.id)
       const index = was && was.revision === worn.revision ? was : { revision: worn.revision, next: 0 }
       indices.set(pig.id, index)

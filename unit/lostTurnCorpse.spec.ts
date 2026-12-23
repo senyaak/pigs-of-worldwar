@@ -67,6 +67,7 @@ const stubAnim = (): Anim & { busy: boolean; played: number[] } => {
     animating: () => stub.busy,
     replay: () => {},
     hold: () => {},
+    held: () => false,
     pace: () => {},
     keepRows: () => {},
     update: () => {},

@@ -60,9 +60,16 @@ const cycleOf = (core: BattleCore): IdleCycleWorld => ({
     })
 })
 
-/** One frame of a pig standing about. */
-const idle = (core: BattleCore, pig: Pig, acting: Pig): void =>
+/**
+ * One frame of a pig standing about. One inside a building or a vehicle does
+ * not stand: its arm of the update never asks the picker (0x46E112..0x46E428,
+ * `objects/inside-update.md`), so nothing is rolled for it, and it keeps the clip
+ * it has, held still (lib/game/engine.ts).
+ */
+const idle = (core: BattleCore, pig: Pig, acting: Pig): void => {
+  if (core.indoors.inside(pig) !== null) return
   standAbout(cycleOf(core), pig, idleFacts(core, pig, acting))
+}
 
 /** One frame of this pig standing about while the turn is the current pig's —
  * for a beat that dresses one pig of its own (lib/game/battle/sargeBeat.ts). */

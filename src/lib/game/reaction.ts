@@ -32,6 +32,11 @@
 // (`turns/lost-turn-corpse.md`). A state-7 one never is: the waits the pass is
 // called from hold while a dying clip plays (`turns/pass-state-7.md`).
 //
+// **A pig inside a building or a vehicle shows none of it.** The pass puts the
+// clip on it as on anybody, the brushoff's roll taken, but its arm of the update
+// moves the cursor only in an attack (0x46E12E; `objects/inside-update.md`), and
+// it is not drawn: nothing is seen or heard, so the clip is not worn here.
+//
 // That arm's other half, clip 27 for three passes when the pig has a model in
 // its hand (`[pig+0x58]`, 0x4727e4), is not built: no pig reaches the pass
 // holding anything here, the turn's end having put the weapon away at the top
@@ -62,6 +67,8 @@ export interface ReactionWorld {
   pigs: () => Pig[]
   /** Whether a status bit is up on this pig (lib/game/poison.ts). */
   afflicted: (pig: Pig) => boolean
+  /** Whether this pig is inside a building or a vehicle (lib/game/indoors.ts). */
+  inside: (pig: Pig) => boolean
   /** One of the exe's `rand()`s, 0..0x7FFF, off the battle's stream. */
   roll: Roll
 }
@@ -103,7 +110,7 @@ export function createReaction(world: ReactionWorld, emit: Emit): Reaction {
         if (isDead(pig) || bleedOut(pig, emit)) return { pig, dead: true }
         if (!hurt) continue
         const index = world.afflicted(pig) ? SNEEZE_CLIP : BRUSHOFF_CLIP + (world.roll() % BRUSHOFFS)
-        emit({ kind: 'clip', pig: pig.id, index, once: true })
+        if (!world.inside(pig)) emit({ kind: 'clip', pig: pig.id, index, once: true })
         // Hurt and under twenty points: the walk stops here (0x49771A..0x497739).
         if (pig.health < WATCHED_BELOW) return { pig, dead: false }
       }
