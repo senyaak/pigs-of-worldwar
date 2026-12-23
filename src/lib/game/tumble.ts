@@ -31,6 +31,7 @@ import { fromExeSpeed } from './ballistics'
 import type { Obstruction } from './obstacles'
 import { isDead } from './health'
 import type { Pig } from './game'
+import type { Random } from './random'
 import type { TerrainQuery } from './terrain'
 import type { Emit } from './events'
 
@@ -44,6 +45,9 @@ export interface TumbleWorld {
   /** The minefields: a flying body's touch on the landscape sets off the mine
    * in the tile under it (lib/game/mineContact.ts). */
   mines: Pick<Mines, 'tread'>
+  /** The battle's stream: a bounce off a wall tile draws off it
+   * (lib/game/landing.ts `bounceKick`). */
+  random: Random
   /** The training ground spares a hard landing the way it spares any hit
    * (lib/game/falling.ts → health.ts). */
   training: boolean
@@ -211,7 +215,7 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
         state.loose = world.facesThrow === undefined ? false : world.facesThrow(pig)
         // Nothing is DRIVEN here: no walk, no turn, no jump. The exe skips the
         // whole movement update for a pig in the air and so does this.
-        updateLocomotion(state, query, { walk: 0, turn: 0, jump: false }, delta, world.obstacles)
+        updateLocomotion(state, query, { walk: 0, turn: 0, jump: false }, delta, world.obstacles, world.random)
         pig.position = { x: state.x, y: state.y, z: state.z }
         // …and the way it faces: a blast's spin turns it in the air
         // (lib/game/spin.ts), and this is the pig's one owner while it flies.

@@ -153,7 +153,8 @@ export const drivePig = (
               .map((pig) => ({ ...pig.position })),
             { x: state.loco.x, y: state.loco.y, z: state.loco.z }
           )
-        : scenery.obstacles
+        : scenery.obstacles,
+      core.random
     )
   }
   state.jumpRequested = false

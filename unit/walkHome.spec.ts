@@ -36,6 +36,7 @@ import { walkSpeed } from '../src/lib/game/movement'
 import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
+import { NO_STREAM } from '../src/lib/game/random'
 import { GRID_STEP, SIDE } from '../src/lib/game/pathgrid'
 import { THROWN_LIMIT, WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
@@ -123,7 +124,7 @@ const thrown = (
   const pigs = [pig, ...others]
   const heard: BattleEvent[] = []
   const emit = (event: BattleEvent): void => void heard.push(event)
-  const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: NO_OBSTACLES, mines: { tread: () => false }, training }, emit)
+  const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: NO_OBSTACLES, mines: { tread: () => false }, training, random: NO_STREAM }, emit)
   const home = createWalkHome({
     pigs: () => pigs,
     query,
@@ -360,7 +361,7 @@ test('a throw carries past the line', { tag: '@nodata' }, () => {
   const query = flat()
   const pig = pigAt(WORLD_LIMIT - 100, 0)
   const tumbles = createTumbles(
-    { query, pigs: () => [pig], obstacles: NO_OBSTACLES, mines: { tread: () => false }, training: false },
+    { query, pigs: () => [pig], obstacles: NO_OBSTACLES, mines: { tread: () => false }, training: false, random: NO_STREAM },
     createBus().emit
   )
   tumbles.fling(pig, flingVelocity(1800, Math.PI / 2))
@@ -887,7 +888,7 @@ test('on the training ground past 15871 it is put on the line, alive, flying on'
   const heard: BattleEvent[] = []
   const emit = (event: BattleEvent): void => void heard.push(event)
   const tumbles = createTumbles(
-    { query, pigs: () => pigs, obstacles: NO_OBSTACLES, mines: { tread: () => false }, training: true },
+    { query, pigs: () => pigs, obstacles: NO_OBSTACLES, mines: { tread: () => false }, training: true, random: NO_STREAM },
     emit
   )
   const home = createWalkHome({
