@@ -211,7 +211,8 @@ test('R3 the battle\'s SHOCKWAVE camera has the long reach', { tag: '@nodata' },
     aloft: () => false,
     motion: () => ({ vx: 0, vy: 0, vz: 0 }),
     walkingHome: () => false,
-    inside: () => false
+    inside: () => false,
+    pressCut: () => null
   })
   camera.stand(ace)
   const opened = camera.pose()
@@ -250,7 +251,8 @@ test('R1 WHEN the press view looks within 300 and 150 of 0 THEN the user is watc
     aloft: (one) => flying && one === grunt,
     motion: (one) => ({ vx: flying && one === grunt ? FLIGHT / FRAME_SECONDS : 0, vy: 0, vz: 0 }),
     walkingHome: () => false,
-    inside: () => true
+    inside: () => true,
+    pressCut: () => null
   })
   const idle: BlastLook = { sighting: false, walk: 0, turn: 0, walkKeys: false, stick: STILL_STICK }
   const look = (): TargetPose => {

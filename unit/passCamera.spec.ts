@@ -11,7 +11,7 @@ import { test, expect } from '@playwright/test'
 import * as THREE from 'three'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { openPassCamera, stepPassCamera } from '../src/lib/game/passCamera'
+import { cutAgain, openPassCamera, stepPassCamera } from '../src/lib/game/passCamera'
 import type { PassCamera, PassSubject, Visited } from '../src/lib/game/passCamera'
 import type { GroundAt } from '../src/lib/game/pressCamera'
 import { createChase } from '../src/renderer/src/three/chase'
@@ -147,8 +147,8 @@ const rig = (): { camera: THREE.PerspectiveCamera; chase: ReturnType<typeof crea
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 4 / 3, 1, 100000)
   return { camera, chase: createChase(camera, terrain(() => 0)) }
 }
-const FIRST: Visited = { ...CORPSE, pig: 4, look: 0 }
-const SECOND: Visited = { ...CORPSE, pig: 5, look: 0, body: { x: 5000, y: 160, z: 2000 }, heading: 0 }
+const FIRST: Visited = { ...CORPSE, pig: 4, returns: 0, look: 0 }
+const SECOND: Visited = { ...CORPSE, pig: 5, returns: 0, look: 0, body: { x: 5000, y: 160, z: 2000 }, heading: 0 }
 
 test('R3 the rig cuts to each dying pig in turn and backs off from it from the start', { tag: '@nodata' }, () => {
   const { camera, chase } = rig()
@@ -167,6 +167,30 @@ test('R3 the rig cuts to each dying pig in turn and backs off from it from the s
   for (let at = 0; at < 21; at++) chase.visit(SECOND, FRAME_SECONDS)
   expect(flatOut(SECOND)).toBeGreaterThan(1250)
   expect(flatOut(SECOND)).toBeLessThan(1300)
+})
+
+test('#779 a pause that ends over a dying pig cuts once more, as far out as the camera was aiming to stand', { tag: '@nodata' }, () => {
+  const { camera, chase } = rig()
+  chase.visit(FIRST, FRAME_SECONDS)
+  for (let at = 0; at < 70; at++) chase.visit(FIRST, FRAME_SECONDS)
+  // The camera trails what it aims at (the tail's sixth of the way, 0x4BD6A8).
+  expect(camera.position.x).toBeLessThan(2350)
+  const resumed: Visited = { ...FIRST, returns: 1 }
+  // exe: frontend/pause-camera.md, 0x491F61 and 0x49219E — `SetMode(3, 1)`; the
+  // extra distance comes back with the camera's place (0x49F7E8) and mode 3's
+  // zeroing is jumped over (0x49F872), so the cut 0x4A1B61..0x4A1B7F is 1000 and
+  // the 20 a step (0x4A1FAF) of the 70 steps before the pause.
+  expect(chase.visit(resumed, FRAME_SECONDS), 'on a cut').toBe(true)
+  expect(camera.position.x).toBeCloseTo(1000 + 70 * 20, 6)
+  expect(camera.position.y).toBeCloseTo(768, 6)
+  // …once, and the backing off goes on from there.
+  let last = camera.position.x
+  for (let at = 0; at < 60; at++) {
+    expect(chase.visit(resumed, FRAME_SECONDS), `step ${at}`).toBe(false)
+    expect(camera.position.x, `step ${at}`).toBeGreaterThan(last - 10)
+    last = camera.position.x
+  }
+  expect(last).toBeGreaterThan(3300)
 })
 
 test('the rig steps whole exe frames whatever the screen does', { tag: '@nodata' }, () => {
@@ -207,6 +231,21 @@ test('the look the mode before left is no part of the cut, and fades to 3 above 
   // exe: 0x4A0E22..0x4A0E35 — added to the pitch the camera then has.
   const bearing = Math.atan2(view.camera.y - view.look.y, Math.hypot(view.camera.x - view.look.x, view.camera.z - view.look.z))
   expect(4096 - view.pitch).toBeCloseTo((bearing * 4096) / (2 * Math.PI) - 3, -0.5)
+})
+
+test('a pause cuts to a dying pig with nothing left of the look above it', { tag: '@nodata' }, () => {
+  const view = openPassCamera(CORPSE, flat, HAND)
+  for (let at = 0; at < 2; at++) stepPassCamera(view, CORPSE, flat)
+  expect(view.tilt, 'some of it is left as the pause comes').toBe(77)
+  cutAgain(view, CORPSE, flat)
+  // exe: 0x49F78C..0x49F790 with 0x4A4D5E — the look in use becomes what MAP
+  // VIEW wanted, none, and leaving it (0x49F7C4..0x49F84E) puts back no look.
+  expect(view.tilt).toBe(0)
+  // …so the backing off from there looks straight at the body.
+  stepPassCamera(view, CORPSE, flat)
+  expect(view.tilt).toBe(0)
+  const bearing = Math.atan2(view.camera.y - view.look.y, Math.hypot(view.camera.x - view.look.x, view.camera.z - view.look.z))
+  expect(4096 - view.pitch).toBeCloseTo((bearing * 4096) / (2 * Math.PI), -0.5)
 })
 
 test('the look goes on from one dying pig of the pass to the next', { tag: '@nodata' }, () => {

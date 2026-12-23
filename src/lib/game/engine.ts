@@ -1101,7 +1101,8 @@ export function createEngine(parts: EngineParts): Engine {
     aloft: (pig) => battle.aloft(pig),
     motion: (pig) => battle.motion(pig),
     walkingHome: (pig) => walkHome.walking(pig),
-    inside: (pig) => indoors.inside(pig) !== null
+    inside: (pig) => indoors.inside(pig) !== null,
+    pressCut: () => battle.view().pressCut
   })
   /** …and SUICIDE, which is a blast rather than a projectile and so is built
    * with the blast's own world (lib/game/suicide.ts). */
@@ -1892,6 +1893,7 @@ export function createEngine(parts: EngineParts): Engine {
     alpha: () => carry / STEP_SECONDS,
     snapshot() {
       const view = battle.view()
+      const chargeCut = chargeCamera.cut()
       return {
         step: stepped,
         turn: game.turn,
@@ -1921,6 +1923,7 @@ export function createEngine(parts: EngineParts): Engine {
         clock: view.clock,
         swinging: swings.running(),
         pressing: view.pressing,
+        pressCut: view.pressCut === null ? null : { eye: { ...view.pressCut.eye }, look: { ...view.pressCut.look } },
         target: view.target === null ? null : { ...view.target, camera: { ...view.target.camera } },
         dropping: battle.situation().dropping,
         bullets: shots.live().map(flightOf),
@@ -1936,6 +1939,7 @@ export function createEngine(parts: EngineParts): Engine {
         animals: animals.view(),
         strike: strikeShot(strikeCamera.view()),
         charge: chargeCamera.view(),
+        chargeCut: chargeCut === null ? null : { eye: { ...chargeCut.eye }, look: { ...chargeCut.look } },
         blast: blastCamera.pose(),
         crates: [
           ...airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),

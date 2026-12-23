@@ -600,6 +600,20 @@ and a mistake in it stops it. The remake handles every defect the same way
   `objects/building-to-vehicle.md` § The scan does not run again while the pig
   sits (senyaak/pigs-disasm#305); #438. Built as the exe has it: `doorScan` in
   `lib/game/indoors.ts`.
+- **A scout, a sniper or a spy inside a mount shows on the other sides' map.**
+  These three classes are kept off the map on the other sides' turns by a word
+  that means "no blip", 0xFF (0x440C89). A pig in a building or a vehicle is
+  kept out of the picture by the sign of the same word, turned round just before
+  the hand-over (0x440E0F), and the library drops the blip only for 0xFF as it
+  was written (dll 0x1000493A). So the blip comes back for such a pig inside,
+  and white, not in its side's colour, since the word's size has the white bit up
+  (dll 0x10004991, 0x100049A1). What 0xFF was meant for is inferred from its one
+  reader. Source: `scanner/inside-blip.md` § A defect of the exe
+  (senyaak/pigs-disasm#365); #812. Built as the exe has it: `pigBlips` in
+  `lib/game/scanner.ts`, pinned by `unit/insideBlip.spec.ts` and
+  `e2e/002/inside-blip.spec.ts` ([scanner.md](scanner.md)). A patch would hand
+  the library nothing for such a pig, skipping 0x440E16..0x440E20. None is
+  written.
 - **The friction cap of a two-body contact counts the second body with the
   wrong sign.** 0x410F70 cuts the friction so that it changes the contact
   point's relative velocity by no more than the slip, but it measures that
@@ -670,6 +684,21 @@ and a mistake in it stops it. The remake handles every defect the same way
   with 0, as with `[pig+0x80]` above. The value a patch would take:
   the bearing and pitch from the camera to the pig followed, which the turning
   itself takes (0x4A1764). No patch is written.
+- **A pause in the press view leaves the camera standing still.** The end of
+  the pause asks for the mode it interrupted with a second argument of 1
+  (0x491F5E, 0x49219B), where the press itself asks for the press view with 0.
+  Mode 0x10 takes a cut for it, raises its settled flag and from then on
+  returns before it does anything (0x4A36C0..0x4A3894, 0x4A36C5): the camera
+  that slid round and swung with the pig stands dead still until the skill
+  hands it on. On a TNT the turn's clock ran out over it stands so until the
+  charge is over, and does not follow one that is thrown. Source:
+  `frontend/pause-camera.md`; #779. Built as the exe has
+  it: `giveCameraBack` in `lib/game/battle/cameraBack.ts`, `pressCut` in
+  `lib/game/pressCamera.ts`, pinned by `unit/pressPause.spec.ts`,
+  `unit/chargePause.spec.ts` and
+  `e2e/002/press-pause.spec.ts` ([camera.md](camera.md)). The value a patch
+  would take: 0, the press's own, for which the view glides on. No patch is
+  written.
 - **A display-overlay pig at phase 4095 shows the next clip's first frame.**
   The frame is `count · phase / 4095`, so a phase of exactly 4095 is the
   clip's frame count, one past its last keyframe, and the library reads the
