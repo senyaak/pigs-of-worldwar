@@ -57,6 +57,7 @@ const EXITS: [string, { click: string } | { fire: string } | { key: Action } | {
   // The LOAD SCREEN takes no key: it runs its crossing out and hands on to
   // whatever follows it (src/renderer/src/ui/loadingPig.ts).
   ['#loading-pig', { pass: true }],
+  // ESC on PLAY TRAINING MISSION? is the MAIN MENU (0x47ED5F).
   ['#ask', { key: 'menuEscape' }],
   // ESC on CHEAT LEVEL SELECT asks REALLY QUIT? (0x47ECE1), the row below.
   ['#cheat', { key: 'menuEscape' }],
