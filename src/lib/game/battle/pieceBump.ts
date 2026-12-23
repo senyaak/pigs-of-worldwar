@@ -51,16 +51,18 @@ const STILL: Vec = { x: 0, y: 0, z: 0 }
 
 /** The gather of a vehicle going at `velocity`, which only one in the air has, has
  * touched these of the map's things: the awake pieces among them pay for it, once a frame
- * however many steps the remake takes in one. */
+ * however many steps the remake takes in one. `inUpdate` when it is the gather of the
+ * vehicle's own update, driven or settling (0x49E913), and not the world step's sweep of
+ * one in the air. */
 export const scuffPieces = (
   core: BattleCore,
   hull: Building['id'],
   met: readonly Target['id'][],
-  velocity: Vec = STILL
+  { velocity = STILL, inUpdate = false }: { velocity?: Vec; inUpdate?: boolean } = {}
 ): void => {
   for (const id of met) {
     if (!core.woken.drawn().some((one) => one.id === id)) continue
-    if (touchDue(core.state, `hull ${hull}:piece ${id}`)) core.woken.touched(id, velocity)
+    if (touchDue(core.state, `hull ${hull}:piece ${id}`)) core.woken.touched(id, velocity, inUpdate ? hull : null)
   }
 }
 
@@ -73,9 +75,9 @@ export const shovePieces = (core: BattleCore, driven: Building['id'], hull: Vec,
       continue
     }
     if (piece === null || piece.atRest || core.woken.drawn().some((one) => one.id === id)) continue
-    const body = core.woken.wake(id)
+    const body = core.woken.wake(id, driven)
     if (body === null) continue
-    scuffPieces(core, driven, [id])
+    scuffPieces(core, driven, [id], { inUpdate: true })
     const away = { x: body.x - hull.x, y: body.y - hull.y, z: body.z - hull.z }
     const by = HULL_SHOVE / Math.max(1, Math.hypot(away.x, away.y, away.z))
     body.velocity = { x: away.x * by, y: away.y * by, z: away.z * by }
@@ -96,7 +98,7 @@ export const runIntoPieces = (core: BattleCore, walker: Pig, at: Point): void =>
     if (!touchDue(state, `${walker.id}:piece ${box.id}`)) continue
     // A fixed piece refuses the point as it does the wake (0x48D999), and with ten
     // bodies awake the wake has broken the piece already.
-    const body = woken.wake(box.id)
+    const body = woken.wake(box.id, core.game.recordOf(walker.id))
     if (body === null) continue
     const bearing = Math.atan2(body.x - walker.position.x, body.z - walker.position.z)
     const { vx, vy, vz } = flingVelocity(HOME_THROW_SPEED, bearing)

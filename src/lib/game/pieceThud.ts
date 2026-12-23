@@ -7,8 +7,9 @@
 // - the contact's speed, chopped to whole units a frame, is over 10, and the piece's
 //   count `[obj+0xAC]` over 3. The count goes up on every update the piece has
 //   (0x48DC33..0x48DC42) and the thud puts it back to 0, so it is heard at most once in
-//   four frames, and one just knocked loose is silent for its first
-//   four;
+//   four frames. One knocked loose from rest is first heard four frames after the frame
+//   of its wake, or five: whether its own update still came in that frame
+//   (lib/game/wokenPieces.ts, `updateToCome`);
 // - the volume is a tenth of that speed, up to 60, and the pitch 100 and `rand()` & 63;
 // - **which sound is decided by the piece's place in the name table**: kinds under 0x4E
 //   thud, 30 I_PICKUP, and the rest rustle, 52 P_BUSH. The code goes on to ask about two
@@ -46,11 +47,21 @@ export const rustles = (name: MapObject['name']): boolean => GREENERY.has(name.t
 
 /** The machines, whose update runs from the start of the battle (`[obj+0x50]`, 0x48D1F0,
  * 0x48D254). Any other piece has none until it is nudged or woken. */
-const MACHINES = new Set(['WIN_SH', 'WIN_SV', 'WIND2H', 'WIND2V', 'SWILL2', 'SW2ARM', 'PIST', 'RADAR'])
+const MACHINES = new Set([
+  'WIN_SH', 'WIN_SV', 'WIND2H', 'WIND2V', 'SWILLARM', 'SWILL2', 'SW2ARM', 'PIST', 'WATWHE', 'RADAR'
+])
+
+/** The chimneys, which have one update, the battle's first, and switch it off in it
+ * (0x48DF2D, 0x48E21C; `effects/chimney-smoke.md`). */
+const CHIMNEYS = new Set(['CHIM', 'SWILL1', 'CHIM2'])
 
 /** Its count while nothing has touched it: 0 (0x48D0ED), but a machine's is long past
- * the gate. */
-export const countAtRest = (name: MapObject['name']): number => (MACHINES.has(name.toUpperCase()) ? THUD_GAP + 1 : 0)
+ * the gate and a chimney's is 1. */
+export const countAtRest = (name: MapObject['name']): number => {
+  const kind = name.toUpperCase()
+  if (MACHINES.has(kind)) return THUD_GAP + 1
+  return CHIMNEYS.has(kind) ? 1 : 0
+}
 
 /** How loud a contact at `speed`, units a frame, is with the count at `count`; null when
  * it is not heard. */

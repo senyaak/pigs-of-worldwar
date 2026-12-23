@@ -157,7 +157,7 @@ const outOfBounds = (core: BattleCore, one: Building, flight: HullFlight): void 
 /** What a hull in the air touches hears of it as of any vehicle's touch, the crate it
  * comes down on and the loose piece alike (0x49E913). */
 const meetThings = (core: BattleCore, one: Building, met: readonly Building['id'][], velocity: Vec): void => {
-  scuffPieces(core, one.id, met, velocity)
+  scuffPieces(core, one.id, met, { velocity })
   meetCrates(core, one, met)
 }
 

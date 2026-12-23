@@ -138,8 +138,11 @@ export interface WokenPieces {
    * is awake already. Null for a piece the map marks fixed (0x4A97AE..0x4A97BB), for
    * one it broke, ten bodies being awake, and for one that is not there or has no
    * record: a dead pig's boots, which the exe does wake (`[gap]` #1344).
+   *
+   * `by` is the map's record of the vehicle or the pig whose own update wakes it; none
+   * for a blast, which is made after every piece (`updateToCome`).
    */
-  wake(id: Target['id']): PropBody | null
+  wake(id: Target['id'], by?: MapObject['id'] | null): PropBody | null
   /** A blow has broken this piece and taken it off the list: its break handler runs
    * on the next frame, and what stood over it is nudged. */
   broke(id: Target['id']): void
@@ -148,8 +151,10 @@ export interface WokenPieces {
   hurt(id: Target['id'], amount: number): void
   /** The box of a vehicle going at `velocity`, units a frame, has touched it: an awake
    * piece thuds and pays what any contact costs it (the shared tail
-   * 0x48EE12..0x48EF32); one at rest does neither. */
-  touched(id: Target['id'], velocity: Vec): void
+   * 0x48EE12..0x48EF32); one at rest does neither. `by` is that vehicle's record when it
+   * touched it from its own update, driven or settling (0x49E913), and none when the
+   * world step's sweep did. */
+  touched(id: Target['id'], velocity: Vec, by?: MapObject['id'] | null): void
   /** It is done for with no blow, `[obj+0x31]` = 1, and goes in its smoke: a dead pig's
    * boots under a hull (0x48EB87..0x48EB8F). */
   finish(id: Target['id']): void
@@ -180,15 +185,30 @@ interface Piece {
   gone: boolean
 }
 
+/** The updates a piece still has to come in the frame it is touched in, 1 or 0: the exe
+ * walks its objects in the order they were made (0x4A7DDC..0x4A7E00), a map's in its
+ * records' order (`objects/load-order.md`), so one touched from the update of a thing
+ * made before it has its own later in that same walk, and one touched from the update of a
+ * thing behind it has had it (`objects/prop-thud.md` § The count). */
+const updateToCome = (id: Target['id'], by: MapObject['id'] | null): number => (by !== null && by < id ? 1 : 0)
+
 export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
   const records = new Map(world.objects.map((one) => [one.id, one]))
   const pieces = new Map<Target['id'], Piece>()
   /** The counts a nudge has started, 0x48E50D of a piece and 0x46CD01 of a pig. */
   const counts = createCountdowns<Target['id']>(world.rand)
   const pigCounts = createCountdowns<Pig['id']>(world.rand)
-  /** The updates each has had at rest, a nudge's count running: `[obj+0xAC]` before it
-   * wakes. */
+  /** `[obj+0xAC]` of each a nudge has started, before it wakes. A second nudge starts the
+   * count to the wake anew and leaves this one alone (0x4A9DEC..0x4A9DF9). */
   const atRest = new Map<Target['id'], number>()
+  /** `[obj+0xAC]` of a piece at rest. */
+  const countBefore = (id: Target['id']): number => {
+    const counted = atRest.get(id)
+    if (counted !== undefined) return counted
+    const record = records.get(id)
+    // What has no record is never woken (`wake`), and never nudged.
+    return record === undefined ? 0 : countAtRest(record.name)
+  }
   /** The pieces that have broken, and nudge at their turn of the next walk. */
   const fallen = new Map<Target['id'], Mover>()
   /** Real time not stepped yet: every awake body steps on the world's one clock. */
@@ -234,12 +254,15 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
     emit({ kind: 'broke', target: target.id, at: { x: at.x, y: at.y, z: at.z }, bog: target.bog, worn: true })
   }
 
-  /** One contact at `speed`, units a frame; true when the piece has nothing left. */
-  const touch = (piece: Piece, speed: number): boolean => {
+  /** One contact at `speed`, units a frame; true when the piece has nothing left. The
+   * thud is before the end of it: a piece this very touch breaks is heard. `toCome` is
+   * `updateToCome`: a vehicle's update runs here after the frame's walk, so the count has
+   * that update in it already. */
+  const touch = (piece: Piece, speed: number, toCome = 0): boolean => {
     const { target, body, updates, printsNumber } = piece
-    const volume = thudVolume(speed, piece.sinceThud)
+    const volume = thudVolume(speed, piece.sinceThud - toCome)
     if (volume !== null) {
-      piece.sinceThud = 0
+      piece.sinceThud = toCome
       const at = { x: Math.trunc(body.x), y: Math.trunc(body.y), z: Math.trunc(body.z) }
       emit({ kind: 'pieceThudded', at, rustles: piece.rustles, volume, pitch: THUD_PITCH + (world.rand() & THUD_JITTER) })
     }
@@ -296,7 +319,7 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
     return moverOf(target.id, propBoxAt(body, body.half), atOnce)
   }
 
-  const wake = (id: Target['id']): PropBody | null => {
+  const wake = (id: Target['id'], by: MapObject['id'] | null = null): PropBody | null => {
     const awake = pieces.get(id)
     if (awake !== undefined && !broken(awake)) return awake.body
     const target = world.targets.find((one) => one.id === id)
@@ -319,7 +342,7 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
       tilted: isTilted(record),
       printsNumber: printsHit(record.name),
       updates: 0,
-      sinceThud: atRest.get(id) ?? countAtRest(record.name),
+      sinceThud: countBefore(id) + updateToCome(id, by),
       rustles: rustles(record.name),
       gone: false
     })
@@ -351,7 +374,7 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
     // (0x48DC33..0x48DC42)
     const awake = pieces.get(id)
     if (awake !== undefined) awake.sinceThud++
-    else if (counts.running().includes(id)) atRest.set(id, (atRest.get(id) ?? 0) + 1)
+    else if (counts.running().includes(id)) atRest.set(id, countBefore(id) + 1)
     if (counts.due(id)) {
       wake(id)
       const record = records.get(id)
@@ -412,11 +435,11 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
       emit({ kind: 'damaged', at, amount, structure: target.structure, metal: target.metal })
       if (hit === PieceHit.Broke) piece.gone = true
     },
-    touched(id, { x, y, z }) {
+    touched(id, { x, y, z }, by = null) {
       const piece = pieces.get(id)
       if (piece === undefined || piece.gone || broken(piece)) return
       const { velocity } = piece.body
-      piece.gone = touch(piece, Math.hypot(velocity.x - x, velocity.y - y, velocity.z - z))
+      piece.gone = touch(piece, Math.hypot(velocity.x - x, velocity.y - y, velocity.z - z), updateToCome(id, by))
     },
     finish(id) {
       const target = world.targets.find((one) => one.id === id)

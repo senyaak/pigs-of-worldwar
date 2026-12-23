@@ -60,7 +60,10 @@ test('R1: the gates and the volume', { tag: '@nodata' }, () => {
   expect(thudVolume(900, 4)).toBe(60)
   // exe: 0x48D0ED; 0x48D24C..0x48D254 - a machine's update has run since the map began.
   expect([countAtRest('SIGN'), countAtRest(WALL)]).toEqual([0, 0])
-  expect(countAtRest('SWILL2')).toBeGreaterThan(3)
+  for (const name of ['WIN_SH', 'WIN_SV', 'WIND2H', 'WIND2V', 'SWILLARM', 'SWILL2', 'SW2ARM', 'PIST', 'WATWHE', 'RADAR'])
+    expect(countAtRest(name), name).toBeGreaterThan(3)
+  // exe: 0x48DF2D, 0x48E21C - a chimney's first update switches its update off.
+  expect(['CHIM', 'SWILL1', 'CHIM2'].map(countAtRest)).toEqual([1, 1, 1])
 })
 
 test('R1: a loose sign that hits the ground thuds like a crate, a wall rustles', { tag: '@nodata' }, () => {
@@ -95,6 +98,94 @@ test('R1: one that lands on another piece thuds, once in four of its updates', {
   // every fourth from there, the thud having put it to 0 (0x48EF08).
   expect(heardOn).toEqual([5, 9, 13])
   expect(new Set(thuds(one.heard).map(({ volume }) => volume))).toEqual(new Set([10]))
+})
+
+/** The frames after its wake's on which a piece held down on the ground is heard, in ten. */
+const heardAfter = (name: string, by: number | null): number[] => {
+  const one = looseField([record(5, 0, 4000, 0, { name })])
+  const body = one.woken.wake(5, by)
+  if (body === null) throw new Error('it did not wake')
+  const out: number[] = []
+  for (let frame = 1; frame <= 10; frame++) {
+    comeDown(body, 100)
+    const before = thuds(one.heard).length
+    one.frames(1)
+    if (thuds(one.heard).length > before) out.push(frame)
+  }
+  return out
+}
+
+test('R1: the first thud is by whose update woke the piece', { tag: '@nodata' }, () => {
+  // exe: 0x4A8955, 0x4A8982 - the contacts of a frame, then the updates, in the order the
+  // things were made (0x4A7DDC..0x4A7E00). A blast is made after every piece, so the
+  // piece's update of that frame has gone by, and so it has for a waker behind it; for one
+  // before it that update still comes. Then every fourth (0x48EA38).
+  expect(heardAfter('SIGN', null)).toEqual([5, 9])
+  expect(heardAfter('SIGN', 6)).toEqual([5, 9])
+  expect(heardAfter('SIGN', 4)).toEqual([4, 8])
+  // A chimney has the one of the battle's first frame to its count (0x48DF2D), and a
+  // machine is past the gate.
+  expect(heardAfter('SWILL1', null)).toEqual([4, 8])
+  expect(heardAfter('SWILL2', null)).toEqual([1, 5, 9])
+})
+
+test("R1: the touch of the hull that woke it is heard from the fourth frame, on either side", { tag: '@nodata' }, () => {
+  // exe: 0x49E913 - the drive hands its contacts out inside the vehicle's own update, so the
+  // piece's of that frame has gone by for a vehicle behind it and still comes for one before.
+  for (const by of [4, 6]) {
+    const one = looseField([record(5, 0, 4000, 0, { name: 'SIGN' })])
+    if (one.woken.wake(5, by) === null) throw new Error('it did not wake')
+    const heardOn: number[] = []
+    for (let frame = 1; frame <= 9; frame++) {
+      one.frames(1)
+      const before = thuds(one.heard).length
+      one.woken.touched(5, { x: 500, y: 0, z: 0 }, by)
+      if (thuds(one.heard).length > before) heardOn.push(frame)
+    }
+    expect(heardOn, `record ${by}`).toEqual([4, 8])
+  }
+})
+
+test('R1: a piece the touch itself breaks is heard', { tag: '@nodata' }, () => {
+  // exe: 0x48EF12 and 0x48EA59 come after the thud, and the eighth of 0x48E96A only marks it.
+  const ground = aloft('SIGN', 6)
+  ground.target(1)!.health = 0.1
+  comeDown(ground.body, 105)
+  ground.frames(1)
+  expect(ground.heard.map(({ kind }) => kind)).toEqual(['pieceThudded', 'broke'])
+  const hull = aloft('SIGN', 6)
+  hull.target(1)!.health = 0.1
+  hull.woken.touched(1, { x: 100, y: 0, z: 0 }, 2)
+  hull.frames(1)
+  expect(hull.heard.map(({ kind }) => kind)).toEqual(['pieceThudded', 'broke'])
+})
+
+test('R1: a second nudge starts the wait anew and not the count', { tag: '@nodata' }, () => {
+  // exe: 0x4A9DEC..0x4A9DF9 write the wait alone. 2 frames each here, so three nudges a
+  // frame apart make four updates, where the last nudge's own are two.
+  const under = [1, 2, 3].map((id) => record(id, (id - 2) * 40, 64, 0, { box: { x: 32, y: 128, z: 128 } }))
+  const one = looseField([...under, record(4, 0, 192, 0, { name: 'SIGN' })])
+  for (const { id } of under) {
+    one.breakAt(id)
+    one.frames(1)
+  }
+  expect(one.woken.awake()).toBe(0)
+  one.frames(1)
+  expect(one.woken.awake()).toBe(1)
+  one.heard.length = 0
+  comeDown(one.wake(4), 105)
+  one.frames(1)
+  expect(thuds(one.heard)).toHaveLength(1)
+})
+
+test('R1: a machine brought down by a nudge keeps the count it had', { tag: '@nodata' }, () => {
+  // exe: 0x48D254 - its update ran before the nudge, whose own two are no more than that.
+  const one = looseField([record(1, 0, 64, 0), record(2, 0, 192, 0, { name: 'SWILL2' })])
+  one.breakAt(1)
+  while (one.woken.awake() === 0) one.frames(1)
+  comeDown(one.wake(2), 105)
+  one.frames(1)
+  expect(thuds(one.heard)).toHaveLength(1)
 })
 
 test('R1: a piece brought down after another has counted by the time it wakes', { tag: '@nodata' }, () => {
