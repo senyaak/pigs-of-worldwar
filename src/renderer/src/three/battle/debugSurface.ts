@@ -224,6 +224,7 @@ export const exposeDebug = (core: SceneCore): void => {
         return { x, y, z, colour, age, width }
       }),
     paintPuffs: (colours) => effectArt.paintPuffs(colours),
+    paintRings: () => effectArt.paintRings(),
     paintStreamers: (live) => effectArt.paintStreamers(live),
     streamers: () =>
       effectArt.streamers().map(({ at, child, type, age, width }) => {

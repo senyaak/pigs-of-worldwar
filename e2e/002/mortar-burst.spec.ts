@@ -113,7 +113,7 @@ const give = (page: Page, skill: number): Promise<boolean> =>
   page.evaluate((s) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(s), skill)
 
 /** Start watching in the page for the first frame with a burst's puffs up — polling
- * from the test would miss it — freeze from the test would miss it — freeze it and look for red. It stays frozen. */
+ * from the test would miss it — freeze it and look for red. It stays frozen. */
 const watchTheBurst = (page: Page): Promise<void> =>
   page.evaluate(
     ({ look, redGain, spread, step }) => {

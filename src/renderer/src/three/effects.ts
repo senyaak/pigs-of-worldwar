@@ -128,6 +128,10 @@ export interface EffectArt {
    * frozen world with those puffs and with no effect at all, and nothing else
    * changed (e2e/002/burst-colour.spec.ts). */
   paintPuffs(colours: readonly DrawnPuff['colour'][]): void
+  /** Show the rings the last draw laid out and hide every sprite of the effects, until
+   * the next draw: a burst's puffs are light as its ring is and lie over it
+   * (e2e/002/heal-ring.spec.ts). */
+  paintRings(): void
   /** …and every streamer particle it put up (e2e/002/swamp-streamers.spec.ts). */
   streamers(): readonly DrawnStreamer[]
   /** Show the streamers the last draw laid out, or hide them: in a pause, the
@@ -214,6 +218,10 @@ export function createEffectArt(parts: SquareParts, ptp1: TimImage | null): Effe
       for (const band of bands) band.mesh.visible = false
       blobs.show(false)
       for (const pool of [jets, streamers, gas]) pool.show(() => false)
+    },
+    paintRings() {
+      blobs.show(false)
+      for (const pool of [puffs, jets, streamers, gas]) pool.show(() => false)
     },
     streamers: () => drawnStreamers,
     paintStreamers: (live) => streamers.show(() => live),

@@ -214,6 +214,9 @@ export interface DebugParts {
    * laid them, and hide every other effect: in a pause, the same frozen world with
    * those puffs and with no effect at all (e2e/002/burst-colour.spec.ts). */
   paintPuffs: (colours: readonly [number, number, number][]) => void
+  /** Show the effects' rings as the last draw laid them, and hide every sprite of the
+   * effects (three/effects.ts). A `paintEffects` puts them back. */
+  paintRings: () => void
   /** Show a swamp death's streamers as the last draw laid them, or hide them: in
    * a pause, the same frozen world with them and without them
    * (three/effects.ts). */
@@ -796,6 +799,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * grenade's (lib/game/effects.ts). */
       puffs: () => parts.puffs(),
       paintPuffs: (colours) => parts.paintPuffs(colours),
+      paintRings: () => parts.paintRings(),
       /** A swamp death's streamers: three to seven children, a head of three
        * and a trail of up to thirty particles each (lib/game/streamers.ts). */
       paintStreamers: (live) => parts.paintStreamers(live),

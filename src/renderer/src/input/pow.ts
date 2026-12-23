@@ -166,6 +166,9 @@ export interface DebugHooks {
   /** Show only the burst puffs of the listed authored colours as last laid out,
    * and hide every other effect (three/effects.ts). */
   paintPuffs(colours: readonly [number, number, number][]): void
+  /** The rings of the effects alone, every sprite of theirs hidden, until a
+   * `paintEffects`. */
+  paintRings(): void
   /** Show a swamp death's streamers as last laid out, or hide them, and nothing
    * else (three/effects.ts). */
   paintStreamers(live: boolean): void
