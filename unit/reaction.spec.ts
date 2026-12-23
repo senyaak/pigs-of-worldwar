@@ -83,7 +83,7 @@ test('#1704 R2: the damage a pig took adds up until the pass reads it', { tag: '
   // exe: `[pig+0x1AC]` — added to by every hit (0x467B53), zeroed by the wound
   // pass (0x467EFD).
   const one = pigAt(1)
-  const { reaction } = field([one], () => false)
+  const { reaction } = field([one], () => false, [0])
   expect(reaction.taken(one.id)).toBe(0)
   reaction.took(one.id, 20)
   reaction.took(one.id, 5)
@@ -95,7 +95,7 @@ test('#1704 R2: the damage a pig took adds up until the pass reads it', { tag: '
 test('hurt with the bit up, a pig sneezes at the pass and not before', { tag: '@nodata' }, () => {
   const sick = pigAt(1)
   const { reaction, sneezed } = field([sick], () => true)
-  reaction.hurt(sick.id)
+  reaction.took(sick.id, 5)
   expect(sneezed(), 'the damage alone plays nothing').toEqual([])
   reaction.settle()
   // exe: movement/clips.md, 0x467f5f..0x467f77 — any damage with `[pig+0x3a4]` set
@@ -107,7 +107,7 @@ test('hurt with the bit up, a pig sneezes at the pass and not before', { tag: '@
 test('the pass forgets: the next one has nothing to show', { tag: '@nodata' }, () => {
   const sick = pigAt(1)
   const { reaction, sneezed } = field([sick], () => true)
-  reaction.hurt(sick.id)
+  reaction.took(sick.id, 5)
   reaction.settle()
   sneezed()
   // exe: movement/clips.md, 0x467efd zeroes `[pig+0x1ac]`, and 0x467f5b skips the
@@ -120,7 +120,7 @@ test('no sneeze without both: hurt and afflicted', { tag: '@nodata' }, () => {
   const healthy = pigAt(1)
   const untouched = pigAt(2)
   const { reaction, sneezed } = field([healthy, untouched], (pig) => pig === untouched, [0])
-  reaction.hurt(healthy.id)
+  reaction.took(healthy.id, 5)
   reaction.settle()
   expect(sneezed(), 'hurt with no bit up is the brushoff, not this').toEqual([])
 })
@@ -139,7 +139,7 @@ test('hurt with no bit up, a pig brushes itself off at the pass, in one of three
   ] as const) {
     const hurt = pigAt(1)
     const { reaction, played, rolled } = field([hurt], () => false, [roll])
-    reaction.hurt(hurt.id)
+    reaction.took(hurt.id, 5)
     expect(played(), 'the damage alone plays nothing').toEqual([])
     reaction.settle()
     // exe: anim/idle.md, 0x472421 — `[pig+0x364]` = 1, one pass.
@@ -155,7 +155,7 @@ test('the brushoff rolls in the pass order, and only for the pigs it plays on', 
   const dead = pigAt(4, 0)
   const last = pigAt(5)
   const { reaction, played, rolled } = field([first, sick, spared, dead, last], (pig) => pig === sick, [4, 2])
-  for (const pig of [first, sick, dead, last]) reaction.hurt(pig.id)
+  for (const pig of [first, sick, dead, last]) reaction.took(pig.id, 5)
   // exe: damage/dying-body.md, 0x49772F — the walk stops on the dead one; the
   // next pass, once it is gone (0x491A8E), goes on past it.
   expect(reaction.settle()).toEqual({ pig: dead, dead: true })
@@ -181,7 +181,7 @@ test('the brushoff is the battle stream\'s: one seed, one choice', { tag: '@noda
       { pigs: () => pigs, afflicted: () => false, inside: () => false, roll: () => Math.floor(random() * 0x8000) },
       (event) => heard.push(event)
     )
-    for (const pig of pigs) reaction.hurt(pig.id)
+    for (const pig of pigs) reaction.took(pig.id, 5)
     reaction.settle()
     return heard.flatMap((one) => (one.kind === 'clip' ? [one.index] : []))
   }
@@ -198,7 +198,7 @@ test('WHEN the hurt pig is inside a building or a vehicle THEN it rolls its brus
   const outside = pigAt(3)
   const pigs = [sheltered, poisoned, outside]
   const { reaction, played, rolled } = field(pigs, (pig) => pig === poisoned, [0, 1], (pig) => pig !== outside)
-  for (const pig of pigs) reaction.hurt(pig.id)
+  for (const pig of pigs) reaction.took(pig.id, 5)
   reaction.settle()
   expect(played()).toEqual([{ pig: 3, index: 35, once: true }])
   expect(rolled(), 'one for each brushoff, none for the sneeze').toBe(2)
@@ -208,7 +208,7 @@ test('no damage since the last pass, no brushoff', { tag: '@nodata' }, () => {
   const hurt = pigAt(1)
   const untouched = pigAt(2)
   const { reaction, played, rolled } = field([hurt, untouched], () => false, [0])
-  reaction.hurt(hurt.id)
+  reaction.took(hurt.id, 5)
   reaction.settle()
   expect(played().map((one) => one.pig), 'only the one hurt').toEqual([1])
   // exe: movement/clips.md, 0x467efd zeroes `[pig+0x1ac]`, and 0x467f5d calls
@@ -223,7 +223,7 @@ test('the walk stops on the first pig hurt and left under twenty points', { tag:
   const badly = pigAt(2, 12)
   const after = pigAt(3, 5)
   const { reaction, played } = field([scratched, badly, after], () => false, [0, 1, 2])
-  for (const pig of [scratched, badly, after]) reaction.hurt(pig.id)
+  for (const pig of [scratched, badly, after]) reaction.took(pig.id, 5)
   // exe: turns/sarge-multiplayer.md, 0x49771A..0x497725 — the wound pass answers
   // the damage it zeroed, and the walk stops on a pig that took some and is
   // under `[pig+0x4C]` 0xA00, twenty points; 0x497760 hands that pig to mode 16
@@ -242,7 +242,7 @@ test('the walk stops on the first pig hurt and left under twenty points', { tag:
 test('a pig hurt but left on twenty points or more is not stopped on', { tag: '@nodata' }, () => {
   const twenty = pigAt(1, 20)
   const { reaction, played } = field([twenty], () => false, [0])
-  reaction.hurt(twenty.id)
+  reaction.took(twenty.id, 5)
   // exe: turns/sarge-multiplayer.md, 0x49771E..0x497725 — `jl`, strictly under
   // 0xA00: twenty points on the dot goes on.
   expect(reaction.settle()).toBe(null)
@@ -261,7 +261,7 @@ test('a pig under twenty points that was not hurt since the last pass is not sto
 test('a pig the poison has hurt is stopped on as well, after its sneeze', { tag: '@nodata' }, () => {
   const sick = pigAt(1, 8)
   const { reaction, sneezed } = field([sick], () => true)
-  reaction.hurt(sick.id)
+  reaction.took(sick.id, 5)
   // exe: turns/sarge-multiplayer.md, 0x49771A..0x497725 — the stop asks the
   // damage and the health, not what the wound pass played (0x467F77).
   expect(reaction.settle()).toEqual({ pig: sick, dead: false })
@@ -273,7 +273,7 @@ test('R1 the pass kills the pigs a blow brought to nothing, one at a time, in th
   const well = pigAt(2, 40)
   const spent = pigAt(3, 0)
   const { reaction, played } = field([deep, well, spent], () => false, [0])
-  for (const pig of [deep, well, spent]) reaction.hurt(pig.id)
+  for (const pig of [deep, well, spent]) reaction.took(pig.id, 5)
   expect([deep, spent].some(isDead), 'alive until the pass').toBe(false)
   // exe: damage/dying-body.md § Who kills it, and when — 0x497760's walk runs
   // the wound pass 0x467EC0 on each pig (0x497714), whose TakeDamage(0, 5)
@@ -293,7 +293,7 @@ test('the walk takes the dying and the hurt in one order: a hurt pig ahead of a 
   const badly = pigAt(1, 12)
   const spent = pigAt(2, 0)
   const { reaction } = field([badly, spent], () => false, [0])
-  for (const pig of [badly, spent]) reaction.hurt(pig.id)
+  for (const pig of [badly, spent]) reaction.took(pig.id, 5)
   // exe: turns/lost-turn-corpse.md, 0x49771A..0x497739 — one walk, stopping on
   // the first pig either wounded under 0xA00 or dying: the hurt one ahead of
   // the corpse is mode 16's (0x497868) before the corpse is mode 15's.
@@ -305,7 +305,7 @@ test('the walk takes the dying and the hurt in one order: a hurt pig ahead of a 
 test('a dead pig does not brush itself off', { tag: '@nodata' }, () => {
   const dead = pigAt(1, 0)
   const { reaction, played, rolled } = field([dead], () => false)
-  reaction.hurt(dead.id)
+  reaction.took(dead.id, 5)
   reaction.settle()
   // exe: movement/clips.md — 0x467f06 sends state 6 past the reaction.
   expect(played()).toEqual([])
@@ -315,7 +315,7 @@ test('a dead pig does not brush itself off', { tag: '@nodata' }, () => {
 test('a dead pig does not sneeze', { tag: '@nodata' }, () => {
   const dead = pigAt(1, 0)
   const { reaction, sneezed } = field([dead], () => true)
-  reaction.hurt(dead.id)
+  reaction.took(dead.id, 5)
   reaction.settle()
   // exe: movement/clips.md — 0x467f06 sends state 6 past the reaction.
   expect(sneezed()).toEqual([])

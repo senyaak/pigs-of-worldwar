@@ -4,7 +4,7 @@
 
 import { scoreWinOrLose } from '../deathMatch'
 import { isDead } from '../health'
-import { noPassTally } from '../sargeMultiplayer'
+import type { NationRemark } from '../sargeMultiplayer'
 import { SARGE_FLOOR, SARGE_WON, noTally, sargeAfterTurn, winOrLose } from '../sergeant'
 import type { SargeLine } from '../sergeant'
 import { RemarkWord, remarkPig, remarkReact } from '../turnReact'
@@ -56,45 +56,38 @@ export const standing = (core: BattleCore): number => {
  * leads on total health, bad luck for losing one only while it trails. A kill
  * from behind is met with silence.
  *
+ * **In a one-player game he speaks to the PLAYER and to nobody else**: over a
+ * computer's turn the arm leaves before it looks at the tally or takes a line
+ * (0x4983BA..0x4983C7), so none of his lines is used up in silence.
+ *
  * **A game of more than one player has an arm of its own** (0x4983AC): the
  * acting side's own nation praises or commiserates, over any side's turn
  * (lib/game/battle/sargeMultiplayer.ts).
  *
- * The tally is cleared here rather than at the handover because the exe
- * clears it at the START of a turn (0x48FD92) — same moment, and doing it
- * here keeps the two reads of it, this one and the clear, side by side.
+ * **What the turn-end pass counted goes with the question, whatever the answer**
+ * (0x497885..0x49789D, after the call at 0x49787E). The deaths at the death sites
+ * stay, until a turn that is played begins (lib/game/battle/turnPass.ts,
+ * `newTurnBeat`).
  */
 export const beginSarge = (core: BattleCore): boolean => {
-  const { game, computerTurn, state } = core
-  if (!state.speechOn || state.sargeSpeaking) {
-    clearTally(core)
-    return false
-  }
-  const value = standing(core)
-  if (game.playerCount > 1) {
-    const remark = nationAfterTurn(core, value)
-    clearTally(core)
-    if (remark === null) return false
-    speak(core, remark.said, remark.praise)
-    return true
-  }
-  const said = sargeAfterTurn(state.tally, value, state.sargeLines)
-  clearTally(core)
-  if (!said) return false
-  // **He speaks to the PLAYER and to nobody else** — `[play]`, and the
-  // turn-start goad asks the same (lib/game/sergeant.ts). This remark reads
-  // the ACTING side's own tally, so on the machine's turn it congratulated the enemy for killing
-  // one of ours. The tally above is still cleared, because that happens at
-  // every turn's start whoever took it (0x48FD92).
-  if (computerTurn()) return false
-  speak(core, said, said.section === SARGE_WON)
+  const { state } = core
+  const remark = earned(core)
+  state.tally = { ...noTally(), sites: state.tally.sites }
+  if (remark === null) return false
+  speak(core, remark.said, remark.praise)
   return true
 }
 
-/** Both of the turn's tallies, cleared together (0x48FD92..0x48FDBC). */
-const clearTally = ({ state }: BattleCore): void => {
-  state.tally = noTally()
-  state.passTally = noPassTally()
+/** What he has to say of the turn, or null: the routine 0x498310 without its
+ * call of the builder. */
+const earned = (core: BattleCore): NationRemark | null => {
+  const { game, computerTurn, state } = core
+  if (!state.speechOn || state.sargeSpeaking) return null
+  const value = standing(core)
+  if (game.playerCount > 1) return nationAfterTurn(core, value)
+  if (computerTurn()) return null
+  const said = sargeAfterTurn(state.tally, value, state.sargeLines)
+  return said === null ? null : { said, praise: said.section === SARGE_WON }
 }
 
 /** The remark said: the beat held on it, and the pig that took the turn
