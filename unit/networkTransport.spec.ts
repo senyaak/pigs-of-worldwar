@@ -18,6 +18,7 @@ let nextPort = 47700 + Math.floor(Math.random() * 200)
 
 interface Machine {
   network: Network
+  /** What it has heard, but for the player lists (unit/networkStart.spec.ts). */
   heard: NetEvent[]
   reports: string[]
 }
@@ -31,7 +32,9 @@ const machine = (user: string, port: number): Machine => {
     broadcast: '127.0.0.1',
     waitMs: 400,
     user,
-    onEvent: (event) => heard.push(event),
+    onEvent: (event) => {
+      if (event.kind !== 'players') heard.push(event)
+    },
     report: (what) => reports.push(what)
   })
   return { network, heard, reports }

@@ -168,6 +168,7 @@ test.describe('R2 who gets a line', () => {
     // exe: 0x46106D — the battle's arm of the pump has nothing for type 6.
     const { session, hear } = await joined()
     session.setSide(ARMY)
+    hear({ kind: 'players', players: [PEER, OWN] })
     hear(line('before'))
     hear({ kind: 'heard', from: PEER.id, said: { kind: SaidKind.Start, start: { map: 'PLAY1', deathMatch: false, seed: 1 } } })
     hear(line('during'))

@@ -69,6 +69,7 @@ export function joinGame(found: Found, options: GuestOptions): Promise<Joined | 
           resolve(null)
         } else if (message.t === 'players') {
           players = message.players
+          options.onEvent({ kind: 'players', players })
         } else if (message.t === 'heard') {
           options.onEvent({ kind: 'heard', from: message.from, said: message.said })
         } else if (message.t === 'gone') {

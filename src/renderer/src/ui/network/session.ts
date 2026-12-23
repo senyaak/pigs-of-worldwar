@@ -120,6 +120,9 @@ export function createNetSession(handlers: {
   let hosting = false
   let ownId: PlayerId | null = null
   let players: NetPlayer[] = []
+  /** A joiner's: the host's list as it last came, in order with what is heard,
+   * which the lobby shows only at its next poll. Null before the first. */
+  let listed: NetPlayer[] | null = null
   let lamps: Lamps = DARK_LAMPS
   let log: ChatLog = EMPTY_LOG
   let side: SetUpSide | null = null
@@ -161,14 +164,14 @@ export function createNetSession(handlers: {
       console.warn('a network start with no player listed, or one who set no army: not started')
       return
     }
-    started = true
-    kept = []
-    hearing = null
     const own = ownId
     if (own === null) {
       console.warn('a network start on a machine the players do not list: not started')
       return
     }
+    started = true
+    kept = []
+    hearing = null
     const channel: BattleChannel = {
       ids: players.map((player) => player.id),
       own,
@@ -185,6 +188,18 @@ export function createNetSession(handlers: {
     handlers.onStart({ start: block, sides, ownSlot: slotOf(own), channel })
   }
 
+  /** The host's start, at a joiner. Every player's record is read afresh as it
+   * arrives (0x42EC67, 0x42ECA6..0x42ECB4), not as the last poll left it: the
+   * host's own, set as it came to NETWORK: PLAYERS, may be younger. */
+  const heardStart = (block: StartBlock): void => {
+    if (listed === null) {
+      console.warn('a network start with no game joined, or left meanwhile: not started')
+      return
+    }
+    players = bySlot(listed)
+    start(block)
+  }
+
   const heardChat = (slot: number, text: string): void => {
     const sender = players[slot]
     if (sender === undefined) {
@@ -199,6 +214,10 @@ export function createNetSession(handlers: {
       handlers.onLost()
       return
     }
+    if (event.kind === 'players') {
+      listed = event.players
+      return
+    }
     if (event.kind === 'gone') {
       toBattle(event)
       return
@@ -208,7 +227,7 @@ export function createNetSession(handlers: {
     if (said.kind === SaidKind.Ready) lamps = setLamp(lamps, slot, true)
     else if (said.kind === SaidKind.NotReady) lamps = setLamp(lamps, slot, false)
     else if (said.kind === SaidKind.Start) {
-      if (!started) start(said.start)
+      if (!started) heardStart(said.start)
     } else if (said.kind === SaidKind.Chat) {
       if (!started) heardChat(slot, said.text)
     } else toBattle(event)
@@ -273,6 +292,7 @@ export function createNetSession(handlers: {
       hosting = false
       ownId = null
       players = []
+      listed = null
       lamps = DARK_LAMPS
       log = EMPTY_LOG
       at = PollAt.Nowhere

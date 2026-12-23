@@ -130,7 +130,8 @@ what crosses the wire and how the steps are kept together are the remake's
   copies the players' team records in by their places (0x42ECA6..0x42ECB4), and
   the battle's start reads the first (0x4307B0..0x4307FD). A record is the one
   its machine last set on NETWORK: PLAYERS, the AUDIO settings of that moment
-  in it (0x42EF05..0x42F002).
+  in it (0x42EF05..0x42F002); a joiner reads them as the start arrives
+  (0x42EC67), not as its last second's poll left them.
 - `[exe]` **After it the first player's army keeps the MASTER, SFX and MODE the
   battle ended on, and every other army has its own back** (0x430A40..0x430AB6,
   0x4271D6..0x427203). Which end the battle had, a player gone or the game lost
@@ -140,7 +141,7 @@ what crosses the wire and how the steps are kept together are the remake's
 `audio/armySound.ts`, called from `ui/battle/open.ts`; the record is
 `TeamRecord` in `lib/game/network/wire.ts`, sent and handed to the battle by
 `ui/network/session.ts`. Specs `unit/armySound.spec.ts`,
-`unit/networkSound.spec.ts`, `e2e/001/network.spec.ts` (the first player),
+`unit/networkStart.spec.ts`, `e2e/001/network.spec.ts` (the first player),
 `e2e/001/network-battle.spec.ts` (the second).
 
 ## The chat line

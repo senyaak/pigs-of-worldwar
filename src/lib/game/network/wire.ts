@@ -125,9 +125,11 @@ export type FromHost =
   | { t: 'heard'; from: PlayerId; said: Said }
   | { t: 'gone'; id: PlayerId }
 
-/** What reaches the page: a message heard, a player gone from the game, or
- * the game lost. */
+/** What reaches the page: a message heard, the host's player list as a joiner
+ * is sent it, in order with the messages, a player gone from the game, or the
+ * game lost. */
 export type NetEvent =
+  | { kind: 'players'; players: NetPlayer[] }
   | { kind: 'heard'; from: PlayerId; said: Said }
   | { kind: 'gone'; id: PlayerId }
   | { kind: 'lost' }
