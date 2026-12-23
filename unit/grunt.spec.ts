@@ -1394,6 +1394,86 @@ test('#565 R2: a medic heals a hurt friend — the MEDIC DART through the shot�
   expect(brain.explain?.()?.chose?.kind).toBe(Kind.Heal)
 })
 
+/** A medic whose only heal is 33, a hurt friend 3000 down +z and 300 up, and no
+ * aim error: the second lap draws none (exe: 0x446DF5), so the fire carries the
+ * searched aim. Every foe stands past 4144 of the medic, the picker's first
+ * stage, so its own stage takes the friend (lib/game/targetPick.ts). */
+const BALL_FRIEND = { x: 0, y: -300, z: 3000, health: 10 }
+const BALL_SCENE = {
+  rank: 12,
+  secondLap: true,
+  carrying: [{ skill: SKILL.MEDICINE_BALL, amount: UNLIMITED }],
+  friends: [BALL_FRIEND],
+  friendCeiling: 80
+}
+
+/** What the throw search answers for the ball thrown at `to` from where the
+ * medic stands (lib/game/lobSolver.ts). */
+const ballAt = (scene: Parameters<typeof world>[0], to: { x: number; y: number; z: number }): { bearing: number; pitch: number; charge: number } => {
+  const at = world(scene)
+  const solved = lobFrom(at, SKILL.MEDICINE_BALL, at.acting, to, false)
+  if (solved === null) throw new Error('no throw was searched')
+  expect(solved.landed, 'the throw lands').toBe(true)
+  return { bearing: solved.aim.bearing, pitch: solved.aim.pitch, charge: Math.round(solved.aim.charge) }
+}
+
+test('#830 R1: with no enemy within 1536 of the friend the ball is lobbed at the friend', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § 33 MEDICINE BALL — 0x447640 packs a point only for
+  // one enemy or more nearer than 0x600 (`jge` at 0x447749), so an enemy 1536
+  // off leaves the record as it was, and the arm aims at the friend's body
+  // (0x445A61..0x445ADF).
+  const scene = { ...BALL_SCENE, foes: [foe({ y: -300, z: 3000 + 1536 })] }
+  const brain = createGruntBrain()
+  const aim = aimOf(handsTo(brain, scene))
+  expect(brain.explain?.()?.chose?.kind).toBe(Kind.Heal)
+  expect(aim).toMatchObject({ skill: SKILL.MEDICINE_BALL, ...ballAt(scene, BALL_FRIEND) })
+  // Straight down +z.
+  expect(aim.bearing).toBe(1024)
+})
+
+test('#830 R2: among enemies the ball is lobbed at the middle of the friend and all of them, at the friend’s height', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § 33 MEDICINE BALL — 0x442E69 passes 0x447640 the
+  // shot's side, so each enemy nearer than 1536 of the friend joins the mean
+  // on x and z (0x447744, 0x4478E0..0x447914), and the arm aims there at the
+  // friend's own height (0x445A00..0x445A57). An exe defect
+  // (docs/facts/exe-fixes.md).
+  const near = foe({ x: 800, z: 4100 })
+  const nearToo = foe({ x: -400, z: 4200 })
+  // One enemy: halfway, (400, 3550), the bearing 1024 − atan2(400, 3550) in
+  // 4096ths. Two: a third of the three's sums, (400, 11300) / 3 truncated
+  // (`idiv`, 0x4478EC, 0x4478F5).
+  for (const [foes, middle, bearing] of [
+    [[near], { x: 400, z: 3550 }, 950],
+    [[near, nearToo], { x: 133, z: 3766 }, 1000]
+  ] as const) {
+    const scene = { ...BALL_SCENE, foes: [...foes, foe({ z: 12000 })] }
+    const aim = aimOf(handsTo(createGruntBrain(), scene))
+    expect(aim, `${foes.length} near`).toMatchObject({
+      skill: SKILL.MEDICINE_BALL,
+      ...ballAt(scene, { ...middle, y: BALL_FRIEND.y })
+    })
+    expect(aim.bearing, `${foes.length} near`).toBe(bearing)
+    // The enemies stand on the ground, 300 under the friend: at their height,
+    // or at the group's, the search answers another throw.
+    expect(ballAt(scene, { ...middle, y: 0 })).not.toMatchObject({ pitch: aim.pitch, charge: aim.charge })
+  }
+})
+
+test('#830 R3: the late drop’s ball is lobbed at the friend whoever stands near', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § 33 MEDICINE BALL — kind 0x20000's price
+  // (0x443E32..0x443F5D) does not call 0x447640, so its record carries no
+  // point and its arm (0x4455C3) aims at the friend's body.
+  const scene = { ...BALL_SCENE, foes: [foe({ x: 800, z: 4100 })] }
+  const brain = createGruntBrain()
+  brain.decide(world({ ...scene, timeLeft: 30 }))
+  expect(brain.decide(world({ ...scene, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(standList(brain)[0]).toMatchObject({ kind: Kind.Stand, skill: SKILL.MEDICINE_BALL })
+  expect(aimOf(brain.decide(world({ ...scene, timeLeft: 4 })))).toMatchObject({
+    skill: SKILL.MEDICINE_BALL,
+    ...ballAt(scene, BALL_FRIEND)
+  })
+})
+
 /**
  * **#505: a heal by hand, past its strike.** A MEDIC with 52 HEALING HANDS
  * and a rifle, a hurt friend up +z, and an enemy beyond the picker's first

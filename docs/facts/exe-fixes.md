@@ -443,10 +443,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   0x445C8F). Source: `ai/shot-arm.md` § The heavy family's second try; #635.
   Built as the exe has it: the remake computes no `close`. No patch is
   written.
-- **Possibly: the medicine ball for a friend is priced with the shot's side
-  sense** (0x447640(1), 0x442E69): 1000 more for every enemy near the friend
-  and 1000 less for every friend there. Source: senyaak/pigs-disasm#303; #441.
-  Built as the exe has it in `lib/game/healPrice.ts` (#565).
+- **The medicine ball for a friend is priced and aimed with the shot's side
+  sense.** The heal's price counts the pigs round the friend by the routine a
+  shot uses, and hands it the shot's side (0x442E69, 0x447640). So the throw is
+  worth 1000 more for every enemy within 1536 of the friend and 1000 less for
+  every pig of the medic's own, and the ball is lobbed at the middle of the
+  friend and those enemies (0x4478E0..0x447914, 0x445A00..0x445A57), whom its
+  burst heals with it. The routine's other side, which it never passes here,
+  counts and sums the medic's own pigs (0x4477EF..0x447815). Source:
+  `ai/shot-arm.md` § 33 MEDICINE BALL (senyaak/pigs-disasm#372); #441, #830.
+  Built as the exe has it: `priceHeal` and `healPoint` in
+  `lib/game/healPrice.ts`, pinned by `unit/healPrice.spec.ts` and
+  `unit/grunt.spec.ts`. No patch is written.
 - **Possibly: plan kind 0x200 compares raw health with points**
   (0x443589..0x4435BA). Source: senyaak/pigs-disasm#303; #441. Built as the
   exe has it in `lib/game/vehiclePrice.ts` (#566).

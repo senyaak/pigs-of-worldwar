@@ -95,6 +95,7 @@ import type { ExeFault } from './exeFault'
 import { sampleHeight } from './mapCells'
 import { TARGETED } from './targeting'
 import type { TargetPoint } from './targetingArm'
+import { shotGoal } from './shotAim'
 import { solverBearing } from './shotLine'
 import { TurnBit, turnCoin } from './stepBack'
 import { asideOf, createWalkMemory, dealtBy, fallbackNow, thought as rethought } from './walkMemory'
@@ -1377,6 +1378,9 @@ export function createGruntBrain(): Brain {
 
       // What the remake's engine throws is a lob; the rest it shoots.
       const lobbed = lobOf(skill) !== null
+      // Where it is aimed: the target, or the point its record carries
+      // (lib/game/shotAim.ts), which only a lob's does.
+      const goal = shotGoal(entry.deed, target)
       // **What the throw search flies**: a lob its own row. 52 HEALING HANDS
       // from where the pig stands is aimed by the same search on the
       // grenade's row, its record's projectile id 412 (`ai/late-drop.md` § 52
@@ -1429,7 +1433,7 @@ export function createGruntBrain(): Brain {
       // (0x44576A..0x44577E), and the plan gives way to the next.
       if (searched !== null && (thrown === null || thrown.entry !== entry)) {
         const inBuilding = me.inside !== null && me.inside.mount === 'building'
-        const solved = lobFrom(world, searched, me, target, inBuilding)
+        const solved = lobFrom(world, searched, me, goal, inBuilding)
         if (solved === null) throw new Error(`skill ${searched} has no throw to solve`)
         thrown = { entry, solved }
         if (!solved.landed && !stand) return aimFailed('lob-no-landing')
@@ -1454,7 +1458,7 @@ export function createGruntBrain(): Brain {
                   skill,
                   rank: me.rank,
                   players: world.players,
-                  range: exeRange(me, target),
+                  range: exeRange(me, goal),
                   mapId: world.mapId
                 }),
                 world.roll
