@@ -184,16 +184,21 @@
 - `[gap]` **51 SUICIDE, 54 PICK POCKET and 55 HIDE have no fuse to be hit in.**
   The exe gives them the same ten frames (0x46937B); the remake starts their
   clip at the press (senyaak/pigs-of-worldwar#1268).
-- `[gap]` **A pig that landed in its own burst is still getting up when the burst is
-  over**, as the exe has it: its flag outlives the get-up's clip, and clip 4 goes on
-  under it. Put on for a turn right, it plays its pass out at a held key's speed;
-  put on for a turn left, it runs backwards with no end until the pig moves or
-  something gives it another clip, and the pig may not act the while (0x46EB4D,
-  0x46EB69; `weapons/fire/burst.md` § Thrown and down again mid-burst). The remake
-  drops the get-up as the turn takes its clip, and the pig stands about after.
+- `[gap]` **A pig that landed on dry ground in its own burst is still getting up when
+  the burst is over**, as the exe has it: its flag outlives the get-up's clip, and the
+  pig may not act the while. What it wears goes by the rounds left. With none the
+  weapon is put away, the pig's own clip stands still for it, an idle clip follows,
+  and the pig may act when that one has played once (0x479EC3, 0x46E76E..0x46E888).
+  With a round left clip 4 goes on: put on for a turn right, it plays its pass out at
+  a held key's speed; put on for a turn left, it runs backwards with no end until the
+  pig moves or something gives it another clip (0x46EB4D, 0x46EB69;
+  `weapons/fire/burst.md` § Thrown and down again mid-burst). The remake drops the
+  get-up as the turn takes its clip, and the pig stands about after, rounds left or
+  none.
 - `[gap]` **A burst stops every other clip of its shooter**, whose arms the update
   does not reach while it runs (0x46E43D): the flight's, with its spin, and the
-  get-up of 8's, which waits for the last round. The remake plays them on.
+  get-up of 8's, which waits for the burst's end and with no round left never plays:
+  the idle clip takes its place. The remake plays them on.
 - `[gap]` **A burst in the water runs the worn clip at its own rate**, where the exe
   moves its cursor by the turn, 9/32 of a step and backwards to the left
   (0x46C3F1..0x46C406).
