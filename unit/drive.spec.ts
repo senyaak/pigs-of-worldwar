@@ -69,6 +69,7 @@ const noCrates = { remaining: (): never[] => [] }
 const bodyParts = {
   airDrops: { live: (): never[] => [] },
   corpses: { playingOut: (): boolean => false },
+  ejects: { climbingIn: (): boolean => false },
   walkHome: { walking: (): boolean => false }
 }
 
@@ -1491,6 +1492,7 @@ test.describe('THE SETTLE FRAME — set down, leaned, and undone by a solid cont
       targets: [],
       ...bodyParts,
       indoors,
+      state: { climbing: null, climbThrown: false },
       everyone: () => game.players.flatMap((player) => player.pigs)
     } as unknown as BattleCore
     return { core, tank, driver, obstacles, far: game.players[1].pigs[0] }
