@@ -34,6 +34,7 @@ import { nationAtTurnStart } from './sargeMultiplayer'
 import { openSelection, seatSelected } from './selection'
 import { endTurnBeat } from './turnEnd'
 import { turnPass } from './turnPass'
+import { drawWeapon } from './weaponOut'
 
 /**
  * **THE CARD GOES UP** — the exe's mode 4 entry (0x4911e0), run once a turn,
@@ -373,6 +374,10 @@ export const focus = (core: BattleCore, pig: Pig): void => {
     const housing = indoors.inside(pig)
     sights.rearm(pig.holding, housing ? mountBarrel(housing.mount, housing.kind) : null, housing !== null)
   }
+  // A turn begins with the hands empty, but a training step and the console bring
+  // a pig up with a weapon in them. It is out already: the hands' own step sees no
+  // change to draw it by (lib/game/battle/hands.ts).
+  if (pig.holding !== null) drawWeapon(core, pig)
   state.readying = 0
   // A charge belongs to the pig that started it: a turn handed over mid-hold
   // must not throw for whoever comes next.

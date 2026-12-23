@@ -23,6 +23,7 @@ import { pigMayAct } from './mayAct'
 import { endTurnBeat } from './turnEnd'
 import { blowAgain, blowFromVehicle } from './vehicleBlow'
 import { doorPlaying } from './waits'
+import { usedOutOfHand } from './weaponOut'
 
 /**
  * **`Pig::MayAct` ASKED OF THE CHARGE**, on every frame the gauge fills: the
@@ -99,6 +100,8 @@ export const useWeapon = (core: BattleCore, acting: Pig, pressed: Pig['holding']
     // `[game+0x519]` goes up in the same arm as the clock's cut (0x494627).
     state.chargeWait = true
   }
+  // …and some uses take the weapon out of the hand themselves.
+  usedOutOfHand(core, acting, pressed)
 }
 
 /** The press answered; true when it was SKIP TURN and the turn is ending. */

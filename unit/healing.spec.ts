@@ -99,7 +99,7 @@ test('a heal that lands spends the charge; hands with nothing to heal spend noth
   const [medic, grunt] = [pigs[0], pigs[1]]
   const events: BattleEvent[] = []
   const clips = Array.from({ length: 83 }, () => ({ frameCount: 25 }))
-  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false }, (event) => events.push(event))
+  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false, seatedAt: () => null }, (event) => events.push(event))
 
   // A body at its ceiling is found at event 65 like any other, and passed
   // over: no points, no charge, the pig complains (P_OWW rides `healFailed`)
@@ -142,7 +142,7 @@ const pressed = (more: { x: number; z: number; pigClass?: number }[] = []) => {
   grunt.health = 25
   const events: BattleEvent[] = []
   const clips = Array.from({ length: 83 }, () => ({ frameCount: 74 }))
-  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false }, (event) => events.push(event))
+  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false, seatedAt: () => null }, (event) => events.push(event))
   expect(heals.begin(medic)).toBe(true)
   /** Run battle steps up to the `step`th after the press. */
   let done = 0
@@ -246,7 +246,7 @@ test('the last charge puts the hands away, and none of it spends the turn', { ta
   const [medic, grunt] = [pigs[0], pigs[1]]
   medic.holding = SKILL.HEALING_HANDS
   const clips = Array.from({ length: 83 }, () => ({ frameCount: 25 }))
-  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false }, () => {})
+  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false, seatedAt: () => null }, () => {})
   for (let use = 0; use < 3; use++) {
     grunt.health = 10
     expect(heals.begin(medic)).toBe(true)
@@ -275,7 +275,7 @@ test('a poisoned pig at full health is healed for nothing; a clean one is passed
   const events: BattleEvent[] = []
   const clips = Array.from({ length: 83 }, () => ({ frameCount: 25 }))
   const heals = createHealing(
-    { pigs: () => pigs, clips, afflicted: (pig) => poisoned.has(pig.id) },
+    { pigs: () => pigs, clips, afflicted: (pig) => poisoned.has(pig.id), seatedAt: () => null },
     (event) => events.push(event)
   )
 

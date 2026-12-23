@@ -28,6 +28,8 @@ import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
 import type { Emit } from './events'
+import type { Indoors } from './indoors'
+import type { Point } from './pose'
 import { pressMutter } from './pressMutter'
 
 /**
@@ -131,6 +133,9 @@ export interface HealWorld {
   /** Whether a STATUS is on the pig (the poison, the freeze, the madness):
    * the hands take a body at its ceiling for it (0x47bd57). */
   afflicted: (pig: Pig) => boolean
+  /** Where the body of a pig in a vehicle or a building is, null for one outside
+   * (lib/game/indoors.ts, `seatedAt`). */
+  seatedAt: Indoors['seatedAt']
 }
 
 export interface Heals {
@@ -198,9 +203,12 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
   let pending: { healer: Pig; stage: Stage; left: number; total: number; acted: boolean } | null = null
   let report: HealReport | null = null
 
-  /** The search, as the arm walks it, written down for the debug read. */
+  /** The search, as the arm walks it, written down for the debug read. A pig in a
+   * vehicle or a building, states 3 and 4, is passed over (0x47B8E6..0x47B90A),
+   * a fellow passenger of the healer's among them. */
   const search = (healer: Pig): { chosen: Pig | null; amount: number } => {
-    const { chosen, candidates } = healTarget(healer, world.pigs())
+    const outside = world.pigs().filter((pig) => world.seatedAt(pig) === null)
+    const { chosen, candidates } = healTarget(healer, outside)
     const amount = chosen ? healableAmount(chosen) : 0
     report = {
       healer: {
@@ -216,7 +224,10 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
     return { chosen, amount }
   }
 
-  const at = (pig: Pig) => ({ x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z })
+  /** The pig's body: the hull's middle for a healer in a vehicle, whose heading it
+   * has too (0x49A5F2..0x49A652; `weapons/heal-from-vehicle.md`). */
+  const at = (pig: Pig): Point =>
+    world.seatedAt(pig) ?? { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
 
   /** The fuse is out: `Pig::Attack` puts clip 78 — "Heal", the record's own
    * attack clip (lib/game/weapons.ts) — on, and spends nothing: its spend
