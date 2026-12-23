@@ -14,6 +14,7 @@
 // brain only ever says what it WANTS.
 
 import type { BUILDING_DOOR, VEHICLE_DOOR } from './boardArm'
+import type { ExeFault } from './exeFault'
 import type { FireAim } from './fireStep'
 import type { Pig } from './game'
 import type { Building } from './indoors'
@@ -161,6 +162,10 @@ export type Order =
    * grenade rolling home) and wants asking again after the seat's mull.
    * Tactical, not theatre: the wait has a subject. */
   | { kind: 'watch' }
+  /** **No wish at all: the exe faults here and the program ends**
+   * (lib/game/exeFault.ts). The seat takes it and the hands never do
+   * (lib/game/battle/machine.ts). */
+  | { kind: 'exeFault'; fault: ExeFault }
 
 /** The computer's own walk (lib/game/walkOrder.ts). */
 export type WalkPathOrder = Extract<Order, { kind: 'walkPath' }>

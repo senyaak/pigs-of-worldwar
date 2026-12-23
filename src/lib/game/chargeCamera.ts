@@ -20,6 +20,13 @@
 //   hands the camera on in mode 2 from where it stands (0x4357F9..0x435886;
 //   lib/game/blastCamera.ts, `burst`).
 //
+// A PAUSE in it ends as one in the press view on a pig does
+// (`frontend/pause-camera.md`): MAP VIEW keeps its subject (0x49FB08) and the
+// close gives it back (0x49F86C), so the snap cuts to a place off the CHARGE, by
+// the charge's own turn (0x4A3735..0x4A3765), and the camera stands there till
+// the charge is over (lib/game/battle/cameraBack.ts). The cut is kept here and
+// not with the pig's: it ends with the charge, and neither is the other's.
+//
 // Every other way a turn ends goes past that arm, and leaves a lying charge
 // alone. Pure, game space (Y-down), like the rest of lib/game.
 
@@ -29,6 +36,7 @@ import { lobOf } from './grenade'
 import type { Lobbed } from './grenade'
 import type { Lobs } from './lobs'
 import type { Point } from './pose'
+import type { PressCut } from './pressCamera'
 import { lobPose } from './projectilePose'
 import { bodyCentre } from './shellShove'
 import { headingOfYaw } from './targeting'
@@ -48,6 +56,11 @@ export interface ChargeCamera {
   /** Once a step, after the lobs have moved: a charge that is over hands the
    * camera on. */
   update(lobs: Pick<Lobs, 'all'>): void
+  /** The end of a pause put the camera at `cut`, and it stands there until the
+   * charge is over or another pause ends. */
+  stand(cut: PressCut): void
+  /** Where a pause's end put it, or null while it glides. */
+  cut(): PressCut | null
   /** The charge it is on, or null. */
   view(): ChargeView | null
   /** The turn is handed over, or the battle warped. */
@@ -60,17 +73,25 @@ export interface ChargeCameraWorld {
 }
 
 export function createChargeCamera(world: ChargeCameraWorld): ChargeCamera {
-  let on: { charge: Lobbed; pig: Pig } | null = null
+  let on: { charge: Lobbed; pig: Pig; cut: PressCut | null } | null = null
 
   return {
     take(charge, pig) {
-      on = { charge, pig }
+      on = { charge, pig, cut: null }
     },
     update(lobs) {
       if (on === null || lobs.all().includes(on.charge)) return
-      world.blast.burst(on.pig)
+      world.blast.burst(on.pig, on.cut)
       on = null
     },
+    stand(cut) {
+      if (on === null) {
+        console.warn('chargeCamera: cut with no charge under it')
+        return
+      }
+      on.cut = cut
+    },
+    cut: () => (on === null ? null : on.cut),
     view() {
       if (on === null) return null
       const { charge } = on
