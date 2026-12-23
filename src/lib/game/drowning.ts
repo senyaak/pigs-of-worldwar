@@ -105,10 +105,15 @@ export interface Drowning {
    * the ONE thing that takes the doubling off: the exe's mode 13, the beat at
    * the end of a turn where nobody is driving. Every other mode, the beat at
    * the top of a turn and the one after a blow included, pays it.
-   * `aloft` is whether a pig is in the air, which the exe skips outright
-   * (states 3, 4 and 5; 0x470012..0x47003F).
+   * `aloft` is whether a pig is in the air (state 5, 0x47003F), and `riding`
+   * whether it sits in a mount, states 3 and 4: its ground update is not run at
+   * all (`objects/inside-update.md`, 0x46D74F..0x46D761), so the water neither
+   * bites it nor counts, and what it had counted stands.
    */
-  update(delta: number, where: { acting: Pig | null; walkAway: boolean; aloft: (pig: Pig) => boolean }): void
+  update(
+    delta: number,
+    where: { acting: Pig | null; walkAway: boolean; aloft: (pig: Pig) => boolean; riding: (pig: Pig) => boolean }
+  ): void
   /** How long this pig has been in the water — the exe's `[pig+0x384]`, as
    * time. What the shore swim waits on. */
   soaked(pig: Pig): number
@@ -138,8 +143,9 @@ export function createDrowning(
   }
 
   return {
-    update(delta, { acting, walkAway, aloft }) {
+    update(delta, { acting, walkAway, aloft, riding }) {
       for (const pig of world.pigs()) {
+        if (riding(pig)) continue
         const dry =
           isDead(pig) ||
           aloft(pig) ||

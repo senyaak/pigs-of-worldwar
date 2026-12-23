@@ -67,7 +67,7 @@ const cycleOf = (core: BattleCore): IdleCycleWorld => ({
  * it has, held still (lib/game/engine.ts).
  */
 const idle = (core: BattleCore, pig: Pig, acting: Pig): void => {
-  if (core.indoors.inside(pig) !== null) return
+  if (core.indoors.holdsBody(pig)) return
   standAbout(cycleOf(core), pig, idleFacts(core, pig, acting))
 }
 
@@ -79,7 +79,7 @@ export const standIdle = (core: BattleCore, pig: Pig): void => idle(core, pig, c
  * flinch took it (lib/game/flinch.ts). A pig inside a building or a vehicle
  * is in states 3 and 4, whose arm is not the standing one (0x46E112). */
 const flinch = (core: BattleCore, pig: Pig, acting: Pig): boolean => {
-  if (core.indoors.inside(pig) !== null) return false
+  if (core.indoors.holdsBody(pig)) return false
   const pick = (one: Pig): void => pickNow(cycleOf(core), one, idleFacts(core, one, acting))
   return core.flinch.stand(flinchStand(core, pick, rollOf(core)), pig, acting)
 }

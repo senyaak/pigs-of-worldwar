@@ -188,7 +188,7 @@ test('R4 a crate is taken, and a turning gun bats, by the pig\'s box', { tag: '@
 test('R4 a hull meets the pig\'s box about the point 160 over its feet', { tag: '@nodata' }, () => {
   // exe: 0x479860 - the body's centre is 160 over the ground under it.
   const core = {
-    indoors: { all: () => [], inside: () => null },
+    indoors: { all: () => [], inside: () => null, holdsBody: () => false },
     corpses: { playingOut: () => false },
     ejects: { climbingIn: (): boolean => false },
     state: { climbing: null, climbThrown: false },

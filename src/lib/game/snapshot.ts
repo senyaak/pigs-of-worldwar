@@ -74,7 +74,8 @@ export interface PigShot {
   /** On the opening drop at all — cut canopy or not, it is still falling. */
   arriving: boolean
   /**
-   * Standing INSIDE a building, and so **not drawn at all**.
+   * Standing INSIDE a building, or dead in one, and so **not drawn at all**
+   * (`Indoors.holdsBody`).
    *
    * The exe's own rule rather than a choice: both of its doors clear
    * `[pig+0x30]`, which is the byte the draw loop gates every object on

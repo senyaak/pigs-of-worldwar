@@ -34,7 +34,7 @@ const scene = ({ acting = false, thrown = false, other = false }: Climb): { core
   const { pigs } = game.players[0]
   const core = {
     everyone: () => pigs,
-    indoors: { all: () => [], inside: () => null },
+    indoors: { all: () => [], inside: () => null, holdsBody: () => false },
     corpses: { playingOut: () => false },
     scenery: { remaining: () => [] },
     airDrops: { live: () => [] },

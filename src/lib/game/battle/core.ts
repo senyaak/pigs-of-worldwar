@@ -168,7 +168,7 @@ export function createCore(parts: BattleParts): BattleCore {
         withPigs(
           scenery.obstacles,
           everyone()
-            .filter((pig) => pig !== leaving && indoors.inside(pig) === null && !outByDeath(parts)(pig))
+            .filter((pig) => pig !== leaving && !indoors.holdsBody(pig) && !outByDeath(parts)(pig))
             .map((pig) => ({ ...pig.position }))
         ),
       anim,
@@ -184,7 +184,7 @@ export function createCore(parts: BattleParts): BattleCore {
       pigs: everyone,
       query,
       obstacles: scenery.obstacles,
-      riding: (pig) => indoors.inside(pig) !== null,
+      riding: (pig) => indoors.holdsBody(pig),
       tumbles: parts.tumbles,
       walkHome: parts.walkHome,
       madRun: parts.madRun,

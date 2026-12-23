@@ -25,7 +25,8 @@ export const worldBeat = (core: BattleCore, delta: number): void => {
   drowning.update(delta, {
     acting: game.currentPig,
     walkAway: walkingAway(state),
-    aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.aloft(pig))
+    aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.aloft(pig)),
+    riding: core.indoors.holdsBody
   })
   // …and past the line, the same: on every frame of every pig, in every mode
   // (lib/game/walkHome.ts).

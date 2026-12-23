@@ -167,6 +167,7 @@ const world = (
         tumbling: (pig: Pig) => tumbles.has(pig),
         still: (pig: Pig) => tumbles.drop(pig),
         roll: () => 0,
+        seatedAt: () => null,
         sideOf: () => 0,
         poisoned: () => false,
         sweep: () => {},

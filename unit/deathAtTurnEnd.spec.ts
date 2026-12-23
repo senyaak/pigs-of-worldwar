@@ -435,7 +435,7 @@ test('R3 a class the water spares alone in the battle takes the token bite once 
       { pigs: () => [pig], query, players: 1, training: false, poison: { afflict: () => {} } },
       (event) => heard.push(event)
     )
-    for (let at = 0; at < frames(25); at++) drowning.update(STEP_SECONDS, { acting: null, walkAway: false, aloft: () => false })
+    for (let at = 0; at < frames(25); at++) drowning.update(STEP_SECONDS, { acting: null, walkAway: false, aloft: () => false, riding: () => false })
   }
   const well = heroAt(1)
   soak(well)

@@ -130,6 +130,7 @@ const scene = (more: (spot: { x: number; z: number }) => MapObject[] = () => [])
       tumbling: () => false,
       still: () => {},
       roll: () => 0,
+      seatedAt: () => null,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},

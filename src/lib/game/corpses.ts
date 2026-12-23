@@ -233,6 +233,9 @@ export const DEATH_CHARGES: Readonly<Record<DeathKind, Charge>> = {
  */
 export const WET_DEATH_DEPTH = 0x3e8
 
+/** How far under the body's own point the dispatcher's `P` is (0x468299). */
+export const BLAST_UNDER_BODY = 5
+
 /**
  * **A WOKEN CORPSE FALLS THROUGH THE BED.** No pig code moves a dying body,
  * but the physics integrates every body still on its awake list, and the
@@ -307,6 +310,10 @@ interface Corpse {
   /** Its fall through the bed while the clip plays, or null when it lies
    * still (`CorpseFall`). Decided with `wet`. */
   fall: CorpseFall | null
+  /** Whether the camera leaves it alone: one drowning in a mount, which nothing
+   * sends the camera to (`damage/dying-inside.md` § How it ends, 0x46F60D). What
+   * a drowning outside one does to the camera is #1270's. */
+  unwatched: boolean
 }
 
 export interface Corpses {
@@ -406,7 +413,8 @@ export interface Corpses {
    * while its clip plays, or goes down with it when it falls (`CorpseFall`),
    * and the watched point is the body's own either way. The pass marks one at a
    * time, as 0x497760 does; of several drowning at once the first claimed is
-   * the one watched.
+   * the one watched. One drowning in a mount is watched by nobody
+   * (`Corpse.unwatched`).
    */
   watching(): { x: number; y: number; z: number } | null
   /** Drop everything: a new battle. */
@@ -426,6 +434,9 @@ export function createCorpses(
     /** The battle's one random stream (lib/game/random.ts) — the dying clip
      * is ROLLED, seventeen of them, the exe's own `rand() % 0x11 + 0x39`. */
     roll: () => number
+    /** The body of a pig a mount has (lib/game/indoors.ts, `seatedAt`), or null for
+     * one outside. */
+    seatedAt: (pig: Pig) => Point | null
     /** Which side fields this pig — what the `dying` event carries so the
      * voice bank can speak with the squad's own voice. */
     sideOf: (pig: Pig) => number
@@ -521,7 +532,8 @@ export function createCorpses(
    * stays the grenade's row: 0x56 reads parameter row 7 and 0x5B row 8,
    * neither transcribed, so `effectField` falls back on row 0.
    */
-  const finish = (pig: Pig, kind: DeathKind): void => {
+  const finish = (pig: Pig, kind: DeathKind, unwatched = false): void => {
+    const charge: Charge = unwatched ? { ...DEATH_CHARGES[kind], unwatched: true } : DEATH_CHARGES[kind]
     // A land death first spills, as crates, the first four slots the pig
     // filled in the battle — the kind-0 block, before the shared tail and the
     // blast (`damage/remains.md` § Kind 0 only, 0x468335..0x468504;
@@ -544,17 +556,22 @@ export function createCorpses(
     // fall has taken it (`CorpseFall`) — the dispatcher's `P`, the body's own
     // point (0x46824B). The wet death alone goes off deep under the bed instead
     // (WET_DEATH_DEPTH), which the see-through sheet shows (three/terrain.ts).
+    // One that died in a mount goes off at the mount's middle, 5 under it
+    // (`P`, 0x468299; `damage/dying-inside.md` § How it ends).
+    const seat = world.seatedAt(pig)
     const at: Point = {
       x: pig.position.x,
       y:
         kind === DeathKind.Water
           ? world.query.height(pig.position.x, pig.position.z) + WET_DEATH_DEPTH
-          : originY(pig.position.y, pig.body),
+          : seat === null
+            ? originY(pig.position.y, pig.body)
+            : seat.y + BLAST_UNDER_BODY,
       z: pig.position.z
     }
     // The state is 8 before the dispatcher makes anything (0x468232).
     pig.gone = true
-    world.blast(at, DEATH_CHARGES[kind])
+    world.blast(at, charge)
     // …and the swamp's second effect, 0x03, at the same point (0x4689DD).
     if (kind === DeathKind.Swamp) emit({ kind: 'streamersThrown', at: { ...at } })
     emit({
@@ -580,7 +597,7 @@ export function createCorpses(
     // The blast sweeps only now, on its first update: what it breaks goes after
     // this death is over, the building that gets this very pig up again among it
     // (`objects/dead-pig-put-out.md` § The pass's own pig; lib/game/revival.ts).
-    world.sweep(at, DEATH_CHARGES[kind])
+    world.sweep(at, charge)
   }
 
   return {
@@ -621,7 +638,8 @@ export function createCorpses(
         marked: false,
         woken: false,
         quiet: 0,
-        fall: null
+        fall: null,
+        unwatched: false
       })
     },
 
@@ -663,6 +681,7 @@ export function createCorpses(
           // …and whether it goes on down: a woken body in wet water is still
           // on the physics' awake list when its clip starts (`CorpseFall`).
           one.fall = one.wet && one.woken ? { v: 0, carry: 0 } : null
+          one.unwatched = one.wet && world.seatedAt(pig) !== null
           emit({
             kind: 'dying',
             pig: pig.id,
@@ -670,7 +689,8 @@ export function createCorpses(
             voice: pig.voice,
             origin: pig.origin,
             wet: one.wet,
-            poisoned: world.poisoned(pig)
+            poisoned: world.poisoned(pig),
+            ...(one.unwatched ? { unwatched: true } : {})
           })
           // Which fall this pig takes is ROLLED off the battle's own stream —
           // seventeen of them, the exe's `rand() % 0x11 + 0x39` at the same
@@ -696,7 +716,7 @@ export function createCorpses(
         // one, which the exe also gives its own weaker-but-wider charge, and
         // one in the swamp burns (see `finish`).
         dying.splice(dying.indexOf(one), 1)
-        finish(pig, one.kind)
+        finish(pig, one.kind, one.unwatched)
       }
     },
 
@@ -740,7 +760,7 @@ export function createCorpses(
           (one.lying ? one.quiet < ASLEEP_AFTER - 1e-9 : one.fall !== null)
       ).length,
     watching: () => {
-      const one = dying.find((corpse) => !corpse.lying)
+      const one = dying.find((corpse) => !corpse.lying && !corpse.unwatched)
       return one
         ? { x: one.pig.position.x, y: one.pig.position.y, z: one.pig.position.z }
         : null

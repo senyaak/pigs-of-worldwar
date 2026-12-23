@@ -17,7 +17,7 @@ export const offTheGround = ({ game, jetpack, state }: BattleCore): boolean =>
  * (`objects/building-to-vehicle.md`, 0x469F7B), and a pig inside is not on the
  * map to be wedged. */
 export const wedged = ({ game, indoors, state }: BattleCore): boolean =>
-  state.loco.wedgedFrames > 0 && indoors.inside(game.currentPig) === null
+  state.loco.wedgedFrames > 0 && !indoors.holdsBody(game.currentPig)
 
 /** `[pig+0x384]` above 0 (0x467A88, 0x468BB2). */
 export const soaked = ({ game, drowning }: BattleCore): boolean => drowning.soaked(game.currentPig) > 0

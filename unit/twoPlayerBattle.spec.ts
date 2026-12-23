@@ -130,7 +130,7 @@ const soak = (pig: Pig, players: number): void => {
     () => ({ type: TILE_WATER | 4 })
   )
   const drowning = createDrowning({ pigs: () => [pig], query, training: false, poison: { afflict: () => {} }, players }, () => {})
-  drowning.update(FRAME_SECONDS, { acting: null, walkAway: false, aloft: () => false })
+  drowning.update(FRAME_SECONDS, { acting: null, walkAway: false, aloft: () => false, riding: () => false })
 }
 
 test('R1 a COMMANDO in the water is spared with one player and drowns like anyone with two', { tag: '@nodata' }, () => {

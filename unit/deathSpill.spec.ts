@@ -106,6 +106,7 @@ const die = (
       tumbling: () => false,
       still: () => {},
       roll: () => 0,
+      seatedAt: () => null,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},
