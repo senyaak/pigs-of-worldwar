@@ -520,20 +520,6 @@ export const DART_EFFECT: HitEffect = {
 }
 
 /**
- * What a CRATE arriving under its canopy kicks up: row 0's smoke, and none of
- * its fire.
- *
- * **The remake's own, and narrowed because play saw the difference** — "коробка
- * когда падает — искрит, не должно быть". Nothing in the exe has been read that
- * spawns an effect for a placed object, so this used to borrow row 0 whole; once
- * row 0 turned out to carry a fireball, a landing crate was setting one off.
- * A crate meeting the ground raises dust, so it takes the three bursts and
- * leaves the two clouds behind. The id is row 0's own, since there is no id of
- * its own to give it.
- */
-export const DUST_EFFECT: HitEffect = { id: 0x3e, kind: 0, rings: [], bursts: ROW_ZERO.bursts }
-
-/**
  * What a landing kicks up: effect id **0x1E**, parameter row **5** (Init's arm
  * 0x489106). Row 5 has one live stage, a RING on frame 1: small, grey and gone
  * in five frames. The hard landing's handler spawns it (0x4710fa..0x471143),

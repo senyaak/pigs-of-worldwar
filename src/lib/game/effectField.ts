@@ -17,7 +17,6 @@ import {
   BOMBLET_EFFECT,
   BREAK_EFFECT,
   DART_EFFECT,
-  DUST_EFFECT,
   FIRE_RAIN_SHELL_EFFECT,
   FISH_SPLASH_EFFECT,
   LANDING_DUST_EFFECT,
@@ -86,9 +85,6 @@ export interface EffectField {
    * grenade's.
    */
   blast(at: Point, effect: number): void
-  /** …and something heavy LANDED here. Row 0's smoke without its fire, so a
-   * crate arriving raises dust rather than going off (lib/game/effects.ts). */
-  dust(at: Point): void
   /** A flying pig's hard landing raises its ring (lib/game/landing.ts). */
   landingDust(at: Point): void
   /** …and a leaping fish falling back its 0x1F, the same ring
@@ -100,13 +96,14 @@ export interface EffectField {
    * 0x5F (lib/game/gasPuffs.ts). The plume is a chain of these along the
    * canister's path.
    *
-   * One made while an earlier cloud of the stream is still up takes its first
-   * step at once; the stream's first waits for the next `update`. The earlier
-   * cloud stands behind the canister on the exe's object list, so the walk that
-   * steps the canister goes on and reaches the newborn
-   * (`effects/gas-cloud.md` § Its first picture).
+   * `reached` is whether anything stands behind the canister in the exe's object
+   * list: its own trail, an earlier cloud, whatever else was made after it
+   * (lib/game/projectileEffects.ts, `behind`). Then the walk that updates the
+   * canister goes on to the newborn, which takes its first step at once
+   * (0x4A896B, `effects/child-first-update.md` § The two cases); otherwise it
+   * waits for the next `update` (`effects/gas-cloud.md` § Its first picture).
    */
-  gas(at: Point, cloud: GasCloud): void
+  gas(at: Point, cloud: GasCloud, reached: boolean): void
   /** …and something went into WATER here. Effect 0x0E, row 2: three bright
    * rings and a white cloud. Pass the WATER LINE, not where the thing is — the
    * engine's own arm snaps its y to the surface. */
@@ -235,12 +232,10 @@ export function createEffectField(random: Random = Math.random, night = false): 
     // which row) falls to the grenade's picture (lib/game/effects.ts).
     blast: (at, effect) =>
       void live.push(beginEffect(BLASTS.find((one) => one.id === effect) ?? BLAST_EFFECT, at)),
-    dust: (at) => void live.push(beginEffect(DUST_EFFECT, at)),
     landingDust: (at) => void live.push(beginEffect(LANDING_DUST_EFFECT, at)),
     fishSplash: (at) => void live.push(beginEffect(FISH_SPLASH_EFFECT, at)),
-    gas(at, cloud) {
+    gas(at, cloud, reached) {
       const born = beginEffect(GAS_EFFECTS[cloud], at)
-      const reached = live.some((one) => one.gas !== null)
       live.push(born)
       if (reached) advanceEffect(born, random)
     },

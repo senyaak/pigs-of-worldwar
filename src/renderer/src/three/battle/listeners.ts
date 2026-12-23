@@ -80,7 +80,9 @@ export const listen = (scene: SceneListeners): void => {
       // (lib/game/health.ts, `remove`).
       pigRemoved: ({ pig }) => squad.bury(pig),
       // …and on the proving ground a dummy's body comes back on at the start of
-      // a turn (lib/game/provingDummies.ts). The boots stay down.
+      // a turn (lib/game/provingDummies.ts), as a dead pig's does anywhere when a
+      // building it is still listed in breaks (lib/game/revival.ts). The boots
+      // stay down.
       stoodUp: ({ pig }) => squad.raise(pig),
       // A BANG SHAKES THE LENS, and this is the exe's own reaction to an
       // explosion — the only one it has (three/chase.ts, `SHAKE_REACH`).
@@ -98,6 +100,8 @@ export const listen = (scene: SceneListeners): void => {
       // it stopped, turned as it is (lib/game/wokenCrates.ts).
       crateStopped: ({ id, at }) => props.pose(id, at),
       crateCut: ({ id }) => airDropArt.cut(id),
+      // …and its first touch puffs, effect 6 (0x46661E, 0x4663CD).
+      crateThud: ({ at }) => jetpackArt.letGo(at),
       cameraReset: () => chase.reset(),
       // 34's target placed: the camera goes back from the targeting view
       // SNAPPING, `Camera::SetMode([game+0x51C], 1)` (0x493987) — it is

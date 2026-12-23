@@ -81,6 +81,9 @@ export interface ProjectileEffects {
   letGo(pack: Carrier): void
   /** It came down on the ground or on a body. */
   landed(carrier: Carrier): void
+  /** Whether anything stands behind it in the list, so that what its update makes now
+   * takes its own first in the same step (0x4A896B): a canister's cloud. */
+  behind(key: Carrier['key']): boolean
   /** Every projectile there is, after all of them have had this step. Before the
    * effects are walked. */
   update(carriers: readonly Carrier[]): void
@@ -138,8 +141,7 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
   /** In the order they were made. */
   const followed = new Map<Carrier['key'], Followed>()
 
-  /** Whether anything stands behind it in the list. */
-  const behind = (one: Followed): boolean => {
+  const standsBefore = (one: Followed): boolean => {
     let past = false
     for (const other of followed.values()) {
       if (past) return true
@@ -236,7 +238,7 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
     // Its update goes no further than the sink (0x435F8E..0x43600C): no age, no map.
     if (now.sinking) return
     if (one.due !== null && ageOf(now) >= TRAIL_BIRTH_AGE) {
-      const reached = behind(one)
+      const reached = standsBefore(one)
       hangOn(one, now, one.due).due = reached ? 1 : 0
     }
   }
@@ -255,6 +257,12 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
       if (!LANDING_FINISHES.has(carrier.kind) || one === undefined) return
       for (const { hung, seat } of one.chain) hung.seat = seatOf({ seat }, carrier)
       finishFirst(one, true)
+    },
+    behind(key) {
+      const one = followed.get(key)
+      if (one !== undefined) return standsBefore(one)
+      console.warn('projectileEffects: asked what stands behind a projectile it was never told of')
+      return false
     },
     update(carriers) {
       for (const one of carriers) if (!followed.has(one.key)) follow(one)

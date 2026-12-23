@@ -50,7 +50,11 @@ test.beforeEach(() => {
   plugged = []
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => plugged })
 })
-test.afterEach(() => {
+test.afterEach(async () => {
+  // The pad picked goes with the test: the module outlives it in the worker.
+  plugged = []
+  const { probePad } = await import('../src/renderer/src/input/pad')
+  probePad()
   delete (navigator as unknown as { getGamepads?: unknown }).getGamepads
   page.window = kept.window
   page.document = kept.document
@@ -425,7 +429,13 @@ test('R6 WHEN button 1 is pressed in the lobby THEN the game\'s pass runs at onc
   const { controller } = await import('../src/renderer/src/input/controller')
   const { PollAt, createNetSession } = await import('../src/renderer/src/ui/network/session')
   const { initPlayersScreen } = await import('../src/renderer/src/ui/network/playersScreen')
-  const session = createNetSession({ teams: () => [], random: () => 0, onStart: () => {}, onLost: () => {} })
+  const session = createNetSession({
+    teams: () => [],
+    random: () => 0,
+    sound: () => ({ mode: 1, master: 8, sfx: 8, voices: 1 }),
+    onStart: () => {},
+    onLost: () => {}
+  })
   await session.begin()
   // As main.ts wires the two.
   const lobby = initPlayersScreen({

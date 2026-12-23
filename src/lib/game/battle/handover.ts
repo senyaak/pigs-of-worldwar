@@ -21,6 +21,7 @@ import { pickupCap } from '../skipLadder'
 import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
 import { letIn } from './arrival'
+import { celebrate } from './celebration'
 import { handleLeavers } from './departure'
 import { handoverCounted, nextTurnBegins, roundStrip } from './roundStrip'
 import type { BattleCore } from './core'
@@ -275,6 +276,7 @@ const endGame = (core: BattleCore, won: boolean, end: EndCode): void => {
   // the tour owns the camera from here, and only `focus` would otherwise
   // clear it — which a battle that is over never reaches.
   state.aftermath = null
+  celebrate(core)
   emit({ kind: 'missionOver', won, end, turns: game.turn })
 }
 
@@ -369,7 +371,7 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   state.holding = pig.holding
   {
     const housing = indoors.inside(pig)
-    sights.rearm(pig.holding, housing ? mountBarrel(housing.mount, housing.kind) : null)
+    sights.rearm(pig.holding, housing ? mountBarrel(housing.mount, housing.kind) : null, housing !== null)
   }
   state.readying = 0
   // A charge belongs to the pig that started it: a turn handed over mid-hold
@@ -386,6 +388,7 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   // …and the turn clock's hold goes down with the turn (`Game::NextTurn`,
   // 0x48F591; lib/game/clockHold.ts).
   state.clockHold = ClockHold.Down
+  state.menuFire = null
   // …and the clock's tick is stopped, whatever was sounding (0x48F53F).
   stopTick(state.clockTick)
   state.minesLaid = 0

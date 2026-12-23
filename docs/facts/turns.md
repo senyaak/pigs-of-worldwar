@@ -132,6 +132,26 @@
   `lib/game/battle/doors.ts`, `lib/game/ejectPig.ts`;
   `unit/clockHold.spec.ts`, `unit/doorway.spec.ts`. `[exe]`
 
+- **53 MEDIC and 55 HIDE go off as the skill menu takes them, and never stop
+  the clock.** SELECT's own tail calls the fire routine for these two, with no
+  press of FIRE (0x493580, the byte map 0x493604, 0x4935E3, 0x4935E5); any
+  other skill is only taken in hand, 65 SKIP TURN among them. The turn is spent
+  with that: nothing else can be chosen. The press that raises the hold
+  (0x493B50) never runs, and neither does `Game::EndTurn`, so the clock runs on
+  from the choice to the next turn: through the gesture (mode 11), the wait
+  after it (13) and the look at each dying or hurt pig (15, 16). Running out on
+  the way it bounces once and stands at nought, and nothing else changes: the
+  heal or the bush still comes at the clip's end, and the turn passes on the
+  same fifteen quiet frames (0x48FFF9..0x4901E3, 0x4952BC). A blow on the pig
+  or its death ends the turn through `Game::EndTurn` and stops the clock, and a
+  map script's crate still holds it while it falls. The computer's 55 goes off
+  at its request, down the same tail (0x4906A7), and so on the first turn of a
+  battle too, when its pig is still in the disguise it started in and keeps it
+  (0x47D0C3). `turns/clock-hold.md` § 53 MEDIC and 55 HIDE;
+  `lib/game/menuFired.ts`, `lib/game/battle/menuFire.ts`,
+  `lib/game/battle/turnEnd.ts` (`clockRunsOn`); `unit/menuFired.spec.ts`.
+  `[exe]`
+
 - **The clock running out ends the turn at once, or after what the pig is
   doing.** It is once a turn: its sound plays then and not again
   (`[game+0x4F9]`, 0x48FFF9..0x490049, cleared at the next turn, 0x48F66A).
@@ -183,9 +203,10 @@
   that prints "RUN AWAY!!! %d" and counts, mode 12 (0x491879, WALK AWAY MODE in
   its table of names), and nothing ever enters it. A pig that has planted TNT
   runs in normal mode, on four seconds of the ordinary turn clock
-  (0x494598..0x494607). The turn clock stands in mode 13 because the turn's end
-  raises its hold (0x4944B0), not by the mode's number: 0x4900FF only puts off
-  a run-out that comes in modes 11 to 16. `turns/mode-machine.md`,
+  (0x494598..0x494607). The turn clock stands in mode 13 because its hold is
+  up — `Game::EndTurn` raises it (0x4944B0), or the press before it had — and
+  not by the mode's number: with the hold down it runs there. 0x4900FF only puts
+  off a run-out that comes in modes 11 to 16. `turns/mode-machine.md`,
   `turns/clock-hold.md`; `lib/game/walkAway.ts` (where the modes are listed by
   number; `walkAway` is this code's own name for mode 13's wait),
   `lib/game/battle/stillness.ts`, `lib/game/battle/turnEnd.ts`,
@@ -409,8 +430,8 @@
   - **a drum**: landed on (0x477608..0x477611), and its side is passed;
   - **CRATE1 and CRATE4**: taken in passing, the canopy as it was (0x4776B4),
     unless all fifteen slots are full: then landed on (0x4775EF..0x477606), and
-    its side passed with nothing taken. A crate under a canopy of its own is
-    handed over with no look at the slots, and is gone (0x466690);
+    its side passed with nothing taken. A crate that nothing has touched since
+    its own drop is handed over with no look at the slots, and is gone (0x466690);
   - **CRATE2 and the promotion point**: never landed on, taken in passing;
   - **a projectile**, of any kind, since the pairing asks nothing of a body's
     type (`movement/pairing.md`): it is awake from its birth (0x4322BF) and

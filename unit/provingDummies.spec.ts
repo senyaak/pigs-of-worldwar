@@ -25,6 +25,8 @@ interface Bench {
   dummy: Pig
   flying: Set<Pig>
   heard: BattleEvent[]
+  /** Whom the mounts have let go of (lib/game/indoors.ts, `clear`). */
+  outside: (Pig | undefined)[]
   poison: ReturnType<typeof createPoison>
   anim: ReturnType<typeof createAnim>
   standUp(): void
@@ -46,10 +48,11 @@ function bench(): Bench {
     heard.push(event)
   }
   const flying = new Set<Pig>()
+  const outside: (Pig | undefined)[] = []
   const poison = createPoison({ training: false }, emit)
   const anim = createAnim([])
   const dummies = createProvingDummies(
-    { game, anim, poison, tumbles: { has: (pig) => flying.has(pig) } },
+    { game, anim, poison, tumbles: { has: (pig) => flying.has(pig) }, indoors: { clear: (pig) => outside.push(pig) } },
     emit
   )
   return {
@@ -57,6 +60,7 @@ function bench(): Bench {
     dummy: game.players[1].pigs[0],
     flying,
     heard,
+    outside,
     poison,
     anim,
     standUp: dummies.standUp
@@ -75,7 +79,7 @@ const lay = (pig: Pig): void => {
 }
 
 test('a finished death stands up as it started: its place, its facing, its class', { tag: '@nodata' }, () => {
-  const { dummy, heard, poison, anim, standUp } = bench()
+  const { dummy, heard, outside, poison, anim, standUp } = bench()
   poison.afflict(dummy)
   anim.playOnce(dummy, ANIM.DROWNING)
   lay(dummy)
@@ -90,6 +94,7 @@ test('a finished death stands up as it started: its place, its facing, its class
   expect(dummy.carrying).toEqual(outfit(GUNNER))
   expect(dummy.holding).toBeNull()
   expect(dummy.gone).toBe(false)
+  expect(outside, 'not in the mount it may have died in').toEqual([dummy])
   expect(poison.poisoned(dummy), 'a fall poisoned is not carried back up').toBe(false)
   expect(anim.wornBy(dummy)).toMatchObject({ index: ANIM.IDLE, once: false })
   // Silent on the poison: nothing is healed, so nothing floats (lib/game/poison.ts).

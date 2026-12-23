@@ -21,7 +21,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '../app'
 import { press, release, weaponOut } from '../controller'
 import { openBattle } from '../load'
-import { AUTHORED_HEIGHT, LAYOUT } from '../../src/renderer/src/ui/hud/layout'
+import { LAYOUT } from '../../src/renderer/src/ui/hud/layout'
 
 const BAZOOKA = 29
 const GRENADE = 19
@@ -47,8 +47,8 @@ const charging = (page: Page): Promise<number | null> =>
 /**
  * The RED texels in the left `LENS_ONLY` columns of the lens's box on the
  * dashboard canvas — `pcpie4` is 32×32 at `LAYOUT.gauge.lens` off the gauge's
- * corner, and the gauge is centred along the bottom of the 480-tall authored
- * screen (ui/hud/instruments.ts). Red is a texel whose red channel is bright
+ * corner, and the gauge is centred along the bottom of the
+ * picture (ui/hud/instruments.ts). Red is a texel whose red channel is bright
  * and at least twice either other: the disc, and not the brass of the gauge or
  * of the lens's own ring.
  *
@@ -56,22 +56,16 @@ const charging = (page: Page): Promise<number | null> =>
  */
 const redInLens = (page: Page): Promise<number> =>
   page.evaluate(
-    async ({ authored, gauge, lens, only }) => {
+    async ({ gauge, lens, only }) => {
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
       )
       const canvas = document.getElementById('battle-hud') as HTMLCanvasElement
       const context = canvas.getContext('2d')
       if (!context) throw new Error('the dashboard canvas has no 2d context')
-      const scale = canvas.height / authored
-      const viewWidth = canvas.width / scale
-      const gaugeX = Math.round((viewWidth - gauge.width) / 2)
-      const gaugeY = authored - gauge.height - gauge.bottom
-      const x = Math.round((gaugeX + lens.x) * scale)
-      const y = Math.round((gaugeY + lens.y) * scale)
-      const width = Math.round(only * scale)
-      const height = Math.round(32 * scale)
-      const pixels = context.getImageData(x, y, width, height).data
+      const x = Math.round((canvas.width - gauge.width) / 2) + lens.x
+      const y = canvas.height - gauge.height - gauge.bottom + lens.y
+      const pixels = context.getImageData(x, y, only, 32).data
       let red = 0
       for (let i = 0; i < pixels.length; i += 4) {
         const [r, g, b, a] = [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
@@ -80,7 +74,6 @@ const redInLens = (page: Page): Promise<number> =>
       return red
     },
     {
-      authored: AUTHORED_HEIGHT,
       gauge: { width: LAYOUT.gauge.width, height: LAYOUT.gauge.height, bottom: LAYOUT.gauge.margin.bottom },
       lens: LAYOUT.gauge.lens,
       only: LENS_ONLY
@@ -106,8 +99,7 @@ async function chargedLens(page: Page, skill: number): Promise<number> {
 test('the bazooka lights the lens: the whole red disc is drawn', async ({ app }) => {
   // exe: library/lens.md, 0x457FF5 — 29 has the gauge byte, and is outside 19..26.
   const red = await chargedLens(app.page, BAZOOKA)
-  // The disc's left part: measured at 287 on a canvas at scale 1.49, about 130
-  // authored texels; the floor leaves room for a smaller window.
+  // The disc's left part: about 130 texels; the floor is well under it.
   expect(red, 'red in the lens box with 29 in hand').toBeGreaterThan(50)
   expect(app.errors()).toEqual([])
 })

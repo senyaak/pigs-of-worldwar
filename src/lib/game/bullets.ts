@@ -25,6 +25,7 @@ import type { Freeze } from './freeze'
 import type { Cadence, Projectile, Shot } from './projectile'
 import { contains } from './orientedBox'
 import { PIG_HALF, pigBoxOn } from './pigBox'
+import { boxesMet } from './boxesMet'
 import type { Obstruction } from './obstacles'
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { AIM_UNITS } from './aim'
@@ -47,10 +48,10 @@ import type { TerrainQuery } from './terrain'
 import type { Emit, PigId, ShotEnd } from './events'
 import { HitBy } from './face/hit'
 import { ENDS_ON_A_MINE, bodied, mineTouching } from './bodyTouch'
-import type { Canopies } from './bodyTouch'
+import type { Canopies, CrateContact } from './bodyTouch'
 import { touchesDroplet } from './droplet'
 import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
-import type { SphereBody } from './projectileBody'
+import type { ProjectileBody, SphereBody } from './projectileBody'
 import { sightSphere } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import { shoveRound } from './shellShove'
@@ -143,6 +144,9 @@ export interface BulletWorld {
   query: TerrainQuery
   /** The map's boxes, so it cannot fly through a wall either. */
   obstacles: Obstruction
+  /** …nor through a crate, which this engine keeps out of its collision world
+   * (lib/game/bodyTouch.ts). Optional the way `soak` is: a bare spec has none. */
+  crates?: CrateContact
   /** What hides the 15 ROCKET or a flame from a blast's sweep
    * (lib/game/blastSight.ts, `shoveRound`). Optional the way
    * `BlastWorld.sight` is. */
@@ -414,6 +418,13 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
      * meets take only its burst (lib/game/rocket.ts, `goesOffOnTouch`). */
     const own = projectileOf(shot.skill)
     const touchHurts = own === null || !goesOffOnTouch(own.kind)
+    /** The round's own body: its kind's collider, turned to its flight as every
+     * gun's row is (lib/game/projectileBody.ts). A gun's round and a dart are the
+     * null point, a flame a sphere of 64, the 15 ROCKET a box of 64. */
+    const shape: ProjectileBody =
+      own === null
+        ? { point: { x: shot.x, y: shot.y, z: shot.z } }
+        : bodyOf(own.kind, shot, flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? UNTURNED)
     /**
      * **…and whatever BOX stopped it takes the hit, if that box is something
      * that breaks.**
@@ -423,30 +434,38 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
      * and a target, and a box that only stopped the round left the dummy to the
      * point test below, which the round never reached. So the box is asked WHICH
      * record it is: a bullet is stopped by geometry, and the geometry's owner
-     * takes the damage.
+     * takes the damage. The first one alone: the touch puts the round in state
+     * 6, and its handler does nothing for another after that (0x4382C2).
      */
-    const stopper = world.obstacles.stopper(shot.x, shot.y, shot.z)
-    if (stopper !== null && !clearsCarrier(shot.carrier, stopper, shot.age)) {
-      const at = standing.findIndex((one) => one.id === stopper)
-      if (at >= 0 && world.present(stopper) && touchHurts) breakInto(at, shot.skill)
+    const stopper = boxesMet(world.obstacles, shape).find(({ id }) => !clearsCarrier(shot.carrier, id, shot.age))
+    if (stopper !== undefined) {
+      const at = standing.findIndex((one) => one.id === stopper.id)
+      if (at >= 0 && world.present(stopper.id) && touchHurts) breakInto(at, shot.skill)
       // A HULL takes the round's own row whole, if its kind hurts one
       // (`Projectile::OnHit` 0x43832D, lib/game/hullDamage.ts).
-      if (world.hulls) world.hulls.shot(stopper, shot.skill)
+      if (world.hulls) world.hulls.shot(stopper.id, shot.skill)
       return 'hard'
     }
-    // …and another PROJECTILE, the round's own body against it: its kind's
-    // collider, turned to its flight as every gun's row is
-    // (lib/game/projectileBody.ts).
+    // …and a CRATE, a body like any other (0x4382EB → 0x438462): the round ends
+    // on it, and one still under its canopy drops (0x4665B1).
+    // `[gap]` it takes nothing from the round: senyaak/pigs-of-worldwar#754.
+    if (world.crates !== undefined) {
+      const crate = world.crates.touching(shape)
+      if (crate !== null) {
+        world.crates.touched(crate.id)
+        return 'hard'
+      }
+    }
+    // …and another PROJECTILE.
     if (own !== null) {
-      const body = bodyOf(own.kind, shot, flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? UNTURNED)
       // A LAID MINE: a gun's round, a dart or a flame that touches one ends
       // there and the mine stays (0x438429 → 0x43845C; the mine's own handler
       // does nothing to it, `weapons/projectile-contacts.md` § Meeting another
       // projectile). The 15 ROCKET passes on.
-      if (world.laid !== undefined && ENDS_ON_A_MINE.has(own.kind) && mineTouching(body, world.laid()) !== null) return 'hard'
+      if (world.laid !== undefined && ENDS_ON_A_MINE.has(own.kind) && mineTouching(shape, world.laid()) !== null) return 'hard'
       // …and a fire-rain DROPLET: any round that touches one goes off there
       // (lib/game/droplet.ts).
-      if (world.droplets !== undefined && touchesDroplet(body, world.droplets())) return 'hard'
+      if (world.droplets !== undefined && touchesDroplet(shape, world.droplets())) return 'hard'
     }
     for (const pig of bodied(world.pigs(), world.blast?.buildings)) {
       // Never the shooter's own body: the muzzle test in `fire` made the

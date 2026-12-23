@@ -31,6 +31,7 @@ import type { Heals } from '../../src/lib/game/healing'
 import type { Sights } from '../../src/lib/game/sights'
 import type { Anim } from '../../src/lib/game/anim'
 import type { Pig } from '../../src/lib/game/game'
+import { firesFromMenu } from '../../src/lib/game/menuFired'
 import { TargetPress } from '../../src/lib/game/targeting'
 
 /** The classes, by the name the repo uses for each — 0..16, the whole of
@@ -77,7 +78,7 @@ export type Route =
   /** …and the same family with a gauge: the press started it FILLING, and the
    * throw comes on the release. */
   | 'gauge'
-  /** The four that answer the press themselves. */
+  /** The four that light no shot of their own. */
   | 'heal'
   | 'steal'
   | 'hide'
@@ -120,7 +121,9 @@ export function pigOf(pigClass: number): Pig {
 }
 
 /**
- * Press FIRE with `skill` in hand and answer which door it went through.
+ * Press FIRE with `skill` in hand and answer which door it went through — or,
+ * for the two the skill menu fires, take it out of the menu
+ * (lib/game/menuFired.ts).
  *
  * The pig is a real one of `pigClass` so its own kit is what it holds; a
  * skill it does not carry is put in its hand anyway, because what is under
@@ -190,6 +193,10 @@ export function press(pigClass: number, skill: number, seated = false): Route {
   })
   const pig = pigOf(pigClass)
   pig.holding = skill
+  if (firesFromMenu(skill)) {
+    attack.chosen(pig, skill)
+    return route ?? 'inert'
+  }
   attack.press()
   const answered = attack.begin(pig, skill)
   if (answered === 'skip') return 'skip'

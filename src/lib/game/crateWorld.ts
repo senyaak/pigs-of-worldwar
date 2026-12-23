@@ -17,7 +17,7 @@ import type { PickupBody, WokenCrateWorld } from './wokenCrates'
 
 export interface CrateBattle extends Pick<WokenCrateWorld, 'ground' | 'isWater' | 'pigs' | 'rand'> {
   scenery: Scenery
-  airDrops: Pick<AirDrops, 'live' | 'taken'>
+  airDrops: Pick<AirDrops, 'live' | 'taken' | 'touched'>
   /** The buildings and the vehicles, one of which may be in the air. */
   mounts(): ReturnType<Indoors['all']>
   /** The breakables awake (lib/game/wokenPieces.ts). */
@@ -32,7 +32,7 @@ export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
   const { scenery, airDrops, ground, isWater, pigs, rand } = battle
 
   const descentOf = (id: PickupBody['id']): Descent | undefined => airDrops.live().find((one) => one.id === id)
-  /** One whose canopy was cut is where its fall has it, over where it was to rest. */
+  /** One whose canopy is gone is where its fall has it, over where it was to rest. */
   const inTheAir = (body: PickupBody, descent: Descent): PickupBody => ({
     ...body,
     at: { ...body.at, y: descent.drop.y }
@@ -80,6 +80,9 @@ export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
       const descent = descentOf(id)
       scenery.lift(id)
       if (descent === undefined) return 0
+      // The blast's contact is a touch as any body's is, queued ahead of its push
+      // (0x40A296; 0x4665B1).
+      airDrops.touched(id)
       airDrops.taken(id)
       return descent.drop.vy * FRAME_SECONDS
     },

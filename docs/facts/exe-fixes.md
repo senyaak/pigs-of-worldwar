@@ -289,6 +289,29 @@ and a mistake in it stops it. The remake handles every defect the same way
   `[exe-fix]` The patch `rethinkTarget` puts the think's test into the
   re-think: with nobody to target the pig gives its turn up as on any other
   empty list (0x4447CE), and presses SKIP TURN.
+- **A dead pig still on a building's list gets up when the building breaks**, and
+  dies again at the turn's end. The putter-out 0x46A5B0 writes state 0
+  (0x46A5EB) without reading what the pig was in, and its two callers, a
+  building's finish (0x43F69E) and a vehicle's (0x49A1CE), do not ask either. A
+  pig is on the list of a mount it is not in through two more defects, both
+  below: going from a building into a vehicle, and being hurt while it climbs in.
+  In a network game a departed player's seated pig comes by the same road: the
+  departure writes state 8 over it and leaves it listed (0x499170..0x499198).
+  Source: `objects/dead-pig-put-out.md`; #845.
+
+  The core builds the defect ([buildings.md](buildings.md) § A building breaks):
+  `lib/game/revival.ts`, `lib/game/wreck.ts`, pinned by
+  `unit/deadPutOut.spec.ts` and `e2e/002/dead-pig-put-out.spec.ts`.
+
+  One end of it is left out: the exe can **stall**. When the pig the turn-end
+  pass has just killed is got up by its own death's blast, mode 15 waits for a
+  dead pig that is alive (0x49197C..0x4919B0), and nothing moves the battle on.
+  Whether the exe ever gets there is a race that is not settled
+  (`objects/dead-pig-put-out.md` § What is still open), so in the core the watch ends with the pig on its
+  feet (`watchedDone` in `lib/game/battle/hurtWatch.ts`) and the turn is handed on.
+
+  `[exe-fix]` The patch `deadPutOut` makes the putter-out pass over a pig in
+  state 6, 7 or 8: a dead one stays dead, and a living one is put out as before.
 
 ## Defects built as the exe has them
 
@@ -312,6 +335,12 @@ and a mistake in it stops it. The remake handles every defect the same way
   `army/header-fields.md`; #805. Built as the exe has it: `takeEngineSound` in
   `audio/armySound.ts`, pinned by `unit/armySound.spec.ts`. The patch of the
   defect above mends this one too. None is written.
+- **A battle's end drops the pause menu's half steps.** The pause menu moves
+  MASTER and SFX by 5 out of 100, and the battle's end stores a tenth of them,
+  the rest cut off (0x430A60..0x430AA7). So 85 comes back as 80, and a battle
+  left at 5 comes back silent. Source: `army/header-fields.md`; #696. Built as
+  the exe has it: `settingsOf` in `lib/game/volumeControl.ts`, pinned by
+  `unit/armySound.spec.ts`. No patch is written.
 - **MASTER moved on OPTIONS turns the front end's music up.** The step sets the
   music's level again, so that the piece playing follows the new MASTER, but
   at 100 (0x42B44F..0x42B451) where the piece's own level is 60 (0x426D43,
@@ -360,6 +389,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   `army/campaign-lap.md` § 1; #706. Built as the exe has it: `endFallen` in
   `lib/game/missionStep.ts`, pinned by `unit/campaignLap.spec.ts` R6. No
   patch is written.
+- **The newspaper's worst page starts its stories one short.** A win that
+  counts four or five pigs lost adds 16 to the position mod 4 where the other
+  pages add 1, 5, 9 and 13 (0x45C7FB; 0x45C74D, 0x45C77B, 0x45C7A6, 0x45C7D0).
+  So it can print `text16`, a story of the three-lost page, and `text20` is
+  never printed. Source: `pigmap/notes.md` § The variant; #887. Built as the
+  exe has it: `lossPage` in `lib/game/newspaper.ts`, pinned by
+  `unit/newspaper.spec.ts` R1. No patch is written.
 - **The water stays green after a swamp map.** The grid's colour byte is
   written 0x1F only on a map with a tile of masked type 11 (dll 0x1000B3CB, its
   one writer) and nothing clears it, the DLL living until the program ends:
@@ -452,10 +488,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   0x445C8F). Source: `ai/shot-arm.md` § The heavy family's second try; #635.
   Built as the exe has it: the remake computes no `close`. No patch is
   written.
-- **Possibly: the medicine ball for a friend is priced with the shot's side
-  sense** (0x447640(1), 0x442E69): 1000 more for every enemy near the friend
-  and 1000 less for every friend there. Source: senyaak/pigs-disasm#303; #441.
-  Built as the exe has it in `lib/game/healPrice.ts` (#565).
+- **The medicine ball for a friend is priced and aimed with the shot's side
+  sense.** The heal's price counts the pigs round the friend by the routine a
+  shot uses, and hands it the shot's side (0x442E69, 0x447640). So the throw is
+  worth 1000 more for every enemy within 1536 of the friend and 1000 less for
+  every pig of the medic's own, and the ball is lobbed at the middle of the
+  friend and those enemies (0x4478E0..0x447914, 0x445A00..0x445A57), whom its
+  burst heals with it. The routine's other side, which it never passes here,
+  counts and sums the medic's own pigs (0x4477EF..0x447815). Source:
+  `ai/shot-arm.md` § 33 MEDICINE BALL (senyaak/pigs-disasm#372); #441, #830.
+  Built as the exe has it: `priceHeal` and `healPoint` in
+  `lib/game/healPrice.ts`, pinned by `unit/healPrice.spec.ts` and
+  `unit/grunt.spec.ts`. No patch is written.
 - **Possibly: plan kind 0x200 compares raw health with points**
   (0x443589..0x4435BA). Source: senyaak/pigs-disasm#303; #441. Built as the
   exe has it in `lib/game/vehiclePrice.ts` (#566).
@@ -484,10 +528,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   hand, the aim-up key pressed, until the turn ends: no gesture and no heal.
   Source: `ai/late-drop.md` § The fire's pitch step (senyaak/pigs-disasm#905);
   #611. Built as the exe has it: the brain hands the fire the throw's aim
-  (`lib/game/grunt.ts`), the fire waits on the pitch (`lib/game/fireStep.ts`),
-  pinned by `unit/computerFire.spec.ts`; the remake's sights still hold such
-  a weapon at 0x200 ([computer-walk.md](computer-walk.md) § The turn round
-  it). No patch is written.
+  (`lib/game/grunt.ts`), the fire waits on the pitch (`lib/game/fireStep.ts`)
+  and the sights hold the aim at 0 (`lib/game/sights.ts`), pinned by
+  `unit/computerFire.spec.ts` and `unit/aimless.spec.ts`. No patch is
+  written.
 - **A computer's charge pushed below 0 by its aim error comes back full**:
   the clamp at 0x446EC9 is unsigned. Source: PR #459.
 - **Possibly: the ground walk misses ground a segment dips under between two
@@ -577,10 +621,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   building's occupant list.** 0x43F880 is not called, so the building still
   counts the pig and stays its side's. A full building stays full, and
   breaking the building later puts the pig out of the vehicle, out of
-  another building, or with a hop where it stands (0x43F68F → 0x46A5B0). A
-  pig listed there and climbing back in is listed twice (0x43F7F0). As placed,
-  no vehicle stands within 1024 of any building on the 61 POGs; a driver can
-  bring one up. Source: `objects/building-to-vehicle.md`
+  another building, or with a hop where it stands (0x43F68F → 0x46A5B0), a dead
+  one too (the patch `deadPutOut`, above). A pig listed there and climbing back
+  in is listed twice (0x43F7F0). As placed, no vehicle stands within 1024 of any
+  building on the 61 POGs; a driver can bring one up. Source: `objects/building-to-vehicle.md`
   (senyaak/pigs-disasm#304, #305); #438. Built as the exe has it: the
   occupant lists of `lib/game/indoors.ts`, `goIn` and `remove`, and the
   finish in `lib/game/wreck.ts`.
@@ -698,6 +742,24 @@ and a mistake in it stops it. The remake handles every defect the same way
   Built as the exe has it: `MenuPad` in `lib/game/menuPad.ts`, pinned by
   `unit/menuPad.spec.ts` R3 and `e2e/001/pad-menus.spec.ts`
   ([input.md](input.md) § The joystick in the menus). No patch is written.
+- **The menus' joystick has PAUSE and word 15 the wrong way round.** The
+  front end's own controller sets JOY BUTTON 10 on PAUSE and JOY BUTTON 9 on
+  the word with no name, 15 (0x45DDD8, 0x45DDE1), where the bindings in force
+  have 9 on PAUSE and 10 on 15 (0x482417, 0x482420). It keeps them after a cold
+  start and after entry mode 3, the way back from DEMO MODE, which the shipped
+  game never plays (`[host+0x488]`, 0x47E817..0x47E821), until a battle
+  (0x42702C, 0x4271AA), a button bound on CONTROLLER SETUP (0x42E2FD) or a LOAD
+  with nothing rebound (0x42C4D8) gives it the ones in force. The controller of the
+  films and the results page, `[0x520888]`, keeps them always (built at
+  0x45D326, 0x47E4CC, 0x47F553). Nobody can see it: the menus ask neither word
+  for anything, and either button only holds off the next press
+  (0x418376..0x4183EF); a film ends on any bit (0x480870); the results page asks
+  FIRE and ACTION alone (0x48526D, 0x485291). A battle's controllers get the right ones
+  (0x485B72, 0x485CFE). Source: `frontend/control-bindings.md`; #802. Built as
+  the exe has it: `CONTROLLER_PAD_DEFAULTS` in `lib/game/controlBindings.ts`,
+  pinned by `unit/battlePad.spec.ts` R3 ([input.md](input.md) § The joystick in
+  the menus). The masks a patch would write are 0x0100 and 0x0200. None is
+  written.
 - **The joystick ignores the lobby's typing lock.** While a line is typed on
   NETWORK: PLAYERS, or an address on NETWORK: CONNECT, the window keeps every
   key from the menu (0x47EC1B, 0x47EC0A); the joystick's poll asks neither flag
@@ -870,10 +932,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   compared with the wrong edge of the two (0x405DF4; the second axis has it
   right, 0x405D8A). So the area the test weighs is too large there, and it can
   name another face as the one touched. Whether the two touch does not change,
-  so a blast catches exactly what it would have, and the player sees nothing of
-  it. Source: `movement/box-sphere.md` § The face routine, 0x405C80; #677. The
-  remake's test answers only whether they touch, so it has no area to get wrong:
-  `sphereTouches` in `lib/game/orientedBox.ts`. No patch is written.
+  so a blast catches exactly what it would have; a grenade off a box's edge can
+  leave it a little askew. Source: `movement/box-sphere.md` § The face routine,
+  0x405C80; #677. Built as it is where the face is read, a thrown lob's bounce:
+  `sphereContact` in `lib/game/sphereContact.ts` (#880), pinned by
+  `unit/sphereContact.spec.ts`; the test that answers only whether they touch
+  has no area to get wrong (`sphereTouches` in `lib/game/orientedBox.ts`). No
+  patch is written.
 - **A MULTI-PLAYER pig's typed name stays with its slot through SWAP
   POSITION.** The swap exchanges the two pigs' records whole (0x42BCEA..
   0x42BD59), but the five "renamed by hand" bytes `0x51A878 + 5t` it leaves
@@ -1016,6 +1081,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `unit/networkLink.spec.ts` ([network-battle.md](network-battle.md)). No patch
   is written: it would have to say where and how a message that arrives is
   shown in a battle, and the exe has no picture of one.
+- **The battle's chat line leaves the middle of a larger screen.** It is
+  printed centred on (320, 240), written as two constants (0x45B838, 0x45B840),
+  where the battle's other centred words take the screen's own halves
+  (0x45BEA9, 0x45AA54). At 640x480 that is the middle; at 800x600 and 1024x768
+  the line stands left of it and above it, and a long one runs off the left
+  edge first. Source: `frontend/network-chat.md` § The battle: typing;
+  #873. Built as the exe has it: `CHAT_LINE` in `ui/hud/chatLine.ts`, pinned by
+  `unit/dashboardAnchors.spec.ts`. A patch would take the halves of the screen's
+  size. None is written.
 - **Small letters typed in a battle come out as slivers and accents.** The
   network battle's chat line prints what is typed as it was typed
   (0x45B80A..0x45B875), where the lobby's box makes capitals of it (0x431D90),

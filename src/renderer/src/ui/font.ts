@@ -40,7 +40,7 @@ const GLYPH_SHIFT = 0x1f
  * say the shipped build always has that flag, so the 3 was the game's spacing
  * everywhere. It is the FRONTEND's: the same `[0x51F120]` is what turns on the
  * 1024→640 squeeze of every coordinate (0x41ADB0), and the pause menu — which
- * is drawn during a mission — writes its panel in plain 640-space pixels
+ * is drawn during a mission — writes its panel in the screen's own pixels
  * (±0x82 by ±0x96 of the screen centre, 0x454876). Both cannot be true at
  * once, so the flag is CLEAR in a mission: the battle's letters carry no
  * tracking, and `loadFont` with no metrics at all is exactly what they are.
@@ -147,14 +147,18 @@ async function painted(
  * purpose: the exe's own floating numbers are not letters at all but effect
  * particles with a colour on them, and a heal's is the fixed one
  * (lib/game/damage.ts). Nothing else recolours text.
+ *
+ * `atlas` is another picture of the same glyphs to cut them from, in place of
+ * the font's own `.BMP`, drawn in its own colours (ui/debriefLetters.ts).
  */
 export async function loadFont(
   name: string,
-  options?: { colour?: [number, number, number]; metrics?: Metrics; stretch?: number }
+  options?: { colour?: [number, number, number]; metrics?: Metrics; stretch?: number; atlas?: ImageBitmap }
 ): Promise<Font> {
   const result = await window.api.loadFont(name)
   if (!result.ok) throw new Error(result.error)
   const { atlas, table } = result.font
+  if (options?.atlas) return makeFont(result.font.name, options.atlas, table, options.metrics, options.stretch)
   const pixels = new Uint8ClampedArray(atlas.rgba.byteLength)
   pixels.set(atlas.rgba)
   const image = new ImageData(pixels, atlas.width, atlas.height)

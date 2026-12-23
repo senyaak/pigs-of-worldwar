@@ -170,7 +170,8 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   (0x4C27AE, `weapons/fire/projectile-pose.md`). So it reaches 64 ahead and
   behind and 32 to either side, past the pig's own box
   ([shell-contacts.md](shell-contacts.md); `packBody`, `lib/game/jetpack.ts`).
-  The engine tests the map's boxes and the crates at the pack's centre, along
+  The map's boxes and the crates it touches with the same box: a wall 20 to the
+  side of its line bursts it. The engine tests all three along
   the frame's move in `LOB_STEP` pieces (`lib/game/bodyTouch.ts`, `bodyMet`).
 - `[exe]` **Only the pack touches**: the pilot's body is out of the physics
   for the ride (0x47C877), so a pig sunk into the rider is not met, and the

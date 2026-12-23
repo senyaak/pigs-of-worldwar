@@ -187,16 +187,10 @@ export interface Obstruction {
    * shot really is stopped by the world; this is the object half of that.
    */
   solid(x: number, y: number, z: number): boolean
-  /**
-   * …and WHICH record stopped it, or null for nothing in the way.
-   *
-   * A bullet needs the id, not the yes/no: half the boxes on a map belong to
-   * something BREAKABLE, and a shot that is swallowed by a dummy's collider
-   * without hurting the dummy is a shot that hit and did nothing. Play found
-   * exactly that — "пуля врезается в манекен и ничего не происходит"
-   * (lib/game/bullets.ts).
-   */
-  stopper(x: number, y: number, z: number): number | null
+  /** Every box filed within `reach` of (x, z), each once: what a projectile's
+   * body is held against (lib/game/boxesMet.ts), which says WHICH record
+   * stopped it. */
+  around(x: number, z: number, reach: number): Obstacle[]
   /**
    * The top a FALLING body comes down on here — `standOn`'s with no reach, the
    * highest face at or below the feet — with which way that face looks and
@@ -235,7 +229,7 @@ export const NO_OBSTACLES: Obstruction = {
   standOn: () => null,
   blocks: () => false,
   solid: () => false,
-  stopper: () => null,
+  around: () => [],
   roof: () => null,
   touches: () => []
 }
@@ -607,8 +601,8 @@ export class ObstacleField implements Obstruction {
 
   /**
    * Every live box filed anywhere within `reach` of (x, z), each once — for a
-   * body bigger than a cell, which a driven HULL is (lib/game/hullBody.ts):
-   * its nose can be in a cell its centre is not.
+   * body that can be in a cell its centre is not: a driven HULL
+   * (lib/game/hullBody.ts), a projectile (lib/game/boxesMet.ts).
    */
   around(x: number, z: number, reach: number): Obstacle[] {
     const from = this.cell(x - reach, z - reach)
@@ -853,6 +847,7 @@ export class ObstacleField implements Obstruction {
     return this.stopper(x, y, z) !== null
   }
 
+  /** …and WHICH record's box the point is in, or null for none. */
   stopper(x: number, y: number, z: number): number | null {
     for (const obstacle of this.near(x, z)) {
       if (holds(obstacle, x, y, z)) return obstacle.id
@@ -946,12 +941,10 @@ export function withPigs(field: Obstruction, pigs: PigBody[], at?: PigBody): Obs
       if (field.blocks(x, z, footY, reach)) return true
       return inTheWay.some((pig) => bodiesOverlap(pig, { x, y: footY, z }))
     },
-    // The pigs are not part of this one: a bullet resolves a body itself, so
-    // that it can hurt it (three/shots.ts).
+    // The pigs are not part of these two: a round is resolved against a pig by
+    // its own test, so that it can hurt it (lib/game/bullets.ts).
     solid: (x, y, z) => field.solid(x, y, z),
-    // A PIG is not a record and has no id, so it can never be the stopper: a
-    // bullet is resolved against bodies by its own test (lib/game/bullets.ts).
-    stopper: (x, y, z) => field.stopper(x, y, z),
+    around: (x, z, reach) => field.around(x, z, reach),
     roof: (x, z, footY) => field.roof(x, z, footY),
     // …nor is one a wall in the AIR: what a flight makes of another pig is
     // lib/game/battle/pigMeeting.ts's.

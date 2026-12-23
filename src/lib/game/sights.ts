@@ -61,6 +61,10 @@ export interface SightsFrame {
    * other frame in the game.
    */
   barrel?: readonly [number, number] | null
+  /** Whether the pig sits in a vehicle or a building, whose aim is the mount's
+   * (0x46A8A4..0x46A8D5): a weapon that does not aim is put to 0 only on foot.
+   * Absent for a pig on its feet, as `barrel` is. */
+  inside?: boolean
   /** What the scope's ray answers this frame (0x4A0550, lib/game/scopeRay.ts):
    * the distance to the first body down the sights, or `NOTHING_HIT`. Only
    * the zoom reads it (lib/game/zoom.ts). */
@@ -87,8 +91,12 @@ export interface Sights {
    */
   nudge(units: number): void
   /** A new weapon is in hand: it comes up pointing where its own record says —
-   * a rifle level, a grenade already lobbing at 45°. */
-  rearm(holding: number | null, barrel?: readonly [number, number] | null): void
+   * a rifle level, a grenade already lobbing at 45°, and on foot one whose
+   * record does not aim at 0. The exe puts that one to 0 at its draw's end
+   * (`ai/late-drop.md` § The fire's pitch step, 0x46E7E0..0x46E7EE, 0x46A942);
+   * it is so here from the draw's start, `Pig::MayAct` keeping every reader of
+   * the aim out of the draw. `inside` as in `SightsFrame`. */
+  rearm(holding: number | null, barrel?: readonly [number, number] | null, inside?: boolean): void
   /**
    * How far the pig TURNS this frame on the sights' account: the scope's own
    * sideways step from the turn keys, plus what the stick turned it by.
@@ -190,8 +198,9 @@ export function createSights(): Sights {
     nudge(units) {
       nudged += units
     },
-    rearm(holding, barrel = null) {
+    rearm(holding, barrel = null, inside = false) {
       aim = createAim(holding, barrel)
+      if (!inside && !weaponOf(holding).aims) aim.angle = 0
     },
     turnStep({ holding, mayAct, firing, turning, delta }) {
       const sighted = held && mayAct && isGun(holding)
@@ -211,7 +220,7 @@ export function createSights(): Sights {
       stickTurned = 0
       return swung + turned
     },
-    advance({ holding, mayAct, firing, walkKeys, stick, delta, barrel = null, ray }) {
+    advance({ holding, mayAct, firing, walkKeys, stick, delta, barrel = null, inside = false, ray }) {
       const sighted = held && mayAct && isGun(holding)
       // NOTHING moves the sights of a pig that may not act. `Pig::ChangeAimAngle`
       // (0x46a7f0) calls `Pig::MayAct` before it does anything and bails when
@@ -235,6 +244,10 @@ export function createSights(): Sights {
         aim.angle = clampAim(holding, aim.angle + nudged, barrel)
         handed += nudged
       }
+      // On foot any change asked of a weapon that does not aim puts it to 0
+      // (0x46A8E0, 0x46A942): one got out of a mount with, whose aim the mount
+      // had, included.
+      if (!inside && mayAct && !weapon.aims && (push !== 0 || nudged !== 0)) aim.angle = 0
       nudged = 0
 
       const frames = delta / FRAME_SECONDS

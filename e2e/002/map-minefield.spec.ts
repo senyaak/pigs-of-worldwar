@@ -21,7 +21,7 @@ import {
   projectScanner
 } from '../../src/lib/game/scanner'
 import { TerrainQuery } from '../../src/lib/game/terrain'
-import { AUTHORED_HEIGHT } from '../../src/renderer/src/ui/hud/layout'
+import { FRONT_END_MODE } from '../../src/lib/game/launchSettings'
 
 /** A tile of the map, by the place the query counts it in. */
 interface Tile {
@@ -60,8 +60,11 @@ function patches(mines: Set<number>, reach: number, wantMined: boolean): Tile[] 
   return found
 }
 
+/** The launcher's file the suite starts from says 640x480. */
+const HEIGHT = FRONT_END_MODE.height
+
 /**
- * Where a tile's texel is drawn, in the dashboard's authored units.
+ * Where a tile's texel is drawn, in the dashboard's pixels.
  *
  * exe: scanner/board.md. Tile (col, row) is texel row `col` and texel column `row + 1`
  * (§ Which tile a texel shows); the board spans ±scale with its rim on texel centres
@@ -72,7 +75,7 @@ function tileOnBoard(tile: Tile, yaw: number): { x: number; y: number } {
   const point = projectScanner(across(tile.col), across(tile.row + 1), yaw)
   return {
     x: SCANNER_CENTRE.left + point.x,
-    y: AUTHORED_HEIGHT - SCANNER_CENTRE.fromBottom + point.y
+    y: HEIGHT - SCANNER_CENTRE.fromBottom + point.y
   }
 }
 
@@ -119,22 +122,21 @@ async function paintOn(page: Page, tiles: readonly Tile[]): Promise<MapPaint> {
         standing.every(
           (one) =>
             Math.abs(SCANNER_CENTRE.left + one.x - spot.x) > CLEAR ||
-            Math.abs(AUTHORED_HEIGHT - SCANNER_CENTRE.fromBottom + one.y - spot.y) > CLEAR
+            Math.abs(HEIGHT - SCANNER_CENTRE.fromBottom + one.y - spot.y) > CLEAR
         )
       )
     const pixels = await page.evaluate(
-      ({ spots, authored }) => {
+      (spots) => {
         const canvas = document.getElementById('battle-hud') as HTMLCanvasElement
         const context = canvas.getContext('2d')
         if (!context) throw new Error('the dashboard has no 2d context')
-        const scale = canvas.height / authored
         const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
         return spots.map(({ x, y }) => {
-          const at = (Math.round(y * scale) * canvas.width + Math.round(x * scale)) * 4
+          const at = (Math.round(y) * canvas.width + Math.round(x)) * 4
           return [data[at], data[at + 1], data[at + 2]]
         })
       },
-      { spots: clear.map(({ x, y }) => ({ x, y })), authored: AUTHORED_HEIGHT }
+      clear.map(({ x, y }) => ({ x, y }))
     )
     const after = (await map()).eye.heading
     if (Math.abs(after - yaw) < STILL) {

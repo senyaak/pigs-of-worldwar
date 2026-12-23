@@ -54,6 +54,7 @@ import { die } from '../src/lib/game/health'
 import { HAND_BONE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
 import { terrain } from './fixture'
+import { NO_CRATES, block, cratesOf, crateIn, fieldOf } from './roundWorld'
 import { colliderRadius } from '../src/lib/game/projectileCollider'
 
 /** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
@@ -73,9 +74,6 @@ const field = (...at: { x: number; z: number }[]): Pig[] => {
   })
   return game.players.flatMap((player) => player.pigs)
 }
-
-/** No crate anywhere. */
-const NO_CRATES: Bodies['crates'] = { touching: () => null, touched: () => {} }
 
 interface RigOptions {
   roll?: number
@@ -506,10 +504,12 @@ for (const [state, frame] of [
     // A wall across the flight just short of where it is on that frame: a
     // plane of z while it falls along +z, of x once it turns onto +x.
     const wall = state === 'falling' ? on.at.z - 100 : on.at.x - 100
-    const inWall = (x: number, z: number): boolean => (state === 'falling' ? z > wall : x > wall)
+    const beyond = [wall, wall + 6000] as const
+    const any = [-9000, 9000] as const
+    const inWall = block(1, state === 'falling' ? { x: any, y: any, z: beyond } : { x: beyond, y: any, z: any })
     const [pig] = field({ x: 0, z: 0 })
     const { homing, frame: step, blasts } = rig([pig], {
-      obstacles: { stopper: (x, _y, z) => (inWall(x, z) ? 1 : null) }
+      obstacles: fieldOf(inWall)
     })
     homing.launch(pig, FROM, AIM_45, GAUGE_FULL, TARGET)
     const flown = flyOut(homing, step, 60)
@@ -525,16 +525,17 @@ for (const [state, frame] of [
   test(`R1 ${state}, a crate bursts it, and the crate is told it was touched`, { tag: '@nodata' }, () => {
     const on = flight(frame)[frame - 1]
     const CRATE = 7
-    const touched: number[] = []
+    // Its middle is 80 over the missile's line on that frame, its own half 64:
+    // the missile's box of 64 (0x43225C) reaches it and its centre does not.
+    const { contact, told: touched } = cratesOf([
+      crateIn(CRATE, {
+        x: [on.at.x - 32, on.at.x + 32],
+        y: [on.at.y - 144, on.at.y - 16],
+        z: [on.at.z - 32, on.at.z + 32]
+      })
+    ])
     const [pig] = field({ x: 0, z: 0 })
-    const { homing, frame: step, blasts } = rig([pig], {
-      crates: {
-        touching: (at) => (Math.hypot(at.x - on.at.x, at.y - on.at.y, at.z - on.at.z) < 100 ? CRATE : null),
-        touched: (id) => {
-          touched.push(id)
-        }
-      }
-    })
+    const { homing, frame: step, blasts } = rig([pig], { crates: contact })
     homing.launch(pig, FROM, AIM_45, GAUGE_FULL, TARGET)
     const flown = flyOut(homing, step, 60)
     // exe: 0x4382EB → 0x438462 → 0x438481 for the missile (a crate is type

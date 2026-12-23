@@ -26,7 +26,7 @@ type FilmView = {
 }
 type Pow = {
   paper?: {
-    open(nation: number, survivors: number, points: number, position: number, mapId: number): void
+    open(nation: number, lost: number, points: number, position: number, mapId: number): void
     ready(): boolean
   }
   film?: FilmView
@@ -59,7 +59,7 @@ test('a region won: the paper, fmv 04 over the whole screen, a bound control, th
   await page.evaluate(() => {
     const pow = (window as unknown as { pow: Pow }).pow
     if (!pow.paper) throw new Error('no pow.paper')
-    pow.paper.open(0, 5, 2, 11, 25)
+    pow.paper.open(0, 0, 2, 11, 25)
   })
   await expect(page.locator('#paper')).toBeVisible()
   await tap(page, 'menuSelect')

@@ -770,12 +770,12 @@ declare global {
         close(): void
       }
       /** THE NEWSPAPER a campaign win prints, put up directly for `nation`
-       * with the win's numbers (ui/newspaper.ts); `ready` says whether its
-       * three bitmaps are in and the next frame draws them. */
+       * with the win's numbers (`paperFor`, lib/game/newspaper.ts); `ready` says
+       * whether its three bitmaps are in and the next frame draws them. */
       paper?: {
         open(
           nation: number,
-          survivors: number,
+          lost: number,
           points: number,
           position: number,
           mapId: number

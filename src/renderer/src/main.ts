@@ -3,7 +3,9 @@
 
 import { byId } from './ui/dom'
 import { controller } from './input/controller'
+import { bindings } from './input/bindings'
 import { createMenuPad } from './input/menuPad'
+import { enterFromBattle } from '../../lib/game/controlBindings'
 import { probePad, watchFirstPad } from './input/pad'
 import type { BarScreenView } from './input/pow'
 import { initWelcome } from './ui/welcome'
@@ -61,12 +63,13 @@ import { MusicStage } from '../../lib/game/frontMusic'
 import { installSoundConsole } from './audio/console'
 import { sharedBank } from './audio/bank'
 import { engineMix, speechIsOn } from './audio/mixer'
-import { endShowSound, openMenusSound, reopenMenusSound } from './audio/armySound'
+import { armySound, endShowSound, openMenusSound, reopenMenusSound } from './audio/armySound'
 import { followFocus } from './audio/focus'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { Refusal } from '../../lib/failures'
-import { fall, newSquad, SQUAD_SIZE, standingCount } from '../../lib/game/roster'
+import { fall, newSquad, SQUAD_SIZE } from '../../lib/game/roster'
 import { fieldedAt, mapAt, mapId, showsDebrief } from '../../lib/game/missions'
+import { paperAfterWin, paperFor } from '../../lib/game/newspaper'
 import { filmsAfterWin } from '../../lib/game/films'
 import type { Film } from '../../lib/game/filmNames'
 import { lapEntry, MARDY_SARGE } from '../../lib/game/campaignLap'
@@ -713,6 +716,9 @@ const battle = initBattle(launchSettings, detail, (exit, fallen, kills, medals, 
   // remake's own doors — a map opened straight, the proving ground — have no
   // original and leave it as it was.
   if (campaignBattle || skirmishBattle) frontendVisit = FrontendVisit.BetweenMissions
+  // …and the front end's controller takes the pad words in force (0x42702C,
+  // 0x4271AA).
+  enterFromBattle(bindings)
   crossAfterBattle(exit, () => {
     // Told after the load screen that runs over the battle's last frame: its
     // call is ahead of this one (0x47E588, 0x47E5F8).
@@ -791,10 +797,7 @@ function settleMission(): void {
   // when the squad stands (ui/playerScreen.ts, `award`).
   if (before && after) pendingAward = Math.max(0, after.tokens - before.tokens)
   if (before && after && after !== before && showsDebrief(before.position)) {
-    // Of the pigs that actually FOUGHT — one on the training ground,
-    // three at ESTU, five from then on — how many came back.
-    const survivors = fieldedAt(before.position) - (SQUAD_SIZE - standingCount(before.squad))
-    // …and the FILMS the win earns wait behind the paper: chosen by the
+    // The FILMS the win earns wait behind the paper: chosen by the
     // position and lap byte `Team::EndOfMission` stepped to
     // (lib/game/missionStep.ts, lib/game/films.ts). The training ground,
     // which prints no paper, steps to position 1 and earns none either.
@@ -802,13 +805,7 @@ function settleMission(): void {
     // After them the front end opens in mode 1, the squad — or, the campaign
     // stopped at 26 and the side count 0, in mode 2 (0x47E823..0x47E82E).
     pendingFrontend = isComplete(after) ? toLevelSelectStopped : toSquadAfterBattle
-    newspaper.show(
-      after.nation,
-      survivors,
-      after.tokens - before.tokens,
-      after.position,
-      mapId(mapAt(before.position) ?? '')
-    )
+    newspaper.show(after.nation, paperAfterWin(before, after))
     show('paper')
     return
   }
@@ -1472,6 +1469,7 @@ let addressConfirmed = false
 const netSession = createNetSession({
   teams,
   random: Math.random,
+  sound: () => armySound,
   onStart: (started) => startNetBattle(started),
   onLost: () => netLost()
 })
@@ -1836,9 +1834,9 @@ if (window.pow) {
   // with the films the stepped position earns waiting behind it on the first
   // lap, as CONTINUE leaves them.
   window.pow.paper = {
-    open: (nation, survivors, points, position, mapId) => {
+    open: (nation, lost, points, position, mapId) => {
       pendingFilms = filmsAfterWin({ position, lap: 0 })
-      newspaper.show(nation, survivors, points, position, mapId)
+      newspaper.show(nation, paperFor(lost, points, position, mapId))
       show('paper')
     },
     ready: newspaper.ready
