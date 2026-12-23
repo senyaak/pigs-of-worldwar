@@ -242,7 +242,9 @@ test('the pack on the back, its exhaust, the ride camera, and the pack let go ar
     expect(of(ExhaustId.Smoke)).toBeGreaterThan(0)
     const puff = cloudOf(smoke, [DARK_PUFF_ID])
     if (puff === null) throw new Error('no puff')
-    await painted(page, 'exhaust', puff, Math.max(puff.radius, 100))
+    // As wide as one of them is drawn: nearer in, the pilot stands before it from every side.
+    const width = Math.max(...smoke.filter((one) => one.effect === DARK_PUFF_ID).map((one) => one.width))
+    await painted(page, 'exhaust', puff, width / 2)
     await picture(page, off(puff), puff, 'let-go.png')
   } finally {
     await pause(page, false)
