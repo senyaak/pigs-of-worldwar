@@ -70,7 +70,7 @@ const world = (
     ambient: { standing: () => [], blasted: () => {} },
     revive: () => {},
     patches: SHIPPED_PATCHES
-  }),
+  }, emit),
   alive: () => 0,
   rand: () => 0,
   fall: () => {},

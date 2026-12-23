@@ -43,6 +43,7 @@ import type { Mounted } from './barrel'
 import type { Pig } from './game'
 import { roundOnHull } from './hullDamage'
 import type { Hulls } from './hullDamage'
+import type { Wrecks } from './wreck'
 import type { Mines } from './mines'
 import { TrippedBy } from './trippedMine'
 import type { Target } from './targets'
@@ -189,6 +190,9 @@ export interface BulletWorld {
    * (lib/game/hullDamage.ts). Optional the way `soak` is: a bare spec has no
    * hulls. */
   hulls?: Pick<Hulls, 'shot'>
+  /** …and the BUILDINGS, which one hurts the same way (lib/game/wreck.ts,
+   * `Wrecks.hurt`). Optional the way `soak` is: a bare spec has none. */
+  buildings?: Pick<Wrecks, 'hurt'>
   /** The canopy a struck pig is under (lib/game/bodyTouch.ts). Optional the
    * way `soak` is: a bare spec drops nobody. */
   canopies?: Canopies
@@ -438,9 +442,13 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     // A HULL takes the round's own row whole, if its kind hurts one
     // (`Projectile::OnHit` 0x43832D, lib/game/hullDamage.ts).
     if (world.hulls) world.hulls.shot(stopper.id, shot.skill)
-    // …and so does a drum or an empty crate, which are boxes here.
+    // …and so do a BUILDING (0x43F6C0, `objects/building-hits.md`) and a drum or
+    // an empty crate, which are boxes here.
     const bite = roundOnHull(shot.skill)
-    if (bite !== null) world.crates?.hurt(stopper.id, bite)
+    if (bite !== null) {
+      world.buildings?.hurt(stopper.id, bite)
+      world.crates?.hurt(stopper.id, bite)
+    }
     return 'hard'
   }
 

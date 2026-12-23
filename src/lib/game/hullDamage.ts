@@ -69,7 +69,8 @@ const HULL_ROUNDS: ReadonlySet<number> = new Set([
 ])
 
 /**
- * What a round of this skill takes off a hull, in 128ths, or null when its kind
+ * What a round of this skill takes off a hull or a building (0x43832D is the one
+ * call for both, `objects/building-hits.md`), in 128ths, or null when its kind
  * does not hurt one. The row's damage WHOLE: no cut to points and no shotgun
  * count, which are `Pig::HitByProjectile`'s, a pig's only (0x43831E).
  */
