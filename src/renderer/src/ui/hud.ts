@@ -16,10 +16,10 @@
 // needle and the white `wedge` fans for its face — and the heart out of
 // `MAPICONS.MTD`, which ships its markers white for the game to paint.
 //
-// It is all authored for a 640×480 screen and drawn into a picture of the
-// battle's own size, the launcher's Display Mode, scaled by its height against
-// that 480: the brass keeps its size relative to the view at every mode. What
-// the original does with it at a larger one is senyaak/pigs-of-worldwar#873.
+// It is drawn into a picture of the battle's own size, the launcher's Display
+// Mode, a pixel of the art a pixel of it: nothing on the dashboard grows with
+// the mode, and each piece keeps its place against its own corner, edge or
+// middle (`[exe]` 0x4544E0, `library/dashboard-anchors.md`; docs/facts/hud.md).
 //
 // Its parts live in `hud/`, sharing one core and one frame (`hud/frame.ts`).
 
@@ -41,7 +41,6 @@ import type { DashFrame, HudCore, TeamPaint } from './hud/frame'
 import { drawDial } from './hud/dial'
 import { drawClock, drawGauge } from './hud/instruments'
 import {
-  AUTHORED_HEIGHT,
   DASHBOARD,
   LAYOUT,
   MARKERS,
@@ -292,8 +291,7 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       context.clearRect(0, 0, canvas.width, canvas.height)
       context.imageSmoothingEnabled = false
 
-      const scale = canvas.height / AUTHORED_HEIGHT
-      const viewWidth = canvas.width / scale
+      const { width: viewWidth, height: viewHeight } = canvas
       // WHAT THE PAUSE STOPS, and what it does NOT. The dashboard is still
       // drawn — the point of a pause is to look at the battle — and everything
       // on it that moves because the WORLD moves is handed a delta of zero: the
@@ -308,34 +306,19 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       // The bar runs on its own clock and its own art, so it neither waits
       // for the dashboard to decode nor stops when the dashboard is missing.
       bar.update(delta)
-      context.save()
-      context.scale(scale, scale)
       bar.draw(context, viewWidth)
-      context.restore()
 
       if (!art || !font || !heart || dash.fans.green.length === 0) return
       // A console change to a painted colour lands on the next frame.
       void repaint()
 
       const blit = (sprite: Sprite, x: number, y: number): void => {
-        context.drawImage(
-          sprite.image,
-          Math.round(x * scale),
-          Math.round(y * scale),
-          Math.round(sprite.width * scale),
-          Math.round(sprite.height * scale)
-        )
+        context.drawImage(sprite.image, Math.round(x), Math.round(y))
       }
-      const frame: DashFrame = { context, scale, viewWidth, delta, state, art, font, heart, blit }
+      const frame: DashFrame = { context, viewWidth, viewHeight, delta, state, art, font, heart, blit }
 
       drawSights(core, frame)
-      // The level's opening card, in the same units as everything else here.
-      if (state.title) {
-        context.save()
-        context.scale(scale, scale)
-        drawTitleCard(context, font, state.title, viewWidth)
-        context.restore()
-      }
+      if (state.title) drawTitleCard(context, font, state.title, viewWidth)
       drawClock(core, frame)
       drawGauge(core, frame)
       drawDial(core, frame)
@@ -347,26 +330,18 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       // and the same branch turns both on (0x493CBD / 0x493CC9). It shrinks
       // too while the camera is mode 7, which the PAUSE enters (0x49205F →
       // 0x49FBF0) — the scene flies it on the same `paused` (three/battle.ts).
-      context.save()
-      context.scale(scale, scale)
-      battleMap.draw(context, viewWidth, AUTHORED_HEIGHT, {
+      battleMap.draw(context, viewWidth, viewHeight, {
         delta: state.delta,
         eye: state.eye,
         blips: state.blips,
         gauge: state.charge !== null,
         mapView: state.paused
       })
-      context.restore()
 
       // A network battle's chat line, after the dashboard and before the
       // weapon's icon and the menu's panel (0x44E565, between 0x457840 and
       // 0x4591F0).
-      if (state.chatLine !== null && dash.lineFont !== null) {
-        context.save()
-        context.scale(scale, scale)
-        drawChatLine(context, dash.lineFont, state.chatLine, viewWidth)
-        context.restore()
-      }
+      if (state.chatLine !== null && dash.lineFont !== null) drawChatLine(context, dash.lineFont, state.chatLine)
 
       // The skill menu goes over the brass, since it is a MODE rather than
       // another gauge: while it is up the pig cannot be driven. It is drawn on
@@ -374,12 +349,7 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       // shut too (lib/game/menuSlide.ts) — that counter was stepped with the
       // dial above.
       const slid = dash.dial.slot.drawn
-      if (slid !== null) {
-        context.save()
-        context.scale(scale, scale)
-        skills.draw(context, viewWidth, AUTHORED_HEIGHT, state.strings, slid)
-        context.restore()
-      }
+      if (slid !== null) skills.draw(context, viewWidth, viewHeight, state.strings, slid)
 
       drawNumbers(core, frame)
 
@@ -395,12 +365,7 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       // …AND THE PAUSE OVER ALL OF IT. Last, because it is the only modal
       // thing the dashboard carries: the exe draws it over the live frame too
       // and the world behind it is simply not stepping (ui/pauseMenu.ts).
-      if (state.pause) {
-        context.save()
-        context.scale(scale, scale)
-        pauseMenu.draw(context, viewWidth, state.pause, state.strings)
-        context.restore()
-      }
+      if (state.pause) pauseMenu.draw(context, viewWidth, viewHeight, state.pause, state.strings)
     }
   }
 }

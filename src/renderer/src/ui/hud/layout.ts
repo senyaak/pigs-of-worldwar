@@ -1,6 +1,5 @@
-// What the dashboard is drawn from and placed by: its archives and fonts, the
-// height its art was authored at, and LAYOUT — the live table the console
-// nudges.
+// What the dashboard is drawn from and placed by: its archives and fonts, and
+// LAYOUT — the live table the console nudges.
 
 import type { AimDial } from '../../../../lib/game/aimDial'
 
@@ -32,8 +31,6 @@ export const TEXT_FONT = 'BIG'
  * off as a BIG-scale artefact; it was the library's own quad.
  */
 export const PLATE_FONT = 'SMALL'
-/** The height the dashboard art was drawn for. */
-export const AUTHORED_HEIGHT = 480
 
 /**
  * Every number the dashboard is placed by, in one object — and a LIVE one:
@@ -41,7 +38,8 @@ export const AUTHORED_HEIGHT = 480
  * a pixel at a time against the real screen instead of through a rebuild.
  * `pow.hud.print()` writes it back out to paste in here.
  *
- * All of it is in the 640×480 units the art was drawn in.
+ * All of it is in the picture's own pixels, the same at every Display Mode: the
+ * margins are off the edge a piece keeps to (docs/facts/hud.md).
  *
  * - CLOCK: `clock01|clock02` over `clock03|clock04`, and the two digit
  *   windows inside the lower half — those positions are measured off the
@@ -227,8 +225,8 @@ export const LAYOUT = {
  *     pow.hud.layout.heal.colour = [240, 60, 150]
  *     pow.hud.print()                        // paste that back into hud/layout.ts
  *
- * Every number is in the 640×480 units the art was drawn in, so what is
- * printed is what the source says, whatever the window size.
+ * Every number is in the picture's own pixels, so what is printed is what the
+ * source says, whatever the Display Mode or the window's size.
  */
 export function offerLayout(dial: () => AimDial): void {
   // `window.pow` is the controller module's, made when it loads; this only

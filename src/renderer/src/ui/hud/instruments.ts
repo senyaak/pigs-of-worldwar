@@ -2,16 +2,16 @@
 // weapon slot beside it is hud/dial.ts.
 
 import type { DashFrame, HudCore } from './frame'
-import { AUTHORED_HEIGHT, LAYOUT } from './layout'
+import { LAYOUT } from './layout'
 
 // The clock, bottom right, and the seconds in its two windows. Over 99
 // it pins at 99: the gauge has room for two digits and no more.
 export const drawClock = (core: HudCore, frame: DashFrame): void => {
   const { dash } = core
-  const { viewWidth, state, art, blit } = frame
+  const { viewWidth, viewHeight, state, art, blit } = frame
   const { clock: CLOCK } = LAYOUT
   const clockX = viewWidth - CLOCK.width - CLOCK.margin.right
-  const clockY = AUTHORED_HEIGHT - CLOCK.height - CLOCK.margin.bottom
+  const clockY = viewHeight - CLOCK.height - CLOCK.margin.bottom
   blit(art.get('clock01'), clockX, clockY)
   blit(art.get('clock02'), clockX + 64, clockY)
   blit(art.get('clock03'), clockX, clockY + 28)
@@ -27,11 +27,11 @@ export const drawClock = (core: HudCore, frame: DashFrame): void => {
 // running along them, which is what the gauge actually is: `powg1` moves,
 // nothing fills.
 export const drawGauge = (core: HudCore, frame: DashFrame): void => {
-  const { viewWidth, state, art, blit } = frame
+  const { viewWidth, viewHeight, state, art, blit } = frame
   const { gauge: GAUGE } = LAYOUT
   if (state.charge !== null) {
     const gaugeX = Math.round((viewWidth - GAUGE.width) / 2)
-    const gaugeY = AUTHORED_HEIGHT - GAUGE.height - GAUGE.margin.bottom
+    const gaugeY = viewHeight - GAUGE.height - GAUGE.margin.bottom
     for (let tile = 0; tile < 5; tile++) blit(art.get(`newpow${tile + 3}`), gaugeX + tile * 64, gaugeY)
     // …and the pair that sits above its left end.
     blit(art.get('newpow1'), gaugeX + GAUGE.cap.x, gaugeY + GAUGE.cap.y)

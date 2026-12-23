@@ -88,8 +88,8 @@ export interface SkillMenu {
    */
   icon(skill: number | null): Sprite | null
   /**
-   * Draw it as a picture that drew it at `counter` left it, in the 640×480
-   * units the rest of the dashboard uses. The cells stay what they were when
+   * Draw it as a picture that drew it at `counter` left it, on a picture of this
+   * size in pixels. The cells stay what they were when
    * it shut, so it slides out with them.
    */
   draw(context: CanvasRenderingContext2D, viewWidth: number, viewHeight: number, strings: string[], counter: number): void

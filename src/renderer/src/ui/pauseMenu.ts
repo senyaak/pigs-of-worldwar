@@ -70,16 +70,11 @@ const FRAME = ['pause1', 'pause2', 'pause3', 'pause4', 'pause5', 'pause6', 'paus
 const TILE = 16
 
 /**
- * Every number in the 640×480 units the dashboard is laid out in — and every
- * one of them is measured off the SCREEN'S CENTRE, which is what the exe does
- * too (`[0x520668]+0x454` and `+0x458`). So the panel finds the middle of a
- * wide window rather than the middle of an authored 640, the same way the
- * dashboard's right-hand pieces find its edge.
+ * Every number in pixels, and every one of them measured off the SCREEN'S
+ * CENTRE, which is what the exe does too (`[0x520668]+0x454` and `+0x458`): the
+ * panel is as big at every Display Mode, about the middle of each.
  */
 export const LAYOUT = {
-  /** The middle, vertically — the authored 480's own, which the HUD scales by
-   * exactly. Horizontally the middle is the view's, whatever it is. */
-  centreY: 240,
   /** The menu's panel: centre ±130 by ±150 (0x454876). */
   panel: { halfWidth: 130, halfHeight: 150 },
   /**
@@ -140,6 +135,7 @@ export interface PauseMenu {
   draw(
     context: CanvasRenderingContext2D,
     viewWidth: number,
+    viewHeight: number,
     state: PauseState,
     strings: string[]
   ): void
@@ -180,10 +176,10 @@ export function createPauseMenu(patches: Patches = SHIPPED_PATCHES): PauseMenu {
       }
     },
 
-    draw(context, viewWidth, state, strings) {
+    draw(context, viewWidth, viewHeight, state, strings) {
       if (!letters.has('title') || !tiles) return
       const cx = viewWidth / 2
-      const cy = LAYOUT.centreY
+      const cy = viewHeight / 2
       const write = (ink: Ink, text: string, x: number, y: number): void => {
         letters.get(ink)?.draw(context, text, Math.round(x), Math.round(y))
       }

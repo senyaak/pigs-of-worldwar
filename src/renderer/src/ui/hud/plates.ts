@@ -10,7 +10,7 @@ import type { Font } from '../font'
 import { tinted } from '../sprites'
 import type { Sprite } from '../sprites'
 import type { DashFrame, HudCore, TeamPaint } from './frame'
-import { AUTHORED_HEIGHT, LAYOUT, PLATE_FONT } from './layout'
+import { LAYOUT, PLATE_FONT } from './layout'
 import type { DashState } from './dash'
 import { HeartTint, heartTintOf } from '../../../../lib/game/heartTint'
 import { PLATE_WIDTH, POINTER_HEIGHT, POINTER_WIDTH, placePlates } from '../../../../lib/game/plateSpread'
@@ -82,7 +82,7 @@ const paintFor = (core: HudCore, colour: readonly [number, number, number]): Tea
 
 export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: Sprite): void => {
   const { dash } = core
-  const { context, scale, delta, state, viewWidth } = frame
+  const { context, delta, state, viewWidth, viewHeight } = frame
   const { plate: PLATE } = LAYOUT
   // The beat runs while the plates are hidden too — a heart that
   // restarts from zero every time the plate comes back would visibly
@@ -151,8 +151,7 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
     context.restore()
   }
 
-  const screen = { width: viewWidth, height: AUTHORED_HEIGHT }
-  const plated = state.pigs.map((pig) => ({ x: pig.x / scale, y: pig.y / scale, depth: pig.depth }))
+  const screen = { width: viewWidth, height: viewHeight }
   const { level, spread } = state.plates
   const stand = (at: PlacedPlate, pig: PigPlate, full: boolean): void => {
     const paint = paintFor(core, pig.colour)
@@ -161,14 +160,13 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
     if (!full && at.pointer !== null && level === FULLY_IN && paint) pointer(at.pointer, paint.pointer)
   }
   context.save()
-  context.scale(scale, scale)
   // A SWIMMER's own plate, at full strength whatever the rest are and over the
   // pig, with no other there to move it off (0x440D50)…
-  for (const [index, pig] of state.pigs.entries()) {
+  for (const pig of state.pigs) {
     if (!pig.swimming) continue
-    for (const at of placePlates([plated[index]], screen, false)) stand(at, pig, true)
+    for (const at of placePlates([pig], screen, false)) stand(at, pig, true)
   }
   // …and everybody's, the swimmers' again among them, at the fade.
-  if (level > 0) for (const at of placePlates(plated, screen, spread)) stand(at, state.pigs[at.pig], false)
+  if (level > 0) for (const at of placePlates(state.pigs, screen, spread)) stand(at, state.pigs[at.pig], false)
   context.restore()
 }

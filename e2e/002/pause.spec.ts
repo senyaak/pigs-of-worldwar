@@ -26,7 +26,6 @@ import { advance, advanceUntil, holdClock } from '../heldClock'
 import type { Page } from '@playwright/test'
 import { openBattle } from '../load'
 import { EXE_FRAME_MS } from '../view'
-import { AUTHORED_HEIGHT } from '../../src/renderer/src/ui/hud/layout'
 import { LAYOUT as PAUSE_LAYOUT } from '../../src/renderer/src/ui/pauseMenu'
 
 /** The menu's own state, or null when the game is running. */
@@ -76,19 +75,18 @@ const greenPixels = (page: Page): Promise<number> => titleInk(page).then((ink) =
 
 /**
  * The title's green in its own box: how many pixels, and how many rows and
- * columns of the 640×480 layout they span from the first to the last.
+ * columns they span from the first to the last.
  */
 const titleInk = (page: Page): Promise<{ pixels: number; rows: number; columns: number }> =>
   page.evaluate(
-    ({ authored, panel, title, height }) => {
+    ({ panel, title, height }) => {
       const canvas = document.getElementById('battle-hud') as HTMLCanvasElement | null
       const context = canvas?.getContext('2d')
       if (!canvas || !context) return { pixels: -1, rows: -1, columns: -1 }
-      const scale = canvas.height / authored
-      const width = Math.ceil(panel.halfWidth * 2 * scale)
-      const left = Math.floor(canvas.width / 2 - panel.halfWidth * scale)
-      const top = Math.floor(title * scale)
-      const pixels = context.getImageData(left, top, width, Math.ceil(height * scale)).data
+      const width = panel.halfWidth * 2
+      const left = canvas.width / 2 - panel.halfWidth
+      const top = canvas.height / 2 - panel.halfHeight + title
+      const pixels = context.getImageData(left, top, width, height).data
       let green = 0
       let first = -1
       let last = -1
@@ -106,12 +104,11 @@ const titleInk = (page: Page): Promise<{ pixels: number; rows: number; columns: 
         }
       }
       if (green === 0) return { pixels: 0, rows: 0, columns: 0 }
-      return { pixels: green, rows: (last - first + 1) / scale, columns: (east - west + 1) / scale }
+      return { pixels: green, rows: last - first + 1, columns: east - west + 1 }
     },
     {
-      authored: AUTHORED_HEIGHT,
       panel: PAUSE_LAYOUT.panel,
-      title: PAUSE_LAYOUT.centreY - PAUSE_LAYOUT.panel.halfHeight + PAUSE_LAYOUT.title,
+      title: PAUSE_LAYOUT.title,
       height: TITLE_HEIGHT
     }
   )
@@ -125,14 +122,11 @@ const titleInk = (page: Page): Promise<{ pixels: number; rows: number; columns: 
  */
 const barInk = (page: Page, row: number): Promise<{ red: number; track: number }> =>
   page.evaluate(
-    ({ authored, left, top }) => {
+    ({ left, top }) => {
       const canvas = document.getElementById('battle-hud') as HTMLCanvasElement | null
       const context = canvas?.getContext('2d')
       if (!canvas || !context) return { red: -1, track: -1 }
-      const scale = canvas.height / authored
-      const x = Math.floor(canvas.width / 2 + left * scale)
-      const y = Math.floor(top * scale)
-      const pixels = context.getImageData(x, y, Math.ceil(240 * scale), Math.ceil(24 * scale)).data
+      const pixels = context.getImageData(canvas.width / 2 + left, canvas.height / 2 + top, 240, 24).data
       let red = 0
       let track = 0
       for (let i = 0; i < pixels.length; i += 4) {
@@ -144,13 +138,8 @@ const barInk = (page: Page, row: number): Promise<{ red: number; track: number }
       return { red, track }
     },
     {
-      authored: AUTHORED_HEIGHT,
       left: PAUSE_LAYOUT.bar.left,
-      top:
-        PAUSE_LAYOUT.centreY -
-        PAUSE_LAYOUT.panel.halfHeight +
-        PAUSE_LAYOUT.rows[row] +
-        PAUSE_LAYOUT.bar.below
+      top: PAUSE_LAYOUT.rows[row] + PAUSE_LAYOUT.bar.below - PAUSE_LAYOUT.panel.halfHeight
     }
   )
 

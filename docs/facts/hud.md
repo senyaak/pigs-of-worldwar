@@ -179,6 +179,30 @@
   record are ever met, which take stack bytes as colours (0x45C221, 0x45C234,
   0x45C289). The remake builds both arms as read; neither is listed as a
   defect until it is shown reachable.
+- `[exe]` **The dashboard keeps its 640x480 size in pixels at every Display
+  Mode** (`library/dashboard-anchors.md`; the HUD's constructor 0x4544E0 moves
+  each piece and scales none). At 800x600 and 1024x768 it covers a smaller part
+  of the screen.
+- `[exe]` **Each piece keeps its place against its own corner, edge or middle**
+  (`library/dashboard-anchors.md` § The anchors and § The pieces placed as they
+  are drawn):
+
+  | piece | kept against | read at |
+  | - | - | - |
+  | the dial, the icon in its slot | the top right corner | 0x45467C..0x4546C0, 0x455F1A..0x456006 |
+  | the clock | the bottom right corner | 0x4546CC..0x454719 |
+  | the gauge, its pie, its slider | the middle of the bottom edge | 0x454720..0x454785, 0x45474A..0x45475D |
+  | the map | the bottom left corner | 0x454597, 0x4545AC |
+  | the skill menu | the right edge, half way down | 0x4592E0..0x459323, 0x459670..0x4596D9 |
+  | the sights' `target`, the pause panel, ARE YOU SURE | the middle of the screen | 0x454641..0x454675, 0x454850..0x4548A6, 0x45AC5B |
+  | the briefing bar, the strength strip | the middle of the top edge | 0x45E55C..0x45E596 |
+  | the opening card | the middle across, 160 from the top | 0x45BB99 |
+  | the score lines | the top left corner | 0x45F700 |
+  | a name plate, a damage number | the point its pig is drawn at | 0x459D6D..0x459DCC, 0x489DAF..0x489E50 |
+  | the network chat line | the point (320, 240) at every size, a defect of the exe's ([exe-fixes.md](exe-fixes.md)) | 0x45B838, 0x45B840 |
+
+  `src/renderer/src/ui/hud.ts` and the pieces' own modules;
+  `unit/dashboardAnchors.spec.ts`, `e2e/002/dashboard-size.spec.ts`.
 - `[exe]` The heart's ×2: the original's plate heart is a GLYPH of the plate
   font, blinking, riding the same ×2 vertical stretch the battle draws every
   glyph with (text/notes.md).
