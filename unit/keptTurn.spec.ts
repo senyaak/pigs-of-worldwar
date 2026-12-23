@@ -214,7 +214,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     woken: { awake: () => 0, counting: () => false },
     ejects: noEjects(),
     effects: { busy: () => false },
-    shots: { busy: () => false },
+    shots: { busy: () => false, turning: () => 0 },
     grenades: { parked: () => false, laid: () => null, live: () => 0, thrown: () => 0, all: () => [] },
     mines: { live: () => 0, bedAll: () => {} },
     holds: quietWalk().holds,

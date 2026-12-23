@@ -843,13 +843,15 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
 
   /**
    * What the burst does on its frame: its round, along where the shooter points
-   * by now, then the kick that follows a round (0x479CB5, then 0x479CBD), then
-   * the burst's own noise, a test on the frame alone past the round's
-   * (0x479D0C, past the fire call at 0x479CDE).
+   * by now — on the press's own frame, where the press found it — then the kick
+   * that follows a round (0x479CB5, then 0x479CBD), then the burst's own noise, a
+   * test on the frame alone past the round's (0x479D0C, past the fire call at
+   * 0x479CDE).
    */
   const actOn = ({ pig, skill, cadence, frame, aim, mounted }: NonNullable<typeof burst>): void => {
     if (firesOn(cadence, frame)) {
-      const now = world.gunner?.line(pig) ?? { aim, mounted }
+      const pressed = { aim, mounted }
+      const now = frame === 0 || world.gunner === undefined ? pressed : world.gunner.line(pig)
       const from = muzzleOf(pig, skill, now.mounted)
       // A round whose barrel cannot be found this frame is not loosed; the
       // burst goes on counting.
