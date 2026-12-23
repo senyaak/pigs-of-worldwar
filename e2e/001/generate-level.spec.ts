@@ -115,7 +115,7 @@ test('R2 CUSTOM opens CUSTOM LEVEL OPTIONS: nine rows, the sides step a value; B
   expect(app.errors()).toEqual([])
 })
 
-test('R2 CODE opens ENTER THE LEVEL CODE; BACK with nothing typed returns to the level select', async ({ app }) => {
+test('R2 CODE opens ENTER THE LEVEL CODE; OK at once is refused, BACK with nothing typed returns to the level select', async ({ app }) => {
   const { page } = app
   await openGenerate(page)
   await tap(page, 'menuSelect')
@@ -127,6 +127,12 @@ test('R2 CODE opens ENTER THE LEVEL CODE; BACK with nothing typed returns to the
     .poll(() => page.evaluate(() => (window as unknown as { pow: { nameScreen: { flipping(): boolean } } }).pow.nameScreen.flipping()))
     .toBe(false)
   await page.screenshot({ path: 'test-results/generate-code-entry.png' })
+  // exe: 0x42CE8C, 0x42B03B..0x42B050 — a code has no old name to keep, so the
+  // OK the cursor opens on is refused.
+  expect(await selection(page, 'nameScreen')).toBe(44)
+  await tap(page, 'menuSelect')
+  await standing(page, 'nameScreen')
+  await expect(page.locator('#name')).toBeVisible()
   await goBack(page, 'nameScreen')
   await expect(page.locator('#levelselect')).toBeVisible()
   // exe: frontend/generate-cursor.md § Record 29 — record 29 arrives again,
