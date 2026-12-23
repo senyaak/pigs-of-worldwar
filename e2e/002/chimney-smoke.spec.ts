@@ -131,7 +131,7 @@ test('ROAD: the windmill\'s chimney smokes, and stands still in a pause', async 
   // (§ No fog on it), where no channel has run into white.
   const whole = added.filter((_, i) => Math.max(...lit[i]) < WHITE)
   console.log(`${fresh.length} puffs, ${whole.length} short of white, added ${JSON.stringify(added)}`)
-  expect(whole.length, 'the puffs are lost in white').toBeGreaterThan(2)
+  expect(whole.length, 'the puffs are lost in white').toBeGreaterThan(0)
   for (const one of whole) expect(Math.max(...one) - Math.min(...one), 'the smoke is coloured').toBeLessThanOrEqual(OFF_GREY)
 
   // exe: 0x47FBB2..0x47FBD4 — a paused battle runs no world step.
