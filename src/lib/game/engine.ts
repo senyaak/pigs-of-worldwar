@@ -537,6 +537,8 @@ export function createEngine(parts: EngineParts): Engine {
       },
       // A crate's canopy goes as any breakable does (lib/game/airDrop.ts).
       crateCut: ({ at }) => effects.broke(at),
+      // …and its first touch puffs (0x4663CD the ground's, 0x46661E a body's).
+      crateThud: ({ at }) => effects.dark(at),
       // The effect field and the floating damage are the ENGINE's — the beat
       // after a blow waits on both (lib/game/effectField.ts, damage.ts) — so
       // they are started here and not by whoever happens to be drawing.
@@ -582,6 +584,12 @@ export function createEngine(parts: EngineParts): Engine {
         madness.cure(pig)
       },
       struck: ({ skill, at }) => effects.hit(skill, at),
+      // The two a press of FIRE makes: 34's target placed or an air call's, the marker
+      // (0x493A4F, 0x494009)…
+      targetPlaced: ({ at }) => effects.marker(at),
+      // …and a rider letting go of the jetpack, the dark puff where the pack was, before
+      // anything of the pack itself is touched (0x435C7F).
+      packLetGo: ({ at }) => effects.dark(at),
       // A flying contact's ring, then its scuff's puff on the landscape, at the
       // feet: the ring is built first (0x471143) and the thud's footstep,
       // `Pig::Footstep(0, 0x28, 0, 0)`, after it (0x4711B8, 0x4711C2), its point
@@ -1399,6 +1407,7 @@ export function createEngine(parts: EngineParts): Engine {
       obstacles,
       crates,
       canopy,
+      made: () => packCarrier(jetpack.state().pack).forEach((pack) => hangs.made(pack)),
       letGo: () => packCarrier(jetpack.state().pack).forEach((pack) => hangs.letGo(pack))
     },
     bus.emit

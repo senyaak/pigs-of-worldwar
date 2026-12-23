@@ -39,9 +39,11 @@ import {
   TNT_EFFECT,
   advanceEffect,
   beginEffect,
+  darkEffect,
   hangingEffect,
   hitEffectOf,
   hoofEffect,
+  markerEffects,
   oweFrames,
   puffEffect,
   streamerEffect,
@@ -133,6 +135,14 @@ export interface EffectField {
    * with `drift` a frame: its smoke, its breath, a mad one's steam (lib/game/hurtPuff.ts).
    * Stepped and waited on as a hoof's is. */
   puff(id: PuffId, at: Point, drift: Point): void
+  /** …and a rider LET GO of the jetpack here, or a HIDE decoy passed a left-over on and
+   * went, or a crate sent down first touched something: effect 6, five dark particles
+   * (lib/game/darkPuff.ts). Stepped and waited on as a hoof's puff is. */
+  dark(at: Point): void
+  /** …and a TARGET was put down here, 34 HOMING MISSILE's or an air call's: effect 5 and
+   * its five rings, each one's speed and tint rolled now, off the battle's stream
+   * (lib/game/targetMarker.ts). Stepped and waited on as that is too. */
+  marker(at: Point): void
   /**
    * …and this HANGS on a projectile from here on, standing at `seat`: the entry's own
    * record, for whoever knows the projectile to move, to step and to finish
@@ -238,6 +248,10 @@ export function createEffectField(random: Random = Math.random, night = false): 
     streamer: (at) => void live.push(streamerEffect(throwStreamer(at, random), at)),
     hoof: (surface, at) => void live.push(hoofEffect(throwHoofPuff(surface, at, night, random), at)),
     puff: (id, at, drift) => void live.push(puffEffect(beginHurtPuff(id, at, drift), at)),
+    dark: (at) => void live.push(darkEffect(at)),
+    // The press hands the constructor whole words (0x493A84, 0x494038).
+    marker: (at) =>
+      void live.push(...markerEffects({ x: Math.trunc(at.x), y: Math.trunc(at.y), z: Math.trunc(at.z) }, random)),
     hang(art, seat) {
       const hung: HungEffect = { art, seat, finished: false, due: 0 }
       live.push(hangingEffect(hung, seat.at))

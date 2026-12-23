@@ -1,7 +1,7 @@
 // PHASE 002 (domain) — WHAT HANGS ON A PROJECTILE, IN A BATTLE (#807): the fuse, the
-// fire-rain flame and the trails as entries of the battle's one list, made, moved and
-// ended by the real rounds and lobs. A whole headless engine on fixture ground, no
-// Electron. The rules alone: unit/projectileEffects.spec.ts.
+// fire-rain flame, the jetpack's exhaust and the trails as entries of the battle's one
+// list, made, moved and ended by the real rounds, lobs and pack. A whole headless engine
+// on fixture ground, no Electron. The rules alone: unit/projectileEffects.spec.ts.
 
 import { expect, test } from '@playwright/test'
 
@@ -240,25 +240,31 @@ test('#807: a mine shell\'s five children carry 0x14 from the step it bursts, an
   }
 })
 
-test('#807: a jetpack let go of trails 0x14 from there, down into the water too', { tag: '@nodata' }, () => {
+test('#807: a jetpack carries its exhaust from the take-off, and let go of trails 0x14, down into the water too', { tag: '@nodata' }, () => {
   const { engine, pig, hung, ids, step } = scene({ type: TILE_WATER | 4 })
   const { jetpack } = engine
   pig.position = { ...SPOT }
   // 45° in the aim's own units.
   expect(jetpack.begin(pig, 512)).toBe(true)
+  // exe: effects/jetpack-exhaust.md, 0x432515, 0x488D58 — both with the pack; it is in
+  // no trail map, so ridden it trails nothing else.
+  expect(ids()).toEqual([0x21, 0x22])
   stepUntil(step, () => jetpack.bailable() && pig.position.y < -2000)
-  // exe: weapons/jetpack.md — kind 47 is in neither map: a ridden pack trails nothing.
-  expect(ids()).toEqual([])
+  expect(ids()).toEqual([0x21, 0x22])
   expect(jetpack.bail()).toBe(true)
-  expect(ids()).toEqual([0x14])
+  expect(ids()).toEqual([0x21, 0x22, 0x14])
   const { pack } = jetpack.state()
   if (pack === null) throw new Error('no pack')
   // exe: 0x435E1B, after the let-go has moved the pack.
-  expect(hung()[0].seat?.at).toEqual({ x: pack.x, y: pack.y, z: pack.z })
+  expect(hung()[2].seat?.at).toEqual({ x: pack.x, y: pack.y, z: pack.z })
+  // exe: 0x435DF8..0x435E16 — the jet goes with the pack's next frame.
+  expect(stepUntil(step, () => ids().length === 2)).toBeLessThanOrEqual(stepsOf(1))
+  expect(ids()).toEqual([0x22, 0x14])
   stepUntil(step, () => jetpack.state().pack?.doused === true)
-  // exe: weapons/jetpack-doused.md § A pack let go, then doused — it rides down with the
-  // pack for its 24 frames of sinking, and its last puffs, age step 8, are out twelve
-  // frames after those: S36, one step of the battle over for the phase of the frames.
+  // exe: weapons/jetpack-doused.md § A pack let go, then doused — the dark smoke goes in
+  // the douse's step, and 0x14 rides down with the pack for its 24 frames of sinking; its
+  // last puffs, age step 8, are out twelve frames after those: S36, one step of the
+  // battle over for the phase of the frames.
   expect(ids()).toEqual([0x14])
   const steps = stepUntil(step, () => ids().length === 0)
   expect(Math.abs(steps - stepsOf(36))).toBeLessThanOrEqual(1)
@@ -304,11 +310,13 @@ test('#807: two battles of one seed have the same effects, step for step', { tag
   // Every roll is the battle's one stream, so two machines of a network game that step
   // the same inputs have the same list (docs/netplay.md).
   const run = (): string[] => {
-    const { engine, step } = scene()
+    const { engine, pig, step } = scene()
     engine.grenades.drop(SKILL.TNT, { x: SPOT.x, y: -40, z: SPOT.z }, 0, 0, 0)
     engine.grenades.drop(DROPLET, SPOT, 0, 0, 0)
     engine.grenades.drop(SKILL.MINE_SHELL, { ...SPOT, z: 900, y: -900 }, 0, 0, 0)
     engine.shots.release(14, { ...SPOT, x: -6000 }, 0, 0, undefined)
+    pig.position = { ...SPOT }
+    engine.jetpack.begin(pig, 512)
     const each: string[] = []
     for (let n = 0; n < 150; n++) {
       step()
@@ -317,7 +325,7 @@ test('#807: two battles of one seed have the same effects, step for step', { tag
     return each
   }
   const [one, other] = [run(), run()]
-  for (const mark of ['"fuse":{', '"flame":{', '"trail":{', '"flameTrail":{']) {
+  for (const mark of ['"fuse":{', '"flame":{', '"exhaust":{', '"trail":{', '"flameTrail":{']) {
     expect(one.some((list) => list.includes(mark)), mark).toBe(true)
   }
   expect(other).toEqual(one)

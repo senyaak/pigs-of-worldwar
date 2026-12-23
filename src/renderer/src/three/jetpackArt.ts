@@ -1,40 +1,31 @@
-// 50 JETPACK, DRAWN: the pack on the rider's back, the exhaust under it, the
-// puff and the pack itself once the rider lets go. The rocket's smoke behind
-// it is the engine's list's (three/trailArt.ts).
+// 50 JETPACK, DRAWN: the pack on the rider's back, and the pack itself once the
+// rider lets go. Its smoke is the engine's list's: the exhaust under it and the
+// puff of the let-go (three/packSmokeArt.ts), and the rocket's behind it
+// (three/trailArt.ts).
 //
-// What the exe draws, and when (`weapons/jetpack.md`, `effects/jetpack-exhaust.md`
-// in the disasm repo):
+// What the exe draws, and when (`weapons/jetpack.md` in the disasm repo):
 //
 // - while a pig holds 50 its back slot `[pig+0x5C]` is 0x19, `RPACK` out of
 //   `Chars/WEAPONS.MAD` on the spine (0x4702E9; three/heldWeapon.ts, `SPINE`),
 //   and through the ride that IS the pack's picture — the flying pack is not
 //   drawn (`[+0x30] = 0`, 0x432557);
-// - the exhaust, effects 0x21 and 0x22, hangs off the flying pack
-//   (lib/game/packSmoke.ts);
-// - letting go: the canopy takes the back slot (0x4716C0 writes 0x18), the
-//   puff goes up (effect 6, 0x435C7F), the pack is drawn on its own (0x435DE9)
-//   as row 435's `RPACK` out of the MAP's archive, nose along its flight like
-//   any rocket (row 47's +0x26 is 1, `weapons/fire/projectile-pose.md`), and it
-//   trails the rocket's smoke, effect 0x14 (0x435E1B; lib/game/trail.ts);
+// - letting go: the canopy takes the back slot (0x4716C0 writes 0x18), and the
+//   pack is drawn on its own (0x435DE9) as row 435's `RPACK` out of the MAP's
+//   archive, nose along its flight like any rocket (row 47's +0x26 is 1,
+//   `weapons/fire/projectile-pose.md`);
 // - the water putting it out (`weapons/jetpack-doused.md`): a ridden pack
-//   stays undrawn, its grey jet stops and its dark smoke follows it down; a
-//   pack let go slides down fading, its dark smoke stopped and its rocket's
-//   smoke going on (lib/game/packLook.ts).
+//   stays undrawn, and a pack let go slides down fading (lib/game/packLook.ts).
 //
-// The rules are the engine's and pure; this file owns meshes and sprites.
+// The rules are the engine's and pure; this file owns the meshes.
 // Game space (Y-down), under the battle's converted root.
 
-import * as THREE from 'three'
-import { setByteColour } from './byteColour'
-import { FRAME_SECONDS } from '../../../lib/game/ballistics'
+import type * as THREE from 'three'
 import type { BattleSnapshot, FlightShot } from '../../../lib/game/snapshot'
 import type { Point } from '../../../lib/game/pose'
 import { PilotPhase } from '../../../lib/game/jetpack'
-import { advancePackSmoke, allMotes, beginPackSmoke, letGoPuff } from '../../../lib/game/packSmoke'
 import { SOLID_ALPHA, packLook } from '../../../lib/game/packLook'
 import { SKILL } from '../../../lib/game/skills'
 import { SPINE, createHeldWeapons } from './heldWeapon'
-import { moteSprite } from './moteSprite'
 import { createRocketArt } from './rocketArt'
 import type { DrawnRocket } from './rocketArt'
 import type { Squad } from './squad'
@@ -51,8 +42,6 @@ const PACK_ID = -47
 export enum JetpackPart {
   /** The pack on the back. */
   Worn = 'worn',
-  /** The exhaust's and the puff's particles. */
-  Exhaust = 'exhaust',
   /** The pack flying on its own. */
   Pack = 'pack'
 }
@@ -61,8 +50,6 @@ export enum JetpackPart {
 export interface DrawnJetpack {
   /** The worn pack's node, and the bone it hangs off, or null. */
   worn: { mesh: THREE.Mesh; bone: number } | null
-  /** Every particle sprite of the exhaust and the puff that is up. */
-  motes: THREE.Sprite[]
   /** The flying pack's mesh as drawn (three/rocketArt.ts), or null. */
   pack: DrawnRocket | null
 }
@@ -70,31 +57,10 @@ export interface DrawnJetpack {
 export interface JetpackArt {
   /** Once a frame: the snapshot, the squad, and where the pack is DRAWN
    * between the last two steps (three/tween.ts), or null with none up. */
-  draw(now: BattleSnapshot, squad: Squad, packAt: Point | null, delta: number): void
-  /** A pig let go of it here: effect 6's puff (the canopy taking its back is
-   * the snapshot's `bare`). */
-  letGo(at: Point): void
+  draw(now: BattleSnapshot, squad: Squad, packAt: Point | null): void
   drawn(squad: Squad, pig: number): DrawnJetpack
   paint(part: JetpackPart, live: boolean): void
   dispose(): void
-}
-
-function buildTexture(): THREE.CanvasTexture {
-  const size = 64
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const context = canvas.getContext('2d')
-  if (context) {
-    const half = size / 2
-    const fade = context.createRadialGradient(half, half, 0, half, half, half)
-    fade.addColorStop(0, 'rgba(255,255,255,1)')
-    fade.addColorStop(0.5, 'rgba(255,255,255,0.5)')
-    fade.addColorStop(1, 'rgba(255,255,255,0)')
-    context.fillStyle = fade
-    context.fillRect(0, 0, size, size)
-  }
-  return new THREE.CanvasTexture(canvas)
 }
 
 export function createJetpackArt(
@@ -104,41 +70,9 @@ export function createJetpackArt(
 ): JetpackArt {
   const worn = createHeldWeapons(SPINE)
   const flying = createRocketArt(root, spawn)
-  const smoke = beginPackSmoke()
-  const texture = buildTexture()
-  const sprites: THREE.Sprite[] = []
-  /** Where the pack is, held between exe frames; null with none up. */
-  let frame: Parameters<typeof advancePackSmoke>[1] = null
-  let carry = 0
-  let motesShown = true
-
-  const spriteAt = (i: number): THREE.Sprite => {
-    while (sprites.length <= i) {
-      const sprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false })
-      )
-      root.add(sprite)
-      sprites.push(sprite)
-    }
-    return sprites[i]
-  }
-
-  const redraw = (): void => {
-    const motes = allMotes(smoke)
-    motes.forEach((one, i) => {
-      const sprite = spriteAt(i)
-      const shown = moteSprite(one)
-      sprite.visible = motesShown
-      sprite.position.set(shown.x, shown.y, shown.z)
-      sprite.scale.setScalar(shown.width)
-      setByteColour(sprite.material.color, shown.colour)
-      sprite.material.opacity = shown.opacity
-    })
-    for (let rest = motes.length; rest < sprites.length; rest++) sprites[rest].visible = false
-  }
 
   return {
-    draw(now, squad, packAt, delta) {
+    draw(now, squad, packAt) {
       const { pack, pilot, bare } = now.jetpack
       // THE BACK SLOT: RPACK while 50 is out and the hand is up (the same
       // store as the hand's model, 0x4702D8..0x4702E9), and not while the
@@ -162,26 +96,6 @@ export function createJetpackArt(
           : null
       flying.draw(loose === null ? [] : [loose], (one) => one)
       if (loose !== null && look !== null) flying.fade(PACK_ID, look.alpha / SOLID_ALPHA)
-      // THE EXHAUST, in whole exe frames off where the pack is drawn.
-      frame =
-        pack !== null && look !== null && packAt !== null
-          ? {
-              at: packAt,
-              launch: pack.launch,
-              velocity: { x: pack.vx, y: pack.vy, z: pack.vz },
-              sparking: look.sparking,
-              smoking: look.smoking
-            }
-          : null
-      carry += delta / FRAME_SECONDS
-      while (carry >= 1) {
-        carry -= 1
-        advancePackSmoke(smoke, frame, Math.random)
-      }
-      redraw()
-    },
-    letGo(at) {
-      letGoPuff(smoke, at)
     },
     drawn(squad, pig) {
       const soldier = squad.of(pig)
@@ -192,27 +106,16 @@ export function createJetpackArt(
           soldier && mesh
             ? { mesh, bone: soldier.mesh.bones.findIndex((one) => one === mesh.parent) }
             : null,
-        motes: sprites.filter((one) => one.visible),
         pack: live.length > 0 ? live[0] : null
       }
     },
     paint(part, live) {
       if (part === JetpackPart.Worn) worn.paint(live)
-      else if (part === JetpackPart.Pack) flying.show(live)
-      else {
-        motesShown = live
-        redraw()
-      }
+      else flying.show(live)
     },
     dispose() {
       worn.dispose()
       flying.dispose()
-      for (const sprite of sprites) {
-        root.remove(sprite)
-        sprite.material.dispose()
-      }
-      texture.dispose()
-      sprites.length = 0
     }
   }
 }

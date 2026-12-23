@@ -87,6 +87,7 @@ import { createFuseArt } from './fuse'
 import { createTrailArt } from './trailArt'
 import { createRocketArt } from './rocketArt'
 import { createJetpackArt } from './jetpackArt'
+import { createPackSmokeArt } from './packSmokeArt'
 import { buildFog } from './fog'
 import { buildSky } from './sky'
 import { advanceSkyFade, createSkyFadeClock } from './skyFade'
@@ -398,8 +399,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // buried in it.
     return y - query.surface(x, z) > 100
   })
-  /** …and the marker a placed target leaves, heard off the engine's
-   * `targetPlaced` (three/targetMarkerArt.ts). */
+  /** …and the marker a placed target leaves (three/targetMarkerArt.ts). */
   const targetMarkerArt = made.keep(createTargetMarkerArt(root, assets.ptp1))
 
   /**
@@ -412,19 +412,16 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
    * listener hung afterwards misses both, and the map comes up with the eight
    * dummies standing on it that the script has not placed yet.
    */
-  /** 50 JETPACK: the pack worn and let go, its exhaust and its puff
-   * (three/jetpackArt.ts). Before the listeners, which hand it the let-go. */
+  /** 50 JETPACK: the pack worn and let go (three/jetpackArt.ts). */
   const jetpackArt = made.keep(createJetpackArt(root, (name) => props.spawn(name)))
   listen({
     bus,
     props,
-    jetpackArt,
     dropInArt,
     squad,
     chase,
     airDropArt,
     onCollected,
-    targetMarkerArt,
     faces,
     remainsArt: () => remainsArt
   })
@@ -501,9 +498,11 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   /** …and those that show the coloured (three/colouredPuffArt.ts). */
   const colouredPuffArt = made.keep(createColouredPuffArt(root, () => host.canvas.height))
   /** …and those that show what hangs on the projectiles: the trails
-   * (three/trailArt.ts), the charges' fuses (three/fuse.ts) and the fire-rain
-   * droplets' flames (three/dropletFlames.ts). */
+   * (three/trailArt.ts), the charges' fuses (three/fuse.ts), the fire-rain
+   * droplets' flames (three/dropletFlames.ts) and the jetpack's exhaust, with
+   * every effect 6 (three/packSmokeArt.ts). */
   const trailArt = made.keep(createTrailArt(root))
+  const packSmokeArt = made.keep(createPackSmokeArt(root))
   const fuseArt = made.keep(createFuseArt(root))
   const dropletFlameArt = made.keep(createDropletFlameArt(root))
   /** The field of view the camera had before anything magnified it. */
@@ -590,6 +589,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     hoofPuffArt,
     hurtSmokeArt,
     trailArt,
+    packSmokeArt,
     fuseArt,
     dropletFlameArt,
     targetMarkerArt,
@@ -716,7 +716,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     missileRocket.draw(state.now.missile ? [state.now.missile] : [], (one) => drawnAt(core, 'missile', one))
     homingRocket.draw(state.now.homing ? [state.now.homing] : [], (one) => drawnAt(core, 'homing', one))
     const pack = state.now.jetpack.pack
-    jetpackArt.draw(state.now, squad, pack === null ? null : drawnAt(core, 'pack', pack), delta)
+    jetpackArt.draw(state.now, squad, pack === null ? null : drawnAt(core, 'pack', pack))
     // The minefield, through the eyes of whoever's turn it is: a buried mine is
     // shown to the side that has somebody near it who can see one, and to nobody
     // else, in the ground itself (lib/game/mines.ts).
@@ -780,7 +780,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     trailArt.draw(state.now.effects)
     fuseArt.draw(state.now.effects)
     dropletFlameArt.draw(state.now.effects)
-    targetMarkerArt.draw(delta)
+    packSmokeArt.draw(state.now.effects)
+    targetMarkerArt.draw(state.now.effects)
     airDropArt.draw(state.now.crates, (one) => drawnAt(core, `crate:${one.id}`, { x: 0, y: one.y, z: 0 }).y)
     // …and the shadow under everything that casts one, where it now stands
     // (three/battle/shadows.ts).

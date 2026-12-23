@@ -167,11 +167,11 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   255 to nothing; the whole marker is gone on its hundredth frame, four
   seconds, and it does not follow a target that moves
   (`effects/marker.md`, 0x488511, 0x4883A2, 0x48AAB9, 0x486D1A).
-  `lib/game/targetMarker.ts` is the marker, `three/targetMarkerArt.ts` draws
-  it off the engine's `targetPlaced`, and `unit/targetMarker.spec.ts` and
-  `e2e/002/target-marker.spec.ts` hold it to the note and the canvas. Its
-  rolls take the renderer's `Math.random`, as every particle the scene keeps
-  beside it does ([../effects.md](../effects.md)).
+  `lib/game/targetMarker.ts` is the marker, an entry of the battle's list of
+  effects and five more behind it, rolled from its stream
+  ([../effects.md](../effects.md)); `three/targetMarkerArt.ts` draws it, and
+  `unit/targetMarker.spec.ts` and `e2e/002/target-marker.spec.ts` hold it to
+  the note and the canvas.
 - `[gap]` **The snap does not take a crate's canopy**, though it is a
   breakable the second pass meets (`objects/breakable-box.md`;
   senyaak/pigs-of-worldwar#1125). A dead pig's boots are on the breakable

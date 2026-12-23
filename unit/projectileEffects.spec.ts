@@ -1,12 +1,13 @@
 // PHASE 002 (domain) — WHAT HANGS ON A PROJECTILE (#807): who gets the fuse 0x1D, the
-// fire-rain flame 0x23 and the trails 0x14..0x17 and 0x1B, on which frame, where it
-// stands after that, and what ends it. The register over a list of its own; pure, no
+// fire-rain flame 0x23, the jetpack's exhaust 0x21 and 0x22 and the trails 0x14..0x17
+// and 0x1B, on which frame, where it stands after that, and what ends it. The register over a list of its own; pure, no
 // Electron. In a whole engine: unit/projectileEffectsBattle.spec.ts.
 //
 // Read in the disasm repo: `weapons/fire/constructor-other-switch.md`,
 // `weapons/fire/rocket-trail.md`, `effects/fuse.md`, `effects/fire-rain-flame.md`,
-// `effects/system.md`, `effects/child-first-update.md`, `weapons/jetpack-doused.md`.
-// What each lays is unit/trail.spec.ts, flameTrail, fuse and dropletFlame.
+// `effects/system.md`, `effects/child-first-update.md`, `effects/jetpack-exhaust.md`,
+// `weapons/jetpack-doused.md`. What each lays is unit/trail.spec.ts, flameTrail, fuse,
+// dropletFlame and jetpackScreen.
 
 import { test, expect } from '@playwright/test'
 
@@ -314,22 +315,48 @@ test('#807: an effect goes by its projectile\'s frames, and by the battle\'s onc
   expect([1, 2, 3, 4, 5, 6, 7].map(() => step([]))).toEqual([13, 13, 13, 13, 6, 6, 0])
 })
 
-test('R3 a pack let go trails 0x14 from there, and the water does not take it', { tag: '@nodata' }, () => {
-  // exe: 0x435E1B hangs it; weapons/jetpack-doused.md § A pack let go, then doused —
-  // 0x22 stands first on the pack's chain and is what the douse finishes, so 0x14 rides
-  // the pack down.
-  const { hangs, frame, ids, puffs } = rig()
-  const pack = (y: number, sinking = false): Carrier => flying(JETPACK_KIND, { x: 0, y, z: 0 }, { key: 'pack', sinking })
-  for (let k = 0; k < 5; k++) frame([pack(-1000)])
-  // Kind 47 is in no map: a ridden pack has none.
-  expect(ids()).toEqual([])
-  hangs.letGo(pack(-1356))
+/** 50's pack, 100 over the ground at `x`, launched along +z. */
+const pack = (at: Point, more: Partial<Carrier> = {}): Carrier =>
+  flying(JETPACK_KIND, at, { key: 'pack', velocity: { x: 0, y: -24, z: 24 }, ...more })
+const up = (y: number): Point => ({ x: 0, y, z: 0 })
+
+test('#807: the constructor hangs the exhaust on the pack, 0x21 and then the 0x22 its Init builds', { tag: '@nodata' }, () => {
+  const { hangs, frame, ids, hung } = rig()
+  hangs.made(pack(up(-1000)))
+  // exe: 0x432515, 0x488D58 — both with the pack, at the same offset: 150 below and 100
+  // behind the way it was launched (0x4324F7..0x432547). Kind 47 is in no trail map.
+  expect(ids()).toEqual([0x21, 0x22])
+  expect(hung().map((one) => one.seat?.at)).toEqual(Array(2).fill({ x: 0, y: -850, z: -100 }))
+  // exe: 0x48A428..0x48A488 — not turned with it: the rotate byte is 0 (0x4878D5).
+  frame([pack({ x: 0, y: -1024, z: 24 })])
+  frame([pack({ x: 0, y: -1000, z: -76 }, { velocity: { x: 0, y: 24, z: -100 } })])
+  expect(hung().map((one) => one.seat?.at)).toEqual(Array(2).fill({ x: 0, y: -850, z: -176 }))
+  expect(ids()).toEqual([0x21, 0x22])
+})
+
+test('#807: the let-go ends the jet in the pack\'s next frame and hangs 0x14 behind the smoke, and the water takes the smoke', { tag: '@nodata' }, () => {
+  const { hangs, frame, field, ids, puffs, hung } = rig()
+  hangs.made(pack(up(-1000)))
+  for (let k = 0; k < 5; k++) frame([pack(up(-1000))])
+  hangs.letGo(pack(up(-1356)))
+  // exe: 0x435DF8..0x435E16 — the first on the pack's chain, 0x21, is finished ahead of
+  // the world's step; 0x435E1B — then 0x14 is made, at the pack.
+  expect(ids()).toEqual([0x21, 0x22, 0x14])
+  expect(hung().map((one) => one.finished)).toEqual([true, false, false])
+  expect(hung()[2].seat?.at).toEqual(up(-1356))
+  // A step of the battle in which no frame of the pack ends changes nothing.
+  field.owe(FRAME_SECONDS / 2)
+  field.walk()
+  expect(ids()).toEqual([0x21, 0x22, 0x14])
+  frame([pack(up(-1400))])
+  expect(ids()).toEqual([0x22, 0x14])
+  // exe: 0x437E0B..0x437E29 — the douse finishes the first there is now: 0x22 goes, and
+  // 0x14 rides the pack down (weapons/jetpack-doused.md § A pack let go, then doused).
+  frame([pack(up(-1400), { sinking: true })])
   expect(ids()).toEqual([0x14])
-  expect(puffs()).toEqual([[0, -1356, 0]])
-  frame([pack(-1400)])
-  frame([pack(-1400, true)])
   // exe: 0x435FCA, 0x48ACFE — two a frame down the way the sink takes it.
-  frame([pack(-1368, true)])
+  frame([pack(up(-1368), { sinking: true })])
+  expect(ids()).toEqual([0x14])
   expect(puffs().slice(-2)).toEqual([
     [0, -1384, 0],
     [0, -1368, 0]
@@ -338,24 +365,62 @@ test('R3 a pack let go trails 0x14 from there, and the water does not take it', 
   expect(puffs().length).toBeGreaterThan(0)
 })
 
-test('#807: the pool keeps 0x1B and 0x23, and no other of these', { tag: '@nodata' }, () => {
+test('#807: the water takes the jet of a pack still ridden, and the smoke follows it down', { tag: '@nodata' }, () => {
+  const { hangs, frame, ids } = rig()
+  hangs.made(pack(up(-1000)))
+  for (let k = 0; k < 5; k++) frame([pack(up(-1000))])
+  // exe: 0x437E0B..0x437E29 — one effect, and once.
+  for (let k = 0; k < 25; k++) {
+    frame([pack(up(-900 + k * 32), { sinking: true })])
+    expect(ids(), `S${k}`).toEqual([0x22])
+  }
+  // exe: weapons/jetpack-doused.md § When 0x22 is deleted — S43, the pack gone at S25.
+  for (let k = 25; k < 43; k++) frame([])
+  expect(ids()).toEqual([0x22])
+  frame([])
+  expect(ids()).toEqual([])
+})
+
+test('#807: a let-go and a douse in one frame both finish the jet, and the smoke rides down', { tag: '@nodata' }, () => {
+  // exe: 0x435DF8 comes with the input and 0x437E0B with the contacts, both ahead of the
+  // walk that deletes (0x4A8985): the jet still stands first for the second.
+  const { hangs, frame, ids } = rig()
+  hangs.made(pack(up(-1000)))
+  frame([pack(up(-1000))])
+  hangs.letGo(pack(up(-1000)))
+  frame([pack(up(-900), { sinking: true })])
+  expect(ids()).toEqual([0x22, 0x14])
+})
+
+test('#807: a pack that bursts before its next frame takes the finished jet with it', { tag: '@nodata' }, () => {
+  // exe: 0x48A5FB — no parent is found, and the update is its last all the same.
+  const { hangs, frame, ids } = rig()
+  hangs.made(pack(up(-1000)))
+  frame([pack(up(-1000))])
+  hangs.letGo(pack(up(-1000)))
+  frame([])
+  expect(ids()).toEqual([0x22, 0x14])
+})
+
+test('#807: the pool keeps 0x1B, 0x21 and 0x23, and no other of these', { tag: '@nodata' }, () => {
   // exe: effects/pool.md — the ids the allocator passes by when it looks for the
   // oldest to take: 0x1B, 0x21, 0x23, 0x35, 0x3A and 0x3B.
   const { hangs, frame, field } = rig()
-  const all = [23, 21, 24, 18, 48, 10, 53].map((kind) => flying(kind, ORIGIN))
+  const all = [23, 21, 24, 18, 48, 10, 53, JETPACK_KIND].map((kind) => flying(kind, ORIGIN))
   for (const one of all) hangs.made(one)
   for (let k = 0; k < 2; k++) frame(all)
   const kept = field.all().flatMap(({ hung, kept: keeps }) => (hung !== null && keeps ? [hungId(hung.art)] : []))
-  expect(field.all()).toHaveLength(all.length)
-  expect(kept.sort()).toEqual([0x1b, 0x23])
+  // One each, and the pack's second.
+  expect(field.all()).toHaveLength(all.length + 1)
+  expect(kept.sort()).toEqual([0x1b, 0x21, 0x23])
 })
 
 test('#807: nothing that hangs on a projectile holds the turn', { tag: '@nodata' }, () => {
   // The remake's: the projectile itself is waited on, and what the exe waits on is
   // senyaak/pigs-of-worldwar#1189.
   const { hangs, frame, field, ids } = rig()
-  for (const kind of [24, 53, 21]) hangs.made(flying(kind, ORIGIN))
+  for (const kind of [24, 53, 21, JETPACK_KIND]) hangs.made(flying(kind, ORIGIN))
   frame([])
-  expect(ids()).toHaveLength(3)
+  expect(ids()).toHaveLength(5)
   expect(field.busy()).toBe(false)
 })
