@@ -11,9 +11,9 @@
 
 import type { MapObject } from '../formats/pog'
 import type { AirDrops } from './airDrop'
+import type { PickupModel } from './pickupModel'
 import type { Point } from './pose'
 import type { Scenery } from './scenery'
-import type { PickupModel } from './shadow'
 import type { PickupBody, WokenCrates } from './wokenCrates'
 
 export interface BlowParts {

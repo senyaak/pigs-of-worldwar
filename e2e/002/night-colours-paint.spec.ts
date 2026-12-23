@@ -24,12 +24,13 @@ import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
 import { parsePmg, tileUvs } from '../../src/lib/formats/pmg'
-import { modelRotationY, parsePog } from '../../src/lib/formats/pog'
+import { parsePog } from '../../src/lib/formats/pog'
 import { parsePtg } from '../../src/lib/formats/ptg'
 import { groundRepaint, modelRepaint } from '../../src/lib/formats/repaint'
 import { parseTim } from '../../src/lib/formats/tim'
 import type { Tim } from '../../src/lib/formats/tim'
 import { missionColoursFor } from '../../src/lib/game/missionColours'
+import { recordTurn } from '../../src/lib/game/recordTurn'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
 import { HEIGHT_SCALE, TerrainQuery } from '../../src/lib/game/terrain'
 import { texelIsWater } from '../../src/lib/game/watermask'
@@ -104,7 +105,7 @@ function crateFaces(): { eye: Vector; at: Vector; texels: Texel[] }[] {
       return mad.subarray(entry.offset, entry.offset + entry.size)
     }
     const model = parseModel(part('VTX'), part('NO2'), part('FAC'))
-    const turn = modelRotationY(record.yaw)
+    const turn = recordTurn(record)
     // As three/props.ts stands a record, then the root's half turn about x.
     const corner = (index: number): Vector => {
       const [x, y, z] = [0, 1, 2].map((axis) => model.positions[index * 3 + axis] * MODEL_SCALE)

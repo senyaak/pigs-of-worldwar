@@ -238,7 +238,7 @@ export interface WalkHome {
    * at `y`, before anything in the way is asked: what it runs into there hears of
    * it whatever becomes of the step (0x46B6B9, 0x46B753; lib/game/battle/toss.ts,
    * lib/game/battle/homeThrow.ts). Not of a step with the way ahead free (`wayIsFree`),
-   * which runs into nothing.
+   * which throws nothing.
    */
   update(
     delta: number,
@@ -485,8 +485,9 @@ export function createWalkHome(world: {
     loco.walkGrant = walkGrantFor(pig.record)
     loco.winded = winded(pig)
     const inTheWay = withPigs(world.obstacles, others(pig), { ...pig.position })
-    // The way free, the pig goes through whatever it stands in, and runs into nothing: that
-    // arm neither asks nor queues a contact (0x46B3E3..0x46B52C).
+    // The way free, the pig goes through whatever it stands in, and throws nothing: that
+    // arm neither asks nor queues a contact (0x46B3E3..0x46B52C). It only nudges what rests
+    // over the pig, as any walk does (0x46B647, `movement/walk-nudge.md`): not built, #939.
     const free = wayIsFree(loco, query, aheadOf(pig), intent.walk)
     const ahead = free ? null : stepAhead(loco, query, world.obstacles, intent.walk, delta)
     if (ahead !== null) stepsTo(pig, { ...ahead, y: loco.y })

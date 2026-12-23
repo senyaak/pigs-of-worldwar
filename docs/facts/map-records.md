@@ -15,8 +15,10 @@
 
 - **The POG stores true world coordinates**, paired to geometry in the map's own
   `.MAD` by NAME, with y an ELEVATION of the model's CENTRE — so props hover
-  their own half-height by design. The turn is `phi = yaw − π/2`, pinned to the
-  QUARTER (not the sign) by CAMP's iron gate. Every name that fails to resolve
+  their own half-height by design. A prop's or a building's turn is
+  `phi = yaw − π/2`, pinned to the QUARTER (not the sign) by CAMP's iron gate; a
+  pickup's is the yaw itself and a vehicle's `−yaw − π/2`
+  ([walls-and-slopes.md](walls-and-slopes.md)). Every name that fails to resolve
   ends in `_ME`: those are the pig spawn markers, class in `type`.
   `objects/notes.md`. `[exe]`
 
