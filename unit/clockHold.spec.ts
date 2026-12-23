@@ -36,6 +36,7 @@ import { createHiddenBarrel } from '../src/lib/game/hiddenBarrel'
 import type { Lobs } from '../src/lib/game/lobs'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { createOwnAim } from '../src/lib/game/ownAim'
 import { createPockets } from '../src/lib/game/pickpocket'
 import { createScoreboard } from '../src/lib/game/scoreboard'
 import type { Sights } from '../src/lib/game/sights'
@@ -167,7 +168,8 @@ const scene = (skill: number, pigClass = COMMANDO, other = false): Scene => {
     ejects: { live: () => 0 },
     training: false,
     hiddenBarrel: createHiddenBarrel(),
-    scoreboard: createScoreboard()
+    scoreboard: createScoreboard(),
+    ownAim: createOwnAim()
   } as unknown as BattleCore
   listen(core)
   let pressed = false

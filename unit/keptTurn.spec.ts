@@ -48,6 +48,7 @@ import type { Jetpack } from '../src/lib/game/jetpack'
 import type { Lobs } from '../src/lib/game/lobs'
 import { inWater } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { createOwnAim } from '../src/lib/game/ownAim'
 import { createScoreboard } from '../src/lib/game/scoreboard'
 import type { Sights } from '../src/lib/game/sights'
 import { SKILL } from '../src/lib/game/skills'
@@ -225,7 +226,8 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     computerTurn: () => false,
     training: false,
     hiddenBarrel: createHiddenBarrel(),
-    scoreboard: createScoreboard()
+    scoreboard: createScoreboard(),
+    ownAim: createOwnAim()
   } as unknown as BattleCore
   const battle = core
   listen(battle)

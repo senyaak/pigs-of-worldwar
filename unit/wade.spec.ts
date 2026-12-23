@@ -43,6 +43,7 @@ import { SKILL } from '../src/lib/game/skills'
 import type { Strikes } from '../src/lib/game/strikes'
 import { inWater } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { createOwnAim } from '../src/lib/game/ownAim'
 import { WALK_AWAY_QUIET } from '../src/lib/game/walkAway'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainQuery } from '../src/lib/game/terrain'
@@ -147,7 +148,8 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     training: false,
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.
-    scoreboard: createScoreboard()
+    scoreboard: createScoreboard(),
+    ownAim: createOwnAim()
   } as unknown as BattleCore
   listen(core)
   // exe: weapons/jetpack-doused.md, 0x437D98, 0x437DDE — lifted 180 and put
@@ -458,7 +460,8 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     training: false,
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.
-    scoreboard: createScoreboard()
+    scoreboard: createScoreboard(),
+    ownAim: createOwnAim()
   } as unknown as BattleCore
   const battle = core
   listen(battle)
