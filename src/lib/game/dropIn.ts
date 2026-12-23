@@ -142,7 +142,7 @@ export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropI
       for (const arrival of arrivals) {
         if (arrival.done) continue
         busy = true
-        const end = descendPig(arrival.drop, world, arrival.pig, arrival.pig.position, delta)
+        const end = descendPig(arrival.drop, world, arrival.pig, delta)
         if (end !== null) finish(arrival, end)
       }
       return busy

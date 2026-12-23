@@ -702,6 +702,20 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/boxContact.ts`, pinned by `unit/boxContact.spec.ts`. The value a
   patch would take: the point where the line passes the face it was tested
   against. No patch is written.
+- **A ramp's, a step's or a roof's box has its length and its width exchanged.**
+  The arm that turns a tilted piece's body resizes its box to a plank in the
+  slope's plane, and hands the piece's width (field 8) to the body's x, which the
+  turn has just laid along the slope, and the slope's length, the whole of
+  `hypot(field 9, field 10)`, to its z, across it (0x4AAED8..0x4AAF3E; the arm for
+  a body with no box yet the same, 0x4AAD0D..0x4AAD50). So CAMP's `BRID2_S` has
+  a box 512 along its 724 of slope and 724 across its 512 of width: the slope's
+  two ends are bare and the box sticks out 106 past each side. A step 256 wide has
+  only the middle of its slope, from 171 over its foot, and cannot be walked up.
+  Source: `objects/ramps.md` § The tilted piece's box; #393. Built as the exe has
+  it: `plankOf` in `lib/game/ramps.ts`, pinned by `unit/ramps.spec.ts` and
+  `unit/plank.spec.ts` ([bridges-and-ramps.md](bridges-and-ramps.md)). The value a
+  patch would take: the same two sizes, each on the other's axis. No patch is
+  written.
 - **The emitter's puffs drift mirrored.** The puff emitter 0x4754F0 builds
   each effect at the yaw `0x1000 − h` plus its arm's add, where `h` is the
   pig's heading (0x47552B..0x475535); a direction that turned with the pig

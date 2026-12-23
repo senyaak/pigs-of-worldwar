@@ -82,9 +82,8 @@ export interface Target extends Piece {
   /**
    * Its collider as a blast's sweep meets it (lib/game/blastCatch.ts): its
    * record's box, turned as it stands (0x4A6245,
-   * `objects/pog-format.md`). A TILTED piece — a ramp, a step, a roof — is the
-   * record's whole box here, where the exe's is a thin plank turned inside it
-   * (0x4AAB4A): #393. Null for a piece no blast meets, the boots (`bootsTarget`).
+   * `objects/pog-format.md`), a tilted piece's its turned plank
+   * (lib/game/ramps.ts, `plankOf`). Null for a piece no blast meets, the boots (`bootsTarget`).
    * While a piece is knocked loose this, and where it stands, follow its body
    * (lib/game/wokenPieces.ts).
    */
