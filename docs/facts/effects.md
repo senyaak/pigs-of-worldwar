@@ -219,8 +219,9 @@
   whose parent has anything of the list after it — an earlier child (the bayonet's
   second ring, on frame 4), a later effect, an earlier effect's newer child — is
   stepped on its birth frame. `unit/effects.spec.ts` and `unit/effectWalk.spec.ts`
-  hold both cases. What a pig lets go is made in the pig's own update, with the
-  effects behind it in the list, and so is stepped in the step that made it (`fresh`
+  hold both cases. What a pig's own update lets go — a hoof's puff, the smoke, the
+  breath, the dust, a mad pig's steam — is made with the effects behind that pig in
+  the list, and so is stepped in the step that made it (`fresh`
   in `lib/game/effects.ts`; `unit/hoofPuff.spec.ts`, `unit/pigEffects.spec.ts`). Not
   built: a pig that is the last object of the whole list, whose puff would wait; and the world's other objects built after an effect (a
   projectile, a damage number), which the remake keeps on no list beside the
@@ -236,6 +237,23 @@
   (0x471143, 0x4711B8). Each is made where the engine hears it
   (`lib/game/engine.ts`) and rolls the battle's one stream; the renderer only draws
   what is in the list. `unit/pigEffects.spec.ts`.
+- **A landing's ring and puff are made before any pig's update.** `[exe]` A plain
+  landing, a canopy's and a flying contact all come out of the contact pump
+  (0x4A8B00), which the world step runs at 0x4A8955, after the bodies have moved and
+  before its walk of the objects begins at 0x4A895A (`effects/child-first-update.md`,
+  `movement/landing.md`, `parachute/object-landing.md`). So the two stand ahead of
+  everything the pigs' updates make in that step, the smoke included, and both take
+  their first step in that same step.
+- `[gap]` **The remake's landing comes an engine step late, or behind the smoke**
+  ([#1658](https://github.com/senyaak/pigs-of-worldwar/issues/1658)). A thrown or
+  falling pig other than the acting one lands in `tumbles.update`, and a jetpack's
+  pilot under a canopy in `jetpack.update`, both after `effects.update`
+  (`lib/game/engine.ts`): the puff is drawn once as it was made, at age 0, and first
+  steps in the next engine step. The acting pig's landing, its jump's, is answered in
+  `battle.update`, so its puff is stepped in the step that makes it, but behind that
+  step's smoke, and that step is the one after the touch (`answerContact`,
+  `lib/game/battle/flight.ts`). A drop-in's is made in `battle.update` too, behind the
+  smoke. The ring, in all of them, waits a whole exe frame for its first step.
 - `[gap]` **The pigs' updates are not run one pig at a time.** The exe updates a
   whole pig, smoke to clip, before the next one in the list
   (`effects/child-first-update.md`); the engine's step runs every pig's smoke, then
@@ -249,8 +267,9 @@
   burst or a jet that was first stepped a frame late, and everything a pig lets go,
   or a smoking one would hold its turn for seconds (`waitedOn`,
   `lib/game/effects.ts`). A ring is counted to its end, so one stepped on its birth
-  frame is waited for a frame less: two landings in one step hold five frames, one
-  alone six. `unit/effectWalk.spec.ts` holds each effect's frames.
+  frame is waited for a frame less: a landing's has its puff behind it and holds five
+  frames, and only a ring with no puff and nothing else behind it, a clip's thud for
+  one, holds six. `unit/effectWalk.spec.ts` holds each effect's frames.
 - **A cattle prod's hit throws, beside its three rings, fifteen puffs that
   shiver where the blow landed.** `[exe]` Row 9, alone of the four melee rows, has a live
   burst, its stage K: fifteen particles on the effect's first frame, up 0, out 0,

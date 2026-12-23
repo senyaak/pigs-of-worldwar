@@ -815,8 +815,9 @@ export interface Effect {
   /** Built by the last object of the list, so first stepped a frame later. */
   late: boolean
   /** Built in a pig's own update, which the walk goes on from to the end of the list
-   * and so to this one: stepped in the step that made it (0x4A896B,
-   * `effects/child-first-update.md`). Down once that step is taken. */
+   * and so to this one, or by a landing before the walk began (0x4A8955): stepped in
+   * the step that made it (0x4A896B, `effects/child-first-update.md`). Down once that
+   * step is taken. */
   fresh: boolean
   pending: RingStage[]
   waiting: BurstStage[]

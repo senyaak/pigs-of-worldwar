@@ -124,8 +124,9 @@ export interface EffectField {
    * twenty records rolled now, off the battle's stream, as Init rolls them. Stone and
    * the lava tile make an effect that shows nothing (lib/game/hoofPuff.ts).
    *
-   * Made in a pig's update, so it takes its first step in the next `update`
-   * whatever is left of the older ones' frame, and no wait counts it.
+   * Made in a pig's update, or by a landing ahead of them all (0x4A8955), so it takes
+   * its first step in the next `update` whatever is left of the older ones' frame, and
+   * no wait counts it.
    */
   hoof(surface: HoofSurface, at: Point): void
   /** …and a pig let one of its five-particle PUFFS go here, every particle setting off
