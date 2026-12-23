@@ -681,7 +681,8 @@
   typed a letter at a time, each with its `click1` (0x47ED39..0x47ED54;
   `frontend/name-entry-back.md` § ESC). The name is given up either way.
 - `[gap]` **ESC pressed right after RENAME freezes the exe**, and here closes the
-  name entry at once: the exe's defect, in [exe-fixes.md](exe-fixes.md). It waits
+  name entry at once: the exe's defect, in [exe-fixes.md](exe-fixes.md),
+  [#1805](https://github.com/senyaak/pigs-of-worldwar/issues/1805). It waits
   on what a screen coming in does with a key,
   [#1622](https://github.com/senyaak/pigs-of-worldwar/issues/1622).
 - `[gap]` **BACK is refused until NAME ENTRY stands**, where the exe refuses it
