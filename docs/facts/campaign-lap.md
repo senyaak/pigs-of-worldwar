@@ -32,19 +32,21 @@ the step picks are [films.md](films.md); the save's fields are
 ## The squad's entry after a battle
 
 - `[exe]` **After a battle of one player and after the PRYING PIGS show, the
-  front end opens in mode 1** and runs two tests of the lap byte before the
-  squad's own name compare (0x426F9A..0x4270FB; `lapEntry` in
-  `lib/game/campaignLap.ts`, run by `toSquadAfterBattle` in
-  `src/renderer/src/main.ts`). A LOAD goes to the squad without them.
+  front end opens in mode 1** and runs two tests of the lap byte after the
+  squad's own name compare, which its navigation runs (0x426F9A..0x4270FB;
+  `lapEntry` in `lib/game/campaignLap.ts`, run by `enterSquad` in
+  `lib/game/squadEntry.ts`). A LOAD goes to the squad without them.
   - **Lap 1 and the team not yet Team Lard**: the team becomes nation 6
     (0x427048), its name fetext 749, MARDY PIGS, and the sergeant says
     section 21's line 7, `SGEN2207`, with SPEECH on (0x427067..0x427097).
     Once: the next entry finds nation 6. The pigs wear Team Lard's uniform
     and face through the team; each keeps its identity, face and origin, so
-    its voice and language. The MARDY PIGS compare then does nothing, the
-    team being nation 6 already (0x42B2A9..0x42B2C4).
+    its voice and language. The next entry's compare then does nothing, the
+    team being nation 6 already (0x42B2A9..0x42B2C4). A team that came round
+    as NAUGHTY PIGS keeps the 99 points the compare had just given it
+    ([menu.md](menu.md)).
   - **Lap 2**: the name becomes fetext 751, PRYING PIGS, on every entry
-    (0x4270A2..0x4270E1), and the compare raises the film show's flag
+    (0x4270A2..0x4270E1), and a second compare raises the film show's flag
     (0x42B346; [films.md](films.md) § The PRYING PIGS show). From then on no
     mission of that army starts: a defect, built as the exe has it
     ([exe-fixes.md](exe-fixes.md)).

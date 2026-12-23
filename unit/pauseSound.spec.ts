@@ -13,7 +13,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { heard, sources } from './standInAudio'
+import { heard, openKnobs, sources } from './standInAudio'
 import type { StandInGain, StandInSource } from './standInAudio'
 import { Pool } from '../src/renderer/src/audio/channels'
 import { createCdPlayer } from '../src/renderer/src/audio/cdPlayer'
@@ -105,9 +105,10 @@ const newest = (): StandInSource => {
   return last
 }
 
+test.beforeEach(openKnobs)
+
 test.afterEach(() => {
   delete (globalThis as unknown as { window?: unknown }).window
-  setMasterVolume(100)
   clockTo(0)
 })
 
