@@ -1474,6 +1474,110 @@ test('#830 R3: the late drop’s ball is lobbed at the friend whoever stands nea
   })
 })
 
+/** A crate 1024 behind the pig: it heads the think's list (4600), and in the
+ * shipped game its walk is refused (docs/facts/exe-fixes.md), so the next plan
+ * is carried out a step after the think. */
+const REFUSED_CRATE = { x: 0, y: 0, z: -1024, skill: SKILL.SNIPER_RIFLE, amount: 5 }
+
+/** The order of the step after the think: `before` as the think saw it, the
+ * crate's plan dropped, and `after` as the next plan's arm finds it. */
+const stepAfterThink = (
+  brain: ReturnType<typeof createGruntBrain>,
+  before: Parameters<typeof world>[0],
+  after: Parameters<typeof world>[0]
+): Order => {
+  const shipped = { patches: SHIPPED_PATCHES, crates: [REFUSED_CRATE] }
+  brain.decide(world({ ...before, ...shipped }))
+  expect(brain.explain?.()?.rung).toBe('crate-no-path')
+  return brain.decide(world({ ...after, ...shipped }))
+}
+
+test('#830 R2: the height is the friend’s as the ball is aimed, not as the think found it', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § Where the shot is aimed — the point is the record's,
+  // and the height is read off the friend's own body on the step the arm aims
+  // (0x445A34..0x445A57).
+  const foes = [foe({ x: 800, z: 4100 }), foe({ z: 12000 })]
+  const before = { ...BALL_SCENE, foes }
+  const after = { ...before, friends: [{ ...BALL_FRIEND, y: -900 }] }
+  const aim = aimOf(stepAfterThink(createGruntBrain(), before, after))
+  const middle = { x: 400, z: 3550 }
+  expect(aim).toMatchObject({ skill: SKILL.MEDICINE_BALL, ...ballAt(after, { ...middle, y: -900 }) })
+  expect(aim.bearing).toBe(950)
+  // The search answers another throw for the height the think saw.
+  expect(ballAt(after, { ...middle, y: BALL_FRIEND.y }).charge).not.toBe(aim.charge)
+})
+
+/** A rifle's foe as the think saw it and as it stands a step later, 800 across,
+ * 200 up and 100 out, and the aim at it there: 1024 − atan2(800, 3100) and
+ * atan2(200, √(800² + 3100²)), in 4096ths (exe: ai/aim-solver.md § The
+ * straight branch, 0x41571D..0x415767, 0x4157F3). */
+const RIFLE_BEFORE = { carrying: [{ skill: SKILL.RIFLE, amount: UNLIMITED }], foes: [foe({ z: 3000 })] }
+const RIFLE_AFTER = { ...RIFLE_BEFORE, foes: [foe({ x: 800, y: -200, z: 3100 })] }
+const RIFLE_AT_MOVED = { skill: SKILL.RIFLE, bearing: 859, pitch: 41 }
+
+test('#830: a shot with no point is aimed at its target’s body as it stands on the step it aims', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § Where the shot is aimed — the record holds the
+  // target, not a place: x, y and z are read off its body on the step the arm
+  // aims (0x445A61..0x445ADF).
+  expect(aimOf(stepAfterThink(createGruntBrain(), RIFLE_BEFORE, RIFLE_AFTER))).toMatchObject(RIFLE_AT_MOVED)
+})
+
+test('#830: a target that died since the think is aimed at where its body last stood', { tag: '@nodata' }, () => {
+  // exe: ai/dying-target.md § The executor and its arms — a target that has
+  // died is still aimed at, where its body came to rest (0x468232). A second
+  // crate refused puts a step between its move and the aim.
+  for (const gone of [false, true]) {
+    const brain = createGruntBrain()
+    const seen = { ...RIFLE_AFTER, patches: SHIPPED_PATCHES, crates: [REFUSED_CRATE, { ...REFUSED_CRATE, z: -2048 }] }
+    for (const step of [{ ...seen, foes: RIFLE_BEFORE.foes }, seen]) {
+      brain.decide(world(step))
+      expect(brain.explain?.()?.rung).toBe('crate-no-path')
+    }
+    expect(aimOf(brain.decide(dying(world(seen), FOE_IDS, gone)))).toMatchObject(RIFLE_AT_MOVED)
+  }
+})
+
+test('#830: a throw with no point, and its error’s range, are measured to the target as it stands', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § Where the shot is aimed, 0x445A61..0x445ADF; the
+  // aim error is handed the same place (0x445C1B, 0x446E11..0x446E21). From
+  // 3000 off to 3401: past 3072 the divisor of a GRUNT on ROAD is 9, not 8
+  // (ai/aim-error.md § 0x446DF0, 0x446E66..0x446E73), and at the top of every
+  // draw the bearing is pushed by −(9 + 3·8) = −33, not −29, and the pitch by
+  // −(9 + 2·8) = −25, not −22.
+  const before = { carrying: [{ skill: SKILL.GRENADE, amount: UNLIMITED }], foes: [foe({ z: 3000 })], roll: () => 1 }
+  const after = { ...before, foes: [foe({ x: 600, y: -300, z: 3334 })] }
+  // 1024 − atan2(600, 3334) in 4096ths.
+  expect(aimOf(stepAfterThink(createGruntBrain(), before, after))).toMatchObject({
+    skill: SKILL.GRENADE,
+    bearing: 907 + 33,
+    pitch: searched(world(after)).pitch - 25
+  })
+})
+
+test('#830: a blow goes by its target’s body as it stands too', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms — the blow's arm reads the record's
+  // target's body on every call (0x444D16..0x444D66): nearer than 300 it
+  // turns to face it (0x444EB7, 0x444EEB), where the shipped game's refused
+  // walk to the think's target, 1000 off, would drop the plan.
+  const blade = { carrying: [{ skill: SKILL.BAYONET, amount: UNLIMITED }] }
+  expect(stepAfterThink(createGruntBrain(), { ...blade, foes: [foe({ z: 1000 })] }, { ...blade, foes: [foe({ x: 100, z: 250 })] })).toMatchObject({
+    kind: 'face',
+    at: { x: 100, z: 250 }
+  })
+})
+
+test('#830: a charge goes by its target’s body as it stands too', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms — the charge's arm walks to the
+  // record's target's body (0x4460EF..0x446165, 0x446242). Seen with the
+  // walk's patch on, the shipped game refusing that walk, and the crate's own
+  // tile walled off.
+  const brain = createGruntBrain()
+  const charge = { ...LAYER, crates: [REFUSED_CRATE], tiles: (tx: number, tz: number) => (tz <= 31 ? 0x80 : 0) }
+  brain.decide(world({ ...charge, foes: [foe({ z: 3000 })] }))
+  expect(brain.explain?.()?.rung).toBe('crate-no-path')
+  expect(walkEnd(brain.decide(world({ ...charge, foes: [foe({ x: 1000, z: 3500 })] })))).toEqual({ end: { x: 1000, z: 3500 }, radius: 340 })
+})
+
 /**
  * **#505: a heal by hand, past its strike.** A MEDIC with 52 HEALING HANDS
  * and a rifle, a hurt friend up +z, and an enemy beyond the picker's first

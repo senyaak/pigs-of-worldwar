@@ -162,7 +162,9 @@ const inTheWay = (
 }
 
 /** The pig a plan is about, or the error a plan without one is: every kind
- * this brain carries out but a crate names a pig. */
+ * this brain carries out but a crate names a pig. It is the pig as the think
+ * copied it: the exe's record holds the pig itself (`+8`), so an arm asks
+ * `bodyOf` of it for where it stands. */
 const pigOf = (entry: Entry): FieldPig => {
   if (entry.deed.target === null) throw new Error(`a kind-${entry.deed.kind} plan names no pig`)
   return entry.deed.target
@@ -1126,7 +1128,11 @@ export function createGruntBrain(): Brain {
         return say('target-view', { kind: 'target', skill: entry.deed.skill, point, fresh })
       }
 
-      const target = pigOf(entry)
+      // The target's body on this step, not the think's copy: the shot's arm
+      // reads it there (0x445A34..0x445ADF), and so do the late drop's
+      // (0x4455F9..0x4456A0), the blow's (0x444D16..0x444D66) and the
+      // charge's (0x4460EF..0x446165).
+      const target = bodyOf(pigOf(entry))
       const skill = entry.deed.skill
       const dx = target.x - me.x
       const dz = target.z - me.z
@@ -1141,13 +1147,11 @@ export function createGruntBrain(): Brain {
       const byHand = heal && skill === SKILL.HEALING_HANDS
 
       if (byHand && presses > 0) {
-        // A friend that died since is kept, its body read on (`bodyOf`).
-        const friend = bodyOf(target)
         const tossed = (): TurnBit => {
           if (coin === null) coin = turnCoin(world.roll())
           return coin
         }
-        const next = afterHeal({ mayAct: world.mayAct, me, friend, cells: world.cells(), coin: tossed })
+        const next = afterHeal({ mayAct: world.mayAct, me, friend: target, cells: world.cells(), coin: tossed })
         if (next.kind === 'stand') return say('heal-stand', { kind: 'watch' })
         if (next.kind === 'back') {
           return say('heal-step-back', {
