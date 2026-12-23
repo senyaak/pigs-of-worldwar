@@ -113,8 +113,9 @@ const tint = (random: Random): [number, number, number] => {
   return [r, g, b]
 }
 
-/** Effect 4's Init at `at`: the speed, the tint, then the forty particles. */
-function beginRing(at: Point, random: Random): MarkerRing {
+/** Effect 4's Init at `at`: the speed, the tint, then the forty particles. Effect 5
+ * builds `MARKER_RINGS` of them, one after another. */
+export function beginRing(at: Point, random: Random): MarkerRing {
   // Up-positive in the exe, so the sign turns on the way into game space.
   const dy = -launch(random)
   const kind: MoteKind = { ...MARKER_PUFF, colour: tint(random) }
@@ -125,10 +126,6 @@ function beginRing(at: Point, random: Random): MarkerRing {
   }
   return { motes }
 }
-
-/** The marker's rings made at `at`: effect 5's five children, each rolled in turn. */
-export const placeMarker = (at: Point, random: Random): MarkerRing[] =>
-  Array.from({ length: MARKER_RINGS }, () => beginRing(at, random))
 
 /**
  * One exe frame of a ring made at `at`: the hop arm first — particle 0 below the point

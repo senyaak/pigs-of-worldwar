@@ -482,7 +482,7 @@ export function createEngine(parts: EngineParts): Engine {
   const effects = createEffectField(random, nightFor(world.map))
   /** …and what hangs on each projectile (lib/game/projectileEffects.ts). */
   const hangs = createProjectileEffects(effects, random)
-  const numbers = createDamageNumbers()
+  const numbers = createDamageNumbers(effects)
   /** …and the smoke a hurt pig gives off, on the same stream: the exe rolls its
    * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
   const hurtSmoke = createHurtSmoke({ pigs, random, seatedAt: (pig) => indoors.seatedAt(pig) }, bus.emit)
@@ -1842,7 +1842,6 @@ export function createEngine(parts: EngineParts): Engine {
     clipNoises.update()
     doorRows.update()
     weaponDraw.update()
-    numbers.update(STEP_SECONDS)
     // The effects that are up by now are owed this step's frame, and take it below,
     // once every projectile has moved: what hangs on one stands behind it in the exe's
     // list and is put where it now is (0x48A62D, lib/game/projectileEffects.ts). What a
@@ -2122,7 +2121,7 @@ export function createEngine(parts: EngineParts): Engine {
         loose: [...woken.drawn(), ...wokenCrates.drawn()],
         effects: [...effects.all()],
         groundMarks: groundMarks.all(),
-        numbers: [...numbers.all()],
+        numbers: numbers.all(),
         marks: projectileMarks(grenades.all(), mines.laid(), mines.at())
       }
     },

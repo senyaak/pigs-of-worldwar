@@ -97,8 +97,9 @@ const angleOfJet = (n: number, count: number): number => {
 const roll = (random: Random, n: number): number => (n > 0 ? Math.floor(random() * n) : 0)
 
 /**
- * Let a fan go: `count` children round the circle, all at the effect's own
- * position, in the spawner's order, a jet at a time (0x48c466..0x48c682):
+ * Jet `n` of a stage's fan: one of `count` children round the circle, all at the
+ * effect's own position, built in the spawner's order, a jet at a time
+ * (0x48c466..0x48c682):
  *
  * - the child is built, and its own Init rolls a launch and lays a head of its
  *   own (0x48c466; `effects/streamers.md`, Init 0x4882BC);
@@ -110,26 +111,21 @@ const roll = (random: Random, n: number): number => (n > 0 ? Math.floor(random()
  *
  * Upward is negative here, the remake being Y-down.
  */
-export function spawnJets(stage: JetStage, at: { x: number; y: number; z: number }, random: Random): Streamer[] {
-  const jets: Streamer[] = []
-  if (stage.count <= 0) return jets
-  for (let n = 0; n < stage.count; n++) {
-    const child = throwStreamer(at, random)
-    child.trail = jetTrail(stage)
-    child.slots.fill(null, 0, STREAMER_HEADS)
-    const angle = angleOfJet(n, stage.count)
-    // `cdq; and edx, 0xff; add; sar 8` is a division by 256 toward zero.
-    const dx = Math.trunc((stage.out * fixed(Math.cos(angle))) / 256)
-    const dz = Math.trunc((stage.out * fixed(Math.sin(angle))) / 256)
-    const climb = Math.trunc((stage.up * (roll(random, 0x40) + 0x40)) / 128)
-    for (let p = 0; p < JET_PUFFS; p++) {
-      const kind = jetHead(stage, stage.size + roll(random, stage.roll))
-      layParticle(child, { x: at.x, y: at.y, z: at.z, dx, dy: -climb, dz, age: 0, kind })
-    }
-    const lead = child.slots[0]
-    if (lead === null) throw new Error('smokeJets: the head was not laid')
-    child.lead = lead
-    jets.push(child)
+export function spawnJet(stage: JetStage, n: number, at: { x: number; y: number; z: number }, random: Random): Streamer {
+  const child = throwStreamer(at, random)
+  child.trail = jetTrail(stage)
+  child.slots.fill(null, 0, STREAMER_HEADS)
+  const angle = angleOfJet(n, stage.count)
+  // `cdq; and edx, 0xff; add; sar 8` is a division by 256 toward zero.
+  const dx = Math.trunc((stage.out * fixed(Math.cos(angle))) / 256)
+  const dz = Math.trunc((stage.out * fixed(Math.sin(angle))) / 256)
+  const climb = Math.trunc((stage.up * (roll(random, 0x40) + 0x40)) / 128)
+  for (let p = 0; p < JET_PUFFS; p++) {
+    const kind = jetHead(stage, stage.size + roll(random, stage.roll))
+    layParticle(child, { x: at.x, y: at.y, z: at.z, dx, dy: -climb, dz, age: 0, kind })
   }
-  return jets
+  const lead = child.slots[0]
+  if (lead === null) throw new Error('smokeJets: the head was not laid')
+  child.lead = lead
+  return child
 }

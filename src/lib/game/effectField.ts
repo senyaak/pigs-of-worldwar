@@ -1,9 +1,10 @@
 // Every effect running in the battle at once.
 //
 // `effects.ts` is one effect — its parameter row, its twelve stages, and the ring,
-// cloud, burst or jet each of them builds, an entry of its own. This is the LIST of
-// them, in the order they were made: what has been thrown, what is still going, and
-// the counts the rest of the battle waits on. It lived in
+// cloud, burst or jet each of them builds, an entry of its own. `effectList.ts` is the
+// LIST of them, in the order they were made, and the fifty slots they live in. This is
+// what the battle asks of it: what has been thrown, what is still going, and the counts
+// the rest of the battle waits on. It lived in
 // `three/effects.ts` beside the vertex buffers, so "is anything still coming
 // apart" was a question only the renderer could answer — and the aftermath, the
 // map script and the turn all ask it.
@@ -43,23 +44,28 @@ import {
   hangingEffect,
   hitEffectOf,
   hoofEffect,
-  markerEffects,
-  oweFrames,
+  makeInert,
+  markerEffect,
+  markerRingEffect,
+  numberEffect,
   puffEffect,
   streamerEffect,
-  waitedOn,
-  walkEffects
+  waitedOn
 } from './effects'
 import type { Effect, HitEffect } from './effects'
+import { createEffectList } from './effectList'
 import type { Point } from './pose'
 import type { Random } from './random'
+import { beginNumber } from './damage'
+import type { NumberStyle } from './damage'
 import { GasCloud } from './gasCloud'
 import { throwHoofPuff } from './hoofPuff'
 import type { HoofSurface } from './hoofPuff'
 import type { HungArt, HungEffect, Seat } from './hungEffect'
 import { beginHurtPuff } from './hurtPuff'
 import type { PuffId } from './hurtPuff'
-import { throwStreamer, throwStreamers } from './streamers'
+import { streamerCount, throwStreamer } from './streamers'
+import { MARKER_RINGS, beginRing } from './targetMarker'
 
 export interface EffectField {
   /** Something took a hand-to-hand hit here (game space, Y-down). */
@@ -143,12 +149,16 @@ export interface EffectField {
    * its five rings, each one's speed and tint rolled now, off the battle's stream
    * (lib/game/targetMarker.ts). Stepped and waited on as that is too. */
   marker(at: Point): void
+  /** …and a NUMBER floats off here, `value` points taken or given back: effect 0x35, which
+   * the pool keeps (lib/game/damage.ts). Stepped as a marker is. */
+  number(at: Point, value: number, style: NumberStyle): void
   /**
    * …and this HANGS on a projectile from here on, standing at `seat`: the entry's own
    * record, for whoever knows the projectile to move, to step and to finish
-   * (lib/game/projectileEffects.ts). No wait counts it.
+   * (lib/game/projectileEffects.ts). `art` builds it, rolls and all, once it has a slot;
+   * null, and nothing built, when there is none to have. No wait counts it.
    */
-  hang(art: HungArt, seat: Seat): HungEffect
+  hang(art: () => HungArt, seat: Seat): HungEffect | null
   /** Owe everything in the list this step's frame: what is made from here to the
    * `walk` is first stepped in the next step, as what a projectile's burst raises is. */
   owe(delta: number): void
@@ -210,15 +220,17 @@ const GAS_EFFECTS: Record<GasCloud, HitEffect> = {
 /** `night`: whether the map is a night one, where a hoof's puff is not filled
  * (lib/game/sky.ts, `nightFor`). */
 export function createEffectField(random: Random = Math.random, night = false): EffectField {
-  const live: Effect[] = []
+  const list = createEffectList(random)
+  const { make } = list
+  const begin = (effect: HitEffect, at: Point): Effect | null => make(() => beginEffect(effect, at))
 
   return {
     hit(skill, at) {
       const effect = hitEffectOf(skill)
       if (!effect) return
-      live.push(beginEffect(effect, at))
+      begin(effect, at)
     },
-    broke: (at) => void live.push(beginEffect(BREAK_EFFECT, at)),
+    broke: (at) => void begin(BREAK_EFFECT, at),
     // …the MEDICINE BALL's 0x60 reads row 4 — the slow blue ring and motes
     // of a heal — a BOMBLET's 0x47 row 6, the dry crack, the BAZOOKA's 0x53
     // and the BIG_GUN shells' 0x4D, 0x4E, 0x50 and 0x51 row 1, the black cloud and
@@ -231,50 +243,56 @@ export function createEffectField(random: Random = Math.random, night = false): 
     // too, slot 46 → arm 0x488F80, `effects/parameters.md` § Which ids read
     // which row) falls to the grenade's picture (lib/game/effects.ts).
     blast: (at, effect) =>
-      void live.push(beginEffect(BLASTS.find((one) => one.id === effect) ?? BLAST_EFFECT, at)),
-    landingDust: (at) => void live.push(beginEffect(LANDING_DUST_EFFECT, at)),
-    fishSplash: (at) => void live.push(beginEffect(FISH_SPLASH_EFFECT, at)),
+      void begin(BLASTS.find((one) => one.id === effect) ?? BLAST_EFFECT, at),
+    landingDust: (at) => void begin(LANDING_DUST_EFFECT, at),
+    fishSplash: (at) => void begin(FISH_SPLASH_EFFECT, at),
     gas(at, cloud, reached) {
-      const born = beginEffect(GAS_EFFECTS[cloud], at)
-      live.push(born)
-      if (reached) advanceEffect(born, random)
+      const born = begin(GAS_EFFECTS[cloud], at)
+      // A cloud of gas has no stages, and so makes nothing.
+      if (reached && born !== null) advanceEffect(born, random, make)
     },
-    splash: (at) => void live.push(beginEffect(SPLASH_EFFECT, at)),
-    dart: (at) => void live.push(beginEffect(DART_EFFECT, at)),
+    splash: (at) => void begin(SPLASH_EFFECT, at),
+    dart: (at) => void begin(DART_EFFECT, at),
     streamers(at) {
-      live.push(beginEffect(STREAMERS_EFFECT, at))
-      for (const one of throwStreamers(at, random)) live.push(streamerEffect(one, at))
+      const thrower = begin(STREAMERS_EFFECT, at)
+      if (thrower === null || thrower.slot === null) return
+      for (let left = streamerCount(random); left > 0; left--) {
+        make(() => streamerEffect(throwStreamer(at, random), at))
+      }
+      // The Init's last act makes whoever is in its slot inert (0x48838B): itself, or with
+      // as few slots open to reuse as it has children the child that was given it, so that
+      // one streamer fewer is seen than there are slots (`effects/self-destroy.md`).
+      const tenant = list.tenant(thrower.slot)
+      if (tenant !== null) makeInert(tenant)
     },
-    streamer: (at) => void live.push(streamerEffect(throwStreamer(at, random), at)),
-    hoof: (surface, at) => void live.push(hoofEffect(throwHoofPuff(surface, at, night, random), at)),
-    puff: (id, at, drift) => void live.push(puffEffect(beginHurtPuff(id, at, drift), at)),
-    dark: (at) => void live.push(darkEffect(at)),
+    streamer: (at) => void make(() => streamerEffect(throwStreamer(at, random), at)),
+    hoof: (surface, at) => void make(() => hoofEffect(throwHoofPuff(surface, at, night, random), at)),
+    puff: (id, at, drift) => void make(() => puffEffect(beginHurtPuff(id, at, drift), at)),
+    dark: (at) => void make(() => darkEffect(at)),
     // The press hands the constructor whole words (0x493A84, 0x494038).
-    marker: (at) =>
-      void live.push(...markerEffects({ x: Math.trunc(at.x), y: Math.trunc(at.y), z: Math.trunc(at.z) }, random)),
-    hang(art, seat) {
-      const hung: HungEffect = { art, seat, finished: false, due: 0 }
-      live.push(hangingEffect(hung, seat.at))
-      return hung
+    marker(at) {
+      const point = { x: Math.trunc(at.x), y: Math.trunc(at.y), z: Math.trunc(at.z) }
+      if (make(() => markerEffect(point)) === null) return
+      for (let n = 0; n < MARKER_RINGS; n++) make(() => markerRingEffect(beginRing(point, random), point))
     },
-    owe: (delta) => oweFrames(live, delta),
-    walk: () => walkEffects(live, random),
+    number: (at, value, style) => void make(() => numberEffect(beginNumber(at, value, style), at)),
+    hang: (art, seat) =>
+      make(() => hangingEffect({ art: art(), seat, finished: false, gone: false, due: 0 }, seat.at))?.hung ?? null,
+    owe: (delta) => list.owe(delta),
+    walk: () => list.walk(),
     update(delta) {
-      oweFrames(live, delta)
-      walkEffects(live, random)
+      list.owe(delta)
+      list.walk()
     },
-    all: () => live,
-    rings: () => live.reduce((n, effect) => n + effect.rings.length, 0),
-    smoke: () => live.reduce((n, effect) => n + effect.smoke.length, 0),
+    all: () => list.all(),
+    rings: () => list.all().reduce((n, effect) => n + effect.rings.length, 0),
+    smoke: () => list.all().reduce((n, effect) => n + effect.smoke.length, 0),
     fire: () =>
-      live.reduce(
+      list.all().reduce(
         (n, effect) => n + effect.clouds.reduce((m, cloud) => m + cloud.blobs.length, 0),
         0
       ),
-    busy: () => live.some(waitedOn),
-    clear() {
-      const left = live.filter((one) => one.hung !== null)
-      live.splice(0, live.length, ...left)
-    }
+    busy: () => list.all().some(waitedOn),
+    clear: () => list.clear((one) => one.hung !== null)
   }
 }

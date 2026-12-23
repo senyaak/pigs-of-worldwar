@@ -23,7 +23,8 @@ import {
   advanceStreamer,
   streamerMotes,
   streamerSpent,
-  throwStreamers
+  streamerCount,
+  throwStreamer
 } from '../src/lib/game/streamers'
 import type { Streamer } from '../src/lib/game/streamers'
 import { moteSprite } from '../src/renderer/src/three/moteSprite'
@@ -41,6 +42,10 @@ const scripted = (first: number[], rest = 0.5): Random => {
  * fastest fall from an up of 200 is ~18300 exe units, and the floor is 5000 under
  * the exe's zero. */
 const HIGH = { x: 1000, y: -20000, z: -2000 }
+
+/** Effect 0x03's Init: the count, then each child in turn. */
+const throwStreamers = (at: typeof HIGH, random: Random): Streamer[] =>
+  Array.from({ length: streamerCount(random) }, () => throwStreamer(at, random))
 
 const heads = (one: Streamer): number => streamerMotes(one).filter((m) => m.kind === STREAMER_HEAD).length
 
