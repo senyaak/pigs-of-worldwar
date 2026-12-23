@@ -76,9 +76,12 @@ export interface SideDeaths {
  *
  * - `sites` as a turn that is PLAYED begins, the frame after its card
  *   (0x48FDB0, 0x48FDB6; lib/game/battle/turnPass.ts, `newTurnBeat`). A turn
- *   missed or lost lowers `[game+0x4F8]` at the handover (0x48F90A, 0x48F94B), so
- *   nothing clears them for it: a pig the poison kills as its turn comes is
- *   remarked on with the deaths of the turn before still counted.
+ *   missed has `[game+0x4F8]` lowered at the handover (0x48F90A) and a turn lost
+ *   never has it raised (0x48F837), so nothing clears them for either, however many
+ *   come in a row: a pig the poison kills as its turn comes is remarked on with
+ *   every site death since the last played turn began, each on the side it was
+ *   counted on then. Not under SELECT PIG, which has no missed turn: there the
+ *   counts are cleared before the pick (0x48FE61).
  * - the turn-end pass's own, `found` and `wounded`, once the end-of-turn remark
  *   has been asked for, said or not (0x497885..0x49789D;
  *   lib/game/battle/sargeBeat.ts, `beginSarge`), and at that same beginning.

@@ -5,123 +5,16 @@
 // turn-end pass counted goes as soon as the remark has been asked for
 // (0x497885..0x49789D). The deaths at the death sites go in the new-turn block
 // (0x48FDB0, 0x48FDB6), which runs the frame after START OF TURN and only for a
-// turn that is played: a turn missed or lost lowers its flag at the handover
-// (0x48F90A, 0x48F94B).
+// turn that is played: a turn missed has its flag lowered at the handover (0x48F90A),
+// and a turn lost never has it raised (0x48F837).
 
 import { test, expect } from '@playwright/test'
 
-import { NO_BODY } from '../src/lib/game/body'
-import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
-import type { Engine } from '../src/lib/game/engine'
-import { createBus } from '../src/lib/game/events'
-import type { BattleBus, BattleEvent } from '../src/lib/game/events'
-import { Game } from '../src/lib/game/game'
+import { STEP_SECONDS } from '../src/lib/game/engine'
 import type { Pig } from '../src/lib/game/game'
-import { GIB_BELOW, hurtPig, isDead } from '../src/lib/game/health'
-import { sargeFile } from '../src/lib/game/sergeant'
-import { terrain, terrainBlocks } from './fixture'
-
-const CLIPS = Array.from({ length: 128 }, () => ({ frameCount: 25, rotations: new Float32Array(25 * 15 * 3) }))
-
-/** The seeds each case is played over: twelve, so a one in four cannot pass for a
- * certainty nor a certainty for a one in four. */
-const SEEDS = Array.from({ length: 12 }, (_, n) => n + 1)
-
-/** The poison's bite (exe: 0x470413, `TakeDamage(0x500, 3)`). */
-const BITE = 10
-
-interface Field {
-  game: Game
-  engine: Engine
-  bus: BattleBus
-  heard: BattleEvent[]
-  ours: Pig[]
-  theirs: Pig[]
-  until: (what: string, done: () => boolean) => void
-}
-
-/** Three pigs a side, each side alone in its corner and every pig out of the
- * others' reach: ours British and first to play, theirs French, their first turn on
- * their second pig (docs/facts/turns.md, 0x499370). Every pig on 50 points. */
-const field = (players: number, seed: number): Field => {
-  const game = new Game(
-    {
-      players: [
-        { name: 'OURS', pigNames: ['ABLE', 'BAKER', 'EASY'], nation: 0 },
-        { name: 'THEIRS', pigNames: ['CHARLIE', 'DOG', 'FOX'], nation: 1 }
-      ],
-      spawns: [-6144, 6144].flatMap((z) => [-6144, 0, 6144].map((x) => ({ x, y: 0, z, heading: 0, body: NO_BODY })))
-    },
-    players
-  )
-  const bus = createBus()
-  const heard: BattleEvent[] = []
-  bus.on((event) => heard.push(event))
-  const flat = (): number => 0
-  const engine = createEngine({
-    world: { game, blocks: terrainBlocks(flat), terrainArt: [], objects: [], clips: CLIPS, skeleton: [], map: 'SPEC', parachutes: false },
-    bus,
-    seed,
-    onChanged: () => {},
-    query: terrain(flat)
-  })
-  const [ours, theirs] = game.players.map((player) => player.pigs)
-  for (const pig of [...ours, ...theirs]) pig.health = 50
-  engine.update(STEP_SECONDS)
-  game.cutTurnStart()
-  // The first turn is on: its block has run.
-  engine.update(STEP_SECONDS)
-  return {
-    game,
-    engine,
-    bus,
-    heard,
-    ours,
-    theirs,
-    until: (what, done) => {
-      for (let at = 0; at < 40 / STEP_SECONDS; at++) {
-        if (done()) return
-        engine.update(STEP_SECONDS)
-      }
-      throw new Error(`never came: ${what}`)
-    }
-  }
-}
-
-/** A blow that leaves the pig with nothing: the turn-end pass finds it on land. */
-const fell = (on: Field, pig: Pig): void => {
-  const amount = pig.health
-  hurtPig(pig, amount, false, on.bus.emit)
-  on.bus.emit({ kind: 'damaged', at: { ...pig.position }, amount, pig: pig.id, blow: true })
-}
-
-/** A blow that takes it apart: a death site's (0x467CFE, 0x467D06). */
-const blowApart = (on: Field, pig: Pig): void => {
-  const amount = pig.health + 1 - GIB_BELOW
-  expect(hurtPig(pig, amount, false, on.bus.emit)).toBe('gibbed')
-  on.bus.emit({ kind: 'damaged', at: { ...pig.position }, amount, pig: pig.id, blow: true })
-  on.bus.emit({ kind: 'killed', pig: pig.id, gibbed: true })
-}
-
-/** The turn's clock at its end, and the battle stepped until the other side has
- * the turn. */
-const handOverTo = (on: Field, side: number): void => {
-  on.game.hurryTurn(STEP_SECONDS / 2)
-  on.until(`side ${side}'s turn`, () => on.game.players.indexOf(on.game.currentPlayer) === side)
-}
-
-/** The turn's card cut, and a step of the turn itself. */
-const play = (on: Field): void => {
-  on.until('its card', () => on.game.starting)
-  on.until('the card cut', () => {
-    on.game.cutTurnStart()
-    return !on.game.starting
-  })
-  on.engine.update(STEP_SECONDS)
-}
-
-const files = (on: Field): string[] =>
-  on.heard.flatMap((event) => (event.kind === 'sergeant' ? [sargeFile(event.section, event.line)] : []))
+import { isDead } from '../src/lib/game/health'
+import { BITE, POND, SEEDS, blowApart, fell, field, files, handOverTo, play } from './sargeField'
+import type { Field } from './sargeField'
 
 test('#919 R1: a pig the poison kills as its turn comes is commiserated for certain with the turn before\'s death site', { tag: '@nodata' }, () => {
   const remarks = SEEDS.map((seed) => {
@@ -231,3 +124,111 @@ for (const under of [Under.Line, Under.Card]) {
     }
   })
 }
+
+/** What he says between the start of a missed turn, its pig just dead of the poison,
+ * and the next side's turn. */
+const missedEnd = (on: Field, side: number): string[] => {
+  on.heard.length = 0
+  on.until(`side ${side}'s turn`, () => on.game.players.indexOf(on.game.currentPlayer) === side)
+  return files(on).slice(0, 1)
+}
+
+/** This pig on the poison's ten: dead as its turn comes. */
+const doom = (on: Field, pig: Pig): void => {
+  pig.health = BITE
+  on.engine.poison.afflict(pig)
+}
+
+test('#919 two turns missed in a row start no count again', { tag: '@nodata' }, () => {
+  const remarks = SEEDS.map((seed) => {
+    const on = field(2, seed)
+    const [able, baker, easy] = on.ours
+    const [, dog] = on.theirs
+    doom(on, dog)
+    // BAKER blown apart in our turn; the two left are both on the poison, so that
+    // whichever comes next is missed too.
+    blowApart(on, baker)
+    for (const pig of [able, easy]) {
+      doom(on, pig)
+      pig.health = 5
+    }
+    handOverTo(on, 1)
+    expect(isDead(dog)).toBe(true)
+    missedEnd(on, 0)
+    expect([able, easy].filter(isDead).length, 'our turn is missed too').toBe(1)
+    return missedEnd(on, 1)
+  })
+  // exe: `refs 537F18` — nothing but the block zeroes it (0x48FDB6), so BAKER is in it
+  // still, and the dead of the pass before is not a foe here: its count went with
+  // that turn's remark (0x49788B). Certain, line 5, or 6 when the first turn's own
+  // one in four had taken 5.
+  for (const remark of remarks) expect(remark[0]).toMatch(/SGEN150[56]\.wav$/)
+})
+
+test('#919 the poisoned pig dying in water is a site death itself: no certainty', { tag: '@nodata' }, () => {
+  const remarks = SEEDS.map((seed) => {
+    const on = field(2, seed, { pond: true })
+    const [charlie, dog, fox] = on.theirs
+    doom(on, dog)
+    for (const pig of [charlie, fox]) pig.health = 5
+    blowApart(on, on.ours[1])
+    handOverTo(on, 1)
+    expect(isDead(dog)).toBe(true)
+    // Dead this step and not yet stepped as a corpse: it lies in the pond.
+    dog.position = { ...POND }
+    const said = missedEnd(on, 0)
+    expect(on.heard.some((event) => event.kind === 'dying' && event.wet), 'it drowns').toBe(true)
+    return said
+  })
+  // exe: 0x46F5FD — `[0x537F18]` is 2 and `[0x537F0C]` 0: one in four (0x49858C).
+  expect(remarks).toContainEqual([])
+})
+
+/** A foe of ours, FOX, blown apart in our turn, then their own pig dead of the poison
+ * as their turn comes. The remark, over the seeds; under SELECT PIG at the pick. */
+const lossCountedAsFoe = (theyLead: boolean, selectPig: boolean): string[][] =>
+  SEEDS.map((seed) => {
+    const on = field(2, seed, { selectPig })
+    const [charlie, dog, fox] = on.theirs
+    // SELECT PIG keeps the cursor on the side's first pig (0x48F870..0x48F8BB).
+    const [doomed, left] = selectPig ? [charlie, dog] : [dog, charlie]
+    doom(on, doomed)
+    if (theyLead) for (const pig of on.ours) pig.health = 5
+    else left.health = 5
+    blowApart(on, fox)
+    handOverTo(on, 1)
+    const said = missedEnd(on, 0)
+    expect(isDead(doomed)).toBe(true)
+    return said
+  })
+
+test('#919 a side ahead is praised for the loss of its own pig in the turn before', { tag: '@nodata' }, () => {
+  // exe: 0x4984C4..0x4984CB — FOX is in `[0x537F14]` since our turn: no roll.
+  expect(lossCountedAsFoe(true, false)).toEqual(SEEDS.map(() => ['Speech/Sku1/Sarge/SGEN1701.wav']))
+  // exe: 0x49855F..0x498566 — and behind, the same count leaves it to the roll.
+  expect(lossCountedAsFoe(false, false)).toContainEqual([])
+})
+
+test('#919 under SELECT PIG the counts are cleared before the pick, so that praise is not given', { tag: '@nodata' }, () => {
+  // exe: 0x48F86E goes past the missed turn's test, the block clears the counts and
+  // goes to mode 5 (0x48FE61), and the pass kills the pig at the pick (0x491524).
+  expect(lossCountedAsFoe(true, true)).toEqual(SEEDS.map(() => []))
+})
+
+test('#919 one player: a corpse a lost turn left on land is counted by the next turn\'s pass', { tag: '@nodata' }, () => {
+  const on = field(1, 1)
+  const [, dog] = on.theirs
+  for (const pig of on.theirs) on.engine.freeze.afflict(pig)
+  doom(on, dog)
+  handOverTo(on, 1)
+  expect(on.engine.battle.view().missing, 'the side has lost its turn').toBe(true)
+  expect(isDead(dog)).toBe(true)
+  on.until('our turn', () => on.game.currentPlayer === on.game.players[0])
+  expect(files(on), 'a lost turn has no remark').toEqual([])
+  play(on)
+  expect(dog.gone, 'it lies there still').toBe(false)
+  handOverTo(on, 1)
+  // exe: 0x49772F, 0x4977C8..0x4977DF — the pass finds it in state 6 and counts it a
+  // foe of ours then, ahead: file 03, line 1.
+  expect(files(on)).toEqual(['Speech/Sku1/Sarge/SGEN0301.wav'])
+})

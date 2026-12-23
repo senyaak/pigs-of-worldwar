@@ -172,6 +172,9 @@ export interface NationRemark {
  *   whether or not it lost anything. Deaths of one kind alone, however many,
  *   leave it to the roll.
  *
+ * "Foe" and "own" are as each death was counted when it happened: over a missed turn
+ * a count can hold the other side's (lib/game/sergeant.ts, `TurnTally`).
+ *
  * The roll is drawn only on those fall-backs, where the exe draws it.
  */
 export function sargeNationAfterTurn(

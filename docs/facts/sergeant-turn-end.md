@@ -34,14 +34,29 @@ builder's argument; the file is one higher (`lib/game/sergeant.ts`,
   (0x497885..0x49789D). The deaths at the death sites go, with the rest, when a turn
   that is PLAYED begins: the frame after its START OF TURN card, ahead of the
   per-turn pass (0x48FD92..0x48FDBC; under SELECT PIG and on the battle's first turn
-  too). A turn missed or lost lowers the block's flag at the handover (0x48F90A,
-  0x48F94B), so nothing clears them for it. So a pig the poison kills as its turn
-  comes is remarked on with the deaths of the turn before still counted, each on the
-  side it was on then: in a game of more than one player its side, behind and with
-  one lost at a death site the turn before, is commiserated for certain. And whoever
-  dies under his line, under a card or in a lost turn is no part of the next turn
-  played. `lib/game/battle/sargeBeat.ts`, `beginSarge`;
-  `lib/game/battle/turnPass.ts`, `newTurnBeat`; `unit/sargeCounts.spec.ts`. `[exe]`
+  too). So a death at a death site under his line, under a card or in a lost turn is
+  no part of the next turn played. The poison's victim of a lost turn, left on LAND,
+  is: that turn's pass finds it and counts it (0x49772F, 0x4977C8..0x4977DF).
+  `lib/game/battle/sargeBeat.ts`, `beginSarge`; `lib/game/battle/turnPass.ts`,
+  `newTurnBeat`; `unit/sargeCounts.spec.ts`. `[exe]`
+
+- **A turn missed or lost clears none of the site deaths.** A turn missed has the
+  block's flag lowered at the handover (0x48F90A) and a turn lost never has it raised
+  (0x48F837), however many come in a row. So a pig the poison kills as its turn comes
+  is remarked on with every site death since the last played turn began, each on the
+  side it was counted on then:
+  - With more than one player its side, behind and with no foe dead, is commiserated
+    for certain when the OTHER side lost a pig at a death site in its own turn and
+    the poisoned pig died on dry ground. In water it is one turn in four: the corpse
+    is a site death itself, and the pass finds none (0x46F5FD).
+  - A pig of its own killed at a site in the other side's turn counts as a foe.
+    Ahead, the side is praised for it (0x4984C4; one player, 0x4983D1); behind, it
+    shuts the certain commiseration (0x49855F). It is a defect of the exe's
+    ([exe-fixes.md](exe-fixes.md)).
+  - Under SELECT PIG there is no missed turn, and the counts are cleared before the
+    pick (0x48FE61).
+
+  `lib/game/sergeant.ts`, `TurnTally`; `unit/sargeCounts.spec.ts`. `[exe]`
 
 - **One player: praise for a kill while ahead, file 03, and commiseration for a
   loss while behind, file 01.** Ahead and behind are the side's total health

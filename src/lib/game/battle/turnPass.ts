@@ -45,9 +45,11 @@ export const turnPass = (core: BattleCore, pig: Pig): void => {
  * (0x48FD3E..0x48FEA9, before the clock's at 0x48FEAE). True when it ended the turn.
  *
  * First the sergeant's counts are cleared, all of them (0x48FD92..0x48FDBC;
- * lib/game/sergeant.ts, `TurnTally`): whatever died since the last remark, under his
- * line or under the card, is no part of this turn. The battle's first turn and one
- * under SELECT PIG clear them too, and have no pass here.
+ * lib/game/sergeant.ts, `TurnTally`): whatever died at a death site since the
+ * last remark, under his line or under the card, is no part of this turn. A corpse
+ * left lying on land is not in them yet: this turn's own pass finds it (0x4977C8).
+ * The battle's first turn and one under SELECT PIG clear them too, and have no pass
+ * here.
  *
  * Then the pass. **A PIG IT KILLS HAS HAD ITS CARD**: the block asks for the end of
  * the turn in the same frame (0x48FEA1..0x48FEA9). Only a pig on more than ten points

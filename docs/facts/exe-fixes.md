@@ -401,6 +401,21 @@ and a mistake in it stops it. The remake handles every defect the same way
   #696. Built as the exe has it: `loadBindings` in
   `lib/game/controlBindings.ts`, pinned by `unit/armySettings.spec.ts`. No
   patch is written.
+- **The sergeant praises a side for the loss of its own pig.** The deaths at the
+  death sites are counted by side, a foe's or an own, for the pig acting then, and
+  the new-turn block clears them for the next side (0x48FDB0, 0x48FDB6). A turn
+  missed skips the block (0x48F90A) and still gets its remark at the end. So when a
+  side's pig is blown apart, crushed or drowned in the other side's turn, and the
+  side's next pig dies of the poison as its turn comes, the first is still counted a
+  foe: ahead on health, the side is praised for certain (0x4984C4; one player,
+  0x4983D1), and behind it is not commiserated for certain (0x49855F). The other
+  side's own loss counts as this one's the same way. Source:
+  `turns/sarge-multiplayer.md` § The five counters; #919. Built as the exe has it:
+  `sites` of `TurnTally` in `lib/game/sergeant.ts`, cleared by `newTurnBeat` in
+  `lib/game/battle/turnPass.ts` alone, pinned by `unit/sargeCounts.spec.ts`
+  ([sergeant-turn-end.md](sergeant-turn-end.md)). A patch would clear the two counts
+  as a missed turn begins too, ahead of the poison's pass (0x48F91F). None is
+  written.
 - **HEALTH set for a skirmish reaches a loaded campaign.** FIELD CONDITIONS'
   HEALTH byte `[0x52077C]` is read on every way into a battle, a game of one
   included (0x430780, called at 0x47E298), so a campaign plays its pigs at half

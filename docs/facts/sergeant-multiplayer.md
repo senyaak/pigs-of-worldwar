@@ -60,6 +60,9 @@ file is one higher (`lib/game/sergeant.ts`, `sargeFile`). The rules are
     (0x498571..0x498581). Deaths of one kind alone, however many, are not
     enough: then, as with nothing lost, it is one turn in four when no foe was
     left hurt that way (0x498583..0x498593);
+  - a side whose poisoned pig dies as its turn comes is judged with older deaths
+    still counted, so it can be praised for a pig of its own or commiserated for one
+    of the other side's ([sergeant-turn-end.md](sergeant-turn-end.md));
   - the pig that took the turn reacts while he speaks, kind 15 for the praise
     and 16 for the commiseration ([animation.md](animation.md); 0x49790B).
 
@@ -68,7 +71,8 @@ file is one higher (`lib/game/sergeant.ts`, `sargeFile`). The rules are
 - **What the end-of-turn arm counts: the turn-end pass's finds, and the deaths at
   the death sites.** A foe hurt and under 20 points is the pass stopping on a
   living pig it found with damage taken since the last pass (`[pig+0x1AC]`,
-  `[pig+0x4C]` < 0xA00; 0x49771E, 0x49784A); a pig lost on dry ground is one the
+  `[pig+0x4C]` < 0xA00; 0x49771E, 0x49784A), whatever dealt it, the water's bite
+  too (0x467B53, 0x4700FF; `unit/waterHurt.spec.ts`); a pig lost on dry ground is one the
   pass found dying, `[0x537F08]` for a foe and `[0x537F0C]` for one of the acting
   side's own (0x4977D2, 0x4977DF). A corpse that ends in the water is never found:
   it marks itself and steps the death sites' own counts, `[0x537F14]` and

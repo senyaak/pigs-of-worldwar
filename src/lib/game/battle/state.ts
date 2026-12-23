@@ -137,7 +137,7 @@ export interface BattleState {
   missed: MissedTurn | null
   /** A turn that is PLAYED is about to begin: the new-turn block's flag
    * `[game+0x4F8]`, raised with the battle's first card (0x490D0F) and at the
-   * handover (0x48F857), but not for a turn missed or lost (0x48F90A, 0x48F94B),
+   * handover (0x48F857), but not for a turn missed (0x48F90A) or lost (0x48F837),
    * and cashed the first frame START OF TURN is over (0x48FE16;
    * lib/game/battle/turnPass.ts, `newTurnBeat`). */
   newTurn: boolean

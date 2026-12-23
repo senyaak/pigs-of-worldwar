@@ -81,9 +81,9 @@ export interface Found {
 }
 
 export interface Reaction {
-  /** This pig took damage; it has something to show at the next pass. */
-  hurt(pig: PigId): void
-  /** …and this much of it, `[pig+0x1ac]` (0x467B53). */
+  /** This pig took damage, this much of it, and from anything: `[pig+0x1ac]` adds up
+   * in `TakeDamage`, before it asks for the cause (0x467B53). The water's bite is
+   * in it like a blow (0x4700FF, 0x470131). */
   took(pig: PigId, amount: number): void
   /** The damage since the pass last read this pig. */
   taken(pig: PigId): number
@@ -97,34 +97,34 @@ export interface Reaction {
 }
 
 export function createReaction(world: ReactionWorld, emit: Emit): Reaction {
-  const hurtSinceLastPass = new Set<PigId>()
   const takenSinceLastPass = new Map<PigId, number>()
 
   return {
-    hurt(pig) {
-      hurtSinceLastPass.add(pig)
-    },
     took(pig, amount) {
       takenSinceLastPass.set(pig, (takenSinceLastPass.get(pig) ?? 0) + amount)
     },
     taken: (pig) => takenSinceLastPass.get(pig) ?? 0,
     settle() {
       for (const pig of world.pigs()) {
-        // The walk skips state 8, gone (0x497709).
-        if (pig.gone) continue
+        // The walk skips state 8, gone (0x497709). What it had taken went with its
+        // death (0x467D99), or goes as it comes back into the battle (0x467364).
+        if (pig.gone) {
+          takenSinceLastPass.delete(pig.id)
+          continue
+        }
         // The wound pass reads the damage and zeroes it (0x467ECA, 0x467EFD)…
-        const hurt = hurtSinceLastPass.delete(pig.id)
+        const taken = takenSinceLastPass.get(pig.id) ?? 0
         takenSinceLastPass.delete(pig.id)
         // …and kills a pig under a point. A dead one plays no reaction
         // (0x467f06), and the walk stops on it (0x49772F).
         if (isDead(pig) || bleedOut(pig, emit)) return { pig, dead: true }
-        if (!hurt) continue
+        // Nothing taken: nothing to show, and the walk goes past (0x467F5D, 0x49771A).
+        if (taken <= 0) continue
         const index = world.afflicted(pig) ? SNEEZE_CLIP : BRUSHOFF_CLIP + (world.roll() % BRUSHOFFS)
         if (!world.inside(pig)) emit({ kind: 'clip', pig: pig.id, index, once: true })
         // Hurt and under twenty points: the walk stops here (0x49771A..0x497739).
         if (pig.health < WATCHED_BELOW) return { pig, dead: false }
       }
-      hurtSinceLastPass.clear()
       return null
     }
   }
