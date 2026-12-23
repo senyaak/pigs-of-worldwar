@@ -36,6 +36,17 @@ setter does. Code: `src/lib/game/clipNoiseRows.ts` (the rows),
   battle's own seeded stream, the one every other `rand` of the battle comes
   from; event 36 writes the fatigue as well, so none of it is presentation's.
 
+- `[exe]` **A clip's rows fire again every pass, but under the flinch on its
+  first pass only.** The row index goes back to the first row where a clip is
+  put on and at the wraps that call 0x4735C0, the ordinary stand's among them
+  (0x46F4E5); the flinch's three cursors wrap without it (0x46F0D9..0x46F0F2,
+  0x46F15C..0x46F175, 0x46F1F1..0x46F20A; `anim/standing-arm.md` § The flinch).
+  So a pig held by the flinch in a clip that loops makes its noises, its puffs,
+  its grunt with the fatigue and its steps once, and again when a clip is put on
+  or, the acting pig gone, from the ordinary stand's next wrap. One rule for
+  every family of rows: `keepRows` of `src/lib/game/anim.ts`, read by
+  `src/lib/game/keyFrames.ts`; `unit/flinch.spec.ts`, `unit/keyFrames.spec.ts`.
+
 ## What is heard
 
 - `[exe]` **A hurt pig groans now and then**: `P_MOAN` at 25..32, pitch

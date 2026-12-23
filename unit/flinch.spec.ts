@@ -10,13 +10,19 @@ import type { Anim } from '../src/lib/game/anim'
 import { flinchOwnSide } from '../src/lib/game/battle/flinch'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { NO_BODY } from '../src/lib/game/body'
+import { createClipNoises } from '../src/lib/game/clipNoises'
+import type { BattleEvent } from '../src/lib/game/events'
 import { createFlinch, FACING, facingGap, FLINCH_REACH, FLINCH_TURN, MUTTER_CLIP } from '../src/lib/game/flinch'
 import type { Flinch, FlinchStand } from '../src/lib/game/flinch'
+import { createFootsteps } from '../src/lib/game/footsteps'
 import type { Pig } from '../src/lib/game/game'
+import { createHeave } from '../src/lib/game/heave'
 import { pickNow } from '../src/lib/game/idleCycle'
 import type { IdleFacts, Roll } from '../src/lib/game/idlePick'
 import { ANIM } from '../src/lib/game/locomotion'
+import type { Pose } from '../src/lib/game/pose'
 import { headingOfYaw, yawOfHeading } from '../src/lib/game/targeting'
+import { terrain } from './fixture'
 
 /** Every clip a second long: 25 frames at 25 a second. */
 const CLIPS = Array.from({ length: 83 }, () => ({ frameCount: 25 }))
@@ -172,6 +178,104 @@ test('R1: an enemy in a clip looped for good turns, and is never asked for the c
   // at 0: ten passes in, the clip is the one it wore.
   expect(anim.wornBy(enemy)).toMatchObject({ index: 0x29, revision: 1 })
   expect(anim.wornBy(enemy).elapsed).toBeCloseTo(10)
+})
+
+test('R1: a clip asked for three passes holds the pig still at its first wrap, and is over at its last', { tag: '@nodata' }, () => {
+  const acting = pigAt(1, 600, 0)
+  const enemy = pigAt(2, 0, 0, 0)
+  const flinch = createFlinch({ pigs: () => [acting, enemy], afflicted: () => false })
+  const anim = createAnim(CLIPS)
+  const stand = standWith(anim, flinch, () => 0x4000, [])
+  const frame = (seconds: number): void => {
+    flinch.raise(acting, true)
+    expect(flinch.stand(stand, enemy, acting)).toBe(true)
+    anim.update(seconds)
+  }
+  // The sergeant's scolding put 33 on for three passes (lib/game/turnReact.ts).
+  anim.replay(enemy, 33, 3)
+  frame(0.5)
+  // The first wrap, and the acting pig walks round to its side.
+  frame(0.7)
+  acting.position.x = 0
+  acting.position.z = 600
+  // exe: anim/standing-arm.md, 0x46F210..0x46F21F — `[+0x17C]` goes up at EVERY
+  // wrap, the count looked at after it: 0 to 1, and at 1 it does not turn
+  // (0x46F015..0x46F037) for the whole of the second pass.
+  for (let at = 0; at < 18; at++) frame(FRAME)
+  expect(yawOfHeading(enemy.heading)).toBe(0)
+  expect(anim.wornBy(enemy)).toMatchObject({ index: 33, revision: 1 })
+  // The second wrap makes it 2: it turns, its clip held, and is at 0 again
+  // (0x46F02D), 0x400 down to under 0x80 at 0x20 a frame.
+  frame(0.2)
+  frame(FRAME)
+  expect(yawOfHeading(enemy.heading)).toBe(0x20)
+  for (let at = 0; at < 28; at++) frame(FRAME)
+  expect(Math.abs(facingGap(enemy, acting))).toBeLessThan(FACING)
+  const faced = yawOfHeading(enemy.heading)
+  // The third wrap is the last: the picker is asked there and then (0x46F225,
+  // 0x46F22D), its count at 1, so the pig holds still through the new pass
+  // however far round the acting pig is by now.
+  frame(1)
+  acting.position.z = -600
+  frame(FRAME)
+  expect(anim.wornBy(enemy)).toMatchObject({ index: 33, revision: 2, passes: 1 })
+  for (let at = 0; at < 20; at++) frame(FRAME)
+  expect(yawOfHeading(enemy.heading)).toBe(faced)
+})
+
+test('R1: a clip looped under the flinch makes its noises, its grunt and its step on the first pass only', { tag: '@nodata' }, () => {
+  const acting = pigAt(1, 600, 0)
+  const enemy = pigAt(2, 0, 0, 0)
+  const flinch = createFlinch({ pigs: () => [acting, enemy], afflicted: () => false })
+  const anim = createAnim(CLIPS)
+  const stand = standWith(anim, flinch, () => 0, [])
+  const heard: string[] = []
+  const hear = (event: BattleEvent): void => {
+    heard.push(event.kind)
+  }
+  const pose: Pose = { boneToWorld: (pig) => pig.position }
+  const pigs = (): Pig[] => [enemy]
+  const parts = { pigs, anim, clips: CLIPS, pose, cold: false, roll: () => 0 }
+  const families = [
+    createClipNoises({ ...parts, ground: () => 0, watchingDying: () => false, ending: () => true }, hear),
+    createHeave(parts, hear),
+    createFootsteps({ pigs, anim, clips: CLIPS, query: terrain(() => 0), acting: () => acting, pose }, hear)
+  ]
+  /** What the enemy's clip fired over `passes` passes, a frame at a time. */
+  const over = (passes: number): string[] => {
+    heard.length = 0
+    for (let at = 0; at < passes * 25; at++) {
+      flinch.raise(acting, true)
+      flinch.stand(stand, enemy, acting)
+      anim.update(FRAME)
+      for (const family of families) family.update()
+    }
+    return [...heard].sort()
+  }
+  // A winner's 42, `React(5)`: the grunt of event 22, the whoop and a step
+  // (`anim/key-events.js 42`), one of each a pass.
+  const eachPass = ['clipNoise', 'exerted', 'stepped']
+  anim.replay(enemy, 42, 0xffff)
+  expect(over(1)).toEqual(eachPass)
+  const tired = enemy.exertion
+  // exe: anim/standing-arm.md § The flinch, "The wraps here do not restart the
+  // event rows" — 0x46F1F1..0x46F20A masks the cursor and takes one off the
+  // count, and calls no 0x4735C0, the one writer of the row index's 0.
+  expect(over(8.2)).toEqual([])
+  expect(enemy.exertion).toBe(tired)
+  // The acting pig gone from beside it, the ordinary stand has the clip: the
+  // pass it is in stays silent, and its next wrap starts the rows over (0x46F4E5).
+  acting.position.x = 5000
+  expect(over(0.6)).toEqual([])
+  expect(over(1.2).length).toBeGreaterThan(2)
+  // Beside it again in the middle of a pass whose rows were started over: that
+  // pass plays out, and no more. Then a clip put on fires them afresh (0x471F41).
+  over(0.4)
+  acting.position.x = 600
+  over(1)
+  expect(over(3)).toEqual([])
+  anim.replay(enemy, 42, 0xffff)
+  expect(over(4)).toEqual(eachPass)
 })
 
 test('R1: off a clip that is not an idle one the enemy cowers at once, and holds still that pass', { tag: '@nodata' }, () => {

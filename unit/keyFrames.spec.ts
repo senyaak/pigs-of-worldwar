@@ -85,6 +85,29 @@ test('a looping clip fires its rows every lap, the one at phase 0 on its first f
   ])
 })
 
+test('a pass begun at a wrap that keeps the rows fires none, and the next plain wrap starts them over', { tag: '@nodata' }, () => {
+  // exe: anim/standing-arm.md § The flinch — its three cursors wrap with no
+  // 0x4735C0 (0x46F0D9, 0x46F15C, 0x46F1F1), every other wrap calls it
+  const anim = createAnim(CLIPS)
+  const pig = onePig()
+  anim.setClip(pig, 1)
+  const cursor = createKeyCursor(anim, CLIPS, rowsOf)
+  const out: [number, number][] = []
+  for (let frame = 0; frame <= 105; frame++) {
+    for (const row of cursor.crossed(pig)) out.push([frame, row.phase])
+    // Passes 1 and 2 begin on frames 20 and 40, pass 3 at a plain wrap, pass 4 not.
+    if (frame < 45 || (frame > 65 && frame < 85)) anim.keepRows(pig)
+    anim.update(FRAME)
+  }
+  expect(out).toEqual([
+    [0, 0],
+    [10, 1920],
+    [60, 0],
+    [70, 1920],
+    [100, 0]
+  ])
+})
+
 test('a clip with no rows fires nothing, and a restart starts the count again', { tag: '@nodata' }, () => {
   expect(fired((anim, pig) => anim.setClip(pig, 0), 20)).toEqual([])
   const anim = createAnim(CLIPS)
