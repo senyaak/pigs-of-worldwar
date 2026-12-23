@@ -254,7 +254,9 @@
   BELOW — in three ticks (0x4241D8, 0x4241FF), on `2·⌊scaleY(E)/2⌋`; its
   `selcog` carriage is rebuilt from that height every tick, so the cog turns
   `selcog6 → 5 → 4 → 1` (0x41FC97); the cog sound (entry 5 at 20) plays
-  once a counter passes `max(1, 8 − |v|)` with it moving (0x424209). The
+  once a counter passes `max(1, 8 − |v|)` with it moving (0x424209), and
+  sparks fly off its right side while it is fast
+  ([frontend-particles.md](frontend-particles.md)). The
   army plate, the lamp and a `select` frame round the lit name ride TWICE the
   console's travel and land on row 0 (0x41EB25..0x41EC40). Every spring here
   is called with no sound, so landing keeps its speed (`springSilent`,
@@ -270,7 +272,7 @@
   `ui/kindTwo.ts`.
 - `[gap]` **What SELECT TEAM's arrival does not build yet**: the name band's
   walk `name3 → name0` on arrival and to −3 on the leave (0x4240F2,
-  0x4256A2), senyaak/pigs-of-worldwar#839; the sparks off the rising console (0x42424A), senyaak/pigs-of-worldwar#840;
+  0x4256A2), senyaak/pigs-of-worldwar#839;
   how the words move with the machinery, and the turntable's own draw
   (0x41B010) — they ride the console's travel today — senyaak/pigs-disasm#660.
 - `[exe]` **MULTI-PLAYER is record 16 and wears SELECT TEAM's layout**, kind
