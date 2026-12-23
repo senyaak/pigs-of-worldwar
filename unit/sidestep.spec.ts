@@ -84,11 +84,25 @@ test('R2: the right is taken only with the left blocked, and both blocked it sta
   expect([shut.x, shut.z, shut.steps.refusals]).toEqual([0, 90, 0])
 })
 
-test('UNCHANGED: the slide is 8, whole on each axis: 5 and 5 on a diagonal', { tag: '@nodata' }, () => {
+test('UNCHANGED: the slide is 8 along every axis, and 5 and 5 on a diagonal', { tag: '@nodata' }, () => {
+  // exe: 0x4793F4, 0x44E634, 0x44E642 — whole(8 cos), whole(8 sin), the product rounded
+  // to the x87's 24 bits before the cut (0x4820A0), so 8 is 8 on all four axes.
+  for (const [heading, x, z] of [
+    [NORTH, -8, 0],
+    [EAST, 0, 8],
+    [Math.PI, 8, 0],
+    [-EAST, 0, -8]
+  ] as const) {
+    const s = createLocomotion(flat, 0, 0, heading)
+    // The first probe, ahead, meets it; the sides' do not.
+    const ahead = { x: Math.sin(heading), z: Math.cos(heading) }
+    walk(s, flat, thing((px, pz) => px * ahead.x + pz * ahead.z > 40))
+    expect(s.x, `facing ${heading}, x`).toBeCloseTo(x, 9)
+    expect(s.z, `facing ${heading}, z`).toBeCloseTo(z, 9)
+  }
   const s = createLocomotion(flat, 0, 0, Math.PI / 4)
   walk(s, flat, thing((x, z) => x + z > 40))
-  // exe: 0x4793F4, 0x44E634, 0x44E642 — whole(8 cos), whole(8 sin). The left of
-  // north-east is north-west.
+  // The left of north-east is north-west.
   expect(s.x).toBeCloseTo(-5, 9)
   expect(s.z).toBeCloseTo(5, 9)
   // …and no faster at the engine's own step: 12 steps are 5 frames.
@@ -100,10 +114,11 @@ test('UNCHANGED: the slide is 8, whole on each axis: 5 and 5 on a diagonal', { t
 })
 
 test('R2: a side is probed at twice the step from where the pig stands', { tag: '@nodata' }, () => {
-  // exe: 0x47911A..0x47912C — 104 for a grunt's step of 52 (movement/walk-speed.md).
+  // exe: 0x47911A..0x47912C — 104 for a grunt's step of 52 (movement/walk-speed.md),
+  // whole on an axis in the x87's 24 bits (0x4820A0).
   for (const [shutFrom, side] of [
-    [-110, Side.Left],
-    [-100, Side.Right]
+    [-105, Side.Left],
+    [-104, Side.Right]
   ] as const) {
     const s = createLocomotion(flat, 0, 90, NORTH)
     walk(s, flat, thing((x, z) => z >= 100 || x <= shutFrom))
@@ -343,6 +358,22 @@ test('a top exactly 128 over the feet is gone round, one unit lower is stepped o
   }
 })
 
+test('a top exactly 128 up that is narrower than the pig is gone round too', { tag: '@nodata' }, () => {
+  // exe: 0x4BC020..0x4BC03C, 0x401105..0x401114 — a post 32 across, wholly under the
+  // probe's box: its upright edges end on the box's bottom face, which is a hit.
+  const post = (height: number): MapObject => ({ ...slab(height), z: 1024, box: { x: 32, y: height, z: 32 } })
+  for (const [height, steps] of [
+    [WALL_CLIMB - 1, true],
+    [WALL_CLIMB, false]
+  ] as const) {
+    // Its near side 5 ahead of the box's, so one step puts the box all over it.
+    const s = createLocomotion(flat, 0, 1024 - 16 - 80 - 5, NORTH)
+    walk(s, flat, new ObstacleField([post(height)]))
+    expect(s.z, `${height}: nothing forward`).toBeCloseTo(1024 - 16 - 80 - 5 + (steps ? 52 : 0), 0)
+    expect(s.x < 0, `${height}: round it by the left`).toBe(!steps)
+  }
+})
+
 // ------------------------------------------------------------ the pig's own, in a battle
 
 interface Scene {
@@ -437,7 +468,7 @@ test('R4: a pig left 32 over a mined tile does not tread on the mine', { tag: '@
   const slideOnto = (grade: number): Scene => {
     const one = scene(grade, mined)
     one.engine.battle.setIntent(1, 0, true)
-    // Nine frames to the wall and 73 of 7 to the mine's edge at the very least.
+    // Nine frames to the wall and 64 of 8 to the mine's edge at the very least.
     for (let k = 0; one.first.position.x > -520; k++) {
       if (k > 400) throw new Error('it never slid onto the mined tiles')
       one.step()

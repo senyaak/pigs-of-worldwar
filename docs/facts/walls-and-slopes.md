@@ -73,9 +73,11 @@
   `movement/sidestep.md`; `lib/game/sidestep.ts`, spec `unit/sidestep.spec.ts`
   (#941).
 - `[exe]` **The slide is 8 a frame, sideways only**, each axis cut to a whole number
-  (0x4793F4, 0x44E620): 5 and 5 on a diagonal, and 7 along three of the four axes,
-  where the exe's table falls a hair short of 1 (`along` in
-  `lib/game/targetView.ts`, in double precision; the note's 8 is for +x). The spot is
+  (0x4793F4, 0x44E620): 8 along an axis, 5 and 5 on a diagonal. The product is rounded
+  to 24 bits before the cut, the precision the battle's x87 stands at (0x4820A0,
+  `library/device-teardown.md`), which is `alongInSingle` in `lib/game/sidestep.ts`.
+  The other rules that cut such a product still reckon it in double, one short along
+  three of the axes (#1790). The spot is
   not probed and not held at the edge of the world (0x4794C4, 0x4794D1).
 - `[exe]` **A sliding pig keeps the height it had** (0x4793BC..0x4794E1), so beside a
   wall on a slope it hovers over ground that falls away and sinks into ground that
@@ -92,11 +94,15 @@
 - `[exe]` **A top exactly 128 over the feet is gone round, not stepped onto.** The step
   up's first probe has its bottom at 128 (0x478F6C), and in the exe two boxes that only
   touch are met: an edge that ends on the other's face counts
-  (0x4010F0..0x401114, 0x401227..0x401291; `movement/box-box.md`). 127 is stepped onto.
+  (0x4010F0..0x401114, 0x401227..0x401291; `movement/box-box.md`). 127 is stepped onto. A
+  top narrower than the pig is a hit too, by its own upright edges (0x4BC020..0x4BC03C).
+  With the pig's whole footprint over a wider top the exe has none and steps up; here
+  that is a wall like the rest, for no walk or slide gets there: a step is shorter than
+  the pig's box, so its outline is across the top's first.
   `tooTall` in `lib/game/obstacles.ts`, spec `unit/sidestep.spec.ts`.
 - `[gap]` The exe's pig stands on whole numbers, x and z cut before the slide is added
-  (0x4794C4); this one's position keeps its fractions, on the slide as in the walk. No
-  issue has it yet.
+  (0x4794C4); this one's position keeps its fractions, on the slide as in the walk
+  (#1791).
 
 - `[exe]` **A dead pig is in a walker's way only until its dying starts.** The
   walk's sweep takes its candidates off the map's grid and drops every body

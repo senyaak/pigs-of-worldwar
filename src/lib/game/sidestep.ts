@@ -36,7 +36,7 @@
 import { FRAME_SECONDS } from './ballistics'
 import type { Point } from './pose'
 import { ANGLE_UNITS, yawOfHeading } from './targeting'
-import { along } from './targetView'
+import { TWO_PI_EXE, ftol, turn } from './targetView'
 
 /** `[pig+0x3C6]`: the side the pig is going round by. The exe's own 0, 1 and 0xFF. */
 export enum Side {
@@ -110,11 +110,19 @@ export const forgetSide = (memory: StepMemory): void => {
 export const keepsHeight = ({ keptAt }: StepMemory, { x, y, z }: Point): boolean =>
   keptAt !== null && keptAt.x === x && keptAt.y === y && keptAt.z === z
 
-/** `distance` to one side of a pig facing `heading`, each axis cut to a whole number
- * (0x44E620). The pig's left is a quarter MORE in the exe's angle, which its left key
+/** 0x44E620 at the battle's own precision: the x87 rounds the table's angle and each
+ * product to 24 bits (0x4820A0), so along an axis a whole distance stays whole.
+ * `targetView.ts`'s `along` does the same sum in double, and comes out one short there
+ * (senyaak/pigs-of-worldwar#1790 has it). */
+const alongInSingle = (distance: number, angle: number): { x: number; z: number } => {
+  const at = Math.fround(turn(angle) * TWO_PI_EXE) / ANGLE_UNITS
+  return { x: ftol(Math.fround(distance * Math.cos(at))), z: ftol(Math.fround(distance * Math.sin(at))) }
+}
+
+/** `distance` to one side of a pig facing `heading`. The pig's left is a quarter MORE in the exe's angle, which its left key
  * raises (0x492C46, 0x46AFA8). */
 const toSide = (heading: number, side: Side.Left | Side.Right, distance: number): { x: number; z: number } =>
-  along(distance, yawOfHeading(heading) + (side === Side.Left ? QUARTER : -QUARTER))
+  alongInSingle(distance, yawOfHeading(heading) + (side === Side.Left ? QUARTER : -QUARTER))
 
 /**
  * One step of the sidestep: where it moves the pig, from where it stands, or null

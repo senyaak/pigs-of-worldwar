@@ -641,7 +641,8 @@ test('an object is scraped along, not oscillated at: the sidestep remembers its 
   // exe: movement/sidestep.md, 0x4790d9..0x47956c - forward is refused by the
   // OBJECT, and the answer is to probe both right angles and slide 8 units a
   // frame along a clear one, remembering the side so the pig does not dither. The
-  // left, tried first, runs into the wall it leans away from. Each axis of the 8 is cut to a whole number (0x44E634): 7 of 8 cos(lean).
+  // left, tried first, runs into the wall it leans away from. Each axis of the 8 is
+  // cut to a whole number (0x44E634): 7 of 8 cos(lean).
   const flat = terrain(() => 0)
   const wide = { ...NO_OBSTACLES, blocks: (_x: number, z: number) => z >= 1024 }
   const lean = 0.3 // radians east of north
@@ -663,9 +664,9 @@ test('R3 #685: beside an object a wall tile is clear, as any ground is', { tag: 
     const s = createLocomotion(gully, x, 1024 - 10, NORTH)
     s.steps.side = x < 256 ? Side.Left : Side.Right
     updateLocomotion(s, gully, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS, box)
-    // Facing +z the left is -x (0x492C46, 0x46AFA8). 8 along +x and 7 along -x:
-    // 0x44E620's table falls a hair short of -1 there and the product is cut.
-    expect(s.x - x, `from ${x}: toward the wall on the remembered side`).toBeCloseTo(x < 256 ? -7 : 8, 6)
+    // Facing +z the left is -x (0x492C46, 0x46AFA8). The 8 is whole
+    // both ways: the x87 rounds the product to 24 bits before the cut (0x4820A0).
+    expect(s.x - x, `from ${x}: toward the wall on the remembered side`).toBeCloseTo(x < 256 ? -8 : 8, 6)
     expect(s.z, `from ${x}: no step forward`).toBe(1024 - 10)
   }
 })

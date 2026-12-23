@@ -846,7 +846,9 @@ export function holds(obstacle: Obstacle, x: number, y: number, z: number): bool
  * Whether a top is too tall for feet at `footY` to step onto. One EXACTLY `reach` over
  * them is: the exe's boxes touch when faces only meet, an edge ending on the other's
  * face counting (0x401000, `t` over 0 and up to 1, 0x4010F0..0x401114), so the step
- * up's probe with its bottom on that top hits it (0x478F6C, 0x479053). With no reach
+ * up's probe with its bottom on that top hits it (0x478F6C, 0x479053). Only a pig
+ * whose whole footprint is over the top is let past there, and no step or slide ends
+ * so: a step is shorter than the pig's box. With no reach
  * the question is what the feet are ON, and a top level with them holds them.
  */
 const tooTall = (top: number, footY: number, reach: number): boolean =>
