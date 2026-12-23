@@ -599,8 +599,23 @@ and a mistake in it stops it. The remake handles every defect the same way
 - **The corner table does not advance at the map's edge**: in 0x40E6D0, a
   corner outside ±16384 skips `add esi,0xc` (0x40E85A). Source:
   senyaak/pigs-disasm#251.
-- **Possibly: the effect pool keeps stale fields** `[+0x6C]` and `[+0xA0]`.
-  Source: senyaak/pigs-disasm#249.
+- **The effect after a swamp death can start on another's particles.** The death's
+  thrower of streamers, effect 0x03, leaves its slot marked (0x48838B), and the next
+  Init in that slot reads the mark (0x488104) before it writes it (0x48816C), and so does
+  not reset its particles: it can linger unseen, show nothing, or show what an older
+  effect left and end early. Source: `effects/pool.md` § `[+0xA0]`; #807. Built as the exe
+  has it: `arrayIn` in `lib/game/effectList.ts`, pinned by `unit/effectLeftovers.spec.ts`
+  ([effect-memory.md](effect-memory.md)). A patch would reset them every time. No patch is
+  written.
+- **A full particle memory costs an old effect and the new one alike.** The oldest effect is
+  stripped to make room, and the room is not looked at: the search goes on from where it
+  stood and fails, four times over, on the same effect (0x486A18..0x486A3A). In two cases
+  the exe reads or writes through a null pointer after it: an effect stripped by a child of
+  its own (0x48A6AB..0x48A6AE), and a charge's fuse with no place for its records
+  (0x48B880). Source: `effects/memory.md` § When the arena is full; #807. Built as the exe
+  has it, but for those two: `ask` in `lib/game/effectMemory.ts`, pinned by
+  `unit/effectMemory.spec.ts` ([effect-memory.md](effect-memory.md)). A patch would look
+  again from the start. No patch is written.
 - **An effect destroyed by its own child leaves a wrong picture, or a crash.** A
   full pool gives a new effect the slot of the oldest, also when that one is the
   parent just building it (0x4874F0). The child then reads its numbers through the
@@ -608,11 +623,12 @@ and a mistake in it stops it. The remake handles every defect the same way
   fades, huge grey glows, a huge flash, or nothing; and a target marker with five
   slots or fewer open to it reads through a null pointer and ends the game
   (0x48857D). Source: `effects/self-destroy.md`; #807. The core loses the parent's
-  later stages as the exe does, and builds the child in its row's own numbers
-  ([effect-pool.md](effect-pool.md), a `[gap]`), and the marker goes on with the
-  rings there is room for, a `[gap]` too
-  ([#1709](https://github.com/senyaak/pigs-of-worldwar/issues/1709)).
-  No patch is written.
+  later stages and builds the child from those numbers as the exe does
+  (`lib/game/rowMinusOne.ts`, pinned by `unit/rowMinusOne.spec.ts`;
+  [effect-pool.md](effect-pool.md)), and the marker goes on with the rings there is
+  room for, a `[gap]`
+  ([#1709](https://github.com/senyaak/pigs-of-worldwar/issues/1709)). A patch would keep
+  the parent's row for its child. No patch is written.
 - **A missile's trail is born on a stale rotate byte.** 0x487620 takes the
   effect's first position (0x48A3D0 at 0x487756) before it writes the rotate
   byte `[+0xD0]` (0x4878DB), and neither the allocator 0x4874F0 nor the
@@ -620,12 +636,12 @@ and a mistake in it stops it. The remake handles every defect the same way
   the 15 ROCKET, the 16 GUIDED and the 34 HOMING MISSILE is first placed by
   the slot's last effect's byte: in a fresh slot, 200 straight below the
   missile, where its first puff goes (`weapons/fire/rocket-trail.md`). The
-  core builds it so, in a fresh slot every time, since the remake's slots keep
-  nothing of their last effect yet (`lib/game/trailHang.ts`,
+  core builds it so, in a fresh slot every time, since the remake's slots do
+  not hand the byte on yet (`lib/game/trailHang.ts`,
   `unit/projectileEffects.spec.ts`; [weapons/trails.md](weapons/trails.md)). The reused slot's case — the first
   puff turned behind the missile when the slot's last effect left a byte of
-  1 — waits on what a slot hands on,
-  [#807](https://github.com/senyaak/pigs-of-worldwar/issues/807). So does the
+  1 — is left to what else a slot hands on,
+  [#763](https://github.com/senyaak/pigs-of-worldwar/issues/763). So is the
   other way round for the jetpack's exhaust 0x21 and 0x22, whose own byte is 0:
   in a slot whose last effect left a 1 their first position, 150 below and 100
   behind the pack, is taken turned with the pack's matrix (0x48A428..0x48A488).

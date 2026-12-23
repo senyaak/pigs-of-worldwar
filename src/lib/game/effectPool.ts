@@ -24,9 +24,14 @@
 export const POOL_SLOTS = 50
 
 /** One of the fifty. The same object for as long as the battle lasts, whoever lives in
- * it: what a tenant leaves behind for the next one belongs here (#807 R3, #763 R3). */
+ * it: what a tenant leaves behind for the next one belongs here (#763 has more). */
 export interface Slot {
   readonly index: number
+  /** The live count of a tenant that was made INERT, `[+0xA0]` = 2 with `[+0x54]`: the
+   * next one's Init does not reset its particles for it (0x488104..0x488113), and starts
+   * with this many counted. Null after any other, whose next starts clean
+   * (`effects/pool.md` § What a slot keeps). */
+  left: number | null
 }
 
 export interface EffectPool<Tenant> {
@@ -41,13 +46,16 @@ export interface EffectPool<Tenant> {
   keep(slot: Slot): void
   /** Its effect has gone. */
   give(slot: Slot): void
+  /** The one made longest ago that is not kept, whose arrays go when the particle memory
+   * is full (0x4873C0): the first of the run with somebody in it. */
+  oldest(): Tenant | null
   /** How many slots are open to reuse, `[0x4D61D4]`. */
   run(): number
 }
 
 export function createEffectPool<Tenant>(): EffectPool<Tenant> {
   /** The slots in the pool's order: the run, and behind it the kept ones. */
-  const order: Slot[] = Array.from({ length: POOL_SLOTS }, (_, index) => ({ index }))
+  const order: Slot[] = Array.from({ length: POOL_SLOTS }, (_, index) => ({ index, left: null }))
   const tenants = new Map<Slot, Tenant>()
   let run = POOL_SLOTS
 
@@ -77,6 +85,13 @@ export function createEffectPool<Tenant>(): EffectPool<Tenant> {
       if (at >= run) run += 1
       order.splice(at, 1)
       order.unshift(slot)
+    },
+    oldest() {
+      for (const slot of order.slice(0, run)) {
+        const one = tenants.get(slot)
+        if (one !== undefined) return one
+      }
+      return null
     },
     run: () => run
   }

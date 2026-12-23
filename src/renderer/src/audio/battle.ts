@@ -105,9 +105,9 @@ export interface Cue {
  * 44 L_ROC    1.54  (wired: the ROCKET, both missiles and the jetpack)
  * 45 L_SHOTG  0.81  a shotgun
  * 95 S_CLOCK  1.06  (wired: the turn clock's last fifteen seconds, audio/clockTick.ts)
- * 96 S_OPEN   0.83  (wired: the weapon menu, in and shut, and a skill chosen out of it)
+ * 96 S_OPEN   0.83  (wired: the weapon menu, in, shut and cancelled, and a skill chosen out of it)
  * 97 S_SELECT 0.46  (wired: the menu's cursor, and a skill chosen)
- * 98 S_UNHOLS 0.60  (wired: the turn's end puts the weapon away; a draw takes it out)
+ * 98 S_UNHOLS 0.60  (wired: a weapon put away; a draw takes it out)
  * ```
  *
  * **AND THE PIG'S OWN FORTY-ONE**, walked the same evening. Eight were already
@@ -168,7 +168,7 @@ export interface Cue {
  *
  * The work list that used to sit here is nearly spent. WIRED since:
  * `I_BUILD`/`I_BULIT1` (a round on a wall against a round in meat,
- * `shotLanded`), `S_UNHOLS` (the turn's end holsters), `S_CLOCK` over the turn
+ * `shotLanded`), `S_UNHOLS` (a weapon put away), `S_CLOCK` over the turn
  * clock's last fifteen seconds (audio/clockTick.ts), and
  * `BATT_L1..3`/`BATT_S1..3`/`AMB_1D`/`AMB_2D` as the war beyond the map's
  * edge (audio/ambience.ts).
@@ -315,11 +315,10 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   /** Going into the water, and coming out of it. `[gap]` A NAME pick: the
    * exe's is FT_WATER at 100/100 (0x46BE16, 0x46BF86), #1333. */
   splash: { sound: 'I_SPLASH', volume: 100, pitch: 100, place: Place.Point },
-  /** Putting the weapon AWAY — the turn's end holsters whatever was still in
-   * hand (`holstered`, lib/game/battle.ts). A NAME pick off the ear survey
-   * ("S_UNHOLS 0.60 putting a weapon AWAY"); the exe's own call site for it
-   * is unread, so the mix is the nominal one. */
-  holster: { sound: 'S_UNHOLS', volume: 100, pitch: 100, place: Place.Point },
+  /** Putting the weapon AWAY (`holstered`, lib/game/events.ts): event 45's
+   * stowing arm plays 98 S_UNHOLS at volume 60, pitch 100 (0x4746AC;
+   * `anim/audio-events.md`, id 45), the draw's own sound at its own pitch. */
+  holster: { sound: 'S_UNHOLS', volume: 60, pitch: 100, place: Place.Point },
   /**
    * **THE TURN CLOCK RUNNING OUT**: 0x2E, P_BOUNCE, at volume 100, pan 50 and
    * pitch 130, once (0x490033..0x490049, `anim/clock-tick.md`). The tick it
@@ -533,15 +532,15 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   unholster: { sound: 'S_UNHOLS', volume: 60, pitch: 130, place: Place.Point },
   /**
-   * The cursor STEPPING inside the menu — the tick the highlight moves on,
-   * which played nothing at all until play said so ("нет звука когда в
-   * инвентаре перемещаешь выделение вообще"). A NAME PICK like both its
-   * neighbours, from the same S_ interface family: S_SELECT, quicker and
-   * quieter than as recorded so a walk along the grid does not sound like
-   * eight things going off. Correct it by ear from `pow.sfx`. WHERE it is is
-   * the exe's: on the right, like the rest of the menu (0x4930BF).
+   * A direction pressed in the menu: 97 S_SELECT at volume 90, pitch 100, pan
+   * 100, the same in each of the four arms (0x4930BF up, 0x493164 down, 0x4931EB
+   * left, 0x49328E right; `anim/moment-sounds.md` § A skill chosen). When one is
+   * a press is input/battleInput.ts's (`moveCursor`).
    */
-  menuMove: { sound: 'S_SELECT', volume: 55, pitch: 135, pan: 100, place: Place.FlatWorld },
+  menuMove: { sound: 'S_SELECT', volume: 90, pitch: 100, pan: 100, place: Place.FlatWorld },
+  /** …and the menu CANCELLED: 96 S_OPEN alone, at the same 90, 100 and pan 100
+   * (0x4934D8, the same section). */
+  menuCancel: { sound: 'S_OPEN', volume: 90, pitch: 100, pan: 100, place: Place.FlatWorld },
   /**
    * A hand-to-hand swing, and what it lands with. All four are DECODED:
    * `Pig::HandToHandStrike` plays 0x21 as the blade goes live (event id 61,

@@ -30,9 +30,10 @@
 // Pure, game space (Y-down), stepped in whole exe frames. The point is whole and every
 // roll is too, so the arm's test — below the point or not — is exact.
 
-import { advanceMotes } from './motes'
-import type { Mote, MoteKind } from './motes'
-import { particleAt } from './particleSlots'
+import { EMBER } from './motes'
+import type { MoteKind } from './motes'
+import { layMote, particleArray, particleAt, stepSlots } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 
@@ -97,8 +98,12 @@ export function ringOffset(i: number): { x: number; z: number } {
 }
 
 /** One ring: its forty particles. */
-export interface MarkerRing {
-  motes: Mote[]
+export type MarkerRing = ParticleArray
+
+/** Effect 5's own Init, ahead of the rings': its five particles, which are not drawn
+ * (0x488511). */
+export function beginMarker(at: Point, array: ParticleArray): void {
+  for (let n = 0; n < MARKER_RINGS; n++) layMote(array, () => particleAt(EMBER, at))
 }
 
 /** A launch speed, rolled: exe units a frame, up. */
@@ -115,16 +120,15 @@ const tint = (random: Random): [number, number, number] => {
 
 /** Effect 4's Init at `at`: the speed, the tint, then the forty particles. Effect 5
  * builds `MARKER_RINGS` of them, one after another. */
-export function beginRing(at: Point, random: Random): MarkerRing {
+export function beginRing(at: Point, random: Random, ring: MarkerRing = particleArray(RING_PUFFS)): MarkerRing {
   // Up-positive in the exe, so the sign turns on the way into game space.
   const dy = -launch(random)
   const kind: MoteKind = { ...MARKER_PUFF, colour: tint(random) }
-  const motes: Mote[] = []
   for (let i = 0; i < RING_PUFFS; i++) {
     const off = ringOffset(i)
-    motes.push(particleAt(kind, { x: at.x + off.x, y: at.y, z: at.z + off.z }, { x: 0, y: dy, z: 0 }))
+    layMote(ring, () => particleAt(kind, { x: at.x + off.x, y: at.y, z: at.z + off.z }, { x: 0, y: dy, z: 0 }))
   }
-  return { motes }
+  return ring
 }
 
 /**
@@ -134,18 +138,14 @@ export function beginRing(at: Point, random: Random): MarkerRing {
  * move, the age, and a particle that reaches 100 gone (0x48A694..0x48A790).
  */
 export function advanceRing(ring: MarkerRing, at: Point, random: Random): void {
-  const first = ring.motes[0]
+  const first = ring.slots[0]
   if (first !== undefined && first.y > at.y) {
     const dy = -launch(random)
     const kind: MoteKind = { ...MARKER_PUFF, colour: tint(random) }
-    for (const one of ring.motes) {
+    for (const one of ring.slots) {
       one.dy = dy
       one.kind = kind
     }
   }
-  ring.motes = advanceMotes(ring.motes, random)
+  stepSlots(ring, random)
 }
-
-/** Whether it has gone: its particles dead, and the ring finished with them
- * (0x48A796 → 0x48CC80). */
-export const ringSpent = (ring: MarkerRing): boolean => ring.motes.length === 0

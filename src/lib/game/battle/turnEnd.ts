@@ -14,6 +14,7 @@ import type { BattleCore } from './core'
 import { flyOn } from './flight'
 import { turnEndPass } from './hurtWatch'
 import { cameraToCharge, payMine, putOffTheEnd, runOutCamera } from './runOut'
+import { stowsAloud } from './mayAct'
 import { beginStillness } from './stillness'
 import { committed, pressHoldsTurn, settling } from './waits'
 import { stowWeapon } from './weaponOut'
@@ -76,8 +77,11 @@ const waitOutTheTurn = (core: BattleCore, carry?: WalkAway): void => {
   // (0x469090); WHERE its after-the-shot call sits has not been read, so
   // the moment is the turn's own end — the shot and its whole beat are
   // over by here, and nobody walks away still shouldering a rifle. The
-  // event is the sound's (S_UNHOLS, audio/battle.ts).
+  // event is the sound's (S_UNHOLS, audio/battle.ts), and the exe's put-away
+  // at the turn's end (0x494466) is silent off foot, and for a skill that is not
+  // drawn, which the handover takes out of the hand (0x48F5DE; `stowsAloud`).
   if (game.currentPig.holding !== null && !isDead(game.currentPig)) {
+    const aloud = stowsAloud(core, game.currentPig.holding)
     game.currentPig.holding = null
     // …and a mount's barrel comes down with it, or the pig's own aim, if the
     // weapon was still out (0x49451A; lib/game/battle/weaponOut.ts).
@@ -86,7 +90,7 @@ const waitOutTheTurn = (core: BattleCore, carry?: WalkAway): void => {
     // driving frame (see `holdingUp` below), which this beat never reaches,
     // so left alone the pig walked into the next turn still sighting.
     anim.overlay(game.currentPig, -1, 0)
-    emit({ kind: 'holstered', pig: game.currentPig.id })
+    if (aloud) emit({ kind: 'holstered', pig: game.currentPig.id })
     // …and 34 put away with its targeting view up closes it and places
     // nothing (0x493CFC, lib/game/homingAim.ts): the beat never reaches the
     // hands, which is where a change of skill would close it.

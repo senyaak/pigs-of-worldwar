@@ -17,6 +17,7 @@ import { setByteColour } from './byteColour'
 import type { Effect } from '../../../lib/game/effects'
 import { PuffId } from '../../../lib/game/hurtPuff'
 import type { Mote } from '../../../lib/game/motes'
+import { liveMotes } from '../../../lib/game/particleSlots'
 import type { Point } from '../../../lib/game/pose'
 import { buildPuffTexture } from './effects'
 import { gasSprite } from './gasSprite'
@@ -69,7 +70,7 @@ export function createColouredPuffArt(root: THREE.Object3D, height: () => number
     draw(effects) {
       let n = 0
       drawn = []
-      const motes = effects.flatMap(({ puff, lit }) => (puff !== null && COLOURED.includes(puff.id) ? puff.motes : lit))
+      const motes = effects.flatMap(({ puff, lit }) => (puff !== null && COLOURED.includes(puff.id) ? liveMotes(puff.slots) : lit))
       for (const one of motes) {
         const shown = gasSprite(one, height())
         const at = { x: shown.x, y: shown.y, z: shown.z }

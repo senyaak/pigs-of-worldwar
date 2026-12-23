@@ -20,8 +20,9 @@
 //
 // Pure, game space (Y-down), stepped in whole exe frames.
 
-import { moteSpent, stepMote } from './motes'
 import type { Mote, MoteKind } from './motes'
+import { layMote, liveMotes, particleArray, particleAt, resetMote, stepSlots } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 
@@ -92,12 +93,9 @@ export const STREAMER_SLOTS = 30
 /** The trail is laid while particle 0's age is under 90 (0x48A9D8). */
 export const TRAIL_UNTIL = 0x5a
 
-/** One id-0x02 child in flight. */
-export interface Streamer {
-  /** The thirty slots, in the exe's order: a dead slot is null. */
-  slots: (Mote | null)[]
-  /** Particle 0, the first of the head, whose age keeps the trail going. Held
-   * even once it has gone: its age is what the arm keeps reading. */
+/** One id-0x02 child in flight: its thirty slots, and what its arm lays by. */
+export interface Streamer extends ParticleArray {
+  /** Particle 0, the first of the head, whose age keeps the trail going, up or not. */
   lead: Mote
   /** The child's own position `[+0xA8]`: where its head stood after the step
    * before. */
@@ -114,31 +112,18 @@ export interface Streamer {
  * random stream). */
 const roll = (random: Random, n: number): number => Math.floor(random() * n)
 
-/** A particle of `kind` standing at `at` with no speed. */
-const still = (kind: MoteKind, at: Point): Mote => ({ x: at.x, y: at.y, z: at.z, dx: 0, dy: 0, dz: 0, age: 0, kind })
-
-/** Put a particle in the first dead slot, or refuse it at the cap (0x48A890,
- * 0x48A920). */
-export const layParticle = (one: Streamer, mote: Mote): void => {
-  const free = one.slots.indexOf(null)
-  if (free >= 0) one.slots[free] = mote
-}
-
 /** One child's Init (0x4882BC): its launch rolled x, up, z, and the head's three
- * particles on it at `at`. Up is negative here, the remake being Y-down. Every
- * id-2 child is built through it, a smoke jet's too (0x48C49C,
+ * particles on it at `at`, in the `array` the memory gave it. Up is negative here, the
+ * remake being Y-down. Every id-2 child is built through it, a smoke jet's too (0x48C49C,
  * `effects/streamers.md` § Who makes them). */
-export const throwStreamer = (at: Point, random: Random): Streamer => {
+export const throwStreamer = (at: Point, random: Random, array: ParticleArray = particleArray(STREAMER_SLOTS)): Streamer => {
   const dx = roll(random, STREAMER_SIDEWAYS) - STREAMER_SIDEWAYS_OFF
   const up = roll(random, STREAMER_UP) + STREAMER_UP_LEAST
   const dz = roll(random, STREAMER_SIDEWAYS) - STREAMER_SIDEWAYS_OFF
-  const slots: (Mote | null)[] = Array.from({ length: STREAMER_SLOTS }, () => null)
-  for (let n = 0; n < STREAMER_HEADS; n++) {
-    slots[n] = { ...still(STREAMER_HEAD, at), dx, dy: -up, dz }
-  }
-  const lead = slots[0]
-  if (lead === null) throw new Error('streamers: the head was not laid')
-  return { slots, lead, at: { ...at }, trail: STREAMER_TRAIL }
+  for (let n = 0; n < STREAMER_HEADS; n++) layMote(array, () => particleAt(STREAMER_HEAD, at, { x: dx, y: -up, z: dz }))
+  // With no place for its particles it has none, and its first update ends it (0x48A5AA).
+  const lead = array.slots[0] ?? resetMote()
+  return Object.assign(array, { lead, at: { ...at }, trail: STREAMER_TRAIL })
 }
 
 /** How many children effect 0x03's Init throws (0x48831D), rolled ahead of the first:
@@ -159,29 +144,16 @@ export const streamerCount = (random: Random): number => roll(random, STREAMERS_
  * (0x48A6AB..0x48A7B6).
  */
 export function advanceStreamer(one: Streamer, random: Random): void {
+  one.lead = one.slots[0] ?? one.lead
   if (one.lead.age < TRAIL_UNTIL) {
     const was = one.at
     const now = { x: one.lead.x, y: one.lead.y, z: one.lead.z }
     one.at = now
-    layParticle(one, still(one.trail, { x: (was.x + now.x) / 2, y: (was.y + now.y) / 2, z: (was.z + now.z) / 2 }))
-    layParticle(one, still(one.trail, now))
+    layMote(one, () => particleAt(one.trail, { x: (was.x + now.x) / 2, y: (was.y + now.y) / 2, z: (was.z + now.z) / 2 }))
+    layMote(one, () => particleAt(one.trail, now))
   }
-  stepStreamer(one, random)
+  stepSlots(one, random)
 }
-
-/** …and the pass alone: what a jet built in its own parent's slot has of that parent's
- * update (lib/game/effects.ts, `advanceEffect`). */
-export function stepStreamer(one: Streamer, random: Random): void {
-  for (let i = 0; i < one.slots.length; i++) {
-    const mote = one.slots[i]
-    if (mote === null) continue
-    stepMote(mote, random)
-    if (moteSpent(mote)) one.slots[i] = null
-  }
-}
-
-/** Whether every slot is dead: the child is finished (0x48A796 → 0x48CC80). */
-export const streamerSpent = (one: Streamer): boolean => one.slots.every((mote) => mote === null)
 
 /** Its live particles, in slot order — what a renderer draws. */
-export const streamerMotes = (one: Streamer): Mote[] => one.slots.filter((mote): mote is Mote => mote !== null)
+export const streamerMotes = (one: Streamer): Mote[] => liveMotes(one.slots)

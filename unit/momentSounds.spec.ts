@@ -54,6 +54,22 @@ test('R1 a skill chosen clicks twice on the right: S_OPEN, then S_SELECT, both 9
   ])
 })
 
+test('a move of the cursor is one S_SELECT at 90/100 on the right', { tag: '@nodata' }, () => {
+  // exe: 0x4930BF, 0x493164, 0x4931EB, 0x49328E — each of the four arms plays
+  // 97 S_SELECT at volume 90, pan 100, pitch 100 (anim/moment-sounds.md § A skill chosen)
+  expect(heard({ kind: 'menuMoved' })).toEqual([{ name: 'S_SELECT', gain: 0.9, rate: 1, pan: 100 }])
+})
+
+test('the menu cancelled is one S_OPEN at 90/100 on the right, and nothing else', { tag: '@nodata' }, () => {
+  // exe: 0x4934D8 — 96 S_OPEN at volume 90, pan 100, pitch 100 (the same section)
+  expect(heard({ kind: 'menuCancelled' })).toEqual([{ name: 'S_OPEN', gain: 0.9, rate: 1, pan: 100 }])
+})
+
+test('a weapon put away is S_UNHOLS at volume 60, pitch 100', { tag: '@nodata' }, () => {
+  // exe: anim/audio-events.md, id 45 — stowing plays 98 S_UNHOLS at 60, 100 (0x4746AC)
+  expect(heard({ kind: 'holstered', pig: 1 })).toEqual([{ name: 'S_UNHOLS', gain: 0.6, rate: 1 }])
+})
+
 test('a menu the battle shuts is one S_OPEN at 100/100: on the right for its pig, half way there for the turn\'s end', { tag: '@nodata' }, () => {
   // exe: anim/sound-placement.md, Panned, 2D — 0x493555 at pan 100 (`skills/menu.md`,
   // the shut 0x493530) and 0x49449D at pan 50 (`Game::EndTurn`); both push volume

@@ -8,14 +8,24 @@
 // had still to throw, and rolls nothing more (0x4874F0, 0x489B70; `effects/pool.md`).
 // What it threw before stays: each child is an effect of its own.
 //
+// With the slot it is given a place in the particle memory (lib/game/effectMemory.ts), for
+// its particles before it is built and for a cloud's records in the building of it. When
+// there is none, the oldest effect that is not kept loses its arrays, and goes after its
+// next update; the new one is made all the same, and shows nothing (`effects/memory.md`).
+//
 // Which effects there are is lib/game/effectField.ts's, and what one of them does in an
 // update lib/game/effects.ts's.
 //
 // Pure, stepped in whole exe frames.
 
 import { FRAME_SECONDS } from './ballistics'
-import { advanceEffect, ended } from './effects'
+import type { Blob } from './cloud'
+import { advanceEffect, ended, recordsOf, strip } from './effects'
 import type { Effect, Raise } from './effects'
+import { PARTICLE_BYTES, RECORD_BYTES, createEffectMemory } from './effectMemory'
+import type { Block } from './effectMemory'
+import { particleArray } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import { createEffectPool } from './effectPool'
 import type { Slot } from './effectPool'
 import type { Random } from './random'
@@ -37,13 +47,32 @@ export interface EffectList {
   clear(stays: (effect: Effect) => boolean): void
 }
 
+/** What an effect has of the memory: its particles' place, and its cloud's records' with
+ * the records in it. */
+interface Places {
+  particles: Block | null
+  records: Block | null
+  blobs: readonly Blob[] | null
+}
+
 export function createEffectList(random: Random): EffectList {
   const live: Effect[] = []
   const pool = createEffectPool<Effect>()
+  const memory = createEffectMemory()
+  const places = new Map<Effect, Places>()
   /** The one the walk goes to next, saved before an update: `[0x537FC8]`. */
   let next: Effect | null = null
 
   const after = (one: Effect): Effect | null => live[live.indexOf(one) + 1] ?? null
+
+  /** Give back what it has of the memory, its particles and records left lying there. */
+  const vacate = (one: Effect): void => {
+    const held = places.get(one)
+    if (held === undefined) return
+    places.delete(one)
+    if (held.particles !== null) memory.freeParticles(held.particles, one.particles.slots)
+    if (held.records !== null) memory.freeRecords(held.records, held.blobs)
+  }
 
   /** The destructor (0x489B70), a full pool's and an ended effect's alike. */
   const remove = (one: Effect): void => {
@@ -52,13 +81,43 @@ export function createEffectList(random: Random): EffectList {
     live.splice(live.indexOf(one), 1)
     // Off its projectile's chain, where nothing finds it to finish it any more.
     if (one.hung !== null) one.hung.gone = true
-    if (one.slot !== null) pool.give(one.slot)
+    vacate(one)
+    if (one.slot === null) return
+    one.slot.left = one.inert ? one.particles.live : null
+    pool.give(one.slot)
   }
 
-  const make: Raise = (build) => {
+  /** What a full memory costs the oldest that is not kept (0x4873C0). */
+  const reclaim = (): void => {
+    const oldest = pool.oldest()
+    if (oldest === null) return
+    vacate(oldest)
+    strip(oldest)
+  }
+
+  /** The particles an effect starts with: a new array, reset, or none when there is no
+   * place, or, in a slot left inert, the memory as it lies (0x488104..0x48813F). */
+  const arrayIn = (block: Block | null, room: ParticleArray['room'], left: Slot['left']): ParticleArray => {
+    if (block === null) return particleArray(0)
+    return left === null ? particleArray(room) : { slots: memory.read(block), live: left, room }
+  }
+
+  const make: Raise = (room, build) => {
     const slot = pool.take(remove)
     if (slot === null) return null
-    const one = build()
+    const held: Places = { particles: memory.ask(room * PARTICLE_BYTES, reclaim), records: null, blobs: null }
+    const particles = arrayIn(held.particles, room, slot.left)
+    slot.left = null
+    const one = build({
+      slot,
+      particles,
+      records(count) {
+        held.records = memory.ask(count * RECORD_BYTES, reclaim)
+        return held.records !== null
+      }
+    })
+    held.blobs = recordsOf(one)
+    places.set(one, held)
     one.slot = slot
     pool.settle(slot, one)
     live.push(one)
@@ -69,8 +128,8 @@ export function createEffectList(random: Random): EffectList {
   /** One update of one entry, and the end of whoever is in its slot by then. */
   const step = (one: Effect, newborn: Set<Effect>): void => {
     const born: Effect[] = []
-    const here = advanceEffect(one, random, (build) => {
-      const child = make(build)
+    const here = advanceEffect(one, random, (room, build) => {
+      const child = make(room, build)
       if (child !== null) {
         child.carry = one.carry
         newborn.add(child)

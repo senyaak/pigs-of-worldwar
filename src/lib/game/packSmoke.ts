@@ -29,7 +29,8 @@
 // lib/game/particleSlots.ts).
 
 import type { Mote, MoteKind } from './motes'
-import { layMote, particleAt, stepSlots } from './particleSlots'
+import { layMote, particleArray, particleAt, stepSlots } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { PUFF_14 } from './trail'
@@ -71,6 +72,7 @@ export const SMOKE_A_FRAME = 4
 /** …and how many each has room for: its id's in the count table (0x487D34..0x488088). */
 export const SPARK_ROOM = 120
 export const SMOKE_ROOM = 90
+export const exhaustRoom = (id: ExhaustId): number => (id === ExhaustId.Jet ? SPARK_ROOM : SMOKE_ROOM)
 /** The offset off the pack: 100 behind along the launch heading (0x432510,
  * `0x44E620(map, −100, yaw)`) and 150 below (`push 0xFFFFFF6A`, 0x432547). */
 export const EXHAUST_BEHIND = 100
@@ -80,10 +82,9 @@ export const EXHAUST_BELOW = 150
 export const SPARK_DROP = 100
 export const SPARK_CARRY = 1 / 256
 
-/** One of the two: its particles' slots, and where the effect stood last frame. */
-export interface Exhaust {
+/** One of the two: its particles, and where the effect stood last frame. */
+export interface Exhaust extends ParticleArray {
   id: ExhaustId
-  slots: Mote[]
   last: Point
 }
 
@@ -103,24 +104,29 @@ const rolled = (kind: MoteKind, at: Point, speed: Point | undefined, random: Ran
 
 /** The effect is made, standing at `at`: its Init's one particle, and where its first
  * update measures the way it came from. */
-export const hangExhaust = (id: ExhaustId, at: Point, random: Random): Exhaust => ({
-  id,
-  slots: [id === ExhaustId.Jet ? rolled(EXHAUST_SPARK, at, undefined, random) : particleAt(PUFF_14, at)],
-  last: { ...at }
-})
+export const hangExhaust = (
+  id: ExhaustId,
+  at: Point,
+  random: Random,
+  array: ParticleArray = particleArray(exhaustRoom(id))
+): Exhaust => {
+  layMote(array, () => (id === ExhaustId.Jet ? rolled(EXHAUST_SPARK, at, undefined, random) : particleAt(PUFF_14, at)))
+  return Object.assign(array, { id, last: { ...at } })
+}
 
 /** `count` particles of `kind` along `way` from where the effect stood, the last of
  * them the whole way on: each step is the way over the count, cut toward zero
  * (`cdq`/`idiv`, and `sar` on the rounded-up negative). */
 function layAlong(
-  { slots, last }: Exhaust,
-  { way, count, room, kind, speed }: { way: Point; count: number; room: number; kind: MoteKind; speed?: Point },
+  exhaust: Exhaust,
+  { way, count, kind, speed }: { way: Point; count: number; kind: MoteKind; speed?: Point },
   random: Random
 ): void {
+  const { last } = exhaust
   const step = { x: Math.trunc(way.x / count), y: Math.trunc(way.y / count), z: Math.trunc(way.z / count) }
   for (let n = 1; n <= count; n++) {
     const at = { x: last.x + step.x * n, y: last.y + step.y * n, z: last.z + step.z * n }
-    layMote(slots, room, () => rolled(kind, at, speed, random))
+    layMote(exhaust, () => rolled(kind, at, speed, random))
   }
 }
 
@@ -145,11 +151,11 @@ export function advanceExhaust(exhaust: Exhaust, seat: { at: Point; velocity: Po
       // The way less what a particle goes in its first frame (0x48AEC1..0x48AF23).
       const speed = { x: carried.x, y: carried.y + SPARK_DROP, z: carried.z }
       const short = { x: way.x - speed.x, y: way.y - speed.y, z: way.z - speed.z }
-      layAlong(exhaust, { way: short, count: SPARKS_A_FRAME, room: SPARK_ROOM, kind: EXHAUST_SPARK, speed }, random)
+      layAlong(exhaust, { way: short, count: SPARKS_A_FRAME, kind: EXHAUST_SPARK, speed }, random)
     } else {
-      layAlong(exhaust, { way, count: SMOKE_A_FRAME, room: SMOKE_ROOM, kind: EXHAUST_SMOKE }, random)
+      layAlong(exhaust, { way, count: SMOKE_A_FRAME, kind: EXHAUST_SMOKE }, random)
     }
     exhaust.last = { ...at }
   }
-  stepSlots(exhaust.slots, random)
+  stepSlots(exhaust, random)
 }

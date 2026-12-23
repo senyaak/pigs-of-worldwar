@@ -19,6 +19,7 @@ import {
   RING_DEAD,
   SPLASH_EFFECT,
   hitEffectOf,
+  ringBand,
   ringColour
 } from '../src/lib/game/effects'
 import type { HitEffect } from '../src/lib/game/effects'
@@ -259,6 +260,31 @@ test("the sword's big rings SLOW as they go out — the only negative drift", { 
   expect(one.age).toBeLessThan(RING_DEAD)
 })
 
+test("the sword's second ring closes its hole and opens out on the far side", { tag: '@nodata' }, () => {
+  const effect = loneEffect(hitEffectOf(4)!, { x: 0, y: 0, z: 0 })
+  frames(effect, 4)
+  const two = effect.rings[1]
+  // exe: effects/melee-and-breaking.md, row 0x0C — growth 50, drift −6, spread 20, age step
+  // 2; born behind the first ring, it takes its first step on its birth frame.
+  expect(two).toMatchObject({ radius: 50, width: 20, age: 2 })
+  frames(effect, 8)
+  expect(ringBand(two)).toEqual({ outer: 234, inner: 234 - 180 })
+  // exe: effects/ring.md, 0x48A0DE and 0x48A250..0x48A2F9 — both are signed, and a negative
+  // one goes the other way along its angle. The hole closes on its 11th frame…
+  frames(effect, 2)
+  expect(ringBand(two)).toEqual({ outer: 220, inner: 0 })
+  // …the band reaches least far on its 14th…
+  frames(effect, 3)
+  expect(ringBand(two)).toEqual({ outer: 154, inner: -126 })
+  // …and is out on the far side by the time the radius goes below 0.
+  frames(effect, 3)
+  expect(ringBand(two)).toEqual({ outer: 34, inner: -306 })
+  frames(effect, 1)
+  expect(ringBand(two)).toEqual({ outer: -18, inner: -18 - 360 })
+  frames(effect, 31)
+  expect(ringBand(two)).toEqual({ outer: -4606, inner: -4606 - 980 })
+})
+
 test('a hit is a white flash that collapses into the row own colour', { tag: '@nodata' }, () => {
   const effect = loneEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
   // The ring's first stepped frame, the second it is drawn on: the first is its
@@ -388,7 +414,7 @@ test('the smoke bursts come after the fireball, and none of them falls', { tag: 
   frames(effect, 1) // stages J and K on frame 3
   expect(effect.smoke).toHaveLength(14)
   // Row 0's bursts all carry a gravity of 0, so a puff drifts and never falls.
-  expect(effect.smoke.every((one) => one.gravity === 0)).toBe(true)
+  expect(effect.smoke.every((one) => one.kind.gravity === 0)).toBe(true)
 })
 
 test('the smoke goes out, and the effect with it', { tag: '@nodata' }, () => {
