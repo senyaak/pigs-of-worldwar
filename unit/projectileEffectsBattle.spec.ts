@@ -11,12 +11,12 @@ import type { ClipFrames } from '../src/lib/game/clipPose'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
+import type { Effect } from '../src/lib/game/effects'
 import { createBus } from '../src/lib/game/events'
 
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { DROPLET } from '../src/lib/game/grenade'
-import { GasCloud } from '../src/lib/game/gasCloud'
 import type { Point } from '../src/lib/game/pose'
 import { hungId, trailMotes } from '../src/lib/game/hungEffect'
 import type { HungEffect } from '../src/lib/game/hungEffect'
@@ -169,8 +169,10 @@ test('#807: a gun\'s round gets its 0x15 on its second frame and leaves it to fa
   // exe: weapons/fire/round-trails.md — made by the update the age reaches 2 in
   // (0x43674D), at the round.
   expect(ids()).toEqual([0x15])
-  // exe: 0x432159 — a row of 300 flies at 299 a frame, and the world stands still between frames
-  // (docs/facts/time.md): two of them out, though the round is drawn further on.
+  // The remake's own, not the exe's place (docs/facts/weapons/trails.md, the trail's
+  // [gap]): two moves out at its second update, where the exe's round has made one. What
+  // the exe gives is the length of a move, 299 for a row of 300 (0x432159), and that an
+  // effect is put at a frame's end, though the round is drawn further on.
   const out = ({ x, y, z }: Point): number => Math.hypot(x - SPOT.x, y - SPOT.y, z - SPOT.z)
   expect(hung().map((one) => (one.seat === null ? null : Math.round(out(one.seat.at))))).toEqual([598])
   expect(out(engine.shots.live()[0])).toBeGreaterThan(600)
@@ -221,6 +223,12 @@ test('#807: a mine shell\'s five children carry 0x14 from the step it bursts, an
   // its own; the shell's 0x14 (kind 7, the update's map) is behind them, left to fade.
   expect(ids().filter((id) => id === 0x14)).toHaveLength(6)
   expect(hung().filter((one) => one.seat !== null)).toHaveLength(5)
+  // exe: weapons/cluster.md § 40 ARTILLERY CLUSTER — the four round the shell first, a
+  // quarter turn apart (0x43494A, 0x4349D7), the fifth pass's upright one last (0x434AF1),
+  // and each gets its 0x14 before the next is made.
+  const ways = hung().flatMap(({ seat }) => (seat === null ? [] : [seat.velocity]))
+  const way = ({ x, z }: Point): string => (Math.hypot(x, z) < 1 ? 'up' : `${Math.round(x / Math.hypot(x, z))},${Math.round(z / Math.hypot(x, z))}`)
+  expect(ways.map(way)).toEqual(['0,1', '1,0', '0,-1', '-1,0', 'up'])
   // exe: weapons/cluster.md — the arm draws its blast first and makes the children after,
   // so theirs are the last five of the list.
   expect(engine.snapshot().effects.slice(-5).map((one) => one.hung !== null && one.hung.seat !== null)).toEqual(Array(5).fill(true))
@@ -256,17 +264,40 @@ test('#807: a jetpack let go of trails 0x14 from there, down into the water too'
   expect(Math.abs(steps - stepsOf(36))).toBeLessThanOrEqual(1)
 })
 
-test('#807: a cloud beside a projectile\'s effect is not stepped at once: only another cloud does that', { tag: '@nodata' }, () => {
-  // exe: effects/child-first-update.md § The two cases, as EffectField.gas keeps it.
-  const { engine } = scene()
-  const cloudStepped = (): boolean => {
-    engine.effects.gas(SPOT, GasCloud.Poison)
-    const all = engine.effects.all()
-    return all[all.length - 1].frame > 0
+/** The step a canister's first cloud is let go in: the updates it has had by the step's
+ * end, and what hangs in the list. The pigs' own puffs are taken off before every step,
+ * and `made` is what is put in the list instead. */
+const firstCloud = (skill: number, made: (engine: Engine) => void = () => {}): { frame: number; ids: number[] } => {
+  const { engine, ids, step } = scene()
+  engine.grenades.drop(skill, { ...SPOT, y: -4000 }, 0, 0, 0)
+  const cloud = (): Effect | undefined => engine.snapshot().effects.find(({ gas }) => gas !== null)
+  const alone = (): void => {
+    engine.effects.clear()
+    made(engine)
+    step()
   }
-  engine.grenades.drop(SKILL.TNT, SPOT, 0, 0, 0)
-  expect(cloudStepped()).toBe(false)
-  expect(cloudStepped()).toBe(true)
+  stepUntil(alone, () => cloud() !== undefined)
+  return { frame: cloud()?.frame ?? -1, ids: ids() }
+}
+
+test('#807: a gas canister\'s own trail stands behind it, so its first cloud is stepped in the step it is made', { tag: '@nodata' }, () => {
+  // exe: 0x43247B — the constructor hangs a 0x15 on kinds 26, 27 and 28; 0x4A896B,
+  // effects/child-first-update.md § The two cases — with it behind the canister the walk
+  // goes on to the cloud.
+  // 24 FREEZE, 25 MADNESS and 26 POISON.
+  for (const skill of [24, 25, SKILL.POISON_GAS]) {
+    expect(firstCloud(skill), `skill ${skill}`).toEqual({ frame: 1, ids: [0x15] })
+  }
+})
+
+test('#807: nothing of a gas shell\'s own stands behind it, so its first cloud waits a step, unless something was made since', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/constructor-other-switch.md, 0x436D68 — kind 4 gets no effect from
+  // its constructor and none from the update's map; effects/gas-cloud.md § Its first
+  // picture — so the cloud's five puffs are seen unstepped.
+  expect(firstCloud(SKILL.GAS_SHELL)).toEqual({ frame: 0, ids: [] })
+  // exe: 0x4A7DB0 — anything made after it is behind it, a pig's puff too.
+  const puffed = firstCloud(SKILL.GAS_SHELL, ({ effects }) => effects.puff(PuffId.Hurt, SPOT, SPOT))
+  expect(puffed).toEqual({ frame: 1, ids: [] })
 })
 
 test('#807: two battles of one seed have the same effects, step for step', { tag: '@nodata' }, () => {

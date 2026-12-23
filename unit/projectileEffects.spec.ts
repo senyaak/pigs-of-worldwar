@@ -168,6 +168,8 @@ test('#807: what the constructor hung is stepped in the frame that fired the pro
   // exe: effects/child-first-update.md — a pig always has something behind it, and the
   // projectile is updated before what hangs on it; 0x48A62D re-places it first. Init's
   // particle (0x488D87) and six along the way.
+  // The place is the remake's own: one move out at its first update, where the exe's
+  // stands where it was born (docs/facts/weapons/trails.md, the trail's [gap]).
   frame([flying(24, along(60))])
   expect(puffs().map(([x]) => x)).toEqual([0, 10, 20, 30, 40, 50, 60])
 })

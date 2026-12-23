@@ -283,6 +283,12 @@
   0x17 six, 0x1B sixty, 0x23 forty and 0x1D one; a spawn is refused by itself at the
   count (0x48A91C..0x48A923), its setter and its rolls with it, and otherwise takes the
   first dead slot (0x48A890). `lib/game/particleSlots.ts`; `unit/trail.spec.ts`.
+- `[exe]` **A burst's children are made one after another behind its blast**: a
+  child's fuse is rolled (0x432080, a droplet's a second time at 0x43209D), then its own
+  effect is made and rolls, and then the next child's. The ones of the ring come first
+  and the upright one, which the camera takes, last (the mine shell's five from 0x43494A
+  to 0x434BBD, the fire rain shell's eight droplets 0x4345E5..0x434847).
+  `lib/game/lobs.ts`; `unit/fireRainShell.spec.ts`, `unit/projectileEffectsBattle.spec.ts`.
 - `[gap]` **The projectiles and the effects are stepped one after the other, not
   mixed** ([#1683](https://github.com/senyaak/pigs-of-worldwar/issues/1683)). In the
   exe they stand in one list in the order they were made, so a second round is updated

@@ -132,6 +132,14 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
   anything stands behind the projectile in the world's list**, and a frame later
   when nothing does (0x4A896B, `effects/child-first-update.md`). So a lone rocket's
   trail is one puff on the frame it is made, and a burst's rounds lay at once.
+- `[gap]` **A trail stands one move further on than the exe's.** The exe's step runs
+  the physics and then the walk of updates (0x4A8945, 0x4A895A), and a projectile is
+  built inside a pig's update, in that walk, which goes on to it at once (0x4A896B): its
+  k-th update has k − 1 moves behind it. So a thrown grenade's trail is first updated
+  where the grenade was born, and a round of 300 is 299 out when its trail is made. The
+  engine moves a projectile in the frame that fires it, so its k-th frame has k moves:
+  one move on for the grenade, 598 for the round. The projectile itself is at that place
+  on that frame, trail or none.
 - `[exe]` **What ends one.** Its projectile gone, it lays nothing more and fades
   (0x48A607). Water takes it at once, puffs and all, off any projectile it
   douses (0x437E0B..0x437E29) but a pack let go, whose exhaust stands first and is
