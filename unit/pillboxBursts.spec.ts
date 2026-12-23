@@ -324,7 +324,6 @@ function pressFrom(at: Scene, skill: number): number {
     shockwave: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     guided: { launch: () => false, detonate: () => false, live: () => false },
-    mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => 0 } as unknown as Sights,
     mount: () => barrelOf(at),
     magazine: (who) => indoors.inside(who)?.magazine ?? null,

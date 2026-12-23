@@ -117,7 +117,7 @@ const world = (
   const query = wet ? terrain(() => 0, () => ({ type: TILE_WATER | 4 })) : terrain(() => 0)
   const hand = { boneToWorld: (pig: Pig) => ({ x: pig.position.x, y: pig.position.y - 300, z: pig.position.z }) }
   const blastWorld = { pigs: () => pigs, holds: createLaunchHolds(), targets: [], present: () => true, training: false, query, random: () => 0.5 }
-  const mines = createMines({ ...NO_SHELLS, ...blastWorld, pose: hand }, emit)
+  const mines = createMines({ ...NO_SHELLS, ...blastWorld }, emit)
   const crates = { touching: () => null, touched: () => {} }
   const missileWorld = { ...blastWorld, obstacles: NO_OBSTACLES, crates, mines, pose: hand, shells: () => [] }
   const lobWorld = { ...blastWorld, pose: hand, obstacles: new ObstacleField([]), mines }
@@ -168,6 +168,7 @@ const world = (
         tumbling: (pig: Pig) => tumbles.has(pig),
         still: (pig: Pig) => tumbles.drop(pig),
         roll: () => 0,
+        seatedAt: () => null,
         sideOf: () => 0,
         poisoned: () => false,
         sweep: () => {},

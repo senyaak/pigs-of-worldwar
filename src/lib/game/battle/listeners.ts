@@ -246,7 +246,7 @@ export const listen = (core: BattleCore): void => {
         if (state.aftermath) watchAftermath(state.aftermath, loose.position)
         else state.aftermath = beginAftermath(loose.position)
       },
-      dying: ({ pig, wet }) => {
+      dying: ({ pig, wet, unwatched }) => {
         const dead = everyone().find((one) => one.id === pig)
         if (!dead) return
         // A corpse's dying starts when it is marked, `[pig+0x233]`: on dry
@@ -256,6 +256,7 @@ export const listen = (core: BattleCore): void => {
         // lib/game/sargeMultiplayer.ts). The overkill and the crush never
         // reach it (`dispatchedAtOnce`, lib/game/corpses.ts).
         if (!wet && game.currentPlayer.pigs.includes(dead)) state.passTally.found++
+        if (unwatched === true) return
         if (state.aftermath) watchAftermath(state.aftermath, dead.position)
         else state.aftermath = beginAftermath(dead.position)
       }

@@ -57,7 +57,7 @@ export const drivePig = (
   // is used like any other skill.
   // Nobody DRIVES through a door: in, out, or already inside.
   const sheltered =
-    indoors.inside(acting) !== null || state.climbing === acting || state.leaving?.pig === acting
+    indoors.holdsBody(acting) || state.climbing === acting || state.leaving?.pig === acting
   // **…and at a gun the keys turn the GUN.** A PILLBOX puts a weapon in the
   // hands of whoever is inside it (lib/game/buildings.ts, `buildingSkills`),
   // and left and right turn the whole building, a BIG_GUN's too — the barrel
@@ -186,7 +186,7 @@ export const drivePig = (
   // A pig going THROUGH a door is not being driven and is still MOVING: the
   // clip carries it, so its position follows `loco` for the whole of the glide.
   // Only one that is actually inside stops — it is not on the map at all then.
-  if (indoors.inside(acting) === null) {
+  if (!indoors.holdsBody(acting)) {
     game.moveCurrentPig(state.loco.x, state.loco.y, state.loco.z, state.loco.heading)
   } else if (driving && driving.flight === null && !committed(core) && !state.spent) {
     // …and one in the air answers no key: its update runs the airborne arm

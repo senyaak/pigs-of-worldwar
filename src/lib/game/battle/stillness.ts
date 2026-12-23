@@ -17,6 +17,7 @@ export const beginStillness = (core: BattleCore): void => {
       query,
       soaked: drowning.soaked,
       outside: walkHome.outside,
+      riding: core.indoors.holdsBody,
       wear: (pig, clip) => anim.setClip(pig, clip),
       emit
     },

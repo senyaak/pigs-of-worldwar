@@ -6,6 +6,7 @@ import { mayAct } from '../mayAct'
 import type { Pig } from '../game'
 import { drawSeconds, drawsWeapon } from '../weaponDraw'
 import type { BattleCore } from './core'
+import { inTheDoor } from './doorClip'
 import { gesturing } from './waits'
 
 /** State 5, the acting pig off the ground (0x467A28, 0x468B96). A standing jump
@@ -17,7 +18,7 @@ export const offTheGround = ({ game, jetpack, state }: BattleCore): boolean =>
  * (`objects/building-to-vehicle.md`, 0x469F7B), and a pig inside is not on the
  * map to be wedged. */
 export const wedged = ({ game, indoors, state }: BattleCore): boolean =>
-  state.loco.wedgedFrames > 0 && indoors.inside(game.currentPig) === null
+  state.loco.wedgedFrames > 0 && !indoors.holdsBody(game.currentPig)
 
 /** `[pig+0x384]` above 0 (0x467A88, 0x468BB2). */
 export const soaked = ({ game, drowning }: BattleCore): boolean => drowning.soaked(game.currentPig) > 0
@@ -25,6 +26,16 @@ export const soaked = ({ game, drowning }: BattleCore): boolean => drowning.soak
 /** A shot pending or its attack running, `[pig+0x230]` and `[pig+0x2FC]`
  * (0x467AA4..0x467AAC, 0x468BBE..0x468BC6). */
 export const attacking = (core: BattleCore): boolean => core.attack.striking() || gesturing(core)
+
+/**
+ * Whether this pig is mid-attack, `[pig+0x2FC]`: up from `Pig::Attack` (0x469743)
+ * to the clip's end (0x46E70F), and a door's clip is one, the acting pig's, a
+ * passenger's and a chum's alike (`objects/climb-hit.md`). `attacking` also holds
+ * through the fuse before it, which the exe's byte does not; a pig in the water
+ * has none, its press being refused (`soaked`).
+ */
+export const midAttack = (core: BattleCore, pig: Pig): boolean =>
+  inTheDoor(core.state, pig) || core.ejects.has(pig) || (pig === core.game.currentPig && attacking(core))
 
 /** Whether a skill taken in hand is out at once, with no clip: inside a mount,
  * off the ground or in the water (0x4690D5..0x4690E7 → 0x4691B1). */

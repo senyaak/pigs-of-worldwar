@@ -190,6 +190,9 @@ export function beginWalkAway(
      * back from there. The water's own search starts its walk there, so it is not a
      * swimmer here (lib/game/walkHome.ts). */
     outside: (pig: Pig) => boolean
+    /** Whether a pig sits in a mount: the water is nothing to it, so it neither
+     * swims nor holds the wait (`objects/inside-update.md`, 0x46D74F..0x46D761). */
+    riding: (pig: Pig) => boolean
     /** Put a clip on a pig — the swim, and standing about once it is out. */
     wear: (pig: Pig, clip: number) => void
     emit: Emit
@@ -245,7 +248,7 @@ export function beginWalkAway(
           going.delete(pig.id)
           continue
         }
-        if (world.outside(pig)) continue
+        if (world.outside(pig) || world.riding(pig)) continue
         // A pig on a BRIDGE is not in the water it crosses, whatever the tile
         // under it says (`inWater`). Without that test this beat took a pig
         // standing on CAMP's deck for a swimmer and dropped it to the waterline

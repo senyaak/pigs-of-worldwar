@@ -265,7 +265,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
       pathField: pathFieldOf({
         pigs: core.everyone(),
         acting,
-        away: (pig) => core.indoors.inside(pig) !== null || core.airships.carrying(pig),
+        away: (pig) => core.indoors.holdsBody(pig) || core.airships.carrying(pig),
         decoys: core.hides.decoys(),
         mines: core.mines.bits(),
         objects: scenery.objects,

@@ -178,7 +178,6 @@ export function press(pigClass: number, skill: number, seated = false): Route {
     // A press with 58 in hand finds its view up too, and places and fires
     // (0x493F93).
     strike: { begin: took('strike') },
-    mines: { lay: () => true },
     ejects: { begin: took('eject') },
     sights: { refuse: () => {} } as unknown as Sights,
     // A barrel to fire from, when the pig is meant to be sitting at one. The

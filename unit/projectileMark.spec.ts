@@ -6,7 +6,6 @@
 // in state 1 (0x45E2D5..0x45E2EA), and nothing in any other state (0x45E290).
 
 import { test, expect } from '@playwright/test'
-import { NO_POSE } from '../src/lib/game/pose'
 
 import { fromExeFrames } from '../src/lib/game/ballistics'
 import { GAUGE_FULL, LAID_CHARGE } from '../src/lib/game/gauge'
@@ -38,7 +37,7 @@ import {
   markShift
 } from '../src/renderer/src/three/projectileMarks'
 import { terrain } from './fixture'
-import { NO_SHELLS } from './mineWorld'
+import { NO_SHELLS, layUnder } from './mineWorld'
 
 const GRENADE = 19
 const BAZOOKA = 29
@@ -177,7 +176,7 @@ test('R2: a trodden mine reads 1 throughout its 12 to 19 frames', { tag: '@nodat
       (x, z) => (x === 0 && z === 0 ? { type: TILE_MINE } : {})
     )
     const mines = createMines(
-      { ...NO_SHELLS, pigs: () => [], targets: [], present: () => true, training: false, query, pose: NO_POSE, random },
+      { ...NO_SHELLS, pigs: () => [], targets: [], present: () => true, training: false, query, random },
       () => undefined
     )
     expect(mines.tread(256, 256, TrippedBy.Pig)).toBe(true)
@@ -204,7 +203,7 @@ test('R1: a laid mine wears a "!" from 25 frames after it is laid until it plant
   expect(PARKED_MARK).toBe('!')
   const { mines } = world(() => 0)
   const sapper = pigAt(256, 256)
-  expect(mines.lay(sapper, MINE)).toBe(true)
+  layUnder(mines, sapper, MINE)
   const seen: (string | null)[] = []
   for (let i = 0; i < 120; i++) {
     const marks = projectileMarks([], mines.laid(), mines.at())
@@ -230,8 +229,8 @@ test('R1: a mine the other side laid wears its "!" as well', { tag: '@nodata' },
   const { mines } = world(() => 0)
   const ours = pigAt(256, 256)
   const theirs = { ...pigAt(2560, 2560), id: 2, index: 1, pigClass: 0, record: 0 } as Pig
-  expect(mines.lay(ours, MINE)).toBe(true)
-  expect(mines.lay(theirs, MINE)).toBe(true)
+  layUnder(mines, ours, MINE)
+  layUnder(mines, theirs, MINE)
   for (let i = 0; i < 60 * 2; i++) mines.update(STEP)
   expect(projectileMarks([], mines.laid(), mines.at()).map((one) => one.text)).toEqual(['!', '!'])
 })
@@ -243,10 +242,10 @@ test('a laid mine refused its tile reads 2 for one to eight frames, then 1', { t
   const query = terrain(() => 0)
   const sapper = pigAt(256, 256)
   const mines = createMines(
-    { ...NO_SHELLS, pigs: () => [sapper], targets: [], present: () => true, training: false, query, pose: NO_POSE, random: () => 0.999 },
+    { ...NO_SHELLS, pigs: () => [sapper], targets: [], present: () => true, training: false, query, random: () => 0.999 },
     () => undefined
   )
-  expect(mines.lay(sapper, MINE)).toBe(true)
+  layUnder(mines, sapper, MINE)
   // The layer stands on it: refused.
   mines.bedAll()
   const runs = runsOf(

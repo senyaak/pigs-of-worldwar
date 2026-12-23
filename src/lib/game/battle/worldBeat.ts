@@ -10,6 +10,7 @@ import { dropAndShove } from './dropAndShove'
 import { tireEveryone } from './exertion'
 import { runIntoPigs, stepIntoWalkers } from './homeThrow'
 import { leanHulls } from './lean'
+import { midAttack } from './mayAct'
 import { watchObjectives } from './objectives'
 import { runIntoPieces } from './pieceBump'
 import { flyHulls, runIntoHull } from './toss'
@@ -26,7 +27,9 @@ export const worldBeat = (core: BattleCore, delta: number): void => {
   drowning.update(delta, {
     acting: game.currentPig,
     walkAway: walkingAway(state),
-    aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.aloft(pig))
+    aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.aloft(pig)),
+    attacking: (pig) => midAttack(core, pig),
+    riding: core.indoors.holdsBody
   })
   // …and past the line, the same: on every frame of every pig, in every mode
   // (lib/game/walkHome.ts).

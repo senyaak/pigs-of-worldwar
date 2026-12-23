@@ -27,13 +27,12 @@ import { createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
 import { createMines } from '../src/lib/game/mines'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
-import { NO_POSE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { SKILL } from '../src/lib/game/skills'
 import type { Velocity } from '../src/lib/game/tumble'
 import { terrain } from './fixture'
-import { NO_SHELLS } from './mineWorld'
+import { NO_SHELLS, restMine } from './mineWorld'
 
 /** A row the spec cannot do without. */
 const rowOf = (skill: number): Lob => {
@@ -227,8 +226,7 @@ function minefield(heard: BattleEvent[]): ReturnType<typeof createMines> {
       present: () => true,
       training: false,
       query: terrain(() => 0),
-      random: () => 0,
-      pose: NO_POSE
+      random: () => 0
     },
     (event) => void heard.push(event)
   )
@@ -240,7 +238,7 @@ test('R1: a laid mine refused its tile goes off on its box\'s centre where it li
   // A MINE SHELL's mine-layer left 100 up, on top of something: the plant
   // pass refuses it, and it goes off where it lies on its own fuse
   // (lib/game/mines.ts, `bedAll`).
-  expect(mines.put({ x: 7.5, y: -100, z: -7.5 }, 0)).toBe(true)
+  restMine(mines, { x: 7.5, y: -100, z: -7.5 })
   mines.bedAll()
   for (let i = 0; i < 60 && blasts(heard).length === 0; i++) mines.update(FRAME_SECONDS)
   const [at] = blasts(heard)
@@ -254,7 +252,7 @@ test('R1: a laid mine set off bursts on its box\'s centre, not on the ground', {
   const heard: BattleEvent[] = []
   const mines = minefield(heard)
   // A MINE SHELL's mine-layer that came down on flat ground (kind 38).
-  expect(mines.put({ x: 0.5, y: 0, z: 0.5 }, 0)).toBe(true)
+  restMine(mines, { x: 0.5, y: 0, z: 0.5 })
   const [mine] = mines.laid()
   mines.setOff(mine)
   const [at] = blasts(heard)

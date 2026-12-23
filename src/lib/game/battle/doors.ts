@@ -129,7 +129,7 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
       const way = withPigs(
         scenery.obstacles,
         everyone()
-          .filter((pig) => pig !== acting && indoors.inside(pig) === null && !dead(pig))
+          .filter((pig) => pig !== acting && !indoors.holdsBody(pig) && !dead(pig))
           .map((pig) => ({ ...pig.position }))
       )
       const { x, z } = exitSpot(within, state.loco)

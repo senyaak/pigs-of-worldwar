@@ -22,6 +22,8 @@
 //
 // Pure.
 
+import { MINE_LAYER } from './grenade'
+import type { Lobbed } from './grenade'
 import type { Projectile } from './projectile'
 import { TrailId } from './trail'
 
@@ -64,19 +66,24 @@ const SLOT_HANGS: readonly (TrailHang | null)[] = (() => {
 /** The grenade family, which the constructor's arm 0x43247B gives 0x15. */
 const GRENADE_FAMILY: ReadonlySet<Projectile['kind']> = new Set([24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 37])
 
-/** The MINE SHELL's children, which its destructor gives 0x14. */
-const MINE_SHELL_CHILD = 38
-
 /** The slot the update's map gives a kind, or the exit's 16 for one past
  * its 55 bytes (`ja` at 0x436755). */
 export const trailSlot = (kind: Projectile['kind']): number => TRAIL_SLOTS[kind] ?? 16
 
-/** The trail a projectile of this kind carries, or null for none. */
+/** The trail a projectile carries for its kind alone, or null for none. */
 export function trailOf(kind: Projectile['kind']): TrailHang | null {
   if (GRENADE_FAMILY.has(kind)) return { effect: TrailId.Grenade, behind: 0, made: true }
-  if (kind === MINE_SHELL_CHILD) return { effect: TrailId.Rocket, behind: 0, made: true }
   return SLOT_HANGS[trailSlot(kind)]
 }
+
+/**
+ * …and what a LOB of this kind carries: its kind's, but for the MINE SHELL's
+ * children, which the shell's own destructor gives 0x14. They are kind 38 like
+ * a MINE out of a hand, which carries none: the update's map sends kind 38 to
+ * the exit and the lay arm hangs nothing (0x47B2C8..0x47B3AC).
+ */
+export const lobTrail = (skill: Lobbed['skill'], kind: Projectile['kind']): TrailHang | null =>
+  skill === MINE_LAYER ? { effect: TrailId.Rocket, behind: 0, made: true } : trailOf(kind)
 
 /** A pack let go: 0x14 at offset zero, hung by the let-go itself
  * (0x435E1B). */

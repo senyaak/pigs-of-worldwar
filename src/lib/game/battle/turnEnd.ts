@@ -140,6 +140,16 @@ export const clockRunsOn = (core: BattleCore, delta: number): void => {
   runClock(core, delta, clockHeld(core))
 }
 
+/**
+ * A mine that came down once the turn was over — still falling as it ended, or
+ * an AP MINE an explosion threw in this very wait — is planted or refused like
+ * the rest once nothing is in the air: the plant pass is run from the wait
+ * itself (0x4952B7 → 0x436E40), and what it refuses the wait then waits for.
+ */
+const bedLateMines = ({ grenades, mines }: BattleCore): void => {
+  if (grenades.live() === 0 && mines.laid().length > 0) mines.bedAll()
+}
+
 /** Mode 13's wait at the turn's end, while it runs; true while it has the frame. */
 export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
   const { game, query, attack, state } = core
@@ -148,6 +158,7 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
   // (lib/game/walkAway.ts). It holds until they are all out and the world has
   // been quiet for fifteen frames (WALK_AWAY_QUIET).
   if (state.walkAway) {
+    bedLateMines(core)
     clockRunsOn(core, delta)
     state.jumpRequested = false
     attack.swallow()

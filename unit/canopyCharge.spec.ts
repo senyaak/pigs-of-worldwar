@@ -35,6 +35,7 @@ import { TrippedBy } from '../src/lib/game/trippedMine'
 import { TILE_MINE, TILE_WATER } from '../src/lib/formats/pmg'
 import { bodiesOf } from './canopyFixture'
 import { terrain, terrainBlocks } from './fixture'
+import { restMine } from './mineWorld'
 
 const AT = { x: 1000, z: 1000 }
 /** The guns' own ids that lib/game/skills.ts names nowhere. */
@@ -208,7 +209,7 @@ const ending = (one: Rig): { landed: boolean; thrown: boolean } => {
 test('R1 WHEN it comes down on a laid mine THEN it stands on it, and the mine neither goes off nor hurts it', { tag: '@nodata' }, () => {
   const one = rig()
   const health = one.pig.health
-  expect(one.engine.mines.put({ ...AT, y: 0 }, 0)).toBe(true)
+  restMine(one.engine.mines, { ...AT, y: 0 })
   expect(ending(one)).toEqual({ landed: true, thrown: false })
   // exe: 0x432226 — a box of 64 on the ground; the lift has nothing to clear.
   expect(one.pig.position).toEqual({ ...AT, y: -64 })
@@ -231,7 +232,7 @@ test('R1 WHEN it comes down on TNT that lies with its fuse running THEN it stand
 
 test('R1 WHEN it comes down on a mine that lies set off THEN it stands on it until it bursts', { tag: '@nodata' }, () => {
   const one = rig()
-  one.engine.mines.put({ ...AT, y: 0 }, 0)
+  restMine(one.engine.mines, { ...AT, y: 0 })
   downTo(one, 300)
   // The pig is over it, so it is refused its tile and runs its fuse there
   // (exe: weapons/tripped-mine.md, off the awake list since it was laid).

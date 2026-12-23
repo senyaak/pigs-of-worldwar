@@ -69,7 +69,9 @@ what ends it). Each is an entry of the battle's list of effects
   which the update's map sends to the exit.
 - `[exe]` **The MINE SHELL hangs 0x14 on its five children**, kind 38, from
   its destructor (0x434A99, 0x434BBD; `weapons/cluster.md` § 40 ARTILLERY
-  CLUSTER).
+  CLUSTER). A MINE out of a hand is kind 38 too and lays none: the map sends
+  the kind to the exit (0x436D68) and the lay arm hangs nothing
+  (0x47B2C8..0x47B3AC). `lobTrail` in `src/lib/game/trailMap.ts`.
 - `[exe]` **A pack let go carries 0x14** at offset zero, hung by the let-go
   (0x435E1B), and it rides a doused pack down ([jetpack.md](jetpack.md)).
 
