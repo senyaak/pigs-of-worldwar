@@ -15,8 +15,8 @@ import type * as THREE from 'three'
 /** How much nearer a prop is drawn than one it shares a plane with and covers,
  * in the smallest steps the depth buffer tells apart. `[measured]` on the canvas,
  * the pairs of MASHED, RIDGE, KEEP, BRIDGE, RUMBLE, LAKE and BAY: 2 leaves a
- * third of the stipple, 8 some of it past 3000 units, 32 none. It is under the
- * original's 7.6 units out to 6000. */
+ * third of the stipple, 8 some of it past 3000 units, 32 none but at a face's
+ * edge. It is under the original's 7.6 units out to 6000. */
 const LIFT = 32
 
 export interface PlaneLift {

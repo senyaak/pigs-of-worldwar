@@ -42,8 +42,9 @@ faces go among each other is [wall-art.md](wall-art.md).
   `opaqueOrder` in `three/drawOrder.ts`). The order alone does not settle a shared
   plane here: this depth buffer is 24 bits deep and keeps each triangle's own
   rounding, so a seam came out as a stipple of both faces (`[measured]` on
-  RUMBLE's bridge, records 14 and 43: with the order right, a third of the seam's
-  pixels still showed the farther section). So the later drawn of two records that
+  RUMBLE's bridge, records 14 and 43: with the order right, a third of the seam
+  still showed the farther section from one side and three quarters from the
+  other). So the later drawn of two records that
   share a plane is drawn a hair nearer, less than the original's step
   (`three/planeLift.ts`). Specs `unit/sortList.spec.ts`,
   `unit/coplanar.spec.ts`, `unit/planeLift.spec.ts` and, on the canvas,

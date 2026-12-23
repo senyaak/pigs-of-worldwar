@@ -46,7 +46,7 @@ test('R3 (#353) a fir is drawn before the smoke in front of it', { tag: '@nodata
   const leaf = textureMaterial(texture(true), false)
   const bark = textureMaterial(texture(false), false)
   const fir = new THREE.Mesh()
-  // A record's own slot in the order (three/props.ts): record 28, a CAMP fir.
+  // One prop's place in the order (three/sortList.ts), whichever: a CAMP fir.
   fir.renderOrder = 28
   const firLeaf = new THREE.Mesh()
   firLeaf.renderOrder = 28
@@ -82,7 +82,7 @@ test('R3 (#353) the records keep their fixed order, each one whole', { tag: '@no
     list.push(meshes[1], null, leaf, 0, 900, null)
     list.push(meshes[0], null, bark, 0, 900, null)
   })
-  // The map's own order, one per record (three/props.ts, the flicker fix),
-  // and within a record its opaque faces first (dll 0x1000D6C7..0x1000D797).
+  // The props' own order, one place each (three/sortList.ts), and within a prop
+  // its opaque faces first (dll 0x1000D6C7..0x1000D797).
   expect(order).toEqual(meshes)
 })
