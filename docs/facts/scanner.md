@@ -68,13 +68,34 @@
   once at start-up (dll 0x10006518/0x1000652C — the only two filter writes in
   its whole `.text`) and `DrawScanner` never touches the state, so the 64×64
   picture is smoothed across its 167 pixels, not point-sampled. `[exe]`
-- **An espionage pig is off the map on anybody else's turn, and there is no
-  range.** Classes 8, 9 and 10 — SCOUT, SNIPER, SPY — get marker 0xFF whenever
+- **An espionage pig on foot is off the map on anybody else's turn, and there is
+  no range.** Classes 8, 9 and 10 — SCOUT, SNIPER, SPY — get marker 0xFF whenever
   their team is not the team whose turn it is (0x440C67), and the library drops
   the blip; the same test hides the name over the pig's head. It cuts both ways:
   your own scout is off your own map through the enemy's turn. Only four model
   names get a marker at all — CRATE1, CRATE2, CRATE4, PROPOINT — and DRUM sits
   one place past the window on purpose. `[exe]`
+- **A pig inside a building or a vehicle stays on the map**, its usual marker in
+  its side's colour at the middle of what it is in; the mount has no marker of
+  its own. **A scout, a sniper or a spy inside is there on the other sides' turns
+  too, in WHITE**: the marker's own greys, untinted, holding steady where the
+  camera's pig blinks. On its own side's turn it is an ordinary coloured blip.
+  One climbing in or out on foot is still drawn, and goes by the rule for a pig
+  on foot. It cuts both ways again: your own sniper in a tank is a white blip on
+  your map through the enemy's turn. Its name plate stays hidden (0x459BA7). It
+  is a defect of the exe ([exe-fixes.md](exe-fixes.md)). The targeting view shows
+  no such blip (0x440B7E..0x440BA1). `[exe]` `scanner/inside-blip.md`, 0x440E0F,
+  dll 0x1000493A, 0x100049A1. `lib/game/scanner.ts` (`pigBlips`),
+  `unit/insideBlip.spec.ts`, `e2e/002/inside-blip.spec.ts`.
+- `[gap]` **In the targeting view the map keeps the blip of the pig on turn
+  alone**: the exe hands the library no other pig there (0x440B3B..0x440B9B) and
+  stands a flag over each in the field instead
+  (senyaak/pigs-of-worldwar#1381). The remake's map still shows every pig
+  (senyaak/pigs-of-worldwar#1641).
+- `[gap]` **Which of two blips on one spot lies on top**: the library lays them
+  far to near by the depth each model carries (dll 0x10008DB0), and the remake
+  in squad order, the crates last. `scanner/inside-blip.md` § What is still open;
+  senyaak/pigs-of-worldwar#1642.
 - **A minefield IS on the map — as red GROUND, not as a marker, and only the
   mines that were there when the battle opened.** The same fill loop writes a
   solid red texel wherever the tile's mine bit is set, unconditionally and for
