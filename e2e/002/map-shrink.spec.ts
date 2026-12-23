@@ -21,7 +21,7 @@ import {
   projectScanner,
   scannerShrink
 } from '../../src/lib/game/scanner'
-import { AUTHORED_HEIGHT } from '../../src/renderer/src/ui/hud/layout'
+import { FRONT_END_MODE } from '../../src/lib/game/launchSettings'
 
 /** 19 GRENADE: its record has the gauge byte (`library/lens.md`, +0x14). */
 const GRENADE = 19
@@ -30,12 +30,15 @@ const SKIP_TURN = 65
 
 type Point = [number, number]
 
-/** The board's outline on the dashboard, in its authored units, at one size. */
+/** The launcher's file the suite starts from says 640x480. */
+const HEIGHT = FRONT_END_MODE.height
+
+/** The board's outline on the dashboard, in its pixels, at one size. */
 function outline(scale: number, yaw: number): Point[] {
   // exe: scanner/notes.md, 0x454597 / 0x4545AC — the middle 110 in and 75 up;
   // scanner/board.md § The ease, dll 0x10009A98 — slid left by the shrink.
   const cx = SCANNER_CENTRE.left + scannerShrink(scale)
-  const cy = AUTHORED_HEIGHT - SCANNER_CENTRE.fromBottom
+  const cy = HEIGHT - SCANNER_CENTRE.fromBottom
   const corners: Point[] = [
     [-scale, -scale],
     [-scale, scale],
@@ -67,7 +70,7 @@ function inside(poly: readonly Point[], [x, y]: Point): number {
   return least
 }
 
-/** Clear of an outline by this much, either way, in authored units: the board's
+/** Clear of an outline by this much, either way, in pixels: the board's
  * cells are grown a little to close their seams (ui/affine.ts), and the camera may
  * turn a little between the two reads of its yaw. */
 const MARGIN = 4
@@ -107,14 +110,14 @@ async function paint(page: Page): Promise<Paint> {
         const at = projectScanner((blip.x * scale) / SCANNER_REACH, (blip.z * scale) / SCANNER_REACH, yaw)
         return [
           SCANNER_CENTRE.left + scannerShrink(scale) + at.x,
-          AUTHORED_HEIGHT - SCANNER_CENTRE.fromBottom + at.y
+          HEIGHT - SCANNER_CENTRE.fromBottom + at.y
         ] as Point
       })
     )
     const band: Point[] = []
     const core: Point[] = []
     for (let x = 10; x < RIGHT_LIMIT; x += 3) {
-      for (let y = AUTHORED_HEIGHT - 160; y < AUTHORED_HEIGHT; y += 3) {
+      for (let y = HEIGHT - 160; y < HEIGHT; y += 3) {
         const p: Point = [x, y]
         if (markers.some(([mx, my]) => Math.abs(mx - x) < CLEAR && Math.abs(my - y) < CLEAR)) continue
         const inBig = inside(big, p)
@@ -124,15 +127,14 @@ async function paint(page: Page): Promise<Paint> {
       }
     }
     const painted = await page.evaluate(
-      ({ spots, authored }) => {
+      (spots) => {
         const canvas = document.getElementById('battle-hud') as HTMLCanvasElement
         const context = canvas.getContext('2d')
         if (!context) throw new Error('the dashboard has no 2d context')
-        const scale = canvas.height / authored
         const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
-        return spots.map(([x, y]) => data[(Math.round(y * scale) * canvas.width + Math.round(x * scale)) * 4 + 3] > 200)
+        return spots.map(([x, y]) => data[(Math.round(y) * canvas.width + Math.round(x)) * 4 + 3] > 200)
       },
-      { spots: [...band, ...core], authored: AUTHORED_HEIGHT }
+      [...band, ...core]
     )
     const after = (await map()).eye.heading
     if (Math.abs(after - yaw) < 0.02) {

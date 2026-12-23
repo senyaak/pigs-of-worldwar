@@ -4,8 +4,8 @@
 // The exe builds it at 0x45BB11 — one player and level index 0 takes
 // `gtext 159` "TRAINING MISSION: >S", anything else `gtext 158`
 // "MISSION >2N : >S", and `>S` is filled from the campaign name list, which
-// starts at `gtext 11`. It is drawn centred on the screen's own centre at
-// y = 160, in the same font the rest of the battle's text uses — NOT through
+// starts at `gtext 11`. It is drawn centred across the screen, 160 pixels down
+// it at every Display Mode, in the same font the rest of the battle's text uses — NOT through
 // the briefing bar's queue, which is a different thing entirely
 // (`tutorial/notes.md`).
 
@@ -18,7 +18,8 @@ const TRAINING_TITLE = 159
 /** `gtext 158`, "MISSION >2N : >S" — everything that is not the training ground. */
 const MISSION_TITLE = 158
 
-/** The card's baseline in the 640×480 units the screen is laid out in. */
+/** The top of the card's letters, pixels from the top of the picture whatever its
+ * height: the exe writes it outright (0x45BB99). */
 export const CARD_Y = 160
 
 /**
@@ -49,7 +50,7 @@ export function missionTitle(strings: string[], map: string): string | null {
     .replace('>2N', String(campaignPosition(map)).padStart(2, '0'))
 }
 
-/** Draw it centred across a view `viewWidth` units wide. */
+/** Draw it centred across a picture `viewWidth` pixels wide. */
 export function drawTitleCard(
   context: CanvasRenderingContext2D,
   font: Font,

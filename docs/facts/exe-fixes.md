@@ -1054,6 +1054,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `unit/networkLink.spec.ts` ([network-battle.md](network-battle.md)). No patch
   is written: it would have to say where and how a message that arrives is
   shown in a battle, and the exe has no picture of one.
+- **The battle's chat line leaves the middle of a larger screen.** It is
+  printed centred on (320, 240), written as two constants (0x45B838, 0x45B840),
+  where the battle's other centred words take the screen's own halves
+  (0x45BEA9, 0x45AA54). At 640x480 that is the middle; at 800x600 and 1024x768
+  the line stands left of it and above it, and a long one runs off the left
+  edge first. Source: `frontend/network-chat.md` § The battle: typing;
+  #873. Built as the exe has it: `CHAT_LINE` in `ui/hud/chatLine.ts`, pinned by
+  `unit/dashboardAnchors.spec.ts`. A patch would take the halves of the screen's
+  size. None is written.
 - **Small letters typed in a battle come out as slivers and accents.** The
   network battle's chat line prints what is typed as it was typed
   (0x45B80A..0x45B875), where the lobby's box makes capitals of it (0x431D90),
