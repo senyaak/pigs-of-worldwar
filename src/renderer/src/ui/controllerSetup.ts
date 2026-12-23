@@ -135,6 +135,10 @@ export interface ControllerSetupScreen {
   /** Whether the armed capture takes the next press: its latch has seen a
    * frame with no key down (0x42E150). */
   listening(): boolean
+  /** One read of the armed capture: the pad's poll makes one a frame, on a
+   * poll after one that read nothing held (0x418376..0x41838B,
+   * input/menuPad.ts). */
+  capture(): void
   /** The poster's frame. */
   poster(): number
   /** Every frontend sound played since the app started. */
@@ -284,7 +288,6 @@ export function initControllerSetup(handlers: {
       if (poster.frame() === UNROLLED) wordsShown = true
       if (phase === 'arriving' && poster.frame() === UNROLLED && x.value === 0 && x.velocity === 0) phase = 'here'
       if (wordsShown) follow()
-      if (setup.armed) capture()
     } else if (phase === 'leaving') {
       // 0x426304, in its order.
       wordsShown = false
@@ -396,6 +399,7 @@ export function initControllerSetup(handlers: {
     shown: () => shownRows(setup),
     armed: () => setup.armed,
     listening: () => setup.armed && !setup.latch,
+    capture,
     poster: () => poster.frame(),
     heard: () => bank.played(),
     keyBox: () => ({ ...lastKeyBox }),

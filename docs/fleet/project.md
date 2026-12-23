@@ -117,6 +117,10 @@ modding, then rc2's patches). Until then, in fleet work:
 - Where the exe contradicts a `[play]` ruling, the exe wins: the build follows
   it and the `[play]` line is replaced by the reading. A screenshot or a
   memory may be of another platform, such as the PS1; the PC exe is the spec.
+- **What the owner asked for is never lost.** A PR that removes or switches
+  off such a thing adds its line to [../wishes.md](../wishes.md), the list of
+  mods for after rc1. A new wish the exe has nothing for is a line there too,
+  not an rc1 issue.
 - "Follow the exe or keep ours?" is never a question: follow the exe.
 - Scope is the exe's too. What the exe does is built the way it does it, and
   what it does not do is not built. A remake departure already on master — a

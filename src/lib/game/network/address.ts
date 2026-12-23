@@ -59,6 +59,12 @@ export enum Typed {
 
 export const openEntry = (now: number): AddressEntry => ({ text: '', openedAt: now })
 
+/** SELECT with the entry already open, which only the pad can give: the entry
+ * is opened again, its clock from now and the address typed kept
+ * (0x42E92A..0x42E94F; `frontend/pad-menu-poll.md` § The pad past the two
+ * network locks). */
+export const reopenEntry = (entry: AddressEntry, now: number): AddressEntry => ({ ...entry, openedAt: now })
+
 /**
  * The four numbers ENTER reads, `strtol` in base 10 (0x42E6D4..0x42E70A):
  * each must have digits and lie in 0..255, and each of the first three must be
