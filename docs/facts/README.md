@@ -140,6 +140,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/jetpack.md](weapons/jetpack.md) — the jetpack rides a straight line, falls, and bursts or lets go
 - [weapons/laid-charge.md](weapons/laid-charge.md) — a laid TNT is born in front of its layer, drops or is lifted onto what is under it, and lies level, unturned; an explosion throws it
 - [weapons/lob-bounce.md](weapons/lob-bounce.md) — a thrown grenade is a sphere of 64 that bounces, spins and rolls by the exe's contact response
+- [weapons/lob-pig.md](weapons/lob-pig.md) — a thrown lob bounces off a pig without bursting or hurting it, and passes its thrower for ten frames
 - [weapons/may-act.md](weapons/may-act.md) — when a pig may press FIRE, aim or be given FIRE by the computer, and what a refused press loses
 - [weapons/mines.md](weapons/mines.md) — what a projectile, or a thrown pig, does to a mine in the ground
 - [weapons/mortar.md](weapons/mortar.md) — a lob with no gauge fires at full charge
