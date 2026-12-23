@@ -7,8 +7,8 @@
 // `weapons/fire/barrel-cam-sights.md` (the disasm repo). Entering camera mode
 // 0x0E or 0x11 raises the HUD's sights flag and leaving either drops it
 // (0x49F8D6..0x49F8DE, 0x49F87D..0x49F8A9); the overlay 0x457EB0 draws while
-// it is up. Every size is in SCREEN pixels, the same at every Display Mode:
-// the exe lays the pieces at the screen's own size and never scales them.
+// it is up. Every size is in SCREEN pixels, the same at every Display Mode but
+// the bars' height, which is the screen's: the exe scales none of the pieces.
 
 import type { DashFrame, HudCore } from './frame'
 

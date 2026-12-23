@@ -29,6 +29,7 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
+import { block, fieldOf } from './roundWorld'
 import { earsThat, noted } from './listening'
 
 /** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
@@ -213,7 +214,7 @@ test('R1: a fresh grenade counts from 0, so it clicks only once it has flown fou
 test('R1: a grenade bouncing off an object clicks like one off the ground', { tag: '@nodata' }, () => {
   // exe: anim/moment-sounds.md — the object contact's arm 0x43837B..0x4383DA is
   // the landscape's again, on its own speed `+0x14` (0x43826D..0x43827E).
-  const wall: Obstruction = { ...NO_OBSTACLES, stopper: (x) => (x > 300 ? 1 : null) }
+  const wall = fieldOf(block(1, { x: [300, 900], y: [-6000, 0], z: [-900, 900] }))
   const { lobs, heard } = rig(GRENADE, { x: 0, y: -3000, z: 0 }, { x: 405, y: 0, z: 0 }, 4, { obstacles: wall })
   framesOf(lobs, 1)
   expect(clicked(heard)).toEqual([{ kind: 'lobBounced', at: expect.anything(), volume: 40 }])

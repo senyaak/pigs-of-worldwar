@@ -25,21 +25,42 @@ const MAGIC = 0x10
 
 /**
  * Whether the original counts this texture SEE-THROUGH: whether a palette index
- * one of its texels uses carries the colour 0 once the semi-transparency bit
- * (0x8000) is taken off. It is what `_d3d.dll`'s page fitter asks of a TIM and
- * keeps with it (dll 0x100134FC..0x1001350E, objects/prop-texturing.md; the
- * same test is `objects/prop-keyed-faces.py`'s), and what decides which faces
- * the building sets never draw (lib/game/buildingSets.ts).
+ * one of its texels uses carries the colour word 0x0000, as the file has it.
+ * `_d3d.dll` asks that when it registers a TIM and keeps the answer with it
+ * (dll 0x100134FC..0x1001350E, 4-bit 0x1001360B; library/notes.md § Sprite TIM
+ * transparency). It decides which texels are see-through at all (`parseTim`) and
+ * which faces the building sets never draw (lib/game/buildingSets.ts).
  *
- * Not the decoded alpha above, which keeps 0x8000 — black with the bit set —
- * opaque.
+ * Black with the semi-transparency bit, 0x8000, is not that word: the bit is
+ * dropped only afterwards (dll 0x100136F9).
  */
 export function hasKeyColour(tim: Pick<Tim, 'palette' | 'indices'>): boolean {
   const { palette, indices } = tim
   for (const index of indices) {
-    if (index < palette.length && (palette[index] & 0x7fff) === 0) return true
+    if (index < palette.length && palette[index] === 0) return true
   }
   return false
+}
+
+/**
+ * The palette's words, A1B5G5R5, as RGBA. In a see-through texture (`keyed`,
+ * `hasKeyColour`) every black is transparent, the one with the semi-transparency
+ * bit too, because the word is rebuilt from r, g and b alone (dll 0x100136F9);
+ * in any other texture black is drawn (dll 0x1000E663..0x1000E681;
+ * library/notes.md § Sprite TIM transparency).
+ */
+function decodePalette(palette: Tim['palette'], keyed: boolean): Uint8Array {
+  const colors = new Uint8Array(palette.length * 4)
+  palette.forEach((color, i) => {
+    const r = color & 0x1f
+    const g = (color >> 5) & 0x1f
+    const b = (color >> 10) & 0x1f
+    colors[i * 4] = (r << 3) | (r >> 2)
+    colors[i * 4 + 1] = (g << 3) | (g >> 2)
+    colors[i * 4 + 2] = (b << 3) | (b >> 2)
+    colors[i * 4 + 3] = keyed && (color & 0x7fff) === 0 ? 0 : 255
+  })
+  return colors
 }
 
 export function parseTim(data: Uint8Array): Tim {
@@ -55,20 +76,8 @@ export function parseTim(data: Uint8Array): Tim {
   let offset = 8
   const clutLength = view.getUint32(offset, true)
   const clutColors = view.getUint16(offset + 8, true)
-  const palette = new Uint8Array(clutColors * 4)
-  const clut = new Uint16Array(clutColors)
-  for (let i = 0; i < clutColors; i++) {
-    const color = view.getUint16(offset + 12 + i * 2, true)
-    clut[i] = color
-    // A1B5G5R5; pure zero is fully transparent.
-    const r = color & 0x1f
-    const g = (color >> 5) & 0x1f
-    const b = (color >> 10) & 0x1f
-    palette[i * 4] = (r << 3) | (r >> 2)
-    palette[i * 4 + 1] = (g << 3) | (g >> 2)
-    palette[i * 4 + 2] = (b << 3) | (b >> 2)
-    palette[i * 4 + 3] = color === 0 ? 0 : 255
-  }
+  const palette = new Uint16Array(clutColors)
+  for (let i = 0; i < clutColors; i++) palette[i] = view.getUint16(offset + 12 + i * 2, true)
   offset += clutLength
 
   // Pixel block: u32 block length, u16 vram x/y, u16 width in 16-bit units,
@@ -76,14 +85,17 @@ export function parseTim(data: Uint8Array): Tim {
   const width16 = view.getUint16(offset + 8, true)
   const height = view.getUint16(offset + 10, true)
   const width = mode === 0 ? width16 * 4 : width16 * 2
-  const rgba = new Uint8Array(width * height * 4)
   const indices = new Uint8Array(width * height)
   const pixels = offset + 12
   for (let i = 0; i < width * height; i++) {
     const byte = data[pixels + (mode === 0 ? i >> 1 : i)]
-    const index = mode === 0 ? (i % 2 === 0 ? byte & 0xf : byte >> 4) : byte
-    indices[i] = index
-    rgba.set(palette.subarray(index * 4, index * 4 + 4), i * 4)
+    indices[i] = mode === 0 ? (i % 2 === 0 ? byte & 0xf : byte >> 4) : byte
   }
-  return { width, height, rgba, palette: clut, indices }
+
+  const colors = decodePalette(palette, hasKeyColour({ palette, indices }))
+  const rgba = new Uint8Array(width * height * 4)
+  for (let i = 0; i < indices.length; i++) {
+    rgba.set(colors.subarray(indices[i] * 4, indices[i] * 4 + 4), i * 4)
+  }
+  return { width, height, rgba, palette, indices }
 }

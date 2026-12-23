@@ -27,14 +27,13 @@ every shipped map's `.POG`, `.MAD` and `.mtd`. The paint check is
   (`objects/prop-texturing.md` § The building sets never draw a see-through face:
   0x45DF70..0x45DF81, pushed at 0x45E3F1 / 0x45E4A6; dll 0x10012E4B, 0x10012EA3;
   skipped at dll 0x1000D5B9, 0x1000D5EC). A texture is see-through when a texel
-  uses a colour that is 0 once its semi-transparency bit is off (dll 0x1001350E,
-  `objects/prop-keyed-faces.py`; `hasKeyColour`, `lib/formats/tim.ts`).
+  uses the colour word 0x0000 ([formats.md](../formats.md) § Which texels are
+  see-through; dll 0x1001350E, `objects/prop-keyed-faces.py`).
   `[measured]` over all 61 maps, by that script and by the remake's own readers
   alike: 31 models in the range have such faces, placed by 189 records, and every
   one loses exactly its two corner-stone groups; no wall body is lost. Out of the
-  range 50 models keep theirs — trees, bushes, grass, barbed wire, crates, tents,
-  vehicles. So a wall piece shows its own texture to its mitred end, with nothing
-  laid over it.
+  range 45 models keep theirs — trees, bushes, grass, barbed wire, windmills, tents.
+  So a wall piece shows its own texture to its mitred end, with nothing laid over it.
 
 - `[measured]` **A keyed group painted on an opaque one of its own model is in the
   art of those 31 names only**: the remake's survey over every model of every

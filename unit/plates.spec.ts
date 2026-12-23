@@ -57,8 +57,8 @@ const paint = (pigs: PigPlate[], plates: { level: number; spread: boolean }): St
   const core = { dash, teamPaint: new Map([[TEAM.join(','), team]]), teamLoads: new Set() } as unknown as HudCore
   const frame = {
     context,
-    scale: 1,
     viewWidth: 640,
+    viewHeight: 480,
     delta: 0,
     state: { pigs, plates, strings: Array.from({ length: 272 }, (_, at) => (at === 0x10f ? 'RIP' : '')) }
   } as unknown as DashFrame

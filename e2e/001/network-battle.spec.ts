@@ -17,7 +17,7 @@ import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { PHASE_ENV, launchApp } from '../launch'
 import type { Launched } from '../launch'
 import { tap } from '../controller'
-import { choose, labels, voices } from '../menu'
+import { choose, engineSound, labels, voices } from '../menu'
 import { createNetwork } from '../../src/main/net/network'
 import type { Network } from '../../src/main/net/network'
 import { Provider, SaidKind } from '../../src/lib/game/network/wire'
@@ -25,6 +25,7 @@ import type { NetEvent } from '../../src/lib/game/network/wire'
 import type { FrameRecord } from '../../src/lib/game/network/frameRecord'
 import { freshSender, putRecord } from '../../src/lib/game/network/records'
 import type { SetUpSide } from '../../src/lib/game/multiPlayerSetup'
+import type { VolumeSettings } from '../../src/lib/game/volumeControl'
 
 /** A port of the spec's own, away from e2e/001/network.spec.ts's 47811. */
 const PORT = 47812
@@ -78,6 +79,10 @@ function peer(): { network: Network; heard: NetEvent[] } {
 const link = (page: Page): Promise<{ role: string; holding: boolean } | null> =>
   page.evaluate(() => (window as unknown as NetPow).pow.netBattle())
 
+/** The sound of the peer's army, the first player's: not the app's 8 and 8 in
+ * STEREO. */
+const FIRST_SOUND: VolumeSettings = { mode: 2, master: 4, sfx: 6, voices: 1 }
+
 /** The app joins the peer's game and is started into the battle by it, the
  * peer's side 0 first to act. */
 async function intoBattle(page: Page, other: ReturnType<typeof peer>): Promise<void> {
@@ -92,7 +97,7 @@ async function intoBattle(page: Page, other: ReturnType<typeof peer>): Promise<v
   await choose(page, 'START GAME', 'sideScreen')
   await expect(page.locator('#netplayers')).toBeVisible()
   const own = (await page.evaluate(() => (window as unknown as NetPow).pow.sideScreen.sides()))[0]
-  other.network.setSide({ ...own, nation: (own.nation + 1) % 6 })
+  other.network.setSide({ ...own, nation: (own.nation + 1) % 6, sound: FIRST_SOUND })
   other.network.say({ kind: SaidKind.Ready })
   // The host's start (type 3, 0x4613F0), said again until the app's players
   // carry the peer's army, which its once-a-second refresh reads.
@@ -167,6 +172,10 @@ test('a network battle: held until the other machine answers; a leaver gone at t
     // #761 R3 — exe: army/header-fields.md, 0x430802..0x430814: VOICES off at
     // a joiner's machine too, whatever its army holds.
     expect(await voices(page)).toEqual({ army: 'ON', engine: false })
+
+    // #886 R5 — exe: 0x42ECA6..0x42ECB4, 0x4307B0..0x4307FD: MASTER, SFX and
+    // MODE are the first player's here too.
+    expect(await engineSound(page)).toEqual({ master: 40, sfx: 60, speech: false, mode: 2 })
 
     // The peer's battle is up (type 2), and then it is gone (type 7), with its
     // side, 0, acting and no record ever sent.

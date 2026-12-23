@@ -1010,6 +1010,17 @@ export function createEngine(parts: EngineParts): Engine {
     },
     respawnStores(objects, game.playerCount)
   )
+  /** The crates as a flying round meets them: a crate still coming down is
+   * met where its descent has it, and told it was touched
+   * (lib/game/bodyTouch.ts, `bodyMet`). */
+  const crates: CrateContact = {
+    touching: (body) => crateTouching(body, scenery.remaining(), (id) => descending(id) ?? 0),
+    touched: (id) => {
+      airDrops.touched(id)
+      // The contact slot's head, for any toucher (0x46651C).
+      scenery.touched(id)
+    }
+  }
   /** A pig under a canopy as a projectile in flight meets it
    * (lib/game/bodyTouch.ts): the drop-in's, or a let-go jetpack pilot's. Both
    * are built below and only asked once a projectile flies. Handed to
@@ -1030,6 +1041,7 @@ export function createEngine(parts: EngineParts): Engine {
       present,
       query,
       obstacles,
+      crates,
       sight,
       mines,
       laid: () => mines.laid(),
@@ -1096,18 +1108,6 @@ export function createEngine(parts: EngineParts): Engine {
   const cowerBox = createCowerBox()
   /** …and the canister's stream itself (lib/game/gas.ts). */
   const gas = createGas({ pigs, buildings, training, poison, freeze, madness }, bus.emit)
-  /** The crates as a flying round meets them: a crate still coming down is
-   * met where its descent has it, and told it was touched
-   * (lib/game/bodyTouch.ts, `bodyMet`). */
-  const crates: CrateContact = {
-    touching: (at) =>
-      crateTouching(at, scenery.remaining(), (id) => descending(id) ?? 0),
-    touched: (id) => {
-      airDrops.touched(id)
-      // The contact slot's head, for any toucher (0x46651C).
-      scenery.touched(id)
-    }
-  }
   /** …and what a GRENADE does, which is a parabola rather than a line. */
   const grenades = createLobs(
     {

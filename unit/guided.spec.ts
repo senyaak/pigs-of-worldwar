@@ -57,6 +57,7 @@ import type { Anim } from '../src/lib/game/anim'
 import { BARREL_SOUND, BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
 import { Place } from '../src/renderer/src/audio/ears'
 import { terrain } from './fixture'
+import { NO_CRATES, block, cratesOf, crateIn, fieldOf } from './roundWorld'
 import { press } from './weapons/kit'
 
 /** 45° up in the aim's own units — the floor skill 16 is aimed from
@@ -73,9 +74,6 @@ const field = (...at: { x: number; z: number }[]): Pig[] => {
 
 /** How high over the ground the stub hand holds the muzzle. */
 const HAND = 300
-
-/** No crate anywhere. */
-const NO_CRATES: Bodies['crates'] = { touching: () => null, touched: () => {} }
 
 interface RigOptions {
   roll?: number
@@ -728,7 +726,8 @@ test('R1 a box — a building, a vehicle, a prop — bursts it', { tag: '@nodata
   // A wall across the flight, just short of where it is on that frame.
   const wall = on.z - 100
   const [pig] = field({ x: 0, z: 0 })
-  const { guided, frame, blasts } = rig([pig], { obstacles: { stopper: (_x, _y, z) => (z > wall ? 1 : null) } })
+  const across = block(1, { x: [-3000, 3000], y: [-9000, 9000], z: [wall, wall + 6000] })
+  const { guided, frame, blasts } = rig([pig], { obstacles: fieldOf(across) })
   guided.launch(pig, AIM_45)
   // exe: weapons/missiles.md, 0x4382EB → 0x438330 → 0x438462 → 0x438481 —
   // any body that is not a pig, a projectile or an effect.
@@ -739,16 +738,13 @@ test('R1 a box — a building, a vehicle, a prop — bursts it', { tag: '@nodata
 test('R1 a crate bursts it, and the crate is told it was touched', { tag: '@nodata' }, () => {
   const on = flight(MEET)[MEET - 1]
   const CRATE = 7
-  const touched: number[] = []
+  // Its near corner is just short of where the missile is on that frame, 20 to
+  // the side of its line: the missile's box of 64 (0x43225C) reaches it.
+  const { contact, told: touched } = cratesOf([
+    crateIn(CRATE, { x: [on.x + 20, on.x + 148], y: [on.y - 64, on.y + 64], z: [on.z - 20, on.z + 108] })
+  ])
   const [pig] = field({ x: 0, z: 0 })
-  const { guided, frame, blasts } = rig([pig], {
-    crates: {
-      touching: (at) => (Math.hypot(at.x - on.x, at.y - on.y, at.z - on.z) < 100 ? CRATE : null),
-      touched: (id) => {
-        touched.push(id)
-      }
-    }
-  })
+  const { guided, frame, blasts } = rig([pig], { crates: contact })
   guided.launch(pig, AIM_45)
   // exe: 0x4382EB → 0x438462 → 0x438481 for the missile (a crate is type
   // 0x135B); the pickup class's own slot 0x4664F0 for the crate, which drops
