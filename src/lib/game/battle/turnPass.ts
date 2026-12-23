@@ -22,15 +22,16 @@ export const turnPass = (core: BattleCore, pig: Pig): void => {
   // its turn inside a MASH tent is back at full health, a MEDIC tent gives it
   // fifty, and everything else it might be standing in gives nothing
   // (lib/game/buildings.ts, `buildingHeal`). The order matters where both
-  // apply: a heal takes the poison off (0x4680A6), so a poisoned pig the tent
-  // has healed pays no ten.
-  indoors.turnStarted(pig)
+  // apply: a heal takes the poison off (0x4680A6), one of nothing on a pig at
+  // its ceiling too, so a poisoned pig in the tent pays no ten. One over its
+  // ceiling is not healed, and pays.
+  indoors.turnStarted(pig, core.afflicted(pig))
   // **THE FREEZE THAWS**, next (0x4703D2..0x470403): the pig whose slot this
   // is has paid its one turn (lib/game/freeze.ts). Not under SELECT PIG, whose
   // thaw is the round count's (0x4703C8..0x4703D0).
   freeze.turnStarted(pig)
-  // **THE POISON BITES** (0x47040A, lib/game/poison.ts): ten points, and a pig
-  // under eleven dies of it right here.
+  // **THE POISON BITES** (0x47040A, lib/game/poison.ts), if the tent has not
+  // cured it: ten points, and a pig under eleven dies of it right here.
   poison.turnStarted(pig)
   // **THE DISGUISE DROPS**, last (0x470425): a round of cover, no more
   // (lib/game/hide.ts).

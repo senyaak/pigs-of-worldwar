@@ -346,8 +346,11 @@ export interface Indoors {
    * A pig that walked into a MASH tent and stayed there is back at full health;
    * a MEDIC tent gives it fifty back (lib/game/buildings.ts, `buildingHeal`).
    * Everything else it might be standing in gives nothing.
+   *
+   * A pig at its ceiling is healed of nothing, which still cures it when it is
+   * `afflicted`, with a status on it; one over its ceiling is not healed at all.
    */
-  turnStarted(pig: Pig): void
+  turnStarted(pig: Pig, afflicted: boolean): void
   /** Whatever the pig is standing in, gone — one an airship takes, a dead one
    * that is back somewhere of its own (lib/game/respawn.ts, lib/game/revival.ts,
    * lib/game/provingDummies.ts), or a battle being torn down. */
@@ -728,18 +731,20 @@ export function createIndoors(
       emit({ kind: 'cameOut', pig: pig.id, building: step.building })
       return step.footing
     },
-    turnStarted(pig) {
+    turnStarted(pig, afflicted) {
       const building = this.inside(pig)
       if (!building) return
       const worth = mountHeal(building.mount, building.kind)
       if (worth === 'none') return
       // `deficit = [pig+0x3B8] - [pig+0x4C]` (0x470354), the pig's own ceiling
-      // less what it has left. A pig already topped up is healed by nothing,
-      // and the exe's two `jl` guards say the same: a deficit under zero is
-      // not a wound to close.
+      // less what it has left. Under zero, a pig a health crate took over its
+      // ceiling, it is not a wound to close: the two `jl` guards go past the
+      // heal (0x47036B, 0x47037A). A deficit of zero goes to `Pig::Heal`, which
+      // stops short only with no status on the pig (0x467FDD..0x467FE9): one
+      // with a status sighs and is cured (0x4680A6), and no number shows.
       const deficit = maxHealthFor(pig.record) - pig.health
+      if (deficit < 0 || (deficit === 0 && !afflicted)) return
       const amount = worth === 'full' ? deficit : Math.min(deficit, TENT_BOOST)
-      if (amount <= 0) return
       heal(pig, amount)
       // The same `healed` beat a crate and the healing hands ride — the number
       // over the head and the sigh under it (lib/game/damage.ts,

@@ -165,7 +165,10 @@ for the whole side.
   kills it — the FAQ's "dies the moment it takes its turn". Over ten it plays
   its turn as ever, the ten taken when its card is over
   ([../turns.md](../turns.md)); a pig on more than ten and less than eleven dies
-  of them there ([../exe-fixes.md](../exe-fixes.md)). `missesTurn` in
+  of them there ([../exe-fixes.md](../exe-fixes.md)). In a hospital tent
+  neither dies: the pass heals and cures it first, though the one on ten or
+  fewer has lost its turn by then and its side has the card
+  ([../buildings.md](../buildings.md)). `missesTurn` in
   `lib/game/missedTurn.ts`; `unit/poison.spec.ts`, `unit/turnPass.spec.ts`,
   `e2e/002/freeze.spec.ts`.
 - `[exe]` **A pig the poison kills there shows no card.** Mode 3 is written

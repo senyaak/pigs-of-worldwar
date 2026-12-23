@@ -17,7 +17,7 @@ import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game, TURN_START_FLOOR_SECONDS, TURN_START_SECONDS } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { isDead } from '../src/lib/game/health'
+import { isDead, maxHealthFor } from '../src/lib/game/health'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import { STILL_STICK } from '../src/lib/game/stick'
 import type { MapObject } from '../src/lib/formats/pog'
@@ -182,6 +182,80 @@ test('UNCHANGED the tent pays before the poison bites, and cures it: a poisoned 
   // zero (0x4680A6), which is what 0x47040A tests.
   expect(on.next.health).toBe(before + BOOST)
   expect(on.engine.poison.poisoned(on.next)).toBe(false)
+})
+
+/** The other side's pig, poisoned and in the tent on this health, and its card. */
+const poisonedInTheTent = (health: Pig['health']): Field => {
+  const on = field()
+  DUE[1].owe(on)
+  on.next.health = health
+  on.engine.poison.afflict(on.next)
+  toTheirCard(on)
+  return on
+}
+
+/** …and that card read out and ended by a key, and the frame after it. */
+const pastTheCard = (on: Field): void => {
+  while (!on.game.startingSettled) on.step()
+  expect(on.game.beginTurn()).toBe(true)
+  on.step()
+}
+
+test('a poisoned pig at its ceiling in the tent is cured, and pays no ten', { tag: '@nodata' }, () => {
+  const full = maxHealthFor(SURGEON)
+  const on = poisonedInTheTent(full)
+  pastTheCard(on)
+  // exe: 0x47037A — a deficit of 0 passes the `jl`; `Pig::Heal` stops short at
+  // no points only with no status on the pig (0x467FDD..0x467FE9), so its sigh
+  // is heard (0x46809F) and the status goes (0x4680A6).
+  expect(on.next.health).toBe(full)
+  expect(on.engine.poison.poisoned(on.next)).toBe(false)
+  expect(said(on, 'healed')).toBe(1)
+  expect(said(on, 'damaged')).toBe(0)
+  // exe: 0x468070 — no number for a heal of nothing.
+  expect(on.engine.numbers.all()).toEqual([])
+})
+
+test('a poisoned pig over its ceiling in the tent is not healed nor cured, and pays the ten', { tag: '@nodata' }, () => {
+  // A health crate has no ceiling (exe: damage/notes.md, 0x467FD0).
+  const over = maxHealthFor(SURGEON) + 20
+  const on = poisonedInTheTent(over)
+  pastTheCard(on)
+  // exe: 0x47037A → 0x470391 — a deficit under 0 jumps past `Pig::Heal`.
+  expect(on.next.health).toBe(over - BITE)
+  expect(on.engine.poison.poisoned(on.next)).toBe(true)
+  expect(said(on, 'healed')).toBe(0)
+})
+
+test('a poisoned pig on ten and a half points in the tent has its card, and is healed when that ends', { tag: '@nodata' }, () => {
+  const on = poisonedInTheTent(0x540 / 128)
+  pastTheCard(on)
+  // exe: 0x4703BD before 0x47040A, on the ordinary call too (0x48FE8C).
+  expect(on.next.health).toBe(0x540 / 128 + BOOST)
+  expect(on.engine.poison.poisoned(on.next)).toBe(false)
+  expect(on.engine.battle.view().walkAway, 'the turn is played').toBeNull()
+})
+
+test('a poisoned pig on ten points in the tent loses its turn, and is healed instead of killed', { tag: '@nodata' }, () => {
+  const on = field()
+  DUE[1].owe(on)
+  on.next.health = BITE
+  on.engine.poison.afflict(on.next)
+  on.step()
+  on.game.cutTurnStart()
+  on.step()
+  on.heard.length = 0
+  on.game.hurryTurn(STEP_SECONDS / 2)
+  until(on, 'the handover', () => on.game.currentPlayer === on.game.players[1])
+  // exe: 0x48F8F2..0x48F916 — the handover looks at the bit and the health
+  // before the pass at 0x48F91F, so the turn is lost all the same: mode 3 and
+  // its card, which no death writes over.
+  expect(on.engine.battle.view().missing).toBe(true)
+  expect(on.next.health).toBe(BITE + BOOST)
+  expect(isDead(on.next)).toBe(false)
+  expect(on.engine.poison.poisoned(on.next)).toBe(false)
+  until(on, 'our turn again', () => said(on, 'turnBegan') > 0)
+  expect(on.game.currentPlayer).toBe(on.game.players[0])
 })
 
 for (const { how, computer } of [
