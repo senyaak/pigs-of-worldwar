@@ -63,15 +63,9 @@ export interface RingStage {
   step: number
   /** Five bits each, 0..31, packed at `[ring+0x94]`. */
   colour: [number, number, number]
-  /**
-   * How far the ring sits off the strike, in the engine's Y. Zero on every melee
-   * kind, and only the water splash uses it.
-   *
-   * **Its SIGN is wrong here and is deliberately left alone**: the splash is a
-   * thread of its own that play has parked (docs/history/status.md), and correcting the sign
-   * moves the splash. See that thread for the argument — in short, +y is up in the
-   * engine, so −500 is BELOW the water and this draws it above.
-   */
+  /** How far the ring sits off the strike, in game space, Y-down: the row's `param(b+9)`
+   * with its sign turned, since the engine adds it to a y that grows upwards
+   * (0x48C71E). Zero on every melee kind. */
   lift: number
 }
 
@@ -440,9 +434,7 @@ export const FIRE_RAIN_SHELL_EFFECT: HitEffect = { ...BAZOOKA_EFFECT, id: 0x4d }
  * The RING's `lift` is the one number that needed a decision. The row says
  * **+100** and +y is up in the engine (`cloud.ts` settles that from four
  * directions), so it sits 100 ABOVE the blast — which in this Y-down space is
- * −100. The splash's own lift is knowingly left with the other sign because that
- * is a parked thread (`RingStage.lift`); this one is flipped on the way in, the
- * way `cloud.ts` flips, and says so here.
+ * −100: flipped on the way in, the way `cloud.ts` flips.
  */
 export const MINE_EFFECT: HitEffect = {
   id: 0x4c,
@@ -559,17 +551,18 @@ export const FISH_SPLASH_EFFECT: HitEffect = { ...LANDING_DUST_EFFECT, id: 0x1f 
  * the splash is drawn on the surface. That is why the grenade can sink out of
  * sight and the splash still land where it went in.
  *
- * Row 2 is three RINGS at a lift of **−500**, which in a Y-down space is 500
- * ABOVE the water, in a near-white (15,15,15) — plus a sixty-sprite white cloud
- * and a ten-particle burst. Nothing about it is invented.
+ * Row 2 is three RINGS in a near-white (14,14,15) at a lift of **−500**, +y up, so 500
+ * UNDER the water (0x48C71E, onto the y of 0x488C22) — plus a sixty-sprite white cloud
+ * and a ten-particle burst. A ring this plain shows its underside alone
+ * (`three/ringMesh.ts`), so an eye over the water sees the cloud and the burst.
  */
 export const SPLASH_EFFECT: HitEffect = {
   id: 0x0e,
   kind: 2,
   rings: [
-    { at: 2, radius: 0, growth: 100, drift: 5, width: 20, spread: 0, step: 9, colour: [14, 14, 15], lift: -500 },
-    { at: 3, radius: 0, growth: 50, drift: 5, width: 20, spread: 0, step: 6, colour: [14, 14, 15], lift: -500 },
-    { at: 5, radius: 20, growth: 100, drift: 10, width: 20, spread: 0, step: 6, colour: [14, 14, 15], lift: -500 }
+    { at: 2, radius: 0, growth: 100, drift: 5, width: 20, spread: 0, step: 9, colour: [14, 14, 15], lift: 500 },
+    { at: 3, radius: 0, growth: 50, drift: 5, width: 20, spread: 0, step: 6, colour: [14, 14, 15], lift: 500 },
+    { at: 5, radius: 20, growth: 100, drift: 10, width: 20, spread: 0, step: 6, colour: [14, 14, 15], lift: 500 }
   ],
   clouds: [{ at: 3, count: 60, colour: [15, 15, 15], up: 3, out: 1, gravity: 30, size: 4 }],
   bursts: [
@@ -1290,14 +1283,19 @@ export const ringBand = ({ radius, width }: Pick<Ring, 'radius' | 'width'>): { o
 /**
  * What a ring is painted, 0..1 per channel.
  *
- * `c * 400 / (age + 1)`, falling off as 1/age into the row's own colour. Holding it at
- * 255, which makes a hit's first frames a white flash, is the remake's: the exe's library
- * draws a figure past 255 by its low byte, the rest going into the channel above
- * (_d3d.dll 0x10003E9D..0x10003EB6; #1731).
+ * Each figure is `c * 400 / (age + 1)`, whole (0x48A134..0x48A179), falling off as 1/age
+ * into the row's own colour. Nothing holds one at 255: the exe's library packs the three
+ * with no mask and no clamp (_d3d.dll 0x10003E9D..0x10003EB6), so a channel is drawn as
+ * its figure's low byte, and what the figure below it has over a byte is ORed into it.
+ * Red's own goes into the alpha, which the blend does not use. So a young ring's colour
+ * jumps from frame to frame, dark ones among bright ones (`effects/ring.md` § Over 255 a
+ * channel wraps; docs/facts/exe-fixes.md).
  */
-export function ringColour(one: Ring): [number, number, number] {
-  const fade = (c: number): number => Math.min(255, (c * RING_GAIN) / (one.age + 1)) / 255
-  return [fade(one.colour[0]), fade(one.colour[1]), fade(one.colour[2])]
+export function ringColour({ colour, age }: Pick<Ring, 'colour' | 'age'>): [number, number, number] {
+  const [red, green, blue] = colour.map((c) => Math.trunc((c * RING_GAIN) / (age + 1)))
+  const packed = (((red << 8) | green) << 8) | blue
+  const channel = (from: number): number => ((packed >> from) & 0xff) / 255
+  return [channel(16), channel(8), channel(0)]
 }
 
 /**

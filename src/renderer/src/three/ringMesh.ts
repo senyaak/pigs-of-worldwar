@@ -9,7 +9,7 @@
 
 import * as THREE from 'three'
 import { setByteColour } from './byteColour'
-import { RING_DEAD, RING_SEGMENTS, RING_SWEEP, ringBand, ringColour } from '../../../lib/game/effects'
+import { RING_SEGMENTS, RING_SWEEP, ringBand, ringColour } from '../../../lib/game/effects'
 import type { Ring } from '../../../lib/game/effects'
 
 /** Two rings of vertices, one per segment boundary, closing where the exe's
@@ -24,6 +24,36 @@ export interface RingMesh {
   position: THREE.BufferAttribute
 }
 
+/**
+ * A ring's material: light, seen from one side.
+ *
+ * The exe writes alpha 0xff and lets the colour itself carry the fade, which over a
+ * dark map means ADDING light rather than covering it (ONE : ONE, _d3d.dll
+ * 0x10003FB3, 0x10003FC2). Nothing thins it besides, to its last frame.
+ *
+ * **Of each triangle the one side is drawn whose corners turn clockwise on the
+ * screen** (the culling state at _d3d.dll 0x10006404; `effects/ring.md` § Only one
+ * side of it is drawn). three.js calls the other one the front, and the battle's root
+ * is a rotation, which turns no triangle over, so with the corners in the exe's order
+ * (`buildRing`) that is the back.
+ */
+const ringLight = (): THREE.MeshBasicMaterial =>
+  new THREE.MeshBasicMaterial({
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.BackSide
+  })
+
+/**
+ * A ring's mesh, its corners not yet laid out.
+ *
+ * **Which two triangles a segment is cut into, and which way round each goes, is the
+ * exe's**: a fan of the outer corner at its start, the outer and the inner one at its
+ * end and the inner one at its start (0x48A296..0x48A37D; _d3d.dll 0x10004066). It is
+ * seen: with the radius between 0 and the width the two triangles of a segment face
+ * opposite ways, and either side shows a star of needles.
+ */
 export function buildRing(): RingMesh {
   const geometry = new THREE.BufferGeometry()
   const position = new THREE.BufferAttribute(new Float32Array(VERTS * 3), 3)
@@ -31,19 +61,12 @@ export function buildRing(): RingMesh {
   geometry.setAttribute('position', position)
   const index: number[] = []
   for (let s = 0; s < RING_SEGMENTS; s++) {
-    const a = s * 2
-    // Two triangles a segment: outer/inner of this boundary and the next.
-    index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+    // Outer, then inner, at this boundary and at the next.
+    const [outer, inner, nextOuter, nextInner] = [0, 1, 2, 3].map((corner) => s * 2 + corner)
+    index.push(outer, nextOuter, nextInner, outer, nextInner, inner)
   }
   geometry.setIndex(index)
-  const material = new THREE.MeshBasicMaterial({
-    // The exe writes alpha 0xff and lets the colour itself carry the fade,
-    // which over a dark map means ADDING light rather than covering it.
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide
-  })
+  const material = ringLight()
   return { mesh: new THREE.Mesh(geometry, material), geometry, material, position }
 }
 
@@ -76,8 +99,4 @@ export function shapeRing(band: RingMesh, one: Ring): void {
   band.position.needsUpdate = true
   band.geometry.computeBoundingSphere()
   setByteColour(band.material.color, ringColour(one))
-  // Nothing in the exe fades the alpha — the colour going dark IS the fade —
-  // but an additive band never quite leaves, so the last tenth of the life
-  // takes it out. The remake's own, and the only line here that is.
-  band.material.opacity = Math.min(1, (RING_DEAD - one.age) / (RING_DEAD * 0.1))
 }

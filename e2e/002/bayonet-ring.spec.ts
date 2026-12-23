@@ -9,13 +9,15 @@
 // on the canvas is as wide as its radius says, measured against a pig: it was
 // drawn at half (#169).
 //
-// The rule is in lib/game/effects.ts and the band's layout in three/effects.ts
-// `shape`; a debug read says what the view thinks and the canvas says what was
+// The rule is in lib/game/effects.ts and the band's layout in three/ringMesh.ts
+// `shapeRing`; a debug read says what the view thinks and the canvas says what was
 // laid down (docs/testing.md). So a dummy on the proving ground takes a bayonet,
 // the battle is frozen on the first ring grown wide, and the canvas is read from
-// above along spokes out of the ring's centre, in its own plane: how far out along
-// each the band still lights the picture is the radius the canvas shows, in world
-// units, where a pig is 320.
+// under it along spokes out of the ring's centre, in its own plane: how far out
+// along each the band still lights the picture is the radius the canvas shows, in
+// world units, where a pig is 320. From under it because only that side of a ring is
+// drawn (exe: effects/ring.md § Only one side of it is drawn, _d3d.dll 0x10006404),
+// with the map out of the picture; from over it the same spokes show nothing.
 
 import { existsSync } from 'node:fs'
 
@@ -54,12 +56,11 @@ const BAYONET = 3
  * (e2e/000/proving-bench-blades.spec.ts, `ARMS_LENGTH`). */
 const ARMS_LENGTH = 180
 
-/** The ring is frozen once it has grown this far: six frames of its seven, still
- * at full strength. Its last frame is 175, with the remake's fade on it
- * (three/effects.ts, `shape`). */
+/** The ring is frozen once it has grown this far: six frames of its seven. Its last
+ * frame is 175. */
 const GROWN = 150
 
-/** The ring is LIGHT, added to whatever is under it (three/effects.ts), and its
+/** The ring is LIGHT, added to whatever is under it (three/ringMesh.ts), and its
  * colour is mostly blue (10, 7, 15), so a few levels of blue is the band
  * (e2e/002/landing-dust.spec.ts). */
 const MEANS_LIT = 5
@@ -68,8 +69,8 @@ const MEANS_LIT = 5
  * outer edge falls inside a pixel, and that pixel is lit by part of it. */
 const WITHIN = 0.08
 
-/** The bearings the spokes are read on, in the ring's own angle (three/effects.ts
- * `shape`): twelve, a twelfth of a turn apart, none in the whisker the exe's
+/** The bearings the spokes are read on, in the ring's own angle (three/ringMesh.ts
+ * `shapeRing`): twelve, a twelfth of a turn apart, none in the whisker the exe's
  * 32 × 50 leaves open short of a whole turn (effects/ring.md, 0x48a0c0). */
 const BEARINGS = Array.from({ length: 12 }, (_, k) => ((15 + 30 * k) / 180) * Math.PI)
 
@@ -114,10 +115,16 @@ const ringFrozen = (page: Page): Promise<void> =>
     return frozen
   })
 
-/** Where the frozen ring is on the canvas, from above it. */
-const lookAtTheRing = (page: Page, colour: Rgb): Promise<RingLook> =>
+/** How far off the ring's plane the eye stands, +y up. */
+enum Height {
+  Over = 900,
+  Under = -900
+}
+
+/** Where the frozen ring is on the canvas, from over it or from under it. */
+const lookAtTheRing = (page: Page, colour: Rgb, up: Height): Promise<RingLook> =>
   page.evaluate(
-    ({ colour, bearings }) => {
+    ({ colour, bearings, up }) => {
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
@@ -125,14 +132,14 @@ const lookAtTheRing = (page: Page, colour: Rgb): Promise<RingLook> =>
       if (rings.length !== 1) throw new Error(`the bayonet's first ring is one, and ${rings.length} are up`)
       const [ring] = rings
       // World space, as the camera stands in it: the battle's root is a half turn
-      // about x, so y and z negate (docs/facts/space-and-scale.md). From high over
-      // the ring, and a little behind the swing, which went along game +z.
+      // about x, so y and z negate (docs/facts/space-and-scale.md). From far off
+      // the ring's plane, and a little behind the swing, which went along game +z.
       const at = { x: ring.x, y: -ring.y, z: -ring.z }
-      const eye = { x: at.x, y: at.y + 900, z: at.z + 300 }
+      const eye = { x: at.x, y: at.y + up, z: at.z + 300 }
       const { view, projection, width, height } = debug.lensFrom(eye, at)
       const through = (m: number[], v: number[]): number[] =>
         [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
-      // The band's vertices, three/effects.ts `shape`: game space, in the XZ plane
+      // The band's vertices, three/ringMesh.ts `shapeRing`: game space, in the XZ plane
       // at the ring's own y.
       const onCanvas = (angle: number, out: number): Pixel => {
         const point = [ring.x + Math.cos(angle) * out, -ring.y, -(ring.z + Math.sin(angle) * out), 1]
@@ -150,22 +157,25 @@ const lookAtTheRing = (page: Page, colour: Rgb): Promise<RingLook> =>
         spokes: bearings.map((angle) => Array.from({ length: reach + 1 }, (_, out) => onCanvas(angle, out)))
       }
     },
-    { colour, bearings: BEARINGS }
+    { colour, bearings: BEARINGS, up }
   )
 
 /** The same look over the same frozen world, drawn with the effects and without,
- * with no frame between the two. */
+ * with no frame between the two, and with the map — ground, water and sky — out of
+ * both. */
 const withAndWithout = (page: Page, look: RingLook, spots: Pixel[]): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
   page.evaluate(
     ({ eye, at, spots }) => {
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
+      debug.paintMap(false)
       debug.paintEffects(true)
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(false)
       const bare = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(true)
+      debug.paintMap(true)
       return { lit, bare }
     },
     { eye: look.eye, at: look.at, spots }
@@ -214,7 +224,7 @@ test("a bayonet's ring is drawn as wide as the exe's, over half a pig at its wid
   await watchTheRing(page, colour)
   await tap(page, 'fire')
   await ringFrozen(page)
-  const look = await lookAtTheRing(page, colour)
+  const look = await lookAtTheRing(page, colour, Height.Under)
   // Six or seven frames grown: 150 or 175 out, 30 or 35 of band.
   expect([150, 175]).toContain(look.radius)
   expect(look.width).toBe(look.radius / 5)
@@ -247,6 +257,13 @@ test("a bayonet's ring is drawn as wide as the exe's, over half a pig at its wid
   // (docs/facts/space-and-scale.md, 0x45de90, 0x45e443). Drawn at half, it was
   // 75 or 87.5 here.
   expect(Math.abs(shown - look.radius) / look.radius, `the canvas shows the ring out to ${shown}`).toBeLessThan(WITHIN)
+
+  // exe: effects/ring.md § Only one side of it is drawn — its radius over its width,
+  // the ring shows an eye above it nothing.
+  const over = await lookAtTheRing(page, colour, Height.Over)
+  const above = await withAndWithout(page, over, over.spokes.flat())
+  const seen = above.lit.filter((pixel, index) => pixel[2] - above.bare[index][2] >= MEANS_LIT)
+  expect(seen.length, 'the ring from above').toBe(0)
   await pause(page, false)
 
   expect(app.errors()).toEqual([])

@@ -38,6 +38,7 @@ import type { MineGround } from '../mineGround'
 import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
 import type { ShadowArt } from '../shadowArt'
+import type { Terrain } from '../terrain'
 import type { WaterGrid } from '../waterGrid'
 import type { SceneHost } from '../scene'
 import type { SkyArt } from '../sky'
@@ -120,6 +121,8 @@ export interface SceneCore {
   shadowArt: ShadowArt
   /** …and the marks lying on it, the hooves' prints (three/groundMarkArt.ts). */
   groundMarkArt: GroundMarkArt
+  /** The map's ground (three/terrain.ts). */
+  terrain: Terrain
   /** The water grid under the map (three/waterGrid.ts). */
   waterGrid: WaterGrid
   remainsArt: RemainsArt

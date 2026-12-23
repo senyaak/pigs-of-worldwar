@@ -611,6 +611,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     mineGround,
     shadowArt,
     groundMarkArt,
+    terrain,
     waterGrid,
     remainsArt,
     decoyArt,

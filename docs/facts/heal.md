@@ -74,7 +74,8 @@
   1, every one with age step 1. F is the ring, born 100 over the burst at
   radius 20 and width 20, growing 75 and widening 60 a frame in (4,2,10) — the
   only ring of the table with age step 1, so it runs a hundred frames, to 7520
-  units, far past the 2048 field the ball heals. K and L throw ten motes each,
+  units, far past the 2048 field the ball heals; only an eye under it sees it
+  ([effects.md](effects.md)). K and L throw ten motes each,
   (4,1,16) and (4,1,9). The row's other authored stages (G, D, E, C, I, J) sit
   under an enable byte of 0 and stay off. `effects/rows.md` § Row 4
   (`python effects/row4.py 4`); the destructor `weapons/medic.md`, 0x4331D1.

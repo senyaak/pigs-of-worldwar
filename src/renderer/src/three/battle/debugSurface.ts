@@ -532,6 +532,11 @@ export const exposeDebug = (core: SceneCore): void => {
         return { ...mark, x, y, z }
       }),
     paintGroundMarks: (live) => core.groundMarkArt.show(live),
+    paintMap: (live) => {
+      if (sky !== null) sky.show(live)
+      core.terrain.show(live)
+      core.waterGrid.show(live)
+    },
     water: () => ({ drawn: core.waterGrid.mesh !== null, green: core.waterGrid.look.green }),
     paintWater: (live) => core.waterGrid.show(live),
     mineGround: () => mineGround.stamped(),

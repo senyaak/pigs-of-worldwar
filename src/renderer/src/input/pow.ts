@@ -396,6 +396,8 @@ export interface DebugHooks {
   groundMarks(): { id: number; image: string; x: number; y: number; z: number; side: number; opacity: number }[]
   /** Take every ground mark off the picture, or put them back. */
   paintGroundMarks(live: boolean): void
+  /** Take the sky, the ground and the water off the picture, or put them back. */
+  paintMap(live: boolean): void
   /** Whether this map built the water grid, and whether it is green — the
    * library's memory of the run included (three/waterGrid.ts). */
   water(): { drawn: boolean; green: boolean }

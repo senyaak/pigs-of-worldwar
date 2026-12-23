@@ -9,6 +9,10 @@
 // The ring lives five frames, so the battle is frozen on it. Frozen, nothing else
 // moves, and the same look drawn with the effects and without them differs by the
 // ring and by nothing else.
+//
+// It lies on the ground with its one drawn side down (exe: effects/ring.md § Only one
+// side of it is drawn, _d3d.dll 0x10006404). So it is read from under the map, with the
+// map out of the picture; from over it the same spots show nothing.
 
 import { existsSync } from 'node:fs'
 
@@ -67,9 +71,15 @@ const freezeOnTheRing = (page: Page, speed: number): Promise<void> =>
     speed
   )
 
-/** Where the frozen ring is on the canvas, from above and to one side of it. */
-const lookAtTheRing = (page: Page): Promise<RingLook> =>
-  page.evaluate(() => {
+/** How far off the ring's plane the eye stands, +y up. */
+enum Height {
+  Over = 400,
+  Under = -400
+}
+
+/** Where the frozen ring is on the canvas, from over it or under it and to one side. */
+const lookAtTheRing = (page: Page, up: Height): Promise<RingLook> =>
+  page.evaluate((up) => {
     const { pow } = window
     if (!pow || !pow.debug) throw new Error('no battle scene is up')
     const { debug } = pow
@@ -79,12 +89,12 @@ const lookAtTheRing = (page: Page): Promise<RingLook> =>
     // World space, as the camera stands in it: the battle's root is a half turn
     // about x, so y and z negate (docs/facts/space-and-scale.md).
     const at = { x: ring.x, y: -ring.y, z: -ring.z }
-    const eye = { x: at.x - 400, y: at.y + 400, z: at.z }
+    const eye = { x: at.x - 400, y: at.y + up, z: at.z }
     const { view, projection, width, height } = debug.lensFrom(eye, at)
     const through = (m: number[], v: number[]): number[] =>
       [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
     const onCanvas = (radius: number, step: number): Pixel => {
-      // The band's vertices, three/effects.ts `shape`: game space, in the XZ plane.
+      // The band's vertices, three/ringMesh.ts `shapeRing`: game space, in the XZ plane.
       const angle = (step / 64) * 2 * Math.PI
       const point = [ring.x + Math.cos(angle) * radius, -ring.y, -(ring.z + Math.sin(angle) * radius), 1]
       const clip = through(projection, through(view, point))
@@ -103,21 +113,24 @@ const lookAtTheRing = (page: Page): Promise<RingLook> =>
       beyond: steps.map((step) => onCanvas(ring.radius * 1.5, step)),
       colour: ring.colour
     }
-  })
+  }, up)
 
 /** The same look over the same frozen world, drawn with the effects and without,
- * with no frame between the two. */
+ * with no frame between the two, and with the map — ground, water and sky — out of
+ * both. */
 const withAndWithout = (page: Page, look: RingLook, spots: Pixel[]): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
   page.evaluate(
     ({ eye, at, spots }) => {
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
+      debug.paintMap(false)
       debug.paintEffects(true)
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(false)
       const bare = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(true)
+      debug.paintMap(true)
       return { lit, bare }
     },
     { eye: look.eye, at: look.at, spots }
@@ -132,8 +145,7 @@ const gain = (a: Rgb, b: Rgb): Rgb => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const MEANS_LIT = 5
 
 /** Spots of the 64 that must show the band. The thrown pig is still over it when the
- * battle freezes and its boots hide most of a ring this new: 15 show on the
- * proving ground's flat floor from this look. */
+ * battle freezes and its boots hide much of a ring this new. */
 const BAND_FLOOR = 8
 
 const pause = (page: Page, wanted: boolean): Promise<void> =>
@@ -170,7 +182,7 @@ test('a hard landing lays its ring on the canvas, and takes it off again', async
   // down at 65 on flat ground (measured through `fly`), under the dust's bar. 200 is
   // the fall gate itself (lib/game/falling.ts `FALL_GATE`).
   await freezeOnTheRing(page, fromExeSpeed(200))
-  const look = await lookAtTheRing(page)
+  const look = await lookAtTheRing(page, Height.Under)
   // exe: effects/parameters.md, row 5, stage F — colour 7,7,7, so this is the
   // landing's ring and not some other effect's.
   expect(look.colour).toEqual(LANDING_DUST_EFFECT.rings[0].colour)
@@ -178,9 +190,13 @@ test('a hard landing lays its ring on the canvas, and takes it off again', async
   const band = await withAndWithout(page, look, look.band)
   const gains = band.lit.map((pixel, index) => gain(pixel, band.bare[index]))
   const lit = gains.filter((one) => one.every((channel) => channel >= MEANS_LIT))
-  // Only brighter: this floor is so pale that the light runs out at white, which
-  // says nothing about its colour. That is the read above and unit/landing.spec.ts.
+  // Only brighter: its colour is the read above and unit/landing.spec.ts.
   expect(lit.length, `the ring's band is not on the canvas: ${JSON.stringify(gains)}`).toBeGreaterThanOrEqual(BAND_FLOOR)
+
+  // exe: effects/ring.md § Only one side of it is drawn — from over it there is none.
+  const over = await lookAtTheRing(page, Height.Over)
+  const above = await withAndWithout(page, over, over.band)
+  expect(above.lit, 'the ring from above').toEqual(above.bare)
 
   // Half as far out again the same frame has nothing of it: this is a ring, not a
   // wash over the whole picture.
