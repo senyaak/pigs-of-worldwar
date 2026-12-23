@@ -36,10 +36,10 @@ interface Spot {
 /** What this spec asks of the app's own `pow`. */
 interface InsideDebug {
   faces(): { id: number; name: string }[]
-  shelter(): { inside: number | null; doorway: number | null }
+  /** `drawn` is the acting pig's: a dead one's too, until the turn is handed on. */
+  shelter(): { inside: number | null; doorway: number | null; drawn: boolean }
   wound(pig: number, points: number): void
   poison(pig: number): void
-  nodeAt(pig: number): Spot | null
   shadows(): { of: number }[]
   remains(): number
   hurryTurn(seconds: number): void
@@ -62,7 +62,7 @@ const look = (page: Page, pig: number): Promise<{ drawn: boolean; shadow: boolea
   page.evaluate((id) => {
     const { debug } = (window as unknown as InsideWindow).pow
     return {
-      drawn: debug.nodeAt(id) !== null,
+      drawn: debug.shelter().drawn,
       shadow: debug.shadows().some((one) => one.of === id),
       boots: debug.remains(),
       view: debug.view()
@@ -82,10 +82,11 @@ const pigsIn = (page: Page, at: Spot): Promise<number> =>
           spots.push([Math.floor((width * across) / 12), Math.floor((height * down) / 12)])
         }
       }
+      // The frame as the battle drew it first: `paintPigs(true)` would show a pig
+      // the battle hides. The next frame puts the rest back.
+      const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintPigs(false)
       const bare = debug.pixelsFrom(eye, at, spots)
-      debug.paintPigs(true)
-      const lit = debug.pixelsFrom(eye, at, spots)
       const changed = lit.filter(
         (pixel, i) =>
           Math.abs(pixel[0] - bare[i][0]) + Math.abs(pixel[1] - bare[i][1]) + Math.abs(pixel[2] - bare[i][2]) > same

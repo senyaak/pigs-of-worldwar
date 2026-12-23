@@ -22,6 +22,11 @@ is `objects/vehicles.md` § Water; where it can happen is
   (0x49A2D8..0x49A2E4), whose bang and blast come in that same update
   (`objects/vehicle-wreck.md` § The wreck, 0x49ABB9; [wreck.md](wreck.md) § A vehicle breaks). Driven
   off the water, it keeps what it has: nothing heals a hull.
+- `[exe]` **The water takes nothing from a pig sitting in one**, nor sends it to the
+  shore: a pig in state 3 or 4 skips the whole ground update, the bite with it
+  (`objects/inside-update.md`, 0x46D74F..0x46D761; 0x470012). `riding` in
+  `lib/game/drowning.ts` and `lib/game/walkAway.ts`; spec
+  `unit/dyingInside.spec.ts`.
 - `[exe]` **The turn waits while it sinks**: every such TakeDamage raises
   `[0x537FC0]` (0x49A2B7), the first test of the wait after a blow
   (`turns/aftermath.md`, 0x495288), so no blow's wait hands the turn on in a
