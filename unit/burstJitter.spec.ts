@@ -9,11 +9,12 @@
 
 import { test, expect } from '@playwright/test'
 
-import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { BAZOOKA_EFFECT, BOMBLET_EFFECT, BREAK_EFFECT, advanceEffect, beginEffect } from '../src/lib/game/effects'
-import type { BurstStage, Effect, HitEffect } from '../src/lib/game/effects'
+import { BAZOOKA_EFFECT, BOMBLET_EFFECT, BREAK_EFFECT } from '../src/lib/game/effects'
+import type { BurstStage, HitEffect } from '../src/lib/game/effects'
 import { seeded } from '../src/lib/game/random'
 import type { Random } from '../src/lib/game/random'
+import { loneEffect } from './loneEffect'
+import type { LoneEffect } from './loneEffect'
 
 const AT = { x: 100, y: -50, z: 200 }
 
@@ -27,7 +28,7 @@ const stageOf = (row: HitEffect, i: number): BurstStage => {
 /** One burst stage of a row, alone, so nothing else draws on the stream. */
 const only = (row: HitEffect, stage: BurstStage): HitEffect => ({ id: row.id, kind: row.kind, rings: [], bursts: [stage] })
 
-const step = (effect: Effect, random: Random): void => advanceEffect(effect, FRAME_SECONDS, random)
+const step = (effect: LoneEffect, random: Random): void => effect.step(random)
 
 /** A nudge is a whole number; what the float velocity leaves on the difference
  * is rounded off (and a −0 made 0). */
@@ -37,16 +38,14 @@ const whole = (n: number): number => Math.round(n) + 0
  * frame it lives: what the frame moved it less its velocity, in the exe's
  * up-positive y. */
 const nudges = (stage: BurstStage, row: HitEffect, random: Random): Array<[number, number, number]> => {
-  const effect = beginEffect(only(row, stage), AT)
+  const effect = loneEffect(only(row, stage), AT)
   for (let frame = 1; frame < stage.at; frame++) step(effect, random)
-  // The frame it goes off on spawns the puffs at the point and steps them once.
+  // The frame it goes off on puts the puffs at the point; its parent being the last
+  // object, they are stepped from the next (effects/child-first-update.md, 0x4A896B).
   step(effect, random)
   expect(effect.smoke).toHaveLength(stage.count)
-  const out: Array<[number, number, number]> = effect.smoke.map((one) => [
-    whole(one.x - AT.x - one.dx),
-    whole(-(one.y - AT.y - one.dy)),
-    whole(one.z - AT.z - one.dz)
-  ])
+  for (const one of effect.smoke) expect(one).toMatchObject({ ...AT, age: 0 })
+  const out: Array<[number, number, number]> = []
   while (effect.smoke.length > 0) {
     const before = effect.smoke.map((one) => ({ ...one }))
     step(effect, random)
@@ -113,7 +112,7 @@ test('R1: a jittered puff rolls the stream three times a frame', { tag: '@nodata
     draws++
     return 0.5
   }
-  const effect = beginEffect(only(BAZOOKA_EFFECT, ROW1_K), AT)
+  const effect = loneEffect(only(BAZOOKA_EFFECT, ROW1_K), AT)
   step(effect, counted)
   draws = 0
   step(effect, counted)
@@ -131,7 +130,7 @@ test('R1 UNCHANGED: a jitter-0 burst moves on its velocity alone', { tag: '@noda
   ] as const) {
     for (const axes of nudges(stage, row, seeded(252))) expect(axes).toEqual([0, 0, 0])
     let draws = 0
-    const effect = beginEffect(only(row, stage), AT)
+    const effect = loneEffect(only(row, stage), AT)
     const counted: Random = () => {
       draws++
       return 0.5
