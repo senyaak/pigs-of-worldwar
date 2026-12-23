@@ -257,12 +257,10 @@ export interface BattleState {
   loco: LocomotionState
   /**
    * WHAT THIS TURN DID, by side — the exe's `[0x537F14]` and `[0x537F18]`,
-   * which six separate death sites all step and which are cleared at the START
-   * of every turn (0x48FD92). It is what the sergeant's end-of-turn remark is
-   * decided by (lib/game/sergeant.ts).
-   *
-   * A pig that kills its OWN counts for both, because the exe steps the second
-   * tally unconditionally after comparing the sides.
+   * which its death sites step, and `[0x537F08]` and `[0x537F0C]`, which its
+   * turn-end pass does, all cleared at the START of every turn (0x48FD92). It
+   * is what the sergeant's end-of-turn remark is decided by
+   * (lib/game/sergeant.ts).
    */
   tally: TurnTally
   /** The sergeant's own rotation, one counter a section — the exe steps its
@@ -274,7 +272,8 @@ export interface BattleState {
    * `sargeHint`). */
   sargeHints: HintLatches
   /** What the exe's turn-end pass counts beyond the deaths: the pigs hurt this
-   * turn and the acting side's own deaths it would find dying
+   * turn, and the acting side's own deaths, the ones it would find dying apart
+   * from the ones at a death site
    * (lib/game/sargeMultiplayer.ts, `NationTally`). Cleared with `tally`. */
   passTally: PassTally
   /** The clock's line in a game of more than one player: said this turn, and

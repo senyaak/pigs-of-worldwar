@@ -33,10 +33,18 @@ builder's argument; the file is one higher (`lib/game/sergeant.ts`,
   loss while behind, file 01.** Ahead and behind are the side's total health
   against every other side's (0x4983CD, 0x498439; `winOrLose`), a kill from
   behind or a loss from in front is met with silence, and each file's eight
-  lines come round in turn (0x498402, 0x498473). Said over the player's own turn
-  only (0x4983BA..0x4983C7). `lib/game/sergeant.ts`, `sargeAfterTurn`;
-  `unit/sergeant.spec.ts`. The pig that took the turn reacts while he speaks
+  lines come round in turn (0x498402, 0x498473). `lib/game/sergeant.ts`,
+  `sargeAfterTurn`; `unit/sergeant.spec.ts`. The pig that took the turn reacts while he speaks
   ([animation.md](animation.md)). `[exe]`
+
+- **Over a computer's turn in a one-player game: silence, and no line used up.**
+  The arm asks whose turn it is before it looks at who died and before a file's
+  counter steps (0x4983BA..0x4983C7, ahead of 0x498402 and 0x498473), so the next
+  line the player earns is the one after the last the player heard. The arm rolls
+  nothing, on any turn. `lib/game/battle/sargeBeat.ts`, `beginSarge`;
+  `unit/sargeTurnEnd.spec.ts`. In a game of more than one player a computer's side
+  is remarked on like any other
+  ([sergeant-multiplayer.md](sergeant-multiplayer.md)). `[exe]`
 
 - `[gap]` **Three more gates of the one-player remark are not asked.** The exe
   says nothing on the training ground (0x498331), with the acting side down to

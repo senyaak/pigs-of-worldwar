@@ -60,14 +60,15 @@ export const SARGE_SECTIONS = 22
 export const SARGE_FLOOR = 0.125
 
 /**
- * What a turn did, counted the way the exe counts it: six death sites all
- * increment the same globals, and every one of them is cleared at the START of
- * a turn (0x48FD92) as well as at level init.
+ * What a turn did, counted the way the exe counts it: its death sites and its
+ * turn-end pass each step a pair of globals, and every one of them is cleared at
+ * the START of a turn (0x48FD92) as well as at level init.
  *
- * `kills` is `[0x537F14]`, deaths on any side but the acting one; `losses` is
- * `[0x537F18]`, deaths on the acting side — and a pig that kills its own
- * counts for BOTH, because the comparison is `[dead+0x194] == [acting+0x194]`
- * and the other tally is stepped unconditionally after it.
+ * `kills` is deaths on any side but the acting one, `[0x537F14]` or
+ * `[0x537F08]`; `losses` is deaths on the acting side, `[0x537F18]` or
+ * `[0x537F0C]`. The one-player arm asks either of each pair (0x4983D1..0x4983E1,
+ * 0x498442..0x498452), and a death steps one of the four: the sides are compared
+ * and one store is jumped over (0x467CFC..0x467D06, 0x4977CE..0x4977DF).
  */
 export interface TurnTally {
   kills: number

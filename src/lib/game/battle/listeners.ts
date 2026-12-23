@@ -2,6 +2,7 @@
 
 import { beginAftermath, watchAftermath } from '../aftermath'
 import { ClockHold, holdAfterShot } from '../clockHold'
+import { dispatchedAtOnce } from '../corpses'
 import { handling } from '../events'
 import type { Pig } from '../game'
 import { drawnRow } from '../handRow'
@@ -22,11 +23,16 @@ export const listen = (core: BattleCore): void => {
   const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   core.bus.on(
     handling({
-      killed: ({ pig, noShore }) => {
+      killed: ({ pig, gibbed, crushed, noShore }) => {
         const dead = everyone().find((one) => one.id === pig)
         if (!dead) return
-        if (game.currentPlayer.pigs.includes(dead)) state.tally.losses++
-        else state.tally.kills++
+        if (game.currentPlayer.pigs.includes(dead)) {
+          state.tally.losses++
+          // A body the dispatcher takes at once is a death SITE's: `[0x537F18]`
+          // is stepped there and then (0x467CFE, 0x46D064, 0x46D88D, 0x473105;
+          // lib/game/sargeMultiplayer.ts). Any other waits for its dying, below.
+          if (dispatchedAtOnce(gibbed === true, crushed === true, noShore) !== null) state.passTally.atSite++
+        } else state.tally.kills++
         // A pig with no shore in reach steps the side counters alone: its arm calls
         // no kill handler, so it is nobody's kill (`damage/kill-handler.md` § The
         // deaths that reach none of them, 0x4730D5..0x4731F5; lib/game/noShore.ts).
@@ -240,10 +246,13 @@ export const listen = (core: BattleCore): void => {
         // A corpse's dying starts when it is marked, `[pig+0x233]`: on dry
         // ground by the turn-end pass, which counts the acting side's own in
         // `[0x537F0C]` (0x4977DF); in the water by the corpse itself, which
-        // no pass finds (0x46F60D; `damage/dying-body.md`;
-        // lib/game/sargeMultiplayer.ts). The overkill and the crush never
-        // reach it (`dispatchedAtOnce`, lib/game/corpses.ts).
-        if (!wet && game.currentPlayer.pigs.includes(dead)) state.passTally.found++
+        // no pass finds and which steps `[0x537F18]` (0x46F5FD, 0x46F60D;
+        // `damage/dying-body.md`; lib/game/sargeMultiplayer.ts). The overkill
+        // and the crush never reach it (`dispatchedAtOnce`, lib/game/corpses.ts).
+        if (game.currentPlayer.pigs.includes(dead)) {
+          if (wet) state.passTally.atSite++
+          else state.passTally.found++
+        }
         if (unwatched === true) return
         if (state.aftermath) watchAftermath(state.aftermath, dead.position)
         else state.aftermath = beginAftermath(dead.position)

@@ -56,6 +56,10 @@ export const standing = (core: BattleCore): number => {
  * leads on total health, bad luck for losing one only while it trails. A kill
  * from behind is met with silence.
  *
+ * **In a one-player game he speaks to the PLAYER and to nobody else**: over a
+ * computer's turn the arm leaves before it looks at the tally or takes a line
+ * (0x4983BA..0x4983C7), so none of his lines is used up in silence.
+ *
  * **A game of more than one player has an arm of its own** (0x4983AC): the
  * acting side's own nation praises or commiserates, over any side's turn
  * (lib/game/battle/sargeMultiplayer.ts).
@@ -78,15 +82,10 @@ export const beginSarge = (core: BattleCore): boolean => {
     speak(core, remark.said, remark.praise)
     return true
   }
-  const said = sargeAfterTurn(state.tally, value, state.sargeLines)
+  const said = computerTurn() ? null : sargeAfterTurn(state.tally, value, state.sargeLines)
+  // The tally goes whoever took the turn (0x48FD92).
   clearTally(core)
   if (!said) return false
-  // **He speaks to the PLAYER and to nobody else** — `[play]`, and the
-  // turn-start goad asks the same (lib/game/sergeant.ts). This remark reads
-  // the ACTING side's own tally, so on the machine's turn it congratulated the enemy for killing
-  // one of ours. The tally above is still cleared, because that happens at
-  // every turn's start whoever took it (0x48FD92).
-  if (computerTurn()) return false
   speak(core, said, said.section === SARGE_WON)
   return true
 }

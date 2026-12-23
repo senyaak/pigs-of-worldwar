@@ -16,6 +16,7 @@ import { beginSarge } from '../src/lib/game/battle/sargeBeat'
 import { clockLine } from '../src/lib/game/battle/sargeMultiplayer'
 import { createState } from '../src/lib/game/battle/state'
 import { NO_BODY } from '../src/lib/game/body'
+import { DeathKind } from '../src/lib/game/corpses'
 import { createBus } from '../src/lib/game/events'
 import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
@@ -157,7 +158,7 @@ test('praise at the top of a turn: the side ahead, one turn in eight, its own fi
   expect(said[0]?.section).toBe(SARGE_NATION + 3)
 })
 
-const tally = (over: Partial<NationTally> = {}): NationTally => ({ kills: 0, losses: 0, found: 0, wounded: 0, ...over })
+const tally = (over: Partial<NationTally> = {}): NationTally => ({ kills: 0, atSite: 0, found: 0, wounded: 0, ...over })
 
 test('the end of a turn: praise for the side ahead, for a kill or a wound', { tag: '@nodata' }, () => {
   const lines = freshNationLines()
@@ -175,26 +176,28 @@ test('the end of a turn: praise for the side ahead, for a kill or a wound', { ta
   expect(sargeNationAfterTurn(tally({ kills: 1 }), 1, false, 0, lines, never)).toBe(null)
 })
 
-test('the end of a turn: commiseration for the side behind, lines 5..8', { tag: '@nodata' }, () => {
+test('R1: commiseration for the side behind that lost pigs both ways, lines 5..8', { tag: '@nodata' }, () => {
   const lines = freshNationLines()
-  // exe: 0x49855F — no foe died, and an own pig died that the pass found
-  // dying (`[0x537F18]` and `[0x537F0C]`): commiseration, no roll.
-  const lost = tally({ losses: 1, found: 1 })
+  // exe: 0x49855F..0x498581 — no foe died, and own pigs died at a death site
+  // (`[0x537F18]`) AND found dying by the pass (`[0x537F0C]`): no roll.
+  const lost = tally({ atSite: 1, found: 1 })
   // exe: 0x498CA4 — `[side+0x104]` seeded 5; 0x4985D7 — back to 5 past 8.
   const said = [1, 2, 3, 4, 5].map((_) => sargeNationAfterTurn(lost, -1, true, 4, lines, never))
   expect(said.map((remark) => remark?.said.line)).toEqual([5, 6, 7, 8, 5])
   expect(said[0]).toEqual({ said: { section: SARGE_NATION + 4, line: 5 }, praise: false })
-  // exe: 0x498583 — otherwise, only with NO foe left wounded, one turn in
-  // four: a loss in the water, or nothing done at all.
-  expect(sargeNationAfterTurn(tally({ losses: 1 }), -1, true, 4, lines, () => 0)?.praise).toBe(false)
-  expect(sargeNationAfterTurn(tally(), -1, true, 4, lines, () => 1 / 4)).toBe(null)
-  expect(sargeNationAfterTurn(tally(), -1, true, 4, lines, () => 0)?.said.line).toBe(7)
-  expect(sargeNationAfterTurn(tally({ losses: 1, found: 1, wounded: 1 }), -1, true, 4, lines, never)).not.toBe(
-    null
-  )
-  expect(sargeNationAfterTurn(tally({ wounded: 1 }), -1, true, 4, lines, never)).toBe(null)
+  // …a foe left wounded does not stand in its way: the certain arm comes first.
+  expect(sargeNationAfterTurn(tally({ atSite: 1, found: 1, wounded: 1 }), -1, true, 4, lines, never)).not.toBe(null)
+  // exe: 0x498583, 0x49858C — either kind alone, however many, and nothing lost
+  // at all are one turn in four, and only with NO foe left wounded.
+  for (const short of [tally({ found: 1 }), tally({ found: 3 }), tally({ atSite: 1 }), tally({ atSite: 3 }), tally()]) {
+    const own = freshNationLines()
+    expect(sargeNationAfterTurn(short, -1, true, 4, own, () => 1 / 4)).toBe(null)
+    expect(own, 'a refused roll takes no line').toEqual(freshNationLines())
+    expect(sargeNationAfterTurn(short, -1, true, 4, own, () => 0)?.said.line).toBe(5)
+    expect(sargeNationAfterTurn({ ...short, wounded: 1 }, -1, true, 4, own, never)).toBe(null)
+  }
   // …a kill from behind is never the direct way: it falls to the roll.
-  expect(sargeNationAfterTurn(tally({ kills: 1, losses: 1, found: 1, wounded: 1 }), -1, true, 4, lines, never)).toBe(
+  expect(sargeNationAfterTurn(tally({ kills: 1, atSite: 1, found: 1, wounded: 1 }), -1, true, 4, lines, never)).toBe(
     null
   )
   // exe: 0x498556 — level is neither.
@@ -210,36 +213,38 @@ interface Bench {
   theirs: Pig[]
 }
 
-/** A battle for `players`: our two pigs against their two, side 0 British
- * and side 1 French, our turn. `roll` is the battle's stream; `scoreGame` and
+/** A battle for `players`: our two pigs, or one more than `mates` says, against
+ * their two, side 0 British and side 1 French, our turn. `roll` is the battle's stream; `scoreGame` and
  * `scores` a death match's, by side; `waiting` their last pig off the field. */
 const bench = (
   players: number,
   roll: () => number,
   scoreGame: ScoreGame | null = null,
   scores: number[] = [],
-  waiting = false
+  waiting = false,
+  mates = 1
 ): Bench => {
   const game = new Game(
     {
       players: [
-        { name: 'ours', pigNames: ['a', 'b'], nation: 0 },
+        { name: 'ours', pigNames: ['a', ...Array.from({ length: mates }, (_, n) => `b${n}`)], nation: 0 },
         { name: 'theirs', pigNames: ['c', 'd'], nation: 1 }
       ],
-      spawns: [0, 1, 2, 3].map((n) => ({
+      spawns: Array.from({ length: mates + 3 }, (_, n) => ({
         x: 600 * n,
         z: 0,
         y: 0,
         heading: 0,
         body: NO_BODY,
-        offField: waiting && n === 3 ? { arrives: 9 } : undefined
+        offField: waiting && n === mates + 2 ? { arrives: 9 } : undefined
       }))
     },
     players,
     false,
     scoreGame
   )
-  const [ours, , ...theirs] = game.players.flatMap((player) => player.pigs)
+  const [ours] = game.players[0].pigs
+  const theirs = game.players[1].pigs
   const heard: BattleEvent[] = []
   const emit = (event: BattleEvent): void => {
     heard.push(event)
@@ -367,53 +372,97 @@ test('the clock line in battle: silent with SPEECH off, and the pool spent', { t
   expect(said(one.heard)).toEqual([])
 })
 
-test('an own pig counts as found only when its dying starts on dry ground', { tag: '@nodata' }, () => {
-  /** Our side behind on health, its second pig killed by a blow this turn,
-   * and its body going the way `end` says: a corpse whose dying starts on
-   * dry ground or in the water (the `dying` event's `wet`,
-   * lib/game/corpses.ts), or an overkill that never lies dying. */
-  // Behind and no foe hurt, so the fall-back is one turn in four (0x49858C);
-  // the roll here refuses it, and only `found` can make him speak.
-  const lose = (end: 'land' | 'water' | 'gibbed'): Bench => {
-    const behind = bench(2, () => 0.5)
-    behind.ours.health = 10
-    const lost = behind.core.game.players[0].pigs[1]
+/** How an own pig dies in `lose`: on dry ground, its dying started by the
+ * turn-end pass, or at one of the exe's death sites. */
+enum End {
+  Land,
+  /** A corpse whose dying starts in the water. */
+  Water,
+  /** An overkill, and a pig past the map's edge. */
+  Gibbed,
+  Crushed,
+  NoShore
+}
+
+const SITES = [End.Water, End.Gibbed, End.Crushed, End.NoShore] as const
+
+/** Our side behind on health, and pigs of its own dead this turn, one for each
+ * of `ends`, told to the battle as the engine tells it: the `killed` with what
+ * took the body at once, else the `dying` of a corpse (lib/game/corpses.ts). */
+const lose = (ends: readonly End[], roll: () => number): Bench => {
+  const behind = bench(2, roll, null, [], false, ends.length)
+  behind.ours.health = 10
+  const [, ...others] = behind.core.game.players[0].pigs
+  ends.forEach((end, n) => {
+    const lost = others[n]
     die(lost)
-    behind.bus.emit({ kind: 'killed', pig: lost.id, gibbed: end === 'gibbed' ? true : undefined })
-    if (end !== 'gibbed') {
-      behind.bus.emit({ kind: 'dying', pig: lost.id, player: 0, voice: 0, origin: 0, wet: end === 'water', poisoned: false })
+    behind.bus.emit({
+      kind: 'killed',
+      pig: lost.id,
+      ...(end === End.Gibbed ? { gibbed: true } : {}),
+      ...(end === End.Crushed ? { crushed: true } : {}),
+      ...(end === End.NoShore ? { noShore: DeathKind.Water } : {})
+    })
+    if (end === End.Land || end === End.Water) {
+      behind.bus.emit({ kind: 'dying', pig: lost.id, player: 0, voice: 0, origin: 0, wet: end === End.Water, poisoned: false })
     }
-    return behind
+  })
+  return behind
+}
+
+test('R1: an own pig dead on land and another at a death site: the commiseration is certain', { tag: '@nodata' }, () => {
+  // exe: 0x498571..0x498581 — `[0x537F18]` and `[0x537F0C]` both over 0. The
+  // first is stepped by the water's branch (0x46F5FD), the overkill (0x467CFE),
+  // the edge (0x46D064), the crush (0x46D88D) and no shore (0x473105); the
+  // second by the pass that finds a corpse on dry ground (0x4977DF).
+  for (const site of SITES) {
+    for (const ends of [
+      [End.Land, site],
+      [site, End.Land]
+    ]) {
+      const both = lose(ends, () => 0.5)
+      expect(both.core.state.passTally, End[site]).toMatchObject({ found: 1, atSite: 1 })
+      // …the one-player remark's own count has both (0x498442..0x498452).
+      expect(both.core.state.tally.losses).toBe(2)
+      expect(beginSarge(both.core), End[site]).toBe(true)
+      // British, file 15, line 5 (0x498CA4).
+      expect(said(both.heard)).toEqual(['Speech/Sku1/Sarge/SGEN1505.wav'])
+      // …and the counts are the turn's (0x48FDAC, 0x48FDB8).
+      expect(both.core.state.passTally).toMatchObject({ found: 0, atSite: 0 })
+    }
   }
+})
 
-  // exe: 0x4977D8..0x4977DF — the turn-end pass finds the acting side's own
-  // corpse in state 6 on dry ground and counts it in `[0x537F0C]`; with
-  // `[0x537F18]` and no foe dead, commiseration without a roll (0x49855F):
-  // British, file 15, line 5 (0x498CA4).
-  const land = lose('land')
-  expect(land.core.state.tally.losses).toBe(1)
-  expect(land.core.state.passTally.found).toBe(1)
-  expect(beginSarge(land.core)).toBe(true)
-  expect(said(land.heard)).toEqual(['Speech/Sku1/Sarge/SGEN1505.wav'])
+test('R1: own deaths of one kind alone, however many, leave it to one turn in four', { tag: '@nodata' }, () => {
+  for (const ends of [
+    [End.Land],
+    [End.Land, End.Land],
+    ...SITES.map((site) => [site]),
+    [...SITES]
+  ]) {
+    const name = ends.map((end) => End[end]).join(' and ')
+    // exe: 0x49858C..0x498593 — `rand() & 3`, one draw, silent but on nought.
+    let draws = 0
+    const refused = lose(ends, () => {
+      draws++
+      return 0.5
+    })
+    expect(beginSarge(refused.core), name).toBe(false)
+    expect(draws, name).toBe(1)
+    expect(said(refused.heard), name).toEqual([])
+    const granted = lose(ends, () => 0)
+    expect(beginSarge(granted.core), name).toBe(true)
+    expect(said(granted.heard), name).toEqual(['Speech/Sku1/Sarge/SGEN1505.wav'])
+  }
+})
 
-  // exe: 0x46F5DE..0x46F60D (`damage/dying-body.md` § State 6 ends with the
-  // body out of the sweeps) — a corpse whose feet come down in wet water
-  // marks itself, `[pig+0x233] = 1`, and starts dying, so the pass never
-  // finds it (§ The camera on a dying pig): a pig killed by a BLOW that ends
-  // in the water is a loss, not found, and no commiseration comes of it.
-  const water = lose('water')
-  expect(water.core.state.tally.losses).toBe(1)
-  expect(water.core.state.passTally.found).toBe(0)
-  expect(beginSarge(water.core)).toBe(false)
-  expect(said(water.heard)).toEqual([])
-
-  // exe: 0x467D10 → 0x4680E0(3) (`damage/remains.md` § Who calls it, and
-  // with which kind) — an
-  // overkill goes to the dispatcher at once, never in state 6 for the pass.
-  const gibbed = lose('gibbed')
-  expect(gibbed.core.state.tally.losses).toBe(1)
-  expect(gibbed.core.state.passTally.found).toBe(0)
-  expect(beginSarge(gibbed.core)).toBe(false)
+test('R1: a foe dead at the same time takes the certainty away', { tag: '@nodata' }, () => {
+  // exe: 0x49855F, 0x498568 — `[0x537F14]` or `[0x537F08]` not nought sends it
+  // to the roll, which refuses here.
+  const mixed = lose([End.Land, End.Gibbed], () => 0.5)
+  mixed.bus.emit({ kind: 'killed', pig: mixed.theirs[0].id, gibbed: true })
+  expect(mixed.core.state.passTally, 'a foe is in neither of the two').toMatchObject({ found: 1, atSite: 1 })
+  expect(beginSarge(mixed.core)).toBe(false)
 })
 
 test('in a death match the side ahead on score is praised, however its health stands', { tag: '@nodata' }, () => {

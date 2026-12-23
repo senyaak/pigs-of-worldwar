@@ -80,7 +80,7 @@ export const nationAfterTurn = (core: BattleCore, value: number): NationRemark |
     ).length
   const tally = {
     kills: state.tally.kills,
-    losses: state.tally.losses,
+    atSite: state.passTally.atSite,
     found: state.passTally.found,
     wounded
   }
