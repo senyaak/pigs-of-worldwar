@@ -46,6 +46,13 @@ arms all ask that one answer.
   (0x46E757, 0x46ECA2). A plain landing (0x46E9B2..0x46EA16) and any other gun's
   shot pose nothing. `lib/game/battle/armsPose.ts`,
   `unit/aimAfterWater.spec.ts`.
+- `[exe]` **All of it holds while nobody drives, too**: the pig's update runs in every
+  mode (0x4A8982). A pig sent off another it was pressed into, with the turn kept
+  ([../turns.md](../turns.md)), or thrown by its own blast, swims with its weapon in
+  its hand and its arms down, its draw over (0x4714AF, 0x4702B1), and has the weapon
+  up ashore. At the turn's end the weapon is away before the wait sends anybody off
+  (0x494466, 0x49530B). `restHands`, `lib/game/battle/hands.ts`;
+  `unit/thrownArmed.spec.ts`.
 - `[exe]` **A pig in a mount that stands on water is not in the water**: it is in
   state 3 or 4, whose update asks no ground (`objects/inside-update.md`,
   0x46D74F..0x46D761), so it does not swim, keeps its weapon and may fire, an

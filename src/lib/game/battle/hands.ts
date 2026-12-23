@@ -5,6 +5,7 @@
 import { barrelCamFor } from '../barrelCam'
 import type { Pig } from '../game'
 import { switchedRow } from '../handRow'
+import { isDead } from '../health'
 import { NOTHING_HIT, scopeAnswer } from '../scopeRay'
 import { yawOfHeading } from '../targeting'
 import { drawSeconds } from '../weaponDraw'
@@ -12,10 +13,27 @@ import { weaponOf } from '../weapons'
 import type { Weapon } from '../weapons'
 import { zoomsIn } from '../zoom'
 import type { BattleCore } from './core'
+import { dressArms } from './dress'
 import { useWeapon } from './firing'
 import { readyBarrel } from './gun'
 import { drawsAtOnce, pigMayAct } from './mayAct'
 import { drawWeapon, followSights, lastRoundAway, stowWeapon } from './weaponOut'
+
+/** One frame of a draw under way; the splash ends it at once, the weapon in the hand
+ * (0x4702B1..0x4702E9). */
+const drawOn = ({ state }: BattleCore, delta: number): void => {
+  state.readying = state.loco.swimming ? 0 : Math.max(0, state.readying - delta)
+}
+
+/** …and all the hands do in a beat nobody drives that leaves the weapon in them, the
+ * settle beat and the one after a blow: the draw runs on and the arms go with the pig,
+ * whose update runs in every mode (0x4A8982; the draw is asked before its flight,
+ * 0x46E76E). A dead pig's arms are its dying clip's (0x46F711). */
+export const restHands = (core: BattleCore, acting: Pig, delta: number): void => {
+  if (isDead(acting)) return
+  drawOn(core, delta)
+  dressArms(core, acting, weaponOf(core.state.holding))
+}
 
 /** The hands' frame; answers the weapon in hand. */
 export const advanceHands = (
@@ -97,8 +115,7 @@ export const advanceHands = (
     state.readying = drawsAtOnce(core) ? 0 : drawSeconds(acting.holding, core.clips)
     if (state.readying > 0) anim.playOnce(acting, weapon.readyClip)
   }
-  // …and the splash ends a draw at once, the weapon in the hand (0x4702B1..0x4702E9).
-  state.readying = state.loco.swimming ? 0 : Math.max(0, state.readying - delta)
+  drawOn(core, delta)
 
   // The rifle camera follows the hand while the view is down the barrel
   // (lib/game/scopeEye.ts)…

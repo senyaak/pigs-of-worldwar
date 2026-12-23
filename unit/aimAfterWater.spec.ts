@@ -11,6 +11,7 @@
 import { expect, test } from '@playwright/test'
 
 import type { MapObject } from '../src/lib/formats/pog'
+import { answerPlain } from '../src/lib/game/landing'
 import { SKILL } from '../src/lib/game/skills'
 import { weaponOf } from '../src/lib/game/weapons'
 import { SHORE, drawn, mount, scene, swimming } from './waterScene'
@@ -111,6 +112,21 @@ test('WHEN it gets up from a flight THEN the arms come up', { tag: '@nodata' }, 
   one.until(() => engine.battle.view().mayAct, 'it is up')
   one.step(2)
   // exe: 0x46ECA2 — the end of the get-up after a flight.
+  expect(one.worn().arms).toBe(AIMING)
+})
+
+test('WHEN it is sent off a pig pressed into it and gets up THEN the arms come up', { tag: '@nodata' }, () => {
+  const one = climbed()
+  const { bus, engine, game, pig } = one
+  const [enemy] = game.players[1].pigs
+  enemy.position = { x: pig.position.x - 60, y: pig.position.y, z: pig.position.z }
+  answerPlain(enemy, { flying: false, speed: 10, onObject: false, surface: 0 }, bus.emit)
+  one.step()
+  expect(engine.battle.situation().locked, 'the settle beat').toBe(true)
+  one.until(() => !engine.battle.situation().locked, 'the turn is handed back')
+  one.step(2)
+  expect(swimming(one), 'never in the water').toBe(false)
+  // exe: 0x46ECA2 — the pig's update runs in every mode (0x4A8982).
   expect(one.worn().arms).toBe(AIMING)
 })
 

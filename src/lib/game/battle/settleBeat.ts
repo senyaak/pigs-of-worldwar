@@ -49,6 +49,7 @@ import type { BattleCore } from './core'
 import { standIdle } from './dress'
 import { stillToMove } from './dropAndShove'
 import { flyOn, wallThrow } from './flight'
+import { restHands } from './hands'
 import { footingAt } from './handover'
 import { belowEleven } from './normalMode'
 import { dryInside } from './swimmer'
@@ -131,6 +132,8 @@ export const settleBeat = (core: BattleCore, delta: number): boolean => {
   // 13: the whistle's three passes, then the idle picker (0x46F3A6..0x46F4C7).
   // Not in the air, which the flight owns, nor in the water, the swim's.
   if (state.loco.airborne === null && !state.loco.swimming) standIdle(core, acting)
+  // …with its weapon in its hand, into the water and out of it too.
+  restHands(core, acting, delta)
   if (done && stillToMove(core)) {
     settle.again()
   } else if (done) {

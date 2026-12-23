@@ -180,7 +180,7 @@ export const dressEnding = (core: BattleCore, acting: Pig): void => {
 
 /** The acting pig's clip, and the weapon's aiming clip over it. */
 export const dressActing = (core: BattleCore, acting: Pig, weapon: Weapon): void => {
-  const { anim, swings, sights, state } = core
+  const { anim, swings, state } = core
   // A committed clip — the jump's crouch, a landing's get-up — is started
   // once and left to play out; anything else is simply worn. Getting a weapon
   // out is a commitment of the same kind, and holds the pig until it is done.
@@ -224,10 +224,21 @@ export const dressActing = (core: BattleCore, acting: Pig, weapon: Weapon): void
     anim.pace(acting, state.loco.clipRate)
   }
 
-  // And over the top of it, the arms: the weapon's aiming clip held at the
-  // frame its angle points at. A SECOND channel, not a replacement. The splash
-  // clears it, so a swimmer's arms swim with the weapon in them, and what puts it
-  // back is lib/game/battle/armsPose.ts's.
+  dressArms(core, acting, weapon)
+}
+
+/**
+ * And over the top of it, the arms: the weapon's aiming clip held at the frame its
+ * angle points at. A SECOND channel, not a replacement. The splash clears it, so a
+ * swimmer's arms swim with the weapon in them, and what puts it back is
+ * lib/game/battle/armsPose.ts's.
+ *
+ * Asked by the beats nobody drives too, with the turn kept or the blow still
+ * playing: the pig's update runs in every mode (0x4A8982), and a pig thrown in one
+ * of them goes into the water, or gets up, with the weapon in its hand.
+ */
+export const dressArms = (core: BattleCore, acting: Pig, weapon: Weapon): void => {
+  const { anim, swings, sights, state } = core
   updateArmsPose(core)
   const holdingUp =
     state.readying === 0 &&
