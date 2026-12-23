@@ -375,6 +375,77 @@ test('a burst is not over between its rounds, nor until its last frame has passe
   expect(bullets.busy()).toBe(false)
 })
 
+/** A press of a burst gun with a gunner that writes down what is asked of it, and
+ * `onTurn` run in each turn, with the frames turned so far; `parts` updates to one of
+ * the exe's frames. */
+function gunnerAt(skill: number, parts: number, onTurn?: (cut: () => void, turned: number) => void) {
+  const shooter = pigAt(0, 0, 99)
+  shooter.holding = skill
+  const said: string[] = []
+  const frames: number[] = []
+  let step = 0
+  let turned = 0
+  const bullets = createBullets(
+    {
+      pigs: () => [],
+      holds: createLaunchHolds(),
+      targets: [],
+      present: () => true,
+      training: false,
+      query: terrain(() => 0),
+      obstacles: new ObstacleField([]),
+      mines: { tread: () => false },
+      pose: { boneToWorld: () => ({ x: 0, y: -160, z: 0 }) },
+      random: () => 0.5,
+      gunner: {
+        line: () => ({ aim: 0, mounted: undefined }),
+        kick: (_, units) => void said.push(`kick ${units}`),
+        turn: (_, __, seconds) => {
+          turned += seconds / FRAME_SECONDS
+          onTurn?.(() => bullets.cut(shooter.id), turned)
+        }
+      }
+    },
+    (event) => {
+      if (event.kind !== 'fired') return
+      said.push('round')
+      frames.push(step / parts)
+    }
+  )
+  expect(bullets.fire(shooter, 0)).toBe(true)
+  const turning = [bullets.turning(shooter.id), bullets.turning(1)]
+  for (step = 1; step < 200 * parts && bullets.busy(); step++) bullets.update(FRAME_SECONDS / parts)
+  return { said, frames, turning }
+}
+
+test('8 kicks its shooter after each round, and 9 never does', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/burst.md, 0x479CB5 then 0x479CBD; 9's arm 0x479CC7..0x479D05
+  // calls no ChangeAimAngle.
+  expect(gunnerAt(RIFLE_BURST, 4).said).toEqual(['round', 'kick 16', 'round', 'kick 16', 'round', 'kick 16'])
+  expect(gunnerAt(MACHINE_GUN, 4).said).toEqual(Array<string>(11).fill('round'))
+})
+
+test('a burst turns the pig that fires it and no other', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/burst.md, 0x479C09 — 9 a frame to the left from frame 0.
+  expect(gunnerAt(MACHINE_GUN, 4).turning).toEqual([-9, 0])
+})
+
+test('a burst cut inside its own turn looses no round more', { tag: '@nodata' }, () => {
+  // exe: damage/hit-cancels-attack.md, 0x467BD6 — the hit clears the burst's flag,
+  // and the routine is only called while it is up. The turn cut is frame 27's, with
+  // the round of 28 next.
+  const { frames } = gunnerAt(MACHINE_GUN, 1, (cut, turned) => {
+    if (turned > 27.5) cut()
+  })
+  expect(frames).toEqual([20, 24])
+})
+
+test('a round leaves on its frame however the frame is cut up', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/burst.md, 0x479C97 — frames 0, 10 and 20. Ten tenths of a
+  // frame fall a hair short of one.
+  expect(gunnerAt(RIFLE_BURST, 10).frames).toEqual([0, 10, 20])
+})
+
 /** A machine gun's burst at a victim a tile down +z, with the shooter taking
  * `damage` points through the pig's one damage path (`hurtPig`) on exe frame
  * 26 — after the rounds of frames 20 and 24, before the one of 28. The hurt is

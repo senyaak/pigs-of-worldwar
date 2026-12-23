@@ -33,6 +33,7 @@ import { giveCameraBack } from './battle/cameraBack'
 import { createCore } from './battle/core'
 import { answerAction, drawAgain } from './battle/actionKey'
 import type { ActionPress } from './battle/actionKey'
+import { createGunner } from './battle/burst'
 import { doorBeat, doorThroughBlow } from './battle/doors'
 import { dressActing, dressBystanders, startingBeat } from './battle/dress'
 import { drivePig } from './battle/driving'
@@ -74,7 +75,7 @@ import { situationOf, viewOf } from './battle/view'
 import type { BrainPort } from './brainPort'
 import type { Patches } from './patches'
 import type { LeavePort } from './network/netBattle'
-import type { Bullets } from './bullets'
+import type { Bullets, Gunner } from './bullets'
 import type { ClipTiming } from './clips'
 import type { Corpses } from './corpses'
 import type { Revival } from './revival'
@@ -659,6 +660,9 @@ export interface Battle {
   /** The velocity this pig is moving at — its flight's, either kind, or none on
    * the ground (lib/game/battle/flight.ts `motionOf`). */
   motion(pig: Pig): Velocity
+  /** The shooter behind a burst, which the burst kicks and turns
+   * (lib/game/battle/burst.ts). */
+  readonly gunner: Gunner
   /** Warp the acting pig — the debug surface the e2e suite drives through. */
   warp(x: number, z: number, heading: number): void
 }
@@ -897,6 +901,7 @@ export function createBattle(parts: BattleParts): Battle {
     vehicleMeetsPickup: (vehicle, pickup) => vehicleMeetsPickup(core, vehicle, pickup),
     awakeBodies: () => awakeCount(core),
     motion: (pig) => motionOf(core, pig),
+    gunner: createGunner(core),
     warp(x, z, heading) {
       swings.reset()
       heals.reset()

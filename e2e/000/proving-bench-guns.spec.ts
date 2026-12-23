@@ -91,7 +91,7 @@ test('8 RIFLE BURST: three rounds, 9000 of reach, 15 points a round and each rou
   expectKnock(knock, [48, 48, 48])
 })
 
-test('9 MACHINE GUN: eleven rounds, 7500 of reach, the first round ×5 and the whole burst landing', async () => {
+test('9 MACHINE GUN: eleven rounds, 7500 of reach, the first round ×5 and the one that goes straight on landing', async () => {
   const { rounds, reach, damage, lost, knock } = await fireAtDummy(MACHINE_GUN)
   // exe: weapons/fire/burst.md, 0x479CC7: eleven rounds a press, frames 20 to 60
   // every 4, each a whole call of the fire routine.
@@ -99,18 +99,18 @@ test('9 MACHINE GUN: eleven rounds, 7500 of reach, the first round ×5 and the w
   // exe: weapons/fire/projectile-class.md, 0x4320D5: kind 16, speed 300 for 25 frames.
   expect(reach).toBeCloseTo(300 * 25, 3)
   // exe: weapons/fire/damage.md: row +0x0C 512; weapons/fire/hit-by-projectile.md,
-  // 0x47878F: kind 0x10 has `edi` 5, so the first round is 20, the next four are
-  // absorbed and the six after pay 4 each. All eleven land here (the knocks below),
-  // so the dummy takes the whole burst's 44 (weapons/fire/burst.md, "One burst, one
-  // hit counter").
-  expect(damage).toEqual([20, 4, 4, 4, 4, 4, 4])
-  expect(lost).toBe(44)
-  // exe: weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30 a round, and
-  // 0x4A9260 ADDS it to the speed the body has by then, four frames on.
-  expectKnock(knock, Array<number>(11).fill(48))
+  // 0x47878F: kind 0x10 has `edi` 5, so the first round to land is 20. It is the
+  // only one: the pig sweeps through 36 of 4096ths between two rounds
+  // (weapons/fire/burst.md, 0x479D03: nine a frame, four frames), which at the
+  // dummy's 2270 from the muzzle is 125 to the side, past its 80 (PIG_HALF,
+  // lib/game/pigBox.ts).
+  expect(damage).toEqual([20])
+  expect(lost).toBe(20)
+  // exe: weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30 a round.
+  expectKnock(knock, [48])
 })
 
-test('10 HEAVY M-GUN: eleven rounds, 7500 of reach, the first round ×5, the dummy killed on the third that pays', async () => {
+test('10 HEAVY M-GUN: eleven rounds, 7500 of reach, the first round ×5 and the one that goes straight on landing', async () => {
   const { rounds, reach, damage, lost, knock } = await fireAtDummy(HEAVY_M_GUN)
   // exe: weapons/fire/burst.md, 0x479CC7: eleven rounds a press, frames 20 to 60
   // every 4 (9's set-up arm 0x479C09), each one projectile (fire arm 0x47A67D).
@@ -118,16 +118,12 @@ test('10 HEAVY M-GUN: eleven rounds, 7500 of reach, the first round ×5, the dum
   // exe: weapons/fire/projectile-class.md, 0x4320D5: kind 17, speed 300 for 25 frames.
   expect(reach).toBeCloseTo(300 * 25, 3)
   // exe: weapons/fire/damage.md: row +0x0C 1024; weapons/fire/hit-by-projectile.md,
-  // 0x47878F: kind 0x11 has `edi` 5, so the first round is 40, the next four are
-  // absorbed and the sixth and seventh pay 8 each. Seven land here (the knocks
-  // below), and the seventh finds 2 of the grunt's 50 left (CLASS_HEALTH,
-  // lib/game/health.ts): the dummy is dead, and the rounds after it only knock.
-  expect(damage).toEqual([40, 8, 8])
-  expect(lost).toBe(50)
-  // exe: weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30 a round, and
-  // 0x4A9260 ADDS it to the speed the body has by then, four frames on; 0x4789EF
-  // throws a fresh corpse as happily as a live pig.
-  expectKnock(knock, Array<number>(7).fill(48))
+  // 0x47878F: kind 0x11 has `edi` 5, so the first round to land is 40. It is the
+  // only one, 9's sweep to the unit (weapons/fire/burst.md, 0x479C09).
+  expect(damage).toEqual([40])
+  expect(lost).toBe(40)
+  // exe: weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30 a round.
+  expectKnock(knock, [48])
 })
 
 test('11 SNIPER RIFLE: one round, straight to the map\'s edge, 40 points and a knock of 48', async () => {
@@ -187,7 +183,7 @@ test('13 SUPER SHOTGUN: ten pellets, 4500 of reach, 30 points and a knock climbi
   expect(thrown[9]).toBeCloseTo(480, 0)
 })
 
-test('14 FLAME THROWER: seventeen rounds, 3000 of reach, the first round ×5 and each round adding 48', async () => {
+test('14 FLAME THROWER: seventeen rounds, 3000 of reach, the first round ×5 and the one that goes straight on landing', async () => {
   const { rounds, reach, damage, lost, knock } = await fireAtDummy(FLAME_THROWER)
   // exe: weapons/fire/burst.md, 0x479CC7: seventeen rounds a press, frames 20 to 100
   // every 5 (set-up arm 0x479C26), each one projectile (fire arm 0x47A951).
@@ -195,15 +191,14 @@ test('14 FLAME THROWER: seventeen rounds, 3000 of reach, the first round ×5 and
   // exe: weapons/fire/projectile-class.md, 0x4320D5: kind 23, speed 150 for 20 frames.
   expect(reach).toBeCloseTo(150 * 20, 3)
   // exe: weapons/fire/damage.md: row +0x0C 768; weapons/fire/hit-by-projectile.md,
-  // 0x478788: kind 0x17 has `edi` 5, so the first round is 30 and the next four are
-  // absorbed. Four land here (the knocks below): the throws take the dummy off the
-  // rounds' path after the fourth, so the sixth, which would pay 6, never lands and
-  // the 30 is all it takes.
+  // 0x478788: kind 0x17 has `edi` 5, so the first round to land is 30. It is the
+  // only one: the pig sweeps through 45 of 4096ths between two rounds
+  // (weapons/fire/burst.md, 0x479D03: nine a frame, five frames), 157 to the side at
+  // the dummy, which its knock has carried off the line of the flames on the way back.
   expect(damage).toEqual([30])
   expect(lost).toBe(30)
-  // exe: weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30 a round, and
-  // 0x4A9260 ADDS it to the speed the body has by then, five frames on.
-  expectKnock(knock, [48, 48, 48, 48])
+  // exe: weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30 a round.
+  expectKnock(knock, [48])
 })
 
 test('18 TRANQUILLISER DART: one round, 9000 of reach, 20 points and a knock of 48, its status not built (#49)', async () => {
