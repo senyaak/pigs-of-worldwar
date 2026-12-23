@@ -923,10 +923,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   compared with the wrong edge of the two (0x405DF4; the second axis has it
   right, 0x405D8A). So the area the test weighs is too large there, and it can
   name another face as the one touched. Whether the two touch does not change,
-  so a blast catches exactly what it would have, and the player sees nothing of
-  it. Source: `movement/box-sphere.md` § The face routine, 0x405C80; #677. The
-  remake's test answers only whether they touch, so it has no area to get wrong:
-  `sphereTouches` in `lib/game/orientedBox.ts`. No patch is written.
+  so a blast catches exactly what it would have; a grenade off a box's edge can
+  leave it a little askew. Source: `movement/box-sphere.md` § The face routine,
+  0x405C80; #677. Built as it is where the face is read, a thrown lob's bounce:
+  `sphereContact` in `lib/game/sphereContact.ts` (#880), pinned by
+  `unit/sphereContact.spec.ts`; the test that answers only whether they touch
+  has no area to get wrong (`sphereTouches` in `lib/game/orientedBox.ts`). No
+  patch is written.
 - **A MULTI-PLAYER pig's typed name stays with its slot through SWAP
   POSITION.** The swap exchanges the two pigs' records whole (0x42BCEA..
   0x42BD59), but the five "renamed by hand" bytes `0x51A878 + 5t` it leaves
@@ -1069,6 +1072,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `unit/networkLink.spec.ts` ([network-battle.md](network-battle.md)). No patch
   is written: it would have to say where and how a message that arrives is
   shown in a battle, and the exe has no picture of one.
+- **The battle's chat line leaves the middle of a larger screen.** It is
+  printed centred on (320, 240), written as two constants (0x45B838, 0x45B840),
+  where the battle's other centred words take the screen's own halves
+  (0x45BEA9, 0x45AA54). At 640x480 that is the middle; at 800x600 and 1024x768
+  the line stands left of it and above it, and a long one runs off the left
+  edge first. Source: `frontend/network-chat.md` § The battle: typing;
+  #873. Built as the exe has it: `CHAT_LINE` in `ui/hud/chatLine.ts`, pinned by
+  `unit/dashboardAnchors.spec.ts`. A patch would take the halves of the screen's
+  size. None is written.
 - **Small letters typed in a battle come out as slivers and accents.** The
   network battle's chat line prints what is typed as it was typed
   (0x45B80A..0x45B875), where the lobby's box makes capitals of it (0x431D90),

@@ -37,6 +37,7 @@ import type { JetpackWorld } from '../src/lib/game/jetpack'
 import { SINK_FRAMES, SINK_STEP } from '../src/lib/game/waterSink'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { crateTouching, pigBox } from '../src/lib/game/bodyTouch'
+import { UNTURNED, bodyOf } from '../src/lib/game/projectileBody'
 import { meetsBox } from '../src/lib/game/projectileBody'
 import { createAirDrops } from '../src/lib/game/airDrop'
 import { LOB_STEP } from '../src/lib/game/lobs'
@@ -56,6 +57,8 @@ import type { TerrainQuery } from '../src/lib/game/terrain'
 import { DROP_HEIGHT } from '../src/lib/game/parachute'
 import type { CanopyWorld } from '../src/lib/game/canopyLanding'
 import { bodiesOf, canopyOver, standing } from './canopyFixture'
+import { block, cratesOf, crateIn, fieldOf } from './roundWorld'
+import type { Extent } from './roundWorld'
 import { terrain } from './fixture'
 import { colliderRadius } from '../src/lib/game/projectileCollider'
 
@@ -524,13 +527,35 @@ test('R1 …and the four frames after a let-go', { tag: '@nodata' }, () => {
   expect(other.health).toBe(health)
 })
 
+/** Everything past z = `from`, as a box across the flight. */
+const past = (from: number): Extent => ({ x: [-3000, 3000], y: [-6000, 6000], z: [from, from + 6000] })
+
+test('#880 R1 a wall it passes 20 to its side bursts it, and one 40 away does not', { tag: '@nodata' }, () => {
+  for (const [side, count] of [
+    [20, 1],
+    [40, 0]
+  ] as const) {
+    const { pig, pigs } = commando()
+    // The wall runs along the flight, its near face `side` off the pack's line.
+    const wall = block(1, { x: [side, side + 500], y: [-6000, 6000], z: [300, 6000] })
+    const { jetpack, frame, events } = rig(pigs, { obstacles: fieldOf(wall) })
+    jetpack.begin(pig, AIM_45)
+    for (let k = 0; k < 20 && jetpack.live(); k++) frame()
+    // exe: weapons/fire/collider-by-kind.md, 0x4322A2 — a box of 64 across its
+    // flight, 32 either side of its line; two boxes meet when they overlap
+    // (movement/box-box.md, 0x402610); 0x4382EB -> 0x438462 bursts it.
+    expect(blasts(events), `${side} to its side`).toHaveLength(count)
+    if (count === 0) continue
+    expect(blasts(events)[0].at.x).toBeCloseTo(0, 6)
+    expect(blasts(events)[0].at.z).toBeLessThan(300)
+  }
+})
+
 test('R1 a box — a building, a vehicle, a prop — bursts it the same', { tag: '@nodata' }, () => {
   const { pig, pigs } = commando()
   // A wall across the flight, everything past z = 300.
   const WALL = 300
-  const { jetpack, frame, events, knocked } = rig(pigs, {
-    obstacles: { ...NO_OBSTACLES, stopper: (_x, _y, z) => (z > WALL ? 1 : null) }
-  })
+  const { jetpack, frame, events, knocked } = rig(pigs, { obstacles: fieldOf(block(1, past(WALL))) })
   jetpack.begin(pig, AIM_45)
   for (let k = 0; k < 20 && jetpack.live(); k++) frame()
   // exe: 0x4382EB → 0x438330 → 0x438462 — any body that is not a pig, a
@@ -539,25 +564,20 @@ test('R1 a box — a building, a vehicle, a prop — bursts it the same', { tag:
   expect(blasts(events)).toHaveLength(1)
   const [blast] = blasts(events)
   expect(blast.effect).toBe(0x52)
-  // Met where it went in, not a frame's flight past it (the pieces of
-  // lib/game/lobs.ts `LOB_STEP`).
-  expect(blast.at.z).toBeGreaterThan(WALL)
-  expect(blast.at.z).toBeLessThanOrEqual(WALL + LOB_STEP)
+  // Met where its nose came to it, not a frame's flight past that (the pieces of
+  // lib/game/lobs.ts `LOB_STEP`): its box, 64 along a flight 45° up and 32 to
+  // its side (0x4322A2), reaches 67.9 ahead of its centre.
+  const NOSE = (64 + 32) * Math.SQRT1_2
+  expect(blast.at.z).toBeGreaterThan(WALL - NOSE - 1)
+  expect(blast.at.z).toBeLessThanOrEqual(WALL - NOSE + LOB_STEP)
   expect(knocked).toEqual([pig])
 })
 
 test('R1 a crate bursts it, and the crate is told it was touched', { tag: '@nodata' }, () => {
   const { pig, pigs } = commando()
   const CRATE = 7
-  const touched: number[] = []
-  const { jetpack, frame, events } = rig(pigs, {
-    crates: {
-      touching: (at) => (at.z > 300 ? CRATE : null),
-      touched: (id) => {
-        touched.push(id)
-      }
-    }
-  })
+  const { contact, told: touched } = cratesOf([crateIn(CRATE, past(300))])
+  const { jetpack, frame, events } = rig(pigs, { crates: contact })
   jetpack.begin(pig, AIM_45)
   for (let k = 0; k < 20 && jetpack.live(); k++) frame()
   // exe: 0x4382EB → 0x438462 for the pack; the pickup class's own slot
@@ -618,9 +638,10 @@ test('R4 a crate under its canopy loses it at the touch and drops', { tag: '@nod
     body: { id: CRATE, x: 0, z: 0, top: -64, bottom: 64, halfX: 64, halfZ: 64, turn: 0, sloped: false }
   }
   const lift = descent.drop.y
-  expect(crateTouching({ x: 0, y: lift, z: 0 }, [crate], () => lift)).toBe(CRATE)
-  expect(crateTouching({ x: 0, y: 0, z: 0 }, [crate], () => lift)).toBeNull()
-  expect(crateTouching({ x: 0, y: 0, z: 0 }, [crate], () => 0)).toBe(CRATE)
+  const packAt = (y: number) => bodyOf(JETPACK_KIND, { x: 0, y, z: 0 }, UNTURNED)
+  expect(crateTouching(packAt(lift), [crate], () => lift)?.id).toBe(CRATE)
+  expect(crateTouching(packAt(0), [crate], () => lift)).toBeNull()
+  expect(crateTouching(packAt(0), [crate], () => 0)?.id).toBe(CRATE)
 })
 
 // ---- doused: the water puts the pack out (`weapons/jetpack-doused.md`) ----

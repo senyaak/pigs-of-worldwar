@@ -20,7 +20,6 @@ import { parsePog } from '../../src/lib/formats/pog'
 import type { MapObject } from '../../src/lib/formats/pog'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { SCANNER_CENTRE, SCANNER_REACH, SCANNER_SCALE, projectScanner } from '../../src/lib/game/scanner'
-import { AUTHORED_HEIGHT } from '../../src/renderer/src/ui/hud/layout'
 
 /** exe: scanner/visibility.md, 0x440C67 — SNIPER, the middle one of 8..10. */
 const SNIPER = 9
@@ -57,19 +56,18 @@ async function markerAt(page: Page, hull: MapObject): Promise<Marker> {
   const { eye } = await page.evaluate(() => window.pow!.debug!.map())
   const at = projectScanner((hull.x * SCANNER_SCALE) / SCANNER_REACH, (hull.z * SCANNER_SCALE) / SCANNER_REACH, eye.heading)
   return page.evaluate(
-    ({ x, y, width, height, authored }) => {
+    ({ x, fromFoot, width, height }) => {
       const canvas = document.getElementById('battle-hud') as HTMLCanvasElement
       const context = canvas.getContext('2d')
       if (!context) throw new Error('the dashboard has no 2d context')
-      const scale = canvas.height / authored
+      // exe: scanner/notes.md, 0x454597 / 0x4545AC — the map hangs off the bottom left corner.
+      const y = Math.round(canvas.height + fromFoot)
       let grey = 0
       let green = 0
       const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
       for (let row = 0; row < height; row++) {
         for (let column = 0; column < width; column++) {
-          const px = Math.floor((x + column + 0.5) * scale)
-          const py = Math.floor((y + row + 0.5) * scale)
-          const [r, g, b] = data.slice((py * canvas.width + px) * 4)
+          const [r, g, b] = data.slice(((y + row) * canvas.width + x + column) * 4)
           if (Math.min(r, g, b) > 180 && Math.max(r, g, b) - Math.min(r, g, b) < 6) grey++
           else if (g > 180 && r < 20 && b < 20) green++
         }
@@ -78,10 +76,9 @@ async function markerAt(page: Page, hull: MapObject): Promise<Marker> {
     },
     {
       x: Math.round(SCANNER_CENTRE.left + at.x - WIDTH / 2),
-      y: Math.round(AUTHORED_HEIGHT - SCANNER_CENTRE.fromBottom + at.y - HEIGHT / 2),
+      fromFoot: at.y - SCANNER_CENTRE.fromBottom - HEIGHT / 2,
       width: WIDTH,
-      height: HEIGHT,
-      authored: AUTHORED_HEIGHT
+      height: HEIGHT
     }
   )
 }
