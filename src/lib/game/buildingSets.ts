@@ -7,7 +7,7 @@
 // (lib/formats/tim.ts, `hasKeyColour`) is given the texture −1 (dll 0x10012E4B,
 // 0x10012EA3), and the draw skips such a face (dll 0x1000D5B9, 0x1000D5EC).
 // Every other object keeps its see-through faces: the trees, bushes, grass,
-// barbed wire, crates and vehicles.
+// barbed wire and tents.
 //
 // [measured] over all 61 maps (objects/prop-keyed-faces.py): the 31 models of
 // the range that have such faces have exactly two each, THE CORNER STONES laid
