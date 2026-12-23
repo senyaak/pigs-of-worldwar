@@ -94,9 +94,10 @@ const SOAK: readonly { map: string; seeds: readonly number[] }[] = [
 
 /** How long one battle may run on this machine before it is stopped: a step
  * that never ends is no turn to time, and would hang the run instead of
- * failing it. The longest here, DEVI's seed 4, takes about 45 seconds alone and
- * went past 60 beside other slots' runs (#1295). */
-const BATTLE_MS = 120_000
+ * failing it. A turn that is only long is the battle clock's to fail, so this
+ * line is far past the slowest battle: 15 to 55 seconds here, and TWIN's seed 8
+ * was stopped at 120 while other slots had the machine (#1295). */
+const BATTLE_MS = 300_000
 
 /** What one map is built from: read once, a battle built from it per seed. */
 interface MapData {
