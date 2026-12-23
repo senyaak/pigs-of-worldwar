@@ -135,6 +135,10 @@ export interface BattleState {
   /** …and MODE 3, a side missing its turn: the card is up and nothing plays
    * until the next side's handover (lib/game/battle/missedTurn.ts). */
   missed: MissedTurn | null
+  /** An ordinary turn's per-turn pass still to run: raised at the handover, and
+   * cashed the first frame START OF TURN is over (the new-turn block's flag
+   * `[game+0x4F8]`, put down at 0x48FE16; lib/game/battle/turnPass.ts). */
+  passOwed: boolean
   /** …and MODES 15 AND 16 at the end of a turn: the camera on a pig the turn
    * left dying, or under twenty points, until its watch is over — then mode
    * 14's wait after a dying, the pass again after a hurt pig
@@ -370,6 +374,7 @@ export const createState = (
   settle: null,
   settleOwed: false,
   missed: null,
+  passOwed: false,
   hurtWatch: null,
   selection: null,
   visited: null,
