@@ -137,7 +137,7 @@ test("#1075 R3: the crate is born with its centre at the pig's body centre, a cr
     false,
     () => pig,
     () => {
-      throw new Error('the ladder's crate is not let down by parachute here, a [gap] of docs/facts/thrown-crate.md')
+      throw new Error("the ladder's crate is not let down by parachute here, a [gap] of docs/facts/thrown-crate.md")
     },
     () => {
       throw new Error("the ladder's crate stands where the pig does, not on a sampled ground")
