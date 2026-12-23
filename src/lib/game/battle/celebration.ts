@@ -11,7 +11,9 @@
 //   and nobody else. One inside a building or a vehicle draws its clip too.
 // - **What each does**: `Pig::React(5)` empties the hand and the weapon channel
 //   (0x472430..0x47244B) and draws one of thirteen clips, looped
-//   (lib/game/turnReact.ts, `celebration`): one draw a pig.
+//   (lib/game/turnReact.ts, `celebration`). One draw a pig here: the exe's
+//   next one, for the face the clip starts on (0x4735E0), is off the battle's
+//   stream, as every face's is (docs/facts/animation.md).
 //
 // What becomes of the clip after that is the standing state's
 // (lib/game/battle/dress.ts, `dressEnding`).

@@ -153,7 +153,8 @@ export const dressBystanders = (core: BattleCore, acting: Pig): void => {
  * raises the flinch in every mode under 0xB, mode 2 among them (0x471DD7), and
  * the standing arm takes it before the stand (0x46EE8C). Its own side's pig
  * turns to it, plays the mutter's clip once and stands about from then on
- * (0x46F083..0x46F11E; lib/game/flinch.ts). An acting pig that is gone runs no
+ * (0x46F083..0x46F11E); whom it leaves alone is lib/game/flinch.ts's and
+ * lib/game/battle/flinch.ts's. An acting pig that is gone runs no
  * update past its state (0x46CBF9), and raises nothing.
  */
 export const dressEnding = (core: BattleCore, acting: Pig): void => {

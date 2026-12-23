@@ -129,7 +129,9 @@ setter does. Code: `src/lib/game/clipNoiseRows.ts` (the rows),
   game, a tie's all, and the sides still in otherwise: the computer's after a
   loss, nobody's with nobody left. Not all of them go on: the flinch runs in END OF GAME
   too (0x471DD7), so a winner within 0x400 of the acting pig, on its side, turns
-  to it, plays clip 0x36 once and stands about (0x46F083..0x46F11E). The acting
+  to it, plays clip 0x36 once and stands about (0x46F083..0x46F11E); one that is
+  sick or hidden goes on (0x471DB9..0x471DCB), and so does each beside a pig in a
+  vehicle other than AMLAUNCH and CARRY (0x46F061..0x46F07D). The acting
   pig is by then the next side's still in, on the pig that last played for it
   (0x4965D0), and the last to play in the score game. In
   `lib/game/battle/celebration.ts` and `dressEnding` of
