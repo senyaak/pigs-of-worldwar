@@ -44,11 +44,12 @@
   - **The lower edge is a step up**: 81 over the foot of a 45° piece 512 wide,
     within the step-up's 128 (0x478EF9..0x4790D4), so CAMP's and ISLAND's ramps
     are walked. On the two 256 wide, `M1S_ST01` and `STS_ST01`, it is 171 over the
-    foot, and **no pig walks up one**: it has to jump. So the upper floors of
-    ICEFLOW's (and DEMO2's) house and SEPIA1's, whose one way up is that step, are
-    out of a walk's reach; from the step's upper edge the floor is 224 up, more
-    than a jump's 213. `[measured]` by a throwaway flood of the pieces' surroundings on
-    the 61 maps and a sweep of jumps.
+    foot, and **no pig walks up one: it is jumped onto**, and a running jump from
+    it reaches the floor above, 224 over its upper edge in ICEFLOW's (and DEMO2's)
+    house and in SEPIA1's. `[measured]` by a throwaway flood of the pieces'
+    surroundings on the 61 maps and a sweep of running jumps off the step.
+    `[gap]` The remake's jump rises 213 and the exe's about 262, by the launch at
+    0x46C1E7..0x46C1F8, so fewer of those jumps get there than in the exe: #1701.
   - **There is nothing under the slope but the plank.** A pig walks beneath it as
     far as its head goes, and a wall or a pillar under one stands like any other
     (`movement/sweep.md`, 0x406BB0: every box is tested). A roof's plank reaches
@@ -57,9 +58,11 @@
   - **What is pushed back goes out along the face it met**: a point by
     `movement/box-point.md` (0x405F00, 0x4053F0, 0x405190; `boxEntry`), and
     straight up when it was inside already; a pig's box by `movement/box-box.md`
-    (0x403320; `contactNormal`). A round's and a lob's whole step is tested
-    (`movement/sweep-point-mover.md`), so none passes through a plank it is longer
-    than. `[gap]` A lob still bounces off it as off level ground: #1581.
+    (0x403320; `contactNormal`). The whole step of a point is tested
+    (`movement/sweep-point-mover.md`), so no bullet, missile or contact round
+    passes through a plank thinner than its step. `[gap]` A lob does: a plank it
+    meets gives it back its height alone (`settle` in `lib/game/lobs.ts`), so a
+    grenade thrown at a ramp flies on through it: #1581.
   - `[gap]` A hull against it by the exe's own composition of the two turns,
     short of the high end or inside the side: #942.
   - **Standing on a walkway is open footing, and it is not the ground.** CAMP's

@@ -28,8 +28,9 @@
 // collider:
 //
 // - the map's solid records, the remake's collision world (lib/game/obstacles.ts):
-//   upright boxes, walkways included. The ground is not one of them: the
-//   landscape never stops a hull;
+//   boxes, walkways included, upright but for a tilted ramp, step or roof piece,
+//   whose box is a turned plank (lib/game/ramps.ts). The ground is not one of
+//   them: the landscape never stops a hull;
 // - ANOTHER VEHICLE as its own kind's box, turned and leaned as it stands
 //   (`HULL_SHAPES`), not its record's: the vehicle constructor resizes its one
 //   collider into that box (0x499CB7..0x499D88), and the sweep meets it as a
