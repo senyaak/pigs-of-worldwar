@@ -434,6 +434,20 @@ test.describe('#737 R5 EJECT picks a phantom', () => {
     expect(scene.heard.filter((event) => event.kind === 'shot')).toEqual([{ kind: 'shot', pig: phantom.id, skill: 60 }])
   })
 
+  test('WHEN it is in the air THEN it has no crouch: clip 7 starts at its first marker', { tag: '@nodata' }, () => {
+    const scene = withPhantom({ x: 600, z: 0 }, -Math.PI / 2)
+    const [driver, phantom] = scene.pigs
+    scene.tumbles.fling(phantom, { vx: 0, vy: -300, vz: 0 })
+    scene.tumbles.update(FRAME)
+    expect(scene.tumbles.aloft(phantom)).toBe(true)
+    const { x } = phantom.position
+    expect(scene.ejects.begin(driver)).toBe(true)
+    // exe: 0x469F31..0x469F55 — EJECT hands it 60 with its flags as they are
+    // (0x46A45A..0x46A46C), and the IN arm puts the cursor on event 68.
+    step(scene)
+    expect(phantom.position.x, 'gliding at once').toBeLessThan(x)
+  })
+
   test('WHEN its door scan names nothing THEN nothing happens and it stays on the list, where the exe crashes', { tag: '@nodata' }, () => {
     const scene = withPhantom({ x: 5000, z: 0 }, 0)
     const [driver, phantom] = scene.pigs

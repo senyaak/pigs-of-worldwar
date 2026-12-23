@@ -116,8 +116,10 @@ export interface Ejects {
    * **A carrier driven into a pig of its side picks it up** (lib/game/ram.ts):
    * the pig is handed 60 with the carrier for its vehicle and fired
    * (0x478241, 0x4782B0..0x4782BD), the vehicle IN arm, so it climbs aboard from
-   * where it was touched. The crouch first, unless it was in the air (0x469F31..
-   * 0x469F55). No test of the carrier's room: the arm lists it with none
+   * where it was touched. **The crouch first, in the air too**: the arm's test of
+   * a pig in the air (0x469F31..0x469F55) reads two flags the pick-up has just
+   * lowered (0x47825F, 0x47827D), so one caught in the air hangs there through
+   * it, its flight stilled (0x478247, 0x47824E). No test of the carrier's room: the arm lists it with none
    * (0x469FBA). It makes no sound of its own, where EJECT's does (0x46A4A3).
    */
   climbIn(pig: Pig, carrier: Building): void
@@ -128,7 +130,7 @@ export interface Ejects {
    * top of one (lib/game/battle/waits.ts). */
   live(): number
   /** Whether this pig is climbing IN: its body is out of the physics
-   * (0x46A0ED; lib/game/battle/doorCut.ts, `climbingIn`). */
+   * (0x46A0ED; lib/game/battle/bodies.ts, `climbingIn`). */
   climbingIn(pig: Pig): boolean
   /** Whether this pig is on its way out or in: the glide has its place
    * (lib/game/standingWedge.ts leaves it to the glide). */
@@ -150,9 +152,9 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
   const glides: Glide[] = []
 
   /** The vehicle IN arm for a pig that is not the acting one, from where it is
-   * (0x469F21..0x46A0ED). */
-  const climbIn = (pig: Pig, mount: Building): void => {
-    const inTheAir = parts.tumbles.aloft(pig)
+   * (0x469F21..0x46A0ED). `inTheAir` is what its test 0x469F31..0x469F55 finds:
+   * such a pig has no crouch, and glides at once. */
+  const vehicleIn = (pig: Pig, mount: Building, inTheAir: boolean): void => {
     // Out of its flight: the arm takes the body out of the physics (0x46A0ED).
     parts.tumbles.drop(pig)
     const loco = createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
@@ -174,14 +176,15 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
     if (named === null) return false
     const mount = indoors.mount(named)
     if (mount === null) throw new Error(`eject: pig ${pig.id} names vehicle ${named}, which is off the map`)
-    climbIn(pig, mount)
+    // Its flags are as they were: nothing on EJECT's way there writes them.
+    vehicleIn(pig, mount, parts.tumbles.aloft(pig))
     // …and the arm's own sound, once `Pig::Fire` has come back (0x46A4A3).
     emit({ kind: 'pigEjected', pig: pig.id, building: carrier.id })
     return true
   }
 
   return {
-    climbIn,
+    climbIn: (pig, carrier) => vehicleIn(pig, carrier, false),
     begin(acting) {
       const carrier = indoors.inside(acting)
       if (!carrier || carrier.mount !== 'vehicle') return false

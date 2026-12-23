@@ -14,18 +14,21 @@ import { expect, test } from '@playwright/test'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import { BEAT_QUIET_FRAMES } from '../src/lib/game/aftermath'
-import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS, fromExeFrames } from '../src/lib/game/ballistics'
 import { ActionPress } from '../src/lib/game/battle/actionKey'
 import { NO_BODY } from '../src/lib/game/body'
 import { INOUT_CLIP } from '../src/lib/game/buildings'
 import type { ClipFrames } from '../src/lib/game/clipPose'
+import { DOOR_FROM } from '../src/lib/game/doorway'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { lobOf } from '../src/lib/game/grenade'
 import { copyLocomotion } from '../src/lib/game/locomotion'
+import { PHASE_UNITS } from '../src/lib/game/melee'
 import { SKILL } from '../src/lib/game/skills'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -84,10 +87,12 @@ interface Setting {
   waterPast?: number
   /** Wall everywhere past this far from the mount. */
   wallPast?: number
+  /** The ground's height, up; flat 0 without it. */
+  ground?: (x: number, z: number) => number
 }
 
 /** The acting pig 600 off the mount's middle, facing it, its turn running. */
-const scene = ({ name, computer = false, waterPast = Infinity, wallPast = Infinity }: Setting): Scene => {
+const scene = ({ name, computer = false, waterPast = Infinity, wallPast = Infinity, ground = () => 0 }: Setting): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['acting', 'friend'] },
@@ -103,17 +108,16 @@ const scene = ({ name, computer = false, waterPast = Infinity, wallPast = Infini
   const [acting, friend] = game.players[0].pigs
   // Enough points to live through its own charge.
   for (const pig of [acting, friend]) pig.health = 5000
-  const flat = (): number => 0
   const bus = createBus()
   const heard: BattleEvent[] = []
   bus.on((event) => heard.push(event))
-  const query = terrain(flat)
+  const query = terrain(ground)
   query.isWater = (x, z) => Math.hypot(x, z) > waterPast
   query.walkable = (x, z) => Math.hypot(x, z) <= wallPast
   const engine = createEngine({
     world: {
       game,
-      blocks: terrainBlocks(flat),
+      blocks: terrainBlocks(ground),
       terrainArt: [],
       objects: [mount(name)],
       clips: CLIPS,
@@ -256,6 +260,44 @@ test.describe('R2 a carrier driven into a pig of its side', () => {
     one.step(5)
     const on = engine.indoors.all()[0].box
     expect(Math.hypot(on.x - stood.x, on.z - stood.z)).toBeGreaterThan(0)
+  })
+
+  test('WHEN he is touched in the air THEN he hangs there through the crouch, and is inside no sooner', { tag: '@nodata' }, () => {
+    const one = scene({ name: 'CARRY' })
+    const { engine, acting, friend } = one
+    seat(one)
+    friend.position = { x: Math.sin(acting.heading) * 700, y: 0, z: Math.cos(acting.heading) * 700 }
+    engine.battle.fling(friend, { vx: 0, vy: -1500, vz: 0 })
+    engine.battle.setIntent(1, 0, true)
+    one.until('touched', () => engine.indoors.occupants(MOUNT_ID) === 2, 100)
+    const { x, y, z } = friend.position
+    expect(y, 'off the ground').toBeLessThan(-50)
+    // exe: 0x47825F, 0x47827D — the pick-up lowers the two flags the IN arm's
+    // test of a pig in the air reads (0x469F31..0x469F55), so clip 7 plays from
+    // its start: the glide begins at its event 68, phase 1950.
+    const steps = one.until('the glide has begun', () => friend.position.x !== x || friend.position.z !== z)
+    expect(steps * STEP_SECONDS).toBeGreaterThan((DOOR_FRAMES * FRAME_SECONDS * DOOR_FROM) / PHASE_UNITS - SLACK)
+    const rest = one.until('aboard', () => engine.indoors.inside(friend) !== null)
+    expect((steps + rest) * STEP_SECONDS).toBeGreaterThan(DOOR_FRAMES * FRAME_SECONDS - SLACK)
+    expect((steps + rest) * STEP_SECONDS).toBeLessThan(DOOR_FRAMES * FRAME_SECONDS + SLACK)
+  })
+
+  test('WHEN the carrier stops against him on a slope THEN it settles onto its ground while he climbs', { tag: '@nodata' }, () => {
+    const one = scene({ name: 'CARRY', ground: (_, z) => -Math.max(0, z - 200) * 0.3 })
+    const { engine, friend } = one
+    const [hull] = engine.indoors.all()
+    // At the wheel, the hull points along z: down the slope, and at him.
+    seat(one)
+    friend.position = { x: 0, y: 0.3 * 900, z: 1100 }
+    engine.battle.setIntent(1, 0, true)
+    one.until('touched', () => engine.indoors.occupants(MOUNT_ID) === 2, 200)
+    engine.battle.setIntent(0, 0, false)
+    one.until('settled', () => !hull.lean.settling, 50)
+    expect(engine.indoors.inside(friend), 'he still climbs').toBeNull()
+    // exe: 0x46A0ED, 0x406A3C..0x406A42 — his body is out of the physics from the
+    // climb's first frame, so the settle's gather (0x49D679) meets no pig and
+    // counts the ground (0x49E337).
+    expect(hull.onGround).toBe(true)
   })
 
   test('WHEN the four seconds end while he climbs THEN the turn ends after the blast, and he is aboard', { tag: '@nodata' }, () => {
@@ -475,7 +517,8 @@ test.describe('R5 FIRE and EJECT', () => {
     // exe: 0x494882 — the charge is parked and neither a jetpack nor a guided
     // missile: the shot arm returns, whichever mode the game is in.
     one.fire()
-    one.step()
+    // Past a whole battle frame, so that the press is read.
+    one.step(Math.ceil(FRAME_SECONDS / STEP_SECONDS))
     expect(engine.grenades.live(), 'the charge is left alone').toBe(1)
     const after = one.heard.slice(heard).map((event) => event.kind)
     expect(after).not.toContain('skillUsed')
@@ -486,6 +529,11 @@ test.describe('R5 FIRE and EJECT', () => {
 
   test('WHEN FIRE is pressed in a jump THEN nothing', { tag: '@nodata' }, () => {
     const one = planted({ name: 'SHELTER' })
+    // Past the charge's arming, which would turn a press away by itself
+    // (0x435BB3..0x435BC0).
+    const row = lobOf(SKILL.TNT)
+    if (row === null) throw new Error('TNT has no row')
+    one.step(Math.ceil(fromExeFrames(row.arming) / STEP_SECONDS))
     one.engine.battle.jump()
     one.until('off the ground', () => one.engine.battle.view().loco.airborne !== null)
     nothing(one)

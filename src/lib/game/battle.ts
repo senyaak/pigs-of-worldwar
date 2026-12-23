@@ -42,7 +42,8 @@ import type { PressCut } from './pressCamera'
 import { pressTicks } from './pressView'
 import { airDrop, answerContact, fling, motionOf, spin, still, wallAtTurnStart } from './battle/flight'
 import { inTheDoor } from './battle/doorClip'
-import { climbingIn, doorAfterBlow } from './battle/doorCut'
+import { climbingIn } from './battle/bodies'
+import { doorAfterBlow } from './battle/doorCut'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
@@ -602,7 +603,7 @@ export interface Battle {
    */
   aloft(pig: Pig): boolean
   /** Whether this pig is climbing in, its body out of the physics, and so out of
-   * every blast's sweep (lib/game/battle/doorCut.ts, `climbingIn`). */
+   * every blast's sweep (lib/game/battle/bodies.ts, `climbingIn`). */
   climbingIn(pig: Pig): boolean
   /** What a pig in the air makes of every other it touches, its flight just stepped
    * (lib/game/battle/pigMeeting.ts). */

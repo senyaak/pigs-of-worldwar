@@ -247,11 +247,18 @@ during a climb in). `lib/game/battle/doorCut.ts`; spec `unit/climbHit.spec.ts`.
   climb and its wait forever. `doorThroughBlow` in `lib/game/battle/doors.ts`.
 - `[gap]` A crate the carrier is thrown into belongs to the phantom heading its
   list: the remake's vehicles do not take crates yet, #609.
-- `[gap]` The IN arm's bit 0 keeps a climber out of every sweep. The remake asks
-  for a blast, a gun's round, a fire-rain droplet and a gas cloud
-  ([weapons/gas.md](weapons/gas.md)), and not for the ram, a pig thrown into it
-  or a turning building
+- `[exe]` **…nor does a hull, a turning building, a loose piece, a thrown pig or
+  one walking home meet a climber**, by the same bit (0x406A3F): the acting pig at
+  a door, a chum a carrier picked up and EJECT's phantom alike. So the carrier a
+  chum climbs into settles onto its ground through him. `outOfPhysics` in
+  `lib/game/battle/bodies.ts`; `unit/climbingBody.spec.ts`,
+  `unit/plantedChargeModes.spec.ts`.
+- `[gap]` A lob, a guided or a homing missile, a jetpack's pack and what comes
+  down under a canopy still meet a climber
   ([#1498](https://github.com/senyaak/pigs-of-worldwar/issues/1498)).
+- `[gap]` Another pig's plain fall throws only the acting pig out of its climb in
+  here: a chum a carrier picked up and EJECT's phantom, whom 0x47D800 takes the
+  same way, climb on (#908 has the rest of 0x47D800).
 - `[gap]` A pig climbing out stays in the remake's sweeps, a blast's and a gas
   cloud's among them. In the exe the OUT arm leaves bit 0 up (vehicle 0x469EEF,
   `objects/ai-vehicle-out.md`; building 0x46A1F5) and the clip's end takes it
