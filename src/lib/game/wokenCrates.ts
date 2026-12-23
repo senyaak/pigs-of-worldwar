@@ -29,7 +29,10 @@
 //   its kit refuses it (slot +0x54, 0x4664F0, `objects/vehicle-touch.md` § On the
 //   ground); a refused crate comes off the pig as off a wall
 //   (`movement/prop-meets-pig.md`);
-// - **anything else at rest** — a building, a prop, another pickup, a vehicle — only
+// - a **vehicle**, parked or driven, takes it for the acting pig if that one is aboard,
+//   and otherwise it blows up (lib/game/battle/hullCrates.ts); so does the ambient
+//   airship, which nobody is aboard of;
+// - **anything else at rest** — a building, a prop, another pickup — only
 //   turns it aside: it hardly bounces, and on a roof the world's rest rule puts it to
 //   sleep (0x415460; lib/game/restRule.ts).
 //
@@ -48,8 +51,7 @@
 // The pickup itself — what it holds, where everything else finds it — is the
 // scenery's (lib/game/scenery.ts); this is its body on the move.
 //
-// `[gap]` A vehicle it runs into blows it up or takes it for the pig aboard (#814);
-// another awake body is passed through (#1345), a
+// `[gap]` Another awake body, a hull in the air among them, is passed through (#1345), a
 // projectile among them (#929); what stands on it when it is woken is not told
 // (0x4A9800, #939); a pig under a canopy is passed by (#1586).
 //
@@ -60,6 +62,7 @@ import { FRAME_SECONDS } from './ballistics'
 import type { Emit } from './events'
 import type { Pig } from './game'
 import type { FlightBody, FlightGround } from './hullFlight'
+import type { Building } from './indoors'
 import type { Oriented, Vec } from './orientedBox'
 import type { MapObject } from '../formats/pog'
 import { betweenProps, propBoxAt, stepProp, wakeProp } from './propBody'
@@ -110,6 +113,12 @@ export interface WokenCrate {
   sinking: number
 }
 
+/** Something at rest that one can meet. */
+export interface CrateSolid extends FlightBody {
+  /** The vehicle it is, or null. */
+  vehicle: Building['id'] | null
+}
+
 export interface WokenCrateWorld {
   ground: FlightGround
   /** Whether (x, z) is in water, `IsInWater` (lib/game/terrain.ts,
@@ -123,7 +132,7 @@ export interface WokenCrateWorld {
   sweepable(): readonly (PickupBody & Pick<SweptPickup, 'hung'>)[]
   /** Everything else at rest within `reach` of a point: the map's boxes and the
    * other pickups. */
-  solids(at: Vec, reach: number): readonly FlightBody[]
+  solids(at: Vec, reach: number): readonly CrateSolid[]
   /** Every pig it can meet, one in the air to be pushed off as well
    * (lib/game/battle/loosePigs.ts). */
   pigs(): readonly PigNear[]
@@ -137,6 +146,8 @@ export interface WokenCrateWorld {
   /** This pig has run into it, or it into the pig: whether the pig took it
    * (lib/game/scenery.ts, `metInPassing`). */
   met(id: MapObject['id'], pig: Pig['id']): boolean
+  /** …or this vehicle: whether the pickup is gone (lib/game/battle/hullCrates.ts). */
+  metVehicle(id: MapObject['id'], vehicle: Building['id']): boolean
   /** It lies where it last moved to (lib/game/scenery.ts, `land`). */
   landed(id: MapObject['id']): void
   /** It sank out of sight: gone (lib/game/scenery.ts, `lose`). */
@@ -274,6 +285,12 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
     if (bodies.length > 0) world.touched(id)
     if (bodies.length > 0 || ground !== null) one.unswept = false
     for (const pig of pigs) if (bodies.includes(pig) && world.met(id, pig.id)) return true
+    for (const solid of solids) {
+      if (solid.vehicle === null || !bodies.includes(solid)) continue
+      // Where the step has it is where it goes up.
+      show(one, body)
+      if (world.metVehicle(id, solid.vehicle)) return true
+    }
     if (ground !== null) return land(one, ground)
     if (rests(one)) return stop(one)
     if (Math.abs(Math.trunc(body.x)) > THROWN_LIMIT || Math.abs(Math.trunc(body.z)) > THROWN_LIMIT) {

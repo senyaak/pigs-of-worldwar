@@ -34,8 +34,9 @@
   parameter row 13 (`effects/rows.md` § Row 13, the bytes from 0x4D692B): a
   slowing ring on the first frame, two more on the third and the sixth, in
   orange to amber with no lift, and three small bursts of grey and amber
-  specks on the first frame that neither rise nor spread. Built as
-  `ROCKET_EFFECT` (`lib/game/effects.ts`).
+  specks on the first frame that neither rise nor spread. The rings show an eye
+  over them nothing ([effects.md](../effects.md)), so from over the burst it is
+  the specks alone. Built as `ROCKET_EFFECT` (`lib/game/effects.ts`).
 - `[gap]` **On the ground it bursts on the ground's face**, not lifted by its
   box: senyaak/pigs-of-worldwar#847. **One that meets nothing** ends where the
   exe ends it, at the sky's top or the map's edge ([round-life.md](round-life.md)),

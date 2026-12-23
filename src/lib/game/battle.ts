@@ -51,6 +51,7 @@ import { worldBeat } from './battle/worldBeat'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { offerSelection, selectionBeat } from './battle/selection'
 import { pigMetByLob } from './battle/lobbedPig'
+import { vehicleMeetsPickup } from './battle/hullCrates'
 import { dropPig, pigsNearPieces } from './battle/loosePigs'
 import { meetPigs } from './battle/pigMeeting'
 import { awakeCount } from './battle/awake'
@@ -88,6 +89,7 @@ import type { SelectionInput } from './selectPig'
 import type { Heals } from './healing'
 import type { Hides } from './hide'
 import type { Building, Indoors } from './indoors'
+import type { Pickup } from './pickups'
 import type { Jetpack } from './jetpack'
 import type { Guided } from './guided'
 import type { Homing } from './homing'
@@ -642,6 +644,9 @@ export interface Battle {
    * dropped (lib/game/battle/loosePigs.ts). */
   pigsNearPieces(): PigNear[]
   dropPig(id: Pig['id']): void
+  /** A pickup on the move has met this vehicle (lib/game/battle/hullCrates.ts): whether
+   * it is gone. */
+  vehicleMeetsPickup(vehicle: Building['id'], pickup: Pickup['id']): boolean
   /** A pig's body as a thrown lob meets it (lib/game/battle/lobbedPig.ts). */
   pigMetByLob(pig: Pig, lostCanopy: boolean): PigBody | null
   /** How many bodies are awake now (lib/game/battle/awake.ts). */
@@ -878,6 +883,7 @@ export function createBattle(parts: BattleParts): Battle {
     pigsNearPieces: () => pigsNearPieces(core),
     pigMetByLob: (pig, lostCanopy) => pigMetByLob(core, pig, lostCanopy),
     dropPig: (id) => dropPig(core, id),
+    vehicleMeetsPickup: (vehicle, pickup) => vehicleMeetsPickup(core, vehicle, pickup),
     awakeBodies: () => awakeCount(core),
     motion: (pig) => motionOf(core, pig),
     warp(x, z, heading) {

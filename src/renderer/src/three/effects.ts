@@ -7,19 +7,15 @@
 // still coming apart" was a question only a renderer could answer, and the
 // aftermath, the map script and the turn all ask it.
 //
-// The original draws a ring as `[ring+0x84]` quads —
-// thirty-two — spanning the previous angle to the current one, outer radius
-// `[+0x86]` and inner `[+0x86] - [+0x8C]`, both in the **XZ plane** at the
-// effect's own y. It is a shockwave on the horizontal, not a billboard, and
-// the colour is per vertex with alpha 0xff (0x48a0c0).
+// A band's own mesh is `three/ringMesh.ts`.
 //
 // Everything here is game space (Y-down), under the battle's converted root,
 // the same as the pigs and the props.
 
 import * as THREE from 'three'
 import { setByteColour } from './byteColour'
-import { RING_DEAD, RING_SEGMENTS, RING_SWEEP, puffColour, ringBand, ringColour } from '../../../lib/game/effects'
-import type { Effect, Ring } from '../../../lib/game/effects'
+import { RING_DEAD, puffColour } from '../../../lib/game/effects'
+import type { Effect } from '../../../lib/game/effects'
 import type { Cloud } from '../../../lib/game/cloud'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { cloudSprite } from './cloudSprite'
@@ -29,13 +25,11 @@ import { gasSprite } from './gasSprite'
 import { jetSprite } from './jetSprite'
 import { moteSprite } from './moteSprite'
 import type { MoteSprite } from './moteSprite'
+import { buildRing, shapeRing } from './ringMesh'
+import type { RingMesh } from './ringMesh'
 import { streamerMotes } from '../../../lib/game/streamers'
 import type { Mote } from '../../../lib/game/motes'
 import { liveMotes } from '../../../lib/game/particleSlots'
-
-/** Two rings of vertices, one per segment boundary, closing where the exe's
- * angle step leaves off. */
-const VERTS = (RING_SEGMENTS + 1) * 2
 
 /**
  * How big one puff of smoke is drawn, and how much bigger it gets over its
@@ -144,72 +138,6 @@ export interface EffectArt {
   dispose(): void
 }
 
-/** One ring's mesh: a fixed-size strip whose vertices move every frame. */
-interface Band {
-  mesh: THREE.Mesh
-  geometry: THREE.BufferGeometry
-  material: THREE.MeshBasicMaterial
-  position: THREE.BufferAttribute
-}
-
-function buildBand(): Band {
-  const geometry = new THREE.BufferGeometry()
-  const position = new THREE.BufferAttribute(new Float32Array(VERTS * 3), 3)
-  position.setUsage(THREE.DynamicDrawUsage)
-  geometry.setAttribute('position', position)
-  const index: number[] = []
-  for (let s = 0; s < RING_SEGMENTS; s++) {
-    const a = s * 2
-    // Two triangles a segment: outer/inner of this boundary and the next.
-    index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
-  }
-  geometry.setIndex(index)
-  const material = new THREE.MeshBasicMaterial({
-    // The exe writes alpha 0xff and lets the colour itself carry the fade,
-    // which over a dark map means ADDING light rather than covering it.
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide
-  })
-  return { mesh: new THREE.Mesh(geometry, material), geometry, material, position }
-}
-
-/**
- * Lay one ring's vertices out, at the exe's own radius and width: world units,
- * with no scale.
- *
- * The exe adds the radius straight to the effect's position, no matrix involved
- * (`effects/ring.md`, 0x48a0c0), and that world holds the same pig as this one:
- * its models are drawn at half size too (docs/facts/space-and-scale.md, 0x45de90,
- * 0x45e443), and a pig stands 320 in both (`PIG_HEIGHT`, `lib/game/obstacles.ts`).
- * So a bayonet's ring, out to 175 (`effects/melee-and-breaking.md`, row 0x0A), is
- * over half a pig across its radius in both (e2e/002/bayonet-ring.spec.ts).
- */
-function shape(band: Band, one: Ring): void {
-  const { outer, inner } = ringBand(one)
-  const array = band.position.array as Float32Array
-  for (let s = 0; s <= RING_SEGMENTS; s++) {
-    const angle = (s / RING_SEGMENTS) * RING_SWEEP
-    const sin = Math.sin(angle)
-    const cos = Math.cos(angle)
-    const at = s * 6
-    array[at] = one.x + cos * outer
-    array[at + 1] = one.y
-    array[at + 2] = one.z + sin * outer
-    array[at + 3] = one.x + cos * inner
-    array[at + 4] = one.y
-    array[at + 5] = one.z + sin * inner
-  }
-  band.position.needsUpdate = true
-  band.geometry.computeBoundingSphere()
-  setByteColour(band.material.color, ringColour(one))
-  // Nothing in the exe fades the alpha — the colour going dark IS the fade —
-  // but an additive band never quite leaves, so the last tenth of the life
-  // takes it out. The remake's own, and the only line here that is.
-  band.material.opacity = Math.min(1, (RING_DEAD - one.age) / (RING_DEAD * 0.1))
-}
-
 /**
  * The blob a puff is painted with: a soft radial fade on a canvas.
  *
@@ -240,7 +168,7 @@ export function buildPuffTexture(): THREE.CanvasTexture {
 export function createEffectArt(root: THREE.Object3D, height: () => number): EffectArt {
   /** One band per ring on screen, kept and reused: a hit makes two or three
    * and a battle never has many at once. */
-  const bands: Band[] = []
+  const bands: RingMesh[] = []
   /** …and one sprite per puff, the same way. */
   const puffs: THREE.Sprite[] = []
   /** …and one per sprite of a fireball, of which there are a hundred and
@@ -263,9 +191,9 @@ export function createEffectArt(root: THREE.Object3D, height: () => number): Eff
   let drawnGas: DrawnGas[] = []
   const puffTexture = buildPuffTexture()
 
-  const bandAt = (i: number): Band => {
+  const bandAt = (i: number): RingMesh => {
     while (bands.length <= i) {
-      const band = buildBand()
+      const band = buildRing()
       root.add(band.mesh)
       bands.push(band)
     }
@@ -384,7 +312,7 @@ export function createEffectArt(root: THREE.Object3D, height: () => number): Eff
       for (const one of effect.rings) {
         const band = bandAt(i++)
         band.mesh.visible = true
-        shape(band, one)
+        shapeRing(band, one)
       }
       for (const one of effect.smoke) {
         const sprite = puffAt(p++)

@@ -446,6 +446,10 @@ export interface DebugParts {
   /** Take every ground mark off the picture, or put them back; it stays until
    * put back (e2e/002/hoofprints.spec.ts). */
   paintGroundMarks: (live: boolean) => void
+  /** Take the sky, the ground and the water off the picture, or put them back: a ring
+   * is seen from below, where the map would hide it, and its light is told on the one
+   * flat colour behind the scene (e2e/002/ring-side.spec.ts). */
+  paintMap: (live: boolean) => void
   water: () => { drawn: boolean; green: boolean }
   paintWater: (live: boolean) => void
   /** The tiles wearing the mine ground: what the side whose turn it is can see of
@@ -883,6 +887,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** The prints the hooves leave (lib/game/groundMarks.ts). */
       groundMarks: () => parts.groundMarks(),
       paintGroundMarks: (live: boolean) => parts.paintGroundMarks(live),
+      paintMap: (live: boolean) => parts.paintMap(live),
       water: () => parts.water(),
       paintWater: (live: boolean) => parts.paintWater(live),
       /** …and the tiles wearing the mine ground for the side whose turn it is: a
