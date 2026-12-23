@@ -13,6 +13,7 @@ import { openGenerated } from '../load'
 import { passLoadingPig } from '../loadingPig'
 import { choose, lightBar, opens, passSides, setSlots } from '../menu'
 import { PregameItem } from '../../src/lib/game/pregameCard'
+import { viewOf } from '../view'
 
 /** The dashboard's canvas over the band's rows, and how high the band stands. */
 interface Strip {
@@ -74,6 +75,8 @@ test('R3, R4, R5 the band, the two greys of its words, the pause over it, and PL
   await expect.poll(async () => (await hud(page)).pregame).toBe(PregameItem.Play)
   await expect.poll(async () => brightest(await strip(page), ...CHOICE).ink).toBeGreaterThan(200)
 
+  // exe: 0x496C47 — the map view's flight.
+  expect(await viewOf(page)).toBe('map')
   const play = await strip(page)
   // The band: half black over nothing else, and nothing of it a row above or below.
   const edge = play.width - 3
@@ -119,6 +122,7 @@ test('R3, R4, R5 the band, the two greys of its words, the pause over it, and PL
   expect(after.pregame).toBeNull()
   await expect.poll(async () => pixel(await strip(page), edge, 1)[3]).toBe(0)
   await landed(page)
+  await expect.poll(() => viewOf(page)).toBe('blade')
   await page.screenshot({ path: 'test-results/pregame-battle.png' })
   expect(app.errors()).toEqual([])
 })
