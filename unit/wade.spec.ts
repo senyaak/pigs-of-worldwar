@@ -104,7 +104,7 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     everyone: () => pigs,
     state,
     drowning,
-    scenery: { obstacles: NO_OBSTACLES, counting: () => false },
+    scenery: { obstacles: NO_OBSTACLES, remaining: () => [], counting: () => false },
     anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
     attack: {
       swallow: () => {
@@ -146,7 +146,8 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     mines: { live: () => 0, bedAll: () => {} },
     corpses: { playing: () => 0, mark: () => {}, takeSpin: () => 0 },
     numbers: { live: () => 0 },
-    airDrops: { falling: () => 0 },
+    airDrops: { falling: () => 0, live: () => [] },
+    computer: () => false,
     training: false,
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.
@@ -425,7 +426,7 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     everyone: () => pigs,
     state,
     drowning,
-    scenery: { obstacles: NO_OBSTACLES, counting: () => false },
+    scenery: { obstacles: NO_OBSTACLES, remaining: () => [], counting: () => false },
     anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
     attack,
     // What the clock's beat asks after the handback (lib/game/battle/waits.ts
@@ -462,7 +463,8 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     mines: { live: () => 0, bedAll: () => {} },
     corpses: { playing: () => 0, mark: () => {}, takeSpin: () => 0 },
     numbers: { live: () => 0 },
-    airDrops: { falling: () => 0 },
+    airDrops: { falling: () => 0, live: () => [] },
+    computer: () => false,
     training: false,
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.

@@ -26,6 +26,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { hurtPig } from '../src/lib/game/health'
 import { answerDropped, answerPlain } from '../src/lib/game/landing'
+import { MAX_SLOTS } from '../src/lib/game/inventory'
 import { ANIM, copyLocomotion } from '../src/lib/game/locomotion'
 import { PIG_HEIGHT } from '../src/lib/game/obstacles'
 import { SKILL } from '../src/lib/game/skills'
@@ -283,7 +284,8 @@ test.describe('R2 pigs pressed into each other', () => {
     expect(theirs.vx).toBeCloseTo(HOP, 0)
     for (const { vy, vz } of [mine, theirs]) {
       expect(vy).toBeCloseTo(-HOP, 0)
-      expect(vz).toBeCloseTo(0, 0)
+      // …along x but for a 4096th of a turn: half a turn is 0x7FF (0x4BC720, 0x4AE390).
+      expect(Math.abs(vz)).toBeLessThan(HOP * Math.tan((2 * Math.PI) / 4096))
     }
     // exe: 0x47DC5F — the sound at the pig sent off.
     expect(squeals(heard).map(({ at }) => at.x).sort((a, b) => a - b)).toEqual([0, 100])
@@ -347,6 +349,49 @@ test.describe('R3 a pig pressed into an object', () => {
       one.until('the next turn', () => game.currentPig !== acting)
       expect(friend.position.z, name).toBeGreaterThan(320)
     }
+  })
+})
+
+test.describe('a pig dead in the middle of a crate (#1799)', () => {
+  /** A CRATE1 as the exe builds one, 192 by 192 by 256 (`objects/pickup-box.md`), with
+   * a weapon in it, under the friend. */
+  const under: MapObject = {
+    ...thing(CRATE, 'CRATE1', 0, { x: 192, y: 192, z: 256 }),
+    type: 67,
+    z: 3000,
+    contents: { weapon: 1, amount: 2 }
+  }
+
+  test('WHEN the crate has something for it THEN it hops once, straight up, and has it on the way', { tag: '@nodata' }, () => {
+    const one = scene({ objects: [under] })
+    const { game, engine, acting, friend, heard } = one
+    one.endTurn()
+    one.until('the next turn', () => game.currentPig !== acting)
+    const hops = flings(heard, friend)
+    expect(hops).toHaveLength(1)
+    // exe: 0x47DDBC — 32 a frame along the line between the two middles, which is plumb.
+    // Its pitch is 0x3FF and not 0x400: the double at 0x4BC720 is a hair short, and
+    // 0x4AE390 chops (`turns/drop-and-shove.md` § A pig dead in the middle).
+    expect(hops[0].vy).toBeCloseTo(-fromExeSpeed(32), 2)
+    expect(hops[0].vx).toBeCloseTo(fromExeSpeed(32) * Math.sin((2 * Math.PI) / 4096), 6)
+    expect(hops[0].vz).toBeCloseTo(0, 6)
+    // exe: 0x466825, 0x4668AD — on the first step of the hop, whoever's turn it is.
+    expect(heard.filter(({ kind }) => kind === 'collected')).toEqual([expect.objectContaining({ pig: friend.id })])
+    expect(engine.scenery.remaining()).toEqual([])
+  })
+
+  test('WHEN its kit is full THEN the hops lean until it is out, the crate stays, and the next turn comes', { tag: '@nodata' }, () => {
+    const one = scene({ objects: [under] })
+    const { game, engine, acting, friend, heard } = one
+    friend.carrying.length = 0
+    for (let skill = 100; friend.carrying.length < MAX_SLOTS; skill++) friend.carrying.push({ skill, amount: 1 })
+    one.endTurn()
+    one.until('the next turn', () => game.currentPig !== acting)
+    // exe: the pitch 0x3FF leans it along +x and nowhere else, more with every hop.
+    expect(friend.position.x).toBeGreaterThan(96)
+    expect(Math.abs(friend.position.z - 3000)).toBeLessThan(32)
+    expect(flings(heard, friend).length).toBeGreaterThan(1)
+    expect(engine.scenery.remaining()).toHaveLength(1)
   })
 })
 

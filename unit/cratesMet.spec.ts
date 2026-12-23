@@ -1,15 +1,16 @@
 // PHASE 002 (domain) — WHO MEETS A CRATE, WHERE, AND WHAT A FULL KIT MAKES OF IT (#814):
-// a pig walking, one standing under a crate that comes down, and a parked vehicle. Pure,
-// over the headless engine.
+// a pig walking, one thrown (#1799), one standing under a crate that comes down, and a
+// parked vehicle. Pure, over the headless engine.
 //
 // `[exe]` `objects/vehicle-touch.md` § The crate, `skills/full-kit-crate.md`,
 // `movement/pairing.md` (the disasm repo). lib/game/scenery.ts, lib/game/fallingCrates.ts,
-// lib/game/battle/hullCrates.ts, lib/game/wokenCrates.ts. A hull that DRIVES onto a crate
+// lib/game/battle/hullCrates.ts, lib/game/battle/crateMeeting.ts, lib/game/wokenCrates.ts. A hull that DRIVES onto a crate
 // is unit/hullTouches.spec.ts's, a pig under a canopy unit/canopyTouch.spec.ts's.
 
 import { expect, test } from '@playwright/test'
 
 import type { MapObject } from '../src/lib/formats/pog'
+import { fromExeSpeed } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import { crateWorldOf } from '../src/lib/game/crateWorld'
 import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
@@ -22,6 +23,7 @@ import { MAX_SLOTS, UNLIMITED, amountOf } from '../src/lib/game/inventory'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import { PROPOINT_TYPE } from '../src/lib/game/obstacles'
 import { skillFromCrate } from '../src/lib/game/skills'
+import { flingVelocity } from '../src/lib/game/tumble'
 import { terrain, terrainBlocks } from './fixture'
 import { record } from './looseField'
 
@@ -43,6 +45,7 @@ const pickup = (name: string, type: number, contents: MapObject['contents'], x =
 const weaponCrate = (x = 0): MapObject => pickup('CRATE1', 67, { weapon: 1, amount: ROUNDS }, x)
 
 interface Scene {
+  game: Game
   engine: Engine
   acting: Pig
   other: Pig
@@ -50,7 +53,7 @@ interface Scene {
   step(count?: number): void
 }
 
-const field = (objects: MapObject[], computer = false): Scene => {
+const field = (objects: MapObject[], computer: boolean | ((side: number) => boolean) = false): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['acting'] },
@@ -70,14 +73,14 @@ const field = (objects: MapObject[], computer = false): Scene => {
     bus,
     onChanged: () => {},
     query: terrain(flat),
-    computer: () => computer
+    computer: (side) => (typeof computer === 'boolean' ? computer : computer(side))
   })
   const step = (count = 1): void => {
     for (let k = 0; k < count; k++) engine.update(STEP_SECONDS)
   }
   step(30)
   heard.length = 0
-  return { engine, acting: game.players[0].pigs[0], other: game.players[1].pigs[0], heard, step }
+  return { game, engine, acting: game.players[0].pigs[0], other: game.players[1].pigs[0], heard, step }
 }
 
 const count = ({ heard }: Scene, kind: BattleEvent['kind']): number => heard.filter((event) => event.kind === kind).length
@@ -152,6 +155,65 @@ test.describe('R1: a full kit on the ground', () => {
       expect(one.acting.medals - medals, `computer: ${computer}`).toBe(computer ? 0 : 1)
       expect(lies(one)).toBe(computer)
     }
+  })
+})
+
+test.describe('a pig in the air and a crate that lies (#1799)', () => {
+  /** This pig thrown from 500 short of the crate, across it and past it. */
+  const across = (one: Scene, pig: Pig): void => {
+    if (pig === one.acting) one.engine.battle.warp(-500, 0, 0)
+    else Object.assign(pig.position, { x: -500, y: 0, z: 0 })
+    one.engine.battle.fling(pig, flingVelocity(fromExeSpeed(100), Math.PI / 2))
+  }
+
+  test('WHEN a thrown pig flies into it THEN that pig has it, whoever\'s turn it is', { tag: '@nodata' }, () => {
+    const one = field([weaponCrate()])
+    across(one, one.other)
+    until(one, () => !lies(one))
+    // exe: 0x466788..0x466825 — any pig, in any state, its own turn not asked; 0x4668AD.
+    expect(one.heard).toContainEqual(expect.objectContaining({ kind: 'collected', pig: one.other.id }))
+    expect(one.engine.battle.aloft(one.other), 'on its way').toBe(true)
+    expect(amountOf(one.other.carrying, HELD)).toBe(ROUNDS)
+  })
+
+  test('…the acting one too, thrown once its turn is over', { tag: '@nodata' }, () => {
+    const one = field([weaponCrate()])
+    one.engine.battle.warp(-500, 0, 0)
+    one.game.hurryTurn(STEP_SECONDS)
+    one.step(3)
+    expect(one.engine.battle.situation().locked, 'nobody drives').toBe(true)
+    across(one, one.acting)
+    until(one, () => !one.engine.battle.aloft(one.acting))
+    expect(one.heard).toContainEqual(expect.objectContaining({ kind: 'collected', pig: one.acting.id }))
+  })
+
+  test('…and with fifteen skills it does not, a promotion point only if the computer has that pig', { tag: '@nodata' }, () => {
+    const full = field([weaponCrate()])
+    fill(full.other, 3)
+    across(full, full.other)
+    until(full, () => !full.engine.battle.aloft(full.other))
+    // exe: 0x466851..0x466880.
+    expect(lies(full)).toBe(true)
+    expect(amountOf(full.other.carrying, HELD)).toBe(3)
+
+    for (const side of [0, 1]) {
+      const one = field([pickup('PROPOINT', PROPOINT_TYPE, { weapon: 1, amount: 1 })], (each) => each === side)
+      fill(one.other)
+      across(one, one.other)
+      until(one, () => !one.engine.battle.aloft(one.other))
+      // exe: 0x466865..0x466878 — the collector's own side, not the side whose turn it is.
+      expect(lies(one), `the computer has side ${side}`).toBe(side === 1)
+    }
+  })
+
+  test('…and one still coming down is not taken from its place on the ground', { tag: '@nodata' }, () => {
+    const one = field([weaponCrate()])
+    one.engine.airDrops.send(CRATE, -HALF, 2560)
+    across(one, one.other)
+    until(one, () => !one.engine.battle.aloft(one.other))
+    // exe: 0x4078AF..0x407A6C — paired by where the boxes are.
+    expect(one.engine.airDrops.falling(), 'it is not down yet').toBe(1)
+    expect(lies(one)).toBe(true)
   })
 })
 

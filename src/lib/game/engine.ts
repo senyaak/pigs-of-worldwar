@@ -966,9 +966,9 @@ export function createEngine(parts: EngineParts): Engine {
       // The mines are built below and a flight is only stepped inside a step,
       // by which time they exist.
       mines: { tread: (x, z, by) => mines.tread(x, z, by) },
-      // …and what a flight makes of the pigs it meets is the battle's, which knows
-      // whose flight each of them is on. Built further down, like `fling`.
-      meets: (flyer, flight) => battle.meetPigs(flyer, flight),
+      // …and what a flight makes of the crates and the pigs it meets is the battle's,
+      // which knows whose flight each of them is on. Built further down, like `fling`.
+      meets: (flyer, flight) => battle.meetInFlight(flyer, flight),
       // …and a MAD pig the flight throws out of a wall faces the throw
       // (0x46FC85..0x46FCAB): the madness, built below, answers.
       facesThrow: (pig) => madness.loose(pig)

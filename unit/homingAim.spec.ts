@@ -282,8 +282,8 @@ test.describe('R2 place, then fire — the first press puts the target down', ()
     expect(placed.pig).toBe(mark)
     expect(placed.target).toEqual({ x: 0, y: 0, z: 500 })
     expect(aim.target()).toEqual({ x: 0, y: 0, z: 500 })
-    // Straight along +z from the origin is the exe's yaw 0x400.
-    expect(placed.facing).toBeCloseTo(headingOfYaw(0x400), 6)
+    // Straight along +z from the origin is the exe's yaw 0x3FF (0x4BC720, `turns/hop-in-crate.py`).
+    expect(placed.facing).toBeCloseTo(headingOfYaw(0x3ff), 6)
     expect(aim.open()).toBe(false)
     expect(aim.pose()).toBeNull()
     expect(events).toEqual([{ kind: 'targetPlaced', at: { x: 0, y: 0, z: 500 }, pig: mark.id }])
@@ -367,7 +367,7 @@ test.describe('R2 the presses in the fire ladder', () => {
     expect(attack.charging()).toBe(false)
     expect(barks).toBe(0)
     expect(aim.open()).toBe(false)
-    expect(shooter.heading).toBeCloseTo(headingOfYaw(0x400), 6)
+    expect(shooter.heading).toBeCloseTo(headingOfYaw(0x3ff), 6)
     attack.hold(false)
     // The second press is the gauge's: it fills while held…
     attack.press()

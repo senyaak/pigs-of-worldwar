@@ -52,9 +52,9 @@ export interface TumbleWorld {
    * (lib/game/falling.ts → health.ts). */
   training: boolean
   /**
-   * Every other pig this one's flight touches where the step has just put it
-   * (lib/game/battle/pigMeeting.ts). OPTIONAL — a spec about one flight has
-   * nobody to meet.
+   * Every crate that lies and every other pig this one's flight touches where the
+   * step has just put it (lib/game/battle/crateMeeting.ts, pigMeeting.ts).
+   * OPTIONAL — a spec about one flight has nobody to meet.
    */
   meets?: (flyer: Pig, flight: LocomotionState) => void
   /**
@@ -220,7 +220,7 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
         // …and the way it faces: a blast's spin turns it in the air
         // (lib/game/spin.ts), and this is the pig's one owner while it flies.
         pig.heading = state.heading
-        // …and what it makes of every pig it is in now, where it now is.
+        // …and what it makes of every crate and pig it is in now, where it now is.
         world.meets?.(pig, state)
         // Its touch on the landscape finds a mine before anything else is made of
         // it: the pig's ground contact reads the tile first (0x476D62), ahead of
