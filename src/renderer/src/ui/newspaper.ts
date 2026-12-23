@@ -15,7 +15,8 @@ import { trackRows } from './mouseRows'
 import { anyKey } from '../input/bindings'
 import { loadLanguageSprites } from './sprites'
 import type { Sprite } from './sprites'
-import { FRONT_PAGES, PAPER_MS, paperFor } from '../../../lib/game/newspaper'
+import { FRONT_PAGES, PAPER_MS } from '../../../lib/game/newspaper'
+import type { PaperPage } from '../../../lib/game/newspaper'
 import { nationArt } from '../../../lib/game/pigmap'
 import { reportFailure } from '../failures/report'
 
@@ -25,15 +26,8 @@ const PHOTO_AT = { x: 309, y: 111 }
 export interface Newspaper {
   enter(): void
   leave(): void
-  /** The win's numbers: whose paper, how many of the five came through,
-   * what the mission paid, the stepped position, the map just won. */
-  show(
-    nation: number,
-    survivors: number,
-    points: number,
-    newPosition: number,
-    completedMapId: number
-  ): void
+  /** Whose paper, and which photo and story it prints. */
+  show(nation: number, page: PaperPage): void
   /** Whether the three bitmaps are in, so the next frame draws the page. */
   ready(): boolean
   layout: Record<string, never>
@@ -110,13 +104,12 @@ export function initNewspaper(handlers: { onDone: () => void }): Newspaper {
       visible = false
       run(false)
     },
-    show(nation, survivors, points, newPosition, completedMapId) {
+    show(nation, page) {
       front = null
       story = null
       photo = null
       done = false
       shown = performance.now()
-      const page = paperFor(survivors, points, newPosition, completedMapId)
       const frontName = FRONT_PAGES[nationArt(nation)] ?? FRONT_PAGES[0]
       const storyName = `text${page.story}`
       const photoName = `pic${String(page.photo).padStart(2, '0')}`
