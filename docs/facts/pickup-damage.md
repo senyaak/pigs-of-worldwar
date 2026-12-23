@@ -45,7 +45,8 @@ itself, [vehicles/hull-and-crates.md](vehicles/hull-and-crates.md) § The blast)
 ## The look of a lit drum
 
 - `[exe]` **The flash, effect 0x13**: two pale grey glows on one spot that swell, lift and
-  fade in fifteen frames, 0.6 s (0x486EC3, 0x488CB2). It was meant to go on for as long as
+  fade in fifteen frames, 0.6 s (0x486EC3, 0x488CB2). They are 3000 units across at birth
+  and 7400 at the end, so the ground all round whitens. It was meant to go on for as long as
   the drum burns, and does not ([exe-fixes.md](exe-fixes.md)).
 - `[exe]` **A spark, effect 0x0A**: three small grey points on one spot, thrown out level
   at 128 a frame, falling and shrinking for ten frames (0x486DBF, 0x4889F0).
