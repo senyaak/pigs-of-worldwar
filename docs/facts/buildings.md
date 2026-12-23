@@ -166,8 +166,15 @@ whole, for 40 `weapons/cluster.md` § 40 ARTILLERY CLUSTER, and for 42
   - On the list are the pigs that left it without being taken off: one that went
     on into a vehicle, one hurt while it climbed in
     ([doors.md](doors.md)), and a departed player's, taken off the map where it
-    sat (0x499170..0x499198). A pig that dies **inside** is taken off its own
-    mount's list at its death (0x467D54..0x467D7E) and stays dead.
+    sat (0x499170..0x499198).
+  - **A pig that dies inside a mount** is taken off that mount's list, once, and
+    is inside nothing from then on (0x467D54..0x467D7E). So its own mount's
+    break leaves it dead, unless it was on that list twice. Still listed in
+    another, one it went on from, it gets up when that one breaks, from its
+    body: where the mount it died in last seated it (`damage/dying-inside.md`).
+    That mount may have driven on since, and takes no dead pig along, a departed
+    player's either: it seats only the living on its list (0x49A59B, 0x4400CE).
+    In a death match it waits at its spawn point in no mount, and gets up there.
   - **It dies again when the turn ends** (0x467D34, 0x46846B..0x46851F): the
     camera on it, the dying clip, the blast, a second pair of boots on dry
     ground, what it still carries in crates, and a second kill for the pig whose
@@ -181,8 +188,8 @@ whole, for 40 `weapons/cluster.md` § 40 ARTILLERY CLUSTER, and for 42
   - **In a death match, waiting at its spawn point, it is back at once** at full
     health and under no canopy. The point it waited at stays taken to the
     battle's end: only the drop-in lets one go (0x46784B).
-  - `lib/game/revival.ts`, asked by the finish in `lib/game/wreck.ts`; `died` in
-    `lib/game/indoors.ts`, `forget` in `lib/game/corpses.ts`. Specs
+  - `lib/game/revival.ts`, asked by the finish in `lib/game/wreck.ts`; `died`,
+    `departed` and `remove` in `lib/game/indoors.ts`, `forget` in `lib/game/corpses.ts`. Specs
     `unit/deadPutOut.spec.ts`, `unit/airshipBoarding.spec.ts`, and on the canvas
     `e2e/002/dead-pig-put-out.spec.ts`.
 - `[exe]` **With its blast it throws one grey streamer from its own

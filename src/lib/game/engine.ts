@@ -509,12 +509,18 @@ export function createEngine(parts: EngineParts): Engine {
       killed: ({ pig, gibbed, crushed, noShore }) => {
         const one = pigOf(pig)
         if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore))
-        // …and it is off the list of the mount it dies in (0x467D54..0x467D7E),
-        // the overkill's arm aside, which jumps past (0x467CB1..0x467D10) and no
-        // pig inside meets.
+        // …and it is off the list of the mount it dies in and inside nothing, its
+        // body where that mount last seated it (0x467D54..0x467D7E), the overkill's
+        // arm aside, which jumps past (0x467CB1..0x467D10) and no pig inside meets.
         if (one) indoors.died(one)
         // Death sheds the disguise before the dying (the exe's 0x467D87).
         hides.reveal(pig)
+      },
+      // …and a departed side's pig is taken off the map where it sits, its mount
+      // keeping it (0x499170..0x499198).
+      pigRemoved: ({ pig }) => {
+        const one = pigOf(pig)
+        if (one) indoors.departed(one)
       },
       // …and being THROWN sheds it too — every fling in the exe enters the
       // flying state through 0x470C70, whose first act is the unhide.
@@ -936,8 +942,9 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
-  /** …and the dead pig a breaking building gets up again (lib/game/revival.ts). */
-  const revival = createRevival({ game, anim, corpses }, bus.emit)
+  /** …and the dead pig a breaking building gets up again (lib/game/revival.ts).
+   * `indoors` is built below, and only asked once something breaks. */
+  const revival = createRevival({ game, anim, corpses, indoors: { clear: (pig) => indoors.clear(pig) } }, bus.emit)
   /** What is already buried in the ground: the map's MINEFIELDS, which are a bit
    * in a tile rather than anything anybody put there (lib/game/mines.ts). Before
    * the guns and the grenades, because a bullet or a thrown thing sets one off
@@ -983,6 +990,7 @@ export function createEngine(parts: EngineParts): Engine {
       anim,
       query,
       bodies: () => pigs().filter((pig) => !pig.gone && indoors.inside(pig) === null),
+      outside: (pig) => indoors.clear(pig),
       poison: { cure: (pig) => poison.cure(pig) },
       freeze,
       rand: exeRand(random),
@@ -1922,7 +1930,11 @@ export function createEngine(parts: EngineParts): Engine {
 
   const housingOf = (pig: Pig): PigShot['housing'] => {
     const mount = indoors.inside(pig)
-    return mount === null ? null : { health: mountHealth(mount.id), first: indoors.aboard(mount.id)[0] === pig.id }
+    if (mount === null) return null
+    // One dead in there is not drawn and is in no mount: no plate
+    // (0x459B92..0x459BA1).
+    const first = !isDead(pig) && indoors.aboard(mount.id)[0] === pig.id
+    return { health: mountHealth(mount.id), first }
   }
 
   const pigShotOf = (pig: Pig): PigShot => {

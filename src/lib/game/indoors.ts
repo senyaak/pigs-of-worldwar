@@ -147,6 +147,22 @@ interface Doorstep {
    * never seats it (0x49A490; `objects/airship-boarding.md`); null in a mount
    * that does. */
   hangsAt: Point | null
+  /**
+   * What became of one that DIED in here, null while it lives. The entry stays,
+   * because its body stays out of the physics and unseen as a living one's in a
+   * mount is (`damage/dying-inside.md`), until something brings the pig back
+   * (`Indoors.clear`).
+   */
+  dead: {
+    /** Its body: where the last seat left it. A mount seats only the pigs of its
+     * list in state 3 or 4 (0x49A59B..0x49A5A2, 0x4400CE), so it carries a dead
+     * one nowhere. */
+    body: Point
+    /** Whether `[pig+0x170]` still names the mount, and the mount's list still
+     * holds it: a departed side's pig (0x499170..0x499198), not one that was
+     * killed (0x467D7E). */
+    listed: boolean
+  } | null
 }
 
 /**
@@ -177,8 +193,9 @@ export interface PutOut {
   pig: Pig['id']
   /** It sits in the broken mount. */
   seated: boolean
-  /** …or in another mount, whose place it is put out from, or hanging where an
-   * airship was, and that place is its own; null on foot or seated. */
+  /** …or in another mount, whose place it is put out from; or hanging where an
+   * airship was, or dead inside a mount, and then the place is its own body's;
+   * null on foot or seated. */
   mount: Point | null
 }
 
@@ -265,7 +282,8 @@ export interface Indoors {
    * (0x49A5F2..0x49A652): `objects/inside-update.md` § The smoke for a pig
    * inside. `pig.position` keeps the pig's own height, so whatever needs the
    * body of a pig inside asks here. One hanging where an airship was is at its
-   * own place.
+   * own place, and one that died in here stays where it was seated last, wherever
+   * the mount has gone since (`died`).
    */
   seatedAt(pig: Pig): Point | null
   /** Whether this pig hangs in the air where it climbed to a flying airship: in
@@ -323,7 +341,7 @@ export interface Indoors {
    * hill: lib/game/hullSetDown.ts) carries them down or up by as much — `[exe]`
    * the vehicle's per-frame seat puts each pig at the hull's position, every
    * axis (`objects/getting-inside.md` § The angle a pig sits at, 0x49A5F2..
-   * 0x49A64D).
+   * 0x49A64D). A dead one does not ride: the seat asks for state 3 or 4.
    */
   driveTo(building: Building, to: ObstaclePose, everyone: readonly Pig[]): void
   /** …and back out, onto the footing it came from — which is handed back, so
@@ -340,19 +358,26 @@ export interface Indoors {
    * Everything else it might be standing in gives nothing.
    */
   turnStarted(pig: Pig): void
-  /** Whatever the pig is standing in, gone — a pig that just died, or a battle
-   * being torn down. */
+  /** Whatever the pig is standing in, gone — one an airship takes, a dead one
+   * that is back somewhere of its own (lib/game/respawn.ts, lib/game/revival.ts,
+   * lib/game/provingDummies.ts), or a battle being torn down. */
   clear(pig?: Pig): void
   /**
-   * **A pig DIES in here**: off its own mount's list, one place free again.
-   * `[exe]` the dying arm calls the building's remover for state 4 and the
-   * vehicle's for state 3 (0x467D54..0x467D7E), and nothing else does: a pig
-   * that dies on foot stays on every list it was left on, and a departed side's
-   * taken off the map stays on its own (0x499170..0x499198;
-   * `objects/dead-pig-put-out.md`). Where its death plays out is still its
-   * mount's middle (`seatedAt`).
+   * **A pig DIES in here**: off its own mount's list, one place free again, and
+   * inside nothing. `[exe]` the dying arm calls the building's remover for state 4
+   * and the vehicle's for state 3 and clears `[pig+0x170]`
+   * (0x467D54..0x467D7E), and nothing else does: a pig that dies on foot stays on
+   * every list it was left on. Its body stays where the last seat put it, the
+   * mount's middle of that moment (`seatedAt`, `damage/dying-inside.md`), and a
+   * mount it is still listed in puts it out from there (`remove`).
    */
   died(pig: Pig): void
+  /**
+   * **A departed side's pig is taken off the map in here** (0x499170..0x499198,
+   * `objects/dead-pig-put-out.md` § The two deaths that skip the remover): its
+   * mount keeps it, on the list and in `[pig+0x170]`, and seats it no more.
+   */
+  departed(pig: Pig): void
   /**
    * **A building BROKEN**: off the list, so nothing can get into it, turn it or
    * draw it again — and everybody on its occupant list out, in the order they got
@@ -362,8 +387,10 @@ export interface Indoors {
    * out (0x43F68F → 0x46A5B0, `objects/buildings.md` § The finish), and where
    * that is, is lib/game/wreck.ts's (`setOutSpot`). A listed pig that has gone on
    * into another mount is taken off THAT one (0x46A5BA..0x46A5E3,
-   * `objects/building-to-vehicle.md`). A broken vehicle clears every pig's door
-   * scan that names it (0x49A1A0..0x49A1A8). Nothing is announced.
+   * `objects/building-to-vehicle.md`); one that died in that other mount is in
+   * nothing, and is put out from its body (0x46A5C2, 0x46A5F1). A broken
+   * vehicle clears every pig's door scan that names it (0x49A1A0..0x49A1A8).
+   * Nothing is announced.
    */
   remove(id: Building['id']): PutOut[]
 }
@@ -509,6 +536,27 @@ export function createIndoors(
     return step ? mountOf(step.building) : null
   }
 
+  /** Where the body of a pig inside is (`Indoors.seatedAt`). */
+  const bodyInside = (pig: Pig): Point | null => {
+    const step = held.get(pig.id)
+    if (step === undefined) return null
+    const own = step.dead === null ? step.hangsAt : step.dead.body
+    if (own !== null) return { ...own }
+    const mount = mountOf(step.building)
+    return mount === null ? null : mountCentre(seatOf(pig, mount))
+  }
+
+  /** A pig inside is dead: its body stays where it is seated now. False for one on
+   * foot, and for one that was dead in here already. */
+  const layDown = (pig: Pig, listed: boolean): boolean => {
+    const step = held.get(pig.id)
+    if (step === undefined || step.dead !== null) return false
+    const body = bodyInside(pig)
+    if (body === null) throw new Error(`pig ${pig.id} died in mount ${step.building}, which is off the map`)
+    step.dead = { body, listed }
+    return true
+  }
+
   /** The pig's own body origin, which is what the exe's position is (0x46C936). */
   const originOf = (pig: Pig): Point => ({ x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z })
 
@@ -552,12 +600,7 @@ export function createIndoors(
     holder,
     aboard: (id) => listOf(id).map((one) => one.pig),
     inside: insideOf,
-    seatedAt(pig) {
-      const hangs = held.get(pig.id)?.hangsAt ?? null
-      if (hangs !== null) return { ...hangs }
-      const mount = insideOf(pig)
-      return mount === null ? null : mountCentre(seatOf(pig, mount))
-    },
+    seatedAt: bodyInside,
     hanging: (pig) => (held.get(pig.id)?.hangsAt ?? null) !== null,
     reachable(pig) {
       if (held.has(pig.id)) return null
@@ -623,7 +666,8 @@ export function createIndoors(
         footing: step === undefined ? copyLocomotion(footing) : step.footing,
         // The glide takes a pig's place to the mount's body, so where it ends is
         // the body's.
-        hangsAt: hangs ? { ...pig.position } : null
+        hangsAt: hangs ? { ...pig.position } : null,
+        dead: null
       })
       if (hangs) {
         pig.heading = hangHeading(mount)
@@ -655,7 +699,7 @@ export function createIndoors(
       return true
     },
     seat(pig, building, footing) {
-      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing), hangsAt: null })
+      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing), hangsAt: null, dead: null })
       addOccupant(pig, building.id)
       // At the mount's own middle — where the exe's building update seats an
       // occupant (0x4400B0), and where a carrier's passenger rides.
@@ -670,7 +714,8 @@ export function createIndoors(
       building.box.bottom = to.bottom
       for (const rider of everyone) {
         const step = held.get(rider.id)
-        if (!step) continue
+        // The seat asks each pig's state (0x49A59B, 0x4400CE): a dead one stays.
+        if (!step || step.dead !== null) continue
         if (step.building === building.id) {
           seatIn(rider, building)
           rider.position.y += lowered
@@ -726,7 +771,9 @@ export function createIndoors(
     clear(pig) {
       if (pig) {
         const step = held.get(pig.id)
-        if (step) removeOccupant(pig.id, step.building)
+        // One killed in here is off its list already (`died`), and may be on it a
+        // second time.
+        if (step && (step.dead === null || step.dead.listed)) removeOccupant(pig.id, step.building)
         held.delete(pig.id)
       } else {
         held.clear()
@@ -735,7 +782,10 @@ export function createIndoors(
     },
     died(pig) {
       const step = held.get(pig.id)
-      if (step !== undefined) removeOccupant(pig.id, step.building)
+      if (step !== undefined && layDown(pig, false)) removeOccupant(pig.id, step.building)
+    },
+    departed(pig) {
+      layDown(pig, true)
     },
     remove(id) {
       const at = buildings.findIndex((one) => one.id === id)
@@ -747,9 +797,18 @@ export function createIndoors(
       const out: PutOut[] = []
       for (const pig of listed) {
         const step = held.get(pig)
-        if (step === undefined) {
-          // On foot: no remover, a hop from where it stands (0x46A5E8..0x46A7B1).
+        if (step === undefined || out.some((one) => one.pig === pig)) {
+          // On foot, or out of this very list once already: no remover, a hop
+          // from where it stands (0x46A5E8..0x46A7B1).
           out.push({ pig, seated: false, mount: null })
+          continue
+        }
+        if (step.dead !== null) {
+          // Dead in a mount, this one or another: from its body, and off that
+          // mount's list only if it was never taken off (0x46A5BA..0x46A5E3).
+          if (step.dead.listed) removeOccupant(pig, step.building)
+          step.dead.listed = false
+          out.push({ pig, seated: false, mount: { ...step.dead.body } })
           continue
         }
         if (step.building === id) {
@@ -765,7 +824,8 @@ export function createIndoors(
         if (other === null) throw new Error(`pig ${pig} sits in mount ${step.building}, which is off the map`)
         out.push({ pig, seated: false, mount: step.hangsAt ?? mountCentre(other) })
       }
-      // One that died in here is off the list and in nothing now (`died`).
+      // One that died in here has no mount round its body any more: it lies where
+      // it was seated last, on its own.
       for (const [pig, step] of held) if (step.building === id) held.delete(pig)
       // A broken vehicle clears every pig's `[pig+0x310]` that names it
       // (0x49A190, 0x49A1A0..0x49A1A8).

@@ -307,7 +307,7 @@ and a mistake in it stops it. The remake handles every defect the same way
   pass has just killed is got up by its own death's blast, mode 15 waits for a
   dead pig that is alive (0x49197C..0x4919B0), and nothing moves the battle on.
   Whether the exe ever gets there is a race that is not settled
-  (senyaak/pigs-disasm#667), so in the core the watch ends with the pig on its
+  (`objects/dead-pig-put-out.md` § What is still open), so in the core the watch ends with the pig on its
   feet (`watchedDone` in `lib/game/battle/hurtWatch.ts`) and the turn is handed on.
 
   `[exe-fix]` The patch `deadPutOut` makes the putter-out pass over a pig in

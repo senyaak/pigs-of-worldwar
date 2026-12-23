@@ -265,7 +265,8 @@ export function createWrecks(parts: WreckParts): Wrecks {
         // From where it is NOW (0x46A5BA..0x46A7B1): the broken one, the other
         // mount it went on into, or its own feet — a pig that went from a
         // building into a vehicle stays on the building's list
-        // (`objects/building-to-vehicle.md` § Every reader of the building's list).
+        // (`objects/building-to-vehicle.md` § Every reader of the building's list),
+        // and one that died in there lies where it was last seated.
         const from = out.seated
           ? at
           : (out.mount ?? { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z })

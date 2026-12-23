@@ -18,12 +18,16 @@ import type { Corpses } from './corpses'
 import type { Emit } from './events'
 import type { Game, Pig } from './game'
 import { isDead } from './health'
+import type { Indoors } from './indoors'
 import { ANIM } from './locomotion'
 
 export interface RevivalWorld {
   game: Game
   anim: Anim
   corpses: Pick<Corpses, 'forget'>
+  /** The mount it died in, if it did, lets its body go: bit 0 of `[body+0x44]`
+   * down and drawn again (0x46A7B1, 0x46A788; lib/game/indoors.ts, `clear`). */
+  indoors: Pick<Indoors, 'clear'>
 }
 
 export interface Revival {
@@ -37,7 +41,7 @@ export interface Revival {
   revive(pig: Pig): void
 }
 
-export function createRevival({ game, anim, corpses }: RevivalWorld, emit: Emit): Revival {
+export function createRevival({ game, anim, corpses, indoors }: RevivalWorld, emit: Emit): Revival {
   return {
     revive(pig) {
       const waiting = game.waiting(pig)
@@ -45,6 +49,7 @@ export function createRevival({ game, anim, corpses }: RevivalWorld, emit: Emit)
       // Off the scene since its body was gone: one still dying never left it.
       const undrawn = pig.gone || waiting
       corpses.forget(pig)
+      indoors.clear(pig)
       game.takeField(pig)
       pig.dead = false
       pig.gone = false

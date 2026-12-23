@@ -11,6 +11,7 @@ import { expect, test } from '@playwright/test'
 
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
+import type { AiFacts } from '../src/lib/game/ai'
 import { NO_BODY } from '../src/lib/game/body'
 import type { ClipFrames } from '../src/lib/game/clipPose'
 import type { ScoreGame } from '../src/lib/game/deathMatch'
@@ -107,10 +108,13 @@ interface Options {
   tentHealth?: number
   /** A network battle of three machines, this one's side the first. */
   network?: boolean
+  /** The machine plays every side, and what its brain is told lands here. It
+   * never answers. */
+  told?: AiFacts[]
 }
 
 /** Two sides of two; ABLE's turn, its card cut; CHARLIE is the one that dies. */
-const scene = ({ patches = SHIPPED_PATCHES, scoreGame, wet = false, tentHealth, network = false }: Options = {}): Scene => {
+const scene = ({ patches = SHIPPED_PATCHES, scoreGame, wet = false, tentHealth, network = false, told }: Options = {}): Scene => {
   const spot = (x: number, z: number) => ({ x, z, heading: 0, body: NO_BODY })
   const game = new Game(
     {
@@ -168,7 +172,19 @@ const scene = ({ patches = SHIPPED_PATCHES, scoreGame, wet = false, tentHealth, 
     bus,
     onChanged: () => {},
     query,
-    computer: () => false,
+    computer: () => told !== undefined,
+    ...(told === undefined
+      ? {}
+      : {
+          brain: {
+            ask: (facts) => void told.push(facts),
+            answer: () => null,
+            thinking: () => false,
+            drop: () => {},
+            reset: () => {},
+            close: () => {}
+          }
+        }),
     patches,
     ...(network ? { networkGame: true, network: leavePortOf(net) } : {})
   })
@@ -234,6 +250,31 @@ const breakMount = (one: Scene, id: number): void => {
   one.until(`mount ${id} broken`, () => one.heard.some((event) => event.kind === 'wrecked' && event.building === id))
 }
 
+/** The TANK's 150 points gone in four shells of forty (exe: 0x49C6B1). */
+const breakTank = (one: Scene): void => {
+  for (let shell = 0; shell < 3; shell++) {
+    const { box } = mountOf(one, TANK)
+    one.engine.grenades.drop(47, { x: box.x, y: box.top - 60, z: box.z }, 0, 0, 0)
+    one.step(60)
+  }
+  breakMount(one, TANK)
+}
+
+/** CHARLIE from the tent into the TANK, and there it stays: on both lists
+ * (exe: objects/building-to-vehicle.md; #438). */
+const wentOn = (one: Scene): void => {
+  const footing = createLocomotion(one.engine.query, FELL.x, FELL.z, 0)
+  one.engine.indoors.goIn(one.charlie, mountOf(one, TENT), footing)
+  one.engine.indoors.goIn(one.charlie, mountOf(one, TANK), footing)
+}
+
+/** Where the TANK is driven off to: empty ground, far from every blast here. */
+const DRIVEN_TO = { x: 3000, z: 6000 }
+const driveTank = (one: Scene): void => {
+  const tank = mountOf(one, TANK)
+  one.engine.indoors.driveTo(tank, { ...tank.box, ...DRIVEN_TO }, one.game.onField())
+}
+
 /** ABLE's turn run out. */
 const outOfTime = ({ game }: Scene): void => {
   while (game.timeLeft > STEP_SECONDS) game.tick(STEP_SECONDS)
@@ -293,13 +334,7 @@ test.describe('R1 a dead pig still on the list gets up', () => {
     engine.indoors.list(charlie, mountOf(one, TANK))
     diesOut(one)
     const lay = { ...charlie.position }
-    // Its 150 points gone in four shells of forty (0x49C6B1).
-    for (let shell = 0; shell < 3; shell++) {
-      const { box } = mountOf(one, TANK)
-      engine.grenades.drop(47, { x: box.x, y: box.top - 60, z: box.z }, 0, 0, 0)
-      one.step(60)
-    }
-    breakMount(one, TANK)
+    breakTank(one)
     // exe: 0x49A1CE — a vehicle's finish calls the same 0x46A5B0.
     expect(isDead(charlie)).toBe(false)
     expect(charlie.gone).toBe(false)
@@ -319,6 +354,69 @@ test.describe('R1 a dead pig still on the list gets up', () => {
     expect(isDead(charlie)).toBe(true)
     expect(one.count('stoodUp')).toBe(0)
   })
+
+  test('WHEN it died inside a TANK that was driven on THEN it gets up where it died, not at the TANK', { tag: '@nodata' }, () => {
+    const one = scene()
+    const { engine, charlie } = one
+    wentOn(one)
+    const body = engine.indoors.seatedAt(charlie)
+    dies(one)
+    // exe: 0x467D54..0x467D7E — off the TANK's list alone.
+    expect([engine.indoors.aboard(TANK), engine.indoors.aboard(TENT)]).toEqual([[], [charlie.id]])
+    driveTank(one)
+    // exe: 0x49A59B..0x49A5A2 — the vehicle seats its own list's pigs in state 3
+    // and nobody else, so the body stays where the last seat left it
+    // (damage/dying-inside.md): there the camera looks, and there it goes off.
+    expect(engine.indoors.seatedAt(charlie)).toEqual(body)
+    one.until('the body gone', () => one.count('remains') === 1)
+    const bang = one.heard.find((event) => event.kind === 'remains' && event.pig === charlie.id)
+    expect(bang?.kind === 'remains' ? [bang.at.x, bang.at.z] : null).toEqual([TANK_AT.x, TANK_AT.z])
+    breakMount(one, TENT)
+    // exe: 0x46A5BA..0x46A5C2 — inside nothing, so no remover, and the hop
+    // starts at the body (0x46A5F1..0x46A783).
+    expect(isDead(charlie)).toBe(false)
+    expect(engine.indoors.inside(charlie), 'in no mount').toBeNull()
+    const { step } = hopped(charlie, TANK_AT)
+    expect(step).toBeGreaterThanOrEqual(64 - 1)
+    expect(step).toBeLessThanOrEqual(127 + 1)
+  })
+
+  test('WHEN it was on its own mount\'s list twice THEN that mount\'s break gets it up', { tag: '@nodata' }, () => {
+    const one = scene()
+    const { engine, charlie } = one
+    droveOff(one)
+    engine.indoors.goIn(charlie, mountOf(one, TENT), createLocomotion(engine.query, FELL.x, FELL.z, 0))
+    // exe: 0x43F7F0 — the adder looks for nobody already there.
+    expect(engine.indoors.aboard(TENT)).toEqual([charlie.id, charlie.id])
+    diesOut(one)
+    // exe: 0x43F897..0x43F8DD — the remover takes the first node, and only it.
+    expect(engine.indoors.aboard(TENT)).toEqual([charlie.id])
+    // exe: 0x459B92..0x459BA1 — not drawn and in no mount, it has no name plate,
+    // though it heads the list.
+    expect(engine.snapshot().pigs.find((pig) => pig.id === charlie.id)?.housing?.first).toBe(false)
+    breakMount(one, TENT)
+    expect(isDead(charlie)).toBe(false)
+    expect(hopped(charlie, TENT_AT).step).toBeLessThanOrEqual(127 + 1)
+  })
+})
+
+test('a pig lying dead inside is no pig inside to the computer', { tag: '@nodata' }, () => {
+  const told: AiFacts[] = []
+  const one = scene({ told })
+  const { charlie } = one
+  wentOn(one)
+  const seen = (): AiFacts['field'][number]['inside'] => {
+    told.length = 0
+    one.until('the machine asked', () => told.length > 0)
+    const field = told[0].field.find((pig) => pig.id === charlie.id)
+    if (field === undefined) throw new Error('CHARLIE is not on the field')
+    return field.inside
+  }
+  expect(seen()?.mount, 'alive').toBe('vehicle')
+  kill(charlie, one.emit)
+  // exe: 0x44910C..0x449122, 0x4497EB..0x4497F0 — the picker's two tests ask for
+  // state 3 or 4, and a corpse waiting for the pass is in 6.
+  expect(seen(), 'dead').toBeNull()
 })
 
 test.describe('R2 it dies again at the turn\'s end', () => {
@@ -432,6 +530,26 @@ test('R4 WHEN it waits at its spawn point in a death match THEN it is back at on
   expect(isDead(charlie)).toBe(false)
 })
 
+test('R4 WHEN it died inside a TANK THEN it waits at its spawn point in nothing, and gets up there', { tag: '@nodata' }, () => {
+  const one = scene({ scoreGame: { target: 50 } })
+  const { engine, game, charlie } = one
+  wentOn(one)
+  diesOut(one)
+  expect(game.waiting(charlie), 'at its spawn point').toBe(true)
+  // exe: 0x467D7E — the death has cleared its mount.
+  expect(engine.indoors.inside(charlie)).toBeNull()
+  // …and nothing the TANK does carries it from there (0x49A59B).
+  driveTank(one)
+  expect([charlie.position.x, charlie.position.z]).toEqual([POINT.x, POINT.z])
+  breakMount(one, TENT)
+  expect(game.waiting(charlie)).toBe(false)
+  // exe: 0x46A5F1..0x46A783 — from the body, which the respawn put at the point
+  // (0x46767A).
+  const { step } = hopped(charlie, POINT)
+  expect(step).toBeGreaterThanOrEqual(64 - 1)
+  expect(step).toBeLessThanOrEqual(127 + 1)
+})
+
 test('WHEN its own death\'s blast breaks the building THEN it gets up after that death is over', { tag: '@nodata' }, () => {
   // A tent its twenty points break (0x4688AD), one shot at before.
   const one = scene({ tentHealth: 5 })
@@ -473,6 +591,26 @@ test('the network case: a departed side\'s seated pig is put out alive', { tag: 
   expect(charlie.gone).toBe(false)
   // exe: 0x46A5E3 — off the list through its own mount, so from the tent.
   expect(Math.hypot(charlie.position.x - TENT_AT.x, charlie.position.z - TENT_AT.z)).toBeLessThan(400)
+})
+
+test('the network case: a departed side\'s pig is not carried by the TANK it sat in', { tag: '@nodata' }, () => {
+  const one = scene({ network: true })
+  const { engine, game, charlie } = one
+  wentOn(one)
+  engine.battle.depart(1)
+  expect(engine.indoors.aboard(TANK)).toEqual([charlie.id])
+  // The whole squad, the removed one too: the exe walks the TANK's list.
+  const tank = mountOf(one, TANK)
+  engine.indoors.driveTo(tank, { ...tank.box, ...DRIVEN_TO }, game.players[1].pigs)
+  // exe: 0x49A59B — it is in state 8 on that list, and is not seated.
+  breakMount(one, TENT)
+  // exe: 0x46A5CE — its mount was never cleared, so it is off the TANK's list…
+  expect(engine.indoors.aboard(TANK)).toEqual([])
+  // …and up beside its body.
+  expect(isDead(charlie)).toBe(false)
+  const { step } = hopped(charlie, TANK_AT)
+  expect(step).toBeGreaterThanOrEqual(64 - 1)
+  expect(step).toBeLessThanOrEqual(127 + 1)
 })
 
 test.describe('R5 the patch', () => {

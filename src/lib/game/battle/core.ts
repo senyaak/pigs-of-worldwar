@@ -433,7 +433,7 @@ export function createCore(parts: BattleParts): BattleCore {
     scoreboard: createScoreboard(),
     roundLatch: createRoundLatch(),
     dummies: createProvingDummies(
-      { game, anim, tumbles: parts.tumbles, poison: parts.poison },
+      { game, anim, tumbles: parts.tumbles, poison: parts.poison, indoors },
       emit
     ),
     state
