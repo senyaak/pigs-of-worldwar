@@ -114,14 +114,15 @@ there.** `[exe]`, `army/header-fields.md` § +0x08..+0x0D:
 
 - **A battle's start sets them from the army** (0x4307B0 at 0x47E2B2): MASTER
   and SFX ten times the army's levels, SPEECH its VOICES, whatever the last
-  battle or menu left (0x4307D6..0x4307FD, 0x430816..0x430826). The pause
+  battle or menu left (0x4307D6..0x4307FD, 0x430816..0x430826); in a network
+  battle the first player's army sets them on every machine. The pause
   opens on what the engine holds, and a step writes the engine at once
   (`frontend/escape-and-pause.md`).
 - **A battle's end puts them back into the army** (0x430A40 at 0x47E5A3), so
   SPEECH switched off in one battle is off in the next, and on VOLUME CONTROL.
 - **A NETWORK battle starts with SPEECH off at every machine**, whatever its
   army holds, and the panel there cannot switch it on:
-  [network-battle.md](network-battle.md) § The voices.
+  [network-battle.md](network-battle.md) § The sound.
 
 `audio/armySound.ts`, `audio/pauseLevels.ts`; spec `unit/armySound.spec.ts`.
 

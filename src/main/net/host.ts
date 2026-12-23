@@ -17,8 +17,7 @@ import type { Socket as UdpSocket } from 'node:dgram'
 
 import { MOST_PLAYERS, gameName } from '../../lib/game/network/lobby'
 import { writeLine } from '../../lib/game/network/wire'
-import type { FromHost, NetEvent, NetPlayer, PlayerId, Said, Session, ToHost } from '../../lib/game/network/wire'
-import type { SetUpSide } from '../../lib/game/multiPlayerSetup'
+import type { FromHost, NetEvent, NetPlayer, PlayerId, Said, Session, TeamRecord, ToHost } from '../../lib/game/network/wire'
 import { readLines } from './lines'
 
 export interface HostOptions {
@@ -34,7 +33,7 @@ export interface HostOptions {
 export interface Hosted {
   readonly ownId: PlayerId
   players(): NetPlayer[]
-  setSide(side: SetUpSide): void
+  setSide(side: TeamRecord): void
   say(said: Said): void
   /** Open to joiners, or closed while a battle runs (0x4619D0). */
   setOpen(open: boolean): void
