@@ -56,9 +56,9 @@ of each, and the order they are tried in. Whom it goes for is
 - `[exe]` **How a turn with no plan left ends**: the give-up's last step asks
   for 55 HIDE when the pig is of class 8, 9 or 10 (SCOUT, SNIPER, SPY) and on
   foot, and for 65 SKIP TURN for any other class or for those three inside a
-  building or a vehicle (0x44A0CE..0x44A118). With the skill in hand it
-  presses FIRE once more than 100 hundredths have passed since the last step
-  that asked, and `Pig::MayAct` agrees (0x44A11B..0x44A154; `ai/late-drop.md`
+  building or a vehicle (0x44A0CE..0x44A118). The request itself fires 55
+  (0x4906A7; [turns.md](turns.md)). With 65 in hand it presses FIRE once more
+  than 100 hundredths have passed since the last step that asked, and `Pig::MayAct` agrees (0x44A11B..0x44A154; `ai/late-drop.md`
   § An empty list; `ai/inside.md` § A failed plan, and the give-up, step 4).
   Every way out of plans ends there, the late drop's included. The three
   classes carry 55 unlimited in their own kits and in the family record 20

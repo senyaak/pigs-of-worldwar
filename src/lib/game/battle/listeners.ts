@@ -9,6 +9,7 @@ import { DecoyGoes } from '../hide'
 import { SKILL } from '../skills'
 import type { BattleCore } from './core'
 import { listenDoorCut } from './doorCut'
+import { takenFromMenu } from './menuFire'
 import { beginWade, pilotDown } from './wade'
 
 // The battle LISTENS to its own weapons for the two things that stop a turn.
@@ -144,7 +145,11 @@ export const listen = (core: BattleCore): void => {
       // again (`weapons/jetpack-let-go.md`, lib/game/jetpack.ts `drawn`).
       // The same draw stamps mode 4's thrown row (0x493C89, lib/game/handRow.ts),
       // which the battle's hands see only when the skill in hand changes.
+      //
+      // …and 53 MEDIC and 55 HIDE go off there and then (0x4935E3;
+      // lib/game/battle/menuFire.ts).
       chose: ({ skill }) => {
+        takenFromMenu(core, skill)
         if (skill !== SKILL.JETPACK) return
         core.jetpack.drawn(game.currentPig)
         state.handRow = drawnRow(skill, state.handRow)
