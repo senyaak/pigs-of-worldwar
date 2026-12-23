@@ -116,6 +116,8 @@ test('R5 every machine is handed the first player\'s sound, its own by its own, 
     // The joiner stands ready before the host has set any record at all.
     guest.session.pollAt(PollAt.Players)
     await expect.poll(() => host.session.lamps()[1]).toBe(true)
+    // …and stays between two of its polls until the start is there.
+    guest.session.pollAt(PollAt.Nowhere)
     expect(guest.session.players()[0].side).toBeNull()
     host.session.pollAt(PollAt.Players)
     await bothLit(host)
@@ -143,6 +145,8 @@ test('R5 a joiner standing ready has what the host changed since: its sound and 
     guest.session.pollAt(PollAt.Players)
     await bothLit(host)
     await expect.poll(() => guest.session.players()[0].side?.sound).toEqual(FIRST)
+    // The joiner between two of its polls until the start is there.
+    guest.session.pollAt(PollAt.Nowhere)
 
     // The host goes back, changes both, comes again and presses TAB at once.
     host.session.leftPlayers()
@@ -153,6 +157,7 @@ test('R5 a joiner standing ready has what the host changed since: its sound and 
     host.session.setSide({ ...side, name: 'RENAMED' })
     host.session.pollAt(PollAt.Players)
     await bothLit(host)
+    expect(guest.session.players()[0].side?.sound).toEqual(FIRST)
     expect(await host.session.tab(7, 'PLAY1', false)).toBe(true)
     await expect.poll(() => guest.started.length).toBe(1)
     // exe: 0x42ECA6..0x42ECB4 through 0x460DC0 — read afresh at the start.
