@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test'
 
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
-import { copyLocomotion, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
+import { copyLocomotion, createLocomotion, redirect, updateLocomotion } from '../src/lib/game/locomotion'
 import type { Airborne, LocomotionState } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
@@ -266,4 +266,21 @@ test('a flight kept aside goes on as the one it was copied from', { tag: '@nodat
   for (let i = 0; i < 9; i++) step(pig)
   for (let i = 0; i < 9; i++) step(kept)
   expect({ x: kept.x, y: kept.y, z: kept.z }).toEqual({ x: pig.x, y: pig.y, z: pig.z })
+})
+
+test('a pig sent another way in the middle of a frame goes that way from there', { tag: '@nodata' }, () => {
+  // exe: movement/physics.md, 0x4A9100 — the speed set is the next frame's own.
+  const start = { x: 0, y: 3000, z: 0 }
+  const pig = pigAt(FLAT, start)
+  pig.airborne = thrown({ x: 50, y: 60, z: 10 })
+  step(pig)
+  const from = { x: pig.x, y: -pig.y, z: pig.z }
+  const v = { x: -40, y: -20, z: 30 }
+  redirect(pig.airborne, thrown(v))
+  let exe: Flight = { at: from, v }
+  for (let i = 0; i < STEPS_IN_FIVE; i++) step(pig)
+  for (let i = 0; i < 5; i++) exe = exeFrame(exe)
+  expect(pig.x).toBeCloseTo(exe.at.x, 6)
+  expect(-pig.y).toBeCloseTo(exe.at.y, 6)
+  expect(pig.z).toBeCloseTo(exe.at.z, 6)
 })

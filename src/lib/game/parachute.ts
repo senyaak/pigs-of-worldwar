@@ -142,10 +142,11 @@ export function cutChute(drop: DropState): void {
 
 /**
  * `delta` seconds of falling. The step is the one every pig in the air takes
- * (lib/game/airStep.ts), the exe's own frames inside the engine's, with the parachute's constants while the canopy is up and the
- * fall's own once it is cut. Swapping the constants IS what the exe does:
- * the two are force generators on the same body, and starting or cutting a
- * chute adds one and removes the other.
+ * (lib/game/airStep.ts), the exe's own frames inside the engine's, with the
+ * parachute's constants while the canopy is up and the fall's own once it is
+ * cut. Swapping the constants IS what the exe does: the two are force
+ * generators on the same body, and starting or cutting a chute adds one and
+ * removes the other.
  */
 export function fallDrop(drop: DropState, delta: number): void {
   let left = delta
