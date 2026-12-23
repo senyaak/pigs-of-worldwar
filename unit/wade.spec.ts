@@ -47,6 +47,7 @@ import { createOwnAim } from '../src/lib/game/ownAim'
 import { WALK_AWAY_QUIET } from '../src/lib/game/walkAway'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainQuery } from '../src/lib/game/terrain'
+import { quietWalkHome, stepAshore } from './ashore'
 import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 
@@ -123,7 +124,7 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     firstAid: { hurt: () => {} },
     shockwave: { hurt: () => {} },
     tumbles: { live: () => 0, has: () => false },
-    walkHome: { walking: () => false, outside: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
+    walkHome: quietWalkHome({ everyone: () => pigs, query, drowning, emit: bus.emit }),
     // Nobody is MAD: no timer is up, nothing holds the wait (lib/game/madRun.ts).
     madRun: { holding: () => false },
     jetpack: { holds: () => false, live: () => false },
@@ -160,6 +161,7 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
   bus.emit({ kind: 'pilotDoused', pig: pig.id })
   const step = (): boolean => {
     drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(state), aloft: () => state.loco.airborne !== null, attacking: () => false, riding: () => false })
+    stepAshore(core, STEP_SECONDS)
     chargeLanding(pig, state.loco, false, bus.emit)
     return wadeBeat(core, STEP_SECONDS)
   }
@@ -303,7 +305,9 @@ test('#519 R1 if the clock ran out before the pilot came down, it swims ashore b
   let landed = false
   for (; k < 6000 && !done; k++) {
     core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: () => core.state.loco.airborne !== null, attacking: () => false, riding: () => false })
-    done = walk.update(STEP_SECONDS, core.state.loco.airborne !== null)
+    stepAshore(core, STEP_SECONDS)
+    // exe: 0x47000D — the wait holds for every frame in the water, and of the walk.
+    done = walk.update(STEP_SECONDS, core.state.loco.airborne !== null || core.walkHome.waiting() > 0)
     flyOn(core, STEP_SECONDS)
     if (!landed && core.state.loco.airborne === null) {
       landed = true
@@ -336,7 +340,8 @@ test('#519 R1 …and with no dry tile in reach it drowns where it fell', { tag: 
   if (walk === null) throw new Error('no walk')
   for (let k = 0; k < 6000 && !isDead(pig); k++) {
     core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: () => core.state.loco.airborne !== null, attacking: () => false, riding: () => false })
-    walk.update(STEP_SECONDS, core.state.loco.airborne !== null)
+    stepAshore(core, STEP_SECONDS)
+    walk.update(STEP_SECONDS, core.state.loco.airborne !== null || core.walkHome.waiting() > 0)
     flyOn(core, STEP_SECONDS)
   }
   // exe: water/notes.md, 0x4731F5 → 0x4680E0 — no ray found a tile: dead on
@@ -435,7 +440,7 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     homingAim: { open: () => false },
     swings: { running: () => false, hurt: () => {} },
     tumbles: { live: () => 0, has: () => false },
-    walkHome: { walking: () => false, outside: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
+    walkHome: quietWalkHome({ everyone: () => pigs, query, drowning, emit: bus.emit }),
     // Nobody is MAD: no timer is up, nothing holds the wait (lib/game/madRun.ts).
     madRun: { holding: () => false },
     jetpack,
@@ -478,6 +483,7 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
   // (lib/game/engine.ts).
   const step = (): boolean => {
     drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(state), aloft: () => state.loco.airborne !== null, attacking: () => false, riding: () => false })
+    stepAshore(battle, STEP_SECONDS)
     chargeLanding(pig, state.loco, false, bus.emit)
     // The wade, and once the pilot is handed back the battle's own clock.
     const had = wadeBeat(battle, STEP_SECONDS) || clockBeat(battle, STEP_SECONDS)

@@ -39,8 +39,11 @@
 - `[exe]` **The walk is its ordinary walk.** It turns on the spot at the driven pig's
   rate, then runs along the bearing at its own speed with its own wounded cycle, 16 a
   frame in water, 4 up a wall tile, and stops on the first step back inside on dry,
-  clear ground (0x46DD22..0x46E10A). It cannot be wedged (0x46FF91). An object is
-  `TryMove`'s, step up and then sidestep (`movement/step.md`), and one it can do neither
+  clear ground (0x46DD22..0x46E10A). It cannot be wedged (0x46FF91). While the spot 64
+  ahead is clear of every object and pig the step is taken whatever stands where it ends,
+  and touches nothing (0x46AB36..0x46AC1B, 0x46B3E3..0x46B52C,
+  `movement/pig-ground-step.md`; `wayIsFree` in `lib/game/locomotion.ts`). Else an object
+  is `TryMove`'s, step up and then sidestep (`movement/step.md`), and one it can do neither
   to ends the walk and it looks again; ground falling away is a fall.
 - `[exe]` **It throws the pig it meets, and stays up.** Whichever of the two walks into
   the other, the one that is not walking home goes off its feet at 64 a frame, 45
@@ -58,10 +61,10 @@
   ([vehicles/hull-and-world.md](vehicles/hull-and-world.md)).
 - `[exe]` **If the pig it throws is the acting one, that pig's turn ends**: the point is
   a blow's, cause 0 (0x467C56..0x467C6B).
-- `[gap]` **The same arm throws anything else it meets that can move** (0x4773BA..
-  0x4773DA), a loose prop among them, and a pig swimming ashore at a turn's end is in
-  the same state (`lib/game/walkAway.ts`). Neither is built, nor the side of a pig under
-  a canopy:
+- `[exe]` **A pig swimming ashore is in the same state, inside the box as well**
+  (0x4732E7..0x473302), so it throws the pig and tosses the vehicle or the loose piece it
+  meets the same way. `unit/swimAshore.spec.ts`; the swim is [water.md](water.md)'s.
+- `[gap]` The side of a pig under a canopy that such a pig touches is not built:
   [#1586](https://github.com/senyaak/pigs-of-worldwar/issues/1586).
 - `[exe]` **The end of a turn waits for it.** `[0x537FC0]` is the first test of the wait
   (0x495288). `settling`, `lib/game/battle/waits.ts`, asks
@@ -85,9 +88,8 @@
   acting pig in mode 13 only (0x47004A..0x470079, `water/notes.md`). It runs before the
   state switch, so the walk takes its first step that frame (0x46D799, 0x46DCE7), and the
   wait holds for it from its first frame in the water (0x47000D). On the training ground a
-  wall still ends its rays, since it wears the swim (0x472F40, 0x470160). `walkHome.ts`;
-  the end of a turn's swim (`lib/game/walkAway.ts`) leaves every pig outside the box to
-  it.
+  wall still ends its rays, since it wears the swim (0x472F40, 0x470160). `walkHome.ts`,
+  the same code that sends one ashore inside the box ([water.md](water.md)).
 - `[exe]` **Past ±15871, or with its height's word outside ±32766, it dies at once,
   flying or not**, and so does a pig **still out after 500 frames**, walk or no walk,
   about 33 seconds (0x46CF10, the height at 0x46CF68 and 0x46CF94, 0x46CEDC against

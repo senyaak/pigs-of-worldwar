@@ -32,9 +32,9 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   unrelated tile happens to be water, and the land death otherwise, boots and
   crates included ([exe-fixes.md](exe-fixes.md)). The arm steps the side
   counters and calls no kill handler: it is nobody's kill
-  (`damage/kill-handler.md` § The deaths that reach none of them). Both callers,
-  the end of a turn's swim (`lib/game/walkAway.ts`) and the walk home
-  (`lib/game/walkHome.ts`), raise `noShoreDeath` (`lib/game/noShore.ts`), whose
+  (`damage/kill-handler.md` § The deaths that reach none of them). The one search
+  behind the swim ashore and the walk home (`lib/game/walkHome.ts`) raises
+  `noShoreDeath` (`lib/game/noShore.ts`), whose
   `killed` carries `noShore`, the kind: `dispatchedAtOnce` hands it to the
   corpse list and the battle's listener credits no kill
   (`lib/game/battle/listeners.ts`). Spec `unit/noShore.spec.ts`.

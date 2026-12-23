@@ -100,8 +100,7 @@ const waitOutTheTurn = (core: BattleCore, carry?: WalkAway): void => {
   // Nobody is being driven from here on, so nobody is mid-stride. Play: "когда
   // таймер кончился — анимация свина не возвращается обратно в идл" — the walk
   // cycle the pig was wearing when the clock ran out played on through the whole
-  // beat, because the beat only ever dressed the SWIMMERS. Before
-  // `beginWalkAway`, which puts those back into their own clip on top of this.
+  // beat, because nothing in it dressed anybody but the SWIMMERS.
   for (const pig of everyone()) {
     // A pig a blast threw is not standing about: its flight is still running and
     // the beat waits for it (`settling`).
@@ -111,7 +110,7 @@ const waitOutTheTurn = (core: BattleCore, carry?: WalkAway): void => {
     // was emptied at the top of this beat, so the armed exemption cannot
     // apply.
     // …and a body IN THE WATER wears the swim, never a stand: a blast put
-    // it there mid-turn and nothing dresses it again until the shore beat
+    // it there and nothing dresses it again until it sets off for the shore
     // (play: "позу сразу в плаванье надо").
     anim.setClip(
       pig,
@@ -154,9 +153,9 @@ const bedLateMines = ({ grenades, mines }: BattleCore): void => {
 export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
   const { game, query, indoors, attack, state } = core
   // The beat at the END of a turn, mode 13's wait. Nobody is driving, and
-  // everyone still in the water makes for the nearest shore
-  // (lib/game/walkAway.ts). It holds until they are all out and the world has
-  // been quiet for fifteen frames (WALK_AWAY_QUIET).
+  // everyone still in the water makes for the nearest shore, the acting pig now
+  // too (lib/game/walkHome.ts). It holds until they are all out and the world
+  // has been quiet for fifteen frames (WALK_AWAY_QUIET).
   if (state.walkAway) {
     bedLateMines(core)
     clockRunsOn(core, delta)
@@ -178,10 +177,11 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
     const done = state.walkAway.update(delta, settling(core) || state.pending.length > 0)
     // A pig thrown by the charge it planted is still in the air, and the beat is
     // waiting for it (`settling`). Its flight owns its position for as long as it
-    // lasts; the swim to shore is what the beat does with pigs on the ground.
+    // lasts; the swim to shore is for pigs on the ground.
     flyOn(core, delta)
-    // The beat moves pigs itself and the one whose turn it was is one of them,
-    // so the state the scene draws THAT one out of has to follow it.
+    // The swim moves pigs itself (lib/game/walkHome.ts) and the one whose turn it
+    // was is one of them, so the state the scene draws THAT one out of has to
+    // follow it.
     if (state.loco.airborne === null) {
       state.loco.x = game.currentPig.position.x
       state.loco.y = game.currentPig.position.y

@@ -656,8 +656,8 @@ export const restingY = (query: TerrainQuery, x: number, z: number): number =>
  * holds them above it (game space is Y-DOWN, so above is a smaller y).
  *
  * Play found the missing half of this the hard way — "кончился ход, я провалился
- * на мосту в текстуры", which is what happens when the end-of-turn beat decides a
- * pig standing on a bridge needs swimming to shore (lib/game/walkAway.ts).
+ * на мосту в текстуры", which is what happens when a pig standing on a bridge is
+ * taken for one that needs swimming to shore (lib/game/walkHome.ts).
  */
 export const inWater = (query: TerrainQuery, x: number, z: number, footY: number): boolean =>
   query.isWater(x, z) && footY >= query.surface(x, z)
@@ -1666,12 +1666,33 @@ function inWallSlot(
   walk: number
 ): boolean {
   if (walk === 0 || onWalkway || query.walkable(state.x, state.z)) return false
-  const request = Math.max(walk * WALK_REQUEST, -WALK_BACK_REQUEST)
-  const x = state.x + Math.sin(state.heading) * request
-  const z = state.z + Math.cos(state.heading) * request
+  const { x, z } = requestedSpot(state, walk)
   const ahead = query.height(x, z)
   // Game space is Y-down: higher ground is a SMALLER height value.
   return ahead < query.height(state.x, state.z) && !obstruction.blocks(x, z, ahead, 0)
+}
+
+/** The spot one whole request away, before anything cuts the step (0x46AB36). */
+const requestedSpot = (state: LocomotionState, walk: Intent['walk']): { x: number; z: number } => {
+  const request = Math.max(walk * WALK_REQUEST, -WALK_BACK_REQUEST)
+  return { x: state.x + Math.sin(state.heading) * request, z: state.z + Math.cos(state.heading) * request }
+}
+
+/**
+ * Whether `Pig::Walk` finds the way free (0x46ABFD..0x46AC1B, `movement/pig-ground-step.md`
+ * § In the walk): the feet down, and the pig's box, on the ground a whole request away,
+ * clear of everything but the landscape. The step is then taken whatever stands where it
+ * ends, and nothing there is told of it (0x46B3E3..0x46B52C).
+ */
+export function wayIsFree(
+  state: LocomotionState,
+  query: TerrainQuery,
+  obstruction: Obstruction,
+  walk: Intent['walk']
+): boolean {
+  if (walk === 0 || state.windUp > 0 || state.airborne !== null || standing(state, obstruction)) return false
+  const { x, z } = requestedSpot(state, walk)
+  return !obstruction.blocks(x, z, query.height(x, z), 0)
 }
 
 /**
