@@ -44,8 +44,8 @@ import { HULL_SHAPES, vehicleKind } from './vehicles'
  * along the ground, a body being held while any part of it is over the edge.
  *
  * The tutorial asks for a reach past the feet: the GAP in CAMP's first bridge is 512
- * and its own words are JUMP THE GAP, while a running jump carries 481
- * (docs/facts/movement.md), so it takes 16 at least on either side. It does not ask
+ * and its own words are JUMP THE GAP, while a running jump carries 493
+ * (docs/facts/movement.md), so it takes 10 at least on either side. It does not ask
  * for the 196: the exe holds a pig by its box, 80 a side, which clears it too
  * (senyaak/pigs-of-worldwar#1301).
  */
@@ -733,7 +733,7 @@ export class ObstacleField implements Obstruction {
    * edge, the way a box on a ledge is.
    *
    * That was tried the other way, by the feet alone, and the tutorial says no:
-   * the GAP in CAMP's first bridge is 512 and a running jump carries 481, so the
+   * the GAP in CAMP's first bridge is 512 and a running jump carries 493, so the
    * only way over it is to reach the far side with one's own body — 512 less the
    * 196 either side is 120, which a jump clears easily. Held by the feet, the step
    * is impossible. The cost is that a pig stands up to 196 units out over a drop

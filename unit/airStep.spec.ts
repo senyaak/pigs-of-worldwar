@@ -72,30 +72,40 @@ const thrown = ({ x, y, z }: Point, more: Partial<Airborne> = {}): Airborne => (
 const step = (state: LocomotionState, query = FLAT, obstruction: Obstruction = NO_OBSTACLES): void =>
   updateLocomotion(state, query, STILL, STEP_SECONDS, obstruction)
 
-/** Jump, and the most its feet rise over the ground it left. */
-const riseOf = (walk: number): number => {
+/** Jump, and the most its feet rise over the ground it left, and how far on it is when
+ * it comes down. */
+const jumpOf = (walk: number): { rise: number; carry: number } => {
   const pig = createLocomotion(FLAT, 0, 0, 0)
   updateLocomotion(pig, FLAT, { walk, turn: 0, jump: true }, STEP_SECONDS)
   let steps = 0
   while (pig.airborne === null && steps++ < 120) step(pig)
+  const from = pig.z
   let rise = 0
   while (pig.airborne !== null && steps++ < 240) {
     step(pig)
     rise = Math.max(rise, -pig.y)
   }
   expect(pig.airborne, 'it comes down').toBeNull()
-  return rise
+  return { rise, carry: pig.z - from }
 }
 
 test('R1 #1701: a running jump rises 262', { tag: '@nodata' }, () => {
   // exe: movement/jump.md, 0x46C1E7..0x46C1F8 — 48 and half the run's 52, 74 up;
   // movement/physics.md, 0x410DE0, 0x40A950 — 262.2 by the seventh frame.
-  expect(Math.abs(riseOf(1) - 262)).toBeLessThan(1)
+  expect(Math.abs(jumpOf(1).rise - 262)).toBeLessThan(1)
 })
 
 test('R2 #1701: a standing jump rises 125', { tag: '@nodata' }, () => {
   // exe: the same, from 48: 124.8 by the fifth frame.
-  expect(Math.abs(riseOf(0) - 125)).toBeLessThan(1)
+  expect(Math.abs(jumpOf(0).rise - 125)).toBeLessThan(1)
+})
+
+test('R3 #1701: a running jump comes down 493 on, a standing one 297', { tag: '@nodata' }, () => {
+  // exe: movement/physics.md, 0x4167E8, 0x416896 — the whole frame is moved and only then
+  // the ground is met, and `Pig::Land` writes the height alone (0x4709DA), so a jump ends
+  // where the frame it goes under in ends: the fifteenth, 492.9, and the tenth, 296.8.
+  expect(Math.abs(jumpOf(1).carry - 493)).toBeLessThan(0.5)
+  expect(Math.abs(jumpOf(0).carry - 297)).toBeLessThan(0.5)
 })
 
 test('R3 #1701: a thrown pig is where the exe’s is, at every fifth frame of a long flight', { tag: '@nodata' }, () => {
@@ -124,26 +134,45 @@ test('R3 #1701: a throw comes down as far off and as late as the exe’s, at the
     exe = exeFrame(exe)
     frames++
   } while (exe.at.y > 0)
-  let steps = 0
-  while (pig.impact === null && steps < 600) {
+  // Sixtieths up to the end of the frame the exe's touches in, and not a step before.
+  let left = frames * FRAME_SECONDS
+  while (left > STEP_SECONDS) {
     step(pig)
-    steps++
+    left -= STEP_SECONDS
+    expect(pig.impact).toBeNull()
   }
-  // In the frame the exe's touches in, its ground being asked at the frame's end.
-  expect(Math.ceil((steps * STEP_SECONDS) / FRAME_SECONDS - 1e-6)).toBe(frames)
-  expect(pig.z).toBeLessThanOrEqual(exe.at.z + 1e-6)
-  expect(pig.z).toBeGreaterThan(exe.at.z - exe.v.z * 1.1)
+  updateLocomotion(pig, FLAT, STILL, left)
+  expect(pig.z).toBeCloseTo(exe.at.z, 6)
+  expect(pig.y).toBeCloseTo(0, 6)
   // exe: 0x4166A0 — the contact is answered after the integration, so it reads the
   // speed the frame ends on.
   const impact = pig.impact
   expect(impact === null ? NaN : impact.speed * FRAME_SECONDS).toBeCloseTo(Math.hypot(exe.v.x, exe.v.y, exe.v.z), 4)
 })
 
+test('R3 #1701: a chain of bounces ends where it does a whole frame at a time', { tag: '@nodata' }, () => {
+  // A frame at a time is the exe's own clock (0x48F02B), its ground asked at each end;
+  // the engine's sixtieths cut the same frames in pieces and may lose none of any.
+  const restOf = (seconds: number): number => {
+    const pig = pigAt(FLAT, { x: 0, y: 0, z: 0 })
+    pig.airborne = thrown({ x: 0, y: 110, z: 110 })
+    let touches = 0
+    for (let i = 0; pig.airborne !== null && i < 1200; i++) {
+      updateLocomotion(pig, FLAT, STILL, seconds)
+      if (pig.impact !== null) touches++
+    }
+    expect(pig.airborne, 'it comes to rest').toBeNull()
+    expect(touches, 'it bounces').toBeGreaterThan(2)
+    return pig.z
+  }
+  expect(restOf(STEP_SECONDS)).toBeCloseTo(restOf(FRAME_SECONDS), 6)
+})
+
 test('R3 #1701: a bounce rises off the ground as high as its own speed takes it', { tag: '@nodata' }, () => {
   const pig = pigAt(FLAT, { x: 0, y: 0, z: 0 })
   pig.airborne = thrown({ x: 0, y: 150, z: 0 })
-  let steps = 0
-  while (pig.impact === null && steps++ < 600) step(pig)
+  // A frame at a time up to the touch, so nothing of the next is flown at it.
+  for (let i = 0; pig.impact === null && i < 200; i++) updateLocomotion(pig, FLAT, STILL, FRAME_SECONDS)
   const { airborne } = pig
   expect(airborne).not.toBeNull()
   if (airborne === null) return
@@ -294,4 +323,43 @@ test('a pig sent another way in the middle of a frame goes that way from there',
   expect(pig.x).toBeCloseTo(exe.at.x, 6)
   expect(-pig.y).toBeCloseTo(exe.at.y, 6)
   expect(pig.z).toBeCloseTo(exe.at.z, 6)
+})
+
+test('a pig is judged by what is under it at the end of the frame, and held up till then', { tag: '@nodata' }, () => {
+  // exe: 0x4167E8, 0x416896 — the ground is asked where the whole move ends. Open up to
+  // a tile's edge and a wall past it; down through the ground in the first third of the frame.
+  const edge = terrain(
+    () => 0,
+    (x) => (x >= 512 ? { type: 0x80, slip: 0 } : {})
+  )
+  const pig = pigAt(edge, { x: 492, y: 5, z: 0 })
+  pig.airborne = thrown({ x: 30, y: -20, z: 0 })
+  let last = pig.x
+  for (let i = 0; pig.impact === null && i < 3; i++) {
+    step(pig, edge)
+    expect(pig.y, 'never under the ground on the way').toBeLessThanOrEqual(1e-9)
+    // Till it is thrown out, which is at a speed of its own.
+    if (pig.impact === null) expect(pig.x - last, 'and never at a jump').toBeLessThanOrEqual(30 / 2.4)
+    last = pig.x
+  }
+  expect(pig.impact).not.toBeNull()
+  // exe: 0x47103C, 0x471045 — `IsBlocked` at the body's own spot, and under 50 thrown out.
+  expect(pig.airborne?.ejected).toBe(true)
+})
+
+test('a pig that skims a crest between two frames flies on', { tag: '@nodata' }, () => {
+  // Over a crest of 1 in 1, level, 60 across it: 485 up at both ends, where the ground is
+  // 482, and 512 the ground between them, which the exe never asks.
+  const crest = terrain((x) => 512 - Math.min(512, Math.abs(x)))
+  const pig = pigAt(crest, { x: -30, y: 495, z: 0 })
+  pig.airborne = thrown({ x: 60, y: 0, z: 0 })
+  let held = false
+  for (const seconds of [STEP_SECONDS, STEP_SECONDS, FRAME_SECONDS - 2 * STEP_SECONDS]) {
+    updateLocomotion(pig, crest, STILL, seconds)
+    expect(pig.impact, 'nothing touched').toBeNull()
+    expect(pig.y, 'and never under the ground').toBeLessThanOrEqual(crest.height(pig.x, 0) + 1e-9)
+    held ||= -pig.y > 495
+  }
+  expect(held, 'the crest was in its way').toBe(true)
+  expect(-pig.y).toBeCloseTo(495, 6)
 })

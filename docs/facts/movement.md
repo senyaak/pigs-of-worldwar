@@ -5,8 +5,9 @@
   0x4166A0). The pull is worked out from the speed as it was, (320 down less it)
   over 32 (0x40A950, before the move at 0x410DE0), and moves the pig in the next
   frame. So a launch counts whole: a running jump, 74 a frame (0x46C1E7..0x46C1F8),
-  rises 262, a standing one, 48, rises 125; they carry 481 and 297. Nothing is made
-  whole on the way.
+  rises 262, a standing one, 48, rises 125; they carry 493 and 297,
+  the last frame's whole move with them (0x4167E8). Nothing is made whole on the
+  way.
 
   **The jump's push forward goes on when the pig's update has counted three**
   (0x46E92F..0x46E958), after the world's step. A running jump is launched early in
@@ -21,10 +22,12 @@
 
   `lib/game/airStep.ts` works out a frame; `fly` in `lib/game/locomotion.ts` flies it
   as one straight line in pieces, at the engine's own step, and asks at each piece
-  what is in the way, as a lob does ([time.md](time.md)). The ground is answered
-  once a frame, and the rest of that frame goes along what was met. Jumps, falls,
-  throws, knocks, a wall's throw, tumbles and bounces all fly by it, and so does
-  whatever sinks under a canopy, with the canopy's own pull
+  what side is in the way, as a lob does ([time.md](time.md)). The ground, or a top,
+  is answered at the frame's end, where the exe asks it, with the tile that is under
+  the pig there: a settle, a bounce, the water, a mine. A pig whose line goes under
+  before that is held on the ground along the way, in its flight's clip, for under a
+  frame. Jumps, falls, throws, knocks, a wall's throw, tumbles and bounces all fly by it,
+  and so does whatever sinks under a canopy, with the canopy's own pull
   (`lib/game/parachute.ts`). Not yet: a crate whose canopy is cut
   (`lib/game/airDrop.ts`). On a wall flat for ever a pig down at some 57 a frame or
   more would bounce without end by these numbers; the maps' walls slope or are too

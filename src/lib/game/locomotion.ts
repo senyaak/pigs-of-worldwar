@@ -129,7 +129,7 @@ export const SWIM_SINK = 140
  * pig's height. Play says the opposite — "прыжёк не долетел — может высота ниже
  * чем должна быть?" — and the measurement agrees with play: damped, a running
  * jump was a feeble thing to look at against a grunt 325 tall; at the exe's own
- * 0x30 it rises 262 and carries 481 (docs/facts/movement.md). The premise was wrong
+ * 0x30 it rises 262 and carries 493 (docs/facts/movement.md). The premise was wrong
  * somewhere, and an invented number loses to what the game looks like.
  *
  * It stays as a named 1 rather than being deleted, because the argument is
@@ -550,6 +550,12 @@ export interface LocomotionState extends WedgeCount {
    */
   waterArm: WaterArm | null
   /**
+   * Where the flight met the LANDSCAPE this step, or null: the end of the exe's frame,
+   * whose tile the contact is judged by (0x476D62, 0x47103C). The pig may have flown the
+   * rest of the step already. Cleared with `impact`.
+   */
+  touchedGround: { x: number; z: number } | null
+  /**
    * Whether the line holds this pig: the exe's one gate on every ±0x3000 test of
    * a pig's own move, "the acting pig, and the mode is not 13"
    * (`terrain/boundary.md`). True for the pig being driven; a blow on it ends its
@@ -699,6 +705,7 @@ export function createLocomotion(
     effort: Effort.Still,
     impact: null,
     waterArm: null,
+    touchedGround: null,
     heldAtLimit: true,
     goingHome: false,
     loose: false
@@ -748,6 +755,7 @@ export function updateLocomotion(
   // (lib/game/falling.ts runs off it each frame).
   state.impact = null
   state.waterArm = null
+  state.touchedGround = null
   // Every clip plays at its own rate unless this frame's walk says otherwise.
   state.clipRate = 1
   // Turning on the spot works in every grounded state; the air steers
@@ -957,32 +965,49 @@ function fly(
   // it: a plain fall is another arm and leaves past it (0x46E9AD), and the
   // airship's drop is not flying until its first touch (0x477287..0x477299).
   if (flying && !(a.dropped === true && !a.touched)) state.heading += spinTurn(state.spin, delta)
-  // The exe's frames inside this step, a stretch of each. A contact with what is under
-  // it ends the step: it is the step's one `impact`.
+  // The exe's frames inside this step, a stretch of each. A step has one `impact`, so
+  // after a contact it goes on only as far as no other can come.
   let left = delta
-  while (!spent(left) && state.airborne === a) {
-    const frame = (a.frame ??= beginFrame(a))
+  let answered = false
+  while (!spent(left) && state.airborne !== null && !(answered && spent(FRAME_SECONDS - left))) {
+    const now: Airborne = state.airborne
+    const frame = (now.frame ??= beginFrame(now))
     const stretch = Math.min(left, frame.seconds)
     left -= stretch
     frame.seconds -= stretch
-    flyStretch(state, query, obstruction, a, frame, stretch, flying)
-    if (spent(frame.seconds)) endFrame(state, a)
+    const under = flyStretch(state, query, obstruction, now, frame, stretch, flying)
+    if (!spent(frame.seconds)) continue
+    endFrame(state, now)
+    if (under === null) continue
+    touchDown(state, query, now, under, flying)
+    answered = true
   }
 }
 
 /** The flight thrown back off the ground, or off a top: the new velocity is the next
- * frame's, and what is left of this one goes along what it met. */
-const offGround = (a: Airborne, frame: AirFrame, { x, y, z }: Velocity): Airborne => ({
+ * frame's. */
+const offGround = (a: Airborne, { x, y, z }: Velocity): Airborne => ({
   ...a,
   vx: x,
   vy: y,
   vz: z,
   bouncing: true,
-  touched: true,
-  frame: spent(frame.seconds) ? undefined : { ...frame, y: 0, grounded: true }
+  touched: true
 })
 
-/** A stretch of one frame's line, and what it runs into on the way. */
+/** What a pig in the air has come down on: an object's top, or the ground (`roof` null). */
+interface Under {
+  roof: Roof | null
+  floor: number
+}
+
+/**
+ * A stretch of one frame's line, and what it runs into on the way. What it is down on
+ * comes back, or null in the clear: the exe asks that at the frame's end alone, after
+ * the whole move (0x4167E8, 0x416896), so what comes back earlier is not answered and
+ * the pig is only held up on it. A line that is over the ground again by then has
+ * touched nothing.
+ */
 function flyStretch(
   state: LocomotionState,
   query: TerrainQuery,
@@ -991,7 +1016,7 @@ function flyStretch(
   frame: AirFrame,
   seconds: number,
   flying: boolean
-): void {
+): Under | null {
   const to = flightStep(state, a, frame, seconds)
   // A body in the air is STILL A BODY: the world step sweeps it where the
   // integration left it and answers what it met (0x416896, 0x4168B6), so the
@@ -1012,18 +1037,24 @@ function flyStretch(
   // …or the top the step across ran into from under its edge.
   const met = across.top ?? obstruction.roof(state.x, state.z, state.y)
   const roof = met !== null && met.top < ground ? met : null
-  const onObject = roof !== null
   const floor = roof !== null ? roof.top : ground
-  const ontoTop = roof !== null && roof === across.top
-  if (frame.grounded) {
-    // Down already in this frame, and answered.
-    state.y = Math.min(y, floor)
-    return
+  if (roof !== null && roof === across.top) frame.onto = true
+  const line = y + frame.under
+  if (!(frame.onto && roof !== null) && !(a.vy > 0 && line >= floor)) {
+    state.y = line
+    frame.under = 0
+    return null
   }
-  if (!ontoTop && !(a.vy > 0 && y >= floor)) {
-    state.y = y
-    return
-  }
+  state.y = floor
+  frame.under = Math.max(0, line - floor)
+  return { roof, floor }
+}
+
+/** The end of a frame that is down on something: the contact, answered with the speed
+ * the frame ends on. */
+function touchDown(state: LocomotionState, query: TerrainQuery, a: Airborne, { roof, floor }: Under, flying: boolean): void {
+  const onObject = roof !== null
+  if (!onObject) state.touchedGround = { x: state.x, z: state.z }
   // Landing: the pig body's own response against the surface actually hit
   // (lib/game/pigContact.ts) — the normal part comes back at `e` of itself and
   // the friction takes its share off the slide, so a hillside landing keeps
@@ -1073,7 +1104,7 @@ function flyStretch(
       state.spin = halveSpin(state.spin)
       state.bounciness = touched(own, false)
       state.y = floor
-      state.airborne = offGround(a, frame, { ...hit, y: hit.y - waterSkipKick(arrival) })
+      state.airborne = offGround(a, { ...hit, y: hit.y - waterSkipKick(arrival) })
       // Clip 39, "Bouncing on B-Hind", unless it is on already (0x470f47..0x470f5d).
       state.clip = ANIM.BOUNCE
       state.waterArm = WaterArm.Skip
@@ -1199,7 +1230,7 @@ function flyStretch(
     // blocked tile the exe tilts it up to 15/4096 of a turn off the vertical on a
     // random bearing (0x471247..0x471305): not built, senyaak/pigs-of-worldwar#937.
     const kick = bounceKick(arrival, own.restitution, !onObject)
-    state.airborne = offGround(a, frame, { ...hit, y: hit.y - kick })
+    state.airborne = offGround(a, { ...hit, y: hit.y - kick })
     return
   }
   state.airborne = null

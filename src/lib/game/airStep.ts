@@ -16,8 +16,9 @@
 // All of it is in floats: nothing here is made whole.
 //
 // The battle's own step is finer (`STEP_SECONDS`), so a frame's move is one straight
-// line flown in pieces, as a lob's is (lib/game/lobFlight.ts), and what it runs into on
-// the way is asked at every piece.
+// line flown in pieces, as a lob's is (lib/game/lobFlight.ts). A side in the way is met
+// where it is, at any piece; the ground, or a top, is answered at the frame's END, where
+// the exe asks it. A pig whose line goes under before that is held on it till then.
 //
 // Pure, game space (Y-down), units a second.
 
@@ -74,9 +75,11 @@ export interface AirFrame {
   z: number
   /** Seconds of the frame still to fly. */
   seconds: number
-  /** It has met the ground, and is answered: one contact a frame, and the rest of the
-   * line goes along the ground, never into it. */
-  grounded: boolean
+  /** How far the line has gone under what holds the pig up, units; 0 in the clear. */
+  under: number
+  /** It came onto a top from under its edge (lib/game/flightContact.ts): down on it,
+   * whichever way it is going. */
+  onto: boolean
 }
 
 /** Begin a frame: the flight is left with the speed the frame ends on, which is what a
@@ -88,7 +91,7 @@ export function beginFrame(flight: Moving): AirFrame {
   flight.vx = x.left
   flight.vy = y.left
   flight.vz = z.left
-  return { x: x.move, y: y.move, z: z.move, seconds: FRAME_SECONDS, grounded: false }
+  return { x: x.move, y: y.move, z: z.move, seconds: FRAME_SECONDS, under: 0, onto: false }
 }
 
 /** Whether a stretch of seconds is spent. */

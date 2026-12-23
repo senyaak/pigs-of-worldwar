@@ -15,13 +15,14 @@ import { createTumbles, flingVelocity } from '../src/lib/game/tumble'
 import { createMines } from '../src/lib/game/mines'
 import type { Mines } from '../src/lib/game/mines'
 import { tripOnContact } from '../src/lib/game/mineContact'
-import { createLocomotion } from '../src/lib/game/locomotion'
+import { createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import { WaterArm } from '../src/lib/game/landing'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { NO_POSE } from '../src/lib/game/pose'
 import { NO_BODY } from '../src/lib/game/body'
-import { TILE_MINE } from '../src/lib/formats/pmg'
+import { TILE_MINE, TILE_WATER } from '../src/lib/formats/pmg'
 import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { TerrainQuery } from '../src/lib/game/terrain'
@@ -115,11 +116,21 @@ function thrown(query: TerrainQuery, z: number): Run {
 
 const rowOf = (z: number): number => Math.floor((z + 0x4000) / TILE)
 
-/** How far along +z the throw first touches, scouted on clear ground. */
+/** How far along +z the throw's first contact is, scouted on ground mined all over. */
 const firstTouch = (): number => {
-  const scout = thrown(field(() => false), 0)
-  expect(scout.touches.length, 'the throw touches the ground').toBeGreaterThan(0)
-  return scout.touches[0].z
+  const scout = thrown(field(() => true), 0)
+  expect(scout.tripped.length, 'the throw touches the ground').toBeGreaterThan(0)
+  return scout.tripped[0].z
+}
+
+/** Steps from the one a pig is down in to the end of the exe's frame, where its contact
+ * is answered (0x4167E8, 0x416896): under a frame of them. */
+const FRAME_STEPS = FRAME_SECONDS / STEP_SECONDS
+const onTheTouch = (run: Run): void => {
+  expect(run.tripped.length).toBe(1)
+  const late = run.tripped[0].frame - run.touches[0].frame
+  expect(late, 'the frame of the first touch').toBeGreaterThanOrEqual(0)
+  expect(late, 'the frame of the first touch').toBeLessThan(FRAME_STEPS)
 }
 
 test('a thrown pig that comes down on a mine tile sets it off ON THE TOUCH, not after the get-up', { tag: '@nodata' }, () => {
@@ -133,8 +144,7 @@ test('a thrown pig that comes down on a mine tile sets it off ON THE TOUCH, not 
 
   // exe: movement/walk-contacts.md, 0x476DF2 — the ground contact reads the mine
   // bit before the landing dispatch 0x4770D0: the first touch sets it off.
-  expect(run.tripped.length).toBe(1)
-  expect(run.tripped[0].frame, 'the frame of the first touch').toBe(run.touches[0].frame)
+  onTheTouch(run)
   // …while the throw still holds the pig: before the get-up has run down, which
   // is when the tread would have found it.
   expect(run.tripped[0].tumbling).toBe(true)
@@ -152,7 +162,7 @@ test('a thrown pig that touches a mine tile and bounces on off it still sets tha
 
   // exe: weapons/wet-mine-tiles.md, 0x476D30 — "it trips the mine wherever on the
   // tile the pig comes down"; the tile it rests on decides nothing.
-  expect(run.tripped.map((one) => one.frame)).toEqual([run.touches[0].frame])
+  onTheTouch(run)
   expect(rowOf(run.tripped[0].z), 'heard where the pig touched').toBe(mined)
 })
 
@@ -187,18 +197,25 @@ test('only a touch on the LANDSCAPE reads the tile: an object\'s top does not, w
   expect(asked.length).toBe(0)
 
   // exe: movement/walk-contacts.md, 0x476D30 — the landscape's contact.
-  state.impact = { speed: 100, flying: true, onObject: false, surface: 0 }
+  state.touchedGround = { x: 0, z: 0 }
   tripOnContact(pig, state, mines, (event) => heard.push(event))
   expect(asked.length).toBe(1)
 
   // exe: weapons/wet-mine-tiles.md — 0x476D30..0x477030 calls no `IsInWater`, so a
   // touch on a wet tile, which makes the water arm and no impact, counts too.
-  state.impact = null
-  state.waterArm = WaterArm.Settle
-  tripOnContact(pig, state, mines, (event) => heard.push(event))
+  const wet = terrain(
+    () => 0,
+    () => ({ type: TILE_MINE | TILE_WATER | 4 })
+  )
+  const wader = createLocomotion(wet, 0, 0, 0)
+  wader.airborne = { vx: 0, vy: 100, vz: 0, bouncing: true, pushIn: null, hurled: true }
+  updateLocomotion(wader, wet, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS)
+  expect(wader.waterArm).toBe(WaterArm.Settle)
+  expect(wader.impact).toBeNull()
+  tripOnContact(pig, wader, mines, (event) => heard.push(event))
   expect(asked.length).toBe(2)
 
   // …and it reads, it does not spend: the landing's charge still gets them.
-  expect(state.waterArm).toBe(WaterArm.Settle)
+  expect(wader.waterArm).toBe(WaterArm.Settle)
   expect(heard.filter((event) => event.kind === 'mineTripped').length).toBe(2)
 })

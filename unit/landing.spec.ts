@@ -50,10 +50,9 @@ const WALL_GROUND = terrain(
   () => ({ type: 0x80, slip: 0 })
 )
 
-/** A step short enough that the contact is where the case put the pig. Its speed is
- * the case's own: a contact is answered with what the exe's frame ends on, and the
- * frame begins at the speed that comes to it (unit/airFixture.ts). */
-const FINE_STEP = 1 / 600
+/** One frame of the exe's: a contact is answered at its end (0x4167E8, 0x416896), with
+ * the speed it ends on, and the frame begins at the speed that comes to the case's own
+ * (unit/airFixture.ts). */
 const STILL = { walk: 0, turn: 0, jump: false }
 
 /** A roof over the whole map: game space is Y-down, so 200 above the ground is
@@ -78,7 +77,7 @@ function contact(ground: typeof FREE_GROUND, across: number, down: number, obstr
     pushIn: null,
     hurled: true
   }
-  updateLocomotion(state, ground, STILL, FINE_STEP, obstruction)
+  updateLocomotion(state, ground, STILL, FRAME_SECONDS, obstruction)
   expect(state.impact, 'the fixture made a ground contact').not.toBeNull()
   return state
 }
@@ -118,7 +117,7 @@ function wallLanding(down: number, restitution: number) {
   const state = createLocomotion(WALL_GROUND, 0, 0, 0)
   state.bounciness = { friction: FRICTION_FREE, restitution: restitution / FIXED }
   state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: false, pushIn: null, hurled: true }
-  updateLocomotion(state, WALL_GROUND, STILL, FINE_STEP)
+  updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS)
   expect(state.airborne?.ejected, 'thrown out of the wall').toBe(true)
   return state
 }
@@ -151,7 +150,7 @@ test('a landing eject plays clip 39 in place of the eject\'s 38, and keeps it', 
   // flight (repeats 0xFFFF), the flying arm puts on no clip of its own.
   const state = wallLanding(40, 0xa66)
   expect(state.clip).toBe(ANIM.BOUNCE)
-  updateLocomotion(state, WALL_GROUND, STILL, FINE_STEP)
+  updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS)
   expect(state.airborne, 'still in the air').not.toBeNull()
   expect(state.clip, 'the next frame of the flight').toBe(ANIM.BOUNCE)
 })
@@ -171,13 +170,15 @@ test('a plain fall onto a wall tile rests there, and only the wedge counter thro
   for (const down of [20, 40, 49.5]) {
     const state = createLocomotion(WALL_GROUND, 0, 0, 0)
     state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: false, pushIn: null }
-    updateLocomotion(state, WALL_GROUND, STILL, FINE_STEP)
+    updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS)
     expect(state.airborne, `at ${down} it rests on the wall tile`).toBeNull()
     expect(state.clip).toBe(ANIM.LAND)
     expect(state.impact).toMatchObject({ flying: false, onObject: false })
     // exe: movement/walls.md, 0x46d8b9 — the wedge counter throws a pig out past
     // 25 frames with its feet down in blocked ground (lib/game/wedge.ts): on the 26th.
-    let frames = 0
+    // The frame it lands in is the first: the pig's update follows the contacts (0x4A8955,
+    // 0x4A8982).
+    let frames = 1
     while (state.airborne === null && frames < 100) {
       updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS)
       frames++
@@ -469,7 +470,7 @@ function plainContact(ground: typeof FREE_GROUND, down: number, obstruction: Obs
   const state = createLocomotion(ground, 0, 0, 0)
   if (obstruction !== NO_OBSTACLES) state.y = ROOF_TOP
   state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: false, pushIn: null }
-  updateLocomotion(state, ground, STILL, FINE_STEP, obstruction)
+  updateLocomotion(state, ground, STILL, FRAME_SECONDS, obstruction)
   expect(state.impact, 'the fixture made a ground contact').toMatchObject({ flying: false })
   return state
 }
@@ -562,7 +563,7 @@ function wetContact(across: number, down: number, flying = true) {
     pushIn: null,
     hurled: flying
   }
-  updateLocomotion(state, WATER, STILL, FINE_STEP)
+  updateLocomotion(state, WATER, STILL, FRAME_SECONDS)
   // exe: movement/falling.md, 0x47726c..0x477274 — the damage arm is passed by
   // on a water tile, and the water arm leaves before the ladder (0x471332).
   expect(state.impact, 'a wet contact makes no landing').toBeNull()

@@ -103,7 +103,7 @@ function contact(ground: TerrainQuery, obstruction: Obstruction, floor: number, 
   const state = createLocomotion(ground, 0, 0, 0)
   state.y = floor
   state.airborne = { vx: fromExeSpeed(acrossTo(along)), vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: true, pushIn: null, hurled: true }
-  updateLocomotion(state, ground, { walk: 0, turn: 0, jump: false }, 1 / 600, obstruction)
+  updateLocomotion(state, ground, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS, obstruction)
   expect(state.impact, 'the fixture made a contact').not.toBeNull()
   return state
 }
@@ -195,7 +195,7 @@ test('R4: an object\'s top stops an arrival under 25 dead; a faster one bounces 
   // down at 40: 0.4225 of it comes back and nothing more.
   const fast = contact(FREE_GROUND, crate, TOP, 0, 40)
   expect(bounced(fast).up).toBeCloseTo(40 * 0.4225, 0)
-  updateLocomotion(fast, FREE_GROUND, { walk: 0, turn: 0, jump: false }, 1 / 600, crate)
+  updateLocomotion(fast, FREE_GROUND, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS, crate)
   expect(fast.clip).toBe(ANIM.BOUNCE)
 })
 
@@ -205,7 +205,7 @@ test('a plain jump lands dead whatever the arrival', { tag: '@nodata' }, () => {
   const state = createLocomotion(FREE_GROUND, 0, 0, 0)
   state.y = -0.05
   state.airborne = { vx: fromExeSpeed(100), vy: fromExeSpeed(100), vz: 0, bouncing: false, pushIn: null }
-  updateLocomotion(state, FREE_GROUND, { walk: 0, turn: 0, jump: false }, 1 / 600)
+  updateLocomotion(state, FREE_GROUND, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS)
   expect(state.airborne).toBeNull()
   expect(state.clip).toBe(ANIM.LAND)
 })
@@ -258,7 +258,7 @@ test('R2: each contact of the flight steps the pair the next one uses', { tag: '
   // 0x46fd50): the touch's 0x2A2 / 0xBFF, then that.
   const wall = contact(WALL_GROUND, NO_OBSTACLES, 0, 100, 100)
   expect(touched(FREE, true)).toEqual({ friction: 0x2a2 / FIXED, restitution: 0xbff / FIXED })
-  expect(wall.bounciness).toEqual(easeBounciness(touched(FREE, true), true, false, 1 / 600))
+  expect(wall.bounciness).toEqual(easeBounciness(touched(FREE, true), true, false, FRAME_SECONDS))
   // exe: 0x477718..0x47777A — an object's top steps it as free ground does,
   // whatever tile is under it.
   const crate = new ObstacleField([record('CRATE1')])
@@ -274,7 +274,7 @@ test('R2: each contact of the flight steps the pair the next one uses', { tag: '
     vx: fromExeSpeed(acrossTo(100)),
     vy: fromExeSpeed(downTo(100))
   }
-  updateLocomotion(free, FREE_GROUND, { walk: 0, turn: 0, jump: false }, 1 / 600)
+  updateLocomotion(free, FREE_GROUND, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS)
   const kick = bounceKick(fromExeSpeed(141.4), 0x8cd / FIXED, true) * FRAME_SECONDS
   expect(bounced(free).up).toBeCloseTo((0x8cd / FIXED) * TILE_MATERIALS[0].restitution * 100 + kick, 0)
 })
