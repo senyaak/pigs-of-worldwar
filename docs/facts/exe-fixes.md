@@ -952,6 +952,19 @@ and a mistake in it stops it. The remake handles every defect the same way
   built yet: here the lock ends with the screen, and LOAD and SAVE ARMY work as
   usual after it, senyaak/pigs-of-worldwar#1628. The value a patch would write
   on BACK is 0, the screen's own at its entry.
+- **ESC on a rename can freeze the game.** Over a pig's or a side's name entry
+  ESC runs the back routine again and again until the screen under it is current
+  (0x47ED39..0x47ED54). The routine does nothing while the settled flag
+  `[0x512E48]` is down (0x42D791..0x42D7A7), so an ESC pressed then never
+  gets out of the loop: the picture stands and no key is heard again. The flag
+  is down for the six ticks the pig menu takes to leave after RENAME (0x42A27A,
+  0x426026..0x42606B), and on the one tick the name entry asks for its panel
+  (0x424F2D, 0x424F7A), on RENAME TEAM's entry too. Source:
+  `frontend/name-entry-back.md` § ESC, § When the flag is clear. Not
+  built yet, senyaak/pigs-of-worldwar#1805: here the press is lost while the pig
+  menu leaves, and closes the entry from its first frame on
+  ([menu.md](menu.md)). What a patch would change: leave the loop when the back routine has done nothing, so
+  that the press is lost as BACK's is.
 - **The blast view starts turning off two stale stack slots.** Camera mode
   2's handler starts turning onto the pig it follows only once the look is
   more than 300 off in yaw or 150 in pitch from two stack slots

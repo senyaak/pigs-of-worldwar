@@ -58,6 +58,10 @@ export interface NameMotion {
   /** Whether anything of the screen is drawn: not while its x and y both
    * still stand on the start pair (0x4278A0..0x4278BB). */
   drawn(): boolean
+  /** Whether the typed line and the letter grid stand on the panel: from the
+   * tick after the one that opened it to the first of the leave
+   * (`[0x512EB0]`). */
+  lettered(): boolean
   cells(): NameCells
 }
 
@@ -67,12 +71,16 @@ export function nameMotion(): NameMotion {
   let field = still(START.field)
   let gate = 0
   let bounced = false
+  let lettered = false
   let phase: NamePhase = NamePhase.Arriving
 
   /** Both axes spring together; the frame they land the screen kicks itself
    * and the gate widget starts walking; the field only moves once that widget
    * is at 6. */
   const arrive = (): void => {
+    // The update tests the panel before the walker moves it, so the tick that
+    // opens it draws it empty (0x424F7F..0x424FA2 before 0x42791C).
+    if (gate === GATE) lettered = true
     spring(x, REST.x, SCREEN_SPRING)
     spring(y, REST.y, SCREEN_SPRING)
     if (!bounced && x.value === REST.x && y.value === REST.y) {
@@ -92,6 +100,8 @@ export function nameMotion(): NameMotion {
   /** The field launches out first, the widget walks back, and the screen
    * follows it. */
   const depart = (): void => {
+    // The leave's first instructions (0x4260B5..0x4260C3).
+    lettered = false
     launch(field, FIELD_EXIT, LEAVING)
     if (gate > 0) {
       gate--
@@ -113,12 +123,14 @@ export function nameMotion(): NameMotion {
       field = still(START.field)
       gate = 0
       bounced = false
+      lettered = false
       phase = NamePhase.Arriving
     },
     leave() {
       phase = NamePhase.Leaving
     },
     drawn: () => x.value !== START.x || y.value !== START.y,
+    lettered: () => lettered,
     cells: () => ({ x: x.value, y: y.value, field: field.value, gate })
   }
 }

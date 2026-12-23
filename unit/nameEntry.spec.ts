@@ -13,8 +13,11 @@ import {
   TEAM_NAME_MAX,
   keyAt,
   letterAt,
+  lineText,
+  litCellShows,
   moveCursor,
   newEntry,
+  oldNameShows,
   padded,
   press,
   type
@@ -26,8 +29,15 @@ import type { Alphabet, NameEntry } from '../src/lib/game/nameEntry'
  * `ui/nameGrid.ts` works it out and `unit/nameGrid.spec.ts` holds it). */
 const GRID: Alphabet = { letters: ALPHABET, columns: 10, rows: 5 }
 
-const typed = (text: string): NameEntry => ({ name: text, cursor: 0 })
-const at = (cursor: number): NameEntry => ({ name: '', cursor })
+const DELETE = 42
+const SPACE = 43
+const ENTER = 44
+
+/** An entry with `text` typed, so nothing old stands on it any more. */
+const typed = (text: string, cursor = 0): NameEntry => ({ name: text, old: null, cursor })
+const at = (cursor: number): NameEntry => typed('', cursor)
+/** An entry just opened on a name to change. */
+const naming = (old: string): NameEntry => newEntry(GRID, old)
 
 test('the alphabet is the exe\'s own 42 characters', { tag: '@nodata' }, () => {
   expect(ALPHABET).toBe("ABCDEFGHIJKLMNOPQRSTUVWXYZ-*&'+,0123456789")
@@ -50,42 +60,40 @@ test('the three keys live past the end of the alphabet', { tag: '@nodata' }, () 
 })
 
 test('a letter appends until the name is full', { tag: '@nodata' }, () => {
-  let entry = newEntry()
-  expect(press(entry, GRID, 3).entry.name).toBe('A')
-  entry = { name: 'ABC', cursor: 3 }
+  expect(press(at(0), GRID, 3).entry.name).toBe('A')
   // D would be the fourth, and three is the limit.
-  expect(press(entry, GRID, 3).entry.name).toBe('ABC')
+  expect(press(typed('ABC', 3), GRID, 3).entry.name).toBe('ABC')
 })
 
 test('DELETE drops the last character and SPACE adds one', { tag: '@nodata' }, () => {
-  const del = { ...typed('AB'), cursor: 42 }
+  const del = typed('AB', DELETE)
   expect(press(del, GRID, TEAM_NAME_MAX).entry.name).toBe('A')
   // …and an empty name is left alone rather than going negative.
   expect(press({ ...del, name: '' }, GRID, TEAM_NAME_MAX).entry.name).toBe('')
-  const space = { ...typed('AB'), cursor: 43 }
+  const space = typed('AB', SPACE)
   expect(press(space, GRID, TEAM_NAME_MAX).entry.name).toBe('AB ')
-  expect(press({ name: 'ABC', cursor: 43 }, GRID, 3).entry.name).toBe('ABC')
+  expect(press(typed('ABC', SPACE), GRID, 3).entry.name).toBe('ABC')
 })
 
-test('ENTER refuses an empty name and otherwise hands it over', { tag: '@nodata' }, () => {
+test('R5 after another key ENTER refuses an empty name and otherwise hands it over', { tag: '@nodata' }, () => {
   // exe: frontend/name-entry.md § The alphabet, 0x42AF50 — an empty buffer is
   // refused with sound 21 (0x42B03B..0x42B050, frontend/level-code.md).
   expect(press(at(44), GRID, TEAM_NAME_MAX)).toMatchObject({ refused: true })
-  expect(press({ name: 'TOMMY', cursor: 44 }, GRID, TEAM_NAME_MAX).accepted).toBe('TOMMY')
+  expect(press(typed('TOMMY', ENTER), GRID, TEAM_NAME_MAX).accepted).toBe('TOMMY')
 })
 
 test('ENTER judges the name as typed, and hands it over as typed', { tag: '@nodata' }, () => {
   // exe: frontend/name-entry.md § The alphabet, 0x42AF50 — ENTER refuses only
   // an EMPTY buffer (0x42B03B..0x42B050, frontend/level-code.md) and SPACE
   // appends byte 1, not 0, so a name of one SPACE is not empty: it passes.
-  const oneSpace = press({ name: ' ', cursor: 44 }, GRID, TEAM_NAME_MAX)
+  const oneSpace = press(typed(' ', ENTER), GRID, TEAM_NAME_MAX)
   expect(oneSpace.refused).toBeUndefined()
   expect(oneSpace.accepted).toBe(' ')
-  expect(press({ name: '   ', cursor: 44 }, GRID, TEAM_NAME_MAX).accepted).toBe('   ')
+  expect(press(typed('   ', ENTER), GRID, TEAM_NAME_MAX).accepted).toBe('   ')
   // exe: the same note, 0x42B052..0x42B083 — the buffer is copied whole to
   // its destination, so spaces at either end stay.
-  expect(press({ name: 'TOMMY  ', cursor: 44 }, GRID, TEAM_NAME_MAX).accepted).toBe('TOMMY  ')
-  expect(press({ name: ' A B ', cursor: 44 }, GRID, TEAM_NAME_MAX).accepted).toBe(' A B ')
+  expect(press(typed('TOMMY  ', ENTER), GRID, TEAM_NAME_MAX).accepted).toBe('TOMMY  ')
+  expect(press(typed(' A B ', ENTER), GRID, TEAM_NAME_MAX).accepted).toBe(' A B ')
 })
 
 test('the cursor wraps both ways over the grid', { tag: '@nodata' }, () => {
@@ -115,7 +123,7 @@ test('a place past the last letter lands on the last letter', { tag: '@nodata' }
   // And a smaller one, to see the tail.
   const ragged: Alphabet = { letters: 'ABCDEFGH', columns: 3, rows: 3 }
   // Row 2 is G, H and an empty place; moving down onto it lands on H.
-  expect(moveCursor({ name: '', cursor: 5 }, 0, 1, ragged).cursor).toBe(7)
+  expect(moveCursor(at(5), 0, 1, ragged).cursor).toBe(7)
 })
 
 test('the field pads the name out with dots', { tag: '@nodata' }, () => {
@@ -125,8 +133,85 @@ test('the field pads the name out with dots', { tag: '@nodata' }, () => {
 })
 
 test('typing takes only what the alphabet carries, in capitals', { tag: '@nodata' }, () => {
-  expect(type(newEntry(), GRID, TEAM_NAME_MAX, 'a').name).toBe('A')
-  expect(type(newEntry(), GRID, TEAM_NAME_MAX, ' ').name).toBe(' ')
-  expect(type(newEntry(), GRID, TEAM_NAME_MAX, '!').name).toBe('')
-  expect(type({ name: 'ABC', cursor: 0 }, GRID, 3, 'D').name).toBe('ABC')
+  expect(type(at(0), GRID, TEAM_NAME_MAX, 'a').name).toBe('A')
+  expect(type(at(0), GRID, TEAM_NAME_MAX, ' ').name).toBe(' ')
+  expect(type(at(0), GRID, TEAM_NAME_MAX, '!').name).toBe('')
+  expect(type(typed('ABC'), GRID, 3, 'D').name).toBe('ABC')
+})
+
+test('R2 a name entry opens on OK, and OK there and then keeps the old name', { tag: '@nodata' }, () => {
+  // exe: frontend/name-entry-line.md § The cursor starts on OK,
+  // 0x42CEE8..0x42CEF9, 0x42CF35..0x42CF4D, 0x42CFCD..0x42CFE4.
+  expect(naming('NOBBY').cursor).toBe(ENTER)
+  expect(newEntry(GRID, null).cursor).toBe(ENTER)
+  // exe: 0x42B033 → 0x42B085 — with nothing pressed ENTER accepts, and the
+  // empty buffer is not copied over the name.
+  expect(press(naming('NOBBY'), GRID, PIG_NAME_MAX)).toMatchObject({ accepted: 'NOBBY', kept: true })
+  // The old name is not held to the maximum: it is taken as it stands.
+  expect(press(naming("TOMMY'S TROTTERS"), GRID, TEAM_NAME_MAX).accepted).toBe("TOMMY'S TROTTERS")
+})
+
+test('R3 the first letter, SPACE or DELETE lets go of the old name', { tag: '@nodata' }, () => {
+  // exe: 0x42AFF2, 0x42B098, 0x42B0B3 — the three stores that raise the flag
+  // [0x51AAFC]; the buffer has been empty since the entry (0x42D524), so a
+  // letter starts a new name and adds nothing to the old.
+  const pressAt = (cursor: number): NameEntry => press({ ...naming('NOBBY'), cursor }, GRID, PIG_NAME_MAX).entry
+  expect(pressAt(0)).toMatchObject({ name: 'A', old: null })
+  expect(pressAt(SPACE)).toMatchObject({ name: ' ', old: null })
+  expect(pressAt(DELETE)).toMatchObject({ name: '', old: null })
+  // The cursor's keys are none of the flag's stores.
+  expect(moveCursor(naming('NOBBY'), 1, 0, GRID).old).toBe('NOBBY')
+  expect(moveCursor(naming('NOBBY'), 0, 1, GRID).old).toBe('NOBBY')
+})
+
+test('R5 an emptied name is refused and SPACE alone is a name, whatever stood before', { tag: '@nodata' }, () => {
+  const after = (key: number): NameEntry => ({
+    ...press({ ...naming('NOBBY'), cursor: key }, GRID, PIG_NAME_MAX).entry,
+    cursor: ENTER
+  })
+  // exe: 0x42B03B..0x42B050 — the refusal leaves the screen and the flag as
+  // they were, so the next ENTER is refused as well.
+  const refused = press(after(DELETE), GRID, PIG_NAME_MAX)
+  expect(refused).toMatchObject({ refused: true, entry: { name: '', old: null } })
+  expect(refused.accepted).toBeUndefined()
+  expect(press(refused.entry, GRID, PIG_NAME_MAX).refused).toBe(true)
+  // exe: 0x42B0A2 — SPACE is byte 1, so the buffer is not empty.
+  const space = press(after(SPACE), GRID, PIG_NAME_MAX)
+  expect(space.accepted).toBe(' ')
+  expect(space.kept).toBeUndefined()
+  // exe: 0x42CE8C — the level code is entered with the flag up: the first
+  // ENTER is refused already.
+  expect(press(newEntry(GRID, null), GRID, 11).refused).toBe(true)
+})
+
+test('R2 the old name is off for 21 frames and on for 20', { tag: '@nodata' }, () => {
+  // exe: frontend/name-entry-line.md § What it prints, 0x42869B..0x4286CD —
+  // the counter goes down from 0: hidden at -1..-20 and on the frame that puts
+  // it back to 20, shown at 19..0.
+  const shown = Array.from({ length: 82 }, (_, i) => oldNameShows(i + 1))
+  const round = [...Array<boolean>(21).fill(false), ...Array<boolean>(20).fill(true)]
+  expect(shown).toEqual([...round, ...round])
+})
+
+test('R6 the lit cell shows six frames in ten, an icon key seven', { tag: '@nodata' }, () => {
+  // exe: 0x431650..0x431675 — the count steps first, and the cell is drawn at
+  // ten times its last digit; a glyph is not blitted at 60 or more (0x4318AB),
+  // an icon at more than 60 (0x431C51).
+  const over = (icon: boolean): string =>
+    Array.from({ length: 20 }, (_, i) => (litCellShows(i + 1, icon) ? '#' : '.')).join('')
+  expect(over(false)).toBe('#####....######....#')
+  expect(over(true)).toBe('######...#######...#')
+})
+
+test('R2 and R3 the line: the old name bare and blinking, then what is typed with its dots, steady', { tag: '@nodata' }, () => {
+  // exe: 0x4286C0..0x4286CD — the old name is printed as it stands, no dots.
+  expect(lineText(naming('NOBBY'), PIG_NAME_MAX, 1)).toBe('')
+  expect(lineText(naming('NOBBY'), PIG_NAME_MAX, 22)).toBe('NOBBY')
+  // exe: 0x4286D4..0x428740 — the buffer padded to the maximum, every frame.
+  for (const frame of [1, 22]) {
+    expect(lineText(at(DELETE), PIG_NAME_MAX, frame)).toBe('.......')
+    expect(lineText(typed('PO'), TEAM_NAME_MAX, frame)).toBe('PO...........')
+    // The level code, eleven dots from the start (0x42CE8C, 0x42CE6E).
+    expect(lineText(newEntry(GRID, null), 11, frame)).toBe('...........')
+  }
 })

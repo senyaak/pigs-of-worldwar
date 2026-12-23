@@ -47,3 +47,26 @@ test('it is drawn on every tick after the first, to the last of the leave', { ta
   motion.restart()
   expect(motion.drawn()).toBe(false)
 })
+
+test('the line and the letters come one tick after the panel is open, and go on the first of the leave', { tag: '@nodata' }, () => {
+  const motion = nameMotion()
+  motion.restart()
+  const seen: { gate: number; lettered: boolean }[] = []
+  for (let tick = 0; tick < 200 && motion.phase() !== NamePhase.Here; tick++) {
+    motion.tick()
+    seen.push({ gate: motion.cells().gate, lettered: motion.lettered() })
+  }
+  // exe: 0x424F94 tests the panel's widget for 6 in the record's update, ahead
+  // of the walker that puts it there (0x42788C, 0x42791C → 0x41FB1B): the tick
+  // that opens it draws it empty (`frontend/name-entry-motion.md` § When the
+  // line and the grid show).
+  const open = seen.findIndex((one) => one.gate === 6)
+  expect(open).toBeGreaterThan(0)
+  expect(seen.map((one) => one.lettered)).toEqual(seen.map((_, i) => i > open))
+
+  // exe: 0x4260B5..0x4260C3 — the leave's first instructions hide them.
+  motion.leave()
+  expect(motion.lettered()).toBe(true)
+  motion.tick()
+  expect(motion.lettered()).toBe(false)
+})
