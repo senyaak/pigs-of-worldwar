@@ -45,9 +45,11 @@ const TALL = { [Letters.Big]: 45, [Letters.Small]: 24 }
 /** The body's colour in `fonttims.mad`: BIG's (31, 30, 28) and SMALL's
  * (31, 31, 31) of 31, as the TIM reader widens them. */
 const BODY = { [Letters.Big]: [255, 247, 231], [Letters.Small]: [255, 255, 255] }
-/** How far the body stands in from the letters' top and bottom: the rows of the
- * art over and under it, drawn (BIG 5 and 5 of 32, SMALL 2 and 2 of 12). */
-const RIM = { [Letters.Big]: 7, [Letters.Small]: 4 }
+/** The rows of a line its body stands on, from the line's top: BIG's body is on
+ * rows 5..26 of the art's 32 and SMALL's on 2..9 of 12 ([measured] off
+ * `fonttims.mad`), drawn 45 and 24 tall and smoothed, so the rows blended with
+ * the rim are not the body's colour. */
+const BODY_ROWS = { [Letters.Big]: [8, 36], [Letters.Small]: [5, 18] }
 const WIDTH = 640
 
 const TABLES = ((): Record<Letters, ReturnType<typeof parseTab>> => {
@@ -98,15 +100,16 @@ function expectWord(canvas: Uint8Array, letters: Letters, word: Word): void {
   const left = centre - Math.trunc(width / 2)
   const body = bodyAt(canvas, letters, word)
   expect(body.count, `${text}: printed in ${letters}'s colour`).toBeGreaterThan(20)
-  // The rim is a pixel at either end, and the letter's own shape leaves up to
-  // one more on the left (a T's bar has only its rim above it) and three on the
-  // right (an E's arms): the body never comes nearer, nor stays further off.
+  // How far in from the word's own ends its body begins: the rim's pixel, and
+  // up to two more on the left (an S's curve, a T's bar) and three on the right
+  // (an E's arms, an L's foot), [measured] over these words.
   const inside = body.left - left
-  expect(inside >= 1 && inside <= 2, `${text}: its left end, ${inside} in from the exe's`).toBe(true)
+  expect(inside >= 1 && inside <= 3, `${text}: its left end, ${inside} in from the exe's`).toBe(true)
   const short = left + width - 1 - body.right
   expect(short >= 1 && short <= 4, `${text}: its right end, ${short} in from the exe's`).toBe(true)
-  expect(Math.abs(body.top - (y + RIM[letters])), `${text}: its top, ${body.top}`).toBeLessThanOrEqual(1)
-  expect(Math.abs(body.bottom - (y + TALL[letters] - RIM[letters] - 1)), `${text}: its bottom, ${body.bottom}`).toBeLessThanOrEqual(2)
+  const [top, bottom] = BODY_ROWS[letters]
+  expect(Math.abs(body.top - y - top), `${text}: its body's top, ${body.top}`).toBeLessThanOrEqual(1)
+  expect(Math.abs(body.bottom - y - bottom), `${text}: its body's bottom, ${body.bottom}`).toBeLessThanOrEqual(1)
 }
 
 /** The canvas `id`, every pixel, read in the same task as `paint` drew it. */
