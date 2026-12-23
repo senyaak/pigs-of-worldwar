@@ -35,12 +35,11 @@
 // the same phase TNT's charge goes down at), and the object arms after 25
 // frames with the L_MINETR click (0x43699d).
 //
-// **IN FRONT, off the HAND, exactly as TNT is.** `Pig::Shoot` (0x479f60)
-// sends skills 35, 36 and 37 to ONE arm, 0x47a07d, which spawns at bone 5
-// plus the vector at `0x4d0ee0 + 2*8` = **(0, 0, 100)** — the same table
-// `bullets.ts` takes every muzzle from. Play: "свин ставит не под себя —
-// чуть вперёд." It was at `pig.position`, the soles, which made the mine
-// the one charge in the game that did not come out of the trotters.
+// **IT IS BORN IN FRONT, AT THE HAND, AND FALLS.** From the hand to where it
+// comes to rest it is a projectile like TNT (lib/game/lobs.ts, `plant`;
+// lib/game/laidCharge.ts), and it is here from the moment it is stilled (`put`)
+// until the turn's end, or until an explosion throws an AP MINE back into the
+// air (`lift`).
 //
 // **WHEN it becomes the ground is `[play]`, over the disassembly's own
 // reading.** The exe's bed-in walker (0x436e55) was read as "sinks the
@@ -97,9 +96,8 @@ import { MineStep, TrippedBy, blow, laidBody, refusedMine, stepTripped, trippedM
 import type { MineBlastWorld, Tripped } from './trippedMine'
 import { fromExeFrames } from './ballistics'
 import { isDead } from './health'
-import { HAND_BONE } from './pose'
-import type { Point, Pose } from './pose'
 import type { Pig } from './game'
+import type { Lobbed } from './grenade'
 import type { Random } from './random'
 import type { TerrainQuery } from './terrain'
 import type { Emit } from './events'
@@ -144,10 +142,6 @@ export const isMine = (skill: number | null): boolean => skill === 35 || skill =
  * frame knob like every count. */
 export const ARM_FRAMES = 25
 
-/** Where a charge leaves the hand: bone 5's own space, the muzzle table's
- * row 2 (`0x4d0ee0 + 2*8`), which skills 35, 36 and 37 share. */
-export const LAY_FROM: Point = { x: 0, y: 0, z: 100 }
-
 /**
  * How near a pig stops a mine from planting — the projectile row's field
  * +0x00, read at 0x436f9c, which for rows 38 and 39 is **512**: one whole
@@ -164,9 +158,9 @@ export const PLANT_CLEAR = 512
  * How far over the ground a laid mine's underside may lie and still plant:
  * the plant pass's first test samples the ground under it and refuses a mine
  * whose centre is over that plus its box's half-height plus **0x20**
- * (0x436F25..0x436F4D, `weapons/mines.md`). A mine a hand put down or one
- * that came down on the ground lies on it; one the MINE SHELL left on top of
- * a box or a pig (lib/game/lobs.ts) is refused.
+ * (0x436F25..0x436F4D, `weapons/mines.md`). One that came down on the ground
+ * lies on it; one left on top of a box, a crate or a pig (lib/game/lobs.ts) is
+ * refused, and so is one still hanging where the body under it has gone.
  */
 export const PLANT_OFF_GROUND = 0x20
 
@@ -176,10 +170,15 @@ export const PLANT_OFF_GROUND = 0x20
  * § 40 ARTILLERY CLUSTER). */
 export const SHELL_MINE = 35
 
-/** One mine LAID this turn and not yet part of the ground: furniture in
- * front of the layer until the turn ends (`bedAll`). Drawn to EVERYBODY — it
- * is a visible object in the original too. */
+/** One mine come to REST this turn and not yet part of the ground: furniture
+ * where it came down until the turn ends (`bedAll`). Nothing moves it: the exe
+ * takes it off the world's list as it stills it (0x4A9E50), so with the pig or
+ * the crate under it gone it hangs where it was. Drawn to EVERYBODY — it is a
+ * visible object in the original too. */
 export interface Laid {
+  /** The projectile it is, named as the lob it came down as
+   * (lib/game/lobs.ts): a mine coming to rest is the same one still. */
+  id: Lobbed['id']
   x: number
   y: number
   z: number
@@ -198,8 +197,6 @@ export interface MineWorld extends MineBlastWorld {
   /** The side whose turn it is: the pigs whose sight has the mine tiles round
    * them wearing the reveal's art (`revealed`, 0x476A49). */
   side: () => readonly Pig[]
-  /** Where the hand is — a charge is laid from it (lib/game/pose.ts). */
-  pose: Pose
   /** The battle's own stream: the fuse takes the same `rand() & 7` of jitter a
    * grenade's does (lib/game/grenade.ts), so it is a roll everyone must agree
    * on (lib/game/random.ts). */
@@ -243,23 +240,19 @@ export interface Mines {
    */
   wet(x: number, z: number): boolean
   /**
-   * Lay one IN FRONT of the pig — the lay clip's key-frame calls this the
-   * way TNT's calls `plant` (lib/game/attack.ts), and out of the same hand
-   * (`LAY_FROM`). Never refused here: whether it can become the ground is
-   * the bed-in's question, and its answer to "no" is a bang (`bedAll`).
+   * A mine has COME DOWN — out of a hand, out of a MINE SHELL or thrown by an
+   * explosion — and is stilled where it first touched (lib/game/lobs.ts): on
+   * the ground, or on top of a body it met, its underside at the shot's place.
+   * Its 25 frames of arming run from its birth (state 0, 0x436961), so one that
+   * flew past them has clicked already. `skill` is its flavour, 35 or 36.
+   * Never refused here: whether it can become the ground is the bed-in's
+   * question, and its answer to "no" is a bang (`bedAll`). Null off the map's
+   * grid, where there is no tile for it to lie on.
    */
-  lay(pig: Pig, skill: number): boolean
-  /**
-   * A mine that CAME DOWN rather than out of a hand: one of the MINE SHELL's
-   * five, stilled where it first touched (lib/game/lobs.ts) — on the ground,
-   * or on top of a body it met — with its underside at `at`. `age` is how
-   * long it flew: its 25 frames of arming run from its birth (state 0,
-   * 0x436961), so one that flew past them has clicked already. It is the
-   * plain MINE's flavour (`SHELL_MINE`) and nobody's, and from here on it is
-   * a laid mine like a hand's (`bedAll`). False off the map's grid, where
-   * there is no tile for it to lie on.
-   */
-  put(at: Point, age: number): boolean
+  put(shot: Pick<Lobbed, 'id' | 'x' | 'y' | 'z' | 'heading' | 'age'>, skill: number): Laid | null
+  /** An explosion has thrown this one (lib/game/lobs.ts, `blasted`): it is a
+   * projectile in flight again, until it is `put` where it comes down. */
+  lift(mine: Laid): void
   /** The mines laid and not yet bedded — furniture on the ground, for the
    * renderer and the specs. */
   laid(): readonly Laid[]
@@ -393,6 +386,17 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
 
   const wet = (x: number, z: number): boolean => query.isWater(x, z) && !stamped(x, z)
 
+  /** `mine` is no longer lying there. False, and said, when it never was. */
+  const takeUp = (mine: Laid): boolean => {
+    const i = laid.indexOf(mine)
+    if (i < 0) {
+      console.warn('mines: a mine set off or thrown is not among the laid ones')
+      return false
+    }
+    laid.splice(i, 1)
+    return true
+  }
+
   /** Set off whatever live bit is under (x, z) — `tread`. */
   const trip = (x: number, z: number, by: TrippedBy): boolean => {
     const tile = liveTile(x, z)
@@ -428,7 +432,7 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
    * that a "no" is an EXPLOSION and not a shrug (top of this file).
    */
   const refused = (mine: Laid): boolean => {
-    // OFF THE GROUND: left on top of something, the MINE SHELL's (`put`). Y is
+    // OFF THE GROUND: left on top of something (`put`). Y is
     // down, so a mine over the ground has the smaller y.
     if (query.height(mine.x, mine.z) - mine.y > PLANT_OFF_GROUND) return true
     // WATER. It used to drown quietly, which was this engine's own idea; the
@@ -455,50 +459,22 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
     },
     tread: trip,
     wet,
-    lay(pig, skill) {
-      // The hand, not the soles (`LAY_FROM`) — and a battle nobody is drawing
-      // has no hand to ask (`NO_POSE`), which is what the fallback is for.
-      const hand = world.pose.boneToWorld(pig, HAND_BONE, LAY_FROM)
-      const x = hand?.x ?? pig.position.x
-      const z = hand?.z ?? pig.position.z
-      if (query.tileCentre(x, z) === null) return false
-      // The HEIGHT is the ground under it: a charge rests on what is beneath
-      // it, and the hand is holding it above that (lib/game/lobs.ts `plant`
-      // argues the same for TNT). Straight below, too: the exe's shot arm makes
-      // a mine with a charge of 0 and a pitch of 0, so it is born with no speed
-      // and drops where it appears (`weapons/laid-charge-rest.md`, 0x47B336).
-      laid.push({ x, y: query.height(x, z), z, skill, heading: pig.heading, arming: fromExeFrames(ARM_FRAMES) })
-      return true
+    put({ id, x, y, z, heading, age }, skill) {
+      if (query.tileCentre(x, z) === null) return null
+      const mine: Laid = { id, x, y, z, skill, heading, arming: Math.max(0, fromExeFrames(ARM_FRAMES) - age) }
+      laid.push(mine)
+      return mine
     },
-    put(at, age) {
-      if (query.tileCentre(at.x, at.z) === null) return false
-      laid.push({
-        x: at.x,
-        y: at.y,
-        z: at.z,
-        skill: SHELL_MINE,
-        // Nothing reads the plain MINE's: it throws no shells.
-        heading: 0,
-        arming: Math.max(0, fromExeFrames(ARM_FRAMES) - age)
-      })
-      return true
-    },
+    lift: (mine) => void takeUp(mine),
     laid: () => laid,
     setOff(mine) {
-      const i = laid.indexOf(mine)
-      if (i < 0) {
-        console.warn('mines: a mine set off is not among the laid ones')
-        return
-      }
-      laid.splice(i, 1)
-      blow(laidBody(mine), world, emit)
+      if (takeUp(mine)) blow(laidBody(mine), world, emit)
     },
     bedAll() {
       for (const mine of laid.splice(0, laid.length)) {
         const tile = query.tileCentre(mine.x, mine.z)
         // Off the grid there is nothing to plant into and nothing read for
-        // it — and `lay` and `put` already refused that ground, so it cannot
-        // happen.
+        // it — and `put` already refused that ground, so it cannot happen.
         if (tile === null) continue
         const k = key(tile.col, tile.row)
         if (refused(mine)) {

@@ -31,7 +31,7 @@ export function inTheAir(skill: number, from: Point, speed: Point, more: Partial
       training: false,
       query: terrain(() => 0),
       obstacles: NO_OBSTACLES,
-      mines: { tread: () => false, laid: () => [], put: () => false } as never,
+      mines: { tread: () => false, laid: () => [], put: () => null } as never,
       pose: NO_POSE,
       random: () => 0,
       ...more

@@ -106,7 +106,6 @@ const scene = (training = false): Scene => {
     shockwave: quiet,
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     guided: { launch: () => false, detonate: () => false, live: () => false },
-    mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => 0 } as unknown as Sights,
     anim: { playOnce: () => {} } as unknown as Anim,
     clips: [],

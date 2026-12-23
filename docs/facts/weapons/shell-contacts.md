@@ -128,11 +128,8 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   grenade's burst 256 to the side of one flying level turns it some 25° aside
   and 40° up. Its handler does nothing with the blast (0x4383E6 → 0x438462 →
   0x438495).
-- `[exe]` **An explosion throws a laid TNT or skill 38's charge lying
-  still**, and never the plain MINE: see [laid-charge.md](laid-charge.md).
-- `[gap]` **A laid AP MINE is not thrown**: the remake keeps a hand-laid
-  mine in `src/lib/game/mines.ts`, out of the lobs a blast sweeps, until it is
-  laid as a falling body: #758.
+- `[exe]` **An explosion throws a laid AP MINE, TNT or skill 38's charge
+  lying still**, and never the plain MINE: see [laid-charge.md](laid-charge.md).
 - `[exe]` **A shell that touches a fire-rain droplet goes off** (0x43841E →
   0x43845C), and so does a laid mine a droplet touches, which ends the
   droplet (0x438429): see [fire-rain-droplet.md](fire-rain-droplet.md).

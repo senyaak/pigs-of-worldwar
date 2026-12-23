@@ -21,6 +21,7 @@ const dryBeat = () =>
       query: terrain(() => 0),
       soaked: () => 0,
       outside: () => false,
+      riding: () => false,
       wear: () => {},
       emit: () => {}
     },

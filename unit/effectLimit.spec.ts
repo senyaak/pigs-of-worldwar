@@ -18,6 +18,7 @@ import { createProjectileEffects } from '../src/lib/game/projectileEffects'
 import type { Carrier, ProjectileEffects } from '../src/lib/game/projectileEffects'
 import { seeded } from '../src/lib/game/random'
 import type { Random } from '../src/lib/game/random'
+import { trailOf } from '../src/lib/game/trailMap'
 
 /** High over the map, out of reach of the particles' floor (0x48A75A). */
 const at = (x: number): Point => ({ x, y: -100_000, z: 0 })
@@ -282,6 +283,7 @@ const hung = (): Hung => {
 const flying = (kind: number, more: Partial<Carrier> = {}): Carrier => ({
   key: `kind ${kind}`,
   kind,
+  trail: trailOf(kind),
   at: at(0),
   velocity: { x: 300, y: 0, z: 0 },
   frames: 0,

@@ -39,6 +39,7 @@ import { originY } from './body'
 import { copyLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import { boxOf } from './obstacles'
+import { PIG_HALF } from './pigBox'
 import type { Point } from './pose'
 import type { Obstacle, ObstaclePose } from './obstacles'
 import type { MapObject } from '../formats/pog'
@@ -149,9 +150,9 @@ interface Doorstep {
   hangsAt: Point | null
   /**
    * What became of one that DIED in here, null while it lives. The entry stays,
-   * because its body stays out of the physics and unseen as a living one's in a
-   * mount is (`damage/dying-inside.md`), until something brings the pig back
-   * (`Indoors.clear`).
+   * after the mount itself has broken too, because its body stays out of the
+   * physics and unseen as a living one's in a mount is (`holdsBody`), until
+   * something brings the pig back (`Indoors.clear`).
    */
   dead: {
     /** Its body: where the last seat left it. A mount seats only the pigs of its
@@ -272,8 +273,18 @@ export interface Indoors {
    * building from.
    */
   goIn(pig: Pig, mount: Building, footing: LocomotionState): void
-  /** Which building this pig is in, or null. */
+  /** Which building this pig is in, or null: a pig killed in one is inside
+   * nothing from then on (0x467D7E). */
   inside(pig: Pig): Building | null
+  /**
+   * **Whether a mount has this pig's body: out of the physics and not drawn**,
+   * its shadow neither. One that sits in it, and one that DIED in it, for good:
+   * getting in raised bit 0 of `[body+0x44]` and cleared `[pig+0x30]`, and no
+   * death writes either back (`damage/dying-inside.md`; the draw loop's gate,
+   * 0x44E43E..0x44E4FC). The mount breaking changes nothing for a dead one: the
+   * finish puts out its list, which no longer holds it.
+   */
+  holdsBody(pig: Pig): boolean
   /**
    * **The body's point of a pig inside, or null for one outside**: the body of
    * the mount it is seated in (lib/game/mountCentre.ts). `[exe]` the building's
@@ -361,7 +372,9 @@ export interface Indoors {
    * and the vehicle's for state 3 and clears `[pig+0x170]`
    * (0x467D54..0x467D7E), and nothing else does: a pig that dies on foot stays on
    * every list it was left on. Its body stays where the last seat put it, the
-   * mount's middle of that moment (`seatedAt`, `damage/dying-inside.md`), and a
+   * mount's middle of that moment (`seatedAt`, `damage/dying-inside.md`), and
+   * `pig.position` goes there, its feet 160 under the body as any pig's are
+   * (0x479860): its dying, its sounds and what it leaves are at the body. A
    * mount it is still listed in puts it out from there (`remove`).
    */
   died(pig: Pig): void
@@ -526,7 +539,9 @@ export function createIndoors(
 
   const insideOf = (pig: Pig): Building | null => {
     const step = held.get(pig.id)
-    return step ? mountOf(step.building) : null
+    // `[pig+0x170]`, which a death in here cleared and a departure did not.
+    if (step === undefined || (step.dead !== null && !step.dead.listed)) return null
+    return mountOf(step.building)
   }
 
   /** Where the body of a pig inside is (`Indoors.seatedAt`). */
@@ -547,6 +562,7 @@ export function createIndoors(
     const body = bodyInside(pig)
     if (body === null) throw new Error(`pig ${pig.id} died in mount ${step.building}, which is off the map`)
     step.dead = { body, listed }
+    pig.position = { x: body.x, y: body.y + PIG_HALF[1], z: body.z }
     return true
   }
 
@@ -593,6 +609,7 @@ export function createIndoors(
     holder,
     aboard: (id) => listOf(id).map((one) => one.pig),
     inside: insideOf,
+    holdsBody: (pig) => held.has(pig.id),
     seatedAt: bodyInside,
     hanging: (pig) => (held.get(pig.id)?.hangsAt ?? null) !== null,
     reachable(pig) {
@@ -812,9 +829,9 @@ export function createIndoors(
         if (other === null) throw new Error(`pig ${pig} sits in mount ${step.building}, which is off the map`)
         out.push({ pig, seated: false, mount: step.hangsAt ?? mountCentre(other) })
       }
-      // One that died in here has no mount round its body any more: it lies where
-      // it was seated last, on its own.
-      for (const [pig, step] of held) if (step.building === id) held.delete(pig)
+      // One that died in here keeps its entry (`holdsBody`): nobody puts it out,
+      // so it stays unseen and out of the physics where it was seated last.
+      for (const [pig, step] of held) if (step.building === id && step.dead === null) held.delete(pig)
       // A broken vehicle clears every pig's `[pig+0x310]` that names it
       // (0x49A190, 0x49A1A0..0x49A1A8).
       if (broken !== null && broken.mount === 'vehicle') {

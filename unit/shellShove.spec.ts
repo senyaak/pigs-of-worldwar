@@ -76,7 +76,7 @@ const lobRig = (): { lobs: Lobs; events: BattleEvent[]; one: (skill: number, at:
       training: false,
       query: terrain(() => 0),
       obstacles: new ObstacleField([]),
-      mines: { tread: () => false } as never,
+      mines: { tread: () => false, laid: () => [] } as never,
       pose: { boneToWorld: () => null },
       random: () => 0
     },

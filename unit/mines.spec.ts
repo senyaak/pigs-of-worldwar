@@ -2,8 +2,8 @@
 //
 // The shape is the exe's (weapons/mines/laying.md and
 // weapons/mines/plant-pass.md; lib/game/mines.ts): the lay drops a visible
-// object IN FRONT of the layer, off the hand, it arms after 25 frames with
-// the L_MINETR click, and it stays FURNITURE through the turn. At the TURN'S
+// object (unit/laidMineFall.spec.ts), it arms after 25 frames with the
+// L_MINETR click, and it stays FURNITURE through the turn. At the TURN'S
 // END the plant pass (0x436e40) beds each laid mine into its tile's bit —
 // unless a pig stands within a tile of it, the layer included (0x4370c5), or
 // the tile already carries a mine (0x4371ee). A refused mine is not wasted:
@@ -15,7 +15,6 @@
 // (docs/facts/weapons/mines.md).
 
 import { test, expect } from '@playwright/test'
-import { NO_POSE } from '../src/lib/game/pose'
 
 import { createBullets } from '../src/lib/game/bullets'
 import { createLobs } from '../src/lib/game/lobs'
@@ -33,7 +32,7 @@ import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
 import { die } from '../src/lib/game/health'
 import { terrain, terrainBlocks } from './fixture'
-import { NO_SHELLS } from './mineWorld'
+import { NO_SHELLS, layUnder } from './mineWorld'
 
 const MINE = 35
 /** 36 ANTI-PERSONNEL — row 39, the one whose refused blast is 3200. */
@@ -71,10 +70,7 @@ const field = (): {
       present: () => true,
       training: false,
       query: terrain(() => 0),
-      random: () => 0,
-      // A pure spec draws nobody, so a charge falls back on the feet
-      // (lib/game/mines.ts, `lay`).
-      pose: NO_POSE
+      random: () => 0
     },
     (event) => heard.push(event)
   )
@@ -98,8 +94,7 @@ test('a mine laid or set off in the battle changes nothing on the map\'s picture
       present: () => true,
       training: false,
       query: new TerrainQuery(blocks),
-      random: () => 0,
-      pose: NO_POSE
+      random: () => 0
     },
     () => undefined
   )
@@ -114,7 +109,7 @@ test('a mine laid or set off in the battle changes nothing on the map\'s picture
   // A sapper's mine beds into its tile, col 32, row 32, and is live there…
   const sapper = pigAt(256, 256)
   pigs.push(sapper)
-  mines.lay(sapper, MINE)
+  layUnder(mines, sapper, MINE)
   sapper.position.x = 9000
   mines.bedAll()
   expect(mines.buried(256, 256)).toBe(true)
@@ -134,7 +129,7 @@ test('a laid mine arms with the click and stays FURNITURE through the turn', { t
   const sapper = pigAt(256, 256)
   pigs.push(sapper)
   expect(isMine(MINE)).toBe(true)
-  expect(mines.lay(sapper, MINE)).toBe(true)
+  layUnder(mines, sapper, MINE)
   expect(mines.laid()).toHaveLength(1)
   expect(mines.buried(256, 256)).toBe(false)
   mines.update(fromExeFrames(ARM_FRAMES) + 0.01)
@@ -152,7 +147,7 @@ test('the turn ends and the layer never walked away: it CANNOT plant, so it blow
   const { mines, pigs, heard } = field()
   const sapper = pigAt(256, 256)
   pigs.push(sapper)
-  mines.lay(sapper, MINE)
+  layUnder(mines, sapper, MINE)
   // The plant pass refuses a mine with any pig inside `PLANT_CLEAR` — no
   // owner exclusion, so the layer refuses his own — and a refusal is a bang
   // where it lies, not a shrug (lib/game/mines.ts, the exe's 0x4370c5).
@@ -172,7 +167,7 @@ test('a detector lights the tile it can see, and a corpse still does until it is
   const { mines, pigs } = field()
   const sapper = pigAt(256, 256)
   pigs.push(sapper)
-  mines.lay(sapper, MINE)
+  layUnder(mines, sapper, MINE)
   sapper.position.x = 9000
   mines.bedAll()
   // The tile by its place, which is what the ground wears the stamp on. The map's
@@ -191,7 +186,7 @@ test('the reveal is exactly the one tile either way, on both axes', { tag: '@nod
   const { mines, pigs } = field()
   const sapper = pigAt(256, 256)
   pigs.push(sapper)
-  mines.lay(sapper, MINE)
+  layUnder(mines, sapper, MINE)
   sapper.position.x = 9000
   mines.bedAll()
   // exe: scanner/visibility.md, 0x476B11 — col and row each run −1..+1 round the
@@ -216,7 +211,7 @@ const litField = (): {
   const { mines, pigs } = field()
   const sapper = pigAt(256, 256)
   pigs.push(sapper)
-  mines.lay(sapper, MINE)
+  layUnder(mines, sapper, MINE)
   sapper.position.x = 9000
   mines.bedAll()
   const engineer = pigAt(256 + 512, 256, 2)
@@ -320,7 +315,7 @@ test('bedded clear of everyone it waits in the ground, revealed to detectors', {
   const { mines, pigs, heard } = field()
   const sapper = pigAt(256, 256)
   pigs.push(sapper)
-  mines.lay(sapper, MINE)
+  layUnder(mines, sapper, MINE)
   sapper.position.x = 9000
   mines.bedAll()
   expect(mines.laid()).toHaveLength(0)
@@ -344,8 +339,8 @@ test('two mines on ONE spot: the first plants, the SECOND is refused and blows',
   const { mines, pigs, heard } = field()
   const sapper = pigAt(256, 256)
   pigs.push(sapper)
-  expect(mines.lay(sapper, MINE)).toBe(true)
-  expect(mines.lay(sapper, MINE)).toBe(true)
+  layUnder(mines, sapper, MINE)
+  layUnder(mines, sapper, MINE)
   expect(mines.laid()).toHaveLength(2)
   // Clear of them both, or neither would plant at all.
   sapper.position.x = 9000
@@ -372,8 +367,8 @@ test('TWO laid beside an enemy: both arm, both stay up, and both blow when the t
   const enemy = pigAt(320, 256, 2)
   pigs.push(sapper, enemy)
 
-  expect(mines.lay(sapper, MINE)).toBe(true)
-  expect(mines.lay(sapper, MINE)).toBe(true)
+  layUnder(mines, sapper, MINE)
+  layUnder(mines, sapper, MINE)
   // …and both come up to the click while the turn still runs. Furniture until
   // it ends: nothing has gone off yet.
   mines.update(fromExeFrames(ARM_FRAMES) + 0.01)
@@ -409,7 +404,7 @@ test('an ANTI-PERSONNEL that could not plant hits harder than a trodden one', { 
     const sapper = pigAt(256, 256)
     sapper.health = 100
     pigs.push(sapper)
-    mines.lay(sapper, skill)
+    layUnder(mines, sapper, skill)
     mines.bedAll()
     expect(mines.at()).toHaveLength(1)
     mines.update(2)
@@ -430,7 +425,7 @@ const trodden = (skill: number): number[] => {
   const { mines, pigs, heard } = field()
   const sapper = pigAt(256, 256)
   pigs.push(sapper)
-  mines.lay(sapper, skill)
+  layUnder(mines, sapper, skill)
   sapper.position.x = 9000
   mines.bedAll()
   expect(mines.buried(256, 256), 'nobody near: it planted').toBe(true)
@@ -466,8 +461,7 @@ test('a map\'s own anti-personnel tile throws with 2600, and a 35 bedded on it l
       present: () => true,
       training: false,
       query: terrain(() => 0, blocks),
-      random: () => 0,
-      pose: NO_POSE
+      random: () => 0
     },
     (event) => heard.push(event)
   )
@@ -484,7 +478,7 @@ test('a map\'s own anti-personnel tile throws with 2600, and a 35 bedded on it l
   // bit 15 (weapons/mines/set-mine.md, 0x4A6F57): the tread sets off row 40.
   const sapper = pigAt(256, 256)
   pigs.push(sapper)
-  mines.lay(sapper, MINE)
+  layUnder(mines, sapper, MINE)
   sapper.position.x = 9000
   mines.bedAll()
   expect(mines.tread(256, 256, TrippedBy.Pig)).toBe(true)
@@ -500,38 +494,11 @@ test('a REFUSED mine throws with 3900 whichever its flavour', { tag: '@nodata' }
     const { mines, pigs, heard } = field()
     const sapper = pigAt(256, 256)
     pigs.push(sapper)
-    mines.lay(sapper, skill)
+    layUnder(mines, sapper, skill)
     mines.bedAll()
     mines.update(2)
     expect(forces(heard), `skill ${skill}`).toEqual([MINE_FORCE])
   }
-})
-
-test('a charge is laid IN FRONT, off the hand, and not under the soles', { tag: '@nodata' }, () => {
-  // `Pig::Shoot` spawns skills 35, 36 and 37 at bone 5 plus the muzzle
-  // table's row 2, (0, 0, 100) — play: "свин ставит не под себя, чуть вперёд".
-  const heard: BattleEvent[] = []
-  const pigs: Pig[] = []
-  const mines = createMines(
-    {
-      ...NO_SHELLS,
-      pigs: () => pigs,
-      targets: [],
-      present: () => true,
-      training: false,
-      query: terrain(() => 0),
-      random: () => 0,
-      // A hand a whole tile in front of the pig, so the difference is
-      // unmistakable in the answer.
-      pose: { boneToWorld: (pig) => ({ x: pig.position.x + 512, y: 0, z: pig.position.z }) }
-    },
-    (event) => heard.push(event)
-  )
-  const sapper = pigAt(256, 256)
-  pigs.push(sapper)
-  expect(mines.lay(sapper, MINE)).toBe(true)
-  expect(mines.laid()[0].x).toBe(256 + 512)
-  expect(mines.laid()[0].z).toBe(256)
 })
 
 // ---------------------------------------------------------------------------

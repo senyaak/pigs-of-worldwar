@@ -164,7 +164,6 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     shockwave: { begin: () => false },
     jetpack,
     guided: { launch: () => false, detonate: () => false, live: () => false },
-    mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => AIM_45 } as unknown as Sights,
     anim: { playOnce: () => {} } as unknown as Anim,
     clips: [],
@@ -240,7 +239,9 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     drowning.update(STEP_SECONDS, {
       acting: pig,
       walkAway: walkingAway(state),
-      aloft: () => state.loco.airborne !== null
+      aloft: () => state.loco.airborne !== null,
+      attacking: () => false,
+      riding: () => false
     })
     steerCanopy(battle)
     const had =

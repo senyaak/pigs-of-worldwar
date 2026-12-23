@@ -174,6 +174,10 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   dispatcher's `P`, 0x46824B). The wet death of type 4 alone puts its blast
   1000 exe units under the BED at the body's x and z (`damage/remains.md`,
   0x4688E0..0x4688EF; `WET_DEATH_DEPTH`).
+- `[gap]` **A bang outside a mount goes off 21.5 too low here**: the dispatcher's
+  `P` is 5 under the body's own point (0x468299), so 155 over a standing pig's
+  feet, and `finish` in `lib/game/corpses.ts` takes the drawn model's origin,
+  133.5 over them (`originY`, `lib/game/body.ts`).
 - `[exe]` **One corpse falls through the bed: a lost turn's, thrown into wet
   water.** A corpse a lost turn left lying (below) is still in the sweeps, so
   another pig's blast wakes it and throws it (0x40A309). It does not fly and no
@@ -244,6 +248,33 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   `three/effects.ts` draws each particle as every setter particle is drawn
   (`three/moteSprite.ts`). Specs `unit/streamers.spec.ts`,
   `e2e/002/swamp-streamers.spec.ts` (the canvas).
+
+## A pig that dies in a vehicle or a building
+
+`damage/dying-inside.md`. The poison at the top of the pig's own turn is what
+kills one in there (0x470413..0x47041E). Code: `died`, `holdsBody` and `seatedAt`
+in `lib/game/indoors.ts`, `unwatched` in `lib/game/corpses.ts`; specs
+`unit/dyingInside.spec.ts`, `e2e/002/dying-inside.spec.ts`.
+
+- `[exe]` **It is never drawn again, its shadow neither**: while it lies, while it
+  dies and after (0x44E43E..0x44E4FC). It leaves the mount's list and is inside
+  nothing (0x467D54..0x467D7E); the mount keeps its other pigs (0x43F880,
+  0x49A3D0).
+- `[exe]` **On land its death plays at the mount's middle**, where the last seat
+  left its body (0x440124..0x44018D, 0x49A5F2..0x49A64D). The turn ends at once
+  (0x467D4F), its pass cuts to that point ([camera.md](camera.md), mode 3), the
+  dying line plays, and then the bang goes off 5 under it (0x468299), the crates
+  come at its height (0x468492..0x4684F7) and the boots on the ground below
+  (0x4685FD..0x4686AA).
+- `[exe]` **Afloat, in an amphibious vehicle, it drowns at once and unseen**: the
+  feet of a body in there are down, so it marks itself with no pass
+  (0x46F5C7..0x46F614), with the drowning's sound (0x46F73C..0x46F856) and the bang
+  1000 under the bed, and the camera is not sent to it (0x46F60D).
+- `[exe]` **The mount breaking leaves the corpse as it is.** The finish puts out the
+  pigs of the mount's list, and this one is on it no more: it is not drawn, and
+  the blast does not throw it, its body being out of the physics since it went in.
+  One still listed in another mount gets up when that one breaks
+  ([buildings.md](buildings.md)).
 
 ## A dead pig knocked up
 
