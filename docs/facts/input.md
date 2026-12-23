@@ -75,13 +75,56 @@ and `e2e/001/controls.spec.ts` for a key rebound.
   § The chat line). It ends no wait.
 - `F1`, the asset browsers, is the remake's own tool and no binding. The
   training ground's steps are `pow.step(n)` on the console, with no key.
-- `[gap]` **The pad's buttons do nothing in a battle yet**:
-  senyaak/pigs-of-worldwar#802, which takes the same sixteen words
-  (`frontend/control-bindings.md`).
 
 The menus' keys do not read the bindings: they are the window's own, RETURN,
 BACKSPACE, ESC and the arrows ([menu-back-keys.md](menu-back-keys.md)). The
 menus' pad does.
+
+## The joystick's buttons in a battle
+
+**A button bound to a word does what the word's key does**, the table above.
+`renderer/src/input/battleInput.ts` reads the pad once a pass, ahead of the
+calls it makes on the battle, so a network game and a recording see the pad as
+they see the keys. `lib/game/battlePad.ts` says which of the held buttons is a
+press. Specs `unit/battlePad.spec.ts`, `e2e/002/pad-battle.spec.ts`.
+
+- `[exe]` **The defaults** (0x482340, `frontend/control-bindings.md`), by
+  DirectInput's index, which the browser's stands in for: 0 FIRE // SELECT, 1
+  WEAPONS MENU, 2 ANGLE DOWN, 3 JUMP, 4 ACTION // CANCEL, 5 ANGLE UP, 6
+  AIM // LOOK, 8 PAUSE. 7, 9, 10 and 11 hold the words with no row, 9, 15, 12
+  and 13: 10 is a second AIM // LOOK. The four directions have no button, the
+  stick is theirs (0x45DA4D).
+- `[exe]` **Every side played at one machine has the same bindings**, team 0's,
+  keys and buttons (0x485B2D, 0x485CB9), and what CONTROLLER SETUP or a loaded
+  army changed is in force for them all. So one joystick serves whichever side
+  is up.
+- `[exe]` **A key and a button of one binding are one bit** (0x45D700). The
+  second of the two to go down presses nothing, and letting one go does not let
+  go of the other.
+- `[exe]` **What a press is measured against**
+  (`frontend/battle-input-bits.md` § What a fresh press is measured against):
+  - Last pass's word, in play.
+  - A word with every bit up on a battle's first pass (0x48F19C), so FIRE still
+    down off the page before cuts no canopy. With the computer to open it is an
+    empty one, and the same FIRE cuts them (0x48F1A8).
+  - An empty word on the first pass of a turn (0x48FBAD, 0x490208), so a button
+    held over the handover is pressed again there. From one computer's turn to
+    the next it is last pass's as in play (0x48FB7E), and the same button is no
+    press.
+  - `[gap]` With two players at one machine the waiting one's word is read too,
+    off the same pad (0x490429..0x490491), and the canopy cut asks it: FIRE held
+    off the page before cuts the canopies there, and held into the computer's
+    turn does not. Here it is as with one player:
+    [#1689](https://github.com/senyaak/pigs-of-worldwar/issues/1689).
+- `[exe]` **A wait on any key ends on a button HELD** as much as on one pressed,
+  and not while PAUSE is down (0x490FBF, 0x491085, 0x4912E0, 0x491966,
+  0x491A37), on a key or a button.
+- `[gap]` The KEYS still ask for a fresh press in both: a key held over the
+  handover presses nothing on the new turn, and one held through GET READY,
+  MISSION OVER or a missed turn does not end it. And the press that ends GET
+  READY, on a key or a button, is read again by the control set that follows, so
+  FIRE pressed there fires; in the exe it is spent (0x491383):
+  [#1689](https://github.com/senyaak/pigs-of-worldwar/issues/1689).
 
 ## The joystick in the menus
 
@@ -96,6 +139,12 @@ so no screen reads the pad. Specs `unit/menuPad.spec.ts`,
   bindings: the buttons on FIRE // SELECT and ACTION // CANCEL, so one rebound
   on CONTROLLER SETUP moves with it (0x418394, 0x4183B7). The stick moves the
   light, up, down, left and right.
+- `[exe]` **The menus' pad words are the front end's own** (`frontEndPad` in
+  `lib/game/controlBindings.ts`): its controller's defaults at launch, PAUSE's
+  button and word 15's swapped in them (0x45DDD8, 0x45DDE1), another of
+  [the exe's defects](exe-fixes.md); the ones in force after a battle
+  (0x42702C, 0x4271AA), a button bound (0x42E2FD) or a LOAD that brings its own
+  (0x42C4D8).
 - `[exe]` **One act a push.** A poll acts only when the poll before read
   nothing at all (0x418376), so holding never repeats: the stick centres and
   every button comes up before the next push counts.
@@ -124,8 +173,8 @@ signed bytes, X and Y, every pass.** `lib/game/stick.ts` is the controller's
 step and `renderer/src/input/pad.ts` the device under it, the browser's
 gamepad standing in for DirectInput. The stick does NOT go through the
 controller: it is an axis, not an action, and its d-pad keys are held beside
-the controller's own set in `input/battleInput.ts`, so the stick letting go
-never lets go of a key.
+the controller's own set in `input/battleInput.ts`, with the pad's buttons, so
+the stick letting go never lets go of a key.
 
 - `[exe]` **The dead centre is wide**: DirectInput's dead zone of 5000, the
   middle half of the travel, and then strictly inside ±2048 of what is left;

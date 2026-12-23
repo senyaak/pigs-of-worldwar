@@ -12,14 +12,11 @@
 // loop that makes it (0x427380).
 
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
-import { padBits } from '../../../lib/game/controlBindings'
-import type { InputWord } from '../../../lib/game/controlBindings'
 import { MenuPad, MenuPress } from '../../../lib/game/menuPad'
 import type { MenuPadScreen } from '../../../lib/game/menuPad'
-import { readStick } from '../../../lib/game/stick'
 import type { Action } from './actions'
 import { bindings } from './bindings'
-import { readButtons, readPad } from './pad'
+import { readPadWord } from './padWord'
 
 const TICK_MS = FRAME_SECONDS * 1000
 
@@ -30,14 +27,6 @@ const ACTIONS: Readonly<Record<Exclude<MenuPress, MenuPress.Capture>, Action>> =
   [MenuPress.Down]: 'menuDown',
   [MenuPress.Left]: 'menuLeft',
   [MenuPress.Right]: 'menuRight'
-}
-
-/** The pad's word: the stick as the d-pad (the poll's flag 0) and the buttons
- * through the bindings in force. 0 with no pad (0x45D926). */
-function padWord(): InputWord {
-  const pad = readPad()
-  if (pad === null) return 0
-  return readStick(pad.x, pad.y, true).bits | padBits(bindings.pad, readButtons())
 }
 
 export interface MenuPadHost {
@@ -65,7 +54,9 @@ export function createMenuPad(host: MenuPadHost): MenuPadPoll {
 
   const pass = (): void => {
     if (host.held()) return
-    const press = pad.poll(padWord(), host.screen())
+    // The stick is the d-pad (the poll's flag 0), and the buttons go through the
+    // front end's own words (`Bindings['frontEndPad']`).
+    const press = pad.poll(readPadWord(bindings.frontEndPad, true).word, host.screen())
     if (press === null) return
     if (press === MenuPress.Capture) host.capture()
     else host.press(ACTIONS[press])

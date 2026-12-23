@@ -10,7 +10,15 @@ import { test, expect } from '@playwright/test'
 
 import { armySettings, newArmySettings } from '../src/lib/game/armySettings'
 import type { ArmySettings } from '../src/lib/game/armySettings'
-import { KEY_DEFAULTS, PAD_DEFAULTS, defaultBindings, loadBindings, storeKey, storePad } from '../src/lib/game/controlBindings'
+import {
+  CONTROLLER_PAD_DEFAULTS,
+  KEY_DEFAULTS,
+  PAD_DEFAULTS,
+  defaultBindings,
+  loadBindings,
+  storeKey,
+  storePad
+} from '../src/lib/game/controlBindings'
 import { SQUAD_SIZE, newSquad } from '../src/lib/game/roster'
 import { SAVE_VERSION, newGame, parse, serialise } from '../src/lib/game/save'
 import { settingsOf } from '../src/lib/game/volumeControl'
@@ -81,7 +89,8 @@ test("a loaded army's bindings come into force when nothing has been rebound", {
   const bindings = defaultBindings()
   const { keys, pad } = changed()
   loadBindings(bindings, { keys, pad })
-  expect(bindings).toEqual({ keys, pad, rebound: false })
+  // …and 0x42C4D8 gives the front end's own controller the pad's words.
+  expect(bindings).toEqual({ keys, pad, frontEndPad: pad, rebound: false })
 })
 
 test("after one rebind no loaded army brings its bindings: the exe's own defect", { tag: '@nodata' }, () => {
@@ -92,7 +101,8 @@ test("after one rebind no loaded army brings its bindings: the exe's own defect"
   storeKey(bindings, 1, 0x1e)
   const inForce = { keys: [...bindings.keys], pad: [...bindings.pad] }
   loadBindings(bindings, changed())
-  expect(bindings).toEqual({ ...inForce, rebound: true })
+  // The front end's controller is not written there: its class's own (0x45DD90).
+  expect(bindings).toEqual({ ...inForce, frontEndPad: CONTROLLER_PAD_DEFAULTS, rebound: true })
 })
 
 test("the engine's levels become the army's in whole steps of ten", { tag: '@nodata' }, () => {

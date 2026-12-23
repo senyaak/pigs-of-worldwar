@@ -6,8 +6,7 @@
 // A key word holds a DirectInput scan code, a pad word a mask of buttons;
 // word `i` gives bit `1 << i` of the input word. What each word is to a
 // battle is `input/bindings.ts` (`WORD_ACTIONS`); the pad's masks work the menus
-// (`menuPad.ts`) and are not read in a battle yet,
-// senyaak/pigs-of-worldwar#802 (docs/facts/input.md).
+// (`menuPad.ts`) and a battle (`battlePad.ts`).
 //
 // Pure: state in, state out. The renderer keeps the one live copy
 // (`input/bindings.ts`), the exe's globals 0x5208D8 and 0x5208F8.
@@ -47,6 +46,17 @@ export const KEY_DEFAULTS: readonly ScanCode[] = [
 export const PAD_DEFAULTS: readonly ButtonMask[] = [
   0, 0, 0, 0, 0x0010, 0x0001, 0x0008, 0x0002, 0x0040, 0x0080, 0x0004, 0x0020, 0x0400, 0x0800, 0x0100, 0x0200
 ]
+
+/**
+ * The pad as the controller's own class sets it (0x45DD90..0x45DDFC): the same
+ * masks with words 14 and 15 the other way round (0x45DDD8, 0x45DDE1 against
+ * 0x482417, 0x482420), a defect of the exe (docs/facts/exe-fixes.md). Nothing
+ * comes of it in the two controllers it stays in. The front end's poll takes
+ * either bit only for something held (0x418376..0x4183EF). The one at
+ * `[0x520888]` keeps it always: a film ends on any bit (0x480870), and the
+ * results page asks FIRE and ACTION alone (0x48526D, 0x485291).
+ */
+export const CONTROLLER_PAD_DEFAULTS: readonly ButtonMask[] = [...PAD_DEFAULTS.slice(0, 14), 0x0200, 0x0100]
 
 /** The first word the buttons are read through: words 0..3 are the stick's
  * (0x45DA0B..0x45DA43), and the buttons begin at word 4 (0x45DA4D). */
@@ -103,7 +113,19 @@ export const JOY_BUTTON_TEXT: FetextIndex = 459
 export interface Bindings {
   keys: ScanCode[]
   pad: ButtonMask[]
+  /** The pad words of the front end's own controller, `[0x51A5B0]`, which work
+   * the menus. It is built with its class's own at launch (0x426D91) and takes
+   * the ones in force after a battle, from a LOAD that brings its own, and
+   * from a button bound on CONTROLLER SETUP (0x42702C, 0x4271AA, 0x42C4D8,
+   * 0x42E2FD). */
+  frontEndPad: ButtonMask[]
   rebound: boolean
+}
+
+/** The front end is entered from a battle: its controller takes the pad words
+ * in force (0x42702C, 0x4271AA). */
+export function enterFromBattle(bindings: Bindings): void {
+  bindings.frontEndPad = [...bindings.pad]
 }
 
 /**
@@ -117,11 +139,18 @@ export function loadBindings(bindings: Bindings, saved: Pick<Bindings, 'keys' | 
   if (bindings.rebound) return
   bindings.keys = [...saved.keys]
   bindings.pad = [...saved.pad]
+  bindings.frontEndPad = [...saved.pad]
 }
 
-/** The bindings as the frontend's cold entry leaves them (0x482340). */
+/** The bindings as the frontend's cold entry leaves them (0x482340, and its
+ * own controller 0x45DD90). */
 export function defaultBindings(): Bindings {
-  return { keys: [...KEY_DEFAULTS], pad: [...PAD_DEFAULTS], rebound: false }
+  return {
+    keys: [...KEY_DEFAULTS],
+    pad: [...PAD_DEFAULTS],
+    frontEndPad: [...CONTROLLER_PAD_DEFAULTS],
+    rebound: false
+  }
 }
 
 /** The fetext index of a key's name on the screen. */
@@ -174,6 +203,7 @@ export function storePad(bindings: Bindings, row: BindingRow, mask: ButtonMask):
   for (let other = 0; other < WORDS; other++) {
     if (other !== word && bindings.pad[other] === mask) bindings.pad[other] = old
   }
+  bindings.frontEndPad = [...bindings.pad]
   bindings.rebound = true
   return true
 }
