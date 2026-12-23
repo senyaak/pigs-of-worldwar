@@ -144,6 +144,8 @@ import { colliderBox } from './hullCollider'
 import { setDownGround, setDownInPlace } from './hullSetDown'
 import { cellsOf } from './mapCells'
 import { mountCentre } from './mountCentre'
+import { createFlyingMounts } from './flyingMounts'
+import { vehicleHealth } from './vehicles'
 import { barrelHinge, barrelOf } from './barrel'
 import { seatAtStart } from './startInside'
 import { createBattle } from './battle'
@@ -1035,7 +1037,7 @@ export function createEngine(parts: EngineParts): Engine {
    * goes off (lib/game/cowerBox.ts). */
   const cowerBox = createCowerBox()
   /** …and the canister's stream itself (lib/game/gas.ts). */
-  const gas = createGas({ pigs, training, poison, freeze, madness }, bus.emit)
+  const gas = createGas({ pigs, buildings, training, poison, freeze, madness }, bus.emit)
   /** The crates as a flying round meets them: a crate still coming down is
    * met where its descent has it, and told it was touched
    * (lib/game/bodyTouch.ts, `bodyMet`). */
@@ -1101,7 +1103,8 @@ export function createEngine(parts: EngineParts): Engine {
     aloft: (pig) => battle.aloft(pig),
     motion: (pig) => battle.motion(pig),
     walkingHome: (pig) => walkHome.walking(pig),
-    inside: (pig) => indoors.inside(pig) !== null
+    inside: (pig) => indoors.inside(pig) !== null,
+    pressCut: () => battle.view().pressCut
   })
   /** …and SUICIDE, which is a blast rather than a projectile and so is built
    * with the blast's own world (lib/game/suicide.ts). */
@@ -1170,7 +1173,12 @@ export function createEngine(parts: EngineParts): Engine {
       ceiling: query.peak,
       lobs: grenades,
       camera: strikeCamera,
-      release: (pig, at, heading) => battle.airDrop(pig, at, heading)
+      release: (pig, at, heading) => battle.airDrop(pig, at, heading),
+      // …and whoever climbed to one drops from where it hangs as that one leaves.
+      finished: (ship) => {
+        const mount = flying.of(ship)
+        if (mount !== null) buildings.finish({ id: mount.id, ...mountCentre(mount) })
+      }
     },
     bus.emit
   )
@@ -1417,7 +1425,13 @@ export function createEngine(parts: EngineParts): Engine {
 
   /** The BUILDINGS on the map and who is standing in one — a shelter a pig can
    * jump into (lib/game/indoors.ts). */
-  const indoors = createIndoors(world.objects, bus.emit, sideOf)
+  /** …and the airships in the air, whose doors the same scan offers
+   * (lib/game/flyingMounts.ts). */
+  const flying = createFlyingMounts(() => {
+    const own = ambient.view()
+    return own === null ? airships.all() : [...airships.all(), own]
+  }, scenery.claimId)
+  const indoors = createIndoors(world.objects, bus.emit, sideOf, flying.all)
   /** …and every BIG_GUN's and PILLBOX's motor, off the keys its turn and tilt
    * raised (lib/game/gunMotor.ts). */
   const gunMotors = createGunMotors({ mounts: () => indoors.all() }, bus.emit)
@@ -1525,7 +1539,11 @@ export function createEngine(parts: EngineParts): Engine {
     const building = buildings.standing.find((one) => one.id === id)
     if (building !== undefined) return Math.round(building.health * 128)
     const hull = buildings.hulls.standing().find((one) => one.hull.id === id)
-    return hull === undefined ? null : hull.hull.health
+    if (hull !== undefined) return hull.hull.health
+    // An airship a pig climbed to: nothing ever hits a skills' one, so it is
+    // whole (`objects/airship-hits.md`).
+    const airship = flying.all().find((one) => one.id === id)
+    return airship === undefined ? null : vehicleHealth(airship.kind)
   }
 
   /** …and what the scope's zoom ray meets (lib/game/scopeRay.ts): every body
@@ -1663,6 +1681,9 @@ export function createEngine(parts: EngineParts): Engine {
    * the lists below to decide what the turn is still waiting on — and then
    * everything running burns down by the same amount. */
   const step = (): void => {
+    // The exe has crashed: the picture stays on the frame it was making
+    // (`library/exception-filter.md` § What the player sees).
+    if (battle.faulted()) return
     groundMarks.advance(STEP_SECONDS)
     battle.update(STEP_SECONDS)
     // A frame whose beat dressed nobody has the flinch cleared (lib/game/flinch.ts).
@@ -1889,6 +1910,7 @@ export function createEngine(parts: EngineParts): Engine {
     alpha: () => carry / STEP_SECONDS,
     snapshot() {
       const view = battle.view()
+      const chargeCut = chargeCamera.cut()
       return {
         step: stepped,
         turn: game.turn,
@@ -1918,6 +1940,7 @@ export function createEngine(parts: EngineParts): Engine {
         clock: view.clock,
         swinging: swings.running(),
         pressing: view.pressing,
+        pressCut: view.pressCut === null ? null : { eye: { ...view.pressCut.eye }, look: { ...view.pressCut.look } },
         target: view.target === null ? null : { ...view.target, camera: { ...view.target.camera } },
         dropping: battle.situation().dropping,
         bullets: shots.live().map(flightOf),
@@ -1933,6 +1956,7 @@ export function createEngine(parts: EngineParts): Engine {
         animals: animals.view(),
         strike: strikeShot(strikeCamera.view()),
         charge: chargeCamera.view(),
+        chargeCut: chargeCut === null ? null : { eye: { ...chargeCut.eye }, look: { ...chargeCut.look } },
         blast: blastCamera.pose(),
         crates: [
           ...airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),

@@ -13,13 +13,18 @@ folder: [../rules/README.md](../rules/README.md).
 - [lifecycle.md](lifecycle.md) — the roles, an issue's way from the work list to the base branch, labels, guard rails
 - [starting.md](starting.md) — slots, a slot in the owner's checkout, and the prompt each session is started with
 - [strangers.md](strangers.md) — only the owner's account is ever acted on
-- [workflow.md](workflow.md) — claiming, waiting, three strikes, branching, committing, opening a PR, hot files
+- [workflow.md](workflow.md) — the work mark, the models, claiming, waiting, three strikes, branching, committing, opening a PR, hot files
 
 ## Roles
 
+- [../agents/architect.md](../agents/architect.md) — one `spec` issue → a behaviour spec and the issues that build it
 - [../agents/developer.md](../agents/developer.md) — one issue → one branch → one PR that cites its sources
 - [../agents/planner.md](../agents/planner.md) — the work list → small issues; strangers triaged; owner answers → decisions
 - [../agents/reviewer.md](../agents/reviewer.md) — re-checks every cited source, runs the checks, labels `approved`; § Merger lands them
+
+## The base
+
+- [base.md](base.md) — the part every project has, agents or not: rules, guards, spec tools
 
 ## The copy itself
 

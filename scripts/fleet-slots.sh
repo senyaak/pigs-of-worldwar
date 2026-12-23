@@ -54,7 +54,7 @@ for n in $(seq 1 "$count"); do
   mkdir -p "$slot/.claude"
   cat > "$slot/.claude/settings.local.json" <<SETTINGS
 {
-  "env": { "FLEET_SLOT": "$n" },
+  "env": { "FLEET_SLOT": "$n", "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000" },
   "permissions": {
     "additionalDirectories": ["$(cygpath -m "$game" 2>/dev/null || echo "$game")"],
     "allow": [

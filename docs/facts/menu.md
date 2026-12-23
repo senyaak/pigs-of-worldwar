@@ -514,15 +514,16 @@
   both, LEFT and RIGHT `click1` alone (0x42A140); the lit label blinks, 11
   ticks off and 10 on (0x42DF0E). SELECT arms a CAPTURE (0x42CB02): every key
   goes to it, ESC and RETURN too, the lit key blinks with its label, and after
-  a frame with no key down the lowest key down — or the pad's buttons, from
+  a frame with nothing held the lowest key down — or the pad's buttons, from
   ACTION down — is bound; a key held elsewhere swaps into the old one's place
   (the first such word, 12 and 13 passed over), a button mask into every
   word that held it (0x42E100..0x42E305). ESC leaves for the MAIN MENU, not
   OPTIONS: record 41's parent is no overlay link (0x47ED5F).
   `lib/game/controllerSetup.ts`, `lib/game/controlBindings.ts`,
   `ui/controllerSetup.ts`, the bindings in force `input/bindings.ts`.
-- `[gap]` **A rebound key is the battle's at once** ([input.md](input.md)), **a
-  rebound pad button does nothing yet**: senyaak/pigs-of-worldwar#802. The
+- `[gap]` **A rebound key is the battle's at once and a rebound pad button the
+  menus'** ([input.md](input.md)); **in a battle a pad button does nothing
+  yet**: senyaak/pigs-of-worldwar#802. The
   bindings ride the army's save ([saves.md](saves.md)). The rest of #100,
   senyaak/pigs-of-worldwar#100.
 - `[gap]` **CONTROLLER SETUP's roll to frame 3** is not built: when widgets 1

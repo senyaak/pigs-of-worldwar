@@ -13,22 +13,33 @@ node .claude/fleet/fleet.mjs doctor --fix
 
 - **`check`** says whether a newer version is out.
 - **`update [vX.Y.Z]`** takes it (default: the newest). It rewrites the copied
-  files, removes the ones the fleet dropped, keeps the guard and the version
-  check registered, and
-  prints the changelog between the two versions. It refuses when a copied
+  files, removes the ones the fleet dropped, keeps its hooks registered, and
+  prints the changelog between the two versions. The session that runs it does
+  what each section's "What a project does" asks, the oldest first, and leaves
+  out what the project already has. It refuses when a copied
   file was edited here. Review the diff and commit it as one change, `Fleet
   <version>`, through a PR like any other.
 - **`verify`** checks every copied file against the lock and the hooks'
-  registration (the guard and the version check), and exits 1 on a
-  difference. The project's CI runs it.
+  registration, and exits 1 on a difference. The project's CI runs it.
 - **`doctor`** checks everything else the fleet needs: `docs/fleet/project.md`
   filled in (its front matter and every section of
-  [project-template.md](project-template.md)), `CLAUDE.md` pointing at the
+  its template in this folder), `CLAUDE.md` pointing at the
   fleet, CI running `verify`, `gh` logged in as the owner, every repo reachable
   with its base branch, and every label the roles use. `--fix` registers the
   fleet's missing hooks and creates the missing labels; the rest it reports.
   Run it after every update — a new version may bring a new label or hook,
   and `update` runs the old copy's code, which knows only its own hooks.
+
+## The two profiles
+
+`base` is the rules, the guards and the spec tools ([base.md](base.md));
+`fleet` is the base plus the roles that work through GitHub issues. The lock
+names the project's, and an update keeps it. `update --profile fleet` moves a
+project up: `doctor` then lists the sections and front matter keys
+`docs/fleet/project.md` still needs. `update --profile base` takes the roles
+out again. With `base`, `doctor` asks nothing of GitHub.
+
+## A newer version
 
 **At session start** an owner session is told, in one line, when a newer
 version is out: the version check hook ([guard.md](guard.md) § The version

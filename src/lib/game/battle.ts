@@ -26,6 +26,7 @@ import { ambientGate } from './battle/ambientGate'
 import { animalGate } from './battle/animalGate'
 import { tickBeat } from './battle/clockTick'
 import type { ClockTickView } from './battle/clockTick'
+import { giveCameraBack } from './battle/cameraBack'
 import { createCore } from './battle/core'
 import { answerAction, drawAgain } from './battle/actionKey'
 import type { ActionPress } from './battle/actionKey'
@@ -36,8 +37,10 @@ import { menuBeat, tellMenu } from './battle/menuGate'
 import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton, refuseCharge } from './battle/firing'
+import type { PressCut } from './pressCamera'
 import { pressTicks } from './pressView'
 import { airDrop, answerContact, fling, motionOf, spin, still, wallAtTurnStart } from './battle/flight'
+import { inTheDoor } from './battle/doorClip'
 import { climbingIn, doorAfterBlow } from './battle/doorCut'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
@@ -328,6 +331,10 @@ export interface BattleView {
   /** Whether the PRESS VIEW is up — camera mode 0x10 on the acting pig
    * (lib/game/pressView.ts, lib/game/pressCamera.ts). */
   pressing: boolean
+  /** Where a pause's end cut the press view's camera to, and it stands still, or
+   * null while it glides (lib/game/battle/cameraBack.ts). It outlives
+   * `pressing`, for the blast camera that opens where the press view ended. */
+  pressCut: PressCut | null
   /** The shot in progress, or null. */
   firing: Firing | null
   /** 34 HOMING MISSILE's TARGETING VIEW — camera mode 9 — where its camera
@@ -427,6 +434,12 @@ export interface Battle {
    */
   pauseOpened(): void
   /**
+   * The pause has closed on this machine, by CONTINUE or the pause button and
+   * not by ABORT: the camera MAP VIEW had is given back with a cut
+   * (0x491F61, 0x49219E, lib/game/battle/cameraBack.ts).
+   */
+  pauseClosed(): void
+  /**
    * Whether the acting pig is still saying its firing LINE.
    *
    * Play: "надо ждать пока свинья договорит фразу — только потом стрелять."
@@ -462,6 +475,9 @@ export interface Battle {
    * so: `menuShut` (lib/game/battle/menuGate.ts).
    */
   setSkillMenu(up: boolean): void
+  /** Whether the exe has crashed in this battle (lib/game/exeFault.ts): nothing
+   * of it is stepped again. */
+  faulted(): boolean
   /** How full the power gauge is, 0..1 — or null when nothing in hand charges,
    * which is what the dashboard hides it on. */
   charging(): number | null
@@ -675,7 +691,10 @@ export function createBattle(parts: BattleParts): Battle {
     // (lib/game/battle/exertion.ts).
     tireEveryone(core, delta)
     // …and every pig's door scan, which its own update runs (lib/game/indoors.ts).
-    for (const pig of core.everyone()) parts.indoors.doorScan(pig)
+    for (const pig of core.everyone()) {
+      if (inTheDoor(state, pig)) parts.indoors.carried(pig)
+      else parts.indoors.doorScan(pig)
+    }
     // …and a passenger a carrier's EJECT put out glides off its side in every
     // mode, the turn's end included (lib/game/ejectPig.ts).
     core.ejects.update(delta)
@@ -835,6 +854,7 @@ export function createBattle(parts: BattleParts): Battle {
       sights.setHeld(held)
     },
     pauseOpened: core.hiddenBarrel.show,
+    pauseClosed: () => giveCameraBack(core),
     setSpeaking: attack.setSpeaking,
     setSargeSpeaking(saying) {
       state.sargeSpeaking = saying
@@ -871,6 +891,7 @@ export function createBattle(parts: BattleParts): Battle {
     depart: (side) => departSide(core, side),
     handleLeavers: () => handleLeavers(core),
     announce: emit,
+    faulted: () => state.faulted,
     aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.has(pig)),
     climbingIn: (pig) => climbingIn(core, pig),
     fling: (pig, velocity, ejected, struck, from) => fling(core, pig, velocity, ejected, struck, from),

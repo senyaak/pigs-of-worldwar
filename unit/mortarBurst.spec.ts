@@ -16,20 +16,19 @@ import {
   AIRBURST_EFFECT,
   BOMBLET_EFFECT,
   MORTAR_EFFECT,
-  SUB_SHELL_EFFECT,
-  advanceEffect,
-  beginEffect
+  SUB_SHELL_EFFECT
 } from '../src/lib/game/effects'
-import type { Effect } from '../src/lib/game/effects'
 import { SUB_SHELL, lobOf } from '../src/lib/game/grenade'
+import { loneEffect } from './loneEffect'
+import type { LoneEffect } from './loneEffect'
 
 const MORTAR = 28
 const AIRBURST = 31
 const SUPER_AIRBURST = 32
 const AT = { x: 0, y: 0, z: 0 }
 
-const frames = (effect: Effect, n: number): void => {
-  for (let i = 0; i < n; i++) advanceEffect(effect, FRAME_SECONDS, () => 0)
+const frames = (effect: LoneEffect, n: number): void => {
+  for (let i = 0; i < n; i++) effect.step(() => 0)
 }
 
 test('the mortar shell bursts as 0x58, the airbursts as 0x5A, their sub-shells as 0x4A', { tag: '@nodata' }, () => {
@@ -77,7 +76,7 @@ test('row 3 is I J K L, to the number', { tag: '@nodata' }, () => {
 })
 
 test('row 3 throws fourteen puffs on its first frame and ten more on its fifth', { tag: '@nodata' }, () => {
-  const effect = beginEffect(MORTAR_EFFECT, AT)
+  const effect = loneEffect(MORTAR_EFFECT, AT)
   // exe: effects/rows.md, § Row 3 — I and J on frame 1, K and L on frame 5; every
   // puff's step 4 is twenty-five frames, so none is gone by then.
   const want = [14, 14, 14, 14, 24]

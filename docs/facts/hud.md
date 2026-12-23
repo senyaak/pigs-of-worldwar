@@ -28,8 +28,8 @@
   and the 0.3 s fade were `[play]`'s dials and are gone. MAP VIEW, which the
   pause flies, and the targeting view hold them up whatever the camera does;
   the camera that stands and turns after a bullet, a thrown body or a strike, the
-  follow camera after a blast, the rifle cam and the barrel cam leave them as they
-  were; the turn's end's cut to a pig not dying holds them up and the cut to a
+  follow camera after a blast, the rifle cam, the barrel cam and the press view a
+  pause has cut (0x4A36C5) leave them as they were; the turn's end's cut to a pig not dying holds them up and the cut to a
   dying one touches nothing. Which view of the remake's is which of the exe's
   modes is one table, `CAMERA_OF` in `lib/game/platesUp.ts`;
   `unit/platesUp.spec.ts`, `e2e/002/plates.spec.ts`.

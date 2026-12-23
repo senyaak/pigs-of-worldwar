@@ -19,7 +19,8 @@
 // - the map script's move-to-objective crate and medal raise it (0x4A7A5F,
 //   0x4A7CB1), and that crate's landing or a touch lets it go (0x466421,
 //   0x46651C; lib/game/crateClock.ts). A door clip's end is a shot of 60 or
-//   61, which lets it go too (lib/game/battle/doors.ts).
+//   61, which lets it go too (lib/game/battle/doors.ts), for a passenger 62
+//   EJECT PIG put out as well (lib/game/ejectPig.ts).
 //
 // So an ordinary weapon holds the clock from its press to the end of the
 // turn, and the skills that keep the turn without a wait let it run again

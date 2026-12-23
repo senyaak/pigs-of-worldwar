@@ -38,17 +38,21 @@ export const listener = (core: SceneCore): Listener => {
 /**
  * Everything the map draws a marker for.
  *
- * Whose turn it is decides what is on it: an espionage pig is on its own
- * team's map and on nobody else's (lib/game/scanner.ts). A crate's marker
+ * Whose turn it is decides what is on it: an espionage pig on foot is on its
+ * own team's map and on nobody else's (lib/game/scanner.ts). A crate's marker
  * belongs to the OBJECT in the original and dies with it, so the art is
  * asked whether the record is still standing.
  */
-export const blips = ({ assets, game, props }: SceneCore): Blip[] => [
+export const blips = ({ assets, engine, game, props, state }: SceneCore): Blip[] => [
   ...pigBlips(
     game.players,
     game.players.indexOf(game.currentPlayer),
     performance.now() / 1000,
-    (pig) => game.waiting(pig),
+    {
+      away: (pig) => game.waiting(pig),
+      inside: (pig) => engine.indoors.inside(pig) !== null,
+      targeting: state.now.target !== null
+    },
     SHIPPED_PATCHES
   ),
   ...objectBlips(assets.objects, (id) => !props.drawn(id))

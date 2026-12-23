@@ -273,7 +273,8 @@ export function blipColour(skin: number, patches: Patches): [number, number, num
   return BLIP_WHITE
 }
 
-/** What the acting pig flashes to, half the time (`v & 2` at 0x10003C0E). */
+/** What the acting pig flashes to, half the time (`v & 2` at 0x10003C0E), and
+ * what an off-turn scout, sniper or spy inside a mount wears (`pigBlips`). */
 export const BLIP_WHITE: [number, number, number] = [255, 255, 255]
 
 /**
@@ -319,21 +320,21 @@ export const BLINK_SECONDS = BLINK_FRAMES * BLINK_TICK_SECONDS
  * **The espionage classes are not on the enemy's map.** `Pig::Draw` at
  * 0x440C67 (`scanner/visibility.md`) takes the blip away from a pig of class
  * 8, 9 or 10 that is not on the side whose turn it is: it gives the model the
- * library's no-blip marker, 0xFF, and the library drops it (0x440C89).
+ * library's no-blip marker, 0xFF, and the library drops it (0x440C89). One
+ * INSIDE a mount keeps a blip all the same, a white one (`pigBlips`).
  *
  * 8, 9 and 10 are SCOUT, SNIPER and SPY (`gtext 63 + class`), the same three
  * that carry PICK POCKET in the class kits at 0x4D02E0. `[game+0x4FC]` is the
  * team whose turn it is, written by the turn advance at 0x496630.
  *
  * **There is no range and there is no spotting.** The rule is the turn and
- * nothing else, which cuts both ways: your own scout is off your map for the
- * whole of the enemy's turn as surely as theirs is off yours. Checked against
- * every read of the class field and the whole of the library's blip path —
- * there is no distance anywhere on it, and no second writer of the marker
- * that could put a dropped pig back.
+ * nothing else, which cuts both ways: your own scout on foot is off your map
+ * for the whole of the enemy's turn as surely as theirs is off yours. Checked
+ * against every read of the class field and the whole of the library's blip
+ * path — there is no distance anywhere on it.
  *
  * The identical test guards the name-and-health marker over the pig's head
- * (0x459BA7), so a hidden pig loses both at once.
+ * (0x459BA7), so such a pig on foot loses both at once.
  */
 export const HIDDEN_CLASSES = new Set([8, 9, 10])
 
@@ -358,21 +359,48 @@ export const BLIP_OBJECTS: Readonly<Record<string, { icon: BlipIcon; colour: [nu
   PROPOINT: { icon: 'iconprop', colour: [219, 136, 53] }
 }
 
+/** What the battle says of its pigs and its camera that a pig's blip turns on. */
+export interface BlipScene {
+  /**
+   * A pig still OFF THE FIELD (lib/game/game.ts, `waiting`): the constructor's
+   * off-field arm clears its draw byte `[pig+0x30]` (0x466FB9,
+   * `objects/getting-inside.md`), and the frame's object loop sends a pig with
+   * that byte clear to `Pig::Draw`, which files the blip, only when it is
+   * inside something (0x44E4E4, `scanner/inside-blip.md`).
+   */
+  away(pig: Pig): boolean
+  /**
+   * A pig INSIDE a building or a vehicle (lib/game/indoors.ts, `inside`), so
+   * not drawn: from the climb's end (0x47CAB0, 0x47CB64) to the press that
+   * takes it out (0x469CA7, 0x46A137), `objects/inside-not-drawn.md`. One
+   * climbing in or out on foot is drawn, and is not inside.
+   */
+  inside(pig: Pig): boolean
+  /** Whether the camera is the targeting view's, the exe's mode 9
+   * (lib/game/homingAim.ts). */
+  targeting: boolean
+}
+
 /**
  * Every pig the map shows, for the team whose turn it is.
  *
  * `clock` is seconds since the battle opened — what the acting pig's flashing
- * is timed off. `away` names a pig still OFF THE FIELD (lib/game/game.ts,
- * `waiting`): the constructor's off-field arm clears its draw byte `[pig+0x30]`
- * (0x466FB9, `objects/getting-inside.md`), and the frame's object loop sends a
- * pig with that byte clear to `Pig::Draw`, which files the blip, only when it
- * is inside something (0x44E4E4, `scanner/inside-blip.md`).
+ * is timed off.
+ *
+ * **A scout, a sniper or a spy inside a mount is on the map on the other sides'
+ * turns too, WHITE and steady** (`scanner/inside-blip.md`). A pig inside is kept
+ * out of the picture by a sign put on its marker word (0x440E0F), and with it the
+ * no-blip word 0xFF is no longer the one the library drops (dll 0x1000493A): the
+ * blip is filed, and the word's size has the white bit up (dll 0x10004991,
+ * 0x100049A1). It stands where its pig is seated, the mount's centre. That is the
+ * exe's defect, built as it is (docs/facts/exe-fixes.md). The targeting view hands
+ * the library no such pig at all (0x440B7E..0x440BA1).
  */
 export function pigBlips(
   players: readonly Player[],
   acting: number,
   clock: number,
-  away: (pig: Pig) => boolean,
+  scene: BlipScene,
   patches: Patches
 ): Blip[] {
   const blips: Blip[] = []
@@ -384,8 +412,9 @@ export function pigBlips(
       // A dead pig never reaches the sort list at all: `Pig::Draw` returns at
       // 0x440A44 on state 8 before it touches the model.
       if (isDead(pig)) continue
-      if (away(pig)) continue
-      if (HIDDEN_CLASSES.has(pig.pigClass) && !own) continue
+      if (scene.away(pig)) continue
+      const offTurnSpy = HIDDEN_CLASSES.has(pig.pigClass) && !own
+      if (offTurnSpy && (scene.targeting || !scene.inside(pig))) continue
       // A DISGUISED pig is off the board for EVERYONE, its own side included
       // — the exe never submits a hidden pig to the draw at all, blip and
       // plate with it (lib/game/hide.ts). The player knows which bush is
@@ -399,7 +428,7 @@ export function pigBlips(
         // The PIG's skin picks the colour (`[pig+0x1E4]`, `scanner/blips.md`),
         // so FINAL's five ACEs are five colours on one side, and Team Lard
         // reads past the table (`blipColour`).
-        colour: active && flash ? BLIP_WHITE : blipColour(skinOf(pig.nation), patches)
+        colour: offTurnSpy || (active && flash) ? BLIP_WHITE : blipColour(skinOf(pig.nation), patches)
       })
     }
   }
