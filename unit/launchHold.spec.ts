@@ -20,7 +20,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import type { Lobbed } from '../src/lib/game/grenade'
-import { createLaunchHolds } from '../src/lib/game/launchHold'
+import { SHOCKWAVE_HOLD, createLaunchHolds } from '../src/lib/game/launchHold'
 import type { LaunchHolds } from '../src/lib/game/launchHold'
 import { mountCentre } from '../src/lib/game/mountCentre'
 import type { Building } from '../src/lib/game/indoors'
@@ -50,6 +50,8 @@ interface Battle {
   other: Pig
   heard: BattleEvent[]
   step(count?: number): void
+  /** A burst's sweep, as the engine hears one. */
+  sweep(at: { x: number; y: number; z: number }, radius: number): void
   /** What each damage to this pig came to. */
   hurt(pig: Pig): number[]
 }
@@ -99,6 +101,7 @@ function battle(objects: MapObject[] = []): Battle {
     step(count = 1) {
       for (let i = 0; i < count; i++) engine.update(STEP_SECONDS)
     },
+    sweep: (at, radius) => bus.emit({ kind: 'blasted', at, effect: 0x54, radius, force: 0 }),
     hurt: (pig) => heard.flatMap((event) => (event.kind === 'damaged' && event.pig === pig.id ? [event.amount] : []))
   }
 }
@@ -247,6 +250,134 @@ test('#739 R1 WHEN a rocket goes off at its shooter’s feet THEN its own touch 
   // sweep in the walk after it (0x4A8982, 0x48A579).
   expect(one.hurt(one.shooter)).toHaveLength(1)
 })
+
+/** What the shooter lets go below, and how. */
+interface Flyer {
+  /** Which one it is, among its kind. */
+  id: number
+  /** Frames flown, by the count this kind keeps itself. */
+  frames: number
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
+}
+
+/** The newest thing in the air, on its own clock: a round counts its age in frames, a
+ * lob in seconds, a missile by its own counter. */
+function flyerOf({ engine }: Battle): Flyer | null {
+  const round = engine.shots.live()[engine.shots.live().length - 1]
+  if (round !== undefined) return { ...round, frames: round.age }
+  const lob = engine.grenades.all()[0]
+  if (lob !== undefined) return { ...lob, frames: lob.age / FRAME_SECONDS }
+  const a = engine.guided.state().missile
+  if (a !== null) return { ...a, id: 0, frames: a.timer, vx: a.vx / FRAME_SECONDS, vy: a.vy / FRAME_SECONDS, vz: a.vz / FRAME_SECONDS }
+  const b = engine.homing.state().missile
+  if (b !== null) return { ...b, id: 0, frames: b.age, vx: b.vx / FRAME_SECONDS, vy: b.vy / FRAME_SECONDS, vz: b.vz / FRAME_SECONDS }
+  return null
+}
+
+/** Let `skill` go with the shooter carried along in its way, and say on which of the
+ * flyer's OWN frames the two first meet. */
+function firstMeeting(skill: number): number {
+  const one = battle()
+  one.shooter.holding = skill
+  const gone =
+    skill === SKILL.GUIDED_MISSILE
+      ? one.engine.guided.launch(one.shooter, UP)
+      : skill === HOMING
+        ? one.engine.homing.fire(one.shooter, UP, GAUGE_FULL, { x: 0, y: -20000, z: 0 })
+        : one.engine.shots.fire(one.shooter, UP) || one.engine.grenades.throwOne(one.shooter, UP, GAUGE_FULL)
+  expect(gone, `skill ${skill}`).toBe(true)
+  for (let step = 0; step < 400; step++) {
+    const was = flyerOf(one)
+    if (was === null) {
+      one.step()
+      continue
+    }
+    // Its feet a quarter of a frame up the way: none is so far under them that it does
+    // not come into the body on the step its frame's move is made.
+    const ahead = FRAME_SECONDS / 4
+    one.shooter.position = { x: was.x + was.vx * ahead, y: was.y + was.vy * ahead, z: was.z + was.vz * ahead }
+    one.step()
+    const now = flyerOf(one)
+    const frame = Math.floor(was.frames + 1e-6) + 1
+    // It has gone off on the body, or ended there; a burst's next round is not that.
+    const rounds = one.engine.shots.live()
+    if (now === null || (now.id !== was.id && !rounds.some(({ id }) => id === was.id))) return frame
+  }
+  throw new Error(`skill ${skill}: they never met`)
+}
+
+/** …the same of a lob on its fuse, which bounces off a pig on its feet (0x414010): it is
+ * brought up to the shooter's side afresh at every step, 20 a frame, 3 short of it. */
+function firstBounce(skill: number): number {
+  const one = battle()
+  one.shooter.holding = skill
+  expect(one.engine.grenades.throwOne(one.shooter, UP, GAUGE_FULL)).toBe(true)
+  const [lob] = one.engine.grenades.all()
+  for (let step = 0; step < 100; step++) {
+    Object.assign(lob, { x: 0, y: -160, z: -(80 + 64 + 3), vx: 0, vy: 0, vz: 20 / FRAME_SECONDS })
+    const frame = Math.floor(lob.age / FRAME_SECONDS + 1e-6) + 1
+    one.step()
+    if (lob.vz < 0) return frame
+  }
+  throw new Error(`skill ${skill}: they never met`)
+}
+
+for (const [name, skill] of [
+  ['6 PISTOL', PISTOL],
+  ['7 RIFLE', SKILL.RIFLE],
+  ['the last round of 8 RIFLE BURST', RIFLE_BURST],
+  ['12 SHOTGUN', SHOTGUN],
+  ['the last flame of 14 FLAME THROWER', 14],
+  ['15 ROCKET', ROCKET],
+  ['16 GUIDED MISSILE', SKILL.GUIDED_MISSILE],
+  ['17 MEDIC DART', SKILL.MEDIC_DART],
+  ['19 GRENADE', SKILL.GRENADE],
+  ['28 MORTAR', 28],
+  ['29 BAZOOKA', SKILL.BAZOOKA],
+  ['31 AIRBURST', 31],
+  ['33 MEDICINE BALL', SKILL.MEDICINE_BALL],
+  ['34 HOMING MISSILE', HOMING]
+] as const) {
+  test(`#739 R1 WHEN ${name} has its shooter in its way THEN its own tenth frame passes it and the eleventh meets it`, { tag: '@nodata' }, () => {
+    // exe: 0x46D17F..0x46D19A — ten steps of the physics are out by the count of ten.
+    const bounces = skill === SKILL.GRENADE || skill === SKILL.MEDICINE_BALL
+    expect(bounces ? firstBounce(skill) : firstMeeting(skill)).toBe(11)
+  })
+}
+
+// …let go for as many steps as its burst's 2048 still reaches down to the firer.
+for (const [name, skill, last] of [
+  ['16 GUIDED MISSILE', SKILL.GUIDED_MISSILE, 14],
+  ['34 HOMING MISSILE', HOMING, 10]
+] as const) {
+  test(`#739 R4 WHEN a blast sets the ${name} off inside the hold THEN its burst, a frame later, reaches its firer`, { tag: '@nodata' }, () => {
+    for (let before = 3; before <= last; before++) {
+      const one = battle()
+      one.shooter.holding = skill
+      const gone =
+        skill === HOMING
+          ? one.engine.homing.fire(one.shooter, UP, GAUGE_FULL, { x: 0, y: -20000, z: 0 })
+          : one.engine.guided.launch(one.shooter, UP)
+      expect(gone).toBe(true)
+      one.step(before)
+      const missile = flyerOf(one)
+      if (missile === null) throw new Error('no missile')
+      // Somebody's burst beside it, wide enough for the frame it may yet fly first; what
+      // it does to the pigs is not asked.
+      one.sweep({ x: missile.x + 100, y: missile.y, z: missile.z }, 600)
+      one.step(1 + FRAME)
+      expect(flyerOf(one), `${before}: it went off`).toBeNull()
+      // exe: 0x40A3F1 files the contact, and the next step's pump ends the hold
+      // (0x4A8955 → 0x43828C) ahead of the burst the same step's update makes.
+      expect(one.hurt(one.shooter).length, `after ${before}`).toBe(1)
+    }
+  })
+}
 
 // ── R2 ──────────────────────────────────────────────────────────────────────
 
@@ -460,6 +591,22 @@ test('#739 R1 a blast that reaches the shot ends the hold with the NEXT step’s
   expect([holds.passes(pig), holds.misses(pig)]).toEqual([true, false])
   holds.end()
   expect([holds.passes(pig), holds.misses(pig)]).toEqual([false, false])
+})
+
+test('#739 R1 SHOCKWAVE’s count of two passes two frames and not the third, in the engine’s own steps', { tag: '@nodata' }, () => {
+  const holds = createLaunchHolds()
+  const pig = { id: 3 }
+  // exe: 0x47CCC8 — two. The user is back for the blasts of its second frame's update
+  // (0x46D17F ahead of the sweep), and for the touches of the third frame.
+  holds.raise(pig, undefined, SHOCKWAVE_HOLD)
+  const inStep: [boolean, boolean][] = []
+  for (let step = 1; step <= 6; step++) {
+    holds.begin(STEP_SECONDS)
+    inStep.push([holds.passes(pig), holds.misses(pig)])
+    holds.end()
+  }
+  // A frame is 2.4 steps: the second ends in the fifth.
+  expect(inStep).toEqual([[true, true], [true, true], [true, true], [true, true], [true, false], [false, false]])
 })
 
 test('#739 R2 nobody’s shot ends no hold, and another pig’s ends only its own', { tag: '@nodata' }, () => {

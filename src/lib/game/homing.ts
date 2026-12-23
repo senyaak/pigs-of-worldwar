@@ -46,6 +46,7 @@
 // Pure, game space (Y-down), like the rest of lib/game.
 
 import { FRAME_SECONDS } from './ballistics'
+import { framesFlown } from './frameClock'
 import { HOMING_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
 import { burstPoint } from './burstPoint'
@@ -243,8 +244,10 @@ export const launchSpeed = (charge: number): number => Math.floor((HOMING_ROW_SP
 
 export function createHoming(world: HomingWorld, emit: Emit): Homing {
   let missile: Missile | null = null
-  /** Real time not yet stepped, against `FRAME_SECONDS`. */
-  let carry = 0
+  /** The seconds since the launch, and how many frames of them have been stepped
+   * (lib/game/frameClock.ts). */
+  let flown = 0
+  let stepped = 0
 
   /** Set it going along its own angles at its speed — the physics'
    * set-velocity routine, at the launch and every frame of the seek
@@ -398,7 +401,8 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
         sink: null
       }
       aim(missile)
-      carry = 0
+      flown = 0
+      stepped = 0
       world.holds?.raise(pig)
       // Its launch is heard: the fire arm's L_ROC, at pitch 90
       // (0x47AFE6, audio/battle.ts `homing`).
@@ -428,13 +432,10 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     },
     live: () => missile !== null,
     update(delta) {
-      if (!missile) {
-        carry = 0
-        return
-      }
-      carry += delta
-      while (missile && carry >= FRAME_SECONDS) {
-        carry -= FRAME_SECONDS
+      if (!missile) return
+      flown += delta
+      while (missile && stepped < framesFlown(flown)) {
+        stepped++
         // Put out: nothing of the flight runs, the update's sink arm returning
         // before the state machine (0x435F8E..0x43600C), and after its 25
         // frames it is gone with no burst (lib/game/waterSink.ts).
@@ -467,7 +468,6 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     }),
     reset() {
       missile = null
-      carry = 0
     }
   }
   return homing

@@ -1,14 +1,18 @@
 // THE LAUNCH HOLD: while a shot leaves, its shooter is out of the world.
 //
-// `[exe]` Every fire arm that builds a projectile writes 0x0A to the firer's count
-// `[pig+0x1A2]` and sets bit 0 of a body's `[+0x44]` (0x47A241..0x47B796): the
-// pig's own, or, for a mount's own gun, the MOUNT's (0x47B46D, 0x47B538, 0x47B603,
-// 0x47B6CE, 0x47B788). SHOCKWAVE's writes 2 (0x47CCC8). A body with the bit is a
-// mover and a candidate of nothing (0x416867, 0x4171A8, 0x406A3F, 0x406AEA): not
-// its own shot, not another's, not a blast, a crate or a pig in the air. Nothing on
-// the way from a touch to its damage asks whose the shot is, so once the body is
-// back an own shot hits like any other (`weapons/projectile-contacts.md` § Meeting
-// its own shooter).
+// `[exe]` Every fire arm that builds a projectile, except those of 35..38 and 50, writes
+// 0x0A to the firer's count `[pig+0x1A2]` and sets bit 0 of a body's `[+0x44]`
+// (0x47A241..0x47B796): the pig's own, or, for a mount's own gun, the MOUNT's
+// (0x47B46D, 0x47B538, 0x47B603, 0x47B6CE, 0x47B788). SHOCKWAVE's writes 2 (0x47CCC8).
+// The exceptions: 35..38 are laid and leave the pig in the world; 50 is the JETPACK,
+// whose arm sets the bit with no count, for the whole ride (0x47C877;
+// lib/game/jetpack.ts, `rides`).
+//
+// A body with the bit is a mover and a candidate of nothing (0x416867, 0x4171A8,
+// 0x406A3F, 0x406AEA): not its own shot, not another's, not a blast, a crate or a pig in
+// the air. Nothing on the way from a touch to its damage asks whose the shot is, so once
+// the body is back an own shot hits like any other (`weapons/projectile-contacts.md`
+// § Meeting its own shooter).
 //
 // It comes back (0x476CE0) at whichever is first:
 //
@@ -24,10 +28,11 @@
 // `[gap]` A pig that dies, or is lost off the map, inside the count keeps its bit up in
 // the exe (states 1, 7 and 8, 0x476CE6..0x476CF3); nothing can hurt it in that time.
 //
-// Pure. The counts are the exe's frames and are kept in seconds, since the engine's own
-// step is shorter than a frame (lib/game/engine.ts, `STEP_SECONDS`).
+// Pure. The count is the exe's frames since the shot left, told by the same clock the
+// shot's own frames are (lib/game/frameClock.ts): the engine's step is shorter than a
+// frame, and the two have to end their tenth in the same one.
 
-import { fromExeFrames } from './ballistics'
+import { framesFlown } from './frameClock'
 import type { Pig } from './game'
 import type { Obstacle } from './obstacles'
 
@@ -36,9 +41,6 @@ export const LAUNCH_HOLD = 10
 
 /** …and SHOCKWAVE's (0x47CCC8): enough for its own burst's one sweep. */
 export const SHOCKWAVE_HOLD = 2
-
-/** A sum of steps may land a hair short of a whole frame. */
-const ON_THE_FRAME = 1e-9
 
 /** Whom a hold keeps out of a physics step: what a flying thing asks of the pigs it
  * could meet (lib/game/bodyTouch.ts, `bodied`). */
@@ -54,7 +56,8 @@ export interface LaunchHolds extends Held {
   /** A shot of this pig's has touched something in the step being taken. Nobody's shot
    * ends nothing. */
   touched(owner: Pig['id'] | undefined): void
-  /** …has been reached by a blast's sweep, a contact the next step's end hands over. */
+  /** …has been reached by a blast's sweep, a contact the end of the shot's next frame
+   * hands over. */
   reached(owner: Pig['id'] | undefined): void
   /** …was set off by its owner's press. */
   setOff(owner: Pig['id'] | undefined): void
@@ -73,8 +76,10 @@ export interface LaunchHolds extends Held {
 
 interface Hold {
   mount: Obstacle['id'] | undefined
-  /** The seconds left, the step being taken among them. */
-  left: number
+  /** The seconds since the shot left, less the step being taken. */
+  age: number
+  /** How many frames the body is out for. */
+  frames: number
   /** The body is back, but for the step being taken — or the coming one, between two. */
   over: boolean
 }
@@ -85,7 +90,7 @@ export function createLaunchHolds(): LaunchHolds {
   let step = 0
 
   /** The step being taken is counted at its end; a blast in it comes after the count. */
-  const swept = (hold: Hold): boolean => !hold.over && hold.left - step > ON_THE_FRAME
+  const swept = (hold: Hold): boolean => !hold.over && framesFlown(hold.age + step) < hold.frames
 
   const mountHold = (id: Obstacle['id']): Hold | undefined => {
     for (const hold of holds.values()) if (hold.mount === id) return hold
@@ -101,7 +106,7 @@ export function createLaunchHolds(): LaunchHolds {
 
   return {
     raise(pig, mount, frames = LAUNCH_HOLD) {
-      holds.set(pig.id, { mount, left: fromExeFrames(frames), over: false })
+      holds.set(pig.id, { mount, age: 0, frames, over: false })
     },
     touched(owner) {
       const hold = of(owner)
@@ -109,7 +114,7 @@ export function createLaunchHolds(): LaunchHolds {
     },
     reached(owner) {
       const hold = of(owner)
-      if (hold !== undefined) hold.left = Math.min(hold.left, step + fromExeFrames(1))
+      if (hold !== undefined) hold.frames = Math.min(hold.frames, framesFlown(hold.age + step) + 1)
     },
     setOff(owner) {
       if (owner !== undefined) holds.delete(owner)
@@ -129,8 +134,8 @@ export function createLaunchHolds(): LaunchHolds {
     },
     end() {
       for (const [id, hold] of holds) {
-        hold.left -= step
-        if (hold.over || hold.left <= ON_THE_FRAME) holds.delete(id)
+        hold.age += step
+        if (hold.over || framesFlown(hold.age) >= hold.frames) holds.delete(id)
       }
       step = 0
     }

@@ -9,10 +9,10 @@
   (0x4381F0, 0x477390, 0x478710). A rifle round fired straight up comes down on the
   pig for its twenty points.
 - `[exe]` **While it leaves, the shooter's body is out of the world**, for ten frames:
-  every fire arm that builds a projectile writes the count `[pig+0x1A2]` and raises
-  bit 0 of the body's `[+0x44]` (0x47A241..0x47B796). The first ten frames pass the
-  pig and the eleventh meets it: the pig's update counts after the physics step
-  (0x46D17F..0x46D19A).
+  every fire arm that builds a projectile, except those of 35..38 and 50, writes the
+  count `[pig+0x1A2]` and raises bit 0 of the body's `[+0x44]` (0x47A241..0x47B796). The
+  first ten frames pass the pig and the eleventh meets it: the pig's update counts
+  after the physics step (0x46D17F..0x46D19A).
 - `[exe]` **Out for everyone's shots and blasts, not only for its own**: the step's
   pairing and a blast's sweep leave such a body out (0x416867, 0x4171A8, 0x406A3F).
   Another side's round, a mine, a rocket beside it: none of them touches it. A blade
@@ -34,11 +34,14 @@
   nothing behind it from them. The pig inside is out for as long as it sits there
   (0x46A3F4, 0x46A0ED).
 - `[exe]` **SHOCKWAVE's count is two** (0x47CCC8), enough for its own burst to pass
-  its ace ([shockwave.md](shockwave.md)). What is laid (35..38, 50), what a burst lets
+  its ace ([shockwave.md](shockwave.md)). What is laid (35..38), what a burst lets
   go and what an airship drops hold nobody.
-- `[gap]` **A lob that touches another shell in the air** ends its thrower's hold in the
-  exe, the handler asking for the owner before it asks what it touched (0x43828C). Here
-  shells whose touch does nothing are not paired at all.
+- `[exe]` **The JETPACK (50) takes its rider out with no count**: bit 0 alone, for the
+  whole ride (0x47C877; [jetpack.md](jetpack.md)).
+- `[gap]` **A shot that touches another shell in the air**, a round, a rocket or a lob,
+  ends its shooter's hold in the exe, the handler asking for the owner before it asks
+  what it touched (0x43828C). Here shells whose touch does nothing are not paired at
+  all: senyaak/pigs-of-worldwar#1763.
 - `[gap]` **A hidden pig that fires** is back in the physics once its count is over,
   still a bush (0x476D22, `weapons/hidden-pig-fires.md`), which only a battle of several
   sides can show. Here it stays out: senyaak/pigs-of-worldwar#870.

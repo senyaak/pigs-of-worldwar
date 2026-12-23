@@ -848,15 +848,15 @@ export function createEngine(parts: EngineParts): Engine {
    * strike tests `[obj+0x30]`, the placed flag, before it will hit one
    * (0x476319). */
   const present = (id: number): boolean => !scenery.absent(id)
+  /** Who and what is out of the world while a shot of its own leaves it
+   * (lib/game/launchHold.ts): nothing that moves meets it, and no blast. */
+  const holds = createLaunchHolds()
+  obstacles.passOver((id) => holds.passesMount(id))
   /**
    * …and the BUILDINGS a blast can break, beside them (lib/game/wreck.ts) — with
    * who sits out of a blast inside one. `indoors` and `battle` are built further
    * down and only asked inside a step, by which time both exist.
    */
-  /** …and who and what is out of the world while a shot of its own leaves it
-   * (lib/game/launchHold.ts): nothing that moves meets it, and no blast. */
-  const holds = createLaunchHolds()
-  obstacles.passOver((id) => holds.passesMount(id))
   const buildings = createWrecks({
     objects,
     pigs: () => game.players.flatMap((player) => player.pigs),

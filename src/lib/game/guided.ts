@@ -45,6 +45,7 @@
 // Pure, game space (Y-down), like the rest of lib/game.
 
 import { FRAME_SECONDS } from './ballistics'
+import { framesFlown } from './frameClock'
 import { GUIDED_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
 import { burstPoint } from './burstPoint'
@@ -301,8 +302,10 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
   let missile: Missile | null = null
   /** The keys and the stick, as last handed over. */
   let held: GuidedInput = LET_GO
-  /** Real time not yet stepped, against `FRAME_SECONDS`. */
-  let carry = 0
+  /** The seconds since the launch, and how many frames of them have been stepped
+   * (lib/game/frameClock.ts). */
+  let flown = 0
+  let stepped = 0
 
   /** Set it going along its own angles at the launch speed — the physics'
    * set-velocity routine, every frame of state 4 (0x436AAB). The body is born
@@ -483,7 +486,8 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       missile.my = missile.vy
       missile.mz = missile.vz
       held = LET_GO
-      carry = 0
+      flown = 0
+      stepped = 0
       world.holds?.raise(pig)
       emit({ kind: 'fired', skill: SKILL.GUIDED_MISSILE })
       return true
@@ -512,13 +516,10 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     },
     live: () => missile !== null,
     update(delta) {
-      if (!missile) {
-        carry = 0
-        return
-      }
-      carry += delta
-      while (missile && carry >= FRAME_SECONDS) {
-        carry -= FRAME_SECONDS
+      if (!missile) return
+      flown += delta
+      while (missile && stepped < framesFlown(flown)) {
+        stepped++
         if (missile.sink !== null) sinkStep(missile, missile.sink)
         else if (missile.ending) {
           lastMove(missile, world.query)
@@ -549,7 +550,6 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     reset() {
       missile = null
       held = LET_GO
-      carry = 0
     }
   }
 }
