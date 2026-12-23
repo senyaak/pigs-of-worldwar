@@ -134,8 +134,9 @@ const pier = (fixed: boolean): MapObject =>
   }) as unknown as MapObject
 
 test('WHEN the spot 64 ahead is clear of a loose piece THEN the pig swims out of it and knocks nothing', { tag: '@nodata' }, () => {
-  // exe: that arm of the step sweeps nothing and queues no contact (0x46B3E3..0x46B52C),
-  // so nothing hears of the pig in state 2 (0x4773E0).
+  // exe: that arm of the step queues no contact (0x46B3E3..0x46B52C), so nothing hears of
+  // the pig in state 2 (0x4773E0); its nudge passes over a piece nothing has loosened or
+  // hurt yet (0x4A9DA3, movement/walk-nudge.md).
   const one = scene(INLAND, { objects: [pier(false)] })
   const other = enemyOf(one)
   other.pigClass = SPARED

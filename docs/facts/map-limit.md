@@ -41,8 +41,11 @@
   frame in water, 4 up a wall tile, and stops on the first step back inside on dry,
   clear ground (0x46DD22..0x46E10A). It cannot be wedged (0x46FF91). While the spot 64
   ahead is clear of every object and pig the step is taken whatever stands where it ends,
-  and touches nothing (0x46AB36..0x46AC1B, 0x46B3E3..0x46B52C,
-  `movement/pig-ground-step.md`; `wayIsFree` in `lib/game/locomotion.ts`). Else an object
+  and throws nothing (0x46AB36..0x46AC1B, 0x46B3E3..0x46B52C,
+  `movement/pig-ground-step.md`; `wayIsFree` in `lib/game/locomotion.ts`). It only nudges
+  what rests over the pig, as any walk does (0x46B647, `movement/walk-nudge.md`), which
+  no walk here does yet: `[gap]`
+  [#939](https://github.com/senyaak/pigs-of-worldwar/issues/939). Else an object
   is `TryMove`'s, step up and then sidestep (`movement/step.md`), and one it can do neither
   to ends the walk and it looks again; ground falling away is a fall.
 - `[exe]` **It throws the pig it meets, and stays up.** Whichever of the two walks into

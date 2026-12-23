@@ -1682,7 +1682,7 @@ const requestedSpot = (state: LocomotionState, walk: Intent['walk']): { x: numbe
  * Whether `Pig::Walk` finds the way free (0x46ABFD..0x46AC1B, `movement/pig-ground-step.md`
  * § In the walk): the feet down, and the pig's box, on the ground a whole request away,
  * clear of everything but the landscape. The step is then taken whatever stands where it
- * ends, and nothing there is told of it (0x46B3E3..0x46B52C).
+ * ends, and no contact is queued with it (0x46B3E3..0x46B52C).
  */
 export function wayIsFree(
   state: LocomotionState,
