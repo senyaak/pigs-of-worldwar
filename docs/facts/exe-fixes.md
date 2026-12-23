@@ -1127,6 +1127,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   used, which shows nothing: `throwHoofPuff` in `lib/game/hoofPuff.ts`, pinned by
   `unit/hoofPuff.spec.ts` ([effects.md](effects.md)); the leftovers are #763's. A
   patch would fill the night's as the day's. No patch is written.
+- **A lit drum's flash goes out long before the drum does.** Effect 0x13 is hung on the
+  drum and lays two more glows a third of the time as it burns (0x48ACCB), but its
+  update looks its parent up among the projectiles alone (0x48A5E1), does not find a
+  pickup there, and parks the effect for good on its first frame (0x48A607). So only the
+  two it is born with are seen, for 0.6 s of a count of 1 to 1.6. Source:
+  `effects/lit-drum.md`; #754. Built as the exe has it: `throwFlash` in
+  `lib/game/litDrum.ts`, pinned by `unit/pickupDamage.spec.ts`
+  ([pickup-damage.md](pickup-damage.md)). A patch would find the drum. None is written.
 - **Whether a blast throws a crate still under its canopy is the heap's.** The
   sweep's gate on what it may throw reads the byte `[obj+0x89]` (0x40A2C8), which
   only a breakable has. On a pickup it is a byte of the pointer to its canopy

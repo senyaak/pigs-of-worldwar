@@ -308,9 +308,11 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   side is handed a crate (0x4653F8, 0x4659F7; `ai/executor-arms.md` § The
   arms). The brain sets its own the same way, from what it sees: on the
   side's turn only the acting pig collects (`lib/game/battle/driving.ts`),
-  and a crate leaves the field only by being collected
-  (`lib/game/scenery.ts`), so a crate gone since the brain's last decision
-  is one handed to its side (`handed`, `lib/game/grunt.ts`).
+  and a crate or a drum that goes up in that turn sets it as well
+  (0x4653E1..0x465409; [pickup-damage.md](pickup-damage.md)), so a crate gone
+  since the brain's last decision, or a pickup gone up since it
+  (`Scenery.bursts`), is one handed to its side (`handed`,
+  `lib/game/grunt.ts`).
 - `[exe]` Only that one re-think leaves the crates out: every later one
   lists them by its own mask, the give-up's 0x2043 among them
   (0x44519D..0x4451AD, 0x44532D..0x44533D; the give-up 0x449FC0), so a pig

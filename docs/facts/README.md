@@ -92,6 +92,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [newspaper.md](newspaper.md) — the page a campaign win prints: the photo and story by the pigs lost, the own front page opaque, the story and photo keyed on their own corner, no tint
 - [objectives.md](objectives.md) — a finished object's command: opcodes 1 and 13 make a supply or medical crate at its tile, and the sergeant says so
 - [pause.md](pause.md) — the pause, its flying camera, its menu and font, ABORT, a battle stepping only once shown
+- [pickup-damage.md](pickup-damage.md) — what hurts a crate or a drum, a crate that goes up under a point, a drum that burns first, how they set each other off, the one knocked from below, the one past the map's outer line
 - [pig-slots.md](pig-slots.md) — a pig's slots in rising skill order: which events re-sort them, the cap at 99, who reads the order
 - [pig-voices.md](pig-voices.md) — a human's turn opens on its pig's line, the computer's on a hum and the music; a shot and a swing say one line from one rotation; the swing does not wait for it; a pig's line is heard from the pig, faint and to the side when far; a pig's place in its lines is saved with the campaign; the press of 51..53 mutters; a poisoned pig makes P_SICK, never a cough; a winded pig pants P_BREAT2
 - [pigmap.md](pigmap.md) — territories are grey masks added to the map
