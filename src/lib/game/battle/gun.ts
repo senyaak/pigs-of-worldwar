@@ -1,5 +1,5 @@
-// THE MOUNT'S GUN: a BIG_GUN or a PILLBOX turned whole by the keys
-// (lib/game/gunTurn.ts), batting away the pigs it swings into and stopped by
+// THE MOUNT'S GUN: a BIG_GUN or a PILLBOX turned whole by the keys or by its
+// burst (lib/game/gunTurn.ts, lib/game/battle/burst.ts), batting away the pigs it swings into and stopped by
 // anything else (lib/game/gunSweep.ts), and the barrel of whatever the acting
 // pig sits in tilted with its aim (lib/game/barrel.ts) or jumped by a weapon
 // taken up. All three raise the gun's motor keys (lib/game/gunMotor.ts).
@@ -16,7 +16,8 @@ import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
 
 /**
- * One frame of a building the acting pig turns.
+ * `delta` seconds of a building the acting pig turns: `turn` as the pig's own,
+ * −1..+1 for a held key, more for a burst (lib/game/gunTurn.ts).
  *
  * The box at the new yaw is swept first (lib/game/gunSweep.ts): every pig in it
  * is batted away, and anything else in it keeps the old yaw (`objects/
@@ -28,17 +29,17 @@ import type { BattleCore } from './core'
  * pig: it leaves along the building's own heading (lib/game/barrel.ts,
  * `carrierHeading`), so the two always agree.
  */
-export const turnGun = (core: BattleCore, gun: Building, delta: number): void => {
-  const { game, scenery, indoors, tumbles, everyone, intent, emit } = core
+export const turnGun = (core: BattleCore, gun: Building, turn: number, delta: number): void => {
+  const { game, scenery, indoors, tumbles, everyone, emit } = core
   // Re-bucketing the collision world is only worth doing when it turned.
-  if (intent.turn === 0) return
+  if (turn === 0) return
   // The motor's turn key: raised whenever the request over four is not nought,
   // before the sweep, so a blocked turn runs it too (`objects/buildings.md`,
   // 0x4402DD..0x4402F2).
-  if (gunTurnShare(intent.turn) !== 0) gun.motorKeys.add(MotorAxis.Turn)
+  if (gunTurnShare(turn) !== 0) gun.motorKeys.add(MotorAxis.Turn)
   // The box's yaw is the model's, a quarter turn off the heading this engine
   // walks along (lib/game/drive.ts, `hullTurn`).
-  const turned = hullTurn(gunTurnStep(gun.box.turn + Math.PI / 2, intent.turn, delta))
+  const turned = hullTurn(gunTurnStep(gun.box.turn + Math.PI / 2, turn, delta))
   const swept = { ...gun.box, turn: turned }
   const { blocked } = sweepTurn(
     swept,

@@ -138,6 +138,10 @@ export interface Actuator {
   outcome(): Outcome | null
   /** …and what refused it, when that was `blocked`. Null after a `done`. */
   refusal(): Refusal | null
+  /** Whether the last order taken has come to FIRE, held or let go: from then on
+   * the exe's `[ai+0x458]` or `[ai+0x45C]` is set (0x448EA0, 0x448E69,
+   * 0x446849). */
+  fired(): boolean
   /** A new turn: drop everything, still the controls. */
   reset(): void
 }
@@ -257,6 +261,8 @@ export function createActuator(rig: Rig): Actuator {
   let aligned = false
   /** The fire button: pressed yet? */
   let pressed = false
+  /** The order has come to FIRE (`Actuator.fired`): up until the next one. */
+  let fired = false
   /** The computer's own walk, and how far into the exe frame the hands are:
    * the walk is stepped once an exe frame, its request held between
    * (`ai/walk.md` § The turn: the input routine is asked once a fixed step). */
@@ -508,6 +514,7 @@ export function createActuator(rig: Rig): Actuator {
       case 'fire': {
         if (!pressed) {
           pressed = true
+          fired = true
           rig.fire(true, true)
           return
         }
@@ -559,10 +566,12 @@ export function createActuator(rig: Rig): Actuator {
             rig.view.slide(word.x, word.z)
             return
           case 'press':
+            fired = true
             rig.fire(true, true)
             tapped = true
             return
           case 'charge':
+            fired = true
             rig.fire(true, !pressed || reading === null)
             pressed = true
             return
@@ -621,6 +630,7 @@ export function createActuator(rig: Rig): Actuator {
           fire
         )
         fireFrames++
+        if (word.kind === 'fire' || word.kind === 'release') fired = true
         // The swim to the shore: the pig's own walk, state 2, which no key
         // drives (lib/game/walkHome.ts); the frame's word is 0, so the keys
         // below are all let go.
@@ -685,6 +695,7 @@ export function createActuator(rig: Rig): Actuator {
     best = Infinity
     stalled = 0
     pressed = false
+    fired = false
     aligned = false
     walk = null
     frame = 0
@@ -726,6 +737,7 @@ export function createActuator(rig: Rig): Actuator {
     step,
     outcome: () => ended,
     refusal: () => refused,
+    fired: () => fired,
     reset() {
       order = null
       ended = null

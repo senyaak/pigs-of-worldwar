@@ -64,8 +64,7 @@ interface Kept {
   roll: FaceRoll
   wearer: Wearer
   resting: Eyes
-  clip: PigShot['clip']
-  elapsed: PigShot['clipElapsed']
+  revision: PigShot['clipRevision']
 }
 
 export function createFaces(squad: Squad, art: readonly TimImage[], stream: Random = Math.random): Faces {
@@ -118,16 +117,14 @@ export function createFaces(squad: Squad, art: readonly TimImage[], stream: Rand
             roll: firstRoll(frame.pick()),
             wearer: wearerOf(soldier.pig.pigClass, skinOf(soldier.nation)),
             resting,
-            clip: one.clip,
-            elapsed: one.clipElapsed
+            revision: one.clipRevision
           }
           kept.set(one.id, pig)
-        } else if (one.clip !== pig.clip || one.clipElapsed < pig.elapsed) {
+        } else if (one.clipRevision !== pig.revision) {
           // A different clip, or the same one asked for again (lib/game/anim.ts).
           pig.roll = clipStarted(pig.roll, frame)
         }
-        pig.clip = one.clip
-        pig.elapsed = one.clipElapsed
+        pig.revision = one.clipRevision
         // …then the blows, which set the face after the clip they start.
         for (const blow of hits) if (blow.pig === one.id) pig.roll = wasHit(pig.roll, blow.by, random)
         for (let step = 0; step < frames; step++) pig.roll = stepFace(pig.roll, frame, random)

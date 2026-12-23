@@ -90,6 +90,9 @@ export interface Sights {
    * (lib/game/stickDrive.ts).
    */
   nudge(units: number): void
+  /** The aim moved up by `units` at once, through the same clamps: the kick of
+   * 8 RIFLE BURST (0x479CBD). Who may be moved is the caller's to ask. */
+  kick(units: number, holding: number | null): void
   /** A new weapon is in hand: it comes up pointing where its own record says —
    * a rifle level, a grenade already lobbing at 45°, and on foot one whose
    * record does not aim at 0. The exe puts that one to 0 at its draw's end
@@ -197,6 +200,9 @@ export function createSights(): Sights {
     },
     nudge(units) {
       nudged += units
+    },
+    kick(units, holding) {
+      aim.angle = clampAim(holding, aim.angle + units)
     },
     rearm(holding, barrel = null, inside = false) {
       aim = createAim(holding, barrel)

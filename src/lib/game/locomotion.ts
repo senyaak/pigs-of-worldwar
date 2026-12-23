@@ -1398,6 +1398,12 @@ function thenOnTop(state: LocomotionState, query: TerrainQuery, a: Airborne, roo
   if (speed < BOUNCE_CUTOFF && looksUp(roof)) comeToRest(state, onTop, true)
 }
 
+/** The get-up cut short: another clip has its legs, and nothing waits for it. */
+export function dropGetUp(state: LocomotionState): void {
+  state.getUp = 0
+  state.commit = false
+}
+
 /** Down for good, its feet at `y`. */
 function comeToRest(state: LocomotionState, y: number, flying: boolean): void {
   state.y = y

@@ -1479,3 +1479,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   one of ONEWAY's came down so deep. A patch would let a walk refused so many
   times running go through the piece; the exe's own rescue of a pig stuck in a wall
   passes this walk over (0x46FE24). None is written.
+- **A sweeping pig's footfalls run together.** A burst of 9, 10 or 14 turns its pig left
+  first, and the turn on the spot is put on with the rate -1 for that (0x46C3C6,
+  0x471F0A). The arm that then moves its cursor forwards for the turn right never writes
+  the rate (0x46C3F1..0x46C406), and the advance takes the direction of the event rows
+  from it before it looks at the step (0x473356..0x473367). So on the way right the two
+  footfalls sound on two frames running as the clip starts over, and not as the feet come
+  down. Source: `weapons/fire/burst.md` § What is heard of it; #766. Built as the exe has
+  it: `Anim.drive` in `lib/game/anim.ts` and the driven clip's pump in
+  `lib/game/keyFrames.ts`, pinned by `unit/burstSweep.spec.ts`
+  ([weapons/bursts.md](weapons/bursts.md)). A patch would take the direction from the
+  step. None is written.

@@ -52,6 +52,7 @@ const FACTS = {
   gone: [],
   friends: [],
   swimming: false,
+  goingHome: false,
   swims: false,
   thrown: null,
   chargeWait: false,
@@ -97,6 +98,8 @@ const NOTHING: AiGround = {
 }
 
 const WATCH: Order = { kind: 'watch' }
+/** A target the brain watches, and where it stood (lib/game/replan.ts). */
+const WATCHED = { id: 7, at: { x: 1, y: 160, z: -3 } }
 
 test('the SETUP goes first, before anything can be asked', { tag: '@nodata' }, () => {
   const pipe = wire()
@@ -126,11 +129,11 @@ test('an ask is outstanding until it is answered, and is not asked twice', { tag
   // The scenery goes WITH the ask — a crate collected is no longer a wall.
   expect(pipe.sent[1]).toMatchObject({ kind: 'ask', id: 1, scenery: { gone: [4] } })
 
-  pipe.reply({ kind: 'order', id: 1, order: WATCH, thought: null, lateDroppable: true })
+  pipe.reply({ kind: 'order', id: 1, order: WATCH, thought: null, lateDroppable: true, replan: WATCHED })
   expect(port.thinking(), 'the answer landed').toBe(false)
-  // The brain's half of the late drop's gate comes back with the order
-  // (lib/game/battle/machine.ts reads it).
-  expect(port.answer()).toEqual({ order: WATCH, thought: null, lateDroppable: true })
+  // The brain's halves of the late drop's and the re-plan's gates come back
+  // with the order (lib/game/battle/machine.ts reads them).
+  expect(port.answer()).toEqual({ order: WATCH, thought: null, lateDroppable: true, replan: WATCHED })
   expect(port.answer(), 'and it is handed over exactly once').toBeNull()
 })
 
@@ -146,15 +149,15 @@ test('an answer to a question nobody is asking is DROPPED unread', { tag: '@noda
   // (lib/game/battle.ts, "no control, no thinking").
   port.drop()
   expect(port.thinking()).toBe(false)
-  pipe.reply({ kind: 'order', id: 1, order: WATCH, thought: null, lateDroppable: false })
+  pipe.reply({ kind: 'order', id: 1, order: WATCH, thought: null, lateDroppable: false, replan: null })
   expect(port.answer(), 'the stale order never reaches the hands').toBeNull()
 
   // …and the NEXT ask is a new id, so the dropped one cannot answer it.
   port.ask(FACTS)
-  pipe.reply({ kind: 'order', id: 1, order: WATCH, thought: null, lateDroppable: false })
+  pipe.reply({ kind: 'order', id: 1, order: WATCH, thought: null, lateDroppable: false, replan: null })
   expect(port.answer()).toBeNull()
-  pipe.reply({ kind: 'order', id: 2, order: WATCH, thought: null, lateDroppable: false })
-  expect(port.answer()).toEqual({ order: WATCH, thought: null, lateDroppable: false })
+  pipe.reply({ kind: 'order', id: 2, order: WATCH, thought: null, lateDroppable: false, replan: null })
+  expect(port.answer()).toEqual({ order: WATCH, thought: null, lateDroppable: false, replan: null })
 })
 
 test('a brain that never answers does not hold the turn', { tag: '@nodata' }, () => {
@@ -186,7 +189,7 @@ test('a turn handover tells the far brain to forget, and drops what was owed', {
   port.ask(FACTS)
   port.reset()
   expect(pipe.sent.at(-1)).toEqual({ kind: 'reset' })
-  pipe.reply({ kind: 'order', id: 1, order: WATCH, thought: null, lateDroppable: false })
+  pipe.reply({ kind: 'order', id: 1, order: WATCH, thought: null, lateDroppable: false, replan: null })
   expect(port.answer(), "last turn's thought is not this turn's order").toBeNull()
 })
 
@@ -197,6 +200,7 @@ test('the LOCAL brain answers on the step it is asked — the headless shape', {
     decide: () => said,
     explain: () => null,
     lateDroppable: () => true,
+    replan: () => WATCHED,
     reset: () => {
       resets++
     }
@@ -204,7 +208,7 @@ test('the LOCAL brain answers on the step it is asked — the headless shape', {
   const port = localBrain(brain, NOTHING, () => 0.5, stillClock)
   port.ask(FACTS)
   expect(port.thinking(), 'nothing is ever outstanding').toBe(false)
-  expect(port.answer()).toEqual({ order: said, thought: null, lateDroppable: true })
+  expect(port.answer()).toEqual({ order: said, thought: null, lateDroppable: true, replan: WATCHED })
   expect(port.answer()).toBeNull()
   port.reset()
   expect(resets).toBe(1)

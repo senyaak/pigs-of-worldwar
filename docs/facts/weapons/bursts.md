@@ -46,6 +46,56 @@
   `weapons/fire/burst.md`. Built as `BARREL_SOUND` and
   `BURST_SOUND` (`src/renderer/src/audio/battle.ts`), the burst's frames as
   `Cadence.noise` and the `burstNoise` event (lib/game/bullets.ts).
+- `[exe]` **8 RIFLE BURST kicks up.** After each of its three rounds the sights
+  go up 16 of 4096ths of a turn, 1.4° (0x479CBD), so the rounds leave 0, 16 and
+  32 above the aim and the sights are left 48 up; the pig keeps facing the same
+  way. The kick is a change of the aim like any other: it stops at the sights'
+  own stop and is refused to a pig that may not act. `weapons/fire/burst.md`.
+- `[exe]` **The machine guns and the flame thrower sweep the pig.** 9 and 10 turn
+  it 9 of 4096ths left on each of the wind-up's twenty frames and 9 right on each
+  frame after it, a round leaving before its own frame's turn (0x479CF5,
+  0x479D03): the first round goes 180 left of the aim, about 16°, the middle one
+  straight on, the last 180 right, and the pig is left facing 189 right. 14 does
+  the same to frame 60 and then turns back left (0x479C26), its last eight rounds
+  running from 153 right to 162 left, and is left facing 171 left. The pitch does not
+  move. `weapons/fire/burst.md`.
+- `[exe]` **A pillbox's 45 and 46 sweep the pillbox** through the same angles: they
+  ask for 36 a frame (0x479C15, 0x479C50) and a building turns by a quarter of
+  what is asked (0x4402B0). It turns as it does under the keys, its box with it,
+  the pigs it swings into thrown (`objects/buildings.md` § It turns whole).
+- `[exe]` **Nobody steers a burst**: no key, stick or computer turns or aims the pig
+  while it runs, and the computer's own bursts kick and sweep the same
+  (`weapons/fire/burst.md` § Nobody steers it).
+- `[exe]` **What a burst did to its shooter stays.** Nothing turns the pig or the
+  sights back, at the end or when a hit cuts the burst short (0x467BD6). A pig
+  thrown into the air by something that does not hurt it fires on, but is not
+  turned (0x46AF3E) nor kicked until it is back on its feet. Down again on dry
+  ground, the shooter of 9, 10 and 14 is turned at once and shuffles from the first
+  turned frame, with no get-up: the turn asks only whether the clip worn is 4
+  (0x46C3B9). 8's lies at the get-up's first frame until the burst is over, and gets
+  up then only with a round left; with none an idle clip takes the get-up's place
+  (0x46E76E..0x46E888).
+  `weapons/fire/burst.md` § Thrown and down again mid-burst.
+- `[exe]` **The pig a burst turns wears clip 4**, the turn on the spot, backwards
+  while it goes left and forwards while it goes right, at 9/32 of the speed a held
+  key plays it. In the water the clip it wears stays. A pig in a pillbox shuffles
+  nothing: its turn goes to the box (0x46AF4C..0x46AF6C). Nor does the held view of
+  a gun, which stops the clip (0x46C388..0x46C395), stand in a burst's way: the
+  press puts the camera elsewhere (0x46946D).
+  `weapons/fire/burst.md` § What the pig wears, 0x46C36F..0x46C406.
+- `[exe]` **The sweep's footfalls go by the backward rule to its end.** The clip was
+  put on to run backwards and nothing changes that while the burst runs (0x46C3C6,
+  0x471F0A, 0x473356..0x473367), so on the way right too the last footfall comes
+  first, each as soon as the cursor is at or under its phase. Heard: one early in the
+  wind-up, two on two frames running halfway through the rounds of 9 and 10, and for
+  14 one more late in its way back left. `weapons/fire/burst.md` § What is heard of
+  it. Built as `Anim.drive` (lib/game/anim.ts) and the driven clip's pump
+  (lib/game/keyFrames.ts).
+
+  Built as `Cadence.kick` and `Cadence.turns` (lib/game/projectile.ts), counted
+  out in lib/game/bullets.ts and done to the pig in lib/game/battle/burst.ts; a
+  frame's turn is spread over its 40 ms, so the pig goes round smoothly and each
+  round still leaves at the exe's angle. `unit/burstSweep.spec.ts`.
 - `[measured]` **The two indices are those files.** Entry 0x26 of
   `Audio/sfxday.srl` is `L_HVYMG` and entry 0x25 is `L_FLAME`
   (`e2e/002/audio.spec.ts`, "the sound banks are numbered lists of files").
@@ -84,13 +134,10 @@
   frame between them, sum the same way
   ([../knock-and-throw.md](../knock-and-throw.md)).
 - `[measured]` **What the gun bench's dummy takes**
-  (`e2e/000/proving-bench-guns.spec.ts`, every round level, so every knock a
-  level add that skims the dummy along the strip): 8 lands all three rounds,
-  45; 9 all eleven, the whole 44, the dummy still moving when each later
-  round adds its 48 (it leaves at 75, 88 … 150 a frame); 10 seven, the
-  third that pays finding 2 of the grunt's 50 left, so the dummy dies on
-  it; 14 four, 30, the throws taking the dummy off the rounds' path before
-  the sixth.
+  (`e2e/000/proving-bench-guns.spec.ts`, the nearest dummy, 2270 from the muzzle, on
+  the line of the aim): 9, 10 and 14 land one round, the one the sweep looses
+  straight on, for 20, 40 and 30. The rounds either side of it go by at 125 and
+  more to the side, past the 80 a pig is wide.
 - `[exe]` **A hit on the shooter cuts its burst short.** `Pig::TakeDamage`
   clears the burst flag (0x467BD6) on every call with an amount that is not
   zero, whatever the cause — a blow, water, poison, a fall — and the pig's
@@ -140,15 +187,25 @@
 - `[gap]` **51 SUICIDE, 54 PICK POCKET and 55 HIDE have no fuse to be hit in.**
   The exe gives them the same ten frames (0x46937B); the remake starts their
   clip at the press (senyaak/pigs-of-worldwar#1268).
+- `[gap]` **A pig that landed on dry ground in its own burst is still getting up when
+  the burst is over**, as the exe has it: its flag outlives the get-up's clip, and the
+  pig may not act the while. What it wears goes by the rounds left. With none the
+  weapon is put away, the pig's own clip stands still for it, an idle clip follows,
+  and the pig may act when that one has played once (0x479EC3, 0x46E76E..0x46E888).
+  With a round left clip 4 goes on: put on for a turn right, it plays its pass out at
+  a held key's speed; put on for a turn left, it runs backwards with no end until the
+  pig moves or something gives it another clip (0x46EB4D, 0x46EB69;
+  `weapons/fire/burst.md` § Thrown and down again mid-burst). The remake drops the
+  get-up as the turn takes its clip, and the pig stands about after, rounds left or
+  none.
+- `[gap]` **A burst stops every other clip of its shooter**, whose arms the update
+  does not reach while it runs (0x46E43D): the flight's, with its spin, and the
+  get-up of 8's, which waits for the burst's end and with no round left never plays:
+  the idle clip takes its place. The remake plays them on.
+- `[gap]` **A burst in the water runs the worn clip at its own rate**, where the exe
+  moves its cursor by the turn, 9/32 of a step and backwards to the left
+  (0x46C3F1..0x46C406).
 - **Not read: a hit while a throw's or a lay's clip runs.** The same arm
   lowers the mid-attack flag (0x467BDB); whether the clip's own event still
   throws the grenade or lays the charge after it is not read, so the remake
   leaves a throw's wind-up and a lay alone (senyaak/pigs-disasm#697).
-
-- `[gap]` **Where the rounds go after the first.** Each round leaves along the
-  sights and the pig's heading as they stand. The exe calls `Pig::Aim` with 16
-  after each round of 8 (0x479CBD), past a gate not read for a burst, and turns
-  something through `[vtbl+0x20]` every frame of the bursts of 9, 10 and 14
-  (0x479CF5); neither
-  is read through (`weapons/fire/burst.md`, "What is still open"), so neither is
-  built.

@@ -18,7 +18,7 @@ export const asksFor = (skill: number): BrainPort => {
       return {
         order: asked === 1 ? { kind: 'hold', skill } : { kind: 'watch' },
         thought: null,
-        lateDroppable: false
+        lateDroppable: false, replan: null
       }
     },
     drop: () => {},

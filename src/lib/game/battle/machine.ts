@@ -10,6 +10,9 @@ import { passOrder } from '../orders'
 import { SKILL } from '../skills'
 import type { Order } from '../orders'
 import type { BattleCore } from './core'
+import { bodyPoint } from '../aiGround'
+import { executorCall, offWords } from '../replan'
+import { onField } from '../targetPick'
 import { detonatorShot, factsFor } from './machineFacts'
 
 /**
@@ -62,6 +65,8 @@ export const takeAnswer = (core: BattleCore, pig: Pig, step: number): boolean =>
   actuator.take(decided)
   state.lastOrder = decided.kind
   state.lateDroppable = decision.lateDroppable
+  state.replan = decision.replan
+  if (decided.kind !== 'watch') state.armOwed = false
   // …and the mull starts OVER: without this an instant order (watch,
   // hold) left the counter full and the brain re-decided every frame —
   // 904 decisions in a 185-second battle, measured before the reset.
@@ -109,6 +114,27 @@ export const mullBefore = (
 export const jetGoing = (core: Pick<BattleCore, 'attack' | 'jetpack'>, acting: Pig): boolean =>
   core.jetpack.holds(acting) || (acting.holding === SKILL.JETPACK && core.attack.firing() !== null)
 
+/**
+ * **The target has moved since the brain last stored its place**, with FIRE not
+ * pressed for the plan: the executor's re-plan is owed on this call
+ * (`ai/kind-10000-inside.md` § The re-plan 0x444237, 0x444110..0x4441B0). A pig
+ * no longer on the field lies still, as the exe's does from state 8 on
+ * (`ai/dying-target.md` § The executor and its arms). Nor is anything owed while
+ * the ACTING pig is on its way home, the shore a fire or a charge sent it to
+ * included: in state 2 the executor is not called (0x44153D..0x441554).
+ */
+const targetMoved = (core: Pick<BattleCore, 'state' | 'actuator' | 'game' | 'walkHome'>, acting: Pig): boolean => {
+  const { state, actuator, game } = core
+  const watched = state.replan
+  if (watched === null || actuator.fired() || core.walkHome.walking(acting)) return false
+  const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === watched.id)
+  if (pig === undefined) {
+    console.warn(`machine: the computer's target ${watched.id} is no pig of this battle`)
+    return false
+  }
+  return onField(pig, game.waiting(pig)) && offWords(watched.at, bodyPoint(pig.position))
+}
+
 // **THE COMPUTER'S TURN.** The machine plays this side, so nothing the
 // player holds is read past here — input is muted at the source too
 // (input/battleInput.ts). The brain is asked what it wants only while
@@ -132,6 +158,16 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     acting.holding === null &&
     !state.loco.swimming &&
     lateInTurn(game.timeLeft, core.indoors.inside(acting) !== null)
+  /** The brain asked on this exe frame, for a re-plan or for its next order. */
+  const ask = (replan: boolean): void => {
+    state.askedOn = executorCall(state.clock)
+    state.armOwed = replan
+    brain.ask(factsFor(core, acting))
+    takeAnswer(core, acting, delta)
+  }
+  /** The executor's next call has come: one an exe frame, however many of the
+   * engine's steps that is. */
+  const called = (): boolean => state.askedOn === null || executorCall(state.clock) > state.askedOn
   if (game.starting) {
     // The card is read out by the SEAT, not decided by the brain —
     // pacing is theatre (lib/game/ai.ts). `beginTurn` only OFFERS the
@@ -178,6 +214,13 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
       actuator.reset()
       return
     }
+    // **THE TARGET HAS MOVED**: no arm runs on this call, and the plan is
+    // thought again on its own kind (`targetMoved` above; lib/game/grunt.ts).
+    if (called() && targetMoved(core, acting)) {
+      actuator.reset()
+      ask(true)
+      return
+    }
     actuator.step(delta)
     state.mullSeconds = 0
   } else if (core.proving) {
@@ -205,18 +248,23 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     // decision to press it is still owed (0x449E40, `detonatorShot`) —
     // and only that one, not whatever is in the air.
     state.mullSeconds = 0
-  } else if (
-    (state.mullSeconds += delta) >=
-    mullBefore(state.lastOrder, actuator.outcome(), detonatorShot(grenades, acting) !== null, jetGoing(core, acting))
-  ) {
+  } else {
+    state.mullSeconds += delta
+    // A target that moved is a re-plan on the next exe frame, and after one the
+    // arm runs on the frame after it, its mull none: the exe has none.
+    const moved = targetMoved(core, acting)
+    const due =
+      moved || state.armOwed
+        ? called()
+        : state.mullSeconds >=
+          mullBefore(state.lastOrder, actuator.outcome(), detonatorShot(grenades, acting) !== null, jetGoing(core, acting))
+    if (!due) return
     // An answer already in the post — a far brain's, landed since the last
     // step — is TAKEN before anything is asked: an ask now would carry how
     // the order before it ended, and its answer would be taken after the
     // answer's own order had ended, a decision about a world one order old.
     // The next ask waits for that order's end, as a near brain's does.
     if (takeAnswer(core, acting, delta)) return
-    const facts = factsFor(core, acting)
-    brain.ask(facts)
-    takeAnswer(core, acting, delta)
+    ask(moved)
   }
 }

@@ -7,12 +7,11 @@ import { createActuator } from '../actuator'
 import { liveFlags } from '../aiGround'
 import { cellsOf } from '../mapCells'
 import type { Actuator } from '../actuator'
+import { barrelBearing } from '../barrel'
 import { createAttack } from '../attack'
 import type { Attack } from '../attack'
-import { TIP_LIFT, barrelBearing, barrelOf, barrelTip, isEmplaced } from '../barrel'
 import { createOwnAim } from '../ownAim'
 import type { OwnAim } from '../ownAim'
-import { seatShot } from '../seatShot'
 import type { BattleParts } from '../battle'
 import { localBrain } from '../brainPort'
 import type { BrainPort } from '../brainPort'
@@ -28,8 +27,6 @@ import { createHomingAim } from '../homingAim'
 import { TargetPress } from '../targeting'
 import type { HomingAim } from '../homingAim'
 import { swimClip } from '../locomotion'
-import { mountArmed } from '../mounts'
-import { mountCentre } from '../mountCentre'
 import { walkSpeed } from '../movement'
 import { withPigs } from '../obstacles'
 import { createWaterMemo } from '../pathfind'
@@ -62,6 +59,7 @@ import { walkGrantFor } from '../walkGrant'
 import { outByDeath } from './bodies'
 import { askDoor } from './doors'
 import { pigMayAct } from './mayAct'
+import { mountedShot } from './mountedShot'
 import { takenFromMenu } from './menuFire'
 import { createState } from './state'
 import type { BattleState } from './state'
@@ -262,32 +260,7 @@ export function createCore(parts: BattleParts): BattleCore {
     },
     ejects,
     sights,
-    // An EMPLACED gun is the MOUNT's, so its round is born at the tip of the
-    // mount's barrel rather than at the hand bone, tilted with the same sights
-    // the shot is aimed by (lib/game/barrel.ts).
-    mount: (pig) => {
-      const housing = indoors.inside(pig)
-      if (!housing) return null
-      // …and the pig's OWN weapon out of its own hand, the seat's middle and
-      // the pig's own aim (lib/game/seatShot.ts).
-      const seat = indoors.seatedAt(pig)
-      if (seat !== null && pig.holding !== null && !isEmplaced(pig.holding)) {
-        return seatShot(pig, seat, housing.id, pig.holding, ownAim.of(pig))
-      }
-      if (!mountArmed(housing.mount, housing.kind)) return null
-      const row = barrelOf(housing.mount, housing.kind)
-      if (!row) return null
-      const tilt = sights.angle()
-      // Born at the drawn muzzle, the hull's lean and all.
-      const from = barrelTip(mountCentre(housing), housing.box.turn, row, tilt, housing.lean)
-      // …and a tip under the ground is put over it (exe: objects/barrels.md,
-      // 0x47A198). Y counts DOWN, so under is the larger number.
-      const ground = query.height(from.x, from.z)
-      if (from.y > ground) from.y = ground - TIP_LIFT
-      // …and it leaves the way the barrel points, a hull's lean and all,
-      // whatever the pig faces.
-      return { from, ...barrelBearing(housing.mount, housing.box, tilt, housing.lean), carrier: housing.id }
-    },
+    mount: (pig) => mountedShot({ indoors, ownAim, sights, query }, pig),
     // …and the round comes out of the mount's own magazine (lib/game/magazine.ts).
     magazine: (pig) => indoors.inside(pig)?.magazine ?? null,
     anim,

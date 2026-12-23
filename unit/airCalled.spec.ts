@@ -55,7 +55,7 @@ const battle = (skill: number | null, decide: (facts: AiFacts) => Order): { game
     },
     answer() {
       if (order === null) return null
-      const decision = { order, thought: null, lateDroppable: false }
+      const decision = { order, thought: null, lateDroppable: false, replan: null }
       order = null
       return decision
     },
