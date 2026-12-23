@@ -118,8 +118,8 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
 - `[exe]` **If the clock runs out before the pilot is down**, the landing's arm
   is skipped (`[game+0x518]` up, 0x49004E, 0x4714CC) and mode 13 goes on: after
   five frames in the water the pilot makes for the nearest shore by itself
-  (0x470072 → 0x472DD0), the end-of-turn beat's own swim
-  (`lib/game/walkAway.ts`), drowning on the spot with no dry tile in reach
+  (0x470072 → 0x472DD0), as every pig in the water does
+  (`lib/game/walkHome.ts`), drowning on the spot with no dry tile in reach
   (0x4680E0), and once all is still the wait takes fifteen quiet frames
   (0x4952BC) and the turn passes (0x494676 → 0x497760). The wade hands its
   walk to `endTurnBeat`.

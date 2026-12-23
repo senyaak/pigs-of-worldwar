@@ -12,22 +12,6 @@ import { test, expect } from '@playwright/test'
 import { BEAT_QUIET_FRAMES, SETTLE, advanceAftermath, beginAftermath } from '../src/lib/game/aftermath'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { WALK_AWAY_QUIET, beginWalkAway } from '../src/lib/game/walkAway'
-import { terrain } from './fixture'
-
-/** The end-of-turn beat on dry land with nobody in the water: the wait alone. */
-const dryBeat = () =>
-  beginWalkAway(
-    {
-      pigs: () => [],
-      query: terrain(() => 0),
-      soaked: () => 0,
-      outside: () => false,
-      riding: () => false,
-      wear: () => {},
-      emit: () => {}
-    },
-    WALK_AWAY_QUIET
-  )
 
 /** How many exe frames, one `update` each, until `step` reports the wait over. */
 const framesUntilDone = (step: (busy: boolean) => boolean, busyFor = 0): number => {
@@ -47,14 +31,14 @@ test('the beat waits fifteen quiet frames, 0.6 s', { tag: '@nodata' }, () => {
 test('R1: the turn passes after fifteen quiet frames of the end-of-turn beat', { tag: '@nodata' }, () => {
   // exe: turns/aftermath.md, 0x415420 — 15 quiet frames, 0.6 s (was a second).
   expect(WALK_AWAY_QUIET).toBe(BEAT_QUIET_FRAMES * FRAME_SECONDS)
-  const beat = dryBeat()
+  const beat = beginWalkAway(WALK_AWAY_QUIET)
   expect(framesUntilDone((busy) => beat.update(FRAME_SECONDS, busy))).toBe(15)
 })
 
 test('R1: anything still moving starts the fifteen over', { tag: '@nodata' }, () => {
   // exe: turns/aftermath.md, 0x415420 — every bail of the wait zeroes the
   // counter, so the fifteen are counted from the last busy frame.
-  const beat = dryBeat()
+  const beat = beginWalkAway(WALK_AWAY_QUIET)
   expect(framesUntilDone((busy) => beat.update(FRAME_SECONDS, busy), 10)).toBe(15)
 })
 

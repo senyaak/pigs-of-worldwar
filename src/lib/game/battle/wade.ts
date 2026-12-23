@@ -29,8 +29,8 @@
 // for skill 50 (0x479FAF). If it runs out before the pilot is down, the mode
 // stays 13 with `[game+0x518]` up (0x49004E, 0x4901D8): the landing's arm is
 // skipped (0x4714CC), the pilot makes for the nearest shore by itself after
-// five frames in the water (0x470072 → 0x472DD0) — the end-of-turn beat's own
-// swim (lib/game/walkAway.ts) — the wait asks the end of a turn's fifteen
+// five frames in the water (0x470072 → 0x472DD0), as any pig in it does
+// (lib/game/walkHome.ts), the wait asks the end of a turn's fifteen
 // frames (0x4952BC), and the turn passes (0x494676 → 0x497760).
 
 import { SETTLE_KEPT } from '../aftermath'
@@ -73,7 +73,7 @@ export const walkingAway = (state: BattleState): boolean =>
  * rides the pack — the jetpack is reset at every handover.
  */
 export const beginWade = (core: BattleCore, pig: Pig['id']): void => {
-  const { game, query, anim, drowning, walkHome, everyone, emit, state } = core
+  const { game, state } = core
   if (pig !== game.currentPig.id) {
     console.warn(`a jetpack's pilot ${pig} is not the acting pig ${game.currentPig.id}`)
     return
@@ -81,18 +81,7 @@ export const beginWade = (core: BattleCore, pig: Pig['id']): void => {
   if (state.spent) return
   // Mode 13 holds nobody at the line (`terrain/boundary.md`).
   state.loco.heldAtLimit = false
-  state.wade = beginWalkAway(
-    {
-      pigs: everyone,
-      query,
-      soaked: drowning.soaked,
-      outside: walkHome.outside,
-      riding: core.indoors.holdsBody,
-      wear: (one, clip) => anim.setClip(one, clip),
-      emit
-    },
-    WADE_QUIET
-  )
+  state.wade = beginWalkAway(WADE_QUIET)
 }
 
 /**

@@ -341,7 +341,7 @@ test('…and NOTHING may take it for a swimmer, not just the pig being driven', 
   //
   // Play found the hole: "кончился ход, я провалился на мосту в текстуры". Asking
   // the LANDSCAPE alone, the beat took a pig standing on the deck for a swimmer
-  // and dropped it to the waterline (lib/game/walkAway.ts, drowning.ts).
+  // and dropped it to the waterline (lib/game/drowning.ts, walkHome.ts).
   const query = new TerrainQuery(parsePmg(mapFile('ISLAND.PMG')))
   const field = new ObstacleField(parsePog(mapFile('ISLAND.POG')))
   const state = createLocomotion(query, 6912, -6900, 0)
