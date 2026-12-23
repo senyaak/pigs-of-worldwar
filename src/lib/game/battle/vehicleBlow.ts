@@ -15,11 +15,21 @@
 // - normal mode presses again on every step the pig may act (0x493B57);
 // - the clock running out finds the press busy and ends nothing (0x490137).
 //
+// The arm puts the turn's ELAPSED time to the wait as well (0x4945F7), and the
+// dashboard draws the length less that one (0x458B31..0x458B44): the clock drawn
+// stands at the whole turn. The clock's block works it out again at the top of
+// the next step, 4 hundredths on: the length exactly. So the tick finds nothing
+// left and is silent (0x490825), and the run-out, which needs more than the
+// length (0x48FFF3), is not met.
+//
 // The rest of the battle runs on: the pause and leaving through it, the airship
 // nobody asks for (0x4916D5), and a blow on the acting pig, which ends the turn
 // from inside the damage (0x467C6B, 0x467D4F). The flag goes down with the next
 // turn (0x48F5DE). A settle beat (0x495420) would lower it too, and nothing starts
-// one here: a drop point answers only a pig down on the ground (0x4A78B4).
+// one here: a drop point asks a pig only as it enters another tile
+// (0x4A8A4E..0x4A8AD8), and the held hull does not move; and nobody comes down
+// from a fall (0x470B2F), the turn having begun with everybody down and no blow
+// struck since.
 
 import { ClockHold } from '../clockHold'
 import { HandRow } from '../handRow'
@@ -41,12 +51,18 @@ export const blowFromVehicle = ({ game, state }: BattleCore): void => {
   state.chargeWait = true
 }
 
-/**
- * The press found up again in normal mode (0x493B57). Done as the time it gave
- * runs out rather than on every step: a step of the exe's is those same 4
- * hundredths, and a step here is shorter.
- */
+/** The press found up again on every step of normal mode (0x493B57). */
 export const blowAgain = (core: BattleCore): void => {
-  if (!core.state.blowPressed || core.game.timeLeft > 0) return
+  if (!core.state.blowPressed) return
   if (normalMode(core) && pigMayAct(core)) blowFromVehicle(core)
 }
+
+/**
+ * The seconds the dashboard's clock shows: the time left, but the turn's length
+ * less the wait after a step that pressed again (0x458B31..0x458B44, 0x4945F7).
+ * A turn a blow has ended presses no more and shows the time left. So does the
+ * pause, which opens after the clock's block and ahead of the press
+ * (0x4903C1..0x490402): the dashboard's paint asks for that itself.
+ */
+export const clockShown = (core: BattleCore): number =>
+  core.state.blowPressed && normalMode(core) ? core.game.turnSeconds - BLOW_WAIT : core.game.timeLeft

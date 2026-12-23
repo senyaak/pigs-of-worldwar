@@ -181,8 +181,14 @@ the exe has it ([exe-fixes.md](exe-fixes.md)).
   comes back in, and the gauge stays up, empty (0x493E8B → 0x49425C, 0x494614).
 - `[exe]` **The turn never ends.** The press flag stays up, so every step
   presses again and puts the time left back to 4 hundredths (0x493B57,
-  0x494315, 0x4945A5), and the clock running out, met once with its sound, ends
-  nothing (0x490137). The computer answers nothing more (0x44152E).
+  0x494315, 0x4945A5), so the clock never runs over its length (0x48FFF3), and
+  its running out would end nothing (0x490137). The computer answers nothing
+  more (0x44152E).
+- `[exe]` **The clock jumps back to the whole turn and stands there, silent.**
+  The press puts the elapsed time to the 4 hundredths too (0x4945F7), and the
+  dashboard draws the length less that (0x458B31..0x458B44), `clockShown`. The
+  tick, asked at the top of the step, finds no time left (0x490825). The pause
+  opens ahead of the press, so under it the clock reads 01 (0x4903C1..0x490402).
 - `[exe]` **What still runs, and what ends it.** The pause and its ABORT
   (0x4902F0), and the airship nobody asks for (0x4916D5). A blow on the acting
   pig, or its death, ends the turn from inside the damage (0x467C6B, 0x467D4F).
@@ -194,12 +200,14 @@ the exe has it ([exe-fixes.md](exe-fixes.md)).
 - `[exe]` **So it is met only on a leaning hull.** Every hull is longer than
   300 to its nose, and it has to face its target, so the target is over the
   hull:
-  - a pig beside it is touched as the hull turns: a TANK runs it over and the
-    turn ends (0x4780BB, 0x4781DF), a carrier cannot turn and the clock runs
-    out;
-  - a pig on a level roof is 192 + 160 = 352 over the hull's body, too high;
-  - a pig on the downhill nose end of a roof that leans by about 17° or more is
-    within 300 in height, and there the turn is held.
+  - a pig beside it is touched as the hull turns and is run over, by a tank or a
+    carrier, and the turn ends (0x4781DF, 0x478411);
+  - a pig on a level roof is 192 + 160 = 352 or more over the hull's body, too
+    high;
+  - a pig on the downhill nose end of a roof is within 300 in height from a lean
+    of about 16°, or about 27° when it stands 32 over the roof, and there the
+    turn is held, if the hull faces it without touching it: a turn or a lean
+    that brings the roof into it runs it over too (0x49E351, 0x49E82A).
 
 ## The price of a heal
 

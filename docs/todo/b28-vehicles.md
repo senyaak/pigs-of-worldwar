@@ -33,9 +33,9 @@ out of 0x4780BB, dealt to a pig the hull's box touches on a frame its drive
 ran — the exe's own `[veh+0xC0]` test — and the touch takes the frame back as
 any body's does. A pig, a crate and another hull's own box stop a hull
 ([../facts/vehicles/hull-and-world.md](../facts/vehicles/hull-and-world.md) § The hull against the world).
-A carrier instead picks up, and only its own side
-(0x4781F9 compares `[pig+0x194]`), which is the manual's "one of your
-team-mates" against the tank's "friend or foe".
+A carrier picks up its own side instead (0x4781F9 compares `[pig+0x194]`), the
+manual's "one of your team-mates", and runs over the other as a tank does
+(0x4782ED).
 
 **And a ram is an ATTACK.** Play: "если наехать на когото — будет урон и конец
 хода — считается атакой." It ends the turn, the

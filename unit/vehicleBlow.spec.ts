@@ -72,20 +72,22 @@ const HILL = 0.4
  */
 type Where = 'nose' | 'level roof' | 'beside'
 
-const scene = (where: Where, { airship = false } = {}) => {
+const scene = (where: Where, { airship = false, vehicle = 'TANK', chum = false } = {}) => {
   const ground = (_x: number, z: number): number => (where === 'nose' ? 4000 - z * HILL : 0)
   const game = new Game({
     players: [
-      { name: 'A', pigNames: ['driver'] },
+      { name: 'A', pigNames: chum ? ['driver', 'chum'] : ['driver'] },
       { name: 'B', pigNames: ['enemy'] }
     ],
     spawns: [
       { x: 600, y: -ground(600, 0), z: 0, heading: 0, body: BODY },
+      ...(chum ? [{ x: -BESIDE, y: -ground(-BESIDE, 0), z: 0, heading: 0, body: BODY }] : []),
       { x: 9000, y: -ground(9000, 9000), z: 9000, heading: 0, body: BODY }
     ],
     turnSeconds: TURN_SECONDS
   })
-  const [driver, enemy] = game.players.flatMap((player) => player.pigs)
+  const driver = game.players[0].pigs[0]
+  const enemy = game.players[1].pigs[0]
   const query = terrain(ground)
   const bus = createBus()
   const heard: BattleEvent[] = []
@@ -95,7 +97,7 @@ const scene = (where: Where, { airship = false } = {}) => {
       game,
       blocks: terrainBlocks(ground),
       terrainArt: [],
-      objects: [{ ...TANK, y: ground(0, 0) + 192 } as MapObject],
+      objects: [{ ...TANK, name: vehicle, y: ground(0, 0) + 192 } as MapObject],
       clips: CLIPS,
       skeleton: [],
       map: 'SPEC',
@@ -174,10 +176,11 @@ test('#838 R2: the press fires nothing, and the camera comes back in', { tag: '@
   one.until('the press', () => one.now().timeLeft < 1)
   one.step(300)
   // exe: ai/vehicle-blow.md § The fire routine, 0x493E8B → 0x49425C — no
-  // `Pig::Fire`: no shot, no cry, no clip, nobody hurt. The clock's own sound
-  // is all there is (0x490049), beside the pigs' own breathing and the order.
+  // `Pig::Fire`: no shot, no cry, no clip, nobody hurt. Nor does the clock run
+  // out: the elapsed time comes to the length and not over it (0x48FFF3). What is
+  // left is the pigs' own breathing and the order.
   const standing: readonly BattleEvent['kind'][] = ['clipNoise', 'aiDecided']
-  expect(one.heard.map((event) => event.kind).filter((kind) => !standing.includes(kind))).toEqual(['clockRanOut'])
+  expect(one.heard.map((event) => event.kind).filter((kind) => !standing.includes(kind))).toEqual([])
   expect(one.engine.battle.view().firing).toBeNull()
   expect(one.enemy.health).toBe(HEALTH)
   // exe: 0x494614, 0x494622 — the blade row and camera mode 4; the gauge's
@@ -191,24 +194,38 @@ test('#838 R3: the turn never ends, its time put back to 4 hundredths over and o
   pressed(one)
   const orders = (): number => one.heard.filter((event) => event.kind === 'aiDecided').length
   const asked = orders()
-  let most = 0
   // Four of its turns long.
   for (let k = 0; k * STEP_SECONDS < 4 * TURN_SECONDS; k++) {
     one.step()
-    most = Math.max(most, one.now().timeLeft)
     expect(one.game.currentPig).toBe(one.driver)
+    // exe: ai/vehicle-blow.md § The flag chain, 0x4945E1..0x4945F1.
+    expect(one.now().timeLeft).toBeCloseTo(0.04, 9)
   }
-  // exe: ai/vehicle-blow.md § The flag chain, 0x4945E1..0x4945F1.
-  expect(most).toBeCloseTo(0.04, 9)
   expect(one.driver.holding).toBe(BLOW)
   // exe: 0x44152E — `[ai+0x460]` up, the computer answers nothing more.
   expect(orders()).toBe(asked)
-  // exe: 0x48FFF9 — the run-out is met once a turn, and ends nothing (0x490137).
-  expect(one.heard.filter((event) => event.kind === 'clockRanOut')).toHaveLength(1)
   // The player's way out is the pause, which a gauge filling would shut
   // (frontend/computer-turn-pause.md, 0x4902F0): none is.
   const { charging, computerTurn } = one.engine.battle.situation()
   expect({ charging, computerTurn }).toEqual({ charging: false, computerTurn: true })
+})
+
+test('#838 R3: while it is held the clock drawn stands at the whole turn, and does not tick', { tag: '@nodata' }, () => {
+  const one = scene('nose')
+  inHand(one)
+  one.step()
+  const view = (): ReturnType<typeof one.engine.battle.view> => one.engine.battle.view()
+  // Before the press it is the time left.
+  expect(view().clockShown).toBe(one.now().timeLeft)
+  one.until('the press', () => one.now().timeLeft < 1)
+  for (let k = 0; k < 600; k++) {
+    one.step()
+    // exe: 0x458B31..0x458B44 — the length less the elapsed time, which the arm
+    // has just put to the wait (0x4945F7).
+    expect(view().clockShown).toBeCloseTo(TURN_SECONDS - 0.04, 9)
+    // exe: 0x490815..0x490827 → 0x490932 — nothing left as the tick's block runs.
+    expect(view().clockTick).toBeNull()
+  }
 })
 
 test('#838 R3: the ambient airship is still sent while the turn is held', { tag: '@nodata' }, () => {
@@ -227,7 +244,11 @@ test('#838 R3: a blow on the pig in the turn ends it all the same', { tag: '@nod
   pressed(one)
   one.step(100)
   one.engine.battle.announce({ kind: 'damaged', at: { x: 0, y: 0, z: 0 }, pig: one.driver.id, amount: 1, blow: true })
+  one.step()
+  // exe: 0x4944DA — mode 13, which presses no more: the time left is drawn again.
+  expect(one.engine.battle.view().clockShown).toBeLessThanOrEqual(0.04)
   one.until('the turn passed', () => one.game.currentPig === one.enemy, 1000)
+  expect(one.heard.filter((event) => event.kind === 'clockRanOut')).toEqual([])
 })
 
 test('#838 R1: on a level hull the enemy on its roof is too high, and the turn is an ordinary one', { tag: '@nodata' }, () => {
@@ -242,14 +263,47 @@ test('#838 R1: on a level hull the enemy on its roof is too high, and the turn i
   expect(one.game.currentPig).toBe(one.enemy)
 })
 
-test('#838 R1: an enemy beside the hull is run over as it turns to face him, which ends the turn', { tag: '@nodata' }, () => {
-  // exe: objects/vehicle-ram.md § 0x4780BB, 0x4781DF — `Game::EndTurn`. The
-  // hull is 352 long each way, over the 300 of 0x444EB7, so it cannot face him
-  // without touching him.
-  const one = scene('beside')
+/** exe: objects/vehicle-ram.md — `Game::EndTurn` from the knock, the tank's
+ * (0x4781DF) and a carrier's of another side's pig (0x478411). Their hulls are
+ * 352 and 384 long each way, over the 300 of 0x444EB7, so neither faces him
+ * without touching him. */
+const beside = (vehicle: string): void => {
+  const one = scene('beside', { vehicle })
   one.until('run over', () => one.enemy.health < HEALTH)
+  // exe: 0x4781C9, 0x4783F6..0x4783FF — 120 a 40 ms step, 45 degrees up: 85 up on
+  // the first of them, and away from the hull.
+  const from = { ...one.enemy.position }
+  one.step(3)
+  expect(from.y - one.enemy.position.y).toBeGreaterThan(60)
+  expect(one.enemy.position.x - from.x).toBeGreaterThan(60)
   one.until('the turn passed', () => one.game.currentPig === one.enemy, 1000)
   expect(one.driver.holding).not.toBe(BLOW)
-  // exe: 0x4781A5 — 20 points, and once: mode 13 reads no keys (0x49518A).
+  // exe: 0x4781A5, 0x4783DE — 20 points, and once: mode 13 reads no keys
+  // (0x49518A).
   expect(one.enemy.health).toBe(HEALTH - 20)
+}
+
+test('#838 R1: an enemy beside a TANK is run over as it turns to face him, which ends the turn', { tag: '@nodata' }, () => {
+  beside('TANK')
+})
+
+test('#1704 R1: …and beside an AMLAUNCH, a carrier, just the same', { tag: '@nodata' }, () => {
+  beside('AMLAUNCH')
+})
+
+test('#1704 R2: a chum a carrier would take aboard is knocked when this turn has taken all he has left', { tag: '@nodata' }, () => {
+  // exe: 0x478214..0x478222 — his health less `[pig+0x1AC]`, the damage since
+  // the last wound pass (0x467B53), which his health has lost already.
+  const met = (damage: number): number => {
+    const one = scene('beside', { vehicle: 'AMLAUNCH', chum: true })
+    const chum = one.game.players[0].pigs[1]
+    chum.health = 30
+    one.engine.battle.announce({ kind: 'hurt', pig: chum.id, amount: damage })
+    one.until('the hull has touched them', () => one.enemy.health < HEALTH)
+    one.step(2)
+    return chum.health
+  }
+  expect(met(29), 'aboard, unhurt').toBe(30)
+  // exe: 0x4783DE — 20 points.
+  expect(met(30), 'knocked').toBe(10)
 })
