@@ -5,7 +5,8 @@
 //
 // - On NETWORK: PLAYERS, each second: the players asked for, the nation kept
 //   apart from the others', the team record set as this machine's data, READY
-//   sent and its own lamp lit (0x42EF05..0x42F002, 0x42F0AE..0x42F0D8).
+//   sent and its own lamp lit (0x42EF05..0x42F002, 0x42F0AE..0x42F0D8). The
+//   record holds the army's sound with its side.
 // - On any other record of the front end with the game held: the players asked
 //   for and NOT READY sent (0x42EEEC..0x42EEFA, 0x42F0E9..0x42F100).
 // - A READY heard lights the sender's slot, a NOT READY puts it out
@@ -27,10 +28,11 @@ import type { Lamps } from '../../../../lib/game/network/lobby'
 import { EMPTY_LOG, addMessage, heardName } from '../../../../lib/game/network/chatLog'
 import type { ChatLog } from '../../../../lib/game/network/chatLog'
 import { SaidKind } from '../../../../lib/game/network/wire'
-import type { NetEvent, NetPlayer, PlayerId, Said, StartBlock } from '../../../../lib/game/network/wire'
+import type { NetEvent, NetPlayer, PlayerId, Said, StartBlock, TeamRecord } from '../../../../lib/game/network/wire'
 import { keepApart } from '../../../../lib/game/network/side'
 import type { SetUpSide } from '../../../../lib/game/multiPlayerSetup'
 import type { Team } from '../../../../lib/game/teams'
+import type { VolumeSettings } from '../../../../lib/game/volumeControl'
 import type { Random } from '../../../../lib/game/random'
 import { reportFailure } from '../../failures/report'
 
@@ -53,6 +55,9 @@ export interface BattleChannel {
   readonly ids: readonly PlayerId[]
   /** This machine's own. */
   readonly own: PlayerId
+  /** The sound of the first player's army, which every machine's battle starts
+   * on (`startBattleSound`, audio/armySound.ts). */
+  readonly firstSound: VolumeSettings
   say(said: Said): void
   /** Hear the battle's messages, the ones kept since the start first; answers
    * the stop. */
@@ -105,6 +110,8 @@ export interface NetSession {
 export function createNetSession(handlers: {
   teams: () => Team[]
   random: Random
+  /** The sound of this machine's army as it stands. */
+  sound: () => VolumeSettings
   onStart: (started: Started) => void
   onLost: () => void
 }): NetSession {
@@ -138,17 +145,20 @@ export function createNetSession(handlers: {
     players = bySlot(state.players)
   }
 
+  /** This machine's team record: its side, and its army's sound. */
+  const recordOf = (own: SetUpSide): TeamRecord => ({ ...own, sound: { ...handlers.sound() } })
+
   /** The sides in slot order, this machine's own its own, or null while one
    * has set none. */
-  const sidesNow = (): SetUpSide[] | null => {
-    const sides = players.map((player) => (player.id === ownId ? side : player.side))
-    return sides.every((one): one is SetUpSide => one !== null) ? sides : null
+  const sidesNow = (): TeamRecord[] | null => {
+    const sides = players.map((player) => (player.id === ownId ? (side === null ? null : recordOf(side)) : player.side))
+    return sides.every((one): one is TeamRecord => one !== null) ? sides : null
   }
 
   const start = (block: StartBlock): void => {
     const sides = sidesNow()
-    if (sides === null) {
-      console.warn('a network start with a player who set no army: not started')
+    if (sides === null || sides.length === 0) {
+      console.warn('a network start with no player listed, or one who set no army: not started')
       return
     }
     started = true
@@ -162,6 +172,7 @@ export function createNetSession(handlers: {
     const channel: BattleChannel = {
       ids: players.map((player) => player.id),
       own,
+      firstSound: sides[0].sound,
       say: (said) => void api.say(said),
       listen(hear) {
         hearing = hear
@@ -211,7 +222,7 @@ export function createNetSession(handlers: {
       if (side !== null) {
         const others = players.filter((player) => player.id !== ownId && player.side !== null)
         side = keepApart(side, others.map((player) => (player.side === null ? -1 : player.side.nation)), handlers.teams(), handlers.random)
-        await api.setSide(side)
+        await api.setSide(recordOf(side))
       }
       await api.say({ kind: SaidKind.Ready })
       lamps = setLamp(lamps, slotOf(ownId), true)

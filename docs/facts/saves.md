@@ -108,5 +108,5 @@
     (0x4822C6..0x48231B): 8 and 8 at the program's start, and lower after a
     battle ([menu.md](menu.md), VOLUME CONTROL). So does the army at a
     battle's end, so what the pause menu set is kept (0x430A40 at 0x47E5A3); a
-    network battle's end is [network-battle.md](network-battle.md) § The voices.
+    network battle's end is [network-battle.md](network-battle.md) § The sound.
     `audio/armySound.ts`.

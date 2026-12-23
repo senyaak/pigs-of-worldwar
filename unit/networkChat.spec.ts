@@ -11,9 +11,8 @@ import { test, expect } from '@playwright/test'
 import { EMPTY_LOG, LOG_MOST, LOG_WIDTH, addMessage, chatText, heardName } from '../src/lib/game/network/chatLog'
 import type { ChatLog } from '../src/lib/game/network/chatLog'
 import { SaidKind } from '../src/lib/game/network/wire'
-import type { NetEvent, NetPlayer, Said } from '../src/lib/game/network/wire'
+import type { NetEvent, NetPlayer, Said, TeamRecord } from '../src/lib/game/network/wire'
 import { FRONTEND_PITCH, flowText } from '../src/renderer/src/ui/textFlow'
-import type { SetUpSide } from '../src/lib/game/multiPlayerSetup'
 import type { NetSession } from '../src/renderer/src/ui/network/session'
 
 test.describe('R1 the log', () => {
@@ -113,7 +112,7 @@ test.describe('R1 the box', () => {
 test.describe('R2 who gets a line', () => {
   const OWN: NetPlayer = { id: 2, name: 'A NAME OF MORE THAN SIXTEEN', side: null }
   /** An army, of which the session reads nothing but that it is there. */
-  const ARMY = { nation: 1 } as SetUpSide
+  const ARMY = { nation: 1, sound: { mode: 1, master: 8, sfx: 8, voices: 1 } } as TeamRecord
   const PEER: NetPlayer = { id: 1, name: 'PEER', side: ARMY }
 
   interface Table {
@@ -142,7 +141,7 @@ test.describe('R2 who gets a line', () => {
     if (globalThis.window === undefined) Object.assign(globalThis, { window: globalThis })
     Object.assign(window, { api: { net } })
     const { createNetSession } = await import('../src/renderer/src/ui/network/session')
-    const session = createNetSession({ teams: () => [], random: () => 0, onStart: () => {}, onLost: () => session.leave() })
+    const session = createNetSession({ teams: () => [], random: () => 0, sound: () => ARMY.sound, onStart: () => {}, onLost: () => session.leave() })
     await session.begin()
     return { session, said, hear: (event) => hear(event) }
   }

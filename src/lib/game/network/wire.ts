@@ -25,6 +25,7 @@
 // Pure: shapes, and the two functions that read and write a line.
 
 import type { SetUpSide } from '../multiPlayerSetup'
+import type { VolumeSettings } from '../volumeControl'
 import type { FrameRecord } from './frameRecord'
 import type { RecordBlock } from './records'
 
@@ -55,13 +56,19 @@ export interface Found extends Session {
   port: number
 }
 
+/** The team record a machine sets as its player data (0x460D80): its side, and
+ * the army's sound, which the record holds with it (`army/header-fields.md`). */
+export interface TeamRecord extends SetUpSide {
+  sound: VolumeSettings
+}
+
 /** A player as the lobby shows it. */
 export interface NetPlayer {
   id: PlayerId
   name: string
   /** The team record it set, or null before it reached NETWORK: PLAYERS
    * (0x42D50C..0x42D519). */
-  side: SetUpSide | null
+  side: TeamRecord | null
 }
 
 /** What the host's start hands every machine: the level, the game, and the
@@ -106,7 +113,7 @@ export type Said =
 export type ToHost =
   | { t: 'enum' }
   | { t: 'join'; name: string }
-  | { t: 'side'; side: SetUpSide }
+  | { t: 'side'; side: TeamRecord }
   | { t: 'say'; said: Said }
 
 /** The host to a guest. */

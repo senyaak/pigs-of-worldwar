@@ -9,8 +9,7 @@
 import { connect } from 'node:net'
 
 import { writeLine } from '../../lib/game/network/wire'
-import type { Found, FromHost, NetEvent, NetPlayer, PlayerId, Said, ToHost } from '../../lib/game/network/wire'
-import type { SetUpSide } from '../../lib/game/multiPlayerSetup'
+import type { Found, FromHost, NetEvent, NetPlayer, PlayerId, Said, TeamRecord, ToHost } from '../../lib/game/network/wire'
 import { readLines } from './lines'
 
 export interface GuestOptions {
@@ -24,7 +23,7 @@ export interface GuestOptions {
 export interface Joined {
   readonly ownId: PlayerId
   players(): NetPlayer[]
-  setSide(side: SetUpSide): void
+  setSide(side: TeamRecord): void
   say(said: Said): void
   close(): void
 }

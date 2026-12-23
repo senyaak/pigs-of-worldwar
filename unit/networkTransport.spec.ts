@@ -111,7 +111,11 @@ test("R6: a machine's team record reaches the others as its player data", { tag:
   // player data (SetPlayerData, 0x460D80; 0x42D50C..0x42D519), and the others
   // read it with GetPlayerData (0x460DC0).
   const machines = await game(2)
-  const side = { ...freshSide([{ name: 'TEAM 0', pigNames: Array.from({ length: 9 }, (_, row) => `P${row}`) }], seeded(1)), name: 'GUESTS' }
+  const side = {
+    ...freshSide([{ name: 'TEAM 0', pigNames: Array.from({ length: 9 }, (_, row) => `P${row}`) }], seeded(1)),
+    name: 'GUESTS',
+    sound: { mode: 1, master: 8, sfx: 8, voices: 1 }
+  }
   machines[1].network.setSide(side)
   await expect.poll(() => machines[0].network.players().map((player) => (player.side === null ? null : player.side.name))).toEqual([null, 'GUESTS'])
   leaveAll(machines)
