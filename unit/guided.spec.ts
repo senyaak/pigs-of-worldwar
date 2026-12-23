@@ -57,6 +57,7 @@ import type { Anim } from '../src/lib/game/anim'
 import { BARREL_SOUND, BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
 import { Place } from '../src/renderer/src/audio/ears'
 import { terrain } from './fixture'
+import { heldRig } from './launchHoldFixture'
 import { NO_CRATES, block, cratesOf, crateIn, fieldOf } from './roundWorld'
 import { press } from './weapons/kit'
 
@@ -91,6 +92,7 @@ const rig = (
   { roll = 0, wet = false, obstacles = NO_OBSTACLES, crates = NO_CRATES }: RigOptions = {}
 ) => {
   const events: BattleEvent[] = []
+  const held = heldRig()
   const guided = createGuided(
     {
       pigs: () => pigs,
@@ -100,6 +102,7 @@ const rig = (
       query: wet ? terrain(() => 0, () => ({ type: TILE_WATER | 4 })) : terrain(() => 0),
       obstacles,
       crates,
+      holds: held.holds,
       mines: { tread: () => false },
       random: () => roll,
       pose: { boneToWorld: (pig) => ({ x: pig.position.x, y: pig.position.y - HAND, z: pig.position.z }) },
@@ -108,7 +111,7 @@ const rig = (
     (event) => events.push(event)
   )
   /** One exe frame. */
-  const frame = (): void => guided.update(FRAME_SECONDS)
+  const frame = (): void => held.step(() => guided.update(FRAME_SECONDS))
   const blasts = (): BattleEvent[] => events.filter((event) => event.kind === 'blasted')
   return { guided, events, frame, blasts }
 }

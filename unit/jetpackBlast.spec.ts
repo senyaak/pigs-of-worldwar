@@ -349,6 +349,7 @@ test('R3 the rider is not reached by the blast that sets the pack off', { tag: '
     pigs: () => pigs,
     random: seeded(7),
     inside: (one) => jetpack.rides(one),
+    firing: () => false,
     mounts: () => [],
     evict: () => [],
     setDown: () => {},

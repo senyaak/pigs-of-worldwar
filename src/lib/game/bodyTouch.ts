@@ -28,11 +28,10 @@
 
 import { boxesMet, touchesObstacle } from './boxesMet'
 import type { Obstacle, Obstruction } from './obstacles'
-import { armed } from './grenade'
 import type { Lob, Lobbed } from './grenade'
 import type { Pig } from './game'
 import { chargeCentre, stillsOnTouch } from './laidCharge'
-import { throwerHeld } from './launchHold'
+import type { Held } from './launchHold'
 import { lobCentre } from './lobFlight'
 import type { Oriented } from './orientedBox'
 import type { Pickup } from './pickups'
@@ -76,28 +75,27 @@ export function lobBody(shot: Lobbed, row: Lob): ProjectileBody {
 /**
  * The pigs with a body for a round or a gas cloud to meet: all but the ones out
  * of the physics (`Wrecks.sheltered`: inside a building or a vehicle, on the way
- * in, or on a jetpack's ride).
+ * in, or on a jetpack's ride) and the ones whose own shot is still leaving
+ * (`holds`, lib/game/launchHold.ts).
  *
  * `[exe]` such a pig's body carries bit 0 of `[body+0x44]`, and no sweep takes
  * it as a candidate (0x406A3F, `movement/pairing.md`): a gun's round, a
  * fire-rain droplet and a gas cloud, which ask here, pass through it, so none
  * hurts, throws, scorches or gasses it (`objects/inside-update.md`,
  * `objects/climb-hit.md`, `weapons/gas-inside.md`).
- * `buildings` is absent in a bare spec, which has nothing to be inside of.
+ * `buildings` is absent in a bare spec, which has nothing to be inside of, and so is
+ * `holds`; a cloud hands none, for it sweeps when a blast does, and `sheltered`
+ * answers for that.
  */
-export const bodied = (pigs: readonly Pig[], buildings: Pick<Wrecks, 'sheltered'> | undefined): readonly Pig[] =>
-  buildings === undefined ? pigs : pigs.filter((pig) => !buildings.sheltered(pig))
-
-/**
- * The pig this contact round is touching now, or null.
- *
- * A pig that is `gone` has left only its boots and is no body; a dead one is a
- * corpse still in the world (lib/game/corpses.ts) and is touched like any pig.
- */
-export function touchedPig(shot: Lobbed, row: Lob, pigs: readonly Pig[]): Pig | null {
-  if (!row.contact || !armed(shot, row)) return null
-  return pigTouching(lobBody(shot, row), shot.owner, throwerHeld(shot), pigs)
-}
+export const bodied = (
+  pigs: readonly Pig[],
+  buildings: Pick<Wrecks, 'sheltered'> | undefined,
+  holds?: Held
+): readonly Pig[] =>
+  pigs.filter(
+    (pig) =>
+      (buildings === undefined || !buildings.sheltered(pig)) && (holds === undefined || !holds.passes(pig))
+  )
 
 /**
  * The pigs under a CANOPY, as a projectile that touches one meets them.
@@ -120,23 +118,20 @@ export interface Canopies {
 }
 
 /** Whether a round's `body` touches this pig: `pigTouching` for one of them. */
-export const touchesPig = (body: ProjectileBody, owner: Pig['id'] | undefined, held: boolean, pig: Pig): boolean =>
-  !pig.gone && !(held && pig.id === owner) && meetsBox(body, pigBox(pig))
+export const touchesPig = (body: ProjectileBody, pig: Pig): boolean => !pig.gone && meetsBox(body, pigBox(pig))
 
 /**
  * The pig a round's `body` touches, or null — whatever the round, once it is
  * in a state that bursts on a touch: its own collider against the pig's box
  * (`pigBox`), by the pair test of its shape (lib/game/projectileBody.ts,
- * `meetsBox`). `owner` is passed over while `held` is up: its thrower is out
- * of the world for the launch hold.
+ * `meetsBox`). `pigs` are the ones with a body to touch (`bodied`): whose the round
+ * is, nothing asks.
+ *
+ * A pig that is `gone` has left only its boots and is no body; a dead one is a
+ * corpse still in the world (lib/game/corpses.ts) and is touched like any pig.
  */
-export function pigTouching(
-  body: ProjectileBody,
-  owner: Pig['id'] | undefined,
-  held: boolean,
-  pigs: readonly Pig[]
-): Pig | null {
-  return pigs.find((pig) => touchesPig(body, owner, held, pig)) ?? null
+export function pigTouching(body: ProjectileBody, pigs: readonly Pig[]): Pig | null {
+  return pigs.find((pig) => touchesPig(body, pig)) ?? null
 }
 
 /** A crate a round touches: its record, and its box where it now is. */
@@ -198,6 +193,9 @@ export interface Bodies {
   /** …and the crates, which this engine keeps out of its collision world. */
   crates: CrateContact
   pigs: () => readonly Pig[]
+  /** Who of the pigs has no body: see `bodied`. */
+  buildings?: Pick<Wrecks, 'sheltered'>
+  holds?: Held
   /** The canopy a met pig is under, and loses to the touch. Optional: a bare
    * spec drops nobody. */
   canopies?: Canopies
@@ -206,8 +204,7 @@ export interface Bodies {
 /**
  * Whether a round's own `body`, its middle come there `from` since the test
  * before, meets a BODY — a box (a building, a vehicle, a prop), a crate or a pig
- * (`pigTouching`) — and the other side's half of it. `owner` is passed over
- * while `held` is up.
+ * (`pigTouching`) — and the other side's half of it.
  *
  * The other side takes nothing from the touch itself: a standing pig, a
  * vehicle, a building, a prop at rest and a crate on the ground answer a
@@ -218,20 +215,14 @@ export interface Bodies {
  * A gun's BARREL is no body to meet: it is out of the physics for good
  * (`objects/barrels.md`, 0x43E5F9), and a round meets its carrier's box.
  */
-export function bodyMet(
-  body: ProjectileBody,
-  from: Point,
-  bodies: Bodies,
-  owner: Pig['id'] | undefined,
-  held: boolean
-): boolean {
+export function bodyMet(body: ProjectileBody, from: Point, bodies: Bodies): boolean {
   if (boxesMet(bodies.obstacles, body, from).boxes.length > 0) return true
   const crate = bodies.crates.touching(body)
   if (crate !== null) {
     bodies.crates.touched(crate.id)
     return true
   }
-  const pig = pigTouching(body, owner, held, bodies.pigs())
+  const pig = pigTouching(body, bodied(bodies.pigs(), bodies.buildings, bodies.holds))
   if (pig === null) return false
   bodies.canopies?.touched(pig)
   return true

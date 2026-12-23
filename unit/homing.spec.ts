@@ -54,6 +54,7 @@ import { die } from '../src/lib/game/health'
 import { HAND_BONE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
 import { terrain } from './fixture'
+import { heldRig } from './launchHoldFixture'
 import { NO_CRATES, block, cratesOf, crateIn, fieldOf } from './roundWorld'
 import { colliderRadius } from '../src/lib/game/projectileCollider'
 
@@ -90,6 +91,7 @@ const rig = (
   { roll = 0, wet = false, obstacles = NO_OBSTACLES, crates = NO_CRATES }: RigOptions = {}
 ) => {
   const events: BattleEvent[] = []
+  const held = heldRig()
   const homing = createHoming(
     {
       pigs: () => pigs,
@@ -100,6 +102,7 @@ const rig = (
       mines: { tread: () => false },
       obstacles,
       crates,
+      holds: held.holds,
       random: () => roll,
       // The hand's bone, put where a spec can see it: the offset itself, off
       // the pig's feet — so a fire's muzzle is the row it asked for.
@@ -109,7 +112,7 @@ const rig = (
     (event) => events.push(event)
   )
   /** One exe frame. */
-  const frame = (): void => homing.update(FRAME_SECONDS)
+  const frame = (): void => held.step(() => homing.update(FRAME_SECONDS))
   const blasts = (): { at: Point; effect: number }[] =>
     events.flatMap((one) => (one.kind === 'blasted' ? [{ at: one.at, effect: one.effect }] : []))
   return { homing, events, frame, blasts }

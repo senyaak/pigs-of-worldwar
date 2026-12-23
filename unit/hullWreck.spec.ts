@@ -171,6 +171,7 @@ const field = (name: string, field12 = 255, random: Random = seeded(7)) => {
       pigs,
       random,
       inside: (pig) => indoors.inside(pig) !== null,
+      firing: () => false,
       mounts: () => indoors.all(),
       evict: (id) => indoors.remove(id),
       setDown: (pig, origin) => {

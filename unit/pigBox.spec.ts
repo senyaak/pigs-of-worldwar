@@ -9,6 +9,7 @@
 // (0x4065FA). The heights are the PMG's own units, the ground's
 // (terrain/height.md, In the remake).
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { createBullets } from '../src/lib/game/bullets'
@@ -54,7 +55,7 @@ const pigAt = (x: number, z: number, y = 0, id = 1): Pig =>
 /** Whether a round whose body is a point touches a pig standing at the origin
  * on ground at `feet`: `up` over its feet, `x` and `z` off its centre. */
 const touches = (x: number, up: number, z: number, feet = -40): boolean =>
-  pigTouching(bodyOf(PISTOL_KIND, { x, y: feet - up, z }, UNTURNED), undefined, false, [pigAt(0, 0, feet)]) !== null
+  pigTouching(bodyOf(PISTOL_KIND, { x, y: feet - up, z }, UNTURNED), [pigAt(0, 0, feet)]) !== null
 
 test('R1 a round 250 over a pig\'s feet touches it, up to 320, and not over', { tag: '@nodata' }, () => {
   // exe: movement/collision-box.md, 0x466F19, 0x479860: the centre 160 over the
@@ -190,6 +191,7 @@ test('R4 a hull meets the pig\'s box about the point 160 over its feet', { tag: 
   const core = {
     indoors: { all: () => [], inside: () => null },
     corpses: { playingOut: () => false },
+    holds: createLaunchHolds(),
     ejects: { climbingIn: (): boolean => false },
     state: { climbing: null, climbThrown: false },
     scenery: { remaining: () => [] },

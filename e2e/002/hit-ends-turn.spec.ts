@@ -15,8 +15,8 @@
 // bullets and the blades — and `002/mines.spec.ts` pins the blast alone. This
 // pins the other two, through the real modules on the battle's real bus.
 //
-// The acting pig's own round never touches it and its own blade skips it
-// (lib/game/bullets.ts, lib/game/strikes.ts), so the hit comes from ANOTHER
+// The acting pig's own round leaves it untouched and its own blade skips it
+// (lib/game/launchHold.ts, lib/game/strikes.ts), so the hit comes from ANOTHER
 // pig: the round is let go with that pig as its owner
 // (`Bullets.release`, the path a fan's rounds take), and the swing is the
 // real `createStrikes` with that pig as the one swinging, on the engine's own

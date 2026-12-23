@@ -18,6 +18,7 @@
 // asked to touch is the engine's to gather, and the mines a pig laid are in
 // it. The rest pin the touch on the mine's own box for both missiles.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -138,6 +139,7 @@ const NO_CRATES: Bodies['crates'] = { touching: () => null, touched: () => {} }
 
 const world = (pig: Pig, muzzle: Point, shells: () => readonly ProjectileBody[]) => ({
   pigs: () => [pig],
+  holds: createLaunchHolds(),
   targets: [],
   present: () => true,
   training: false,
