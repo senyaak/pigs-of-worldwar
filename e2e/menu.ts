@@ -309,6 +309,18 @@ export async function setFieldRow(page: Page, row: number, state: number): Promi
   expect((await fieldStates(page))[row], `FIELD CONDITIONS row ${row}`).toBe(state)
 }
 
+/** MAIN MENU, MULTI-PLAYER, two players' slots, DONE, GENERATE lit. DONE opens the level
+ * select anew, so the screen is waited for: its bars read before that are the
+ * last visit's. */
+export async function openGenerate(page: Page): Promise<void> {
+  await choose(page, 'MULTI-PLAYER')
+  await expect(page.locator('#multiplayer')).toBeVisible()
+  await setSlots(page, ['PLAYER', 'PLAYER', 'OFF', 'OFF'])
+  await choose(page, 'DONE', 'multiPlayer')
+  await expect(page.locator('#levelselect')).toBeVisible()
+  await lightBar(page, 'GENERATE', 'levelSelect')
+}
+
 /** How many battle opens have begun since the app started (`pow.opens`). */
 export const opens = (page: Page): Promise<number> =>
   page.evaluate(() => {

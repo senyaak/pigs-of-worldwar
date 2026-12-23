@@ -6,8 +6,10 @@
 // shows up as a failing test rather than a passing one that drove a private
 // back door (docs/testing.md).
 
+import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import { PregameItem } from '../src/lib/game/pregameCard'
 import { advance, onHeldClock } from './heldClock'
 
 export type Action =
@@ -146,6 +148,22 @@ export interface HudState {
   /** Whether PIG SELECTION stands, under the SELECT PIG option
    * (lib/game/battle/selection.ts). */
   selecting: boolean
+  /** The PREGAME CARD's lit item while it stands, or null
+   * (lib/game/battle/pregame.ts). */
+  pregame: PregameItem | null
+}
+
+/** Take `item` on the pregame card a generated level opens on. */
+export async function takeCard(page: Page, item: PregameItem): Promise<void> {
+  await expect.poll(async () => (await hud(page)).pregame, { message: 'the pregame card' }).toBe(PregameItem.Play)
+  // LEFT does nothing on the first item: the frames it waits are the battle's
+  // first pass, which takes no press of the acting side's own (0x48F19C).
+  await tap(page, 'turnLeft')
+  if (item === PregameItem.Another) {
+    await tap(page, 'turnRight')
+    expect((await hud(page)).pregame).toBe(PregameItem.Another)
+  }
+  await tap(page, 'fire')
 }
 
 /**

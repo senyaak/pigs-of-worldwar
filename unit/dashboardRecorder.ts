@@ -198,6 +198,7 @@ const quiet = (): HudState => ({
   pause: null,
   paused: false,
   chatLine: null,
+  pregame: null,
   seconds: 42,
   pigs: [],
   plates: { level: FULLY_IN, spread: true },

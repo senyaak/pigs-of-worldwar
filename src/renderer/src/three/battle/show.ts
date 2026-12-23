@@ -7,6 +7,7 @@ import { magnifiedFieldOfView } from '../fieldOfView'
 import type { SceneCore } from './core'
 import { drawnAt, pigShot, stanceAt } from './drawn'
 import { followSubject } from './subject'
+import { survey } from './survey'
 
 /**
  * Everything the frame LOOKS like, read back off the battle once it has run.
@@ -126,5 +127,13 @@ export const show = (core: SceneCore, delta: number): void => {
     host.camera.fov = magnified
     host.camera.updateProjectionMatrix()
   }
-  followSubject(core, active, delta)
+  // Under the PREGAME CARD the camera is on nobody's pig but flies as the
+  // pause's does (`SetMode(7, 0)`, 0x496C47), and the acting pig is drawn as any.
+  if (state.now.pregame === null) {
+    followSubject(core, active, delta)
+    return
+  }
+  const shot = active === undefined ? undefined : pigShot(core, active.pig.id)
+  if (active !== undefined && shot !== undefined) active.node.visible = !unseen(shot)
+  survey(core, delta)
 }
