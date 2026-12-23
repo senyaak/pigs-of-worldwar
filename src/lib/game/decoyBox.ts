@@ -3,10 +3,10 @@
 //
 // `[exe]` The decoy keeps the box its kind is built with
 // (lib/game/breakableBox.ts), its floor on the floor of the pig's box
-// (`weapons/espionage.md` ง Where the decoy stands, 0x47D31B..0x47D3A6). The
+// (`weapons/espionage.md` ยง Where the decoy stands, 0x47D31B..0x47D3A6). The
 // constructor is handed the pig's own yaw (0x47D2CC, 0x47D2D8) and turns the
 // body by it less a quarter, as it turns every prop the map places
-// (`movement/turned-bodies.md` ง A placed prop, 0x48D51F..0x48D54C).
+// (`movement/turned-bodies.md` ยง A placed prop, 0x48D51F..0x48D54C).
 //
 // Pure, game space, Y-down.
 

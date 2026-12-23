@@ -138,6 +138,18 @@ export function descendPig(
 }
 
 /**
+ * The canopy lost to something that ran into the pig, between two frames of its
+ * own descent: a projectile in flight, whose step met it
+ * (lib/game/bodyTouch.ts, `Canopies`). Where the pig is, at the speed it was
+ * coming down.
+ */
+export function loseCanopy(drop: DropState): CanopyEnd {
+  const { vy } = drop
+  landDrop(drop, drop.y)
+  return { touchdown: Touchdown.Lost, vy }
+}
+
+/**
  * What the end of a descent does to the pig, and to a pig it came down on —
  * the same for a drop-in and for a jetpack's pilot. `canopy` is whether one was
  * still over it. Answers whether the landing was a WET one.

@@ -13,6 +13,7 @@
 
 import { test, expect } from '@playwright/test'
 
+import { fromExeSpeed } from '../src/lib/game/ballistics'
 import { CanopyBodyKind, CanopyTouch, topOf, touchOf } from '../src/lib/game/canopyContact'
 import type { CanopyBody } from '../src/lib/game/canopyContact'
 import { BUILT_SIDES } from '../src/lib/game/breakableBox'
@@ -23,7 +24,9 @@ import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { DROPLET } from '../src/lib/game/grenade'
 import type { Decoy } from '../src/lib/game/hide'
+import { ANIM } from '../src/lib/game/locomotion'
 import { DropLift } from '../src/lib/game/parachute'
 import type { Point } from '../src/lib/game/pose'
 import { UNTURNED, bodyOf, boxBodyOf } from '../src/lib/game/projectileBody'
@@ -34,6 +37,10 @@ import { bodiesOf } from './canopyFixture'
 import { terrain, terrainBlocks } from './fixture'
 
 const AT = { x: 1000, z: 1000 }
+/** The guns' own ids that lib/game/skills.ts names nowhere. */
+const PISTOL = 6
+const FLAME = 14
+const ROCKET = 15
 /** Half a pig's box across (exe: movement/collision-box.md, 0x466F19). */
 const PIG_SIDE = 80
 
@@ -81,10 +88,14 @@ for (const { what, kind, across, tall } of CHARGES) {
 }
 
 test('R2 a projectile on the awake list loses the canopy whatever its shape, and from above too', { tag: '@nodata' }, () => {
-  // exe: weapons/fire/collider-by-kind.md — the null point of a gun's round, a
-  // grenade's sphere of 64, the guided missile's box of 64 (0x43225C).
-  for (const kind of [12, 1, 34] as const) {
-    const body = listed({ projectiles: [{ moving: true, body: bodyOf(kind, { ...AT, y: -100 }, UNTURNED) }] })
+  // exe: weapons/fire/collider-by-kind.md — the null point of a gun's round
+  // (0x432243), the GRENADE's sphere of 64 (kind 24, 0x4322AE), the guided
+  // missile's box of 64 (0x43225C), the SUPER AIRBURST's of 64 × 256 × 64
+  // (kind 1, 0x43228A).
+  for (const [kind, shape] of [[12, 'point'], [24, 'sphere'], [34, 'box'], [1, 'box']] as const) {
+    const collider = bodyOf(kind, { ...AT, y: -100 }, UNTURNED)
+    expect(collider).toHaveProperty(shape)
+    const body = listed({ projectiles: [{ moving: true, body: collider }] })
     expect(downOnto(body), `kind ${kind}`).toBe(CanopyTouch.Lost)
     // …and one it does not reach is no touch.
     expect(touchOf(body, { ...AT, y: -600 }, { ...AT, y: -550 }), `kind ${kind}`).toBeNull()
@@ -264,6 +275,139 @@ test('R2 WHEN a missile in flight is under it THEN the canopy is lost', { tag: '
   }
 })
 
+/** What the pig has gone through since the canopy went: `flung` is the throw of
+ * the loss first, then the projectile's own. */
+const since = ({ heard, pig }: Rig): BattleEvent[] => {
+  const from = heard.findIndex((event) => event.kind === 'dropCut' && event.pig === pig.id)
+  expect(from).toBeGreaterThan(-1)
+  return heard.slice(from)
+}
+const kinds = (events: BattleEvent[]): string[] => events.map((event) => event.kind)
+const cuts = ({ heard }: Rig): number => heard.filter((event) => event.kind === 'dropCut').length
+
+/** The pig 1000 up, and the middle of its box. */
+const aloft = (): { one: Rig; middle: Point } => {
+  const one = rig()
+  downTo(one, 1000)
+  return { one, middle: { ...one.pig.position, y: one.pig.position.y - 160 } }
+}
+
+test("R2 WHEN a gun's round hits it THEN the canopy goes to the touch, before the hit, and it falls on as a thrown pig", { tag: '@nodata' }, () => {
+  // exe: weapons/fire/collider-by-kind.md, kinds 12..19, 23, 36 and 54 — the
+  // PISTOL, the RIFLE, the MACHINE GUN, the SHOTGUN's pellet, a FLAME, the MEDIC
+  // DART and the TRANQUILLISER DART: the canopy's arm asks for no kind.
+  for (const skill of [PISTOL, SKILL.RIFLE, 9, 12, FLAME, SKILL.MEDIC_DART, 18]) {
+    const { one, middle } = aloft()
+    const health = one.pig.health
+    // Level along +z.
+    expect(one.engine.shots.release(skill, { ...middle, z: middle.z - 300 }, 0, 0, one.other.id)).toBe(true)
+    stepUntil(one, () => cut(one))
+    const after = since(one)
+    const order = kinds(after)
+    // exe: 0x47788C, 0x477893 (0x471A10, 0x470C70), then the switch 0x477898 and
+    // `HitByProjectile` 0x478052: the loss whole, then the round's own arm.
+    expect(order.slice(0, 4), `skill ${skill}`).toEqual(['dropCut', 'landed', 'clip', 'flung'])
+    expect(order, `skill ${skill}`).toContain('hit')
+    expect(kinds(one.heard), `skill ${skill}`).not.toContain('dropLanded')
+    // exe: 0x4787F8 — the medic dart takes nothing.
+    if (skill === SKILL.MEDIC_DART) expect(one.pig.health).toBe(health)
+    else expect(one.pig.health, `skill ${skill}`).toBeLessThan(health)
+    // exe: 0x471A10 and 0x470C70 write no velocity; 0x478AA1 ADDS the round's
+    // knock along its line to the fall the pig has.
+    const [loss, knock, ...more] = after.flatMap((event) => (event.kind === 'flung' ? [event] : []))
+    expect(more).toEqual([])
+    expect(loss).toMatchObject({ vx: 0, vz: 0 })
+    expect(loss.vy).toBeGreaterThan(0)
+    // (A flame's ball takes the canopy a step ahead of its hit, which is asked at
+    // its middle: senyaak/pigs-of-worldwar#881.)
+    if (skill === FLAME) expect(knock.vy).toBeGreaterThan(loss.vy)
+    else expect(knock.vy).toBeCloseTo(loss.vy, 6)
+    // exe: 0x478A99, 0x478A9D — 6 a frame for the shotgun's pellet, 48 for the rest.
+    expect(knock.vz).toBeCloseTo(fromExeSpeed(skill === 12 ? 6 : 48), 6)
+    // exe: 0x478AA6..0x478AAE — FLYING already, so clip 38 stays (0x470CF5) and
+    // the knockdown's 39 is not put on.
+    for (let step = 0; step < 12; step++) one.engine.update(STEP_SECONDS)
+    expect(one.engine.anim.wornBy(one.pig).index, `skill ${skill}`).toBe(ANIM.EJECTED)
+    expect(cuts(one)).toBe(1)
+  }
+})
+
+test('R2 a second round finds no canopy, and one that kills takes it all the same', { tag: '@nodata' }, () => {
+  const { one, middle } = aloft()
+  one.pig.health = 1
+  const from = { ...middle, z: middle.z - 100 }
+  for (let round = 0; round < 2; round++) expect(one.engine.shots.release(PISTOL, from, 0, 0, one.other.id)).toBe(true)
+  stepUntil(one, () => one.pig.health <= 0)
+  // exe: 0x47788A comes before 0x478052, and asks nothing of the pig's points.
+  expect(kinds(one.heard).indexOf('dropCut')).toBeLessThan(kinds(one.heard).indexOf('hurt'))
+  for (let step = 0; step < 30; step++) one.engine.update(STEP_SECONDS)
+  expect(cuts(one)).toBe(1)
+})
+
+test('R2 WHEN a rocket or a missile goes off on it THEN the canopy goes to the touch, before the blast', { tag: '@nodata' }, () => {
+  /** Off beside it, flying level along +z into its side. */
+  const launches: [string, (one: Rig, from: Point) => unknown][] = [
+    // exe: kind 46's box of 64 (0x43225C), flown with the guns' rounds.
+    ['15 ROCKET', ({ engine, other }, from) => engine.shots.release(ROCKET, from, 0, 0, other.id)],
+    ['29 BAZOOKA', ({ engine }, from) => engine.grenades.drop(SKILL.BAZOOKA, from, 0, 0, 4095)],
+    ['16 GUIDED', ({ engine, other, hand }, from) => {
+      Object.assign(hand, from)
+      other.heading = 0
+      return engine.guided.launch(other, 0)
+    }],
+    ['34 HOMING', ({ engine, other, hand }, from) => {
+      Object.assign(hand, from)
+      other.heading = 0
+      return engine.homing.launch(other, from, 0, 4096, { ...from, z: from.z + 3000 })
+    }]
+  ]
+  for (const [what, launch] of launches) {
+    const { one, middle } = aloft()
+    expect(launch(one, { ...middle, z: middle.z - 700 }), what).toBeTruthy()
+    stepUntil(one, () => cut(one))
+    // exe: 0x47788A..0x477893 in the pump; the destructor's blast after it
+    // (0x4A8985..0x4A899F).
+    expect(kinds(since(one)).slice(0, 4), what).toEqual(['dropCut', 'landed', 'clip', 'flung'])
+    stepUntil(one, () => one.heard.some((event) => event.kind === 'blasted'))
+    expect(kinds(one.heard).indexOf('dropCut'), what).toBeLessThan(kinds(one.heard).indexOf('blasted'))
+    expect(kinds(one.heard), what).not.toContain('dropLanded')
+    expect(cuts(one), what).toBe(1)
+  }
+})
+
+test('R2 WHEN a fire-rain droplet touches it THEN the canopy is lost, it burns, and it is not tossed: it is in the air', { tag: '@nodata' }, () => {
+  const { one, middle } = aloft()
+  const health = one.pig.health
+  expect(one.engine.grenades.drop(DROPLET, { ...middle, z: middle.z - 400 }, 0, 0, 4095)).not.toBeNull()
+  stepUntil(one, () => cut(one))
+  // exe: 0x477DD6 — the row's 25 points; 0x477E1A..0x477E23 — state 5, which
+  // 0x470C70 has just written (0x470C88), leaves the arm ahead of the toss.
+  expect(one.pig.health).toBe(health - 25)
+  expect(kinds(since(one))).toContain('scorched')
+  expect(since(one).filter((event) => event.kind === 'flung')).toHaveLength(1)
+})
+
+test("R2 WHEN a round hits a let-go jetpack's pilot THEN its canopy is lost the same", { tag: '@nodata' }, () => {
+  const one = rig()
+  stepUntil(one, () => !one.engine.dropIn.running())
+  expect(one.engine.jetpack.begin(one.pig, 512)).toBe(true)
+  // At the top of the climb the pack is far enough off to leave it alone.
+  stepUntil(one, () => one.pig.position.y < -1500)
+  expect(one.engine.jetpack.bail()).toBe(true)
+  one.heard.length = 0
+  for (let step = 0; step < 30; step++) one.engine.update(STEP_SECONDS)
+  expect(cuts(one)).toBe(0)
+  const { x, y, z } = one.pig.position
+  expect(one.engine.shots.release(PISTOL, { x, y: y - 160, z: z - 200 }, 0, 0, one.other.id)).toBe(true)
+  stepUntil(one, () => cut(one))
+  expect(one.heard).toContainEqual({ kind: 'pilotFallen', pig: one.pig.id })
+  expect(one.engine.jetpack.state().pilot).toBeNull()
+  // exe: 0x470C70 — FLYING, on the battle's own flight, and no way to steer it.
+  one.engine.update(STEP_SECONDS)
+  expect(one.engine.battle.aloft(one.pig)).toBe(true)
+  expect(one.engine.jetpack.steerable()).toBe(false)
+})
+
 test('R3 WHEN it comes down on a decoy THEN it stands on it, and the hidden pig stays hidden and whole', { tag: '@nodata' }, () => {
   const one = rig({ other: AT })
   const health = one.other.health
@@ -278,27 +422,44 @@ test('R3 WHEN it comes down on a decoy THEN it stands on it, and the hidden pig 
   expect(one.other.health).toBe(health)
 })
 
-test('R1 R2 a buried mine a pig has set off: a landing once it is seated, awake the frame before, no body in the water', { tag: '@nodata' }, () => {
+test('R1 R2 a buried mine a pig has set off: a landing once it is seated, awake the frame before', { tag: '@nodata' }, () => {
   /** The middle of a tile, where its mine is born (exe: 0x437AA8). */
   const middle = { x: 768, z: 768 }
   /** Set off with the pig's feet at most `up` over it. */
-  const setOff = (type: number, up: number): Rig => {
-    const one = rig({ at: middle, type })
+  const setOff = (up: number): Rig => {
+    const one = rig({ at: middle, type: TILE_MINE })
     downTo(one, up)
     expect(one.engine.mines.tread(middle.x, middle.z, TrippedBy.Pig)).toBe(true)
     return one
   }
   // exe: weapons/tripped-mine.md, 0x437F82..0x438048 — its first step meets the
   // ground, which stills it and seats it there.
-  const seated = setOff(TILE_MINE, 300)
+  const seated = setOff(300)
   expect(ending(seated)).toEqual({ landed: true, thrown: false })
   expect(seated.pig.position).toEqual({ ...middle, y: -64 })
   // exe: 0x4322BF — until that step it is on the awake list.
-  expect(ending(setOff(TILE_MINE, 75))).toEqual({ landed: false, thrown: true })
-  // exe: 0x437CCE, 0x437D57..0x437D60 — on water it is put out, and is out of
-  // the physics while it sinks: the pig comes down on the water.
-  const doused = setOff(TILE_MINE | TILE_WATER | 4, 150)
-  expect(ending(doused)).toEqual({ landed: true, thrown: false })
-  expect(doused.engine.mines.at()).toHaveLength(1)
-  expect(doused.heard).toContainEqual(expect.objectContaining({ kind: 'dropLanded', wet: true }))
+  expect(ending(setOff(75))).toEqual({ landed: false, thrown: true })
+})
+
+test('R1 R2 a mine the water has put out is no body: the canopy comes down through it as it sinks', { tag: '@nodata' }, () => {
+  const middle = { x: 768, z: 768 }
+  // Beside the mine and clear of its box while that is awake, its feet a little
+  // over the water…
+  const one = rig({ at: { x: middle.x + 128, z: middle.z }, type: TILE_MINE | TILE_WATER | 4 })
+  downTo(one, 30)
+  expect(one.engine.mines.tread(middle.x, middle.z, TrippedBy.Pig)).toBe(true)
+  const sinking = (): boolean => one.engine.mines.at().some(({ sink }) => sink !== null)
+  stepUntil(one, sinking)
+  expect(cut(one)).toBe(false)
+  // …then over it, its feet in the water and under the top of the mine, which
+  // has sunk to the surface.
+  one.pig.position = { ...one.pig.position, ...middle }
+  const [mine] = one.engine.mines.at()
+  expect(one.pig.position.y).toBeGreaterThan(mine.y - 64)
+  // exe: 0x437CCE, 0x437D57..0x437D60 — out of the physics while it sinks.
+  one.engine.update(STEP_SECONDS)
+  expect(sinking()).toBe(true)
+  expect(cut(one)).toBe(false)
+  expect(ending(one)).toEqual({ landed: true, thrown: false })
+  expect(one.heard).toContainEqual(expect.objectContaining({ kind: 'dropLanded', wet: true }))
 })

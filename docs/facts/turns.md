@@ -420,6 +420,15 @@
     (0x478735..0x478756). A mine a pig has set off is stilled from its first
     step to the end of its fuse (`weapons/tripped-mine.md`), and nothing the
     water has put out is met (0x437D57..0x437D60);
+  - **a projectile that flies into the pig**, a gun's round, a flame, a dart, a
+    rocket, a missile or a lob: the touch itself takes the canopy, whatever the
+    kind and whatever it does to the pig next. The pump hands the contact to
+    both sides (0x4A8B4C, 0x4A8B5D) and the pig's own arm for a canopy comes
+    first (0x4775DA, 0x47788A..0x477893), the hit after it (0x477898): its
+    damage, a killing one too, and its knock, added to the speed the pig falls
+    at (0x478AA1). The pig is FLYING by then, so it keeps clip 38 and is not
+    knocked down into 39 (0x478AA6..0x478AAE), and a fire-rain droplet does not
+    toss it (0x477E1A..0x477E23). `Canopies`, lib/game/bodyTouch.ts;
   - **a HIDE decoy**: a prop like any other (0x48D063), its box the one its
     kind is built with, on the hidden pig's floor and turned by the pig's yaw
     less a quarter (0x47D31B..0x47D3A6, 0x47D2CC, 0x48D51F..0x48D54C;
@@ -438,11 +447,11 @@
   taken from the ground's height. #1307.
 - `[gap]` **A pig stood on a charge or a decoy has nothing under it once it is
   walked**: the walking world holds neither, so its first step is taken from the
-  ground's height, as off a crate. Not built here.
-- `[gap]` **A round that goes off on the pig it touches is gone before the
-  canopy is asked**, so it takes the canopy only by its blast, which is not
-  built either: #1310, and #776 for the jetpack's pack. In the exe the touch
-  alone does (0x47788A..0x477893).
+  ground's height, as off a crate. #1663.
+- `[gap]` **A blast that catches a pig under a canopy without a touch leaves
+  the canopy up**: #1310. (A gun's round has no blast: its touch is all there
+  is, and it is built.) **The jetpack's own pack** that runs into one bursts and
+  takes no canopy: #776.
 - `[gap]` **Which of two bodies touched in one frame counts is not read.** The
   engine takes the one that is a landing. senyaak/pigs-disasm#939.
 

@@ -76,7 +76,7 @@ import { createStrikeCamera, strikeShot } from './strikeCamera'
 import { createBlastCamera } from './blastCamera'
 import { createJetpack, packBody } from './jetpack'
 import { crateTouching, lobBody, mineBox, pigBox } from './bodyTouch'
-import type { CrateContact } from './bodyTouch'
+import type { Canopies, CrateContact } from './bodyTouch'
 import type { Jetpack } from './jetpack'
 import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
@@ -970,6 +970,17 @@ export function createEngine(parts: EngineParts): Engine {
     },
     respawnStores(objects, game.playerCount)
   )
+  /** A pig under a canopy as a projectile in flight meets it
+   * (lib/game/bodyTouch.ts): the drop-in's, or a let-go jetpack pilot's. Both
+   * are built below and only asked once a projectile flies. Handed to
+   * everything that flies but the jetpack's own pack, which is
+   * senyaak/pigs-of-worldwar#776. */
+  const canopies: Canopies = {
+    touched(pig) {
+      dropIn.touched(pig)
+      jetpack.touched(pig)
+    }
+  }
   /** What a GUN does: the flight, the substepping and every verdict about what
    * was hit (lib/game/bullets.ts). */
   const shots = createBullets(
@@ -991,6 +1002,7 @@ export function createEngine(parts: EngineParts): Engine {
       random,
       soak,
       freeze,
+      canopies,
       // A round stopped in a hull's box hurts it (lib/game/hullDamage.ts), and
       // one stopped in the ambient airship's downs it
       // (lib/game/ambientAirships.ts, built further down).
@@ -1068,6 +1080,7 @@ export function createEngine(parts: EngineParts): Engine {
       bullets: shots,
       // …and a laid charge comes down on a crate as on any body (0x4384DF).
       crates,
+      canopies,
       fling,
       spin,
       sight,
@@ -1401,6 +1414,7 @@ export function createEngine(parts: EngineParts): Engine {
       query,
       obstacles,
       crates,
+      canopies,
       mines,
       random,
       pose,
@@ -1429,6 +1443,7 @@ export function createEngine(parts: EngineParts): Engine {
       query,
       obstacles,
       crates,
+      canopies,
       mines,
       random,
       pose,

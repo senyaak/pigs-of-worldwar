@@ -35,7 +35,9 @@
   accumulates to 480. A level shot knocks level. 0x4A9260 has no physics
   gate, so a standing pig takes the write, and a pig not already falling is
   knocked down (0x478AA6..0x478AC4: 0x470C70, state 5, its body back in the
-  world, then clip 39). On the ground that is a FLYING pig's contact
+  world, then clip 39); one FLYING already keeps its clip and takes the speed
+  alone (0x478AAE; `fling` in `lib/game/battle/flight.ts`).
+  On the ground that is a FLYING pig's contact
   (`movement/landing.md`, `fly` in `lib/game/locomotion.ts`): an arrival of
   48 is over the 25 that settles, so the body skims on along the line and
   stops once under it — on the gun bench a rifle round moves the dummy about
