@@ -19,6 +19,10 @@
 // same look drawn with the flame and without it differs by the flame and by
 // nothing else. Added, the flame can only brighten what is behind it.
 //
+// What each puff adds is `ptp0`, its texel times the puff's grey (#910; exe:
+// effects/fire-rain-flame.md § Particle type 0x1C, 0x486FFD): the same frozen
+// flame, looked at from over it, is held to the sprite itself (e2e/puffLight.ts).
+//
 // Then the fuse runs out (100..122 frames, exe: § Its end), the puffs live out,
 // and the picture is the bare one again.
 
@@ -28,6 +32,8 @@ import { expect, test } from '../app'
 import { holdClock, letClockGo } from '../heldClock'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
+import { picture } from '../picture'
+import { drawnColour, puffArt, shareOffTheArt } from '../puffLight'
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]
@@ -93,6 +99,20 @@ const SHOWN_FLOOR = 8
  * puffs are laid on the droplet's centre and shaken up to 30 a frame for at most
  * twelve frames (exe: 0x48A6D6..0x48A735). */
 const NEAR = 250
+
+/** exe: 0x486FDC, 0x486FDE — type 0x1C's brightness, and its five-bit grey 0x4210. */
+const BRIGHTNESS = 22
+const GREY: Rgb = [16, 16, 16]
+/** The eye over the flame, world space, for the sprite: so nearly straight down that
+ * the ground is behind the whole of every puff. */
+const OVER: Spot = { x: 0, y: 2200, z: 60 }
+/** Every this many pixels is read where the puffs should add this much to a channel. */
+const STEP = 4
+const LEAST = 12
+/** A channel may be off by this many of 255, a dozen puffs each rounded to a byte by
+ * the card, and this share of them by more: an edge the canvas smooths. */
+const WITHIN = 4
+const SHARE = 0.02
 
 /** Sow a droplet beside the pig, step the held clock while it comes down, and
  * freeze the battle on the frame its flame is up. */
@@ -238,7 +258,7 @@ test('R1 a fire-rain droplet burns where it lies, on the canvas, and goes out wi
   expect(Math.hypot(middle.x - droplet.x, middle.z - droplet.z), 'the flame stands off the droplet').toBeLessThan(NEAR)
   // exe: flags 0x5A, the fade on the colour — every puff drawn whole, in the
   // grey of `22·(100 − age) >> 4` (unit/dropletFlame.spec.ts).
-  for (const one of flame) expect(one.colour[0]).toBe(one.colour[1])
+  for (const one of flame) expect(one.colour).toEqual(drawnColour(GREY, BRIGHTNESS, one.age))
 
   let best: { look: { eye: Spot; at: Spot; spots: Pixel[]; centre: number }; shown: number; centre: boolean } | null = null
   for (const side of SIDES) {
@@ -255,6 +275,21 @@ test('R1 a fire-rain droplet burns where it lies, on the canvas, and goes out wi
   if (best === null) throw new Error('no look was taken')
   expect(best.shown, 'the flame is not on the canvas from any side').toBeGreaterThanOrEqual(SHOWN_FLOOR)
   expect(best.centre, 'the flame is not on the droplet').toBe(true)
+
+  // exe: 0x486FFD — the puffs wear texture 0, `ptp0`, texel by texel.
+  const over = { x: droplet.x + OVER.x, y: droplet.y + OVER.y, z: droplet.z + OVER.z }
+  await picture(page, over, droplet, 'droplet-flame.png')
+  const art = puffArt(0)
+  expect(art.name.toLowerCase()).toBe('ptp0.tim')
+  const worn = await shareOffTheArt(
+    page,
+    'paintDropletFlame',
+    flame.map((one) => ({ ...one, art })),
+    { eye: over, at: droplet },
+    { step: STEP, least: LEAST, within: WITHIN }
+  )
+  console.log(`the flame's sprite: ${worn.said}`)
+  expect(worn.share, `the flame is not ptp0: ${worn.said}`).toBeLessThanOrEqual(SHARE)
 
   // The fuse runs out, the droplet goes with nothing, the puffs live out, and
   // with them the picture.

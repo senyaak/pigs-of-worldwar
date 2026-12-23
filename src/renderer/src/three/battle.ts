@@ -120,9 +120,14 @@ export interface BattleAssets {
   /** The nine prints out of the same archive, by name (lib/game/hoofprint.ts).
    * One missing is fine: a battle plays without the prints that wear it. */
   groundMarks: GroundMarkImages
-  /** `ptp1` out of the same archive, the puff the target marker
-   * (three/targetMarkerArt.ts) and a chimney's smoke (three/chimneySmokeArt.ts) wear.
-   * Null is fine: a battle plays with neither. */
+  /** `ptp0` out of the same archive, the flame the fire-rain droplets
+   * (three/dropletFlames.ts), the flame throwers' trail (three/trailArt.ts) and a lit
+   * drum's sparks (three/colouredPuffArt.ts) wear. Null is fine: a battle plays with
+   * none of them. */
+  ptp0: TimImage | null
+  /** …and `ptp1`, the grey puff the target marker (three/targetMarkerArt.ts), a
+   * chimney's smoke (three/chimneySmokeArt.ts), the gas (three/effects.ts) and the
+   * coloured puffs (three/colouredPuffArt.ts) wear. Null is fine the same way. */
   ptp1: TimImage | null
   /** Every model the squads need — one per class group on the map, per NATION
    * fielded. The first is the fallback for a class nothing loaded art for. */
@@ -501,21 +506,21 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   const weapons = made.keep(createHeldWeapons(HAND, colours))
   /** The bands, puffs and sprites that show what the engine's effect field is
    * running (three/effects.ts). */
-  const effectArt = made.keep(createEffectArt(root, () => host.canvas.height))
+  const effectArt = made.keep(createEffectArt(root, () => host.canvas.height, assets.ptp1))
   /** …and the sprites that show the hooves' puffs (three/hoofPuffs.ts). */
   const hoofPuffArt = made.keep(createHoofPuffArt(root))
   /** …and those that show the pigs' grey ones (three/hurtSmokeArt.ts). */
   const hurtSmokeArt = made.keep(createHurtSmokeArt(root))
   /** …and those that show the coloured (three/colouredPuffArt.ts). */
-  const colouredPuffArt = made.keep(createColouredPuffArt(root, () => host.canvas.height))
+  const colouredPuffArt = made.keep(createColouredPuffArt(root, () => host.canvas.height, assets))
   /** …and those that show what hangs on the projectiles: the trails
    * (three/trailArt.ts), the charges' fuses (three/fuse.ts), the fire-rain
    * droplets' flames (three/dropletFlames.ts) and the jetpack's exhaust, with
    * every effect 6 (three/packSmokeArt.ts). */
-  const trailArt = made.keep(createTrailArt(root))
+  const trailArt = made.keep(createTrailArt(root, assets.ptp0))
   const packSmokeArt = made.keep(createPackSmokeArt(root))
   const fuseArt = made.keep(createFuseArt(root))
-  const dropletFlameArt = made.keep(createDropletFlameArt(root))
+  const dropletFlameArt = made.keep(createDropletFlameArt(root, assets.ptp0))
   /** The field of view the camera had before anything magnified it. */
   const openFov = FIELD_OF_VIEW
   /** The spheres that show the bullets (three/shots.ts). */

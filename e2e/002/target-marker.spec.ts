@@ -24,18 +24,16 @@
 // read out of the installation: over the marker's upper rim, pixel by pixel, the
 // light added is the sum of the texels of the puffs that cover it.
 
-import { existsSync, readFileSync } from 'node:fs'
-import path from 'node:path'
+import { existsSync } from 'node:fs'
 
 import { expect, test } from '../app'
 import { chooseSkill, hold, holding, tap } from '../controller'
-import { GAME_DIR, PHASE_ENV } from '../launch'
+import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 import { picture } from '../picture'
-import { parseArchive } from '../../src/lib/formats/mad'
-import { parseTim } from '../../src/lib/formats/tim'
+import { lightAt, puffArt } from '../puffLight'
+import type { Lens } from '../puffLight'
 import { DetailLevel } from '../../src/lib/game/detailLevel'
-import { EXPLTIMS_ARCHIVE } from '../../src/lib/game/explTims'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 
 // The largest Display Mode: the rim is read pixel by pixel, and at 640x480
@@ -76,13 +74,9 @@ interface Pow {
 
 const HOMING_MISSILE = 34
 
-/** The puff, out of the player's own installation, as the repo's reader decodes
- * it: entry 1 of the archive (exe: library/notes.md § `expltims.mad`). */
-const PTP1 = (() => {
-  const data = readFileSync(path.join(GAME_DIR, EXPLTIMS_ARCHIVE))
-  const entry = parseArchive(data).entries[1]
-  return { name: entry.name, ...parseTim(data.subarray(entry.offset, entry.offset + entry.size)) }
-})()
+/** The puff, out of the player's own installation: entry 1 of the archive
+ * (exe: library/notes.md § `expltims.mad`). */
+const PTP1 = puffArt(1)
 
 /** exe: effects/marker.md — five rings of forty puffs (0x488539, the count
  * table). */
@@ -227,51 +221,6 @@ const moved = (lit: Rgb, bare: Rgb): boolean =>
 /** Added: no channel of a pixel the marker is on goes darker. */
 const brightened = (lit: Rgb, bare: Rgb): boolean => lit.every((channel, i) => channel >= bare[i])
 
-interface Lens {
-  view: number[]
-  projection: number[]
-  width: number
-  height: number
-}
-
-/** What `ptp1` gives at a place on its square, 0..1 from the top left, 0..255:
- * linear between texel centres, the square's edges half a texel inside the
- * image's (exe: dll 0x10006521, 0x1000EED2..0x1000EF39). Its three channels are
- * one grey. */
-function texelAt(across: number, down: number): number {
-  const x = across * (PTP1.width - 1)
-  const y = down * (PTP1.height - 1)
-  const [x0, y0] = [Math.floor(x), Math.floor(y)]
-  const [fx, fy] = [x - x0, y - y0]
-  const at = (col: number, row: number): number =>
-    PTP1.rgba[(Math.min(row, PTP1.height - 1) * PTP1.width + Math.min(col, PTP1.width - 1)) * 4]
-  return (
-    (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy
-  )
-}
-
-/** The light the puffs should add to the pixel at `x`, `y`: each one's texel
- * times its tint, a whole byte at a time, as each is blended in turn. Null where
- * a puff shows its LOWER half: there the ground may stand in front of it. */
-function lightAt(puffs: readonly Particle[], { view, projection, width, height }: Lens, x: number, y: number): Rgb | null {
-  // The pixel's ray at a depth of one, in the view.
-  const right = (((x + 0.5) / width) * 2 - 1 + projection[8]) / projection[0]
-  const up = (1 - ((y + 0.5) / height) * 2 + projection[9]) / projection[5]
-  const light: Rgb = [0, 0, 0]
-  for (const one of puffs) {
-    const [cx, cy, cz] = [0, 1, 2].map(
-      (row) => view[row] * one.x + view[row + 4] * one.y + view[row + 8] * one.z + view[row + 12]
-    )
-    const across = (right * -cz - cx) / one.width + 0.5
-    const down = 0.5 - (up * -cz - cy) / one.width
-    if (across < 0 || across > 1 || down < 0 || down > 1) continue
-    if (down > 0.5) return null
-    const texel = texelAt(across, down)
-    for (let i = 0; i < 3; i++) light[i] += Math.round(texel * one.colour[i])
-  }
-  return light
-}
-
 const lensOn = (page: Page, eye: Spot, at: Spot): Promise<Lens> =>
   page.evaluate(({ eye, at }) => (window as unknown as { pow: Pow }).pow.debug.lensFrom(eye, at), { eye, at })
 
@@ -371,10 +320,11 @@ test('R1 R2 the placed target wears the marker on the canvas for four seconds; t
   const over = { x: middle.x + SIDES[0][0], y: middle.y + SIDES[0][1], z: middle.z + SIDES[0][2] }
   await picture(page, over, middle, 'marker.png')
   const lens = await lensOn(page, over, middle)
+  const worn = puffs.map((one) => ({ ...one, art: PTP1 }))
   const rim: { spot: Pixel; light: Rgb }[] = []
   for (let y = 0; y < lens.height; y += RIM_STEP) {
     for (let x = 0; x < lens.width; x += RIM_STEP) {
-      const light = lightAt(puffs, lens, x, y)
+      const light = lightAt(worn, lens, [x, y], true)
       if (light !== null && Math.min(...light) >= RIM_LEAST) rim.push({ spot: [x, y], light })
     }
   }

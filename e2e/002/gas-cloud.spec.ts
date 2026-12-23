@@ -7,6 +7,10 @@
 // and fade are unit/gasCloud.spec.ts; a debug read says what the view thinks and
 // the canvas says what was laid down (docs/testing.md), so this reads pixels.
 //
+// Each puff wears `ptp1` under the gas's colour (#910; exe: effects/gas-cloud.md
+// § Particle type 0x20, 0x4870E3): the first cloud, frozen young, is held to the
+// sprite itself (e2e/puffLight.ts).
+//
 // The battle is frozen with a stream of clouds up. Frozen, nothing else moves,
 // and the same look drawn with the effects and without them differs by the
 // clouds and by nothing else.
@@ -17,6 +21,9 @@ import { expect, test } from '../app'
 import { press, release, weaponOut } from '../controller'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
+import { picture } from '../picture'
+import { drawnColour, puffArt, shareOffTheArt } from '../puffLight'
+import type { Spot } from '../puffLight'
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]
@@ -50,6 +57,42 @@ const LIT = 25
 const ROUNDING = 1
 /** Of the 81 pixels, how many must show it. */
 const LIT_FLOOR = 60
+
+/** The first cloud is frozen as soon as it is up: six puffs, Init's five and the first
+ * laid (exe: § One cloud, picture by picture). */
+const FIRST_COUNT = 5
+/** exe: 0x4870B1 — the type's brightness. */
+const BRIGHTNESS = 15
+/** The eye over the first cloud. */
+const OVER: Spot = { x: 0, y: 1400, z: 700 }
+/** Every this many pixels is read where the puffs should add this much to a channel. */
+const STEP = 3
+const LEAST = 12
+/** A channel may be off by this many of 255, some ten puffs each rounded to a byte by
+ * the card, and this share of them by more. */
+const WITHIN = 4
+const SHARE = 0.05
+
+/** Wait for the first cloud, freeze it and say where its puffs are. */
+const freezeTheFirst = (page: Page): Promise<(Spot & { colour: Rgb; age: number; width: number })[]> =>
+  page.evaluate(
+    (wanted) =>
+      new Promise((resolve, reject) => {
+        const { pow } = window
+        if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
+        const { debug, battle } = pow
+        const deadline = performance.now() + 15_000
+        const sample = (): void => {
+          if (debug.gasPuffs().length >= wanted) {
+            battle.pause(true)
+            resolve(debug.gasPuffs())
+          } else if (performance.now() >= deadline) reject(new Error('no cloud after 15 s'))
+          else requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+      }),
+    FIRST_COUNT
+  )
 
 /** What the frozen look came to. */
 interface Look {
@@ -132,6 +175,25 @@ for (const { name, skill, colour } of GASES) {
     // A bare tap drops it at the pig's feet; from frame 15 it streams.
     await press(page, 'fire')
     await release(page, 'fire')
+    const first = await freezeTheFirst(page)
+    const mean = (of: (one: Spot) => number): number => first.reduce((sum, one) => sum + of(one), 0) / first.length
+    const at = { x: mean((one) => one.x), y: mean((one) => one.y), z: mean((one) => one.z) }
+    const eye = { x: at.x + OVER.x, y: at.y + OVER.y, z: at.z + OVER.z }
+    await picture(page, eye, at, 'gas.png')
+    const art = puffArt(1)
+    expect(art.name.toLowerCase()).toBe('ptp1.tim')
+    const worn = await shareOffTheArt(
+      page,
+      'paintEffects',
+      first.map((one) => ({ ...one, colour: drawnColour(one.colour, BRIGHTNESS, one.age), art })),
+      { eye, at },
+      // The cloud lies on the ground, which stands in front of a puff's lower half.
+      { step: STEP, least: LEAST, within: WITHIN, upperOnly: true }
+    )
+    console.log(`${name}, its sprite: ${worn.said}`)
+    expect(worn.share, `the gas is not ptp1: ${worn.said}`).toBeLessThanOrEqual(SHARE)
+    await page.evaluate(() => window.pow!.battle!.pause(false))
+
     const look = await lookAtTheClouds(page)
 
     for (const one of look.puffs) {
