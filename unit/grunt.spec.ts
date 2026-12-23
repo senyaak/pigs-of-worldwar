@@ -3963,15 +3963,53 @@ test('#1012: a swim to the shore is not watched, and the late drop leaves the wo
 
 test('#1012: the give-up’s last step takes its list’s head back without its place, so that plan is thought twice', { tag: '@nodata' }, () => {
   // exe: 0x44A0AF — the head put in as the target with no write of the words,
-  // which are the last listed pig's (0x44A91E..0x44A972): the next call finds
-  // them off and re-thinks on 0x20000. Two foes past the rifle's reach.
-  const far = world({ foes: [foe({ z: 12000 }), foe({ x: 900, z: 12500 })], cells: OPEN_CELLS, patches: SHIPPED_PATCHES })
-  const brain = createGruntBrain()
-  const lists: { rung: string | undefined; kinds: Kind[] }[] = []
-  for (let step = 0; step < 20; step++) {
-    const order = brain.decide(far)
-    lists.push({ rung: brain.explain?.()?.rung, kinds: kindsOf(brain) })
-    if (order.kind === 'hold') break
+  // which are those of the last listed pig that is not the target the give-up
+  // began with (0x44A8C7..0x44A8E8, 0x44A91E..0x44A972). The nearer the target:
+  // the farther's words, off on the next call, which re-thinks on 0x20000. The
+  // farther, in a building, the target (the picker's stage 2,
+  // 0x4490BF..0x449145): the nearer's own words, and nothing to think over.
+  // Two foes past the rifle's reach.
+  const scene = world({ foes: [foe({ z: 12000 }), foe({ x: 900, z: 12500 })], cells: OPEN_CELLS, patches: SHIPPED_PATCHES })
+  const housed = scene.field.map((pig) =>
+    pig.id === FOE_IDS + 1 ? { ...pig, inside: { mount: 'building' as const, kind: PILLBOX } } : pig
+  )
+  for (const { far, target, replans } of [
+    { far: scene, target: 12000, replans: [{ rung: 'replan', kinds: [Kind.Stand] }] },
+    { far: { ...scene, field: housed }, target: 12500, replans: [] }
+  ]) {
+    const brain = createGruntBrain()
+    const lists: { rung: string | undefined; kinds: Kind[] }[] = []
+    const targets: (number | undefined)[] = []
+    for (let step = 0; step < 20; step++) {
+      const order = brain.decide(far)
+      lists.push({ rung: brain.explain?.()?.rung, kinds: kindsOf(brain) })
+      targets.push(brain.replan()?.at.z)
+      if (order.kind === 'hold') break
+    }
+    expect(targets[0], 'the target it began with').toBe(target)
+    expect(lists.some((one) => one.kinds.includes(Kind.Stand)), 'the give-up’s last step').toBe(true)
+    expect(lists.filter((one) => one.rung === 'replan'), `the target at ${target}`).toEqual(replans)
   }
-  expect(lists.filter((one) => one.rung === 'replan')).toEqual([{ rung: 'replan', kinds: [Kind.Stand] }])
+})
+
+test('#1012 R1: the late drop’s throw with no solution draws its error again too', { tag: '@nodata' }, () => {
+  // exe: 0x446DB9..0x446DD3 — for a kind-0x20000 plan the aim error is called
+  // though the solver failed. A grenade at 12000, past its longest throw.
+  let high = false
+  const scene = { ...FAR, carrying: [{ skill: SKILL.GRENADE, amount: 3 }], roll: () => (high ? 1 : 0) }
+  const brain = createGruntBrain()
+  brain.decide(world({ ...scene, foes: [foe({ z: 12000 })], timeLeft: 30 }))
+  const late = { ...scene, foes: [foe({ z: 12000 })], timeLeft: 5 }
+  brain.decide(world(late))
+  expect(kindsOf(brain)).toEqual([Kind.Stand])
+  const first = aimOf(brain.decide(world(late)))
+  high = true
+  const moved = world({ ...late, foes: [foe({ z: 12001 })] })
+  brain.decide(moved)
+  expect(brain.explain?.()?.rung).toBe('replan')
+  // The reset clears the late drop's latch as well (0x44444D): it drops the plan
+  // once more before the arm runs.
+  brain.decide(moved)
+  expect(brain.explain?.()?.rung).toBe('late')
+  expect(aimOf(brain.decide(moved)).bearing).not.toBe(first.bearing)
 })

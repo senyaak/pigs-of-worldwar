@@ -171,16 +171,22 @@ of each, and the order they are tried in. Whom it goes for is
   so nothing re-plans (`ai/dying-target.md`). The late drop comes first on its
   frame (0x4416B4..0x4416CB) and stores no place.
 - `[exe]` The re-think is the ordinary one: the step-back coin is drawn again
-  and the weapon's error with the next aim (0x4443EA, 0x446D8B). With nothing of
-  that kind left, a friend is traded for the first enemy and the whole think
-  runs on the next frame; on an enemy the turn is given up
-  (0x444774..0x4447D9). A crate's plan counts its crates as priced a second
-  time, since a re-think does not clear that count (`[ai+0x4E8]`).
+  and the weapon's error with the next aim (0x4443EA, 0x446D8B, 0x446DD3). With
+  nothing of that kind left, a friend is traded for the picker's enemy and the
+  whole think follows; on an enemy the turn is given up (0x444774..0x4447D9).
+  The exe makes that think on the next frame, or on the one after when its
+  stored answer is still a take-in-hand or a turn (0x4415B5..0x4415CD); the
+  remake makes it at once, so its pig stands one or two frames less. A
+  crate's plan counts its crates as priced a second time, since a re-think does
+  not clear that count (`[ai+0x4E8]`).
 - `[exe]` The picker and the give-up's next target store the place too
   (0x449178, 0x44A91E). **The give-up's last step does not** when it takes the
   head of its enemy list back (0x44A0AF): unless that is the pig it had last,
-  the frame after it thinks the late drop's plan over once more. In the shipped
-  game, where walks are refused, that is most turns.
+  the frame after it thinks the late drop's plan over once more. The pig it had
+  last is never the target the give-up began with, which the list passes over
+  (0x44A8C7..0x44A8E8): of two enemies, the farther the target, there is no
+  second think. In the shipped game, where walks are refused, the step comes in
+  most turns.
 - The exe asks once each frame of 40 ms. The seat does the same while the target
   moves: an order still going is cut, and neither the re-plan nor the arm after
   it waits out the mull. A swim to the shore is not cut: the exe's pig is in

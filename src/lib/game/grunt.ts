@@ -326,9 +326,11 @@ export function createGruntBrain(): Brain {
    * and z made whole (0x4AE390, a cut toward zero): stored by the picker
    * 0x448F70 wherever it answers (0x449178, 0x4492CF, 0x4493E5, 0x4494BF), by
    * the give-up's next target (0x44A91E..0x44A972) and by the re-plan
-   * (0x4441D3..0x444227). A re-think stores nothing, nor does the give-up when it
-   * takes the head of its list back (0x44A0AF): the words stay the pig's before
-   * it, and the next call re-plans unless they are the same place. */
+   * (0x4441D3..0x444227). A re-think stores nothing but by that picker, on a
+   * friend whose list comes out empty (0x4447C2), nor does the give-up when it
+   * takes the head of its list back (0x44A0AF): the words stay those of the last
+   * listed pig that is not the target the give-up began with (0x44A8C7), and
+   * the next call re-plans unless that pig is the head. */
   let words: ExePoint = NO_WORDS
   /** **The last body the field showed of each pig** this turn. A pig that
    * dies leaves the field (lib/game/battle/machineFacts.ts), but the exe
@@ -857,8 +859,9 @@ export function createGruntBrain(): Brain {
       // executor stores the new place, re-thinks on the plan's own kind alone
       // and runs no arm on this call (0x44410A..0x444243), whatever the kind.
       // The words are stored first, so the re-think is not repeated by a list
-      // that comes out empty: on a friend the brain's head thinks next, on an
-      // enemy the turn is given up (`rethink`), its answer the arm's.
+      // that comes out empty: on a friend the whole think is made, here on this
+      // same call, on an enemy the turn is given up (`rethink`), its answer the
+      // arm's.
       if (chosen !== null && !fired && !fireHeld && !called && offWords(words, bodyPoint(chosen))) {
         words = bodyPoint(chosen)
         // A walk to shoot that was still out never ended, so `[ai+0x47C]` is not
@@ -866,7 +869,8 @@ export function createGruntBrain(): Brain {
         if (shotWalkOut) shotWalked = false
         shotWalkOut = false
         // The reset clears the aimed flag (0x4443EA): the next arm aims again and
-        // draws its error again (0x446D8B).
+        // draws its error again (0x446D8B; 0x446DD3 for a kind-0x20000 plan with
+        // no solution).
         error = null
         plan = armAnswer(rethink(entry.deed.kind))
         freshEntry()
