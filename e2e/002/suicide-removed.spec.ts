@@ -15,7 +15,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
-import { tap } from '../controller'
+import { debugState, tap, warp } from '../controller'
 import { openBattle } from '../load'
 import { PIG_AT, PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { SKILL } from '../../src/lib/game/skills'
@@ -131,6 +131,13 @@ const watchBlast = (page: Page, ids: { ours: number; other: number }, at: Place)
     { ...ids, at }
   )
 
+/** The spot the pig goes off on, back from its marker along the strip. The crate row
+ * is a stride in front of the marker, inside the blast, and a crate brought under a
+ * point goes up in one of its own (exe: objects/pickup-damage.md, 0x464801), the
+ * row crate after crate: those would hurt the dummy again, under the twenty points,
+ * and what is looked at here is the one blast. */
+const OFF_AT = { x: PIG_AT.x - 3000, z: PIG_AT.z }
+
 /** How far apart two pixels are, over the three channels. */
 const off = (a: Rgb, b: Rgb): number => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])
 /** …and how far for them to be two things drawn, and not one. */
@@ -139,6 +146,7 @@ const ANOTHER = 100
 test('R1, R3 the suicider is off the canvas from its blast on, and the blast camera and the thrown pig go on', async ({ app }) => {
   const { page } = app
   await openBattle(page, PROVING_GROUND)
+  await warp(page, OFF_AT.x, OFF_AT.z, (await debugState(page)).heading)
   // One dummy at the edge of the blast: thrown, and left with more than the
   // twenty points under which the turn's end would go to look at it.
   const ids = await page.evaluate((at) => {
@@ -149,7 +157,13 @@ test('R1, R3 the suicider is off the canvas from its blast on, and the blast cam
     if (ours === undefined || other === undefined) throw new Error('the two pigs are not drawn')
     debug.standPig(other.id, at.x + 1700, at.z)
     return { ours: ours.id, other: other.id }
-  }, PIG_AT)
+  }, OFF_AT)
+  // The drawn pig is there from the next picture on.
+  await expect
+    .poll(() => page.evaluate((id) => (window as unknown as { pow: Pow }).pow.debug.nodeAt(id)?.x, ids.ours), {
+      message: 'the pig drawn on its spot'
+    })
+    .toBeCloseTo(OFF_AT.x, 0)
   expect(await page.evaluate((skill) => (window as unknown as { pow: Pow }).pow.give(skill), SKILL.SUICIDE)).toBe(true)
   const before = await place(page, ids.ours)
   // The pig is what those pixels show.
