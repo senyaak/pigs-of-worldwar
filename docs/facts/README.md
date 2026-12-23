@@ -61,6 +61,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's missing deaths count, whose turn a kill counts for, the pages' lettering, the skirmish table and the death match page
 - [detail-level.md](detail-level.md) — the launcher's Detail Level: a pig's three models by distance, the trees swapped for their "H" versions, the menus' pigs
 - [doors.md](doors.md) — the four door arms: the glide's window and steps, the way out of a building and of a vehicle
+- [effect-memory.md](effect-memory.md) — the one block every effect's particles lie in: where an array goes, what a full one costs, and what a swamp death leaves for the next effect
 - [effect-pool.md](effect-pool.md) — at most fifty effects: which one goes for a fifty-first, the kept ones, and the damage number, which is one
 - [effects.md](effects.md) — an explosion's sprites and puffs, an effect's collider
 - [exe-fixes.md](exe-fixes.md) — the exe's own defects: built as the exe has them, fixed by patches after rc1; the walk's patch already written

@@ -41,16 +41,18 @@
 // Pure, game space (Y-down), stepped in whole exe frames.
 
 import { drawsNothing } from './droplet'
-import { beginDropletFlame } from './dropletFlame'
-import type { Effect } from './effects'
-import { flameDirection, hangFlameTrail } from './flameTrail'
+import { FLAME_CAPACITY, beginDropletFlame } from './dropletFlame'
+import type { Berth, Effect } from './effects'
+import { TRAIL_1B, flameDirection, hangFlameTrail } from './flameTrail'
 import { beginFuse, fuseSeat } from './fuse'
 import type { HungArt, HungEffect, Seat } from './hungEffect'
 import { JETPACK_KIND } from './jetpack'
-import { ExhaustId, exhaustAt, hangExhaust } from './packSmoke'
+import { ExhaustId, exhaustAt, exhaustRoom, hangExhaust } from './packSmoke'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { TrailId, hangTrail, trailEffect } from './trail'
+import type { TrailEffect } from './trail'
 import { TRAIL_BIRTH_AGE, exeDirection, hangPoint } from './trailHang'
 import type { ExeDirection } from './trailHang'
 import { PACK_TRAIL, trailOf } from './trailMap'
@@ -91,7 +93,7 @@ export interface ProjectileEffects {
 
 /** The part of the battle's list this needs (lib/game/effectField.ts). */
 export interface HungField {
-  hang(art: () => HungArt, seat: Seat): HungEffect | null
+  hang(room: ParticleArray['room'], art: (berth: Berth) => HungArt, seat: Seat): HungEffect | null
   all(): readonly Effect[]
 }
 
@@ -109,6 +111,12 @@ export const LANDING_FINISHES: ReadonlySet<ProjectileKind> = new Set([38, 39, 40
  */
 const ageOf = ({ frames, arming }: Pick<Carrier, 'frames' | 'arming'>): number =>
   arming === 0 ? frames : frames - arming - 1
+
+/** One to be made: how many particles it asks for, and the building of it. */
+interface Hanging {
+  room: ParticleArray['room']
+  art: (berth: Berth) => HungArt
+}
 
 /** One effect on a projectile's chain. */
 interface Link {
@@ -154,8 +162,8 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
 
   /** An effect made on `one`: into the battle's list, and at its chain's end
    * (0x487CEF..0x487D0D). Null when the pool had no slot for it. */
-  const link = (one: Followed, carrier: Carrier, art: () => HungArt, seat: Link['seat']): HungEffect | null => {
-    const hung = field.hang(art, seatOf({ seat }, carrier))
+  const link = (one: Followed, carrier: Carrier, { room, art }: Hanging, seat: Link['seat']): HungEffect | null => {
+    const hung = field.hang(room, art, seatOf({ seat }, carrier))
     if (hung !== null) one.chain.push({ hung, seat })
     return hung
   }
@@ -170,12 +178,17 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
    * (lib/game/trailHang.ts); its first update puts it where it belongs. */
   const hangOn = (one: Followed, carrier: Carrier, hang: TrailHang): HungEffect | null => {
     const first = hangPoint(carrier.at, hang.behind, null)
-    const art = (): HungArt =>
-      hang.effect === TrailId.Flame
-        ? { flameTrail: hangFlameTrail(first, flameDirection(one.launch), random) }
-        : { trail: hangTrail(trailEffect(hang.effect), first) }
+    const flame: Hanging = {
+      room: TRAIL_1B.cap,
+      art: ({ particles }) => ({ flameTrail: hangFlameTrail(first, flameDirection(one.launch), random, particles) })
+    }
+    const smoke = (effect: TrailEffect): Hanging => ({
+      room: effect.room,
+      art: ({ particles }) => ({ trail: hangTrail(effect, first, particles) })
+    })
+    const made = hang.effect === TrailId.Flame ? flame : smoke(trailEffect(hang.effect))
     one.due = null
-    return link(one, carrier, art, (at) => hangPoint(at, hang.behind, one.heading))
+    return link(one, carrier, made, (at) => hangPoint(at, hang.behind, one.heading))
   }
 
   /** The pack's exhaust: the jet, and the smoke its Init builds at the same offset. The
@@ -185,7 +198,8 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
     const launched = Math.atan2(one.launch.x, one.launch.z)
     const seat = (at: Point): Point => exhaustAt(at, launched)
     for (const id of [ExhaustId.Jet, ExhaustId.Smoke]) {
-      link(one, carrier, () => ({ exhaust: hangExhaust(id, seat(carrier.at), random) }), seat)
+      const art: Hanging['art'] = ({ particles }) => ({ exhaust: hangExhaust(id, seat(carrier.at), random, particles) })
+      link(one, carrier, { room: exhaustRoom(id), art }, seat)
     }
   }
 
@@ -204,8 +218,16 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
       doused: false
     }
     followed.set(key, one)
-    if (FUSED_KINDS.has(kind)) link(one, carrier, () => ({ fuse: beginFuse(fuseSeat(at), random) }), fuseSeat)
-    else if (drawsNothing(kind)) link(one, carrier, () => ({ flame: beginDropletFlame(at, random) }), (where) => ({ ...where }))
+    const fuse: Hanging = {
+      room: 1,
+      art: ({ particles, records }) => ({ fuse: beginFuse(fuseSeat(at), random, particles, records) })
+    }
+    const flame: Hanging = {
+      room: FLAME_CAPACITY,
+      art: ({ particles }) => ({ flame: beginDropletFlame(at, random, particles) })
+    }
+    if (FUSED_KINDS.has(kind)) link(one, carrier, fuse, fuseSeat)
+    else if (drawsNothing(kind)) link(one, carrier, flame, (where) => ({ ...where }))
     else if (kind === JETPACK_KIND) hangExhausts(one, carrier)
     else if (hang !== null && hang.made) hangOn(one, carrier, hang)
     return one

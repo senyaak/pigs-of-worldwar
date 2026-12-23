@@ -150,7 +150,7 @@ test('#1108: with a next object in the list a child is stepped the step it is ma
   // …and I's four puffs, made on frame 2 as well, have taken one age step of their own.
   const puffs = field.all().flatMap((one) => one.smoke)
   expect(puffs).toHaveLength(4)
-  for (const one of puffs) expect(one.age).toBe(one.step)
+  for (const one of puffs) expect(one.age).toBe(one.kind.ageStep)
 })
 
 test("#807: an earlier effect's child stands after a later effect, and steps its child too", { tag: '@nodata' }, () => {

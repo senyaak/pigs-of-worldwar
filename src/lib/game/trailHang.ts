@@ -26,11 +26,11 @@
 //   there. A slot no effect has used holds 0 (`effects/pool.md`): the offset
 //   is taken unturned, 200 straight BELOW the missile, and that is where
 //   Init's particle goes and what the first update measures its halfway
-//   particle from. The remake's slots (lib/game/effectPool.ts) keep nothing of
-//   their last effect yet, so every trail is born in a fresh one
+//   particle from. The remake's slots (lib/game/effectPool.ts) do not
+//   hand the byte on yet, so every trail is born in a fresh one
 //   (docs/facts/exe-fixes.md). The reused slot's case — the first puff turned
-//   behind the missile when the slot's last effect left a byte of 1 — waits on
-//   what a slot hands on, https://github.com/senyaak/pigs-of-worldwar/issues/807.
+//   behind the missile when the slot's last effect left a byte of 1 — is left to
+//   what else a slot hands on, https://github.com/senyaak/pigs-of-worldwar/issues/763.
 //
 // Pure, game space (Y-down), stepped in whole exe frames.
 

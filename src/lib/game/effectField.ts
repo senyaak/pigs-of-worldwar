@@ -50,25 +50,29 @@ import {
   markerRingEffect,
   numberEffect,
   puffEffect,
+  rowRoom,
   streamerEffect,
   waitedOn
 } from './effects'
-import type { Effect, HitEffect } from './effects'
+import type { Berth, Effect, HitEffect } from './effects'
 import { createEffectList } from './effectList'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
-import { beginNumber } from './damage'
+import { NUMBER_ROOM, beginNumber } from './damage'
 import type { NumberStyle } from './damage'
+import { DARK_MOTES } from './darkPuff'
 import { GasCloud } from './gasCloud'
+import { GAS_ROOM } from './gasPuffs'
 import { throwHoofPuff } from './hoofPuff'
 import type { HoofSurface } from './hoofPuff'
 import type { HungArt, HungEffect, Seat } from './hungEffect'
-import { beginHurtPuff } from './hurtPuff'
+import { beginHurtPuff, puffRoom } from './hurtPuff'
 import type { PuffId } from './hurtPuff'
-import { throwFlash, throwSpark } from './litDrum'
+import { FLASH_ROOM, SPARK_MOTES, throwFlash, throwSpark } from './litDrum'
 import type { Spark } from './litDrum'
-import { streamerCount, throwStreamer } from './streamers'
-import { MARKER_RINGS, beginRing } from './targetMarker'
+import { STREAMER_SLOTS, streamerCount } from './streamers'
+import { MARKER_RINGS, RING_PUFFS } from './targetMarker'
 
 export interface EffectField {
   /** Something took a hand-to-hand hit here (game space, Y-down). */
@@ -164,10 +168,11 @@ export interface EffectField {
   /**
    * …and this HANGS on a projectile from here on, standing at `seat`: the entry's own
    * record, for whoever knows the projectile to move, to step and to finish
-   * (lib/game/projectileEffects.ts). `art` builds it, rolls and all, once it has a slot;
-   * null, and nothing built, when there is none to have. No wait counts it.
+   * (lib/game/projectileEffects.ts). `art` builds it, rolls and all, once it has a slot
+   * and has asked for `room` particles; null, and nothing built, when there is no slot to
+   * have. No wait counts it.
    */
-  hang(art: () => HungArt, seat: Seat): HungEffect | null
+  hang(room: ParticleArray['room'], art: (berth: Berth) => HungArt, seat: Seat): HungEffect | null
   /** Owe everything in the list this step's frame: what is made from here to the
    * `walk` is first stepped in the next step, as what a projectile's burst raises is. */
   owe(delta: number): void
@@ -231,7 +236,9 @@ const GAS_EFFECTS: Record<GasCloud, HitEffect> = {
 export function createEffectField(random: Random = Math.random, night = false): EffectField {
   const list = createEffectList(random)
   const { make } = list
-  const begin = (effect: HitEffect, at: Point): Effect | null => make(() => beginEffect(effect, at))
+  const begin = (effect: HitEffect, at: Point): Effect | null =>
+    make(effect.gas === undefined ? rowRoom(effect) : GAS_ROOM, (berth) => beginEffect(effect, at, berth))
+  const streamer = (at: Point): void => void make(STREAMER_SLOTS, (berth) => streamerEffect(at, berth, random))
 
   return {
     hit(skill, at) {
@@ -265,35 +272,46 @@ export function createEffectField(random: Random = Math.random, night = false): 
     streamers(at) {
       const thrower = begin(STREAMERS_EFFECT, at)
       if (thrower === null || thrower.slot === null) return
-      for (let left = streamerCount(random); left > 0; left--) {
-        make(() => streamerEffect(throwStreamer(at, random), at))
-      }
+      for (let left = streamerCount(random); left > 0; left--) streamer(at)
       // The Init's last act makes whoever is in its slot inert (0x48838B): itself, or with
       // as few slots open to reuse as it has children the child that was given it, so that
       // one streamer fewer is seen than there are slots (`effects/self-destroy.md`).
       const tenant = list.tenant(thrower.slot)
       if (tenant !== null) makeInert(tenant)
     },
-    streamer: (at) => void make(() => streamerEffect(throwStreamer(at, random), at)),
-    hoof: (surface, at) => void make(() => hoofEffect(throwHoofPuff(surface, at, night, random), at)),
-    puff: (id, at, drift) => void make(() => puffEffect(beginHurtPuff(id, at, drift), at)),
-    dark: (at) => void make(() => darkEffect(at)),
-    lit: (at) => void make(() => litEffect(throwFlash(at), at)),
+    streamer,
+    hoof: (surface, at) =>
+      void make(1, (berth) => hoofEffect(throwHoofPuff(surface, at, night, random, berth.records), at, berth)),
+    puff: (id, at, drift) =>
+      void make(puffRoom(id), (berth) => puffEffect(beginHurtPuff(id, at, drift, berth.particles), at, berth)),
+    dark: (at) => void make(DARK_MOTES, (berth) => darkEffect(at, berth)),
+    lit(at) {
+      make(FLASH_ROOM, (berth) => {
+        throwFlash(at, berth.particles)
+        return litEffect(at, berth)
+      })
+    },
     spark(roll) {
-      make(() => {
+      make(SPARK_MOTES, (berth) => {
         const thrown = roll()
-        return litEffect(throwSpark(thrown), thrown.at)
+        throwSpark(thrown, berth.particles)
+        return litEffect(thrown.at, berth)
       })
     },
     // The press hands the constructor whole words (0x493A84, 0x494038).
     marker(at) {
       const point = { x: Math.trunc(at.x), y: Math.trunc(at.y), z: Math.trunc(at.z) }
-      if (make(() => markerEffect(point)) === null) return
-      for (let n = 0; n < MARKER_RINGS; n++) make(() => markerRingEffect(beginRing(point, random), point))
+      if (make(MARKER_RINGS, (berth) => markerEffect(point, berth)) === null) return
+      for (let n = 0; n < MARKER_RINGS; n++) make(RING_PUFFS, (berth) => markerRingEffect(point, berth, random))
     },
-    number: (at, value, style) => void make(() => numberEffect(beginNumber(at, value, style), at)),
-    hang: (art, seat) =>
-      make(() => hangingEffect({ art: art(), seat, finished: false, gone: false, due: 0 }, seat.at))?.hung ?? null,
+    number: (at, value, style) =>
+      void make(NUMBER_ROOM, (berth) => numberEffect(beginNumber(at, value, style, berth.particles), at, berth)),
+    hang(room, art, seat) {
+      const made = make(room, (berth) =>
+        hangingEffect({ art: art(berth), seat, finished: false, gone: false, due: 0 }, seat.at, berth)
+      )
+      return made === null ? null : made.hung
+    },
     owe: (delta) => list.owe(delta),
     walk: () => list.walk(),
     update(delta) {

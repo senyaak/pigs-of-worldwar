@@ -27,7 +27,8 @@
 // camera; this is what there is, in game space (Y-down).
 
 import type { Effect } from './effects'
-import { layMote, liveCount, particleAt, stepSlots } from './particleSlots'
+import { layMote, particleAt, stepSlots } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Mote, MoteKind } from './motes'
 import type { Point } from './pose'
 import type { Random } from './random'
@@ -89,36 +90,30 @@ export const NUMBER_WAIT = 25
  */
 export type NumberStyle = 'damage' | 'heal'
 
-/** What effect 0x35 carries. */
-export interface DamageNumber {
+/** What effect 0x35 carries: its particles, the number first, then a heal's hearts. */
+export interface DamageNumber extends ParticleArray {
   /** The damage, in points — what the exe puts on the effect. */
   value: number
   style: NumberStyle
-  /** Its particles: the number first, then a heal's hearts. */
-  slots: Mote[]
 }
 
 /** The effect's Init (0x488E4F). */
-export const beginNumber = (at: Point, value: number, style: NumberStyle): DamageNumber => ({
-  value,
-  style,
-  slots: [particleAt(NUMBER_MOTE, at, { x: 0, y: -NUMBER_CLIMB, z: 0 })]
-})
+export function beginNumber(at: Point, value: number, style: NumberStyle, array: ParticleArray): DamageNumber {
+  layMote(array, () => particleAt(NUMBER_MOTE, at, { x: 0, y: -NUMBER_CLIMB, z: 0 }))
+  return Object.assign(array, { value, style })
+}
 
 /** One update, its `frame`-th: a heal's heart, and then the particle pass. */
-export function advanceNumber({ style, slots }: DamageNumber, frame: number, random: Random): void {
-  if (style === 'heal' && frame <= HEARTS_UNTIL && frame % HEART_EVERY === 0) {
-    const [number] = slots
+export function advanceNumber(one: DamageNumber, frame: number, random: Random): void {
+  if (one.style === 'heal' && frame <= HEARTS_UNTIL && frame % HEART_EVERY === 0) {
+    const [number] = one.slots
     // Rolled ahead of the spawn, which can refuse it (0x48B966, 0x48B980).
     const off = (): number => Math.floor(random() * HEART_SPREAD) - HEART_SPREAD / 2
     const at = { x: number.x + off(), y: number.y - HEART_OVER, z: number.z + off() }
-    layMote(slots, NUMBER_ROOM, () => particleAt(HEART_MOTE, at, { x: 0, y: -HEART_CLIMB, z: 0 }))
+    layMote(one, () => particleAt(HEART_MOTE, at, { x: 0, y: -HEART_CLIMB, z: 0 }))
   }
-  stepSlots(slots, random)
+  stepSlots(one, random)
 }
-
-/** Whether it is out, with its last particle (0x48A796). */
-export const numberSpent = ({ slots }: DamageNumber): boolean => liveCount(slots) === 0
 
 /** One as a renderer projects it. */
 export interface FloatingDamage extends Point, Pick<DamageNumber, 'value' | 'style'> {
@@ -152,8 +147,10 @@ export function createDamageNumbers(field: NumberField): DamageNumbers {
       field.all().flatMap(({ number }) => {
         if (number === null) return []
         const { value, style, slots } = number
-        const [{ x, y, z, age }] = slots
-        return [{ x, y, z, value, style, age }]
+        // The draw prints the value for a particle of this type and no other (0x489DAF), and
+        // with no place in the memory for its particles it has none.
+        const shown = slots.find(({ kind }) => kind.type === NUMBER_MOTE.type)
+        return shown === undefined ? [] : [{ x: shown.x, y: shown.y, z: shown.z, value, style, age: shown.age }]
       }),
     live: () => field.all().filter(({ number, frame }) => number !== null && frame < NUMBER_WAIT).length
   }
