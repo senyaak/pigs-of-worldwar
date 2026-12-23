@@ -18,6 +18,7 @@
 // lands" is a stand-in that outlives its excuse.
 
 import * as THREE from 'three'
+import type { PaletteChange } from '../../../lib/formats/repaint'
 import { buildModelGeometry, buildTextureMaterials } from './modelMesh'
 
 const WEAPON_ARCHIVE = 'Chars/WEAPONS.MAD'
@@ -44,7 +45,8 @@ export interface LobArt {
   dispose(): void
 }
 
-export function createLobArt(): LobArt {
+/** `colours` are the battle's, as the hand's copy takes them (three/heldWeapon.ts). */
+export function createLobArt(colours: PaletteChange): LobArt {
   /** One decoded model per name; null once a load has failed, so a missing
    * entry is asked for once rather than once a frame. */
   const art = new Map<string, Art | null>()
@@ -53,7 +55,7 @@ export function createLobArt(): LobArt {
   const want = (name: string): void => {
     if (art.has(name) || loading.has(name)) return
     loading.add(name)
-    void window.api.loadModel(WEAPON_ARCHIVE, name).then((result) => {
+    void window.api.loadModel(WEAPON_ARCHIVE, name, colours).then((result) => {
       loading.delete(name)
       if (!result.ok) {
         // not a failure: four of the names asked for are not in this archive on

@@ -23,7 +23,7 @@
 //
 // What the library does to its colours on this path (the light `+0x358` = 0,
 // dll 0x1000DAC4) is not read (senyaak/pigs-disasm#886); the textures are
-// drawn as they are.
+// drawn as they were loaded, unlit.
 
 import * as THREE from 'three'
 

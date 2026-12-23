@@ -31,6 +31,7 @@
 // and they hang on bone 5 like the rest.
 
 import * as THREE from 'three'
+import type { PaletteChange } from '../../../lib/formats/repaint'
 import type { Model, Texture } from '../api'
 import { reportFailure } from '../failures/report'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
@@ -155,8 +156,8 @@ export function unresolve(model: Model, geometry: THREE.BufferGeometry, bones: T
 
 /** One attachment slot's meshes, every pig's: the hand's (`HAND`) or the
  * back's (`SPINE`) — the same models out of the same archive, the same half
- * turn, a different bone. */
-export function createHeldWeapons(bone: number): HeldWeapons {
+ * turn, a different bone — in the battle's colours (lib/game/missionColours.ts). */
+export function createHeldWeapons(bone: number, colours: PaletteChange): HeldWeapons {
   /** One decoded model per archive entry; null once a load has failed, so a
    * missing entry is asked for once and not once a frame. */
   const art = new Map<string, Art | null>()
@@ -190,7 +191,7 @@ export function createHeldWeapons(bone: number): HeldWeapons {
     if (!ready) {
       if (ready === null || loading.has(name)) return
       loading.add(name)
-      void window.api.loadModel(WEAPON_ARCHIVE, name).then((result) => {
+      void window.api.loadModel(WEAPON_ARCHIVE, name, colours).then((result) => {
         loading.delete(name)
         if (!result.ok) {
           reportFailure(`loading the ${name} to hold`, result.error)
