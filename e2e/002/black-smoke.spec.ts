@@ -1,7 +1,7 @@
 // PHASE 002 (app) — A BLAST'S BLACK SMOKE IS ON THE CANVAS, where its red went up.
 //
 // Row 0 is two clouds of seventy, dark red on frame 1 and near-black on frame 2,
-// both twenty frames long (lib/game/effects.ts, `ROW_ZERO`; effects/rows.md). The
+// both twenty steps long (lib/game/effects.ts, `ROW_ZERO`; effects/rows.md). The
 // remake drew both and showed one: a red ball saturated over the black for its whole
 // life (#34), and play's "чёрный дым вообще не появляется".
 // A debug read says what the view thinks and the canvas says what was laid down
@@ -32,8 +32,9 @@ const GRENADE = 19
 
 /** One frozen frame of the blast. */
 interface Frame {
-  /** The red cloud's age and the black one's, −1 for one not up: the engine frame
-   * is the age over 5 (lib/game/cloud.ts, `CLOUD_STEP`). */
+  /** The red cloud's age and the black one's, −1 for one not up: the age over 5 is
+   * how often it has been stepped (lib/game/cloud.ts, `CLOUD_STEP`), the red from the
+   * frame after its first (exe: effects/child-first-update.md, 0x4A896B). */
   redAge: number
   blackAge: number
   /** Red sprites whose centre is in the picture, and how many of them added red. */
@@ -248,7 +249,7 @@ test("a grenade's black smoke shows where its red went up", async ({ app }) => {
   await release(page, 'fire')
   const frames = await blastFrames(page)
 
-  // The frame count, for the record: engine frame = the red cloud's age over 5.
+  // The steps, for the record: a cloud's age over 5.
   console.log('red age | black age | red shown/red | black shown/dark | dark inside the red box')
   for (const one of frames) {
     console.log(

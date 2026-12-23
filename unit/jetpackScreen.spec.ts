@@ -48,6 +48,7 @@ import { PROJECTILE_MODEL, SPAWNED_MODELS } from '../src/lib/game/ammo'
 import type { BattleEvent } from '../src/lib/game/events'
 import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
+import { carried } from './loneEffect'
 
 const DEG = Math.PI / 180
 /** 45° in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
@@ -300,5 +301,5 @@ test('R4 the burst is effect 0x52 on parameter row 1, the bazooka\'s, not a gren
   expect(field.smoke()).toBe(10)
   field.update(2 * FRAME_SECONDS)
   // …and D's five jets on frame 3.
-  expect(field.all()[0].jets.length).toBeGreaterThan(0)
+  expect(carried(field.all()).jets.length).toBeGreaterThan(0)
 })

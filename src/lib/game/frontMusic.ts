@@ -7,7 +7,9 @@
 //
 // - the front end opening — at the launch, under the title screen, and back
 //   from every battle: 0x426D36 in the front end's main 0x426CE0, then the
-//   level 60 (0x426D43);
+//   level 60 (0x426D43). It plays on a sound engine built the moment before
+//   (0x426D1E), which is handed the menus' levels only after it (0x426E2F,
+//   0x426E86): that piece is at full MASTER, whatever the army's is;
 // - the keeper in the menus' loop, which counts one pass a menu frame in
 //   `[0x51A5D0]` (0x427502). From 100 on (0x427508), a pass on which no track
 //   plays (0x43C770) and no speech line is up (0x43BB10) stops and closes the
@@ -66,7 +68,14 @@ export enum MusicAct {
 
 export type MusicCue =
   | { act: MusicAct.None | MusicAct.Stop }
-  | { act: MusicAct.Play; track: typeof FRONT_TRACK; level: typeof FRONT_LEVEL | typeof DEBRIEF_LEVEL }
+  | {
+      act: MusicAct.Play
+      track: typeof FRONT_TRACK
+      level: typeof FRONT_LEVEL | typeof DEBRIEF_LEVEL
+      /** Played on an engine just built, at the MASTER it is built with
+       * (`BUILT_LEVELS`), and not at the one the engine is at. */
+      newEngine: boolean
+    }
 
 const inFrontEnd = (stage: MusicStage | null): boolean =>
   stage === MusicStage.Record || stage === MusicStage.Title
@@ -80,9 +89,9 @@ export function cueOnArrival(from: MusicStage | null, to: MusicStage): MusicCue 
       // leaves it be.
       return inFrontEnd(from)
         ? { act: MusicAct.None }
-        : { act: MusicAct.Play, track: FRONT_TRACK, level: FRONT_LEVEL }
+        : { act: MusicAct.Play, track: FRONT_TRACK, level: FRONT_LEVEL, newEngine: true }
     case MusicStage.Debrief:
-      return { act: MusicAct.Play, track: FRONT_TRACK, level: DEBRIEF_LEVEL }
+      return { act: MusicAct.Play, track: FRONT_TRACK, level: DEBRIEF_LEVEL, newEngine: false }
     case MusicStage.Paper:
       // The paper is drawn before the battle's manager is freed (0x47E68E,
       // 0x47E6DA): the debrief's piece plays on under it.
@@ -98,7 +107,9 @@ export function keeperPass(count: number, quiet: boolean): { count: number; cue:
   if (next >= KEEPER_RESTART) {
     return {
       count: 0,
-      cue: quiet ? { act: MusicAct.Play, track: FRONT_TRACK, level: FRONT_LEVEL } : { act: MusicAct.None }
+      cue: quiet
+        ? { act: MusicAct.Play, track: FRONT_TRACK, level: FRONT_LEVEL, newEngine: false }
+        : { act: MusicAct.None }
     }
   }
   return { count: next, cue: next >= KEEPER_CLOSE && quiet ? { act: MusicAct.Stop } : { act: MusicAct.None } }

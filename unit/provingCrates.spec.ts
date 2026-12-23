@@ -19,13 +19,13 @@ import { SKILL } from '../src/lib/game/skills'
 
 const SKILL_IN_CRATE = SKILL.TNT
 
-const pigAt = (x: number, z: number): Pig =>
+const pigAt = (x: number, y: number, z: number): Pig =>
   ({
     id: 0,
     health: 50,
     carrying: [],
     holding: null,
-    position: { x, y: 0, z }
+    position: { x, y, z }
   }) as unknown as Pig
 
 interface Bench {
@@ -59,7 +59,7 @@ const bench = (returning: boolean): Bench => {
   )
   const crate = scenery.remaining().find((one) => one.skill === SKILL_IN_CRATE)
   if (!crate) throw new Error(`no crate of skill ${SKILL_IN_CRATE}`)
-  return { scenery, heard, crate, pig: pigAt(crate.x, crate.z) }
+  return { scenery, heard, crate, pig: pigAt(crate.x, crate.body.bottom, crate.z) }
 }
 
 const count = (heard: BattleEvent[], kind: BattleEvent['kind']): number =>

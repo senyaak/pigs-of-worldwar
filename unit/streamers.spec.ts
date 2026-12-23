@@ -27,6 +27,7 @@ import {
 } from '../src/lib/game/streamers'
 import type { Streamer } from '../src/lib/game/streamers'
 import { moteSprite } from '../src/renderer/src/three/moteSprite'
+import { carried } from './loneEffect'
 
 /** A random stream that hands out `first` in order and `rest` after: the launch
  * rolls scripted, the jitter after them at 0.5, which is `rand() % 1024` = 512 and
@@ -200,10 +201,9 @@ test('as drawn: a head is 40 across in the size law and a puff swells to 79', { 
 test('the field runs effect 0x03 until its last child is finished', { tag: '@nodata' }, () => {
   const field = createEffectField(scripted([0, 0, 0, 0], 0.5))
   field.streamers(HIGH)
-  const [effect] = field.all()
   // exe: effects/streamers.md — id 3, no parameter row ([+0xDC] = −1, 0x4881DC).
   expect(STREAMERS_EFFECT).toMatchObject({ id: 3, kind: -1 })
-  expect(effect.streamers).toHaveLength(3)
+  expect(carried(field.all()).streamers).toHaveLength(3)
   for (let frame = 0; frame < 57; frame++) field.update(FRAME_SECONDS)
   expect(field.busy()).toBe(true)
   // exe: effects/streamers.py — every child is finished on step 58.

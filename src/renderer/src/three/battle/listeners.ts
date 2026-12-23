@@ -79,7 +79,7 @@ export const listen = (scene: SceneListeners): void => {
       },
       // A crate the script MADE out of nothing (lib/game/scriptDrop.ts): stood
       // like a record, and taken like one.
-      crateMade: ({ id, name, at }) => props.add(id, name, at),
+      crateMade: ({ id, name, at, turn }) => props.add(id, name, { ...at, turn }),
       // A pig from off the field comes back on the scene, ahead of its canopy
       // (lib/game/dropIn.ts, `arrive`).
       arrived: ({ pig }) => squad.raise(pig),
@@ -142,9 +142,10 @@ export const listen = (scene: SceneListeners): void => {
       hit: ({ pig, by }) => faces.hit(pig, by),
       crateSent: ({ id }) => airDropArt.open(id),
       crateLanded: ({ id }) => airDropArt.land(id),
-      // …and a downed airship's crate, with no canopy to take off: its art put
-      // where the step's box test stopped it (lib/game/wreckCrates.ts).
-      wreckCrateLanded: ({ id, at }) => airDropArt.settle(id, at.y),
+      // …and one that a blast threw or a downed airship let fall, with no canopy to
+      // take off: the last frame drew it between two steps, so its art is put where
+      // it stopped, turned as it is (lib/game/wokenCrates.ts).
+      crateStopped: ({ id, at }) => props.pose(id, at),
       crateCut: ({ id }) => airDropArt.cut(id),
       cameraReset: () => chase.reset(),
       // 34's target placed: the camera goes back from the targeting view
