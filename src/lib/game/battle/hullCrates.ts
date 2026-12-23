@@ -33,7 +33,7 @@ import { isDrum } from '../crateBlast'
 import type { Pig } from '../game'
 import { MAX_SLOTS } from '../inventory'
 import type { Obstacle } from '../obstacles'
-import { PickupModel } from '../shadow'
+import { PickupModel } from '../pickupModel'
 import type { BattleCore } from './core'
 
 /** Whether the kit is too full for this kind of pickup, whatever is in it: asked of the
