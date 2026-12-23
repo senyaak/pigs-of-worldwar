@@ -17,6 +17,7 @@ import { turnEndPass } from './hurtWatch'
 import { cameraToCharge, payMine, putOffTheEnd, runOutCamera } from './runOut'
 import { stowsAloud } from './mayAct'
 import { beginStillness } from './stillness'
+import { dryInside, swims } from './swimmer'
 import { committed, pressHoldsTurn, settling } from './waits'
 import { stowWeapon } from './weaponOut'
 
@@ -47,7 +48,6 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
 const waitOutTheTurn = (core: BattleCore, carry?: WalkAway): void => {
   const {
     game,
-    query,
     anim,
     mines,
     tumbles,
@@ -115,7 +115,7 @@ const waitOutTheTurn = (core: BattleCore, carry?: WalkAway): void => {
     // (play: "позу сразу в плаванье надо").
     anim.setClip(
       pig,
-      inWater(query, pig.position.x, pig.position.z, pig.position.y)
+      swims(core, pig)
         ? ANIM.SWIM
         : standsWounded(pig)
           ? ANIM.WOUNDED
@@ -152,7 +152,7 @@ const bedLateMines = ({ grenades, mines }: BattleCore): void => {
 
 /** Mode 13's wait at the turn's end, while it runs; true while it has the frame. */
 export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
-  const { game, query, attack, state } = core
+  const { game, query, indoors, attack, state } = core
   // The beat at the END of a turn, mode 13's wait. Nobody is driving, and
   // everyone still in the water makes for the nearest shore
   // (lib/game/walkAway.ts). It holds until they are all out and the world has
@@ -191,6 +191,7 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
     // The same careful test the driven pig uses: a deck over water is not
     // water (lib/game/locomotion.ts).
     state.loco.swimming = inWater(query, state.loco.x, state.loco.z, state.loco.y)
+    if (indoors.holdsBody(game.currentPig)) dryInside(state.loco)
     if (done && stillToMove(core)) {
       state.walkAway.again()
     } else if (done) {

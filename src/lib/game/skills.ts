@@ -92,6 +92,8 @@ export const SKILL = {
   NONE: 0,
   BAYONET: 3,
   RIFLE: 7,
+  /** Three rounds a press (lib/game/projectile.ts). */
+  RIFLE_BURST: 8,
   SNIPER_RIFLE: 11,
   /** The missile the player flies by hand (lib/game/guided.ts). */
   GUIDED_MISSILE: 16,
