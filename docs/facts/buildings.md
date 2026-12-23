@@ -178,8 +178,8 @@ house pieces are scenery ([scenery-damage.md](scenery-damage.md)).
 `unit/wreck.spec.ts`, and on the canvas `e2e/002/wreck.spec.ts`. The reading is
 `objects/buildings.md` § It takes blast damage, and it breaks.
 
-- `[exe]` **A blast reaches a building** beside the rounds. Its contact
-  handler (0x4406B0) answers an effect of id 0x41..0x63 and not 0x5C..0x61, so
+- `[exe]` **A blast hurts a building too**, as a round does. The building's
+  contact handler (0x4406B0) answers an effect of id 0x41..0x63 and not 0x5C..0x61, so
   gas and the medicine ball pass it by. Each blow prints its number over it
   (0x43F6D1), and a BIG_GUN or a PILLBOX clangs `I_METAL` on half of them
   (0x44070A..0x4407BA).

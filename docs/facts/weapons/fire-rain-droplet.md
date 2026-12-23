@@ -64,6 +64,11 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   (`effects/fire-rain-flame.md`; [../effects.md](../effects.md),
   `lib/game/dropletFlame.ts`).
 
+- `[gap]` **It takes nothing off a vehicle or a breakable piece it ends on.** In
+  the exe either loses the droplet's 25 (0x43832D into the hull's 0x49A1F0 and
+  the piece's 0x48D990; `objects/vehicle-wreck.md`, `damage/dummy.md`), but for a
+  hull already wrecked (0x49A1F8) and a piece the map fixes (0x48D999). In the
+  remake the droplet ends there and only a building, a crate or a drum is hurt.
 - `[gap]` **A trodden mine counting down is not met**: the remake keeps it
   outside the projectiles
   ([#740](https://github.com/senyaak/pigs-of-worldwar/issues/740)).
