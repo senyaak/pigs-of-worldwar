@@ -281,10 +281,10 @@ test.describe('R1 the network screens', () => {
       heard.length = 0
       hosts = false
       // exe: 0x42E878..0x42E89B — the hosting failed: the action is 0 again.
-      expect(await controller.tap('menuSelect')).toBe(false)
+      // The pad's select after it is answered after it, so RETURN's is in by then.
       key()
+      expect(await controller.tap('menuSelect')).toBe(false)
       expect(asked).toBe(3)
-      await new Promise((resolve) => setImmediate(resolve))
       expect(hosted).toBe(1)
       expect(heard).toEqual([])
     } finally {
