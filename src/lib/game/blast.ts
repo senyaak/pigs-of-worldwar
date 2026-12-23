@@ -326,6 +326,12 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
   const unseen: Seen = sight === undefined ? () => false : hiddenFrom({ at, effect, radius }, sight)
   const took = (dx: number, dy: number, dz: number): number =>
     pointsAt(charge, Math.hypot(dx, dy, dz))
+  const spinBy = (pig: Pig, x: number, y: number, z: number): void => {
+    const spin = world.spin
+    if (spin === undefined || force <= 0) return
+    const push = (force * sweepFalloff(Math.hypot(x, y, z), radius)) / PIG_MASS
+    spin.add(pig, blastSpin(push, { x, y, z }, spin.coin()))
+  }
   for (const pig of world.pigs()) {
     // A pig INSIDE a building or a vehicle is out of every blast's sweep
     // (lib/game/wreck.ts, `Wrecks.sheltered`).
@@ -345,6 +351,9 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
       const wake = world.wake
       if (wake === undefined || !wake(pig)) continue
       world.fling?.(pig, blastThrow(force, radius, { x: dx, y: dy, z: dz }))
+      // …and it takes its spin with a coin like any pig pushed, which nothing
+      // shows until it is got up and flies (lib/game/corpses.ts, `keepSpin`).
+      spinBy(pig, dx, dy, dz)
       continue
     }
     const points = took(dx, dy, dz)
@@ -377,18 +386,12 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
     // or the water (`damage/dying-body.md`). The throw is the FORCE's, not the damage's, and
     // so is its falloff: from the burst itself over the row's radius, no core
     // (0x40A726..0x40A7D5, `sweepFalloff`).
-    const share = sweepFalloff(Math.hypot(dx, dy, dz), radius)
     world.fling?.(pig, blastThrow(force, radius, { x: dx, y: dy, z: dz }))
     // …AND IT SPINS: a pig the sweep pushes takes twice the push's length as a
     // spin, its sign a coin (`weapons/fire/phantom-sweep.md`, 0x40A3B1..0x40A414;
     // lib/game/spin.ts). Only what the sweep PUSHES: a force of 0 is a gas's,
-    // whose phantom stops before the push half and rolls no coin. A corpse
-    // above takes none — it is pushed, but a dead pig never flies, and the
-    // flying arm is the only reader (`movement/flight-spin.md` § Open).
-    const spin = world.spin
-    if (spin !== undefined && force > 0) {
-      spin.add(pig, blastSpin((force * share) / PIG_MASS, { x: dx, y: dy, z: dz }, spin.coin()))
-    }
+    // whose phantom stops before the push half and rolls no coin.
+    spinBy(pig, dx, dy, dz)
   }
   const standing = world.targets
   for (let i = standing.length - 1; i >= 0; i--) {

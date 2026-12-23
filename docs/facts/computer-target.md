@@ -26,6 +26,11 @@ strays is [computer-aim.md](computer-aim.md).
   [exe-fixes.md](exe-fixes.md)). `onField` in `lib/game/targetPick.ts`, the
   computer's field in `lib/game/battle/machineFacts.ts`; specs
   `unit/lostTurnCorpse.spec.ts`, `e2e/002/freeze.spec.ts`.
+- `[gap]` **Two other lists of the computer's still drop that corpse**
+  (senyaak/pigs-of-worldwar#1720): `foes`, which its press on a thrown grenade asks
+  for an enemy in reach, and `friends`, which its gun asks for a friend in the
+  line of fire (`lib/game/battle/machineFacts.ts`, `lib/game/grunt.ts`). The
+  exe's friend loops skip states 8, 3 and 4 only (`ai/dying-target.md`).
 - `[exe]` **Two enemies at one distance have no order of their own.** They tie
   when their squared flat distances in whole units are equal (0x44A500), and
   the sort is the C runtime's `qsort` (0x44A87B, 0x4AEBE0), which does not keep

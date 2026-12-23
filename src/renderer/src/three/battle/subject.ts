@@ -7,8 +7,8 @@
 // taking the pig moving fastest as its second subject
 // (`objects/airship-camera.md` § Mode 2 with a marker for its subject,
 // 0x4A0250). That is built where the remake raises mode 2 so far, after 51
-// SUICIDE, 56 SHOCKWAVE, a strike's bomb, a TNT the clock ran out over and a turn
-// the clock ended with empty hands (three/battle/blastWatch.ts);
+// SUICIDE, 56 SHOCKWAVE, a strike's bomb, a TNT the clock ran out over, a turn
+// the clock ended with empty hands and a blade's hit (three/battle/blastWatch.ts);
 // after an ordinary shot the camera rode, whose blast marker raises it too
 // (`turns/crate-turn-camera.md` § The blast marker, 0x4357F9..0x435886), it is
 // not built yet (#1130, senyaak/pigs-disasm#903).
@@ -61,7 +61,7 @@ export const followSubject = (core: SceneCore, active: Soldier | undefined, delt
   // (`objects/airship-camera.md` § When it hands back), so a body its bombs
   // throw does not take it (lib/game/strikeCamera.ts).
   if (!state.now.ending && watchStrike(core, active, delta)) return
-  // …and so does the camera a BLAST took, mode 2 after 51 SUICIDE or 56 SHOCKWAVE: a body the
+  // …and so does the camera a BLAST took, mode 2, after 51 SUICIDE or a blade's hit among others: a body the
   // blast throws is its own to follow (lib/game/blastCamera.ts).
   if (!state.now.ending && watchBlast(core, active, delta)) return
   // …and the TNT the turn's clock ran out over, until it goes off and hands the

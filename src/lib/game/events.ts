@@ -112,6 +112,12 @@ export type BattleEvent =
        * squeal — a turning gun's bat (`batted`, 0x440531). */
       ownSound?: boolean
     }
+  /** A blow a DEAD pig refuses, still heard: the blade's, the round's and the
+   * hull's arms play the pain squeal after `TakeDamage`, whatever it answered
+   * (0x476079..0x476097, 0x478885, 0x47843F), and it returns before the number
+   * for one in state 6 or 7 (0x467AC9..0x467AE4). `at` and `round` as on
+   * `damaged`, which carries every other blow's squeal. */
+  | { kind: 'squealed'; at: Point; pig: PigId; round?: true }
   /** The training ground's floor caught this pig: it fell under one point and
    * was left on one (lib/game/health.ts, `hurtPig`). No cause is named because
    * the exe's arm does not ask for one (0x467c76). */
@@ -551,6 +557,11 @@ export type BattleEvent =
    * (0x46646E, 0x466482), and effect 0x0E, the splash (0x4664B5); then it
    * sinks. */
   | { kind: 'crateSplashed'; id: number; at: Point; pitch: number }
+  /** A piece of scenery knocked loose hit the ground or a body hard enough to be heard:
+   * 52 P_BUSH when it `rustles`, else 30 I_PICKUP, at `volume` and `pitch`, 100 +
+   * (`rand()` & 63) off the battle's stream (0x48EA33, 0x48EF03;
+   * lib/game/pieceThud.ts). */
+  | { kind: 'pieceThudded'; at: Point; rustles: boolean; volume: number; pitch: number }
   /** A pig that waited OFF THE FIELD comes in: its body is back on the map,
    * and the aeroplane that brings it is heard, BG_PLANE at volume 70 (the
    * arrival 0x467820, 0x4678D6; `parachute/drop-heights.md` § The arrival).

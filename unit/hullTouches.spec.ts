@@ -389,6 +389,29 @@ test.describe('R3: the scenery', () => {
     expect(targetOf(one, 1)!.health).toBeCloseTo(60 - 0x10 / 128, 9)
   })
 
+  test('#813 R1: the drive\'s shove makes no thud, for the piece was at rest when they met', { tag: '@nodata' }, () => {
+    // A SWILL2's update runs from the start (0x48D24C..0x48D254), so its count is no gate.
+    const one = field([record(1, AHEAD, 64, 0, { name: 'SWILL2', flags: PLACED })])
+    targetOf(one, 1)!.atRest = false
+    drive(one)
+    until(one, () => one.engine.woken.awake() > 0)
+    // exe: 0x48EE4F - the speed is the contact's, made before the shove's 64 (0x48EE0D).
+    expect(count(one, 'pieceThudded')).toBe(0)
+  })
+
+  test('#813 R1: a hull in the air thuds on a loose piece by its own speed too', { tag: '@nodata' }, () => {
+    // Tall and broad, so that the hull comes off its face.
+    const one = field([record(1, -420, 256, 0, { name: 'SWILL2', flags: PLACED, box: { x: 128, y: 512, z: 512 } })])
+    const hull = hullOf(one)
+    hull.flight = startHullFlight(colliderPose(hull))
+    hull.flight.velocity = { x: -100, y: 0, z: 0 }
+    if (one.engine.woken.wake(1) === null) throw new Error('the piece did not wake')
+    until(one, () => count(one, 'pieceThudded') > 0)
+    // exe: 0x407976..0x40799A - the difference of the two: the hull's 100 less a 128th
+    // (0x410DF3), as it was before the piece turned it, the piece's all but nothing.
+    expect(one.heard.find(({ kind }) => kind === 'pieceThudded')).toMatchObject({ volume: 9, rustles: false })
+  })
+
   test('one as it was built pays nothing, however long the hull leans on it', { tag: '@nodata' }, () => {
     const one = field([wall])
     drive(one)

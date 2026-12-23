@@ -111,6 +111,13 @@
   (`_d3d.dll` 0x1000F292..0x1000F2B6): 0x28 is the whole width, not a
   half-extent. Its art is still the `vp` icon over the exe's `promopnt`,
   `[CHECK — remake]`, until [#796](https://github.com/senyaak/pigs-of-worldwar/issues/796).
+- `[exe]` **A spend is its coins and nothing else.** Both doors a promotion
+  is paid at, PROMOTE (0x42BE12) and CAREER PATH's row (0x42C6A2), take the
+  cost off the points and start a chain of that many coins; neither prints a
+  number, and the coin's draw 0x419950 is its one quad. Each is born at
+  (323, 189) on the board (0x419724) and falls toward (320, 320) (0x419865);
+  the tick it is past y 300 it is dead, with `COINDROP` (FESounds 22) at 100
+  (0x4198C3..0x4198DD): one sound a point (`frontend/coins.md`).
 - `[exe]` **The coin's trail.** Every tick of a flying coin, after its
   motion and its landing test — the tick it lands or leaves included — one
   sparkle at its point, `rand % 11 - 5` off it on each axis, y's drawn

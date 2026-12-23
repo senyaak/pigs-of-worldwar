@@ -18,6 +18,7 @@ import { mountCentre } from '../mountCentre'
 import { ramOver, ramWasAttack } from '../ram'
 import { hullOthers } from './bodies'
 import type { BattleCore } from './core'
+import { fling } from './flight'
 import { meetCrates } from './hullCrates'
 import { scuffPieces, shovePieces } from './pieceBump'
 import { tossFrom } from './toss'
@@ -139,8 +140,8 @@ export const driveHull = (
   for (const { contact, x, y, z } of met) {
     // A piece of scenery something has loosened is knocked loose and shoved
     // (lib/game/battle/pieceBump.ts), and pays for the touch…
-    shovePieces(core, { x, y, z }, contact.solids)
-    scuffPieces(core, driving.id, contact.solids)
+    shovePieces(core, driving.id, { x, y, z }, contact.solids)
+    scuffPieces(core, driving.id, contact.solids, { inUpdate: true })
     // …and a crate is the driver's, or goes up (lib/game/battle/hullCrates.ts).
     meetCrates(core, driving, contact.solids)
     // **…but one on its way home from past the edge throws the HULL**, and is
@@ -155,7 +156,10 @@ export const driveHull = (
       touched,
       {
         training: core.training,
-        fling: (pig, velocity) => tumbles.fling(pig, velocity, false, true),
+        // …through the battle's seam, which hands a corpse got up the spin a
+        // blast left on it (lib/game/battle/flight.ts).
+        fling: (pig, velocity) => fling(core, pig, velocity, false, true),
+        revive: core.revival.revive,
         friendly: (pig) => game.currentPlayer.pigs.includes(pig),
         taken: (pig) => reaction.taken(pig.id),
         // …its disguise shed first (0x478236; lib/game/hide.ts).

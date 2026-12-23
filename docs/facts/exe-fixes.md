@@ -964,6 +964,17 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/targetPick.ts`; pinned by `unit/lostTurnCorpse.spec.ts` and
   `e2e/002/freeze.spec.ts` ([computer-target.md](computer-target.md),
   [remains.md](remains.md)). No patch is written.
+- **A dead pig is knocked up alive.** The knockdown 0x470C70 writes state 5 over
+  whatever the pig was in, and no caller of it asks whether the pig is dead: a
+  blade reaches one lying or dying (0x475C05..0x475C29), a round and a hull one
+  still lying. `TakeDamage` refuses it (0x467AC9..0x467AE4), and it lands standing
+  at no points, to be killed a second time, and counted a second time, by the pass at the
+  turn's end (0x467EF2..0x467F03). A MEDIC DART gives it forty points on the way
+  (0x467FD0), and it lives. Source: `damage/blade-on-corpse.md`,
+  `damage/dying-body.md`; #850. Built as the exe has it: `lib/game/revival.ts`
+  and its callers in `lib/game/strikes.ts`, `lib/game/bullets.ts`,
+  `lib/game/ram.ts` ([remains.md](remains.md) § A dead pig knocked up); pinned by
+  `unit/deadKnockedUp.spec.ts`. No patch is written.
 - **A ball resting on a box's far edge is weighed as if it covered the whole
   face.** The face routine of the box-against-sphere test cuts the ball's square
   to the face on four sides, and the lower one along the face's first axis is
@@ -1200,3 +1211,19 @@ and a mistake in it stops it. The remake handles every defect the same way
   round and its own hull; #867. Built as the exe has it: `meetSeat` in
   `lib/game/lobs.ts`, pinned by `unit/healFromVehicle.spec.ts` R4. A patch would
   pass over the thrower's own hull. None is written.
+- **A crate thrown past one edge of the map comes in from the other.** An awake pickup's
+  update holds it to ±12288 on x and z, but the arm for z over +12288 writes the
+  negative bound (0x4651A9..0x4651BF) where its twin for x writes the positive one
+  (0x464B17). So a crate, a promotion point or a drum thrown over that line is at the
+  opposite edge the same frame, still flying as it was. Source:
+  `objects/pickup-bounds.md`; #813. Built as the exe has it: `hold` in
+  `lib/game/wokenCrates.ts`, pinned by `unit/thrownCrate.spec.ts`
+  ([thrown-crate.md](thrown-crate.md)). A patch would write +12288. None is written.
+- **Bushes thud like crates and houses rustle like bushes.** A loose piece of scenery
+  picks its thud by two pairs of tests on its kind, and the first leaves the second
+  nothing to decide (0x48E99B..0x48E9AD on the ground, 0x48EE6B..0x48EE7D on a body): all
+  under 0x4E, BUSH1 and BUSH2 among them, thud `I_PICKUP`, and all from there up, every
+  wall, floor and roof among them, rustle `P_BUSH`. The ranges the tests name read as if
+  the rustle were meant for the plants, which is a guess. Source: `objects/prop-thud.md`; #813. Built as
+  the exe has it: `rustles` in `lib/game/pieceThud.ts`, pinned by
+  `unit/pieceThud.spec.ts` ([loose-scenery.md](loose-scenery.md)). No patch is written.

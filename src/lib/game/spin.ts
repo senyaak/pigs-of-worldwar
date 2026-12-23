@@ -6,7 +6,8 @@
 // the flying arm of the pig's update adds it to the yaw every frame
 // (0x46EACA), every contact in flight halves it (0x47725C, 0x4776DF), and the
 // settle that ends the flight zeroes it (0x471600). Nothing else writes it, so
-// a blade's, a bullet's or a wall's throw has none.
+// a blade's, a bullet's or a wall's throw gives none. A corpse takes a blast's as
+// the living do and shows it when it next flies (lib/game/corpses.ts, `keepSpin`).
 //
 // This file is the arithmetic; the flight carries the number
 // (`LocomotionState.spin`, lib/game/locomotion.ts) and the blast hands it out
