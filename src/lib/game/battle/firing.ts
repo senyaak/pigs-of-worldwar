@@ -17,9 +17,11 @@ import { firedRow } from '../handRow'
 import { isMine } from '../mines'
 import { pressBegins } from '../pressView'
 import { PLANTED_SECONDS, endsTurn, hurryFor } from '../spend'
+import { VEHICLE_BLOW } from '../weapons'
 import type { BattleCore } from './core'
 import { pigMayAct } from './mayAct'
 import { endTurnBeat } from './turnEnd'
+import { blowAgain, blowFromVehicle } from './vehicleBlow'
 
 /**
  * **`Pig::MayAct` ASKED OF THE CHARGE**, on every frame the gauge fills: the
@@ -41,6 +43,12 @@ export const refuseCharge = (core: BattleCore): void => {
  */
 export const useWeapon = (core: BattleCore, acting: Pig, pressed: Pig['holding']): void => {
   const { game, state } = core
+  // The computer's 0x43 fires nothing, and none of what follows is its: that is
+  // `Pig::Fire`'s, or an arm's of the fire routine's switch.
+  if (pressed === VEHICLE_BLOW) {
+    blowFromVehicle(core)
+    return
+  }
   // A USE, which the skip-turn ladder counts: SKIP TURN one more pass in a
   // row, anything else back to nought (0x469610; lib/game/skipLadder.ts).
   core.skipLadder.used(acting.id, pressed)
@@ -95,6 +103,7 @@ export const useWeapon = (core: BattleCore, acting: Pig, pressed: Pig['holding']
 /** The press answered; true when it was SKIP TURN and the turn is ending. */
 export const fireButton = (core: BattleCore, acting: Pig): boolean => {
   const { emit, attack, state } = core
+  blowAgain(core)
   // **THE GATE**, `Pig::MayAct` at 0x493739 (lib/game/mayAct.ts): a press it
   // refuses is dropped — SKIP TURN's included, whose answer is the same press
   // (`Pig::Attack`, 0x46963A). A press that goes to what the pig already has

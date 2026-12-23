@@ -393,6 +393,7 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   stopTick(state.clockTick)
   state.minesLaid = 0
   state.chargeWait = false
+  state.blowPressed = false
   // …and the sergeant's two bytes of the turn, the clock's line and the
   // end-of-turn remark's (`Game::NextTurn`, 0x48F75F, 0x48F759;
   // lib/game/sargeMultiplayer.ts).

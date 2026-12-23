@@ -204,6 +204,9 @@ export interface BattleState {
    * lib/game/chargeArm.ts).
    */
   chargeWait: boolean
+  /** The press flag `[game+0x45D]` as a computer's blow from a vehicle leaves
+   * it: up, and the turn held for good (lib/game/battle/vehicleBlow.ts). */
+  blowPressed: boolean
   /** `[game+0x536]`: 58 or 59 has been fired this battle, by anybody
    * (0x494208), or the skip-turn ladder has handed out its air strikes
    * (0x4972F9); only a new game lowers it (`skills/crate-makers.md`). The
@@ -370,6 +373,7 @@ export const createState = (
   clockTick: noTurnTick(),
   minesLaid: 0,
   chargeWait: false,
+  blowPressed: false,
   airCalled: false,
   handRow: TURN_ROW,
   weaponUses: 0,

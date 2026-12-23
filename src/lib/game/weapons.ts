@@ -82,7 +82,7 @@ export interface Weapon {
 
 // model, aimClip, readyClip, attackClip, aims, power — exe 0x4d7300.
 /**
- * The 80-byte skill records at 0x4d7300, transcribed: model, aimClip, readyClip,
+ * The 80-byte skill records at 0x4d7300, transcribed, and one past the last: model, aimClip, readyClip,
  * attackClip, aims, power.
  *
  * Exported so a spec can hold a reading to it — the IN/OUT clip was found here
@@ -155,8 +155,18 @@ export const WEAPON_TABLE: [number, number, number, number, number, number][] = 
   [0, 0, 0, -1, 0, 0], // 63 MAP VIEW
   [23, 24, 13, -1, 1, 0], // 64 BINOCULARS
   [0, 0, 17, -1, 0, 0], // 65 SKIP TURN
-  [0, 0, 0, -1, 0, 0] // 66 SURRENDER
+  [0, 0, 0, -1, 0, 0], // 66 SURRENDER
+  [0, 0, 0, -1, 0, 1] // 67 is no skill: the exe reads on past its table (below)
 ]
+
+/**
+ * **What a computer pig in a vehicle takes in hand to strike with** (0x441D3E):
+ * one past the table's end, so the exe reads whatever lies there, 0x4D87F0 —
+ * nothing to hold, no aim, and a gauge, its byte +0x14 being not 0
+ * (`ai/vehicle-blow.md` § Record 67). FIRE goes nowhere with it
+ * (lib/game/battle/vehicleBlow.ts).
+ */
+export const VEHICLE_BLOW = 0x43
 
 const NOTHING: Weapon = {
   model: 0,
