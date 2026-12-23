@@ -234,12 +234,12 @@ export function initLevelSelect(handlers: {
   }
 
   /** SELECT is refused until the screen stands (`[0x512E48]`, 0x42BB38). */
-  const choose = (): void => {
-    if (phase !== Phase.Here) return
+  const choose = (): boolean => {
+    if (phase !== Phase.Here) return false
     const pick = pickedLevel(state)
     if (pick !== null) {
       depart(() => handlers.onPick(pick, sides))
-      return
+      return true
     }
     const item = litGenerateItem(state)
     if (item !== null) {
@@ -254,13 +254,13 @@ export function initLevelSelect(handlers: {
           handlers.onCustomEnter()
           arrive()
         })
-      return
+      return true
     }
     // Record 17: SELECT is action 19 on every row, a step forward (0x42CAD7,
     // 0x42C82E..0x42C834).
     if (state.focus === Focus.Field) {
       stepFieldRow(1)
-      return
+      return true
     }
     if (state.focus === Focus.Custom) {
       if (state.row === GENERATE_ROW) {
@@ -268,10 +268,11 @@ export function initLevelSelect(handlers: {
         const game = deathMatch
         depart(() => handlers.onCustom(rows, game, sides))
       } else stepRow(1)
-      return
+      return true
     }
     state = enterLevelList(state, sides)
     light()
+    return true
   }
 
   /** In the record beside — the list, record 29 or 46 — either key hands the
@@ -290,7 +291,7 @@ export function initLevelSelect(handlers: {
     if (!visible || phase === Phase.Leaving) return
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
-    else if (action === 'menuSelect') choose()
+    else if (action === 'menuSelect') return choose()
     else if ((action === 'menuLeft' || action === 'menuRight') && state.focus === Focus.Custom) {
       if (phase === Phase.Here) stepRow(action === 'menuRight' ? 1 : -1)
     }

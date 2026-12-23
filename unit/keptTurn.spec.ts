@@ -181,7 +181,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     everyone: () => pigs,
     state,
     drowning,
-    intent: { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false, firing: false, fired: false, cursor: { x: 0, y: 0 } },
+    intent: { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false, firing: false, fired: false },
     stick: { now: [0, 0, 0, 0], last: [0, 0, 0, 0] },
     scenery: { obstacles: NO_OBSTACLES, holding: () => false, crateTurn: () => [], counting: () => false },
     anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },

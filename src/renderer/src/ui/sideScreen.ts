@@ -233,18 +233,18 @@ export function initSideScreen(handlers: {
     steamPair()
   }
 
-  const choose = (): void => {
-    if (driveOn.phase() !== 'here') return
+  const choose = (): boolean => {
+    if (driveOn.phase() !== 'here') return false
     const pig = pigOf(selection)
     if (pig !== null) {
       bank.play(PIG_CLICK.name, { gain: PIG_CLICK.gain })
       if (armed !== null) {
         handlers.swap(armed, pig)
         armed = null
-        return
+        return true
       }
       menu.open(pig, pigs()[pig].rank)
-      return
+      return true
     }
     if (selection === SideAction.RenameTeam) handlers.renameTeam()
     else if (selection === SideAction.ChangeTeam) {
@@ -252,6 +252,7 @@ export function initSideScreen(handlers: {
       handlers.changeTeam()
     } else if (selection === SideAction.ChangeRanks) light(FIRST_PIG)
     else depart(handlers.onNext)
+    return true
   }
 
   const sideways = (by: 1 | -1): void => {
@@ -276,16 +277,13 @@ export function initSideScreen(handlers: {
 
   controller.onAction((action) => {
     if (!visible) return
-    if (menu.state() !== 'closed') {
-      menu.handle(action)
-      return
-    }
+    if (menu.state() !== 'closed') return menu.handle(action)
     if (leaving !== null) return
     if (action === 'menuUp') light(stepSideRow(selection, -1))
     else if (action === 'menuDown') light(stepSideRow(selection, 1))
     else if (action === 'menuLeft') sideways(-1)
     else if (action === 'menuRight') sideways(1)
-    else if (action === 'menuSelect') choose()
+    else if (action === 'menuSelect') return choose()
     else if (action === 'menuBack') back()
     else if (action === 'menuEscape') {
       steamPair()

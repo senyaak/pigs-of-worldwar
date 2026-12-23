@@ -57,9 +57,11 @@ and `e2e/001/controls.spec.ts` for a key rebound.
   - At a door, or inside, it is the DOOR (0x49293C..0x4929D9,
     0x492EF6..0x492FC6), whatever is in hand, the three air calls 57..59
     apart; the hands are emptied first (0x49298C, 0x492F01).
-  - Anywhere else it PUTS AWAY what is in hand (0x4936D1..0x49372B), in the
-    aim view and the targeting view too. While a charge builds it does
-    neither (0x492958, 0x4936E5).
+  - Anywhere else it PUTS AWAY the weapon that is out (0x4936D1..0x49372B), in
+    the aim view and the targeting view too. A skill whose byte +8 is clear is
+    never out (0x493BC8..0x493BFB), so ACTION does nothing with 56 SHOCKWAVE in
+    hand: it stays there and can be fired (0x4936EF..0x4936F7). While a charge
+    builds it does neither (0x492958, 0x4936E5).
   - In the skill menu it SHUTS the menu, and what was in hand stays there and
     is drawn again (0x4934B7..0x4934F3). The menu's own key does nothing while
     it is open (`turns/kept-turn.md`).
@@ -131,8 +133,9 @@ press. Specs `unit/battlePad.spec.ts`, `e2e/002/pad-battle.spec.ts`.
 **Every screen of the front end is worked by the pad through one poll a
 front-end frame, 40 ms** (`frontend/pad-menu-poll.md`, 0x418350).
 `lib/game/menuPad.ts` is the rule and `renderer/src/input/menuPad.ts` the
-device under it; a press reaches the screens as the same action a key gives,
-so no screen reads the pad. Specs `unit/menuPad.spec.ts`,
+device under it; a press reaches the screens as the action a key gives, but for
+RETURN's own ([menu-return-click.md](menu-return-click.md)), so no screen reads
+the pad. Specs `unit/menuPad.spec.ts`,
 `e2e/001/pad-menus.spec.ts`.
 
 - `[exe]` **Button 1 selects and button 5 goes back**, by the default

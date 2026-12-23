@@ -33,7 +33,10 @@ export type Action =
   | 'menuDown'
   | 'menuLeft'
   | 'menuRight'
+  // The pad's SELECT; RETURN is `menuReturn`, the select and its click
+  // (input/returnKey.ts).
   | 'menuSelect'
+  | 'menuReturn'
   // BACKSPACE, the back routine, and ESC, which goes its own way
   // (lib/game/backLinks.ts, `frontend/escape-and-pause.md`).
   | 'menuBack'

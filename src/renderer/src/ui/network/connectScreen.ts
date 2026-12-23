@@ -71,20 +71,22 @@ export function initConnectScreen(handlers: {
   const rows = (): string[] =>
     entry === null ? connections.map(connectionRow) : entryRows(feText(ENTER_ADDRESS_TEXT), entry.text)
 
-  /** SELECT (0x42E8DE..0x42E9A5). */
-  const choose = (): void => {
+  /** SELECT (0x42E8DE..0x42E9A5): true when it goes on to NETWORK: GAMES, not
+   * when it opens the address entry (0x42E933). */
+  const choose = (): boolean => {
     void poll()
     const provider = connections[lit]
-    if (provider === undefined) return
+    if (provider === undefined) return false
     if (asksAddress(provider) && !confirmed) {
       entry = entry === null ? openEntry(performance.now()) : reopenEntry(entry, performance.now())
-      return
+      return false
     }
     const address = entry === null ? '' : searchedAddress(entry)
     void window.api.net.connect(provider, asksAddress(provider) ? address : '').then(
       () => handlers.onConnected(confirmed),
       (error: unknown) => reportFailure('making the network connection', error)
     )
+    return true
   }
 
   const screen = initKindEighteen({
@@ -101,7 +103,7 @@ export function initConnectScreen(handlers: {
         // With the entry open the selection-changed arm puts the light back
         // (0x428137..0x428144).
         if (entry === null) lit = stepRow(lit, action === 'menuUp' ? -1 : 1, rows().length)
-      } else if (action === 'menuSelect') choose()
+      } else if (action === 'menuSelect') return choose()
       else if (action === 'menuBack') handlers.onBack()
       else if (action === 'menuEscape') handlers.onEscape()
     },
