@@ -252,7 +252,7 @@
   everything the pigs' updates make in that step, the smoke included, and both take
   their first step in that same step.
 - `[gap]` **The remake's landing comes an engine step late, or behind the smoke**
-  ([#1658](https://github.com/senyaak/pigs-of-worldwar/issues/1658)). A thrown or
+  ([#1683](https://github.com/senyaak/pigs-of-worldwar/issues/1683)). A thrown or
   falling pig other than the acting one lands in `tumbles.update`, and a jetpack's
   pilot under a canopy in `jetpack.update`, both after `effects.owe`
   (`lib/game/engine.ts`): the puff is drawn once as it was made, at age 0, and first
@@ -276,10 +276,11 @@
   its rolls come after theirs: the exe's press is over before any pig is updated, and
   `hurtSmoke.update` runs ahead of `battle.update`, which reads the press
   (`lib/game/engine.ts`; the same order as a landing's,
-  [#1658](https://github.com/senyaak/pigs-of-worldwar/issues/1658)).
+  [#1683](https://github.com/senyaak/pigs-of-worldwar/issues/1683)).
 - **What hangs on a projectile stands in the one list too, and follows it.** `[exe]`
   A laid charge's fuse 0x1D, a fire-rain droplet's flame 0x23, the jetpack's exhaust 0x21
-  and 0x22 and the trails 0x14..0x17 and 0x1B are parented effects (0x487620): each update looks the projectile up, puts
+  and 0x22 and the trails 0x14..0x17 and 0x1B are parented effects (0x487620): each
+  update looks the projectile up, puts
   the effect back on it (0x48A5E1, 0x48A62D) and only then lays what it lays; the
   projectile gone, the effect parks where it was and ages out (0x48A607). Three makers:
   the projectile's constructor, last of all (0x4323F3: the fuse on kinds 52 and 53, the
