@@ -31,13 +31,17 @@ export const createGunner = (core: BattleCore): Gunner => ({
   // (0x46AF3E), the heading on foot. Its other gate, the attack's clip (0x46AF43),
   // is never up here: no burst gun has one (0x469711..0x469718).
   turn(pig, request, seconds) {
-    const { indoors, state } = core
+    const { indoors, state, anim } = core
     const turn = request / TURN_REQUEST
     const housing = indoors.inside(pig)
     if (housing !== null) {
       if (housing.mount === 'building' && buildingTurns(housing.kind)) turnGun(core, housing, turn, seconds)
     } else if (offTheGround(core)) return
-    else pig.heading += turn * TURN_SPEED * seconds
+    else {
+      pig.heading += turn * TURN_SPEED * seconds
+      // A committed clip, a get-up's, plays out first.
+      if (stepsRound(core, pig) && !anim.animating(pig)) anim.drive(pig, ANIM.TURN, turn, seconds)
+    }
     // The camera and the legs read the walk's own heading in the beats that drive
     // nobody.
     state.loco.heading = pig.heading
@@ -45,18 +49,20 @@ export const createGunner = (core: BattleCore): Gunner => ({
 })
 
 /**
- * What a pig its burst turns wears: clip 4, TURN, run at the turn's share of a held
- * key's, backwards for a turn to the left (0x46C36F..0x46C406, reached from the
- * update after each turn, 0x46D55C). False when the burst turns it not at all.
+ * Whether the turn of a burst moves the pig's feet: clip 4, TURN, run at the turn's
+ * share of a held key's, backwards for a turn to the left (0x46C36F..0x46C406,
+ * reached from the update after each turn, 0x46D55C).
  *
- * Not in the water or off the ground, where that arm puts no clip on
- * (0x46C39B..0x46C3B7), nor in a mount, whose pig's update runs none (0x46E112).
+ * Not in the water, where a wet point with the feet down puts no clip on
+ * (0x46C39B..0x46C3B7), nor off the ground, nor in a mount: there `Pig::Turn` hands
+ * the request to the mount and raises no bit for the pig (0x46AF4C..0x46AF6C). The
+ * held view of a gun would stop it too, camera mode 0x0E (0x46C388..0x46C395), but
+ * the press has put the camera in mode 4 (0x46946D..0x469477).
  */
-export const dressBurst = (core: BattleCore, pig: Pig): boolean => {
-  const { anim, shots, indoors, state } = core
-  const request = shots.turning(pig.id)
-  if (request === 0 || indoors.holdsBody(pig) || offTheGround(core) || state.loco.swimming) return false
-  anim.setClip(pig, ANIM.TURN)
-  anim.pace(pig, request / TURN_REQUEST)
-  return true
-}
+const stepsRound = (core: BattleCore, pig: Pig): boolean =>
+  !core.indoors.holdsBody(pig) && !offTheGround(core) && !core.state.loco.swimming
+
+/** True while its burst has the pig's clip, which `Gunner.turn` puts on and moves:
+ * nothing else is to dress it then. */
+export const dressBurst = (core: BattleCore, pig: Pig): boolean =>
+  core.shots.turning(pig.id) !== 0 && stepsRound(core, pig)

@@ -38,10 +38,12 @@ const PILLBOX_FLAME = 46
 
 const BONES = 15
 const CLIP_FRAMES = 20
-const CLIPS: ClipFrames[] = Array.from({ length: 100 }, () => ({
-  frameCount: CLIP_FRAMES,
-  rotations: new Float32Array(CLIP_FRAMES * BONES * 3)
-}))
+/** Clip 4, the turn on the spot, as the library has it. */
+const TURN_FRAMES = 13
+const CLIPS: ClipFrames[] = Array.from({ length: 100 }, (_, clip) => {
+  const frameCount = clip === ANIM.TURN ? TURN_FRAMES : CLIP_FRAMES
+  return { frameCount, rotations: new Float32Array(frameCount * BONES * 3) }
+})
 /** The hands are held over the ground, so the rounds are born clear of it. */
 const SKELETON: Bone[] = Array.from({ length: BONES }, (_, bone) => (bone === 0 ? { parentIndex: -1, x: 0, y: 0, z: 0 } : { parentIndex: 0, x: 0, y: -400, z: 0 }))
 
@@ -385,6 +387,33 @@ test('the sweeping pig wears clip 4, backwards to the left and forwards to the r
   expect(at1(55) - at1(25)).toBeCloseTo((30 * 9) / 32, 0)
   expect(at1(95) - at1(65)).toBeCloseTo((-30 * 9) / 32, 0)
 })
+
+for (const [name, skill, falls] of [
+  ['9 MACHINE GUN', MACHINE_GUN, [[4, 1], [40, 1], [41, 2]]],
+  ['10 HEAVY M-GUN', HEAVY_M_GUN, [[4, 1], [40, 1], [41, 2]]],
+  ['14 FLAME THROWER', FLAME_THROWER, [[4, 1], [40, 1], [41, 2], [86, 1]]]
+] as const) {
+  test(`${name}'s sweep is heard: its footfalls go by the backward rule to the end`, { tag: '@nodata' }, () => {
+    const at = scene(skill)
+    const heard: (readonly [number, number])[] = []
+    let read = at.heard.length
+    press(at, (frame) => {
+      // The hooves are read ahead of the rounds, so off the step before. The exe's
+      // updates are counted from the one that puts the clip on, a frame after the
+      // fuse ran out: the turn's bit waits for the next update.
+      const update = Math.floor(frame - STEP_SECONDS / FRAME_SECONDS + 1e-6) - 1
+      for (const event of at.heard.slice(read)) {
+        if (event.kind === 'stepped' && event.pig === at.pig.id) heard.push([update, event.foot])
+      }
+      read = at.heard.length
+    })
+    // exe: weapons/fire/burst.md § What is heard of it, 0x473350 and 0x4735C0 run on
+    // clip 4's rows — the start to the left leaves the rate at -1 (0x46C3C6), so the
+    // rows come last first, each at or under its phase (0x473431..0x473465): two
+    // updates running after the wrap, and none at 1890 and 3780 on the way up.
+    expect(heard).toEqual(falls)
+  })
+}
 
 test('the rifle\'s kick turns no pig: it does not wear the turn', { tag: '@nodata' }, () => {
   const at = scene(RIFLE_BURST)

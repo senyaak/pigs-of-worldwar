@@ -35,7 +35,7 @@
 //
 // Pure, like the rest of lib/game: clips in, rows out.
 
-import type { Anim } from './anim'
+import type { Anim, Driven } from './anim'
 import { CLIP_FPS } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
@@ -67,6 +67,37 @@ export function createKeyCursor<Row extends KeyRow>(
    * which REVISION it belonged to, so a restarted clip starts over rather
    * than picking up where the last one stopped (lib/game/anim.ts). */
   const cursors = new Map<number, { revision: number; phase: number }>()
+  /** …and of a clip that is DRIVEN (`Anim.drive`), the exe's own row index and
+   * the pass and the move it stands at. */
+  const drives = new Map<number, { revision: number; moves: number; pass: number; next: number }>()
+
+  /**
+   * The exe's pump over a driven clip, a row a move. A clip put on to run backwards
+   * takes its rows BACKWARDS whichever way it is moved, since the direction is the
+   * rate its start left (0x473356..0x473367): the last row first, each as soon as
+   * the cursor is at or UNDER its phase (0x473431..0x473465). One put on forwards
+   * takes them so only on a move back. A wrap starts the rows over after that
+   * move's own pump (0x46C40B..0x46C63A), so the next move is the first to see them.
+   */
+  const pumpDriven = (pig: Pig, revision: number, driven: Driven, rows: readonly Row[], lap: number): Row[] => {
+    const at = (driven.at / lap) * PHASE_UNITS
+    const pass = Math.floor(at / PHASE_UNITS)
+    const was = drives.get(pig.id)
+    const index = was && was.revision === revision ? was : { revision, moves: 0, pass: driven.backwards ? -1 : 0, next: 0 }
+    drives.set(pig.id, index)
+    if (driven.moves === index.moves) return []
+    index.moves = driven.moves
+    const cursor = at - index.pass * PHASE_UNITS
+    const back = driven.backwards || driven.rate < 0
+    const due = index.next < rows.length ? rows[back ? rows.length - 1 - index.next : index.next] : null
+    const fired = due !== null && (back ? cursor <= due.phase : cursor >= due.phase) ? [due] : []
+    index.next += fired.length
+    if (pass !== index.pass) {
+      index.pass = pass
+      index.next = 0
+    }
+    return fired
+  }
 
   return {
     crossed(pig) {
@@ -74,10 +105,12 @@ export function createKeyCursor<Row extends KeyRow>(
       const rows = rowsOf(worn.index)
       if (!rows.length || worn.index === null || pig.gone) {
         cursors.delete(pig.id)
+        drives.delete(pig.id)
         return []
       }
       const frames = clips[worn.index]?.frameCount ?? 0
       if (frames <= 0 || anim.held(pig)) return []
+      if (worn.driven !== null) return pumpDriven(pig, worn.revision, worn.driven, rows, frames / CLIP_FPS)
 
       // Absolute phase: it climbs past 4096 with every lap of a looping clip,
       // so a walk cycle's two steps come round again without any wrap
@@ -93,15 +126,6 @@ export function createKeyCursor<Row extends KeyRow>(
       // first step — is fired on the frame the clip starts.
       const before = was && was.revision === worn.revision ? was.phase : -1
       cursors.set(pig.id, { revision: worn.revision, phase: now })
-
-      // Run BACKWARDS (`Anim.pace`), a row fires as the cursor comes down to it
-      // (0x473431..0x473465).
-      if (now < before) {
-        return rows.filter((row) => {
-          const lapsIn = Math.ceil((now - row.phase) / PHASE_UNITS)
-          return row.phase + lapsIn * PHASE_UNITS < before
-        })
-      }
 
       // Never look back further than one lap. A frame that swallowed a whole
       // cycle (a stall, a warp) owes at most one of each row, not a burst.

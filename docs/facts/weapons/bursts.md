@@ -72,8 +72,19 @@
   turned (0x46AF3E) nor kicked until it is back on its feet.
 - `[exe]` **The pig a burst turns wears clip 4**, the turn on the spot, backwards
   while it goes left and forwards while it goes right, at 9/32 of the speed a held
-  key plays it. In the water the clip it wears stays.
+  key plays it. In the water the clip it wears stays. A pig in a pillbox shuffles
+  nothing: its turn goes to the box (0x46AF4C..0x46AF6C). Nor does the held view of
+  a gun, which stops the clip (0x46C388..0x46C395), stand in a burst's way: the
+  press puts the camera elsewhere (0x46946D).
   `weapons/fire/burst.md` § What the pig wears, 0x46C36F..0x46C406.
+- `[exe]` **The sweep's footfalls go by the backward rule to its end.** The clip was
+  put on to run backwards and nothing changes that while the burst runs (0x46C3C6,
+  0x471F0A, 0x473356..0x473367), so on the way right too the last footfall comes
+  first, each as soon as the cursor is at or under its phase. Heard: one early in the
+  wind-up, two on two frames running halfway through the rounds of 9 and 10, and for
+  14 one more late in its way back left. `weapons/fire/burst.md` § What is heard of
+  it. Built as `Anim.drive` (lib/game/anim.ts) and the driven clip's pump
+  (lib/game/keyFrames.ts).
 
   Built as `Cadence.kick` and `Cadence.turns` (lib/game/projectile.ts), counted
   out in lib/game/bullets.ts and done to the pig in lib/game/battle/burst.ts; a
