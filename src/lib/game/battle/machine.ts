@@ -47,6 +47,13 @@ export const takeAnswer = (core: BattleCore, pig: Pig, step: number): boolean =>
     order: decided,
     thought: decision.thought
   })
+  // **THE EXE CRASHES HERE** (lib/game/exeFault.ts): no order to carry out, and
+  // no battle after this step (`BattleState.faulted`).
+  if (decided.kind === 'exeFault') {
+    state.faulted = true
+    emit({ kind: 'exeFaulted', pig: pig.id, name: pig.name, fault: decided.fault })
+    return true
+  }
   if (typeof process !== 'undefined' && process.env?.AI_LOG === '1') {
     console.log(
       `[ai] ${pig.name} @${Math.round(pig.position.x)},${Math.round(pig.position.z)} y=${Math.round(pig.position.y)} h=${pig.heading.toFixed(2)} hp=${pig.health} prev=${previous}${refusal ? `(${refusal})` : ''} -> ${JSON.stringify(decided)}`

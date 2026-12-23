@@ -13,7 +13,8 @@
 // - the PANEL ARMS drift down from above, the slow one;
 // - the PIG on its turntable pops up from below;
 // - and the CONSOLE waits for the rack: it rises from below only once both of
-//   the rack's numbers are home (0x4241D8..0x4241E2), rattling the cog.
+//   the rack's numbers are home (0x4241D8..0x4241E2), rattling the cog and
+//   throwing sparks while it is fast.
 //
 // Leaving for a screen outside the family (0x425663, then 0x4257D1) the
 // console drops and the pig sinks; only once the pig is gone do the arms,
@@ -82,6 +83,10 @@ const CONSOLE_CLEAR = 150
  * of reach (0x41B449); playing sound 5 zeroes it (0x420071). */
 const RUMBLE_PARKED = 1000
 
+/** The console throws sparks on a tick its velocity cell `[0x512C34]` is below
+ * this, signed: up is negative (0x424241). */
+const SPARKS_BELOW = -2
+
 export interface KindTwoDrive {
   /** One frontend tick: the update arm while arriving or here, the leave arm
    * while leaving. */
@@ -95,6 +100,9 @@ export interface KindTwoDrive {
   leave(): void
   /** Whether sound 5, the cog, plays this tick — at volume 20. */
   rumbled(): boolean
+  /** Whether the console throws its sparks this tick (ui/particles/sparks.ts):
+   * it rose faster than 2. Never on the leave, whose arm throws none. */
+  sparked(): boolean
   /** The six numbers as they stand, in the frontend's own units. */
   cells(): KindTwoCells
 }
@@ -125,6 +133,7 @@ export function kindTwoDrive(pigShown: boolean): KindTwoDrive {
   let phase: KindTwoPhase = 'here'
   let rumble = RUMBLE_PARKED
   let rumbledThisTick = false
+  let sparkedThisTick = false
 
   /** The counter steps and, past `period`, the cog plays and zeroes it. */
   const rattle = (period: number, gate: boolean): boolean => {
@@ -153,6 +162,9 @@ export function kindTwoDrive(pigShown: boolean): KindTwoDrive {
       // moving at all (0x424209..0x42423E).
       const speed = Math.abs(console_.velocity)
       rumbledThisTick = rattle(Math.max(1, 8 - speed), speed > 0)
+      // …and the sparks after it, off the speed this tick's step has just
+      // left in the cell (0x424204, 0x424241).
+      sparkedThisTick = console_.velocity < SPARKS_BELOW
       if (settled && phase === 'arriving') phase = 'here'
     }
     springSilent(zeroed(pig), PIG_HOME, PIG_IN)
@@ -190,6 +202,7 @@ export function kindTwoDrive(pigShown: boolean): KindTwoDrive {
   return {
     tick() {
       rumbledThisTick = false
+      sparkedThisTick = false
       if (phase === 'arriving' || phase === 'here') arrive()
       else if (phase === 'leaving') depart()
     },
@@ -224,6 +237,7 @@ export function kindTwoDrive(pigShown: boolean): KindTwoDrive {
       phase = 'leaving'
     },
     rumbled: () => rumbledThisTick,
+    sparked: () => sparkedThisTick,
     cells: () => ({
       console: console_.value,
       arms: arms.value,

@@ -57,4 +57,5 @@ write saves back — throws instead: the next write would replace what is there
 with nothing. Where the owner decided a loss is acceptable, the loss is
 reported.
 
-Bringing a project to this rule is the `failures-pass` skill.
+Bringing a project to this rule is the `failures-pass` skill of the
+`senyaak-skills` plugin (`senyaak/claude-skills`).

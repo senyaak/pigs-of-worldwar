@@ -15,7 +15,8 @@
 // battle's animals for a bird's wings (lib/game/animalFlock.ts); the brain for
 // the guided missile's pitch (lib/game/guidedPatch.ts); a network battle's
 // records for the flush's slot (lib/game/network/records.ts) and its
-// departures for the line's draw (lib/game/battle/departure.ts).
+// departures for the line's draw (lib/game/battle/departure.ts); the brain for
+// its re-think with nobody to target (lib/game/grunt.ts).
 
 /** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
 export interface Patches {
@@ -90,6 +91,12 @@ export interface Patches {
    * noticed alone, and the machines' battles part.
    */
   readonly departureDraw: boolean
+  /**
+   * **A computer pig that thinks again with nobody left to target skips its
+   * turn** (lib/game/grunt.ts, `rethinkFresh`), where the exe reads the state of
+   * a target that is not there and the program ends (lib/game/exeFault.ts).
+   */
+  readonly rethinkTarget: boolean
 }
 
 /** The shipped game: every patch off, the exe as it is. */
@@ -104,5 +111,6 @@ export const SHIPPED_PATCHES: Patches = {
   birdWings: false,
   guidedPitch: false,
   flushSlot: false,
-  departureDraw: false
+  departureDraw: false,
+  rethinkTarget: false
 }

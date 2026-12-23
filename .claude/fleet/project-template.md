@@ -2,8 +2,10 @@
 owner: <github login>
 base: <base branch, e.g. master>
 repos: [<owner>/<repo>]
-kinds: [build, test, bug]
+kinds: [spec, build, test, bug]
 # cloud: fleet   (optional: a cloud session, CLAUDE_CODE_REMOTE=true, is a fleet session)
+# models: opus   (optional: every role on this model; or [developer => opus] for some)
+# queued: [<command words> => <what to run instead>]   (optional: runs that go through a queue)
 ---
 
 # This project's fleet
@@ -15,7 +17,9 @@ so in one line. The front matter above is the same facts in a form
 `fleet.mjs doctor` reads: it checks each repo and creates the labels the
 roles use. `cloud: fleet`, when set, makes every cloud session of the
 project a fleet session for the guard (`.claude/fleet/guard.md` § In a fleet
-session); without it a cloud session is an owner session. This file is the
+session); without it a cloud session is an owner session. `queued` names the
+runs the guard sends to the project's queue (`.claude/fleet/guard.md` § In
+every session of the project). This file is the
 project's own: the installer writes it once from
 `.claude/fleet/project-template.md` and never touches it again; `doctor` says
 which sections still hold the template's text.
@@ -33,8 +37,9 @@ and PRs live there, where questions to the owner (`needs-owner`) and
 
 ## Kinds
 
-The issue kinds and the role that takes each. The shared roles are `planner`,
-`developer`, `reviewer` (with the merger); a role of this project's own is a
+The issue kinds and the role that takes each. `spec` is the architect's: with
+it, nothing is built that no behaviour spec describes. The shared roles are
+`planner`, `architect`, `developer`, `reviewer` (with the merger); a role of this project's own is a
 file in `.claude/agents/` and is named here.
 
 ## Sources

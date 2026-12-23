@@ -94,7 +94,7 @@ export function ejectWho(aboard: readonly Pig['id'][], acting: Pig['id']): Pig['
 }
 
 export interface EjectParts {
-  indoors: Pick<Indoors, 'inside' | 'aboard' | 'leave' | 'doorScan' | 'all' | 'list' | 'settle'>
+  indoors: Pick<Indoors, 'inside' | 'aboard' | 'leave' | 'doorScan' | 'mount' | 'list' | 'settle'>
   /** Every pig on the map. */
   pigs: () => Pig[]
   query: TerrainQuery
@@ -140,8 +140,8 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
   const phantomIn = (pig: Pig, carrier: Building): boolean => {
     const named = indoors.doorScan(pig).vehicle
     if (named === null) return false
-    const mount = indoors.all().find((one) => one.id === named)
-    if (mount === undefined) throw new Error(`eject: pig ${pig.id} names vehicle ${named}, which is off the map`)
+    const mount = indoors.mount(named)
+    if (mount === null) throw new Error(`eject: pig ${pig.id} names vehicle ${named}, which is off the map`)
     const loco = createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
       y: pig.position.y,
       obstruction: parts.way(pig)
