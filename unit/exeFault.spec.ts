@@ -29,7 +29,7 @@ const saying = (order: Order): BrainPort => {
     answer: () => {
       if (!asked) return null
       asked = false
-      return { order, thought: null, lateDroppable: false }
+      return { order, thought: null, lateDroppable: false, replan: null }
     },
     drop: () => {},
     reset: () => {},

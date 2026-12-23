@@ -198,9 +198,9 @@ const firesOnce = (aim: FireAim): BrainPort => {
     ask: () => {},
     thinking: () => false,
     answer: () => {
-      if (given) return { order: { kind: 'watch' }, thought: null, lateDroppable: false }
+      if (given) return { order: { kind: 'watch' }, thought: null, lateDroppable: false, replan: null }
       given = true
-      return { order: { kind: 'shoot', aim, wait: true, target: null, coin: null }, thought: null, lateDroppable: false }
+      return { order: { kind: 'shoot', aim, wait: true, target: null, coin: null }, thought: null, lateDroppable: false, replan: null }
     },
     drop: () => {},
     reset: () => {},
