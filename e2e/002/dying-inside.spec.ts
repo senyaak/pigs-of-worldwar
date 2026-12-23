@@ -70,10 +70,11 @@ const look = (page: Page, pig: number): Promise<{ drawn: boolean; shadow: boolea
   }, pig)
 
 /** The share of a grid of pixels of a look at `at`, from close by, that the pigs
- * change. Scene world space, y up. */
-const pigsIn = (page: Page, at: Spot): Promise<number> =>
+ * change. Scene world space, y up. `shown` puts the hidden pigs in the first of
+ * the two pictures: what the look would find if the battle drew them. */
+const pigsIn = (page: Page, at: Spot, shown = false): Promise<number> =>
   page.evaluate(
-    ({ eye, at, same }) => {
+    ({ eye, at, same, shown }) => {
       const { debug } = (window as unknown as InsideWindow).pow
       const { width, height } = debug.lensFrom(eye, at)
       const spots: [number, number][] = []
@@ -84,6 +85,7 @@ const pigsIn = (page: Page, at: Spot): Promise<number> =>
       }
       // The frame as the battle drew it first: `paintPigs(true)` would show a pig
       // the battle hides. The next frame puts the rest back.
+      if (shown) debug.paintPigs(true)
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintPigs(false)
       const bare = debug.pixelsFrom(eye, at, spots)
@@ -93,10 +95,12 @@ const pigsIn = (page: Page, at: Spot): Promise<number> =>
       )
       return changed.length / spots.length
     },
-    { eye: { x: at.x + 150, y: at.y + 60, z: at.z + 150 }, at, same: SAME }
+    { eye: { x: at.x + 150, y: at.y + 60, z: at.z + 150 }, at, same: SAME, shown }
   )
 
+/** The battle's own picture: a frame on, so that the lens of a look is off the canvas. */
 const shot = async (page: Page, name: string): Promise<void> => {
+  await advance(page, 40)
   const file = test.info().outputPath(name)
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, await page.screenshot())
@@ -164,6 +168,7 @@ for (const name of ['PILLBOX', 'TANK']) {
       expect(await pigsIn(page, middle), `${when}: in the picture`).toBe(0)
     }
     await unseen('just dead')
+    expect(await pigsIn(page, middle, true), 'the look would find it').toBeGreaterThan(0.1)
     // The turn ends at once, and its pass cuts to it (0x4977A7).
     await advanceUntil(page, 'the camera on it', async () => (await look(page, id)).view === 'cut', 10_000)
     await advance(page, 400)
