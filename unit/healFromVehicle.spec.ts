@@ -32,6 +32,7 @@ import { lobCentre } from '../src/lib/game/lobFlight'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import { mountCentre } from '../src/lib/game/mountCentre'
 import { overlap } from '../src/lib/game/orientedBox'
+import { createOwnAim } from '../src/lib/game/ownAim'
 import { pigBoxOn } from '../src/lib/game/pigBox'
 import { SKILL } from '../src/lib/game/skills'
 import { HULL_SHAPES } from '../src/lib/game/vehicles'
@@ -496,17 +497,39 @@ test.describe('#867 R4: the MEDIC DART and the MEDICINE BALL from a vehicle', ()
     expect(dartClimb(one)).toBeCloseTo(raised, 4)
   })
 
-  test('a charge laid leaves its 45 degrees too', { tag: '@nodata' }, () => {
+  test('a charge laid leaves the pig’s aim level', { tag: '@nodata' }, () => {
     const one = scene({ medic: { x: 0, z: -9000 } })
     one.take(TNT, 2)
     one.press()
     nextTurn(one)
     one.seat(one.medic)
-    // exe: 0x47B423..0x47B42A — the arm takes the weapon out of the hand whatever is
-    // left; its draw had put the aim to 0x200, as every skill's that is not a gun's
-    // (0x469132..0x469146).
-    expect(dartClimb(one)).toBeCloseTo(DEGREES_45, 4)
+    // exe: 0x46E7C6..0x46E7EE → 0x46A942 — the end of the draw levels the aim of a
+    // weapon whose record does not aim, so the arm that takes the charge out of the hand
+    // (0x47B423..0x47B42A) leaves 0 (`weapons/draw-end-aim.py`).
+    expect(dartClimb(one)).toBeCloseTo(0, 4)
   })
+
+  for (const { skill, aim } of [
+    // exe: `weapons/draw-end-aim.py` — what 0x46A7F0 leaves at the end of each draw.
+    { skill: 33, aim: 0x200 },
+    { skill: 19, aim: 0x200 },
+    { skill: 17, aim: 0 },
+    { skill: 35, aim: 0 },
+    { skill: 36, aim: 0 },
+    { skill: 37, aim: 0 },
+    { skill: 38, aim: 0 },
+    { skill: 52, aim: 0 },
+    { skill: 58, aim: 0 },
+    { skill: 59, aim: 0 }
+  ])
+    test(`skill ${skill} drawn on foot puts the pig's own aim to ${aim}`, { tag: '@nodata' }, () => {
+      const own = createOwnAim()
+      const pig = scene({}).medic
+      own.draw(pig, skill, false)
+      // Taken out of the hand by its own use, it leaves the aim there.
+      own.letGo(pig)
+      expect(own.of(pig)).toBe(aim)
+    })
 
   test.describe('the dart and its own tank', () => {
     /** A dart fired with the pitch key held so many steps first, till it ends or is

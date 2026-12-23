@@ -117,8 +117,9 @@
 
 - `[exe]` **The pig's own aim outlives its seat, and is not the gun's.** One byte
   says whether the weapon is out, `[pig+0x2FD]`, and one angle is the pig's,
-  `[pig+0x304]`. A draw on foot sets the angle, level for a gun and 45° up for the
-  rest, and a put-away on foot levels it; in a vehicle the draw lifts the gun to 45°
+  `[pig+0x304]`. A draw on foot sets the angle, 45° up for a thrown weapon and level
+  for a gun and for all that does not aim (0x46E7C6..0x46E7EE → 0x46A942,
+  `weapons/draw-end-aim.py`), and a put-away on foot levels it; in a vehicle the draw lifts the gun to 45°
   and the put-away lowers it, and neither writes the pig's angle. The pitch keys
   move both by the same change (0x46A821, 0x46A8B6). So the first round a pig fires
   after getting in level leaves 45° under the gun it was aimed with, and one after
@@ -132,7 +133,8 @@
   after it asks for that byte and leaves (0x46915C, 0x4692B6): the gun stays where it
   was, into later turns, until a weapon drawn in that vehicle is put away. On foot
   the pig's own angle stays the same way, and is carried in. A charge laid, a turn's
-  second mine and the calls of 58 and 59 do as much. The last dart's put-away finds
+  second mine and the calls of 58 and 59 take the weapon out of the hand too, but the
+  pig's angle is level under them since the draw. The last dart's put-away finds
   the weapon out, and lowers the gun in the step it is fired (0x46A4CB..0x46A4FB); a
   mount's own shells do the same, and the pillbox's 45 and 46 at the end of the burst
   (0x479E96..0x479EC3). `weapons/heal-from-vehicle.md` § The clip runs in the vehicle.
