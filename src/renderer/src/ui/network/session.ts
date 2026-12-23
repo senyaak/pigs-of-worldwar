@@ -27,6 +27,7 @@ import { DARK_LAMPS, MOST_PLAYERS, PLAYERS_EVERY_MS, bySlot, setLamp, startable 
 import type { Lamps } from '../../../../lib/game/network/lobby'
 import { EMPTY_LOG, addMessage, heardName } from '../../../../lib/game/network/chatLog'
 import type { ChatLog } from '../../../../lib/game/network/chatLog'
+import { readStart } from '../../../../lib/game/network/startBlock'
 import { SaidKind } from '../../../../lib/game/network/wire'
 import type { NetEvent, NetPlayer, PlayerId, Said, StartBlock, TeamRecord } from '../../../../lib/game/network/wire'
 import { keepApart } from '../../../../lib/game/network/side'
@@ -101,7 +102,7 @@ export interface NetSession {
   leftPlayers(): void
   /** The host's TAB (0x42EAF0): the players asked for, then the start, or
    * nothing. */
-  tab(seed: number, map: string, deathMatch: boolean): Promise<boolean>
+  tab(block: StartBlock): Promise<boolean>
   /** The battle over: the next start is taken again (0x461920), and the host
    * opens the game to joiners (0x47E49F..0x47E4A1). */
   afterBattle(): void
@@ -191,7 +192,12 @@ export function createNetSession(handlers: {
   /** The host's start, at a joiner. Every player's record is read afresh as it
    * arrives (0x42EC67, 0x42ECA6..0x42ECB4), not as the last poll left it: the
    * host's own, set as it came to NETWORK: PLAYERS, may be younger. */
-  const heardStart = (block: StartBlock): void => {
+  const heardStart = (said: unknown): void => {
+    const block = readStart(said)
+    if (block === null) {
+      console.warn('a network start whose block is none this machine can read: not started')
+      return
+    }
     if (listed === null) {
       console.warn('a network start with no game joined, or left meanwhile: not started')
       return
@@ -307,13 +313,12 @@ export function createNetSession(handlers: {
       void api.say({ kind: SaidKind.NotReady })
       lamps = setLamp(lamps, slotOf(ownId), false)
     },
-    async tab(seed, map, deathMatch) {
+    async tab(block) {
       if (!hosting) return false
       // The players are asked for first (0x42EAFE..0x42EB16): the army a
       // joiner set a moment ago is in the start.
       await refresh()
       if (!startable(Math.min(players.length, MOST_PLAYERS), lamps) || sidesNow() === null) return false
-      const block: StartBlock = { map, deathMatch, seed }
       // Closed to joiners, then the block to every machine (0x4613F0), then
       // this machine's own start (0x42EBCA..0x42EBD1).
       void api.setOpen(false)

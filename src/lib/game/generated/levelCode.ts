@@ -103,7 +103,9 @@ export function tenth(rand: CrtRand): number {
  * before it left there (`frontend/level-code.md` § From a code) — 3 after a
  * code's 0x41A710 (`mov ecx, 3` at 0x41A7B9), 26 after CUSTOM's 0x41A7D0 on one
  * machine, the divisor of the fresh code it ends on (`mov ecx, 0x1a` at
- * 0x41A685, 0x41A89E).
+ * 0x41A685, 0x41A89E). In a network game 0x41A7D0 makes no code, and leaves the
+ * parameter of the large objects there instead (0x41A86A..0x41A88B;
+ * `launchFromStart`).
  */
 export enum SecondHash {
   AfterCode = 3,
@@ -111,7 +113,7 @@ export enum SecondHash {
 }
 
 /** The stream the generator starts from: the code hashed from `ecx` (0x41A507 → 0x41A6A0). */
-export const seedFromCode = (code: string, ecx: SecondHash): CrtRand['state'] => hashed(codeGlyphs(code), ecx).state
+export const seedFromCode = (code: string, ecx: number): CrtRand['state'] => hashed(codeGlyphs(code), ecx).state
 
 /** Draws a fresh code throws away before its letters (`mov esi, 0x31`, 0x41A669..0x41A674). */
 const FRESH_DISCARDS = 0x31

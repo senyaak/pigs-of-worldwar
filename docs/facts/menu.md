@@ -364,15 +364,15 @@
   at 50 (0x42B6D0, 0x42B96D..0x42B9E4); SELECT on GENERATE opens the PLAYER
   screens for a custom level (0x42CAB5..0x42CAD2). The rows stand from one
   visit to the next. BACK on record 46 goes to the items with 46 beside
-  GENERATE until the lit item moves. START GAME then launches the level
+  GENERATE until the lit item moves. BACK from the first side's PLAYER screen
+  is RANDOM GENERATED LEVEL again
+  ([multi-player-setup.md](multi-player-setup.md)). START GAME launches the level
   ([generated-level.md](generated-level.md)). `lib/game/generateItems.ts`,
   `lib/game/generated/customLevel.ts`, `lib/game/levelSelect.ts`,
   `ui/levelSelect.ts`, `ui/nameScreen.ts`; specs `unit/generateLevel.spec.ts`,
   `e2e/001/generate-level.spec.ts`.
 - `[gap]` **What GENERATE's screens do not do yet.** The click record 46's
   arrival makes, two from DEATHMATCH-CUSTOM: senyaak/pigs-of-worldwar#924.
-  The level source going back to listed whenever the level select shows
-  again: senyaak/pigs-of-worldwar#925.
 - `[exe]` **LEVEL SETUP has FIELD CONDITIONS beside it**, record 17's six
   rows, which SELECT goes into ([field-conditions.md](field-conditions.md)).
   DEATH MATCH plays the score game ([death-match.md](death-match.md)).
