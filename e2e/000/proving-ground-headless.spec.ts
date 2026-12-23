@@ -383,17 +383,35 @@ function intoTheTurn({ engine, game }: Stepped): void {
 }
 
 /**
+ * The pig stood back from the crate row, before a charge goes off at its feet. The
+ * row is a stride in front of its marker, inside the charge's 2048, and a crate a
+ * blast brings under a point goes up in one of its own (exe:
+ * objects/pickup-damage.md, 0x4647DB..0x464801): 30 points and full damage out to
+ * 512 (0x48CC33), with the next crate 480 on, so the whole row goes and hurts and
+ * throws the same dummies again. These tests are about the one blow.
+ */
+const CLEAR_OF_THE_ROW = 3000
+function backFromTheRow({ engine, game }: Stepped): void {
+  const pig = game.currentPig
+  engine.battle.warp(pig.position.x - CLEAR_OF_THE_ROW, pig.position.z, pig.heading)
+}
+/** …and that it was: no crate went up. */
+const cratesUp = (heard: BattleEvent[]): BattleEvent[] => heard.filter((event) => event.kind === 'crateBurst')
+
+/**
  * A real charge at the acting pig's feet, with `victims` stood round it — TNT is
  * fifty points and full damage out to 512 (lib/game/grenade.ts, row 37). Each
  * also faces somewhere else, so where it comes back to is not where it was hit.
  * The pig is given the health to outlive its own charge: it is not the subject.
+ * The blast throws the pig straight back, so nobody stands there: each of them
+ * flies on its own, and two that touch are another subject (#1736).
  */
 function plantAmong({ engine, game }: Stepped, victims: Pig[], radius: number): void {
   const pig = game.currentPig
   pig.health = 1000
   const { x, z } = pig.position
   victims.forEach((victim, index) => {
-    const bearing = (index / victims.length) * 2 * Math.PI
+    const bearing = Math.PI / 4 + (index / victims.length) * 2 * Math.PI
     const at = { x: x + Math.cos(bearing) * radius, z: z + Math.sin(bearing) * radius }
     victim.position = { x: at.x, y: restingY(engine.query, at.x, at.z), z: at.z }
     victim.heading += 1
@@ -428,8 +446,10 @@ test('a dummy killed by a real blow dies its whole death, and at the next turn i
   const started = standing(victim)
   intoTheTurn(battle)
 
+  backFromTheRow(battle)
   killWithACharge(battle, [victim])
   toNextTurn(battle, 'the turn is handed over')
+  expect(cratesUp(heard)).toEqual([])
 
   // The death is not cut short: the clip, then the bang and the boots
   // (0x46f732, lib/game/corpses.ts), and only then back up, ahead of the card.
@@ -461,12 +481,14 @@ test('all four killed in one turn: the battle carries on, and all four are up at
   const started = dummies.map(standing)
   intoTheTurn(battle)
 
+  backFromTheRow(battle)
   killWithACharge(battle, dummies)
   const killed = (): number => heard.filter((event) => event.kind === 'killed').length
   stepUntil(battle, () => killed() === dummies.length, 'the charge kills all four')
   expect(dummies.every(isDead), 'in the one turn').toBe(true)
 
   toNextTurn(battle, 'the turn is handed over')
+  expect(cratesUp(heard)).toEqual([])
   expect(heard.filter((event) => event.kind === 'missionOver')).toEqual([])
   expect(battle.engine.battle.view().ending).toBeNull()
   expect(dummies.map((dummy) => dummy.health)).toEqual(dummies.map((dummy) => maxHealthFor(dummy.record)))
@@ -482,6 +504,7 @@ test('deaths not finished when a turn starts: nobody is up yet and nothing is wo
   const started = dummies.map(standing)
   intoTheTurn(battle)
 
+  backFromTheRow(battle)
   killWithACharge(battle, dummies)
   // The end of a turn kills and clears its pigs one by one (lib/game/battle/
   // hurtWatch.ts), so a turn only starts on top of one through this door, which
@@ -493,6 +516,7 @@ test('deaths not finished when a turn starts: nobody is up yet and nothing is wo
       engine.battle.view().walkAway !== null && dummies.every((dummy) => dummy.health < 1) && engine.tumbles.live() === 0,
     'the charge has gone off inside the beat, and they have landed'
   )
+  expect(cratesUp(heard)).toEqual([])
   expect(dummies.some(isDead)).toBe(false)
   const begun = turnsBegun(heard).length
   engine.battle.cutTurnBeat()
@@ -559,6 +583,7 @@ test('a dummy only wounded keeps its wounds and stays where the blow left it', a
   const started = standing(victim)
   intoTheTurn(battle)
 
+  backFromTheRow(battle)
   // Past the charge's core: a share of its fifty, on a grunt's fifty.
   plantAmong(battle, [victim], 1500)
   let health = victim.health
@@ -575,6 +600,7 @@ test('a dummy only wounded keeps its wounds and stays where the blow left it', a
     'the turn is handed over'
   )
 
+  expect(cratesUp(heard)).toEqual([])
   expect(health, 'it was hurt').toBeLessThan(maxHealthFor(victim.record))
   expect(isDead(victim), 'not killed').toBe(false)
   expect(left).not.toEqual(started)
