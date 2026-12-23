@@ -108,7 +108,7 @@ export interface DebugHooks {
      * (lib/game/battle/selection.ts). */
     selecting: boolean
   }
-  /** What the acting pig is carrying, in pickup order — skill id, name and
+  /** What the acting pig is carrying, rising by skill — skill id, name and
    * amount, where −1 means unlimited (lib/game/inventory.ts). */
   carrying(): { skill: number; name: string; amount: number }[]
   /** The skill in hand, chosen out of the menu, or null. */
@@ -761,12 +761,12 @@ declare global {
         close(): void
       }
       /** THE NEWSPAPER a campaign win prints, put up directly for `nation`
-       * with the win's numbers (ui/newspaper.ts); `ready` says whether its
-       * three bitmaps are in and the next frame draws them. */
+       * with the win's numbers (`paperFor`, lib/game/newspaper.ts); `ready` says
+       * whether its three bitmaps are in and the next frame draws them. */
       paper?: {
         open(
           nation: number,
-          survivors: number,
+          lost: number,
           points: number,
           position: number,
           mapId: number

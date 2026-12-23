@@ -128,8 +128,8 @@ export interface Pig {
    * it may go below nought (lib/game/medalTally.ts).
    */
   medals: number
-  /** What it is carrying: up to fifteen skills, in the order they were
-   * picked up (lib/game/inventory.ts). A pig steps in already holding its
+  /** What it is carrying: up to fifteen skills, in rising skill order
+   * (lib/game/inventory.ts, `resort`). A pig steps in already holding its
    * record's kit (lib/game/kits.ts); the crates top it up. */
   carrying: Slot[]
   /** The skill chosen out of the menu, or null for empty hands. The pig

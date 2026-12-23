@@ -1,5 +1,34 @@
 # The newspaper
 
+- `[exe]` **The photo and the story go by the pigs LOST.** The count is the
+  five front slots that do not hold a 2 after `Team::EndOfMission` (0x450B00,
+  0x450B0A): the pigs gone for good, and the marks an EDIT SQUAD left
+  ([debrief.md](debrief.md)). The table is 0x45CB68, the story turned by the
+  position the win stepped to (`pigmap/notes.md` § The variant):
+
+  | lost | photo | story, by the new position mod 4 |
+  | - | - | - |
+  | 0, two points or more this mission | `pic01` | `text1..4` |
+  | 0, one point or none | `pic02` | `text5..8` |
+  | 1, 2 | `pic03` | `text9..12` |
+  | 3 | `pic04` | `text13..16` |
+  | 4, 5 | `pic05` | `text16..19` |
+
+  The last two fallen get up again, so a win with no marks loses three at the
+  most, and with two down nobody. The last row starts at 16, the exe's slip
+  ([exe-fixes.md](exe-fixes.md)). `paperAfterWin` and `paperFor` in
+  `lib/game/newspaper.ts`; `unit/newspaper.spec.ts` R1.
+- `[exe]` **The points are the award's low byte, read with no sign**
+  (0x484F12, 0x45C724..0x45C72B): an award below nought is `pic01`. The
+  campaign going round clears it before the paper (0x450A56, 0x450A9B), so
+  FINAL won into the next lap with nobody lost is `pic02`.
+- `[exe]` **Six maps have a story of their own, on every win that counts under
+  five** (0x45C808, 0x45CB94), one with nobody lost included: RUMBLE (map 2)
+  `text21`, GUNS (7) `text22`, BAY (16) `text23`, EMPLACE (19) `text24`, FOOT
+  (23) `text25`, FINAL (24) `text26`. The photo stays the count's. Only a win
+  whose five front pigs all still carry an EDIT SQUAD's mark goes without.
+  `unit/newspaper.spec.ts` R2; on the canvas, `e2e/002/first-award.spec.ts`
+  and `e2e/002/campaign-lap.spec.ts`.
 - `[exe]` **The page is the art as it ships, and nothing tints it.** A
   campaign win prints the OWN nation's front page, picked by its skin
   (0x45C852..0x45C871 through `Team::SkinOf`, table 0x4CFA78), blitted

@@ -62,10 +62,10 @@ export function createMountArt(objects: readonly MapObject[], props: MapProps): 
     // barrel's model is stored at the same twice-drawn size and inherits the
     // carrier's scale whole.
     barrel.position.set(row.forward / MODEL_SCALE, -row.up / MODEL_SCALE, 0)
-    // Drawn in the carrier's slot of the fixed order (three/props.ts says why
-    // a record keeps one).
-    barrel.renderOrder = carrier.renderOrder
     carrier.add(barrel)
+    // An object of its own, right behind its carrier on the list
+    // (objects/load-order.md), and in the bucket of its own hinge.
+    props.sorted.fileOn(carrier, barrel)
     barrels.set(object.id, barrel)
   }
 
@@ -122,7 +122,10 @@ export function createMountArt(objects: readonly MapObject[], props: MapProps): 
     dispose() {
       // The geometry and materials are the map's shared ones (three/props.ts
       // owns their teardown); only the hanging is this module's.
-      for (const barrel of barrels.values()) barrel.removeFromParent()
+      for (const barrel of barrels.values()) {
+        barrel.removeFromParent()
+        props.sorted.remove(barrel)
+      }
       barrels.clear()
     }
   }
