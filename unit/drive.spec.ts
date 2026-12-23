@@ -4,6 +4,7 @@
 // `objects/vehicle-collision.md`). A speed is asserted in world units a frame,
 // a frame being `FRAME_SECONDS` (docs/facts/time.md).
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import {
@@ -71,6 +72,7 @@ const bodyParts = {
   airDrops: { live: (): never[] => [] },
   corpses: { playingOut: (): boolean => false, takeSpin: (): number => 0 },
   revival: { revive: () => {} },
+  holds: createLaunchHolds(),
   ejects: { climbingIn: (): boolean => false },
   walkHome: { walking: (): boolean => false }
 }

@@ -172,30 +172,6 @@ export function barrelHinge(centre: Point, turn: Obstacle['turn'], row: BarrelRo
  */
 export const TIP_LIFT = 0x40
 
-/**
- * **How long a fired round passes through its own carrier**, in frames.
- *
- * `[exe]` `objects/barrels.md` § What moves the angle: the emplaced fire arms
- * take the carrier's body out of the physics (`[body+0x44]` bit 0) for the ten
- * frames of `[pig+0x1A2]`, put back when that timer ends (0x476D0F, 0x46D19A).
- * The note calls the reason a guess; what it does is plain — a tank's tip is
- * inside its own hull (67 down a barrel hung 216 forward, in a box reaching 352),
- * and a pillbox tilted up puts its tip inside its own walls, so without this
- * every such round would stop where it was born.
- */
-export const CARRIER_CLEAR_FRAMES = 10
-
-/**
- * Whether a round this many frames old passes through the box it is in: its
- * own carrier's, inside `CARRIER_CLEAR_FRAMES`. Frames of the clock a round's
- * own `age` runs on (lib/game/projectile.ts, `advanceShot`).
- */
-export const clearsCarrier = (
-  carrier: Obstacle['id'] | undefined,
-  box: Obstacle['id'],
-  frames: number
-): boolean => carrier === box && frames < CARRIER_CLEAR_FRAMES
-
 /** The way a mounted gun's round leaves (`barrelBearing`): a heading in this
  * engine's walking sense, and an elevation in the aim's 4096-to-the-turn
  * units, positive up (lib/game/aim.ts). */

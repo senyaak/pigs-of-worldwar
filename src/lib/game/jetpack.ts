@@ -421,8 +421,8 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
    * under its canopy drops (0x4665B1..0x46664E).
    */
   const meets = (one: Pack, at: Point, from: Point, move: Point): boolean => {
-    const pilot = one.pilot
-    return bodyMet(packBody(at, move), from, world, pilot === null ? undefined : pilot.id, pilot !== null)
+    const pigs = (): readonly Pig[] => world.pigs().filter((pig) => pig !== one.pilot)
+    return bodyMet(packBody(at, move), from, { ...world, pigs })
   }
 
   /**

@@ -1,6 +1,6 @@
 // A BOX against the ground: where the heightfield's box slot touches a body
-// whose collider is a box — a contact round's (lib/game/projectileCollider.ts)
-// — and how far it lifts it.
+// whose collider is a box — a contact round's (lib/game/projectileCollider.ts),
+// a pig's in the air (lib/game/pigGround.ts) — and how far it lifts it.
 //
 // `[exe]` movement/pig-ground-step.md § 0x40E6D0, whole, and
 // movement/collision-box.md § Heightfield and box:

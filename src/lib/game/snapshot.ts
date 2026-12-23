@@ -254,9 +254,13 @@ export interface BattleSnapshot {
   /** The mission being OVER, and which pig its camera is on — the exe's mode 2
    * (lib/game/endOfGame.ts). Null while there is a game to play. */
   ending: EndOfGame | null
-  /** The pig the turn's end has put the camera on, dead or badly hurt, as camera
-   * mode 3 reads it (lib/game/passCamera.ts). Null when mode 3 has no pig. */
+  /** The pig camera mode 3 is on, as it reads it (lib/game/passCamera.ts): one
+   * the turn's end left dead or badly hurt, one reacting to the sergeant, a
+   * survivor of the ending's tour. Null when mode 3 has no pig. */
   visited: Visited | null
+  /** The SERGEANT is making his end-of-turn remark: camera mode 3 stands, on
+   * `visited` or on nobody. */
+  sergeant: boolean
   /** The battle clock `[0x520878]`, whole hundredths since the battle began
    * (lib/game/battle.ts `BattleView`): what the water grid moves on. */
   clock: number

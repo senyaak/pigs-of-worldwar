@@ -10,6 +10,7 @@
 // 0x438462). The repro of #629: it ended as a plain round, paying its 50 whole
 // to the pig it touched and knocking it, with no blast at all.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { createBullets } from '../src/lib/game/bullets'
@@ -73,6 +74,7 @@ function fireRocket(
   const bullets = createBullets(
     {
       pigs: () => [shooter, ...victims],
+      holds: createLaunchHolds(),
       targets,
       present: () => true,
       training: false,

@@ -87,7 +87,8 @@
   a commiseration, 31 for one or 33 for three; with a model in the hand, 27
   for three. If that pig is gone, its side's first pig still on the field
   reacts instead. It says nothing (the line is the sergeant's), plays its
-  passes and stands about through the rest of the remark.
+  passes and stands about through the rest of the remark, looked at from its
+  front ([camera.md](camera.md)).
   `lib/game/turnReact.ts`, `speak` and `sargeBeat` in
   `lib/game/battle/sargeBeat.ts`. `[exe]` `anim/idle.md` rows 15 and 16,
   0x47278E, 0x4727BE, 0x4978D7..0x49790B; `turns/turn-end-arm.md`, the

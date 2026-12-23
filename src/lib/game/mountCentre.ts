@@ -26,6 +26,7 @@
 //
 // Pure, game space, Y-down.
 
+import { barrelHinge, barrelOf } from './barrel'
 import { HULL_SHAPES } from './vehicles'
 import { leans } from './hullLean'
 import type { Building } from './indoors'
@@ -35,6 +36,13 @@ import type { Point } from './pose'
  * hull's body, anything else its box's middle, under the box's own x and z. */
 export function mountCentre(one: Pick<Building, 'box' | 'mount' | 'kind'>): Point {
   return { x: one.box.x, y: mountHeight(one), z: one.box.z }
+}
+
+/** Where a mount's barrel is hung as it now stands (lib/game/barrel.ts,
+ * `barrelHinge`), or null for a mount with none. */
+export function mountHinge(one: Pick<Building, 'box' | 'mount' | 'kind' | 'lean'>): Point | null {
+  const row = barrelOf(one.mount, one.kind)
+  return row === null ? null : barrelHinge(mountCentre(one), one.box.turn, row, one.lean)
 }
 
 function mountHeight(one: Pick<Building, 'box' | 'mount' | 'kind'>): Point['y'] {

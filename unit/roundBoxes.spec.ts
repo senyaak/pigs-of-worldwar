@@ -74,11 +74,11 @@ for (const { what, kinds, across, up } of REACHES) {
           const body = bodyOf(kind, at, UNTURNED)
           const word = `kind ${kind}, ${off} past ${reach} off ${face}`
           const box = { obstacles: fieldOf(block(1, extent)), crates: NO_CRATES, pigs: () => [] }
-          expect(bodyMet(body, at, box, undefined, false), `${word} of a box`).toBe(met)
+          expect(bodyMet(body, at, box), `${word} of a box`).toBe(met)
           // exe: 0x4382EB -> 0x438462 — a crate (0x135B) takes the same path.
           const { contact, told } = cratesOf([crateIn(7, extent)])
           const crate = { obstacles: NO_OBSTACLES, crates: contact, pigs: () => [] }
-          expect(bodyMet(body, at, crate, undefined, false), `${word} of a crate`).toBe(met)
+          expect(bodyMet(body, at, crate), `${word} of a crate`).toBe(met)
           expect(told, `${word}: whether the crate is told`).toEqual(met ? [7] : [])
         }
       }

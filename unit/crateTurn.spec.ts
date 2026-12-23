@@ -7,13 +7,70 @@
 
 import { test, expect } from '@playwright/test'
 
+import { beginAftermath, SETTLE } from '../src/lib/game/aftermath'
+import { createAirDrops } from '../src/lib/game/airDrop'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { aftermathBeat } from '../src/lib/game/battle/aftermathBeat'
+import type { BattleCore } from '../src/lib/game/battle/core'
+import { createState } from '../src/lib/game/battle/state'
 import { createBlastCamera } from '../src/lib/game/blastCamera'
-import { createCrateTurn, crateTurnTakesCamera } from '../src/lib/game/crateTurn'
+import { createCrateTurn, crateTurnTakesCamera, HELD_LIFT } from '../src/lib/game/crateTurn'
 import { Game } from '../src/lib/game/game'
 import { STILL_STICK } from '../src/lib/game/stick'
 import { BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
 import { Place } from '../src/renderer/src/audio/ears'
+import { terrain } from './fixture'
+
+/** Whatever part of the battle a spec does not stand up: every method of it
+ * answers false. */
+const inert: unknown = new Proxy({}, { get: () => () => false })
+
+/** Where the made crate comes to rest, and the blow far from it that broke its
+ * carrier: MASHED's figures, e2e/002/objective-drop.spec.ts. */
+const REST = { x: 9984, y: -448, z: 256 }
+const BLOW = { x: 9984, y: -3032, z: 2560 }
+
+/** The beat after a blow, one step at a time, with one made crate held for the
+ * crate turn and nothing else going on. */
+function heldCrate(followCameraUp: boolean): { step: () => void; at: () => object | undefined; sent: () => boolean; froze: () => number } {
+  const game = new Game({
+    players: [{ name: 'A', pigNames: ['one'] }],
+    spawns: [{ x: 0, z: 0, heading: 0, pigClass: 14 }]
+  })
+  const acting = game.currentPig
+  const state = createState(game, terrain(() => 0), () => false)
+  state.aftermath = beginAftermath(BLOW)
+  const airDrops = createAirDrops({ groundOf: () => REST.y, at: () => REST }, () => {})
+  const turn = createCrateTurn()
+  turn.hold(137)
+  let froze = 0
+  const real = {
+    game,
+    state,
+    airDrops,
+    emit: () => {},
+    indoors: { all: () => [] },
+    blastCamera: { open: () => followCameraUp, freeze: () => froze++ },
+    scenery: {
+      holding: () => turn.holding(),
+      counting: () => false,
+      crateTurn: () => {
+        const ids = turn.take()
+        for (const id of ids) airDrops.send(id, REST.y, HELD_LIFT)
+        return ids
+      }
+    }
+  }
+  const core = new Proxy(real, {
+    get: (target, key) => (Reflect.has(target, key) ? Reflect.get(target, key) : inert)
+  }) as unknown as BattleCore
+  return {
+    step: () => void aftermathBeat(core, acting, FRAME_SECONDS),
+    at: () => (state.aftermath === null ? undefined : { ...state.aftermath.at }),
+    sent: () => airDrops.falling() > 0,
+    froze: () => froze
+  }
+}
 
 test('R1 the crate turn takes every waiting pickup once, in the order made', { tag: '@nodata' }, () => {
   const turn = createCrateTurn()
@@ -48,6 +105,32 @@ test('R1 the camera takes the crate in every mode but the follow camera', { tag:
   // …in mode 2 a subject that is not a pig is refused (0x49EC2B..0x49EC3F):
   // the crate is not watched.
   expect(crateTurnTakesCamera(true)).toBe(false)
+})
+
+test('R1 the camera is on the crate in the very step that switches it on', { tag: '@nodata' }, () => {
+  const beat = heldCrate(false)
+  for (let k = 0; k < SETTLE / FRAME_SECONDS + 2 && !beat.sent(); k++) {
+    expect(beat.at()).toEqual(BLOW)
+    beat.step()
+  }
+  expect(beat.sent()).toBe(true)
+  // exe: turns/crate-turn-camera.md § The crate turn — one pass of 0x4661A0
+  // switches the crate on (0x4661B9) and writes it as the camera's subject
+  // (0x4661C9 → 0x49EC7E), and the picture is drawn after the step (the camera
+  // 0x47FC3E, scale/frame-rate.md): none shows the crate falling and the
+  // camera still on the blow. It hangs 0xA00 over its place (0x46450D).
+  expect(beat.at()).toEqual({ x: REST.x, y: REST.y - 0xa00, z: REST.z })
+  expect(beat.froze()).toBe(0)
+})
+
+test('R1 in the follow camera the step that switches the crate on leaves the spot alone', { tag: '@nodata' }, () => {
+  const beat = heldCrate(true)
+  for (let k = 0; k < SETTLE / FRAME_SECONDS + 2 && !beat.sent(); k++) beat.step()
+  expect(beat.sent()).toBe(true)
+  // exe: turns/crate-turn-camera.md § The crate turn — mode 2 refuses a subject
+  // that is not a pig, with no write (0x49EC2B..0x49EC3F).
+  expect(beat.at()).toEqual(BLOW)
+  expect(beat.froze()).toBe(1)
 })
 
 test('R1 refused by the follow camera, the view stops dead where it stands until the reset', { tag: '@nodata' }, () => {

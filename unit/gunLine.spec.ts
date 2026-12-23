@@ -10,6 +10,7 @@
 
 import { test, expect } from '@playwright/test'
 
+import { bodyPoint } from '../src/lib/game/aiGround'
 import { groundMargin } from '../src/lib/game/aimFlight'
 import { FULL_CHARGE, gunAim, gunLineClear, takesGunShot } from '../src/lib/game/gunLine'
 import type { LineAsk } from '../src/lib/game/gunLine'
@@ -81,7 +82,7 @@ const ask = (solids: Obstacle[], field: FieldPig[] = []): Ask => ({
 })
 
 const shoots = (world: Ask, d: number, skill: number = SKILL.RIFLE): boolean | null =>
-  gunLineClear(world, skill, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: d })
+  gunLineClear(world, skill, bodyPoint({ x: 0, y: 0, z: 0 }), { x: 0, y: 0, z: d })
 
 /** 14 FLAME THROWER and 46, the pillbox's: speed 150, so at a full charge
  * 150 · 0xFFF >> 12 = 149 a frame, frame end k at z = 149k — the 6th, the

@@ -11,6 +11,7 @@
 // the body (#496): § Setting the hull down, 0x49E720, puts a ground hull's body
 // 96 over its probes' ground.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -246,6 +247,7 @@ test.describe('R1 R2 the battle keeps the body leaned as the hull is', () => {
       targets: [],
       airDrops: { live: (): never[] => [] },
       corpses: { playingOut: (): boolean => false },
+      holds: createLaunchHolds(),
       ejects: { climbingIn: (): boolean => false },
       indoors,
       tumbles: { fling: () => {} },

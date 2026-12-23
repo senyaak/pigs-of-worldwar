@@ -24,6 +24,7 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { DropLift } from '../src/lib/game/parachute'
 import type { Point } from '../src/lib/game/pose'
 import { terrain, terrainBlocks } from './fixture'
+import { heldRig } from './launchHoldFixture'
 
 const GRENADE = 19
 const HE = 21
@@ -58,6 +59,7 @@ function range(at: Point[] = [{ x: 0, y: 0, z: 0 }], hand: Point = { x: 0, y: 0,
     spawns: at.map((one) => ({ ...one, body: { footOffset: 100 } }))
   })
   const { pigs } = game.players[0]
+  const held = heldRig()
   const lobs = createLobs(
     {
       pigs: () => pigs,
@@ -68,7 +70,8 @@ function range(at: Point[] = [{ x: 0, y: 0, z: 0 }], hand: Point = { x: 0, y: 0,
       obstacles: NO_OBSTACLES,
       mines: { tread: () => false } as never,
       pose: { boneToWorld: () => ({ ...hand }) },
-      random: () => 0
+      random: () => 0,
+      holds: held.holds
     },
     (event) => heard.push(event)
   )
@@ -82,7 +85,11 @@ function range(at: Point[] = [{ x: 0, y: 0, z: 0 }], hand: Point = { x: 0, y: 0,
       return send(shot, velocity)
     },
     run(frames) {
-      for (let i = 0; i < frames * PIECES; i++) lobs.update(FRAME_SECONDS / PIECES)
+      for (let frame = 0; frame < frames; frame++) {
+        held.step(() => {
+          for (let i = 0; i < PIECES; i++) lobs.update(FRAME_SECONDS / PIECES)
+        })
+      }
     }
   }
 }

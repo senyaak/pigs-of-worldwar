@@ -34,7 +34,7 @@ import {
   touched
 } from '../src/lib/game/pigContact'
 import type { TerrainQuery } from '../src/lib/game/terrain'
-import { UPRIGHT, acrossTo, downTo } from './airFixture'
+import { LANDS_AT, UPRIGHT, acrossTo, downTo } from './airFixture'
 import { terrain } from './fixture'
 
 /** Up, out of a level surface: −y in game space. */
@@ -204,7 +204,7 @@ test('a plain jump lands dead whatever the arrival', { tag: '@nodata' }, () => {
   // zeroes the velocity (0x47095c) and asks no speed: no bounce, no kick.
   const state = createLocomotion(FREE_GROUND, 0, 0, 0)
   state.y = -0.05
-  state.airborne = { vx: fromExeSpeed(100), vy: fromExeSpeed(100), vz: 0, bouncing: false, pushIn: null }
+  state.airborne = { vx: fromExeSpeed(100), vy: fromExeSpeed(100), vz: 0, bouncing: false, pushIn: null, counted: LANDS_AT }
   updateLocomotion(state, FREE_GROUND, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS)
   expect(state.airborne).toBeNull()
   expect(state.clip).toBe(ANIM.LAND)

@@ -307,10 +307,6 @@ export interface Shot {
    * kill can be tallied against its attacker (lib/game/events.ts, `killed`).
    * A spec-built shot has none. */
   owner?: number
-  /** The box of the mount it was fired from, which it passes out through
-   * (lib/game/barrel.ts, `clearsCarrier`). A round out of a pig's own hand
-   * has none. */
-  carrier?: number
   /** Its sink, once water has put it out — null before (lib/game/waterSink.ts). */
   sink: Sink | null
 }

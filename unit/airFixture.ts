@@ -17,6 +17,10 @@ export const acrossTo = (speed: number): number => speed / KEPT
 /** …and the speed down, or up when negative: game space, Y-down. */
 export const downTo = (speed: number): number => (speed - PULL) / KEPT + HAIR
 
+/** The count at which the ground first lands a plain fall (0x4770DD: not while it is 2 or
+ * less), for a spec about the landing and not about the fall's first frames. */
+export const LANDS_AT = 3
+
 /** The draws of a kick straight up off a wall tile, no lean at all, for a spec about
  * something else (unit/wallKick.spec.ts has the leaning ones). */
 export const UPRIGHT = (): number => 0

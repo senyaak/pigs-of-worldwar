@@ -87,6 +87,7 @@ import type { Jetpack } from './jetpack'
 import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
 import { createHoming, homingBody } from './homing'
+import { createLaunchHolds } from './launchHold'
 import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
 import type { Homing } from './homing'
@@ -157,10 +158,9 @@ import { leanBuilt, leans } from './hullLean'
 import { colliderBox } from './hullCollider'
 import { setDownGround, setDownInPlace } from './hullSetDown'
 import { cellsOf } from './mapCells'
-import { mountCentre } from './mountCentre'
+import { mountCentre, mountHinge } from './mountCentre'
 import { createFlyingMounts } from './flyingMounts'
 import { vehicleHealth } from './vehicles'
-import { barrelHinge, barrelOf } from './barrel'
 import { seatAtStart } from './startInside'
 import { createBattle } from './battle'
 import type { Battle } from './battle'
@@ -854,6 +854,10 @@ export function createEngine(parts: EngineParts): Engine {
    * strike tests `[obj+0x30]`, the placed flag, before it will hit one
    * (0x476319). */
   const present = (id: number): boolean => !scenery.absent(id)
+  /** Who and what is out of the world while a shot of its own leaves it
+   * (lib/game/launchHold.ts): nothing that moves meets it, and no blast. */
+  const holds = createLaunchHolds()
+  obstacles.passOver((id) => holds.passesMount(id))
   /**
    * …and the BUILDINGS a blast can break, beside them (lib/game/wreck.ts) — with
    * who sits out of a blast inside one. `indoors` and `battle` are built further
@@ -876,7 +880,10 @@ export function createEngine(parts: EngineParts): Engine {
     // of every blast's sweep (0x406A3F; lib/game/jetpack.ts, `rides`).
     // …or climbing in, whose IN arm takes the body out as its last write
     // (0x46A3F4, 0x46A0ED; lib/game/battle/bodies.ts).
-    inside: (pig) => indoors.inside(pig) !== null || jetpack.rides(pig) || battle.climbingIn(pig),
+    // …or its own shot still leaving (0x47A24B).
+    inside: (pig) =>
+      indoors.inside(pig) !== null || jetpack.rides(pig) || battle.climbingIn(pig) || holds.misses(pig),
+    firing: (id) => holds.missesMount(id),
     mounts: () => indoors.all(),
     evict: (id) => indoors.remove(id),
     // …a dead one back on its feet first (lib/game/revival.ts), built below with
@@ -971,8 +978,10 @@ export function createEngine(parts: EngineParts): Engine {
    * collision world's live boxes, less the props that never cut one, and the
    * balls in the air or lying about (lib/game/blastSight.ts). The lobs and the
    * rounds are built below and a blast only goes off inside a step, by which
-   * time they exist. */
-  const sight = sightWorld(query, obstacles, objects, () => [...grenades.spheres(), ...shots.spheres()])
+   * time they exist. A mount out of the physics is no hit the blast records, so it
+   * cuts neither (0x406A3F). */
+  const sightField = { live: () => obstacles.live().filter(({ id }) => !holds.missesMount(id)) }
+  const sight = sightWorld(query, sightField, objects, () => [...grenades.spheres(), ...shots.spheres()])
   const fling = (pig: Pig, velocity: Velocity, ejected?: boolean, struck?: boolean): void =>
     battle.fling(pig, velocity, ejected, struck)
   /** …and the SPIN a blast gives a pig it throws (lib/game/spin.ts): its sign off
@@ -1154,6 +1163,7 @@ export function createEngine(parts: EngineParts): Engine {
       soak,
       freeze,
       canopies,
+      holds,
       dead: revival,
       // A round stopped in a hull's box hurts it (lib/game/hullDamage.ts), and
       // one stopped in the ambient airship's downs it
@@ -1240,6 +1250,7 @@ export function createEngine(parts: EngineParts): Engine {
         landed: (shot) => hangs.landed(lobCarrier(shot))
       },
       canopies,
+      holds,
       pigBody: (pig, lostCanopy) => battle.pigMetByLob(pig, lostCanopy),
       fling,
       spin,
@@ -1331,6 +1342,7 @@ export function createEngine(parts: EngineParts): Engine {
       wake,
       loosen,
       pickups,
+      holds,
       clips: world.clips,
       camera: blastCamera
     },
@@ -1448,6 +1460,7 @@ export function createEngine(parts: EngineParts): Engine {
     game.waiting(pig) ||
     indoors.inside(pig) !== null ||
     jetpack.rides(pig) ||
+    holds.passes(pig) ||
     corpses.playingOut(pig)
   /** Whether the machine plays this pig's side. */
   const played = (pig: Pig): boolean => parts.computer !== undefined && parts.computer(sideOf(pig))
@@ -1594,6 +1607,7 @@ export function createEngine(parts: EngineParts): Engine {
       obstacles,
       crates,
       canopies,
+      holds,
       mines,
       random,
       pose,
@@ -1624,6 +1638,7 @@ export function createEngine(parts: EngineParts): Engine {
       obstacles,
       crates,
       canopies,
+      holds,
       mines,
       random,
       pose,
@@ -1839,6 +1854,7 @@ export function createEngine(parts: EngineParts): Engine {
     jetpack,
     guided,
     homing,
+    holds,
     tumbles,
     corpses,
     revival,
@@ -1953,6 +1969,8 @@ export function createEngine(parts: EngineParts): Engine {
     // list and is put where it now is (0x48A62D, lib/game/projectileEffects.ts). What a
     // projectile's burst raises on the way waits a step.
     effects.owe(STEP_SECONDS)
+    // What moves meets no body whose own shot is still leaving (lib/game/launchHold.ts).
+    holds.begin(STEP_SECONDS)
     shots.update(STEP_SECONDS)
     grenades.update(STEP_SECONDS)
     // …and the jetpack's pack and pilot, which the battle reads back next
@@ -2023,6 +2041,8 @@ export function createEngine(parts: EngineParts): Engine {
     // …and last, this step's blasts reach the pack and the missiles, every
     // projectile's frame taken: they go off in their next one.
     flightSweeps.deliver()
+    // …and the shooters' counts go down, everything having moved (0x46D17F).
+    holds.end()
     groundMarks.walk()
   }
 
@@ -2097,9 +2117,7 @@ export function createEngine(parts: EngineParts): Engine {
    * none (lib/game/barrel.ts, `barrelHinge`) — the barrel cam's anchor. */
   const hingeOf = (pig: Pig): Point | null => {
     const housing = indoors.inside(pig)
-    if (housing === null) return null
-    const row = barrelOf(housing.mount, housing.kind)
-    return row === null ? null : barrelHinge(mountCentre(housing), housing.box.turn, row, housing.lean)
+    return housing === null ? null : mountHinge(housing)
   }
 
   const housingOf = (pig: Pig): PigShot['housing'] => {
@@ -2200,6 +2218,7 @@ export function createEngine(parts: EngineParts): Engine {
         // battle and a snapshot is data (lib/game/endOfGame.ts).
         ending: view.ending === null ? null : { ...view.ending },
         visited: view.visited,
+        sergeant: view.sergeant,
         clock: view.clock,
         swinging: swings.running(),
         pressing: view.pressing,

@@ -74,6 +74,40 @@ of each, and the order they are tried in. Whom it goes for is
   the list has room (`ai/scorer-arms.md` § Kinds 0x10000 and 0x20000,
   0x443E1C..0x443E21 → 0x443F5F). `TARGET_PRICE` in `lib/game/targetArm.ts`.
 
+## A shot from a mount
+
+- `[exe]` **The aim starts at the barrel's hinge**, where the barrel is hung on
+  its building or vehicle ([barrels.md](barrels.md)), cut to whole numbers:
+  0x4405D0 hands it for a building (0x445966 in kind 1's arm, 0x4455AC in kind
+  0x20000's), 0x49C560 for a vehicle (0x4459AE, 0x4455BE;
+  `ai/mount-pitch.md` § The pitch each mount is handed). The bearing, the
+  pitch, the unseen test flights, a lob's search and the range the error reads
+  all start there. The mount's own round leaves from the barrel's tip, a
+  building's 39..46 from 0x440680, a vehicle's 47..49 from 0x49C610; 17 and 33,
+  aimed from a vehicle's hinge too, leave from the pig's hand
+  (`weapons/heal-from-vehicle.md`). `shotStart` in `lib/game/shotAim.ts`;
+  `unit/computerPillbox.spec.ts`.
+- `[exe]` **The aim is solved once a plan**, with the mount as it then stands,
+  and held (`[ai+0x111]`): the mount's turn onto the bearing takes the hinge
+  along and the aim is not solved again. A pillbox's hinge is 320 out from its
+  middle, so the same target is solved at a bearing and a pitch that go by which
+  way the pillbox faced before it turned.
+- `[exe]` **The pitch of a pig in a building is cut at 0x200, 45°**: by the
+  error step after its push (0x446F2F..0x446F44, 0x4470E7..0x447101), and by
+  kind 0x20000's arm whatever the error did (0x4457BB..0x4457CB). Two paths of
+  kind 1 skip it: the light branch's draw with no error (0x44706F) and the
+  campaign's second lap (0x446DFD). A pitch over 0x205 is then never met, and
+  the turn ends on its clock with the barrel at its stop
+  ([exe-fixes.md](exe-fixes.md)). Nothing cuts a
+  vehicle's. `cutInBuilding` in `lib/game/aimError.ts`; `unit/grunt.spec.ts`.
+- `[exe]` **Nothing holds the pitch from below**, so a PILLBOX's gunner whose
+  target is more than 45° under the hinge, as the pillbox faces when he aims,
+  aims down to the end of the turn and does not fire that shot
+  ([exe-fixes.md](exe-fixes.md)).
+- `[exe]` **A gunner in a mount steps aside for no friend**: what stands in his
+  line is the second test flight's to find (0x41588A), and the shot is given
+  up.
+
 ## When a plan cannot be done
 
 - `[exe]` **An arm that gives its plan up moves the list on one**: the next

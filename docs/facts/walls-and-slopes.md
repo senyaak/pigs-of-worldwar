@@ -174,10 +174,55 @@
   pinned in `unit/locomotion.spec.ts` (R1..R3 #647) and `unit/nothingUnder.spec.ts`.
 - `[gap]` **A pig left on a knife-edge crest or a peak is not dropped at the
   turn's end, nor when a plain fall lands** (0x47D800, `movement/walk-off.md`
-  § Thrown afterwards). Its throw is 0x470C70's, with no velocity, and here a
-  flying pig meets the ground at the point under its centre, not with its box's
-  corners, so it lands back on the peak at once and the turn end's wait throws
-  it again for ever — R4 of #647.
+  § Thrown afterwards): #908. What kept it out, R4 of #647, was a flying pig that
+  met the ground at the point under its centre and so landed back on the peak at
+  once; it meets it with its corners now (below).
+- `[exe]` **A pig in the air meets the ground with the eight corners of its box**,
+  half-sides 80, 160, 80, never turned (`movement/pig-ground-step.md`, 0x40E6D0).
+  On a slope its uphill edge touches while its middle is still over the ground, by
+  the rise over 80.
+  - The deepest corner 2 or more under lifts it by that depth less 1; less than 2
+    lifts nothing (0x40E875..0x40E88C). It is a contact either way, and whichever
+    way the pig is going.
+  - The contact is the mean of the corners still under after the lift
+    (0x40E8C7..0x40E91E). The ground's normal (0x40E936) and what it is made of
+    (0x40E986) are taken there, so at a cliff's foot it is thrown off the cliff's
+    face. Whether it is in a wall, in water or on a mine is asked under its own
+    centre (0x47103C, 0x476D62).
+  - When it stops it is put on the ground under its centre at once (0x4709BF,
+    0x4715A0..0x4715BB, under a canopy 0x47188F): it drops by what its corners held
+    it up, in one frame.
+  - A plain jump or fall is not landed while its count is 2 or less (0x4770DD),
+    only lifted and turned, so a jump up a hillside goes.
+  - With an object's top in the same frame the ground is answered first
+    ([exe-fixes.md](exe-fixes.md), the deck's end), and the top after it, if the pig is
+    still in the air: a plain fall at a count of 2 or less is landed on the top
+    (0x4775A6), and a thrown pig is charged again by the object, five points (635/128)
+    over 250 unless it came in grazing (0x4776EA, 0x477713) and the fatigue over 70
+    (0x471325), and stopped under 25 a frame whatever the tile (0x4711DE). A face that
+    does not look up charges it and stops nobody (0x477783).
+  - The one a top stops so is lifted clear of all its box is in, the ground counted: 32
+    at a time, 128 at most (0x4709E1, 0x4715C2, 0x4798B0; `movement/landing.md` § A top
+    and the ground in one frame). `lib/game/liftClear.ts`.
+
+  Jumps, falls, throws, knocks, a wall's throw, bounces, a pig dropped by an
+  airship, a dead pig thrown, and a landing under a canopy take it. A pig on its
+  feet, a swimmer, a ridden jetpack, an object's top and a hull's roof do not.
+  `lib/game/pigGround.ts`, `lib/game/boxGround.ts`, `lib/game/locomotion.ts`,
+  `lib/game/canopyLanding.ts`; pinned by `unit/pigGround.spec.ts` and
+  `unit/canopyLanding.spec.ts`. The normal's length is #943.
+- `[gap]` **A pig the ground has put under a deck's end is not hopped out of the deck**:
+  the exe does it at once when a plain fall lands, and at the turn's end for a thrown
+  pig, with a squeal, where the deck is more than 32 into its box (0x470B20, 0x49530B,
+  0x4953D5; 0x47DA73, 0x47DDBC, 0x47DDE3, `turns/drop-and-shove.md`): #908. Here a pig
+  whose feet are at most 128 under the deck's top is stood on it by its next step
+  (`WALL_CLIMB`); one deeper stays, and walks out. `[measured]` Of 5,365 jumps that ended
+  under a deck, the exe would hop 3,765; 4,952 were back on the deck a second and a half
+  later, 404 walked out, 9 needed a jump, and none was stuck.
+- `[gap]` **A pig that comes down on an object's top alone is put on it here.** The
+  exe's `Pig::Land` and settle lift it too, by 32s from where its last step left it sunk
+  in the top (0x4709E1, 0x4715C2). And a pig lifted off a top is stood on it again by
+  its next step here (`ground` in `lib/game/locomotion.ts`).
 - `[exe]` **The Scramble is the walk in a wall**, not a property of the ground.
   `Pig::Walk` puts a forward step in the wall slot when the feet are down, the
   spot a full request ahead holds nothing but landscape, the ground there is
