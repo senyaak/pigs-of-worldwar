@@ -23,6 +23,7 @@ import type { Lobs } from '../src/lib/game/lobs'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Oriented } from '../src/lib/game/orientedBox'
 import { flightAxes } from '../src/lib/game/projectileBody'
+import { inertiaOf } from '../src/lib/game/propBody'
 import { lobBody } from '../src/lib/game/bodyTouch'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
@@ -146,13 +147,17 @@ function battle(query: TerrainQuery): { lobs: Lobs; heard: BattleEvent[] } {
   return { lobs, heard }
 }
 
-/** A bazooka round let go at `at` (game space) with `velocity` (a second). */
+/** A bazooka round let go at `at` (game space) with `velocity` (a second), its
+ * body along it as a frame of that flight leaves it (0x4361F2). */
 const fired = (lobs: Lobs, at: { x: number; y: number; z: number }, velocity: { x: number; y: number; z: number }): Lobbed => {
   const shot = lobs.drop(BAZOOKA, at, 0, 0, 0)
   if (shot === null) throw new Error('the bazooka has no row')
   shot.vx = velocity.x
   shot.vy = velocity.y
   shot.vz = velocity.z
+  const axes = flightAxes(velocity)
+  if (axes === null) throw new Error('no movement')
+  shot.axes = axes
   return shot
 }
 
@@ -160,15 +165,10 @@ const blasts = (heard: BattleEvent[]): { x: number; y: number; z: number }[] =>
   heard.flatMap((event) => (event.kind === 'blasted' ? [event.at] : []))
 
 /** How deep the deepest corner of `shot`'s box is under `elevation`
- * (up-positive): its body as the round touches things (lib/game/bodyTouch.ts, `lobBody`), turned along `moved`, the
- * velocity of the frame's move that brought it there — the frame's gravity
- * has gone into its own velocity since. */
-const deepest = (
-  shot: Lobbed,
-  moved: { x: number; y: number; z: number },
-  elevation: (x: number, z: number) => number
-): number => {
-  const body = lobBody({ ...shot, vx: moved.x, vy: moved.y, vz: moved.z }, ROW)
+ * (up-positive): its body as the round touches things (lib/game/bodyTouch.ts, `lobBody`), turned as it met
+ * the ground. */
+const deepest = (shot: Lobbed, elevation: (x: number, z: number) => number): number => {
+  const body = lobBody(shot, ROW)
   if (!('box' in body)) throw new Error('the bazooka has no box')
   const { centre, axes, half } = body.box
   let depth = -Infinity
@@ -209,7 +209,7 @@ test('R1: fired flat with its centre clear of the ground and its box not, it goe
   // exe: weapons/fire/box-burst-height.md § The lift — it goes off where the
   // step's lift left it (0x40E875..0x40E8C2): its deepest corner 1 to 2 under.
   expect(blast.y).toBe(shot.y)
-  const under = deepest(shot, velocity, () => 0)
+  const under = deepest(shot, () => 0)
   expect(under).toBeGreaterThanOrEqual(1)
   expect(under).toBeLessThan(2)
 })
@@ -234,25 +234,9 @@ test('R1: flown flat at rising ground, it meets the ground when its nose does, n
   expect(blast.x).toBeCloseTo(1050, 6)
   expect(rise(blast.x)).toBeLessThan(40)
   // …and lifted until that corner is 1 to 2 under (0x40E875..0x40E8C2).
-  const under = deepest(shot, velocity, rise)
+  const under = deepest(shot, rise)
   expect(under).toBeGreaterThanOrEqual(1)
   expect(under).toBeLessThan(2)
-})
-
-test('a round past the map\'s edge is over in the air, where the frame before left it', { tag: '@nodata' }, () => {
-  // exe: weapons/fire/bazooka-after-skim.md § What ends it, 0x436044..0x43614C — x or z past
-  // 15871: put back on the whole units of the end of the frame before, and finished, so
-  // its blast goes off there.
-  const { lobs, heard } = battle(terrain(() => 0))
-  fired(lobs, { x: 15600.75, y: -3000, z: 40.5 }, { x: fromExeSpeed(250), y: 0, z: 0 })
-  lobs.update(FRAME_SECONDS)
-  expect(blasts(heard), '15850.75 is inside').toHaveLength(0)
-  lobs.update(FRAME_SECONDS)
-  const [blast] = blasts(heard)
-  expect(blast).toBeDefined()
-  expect(blast.x).toBe(15850)
-  expect(blast.z).toBe(40)
-  expect(blast.y).toBeLessThan(-2900)
 })
 
 test('R2: skimming water, the response takes its lever from the box\'s corners', { tag: '@nodata' }, () => {
@@ -289,9 +273,43 @@ test('R2: skimming water, the response takes its lever from the box\'s corners',
   // nothing. The response runs after the frame's gravity
   // (`weapons/fire/static-contact-response.md` § Where it runs).
   endLobFrame(before)
-  bounceLob(before, { normal: { x: 0, y: -1, z: 0 }, lever: { x: ahead, y: -up, z: 0 } }, 4, lobBounce(ROW))
+  bounceLob(before, { normal: { x: 0, y: -1, z: 0 }, lever: { x: ahead, y: -up, z: 0 } }, 4, lobBounce(ROW), inertiaOf({ centre: { x: 0, y: 0, z: 0 }, axes, half: HALF }))
   expect(Math.abs(before.spin.z)).toBeGreaterThan(0)
   expect(Math.abs(shot.spin.z - before.spin.z)).toBeLessThan(Math.abs(before.spin.z) * 0.01)
   expect(shot.spin.x).toBeCloseTo(before.spin.x, 9)
   expect(shot.spin.y).toBeCloseTo(before.spin.y, 9)
+})
+
+test('its response off the water is its own box\'s: 56.9 of a 10 degree fall', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/bazooka-after-skim.md § The box is lifted, "One contact"
+  // (499 a frame, no spin): down at 86.7 the response leaves it at 56.9 and at
+  // 17.4 at 12.1, with the inverse inertia `MakeCollider` gives a box from its
+  // sides (0x4AA8C3..0x4AA931, 0x4125C0), 3/(30·(64² + 32²)) across it.
+  for (const [degrees, ahead, up, down, left] of [
+    [2, 62.9, -34.1, 17.4, 12.1],
+    [10, 57.5, -42.6, 86.7, 56.9],
+    [40, 28.6, -65.6, 320.8, 101.6]
+  ]) {
+    const { lobs } = battle(terrain(() => 0))
+    const along = 499 * Math.cos((degrees * Math.PI) / 180)
+    const shot = fired(lobs, { x: 0, y: 0, z: 0 }, { x: fromExeSpeed(along), y: fromExeSpeed(down), z: 0 })
+    const inertia = inertiaOf({ centre: shot, axes: shot.axes, half: HALF })
+    expect(inertia.spinOf({ x: 0, y: 0, z: 1 }).z).toBeCloseTo(3 / (30 * (64 * 64 + 32 * 32)), 9)
+    bounceLob(shot, { normal: { x: 0, y: -1, z: 0 }, lever: { x: ahead, y: -up, z: 0 } }, 4, lobBounce(ROW), inertia)
+    expect(Math.abs(shot.vy / fromExeSpeed(1) - left)).toBeLessThan(0.3)
+  }
+})
+
+test('the box that meets the ground lies along the frame before\'s movement', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/box-burst-height.md § How the box lies when it lands —
+  // the update turns it after the physics (0x4361F2), so it is one frame's
+  // gravity, 10, less steep than the step that lands it.
+  const { lobs, heard } = battle(terrain(() => 0))
+  const shot = fired(lobs, { x: 0, y: -200, z: 0 }, { x: fromExeSpeed(100), y: fromExeSpeed(50), z: 0 })
+  while (blasts(heard).length === 0) lobs.update(FRAME_SECONDS)
+  // Down 50, 60 and 70 a frame from 200: the third frame lands it.
+  const along = flightAxes({ x: 100, y: 60, z: 0 })
+  if (along === null) throw new Error('no movement')
+  expect(shot.axes[1].x).toBeCloseTo(along[1].x, 6)
+  expect(shot.axes[1].y).toBeCloseTo(along[1].y, 6)
 })

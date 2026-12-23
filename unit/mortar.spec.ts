@@ -22,6 +22,10 @@ import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
 import { terrain } from './fixture'
 
+/** Where it is fired from: by the map's near side, for a shell at full charge
+ * flies past its far edge from the middle, and goes off there (0x43614C). */
+const FROM_Z = -14000
+
 const MORTAR = 28
 
 /** Flat ground at zero, one gunner at the origin, nothing else in the world. */
@@ -48,7 +52,7 @@ function field(): {
       query: terrain(() => 0),
       obstacles: new ObstacleField([]),
       mines: { tread: () => false } as never,
-      pose: { boneToWorld: () => ({ x: 0, y: -300, z: 0 }) },
+      pose: { boneToWorld: () => ({ x: 0, y: -300, z: FROM_Z }) },
       random: () => 0
     },
     (event) => events.push(event)
@@ -136,7 +140,7 @@ test('a STEEPER come-up lands it SHORTER — the pitch is the range', { tag: '@n
   const where = (aim: number): number => {
     const { fire, lobs, until } = field()
     fire(aim)
-    const spot = { x: 0, z: 0 }
+    const spot = { x: 0, z: FROM_Z }
     // The burst is where the shell was when it went; catch it before the
     // children start moving the head about.
     for (let i = 0; i < 600; i++) {
@@ -147,9 +151,8 @@ test('a STEEPER come-up lands it SHORTER — the pitch is the range', { tag: '@n
       lobs.update(1 / 60)
     }
     until(1)
-    return Math.hypot(spot.x, spot.z)
+    return Math.hypot(spot.x, spot.z - FROM_Z)
   }
-  // All three short of the map's edge, past which it is over in the air (0x436044).
-  expect(where(0x340)).toBeGreaterThan(where(0x380))
-  expect(where(0x380)).toBeGreaterThan(where(0x3c0))
+  expect(where(0x200)).toBeGreaterThan(where(0x300))
+  expect(where(0x300)).toBeGreaterThan(where(0x3c0))
 })

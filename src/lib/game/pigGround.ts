@@ -18,17 +18,9 @@ import { groundMaterial } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
 import { groundBox } from './boxGround'
 import type { GroundUnder } from './boxGround'
-import type { Oriented, Vec } from './orientedBox'
+import type { Vec } from './orientedBox'
 import { pigBoxOn } from './pigBox'
 import type { TerrainQuery } from './terrain'
-
-/** The box's axes as the exe has them, its y up: what puts the four corners at the feet
- * first in the corner walk (0x405810), which ends at the first one off the map. */
-const UNTURNED: Oriented['axes'] = [
-  { x: 1, y: 0, z: 0 },
-  { x: 0, y: -1, z: 0 },
-  { x: 0, y: 0, z: 1 }
-]
 
 /** The ground a pig in the air has sunk into. */
 export interface PigOnGround {
@@ -44,7 +36,7 @@ export interface PigOnGround {
 /** What a pig with its feet at `feet` has sunk into of the `ground` it comes to rest on;
  * null in the clear. */
 export function pigOnGround(query: TerrainQuery, feet: Vec, ground: GroundUnder): PigOnGround | null {
-  const met = groundBox({ ...pigBoxOn(feet), axes: UNTURNED }, ground, true)
+  const met = groundBox(pigBoxOn(feet), ground, true)
   if (met === null) return null
   const x = Math.trunc(met.point.x)
   const z = Math.trunc(met.point.z)

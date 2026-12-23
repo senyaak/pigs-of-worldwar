@@ -246,13 +246,10 @@ object is finished.
   frame its count reaches 0 the exe points the camera at it in the chase
   (0x464BB0..0x464BBD), refused while the follow camera stands; the remake's
   view stays on the pig (senyaak/pigs-of-worldwar#1185).
-- `[gap]` **A crate coming down on a standing pig lands through it** (the read is
-  senyaak/pigs-disasm#980). The drop
-  point's crate comes down on the pig's own spot; the remake's descent meets no
-  standing pig, so the crate lands and the pig takes it once it is handed back,
-  where the exe's touch slot may hand it over in the air (0x4664F0, 0x466690,
-  `objects/vehicle-touch.md`); which bodies the world step pairs with a
-  falling pickup is not read.
+- `[exe]` **The drop point's crate comes down on the pig's own spot, and the pig
+  has it at the touch**, over its head and before it is handed back
+  (`movement/pairing.md`, 0x466690; [thrown-crate.md](thrown-crate.md) § Who takes
+  it).
 
 - `[gap]` **A dead pig's crate made outside any wait waits for the next.**
   The maker's settle beat puts the game in mode 13 from any mode under 11

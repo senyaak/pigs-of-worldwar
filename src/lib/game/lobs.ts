@@ -64,12 +64,15 @@ import type { Mounted } from './barrel'
 import { contains } from './orientedBox'
 import { FRAME_SECONDS, fromExeFrames } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
-import { product } from './contactResponse'
-import type { Touch } from './contactResponse'
+import { PROJECTILE, PROJECTILE_MASS, dragSpin, product } from './contactResponse'
+import type { Inertia, Touch } from './contactResponse'
 import type { Oriented } from './orientedBox'
 import { groundBox } from './boxGround'
 import type { BoxOnGround } from './boxGround'
+import { flightAxes, spunAxes } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
+import { turnsToFlight } from './projectilePose'
+import { inertiaOf } from './propBody'
 import { beginsFrame, driftLob, endLobFrame, framesFlown, fuseOut, groundLob, lobLift } from './lobFlight'
 import { clickOnBounce, countClickFrame } from './lobClick'
 import { countGravityFrame, landingDropsGravity } from './rollerGravity'
@@ -95,6 +98,16 @@ export const LOB_STEP = 35
 
 /** Straight up out of flat ground or water: up is −y in game space. */
 const UP: Velocity = { x: 0, y: -1, z: 0 }
+
+/** A place cut to whole units, as the exe's words keep it (0x4AE390). */
+const whole = (at: Point): Point => ({ x: Math.trunc(at.x), y: Math.trunc(at.y), z: Math.trunc(at.z) })
+
+/** A spin of so much a second as one of the exe's frames has it. */
+const perFrame = (spin: Velocity): Velocity => ({
+  x: spin.x * FRAME_SECONDS,
+  y: spin.y * FRAME_SECONDS,
+  z: spin.z * FRAME_SECONDS
+})
 
 /**
  * Flat ground or water met straight below. A sphere's contact lies `lobLift`
@@ -350,6 +363,12 @@ interface GoingOff {
   seats: boolean
 }
 
+/** A contact round's box met by the water (`intoWater`). */
+interface BoxInWater {
+  met: BoxOnGround
+  inertia: Inertia
+}
+
 /** One body a lob comes off (`bounceOff`). */
 interface Struck {
   /** The box it touched, and the lob's own body where it touched it. */
@@ -395,6 +414,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   const heirs = new WeakMap<Lobbed, Lobbed>()
   /** The pigs in the air each lob has met this frame (`pigsStruck`). */
   const answeredBy = new WeakMap<Lobbed, Set<Pig>>()
+  /** Where each lob's last frame left it, whole. Its x and z are the words
+   * `[obj+0x2C]` and `[obj+0x2E]`, which the world step writes after the object's
+   * own update (0x4A8982, then 0x4A8AAA and 0x4A8ACB): what the map's edge puts
+   * it back on. All three are what the update measures the frame's movement from
+   * (0x436163, 0x4362C1). */
+  const filed = new WeakMap<Lobbed, Point>()
   /** The box lobs already said to have gone under the ground (`land`). */
   const sunk = new WeakSet<Lobbed>()
   /**
@@ -714,7 +739,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       shot.z -= into * normal.z
     }
     const lever = { x: point.x - centre.x, y: point.y - centre.y, z: point.z - centre.z }
-    if (awake === null) answerContact(shot, { normal, lever }, pair)
+    if (awake === null) {
+      const inertia = 'box' in body ? inertiaOf(body.box, PROJECTILE_MASS) : PROJECTILE
+      answerContact(shot, { normal, lever }, pair, null, inertia)
+    }
     else givePig(shot, { normal, lever }, pair, awake)
   }
 
@@ -839,15 +867,15 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    */
   const seat = (shot: Lobbed, row: Lob): Landing => {
     if (wetAt(shot)) {
-      tread(shot)
+      trodden(shot)
       const landed = intoWater(shot, row, null)
       if (!shot.doused) layDown(shot, row, world.query.surface(shot.x, shot.z))
       return landed
     }
     const ground = world.query.height(shot.x, shot.z)
     if (shot.y < ground) return 'none'
-    tread(shot)
-    layDown(shot, row, ground)
+    trodden(shot)
+    layDown(shot, row, world.query.height(shot.x, shot.z))
     return 'settled'
   }
 
@@ -863,6 +891,53 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     if (world.mines.tread(shot.x, shot.z, TrippedBy.Round)) {
       emit({ kind: 'mineTripped', at: { x: shot.x, y: world.query.height(shot.x, shot.z), z: shot.z } })
     }
+  }
+
+  /** Where the last frame left `shot` (`filed`). */
+  const lastFiled = (shot: Lobbed): Point => {
+    const last = filed.get(shot)
+    if (last === undefined) throw new Error(`lobs: a shot of skill ${shot.skill} never began a frame`)
+    return last
+  }
+
+  /** Its movement over the frame just ended, in whole units, the step's lift out
+   * of the ground in it: what the update turns the body along (0x436163). */
+  const moved = (shot: Lobbed): Velocity => {
+    const last = lastFiled(shot)
+    const now = whole(shot)
+    return { x: now.x - last.x, y: now.y - last.y, z: now.z - last.z }
+  }
+
+  /** `shot` put back where its last frame left it if it is past the map's edge,
+   * its height and its velocity kept. Whether it was. */
+  const putBackInside = (shot: Lobbed): boolean => {
+    if (!pastEdge(shot)) return false
+    const last = lastFiled(shot)
+    shot.x = last.x
+    shot.z = last.z
+    return true
+  }
+
+  /**
+   * THE MAP'S EDGE, at a frame's end after its contacts: past ±15871 on x or z
+   * the projectile's update puts it back and finishes it (0x436044..0x43614C),
+   * whatever its kind, so its destructor runs there as on land: a bazooka's
+   * rocket bursts in the air (`weapons/fire/bazooka-after-skim.md` § What ends
+   * it). Not one still arming, in state 0 (0x43601C).
+   *
+   * One that touched the ground or the water out there on this frame is inside
+   * again before this is asked: the landscape handler puts it back first
+   * (0x437882..0x4379A5; `trodden`). So a skim across the line is a skim, and
+   * the burst is the next frame's; and a grenade on the ground is held at the
+   * line until its fuse.
+   */
+  const overTheEdge = (shot: Lobbed, row: Lob): boolean => armed(shot, row) && putBackInside(shot)
+
+  /** The landscape handler's first arms, in its order: back inside the map's
+   * edge (0x437882..0x4379A5), then the buried mine under it there (0x437A6E). */
+  const trodden = (shot: Lobbed): void => {
+    putBackInside(shot)
+    tread(shot)
   }
 
   /** How fast `shot` meets what it meets: the length of its velocity before
@@ -884,12 +959,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * correction in `grenade.ts`.)
    *
    * `box` is a contact round's own contact, where its box's lift left it
-   * (`contactLanding`): a skim's response takes its lever from the corners
-   * and the material from the tile under them (0x414010 on the record
+   * (`contactLanding`), and its own inertia: a skim's response takes its lever
+   * from the corners and the material from the tile under them (0x414010 on the record
    * 0x40E6D0 wrote, 0x415590 at the corners' mean). Null for the rest, which
    * are put on the surface and touched straight below (`levelTouch`).
    */
-  const intoWater = (shot: Lobbed, row: Lob, box: BoxOnGround | null): Landing => {
+  const intoWater = (shot: Lobbed, row: Lob, box: BoxInWater | null): Landing => {
     const level = world.query.surface(shot.x, shot.z)
     const on = { x: shot.x, y: level, z: shot.z }
     // The splash happens either way — the handler does it before it looks at
@@ -919,8 +994,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         shot.y = level
         bounceLob(shot, levelTouch(row), world.query.tileType(shot.x, shot.z), lobBounce(row))
       } else {
-        const touch = { normal: UP, lever: box.lever }
-        bounceLob(shot, touch, world.query.tileType(box.point.x, box.point.z), lobBounce(row))
+        const { point, lever } = box.met
+        bounceLob(shot, { normal: UP, lever }, world.query.tileType(point.x, point.z), lobBounce(row), box.inertia)
       }
       if (arm === WaterArm.Skim) {
         skipOffWater(shot, contact)
@@ -970,16 +1045,17 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * contact): on land it goes off there (0x437F31), and the blast is centred
    * on it (`weapons/fire/box-burst-height.md`).
    *
-   * `body` is its box where the frame's move left it, turned along that
-   * move's velocity, before the frame's gravity changed it (`fly`).
+   * Its box lies along the move of the frame before, turned by its spin
+   * (`Lobbed.axes`).
    */
-  const contactLanding = (shot: Lobbed, row: Lob, body: ProjectileBody): Landing => {
+  const contactLanding = (shot: Lobbed, row: Lob): Landing => {
+    const body = lobBody(shot, row)
     if (!('box' in body)) throw new Error(`lobs: a contact round of kind ${row.kind} has no box`)
     const met = groundBox(body.box, groundUnder, true)
     if (met === null) return 'none'
     shot.y -= met.lift
-    tread(shot)
-    if (world.query.isWater(shot.x, shot.z)) return intoWater(shot, row, met)
+    trodden(shot)
+    if (world.query.isWater(shot.x, shot.z)) return intoWater(shot, row, { met, inertia: inertiaOf(body.box, PROJECTILE_MASS) })
     return 'burst'
   }
 
@@ -1007,12 +1083,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       return 'none'
     }
     if (wetAt(shot)) {
-      tread(shot)
+      trodden(shot)
       return intoWater(shot, row, null)
     }
     const touched = groundLob(shot, world.query, radius)
     if (touched === null) return 'none'
-    tread(shot)
+    trodden(shot)
     const speed = speedOf(shot)
     bounceLob(shot, touched.touch, world.query.tileType(touched.point.x, touched.point.z), lobBounce(row))
     clickOnBounce(shot, row, speed, emit)
@@ -1024,8 +1100,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * frames is a straight line at the velocity it began with, walked in steps
    * no longer than `LOB_STEP` for what the lob meets on the way (`settle`),
    * and ended where the battle's clock passes it: gravity, the spin drag, the
-   * ground (`land`, `contactLanding`), and last the fuse (`fuseOut`). True
-   * when it is spent — its fuse ran out or a contact set it off.
+   * ground (`land`, `contactLanding`), the map's edge (`overTheEdge`), and last
+   * the fuse (`fuseOut`). True when it is spent — its fuse ran out, a contact
+   * set it off, or it left the map.
    */
   const fly = (shot: Lobbed, from: number): boolean => {
     const row = lobOf(shot.skill)
@@ -1037,15 +1114,16 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       const to = ends ? (framesFlown(at) + 1) * FRAME_SECONDS : shot.age
       if (beginsFrame(at, to)) {
         answered.clear()
+        filed.set(shot, whole(shot))
+        // The step turns the body by its spin, less the frame's drag, before the
+        // contacts are found (0x4147D0).
+        if (row !== null && turnsToFlight(row.kind)) shot.axes = spunAxes(shot.axes, perFrame(dragSpin(shot.spin)))
         // The thrower's update counted its hold down after the step before.
         if (framesFlown(at) > 0) countHoldFrame(shot)
       }
       if (walk(shot, Math.max(0, to - at), answered)) return true
       if (!ends || shot.doused || down.has(shot)) return false
       at = to
-      // A contact round's box as the frame's move left it, turned along that
-      // move: the frame's gravity below is the next move's.
-      const box = row !== null && row.contact ? lobBody(shot, row) : null
       const began = {
         x: shot.x - shot.vx * FRAME_SECONDS,
         y: shot.y - shot.vy * FRAME_SECONDS,
@@ -1053,17 +1131,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       }
       endLobFrame(shot)
       if (row !== null && shot.within !== undefined) meetSeat(shot, row, began)
-      if (row !== null && box !== null) {
-        // Past the map's edge it is put back where the frame before left it, in whole
-        // units, and is over there (0x436044..0x43614C): on what it touched in that
-        // frame, or else where it flies (`weapons/fire/bazooka-after-skim.md` § What
-        // ends it).
-        const past = pastEdge(shot)
-        if (past) Object.assign(shot, { x: Math.trunc(began.x), z: Math.trunc(began.z) })
-        const landed = contactLanding(shot, row, box)
-        if (landed === 'burst' || (past && landed === 'none')) return true
+      if (row !== null && row.contact) {
+        const landed = contactLanding(shot, row)
+        if (landed === 'burst') return true
         if (landed !== 'none') endHold(shot)
       } else if (row !== null && land(shot, row) !== 'none') endHold(shot)
+      if (row !== null && !shot.doused && !down.has(shot) && overTheEdge(shot, row)) return true
+      if (row !== null && turnsToFlight(row.kind)) shot.axes = flightAxes(moved(shot)) ?? shot.axes
       // The update's counts run after the frame's contacts (lib/game/lobClick.ts,
       // lib/game/rollerGravity.ts).
       countClickFrame(shot)

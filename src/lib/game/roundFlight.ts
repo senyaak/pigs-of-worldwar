@@ -56,12 +56,13 @@ export function clampHeight(shot: Shot): boolean {
   return true
 }
 
-/** Whether it is past the map's edge: x or z past ±15871, or a height past
- * ±32766 (0x436044..0x43610E). */
-export function pastEdge(shot: Point): boolean {
-  const x = word(shot.x)
-  const z = word(shot.z)
-  const height = word(-shot.y)
+/** Whether a projectile is past the map's edge: x or z past ±15871, or a height
+ * past ±32766 (0x436044..0x43610E). Each is cut to a whole number first, so
+ * 15871 and what is left of its unit are inside. */
+export function pastEdge(at: Point): boolean {
+  const x = word(at.x)
+  const z = word(at.z)
+  const height = word(-at.y)
   return x < -EDGE || x > EDGE || z < -EDGE || z > EDGE || height < -EDGE_HEIGHT || height > EDGE_HEIGHT
 }
 

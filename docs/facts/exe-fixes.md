@@ -597,11 +597,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   0x4182A0). That is right only for a pure yaw. Source: PR #460,
   senyaak/pigs-disasm#310.
 - **The corner table does not advance at the map's edge**: in 0x40E6D0, a
-  corner outside [−16384, 16384) skips `add esi,0xc` (0x40E85A), so no corner after it
-  is asked. Source: `movement/pig-ground-step.md` § The corner walk's end,
-  senyaak/pigs-disasm#251. Built as the exe has it: `count` in
-  `lib/game/boxGround.ts`, pinned by `unit/pigGround.spec.ts` (R4 of #798). A patch
-  would go on to the next corner. No patch is written.
+  corner outside −16384..16383 skips `add esi,0xc` (0x40E85A), so it and every
+  corner after it are never asked. Built as the exe has it: `groundBox` in
+  `lib/game/boxGround.ts`, pinned by `unit/lobMapEdge.spec.ts` and, for a pig in the
+  air, `unit/pigGround.spec.ts` (#798). Source: senyaak/pigs-disasm#251.
 - **A pig that lands on the very end of a deck can be put under it.** The contacts of a
   frame are kept as a stack (0x409D24..0x409D37) and the ground's is the last one put on
   it (0x4076C5), so it is the first one answered. A pig on the deck's end with a corner
@@ -1265,6 +1264,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `objects/pickup-bounds.md`; #813. Built as the exe has it: `hold` in
   `lib/game/wokenCrates.ts`, pinned by `unit/thrownCrate.spec.ts`
   ([thrown-crate.md](thrown-crate.md)). A patch would write +12288. None is written.
+- **A pig that has just been given rounds is told it has too many toys.** A pig with
+  fifteen skills that a crate still under its parachute comes down on is handed it. When it
+  holds that skill the rounds are added, and the hand-over then goes to the test meant for a
+  crate with no slot to go to, which counts the slots and not whether anything was given
+  (0x46577B → 0x46584A..0x465927): "this little pig already has too many toys to play with",
+  and the "oww". Source: `skills/full-kit-crate.md`; #814. Built as the exe has it:
+  `handOver` in `lib/game/scenery.ts`, pinned by `unit/cratesMet.spec.ts` R3
+  ([thrown-crate.md](thrown-crate.md) § Who takes it). A patch would leave after the stack
+  as a new slot does (0x465845). None is written.
 - **Bushes thud like crates and houses rustle like bushes.** A loose piece of scenery
   picks its thud by two pairs of tests on its kind, and the first leaves the second
   nothing to decide (0x48E99B..0x48E9AD on the ground, 0x48EE6B..0x48EE7D on a body): all

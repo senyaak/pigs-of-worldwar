@@ -26,6 +26,7 @@ import type { Game, Pig } from '../../src/lib/game/game'
 import { isDead, maxHealthFor } from '../../src/lib/game/health'
 import { MAX_SLOTS, amountOf, give } from '../../src/lib/game/inventory'
 import { outfit } from '../../src/lib/game/kits'
+import { reached } from '../../src/lib/game/pickups'
 import type { Pickup } from '../../src/lib/game/pickups'
 import { POISON_PER_TURN } from '../../src/lib/game/poison'
 import { SKILL } from '../../src/lib/game/skills'
@@ -741,7 +742,7 @@ test('a taken crate gives one round, is back at the next turn, and gives another
   expect(heard.filter((event) => event.kind === 'taken')).toEqual([])
 })
 
-test('a pig already carrying fifteen skills is refused and the crate stays', async () => {
+test('a pig already carrying fifteen skills takes nothing and the crate stays', async () => {
   test.skip(!installed(), `no game install at ${GAME_DIR}`)
   const battle = await provingBattle()
   const { engine, game, heard } = battle
@@ -751,15 +752,15 @@ test('a pig already carrying fifteen skills is refused and the crate stays', asy
   for (const skill of CRATE_SKILLS) {
     if (pig.carrying.length < MAX_SLOTS && skill !== SKILL.TNT) give(pig.carrying, skill, 1)
   }
-  // exe: 0x465787, a sixteenth skill is refused (lib/game/inventory.ts).
+  // exe: 0x466851..0x466880 — it bumps the crate and nothing is said
+  // (skills/full-kit-crate.md).
   expect(pig.carrying.length).toBe(MAX_SLOTS)
 
   engine.battle.warp(crate.x, crate.z, pig.heading)
-  const refusals = (): number => heard.filter((event) => event.kind === 'refused').length
-  stepUntil(battle, () => refusals() > 0, 'the pig is on the crate')
+  stepUntil(battle, () => reached(crate, pig.position), 'the pig is on the crate')
   for (let frame = 0; frame < 15; frame++) engine.update(FRAME)
 
-  expect(refusals(), 'said once, not once a frame').toBe(1)
+  expect(heard.filter((event) => event.kind === 'refused')).toEqual([])
   expect(collections(heard)).toBe(0)
   expect(amountOf(pig.carrying, SKILL.TNT)).toBe(0)
   expect(onTheGround(battle, crate)).toBe(true)

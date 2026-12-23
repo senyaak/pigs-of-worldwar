@@ -28,6 +28,7 @@ import { TILE_WATER } from '../src/lib/formats/pmg'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
+import { UNTURNED } from '../src/lib/game/projectileBody'
 import { terrain } from './fixture'
 import { block, fieldOf } from './roundWorld'
 import { earsThat, noted } from './listening'
@@ -119,6 +120,7 @@ const lobbed = (sinceClick: number): Lobbed => ({
   gravityCount: 0,
   launchHold: 0,
   spin: { x: 0, y: 0, z: 0 },
+  axes: UNTURNED,
   resting: false,
   unturned: false,
   doused: false,

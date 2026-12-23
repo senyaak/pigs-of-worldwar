@@ -51,9 +51,6 @@ const HELD_FRAMES = 30
 /** Frames after the shot leaves that the second press comes. */
 const PRESS_AFTER = 10
 const AIM = 0x300
-/** Steep enough for a mortar's shell to come down inside the map's edge, past which it is
- * over in the air (0x436044). */
-const MORTAR_AIM = 0x380
 /**
  * Past a grenade's arming frames, so a press reaches it: the hand-detonate
  * turns away a shot still in state 0 (0x435BB3..0x435BC0, `weapons/missiles.md`
@@ -137,8 +134,7 @@ const onTheGround = (y: number, a: number, b: number): boolean => {
 function fireAndPress(
   skill: number,
   presses: number[] = [PRESS_AFTER],
-  toChain = false,
-  aim = AIM
+  toChain = false
 ): { second: string; bursts: Burst[] } {
   const bursts: Burst[] = []
   const body: Target = { id: 1000, x: 0, y: 0, z: 0, health: 100000, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false, bladed: false, box: null }
@@ -154,7 +150,9 @@ function fireAndPress(
       query: terrain(() => 0),
       obstacles: new ObstacleField([]),
       mines: { tread: () => false } as never,
-      pose: { boneToWorld: () => ({ x: 0, y: -300, z: 0 }) },
+      // By the map's near side: a shell at full charge flies past its far edge
+      // from the middle, and goes off there (0x43614C).
+      pose: { boneToWorld: () => ({ x: 0, y: -300, z: -14000 }) },
       random: () => 0
     },
     (event) => {
@@ -186,7 +184,7 @@ function fireAndPress(
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     guided: { launch: () => false, detonate: () => false, live: () => false },
     mines: { lay: () => false },
-    sights: { refuse: () => {}, angle: () => aim } as unknown as Sights,
+    sights: { refuse: () => {}, angle: () => AIM } as unknown as Sights,
     anim: { playOnce: () => {} } as unknown as Anim,
     clips: [],
     bark: () => {}
@@ -388,7 +386,7 @@ test('UNCHANGED: a 29 BAZOOKA rocket flies on to the ground through a second pre
 })
 
 test('UNCHANGED: a 28 MORTAR shell flies on to the ground through a second press', { tag: '@nodata' }, () => {
-  const { second, bursts } = fireAndPress(MORTAR, [PRESS_AFTER], false, MORTAR_AIM)
+  const { second, bursts } = fireAndPress(MORTAR)
   expect(second).toBe('none')
   // exe: weapons/missiles.md, 0x435B90 — row 42 (the mortar) has +0x1D = 0; it
   // goes off where it lands (weapons/cluster.md, kind 42 a contact shell)
