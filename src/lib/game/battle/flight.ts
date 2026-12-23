@@ -8,13 +8,14 @@ import { crushWedged } from '../crush'
 import { chargeLanding } from '../falling'
 import type { Pig } from '../game'
 import { isDead } from '../health'
-import { caughtGettingUp, updateLocomotion, wedgedAt } from '../locomotion'
+import { ANIM, caughtGettingUp, updateLocomotion, wedgedAt } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
 import { tripOnContact } from '../mineContact'
 import type { Point } from '../pose'
 import type { Spin } from '../spin'
 import type { Velocity } from '../tumble'
 import type { BattleCore } from './core'
+import { dropDoorClip, inTheDoor } from './doorClip'
 import { meetPigs } from './pigMeeting'
 
 /**
@@ -174,6 +175,14 @@ export const fling = (
   // `struck` starts it already touched, the bullet's own knockdown clip.
   const { vx, vy, vz } = velocity
   if (from) {
+    // A pig put out of a mount it was still climbing to climbs no more: the
+    // putter-out clears `[pig+0x2FC]` and shoots nothing (0x46A5B0,
+    // `objects/airship-boarding.md`), and it flies in the tumbling clip.
+    if (inTheDoor(state, pig)) {
+      dropDoorClip(state)
+      state.doorSkill = null
+      core.anim.setClip(pig, ANIM.EJECTED)
+    }
     state.loco.x = from.x
     state.loco.y = from.y
     state.loco.z = from.z
