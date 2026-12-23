@@ -53,7 +53,9 @@
   shoves the pig a rifle round's 48 along the dart's own line and plays clip
   0x27 "Bouncing on B-Hind". `weapons/medic.md` § The DART's heal: the heal
   0x4787F8, the rejoin 0x478970, the shove 0x478AA1, the clip 0x478AC4.
-  `lib/game/bullets.ts` (`knockOver`), `unit/bullets.spec.ts`.
+  `lib/game/bullets.ts` (`knockOver`), `unit/bullets.spec.ts`. It heals a corpse
+  still lying as well, which then lands alive
+  ([remains.md](remains.md) § A dead pig knocked up).
 
 - `[exe]` **A HEAL WITH NOTHING TO HEAL only says "oww", when the hands land:
   P_OWW at the healer, no line on the bar, and no round of 52 spent.** Laid

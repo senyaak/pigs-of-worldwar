@@ -25,6 +25,8 @@
 //   ends with nothing in the pig's hand asks for mode 2 on the pig
 //   (0x49445E, lib/game/battle/runOut.ts). Both start from where the SCREEN's
 //   camera stands, which the battle is told (`setLens`);
+// - a blade's hit asks for mode 2 on the pig struck, dead or alive, unless mode 2
+//   has the camera already (0x4760A2..0x4760BB, lib/game/strikes.ts), from there too;
 // - the camera is updated once a frame after the frame's steps (0x49FEA0 at
 //   0x47FC3E), the battle clock running in hundredths
 //   (`scale/frame-rate.md` § The battle clock);
@@ -136,7 +138,8 @@ export interface BlastCamera {
    * marker (0x4A1452..0x4A145F), so it holds there. */
   burst(pig: Pig, cut: PressCut | null): void
   /** `Game::EndTurn`: mode 2 on `pig`, who is the subject already, from where
-   * the camera stands (0x49445E). The view turns onto the middle of its box. */
+   * the camera stands (0x49445E). The view turns onto the middle of its box. A
+   * blade's hit asks the same of the pig it struck (0x4760A2..0x4760BB). */
   follow(pig: Pig): void
   /** One battle step: a whole exe frame at a time, the hand first, then the
    * handler. */

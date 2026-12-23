@@ -8,6 +8,9 @@
 // numbers are pinned headless (unit/sweptPickups.spec.ts, unit/thrownCrate.spec.ts);
 // this is what the player sees.
 //
+// ...and one thrown past the map's line on the z+ side comes in from the opposite edge
+// (#813, `objects/pickup-bounds.md`).
+//
 // The blast is a corpse's own, id 0x56 over 0x400 (0x4688AD): a dummy of the proving
 // ground is stood beside a crate far down the row and felled. A PAINT check
 // (docs/testing.md): on the held clock, the same frame drawn with the crate and
@@ -16,15 +19,17 @@
 // reviewer to open; no assertion reads it.
 
 import { existsSync } from 'node:fs'
+import path from 'node:path'
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { warp } from '../controller'
 import { advanceUntil, holdClock, letClockGo } from '../heldClock'
-import { PHASE_ENV } from '../launch'
+import { GAME_DIR, PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 import { picture, withAndWithout, world } from '../recordLook'
 import type { Spot } from '../recordLook'
+import { loadMapObjects } from '../../src/main/assets'
 import { pickupsOf } from '../../src/lib/game/pickups'
 import { crateAt, PROVING_GROUND, provingGroundObjects } from '../../src/lib/game/provingGround'
 import { SKILL } from '../../src/lib/game/skills'
@@ -235,6 +240,66 @@ test('#1075 R4: the four crates a land death spills are thrown out, and lie turn
     expect(await coversOff(page, rest, id, { x: PAST_THE_SHORT, z: 0 }), `crate ${made} reaches along x`).toBe(crosswise)
     expect(await coversOff(page, rest, id, { x: 0, z: -PAST_THE_SHORT }), `crate ${made} reaches along z`).toBe(!crosswise)
   }
+
+  await letClockGo(page)
+  expect(app.errors()).toEqual([])
+})
+
+/** ROAD's CRATE2, 256 short of the map's line on the z+ side, open ground round it and
+ * across the map from it. */
+const BY_THE_LINE = { map: 'ROAD', x: -8000, z: 12032 }
+/** exe: 0x4651A9, the line an awake pickup's own update tests. */
+const MAP_LINE = 0x3000
+
+test('#813 R3: a crate thrown past z +12288 is drawn flying in from the opposite edge', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  const { objects } = await loadMapObjects(path.join(GAME_DIR, 'Maps', `${BY_THE_LINE.map}.POG`))
+  const crate = pickupsOf(objects).find((one) => one.x === BY_THE_LINE.x && one.z === BY_THE_LINE.z)
+  if (!crate) throw new Error('no crate by the line')
+  await openBattle(page, BY_THE_LINE.map)
+  await holdClock(page)
+  await page.evaluate(
+    ({ x, z }) => {
+      const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
+      const dummy = debug.squads()[1].pigs[0].id
+      debug.standPig(dummy, x, z)
+      debug.fell(dummy)
+    },
+    { x: crate.x, z: crate.z - BESIDE }
+  )
+
+  const flight: Woken[] = []
+  await advanceUntil(
+    page,
+    'the crate over the line',
+    async () => {
+      const now = await woken(page, crate.id)
+      if (now !== null) flight.push(now)
+      return now !== null && now.z < 0
+    },
+    20_000
+  )
+  const [before, over] = flight.slice(-2)
+  // exe: 0x4651B3..0x4651BF - at the negative bound, its x and its way as they were, a
+  // defect of the exe (docs/facts/exe-fixes.md).
+  expect(before.z, 'it left by the z+ line').toBeGreaterThan(MAP_LINE - 200)
+  expect(before.z).toBeLessThanOrEqual(MAP_LINE)
+  expect(over.z).toBeLessThan(-MAP_LINE + 200)
+  expect(Math.abs(over.x - before.x)).toBeLessThan(50)
+  expect(await share(page, over, crate.id), 'the crate, drawn at the far edge').toBeGreaterThan(1 / 8)
+  expect(await share(page, before, crate.id), 'none where it left').toBe(0)
+  await picture(page, eyeOn(world(before)), world(before), 'thrown-crate/line-left.png')
+  await picture(page, eyeOn(world(over)), world(over), 'thrown-crate/line-far-edge.png')
+
+  let last = over
+  await advanceUntil(page, 'the crate down', async () => {
+    const now = await woken(page, crate.id)
+    if (now !== null) last = now
+    return now === null
+  })
+  expect(last.z, 'it went on the way it was going').toBeGreaterThan(over.z)
+  await picture(page, eyeOn(world(last)), world(last), 'thrown-crate/line-at-rest.png')
 
   await letClockGo(page)
   expect(app.errors()).toEqual([])

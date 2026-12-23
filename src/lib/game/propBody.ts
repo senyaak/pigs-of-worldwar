@@ -200,6 +200,11 @@ export interface PropContacts {
   bodies: readonly NearBody[]
   /** Where the ground, a corner of its box being at or under it; null when none is. */
   ground: Vec | null
+  /** The speed of every contact, units a frame, in the order they are handed out: the
+   * last the sweep found first, which is the ground's (0x4A8B00,
+   * `movement/walk-contacts.md`). It is the body's as it came in, before any answer, and
+   * against a pig in the air the two's together (0x407851, 0x407A6C). */
+  speeds: readonly number[]
 }
 
 /**
@@ -233,6 +238,11 @@ export function stepProp(body: PropBody, bodies: readonly NearBody[], ground: Fl
       pair: product(body.make.material, groundMaterial(ground.tileType(x, z), false))
     })
   }
+  const came = body.velocity
+  const speeds = met.map(({ body: other }) => {
+    const { x, y, z } = other?.awake?.velocity() ?? { x: 0, y: 0, z: 0 }
+    return Math.hypot(came.x - x, came.y - y, came.z - z)
+  })
   // …and the answers after the whole of it, each lever from where the sweep left
   // the body (0x410C90).
   const inertia = inertiaOf(propBoxAt(body, body.half), body.make.mass)
@@ -255,7 +265,7 @@ export function stepProp(body: PropBody, bodies: readonly NearBody[], ground: Fl
     body.velocity = after.velocity
     body.spin = after.spin
   }
-  return { bodies: bumped, ground: down === null ? null : down.point }
+  return { bodies: bumped, ground: down === null ? null : down.point, speeds: speeds.reverse() }
 }
 
 /** Where it is drawn, `t` of the way from its last frame but one to its last. */
