@@ -597,7 +597,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   slots or fewer open to it reads through a null pointer and ends the game
   (0x48857D). Source: `effects/self-destroy.md`; #807. The core loses the parent's
   later stages as the exe does, and builds the child in its row's own numbers
-  ([effect-pool.md](effect-pool.md), a `[gap]`). No patch is written.
+  ([effect-pool.md](effect-pool.md), a `[gap]`), and the marker goes on with the
+  rings there is room for, a `[gap]` too
+  ([#1709](https://github.com/senyaak/pigs-of-worldwar/issues/1709)).
+  No patch is written.
 - **A missile's trail is born on a stale rotate byte.** 0x487620 takes the
   effect's first position (0x48A3D0 at 0x487756) before it writes the rotate
   byte `[+0xD0]` (0x4878DB), and neither the allocator 0x4874F0 nor the

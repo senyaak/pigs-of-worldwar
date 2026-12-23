@@ -40,10 +40,17 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   a burst each time. It waits on the particle memory (#807 R4).
 - `[gap]` **A target marker with five slots or fewer open to it crashes the exe**
   (0x48857D, `effects/self-destroy.md` § Effect 5). The remake goes on with the rings
-  there is room for ([exe-fixes.md](exe-fixes.md)).
+  there is room for ([exe-fixes.md](exe-fixes.md);
+  [#1709](https://github.com/senyaak/pigs-of-worldwar/issues/1709)).
 - `[gap]` **The fifty-first comes later than in the exe**, since the remake does not
-  make every effect the exe does: the muzzle's of every shot first, then the chimneys'
-  smoke 0x3A and 0x3B, kept ones. Each takes its slot when it is built.
+  make every effect the exe does: the muzzle's of every shot first
+  ([#1695](https://github.com/senyaak/pigs-of-worldwar/issues/1695)),
+  the small ones
+  ([#1696](https://github.com/senyaak/pigs-of-worldwar/issues/1696),
+  [#1697](https://github.com/senyaak/pigs-of-worldwar/issues/1697)),
+  and the chimneys' smoke 0x3A and 0x3B, kept ones
+  ([#928](https://github.com/senyaak/pigs-of-worldwar/issues/928)).
+  Each takes its slot when it is built.
 - `[gap]` **A slot hands nothing on yet.** The exe never clears one, and some effects
   read what the last tenant left (#807 R3, #763 R3;
   [exe-fixes.md](exe-fixes.md)). `Slot` is one object for the whole battle, for that.
@@ -66,6 +73,7 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   (0x48B92D..0x48B9B2, setter 0x486CF3). `[gap]` They are laid and rolled, and not
   drawn: the dashboard draws one heart beside the number (`ui/hud/numbers.ts`). Its
   letters and their size are the remake's too; the exe's are `expltims`' digits,
-  sized by the distance (0x489E50).
+  sized by the distance (0x489E50)
+  ([#1710](https://github.com/senyaak/pigs-of-worldwar/issues/1710)).
 - The beat after a blow waits a second for a number, `NUMBER_WAIT`: the remake's own,
   until #1189 says what the exe waits on. No other wait counts one.
