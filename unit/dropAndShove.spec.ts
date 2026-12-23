@@ -337,9 +337,11 @@ test.describe('R6 a plain landing, and a way out of a building', () => {
     expect(flings(one.heard, one.friend)).toHaveLength(0)
   })
 
-  for (const [name, waits] of [
-    ['SHELTER', false],
-    ['TANK', true]
+  for (const [name, itself] of [
+    // The box is 352 tall and the way out a multiple of 128 (0x47975F), so it comes
+    // out more than 32 over the roof: on nothing itself.
+    ['SHELTER', 1],
+    ['TANK', 0]
   ] as const) {
     test(`WHEN a pig gets out of a ${name} THEN a pig on nothing drops, and the wait opens`, { tag: '@nodata' }, () => {
       const one = scene({ objects: [mount(name)] })
@@ -352,7 +354,7 @@ test.describe('R6 a plain landing, and a way out of a building', () => {
       one.until('the clip has run', () => heard.some(({ kind }) => kind === 'shot'))
       // exe: 0x47CB3E, 0x47CA95 — in the toggle, at the clip's end.
       expect(flings(heard, friend)).toHaveLength(1)
-      expect(waits || squeals(heard).length === 0).toBe(true)
+      expect(flings(heard, acting)).toHaveLength(itself)
       one.step(2)
       expect(engine.battle.situation().locked).toBe(true)
       one.until('down', () => friend.position.y === 0)
@@ -360,6 +362,21 @@ test.describe('R6 a plain landing, and a way out of a building', () => {
       expect(one.game.currentPig).toBe(acting)
     })
   }
+})
+
+test('R6 WHEN a pig comes out of a building within 32 of its roof THEN it drops onto it and is the player\'s at once', { tag: '@nodata' }, () => {
+  // exe: 0x47D9A1..0x47D9CD — the roof is in the box 32 lower, so nobody is moved, and
+  // 0x47CB43 leaves the beat alone. The roof is 380 up, the way out 384 and what its
+  // steps overrun.
+  const one = scene({ objects: [thing(BUILDING, 'SHELTER', 0, { x: 640, y: 380, z: 640 })] })
+  const { engine, acting, heard } = one
+  engine.indoors.goIn(acting, engine.indoors.all()[0], copyLocomotion(engine.battle.view().loco))
+  engine.battle.action(ActionPress.DoorOrPutAway)
+  one.until('the clip has run', () => heard.some(({ kind }) => kind === 'shot'))
+  expect(acting.position.y).toBeLessThan(-384)
+  expect(flings(heard, acting)).toHaveLength(0)
+  one.step(2)
+  expect(engine.battle.situation().locked).toBe(false)
 })
 
 test.describe('R7 a climb thrown by a plain landing, whoever climbs', () => {

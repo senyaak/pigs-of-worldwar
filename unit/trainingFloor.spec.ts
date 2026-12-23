@@ -37,6 +37,7 @@ import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { UNTURNED } from '../src/lib/game/projectileBody'
 import { terrain } from './fixture'
+import { noEjects } from './quietWalk'
 
 const FULL_HEALTH = 90
 /** Low enough for every cause below to take it under one point. */
@@ -77,7 +78,8 @@ const field = (): { acting: Pig; other: Pig; emit: Emit; state: BattleState } =>
     shockwave: { hurt: () => {} },
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.
-    scoreboard: createScoreboard()
+    scoreboard: createScoreboard(),
+    ejects: noEjects()
   } as unknown as BattleCore)
   return { acting, other, emit: bus.emit, state }
 }

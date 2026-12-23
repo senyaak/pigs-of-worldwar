@@ -95,8 +95,9 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   0x469F43).
 - `[exe]` **A pig going in stays where the glide ended for the rest of the clip**:
   its body is out of the physics from the press (0x46A3F4, 0x46A0ED), so nothing
-  drops it to the ground before the clip's end seats it. `glideOn` in
-  `lib/game/battle/doorClip.ts`.
+  drops it to the ground before the clip's end seats it. **One coming out hangs where
+  its glide ended just so**, over the roof or the ground, until the clip's end gives its
+  body back (0x47CB2E..0x47CB34). `glideOn` in `lib/game/battle/doorClip.ts`.
 - `[exe]` **OUT has no crouch at all**: both arms put the clip's cursor on event 68
   (0x46A200, 0x469EFF), so the pig moves on the first frame and the clip plays only
   from there.

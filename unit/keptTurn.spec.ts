@@ -59,6 +59,7 @@ import { TILE_WATER } from '../src/lib/formats/pmg'
 import { bodiesOf, canopyOver, standing } from './canopyFixture'
 import { terrain } from './fixture'
 import { quietGate } from './quietGate'
+import { noEjects, quietWalk } from './quietWalk'
 
 /** The COMMANDO, whose kit carries one jetpack (lib/game/kits.ts). */
 const COMMANDO = 4
@@ -184,12 +185,12 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     drowning,
     intent: { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false, firing: false, fired: false },
     stick: { now: [0, 0, 0, 0], last: [0, 0, 0, 0] },
-    scenery: { obstacles: NO_OBSTACLES, holding: () => false, crateTurn: () => [], counting: () => false },
+    scenery: { obstacles: NO_OBSTACLES, remaining: () => [], holding: () => false, crateTurn: () => [], counting: () => false },
     anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
     attack,
     heals: quiet,
     pockets: quiet,
-    hides: quiet,
+    hides: { ...quiet, decoys: () => [] },
     sacrifice: quiet,
     firstAid: quiet,
     shockwave: quiet,
@@ -197,7 +198,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     homingAim: { open: () => false, putAway: () => {} },
     blastCamera: { open: () => false },
     swings: { running: () => false, swinging: () => false, update: () => {}, hurt: () => {} },
-    tumbles: { live: () => 0, has: () => false, aloft: () => false },
+    tumbles: { live: () => 0, has: () => false, aloft: () => false, flight: () => undefined },
     walkHome: { walking: () => false, outside: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
     madRun: { holding: () => false, watching: () => null, running: () => false },
     madness: { settle: () => {} },
@@ -211,19 +212,20 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     // …and no breakable is loose (lib/game/wokenPieces.ts).
     pickupDamage: { counting: () => false },
     woken: { awake: () => 0, counting: () => false },
-    ejects: { live: () => 0 },
+    ejects: noEjects(),
     effects: { busy: () => false },
     shots: { busy: () => false },
     grenades: { parked: () => false, laid: () => null, live: () => 0, thrown: () => 0, all: () => [] },
     mines: { live: () => 0, bedAll: () => {} },
-    corpses: { playing: () => 0, live: () => 0, watching: () => null, mark: () => {}, takeSpin: () => 0 },
+    holds: quietWalk().holds,
+    corpses: { playing: () => 0, playingOut: () => false, live: () => 0, watching: () => null, mark: () => {}, takeSpin: () => 0 },
     numbers: { live: () => 0 },
     airDrops: { falling: () => 0, watching: () => null },
     wokenCrates: { awake: () => 0, sinking: () => false },
     skipLadder: { used: () => {} },
     // What the control set's situation asks besides (lib/game/battle/view.ts):
     // no opening drop, no machine.
-    dropIn: { running: () => false },
+    dropIn: quietWalk().dropIn,
     computerTurn: () => false,
     computer: () => false,
     training: false,

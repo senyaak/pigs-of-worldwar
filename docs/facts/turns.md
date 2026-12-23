@@ -152,7 +152,9 @@
     waited for the same way. Into water the pig comes straight back
     (0x47CA79..0x47CA93).
   - **Out of a building** the pig comes back at the clip's end, when no pig is
-    left on nothing or pressed against another body (0x47CB3E..0x47CB51).
+    left on nothing or pressed against another body (0x47CB3E..0x47CB51). Let go more
+    than 32 over the roof it is on nothing itself (below), and the turn ends after the
+    blast.
   - **The clock running out** in a door's clip or in a pick-up does not cut it: the clip
     plays out, and the turn ends once everything is still, a planted charge gone
     off first (0x4900FF..0x4901E3, 0x494641). A jump in the four seconds ends the
@@ -189,7 +191,10 @@
   the wait by itself, before this ([water.md](water.md)).
 - `[exe]` **The same happens there and then when a jump or a plain fall lands**, whoever
   lands (0x470B20..0x470B2F), **and when a pig comes out of a building**
-  (0x47CB3E..0x47CB51) or a vehicle on dry ground (0x47CA95). A pig moved opens the
+  (0x47CB3E..0x47CB51) or a vehicle on dry ground (0x47CA95). A building's way out ends
+  up over the roof ([doors.md](doors.md)), so a pig let go there more than 32 over it is
+  itself on nothing: it tumbles down, and the wait opens (`[measured]` in the core, 33 of
+  the 61 buildings on the shipped maps). A pig moved opens the
   same wait with the turn kept: nobody drives, the turn clock runs, and once all lie
   still the pig is the player's again; after a planted charge it ends the turn.
   `lib/game/battle/dropAndShove.ts`; `unit/dropAndShove.spec.ts`.
