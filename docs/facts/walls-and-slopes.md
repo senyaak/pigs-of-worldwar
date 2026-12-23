@@ -42,6 +42,19 @@
   pig: never. `lib/game/recordTurn.ts` (through `boxOf` in
   `lib/game/obstacles.ts`) and `lib/game/pigBox.ts`, spec
   `unit/turnedBoxes.spec.ts` (#791).
+- `[exe]` **A map's pickup stands turned by field 5 as it is, no quarter taken
+  off**, its model and its box alike: the two skill crates, the health crate, the
+  drums and the promotion point, whether or not they hold anything. The loader
+  hands the constructor the field (0x4A5BD5, 0x4A5BF0), which writes the 3×3 as
+  Ry(field 5 & 0xFFF) (0x46443A..0x46444D). So a crate stored at 0, as most are,
+  lies with its 256 along the world's z and its 192 along x.
+  `movement/turned-bodies.md` § The other classes, `skills/crate-makers.md` § How a
+  crate is turned at birth. `lib/game/recordTurn.ts`, spec `unit/pickupTurn.spec.ts`
+  (#1670). One the battle makes: [thrown-crate.md](thrown-crate.md).
+- `[gap]` A promotion point keeps that turn only until its first update in the exe:
+  from then on it spins by a count of its own that starts at 0, less a quarter,
+  whatever its record says (0x46456C, 0x464EBC..0x464EEC). Here it stands still:
+  #1654.
 - `[exe]` **A pig held against a free-standing object goes ROUND it, however
   small.** A step that hits an object gets the step-up and then the sidestep,
   and nothing else: `Pig::TryMove`, dispatch 0x478e78, sidestep
