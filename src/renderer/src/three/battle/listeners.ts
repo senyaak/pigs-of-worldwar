@@ -107,7 +107,9 @@ export const listen = (scene: SceneListeners): void => {
       // (lib/game/health.ts, `remove`).
       pigRemoved: ({ pig }) => squad.bury(pig),
       // …and on the proving ground a dummy's body comes back on at the start of
-      // a turn (lib/game/provingDummies.ts). The boots stay down.
+      // a turn (lib/game/provingDummies.ts), as a dead pig's does anywhere when a
+      // building it is still listed in breaks (lib/game/revival.ts). The boots
+      // stay down.
       stoodUp: ({ pig }) => squad.raise(pig),
       // A BANG SHAKES THE LENS, and this is the exe's own reaction to an
       // explosion — the only one it has (three/chase.ts, `SHAKE_REACH`).
