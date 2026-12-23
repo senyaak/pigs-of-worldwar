@@ -146,7 +146,7 @@ test('R3: the next win\'s paper counts every front pig still carrying the mark a
   expect(paperCount(edited)).toBe(5)
   // …so its paper is `pic05` and, though BEACH (map 2) has one, no special
   // story: the special wants the count below 5 (0x45C803..0x45C808).
-  expect(paperFor(paperCount(edited), 3, 3, 2)).toEqual({ photo: 5, story: 17 + (3 % 4) })
+  expect(paperFor(paperCount(edited), 3, 3, 2)).toEqual({ photo: 5, story: 16 + (3 % 4) })
 
   // A marked pig that dies and gets up is given 2 by `Team::EndOfMission`
   // (0x4509F5) and no longer counts; one gone for good leaves 0 and counts.
@@ -188,6 +188,18 @@ test('R3: the mark outlives the next win for a pig that came through it alive, a
     ['R5', false], ['R6', false], ['DRAFT1', false]
   ])
   expect(paperCount(next)).toBe(2)
+  // exe: 0x4509DE..0x4509F5 — the returning test reads the kept order of death
+  // alone, over all eight slots: a marked pig on the bench that fell in the
+  // battle EDIT SQUAD left is given 2 by a win that empties a slot…
+  const benched = squadOf().map((pig, slot) => (slot === 6 ? { ...pig, lossMark: true, deathOrder: 0 } : pig))
+  // …and by no other: with all eight standing the loop does not run (0x4509C2).
+  expect(regroup(benched, 0, 0).squad[6].lossMark).toBe(true)
+  fall(benched, 0)
+  expect(regroup(benched, 0, 0).squad[6].lossMark).toBe(false)
+  // Three down: the test is for an order of 1 or more, and its 0 stays marked.
+  fall(benched, 1)
+  fall(benched, 2)
+  expect(regroup(benched, 0, 0).squad.find((pig) => pig.name === 'R6')?.lossMark).toBe(true)
   // A fresh team holds no mark.
   expect(squadOf().every((pig) => !pig.lossMark)).toBe(true)
 

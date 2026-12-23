@@ -54,12 +54,15 @@
   one that went down and got up is given 2 (0x4509F5), and one that came
   through keeps what it had — so each front pig still carrying the page's 1
   counts as lost, and a flawless win straight after an EDIT SQUAD counts 5:
-  `pic05` and none of the six maps' special stories. The 1 goes only to a pig
-  that gets up, a DRAFT or a new team (`debrief/edit-squad.md` § Byte `+0x00` =
-  1), and SAVE TEAM keeps it ([saves.md](saves.md)). `paperCount` in
-  `lib/game/lossMark.ts`; `unit/editSquad.spec.ts` R3. Which photo and story
-  the count picks, and the paper reading it rather than the survivors, is
-  senyaak/pigs-of-worldwar#887.
+  `pic05` and none of the six maps' special stories. The 1 goes for a pig that
+  gets up, a DRAFT or a new team, and at a win that empties a slot for a
+  standing pig whose slot keeps an old order of death: the returning test
+  reads that order alone, over all eight slots (0x4509DE..0x4509F5), so a pig
+  EDIT SQUAD revived and the player benched loses its mark
+  (`debrief/edit-squad.md` § Byte `+0x00` = 1; `givenTwo` in
+  `lib/game/roster.ts`). SAVE TEAM keeps the 1 ([saves.md](saves.md)).
+  `paperCount` in `lib/game/lossMark.ts`; `unit/editSquad.spec.ts` R3. Which
+  photo and story the count picks is [newspaper.md](newspaper.md).
 - `[exe]` **After a win that lost pigs for good, the bottom of the bench steps
   into the holes and the DRAFTs stand at the bottom.** The fill points a tail
   at slot 8 − k for k empty slots, recruits a DRAFT into each empty slot in
