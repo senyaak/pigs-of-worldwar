@@ -471,8 +471,9 @@ test('…in the beat after a blow too, its feet moving', { tag: '@nodata' }, () 
 })
 
 test('thrown into the water mid-burst, it is turned on and keeps the swim', { tag: '@nodata' }, () => {
-  // Dry where it stands, wet from the next tile on along +x.
-  const at = scene(FLAME_THROWER, false, { x: 9000, z: 9000 }, (x) => x > 0)
+  // Dry where it stands, wet from the next tile on along +x; the other pig is on dry
+  // ground, for one in the water with no shore in reach dies of it (lib/game/noShore.ts).
+  const at = scene(FLAME_THROWER, false, { x: -3000, z: 9000 }, (x) => x > 0)
   let thrown = false
   let faced = at.pig.heading
   let swept = 0
