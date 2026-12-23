@@ -10,7 +10,7 @@
 
 import { expect, test } from '@playwright/test'
 
-import { SHAPE_BOX } from '../src/lib/formats/pog'
+import { FIELD_COUNT, SHAPE_BOX, objectFromFields } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import type { BodyExtent } from '../src/lib/game/body'
 import type { ClipFrames } from '../src/lib/game/clipPose'
@@ -72,7 +72,7 @@ const HILL = 0.4
  */
 type Where = 'nose' | 'level roof' | 'beside'
 
-const scene = (where: Where, { airship = false, vehicle = 'TANK', chum = false } = {}) => {
+const scene = (where: Where, { airship = false, vehicle = 'TANK', chum = false, extra = [] as MapObject[] } = {}) => {
   const ground = (_x: number, z: number): number => (where === 'nose' ? 4000 - z * HILL : 0)
   const game = new Game({
     players: [
@@ -97,7 +97,7 @@ const scene = (where: Where, { airship = false, vehicle = 'TANK', chum = false }
       game,
       blocks: terrainBlocks(ground),
       terrainArt: [],
-      objects: [{ ...TANK, name: vehicle, y: ground(0, 0) + 192 } as MapObject],
+      objects: [{ ...TANK, name: vehicle, y: ground(0, 0) + 192 } as MapObject, ...extra],
       clips: CLIPS,
       skeleton: [],
       map: 'SPEC',
@@ -311,4 +311,78 @@ test('#1704 R2: a chum a carrier would take aboard is knocked when this turn has
   expect(met(29), 'aboard, unhurt').toBe(30)
   // exe: 0x4783DE — 20 points.
   expect(met(30), 'knocked').toBe(10)
+})
+
+/** A spawn marker's drop point on the tile past x = 512 from the hull: one
+ * supply crate (exe: script/move-to-objective.md, opcode 7). */
+const dropPoint = (): MapObject => {
+  const fields = new Int16Array(FIELD_COUNT)
+  fields[3] = 2
+  fields[14] = 7
+  fields[15] = 14 << 8
+  fields[16] = 1
+  fields[25] = 600
+  fields[27] = 100
+  fields[28] = 17
+  return objectFromFields('GR_ME', fields)
+}
+
+/**
+ * The held turn with a settle beat opened in it. The trigger is one the battle
+ * has, a drop point's crate; that the driver comes onto its tile is this spec's
+ * doing, by hand, since a held hull stays where it is.
+ */
+const settling = (): ReturnType<typeof scene> & { orders: () => number } => {
+  const point = dropPoint()
+  const one = scene('nose', { extra: [point] })
+  const orders = (): number => one.heard.filter((event) => event.kind === 'aiDecided').length
+  // The command hangs on the driver, as a marker's does (exe: 0x4A62A7).
+  const game = one.game as unknown as { recordOf: (pig: number) => number | null }
+  game.recordOf = (pig) => (pig === one.driver.id ? point.id : null)
+  pressed(one)
+  one.step(50)
+  expect(one.game.currentPig).toBe(one.driver)
+  one.driver.position = { x: 600, y: -(4000 - 100 * HILL), z: 100 }
+  one.step()
+  expect(one.heard.some((event) => event.kind === 'crateMade')).toBe(true)
+  // exe: 0x495450 — mode 13, whose arm reads no key and presses nothing
+  // (0x49518A), so the clock drawn is the time left again.
+  expect(one.engine.battle.situation().locked).toBe(true)
+  expect(one.engine.battle.view().clockShown).toBe(one.now().timeLeft)
+  return { ...one, orders }
+}
+
+const landed = (one: ReturnType<typeof scene>): void =>
+  one.until('the crate is down', () => one.heard.some((event) => event.kind === 'crateLanded'), 1000)
+
+test('#838 R3: a settle beat inside the held turn ends it, its clock running out in the wait', { tag: '@nodata' }, () => {
+  const one = settling()
+  // exe: 0x490117, 0x49004E — a run-out in mode 13 makes the wait the end of
+  // the turn's; the crate down, the 4 hundredths left are that run-out.
+  landed(one)
+  one.until('the turn passed', () => one.game.currentPig === one.enemy, 200)
+  expect(one.heard.filter((event) => event.kind === 'clockRanOut')).toHaveLength(1)
+})
+
+test('#838 R3: …and handed back before the clock is out, the turn is held no more', { tag: '@nodata' }, () => {
+  // The 4 hundredths left are no more than the wait's one quiet frame (0x4952BC),
+  // and here the clock goes first, so the way back is met only with more on it:
+  // put there by hand, five seconds.
+  const one = settling()
+  landed(one)
+  const asked = one.orders()
+  one.game.hurryTurn(5)
+  one.until('handed back', () => !one.engine.battle.situation().locked, 240)
+  expect(one.game.currentPig).toBe(one.driver)
+  // exe: 0x494763..0x494794 → 0x4944F0 — 0x43 put away (0x494558) and the press
+  // flag down (0x49455D).
+  expect(one.driver.holding).toBeNull()
+  const left = one.now().timeLeft
+  one.step(10)
+  // exe: 0x493B57 — nothing presses, so the clock runs.
+  expect(one.now().timeLeft).toBeCloseTo(left - 10 * STEP_SECONDS, 9)
+  expect(one.engine.battle.view().clockShown).toBe(one.now().timeLeft)
+  one.until('the turn passed', () => one.game.currentPig === one.enemy, 600)
+  // exe: 0x44152E — `[ai+0x460]` is still up: the computer asks nothing more.
+  expect(one.orders()).toBe(asked)
 })

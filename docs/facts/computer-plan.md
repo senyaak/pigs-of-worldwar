@@ -193,6 +193,21 @@ the exe has it ([exe-fixes.md](exe-fixes.md)).
   (0x4902F0), and the airship nobody asks for (0x4916D5). A blow on the acting
   pig, or its death, ends the turn from inside the damage (0x467C6B, 0x467D4F).
   The round limit is asked only as a turn is handed over, so it never comes.
+- `[exe]` **A settle beat frees the turn, and it passes** (0x495420,
+  `lib/game/battle/settleBeat.ts`). The wait for everything to be still presses
+  nothing, and on its way back to the turn it puts 0x43 away and lowers the
+  press flag (0x494763..0x494794 → 0x4944F0), `letBlowGo`; the clock runs out
+  there or in the wait itself (0x490117). The computer still answers nothing
+  (0x44152E). The turn begins with everything still and the held hull does not
+  move, so only what the hull touched as it turned, just before the press, can
+  open one: a piece of scenery knocked loose earlier (0x48EB46..0x48EE0D), and
+  what stood on it.
+- `[gap]` **None of the three that can open it does yet:**
+  - a pig comes down off that piece while another is still in the air
+    (0x470B2F): #908, its R6;
+  - the piece breaks, and its map command makes a crate or a medal (0x4AA2BB,
+    0x4AA495, 0x4AA5CB): #1140;
+  - a scout disguised on it is un-hidden (0x47D433): #1713.
 - `[exe]` **The heights are the bodies'.** More than 300 apart in height the
   plan is dropped (0x444F10..0x444F73): a pig's on foot is its middle, 160 over
   its soles, a seated one's is its hull's (0x49A490). `blowTooHigh`,

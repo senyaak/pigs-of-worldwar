@@ -504,7 +504,9 @@ and a mistake in it stops it. The remake handles every defect the same way
   presses, 0x43, is past the fire routine's switch and past the skill records
   (0x493E8B, 0x4D87F0), so nothing is fired and nothing lowers the press flag
   `[game+0x45D]`: every step presses again (0x493B57) and the clock's run-out
-  counts the flag as busy (0x490137). The player's way out is the pause. It
+  counts the flag as busy (0x490137). The player's way out is the pause; a wait
+  for everything to be still, opened by what the hull has just knocked loose,
+  lets it go by itself, very rarely (0x494763..0x494794). It
   takes an enemy on the downhill nose end of the roof of a leaning hull
   ([computer-plan.md](computer-plan.md) § The blow from a vehicle). Source:
   `ai/vehicle-blow.md`; #838. Built as the exe has it:

@@ -137,7 +137,7 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     // pacing is theatre (lib/game/ai.ts). `beginTurn` only OFFERS the
     // press, same as a player's key.
     if ((state.cardSeconds += delta) >= AI_START_SECONDS) game.beginTurn()
-  } else if (state.blowPressed) {
+  } else if (state.blowAnswered) {
     // **Its blow from a vehicle is pressed: the computer answers nothing more
     // this turn** (`[ai+0x460]`, 0x44152E; lib/game/battle/vehicleBlow.ts).
     return
