@@ -896,7 +896,11 @@ export function createEngine(parts: EngineParts): Engine {
       // A swing throws what it hits, through the same seam the blast's toss
       // takes. `fling` is declared below and only ever called inside a step,
       // by which time `battle` exists.
-      fling: (pig, velocity, ejected) => fling(pig, velocity, ejected)
+      fling: (pig, velocity, ejected) => fling(pig, velocity, ejected),
+      // …and gets a dead one up first, and has the camera follow it: both built
+      // below, the same way.
+      revive: (pig) => revival.revive(pig),
+      camera: { open: () => blastCamera.open(), follow: (pig) => blastCamera.follow(pig) }
     },
     bus.emit
   )
@@ -1026,9 +1030,19 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
-  /** …and the dead pig a breaking building gets up again (lib/game/revival.ts).
-   * `indoors` is built below, and only asked once something breaks. */
-  const revival = createRevival({ game, anim, corpses, indoors: { clear: (pig) => indoors.clear(pig) } }, bus.emit)
+  /** …and the dead pig a breaking building or a knock gets up again
+   * (lib/game/revival.ts). `indoors` and the battle are built below, and only
+   * asked once something breaks or strikes. */
+  const revival = createRevival(
+    {
+      game,
+      anim,
+      corpses,
+      still: (pig) => battle.still(pig),
+      indoors: { clear: (pig) => indoors.clear(pig) }
+    },
+    bus.emit
+  )
   /** What is already buried in the ground: the map's MINEFIELDS, which are a bit
    * in a tile rather than anything anybody put there (lib/game/mines.ts). Before
    * the guns and the grenades, because a bullet or a thrown thing sets one off
@@ -1128,6 +1142,7 @@ export function createEngine(parts: EngineParts): Engine {
       soak,
       freeze,
       canopies,
+      dead: revival,
       // A round stopped in a hull's box hurts it (lib/game/hullDamage.ts), and
       // one stopped in the ambient airship's downs it
       // (lib/game/ambientAirships.ts, built further down).
@@ -1803,6 +1818,7 @@ export function createEngine(parts: EngineParts): Engine {
     homing,
     tumbles,
     corpses,
+    revival,
     effects,
     numbers,
     airDrops,

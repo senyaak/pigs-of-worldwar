@@ -68,7 +68,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [failures.md](failures.md) — how a failure reaches the person: the strip, the log, the console, the reporters, the guard
 - [field-conditions.md](field-conditions.md) — LEVEL SETUP's record 17: PIGS, TURN TIME, DEATHMATCH LIMIT, HEALTH, SUDDEN DEATH and SELECT PIG, how they step, that only the cold start resets them, and what a battle reads of each
 - [films.md](films.md) — the eleven Bink files: nine films and two one-byte placeholders, seven opening on black, the audio exactly each film's length; the decoder from the public description with binkw32.dll's own tables, FFmpeg's output to the bit; the player, how a film is left, and the films after a won mission
-- [frontend-particles.md](frontend-particles.md) — the frontend's one particle list, its art, the steam clouds on the menus and the squad, the machinery's sparks, the sparkles and the coin's trail
+- [frontend-particles.md](frontend-particles.md) — the frontend's one particle list, its art, the steam clouds on the menus and the squad, the machinery's sparks, the sparkles, the coins a spend drops and the coin's trail
 - [generated-level.md](generated-level.md) — a GEN map made from a level code as the exe's generator makes it: the heights, the flood, the bands, the interior, the large sites, the tiles and mines, the objects, the pigs' drop, the crates
 - [heal.md](heal.md) — the first-aid kit heals and cures its user, the healing hands with nobody to heal act it out and only say "oww", the medicine ball's ring
 - [heave.md](heave.md) — the grunt, the fatigue and the breath of a throw, a standing jump, a blade, a heavy weapon drawn, a door and the celebrations
@@ -86,7 +86,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names
 - [mission-colours.md](mission-colours.md) — each mission recolours its map's models and ground and the pigs: night and space dark blue, two maps brown, the rest a little lighter; which art takes it, and what pigs wear outside a battle
 - [moment-sounds.md](moment-sounds.md) — a skill chosen clicks twice on the right, a weapon drawn sounds S_UNHOLS, a promotion point whoops, a break is silent but for the outhouse, a bouncing grenade clicks, a parachute is heard only at the ground; a crate's canopy, a missed swing and SKIP TURN have no sound
-- [movement.md](movement.md) — contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
+- [movement.md](movement.md) — a pig in the air, frame by frame; contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
 - [multi-player-setup.md](multi-player-setup.md) — MULTI-PLAYER's slots and DONE, each side's PLAYER screen (record 34): its nation draw, actions, light and drawing; the battle the sides field
 - [music.md](music.md) — the CD plays one track a cue at its level; Track31 at 80 for a won battle, silence for any other end; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints

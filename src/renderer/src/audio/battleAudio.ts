@@ -11,7 +11,8 @@
 // play through `pow.sfx`; this file is only the wiring.
 
 import { handling } from '../../../lib/game/events'
-import type { Emit } from '../../../lib/game/events'
+import type { Emit, PigId } from '../../../lib/game/events'
+import type { Point } from '../../../lib/game/pose'
 import { meleeOf } from '../../../lib/game/melee'
 import { isGun } from '../../../lib/game/projectile'
 import { HEAL_EFFECT_ID, JETPACK_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
@@ -103,6 +104,15 @@ export function createBattleAudio(ears: Ears): BattleAudio {
   /** …and the FIRE RAIN SHELL's 0x4D plays its E_1000P at a jittered pitch
    * (0x4345B9..0x4345CD). */
   const fireRainEffect = lobOf(SKILL.FIRE_RAIN_SHELL)?.effect
+
+  /** The pain squeal, one of the pair. It goes with the pig, thrown as it may be —
+   * but for a ROUND's, which stays where the pig was hit (0x478885; every other
+   * arm's passes the pig, 0x477D87, 0x476097 and the rest). */
+  const squealAt = (at: Point, pig: PigId, round: boolean): void => {
+    const squeal = Math.random() < 0.5 ? BATTLE_SOUNDS.squeal : BATTLE_SOUNDS.squeal2
+    if (round) play({ ...squeal, place: Place.Point }, at)
+    else play(squeal, ofPig(pig))
+  }
 
   return {
     gasHissing(canisters) {
@@ -269,13 +279,10 @@ export function createBattleAudio(ears: Ears): BattleAudio {
         // …unless the arm that hurt it makes a noise of its own: the gun's bat
         // is P_SQUEA2 at full volume, heard off `batted`.
         if (ownSound === true) return
-        const squeal = Math.random() < 0.5 ? BATTLE_SOUNDS.squeal : BATTLE_SOUNDS.squeal2
-        // It goes with the pig, thrown as it may be — but for a ROUND's, which
-        // stays where the pig was hit (0x478885; every other arm's passes the
-        // pig, 0x477D87, 0x476097 and the rest).
-        if (round === true) play({ ...squeal, place: Place.Point }, at)
-        else play(squeal, ofPig(pig))
+        squealAt(at, pig, round === true)
       },
+      // …and a dead pig struck squeals the same, though it takes nothing.
+      squealed: ({ at, pig, round }) => squealAt(at, pig, round === true),
       // A corpse GOING OFF: the death dispatcher's arm for its kind plays its
       // own sounds, and the blast it raises none (audio/battle.ts).
       remains: ({ pig, at, death }) => {
@@ -331,6 +338,8 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // A downed airship's crate coming down in water, at the pitch its landing
       // drew off the battle's stream (0x46646E, lib/game/wokenCrates.ts).
       crateSplashed: ({ at, pitch }) => play({ ...BATTLE_SOUNDS.crateSplash, pitch }, at),
+      pieceThudded: ({ at, rustles, volume, pitch }) =>
+        play({ ...(rustles ? BATTLE_SOUNDS.pieceRustle : BATTLE_SOUNDS.pieceThud), volume, pitch }, at),
       fishLanded: ({ at }) => play(BATTLE_SOUNDS.fishLanded, at),
       // A grenade bouncing: I_PICKUP at the bounce's own volume
       // (lib/game/lobClick.ts).

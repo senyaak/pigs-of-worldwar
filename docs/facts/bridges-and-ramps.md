@@ -48,8 +48,7 @@
     it reaches the floor above, 224 over its upper edge in ICEFLOW's (and DEMO2's)
     house and in SEPIA1's. `[measured]` by a throwaway flood of the pieces'
     surroundings on the 61 maps and a sweep of running jumps off the step.
-    `[gap]` The remake's jump rises 213 and the exe's about 262, by the launch at
-    0x46C1E7..0x46C1F8, so fewer of those jumps get there than in the exe: #1701.
+    The jump rises 262 ([movement.md](movement.md), a pig in the air).
   - **There is nothing under the slope but the plank.** A pig walks beneath it as
     far as its head goes, and a wall or a pillar under one stands like any other
     (`movement/sweep.md`, 0x406BB0: every box is tested). A roof's plank reaches
@@ -98,9 +97,9 @@
     length, 196 (`PIG_HOLD` in `lib/game/obstacles.ts`), where the exe's is its
     box's 80: #1301 — so it is held while any part of it is over the edge,
     the way a box on a ledge is. That was tried the other way, by the feet
-    alone, and the TUTORIAL says no: the gap is 512, a running jump carries 303,
+    alone, and the TUTORIAL says no: the gap is 512, a running jump carries 493,
     and by the feet the step is impossible at any launch the exe gives, while by
-    its length it is 512 less 196 either side. The cost is that a pig stands up to
+    its length it is 512 less 196 either side (the box's 80 would do too). The cost is that a pig stands up to
     196 out over a drop before it falls, which is what a box on a ledge does in
     a solver that cannot tip it. A tilted piece holds it by the exe's box (above).
   - **whether a pig is IN the water is the ENGINE's to say**, not the tile's.
@@ -134,11 +133,12 @@
   JUMPABLE.** Nothing covers x −1536..−1024 between its two deck sections, so
   the walk ends in the air — which is what the tutorial's own JUMP THE GAP line
   is for (`gtext` clip 18, `tutorial/notes.md`). It has to be taken from the
-  lip: the spec walks to −1163, jumps, and lands at −1504 on the far deck.
+  lip: the spec walks to −1172, jumps, and lands at −1665 on the far deck.
 
   **The jump's own numbers are not the problem and were re-read to be sure.**
-  The forward impulse fires ONCE, on frame three exactly — `[esi+0x20C]` counts
-  the frames of the fall and `cmp eax,3; jne` skips every other one (0x46e93e),
+  The forward impulse fires ONCE, at a count of three exactly — `[esi+0x20C]` counts
+  the updates of the fall, a running jump's first before it has flown
+  ([movement.md](movement.md)), and `cmp eax,3; jne` skips every other one (0x46e93e),
   then `0x4A9260(0x30, 0, heading, 0)` is one kick along the facing. So a
-  running jump carries 303 units and a standing one 167, and no reading of the
+  running jump carries 493 units and a standing one 297, and no reading of the
   exe makes it 512. What makes the gap possible is being held up by the box.
