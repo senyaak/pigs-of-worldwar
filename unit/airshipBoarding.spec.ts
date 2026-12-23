@@ -28,6 +28,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { createFlyingMounts } from '../src/lib/game/flyingMounts'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { hurtPig, isDead, kill } from '../src/lib/game/health'
 import { createIndoors } from '../src/lib/game/indoors'
 import type { Indoors } from '../src/lib/game/indoors'
 import { SKILL } from '../src/lib/game/skills'
@@ -171,6 +172,7 @@ interface Scene {
   engine: Engine
   acting: Pig
   heard: BattleEvent[]
+  emit: (event: BattleEvent) => void
   step: (count?: number) => void
   until: (what: string, done: () => boolean, limit?: number) => void
 }
@@ -225,7 +227,7 @@ const scene = (tile?: Parameters<typeof terrain>[1], clipFrames = CLIP_FRAMES): 
   engine.battle.focus(acting)
   step(2)
   expect(acting.position.y, 'on its perch').toBe(-TOP)
-  return { game, engine, acting, heard, step, until }
+  return { game, engine, acting, heard, emit: bus.emit, step, until }
 }
 
 /** A CLUSTER AIR STRIKE called on the perch. */
@@ -468,6 +470,36 @@ test('R2 WHEN the airship leaves in the middle of the climb THEN the climb is cu
   one.until('down', () => !engine.battle.aloft(acting))
   one.step(120)
   expect(engine.indoors.inside(acting)).toBeNull()
+})
+
+test('#845 R1 WHEN the airship leaves with a dead pig still on its list THEN that pig gets up', { tag: '@nodata' }, () => {
+  const one = scene()
+  passing(one, 3000, airlift)
+  const { engine, acting, emit, heard } = one
+  press(one)
+  one.step(3)
+  // exe: objects/climb-hit.md — the hurt cuts the climb and calls no remover
+  // (0x467BAA..0x467BD1): it drops where it is, still on the airship's list.
+  hurtPig(acting, 1, false, emit)
+  expect(engine.battle.climbingIn(acting)).toBe(false)
+  expect(engine.indoors.inside(acting)).toBeNull()
+  one.until('down', () => !engine.battle.aloft(acting))
+  kill(acting, emit)
+  engine.corpses.mark(acting)
+  one.until('gone', () => acting.gone)
+  expect(engine.airships.all(), 'the airship is still up').toHaveLength(1)
+  const lay = { ...acting.position }
+  one.until('the airship has left', () => engine.airships.all().length === 0)
+  // exe: 0x49CC9E..0x49CD2B → 0x49A190 → 0x49A1CE — an airship's finish is any
+  // vehicle's, and 0x46A5B0 reads no state (objects/dead-pig-put-out.md).
+  expect(isDead(acting)).toBe(false)
+  expect(acting.gone).toBe(false)
+  expect(acting.health).toBe(0)
+  expect(heard.some((event) => event.kind === 'stoodUp' && event.pig === acting.id)).toBe(true)
+  // From where it lay (0x46A6F7..0x46A783).
+  const moved = Math.hypot(acting.position.x - lay.x, acting.position.z - lay.z)
+  expect(moved).toBeGreaterThanOrEqual(63)
+  expect(moved).toBeLessThanOrEqual(128)
 })
 
 test('WHEN the door is pressed again THEN the pig comes out over where it hangs, at the airship\'s height now, and can board again', { tag: '@nodata' }, () => {

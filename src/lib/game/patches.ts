@@ -16,7 +16,8 @@
 // the guided missile's pitch (lib/game/guidedPatch.ts); a network battle's
 // records for the flush's slot (lib/game/network/records.ts) and its
 // departures for the line's draw (lib/game/battle/departure.ts); the brain for
-// its re-think with nobody to target (lib/game/grunt.ts).
+// its re-think with nobody to target (lib/game/grunt.ts); a breaking building's
+// finish for the dead on its list (lib/game/wreck.ts).
 
 /** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
 export interface Patches {
@@ -97,6 +98,13 @@ export interface Patches {
    * a target that is not there and the program ends (lib/game/exeFault.ts).
    */
   readonly rethinkTarget: boolean
+  /**
+   * **A dead pig stays dead when a building breaks** (lib/game/wreck.ts,
+   * `finish`): the pigs still on the list of a broken building or vehicle are put
+   * out of it, a dying or a gone one passed over, where the exe puts that one
+   * back on its feet.
+   */
+  readonly deadPutOut: boolean
 }
 
 /** The shipped game: every patch off, the exe as it is. */
@@ -112,5 +120,6 @@ export const SHIPPED_PATCHES: Patches = {
   guidedPitch: false,
   flushSlot: false,
   departureDraw: false,
-  rethinkTarget: false
+  rethinkTarget: false,
+  deadPutOut: false
 }

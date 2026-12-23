@@ -167,6 +167,7 @@ const field = (query: TerrainQuery, at: { x: number; z: number }): Death => {
       roll: () => 0,
       sideOf: () => 1,
       poisoned: () => false,
+      sweep: () => {},
       blast: () => {},
       handOut: (skill) => void crates.push(skill),
       leaveBoots: () => 0,
