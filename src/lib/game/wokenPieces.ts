@@ -105,8 +105,9 @@ export interface WokenWorld {
   ground: FlightGround
   /** The crates lying on the ground, each its body. */
   crates(): readonly Obstacle[]
-  /** The hulls in the air, which no piece meets yet (lib/game/propBody.ts). */
-  flyingHulls(): ReadonlySet<Obstacle['id']>
+  /** The hulls and the pickups on the move, which no piece meets yet
+   * (lib/game/propBody.ts). */
+  passing(): ReadonlySet<Obstacle['id']>
   buildings(): ReadonlySet<Obstacle['id']>
   /** Every pig a piece can meet. */
   pigs(): readonly PigNear[]
@@ -226,11 +227,11 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
   const bodiesNear = (piece: Piece): NearBody[] => {
     const { body, target } = piece
     const reach = Math.hypot(...body.half) + Math.hypot(body.velocity.x, body.velocity.y, body.velocity.z)
-    const flying = world.flyingHulls()
+    const passing = world.passing()
     const buildings = world.buildings()
     const boxes = world.obstacles
       .around(body.x, body.z, reach)
-      .filter(({ id }) => id !== target.id && !pieces.has(id) && !flying.has(id))
+      .filter(({ id }) => id !== target.id && !pieces.has(id) && !passing.has(id))
       .map((box) => ({ box: orientedOf(box), building: buildings.has(box.id) }))
     const crates = world.crates().map((box) => ({ box: orientedOf(box), building: false }))
     // The sweep's own pre-test, the two corner radii (0x406A2D).
@@ -243,8 +244,8 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
   /** One exe frame of one's body: the world step and its contacts. */
   const move = (piece: Piece): void => {
     const met = stepProp(piece.body, bodiesNear(piece), world.ground)
-    if (piece.tilted && met.ground) piece.gone = true
-    for (let i = met.bodies.length + (met.ground ? 1 : 0); i > 0; i--) piece.gone = touch(piece) || piece.gone
+    if (piece.tilted && met.ground !== null) piece.gone = true
+    for (let i = met.bodies.length + (met.ground === null ? 0 : 1); i > 0; i--) piece.gone = touch(piece) || piece.gone
   }
 
   /** The awake end of its own update; what it nudges as, when it is done for. */

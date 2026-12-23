@@ -112,11 +112,11 @@ test('R2 (#1043) within one bucket the prop filed earlier shows', { tag: '@nodat
 test('R2 (#1043) a crate the battle makes is filed after every record, a taken one no more', { tag: '@nodata' }, () => {
   const from = looking(at(0, 0, -1000), at(0, 0, 0))
   const props = placed(record(1, 0, 0), record(2, 0, 0))
-  props.add(3, 'CARD', { x: 0, y: 0, z: 0 })
+  props.add(3, 'CARD', { x: 0, y: 0, z: 0, turn: { x: 0, y: 0, z: 0, w: 1 } })
   // exe: 0x4A7DB0 appends (objects/load-order.md § So).
   expect(drawn(props, from, [1, 2, 3])).toEqual([3, 2, 1])
   props.take(1)
-  props.add(4, 'CARD', { x: 0, y: 0, z: 0 })
+  props.add(4, 'CARD', { x: 0, y: 0, z: 0, turn: { x: 0, y: 0, z: 0, w: 1 } })
   expect(drawn(props, from, [2, 3, 4])).toEqual([4, 3, 2])
 })
 
