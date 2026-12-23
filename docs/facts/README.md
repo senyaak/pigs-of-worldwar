@@ -40,7 +40,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [ambient-airship.md](ambient-airship.md) — the airship the battle sends by itself: the gate, the way in, the one-way banking cruise, the drone, the box and the one hit that downs it
 - [animals.md](animals.md) — the birds, bees, butterflies and fish: where they come from, the bird's one-way circling and its wings, what a bee goes to, the fish's leap and splash
 - [animation.md](animation.md) — the library, clip indices from call sites, clip events, the slide, the idle cycle, the face
-- [awake-bodies.md](awake-bodies.md) — which bodies are on the physics' awake list and their count: a pig in the air, a projectile till its end, douse or rest, a thrown hull, a crate under its canopy, a piece knocked loose
+- [awake-bodies.md](awake-bodies.md) — which bodies are on the physics' awake list and their count: a pig in the air, a projectile till its end, douse or rest, a thrown hull, a crate dropped under a canopy till it lands, a piece knocked loose
 - [barrels.md](barrels.md) — the gun hung on a big gun, a pillbox and a tank: its hinge, its tilt, the carrier's turn, the round from its tip
 - [battle-sound.md](battle-sound.md) — where a sound is: the speech duck, the falloff, the pan, the twenty-four channels, the loudness, and which sound is placed how; the ambience's three counters, its plays, what cuts them
 - [bridges-and-ramps.md](bridges-and-ramps.md) — tilted ramps and roofs, walking them, bridges, their sound, CAMP's gap
@@ -58,7 +58,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [computer-vehicle.md](computer-vehicle.md) — a computer pig in a vehicle: the hull turned on the spot to the gun's bearing or to face the target, the get-out when it will not turn, and never a drive
 - [computer-walk.md](computer-walk.md) — the computer's path search and walk, the walk to shoot, a blow's and a crate's, the turn's opening and its late drop
 - [death-match.md](death-match.md) — the score game: a dead pig back at the next turn by canopy at its side's point, the end on the target score, no boots, the sergeant on score
-- [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's missing deaths count, whose turn a kill counts for, the skirmish table and the death match page
+- [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's missing deaths count, whose turn a kill counts for, the pages' lettering, the skirmish table and the death match page
 - [detail-level.md](detail-level.md) — the launcher's Detail Level: a pig's three models by distance, the trees swapped for their "H" versions, the menus' pigs
 - [doors.md](doors.md) — the four door arms: the glide's window and steps, the way out of a building and of a vehicle
 - [effects.md](effects.md) — an explosion's sprites and puffs, an effect's collider
@@ -89,7 +89,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints
 - [network-battle.md](network-battle.md) — a network battle: the start's wait for every machine, the others' turns played here, the waits on a slow link, a player who leaves, the chat line
 - [network-screens.md](network-screens.md) — NETWORK: CONNECT, GAMES and PLAYERS: the address entry, the games list, joining and hosting, the own army, the four-slot lobby and its lamps, the chat, the host's TAB
-- [newspaper.md](newspaper.md) — the page a campaign win prints: the own front page opaque, the story and photo keyed on their own corner, no tint
+- [newspaper.md](newspaper.md) — the page a campaign win prints: the photo and story by the pigs lost, the own front page opaque, the story and photo keyed on their own corner, no tint
 - [objectives.md](objectives.md) — a finished object's command: opcodes 1 and 13 make a supply or medical crate at its tile, and the sergeant says so
 - [pause.md](pause.md) — the pause, its flying camera, its menu and font, ABORT, a battle stepping only once shown
 - [pig-slots.md](pig-slots.md) — a pig's slots in rising skill order: which events re-sort them, the cap at 99, who reads the order
@@ -112,7 +112,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [sprites.md](sprites.md) — a sprite TIM is drawn whole, its alignment padding included
 - [strength-strip.md](strength-strip.md) — the bar's tall strip of each side's health at a round's first turn and a death match's comeback, its shrink to the losses, the death match's score lines, the bar cut at every turn
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte
-- [thrown-crate.md](thrown-crate.md) — a crate, medal or drum a blast throws: who, how hard, the flight, where it stops, and where a crate the battle makes is born
+- [thrown-crate.md](thrown-crate.md) — how a dropped crate comes down, 45 frames under its canopy and then free; a crate, medal or drum a blast throws: who, how hard, the flight, where it stops, and where a crate the battle makes is born
 - [time.md](time.md) — the battle's step: 40 ms, 25 a second, one clock
 - [turning-scenery.md](turning-scenery.md) — a windmill's sails, a pump's arm and a radar dish turn every frame, their boxes with them, until they are knocked loose or broken
 - [turns.md](turns.md) — the second pig opens, a kept turn counts no uses, the skip-turn ladder hands a passing computer pig crates, the computer's one side, FINAL's IZZY and five ACEs, who drops in and from how high, the off-field computer pigs who arrive later, one FIRE cuts every canopy on every side, a battle ends only at a handover, with nobody left too

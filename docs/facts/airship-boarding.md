@@ -40,7 +40,9 @@ the one the battle sends by itself. The reading is `objects/airship-boarding.md`
 - `[exe]` **It drops when the airship leaves.** Past ±31230 the airship is
   finished, and its finish puts the pig out from where it hangs (0x49A1CE,
   0x46A5B0): 64..127 toward the middle of the map and 64..127 up, drawn again,
-  and falling. A pig still climbing is put out the same way, its climb cut.
+  and falling. A pig still climbing is put out the same way, its climb cut, and
+  so is a dead one still listed: it gets up ([buildings.md](buildings.md) § A
+  building breaks).
   Every pig's scan that named the airship is cleared (0x49A1A0..0x49A1A8).
   `finished` in `lib/game/airships.ts`, `remove` in `lib/game/indoors.ts`.
 - `[exe]` **The door pressed again takes it out over the place it hangs**, at the

@@ -90,9 +90,9 @@ const projectilesInFlight = ({ shots, grenades, guided, homing, jetpack }: Awake
 const hullsInTheAir = ({ indoors }: AwakeParts): number => indoors.all().filter((one) => one.flight !== null).length
 
 /**
- * **A crate under its canopy**, from the wake of its drop (0x4644CD, 0x466037)
- * to its landing (0x46640E), or until it is taken out of the air and
- * finished (0x466717; its body's destructor unlinks it, 0x410BA5)
+ * **A crate dropped under a canopy**, from the wake of its drop (0x4644CD,
+ * 0x466037), through the end of the canopy, to its landing (0x46640E), or until
+ * it is taken out of the air and finished (0x466717; its body's destructor unlinks it, 0x410BA5)
  * (`weapons/jetpack-shove-airborne.md` § 3, senyaak/pigs-disasm#541;
  * lib/game/airDrop.ts).
  */

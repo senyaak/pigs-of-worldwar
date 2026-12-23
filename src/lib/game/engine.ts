@@ -49,6 +49,7 @@ import type { FiledProjectile } from './canopyContact'
 import type { CanopyWorld } from './canopyLanding'
 import { createDropIn } from './dropIn'
 import { createRespawns } from './respawn'
+import { createRevival } from './revival'
 import { respawnStores } from './respawnPoints'
 import { queueStrip } from './strengthStrip'
 import type { DropIn } from './dropIn'
@@ -118,7 +119,7 @@ import type { Tumbles, Velocity } from './tumble'
 import { createCorpses, dispatchedAtOnce } from './corpses'
 import type { Corpses } from './corpses'
 import { isDead } from './health'
-import { burst } from './blast'
+import { announceBurst, sweepBurst } from './blast'
 import type { BlastWorld } from './blast'
 import { createFlightSweeps } from './flightSweeps'
 import { sightWorld } from './blastSight'
@@ -510,26 +511,32 @@ export function createEngine(parts: EngineParts): Engine {
       killed: ({ pig, gibbed, crushed, noShore }) => {
         const one = pigOf(pig)
         if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore))
+        // …and it is off the list of the mount it dies in and inside nothing, its
+        // body where that mount last seated it (0x467D54..0x467D7E), the overkill's
+        // arm aside, which jumps past (0x467CB1..0x467D10) and no pig inside meets.
+        if (one) indoors.died(one)
         // Death sheds the disguise before the dying (the exe's 0x467D87).
         hides.reveal(pig)
+      },
+      // …and a departed side's pig is taken off the map where it sits, its mount
+      // keeping it (0x499170..0x499198).
+      pigRemoved: ({ pig }) => {
+        const one = pigOf(pig)
+        if (one) indoors.departed(one)
       },
       // …and being THROWN sheds it too — every fling in the exe enters the
       // flying state through 0x470C70, whose first act is the unhide.
       flung: ({ pig }) => hides.reveal(pig),
       // A crate on the ground is something to walk into again. Collision, not
       // art — the canopy coming off is the scene's half of the same event.
-      crateLanded: ({ id, at }) => {
+      crateLanded: ({ id }) => {
         obstacles.restore(id)
         // …and its landing slot lets go of the turn clock an arrival's crate
         // holds (0x466421, lib/game/crateClock.ts).
         scenery.touched(id)
-        // A crate arriving kicks something up. Play named it — "там ещё эффект
-        // от падения" — and this is the remake's own: nothing has been read that
-        // spawns an effect for a placed object. It takes row 0's SMOKE and not
-        // its fire, because a crate landing raises dust — and play saw what
-        // happened when it got the whole row ("коробка когда падает — искрит").
-        effects.dust(at)
       },
+      // A crate's canopy goes as any breakable does (lib/game/airDrop.ts).
+      crateCut: ({ at }) => effects.broke(at),
       // The effect field and the floating damage are the ENGINE's — the beat
       // after a blow waits on both (lib/game/effectField.ts, damage.ts) — so
       // they are started here and not by whoever happens to be drawing.
@@ -777,7 +784,7 @@ export function createEngine(parts: EngineParts): Engine {
    */
   const buildings = createWrecks({
     objects,
-    pigs,
+    pigs: () => game.players.flatMap((player) => player.pigs),
     random,
     // …and the ground VEHICLES, their health and the two weapon paths into it
     // (lib/game/hullDamage.ts), where they now stand.
@@ -795,6 +802,10 @@ export function createEngine(parts: EngineParts): Engine {
     inside: (pig) => indoors.inside(pig) !== null || jetpack.rides(pig) || battle.climbingIn(pig),
     mounts: () => indoors.all(),
     evict: (id) => indoors.remove(id),
+    // …a dead one back on its feet first (lib/game/revival.ts), built below with
+    // the corpses.
+    revive: (pig) => revival.revive(pig),
+    patches: parts.patches ?? SHIPPED_PATCHES,
     // Put out where the exe puts it, awake and free to fall: a throw with
     // nothing in it, from that spot (lib/game/battle/flight.ts).
     setDown: (pig, origin) => {
@@ -918,8 +929,9 @@ export function createEngine(parts: EngineParts): Engine {
       // `burst` a grenade does, so the falloff, the fling and the picture
       // are one path; nobody is credited with the kill, because the exe
       // credits nobody either.
-      blast: (at, charge) =>
-        burst(at, charge, { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups }, bus.emit),
+      blast: (at, charge) => announceBurst(at, charge, bus.emit),
+      sweep: (at, charge) =>
+        sweepBurst(at, charge, { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups }, bus.emit),
       // …and the crates a land death spills (lib/game/deathSpill.ts) go on the
       // field the way every crate the battle makes does.
       handOut: (skill, amount, at, bearing) => scenery.handOut(skill, amount, at, bearing),
@@ -947,6 +959,9 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
+  /** …and the dead pig a breaking building gets up again (lib/game/revival.ts).
+   * `indoors` is built below, and only asked once something breaks. */
+  const revival = createRevival({ game, anim, corpses, indoors: { clear: (pig) => indoors.clear(pig) } }, bus.emit)
   /** What is already buried in the ground: the map's MINEFIELDS, which are a bit
    * in a tile rather than anything anybody put there (lib/game/mines.ts). Before
    * the guns and the grenades, because a bullet or a thrown thing sets one off
@@ -992,6 +1007,7 @@ export function createEngine(parts: EngineParts): Engine {
       anim,
       query,
       bodies: () => pigs().filter((pig) => !pig.gone && indoors.inside(pig) === null),
+      outside: (pig) => indoors.clear(pig),
       poison: { cure: (pig) => poison.cure(pig) },
       freeze,
       rand: exeRand(random),
@@ -999,6 +1015,17 @@ export function createEngine(parts: EngineParts): Engine {
     },
     respawnStores(objects, game.playerCount)
   )
+  /** The crates as a flying round meets them: a crate still coming down is
+   * met where its descent has it, and told it was touched
+   * (lib/game/bodyTouch.ts, `bodyMet`). */
+  const crates: CrateContact = {
+    touching: (body) => crateTouching(body, scenery.remaining(), (id) => descending(id) ?? 0),
+    touched: (id) => {
+      airDrops.touched(id)
+      // The contact slot's head, for any toucher (0x46651C).
+      scenery.touched(id)
+    }
+  }
   /** A pig under a canopy as a projectile in flight meets it
    * (lib/game/bodyTouch.ts): the drop-in's, or a let-go jetpack pilot's. Both
    * are built below and only asked once a projectile flies. Handed to
@@ -1019,6 +1046,7 @@ export function createEngine(parts: EngineParts): Engine {
       present,
       query,
       obstacles,
+      crates,
       sight,
       mines,
       laid: () => mines.laid(),
@@ -1086,18 +1114,6 @@ export function createEngine(parts: EngineParts): Engine {
   const cowerBox = createCowerBox()
   /** …and the canister's stream itself (lib/game/gas.ts). */
   const gas = createGas({ pigs, buildings, training, poison, freeze, madness }, bus.emit)
-  /** The crates as a flying round meets them: a crate still coming down is
-   * met where its descent has it, and told it was touched
-   * (lib/game/bodyTouch.ts, `bodyMet`). */
-  const crates: CrateContact = {
-    touching: (at) =>
-      crateTouching(at, scenery.remaining(), (id) => descending(id) ?? 0),
-    touched: (id) => {
-      airDrops.touched(id)
-      // The contact slot's head, for any toucher (0x46651C).
-      scenery.touched(id)
-    }
-  }
   /** …and what a GRENADE does, which is a parabola rather than a line. */
   const grenades = createLobs(
     {
@@ -1350,7 +1366,9 @@ export function createEngine(parts: EngineParts): Engine {
       decoys: () => hides.decoys()
     }),
     passed(pig, id) {
-      const how = { descending: descending(id) !== null, computer: played(pig) }
+      // The crate's first touch since it was sent is handed over whatever the pig
+      // carries (0x4665B1, 0x466690); one touched before is as one on the ground.
+      const how = { descending: airDrops.touched(id), computer: played(pig) }
       if (scenery.metInPassing(pig, id, how)) airDrops.taken(id)
     },
     throwOff: (pig, velocity) => battle.fling(pig, velocity, true, false, pig.position)
@@ -1961,7 +1979,11 @@ export function createEngine(parts: EngineParts): Engine {
 
   const housingOf = (pig: Pig): PigShot['housing'] => {
     const mount = indoors.inside(pig)
-    return mount === null ? null : { health: mountHealth(mount.id), first: indoors.aboard(mount.id)[0] === pig.id }
+    if (mount === null) return null
+    // One dead in there is not drawn and is in no mount: no plate
+    // (0x459B92..0x459BA1).
+    const first = !isDead(pig) && indoors.aboard(mount.id)[0] === pig.id
+    return { health: mountHealth(mount.id), first }
   }
 
   const pigShotOf = (pig: Pig): PigShot => {

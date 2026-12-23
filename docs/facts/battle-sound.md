@@ -107,9 +107,8 @@ block 0x4907E6..0x490960, run once a battle step.
 - **53 MEDIC and 55 HIDE** stop it for one step and it sounds on, at a level
   that follows the clock, to the next turn: the menu's SELECT fires them, and
   the press that raises the hold is never passed (0x4942A2..0x4942C9,
-  `turns/clock-hold.md` § 53 MEDIC and 55 HIDE). The computer's own 55 stops and
-  restarts it on one step (0x4906A7). `[gap]` The exe's clock runs on through
-  both, and the remake's stands still, so here the level stands too (#959).
+  `turns/clock-hold.md` § 53 MEDIC and 55 HIDE; [turns.md](turns.md)). The
+  computer's own 55 stops and restarts it on one step (0x4906A7).
 - Going into or out of a building or a vehicle (60, 61) does not touch it.
 - It plays on every side's turn, and is ducked like any other sound while a line
   is up (0x43C48E..0x43C4B7).

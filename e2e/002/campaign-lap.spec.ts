@@ -18,10 +18,12 @@ import { SAVE_DIR } from '../launch'
 import { beginTurn, landed, press, release, tap } from '../controller'
 import { passLoadingPig } from '../loadingPig'
 import { choose, labels, saveArmy, squadStands } from '../menu'
+import { expectPaper } from '../paper'
 import { newArmySettings } from '../../src/lib/game/armySettings'
 import { CAMPAIGN_LENGTH } from '../../src/lib/game/missions'
 import { SECOND_LAP } from '../../src/lib/game/missionStep'
-import { LARD } from '../../src/lib/game/nations'
+import { LARD, skinOf } from '../../src/lib/game/nations'
+import { FRONT_PAGES } from '../../src/lib/game/newspaper'
 import { newSquad } from '../../src/lib/game/roster'
 import { newGame, parse, serialise } from '../../src/lib/game/save'
 
@@ -125,6 +127,10 @@ test('#706 R1 R2: FINAL won with nobody down: MARDY PIGS on the squad, the lap a
   // (0x47E747..0x47E752, pigmap/films.md § 2).
   await tap(page, 'menuSelect')
   await expect(page.locator('#paper')).toBeVisible()
+  // #887. exe: the round clears the mission's points before the paper reads
+  // them (0x450A56, then 0x45C724), so nobody lost is `pic02`, not `pic01`;
+  // and FINAL, map 24, has a story of its own, `text26` (0x45C84D).
+  await expectPaper(page, FRONT_PAGES[skinOf(FORMER)], { photo: 2, story: 26 })
   await page.screenshot({ path: test.info().outputPath('paper.png') })
   await tap(page, 'menuSelect')
   await expect(page.locator('#film')).toBeVisible()

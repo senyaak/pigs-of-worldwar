@@ -309,7 +309,7 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     // hold its fire arm sets, ten frames (0x47AFED), and a body like any
     // other after it.
     const body = homingBody(one)
-    if (bodyMet(body, one, world, one.by, one.age <= LAUNCH_HOLD)) {
+    if (bodyMet(body, world, one.by, one.age <= LAUNCH_HOLD)) {
       blow(one)
       return true
     }

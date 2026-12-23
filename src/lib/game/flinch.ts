@@ -25,13 +25,19 @@
 //
 // `still` is only "1: do not turn". A pig starting its mutter or a pick off a
 // clip that is not an idle one holds still through that pass; each pass end
-// counts it up, so from the second pass on it turns to follow the acting pig
-// again, which sets it back to 0 (`anim/standing-arm.md` § The flinch).
+// counts it up, a pass of a clip asked for several or for good included, so
+// from the second pass on it turns to follow the acting pig again, which sets
+// it back to 0 (`anim/standing-arm.md` § The flinch). A pig that turned and
+// stands facing is at 0, so the next pass end puts it at 1: it holds still
+// through the pass after.
+//
+// A wrap here does not start the clip's key-frame rows over: they fire on the
+// pass the clip was put on for, and not again (`Anim.keepRows`).
 //
 // Pure, like the rest of lib/game.
 
 import type { Anim } from './anim'
-import { clipSeconds } from './clips'
+import { passesOver } from './clips'
 import type { ClipTiming } from './clips'
 import type { PigId } from './events'
 import type { Pig } from './game'
@@ -64,6 +70,10 @@ interface Mark {
   settled: boolean
   /** `[pig+0x17C]`: 1 holds the turn back. */
   still: number
+  /** The clip the flinch let run in the last frame: its start, and how many
+   * passes were behind it. Null when the last frame was a turn or not the
+   * flinch's. */
+  ran: { revision: number; pass: number } | null
 }
 
 export interface FlinchWorld {
@@ -132,7 +142,7 @@ export function createFlinch(world: FlinchWorld): Flinch {
   const markOf = (pig: Pig): Mark => {
     let mark = marks.get(pig.id)
     if (mark === undefined) {
-      mark = { near: false, settled: false, still: 0 }
+      mark = { near: false, settled: false, still: 0, ran: null }
       marks.set(pig.id, mark)
     }
     return mark
@@ -147,6 +157,7 @@ export function createFlinch(world: FlinchWorld): Flinch {
       const own = markOf(acting)
       own.near = false
       own.settled = false
+      own.ran = null
       for (const pig of world.pigs()) {
         if (pig === acting) continue
         const mark = markOf(pig)
@@ -164,6 +175,7 @@ export function createFlinch(world: FlinchWorld): Flinch {
         mark.near = false
         mark.settled = false
         mark.still = 0
+        mark.ran = null
       }
     },
     settle() {
@@ -178,17 +190,38 @@ export function createFlinch(world: FlinchWorld): Flinch {
       const mark = marks.get(pig.id)
       if (mark === undefined || !mark.near) return false
       const { anim } = stand
+      const worn = anim.wornBy(pig)
+      const pass = worn.index === null ? 0 : passesOver(worn.elapsed, stand.clips[worn.index])
+      // The LAST pass asked for: the count drops at each wrap and the picker is
+      // asked at its 0 (0x46F1F1..0x46F22D), so a clip looped for good is never
+      // over (lib/game/turnReact.ts, `FOR_EVER`).
+      const passOver = worn.index !== null && pass >= worn.passes
+      // What the clip the last frame ran did as it moved on: every wrap counts
+      // `still` up, looked at before the clip is over (0x46F210..0x46F21F), and
+      // both come ahead of this frame's turn. The mutter's one wrap writes 2
+      // instead, below (0x46F10F).
+      const { ran } = mark
+      mark.ran = null
+      const wraps = ran !== null && ran.revision === worn.revision ? pass - ran.pass : 0
+      if (wraps > 0) mark.still += wraps
+      const ranOut = passOver && wraps > 0
       const gap = facingGap(pig, acting)
-      if (Math.abs(gap) >= FACING && mark.still !== 1) {
+      if (!ranOut && Math.abs(gap) >= FACING && mark.still !== 1) {
         const turn = gap > 0 ? FLINCH_TURN : -FLINCH_TURN
         pig.heading = headingOfYaw((yawOfHeading(pig.heading) - turn) & (ANGLE_UNITS - 1))
         mark.still = 0
         anim.hold(pig)
         return true
       }
-      const worn = anim.wornBy(pig)
       const idle = worn.index !== null && IDLE_CLIPS.has(worn.index)
-      const passOver = worn.index !== null && worn.elapsed >= clipSeconds(stand.clips[worn.index])
+      /** The clip runs this frame, and a wrap leaves its rows as they are. */
+      const run = (): true => {
+        const now = anim.wornBy(pig)
+        const behind = now.index === null ? 0 : passesOver(now.elapsed, stand.clips[now.index])
+        mark.ran = { revision: now.revision, pass: behind }
+        anim.keepRows(pig)
+        return true
+      }
       if (!mark.settled && stand.ownSide(pig, acting)) {
         if (worn.index !== MUTTER_CLIP) {
           anim.setClip(pig, MUTTER_CLIP)
@@ -199,18 +232,15 @@ export function createFlinch(world: FlinchWorld): Flinch {
           mark.still = 2
           stand.pick(pig)
         }
-        return true
+        return run()
       }
       if (!idle) {
         stand.pick(pig)
         mark.still = 1
-        return true
+        return run()
       }
-      if (passOver) {
-        mark.still++
-        stand.pick(pig)
-      }
-      return true
+      if (passOver) stand.pick(pig)
+      return run()
     },
     clear() {
       marks.clear()

@@ -10,13 +10,12 @@ import type { Sprite } from '../sprites'
 import type { DashFrame, HudCore } from './frame'
 import { LAYOUT } from './layout'
 
-/** A sprite at an authored place, turned upside down when `flipped`: the two
+/** A sprite at its own size, turned upside down when `flipped`: the two
  * lower fans and the stop below level are their upper twins with the rows
  * swapped (0x455BB0..0x455CB7; the corner swap of flag 0x80, 0x458A5C). */
 const lay = (frame: DashFrame, sprite: Sprite, x: number, y: number, alpha: number, flipped: boolean): void => {
-  const { context, scale } = frame
+  const { context } = frame
   context.save()
-  context.scale(scale, scale)
   context.globalAlpha = alpha / 255
   context.translate(x, flipped ? y + sprite.height : y)
   if (flipped) context.scale(1, -1)
@@ -28,7 +27,7 @@ const lay = (frame: DashFrame, sprite: Sprite, x: number, y: number, alpha: numb
 // there is a weapon to put in it.
 export const drawDial = (core: HudCore, frame: DashFrame): void => {
   const { skills, dash } = core
-  const { context, scale, viewWidth, state, art, blit } = frame
+  const { context, viewWidth, state, art, blit } = frame
   const { dial: DIAL } = LAYOUT
   const dialX = viewWidth - DIAL.width - DIAL.margin.right
   const dialY = DIAL.margin.top
@@ -84,7 +83,6 @@ export const drawDial = (core: HudCore, frame: DashFrame): void => {
   if (shown.needle !== null) {
     const needle = art.get('angpoint')
     context.save()
-    context.scale(scale, scale)
     context.globalAlpha = shown.needle.alpha / 255
     context.translate(dialX + DIAL.hub.x, dialY + DIAL.hub.y)
     context.rotate(aimRadians(shown.needle.angle - NEEDLE_LEVEL))

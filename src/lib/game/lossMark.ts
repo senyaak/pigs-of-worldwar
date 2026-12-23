@@ -13,7 +13,7 @@
 //
 // Pure: the roster in, the roster or a count out.
 
-import { FIELDED, getsUp, standing, standingCount, type Pig } from './roster'
+import { FIELDED, getsUp, givenTwo, standing, standingCount, type Pig } from './roster'
 
 /**
  * The roster as the LOSS PAGE leaves it: each of the five front slots stood up
@@ -30,11 +30,14 @@ export const markFront = (squad: readonly Pig[]): Pig[] =>
  * The NEWSPAPER's count, 0x450B00: how many of the five front slots hold a
  * byte that is not 2 (0x450B0A `cmp byte [ecx], 2 / je`), read after
  * `Team::EndOfMission` and before the fill. `squad` is the roster as the won
- * battle left it, its dead marked with `fell`:
+ * battle left it, its dead marked with `fell`, written back (`writeBack`,
+ * lib/game/roster.ts):
  *
  *  - a pig that went down and is gone for good leaves its slot empty, 0;
  *  - one that went down and gets up is given 2 (0x4509F5), whatever it held;
- *  - one that never went down keeps what it had: 2, or an EDIT SQUAD's 1.
+ *  - one that never went down keeps what it had, 2 or an EDIT SQUAD's 1 — but
+ *    with a slot empty, one that did not fight and keeps an old order of death
+ *    is given 2 as well (`givenTwo`).
  *
  * So on a win with no marks the count is the pigs lost for good; after an
  * EDIT SQUAD each front pig that carried the mark and was not killed counts
@@ -52,7 +55,7 @@ export function paperCount(squad: readonly Pig[]): number {
       count++
       continue
     }
-    if (standing(pig) ? pig.lossMark : !getsUp(pig, holes)) count++
+    if (standing(pig) ? pig.lossMark && !givenTwo(pig, holes) : !getsUp(pig, holes)) count++
   }
   return count
 }
