@@ -52,7 +52,9 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   goes off and leaves the droplet burning.
 - `[exe]` **It ends on any body that is neither a projectile nor an effect**:
   the map's boxes and the crates (0x4384AD → 0x43853F), out to its ball of 128
-  (0x432232, 0x404200). `dropletMeets`.
+  (0x432232, 0x404200). A building loses its 25 (0x43832D,
+  [../buildings.md](../buildings.md) § A round on a building, and a blade), and
+  so does a crate or a drum. `dropletMeets`.
 - `[exe]` **Water douses it whatever its speed** (kinds 0x0C..0x17,
   `src/lib/game/waterContact.ts`), and a blast neither sets it off nor moves
   it ([shell-contacts.md](shell-contacts.md)).
@@ -62,6 +64,11 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   (`effects/fire-rain-flame.md`; [../effects.md](../effects.md),
   `lib/game/dropletFlame.ts`).
 
+- `[gap]` **It takes nothing off a vehicle or a breakable piece it ends on.** In
+  the exe either loses the droplet's 25 (0x43832D into the hull's 0x49A1F0 and
+  the piece's 0x48D990; `objects/vehicle-wreck.md`, `damage/dummy.md`), but for a
+  hull already wrecked (0x49A1F8) and a piece the map fixes (0x48D999). In the
+  remake the droplet ends there and only a building, a crate or a drum is hurt.
 - `[gap]` **A trodden mine counting down is not met**: the remake keeps it
   outside the projectiles
   ([#740](https://github.com/senyaak/pigs-of-worldwar/issues/740)).

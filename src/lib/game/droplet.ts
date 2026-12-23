@@ -194,8 +194,9 @@ export const ENDS_A_DROPLET: ReadonlySet<ProjectileKind> = new Set([38, 39, 40, 
 export interface DropletWorld extends ScorchWorld {
   pigs: () => Pig[]
   /** …and who among them has no body to touch (lib/game/bodyTouch.ts,
-   * `bodied`). Optional the way `BlastWorld.buildings` is. */
-  buildings?: Pick<Wrecks, 'sheltered'>
+   * `bodied`), and the buildings, which a droplet hurts (lib/game/wreck.ts).
+   * Optional the way `BlastWorld.buildings` is. */
+  buildings?: Pick<Wrecks, 'sheltered' | 'hurt'>
   /** The map's boxes, met by the droplet's own sphere of 128 (0x432232). */
   obstacles: Obstruction
   /** The crates, out of this engine's collision world (lib/game/bodyTouch.ts).
@@ -211,9 +212,9 @@ export interface DropletWorld extends ScorchWorld {
  * handler, 0x4381F0, read whole:
  *
  * - a BOX the map stands for, or a CRATE — a body that is neither a projectile
- *   nor an effect — ends it (0x4384AD → 0x43853F). A crate or a drum takes its
- *   row's whole damage first (0x43832D, lib/game/pickupDamage.ts), and the crate
- *   is told it was touched (lib/game/bodyTouch.ts, `bodyMet`);
+ *   nor an effect — ends it (0x4384AD → 0x43853F). A building, a crate or a drum
+ *   takes its row's whole damage first (0x43832D, lib/game/wreck.ts,
+ *   lib/game/pickupDamage.ts), and the crate is told it was touched (lib/game/bodyTouch.ts, `bodyMet`);
  * - a PIG is scorched (`scorch`) and the droplet goes the same frame
  *   (0x477FEE, and 0x4384AD for its own side). No launch hold: nobody threw
  *   it;
@@ -238,6 +239,7 @@ export function dropletMeets(
   const body = lobBody(shot, row)
   const [box] = boxesMet(world.obstacles, body, middleBefore(body, shot, from)).boxes
   if (box !== undefined) {
+    world.buildings?.hurt(box.id, row.damage)
     world.crates?.hurt(box.id, row.damage)
     return true
   }
