@@ -120,7 +120,7 @@ const world = (
   const missileWorld = { ...blastWorld, obstacles: NO_OBSTACLES, crates, mines, pose: hand, shells: () => [] }
   const lobWorld = { ...blastWorld, pose: hand, obstacles: new ObstacleField([]), mines }
   const state = createState(game, query, () => false)
-  const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: new ObstacleField([]), mines, training: false, random: () => 0 }, emit)
+  const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: new ObstacleField([]), mines, training: false }, emit)
   const clip = dyingClip()
   const parts = {
     game,

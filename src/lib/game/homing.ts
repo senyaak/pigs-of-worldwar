@@ -137,6 +137,7 @@ export interface HomingWorld extends BlastWorld {
    * other (0x438481; lib/game/bodyTouch.ts, `bodyMet`). */
   obstacles: Bodies['obstacles']
   crates: Bodies['crates']
+  canopies?: Bodies['canopies']
   /** The battle's own stream: the fuse's jitter is drawn from it. */
   random: Random
   /** Where the hand is: the missile leaves from the muzzle off it. */

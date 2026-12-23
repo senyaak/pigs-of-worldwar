@@ -41,7 +41,7 @@ import type { Point } from './pose'
 import { DAMAGE_UNIT } from './projectile'
 import type { Random } from './random'
 import type { TerrainQuery } from './terrain'
-import { BARGE_SPEED, flingVelocity } from './tumble'
+import { OFF_A_PIG_SPEED, flingVelocity } from './tumble'
 import type { Velocity } from './tumble'
 
 /** What a pig landed on takes, in 128ths: `TakeDamage(0x80, 0)`, one point
@@ -138,6 +138,18 @@ export function descendPig(
 }
 
 /**
+ * The canopy lost to something that ran into the pig, between two frames of its
+ * own descent: a projectile in flight, whose step met it
+ * (lib/game/bodyTouch.ts, `Canopies`). Where the pig is, at the speed it was
+ * coming down.
+ */
+export function loseCanopy(drop: DropState): CanopyEnd {
+  const { vy } = drop
+  landDrop(drop, drop.y)
+  return { touchdown: Touchdown.Lost, vy }
+}
+
+/**
  * What the end of a descent does to the pig, and to a pig it came down on —
  * the same for a drop-in and for a jetpack's pilot. `canopy` is whether one was
  * still over it. Answers whether the landing was a WET one.
@@ -163,7 +175,7 @@ export function touchDown(pig: Pig, end: CanopyEnd, canopy: boolean, world: Cano
   emit({ kind: 'dropLanded', pig: pig.id, surface, wet })
   if (end.touchdown !== Touchdown.Pig) return wet
   // `0x4A9100(64, 0x200, rand & 0xFFF, 0)`, a whole random turn (0x477695).
-  throwPig(pig, flingVelocity(BARGE_SPEED, world.random() * 2 * Math.PI), world, emit)
+  throwPig(pig, flingVelocity(OFF_A_PIG_SPEED, world.random() * 2 * Math.PI), world, emit)
   landedOn(end.under, world.training, emit)
   return false
 }
@@ -175,16 +187,19 @@ const throwPig = (pig: Pig, velocity: Velocity, world: CanopyWorld, emit: Emit):
 }
 
 /**
- * The pig come down on: `Pig::TakeDamage(0x80, 0)` (0x4776AC), one point of a
- * blow's cause. So it is the ACTING pig's hit, whoever came down (0x467C17),
+ * The pig come down on, by a canopy (0x4776AC) or by a pig falling, jumping or
+ * thrown (0x477874, lib/game/battle/pigMeeting.ts): `Pig::TakeDamage(0x80, 0)`,
+ * one point of a blow's cause. So it is the ACTING pig's hit, whoever came down (0x467C17),
  * and it ends the turn only when the pig under is the one whose turn it is
  * (0x467C56) — both `damaged`'s and `hurt`'s listeners'
- * (lib/game/battle/listeners.ts). Nothing for a dead one (0x467AC9..0x467AE4).
+ * (lib/game/battle/listeners.ts). `by` is that acting pig. Nothing for a dead one (0x467AC9..0x467AE4).
  */
-function landedOn(under: Pig, training: boolean, emit: Emit): void {
+export function landedOn(under: Pig, training: boolean, emit: Emit, by?: Pig['id']): void {
   if (isDead(under)) return
   const amount = LANDED_ON_DAMAGE / DAMAGE_UNIT
   const at = { x: under.position.x, y: originY(under.position.y, under.body), z: under.position.z }
-  hurtPig(under, amount, training, emit)
+  const outcome = hurtPig(under, amount, training, emit)
   emit({ kind: 'damaged', at, amount, pig: under.id, blow: true })
+  // A blow kills nobody but can take one already down past the gib's line.
+  if (outcome === 'gibbed') emit({ kind: 'killed', pig: under.id, by, gibbed: true })
 }
