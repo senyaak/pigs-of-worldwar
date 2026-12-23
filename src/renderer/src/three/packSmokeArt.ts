@@ -1,6 +1,6 @@
 // Drawing the JETPACK's SMOKE: its exhaust, effects 0x21 and 0x22, hung on the pack
-// (lib/game/packSmoke.ts), and effect 6, the dark puff where the rider lets go or a HIDE
-// decoy goes (lib/game/darkPuff.ts) — the entries of the engine's list that have one (the
+// (lib/game/packSmoke.ts), and effect 6, the dark puff where the rider lets go, a HIDE
+// decoy goes or a dropped crate first touches (lib/game/darkPuff.ts) — the entries of the engine's list that have one (the
 // snapshot's `effects`).
 //
 // Each particle goes through `moteSprite`, the layout every setter particle has

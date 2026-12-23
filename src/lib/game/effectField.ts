@@ -136,8 +136,8 @@ export interface EffectField {
    * Stepped and waited on as a hoof's is. */
   puff(id: PuffId, at: Point, drift: Point): void
   /** …and a rider LET GO of the jetpack here, or a HIDE decoy passed a left-over on and
-   * went: effect 6, five dark particles (lib/game/darkPuff.ts). Stepped and waited on as
-   * a hoof's puff is. */
+   * went, or a crate sent down first touched something: effect 6, five dark particles
+   * (lib/game/darkPuff.ts). Stepped and waited on as a hoof's puff is. */
   dark(at: Point): void
   /** …and a TARGET was put down here, 34 HOMING MISSILE's or an air call's: effect 5 and
    * its five rings, each one's speed and tint rolled now, off the battle's stream

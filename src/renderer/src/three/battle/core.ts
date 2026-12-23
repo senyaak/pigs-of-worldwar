@@ -87,7 +87,7 @@ export interface SceneCore {
   hurtSmokeArt: HurtSmokeArt
   /** …and what hangs on the projectiles: the trails (three/trailArt.ts), the fuses
    * (three/fuse.ts), the fire-rain flames (three/dropletFlames.ts) and the jetpack's
-   * exhaust, its let-go's puff with it (three/packSmokeArt.ts). */
+   * exhaust, every effect 6 with it (three/packSmokeArt.ts). */
   trailArt: TrailArt
   packSmokeArt: PackSmokeArt
   fuseArt: FuseArt

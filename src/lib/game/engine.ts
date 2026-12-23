@@ -537,6 +537,8 @@ export function createEngine(parts: EngineParts): Engine {
       },
       // A crate's canopy goes as any breakable does (lib/game/airDrop.ts).
       crateCut: ({ at }) => effects.broke(at),
+      // …and its first touch puffs (0x4663CD the ground's, 0x46661E a body's).
+      crateThud: ({ at }) => effects.dark(at),
       // The effect field and the floating damage are the ENGINE's — the beat
       // after a blow waits on both (lib/game/effectField.ts, damage.ts) — so
       // they are started here and not by whoever happens to be drawing.

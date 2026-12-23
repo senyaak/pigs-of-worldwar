@@ -1,8 +1,10 @@
 // THE DARK PUFF, effect 6: five dark particles that rise where they are let go.
 //
 // `[exe]` `effects/jetpack-exhaust.md` § Effect 6 (the disasm repo). A rider who lets go
-// of the jetpack leaves one where the pack was (0x435C7F, 0x435CAC), and so does a HIDE
-// decoy that wears out and passes a left-over on (0x48D8D3, lib/game/hide.ts). Its Init
+// of the jetpack leaves one where the pack was (0x435C7F, 0x435CAC); so does a HIDE decoy
+// that wears out and passes a left-over on (0x48D8D3, lib/game/hide.ts), and so does a
+// crate sent down under a canopy, on its first touch of the ground (0x4663CD) or of a body
+// (0x46661E, lib/game/airDrop.ts). Its Init
 // 0x4885A7 lays all five at once at the one point, with no velocity and no roll, and it
 // has no update arm of its own: the particle loop shakes them apart and lifts them until
 // they die together. It reads no parameter row, hangs on nothing, and the pool does not

@@ -270,13 +270,23 @@
   [weapons/jetpack.md](weapons/jetpack.md)). Neither maker asks who is watching: the
   routine is the game's, run alike on every machine of a network game, so the marker is
   the battle's, not one player's picture. A HIDE decoy that passed a left-over on goes in
-  an effect 6 too (0x48D8D3). `marker` and `dark` in `lib/game/effectField.ts`, off the
+  an effect 6 too (0x48D8D3), and so does the first touch of a crate sent down under a
+  canopy (0x4663CD the ground's, 0x46661E a body's; [thrown-crate.md](thrown-crate.md)).
+  `marker` and `dark` in `lib/game/effectField.ts`, off the
   engine's own events; `unit/pressEffects.spec.ts`.
 - `[gap]` **A press's effect stands behind the smoke the pigs let go in that step**, and
   its rolls come after theirs: the exe's press is over before any pig is updated, and
   `hurtSmoke.update` runs ahead of `battle.update`, which reads the press
   (`lib/game/engine.ts`; the same order as a landing's,
   [#1683](https://github.com/senyaak/pigs-of-worldwar/issues/1683)).
+- `[gap]` **A dropped crate's puff comes a step late and out of its place**
+  ([#1683](https://github.com/senyaak/pigs-of-worldwar/issues/1683)). The exe makes it in
+  the contact pump, ahead of the walk that then steps it (0x4A8955, 0x4A895A), and a
+  canopy still up is only marked finished there (0x46630C, 0x4665CA), to burst in its own
+  turn of that walk, behind the puff. Here a crate's fall runs after `effects.walk`
+  (`lib/game/engine.ts`), so the puff of its touch on the ground stands behind that step's
+  effects and first steps in the next one, and a canopy that goes with the touch bursts
+  ahead of the puff (`lib/game/airDrop.ts`, `firstTouch`).
 - **What hangs on a projectile stands in the one list too, and follows it.** `[exe]`
   A laid charge's fuse 0x1D, a fire-rain droplet's flame 0x23, the jetpack's exhaust 0x21
   and 0x22 and the trails 0x14..0x17 and 0x1B are parented effects (0x487620): each

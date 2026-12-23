@@ -499,8 +499,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   const colouredPuffArt = made.keep(createColouredPuffArt(root, () => host.canvas.height))
   /** …and those that show what hangs on the projectiles: the trails
    * (three/trailArt.ts), the charges' fuses (three/fuse.ts), the fire-rain
-   * droplets' flames (three/dropletFlames.ts) and the jetpack's exhaust, with its
-   * let-go's puff (three/packSmokeArt.ts). */
+   * droplets' flames (three/dropletFlames.ts) and the jetpack's exhaust, with
+   * every effect 6 (three/packSmokeArt.ts). */
   const trailArt = made.keep(createTrailArt(root))
   const packSmokeArt = made.keep(createPackSmokeArt(root))
   const fuseArt = made.keep(createFuseArt(root))

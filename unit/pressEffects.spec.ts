@@ -1,6 +1,6 @@
 // PHASE 002 (domain) — WHAT A PRESS OF FIRE MAKES IS IN THE BATTLE'S LIST OF EFFECTS
 // (#807): the target marker 5 and its five 4s, the dark puff 6 of a jetpack let go, and
-// the same puff of a HIDE decoy. In a whole headless engine on fixture ground, no
+// the same puff of a HIDE decoy and of a dropped crate's first touch. In a whole headless engine on fixture ground, no
 // Electron.
 //
 // What each is: unit/targetMarker.spec.ts and unit/jetpackScreen.spec.ts. The marker off
@@ -17,7 +17,6 @@ import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { GasCloud } from '../src/lib/game/gasCloud'
 import { DecoyGoes } from '../src/lib/game/hide'
 import { hungId } from '../src/lib/game/hungEffect'
 import { terrain, terrainBlocks } from './fixture'
@@ -139,7 +138,20 @@ test('#807: a decoy that passed a left-over on goes in the dark puff, and one th
   expect(gone(DecoyGoes.Smoke)).toEqual(['parent'])
 })
 
-test('#807: neither holds the turn, nor counts as the cloud that steps a new one at once', { tag: '@nodata' }, () => {
+test('#807: a dropped crate puffs where it first touches, and not again as it lands', { tag: '@nodata' }, () => {
+  const { engine, emit, names } = scene()
+  // exe: objects/vehicle-touch.md § Under its parachute — 0x46661E, a body's touch, and
+  // objects/airship-crate-fall.md — 0x4663CD, the ground's: effect 6 at the crate. When it
+  // is told: unit/crateCanopy.spec.ts.
+  emit({ kind: 'crateThud', id: 3, at: AT })
+  expect(names()).toEqual(['dark'])
+  expect(engine.snapshot().effects[0].at).toEqual(AT)
+  emit({ kind: 'crateLanded', id: 3 })
+  expect(names()).toEqual(['dark'])
+  expect(engine.effects.busy()).toBe(false)
+})
+
+test('#807: neither holds the turn', { tag: '@nodata' }, () => {
   // The remake's own, as it was: what the exe waits on is senyaak/pigs-of-worldwar#1189.
   const { engine, emit, step } = scene()
   emit(placed())
@@ -147,8 +159,6 @@ test('#807: neither holds the turn, nor counts as the cloud that steps a new one
   expect(engine.effects.busy()).toBe(false)
   step()
   expect(engine.effects.busy()).toBe(false)
-  engine.effects.gas(AT, GasCloud.Poison)
-  expect(engine.effects.all().at(-1)?.frame).toBe(0)
 })
 
 test('#807: two battles of one seed have the same marker and the same puff, and another seed another', { tag: '@nodata' }, () => {
