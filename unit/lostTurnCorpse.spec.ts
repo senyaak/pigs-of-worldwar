@@ -89,6 +89,7 @@ const stillField = (query: TerrainQuery): { corpses: Corpses; anim: ReturnType<t
       roll: () => 0,
       sideOf: () => 1,
       poisoned: () => true,
+      sweep: () => {},
       blast: () => {},
       handOut: () => {},
       leaveBoots: () => 0,

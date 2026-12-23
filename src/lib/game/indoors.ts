@@ -344,6 +344,16 @@ export interface Indoors {
    * being torn down. */
   clear(pig?: Pig): void
   /**
+   * **A pig DIES in here**: off its own mount's list, one place free again.
+   * `[exe]` the dying arm calls the building's remover for state 4 and the
+   * vehicle's for state 3 (0x467D54..0x467D7E), and nothing else does: a pig
+   * that dies on foot stays on every list it was left on, and a departed side's
+   * taken off the map stays on its own (0x499170..0x499198;
+   * `objects/dead-pig-put-out.md`). Where its death plays out is still its
+   * mount's middle (`seatedAt`).
+   */
+  died(pig: Pig): void
+  /**
    * **A building BROKEN**: off the list, so nothing can get into it, turn it or
    * draw it again — and everybody on its occupant list out, in the order they got
    * in, a pig listed twice twice.
@@ -723,6 +733,10 @@ export function createIndoors(
         lists.clear()
       }
     },
+    died(pig) {
+      const step = held.get(pig.id)
+      if (step !== undefined) removeOccupant(pig.id, step.building)
+    },
     remove(id) {
       const at = buildings.findIndex((one) => one.id === id)
       const broken = at >= 0 ? buildings[at] : airshipOf(id)
@@ -751,6 +765,8 @@ export function createIndoors(
         if (other === null) throw new Error(`pig ${pig} sits in mount ${step.building}, which is off the map`)
         out.push({ pig, seated: false, mount: step.hangsAt ?? mountCentre(other) })
       }
+      // One that died in here is off the list and in nothing now (`died`).
+      for (const [pig, step] of held) if (step.building === id) held.delete(pig)
       // A broken vehicle clears every pig's `[pig+0x310]` that names it
       // (0x49A190, 0x49A1A0..0x49A1A8).
       if (broken !== null && broken.mount === 'vehicle') {

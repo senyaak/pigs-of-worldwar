@@ -21,11 +21,13 @@ import { buildingHealth, buildingKind } from './buildings'
 import type { Charge } from './blast'
 import { blastReach } from './grenade'
 import type { Pig } from './game'
+import { isDead } from './health'
 import type { Hulls } from './hullDamage'
 import type { Building, PutOut } from './indoors'
 import { orientedOf } from './obstacles'
 import type { Oriented } from './orientedBox'
 import { originY } from './body'
+import type { Patches } from './patches'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { ownHealth } from './targets'
@@ -174,6 +176,8 @@ export function setOutSpot(from: Point, random: Random): Point & { heading: numb
 /** What `createWrecks` needs of the battle. */
 export interface WreckParts {
   objects: readonly MapObject[]
+  /** Every pig of the battle, on the field or not, dead or not: an occupant list
+   * holds pigs, and no state takes one off it. */
   pigs: () => Pig[]
   random: Random
   /** Whether this pig's body is out of the physics: it sits inside a building or
@@ -189,6 +193,11 @@ export interface WreckParts {
    * to fall: the battle's own throw seam with nothing in it
    * (lib/game/battle.ts, `fling`). */
   setDown: (pig: Pig, origin: Point) => void
+  /** State 0 over whatever this pig was in, before it is set down: one dead or
+   * waiting off the field is back (lib/game/revival.ts). */
+  revive: (pig: Pig) => void
+  /** …unless the patch is on, which passes a dead one over. */
+  patches: Pick<Patches, 'deadPutOut'>
   /** The ground vehicles a blast can break (lib/game/hullDamage.ts). */
   hulls: Hulls
   /** …and the AMBIENT AIRSHIP, the one flying hull a blast reaches
@@ -245,7 +254,14 @@ export function createWrecks(parts: WreckParts): Wrecks {
       // 0x49A1CE), which is the order they got in.
       for (const out of parts.evict(at.id)) {
         const pig = parts.pigs().find((one) => one.id === out.pig)
-        if (!pig) continue
+        if (!pig) {
+          console.warn(`wreck: mount ${at.id} listed pig ${out.pig}, which is in no squad`)
+          continue
+        }
+        // **THE PUTTER-OUT NEVER READS THE STATE** (0x46A5B0..0x46A7B9,
+        // `objects/dead-pig-put-out.md`), so a dead pig still on the list gets up.
+        // The exe's defect; the patch skips states 6, 7 and 8.
+        if (parts.patches.deadPutOut && isDead(pig)) continue
         // From where it is NOW (0x46A5BA..0x46A7B1): the broken one, the other
         // mount it went on into, or its own feet — a pig that went from a
         // building into a vehicle stays on the building's list
@@ -253,6 +269,8 @@ export function createWrecks(parts: WreckParts): Wrecks {
         const from = out.seated
           ? at
           : (out.mount ?? { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z })
+        // State 0 (0x46A5EB), ahead of the spot's draws.
+        parts.revive(pig)
         const spot = setOutSpot(from, parts.random)
         pig.heading = spot.heading
         parts.setDown(pig, { x: spot.x, y: spot.y, z: spot.z })

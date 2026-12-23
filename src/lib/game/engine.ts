@@ -48,6 +48,7 @@ import { createCanopyBodies } from './canopyBodies'
 import type { CanopyWorld } from './canopyLanding'
 import { createDropIn } from './dropIn'
 import { createRespawns } from './respawn'
+import { createRevival } from './revival'
 import { respawnStores } from './respawnPoints'
 import { queueStrip } from './strengthStrip'
 import type { DropIn } from './dropIn'
@@ -117,7 +118,7 @@ import type { Tumbles, Velocity } from './tumble'
 import { createCorpses, dispatchedAtOnce } from './corpses'
 import type { Corpses } from './corpses'
 import { isDead } from './health'
-import { burst } from './blast'
+import { announceBurst, sweepBurst } from './blast'
 import type { BlastWorld } from './blast'
 import { createFlightSweeps } from './flightSweeps'
 import { sightWorld } from './blastSight'
@@ -506,6 +507,10 @@ export function createEngine(parts: EngineParts): Engine {
       killed: ({ pig, gibbed, crushed, noShore }) => {
         const one = pigOf(pig)
         if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore))
+        // …and it is off the list of the mount it dies in (0x467D54..0x467D7E),
+        // the overkill's arm aside, which jumps past (0x467CB1..0x467D10) and no
+        // pig inside meets.
+        if (one) indoors.died(one)
         // Death sheds the disguise before the dying (the exe's 0x467D87).
         hides.reveal(pig)
       },
@@ -742,7 +747,7 @@ export function createEngine(parts: EngineParts): Engine {
    */
   const buildings = createWrecks({
     objects,
-    pigs,
+    pigs: () => game.players.flatMap((player) => player.pigs),
     random,
     // …and the ground VEHICLES, their health and the two weapon paths into it
     // (lib/game/hullDamage.ts), where they now stand.
@@ -760,6 +765,10 @@ export function createEngine(parts: EngineParts): Engine {
     inside: (pig) => indoors.inside(pig) !== null || jetpack.rides(pig) || battle.climbingIn(pig),
     mounts: () => indoors.all(),
     evict: (id) => indoors.remove(id),
+    // …a dead one back on its feet first (lib/game/revival.ts), built below with
+    // the corpses.
+    revive: (pig) => revival.revive(pig),
+    patches: parts.patches ?? SHIPPED_PATCHES,
     // Put out where the exe puts it, awake and free to fall: a throw with
     // nothing in it, from that spot (lib/game/battle/flight.ts).
     setDown: (pig, origin) => {
@@ -889,8 +898,9 @@ export function createEngine(parts: EngineParts): Engine {
       // `burst` a grenade does, so the falloff, the fling and the picture
       // are one path; nobody is credited with the kill, because the exe
       // credits nobody either.
-      blast: (at, charge) =>
-        burst(at, charge, { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen }, bus.emit),
+      blast: (at, charge) => announceBurst(at, charge, bus.emit),
+      sweep: (at, charge) =>
+        sweepBurst(at, charge, { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen }, bus.emit),
       // …and the crates a land death spills (lib/game/deathSpill.ts) go on the
       // field the way every crate the battle makes does.
       handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
@@ -918,6 +928,8 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
+  /** …and the dead pig a breaking building gets up again (lib/game/revival.ts). */
+  const revival = createRevival({ game, anim, corpses }, bus.emit)
   /** What is already buried in the ground: the map's MINEFIELDS, which are a bit
    * in a tile rather than anything anybody put there (lib/game/mines.ts). Before
    * the guns and the grenades, because a bullet or a thrown thing sets one off

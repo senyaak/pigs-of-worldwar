@@ -108,6 +108,7 @@ const die = (
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
+      sweep: () => {},
       blast: (_at, charge) => charges.push(charge),
       handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
       leaveBoots: () => scenery.claimId(),

@@ -546,6 +546,15 @@ export class Game {
     this.offField.set(pig.id, this.handoverCount + 1)
   }
 
+  /**
+   * A pig waiting off the field is on it, and through no arrival: a breaking
+   * building's state 0 written over its state 1 (0x46A5EB;
+   * lib/game/revival.ts). The walker finds nobody to let in (0x4973B5).
+   */
+  takeField(pig: Pig): void {
+    this.offField.delete(pig.id)
+  }
+
   /** Every pig on the field — every pig but those still off it, side by side
    * in squad order: what is drawn, what is a body, what a blow can reach. */
   onField(): Pig[] {

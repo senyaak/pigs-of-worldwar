@@ -152,6 +152,7 @@ const world = (
         roll: () => 0,
         sideOf: () => 0,
         poisoned: () => false,
+        sweep: () => {},
         blast: () => {},
         handOut: () => {},
         leaveBoots: () => 0,

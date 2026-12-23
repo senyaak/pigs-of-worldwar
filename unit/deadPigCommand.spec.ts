@@ -106,6 +106,7 @@ const bench = (record: MapObject): Bench => {
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
+      sweep: () => {},
       blast: () => log.push({ kind: 'blast' }),
       handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
       leaveBoots: () => scenery.claimId(),

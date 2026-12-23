@@ -341,6 +341,12 @@ export interface Corpses {
    * (docs/facts/exe-fixes.md).
    */
   mark(pig: Pig): void
+  /**
+   * This pig has got up (lib/game/revival.ts): its death stops where it was. The
+   * dispatcher is called from the state-7 arm alone (0x46FB88), so a pig put
+   * back to state 0 before it has no blast, no boots and no crates of this death.
+   */
+  forget(pig: Pig): void
   /** Burn the deaths down; once a step, after the tumbles — a corpse a blast
    * threw finishes its flight before it finishes its death. */
   update(delta: number): void
@@ -420,8 +426,13 @@ export function createCorpses(
      * It is a port rather than a call because a corpse knows nothing about
      * who else is standing about; the engine hands it the same blast world
      * every grenade uses.
+     *
+     * This is the effect MADE (`announceBurst`): its sweep is the next port's.
      */
     blast: (at: Point, charge: Charge) => void
+    /** …and that blast's SWEEP (`sweepBurst`), the effect's first update, which
+     * comes after the dispatcher that made it has returned (0x4680E0..0x468B74). */
+    sweep: (at: Point, charge: Charge) => void
     /**
      * Put a crate holding `amount` of `skill` on the field at `at` (game
      * space, `y` what it stands on) — the scenery's `handOut`
@@ -523,10 +534,11 @@ export function createCorpses(
           : originY(pig.position.y, pig.body),
       z: pig.position.z
     }
+    // The state is 8 before the dispatcher makes anything (0x468232).
+    pig.gone = true
     world.blast(at, DEATH_CHARGES[kind])
     // …and the swamp's second effect, 0x03, at the same point (0x4689DD).
     if (kind === DeathKind.Swamp) emit({ kind: 'streamersThrown', at: { ...at } })
-    pig.gone = true
     emit({
       kind: 'remains',
       pig: pig.id,
@@ -543,6 +555,10 @@ export function createCorpses(
     world.runScript(pig, pig.position.y)
     // …and in the score game it comes back (0x468B0A..0x468B29).
     if (world.scoreGame !== null) world.respawn(pig)
+    // The blast sweeps only now, on its first update: what it breaks goes after
+    // this death is over, the building that gets this very pig up again among it
+    // (`objects/dead-pig-put-out.md` § The pass's own pig; lib/game/revival.ts).
+    world.sweep(at, DEATH_CHARGES[kind])
   }
 
   return {
@@ -588,9 +604,10 @@ export function createCorpses(
     },
 
     update(delta) {
-      for (let i = dying.length - 1; i >= 0; i--) {
-        const one = dying[i]
+      for (const one of [...dying].reverse()) {
         const { pig } = one
+        // An earlier one's blast broke the building that got this one up (`forget`).
+        if (!dying.includes(one)) continue
         if (one.lying) {
           // A woken body lying still counts toward the rest rule's sleep
           // (`awake`); one a flight still carries is not quiet.
@@ -656,9 +673,14 @@ export function createCorpses(
         // The bang, where the body is — deep under the bed for a drowned
         // one, which the exe also gives its own weaker-but-wider charge, and
         // one in the swamp burns (see `finish`).
+        dying.splice(dying.indexOf(one), 1)
         finish(pig, one.kind)
-        dying.splice(i, 1)
       }
+    },
+
+    forget(pig) {
+      const at = dying.findIndex((one) => one.pig === pig)
+      if (at >= 0) dying.splice(at, 1)
     },
 
     wake(pig) {

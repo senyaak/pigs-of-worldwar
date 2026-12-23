@@ -39,6 +39,7 @@ import { SKILL } from '../src/lib/game/skills'
 import { createWrecks } from '../src/lib/game/wreck'
 import { CRATE_SINK, SINK_FRAMES, createWreckCrates } from '../src/lib/game/wreckCrates'
 import type { WreckCrates } from '../src/lib/game/wreckCrates'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 
 /** A whole exe frame, and a hair over. */
 const FRAME = FRAME_SECONDS + 1e-9
@@ -65,7 +66,9 @@ const world = (
     evict: () => [],
     setDown: () => {},
     hulls: createHulls({ objects: [], mounts: () => [] }, emit),
-    ambient: { standing: () => [], blasted: () => {} }
+    ambient: { standing: () => [], blasted: () => {} },
+    revive: () => {},
+    patches: SHIPPED_PATCHES
   }),
   alive: () => 0,
   rand: () => 0,
