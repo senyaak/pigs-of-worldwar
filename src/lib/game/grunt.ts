@@ -218,8 +218,8 @@ export function createGruntBrain(): Brain {
    * `[ai+0x4E0]`, which the exe's crate code sets (0x4653F8, 0x4659F7). Set
    * in `decide` when a crate is gone from what the brain saw the decision
    * before: on its own turn only the acting pig collects
-   * (lib/game/battle/driving.ts), and a crate leaves the ground only by
-   * being collected (lib/game/scenery.ts). Cleared by `reset()` at the
+   * (lib/game/battle/driving.ts), and one its vehicle blew up counts
+   * the same, both tails writing it (lib/game/battle/hullCrates.ts). Cleared by `reset()` at the
    * handover. */
   let handed = false
   let lastCrates: { x: number; z: number }[] | null = null

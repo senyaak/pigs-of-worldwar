@@ -794,6 +794,15 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   blast: { sound: 'E_1', volume: 100, pitch: 100, place: Place.World },
   /**
+   * A CRATE going up (lib/game/crateBlast.ts): `Sound::Play(12 E_1, 80, 100)`
+   * (0x4653BC..0x4653DC). An oil drum's is the same `E_1` at 100 and a pitch of
+   * 0x5F + (rand & 15) (0x46535F), with BG_GAS at 50 and 0x69 + (rand & 15) over it
+   * (0x4653DC). `objects/vehicle-touch.md` § The crate's blast.
+   */
+  crateBlast: { sound: 'E_1', volume: 80, pitch: 100, place: Place.Point },
+  drumBlast: { sound: 'E_1', volume: 100, pitch: 95, jitter: 15, place: Place.Point },
+  drumGas: { sound: 'BG_GAS', volume: 50, pitch: 105, jitter: 15, place: Place.Point },
+  /**
    * 16 GUIDED MISSILE leaving the launcher. DECODED: its fire arm plays
    * `Sound::Play(0x2C, 100, 110)` (0x47AB08, `weapons/missiles.md`) — index 44
    * of `Audio/sfxday.srl`, L_ROC, a tenth over the pitch the ROCKET's own arm

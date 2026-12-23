@@ -11,6 +11,14 @@
   shares the projectile id 416 in the PC exe and is not this weapon: below. The BIG_GUN's 41 GAS SHELL
   streams the same clouds off the same numbers
   ([../buildings.md](../buildings.md) § A big gun's shells).
+- `[exe]` **The points are paid once an attack, by the pig's mark and not the
+  canister's**: `[pig+0x3B1]` holds a bit for each kind of cloud, 2 the freeze
+  (0x477922), 4 the madness (0x477A40), 8 the poison (0x477B39), so a second
+  cloud of that kind is free whoever let it go, a DRUM2's
+  ([../vehicles/hull-and-crates.md](../vehicles/hull-and-crates.md)) included.
+  An attack clears it on every pig (0x46965E), and the pass at a turn's end
+  (0x467ED8). `lib/game/gas.ts`, `unmark`; `unit/gas.spec.ts`,
+  `unit/hullTouches.spec.ts`.
 - `[exe]` **A cloud is a ball of light that stays where it was made.** Effects
   0x5E, 0x5D and 0x5F are nothing but puffs of particle types 0x20, 0x1F and
   0x21 (`effects/gas-cloud.md`): five at birth (0x489083), one more a step while

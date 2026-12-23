@@ -46,6 +46,8 @@ import { HULL_SHAPES } from '../vehicles'
 import { hullOthers } from './bodies'
 import { ClockHold } from '../clockHold'
 import type { BattleCore } from './core'
+import { meetCrates } from './hullCrates'
+import { scuffPieces } from './pieceBump'
 import { walkingAway } from './wade'
 
 /** What the touch takes off the hull, in 128ths: `TakeDamage(0x80, 0)`, one point
@@ -150,6 +152,13 @@ const outOfBounds = (core: BattleCore, one: Building, flight: HullFlight): void 
   core.state.clockHold = ClockHold.Up
 }
 
+/** What a hull in the air touches hears of it as of any vehicle's touch, the crate it
+ * comes down on and the loose piece alike (0x49E913). */
+const meetThings = (core: BattleCore, one: Building, met: readonly Building['id'][]): void => {
+  scuffPieces(core, one.id, met)
+  meetCrates(core, one, met)
+}
+
 /** One exe frame of one hull in the air: the world step, then its own update. */
 const flyFrame = (core: BattleCore, one: Building, flight: HullFlight): void => {
   const { query, scenery } = core
@@ -169,7 +178,9 @@ const flyFrame = (core: BattleCore, one: Building, flight: HullFlight): void => 
   const rests = stepHullFlight(flight, one.lean, shape, near, ground)
   // The world update's pump comes after the rest rule (0x4A8950, 0x4A8955), so a
   // hull just laid to rest is woken again by a pig that reached it.
-  const tossed = tossFrom(core, one, gather().pigs)
+  const reached = gather()
+  meetThings(core, one, reached.solids)
+  const tossed = tossFrom(core, one, reached.pigs)
   if (rests && tossed.length === 0) {
     // Asleep where the flight left it, sitting on its box: nothing sets it down
     // until it is driven, or goes on with a settle the toss cut short.
@@ -179,8 +190,9 @@ const flyFrame = (core: BattleCore, one: Building, flight: HullFlight): void => 
   }
   // The airborne arm: the turn, the gather and its pump, then the tilt (0x49E850).
   turnHullFlight(flight, core.random)
-  const { touched, pigs } = gather()
+  const { touched, pigs, solids } = gather()
   one.onGround = !touched && flightOnGround(flightPose(flight, one.lean), shape, height)
+  meetThings(core, one, solids)
   tossFrom(core, one, pigs)
   leanStep(one.lean, flight, shape, (x, z) => query.height(x, z), 1)
   if (Math.abs(flight.x) > THROWN_LIMIT || Math.abs(flight.z) > THROWN_LIMIT) outOfBounds(core, one, flight)
