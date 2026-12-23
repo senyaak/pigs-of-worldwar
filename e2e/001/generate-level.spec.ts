@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { expect, leaveBattle, test } from '../app'
 import { tap } from '../controller'
-import { choose, goBack, labels, lightBar, passSides, setSlots } from '../menu'
+import { choose, goBack, labels, lightBar, openGenerate, passSides } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -30,16 +30,6 @@ const focus = (page: Page): Promise<string | undefined> =>
   page.evaluate(() => (window as unknown as { pow: Pow }).pow.levelSelect?.focus())
 const values = (page: Page): Promise<(string | null)[] | undefined> =>
   page.evaluate(() => (window as unknown as { pow: Pow }).pow.levelSelect?.values())
-
-/** MAIN MENU, MULTI-PLAYER, two players' slots, DONE, GENERATE lit. */
-async function openGenerate(page: Page): Promise<void> {
-  await choose(page, 'MULTI-PLAYER')
-  await expect(page.locator('#multiplayer')).toBeVisible()
-  await setSlots(page, ['PLAYER', 'PLAYER', 'OFF', 'OFF'])
-  await choose(page, 'DONE', 'multiPlayer')
-  await expect(page.locator('#levelselect')).toBeVisible()
-  await lightBar(page, 'GENERATE', 'levelSelect')
-}
 
 /** exe: frontend/menus.js record 29 — fetext 113..118. */
 const SIX = ['SURVIVAL-CUSTOM', 'SURVIVAL-RANDOM', 'SURVIVAL-CODE', 'DEATHMATCH-CUSTOM', 'DEATHMATCH-RANDOM', 'DEATHMATCH-CODE']

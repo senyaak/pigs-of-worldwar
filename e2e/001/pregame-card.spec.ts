@@ -11,7 +11,7 @@ import { expect, leaveBattle, test } from '../app'
 import { hud, landed, takeCard, tap } from '../controller'
 import { openGenerated } from '../load'
 import { passLoadingPig } from '../loadingPig'
-import { choose, lightBar, opens, passSides, setSlots } from '../menu'
+import { choose, openGenerate, opens, passSides } from '../menu'
 import { PregameItem } from '../../src/lib/game/pregameCard'
 import { viewOf } from '../view'
 
@@ -131,10 +131,7 @@ test('R3, R4, R5 the band, the two greys of its words, the pause over it, and PL
 test('R1, R7 GENERATE ANOTHER from the menus, twice over, each on its card in silence, and then a battle', async ({ app }) => {
   test.setTimeout(120_000)
   const { page } = app
-  await choose(page, 'MULTI-PLAYER')
-  await setSlots(page, ['PLAYER', 'PLAYER', 'OFF', 'OFF'])
-  await choose(page, 'DONE', 'multiPlayer')
-  await lightBar(page, 'GENERATE', 'levelSelect')
+  await openGenerate(page)
   await tap(page, 'menuSelect')
   await choose(page, 'SURVIVAL-RANDOM', 'levelSelect')
   await passSides(page)
