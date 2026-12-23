@@ -183,6 +183,7 @@ export const fling = (
   })
   if (pig !== game.currentPig) {
     tumbles.fling(pig, velocity, ejected, struck)
+    showKeptSpin(core, pig)
     return
   }
   // The acting pig's flight is `loco`'s, and `bouncing` is what tells the
@@ -221,17 +222,29 @@ export const fling = (
     gettingUp: caughtGettingUp(state.loco)
   }
   state.loco.getUp = 0
+  showKeptSpin(core, pig)
+}
+
+/** The spin blasts left on it while it lay dead turns a pig that is up and flying
+ * (0x46EACA; lib/game/corpses.ts, `keepSpin`). A corpse is only thrown. */
+const showKeptSpin = (core: BattleCore, pig: Pig): void => {
+  if (!isDead(pig)) spin(core, pig, core.corpses.takeSpin(pig))
 }
 
 /**
  * A SPIN added to a pig a blast has thrown (`Battle.spin`, lib/game/spin.ts):
  * onto the flight that carries it, the acting pig's on `state.loco`, anybody
  * else's in `tumbles`. The exe keeps it on the pig and adds every blast's to
- * what is there (0x40A3F4..0x40A414); a pig with no flight to carry it is not
- * flying, and only the flying arm ever reads it (0x46EACA).
+ * what is there (0x40A3F4..0x40A414); a corpse is not flying, and only the flying
+ * arm ever reads it (0x46EACA), so its is kept for when it is
+ * (lib/game/corpses.ts, `keepSpin`).
  */
 export const spin = (core: BattleCore, pig: Pig, amount: Spin): void => {
-  const { game, tumbles, state } = core
+  const { game, tumbles, corpses, state } = core
+  if (isDead(pig)) {
+    corpses.keepSpin(pig, amount)
+    return
+  }
   const flight = pig === game.currentPig ? state.loco : tumbles.flight(pig)
   if (flight === undefined) return
   flight.spin += amount

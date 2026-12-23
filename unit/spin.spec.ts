@@ -4,8 +4,8 @@
 // and the whole of it is one dword on the pig (`movement/flight-spin.md`): a
 // blast's sweep adds twice its push to it under a coin's sign, the flying arm
 // turns the pig by it every frame, every contact in flight halves it and the
-// settle zeroes it. Nothing else writes it, so a blade's or a bullet's throw
-// does not turn the pig at all (lib/game/spin.ts).
+// settle zeroes it. Nothing else writes it, so a blade's or a bullet's throw does
+// not turn a living pig at all (lib/game/spin.ts).
 
 import { test, expect } from '@playwright/test'
 import * as THREE from 'three'
@@ -133,17 +133,18 @@ test('a burst beside the pig spins it by the length of the whole add, sideways a
   expect(blastSpin(GRENADE_FORCE / PIG_MASS, { x: 0, y: 0, z: 0 }, 0.75)).toBe(346)
 })
 
-test('a blast with no force pushes nothing and rolls no coin; a corpse is pushed and not spun', { tag: '@nodata' }, () => {
+test('a blast with no force pushes nothing and rolls no coin; a corpse is handed the spin like anybody', { tag: '@nodata' }, () => {
   // A gas's phantom stops before the push half (`weapons/fire/phantom-sweep.md`,
   // the push gate), and the spin is inside the push half (0x40A3B1).
   const gas = spun({ x: 0, y: 0, z: 0 }, 0.75, { damage: 30 * DAMAGE_UNIT, reach: blastReach(512), force: 0 })
   expect(gas.spins).toEqual([])
   expect(gas.rolls).toBe(0)
-  // A dead pig takes the spin in the exe but never flies, and only the flying
-  // arm turns it (`movement/flight-spin.md` § Open, 0x46EA9F): nothing shows.
+  // exe: movement/flight-spin.md § A dead pig's spin, 0x40A3EB..0x40A414 — a corpse
+  // in state 6 takes it too, and keeps it until it flies (0x46EACA;
+  // unit/deadKnockedUp.spec.ts, R4).
   const corpse = spun({ x: 0, y: 0, z: 0 }, 0.75, GRENADE, true)
   expect(corpse.flung).toBe(1)
-  expect(corpse.spins).toEqual([])
+  expect(corpse.spins).toEqual([320])
 })
 
 test('a contact halves the spin toward zero', { tag: '@nodata' }, () => {
