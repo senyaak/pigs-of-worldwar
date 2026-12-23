@@ -114,7 +114,8 @@ press. Specs `unit/battlePad.spec.ts`, `e2e/002/pad-battle.spec.ts`.
   - `[gap]` With two players at one machine the waiting one's word is read too,
     off the same pad (0x490429..0x490491), and the canopy cut asks it: FIRE held
     off the page before cuts the canopies there, and held into the computer's
-    turn does not. Here it is as with one player.
+    turn does not. Here it is as with one player:
+    [#1689](https://github.com/senyaak/pigs-of-worldwar/issues/1689).
 - `[exe]` **A wait on any key ends on a button HELD** as much as on one pressed,
   and not while PAUSE is down (0x490FBF, 0x491085, 0x4912E0, 0x491966,
   0x491A37).
