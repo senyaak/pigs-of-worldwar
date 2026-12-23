@@ -199,6 +199,12 @@ dependency (`src/main/net/`):
   start) is relayed to every other. A joiner's page is handed each list as it
   comes, in order with the messages, so a start is played with the armies set
   before it, while the lobby shows the list once a second.
+- **The start** carries the map, whether it is a death match, the host's seed and
+  the level: its source, listed, code or custom, the code, and the eight states
+  of CUSTOM LEVEL OPTIONS' rows (`StartBlock`, `StartLevel`). A joiner reads it
+  whole (`lib/game/network/startBlock.ts`); a block it cannot read, an older
+  remake's with no level among them, is said on the console and starts nothing,
+  as any start it cannot use.
 - **The host gone** closes the joiners' sockets, which is the game lost.
 - `POW_NET_PORT`, `POW_NET_BIND` and `POW_NET_BROADCAST` move the port and the
   addresses (`src/main/net/ipcNet.ts`): the e2e suite keeps its games on the

@@ -80,9 +80,10 @@ import { isComplete, newGame, nextMap, TrainingAnswer } from '../../lib/game/sav
 import { StartGoes, startMissionGoes } from '../../lib/game/startMission'
 import { createBackLinks } from '../../lib/game/backLinks'
 import type { LevelPick } from '../../lib/game/levelSelect'
-import { LevelSource, launchFromCode, launchFromCustom } from '../../lib/game/generated/launch'
+import { LevelSource, launchFromCode, launchFromCustom, launchFromStart } from '../../lib/game/generated/launch'
 import { anotherCode } from '../../lib/game/generated/levelCode'
-import type { GeneratedLevel } from '../../lib/game/generated/launch'
+import type { GeneratedLevel, StartLevel } from '../../lib/game/generated/launch'
+import type { StartBlock } from '../../lib/game/network/wire'
 import { createFrontendFrames } from './ui/frontendFrames'
 import { scoreGameFor } from '../../lib/game/deathMatch'
 import {
@@ -1092,7 +1093,7 @@ const nameScreen = initNameScreen({
     if (codeEntry !== null) {
       const { deathMatch } = codeEntry
       codeEntry = null
-      chooseGenerated(deathMatch, () => launchFromCode(name, levelSelect.custom()))
+      chooseGenerated(deathMatch, { source: LevelSource.Code, code: name, states: levelSelect.custom() })
       return
     }
     if (sideNaming !== null) {
@@ -1255,6 +1256,9 @@ function startSkirmish(skirmish: Skirmish, seed: number, channel: BattleChannel 
   skirmishBattle = true
   lastSkirmish = skirmish
   const { map, sides, deathMatch, generated } = skirmish
+  // The launch writes the THEME row, the code's set after RANDOM or CODE
+  // (0x41A756), on every machine of a network game too.
+  if (generated !== null) levelSelect.setCustom(generated.states)
   const roll = seeded(seed)
   generatedUp =
     generated === null
@@ -1321,9 +1325,16 @@ let sideAt: SideNumber = 0
 /** The level picked, which START GAME opens. */
 let picked: LevelPick | null = null
 /** …or the generated level chosen, which START GAME launches: from RANDOM's
- * code or one typed, or from CUSTOM LEVEL OPTIONS' rows, made as the launch
- * makes it (lib/game/generated/launch.ts, 0x41A4BC..0x41A507). */
-let generatedPick: { deathMatch: boolean; launch: () => GeneratedLevel } | null = null
+ * code or one typed, or from CUSTOM LEVEL OPTIONS' rows (`launchPick`). */
+let generatedPick: { deathMatch: boolean; level: StartLevel } | null = null
+/** The code entering CUSTOM LEVEL OPTIONS made (0x42D2DC), which a network
+ * game's custom level is hashed from. */
+let customCode = ''
+
+/** START GAME's generated level, made as the launch makes it on one machine
+ * (lib/game/generated/launch.ts, 0x41A4BC..0x41A507). */
+const launchPick = ({ source, code, states }: StartLevel): GeneratedLevel =>
+  source === LevelSource.Custom ? launchFromCustom(states, frontendFrames.random()) : launchFromCode(code, states)
 /** The generated level up, and how the next one is opened in its place. */
 let generatedUp: { level: GeneratedLevel; open: (next: GeneratedLevel) => void } | null = null
 
@@ -1363,10 +1374,10 @@ const noSides = (): boolean => {
 /** A generated level chosen: the first side's PLAYER screen, record 34, as
  * RANDOM (0x42BEC5..0x42BECD), the code's accept (0x42B0FE) and CUSTOM's
  * GENERATE (0x42CAC4..0x42CAD2) each go there. */
-function chooseGenerated(deathMatch: boolean, launch: () => GeneratedLevel): void {
+function chooseGenerated(deathMatch: boolean, level: StartLevel): void {
   if (noSides()) return
   picked = null
-  generatedPick = { deathMatch, launch }
+  generatedPick = { deathMatch, level }
   toSide(0)
 }
 
@@ -1402,11 +1413,13 @@ const levelSelect = initLevelSelect({
   onBack: () => (netSession.held() ? leaveNetGame() : goBack()),
   onEscape: toMainMenu,
   // RANDOM's fresh code is made as it is chosen (0x42BEC0); the level out of
-  // it at the launch, with the PICK-UPS row as it then stands.
-  onRandom: (deathMatch) => {
-    const code = frontendFrames.freshCode()
-    chooseGenerated(deathMatch, () => launchFromCode(code, levelSelect.custom()))
-  },
+  // it at the launch, with the PICK-UPS row as it stands.
+  onRandom: (deathMatch) =>
+    chooseGenerated(deathMatch, {
+      source: LevelSource.Code,
+      code: frontendFrames.freshCode(),
+      states: levelSelect.custom()
+    }),
   onCode: (deathMatch) => {
     if (noSides()) return
     codeEntry = { deathMatch }
@@ -1416,9 +1429,11 @@ const levelSelect = initLevelSelect({
   },
   // Entering record 46 makes a fresh code (0x42D2DC): the stream its hills
   // are drawn from at the launch.
-  onCustomEnter: () => void frontendFrames.freshCode(),
+  onCustomEnter: () => {
+    customCode = frontendFrames.freshCode()
+  },
   onCustom: (states, deathMatch) =>
-    chooseGenerated(deathMatch, () => launchFromCustom(states, frontendFrames.random()))
+    chooseGenerated(deathMatch, { source: LevelSource.Custom, code: customCode, states })
 })
 
 /** Side `at`'s PLAYER screen, dressed the first time it opens. */
@@ -1483,7 +1498,7 @@ const sideScreen = initSideScreen({
       return
     }
     if (generatedPick !== null) {
-      const level = generatedPick.launch()
+      const level = launchPick(generatedPick.level)
       startSkirmish({ map: level.map, deathMatch: generatedPick.deathMatch, sides: setUp, generated: level }, freshSeed())
       return
     }
@@ -1494,13 +1509,26 @@ const sideScreen = initSideScreen({
     }
     startSkirmish({ map: picked.map, deathMatch: picked.deathMatch, sides: setUp, generated: null }, freshSeed())
   },
-  // The first side's BACK goes to the level list (0x42DA8F..0x42DAD2): the
-  // level select keeps the cursor where the pick left it, in the list. A
-  // network game's joiner has none: it leaves the game for NETWORK: GAMES.
+  // The first side's BACK goes to where the level was chosen: the level list,
+  // the cursor where the pick left it, or RANDOM GENERATED LEVEL for a
+  // generated one (0x42DA8F..0x42DAD2); a network game's host to the items
+  // (0x42D83F..0x42D847). Each way enters record 28, which forgets the level
+  // chosen (0x42D107). A network game's joiner chose none: it leaves the game
+  // for NETWORK: GAMES.
   onBack: () => {
-    if (netSession.held() && !netSession.hosting()) leaveNetGame()
-    else if (sideAt > 0) toSide(sideAt - 1)
-    else openRecord('levelselect', Way.Unlinked)
+    if (netSession.held() && !netSession.hosting()) {
+      leaveNetGame()
+      return
+    }
+    if (sideAt > 0) {
+      toSide(sideAt - 1)
+      return
+    }
+    if (netSession.held()) levelSelect.backToItems()
+    else if (generatedPick !== null) levelSelect.backToGenerate()
+    picked = null
+    generatedPick = null
+    openRecord('levelselect', Way.Unlinked)
   },
   onEscape: toMainMenu,
   afterRecord: () => recordLeft
@@ -1566,9 +1594,28 @@ function netLost(): void {
 }
 
 /** Every machine's start: the battle, the sides in slot order (0x42EB8F),
- * linked to the other machines. */
+ * linked to the other machines, on the level the block names, with the host's
+ * rows of CUSTOM LEVEL OPTIONS this machine's own from here on
+ * (0x42EC0D..0x42EC5C). */
 function startNetBattle({ start, sides, channel }: Started): void {
-  startSkirmish({ map: start.map, deathMatch: start.deathMatch, sides, generated: null }, start.seed, channel)
+  const { level, seed, deathMatch } = start
+  levelSelect.setCustom(level.states)
+  const generated = launchFromStart(level, seed)
+  startSkirmish({ map: generated === null ? start.map : generated.map, deathMatch, sides, generated }, seed, channel)
+}
+
+/** What the host's TAB starts: the level chosen, with a seed of its own
+ * (0x42EB42..0x42EBAC), or null with none chosen. */
+function hostStart(): StartBlock | null {
+  const seed = freshSeed()
+  if (generatedPick !== null) {
+    const { deathMatch, level } = generatedPick
+    const generated = launchFromStart(level, seed)
+    return generated === null ? null : { map: generated.map, deathMatch, seed, level }
+  }
+  if (picked === null) return null
+  const level = { source: LevelSource.Listed, code: '', states: levelSelect.custom() }
+  return { map: picked.map, deathMatch: picked.deathMatch, seed, level }
 }
 
 /** After a network battle (the front end's mode 2, 0x47E49F..0x47E4A1): the
@@ -1620,11 +1667,12 @@ const netPlayers = initPlayersScreen({
   log: netSession.log,
   onSend: netSession.chat,
   onTab: () => {
-    if (picked === null) {
+    const start = hostStart()
+    if (start === null) {
       console.warn('TAB with no level picked: nothing starts')
       return
     }
-    void netSession.tab(freshSeed(), picked.map, picked.deathMatch).catch((error: unknown) =>
+    void netSession.tab(start).catch((error: unknown) =>
       reportFailure('starting the network game', error)
     )
   },

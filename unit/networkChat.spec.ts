@@ -10,10 +10,20 @@ import { test, expect } from '@playwright/test'
 
 import { EMPTY_LOG, LOG_MOST, LOG_WIDTH, addMessage, chatText, heardName } from '../src/lib/game/network/chatLog'
 import type { ChatLog } from '../src/lib/game/network/chatLog'
+import { DEFAULT_STATES } from '../src/lib/game/generated/customLevel'
+import { LevelSource } from '../src/lib/game/generated/launch'
 import { SaidKind } from '../src/lib/game/network/wire'
-import type { NetEvent, NetPlayer, Said, TeamRecord } from '../src/lib/game/network/wire'
+import type { NetEvent, NetPlayer, Said, StartBlock, TeamRecord } from '../src/lib/game/network/wire'
 import { FRONTEND_PITCH, flowText } from '../src/renderer/src/ui/textFlow'
 import type { NetSession } from '../src/renderer/src/ui/network/session'
+
+/** PLAY PEN picked off the host's list. */
+const LISTED: StartBlock = {
+  map: 'PLAY1',
+  deathMatch: false,
+  seed: 1,
+  level: { source: LevelSource.Listed, code: '', states: DEFAULT_STATES }
+}
 
 test.describe('R1 the log', () => {
   test('a message is headed [NAME], the text after it on the same line', { tag: '@nodata' }, () => {
@@ -170,7 +180,7 @@ test.describe('R2 who gets a line', () => {
     session.setSide(ARMY)
     hear({ kind: 'players', players: [PEER, OWN] })
     hear(line('before'))
-    hear({ kind: 'heard', from: PEER.id, said: { kind: SaidKind.Start, start: { map: 'PLAY1', deathMatch: false, seed: 1 } } })
+    hear({ kind: 'heard', from: PEER.id, said: { kind: SaidKind.Start, start: LISTED } })
     hear(line('during'))
     expect(session.log()).toEqual(['[PEER] before'])
     session.afterBattle()
