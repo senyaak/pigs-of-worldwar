@@ -48,8 +48,9 @@ const brightest = ({ width, pixels }: Strip, top: number, bottom: number): { lef
   const lit: { x: number; value: number }[] = []
   // Row 0 of the strip is the one above the band.
   for (let row = top + 1; row < bottom + 1; row++) {
-    // The band's middle two thirds: the scanner's corner is left out.
-    for (let x = Math.round(width / 6); x < (width * 5) / 6; x++) {
+    // Between the scanner, whose board turns with the camera (its middle 110 in,
+    // `scanner/notes.md`), and the clock.
+    for (let x = Math.round((width * 5) / 16); x < (width * 3) / 4; x++) {
       const value = pixels[(row * width + x) * 4]
       if (value > 60) lit.push({ x, value })
     }
