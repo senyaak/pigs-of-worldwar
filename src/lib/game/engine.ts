@@ -147,6 +147,8 @@ import { colliderBox } from './hullCollider'
 import { setDownGround, setDownInPlace } from './hullSetDown'
 import { cellsOf } from './mapCells'
 import { mountCentre } from './mountCentre'
+import { createFlyingMounts } from './flyingMounts'
+import { vehicleHealth } from './vehicles'
 import { barrelHinge, barrelOf } from './barrel'
 import { seatAtStart } from './startInside'
 import { createBattle } from './battle'
@@ -1197,7 +1199,12 @@ export function createEngine(parts: EngineParts): Engine {
       ceiling: query.peak,
       lobs: grenades,
       camera: strikeCamera,
-      release: (pig, at, heading) => battle.airDrop(pig, at, heading)
+      release: (pig, at, heading) => battle.airDrop(pig, at, heading),
+      // …and whoever climbed to one drops from where it hangs as that one leaves.
+      finished: (ship) => {
+        const mount = flying.of(ship)
+        if (mount !== null) buildings.finish({ id: mount.id, ...mountCentre(mount) })
+      }
     },
     bus.emit
   )
@@ -1445,7 +1452,13 @@ export function createEngine(parts: EngineParts): Engine {
 
   /** The BUILDINGS on the map and who is standing in one — a shelter a pig can
    * jump into (lib/game/indoors.ts). */
-  const indoors = createIndoors(world.objects, bus.emit, sideOf)
+  /** …and the airships in the air, whose doors the same scan offers
+   * (lib/game/flyingMounts.ts). */
+  const flying = createFlyingMounts(() => {
+    const own = ambient.view()
+    return own === null ? airships.all() : [...airships.all(), own]
+  }, scenery.claimId)
+  const indoors = createIndoors(world.objects, bus.emit, sideOf, flying.all)
   /** …and every BIG_GUN's and PILLBOX's motor, off the keys its turn and tilt
    * raised (lib/game/gunMotor.ts). */
   const gunMotors = createGunMotors({ mounts: () => indoors.all() }, bus.emit)
@@ -1553,7 +1566,11 @@ export function createEngine(parts: EngineParts): Engine {
     const building = buildings.standing.find((one) => one.id === id)
     if (building !== undefined) return Math.round(building.health * 128)
     const hull = buildings.hulls.standing().find((one) => one.hull.id === id)
-    return hull === undefined ? null : hull.hull.health
+    if (hull !== undefined) return hull.hull.health
+    // An airship a pig climbed to: nothing ever hits a skills' one, so it is
+    // whole (`objects/airship-hits.md`).
+    const airship = flying.all().find((one) => one.id === id)
+    return airship === undefined ? null : vehicleHealth(airship.kind)
   }
 
   /** …and what the scope's zoom ray meets (lib/game/scopeRay.ts): every body

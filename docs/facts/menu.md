@@ -254,7 +254,9 @@
   BELOW — in three ticks (0x4241D8, 0x4241FF), on `2·⌊scaleY(E)/2⌋`; its
   `selcog` carriage is rebuilt from that height every tick, so the cog turns
   `selcog6 → 5 → 4 → 1` (0x41FC97); the cog sound (entry 5 at 20) plays
-  once a counter passes `max(1, 8 − |v|)` with it moving (0x424209). The
+  once a counter passes `max(1, 8 − |v|)` with it moving (0x424209), and
+  sparks fly off its right side while it is fast
+  ([frontend-particles.md](frontend-particles.md)). The
   army plate, the lamp and a `select` frame round the lit name ride TWICE the
   console's travel and land on row 0 (0x41EB25..0x41EC40). Every spring here
   is called with no sound, so landing keeps its speed (`springSilent`,
@@ -270,7 +272,7 @@
   `ui/kindTwo.ts`.
 - `[gap]` **What SELECT TEAM's arrival does not build yet**: the name band's
   walk `name3 → name0` on arrival and to −3 on the leave (0x4240F2,
-  0x4256A2), senyaak/pigs-of-worldwar#839; the sparks off the rising console (0x42424A), senyaak/pigs-of-worldwar#840;
+  0x4256A2), senyaak/pigs-of-worldwar#839;
   how the words move with the machinery, and the turntable's own draw
   (0x41B010) — they ride the console's travel today — senyaak/pigs-disasm#660.
 - `[exe]` **MULTI-PLAYER is record 16 and wears SELECT TEAM's layout**, kind
@@ -512,15 +514,16 @@
   both, LEFT and RIGHT `click1` alone (0x42A140); the lit label blinks, 11
   ticks off and 10 on (0x42DF0E). SELECT arms a CAPTURE (0x42CB02): every key
   goes to it, ESC and RETURN too, the lit key blinks with its label, and after
-  a frame with no key down the lowest key down — or the pad's buttons, from
+  a frame with nothing held the lowest key down — or the pad's buttons, from
   ACTION down — is bound; a key held elsewhere swaps into the old one's place
   (the first such word, 12 and 13 passed over), a button mask into every
   word that held it (0x42E100..0x42E305). ESC leaves for the MAIN MENU, not
   OPTIONS: record 41's parent is no overlay link (0x47ED5F).
   `lib/game/controllerSetup.ts`, `lib/game/controlBindings.ts`,
   `ui/controllerSetup.ts`, the bindings in force `input/bindings.ts`.
-- `[gap]` **A rebound key is the battle's at once** ([input.md](input.md)), **a
-  rebound pad button does nothing yet**: senyaak/pigs-of-worldwar#802. The
+- `[gap]` **A rebound key is the battle's at once and a rebound pad button the
+  menus'** ([input.md](input.md)); **in a battle a pad button does nothing
+  yet**: senyaak/pigs-of-worldwar#802. The
   bindings ride the army's save ([saves.md](saves.md)). The rest of #100,
   senyaak/pigs-of-worldwar#100.
 - `[gap]` **CONTROLLER SETUP's roll to frame 3** is not built: when widgets 1
