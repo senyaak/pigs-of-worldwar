@@ -38,8 +38,8 @@
 // on it. That un-hides a scout disguised there, his decoy woken and gone
 // (0x48E758..0x48E76E, 0x48D779, 0x47D433), lands one of its pigs while another is
 // still in the air (0x470B2F), or breaks the piece, whose map command makes a crate
-// or a medal (0x4AA2BB, 0x4AA495, 0x4AA5CB). None of the three opens the beat here
-// yet: the gaps are in docs/facts/computer-plan.md (#908, #1140, #1713). The other
+// or a medal (0x4AA2BB, 0x4AA495, 0x4AA5CB). The landing alone opens the
+// beat here yet: the gaps are in docs/facts/computer-plan.md (#1140, #1713). The other
 // callers cannot come: a drop point answers a thing that enters another tile
 // (0x4A7A2E, 0x4A7C72), and the way out of a vehicle or a building wants a press
 // (0x47CAA0, 0x47CB51).

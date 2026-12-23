@@ -19,14 +19,14 @@ export const climbingToAirship = (state: BattleState, pig: Pig): boolean =>
 /**
  * One frame of the glide, over whatever the walk made of the footing.
  *
- * It is over with the clip's second marker, and a pig climbing IN is held where
- * it ended for the rest of the clip: the IN arm took its body out of the physics
- * (0x46A3F4, 0x46A0ED), so nothing drops it to the ground on the way
- * (`objects/getting-inside.md`).
+ * It is over with the clip's second marker, and the pig is held where it ended for
+ * the rest of the clip, whose end forgets the glide: its body is out of the physics,
+ * climbing IN from the arm on (0x46A3F4, 0x46A0ED) and climbing OUT until the toggle
+ * puts it back (0x47CB2E..0x47CB34), so nothing drops it to the ground or a roof on the
+ * way (`objects/getting-inside.md`).
  */
 export const glideOn = (state: BattleState, delta: number): void => {
-  if (state.carry === null) return
-  if (!advanceCarry(state.carry, state.loco, delta) && state.climbing === null) state.carry = null
+  if (state.carry !== null) advanceCarry(state.carry, state.loco, delta)
 }
 
 /** The climb or the leap forgotten where it is, all but the door's skill in

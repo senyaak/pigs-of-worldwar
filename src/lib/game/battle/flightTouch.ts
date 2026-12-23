@@ -6,7 +6,7 @@
 import { Approach } from '../approach'
 import { slamOnObject } from '../falling'
 import type { Pig } from '../game'
-import { answerPlain } from '../landing'
+import { answerDropped } from '../landing'
 import { isFlying } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
 import { touched } from '../pigContact'
@@ -49,7 +49,7 @@ export const touchObject = (
   if (airborne.dropped === true && !airborne.touched) {
     airborne.dropped = false
     const { x, z } = pig.position
-    answerPlain(pig, { speed, flying: false, onObject: true, surface: query.tileType(x, z) }, emit)
+    answerDropped(pig, query.tileType(x, z), emit)
     return InTheAir.Dropped
   }
   const arm = answerInTheAir(flight, airborne)

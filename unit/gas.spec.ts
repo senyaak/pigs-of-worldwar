@@ -35,6 +35,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { die } from '../src/lib/game/health'
 import { UNTURNED } from '../src/lib/game/projectileBody'
 import { terrain } from './fixture'
+import { noEjects } from './quietWalk'
 
 const GAS = 26
 const FREEZE = 24
@@ -214,7 +215,8 @@ const battleField = (): {
     shockwave: { hurt: () => {} },
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.
-    scoreboard: createScoreboard()
+    scoreboard: createScoreboard(),
+    ejects: noEjects()
   } as unknown as BattleCore)
   const poison = createPoison({ training: false }, bus.emit)
   const gas = createGas(

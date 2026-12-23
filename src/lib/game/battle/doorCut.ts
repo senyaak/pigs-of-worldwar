@@ -1,30 +1,18 @@
-// A DOOR CLIP CUT SHORT: the pig hurt while it climbs in or out, the press that
-// comes in the step after a blast swept it, and the climb another pig's plain
-// landing throws (`objects/climb-hit.md`, `objects/climb-thrown.md` in the
-// disasm repo; docs/facts/doors.md).
+// A DOOR CLIP CUT SHORT: the pig hurt while it climbs in or out, and the press that
+// comes in the step after a blast swept it (`objects/climb-hit.md` in the disasm repo;
+// docs/facts/doors.md). A climb thrown by another pig's landing goes on, and is
+// lib/game/battle/dropAndShove.ts's.
 
 import { FRAME_SECONDS } from '../ballistics'
 import { ClockHold } from '../clockHold'
 import { handling } from '../events'
 import type { Pig } from '../game'
-import { ANIM } from '../locomotion'
 import { ActionPress, isCall } from './actionKey'
-import { climbingIn } from './bodies'
 import type { BattleCore } from './core'
 import { dropDoorClip, inTheDoor } from './doorClip'
 import { climbInto, doorShot } from './doors'
-import { fling } from './flight'
+import { motionOf, tumbleInPlace } from './flight'
 import { doorPlaying } from './waits'
-
-/** The flying state with nothing in it: 0x470C70 writes no velocity
- * (0x470C70..0x470D0E), and the IN arm stilled the body (0x46A264), so the pig
- * drops from where it is, in clip 0x26 (0x470CF5). */
-const dropInPlace = (core: BattleCore, acting: Pig): void => {
-  // The door's clip gives way to the tumbling one at once (0x471EF0 at
-  // 0x470CF5), whichever beat dresses the pig next.
-  core.anim.setClip(acting, ANIM.EJECTED)
-  fling(core, acting, { vx: 0, vy: 0, vz: 0 }, true)
-}
 
 /**
  * **A pig hurt in the middle of its door clip**, in or out: `Pig::TakeDamage`'s
@@ -41,23 +29,8 @@ export const cutDoorClip = (core: BattleCore, acting: Pig): void => {
   const { state } = core
   dropDoorClip(state)
   doorShot(core, acting)
-  dropInPlace(core, acting)
-}
-
-/**
- * **A climb in thrown by another pig's plain landing**: `Pig::Land` runs 0x47D800
- * (0x470B20), which sends a climber in state 0 with bit 0 up to 0x470C70, both
- * its sweeps finding nothing (0x47D96A, 0x47D9CD, 0x47D9E6). The climb goes on:
- * `[pig+0x2FC]`, the skill and the list are left as they were, and the pig goes
- * in after it has landed and got up (`objects/climb-thrown.md` § The throw).
- * Not a pig climbing out of a building into a vehicle, whose state 4 the walk
- * skips (0x47D857..0x47D89B).
- */
-const throwClimber = (core: BattleCore, acting: Pig): void => {
-  const { state } = core
-  state.climbThrown = true
-  state.carry = null
-  dropInPlace(core, acting)
+  // The IN arm stilled the body (0x46A264), so the pig drops from where it is.
+  tumbleInPlace(core, acting, { vx: 0, vy: 0, vz: 0 })
 }
 
 /**
@@ -97,7 +70,7 @@ export const doorAfterBlow = (core: BattleCore, acting: Pig, delta: number): voi
 
 /** What the door hears on the battle's bus. */
 export const listenDoorCut = (core: BattleCore): void => {
-  const { game, indoors, state } = core
+  const { ejects, game, state } = core
   core.bus.on(
     handling({
       // A blast's sweep reaching the acting pig: its damage is on its way for
@@ -109,16 +82,14 @@ export const listenDoorCut = (core: BattleCore): void => {
       // arm (0x467B7F, 0x467B91..0x467B9A), whatever its cause.
       hurt: ({ pig }) => {
         const acting = game.currentPig
-        if (pig !== acting.id) return
-        if (inTheDoor(state, acting)) cutDoorClip(core, acting)
-      },
-      // Another pig's plain landing, `Pig::Land`'s, while the acting pig climbs in
-      // on foot.
-      landed: ({ pig }) => {
-        const acting = game.currentPig
-        if (pig === acting.id || !climbingIn(core, acting)) return
-        if (indoors.inside(acting) !== null) return
-        throwClimber(core, acting)
+        if (pig === acting.id) {
+          if (inTheDoor(state, acting)) cutDoorClip(core, acting)
+          return
+        }
+        // …and so does one reaching a pig thrown out of its climb into the vehicle
+        // somebody else drives, back in the physics and in its clip yet.
+        const climber = ejects.cutThrown(pig)
+        if (climber !== null) tumbleInPlace(core, climber, motionOf(core, climber))
       }
     })
   )
