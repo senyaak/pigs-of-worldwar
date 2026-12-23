@@ -258,6 +258,11 @@ export interface DebugParts {
    * age, drawn width and the colour it was drawn in, 0..1
    * (e2e/002/droplet-flame.spec.ts). */
   dropletFlame: () => { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
+  /** Lay the trails out as they are, or as if none were up (three/trailArt.ts). */
+  paintTrails: (live: boolean) => void
+  /** …and where each of their puffs was last drawn, WORLD space, with the id of its
+   * effect, its age and drawn width (e2e/002/trail-paint.spec.ts). */
+  trails: () => { effect: number; x: number; y: number; z: number; age: number; width: number }[]
   /** Let a fire-rain droplet go from no hand, a little over the ground at this
    * point, as a shell or a fire bomb sows one (lib/game/lobs.ts, `Lobs.drop`):
    * nothing a player holds sows one yet (docs/facts/weapons/fire-rain-droplet.md).
@@ -782,6 +787,10 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * and a droplet sown to burn one. */
       paintDropletFlame: (live) => parts.paintDropletFlame(live),
       dropletFlame: () => parts.dropletFlame(),
+      /** The trails of everything in flight, effects 0x14..0x17 and 0x1B
+       * (lib/game/trailMap.ts). */
+      paintTrails: (live) => parts.paintTrails(live),
+      trails: () => parts.trails(),
       sowDroplet: (x, z) => parts.sowDroplet(x, z),
       /** The records still off the map, and how many crates are coming down
        * under a canopy right now (lib/game/script.ts). */

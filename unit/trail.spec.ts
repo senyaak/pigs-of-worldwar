@@ -24,15 +24,17 @@ import {
   TrailId,
   advanceTrail,
   hangTrail,
-  trailEffect,
-  trailSpent
+  trailEffect
 } from '../src/lib/game/trail'
 import type { Trail } from '../src/lib/game/trail'
+import { liveCount } from '../src/lib/game/particleSlots'
 
 /** A draw that shakes nothing: `1024·0.5·j >> 9 − j` is 0 (0x48A6D6). */
 const STILL = (): number => 0.5
 
-const where = (trail: Trail): number[][] => trail.motes.map((one) => [one.x, one.y, one.z])
+const trailSpent = (trail: Trail): boolean => liveCount(trail.slots) === 0
+
+const where = (trail: Trail): number[][] => trail.slots.map((one) => [one.x, one.y, one.z])
 
 test('R1 the grenade trail, effect 0x15, lays six type-0x16 puffs a frame', { tag: '@nodata' }, () => {
   // exe: weapons/fire/rocket-trail.md — `[0x48BF90 + 0x15 − 2]` = 0x0A →
@@ -62,7 +64,7 @@ test('R1 the six go down evenly along the way the grenade came, and stand still'
   ])
   // exe: 0x48A68F before 0x48A6AB — laid, then aged the same frame; type 0x16
   // has no velocity.
-  expect(trail.motes.every((one) => one.dx === 0 && one.dy === 0 && one.dz === 0 && one.age === 0x14)).toBe(true)
+  expect(trail.slots.every((one) => one.dx === 0 && one.dy === 0 && one.dz === 0 && one.age === 0x14)).toBe(true)
 })
 
 test('R1 a grenade puff lives five frames, so thirty are up at a time', { tag: '@nodata' }, () => {
@@ -72,8 +74,7 @@ test('R1 a grenade puff lives five frames, so thirty are up at a time', { tag: '
   // at 20, 40, 60, 80 — the last frame's six and three frames before them
   // after this frame's step; thirty is the count the table gives id 0x15
   // (weapons/fire/grenade-trail-and-friction.md).
-  expect(trail.motes).toHaveLength(24)
-  expect(trail.motes.every((one) => one.age < 100)).toBe(true)
+  expect(liveCount(trail.slots)).toBe(24)
   for (let frame = 0; frame < 3; frame++) advanceTrail(trail, null, STILL)
   expect(trailSpent(trail)).toBe(false)
   advanceTrail(trail, null, STILL)
@@ -86,7 +87,7 @@ test('R3 every trail effect lays one particle of its own type where it is made',
   // one type 0x14 (0x488CDC), 0x488D87 one type 0x16 (0x488D97), 0x488DB2 one
   // type 0x19 (0x488DC2), 0x488D6D one type 0x15 (0x488D7D).
   const born = [TRAIL_14, TRAIL_15, TRAIL_16, TRAIL_17].map((effect) => hangTrail(effect, at))
-  expect(born.map((trail) => trail.motes.map((one) => [one.x, one.y, one.z, one.age, one.kind.type]))).toEqual([
+  expect(born.map((trail) => trail.slots.map((one) => [one.x, one.y, one.z, one.age, one.kind.type]))).toEqual([
     [[10, -20, 30, 0, 0x14]],
     [[10, -20, 30, 0, 0x16]],
     [[10, -20, 30, 0, 0x19]],
@@ -137,6 +138,29 @@ test('R2 effect 0x17, the airburst children\'s, lays two type-0x15 puffs a frame
   expect(trailSpent(trail)).toBe(false)
   advanceTrail(trail, null, STILL)
   expect(trailSpent(trail)).toBe(true)
+})
+
+test('#807: what a trail lays past its room is not laid', { tag: '@nodata' }, () => {
+  // exe: effects/system.md, the count table 0x487D34..0x488088: 30, 30, 15 and 6.
+  expect([TRAIL_14, TRAIL_15, TRAIL_16, TRAIL_17].map((effect) => effect.room)).toEqual([30, 30, 15, 6])
+  /** How many it lays on each of its first updates: those stepped once. */
+  const laid = (effect: typeof TRAIL_14, updates: number): number[] => {
+    const trail = hangTrail(effect, { x: 0, y: 0, z: 0 })
+    return Array.from({ length: updates }, (_, k) => {
+      advanceTrail(trail, { x: (k + 1) * 600, y: 0, z: 0 }, STILL)
+      return trail.slots.filter((one) => one.x > k * 600 && one.age === effect.puff.ageStep).length
+    })
+  }
+  // exe: 0x48A91C..0x48A923 — each spawn is refused by itself once the live count is
+  // the room. A particle dies in the pass, after the arm: 0x17 stands at 1 + 2 + 2 when
+  // its third update lays, takes one, and is full on the fourth, Init's having died at
+  // the end of it (age step 30: 120). The five frames of 0x15 and 0x16 fill theirs with
+  // Init's one over: 1 + 6·4 leaves room for five, 1 + 3·4 for two.
+  expect(laid(TRAIL_17, 4)).toEqual([2, 2, 1, 0])
+  expect(laid(TRAIL_15, 5)).toEqual([6, 6, 6, 6, 5])
+  expect(laid(TRAIL_16, 5)).toEqual([3, 3, 3, 3, 2])
+  // 0x14 lives twelve frames, two a frame: never near its thirty.
+  expect(laid(TRAIL_14, 14)).toEqual(Array(14).fill(2))
 })
 
 test('R2 each of the four ids gives its own effect', { tag: '@nodata' }, () => {

@@ -329,11 +329,12 @@ function bareLobs(rolls: number[] = []): { lobs: Lobs; blasts: number[] } {
 }
 
 test('a bomblet that goes off on its own moves the press to the one made before it', { tag: '@nodata' }, () => {
-  // The canister's fuse roll, then the five bomblets' in the order they are
-  // pushed — the vertical, then the four of the ring. The ring's THIRD rolls 0
+  // The canister's fuse roll, then the five bomblets' in the order they are made
+  // (0x432080 in each one's constructor) — the four of the ring, then the vertical
+  // (0x4329B0). The ring's THIRD rolls 0
   // and the rest 0.99: seven frames of fuse fewer (grenade.ts, `FUSE_JITTER`),
   // so it goes first.
-  const { lobs, blasts } = bareLobs([0, 0.99, 0.99, 0.99, 0, 0.99])
+  const { lobs, blasts } = bareLobs([0, 0.99, 0.99, 0, 0.99, 0.99])
   const pig = pigOf(PYROTECH)
   pig.holding = CLUSTER
   expect(lobs.throwOne(pig, AIM, 0x800)).toBe(true)

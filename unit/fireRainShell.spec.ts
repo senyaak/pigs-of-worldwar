@@ -74,7 +74,7 @@ interface Field {
 
 /** Flat ground at zero, real lobs, and a gunner whose shell leaves from 300
  * up at the origin, facing a bearing that is no multiple of 45°. */
-function field(): Field {
+function field(more: Partial<Parameters<typeof createLobs>[0]> = {}): Field {
   const heard: BattleEvent[] = []
   const pigs: Pig[] = []
   const from = { x: 0, y: -300, z: 0 }
@@ -88,7 +88,8 @@ function field(): Field {
       obstacles: NO_OBSTACLES,
       mines: { tread: () => false } as never,
       pose: { boneToWorld: () => from },
-      random: () => 0
+      random: () => 0,
+      ...more
     },
     (event) => void heard.push(event)
   )
@@ -283,6 +284,37 @@ test.describe('where it lands', () => {
     const ring = children.filter((one) => one !== upright)
     const offsets = ring.map((one) => Math.round(yawFrom(yawOf(shell.heading), yawOf(one.heading)))).sort((a, b) => a - b)
     expect(offsets).toEqual([0, 0x200, 0x400, 0x600, 0x800, 0xa00, 0xc00])
+  })
+
+  test('#807: the droplets are made one after another, after the blast: two fuse rolls, then its flame, then the next', { tag: '@nodata' }, () => {
+    let rolls = 0
+    const made: { aim: number; heading: number; rolls: number; blasted: number }[] = []
+    const { lobs, heard } = field({
+      random: () => {
+        rolls++
+        return 0
+      },
+      hangs: {
+        made: ({ skill, aim, heading }) => {
+          if (skill !== DROPLET) return
+          made.push({ aim, heading, rolls, blasted: count(heard, 'blasted') })
+          rolls = 0
+        },
+        landed: () => {}
+      }
+    })
+    lobs.drop(SHELL, { x: 0, y: -900, z: 0 }, 0, 0, 0)
+    rolls = 0
+    until(lobs, () => count(heard, 'blasted') > 0)
+    // exe: 0x4345E5..0x434847 — the seven of the ring, then the upright one (0x4347BB),
+    // each by a constructor that rolls its fuse twice (0x432080, 0x43209D) and hangs its
+    // flame (0x4324ED) before the loop's next; the 0x4D is made ahead of them (0x434595).
+    expect(made.map(({ aim }) => aim)).toEqual([...Array<number>(7).fill(0x3b6), 0x400])
+    expect(made.slice(0, 7).map(({ heading }) => Math.round(yawFrom(yawOf(0), yawOf(heading))))).toEqual([
+      0, 0x200, 0x400, 0x600, 0x800, 0xa00, 0xc00
+    ])
+    expect(made.map((one) => one.rolls)).toEqual(Array(8).fill(2))
+    expect(made.map((one) => one.blasted)).toEqual(Array(8).fill(1))
   })
 
   test('a second FIRE press bursts it in the air, and the eight are let go from there', { tag: '@nodata' }, () => {

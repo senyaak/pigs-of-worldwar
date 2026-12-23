@@ -26,8 +26,8 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   neither its model, nor its shadow, nor a countdown over it is drawn
   (`effects/fire-rain-flame.md`, `weapons/mines/exclamation-mark.md`); the
   arm hangs no trail. `drawsNothing` in `src/lib/game/droplet.ts`, read by
-  `three/grenades.ts`, `three/battle/shadows.ts`, `lobMark` and the flame's
-  `flameCue`.
+  `three/battle/shadows.ts`, `lobMark` and `lib/game/projectileEffects.ts`, which
+  hangs the flame.
 - `[exe]` **A pig that touches one burns for 25 and is thrown.** The pig's
   arm 0x477DAD of `Pig::OnHitObject` (`weapons/fire/contact-toss.md`): the
   row's 3200 through `TakeDamage`, flat, a blow; the smoke word to 125

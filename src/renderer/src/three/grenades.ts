@@ -1,5 +1,5 @@
-// Grenades, DRAWN — the weapon's own model on each one, and the smoke behind
-// it.
+// Grenades, DRAWN — the weapon's own model on each one. What hangs on one is the
+// engine's list's (three/trailArt.ts, three/fuse.ts, three/dropletFlames.ts).
 //
 // Where they are, what they bounce off and what a blast catches is the
 // engine's (`lib/game/lobs.ts`); this file owns meshes. It used to own the
@@ -13,19 +13,11 @@ import type { LobShot } from '../../../lib/game/snapshot'
 import type { Point } from '../../../lib/game/pose'
 import { WEAPON_TABLE, weaponModelName } from '../../../lib/game/weapons'
 import { projectileModel } from '../../../lib/game/ammo'
-import { isLobbed, isPlanted, lobOf } from '../../../lib/game/grenade'
-import { drawsNothing } from '../../../lib/game/droplet'
+import { isLobbed, isPlanted } from '../../../lib/game/grenade'
 import { createLobArt } from './lobArt'
 import { createLobMeshes } from './lobMeshes'
 import { NOSE_AXIS } from './noseAlong'
-import { lobDrawnAt, seatLob } from './lobSeat'
-import { createFuseFlames } from './fuse'
-import { fuseSeat } from '../../../lib/game/fuse'
-import { createDropletFlames } from './dropletFlames'
-import type { DrawnFlame } from './dropletFlames'
-import { FlameCue, flameCue } from '../../../lib/game/dropletFlame'
-import { createTrailArt } from './trailArt'
-import { trailOf } from '../../../lib/game/trailMap'
+import { seatLob } from './lobSeat'
 
 /** A PLANTED charge as it was last drawn — which is a thing about the mesh and
  * not about the rules, so this is the only place it can be asked. */
@@ -48,28 +40,13 @@ export interface DrawnLob {
 }
 
 export interface GrenadeArt {
-  /** Show exactly these, and lay their smoke. Once a frame. */
+  /** Show exactly these. Once a frame. */
   /** `where` is where to DRAW one — between the last two steps
    * (three/tween.ts); the lob's own x/y/z is where the rules have it. */
-  draw(live: readonly LobShot[], delta: number, where: (shot: LobShot) => Point): void
+  draw(live: readonly LobShot[], where: (shot: LobShot) => Point): void
   /** Where every planted charge's mesh reaches down to, as of the last frame —
    * a fact about the mesh, which the engine's list cannot know. */
   charges(): DrawnCharge[]
-  /** How many puffs the trails have up (lib/game/trail.ts). */
-  trail(): number
-  /** …and how many fuses are alight: one per planted charge with its flame up
-   * (three/fuse.ts). */
-  burning(): number
-  /** Where each of those flames stands, in the root's game space: 0x3C over the
-   * charge (lib/game/fuse.ts, `fuseSeat`). What a spec aims at to look at the
-   * canvas beside it. */
-  fuseFlames(): Point[]
-  /** Every particle of the fire-rain droplets' flames as last laid out
-   * (three/dropletFlames.ts): all a droplet is on screen. */
-  dropletFlames(): readonly DrawnFlame[]
-  /** Lay those flames out as they are, or as if none were up, until the next
-   * `draw` — a paint check's with and without over one frozen frame. */
-  paintDropletFlames(live: boolean): void
   /** Every lob's mesh on the scene — what a spec reads to know WHICH model is
    * drawn, since the engine's list only knows the skill. */
   drawn(): DrawnLob[]
@@ -119,20 +96,6 @@ export function createGrenadeArt(
   /** How the planted ones came out this frame — rebuilt every draw, since the
    * meshes are a pool and there is nothing to keep. */
   const standing: DrawnCharge[] = []
-  /** The smoke behind each one: the trail effect its kind carries — a
-   * grenade's 0x15 from its constructor, a shell's 0x14 from the update, and
-   * so on (lib/game/trailMap.ts) — born with it or on its second counted
-   * frame, and fading a few frames after it (lib/game/trailHang.ts). */
-  const trails = createTrailArt(root)
-  /** A planted charge's fuse, which burns rather than trails (lib/game/fuse.ts). */
-  const flames = createFuseFlames(root)
-  /** …and a fire-rain droplet's flame, effect 0x23, which is all of it that is
-   * drawn (lib/game/dropletFlame.ts). */
-  const droplets = createDropletFlames(root)
-  /** Where each charge's flame stands this frame (lib/game/fuse.ts, `fuseSeat`),
-   * off the point being drawn. */
-  const alight = new Map<number, Point>()
-
   /** A fresh mesh of what flies for this skill. A projectile model the name
    * table gives comes off the MAP's archive and nowhere else, as the engine's
    * model builder takes it (0x45E3A0 → 0x4A6D00, lib/game/ammo.ts): a map
@@ -152,10 +115,9 @@ export function createGrenadeArt(
   const meshes = createLobMeshes(root, flying, (mesh) => art.release(mesh))
 
   return {
-    draw(live, delta, where) {
+    draw(live, where) {
       const drawing = meshes.sync(live)
       standing.length = 0
-      alight.clear()
       for (let i = 0; i < live.length; i++) {
         const shot = live[i]
         // What FLIES is not always what was in the hand — a bazooka's rocket is
@@ -166,54 +128,13 @@ export function createGrenadeArt(
         const at = where(shot)
         // Its pose, its stand and its lift (three/lobSeat.ts).
         const lift = seatLob(mesh, shot, at)
-        if (isPlanted(shot.skill)) {
-          standing.push({ base: mesh.position.y + lift })
-          // …and its flame stands 0x3C over the charge's own position, where
-          // the exe hangs effect 0x1D (`effects/fuse.md`, 0x432447): off the
-          // rules' point as it is drawn, never off the mesh, which is the art's.
-          const row = lobOf(shot.skill)
-          if (row !== null) alight.set(shot.id, fuseSeat(at, row.kind))
-          else console.warn(`grenades: a planted lob of skill ${shot.skill} has no row`)
-        }
+        if (isPlanted(shot.skill)) standing.push({ base: mesh.position.y + lift })
         // Nothing special for a SINKING one: open water is a hole in the ground,
         // so it is seen going down until it passes under the water grid
         // (three/waterGrid.ts), which hides what lies deeper than it.
       }
-      // The trail follows what is still up; anything gone stops laying and its
-      // last few fade out on their own. Keyed by the lob itself, and laid at the
-      // centre being DRAWN (three/lobSeat.ts) or the puffs would come off a
-      // stepping position, or from under the mesh. A
-      // planted charge has its flame instead, off the seat worked out above —
-      // which is why this is the end of the frame and not the top of it.
-      for (const shot of live) {
-        if (isPlanted(shot.skill)) continue
-        // …and the trail its kind carries, or none (lib/game/trailMap.ts):
-        // the grenade family's 0x15, the shells' and the bazooka's 0x14, the
-        // airburst's children's 0x17; none for the GAS SHELL, kind 4.
-        // A fire-rain DROPLET lays none: the arm that makes it hangs its flame
-        // and nothing else (lib/game/droplet.ts, `drawsNothing`), on its centre
-        // as it is drawn — until water douses it, which finishes the flame at
-        // once (lib/game/dropletFlame.ts, `flameCue`).
-        const centre = lobDrawnAt(shot.skill, where(shot))
-        const cue = flameCue(shot)
-        if (cue === FlameCue.Burns) droplets.follow(shot.id, centre)
-        else if (cue === FlameCue.Doused) droplets.douse(shot.id)
-        const row = lobOf(shot.skill)
-        if (row === null || drawsNothing(row.kind)) continue
-        const hang = trailOf(row.kind)
-        if (hang !== null) trails.follow(shot.id, centre, hang, row.arming)
-      }
-      trails.update(delta)
-      for (const [id, seat] of alight) flames.follow(id, seat)
-      flames.update(delta)
-      droplets.update(delta)
     },
     charges: () => standing,
-    trail: () => trails.live(),
-    burning: () => flames.burning(),
-    fuseFlames: () => [...alight.values()],
-    dropletFlames: () => droplets.drawn(),
-    paintDropletFlames: (live) => droplets.paint(live),
     drawn: () =>
       meshes.all().flatMap((mesh) => {
         // Shared geometry, so it is measured once and kept.
@@ -236,16 +157,8 @@ export function createGrenadeArt(
     show(visible) {
       for (const mesh of meshes.all()) mesh.visible = visible
     },
-    clear() {
-      trails.clear()
-      flames.clear()
-      droplets.clear()
-      meshes.clear()
-    },
+    clear: () => meshes.clear(),
     dispose() {
-      trails.dispose()
-      flames.dispose()
-      droplets.dispose()
       meshes.clear()
       art.dispose()
     }

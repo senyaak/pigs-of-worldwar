@@ -10,7 +10,6 @@ import { test, expect } from '@playwright/test'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createEffectField } from '../src/lib/game/effectField'
 import type { EffectField } from '../src/lib/game/effectField'
-import { GasCloud } from '../src/lib/game/gasCloud'
 import { HURT_PUFF_MOTE, HURT_PUFF_TICKS, NO_DRIFT, PUFF_MOTES, PuffId, beginHurtPuff } from '../src/lib/game/hurtPuff'
 import type { HurtPuff } from '../src/lib/game/hurtPuff'
 import { moteWidth } from '../src/lib/game/motes'
@@ -162,14 +161,4 @@ test('#807: nothing waits on a puff', { tag: '@nodata' }, () => {
     expect(field.all()).toHaveLength(2)
     expect(field.busy()).toBe(false)
   }
-})
-
-test("#807: a gas stream's first cloud waits its frame with a pig's puffs in the list", { tag: '@nodata' }, () => {
-  const { field } = lone()
-  field.hoof(7, AT)
-  field.gas(AT, GasCloud.Poison)
-  // exe: effects/gas-cloud.md § Its first picture — Init's five puffs unstepped; what
-  // steps a cloud at its birth is the stream's earlier one (lib/game/effectField.ts).
-  const cloud = field.all().flatMap(({ gas }) => (gas === null ? [] : gas.motes))
-  expect(cloud.map((one) => one.age)).toEqual([0, 0, 0, 0, 0])
 })

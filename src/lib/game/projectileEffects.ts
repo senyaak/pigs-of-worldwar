@@ -1,0 +1,251 @@
+// WHAT HANGS ON EACH PROJECTILE: who makes the fuse 0x1D, the droplet's flame 0x23
+// and the trails 0x14..0x17 and 0x1B, when, and what ends them. What one of them
+// lays is lib/game/hungEffect.ts's.
+//
+// `[exe]` Three places make one (the disasm repo):
+//
+// - the projectile's CONSTRUCTOR, last thing it does (0x4323F3,
+//   `weapons/fire/constructor-other-switch.md`, `effects/fuse.md` § The spawn): the
+//   fuse on kinds 52 and 53, the flame on 21 and 22, 0x15 on the grenade family. A
+//   destructor's children get theirs the same way, the mine shell's 0x14 as it makes
+//   each (0x434A99, 0x434BBD);
+// - the projectile's UPDATE, once, on its second counted frame (0x43674D; the map is
+//   lib/game/trailMap.ts, the frame and the place lib/game/trailHang.ts);
+// - the jetpack's LET-GO, 0x14 on the pack (0x435E1B).
+//
+// And three END one: the first effect of the chain whose parent the projectile is
+// gets `[+0x31]` (0x48CC80), and goes with every puff it has after its next update.
+//
+// - WATER, on every kind it douses (0x437E0B..0x437E29) — the pack's exhaust stands
+//   first on the pack's chain and takes it for the trail
+//   (`weapons/jetpack-doused.md`);
+// - the LANDING of kinds 38..41, on the ground (0x437F82..0x437FA0) or on a body
+//   (0x43850A..0x438530). A laid charge's arm goes past that (0x437FA5): its fuse
+//   burns on as it lies there.
+//
+// Otherwise the effect outlives its projectile: it finds no parent and what is up ages
+// out (lib/game/hungEffect.ts).
+//
+// The WALK. The effect stands in the exe's one list behind its projectile, so it is
+// updated after it each frame, off where the projectile then is. Here a projectile's
+// frames end on steps of its own, so what hangs on it takes its updates on them
+// (`HungEffect.due`). One the constructor made has its first with the projectile's
+// first. One the projectile's own update made has it in that very frame when anything
+// stands behind the projectile, whose next was saved before the update (0x4A896B,
+// `effects/child-first-update.md`), and otherwise a frame later: the walk ended with
+// the projectile. What is behind one here is every projectile and every effect made
+// after it.
+//
+// Pure, game space (Y-down), stepped in whole exe frames.
+
+import { drawsNothing } from './droplet'
+import { beginDropletFlame } from './dropletFlame'
+import type { Effect } from './effects'
+import { flameDirection, hangFlameTrail } from './flameTrail'
+import { beginFuse, fuseSeat } from './fuse'
+import type { HungArt, HungEffect, Seat } from './hungEffect'
+import type { Point } from './pose'
+import type { Random } from './random'
+import { TrailId, hangTrail, trailEffect } from './trail'
+import { TRAIL_BIRTH_AGE, exeDirection, hangPoint } from './trailHang'
+import type { ExeDirection } from './trailHang'
+import { PACK_TRAIL, trailOf } from './trailMap'
+import type { TrailHang } from './trailMap'
+import type { ProjectileKind } from './waterContact'
+
+/** One projectile, as its last frame's end left it. */
+export interface Carrier {
+  /** What it is across steps: the same object, or a kind's one slot. */
+  key: object | string
+  kind: ProjectileKind
+  /** Its body's centre. */
+  at: Point
+  /** A distance a frame. */
+  velocity: Point
+  /** How many frames it has ended since it was made. */
+  frames: number
+  /** Its row's `+0x14`: how many frames it stays in state 0, which count no age. */
+  arming: number
+  /** Doused, and going down. */
+  sinking: boolean
+}
+
+export interface ProjectileEffects {
+  /** A projectile was made: what its constructor hangs on it is hung. */
+  made(carrier: Carrier): void
+  /** A pig let go of the pack, which now stands and moves so. */
+  letGo(pack: Carrier): void
+  /** It came down on the ground or on a body. */
+  landed(carrier: Carrier): void
+  /** Whether anything stands behind it in the list, so that what its update makes now
+   * takes its own first in the same step (0x4A896B): a canister's cloud. */
+  behind(key: Carrier['key']): boolean
+  /** Every projectile there is, after all of them have had this step. Before the
+   * effects are walked. */
+  update(carriers: readonly Carrier[]): void
+}
+
+/** The part of the battle's list this needs (lib/game/effectField.ts). */
+export interface HungField {
+  hang(art: HungArt, seat: Seat): HungEffect
+  all(): readonly Effect[]
+}
+
+/** The kinds the constructor lights a fuse on (0x432414). */
+export const FUSED_KINDS: ReadonlySet<ProjectileKind> = new Set([52, 53])
+
+/** The kinds whose landing finishes what hangs on them (0x437F82, 0x43850A). */
+export const LANDING_FINISHES: ReadonlySet<ProjectileKind> = new Set([38, 39, 40, 41])
+
+/**
+ * The age `[proj+0xA4]` of one that has ended `frames`: counted in states 2, 4 and 5
+ * alone (0x436727..0x436747), and before the state machine runs. A row that arms holds
+ * its projectile in state 0 until the state's timer is PAST the row's count (0x436961),
+ * one frame more than that, and the count starts the frame after.
+ */
+const ageOf = ({ frames, arming }: Pick<Carrier, 'frames' | 'arming'>): number =>
+  arming === 0 ? frames : frames - arming - 1
+
+interface Followed {
+  key: Carrier['key']
+  /** What the update's map has still to hang on it. */
+  due: TrailHang | null
+  /** What hangs on it. */
+  hung: HungEffect | null
+  /** Where that stands for a projectile at `at`. */
+  seat: (at: Point) => Point
+  /** The frames it had ended when last seen. */
+  frames: number
+  /** The way it was sent: the flame's trail lies along it (`flameDirection`). */
+  launch: Point
+  was: Point
+  /** The way it moved over the last frame it moved, its matrix's +y. */
+  heading: ExeDirection | null
+  /** The effects that were in the list when it was made: they stand before it. */
+  before: ReadonlySet<Effect>
+  /** Whether something else stands first on its chain for the water to finish. */
+  spared: boolean
+}
+
+export function createProjectileEffects(field: HungField, random: Random): ProjectileEffects {
+  /** In the order they were made. */
+  const followed = new Map<Carrier['key'], Followed>()
+
+  const standsBefore = (one: Followed): boolean => {
+    let past = false
+    for (const other of followed.values()) {
+      if (past) return true
+      past = other === one
+    }
+    return field.all().some((effect) => !one.before.has(effect))
+  }
+
+  const seatOf = ({ seat }: Followed, { at, velocity }: Carrier): Seat => ({ at: seat(at), velocity: { ...velocity } })
+
+  /** A trail made on `one`. Its first position is taken unturned
+   * (lib/game/trailHang.ts); its first update puts it where it belongs. */
+  const hangOn = (one: Followed, carrier: Carrier, hang: TrailHang): HungEffect => {
+    const first = hangPoint(carrier.at, hang.behind, null)
+    const art: HungArt =
+      hang.effect === TrailId.Flame
+        ? { flameTrail: hangFlameTrail(first, flameDirection(one.launch), random) }
+        : { trail: hangTrail(trailEffect(hang.effect), first) }
+    one.due = null
+    one.seat = (at) => hangPoint(at, hang.behind, one.heading)
+    one.hung = field.hang(art, seatOf(one, carrier))
+    return one.hung
+  }
+
+  const follow = (carrier: Carrier): Followed => {
+    const { key, kind, at, velocity, frames } = carrier
+    const hang = trailOf(kind)
+    const one: Followed = {
+      key,
+      due: hang !== null && !hang.made ? hang : null,
+      hung: null,
+      seat: (where) => ({ ...where }),
+      frames,
+      launch: { ...velocity },
+      was: { ...at },
+      heading: null,
+      before: new Set(field.all()),
+      spared: false
+    }
+    followed.set(key, one)
+    if (FUSED_KINDS.has(kind)) {
+      one.seat = fuseSeat
+      one.hung = field.hang({ fuse: beginFuse(fuseSeat(at), random) }, seatOf(one, carrier))
+    } else if (drawsNothing(kind)) {
+      one.hung = field.hang({ flame: beginDropletFlame(at, random) }, seatOf(one, carrier))
+    } else if (hang !== null && hang.made) hangOn(one, carrier, hang)
+    return one
+  }
+
+  /** Its effect is finished: one more update, in this step's walk, and it goes. */
+  const finish = (hung: HungEffect): void => {
+    hung.finished = true
+    hung.due = 1
+  }
+
+  /** What a projectile that is still there has done since it was last seen. */
+  const step = (one: Followed, now: Carrier): void => {
+    const ended = now.frames - one.frames
+    one.frames = now.frames
+    if (ended > 0) {
+      one.heading = exeDirection(one.was, now.at) ?? one.heading
+      one.was = { ...now.at }
+      if (one.hung !== null) {
+        one.hung.seat = seatOf(one, now)
+        one.hung.due += ended
+      }
+    }
+    if (now.sinking) {
+      // Its update goes no further than the sink (0x435F8E..0x43600C): no age, no map.
+      if (one.hung !== null && !one.spared && !one.hung.finished) finish(one.hung)
+      return
+    }
+    if (one.due !== null && ageOf(now) >= TRAIL_BIRTH_AGE) {
+      const reached = standsBefore(one)
+      hangOn(one, now, one.due).due = reached ? 1 : 0
+    }
+  }
+
+  return {
+    made: (carrier) => void follow(carrier),
+    letGo(pack) {
+      const one = followed.get(pack.key) ?? follow(pack)
+      hangOn(one, pack, PACK_TRAIL)
+      one.spared = true
+    },
+    landed(carrier) {
+      const one = followed.get(carrier.key)
+      if (!LANDING_FINISHES.has(carrier.kind) || one === undefined || one.hung === null) return
+      one.hung.seat = seatOf(one, carrier)
+      finish(one.hung)
+    },
+    behind(key) {
+      const one = followed.get(key)
+      if (one !== undefined) return standsBefore(one)
+      console.warn('projectileEffects: asked what stands behind a projectile it was never told of')
+      return false
+    },
+    update(carriers) {
+      for (const one of carriers) if (!followed.has(one.key)) follow(one)
+      const now = new Map(carriers.map((one) => [one.key, one]))
+      for (const one of followed.values()) {
+        const carrier = now.get(one.key)
+        if (carrier !== undefined) {
+          step(one, carrier)
+          continue
+        }
+        followed.delete(one.key)
+        // Gone in this frame, and the parent is not found from it on (0x48A5FB) — but
+        // one that landed was still there for the update that finishes its trail.
+        if (one.hung !== null && !one.hung.finished) {
+          one.hung.seat = null
+          one.hung.due = 1
+        }
+      }
+    }
+  }
+}

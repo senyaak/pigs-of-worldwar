@@ -19,7 +19,9 @@ import type { EffectArt } from '../effects'
 import type { Faces } from '../faces'
 import type { GrenadeArt } from '../grenades'
 import type { BulletArt } from '../shots'
-import type { MissileTrails } from '../missileTrails'
+import type { DropletFlameArt } from '../dropletFlames'
+import type { FuseArt } from '../fuse'
+import type { TrailArt } from '../trailArt'
 import type { RocketArt } from '../rocketArt'
 import type { JetpackArt } from '../jetpackArt'
 import type { HeldWeapons } from '../heldWeapon'
@@ -82,6 +84,11 @@ export interface SceneCore {
   hoofPuffArt: HoofPuffArt
   /** …and the puffs a hurt pig lets go (three/hurtSmokeArt.ts). */
   hurtSmokeArt: HurtSmokeArt
+  /** …and what hangs on the projectiles: the trails (three/trailArt.ts), the fuses
+   * (three/fuse.ts) and the fire-rain flames (three/dropletFlames.ts). */
+  trailArt: TrailArt
+  fuseArt: FuseArt
+  dropletFlameArt: DropletFlameArt
   /** …and a mad pig's steam and the farts (three/colouredPuffArt.ts). */
   colouredPuffArt: ColouredPuffArt
   /** …and the marker a placed target leaves (three/targetMarkerArt.ts). */
@@ -90,15 +97,12 @@ export interface SceneCore {
   dropIn: Engine['dropIn']
   weapons: HeldWeapons
   openFov: number
-  /** The bullets' spheres and smoke (three/shots.ts)… */
+  /** The bullets' spheres (three/shots.ts)… */
   bulletArt: BulletArt
   /** …and the rounds that wear a model, `WE_ROCKT` (three/rocketArt.ts). */
   rocketArt: RocketArt
   grenadeArt: GrenadeArt
-  /** The smoke behind the guided and homing missiles
-   * (three/missileTrails.ts)… */
-  missileTrails: MissileTrails
-  /** …the guided missile's body, `WE_ROCKT` (three/rocketArt.ts,
+  /** The guided missile's body, `WE_ROCKT` (three/rocketArt.ts,
    * lib/game/guided.ts)… */
   missileRocket: RocketArt
   /** …and the HOMING MISSILE's, `WE_ROCKT` nose first (three/rocketArt.ts,

@@ -143,6 +143,10 @@ export const LET_GO_SPEED = Math.trunc(LAUNCH_SPEED / 2)
 export const LET_GO_TIMER = Math.trunc(ARMING_FRAMES / 2)
 
 export interface JetpackWorld extends BlastWorld {
+  /** The pack was let go of, and stands where that left it: what hangs the rocket's
+   * trail on it (lib/game/projectileEffects.ts, 0x435E1B). Optional: a bare spec has
+   * no effects. */
+  letGo?: () => void
   query: TerrainQuery
   /** Put the pilot into an ordinary FLIGHT from where it now is — the exe's
    * FLYING entry (0x470C70), which sets no velocity of its own: the blast
@@ -648,6 +652,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       pack.cuttable = false
       pack.timer = LET_GO_TIMER
       pack.live = false
+      world.letGo?.()
       // The pilot: `Pig::StartParachuting` (0x4716C0) — the velocity zeroed,
       // the parachute's force on, clip 82, the canopy on its back in the
       // pack's place (`[pig+0x5C]` = 0x18).

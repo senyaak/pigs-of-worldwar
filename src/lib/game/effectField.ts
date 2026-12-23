@@ -38,13 +38,15 @@ import {
   THOUSAND_LBS_EFFECT,
   TNT_EFFECT,
   advanceEffect,
-  advanceEffects,
   beginEffect,
+  hangingEffect,
   hitEffectOf,
   hoofEffect,
+  oweFrames,
   puffEffect,
   streamerEffect,
-  waitedOn
+  waitedOn,
+  walkEffects
 } from './effects'
 import type { Effect, HitEffect } from './effects'
 import type { Point } from './pose'
@@ -52,6 +54,7 @@ import type { Random } from './random'
 import { GasCloud } from './gasCloud'
 import { throwHoofPuff } from './hoofPuff'
 import type { HoofSurface } from './hoofPuff'
+import type { HungArt, HungEffect, Seat } from './hungEffect'
 import { beginHurtPuff } from './hurtPuff'
 import type { PuffId } from './hurtPuff'
 import { throwStreamer, throwStreamers } from './streamers'
@@ -91,13 +94,14 @@ export interface EffectField {
    * 0x5F (lib/game/gasPuffs.ts). The plume is a chain of these along the
    * canister's path.
    *
-   * One made while an earlier cloud of the stream is still up takes its first
-   * step at once; the stream's first waits for the next `update`. The earlier
-   * cloud stands behind the canister on the exe's object list, so the walk that
-   * steps the canister goes on and reaches the newborn
-   * (`effects/gas-cloud.md` § Its first picture).
+   * `reached` is whether anything stands behind the canister in the exe's object
+   * list: its own trail, an earlier cloud, whatever else was made after it
+   * (lib/game/projectileEffects.ts, `behind`). Then the walk that updates the
+   * canister goes on to the newborn, which takes its first step at once
+   * (0x4A896B, `effects/child-first-update.md` § The two cases); otherwise it
+   * waits for the next `update` (`effects/gas-cloud.md` § Its first picture).
    */
-  gas(at: Point, cloud: GasCloud): void
+  gas(at: Point, cloud: GasCloud, reached: boolean): void
   /** …and something went into WATER here. Effect 0x0E, row 2: three bright
    * rings and a white cloud. Pass the WATER LINE, not where the thing is — the
    * engine's own arm snaps its y to the surface. */
@@ -129,7 +133,18 @@ export interface EffectField {
    * with `drift` a frame: its smoke, its breath, a mad one's steam (lib/game/hurtPuff.ts).
    * Stepped and waited on as a hoof's is. */
   puff(id: PuffId, at: Point, drift: Point): void
-  /** Step them; call once a frame. */
+  /**
+   * …and this HANGS on a projectile from here on, standing at `seat`: the entry's own
+   * record, for whoever knows the projectile to move, to step and to finish
+   * (lib/game/projectileEffects.ts). No wait counts it.
+   */
+  hang(art: HungArt, seat: Seat): HungEffect
+  /** Owe everything in the list this step's frame: what is made from here to the
+   * `walk` is first stepped in the next step, as what a projectile's burst raises is. */
+  owe(delta: number): void
+  /** …and step them. */
+  walk(): void
+  /** Both at once, for a caller that has nothing between them. */
   update(delta: number): void
   /** Every entry, in the order they were made: the parents, which draw nothing of
    * their own, and each thing their stages built — what a renderer draws. */
@@ -150,7 +165,8 @@ export interface EffectField {
    * Whatever waits for a thing to come apart has to wait on THIS.
    */
   busy(): boolean
-  /** Drop the lot: a new battle, or a warp. */
+  /** Drop the lot for a warp, all but what hangs on a projectile: that is still where
+   * it was (lib/game/battle.ts, `warp`), or lets go of it in the next step. */
   clear(): void
 }
 
@@ -208,9 +224,8 @@ export function createEffectField(random: Random = Math.random, night = false): 
       void live.push(beginEffect(BLASTS.find((one) => one.id === effect) ?? BLAST_EFFECT, at)),
     landingDust: (at) => void live.push(beginEffect(LANDING_DUST_EFFECT, at)),
     fishSplash: (at) => void live.push(beginEffect(FISH_SPLASH_EFFECT, at)),
-    gas(at, cloud) {
+    gas(at, cloud, reached) {
       const born = beginEffect(GAS_EFFECTS[cloud], at)
-      const reached = live.some((one) => one.gas !== null)
       live.push(born)
       if (reached) advanceEffect(born, random)
     },
@@ -223,7 +238,17 @@ export function createEffectField(random: Random = Math.random, night = false): 
     streamer: (at) => void live.push(streamerEffect(throwStreamer(at, random), at)),
     hoof: (surface, at) => void live.push(hoofEffect(throwHoofPuff(surface, at, night, random), at)),
     puff: (id, at, drift) => void live.push(puffEffect(beginHurtPuff(id, at, drift), at)),
-    update: (delta) => advanceEffects(live, delta, random),
+    hang(art, seat) {
+      const hung: HungEffect = { art, seat, finished: false, due: 0 }
+      live.push(hangingEffect(hung, seat.at))
+      return hung
+    },
+    owe: (delta) => oweFrames(live, delta),
+    walk: () => walkEffects(live, random),
+    update(delta) {
+      oweFrames(live, delta)
+      walkEffects(live, random)
+    },
     all: () => live,
     rings: () => live.reduce((n, effect) => n + effect.rings.length, 0),
     smoke: () => live.reduce((n, effect) => n + effect.smoke.length, 0),
@@ -234,7 +259,8 @@ export function createEffectField(random: Random = Math.random, night = false): 
       ),
     busy: () => live.some(waitedOn),
     clear() {
-      live.length = 0
+      const left = live.filter((one) => one.hung !== null)
+      live.splice(0, live.length, ...left)
     }
   }
 }

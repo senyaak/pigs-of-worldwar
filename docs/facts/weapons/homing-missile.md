@@ -152,7 +152,7 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   `rideJet` in `three/chase.ts`.
 - `[exe]` **It trails the rocket's smoke 200 behind it** along its flight,
   effect 0x14 from 0x4367AD, made on its second frame of seeking
-  ([trails.md](trails.md)); `three/missileTrails.ts`.
+  ([trails.md](trails.md)).
 - `[exe]` **The placement leaves a marker at the target**, effect 5
   (0x493A4F; the air calls' press makes the same one, 0x494009): five rings
   of forty dim puffs on one circle of radius 200 about the point, at the

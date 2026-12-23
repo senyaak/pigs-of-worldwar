@@ -4,12 +4,14 @@ Every trail is a parented effect that follows what it hangs on and lays grey
 puffs each frame. Five are built: 0x14, 0x15, 0x16 and 0x17 lay along the way
 they came, and the flame throwers' 0x1B lays a line ahead of its flame. The
 code: `lib/game/trail.ts` and `lib/game/flameTrail.ts` (what each lays),
-`lib/game/trailMap.ts` (who carries which), `lib/game/trailHang.ts` (when it
-is made and where it stands), drawn by `three/trailArt.ts` from
-`three/grenades.ts`, `three/shots.ts`, `three/missileTrails.ts` and
-`three/jetpackArt.ts`. Specs: `unit/trail.spec.ts`, `unit/flameTrail.spec.ts`,
-`unit/trailMap.spec.ts`, `unit/trailHang.spec.ts`,
-`unit/jetpackDoused.spec.ts`.
+`lib/game/trailMap.ts` (who carries which), `lib/game/trailHang.ts` (where one
+stands), `lib/game/projectileEffects.ts` (when it is made, how it follows and
+what ends it). Each is an entry of the battle's list of effects
+([../effects.md](../effects.md)), drawn by `three/trailArt.ts`. Specs:
+`unit/trail.spec.ts`, `unit/flameTrail.spec.ts`, `unit/trailMap.spec.ts`,
+`unit/trailHang.spec.ts`, `unit/projectileEffects.spec.ts`,
+`unit/projectileEffectsBattle.spec.ts`, `unit/jetpackDoused.spec.ts`,
+`e2e/002/trail-paint.spec.ts`.
 
 ## What each effect lays
 
@@ -34,6 +36,11 @@ is made and where it stands), drawn by `three/trailArt.ts` from
 - `[exe]` **0x17, the airburst children's: two type-0x15 puffs a frame**,
   halfway and at now, as 0x14's (0x48AF85). Type 0x15 is grey, size 1,
   growth 2, age step 0x1E, jitter 0x14, no gravity (0x486F62): three frames.
+- `[exe]` **Each has room for so many**: 0x14 and 0x15 thirty, 0x16 fifteen, 0x17
+  six (the count table, 0x487D34..0x488088), each spawn refused by itself at that
+  (0x48A91C..0x48A923). 0x14 never meets its thirty; 0x15 lays five of its six and
+  0x16 two of its three on the fifth frame, Init's particle being one over; 0x17
+  lays one on its third frame and none on its fourth.
 - `[exe]` **The arm runs before the particle loop** (0x48A68F, 0x48A6AB..
   0x48A788): a puff is laid, then shaken, moved and aged the same frame.
   Puffs are setter particles drawn by the setter's law (`three/moteSprite.ts`).
@@ -78,7 +85,7 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
   truncated (0x487780..0x48789A): the way it was sent (0x4A9100), kept
   (`[+0xB8..+0xBC]`), never the way it came. For a level flame the puffs
   stand 0, 25, 51, 76 and 102 ahead; they do not move. The remake takes the
-  direction from the round's velocity the first frame the trail follows it.
+  direction from the velocity the round is made with.
 - `[exe]` **Type 0x1A** (0x486FA2): grey 0x4210 at brightness 0x16, size 0,
   growth 3, age step 9, jitter 10, no gravity — a point that swells to about
   360 across and fades over eleven frames.
@@ -100,7 +107,8 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
   something — and what is up fades out within eleven frames after
   (0x48A607, 0x48A9A4).
 - Not kept: the setter's `[+0x1F]` byte of a type-0x1A puff, which the draw
-  does not read (`effects/fire-rain-flame.md`), and the art of `ptp0`, entry
+  does not read (`effects/fire-rain-flame.md`) — its roll is taken
+  (0x487005..0x487011) — and the art of `ptp0`, entry
   0 of `expltims.mad`, which both types draw (0x489D36..0x489D58), dark
   red through orange to near white (`effects/particle-sprite.md` § The puff
   textures): the puffs are the trails' soft blob, until
@@ -111,15 +119,33 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
 - `[exe]` **The update's trail is made on the projectile's second counted
   frame**: the dispatch is taken on the update the age `[proj+0xA4]` reaches 2
   (0x43674D), and the age counts only in states 2, 4 and 5
-  (0x43672D..0x436738). A row with an arming delay (`+0x14`) starts in state
-  0, which counts none (`weapons/fire/past-its-life.md`): the airburst's
-  children after one frame, the homing missile after its twelve — its trail
-  is made on its second frame of seeking. Every gun's round, the rocket and
-  the guided missile arm in none (`weapons/fire/round-trails.md`).
+  (0x43672D..0x436738), ahead of the state machine. A row with an arming delay
+  (`+0x14`) starts in state 0, which counts none (`weapons/fire/past-its-life.md`)
+  and is left on the frame its timer is PAST the row's count (0x436961): the
+  airburst's children, armed in one, are out of it on their second frame and get
+  their trail on their fourth; the homing missile, armed in twelve, on its
+  fifteenth, its second frame of seeking. Every gun's round, the rocket and the
+  guided missile arm in none (`weapons/fire/round-trails.md`).
 - `[exe]` **The constructor's, a destructor's and the let-go's are made with
-  their carrier.**
-- The remake lays nothing the frame a trail is made but Init's particle, and
-  lays along from the next frame.
+  their carrier**, and lay along on its first frame.
+- `[exe]` **The update's has its own first update in the frame that makes it when
+  anything stands behind the projectile in the world's list**, and a frame later
+  when nothing does (0x4A896B, `effects/child-first-update.md`). So a lone rocket's
+  trail is one puff on the frame it is made, and a burst's rounds lay at once.
+- `[gap]` **A trail stands one move further on than the exe's**
+  ([#1702](https://github.com/senyaak/pigs-of-worldwar/issues/1702)). The exe's step runs
+  the physics and then the walk of updates (0x4A8945, 0x4A895A), and a projectile is
+  built inside a pig's update, in that walk, which goes on to it at once (0x4A896B): its
+  k-th update has k − 1 moves behind it. So a thrown grenade's trail is first updated
+  where the grenade was born, and a round of 300 is 299 out when its trail is made. The
+  engine moves a projectile in the frame that fires it, so its k-th frame has k moves:
+  one move on for the grenade, 598 for the round. The projectile itself is at that place
+  on that frame, trail or none.
+- `[exe]` **What ends one.** Its projectile gone, it lays nothing more and fades
+  (0x48A607). Water takes it at once, puffs and all, off any projectile it
+  douses (0x437E0B..0x437E29) but a pack let go, whose exhaust stands first and is
+  taken for it ([jetpack.md](jetpack.md)); and so does the landing of a mine
+  shell's child (kinds 38..41, 0x437F82..0x437FA0).
 
 ## The missiles' 0x14, 200 behind
 
