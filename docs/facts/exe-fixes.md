@@ -1277,6 +1277,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `objects/pickup-bounds.md`; #813. Built as the exe has it: `hold` in
   `lib/game/wokenCrates.ts`, pinned by `unit/thrownCrate.spec.ts`
   ([thrown-crate.md](thrown-crate.md)). A patch would write +12288. None is written.
+- **A pig that has just been given rounds is told it has too many toys.** A pig with
+  fifteen skills that a crate still under its parachute comes down on is handed it. When it
+  holds that skill the rounds are added, and the hand-over then goes to the test meant for a
+  crate with no slot to go to, which counts the slots and not whether anything was given
+  (0x46577B → 0x46584A..0x465927): "this little pig already has too many toys to play with",
+  and the "oww". Source: `skills/full-kit-crate.md`; #814. Built as the exe has it:
+  `handOver` in `lib/game/scenery.ts`, pinned by `unit/cratesMet.spec.ts` R3
+  ([thrown-crate.md](thrown-crate.md) § Who takes it). A patch would leave after the stack
+  as a new slot does (0x465845). None is written.
 - **Bushes thud like crates and houses rustle like bushes.** A loose piece of scenery
   picks its thud by two pairs of tests on its kind, and the first leaves the second
   nothing to decide (0x48E99B..0x48E9AD on the ground, 0x48EE6B..0x48EE7D on a body): all

@@ -32,6 +32,7 @@ import { createAirDrops } from './airDrop'
 import type { AirDrops } from './airDrop'
 import { wreckAmbient } from './ambientWreck'
 import { crateWorldOf } from './crateWorld'
+import { meetFallingCrates } from './fallingCrates'
 import { createPickupDamage } from './pickupDamage'
 import { blowPickup } from './pickupBlow'
 import { propBoxAt } from './propBody'
@@ -762,6 +763,8 @@ export function createEngine(parts: EngineParts): Engine {
     pigs: () => battle.pigsNearPieces(),
     everyone: pigs,
     mounts: () => indoors.all(),
+    airship: () => ambient.view()?.id ?? null,
+    metVehicle: (id, vehicle) => battle.vehicleMeetsPickup(vehicle, id),
     loose: () => woken.drawn(),
     computer: (pig) => played(pig),
     blow: (id) => blow(id),
@@ -2003,6 +2006,8 @@ export function createEngine(parts: EngineParts): Engine {
     // before it goes off (lib/game/corpses.ts).
     corpses.update(STEP_SECONDS)
     airDrops.update(STEP_SECONDS)
+    // …which a pig or a vehicle in its way ends (lib/game/fallingCrates.ts).
+    meetFallingCrates(airDrops, crateWorld)
     // …and every crate or medal an arrival made counts its fifty frames, its
     // own update's, in every mode: one that reaches 0 is switched on and starts
     // down under its canopy (0x464B85..0x464BA4, lib/game/crateCountdown.ts).
