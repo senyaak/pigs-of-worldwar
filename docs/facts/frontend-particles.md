@@ -150,9 +150,14 @@
   (0x423FC0..0x42402A). Each tick SELECT TEAM's console rises faster than 2
   (`[0x512C34] < -2`, 0x424241), two: from (600, 110) and (600, 189) flying
   left five a tick (0x424264..0x4242A4). Neither while the screen leaves.
-- `[gap]` **SELECT TEAM's sparks are not built.** They are thrown off a
-  RISING console; the console rises from below now (`ui/kindTwoMotion.ts`,
-  [menu.md](menu.md)), and the bursts off it are senyaak/pigs-of-worldwar#840.
+- `[exe]` **SELECT TEAM's are the kind's, on ticks 10 to 13 of an arrival.**
+  The arm is every kind-2 screen's, MULTI-PLAYER and CHEAT LEVEL SELECT with it
+  (0x424065, the jump table 0x4253E0). The speed is read after the tick's own
+  step (0x424204, 0x424241), so the bursts start on the tick the console leaves
+  the bottom, just after its cog, and stop as it settles
+  (`frontend/select-team-motion.py`). Eight bursts, the last gone on tick 20,
+  heard once. A screen left while its console is still rising throws no more
+  (`sparked` in `ui/kindTwoMotion.ts`).
 - `[exe]` **The promotion hint stops the ambient ones for good.** The glints
   and the menus' ambient steam are also held back while `[0x51ABA0]` is set
   (0x419630, asked by those two arms alone: 0x41935F, 0x419426). The squad's

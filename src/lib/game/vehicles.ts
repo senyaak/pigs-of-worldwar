@@ -128,7 +128,8 @@ export const vehicleRoom = (kind: number): number => VEHICLE_ROW[kind]?.[1] ?? 1
  * and what it does is `ejectPig.ts`; its amount is kept at the passengers by
  * `ejectAmount`, not by this table.
  *
- * BOAT, AIRSHIP1 and PP1 get no magazine at all.
+ * BOAT, AIRSHIP1 and PP1 get no magazine at all, so a pig that boards a
+ * skills' airship (lib/game/flyingMounts.ts) has none of its own to fire.
  */
 const VEHICLE_MAGAZINE: readonly (readonly Slot[])[] = [
   [{ skill: SKILL.EJECT_PIG, amount: 0 }], // 0 AMLAUNCH — a carrier
@@ -142,7 +143,7 @@ const VEHICLE_MAGAZINE: readonly (readonly Slot[])[] = [
     { skill: SKILL.TANK_BAZOOKA, amount: UNLIMITED }
   ], // 3 TANK
   [{ skill: SKILL.EJECT_PIG, amount: 0 }], // 4 CARRY — a carrier
-  [], // 5 AIRSHIP1 — not something a pig gets into
+  [], // 5 AIRSHIP1
   [] // 6 PP1
 ]
 
