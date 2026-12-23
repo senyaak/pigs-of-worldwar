@@ -1,7 +1,15 @@
-// THE MARKS ON THE GROUND, drawn: one small mesh a mark, laid once where the
-// engine put it and faded as its clock runs (lib/game/groundMarks.ts). Which
-// image, how it is turned and where its pieces lie are all on the mark; the mesh
-// and its material are the shadow's (three/groundPieces.ts).
+// THE MARKS ON THE GROUND, drawn: a group a mark, laid once where the engine put
+// it and faded as its clock runs (lib/game/groundMarks.ts). Which image, how it is
+// turned and where its pieces lie are all on the mark; the meshes and their
+// material are the shadow's (three/groundPieces.ts).
+//
+// Each piece is a mesh of its own, standing at its first corner: the exe hands the
+// library one piece at a time and the library sorts what it is handed by the first
+// corner's depth (`effects/blast-scorch.md` § The draw). A scorch is up to 3584
+// across, so sorted whole by its middle it would lie over smoke that stands
+// between its near half and the eye.
+//
+// Marks have no cap, so the pieces out of the picture are left out of the frame.
 //
 // The library moves the image 1/512 inward on every edge of a piece — half a
 // texel of its 256-wide page, 0x100040FD..0x100041DB — so that a piece's edge
@@ -10,7 +18,7 @@
 //
 // Game space (Y-down), under the battle's converted root.
 
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import type { GroundMark, GroundMarkShot } from '../../../lib/game/groundMarks'
 import type { SquarePiece } from '../../../lib/game/groundSquare'
 import type { TimImage } from '../api'
@@ -58,7 +66,7 @@ const inset = (piece: SquarePiece, du: number, dv: number): SquarePiece => {
  * load one plays without what wears it. */
 export function createGroundMarkArt(root: THREE.Object3D, images: GroundMarkImages): GroundMarkArt {
   const maps = new Map([...images].map(([name, art]) => [name, { map: groundTexture(art), art }]))
-  const down = new Map<GroundMarkShot['id'], { mark: GroundMarkShot; mesh: THREE.Mesh; material: THREE.MeshBasicMaterial }>()
+  const down = new Map<GroundMarkShot['id'], { mark: GroundMarkShot; group: THREE.Group; pieces: THREE.Mesh[]; material: THREE.MeshBasicMaterial }>()
   let shown = true
 
   const lay = (mark: GroundMarkShot): void => {
@@ -66,19 +74,26 @@ export function createGroundMarkArt(root: THREE.Object3D, images: GroundMarkImag
     if (worn === undefined) return
     const { map, art } = worn
     const material = groundMaterial(map, mark.alpha / 255)
-    const mesh = groundMesh(material)
-    const pieces = mark.laid.pieces.map((piece) => inset(piece, 0.5 / art.width, 0.5 / art.height))
-    layPieces(mesh, { ...mark.laid, pieces }, mark.ground)
-    mesh.visible = shown
-    root.add(mesh)
-    down.set(mark.id, { mark, mesh, material })
+    const group = new THREE.Group()
+    group.position.set(mark.laid.x, mark.ground, mark.laid.z)
+    const pieces = mark.laid.pieces.map((piece) => {
+      const mesh = groundMesh(material, 1)
+      const [first] = piece
+      layPieces(mesh, [inset(piece, 0.5 / art.width, 0.5 / art.height)], first)
+      mesh.position.sub(group.position)
+      group.add(mesh)
+      return mesh
+    })
+    group.visible = shown
+    root.add(group)
+    down.set(mark.id, { mark, group, pieces, material })
   }
 
   const lift = (id: GroundMarkShot['id']): void => {
     const one = down.get(id)
     if (one === undefined) return
-    root.remove(one.mesh)
-    one.mesh.geometry.dispose()
+    root.remove(one.group)
+    for (const piece of one.pieces) piece.geometry.dispose()
     one.material.dispose()
     down.delete(id)
   }
@@ -95,19 +110,19 @@ export function createGroundMarkArt(root: THREE.Object3D, images: GroundMarkImag
     },
     drawn: () =>
       [...down.values()]
-        .filter(({ mesh }) => mesh.visible)
-        .map(({ mark, mesh, material }) => ({
+        .filter(({ group }) => group.visible)
+        .map(({ mark, group, material }) => ({
           id: mark.id,
           image: mark.image,
-          x: mesh.position.x,
-          y: mesh.position.y,
-          z: mesh.position.z,
+          x: group.position.x,
+          y: group.position.y,
+          z: group.position.z,
           side: 2 * mark.laid.r,
           opacity: material.opacity
         })),
     show(visible) {
       shown = visible
-      for (const { mesh } of down.values()) mesh.visible = visible
+      for (const { group } of down.values()) group.visible = visible
     },
     dispose() {
       for (const id of [...down.keys()]) lift(id)

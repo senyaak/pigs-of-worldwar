@@ -55,6 +55,7 @@ export function createShadowArt(root: THREE.Object3D, art: TimImage | null): Sha
   const make = (): THREE.Mesh | null => {
     if (!material) return null
     const mesh = groundMesh(material)
+    mesh.frustumCulled = false
     root.add(mesh)
     return mesh
   }
@@ -68,9 +69,10 @@ export function createShadowArt(root: THREE.Object3D, art: TimImage | null): Sha
           pool.push({ mesh, of: '', side: 0 })
         }
         const slot = pool[i]
-        layPieces(slot.mesh, casts[i].laid, casts[i].ground)
+        const { laid, ground } = casts[i]
+        layPieces(slot.mesh, laid.pieces, { x: laid.x, y: ground, z: laid.z })
         slot.of = casts[i].of
-        slot.side = 2 * casts[i].laid.r
+        slot.side = 2 * laid.r
         slot.mesh.visible = shown
       }
       // The slots left over are drawn by nobody until a frame needs them again.
