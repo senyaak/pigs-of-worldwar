@@ -727,8 +727,9 @@ export const RING_STEP = (Math.floor(0x648 / RING_COUNT) / 1638.4) * 2 * Math.PI
  *
  * The exe starts at 0 and goes round again while the quad's number is not over the
  * count (0x48A1B8, 0x48A3AD..0x48A3B4). So 33 steps of 50 reach 1650 of 1638.4: the
- * ring is closed, and the last quad lies over the first 11.6 of the first one. Both
- * add their light there, a sliver twice as bright.
+ * ring is closed, and the last quad lies over the first 11.6 of the first one. In the
+ * exe that sliver is brighter in part or not at all, by the angle, since depth is tested
+ * quad by quad; here both quads always add (docs/facts/effects.md, the `[gap]`).
  */
 export const RING_QUADS = RING_COUNT + 1
 
@@ -1114,7 +1115,8 @@ function burstEffect(
   for (let n = 0; n < stage.count; n++) {
     // Fanned round the horizontal, each one a random nudge off its share
     // — the exe steps a whole 0x648 per particle and divides by the
-    // count, so the fan closes on a circle however many there are.
+    // count, so the fan goes round however many there are, its last space a
+    // whisker wider than the others: a whole turn is 1638.4.
     const turn = (n * BURST_SPREAD) / stage.count + random() * BURST_WOBBLE
     const angle = turn * 2 * Math.PI
     const speed = {

@@ -345,12 +345,18 @@
   from the 18th it is a ring again, 18 to 378 out, that opens to 4,606 and 5,586, faint, by
   its last, the 49th. It never closes on its point.
   `ringBand` in `lib/game/effects.ts`, `unit/effects.spec.ts`.
-- `[exe]` **A ring is closed, and a sliver of it is twice as bright**: it is laid in
-  thirty-three quads of 50, one more than its count of 32 (0x48A1B8, 0x48A3AD..0x48A3B4;
-  `effects/ring.md` § It is drawn FLAT), where a whole turn is 1638.4. The last quad goes
-  11.6 past the turn, 2.5°, over the start of the first, and both add their light there: a
-  sliver from the ring's +x towards its +z. `RING_QUADS` in `lib/game/effects.ts`,
-  `three/ringMesh.ts`, `unit/ringMesh.spec.ts`.
+- `[exe]` **A ring is closed, its last quad lying over the start of its first**: it is laid
+  in thirty-three quads of 50, one more than its count of 32 (0x48A1B8,
+  0x48A3AD..0x48A3B4; `effects/ring.md` § It is drawn FLAT), where a whole turn is 1638.4.
+  The last goes 11.6 past the turn, 2.5°, a sliver from the ring's +x towards its +z. The
+  light is added twice there only where the quad drawn later passes the depth test, so the
+  sliver is brighter in part or not at all, by the angle. `RING_QUADS` in
+  `lib/game/effects.ts`, `three/ringMesh.ts`, `unit/ringMesh.spec.ts`.
+- `[gap]` **That sliver is always twice as bright here.** The exe writes depth and tests it
+  quad by quad (`_d3d.dll` 0x1000638C, 0x1000639B, 0x100063AA), which drops a part of the
+  second layer; a ring here writes no depth, so both quads always add. With the depth of
+  the other effect sprites:
+  [#803](https://github.com/senyaak/pigs-of-worldwar/issues/803).
 - `[exe]` **A ring is seen from one side only, and a plain one from below**
   (`effects/ring.md` § Only one side of it is drawn; 0x48A296..0x48A37D, `_d3d.dll`
   0x10006404). An eye over a ring sees nothing of it while its radius is above its width,

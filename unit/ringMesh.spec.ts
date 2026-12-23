@@ -100,7 +100,8 @@ test('R2 (#1731): a plain ring is seen whole from below it and not at all from a
 test('a ring is closed: thirty-three quads, the last lying over the start of the first', { tag: '@nodata' }, () => {
   // exe: effects/ring.md § It is drawn FLAT — quads 0..32, the count's own included
   // (0x48A1B8, 0x48A3AD..0x48A3B4), 50 each of the 1638.4 in a turn. So the last goes
-  // from 1600 to 1650, 11.6 past the whole turn, and both add their light there.
+  // from 1600 to 1650, 11.6 past the whole turn, and two quads lie there. How much of the
+  // second the exe's depth test lets through is not held here (docs/facts/effects.md).
   const drawn = buildRing()
   shapeRing(drawn, swordsSecond(9))
   const root = rootOf(drawn.mesh)
