@@ -45,6 +45,7 @@ import { createClipNoises } from './clipNoises'
 import { createPanting } from './panting'
 import { createWeaponDraw } from './weaponDraw'
 import { createCanopyBodies } from './canopyBodies'
+import type { FiledProjectile } from './canopyContact'
 import type { CanopyWorld } from './canopyLanding'
 import { createDropIn } from './dropIn'
 import { createRespawns } from './respawn'
@@ -1276,7 +1277,9 @@ export function createEngine(parts: EngineParts): Engine {
         corpses.playingOut(pig),
       inTheAir: offTheGround,
       pickups: () => scenery.remaining(),
-      descending
+      descending,
+      projectiles: () => [...filed(), ...missiles(), ...tripped()],
+      decoys: () => hides.decoys()
     }),
     passed(pig, id) {
       const computer = parts.computer !== undefined && parts.computer(sideOf(pig))
@@ -1310,7 +1313,7 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
-  /** Every projectile's body a missile can touch but the two missiles' own:
+  /** Every projectile a missile can touch but the two missiles themselves:
    * the bullets and the lobs, flying or lying, the jetpack's pack, and the
    * mines laid and lying still — none the water has put out, which is out of
    * the physics while it sinks (bit 0 of `[body+0x44]`, 0x437D57..0x437D60;
@@ -1320,26 +1323,54 @@ export function createEngine(parts: EngineParts): Engine {
    * Each is its own kind's collider where it is (lib/game/projectileBody.ts):
    * a gun's round turned to its flight, as every gun's row is (+0x26 is 1,
    * `weapons/fire/projectile-pose.md`); a laid mine its box of 64, seated
-   * (`mineBox`). */
-  const shells = (): ProjectileBody[] => {
-    const out: ProjectileBody[] = []
+   * (`mineBox`). And which are on the awake list: all but the laid mines and
+   * the charges stilled where they lie (`FiledProjectile`). */
+  const filed = (): FiledProjectile[] => {
+    const out: FiledProjectile[] = []
     for (const one of shots.live()) {
       if (one.sink !== null) continue
       const row = projectileOf(one.skill)
       if (row === null) console.warn(`engine: a round of skill ${one.skill} is not a gun's`)
-      else out.push(bodyOf(row.kind, one, flightAxes({ x: one.vx, y: one.vy, z: one.vz }) ?? UNTURNED))
+      else {
+        const axes = flightAxes({ x: one.vx, y: one.vy, z: one.vz }) ?? UNTURNED
+        out.push({ moving: true, body: bodyOf(row.kind, one, axes) })
+      }
     }
     for (const one of grenades.all()) {
       if (one.doused) continue
       const row = lobOf(one.skill)
       if (row === null) console.warn(`engine: a lob of skill ${one.skill} has no row`)
-      else out.push(lobBody(one, row))
+      else {
+        const body = lobBody(one, row)
+        out.push(one.resting && 'box' in body ? { moving: false, body } : { moving: true, body })
+      }
     }
     const pack = jetpack.state().pack
-    if (pack !== null && !pack.doused) out.push(packBody(pack, { x: pack.vx, y: pack.vy, z: pack.vz }))
-    for (const mine of mines.laid()) out.push({ box: mineBox(mine) })
+    if (pack !== null && !pack.doused) {
+      out.push({ moving: true, body: packBody(pack, { x: pack.vx, y: pack.vy, z: pack.vz }) })
+    }
+    for (const mine of mines.laid()) out.push({ moving: false, body: { box: mineBox(mine) } })
     return out
   }
+  /** …their bodies alone: a missile asks no more of them. */
+  const shells = (): ProjectileBody[] => filed().map(({ body }) => body)
+  /** …the two missiles, while the water has not put them out… */
+  const missiles = (): FiledProjectile[] => {
+    const out: FiledProjectile[] = []
+    const steered = guided.state().missile
+    if (steered !== null && !steered.sinking) out.push({ moving: true, body: guidedBody(steered) })
+    const seeking = homing.state().missile
+    if (seeking !== null && !seeking.sinking) out.push({ moving: true, body: homingBody(seeking) })
+    return out
+  }
+  /** …and the mines going off: stilled from the first step that seats one on
+   * the ground to the end of its fuse (`weapons/tripped-mine.md`,
+   * 0x437F82..0x438048). */
+  const tripped = (): FiledProjectile[] =>
+    mines
+      .at()
+      .filter(({ sink }) => sink === null)
+      .map((mine) => ({ moving: mine.lands !== null, body: { box: mineBox(mine) } }))
 
   /** …and the GUIDED MISSILE, flown off the acting pig's muzzle and steered by
    * the battle's own walk keys (lib/game/guided.ts). It goes off on touching
