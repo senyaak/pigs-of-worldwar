@@ -462,15 +462,18 @@
     (0x42B190).
   - **An overlay closing onto the squad does not** (0x42DBAA): PROMOTE, CAREER
     PATH, SWAP POSITION, a RENAME given up. So a point spent stays spent until
-    the squad is left.
+    the squad is left or a pig's RENAME is accepted.
   - **After a win the award is no extra**: it is on the points before the
     compare (0x484EFF) and its coins still fly, so the board opens at 99 less
     the award and climbs back to 99 (0x419762, 0x4197E2).
   - **A team that has just gone round has its 99 as MARDY PIGS**: the compare
     runs before the lap test writes that name
     ([campaign-lap.md](campaign-lap.md)).
-  - The match also marks the team's `+0x29F` (0x42B35B), which is saved with it
-    and which nothing reads: the remake has no such mark.
+  - The match also writes 1 to the team record's `+0x29F` (0x42B35B). It marks
+    the record, not the team: it is cleared once a launch (0x41AA33) and
+    overwritten by a LOAD, so a team begun later in the same run carries it
+    too, into its save. No reader of it was found (`frontend/mardy-pigs.md` has
+    the searches and their limits), and the remake has no such mark.
 - `[gap]` **The level select's flag outlives the name on one entry.** On the
   return that names a NAUGHTY PIGS team MARDY PIGS, nothing compares the new
   name (0x4270A6), so START MISSION still opens CHEAT LEVEL SELECT until the
