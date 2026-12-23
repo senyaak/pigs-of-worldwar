@@ -74,8 +74,11 @@ interface Field {
   until(done: () => boolean, most?: number): void
 }
 
-/** Two sides far from the middle of the map, over flat ground at 0. */
-const field = (objects: MapObject[], tile: Parameters<typeof terrain>[1] = () => ({})): Field => {
+const FLAT: Parameters<typeof terrain>[0] = () => 0
+
+/** Two sides far from the middle of the map, over flat ground at 0 unless `shape`
+ * says how high it is, up-positive. */
+const field = (objects: MapObject[], tile: Parameters<typeof terrain>[1] = () => ({}), shape = FLAT): Field => {
   const game = new Game({
     players: [
       { name: 'OURS', pigNames: ['ABLE', 'BAKER'] },
@@ -92,12 +95,11 @@ const field = (objects: MapObject[], tile: Parameters<typeof terrain>[1] = () =>
   const bus = createBus()
   const events: BattleEvent[] = []
   bus.on((event) => events.push(event))
-  const flat = (): number => 0
   const engine = createEngine({
-    world: { game, blocks: terrainBlocks(flat, tile), terrainArt: [], objects, clips: [], skeleton: [], map: 'SPEC', parachutes: false },
+    world: { game, blocks: terrainBlocks(shape, tile), terrainArt: [], objects, clips: [], skeleton: [], map: 'SPEC', parachutes: false },
     bus,
     onChanged: () => {},
-    query: terrain(flat, tile)
+    query: terrain(shape, tile)
   })
   engine.update(STEP_SECONDS)
   const until = (done: () => boolean, most = 12): void => {
@@ -394,6 +396,37 @@ test('a crate thrown into water splashes, sinks and is gone', { tag: '@nodata' }
   expect(one.events).toContainEqual({ kind: 'taken', id: CRATE })
   expect(one.engine.scenery.remaining()).toEqual([])
   expect(one.engine.scenery.alive()).toBe(0)
+})
+
+/** How far past the shore's line, x = 0, the centre of the crate comes down. */
+const CENTRE = 48
+/**
+ * A wreck's crate let fall over a shore on a slope, and how it ended. A tile is wet
+ * where `wet` says of its low corner's x; the ground climbs one in two toward −x, so
+ * the crate, straight down at `CENTRE`, is met at its uphill edge, 96 the other way
+ * (0x4643AF): across the line, at −48.
+ */
+const landedOnShore = (wet: (x: number) => boolean): BattleEvent[] => {
+  const one = field([], (x) => (wet(x) ? { type: TILE_WATER | 4 } : {}), (x) => -x / 2)
+  const id = one.engine.scenery.fallFrom(SKILL.AIR_STRIKE, 1, { x: CENTRE, y: -3000, z: 256 })
+  one.engine.wokenCrates.drop(id)
+  one.until(() => one.engine.wokenCrates.awake() === 0)
+  return one.events.filter((event) => event.kind === 'crateStopped' || event.kind === 'crateSplashed')
+}
+
+test('#1472 R1: a crate whose centre is over water and whose contact point is dry stops dead, no splash', { tag: '@nodata' }, () => {
+  // Water on both sides: it splashes, and at the contact point, the line's other side.
+  expect(landedOnShore(() => true)).toMatchObject([{ kind: 'crateSplashed', at: { x: CENTRE - HALF } }])
+  // exe: 0x46642F — the type is water's, and the water test at the contact point says
+  // no: neither the sound, the splash nor the sinking (`objects/airship-crate-fall.md`
+  // § The landing).
+  expect(landedOnShore((x) => x >= 0)).toMatchObject([{ kind: 'crateStopped', at: { x: CENTRE } }])
+})
+
+test("#1472 R2: a crate whose centre's tile is not water never splashes, its contact point in the water or not", { tag: '@nodata' }, () => {
+  // exe: 0x46621E..0x46629E — the type is asked of the tile under the centre.
+  expect(landedOnShore((x) => x < 0)).toMatchObject([{ kind: 'crateStopped', at: { x: CENTRE } }])
+  expect(landedOnShore(() => false)).toMatchObject([{ kind: 'crateStopped', at: { x: CENTRE } }])
 })
 
 test('a crate thrown onto a box lies on it, put to sleep by the rest rule', { tag: '@nodata' }, () => {

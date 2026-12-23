@@ -86,7 +86,7 @@ Specs `unit/sweptPickups.spec.ts`, `unit/thrownCrate.spec.ts`,
 - `[gap]` The skip-turn ladder's crate does not hang at the pig in the exe: it is
   lifted 2560 over it and let down by parachute at the top of the same turn, the
   camera on it (0x496FC8, 0x46450D, 0x497376; `skills/crate-makers.md` § The
-  skip-turn ladder).
+  skip-turn ladder): #1667.
 - `[gap]` Past z +12288 the exe sends it to the far edge: #813.
 - `[gap]` What a blast takes off it, and its own fireball past ±15871 or at no
   points left: #754.
