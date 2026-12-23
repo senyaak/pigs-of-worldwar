@@ -17,8 +17,9 @@ A crate, or a medal, the battle sends down under a canopy: from 2560 over its sp
 script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
 `lib/game/airDrop.ts`, `unit/crateCanopy.spec.ts`, `e2e/002/crate-canopy.spec.ts`.
 
-- `[exe]` **Its canopy lasts 45 frames** (0x464501, 0x466152), some 673 units at the
-  canopy's 25 a frame. A pig's lasts to the ground.
+- `[exe]` **Its canopy lasts 45 frames** (0x464501, 0x466152): it starts from
+  rest, and when the canopy goes it has come 673 units and is doing 25.5 a frame. A
+  pig's lasts to the ground.
 - `[exe]` **Then it falls under plain gravity**, 10 a frame squared, with no canopy
   (0x464D18 → 0x466170): a fall of 2560 takes 64 frames, 2.56 s.
 - `[gap]` A crate the battle makes on the ground starts 2560 over the ground

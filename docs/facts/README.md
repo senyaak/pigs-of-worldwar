@@ -40,7 +40,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [ambient-airship.md](ambient-airship.md) — the airship the battle sends by itself: the gate, the way in, the one-way banking cruise, the drone, the box and the one hit that downs it
 - [animals.md](animals.md) — the birds, bees, butterflies and fish: where they come from, the bird's one-way circling and its wings, what a bee goes to, the fish's leap and splash
 - [animation.md](animation.md) — the library, clip indices from call sites, clip events, the slide, the idle cycle, the face
-- [awake-bodies.md](awake-bodies.md) — which bodies are on the physics' awake list and their count: a pig in the air, a projectile till its end, douse or rest, a thrown hull, a crate under its canopy, a piece knocked loose
+- [awake-bodies.md](awake-bodies.md) — which bodies are on the physics' awake list and their count: a pig in the air, a projectile till its end, douse or rest, a thrown hull, a crate dropped under a canopy till it lands, a piece knocked loose
 - [barrels.md](barrels.md) — the gun hung on a big gun, a pillbox and a tank: its hinge, its tilt, the carrier's turn, the round from its tip
 - [battle-sound.md](battle-sound.md) — where a sound is: the speech duck, the falloff, the pan, the twenty-four channels, the loudness, and which sound is placed how; the ambience's three counters, its plays, what cuts them
 - [bridges-and-ramps.md](bridges-and-ramps.md) — tilted ramps and roofs, walking them, bridges, their sound, CAMP's gap
