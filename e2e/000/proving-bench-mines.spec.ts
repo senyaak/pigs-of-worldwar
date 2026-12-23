@@ -22,8 +22,8 @@
 // **A laid charge does not move, and this bench does not assert it**: the shot arms
 // make all three with a charge of 0 and a pitch of 0, so each is born with no speed
 // and is stilled where it first touches (weapons/laid-charge-rest.md, 0x47B336 for 35
-// and 36, 0x47B3EC for 37) — unit/gaugeFloor.spec.ts holds that. Where it is born and
-// what it lands on is #368's; every case measures from where the remake has the charge.
+// and 36, 0x47B3EC for 37) — unit/gaugeFloor.spec.ts holds that, and where it is born
+// and what it lands on unit/laidCharge.spec.ts and unit/laidMineFall.spec.ts.
 //
 // A mine goes off two ways, and both are here. **Refused**: a pig within 512 of it when
 // the turn's clock runs out, and the layer counts against his own, so it blows where it
@@ -178,17 +178,19 @@ function lineUp(bench: Bench, core: Point, rim: number): Line {
   return { target, inside, outside }
 }
 
-/** A mine in hand and the fire key pressed, on until the laying clip has put it down:
- * the battle, the mine, and how long it took to click. */
+/** A mine in hand and the fire key pressed, on until the laying clip has let it go and
+ * it lies armed: the battle, the mine, and how long from its birth it took to click,
+ * the fall in it (exe: weapons/mines.md, 0x436961: state 0 counts from the birth). */
 async function layMine(skill: Skill): Promise<{ bench: Bench; mine: Point; armed: number }> {
   const bench = await openBench()
   const { engine } = bench
   inHand(bench, skill)
   pressFire(bench)
-  stepUntil(bench, () => engine.mines.laid().length > 0, `skill ${skill} is laid`)
+  stepUntil(bench, () => engine.grenades.live() > 0, `skill ${skill} leaves the hand`)
+  const armed = framesFrom(bench, 'mineArmed', `skill ${skill} clicks`)
+  expect(engine.mines.laid(), `skill ${skill} has come to rest`).toHaveLength(1)
   const [laid] = engine.mines.laid()
   const mine = { x: laid.x, y: laid.y, z: laid.z }
-  const armed = framesFrom(bench, 'mineArmed', `skill ${skill} clicks`)
   return { bench, mine, armed }
 }
 
