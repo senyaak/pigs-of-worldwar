@@ -1511,8 +1511,9 @@ export function createGruntBrain(): Brain {
       // where it returned with no push: the second lap and the light branch's
       // draw with none (0x446DFD, 0x44706F). Kind 0x20000's arm cuts it
       // whatever the error did (0x4457BB). Nothing holds a pillbox's at its
-      // barrel's −0x200, so further down the fire aims down on every step and
-      // never presses (`ai/mount-pitch.md`, the exe's defect;
+      // barrel's −0x200: a line solved under −0x205, from the hinge as the
+      // pillbox faced when the aim was taken, is aimed down at on every step and
+      // not pressed for (`ai/mount-pitch.md`, the exe's defect;
       // lib/game/pillboxPatch.ts, its patch, off in the shipped game).
       // Nothing raises it for 16 GUIDED MISSILE, whose aim is floored at 45°,
       // so under about 44.6° the fire never presses (`ai/guided-missile-aim.md`,

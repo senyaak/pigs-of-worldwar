@@ -1,9 +1,10 @@
 // THE PILLBOX GUNNER'S AIM PATCH — off in the shipped game (lib/game/patches.ts,
 // `Patches['pillboxPitch']`; docs/facts/exe-fixes.md § A computer gunner in a
-// pillbox never fires at a target more than 45° below its barrel).
+// PILLBOX does not fire at a target that is more than 45° below his barrel when
+// he aims).
 //
 // The computer solves a pillbox's guns along the line from the barrel's hinge
-// to the target. The exe cuts that pitch at 0x200 for a pig in a building and
+// to the target, once, as the pillbox faces before it turns. The exe cuts that pitch at 0x200 for a pig in a building and
 // has no floor, while the barrel stops at −0x200 (0x440225..0x440251). Under
 // −0x205 the fire's pitch step never comes within 5 (0x448DBA): it answers aim
 // down on every step, the motor runs, and the turn ends on its clock

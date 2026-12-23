@@ -80,10 +80,11 @@ export interface Patches {
    */
   readonly guidedPitch: boolean
   /**
-   * **A computer pillbox gunner fires at a target close under it**
-   * (lib/game/pillboxPatch.ts): the pitch the brain hands the fire is raised to
-   * the barrel's floor, −0x200, where the exe hands it the line to the target
-   * and the fire never comes within 5 of it more than 45° below.
+   * **A computer pillbox gunner fires at a target more than 45° below his
+   * barrel too** (lib/game/pillboxPatch.ts): the pitch the brain hands the fire
+   * is raised to the barrel's floor, −0x200, where the exe hands it the line
+   * from the hinge, as the pillbox faces when he aims, and under −0x205 the
+   * fire does not come within 5 of it.
    */
   readonly pillboxPitch: boolean
   /**

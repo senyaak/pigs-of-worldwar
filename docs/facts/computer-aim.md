@@ -352,12 +352,14 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
 
 - `[gap]` **The light branch on foot** (§ The pushes). The guns 6..18 a pig
   fires on its feet take it too (`ai/aim-solver.md` § For an unaimed weapon);
-  here they carry no error. No issue owns it.
+  here they carry no error:
+  [#1758](https://github.com/senyaak/pigs-of-worldwar/issues/1758).
 - `[gap]` **A shot from a vehicle with no barrel.** The exe writes no start
   for the aim there (0x49C56E) and its fire reads through the missing barrel
   (0x43EB80; `weapons/heal-from-vehicle.md` § The computer's aim with 17 and
   33, from a vehicle); here the aim starts at the pig's body (`shotStart` in
-  `lib/game/shotAim.ts`). No issue owns it.
+  `lib/game/shotAim.ts`). What the exe's aim starts from is to be read:
+  [senyaak/pigs-disasm#1069](https://github.com/senyaak/pigs-disasm/issues/1069).
 - `[gap]` **The second-press window** `[ai+0x488]`, which this routine also
   sets and whose one reader is 0x449EF6 (`ai/aim-error.md` § `[ai+0x488]`).
   Its ESTU arm reads `[ai+0xE4]`, whose writers are not read (§ Open).

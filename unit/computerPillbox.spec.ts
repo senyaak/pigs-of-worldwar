@@ -1,6 +1,7 @@
 // PHASE 002 (domain) — #859: THE COMPUTER'S GUNNER IN A MOUNT, its shot solved
 // from the barrel's hinge, and the PILLBOX's whose target is more than 45°
-// below it: he aims down on every step and never fires.
+// below it as the barrel points when he aims: he aims down on every step, and
+// no round of that aim leaves.
 //
 // `[exe]`, the disasm repo: `ai/mount-pitch.md` (the hinge, the cut at 0x200
 // and the pitch with no floor), `ai/aim-error.md` (the pushes),
@@ -24,6 +25,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { MotorAxis } from '../src/lib/game/gunMotor'
 import type { Building } from '../src/lib/game/indoors'
+import { gunAim } from '../src/lib/game/gunLine'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import { mountHinge } from '../src/lib/game/mountCentre'
 import { SHIPPED_PATCHES } from '../src/lib/game/patches'
@@ -119,23 +121,42 @@ interface Run {
   roundsLeft: number
 }
 
-/**
- * A computer's gunner in a PILLBOX over a drop, its barrel toward +z, and an
- * enemy at its foot `down` units of pitch under the hinge: the battle run until
- * the turn passes.
- */
-const play = (down: number, seed: number, patches: Patches = SHIPPED_PATCHES): Run => {
+/** A gunner's PILLBOX and the enemy he is given. */
+interface Scene {
+  /** The record's place, its centre up-positive, and its yaw, 4096 a turn, 0
+   * facing +z. */
+  pillbox: { x: number; z: number; centre: number; yaw: number }
+  /** The enemy's soles, up-positive. */
+  target: { x: number; z: number; up: number }
+  /** The ground, up-positive. */
+  shape: (x: number, z: number) => number
+}
+
+/** A PILLBOX over a drop, its barrel toward +z, and an enemy at its foot
+ * straight ahead, `down` units of pitch under the hinge. */
+const ahead = (down: number): Scene => {
   // The enemy's body is 160 over ground at 0, the hinge `drop` over that.
   const centre = dropFor(down) + BODY.footOffset - HINGE.up
-  const shape = (_x: number, z: number): number => (z <= 0 ? centre - 176 : 0)
+  return {
+    pillbox: { x: 0, z: 0, centre, yaw: 0 },
+    target: { x: 0, z: HINGE.forward + FLAT, up: 0 },
+    shape: (_x, z) => (z <= 0 ? centre - 176 : 0)
+  }
+}
+
+/**
+ * The computer's gunner in the PILLBOX of a scene and its enemy: the battle run
+ * until the turn passes.
+ */
+const play = ({ pillbox: seat, target: stood, shape }: Scene, seed: number, patches: Patches = SHIPPED_PATCHES): Run => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['gunner'] },
       { name: 'B', pigNames: ['target'] }
     ],
     spawns: [
-      { x: 0, y: -(centre - 176), z: -900, heading: 0, body: BODY, pigClass: PYROTECHNIC },
-      { x: 0, y: 0, z: HINGE.forward + FLAT, heading: 0, body: BODY }
+      { x: seat.x, y: -shape(seat.x, seat.z - 900), z: seat.z - 900, heading: 0, body: BODY, pigClass: PYROTECHNIC },
+      { x: stood.x, y: -stood.up, z: stood.z, heading: 0, body: BODY }
     ],
     turnSeconds: TURN
   })
@@ -149,10 +170,10 @@ const play = (down: number, seed: number, patches: Patches = SHIPPED_PATCHES): R
   const record = {
     id: 1,
     name: 'PILLBOX',
-    x: 0,
-    y: centre,
-    z: 0,
-    yaw: 0,
+    x: seat.x,
+    y: seat.centre,
+    z: seat.z,
+    yaw: (seat.yaw * 2 * Math.PI) / 4096,
     shape: SHAPE_BOX,
     flags: 0,
     box: { x: 640, y: 352, z: 640 },
@@ -198,7 +219,7 @@ const play = (down: number, seed: number, patches: Patches = SHIPPED_PATCHES): R
 const SEEDS = Array.from({ length: 12 }, (_, seed) => seed + 1)
 
 /** The defect's whole account of one battle. */
-const expectNeverFires = (run: Run, what: string): void => {
+const expectNoShot = (run: Run, what: string): void => {
   // exe: ai/mount-pitch.md § When it is never met, 0x448DBA — aim down on every
   // step, the press never reached: no round spent, nobody hurt.
   expect(run.firedAt, what).toBeNull()
@@ -214,31 +235,100 @@ const expectNeverFires = (run: Run, what: string): void => {
   expect(run.clockAtHandover, what).toBeLessThanOrEqual(STEP_SECONDS)
 }
 
-test('#859 R3: a target more than 45° below the hinge — the gunner aims down to the end of the turn and never fires', { tag: '@nodata' }, () => {
-  for (const seed of SEEDS) expectNeverFires(play(0x240, seed), `seed ${seed}`)
+test('#859 R3: straight ahead and more than 45° below the hinge — the gunner aims down to the end of the turn and no round leaves', { tag: '@nodata' }, () => {
+  for (const seed of SEEDS) expectNoShot(play(ahead(0x240), seed), `seed ${seed}`)
 })
 
-test('#859 R3: SNAKE’s one point, −0x208 — a PYROTECHNIC’s error of 2 leaves it 6 under the stop, and he never fires', { tag: '@nodata' }, () => {
-  // exe: ai/mount-pitch.md § On the shipped maps — the pitch −0x208 from rec 25;
-  // ai/aim-error.md — tier 3 pushes by trunc(5 / 2) = 2, so −0x20A, −0x208 or
-  // −0x206: 10, 8 or 6 under the stop, past the window of 5 (0x448DBA).
-  for (const seed of SEEDS) expectNeverFires(play(0x208, seed), `seed ${seed}`)
+// ---- SNAKE's gunner, by the way his pillbox faces when he aims ----
+
+/** SNAKE's PILLBOX, rec 25, and the one point of the note's 64-unit grid whose
+ * pitch can go under −0x205 (`ai/mount-pitch.md` § On the shipped maps): 64 and
+ * 512 from the centre, the feet 40 under the ground the pillbox's centre is 224
+ * over. */
+const SNAKE = { x: 10752, z: -11712, centre: 2144 }
+const POINT = { x: SNAKE.x + 64, z: SNAKE.z + 512, up: SNAKE.centre - 224 - 40 }
+/** The yaw that faces the point, to the nearest of 4096: 7.1°. */
+const FACING_IT = 81
+
+const onSnake = (yaw: number): Scene => ({
+  pillbox: { ...SNAKE, yaw },
+  target: POINT,
+  // Level at the point's height: the record's own height hangs the pillbox.
+  shape: () => POINT.up
 })
 
-test('#859 R3: one unit nearer, −0x207, the push up brings it within 5 and he fires at the stop', { tag: '@nodata' }, () => {
-  // −0x205 is 5 under the stop, inside the window; −0x207 and −0x209 are not.
-  const runs = SEEDS.map((seed) => play(0x207, seed))
+test('#859 R3: the pitch SNAKE’s point is solved at, by how far off it the pillbox faces', { tag: '@nodata' }, () => {
+  const solved = (off: number): number => {
+    const yaw = Math.atan2(POINT.x - SNAKE.x, POINT.z - SNAKE.z) + (off * Math.PI) / 180
+    const hinge = mountHinge({
+      mount: 'building',
+      kind: 4,
+      lean: LEVEL,
+      box: { id: 1, x: SNAKE.x, z: SNAKE.z, top: -SNAKE.centre - 176, bottom: -SNAKE.centre + 176, halfX: 320, halfZ: 320, turn: yaw - Math.PI / 2, sloped: false }
+    })
+    return gunAim(shotStart(seated(hinge)), { x: POINT.x, y: POINT.up + BODY.footOffset, z: POINT.z }).pitch
+  }
+  // exe: ai/mount-pitch.md § On the shipped maps, ai/mount-pitch.py `by_heading`
+  // — the hinge 320 toward where the pillbox faces (0x4405D0, 0x43E916..
+  // 0x43E9F1), the flat distance truncated (0x4157D4).
+  for (const [off, right, left] of [
+    [0, 0x208, 0x208],
+    [1, 0x208, 0x208],
+    [2, 0x206, 0x206],
+    [3, 0x206, 0x206],
+    [5, 0x201, 0x201],
+    [7, 0x1fe, 0x1fc],
+    [45, 0x146, 0x145],
+    [90, 0xcf, 0xcf]
+  ]) {
+    expect(solved(off), `${off}° one way`).toBe(-right)
+    expect(solved(-off), `${off}° the other`).toBe(-left)
+  }
+})
+
+test('#859 R3: SNAKE’s point with the pillbox facing it — −0x208, 6 under the stop at best, and no round leaves', { tag: '@nodata' }, () => {
+  // exe: ai/mount-pitch.md § On the shipped maps; ai/aim-error.md — tier 3
+  // pushes by trunc(5 / 2) = 2, so −0x20A, −0x208 or −0x206: 10, 8 or 6 under
+  // the stop, past the window of 5 (0x448DBA).
+  for (const seed of SEEDS) expectNoShot(play(onSnake(FACING_IT), seed), `seed ${seed}`)
+})
+
+test('#859 R3: SNAKE’s point with the pillbox 2.5° off it — −0x206, fired on a push up alone', { tag: '@nodata' }, () => {
+  // exe: ai/mount-pitch.md § On the shipped maps — −0x204 is within 5 of the
+  // stop, −0x206 and −0x208 are not.
+  const runs = SEEDS.map((seed) => play(onSnake(FACING_IT + 28), seed))
   const fired = runs.filter((run) => run.firedAt !== null)
   for (const run of fired) expect(run.firedAt).toBe(-0x200)
-  for (const run of runs.filter((one) => one.firedAt === null)) expectNeverFires(run, '−0x207 unpushed')
+  for (const run of runs.filter((one) => one.firedAt === null)) expectNoShot(run, 'no push up')
+  expect(fired.length).toBeGreaterThan(0)
+  expect(fired.length).toBeLessThan(runs.length)
+})
+
+test('#859 R3: SNAKE’s point from the pillbox’s stored heading, 7° off it — −0x1FC, and he fires', { tag: '@nodata' }, () => {
+  for (const seed of SEEDS) {
+    const run = play(onSnake(0), seed)
+    // exe: ai/mount-pitch.md § On the shipped maps — rec 25 is stored at yaw 0.
+    if (run.firedAt === null) throw new Error(`seed ${seed}: no shot`)
+    // Within 5 of −0x1FC pushed by 2 at most (0x448DBA), and no lower than the stop.
+    expect(Math.abs(run.firedAt + 0x1fc), `seed ${seed}`).toBeLessThanOrEqual(7)
+    expect(run.firedAt, `seed ${seed}`).toBeGreaterThanOrEqual(-0x200)
+  }
+})
+
+test('#859 R3: straight ahead at −0x207, the push up brings it within 5 and he fires at the stop', { tag: '@nodata' }, () => {
+  // −0x205 is 5 under the stop, inside the window; −0x207 and −0x209 are not.
+  const runs = SEEDS.map((seed) => play(ahead(0x207), seed))
+  const fired = runs.filter((run) => run.firedAt !== null)
+  for (const run of fired) expect(run.firedAt).toBe(-0x200)
+  for (const run of runs.filter((one) => one.firedAt === null)) expectNoShot(run, '−0x207 unpushed')
   // The push up is one draw in three (0x44705E, 0x447075).
   expect(fired.length).toBeGreaterThan(0)
   expect(fired.length).toBeLessThan(runs.length)
 })
 
-test('#859 R1: a target within the barrel’s range is fired at along the line from the hinge, and hit', { tag: '@nodata' }, () => {
+test('#859 R1: a target straight ahead within the barrel’s range is fired at along the line from the hinge, and hit', { tag: '@nodata' }, () => {
   for (const seed of SEEDS) {
-    const run = play(0x100, seed)
+    const run = play(ahead(0x100), seed)
     if (run.firedAt === null) throw new Error(`seed ${seed}: no shot`)
     // exe: 0x448DBA — within 5 of the pitch, itself pushed by 2 at most.
     expect(Math.abs(run.firedAt + 0x100), `seed ${seed}`).toBeLessThanOrEqual(7)
@@ -262,7 +352,7 @@ test('#859: the patch raises only a PILLBOX’s pitch to its barrel’s floor, a
 })
 
 test('#859: with the patch on, the gunner fires at −0x200', { tag: '@nodata' }, () => {
-  const run = play(0x240, 1, { ...SHIPPED_PATCHES, pillboxPitch: true })
+  const run = play(ahead(0x240), 1, { ...SHIPPED_PATCHES, pillboxPitch: true })
   expect(run.firedAt).toBe(-0x200)
   expect(run.roundsLeft).toBe(5)
 })

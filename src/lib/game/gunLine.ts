@@ -39,7 +39,8 @@ export const FULL_CHARGE = 0xfff
  * **The straight branch's aim** (0x4157BA..0x4157F7): the solver's bearing
  * from the shooter's point to the target's (0x41571D..0x415767), the pitch of
  * the straight line between them, `atan2(Δy, √(dx² + dz²))` in 4096ths, and a
- * full charge. The points are words, so whole units.
+ * full charge. The points are words, so whole units, and the root is cut to a
+ * whole one before the angle is taken (0x4157D4).
  */
 export function gunAim(from: ExePoint, to: ExePoint): GunAim {
   const dx = Math.trunc(to.x) - Math.trunc(from.x)
@@ -47,7 +48,7 @@ export function gunAim(from: ExePoint, to: ExePoint): GunAim {
   const rise = Math.trunc(to.y) - Math.trunc(from.y)
   return {
     bearing: solverBearing(from, to),
-    pitch: Math.trunc(Math.atan2(rise, Math.sqrt(dx * dx + dz * dz)) * TO_UNITS),
+    pitch: Math.trunc(Math.atan2(rise, Math.trunc(Math.sqrt(dx * dx + dz * dz))) * TO_UNITS),
     charge: FULL_CHARGE
   }
 }
