@@ -118,6 +118,8 @@ export const listenTelemetry = (core: UiCore, bus: BattleBus): void => {
               return `door ${skillTag(order.skill)}`
             case 'shore':
               return 'shore'
+            case 'exeFault':
+              return 'exe fault'
           }
         })()
         const head =
