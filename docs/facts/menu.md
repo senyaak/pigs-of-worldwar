@@ -476,6 +476,7 @@
   name (0x4270A6), so START MISSION still opens CHEAT LEVEL SELECT until the
   squad is entered again (0x42C11E). The remake's START MISSION asks the name
   and plays the next mission; the promotion hint has the flag (0x42CCC0).
+  senyaak/pigs-of-worldwar#1754.
 - `[exe]` **A team named MARDY PIGS becomes TEAM LARD**
   (`frontend/mardy-pigs.md`). The same compare matches the name against
   fetext 749, MARDY PIGS, letter for letter, when the squad is entered and
