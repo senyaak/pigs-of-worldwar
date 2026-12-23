@@ -39,7 +39,8 @@ async function slideUntil(page: Page, want: 'rest' | 'gone', within = 5_000): Pr
   await advance(page, EXE_FRAME_MS)
 }
 
-/** What the canvas holds of the menu, in the 640×480 units it is laid out in. */
+/** What the canvas holds of the menu, in pixels: the suite runs at 640x480, where
+ * `scale` below is 1. */
 interface Seen {
   /** The share of opaque pixels in the frame's own column 4 px in from its
    * left edge, W − 312 + 4, and in the column 4 px left of it, over the grid's

@@ -6,7 +6,8 @@
 // (0x4AAED8..0x4AAF3E, 0x4AAD65..0x4AAE86); what a pig's box makes of a box is
 // movement/collision-box.md and movement/box-box.md (0x402610, its crossings of
 // edges and faces 0x401000); what a point makes of one is movement/box-point.md
-// (0x405F00). The walks over CAMP's and ISLAND's own pieces are
+// (0x405F00); what each kind of round makes of it is unit/roundPlank.spec.ts's.
+// The walks over CAMP's and ISLAND's own pieces are
 // e2e/002/ramp.spec.ts's.
 //
 // One BRID2_S stands on flat ground, its middle at x 0, z 0 and 256 up, climbing
@@ -21,12 +22,11 @@
 
 import { test, expect } from '@playwright/test'
 
-import { SHAPE_PIECE, objectFromFields } from '../src/lib/formats/pog'
-import type { MapObject } from '../src/lib/formats/pog'
 import { boxEntry } from '../src/lib/game/boxEntry'
 import { sweepFlight } from '../src/lib/game/flightContact'
 import { ObstacleField, orientedOf } from '../src/lib/game/obstacles'
 import type { Vec } from '../src/lib/game/orientedBox'
+import { bridgeRamp } from './bridgeRamp'
 
 /** The step up `TryMove` allows, 128 (movement/step.md, 0x478EF9..0x4790D4). */
 const STEP_UP = 128
@@ -34,20 +34,6 @@ const STEP_UP = 128
 const PIG_SIDE = 80
 /** One side of a 45° right triangle over its long side. */
 const DIAGONAL = Math.SQRT1_2
-
-/** A shipped BRID2_S's own fields: 512 on every side, field 11 = 1. Field 5 is
- * 0x400, the yaw that leaves the art as authored (0x48D54C). */
-function bridgeRamp(): MapObject {
-  const fields = new Int16Array(31)
-  fields[1] = 256
-  fields[3] = 7
-  fields[5] = 0x400
-  fields[8] = 8
-  fields[9] = 8
-  fields[10] = 8
-  fields[11] = SHAPE_PIECE
-  return objectFromFields('BRID2_S', fields)
-}
 
 const field = new ObstacleField([bridgeRamp()])
 const plank = orientedOf(field.obstacles[0])
@@ -181,13 +167,4 @@ test("R4 WHEN a pig in the air runs into it THEN it is stopped on the face it me
   expectNormal(side.normal, 0, 0, 1, 'the side')
   expect(side.at.z, 'put back on the face').toBeGreaterThanOrEqual(362 + PIG_SIDE)
   expect(side.at.z, 'put back on the face').toBeLessThan(362 + PIG_SIDE + 1)
-})
-
-test('R4 WHEN a round goes right through the plank between two tests THEN it is stopped all the same', { tag: '@nodata' }, () => {
-  // exe: movement/sweep-point-mover.md — a point is tested with the whole of its
-  // travel, so none passes through a box 16 thick, however fast it flies.
-  const { id } = field.obstacles[0]
-  expect(field.stopper(40, -256, 0, { x: -40, y: -256, z: 0 }), 'through it').toBe(id)
-  expect(field.stopper(40, -256, 0), 'nothing where it ends').toBeNull()
-  expect(field.stopper(40, -256, 400, { x: -40, y: -256, z: 400 }), 'past its side').toBeNull()
 })

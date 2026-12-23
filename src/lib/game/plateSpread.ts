@@ -2,7 +2,7 @@
 // another plate is put beside its own pig instead, with an arrow back to it.
 //
 // The exe's own two passes (0x459E35..0x45A307, `scanner/plate-spread.md` in the
-// disasm repo), in the 640 × 480 units its screen is laid out in: the first takes
+// disasm repo), in the screen's own pixels at every Display Mode: the first takes
 // a plate off the other pigs, the second off the other plates. Nothing is kept
 // from one picture to the next.
 //

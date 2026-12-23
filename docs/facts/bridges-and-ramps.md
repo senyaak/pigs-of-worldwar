@@ -58,11 +58,17 @@
   - **What is pushed back goes out along the face it met**: a point by
     `movement/box-point.md` (0x405F00, 0x4053F0, 0x405190; `boxEntry`), and
     straight up when it was inside already; a pig's box by `movement/box-box.md`
-    (0x403320; `contactNormal`). The whole step of a point is tested
-    (`movement/sweep-point-mover.md`), so no bullet, missile or contact round
-    passes through a plank thinner than its step. `[gap]` A lob does: a plank it
-    meets gives it back its height alone (`settle` in `lib/game/lobs.ts`), so a
-    grenade thrown at a ramp flies on through it: #1581.
+    (0x403320; `contactNormal`).
+  - **No round flies through it, thin as it is.** A round meets the plank by its
+    own kind's collider ([weapons/shell-contacts.md](weapons/shell-contacts.md)). A
+    gun's round and a dart, points, are tested with their whole step
+    (`movement/sweep-point-mover.md`); a sphere or a box that moved farther than its
+    radius or its smallest half-side has its middle followed and is met where that
+    went in (`movement/sweep.md` § The test, 0x406E9A..0x4076C2; `sweepWalk` in
+    `lib/game/sweepWalk.ts`). Only one whose middle passes outside the plank's
+    edge can slip by it in a long step (`movement/box-box.md` § A box through
+    another in one frame). A grenade comes back off the slope, down the hill.
+    `unit/roundPlank.spec.ts`.
   - `[gap]` A hull against it by the exe's own composition of the two turns,
     short of the high end or inside the side: #942.
   - **Standing on a walkway is open footing, and it is not the ground.** CAMP's

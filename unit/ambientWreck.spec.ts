@@ -129,7 +129,7 @@ const fallen = (
   const crates = createWokenCrates(
     crateWorldOf({
       scenery,
-      airDrops: { live: () => [], taken: () => {} },
+      airDrops: { live: () => [], taken: () => {}, touched: () => false },
       ground: { height: ground, normal: () => ({ x: 0, y: -1, z: 0 }), tileType: () => (water ? 4 : 0) },
       isWater: () => water,
       pigs: () => [],
