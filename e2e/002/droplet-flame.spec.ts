@@ -214,8 +214,11 @@ const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: Pixel[]): Promis
 const moved = (lit: Rgb, bare: Rgb): boolean =>
   Math.abs(lit[0] - bare[0]) + Math.abs(lit[1] - bare[1]) + Math.abs(lit[2] - bare[2]) >= MOVED
 
-/** Added: no channel of a pixel the flame is on goes darker. */
-const brightened = (lit: Rgb, bare: Rgb): boolean => lit.every((channel, i) => channel >= bare[i])
+/** What reading a canvas back may be out by, one level of 255. */
+const ROUNDING = 1
+
+/** How far a pixel's worst channel fell: added, none does. */
+const fell = (lit: Rgb, bare: Rgb): number => Math.max(...lit.map((channel, i) => bare[i] - channel))
 
 const pause = (page: Page, wanted: boolean): Promise<void> =>
   page.evaluate((wanted) => {
@@ -265,11 +268,11 @@ test('R1 a fire-rain droplet burns where it lies, on the canvas, and goes out wi
     const look = await lookAtTheFlame(page, droplet, side)
     const shot = await withAndWithout(page, look.eye, look.at, look.spots)
     const shown = shot.lit.filter((pixel, i) => moved(pixel, shot.bare[i])).length
-    const darker = shot.lit.filter((pixel, i) => !brightened(pixel, shot.bare[i])).length
+    const darker = Math.max(...shot.lit.map((pixel, i) => fell(pixel, shot.bare[i])))
     const centre = look.centre >= 0 && moved(shot.lit[look.centre], shot.bare[look.centre])
-    console.log(`from ${side}: ${look.spots.length} pixels over the puffs, ${shown} show the flame, ${darker} darker, centre ${centre}`)
+    console.log(`from ${side}: ${look.spots.length} pixels over the puffs, ${shown} show the flame, ${darker} the furthest fall, centre ${centre}`)
     console.log(`  lit ${JSON.stringify(shot.lit.slice(0, 4))} bare ${JSON.stringify(shot.bare.slice(0, 4))}`)
-    expect(darker, `from ${side}, the flame darkened the picture: it is added`).toBe(0)
+    expect(darker, `from ${side}, the flame darkened the picture: it is added`).toBeLessThanOrEqual(ROUNDING)
     if (best === null || shown > best.shown) best = { look, shown, centre }
   }
   if (best === null) throw new Error('no look was taken')
