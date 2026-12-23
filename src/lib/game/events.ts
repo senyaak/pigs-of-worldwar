@@ -32,6 +32,7 @@ import type { MotorAxis } from './gunMotor'
 import type { Building } from './indoors'
 import type { MenuShut } from './menuGate'
 import type { Pig } from './game'
+import type { ProjectileKind } from './waterContact'
 
 /**
  * A pig, as it travels: its id and nothing else (lib/game/game.ts).
@@ -238,6 +239,13 @@ export type BattleEvent =
    * (lib/game/blastSweep.ts). `unwatched` when it goes off in the middle of the
    * turn's own play, which goes on through it (lib/game/blast.ts, `Charge.unwatched`). */
   | { kind: 'blasted'; at: Point; effect: number; radius: number; force: number; quiet?: true; unwatched?: true }
+  /** A PROJECTILE is gone and its destructor has run (`Projectile::Detonate`,
+   * 0x4327E0), whatever it did there: a burst, a last cloud, a flame going out or
+   * nothing at all. `at` is its own centre made whole (lib/game/burstPoint.ts),
+   * `projectile` its kind, `damage` its row's +0x0C in 128ths. Not said of one the
+   * water put out or of a mine that beds in, which both leave the routine at its
+   * top. A scorch is what hangs off it (lib/game/scorch.ts). */
+  | { kind: 'detonated'; at: Point; projectile: ProjectileKind; damage: number }
   /** A crate or a drum went up here (lib/game/crateBlast.ts): its noise, `E_1`, and an
    * oil drum's `BG_GAS` with it (0x46535F, 0x4653DC). Its blast, or a DRUM2's cloud, is
    * raised beside it. */

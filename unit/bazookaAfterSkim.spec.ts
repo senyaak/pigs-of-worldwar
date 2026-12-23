@@ -104,8 +104,8 @@ for (const { height, degrees, ends } of WORKED) {
       const last = frames[frames.length - 1]
       expect(shot.doused).toBe(end !== 'edge')
       if (end === 'edge') {
-        // …where it blows up as on land (0x43614C).
-        expect(last.heard).toEqual(['blasted'])
+        // …where it blows up as on land (0x43614C), its destructor run to the end.
+        expect(last.heard).toEqual(['blasted', 'detonated'])
       } else {
         expect(skims(frames)).toHaveLength(end)
         // Under 150 in all it goes out: no blast (0x4328C9).

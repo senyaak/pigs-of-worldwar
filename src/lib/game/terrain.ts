@@ -61,10 +61,9 @@ export const WORLD_LIMIT = 12288
 
 /** The per-texel water verdict — see lib/game/watermask. */
 export interface WaterMask {
-  /** `IsInWater` (0x4a6fa0): the tile's water bit, then the art. */
-  wet(x: number, z: number): boolean
   /** `afIsPointWatery` alone (_d3d.dll 0x10010210): the art, whatever the
-   * tile's bit says. */
+   * tile's bit says, and up to a tile past the map's end of the tile the library's own index
+   * gives (lib/game/watermask.ts, `cellAt`). */
   watery(x: number, z: number): boolean
 }
 
@@ -555,9 +554,28 @@ export class TerrainQuery {
    */
   isWater(x: number, z: number): boolean {
     const tile = this.tileAt(x, z)
+    if (tile === null || !WATER_TYPES.has(tile.type & 0x1f)) return false
+    return this.inWater(x, z)
+  }
+
+  /**
+   * `IsInWater` (0x4a6fa0) by itself: the tile's water bit and then the art,
+   * with no type asked, as a scorch asks it (0x44C28D,
+   * `effects/blast-scorch.md`). On the shipped maps it never parts from
+   * `isWater`: the 14 tiles with the bit and another type wear dry art
+   * (`weapons/fire/water-arm-types.md`). A point off the map takes its bit from
+   * the tile the exe's index comes round to, the far edge's (0x4A6FC1), and its
+   * art by the library's own index (`WaterMask.watery`): past the west, south and
+   * north ends the near edge's tile, past the east end the west edge's, one row
+   * further south.
+   */
+  inWater(x: number, z: number): boolean {
+    const side = BLOCKS_PER_SIDE * TILES_PER_SIDE * TILE_STEP
+    const round = (at: number, from: number): number => from + ((((at - from) % side) + side) % side)
+    const [wx, wz] = [round(x, this.minX), round(z, this.minZ)]
+    const tile = this.tileAt(wx, wz)
     if (tile === null || (tile.type & TILE_WATER) === 0) return false
-    if (!WATER_TYPES.has(tile.type & 0x1f)) return false
-    return this.waterMask === null ? true : this.waterMask.wet(x, z)
+    return this.waterMask === null ? true : this.waterMask.watery(x, z)
   }
 
   /**

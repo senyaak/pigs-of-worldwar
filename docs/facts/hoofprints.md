@@ -40,7 +40,7 @@
 - **The mark is not the print's own.** The exe has one object for a blast's
   scorch, a vehicle's splodges and a print, 0x44B2B0: `lib/game/groundMarks.ts`
   holds its list, life and fade, and `three/groundMarkArt.ts` draws whatever is on
-  it. The print is the one kind built.
+  it. The scorch is [scorches.md](scorches.md)'s; the splodges are not built.
 - `e2e/002/hoofprints.spec.ts` reads colour, strength, size, direction and fade off
   the canvas; `unit/hoofprint.spec.ts` and `unit/groundMarks.spec.ts` hold the
   rest.
