@@ -140,35 +140,8 @@ const GONE_AT = 2625
  * read between its own corners. */
 const CLEAR = 8
 
-/** Freeze the battle on the fireball's last frame. */
-const watchForTheLast = (page: Page): Promise<void> =>
-  page.evaluate((lastAge) => {
-    const { debug, battle } = (window as unknown as { pow: Pow }).pow
-    const w = window as unknown as { __last?: Promise<Blob[]> }
-    type Blob = { x: number; y: number; z: number; colour: [number, number, number]; age: number }
-    w.__last = new Promise<Blob[]>((resolve, reject) => {
-      const deadline = performance.now() + 30_000
-      const sample = (): void => {
-        const records = debug.fireball()
-        if (records.length > 0 && records.every((one) => one.age === lastAge)) {
-          battle.pause(true)
-          resolve(records)
-        } else if (performance.now() >= deadline) {
-          reject(new Error(`the fireball had no last frame: ${records.length} records up`))
-        } else {
-          requestAnimationFrame(sample)
-        }
-      }
-      requestAnimationFrame(sample)
-    })
-  }, LAST_AGE)
-
-const lastFrame = (page: Page): Promise<Blob[]> =>
-  page.evaluate(() => {
-    const { __last } = window as unknown as { __last?: Promise<Blob[]> }
-    if (__last === undefined) throw new Error('nobody is watching for the last frame')
-    return __last
-  })
+const fireball = (page: Page): Promise<Blob[]> =>
+  page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.fireball())
 
 /** One look drawn with the fireball and without it, the pigs and the blast's other effects
  * off both: a record in front of a puff cuts it (exe: § What a square hides). */
@@ -207,16 +180,22 @@ test("#803: a fireball's last records are hidden by the ground, and are nothing 
       message: 'the grenade to leave the hand'
     })
     .toBeGreaterThan(0)
-  await watchForTheLast(page)
+  // The last age lasts one step, so the clock is held and stepped to it.
+  await holdClock(page)
   await press(page, 'fire')
   await release(page, 'fire')
-  const records = await lastFrame(page)
+  await advanceUntil(page, "the fireball's last frame", async () => {
+    const up = await fireball(page)
+    return up.length > 0 && up.every((one) => one.age === LAST_AGE)
+  })
+  await pause(page, true)
+  const records = await fireball(page)
 
   const ground = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.PMG'))))
   // World space is the game's turned over X: its y is the game's −y and its z the game's −z.
   const over = ({ x, y, z }: Spot): number => y + ground.surface(x, -z)
   const at = middleOf(records)
-  const lensOn = (eye: Spot): Promise<Lens> =>
+  const lensOn = (eye: Spot, at: Spot): Promise<Lens> =>
     page.evaluate(({ eye, at }) => (window as unknown as { pow: Pow }).pow.debug.lensFrom(eye, at), { eye, at })
   const lit = (one: Blob): Trail & { art: Puff } => ({ ...one, colour: BLACK, width: LAST_WIDTH, art: FLAT })
   const middles = (squares: ReturnType<typeof squaresOf>, { width, height }: Lens): Pixel[] =>
@@ -226,7 +205,7 @@ test("#803: a fireball's last records are hidden by the ground, and are nothing 
 
   // Straight down: the ground is in front of every record under it.
   const above = { x: at.x, y: at.y + 1400, z: at.z + 1 }
-  const lens = await lensOn(above)
+  const lens = await lensOn(above, at)
   const showing = squaresOf(records.filter((one) => over(one) > -CLEAR).map(lit), lens)
   const buried = middles(squaresOf(records.filter((one) => over(one) < -CLEAR).map(lit), lens), lens)
     .filter((spot) => Math.max(...(lightAt(showing, spot) ?? [0])) === 0)
@@ -236,10 +215,11 @@ test("#803: a fireball's last records are hidden by the ground, and are nothing 
   expect(down.lit, 'a record shows through the ground').toEqual(down.bare)
 
   // exe: 0x1000F1BC, 0x1000F292 — two pixels as far as 2625 off, and nothing past it. From
-  // that far the blast's height puts some of its records on either side.
-  const eye = { x: at.x, y: at.y + GONE_AT * 0.8, z: at.z + GONE_AT * 0.6 }
-  const away = await lensOn(eye)
+  // that far off the middle of those over the ground, some of them are on either side.
   const clear = records.filter((one) => over(one) > LAST_WIDTH)
+  const middle = middleOf(clear)
+  const eye = { x: middle.x, y: middle.y + GONE_AT * 0.8, z: middle.z + GONE_AT * 0.6 }
+  const away = await lensOn(eye, middle)
   const drawn = squaresOf(clear.map(lit), away)
   const inReach = new Set(drawn.map(({ puff }) => `${puff.x},${puff.y},${puff.z}`))
   const gone = clear.filter(({ x, y, z }) => !inReach.has(`${x},${y},${z}`))
@@ -248,7 +228,7 @@ test("#803: a fireball's last records are hidden by the ground, and are nothing 
     .flatMap(([x, y]): Pixel[] => [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]])
     .filter((spot) => Math.max(...(lightAt(drawn, spot) ?? [0])) === 0)
   const near = middles(drawn, away)
-  const seen = await withAndWithout(page, eye, at, [...near, ...past])
+  const seen = await withAndWithout(page, eye, middle, [...near, ...past])
   const changed = seen.lit.map((one, i) => one.some((c, k) => c !== seen.bare[i][k]))
   const shown = changed.slice(0, near.length).filter(Boolean).length
   console.log(`${near.length} records within ${GONE_AT}, ${shown} seen; ${past.length} pixels of those past it`)
@@ -257,5 +237,6 @@ test("#803: a fireball's last records are hidden by the ground, and are nothing 
   expect(changed.slice(near.length).filter(Boolean), 'a record under two pixels is drawn').toEqual([])
 
   await pause(page, false)
+  await letClockGo(page)
   expect(app.errors()).toEqual([])
 })
