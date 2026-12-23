@@ -273,9 +273,9 @@ export const exposeDebug = (core: SceneCore): void => {
       }),
     paintTrails: (live) => trailArt.draw(live ? state.now.effects : []),
     trails: () =>
-      trailArt.drawn().map(({ effect, at, age, width }) => {
+      trailArt.drawn().map(({ effect, at, age, width, colour }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
-        return { effect, x, y, z, age, width }
+        return { effect, x, y, z, age, width, colour }
       }),
     // Up is −y in game space: sown its own height over the ground, it falls and
     // lies where it lands.

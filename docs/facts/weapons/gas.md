@@ -32,8 +32,9 @@
   for 30 pictures and gone in its 31st step. The shiver
   rolls the battle's stream, as the exe's rolls its one `rand`.
   `lib/game/gasPuffs.ts`, `three/gasSprite.ts`; `unit/gasCloud.spec.ts`,
-  `e2e/002/gas-cloud.spec.ts`. The puff wears the remake's soft blob, not the
-  exe's `ptp1` ([#1262](https://github.com/senyaak/pigs-of-worldwar/issues/1262)).
+  `e2e/002/gas-cloud.spec.ts`. The puff wears `ptp1` (0x4870E3), a
+  neutral grey that takes the gas's colour: 0.68 of it at its brightest texel
+  (`effects/particle-sprite.md` § The puff textures; [../effects.md](../effects.md)).
 - `[exe]` **A cloud takes its first step in the step it is made whenever anything
   stands behind its canister in the world's list**, and otherwise shows its five
   puffs unstepped for one picture more (0x4A896B, `effects/child-first-update.md`
@@ -293,9 +294,9 @@ disasm repo.
   mirrored"). `effects/coloured-puffs.md`; `lib/game/madPuffs.ts`,
   `lib/game/fart.ts`, `lib/game/hurtPuff.ts`, `lib/game/emitter.ts`,
   `three/colouredPuffArt.ts`; `unit/colouredPuffs.spec.ts`,
-  `e2e/002/madness.spec.ts`, `e2e/002/madness-puffs.spec.ts`. They wear the
-  remake's soft blob, not the exe's `ptp1`
-  ([#1262](https://github.com/senyaak/pigs-of-worldwar/issues/1262)).
+  `e2e/002/madness.spec.ts`, `e2e/002/madness-puffs.spec.ts`. They wear
+  `ptp1` (0x486EAF), the gas's own puff, under these colours
+  ([../effects.md](../effects.md)).
 - `[exe]` **A mad pig thrown out of a wall faces the throw**:
   `Pig::EjectFromWall` turns a pig to the bearing it throws it along
   (0x46FCAB) only while its timer is up and it is released (0x46FC85,

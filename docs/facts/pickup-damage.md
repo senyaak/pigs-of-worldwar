@@ -50,10 +50,13 @@ itself, [vehicles/hull-and-crates.md](vehicles/hull-and-crates.md) § The blast)
   fade in fifteen frames, 0.6 s (0x486EC3, 0x488CB2). They are 3000 units across at birth
   and 7400 at the end, so the ground all round whitens. It was meant to go on for as long as
   the drum burns, and does not ([exe-fixes.md](exe-fixes.md)).
-- `[exe]` **A spark, effect 0x0A**: three small grey points on one spot, thrown out level
+- `[exe]` **A spark, effect 0x0A**: three small bright points on one spot, thrown out level
   at 128 a frame, falling and shrinking for ten frames (0x486DBF, 0x4889F0).
-- They are drawn as the coloured puffs are, added to the picture, with the soft blob every
-  such sprite wears (`three/colouredPuffArt.ts`).
+- `[exe]` They are added to the picture as the coloured puffs are (0x489D9D;
+  `three/colouredPuffArt.ts`): the flash wears the grey puff `ptp1` (0x486ED7), a spark
+  the flame `ptp0` (0x486DD3), so the sparks are orange to near white
+  (`effects/lit-drum.md`, `effects/particle-sprite.md` § The puff textures;
+  [effects.md](effects.md)). `e2e/002/lit-drum.spec.ts`.
 
 ## Knocked from below
 

@@ -12,8 +12,8 @@
 // - the update arm 0x48B0CF lays TWO a frame where the droplet now is: the
 //   effect is put on the droplet's centre every step before the arm runs
 //   (0x48A3D0), and the particles are laid still, with no velocity;
-// - type 0x1C (the setter's arm 0x486FDC) is a grey puff, size 0 growing 12,
-//   jitter 30, no gravity, an age step of `rand() % 20 + 8` rolled for each.
+// - type 0x1C (the setter's arm 0x486FDC) is a puff of fire under a grey tint, size 0
+//   growing 12, jitter 30, no gravity, an age step of `rand() % 20 + 8` rolled for each.
 //
 // A particle never moves with the droplet once laid: only its jitter shifts
 // it. So in flight the puffs string out along the path, and on the ground they

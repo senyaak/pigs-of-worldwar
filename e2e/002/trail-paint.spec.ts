@@ -9,6 +9,10 @@
 // battle is frozen with its trail up, and one look is drawn with the trails and
 // without: what differs is the trail. Then the battle goes on until the trail
 // has faded, and the same look shows none.
+//
+// The flame throwers' trail wears `ptp0`, added to the picture (#910; exe:
+// weapons/fire/flame-trail.md § The two particle types, 0x489D9D): its frozen puffs are
+// held to the sprite itself (e2e/puffLight.ts).
 
 import { existsSync } from 'node:fs'
 
@@ -16,6 +20,8 @@ import { expect, test } from '../app'
 import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
+import { picture } from '../picture'
+import { drawnColour, puffArt, shareOffTheArt } from '../puffLight'
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]
@@ -31,6 +37,7 @@ interface Puff extends Spot {
   effect: number
   age: number
   width: number
+  colour: Rgb
 }
 
 interface Debug {
@@ -142,6 +149,17 @@ test.beforeAll(() => {
   }
 })
 
+/** Let the round go over the pig, with the clock held. */
+const loose = (page: Page, skill: number): Promise<boolean> =>
+  page.evaluate(
+    ({ skill, height }) => {
+      const { debug } = (window as unknown as { pow: Pow }).pow
+      const { x, z } = debug.currentPig()
+      return debug.looseRound(skill, { x, y: -height, z }, 0)
+    },
+    { skill, height: HEIGHT }
+  )
+
 for (const { name, skill, effect } of ROUNDS) {
   test(`#807: the trail of ${name} is on the canvas, and goes when it has faded`, async ({ app }) => {
     test.setTimeout(90_000)
@@ -150,15 +168,7 @@ for (const { name, skill, effect } of ROUNDS) {
     expect(await trails(page), 'no trail before a round').toEqual([])
 
     await holdClock(page)
-    const loosed = await page.evaluate(
-      ({ skill, height }) => {
-        const { debug } = (window as unknown as { pow: Pow }).pow
-        const { x, z } = debug.currentPig()
-        return debug.looseRound(skill, { x, y: -height, z }, 0)
-      },
-      { skill, height: HEIGHT }
-    )
-    expect(loosed).toBe(true)
+    expect(await loose(page, skill)).toBe(true)
     await advanceUntil(page, `${FROZEN_COUNT} puffs of the trail up`, async () => (await trails(page)).filter((one) => one.width > 0).length >= FROZEN_COUNT)
     await pause(page, true)
 
@@ -179,3 +189,47 @@ for (const { name, skill, effect } of ROUNDS) {
     expect(app.errors()).toEqual([])
   })
 }
+
+/** exe: weapons/fire/flame-trail.md § The two particle types — brightness 0x16 of type
+ * 0x1A and 0x20 of 0x1B (0x486FA2, 0x486FB5), both the grey 0x4210. */
+const FIRE_BRIGHTNESS = [0x16, 0x20]
+const GREY: Rgb = [16, 16, 16]
+/** The trail is looked at once its oldest puffs have this age, half their life: 162
+ * across (exe: § What the pass and the draw make of them). */
+const GROWN = 45
+/** Every pixel is read where the puffs should add this much to a channel. */
+const LEAST = 12
+/** A channel may be off by this many of 255, each puff rounded to a byte by the card,
+ * and this share of them by more: where the flame itself hides a puff. */
+const WITHIN = 6
+const SHARE = 0.05
+
+test('#910: the flame throwers\' trail wears ptp0, added to the picture', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  await openBattle(page, 'CAMP')
+  await holdClock(page)
+  expect(await loose(page, 14)).toBe(true)
+  await advanceUntil(page, 'the trail half grown', async () => (await trails(page)).some((one) => one.age >= GROWN))
+  await pause(page, true)
+
+  const up = (await trails(page)).filter((one) => one.width > 0)
+  expect([...new Set(up.map((one) => one.effect))]).toEqual([0x1b])
+  // exe: 0x489CD7..0x489D90 — the fade is on the colour.
+  for (const one of up) {
+    expect(FIRE_BRIGHTNESS.map((brightness) => drawnColour(GREY, brightness, one.age))).toContainEqual(one.colour)
+  }
+  const mean = (of: (one: Spot) => number): number => up.reduce((sum, one) => sum + of(one), 0) / up.length
+  const at = { x: mean((one) => one.x), y: mean((one) => one.y), z: mean((one) => one.z) }
+  // From over it: the ground is far behind and darker than the sky.
+  const eye = { x: at.x, y: at.y + 900, z: at.z + 300 }
+  await picture(page, eye, at, 'flame-trail.png')
+  const art = puffArt(0)
+  const worn = await shareOffTheArt(page, 'paintTrails', up.map((one) => ({ ...one, art })), { eye, at }, { step: 1, least: LEAST, within: WITHIN })
+  console.log(`the flame throwers' trail: ${worn.said}`)
+  expect(worn.share, `the trail is not ptp0: ${worn.said}`).toBeLessThanOrEqual(SHARE)
+
+  await pause(page, false)
+  await letClockGo(page)
+  expect(app.errors()).toEqual([])
+})

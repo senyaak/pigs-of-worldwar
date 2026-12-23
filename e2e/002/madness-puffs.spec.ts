@@ -8,6 +8,10 @@
 // e2e/002/madness.spec.ts; a debug read says what the view thinks and the canvas
 // says what was laid down (docs/testing.md), so this reads pixels.
 //
+// Each particle wears `ptp1` under its own colour (#910; exe: effects/coloured-puffs.md
+// § The particle, 0x486EAF): the frozen puffs are held to the sprite itself
+// (e2e/puffLight.ts).
+//
 // The battle is frozen with the puff up. Frozen, nothing else moves, and the same
 // look drawn with the puffs and without them differs by the puffs and by nothing
 // else. Both draws are taken with the pigs off the picture: a fart of a pig facing
@@ -18,6 +22,9 @@ import { existsSync } from 'node:fs'
 import { expect, test } from '../app'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
+import { picture } from '../picture'
+import { drawnColour, puffArt, shareOffTheArt } from '../puffLight'
+import type { Spot } from '../puffLight'
 import { DetailLevel } from '../../src/lib/game/detailLevel'
 
 // The largest Display Mode: a puff's edge is in pixels, so at 640x480 the ears'
@@ -41,19 +48,31 @@ const PUFFS: { name: string; colour: Rgb; growsTo: number; waitFor: number }[] =
  * as bright as it ever is. */
 const FRESH = 60
 /** Nine pixels are read a particle, its middle and eight this share of its width
- * away: where the soft blob is over half solid. */
+ * away: where `ptp1` is 115 of 255 or more, and 173 is the most it has. */
 const REACH = 1 / 6
 /** How much the puff's strongest channel must rise for a pixel to count as lit, of
  * 255. exe: effects/coloured-puffs.md § The particle — 15·8·(100 − 60)/256 is 18 at
- * the age of 60, and the blob is over half of it there. */
+ * the age of 60, and `ptp1`'s dimmest texel there, 115 of 255, gives 8 of it. */
 const LIT = 8
 /** What reading a canvas back may be out by, one level of 255. */
 const ROUNDING = 1
+/** exe: 0x486E9C — the type's brightness. */
+const BRIGHTNESS = 8
+/** Every pixel is read where the puffs should add this much to a channel. */
+const LEAST = 12
+/** A channel may be off by this many of 255, each of the ears' many particles rounded
+ * to a byte by the card, and this share of them by more: a tree may stand over a few. */
+const WITHIN = 8
+const SHARE = 0.05
 /** What share of the pixels must show it: a tree may stand over a few. */
 const LIT_SHARE = 0.8
 
 /** What the frozen look came to. */
 interface Look {
+  /** Every coloured puff up, and where they were looked at from. */
+  all: (Spot & { colour: Rgb; age: number; width: number })[]
+  eye: Spot
+  at: Spot
   puffs: { age: number; width: number }[]
   height: number
   lit: Rgb[]
@@ -62,8 +81,7 @@ interface Look {
 
 /** Madden the acting pig — the touch and the canister's end, staged
  * (`pow.debug.madden`) — freeze the battle once so many particles of this colour
- * are up, and read the same pixels with the puffs and without. A madness that runs
- * out first is staged again. */
+ * are up, and read the same pixels with the puffs and without. It is left frozen. */
 const lookAtThePuff = (page: Page, colour: Rgb, waitFor: number): Promise<Look> =>
   page.evaluate(
     ({ colour, waitFor, freshAge, reach }) =>
@@ -121,8 +139,7 @@ const lookAtThePuff = (page: Page, colour: Rgb, waitFor: number): Promise<Look> 
           const bare = debug.pixelsFrom(eye, at, spots)
           debug.paintColouredPuffs(true)
           debug.paintPigs(true)
-          battle.pause(false)
-          resolve({ puffs: frozen.map(({ age, width: wide }) => ({ age, width: wide })), height, lit, bare })
+          resolve({ all: debug.colouredPuffs(), eye, at, puffs: frozen.map(({ age, width: wide }) => ({ age, width: wide })), height, lit, bare })
         }
         requestAnimationFrame(sample)
       }),
@@ -148,6 +165,20 @@ for (const { name, colour, growsTo, waitFor } of PUFFS) {
       expect(one.width).toBeCloseTo((2.5 * one.age * 480) / look.height, 6)
       expect(one.width).toBeLessThanOrEqual(growsTo)
     }
+    // Without the pigs: a fart of one facing along z goes through its body.
+    await page.evaluate(() => window.pow!.debug!.paintPigs(false))
+    await picture(page, look.eye, look.at, `${name}.png`)
+    const art = puffArt(1)
+    const worn = await shareOffTheArt(
+      page,
+      'paintColouredPuffs',
+      look.all.map((one) => ({ ...one, colour: drawnColour(one.colour, BRIGHTNESS, one.age), art })),
+      look,
+      { step: 1, least: LEAST, within: WITHIN }
+    )
+    console.log(`${name}, its sprite: ${worn.said}`)
+    expect(worn.share, `the puffs are not ptp1: ${worn.said}`).toBeLessThanOrEqual(SHARE)
+    await page.evaluate(() => window.pow!.battle!.pause(false))
     const strongest = colour.indexOf(Math.max(...colour))
     const rises = look.lit.map((pixel, i) => pixel.map((channel, c) => channel - look.bare[i][c]))
     const lit = rises.filter((rise) => rise[strongest] >= LIT).length

@@ -26,7 +26,7 @@ type Spot = { x: number; y: number; z: number }
 export const JET_FLIGHT = MODEL_SCALE
 
 /**
- * Lay one particle out, as every setter particle is (`three/moteSprite.ts`): the
+ * Lay one particle out, as every one in the soft blob is (`three/moteSprite.ts`): the
  * exe's width, and its colour carried into the remake's blend. How far it stands
  * off the effect sideways rides `JET_FLIGHT`, the head's and the trail's alike,
  * so the trail stays behind the head it was laid behind.

@@ -9,12 +9,13 @@
   bazooka's jet, 50 of 255, is (50,50,50) on the screen, and row 0's black cloud
   adds (25,18,0). Three.js takes a bare colour as linear and encodes it to sRGB on the
   way out, which drew those as (124,124,124) and a mid brown
-  (senyaak/pigs-of-worldwar#251); every effect's colour is now set as sRGB
-  (`three/byteColour.ts`), as the sky's haze already was. The rings, the
-  fireball and its smoke, the jets, the burst puffs, the streamers, the hoof
-  puffs, the fuse, the hurt smoke, the jetpack's smoke and trails, the fire-rain
-  flame all go through it, and the target marker's bytes go in bare (below);
-  textures that declare sRGB (terrain, models, sky, faces, weather) were already right.
+  (senyaak/pigs-of-worldwar#251). So the colour is set as sRGB
+  (`three/byteColour.ts`), as the sky's haze is, for the rings, the fireball and
+  its smoke, the jets, the burst puffs, the streamers, the hoof puffs, the fuse, the
+  hurt smoke and the breath, the jetpack's smoke and the trails 0x14..0x17. Whatever
+  wears `ptp0` or `ptp1` goes in bare instead, into a shader that encodes nothing
+  (below); textures that declare sRGB (terrain, models, sky, faces, weather) were
+  already right.
   `e2e/002/bazooka-jets.spec.ts` and `e2e/002/black-smoke.spec.ts` read the bytes
   on the canvas.
 - **A particle's own art is added texel times colour, byte by byte.** `[exe]` The
@@ -24,11 +25,33 @@
   edges (dll 0x1000EED2..0x1000EF39) and is never fogged (§ No fog on it).
   `three/puffSprite.ts` is that material: both numbers go in bare and three.js's
   sRGB encoding is taken out of the shader, since it multiplies in linear light.
-  `lib/game/explTims.ts` names the archive and its images. The target marker and a
-  chimney's smoke wear `ptp1` so ([weapons/homing-missile.md](weapons/homing-missile.md),
-  [chimney-smoke.md](chimney-smoke.md); `three/puffPool.ts`); every other
-  particle still wears the remake's soft blob (`three/effects.ts`,
-  `buildPuffTexture`; senyaak/pigs-of-worldwar#910, #1262).
+  `lib/game/explTims.ts` names the archive and its images, `three/puffPool.ts` lays
+  the sprites. An image that cannot be read costs the particles that wear it, and is
+  reported.
+- `[exe]` **Which particle wears which puff.** `ptp1`, a neutral grey that takes the
+  particle's tint: the target marker (0x486D1A;
+  [weapons/homing-missile.md](weapons/homing-missile.md)), a chimney's smoke (0x487191;
+  [chimney-smoke.md](chimney-smoke.md)), the three gases (0x4870E3;
+  [weapons/gas.md](weapons/gas.md)), a mad pig's steam and snort and a fart (0x486EAF),
+  a lit drum's flash (0x486ED7; [pickup-damage.md](pickup-damage.md)). `ptp0`, a flame,
+  dark red through orange to near white, which a grey particle only dims: the fire-rain
+  flame (0x486FFD, below), both particles of the flame throwers' trail (0x486FFD,
+  0x486FC9; [weapons/trails.md](weapons/trails.md)), a drum's spark (0x486DD3).
+  `[measured]` `effects/particle-sprite.md` § The puff textures. `unit/` cannot see it:
+  `e2e/puffLight.ts` works out from the image what each puff adds, and the paint checks
+  of the marker, the droplet, the flame trail, the gas, the coloured puffs and the drum
+  hold the canvas to it.
+- `[gap]` **The other particles wear the remake's soft blob** (`three/effects.ts`,
+  `buildPuffTexture`) and are laid over the picture, where the exe adds them (0x489D9D):
+  a burst's puffs, the smoke jets, the streamers, a hurt pig's smoke and breath, the
+  jetpack's and the trails 0x14..0x17
+  ([#1568](https://github.com/senyaak/pigs-of-worldwar/issues/1568) their art,
+  [#803](https://github.com/senyaak/pigs-of-worldwar/issues/803) their blend).
+- `[gap]` **The fire-rain flame, the flame throwers' trail and the target marker are as
+  wide as on a 480-line screen on every screen**, where the exe divides by the screen's
+  own height, and no particle's square writes its depth, as the exe's does
+  (`effects/particle-sprite.md` § The size, § What hides it):
+  [#803](https://github.com/senyaak/pigs-of-worldwar/issues/803).
 - **A projectile that ends within 512 of dry ground leaves a scorch on it**, a gun's
   round apart, with a blast or without one: 20 across for each point of its damage, held to 64..3584, at 29% for twenty seconds. `[exe]`
   (`effects/blast-scorch.md`, 0x4358E5, 0x44C0B0) — [scorches.md](scorches.md).
@@ -119,7 +142,7 @@
   particle out, `unit/smokeJets.spec.ts` holds the head and the trail to the exe
   for rows 1 and 16, and `e2e/002/bazooka-jets.spec.ts` reads the five heads and
   their trails on the canvas. Two choices are the remake's own: a jet is laid over
-  the map like every particle it draws, so the exe's fade to black goes onto the
+  the map like every particle in the soft blob, so the exe's fade to black goes onto the
   opacity; and how far a jet has flown sideways is halved by the model scale
   (`JET_FLIGHT`), on the reason the ring's and the fireball's halving had, which
   does not hold ([space-and-scale.md](space-and-scale.md)); drawing it 1:1 is
@@ -508,15 +531,15 @@
   then three draws a particle a frame, the one it is retired in too
   (0x48A6D6..0x48A735), `three/hurtSmokeArt.ts` draws it through
   `three/moteSprite.ts`, and `e2e/002/hurt-smoke.spec.ts` reads it on the canvas.
-  A puff is laid over the map like every particle the remake
-  draws, so the exe's fade to black goes onto the opacity.
+  A puff is laid over the map like every particle in the
+  soft blob, so the exe's fade to black goes onto the opacity.
 - `[exe]` **A fire-rain droplet's touch smokes a pig too.** The contact arm
   for kinds 0x15 and 0x16 raises the word to 125 (0x477E05..0x477E13,
   `weapons/fire/contact-toss.md`). Kind 0x15 is the droplet
   ([weapons/fire-rain-droplet.md](weapons/fire-rain-droplet.md),
   `lib/game/droplet.ts`), not the air strike's bomb, which is kind 2; kind
   0x16's id, 0x19A, is built nowhere.
-- **A fire-rain droplet is seen as its flame, effect 0x23: grey puffs added to
+- **A fire-rain droplet is seen as its flame, effect 0x23: puffs of fire added to
   the picture.** `[exe]` The constructor's arm 0x4324BB hangs effect 0x23 on the
   droplet at offset zero and leaves the droplet itself undrawn (0x4324ED,
   0x4324F2). The id reads no row (0x4881DC, 0x48BC65): Init lays one particle of
@@ -524,7 +547,7 @@
   droplet's centre (0x48B0CF), laid still. Type 0x1C (the setter arm 0x486FDC) is
   the 0x4210 grey at brightness 22, size 0 growing 12, jitter 30 a frame on every
   axis, no gravity, and an age step of `rand() % 20 + 8` each: so a puff is
-  first drawn 112 to 400 across in a grey of 100 to 126, and in 3 to 12 frames
+  first drawn 112 to 400 across, tinted a grey of 100 to 126, and in 3 to 12 frames
   swells past a thousand while it fades to nothing, about a dozen alive at once.
   It is ADDED (flags 0x5A, 0x489D9D), so it brightens what is behind it, and it is
   drawn that way, the fade on the colour and none on the opacity
@@ -537,9 +560,9 @@
   `unit/dropletFlame.spec.ts` and `e2e/002/droplet-flame.spec.ts` hold it to the
   note and the canvas. Every setter particle's size divides `growth·age` by ten
   whole, cut toward zero (0x489CDA..0x489CF3), which `lib/game/motes.ts`,
-  `moteSize`, does. Not built: the puff's texture is the remake's soft blob for
-  every effect sprite rather than `expltims.mad`'s `ptp0`, dark red through
-  orange to near white (`effects/particle-sprite.md` § The puff textures; senyaak/pigs-of-worldwar#910); and a second step the particle carries, which the draw does not read. Each
+  `moteSize`, does. The puff wears `ptp0` (0x486FFD), so its grey comes out dark
+  red through orange to near white. Not built: a second step the particle carries,
+  which the draw does not read. Each
   burning droplet keeps one of the fifty slots ([effect-pool.md](effect-pool.md)).
 - `[exe]` **A smoking pig that goes into a building or a vehicle smokes on in
   there, about the middle of the mount.** The pig's update runs on every step in
