@@ -1,6 +1,7 @@
 // WHERE THINGS ARE DRAWN between two engine steps: the acting pig's stances,
 // the tween over everything else that moves, and the snapshot's own pigs.
 
+import type { Aftermath } from '../../../../lib/game/aftermath'
 import type { Point } from '../../../../lib/game/pose'
 import { unseen } from '../../../../lib/game/snapshot'
 import type { PigShot } from '../../../../lib/game/snapshot'
@@ -44,6 +45,11 @@ export const settle = (core: SceneCore): void => {
   state.before = state.after
 }
 
+/** What the beat after a blow follows, as the tween keeps it: each thing under a
+ * name of its own, so that on the step the look turns to another there is no history
+ * to draw it from (`watchedSpot`). Null for a spot nothing moves on. */
+const lookKey = ({ on }: Aftermath): string | null => (on === null ? null : `aftermath:${on}`)
+
 export const marks = (core: SceneCore): [unknown, Point][] => {
   const { engine } = core
   const at = engine.snapshot()
@@ -59,13 +65,28 @@ export const marks = (core: SceneCore): [unknown, Point][] => {
   // A crate only moves DOWN, and `raise` is the only thing that reads it.
   for (const one of at.crates) out.push([`crate:${one.id}`, { x: 0, y: one.y, z: 0 }])
   for (const one of at.pigs) if (one.arriving) out.push([`drop:${one.id}`, one])
-  // There is only ever one beat, so it needs no number of its own.
-  if (at.aftermath) out.push(['aftermath', at.aftermath.at])
+  if (at.aftermath !== null) {
+    const followed = lookKey(at.aftermath)
+    if (followed !== null) out.push([followed, at.aftermath.at])
+  }
   return out
 }
 
 /** Where to DRAW something the engine moves. */
 export const drawnAt = ({ engine, tween }: SceneCore, key: unknown, now: Point): Point => tween.at(key, now, engine.alpha())
+
+/**
+ * Where the look of the beat after a blow is drawn.
+ *
+ * Between two steps while it follows one thing. **At once when it turns to
+ * another**: `SetSubject` and mode 0's arm of `SetMode` write the new subject's own
+ * place into the look point (0x49ECEA..0x49ED58, 0x49FD12..0x49FD86), and only from
+ * there does the look ease after it as it moves (0x4A0A70).
+ */
+export const watchedSpot = (core: SceneCore, aftermath: Aftermath): Point => {
+  const followed = lookKey(aftermath)
+  return followed === null ? aftermath.at : drawnAt(core, followed, aftermath.at)
+}
 
 /**
  * Where a pig is being DRAWN — which is what the camera frames, never the
