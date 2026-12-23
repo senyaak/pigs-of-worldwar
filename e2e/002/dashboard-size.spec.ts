@@ -14,9 +14,11 @@ import { existsSync, rmSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, test } from '../app'
-import { press, release, weaponOut } from '../controller'
+import { press, release, tap, weaponOut } from '../controller'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import { PHASE_ENV, TMP, launchApp, writeLaunch } from '../launch'
 import { openBattle } from '../load'
+import { EXE_FRAME_MS } from '../view'
 import { DetailLevel } from '../../src/lib/game/detailLevel'
 import { DISPLAY_MODES } from '../../src/lib/game/launchSettings'
 import type { DisplayMode } from '../../src/lib/game/launchSettings'
@@ -90,38 +92,31 @@ async function brassAt(mode: DisplayMode): Promise<Record<keyof typeof PATCHES, 
   const dial = await paintOf(page, mode, PATCHES.dial)
   await shot('battle')
 
-  // The menu's whole slide in is five pictures: its rim is home once it holds.
-  await press(page, 'skills')
-  await release(page, 'skills')
-  await expect
-    .poll(async () => (await paintOf(page, mode, PATCHES.menu)).painted, { message: 'the menu home' })
-    .toBeGreaterThan(1000)
-  const menu = await paintOf(page, mode, PATCHES.menu)
-  await shot('menu')
-  await press(page, 'skills')
-  await release(page, 'skills')
-
   await page.evaluate((skill) => {
     const { pow } = window
     if (!pow || !pow.give) throw new Error('pow.give is missing')
     pow.give(skill)
   }, SKILL.BAZOOKA)
+  await holdClock(page)
+  await tap(page, 'skills')
+  // exe: skills/menu-draw.md — five pictures in, the last at its rest.
+  await advance(page, 10 * EXE_FRAME_MS)
+  const menu = await paintOf(page, mode, PATCHES.menu)
+  await shot('menu')
+
+  // The menu shut on what was in hand draws it again (0x4934F3).
+  await tap(page, 'action')
   await weaponOut(page)
   await press(page, 'fire')
-  await expect
-    .poll(async () => (await paintOf(page, mode, PATCHES.gauge)).painted, { message: 'the gauge up' })
-    .toBeGreaterThan(0)
+  await advanceUntil(page, 'the gauge up', async () => (await paintOf(page, mode, PATCHES.gauge)).painted > 0)
   const gauge = await paintOf(page, mode, PATCHES.gauge)
   await shot('gauge')
-  await release(page, 'fire')
 
-  await press(page, 'pause')
-  await release(page, 'pause')
-  await expect
-    .poll(async () => (await paintOf(page, mode, PATCHES.pause)).painted, { message: 'the pause menu up' })
-    .toBeGreaterThan(0)
+  await tap(page, 'pause')
+  await advanceUntil(page, 'the pause menu up', async () => (await paintOf(page, mode, PATCHES.pause)).painted > 0)
   const pause = await paintOf(page, mode, PATCHES.pause)
   await shot('pause')
+  await release(page, 'fire')
   await app.close()
   return { clock, dial, gauge, menu, pause }
 }
