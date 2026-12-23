@@ -197,8 +197,8 @@
   - With an object's top in the same frame the ground is answered first
     ([exe-fixes.md](exe-fixes.md), the deck's end), and the top after it, if the pig is
     still in the air: a plain fall at a count of 2 or less is landed on the top
-    (0x4775A6), and a thrown pig is charged again by the object, 635/128 of a point over
-    250 unless it came in grazing (0x4776EA, 0x477713) and the fatigue over 70
+    (0x4775A6), and a thrown pig is charged again by the object, five points (635/128)
+    over 250 unless it came in grazing (0x4776EA, 0x477713) and the fatigue over 70
     (0x471325), and stopped under 25 a frame whatever the tile (0x4711DE). A face that
     does not look up charges it and stops nobody (0x477783).
   - The one a top stops so is lifted clear of all its box is in, the ground counted: 32
@@ -211,6 +211,14 @@
   `lib/game/pigGround.ts`, `lib/game/boxGround.ts`, `lib/game/locomotion.ts`,
   `lib/game/canopyLanding.ts`; pinned by `unit/pigGround.spec.ts` and
   `unit/canopyLanding.spec.ts`. The normal's length is #943.
+- `[gap]` **A pig the ground has put under a deck's end is not hopped out of the deck**:
+  the exe does it at once when a plain fall lands, and at the turn's end for a thrown
+  pig, with a squeal, where the deck is more than 32 into its box (0x470B20, 0x49530B,
+  0x4953D5; 0x47DA73, 0x47DDBC, 0x47DDE3, `turns/drop-and-shove.md`): #908. Here a pig
+  whose feet are at most 128 under the deck's top is stood on it by its next step
+  (`WALL_CLIMB`); one deeper stays, and walks out. `[measured]` Of 5,365 jumps that ended
+  under a deck, the exe would hop 3,765; 4,952 were back on the deck a second and a half
+  later, 404 walked out, 9 needed a jump, and none was stuck.
 - `[gap]` **A pig that comes down on an object's top alone is put on it here.** The
   exe's `Pig::Land` and settle lift it too, by 32s from where its last step left it sunk
   in the top (0x4709E1, 0x4715C2). And a pig lifted off a top is stood on it again by
