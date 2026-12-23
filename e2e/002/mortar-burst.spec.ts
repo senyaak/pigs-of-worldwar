@@ -40,7 +40,7 @@ const MORTAR = 28
 const PIXEL_STEP = 3
 const LEAST = 6
 /** A channel may be off by this many of 255, fourteen puffs each rounded to a byte by the
- * card, and this share of them by more: where the ground hides a puff. */
+ * card, and this share of them by more: where a fir hides a puff. */
 const WITHIN = 5
 const SHARE = 0.1
 /** The look at the burst, world space: from over it, and far enough back for puffs 1875
@@ -243,7 +243,13 @@ test("a mortar shell bursts in grey puffs, and no red fireball", async ({ app })
   const brightness = stages.flatMap((one) => Array.from({ length: one.count }, () => one.brightness))
   const puffs = frame.up.map((one, i) => ({ ...one, art, colour: drawnColour(one.colour, brightness[i], one.age) }))
   await picture(page, frame.eye, frame.at, 'mortar-burst.png')
-  const worn = await shareOffTheArt(page, 'paintEffects', puffs, frame, { step: PIXEL_STEP, least: LEAST, within: WITHIN })
+  const worn = await shareOffTheArt(page, 'paintEffects', puffs, frame, {
+    step: PIXEL_STEP,
+    least: LEAST,
+    within: WITHIN,
+    // The burst is on the ground, which stands in front of a puff's lower half.
+    upperOnly: true
+  })
   console.log(`the burst: ${worn.said}`)
   expect(worn.share, `the picture is not the puffs added: ${worn.said}`).toBeLessThanOrEqual(SHARE)
   // …and nothing about the burst turned red.

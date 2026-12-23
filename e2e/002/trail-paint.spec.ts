@@ -125,8 +125,8 @@ const lookAt = (page: Page, puffs: Puff[]): Promise<{ eye: Spot; at: Spot; spots
     { puffs, grid: GRID }
   )
 
-/** How many of these pixels the trails change, with no frame between the two
- * draws. */
+/** How many of these pixels the trails light, with no frame between the two draws: a puff
+ * adds light and takes none (exe: effects/particle-sprite.md, 0x489D9D). */
 const changed = async (page: Page, { eye, at, spots }: { eye: Spot; at: Spot; spots: Pixel[] }): Promise<number> => {
   const { lit, bare } = await page.evaluate(
     ({ eye, at, spots }) => {
@@ -140,7 +140,11 @@ const changed = async (page: Page, { eye, at, spots }: { eye: Spot; at: Spot; sp
     },
     { eye, at, spots }
   )
-  return lit.filter((pixel, i) => pixel.reduce((sum, channel, c) => sum + Math.abs(channel - bare[i][c]), 0) >= MOVED).length
+  return lit.filter(
+    (pixel, i) =>
+      pixel.every((channel, c) => channel >= bare[i][c]) &&
+      pixel.reduce((sum, channel, c) => sum + channel - bare[i][c], 0) >= MOVED
+  ).length
 }
 
 test.beforeAll(() => {

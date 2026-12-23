@@ -22,11 +22,6 @@ import { squareBucket, squareDepth, squareSide } from '../../../lib/game/library
  * would cut them. */
 const FIRST = 11
 
-/** What each square is set nearer by than the one drawn before it, so that of two in one
- * step of the exe's depth no rounding on the way to the card hides the later one: so
- * little that a battle's hundreds of them come to less than a step. */
-const HAIR = 0.001
-
 /** How much of the camera's near distance over it the nearest square stands: the library has
  * no near cut on them (`effects/particle-sprite.md` § What hides it). */
 const PAST_NEAR = 1.01
@@ -98,9 +93,10 @@ export function createSquareList(picture: () => DisplayMode): SquareList {
         one.sprite.material.depthWrite = cut
         at.setFromMatrixPosition(one.sprite.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
         const side = squareSide(one.sprite.scale.x, height, one.depth)
-        // Nothing of it: no area, and so no pixel.
+        // The depth as the card has it, so that two squares in one step come to one number
+        // there, and the later one passes. Nothing of it: no area, and so no pixel.
         if (side === 0) one.sprite.matrixWorld.scale(scale.setScalar(0))
-        else lay(camera, one, side, Math.max(squareDepth(one.depth) - i * HAIR, nearest))
+        else lay(camera, one, side, Math.fround(Math.max(squareDepth(one.depth), nearest)))
       })
     }
   }

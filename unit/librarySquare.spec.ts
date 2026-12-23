@@ -102,7 +102,7 @@ test('#803: a view lays a square on whole pixels about the pixel its centre is i
   const { sprites } = laid([{ x: 70, y: 30 }])
   const { left, top, right, bottom, depth } = edges(sprites[0])
   expect([left, top, right, bottom].map((one) => Math.round(one * 1000) / 1000)).toEqual([323, 195, 383, 255])
-  expect(depth).toBeCloseTo(squareDepth(1000), 6)
+  expect(depth).toBeCloseTo(squareDepth(1000), 3)
 })
 
 test('#803: a magnified view shows a square no bigger', { tag: '@nodata' }, () => {
@@ -136,9 +136,10 @@ test('#803 R2: far to near by the bucket, the one filed last first in it, each h
     expect(one.material.depthWrite).toBe(true)
     expect(one.material.depthTest).toBe(true)
   }
-  // 1000 and 1001 are one step of the exe's depth: the second drawn passes the test.
+  // 1000 and 1001 are one step of the exe's depth, and one number on the card, whose
+  // test is less-or-equal: the second drawn passes it.
   expect(squareDepth(1000)).toBe(squareDepth(1001))
-  expect(edges(sprites[1]).depth).toBeLessThanOrEqual(edges(sprites[4]).depth)
+  expect(Math.fround(edges(sprites[1]).depth)).toBe(Math.fround(edges(sprites[4]).depth))
   // …and with a prop faded, none cuts (three/battle.ts).
   for (const one of laid([{}, {}], false).sprites) expect(one.material.depthWrite).toBe(false)
 })

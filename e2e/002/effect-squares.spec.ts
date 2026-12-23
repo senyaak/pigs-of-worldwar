@@ -51,6 +51,8 @@ interface Pow {
     trails(): Trail[]
     fireball(): Blob[]
     paintFireball(live: boolean): void
+    paintPuffs(colours: readonly Rgb[]): void
+    paintEffects(live: boolean): void
     paintPigs(live: boolean): void
     lensFrom(eye: Spot, at: Spot): Lens
     pixelsFrom(eye: Spot, at: Spot, spots: readonly Pixel[]): Rgb[]
@@ -132,6 +134,8 @@ const BLACK: Rgb = [cloudChannel(4) / 255, cloudChannel(3) / 255, 0]
 const FLAT: Puff = { name: 'flat', width: 2, height: 2, rgba: new Uint8Array(16).fill(255) }
 /** Records that must show, or must not, for a look to say anything. */
 const FLOOR = 5
+/** …and as far as it is two pixels wide: 5250 over 2625. */
+const GONE_AT = 2625
 /** How far over or under the ground a record's centre is taken to be so: the terrain is
  * read between its own corners. */
 const CLEAR = 8
@@ -166,16 +170,19 @@ const lastFrame = (page: Page): Promise<Blob[]> =>
     return __last
   })
 
-/** One look drawn with the fireball and without it, the pigs off both. */
+/** One look drawn with the fireball and without it, the pigs and the blast's other effects
+ * off both: a record in front of a puff cuts it (exe: § What a square hides). */
 const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: readonly Pixel[]): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
   page.evaluate(
     ({ eye, at, spots }) => {
       const { debug } = (window as unknown as { pow: Pow }).pow
       debug.paintPigs(false)
+      debug.paintPuffs([])
+      debug.paintFireball(true)
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintFireball(false)
       const bare = debug.pixelsFrom(eye, at, spots)
-      debug.paintFireball(true)
+      debug.paintEffects(true)
       debug.paintPigs(true)
       return { lit, bare }
     },
@@ -228,22 +235,26 @@ test("#803: a fireball's last records are hidden by the ground, and are nothing 
   expect(buried.length, 'no record has fallen under the ground').toBeGreaterThanOrEqual(FLOOR)
   expect(down.lit, 'a record shows through the ground').toEqual(down.bare)
 
-  // exe: 0x1000F1BC, 0x1000F292 — two pixels as far as 2625 off, and nothing past it. A
-  // level the other way is the blast's height over and under the look's own middle.
+  // exe: 0x1000F1BC, 0x1000F292 — two pixels as far as 2625 off, and nothing past it. From
+  // that far the blast's height puts some of its records on either side.
+  const eye = { x: at.x, y: at.y + GONE_AT * 0.8, z: at.z + GONE_AT * 0.6 }
+  const away = await lensOn(eye)
   const clear = records.filter((one) => over(one) > LAST_WIDTH)
-  const lightFrom = async (far: number): Promise<number> => {
-    const eye = { x: at.x, y: at.y + far * 0.8, z: at.z + far * 0.6 }
-    const spots = middles(squaresOf(clear.map((one) => ({ ...lit(one), width: 100 })), await lensOn(eye)), await lensOn(eye))
-    // The square's own middle and the pixel before it either way: wherever its two lie.
-    const around = spots.flatMap(([x, y]): Pixel[] => [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]])
-    const { lit: shown, bare } = await withAndWithout(page, eye, at, around)
-    return shown.filter((one, i) => one.some((c, k) => c !== bare[i][k])).length
-  }
-  const near = await lightFrom(1800)
-  const far = await lightFrom(3600)
-  console.log(`${clear.length} over the ground: ${near} pixels changed from 1800, ${far} from 3600`)
-  expect(near, 'the last records are not on the canvas from near by').toBeGreaterThanOrEqual(FLOOR)
-  expect(far, 'a record under two pixels is drawn').toBe(0)
+  const drawn = squaresOf(clear.map(lit), away)
+  const inReach = new Set(drawn.map(({ puff }) => `${puff.x},${puff.y},${puff.z}`))
+  const gone = clear.filter(({ x, y, z }) => !inReach.has(`${x},${y},${z}`))
+  // Where a square is no one's, wherever its own two pixels would lie.
+  const past = middles(squaresOf(gone.map((one) => ({ ...lit(one), width: 100 })), away), away)
+    .flatMap(([x, y]): Pixel[] => [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]])
+    .filter((spot) => Math.max(...(lightAt(drawn, spot) ?? [0])) === 0)
+  const near = middles(drawn, away)
+  const seen = await withAndWithout(page, eye, at, [...near, ...past])
+  const changed = seen.lit.map((one, i) => one.some((c, k) => c !== seen.bare[i][k]))
+  const shown = changed.slice(0, near.length).filter(Boolean).length
+  console.log(`${near.length} records within ${GONE_AT}, ${shown} seen; ${past.length} pixels of those past it`)
+  expect(shown, 'the records within reach are not on the canvas').toBeGreaterThanOrEqual(FLOOR)
+  expect(past.length, 'no record is past it').toBeGreaterThanOrEqual(4 * FLOOR)
+  expect(changed.slice(near.length).filter(Boolean), 'a record under two pixels is drawn').toEqual([])
 
   await pause(page, false)
   expect(app.errors()).toEqual([])
