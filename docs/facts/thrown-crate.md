@@ -23,7 +23,7 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   (0x464D18 → 0x466170): a fall of 2560 takes 64 frames, 2.56 s.
 - `[gap]` A crate the battle makes on the ground starts 2560 over the ground
   (0x464532), its centre and all, so a CRATE1 falls 2464 and is down on frame 63.
-  Here it starts 2560 over its resting centre, one frame longer.
+  Here it starts 2560 over its resting centre, one frame longer: #1690.
 - `[exe]` **The canopy goes as any breakable does**, in effect 0x3E and no sound, at
   its own spot (0x4A8985 → 0x48D909).
 - `[exe]` **It is still parachuting after that**, until its first touch of anything
@@ -36,7 +36,7 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   carries** (0x466690); after the first touch a full kit gets nothing, as on the
   ground.
 - `[gap]` It turns 0x40 a frame about the vertical until that touch (0x464C16). Here
-  it comes down without turning.
+  it comes down without turning: #1690.
 
 ## Who is thrown, and how hard
 
@@ -117,7 +117,7 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
 - `[gap]` The skip-turn ladder's crate does not hang at the pig in the exe: it is
   lifted 2560 over it and let down by parachute at the top of the same turn, the
   camera on it (0x496FC8, 0x46450D, 0x497376; `skills/crate-makers.md` § The
-  skip-turn ladder): #1667.
+  skip-turn ladder): #1666.
 - `[gap]` Past z +12288 the exe sends it to the far edge: #813.
 - `[gap]` What a blast takes off it, and its own fireball past ±15871 or at no
   points left: #754.
