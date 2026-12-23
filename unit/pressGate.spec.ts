@@ -322,7 +322,7 @@ const scripted = (orders: Order[]): { brain: BrainPort; told: AiFacts['mayAct'][
       answer: () => {
         if (!asked) return null
         asked = false
-        return { order: orders[told.length - 1] ?? { kind: 'watch' }, thought: null, lateDroppable: false }
+        return { order: orders[told.length - 1] ?? { kind: 'watch' }, thought: null, lateDroppable: false, replan: null }
       },
       drop: () => {},
       reset: () => {},
