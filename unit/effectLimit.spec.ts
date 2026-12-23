@@ -134,6 +134,27 @@ test('#807 R1: a stage builds in its own parent\'s slot, and none after it goes 
   expect(own().flatMap((one) => [...one.rings, ...one.smoke])).toEqual([])
 })
 
+test('#807 R1: a child in its own parent\'s slot has the rest of the parent\'s update too', { tag: '@nodata' }, () => {
+  // A bazooka's first frame: a cloud, then a burst of ten puffs of step 3
+  // (`effects/rows.md`, § Row 1).
+  const burst = (kept: number): { ages: number[]; slot: boolean } => {
+    const field = createEffectField(seeded(1))
+    field.blast(at(0), 0x53)
+    const [parent] = field.all()
+    const { slot } = parent
+    numbers(field, kept)
+    field.update(FRAME_SECONDS)
+    const [one] = field.all().filter(({ smoke }) => smoke.length > 0)
+    return { ages: one.smoke.map(({ age }) => age), slot: one.slot === slot }
+  }
+  // One slot is free and goes to the cloud, so the burst is given the parent's.
+  // exe: 0x48A694, effects/self-destroy.md § The rest of the parent's update runs on the
+  // child — two particle passes in the step it is born, that one and its own.
+  expect(burst(48)).toEqual({ ages: Array(10).fill(2 * 3), slot: true })
+  // With room for both it has its own alone.
+  expect(burst(47)).toEqual({ ages: Array(10).fill(3), slot: false })
+})
+
 test('#807 R1: the walk goes on behind an effect destroyed ahead of it', { tag: '@nodata' }, () => {
   const field = createEffectField(seeded(1))
   // A bazooka's: a cloud and a burst on its first frame, five jets on its third

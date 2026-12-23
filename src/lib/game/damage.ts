@@ -14,8 +14,9 @@
 //
 // `[exe]` Its Init lays ONE particle, type 0x23, which is the number itself
 // (0x488E4F; the draw prints it as digits, 0x489DAF): it climbs 10 a frame, is shaken
-// by up to 10 on every axis, three rolls a frame, and lives a hundred frames, four
-// seconds (setter 0x4870F5, 0x48A6D6). A heal's lays a small heart round it too, every
+// by −10..+9 on every axis (y up), three rolls a frame, and lives a hundred frames, four
+// seconds (setter 0x4870F5, 0x48A6D6). The shake's mean is −0.51, so it ends about 950 up
+// and has drifted about 50 toward −x and −z. A heal's lays a small heart round it too, every
 // sixth of its first sixty frames (0x48B92D).
 //
 // Not built, and the remake's own instead: its glyphs and their size, and the hearts,
@@ -32,7 +33,8 @@ import type { Point } from './pose'
 import type { Random } from './random'
 
 /** Type 0x23, the number (setter 0x4870F5). Its colour, 0x6739 = (25,25,25), is written
- * over by the style's (0x487C19, 0x487C73). */
+ * over by the style's (0x487C19, 0x487C73). Its draw does not use the brightness: it fades
+ * by `100 − age` alone (0x489DDE..0x489E06). */
 export const NUMBER_MOTE: MoteKind = {
   type: 0x23,
   size: 1,
@@ -66,7 +68,7 @@ export const HEART_CLIMB = 5
 export const NUMBER_ROOM = 10
 
 /** A heart is laid on every sixth frame up to the sixtieth (0x48B933, 0x48B94A), 100 over
- * the number (0x48B973) and up to 50 off it either way on x and on z. */
+ * the number (0x48B973) and −50..+49 from it on x and on z. */
 export const HEART_EVERY = 6
 export const HEARTS_UNTIL = 60
 export const HEART_OVER = 100

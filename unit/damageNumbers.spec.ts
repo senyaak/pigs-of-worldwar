@@ -47,13 +47,18 @@ test('#807: a number climbs 10 a frame for a hundred frames, shaken by three rol
   expect(field.all()).toEqual([])
 })
 
-test('#807: the shake is up to 10 either way on every axis', { tag: '@nodata' }, () => {
-  const { numbers, frame } = rig(0)
-  numbers.show(AT, 25)
-  frame()
-  const [{ x, y, z }] = numbers.all()
-  // exe: 0x48A6D6..0x48A735 — `(rand() % 1024 · 10 >> 9) − 10`, on the engine's y, up.
-  expect([x, y, z]).toEqual([90, -510 + 10, 190])
+test('#807: the shake is −10..+9 on every axis', { tag: '@nodata' }, () => {
+  const shaken = (roll: number): number[] => {
+    const { numbers, frame } = rig(roll)
+    numbers.show(AT, 25)
+    frame()
+    const [{ x, y, z }] = numbers.all()
+    return [x, y, z]
+  }
+  // exe: 0x48A6D6..0x48A735 — `(rand() % 1024 · 10 >> 9) − 10`, on the engine's y, up:
+  // the lowest roll, 0, and the highest, 1023.
+  expect(shaken(0)).toEqual([100 - 10, -510 + 10, 200 - 10])
+  expect(shaken(1023 / 1024)).toEqual([100 + 9, -510 - 9, 200 + 9])
 })
 
 test('#807: a heal rolls for a heart on every sixth of its first sixty frames', { tag: '@nodata' }, () => {

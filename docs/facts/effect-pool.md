@@ -42,7 +42,22 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   (0x48857D, `effects/self-destroy.md` § Effect 5). The remake goes on with the rings
   there is room for ([exe-fixes.md](exe-fixes.md);
   [#1709](https://github.com/senyaak/pigs-of-worldwar/issues/1709)).
-- `[gap]` **The fifty-first comes later than in the exe**, since the remake does not
+- `[gap]` **A blast without its effect still does its harm.** In the exe the harm of a
+  combat effect (ids 0x42..0x62) is the effect's own: its first update makes the one
+  sweep (0x48A579..0x48A593, 0x489B10), and the damage is a contact the next world step
+  delivers (0x4A8B00; `weapons/fire/phantom-sweep.md`). So with no slot to have, the
+  blast is not built and hurts and throws nobody (0x43533C). Destroyed for its slot
+  before its first update, it harms nobody either. Destroyed after it and before the
+  delivery, it has thrown them and takes no points (0x4A7E8C, 0x4A8BA0). In the remake
+  the blow is worked out apart from the picture (`lib/game/blast.ts`), slot or no slot.
+  No scene that reaches it is known
+  ([#1715](https://github.com/senyaak/pigs-of-worldwar/issues/1715)).
+- `[gap]` **The fifty-first can come sooner than in the exe**: a number floats here over a
+  building set's walls, floors, roofs and stairs, where the exe shows none
+  (0x48D9C2..0x48D9D4), and each holds a slot for its hundred frames. So a barrage on a
+  building leaves fewer slots than in the exe, and its smoke and fire go early
+  ([#1341](https://github.com/senyaak/pigs-of-worldwar/issues/1341)).
+- `[gap]` **It can also come later than in the exe**, since the remake does not
   make every effect the exe does: the muzzle's of every shot first
   ([#1695](https://github.com/senyaak/pigs-of-worldwar/issues/1695)),
   the small ones
@@ -63,17 +78,18 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
 
 ## The damage number, effect 0x35
 
-- `[exe]` **It climbs 10 a frame for a hundred frames, four seconds, shaking by up to 10
-  on every axis.** One particle of type 0x23 (0x488E4F; its setter 0x4870F5: age step 1,
+- `[exe]` **It climbs 10 a frame for a hundred frames, four seconds, shaking by −10..+9
+  on every axis** (y up, 0x48A6D6..0x48A735). The shake's mean is −0.51, so it ends about
+  950 up on average and drifts about 50 toward −x and −z. One particle of type 0x23 (0x488E4F; its setter 0x4870F5: age step 1,
   jitter 10, no gravity), printed as digits by the draw (0x489DAF). Three rolls a frame
   off the battle's stream. It fades in step with its age, to nothing at the end
   (0x489DDE..0x489E06). `lib/game/damage.ts`, `unit/damageNumbers.spec.ts`.
 - `[exe]` **A heal lays a heart round it on every sixth of its first sixty frames**:
-  type 5, 100 over it and up to 50 off to the sides, two rolls for the place
+  type 5, 100 over it and −50..+49 from it on x and on z, two rolls for the place
   (0x48B92D..0x48B9B2, setter 0x486CF3). `[gap]` They are laid and rolled, and not
   drawn: the dashboard draws one heart beside the number (`ui/hud/numbers.ts`). Its
   letters and their size are the remake's too; the exe's are `expltims`' digits,
-  sized by the distance (0x489E50)
+  sized by its age and the distance (0x489CCB..0x489D16, 0x489E7A..0x489EA5)
   ([#1710](https://github.com/senyaak/pigs-of-worldwar/issues/1710)).
 - The beat after a blow waits a second for a number, `NUMBER_WAIT`: the remake's own,
   until #1189 says what the exe waits on. No other wait counts one.

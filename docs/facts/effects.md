@@ -89,7 +89,7 @@
   above), in the setter's grey 0x4210, whatever the row's colour: the draw reads
   the particle's own colour word and tests no bit of it (0x48c62b, 0x489CFA). Its
   channels are `c × 16 × (100 − age) / 256`, 100 of 255 at birth and fading to
-  nothing (0x489CD7..0x489D90), and each frame it is nudged anywhere in ±10 on
+  nothing (0x489CD7..0x489D90), and each frame it is nudged by −10..+9 on
   every axis (`effects/system.md`, § The particle, 0x48a6d6). The jet's colour goes
   onto the child at `[+0xD2]` (0x48c4c8), and the arm copies it into the global
   `[0x537DCC]` (0x48AA87) that type 0x1E's setter takes (0x487043): so behind each
