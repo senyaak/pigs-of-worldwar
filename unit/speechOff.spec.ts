@@ -12,7 +12,7 @@
 
 import { expect, test } from '@playwright/test'
 
-import { sources } from './standInAudio'
+import { openKnobs, sourcesInto } from './standInAudio'
 import type { StandInSource } from './standInAudio'
 import { terrain, terrainBlocks } from './fixture'
 import type { Bone } from '../src/lib/formats/hir'
@@ -29,7 +29,7 @@ import { FIRE_FUSE } from '../src/lib/game/shot'
 import { SKILL } from '../src/lib/game/skills'
 import { createBattleSound } from '../src/renderer/src/audio/battleSound'
 import type { BattleSound } from '../src/renderer/src/audio/battleSound'
-import { setSpeechOn, speechIsOn } from '../src/renderer/src/audio/mixer'
+import { setSpeechOn, speechIsOn, speechOut } from '../src/renderer/src/audio/mixer'
 import { pauseOnEngine } from '../src/renderer/src/audio/pauseLevels'
 import { sarge } from '../src/renderer/src/audio/sarge'
 import { createSpeech } from '../src/renderer/src/audio/speech'
@@ -63,6 +63,10 @@ interface Field {
 }
 
 let up: Field | null = null
+
+/** Every spoken line's source, whoever speaks it. The pause menu clicks at each
+ * press as well, on the effects' bus, once its sample is loaded. */
+const lines = (): StandInSource[] => sourcesInto(speechOut())
 
 /** The app's own press on the pause menu. Its module brings the controller,
  * which hangs itself on `window` as it is imported. */
@@ -155,7 +159,7 @@ const field = async (): Promise<Field> => {
   return made
 }
 
-test.beforeEach(() => setSpeechOn(true))
+test.beforeEach(openKnobs)
 
 test.afterEach(() => {
   if (up !== null) {
@@ -163,7 +167,6 @@ test.afterEach(() => {
     up.instructor.dispose()
     up = null
   }
-  setSpeechOn(true)
   delete (globalThis as unknown as { window?: unknown }).window
 })
 
@@ -185,16 +188,16 @@ test('#1064 R1 with SPEECH off the attack line does not start and the shot goes 
 })
 
 test('#1064 R2 a shot held by its line goes once SPEECH is turned off in the pause, and the line does not come back', { tag: '@nodata' }, async () => {
-  const before = sources.length
+  const before = lines().length
   const one = await field()
   // The turn's opening line, which the attack's cuts.
-  await expect.poll(() => sources.length).toBe(before + 1)
+  await expect.poll(() => lines().length).toBe(before + 1)
   one.fire()
   // UNCHANGED, SPEECH on: the line is up, and the shot waits for all of it.
   expect(one.sound.spoken()).toHaveLength(2)
   expect(one.sound.speakers().size).toBe(1)
-  await expect.poll(() => sources.length).toBe(before + 2)
-  const line = sources[before + 1]
+  await expect.poll(() => lines().length).toBe(before + 2)
+  const line = lines()[before + 1]
   expect(line.playing).toBe(true)
   one.step(LONG_STEPS)
   expect(one.shots(), 'held by the line').toBe(0)
@@ -209,7 +212,7 @@ test('#1064 R2 a shot held by its line goes once SPEECH is turned off in the pau
   // at 0x43A712, so there is nothing to play on, SPEECH on again or not.
   expect(speechIsOn()).toBe(true)
   expect(line.playing).toBe(false)
-  expect(sources).toHaveLength(before + 2)
+  expect(lines()).toHaveLength(before + 2)
   one.step()
   // exe: 0x43DE26, 0x46DBD6 — the cut wrote −1 into the handle.
   expect(one.shots()).toBe(1)
@@ -232,14 +235,14 @@ for (const { who, starts, saying } of [
   }
 ]) {
   test(`#1064 R2 SPEECH turned off in the pause cuts the line of ${who}, and turned on again does not bring it back`, { tag: '@nodata' }, async () => {
-    const before = sources.length
+    const before = lines().length
     const one = await field()
     // The turn's opening line has arrived, so the next source is this speaker's.
-    await expect.poll(() => sources.length).toBe(before + 1)
+    await expect.poll(() => lines().length).toBe(before + 1)
     await starts(one)
-    const made = sources.length
+    const made = lines().length
     expect(made).toBe(before + 2)
-    const line: StandInSource = sources[made - 1]
+    const line: StandInSource = lines()[made - 1]
     expect(line.playing).toBe(true)
     one.speechRow('left')
     // exe: 0x4923EB..0x492406 — any answer of 0x43BB10 but 0 cuts the current
@@ -249,7 +252,7 @@ for (const { who, starts, saying } of [
     one.close()
     // exe: 0x43A712..0x43A754 — nothing current, nothing played on.
     expect(line.playing).toBe(false)
-    expect(sources).toHaveLength(made)
+    expect(lines()).toHaveLength(made)
     expect(saying(one)).toBe(false)
   })
 }
