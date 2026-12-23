@@ -141,14 +141,9 @@ export const throwStreamer = (at: Point, random: Random): Streamer => {
   return { slots, lead, at: { ...at }, trail: STREAMER_TRAIL }
 }
 
-/**
- * Effect 0x03's Init (0x48831D): the count, then each child in turn, each
- * rolling its own launch — the order the exe draws them in.
- */
-export function throwStreamers(at: Point, random: Random): Streamer[] {
-  const count = roll(random, STREAMERS_SPREAD) + STREAMERS_FEWEST
-  return Array.from({ length: count }, () => throwStreamer(at, random))
-}
+/** How many children effect 0x03's Init throws (0x48831D), rolled ahead of the first:
+ * each is then built in turn and rolls its own launch, the order the exe draws them in. */
+export const streamerCount = (random: Random): number => roll(random, STREAMERS_SPREAD) + STREAMERS_FEWEST
 
 /**
  * One exe frame of a child, in `Effect::Update`'s order: the arm first
@@ -171,6 +166,12 @@ export function advanceStreamer(one: Streamer, random: Random): void {
     layParticle(one, still(one.trail, { x: (was.x + now.x) / 2, y: (was.y + now.y) / 2, z: (was.z + now.z) / 2 }))
     layParticle(one, still(one.trail, now))
   }
+  stepStreamer(one, random)
+}
+
+/** …and the pass alone: what a jet built in its own parent's slot has of that parent's
+ * update (lib/game/effects.ts, `advanceEffect`). */
+export function stepStreamer(one: Streamer, random: Random): void {
   for (let i = 0; i < one.slots.length; i++) {
     const mote = one.slots[i]
     if (mote === null) continue
