@@ -17,8 +17,8 @@
 // touched on its top at under 25 a frame, the pig stops and is lifted out of it. The crate
 // has no box in the flight's world nor in the walking one (#1226), so a faster pig flies
 // through it where it bounces in the exe (0x411620, `movement/pig-contact.md`), a crate
-// taken turns nobody aside, and a pig put on top is on the ground again when its own turn
-// is played.
+// taken turns nobody aside, and a pig put on top is on the ground again with
+// the first step its own turn is played.
 
 import { frameStart } from '../airStep'
 import { BOUNCE_CUTOFF } from '../ballistics'

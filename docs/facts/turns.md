@@ -205,12 +205,13 @@
     a crate the pig takes the crate with it on the first step
     ([thrown-crate.md](thrown-crate.md) § Who takes it). One with fifteen skills is refused
     it: at the second step's end it moves at 9.9, under 25, so it settles there and is lifted
-    clear, 180 up, on top of the crate (0x4711D8, 0x4798B0). One hop, and the turn goes on. `[gap]` When its own turn is
-    played it stands on the ground in the crate again, and hops up at the end: #1226.
+    clear, 180 up, on top of the crate (0x4711D8, 0x4798B0). One hop, and the turn goes on. It is
+    up there at its own card too. `[gap]` With the first step it is played it stands on the
+    ground in the crate again, and hops up at the end: #1226.
     `[gap]` Dead under the middle of a drum or a building, or a computer's full pig under
     that of a promotion point, the pig is thrown down and lies in it again, and the turn does
-    not end; what the exe makes of that is not read (senyaak/pigs-disasm#1082, its fourth
-    question).
+    not end; #1811, which waits for the reading of what the exe makes of it
+    (senyaak/pigs-disasm#1082, its fourth question).
   - **Never moved**: a pig dead or dying, hidden, inside something or on its way out,
     or not yet on the field (0x47D857..0x47D89B). Nobody is hurt by it.
 

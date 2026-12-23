@@ -418,6 +418,8 @@ test.describe('a pig dead in the middle of a crate (#1799)', () => {
         one.step(2)
         one.endTurn()
         one.until(`turn ${turn + 2} over`, () => game.currentPig !== now)
+        // …and is seen up there at its own card, whose picture is the walk's own.
+        if (game.currentPig === pig) expect(engine.battle.view().loco.y).toBeCloseTo(pig.position.y, 6)
         if (turn === 0) expect(flings(heard, pig)).toHaveLength(1)
         expect(-pig.position.y).toBeCloseTo(52.3 + 128, 1)
       }

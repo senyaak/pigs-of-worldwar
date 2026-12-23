@@ -11,6 +11,8 @@ import { expect, test } from '@playwright/test'
 
 import type { MapObject } from '../src/lib/formats/pog'
 import { fromExeSpeed } from '../src/lib/game/ballistics'
+import type { BattleCore } from '../src/lib/game/battle/core'
+import { footingAt } from '../src/lib/game/battle/handover'
 import { NO_BODY } from '../src/lib/game/body'
 import { crateWorldOf } from '../src/lib/game/crateWorld'
 import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
@@ -238,6 +240,23 @@ test.describe('a pig in the air and a crate that lies (#1799)', () => {
       // exe: 0x4714E7..0x47150C — clip 10, once.
       expect(down).toEqual([expect.objectContaining({ once: true })])
     }
+  })
+
+  test('…and where it rests is its footing at its own card, while the crate is there', { tag: '@nodata' }, () => {
+    const one = field([weaponCrate()])
+    const { query, scenery, airDrops, indoors } = one.engine
+    const core = { query, scenery, airDrops, indoors } as unknown as BattleCore
+    // exe: 0x47D9CD — held up while its box 32 lower meets something: 30 over the top is, 40 is not.
+    for (const [over, held] of [[30, true], [40, false]] as const) {
+      const y = -(2 * HALF + over)
+      Object.assign(one.other.position, { x: 0, y, z: 0 })
+      expect(footingAt(core, one.other).y, `${over} over it`).toBeCloseTo(held ? y : 0, 6)
+    }
+    Object.assign(one.other.position, { x: 0, y: 20, z: 0 })
+    expect(footingAt(core, one.other).y, 'the ground, never under it').toBeCloseTo(0, 6)
+    Object.assign(one.other.position, { x: 0, y: -(2 * HALF + 30), z: 0 })
+    scenery.lose(CRATE)
+    expect(footingAt(core, one.other).y, 'the crate gone').toBeCloseTo(0, 6)
   })
 
   test('…and its flight ends where the pig is put, for a beat that goes on from the flight', { tag: '@nodata' }, () => {
