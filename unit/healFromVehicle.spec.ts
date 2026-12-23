@@ -27,7 +27,7 @@ import { setDownInPlace } from '../src/lib/game/hullSetDown'
 import { colliderPose } from '../src/lib/game/hullCollider'
 import { hullBoxOf } from '../src/lib/game/hullBody'
 import { choosableIn } from '../src/lib/game/indoors'
-import { amountOf } from '../src/lib/game/inventory'
+import { amountOf, give } from '../src/lib/game/inventory'
 import { lobCentre } from '../src/lib/game/lobFlight'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import { mountCentre } from '../src/lib/game/mountCentre'
@@ -399,6 +399,19 @@ test.describe('#867 R4: the MEDIC DART and the MEDICINE BALL from a vehicle', ()
     expect(one.hull.tilt).toBe(DEGREES_45)
     one.press()
     expect(wayOf(one.dart()).climb).toBeCloseTo(raised, 4)
+  })
+
+  test('a pig brought up with the ball in hand has it out, and the gun up', { tag: '@nodata' }, () => {
+    const one = scene({})
+    one.seat(one.medic)
+    give(one.medic.carrying, SKILL.MEDICINE_BALL, 2)
+    one.medic.holding = SKILL.MEDICINE_BALL
+    // As the console's `pow.give` and a training step do: the hand is handed over
+    // whole, so the hands see no change in it.
+    one.engine.battle.focus(one.medic)
+    one.step()
+    // exe: 0x469228..0x469250 — a weapon out in the seat has the turret at 45°.
+    expect(one.hull.tilt).toBe(DEGREES_45)
   })
 
   /** The medic's next turn, the enemy's cut short. */
