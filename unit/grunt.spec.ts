@@ -1586,8 +1586,9 @@ test('#830 R3: the late drop’s ball is lobbed at the friend whoever stands nea
  * is carried out a step after the think. */
 const REFUSED_CRATE = { x: 0, y: 0, z: -1024, skill: SKILL.SNIPER_RIFLE, amount: 5 }
 
-/** The order of the step after the think: `before` as the think saw it, the
- * crate's plan dropped, and `after` as the next plan's arm finds it. */
+/** The order of the arm after the think: `before` as the think saw it, the
+ * crate's plan dropped, and `after` as the next plan's arm finds it, the step
+ * its moved target re-plans between them (#1012 below). */
 const stepAfterThink = (
   brain: ReturnType<typeof createGruntBrain>,
   before: Parameters<typeof world>[0],
@@ -1596,6 +1597,8 @@ const stepAfterThink = (
   const shipped = { patches: SHIPPED_PATCHES, crates: [REFUSED_CRATE] }
   brain.decide(world({ ...before, ...shipped }))
   expect(brain.explain?.()?.rung).toBe('crate-no-path')
+  expect(brain.decide(world({ ...after, ...shipped }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('replan')
   return brain.decide(world({ ...after, ...shipped }))
 }
 
@@ -1605,10 +1608,10 @@ test('#830 R2: the height is the friend’s as the ball is aimed, not as the thi
   // (0x445A34..0x445A57).
   const foes = [foe({ x: 800, z: 4100 }), foe({ z: 12000 })]
   const before = { ...BALL_SCENE, foes }
-  const after = { ...before, friends: [{ ...BALL_FRIEND, y: -900 }] }
+  const after = { ...before, friends: [{ ...BALL_FRIEND, y: -600 }] }
   const aim = aimOf(stepAfterThink(createGruntBrain(), before, after))
   const middle = { x: 400, z: 3550 }
-  expect(aim).toMatchObject({ skill: SKILL.MEDICINE_BALL, ...ballAt(after, { ...middle, y: -900 }) })
+  expect(aim).toMatchObject({ skill: SKILL.MEDICINE_BALL, ...ballAt(after, { ...middle, y: -600 }) })
   expect(aim.bearing).toBe(950)
   // The search answers another throw for the height the think saw.
   expect(ballAt(after, { ...middle, y: BALL_FRIEND.y }).charge).not.toBe(aim.charge)
@@ -1633,15 +1636,15 @@ test('#830: a shot with no point is aimed at its target’s body as it stands on
 
 test('#830: a target that died since the think is aimed at where its body last stood', { tag: '@nodata' }, () => {
   // exe: ai/dying-target.md § The executor and its arms — a target that has
-  // died is still aimed at, where its body came to rest (0x468232). A second
-  // crate refused puts a step between its move and the aim.
+  // died is still aimed at, where its body came to rest (0x468232). It dies
+  // on the step after its move was seen.
   for (const gone of [false, true]) {
     const brain = createGruntBrain()
-    const seen = { ...RIFLE_AFTER, patches: SHIPPED_PATCHES, crates: [REFUSED_CRATE, { ...REFUSED_CRATE, z: -2048 }] }
-    for (const step of [{ ...seen, foes: RIFLE_BEFORE.foes }, seen]) {
-      brain.decide(world(step))
-      expect(brain.explain?.()?.rung).toBe('crate-no-path')
-    }
+    const seen = { ...RIFLE_AFTER, patches: SHIPPED_PATCHES, crates: [REFUSED_CRATE] }
+    brain.decide(world({ ...seen, foes: RIFLE_BEFORE.foes }))
+    expect(brain.explain?.()?.rung).toBe('crate-no-path')
+    brain.decide(world(seen))
+    expect(brain.explain?.()?.rung).toBe('replan')
     expect(aimOf(brain.decide(dying(world(seen), FOE_IDS, gone)))).toMatchObject(RIFLE_AT_MOVED)
   }
 })
@@ -1684,7 +1687,10 @@ test('#830: a charge goes by its target’s body as it stands too', { tag: '@nod
   const charge = { ...LAYER, crates: [REFUSED_CRATE], tiles: (tx: number, tz: number) => (tz <= 31 ? 0x80 : 0) }
   brain.decide(world({ ...charge, foes: [foe({ z: 3000 })] }))
   expect(brain.explain?.()?.rung).toBe('crate-no-path')
-  expect(walkEnd(brain.decide(world({ ...charge, foes: [foe({ x: 1000, z: 3500 })] })))).toEqual({ end: { x: 1000, z: 3500 }, radius: 340 })
+  const moved = world({ ...charge, foes: [foe({ x: 1000, z: 3500 })] })
+  brain.decide(moved)
+  expect(brain.explain?.()?.rung).toBe('replan')
+  expect(walkEnd(brain.decide(moved))).toEqual({ end: { x: 1000, z: 3500 }, radius: 340 })
 })
 
 /**
@@ -3795,4 +3801,177 @@ test('#1295 R1: a scout, sniper or spy with no gun shot to take hides, and the e
   const brain = createGruntBrain()
   expect(brain.decide({ ...scene, field: scene.field.map(hiding(FOE_IDS)) })).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
   expect(brain.explain?.()?.candidates).toEqual([])
+})
+
+// **#1012: A TARGET WHOSE BODY HAS MOVED** (exe: ai/kind-10000-inside.md § The
+// re-plan 0x444237): the executor re-thinks before any arm runs.
+
+/** The kinds of the last decision's list, each once. */
+const kindsOf = (brain: ReturnType<typeof createGruntBrain>): Kind[] => [
+  ...new Set((brain.explain?.()?.candidates ?? []).map((one) => one.kind))
+]
+
+const REPLANNED: { name: string; kind: Kind; scene: Parameters<typeof world>[0] }[] = [
+  { name: 'a shot', kind: Kind.Shot, scene: { ...FAR, foes: [foe({ z: 9000 })] } },
+  { name: 'a blow', kind: Kind.Blow, scene: { carrying: [{ skill: SKILL.BAYONET, amount: UNLIMITED }], foes: [foe({ z: 1000 })] } },
+  { name: 'a charge', kind: Kind.Special, scene: { ...LAYER, foes: [foe({ z: 3000 })] } },
+  { name: 'a crate', kind: Kind.Crate, scene: { crates: [{ ...REFUSED_CRATE }], foes: [foe({ z: 3000 })] } }
+]
+
+for (const { name, kind, scene } of REPLANNED) {
+  test(`#1012 R1: carrying out ${name}, the target moved is thought about again on that kind alone, and no arm runs`, { tag: '@nodata' }, () => {
+    const brain = createGruntBrain()
+    brain.decide(world(scene))
+    expect(brain.explain?.()?.chose?.kind).toBe(kind)
+    const [target] = world(scene).foes
+    const moved = world({ ...scene, foes: [{ ...target, x: target.x + 700 }] })
+    // exe: ai/kind-10000-inside.md § The re-plan, 0x4441B6..0x44423C — the new
+    // place is stored, the re-think 0x444740 is asked with the plan's kind and
+    // its answer returned: the step answers nothing.
+    expect(brain.decide(moved)).toEqual({ kind: 'watch' })
+    expect(brain.explain?.()?.rung).toBe('replan')
+    expect(kindsOf(brain)).toEqual([kind])
+    // The words are the new place now: the next call is the arm's.
+    brain.decide(moved)
+    expect(brain.explain?.()?.rung).not.toBe('replan')
+  })
+}
+
+test('#1012 R1, R3: the place is compared whole, each axis cut toward zero', { tag: '@nodata' }, () => {
+  // exe: 0x444154..0x4441B0 — x, y and z, each made whole by 0x4AE390, which
+  // cuts toward zero on both sides of it.
+  const blade = { carrying: [{ skill: SKILL.BAYONET, amount: UNLIMITED }] }
+  const at = { x: -10.2, y: -20.5, z: 1000.3 }
+  const rungAt = (to: Partial<typeof at>): string | undefined => {
+    const brain = createGruntBrain()
+    brain.decide(world({ ...blade, foes: [foe(at)] }))
+    brain.decide(world({ ...blade, foes: [foe({ ...at, ...to })] }))
+    return brain.explain?.()?.rung
+  }
+  // The body is 160 over the soles, up-positive: 180.5.
+  for (const same of [{}, { x: -10.9 }, { x: -10 }, { y: -20 }, { y: -20.9 }, { z: 1000.9 }]) {
+    expect(rungAt(same), JSON.stringify(same)).not.toBe('replan')
+  }
+  for (const off of [{ x: -11 }, { x: -9.9 }, { y: -21 }, { y: -19.9 }, { z: 1001 }, { z: 999.9 }]) {
+    expect(rungAt(off), JSON.stringify(off)).toBe('replan')
+  }
+})
+
+test('#1012 R1: the reset clears the aimed flag, so the arm draws its aim error again', { tag: '@nodata' }, () => {
+  // exe: 0x4443EA clears `[ai+0x111]`; the aim step then calls the aim error
+  // 0x446DF0 again (0x446D8B).
+  let high = false
+  const scene = { carrying: [{ skill: SKILL.GRENADE, amount: UNLIMITED }], roll: () => (high ? 1 : 0) }
+  const brain = createGruntBrain()
+  const first = aimOf(handsTo(brain, { ...scene, foes: [foe({ z: 3000 })] }))
+  high = true
+  const moved = world({ ...scene, foes: [foe({ z: 3001 })] })
+  brain.decide(moved)
+  expect(brain.explain?.()?.rung).toBe('replan')
+  expect(aimOf(afterWalk(brain, moved)).bearing).not.toBe(first.bearing)
+})
+
+test('#1012 R1: a walk to shoot cut by the re-plan is still to be walked', { tag: '@nodata' }, () => {
+  // exe: 0x447D7A — `[ai+0x47C]`, the shot's walk made, is set at its end, so
+  // the plan made while it was still out walks.
+  const brain = createGruntBrain()
+  const open = { cells: OPEN_CELLS }
+  expect(brain.decide(world({ ...open, foes: [foe({ z: 9000 })] })).kind).toBe('walkPath')
+  const moved = world({ ...open, foes: [foe({ x: 700, z: 9000 })] })
+  brain.decide(moved)
+  expect(brain.explain?.()?.rung).toBe('replan')
+  expect(brain.decide(moved).kind).toBe('walkPath')
+})
+
+test('#1012 R1: an enemy that no longer gives the plan’s kind has the turn given up', { tag: '@nodata' }, () => {
+  // exe: 0x444774..0x4447D9 — an empty list on an enemy gives up with 1:
+  // SKIP TURN. A blow is listed only within its reach of the scorer, so the
+  // foe is carried off across the map.
+  const blade = { carrying: [{ skill: SKILL.BAYONET, amount: UNLIMITED }] }
+  const brain = createGruntBrain()
+  brain.decide(world({ ...blade, foes: [foe({ z: 1000 })] }))
+  const off = world({ ...blade, foes: [foe({ x: 15000, z: 15000 })] })
+  brain.decide(off)
+  expect(brain.explain?.()).toMatchObject({ rung: 'replan', candidates: [] })
+  expect(brain.replan()).toBeNull()
+  expect(brain.decide(off)).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+})
+
+test('#1012 R2: with FIRE pressed for the plan nothing re-plans', { tag: '@nodata' }, () => {
+  // exe: 0x444110..0x44412E — byte `[ai+0x458]` or `[ai+0x45C]` set. A grenade
+  // let go counts `[ai+0x45C]` (0x448E69); a charge laid its own (0x44638C).
+  const lob = { carrying: [{ skill: SKILL.GRENADE, amount: 3 }], foes: [foe({ z: 3000 })] }
+  const thrower = createGruntBrain()
+  expect(shot(handsTo(thrower, lob))).toBe(SKILL.GRENADE)
+  expect(thrower.replan(), 'not pressed yet').toEqual({ id: FOE_IDS, at: { x: 0, y: 160, z: 3000 } })
+  thrower.decide(world({ ...lob, foes: [foe({ x: 700, z: 3000 })], previous: 'done' }))
+  expect(thrower.explain?.()?.rung).toBe('second-press')
+  expect(thrower.replan()).toBeNull()
+  // An unaimed weapon's press leaves the byte `[ai+0x458]` set (0x448EA0).
+  const gun = { foes: [foe({ z: 3000 })] }
+  const shooter = createGruntBrain()
+  expect(shot(handsTo(shooter, gun))).toBe(SKILL.RIFLE)
+  shooter.decide(world({ foes: [foe({ x: 700, z: 3000 })], previous: 'done' }))
+  expect(shooter.explain?.()?.rung).not.toBe('replan')
+  expect(shooter.replan()).toBeNull()
+  const layer = layingBy()
+  layer.decide(world({ ...LAYER, at: LAID_AT, holding: SKILL.TNT, foes: [foe({ x: 700, z: 3000 })] }))
+  expect(layer.explain?.()?.rung).toBe('lay-step-back')
+})
+
+test('#1012 R2: with no target nothing re-plans', { tag: '@nodata' }, () => {
+  // exe: 0x444110 — `[ai+0x3C4]` null; the picker's words are then −1 each
+  // (0x449454..0x449467).
+  const scene = world({ crates: [{ ...REFUSED_CRATE }], foes: [foe()] })
+  const brain = createGruntBrain()
+  const unseen = { ...scene, field: scene.field.map(hiding(FOE_IDS)) }
+  for (let step = 0; step < 3; step++) {
+    brain.decide(unseen)
+    expect(brain.explain?.()?.rung).not.toBe('replan')
+    expect(brain.replan()).toBeNull()
+  }
+})
+
+test('#1012 R3: with the target where it was the arm runs', { tag: '@nodata' }, () => {
+  // exe: 0x4441B0 — the three equal, on to the kind's arm.
+  const brain = createGruntBrain()
+  brain.decide(world(FAR))
+  expect(brain.explain?.()?.rung).toBe('walk-to-shoot')
+  expect(brain.decide(world({ ...FAR, previous: 'done' })).kind).toBe('shoot')
+})
+
+test('#1012: a swim to the shore is not watched, and the late drop leaves the words as they were', { tag: '@nodata' }, () => {
+  // exe: 0x44153D..0x441554 — in state 2 the step answers nothing, so no
+  // executor is called.
+  const swimmer = createGruntBrain()
+  swimmer.decide(world(FAR))
+  expect(swimmer.replan()).not.toBeNull()
+  swimmer.decide(world({ ...FAR, swimming: true }))
+  expect(swimmer.explain?.()?.rung).toBe('shore')
+  expect(swimmer.replan()).toBeNull()
+  // exe: 0x4416B4..0x4416CB — the late drop re-thinks on 0x20000 and returns
+  // before the executor; the call after it finds the target off the words.
+  const late = createGruntBrain()
+  late.decide(world({ ...FAR, timeLeft: 30 }))
+  const moved = world({ ...FAR, foes: [foe({ x: 700, z: 9000 })], timeLeft: 5 })
+  late.decide(moved)
+  expect(late.explain?.()?.rung).toBe('late')
+  late.decide(moved)
+  expect(late.explain?.()?.rung).toBe('replan')
+  expect(kindsOf(late)).toEqual([Kind.Stand])
+})
+
+test('#1012: the give-up’s last step takes its list’s head back without its place, so that plan is thought twice', { tag: '@nodata' }, () => {
+  // exe: 0x44A0AF — the head put in as the target with no write of the words,
+  // which are the last listed pig's (0x44A91E..0x44A972): the next call finds
+  // them off and re-thinks on 0x20000. Two foes past the rifle's reach.
+  const far = world({ foes: [foe({ z: 12000 }), foe({ x: 900, z: 12500 })], cells: OPEN_CELLS, patches: SHIPPED_PATCHES })
+  const brain = createGruntBrain()
+  const lists: { rung: string | undefined; kinds: Kind[] }[] = []
+  for (let step = 0; step < 20; step++) {
+    const order = brain.decide(far)
+    lists.push({ rung: brain.explain?.()?.rung, kinds: kindsOf(brain) })
+    if (order.kind === 'hold') break
+  }
+  expect(lists.filter((one) => one.rung === 'replan')).toEqual([{ rung: 'replan', kinds: [Kind.Stand] }])
 })

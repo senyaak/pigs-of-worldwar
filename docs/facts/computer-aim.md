@@ -185,7 +185,8 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
 - The draws come from the brain's own stream, seeded off the battle's seed
   (`lib/game/ai.ts`, `roll`), never `Math.random`
   ([code-layout.md](code-layout.md)). The error is rolled once a turn for the
-  weapon it is rolled for.
+  weapon it is rolled for, and again after a re-plan on a target that moved
+  ([computer-plan.md](computer-plan.md) § When the target has moved).
 
 ## The second press
 

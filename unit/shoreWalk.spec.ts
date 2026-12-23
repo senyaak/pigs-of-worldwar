@@ -194,7 +194,7 @@ const battle = (orders: Order[], far = false): { game: Game; asked: AiFacts[]; s
     },
     answer() {
       if (order === null) return null
-      const decision = { order, thought: null, lateDroppable: false }
+      const decision = { order, thought: null, lateDroppable: false, replan: null }
       order = null
       return decision
     },
@@ -216,7 +216,7 @@ const battle = (orders: Order[], far = false): { game: Game; asked: AiFacts[]; s
           post(message) {
             if (message.kind !== 'ask') return
             asked.push(message.facts)
-            post.push({ kind: 'order', id: message.id, order: orders.shift() ?? { kind: 'watch' }, thought: null, lateDroppable: false })
+            post.push({ kind: 'order', id: message.id, order: orders.shift() ?? { kind: 'watch' }, thought: null, lateDroppable: false, replan: null })
           },
           onMessage(take) {
             hear = take

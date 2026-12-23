@@ -39,6 +39,7 @@ import type { Fallback } from './fallbackSpot'
 import type { Obstacle } from './obstacles'
 import type { Kind } from './lister'
 import type { PathField } from './pathField'
+import type { WatchedTarget } from './replan'
 
 /** A pig as the brain SEES one — a position and a health bar, which is what
  * the screen shows a player about anybody else's pig. `y` is the SOLES,
@@ -398,6 +399,13 @@ export interface Brain {
    * gate (lib/game/battle/machine.ts; `ai/late-drop.md` § The gate).
    */
   lateDroppable(): boolean
+  /**
+   * The target whose moving would re-plan the plan the last decision left, and
+   * where it stood, or null when nothing would: no plan, no target, or FIRE
+   * pressed (`[ai+0x458]`, `[ai+0x45C]`). The seat cuts an order still going when
+   * that pig has moved (lib/game/battle/machine.ts; lib/game/replan.ts).
+   */
+  replan(): WatchedTarget | null
   /** A new turn: forget the old one. The battle calls it on every handover. */
   reset(): void
 }

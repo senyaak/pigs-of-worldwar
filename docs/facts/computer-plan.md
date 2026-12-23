@@ -154,6 +154,38 @@ of each, and the order they are tried in. Whom it goes for is
   and only then skips (`ai/inside.md` § A failed plan, and the give-up, step
   3, 0x44A042..0x44A0B5). `giveUpTarget` in `lib/game/grunt.ts`.
 
+## When the target has moved
+
+`lib/game/replan.ts`, the re-plan in `lib/game/grunt.ts` and `targetMoved` in
+`lib/game/battle/machine.ts`. Pinned by `unit/grunt.spec.ts`,
+`unit/replanSeat.spec.ts` and `unit/machineSeat.spec.ts` (#1012).
+
+- `[exe]` **A target that moves is thought about again, before any arm runs**
+  (`ai/kind-10000-inside.md` § The re-plan 0x444237, 0x444110..0x444243). The
+  computer keeps its target's body as three whole numbers, each axis cut toward
+  zero (0x4AE390). When any differs it stores the new place, thinks again on its
+  plan's own kind and nothing else, and does nothing more on that frame. Every
+  kind of plan does it. A target inside a mount moves with the mount.
+- `[exe]` Not once FIRE is pressed for the plan, and not without a target
+  (0x444110, 0x444118, 0x444126). A target dead and off the field lies still,
+  so nothing re-plans (`ai/dying-target.md`). The late drop comes first on its
+  frame (0x4416B4..0x4416CB) and stores no place.
+- `[exe]` The re-think is the ordinary one: the step-back coin is drawn again
+  and the weapon's error with the next aim (0x4443EA, 0x446D8B). With nothing of
+  that kind left, a friend is traded for the first enemy and the whole think
+  runs on the next frame; on an enemy the turn is given up
+  (0x444774..0x4447D9). A crate's plan counts its crates as priced a second
+  time, since a re-think does not clear that count (`[ai+0x4E8]`).
+- `[exe]` The picker and the give-up's next target store the place too
+  (0x449178, 0x44A91E). **The give-up's last step does not** when it takes the
+  head of its enemy list back (0x44A0AF): unless that is the pig it had last,
+  the frame after it thinks the late drop's plan over once more. In the shipped
+  game, where walks are refused, that is most turns.
+- The exe asks once each frame of 40 ms. The seat does the same while the target
+  moves: an order still going is cut, and neither the re-plan nor the arm after
+  it waits out the mull. A swim to the shore is not cut: the exe's pig is in
+  state 2 there and the executor is not called (0x44153D..0x441554).
+
 ## The price of the late drop's list
 
 `lib/game/standPrice.ts`, the scorer's kind 0x20000 read whole

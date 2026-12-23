@@ -41,6 +41,7 @@ import type { ObstaclePose } from './obstacles'
 import type { SearchClock } from './searchClock'
 import type { Order } from './orders'
 import type { MapObject } from '../formats/pog'
+import type { WatchedTarget } from './replan'
 
 /** An order, and the account of how it was reached — for the telemetry line
  * the seat writes. Nothing in the engine reads the account. */
@@ -51,6 +52,9 @@ export interface Decision {
    * (`Brain['lateDroppable']`): what the seat reads to cut an order still
    * going (lib/game/battle/machine.ts). */
   lateDroppable: boolean
+  /** The brain's half of the re-plan's gate, the same way
+   * (`Brain['replan']`). */
+  replan: WatchedTarget | null
 }
 
 /**
@@ -109,7 +113,12 @@ export function localBrain(brain: Brain, ground: AiGround, roll: () => number, c
   return {
     ask(facts) {
       const order = brain.decide({ ...facts, ...oraclesFor(ground, facts, roll, clock) })
-      pending = { order, thought: brain.explain?.() ?? null, lateDroppable: brain.lateDroppable() }
+      pending = {
+        order,
+        thought: brain.explain?.() ?? null,
+        lateDroppable: brain.lateDroppable(),
+        replan: brain.replan()
+      }
     },
     answer() {
       const held = pending
@@ -173,7 +182,7 @@ export type BrainRequest =
   | { kind: 'close' }
 
 /** …and what comes back. */
-export type BrainReply = { kind: 'order'; id: number; order: Order; thought: Thought | null; lateDroppable: boolean }
+export type BrainReply = { kind: 'order'; id: number } & Decision
 
 /** The pipe, whatever it is made of. */
 export interface BrainTransport {
@@ -203,7 +212,12 @@ export function remoteBrain(
   transport.onMessage((message) => {
     if (message.kind !== 'order' || message.id !== outstanding) return
     outstanding = 0
-    pending = { order: message.order, thought: message.thought, lateDroppable: message.lateDroppable }
+    pending = {
+      order: message.order,
+      thought: message.thought,
+      lateDroppable: message.lateDroppable,
+      replan: message.replan
+    }
   })
   transport.post(setup)
   return {

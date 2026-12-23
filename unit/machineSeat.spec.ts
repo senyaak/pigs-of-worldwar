@@ -15,6 +15,7 @@ import type { Pig } from '../src/lib/game/game'
 import type { Order } from '../src/lib/game/orders'
 import type { Decision } from '../src/lib/game/brainPort'
 import { SKILL } from '../src/lib/game/skills'
+import type { WatchedTarget } from '../src/lib/game/replan'
 
 interface Seat {
   core: BattleCore
@@ -24,6 +25,9 @@ interface Seat {
   /** The acting pig: what it holds. */
   pig: Pig
 }
+
+/** The id of the one other pig of the core below. */
+const TARGET = 7
 
 const seat = (over: {
   starting?: boolean
@@ -43,9 +47,23 @@ const seat = (over: {
   riding?: boolean
   /** A shot's press is in its fuse. */
   fuse?: boolean
+  /** The target the brain watches, and where the pig with that id stands. */
+  replan?: WatchedTarget | null
+  stands?: { x: number; y: number; z: number }
+  /** The target is off the map: dead and gone. */
+  dead?: boolean
+  /** The running order has come to FIRE. */
+  fired?: boolean
 }): Seat => {
   const did = { begun: 0, resets: 0, steps: 0, asks: 0 }
+  const target = {
+    id: TARGET,
+    gone: over.dead ?? false,
+    position: over.stands ?? { x: 0, y: 0, z: 0 }
+  }
   const game = {
+    players: [{ pigs: [target] }],
+    waiting: (): boolean => false,
     starting: over.starting ?? false,
     timeLeft: over.timeLeft ?? 60,
     beginTurn(): boolean {
@@ -74,7 +92,8 @@ const seat = (over: {
       },
       take: (): void => {},
       outcome: (): null => null,
-      refusal: (): null => null
+      refusal: (): null => null,
+      fired: (): boolean => over.fired ?? false
     },
     brain: {
       drop: (): void => {},
@@ -90,6 +109,10 @@ const seat = (over: {
       mullSeconds: 0,
       lastOrder: over.lastOrder ?? null,
       lateDroppable: over.lateDroppable ?? true,
+      replan: over.replan ?? null,
+      armOwed: false,
+      askedOn: null,
+      clock: 0,
       spent: false,
       climbing: null,
       leaving: null
@@ -163,7 +186,7 @@ test('R1: the gate stays shut with something in hand, in the water, or the brain
 })
 
 test('the brain’s half of the gate comes with each decision', { tag: '@nodata' }, () => {
-  const answer: Decision = { order: { kind: 'watch' }, thought: null, lateDroppable: false }
+  const answer: Decision = { order: { kind: 'watch' }, thought: null, lateDroppable: false, replan: null }
   const { core, pig } = seat({ lateDroppable: true, answer })
   takeAnswer(core, pig, 0.04)
   expect(core.state.lateDroppable).toBe(false)
@@ -212,4 +235,31 @@ test('#440: while the machine’s own jetpack is going the seat does not mull', 
   expect(jetGoing(rifle.core, rifle.pig)).toBe(false)
   const idle = seat({})
   expect(jetGoing(idle.core, idle.pig)).toBe(false)
+})
+
+/** The target at the origin when its place was stored: the body 160 over the
+ * soles. */
+const WATCHED: WatchedTarget = { id: TARGET, at: { x: 0, y: 160, z: 0 } }
+
+test('#1012 R2, R3: the order goes on with FIRE pressed, no target watched, the target still, or dead', { tag: '@nodata' }, () => {
+  // exe: 0x444110..0x4441B0; a pig in state 8 keeps its body where it is
+  // (ai/dying-target.md, 0x468232).
+  const moved = { x: 1, y: 0, z: 0 }
+  for (const over of [
+    { replan: WATCHED, stands: moved, fired: true },
+    { replan: null, stands: moved },
+    { replan: WATCHED, stands: { x: 0.9, y: -0.9, z: -0.9 } },
+    { replan: WATCHED, stands: moved, dead: true }
+  ]) {
+    const { core, did, pig } = seat({ busy: true, lastOrder: 'walkPath', ...over })
+    machineStep(core, pig, 1 / 60)
+    expect(did, JSON.stringify(over)).toEqual({ begun: 0, resets: 0, steps: 1, asks: 0 })
+  }
+})
+
+test('#1012: the late drop comes before the re-plan', { tag: '@nodata' }, () => {
+  // exe: 0x44165C..0x4416CB, before the executor's call at 0x4416D6.
+  const { core, did, pig } = seat({ busy: true, lastOrder: 'walkPath', timeLeft: 5, replan: WATCHED, stands: { x: 1, y: 0, z: 0 } })
+  machineStep(core, pig, 1 / 60)
+  expect(did).toEqual({ begun: 0, resets: 1, steps: 0, asks: 0 })
 })

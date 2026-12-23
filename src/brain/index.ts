@@ -139,7 +139,8 @@ function answer(ask: Extract<BrainRequest, { kind: 'ask' }>, seat: Seated): void
     id: ask.id,
     order,
     thought: seat.brain.explain?.() ?? null,
-    lateDroppable: seat.brain.lateDroppable()
+    lateDroppable: seat.brain.lateDroppable(),
+    replan: seat.brain.replan()
   })
 }
 
