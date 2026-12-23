@@ -70,6 +70,7 @@ import type { GroundMarkImages } from './groundMarkArt'
 import { createHoofPuffArt } from './hoofPuffs'
 import { createColouredPuffArt } from './colouredPuffArt'
 import { createHurtSmokeArt } from './hurtSmokeArt'
+import { createChimneySmokeArt } from './chimneySmokeArt'
 import { createTargetMarkerArt } from './targetMarkerArt'
 import { buildMarker } from './marker'
 import { createMineArt } from './mineArt'
@@ -119,8 +120,9 @@ export interface BattleAssets {
   /** The nine prints out of the same archive, by name (lib/game/hoofprint.ts).
    * One missing is fine: a battle plays without the prints that wear it. */
   groundMarks: GroundMarkImages
-  /** `ptp1` out of the same archive, the puff the target marker wears
-   * (three/targetMarkerArt.ts). Null is fine: a battle plays with no marker. */
+  /** `ptp1` out of the same archive, the puff the target marker
+   * (three/targetMarkerArt.ts) and a chimney's smoke (three/chimneySmokeArt.ts) wear.
+   * Null is fine: a battle plays with neither. */
   ptp1: TimImage | null
   /** Every model the squads need — one per class group on the map, per NATION
    * fielded. The first is the fallback for a class nothing loaded art for. */
@@ -407,6 +409,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   })
   /** …and the marker a placed target leaves (three/targetMarkerArt.ts). */
   const targetMarkerArt = made.keep(createTargetMarkerArt(root, assets.ptp1))
+  /** …and the smoke of a chimney (three/chimneySmokeArt.ts). */
+  const chimneySmokeArt = made.keep(createChimneySmokeArt(root, () => host.canvas.height, assets.ptp1))
 
   /**
    * The SCENE's subscription: everything the engine announces that has to be
@@ -600,6 +604,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     fuseArt,
     dropletFlameArt,
     targetMarkerArt,
+    chimneySmokeArt,
     airDrops,
     dropIn,
     weapons,
@@ -792,6 +797,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     dropletFlameArt.draw(state.now.effects)
     packSmokeArt.draw(state.now.effects)
     targetMarkerArt.draw(state.now.effects)
+    chimneySmokeArt.draw(state.now.effects)
     airDropArt.draw(state.now.crates, (one) => drawnAt(core, `crate:${one.id}`, { x: 0, y: one.y, z: 0 }).y)
     // …and the shadow under everything that casts one, where it now stands
     // (three/battle/shadows.ts).

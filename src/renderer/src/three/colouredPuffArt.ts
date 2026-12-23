@@ -8,7 +8,7 @@
 // `effects/coloured-puffs.md` § The particle, in the disasm repo), and as wide as
 // the screen's height makes it. Its texture is the soft blob every effect sprite
 // wears (three/effects.ts, `buildPuffTexture`), not the exe's `ptp1`
-// (senyaak/pigs-of-worldwar#1262). This file is the sprite pool and nothing else.
+// (senyaak/pigs-of-worldwar#910). This file is the sprite pool and nothing else.
 //
 // Game space (Y-down), under the battle's converted root.
 

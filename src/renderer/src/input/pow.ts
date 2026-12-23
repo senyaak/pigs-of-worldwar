@@ -202,6 +202,12 @@ export interface DebugHooks {
   /** Each of their particles as last drawn: WORLD space, with its age, drawn
    * width and the colour it was drawn in, 0..1 (three/targetMarkerArt.ts). */
   targetMarker(): { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
+  /** Lay the chimneys' smoke out as it is, or as if there were none
+   * (three/chimneySmokeArt.ts). */
+  paintChimneySmoke(live: boolean): void
+  /** Each of its puffs as last drawn: WORLD space, with its age, drawn width and the
+   * colour it was drawn in, 0..1 (three/chimneySmokeArt.ts). */
+  chimneySmoke(): { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
   /** Lay the fire-rain droplets' flames out as they are, or as if none were up
    * (three/dropletFlames.ts). */
   paintDropletFlame(live: boolean): void

@@ -40,6 +40,7 @@ import {
   TNT_EFFECT,
   advanceEffect,
   beginEffect,
+  chimneyEffect,
   darkEffect,
   hangingEffect,
   hitEffectOf,
@@ -56,6 +57,7 @@ import {
 } from './effects'
 import type { Berth, Effect, HitEffect } from './effects'
 import { createEffectList } from './effectList'
+import { CHIMNEY_ROOM } from './chimneySmoke'
 import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
@@ -165,6 +167,10 @@ export interface EffectField {
   /** …and a NUMBER floats off here, `value` points taken or given back: effect 0x35, which
    * the pool keeps (lib/game/damage.ts). Stepped as a marker is. */
   number(at: Point, value: number, style: NumberStyle): void
+  /** …and a CHIMNEY starts to smoke here, in a wind of heading `wind`: effect 0x3B, which the
+   * pool keeps and which goes on until whoever has it (lib/game/chimneys.ts) says it is
+   * `finished`. Null when there is no slot to have. */
+  chimney(at: Point, wind: number): Effect | null
   /**
    * …and this HANGS on a projectile from here on, standing at `seat`: the entry's own
    * record, for whoever knows the projectile to move, to step and to finish
@@ -199,8 +205,9 @@ export interface EffectField {
    * Whatever waits for a thing to come apart has to wait on THIS.
    */
   busy(): boolean
-  /** Drop the lot for a warp, all but what hangs on a projectile: that is still where
-   * it was (lib/game/battle.ts, `warp`), or lets go of it in the next step. */
+  /** Drop the lot for a warp, all but what hangs on a projectile, which is still where
+   * it was (lib/game/battle.ts, `warp`) or lets go of it in the next step, and what
+   * a chimney smokes, which it would never start again. */
   clear(): void
 }
 
@@ -306,6 +313,7 @@ export function createEffectField(random: Random = Math.random, night = false): 
     },
     number: (at, value, style) =>
       void make(NUMBER_ROOM, (berth) => numberEffect(beginNumber(at, value, style, berth.particles), at, berth)),
+    chimney: (at, wind) => make(CHIMNEY_ROOM, (berth) => chimneyEffect(at, wind, berth)),
     hang(room, art, seat) {
       const made = make(room, (berth) =>
         hangingEffect({ art: art(berth), seat, finished: false, gone: false, due: 0 }, seat.at, berth)
@@ -327,6 +335,6 @@ export function createEffectField(random: Random = Math.random, night = false): 
         0
       ),
     busy: () => list.all().some(waitedOn),
-    clear: () => list.clear((one) => one.hung !== null)
+    clear: () => list.clear((one) => one.hung !== null || one.chimney !== null)
   }
 }
