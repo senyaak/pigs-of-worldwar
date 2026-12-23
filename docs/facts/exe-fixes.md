@@ -312,6 +312,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `army/header-fields.md`; #805. Built as the exe has it: `takeEngineSound` in
   `audio/armySound.ts`, pinned by `unit/armySound.spec.ts`. The patch of the
   defect above mends this one too. None is written.
+- **MASTER moved on OPTIONS turns the front end's music up.** The step sets the
+  music's level again, so that the piece playing follows the new MASTER, but
+  at 100 (0x42B44F..0x42B451) where the piece's own level is 60 (0x426D43,
+  0x427595). So Track02 jumps to full times MASTER, a step down included, and
+  is back at 60 only when the keeper next plays it. Source: `anim/cd-music.md`
+  § The level; #879. Built as the exe has it: `applyArmySound` in
+  `audio/armySound.ts`, `MASTER_STEP_MUSIC` in `lib/game/volumeControl.ts`,
+  pinned by `unit/musicLevel.spec.ts` R1 ([music.md](music.md)). A patch would
+  set the piece's own 60. None is written.
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes
   the loaded team's keys and pad buttons the ones in force only while the
   rebound flag `[0x51AC54]` is clear (0x42C4E2); with it set the copy runs the
@@ -351,6 +360,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   `army/campaign-lap.md` § 1; #706. Built as the exe has it: `endFallen` in
   `lib/game/missionStep.ts`, pinned by `unit/campaignLap.spec.ts` R6. No
   patch is written.
+- **The newspaper's worst page starts its stories one short.** A win that
+  counts four or five pigs lost adds 16 to the position mod 4 where the other
+  pages add 1, 5, 9 and 13 (0x45C7FB; 0x45C74D, 0x45C77B, 0x45C7A6, 0x45C7D0).
+  So it can print `text16`, a story of the three-lost page, and `text20` is
+  never printed. Source: `pigmap/notes.md` § The variant; #887. Built as the
+  exe has it: `lossPage` in `lib/game/newspaper.ts`, pinned by
+  `unit/newspaper.spec.ts` R1. No patch is written.
 - **The water stays green after a swamp map.** The grid's colour byte is
   written 0x1F only on a map with a tile of masked type 11 (dll 0x1000B3CB, its
   one writer) and nothing clears it, the DLL living until the program ends:
@@ -443,10 +459,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   0x445C8F). Source: `ai/shot-arm.md` § The heavy family's second try; #635.
   Built as the exe has it: the remake computes no `close`. No patch is
   written.
-- **Possibly: the medicine ball for a friend is priced with the shot's side
-  sense** (0x447640(1), 0x442E69): 1000 more for every enemy near the friend
-  and 1000 less for every friend there. Source: senyaak/pigs-disasm#303; #441.
-  Built as the exe has it in `lib/game/healPrice.ts` (#565).
+- **The medicine ball for a friend is priced and aimed with the shot's side
+  sense.** The heal's price counts the pigs round the friend by the routine a
+  shot uses, and hands it the shot's side (0x442E69, 0x447640). So the throw is
+  worth 1000 more for every enemy within 1536 of the friend and 1000 less for
+  every pig of the medic's own, and the ball is lobbed at the middle of the
+  friend and those enemies (0x4478E0..0x447914, 0x445A00..0x445A57), whom its
+  burst heals with it. The routine's other side, which it never passes here,
+  counts and sums the medic's own pigs (0x4477EF..0x447815). Source:
+  `ai/shot-arm.md` § 33 MEDICINE BALL (senyaak/pigs-disasm#372); #441, #830.
+  Built as the exe has it: `priceHeal` and `healPoint` in
+  `lib/game/healPrice.ts`, pinned by `unit/healPrice.spec.ts` and
+  `unit/grunt.spec.ts`. No patch is written.
 - **Possibly: plan kind 0x200 compares raw health with points**
   (0x443589..0x4435BA). Source: senyaak/pigs-disasm#303; #441. Built as the
   exe has it in `lib/game/vehiclePrice.ts` (#566).
@@ -475,10 +499,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   hand, the aim-up key pressed, until the turn ends: no gesture and no heal.
   Source: `ai/late-drop.md` § The fire's pitch step (senyaak/pigs-disasm#905);
   #611. Built as the exe has it: the brain hands the fire the throw's aim
-  (`lib/game/grunt.ts`), the fire waits on the pitch (`lib/game/fireStep.ts`),
-  pinned by `unit/computerFire.spec.ts`; the remake's sights still hold such
-  a weapon at 0x200 ([computer-walk.md](computer-walk.md) § The turn round
-  it). No patch is written.
+  (`lib/game/grunt.ts`), the fire waits on the pitch (`lib/game/fireStep.ts`)
+  and the sights hold the aim at 0 (`lib/game/sights.ts`), pinned by
+  `unit/computerFire.spec.ts` and `unit/aimless.spec.ts`. No patch is
+  written.
 - **A computer's charge pushed below 0 by its aim error comes back full**:
   the clamp at 0x446EC9 is unsigned. Source: PR #459.
 - **Possibly: the ground walk misses ground a segment dips under between two
@@ -591,6 +615,19 @@ and a mistake in it stops it. The remake handles every defect the same way
   Built as the exe has it: `lib/game/battle/doorCut.ts`, `list` in
   `lib/game/indoors.ts`, `phantomIn` in `lib/game/ejectPig.ts`. No patch is
   written.
+- **The door scan offers a flying airship.** The vehicle scan skips kind 6, PP1,
+  which nothing builds, and not kind 5, AIRSHIP1, the one flyer the game builds
+  (0x46C742). So a pig within 1024 of a strike's airship boards it
+  ([airship-boarding.md](airship-boarding.md)). A patch would skip kind 5 too,
+  and the next defect would go with it. Source: `objects/airship-boarding.md`;
+  #819. Built as the exe has it: `lib/game/flyingMounts.ts`. No patch is written.
+- **A pig that boards an airship is never seated in it.** A vehicle's seat
+  0x49A490 is run only by the ground drive (0x49DF50, reached at 0x49AA10), so
+  the pig hangs unseen where its climb ended while the airship flies on, and
+  drops when it leaves the map (0x49A1CE → 0x46A5B0). A patch would seat it from
+  the flight as well, if the door is kept. Source: `objects/airship-boarding.md`;
+  #819. Built as the exe has it: `settle` and `remove` in `lib/game/indoors.ts`,
+  pinned by `unit/airshipBoarding.spec.ts`. No patch is written.
 - **The vehicle a seated pig's scan named stays named after it drives off**,
   until it is destroyed (0x49A1A0..0x49A1A8). A seated pig never scans again
   (0x46D906..0x46D965), and from a full BIG_GUN or TENT_S the building scan
@@ -625,7 +662,7 @@ and a mistake in it stops it. The remake handles every defect the same way
   Source: `movement/pig-contact.md` § The friction cap with a second body; #194.
   Built as the exe has it: `surfaceImpulse` in `lib/game/contactResponse.ts`, for
   a loose piece of scenery and a pig in the air, and `respondPigToBody` in
-  `lib/game/pigContact.ts`, which nothing calls yet (#769).
+  `lib/game/pigContact.ts`, for two pigs in the air (#769).
 - **A box met on a z face is touched on the opposite face.** 0x403320 works out
   where the line to the overlap goes through the met box, and for a z face
   writes the point with the sign of z turned round (0x403C46..0x403C52,
@@ -1015,6 +1052,21 @@ and a mistake in it stops it. The remake handles every defect the same way
   LECPROD and BHILL, lit. Source: `frontend/skirmish-level-select.md`; #701.
   Built as the exe has it: the level list opened for two in
   `renderer/src/main.ts` (`NET_SIDES`). No patch is written.
+- **At night a hoof throws a puff in water alone.** Init's hoof arm fills a cloud on
+  a map of moods 2, 3 and 4 only for id 0x27, the water's; ids 0x28..0x2B get their
+  records and skip the fill (0x48936C..0x489396), so a night step on grass, sand,
+  snow or ice shows nothing, or whatever the memory held. Source:
+  `effects/hoof-puff.md` § At night; #763. Built as the exe has it for a slot never
+  used, which shows nothing: `throwHoofPuff` in `lib/game/hoofPuff.ts`, pinned by
+  `unit/hoofPuff.spec.ts` ([effects.md](effects.md)); the leftovers are #763's. A
+  patch would fill the night's as the day's. No patch is written.
+- **Whether a blast throws a crate still under its canopy is the heap's.** The
+  sweep's gate on what it may throw reads the byte `[obj+0x89]` (0x40A2C8), which
+  only a breakable has. On a pickup it is a byte of the pointer to its canopy
+  (`[obj+0x88]`), so such a crate is thrown when that byte of the address the
+  canopy was given happens to be 0. Source: `weapons/fire/phantom-sweep.md` § What
+  the type switch spares; #1075. The core keeps no heap and never throws one: `lib/game/crateWorld.ts`, `sweepable`
+  ([thrown-crate.md](thrown-crate.md)). No patch is written.
 - **A hoofprint outlives its turn.** A mark on the ground keeps the battle
   clock of its birth (0x44B2F2) and its life left is birth + life − clock
   (0x44B440), while `Game::NextTurn` puts that clock back to 0 (0x48F4E5): a

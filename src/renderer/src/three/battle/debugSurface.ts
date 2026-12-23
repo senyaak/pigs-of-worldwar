@@ -228,19 +228,19 @@ export const exposeDebug = (core: SceneCore): void => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         return { x, y, z, colour, age, width }
       }),
-    paintColouredPuffs: (live) => colouredPuffArt.draw(live ? state.now.puffs : []),
+    paintColouredPuffs: (live) => colouredPuffArt.draw(live ? state.now.effects : []),
     colouredPuffs: () =>
       colouredPuffArt.drawn().map(({ at, colour, age, width }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         return { x, y, z, colour, age, width }
       }),
-    paintHoofPuffs: (live) => hoofPuffArt.paint(live),
+    paintHoofPuffs: (live) => hoofPuffArt.draw(live ? state.now.effects : []),
     hoofPuffs: () =>
       hoofPuffArt.drawn().map(({ at, colour, age }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         return { x, y, z, colour, age }
       }),
-    paintHurtSmoke: (live) => hurtSmokeArt.paint(live),
+    paintHurtSmoke: (live) => hurtSmokeArt.draw(live ? state.now.effects : []),
     hurtSmoke: () =>
       hurtSmokeArt.drawn().map(({ at, colour, age, width }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
@@ -489,7 +489,8 @@ export const exposeDebug = (core: SceneCore): void => {
     },
     paintAmbient: (live) => core.ambientArt.paint(live),
     ambient: () => engine.ambient.view(),
-    wreckCrates: () => engine.wreckCrates.live().map(({ id, x, y, z, sinking }) => ({ id, x, y, z, sinking })),
+    wokenCrates: () =>
+      engine.wokenCrates.live().map(({ id, body: { x, y, z }, sinking }) => ({ id, x, y, z, sinking })),
     looseRound: (skill, at, aim) => shots.release(skill, at, 0, aim, undefined),
     animalsDrawn: () => {
       root.updateMatrixWorld(true)

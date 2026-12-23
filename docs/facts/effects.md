@@ -191,25 +191,85 @@
   `lib/game/effects.ts` is that figure for every stage taken from a row: rows 0, 2,
   4, 6 and 14 are `effects/rows.md`, rows 9 to 12 `effects/melee-and-breaking.md`.
   `unit/effects.spec.ts` holds those rows to it.
-- **A ring an effect throws on its first frame is first drawn as it was made,
-  and grows from the frame after.** `[exe]` A stage's child is a world object
-  appended after every other (the constructor 0x4A7DB0), built inside its
-  parent's update; the world step saves the next object before each update
-  (0x4A896B), so a child is stepped the step it is born only when its parent
-  had a next object then, and otherwise first in the next step, while the draw
-  after the step shows it either way (`effects/child-first-update.md`). So a
-  `when`-0 ring of a fresh effect with nothing after it is drawn first at its
-  birth values: a hand-to-hand ring at radius 0, width 0, age 0, which shows
-  nothing, and at its first-step size and fade a frame later, its life of
-  steps unchanged. A ring whose parent still has a child of its own alive (the
-  bayonet's second ring, on frame 4) or a later effect running is stepped on its
-  birth frame. `advanceEffect` in `lib/game/effects.ts` takes the gate, and
-  `lib/game/effectField.ts` passes a later effect of its list;
-  `unit/effects.spec.ts` holds both cases. Not built: the same gate for the
-  other children (clouds, bursts, smoke jets), which are still stepped on their
-  birth step, and the world's other objects built after an effect (a
-  projectile, a damage number, an earlier effect's newer child), which the
-  remake keeps on no list beside the effects.
+- **Everything a stage makes is an effect of its own, at the end of the one list.**
+  `[exe]` A cloud, a burst, a ring and each smoke jet is a child appended to the
+  world's list (the constructor 0x4A7DB0), made in the order the stage tail runs
+  its letters, whatever order the row's bytes stand in: A and B the clouds, D and E
+  the jets, F, G and H the rings, I, J, K and L the bursts (0x48BC72..0x48BF1B). The
+  stream is rolled in that order: three draws a cloud's record (0x489890), seven a
+  jet (`effects/smoke-jets.md`), none a ring, three a burst's puff — its bearing, its
+  climb, and a `% 10 − 5` nothing drawn reads (0x48C3BD, 0x48CAFE). One that has
+  ended leaves the list right after its own update, inside the walk
+  (0x4A8985..0x4A899F). The parent draws nothing and stands in the list a hundred
+  updates (0x48BF05..0x48BF17), effect 0x03 one (0x48A5BB). `launch` and
+  `advanceEffects` in `lib/game/effects.ts`; `unit/effectWalk.spec.ts`. Not built: a
+  record of row 0's red cloud, whose (16,0,0) packs to 0x4000, takes two draws more
+  and a green of its own, 0 to 14, off the second (`effects/cloud.md`,
+  0x489839..0x489855).
+- **What an effect throws on its first frame is first drawn as it was made, and
+  moves from the frame after.** `[exe]` The world's walk saves the next object
+  before each update (0x4A896B), so a child is stepped the step it is born only
+  when its parent had a next object then, and otherwise first in the next step,
+  while the draw after the step shows it either way
+  (`effects/child-first-update.md`). So for a fresh effect with nothing after it a
+  hand-to-hand ring shows nothing at first, radius 0, width 0; a prod's fifteen
+  puffs, a mine's fireball and a missile's jets stand on the one point; and each
+  is at its first-step size and fade a frame later, its life of steps unchanged. A
+  grenade's two clouds, made on frames 1 and 2, go together on frame 21. A child
+  whose parent has anything of the list after it — an earlier child (the bayonet's
+  second ring, on frame 4), a later effect, an earlier effect's newer child — is
+  stepped on its birth frame. `unit/effects.spec.ts` and `unit/effectWalk.spec.ts`
+  hold both cases. What a pig's own update lets go — a hoof's puff, the smoke, the
+  breath, the dust, a mad pig's steam — is made with the effects behind that pig in
+  the list, and so is stepped in the step that made it (`fresh`
+  in `lib/game/effects.ts`; `unit/hoofPuff.spec.ts`, `unit/pigEffects.spec.ts`). Not
+  built: a pig that is the last object of the whole list, whose puff would wait; and the world's other objects built after an effect (a
+  projectile, a damage number), which the remake keeps on no list beside the
+  effects.
+- **What the pigs let go stands in the one list too, in the order of a pig's
+  update.** `[exe]` The hoof's puff, the hurt pig's smoke, the breath, the dust and
+  the mad pig's steam are effects like the rest, built by the same constructors
+  (0x487620, 0x487AD0). In one pig's update the smoke comes first
+  (0x46CC0C..0x46CD01), then the madness (0x46D1FA..0x46D53A), then what the clip's
+  key frames make, after the state switch (0x46DCE4). A landing raises its ring and
+  then throws its footstep's puff (0x470AE9, 0x470B19; under a canopy 0x4719B9 and
+  0x4719E9, 0x471B35 and 0x471B65), a flying contact its ring and then its scuff
+  (0x471143, 0x4711B8). Each is made where the engine hears it
+  (`lib/game/engine.ts`) and rolls the battle's one stream; the renderer only draws
+  what is in the list. `unit/pigEffects.spec.ts`.
+- **A landing's ring and puff are made before any pig's update.** `[exe]` A plain
+  landing, a canopy's and a flying contact all come out of the contact pump
+  (0x4A8B00), which the world step runs at 0x4A8955, after the bodies have moved and
+  before its walk of the objects begins at 0x4A895A (`effects/child-first-update.md`,
+  `movement/landing.md`, `parachute/object-landing.md`). So the two stand ahead of
+  everything the pigs' updates make in that step, the smoke included, and both take
+  their first step in that same step.
+- `[gap]` **The remake's landing comes an engine step late, or behind the smoke**
+  ([#1658](https://github.com/senyaak/pigs-of-worldwar/issues/1658)). A thrown or
+  falling pig other than the acting one lands in `tumbles.update`, and a jetpack's
+  pilot under a canopy in `jetpack.update`, both after `effects.update`
+  (`lib/game/engine.ts`): the puff is drawn once as it was made, at age 0, and first
+  steps in the next engine step. The acting pig's landing, its jump's, is answered in
+  `battle.update`, so its puff is stepped in the step that makes it, but behind that
+  step's smoke, and that step is the one after the touch (`answerContact`,
+  `lib/game/battle/flight.ts`). A drop-in's is made in `battle.update` too, behind the
+  smoke. The ring, in all of them, waits a whole exe frame for its first step.
+- `[gap]` **The pigs' updates are not run one pig at a time.** The exe updates a
+  whole pig, smoke to clip, before the next one in the list
+  (`effects/child-first-update.md`); the engine's step runs every pig's smoke, then
+  every mad pig, then every pig's hooves, breath and dust in turn. So where two pigs
+  make effects in one step, or one pig's clip makes two kinds, the order of them, and
+  of their rolls, can differ from the exe's.
+- **What waits on the effects counts neither an idle parent nor a late child's last
+  frame.** The remake's own until
+  [#1189](https://github.com/senyaak/pigs-of-worldwar/issues/1189): `busy()`
+  leaves out a parent with nothing more to let go, and the last frame of a cloud, a
+  burst or a jet that was first stepped a frame late, and everything a pig lets go,
+  or a smoking one would hold its turn for seconds (`waitedOn`,
+  `lib/game/effects.ts`). A ring is counted to its end, so one stepped on its birth
+  frame is waited for a frame less: a landing's has its puff behind it and holds five
+  frames, and only a ring with no puff and nothing else behind it, a clip's thud for
+  one, holds six. `unit/effectWalk.spec.ts` holds each effect's frames.
 - **A cattle prod's hit throws, beside its three rings, fifteen puffs that
   shiver where the blow landed.** `[exe]` Row 9, alone of the four melee rows, has a live
   burst, its stage K: fifteen particles on the effect's first frame, up 0, out 0,
@@ -254,10 +314,9 @@
   0x48946F, 0x489475). Grass is dark green (0,4,0) on type 1 and a dusty brown
   (10,8,3) on type 0, sand brown (7,5,0), water a pale blue-white (13,13,16) on
   type 4 and the dusty brown on type 10, snow and ice white; stone, metal, wood
-  and the lava tile throw nothing. A NIGHT map is not built, and its puffs are the
-  day's: at night (moods 2..4) the exe fills, sizes and ages only the water's id,
-  0x27 (0x48936C..0x489396), and what the other grounds' unfilled clouds draw is
-  not read (`effects/hoof-puff.md` § Open, senyaak/pigs-disasm#81).
+  and the lava tile show nothing, their effect standing in the list as long as the
+  others' (0x489276, 0x4890BE). The twenty records are rolled as the effect is made,
+  three draws each (0x489890). `unit/hoofPuff.spec.ts`.
   `lib/game/hoofPuff.ts` holds the table, `lib/game/footsteps.ts`
   puts the hoof's point on the step, and `three/hoofPuffs.ts` draws each record the
   way every cloud is drawn (`three/cloudSprite.ts`, `LIT` included). Not built: the
@@ -266,13 +325,22 @@
   So the ground shows through a record's rim, the more the fewer pixels it is across
   (`e2e/002/hoof-puff.spec.ts`, `SIDES`). The second
   register the switch loads goes to the controller on a landing, never on a walk
-  (0x47549D), and is not built. Two choices are the remake's own, neither of them
-  something the player sees: the puffs live beside the scene rather than in the
-  engine's effect field, so nothing that waits on `busy()` waits on a step, and
-  they roll `Math.random` the way the fuse does, off the battle's seeded stream.
+  (0x47549D), and is not built.
   On a BRIDGE the puff is the tile's with the feet within 32 of the landscape,
   and none with them held higher: the default arm, 0x2D
   ([bridges-and-ramps.md](bridges-and-ramps.md)).
+- **At night only a hoof in water throws a puff.** `[exe]` On a map of moods 2, 3 and
+  4 (`nightFor` in `lib/game/sky.ts`) Init fills, sizes and ages the water's id, 0x27,
+  alone (0x48936C..0x489396). The other grounds' effect is made and lives its five
+  updates, and rolls nothing, its records never aimed (`effects/hoof-puff.md` § At
+  night). What they show is what the effect's slot and memory were left with, nothing
+  where they were never used; the remake shows nothing always, having no slots to
+  leave anything in ([#763](https://github.com/senyaak/pigs-of-worldwar/issues/763)).
+  `unit/hoofPuff.spec.ts`; [exe-fixes.md](exe-fixes.md).
+- `[gap]` **The footstep's own two rolls are not off the battle's stream.** Before it
+  builds the puff the routine rolls the volume of each of its two sounds (0x4753AA,
+  0x4753E6; `anim/audio-events.md`), two draws a step; the remake's sound rolls its own
+  (`playCue` in `src/renderer/src/audio/battle.ts`).
 - **Every hoof that lands leaves its print too** ([hoofprints.md](hoofprints.md)).
 - **A bystander turning on the spot makes no step.** `[exe]` A pig that is not
   the acting one and wears clip 4 leaves the footstep routine at its first test
@@ -283,7 +351,7 @@
   feet.** `[exe]` The thud's footstep, `Pig::Footstep(0, 0x28, 0, 0)` (0x4711b8,
   a landscape contact only, `movement/landing.md`), is the same routine as a
   step: its sound and its puff, at the body's position less its foot offset
-  (0x4751da..0x475270). `three/battle/listeners.ts` throws it off `thudded`.
+  (0x4751da..0x475270). `lib/game/engine.ts` throws it off `thudded`.
 - **A pig a blast or a flame-thrower round has hurt smokes for a while after.**
   `[exe]` The pig's word `[pig+0x1B4]` is raised, never lowered, by a blast to
   `points·25/30` (0x477C90, `weapons/fire/blast-throw-not-in-onhit.md`) and by a
@@ -299,11 +367,11 @@
   faster, swelling to 225 across and fading from a grey of 50 to nothing in seven
   frames. `lib/game/hurtSmoke.ts` keeps the word and rolls the gate and the box off
   the battle's stream, as the exe rolls them off its one `rand`;
-  `lib/game/hurtPuff.ts` is the puff, `three/hurtSmokeArt.ts` draws it through
+  `lib/game/hurtPuff.ts` is the puff, which rolls nothing as it is made (0x488C57) and
+  then three draws a particle a frame, the one it is retired in too
+  (0x48A6D6..0x48A735), `three/hurtSmokeArt.ts` draws it through
   `three/moteSprite.ts`, and `e2e/002/hurt-smoke.spec.ts` reads it on the canvas.
-  The puffs live beside the scene, as the hoof's do, so nothing that waits on
-  `busy()` waits on a smoking pig, and their particles' own jitter rolls
-  `Math.random`. A puff is laid over the map like every particle the remake
+  A puff is laid over the map like every particle the remake
   draws, so the exe's fade to black goes onto the opacity.
 - `[exe]` **A fire-rain droplet's touch smokes a pig too.** The contact arm
   for kinds 0x15 and 0x16 raises the word to 125 (0x477E05..0x477E13,

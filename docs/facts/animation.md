@@ -28,6 +28,16 @@
   for a still field busy. The gate is in both `createKeyCursor` and
   `createRowPump`; specs `unit/keyFrames.spec.ts`, `unit/clipNoises.spec.ts`,
   `unit/gonePigRows.spec.ts`. `[exe]`
+- **A pig inside a building or a vehicle moves its clip only in an attack**, one
+  hanging from an airship too: its arm of the update leaves at once unless the pig
+  is mid-attack, and moves the cursor only past that test (0x46E112..0x46E12E,
+  0x46E266; `objects/inside-update.md`). So it takes no step and makes no noise in
+  there, and the idle picker is not asked for it: the clip it went in with stands
+  still. A hurt one rolls its brushoff at the pass and shows none. `Anim.held` in
+  `lib/game/anim.ts`, `step` in `lib/game/engine.ts`, `idle` in
+  `lib/game/battle/dress.ts`, `lib/game/reaction.ts`; specs
+  `unit/insideClip.spec.ts`, `unit/keyFrames.spec.ts`, `unit/reaction.spec.ts`,
+  `unit/airshipBoarding.spec.ts`. `[exe]`
 - `[gap]` The other families — the footsteps, the heave, the draw — each keep a
   cursor that fires every row crossed in the frame (`createKeyCursor`), the
   same as the pump wherever their rows come a frame apart from a clip played

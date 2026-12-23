@@ -178,3 +178,11 @@ export const MENU_SPARKS: readonly SparksSpawn[] = [
 export function menuSparks(velocity: number): readonly SparksSpawn[] {
   return velocity > 2 ? MENU_SPARKS : []
 }
+
+/** SELECT TEAM's and MULTI-PLAYER's two, off the console's right side as it
+ * shoots up, both flying left (0x424264..0x4242A4). On which ticks is the
+ * console's to say (`sparked`, ui/kindTwoMotion.ts). */
+export const TEAM_SPARKS: readonly SparksSpawn[] = [
+  { x: 600, y: 110, vx: -5, vy: 0 },
+  { x: 600, y: 189, vx: -5, vy: 0 }
+]

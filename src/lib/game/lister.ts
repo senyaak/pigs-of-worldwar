@@ -7,7 +7,9 @@
 // A deed is the exe's record `{kind, pig, target, skill}`. Each kind runs when
 // its bit is in the think's mask, and the kinds run in this order: 0x10000,
 // 0x80, 0x100, 0x200, 0x400, 0x40, 2, 0x20000, 1, 0x10, 4, 0x2000. Within a
-// kind, the pig's slots go in kit order and a mount's cells in magazine order.
+// kind, the pig's slots go in slot order, rising by skill (0x441D8A..0x441DAB,
+// 0x442118..0x442124; the re-sort 0x468F80, docs/facts/pig-slots.md), and a
+// mount's cells in magazine order.
 //
 // With no target there are no deeds at all: the exe's lister runs the picker
 // 0x448F70(pig, 0) first when its target is 0 (0x441A62..0x441A70), and when
@@ -111,7 +113,8 @@ export interface Deed {
   skill: Slot['skill']
   /** The packed point `+0x14`, whole x and z, with flag 8 of `+0x10` set:
    * where the arm goes instead of the target. The lister writes none; the
-   * scorer's spot search of 50 and 57 does (lib/game/specialPrice.ts). */
+   * scorer does: the spot of 50 and 57 and the group's middle for 34
+   * (lib/game/specialPrice.ts), and for 33 at a friend (lib/game/healPrice.ts). */
   point: { x: number; z: number } | null
 }
 
@@ -121,7 +124,7 @@ export interface ListerAsk {
   mask: number
   /** The acting pig as the pig list holds it. */
   me: FieldPig
-  /** Its slots, in kit order: `[pig+0x2E8]` of them (0x441A9A). */
+  /** Its slots, in slot order, rising by skill: `[pig+0x2E8]` of them (0x441A9A). */
   carrying: readonly Slot[]
   /** The building or vehicle it sits in, with its magazine, or null on foot. */
   inside: { mount: MountClass; id: number; kind: number; magazine: readonly Slot[] } | null

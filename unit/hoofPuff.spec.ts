@@ -6,10 +6,13 @@
 
 import { test, expect } from '@playwright/test'
 
-import { CLOUD_DEAD, advanceCloud, cloudSpent } from '../src/lib/game/cloud'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { createEffectField } from '../src/lib/game/effectField'
+import type { EffectField } from '../src/lib/game/effectField'
 import { HOOF_BONES, hoofAt } from '../src/lib/game/footsteps'
 import type { Pig } from '../src/lib/game/game'
 import { HOOF_PUFF_DEFAULT, hoofPuffOf, throwHoofPuff } from '../src/lib/game/hoofPuff'
+import { nightFor } from '../src/lib/game/sky'
 import { NO_POSE } from '../src/lib/game/pose'
 import type { Point, Pose } from '../src/lib/game/pose'
 
@@ -22,7 +25,24 @@ const rolling = (): (() => number) => {
   }
 }
 
+/** …and how many times it was asked. */
+const counted = (): { random: () => number; rolls: () => number } => {
+  const stream = rolling()
+  let n = 0
+  return {
+    random: () => {
+      n++
+      return stream()
+    },
+    rolls: () => n
+  }
+}
+
 const AT: Point = { x: 100, y: -40, z: 300 }
+
+const frames = (field: EffectField, n: number): void => {
+  for (let i = 0; i < n; i++) field.update(FRAME_SECONDS)
+}
 
 /**
  * What each terrain type throws: the effect id the switch's third register
@@ -51,7 +71,8 @@ const PER_TYPE: { type: number; id: number; colour: [number, number, number] | n
 test('a step on each ground asks for its own id, and its own cloud or none', { tag: '@nodata' }, () => {
   for (const { type, id, colour } of PER_TYPE) {
     expect(hoofPuffOf(type), `type ${type}'s id`).toBe(id)
-    const cloud = throwHoofPuff(type, AT, rolling())
+    const { id: made, cloud } = throwHoofPuff(type, AT, false, rolling())
+    expect(made, `type ${type}'s effect`).toBe(id)
     if (colour === null) {
       expect(cloud, `type ${type} throws nothing`).toBeNull()
       continue
@@ -66,8 +87,8 @@ test('a step on each ground asks for its own id, and its own cloud or none', { t
   expect(HOOF_PUFF_DEFAULT).toBe(0x2d)
 })
 
-test('the cloud: twenty records in the cone, gravity 10, size 2, five frames', { tag: '@nodata' }, () => {
-  const cloud = throwHoofPuff(7, AT, rolling())
+test('the cloud: twenty records in the cone, gravity 10, size 2', { tag: '@nodata' }, () => {
+  const { cloud } = throwHoofPuff(7, AT, false, rolling())
   expect(cloud).not.toBeNull()
   if (cloud === null) return
   // exe: effects/hoof-puff.md, 0x489268 — `[+0x6E]` = 20 for ids 0x27..0x2B.
@@ -87,25 +108,120 @@ test('the cloud: twenty records in the cone, gravity 10, size 2, five frames', {
     expect(blob.dy).toBeLessThan(0)
     expect(blob.dy).toBeGreaterThanOrEqual(-64)
   }
-  // exe: effects/cloud.md, 0x48a7e0 — the age steps by `[+0x76]`; 100 / 20 is
-  // five frames, and the draw and the step both stop at 100.
-  for (let frame = 1; frame <= 5; frame++) {
-    expect(cloudSpent(cloud), `still up before frame ${frame}`).toBe(false)
-    advanceCloud(cloud)
-  }
-  expect(cloud.age).toBe(CLOUD_DEAD)
-  expect(cloudSpent(cloud)).toBe(true)
 })
 
-// The night case is NOT BUILT, and this marks it as the open read it is. At
-// night (moods 2..4) the exe fills, sizes and ages only id 0x27, the water's
-// (effects/hoof-puff.md, 0x48936c..0x489396); ids 0x28..0x2B keep their count
-// and records but skip the fill, the size and the age step, and what such an
-// unfilled cloud draws is not read (effects/hoof-puff.md § Open,
-// senyaak/pigs-disasm#81). Until it is, `throwHoofPuff` asks no mood and a night
-// map throws the day's puffs; the spec for the night case is written from that
-// read, not before it.
-test.fixme('a night map: only water is filled, the rest is open (pigs-disasm#81)', { tag: '@nodata' }, () => {})
+test('#807: a puff is an effect of the list for five updates, the first in the step of the hoof', { tag: '@nodata' }, () => {
+  const { random, rolls } = counted()
+  const field = createEffectField(random)
+  field.hoof(7, AT)
+  // exe: effects/cloud.md, 0x489890 — three draws a record, all of them as Init fills
+  // the twenty (0x489740, called at 0x48946A).
+  expect(rolls()).toBe(60)
+  const [effect] = field.all()
+  const ages: number[] = []
+  while (field.all().length > 0) {
+    frames(field, 1)
+    if (field.all().length > 0 && effect.hoof !== null && effect.hoof.cloud !== null) ages.push(effect.hoof.cloud.age)
+  }
+  // exe: effects/hoof-puff.md, 0x48946f and 0x4890be — an age step of 0x14, so the
+  // fifth update is the last (0x48A796) and the walk deletes it there.
+  expect(ages).toEqual([20, 40, 60, 80])
+  // …and a cloud's step draws nothing (effects/cloud.md, 0x48a7e0).
+  expect(rolls()).toBe(60)
+})
+
+test('#807: stone and the lava tile make an effect that shows nothing and stands as long', { tag: '@nodata' }, () => {
+  for (const { type, id } of PER_TYPE.filter((one) => one.colour === null)) {
+    const { random, rolls } = counted()
+    const field = createEffectField(random)
+    field.hoof(type, AT)
+    // exe: effects/hoof-puff.md, 0x475404 — the footstep builds its effect whatever
+    // the id; 0x489276 — no count for 0x2C and 0x2D, so no record and no draw.
+    expect(field.all().map((one) => one.hoof)).toEqual([{ id, cloud: null }])
+    frames(field, 4)
+    expect(field.all(), `type ${type} after four updates`).toHaveLength(1)
+    // exe: 0x4890be — the one particle's age step 0x14.
+    frames(field, 1)
+    expect(field.all(), `type ${type} after five`).toHaveLength(0)
+    expect(rolls()).toBe(0)
+  }
+})
+
+test('#807: a hoof between two frames of the older effects steps at once, and then on its own frames', { tag: '@nodata' }, () => {
+  const field = createEffectField(rolling())
+  field.hoof(7, AT)
+  frames(field, 1)
+  const age = (n: number): number | undefined => field.all()[n]?.hoof?.cloud?.age
+  // The battle's step is under half a frame: the older one waits for the rest of it.
+  field.hoof(7, AT)
+  field.update(FRAME_SECONDS * 0.4)
+  // exe: 0x4A896B, effects/child-first-update.md § The two cases — a pig has the
+  // effects behind it in the list, so the walk that updates it comes to its puff.
+  expect([age(0), age(1)]).toEqual([20, 20])
+  field.update(FRAME_SECONDS * 0.6)
+  expect([age(0), age(1)]).toEqual([40, 20])
+  field.update(FRAME_SECONDS * 0.4)
+  expect([age(0), age(1)]).toEqual([40, 40])
+})
+
+test('#807: nothing waits on a hoof, and it holds no other effect longer', { tag: '@nodata' }, () => {
+  const field = createEffectField(rolling())
+  field.hoof(7, AT)
+  field.hoof(2, AT)
+  // The remake's own until #1189: a step held no turn before it was an effect.
+  expect(field.busy()).toBe(false)
+  frames(field, 2)
+  expect(field.busy()).toBe(false)
+})
+
+test('#807: a hoof behind a blast has what the blast builds stepped the frame it is made', { tag: '@nodata' }, () => {
+  const field = createEffectField(rolling())
+  field.blast(AT, 0x4c)
+  field.hoof(7, AT)
+  frames(field, 1)
+  // exe: effects/child-first-update.md § The two cases, 0x4A896B — the blast has a
+  // next object, the hoof's effect, so the walk goes on to the cloud it made.
+  // effects/cloud.md, 0x48C118 — an age step of 5.
+  expect(field.all().flatMap((one) => one.clouds).map((cloud) => cloud.age)).toEqual([5])
+})
+
+test('#763 R2: at night only the water throws a cloud, and the rest roll nothing', { tag: '@nodata' }, () => {
+  // exe: effects/hoof-puff.md, 0x48936c..0x489396 — moods 2, 3 and 4 fill id 0x27
+  // alone; the others' records are never aimed (0x489890), so nothing is drawn off
+  // the stream for them.
+  for (const { type, id, colour } of PER_TYPE) {
+    const { random, rolls } = counted()
+    const field = createEffectField(random, true)
+    field.hoof(type, AT)
+    const [{ hoof }] = field.all()
+    if (hoof === null) throw new Error('no hoof puff in the list')
+    expect(hoof.id, `type ${type}'s id at night`).toBe(id)
+    expect(hoof.cloud === null ? null : hoof.cloud.colour, `type ${type} at night`).toEqual(id === 0x27 ? colour : null)
+    expect(rolls(), `type ${type}'s rolls at night`).toBe(id === 0x27 ? 60 : 0)
+    // exe: 0x4890be — five updates, cloud or none.
+    frames(field, 4)
+    expect(field.all()).toHaveLength(1)
+    frames(field, 1)
+    expect(field.all()).toHaveLength(0)
+  }
+})
+
+/** exe: sky/notes.md, the mood of each map by its record — BAY and CREEPY2 the night's,
+ * 2; TRENCH the ominous one, 5; DEVI the desert's, 1; LUNAR1 the space one, 10, which
+ * is as dark and no night. */
+const NIGHTS: [string, boolean][] = [
+  ['BAY', true],
+  ['CREEPY2', true],
+  ['DEVI', false],
+  ['TRENCH', false],
+  ['LUNAR1', false]
+]
+
+test('#763 R2: a night map is one of moods 2, 3 and 4', { tag: '@nodata' }, () => {
+  // exe: effects/hoof-puff.md, 0x48936c..0x48938d — the word [0x520708] against 2, 3
+  // and 4; the moods are sky/notes.md's per-map table.
+  for (const [map, night] of NIGHTS) expect(nightFor(map), map).toBe(night)
+})
 
 test('the puff comes off the hoof: bone 11 for foot 1, bone 14 for foot 2, the feet for 0', { tag: '@nodata' }, () => {
   // exe: effects/hoof-puff.md, 0x475293 and 0x475311 — the bone-to-world call

@@ -6,6 +6,7 @@ import { ClockHold } from '../clockHold'
 import { stopTick } from './clockTick'
 import { EndCode, beginEndOfGame, endCodeOf, outcomeOf } from '../endOfGame'
 import { targetReached } from '../deathMatch'
+import { hangOn } from '../doorway'
 import type { Pig } from '../game'
 import { TURN_ROW } from '../handRow'
 import { isDead } from '../health'
@@ -294,9 +295,9 @@ const ladderAtTurnStart = (core: BattleCore): void => {
     scoreGame: game.scoreGame !== null
   })
   // At the pig's own position (0x496F4A..0x496FA0 hand the constructor its
-  // coordinates), its soles the ground the crate stands on.
+  // coordinates), not turned (0x496F64).
   if (rung === null) return
-  scenery.handOut(rung.skill, rung.amount, pig.position)
+  scenery.handOut(rung.skill, rung.amount, pig.position, 0)
   // The air strikes' rung raises `[game+0x536]` with its crate (0x4972F9).
   if (rung.skill === SKILL.AIR_STRIKE) core.state.airCalled = true
 }
@@ -311,12 +312,18 @@ const ladderAtTurnStart = (core: BattleCore): void => {
  *
  * Two things need it now: a turn beginning, and a pig stepping back out of a
  * shelter onto the spot it jumped from.
+ *
+ * A pig hanging where it climbed to an airship has no footing: it is where it
+ * hangs (`hangOn`).
  */
-export const footingAt = ({ query, scenery }: BattleCore, pig: Pig): LocomotionState =>
-  createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
+export const footingAt = ({ query, scenery, indoors }: BattleCore, pig: Pig): LocomotionState => {
+  const loco = createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
     y: pig.position.y,
     obstruction: scenery.obstacles
   })
+  if (indoors.hanging(pig)) hangOn(loco, pig)
+  return loco
+}
 
 export const focus = (core: BattleCore, pig: Pig): void => {
   const {
@@ -362,7 +369,7 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   state.holding = pig.holding
   {
     const housing = indoors.inside(pig)
-    sights.rearm(pig.holding, housing ? mountBarrel(housing.mount, housing.kind) : null)
+    sights.rearm(pig.holding, housing ? mountBarrel(housing.mount, housing.kind) : null, housing !== null)
   }
   state.readying = 0
   // A charge belongs to the pig that started it: a turn handed over mid-hold

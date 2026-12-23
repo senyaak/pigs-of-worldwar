@@ -12,6 +12,7 @@ import {
   SPARKS_PER_TICK,
   SPARKS_SLOTS,
   SPARKS_SOUND,
+  TEAM_SPARKS,
   menuSparks,
   sparkLook,
   sparksBurst,
@@ -36,6 +37,13 @@ test('the spawn sites are the exe pushes', { tag: '@nodata' }, () => {
     { x: 21, y: 125, vx: 10, vy: 0 },
     { x: 631, y: 104, vx: -10, vy: 0 },
     { x: 631, y: 158, vx: -10, vy: 0 }
+  ])
+  // exe: 0x424264..0x424271, 0x424294..0x4242A4 — (600, 110, -5, 0) and
+  // (600, 189, -5, 0) on the kind-2 screens. On which ticks:
+  // unit/kindTwoMotion.spec.ts.
+  expect(TEAM_SPARKS).toEqual([
+    { x: 600, y: 110, vx: -5, vy: 0 },
+    { x: 600, y: 189, vx: -5, vy: 0 }
   ])
 })
 

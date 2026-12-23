@@ -14,13 +14,15 @@
 // Positions are game space (Y-down).
 
 import type { Point } from './pose'
+import type { PropPose } from './propBody'
+import type { Quat } from './quaternion'
 import type { Order } from './orders'
 import type { ExeFault } from './exeFault'
 import type { Thought } from './ai'
 import type { Outcome, Refusal } from './actuator'
 import type { HitBy } from './face/hit'
 import type { GasCloud } from './gasCloud'
-import type { PuffId } from './colouredPuffs'
+import type { PuffId } from './hurtPuff'
 import type { DecoyGoes } from './hide'
 import type { ClipNoise } from './clipNoises'
 import type { DeathKind } from './corpses'
@@ -446,9 +448,9 @@ export type BattleEvent =
   /** …or MADE one that no record placed: an object of opcode 1, 2, 13 or 14
    * finished (lib/game/scriptDrop.ts). `id` is the pickup's own, past every
    * record's; `name` its model out of the map's archive, CRATE1, CRATE2 or
-   * PROPOINT; `at` the centre of its box, standing on the ground. From here on
-   * it is a pickup like any other — `taken` when it is collected. */
-  | { kind: 'crateMade'; id: number; name: string; at: Point }
+   * PROPOINT; `at` the centre of its box and `turn` how it is turned, as its body
+   * is. From here on it is a pickup like any other — `taken` when it is collected. */
+  | { kind: 'crateMade'; id: number; name: string; at: Point; turn: Quat }
   /** …and the one a pig's arrival at its drop point made holds the turn clock
    * until it is down or touched: the move-to-objective arms raise the game's
    * hold beside the pickup's own flag (0x4A7A5F, 0x4A7CB1; lib/game/crateClock.ts). */
@@ -517,17 +519,17 @@ export type BattleEvent =
   | { kind: 'crateCut'; id: number }
   /** …and it is down. */
   | { kind: 'crateLanded'; id: number; at: Point }
-  /** The downed ambient airship's crate is down on dry ground, where it stops
-   * dead: no sound and no dust, its landing slot calling neither
-   * (0x466200..0x4664ED, `objects/airship-crate-fall.md`; lib/game/wreckCrates.ts).
-   * `at` is its centre where the step's box test left it, which the art is
-   * put on. */
-  | { kind: 'wreckCrateLanded'; id: number; at: Point }
+  /** A pickup that was awake — thrown by a blast, or fallen out of a downed
+   * airship — lies still: stopped dead on dry ground, or at rest on what it came
+   * down on. No sound and no dust, its landing slot calling neither
+   * (0x466200..0x4664ED, `objects/airship-crate-fall.md`; lib/game/wokenCrates.ts).
+   * `at` is where its body stopped and how it is turned, which the art is put on. */
+  | { kind: 'crateStopped'; id: number; at: PropPose }
   /** …or it came down in WATER here, at the contact point: FT_WATER at 80 and
    * `pitch`, 95 + (`rand()` & 31) drawn off the battle's stream at the landing
    * (0x46646E, 0x466482), and effect 0x0E, the splash (0x4664B5); then it
    * sinks. */
-  | { kind: 'wreckCrateSplashed'; id: number; at: Point; pitch: number }
+  | { kind: 'crateSplashed'; id: number; at: Point; pitch: number }
   /** A pig that waited OFF THE FIELD comes in: its body is back on the map,
    * and the aeroplane that brings it is heard, BG_PLANE at volume 70 (the
    * arrival 0x467820, 0x4678D6; `parachute/drop-heights.md` § The arrival).

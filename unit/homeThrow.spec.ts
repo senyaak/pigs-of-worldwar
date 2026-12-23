@@ -20,6 +20,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { Cause, hurtPig } from '../src/lib/game/health'
 import { ANIM } from '../src/lib/game/locomotion'
+import { DEFAULT_SEED } from '../src/lib/game/random'
 import { WORLD_LIMIT } from '../src/lib/game/terrain'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -49,9 +50,9 @@ interface Scene {
 /**
  * The acting pig far off, and the other side's two: `walker` `out` past the east
  * line and on its way home already, `other` parked in a corner. `walkerFirst` is
- * which of the two the map's markers name first.
+ * which of the two the map's markers name first; `seed` is what the battle rolls from.
  */
-const battle = ({ out = 400, walkerFirst = true } = {}): Scene => {
+const battle = ({ out = 400, walkerFirst = true, seed = DEFAULT_SEED } = {}): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['acting'] },
@@ -75,7 +76,8 @@ const battle = ({ out = 400, walkerFirst = true } = {}): Scene => {
     bus,
     onChanged: () => {},
     query: terrain(flat),
-    computer: () => false
+    computer: () => false,
+    seed
   })
   const step = (count = 1): void => {
     for (let k = 0; k < count; k++) engine.update(STEP_SECONDS)
@@ -107,18 +109,22 @@ const thrown = ({ heard }: Scene, pig: Pig): { vx: number; vy: number; vz: numbe
   return { vx: flung.vx, vy: flung.vy, vz: flung.vz }
 }
 
-/**
- * Step `pig` toward the walking one from the side, held abreast of it so that its own
- * step is the only one that can meet it, until it is thrown. The throw is on the
- * bearing from the walking pig to it, 64 a frame at 45 degrees (0x47750A, 0x47751F).
- */
-const meetsFromTheSide = (one: Scene, pig: Pig): void => {
-  const { engine, walker } = one
-  one.until(() => {
+/** Step `pig` toward the walking one from the side, held abreast of it so that its own
+ * step is the only one that can meet it, until it is off its feet. */
+const runsAtTheSide = ({ engine, walker, until }: Scene, pig: Pig): void =>
+  until(() => {
     if (engine.battle.aloft(pig)) return true
     pig.position.x = walker.position.x
     return false
   }, 'it was thrown')
+
+/**
+ * It meets the walking one so and is thrown, on the bearing from the walking pig to
+ * it, 64 a frame at 45 degrees (0x47750A, 0x47751F).
+ */
+const meetsFromTheSide = (one: Scene, pig: Pig): void => {
+  const { engine, walker } = one
+  runsAtTheSide(one, pig)
   const { vx, vy, vz } = thrown(one, pig)
   const bearing = Math.atan2(pig.position.x - walker.position.x, pig.position.z - walker.position.z)
   expect(vz, 'thrown back the way it came').toBeLessThan(-0.9 * LEG)
@@ -159,12 +165,25 @@ test.describe('R1 the pig met is thrown off its feet and loses a point', () => {
   })
 
   test('a mad pig running about steps into one walking home', { tag: '@nodata' }, () => {
-    const one = battle({ out: 1500 })
-    const { engine, walker, other } = one
-    other.position = { x: walker.position.x, y: 0, z: walker.position.z - 300 }
-    other.heading = 0
-    engine.madness.afflict(other)
-    engine.madness.release([other])
+    const loosed = (seed: number): Scene => {
+      const one = battle({ out: 1500, seed })
+      const { engine, walker, other } = one
+      other.position = { x: walker.position.x, y: 0, z: walker.position.z - 300 }
+      other.heading = 0
+      engine.madness.afflict(other)
+      engine.madness.release([other])
+      return one
+    }
+    // A mad pig farts one frame in sixteen and hops with it (0x46D486), and one that
+    // does on the way is in the air by itself: a battle where this one keeps its feet.
+    const seed = Array.from({ length: 20 }, (_, n) => n).find((n) => {
+      const one = loosed(n)
+      runsAtTheSide(one, one.other)
+      return !one.heard.some((event) => event.kind === 'madFart')
+    })
+    if (seed === undefined) throw new Error('it hopped in all twenty battles')
+    const one = loosed(seed)
+    const { other } = one
     // exe: 0x4A8B4C, 0x4A8B5D — the mover's own call does nothing, then the walking
     // pig's arm throws the mover.
     meetsFromTheSide(one, other)
@@ -278,14 +297,15 @@ test.describe('R1 a pig in the air, by which of the two is asked', () => {
   }
 
   for (const [name, hurled, down, points] of [
-    ['a plain fall that lands on its top is not thrown by it', false, 30, []],
-    ['a thrown pig that comes to rest on its top is not either', true, 5, []],
-    ['a thrown pig too fast to settle there is', true, 60, [1]]
+    ['a plain fall that lands on its top throws itself off, and is not thrown by it', false, 30, []],
+    ['a thrown pig that comes to rest on its top does too', true, 5, []],
+    ['a thrown pig too fast to settle there is thrown by it', true, 60, [1]]
   ] as const) {
     test(name, { tag: '@nodata' }, () => {
       const one = battle({ out: 1500 })
       const { engine, walker, other } = one
       other.position = { x: walker.position.x, y: -321, z: walker.position.z }
+      const { heading } = other
       engine.battle.fling(other, { vx: 0, vy: fromExeSpeed(down), vz: 0 })
       const flight = engine.tumbles.flight(other)
       if (flight === undefined || flight.airborne === null) throw new Error('it is not in the air')
@@ -293,8 +313,12 @@ test.describe('R1 a pig in the air, by which of the two is asked', () => {
       one.step()
       // exe: movement/pig-lands-on-pig.md, 0x4711D8, 0x477874 — a landing there costs
       // the walking pig its walk before its own arm is asked. A bounce does not.
-      expect(other.position.y).toBeGreaterThan(-320)
       expect(one.blows(other)).toEqual(points)
+      const itself = points.length === 0
+      expect(one.blows(walker)).toEqual(itself ? [1] : [])
+      expect(engine.walkHome.walking(walker)).toBe(!itself)
+      // Off a head it goes the way it faced, and up to 255/4096 of a turn on (0x477836).
+      if (itself) expect(other.heading - heading).toBeGreaterThanOrEqual(0)
     })
   }
 })

@@ -1,8 +1,9 @@
 // Every effect running in the battle at once.
 //
-// `effects.ts` is one effect — its parameter row, its twelve stages, its rings
-// and its clouds. This is the LIST of them: what has been thrown, what is still
-// going, and the counts the rest of the battle waits on. It lived in
+// `effects.ts` is one effect — its parameter row, its twelve stages, and the ring,
+// cloud, burst or jet each of them builds, an entry of its own. This is the LIST of
+// them, in the order they were made: what has been thrown, what is still going, and
+// the counts the rest of the battle waits on. It lived in
 // `three/effects.ts` beside the vertex buffers, so "is anything still coming
 // apart" was a question only the renderer could answer — and the aftermath, the
 // map script and the turn all ask it.
@@ -34,20 +35,26 @@ import {
   SHOCK_SHELL_EFFECT,
   SPLASH_EFFECT,
   STREAMERS_EFFECT,
-  STREAMER_EFFECT,
   SUB_SHELL_EFFECT,
   THOUSAND_LBS_EFFECT,
   TNT_EFFECT,
   advanceEffect,
+  advanceEffects,
   beginEffect,
   hitEffectOf,
-  spent
+  hoofEffect,
+  puffEffect,
+  streamerEffect,
+  waitedOn
 } from './effects'
 import type { Effect, HitEffect } from './effects'
-import { FRAME_SECONDS } from './ballistics'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { GasCloud } from './gasCloud'
+import { throwHoofPuff } from './hoofPuff'
+import type { HoofSurface } from './hoofPuff'
+import { beginHurtPuff } from './hurtPuff'
+import type { PuffId } from './hurtPuff'
 import { throwStreamer, throwStreamers } from './streamers'
 
 export interface EffectField {
@@ -112,9 +119,24 @@ export interface EffectField {
    * 0x49ACFD): its launch rolled now, off the battle's stream, as the child's
    * Init rolls it (0x4882C1..0x4882EC). */
   streamer(at: Point): void
+  /**
+   * …and a HOOF came down here on this ground: one of effects 0x27..0x2D, its cloud's
+   * twenty records rolled now, off the battle's stream, as Init rolls them. Stone and
+   * the lava tile make an effect that shows nothing (lib/game/hoofPuff.ts).
+   *
+   * Made in a pig's update, or by a landing ahead of them all (0x4A8955), so it takes
+   * its first step in the next `update` whatever is left of the older ones' frame, and
+   * no wait counts it.
+   */
+  hoof(surface: HoofSurface, at: Point): void
+  /** …and a pig let one of its five-particle PUFFS go here, every particle setting off
+   * with `drift` a frame: its smoke, its breath, a mad one's steam (lib/game/hurtPuff.ts).
+   * Stepped and waited on as a hoof's is. */
+  puff(id: PuffId, at: Point, drift: Point): void
   /** Step them; call once a frame. */
   update(delta: number): void
-  /** Everything still running — what a renderer draws. */
+  /** Every entry, in the order they were made: the parents, which draw nothing of
+   * their own, and each thing their stages built — what a renderer draws. */
   all(): readonly Effect[]
   /** How many rings are alive — what a spec can see of an effect, since its
    * pixels are a colour on a transparent quad. */
@@ -124,7 +146,7 @@ export interface EffectField {
   /** …and how many sprites the fireballs have up. */
   fire(): number
   /**
-   * Whether ANY effect is still running.
+   * Whether ANY effect still has something to show, or to let go (`waitedOn`).
    *
    * Not the same as "there is smoke on screen": row 0's bursts do not fire
    * until its second and third frames, so a count of puffs is zero for the
@@ -163,7 +185,9 @@ const GAS_EFFECTS: Record<GasCloud, HitEffect> = {
   [GasCloud.Madness]: MADNESS_GAS_EFFECT
 }
 
-export function createEffectField(random: Random = Math.random): EffectField {
+/** `night`: whether the map is a night one, where a hoof's puff is not filled
+ * (lib/game/sky.ts, `nightFor`). */
+export function createEffectField(random: Random = Math.random, night = false): EffectField {
   const live: Effect[] = []
 
   return {
@@ -193,27 +217,18 @@ export function createEffectField(random: Random = Math.random): EffectField {
       const born = beginEffect(GAS_EFFECTS[cloud], at)
       const reached = live.some((one) => one.gas !== null)
       live.push(born)
-      if (reached) advanceEffect(born, FRAME_SECONDS, random)
+      if (reached) advanceEffect(born, random)
     },
     splash: (at) => void live.push(beginEffect(SPLASH_EFFECT, at)),
     dart: (at) => void live.push(beginEffect(DART_EFFECT, at)),
     streamers(at) {
-      const effect = beginEffect(STREAMERS_EFFECT, at)
-      effect.streamers = throwStreamers(at, random)
-      live.push(effect)
+      live.push(beginEffect(STREAMERS_EFFECT, at))
+      for (const one of throwStreamers(at, random)) live.push(streamerEffect(one, at))
     },
-    streamer(at) {
-      const effect = beginEffect(STREAMER_EFFECT, at)
-      effect.streamers = [throwStreamer(at, random)]
-      live.push(effect)
-    },
-    update(delta) {
-      // The list is in the order they were made, as the exe's world list is
-      // (`effects/child-first-update.md`, the constructor 0x4A7DB0 appends): an
-      // effect with a later one still running is not the last object.
-      live.forEach((effect, i) => advanceEffect(effect, delta, random, i < live.length - 1))
-      for (let i = live.length - 1; i >= 0; i--) if (spent(live[i])) live.splice(i, 1)
-    },
+    streamer: (at) => void live.push(streamerEffect(throwStreamer(at, random), at)),
+    hoof: (surface, at) => void live.push(hoofEffect(throwHoofPuff(surface, at, night, random), at)),
+    puff: (id, at, drift) => void live.push(puffEffect(beginHurtPuff(id, at, drift), at)),
+    update: (delta) => advanceEffects(live, delta, random),
     all: () => live,
     rings: () => live.reduce((n, effect) => n + effect.rings.length, 0),
     smoke: () => live.reduce((n, effect) => n + effect.smoke.length, 0),
@@ -222,7 +237,7 @@ export function createEffectField(random: Random = Math.random): EffectField {
         (n, effect) => n + effect.clouds.reduce((m, cloud) => m + cloud.blobs.length, 0),
         0
       ),
-    busy: () => live.length > 0,
+    busy: () => live.some(waitedOn),
     clear() {
       live.length = 0
     }

@@ -98,7 +98,8 @@ test('R1: a medic lists a heal for a hurt pig of its side', { tag: '@nodata' }, 
 test('R1: on foot at an enemy — blows of 1..5, shots of 6..32, the special kit, in the lister’s order', { tag: '@nodata' }, () => {
   // exe: ai/skill-choice.md § The lister — kind 2 (0x441D8A..0x441D95), 1
   // (0x442118..0x442124) and 0x2000 (0x44230E..0x44232F), kinds in the order
-  // 2, 1, 0x2000; slots in kit order within each.
+  // 2, 1, 0x2000; within each, the slots from the first to the last, as they
+  // lie.
   const kit = [...slots(SKILL.BAYONET, 33, SKILL.RIFLE, 35, 19), { skill: SKILL.GRENADE + 1, amount: 0 }, ...slots(51, 57)]
   expect(listed({ carrying: kit })).toEqual([
     'Blow:3',

@@ -31,7 +31,6 @@ import type { EndOfGame } from './endOfGame'
 import type { LocomotionState } from './locomotion'
 import type { BirthPose } from './projectilePose'
 import type { Effect } from './effects'
-import type { HurtPuff } from './hurtPuff'
 import type { GroundMarkShot } from './groundMarks'
 import type { FloatingDamage } from './damage'
 import type { ProjectileMark } from './projectileMark'
@@ -326,13 +325,12 @@ export interface BattleSnapshot {
   mounts: MountShot[]
   /** Every machine turning where it stands, as it is drawn (lib/game/turningPieces.ts). */
   turning: PieceShot[]
-  /** Every breakable knocked loose, where it is drawn (lib/game/wokenPieces.ts). */
+  /** Every breakable knocked loose and every crate thrown, where it is drawn
+   * (lib/game/wokenPieces.ts, lib/game/wokenCrates.ts). */
   loose: PieceShot[]
   /** The rings, smoke and clouds a blow threw (lib/game/effects.ts) — already
    * plain numbers, so they travel as they are. */
   effects: Effect[]
-  /** The coloured puffs the pigs let go (lib/game/colouredPuffs.ts), as plain. */
-  puffs: HurtPuff[]
   /** The marks lying on the ground, the hoofprints (lib/game/groundMarks.ts). */
   groundMarks: GroundMarkShot[]
   /** The damage floating off whatever was hit. */

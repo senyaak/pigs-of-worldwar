@@ -128,7 +128,7 @@ test('a full hand or a full field shuts the ladder', { tag: '@nodata' }, () => {
   expect(pass(crowdedPair, pig, 4, { ...OPEN, pickups: 10, cap: pickupCap(2) })[3]).toBeNull()
 })
 
-test("the crate appears at the pig's feet, a crate like any other", { tag: '@nodata' }, () => {
+test("#1075 R3: the crate is born with its centre at the pig's body centre, a crate like any other", { tag: '@nodata' }, () => {
   const heard: BattleEvent[] = []
   const pig = pigAt(1200, -300, -800)
   const scenery = createScenery(
@@ -137,7 +137,7 @@ test("the crate appears at the pig's feet, a crate like any other", { tag: '@nod
     false,
     () => pig,
     () => {
-      throw new Error('the ladder drops nothing in under a canopy')
+      throw new Error("the ladder's crate is not let down by parachute here, a [gap] of docs/facts/thrown-crate.md")
     },
     () => {
       throw new Error("the ladder's crate stands where the pig does, not on a sampled ground")
@@ -147,16 +147,17 @@ test("the crate appears at the pig's feet, a crate like any other", { tag: '@nod
     () => false
   )
   expect(scenery.alive()).toBe(0)
-  scenery.handOut(29, UNLIMITED, pig.position)
+  scenery.handOut(29, UNLIMITED, pig.position, 0)
 
   // exe: 0x496FD9 — model 0x14, the art of CRATE1 (`skills/crate-makers.md`).
   const made = heard.find((event) => event.kind === 'crateMade')
   if (made?.kind !== 'crateMade') throw new Error('no crate was made')
   expect(made.name).toBe('CRATE1')
-  // exe: 0x496F4A..0x496FA0 — the constructor is handed the pig's own position;
-  // the crate's box stands on the pig's soles (Y-down: its centre above them).
-  expect({ x: made.at.x, z: made.at.z }).toEqual({ x: 1200, z: -800 })
-  expect(made.at.y).toBeLessThan(-300)
+  // exe: 0x496F65..0x496FC3 — the constructor is handed the pig's body centre, 160
+  // over its soles (0x479878), and that is where it is born: its bottom 64 over
+  // the ground (objects/pickup-height.md § The height, 96 its half-height).
+  expect(made.at).toEqual({ x: 1200, y: -300 - 160, z: -800 })
+  expect(scenery.remaining()[0].body.bottom).toBe(-300 - 64)
   // exe: 0x464393 — a made pickup counts among the live ones.
   expect(scenery.alive()).toBe(1)
 
