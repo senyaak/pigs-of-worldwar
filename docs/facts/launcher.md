@@ -28,7 +28,8 @@
   dashboard are one picture of that size, scaled to the window with its shape
   kept, as the front end's is: `three/scene.ts`, `ui/hud.ts`, `index.html`'s
   `#battle-canvas`. Spec `e2e/002/detail-level.spec.ts`. The dashboard's
-  pieces are as big in pixels at each size ([hud.md](hud.md)).
+  pieces are as big in pixels at each size, but for the sights' two black bars,
+  as tall as the screen ([hud.md](hud.md)).
 - `[deliberate]` **The modes offered are 640x480, 800x600 and 1024x768.** The exe
   lists what the adaptor reports, 16 bits a pixel, 640..1024 wide and 480..768
   tall (0x48171B..0x48174C). The remake draws into a picture of its own, which

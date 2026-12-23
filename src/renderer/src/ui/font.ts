@@ -40,7 +40,7 @@ const GLYPH_SHIFT = 0x1f
  * say the shipped build always has that flag, so the 3 was the game's spacing
  * everywhere. It is the FRONTEND's: the same `[0x51F120]` is what turns on the
  * 1024→640 squeeze of every coordinate (0x41ADB0), and the pause menu — which
- * is drawn during a mission — writes its panel in plain 640-space pixels
+ * is drawn during a mission — writes its panel in the screen's own pixels
  * (±0x82 by ±0x96 of the screen centre, 0x454876). Both cannot be true at
  * once, so the flag is CLEAR in a mission: the battle's letters carry no
  * tracking, and `loadFont` with no metrics at all is exactly what they are.

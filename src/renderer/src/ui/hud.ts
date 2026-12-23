@@ -17,9 +17,10 @@
 // `MAPICONS.MTD`, which ships its markers white for the game to paint.
 //
 // It is drawn into a picture of the battle's own size, the launcher's Display
-// Mode, a pixel of the art a pixel of it: nothing on the dashboard grows with
-// the mode, and each piece keeps its place against its own corner, edge or
-// middle (`[exe]` 0x4544E0, `library/dashboard-anchors.md`; docs/facts/hud.md).
+// Mode, a pixel of the art a pixel of it: no piece grows with the mode, and
+// each keeps its place against its own corner, edge or middle (`[exe]` 0x4544E0,
+// `library/dashboard-anchors.md`; docs/facts/hud.md). The sights' two black
+// bars are the exception: they are as tall as the screen (hud/sights.ts).
 //
 // Its parts live in `hud/`, sharing one core and one frame (`hud/frame.ts`).
 

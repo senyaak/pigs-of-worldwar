@@ -59,8 +59,8 @@ const plateInk = (page: Page): Promise<PlateInk> =>
     const canvas = document.getElementById('battle-hud') as HTMLCanvasElement
     const plate = debug.plates(canvas.width, canvas.height).find((one) => one.name === said.pig)
     if (!plate) return { plates: said.plates, solid: 0, heart: 0 }
-    // exe: 0x459D6D..0x459DCC — 70 × 48 of a 480-line screen, its bottom half the
-    // pig's square over the centre.
+    // exe: 0x459D6D..0x459DCC — 70 × 48 pixels at every Display Mode, its bottom half
+    // the pig's square over the centre. The suite runs at 640x480, `scale` 1.
     const scale = canvas.height / 480
     const { data } = canvas
       .getContext('2d')!

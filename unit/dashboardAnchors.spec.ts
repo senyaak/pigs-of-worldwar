@@ -1,6 +1,7 @@
 // PHASE 002 (drawing) — the dashboard at 800x600 and 1024x768 (issue #873): every
 // piece as big as at 640x480, and each keeping its place against its own corner,
-// edge or middle.
+// edge or middle. Not here: the black of the sights, which reaches the screen's
+// edges at each size (docs/facts/hud.md).
 //
 // `library/dashboard-anchors.md` in the disasm repo, the addresses beside each
 // piece below. The whole dashboard is drawn (unit/dashboardRecorder.ts), so a
@@ -228,7 +229,7 @@ const PIECES: Piece[] = [
     show: ({ width, height }) => ({ pigs: [pig(width / 2, height / 2, 4000)] })
   },
   {
-    // exe: 0x459CC1, 0x459CD3 — the places off the screen are told by W and H, so
+    // exe: 0x45A4CC, 0x45A4E8 — a place over the screen's edge is told by W and H, so
     // the plates of two pigs by the corner part the same way at every size.
     name: 'two plates that would cover each other, by the bottom right corner',
     art: /^(SMALL|iconhart|arrow000)$/,

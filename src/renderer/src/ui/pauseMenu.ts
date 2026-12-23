@@ -51,7 +51,7 @@ import { reportFailure } from '../failures/report'
  * **It is printed the BATTLE's way, not the frontend's**, because the flag
  * that picks the pipeline, `[0x51F120]`, is clear in a mission: it is the
  * same flag that turns on the 1024→640 squeeze of every coordinate
- * (0x41ADB0), and the pause writes its panel in plain 640-space pixels
+ * (0x41ADB0), and the pause writes its panel in the screen's own pixels
  * (±0x82 by ±0x96 of the screen centre, 0x454876). So the pen adds no
  * tracking after a glyph (0x430C28) and a space advances 8 (0x4316B2) —
  * `loadFont` with no metrics — and every glyph is drawn TWICE its height,

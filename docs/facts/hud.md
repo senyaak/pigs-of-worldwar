@@ -48,7 +48,7 @@
 
 - `[exe]` **A plate stands over its pig, and beside it when that would cover
   another pig or another plate** (`scanner/plate-spread.md`,
-  0x459D3E..0x45A44F). Its box is 70 × 48 of the 640 × 480 screen, its bottom on
+  0x459D3E..0x45A44F). Its box is 70 × 48 pixels of the screen, its bottom on
   the top of a square 182400 / depth across round the body's centre. One that
   covers another pig's square tries right up, left up, left down and right down
   for the first that is clear and on the screen, and goes home if none is; then
@@ -114,7 +114,7 @@
   screen round the aim.** Entering camera mode 0x0E or 0x11 raises the HUD's
   sights flag and leaving either drops it (`library/sights-switches.md`,
   0x49F8D6..0x49F8DE, 0x49F87D..0x49F8A9); while it is up the overlay 0x457EB0
-  lays, in screen pixels, the same at every Display Mode: on foot, the black
+  lays, in screen pixels, the same at every Display Mode but the bars' height: on foot, the black
   screen with a round hole of `chars\sight.mad` — its 46 triangles laid at 0.8
   of the model's units a pixel about a centre 9 above the screen's, a
   42-sided hole 190.5 to 192 pixels open (`library/sights-art.md`,
@@ -182,7 +182,10 @@
 - `[exe]` **The dashboard keeps its 640x480 size in pixels at every Display
   Mode** (`library/dashboard-anchors.md`; the HUD's constructor 0x4544E0 moves
   each piece and scales none). At 800x600 and 1024x768 it covers a smaller part
-  of the screen.
+  of the screen. The black of the sights is the exception, and reaches the
+  screen's edges at each size: the two bars are 240 wide and as tall as the
+  screen (0x457EEB..0x457F85), and the mask on foot, itself no larger, reaches
+  past every edge.
 - `[exe]` **Each piece keeps its place against its own corner, edge or middle**
   (`library/dashboard-anchors.md` § The anchors and § The pieces placed as they
   are drawn):
