@@ -170,8 +170,8 @@ for (const [side, met] of [
     const last = await flown(page, missile)
     expect(Math.abs(last.z - dive.z), 'still on its line').toBeLessThan(1)
     // It comes down on the tank's roof edge, or past it to the ground beside.
-    if (met) expect(last.y, 'gone over the roof').toBeLessThan(box.top)
-    else expect(last.y, 'gone past the roof').toBeGreaterThan(box.top)
+    if (met) expect(last.y, 'it passed the tank by').toBeLessThan(box.top)
+    else expect(last.y, 'it went off on a tank out of its reach').toBeGreaterThan(box.top)
     const eye = { x: last.x + 900, y: 700 - last.y, z: 900 - last.z }
     await advanceUntil(page, 'the burst drawn', async () => (await burstDrawn(page, eye, world(last))) > 20)
     await picture(page, eye, world(last), `round-on-box/missile-${side}.png`)
@@ -200,10 +200,10 @@ for (const [side, met] of [
     const eye = { x: last.x - 900, y: 800 - last.y, z: -900 - last.z }
     if (met) {
       expect(Math.abs(last.z - line), 'still on that line').toBeLessThan(SWAY)
-      expect(last.x, 'short of the crate').toBeLessThan(crate.x - CRATE_DEPTH)
+      expect(last.x, 'it passed the crate by').toBeLessThan(crate.x - CRATE_DEPTH)
       await advanceUntil(page, 'the burst drawn', async () => (await burstDrawn(page, eye, world(last))) > 20)
     } else {
-      expect(last.x, 'gone short of the crate').toBeGreaterThan(crate.x)
+      expect(last.x, 'it went off on a crate out of its reach').toBeGreaterThan(crate.x)
     }
     await picture(page, eye, world(last), `round-on-box/bazooka-${side}.png`)
     await letClockGo(page)
