@@ -443,9 +443,10 @@ export function createCorpses(
     /**
      * Stand a land death's BOOTS on the field at `at`, their box's centre
      * (`bootsAt`), as the breakable prop they are, and answer with the id the
-     * battle gave them (lib/game/targets.ts, `bootsTarget`).
+     * battle gave them (lib/game/targets.ts, `bootsTarget`). `heading` is the way the
+     * pig faced, which they lie along (0x46854C, 0x468634).
      */
-    leaveBoots: (at: Point) => Target['id']
+    leaveBoots: (at: Point, heading: Pig['heading']) => Target['id']
     /**
      * Run the command this pig carries — the one its map marker hung on it
      * (0x4A62A7) — the way any finished object's runs (`Object::RunScript`,
@@ -523,7 +524,7 @@ export function createCorpses(
     // id after the crates'. That blast does not reach them, nor does any
     // other (`damage/remains.md` § The boots' body).
     const standing = world.scoreGame === null ? bootsAt(world.query, kind, pig.position.x, pig.position.z) : null
-    const boots = standing === null ? null : { id: world.leaveBoots(standing), ...standing }
+    const boots = standing === null ? null : { id: world.leaveBoots(standing, pig.heading), ...standing }
     // Centred on the body rather than its soles, where it lies or where its
     // fall has taken it (`CorpseFall`) — the dispatcher's `P`, the body's own
     // point (0x46824B). The wet death alone goes off deep under the bed instead

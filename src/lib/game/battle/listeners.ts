@@ -161,15 +161,16 @@ export const listen = (core: BattleCore): void => {
       revealed: ({ broke }) => {
         if (broke !== undefined && broke.goes === DecoyGoes.Smoke) effects.broke(broke.at)
       },
-      broke: ({ target, at, worn }) => {
+      broke: ({ target, at, worn, unwatched }) => {
         // A different effect from the hit, and the one play remembers as smoke.
         effects.broke(at)
         scenery.remove(target)
         // The turn stops here and the camera stays on the spot. What comes
         // next — a crate under a canopy, most of the time — is watched from the
         // same wait (lib/game/aftermath.ts). It is the wait after a weapon's use
-        // (`turns/aftermath.md`), so a piece that wears out by itself begins none.
-        if (worn !== true) state.aftermath = beginAftermath(at)
+        // (`turns/aftermath.md`), so a piece that wears out by itself begins none, nor one
+        // a crate's blast broke (lib/game/crateBlast.ts).
+        if (worn !== true && unwatched !== true) state.aftermath = beginAftermath(at)
         // …and its own command, which is the last thing the exe's break handler
         // does (0x48d972). This is what drops the next crate in — but NOT YET:
         // the dummy has to finish coming apart before the crate starts coming
@@ -188,7 +189,10 @@ export const listen = (core: BattleCore): void => {
       // Stay on the spot for the beat the blow's own wait gives it, which is
       // what makes the burst visible at all: the camera leaves the grenade the
       // frame it stops existing.
-      blasted: ({ at }) => {
+      // …but a crate that went up under a vehicle, which nobody fired: the exe's wait is
+      // after a weapon's use, and the drive goes on.
+      blasted: ({ at, unwatched }) => {
+        if (unwatched === true) return
         if (!state.aftermath) state.aftermath = beginAftermath(at)
       },
       // …and a BULLET earns the same beat wherever it ended — a body, the

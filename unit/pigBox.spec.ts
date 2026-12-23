@@ -191,6 +191,7 @@ test('R4 a hull meets the pig\'s box about the point 160 over its feet', { tag: 
     indoors: { all: () => [], inside: () => null },
     corpses: { playingOut: () => false },
     scenery: { remaining: () => [] },
+    targets: [],
     airDrops: { live: () => [] },
     everyone: () => [pigAt(10, 30, -40)]
   } as unknown as BattleCore

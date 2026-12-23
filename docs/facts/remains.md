@@ -84,10 +84,14 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   box for a blast to meet; the blade's skip, `lib/game/strikes.ts`), and
   the `remains` carries that id, so the scene takes the pair down on the
   break's `taken` (`three/remains.ts`). Spec `unit/bootsProp.spec.ts` (#591).
-- `[gap]` **The boots have no box in this engine**: the exe's 64 × 64 × 128
-  (`objects/breakable-box.md`) stops a round at its faces and is bumped by a
-  pig walking itself home; here a round meets them by the point test every
-  boxless target has (`lib/game/bullets.ts`), and nothing walks into them (#1192).
+- `[exe]` **A vehicle meets them at their box**, 64 × 64 × 128 and turned as the pig
+  was (`objects/breakable-box.md`, 0x468634; `bootsNow` in
+  `lib/game/battle/bodies.ts`), and driving into it removes them
+  ([loose-scenery.md](loose-scenery.md)).
+- `[gap]` **Nothing else meets that box here**: in the exe it stops a round at its
+  faces and is bumped by a pig walking itself home; here a round meets them by the
+  point test every boxless target has (`lib/game/bullets.ts`), and nothing walks into
+  them (#1192).
 - `[exe]` **A land death spills, as crates, the first four slots the pig
   filled in the battle.** In the same kind-0 block, with the body strictly
   inside ±0x3000 on x and z (0x468362..0x4683DD), the dispatcher makes a crate

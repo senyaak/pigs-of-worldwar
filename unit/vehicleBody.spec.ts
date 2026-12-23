@@ -241,7 +241,9 @@ test.describe('R1 R2 the battle keeps the body leaned as the hull is', () => {
     const core = {
       game,
       query,
-      scenery: { obstacles: field, remaining: (): never[] => [] },
+      scenery: { obstacles: field, remaining: (): never[] => [], pickupModel: () => null },
+      woken: { drawn: (): never[] => [] },
+      targets: [],
       airDrops: { live: (): never[] => [] },
       corpses: { playingOut: (): boolean => false },
       indoors,

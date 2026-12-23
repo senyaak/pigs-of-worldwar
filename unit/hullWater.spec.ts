@@ -165,7 +165,8 @@ const coreOf = (one: Rig, walk: number): BattleCore =>
   ({
     game: one.game,
     query: one.query,
-    scenery: { obstacles: one.obstacles, remaining: (): never[] => [] },
+    scenery: { obstacles: one.obstacles, remaining: (): never[] => [], pickupModel: () => null },
+    woken: { drawn: (): never[] => [] },
     targets: [],
     airDrops: { live: (): never[] => [] },
     corpses: { playingOut: (): boolean => false },

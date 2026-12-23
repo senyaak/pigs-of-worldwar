@@ -101,6 +101,8 @@ import type { Sink } from './waterSink'
 import { lobPose } from './projectilePose'
 import { createMines } from './mines'
 import type { Mines } from './mines'
+import { blowCrate } from './crateBlast'
+import { PIG_HEADING_OFFSET } from './skeleton'
 import { createGas } from './gas'
 import { createPoison } from './poison'
 import type { Poison } from './poison'
@@ -934,9 +936,9 @@ export function createEngine(parts: EngineParts): Engine {
       // in the order the battle makes things and in the one target list the
       // barrel, the blade and the blast share (lib/game/targets.ts,
       // `bootsTarget`).
-      leaveBoots: (at) => {
+      leaveBoots: (at, heading) => {
         const id = scenery.claimId()
-        targets.push(bootsTarget(id, at))
+        targets.push(bootsTarget(id, at, heading + PIG_HEADING_OFFSET))
         return id
       },
       // …and its command is its marker's: the record it was built from
@@ -1108,6 +1110,7 @@ export function createEngine(parts: EngineParts): Engine {
   const cowerBox = createCowerBox()
   /** …and the canister's stream itself (lib/game/gas.ts). */
   const gas = createGas({ pigs, buildings, training, poison, freeze, madness }, bus.emit)
+  bus.on(handling({ shot: () => gas.attacked() }))
   /** …and what a GRENADE does, which is a parabola rather than a line. */
   const grenades = createLobs(
     {
@@ -1719,6 +1722,13 @@ export function createEngine(parts: EngineParts): Engine {
     numbers,
     airDrops,
     wokenCrates,
+    blowCrate: (model, at) =>
+      blowCrate(
+        model,
+        at,
+        { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups, cloud: gas.loose },
+        bus.emit
+      ),
     dropIn,
     respawns,
     drowning,

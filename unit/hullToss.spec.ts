@@ -223,7 +223,9 @@ const scene = (z: number, at: number, tile: number = 0): Scene => {
   const core = {
     game,
     query,
-    scenery: { obstacles, remaining: (): never[] => [], counting: () => false },
+    scenery: { obstacles, remaining: (): never[] => [], pickupModel: () => null, counting: () => false },
+    woken: { drawn: (): never[] => [] },
+    targets: [],
     airDrops: { live: (): never[] => [] },
     corpses: { playingOut: (): boolean => false },
     indoors,

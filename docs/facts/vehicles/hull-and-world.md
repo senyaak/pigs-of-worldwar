@@ -46,7 +46,7 @@
   solid records as boxes, walkways included: the read names bridge and step
   pieces among the solids a hull stops at. A ramp counts as its whole box.
 
-- `[exe]` **A pig, a crate and another vehicle stop it too**, each as its own
+- `[exe]` **A pig, a crate, a dead pig's boots and another vehicle stop it too**, each as its own
   body (`objects/vehicle-collision.md` § The contact gather: "a pig, a crate,
   another vehicle", 0x49E31B; `hullContacts` in `lib/game/hullBody.ts`, the
   bodies gathered by `lib/game/battle/bodies.ts`; spec `unit/drive.spec.ts`,
@@ -62,7 +62,8 @@
     sitting in a building (`objects/building-to-vehicle.md` § A carrier's
     pick-up never takes a pig inside; spec "…and a CARRIER never picks up a
     pig sitting in a building");
-  - **a crate is its record's box**, turned as its record is, and met where
+  - **a crate is its record's box** (what the touch does to it is
+    [hull-and-crates.md](hull-and-crates.md)), turned as its record is, and met where
     it now is, one still under its canopy higher up (the loader's tail,
     0x4A6245 → 0x4AA830, resized by 0x405650 at 0x4AA990;
     `objects/pog-format.md`). It is not in the collision world a pig walks
@@ -101,6 +102,9 @@
   (0x478092) — so a settling hull a pig stands in is held still and hurts
   nobody (0x49D5DA). The knock's bearing is from where the hull's box stood
   when it touched (`ramOver` in `lib/game/ram.ts`).
+- `[play]` **A ram that hurts ends the turn, as a weapon does**: "будет урон и конец
+  хода — считается атакой". `[manual]` A carrier's pick-up does not: "picking up a
+  group of your chums" in one go (`ramWasAttack`).
 
 - `[measured]` **No shipped vehicle is parked touching anything**: over all
   61 POGs, each of the 21 ground vehicles' box, built where its record puts
@@ -158,11 +162,6 @@
 
 ## Not built yet
 
-- `[gap]` **A hull that touches a crate does not collect it.** The crate's
-  own contact handler gives a toucher that is a vehicle the crate
-  (`weapons/jetpack.md` § The other side, 0x4664F0, the vehicle arm from
-  0x46669F, 0x49A680 then 0x465420 to the current pig or 0x465200); the
-  remake only stops the hull at it (senyaak/pigs-disasm#258).
 - `[gap]` **A turned hull is tested against a turned body in the exact frame,
   not in the exe's fixed order.** The exe composes the hull's turn and the
   other body's in a fixed order that takes the hull's turn about the other

@@ -242,8 +242,8 @@ during a climb in). `lib/game/battle/doorCut.ts`; spec `unit/climbHit.spec.ts`.
   sequence is the pig's own update (0x46E704, 0x473600), not stopped by what a
   blast does elsewhere. The remake's aftermath beat would otherwise hold the
   climb and its wait forever. `doorThroughBlow` in `lib/game/battle/doors.ts`.
-- `[gap]` A crate the carrier is thrown into belongs to the phantom heading its
-  list: the remake's vehicles do not take crates yet, #609.
+- `[exe]` **A crate the carrier is thrown into is the acting pig's** while the
+  phantom keeps it on the list ([vehicles/hull-and-crates.md](vehicles/hull-and-crates.md)).
 - `[gap]` The IN arm's bit 0 keeps a climber out of every sweep. The remake asks
   for a blast, a gun's round, a fire-rain droplet and a gas cloud
   ([weapons/gas.md](weapons/gas.md)), and not for the ram, a pig thrown into it

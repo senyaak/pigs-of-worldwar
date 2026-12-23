@@ -102,6 +102,22 @@ const field = (): {
 const count = (heard: BattleEvent[], kind: BattleEvent['kind']): number =>
   heard.filter((one) => one.kind === kind).length
 
+test('#609: a cloud nobody threw is one POISON cloud, and pays a pig once an attack', { tag: '@nodata' }, () => {
+  const { gas, pigs, heard } = field()
+  const pig = pigAt(100, 0)
+  pigs.push(pig)
+  gas.loose({ x: 0, y: 0, z: 0 })
+  // exe: 0x465314..0x465332 — id 0x5E off the row at 0x4C2494: 512, 0, 0x780.
+  expect(heard.filter((one) => one.kind === 'gasPuffed')).toMatchObject([{ cloud: GasCloud.Poison, radius: 512, force: 0 }])
+  expect(pig.health).toBe(75 - 15)
+  // exe: `[pig+0x3B1] & 8`, which only an attack clears (0x46965E).
+  gas.loose({ x: 0, y: 0, z: 0 })
+  expect(pig.health).toBe(75 - 15)
+  gas.attacked()
+  gas.loose({ x: 0, y: 0, z: 0 })
+  expect(pig.health).toBe(75 - 30)
+})
+
 test('the valve opens at frame 15 and a cloud goes every 5th', { tag: '@nodata' }, () => {
   const { gas, heard } = field()
   const shot = canister(fromExeFrames(GAS_OPEN_FRAMES - 1))
