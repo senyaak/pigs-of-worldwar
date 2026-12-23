@@ -30,10 +30,6 @@ export interface AirDropArt {
    * has been carrying the answer since the descent was built.
    */
   land(id: number): void
-  /** …and a crate with no canopy that stopped at height `y`, game space, not
-   * on its record's spot: a downed airship's (lib/game/wreckCrates.ts). Its
-   * art is put there, for the same reason `land` puts its own back. */
-  settle(id: number, y: number): void
   /** Lift each record's art to where its descent has got to. Once a frame, and
    * at the height it is DRAWN at — between the engine's last two steps
    * (three/tween.ts), or a crate coming down steps and the camera watching it
@@ -69,9 +65,6 @@ export function createAirDropArt(
       cut(id)
       const y = props.restingY(id)
       if (y !== null) props.raise(id, y)
-    },
-    settle(id, y) {
-      props.raise(id, y)
     },
     draw(live, heightOf) {
       for (const one of live) props.raise(one.id, heightOf(one))
