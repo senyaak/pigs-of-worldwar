@@ -153,6 +153,7 @@ const blastWorld = (ambient: AmbientAirships, emit: (event: BattleEvent) => void
     pigs: () => [],
     random: seeded(7),
     inside: () => false,
+    firing: () => false,
     mounts: () => [],
     evict: () => [],
     setDown: () => {},

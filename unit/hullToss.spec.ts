@@ -7,6 +7,7 @@
 // lib/game/battle/toss.ts. The battle's own frame, on a shipped map, is
 // e2e/002/hull-toss.spec.ts.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { expect, test } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -229,6 +230,7 @@ const scene = (z: number, at: number, tile: number = 0): Scene => {
     airDrops: { live: (): never[] => [] },
     corpses: { playingOut: (): boolean => false, takeSpin: (): number => 0 },
     revival: { revive: () => {} },
+    holds: createLaunchHolds(),
     ejects: { climbingIn: (): boolean => false },
     indoors,
     hulls,

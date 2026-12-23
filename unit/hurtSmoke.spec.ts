@@ -6,6 +6,7 @@
 // `weapons/fire/hit-by-projectile.md`. What a puff looks like is
 // unit/hurtPuff.spec.ts; that it is on the canvas is e2e/002/hurt-smoke.spec.ts.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { burst } from '../src/lib/game/blast'
@@ -189,6 +190,7 @@ const roundsInto = (skill: number): number[] => {
   const bullets = createBullets(
     {
       pigs: () => [shooter, victim],
+      holds: createLaunchHolds(),
       targets: [],
       present: () => true,
       training: false,

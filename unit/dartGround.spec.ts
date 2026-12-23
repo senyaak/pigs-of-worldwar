@@ -8,6 +8,7 @@
 // destructor 0x434D73; `effects/rows.md` § Row 17 for the ring
 // (`python effects/row4.py 17` prints it).
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { createBullets } from '../src/lib/game/bullets'
@@ -53,6 +54,7 @@ function fieldShot(skill: number): BattleEvent[] {
   const bullets = createBullets(
     {
       pigs: () => [shooter],
+      holds: createLaunchHolds(),
       targets: [],
       present: () => true,
       training: false,

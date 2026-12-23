@@ -31,6 +31,7 @@ import type { Point } from '../src/lib/game/pose'
 import type { BattleEvent } from '../src/lib/game/events'
 import { cornerRadius } from '../src/lib/game/projectileCollider'
 import { terrain } from './fixture'
+import { heldRig } from './launchHoldFixture'
 
 /** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
  * 0x466F19, 0x40568F). */
@@ -99,9 +100,11 @@ function range(pigs: Pig[], from: Point): {
   fire: (skill: number, aim: number, charge: number) => Flight
 } {
   const events: BattleEvent[] = []
+  const held = heldRig()
   const lobs = createLobs(
     {
       pigs: () => pigs,
+      holds: held.holds,
       targets: [],
       present: () => true,
       training: false,
@@ -124,7 +127,7 @@ function range(pigs: Pig[], from: Point): {
       const shot = lobs.all()[lobs.all().length - 1]
       const path: Point[] = []
       for (let i = 0; i < 1200 && bursts().length === 0; i++) {
-        lobs.update(FRAME_SECONDS)
+        held.step(() => lobs.update(FRAME_SECONDS))
         path.push({ x: shot.x, y: shot.y, z: shot.z })
       }
       return { path, bursts: bursts(), lobs }

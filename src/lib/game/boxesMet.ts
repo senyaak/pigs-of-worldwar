@@ -65,8 +65,9 @@ const movedTo = (body: SolidBody, centre: Vec): SolidBody =>
 /** Whether a projectile's body touches this box where it stands. */
 export const touchesObstacle = (body: ProjectileBody, box: Obstacle): boolean => meetsBox(body, orientedOf(box))
 
-/** A box the sweep does not ask: a carrier out of the physics while its round
- * leaves it (lib/game/barrel.ts, `clearsCarrier`). */
+/** A box the sweep does not ask: the hull a pig in a seat let the shot go inside of,
+ * which is asked on its own (lib/game/lobs.ts, `meetSeat`). A mount whose own gun has
+ * just fired is not among what the field finds (lib/game/obstacles.ts, `passOver`). */
 export type PassedOver = (id: Obstacle['id']) => boolean
 
 /**
