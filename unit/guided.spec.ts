@@ -679,8 +679,7 @@ test('while it flies the walk keys are its own control set, and FIRE still answe
     aim: 0,
     sighting: false,
     firing: true,
-    fired: true,
-    cursor: { x: 0, y: 0 }
+    fired: true
   })
 })
 

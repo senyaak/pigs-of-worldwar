@@ -36,12 +36,31 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   stages goes off, that frame's or any after it, and the child has the rest of its
   parent's update besides its own (`effects/self-destroy.md`). Effect 0x03 with as few
   slots open to it as it has children throws one streamer fewer than there are slots.
-- `[gap]` **What such a child looks like.** It reads its numbers from ahead of the
-  parameter table (`effects/self-destroy.md` § The child reads row −1): most show
-  nothing, a jet is a huge grey glow, a third ring never fades, a cloud is a huge flash
-  if the particle memory holds it. The remake builds the child its stage has, in
-  the row's own numbers. Five airship bombs among five pigs do it four or five times,
-  a burst each time. It waits on the particle memory (#807 R4).
+- `[exe]` **Such a child reads its numbers from ahead of the parameter table**, all but
+  its stage's gate, a burst's or a fan's count and a ring's lift
+  (`effects/self-destroy.md` § The child reads row −1). An original defect
+  ([exe-fixes.md](exe-fixes.md)); `lib/game/rowMinusOne.ts`, `unit/rowMinusOne.spec.ts`.
+  What is seen of it goes by the stage:
+
+  | stage | seen |
+  | ----- | ---- |
+  | A, a cloud | 1140 huge pale green squares thrown steeply up at thousands a frame: over the view at once by a near blast, a bright mass high in the sky by a far one |
+  | B, a cloud | 460 huge dark red squares on one spot, a glow that shrinks for its twenty frames |
+  | D, the jets | that jet and every later one of its fan is a huge grey glow, thrown five times as fast |
+  | F and G, rings | nothing: gone in the step it is made in |
+  | H, a ring | it never fades, grows past the field, and at a radius of 32,768 jumps to the other side of its point and shrinks from there, over and over for four seconds |
+  | I, J, K and L, bursts | nothing: I's and L's go in that step, and J's and K's are drawn at no brightness |
+
+  The common one is the last: five airship bombs among five pigs do it four or five
+  times, a burst each time, and a puff of smoke is missing from each.
+- `[gap]` **A ring's colour past 255 stops at 255 here, and wraps in the exe**: its library
+  packs a ring's channels with no mask and no clamp (`_d3d.dll` 0x10003E9D..0x10003EB6;
+  `effects/ring.md`), so the low byte is drawn and the rest goes into the channel above. The
+  ring that never fades asks for five to thirteen times 255 and is a dull pink there, white
+  here; the first frames of nearly every other ring are off the same way
+  ([#1731](https://github.com/senyaak/pigs-of-worldwar/issues/1731)). The A and B clouds are light added to
+  light (`LIT` in `three/cloudSprite.ts`, the remake's pick), so hundreds of squares on one
+  spot come out white here, B's with a red rim.
 - `[gap]` **A target marker with five slots or fewer open to it crashes the exe**
   (0x48857D, `effects/self-destroy.md` § Effect 5). The remake goes on with the rings
   there is room for ([exe-fixes.md](exe-fixes.md);
@@ -70,12 +89,18 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   and the chimneys' smoke 0x3A and 0x3B, kept ones
   ([#928](https://github.com/senyaak/pigs-of-worldwar/issues/928)).
   Each takes its slot when it is built.
-- `[gap]` **A slot hands nothing on yet.** The exe never clears one, and some effects
-  read what the last tenant left (#807 R3, #763 R3;
-  [exe-fixes.md](exe-fixes.md)). `Slot` is one object for the whole battle, for that.
-  The order of the free slots carries over from one battle to the next in the exe
-  (nothing sets it back) and starts anew here; only what is left in a slot could show
-  it.
+- `[exe]` **A slot hands on to the next effect what this one left in it**, for nothing
+  clears it. Built is the one field a player can see, the mark of a swamp death's thrower
+  of streamers, with its count (`Slot.left`; [effect-memory.md](effect-memory.md)).
+- `[gap]` **Two more are read stale and not handed on yet**: the size of a night hoof's
+  puff, and the byte a missile's or a jetpack's trail is first turned by
+  ([weapons/trails.md](weapons/trails.md);
+  [#763](https://github.com/senyaak/pigs-of-worldwar/issues/763)). `Slot` is one object
+  for the whole battle, for them.
+- `[gap]` **The order of the free slots starts anew in every battle.** In the exe nothing
+  sets it back. Which slot an effect has shows only by what is left in it, so this is seen
+  no sooner than the memory's own contents, which start anew too
+  ([effect-memory.md](effect-memory.md)).
 - A warp of the debug surface gives the slots back, and so does the end of a battle,
   whose list goes with it. `[exe]` The level's end deletes the effects in the list's
   order (0x4A6A78).

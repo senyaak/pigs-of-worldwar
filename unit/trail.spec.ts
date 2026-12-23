@@ -27,12 +27,11 @@ import {
   trailEffect
 } from '../src/lib/game/trail'
 import type { Trail } from '../src/lib/game/trail'
-import { liveCount } from '../src/lib/game/particleSlots'
 
 /** A draw that shakes nothing: `1024·0.5·j >> 9 − j` is 0 (0x48A6D6). */
 const STILL = (): number => 0.5
 
-const trailSpent = (trail: Trail): boolean => liveCount(trail.slots) === 0
+const trailSpent = (trail: Trail): boolean => trail.live === 0
 
 const where = (trail: Trail): number[][] => trail.slots.map((one) => [one.x, one.y, one.z])
 
@@ -74,7 +73,7 @@ test('R1 a grenade puff lives five frames, so thirty are up at a time', { tag: '
   // at 20, 40, 60, 80 — the last frame's six and three frames before them
   // after this frame's step; thirty is the count the table gives id 0x15
   // (weapons/fire/grenade-trail-and-friction.md).
-  expect(liveCount(trail.slots)).toBe(24)
+  expect(trail.live).toBe(24)
   for (let frame = 0; frame < 3; frame++) advanceTrail(trail, null, STILL)
   expect(trailSpent(trail)).toBe(false)
   advanceTrail(trail, null, STILL)

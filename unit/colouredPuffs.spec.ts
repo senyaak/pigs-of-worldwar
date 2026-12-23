@@ -25,6 +25,7 @@ import { createMadness } from '../src/lib/game/madness'
 import { createMadRun } from '../src/lib/game/madRun'
 import { moteSize } from '../src/lib/game/motes'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { liveMotes } from '../src/lib/game/particleSlots'
 import type { Pose } from '../src/lib/game/pose'
 import type { Random } from '../src/lib/game/random'
 import { gasSprite } from '../src/renderer/src/three/gasSprite'
@@ -268,14 +269,14 @@ test('R1 R2 R3 five particles each, red or green, of twenty frames or seven', { 
   ]) {
     const field = createEffectField(STILL)
     field.puff(puff, AT, AHEAD)
-    const first = puffsUp(field)[0].motes[0]
+    const first = puffsUp(field)[0].slots[0]
     const counts: number[] = []
     let lived = 0
     let updates = 0
     while (field.all().length > 0) {
       field.update(FRAME_SECONDS)
       updates++
-      const up = puffsUp(field).flatMap((one) => one.motes)
+      const up = puffsUp(field).flatMap((one) => liveMotes(one.slots))
       if (up.includes(first)) lived = updates
       counts.push(up.length)
       expect(updates).toBeLessThan(40)
@@ -302,7 +303,7 @@ test('R1 R2 R3 out 10 a frame, up faster and faster, swelling to 237.5 or 225', 
   for (const { puff, rows } of tables) {
     const field = createEffectField(STILL)
     field.puff(puff, AT, AHEAD)
-    const first = puffsUp(field)[0].motes[0]
+    const first = puffsUp(field)[0].slots[0]
     let updates = 0
     for (const [update, out, up, size] of rows) {
       for (; updates < update; updates++) field.update(FRAME_SECONDS)
@@ -324,7 +325,7 @@ test('R1 R2 R3 it is added to the picture, dim from the first and fading to noth
   for (const [puff, shade] of shades) {
     const field = createEffectField(STILL)
     field.puff(puff, AT, AHEAD)
-    const first = puffsUp(field)[0].motes[0]
+    const first = puffsUp(field)[0].slots[0]
     field.update(FRAME_SECONDS)
     const sprite = gasSprite(first, 480)
     expect(sprite.colour.map((c) => Math.round(c * 255))).toEqual(shade)
@@ -343,7 +344,7 @@ test('each particle jitters −5..+4 on every axis, three draws of the stream a 
       return draw
     })
     field.puff(PuffId.Fart, AT, { x: 0, y: 0, z: 0 })
-    const first = puffsUp(field)[0].motes[0]
+    const first = puffsUp(field)[0].slots[0]
     field.update(FRAME_SECONDS)
     // exe: 0x48A6D6..0x48A735 — `rand() % 1024 · 5 >> 9 − 5` an axis, +y up, and the
     // climb's 2 on top, every height whole (terrain/height.md).

@@ -28,7 +28,9 @@
 
 import { CLOUD_STEP, advanceCloud, aimBlob, cloudSpent } from './cloud'
 import type { Blob, CloudRecords } from './cloud'
-import { MOTE_DEAD } from './motes'
+import { EMBER } from './motes'
+import { layMote, particleArray, particleAt, stepSlots } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 
@@ -96,37 +98,42 @@ export const FUSE_LIFT = 0x3c
  */
 export const fuseSeat = (centre: Point): Point => ({ x: centre.x, y: centre.y - FUSE_LIFT, z: centre.z })
 
-/** What the undrawn particle's age steps a frame: type 1's (0x486C2F). */
-const EMBER_STEP = 1
-
-/** One fuse alight: the cloud's records, each with a colour of its own. */
-export interface Fuse extends CloudRecords {
+/** One fuse alight: the cloud's records, each with a colour of its own, and the effect's
+ * one particle, which is never drawn. */
+export interface Fuse extends CloudRecords, ParticleArray {
   /** Index-aligned with `blobs`. Rolled once, and a renewal leaves it alone. */
   colours: FlameColour[]
   /** The effect's tick counter, `[+0x9C]`, wrapped: which record is renewed. */
   frame: number
-  /** The age of the effect's one particle, which is never drawn. */
-  ember: number
 }
 
 /**
  * Light one on `seat`. All ten start there with no velocity (Init passes 0x489740 an
  * up and an out of nothing) and only gravity moves them until each one's turn
  * comes round. Each takes five rolls: the three of an aim that comes to nothing
- * (0x489890), one thrown away and its green (0x489839..0x489855).
+ * (0x489890), one thrown away and its green (0x489839..0x489855). `place` asks the memory
+ * for the records, after the particle is laid; with no place for them there are none, and
+ * nothing is rolled (0x48929E).
  */
-export function beginFuse(seat: Point, random: Random): Fuse {
+export function beginFuse(
+  seat: Point,
+  random: Random,
+  array: ParticleArray = particleArray(1),
+  place: (records: number) => boolean = () => true
+): Fuse {
   const { records, gravity, size, red, greens, blue } = FUSE_TRAIL
   const blobs: Blob[] = []
   const colours: FlameColour[] = []
-  for (let n = 0; n < records; n++) {
+  layMote(array, () => particleAt(EMBER, seat))
+  const count = place(records) ? records : 0
+  for (let n = 0; n < count; n++) {
     aimBlob(FUSE_TRAIL, random)
     random()
     blobs.push({ x: seat.x, y: seat.y, z: seat.z, dx: 0, dy: 0, dz: 0 })
     colours.push([red, Math.floor(random() * greens), blue])
   }
   // The trail's step is Init's 5 (0x4892aa), the same as a stage's cloud.
-  return { age: 0, step: CLOUD_STEP, gravity, size, blobs, colours, frame: 0, ember: 0 }
+  return Object.assign(array, { age: 0, step: CLOUD_STEP, gravity, size, blobs, colours, frame: 0 })
 }
 
 /**
@@ -141,7 +148,9 @@ export function beginFuse(seat: Point, random: Random): Fuse {
  */
 export function advanceFuse(fuse: Fuse, seat: Point | null, random: Random): void {
   if (!cloudSpent(fuse)) advanceCloud(fuse)
-  if (seat !== null) {
+  // With no records the arm writes through a null pointer in the exe (0x48B880) and the
+  // game is gone; here the fuse just does not burn (docs/facts/exe-fixes.md).
+  if (seat !== null && fuse.blobs.length > 0) {
     // The counter ticks ahead of the arm (`effects/fuse.md`, 0x48A5D6), so the first
     // renewal is record 1.
     fuse.frame = (fuse.frame + 1) % fuse.blobs.length
@@ -155,13 +164,11 @@ export function advanceFuse(fuse: Fuse, seat: Point | null, random: Random): voi
     record.dy = quarter(aim.dy)
     record.dz = quarter(aim.dz)
     fuse.age = FUSE_TRAIL.heldAt
-    fuse.ember = FUSE_TRAIL.heldAt
+    // Written to the first particle whatever it is (0x48B920).
+    fuse.slots[0].age = FUSE_TRAIL.heldAt
   }
-  fuse.ember += EMBER_STEP
+  stepSlots(fuse, random)
 }
 
 /** Whether its records are past the draw's gate (0x489FB5): nothing of it is seen. */
 export const fuseOut = (fuse: Fuse): boolean => cloudSpent(fuse)
-
-/** Whether the effect is finished with: its one particle has died (0x48A796). */
-export const fuseSpent = (fuse: Fuse): boolean => fuse.ember >= MOTE_DEAD

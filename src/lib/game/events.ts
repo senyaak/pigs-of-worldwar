@@ -64,9 +64,10 @@ export type BattleEvent =
    * frames `Cadence.noise` names (lib/game/projectile.ts); the sound is per
    * weapon (audio/battle.ts, `BURST_SOUND`). */
   | { kind: 'burstNoise'; skill: number }
-  /** The weapon went AWAY — the turn's end holsters whatever was still in
-   * hand (lib/game/battle.ts, `endTurnBeat`). The sound is S_UNHOLS
-   * (audio/battle.ts). */
+  /** The weapon went AWAY and is heard going, S_UNHOLS (audio/battle.ts): on
+   * ACTION (lib/game/battle/actionKey.ts) and at the turn's end
+   * (lib/game/battle/turnEnd.ts). One put away with no clip is not announced
+   * (`stowsAloud`, lib/game/battle/mayAct.ts). */
   | { kind: 'holstered'; pig: PigId }
   /** A blade going through the air, whether or not it reaches anything. */
   | { kind: 'whoosh' }
@@ -736,9 +737,11 @@ export type BattleEvent =
    * first 0x300 bytes.
    */
   | { kind: 'menuOpened'; first: number | null }
-  /** …and the CURSOR stepped inside it — the tick the highlight moves on.
-   * Play: "нет звука когда в инвентаре перемещаешь выделение вообще". */
+  /** …and a direction was pressed inside it, whether or not the cursor had
+   * anywhere to go (`moveCursor`, renderer input/battleInput.ts). */
   | { kind: 'menuMoved' }
+  /** …and ACTION // CANCEL shut it, the skill in hand kept (0x4934B7). */
+  | { kind: 'menuCancelled' }
   /** …and it was shut by the battle, not by a key: its pig may no longer have
    * one, or the turn ended under it (lib/game/battle/menuGate.ts). */
   | { kind: 'menuShut'; by: MenuShut }

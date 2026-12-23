@@ -13,8 +13,10 @@
 
 import { fixed } from './cloud'
 import type { MoteKind } from './motes'
+import { layMote, particleAt, retire } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Random } from './random'
-import { GREY_4210, STREAMER_HEADS, STREAMER_TRAIL, layParticle, throwStreamer } from './streamers'
+import { GREY_4210, STREAMER_HEADS, STREAMER_TRAIL, throwStreamer } from './streamers'
 import type { Streamer } from './streamers'
 
 /** One stage's worth: what `0x48C410` reads off the row (`effects/smoke-jets.md`,
@@ -111,10 +113,18 @@ const roll = (random: Random, n: number): number => (n > 0 ? Math.floor(random()
  *
  * Upward is negative here, the remake being Y-down.
  */
-export function spawnJet(stage: JetStage, n: number, at: { x: number; y: number; z: number }, random: Random): Streamer {
-  const child = throwStreamer(at, random)
+export function spawnJet(
+  stage: JetStage,
+  n: number,
+  at: { x: number; y: number; z: number },
+  random: Random,
+  array?: ParticleArray
+): Streamer {
+  const child = throwStreamer(at, random, array)
+  // With no place for its particles the spawner leaves it as it is (0x48C4C2).
+  if (child.room === 0) return child
   child.trail = jetTrail(stage)
-  child.slots.fill(null, 0, STREAMER_HEADS)
+  for (let p = 0; p < STREAMER_HEADS; p++) retire(child, p)
   const angle = angleOfJet(n, stage.count)
   // `cdq; and edx, 0xff; add; sar 8` is a division by 256 toward zero.
   const dx = Math.trunc((stage.out * fixed(Math.cos(angle))) / 256)
@@ -122,10 +132,8 @@ export function spawnJet(stage: JetStage, n: number, at: { x: number; y: number;
   const climb = Math.trunc((stage.up * (roll(random, 0x40) + 0x40)) / 128)
   for (let p = 0; p < JET_PUFFS; p++) {
     const kind = jetHead(stage, stage.size + roll(random, stage.roll))
-    layParticle(child, { x: at.x, y: at.y, z: at.z, dx, dy: -climb, dz, age: 0, kind })
+    layMote(child, () => particleAt(kind, at, { x: dx, y: -climb, z: dz }))
   }
-  const lead = child.slots[0]
-  if (lead === null) throw new Error('smokeJets: the head was not laid')
-  child.lead = lead
+  child.lead = child.slots[0]
   return child
 }

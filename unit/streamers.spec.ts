@@ -22,7 +22,6 @@ import {
   STREAMER_TRAIL,
   advanceStreamer,
   streamerMotes,
-  streamerSpent,
   streamerCount,
   throwStreamer
 } from '../src/lib/game/streamers'
@@ -63,7 +62,7 @@ test('effect 0x03 throws three to seven children, each with its own launch', { t
   expect(launch(second)).toEqual([0, -250, 200])
   // exe: 0x48830A — three particles of type 6 at the effect's position, all on
   // the one launch; the rest of the thirty slots (effects/system.md) are dead.
-  expect(first.slots).toHaveLength(STREAMER_SLOTS)
+  expect(first.room).toBe(STREAMER_SLOTS)
   const head = streamerMotes(first)
   expect(head).toHaveLength(3)
   for (const one of head) {
@@ -108,7 +107,7 @@ test("one child's life: the trail on steps 1 to 45, the head gone on 50, the las
   const refused: number[] = []
   let headsGone = 0
   let step = 0
-  while (!streamerSpent(child)) {
+  while (child.live > 0) {
     step++
     const trailing = child.lead.age < 0x5a
     advanceStreamer(child, random)

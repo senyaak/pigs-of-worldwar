@@ -31,8 +31,9 @@
 //
 // Pure, game space (Y-down), stepped in whole exe frames.
 
-import type { Mote, MoteKind } from './motes'
-import { layMote, liveCount, particleAt, stepSlots } from './particleSlots'
+import type { MoteKind } from './motes'
+import { layMote, particleArray, particleAt, resetMote, stepSlots } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { TrailId } from './trail'
@@ -103,14 +104,11 @@ export const TRAIL_1B: FlameEffect = {
  * `[+0xB8..+0xBC]`. */
 type ExeVector = Point
 
-/** One flame's trail. */
-export interface FlameTrail {
+/** One flame's trail, and its particles, the dead ones standing where they died. */
+export interface FlameTrail extends ParticleArray {
   effect: FlameEffect
   /** The direction it lays its lines along, fixed when it is made. */
   direction: ExeVector
-  /** The particle array: every slot ever used, dead ones (age 100 or more)
-   * standing where they died. */
-  slots: Mote[]
 }
 
 /**
@@ -131,7 +129,7 @@ export const flameDirection = (velocity: Point): ExeVector => {
 
 /** One type-0x1A puff, still, with its setter's one roll. */
 const puffAt = (trail: FlameTrail, at: Point, random: Random): void =>
-  layMote(trail.slots, trail.effect.cap, () => {
+  layMote(trail, () => {
     random()
     return particleAt(trail.effect.puff, at)
   })
@@ -166,8 +164,13 @@ const dropSpeed = (velocity: Point): Point => {
 
 /** The effect is made on a flame at `at` flying along `direction`: Init lays
  * its line of five there (0x488E77). */
-export const hangFlameTrail = (at: Point, direction: ExeVector, random: Random): FlameTrail => {
-  const trail: FlameTrail = { effect: TRAIL_1B, direction: { ...direction }, slots: [] }
+export const hangFlameTrail = (
+  at: Point,
+  direction: ExeVector,
+  random: Random,
+  array: ParticleArray = particleArray(TRAIL_1B.cap)
+): FlameTrail => {
+  const trail: FlameTrail = Object.assign(array, { effect: TRAIL_1B, direction: { ...direction } })
   layLine(trail, at, random)
   return trail
 }
@@ -181,19 +184,19 @@ export const hangFlameTrail = (at: Point, direction: ExeVector, random: Random):
 export function advanceFlameTrail(trail: FlameTrail, at: Point | null, velocity: Point | null, random: Random): void {
   const effect = trail.effect
   // Effect::Update finishes an effect with nothing up before its arm (0x48A5B0).
-  if (liveCount(trail.slots) === 0) return
+  if (trail.live === 0) return
   if (at !== null && velocity !== null) {
     // Part 1: the line, unless the cap is reached as the arm starts (0x48B19D).
-    if (liveCount(trail.slots) < effect.cap) layLine(trail, at, random)
+    if (trail.live < effect.cap) layLine(trail, at, random)
     // Part 2: one update in three, two drops on a slot picked among the
     // first `count` (0x48B24B, 0x48B25B).
     if (Math.floor(random() * effect.dropOdds) === 0) {
-      const from = trail.slots[Math.floor(random() * liveCount(trail.slots))]
+      const from = trail.slots[Math.floor(random() * trail.live)] ?? resetMote()
       const speed = dropSpeed(velocity)
-      for (let n = 0; n < effect.drops; n++) layMote(trail.slots, effect.cap, () => particleAt(effect.drop, from, speed))
+      for (let n = 0; n < effect.drops; n++) layMote(trail, () => particleAt(effect.drop, from, speed))
     }
   }
   // The particle pass (0x48A6AB): the live ones only; a dead one stays where
   // it died.
-  stepSlots(trail.slots, random)
+  stepSlots(trail, random)
 }

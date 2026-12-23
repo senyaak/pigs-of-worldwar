@@ -17,6 +17,7 @@ import {
 } from '../src/lib/game/effects'
 import { GasCloud } from '../src/lib/game/gasCloud'
 import type { Mote } from '../src/lib/game/motes'
+import { liveMotes } from '../src/lib/game/particleSlots'
 import { seeded } from '../src/lib/game/random'
 import { gasSprite } from '../src/renderer/src/three/gasSprite'
 import { loneEffect } from './loneEffect'
@@ -31,7 +32,7 @@ const CLOUDS = [FREEZE_GAS_EFFECT, GAS_EFFECT, MADNESS_GAS_EFFECT]
 
 const puffs = (effect: Pick<LoneEffect, 'gas'>): Mote[] => {
   if (effect.gas === null) throw new Error('the effect has no gas puffs')
-  return effect.gas.motes
+  return liveMotes(effect.gas.slots)
 }
 
 const place = (one: Mote): [number, number, number] => [one.x, one.y, one.z]

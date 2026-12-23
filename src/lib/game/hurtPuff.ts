@@ -39,9 +39,10 @@
 // Pure, game space (Y-down), stepped in whole exe frames. The grey ones are drawn by
 // three/hurtSmokeArt.ts, the coloured by three/colouredPuffArt.ts.
 
-import { advanceMotes } from './motes'
 import { ANGLE_UNITS } from './targeting'
-import type { Mote, MoteKind } from './motes'
+import type { MoteKind } from './motes'
+import { layMote, particleArray, particleAt, stepSlots } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 
@@ -121,40 +122,32 @@ export function puffDrift(yaw: number): Point {
   return { x: step(x), y: 0, z: step(z) }
 }
 
+/** How many particles each has room for, the count table's (0x487D34..0x488088). */
+export const puffRoom = (id: PuffId): number => (id === PuffId.EarSteam ? 10 : 6)
+
 /** One puff in the air. */
-export interface HurtPuff {
+export interface HurtPuff extends ParticleArray {
   id: PuffId
   /** What every particle it lays sets off with, a frame: `NO_DRIFT` for a
    * hurt pig's, `puffDrift` for a breath (lib/game/snoutBreath.ts). */
   drift: Point
-  motes: Mote[]
 }
 
-const moteAt = (id: PuffId, at: Point, drift: Point): Mote => ({
-  x: at.x,
-  y: at.y,
-  z: at.z,
-  dx: drift.x,
-  dy: drift.y,
-  dz: drift.z,
-  age: 0,
-  kind: PUFF_MOTES[id]
-})
-
 /** The effect as Init leaves it at `at`: its one particle, not yet stepped. */
-export const beginHurtPuff = (id: PuffId, at: Point, drift: Point): HurtPuff => ({
-  id,
-  drift: { ...drift },
-  motes: [moteAt(id, at, drift)]
-})
+export const beginHurtPuff = (
+  id: PuffId,
+  at: Point,
+  drift: Point,
+  array: ParticleArray = particleArray(puffRoom(id))
+): HurtPuff => {
+  layMote(array, () => particleAt(PUFF_MOTES[id], at, drift))
+  return Object.assign(array, { id, drift: { ...drift } })
+}
 
 /** One exe frame, `tick` being the effect's counter after it has gone up: the arm's
  * particle while the tick is under five, then every particle's step
  * (lib/game/motes.ts). */
 export function advanceHurtPuff(puff: HurtPuff, tick: number, at: Point, random: Random): void {
-  if (tick < HURT_PUFF_TICKS) puff.motes.push(moteAt(puff.id, at, puff.drift))
-  puff.motes = advanceMotes(puff.motes, random)
+  if (tick < HURT_PUFF_TICKS) layMote(puff, () => particleAt(PUFF_MOTES[puff.id], at, puff.drift))
+  stepSlots(puff, random)
 }
-
-/** Whether its last particle has gone, and the effect with it (0x48A796). */
-export const hurtPuffSpent = (puff: HurtPuff): boolean => puff.motes.length === 0

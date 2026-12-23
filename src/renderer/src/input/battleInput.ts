@@ -31,7 +31,7 @@ import { controller } from './controller'
 import { readPadWord } from './padWord'
 import { BattlePad, endsWait, holdsWaits } from '../../../lib/game/battlePad'
 import type { InputWord } from '../../../lib/game/controlBindings'
-import { machineTurnVerb, modeOf, readControls, verbOf, wakes } from '../../../lib/game/controls'
+import { cursorSteps, machineTurnVerb, modeOf, readControls, verbOf, wakes } from '../../../lib/game/controls'
 import type { ControlMode, Held } from '../../../lib/game/controls'
 import { ActionPress } from '../../../lib/game/battle/actionKey'
 import { SKILL } from '../../../lib/game/skills'
@@ -149,10 +149,6 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
   const keyPresses = (under: ReadonlySet<Action>): Action[] =>
     HELD_ACTIONS.filter((action) => controller.tookPress(action)).filter((action) => !under.has(action))
 
-  /** The last frame's cursor step, so the inventory moves once per PRESS rather
-   * than once per frame — the same keys drive a pig and a cursor, and a cursor
-   * wants edges. The pig's own axes do not: they are analogue. */
-  let stepped = { x: 0, y: 0 }
   /**
    * The set that was live last time we looked. A CHANGE drops every driving key,
    * so the new set starts from nothing held and the player presses again — which
@@ -356,6 +352,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       case 'closeInventory':
         if (game) {
           host.skills.toggle(choosable())
+          host.emit({ kind: 'menuCancelled' })
           // The pig keeps the skill it had and draws it again (0x4934F3).
           host.battle()?.drawAgain()
         }
@@ -409,6 +406,22 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
         return
       default:
         return
+    }
+  }
+
+  /**
+   * The skill menu's cursor, a step a press. Each press is HEARD, one at the end
+   * of a row that moves nothing included: the sound is played before the arm looks
+   * for a cell (0x4930BF, 0x493164, 0x4931EB, 0x49328E). Only a menu whose first
+   * cell is empty has no cursor and no sound (0x493083): the menu of a pig that
+   * holds nothing, or of a shelter, SKIP TURN's cell being the last
+   * (`skills/menu.md` § The builder, 0x468F13).
+   */
+  const moveCursor = (): void => {
+    if (choosable().length === 0) return
+    for (const { dx, dy } of cursorSteps((key) => pressed.has(key))) {
+      host.skills.move(dx, dy)
+      host.emit({ kind: 'menuMoved' })
     }
   }
 
@@ -532,7 +545,6 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
         if (struck.has(action)) host.pauseVerb(verb)
       }
       pressed = new Set()
-      stepped = { x: 0, y: 0 }
       return
     }
     pressed = new Set([...keyPresses(under), ...padPressed])
@@ -591,7 +603,6 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
         battle.setFiring(false, false)
         stilledFor = battle
       }
-      stepped = { x: 0, y: 0 }
       // …but the CANOPY CUT is the player's whoever acts: the battle reads the
       // player's own word beside the computer's, so a FIRE while something
       // comes down at the start of the battle or of a turn cuts every canopy
@@ -636,24 +647,18 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     // FIRE is read in the set that stood at the head of the pass, as the exe
     // dispatches a pass by the mode it opened in: pressed with the menu's own
     // key it chooses nothing from a menu that was not up yet.
+    // …and the menu's pass is the cursor, then SELECT, then BACK, which a pass
+    // that had a SELECT never reaches, whether or not the cell was taken
+    // (0x493090, 0x4932E4, 0x4934B7).
+    if (mode === 'inventory') moveCursor()
     const fireSpent = runFire(mode)
-    for (const action of verbs) runVerb(mode, action)
+    for (const action of verbs) {
+      if (mode === 'inventory' && (fireSpent || !host.skills.open())) break
+      runVerb(mode, action)
+    }
     if (fireSpent || verbs.length > 0) mode = liveMode(down('aimMode'), false)
 
     const intent = readControls(mode, readHeld())
-    if (mode === 'inventory') {
-      // The cursor steps on the EDGE, and the axes are the pig's own keys.
-      const ticked =
-        (intent.cursor.y !== 0 && stepped.y === 0) || (intent.cursor.x !== 0 && stepped.x === 0)
-      if (intent.cursor.y !== 0 && stepped.y === 0) host.skills.move(0, intent.cursor.y)
-      if (intent.cursor.x !== 0 && stepped.x === 0) host.skills.move(intent.cursor.x, 0)
-      stepped = { ...intent.cursor }
-      // …and each step is HEARD (audio/battleAudio.ts). Play: the menu moved
-      // in silence — "нет звука когда в инвентаре перемещаешь выделение".
-      if (ticked) host.emit({ kind: 'menuMoved' })
-    } else {
-      stepped = { x: 0, y: 0 }
-    }
     battle.setIntent(intent.walk, intent.turn, intent.walkKeys)
     battle.setStick(stickNow)
     battle.setAim(intent.aim)
