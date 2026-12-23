@@ -28,7 +28,7 @@ import {
   sargeHint,
   winOrLose
 } from '../src/lib/game/sergeant'
-import type { HintField, TurnStartField } from '../src/lib/game/sergeant'
+import type { HintField, TurnStartField, TurnTally } from '../src/lib/game/sergeant'
 
 test('a section and a line make a file, spill and all', { tag: '@nodata' }, () => {
   // CC is the section PLUS ONE — the exe increments after the spill test
@@ -66,41 +66,59 @@ test('the win-or-lose value is about HEALTH, not about kills', { tag: '@nodata' 
   expect(winOrLose(50, [])).toBe(2)
 })
 
+/** A turn's kills, each found by the turn-end pass (0x537F08). */
+const kills = (foes: number): TurnTally => ({ ...noTally(), found: { foes, own: 0 } })
+/** …and one of the acting side's own lost, at a death site (0x537F18). */
+const LOSS: TurnTally = { ...noTally(), sites: { foes: 0, own: 1 } }
+
+test('either kind of death will do for the one-player remark', { tag: '@nodata' }, () => {
+  // exe: 0x4983D1..0x4983E1 — `[0x537F14]` or `[0x537F08]`; 0x498442..0x498452 —
+  // `[0x537F18]` or `[0x537F0C]`. And neither side's count answers for the other's.
+  for (const where of ['sites', 'found'] as const) {
+    const foe = { ...noTally(), [where]: { foes: 1, own: 0 } }
+    const own = { ...noTally(), [where]: { foes: 0, own: 1 } }
+    expect(sargeAfterTurn(foe, 1, new Map())?.section, where).toBe(SARGE_WON)
+    expect(sargeAfterTurn(own, 1, new Map()), where).toBe(null)
+    expect(sargeAfterTurn(own, -1, new Map())?.section, where).toBe(SARGE_LOST)
+    expect(sargeAfterTurn(foe, -1, new Map()), where).toBe(null)
+  }
+})
+
 test('he praises a kill only from IN FRONT, and rotates his eight', { tag: '@nodata' }, () => {
   const counters = new Map<number, number>()
 
   // A kill while ahead: well done, and the first line of section 2.
-  expect(sargeAfterTurn({ kills: 1, losses: 0 }, 1, counters)).toEqual({
+  expect(sargeAfterTurn(kills(1), 1, counters)).toEqual({
     section: SARGE_WON,
     line: 1
   })
   // …and the NEXT one is the next line, in order rather than at random
   // (0x498402 steps the byte after the call).
-  expect(sargeAfterTurn({ kills: 2, losses: 0 }, 1, counters)?.line).toBe(2)
+  expect(sargeAfterTurn(kills(2), 1, counters)?.line).toBe(2)
   for (let i = 3; i <= SARGE_LINES; i++) {
-    expect(sargeAfterTurn({ kills: 1, losses: 0 }, 1, counters)?.line).toBe(i)
+    expect(sargeAfterTurn(kills(1), 1, counters)?.line).toBe(i)
   }
   // Past the eighth it comes round to the first.
-  expect(sargeAfterTurn({ kills: 1, losses: 0 }, 1, counters)?.line).toBe(1)
+  expect(sargeAfterTurn(kills(1), 1, counters)?.line).toBe(1)
 
   // **A KILL FROM BEHIND IS MET WITH SILENCE**, and that is the arm rather than
   // a taste: 0x4983CD tests the health value BEFORE it looks at the tally.
-  expect(sargeAfterTurn({ kills: 3, losses: 0 }, -1, counters)).toBe(null)
-  expect(sargeAfterTurn({ kills: 3, losses: 0 }, 0, counters)).toBe(null)
+  expect(sargeAfterTurn(kills(3), -1, counters)).toBe(null)
+  expect(sargeAfterTurn(kills(3), 0, counters)).toBe(null)
   // …and so is a quiet turn from in front.
   expect(sargeAfterTurn(noTally(), 1, counters)).toBe(null)
 })
 
 test('…and commiserates a loss only from BEHIND', { tag: '@nodata' }, () => {
   const counters = new Map<number, number>()
-  expect(sargeAfterTurn({ kills: 0, losses: 1 }, -1, counters)).toEqual({
+  expect(sargeAfterTurn(LOSS, -1, counters)).toEqual({
     section: SARGE_LOST,
     line: 1
   })
-  expect(sargeAfterTurn({ kills: 0, losses: 1 }, 1, counters)).toBe(null)
+  expect(sargeAfterTurn(LOSS, 1, counters)).toBe(null)
   // The two sections count SEPARATELY — one byte each in the exe.
-  expect(sargeAfterTurn({ kills: 0, losses: 1 }, -1, counters)?.line).toBe(2)
-  expect(sargeAfterTurn({ kills: 1, losses: 0 }, 1, counters)?.line).toBe(1)
+  expect(sargeAfterTurn(LOSS, -1, counters)?.line).toBe(2)
+  expect(sargeAfterTurn(kills(1), 1, counters)?.line).toBe(1)
 })
 
 /** The player's own turn in a one-player battle, the enemy at two pigs with

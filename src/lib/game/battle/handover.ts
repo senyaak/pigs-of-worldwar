@@ -20,6 +20,7 @@ import type { SargeLine, SideCount } from '../sergeant'
 import { pickupCap } from '../skipLadder'
 import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
+import { ArmsPose } from './armsPose'
 import { letIn } from './arrival'
 import { celebrate } from './celebration'
 import { handleLeavers } from './departure'
@@ -32,6 +33,7 @@ import { enterMissedTurn } from './missedTurn'
 import { standing } from './sargeBeat'
 import { nationAtTurnStart } from './sargeMultiplayer'
 import { openSelection, seatSelected } from './selection'
+import { dryInside } from './swimmer'
 import { endTurnBeat } from './turnEnd'
 import { turnPass } from './turnPass'
 import { drawWeapon } from './weaponOut'
@@ -225,10 +227,10 @@ export const handOver = (core: BattleCore): void => {
   // **THE PER-TURN PASS** on the pig the handover has reached
   // (lib/game/battle/turnPass.ts), here on a lost or a missed turn alone
   // (0x48F946, 0x48F91F). A turn that is played gets it once START OF TURN is
-  // over (0x48FE8C, `turnPassBeat`), and under SELECT PIG at the pick instead
+  // over (0x48FE8C, `newTurnBeat`), and under SELECT PIG at the pick instead
   // (0x48FE61; lib/game/battle/selection.ts).
   const played = !lost && !missing
-  state.passOwed = played && !game.selectPig
+  state.newTurn = played
   if (!played) turnPass(core, next)
   // **A LOST TURN'S POISON LEAVES ITS CORPSE LYING** — on land, through the
   // turns after, until one ends the ordinary way (`turns/lost-turn-corpse.md`;
@@ -325,14 +327,16 @@ const ladderAtTurnStart = (core: BattleCore): void => {
  * Two things need it now: a turn beginning, and a pig stepping back out of a
  * shelter onto the spot it jumped from.
  *
- * A pig hanging where it climbed to an airship has no footing: it is where it
- * hangs (`hangOn`).
+ * A pig inside a mount that stands on water is out of it
+ * (lib/game/battle/swimmer.ts). One hanging where it climbed to an airship has
+ * no footing: it is where it hangs (`hangOn`).
  */
 export const footingAt = ({ query, scenery, indoors }: BattleCore, pig: Pig): LocomotionState => {
   const loco = createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
     y: pig.position.y,
     obstruction: scenery.obstacles
   })
+  if (indoors.holdsBody(pig)) dryInside(loco)
   if (indoors.hanging(pig)) hangOn(loco, pig)
   return loco
 }
@@ -388,6 +392,9 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   // change to draw it by (lib/game/battle/hands.ts).
   if (pig.holding !== null) drawWeapon(core, pig)
   state.readying = 0
+  // …and what the water took off the last pig's arms is no concern of this one's
+  // (lib/game/battle/armsPose.ts).
+  state.armsPose = ArmsPose.Up
   // A charge belongs to the pig that started it: a turn handed over mid-hold
   // must not throw for whoever comes next.
   attack.reset()

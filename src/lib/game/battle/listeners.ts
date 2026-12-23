@@ -2,6 +2,7 @@
 
 import { beginAftermath, watchAftermath } from '../aftermath'
 import { ClockHold, holdAfterShot } from '../clockHold'
+import { dispatchedAtOnce } from '../corpses'
 import { handling } from '../events'
 import type { Pig } from '../game'
 import { drawnRow } from '../handRow'
@@ -23,13 +24,23 @@ export const listen = (core: BattleCore): void => {
   // …and a door clip a hurt or a landing cuts short (lib/game/battle/doorCut.ts).
   listenDoorCut(core)
   const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
+  /** A death at a death site, `[0x537F18]` on the acting side and `[0x537F14]` on any
+   * other. */
+  const atSite = (dead: Pig): void => {
+    if (game.currentPlayer.pigs.includes(dead)) state.tally.sites.own++
+    else state.tally.sites.foes++
+  }
   core.bus.on(
     handling({
-      killed: ({ pig, noShore }) => {
+      killed: ({ pig, gibbed, crushed, noShore }) => {
         const dead = everyone().find((one) => one.id === pig)
         if (!dead) return
-        if (game.currentPlayer.pigs.includes(dead)) state.tally.losses++
-        else state.tally.kills++
+        // A body the dispatcher takes at once is a death SITE's, counted there and
+        // then (0x467CFE, 0x46D064, 0x46D88D, 0x473105; lib/game/sergeant.ts,
+        // `TurnTally`). Any other lies until its dying: in the water that is a site's
+        // too (`dying`, below), on land the turn-end pass finds it and counts it
+        // (lib/game/battle/hurtWatch.ts, `turnEndPass`).
+        if (dispatchedAtOnce(gibbed === true, crushed === true, noShore) !== null) atSite(dead)
         // A pig with no shore in reach steps the side counters alone: its arm calls
         // no kill handler, so it is nobody's kill (`damage/kill-handler.md` § The
         // deaths that reach none of them, 0x4730D5..0x4731F5; lib/game/noShore.ts).
@@ -54,9 +65,6 @@ export const listen = (core: BattleCore): void => {
         }
         const hurt = everyone().find((one) => one.id === pig)
         if (!hurt) return
-        // The damage it has taken this turn, `[pig+0x1AC]`, which the turn-end
-        // pass reads (0x467ECA; lib/game/sargeMultiplayer.ts).
-        if (amount > 0) state.passTally.hurt.add(pig)
         core.scoreboard.hurt(game.currentPig, sideOf(game.currentPig), sideOf(hurt), amount)
       },
       // **A BLOW ON THE ACTING PIG ENDS ITS TURN — the mine's answer.**
@@ -249,13 +257,14 @@ export const listen = (core: BattleCore): void => {
       dying: ({ pig, wet, unwatched }) => {
         const dead = everyone().find((one) => one.id === pig)
         if (!dead) return
+        // Whatever it held is gone as its clip starts: the model out of the hand
+        // (0x46F711), and the acting pig's skill put away (0x46F72D → 0x4944F0).
+        dead.holding = null
         // A corpse's dying starts when it is marked, `[pig+0x233]`: on dry
-        // ground by the turn-end pass, which counts the acting side's own in
-        // `[0x537F0C]` (0x4977DF); in the water by the corpse itself, which
-        // no pass finds (0x46F60D; `damage/dying-body.md`;
-        // lib/game/sargeMultiplayer.ts). The overkill and the crush never
-        // reach it (`dispatchedAtOnce`, lib/game/corpses.ts).
-        if (!wet && game.currentPlayer.pigs.includes(dead)) state.passTally.found++
+        // ground by the turn-end pass, which has counted it, in the water by the
+        // corpse itself, which no pass finds and which steps the death sites'
+        // counts (0x46F5FD, 0x46F605, 0x46F60D; `damage/dying-body.md`).
+        if (wet) atSite(dead)
         if (unwatched === true) return
         if (state.aftermath) watchAftermath(state.aftermath, dead.position, `pig:${pig}`)
         else state.aftermath = beginAftermath(dead.position, `pig:${pig}`)

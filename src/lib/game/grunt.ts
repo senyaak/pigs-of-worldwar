@@ -347,9 +347,9 @@ export function createGruntBrain(): Brain {
    * it. */
   const memory = createWalkMemory()
 
-  // Passing takes the hands (SKIP TURN is fired like any skill), and
-  // swimming hands are EMPTY — the engine strips them (lib/game/battle.ts)
-  // — so a pass decided in the water becomes the swim out of it.
+  // SKIP TURN is fired like any skill, and FIRE is refused in the water
+  // (0x467A88, lib/game/mayAct.ts), so a pass decided there becomes the
+  // swim out of it.
   const pass = (world: AiWorld): Order =>
     world.swimming ? shore(world) : passOrder(world.acting.holding)
 
@@ -1119,8 +1119,7 @@ export function createGruntBrain(): Brain {
       // plan up, and answers nothing after it.
       if (entry.deed.kind === Kind.Special && TARGETED.has(entry.deed.skill)) {
         if (called) return say('view-called', { kind: 'watch' })
-        // Hands in the water hold nothing (lib/game/battle/driving.ts), and
-        // FIRE is refused there (0x467A88).
+        // FIRE is refused in the water (0x467A88).
         if (world.swimming) return say('shore', shore(world))
         // G (0x44646C..0x44652F): the record's packed point, on the ground
         // there, or the target's own body.

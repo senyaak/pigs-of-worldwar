@@ -54,26 +54,40 @@ file is one higher (`lib/game/sergeant.ts`, `sargeFile`). The rules are
   ([sergeant-turn-end.md](sergeant-turn-end.md)):
   - the side ahead on health is praised for a foe killed, else one turn in
     four for a foe left hurt this turn under 20 points;
-  - the side behind is commiserated when it killed none and lost a pig of
-    its own on dry ground, else one turn in four when no foe was left hurt
-    that way — lost anything or not;
+  - the side behind is commiserated when it killed none and lost pigs of its
+    own BOTH ways, one that died on dry ground and one at a death site: in the
+    water, blown apart, crushed, past the map's edge or with no shore in reach
+    (0x498571..0x498581). Deaths of one kind alone, however many, are not
+    enough: then, as with nothing lost, it is one turn in four when no foe was
+    left hurt that way (0x498583..0x498593);
+  - a side whose poisoned pig dies as its turn comes is judged with older deaths
+    still counted, so it can be praised for a pig of its own or commiserated for one
+    of the other side's ([sergeant-turn-end.md](sergeant-turn-end.md));
   - the pig that took the turn reacts while he speaks, kind 15 for the praise
     and 16 for the commiseration ([animation.md](animation.md); 0x49790B).
 
   `lib/game/battle/sargeBeat.ts`, `beginSarge`. `[exe]`
 
-- **What the end-of-turn arm counts is the turn-end pass's.** A foe hurt and
-  under 20 points is the pass stopping on a living pig it found with damage
-  taken this turn (`[pig+0x1AC]`, `[pig+0x4C]` < 0xA00; 0x49771E, 0x49784A);
-  an own pig lost "on dry ground" is one the pass found dying (0x4977DF).
-  A corpse that ends in the water is never found: it marks itself
-  (0x46F60D), whatever killed it; nor is an overkill or a crushed pig, which
-  never lies dying (`damage/dying-body.md`, `damage/remains.md`). The battle
-  keeps the pigs hurt this turn, and counts an own corpse when its dying
-  starts on dry ground — the remake's mark, the `dying` event with `wet`
-  false (`BattleState.passTally`, `lib/game/battle/listeners.ts`). `[exe]`
+- **What the end-of-turn arm counts: the turn-end pass's finds, and the deaths at
+  the death sites.** A foe hurt and under 20 points is the pass stopping on a
+  living pig it found with damage taken since the last pass (`[pig+0x1AC]`,
+  `[pig+0x4C]` < 0xA00; 0x49771E, 0x49784A), whatever dealt it, the water's bite
+  too (0x467B53, 0x4700FF; `unit/waterHurt.spec.ts`); a pig lost on dry ground is one the
+  pass found dying, `[0x537F08]` for a foe and `[0x537F0C]` for one of the acting
+  side's own (0x4977D2, 0x4977DF). A corpse that ends in the water is never found:
+  it marks itself and steps the death sites' own counts, `[0x537F14]` and
+  `[0x537F18]` (0x46F5FD, 0x46F605, 0x46F60D), whatever killed it; so do an
+  overkill, a crushed pig, one past the edge and one with no shore, which never
+  lie dying (0x467CFE, 0x46D88D, 0x46D064, 0x473105; `damage/dying-body.md`,
+  `damage/remains.md`). One death is in one of the counts. `TurnTally` in
+  `lib/game/sergeant.ts`: `found` and `wounded` counted by `turnEndPass`
+  (`lib/game/battle/hurtWatch.ts`), `sites` by `lib/game/battle/listeners.ts`. The
+  one-player arm reads the same counts and asks either kind (0x498442..0x498452;
+  [sergeant-turn-end.md](sergeant-turn-end.md)), and when each is cleared is there
+  too. `[exe]`
 
-- `[gap]` **A corpse still lying in state 7 when the pass walks** is counted
-  by the exe as a wounded pig (0x497734 → 0x49784A); the remake counts only
-  the living. Whether a corpse is ever still in state 7 by then is open in
-  `turns/sarge-multiplayer.md`, to be read in senyaak/pigs-disasm#542.
+- **A corpse is never counted as a wounded pig.** The pass would take a pig in
+  state 7, its dying clip on, for one (0x497734 → 0x49784A), and no wait lets it
+  run while there is one: the clip holds the busy flag (0x46FA64), which the
+  waits before the pass ask first (0x495288, 0x49537E; `turns/pass-state-7.md`).
+  The remake counts only the living. `[exe]`
