@@ -132,7 +132,8 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
   anything stands behind the projectile in the world's list**, and a frame later
   when nothing does (0x4A896B, `effects/child-first-update.md`). So a lone rocket's
   trail is one puff on the frame it is made, and a burst's rounds lay at once.
-- `[gap]` **A trail stands one move further on than the exe's.** The exe's step runs
+- `[gap]` **A trail stands one move further on than the exe's**
+  ([#1702](https://github.com/senyaak/pigs-of-worldwar/issues/1702)). The exe's step runs
   the physics and then the walk of updates (0x4A8945, 0x4A895A), and a projectile is
   built inside a pig's update, in that walk, which goes on to it at once (0x4A896B): its
   k-th update has k − 1 moves behind it. So a thrown grenade's trail is first updated
