@@ -55,13 +55,13 @@ const listed = (on: Parameters<typeof bodiesOf>[0]): CanopyBody => {
 /** The pig straight down onto the middle of it, 20 into its top. */
 const downOnto = (body: CanopyBody): CanopyTouch | null => {
   const top = topOf(body, { ...AT, y: 0 })
-  return touchOf(body, { ...AT, y: top - 30 }, { ...AT, y: top + 20 })
+  return touchOf(body, { ...AT, y: top + 20 })
 }
 
 /** The pig drifted in from its −x side with its feet at 0, 5 into it. */
 const against = (body: CanopyBody, halfX: number): CanopyTouch | null => {
   const x = AT.x - halfX - PIG_SIDE
-  return touchOf(body, { x: x - 15, y: 0, z: AT.z }, { x: x + 5, y: 0, z: AT.z })
+  return touchOf(body, { x: x + 5, y: 0, z: AT.z })
 }
 
 /** The kinds that are stilled where they lie, and their boxes' sides across and
@@ -98,7 +98,7 @@ test('R2 a projectile on the awake list loses the canopy whatever its shape, and
     const body = listed({ projectiles: [{ moving: true, body: collider }] })
     expect(downOnto(body), `kind ${kind}`).toBe(CanopyTouch.Lost)
     // …and one it does not reach is no touch.
-    expect(touchOf(body, { ...AT, y: -600 }, { ...AT, y: -550 }), `kind ${kind}`).toBeNull()
+    expect(touchOf(body, { ...AT, y: -550 }), `kind ${kind}`).toBeNull()
   }
 })
 

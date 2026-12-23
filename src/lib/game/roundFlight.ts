@@ -20,6 +20,7 @@
 // Pure, game space (Y-down), units a second like every speed in lib/game.
 
 import { FRAME_SECONDS, PLAIN_GRAVITY } from './ballistics'
+import type { Point } from './pose'
 import { advanceShot } from './projectile'
 import type { Projectile, Shot } from './projectile'
 import { goesOffOnTouch } from './rocket'
@@ -76,7 +77,7 @@ export function fall(shot: Shot, frame: number): void {
 
 /**
  * Fly for `delta` seconds, along each frame's straight line: `met` is asked at
- * steps no longer than `reach`, and `frameEnd` where each of the exe's frames
+ * steps no longer than `reach`, with where the step began, and `frameEnd` where each of the exe's frames
  * ends, with that frame's number, counted from 1 at the launch. What ended the
  * flight, or null.
  */
@@ -84,7 +85,7 @@ export function flyFrames<End>(
   shot: Shot,
   delta: number,
   reach: number,
-  met: () => End | null,
+  met: (from: Point) => End | null,
   frameEnd: (frame: number) => End | null
 ): End | null {
   let left = delta
@@ -97,8 +98,9 @@ export function flyFrames<End>(
     const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
     const steps = Math.max(1, Math.ceil((speed * piece) / reach))
     for (let step = 0; step < steps; step++) {
+      const from = { x: shot.x, y: shot.y, z: shot.z }
       advanceShot(shot, piece / steps)
-      const end = met()
+      const end = met(from)
       if (end !== null) return end
     }
     if (!ends) return null
@@ -135,7 +137,7 @@ function overAtFrameEnd(shot: Shot, kind: Projectile['kind'], frame: number): bo
 
 /**
  * Fly a gun's round that is not a dart for `delta` seconds. `met` is what it
- * meets where it now is, or null; `'air'` is a round that is over having met
+ * meets where it now is, come there `from`, or null; `'air'` is a round that is over having met
  * nothing.
  */
 export function flyRound<Met>(
@@ -143,7 +145,7 @@ export function flyRound<Met>(
   kind: Projectile['kind'],
   delta: number,
   reach: number,
-  met: () => Met | null
+  met: (from: Point) => Met | null
 ): Met | 'air' | null {
   return flyFrames<Met | 'air'>(shot, delta, reach, met, (frame) => {
     fall(shot, frame)

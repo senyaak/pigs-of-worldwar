@@ -38,7 +38,6 @@ import type { Approach } from './approach'
 import { groundMaterial } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
 import { boxContact } from './boxContact'
-import { boxEntry } from './boxEntry'
 import { groundBox } from './boxGround'
 import { dragSpin, surfaceImpulse, takeImpulse } from './contactResponse'
 import type { Inertia } from './contactResponse'
@@ -48,6 +47,7 @@ import type { Oriented, Vec } from './orientedBox'
 import { BUILDING_MATERIAL, PIG_MASS } from './pigContact'
 import { multiply, normalized, slerp, turn } from './quaternion'
 import type { Quat } from './quaternion'
+import { sweepWalk, toward } from './sweepWalk'
 
 /** What a kind of these bodies is made of. */
 export interface PropMake {
@@ -112,8 +112,6 @@ export const propBoxAt = (at: PropPose, half: Oriented['half']): Oriented => ({
 })
 
 const dot = (a: Vec, b: Vec): number => a.x * b.x + a.y * b.y + a.z * b.z
-const toward = (a: Vec, b: Vec, t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t })
-const apart = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
 /** The spin a hull's shove and the throw of a building set's piece both give it: 0.09
  * a frame about its own z (0x48EC6D, 0x48E55D), the exe's axis read over into game
@@ -182,57 +180,23 @@ const product = (one: Bounciness, other: Bounciness): Bounciness => ({
   restitution: one.restitution * other.restitution
 })
 
-/**
- * Where the sweep leaves the body among `bodies`, and what it meets there
- * (`movement/sweep.md` § The test, phases 1 to 4).
- *
- * Farther in a frame than its smallest half-extent, its CENTRE is followed first:
- * the last body it went into sets it back along its path, one such half-extent
- * short of where it went in, or to where it started. Nothing met there, it is
- * tried half way back to the way in, then at it, and failing both it stays where
- * the move took it.
- */
+/** Where the sweep leaves the body among `bodies`, and what it meets there
+ * (lib/game/sweepWalk.ts). */
 function sweepBodies(body: PropBody, before: Vec, bodies: readonly NearBody[]): Met[] {
-  const moved: Vec = { x: body.x, y: body.y, z: body.z }
   const own = body.make.material
-  const meet = (at: Vec, one: NearBody): Met[] => {
+  const meet = (at: Vec, one: NearBody): Met | null => {
     const contact = boxContact(propBoxAt({ ...at, turn: body.turn }, body.half), one.box)
     // Anything at rest is met as a wall of the mover's OWN material (0x40F1B2..0x40F20F).
-    if (contact === null) return []
+    if (contact === null) return null
     const other = one.awake !== undefined ? one.awake.material() : one.building ? BUILDING_MATERIAL : own
-    return [{ ...contact, body: one, pair: product(own, other) }]
+    return { ...contact, body: one, pair: product(own, other) }
   }
-  const put = (at: Vec): void => {
-    body.x = at.x
-    body.y = at.y
-    body.z = at.z
-  }
-  const extent = Math.min(...body.half)
-  let entry = moved
-  let entered: NearBody | null = null
-  if (apart(moved, before) > extent) {
-    for (const one of bodies) {
-      const at = boxEntry(one.box, before, entry)
-      if (at === null) continue
-      entry = at
-      entered = one
-    }
-  }
-  if (entered !== null) {
-    const path = apart(entry, before)
-    put(extent >= path ? before : toward(entry, before, extent / path))
-  }
-  const back: Vec = { x: body.x, y: body.y, z: body.z }
-  const found = bodies.flatMap((one) => meet(back, one))
-  if (entered === null || found.length > 0) return found
-  for (const at of [toward(back, entry, 0.5), entry]) {
-    const met = meet(at, entered)
-    if (met.length === 0) continue
-    put(at)
-    return met
-  }
-  put(moved)
-  return []
+  const moved: Vec = { x: body.x, y: body.y, z: body.z }
+  const { at, met } = sweepWalk(before, moved, Math.min(...body.half), bodies, meet)
+  body.x = at.x
+  body.y = at.y
+  body.z = at.z
+  return met
 }
 
 /** What one step ran into, each a contact its handlers are told of. */

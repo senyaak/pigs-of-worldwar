@@ -33,7 +33,7 @@ import { fromExeSpeed } from './ballistics'
 import { originY } from './body'
 import { bodied, lobBody, mineTouching, pigTouching } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
-import { boxesMet } from './boxesMet'
+import { boxesMet, middleBefore } from './boxesMet'
 import { lobOf } from './grenade'
 import type { Lob, Lobbed } from './grenade'
 import { hurtPig, isDead } from './health'
@@ -226,6 +226,8 @@ export interface DropletWorld extends ScorchWorld {
  */
 export function dropletMeets(
   shot: Lobbed,
+  /** Where its step began. */
+  from: Point,
   row: Lob,
   others: readonly Lobbed[],
   world: DropletWorld,
@@ -233,7 +235,7 @@ export function dropletMeets(
   strike: (other: Lobbed) => void
 ): boolean {
   const body = lobBody(shot, row)
-  if (boxesMet(world.obstacles, body).length > 0) return true
+  if (boxesMet(world.obstacles, body, middleBefore(body, shot, from)).boxes.length > 0) return true
   if (world.crates !== undefined) {
     const crate = world.crates.touching(body)
     if (crate !== null) {

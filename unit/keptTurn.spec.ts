@@ -171,7 +171,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     shot: (who, acted) => bus.emit({ kind: 'shot', pig: who.id, skill: acted })
   }
   const attack = createAttack(parts)
-  const quiet = { running: () => false }
+  const quiet = { running: () => false, hurt: () => {} }
   core = {
     ...quietGate(),
     game,
@@ -195,7 +195,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     airStrike: quiet,
     homingAim: { open: () => false, putAway: () => {} },
     blastCamera: { open: () => false },
-    swings: { running: () => false, swinging: () => false, update: () => {} },
+    swings: { running: () => false, swinging: () => false, update: () => {}, hurt: () => {} },
     tumbles: { live: () => 0, has: () => false, aloft: () => false },
     walkHome: { walking: () => false, outside: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
     madRun: { holding: () => false, watching: () => null, running: () => false },

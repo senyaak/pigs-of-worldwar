@@ -34,7 +34,7 @@ import { WaterArm, contactSpeed, waterArm } from './waterContact'
 import { sinkFor } from './waterSink'
 import { LAUNCH_HOLD, lobBody, pigTouching, touchedPig, touchesPig } from './bodyTouch'
 import type { Canopies, CrateContact } from './bodyTouch'
-import { boxesMet, contactOn } from './boxesMet'
+import { boxesMet, contactOn, middleBefore } from './boxesMet'
 import { laidBirth, stillsOnTouch } from './laidCharge'
 import { dropletBodies, dropletMeets, touchesDroplet } from './droplet'
 import type { ScorchWorld } from './droplet'
@@ -573,23 +573,26 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     takeCanopies(shot, row)
     // A fire-rain DROPLET meets things by its own handler (lib/game/droplet.ts)
     // and ends, with nothing, on what stops it.
-    if (row.burnsOut === true) return dropletMeets(shot, row, flying, world, emit, strike) ? 'burst' : 'none'
+    if (row.burnsOut === true) return dropletMeets(shot, was, row, flying, world, emit, strike) ? 'burst' : 'none'
     // …and anything else that touches one goes off, whatever it is and
     // whatever state it is in (0x43841E → 0x43845C): a grenade on its fuse, a
     // laid charge on its way down, a mine-layer.
     const body = lobBody(shot, row)
     if (struck.delete(shot) || touchesDroplet(body, dropletBodies(flying))) return 'burst'
-    if (stillsOnTouch(row.kind)) return stopOnBody(shot, row, body, was.y)
+    const from = middleBefore(body, shot, was)
+    if (stillsOnTouch(row.kind)) return stopOnBody(shot, row, body, from, was.y)
     // The map's boxes and the crates, each touched by the lob's own collider
     // (lib/game/boxesMet.ts), except the mount a tank's round was fired from,
     // on its way out of it (lib/game/barrel.ts, `clearsCarrier`).
-    const boxes = boxesMet(world.obstacles, body).filter(
-      ({ id }) => !clearsCarrier(shot.carrier, id, shot.age / FRAME_SECONDS)
+    const swept = boxesMet(world.obstacles, body, from, (id) =>
+      clearsCarrier(shot.carrier, id, shot.age / FRAME_SECONDS)
     )
-    if (row.contact && boxes.length > 0) {
+    if (row.contact && swept.boxes.length > 0) {
       shot.y = was.y
       return 'burst'
     }
+    /** What it comes off, each with its body where it touched it. */
+    const off = swept.boxes.map((box) => ({ box, body: swept.body }))
     const crate = world.crates === undefined ? null : world.crates.touching(body)
     if (crate !== null) {
       // The crate's own side of the touch, whatever touches it: one still
@@ -598,11 +601,11 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // A contact round goes off on it as on a pig, once it is armed: state 2's
       // own arm (0x4382EB → 0x438462).
       if (row.contact && armed(shot, row)) return 'burst'
-      if (!row.contact) boxes.push(crate.box)
+      if (!row.contact) off.push({ box: crate.box, body })
     }
-    if (boxes.length > 0) {
+    if (off.length > 0) {
       const speed = speedOf(shot)
-      for (const box of boxes) bounceOff(shot, row, body, box, was)
+      for (const { box, body: touching } of off) bounceOff(shot, row, touching, box, was)
       // …and an object's handler clicks it like the ground's (0x43837B).
       clickOnBounce(shot, row, speed, emit)
       return 'settled'
@@ -678,8 +681,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * state 2's alone (0x438462), and a laid thing is in 0, 1 or 3. A box or a
    * crate puts it back where the step began, as a box does every lob.
    */
-  const stopOnBody = (shot: Lobbed, row: Lob, body: ProjectileBody, wasY: number): Landing => {
-    if (boxesMet(world.obstacles, body).length > 0) {
+  const stopOnBody = (shot: Lobbed, row: Lob, body: ProjectileBody, from: Point, wasY: number): Landing => {
+    if (boxesMet(world.obstacles, body, from).boxes.length > 0) {
       layDown(shot, row, wasY)
       return 'settled'
     }

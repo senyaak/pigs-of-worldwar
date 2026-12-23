@@ -141,6 +141,11 @@ const scene = (training = false): Scene => {
     everyone: () => pigs,
     state,
     attack,
+    // The skills with a fuse of their own are unit/hitCallsOffSkill.spec.ts's.
+    swings: { hurt: () => {} },
+    heals: { hurt: () => {} },
+    firstAid: { hurt: () => {} },
+    shockwave: { hurt: () => {} },
     walkHome: home,
     training,
     scoreboard: createScoreboard()
