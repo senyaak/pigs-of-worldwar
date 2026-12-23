@@ -35,8 +35,8 @@ import type { Bounciness, Velocity } from './ballistics'
 import { launchSpeed } from './gauge'
 import { AIM_UNITS } from './aim'
 import { GasCloud } from './gasCloud'
-import { respondToSurface } from './contactResponse'
-import type { Touch } from './contactResponse'
+import { product, respondToSurface } from './contactResponse'
+import type { Against, Touch } from './contactResponse'
 import { startSink } from './waterSink'
 import type { Sink } from './waterSink'
 import type { Fan } from './bulletFan'
@@ -1145,6 +1145,9 @@ export interface Lobbed {
    * landing (0x437F73), one up each update (0x43632E). Only kind 31's update
    * counts it (lib/game/rollerGravity.ts). */
   gravityCount: number
+  /** The frames its THROWER's body is still out of the world for
+   * (lib/game/launchHold.ts): 0 for one nobody threw by hand. */
+  launchHold: number
   /** Its body's spin, `[body+0x94]`, a turn a second about each axis: zero at
    * birth (0x412430..0x412448), written by a contact's response (0x414480)
    * and losing 5% a frame (0x4147D0). Only the contacts read it. */
@@ -1228,6 +1231,7 @@ export function lob(
     sinceClick: 0,
     weightless: false,
     gravityCount: 0,
+    launchHold: 0,
     spin: { x: 0, y: 0, z: 0 },
     resting: false,
     unturned: false,
@@ -1397,12 +1401,15 @@ export function bounceLob(
   /** What the projectile brings — its row's own pair (`lobBounce`). */
   self: Bounciness
 ): void {
-  const ground = lobSurface(tileType)
-  const after = respondToSurface(
-    { velocity: { x: shot.vx, y: shot.vy, z: shot.vz }, spin: shot.spin },
-    touch,
-    { friction: self.friction * ground.friction, restitution: self.restitution * ground.restitution }
-  )
+  answerContact(shot, touch, product(self, lobSurface(tileType)))
+}
+
+/** One contact of `shot` whatever it touched, `pair` the two materials multiplied
+ * and `against` the other body when it is awake: the response, written into its
+ * velocity and its spin. */
+export function answerContact(shot: Lobbed, touch: Touch, pair: Bounciness, against: Against | null = null): void {
+  const motion = { velocity: { x: shot.vx, y: shot.vy, z: shot.vz }, spin: shot.spin }
+  const after = respondToSurface(motion, touch, pair, against)
   shot.vx = after.velocity.x
   shot.vy = after.velocity.y
   shot.vz = after.velocity.z
