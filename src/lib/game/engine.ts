@@ -2193,6 +2193,7 @@ export function createEngine(parts: EngineParts): Engine {
         // battle and a snapshot is data (lib/game/endOfGame.ts).
         ending: view.ending === null ? null : { ...view.ending },
         visited: view.visited,
+        sergeant: view.sergeant,
         clock: view.clock,
         swinging: swings.running(),
         pressing: view.pressing,

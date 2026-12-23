@@ -144,10 +144,12 @@ export interface BattleState {
    * turn's card goes up and standing once it is over, until the side's pig
    * is taken (lib/game/battle/selection.ts). */
   selection: Selection | null
-  /** The pig the turn's end last put the camera on, dead or badly hurt: camera
-   * mode 3's subject (0x49780B..0x497821; lib/game/passCamera.ts). It stays the
-   * subject through its dying and the wait after it, body gone or not, until
-   * the pass finds the next, the sergeant speaks or the next turn starts. */
+  /** Camera mode 3's subject (lib/game/passCamera.ts): the pig the turn's end
+   * last put the camera on, dead or badly hurt (0x49780B..0x497821), which it
+   * stays through its dying and the wait after it, body gone or not, until the
+   * pass finds the next, the sergeant speaks or the next turn starts; the pig
+   * that reacts while he does (0x497917); and each survivor the ending's tour
+   * comes to (0x490F70). */
   visited: Pig | null
   /** …and the one past that: the MISSION being over, the exe's mode 2
    * (lib/game/endOfGame.ts). Once this is set nothing ever clears it — a battle
@@ -298,13 +300,10 @@ export interface BattleState {
    * holds while the wav plays (0x4952F5..0x495303), here with a floor under it
    * (`SARGE_FLOOR`, lib/game/sergeant.ts).
    *
-   * The camera is on the ACTING pig for it: `0x49EC20` takes the current
-   * squad's own pig as its subject, which is the one that took the shot, and
-   * `0x49F740(3, 1)` is a mode of its own — not the turn's 4.
-   *
    * `reacting` is the pig wearing the remark's reaction and standing about
    * through the beat (lib/game/turnReact.ts, `remarkPig`); null when nobody
-   * on the acting side is left to (0x4978F1).
+   * on the acting side is left to (0x4978F1). The camera is on it, in mode 3
+   * (0x497917, 0x497926; `visited`).
    */
   sarge: { floor: number; reacting: Pig | null } | null
   /** Whether the SERGEANT is still talking — the scene's poll, the same road

@@ -137,6 +137,23 @@
   `unit/subjectCut.spec.ts`, `e2e/002/hurt-visit.spec.ts`. Not built: the
   extra distance a pig on a parachute adds, 25 a step (0x4A1E31..0x4A1E5E),
   which no pig carries at the end of a turn.
+- `[exe]` **The same cut stands on two more living pigs**, the name plates up
+  throughout. On **the pig that reacts to the sergeant's remark**, for as long
+  as he speaks (0x497917, 0x497926; [animation.md](animation.md)): the one that
+  took the turn, or its side's first left when that one is gone. With nobody
+  left to react the camera stays where it stands and touches the plates no more
+  than it moves (0x4A19EE). And on **each survivor the ending's tour comes to**
+  (0x490F70, 0x490F7F): the tour first moves two seconds into the ending, and
+  until then the view is the turn's own, mode 4 (0x48FB51). It passes over the
+  pig the camera is on (0x490F6B), so a lone survivor keeps the turn's view to
+  the end when it is the acting pig; when the acting pig is another, a dead one
+  (nothing asks its state, 0x48FB43), the survivor is cut to at the first two
+  seconds and stayed on. `turns/end-of-game.md`, `turns/camera-give-back.md`. Code: `speak` in `lib/game/battle/sargeBeat.ts`,
+  `lib/game/battle/ending.ts`, `three/battle/passWatch.ts` (the `cut` and `rest`
+  views); specs `unit/livingCut.spec.ts`, `e2e/002/tour-camera.spec.ts`.
+- `[gap]` **The tour starts on the first survivor and stops after one lap.** The
+  exe's starts on the acting pig, fallen or not (0x48FB43;
+  senyaak/pigs-of-worldwar#1698), and goes round until the mode is left (0x490F04). `lib/game/endOfGame.ts`.
 - `[exe]` **What mode 3 looks at is the pig's body**, alive or dying: the
   middle of its box, 160 over the ground a pig stands or swims on (0x479860;
   `damage/dying-camera.md` § The cut, `movement/collision-box.md` § Where the
@@ -253,9 +270,9 @@
   `unit/restCamera.spec.ts`. The remake watches the crate a blow sets down
   this way (the aftermath); the crates the turn opens with, the random drop
   and a map command's countdown crate have no camera of their own here.
-- **The `chase` view** is left only for a pig the turn is not given to,
-  such as the survivor the end of a mission looks at; which camera mode the
-  exe watches it in is not read here, and it draws no look.
+- **The `chase` view** is left only for a pig the turn is not given to, such
+  as the first survivor of an ending until the tour moves on; the exe has that
+  pig in mode 4 (0x48FB51), and this view draws no look.
 
 - `[exe]` **THE TARGETING VIEW, mode 9**, which 34 HOMING MISSILE opens
   the moment it comes into the trotters. The camera pulls back and up from

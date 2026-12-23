@@ -372,7 +372,7 @@ export interface BattleView {
    * played. */
   walkAway: { swimming: number } | null
   /** The SERGEANT is making his end-of-turn remark, and the camera belongs to
-   * the pig that earned it (lib/game/sergeant.ts). */
+   * the pig that reacts to it, or to nobody (`visited`). */
   sergeant: boolean
   /** A side is MISSING its turn — the card ">S MISSES A TURN!" is up, the
    * exe's mode 3 (lib/game/battle/missedTurn.ts). */
@@ -384,8 +384,9 @@ export interface BattleView {
    * exe's mode 15 or 16 (lib/game/battle/hurtWatch.ts). Null when there is
    * none. */
   hurtWatch: PigId | null
-  /** The pig the turn's end has put the camera on, dead or badly hurt, as camera
-   * mode 3 reads it (lib/game/passCamera.ts). Null when mode 3 has no pig. */
+  /** The pig camera mode 3 is on, as it reads it (lib/game/passCamera.ts): one
+   * the turn's end left dead or badly hurt, one reacting to the sergeant, a
+   * survivor of the ending's tour. Null when mode 3 has no pig. */
   visited: Visited | null
   /** The MISSION being over, and which pig the tour is on — the exe's mode 2
    * (lib/game/endOfGame.ts). Null for as long as there is a game to play. */
