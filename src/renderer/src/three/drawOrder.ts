@@ -17,8 +17,8 @@
 // (The water grid goes first of all, as the exe's does: three/waterGrid.ts.)
 // In three's transparent pass the
 // fir's faces would be sorted against those by renderOrder first, and the
-// props' fixed renderOrder (three/props.ts) put them after all of it, so the
-// leaves covered the smoke in front of them (#353, round 1).
+// props' own (three/sortList.ts) put them after all of it, so the leaves
+// covered the smoke in front of them (#353, round 1).
 //
 // Within one renderOrder, an object's see-through faces are drawn after the
 // opaque ones (`opaqueOrder`), the original's order inside one model.
@@ -55,8 +55,8 @@ const idOf = (material: THREE.Material): number => (material as THREE.Material &
 /**
  * Three's own opaque sort, with one key put in after the renderOrder: what
  * blends after what does not. So a model's see-through faces come after its
- * opaque ones — and a record's after its own, the props' renderOrder being
- * one per record (three/props.ts).
+ * opaque ones — and a prop's after its own, no two props sharing a
+ * renderOrder (three/sortList.ts).
  */
 export function opaqueOrder(a: RenderItem, b: RenderItem): number {
   if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder

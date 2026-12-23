@@ -762,7 +762,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * (lib/game/gasPuffs.ts). */
       gasPuffs: () => parts.gasPuffs(),
       /** A mad pig's red steam and snort and the green of a fart
-       * (lib/game/colouredPuffs.ts). */
+       * (lib/game/hurtPuff.ts). */
       paintColouredPuffs: (live) => parts.paintColouredPuffs(live),
       colouredPuffs: () => parts.colouredPuffs(),
       /** The puffs the hooves throw: twenty sprites a step on grass, sand,
@@ -969,9 +969,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
           // A mesh the view has switched off is still a child: held back by the
           // script, or a crate taken on the proving ground (three/props.ts, `show`).
           visible: mesh.visible,
-          // …and WHEN it is drawn. Not decoration: CAMP's house has twelve pairs
-          // of coplanar wall faces, and a FIXED draw order is the whole of why
-          // they stop flickering (three/props.ts).
+          // …and WHEN it was drawn in the last view, which says which of two
+          // faces in one plane shows (three/sortList.ts).
           order: mesh.renderOrder,
           // What it is drawn in, off the mesh's own materials.
           maps: drawnMaps(mesh),

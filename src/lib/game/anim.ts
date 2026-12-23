@@ -72,6 +72,9 @@ export interface Anim {
   /** This frame the pig's cursor stands still: the next `update` leaves it
    * where it is. */
   hold(pig: Pig): void
+  /** Whether the last `update` left this pig's cursor where it was, held: its
+   * clip's rows are not asked for then (lib/game/keyFrames.ts). */
+  held(pig: Pig): boolean
   /** This frame the pig's cursor runs at `rate` times the clip's own: the next
    * `update` moves it that much — the exe's cursor that goes by the distance
    * walked (`movement/clips.md`, the Scramble). */
@@ -94,9 +97,11 @@ export interface Anim {
 export function createAnim(clips: ClipTiming[]): Anim {
   const worn = new Map<Pig, WornClip>()
   const over = new Map<Pig, WornOverlay>()
-  /** The pigs whose cursor the next `update` moves at other than its own
-   * rate — 0 for one held still. */
+  /** The pigs whose cursor the next `update` moves at other than its own rate. */
   const paced = new Map<Pig, number>()
+  /** The pigs held for the next `update`, and those the last one left alone. */
+  let holding = new Set<Pig>()
+  let stood = new Set<Pig>()
   let revision = 0
 
   const start = (pig: Pig, index: number | null, once: boolean, fromPhase = 0, passes = 1): void => {
@@ -122,8 +127,9 @@ export function createAnim(clips: ClipTiming[]): Anim {
       start(pig, index, true, fromPhase)
     },
     hold(pig) {
-      paced.set(pig, 0)
+      holding.add(pig)
     },
+    held: (pig) => stood.has(pig),
     pace(pig, rate) {
       paced.set(pig, rate)
     },
@@ -134,11 +140,14 @@ export function createAnim(clips: ClipTiming[]): Anim {
     animating: (pig) => (worn.get(pig)?.left ?? 0) > 0,
     update(delta) {
       for (const [pig, one] of worn) {
+        if (holding.has(pig)) continue
         const step = delta * (paced.get(pig) ?? 1)
         one.elapsed += step
         if (one.left > 0) one.left = Math.max(0, one.left - step)
       }
       paced.clear()
+      stood = holding
+      holding = new Set()
     },
     wornBy: (pig) => worn.get(pig) ?? NOTHING,
     overlayOf: (pig) => over.get(pig) ?? NO_OVERLAY,
@@ -146,6 +155,8 @@ export function createAnim(clips: ClipTiming[]): Anim {
       worn.clear()
       over.clear()
       paced.clear()
+      holding.clear()
+      stood.clear()
     }
   }
 }

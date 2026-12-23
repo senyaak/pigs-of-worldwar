@@ -369,7 +369,7 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   state.holding = pig.holding
   {
     const housing = indoors.inside(pig)
-    sights.rearm(pig.holding, housing ? mountBarrel(housing.mount, housing.kind) : null)
+    sights.rearm(pig.holding, housing ? mountBarrel(housing.mount, housing.kind) : null, housing !== null)
   }
   state.readying = 0
   // A charge belongs to the pig that started it: a turn handed over mid-hold

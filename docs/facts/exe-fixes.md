@@ -360,6 +360,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   `army/campaign-lap.md` § 1; #706. Built as the exe has it: `endFallen` in
   `lib/game/missionStep.ts`, pinned by `unit/campaignLap.spec.ts` R6. No
   patch is written.
+- **The newspaper's worst page starts its stories one short.** A win that
+  counts four or five pigs lost adds 16 to the position mod 4 where the other
+  pages add 1, 5, 9 and 13 (0x45C7FB; 0x45C74D, 0x45C77B, 0x45C7A6, 0x45C7D0).
+  So it can print `text16`, a story of the three-lost page, and `text20` is
+  never printed. Source: `pigmap/notes.md` § The variant; #887. Built as the
+  exe has it: `lossPage` in `lib/game/newspaper.ts`, pinned by
+  `unit/newspaper.spec.ts` R1. No patch is written.
 - **The water stays green after a swamp map.** The grid's colour byte is
   written 0x1F only on a map with a tile of masked type 11 (dll 0x1000B3CB, its
   one writer) and nothing clears it, the DLL living until the program ends:
@@ -452,10 +459,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   0x445C8F). Source: `ai/shot-arm.md` § The heavy family's second try; #635.
   Built as the exe has it: the remake computes no `close`. No patch is
   written.
-- **Possibly: the medicine ball for a friend is priced with the shot's side
-  sense** (0x447640(1), 0x442E69): 1000 more for every enemy near the friend
-  and 1000 less for every friend there. Source: senyaak/pigs-disasm#303; #441.
-  Built as the exe has it in `lib/game/healPrice.ts` (#565).
+- **The medicine ball for a friend is priced and aimed with the shot's side
+  sense.** The heal's price counts the pigs round the friend by the routine a
+  shot uses, and hands it the shot's side (0x442E69, 0x447640). So the throw is
+  worth 1000 more for every enemy within 1536 of the friend and 1000 less for
+  every pig of the medic's own, and the ball is lobbed at the middle of the
+  friend and those enemies (0x4478E0..0x447914, 0x445A00..0x445A57), whom its
+  burst heals with it. The routine's other side, which it never passes here,
+  counts and sums the medic's own pigs (0x4477EF..0x447815). Source:
+  `ai/shot-arm.md` § 33 MEDICINE BALL (senyaak/pigs-disasm#372); #441, #830.
+  Built as the exe has it: `priceHeal` and `healPoint` in
+  `lib/game/healPrice.ts`, pinned by `unit/healPrice.spec.ts` and
+  `unit/grunt.spec.ts`. No patch is written.
 - **Possibly: plan kind 0x200 compares raw health with points**
   (0x443589..0x4435BA). Source: senyaak/pigs-disasm#303; #441. Built as the
   exe has it in `lib/game/vehiclePrice.ts` (#566).
@@ -484,10 +499,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   hand, the aim-up key pressed, until the turn ends: no gesture and no heal.
   Source: `ai/late-drop.md` § The fire's pitch step (senyaak/pigs-disasm#905);
   #611. Built as the exe has it: the brain hands the fire the throw's aim
-  (`lib/game/grunt.ts`), the fire waits on the pitch (`lib/game/fireStep.ts`),
-  pinned by `unit/computerFire.spec.ts`; the remake's sights still hold such
-  a weapon at 0x200 ([computer-walk.md](computer-walk.md) § The turn round
-  it). No patch is written.
+  (`lib/game/grunt.ts`), the fire waits on the pitch (`lib/game/fireStep.ts`)
+  and the sights hold the aim at 0 (`lib/game/sights.ts`), pinned by
+  `unit/computerFire.spec.ts` and `unit/aimless.spec.ts`. No patch is
+  written.
 - **A computer's charge pushed below 0 by its aim error comes back full**:
   the clamp at 0x446EC9 is unsigned. Source: PR #459.
 - **Possibly: the ground walk misses ground a segment dips under between two
@@ -1028,6 +1043,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   LECPROD and BHILL, lit. Source: `frontend/skirmish-level-select.md`; #701.
   Built as the exe has it: the level list opened for two in
   `renderer/src/main.ts` (`NET_SIDES`). No patch is written.
+- **At night a hoof throws a puff in water alone.** Init's hoof arm fills a cloud on
+  a map of moods 2, 3 and 4 only for id 0x27, the water's; ids 0x28..0x2B get their
+  records and skip the fill (0x48936C..0x489396), so a night step on grass, sand,
+  snow or ice shows nothing, or whatever the memory held. Source:
+  `effects/hoof-puff.md` § At night; #763. Built as the exe has it for a slot never
+  used, which shows nothing: `throwHoofPuff` in `lib/game/hoofPuff.ts`, pinned by
+  `unit/hoofPuff.spec.ts` ([effects.md](effects.md)); the leftovers are #763's. A
+  patch would fill the night's as the day's. No patch is written.
 - **Whether a blast throws a crate still under its canopy is the heap's.** The
   sweep's gate on what it may throw reads the byte `[obj+0x89]` (0x40A2C8), which
   only a breakable has. On a pickup it is a byte of the pointer to its canopy

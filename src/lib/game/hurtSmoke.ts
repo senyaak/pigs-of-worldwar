@@ -69,9 +69,6 @@ export const PUFF_BOX = {
   z: { mask: 0x7f, half: 0x40 }
 } as const
 
-/** The effect a puff is (0x46CCE0, `push 26h`). */
-export const HURT_PUFF_ID = 0x26
-
 /** What the smoke needs of the battle. */
 export interface HurtSmokeWorld {
   pigs: () => Pig[]
