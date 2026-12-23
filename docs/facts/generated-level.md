@@ -212,8 +212,14 @@ of its keys, `lib/game/battle/pregame.ts` runs the battle under it,
   last frame, and opens a new level on its card: a level from a code takes
   eleven new letters straight off the running random (0x450B60), one from the
   rows the same rows and a fresh code (0x41A7D0). `openAnother` in `main.ts`.
-- **Open in the reading**: where the camera stands on the frames before the
-  card's flight has it (`turns/pregame-card.md`).
+- `[gap]` **The card's first frames, and the moment it closes.** The exe's
+  flight eases away from where the camera stood when the battle was built, and
+  PLAY THIS LEVEL puts that place back for a moment (0x49F7BC); where it is, is
+  not read. Here the first picture is already on the flight's path, looking at
+  its pig, and the close cuts straight to the opening pig. Nor is it read what
+  the calls in `StartGame`'s head do when it runs the second time there
+  (0x496939, 0x496949); here nothing answers to them. `turns/pregame-card.md`
+  § What is still open; senyaak/pigs-disasm#1063.
 
 ## Not built yet
 
