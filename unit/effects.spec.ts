@@ -18,6 +18,7 @@ import {
   MINE_EFFECT,
   RING_DEAD,
   SPLASH_EFFECT,
+  TNT_EFFECT,
   hitEffectOf,
   ringBand,
   ringColour
@@ -285,27 +286,51 @@ test("the sword's second ring closes its hole and opens out on the far side", { 
   expect(ringBand(two)).toEqual({ outer: -4606, inner: -4606 - 980 })
 })
 
-test('a hit is a white flash that collapses into the row own colour', { tag: '@nodata' }, () => {
-  const effect = loneEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
-  // The ring's first stepped frame, the second it is drawn on: the first is its
-  // birth, radius and width 0 (effects/child-first-update.md).
-  frames(effect, 2)
-  const one = effect.rings[0]
-  // c * 400 / (age + 1): at an age of fourteen red and blue are both over
-  // the top and green is nearly — so the flash is a hot pink-white, not a
-  // pure one. (10, 7, 15) of 31 never has as much green as the other two.
-  const flash = ringColour(one)
-  expect(flash[0]).toBe(1)
-  expect(flash[2]).toBe(1)
-  expect(flash[1]).toBeGreaterThan(0.7)
-  expect(flash[1]).toBeLessThan(1)
-  one.age = 98
-  const [r, g, b] = ringColour(one)
-  // …and at the end it is the table's own dark blue-purple: blue highest,
-  // red about two thirds of it, green about half.
-  expect(b).toBeGreaterThan(r)
-  expect(r).toBeGreaterThan(g)
-  expect(b).toBeLessThan(0.3)
+/** A ring's colour as the card is handed it, a byte a channel. */
+const bytes = (one: Parameters<typeof ringColour>[0]): number[] => ringColour(one).map((channel) => channel * 255)
+
+test("R1 (#1731): a ring's colour past 255 wraps, and spills into the channel above", { tag: '@nodata' }, () => {
+  const sword = loneEffect(hitEffectOf(4)!, { x: 0, y: 0, z: 0 })
+  frames(sword, 4)
+  const [, second] = sword.rings
+  // exe: effects/ring.md § Over 255 a channel wraps, 0x48A134..0x48A179 and _d3d.dll
+  // 0x10003E9D..0x10003EB6 — (11, 6, 15) at an age of 2 asks for 1466, 800 and 2000, in
+  // hexadecimal 5BA, 320 and 7D0: D0 of blue, 20 | 7 of green, BA | 3 of red.
+  expect(second).toMatchObject({ colour: [11, 6, 15], age: 2 })
+  expect(bytes(second)).toEqual([187, 39, 208])
+  // …at 4 for 370, 1E0 and 4B0, and at 8 for 1E8, 10A and 29A.
+  frames(sword, 1)
+  expect(second.age).toBe(4)
+  expect(bytes(second)).toEqual([113, 228, 176])
+  frames(sword, 2)
+  expect(second.age).toBe(8)
+  expect(bytes(second)).toEqual([233, 10, 154])
+
+  // exe: effects/self-destroy.md § The child reads row −1, stage H — the ring that never
+  // ages asks for 1200, 2400 and 3200 every frame: 4B0, 960 and C80.
+  expect(bytes({ colour: [3, 6, 8], age: 0 })).toEqual([185, 108, 128])
+})
+
+test("R1 (#1731): from where all three are within 255 a ring thins in its row's own colour", { tag: '@nodata' }, () => {
+  // exe: effects/ring.md, the table — the sword's second at 24 is drawn as asked, 176, 96
+  // and 240, and so is every frame after it; effects/ring-frames.py, row 12 stage G.
+  expect(bytes({ colour: [11, 6, 15], age: 24 })).toEqual([176, 96, 240])
+  expect(bytes({ colour: [11, 6, 15], age: 36 })).toEqual([118, 64, 162])
+  expect(bytes({ colour: [11, 6, 15], age: 98 })).toEqual([44, 24, 60])
+})
+
+test("R3 (#1731): a splash's three rings lie 500 under the water, and every other row's lift is up", { tag: '@nodata' }, () => {
+  const WATER = -200
+  const effect = loneEffect(SPLASH_EFFECT, { x: 0, y: WATER, z: 0 })
+  frames(effect, 5)
+  // exe: 0x48C71E adds the row's −500 to the y the splash's Init took from the water
+  // (0x488C22), +y up; game space is Y-down.
+  expect(effect.rings.map(({ y }) => y)).toEqual([WATER + 500, WATER + 500, WATER + 500])
+  // exe: effects/rows.md, `param(b+9)` of rows 4, 14 and 15 — +100, +100, and +100, +300
+  // and +600.
+  expect(HEAL_EFFECT.rings.map(({ lift }) => lift)).toEqual([-100])
+  expect(MINE_EFFECT.rings.map(({ lift }) => lift)).toEqual([-100])
+  expect(TNT_EFFECT.rings.map(({ lift }) => lift)).toEqual([-100, -300, -600])
 })
 
 test('an effect is spent once its last ring has gone', { tag: '@nodata' }, () => {
@@ -397,9 +422,9 @@ test('a fireball SHRINKS over twenty frames and then is gone', { tag: '@nodata' 
 })
 
 test('a cloud does not flash the way a ring does', { tag: '@nodata' }, () => {
-  // A ring divides its colour by its age and so is blinding on frame one; a
-  // cloud's law is flat, `c * 400 >> 6`, so the brightest anything gets is 193
-  // rather than 255.
+  // A ring divides its colour by its age and so asks for thousands on frame one,
+  // and wraps; a cloud's law is flat, `c * 400 >> 6`, so the most it asks for
+  // is 193.
   expect(cloudChannel(16)).toBe(100)
   expect(cloudChannel(0)).toBe(0)
   expect(cloudChannel(31)).toBe(193)

@@ -32,8 +32,9 @@
 import { wrapped } from './wrapped'
 
 /** A full turn in the raw count the trig takes: the engine multiplies the
- * count by 5/2 and closes at 4096, so 0x648 is a turn less a whisker — the
- * same unit, and the same whisker, as the ring's 32 segments of 50. */
+ * count by 5/2 and closes at 4096, so 1638.4 of it is a whole turn and 0x648
+ * is one less a whisker. A particle's bearing is `rand() % 0x648` (0x489895),
+ * so none is ever thrown into that whisker. */
 const TURN = 0x648
 
 /**
