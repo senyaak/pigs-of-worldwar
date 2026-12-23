@@ -71,7 +71,7 @@ const field = (
   }
   const at = (x: number, z: number) =>
     x === 0 && z === 0 ? { type: options.type ?? TILE_MINE, slip: options.antiPersonnel === true ? SLIP_AP_MINE : 0 } : {}
-  const query = options.wet === undefined ? terrain(() => GROUND, at) : new TerrainQuery(terrainBlocks(() => GROUND, at), { wet: options.wet, watery: options.wet })
+  const query = options.wet === undefined ? terrain(() => GROUND, at) : new TerrainQuery(terrainBlocks(() => GROUND, at), { watery: options.wet })
   const pigs = options.pigs ?? []
   const shared = {
     pigs: () => pigs,

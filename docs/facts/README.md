@@ -108,6 +108,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [saves.md](saves.md) — an older save is brought up at the door; a save is repaired at the parser; nothing is kept but by SAVE ARMY, and what the file holds: a career ever chosen, the army's sound and keys
 - [scanner.md](scanner.md) — the battle map: the library's scanner, tilt, colours, filtering, who shows, minefields
 - [scenery-damage.md](scenery-damage.md) — a hit on a breakable piece of scenery: a fixed piece takes none, a hard hit gives a quarter of its health back once, and who never gets it
+- [scorches.md](scorches.md) — the dark blot a projectile leaves on the ground where it ends: which ends leave one, how big, what refuses it, how it lies and how long
 - [sergeant-multiplayer.md](sergeant-multiplayer.md) — what he says in a game of more than one player: the hurry-up pool of files 13 and 14 between ten and six seconds left, and praise or commiseration in the acting side's own nation's file, 15 + its skin
 - [sergeant-promotion-hint.md](sergeant-promotion-hint.md) — what he says on the squad screen, once a launch, to a team with points and no career: file 22, with the light on the first pig and the music stopped; no help box is ever drawn
 - [sergeant-turn-end.md](sergeant-turn-end.md) — what he says as a turn ends: nothing with SPEECH off or while he still talks, else praise for a kill while ahead, file 03, or commiseration for a loss while behind, file 01

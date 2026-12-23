@@ -349,13 +349,15 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     // On the pack's own centre, made whole: kind 47's arm reads the frame's
     // two words on entry (0x434E48) and pushes them (0x434FD7)
     // (lib/game/burstPoint.ts).
+    const at = burstPoint(one)
     burst(
-      burstPoint(one),
+      at,
       { damage: PACK_DAMAGE, reach: blastReach(PACK_BLAST), effect: JETPACK_EFFECT_ID, force: PACK_FORCE },
       world,
       emit,
       one.by
     )
+    emit({ kind: 'detonated', at, projectile: JETPACK_KIND, damage: PACK_DAMAGE })
   }
 
   /**

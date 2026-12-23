@@ -261,4 +261,5 @@ export function blow(mine: MineBody, world: MineBlastWorld, emit: Emit): void {
     }
   }
   burst(at, { damage, reach: blastReach(MINE_BLAST), effect: MINE_EFFECT_ID, force }, world, emit)
+  emit({ kind: 'detonated', at, projectile: mine.kind, damage })
 }

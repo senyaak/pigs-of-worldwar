@@ -1,35 +1,65 @@
-// THE PER-TURN PASS, 0x4703A0, on the pig whose turn it is: the disguise, the
-// tent, the freeze and the poison (`turns/top-of-turn-pass.md` in the disasm
-// repo). The handover runs it in the ordinary game and on a lost turn
-// (lib/game/battle/handover.ts); under SELECT PIG it runs when the side's pig
-// is picked (0x491524, 0x4927FD; lib/game/battle/selection.ts).
+// THE PER-TURN PASS, 0x4703A0, on the pig whose turn it is: the tent, the
+// freeze, the poison and the disguise, in the exe's order
+// (`turns/top-of-turn-pass.md` in the disasm repo).
+//
+// WHEN it runs is by the turn. An ordinary one's comes the frame after START OF
+// TURN ends (0x48FE8C, `turnPassBeat` below): a pig poisoned or in a tent has
+// its card on the health it ended its last turn with. A lost turn, which has no
+// START OF TURN, gets it at the handover (0x48F91F, 0x48F946;
+// lib/game/battle/handover.ts), and under SELECT PIG it runs when the side's pig
+// is picked (0x491524, 0x4927FD; lib/game/battle/selection.ts). The battle's
+// first turn has none (0x4703A8): no handover came before it.
 
 import type { Pig } from '../game'
+import { isDead } from '../health'
 import type { BattleCore } from './core'
+import { endTurnBeat } from './turnEnd'
 
 export const turnPass = (core: BattleCore, pig: Pig): void => {
   const { hides, indoors, freeze, poison } = core
-  // **THE DISGUISE DROPS AT THE TOP OF THE PIG'S OWN TURN** — the same
-  // per-turn pass the poison rides (0x470425 in 0x4703A0): a round of
-  // cover, no more (lib/game/hide.ts).
-  hides.turnStarted(pig)
-  // **AND THE TENT PAYS OUT, BEFORE THE POISON DOES.** The same per-turn
-  // pass again, and this is the FIRST thing in it (0x4703BD, ahead of the
-  // status tick at 0x47040A): a pig that spent its turn inside a MASH tent
-  // wakes at full health, a MEDIC tent gives it fifty back, and everything
-  // else it might be standing in gives nothing (lib/game/buildings.ts,
-  // `buildingHeal`). The order matters where both apply — a poisoned pig in
-  // a MASH tent is topped up and then pays its ten.
-  indoors.turnStarted(pig)
-  // **THE FREEZE THAWS**, next in the same pass (0x4703D2..0x470403, after
-  // the tent at 0x4703BD and before the poison at 0x47040A): the pig whose
-  // slot this is has paid its one turn (lib/game/freeze.ts). Not under SELECT
-  // PIG, whose thaw is the round count's (0x4703C8..0x4703D0).
+  // **THE TENT PAYS OUT, BEFORE THE POISON DOES**: the FIRST thing in the
+  // pass (0x4703BD, ahead of the status tick at 0x47040A). A pig that spent
+  // its turn inside a MASH tent is back at full health, a MEDIC tent gives it
+  // fifty, and everything else it might be standing in gives nothing
+  // (lib/game/buildings.ts, `buildingHeal`). The order matters where both
+  // apply: a heal takes the poison off (0x4680A6), one of nothing on a pig at
+  // its ceiling too, so a poisoned pig in the tent pays no ten. One over its
+  // ceiling is not healed, and pays.
+  indoors.turnStarted(pig, core.afflicted(pig))
+  // **THE FREEZE THAWS**, next (0x4703D2..0x470403): the pig whose slot this
+  // is has paid its one turn (lib/game/freeze.ts). Not under SELECT PIG, whose
+  // thaw is the round count's (0x4703C8..0x4703D0).
   freeze.turnStarted(pig)
-  // **THE POISON BITES AT THE TOP OF THE PIG'S OWN TURN** — the exe's
-  // per-turn pass (0x4703A0, lib/game/poison.ts): ten points, before the
-  // card, so the health the announcement reads is the health the turn
-  // starts on. Under eleven it dies right here — the FAQ's "dies the moment
-  // it takes its turn".
+  // **THE POISON BITES** (0x47040A, lib/game/poison.ts), if the tent has not
+  // cured it: ten points, and a pig under eleven dies of it right here.
   poison.turnStarted(pig)
+  // **THE DISGUISE DROPS**, last (0x470425): a round of cover, no more
+  // (lib/game/hide.ts).
+  hides.turnStarted(pig)
+}
+
+/**
+ * An ordinary turn's pass, once: the first frame START OF TURN is over, ahead
+ * of the turn's clock and of anything that drives the pig (the new-turn block,
+ * 0x48FD3E..0x48FEA9, before the clock's at 0x48FEAE). True when it ended the
+ * turn.
+ *
+ * **A PIG IT KILLS HAS HAD ITS CARD**: the block asks for the end of the turn
+ * in the same frame (0x48FEA1..0x48FEA9). Only a pig on more than ten points
+ * and under eleven gets here — on ten or fewer it lost its turn at the handover
+ * (lib/game/missedTurn.ts, `missesTurn`; docs/facts/exe-fixes.md) — or one the
+ * sudden death struck down to a point after the handover had looked at it.
+ */
+export const turnPassBeat = (core: BattleCore): boolean => {
+  const { game, state } = core
+  if (!state.passOwed || game.starting) return false
+  state.passOwed = false
+  const pig = game.currentPig
+  // One killed under its card has nothing to be paid, and the clock's beat ends
+  // its turn.
+  if (isDead(pig)) return false
+  turnPass(core, pig)
+  if (!isDead(pig)) return false
+  endTurnBeat(core)
+  return true
 }

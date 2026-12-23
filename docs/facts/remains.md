@@ -150,8 +150,9 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   Everything else waits for a cause that kills: the water's bite, its first
   with the pig's feet down and never while it flies (cause 1,
   0x4700E5..0x4700FF, 0x470012..0x47003F; the classes a one-player game's water
-  spares take a token 128th there, 0x4700BC..0x4700CE); the poison at the top of
-  its turn (cause 3, 0x47041E); or the pass at the end of the turn (cause 5).
+  spares take a token 128th there, 0x4700BC..0x4700CE); the poison in its
+  own turn, or as that turn is lost (cause 3, 0x47041E; [turns.md](turns.md));
+  or the pass at the end of the turn (cause 5).
   The pass goes over the pigs once the field has been quiet for fifteen frames,
   puts a health under nought up to nought, kills the first one under a point,
   marks it and watches it die — 2.98 s, or from 1.49 s on until any key, and

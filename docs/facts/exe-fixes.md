@@ -1060,6 +1060,17 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/targetPick.ts`; pinned by `unit/lostTurnCorpse.spec.ts` and
   `e2e/002/freeze.spec.ts` ([computer-target.md](computer-target.md),
   [remains.md](remains.md)). No patch is written.
+- **A poisoned pig on more than ten points and less than eleven gets its card
+  and then dies.** The handover takes the turn from a poisoned pig on ten
+  points or fewer, 0x500 (0x48F8FB), but a pig is dead under one point
+  whole, at 0x7F (0x467D15): between the two it is told to get ready, and the
+  poison kills it as START OF TURN ends (0x48FE8C). HEALTH on HALF starts some
+  classes on half a point, so it can be met. Not in the two hospital tents,
+  whose heal comes first and cures it ([buildings.md](buildings.md)). Source:
+  `turns/poison-death-turn-start.md`; #1393. Built as the exe has it:
+  `missesTurn` in `lib/game/missedTurn.ts`, `turnPassBeat` in
+  `lib/game/battle/turnPass.ts`, pinned by `unit/turnPass.spec.ts`. The value a
+  patch would take: 0x57F at 0x48F8FB. No patch is written.
 - **A dead pig is knocked up alive.** The knockdown 0x470C70 writes state 5 over
   whatever the pig was in, and no caller of it asks whether the pig is dead: a
   blade reaches one lying or dying (0x475C05..0x475C29), a round and a hull one
@@ -1283,6 +1294,22 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/groundMarks.ts`, pinned by `unit/groundMarks.spec.ts` and
   `unit/hoofprint.spec.ts` ([hoofprints.md](hoofprints.md)). No patch is
   written.
+- **A scorch outlives its turn.** The same sum as the hoofprint's, on a mark of twenty
+  seconds: its birth (0x44B2F2) plus its life less a clock (0x44B440) that
+  `Game::NextTurn` puts back to 0 (0x48F4E5). So one laid in a turn's last twenty
+  seconds, or in the wait after a shot that ends the turn, lies on into the next,
+  at full strength, until some turn's clock gets to its birth plus twenty seconds.
+  Source: `effects/blast-scorch.md` § The draw; #846. Built as the exe has it:
+  `nextTurn` in `lib/game/groundMarks.ts`, pinned by `unit/scorch.spec.ts` R5
+  ([scorches.md](scorches.md)). A patch would restart the births with the clock. None
+  is written.
+- **SUPER TNT's scorch lacks a strip of its far sides.** The mark's builder keeps eight
+  points a side (0x44C122, 0x44C186), one too few for the widest square, 3584, unless
+  its near edge lies on a tile line: it stops at the last line it had room for, up to
+  511 short along +x and along +z, and the image is cut there with it. No other weapon
+  is that wide. Source: `effects/blast-scorch.md` § The builder; #846. Built as the exe
+  has it: `SCORCH_POINTS` in `lib/game/scorch.ts`, pinned by `unit/scorch.spec.ts` R4
+  ([scorches.md](scorches.md)). A patch would keep nine. None is written.
 - **A hoofprint asks whether the wrong pig is in the air.** The mark is handed
   a place and a yaw and not the pig, and its builder asks the feet of the pig
   whose turn it is (0x44BCD9..0x44BCE1), where the footstep that lays it asks

@@ -65,7 +65,7 @@ test('the table is the exe jump: only the two M_TENTs pay', { tag: '@nodata' }, 
 test('a MEDIC tent gives fifty back, and no more', { tag: '@nodata' }, () => {
   const { pig, indoors, events } = field('M_TENT1', 10)
   indoors.enter(pig, { x: 0, y: 0, z: 0, heading: 0 } as never)
-  indoors.turnStarted(pig)
+  indoors.turnStarted(pig, false)
   expect(pig.health).toBe(60)
   expect(events.filter((one) => one.kind === 'healed')).toHaveLength(1)
 })
@@ -73,7 +73,7 @@ test('a MEDIC tent gives fifty back, and no more', { tag: '@nodata' }, () => {
 test('…and a MASH tent gives the whole of it', { tag: '@nodata' }, () => {
   const { pig, indoors } = field('M_TENT2', 10)
   indoors.enter(pig, { x: 0, y: 0, z: 0, heading: 0 } as never)
-  indoors.turnStarted(pig)
+  indoors.turnStarted(pig, false)
   expect(pig.health).toBe(maxHealthFor(HURT))
 })
 
@@ -81,14 +81,14 @@ test('a MEDIC tent never OVERFILLS — the deficit is the ceiling', { tag: '@nod
   // Ninety of a hundred and twenty: thirty missing, fifty on offer.
   const { pig, indoors } = field('M_TENT1', 90)
   indoors.enter(pig, { x: 0, y: 0, z: 0, heading: 0 } as never)
-  indoors.turnStarted(pig)
+  indoors.turnStarted(pig, false)
   expect(pig.health).toBe(maxHealthFor(HURT))
 })
 
 test('a pig already topped up is healed by nothing, and says nothing', { tag: '@nodata' }, () => {
   const { pig, indoors, events } = field('M_TENT2', maxHealthFor(HURT))
   indoors.enter(pig, { x: 0, y: 0, z: 0, heading: 0 } as never)
-  indoors.turnStarted(pig)
+  indoors.turnStarted(pig, false)
   expect(pig.health).toBe(maxHealthFor(HURT))
   expect(events.some((one) => one.kind === 'healed')).toBe(false)
 })
@@ -98,7 +98,7 @@ test('TENT_S IS NOT A HOSPITAL — the tent a player meets first pays nothing', 
   // are cover and nothing else: kind 6 takes the SHELTER's arm of the jump.
   const { pig, indoors, events } = field('TENT_S', 10)
   indoors.enter(pig, { x: 0, y: 0, z: 0, heading: 0 } as never)
-  indoors.turnStarted(pig)
+  indoors.turnStarted(pig, false)
   expect(pig.health).toBe(10)
   expect(events.some((one) => one.kind === 'healed')).toBe(false)
   // …and only ONE pig fits in it, against the MASH tent's four.
@@ -110,6 +110,6 @@ test('a pig standing OUTSIDE the tent gets nothing from it', { tag: '@nodata' },
   const { pig, indoors } = field('M_TENT2', 10)
   // Never entered: the heal is for whoever is IN, which is what `[pig+0x2EC]`
   // being 4 means in the exe.
-  indoors.turnStarted(pig)
+  indoors.turnStarted(pig, false)
   expect(pig.health).toBe(10)
 })

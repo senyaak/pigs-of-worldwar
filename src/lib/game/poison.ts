@@ -8,9 +8,10 @@
 // is two instructions: it tests the poison bit (0x47040a) and, when it is set,
 // deals 0x500 of damage, kind 3 — ten points, at the pig's own turn (0x470413)
 // — so a poisoned pig pays ten at the start of every turn it takes, for ever,
-// with no floor: under eleven it dies the moment its turn comes round, which
+// with no floor: on ten or fewer it dies the moment its turn comes round, which
 // is how the fan FAQ describes it too — and its side misses that turn, which
-// ends on the death (0x48F8F2, lib/game/missedTurn.ts `missesTurn`). What ends
+// ends on the death (0x48F8F2, lib/game/missedTurn.ts `missesTurn`). On more
+// than ten the ten goes when its card is over (0x48FE8C). What ends
 // the poison is `Pig::Heal` (0x467fd0), whose tail zeroes the whole status word
 // (0x4680a6) — a medic dart, a health crate, the healing hands, any of them. The
 // engine cures on the `healed` event, which every heal path already announces
@@ -40,9 +41,9 @@ export interface Poison {
    * event. Silent: the heal's own number is the announcement. */
   cure(pig: PigId): void
   /**
-   * The acting pig's own turn has just begun: the ten points, the floating
-   * number and — under eleven health — the death. Called at the handover,
-   * which is where the exe's turn machine runs its per-turn pass.
+   * The per-turn pass has reached this pig (lib/game/battle/turnPass.ts, which
+   * says when): the ten points, the floating number and — under eleven
+   * health — the death.
    */
   turnStarted(pig: Pig): void
   /** Drop the lot — a new battle. */

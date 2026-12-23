@@ -108,6 +108,16 @@ test('R3 a sound at a point keeps what it was given, whoever moves', { tag: '@no
   expect(one.told[0].tuned).toEqual([])
 })
 
+test('a heal of nothing, which only cures, sighs as any other', { tag: '@nodata' }, () => {
+  const one = field()
+  const { listen } = createBattleAudio(one.ears)
+  listen({ kind: 'healed', at: { x: 0, y: 0, z: 0 }, amount: 0, pig: 0 })
+  // exe: damage/notes.md § `Pig::Heal`, 0x46806E..0x4680A1 — an amount of
+  // nothing goes past the number alone; sound 0x53, P_SIGH, is played at 100.
+  expect(one.told).toHaveLength(1)
+  expect(one.told[0]).toMatchObject({ name: 'P_SIGH', first: { gain: 1 } })
+})
+
 test('R3 an airship\'s drone set louder is ducked and placed as it is', { tag: '@nodata' }, () => {
   const one = field()
   const { listen } = createBattleAudio(one.ears)
