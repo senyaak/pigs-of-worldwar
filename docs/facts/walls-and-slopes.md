@@ -58,6 +58,19 @@
   thing in the remake and called it right: "это потому что постепенно сдвиг в
   бок идёт и обход цели — не проход насквозь." That corrects "passes through"
   to "goes round"; it does not say the original stops.
+- `[gap]` **A pig can stand for good at a corner the exe's pig brushes past** (#1801).
+  With the feet down the exe looks a whole request ahead, 64, and with that spot clear
+  takes the step whatever stands where it ends; the step up, the sides and the refusal
+  are asked only when it is not (0x46AB36..0x46AC1B, 0x46B3E3..0x46B52C;
+  `movement/pig-ground-step.md` § In the walk). Here only the walk home asks that
+  (`wayIsFree`, `lib/game/locomotion.ts`). A driven or mad pig is asked at the end of its
+  own step, so where that meets a corner, a tree's or a bridge end's mostly, and both
+  sides twice the step out are blocked too, it pushes on one spot until it is turned.
+  `[measured]` over every object of 61 maps from 16 sides, 53942 walks of 4 s: 41 end
+  so, none of them where the pig stood before the sidestep (#941).
+  The rule by itself is no cure: this engine's step is a sixtieth's, 22, against the
+  exe's 52, and with the look left at 64 the pig goes through a corner in 73 walks of
+  100, where whole frames of the exe's do in 28.
 - `[exe]` **It goes to its left first, and keeps to the side it took.** Both sides
   are probed from where it stands, at the height it has, twice the step out,
   square to the way it faces, walking backwards too (0x47911A..0x47912C). With no
