@@ -215,9 +215,10 @@ export interface Bodies {
 }
 
 /**
- * Whether a round's own `body` meets a BODY — a box (a building, a vehicle, a
- * prop), a crate or a pig (`pigTouching`) — and the other side's half of it.
- * `owner` is passed over while `held` is up.
+ * Whether a round's own `body`, its middle come there `from` since the test
+ * before, meets a BODY — a box (a building, a vehicle, a prop), a crate or a pig
+ * (`pigTouching`) — and the other side's half of it. `owner` is passed over
+ * while `held` is up.
  *
  * The other side takes nothing from the touch itself: a standing pig, a
  * vehicle, a building, a prop at rest and a crate on the ground answer a
@@ -230,11 +231,12 @@ export interface Bodies {
  */
 export function bodyMet(
   body: ProjectileBody,
+  from: Point,
   bodies: Bodies,
   owner: Pig['id'] | undefined,
   held: boolean
 ): boolean {
-  if (boxesMet(bodies.obstacles, body).length > 0) return true
+  if (boxesMet(bodies.obstacles, body, from).boxes.length > 0) return true
   const crate = bodies.crates.touching(body)
   if (crate !== null) {
     bodies.crates.touched(crate.id)

@@ -99,10 +99,12 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
 - `[gap]` **A round is held against the boxes in steps along its way**: every
   35 units for a lob, a missile and the pack (`LOB_STEP`), every 80 for a gun's
   round, a dart, a flame and the 15 ROCKET (`SUBSTEP` in
-  `lib/game/bullets.ts`), where the exe follows its centre along
-  the frame's move and tests its shape where the frame leaves it
-  (`movement/sweep.md` § The test, 0x406D3C, 0x4072B8, 0x407521): the exe's can
-  slip past a corner its shape would have brushed between two frames. For the
+  `lib/game/bullets.ts`), each step swept as the exe sweeps the whole frame: a
+  point with all of its travel, a sphere or a box with its middle followed when it
+  moved farther than its extent (`movement/sweep.md` § The test, 0x406D3C,
+  0x4072B8, 0x407521; `lib/game/sweepWalk.ts`). So the exe's can
+  slip past a corner its shape would have brushed between two frames, and ours
+  is stopped. For the
   flames it is senyaak/pigs-of-worldwar#881.
 - `[gap]` **A gun's round, a flame and the 15 ROCKET meet a pig through the
   guns' own test** (`lib/game/bullets.ts`, `meets`), their centre in the pig's

@@ -44,7 +44,8 @@
   contact with the landscape only sets a flag). What it does touch, in the
   remake, is the collision world `lib/game/obstacles.ts` builds — the map's
   solid records as boxes, walkways included: the read names bridge and step
-  pieces among the solids a hull stops at. A ramp counts as its whole box.
+  pieces among the solids a hull stops at. A ramp is its turned plank
+  ([../bridges-and-ramps.md](../bridges-and-ramps.md)).
 
 - `[exe]` **A pig, a crate and another vehicle stop it too**, each as its own
   body (`objects/vehicle-collision.md` § The contact gather: "a pig, a crate,

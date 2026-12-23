@@ -199,6 +199,14 @@ export function gridWalk(start: Vec, end: Vec, ask: (col: number, row: number) =
   return best
 }
 
+/** Where the ray first meets a body, or null: a null point never. */
+function pointOn(body: ProjectileBody, start: Vec, end: Vec): Vec | null {
+  if ('sphere' in body) return sphereTravelHit(start, end, body.sphere, body.radius)
+  if ('point' in body) return null
+  const met = boxEntry(body.box, start, end)
+  return met === null ? null : met.point
+}
+
 /**
  * 0x4082C0 for every cell: the bodies filed there, each asked by the null
  * point standing at the ray's end — the candidate's own slot against a point
@@ -224,7 +232,7 @@ function cellAsker(bodies: readonly ProjectileBody[], start: Vec, end: Vec): (co
   return (col, row) => {
     let kept: ScopeHit | null = null
     for (const body of filed.get(col * GRID + row) ?? []) {
-      const point = 'sphere' in body ? sphereTravelHit(start, end, body.sphere, body.radius) : 'box' in body ? boxEntry(body.box, start, end) : null
+      const point = pointOn(body, start, end)
       if (point === null) continue
       const t = f(root(f(square(point, start))))
       if (kept === null || t < kept.t) kept = { point, t }
