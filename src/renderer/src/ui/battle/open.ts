@@ -666,13 +666,14 @@ const clear = (core: UiCore): void => {
 
 /** GENERATE ANOTHER on the pregame card (lib/game/pregameCard.ts): the battle
  * goes with no result and no page of its own, and `onAnother` opens the next.
+ * The keys are left as they are held: the next card reads one still down
+ * (lib/game/waitingWord.ts).
  * What the original's way out of any battle does first is done here too: the
  * army keeps the sound (0x47E5A3) and the last frame is kept for the load screen
  * (0x47E588). */
 const generateAnother = (core: UiCore): void => {
   endBattleSound(null)
   core.state.lastScreen = captureScreen(core)
-  controller.releaseAll()
   putAway(core)
   core.onAnother()
 }

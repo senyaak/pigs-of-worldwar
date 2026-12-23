@@ -48,18 +48,26 @@ const drawLine = (context: CanvasRenderingContext2D, runs: readonly Run[], width
   }
 }
 
-export function drawPregameCard(
+/** The band, which lies UNDER everything else the dashboard draws: the exe files
+ * it last into the bucket the clock's pictures are in, whose newest is drawn
+ * first (dll 0x100091A9, 0x10009286), and the map is drawn after every bucket
+ * (dll 0x10004AEE). */
+export function drawPregameBand(context: CanvasRenderingContext2D, width: number, height: number): void {
+  const { band } = PREGAME_LAYOUT
+  context.fillStyle = `rgba(0, 0, 0, ${PREGAME_BAND_ALPHA})`
+  context.fillRect(0, height - band.up, width, band.height)
+}
+
+/** The words over it, whose bucket is nearer than the band's (0x10008F5F). */
+export function drawPregameWords(
   context: CanvasRenderingContext2D,
-  fonts: CardFonts | null,
+  fonts: CardFonts,
   { lit, code }: PregameShown,
   strings: readonly string[],
   width: number,
   height: number
 ): void {
-  const { band, choice, code: codeLine } = PREGAME_LAYOUT
-  context.fillStyle = `rgba(0, 0, 0, ${PREGAME_BAND_ALPHA})`
-  context.fillRect(0, height - band.up, width, band.height)
-  if (fonts === null) return
+  const { choice, code: codeLine } = PREGAME_LAYOUT
   const words = (at: number): string => strings[at] ?? ''
   const fontOf = (item: PregameItem): Font => (item === lit ? fonts.lit : fonts.dim)
   drawLine(

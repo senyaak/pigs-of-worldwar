@@ -169,6 +169,7 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // The machine is playing: the input layer reads this and drives nothing
     // (input/battleInput.ts). ESCAPE still pauses — it never reaches the
     // rules to begin with.
-    computerTurn: computerTurn()
+    computerTurn: computerTurn(),
+    othersWait: game.players.some((player, side) => player !== game.currentPlayer && !core.computer(side))
   }
 }

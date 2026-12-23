@@ -22,9 +22,10 @@ import { launchFromCode, launchFromCustom } from '../src/lib/game/generated/laun
 import { anotherCode, codeGlyphs } from '../src/lib/game/generated/levelCode'
 import { DISPLAY_MODES } from '../src/lib/game/launchSettings'
 import { DropLift } from '../src/lib/game/parachute'
-import { PREGAME_BAND_ALPHA, PREGAME_GREY, PregameItem, codeShown, opensOnCard, pregamePass } from '../src/lib/game/pregameCard'
-import type { PregameInput } from '../src/lib/game/pregameCard'
+import { EMPTY_WORD, PREGAME_BAND_ALPHA, PREGAME_GREY, PregameItem, codeShown, opensOnCard, pregamePass } from '../src/lib/game/pregameCard'
+import type { PregameInput, PregameWord } from '../src/lib/game/pregameCard'
 import type { Action } from '../src/renderer/src/input/actions'
+import type { HudState } from '../src/renderer/src/ui/hud'
 import { dashboardAt, standInForTheBrowser } from './dashboardRecorder'
 import type { Drawn } from './dashboardRecorder'
 import { terrain, terrainBlocks } from './fixture'
@@ -88,9 +89,10 @@ const bench = (
   }
 }
 
-const NOTHING: PregameInput = { left: false, right: false, freshLeft: false, freshRight: false, freshFire: false }
-const FIRE: PregameInput = { ...NOTHING, freshFire: true }
-const RIGHT: PregameInput = { ...NOTHING, right: true, freshRight: true }
+/** A pass of the acting side's word alone. */
+const acting = (word: Partial<PregameWord>): PregameInput => ({ acting: { ...EMPTY_WORD, ...word }, waiting: EMPTY_WORD })
+const FIRE = acting({ freshFire: true })
+const RIGHT = acting({ right: true, freshRight: true })
 
 /** The battle's own input pass over a bench, driven by the keys. */
 const keysOf = async ({ engine, game }: Bench) => {
@@ -151,7 +153,7 @@ test.describe('which battle opens on it', () => {
 })
 
 test.describe('R3, R4 the pass', () => {
-  const pass = (lit: PregameItem, input: Partial<PregameInput>) => pregamePass(lit, { ...NOTHING, ...input })
+  const pass = (lit: PregameItem, word: Partial<PregameWord>) => pregamePass(lit, acting(word))
 
   test('LEFT and RIGHT step without wrapping, and toward the lit item do nothing', { tag: '@nodata' }, () => {
     const { Play, Another } = PregameItem
@@ -172,6 +174,21 @@ test.describe('R3, R4 the pass', () => {
       lit: PregameItem.Another,
       moved: true,
       taken: PregameItem.Another
+    })
+  })
+
+  test('the waiting players\' LEFT and RIGHT are read when the acting word holds neither, their FIRE always', { tag: '@nodata' }, () => {
+    const waiting = { ...EMPTY_WORD, right: true, freshRight: true, freshFire: true }
+    // exe: 0x490A36..0x490AC7, and 0x490ACE..0x490AF4 for FIRE.
+    expect(pregamePass(PregameItem.Play, { acting: EMPTY_WORD, waiting })).toEqual({
+      lit: PregameItem.Another,
+      moved: true,
+      taken: PregameItem.Another
+    })
+    expect(pregamePass(PregameItem.Play, { acting: { ...EMPTY_WORD, right: true }, waiting })).toEqual({
+      lit: PregameItem.Play,
+      moved: false,
+      taken: PregameItem.Play
     })
   })
 })
@@ -286,8 +303,52 @@ test.describe('R7 GENERATE ANOTHER', () => {
 })
 
 test.describe('R4, R5 the keys', () => {
-  test('what was pressed on the page before takes nothing; a press of its own does', { tag: '@nodata' }, async () => {
+  test('two players here: a FIRE still down from the page before takes PLAY at once', { tag: '@nodata' }, async () => {
+    const at = bench({ drop: DropLift.Built })
+    const keys = await keysOf(at)
+    at.step()
+    keys.controller.press('fire')
+    // exe: 0x48F1A8 — the waiting player's last word opens at 0; 0x490429..0x490491.
+    keys.poll()
+    expect(at.kinds()).toContain('pregameClosed')
+    // …and it is spent there: the canopies stay.
+    at.step()
+    keys.poll()
+    at.step()
+    expect(at.engine.dropIn.state().pigs.map((pig) => pig.canopy)).toEqual([true, true])
+  })
+
+  test('two players here: a RIGHT still down moves nothing, the acting word holding it', { tag: '@nodata' }, async () => {
     const at = bench()
+    const keys = await keysOf(at)
+    at.step()
+    keys.controller.press('turnRight')
+    // exe: 0x48F19C, 0x490A36.
+    keys.poll()
+    keys.poll()
+    expect(at.engine.snapshot().pregame).toBe(PregameItem.Play)
+  })
+
+  test('the computer to act first: a RIGHT still down lights ANOTHER, and FIRE with it takes that', { tag: '@nodata' }, async () => {
+    const at = bench({ computer: [0] })
+    const keys = await keysOf(at)
+    at.step()
+    keys.controller.press('turnRight')
+    // exe: 0x4902DC..0x490325, 0x48F1A8, 0x490A36..0x490AC7.
+    keys.poll()
+    expect(at.engine.snapshot().pregame).toBe(PregameItem.Another)
+
+    const both = bench({ computer: [0] })
+    const pair = await keysOf(both)
+    both.step()
+    pair.controller.press('turnRight')
+    pair.controller.press('fire')
+    pair.poll()
+    expect(both.kinds()).toContain('generateAnother')
+  })
+
+  test('one player, who acts first: what is still down takes nothing until pressed anew', { tag: '@nodata' }, async () => {
+    const at = bench({ computer: [1] })
     const keys = await keysOf(at)
     at.step()
     keys.controller.press('fire')
@@ -332,6 +393,31 @@ test.describe('R4, R5 the keys', () => {
     expect(at.engine.snapshot().pregame).toBe(PregameItem.Another)
     expect(at.kinds()).not.toContain('generateAnother')
   })
+
+  // exe: under the pause the waiting players' word is not gathered
+  // (0x490470..0x490477); the acting side's is kept (0x491851), and so is the
+  // player's while the computer acts (0x490403..0x49040D).
+  for (const { who, computer, takes } of [
+    { who: 'two players here', computer: [], takes: true },
+    { who: 'one player, who acts first', computer: [1], takes: false },
+    { who: 'the computer to act first', computer: [0], takes: false }
+  ]) {
+    test(`${who}: CONTINUE's FIRE still down ${takes ? 'takes the lit item' : 'takes nothing'}`, { tag: '@nodata' }, async () => {
+      const at = bench({ computer })
+      const keys = await keysOf(at)
+      at.step()
+      keys.poll()
+      keys.tap('turnRight')
+      keys.tap('pause')
+      keys.controller.press('fire')
+      keys.poll()
+      expect(keys.pause).toEqual({ on: false, verbs: ['select'] })
+      expect(at.kinds()).not.toContain('generateAnother')
+      keys.poll()
+      keys.poll()
+      expect(at.kinds().includes('generateAnother')).toBe(takes)
+    })
+  }
 })
 
 test.describe('R1, R6 the sound', () => {
@@ -403,17 +489,44 @@ test.describe('R3 on the screen', () => {
     test(`the band and its two lines at ${mode.width}x${mode.height}`, { tag: '@nodata' }, async () => {
       const card = { lit: PregameItem.Play, code: 'ABCDEFGHIJK' }
       const drawn = await dashboardAt(mode, { pregame: card })
-      // exe: 0x45B960..0x45BAFF — x 0, y H − 115, W wide, 95 high.
+      // exe: 0x45B960..0x45BB0C — x 0, y H − 115, W wide, 95 high.
       expect(drawn).toContainEqual({ art: 'fill', x: 0, y: mode.height - 115, width: mode.width, height: 95 })
       const lines = rows(drawn, mode.height)
-      // exe: 0x45B9A0..0x45BB11 — tops at H − 100 and H − 60, each centred.
+      // exe: 0x45B9A0..0x45BB0C — tops at H − 100 and H − 60, each centred.
       expect(lines.map((line) => line.top)).toEqual([mode.height - 100, mode.height - 60])
       for (const { left, right } of lines) expect(Math.abs((left + right) / 2 - mode.width / 2)).toBeLessThanOrEqual(1)
     })
   }
 
+  const OVER_THE_BAND: Partial<HudState> = {
+    pregame: { lit: PregameItem.Play, code: 'ABCDEFGHIJK' },
+    eye: { x: 0, z: 0, heading: 0 },
+    blips: [{ x: 0, z: 0, icon: 'iconpig', colour: [255, 255, 255] }]
+  }
+
+  test('the band lies under the clock and the map, the words over all', { tag: '@nodata' }, async () => {
+    const [mode] = DISPLAY_MODES
+    const arts = (await dashboardAt(mode, OVER_THE_BAND)).map((one) => one.art)
+    // dll: 0x100091A9, 0x10009286 — the bucket's newest is drawn first, and the
+    // card is filed last (0x4578E8); 0x10004AEE — the map after every bucket.
+    expect(arts[0]).toBe('fill')
+    expect(arts.lastIndexOf('fill')).toBe(0)
+    expect(arts.slice(1)).toEqual(expect.arrayContaining(['clock01', 'clock04', 'iconpig']))
+    // dll: 0x10008F5F — the words' bucket is nearer.
+    expect(arts.indexOf('SMALL')).toBeGreaterThan(Math.max(arts.lastIndexOf('clock04'), arts.lastIndexOf('iconpig')))
+  })
+
+  test('nothing of the card is drawn while the pause is up', { tag: '@nodata' }, async () => {
+    // exe: 0x45B959, 0x45BEC5 — the pause's arm of the mode's switch.
+    const [mode] = DISPLAY_MODES
+    const arts = (await dashboardAt(mode, { ...OVER_THE_BAND, paused: true })).map((one) => one.art)
+    expect(arts).toContain('clock01')
+    expect(arts).not.toContain('fill')
+    expect(arts).not.toContain('SMALL')
+  })
+
   test('a custom level has no code line', { tag: '@nodata' }, async () => {
-    // exe: 0x45B9A0..0x45BB11 — the code is source 1's alone.
+    // exe: 0x45B9A0..0x45BB0C — the code is source 1's alone.
     expect(codeShown(CODED)).toBe('ABCDEFGHIJK')
     expect(codeShown(CUSTOM)).toBeNull()
     const [mode] = DISPLAY_MODES
@@ -423,7 +536,7 @@ test.describe('R3 on the screen', () => {
   })
 
   test('white, the half grey, the code\'s grey, and the band at half black', { tag: '@nodata' }, () => {
-    // exe: 0x45B960..0x45BAFF; as the canvas gives them, e2e/001/pregame-card.spec.ts.
+    // exe: 0x45B960..0x45BB0C; as the canvas gives them, e2e/001/pregame-card.spec.ts.
     expect(PREGAME_GREY).toEqual({ lit: 255, dim: 128, code: 200 })
     expect(PREGAME_BAND_ALPHA * 255).toBe(0x80)
   })

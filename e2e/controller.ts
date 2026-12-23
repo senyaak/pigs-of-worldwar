@@ -157,7 +157,7 @@ export interface HudState {
 export async function takeCard(page: Page, item: PregameItem): Promise<void> {
   await expect.poll(async () => (await hud(page)).pregame, { message: 'the pregame card' }).toBe(PregameItem.Play)
   // LEFT does nothing on the first item: the frames it waits are the battle's
-  // first pass, which takes no press (0x48F19C).
+  // first pass, which takes no press of the acting side's own (0x48F19C).
   await tap(page, 'turnLeft')
   if (item === PregameItem.Another) {
     await tap(page, 'turnRight')

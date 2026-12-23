@@ -56,7 +56,7 @@ import { drawNumbers } from './hud/numbers'
 import { drawPlates } from './hud/plates'
 import { SIGHT_ARCHIVE, SIGHT_MODEL, drawSights, maskTriangles } from './hud/sights'
 import type { SightsOverlay } from './hud/sights'
-import { drawPregameCard, loadCardFonts } from './hud/pregameCard'
+import { drawPregameBand, drawPregameWords, loadCardFonts } from './hud/pregameCard'
 import type { PregameShown } from './hud/pregameCard'
 import { createPauseMenu } from './pauseMenu'
 import { createSkillMenu } from './skillMenu'
@@ -309,6 +309,12 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       // under the pause menu (`scanner/board.md` § The ease).
       const delta = state.paused ? 0 : state.delta
 
+      // THE PREGAME CARD's band, under all the rest, its words after the map. The
+      // card is one arm of a switch on the mode and the pause is another
+      // (0x45B959, 0x45BEC5): under the pause menu it is not drawn at all.
+      const card = state.paused ? null : state.pregame
+      if (card !== null) drawPregameBand(context, viewWidth, viewHeight)
+
       // The bar runs on its own clock and its own art, so it neither waits
       // for the dashboard to decode nor stops when the dashboard is missing.
       bar.update(delta)
@@ -345,8 +351,9 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
         mapView: state.paused || state.pregame !== null
       })
 
-      // The PREGAME CARD, straight after the map (0x4578E8).
-      if (state.pregame !== null) drawPregameCard(context, dash.cardFonts, state.pregame, state.strings, viewWidth, viewHeight)
+      if (card !== null && dash.cardFonts !== null) {
+        drawPregameWords(context, dash.cardFonts, card, state.strings, viewWidth, viewHeight)
+      }
 
       // A network battle's chat line, after the dashboard and before the
       // weapon's icon and the menu's panel (0x44E565, between 0x457840 and

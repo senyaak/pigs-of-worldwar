@@ -10,7 +10,7 @@
 import { LevelSource } from './generated/launch'
 import type { GeneratedLevel } from './generated/launch'
 
-/** The card's two items: which is lit, `[game+0x530]`, the first from the start
+/** The card's two items: which is lit, `[game+0x477]`, the first from the start
  * (0x48F127). */
 export enum PregameItem {
   Play = 0,
@@ -22,10 +22,10 @@ export enum PregameItem {
 export const opensOnCard = (generated: GeneratedLevel | null, networkGame: boolean): boolean =>
   generated !== null && !networkGame
 
-/** What the card reads of a pass's word. A key and a pad's button of one
+/** What the card reads of one word of a pass. A key and a pad's button of one
  * binding are one bit, and the pad's stick is the d-pad here
  * (lib/game/stick.ts). */
-export interface PregameInput {
+export interface PregameWord {
   /** LEFT and RIGHT as they stand… */
   left: boolean
   right: boolean
@@ -33,6 +33,24 @@ export interface PregameInput {
   freshLeft: boolean
   freshRight: boolean
   freshFire: boolean
+}
+
+/** A pass's two words: the acting side's own (`[game+0x440]`,
+ * lib/game/battlePad.ts), and that of the players here who wait
+ * (`[game+0x450]`, lib/game/waitingWord.ts). */
+export interface PregameInput {
+  acting: PregameWord
+  waiting: PregameWord
+}
+
+/** A word with nothing in it: the acting side's while the computer acts, which
+ * answers none of the card's bits (`parachute/cut-inputs.md` § 1). */
+export const EMPTY_WORD: PregameWord = {
+  left: false,
+  right: false,
+  freshLeft: false,
+  freshRight: false,
+  freshFire: false
 }
 
 /** What a pass came to. */
@@ -47,9 +65,13 @@ export interface PregamePass {
 /**
  * One pass (0x490976..0x490B71). LEFT and RIGHT held together are neither; a
  * press toward the item already lit does nothing and makes no sound; and FIRE
- * takes what is lit after the move, in the same pass.
+ * takes what is lit after the move, in the same pass. The waiting players'
+ * LEFT and RIGHT are read only when the acting word holds neither
+ * (0x490A36..0x490A3D), and a FIRE new in either word takes the item
+ * (0x490ACE..0x490AF4).
  */
-export function pregamePass(lit: PregameItem, input: PregameInput): PregamePass {
+export function pregamePass(lit: PregameItem, { acting, waiting }: PregameInput): PregamePass {
+  const input = acting.left || acting.right ? acting : waiting
   const both = input.left && input.right
   const wanted = both
     ? lit
@@ -58,7 +80,7 @@ export function pregamePass(lit: PregameItem, input: PregameInput): PregamePass 
       : input.freshRight
         ? PregameItem.Another
         : lit
-  return { lit: wanted, moved: wanted !== lit, taken: input.freshFire ? wanted : null }
+  return { lit: wanted, moved: wanted !== lit, taken: acting.freshFire || waiting.freshFire ? wanted : null }
 }
 
 /** `gtext`'s PLAY THIS LEVEL and GENERATE ANOTHER, and CODE:. */
@@ -72,7 +94,7 @@ export const PREGAME_GREY = { lit: 255, dim: 128, code: 200 } as const
 
 /**
  * Where the card stands, in the screen's own pixels up from its bottom edge,
- * the same at every Display Mode (0x45B960..0x45BAFF): the band as wide as the
+ * the same at every Display Mode (0x45B960..0x45BB0C): the band as wide as the
  * screen, the tops of the two lines, each centred.
  */
 export const PREGAME_LAYOUT = {

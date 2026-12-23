@@ -543,6 +543,11 @@ export interface Battle {
     /** The machine is playing this turn: input must drive nothing
      * (lib/game/ai.ts). */
     computerTurn: boolean
+    /** A player at this machine waits while the side up is another's: the pass
+     * reads their word beside the acting one's (lib/game/waitingWord.ts). Asked
+     * under the pregame card alone, which no network battle has: every side but
+     * the computer's is taken for one played here. */
+    othersWait: boolean
   }
   /**
    * End the beat at the top of a turn: any input does — and it only OFFERS the
@@ -551,7 +556,7 @@ export interface Battle {
    * on screen long enough to read.
    */
   beginTurn(): void
-  /** The players' word this pass while the PREGAME CARD stands
+  /** The players' words this pass while the PREGAME CARD stands
    * (lib/game/pregameCard.ts, `pregamePass`). */
   pregamePass(input: PregameInput): void
   /** The side's input this pass while PIG SELECTION stands, as mode 5's input
