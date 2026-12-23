@@ -5,8 +5,9 @@
 //
 // A key word holds a DirectInput scan code, a pad word a mask of buttons;
 // word `i` gives bit `1 << i` of the input word. What each word is to a
-// battle is `input/bindings.ts` (`WORD_ACTIONS`); the pad's masks are not read
-// in a battle yet, senyaak/pigs-of-worldwar#802 (docs/facts/input.md).
+// battle is `input/bindings.ts` (`WORD_ACTIONS`); the pad's masks work the menus
+// (`menuPad.ts`) and are not read in a battle yet,
+// senyaak/pigs-of-worldwar#802 (docs/facts/input.md).
 //
 // Pure: state in, state out. The renderer keeps the one live copy
 // (`input/bindings.ts`), the exe's globals 0x5208D8 and 0x5208F8.
@@ -16,6 +17,8 @@
 export type ScanCode = number
 /** A mask of pad buttons, bit `n` button `n` (0x44CA30..0x44CA3C). */
 export type ButtonMask = number
+/** The input word a controller hands on: word `i`'s bit is `1 << i`. */
+export type InputWord = number
 /** A row of the screen, 0..11 from the top. */
 export type BindingRow = number
 /** A binding word, 0..15: the bit `1 << word` of the input word. */
@@ -44,6 +47,22 @@ export const KEY_DEFAULTS: readonly ScanCode[] = [
 export const PAD_DEFAULTS: readonly ButtonMask[] = [
   0, 0, 0, 0, 0x0010, 0x0001, 0x0008, 0x0002, 0x0040, 0x0080, 0x0004, 0x0020, 0x0400, 0x0800, 0x0100, 0x0200
 ]
+
+/** The first word the buttons are read through: words 0..3 are the stick's
+ * (0x45DA0B..0x45DA43), and the buttons begin at word 4 (0x45DA4D). */
+const FIRST_PAD_WORD = 4
+
+/**
+ * The pad's buttons as the input word: a word whose mask has any button in
+ * common with the ones down gives its bit (0x45DA47..0x45DB55).
+ */
+export function padBits(words: readonly ButtonMask[], buttons: ButtonMask): InputWord {
+  let bits: InputWord = 0
+  for (let word = FIRST_PAD_WORD; word < WORDS; word++) {
+    if ((words[word] & buttons) !== 0) bits |= 1 << word
+  }
+  return bits
+}
 
 /** The screen's twelve rows, top to bottom, as the words they bind — the
  * table 0x4D3010 read through 0x482490: words 9, 12, 13 and 15 have no row. */

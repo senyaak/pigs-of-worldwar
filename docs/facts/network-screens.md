@@ -23,12 +23,18 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   (0x42A739, 0x42A8A9). `ui/network/kindEighteen.ts`, `ui/itemBox.ts`;
   `unit/itemBox.spec.ts`, `unit/titleBox.spec.ts`.
 - `[exe]` **The connections**: `- TCP/IP -` and `- IPX -`, asked for again
-  every 20 s (0x42979F..0x429849, 0x42F076). `lib/game/network/rows.ts`.
+  every 20 s, and at once on a SELECT (0x42979F..0x429849, 0x42F076,
+  0x42E7F9..0x42E804). `lib/game/network/rows.ts`.
 - `[exe]` **The address entry.** TCP/IP with no address confirmed opens ENTER
   TARGET IP ADDRESS, the field below it with a `<` after (0x42E92A..0x42E94F).
   It takes digits and dots only. BACKSPACE deletes, and on an empty field gives
   up. The arrows, ESC and the menu keys do nothing (0x47EC0A..0x47EC15). ENTER
-  on a malformed address buzzes, sound 21 at 100 (0x42E739). IPX, or an address
+  on a malformed address buzzes, sound 21 at 100 (0x42E739). A joystick is not
+  locked out (0x418394): UP and DOWN leave the light where it is
+  (0x428137..0x428144), SELECT opens the entry again with the address kept
+  (0x42E92A..0x42E94F), and BACK leaves for MULTI-PLAYER
+  (0x42D88C..0x42D948), in the exe with the entry's lock still set (§ Not built
+  yet). IPX, or an address
   confirmed, goes on to NETWORK: GAMES. `lib/game/network/address.ts`.
 - `[exe]` **The games**: up to seven, each `<user>'s Game`, then
   `- HOST GAME -` (0x429876..0x4298B5). The search runs on entry and then
@@ -73,6 +79,14 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   on the next one, broken at the character that would pass its right edge
   (0x4316F9..0x431729); a line of the box is 17 pixels. `lib/game/network/line.ts`,
   `ui/textFlow.ts`.
+- `[exe]` **A joystick works the menu while the line is typed** (0x418394), one
+  of [the exe's defects](exe-fixes.md): UP and DOWN walk the light over the
+  names, wrapping, with no sound (0x42A739, 0x42A8A9); BACK goes back to the
+  PLAYER screen whatever is typed (0x42D90D..0x42D938); SELECT chooses nothing
+  and makes the one-second read above run at once (0x42E7F9..0x42E804); LEFT
+  and RIGHT do nothing (0x42AAE8, 0x42AC83). The keys never move the
+  light, and each visit starts it on the first name (0x42DD97).
+  `ui/network/playersScreen.ts`, `unit/menuPad.spec.ts`.
 - `[exe]` **ENTER sends the line** to every other machine and clears it; the
   sender's own box shows it too. On an empty line ENTER does nothing
   (0x42ED4D..0x42ED8A). `chat` in `ui/network/session.ts`.
@@ -105,6 +119,11 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
 
 ## Not built yet
 
+- `[gap]` **What a joystick's BACK out of the address entry leaves behind**: in
+  the exe the entry's lock stays set until NETWORK: CONNECT is entered again,
+  and it holds the light of LOAD on the first slot and SAVE ARMY's on the
+  second, and can hang LOAD, one of [the exe's defects](exe-fixes.md). Here
+  both work as usual after it: senyaak/pigs-of-worldwar#1628.
 - `[gap]` **How records 47..49 come in**: the entry seeds of kind 18's motion
   and record 49's update were not read, so the screens are drawn at rest
   (`frontend/network-connect.md` § What the five screens share); the read is
