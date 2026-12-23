@@ -19,6 +19,8 @@ export const stillCore = (over: object): BattleCore => {
     airDrops: { falling: () => 0 },
     // …no crate thrown, let fall or sinking (lib/game/wokenCrates.ts).
     wokenCrates: { awake: () => 0, sinking: () => false },
+    // …no drum alight and no pickup nudged (lib/game/pickupDamage.ts).
+    pickupDamage: { counting: () => false },
     // …no arrival's crate counting its frames (lib/game/crateCountdown.ts).
     scenery: { holding: () => false, counting: () => false },
     walkHome: no,

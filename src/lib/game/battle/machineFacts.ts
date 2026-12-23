@@ -252,6 +252,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
           skill: one.skill,
           amount: one.amount
         })),
+      bursts: scenery.bursts(),
       pathField: pathFieldOf({
         pigs: core.everyone(),
         acting,

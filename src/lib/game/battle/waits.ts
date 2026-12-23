@@ -122,6 +122,7 @@ export const settling = ({
   corpses,
   airDrops,
   wokenCrates,
+  pickupDamage,
   walkHome,
   madRun,
   jetpack,
@@ -159,6 +160,9 @@ export const settling = ({
   // …and one, or a pig, nudged and still counting down to its wake: its update
   // raises `[0x537FC0]` on every frame of it (0x48E518; 0x46CD01).
   woken.counting() ||
+  // …and a drum alight, or a pickup nudged, on its count: its update raises the same
+  // `[0x537FC0]` (0x464F0C; lib/game/pickupDamage.ts).
+  pickupDamage.counting() ||
   // …and a passenger still on his way out of a carrier, or a pig on its way
   // into one (lib/game/ejectPig.ts):
   // the door's glide is the pig's own, and a turn handed to him mid-air would

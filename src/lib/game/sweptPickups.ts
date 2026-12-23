@@ -1,11 +1,11 @@
 // THE PICKUPS IN A BLAST'S ONE SWEEP: a crate, a medal or a drum is woken and
-// thrown.
+// thrown, and told of the blast.
 //
 // `[exe]` `weapons/fire/phantom-sweep.md` (the disasm repo). The sweep 0x409EF0
 // finds a pickup as it finds any body: its own box touched by the blast's sphere,
 // and one of the two sight lines to its centre open. Then:
 //
-// - one still under its canopy is passed over: the push half goes on only when
+// - one still under its canopy is not thrown: the push half goes on only when
 //   `[obj+0x89]` is 0 (0x40A2BD's switch), a byte of the pointer to the canopy. So
 //   whether the exe throws one from under its canopy is the heap's; here none is
 //   (docs/facts/exe-fixes.md);
@@ -17,9 +17,12 @@
 //
 // What it does from then on is lib/game/wokenCrates.ts.
 //
-// `[gap]` What the blast takes off it is #754's; and a crate under its canopy that a
-// blast touches loses the canopy, as at any touch (its `OnHit`, 0x4665B1..0x4665CE),
-// #1631.
+// Whatever it does to its speed, the contact is queued (0x40A296), the one with a crate
+// under its canopy too, and hurts it on the next frame (lib/game/pickupDamage.ts): the
+// explosions' ids alone, never a gas or a heal (0x4667A0..0x4667B9).
+//
+// `[gap]` A crate under its canopy that a blast touches loses the canopy, as at any touch
+// (its `OnHit`, 0x4665B1..0x4665CE), #1631.
 //
 // Pure, game space (Y-down).
 
@@ -32,27 +35,39 @@ import type { MapObject } from '../formats/pog'
 import type { Oriented } from './orientedBox'
 import type { Velocity } from './tumble'
 import { PICKUP_MAKE } from './wokenCrates'
+import { hurtsBuildings } from './wreck'
 
 /** A pickup as a sweep finds it. */
 export interface SweptPickup {
   id: MapObject['id']
   /** Its box, where it is and as it is turned. */
   box: Oriented
+  /** Under a canopy: told of the blast, and not thrown. */
+  hung: boolean
 }
 
+/** What a blast hurts with: its centre, the row's +0x04 and its +0x0C, in 128ths. */
+export type HurtfulBlast = Pick<Sweep, 'at' | 'radius'> & { damage: number }
+
 export interface SweptPickups {
-  /** Every one a sweep can throw: in the physics, with no canopy over it. */
+  /** Every one a sweep can find: in the physics. */
   swept(): readonly SweptPickup[]
   /** Wake it, if it is asleep, and add this to its speed, units a frame. */
   push(id: SweptPickup['id'], by: Velocity): void
+  /** An explosion has touched it, and hurts it on the next frame
+   * (lib/game/pickupDamage.ts). */
+  struck(id: SweptPickup['id'], blast: HurtfulBlast): void
 }
 
-/** The sweep over the pickups. `unseen` is the blast's own sight
- * (lib/game/blastSight.ts). */
-export function sweepPickups(sweep: Sweep, pickups: SweptPickups, unseen: Seen): void {
+/** The sweep over the pickups of a blast of `damage`, in 128ths. `unseen` is its own
+ * sight (lib/game/blastSight.ts). */
+export function sweepPickups(sweep: Sweep, damage: number, pickups: SweptPickups, unseen: Seen): void {
   if (!pushes(sweep.effect)) return
-  for (const { id, box } of pickups.swept()) {
+  for (const { id, box, hung } of pickups.swept()) {
     if (!catches(sweep, { box }) || unseen(box.centre, id)) continue
+    // The ids a building is hurt by, asked here at 0x4667A0..0x4667B9.
+    if (hurtsBuildings(sweep.effect)) pickups.struck(id, { at: { ...sweep.at }, radius: sweep.radius, damage })
+    if (hung) continue
     const { x, y, z } = box.centre
     const off = { x: x - sweep.at.x, y: y - sweep.at.y, z: z - sweep.at.z }
     pickups.push(id, blastPush(sweep.force, sweep.radius, off, PICKUP_MAKE.mass))

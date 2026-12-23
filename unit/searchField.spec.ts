@@ -103,6 +103,7 @@ const facts = (field: PathField, rank = 0, seen: { foes?: Seen[]; friends?: Seen
   jet: null,
   clock: 0,
   crates: [],
+  bursts: 0,
   pathField: field,
   mounts: [],
   doors: { building: null, vehicle: null }

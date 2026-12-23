@@ -40,7 +40,8 @@ stands is [scenery-damage.md](scenery-damage.md).
   other way, as the exe has it.
 - `[exe]` **A pig on a piece that goes is found the same way** and drops at the
   end of its own count (0x4A9DE2, 0x46CD01..0x46CD1B):
-  `lib/game/battle/loosePigs.ts`.
+  `lib/game/battle/loosePigs.ts`. **A crate or a drum** is too, and falls or goes up
+  ([pickup-damage.md](pickup-damage.md) § Knocked from below).
 - `[exe]` **Once something has loosened a piece**, a hit that took it under two
   thirds of its health for one ([scenery-damage.md](scenery-damage.md)), two
   more things wake it: **a blast** that catches it pushes it as it pushes a pig,
@@ -54,8 +55,7 @@ stands is [scenery-damage.md](scenery-damage.md).
   64 a frame at 45 degrees away from it, and a point, on every frame of the
   touch (0x4773BA..0x4773DA, 0x47740A, 0x47751F, 0x47752F; the same file).
 - `[gap]` What else nudges, and so finds only what is loosened: a pig walking
-  (#939), a vehicle, a building and a crate (0x4A9800's other callers). A crate
-  resting on a piece is not found by it: #1075.
+  (#939), a vehicle, a building (0x4A9800's other callers) and a crate (#1621).
 - `[gap]` A HIDE decoy's own break nudges what is loosened over it
   (0x48D76D..0x48D788); here it does not.
 

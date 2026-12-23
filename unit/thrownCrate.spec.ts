@@ -170,6 +170,10 @@ const expectOnTheGround = (at: Point): void => {
   expect(at.y + HALF).toBeLessThan(2)
 }
 
+/** 577 from the crate at the origin: past the 512 within which a grenade's 30 points are
+ * whole (0x48CBA0) and all of a crate's (0x4641EC), so it is thrown and not blown up. */
+const PAST_WHOLE = [-480, 320] as const
+
 const grenadeAt = ({ engine }: Field, x: number, z: number): void => {
   expect(engine.grenades.drop(SKILL.GRENADE, { x, y: -40, z }, 0, 0, 0)).not.toBeNull()
 }
@@ -178,7 +182,7 @@ test('#1075 R1: a blast that reaches a crate with no canopy wakes it and throws 
   const one = field([crateAt(CRATE, 0, 0)])
   const born = placeOf(one, CRATE)
   expect(born).toEqual({ x: 0, y: -HALF, z: 0 })
-  grenadeAt(one, -300, 200)
+  grenadeAt(one, ...PAST_WHOLE)
   one.until(() => blasts(one.events).length > 0)
   const [blast] = blasts(one.events)
   const flight = flightOf(born, pushOf(blast, born))
@@ -214,7 +218,7 @@ test('#1075 R2: the blast that throws a crate leaves the one under its canopy be
   const HUNG = 41
   const one = field([crateAt(CRATE, 0, 0), crateAt(HUNG, 0, 400)])
   one.until(() => one.engine.grenades.all().length === 0)
-  grenadeAt(one, -300, 200)
+  grenadeAt(one, ...PAST_WHOLE)
   // Its canopy opens 500 up while the fuse burns, and it is still up at the burst.
   one.until(() => {
     const [lob] = one.engine.grenades.all()

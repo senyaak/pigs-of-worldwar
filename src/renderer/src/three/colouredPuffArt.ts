@@ -1,6 +1,7 @@
 // THE COLOURED PUFFS, DRAWN: a mad pig's red ear steam and snort and the green of
 // a fart, the entries of effects 0x11, 0x12 and 0x24 in the engine's list
-// (lib/game/hurtPuff.ts, the snapshot's `effects`).
+// (lib/game/hurtPuff.ts, the snapshot's `effects`); and a lit drum's grey flash and its
+// near-white sparks, 0x13 and 0x0A (lib/game/litDrum.ts), added the same way.
 //
 // Each particle goes through `gasSprite` (three/gasSprite.ts): added to the
 // picture, as the exe draws every one (flags 0x5A, 0x489D9D;
@@ -68,7 +69,7 @@ export function createColouredPuffArt(root: THREE.Object3D, height: () => number
     draw(effects) {
       let n = 0
       drawn = []
-      const motes = effects.flatMap(({ puff }) => (puff !== null && COLOURED.includes(puff.id) ? puff.motes : []))
+      const motes = effects.flatMap(({ puff, lit }) => (puff !== null && COLOURED.includes(puff.id) ? puff.motes : lit))
       for (const one of motes) {
         const shown = gasSprite(one, height())
         const at = { x: shown.x, y: shown.y, z: shown.z }

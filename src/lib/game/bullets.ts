@@ -40,6 +40,7 @@ import type { Point, Pose } from './pose'
 import { clearsCarrier, shotAim, shotHeading } from './barrel'
 import type { Mounted } from './barrel'
 import type { Pig } from './game'
+import { roundOnHull } from './hullDamage'
 import type { Hulls } from './hullDamage'
 import type { Mines } from './mines'
 import { TrippedBy } from './trippedMine'
@@ -48,7 +49,7 @@ import type { TerrainQuery } from './terrain'
 import type { Emit, PigId, ShotEnd } from './events'
 import { HitBy } from './face/hit'
 import { ENDS_ON_A_MINE, bodied, mineTouching } from './bodyTouch'
-import type { Canopies, CrateContact } from './bodyTouch'
+import type { Canopies, HurtCrates } from './bodyTouch'
 import { touchesDroplet } from './droplet'
 import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import type { ProjectileBody, SphereBody } from './projectileBody'
@@ -147,7 +148,7 @@ export interface BulletWorld {
   obstacles: Obstruction
   /** …nor through a crate, which this engine keeps out of its collision world
    * (lib/game/bodyTouch.ts). Optional the way `soak` is: a bare spec has none. */
-  crates?: CrateContact
+  crates?: HurtCrates
   /** What hides the 15 ROCKET or a flame from a blast's sweep
    * (lib/game/blastSight.ts, `shoveRound`). Optional the way
    * `BlastWorld.sight` is. */
@@ -439,6 +440,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
      * 6, and its handler does nothing for another after that (0x4382C2).
      */
     const { boxes } = boxesMet(world.obstacles, shape, from, (id) => clearsCarrier(shot.carrier, id, shot.age))
+    /** What it takes off a hull, a crate or a drum (lib/game/hullDamage.ts). */
+    const bite = roundOnHull(shot.skill)
     if (boxes.length > 0) {
       const [stopper] = boxes
       const at = standing.findIndex((one) => one.id === stopper.id)
@@ -446,14 +449,17 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // A HULL takes the round's own row whole, if its kind hurts one
       // (`Projectile::OnHit` 0x43832D, lib/game/hullDamage.ts).
       if (world.hulls) world.hulls.shot(stopper.id, shot.skill)
+      // …and so does a drum or an empty crate, which are boxes here.
+      if (bite !== null) world.crates?.hurt(stopper.id, bite)
       return 'hard'
     }
     // …and a CRATE, a body like any other (0x4382EB → 0x438462): the round ends
-    // on it, and one still under its canopy drops (0x4665B1).
-    // `[gap]` it takes nothing from the round: senyaak/pigs-of-worldwar#754.
+    // on it, hurts it (0x43832D, lib/game/pickupDamage.ts), and one still under its
+    // canopy drops (0x4665B1).
     if (world.crates !== undefined) {
       const crate = world.crates.touching(shape)
       if (crate !== null) {
+        if (bite !== null) world.crates.hurt(crate.id, bite)
         world.crates.touched(crate.id)
         return 'hard'
       }
