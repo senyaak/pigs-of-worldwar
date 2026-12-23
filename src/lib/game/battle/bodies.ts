@@ -42,15 +42,15 @@ export const climbingIn = (core: BattleCore, pig: Pig): boolean =>
  * Whether this pig's body is OUT of the physics, so no sweep finds it: the
  * candidates come from 0x406660, which drops every body with `[body+0x44] & 1`
  * (0x406A3C..0x406A42, `movement/sweep.md` § The candidates) — a pig inside a
- * mount, the one driving or turning it among them, and one climbing into it
- * from its first frame (`climbingIn`: 0x46A3F4, 0x46A0ED), one hidden under a
+ * mount, the one driving or turning it and one that died in it among them
+ * (`Indoors.holdsBody`), one climbing into it from its first frame (`climbingIn`: 0x46A3F4, 0x46A0ED), one hidden under a
  * disguise (0x47D3B0), one whose own shot is still leaving (0x47A24B;
  * lib/game/launchHold.ts), and a dead one (`outByDeath`).
  */
 export const outOfPhysics = (core: BattleCore): ((pig: Pig) => boolean) => {
   const dead = outByDeath(core)
   return (pig) =>
-    core.indoors.inside(pig) !== null ||
+    core.indoors.holdsBody(pig) ||
     climbingIn(core, pig) ||
     pig.hidden ||
     core.holds.passes(pig) ||

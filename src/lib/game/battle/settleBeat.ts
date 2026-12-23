@@ -68,6 +68,7 @@ export const beginSettle = (core: BattleCore): void => {
       query,
       soaked: drowning.soaked,
       outside: walkHome.outside,
+      riding: core.indoors.holdsBody,
       wear: (one, clip) => anim.setClip(one, clip),
       emit
     },
