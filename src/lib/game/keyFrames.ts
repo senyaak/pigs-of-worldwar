@@ -16,6 +16,9 @@
 // a clip put on past some of them, as the doorway's way out is — that is not
 // the same, and `createRowPump` is the exe's own one-a-frame pump.
 //
+// A clip moved by hand, the turn a burst gives its pig (`Anim.drive`), goes by that
+// one-a-frame pump too, backwards for one put on to run backwards.
+//
 // The rows start over where 0x4735C0 is called: a clip put on, and the wrap of
 // nearly every cursor in the pig update, so a looping clip's rows fire again
 // every pass. **The flinch's three cursors wrap without it** (0x46F0D9,

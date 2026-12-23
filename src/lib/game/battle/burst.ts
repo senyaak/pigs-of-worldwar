@@ -54,9 +54,10 @@ export const createGunner = (core: BattleCore): Gunner => ({
  * reached from the update after each turn, 0x46D55C).
  *
  * Not in the water, where a wet point with the feet down puts no clip on
- * (0x46C39B..0x46C3B7), nor off the ground, nor in a mount: there `Pig::Turn` hands
- * the request to the mount and raises no bit for the pig (0x46AF4C..0x46AF6C). The
- * held view of a gun would stop it too, camera mode 0x0E (0x46C388..0x46C395), but
+ * (0x46C39B..0x46C3B7). Not off the ground, where `Pig::Turn` raises no bit
+ * (0x46AF3E) and the update's walk leaves at its head (0x46B1FE..0x46B205). Nor in a
+ * mount: there `Pig::Turn` hands the request to the mount and raises no bit for the
+ * pig (0x46AF4C..0x46AF6C). The held view of a gun would stop it too, camera mode 0x0E (0x46C388..0x46C395), but
  * the press has put the camera in mode 4 (0x46946D..0x469477).
  */
 const stepsRound = (core: BattleCore, pig: Pig): boolean =>
