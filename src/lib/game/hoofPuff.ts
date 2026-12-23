@@ -26,8 +26,7 @@
 // as 0) and is not built here.
 //
 // The effect is an entry of the battle's list (lib/game/effectField.ts, `hoof`),
-// made at the step, after the step's sound has rolled its pitch (0x4753AA, 0x4753E6
-// before 0x475404), and drawn by three/hoofPuffs.ts.
+// made as the step is heard, and drawn by three/hoofPuffs.ts.
 //
 // Pure: a surface and a point in, a puff out. The cloud is the stage spawner's
 // own kind of record (lib/game/cloud.ts), stepped and drawn by the same laws.

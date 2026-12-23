@@ -297,8 +297,7 @@
   type 4 and the dusty brown on type 10, snow and ice white; stone, metal, wood
   and the lava tile show nothing, their effect standing in the list as long as the
   others' (0x489276, 0x4890BE). The twenty records are rolled as the effect is made,
-  three draws each (0x489890), after the step's sound has rolled its pitch (0x4753AA,
-  0x4753E6). `unit/hoofPuff.spec.ts`.
+  three draws each (0x489890). `unit/hoofPuff.spec.ts`.
   `lib/game/hoofPuff.ts` holds the table, `lib/game/footsteps.ts`
   puts the hoof's point on the step, and `three/hoofPuffs.ts` draws each record the
   way every cloud is drawn (`three/cloudSprite.ts`, `LIT` included). Not built: the
@@ -319,6 +318,10 @@
   where they were never used; the remake shows nothing always, having no slots to
   leave anything in ([#763](https://github.com/senyaak/pigs-of-worldwar/issues/763)).
   `unit/hoofPuff.spec.ts`; [exe-fixes.md](exe-fixes.md).
+- `[gap]` **The footstep's own two rolls are not off the battle's stream.** Before it
+  builds the puff the routine rolls the volume of each of its two sounds (0x4753AA,
+  0x4753E6; `anim/audio-events.md`), two draws a step; the remake's sound rolls its own
+  (`playCue` in `src/renderer/src/audio/battle.ts`).
 - **Every hoof that lands leaves its print too** ([hoofprints.md](hoofprints.md)).
 - **A bystander turning on the spot makes no step.** `[exe]` A pig that is not
   the acting one and wears clip 4 leaves the footstep routine at its first test
