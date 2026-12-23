@@ -28,9 +28,11 @@ import { parseModel } from '../../src/lib/formats/model'
 import type { Model, ModelGroup } from '../../src/lib/formats/model'
 import { modelRotationY, parsePog } from '../../src/lib/formats/pog'
 import type { MapObject } from '../../src/lib/formats/pog'
+import { modelRepaint } from '../../src/lib/formats/repaint'
 import { parseTim } from '../../src/lib/formats/tim'
 import type { Tim } from '../../src/lib/formats/tim'
 import { asDrawn } from '../../src/lib/game/buildingSets'
+import { missionColoursFor } from '../../src/lib/game/missionColours'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
 import { crosses } from '../../src/lib/game/seeThrough'
@@ -60,12 +62,15 @@ const modelOf = (name: string): Model => {
   return parseModel(part('.VTX'), part('.NO2'), part('.FAC'))
 }
 
+/** CAMP's record lightens the file's colours a little (docs/facts/mission-colours.md). */
+const IN_CAMP = modelRepaint(missionColoursFor('CAMP'))
+
 const textures = new Map<ModelGroup['texture'], { name: string; tim: Tim }>()
 const textureOf = (index: ModelGroup['texture']): { name: string; tim: Tim } => {
   const had = textures.get(index)
   if (had) return had
   const entry = TEXTURES[index]
-  const made = { name: entry.name, tim: parseTim(MTD.subarray(entry.offset, entry.offset + entry.size)) }
+  const made = { name: entry.name, tim: parseTim(MTD.subarray(entry.offset, entry.offset + entry.size), IN_CAMP) }
   textures.set(index, made)
   return made
 }

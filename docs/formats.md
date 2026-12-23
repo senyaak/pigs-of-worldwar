@@ -129,7 +129,9 @@ semi-transparency bit) as well. In a texture with no texel of 0x0000 a 0x8000 is
 drawn black: the library asks for the word before it drops the bit
 (`library/notes.md` § Sprite TIM transparency, dll 0x100134FC, 0x1001360B, then
 0x100136F9; the upload 0x1000E663..0x1000E681). `hasKeyColour` and `parseTim`,
-`lib/formats/tim.ts`; `unit/tim.spec.ts`.
+`lib/formats/tim.ts`; `unit/tim.spec.ts`. In the art a mission recolours the
+change comes first and makes 0x8000 a dark grey, which is drawn in either texture
+([facts/mission-colours.md](facts/mission-colours.md)).
 
 `[measured]` (`library/black-with-bit.py`) Four shipped sprites use both words:
 the dashboard's `pcpie4`, `ang2` and `newpow6`, and `croshair` of `FACETIMS.MAD`.

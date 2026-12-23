@@ -17,6 +17,7 @@ import type { BattleBus } from '../../../lib/game/events'
 import type { Game, Pig } from '../../../lib/game/game'
 import type { Blip, Eye } from '../../../lib/game/scanner'
 import type { Collected } from '../../../lib/game/scenery'
+import { missionColoursFor } from '../../../lib/game/missionColours'
 import { skyFogFor } from '../../../lib/game/sky'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import type {
@@ -333,6 +334,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   // The mood's fog is a table, not an asset: it is set whether the dome
   // loaded or not, as the exe's `afSetFog` is once every battle (three/fog.ts).
   const fog = made.keep(buildFog({ scene: host.scene, fog: skyFogFor(map) }))
+  // …and what the weapons are drawn in, which are read as they are first held.
+  const colours = missionColoursFor(map)
   /** Where the targeting view's sky fade stands, and the time toward its next
    * step (three/skyFade.ts). */
   const skyFade = createSkyFadeClock()
@@ -413,7 +416,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
    * dummies standing on it that the script has not placed yet.
    */
   /** 50 JETPACK: the pack worn and let go (three/jetpackArt.ts). */
-  const jetpackArt = made.keep(createJetpackArt(root, (name) => props.spawn(name)))
+  const jetpackArt = made.keep(createJetpackArt(root, (name) => props.spawn(name), colours))
   listen({
     bus,
     props,
@@ -487,7 +490,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   host.camera.updateProjectionMatrix()
 
   /** The weapons in hand, one mesh per pig that has one out. */
-  const weapons = made.keep(createHeldWeapons(HAND))
+  const weapons = made.keep(createHeldWeapons(HAND, colours))
   /** The bands, puffs and sprites that show what the engine's effect field is
    * running (three/effects.ts). */
   const effectArt = made.keep(createEffectArt(root, () => host.canvas.height))
@@ -510,7 +513,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   /** The spheres that show the bullets (three/shots.ts). */
   const bulletArt = made.keep(createBulletArt(root))
   /** The grenade models (three/grenades.ts). */
-  const grenadeArt = made.keep(createGrenadeArt(root, (name) => props.spawn(name)))
+  const grenadeArt = made.keep(createGrenadeArt(root, colours, (name) => props.spawn(name)))
   /** …and the rounds that wear a model of their own, the 15 ROCKET's
    * `WE_ROCKT`, nose along the flight (three/rocketArt.ts). */
   const rocketArt = made.keep(createRocketArt(root, (name) => props.spawn(name)))

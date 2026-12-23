@@ -6,6 +6,7 @@
 // decoded whole for each read, and that is what the stage costs
 // (docs/facts/loading-page.md § What a load costs).
 
+import type { PaletteChange } from '../../../lib/formats/repaint'
 import { BodyModel, threeBodies } from '../../../lib/game/detailLevel'
 import { SKIN_ARCHIVES, skinOf } from '../../../lib/game/nations'
 import type { Bone } from '../api'
@@ -29,14 +30,20 @@ export type LoadBodiesResult =
     }
   | { ok: false; error: string }
 
-/** The bodies of `bases` in one skin. */
-export async function loadBodies(bases: readonly Dress[], skin: ReturnType<typeof skinOf>): Promise<LoadBodiesResult> {
+/** The bodies of `bases` in one skin, in the colours its loader was handed: the
+ * battle's, or the front end's (lib/game/missionColours.ts). */
+export async function loadBodies(
+  bases: readonly Dress[],
+  skin: ReturnType<typeof skinOf>,
+  colours: PaletteChange
+): Promise<LoadBodiesResult> {
   // Skin 0 is British and its archive is the one paired with the models, so it
   // is asked for by omission.
   const loaded = await window.api.loadModels(
     CHAR_ARCHIVE,
     bases.flatMap((base) => THREE.map((which) => bodyNames(base)[which])),
-    skin === 0 ? undefined : SKIN_ARCHIVES[skin]
+    skin === 0 ? undefined : SKIN_ARCHIVES[skin],
+    colours
   )
   if (!loaded.ok) return loaded
   // One archive of skins dresses them all, so one copy of it is kept.
@@ -72,12 +79,15 @@ export const wornBy = (pigs: readonly DressedPig[]): DressedPig['nation'][] => [
  * piece of the main process's time, and nothing is won by it, because it does
  * them in turn anyway.
  */
-export async function loadSoldiers(pigs: readonly DressedPig[]): Promise<LoadSoldiersResult> {
+export async function loadSoldiers(
+  pigs: readonly DressedPig[],
+  colours: PaletteChange
+): Promise<LoadSoldiersResult> {
   const soldiers: SoldierArt[] = []
   let skeleton: Bone[] = []
   for (const nation of wornBy(pigs)) {
     const bases = artFor(pigs.filter((pig) => pig.nation === nation).map((pig) => pig.pigClass))
-    const loaded = await loadBodies(bases, skinOf(nation))
+    const loaded = await loadBodies(bases, skinOf(nation), colours)
     if (!loaded.ok) return loaded
     soldiers.push(...bases.map((base, at) => ({ base, nation, models: loaded.arts[at] })))
     skeleton = loaded.skeleton

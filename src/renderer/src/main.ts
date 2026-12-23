@@ -117,6 +117,7 @@ import { promote as promotePig, renamePig, swapPigs } from '../../lib/game/promo
 import { createPromotionHint } from '../../lib/game/promotionHint'
 import * as campaign from './campaign'
 import { bootCampEnemy, skinOf } from '../../lib/game/nations'
+import { FRONT_END_COLOURS } from '../../lib/game/missionColours'
 import { CrossingBranch } from '../../lib/game/loadingPig/crossing'
 import {
   ALL_PRESENT,
@@ -523,7 +524,7 @@ function crossAfterBattle(exit: BattleExit, then: () => void): void {
     return
   }
   const skin = pickSkin(rand(), campaignBattle ? ownSkin() : null, presentAfterBattle(last.skins))
-  void cross({ branch, copy: last.copy, picture: null, skin, dim: dimAfterBattle(quitting) }, true).then(then)
+  void cross({ branch, copy: last.copy, picture: null, skin, colours: last.colours, dim: dimAfterBattle(quitting) }, true).then(then)
 }
 
 /** Whether the side count `[0x5206F0]` reads one player once a battle is
@@ -552,6 +553,7 @@ function backToFrontend(then: () => void = toSquadAfterBattle): void {
             picture,
             // The player's own skin only in a one-player game (0x47FD08..0x47FD22).
             skin: pickSkin(rand(), onePlayerAfter() ? ownSkin() : null, ALL_PRESENT),
+            colours: FRONT_END_COLOURS,
             dim: false
           },
           false
@@ -595,7 +597,7 @@ function startMission(): void {
   const skin = pickSkin(rand(), skinOf(save.nation), ALL_PRESENT)
   const before = beforeMission(1, mapId(mapAt(save.position) ?? ''))
   if (before === BeforeMission.Dimmed) {
-    void cross({ branch: CrossingBranch.Over, copy, picture: null, skin, dim: true }, false).then(() =>
+    void cross({ branch: CrossingBranch.Over, copy, picture: null, skin, colours: FRONT_END_COLOURS, dim: true }, false).then(() =>
       toBriefing()
     )
     return
@@ -607,7 +609,7 @@ function startMission(): void {
   void pigMap
     .worldMap(save.position, save.enemies, save.nation)
     .then((picture) =>
-      cross({ branch: CrossingBranch.Picture, copy, picture, skin, dim: false }, false)
+      cross({ branch: CrossingBranch.Picture, copy, picture, skin, colours: FRONT_END_COLOURS, dim: false }, false)
     )
     .then(() => {
       show('pigmap')
