@@ -215,6 +215,14 @@
   stays in included (0x47000D, 0x495288). `water/notes.md` § Out of the water;
   `lib/game/walkHome.ts`; `unit/swimAshore.spec.ts`, `unit/walkHome.spec.ts`,
   `e2e/002/swim-ashore.spec.ts`.
+- `[exe]` **That wait has no limit of its own; what holds it has.** A pig comes ashore,
+  drowns, or dies for want of a shore. A mad one's timer runs in the wait as anywhere
+  else (0x46D214..0x46D23D): 250 frames from the end of the canister, or 25 from the
+  first bite, and then it is sent. An object in the way is knocked loose, or swum through
+  where one frame's stroke of 16 ends clear of it (0x46ADF7, 0x478E73). One the map fixes
+  is not, and a pig the water spares that is deep in it stays: the exe's defect
+  ([exe-fixes.md](exe-fixes.md)). `lib/game/walkHome.ts`, `lib/game/battle/pieceBump.ts`,
+  `lib/game/madness.ts`; `unit/swimHold.spec.ts`.
 - `[gap]` The splash is itself the first of those frames in the exe (0x47031C), and here
   the count starts on the frame after: the swim and every step of the bite's ramp come one
   frame, 40 ms, late.

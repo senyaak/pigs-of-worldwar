@@ -17,38 +17,15 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import type { Pig } from '../src/lib/game/game'
 import { isDead } from '../src/lib/game/health'
-import { ANIM, createLocomotion, inWater } from '../src/lib/game/locomotion'
+import { ANIM, createLocomotion } from '../src/lib/game/locomotion'
 import { SKILL } from '../src/lib/game/skills'
-import { SHORE, drawn, mount, scene, swimming } from './waterScene'
+import { INLAND, SHORE, drawn, enemyOf, mount, runOut, scene, swimming, throwIn, wet } from './waterScene'
 import type { Scene } from './waterScene'
-
-/** On dry ground, well away from the water. */
-const INLAND = SHORE + 3000
-
-const enemyOf = ({ game }: Scene): Pig => game.players[1].pigs[0]
-
-const wet = ({ engine }: Scene, pig: Pig): boolean =>
-  inWater(engine.query, pig.position.x, pig.position.z, pig.position.y)
 
 const clipOf = ({ engine }: Scene, pig: Pig): number | null => {
   const shot = engine.snapshot().pigs.find((one) => one.id === pig.id)
   if (shot === undefined) throw new Error('the pig is not in the picture')
   return shot.clip
-}
-
-/** `pig` stood on the shore and thrown off it, as a blast throws, and stepped until
- * it is down in the water. It faces the shore, so its first steps are the swim's. */
-const throwIn = (one: Scene, pig: Pig, z = 1200): void => {
-  pig.position = { x: SHORE + 60, y: 0, z }
-  pig.heading = Math.PI / 2
-  one.engine.battle.fling(pig, { vx: -900, vy: -900, vz: 0 })
-  one.step(2)
-  one.until(() => !one.engine.battle.aloft(pig), 'it is down')
-  expect(wet(one, pig), 'in the water').toBe(true)
-}
-
-const runOut = ({ game }: Scene): void => {
-  while (game.timeLeft > STEP_SECONDS) game.tick(STEP_SECONDS)
 }
 
 test('R1 WHEN another pig has been in the water six frames THEN it swims ashore, and the turn goes on', { tag: '@nodata' }, () => {

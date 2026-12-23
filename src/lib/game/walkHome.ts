@@ -55,6 +55,7 @@ import type { Pig } from './game'
 import { isDead, kill, woundBand } from './health'
 import {
   ANIM,
+  WALL_CLIMB,
   createLocomotion,
   heightWord,
   inWater,
@@ -429,6 +430,21 @@ export function createWalkHome(world: {
       ? own
       : { walk: Math.max(own.walk, asked.walk), turn: own.turn + asked.turn, jump: own.jump || asked.jump }
 
+  /**
+   * A refused step tried again as long as the exe's, a whole frame's at once (16 in
+   * water, 0x46ADF7): it is refused by what is where it ENDS (0x478E73), so a pig
+   * shallow inside a piece is out of it in one, where a stroke of this engine's
+   * shorter step ends inside it for ever. Whether it was taken.
+   */
+  const wholeStep = (loco: LocomotionState, intent: Intent, inTheWay: Obstruction): boolean => {
+    const to = stepAhead(loco, query, world.obstacles, intent.walk, FRAME_SECONDS)
+    if (to === null || inTheWay.blocks(to.x, to.z, Math.min(loco.y, query.height(to.x, to.z)), WALL_CLIMB)) return false
+    loco.x = to.x
+    loco.y = restingY(query, to.x, to.z)
+    loco.z = to.z
+    return true
+  }
+
   /** One step of the pig's own legs, and what became of it. */
   const stride = (
     pig: Pig,
@@ -454,7 +470,8 @@ export function createWalkHome(world: {
     const ahead = stepAhead(loco, query, world.obstacles, intent.walk, delta)
     if (ahead !== null) stepsTo(pig, { ...ahead, y: loco.y })
     updateLocomotion(loco, query, intent, delta, inTheWay)
-    const stopped = intent.walk !== 0 && loco.x === pig.position.x && loco.z === pig.position.z
+    const refused = intent.walk !== 0 && loco.x === pig.position.x && loco.z === pig.position.z
+    const stopped = refused && !wholeStep(loco, intent, inTheWay)
     pig.position = { x: loco.x, y: loco.y, z: loco.z }
     pig.heading = loco.heading
     if (loco.airborne !== null) {

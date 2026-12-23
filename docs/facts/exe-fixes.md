@@ -1403,3 +1403,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   the rustle were meant for the plants, which is a guess. Source: `objects/prop-thud.md`; #813. Built as
   the exe has it: `rustles` in `lib/game/pieceThud.ts`, pinned by
   `unit/pieceThud.spec.ts` ([loose-scenery.md](loose-scenery.md)). No patch is written.
+- **A pig in the water inside the end of a bridge holds the battle for ever.** A step an
+  object refuses ends the walk ashore (0x46B8CC..0x46B8DB), and the count in the water
+  sends the pig off again the next frame (0x47004A), with no count of the tries and no
+  other way out (0x46DCEB..0x46E10D). What it runs into is knocked loose
+  (0x4773E0..0x47752F), but not a piece the map marks fixed (0x4A97AE), as it does most
+  bridges. Its frames in the water keep the wait up (0x47000D), and the wait has no limit
+  (0x495288..0x495329): the turn never ends. A class the water bites dies there and
+  frees it; a class it spares in a one-player game (0x47008D) never does. Source:
+  `terrain/boundary.md` § How it walks; #1357. Built as the exe has it: `stride` in
+  `lib/game/walkHome.ts`, pinned by `unit/swimHold.spec.ts` ([water.md](water.md)).
+  `[measured]` in the remake, over every spot of water inside an object on a grid of 10
+  units: on LAKE and ONEWAY alone, at the ends BRID2_S and BRIDGE_S, and four of 586
+  pigs thrown at one of ONEWAY's lay there. A patch would let a walk refused so many
+  times running go through the piece; the exe's own rescue of a pig stuck in a wall
+  passes this walk over (0x46FE24). None is written.
