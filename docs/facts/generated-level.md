@@ -48,6 +48,16 @@ side dropped (`fielding.ts`).
   So the same rows give a new ground every launch. A code level keeps the
   PICK-UPS row as it stands. `frontend/custom-generated-level.md` § The
   launch. `customLevel.ts`, `launch.ts`.
+- `[exe]` **In a network game every machine makes the level from the host's
+  start** (0x42EB42..0x42EBAC, 0x42EBF6..0x42EC08): a code's from the code; a
+  custom one from the host's rows, its hills the first draws after the start's
+  seed (`terrain/gen-ground.md` § The generator and its seed), with no fresh
+  code (0x41A878..0x41A89C) but the one the host's CUSTOM LEVEL OPTIONS made as
+  it was entered (0x42D2DC), hashed from the large objects' parameter, 0, 4 or
+  10 (0x41A86A). The siting and the drop read FIELD CONDITIONS' PIGS too, which
+  each machine still takes from its own rows (senyaak/pigs-of-worldwar#1441).
+  `launchFromStart` in `launch.ts`; `unit/networkStart.spec.ts` builds the level
+  on two machines, `e2e/001/network-battle.spec.ts` in the app.
 - `[exe]` **The map is the set's**: id `0x35 + set`, GENSNOW, GENDESRT,
   GENBRACK, GENMUD, GENCHALK, GENLAVA (0x41A4F3..0x41A4FD).
   `GROUND_SET_MAPS`.

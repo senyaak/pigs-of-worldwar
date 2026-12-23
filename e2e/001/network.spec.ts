@@ -17,7 +17,7 @@ import { expect, leaveBattle, test } from '../app'
 import { PHASE_ENV, launchApp } from '../launch'
 import type { Launched } from '../launch'
 import { tap } from '../controller'
-import { choose, engineSound, goBack, labels, voices } from '../menu'
+import { choose, engineSound, goBack, labels, selection, voices } from '../menu'
 import { createNetwork } from '../../src/main/net/network'
 import type { Network } from '../../src/main/net/network'
 import { Provider, SaidKind } from '../../src/lib/game/network/wire'
@@ -25,6 +25,7 @@ import type { NetEvent } from '../../src/lib/game/network/wire'
 import type { SetUpSide } from '../../src/lib/game/multiPlayerSetup'
 import { ABORTED } from '../../src/lib/game/battleResults'
 import type { BattleResults } from '../../src/lib/game/battleResults'
+import { LevelSource, launchFromStart } from '../../src/lib/game/generated/launch'
 
 /** A port of the spec's own on the loopback, away from the unit specs' 47700s. */
 const PORT = 47811
@@ -332,6 +333,86 @@ test('a game hosted here: the level list, a joiner, TAB to the battle, back to t
     await expect(page.locator('#levelselect')).toBeVisible({ timeout: 30_000 })
     // The peer is still in it, two of four: listed again.
     await expect.poll(async () => (await other.network.search()).length).toBe(1)
+    expect(launched.errors).toEqual([])
+  } finally {
+    other.network.leave()
+    await launched.app.close()
+  }
+})
+
+test('#925: a generated level hosted here: BACK from the PLAYER screen is the items; TAB sends what the level is made of', async () => {
+  test.setTimeout(120_000)
+  const other = peer()
+  const launched = await launch()
+  const { page } = launched
+  const focus = (): Promise<string> =>
+    page.evaluate(() => (window as unknown as { pow: { levelSelect: { focus(): string } } }).pow.levelSelect.focus())
+  /** The host's BACK from its PLAYER screen: the items, `item` lit. */
+  const backToItems = async (item: string): Promise<void> => {
+    await goBack(page, 'sideScreen')
+    await expect(page.locator('#levelselect')).toBeVisible()
+    // exe: 0x42D83F..0x42D847 — record 28 whatever was picked.
+    await expect.poll(focus).toBe('items')
+    expect((await labels(page, 'levelSelect'))[await selection(page, 'levelSelect')]).toBe(item)
+  }
+  try {
+    await toConnect(page)
+    await choose(page, '- IPX -', 'netConnect')
+    await expect(page.locator('#netgames')).toBeVisible()
+    await choose(page, '- HOST GAME -', 'netGames')
+    await expect(page.locator('#levelselect')).toBeVisible()
+    other.network.connect(Provider.Ipx, '')
+    const [found] = await other.network.search()
+    expect(await other.network.join(found)).toBe(true)
+
+    await choose(page, 'SURVIVAL-EXPERT', 'levelSelect')
+    await expect.poll(focus).toBe('list')
+    await tap(page, 'menuSelect')
+    await expect(page.locator('#sides')).toBeVisible()
+    await backToItems('SURVIVAL-EXPERT')
+
+    await choose(page, 'GENERATE', 'levelSelect')
+    await choose(page, 'SURVIVAL-CUSTOM', 'levelSelect')
+    await expect.poll(focus).toBe('custom')
+    await choose(page, 'GENERATE', 'levelSelect')
+    await expect(page.locator('#sides')).toBeVisible()
+    await backToItems('GENERATE')
+    await shoot(page, '#level-screen', 'net-back-to-items.png')
+
+    // SELECT on GENERATE is record 29, not the options left behind.
+    await tap(page, 'menuSelect')
+    await expect.poll(focus).toBe('generate')
+    await choose(page, 'DEATHMATCH-CUSTOM', 'levelSelect')
+    await expect.poll(focus).toBe('custom')
+    await choose(page, 'THEME', 'levelSelect')
+    await choose(page, 'GENERATE', 'levelSelect')
+    await expect(page.locator('#sides')).toBeVisible()
+    await choose(page, 'START GAME', 'sideScreen')
+    await expect(page.locator('#netplayers')).toBeVisible()
+
+    const own = (await page.evaluate(() => (window as unknown as NetPow).pow.sideScreen.sides()))[0]
+    other.network.setSide({ ...own, nation: (own.nation + 1) % 6, sound: { mode: 1, master: 8, sfx: 8, voices: 1 } })
+    other.network.say({ kind: SaidKind.Ready })
+    await expect.poll(() => lamps(page)).toEqual([true, true, false, false])
+    await typeInto(page, 'netPlayers', '\t')
+    await expect(page.locator('#battle')).toBeVisible({ timeout: 30_000 })
+
+    const start = other.heard.find((event) => event.kind === 'heard' && event.said.kind === SaidKind.Start)
+    if (start === undefined || start.kind !== 'heard' || start.said.kind !== SaidKind.Start) throw new Error('no start reached the peer')
+    const { map, deathMatch, seed, level } = start.said.start
+    expect(deathMatch).toBe(true)
+    // exe: custom-generated-level.md § The rows — the cold start's rows, THEME
+    // a step on; 0x42D2DC — the code its entry made.
+    expect(level).toEqual({
+      source: LevelSource.Custom,
+      code: expect.stringMatching(/^[A-Z]{11}$/),
+      states: [0, 1, 1, 2, 1, 0, 0, 1]
+    })
+    // The host plays what its block says.
+    const played = await page.evaluate(() => (window as unknown as { pow: { map(): string } }).pow.map())
+    expect([map, played]).toEqual(['GENDESRT', 'GENDESRT'])
+    expect(launchFromStart(level, seed)).toMatchObject({ map: played })
+    await leaveBattle(page)
     expect(launched.errors).toEqual([])
   } finally {
     other.network.leave()

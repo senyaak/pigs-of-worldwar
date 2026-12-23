@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { expect, leaveBattle, test } from '../app'
 import { tap } from '../controller'
-import { choose, goBack, labels, lightBar, openGenerate, passSides } from '../menu'
+import { choose, goBack, labels, lightBar, nameTeam, openGenerate, passSides, selection, sideOnScreen, standing } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -30,6 +30,20 @@ const focus = (page: Page): Promise<string | undefined> =>
   page.evaluate(() => (window as unknown as { pow: Pow }).pow.levelSelect?.focus())
 const values = (page: Page): Promise<(string | null)[] | undefined> =>
   page.evaluate(() => (window as unknown as { pow: Pow }).pow.levelSelect?.values())
+
+/** BACK from the first side's PLAYER screen is RANDOM GENERATED LEVEL, the
+ * cursor in it on `item`, the one the level was chosen by. */
+async function backToSix(page: Page, item: string): Promise<void> {
+  await goBack(page, 'sideScreen')
+  await expect(page.locator('#levelselect')).toBeVisible()
+  // exe: 0x42DA8F..0x42DAD2 — record 29 for a generated level; 0x42A3F1..
+  // 0x42A440 — record 28 behind it.
+  await expect.poll(() => focus(page)).toBe('generate')
+  expect(await labels(page, 'levelSelect')).toEqual(SIX)
+  // No row is written on the way back (0x42D790, read whole).
+  expect(SIX[await selection(page, 'levelSelect')]).toBe(item)
+  await standing(page, 'levelSelect')
+}
 
 /** exe: frontend/menus.js record 29 — fetext 113..118. */
 const SIX = ['SURVIVAL-CUSTOM', 'SURVIVAL-RANDOM', 'SURVIVAL-CODE', 'DEATHMATCH-CUSTOM', 'DEATHMATCH-RANDOM', 'DEATHMATCH-CODE']
@@ -111,6 +125,74 @@ test('R2 CODE opens ENTER THE LEVEL CODE; BACK with nothing typed returns to the
   await tap(page, 'menuEscape')
   await expect.poll(() => focus(page)).toBe('items')
   await tap(page, 'menuEscape')
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(app.errors()).toEqual([])
+})
+
+test('#925 R1 BACK from the PLAYER screen of a generated level is RANDOM GENERATED LEVEL, after RANDOM, CODE and CUSTOM; a listed level then plays as listed', async ({ app }) => {
+  const { page } = app
+  await openGenerate(page)
+  await tap(page, 'menuSelect')
+
+  // RANDOM. The second side's BACK is the first side's screen (0x42DA3A..
+  // 0x42DA6C), whose BACK leaves.
+  await choose(page, 'DEATHMATCH-RANDOM', 'levelSelect')
+  await expect(page.locator('#sides')).toBeVisible()
+  await standing(page, 'sideScreen')
+  await tap(page, 'menuSelect')
+  await expect.poll(() => sideOnScreen(page)).toBe(1)
+  await goBack(page, 'sideScreen')
+  await expect.poll(() => sideOnScreen(page)).toBe(0)
+  await backToSix(page, 'DEATHMATCH-RANDOM')
+  await page.screenshot({ path: 'test-results/back-after-random.png' })
+
+  // CODE: the code typed is on none of the screens on the way back, and the
+  // entry opens empty again (0x42CE6C..0x42CE9E).
+  await choose(page, 'SURVIVAL-CODE', 'levelSelect')
+  await expect(page.locator('#name')).toBeVisible()
+  await nameTeam(page, 'MUDLEVELCDX')
+  await expect(page.locator('#sides')).toBeVisible()
+  await backToSix(page, 'SURVIVAL-CODE')
+  await page.screenshot({ path: 'test-results/back-after-code.png' })
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#name')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { pow: { nameScreen: { typed(): string } } }).pow.nameScreen.typed())).toBe('')
+  await goBack(page, 'nameScreen')
+  await expect.poll(() => focus(page)).toBe('generate')
+
+  // CUSTOM's GENERATE: the six items too, not CUSTOM LEVEL OPTIONS, whose rows
+  // stand when it is opened again.
+  await choose(page, 'SURVIVAL-CUSTOM', 'levelSelect')
+  await expect.poll(() => focus(page)).toBe('custom')
+  await lightBar(page, 'HEIGHT', 'levelSelect')
+  const height = (await values(page))?.[3]
+  await tap(page, 'menuRight')
+  await expect.poll(async () => (await values(page))?.[3]).not.toBe(height)
+  const rows = await values(page)
+  await choose(page, 'GENERATE', 'levelSelect')
+  await expect(page.locator('#sides')).toBeVisible()
+  await backToSix(page, 'SURVIVAL-CUSTOM')
+  await page.screenshot({ path: 'test-results/back-after-custom.png' })
+  await tap(page, 'menuSelect')
+  await expect.poll(() => focus(page)).toBe('custom')
+  // exe: 0x42D2D0..0x42D2D6 — on its first row.
+  expect(await selection(page, 'levelSelect')).toBe(0)
+  expect(await values(page)).toEqual(rows)
+  await choose(page, 'GENERATE', 'levelSelect')
+  await expect(page.locator('#sides')).toBeVisible()
+  await backToSix(page, 'SURVIVAL-CUSTOM')
+
+  // exe: 0x42D107 — the level source is 0 again: BACK to the items, lit on
+  // GENERATE, and a level off a list is that level.
+  await goBack(page, 'levelSelect')
+  await expect.poll(() => focus(page)).toBe('items')
+  expect((await labels(page, 'levelSelect'))[await selection(page, 'levelSelect')]).toBe('GENERATE')
+  await choose(page, 'SURVIVAL-NOVICE', 'levelSelect')
+  await choose(page, 'PLAY PEN', 'levelSelect')
+  await passSides(page)
+  await expect(page.locator('#battle')).toBeVisible({ timeout: 30_000 })
+  expect(await page.evaluate(() => (window as unknown as { pow: Pow }).pow.map())).toBe('PLAY1')
+  await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()
   expect(app.errors()).toEqual([])
 })

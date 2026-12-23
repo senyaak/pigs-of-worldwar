@@ -71,6 +71,8 @@ import {
   FRESH_LEVEL_SELECT,
   Focus,
   ITEM_COUNT,
+  backToGenerate,
+  backToItems,
   enterLevelList,
   itemRows,
   leaveLevelList,
@@ -86,7 +88,7 @@ import { DEFAULT_STATES, GENERATE_ROW, stepCustom } from '../../../lib/game/gene
 import { FIRST_FIELD_STATES, stepField } from '../../../lib/game/fieldConditions'
 import type { FieldStates } from '../../../lib/game/fieldConditions'
 import type { CustomStates } from '../../../lib/game/generated/customLevel'
-import { LevelFrom, isDeathMatchItem, levelFrom } from '../../../lib/game/generateItems'
+import { GenerateItem, LevelFrom, isDeathMatchItem, levelFrom } from '../../../lib/game/generateItems'
 import type { LevelPick, LevelSelect, SelectRow } from '../../../lib/game/levelSelect'
 import { Shade } from '../../../lib/game/textShade'
 
@@ -124,6 +126,12 @@ export interface LevelSelectScreen {
    * shows: after a skirmish, or the campaign's stop with none
    * (0x427100..0x42721D). */
   reopen(sides: Game['playerCount']): void
+  /** Set it up as BACK from the first side's PLAYER screen finds it after a
+   * generated level was chosen, before it shows: RANDOM GENERATED LEVEL on the
+   * item chosen. */
+  backToGenerate(): void
+  /** …and as a network game's host finds it: the cursor on the items. */
+  backToItems(): void
   /** The lit row of the record the cursor is in, and that record's rows. */
   selected(): number
   labels(): string[]
@@ -134,6 +142,9 @@ export interface LevelSelectScreen {
   rows(): { items: SelectRow[]; list: SelectRow[] }
   /** CUSTOM LEVEL OPTIONS' rows' states as they stand. */
   custom(): CustomStates
+  /** …and the rows set: a network game's start copies the host's over a
+   * joiner's (0x42EC0D..0x42EC7F). */
+  setCustom(states: CustomStates): void
   /** FIELD CONDITIONS' rows' states as they stand (lib/game/fieldConditions.ts). */
   fields(): FieldStates
   /** FIELD CONDITIONS' rows set: HEALTH put back by NEW GAME (0x42CE5A). */
@@ -177,8 +188,9 @@ export function initLevelSelect(handlers: {
   let custom: CustomStates = DEFAULT_STATES
   /** Record 17's rows, from the cold start on (0x41AA70). */
   let fields: FieldStates = FIRST_FIELD_STATES
-  /** `[0x5207A9]` as record 29's SELECT last set it (0x42C9F5..0x42C9FC). */
-  let deathMatch = false
+  /** Record 29's item last chosen: its lit row, which sets `[0x5207A9]`
+   * (0x42C9F5..0x42C9FC). */
+  let chosen = GenerateItem.SurvivalCustom
 
   /** The state the canvas shows: a move that walks no widget — the light from
    * one item to the next — is on the screen only at the next tick. */
@@ -243,9 +255,9 @@ export function initLevelSelect(handlers: {
     }
     const item = litGenerateItem(state)
     if (item !== null) {
-      deathMatch = isDeathMatchItem(item)
+      chosen = item
       const from = levelFrom(item)
-      const game = deathMatch
+      const game = isDeathMatchItem(item)
       if (from === LevelFrom.Random) depart(() => handlers.onRandom(game, sides))
       else if (from === LevelFrom.Code) depart(() => handlers.onCode(game, sides))
       else
@@ -265,7 +277,7 @@ export function initLevelSelect(handlers: {
     if (state.focus === Focus.Custom) {
       if (state.row === GENERATE_ROW) {
         const rows = custom
-        const game = deathMatch
+        const game = isDeathMatchItem(chosen)
         depart(() => handlers.onCustom(rows, game, sides))
       } else stepRow(1)
       return true
@@ -409,6 +421,12 @@ export function initLevelSelect(handlers: {
       sides = forSides
       state = reopenLevelSelect(state)
     },
+    backToGenerate() {
+      state = backToGenerate(chosen)
+    },
+    backToItems() {
+      state = backToItems(state)
+    },
     selected: () => (state.focus === Focus.Items ? state.item : state.row),
     labels: () => focusedRows().map((row) => feText(row.text)),
     values: () => focusedRows().map((row) => (row.value === null ? null : feText(row.value.text))),
@@ -416,6 +434,9 @@ export function initLevelSelect(handlers: {
     focus: () => state.focus,
     rows: () => ({ items: itemRows(state), list: listRows(state, sides, custom, fields) }),
     custom: () => custom,
+    setCustom(states) {
+      custom = states
+    },
     fields: () => fields,
     setFields(states) {
       fields = states

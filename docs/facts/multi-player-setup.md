@@ -88,9 +88,24 @@ is picked (record 34). The two records' pictures and motion are in
   `ui/pigMenu.ts` (`SIDE_PIG_MENU`).
 - `[exe]` **BACK** disarms an armed swap first (0x42D7EA); on a pig it puts the
   light on NEXT PLAYER (0x42DA14..0x42DA32); on an action it opens the side
-  before's screen, and from the first side the level list, the cursor in the
-  list (0x42DA3A..0x42DAD2). ESC is the main menu; over the pig menu it closes
-  the menu.
+  before's screen, the level chosen kept (0x42DA3A..0x42DA6C); from the first
+  side it leaves for where the level was chosen (below). It is refused while
+  the screen moves (`[0x512E48]`, 0x42D791..0x42D7A7), so a second press on its
+  heels does nothing. ESC is the main menu; over the pig menu it closes the
+  menu.
+- `[exe]` **BACK from the first side's screen**, on one machine
+  (0x42DA8F..0x42DAD2, `frontend/level-source-reset.md`): a level off a list
+  goes back to that list, the cursor in it on the level; a generated one to
+  RANDOM GENERATED LEVEL, the cursor in it on the item chosen, whichever it was
+  — after a custom GENERATE too, not to CUSTOM LEVEL OPTIONS, whose rows keep
+  their states. The code is on neither screen. Either way enters MULTI-PLAYER
+  SELECT LEVEL, which makes the level source a listed one again (0x42D107), so
+  what is chosen next is what plays: RANDOM a new code, CODE an empty entry
+  (0x42CE6C..0x42CE9E), CUSTOM its options on the first row, a list its level as
+  it is. The sides stay as they were dressed. A network game's host goes to the
+  items instead ([network-screens.md](network-screens.md)). `backToGenerate` in
+  `lib/game/levelSelect.ts`; `unit/levelSelect.spec.ts`,
+  `e2e/001/generate-level.spec.ts`.
 - `[exe]` **Between sides the whole screen leaves and comes in again**, its
   steam pair each way: the entry clears the record's standing flag (0x42D255),
   so NEXT PLAYER and BACK play the exit, put the next side on it, and come in
@@ -149,7 +164,3 @@ is picked (record 34). The two records' pictures and motion are in
   fewer at −1, one more at +1 ([field-conditions.md](field-conditions.md)).
   `pigsPerSide`; `unit/multiPlayerFielding.spec.ts`. The disguise's own defect
   is senyaak/pigs-of-worldwar#870.
-- `[gap]` **BACK from the first side never goes to RANDOM GENERATED LEVEL**,
-  where the exe goes for a generated map (0x42DA8F..0x42DAD2): it goes to the
-  level select as for a listed one. The level source it reads is
-  senyaak/pigs-of-worldwar#925's.

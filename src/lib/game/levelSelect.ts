@@ -150,6 +150,23 @@ export const leaveLevelList = (state: LevelSelect): LevelSelect => ({ ...state, 
  * GENERATE, the cursor in it on its first row (0x42D2D0..0x42D2D6). */
 export const openCustom = (state: LevelSelect): LevelSelect => ({ ...state, focus: Focus.Custom, row: 0, custom: true })
 
+/** BACK from the first side's PLAYER screen after a generated level was chosen
+ * by record 29's `chosen`: record 29 again, whichever the item was, record 46
+ * out of its place (0x42DA8F..0x42DAD2, 0x42A3F1..0x42A440). The back routine
+ * writes no row, so the item chosen is still the lit one. */
+export const backToGenerate = (chosen: GenerateItem): LevelSelect => ({
+  item: LevelItem.Generate,
+  focus: Focus.Generate,
+  row: chosen,
+  custom: false
+})
+
+/** BACK from the PLAYER screen of a network game's host: record 28 itself, the
+ * item as it was lit and the cursor on the items (0x42D83F..0x42D847), its own
+ * record beside it on the first row, as nothing stood there when it was entered
+ * (0x42822C..0x428238). */
+export const backToItems = (state: LevelSelect): LevelSelect => withItem({ ...state, row: 0 }, state.item)
+
 /** What SELECT in the list starts: the lit row's map, and whether it is a
  * death match (0x42CA07..0x42CAB0, 0x4282BC). */
 export interface LevelPick {

@@ -24,6 +24,7 @@
 //
 // Pure: shapes, and the two functions that read and write a line.
 
+import type { StartLevel } from '../generated/launch'
 import type { SetUpSide } from '../multiPlayerSetup'
 import type { VolumeSettings } from '../volumeControl'
 import type { FrameRecord } from './frameRecord'
@@ -72,11 +73,15 @@ export interface NetPlayer {
 }
 
 /** What the host's start hands every machine: the level, the game, and the
- * seed it drew (the 0x148-byte block from 0x5206F0, 0x42EB42..0x42EBA6). */
+ * seed it drew (the 0x148-byte block from 0x5206F0, 0x42EB42..0x42EBA6). Read
+ * at a joiner by ./startBlock.ts. */
 export interface StartBlock {
+  /** The map: the level picked, or a generated one's set. */
   map: string
   deathMatch: boolean
   seed: number
+  /** Where the level comes from, and what a generated one is made of. */
+  level: StartLevel
 }
 
 /** The kinds of message one machine says to the others. */
