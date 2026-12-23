@@ -121,10 +121,10 @@ test('no standing point reaches two crates at once', { tag: '@nodata' }, () => {
     )
     for (let x = crate.x - around; x <= crate.x + around; x += step) {
       for (let z = crate.z - around; z <= crate.z + around; z += step) {
-        if (!reached(crate, x, z)) continue
+        if (!reached(crate, { x, y: ground.height(x, z), z })) continue
         reaching++
         for (const other of near) {
-          if (reached(other, x, z)) doubles.push(`(${x}, ${z}) reaches ${crate.skill} and ${other.skill}`)
+          if (reached(other, { x, y: ground.height(x, z), z })) doubles.push(`(${x}, ${z}) reaches ${crate.skill} and ${other.skill}`)
         }
       }
     }
@@ -226,7 +226,7 @@ test('a pig can stand somewhere that reaches every crate, inside the world', { t
     .filter((crate) => {
       for (let x = crate.x - around; x <= crate.x + around; x += step) {
         for (let z = crate.z - around; z <= crate.z + around; z += step) {
-          if (!reached(crate, x, z)) continue
+          if (!reached(crate, { x, y: ground.height(x, z), z })) continue
           const held = clampToWorld(x, z)
           if (held.x !== x || held.z !== z) continue
           if (!field.blocks(x, z, ground.height(x, z), WALL_CLIMB)) return false

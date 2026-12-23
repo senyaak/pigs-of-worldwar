@@ -114,18 +114,19 @@ test('two players: every pig starts with its family s kit and health', { tag: '@
     const family = recordFor(pig.pigClass, 2)
     expect(pig.record, `class ${pig.pigClass}`).toBe(family)
     expect(pig.health, `class ${pig.pigClass}`).toBe(FAMILY_HEALTH.get(family))
+    // …and re-sorted by skill at once (skills/slot-resort.md, 0x466D10).
     expect(pig.carrying, `class ${pig.pigClass}`).toEqual(
-      (FAMILY_KIT.get(family) ?? []).map(([skill, amount]) => ({ skill, amount }))
+      (FAMILY_KIT.get(family) ?? []).map(([skill, amount]) => ({ skill, amount })).sort((a, b) => a.skill - b.skill)
     )
   }
   // A pig of each family, by name. The GRUNT: 60 points and a grenade launcher
   // where the campaign's grunt had fifty and grenades.
   const ofClass = (pigClass: number): Pig => pigs[pigClass]
   expect(ofClass(0).health).toBe(60)
-  expect(ofClass(0).carrying.map((slot) => slot.skill)).toEqual([3, 30, 21, 7, 20])
+  expect(ofClass(0).carrying.map((slot) => slot.skill)).toEqual([3, 7, 20, 21, 30])
   // The PYROTECH (3) is a gunner of the family, not its own 120.
   expect(ofClass(3).health).toBe(70)
-  expect(ofClass(3).carrying.map((slot) => slot.skill)).toEqual([1, 29, 28, 6, 14])
+  expect(ofClass(3).carrying.map((slot) => slot.skill)).toEqual([1, 6, 14, 28, 29])
   // The SABOTEUR (7): the engineers' 75.
   expect(ofClass(7).health).toBe(75)
   // The SNIPER (9) and the SURGEON (13): 70 each.
@@ -135,7 +136,7 @@ test('two players: every pig starts with its family s kit and health', { tag: '@
   // from the 200 the legend has in the campaign.
   expect(ofClass(4).health).toBe(65)
   expect(ofClass(16).health).toBe(65)
-  expect(ofClass(16).carrying.map((slot) => slot.skill)).toEqual([5, 29, 50, 9])
+  expect(ofClass(16).carrying.map((slot) => slot.skill)).toEqual([5, 9, 29, 50])
   // The other side's grunt.
   expect(pigs[CLASSES.length].record).toBe(17)
 })
