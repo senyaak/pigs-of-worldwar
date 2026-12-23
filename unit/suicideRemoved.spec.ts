@@ -66,7 +66,7 @@ const rig = ({ mates = 1, foe = NEAR, training = false, turnSeconds }: Field = {
   bus.on((event) => heard.push(event))
   // The view's own state loads the whole screen; the record reads these two.
   const ui: Pick<UiCore['state'], 'game' | 'fallen'> = { game, fallen: [] }
-  listenRecord({ state: ui } as unknown as UiCore, bus, () => {})
+  listenRecord({ state: ui } as unknown as UiCore, bus, () => {}, () => {})
   const engine = createEngine({
     world: {
       game,

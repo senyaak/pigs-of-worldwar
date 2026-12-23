@@ -29,6 +29,7 @@ import { stickDrive } from './stickDrive'
  */
 export type ControlMode =
   | 'ending'
+  | 'pregame'
   | 'dropping'
   | 'missing'
   | 'watching'
@@ -112,6 +113,12 @@ export interface Situation {
    * it — except that the key does nothing for the first three seconds.
    */
   ending: boolean
+  /**
+   * The PREGAME CARD stands over a level GENERATE made (lib/game/pregameCard.ts).
+   * Nothing drives anything and no canopy is cut: LEFT, RIGHT and FIRE are the
+   * card's, and the input layer hands them over (`Battle.pregamePass`).
+   */
+  pregame: boolean
   /**
    * The level's OPENING DROP is still in the air.
    *
@@ -261,6 +268,7 @@ export function modeOf(situation: Situation): ControlMode {
   // Above everything, because it outlives everything: a mission that is over is
   // over whatever the pig was in the middle of when the turn ended.
   if (situation.ending) return 'ending'
+  if (situation.pregame) return 'pregame'
   // …and the opening drop under it: a mission cannot end while the squad is
   // still in the air, and the turn's own beat has not started counting yet.
   if (situation.dropping) return 'dropping'
@@ -410,6 +418,7 @@ export function readControls(mode: ControlMode, held: Held): Intent {
   // resolves the beat and the axes are never asked for in it.
   if (
     mode === 'locked' ||
+    mode === 'pregame' ||
     mode === 'inventory' ||
     mode === 'dropping' ||
     mode === 'missing' ||
@@ -502,6 +511,8 @@ export function verbOf(mode: ControlMode, action: string): Verb | null {
   // The camera on a hurt pig: ANY key offers to end the watch, as mode 16's arm
   // takes any input but the pause bit (0x491A37..0x491A43).
   if (mode === 'watching') return 'cutHurtWatch'
+  // The pregame card: no key is a verb, its pass reads the word itself.
+  if (mode === 'pregame') return null
   // Coming down: FIRE cuts every canopy in the air and NOTHING else answers
   // (0x490BEC, 0x49112C; `parachute/cut-inputs.md`). It is deliberately not
   // 'beginTurn' — the card belongs to the ground.

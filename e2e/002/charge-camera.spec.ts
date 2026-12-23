@@ -97,6 +97,12 @@ const differing = (a: readonly Rgb[], b: readonly Rgb[]): number =>
  * go after (e2e/002/tnt-burst.spec.ts). */
 const CLEAR_OF_TNT = 3000
 
+/** The charge itself is laid this far back from the pig's marker: the crate row is a
+ * stride in front of that, and in the charge's reach it goes up crate after crate
+ * (exe: objects/pickup-damage.md, 0x464801), so the turn's end waits seconds more
+ * for the pieces of the signs beside it (0x415428). */
+const CLEAR_OF_THE_ROW = 3000
+
 const apart = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
 test.beforeAll(() => {
@@ -109,6 +115,8 @@ test('the clock running out over a laid TNT puts the camera on it until it goes 
   const { page } = app
   await openBattle(page, PROVING_GROUND)
   await holdClock(page)
+  const marker = await debugState(page)
+  await warp(page, marker.x - CLEAR_OF_THE_ROW, marker.z, marker.heading)
   expect(
     await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), SKILL.TNT)
   ).toBe(true)

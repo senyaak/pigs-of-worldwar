@@ -16,6 +16,7 @@ import type { LocomotionState } from '../locomotion'
 import type { MissedTurn } from '../missedTurn'
 import type { MountClass } from '../mounts'
 import type { DoorSkill, Order } from '../orders'
+import type { PregameItem } from '../pregameCard'
 import type { PressCut } from '../pressCamera'
 import type { PressView } from '../pressView'
 import type { Selection } from '../selectPig'
@@ -107,6 +108,10 @@ export interface BattleState {
    * up in `handOver`, or, on a turn an off-field pig comes in on, the frame
    * `arriving` falls. */
   wasDropping: boolean
+  /** The PREGAME CARD while it stands, by the item lit: the exe's mode 0
+   * (lib/game/battle/pregame.ts). Null in every other battle and once PLAY
+   * THIS LEVEL is taken. */
+  pregame: PregameItem | null
   /** Pigs from off the field are coming down at the top of this turn
    * (lib/game/battle/arrival.ts): the turn and its card wait for them. */
   arriving: boolean
@@ -358,6 +363,7 @@ export const createState = (
   lateDroppable: false,
   faulted: false,
   wasDropping: true,
+  pregame: null,
   arriving: false,
   aftermath: null,
   walkAway: null,
