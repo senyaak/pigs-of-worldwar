@@ -25,12 +25,14 @@ const hearing = (): { emit: (event: BattleEvent) => void; heard: Noted[] } => {
   return { emit: listen, heard }
 }
 
-test('a crate comes down to the plane alone, and nothing more until it lands', { tag: '@nodata' }, () => {
+test('a crate comes down to the plane alone, and nothing more until its thud on the ground', { tag: '@nodata' }, () => {
   const { emit, heard } = hearing()
+  let hanging: Noted[] = []
   let down = false
   const drops = createAirDrops({ groundOf: () => 0, at: () => ({ x: 0, y: 0, z: 0 }) }, (event) => {
+    if (event.kind === 'crateThud') hanging = [...heard]
+    emit(event)
     if (event.kind === 'crateLanded') down = true
-    else emit(event)
   })
   drops.send(7, 0, 3072)
   for (let frame = 0; frame < 25 * 60 && !down; frame++) drops.update(FRAME_SECONDS)
@@ -38,7 +40,10 @@ test('a crate comes down to the plane alone, and nothing more until it lands', {
   // exe: 0x46606B — BG_PLANE at 70, the one play 0x466010 reaches. P_CHUTE's
   // one site is the pig's, 0x471777, and the canopy's kind 0x1D has no arm in
   // the breakable's update (0x48DC54..0x48DF54).
-  expect(heard).toEqual([{ name: 'BG_PLANE', gain: 0.7, rate: 1 }])
+  const plane = { name: 'BG_PLANE', gain: 0.7, rate: 1 }
+  expect(hanging).toEqual([plane])
+  // exe: 0x4663F2 — `I_PICKUP` at 30, pitch 100.
+  expect(heard).toEqual([plane, { name: 'I_PICKUP', gain: 0.3, rate: 1 }])
 })
 
 test('a swing that catches nothing makes its one whoosh', { tag: '@nodata' }, () => {

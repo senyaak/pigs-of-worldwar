@@ -30,6 +30,7 @@ import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { seeded } from '../src/lib/game/random'
 import { SKILL } from '../src/lib/game/skills'
 import { createWrecks } from '../src/lib/game/wreck'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 
 const CEILING = -300
 /** A whole exe frame, and a hair over. */
@@ -156,7 +157,9 @@ const blastWorld = (ambient: AmbientAirships, emit: (event: BattleEvent) => void
     evict: () => [],
     setDown: () => {},
     hulls: createHulls({ objects: [], mounts: () => [] }, emit),
-    ambient
+    ambient,
+    revive: () => {},
+    patches: SHIPPED_PATCHES
   })
 })
 

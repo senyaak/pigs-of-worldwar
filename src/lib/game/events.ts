@@ -514,11 +514,16 @@ export type BattleEvent =
   // ——— things coming down ———
   /** A crate is on its way: the aeroplane, and a canopy to hang over it. */
   | { kind: 'crateSent'; id: number }
-  /** …its canopy gone before the ground: something touched it on the way
-   * down, and it drops (lib/game/airDrop.ts, `touched`). */
-  | { kind: 'crateCut'; id: number }
+  /** …its canopy gone, where it hung: its 45 frames are out, or something
+   * touched the crate, the ground included (lib/game/airDrop.ts). It goes as any
+   * breakable does, in effect 0x3E (0x48D909). */
+  | { kind: 'crateCut'; id: number; at: Point }
+  /** …the first touch of anything since it was sent, the ground included: effect
+   * 6, the small puff, and `I_PICKUP`, at the crate (0x46661E and 0x466649 for a
+   * body, 0x4663CD and 0x4663F2 for the ground). */
+  | { kind: 'crateThud'; id: number; at: Point }
   /** …and it is down. */
-  | { kind: 'crateLanded'; id: number; at: Point }
+  | { kind: 'crateLanded'; id: number }
   /** A pickup that was awake — thrown by a blast, or fallen out of a downed
    * airship — lies still: stopped dead on dry ground, or at rest on what it came
    * down on. No sound and no dust, its landing slot calling neither

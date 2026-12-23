@@ -105,7 +105,7 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   sinks, 32 a frame for 25 frames, then is gone, and no blast or other
   projectile reaches it while it sinks ([../water.md](../water.md); 0x437D3B).
   The engine tests the map's
-  boxes and the crates at its centre and a pig by the missile's own box of
+  boxes, the crates and the pigs by the missile's own box of
   64, turned to its flight ([shell-contacts.md](shell-contacts.md)), along
   the frame's move in `LOB_STEP` pieces (`lib/game/bodyTouch.ts`,
   `bodyMet`).

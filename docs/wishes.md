@@ -47,6 +47,7 @@ game's. After rc1 is played, each is wanted still or not.
 - **The beats after a blow wait in seconds**, the boots of a dead pig standing one second more. #477, #547
 - **The turn clock stands still for the whole of a blow**, from the button to what it did. #454
 - **The whole battle drops in by parachute** when one pig of it does. #461
+- **The winners celebrate one at a time**, each as the camera comes to it. #1367
 - **Walls are not ladders**: a pig is stopped at a wall tile. #685
 
 ### Camera

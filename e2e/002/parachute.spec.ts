@@ -33,7 +33,8 @@ import {
   DropLift,
   createDrop,
   cutChute,
-  updateDrop
+  fallDrop,
+  landDrop
 } from '../../src/lib/game/parachute'
 import { DRAG_TAU } from '../../src/lib/game/locomotion'
 
@@ -106,6 +107,12 @@ test('no other shipped map drops a computer pig in a one-player game', () => {
   expect(built).toEqual(['MEDIX', 'MEDIX'])
 })
 
+/** One step of a pig's fall onto open ground at 0. */
+const stepOnto = (drop: ReturnType<typeof createDrop>): void => {
+  fallDrop(drop, 1 / 60)
+  if (drop.y >= 0) landDrop(drop, 0)
+}
+
 test('the descent settles at the parachute force, not the falling one', () => {
   // The canopy's own terminal, solved: the force pulls (50 − v)/51 a frame
   // and the integrator drags v/128, so a steady descent is where the two
@@ -120,7 +127,7 @@ test('the descent settles at the parachute force, not the falling one', () => {
   let frames = 0
   let fastest = 0
   while (!drop.landed && frames < 60 * 60) {
-    updateDrop(drop, 0, 1 / 60)
+    stepOnto(drop)
     fastest = Math.max(fastest, drop.vy)
     frames++
   }
@@ -150,7 +157,7 @@ test('cutting the canopy hands the pig back to gravity', () => {
     let fastest = 0
     while (!drop.landed && frames < 60 * 60) {
       if (cutAfter !== null && frames === cutAfter) cutChute(drop)
-      updateDrop(drop, 0, 1 / 60)
+      stepOnto(drop)
       fastest = Math.max(fastest, drop.vy)
       frames++
     }

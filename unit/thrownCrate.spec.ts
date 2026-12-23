@@ -21,9 +21,12 @@ import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { BREAK_EFFECT } from '../src/lib/game/effects'
 import { die } from '../src/lib/game/health'
+import { MAX_SLOTS } from '../src/lib/game/inventory'
 import { ObstacleField, orientedOf } from '../src/lib/game/obstacles'
 import type { Vec } from '../src/lib/game/orientedBox'
+import { DropLift } from '../src/lib/game/parachute'
 import { pigBoxOn } from '../src/lib/game/pigBox'
 import type { Point } from '../src/lib/game/pose'
 import { stepProp, wakeProp } from '../src/lib/game/propBody'
@@ -77,15 +80,15 @@ interface Field {
 const FLAT: Parameters<typeof terrain>[0] = () => 0
 
 /** Two sides far from the middle of the map, over flat ground at 0 unless `shape`
- * says how high it is, up-positive. */
-const field = (objects: MapObject[], tile: Parameters<typeof terrain>[1] = () => ({}), shape = FLAT): Field => {
+ * says how high it is, up-positive; ABLE comes down under a canopy given a `drop`. */
+const field = (objects: MapObject[], tile: Parameters<typeof terrain>[1] = () => ({}), shape = FLAT, drop?: DropLift): Field => {
   const game = new Game({
     players: [
       { name: 'OURS', pigNames: ['ABLE', 'BAKER'] },
       { name: 'THEIRS', pigNames: ['CHARLIE', 'DOG'] }
     ],
     spawns: [
-      { x: 9000, z: 9000, body: NO_BODY },
+      { x: 9000, z: 9000, body: NO_BODY, drop },
       { x: 10000, z: 9000, body: NO_BODY },
       { x: 9000, z: -9000, body: NO_BODY },
       { x: 10000, z: -9000, body: NO_BODY }
@@ -96,7 +99,7 @@ const field = (objects: MapObject[], tile: Parameters<typeof terrain>[1] = () =>
   const events: BattleEvent[] = []
   bus.on((event) => events.push(event))
   const engine = createEngine({
-    world: { game, blocks: terrainBlocks(shape, tile), terrainArt: [], objects, clips: [], skeleton: [], map: 'SPEC', parachutes: false },
+    world: { game, blocks: terrainBlocks(shape, tile), terrainArt: [], objects, clips: [], skeleton: [], map: 'SPEC', parachutes: drop !== undefined },
     bus,
     onChanged: () => {},
     query: terrain(shape, tile)
@@ -509,6 +512,42 @@ test('a crate whose canopy was cut is thrown out of the air', { tag: '@nodata' }
   const rest = restOf(one, CRATE)
   expect(rest.x).toBeGreaterThan(200)
   expectOnTheGround(rest)
+})
+
+test('#932 R2: a crate past its canopy is thrown by a blast, with the puff and the thud of its first touch', { tag: '@nodata' }, () => {
+  const one = field([crateAt(CRATE, 0, 0)])
+  one.engine.airDrops.send(CRATE, -HALF, 2560)
+  one.until(() => one.events.some((event) => event.kind === 'crateCut'))
+  // The canopy goes as any breakable does, in effect 0x3E (0x48D909..0x48D963).
+  const [descent] = one.engine.airDrops.live()
+  const [smoke] = one.engine.effects.all()
+  expect(smoke).toMatchObject({ at: { x: 0, y: descent.drop.y, z: 0 }, brewing: BREAK_EFFECT.clouds })
+  expect(one.events.some((event) => event.kind === 'crateThud')).toBe(false)
+  // exe: 0x46618D — the pointer to its canopy is 0, which the sweep's gate reads
+  // (0x40A2C8); 0x40A296 → 0x4665B1 — the blast's contact is a touch.
+  const { y } = descent.drop
+  shoved(one, CRATE, 50, 0, 0)
+  expect(one.events).toContainEqual({ kind: 'crateThud', id: CRATE, at: { x: 0, y, z: 0 } })
+  expectOnTheGround(restOf(one, CRATE))
+  expect(one.events.filter((event) => event.kind === 'crateThud')).toHaveLength(1)
+})
+
+test('#932 R2: a pig with a full kit takes a falling crate at its first touch, and leaves one touched before', { tag: '@nodata' }, () => {
+  for (const touched of [false, true]) {
+    const one = field([crateAt(CRATE, 9000, 9000)], undefined, FLAT, DropLift.Pass)
+    const [able] = one.game.players[0].pigs
+    able.carrying = Array.from({ length: MAX_SLOTS }, (_, slot) => ({ skill: slot + 100, amount: 1 }))
+    // Let go over a pig under its own canopy, the crate falls past it once its own is gone.
+    one.engine.airDrops.send(CRATE, able.position.y, 1200)
+    if (touched) one.engine.airDrops.touched(CRATE)
+    one.until(() => one.engine.airDrops.falling() === 0)
+    expect(one.engine.dropIn.running()).toBe(true)
+    // exe: 0x4665B1, 0x466690 — the flag up, no kit is asked and the crate is gone;
+    // 0x466851..0x466880 — the flag down, a full kit gets nothing.
+    expect(one.engine.scenery.remaining()).toHaveLength(touched ? 1 : 0)
+    expect(one.events.some((event) => event.kind === 'crateLanded')).toBe(touched)
+    expect(one.events.filter((event) => event.kind === 'crateThud')).toHaveLength(1)
+  }
 })
 
 test('the computer is told where a thrown crate lies', { tag: '@nodata' }, () => {
