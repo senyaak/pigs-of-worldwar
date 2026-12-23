@@ -136,25 +136,33 @@ test('#807 R1: a stage builds in its own parent\'s slot, and none after it goes 
 
 test('#807 R1: the walk goes on behind an effect destroyed ahead of it', { tag: '@nodata' }, () => {
   const field = createEffectField(seeded(1))
-  // Five jets on its third frame (`effects/rows.md`, § Row 1).
-  field.blast(at(0), 0x52)
+  // A bazooka's: a cloud and a burst on its first frame, five jets on its third
+  // (`effects/rows.md`, § Row 1). Behind it TNT's: a cloud, a ring and a burst on its
+  // first, another burst on its third (§ Row 15).
+  field.blast(at(0), 0x53)
+  field.blast(at(100), 0x59)
   field.update(FRAME_SECONDS)
   field.update(FRAME_SECONDS)
-  // Itself, the cloud and the burst of its first; the numbers, which stay; and four that
-  // build nothing. The fan's five so take the first three slots, the walk's next among
-  // them, and two of the four.
-  expect(field.all()).toHaveLength(3)
+  const seen = (): [number, string, number][] =>
+    field
+      .all()
+      .filter((one) => one.number === null)
+      .map((one) => {
+        const what = one.life !== null ? 'parent' : one.jets.length > 0 ? 'jet' : one.rings.length > 0 ? 'ring' : 'smoke'
+        return [one.at.x, what, one.frame]
+      })
+  expect(seen()).toHaveLength(7)
   numbers(field, 43)
-  for (let i = 0; i < 4; i++) field.streamer(at(100 + i))
   field.update(FRAME_SECONDS)
-  // exe: 0x4A7EA5 — the walk's saved next moves on when that very object is unlinked, so
-  // every one that is left is updated in this frame, and once.
-  expect(field.all().filter((one) => one.number === null).map(({ at, frame }) => [at.x, frame])).toEqual([
-    [102, 1],
-    [103, 1],
-    ...Array(5).fill([0, 1])
+  // The five jets are given the slots of the bazooka's own parent, of the TNT, which the
+  // walk was to go to next, and of the first three children.
+  // exe: 0x4A7EA5 — the saved next moves on when that very object is unlinked: the TNT is
+  // not updated, and never builds its second burst, and what is left is, once: its third.
+  expect(seen()).toEqual([
+    [100, 'ring', 3],
+    [100, 'smoke', 3],
+    ...Array(5).fill([0, 'jet', 1])
   ])
-  for (const one of field.all()) expect(one.frame).toBe(1)
 })
 
 test('#807 R1: a thrower of streamers with too few slots loses one of them', { tag: '@nodata' }, () => {
@@ -284,7 +292,8 @@ test('#807 R1: the water finishes the next on a chain when the one before it wen
   frame(pack)
   // The jet is out; its smoke is ahead of the let-go pack's trail.
   expect(ids()).toEqual([0x22, 0x14])
-  darts(field, 0, 50 - field.all().length + 1)
+  // One more than there is room for, of a kind that builds nothing in its turn.
+  for (let left = 51 - field.all().length; left > 0; left--) field.streamer(at(0))
   expect(ids()).toEqual([0x14])
   frame({ ...pack, sinking: true })
   // exe: 0x489B93 — a destroyed effect is off the chain, so the first the water finds on it

@@ -178,13 +178,14 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
     return link(one, carrier, art, (at) => hangPoint(at, hang.behind, one.heading))
   }
 
-  /** The pack's exhaust: the jet, and the smoke its Init builds at the same offset — the
-   * jet kept by then, so that the smoke is never given its slot (0x488CFD, 0x488D07). */
+  /** The pack's exhaust: the jet, and the smoke its Init builds at the same offset. The
+   * jet is kept by then, so the smoke is never given its slot (0x488CFD, 0x488D07), and
+   * where there is no slot for the jet there is none for the smoke. */
   const hangExhausts = (one: Followed, carrier: Carrier): void => {
     const launched = Math.atan2(one.launch.x, one.launch.z)
     const seat = (at: Point): Point => exhaustAt(at, launched)
     for (const id of [ExhaustId.Jet, ExhaustId.Smoke]) {
-      if (link(one, carrier, () => ({ exhaust: hangExhaust(id, seat(carrier.at), random) }), seat) === null) return
+      link(one, carrier, () => ({ exhaust: hangExhaust(id, seat(carrier.at), random) }), seat)
     }
   }
 

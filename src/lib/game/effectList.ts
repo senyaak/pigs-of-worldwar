@@ -92,8 +92,8 @@ export function createEffectList(random: Random): EffectList {
      * converted.
      *
      * What a pig let go since the last walk, and what a press made, takes its first step in
-     * this one, at its place behind everything older, and counts its frames from there. What hangs on a
-     * projectile is owed its projectile's frames instead (`HungEffect.due`).
+     * this one, at its place behind everything older, and counts its frames from there.
+     * What hangs on a projectile is owed its projectile's frames instead (`HungEffect.due`).
      */
     owe(delta) {
       const frames = delta / FRAME_SECONDS
