@@ -9,19 +9,15 @@
 // (0x486D1A), tinted and added as the library does it (three/puffSprite.ts).
 // This file is the sprite pool and nothing else.
 //
-// Kept beside the scene and not in the engine's list of effects: nothing in the
-// battle waits for a marker, and WHERE it goes is the engine's (`targetPlaced`).
-// Its rolls take the renderer's own `Math.random`, so drawing never shifts the
-// battle's stream.
+// The rings are the entries of the engine's list that have one (the snapshot's
+// `effects`).
 //
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
-import { FRAME_SECONDS } from '../../../lib/game/ballistics'
+import type { Effect } from '../../../lib/game/effects'
 import type { Mote } from '../../../lib/game/motes'
 import type { Point } from '../../../lib/game/pose'
-import { advanceMarker, markerSpent, placeMarker } from '../../../lib/game/targetMarker'
-import type { TargetMarker } from '../../../lib/game/targetMarker'
 import type { TimImage } from '../api'
 import { moteGlow } from './moteSprite'
 import { buildPuffMap, buildPuffMaterial, tintPuff } from './puffSprite'
@@ -36,14 +32,10 @@ export interface DrawnMarkerPuff {
 }
 
 export interface TargetMarkerArt {
-  /** A target was put down here: the marker is made where it stands. */
-  place(at: Point): void
-  /** Step whichever exe frames have come due and lay the sprites out. Once a
-   * frame. */
-  draw(delta: number): void
-  /** Lay them out as they are, or as if none were up: a paint check's two
-   * draws of one frozen world. The next `draw` shows them again. */
-  paint(live: boolean): void
+  /** Lay out the markers of exactly these effects and hide the rest; with none, the
+   * picture has none. Once a frame, and a paint check's two draws of one frozen world
+   * (e2e/002/target-marker.spec.ts). */
+  draw(effects: readonly Effect[]): void
   /** Every particle the last layout put up. */
   drawn(): readonly DrawnMarkerPuff[]
   dispose(): void
@@ -52,12 +44,9 @@ export interface TargetMarkerArt {
 /** `art` is `ptp1` out of `EXPLTIMS.MAD`; null is a battle that failed to load
  * it, which draws no marker rather than anything standing in for one. */
 export function createTargetMarkerArt(root: THREE.Object3D, art: TimImage | null): TargetMarkerArt {
-  const markers: TargetMarker[] = []
   const sprites: THREE.Sprite[] = []
   const map = art ? buildPuffMap(art) : null
   let drawn: DrawnMarkerPuff[] = []
-  /** Exe frames owed and not stepped yet. */
-  let carry = 0
 
   const spriteAt = (map: THREE.Texture, i: number): THREE.Sprite => {
     while (sprites.length <= i) {
@@ -68,16 +57,16 @@ export function createTargetMarkerArt(root: THREE.Object3D, art: TimImage | null
     return sprites[i]
   }
 
-  const layout = (live: boolean): void => {
-    let n = 0
-    drawn = []
-    if (live && map) {
-      for (const marker of markers) {
-        for (const ring of marker.rings) {
-          for (const one of ring.motes) {
+  return {
+    draw(effects) {
+      let n = 0
+      drawn = []
+      if (map !== null) {
+        for (const { marker } of effects) {
+          if (marker === null) continue
+          for (const one of marker.motes) {
             const shown = moteGlow(one)
-            // A ring's particles are kept about the marker's point.
-            const at = { x: marker.at.x + shown.x, y: marker.at.y + shown.y, z: marker.at.z + shown.z }
+            const at = { x: shown.x, y: shown.y, z: shown.z }
             const sprite = spriteAt(map, n++)
             sprite.visible = true
             sprite.position.set(at.x, at.y, at.z)
@@ -87,24 +76,8 @@ export function createTargetMarkerArt(root: THREE.Object3D, art: TimImage | null
           }
         }
       }
-    }
-    for (let rest = n; rest < sprites.length; rest++) sprites[rest].visible = false
-  }
-
-  return {
-    place(at) {
-      markers.push(placeMarker(at, Math.random))
+      for (let rest = n; rest < sprites.length; rest++) sprites[rest].visible = false
     },
-    draw(delta) {
-      carry += delta / FRAME_SECONDS
-      while (carry >= 1) {
-        carry -= 1
-        for (const marker of markers) advanceMarker(marker, Math.random)
-        for (let i = markers.length - 1; i >= 0; i--) if (markerSpent(markers[i])) markers.splice(i, 1)
-      }
-      layout(true)
-    },
-    paint: layout,
     drawn: () => drawn,
     dispose() {
       for (const sprite of sprites) {
@@ -113,7 +86,6 @@ export function createTargetMarkerArt(root: THREE.Object3D, art: TimImage | null
       }
       map?.dispose()
       sprites.length = 0
-      markers.length = 0
       drawn = []
     }
   }

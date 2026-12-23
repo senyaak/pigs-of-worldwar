@@ -22,12 +22,17 @@
 // The marker stands where it was put: effect 5 has no parent, and nothing in
 // either arm moves it after a target that moves.
 //
-// Pure, game space (Y-down), stepped in whole exe frames. A ring's particles
-// are kept about the marker's own point, so the arm's test — below the point
-// or not — is exact; whoever draws them adds the point (three/targetMarkerArt.ts).
+// Each is an entry of the battle's list (lib/game/effectField.ts, `marker`): the 5,
+// and behind it the five 4s. The presses are the fire routine's, ahead of the world's
+// step and run alike on both machines of a network game, so the rolls are the battle's
+// one stream's and the marker is stepped in the step that makes it.
+//
+// Pure, game space (Y-down), stepped in whole exe frames. The point is whole and every
+// roll is too, so the arm's test — below the point or not — is exact.
 
 import { advanceMotes } from './motes'
 import type { Mote, MoteKind } from './motes'
+import { particleAt } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 
@@ -91,15 +96,9 @@ export function ringOffset(i: number): { x: number; z: number } {
   return { x: scale(cos), z: scale(sin) }
 }
 
-/** One ring: its forty particles, about the marker's point. */
+/** One ring: its forty particles. */
 export interface MarkerRing {
   motes: Mote[]
-}
-
-/** The marker: where it was put, and its five rings. */
-export interface TargetMarker {
-  at: Point
-  rings: MarkerRing[]
 }
 
 /** A launch speed, rolled: exe units a frame, up. */
@@ -114,47 +113,42 @@ const tint = (random: Random): [number, number, number] => {
   return [r, g, b]
 }
 
-/** Effect 4's Init: the speed, the tint, then the forty particles. */
-function beginRing(random: Random): MarkerRing {
+/** Effect 4's Init at `at`: the speed, the tint, then the forty particles. */
+function beginRing(at: Point, random: Random): MarkerRing {
   // Up-positive in the exe, so the sign turns on the way into game space.
   const dy = -launch(random)
   const kind: MoteKind = { ...MARKER_PUFF, colour: tint(random) }
   const motes: Mote[] = []
   for (let i = 0; i < RING_PUFFS; i++) {
     const off = ringOffset(i)
-    motes.push({ x: off.x, y: 0, z: off.z, dx: 0, dy, dz: 0, age: 0, kind })
+    motes.push(particleAt(kind, { x: at.x + off.x, y: at.y, z: at.z + off.z }, { x: 0, y: dy, z: 0 }))
   }
   return { motes }
 }
 
-/** The marker made at `at`: effect 5's five children, each rolled in turn. */
-export const placeMarker = (at: Point, random: Random): TargetMarker => {
-  const rings: MarkerRing[] = []
-  for (let k = 0; k < MARKER_RINGS; k++) rings.push(beginRing(random))
-  return { at: { x: at.x, y: at.y, z: at.z }, rings }
-}
+/** The marker's rings made at `at`: effect 5's five children, each rolled in turn. */
+export const placeMarker = (at: Point, random: Random): MarkerRing[] =>
+  Array.from({ length: MARKER_RINGS }, () => beginRing(at, random))
 
 /**
- * One exe frame of every ring: the hop arm first — particle 0 below the point
+ * One exe frame of a ring made at `at`: the hop arm first — particle 0 below the point
  * (larger y, game space) relaunches the whole ring with a new speed and tint
  * (0x48AAB9..0x48AB1C) — then the particle pass, gravity onto the speed, the
  * move, the age, and a particle that reaches 100 gone (0x48A694..0x48A790).
  */
-export function advanceMarker(marker: TargetMarker, random: Random): void {
-  for (const ring of marker.rings) {
-    const first = ring.motes[0]
-    if (first !== undefined && first.y > 0) {
-      const dy = -launch(random)
-      const kind: MoteKind = { ...MARKER_PUFF, colour: tint(random) }
-      for (const one of ring.motes) {
-        one.dy = dy
-        one.kind = kind
-      }
+export function advanceRing(ring: MarkerRing, at: Point, random: Random): void {
+  const first = ring.motes[0]
+  if (first !== undefined && first.y > at.y) {
+    const dy = -launch(random)
+    const kind: MoteKind = { ...MARKER_PUFF, colour: tint(random) }
+    for (const one of ring.motes) {
+      one.dy = dy
+      one.kind = kind
     }
-    ring.motes = advanceMotes(ring.motes, random)
   }
+  ring.motes = advanceMotes(ring.motes, random)
 }
 
-/** Whether it has gone: every ring's particles dead, and each ring finished
- * with them (0x48A796 → 0x48CC80). */
-export const markerSpent = (marker: TargetMarker): boolean => marker.rings.every((ring) => ring.motes.length === 0)
+/** Whether it has gone: its particles dead, and the ring finished with them
+ * (0x48A796 → 0x48CC80). */
+export const ringSpent = (ring: MarkerRing): boolean => ring.motes.length === 0

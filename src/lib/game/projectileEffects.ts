@@ -1,24 +1,26 @@
-// WHAT HANGS ON EACH PROJECTILE: who makes the fuse 0x1D, the droplet's flame 0x23
-// and the trails 0x14..0x17 and 0x1B, when, and what ends them. What one of them
-// lays is lib/game/hungEffect.ts's.
+// WHAT HANGS ON EACH PROJECTILE: who makes the fuse 0x1D, the droplet's flame 0x23, the
+// jetpack's exhaust 0x21 and 0x22 and the trails 0x14..0x17 and 0x1B, when, and what ends
+// them. What one of them lays is lib/game/hungEffect.ts's.
 //
 // `[exe]` Three places make one (the disasm repo):
 //
 // - the projectile's CONSTRUCTOR, last thing it does (0x4323F3,
 //   `weapons/fire/constructor-other-switch.md`, `effects/fuse.md` § The spawn): the
-//   fuse on kinds 52 and 53, the flame on 21 and 22, 0x15 on the grenade family. A
-//   destructor's children get theirs the same way, the mine shell's 0x14 as it makes
+//   fuse on kinds 52 and 53, the flame on 21 and 22, 0x15 on the grenade family, and the
+//   exhaust on 47, 0x21 and, out of its own Init (0x488D58), 0x22. A destructor's children get theirs the same way, the mine shell's 0x14 as it makes
 //   each (0x434A99, 0x434BBD);
 // - the projectile's UPDATE, once, on its second counted frame (0x43674D; the map is
 //   lib/game/trailMap.ts, the frame and the place lib/game/trailHang.ts);
 // - the jetpack's LET-GO, 0x14 on the pack (0x435E1B).
 //
-// And three END one: the first effect of the chain whose parent the projectile is
-// gets `[+0x31]` (0x48CC80), and goes with every puff it has after its next update.
+// And four END one: the FIRST effect of the chain whose parent the projectile is, in the
+// order they were made, gets `[+0x31]` (0x48CC80), and goes with every puff it has after
+// its next update.
 //
-// - WATER, on every kind it douses (0x437E0B..0x437E29) — the pack's exhaust stands
-//   first on the pack's chain and takes it for the trail
-//   (`weapons/jetpack-doused.md`);
+// - WATER, on every kind it douses (0x437E0B..0x437E29);
+// - the LET-GO, before it hangs the trail (0x435DF8..0x435E16): the jet 0x21, whose
+//   smoke 0x22 stays on the pack. So the water finishes 0x21 on a ridden pack, 0x22
+//   on one let go, and never the trail 0x14 (`weapons/jetpack-doused.md`);
 // - the LANDING of kinds 38..41, on the ground (0x437F82..0x437FA0) or on a body
 //   (0x43850A..0x438530). A laid charge's arm goes past that (0x437FA5): its fuse
 //   burns on as it lies there.
@@ -44,6 +46,8 @@ import type { Effect } from './effects'
 import { flameDirection, hangFlameTrail } from './flameTrail'
 import { beginFuse, fuseSeat } from './fuse'
 import type { HungArt, HungEffect, Seat } from './hungEffect'
+import { JETPACK_KIND } from './jetpack'
+import { ExhaustId, exhaustAt, hangExhaust } from './packSmoke'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { TrailId, hangTrail, trailEffect } from './trail'
@@ -106,25 +110,31 @@ export const LANDING_FINISHES: ReadonlySet<ProjectileKind> = new Set([38, 39, 40
 const ageOf = ({ frames, arming }: Pick<Carrier, 'frames' | 'arming'>): number =>
   arming === 0 ? frames : frames - arming - 1
 
+/** One effect on a projectile's chain. */
+interface Link {
+  hung: HungEffect
+  /** Where it stands for a projectile at `at`. */
+  seat: (at: Point) => Point
+}
+
 interface Followed {
   key: Carrier['key']
   /** What the update's map has still to hang on it. */
   due: TrailHang | null
-  /** What hangs on it. */
-  hung: HungEffect | null
-  /** Where that stands for a projectile at `at`. */
-  seat: (at: Point) => Point
+  /** Its chain: what hangs on it and is still in the list, in the order it was made. */
+  chain: Link[]
   /** The frames it had ended when last seen. */
   frames: number
-  /** The way it was sent: the flame's trail lies along it (`flameDirection`). */
+  /** The way it was sent: the flame's trail lies along it (`flameDirection`), and the
+   * pack's exhaust stands off it (`exhaustAt`). */
   launch: Point
   was: Point
   /** The way it moved over the last frame it moved, its matrix's +y. */
   heading: ExeDirection | null
   /** The effects that were in the list when it was made: they stand before it. */
   before: ReadonlySet<Effect>
-  /** Whether something else stands first on its chain for the water to finish. */
-  spared: boolean
+  /** Whether the water has put it out, which finishes one effect and once. */
+  doused: boolean
 }
 
 export function createProjectileEffects(field: HungField, random: Random): ProjectileEffects {
@@ -140,7 +150,15 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
     return field.all().some((effect) => !one.before.has(effect))
   }
 
-  const seatOf = ({ seat }: Followed, { at, velocity }: Carrier): Seat => ({ at: seat(at), velocity: { ...velocity } })
+  const seatOf = ({ seat }: Pick<Link, 'seat'>, { at, velocity }: Carrier): Seat => ({ at: seat(at), velocity: { ...velocity } })
+
+  /** An effect made on `one`: into the battle's list, and at its chain's end
+   * (0x487CEF..0x487D0D). */
+  const link = (one: Followed, carrier: Carrier, art: HungArt, seat: Link['seat']): HungEffect => {
+    const hung = field.hang(art, seatOf({ seat }, carrier))
+    one.chain.push({ hung, seat })
+    return hung
+  }
 
   /** A trail made on `one`. Its first position is taken unturned
    * (lib/game/trailHang.ts); its first update puts it where it belongs. */
@@ -151,9 +169,16 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
         ? { flameTrail: hangFlameTrail(first, flameDirection(one.launch), random) }
         : { trail: hangTrail(trailEffect(hang.effect), first) }
     one.due = null
-    one.seat = (at) => hangPoint(at, hang.behind, one.heading)
-    one.hung = field.hang(art, seatOf(one, carrier))
-    return one.hung
+    return link(one, carrier, art, (at) => hangPoint(at, hang.behind, one.heading))
+  }
+
+  /** The pack's exhaust: the jet, and the smoke its Init builds at the same offset. */
+  const hangExhausts = (one: Followed, carrier: Carrier): void => {
+    const launched = Math.atan2(one.launch.x, one.launch.z)
+    const seat = (at: Point): Point => exhaustAt(at, launched)
+    for (const id of [ExhaustId.Jet, ExhaustId.Smoke]) {
+      link(one, carrier, { exhaust: hangExhaust(id, seat(carrier.at), random) }, seat)
+    }
   }
 
   const follow = (carrier: Carrier): Followed => {
@@ -162,48 +187,56 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
     const one: Followed = {
       key,
       due: hang !== null && !hang.made ? hang : null,
-      hung: null,
-      seat: (where) => ({ ...where }),
+      chain: [],
       frames,
       launch: { ...velocity },
       was: { ...at },
       heading: null,
       before: new Set(field.all()),
-      spared: false
+      doused: false
     }
     followed.set(key, one)
-    if (FUSED_KINDS.has(kind)) {
-      one.seat = fuseSeat
-      one.hung = field.hang({ fuse: beginFuse(fuseSeat(at), random) }, seatOf(one, carrier))
-    } else if (drawsNothing(kind)) {
-      one.hung = field.hang({ flame: beginDropletFlame(at, random) }, seatOf(one, carrier))
-    } else if (hang !== null && hang.made) hangOn(one, carrier, hang)
+    if (FUSED_KINDS.has(kind)) link(one, carrier, { fuse: beginFuse(fuseSeat(at), random) }, fuseSeat)
+    else if (drawsNothing(kind)) link(one, carrier, { flame: beginDropletFlame(at, random) }, (where) => ({ ...where }))
+    else if (kind === JETPACK_KIND) hangExhausts(one, carrier)
+    else if (hang !== null && hang.made) hangOn(one, carrier, hang)
     return one
   }
 
-  /** Its effect is finished: one more update, in this step's walk, and it goes. */
-  const finish = (hung: HungEffect): void => {
+  /** The first effect on its chain is finished: its next update is its last. One that is
+   * already, and has not had that update, still stands first. `due` is whether that
+   * update is this step's, for one finished in the frame its projectile is in. */
+  const finishFirst = (one: Followed, due: boolean): void => {
+    if (one.chain.length === 0) return
+    const [{ hung }] = one.chain
     hung.finished = true
-    hung.due = 1
+    if (due) hung.due = 1
+  }
+
+  /** The frame of the projectile's that has just ended is one for each effect on it: put
+   * where it now is, and owed `ended` updates — a finished one only its last. */
+  const carry = (one: Followed, now: Carrier, ended: number): void => {
+    for (const { hung, seat } of one.chain) {
+      hung.seat = seatOf({ seat }, now)
+      hung.due = hung.finished ? 1 : hung.due + ended
+    }
   }
 
   /** What a projectile that is still there has done since it was last seen. */
   const step = (one: Followed, now: Carrier): void => {
     const ended = now.frames - one.frames
     one.frames = now.frames
+    if (now.sinking && !one.doused) {
+      one.doused = true
+      finishFirst(one, true)
+    }
     if (ended > 0) {
       one.heading = exeDirection(one.was, now.at) ?? one.heading
       one.was = { ...now.at }
-      if (one.hung !== null) {
-        one.hung.seat = seatOf(one, now)
-        one.hung.due += ended
-      }
+      carry(one, now, ended)
     }
-    if (now.sinking) {
-      // Its update goes no further than the sink (0x435F8E..0x43600C): no age, no map.
-      if (one.hung !== null && !one.spared && !one.hung.finished) finish(one.hung)
-      return
-    }
+    // Its update goes no further than the sink (0x435F8E..0x43600C): no age, no map.
+    if (now.sinking) return
     if (one.due !== null && ageOf(now) >= TRAIL_BIRTH_AGE) {
       const reached = standsBefore(one)
       hangOn(one, now, one.due).due = reached ? 1 : 0
@@ -214,14 +247,16 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
     made: (carrier) => void follow(carrier),
     letGo(pack) {
       const one = followed.get(pack.key) ?? follow(pack)
+      // The press comes ahead of the world's step (0x435B90 in the fire routine): the
+      // update that ends the jet is the one of the pack's next frame.
+      finishFirst(one, false)
       hangOn(one, pack, PACK_TRAIL)
-      one.spared = true
     },
     landed(carrier) {
       const one = followed.get(carrier.key)
-      if (!LANDING_FINISHES.has(carrier.kind) || one === undefined || one.hung === null) return
-      one.hung.seat = seatOf(one, carrier)
-      finish(one.hung)
+      if (!LANDING_FINISHES.has(carrier.kind) || one === undefined) return
+      for (const { hung, seat } of one.chain) hung.seat = seatOf({ seat }, carrier)
+      finishFirst(one, true)
     },
     behind(key) {
       const one = followed.get(key)
@@ -236,14 +271,17 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
         const carrier = now.get(one.key)
         if (carrier !== undefined) {
           step(one, carrier)
+          // One whose last update is owed is out of the list after this step's walk.
+          one.chain = one.chain.filter(({ hung }) => !hung.finished || hung.due === 0)
           continue
         }
         followed.delete(one.key)
         // Gone in this frame, and the parent is not found from it on (0x48A5FB) — but
         // one that landed was still there for the update that finishes its trail.
-        if (one.hung !== null && !one.hung.finished) {
-          one.hung.seat = null
-          one.hung.due = 1
+        for (const { hung } of one.chain) {
+          if (hung.finished && hung.due > 0) continue
+          hung.seat = null
+          hung.due = 1
         }
       }
     }

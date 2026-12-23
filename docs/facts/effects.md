@@ -252,7 +252,7 @@
   everything the pigs' updates make in that step, the smoke included, and both take
   their first step in that same step.
 - `[gap]` **The remake's landing comes an engine step late, or behind the smoke**
-  ([#1658](https://github.com/senyaak/pigs-of-worldwar/issues/1658)). A thrown or
+  ([#1683](https://github.com/senyaak/pigs-of-worldwar/issues/1683)). A thrown or
   falling pig other than the acting one lands in `tumbles.update`, and a jetpack's
   pilot under a canopy in `jetpack.update`, both after `effects.owe`
   (`lib/game/engine.ts`): the puff is drawn once as it was made, at age 0, and first
@@ -261,18 +261,48 @@
   step's smoke, and that step is the one after the touch (`answerContact`,
   `lib/game/battle/flight.ts`). A drop-in's is made in `battle.update` too, behind the
   smoke. The ring, in all of them, waits a whole exe frame for its first step.
+- **What a press of FIRE makes is made before the world's step, and is stepped in it.**
+  `[exe]` The fire routine 0x48FCA0 runs at 0x47FB35, ahead of the step 0x4A8930 at
+  0x47FBD4. Two presses make an effect: a target put down makes the marker, effect 5,
+  whose Init builds the five 4s behind it, each rolling its speed and tint as it is made
+  (0x493A4F, 0x494009; `effects/marker.md`; [weapons/homing-missile.md](weapons/homing-missile.md)),
+  and a let-go makes the dark puff, effect 6, before it touches the pack (0x435C7F;
+  [weapons/jetpack.md](weapons/jetpack.md)). Neither maker asks who is watching: the
+  routine is the game's, run alike on every machine of a network game, so the marker is
+  the battle's, not one player's picture. A HIDE decoy that passed a left-over on goes in
+  an effect 6 too (0x48D8D3), and so does the first touch of a crate sent down under a
+  canopy (0x4663CD the ground's, 0x46661E a body's; [thrown-crate.md](thrown-crate.md)).
+  `marker` and `dark` in `lib/game/effectField.ts`, off the
+  engine's own events; `unit/pressEffects.spec.ts`.
+- `[gap]` **A press's effect stands behind the smoke the pigs let go in that step**, and
+  its rolls come after theirs: the exe's press is over before any pig is updated, and
+  `hurtSmoke.update` runs ahead of `battle.update`, which reads the press
+  (`lib/game/engine.ts`; the same order as a landing's,
+  [#1683](https://github.com/senyaak/pigs-of-worldwar/issues/1683)).
+- `[gap]` **A dropped crate's puff comes a step late and out of its place**
+  ([#1683](https://github.com/senyaak/pigs-of-worldwar/issues/1683)). The exe makes it in
+  the contact pump, ahead of the walk that then steps it (0x4A8955, 0x4A895A), and a
+  canopy still up is only marked finished there (0x46630C, 0x4665CA), to burst in its own
+  turn of that walk, behind the puff. Here a crate's fall runs after `effects.walk`
+  (`lib/game/engine.ts`), so the puff of its touch on the ground stands behind that step's
+  effects and first steps in the next one, and a canopy that goes with the touch bursts
+  ahead of the puff (`lib/game/airDrop.ts`, `firstTouch`).
 - **What hangs on a projectile stands in the one list too, and follows it.** `[exe]`
-  A laid charge's fuse 0x1D, a fire-rain droplet's flame 0x23 and the trails 0x14..0x17
-  and 0x1B are parented effects (0x487620): each update looks the projectile up, puts
+  A laid charge's fuse 0x1D, a fire-rain droplet's flame 0x23, the jetpack's exhaust 0x21
+  and 0x22 and the trails 0x14..0x17 and 0x1B are parented effects (0x487620): each
+  update looks the projectile up, puts
   the effect back on it (0x48A5E1, 0x48A62D) and only then lays what it lays; the
   projectile gone, the effect parks where it was and ages out (0x48A607). Three makers:
   the projectile's constructor, last of all (0x4323F3: the fuse on kinds 52 and 53, the
-  flame on 21, 0x15 on the grenades), its update once, at the age of two (0x43674D;
+  flame on 21, 0x15 on the grenades, 0x21 on the jetpack's pack, whose Init builds 0x22
+  behind it, 0x488D58), its update once, at the age of two (0x43674D;
   [weapons/trails.md](weapons/trails.md)), and the jetpack's let-go (0x435E1B). Water
   finishes the first effect on whatever it douses (0x437E0B..0x437E29), and the landing
   of kinds 38..41, the mines, the one on them (0x437F82..0x437FA0,
   0x43850A..0x438530): a finished effect has its next update and goes with all it had up
-  (0x48CC80, 0x4A8985). Nothing at the end of a turn touches them.
+  (0x48CC80, 0x4A8985). So does the let-go, ahead of hanging the trail
+  (0x435DF8..0x435E16): it takes the jet 0x21, and water after it the smoke 0x22. Nothing
+  at the end of a turn touches them.
   `lib/game/projectileEffects.ts` makes, moves and ends them, `lib/game/hungEffect.ts`
   steps them, off the battle's one stream, and the renderer only draws;
   `unit/projectileEffects.spec.ts`, `unit/projectileEffectsBattle.spec.ts`. An effect
@@ -280,7 +310,7 @@
   (`lib/game/carriers.ts`), and goes by the battle's frames once the projectile is gone.
 - **Each of those has room for so many particles, and what comes over is not laid.**
   `[exe]` The count table (0x487D34..0x488088) gives 0x14 and 0x15 thirty, 0x16 fifteen,
-  0x17 six, 0x1B sixty, 0x23 forty and 0x1D one; a spawn is refused by itself at the
+  0x17 six, 0x1B sixty, 0x21 a hundred and twenty, 0x22 ninety, 0x23 forty and 0x1D one; a spawn is refused by itself at the
   count (0x48A91C..0x48A923), its setter and its rolls with it, and otherwise takes the
   first dead slot (0x48A890). `lib/game/particleSlots.ts`; `unit/trail.spec.ts`.
 - `[exe]` **A burst's children are made one after another behind its blast**: a
@@ -309,7 +339,8 @@
   leaves out a parent with nothing more to let go, and the last frame of a cloud, a
   burst or a jet that was first stepped a frame late, and everything a pig lets go,
   or a smoking one would hold its turn for seconds, and what hangs on a projectile,
-  which is waited on itself (`waitedOn`, `lib/game/effects.ts`). A ring is counted to
+  which is waited on itself, and a target marker and a dark puff (`waitedOn`,
+  `lib/game/effects.ts`). A ring is counted to
   its end, so one stepped on its birth frame is waited for a frame less: a landing's has its puff behind it and holds five
   frames, and only a ring with no puff and nothing else behind it, a clip's thud for
   one, holds six. `unit/effectWalk.spec.ts` holds each effect's frames.

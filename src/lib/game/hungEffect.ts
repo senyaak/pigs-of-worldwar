@@ -1,5 +1,5 @@
 // AN EFFECT HUNG ON A PROJECTILE: a laid charge's fuse 0x1D, a fire-rain droplet's
-// flame 0x23, and the trails 0x14..0x17 and 0x1B.
+// flame 0x23, the jetpack's exhaust 0x21 and 0x22, and the trails 0x14..0x17 and 0x1B.
 //
 // `[exe]` Each is made by the parented constructor 0x487620, which keeps the
 // projectile in `[+0xC4]`, and every update looks it up on the projectiles' list
@@ -15,8 +15,8 @@
 //
 // Which projectile carries which, and who finishes it, is
 // lib/game/projectileEffects.ts. What each one lays is its own module's: fuse.ts,
-// dropletFlame.ts, trail.ts, flameTrail.ts. An entry of the battle's list has one of
-// these in `Effect.hung` (lib/game/effects.ts).
+// dropletFlame.ts, packSmoke.ts, trail.ts, flameTrail.ts. An entry of the battle's list
+// has one of these in `Effect.hung` (lib/game/effects.ts).
 //
 // Pure, game space (Y-down), stepped in whole exe frames.
 
@@ -28,6 +28,8 @@ import { FUSE_TRAIL, advanceFuse, fuseSpent } from './fuse'
 import type { Fuse } from './fuse'
 import { liveCount, liveMotes } from './particleSlots'
 import type { Mote } from './motes'
+import { ExhaustId, advanceExhaust } from './packSmoke'
+import type { Exhaust } from './packSmoke'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { TrailId, advanceTrail } from './trail'
@@ -40,8 +42,13 @@ export interface Seat {
   velocity: Point
 }
 
-/** What hangs, one of the four. */
-export type HungArt = { fuse: Fuse } | { flame: DropletFlame } | { trail: Trail } | { flameTrail: FlameTrail }
+/** What hangs, one of the five. */
+export type HungArt =
+  | { fuse: Fuse }
+  | { flame: DropletFlame }
+  | { exhaust: Exhaust }
+  | { trail: Trail }
+  | { flameTrail: FlameTrail }
 
 export interface HungEffect {
   art: HungArt
@@ -59,12 +66,14 @@ export interface HungEffect {
 export const hungId = (art: HungArt): number => {
   if ('fuse' in art) return FUSE_TRAIL.id
   if ('flame' in art) return DROPLET_FLAME_ID
+  if ('exhaust' in art) return art.exhaust.id
   return 'trail' in art ? art.trail.effect.id : art.flameTrail.effect.id
 }
 
 /** The hung ids the pool KEEPS: a new effect that finds the pool full takes the slot
- * of the oldest that is not one of these (`effects/pool.md`). */
-const KEPT: ReadonlySet<number> = new Set([TrailId.Flame, DROPLET_FLAME_ID])
+ * of the oldest that is not one of these (`effects/pool.md`). The exhaust's jet is one,
+ * by its Init's call at 0x488CFD, and its smoke is not. */
+const KEPT: ReadonlySet<number> = new Set([TrailId.Flame, ExhaustId.Jet, DROPLET_FLAME_ID])
 
 /** Whether the pool keeps it. */
 export const hungKept = (art: HungArt): boolean => KEPT.has(hungId(art))
@@ -74,6 +83,7 @@ export function advanceHung({ art, seat }: HungEffect, random: Random): void {
   const at = seat === null ? null : seat.at
   if ('fuse' in art) advanceFuse(art.fuse, at, random)
   else if ('flame' in art) advanceDropletFlame(art.flame, at, random)
+  else if ('exhaust' in art) advanceExhaust(art.exhaust, seat, random)
   else if ('trail' in art) advanceTrail(art.trail, at, random)
   else advanceFlameTrail(art.flameTrail, at, seat === null ? null : seat.velocity, random)
 }
@@ -83,6 +93,7 @@ export function hungSpent({ art, finished }: HungEffect): boolean {
   if (finished) return true
   if ('fuse' in art) return fuseSpent(art.fuse)
   if ('flame' in art) return dropletFlameSpent(art.flame)
+  if ('exhaust' in art) return liveCount(art.exhaust.slots) === 0
   return liveCount('trail' in art ? art.trail.slots : art.flameTrail.slots) === 0
 }
 

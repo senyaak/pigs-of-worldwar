@@ -349,8 +349,8 @@ test('a battle that will not load ends its action as failed, not refused', async
 
 test('a battle that fails between two of its pieces lets go of them, and the next one opens', async () => {
   // failures.md, "Kinds of failure"; issue #1492 R3: "what was made is let go,
-  // and nothing goes on building". A canvas that will not paint is the jetpack's
-  // smoke not made (three/jetpackArt.ts), with the ground and the squads up.
+  // and nothing goes on building". A canvas that will not paint is the blasts'
+  // art not made (three/effects.ts, `createEffectArt`), with the ground and the squads up.
   const realEnv = path.join(ROOT, 'real.env')
   writeFileSync(realEnv, `GAME_DIR=${GAME_DIR}\n`)
   const expected = /^\[failure\] opening CAMP: no paint$/
