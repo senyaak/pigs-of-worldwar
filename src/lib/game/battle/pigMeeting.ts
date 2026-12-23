@@ -32,14 +32,13 @@
 
 import { approachOf } from '../approach'
 import type { Approach } from '../approach'
-import { BOUNCE_CUTOFF, FREE } from '../ballistics'
+import { BOUNCE_CUTOFF } from '../ballistics'
 import type { Velocity as Motion } from '../ballistics'
 import { contactNormal } from '../boxContact'
 import { LANDS_ON } from '../canopyContact'
 import { landedOn } from '../canopyLanding'
 import type { Pig } from '../game'
 import { answerLanding, answerPlain } from '../landing'
-import { liftClear } from '../liftClear'
 import { knock } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
 import { bodiesOverlap } from '../obstacles'
@@ -50,7 +49,7 @@ import { OFF_A_PIG_SPEED, flingVelocity } from '../tumble'
 import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
 import { fling, flightOf } from './flight'
-import { InTheAir, touchObject } from './flightTouch'
+import { InTheAir, stop, touchObject } from './flightTouch'
 import { throwOff, touchDue } from './homeThrow'
 
 /** The bearings the throw off a head is rolled over, one way only: `rand & 0xFF`
@@ -115,19 +114,6 @@ const respond = (flight: LocomotionState, { theirs, normal }: Contact): void => 
   )
   moveAt(flight, own)
   moveAt(theirs, other)
-}
-
-/** Stopped on the other's head, and lifted clear of it and of everything else: what
- * `Pig::Land` and the settle both end in (0x4709E1, 0x4715C2). */
-const stop = (core: BattleCore, pig: Pig, flight: LocomotionState): void => {
-  const out = outOfPhysics(core)
-  const others = core.everyone().filter((other) => other !== pig && !out(other))
-  const { x, y, z } = pig.position
-  const touching = (footY: number): boolean =>
-    others.some((other) => bodiesOverlap({ x, y: footY, z }, other.position)) ||
-    core.scenery.obstacles.blocks(x, z, footY, 0)
-  pig.position = { x, y: liftClear(touching, y), z }
-  flight.bounciness = FREE
 }
 
 /**
