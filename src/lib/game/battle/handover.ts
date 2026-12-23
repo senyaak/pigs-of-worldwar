@@ -472,6 +472,9 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   state.mullSeconds = 0
   state.lastOrder = null
   state.lateDroppable = false
+  state.replan = null
+  state.armOwed = false
+  state.askedOn = null
   state.machineTurn = computer(game.players.indexOf(game.currentPlayer))
   emit({ kind: 'cameraReset' })
 }

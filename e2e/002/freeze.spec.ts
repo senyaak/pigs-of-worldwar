@@ -49,7 +49,7 @@ const passing = (game: Game, asked: AiFacts[]): BrainPort => {
     ask(facts) {
       asked.push(facts)
       // A pass is no plan: nothing for the late drop to cut.
-      answer = { order: passOrder(game.currentPig.holding), thought: null, lateDroppable: false }
+      answer = { order: passOrder(game.currentPig.holding), thought: null, lateDroppable: false, replan: null }
     },
     answer() {
       const given = answer

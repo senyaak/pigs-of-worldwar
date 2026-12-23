@@ -113,9 +113,8 @@ strays is [computer-aim.md](computer-aim.md).
   (0x445A34..0x445ADF, 0x4455F9..0x4456A0, 0x444D16..0x444D66,
   0x4460EF..0x446165; `ai/shot-arm.md` § Where the shot is aimed,
   `ai/executor-arms.md` § The arms). `lib/game/grunt.ts`, `bodyOf`, pinned by
-  `unit/grunt.spec.ts` (#830). `[gap]` The exe also makes the plan again, of
-  the same kind, when the target has moved before its arm runs
-  (0x444134..0x444237): [#1012](https://github.com/senyaak/pigs-of-worldwar/issues/1012).
+  `unit/grunt.spec.ts` (#830). A target that has moved by then has the plan made
+  again first ([computer-plan.md](computer-plan.md) § When the target has moved).
 - `[exe]` **A target that dies in the computer's turn is kept.** Nothing of
   the turn reads its target's state but the friend test on an empty list and
   the tests for a pig inside, so the pig goes on with the plan it holds
