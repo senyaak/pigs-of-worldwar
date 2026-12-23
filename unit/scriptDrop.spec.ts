@@ -49,7 +49,7 @@ const SUPER_TNT_BYTE = 67
 const DROP_AT = { x: 10001, z: 505 }
 
 const pigAt = (x: number, z: number): Pig =>
-  ({ id: 0, health: 50, medals: 0, carrying: [], holding: null, body: NO_BODY, position: { x, y: 0, z } }) as unknown as Pig
+  ({ id: 0, health: 50, medals: 0, carrying: [], holding: null, body: NO_BODY, position: { x, y: GROUND, z } }) as unknown as Pig
 
 /** One canopy drop the scenery asked for (lib/game/airDrop.ts, `send`). */
 interface Sent {
