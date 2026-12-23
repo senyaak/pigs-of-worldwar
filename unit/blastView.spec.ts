@@ -112,7 +112,8 @@ test('R1: the blast takes the camera close and low behind where the pig stood', 
     aloft: () => false,
     motion: () => ({ vx: 0, vy: 0, vz: 0 }),
     walkingHome: () => false,
-    inside: () => false
+    inside: () => false,
+    pressCut: () => null
   })
   expect(camera.open()).toBe(false)
   camera.blast(sapper)
@@ -151,7 +152,8 @@ const suicide = (): { sapper: Pig; pose: { camera: Spot; yaw: number; pitch: num
     aloft: () => false,
     motion: () => ({ vx: 0, vy: 0, vz: 0 }),
     walkingHome: () => false,
-    inside: () => false
+    inside: () => false,
+    pressCut: () => null
   })
   camera.blast(sapper)
   const pose = camera.pose()
@@ -402,7 +404,8 @@ test('R4: the aim-view key turns the battle’s blast camera with the walk keys'
     aloft: () => false,
     motion: () => ({ vx: 0, vy: 0, vz: 0 }),
     walkingHome: () => false,
-    inside: () => false
+    inside: () => false,
+    pressCut: () => null
   })
   camera.blast(sapper)
   const before = camera.pose()

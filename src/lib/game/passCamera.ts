@@ -13,7 +13,10 @@
 //   the line in front of the body, at the height the cut gave it, the body
 //   sliding up the picture — out to 9200 and no further, until the next pig of
 //   the pass or the next turn;
-// - the next dead pig gets the cut and the backing off from the start.
+// - the next dead pig gets the cut and the backing off from the start;
+// - a pause that ends over a dead pig cuts once more, as far out as the camera
+//   was aiming to stand, and the backing off goes on from there
+//   (`frontend/pause-camera.md`; `cutAgain`).
 //
 // One settled step, in the handler's order: a target point 25 above the camera,
 // the look point a third of the way to the body, the extra distance 20 longer,
@@ -40,7 +43,7 @@
 import { heldOffGround, probeElevation, wholeSpot } from './cameraProbe'
 import type { ProbeMemo } from './cameraProbe'
 import type { Pig } from './game'
-import { stepLook } from './handLook'
+import { NO_LOOK, stepLook } from './handLook'
 import type { GroundAt, Spot } from './pressCamera'
 import { CUT_RANGE, cutSpot } from './subjectCut'
 import { bearingPitch, distance, ftol, rotate, spring, swing, turn, word } from './targetView'
@@ -85,6 +88,10 @@ export interface PassSubject {
  * long as mode 3 stands (lib/game/battle/state.ts, `visited`). */
 export interface Visited extends PassSubject {
   pig: Pig['id']
+  /** How many times a pause has given the camera back so far this battle
+   * (lib/game/battle/cameraBack.ts): one more than at the last picture is a
+   * second cut to the same pig. */
+  returns: number
   /** The look above its subject the mode before left, 4096ths. */
   look: number
 }
@@ -101,21 +108,24 @@ export interface PassCamera extends ProbeMemo {
   extra: number
   /** It has cut to a dead pig and backs off from here on (`[cam+0x5C]`). */
   settled: boolean
+  /** This step was a cut, not a step of the backing off. */
+  onCut: boolean
   /** The look above the subject in use, 4096ths, `[cam+0x6C]`. */
   tilt: number
 }
 
-/** The cut, 0x4A1AB9..0x4A1C7F, aimed at the body. */
+/** The cut, 0x4A1AB9..0x4A1C7F, aimed at the body: 1000 out and the extra
+ * distance the camera had, which is none for a pig just come to. */
 const cut = (view: PassCamera, subject: PassSubject, ground: GroundAt): void => {
   const body = wholeSpot(subject.body)
-  const camera = wholeSpot(cutSpot(subject.body, subject.heading, ground))
+  const camera = wholeSpot(cutSpot(subject.body, subject.heading, CUT_RANGE + view.extra, ground))
   const aim = bearingPitch(camera, body)
   view.camera = camera
   view.yaw = aim.yaw
   view.pitch = aim.pitch
   view.look = body
-  view.extra = 0
   view.settled = subject.fallen
+  view.onCut = true
 }
 
 /** 0x4A0870 at a share of 1: the turn from `from` to `to`, the short way. Its
@@ -137,6 +147,7 @@ const eased = (look: number, body: number): number => word(look - ftol((look - b
 
 /** The settled branch, 0x4A1E5F..0x4A208B, and the common tail 0x4A0B50. */
 const backOff = (view: PassCamera, subject: PassSubject, ground: GroundAt): void => {
+  view.onCut = false
   const body = wholeSpot(subject.body)
   const from = view.camera
   view.look = { x: eased(view.look.x, body.x), y: eased(view.look.y, body.y), z: eased(view.look.z, body.z) }
@@ -172,6 +183,19 @@ export const stepPassCamera = (view: PassCamera, subject: PassSubject, ground: G
 }
 
 /**
+ * The end of a pause, `SetMode(3, 1)` on the pig the camera was already on
+ * (0x491F61, 0x49219E): leaving MAP VIEW puts the extra distance back and skips
+ * mode 3's zeroing of it (0x49F7E8, 0x49F872), the settled flag is down again
+ * (0x49F798), and the handler, run once inside (0x49FDC7), cuts. No look above
+ * the body is left: the one in use becomes what MAP VIEW wanted, which is none
+ * (0x49F78C..0x49F790, 0x4A4D5E), and leaving it puts back no look.
+ */
+export const cutAgain = (view: PassCamera, subject: PassSubject, ground: GroundAt): void => {
+  view.tilt = NO_LOOK
+  cut(view, subject, ground)
+}
+
+/**
  * `SetMode(3, 1)` on this pig: the handler runs once inside it (0x49FDC7), so
  * the camera is on its cut at once. `tilt` is the look above its subject it
  * starts with: what the mode before left, or what the pass's last pig did.
@@ -184,6 +208,7 @@ export const openPassCamera = (subject: PassSubject, ground: GroundAt, tilt: num
     look: wholeSpot(subject.body),
     extra: 0,
     settled: false,
+    onCut: false,
     tilt,
     memo: 0
   }

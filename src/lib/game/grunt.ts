@@ -90,6 +90,8 @@ import { TARGET_SCRIPT_MASK, shotRethinkMask } from './scriptPoint'
 import { walkOrder } from './walkOrder'
 import { SKILL } from './skills'
 import { exeBodyY } from './aiGround'
+import { RETHINK_NO_TARGET } from './exeFault'
+import type { ExeFault } from './exeFault'
 import { sampleHeight } from './mapCells'
 import { TARGETED } from './targeting'
 import type { TargetPoint } from './targetingArm'
@@ -316,6 +318,10 @@ export function createGruntBrain(): Brain {
    * hands that answer to the turn's tail, which writes `[pig+0x80]`
    * (`armAnswer` below). */
   let gaveUp = false
+  /** **The exe has faulted in this turn** (lib/game/exeFault.ts), and every
+   * answer from then on says so: the program has ended there, and an answer the
+   * seat dropped unread (lib/game/brainPort.ts, `drop`) must not play it on. */
+  let fault: ExeFault | null = null
   /** `[ai+0x498]`, the clock the give-up's last step stamped when it asked
    * for its skill (0x44A0F2, 0x44A109), or null before it has asked. */
   let giveUpStamp: number | null = null
@@ -345,7 +351,7 @@ export function createGruntBrain(): Brain {
       thought = told
       const say = (rung: string, order: Order): Order => {
         told.rung = rung
-        return order
+        return fault === null ? order : { kind: 'exeFault', fault }
       }
       /** FIRE pressed for the plan: the late drop's gate shuts (`fired`). */
       const pressFire = (rung: string, order: Order): Order => {
@@ -593,8 +599,17 @@ export function createGruntBrain(): Brain {
        * (0x444552), the crates priced and the run-outs cleared — and the lister's picker 0x448F70(pig, 0) takes the
        * target before anything is listed (0x441A62..0x441A70). With no one to
        * pick the lister answers 0 and the re-think reads its target's state
-       * through 0, where the exe faults (0x44477C, #822); the brain ends the
-       * turn there as on any empty list.
+       * through 0, where the exe faults and the program ends (0x44477C;
+       * lib/game/exeFault.ts). The patch `rethinkTarget` tests the target first,
+       * as the think does (0x4418C9), and gives up as the re-think does on any
+       * other empty list, 0x449FC0(1) (0x4447CE): SKIP TURN.
+       *
+       * **The ways in**, each the exe's own (docs/facts/exe-fixes.md): the
+       * re-think after a heal by hand (0x446C54), a PILLBOX's (0x445047), a
+       * crate's (0x445489) and the give-up's two (0x44A06F and 0x44A086 to get
+       * out, 0x44A0B5 on the head of its list). A laid charge's (0x4462AD) takes
+       * the head too, of a list that holds the enemy the charge was for. A THINK
+       * on no target is none: it tests for it (0x4418C9 → 0x441914), below.
        */
       const rethinkFresh = (mask: number): Plan | null => {
         list = freshList()
@@ -609,8 +624,12 @@ export function createGruntBrain(): Brain {
         jetTook = false
         flown = false
         chosen = pickOff(enemies, false)
-        // The exe faults before it answers anything (#822): no request.
-        if (chosen === null) return runOut(false)
+        if (chosen === null) {
+          // exe: 0x44477C — no request, the exe faults before it answers.
+          if (!world.patches.rethinkTarget) fault = RETHINK_NO_TARGET
+          // exe-fix: 0x4418C9 → 0x441914, here 0x4447CE.
+          return runOut(world.patches.rethinkTarget)
+        }
         return rethink(mask)
       }
       /**
@@ -1539,6 +1558,7 @@ export function createGruntBrain(): Brain {
       bodies.clear()
       spent = false
       gaveUp = false
+      fault = null
       giveUpStamp = null
       exhausted = 0
       rethinks = null

@@ -63,7 +63,8 @@ test('R1 refused by the follow camera, the view stops dead where it stands until
     aloft: () => true,
     motion: () => ({ vx: 600, vy: -900, vz: 0 }),
     walkingHome: () => false,
-    inside: () => false
+    inside: () => false,
+    pressCut: () => null
   })
   const still = { sighting: false, walk: 0, turn: 0, walkKeys: false, stick: STILL_STICK }
   const fly = (frames: number): void => {
