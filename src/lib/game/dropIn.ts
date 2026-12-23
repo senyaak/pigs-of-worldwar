@@ -57,8 +57,8 @@ export interface DropIn {
    * the face rather than following its shoulders. */
   underCanopy(pig: Pig): boolean
   /** A projectile in flight has touched this pig (lib/game/bodyTouch.ts,
-   * `Canopies`): the canopy over it is lost. Nothing for a pig without one. */
-  touched(pig: Pig): void
+   * `Canopies`): the canopy over it is lost, and true; nothing for a pig without one. */
+  touched(pig: Pig): boolean
   /** Whether anyone is still coming down: what the opening card shows over. */
   running(): boolean
   /** Everyone still on their way in — what a renderer stands where the drop
@@ -150,7 +150,9 @@ export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropI
     underCanopy: (pig) => arrivals.find((arrival) => arrival.pig === pig)?.chute === true,
     touched(pig) {
       const arrival = arrivals.find((one) => one.pig === pig && !one.done && one.chute)
-      if (arrival !== undefined) finish(arrival, loseCanopy(arrival.drop))
+      if (arrival === undefined) return false
+      finish(arrival, loseCanopy(arrival.drop))
+      return true
     },
     running: () => arrivals.some((arrival) => !arrival.done),
     live: () => arrivals.filter((arrival) => !arrival.done),

@@ -16,7 +16,7 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { HOMING_EFFECT_ID } from '../src/lib/game/blast'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { LAUNCH_HOLD } from '../src/lib/game/bodyTouch'
+import { LAUNCH_HOLD } from '../src/lib/game/launchHold'
 import type { Bodies } from '../src/lib/game/bodyTouch'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import {
