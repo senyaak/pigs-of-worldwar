@@ -44,30 +44,11 @@ import type { BattleCore } from './core'
 import { standIdle } from './dress'
 import { flyOn, wallThrow } from './flight'
 import { footingAt } from './handover'
-import { normalMode } from './normalMode'
+import { belowEleven } from './normalMode'
 import { clockHeld, endTurnBeat, runClock } from './turnEnd'
+import { letBlowGo } from './vehicleBlow'
 import { WADE_QUIET } from './wade'
 import { doorPlaying, settling } from './waits'
-
-/**
- * Whether the game is below mode 11 — the turn being played: no wait, watch or
- * card of the battle's stands, and the pig has nothing of its own being played
- * out (lib/game/battle/normalMode.ts).
- */
-const belowEleven = (core: BattleCore): boolean => {
-  const { state } = core
-  return (
-    state.aftermath === null &&
-    state.walkAway === null &&
-    state.wade === null &&
-    state.settle === null &&
-    state.sarge === null &&
-    state.hurtWatch === null &&
-    state.missed === null &&
-    state.ending === null &&
-    normalMode(core)
-  )
-}
 
 /** 0x495420: mode 13, the turn kept, on the one quiet frame of `[game+0x518]`
  * down — only from the turn being played, or, raised in a door's clip, once that
@@ -142,8 +123,10 @@ export const settleBeat = (core: BattleCore, delta: number): boolean => {
   // Not in the air, which the flight owns, nor in the water, the swim's.
   if (state.loco.airborne === null && !state.loco.swimming) standIdle(core, acting)
   if (done) {
-    // 0x494729: normal mode on the same pig, the camera on it.
+    // 0x494729: normal mode on the same pig, the camera on it, and a computer's
+    // blow from a vehicle let go of.
     state.settle = null
+    letBlowGo(core)
     state.loco = footingAt(core, acting)
     emit({ kind: 'cameraReset' })
   }

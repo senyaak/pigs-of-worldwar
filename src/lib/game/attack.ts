@@ -19,7 +19,7 @@ import { isGun } from './projectile'
 import { PLANT_PHASE, THROW_PHASE, isLobbed, isPlanted } from './grenade'
 import { firesFromMenu } from './menuFired'
 import { isMine } from './mines'
-import { weaponOf } from './weapons'
+import { VEHICLE_BLOW, weaponOf } from './weapons'
 import { PHASE_UNITS } from './melee'
 import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
@@ -415,6 +415,13 @@ export function createAttack(parts: AttackParts): Attack {
       if (acting.holding !== null && STRIKES.has(acting.holding)) {
         return parts.strike !== undefined && parts.strike.begin(acting) ? 'used' : 'none'
       }
+      // The computer's blow from a vehicle fills a gauge and is let go of like
+      // any (0x493AAE..0x493B50), and nothing leaves (`update` below).
+      if (acting.holding === VEHICLE_BLOW) {
+        if (gauge) return 'none'
+        gauge = beginGauge()
+        return 'charging'
+      }
       // The JETPACK goes through `Pig::Fire` like a gun: no gauge — the fire
       // routine's arm for 28, 49 and 50 hands it the full charge (0x493f25,
       // `weapons/fire/gauge.md`) — the battle cry, the ten-frame fuse, and the
@@ -539,7 +546,9 @@ export function createAttack(parts: AttackParts): Attack {
           // lib/game/gauge.ts `GAUGE_FLOOR`).
           thrownWith = leavesWith(gauge.power)
           gauge = null
-          arm(holding)
+          // 0x43 is past the fire routine's switch: no `Pig::Fire`, so no fuse
+          // and no cry (0x493E8B; lib/game/battle/vehicleBlow.ts).
+          if (holding !== VEHICLE_BLOW) arm(holding)
           used = true
         }
       }

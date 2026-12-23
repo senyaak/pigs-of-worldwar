@@ -79,6 +79,19 @@ const field = (
   }
 }
 
+test('#1704 R2: the damage a pig took adds up until the pass reads it', { tag: '@nodata' }, () => {
+  // exe: `[pig+0x1AC]` — added to by every hit (0x467B53), zeroed by the wound
+  // pass (0x467EFD).
+  const one = pigAt(1)
+  const { reaction } = field([one], () => false)
+  expect(reaction.taken(one.id)).toBe(0)
+  reaction.took(one.id, 20)
+  reaction.took(one.id, 5)
+  expect(reaction.taken(one.id)).toBe(25)
+  reaction.settle()
+  expect(reaction.taken(one.id)).toBe(0)
+})
+
 test('hurt with the bit up, a pig sneezes at the pass and not before', { tag: '@nodata' }, () => {
   const sick = pigAt(1)
   const { reaction, sneezed } = field([sick], () => true)

@@ -1,4 +1,5 @@
 import type { FailureReport } from '../../lib/failures'
+import type { PaletteChange } from '../../lib/formats/repaint'
 import type { LaunchSettings } from '../../lib/game/launchSettings'
 import type { LevelParameters } from '../../lib/game/generated/levelCode'
 import type { Found, NetEvent, NetPlayer, PlayerId, Provider, Said, TeamRecord } from '../../lib/game/network/wire'
@@ -236,13 +237,20 @@ export interface Api {
   setGameDir(dir: string): Promise<SetDirResult>
   listFiles(): Promise<FileEntry[]>
   listArchive(relPath: string): Promise<ListArchiveResult>
-  /** One model's geometry and skeleton, dressed from its paired `.mtd`. */
-  loadModel(relPath: string, base: string): Promise<LoadModelResult>
+  /** One model's geometry and skeleton, dressed from its paired `.mtd`. `colours`
+   * is the mission record's change a pig's art is drawn in, here and below
+   * (lib/game/missionColours.ts); without it the file's colours. */
+  loadModel(relPath: string, base: string, colours?: PaletteChange): Promise<LoadModelResult>
   /** Several models of one archive, in the order asked, and the textures all of
    * them wear, read once: the paired `.mtd`'s, or those of `skins`, another
    * archive with the same entry layout, which is how a nation's uniform is put
    * on (lib/game/nations.ts). */
-  loadModels(relPath: string, bases: readonly string[], skins?: string): Promise<LoadModelsResult>
+  loadModels(
+    relPath: string,
+    bases: readonly string[],
+    skins?: string,
+    colours?: PaletteChange
+  ): Promise<LoadModelsResult>
   /** The sky dome and one mood's skins — by mood, not by path. */
   loadSky(archive: string): Promise<LoadSkyResult>
   loadClips(relPath: string): Promise<LoadClipsResult>
@@ -274,9 +282,10 @@ export interface Api {
   /** Every BMP in a MAD — the skill menu's frame and icons. */
   loadArchiveBmps(relPath: string): Promise<LoadTimsResult>
   loadGameText(which: string): Promise<LoadTextResult>
-  /** One loose TIM, whole: `Language/Tims/Mine.tim`. */
-  loadTim(relPath: string): Promise<LoadTimResult>
-  loadTims(relPath: string): Promise<LoadTimsResult>
+  /** One loose TIM of the ground's, whole, in the battle's colours:
+   * `Language/Tims/Mine.tim`. */
+  loadGroundTim(relPath: string, colours: PaletteChange): Promise<LoadTimResult>
+  loadTims(relPath: string, colours?: PaletteChange): Promise<LoadTimsResult>
   /** Where the saves are kept — shown by the menu, and what a test asserts on. */
   savesDir(): Promise<string>
   listSaves(): Promise<ListSavesResult>

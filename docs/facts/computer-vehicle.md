@@ -40,8 +40,8 @@ and never drives it. How it gets in and out is
   (`lib/game/orders.ts`), given by `lib/game/grunt.ts`. The same order is
   every arm's turn to face, on foot too: into and out of a building or a
   vehicle, the target once more, the charge laid out of the water.
-- `[gap]` What pressing 0x43 does once it is in hand, the turn that never
-  ends, is [#838](https://github.com/senyaak/pigs-of-worldwar/issues/838).
+- `[exe]` **What it presses once it faces holds the turn for good**:
+  [computer-plan.md](computer-plan.md) § The blow from a vehicle.
 
 ## It never drives
 

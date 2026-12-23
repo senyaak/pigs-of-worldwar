@@ -4,14 +4,17 @@
 // all 120 entries of british.mtd), but 8-bit CLUT decoding is here too since
 // it is the same code path with a wider index.
 
+import type { Repaint } from './repaint'
+
 export interface Tim {
   width: number
   height: number
   /** RGBA, 4 bytes per pixel, rows top to bottom as stored in the file. */
   rgba: Uint8Array
   /**
-   * The CLUT exactly as stored, one 16-bit word a colour, and the palette
-   * INDEX of every texel — kept because the top bit of a colour is meaning,
+   * The CLUT, one 16-bit word a colour, as stored or as `parseTim` was told to
+   * repaint it (the top bit and the word 0x0000 are the file's either way,
+   * ./repaint.ts), and the palette INDEX of every texel — kept because the top bit of a colour is meaning,
    * not colour: the PSX's semi-transparency flag. Ground art paints water
    * in translucent colours and land in opaque ones, and that is what the
    * game reads to decide where a pig swims (lib/game/watermask). The
@@ -63,7 +66,9 @@ function decodePalette(palette: Tim['palette'], keyed: boolean): Uint8Array {
   return colors
 }
 
-export function parseTim(data: Uint8Array): Tim {
+/** `repaint` is what a battle does to the art of its map and its pigs before it
+ * is a texture (./repaint.ts); without one the file's own colours come out. */
+export function parseTim(data: Uint8Array, repaint?: Repaint): Tim {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
   if (view.getUint32(0, true) !== MAGIC) throw new Error('not a TIM: bad magic')
   const flags = view.getUint32(4, true)
@@ -76,8 +81,11 @@ export function parseTim(data: Uint8Array): Tim {
   let offset = 8
   const clutLength = view.getUint32(offset, true)
   const clutColors = view.getUint16(offset + 8, true)
-  const palette = new Uint16Array(clutColors)
-  for (let i = 0; i < clutColors; i++) palette[i] = view.getUint16(offset + 12 + i * 2, true)
+  const stored = new Uint16Array(clutColors)
+  for (let i = 0; i < clutColors; i++) stored[i] = view.getUint16(offset + 12 + i * 2, true)
+  // Before the see-through test and before the bit is dropped (dll 0x10013059
+  // ahead of 0x100134FC and 0x100136F9): 0x8000 is a colour by then.
+  const palette = repaint === undefined ? stored : repaint(stored)
   offset += clutLength
 
   // Pixel block: u32 block length, u16 vram x/y, u16 width in 16-bit units,

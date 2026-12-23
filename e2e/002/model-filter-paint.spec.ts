@@ -41,10 +41,12 @@ import { parseModel } from '../../src/lib/formats/model'
 import type { Model } from '../../src/lib/formats/model'
 import { modelRotationY, parsePog } from '../../src/lib/formats/pog'
 import type { MapObject } from '../../src/lib/formats/pog'
+import { modelRepaint } from '../../src/lib/formats/repaint'
 import { parseTim } from '../../src/lib/formats/tim'
 import type { Tim } from '../../src/lib/formats/tim'
 import { asDrawn } from '../../src/lib/game/buildingSets'
 import { DetailLevel } from '../../src/lib/game/detailLevel'
+import { missionColoursFor } from '../../src/lib/game/missionColours'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
 import { HEIGHT_SCALE } from '../../src/lib/game/terrain'
 import type { DebugHooks } from '../../src/renderer/src/input/pow'
@@ -64,7 +66,10 @@ const CAMP = parsePog(mapFile('CAMP.POG'))
 const MAD = mapFile('CAMP.MAD')
 const MTD = mapFile('camp.mtd')
 const MODELS = new Map(parseArchive(MAD).entries.map((entry) => [entry.name, entry]))
-const TIMS: Tim[] = parseArchive(MTD).entries.map((entry) => parseTim(MTD.subarray(entry.offset, entry.offset + entry.size)))
+/** In CAMP's colours, a little lighter than the file's (docs/facts/mission-colours.md). */
+const TIMS: Tim[] = parseArchive(MTD).entries.map((entry) =>
+  parseTim(MTD.subarray(entry.offset, entry.offset + entry.size), modelRepaint(missionColoursFor('CAMP')))
+)
 
 const modelOf = (name: MapObject['name']): Model => {
   const part = (suffix: string): Buffer => {

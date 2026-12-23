@@ -336,6 +336,9 @@ export interface BattleView {
   /** The turn clock's tick, or null while none sounds
    * (lib/game/battle/clockTick.ts). */
   clockTick: ClockTickView | null
+  /** The seconds the dashboard's clock shows
+   * (lib/game/battle/vehicleBlow.ts). */
+  clockShown: number
   /** Whether the player is driving — what the camera stops holding for. */
   driving: boolean
   /** Whether the PRESS VIEW is up — camera mode 0x10 on the acting pig
