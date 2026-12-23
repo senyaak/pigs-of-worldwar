@@ -16,6 +16,12 @@
 // a clip put on past some of them, as the doorway's way out is — that is not
 // the same, and `createRowPump` is the exe's own one-a-frame pump.
 //
+// The rows start over where 0x4735C0 is called: a clip put on, and the wrap of
+// nearly every cursor in the pig update, so a looping clip's rows fire again
+// every pass. **The flinch's three cursors wrap without it** (0x46F0D9,
+// 0x46F15C, 0x46F1F1; `anim/standing-arm.md` § The flinch), so a pass begun
+// under the flinch fires none, for every family (`Anim.keepRows`).
+//
 // A REMOVED pig (`Pig.gone`, the exe's state 8) fires no row through either:
 // the pumps run only inside the pig update 0x46CB50, past its state-8 exit at
 // 0x46CBF9..0x46CC05 (`anim/clip-event-sounds.md` § Which rows fire at all).
@@ -94,6 +100,7 @@ export function createKeyCursor<Row extends KeyRow>(
       return rows.filter((row) => {
         const lapsIn = Math.floor((now - row.phase) / PHASE_UNITS)
         if (lapsIn < 0) return false
+        if (lapsIn >= worn.silent.from && lapsIn < worn.silent.to) return false
         return row.phase + lapsIn * PHASE_UNITS > from
       })
     }

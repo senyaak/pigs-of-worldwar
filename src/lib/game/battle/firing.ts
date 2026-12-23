@@ -11,14 +11,13 @@
 // skill menu for the rest of the turn (`chargeWait`, lib/game/battle/view.ts).
 
 import { STRIKE_CARGO } from '../airStrike'
-import { ClockHold, holdAtPress } from '../clockHold'
+import { ClockHold } from '../clockHold'
 import type { Pig } from '../game'
 import { firedRow } from '../handRow'
 import { isMine } from '../mines'
 import { pressBegins } from '../pressView'
 import { PLANTED_SECONDS, endsTurn, hurryFor } from '../spend'
 import type { BattleCore } from './core'
-import { cutTick } from './clockTick'
 import { pigMayAct } from './mayAct'
 import { endTurnBeat } from './turnEnd'
 
@@ -35,8 +34,9 @@ export const refuseCharge = (core: BattleCore): void => {
 }
 
 /**
- * A weapon USED: a press that fired at once, or a gauge let go
- * (lib/game/battle/hands.ts) — the fire routine 0x493E40 either way.
+ * A weapon USED: a press that fired at once, a gauge let go
+ * (lib/game/battle/hands.ts) or a skill the menu fired
+ * (lib/game/battle/menuFire.ts) — the fire routine 0x493E40 every way.
  * `pressed` is the skill the press was made with.
  */
 export const useWeapon = (core: BattleCore, acting: Pig, pressed: Pig['holding']): void => {
@@ -112,12 +112,7 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
   // the hold the moment its charge is above nought (0x493B50) — at once for a
   // skill with no gauge (0x493A98), from the first frame of the charge for
   // one with a gauge. Only the shot lets it go again (lib/game/clockHold.ts).
-  if (answered !== 'none') {
-    state.clockHold = holdAtPress(pressed)
-    // …and the fire stops the clock's tick (0x4942A2..0x4942C9): for a MEDIC or
-    // a HIDE, whose hold does not, it starts over a step later.
-    if (state.clockHold === ClockHold.UpTicking) cutTick(core)
-  }
+  if (answered !== 'none') state.clockHold = ClockHold.Up
   if (answered === 'skip') {
     // One more pass in a row (0x469610; lib/game/skipLadder.ts).
     core.skipLadder.used(acting.id, pressed)

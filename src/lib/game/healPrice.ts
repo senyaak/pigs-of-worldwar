@@ -8,15 +8,16 @@
 // offer; the dart and the ball lose value with distance. The ball is priced
 // as a lob is: 1000 more for every pig of another side near the friend and
 // 1000 less for every one of its own — the shot's side sense, which the exe
-// passes it (docs/facts/exe-fixes.md). What the player sees is whom the medic
-// goes to heal, and with what.
+// passes it (docs/facts/exe-fixes.md) — and the same count aims it, at the
+// middle of the friend and those enemies. What the player sees is whom the
+// medic goes to heal, with what, and where the ball comes down.
 //
-// Pure: the medic, the friend and the field in, a price out.
+// Pure: the medic, the friend and the field in, a price and a point out.
 
 import type { FieldPig } from './ai'
 import type { Slot } from './inventory'
 import { SKILL } from './skills'
-import { crowd, exeDistance } from './targetPick'
+import { crowd, crowdMiddle, exeDistance } from './targetPick'
 
 /** What a heal is priced with. */
 export interface HealAsk {
@@ -45,6 +46,16 @@ const HURT: readonly { fraction: number; factor: number }[] = [
   { fraction: 0.5, factor: 32 },
   { fraction: 0.75, factor: 10 }
 ]
+
+/**
+ * **The point a heal's record carries**: for 33 MEDICINE BALL the middle of
+ * the friend and the enemies within 1536 of it, packed by the 0x447640 that
+ * counts them for the price (0x442E99, 0x4478E0..0x447914); null for the
+ * friend itself, with no enemy there and for 17 and 52, whose price never
+ * calls 0x447640.
+ */
+export const healPoint = ({ skill, me, target, field }: HealAsk): { x: number; z: number } | null =>
+  skill === SKILL.MEDICINE_BALL ? crowdMiddle(field, me, target) : null
 
 /** **The price of kind 0x10**, 0x442D0F..0x442F16. 0 or less is not kept. */
 export function priceHeal(ask: HealAsk): number {

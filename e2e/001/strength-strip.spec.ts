@@ -36,8 +36,6 @@ type StripWindow = {
 
 type Colour = readonly [number, number, number]
 
-/** The dashboard is laid out in 640 × 480 units (ui/hud/layout.ts). */
-const AUTHORED_HEIGHT = 480
 /** The bar's left end, the screen's centre − 120 (`tutorial/bar.md`, 0x45E567),
  * and the strip a pixel in from it (0x45F035..0x45F03E). */
 const STRIP_LEFT = -120 + 1
@@ -49,33 +47,30 @@ const STRIP_SEAM = 30 + 8
  * two frames on, or off the frame a held clock stands on. */
 const stripSeam = (page: Page, colours: readonly Colour[]): Promise<number[]> =>
   page.evaluate(
-    async ({ authored, left, seam, width, colours }) => {
+    async ({ left, seam, width, colours }) => {
       if (!window.heldClock || !window.heldClock.held()) {
         await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
       }
       const canvas = document.getElementById('battle-hud') as HTMLCanvasElement
-      const scale = canvas.height / authored
-      const centre = canvas.width / scale / 2
-      const row = canvas.getContext('2d')!.getImageData(0, Math.floor(seam * scale), canvas.width, 1).data
+      const centre = canvas.width / 2
+      const row = canvas.getContext('2d')!.getImageData(0, seam, canvas.width, 1).data
       const out: number[] = []
       for (let x = 0; x < width; x++) {
-        const at = 4 * Math.floor((centre + left + x + 0.5) * scale)
+        const at = 4 * (centre + left + x)
         const [r, g, b] = [row[at], row[at + 1], row[at + 2]]
         out.push(colours.findIndex(([cr, cg, cb]) => Math.abs(r - cr) + Math.abs(g - cg) + Math.abs(b - cb) < 40))
       }
       return out
     },
-    { authored: AUTHORED_HEIGHT, left: STRIP_LEFT, seam: STRIP_SEAM, width: STRIP_WIDTH, colours }
+    { left: STRIP_LEFT, seam: STRIP_SEAM, width: STRIP_WIDTH, colours }
   )
 
-/** Pixels of `colour` in a band of the screen's top left, in authored units. */
+/** Pixels of `colour` in a band of the screen's top left. */
 const inkAt = (page: Page, colour: Colour, top: number, bottom: number): Promise<number> =>
   page.evaluate(
-    ({ authored, colour, top, bottom }) => {
+    ({ colour, top, bottom }) => {
       const canvas = document.getElementById('battle-hud') as HTMLCanvasElement
-      const scale = canvas.height / authored
-      const y = Math.floor(top * scale)
-      const pixels = canvas.getContext('2d')!.getImageData(0, y, Math.floor(320 * scale), Math.floor((bottom - top) * scale)).data
+      const pixels = canvas.getContext('2d')!.getImageData(0, top, 320, bottom - top).data
       let count = 0
       for (let i = 0; i < pixels.length; i += 4) {
         const near = Math.abs(pixels[i] - colour[0]) + Math.abs(pixels[i + 1] - colour[1]) + Math.abs(pixels[i + 2] - colour[2])
@@ -83,7 +78,7 @@ const inkAt = (page: Page, colour: Colour, top: number, bottom: number): Promise
       }
       return count
     },
-    { authored: AUTHORED_HEIGHT, colour, top, bottom }
+    { colour, top, bottom }
   )
 
 /** Each side's longest unbroken run along the seam: a slice is one, where the

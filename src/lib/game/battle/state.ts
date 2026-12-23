@@ -143,9 +143,9 @@ export interface BattleState {
   ending: EndOfGame | null
   /** Whether the ending has already asked to be put away, so it asks once. */
   ended: boolean
-  /** Who the ending's tour has already cheered — one celebration per pig,
-   * fired the frame the camera arrives (the mode-2 block). */
-  cheeredPigs: Set<number>
+  /** The acting pig of the ending (lib/game/game.ts, `pigAtTheEnd`), whom the
+   * winners beside it turn to (lib/game/battle/dress.ts, `dressEnding`). */
+  endingPig: Pig | null
   /** A key pressed during the ending, latched for the step the way the jump is. */
   leaveRequested: boolean
   /** The script steps owed to what has broken, in the order it broke, and not
@@ -180,6 +180,9 @@ export interface BattleState {
    * mode 4's after a weapon put away by the clock running out, else none
    * (lib/game/battle/runOut.ts, lib/game/passCamera.ts). */
   leftLook: number
+  /** The skill the menu has fired, 53 or 55, until this step's fire answers it
+   * (lib/game/battle/menuFire.ts). */
+  menuFire: Pig['holding']
   /** The turn clock's hold, the exe's `[game+0x4D8]` (lib/game/clockHold.ts):
    * raised by a press of FIRE and by the end of a turn, let go at the shot of
    * a skill that keeps the turn, and at the handover. */
@@ -352,7 +355,7 @@ export const createState = (
   visited: null,
   ending: null,
   ended: false,
-  cheeredPigs: new Set<number>(),
+  endingPig: null,
   leaveRequested: false,
   pending: [],
   leaving: null,
@@ -362,6 +365,7 @@ export const createState = (
   clockOut: false,
   mineOwed: false,
   leftLook: 0,
+  menuFire: null,
   clockHold: ClockHold.Down,
   clockTick: noTurnTick(),
   minesLaid: 0,

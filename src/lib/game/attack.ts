@@ -17,6 +17,7 @@ import { advanceFiring, advanceWind, beginFiring, windUp } from './shot'
 import type { Firing } from './shot'
 import { isGun } from './projectile'
 import { PLANT_PHASE, THROW_PHASE, isLobbed, isPlanted } from './grenade'
+import { firesFromMenu } from './menuFired'
 import { isMine } from './mines'
 import { weaponOf } from './weapons'
 import { PHASE_UNITS } from './melee'
@@ -185,6 +186,9 @@ export interface Attack {
    * frame, before the walk.
    */
   begin(acting: Pig, holding: number | null): Answered
+  /** A skill the MENU fires, taken out of it (lib/game/menuFired.ts): no press
+   * of FIRE. False when it did not go off. */
+  chosen(acting: Pig, skill: NonNullable<Pig['holding']>): boolean
   /** Fill the gauge, run the fuse, and loose whatever it was. After the pig
    * has been placed: the muzzle comes off the HAND bone. True on the frame a
    * gauge is let go or tops out: the weapon is USED there (`Answered`). */
@@ -379,12 +383,9 @@ export function createAttack(parts: AttackParts): Attack {
       if (acting.holding === SKILL.PICK_POCKET) {
         return parts.pockets.begin(acting) ? 'used' : 'none'
       }
-      // HIDE: the pig takes the disguise on the spot, and the use ENDS the
-      // turn through the ordinary spend rules (lib/game/hide.ts says why the
-      // exe's end-of-clip timing is not copied).
-      if (acting.holding === SKILL.HIDE) {
-        return parts.hides.begin(acting) ? 'used' : 'none'
-      }
+      // 53 MEDIC and 55 HIDE are never FIRE's: the menu fired them as they were
+      // taken (`chosen` below), and the turn is over with them.
+      if (firesFromMenu(acting.holding)) return 'none'
       // SUICIDE answers the press the same way, and there is nothing for it to
       // come to nothing over: no target to miss and no cone to be empty
       // (lib/game/suicide.ts). A second press while the gesture runs is what
@@ -398,14 +399,7 @@ export function createAttack(parts: AttackParts): Attack {
       if (acting.holding === SKILL.EJECT_PIG) {
         return parts.ejects !== undefined && parts.ejects.begin(acting) ? 'used' : 'none'
       }
-      // The MEDIC kit lights its own fuse: no gauge, no flight, no battle cry
-      // — `Pig::Fire`'s arm for 51..53 makes none, it mutters instead
-      // (lib/game/pressMutter.ts) — and the points go back on
-      // the pig itself when clip 81 has run (lib/game/firstAid.ts).
-      if (acting.holding === SKILL.MEDIC) {
-        return parts.firstAid.begin(acting) ? 'used' : 'none'
-      }
-      // The SHOCKWAVE lights the same fuse and runs the same clip, but its
+      // The SHOCKWAVE lights the ten-frame fuse and runs clip 81, and its
       // press is silent — `Pig::Fire`'s arm 0x469501 only asks for the press
       // view — and at the clip's end it bursts on the pig itself
       // (lib/game/shockwave.ts).
@@ -520,6 +514,17 @@ export function createAttack(parts: AttackParts): Attack {
       // for its line: the ten-frame wind-up is the swing's own fuse.
       parts.bark(acting.holding)
       return 'used'
+    },
+    chosen(acting, skill) {
+      // HIDE: the pig takes the disguise at the end of its gesture
+      // (lib/game/hide.ts).
+      if (skill === SKILL.HIDE) return parts.hides.begin(acting)
+      // The MEDIC kit lights its own fuse: no gauge, no flight, no battle cry
+      // — `Pig::Fire`'s arm for 51..53 makes none, it mutters instead
+      // (lib/game/pressMutter.ts) — and the points go back on
+      // the pig itself when clip 81 has run (lib/game/firstAid.ts).
+      if (skill === SKILL.MEDIC) return parts.firstAid.begin(acting)
+      return false
     },
     update(delta, acting, holding) {
       let used = false

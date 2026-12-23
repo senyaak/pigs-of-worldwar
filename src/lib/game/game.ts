@@ -546,6 +546,15 @@ export class Game {
     this.offField.set(pig.id, this.handoverCount + 1)
   }
 
+  /**
+   * A pig waiting off the field is on it, and through no arrival: a breaking
+   * building's state 0 written over its state 1 (0x46A5EB;
+   * lib/game/revival.ts). The walker finds nobody to let in (0x4973B5).
+   */
+  takeField(pig: Pig): void {
+    this.offField.delete(pig.id)
+  }
+
   /** Every pig on the field — every pig but those still off it, side by side
    * in squad order: what is drawn, what is a body, what a blow can reach. */
   onField(): Pig[] {
@@ -752,6 +761,26 @@ export class Game {
   /** Whether anyone at all is left to play. */
   get over(): boolean {
     return !this.players.some((player) => this.standing(player))
+  }
+
+  /**
+   * The acting pig of a battle that is over. The survival game's end and the
+   * training ground's still run `NextPlayer` (0x48F9DD..0x48F9EF) but move no
+   * cursor: the first side after this one still in it (0x496619..0x496628), on
+   * the pig that played its last turn, fallen since or not. A side that never
+   * had a turn is seated (0x48F9FA..0x48FA0B), under SELECT PIG on its head
+   * (0x49662A..0x49664F). The score game's end asks for nobody (0x48F989), and
+   * with no side left there is nobody to ask for (0x48F9DD..0x48F9EB).
+   */
+  pigAtTheEnd(): Pig {
+    if (this.scoreGame !== null) return this.currentPig
+    for (let step = 1; step <= this.players.length; step++) {
+      const next = this.players[(this.currentPlayerIndex + step) % this.players.length]
+      if (!this.standing(next)) continue
+      if (next.activePig !== NO_CURSOR) return next.pigs[next.activePig]
+      return next.pigs[this.selectPig ? 0 : this.seat(next)]
+    }
+    return this.currentPig
   }
 
   /**

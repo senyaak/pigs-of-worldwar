@@ -27,3 +27,10 @@ export const CLIP_FPS = 25
 /** How long a clip runs at `CLIP_FPS`, in seconds. */
 export const clipSeconds = (clip: ClipTiming | null | undefined): number =>
   clip ? clip.frameCount / CLIP_FPS : 0
+
+/** How many whole passes of `clip` lie behind `elapsed` seconds of it. A clip
+ * of no length is over however often it was asked for. */
+export const passesOver = (elapsed: number, clip: ClipTiming | null | undefined): number => {
+  const seconds = clipSeconds(clip)
+  return seconds > 0 ? Math.floor(elapsed / seconds) : Infinity
+}

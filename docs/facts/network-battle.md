@@ -148,8 +148,9 @@ what crosses the wire and how the steps are kept together are the remake's
 
 - `[exe]` **PAGE UP on another player's turn opens a line in the middle of the
   screen**: what is typed, in the battle's big white letters, and `...` after
-  it, centred, the top of the letters on the middle line (0x490246..0x490293,
-  0x45B800). It is the key itself, whatever it is bound to (0xC9,
+  it, centred on the point (320, 240), the top of the letters there
+  (0x490246..0x490293, 0x45B800); over 640x480 that point is not the middle
+  ([exe-fixes.md](exe-fixes.md)). It is the key itself, whatever it is bound to (0xC9,
   0x45D8F2..0x45D918). `ui/hud/chatLine.ts`, `battleKeys` in
   `input/bindings.ts`.
 - `[exe]` **It takes 123 characters** out of a list of its own: letters,

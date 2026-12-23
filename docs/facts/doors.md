@@ -224,7 +224,8 @@ during a climb in). `lib/game/battle/doorCut.ts`; spec `unit/climbHit.spec.ts`.
   and every other mount has one place fewer; the holder's side (0x43F910,
   0x46CA4B..0x46CA6B, vehicle 0x46C808..0x46C816), so while it heads the list
   the other side is refused; the building's finish, which puts it out wherever
-  it stands (0x43F68F → 0x46A5B0); and the name plate, drawn only for the
+  it stands, dead or alive (0x43F68F → 0x46A5B0; [buildings.md](buildings.md)
+  § A building breaks); and the name plate, drawn only for the
   list's head (0x459BC9..0x459C0D), so the pigs seated in a carrier it heads
   show none. A carrier's EJECT that picks it sends it climbing in
   ([vehicles/magazine-and-eject.md](vehicles/magazine-and-eject.md)).
@@ -241,9 +242,6 @@ during a climb in). `lib/game/battle/doorCut.ts`; spec `unit/climbHit.spec.ts`.
   sequence is the pig's own update (0x46E704, 0x473600), not stopped by what a
   blast does elsewhere. The remake's aftermath beat would otherwise hold the
   climb and its wait forever. `doorThroughBlow` in `lib/game/battle/doors.ts`.
-- `[gap]` A dead pig left on a building's list is put back on its feet when
-  the building breaks (`objects/climb-hit.md` § What the player sees, 5): not
-  built, #845.
 - `[gap]` A crate the carrier is thrown into belongs to the phantom heading its
   list: the remake's vehicles do not take crates yet, #609.
 - `[gap]` The IN arm's bit 0 keeps a climber out of every sweep. The remake asks

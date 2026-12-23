@@ -26,7 +26,7 @@ import { priceLeaveBuilding, priceLeaveVehicle } from './leavePrice'
 import type { Seat } from './mountTerms'
 import { priceIntoVehicle } from './vehiclePrice'
 import { priceCrate } from './cratePrice'
-import { priceHeal } from './healPrice'
+import { healPoint, priceHeal } from './healPrice'
 import { Kind, listDeeds } from './lister'
 import type { Deed } from './lister'
 import { listPlans } from './planList'
@@ -153,7 +153,10 @@ export function thinkList(ask: ThinkAsk): Thinking {
         centre: world.centre
       })
     }
-    if (deed.kind === Kind.Heal) return priceHeal({ skill: deed.skill, me, target: deed.target, field: world.field })
+    if (deed.kind === Kind.Heal) {
+      const heal = { skill: deed.skill, me, target: deed.target, field: world.field }
+      return { deed: { ...deed, point: healPoint(heal) }, price: priceHeal(heal) }
+    }
     // Kind 0x2000: every skill whose arm is built.
     if (deed.kind === Kind.Special) {
       if (isCharge(deed.skill)) {

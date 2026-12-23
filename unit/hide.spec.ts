@@ -97,8 +97,11 @@ test('taking it hides the pig and stands the decoy; shedding it does the reverse
   expect(hides.decoys()).toHaveLength(1)
   expect(hides.decoys()[0]).toMatchObject({ pig: scout.id, model: 'BUSH1', x: 100, z: 200, yaw: 1.2 })
   expect(heard.some((one) => one.kind === 'hid')).toBe(true)
-  // Hiding twice is refused — one disguise per pig.
-  expect(hides.begin(scout)).toBe(false)
+  // exe: 0x47D0BB..0x47D0C3 — `Pig::SetHidden(1)` on a hidden pig does nothing:
+  // the use goes off, and the disguise stays the one it was.
+  expect(hides.begin(scout)).toBe(true)
+  expect(hides.decoys()).toHaveLength(1)
+  expect(heard.filter((one) => one.kind === 'hid')).toHaveLength(1)
   hides.reveal(scout.id)
   expect(scout.hidden).toBe(false)
   expect(hides.decoys()).toHaveLength(0)

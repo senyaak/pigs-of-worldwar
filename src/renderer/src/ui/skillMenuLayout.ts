@@ -18,7 +18,7 @@ import { Travel, slidIn, slidePercent } from '../../../lib/game/menuSlide'
  * `[g+0x404]`, `library/notes.md` § The archive handles). */
 export const FRAME_ART = 'Language/Tims/FACETIMS.MAD'
 
-/** Every number in the 640×480 units the dashboard is laid out in. */
+/** Every number in the picture's own pixels, the same at every Display Mode. */
 export const LAYOUT = {
   /** The top of both halves: the half height less 0x6B (0x459316..0x459323,
    * 0x4596C8..0x4596D9). */
