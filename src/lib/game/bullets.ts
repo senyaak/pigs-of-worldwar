@@ -12,7 +12,7 @@
 //
 // Game space (Y-down) throughout.
 
-import { DAMAGE_UNIT, damageOf, fireShot, firesOn, projectileOf } from './projectile'
+import { DAMAGE_UNIT, burstTurnOn, damageOf, fireShot, firesOn, projectileOf } from './projectile'
 import { flyRound, isFlame } from './roundFlight'
 import { dousedByWater } from './waterContact'
 import { sinkFor, startSink } from './waterSink'
@@ -209,6 +209,10 @@ export interface BulletWorld {
    * `BlastWorld`'s `fling` is: a spec about the flight or the damage alone
    * needs no thrower. */
   knock?: Knock
+  /** The shooter behind a burst, whose body the burst moves and whose rounds
+   * go where it then points. Optional the way `soak` is: a bare spec's
+   * shooter stands where the press left it. */
+  gunner?: Gunner
   /** What the 15 ROCKET's burst throws, spins, wakes and breaks besides the
    * pigs and dummies above (lib/game/rocket.ts) — the blast's own optional
    * seams (`BlastWorld`), optional here the way they are there: a bare spec's
@@ -228,6 +232,29 @@ export interface Knock {
   moving: (pig: Pig) => Velocity
   /** Throw it with this velocity, which replaces what it had. */
   fling: (pig: Pig, velocity: Velocity) => void
+}
+
+/**
+ * What a BURST needs of the pig that fires it (lib/game/battle/burst.ts): the
+ * exe's 0x479BD0 calls `ChangeAimAngle` and `Pig::Turn` on it frame by frame,
+ * and each round is a whole call of the fire routine, which reads the sights,
+ * the heading and the mount afresh (`weapons/fire/burst.md`).
+ */
+export interface Gunner {
+  /** Where it points now. */
+  line: (pig: Pig) => Pointed
+  /** Its sights moved up by this many 4096ths, at once. */
+  kick: (pig: Pig, units: number) => void
+  /** It, or the mount it sits in, turned: `request` a frame (`BurstTurn`) for
+   * `seconds`. */
+  turn: (pig: Pig, request: number, seconds: number) => void
+}
+
+/** What a round leaves along: the sights' angle, and the mount's barrel for a gun
+ * that is not in the hand (`Bullets.fire`). */
+export interface Pointed {
+  aim: number
+  mounted: Mounted | undefined
 }
 
 export interface Bullets {
@@ -273,10 +300,14 @@ export interface Bullets {
    * fires. The beat after a blow waits for the burst's last round, not its
    * first, to land. */
   bursting(): boolean
+  /** What the burst under way turns this pig by now (`BurstTurn.request`), 0
+   * when it turns it not at all: what the turning body wears
+   * (lib/game/battle/burst.ts). */
+  turning(pig: PigId): number
   /**
    * This pig took damage: if it is firing a burst, the burst is over and the
    * rounds it still owes never leave — nor its own noises, which are the
-   * burst's too. `Pig::TakeDamage` clears the burst flag (0x467BD6), and the
+   * burst's too, nor its turns: the pig is left facing where it had it. `Pig::TakeDamage` clears the burst flag (0x467BD6), and the
    * pig's update calls the burst routine 0x479BD0 only while it is set
    * (`damage/hit-cancels-attack.md`). Rounds already loosed fly on: the arm
    * touches no projectile.
@@ -316,20 +347,12 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * next trigger is pulled; only one pig is ever firing at once. */
   const volley = new Map<number, number>()
   /**
-   * The BURST under way, or null: who fires it, along what, and how far into
-   * it the count has got (`Projectile.cadence`). `clock` is the seconds since
-   * the fuse ran out and `frame` the last of the exe's frames already acted
-   * on — 0 the moment it starts, which is the frame the fuse ran out on.
+   * The BURST under way, or null: who fires it, along what at the press, and
+   * how far into it the count has got (`Projectile.cadence`). `clock` is the
+   * exe's frames since the fuse ran out and `frame` the last of them already
+   * acted on — 0 the moment it starts, which is the frame the fuse ran out on.
    */
-  let burst: {
-    pig: Pig
-    skill: number
-    cadence: Cadence
-    aim: number
-    mounted: Mounted | undefined
-    clock: number
-    frame: number
-  } | null = null
+  let burst: (Pointed & { pig: Pig; skill: number; cadence: Cadence; clock: number; frame: number }) | null = null
   const standing = world.targets
 
   /** Take a shot's damage off the target at `at`, and knock it down if that
@@ -818,6 +841,50 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     }
   }
 
+  /**
+   * What the burst does on its frame: its round, along where the shooter points
+   * by now, then the kick that follows a round (0x479CB5, then 0x479CBD), then
+   * the burst's own noise, a test on the frame alone past the round's
+   * (0x479D0C, past the fire call at 0x479CDE).
+   */
+  const actOn = ({ pig, skill, cadence, frame, aim, mounted }: NonNullable<typeof burst>): void => {
+    if (firesOn(cadence, frame)) {
+      const now = world.gunner?.line(pig) ?? { aim, mounted }
+      const from = muzzleOf(pig, skill, now.mounted)
+      // A round whose barrel cannot be found this frame is not loosed; the
+      // burst goes on counting.
+      if (from) loose(pig, skill, from, now.aim, now.mounted)
+      if (cadence.kick !== 0) world.gunner?.kick(pig, cadence.kick)
+    }
+    if (cadence.noise.includes(frame)) emit({ kind: 'burstNoise', skill })
+  }
+
+  /**
+   * `delta` seconds of the burst under way. A frame's turn is spread over the
+   * frame it begins, so the shooter goes round smoothly and stands, as each of the
+   * exe's frames comes, exactly where that frame's round finds it.
+   */
+  const stepBurst = (delta: number): void => {
+    let left = delta / FRAME_SECONDS
+    while (burst !== null) {
+      const now = burst
+      const stretch = Math.min(left, now.frame + 1 - now.clock)
+      const request = burstTurnOn(now.cadence, now.frame)
+      if (request !== 0) world.gunner?.turn(now.pig, request, stretch * FRAME_SECONDS)
+      // …and a turning pillbox's blow can end it.
+      if (burst !== now) return
+      now.clock += stretch
+      left -= stretch
+      // The nudge keeps a sum of steps from landing a hair short of a frame.
+      if (now.clock < now.frame + 1 - 1e-6) return
+      now.frame++
+      now.clock = now.frame
+      // The count past the last frame is the end of it (0x479E41).
+      if (now.frame > now.cadence.last) burst = null
+      else actOn(now)
+    }
+  }
+
   return {
     fire(pig, aim, mounted) {
       const skill = pig.holding
@@ -838,9 +905,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // A BURST: the press looses only what frame 0 owes — the rifle burst's
       // first round, nothing at all for a machine gun winding up — and
       // `update` looses the rest on their frames.
-      burst = { pig, skill, cadence, aim, mounted, clock: 0, frame: 0 }
-      if (firesOn(cadence, 0)) loose(pig, skill, from, aim, mounted)
-      if (cadence.noise.includes(0)) emit({ kind: 'burstNoise', skill })
+      const begun = { pig, skill, cadence, aim, mounted, clock: 0, frame: 0 }
+      burst = begun
+      actOn(begun)
       return true
     },
     release(skill, at, heading, aim, owner) {
@@ -855,31 +922,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     update(delta) {
       // The burst first, so a round loosed now flies this update the way the
       // press's own round does (it leaves in the battle's frame, before this).
-      if (burst) {
-        const { cadence } = burst
-        burst.clock += delta
-        // The exe's frames, on the fuse's own clock (lib/game/shot.ts); the
-        // nudge keeps a sum of steps from landing a hair short of a frame.
-        const due = Math.floor(burst.clock / FRAME_SECONDS + 1e-6)
-        while (burst && burst.frame < due) {
-          burst.frame++
-          // The count past the last frame is the end of it (0x479E41).
-          if (burst.frame > cadence.last) {
-            burst = null
-            break
-          }
-          const { pig, skill, aim, mounted, frame } = burst
-          if (firesOn(cadence, frame)) {
-            const from = muzzleOf(pig, skill, mounted)
-            // A round whose barrel cannot be found this frame is not loosed;
-            // the burst goes on counting.
-            if (from) loose(pig, skill, from, aim, mounted)
-          }
-          // The burst's own noise is a test of its own, on the frame alone,
-          // after the round's (0x479D0C, past the fire call at 0x479CDE).
-          if (cadence.noise.includes(frame)) emit({ kind: 'burstNoise', skill })
-        }
-      }
+      stepBurst(delta)
       for (let i = flying.length - 1; i >= 0; i--) {
         const shot = flying[i]
         // PUT OUT: nothing steps it but the sink, and when its 25 frames are
@@ -938,6 +981,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       }
       return false
     },
+    turning: (pig) => (burst !== null && burst.pig.id === pig ? burstTurnOn(burst.cadence, burst.frame) : 0),
     cut(pig) {
       if (burst && burst.pig.id === pig) burst = null
     },

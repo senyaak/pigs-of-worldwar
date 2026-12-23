@@ -1185,6 +1185,13 @@ export function createEngine(parts: EngineParts): Engine {
         moving: (pig) => battle.motion(pig),
         fling: (pig, velocity) => fling(pig, velocity, false, true)
       },
+      // A burst kicks and turns the pig that fires it (lib/game/battle/burst.ts):
+      // the battle's, built below and only asked once one is fired.
+      gunner: {
+        line: (pig) => battle.gunner.line(pig),
+        kick: (pig, units) => battle.gunner.kick(pig, units),
+        turn: (pig, request, seconds) => battle.gunner.turn(pig, request, seconds)
+      },
       // …and the 15 ROCKET's burst throws, spins, wakes and breaks as every
       // blast does (lib/game/rocket.ts).
       blast: { fling, spin, buildings, wake, loosen, pickups },
@@ -2148,6 +2155,7 @@ export function createEngine(parts: EngineParts): Engine {
       clip: worn.index,
       clipOnce: worn.once,
       clipElapsed: worn.elapsed,
+      clipRevision: worn.revision,
       overlay: over.index,
       overlayPhase: over.phase,
       underCanopy: dropIn.underCanopy(pig),

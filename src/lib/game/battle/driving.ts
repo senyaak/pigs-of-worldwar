@@ -177,7 +177,7 @@ export const drivePig = (
     // and then (0x4781DF), and mode 13 reads no keys (0x49518A).
     driveHull(core, acting, driving, delta)
   } else if (gun && !committed(core)) {
-    turnGun(core, gun, delta)
+    turnGun(core, gun, intent.turn, delta)
   }
   // …and what it makes of every pig it is in now, its own jump included
   // (lib/game/battle/pigMeeting.ts).

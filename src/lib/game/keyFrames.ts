@@ -94,12 +94,20 @@ export function createKeyCursor<Row extends KeyRow>(
       const before = was && was.revision === worn.revision ? was.phase : -1
       cursors.set(pig.id, { revision: worn.revision, phase: now })
 
+      // Run BACKWARDS (`Anim.pace`), a row fires as the cursor comes down to it
+      // (0x473431..0x473465).
+      if (now < before) {
+        return rows.filter((row) => {
+          const lapsIn = Math.ceil((now - row.phase) / PHASE_UNITS)
+          return row.phase + lapsIn * PHASE_UNITS < before
+        })
+      }
+
       // Never look back further than one lap. A frame that swallowed a whole
       // cycle (a stall, a warp) owes at most one of each row, not a burst.
       const from = Math.max(before, now - PHASE_UNITS)
       return rows.filter((row) => {
         const lapsIn = Math.floor((now - row.phase) / PHASE_UNITS)
-        if (lapsIn < 0) return false
         if (lapsIn >= worn.silent.from && lapsIn < worn.silent.to) return false
         return row.phase + lapsIn * PHASE_UNITS > from
       })

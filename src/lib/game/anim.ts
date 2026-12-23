@@ -42,7 +42,9 @@ export interface WornClip {
   /**
    * Seconds since it STARTED, and the reason this state is enough to pose a
    * pig with: the cursor was the mixer's, so the pose only existed once
-   * something drew it (lib/game/clipPose.ts).
+   * something drew it (lib/game/clipPose.ts). Under nought for a looping clip
+   * run backwards past its first frame (`pace`): the passes before it
+   * (lib/game/clips.ts, `loopedAt`).
    */
   elapsed: number
   /** The passes, `from` up to but not `to`, whose key-frame rows stay silent:
@@ -81,7 +83,8 @@ export interface Anim {
   held(pig: Pig): boolean
   /** This frame the pig's cursor runs at `rate` times the clip's own: the next
    * `update` moves it that much — the exe's cursor that goes by the distance
-   * walked (`movement/clips.md`, the Scramble). */
+   * walked (`movement/clips.md`, the Scramble). Under nought it runs backwards,
+   * a clip just put on from its last frame. */
   pace(pig: Pig, rate: number): void
   /** This frame a wrap of the pig's cursor does not start the clip's key-frame
    * rows over: the pass it begins, in the next `update`, fires none

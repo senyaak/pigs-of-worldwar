@@ -9,6 +9,7 @@ import { crateTurnTakesCamera } from '../crateTurn'
 import type { Pig } from '../game'
 import { isDead } from '../health'
 import { ANIM } from '../locomotion'
+import { dressBurst } from './burst'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
 import { restHands } from './hands'
@@ -172,7 +173,9 @@ export const aftermathBeat = (
       // …unless it is in the AIR, where the flight owns what it wears.
       // …nor while it is MAD: the madness arm moves and dresses it
       // (lib/game/madRun.ts).
-      if (!swings.swinging() && !anim.animating(acting) && state.loco.airborne === null && !core.madRun.running(acting)) {
+      // …nor while the burst that opened this wait still turns it
+      // (lib/game/battle/burst.ts).
+      if (!swings.swinging() && !anim.animating(acting) && state.loco.airborne === null && !core.madRun.running(acting) && !dressBurst(core, acting)) {
         // …and the ACTING pig knocked into the water inside this very wait
         // swims through it: stamping IDLE stood it on the surface for the
         // whole beat (the landing set `loco.swimming`, lib/game/locomotion.ts).

@@ -14,6 +14,7 @@ import { ANIM } from '../locomotion'
 import { weaponOf } from '../weapons'
 import type { Weapon } from '../weapons'
 import { ArmsPose, updateArmsPose } from './armsPose'
+import { dressBurst } from './burst'
 import type { BattleCore } from './core'
 import { flinchCalm, flinchStand } from './flinch'
 import { swims } from './swimmer'
@@ -196,6 +197,8 @@ export const dressActing = (core: BattleCore, acting: Pig, weapon: Weapon): void
     if (!anim.animating(acting) || anim.wornBy(acting).index !== state.loco.clip) {
       anim.playOnce(acting, state.loco.clip)
     }
+  } else if (dressBurst(core, acting)) {
+    // Its own burst turns it, and that has the clip (lib/game/battle/burst.ts).
   } else if (anim.animating(acting) && state.loco.clip === ANIM.IDLE) {
     // **A ONCE-CLIP PLAYS OUT — while the pig is STANDING.** Play, of the charge
     // going down: "ТНТ ставится на землю — с анимацией", and there was none:

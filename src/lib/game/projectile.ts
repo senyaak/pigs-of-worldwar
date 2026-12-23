@@ -151,7 +151,44 @@ export interface Cadence {
    * silent and whose burst plays one sound on frames 20 and 60 (0x479D0C,
    * 0x479DA4, the call at 0x479E3C). */
   noise: readonly number[]
+  /** How far the sights go UP after each round, 4096ths of a turn: 8's 16
+   * (0x479CBD), nothing for the rest. */
+  kick: number
+  /** The turns the shooter is put through, in order, from frame 0 to the last. */
+  turns: readonly BurstTurn[]
 }
+
+/** A stretch of a burst's frames over which the shooter turns one way. */
+export interface BurstTurn {
+  /** Its last frame. */
+  to: number
+  /** What each frame asks of `Pig::Turn`, 4096ths of a turn, minus for left
+   * (lib/game/locomotion.ts, `TURN_REQUEST`). */
+  request: number
+}
+
+/** What frame `frame` of this burst turns its shooter by (`BurstTurn.request`),
+ * 0 for a burst that turns nobody. A round leaves before its own frame's turn
+ * (0x479CDE, then 0x479CF5 or 0x479D03). */
+export const burstTurnOn = (cadence: Cadence, frame: number): number =>
+  cadence.turns.find((turn) => frame <= turn.to)?.request ?? 0
+
+/** The machine guns' sweep: `request` a frame left over the wind-up's twenty
+ * frames and right through frame 60 (0x479C09..0x479C1F, 0x479CE3..0x479D05). */
+const machineGunTurns = (request: number): readonly BurstTurn[] => [
+  { to: 19, request: -request },
+  { to: 60, request }
+]
+
+/** …and the flame throwers', which past frame 60 comes back left to frame 100
+ * (0x479C26..0x479C58). */
+const flameTurns = (request: number): readonly BurstTurn[] => [...machineGunTurns(request), { to: 100, request: -request }]
+
+/** What a hand gun's sweep asks a frame (0x479C09, 0x479C35)… */
+const HAND_TURN = 9
+/** …and a pillbox's, which turns by a quarter of it (0x479C15, 0x479C50,
+ * lib/game/gunTurn.ts), so the same angle. */
+const MOUNT_TURN = 36
 
 /** Whether a round of this burst leaves on frame `frame` of it. */
 export const firesOn = (cadence: Cadence, frame: number): boolean =>
@@ -171,20 +208,20 @@ const GUNS: Record<number, Projectile> = {
    * own frame (0, 10, 20: set-up arm 0x479BF6, firing arm 0x479C97), and kind
    * 0x0E has `edi` 1, so each round pays its own 15
    * (`weapons/fire/burst.md`). */
-  8: { id: 402, kind: 14, speed: 300, life: 30, damage: 1920, blast: 0, cadence: { every: 10, first: 0, last: 20, noise: [] } },
+  8: { id: 402, kind: 14, speed: 300, life: 30, damage: 1920, blast: 0, cadence: { every: 10, first: 0, last: 20, noise: [], kick: 16, turns: [] } },
   /** 9 MACHINE GUN — a twenty-frame wind-up and then ELEVEN rounds, four
    * frames apart (20, 24 .. 60: set-up arm 0x479C09, firing arm 0x479CC7),
    * on the shotguns' first-hit rule: kind 0x10 has `edi` 5 (byte map
    * 0x478B18), so the first round a body takes is 20, the next four are
    * absorbed and the rest pay 4 — 44 when all eleven land
    * (`weapons/fire/burst.md`). */
-  9: { id: 404, kind: 16, speed: 300, life: 25, damage: 512, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60, noise: [] } },
+  9: { id: 404, kind: 16, speed: 300, life: 25, damage: 512, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60, noise: [], kick: 0, turns: machineGunTurns(HAND_TURN) } },
   /** 10 HEAVY M-GUN — the machine gun's cadence (set-up arm 0x479C09 is 9's
    * and 10's both), so the same wind-up and ELEVEN rounds; kind 0x11 has
    * `edi` 5 (byte map 0x478B18), so the first round a body takes is 40, the
    * next four are absorbed and the rest pay 8 — 88 when all eleven land
    * (`weapons/fire/burst.md`). */
-  10: { id: 405, kind: 17, speed: 300, life: 25, damage: 1024, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60, noise: [] } },
+  10: { id: 405, kind: 17, speed: 300, life: 25, damage: 1024, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60, noise: [], kick: 0, turns: machineGunTurns(HAND_TURN) } },
   /** 11 SNIPER RIFLE — the same speed and THREE times the reach, which is the
    * only thing separating it from the rifle in either table. */
   11: { id: 403, kind: 15, speed: 300, life: 90, damage: 5120, blast: 0 },
@@ -205,7 +242,7 @@ const GUNS: Record<number, Projectile> = {
    * pay 6 — 102 when all seventeen land (`weapons/fire/burst.md`). Its arm
    * plays no report a round (0x47A951..0x47AA0F); the burst's own sound goes
    * out on frames 20 and 60 instead (0x479D0C..0x479E3C). */
-  14: { id: 411, kind: 23, speed: 150, life: 20, damage: 768, blast: 0, burst: 5, cadence: { every: 5, first: 20, last: 100, noise: [20, 60] } },
+  14: { id: 411, kind: 23, speed: 150, life: 20, damage: 768, blast: 0, burst: 5, cadence: { every: 5, first: 20, last: 100, noise: [20, 60], kick: 0, turns: flameTurns(HAND_TURN) } },
   15: { id: 434, kind: 46, speed: 300, life: 1000, damage: 6400, blast: 3900 },
   /**
    * **45 HEAVY M-GUN and 46 FLAME THROWER — the PILLBOX's own two**, and they
@@ -239,8 +276,8 @@ const GUNS: Record<number, Projectile> = {
    * 88 when all eleven land; from 46 it is 20, then four absorbed, then 4 —
    * 68 for seventeen.
    */
-  45: { id: 432, kind: 44, speed: 300, life: 1000, damage: 1024, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60, noise: [] } },
-  46: { id: 433, kind: 45, speed: 150, life: 20, damage: 512, blast: 0, burst: 5, cadence: { every: 5, first: 20, last: 100, noise: [20, 60] } },
+  45: { id: 432, kind: 44, speed: 300, life: 1000, damage: 1024, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60, noise: [], kick: 0, turns: machineGunTurns(MOUNT_TURN) } },
+  46: { id: 433, kind: 45, speed: 150, life: 20, damage: 512, blast: 0, burst: 5, cadence: { every: 5, first: 20, last: 100, noise: [20, 60], kick: 0, turns: flameTurns(MOUNT_TURN) } },
   /** 17 MEDIC DART — damage 0 ("it heals, so it must not hurt") and the heal
    * arm's own cap of forty points (`heal` above). Its life of 30 does not end
    * it: past it, gravity starts (lib/game/dart.ts). */
