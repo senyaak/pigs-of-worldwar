@@ -61,9 +61,11 @@ import {
   PIG_NAME_MAX,
   TEAM_NAME_MAX,
   keyAt,
+  keyCursor,
+  lineText,
+  litCellShows,
   moveCursor,
   newEntry,
-  padded,
   press,
   type as typeCharacter
 } from '../../../lib/game/nameEntry'
@@ -96,10 +98,15 @@ const OK_TEXT = 462
 /** `Fesounds.srl` entry 4 at volume 40 — every keypress (0x42AF71). */
 const KEYPRESS = { name: 'CLICK1', gain: 0.4 }
 
+/** ENTER refused on an emptied name: entry 21 at 100, over the keypress's own
+ * (0x42B045..0x42B048). */
+const REFUSED = { name: 'CRUNCH', gain: 1 }
+
 /**
  * fetext: record 15's title, and record 13's — the same kind-0 machine names
  * a TEAM (thirteen letters, 0x42CFBD) or a PIG (seven, 0x42CEB7's own max). Which is
- * `use`'s to say; the buffer starts empty either way, the exe's own.
+ * `use`'s to say, with the name it has now; the buffer starts empty either way,
+ * the exe's own.
  */
 const TITLES = { team: 57, pig: 52, code: 47 } as const
 export type Naming = keyof typeof TITLES
@@ -158,12 +165,14 @@ const LAYOUT = {
  * never drawn with: the (370, 94) 400 this used to fold was kind 15's row,
  * read by the record's number.
  *
- * The NAME's box was never the exe's — its item box, (360, 230), is where the
- * letter GRID goes — so its 268 is the bar's own width and the rest is play's.
+ * The typed LINE has a box of its own too, in the frontend's units: (304, 82)
+ * 400 wide from the screen's own x and y, squeezed once, so at rest it is
+ * centred on x 315 with its top at y 88. It rides the panel and never the bar
+ * (0x428665..0x42868D, `frontend/name-entry-line.md`).
  */
 const TEXT = {
   title: titleBox(TitledKind.NameEntry),
-  name: { x: 184, y: 90, width: 268 }
+  name: { x: 304, y: 82, width: 400 }
 }
 
 const TICK_MS = FRAME_SECONDS * 1000
@@ -182,9 +191,9 @@ export interface NameScreen {
   load(): Promise<void>
   leave(): void
   enter(): void
-  /** Whose name the next entry is — the team's or a pig's. Set before
-   * `enter`; it stays until set again. */
-  use(which: Naming): void
+  /** Whose name the next entry is, and the name it has now, null for the level
+   * code, which has none. Set before `enter`; it stays until set again. */
+  use(which: Naming, old: string | null): void
   /** What has been typed so far. */
   typed(): string
   /** Where the cursor is, as the exe keeps it: an index into the alphabet, or
@@ -200,8 +209,9 @@ export interface NameScreen {
 }
 
 export function initNameScreen(handlers: {
-  /** The name the player settled on. */
-  onName: (name: string) => void
+  /** The name the player settled on; `kept` when it is the old one, taken
+   * before anything was typed. */
+  onName: (name: string, kept: boolean) => void
   /** BACKSPACE with no name typed, the back routine. */
   onBack: () => void
   /** ESC. */
@@ -214,19 +224,23 @@ export function initNameScreen(handlers: {
 
   let bank: Bank = SILENT
   let art: SpriteSet | null = null
-  let lit: Font | null = null
   let plain: Font | null = null
   let titled: Font | null = null
   let loaded = false
   let visible = false
-  let offset = 0
 
   /** The alphabet is read from `fetext` the way the original reads it; the
    * constant is only the fallback for a stripped install. */
   let shape: NameGrid = SHIPPED_GRID
   let grid: Alphabet = alphabetOf(ALPHABET, SHIPPED_GRID)
-  let entry: NameEntry = newEntry()
   let naming: Naming = 'team'
+  let oldName: string | null = null
+  let entry: NameEntry = newEntry(grid, oldName)
+  /** The two blinks' counts, in frames drawn. Neither starts over with the
+   * screen: the exe resets them nowhere on the way in, so the phase carries
+   * over from the last name entry. */
+  let oldNameFrame = 0
+  let litCellFrame = 0
   const nameMax = (): number => MAXIMA[naming]
   /** The grid off the alphabet this entry reads, falling back to the constant
    * only when the install has no strings at all. */
@@ -246,12 +260,9 @@ export function initNameScreen(handlers: {
   const scaleY = (value: number): number => Math.trunc((value * SCREEN.height) / 820)
 
   /** The arm's own two scalars: every piece of the panel is placed at
-   * `2·scaleY(y) + k`, and the words ride the same thing measured from rest. */
+   * `2·scaleY(y) + k`, and across by the screen's own x. */
   const doubled = (): number => 2 * scaleY(motion.cells().y)
-  const screenOffset = (): { x: number; y: number } => ({
-    x: scaleX(motion.cells().x - REST.x),
-    y: doubled() - 2 * scaleY(REST.y)
-  })
+  const alongScreen = (): number => scaleX(motion.cells().x - REST.x)
   /** The grid's corner: the screen's own x and y are the text object's
    * origin, squeezed once (`ui/nameGrid.ts`). */
   const corner = (): { x: number; y: number } => gridCorner(motion.cells(), layout.grid)
@@ -272,25 +283,28 @@ export function initNameScreen(handlers: {
     const result = press(entry, grid, nameMax())
     entry = result.entry
     bank.play(KEYPRESS.name, { gain: KEYPRESS.gain })
+    if (result.refused) bank.play(REFUSED.name, { gain: REFUSED.gain })
     if (result.accepted === undefined) return false
     const name = result.accepted
-    leaving = () => handlers.onName(name)
+    const kept = result.kept === true
+    leaving = () => handlers.onName(name, kept)
     motion.leave()
     return true
   }
 
   const navigate = (go: () => void): void => queueMicrotask(go)
 
-  /** BACKSPACE with a name typed puts the cursor on OK and presses it, so it
-   * ACCEPTS the name (0x42D969..0x42D988); with none it is the back routine.
-   * Either way refused until the screen stands (`[0x512E48]`). */
+  /** BACKSPACE with a name typed puts the cursor on DELETE and presses it, so
+   * it drops the last letter (0x42D969..0x42D988: the cell is `[0x51AAF0]`, the
+   * alphabet's own length); with none it is the back routine, and the old name
+   * stands. Either way refused until the screen stands (`[0x512E48]`). */
   const back = (): void => {
     if (motion.phase() !== NamePhase.Here) return
     if (entry.name === '') {
       navigate(handlers.onBack)
       return
     }
-    entry = { ...entry, cursor: grid.letters.length + KEYS.indexOf('enter') }
+    entry = { ...entry, cursor: keyCursor('delete', grid) }
     choose()
   }
 
@@ -353,40 +367,37 @@ export function initNameScreen(handlers: {
     choose()
   })
 
-  const words = (
-    context: CanvasRenderingContext2D,
-    font: Font,
-    text: string,
-    box: { x: number; y: number; width: number }
-  ): void => {
-    font.draw(
-      context,
-      text,
-      Math.round(box.x + (box.width - font.measure(text)) / 2),
-      Math.round(box.y + offset)
-    )
+  /** The typed line, centred across its box: the measure is a letter's width
+   * and the tracking, a space its own 8 alone, the last tracking taken off
+   * (0x431910; `frontend/name-entry-line.md`). */
+  const drawLine = (context: CanvasRenderingContext2D, font: Font, text: string): void => {
+    if (text === '') return
+    const box = layout.text.name
+    const cells = motion.cells()
+    printBigTitle(context, font, text, {
+      x: scaleX(cells.x + box.x),
+      y: scaleY(cells.y + box.y),
+      width: scaleX(box.width)
+    })
   }
 
   /** The backdrop, which is no record's (0x418BC0), and the screen over it
    * once it has moved off its start pair (0x4278A0..0x4278BB). */
   const draw = (): void => {
     const context = canvas.getContext('2d')
-    if (!context || !art || !lit || !plain || !titled) return
+    if (!context || !art || !plain || !titled) return
     context.drawImage(art.get('pigbkpc1').image, 0, 0)
-    if (motion.drawn()) drawScreen(context, art, lit, plain, titled)
+    if (motion.drawn()) drawScreen(context, art, plain, titled)
   }
 
   const drawScreen = (
     context: CanvasRenderingContext2D,
     art: SpriteSet,
-    lit: Font,
     plain: Font,
     titled: Font
   ): void => {
-    const screen = screenOffset()
-    // The screen's own two axes ride everything; the FIELD carries a third of
+    // The panel rides the screen's own two axes; the FIELD carries a third of
     // its own, which does not move until the gate widget has walked.
-    offset = screen.y
     const alongField = fieldOffset()
 
     // The PANEL — widget 18's own frame, so it unrolls downward as the gate
@@ -394,7 +405,7 @@ export function initNameScreen(handlers: {
     // them, which is the arm's order (0x41DD48, 0x41DD62, then 0x41DD77).
     const frame = Math.min(motion.cells().gate, PLATE_FRAMES)
     const plate = art.get(PLATES[frame])
-    const plateX = layout.plate.x + screen.x
+    const plateX = layout.plate.x + alongScreen()
     const plateTop = doubled() + layout.plate.drop
     const band = layout.plate.band
     for (const above of band.at)
@@ -405,7 +416,7 @@ export function initNameScreen(handlers: {
       )
     context.drawImage(plate.image, plateX, plateTop)
 
-    // The BAR the typed name sits in: one cap, a run of middles, one cap —
+    // The BAR the title stands on: one cap, a run of middles, one cap —
     // `propoint` sliced 20 columns at a time, which is the arm's own step —
     // and above each cap the source's top row stretched into a rail. It does
     // NOT ride the screen's x; it has a fall of its own and nothing else.
@@ -430,46 +441,40 @@ export function initNameScreen(handlers: {
     slice(field.width - box.cell, box.tail)
     rail(box.tail)
 
-    // The name, padded out to its maximum with dots. It rides the bar.
-    words(context, lit, padded(entry.name, nameMax()), {
-      ...layout.text.name,
-      y: layout.text.name.y + alongField - offset
-    })
+    // Everything ON the panel: the line, ten letters across and five rows
+    // down, and the keys' column beside them, at the text object's own pens.
+    // All of it stands at one hide value, `[0x512EB0]` (ui/nameMotion.ts).
+    if (motion.lettered()) {
+      drawLine(context, plain, lineText(entry, nameMax(), oldNameFrame))
 
-    // Everything ON the panel: ten letters across and five rows down, and
-    // the keys' column beside them, at the text object's own pens. They wait
-    // for the panel to finish unrolling rather than swim about on it.
-    if (frame === PLATE_FRAMES) {
+      // One shade for every cell: the one under the cursor is told by its
+      // blink (0x431650).
+      const key = keyAt(entry, grid)
+      const litShows = litCellShows(litCellFrame, key === 'delete' || key === 'space')
       const topLeft = corner()
       for (let i = 0; i < grid.letters.length; i++) {
+        if (i === entry.cursor && !litShows) continue
         const letter = grid.letters[i]
         // The cell centres the glyph's own `.tab` width, which is what a
         // frontend font advances less its tracking.
         const pen = letterPen(shape, i, plain.measure(letter) - FRONTEND_METRICS.tracking)
-        const font = i === entry.cursor ? lit : plain
-        font.draw(context, letter, topLeft.x + pen.x, topLeft.y + pen.y)
+        plain.draw(context, letter, topLeft.x + pen.x, topLeft.y + pen.y)
       }
 
       // The three keys, a row each: DELETE and SPACE are icons, blitted a
-      // little above their pens, and the lit one boxed the way the letters are
-      // told apart by their shade; OK is a word, printed from its pen.
-      const key = keyAt(entry, grid)
+      // little above their pens; OK is a word, printed from its pen.
       for (let i = 0; i < KEYS.length; i++) {
         const name = KEYS[i]
+        if (key === name && !litShows) continue
         const pen = keyPen(shape, i)
         const x = topLeft.x + pen.x
         const y = topLeft.y + pen.y
         if (name === 'enter') {
-          const font = key === name ? lit : plain
-          font.draw(context, feText(OK_TEXT), x, y)
+          plain.draw(context, feText(OK_TEXT), x, y)
           continue
         }
         const sprite = art.get(KEY_ICONS[name])
         context.drawImage(sprite.image, x, y - ICON_RISE)
-        if (key === name) {
-          context.strokeStyle = 'rgb(216, 216, 152)'
-          context.strokeRect(x - 0.5, y - ICON_RISE - 0.5, sprite.width + 1, sprite.height + 1)
-        }
       }
     }
 
@@ -508,10 +513,13 @@ export function initNameScreen(handlers: {
 
   let frame = 0
   let ticked = 0
+  /** One picture. The blinks count the front end's own frames, one a display
+   * refresh (`scale/frontend-frame-rate.md`), which is what an animation frame
+   * is; the motion still runs on the 40 ms tick (docs/facts/menu.md). */
   const paint = (now: number): void => {
     frame = requestAnimationFrame(paint)
-    let due = Math.floor((now - ticked) / TICK_MS)
-    if (due <= 0) return
+    let due = Math.max(0, Math.floor((now - ticked) / TICK_MS))
+    if (due === 0 && !motion.drawn()) return
     ticked += due * TICK_MS
     if (due > MOST_TICKS) due = MOST_TICKS
     // Every frontend screen pumps the frontend's one particle list after its
@@ -519,6 +527,10 @@ export function initNameScreen(handlers: {
     for (let i = 0; i < due; i++) {
       advance()
       tickParticles({ kind: FrontendKind.NameEntry })
+    }
+    if (motion.drawn()) {
+      litCellFrame++
+      if (entry.old !== null) oldNameFrame++
     }
     draw()
     const context = canvas.getContext('2d')
@@ -541,7 +553,6 @@ export function initNameScreen(handlers: {
       try {
         const [shared, sprites] = await Promise.all([loadFrontend(), loadSprites(ART)])
         bank = shared.bank
-        lit = shared.lit
         plain = shared.plain
         titled = titleFont(TitledKind.NameEntry, shared)
         art = sprites
@@ -552,6 +563,9 @@ export function initNameScreen(handlers: {
       // fetext 0 IS the alphabet — the exe reads it from there and so does
       // this.
       readGrid()
+      // Entered before its alphabet was read, the cursor was put past the end
+      // of another one.
+      entry = newEntry(grid, oldName)
       loaded = true
       run(visible)
     },
@@ -562,13 +576,14 @@ export function initNameScreen(handlers: {
     enter() {
       visible = true
       motion.restart()
-      entry = newEntry()
+      entry = newEntry(grid, oldName)
       leaving = null
       draw()
       run(true)
     },
-    use(which) {
+    use(which, old) {
       naming = which
+      oldName = old
       if (loaded) readGrid()
     },
     typed: () => entry.name,

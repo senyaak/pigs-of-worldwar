@@ -24,7 +24,7 @@ battle's keys instead (0x47EBAD..0x47EBAF, 0x47ED88).
 | CONTROLLER SETUP | silent: the press arms the capture (0x42CB0F) |
 | SAVE ARMY | clicks on every slot, an empty one too (0x42C399) |
 | LOAD GAME | clicks on a slot that holds an army, and where all eight are empty, which goes back (0x42C56B); an empty slot while another holds an army is silent (0x42C50E) |
-| a name entry | clicks on an accepted name only (0x42B0FE); a letter, DELETE, SPACE and ENTER on nothing do not |
+| a name entry | clicks on an accepted name only (0x42B0FE), the old one kept included; a letter, DELETE, SPACE and ENTER on nothing do not |
 | the squad, each side's PLAYER screen | clicks on every row and pig, both picks of a swap included |
 | the pig menu | RENAME clicks; SWAP POSITION is `steam1` alone (0x42C829); PROMOTE clicks, over its Crunch too, but for a class with four ways it cannot pay: Crunch alone (0x42BE7A) |
 | CAREER PATH | `Promo` alone (0x42DC47) |
@@ -39,8 +39,8 @@ battle's keys instead (0x47EBAD..0x47EBAF, 0x47ED88).
 - `[gap]` **RETURN while a screen comes in is refused, so it is silent.** In the
   exe the settled flag stands through an entrance and the press is taken
   (`frontend/particles.md`): [#1622](https://github.com/senyaak/pigs-of-worldwar/issues/1622).
-- `[gap]` **ENTER on an empty name plays no Crunch**, only `click1`
-  (0x42B045): [#914](https://github.com/senyaak/pigs-of-worldwar/issues/914).
+- `[exe]` **ENTER on an emptied name is `click1` and Crunch** (0x42B045), and
+  no `click3` ([menu.md](menu.md)).
 - `[gap]` **MODE's select plays `Indu006` once**, where the exe plays it twice
   before the click: [#895](https://github.com/senyaak/pigs-of-worldwar/issues/895).
 

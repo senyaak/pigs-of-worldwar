@@ -12,10 +12,11 @@ whatever the player has bound (0x47F06C, 0x47F08C;
   unless ESC brought the player to it, and then it opens the record ESC
   left. It is refused until the screen stands (`[0x512E48]`).
 - **Where BACKSPACE does something else**: with two pigs being swapped it
-  only lets go of the first (0x42D7ED); with a name typed on PLEASE NAME YOUR
-  TEAM it accepts the name (0x42D969..0x42D988); on the skirmish's level list
-  it hands the cursor back to the items (0x42D9A2); on a squad opened from
-  LOAD GAME, or come back to from a save on SAVE ARMY, it asks REALLY QUIT?
+  only lets go of the first (0x42D7ED); with a letter typed on a name
+  entry it puts the cursor on DELETE and presses it, so the last letter goes
+  and the cursor stays there (0x42D969..0x42D988;
+  `frontend/name-entry-back.md`); on the skirmish's level list it hands
+  the cursor back to the items (0x42D9A2); on a squad opened from LOAD GAME, or come back to from a save on SAVE ARMY, it asks REALLY QUIT?
   (0x42DB2C..0x42DB62).
 - **ARE YOU SURE YOU WANT TO QUIT?** is record 0, fetext 5 over 6 YES / 7 NO,
   the same box as REALLY QUIT?. BACKSPACE opens it on the squad and on

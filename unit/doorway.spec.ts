@@ -548,7 +548,7 @@ test.describe('sitting INSIDE', () => {
       intent: { turn: 1 },
       ownAim: createOwnAim()
     } as unknown as BattleCore
-    for (let frame = 0; frame < 25; frame++) turnGun(turning, mount, FRAME)
+    for (let frame = 0; frame < 25; frame++) turnGun(turning, mount, turning.intent.turn, FRAME)
     // exe: objects/buildings.md, 0x4402B0 — the key turns the building's own matrix.
     expect(Math.abs(mount.box.turn - before), 'the gun turned').toBeGreaterThan(0.05)
     // exe: objects/getting-inside.md, 0x4401AB — and its update seats the pig at the

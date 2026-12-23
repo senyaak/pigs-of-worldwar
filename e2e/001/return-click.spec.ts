@@ -171,14 +171,19 @@ test('R1 NEW GAME to SAVE ARMY: only an accepted name clicks, and a swap is its 
   await standing(page, 'nameScreen')
 
   // exe: 0x42B0C2..0x42B0C8 — a letter, and ENTER on nothing, answer 0. The
-  // grid opens on A.
+  // grid opens on OK, a step left of the third row.
+  await tap(page, 'menuRight')
+  expect(await selection(page, 'nameScreen')).toBe(20)
   await silent(page, 'a letter')
   await page.locator('#name').screenshot({ path: test.info().outputPath('name.png') })
-  while ((await selection(page, 'nameScreen')) < 42) await tap(page, 'menuRight')
+  // The keys' column is a step back; DELETE is the top of its three.
+  await tap(page, 'menuLeft')
+  await tap(page, 'menuUp')
+  await tap(page, 'menuUp')
   expect(await selection(page, 'nameScreen')).toBe(42)
   await silent(page, 'DELETE')
   while ((await selection(page, 'nameScreen')) !== 44) await tap(page, 'menuDown')
-  await silent(page, 'ENTER on no name')
+  expect(await silent(page, 'ENTER on no name')).toEqual(['CLICK1', 'CRUNCH'])
   await expect(page.locator('#name')).toBeVisible()
   // exe: 0x42B0FE — a name accepted answers 1.
   await page.evaluate((name) => {

@@ -65,7 +65,11 @@ export interface PigShot {
    * (lib/game/anim.ts). */
   clip: number | null
   clipOnce: boolean
+  /** Seconds into it, under nought for one run backwards from its start
+   * (lib/game/anim.ts, `WornClip.elapsed`). */
   clipElapsed: number
+  /** Another number each time a clip is put on, the same one again included. */
+  clipRevision: number
   overlay: number
   overlayPhase: number
   /** Still coming down under a canopy, so it is drawn hanging and watched face

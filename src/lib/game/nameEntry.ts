@@ -36,6 +36,12 @@ export type Key = (typeof KEYS)[number]
 export interface NameEntry {
   /** What has been typed. Always in capitals: the fonts have no lowercase. */
   readonly name: string
+  /** The name that stood before, while nothing has been pressed: the line shows
+   * it and ENTER keeps it. Null from the first letter, SPACE or DELETE on, the
+   * three keys that raise the exe's flag `[0x51AAFC]` (0x42AFF2, 0x42B098,
+   * 0x42B0B3); moving the cursor does not. The level code never has one
+   * (0x42CE8C). */
+  readonly old: string | null
   /** Where the cursor is: below `alphabet.length` a letter, above it one of
    * `KEYS`. */
   readonly cursor: number
@@ -55,8 +61,19 @@ export function alphabetRows(letters: string, columns: number): number {
   return Math.floor(letters.length / columns) + 1
 }
 
-export function newEntry(name = ''): NameEntry {
-  return { name, cursor: 0 }
+/**
+ * A name entry just opened: nothing typed, the cursor on ENTER
+ * (0x42CEE8..0x42CEF9, 0x42CF35..0x42CF4D, 0x42CFCD..0x42CFE4) and the name
+ * to be changed standing in `old`, null for the level code, which has none
+ * (`frontend/name-entry-line.md`).
+ */
+export function newEntry(alphabet: Alphabet, old: string | null): NameEntry {
+  return { name: '', old, cursor: keyCursor('enter', alphabet) }
+}
+
+/** Where the cursor is when it is on `key`. */
+export function keyCursor(key: Key, alphabet: Alphabet): number {
+  return alphabet.letters.length + KEYS.indexOf(key)
 }
 
 /** Which key the cursor is on, or null when it is on a letter. */
@@ -105,10 +122,14 @@ export function moveCursor(entry: NameEntry, dx: number, dy: number, alphabet: A
 
 export interface Pressed {
   entry: NameEntry
-  /** The finished name, once ENTER has taken it — exactly as typed. */
+  /** The finished name, once ENTER has taken it — exactly as typed, or the
+   * old one as it stood. */
   accepted?: string
-  /** ENTER on a name with nothing in it, which the original answers with
-   * sound 21. */
+  /** ENTER took the old name: nothing was typed, so nothing is written
+   * (0x42B033 → 0x42B085). */
+  kept?: boolean
+  /** ENTER on an emptied name, which the original answers with sound 21 at
+   * 100 (0x42B045..0x42B048). */
   refused?: boolean
 }
 
@@ -117,8 +138,10 @@ export interface Pressed {
  *
  * A letter appends unless the name is already at `max`; SPACE appends a space
  * under the same limit (the exe writes byte 1, which is a space in the game's
- * `ASCII - 0x1F`); DELETE drops the last character; ENTER refuses a name with
- * nothing in it and otherwise hands it over.
+ * `ASCII - 0x1F`); DELETE drops the last character. Any of the three lets go
+ * of the old name, one that changes nothing too. ENTER before them keeps the
+ * old name; after them it refuses a name with nothing in it and otherwise
+ * hands it over.
  *
  * ENTER judges the name AS TYPED and hands it over as typed: the exe refuses
  * only an empty buffer and otherwise copies the buffer whole to its
@@ -130,15 +153,17 @@ export interface Pressed {
 export function press(entry: NameEntry, alphabet: Alphabet, max: number): Pressed {
   const key = keyAt(entry, alphabet)
   if (key === 'delete') {
-    return { entry: { ...entry, name: entry.name.slice(0, -1) } }
+    return { entry: { ...entry, old: null, name: entry.name.slice(0, -1) } }
   }
   if (key === 'enter') {
+    if (entry.old !== null) return { entry, accepted: entry.old, kept: true }
     if (entry.name.length === 0) return { entry, refused: true }
     return { entry, accepted: entry.name }
   }
   const character = key === 'space' ? ' ' : letterAt(entry, alphabet)
-  if (character === null || entry.name.length >= max) return { entry }
-  return { entry: { ...entry, name: entry.name + character } }
+  if (character === null) return { entry }
+  const name = entry.name.length < max ? entry.name + character : entry.name
+  return { entry: { ...entry, old: null, name } }
 }
 
 /** Type a character directly — the remake's own keyboard, which the original
@@ -147,10 +172,41 @@ export function type(entry: NameEntry, alphabet: Alphabet, max: number, characte
   const upper = character.toUpperCase()
   if (upper !== ' ' && !alphabet.letters.includes(upper)) return entry
   if (entry.name.length >= max) return entry
-  return { ...entry, name: entry.name + upper }
+  return { ...entry, old: null, name: entry.name + upper }
 }
 
-/** What the field SHOWS: the name, then dots out to the maximum (0x4286D4). */
+/** What has been typed, then dots out to the maximum (0x4286D4). */
 export function padded(name: string, max: number): string {
   return name + PAD.repeat(Math.max(0, max - name.length))
+}
+
+/** The old name's blink: on for 20 frames and off for 21, the off ones first
+ * (0x42869B..0x4286CD). */
+const OLD_NAME = { off: 21, on: 20 }
+
+/** Whether the old name shows on the `frame`-th front-end frame it stands for,
+ * from 1. */
+export function oldNameShows(frame: number): boolean {
+  return (frame - 1) % (OLD_NAME.off + OLD_NAME.on) >= OLD_NAME.off
+}
+
+/** The lit cell's blink: ten frames round, a letter or the word OK drawn for
+ * the first six of them (0x4318AB) and an icon for seven (0x431C51), the count
+ * stepped before it is read (0x431650..0x431675). */
+const LIT_CELL = { round: 10, word: 6, icon: 7 }
+
+/** Whether the cell under the cursor shows on the `frame`-th front-end frame,
+ * from 1: `icon` for DELETE and SPACE, whose keys are pictures. */
+export function litCellShows(frame: number, icon: boolean): boolean {
+  return frame % LIT_CELL.round < (icon ? LIT_CELL.icon : LIT_CELL.word)
+}
+
+/**
+ * What the typed line reads on the `frame`-th front-end frame the old name has
+ * stood: that name as it is, blinking, and from the first key on what is typed
+ * with its dots, steady.
+ */
+export function lineText(entry: NameEntry, max: number, frame: number): string {
+  if (entry.old === null) return padded(entry.name, max)
+  return oldNameShows(frame) ? entry.old : ''
 }
