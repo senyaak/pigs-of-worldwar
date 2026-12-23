@@ -4,6 +4,7 @@
 // Split out of audio/bank.ts, which plays the files: what a sound goes
 // through belongs to the whole of audio, the speech and the music included.
 
+import { BUILT_LEVELS } from '../../../lib/game/volumeControl'
 import type { EngineLevels } from '../../../lib/game/volumeControl'
 import { quietWhenAway } from './focus'
 import { loudness, mixed } from './placing'
@@ -24,8 +25,9 @@ export function context(): AudioContext | null {
 }
 
 /**
- * THE MIXER — a master with two buses under it, the effects beside them, and
- * the knobs are the menus'.
+ * THE MIXER — three buses, the effects, the speech and the music, and the
+ * knobs are the menus'. No bus hangs under a master: each kind of sound takes
+ * the MASTER into its own level, at its own moment.
  *
  * SPEECH carries the sergeant and the pig voices, MUSIC carries the level's
  * track (audio/music.ts). The exe keeps master at `[+0x14]` of its sound
@@ -38,10 +40,9 @@ export function context(): AudioContext | null {
  * (0x43DF60), so a knob at half is 17.5 dB off every effect and not 6:
  * `effectLevel` below, which every one of them goes through (audio/voice.ts).
  *
- * **The music hangs under the MASTER on purpose**: the master knob reaches it,
- * which is what the exe does too, its master path being re-applied to the
- * music (0x43C720). The exe has no separate music slider, and neither does
- * this.
+ * **The music takes the MASTER as its level is set, and a playing piece keeps
+ * it** (0x43C720; `setMusicVolume` below). The exe has no separate music
+ * slider, and neither does this.
  *
  * **A spoken line takes the master one of two ways** (`anim/pause-sound.md`
  * § What the speech line's loudness is after the pause). A pig's line is
@@ -60,7 +61,6 @@ export function context(): AudioContext | null {
  * plays on unheard; its music is a CD play DirectSound does not reach, and
  * stays audible (`library/window-focus.md` § The sound).
  */
-let masterGain: GainNode | null = null
 let focusGain: GainNode | null = null
 let effectsGain: GainNode | null = null
 let speechGain: GainNode | null = null
@@ -76,9 +76,7 @@ interface Buses {
 function mixer(): Buses | null {
   const ctx = context()
   if (!ctx) return null
-  if (!masterGain || !focusGain || !effectsGain || !speechGain || !musicGain) {
-    masterGain = ctx.createGain()
-    masterGain.connect(ctx.destination)
+  if (!focusGain || !effectsGain || !speechGain || !musicGain) {
     focusGain = ctx.createGain()
     focusGain.connect(ctx.destination)
     quietWhenAway(focusGain)
@@ -88,8 +86,7 @@ function mixer(): Buses | null {
     speechGain = ctx.createGain()
     speechGain.connect(focusGain)
     musicGain = ctx.createGain()
-    musicGain.connect(masterGain)
-    masterGain.gain.value = engine.master / 100
+    musicGain.connect(ctx.destination)
   }
   return { effects: effectsGain, speech: speechGain, music: musicGain }
 }
@@ -114,7 +111,7 @@ export function lineOut(): AudioNode | null {
   level.connect(buses.speech)
   return level
 }
-/** Where the level's TRACK goes (audio/music.ts). */
+/** Where the disc's TRACK goes, its level the one `setMusicVolume` set. */
 export const musicOut = (): AudioNode | null => mixer()?.music ?? null
 
 /**
@@ -126,11 +123,11 @@ export const musicOut = (): AudioNode | null => mixer()?.music ?? null
  * nodes because a machine with no audio device has no nodes, and the levels
  * are still what the menus show.
  *
- * It starts as the exe's manager is built (0x4398E6..0x43992C), and the front
- * end hands it levels of its own as it opens (./armySound.ts), before a sound
- * is heard.
+ * It starts as the exe's manager is built, and the front end hands it levels
+ * of its own as it opens (./armySound.ts), after its music has started
+ * (lib/game/frontMusic.ts).
  */
-const engine: EngineLevels = { master: 100, sfx: 80, speech: true, mode: 1 }
+const engine: EngineLevels = { ...BUILT_LEVELS }
 
 /** What the engine's knobs and switch stand at now (see above). */
 export const engineMix = (): EngineLevels => ({ ...engine })
@@ -142,10 +139,11 @@ export function setSoundMode(mode: EngineLevels['mode']): void {
   engine.mode = mode
 }
 
-/** 0..100, the same range the menu's twenty-cell bar counts in fives. */
+/** 0..100, the same range the menu's twenty-cell bar counts in fives. The
+ * music playing is as loud after it as before (0x43DE40 writes the MASTER
+ * alone). */
 export function setMasterVolume(percent: number): void {
   engine.master = Math.max(0, Math.min(100, percent))
-  if (mixer() !== null && masterGain !== null) masterGain.gain.value = engine.master / 100
   remix()
 }
 
@@ -183,18 +181,20 @@ const SPEECH_LEVEL = 100
  */
 export const speechLevel = (volume: number): number => loudness(mixed(volume, engine.master, SPEECH_LEVEL))
 
+/** The Windows CD volume the exe takes into the music last, `[mgr+0x1E]`: the
+ * player's own as the game starts, all of it here (0x43E09D). */
+const CD_VOLUME = 100
+
 /**
- * …and the MUSIC's own trim, which no menu writes.
- *
- * Every CD play carries its own level on the exe's 0..100 scale (0x43C720):
- * 70 at the in-battle music sites (`push 0x46` before 0x43b4c0), so the
- * track sits well under the effects rather than level with them
- * (`anim/cd-music.md` § The level). `audio/cdPlayer.ts` sets it as each
- * track starts; the console can move it.
+ * **What the MUSIC is heard at**: `percent`, on the exe's 0..100 scale, with
+ * `master` taken into it, rounded toward zero (0x43C720, 0x43E060;
+ * `anim/cd-music.md` § The level). It is a level set once: a MASTER moved
+ * later is not in it until somebody sets it again. Two do, every play
+ * (audio/cdPlayer.ts) and MASTER's step on OPTIONS (./armySound.ts).
  */
-export function setMusicVolume(percent: number): void {
+export function setMusicVolume(percent: number, master: EngineLevels['master'] = engine.master): void {
   const level = mixer()
-  if (level) level.music.gain.value = Math.max(0, Math.min(100, percent)) / 100
+  if (level) level.music.gain.value = mixed(Math.max(0, Math.min(100, percent)), master, CD_VOLUME) / 100
 }
 
 /**

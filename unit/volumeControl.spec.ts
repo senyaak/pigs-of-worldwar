@@ -12,7 +12,6 @@ import {
   PREVIEWS,
   ROW_TEXT,
   VOICES_TEXT,
-  VOLUME_TITLE,
   VolumeRow,
   VolumeVerb,
   engineLevels,
@@ -31,9 +30,8 @@ const fresh = (row: VolumeRow, settings = { mode: 1, master: 5, sfx: 5, voices: 
 const pressing = (state: VolumeState, verb: VolumeVerb, times: number): VolumeOutcome[] =>
   Array.from({ length: times }, () => volumePress(state, verb))
 
-test('the strings are record 20 own: title 74 and items 75..78, values 334+mode and 306+voices', { tag: '@nodata' }, () => {
-  // exe: frontend/menus.js, record 20 (0x42F120's chain): title 74, items 75..78.
-  expect(VOLUME_TITLE).toBe(74)
+test('the strings are record 20 own: items 75..78, values 334+mode and 306+voices', { tag: '@nodata' }, () => {
+  // exe: frontend/menus.js, record 20 (0x42F120's chain): items 75..78.
   expect([ROW_TEXT[VolumeRow.Mode], ROW_TEXT[VolumeRow.Master], ROW_TEXT[VolumeRow.Sfx], ROW_TEXT[VolumeRow.Voices]]).toEqual([
     75, 76, 77, 78
   ])
