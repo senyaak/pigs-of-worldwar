@@ -83,6 +83,22 @@ test('#807 R2: a number is never the one that goes, and leaves fewer for the res
   expect(places(field)).toEqual([-1, -2, -3, ...range(13, 47)])
 })
 
+test('#807 R1: a lit drum\'s flash and its sparks take a slot each, and go for want of one', { tag: '@nodata' }, () => {
+  const field = createEffectField(seeded(1))
+  const spark = (x: number): void => field.spark(() => ({ at: at(x), yaw: 0 }))
+  field.lit(at(100))
+  spark(101)
+  darts(field, 0, 48)
+  expect(places(field)).toEqual([100, 101, ...range(0, 48)])
+  // exe: effects/pool.md § Which effects are kept — neither 0x13 nor 0x0A is one.
+  darts(field, 48, 1)
+  expect(places(field)).toEqual([101, ...range(0, 49)])
+  // …and each takes the slot of the oldest in its turn.
+  spark(102)
+  field.lit(at(103))
+  expect(places(field)).toEqual([...range(1, 48), 102, 103])
+})
+
 test('#807 R2: with fifty kept nothing is made, and nothing of it is rolled', { tag: '@nodata' }, () => {
   const { random, rolls } = counted(1)
   const field = createEffectField(random)
@@ -93,6 +109,8 @@ test('#807 R2: with fifty kept nothing is made, and nothing of it is rolled', { 
   field.streamer(at(0))
   field.marker(at(0))
   field.dark(at(0))
+  field.lit(at(0))
+  field.spark(() => ({ at: at(random()), yaw: 0 }))
   // exe: 0x487506 — no slot, no object, and so no Init to roll in.
   expect(field.all()).toHaveLength(50)
   expect(rolls()).toBe(before)

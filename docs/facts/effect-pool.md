@@ -12,6 +12,8 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   (0x487570); a freed one goes to the front (0x48760A). It does not matter how long
   the oldest had still to go or whether it is on screen, and a parent that only
   stands in the list for its hundred updates counts as much as a fireball.
+  A lit drum's flash 0x13 and each of its sparks 0x0A take one too
+  ([pickup-damage.md](pickup-damage.md)), and can be the ones destroyed.
   `unit/effectPool.spec.ts`, `unit/effectLimit.spec.ts`.
 - `[exe]` **What is destroyed is gone there and then** (0x489B70). It leaves the
   list with all it was drawing and every stage it had still to let go, and rolls
@@ -26,7 +28,9 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   them, which are not built (0x487410, called at 0x488CFD, 0x488E6D, 0x488F3B,
   0x489139 and 0x489168). `Effect.kept` in `lib/game/effects.ts`.
 - `[exe]` **With all fifty kept nothing is made**, and nothing of it is rolled: the
-  slot comes before the Init (0x487506).
+  slot comes before the Init (0x487506). What its maker rolls for it goes too: a lit
+  drum's spark is given no heading and no height, and its noise is rolled and heard all
+  the same (0x4650AF..0x46511B).
 - `[exe]` **An effect can be destroyed by its own child.** The oldest effect of a full
   pool builds a ring, a cloud, a burst or a jet in its own slot; none of its later
   stages goes off, that frame's or any after it, and the child has the rest of its

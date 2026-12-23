@@ -20,6 +20,7 @@ import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import { FLASH_MOTE, SPARK_MOTE } from '../src/lib/game/litDrum'
+import type { Spark } from '../src/lib/game/litDrum'
 import { PROPOINT_TYPE } from '../src/lib/game/obstacles'
 import { createPickupDamage } from '../src/lib/game/pickupDamage'
 import type { PickupDamage } from '../src/lib/game/pickupDamage'
@@ -44,6 +45,7 @@ const POINT = 128
 interface Alone {
   damage: PickupDamage
   heard: BattleEvent[]
+  thrown: Spark[]
   /** Those gone up, and the frame each did. */
   gone: { id: number; frame: number }[]
   woken: number[]
@@ -53,8 +55,14 @@ interface Alone {
 }
 
 /** Pickups of these models by their ids, 400 apart along x; `rolls` is what `rand()`
- * says in turn, and 1 after. Each that goes up strikes those in its radius with `blast`. */
-const alone = (models: Record<number, PickupModel>, rolls: number[] = [], blast?: Omit<HurtfulBlast, 'at'>): Alone => {
+ * says in turn, and 1 after. Each that goes up strikes those in its radius with `blast`;
+ * with `slots` false the effect pool has none to give. */
+const alone = (
+  models: Record<number, PickupModel>,
+  rolls: number[] = [],
+  blast?: Omit<HurtfulBlast, 'at'>,
+  slots = true
+): Alone => {
   const heard: BattleEvent[] = []
   const gone: Alone['gone'] = []
   const woken: number[] = []
@@ -66,6 +74,7 @@ const alone = (models: Record<number, PickupModel>, rolls: number[] = [], blast?
     if (at === undefined) throw new Error(`no pickup ${id}`)
     return at
   }
+  const thrown: Spark[] = []
   let frame = 0
   const damage: PickupDamage = createPickupDamage(
     {
@@ -81,6 +90,9 @@ const alone = (models: Record<number, PickupModel>, rolls: number[] = [], blast?
         gone.push({ id, frame })
         if (blast !== undefined) for (const other of live.keys()) if (Math.abs(other - id) * 400 <= blast.radius) damage.struck(other, { ...blast, at: placeOf(id) })
       },
+      spark(roll) {
+        if (slots) thrown.push(roll())
+      },
       rand: () => rolls.shift() ?? 1
     },
     (event) => void heard.push(event)
@@ -91,7 +103,7 @@ const alone = (models: Record<number, PickupModel>, rolls: number[] = [], blast?
       damage.update(FRAME_SECONDS)
     }
   }
-  return { damage, heard, gone, woken, places, sinking, frames }
+  return { damage, heard, thrown, gone, woken, places, sinking, frames }
 }
 
 const { Crate, Health, Crate4, Medal, Drum, Drum2 } = PickupModel
@@ -172,9 +184,9 @@ test.describe('R2: a drum has twenty points, and burns', () => {
     drum.frames(1)
     const at = { x: 400 + 15, y: -96, z: -16 }
     expect(drum.places.get(1)).toEqual(at)
-    expect(drum.heard.slice(1)).toEqual([
-      { kind: 'drumSparked', at: { ...at, y: -96 + 200 - 128 }, yaw: 0x400, pitch: 95 + 7 }
-    ])
+    expect(drum.thrown).toEqual([{ at: { ...at, y: -96 + 200 - 128 }, yaw: 0x400 }])
+    // exe: 0x4650F3..0x46511B — the noise is at the drum's own point.
+    expect(drum.heard.slice(1)).toEqual([{ kind: 'drumSparked', at, pitch: 95 + 7 }])
     // A roll that is no 0 of 8, and no spark: its three axes at 1 − 16.
     drum.frames(1)
     expect(drum.places.get(1)).toEqual({ x: at.x - 15, y: at.y - 15, z: at.z - 15 })
@@ -184,7 +196,19 @@ test.describe('R2: a drum has twenty points, and burns', () => {
     still.damage.hit(1, 20 * POINT)
     still.frames(1)
     expect(still.places.get(1)).toEqual({ x: 400, y: -96, z: 0 })
-    expect(still.heard.slice(1)).toEqual([{ kind: 'drumSparked', at: { x: 400, y: -96, z: 0 }, yaw: 0, pitch: 95 }])
+    expect(still.thrown).toEqual([{ at: { x: 400, y: -96, z: 0 }, yaw: 0 }])
+    expect(still.heard.slice(1)).toEqual([{ kind: 'drumSparked', at: { x: 400, y: -96, z: 0 }, pitch: 95 }])
+  })
+
+  test('#807 R2: a spark with no slot to have rolls its pitch alone, and is heard', { tag: '@nodata' }, () => {
+    // The count, the 0 of 8, and then what the pitch takes.
+    const drum = alone({ 1: Drum2 }, [0, 0, 7, 200], undefined, false)
+    drum.damage.hit(1, 20 * POINT)
+    drum.frames(1)
+    // exe: 0x465099, 0x4650AF — no slot, and the two rolls of 0x4650C6 and 0x4650D4 are
+    // stepped over with the constructor; 0x465107 — the pitch's is not.
+    expect(drum.thrown).toEqual([])
+    expect(drum.heard.slice(1)).toEqual([{ kind: 'drumSparked', at: { x: 400, y: -96, z: 0 }, pitch: 95 + 7 }])
   })
 
   test('one that sinks alight never goes up, and holds nothing by its count', { tag: '@nodata' }, () => {
@@ -546,7 +570,7 @@ test('R2: a flash of two that lift, gone on the fifteenth update; a spark of thr
   const effects = createEffectField(() => 0.5)
   const at = { x: 100, y: -200, z: 50 }
   effects.lit(at)
-  effects.spark(at, 0x400)
+  effects.spark(() => ({ at, yaw: 0x400 }))
   const [flash, spark] = effects.all()
   // exe: 0x488CC2 — two of them; 0x487DE8 — three.
   expect([flash.lit.length, spark.lit.length]).toEqual([2, 3])
@@ -573,7 +597,7 @@ test('R2: a flash of two that lift, gone on the fifteenth update; a spark of thr
 test('R2: each spark sounds I_BUILD at 80, at the pitch it was drawn', { tag: '@nodata' }, () => {
   const played: ReturnType<typeof noted>[] = []
   const audio = createBattleAudio(earsThat((ask) => void played.push(noted(ask))))
-  audio.listen({ kind: 'drumSparked', at: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 102 })
+  audio.listen({ kind: 'drumSparked', at: { x: 0, y: 0, z: 0 }, pitch: 102 })
   // exe: 0x46511B — Sound::Play(27, 80, 95 + (rand & 15)).
   expect(played).toEqual([{ name: 'I_BUILD', gain: 0.8, rate: 1.02 }])
 })

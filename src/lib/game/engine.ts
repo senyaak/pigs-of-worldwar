@@ -544,9 +544,8 @@ export function createEngine(parts: EngineParts): Engine {
       crateCut: ({ at }) => effects.broke(at),
       // …and its first touch puffs (0x4663CD the ground's, 0x46661E a body's).
       crateThud: ({ at }) => effects.dark(at),
-      // A drum catches, and throws its sparks (lib/game/pickupDamage.ts).
+      // A drum catches (lib/game/pickupDamage.ts).
       drumLit: ({ at }) => effects.lit(at),
-      drumSparked: ({ at, yaw }) => effects.spark(at, yaw),
       // The effect field and the floating damage are the ENGINE's — the beat
       // after a blow waits on both (lib/game/effectField.ts, damage.ts) — so
       // they are started here and not by whoever happens to be drawing.
@@ -808,6 +807,7 @@ export function createEngine(parts: EngineParts): Engine {
       },
       wake: wokenCrates.wake,
       blow,
+      spark: effects.spark,
       rand: exeRand(random)
     },
     bus.emit
