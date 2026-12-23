@@ -523,11 +523,10 @@
   OPTIONS: record 41's parent is no overlay link (0x47ED5F).
   `lib/game/controllerSetup.ts`, `lib/game/controlBindings.ts`,
   `ui/controllerSetup.ts`, the bindings in force `input/bindings.ts`.
-- `[gap]` **A rebound key is the battle's at once and a rebound pad button the
-  menus'** ([input.md](input.md)); **in a battle a pad button does nothing
-  yet**: senyaak/pigs-of-worldwar#802. The
-  bindings ride the army's save ([saves.md](saves.md)). The rest of #100,
-  senyaak/pigs-of-worldwar#100.
+- `[exe]` **A rebound key is the battle's at once, and a rebound pad button the
+  battle's and the menus'** (0x485CDE, 0x485CFE, 0x42E2FD;
+  [input.md](input.md)). The bindings ride the army's save
+  ([saves.md](saves.md)).
 - `[gap]` **CONTROLLER SETUP's roll to frame 3** is not built: when widgets 1
   and 2 stand on different frames the poster rolls to 3 and back to 6
   (0x425139..0x425189), and what sets them is unread, senyaak/pigs-disasm#595.

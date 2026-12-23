@@ -3,7 +3,9 @@
 
 import { byId } from './ui/dom'
 import { controller } from './input/controller'
+import { bindings } from './input/bindings'
 import { createMenuPad } from './input/menuPad'
+import { enterFromBattle } from '../../lib/game/controlBindings'
 import { probePad, watchFirstPad } from './input/pad'
 import type { BarScreenView } from './input/pow'
 import { initWelcome } from './ui/welcome'
@@ -61,7 +63,7 @@ import { MusicStage } from '../../lib/game/frontMusic'
 import { installSoundConsole } from './audio/console'
 import { sharedBank } from './audio/bank'
 import { engineMix, speechIsOn } from './audio/mixer'
-import { endShowSound, openMenusSound, reopenMenusSound } from './audio/armySound'
+import { armySound, endShowSound, openMenusSound, reopenMenusSound } from './audio/armySound'
 import { followFocus } from './audio/focus'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { Refusal } from '../../lib/failures'
@@ -714,6 +716,9 @@ const battle = initBattle(launchSettings, detail, (exit, fallen, kills, medals, 
   // remake's own doors — a map opened straight, the proving ground — have no
   // original and leave it as it was.
   if (campaignBattle || skirmishBattle) frontendVisit = FrontendVisit.BetweenMissions
+  // …and the front end's controller takes the pad words in force (0x42702C,
+  // 0x4271AA).
+  enterFromBattle(bindings)
   crossAfterBattle(exit, () => {
     // Told after the load screen that runs over the battle's last frame: its
     // call is ahead of this one (0x47E588, 0x47E5F8).
@@ -1464,6 +1469,7 @@ let addressConfirmed = false
 const netSession = createNetSession({
   teams,
   random: Math.random,
+  sound: () => armySound,
   onStart: (started) => startNetBattle(started),
   onLost: () => netLost()
 })

@@ -32,7 +32,9 @@ export interface Controller {
   release(action: Action): void
   /** A single press-and-release, for one-shot actions like jump. */
   tap(action: Action): void
-  /** Is this action currently held? */
+  /** Is this action currently held? A one-shot action is too, for as long as
+   * its key is down: what a pad's button does under a key that is down turns
+   * on it (lib/game/battlePad.ts). */
   isDown(action: Action): boolean
   /**
    * Did this HELD action go DOWN since the last time anyone asked? Asking
@@ -47,8 +49,8 @@ export interface Controller {
   tookPress(action: Action): boolean
   /** Release everything — used when a view closes or a turn is handed over. */
   releaseAll(): void
-  /** …everything but this one, which stays held until its own key comes up. */
-  releaseAllBut(kept: Action): void
+  /** …everything but these, each held until its own key comes up. */
+  releaseAllBut(kept: readonly Action[]): void
   /** Called for one-shot actions (jump, endTurn). */
   onAction(listener: (action: Action) => void): () => void
   /**
@@ -102,6 +104,7 @@ export function createController(): Controller {
         held.add(action)
         latched.add(action)
       } else {
+        held.add(action)
         fired(action)
       }
     },
@@ -119,9 +122,9 @@ export function createController(): Controller {
       latched.clear()
     },
     releaseAllBut(kept) {
-      const down = held.has(kept)
+      const down = kept.filter((action) => held.has(action))
       controller.releaseAll()
-      if (down) held.add(kept)
+      for (const action of down) held.add(action)
     },
     onAction(listener) {
       actionListeners.add(listener)

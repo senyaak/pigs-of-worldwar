@@ -35,10 +35,10 @@ test('a texture is see-through when a texel uses the colour 0', { tag: '@nodata'
   expect(hasKeyColour(OPAQUE)).toBe(false)
 })
 
-test('black with the semi-transparency bit is see-through too', { tag: '@nodata' }, () => {
-  // exe: objects/prop-keyed-faces.py, dll 0x100136F9 — the word is rebuilt from
-  // r, g and b alone, so 0x8000 counts as 0.
-  expect(hasKeyColour(timOf([0x8000, 0x2108], [0, 1]))).toBe(true)
+test('black with the semi-transparency bit alone does not make a texture see-through', { tag: '@nodata' }, () => {
+  // exe: library/notes.md § Sprite TIM transparency, dll 0x100134FC — the word is
+  // asked as the file has it; the bit goes only later (dll 0x100136F9).
+  expect(hasKeyColour(timOf([0x8000, 0x2108], [0, 1]))).toBe(false)
 })
 
 test('a colour 0 no texel uses does not make a texture see-through', { tag: '@nodata' }, () => {

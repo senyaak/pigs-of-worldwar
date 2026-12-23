@@ -115,11 +115,29 @@ are 4-bit CLUT mode; the decoder also handles 8-bit CLUT.
 
 CLUT block (when present): u32 block length (self-inclusive), u16 VRAM x, u16
 VRAM y, u16 colors per CLUT, u16 CLUT count, then colors as u16 **A1B5G5R5**
-(R in the low bits; value 0x0000 = fully transparent).
+(R in the low bits; § Which texels are see-through).
 
 Pixel block: u32 block length, u16 VRAM x, u16 VRAM y, u16 width in 16-bit
 units (×4 pixels in 4-bit mode, ×2 in 8-bit), u16 height, then indices packed
 low-nibble-first (4-bit). Rows run top to bottom.
+
+### Which texels are see-through
+
+`[exe]` A texture is see-through when one of its texels uses the colour word
+0x0000, and in such a texture every black texel is, 0x8000 (black with the
+semi-transparency bit) as well. In a texture with no texel of 0x0000 a 0x8000 is
+drawn black: the library asks for the word before it drops the bit
+(`library/notes.md` § Sprite TIM transparency, dll 0x100134FC, 0x1001360B, then
+0x100136F9; the upload 0x1000E663..0x1000E681). `hasKeyColour` and `parseTim`,
+`lib/formats/tim.ts`; `unit/tim.spec.ts`.
+
+`[measured]` (`library/black-with-bit.py`) Four shipped sprites use both words:
+the dashboard's `pcpie4`, `ang2` and `newpow6`, and `croshair` of `FACETIMS.MAD`.
+Every other sprite and model texture with a 0x8000 draws it: eight of the clock's
+digits, the space sky's `earth1`..`earth4`, `Z-FIN1`, `CRATE1A`, `AM-WEELS`.
+
+The ground is asked another question, by the bit itself
+([facts/water.md](facts/water.md)).
 
 Nation skins: `british.mtd`, `AMERICAN.MTD`, `FRENCH.MTD`, `GERMAN.MTD`,
 `RUSSIAN.MTD`, `JAPANESE.MTD` and `TEAMLARD.MTD` in `Chars/` hold **120 entries
