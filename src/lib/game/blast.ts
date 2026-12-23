@@ -430,7 +430,7 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
       })
     }
   }
-  if (world.pickups !== undefined) sweepPickups({ at, radius, force, effect }, world.pickups, unseen)
+  if (world.pickups !== undefined) sweepPickups({ at, radius, force, effect }, charge.damage, world.pickups, unseen)
   if (buildings === undefined || !hurtsBuildings(effect)) return
   // …and the BUILDINGS, through their own contact handler (lib/game/wreck.ts):
   // the same falloff, the number over it, and a gun's clang on half the blows.

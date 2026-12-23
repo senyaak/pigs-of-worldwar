@@ -26,7 +26,19 @@ export interface CrateBattle extends Pick<WokenCrateWorld, 'ground' | 'isWater' 
   everyone(): readonly Pig[]
   /** Whether the machine plays this pig's side. */
   computer(pig: Pig): boolean
+  /** It goes up where it is (lib/game/pickupBlow.ts). */
+  blow(id: PickupBody['id']): void
 }
+
+/** The body of every pickup lying or coming down, `hung` under a canopy; one whose canopy
+ * is gone where its fall has it, over where it was to rest. */
+const bodiesOf = ({ scenery, airDrops }: Pick<CrateBattle, 'scenery' | 'airDrops'>): (PickupBody & { hung: boolean })[] =>
+  scenery.lying().map((body) => {
+    const descent = airDrops.live().find((one) => one.id === body.id)
+    return descent === undefined
+      ? { ...body, hung: false }
+      : { ...body, at: { ...body.at, y: descent.drop.y }, hung: descent.drop.chute }
+  })
 
 export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
   const { scenery, airDrops, ground, isWater, pigs, rand } = battle
@@ -48,12 +60,7 @@ export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
       const descent = descentOf(id)
       return body === null || descent === undefined ? body : inTheAir(body, descent)
     },
-    sweepable: () =>
-      scenery.lying().flatMap((body) => {
-        const descent = descentOf(body.id)
-        if (descent === undefined) return [body]
-        return descent.drop.chute ? [] : [inTheAir(body, descent)]
-      }),
+    sweepable: () => bodiesOf(battle),
     solids(at, reach) {
       const awake = new Set(battle.loose().map((one) => one.id))
       const buildings = new Set<Obstacle['id']>()
@@ -94,6 +101,7 @@ export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
       return scenery.metInPassing(pig, id, { descending: false, computer: battle.computer(pig) })
     },
     landed: (id) => scenery.land(id),
-    sank: (id) => scenery.lose(id)
+    sank: (id) => scenery.lose(id),
+    blow: battle.blow
   }
 }

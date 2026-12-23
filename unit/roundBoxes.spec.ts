@@ -283,6 +283,34 @@ test("#880 a flame, the 15 ROCKET and a rifle's round end on a box and a crate b
   }
 })
 
+test('#754 R1: a round and a droplet take their whole row off a crate, or off a drum among the boxes', { tag: '@nodata' }, () => {
+  const on: Extent = { x: [0, 500], y: [-500, 500], z: [-500, 500] }
+  const at = { x: 10, y: 0, z: 0 }
+  // exe: 0x43831E..0x43832D — the kinds 0x0C..0x13, 0x17 and 0x24 among these; the row's
+  // +0x0C, no shotgun's count. The 15 ROCKET's 0x2E is not one: its burst alone hurts.
+  for (const [skill, amount] of [
+    [6, [2560]],
+    [11, [5120]],
+    [14, [768]],
+    [15, []]
+  ] as const) {
+    const { contact, hurt } = cratesOf([crateIn(7, on)])
+    guns({ crates: contact, query: terrain(() => -900) }).bullets.release(skill, at, 0, 0, undefined)
+    expect(hurt, `skill ${skill} on a crate`).toEqual(amount.map((one) => ({ id: 7, amount: one })))
+    const boxed = cratesOf([])
+    guns({ crates: boxed.contact, obstacles: fieldOf(block(8, on)), query: terrain(() => -900) }).bullets.release(skill, at, 0, 0, undefined)
+    expect(boxed.hurt, `skill ${skill} on a box`).toEqual(amount.map((one) => ({ id: 8, amount: one })))
+  }
+  // exe: 0x15 is among them — the fire rain's droplet, 25 points (its row's 0xC80).
+  for (const crated of [true, false]) {
+    const { contact, hurt } = cratesOf(crated ? [crateIn(7, beside(0))] : [])
+    const boxes = crated ? {} : { obstacles: fieldOf(block(7, beside(0))) }
+    const { lobs } = inTheAir(DROPLET, { x: 0, y: HIGH, z: 0 }, ALONG, { crates: contact, ...boxes })
+    for (let i = 0; i < 9; i++) lobs.update(FRAME_SECONDS)
+    expect(hurt).toEqual([{ id: 7, amount: 3200 }])
+  }
+})
+
 test('#880 a round takes its damage to the first box it touches, and to no other', { tag: '@nodata' }, () => {
   const hurt: number[] = []
   const on: Extent = { x: [0, 500], y: [-500, 500], z: [-500, 500] }

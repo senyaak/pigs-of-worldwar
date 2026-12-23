@@ -293,6 +293,10 @@ export interface AiFacts {
    * a skill and rounds, or health when `skill` is null. `y` is the record's
    * own place, which the scorer's distance measures to (lib/game/cratePrice.ts). */
   crates: { x: number; y: number; z: number; skill: number | null; amount: number }[]
+  /** How many crates and drums have gone up this battle, by whatever means: each one in
+   * its own turn counts to a side the machine plays as a crate handed over
+   * (0x4653E1..0x465409, lib/game/grunt.ts). */
+  bursts: number
   /** What the computer's path grid reads of the field as it now stands: the
    * other pigs drawn, the decoys, the mines the battle has changed and the
    * floors knocked loose (lib/game/pathField.ts). */

@@ -6,8 +6,9 @@
 // noise is the call's own. The crate's script command runs as it leaves the map, as a
 // collected one's does (lib/game/scenery.ts, `burst`).
 //
-// The exe calls it from every way a pickup goes up. Here a vehicle's touch does
-// (lib/game/battle/hullCrates.ts); a blow and a drum's fuse are #754's.
+// The exe calls it from every way a pickup goes up (lib/game/pickupBlow.ts): a round, a
+// blast and a drum's fuse (lib/game/pickupDamage.ts), a vehicle's touch
+// (lib/game/battle/hullCrates.ts), the edge of the map (lib/game/wokenCrates.ts).
 //
 // It goes off in the middle of the turn's own play, and nothing in it ends the turn or
 // opens the wait after a weapon's use, so the battle opens none (`unwatched`).

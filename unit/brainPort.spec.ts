@@ -59,6 +59,7 @@ const FACTS = {
   jet: null,
   clock: 0,
   crates: [],
+  bursts: 0,
   pathField: { pigs: [], decoys: [], built: [], mines: [], loose: [] },
   mounts: [],
   doors: { building: null, vehicle: null }

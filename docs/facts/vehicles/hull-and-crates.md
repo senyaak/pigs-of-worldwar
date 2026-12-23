@@ -37,6 +37,8 @@ its reach like anything else; the pig inside is not.
 
 - A crate's noise is `E_1` at 80; a drum's, of either kind, `E_1` at 100 and `BG_GAS` at
   50 over it, each a little off in pitch (0x4653BC, 0x46535F, 0x4653DC).
+- It hurts the crates and the drums near it, which is how one sets off the next
+  ([../pickup-damage.md](../pickup-damage.md)); a `DRUM2`'s cloud does not.
 - **The turn goes on through it**: no weapon was used, so no wait follows one
   (`unwatched` on the bus's `blasted`). A building or a hull it wrecks begins the
   remake's own beat, as a mine's does.
@@ -49,6 +51,5 @@ its reach like anything else; the pig inside is not.
 
 - `[gap]` A pickup with nothing in it, for which the exe rolls a gift, stops the hull
   whose driver has room for it: #1669.
-- `[gap]` A crate on the move that meets a parked hull: #814. A crate or a drum that is
-  hit, a drum's fuse, and one blast setting off the next: #754.
+- `[gap]` A crate on the move that meets a parked hull: #814.
 - `[gap]` A death match's crates and what a drum touched under its parachute does: #1653.

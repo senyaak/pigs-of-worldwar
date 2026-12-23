@@ -17,12 +17,12 @@
 // Whom it finds: a breakable piece, loosened ones alone (`[obj+0x89]` 0) unless the
 // mover is a breakable that woke or broke at rest (0x4A9D9E..0x4A9DBE), and never the
 // canopy, kind 0x1D; a pig with its feet up (0x4A9DE2..0x4A9DEA); never a vehicle or
-// a building.
+// a building. A pickup asleep it always finds, a crate, a medal or a drum: at the count's
+// end the first two are woken and a drum goes up (lib/game/pickupDamage.ts).
 //
-// `[gap]` A crate over the mover is not looked for: one at rest cannot be woken yet
-// (#1075). A dead pig's boots have no box in this world (#1192, #1344). The movers
-// that are no breakable, a pig walking (#939), a vehicle, a building and a crate, do
-// not nudge yet.
+// `[gap]` A dead pig's boots have no box in this world (#1192, #1344). The movers
+// that are no breakable, a pig walking (#939), a vehicle, a building and a crate
+// (#1621), do not nudge yet.
 //
 // Pure, game space, Y-down.
 
@@ -84,6 +84,8 @@ export function nudges(mover: Mover, thing: Oriented): boolean {
 export interface Countdowns<Id> {
   /** Give this one a count, over any it has: one draw. */
   arm(id: Id): void
+  /** …or one of this many updates. */
+  set(id: Id, count: number): void
   /** One update of this one: true when its count has just run out. */
   due(id: Id): boolean
   /** Whom a count is running for. */
@@ -94,8 +96,10 @@ export interface Countdowns<Id> {
 
 export function createCountdowns<Id>(rand: Rand): Countdowns<Id> {
   const left = new Map<Id, number>()
+  const set = (id: Id, count: number): void => void left.set(id, count)
   return {
-    arm: (id) => void left.set(id, COUNT_LEAST + (rand() & COUNT_MORE)),
+    arm: (id) => set(id, COUNT_LEAST + (rand() & COUNT_MORE)),
+    set,
     due(id) {
       const count = left.get(id)
       if (count === undefined) return false
