@@ -43,11 +43,28 @@ and death lines are written up where they are built,
   The head's second test refuses the line while the manager's speech flag is
   clear — the pause's SPEECH, the frontend's VOICES — so the pig's mouth stays
   still and its shot goes when the fuse runs out; the rotation steps all the
-  same. Turning SPEECH off in the pause cuts the pig line playing, and a shot
-  it held goes. `[exe]` `speech/line-handle.md` § When no line starts,
-  0x43AF9B..0x43AFB0; § How a line ends, road 2, 0x492406;
-  `anim/pause-sound.md`, 0x4923E1..0x492406. Code: `pigLines.ts`, cut by
-  `src/renderer/src/ui/battle/pause.ts`. Spec: `unit/pigVoice.spec.ts`.
+  same. Turning SPEECH off in the pause cuts whatever line is up, a pig's, the
+  sergeant's or the training instructor's, and SPEECH on again does not bring
+  it back; a shot a pig's line held goes. `[exe]` `speech/line-handle.md`
+  § When no line starts, 0x43AF9B..0x43AFB0, 0x46DBD6; § How a line ends, road
+  2, 0x492406; `anim/pause-sound.md`, 0x4923E1..0x492406. Code: `pigLines.ts`,
+  cut by `src/renderer/src/ui/battle/pause.ts`. Specs: `unit/speechOff.spec.ts`,
+  from the setting to the shot, and `unit/pigVoice.spec.ts`.
+- **Asking for a pig's line draws nothing; in the exe a line that is up does.**
+  The exe's calls name their line by the rotation, so nothing is rolled for it,
+  refused or not (the fourth argument −1, 0x46943E, 0x469496, 0x46F93B,
+  0x47252F, 0x472560), and the rotation steps either way. But the talking face
+  rolls on the exe's one random stream (0x4AE3E0): the lips at each change
+  (0x46DC31; 0x472D14, 0x472D22, 0x472D7E) and the whole face at the line's end
+  (0x46DC47, 0x472A20). While the pig talks, a blink's end and a new clip roll
+  no face, where a silent pig's do (0x46DC92, 0x4735D7). So in the exe SPEECH on
+  or off changes what the stream gives next. `[exe]` `speech/pigs.md`,
+  `anim/faces.md` § When a face is drawn again.
+- **In the remake no roll of a pig's face, talking or not, comes from the
+  battle's stream**: the drawing rolls them off `Math.random`
+  (`src/renderer/src/three/faces.ts`; [animation.md](animation.md)). A network
+  battle is played with SPEECH off at every machine:
+  [network-battle.md](network-battle.md) § The sound.
 
 ## A human's turn opens on its pig's line, the computer's on a hum and the music
 

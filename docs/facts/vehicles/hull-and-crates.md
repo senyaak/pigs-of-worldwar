@@ -20,9 +20,15 @@
   crate is taken all the same, and so is a promotion point, but for a computer's pig.
 - **With the acting pig not on that list it blows up** (0x466808..0x46682F).
 - **A drum always does** (0x46691B).
+- **A crate on the move that meets a hull is the same touch** (0x4A8955): one coming
+  down, one a blast has thrown, a downed airship's. Parked, with the acting pig elsewhere,
+  it blows up against it (0x4666C7, 0x46682F); with that pig aboard it is the pig's, or
+  blows up with fifteen skills as above. The ambient airship is such a vehicle, with nobody
+  aboard. `lib/game/fallingCrates.ts`, `lib/game/wokenCrates.ts`, `unit/cratesMet.spec.ts`.
 - **Under its parachute the slots are not counted** (0x4665B1..0x4666BE): the touch
   puffs and thuds as anybody's does, the pig on the list gets the hand-over, and the
-  crate is gone even if a full kit had no room for it.
+  crate is gone even if a full kit had no room for it, or had, and is told it had none
+  ([../exe-fixes.md](../exe-fixes.md)).
 
 ## The blast
 
@@ -51,5 +57,5 @@ its reach like anything else; the pig inside is not.
 
 - `[gap]` A pickup with nothing in it, for which the exe rolls a gift, stops the hull
   whose driver has room for it: #1669.
-- `[gap]` A crate on the move that meets a parked hull: #814.
+- `[gap]` A crate thrown at a hull that is itself in the air passes through it: #1345.
 - `[gap]` A death match's crates and what a drum touched under its parachute does: #1653.

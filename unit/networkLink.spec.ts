@@ -11,6 +11,8 @@
 
 import { test, expect } from '@playwright/test'
 
+import type { Bone } from '../src/lib/formats/hir'
+import type { ClipFrames } from '../src/lib/game/clipPose'
 import { createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
@@ -18,7 +20,12 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 import type { PlayerId, Said } from '../src/lib/game/network/wire'
+import type { SoundFlags } from '../src/lib/game/network/frameRecord'
+import { give } from '../src/lib/game/inventory'
+import { FIRE_FUSE } from '../src/lib/game/shot'
+import { SKILL } from '../src/lib/game/skills'
 import { STILL_STICK } from '../src/lib/game/stick'
+import { createPigLines } from '../src/renderer/src/audio/pigLines'
 import { tapedBattle } from '../src/renderer/src/input/commandTape'
 import type { SkillMenu } from '../src/renderer/src/ui/skillMenu'
 import { Role, createBattleLink } from '../src/renderer/src/ui/network/battleLink'
@@ -85,10 +92,48 @@ function transport(): {
   }
 }
 
+/** What a machine's sound tells the rules, given the battle's events. */
+interface MachineSound {
+  flags(): SoundFlags
+  hear(event: BattleEvent): void
+}
+
+/** Nobody says anything, SPEECH on. */
+const silence = (): MachineSound => ({
+  flags: () => ({ speaking: false, sargeSpeaking: false, speechOn: true }),
+  hear: () => {}
+})
+
+/** A machine with its own SPEECH setting, whose pigs' attack lines go through
+ * the exe's gate (audio/pigLines.ts) and play for `line` of its frames. */
+function speaking(speechOn: boolean, line: number): MachineSound & { asked(): number; started(): number } {
+  const lines = createPigLines({ sergeant: () => false, speechOn: () => speechOn })
+  let left = 0
+  let asked = 0
+  let started = 0
+  return {
+    flags() {
+      if (left > 0 && --left === 0) lines.cut()
+      return { speaking: lines.speaker() !== null, sargeSpeaking: false, speechOn }
+    },
+    hear(event) {
+      if (event.kind !== 'bark') return
+      asked++
+      if (lines.ask(event.pig) === null) return
+      started++
+      left = line
+    },
+    asked: () => asked,
+    started: () => started
+  }
+}
+
 interface Machine {
   engine: Engine
   link: BattleLink
   heard: BattleEvent[]
+  /** The battle's step the first event of a kind came on, −1 before it. */
+  firstAt(kind: BattleEvent['kind']): number
   /** How many times the start's wait ran out. */
   gaveUp: () => number
   /** One frame: held, or the controls (`drive`, on this machine's own turns)
@@ -96,8 +141,14 @@ interface Machine {
   frame(drive: (battle: Engine['battle']) => void): boolean
 }
 
-/** One machine of the battle: the same two sides of two pigs on both. */
-function machine(channel: BattleChannel, clock: { now: number }): Machine {
+/** Clips of one still frame, and a hand at the pig's feet: enough to draw a
+ * rifle and to loose it. */
+const CLIPS: ClipFrames[] = Array.from({ length: 100 }, () => ({ frameCount: 1, rotations: new Float32Array(45) }))
+const SKELETON: Bone[] = Array.from({ length: 15 }, (_, bone) => ({ parentIndex: bone === 0 ? -1 : 0, x: 0, y: 0, z: 0 }))
+
+/** One machine of the battle: the same two sides of two pigs on both, each
+ * with a rifle in hand where `sound` is given. */
+function machine(channel: BattleChannel, clock: { now: number }, sound: MachineSound | null = null): Machine {
   const game = new Game({
     players: IDS.map((id) => ({ name: `TEAM ${id}`, pigNames: [`a${id}`, `b${id}`] })),
     spawns: IDS.flatMap((_, side) => [
@@ -108,9 +159,20 @@ function machine(channel: BattleChannel, clock: { now: number }): Machine {
   game.cutTurnStart()
   // A short turn, the same on both, so the spec sees it pass.
   game.hurryTurn(2)
+  if (sound !== null)
+    for (const pig of game.players.flatMap((player) => player.pigs)) {
+      give(pig.carrying, SKILL.RIFLE, 9)
+      pig.holding = SKILL.RIFLE
+    }
   const bus = createBus()
   const heard: BattleEvent[] = []
-  bus.on((event) => heard.push(event))
+  const first = new Map<BattleEvent['kind'], number>()
+  bus.on((event) => {
+    heard.push(event)
+    if (built !== null && !first.has(event.kind)) first.set(event.kind, built.snapshot().step)
+  })
+  const { flags, hear } = sound ?? silence()
+  bus.on(hear)
   let built: Engine | null = null
   let gaveUp = 0
   const link = createBattleLink({
@@ -137,7 +199,7 @@ function machine(channel: BattleChannel, clock: { now: number }): Machine {
   })
   const flat = (): number => 0
   const engine = createEngine({
-    world: { game, blocks: terrainBlocks(flat), terrainArt: [], objects: [], clips: [], skeleton: [], map: 'SPEC', parachutes: false },
+    world: { game, blocks: terrainBlocks(flat), terrainArt: [], objects: [], clips: CLIPS, skeleton: SKELETON, map: 'SPEC', parachutes: false },
     bus,
     onChanged: () => {},
     query: terrain(flat),
@@ -146,7 +208,7 @@ function machine(channel: BattleChannel, clock: { now: number }): Machine {
   })
   built = engine
   const work: StepWork = {
-    sound: () => ({ speaking: false, sargeSpeaking: false, speechOn: true }),
+    sound: flags,
     setSound(flags) {
       engine.battle.setSpeaking(flags.speaking)
       engine.battle.setSargeSpeaking(flags.sargeSpeaking)
@@ -159,6 +221,7 @@ function machine(channel: BattleChannel, clock: { now: number }): Machine {
     engine,
     link,
     heard,
+    firstAt: (kind) => first.get(kind) ?? -1,
     gaveUp: () => gaveUp,
     frame(drive) {
       if (link.hold()) return true
@@ -248,6 +311,58 @@ test.describe('two machines', () => {
     const walked = host.engine.snapshot().pigs[0]
     expect(Math.hypot(walked.x, walked.z)).toBeGreaterThan(100)
   })
+
+  // Each player's SPEECH is its own setting, and a network battle is not played
+  // on it: SPEECH starts off at every machine and the pause cannot turn it on
+  // (exe: army/header-fields.md, 0x430802..0x430810; 0x4923AA..0x4923B2,
+  // 0x4924F1..0x4924F9; ours, unit/armySound.spec.ts). Were the machines to
+  // differ all the same, one holding its line and one refusing it, the shot
+  // would still not part them: both run on the acting machine's flags.
+  for (const [who, hostOn, guestOn] of [
+    ['on at the acting machine alone', true, false],
+    ['on at the other machine alone', false, true]
+  ] as const) {
+    test(`#1064: with SPEECH ${who}, a shot leaves on the same step at both`, { tag: '@nodata' }, () => {
+      const LINE_FRAMES = 60
+      const clock = { now: 0 }
+      const wire = transport()
+      const sounds = [speaking(hostOn, LINE_FRAMES), speaking(guestOn, LINE_FRAMES)]
+      const host = machine(wire.channel(1), clock, sounds[0])
+      const guest = machine(wire.channel(2), clock, sounds[1])
+      const shooter =
+        (frame: number) =>
+        (battle: Engine['battle']): void => {
+          battle.setIntent(0, 0, false)
+          battle.setStick(STILL_STICK)
+          battle.setAim(0)
+          battle.setSighting(false)
+          battle.setFiring(frame === 30, frame === 30)
+        }
+      let frames = 0
+      while (host.link.role() === Role.Local && frames < 60 * 30) {
+        host.frame(shooter(frames))
+        clock.now += FRAME_MS
+        frames++
+        guest.frame(idle)
+      }
+      for (let more = 0; more < 10 && guest.link.role() === Role.Remote; more++) guest.frame(idle)
+      // Both asked for the line, and each answered by its own SPEECH.
+      expect(sounds.map((one) => one.asked())).toEqual([1, 1])
+      expect(sounds.map((one) => one.started())).toEqual([hostOn ? 1 : 0, guestOn ? 1 : 0])
+      // exe: speech/line-handle.md, 0x46DBD6 — held by the acting machine's line,
+      // or gone at the fuse's end with none.
+      const fuse = Math.ceil(FIRE_FUSE / FRAME)
+      const waited = host.firstAt('fired') - host.firstAt('bark')
+      if (hostOn) expect(waited).toBeGreaterThan(fuse + LINE_FRAMES / 4)
+      else expect(Math.abs(waited - fuse)).toBeLessThanOrEqual(1)
+      expect(guest.firstAt('bark')).toBe(host.firstAt('bark'))
+      expect(guest.firstAt('fired')).toBe(host.firstAt('fired'))
+      // The turn passed at both, to the same battle.
+      expect(host.link.role()).toBe(Role.Remote)
+      expect(guest.link.role()).toBe(Role.Local)
+      expect(looks(guest)).toBe(looks(host))
+    })
+  }
 
   test('#719 R3, R4: the chat line is its machine\'s alone, and shuts as that machine\'s turn starts', { tag: '@nodata' }, () => {
     const clock = { now: 0 }

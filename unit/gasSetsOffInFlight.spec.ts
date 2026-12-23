@@ -37,6 +37,7 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { createPoison } from '../src/lib/game/poison'
 import type { Point } from '../src/lib/game/pose'
 import { SKILL } from '../src/lib/game/skills'
+import { UNTURNED } from '../src/lib/game/projectileBody'
 import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 
@@ -184,6 +185,7 @@ const canister = (skill: number, at: Point, age = 0): Lobbed => ({
   gravityCount: 0,
   launchHold: 0,
   spin: { x: 0, y: 0, z: 0 },
+  axes: UNTURNED,
   resting: false,
   unturned: false,
   doused: false,

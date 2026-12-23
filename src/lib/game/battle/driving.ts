@@ -205,7 +205,12 @@ export const drivePig = (
   if (ahead !== null && state.loco.airborne === null) stepIntoWalkers(core, acting, { ...ahead, y: feet })
   // Walking INTO a crate is how one is collected; there is no button — and a
   // pig standing in a shelter is not walking into anything.
-  if (!sheltered) scenery.collect(acting)
+  if (!sheltered) {
+    scenery.collect(acting, {
+      computer: core.computer(game.players.indexOf(game.currentPlayer)),
+      falling: new Set(core.airDrops.live().map((one) => one.id))
+    })
+  }
 
   // …and walking onto a MINE is how one is found. Every pig, not just the one
   // being driven — the exe asks it in the per-pig ground update — and only with

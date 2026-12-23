@@ -181,13 +181,13 @@ test('R1 a full pig touching the crate lets the clock go though it cannot take i
   arrive(one, BAY)
   const crate = madeId(one.heard)
   one.scenery.countDown(ARRIVAL_COUNT)
-  // Fifteen skills: the hand-over refuses (`objects/vehicle-touch.md` § On the
+  // Fifteen skills: the contact slot leaves it where it is (`objects/vehicle-touch.md` § On the
   // ground, 0x466851)…
   const inside = one.scenery.remaining().find((pickup) => pickup.id === crate)?.skill
   const others = Array.from({ length: 16 }, (_, k) => 1 + k).filter((skill) => skill !== inside).slice(0, 15)
   one.pig.carrying.splice(0, one.pig.carrying.length, ...others.map((skill) => ({ skill, amount: 1 })))
   one.scenery.collect(one.pig)
-  expect(one.heard.some((event) => event.kind === 'refused')).toBe(true)
+  expect(one.scenery.remaining().map((pickup) => pickup.id)).toContain(crate)
   // …but the head came first: exe: 0x46650E..0x46651C.
   expect(one.heard).toContainEqual({ kind: 'crateFreedClock', id: crate })
   expect(one.core.state.clockHold).toBe(ClockHold.Down)

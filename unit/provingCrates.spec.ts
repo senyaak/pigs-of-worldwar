@@ -10,7 +10,7 @@ import { test, expect } from '@playwright/test'
 
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
-import { MAX_SLOTS, amountOf, give, spend } from '../src/lib/game/inventory'
+import { MAX_SLOTS, amountOf, give } from '../src/lib/game/inventory'
 import type { Pickup } from '../src/lib/game/pickups'
 import { CRATE_ROUNDS, CRATE_SKILLS, provingGroundObjects } from '../src/lib/game/provingGround'
 import { createScenery } from '../src/lib/game/scenery'
@@ -117,38 +117,20 @@ test('at the start of the next turn it is back, drawn and takeable, for a second
   expect(heard.length).toBe(said)
 })
 
-test('a pig with fifteen skills is refused and the crate stays', { tag: '@nodata' }, () => {
+test('a pig with fifteen skills takes nothing and the crate stays, without a word', { tag: '@nodata' }, () => {
   const one = bench(true)
   const { scenery, heard, crate, pig } = one
   fill(pig)
-  // exe: 0x465787, the sixteenth skill is refused (lib/game/inventory.ts).
+  // exe: 0x466851, asked before the hand-over (skills/full-kit-crate.md).
   expect(pig.carrying.length).toBe(MAX_SLOTS)
 
   expect(scenery.collect(pig)).toBeNull()
   scenery.collect(pig)
-  expect(count(heard, 'refused')).toBe(1)
+  expect(count(heard, 'refused')).toBe(0)
   expect(count(heard, 'collected')).toBe(0)
   expect(onGround(one)).toBe(true)
   expect(goneList(one)).not.toContain(crate.id)
   expect(amountOf(pig.carrying, SKILL_IN_CRATE)).toBe(0)
-})
-
-test('a crate that has come back says its refusal anew', { tag: '@nodata' }, () => {
-  const { scenery, heard, pig } = bench(true)
-  fill(pig)
-  scenery.collect(pig)
-  expect(count(heard, 'refused')).toBe(1)
-
-  // Room made, the crate taken, and the pockets full again by the time it is back.
-  spend(pig.carrying, pig.carrying[0].skill)
-  scenery.collect(pig)
-  expect(count(heard, 'collected')).toBe(1)
-  spend(pig.carrying, SKILL_IN_CRATE)
-  fill(pig)
-  scenery.turnStarted()
-
-  scenery.collect(pig)
-  expect(count(heard, 'refused')).toBe(2)
 })
 
 test('control: where crates do not come back, a taken one is gone for good', { tag: '@nodata' }, () => {

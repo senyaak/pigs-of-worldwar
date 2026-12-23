@@ -30,6 +30,7 @@ import {
 } from '../src/lib/game/waterContact'
 import type { Lobbed } from '../src/lib/game/grenade'
 import { lobLift } from '../src/lib/game/lobFlight'
+import { UNTURNED } from '../src/lib/game/projectileBody'
 
 const GRENADE = 19
 const ROW = lobOf(GRENADE)!
@@ -57,6 +58,7 @@ const dropped = (vy: number, vx = 0): Lobbed => ({
   gravityCount: 0,
   launchHold: 0,
   spin: { x: 0, y: 0, z: 0 },
+  axes: UNTURNED,
   resting: false,
   unturned: false,
   doused: false,
