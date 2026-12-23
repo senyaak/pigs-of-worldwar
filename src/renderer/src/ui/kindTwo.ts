@@ -59,7 +59,8 @@ import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { Shade } from '../../../lib/game/textShade'
 import { reportFailure } from '../failures/report'
 import { walkRecord } from './settled'
-import { drawParticles, tickParticles } from './particles/list'
+import { drawParticles, spawnSparks, tickParticles } from './particles/list'
+import { TEAM_SPARKS } from './particles/sparks'
 import { FrontendKind } from './particles/kinds'
 import { ItemKind, itemBoxes } from './itemBox'
 import { TitledKind, titleBox } from './titleBox'
@@ -546,6 +547,8 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     driveOn.tick()
     ticks += 1
     if (driveOn.rumbled()) bank.play(COG.name, { gain: COG.gain })
+    // Two bursts off the console, after its cog (0x424241..0x4242A4).
+    if (driveOn.sparked()) TEAM_SPARKS.forEach(spawnSparks)
     // The pointer moves the light one row a tick, exactly as a held key would
     // — never a jump, or the reel would be asked for a frame it cannot walk to
     // in time and the emblem would tear through five rows at once.

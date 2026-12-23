@@ -18,21 +18,20 @@ import {
   MINE_EFFECT,
   RING_DEAD,
   SPLASH_EFFECT,
-  advanceEffect,
-  beginEffect,
   hitEffectOf,
-  ringColour,
-  spent
+  ringColour
 } from '../src/lib/game/effects'
 import type { HitEffect } from '../src/lib/game/effects'
 import { seeded } from '../src/lib/game/random'
+import { carried, loneEffect } from './loneEffect'
+import type { LoneEffect } from './loneEffect'
 
 /**
  * Step an effect by whole frames, the way the engine does — at the battle's
  * step, `FRAME_SECONDS`.
  */
-const frames = (effect: ReturnType<typeof beginEffect>, n: number): void => {
-  for (let i = 0; i < n; i++) advanceEffect(effect, FRAME_SECONDS)
+const frames = (effect: LoneEffect, n: number): void => {
+  for (let i = 0; i < n; i++) effect.step()
 }
 
 test('each melee weapon throws its own id and its own row', { tag: '@nodata' }, () => {
@@ -145,7 +144,7 @@ const ROW_WHENS: RowWhens[] = [
 
 for (const row of ROW_WHENS) {
   test(`${row.name}: every stage is born on when + 1`, { tag: '@nodata' }, () => {
-    const effect = beginEffect(row.effect, { x: 0, y: 0, z: 0 })
+    const effect = loneEffect(row.effect, { x: 0, y: 0, z: 0 })
     const last = Math.max(...row.rings, ...row.clouds, ...row.bursts.map((one) => one.when))
     for (let frame = 1; frame <= last + 2; frame++) {
       frames(effect, 1)
@@ -170,21 +169,22 @@ test("the prod's burst is row 9's K, and it shivers on the strike point", { tag:
   ])
   // Nothing else of the four melee rows has a burst (the same note: "alone of the four").
   for (const skill of [1, 2, 3, 4]) expect(hitEffectOf(skill)!.bursts ?? []).toHaveLength(0)
-  const effect = beginEffect(hitEffectOf(5)!, { x: 100, y: -50, z: 200 })
+  const effect = loneEffect(hitEffectOf(5)!, { x: 100, y: -50, z: 200 })
   const random = seeded(9)
-  advanceEffect(effect, FRAME_SECONDS, random)
+  effect.step(random)
   expect(effect.smoke).toHaveLength(15)
-  for (let i = 0; i < 5; i++) advanceEffect(effect, FRAME_SECONDS, random)
+  for (let i = 0; i < 5; i++) effect.step(random)
   // Thrown neither up nor out and nothing pulling it down: no velocity at all, so
   // all that moves a particle is its jitter, −50..+49 an axis a frame
-  // (effects/system.md, § The particle, 0x48A6D6..0x48A735) — six frames on it is
-  // within 6 × 50 of where the blow landed.
+  // (effects/system.md, § The particle, 0x48A6D6..0x48A735) — five steps on it is
+  // within 5 × 50 of where the blow landed. The first of the six frames only makes them
+  // (effects/child-first-update.md, 0x4A896B).
   for (const one of effect.smoke) {
-    expect(one.age).toBe(36)
+    expect(one.age).toBe(30)
     expect([one.dx, one.dy, one.dz].map(Math.abs)).toEqual([0, 0, 0])
-    expect(Math.abs(one.x - 100)).toBeLessThanOrEqual(300)
-    expect(Math.abs(one.y + 50)).toBeLessThanOrEqual(300)
-    expect(Math.abs(one.z - 200)).toBeLessThanOrEqual(300)
+    expect(Math.abs(one.x - 100)).toBeLessThanOrEqual(250)
+    expect(Math.abs(one.y + 50)).toBeLessThanOrEqual(250)
+    expect(Math.abs(one.z - 200)).toBeLessThanOrEqual(250)
   }
 })
 
@@ -195,7 +195,7 @@ test('the bayonet throws two rings and the sword three', { tag: '@nodata' }, () 
 })
 
 test('the second ring is born three frames after the first', { tag: '@nodata' }, () => {
-  const effect = beginEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
+  const effect = loneEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
   expect(effect.rings).toHaveLength(0)
   frames(effect, 1)
   expect(effect.rings).toHaveLength(1)
@@ -206,7 +206,7 @@ test('the second ring is born three frames after the first', { tag: '@nodata' },
 })
 
 test('a bayonet ring grows 25 a frame and lives seven of them', { tag: '@nodata' }, () => {
-  const effect = beginEffect(hitEffectOf(3)!, { x: 100, y: -50, z: 200 })
+  const effect = loneEffect(hitEffectOf(3)!, { x: 100, y: -50, z: 200 })
   frames(effect, 1)
   const [first] = effect.rings
   // exe: effects/child-first-update.md, § The two cases — a `when`-0 ring whose
@@ -230,12 +230,14 @@ test('a ring born to a parent with a next object is stepped on its birth frame',
   // exe: effects/child-first-update.md, § The two cases — when the parent had a
   // next when its update began, the walk reaches the newborn the same step.
   // Something built after it in the world:
-  const followed = beginEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
-  advanceEffect(followed, FRAME_SECONDS, Math.random, true)
-  expect(followed.rings[0]).toMatchObject({ radius: 25, width: 5, age: 14 })
+  const field = createEffectField(() => 0)
+  field.hit(3, { x: 0, y: 0, z: 0 })
+  field.broke({ x: 500, y: 0, z: 0 })
+  field.update(FRAME_SECONDS)
+  expect(carried(field.all()).rings[0]).toMatchObject({ radius: 25, width: 5, age: 14 })
   // …or its own earlier ring still alive: the bayonet's stage G on frame 4 finds
   // stage F's ring after its parent (the note's bayonet example).
-  const effect = beginEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
+  const effect = loneEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
   frames(effect, 4)
   expect(effect.rings.map((one) => [one.radius, one.width, one.age])).toEqual([
     [75, 15, 42], // F, born on frame 1 and stepped on 2, 3 and 4
@@ -243,21 +245,8 @@ test('a ring born to a parent with a next object is stepped on its birth frame',
   ])
 })
 
-test('in the field, an effect with a later one is not the last object', { tag: '@nodata' }, () => {
-  // exe: effects/child-first-update.md — the world list is in creation order
-  // (0x4A7DB0 appends), so the first hit is followed by the second and its ring
-  // is stepped at once; the second is the last and its ring waits a frame.
-  const field = createEffectField(() => 0)
-  field.hit(3, { x: 0, y: 0, z: 0 })
-  field.hit(3, { x: 500, y: 0, z: 0 })
-  field.update(FRAME_SECONDS)
-  const [early, late] = field.all()
-  expect(early.rings[0]).toMatchObject({ radius: 25, width: 5, age: 14 })
-  expect(late.rings[0]).toMatchObject({ radius: 0, width: 0, age: 0 })
-})
-
 test("the sword's big rings SLOW as they go out — the only negative drift", { tag: '@nodata' }, () => {
-  const effect = beginEffect(hitEffectOf(4)!, { x: 0, y: 0, z: 0 })
+  const effect = loneEffect(hitEffectOf(4)!, { x: 0, y: 0, z: 0 })
   frames(effect, 1)
   const one = effect.rings[0]
   // exe: effects/child-first-update.md — drawn first unstepped, at the row's 50.
@@ -271,7 +260,7 @@ test("the sword's big rings SLOW as they go out — the only negative drift", { 
 })
 
 test('a hit is a white flash that collapses into the row own colour', { tag: '@nodata' }, () => {
-  const effect = beginEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
+  const effect = loneEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
   // The ring's first stepped frame, the second it is drawn on: the first is its
   // birth, radius and width 0 (effects/child-first-update.md).
   frames(effect, 2)
@@ -294,11 +283,11 @@ test('a hit is a white flash that collapses into the row own colour', { tag: '@n
 })
 
 test('an effect is spent once its last ring has gone', { tag: '@nodata' }, () => {
-  const effect = beginEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
-  expect(spent(effect)).toBe(false)
+  const effect = loneEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
+  expect(effect.over()).toBe(false)
   frames(effect, 30)
   expect(effect.rings).toHaveLength(0)
-  expect(spent(effect)).toBe(true)
+  expect(effect.over()).toBe(true)
 })
 
 test('a BLAST and a BREAKING are the same parameter row', { tag: '@nodata' }, () => {
@@ -320,7 +309,7 @@ test('row 0 has no ring in it, and five stages that are not rings', { tag: '@nod
 })
 
 test('the fireball is a hundred and forty sprites, and it comes first', { tag: '@nodata' }, () => {
-  const effect = beginEffect(BLAST_EFFECT, { x: 0, y: -100, z: 0 })
+  const effect = loneEffect(BLAST_EFFECT, { x: 0, y: -100, z: 0 })
   frames(effect, 1)
   // Stage B on frame 1: seventy sprites, dark red.
   expect(effect.clouds).toHaveLength(1)
@@ -336,7 +325,7 @@ test('the fireball goes UP, and gravity brings it back', { tag: '@nodata' }, () 
   // The engine's world has +y up — all three of its force generators point
   // (0,-1,0) — so the byte it subtracts from the vertical is gravity. Game
   // space is Y-down, so a rising sprite has a NEGATIVE y velocity here.
-  const effect = beginEffect(BLAST_EFFECT, { x: 0, y: 0, z: 0 })
+  const effect = loneEffect(BLAST_EFFECT, { x: 0, y: 0, z: 0 })
   frames(effect, 1)
   const cloud = effect.clouds[0]
   expect(cloud.blobs.every((blob) => blob.dy < 0)).toBe(true)
@@ -364,19 +353,19 @@ test('the fireball goes UP, and gravity brings it back', { tag: '@nodata' }, () 
 })
 
 test('a fireball SHRINKS over twenty frames and then is gone', { tag: '@nodata' }, () => {
-  const effect = beginEffect(BLAST_EFFECT, { x: 0, y: 0, z: 0 })
+  const effect = loneEffect(BLAST_EFFECT, { x: 0, y: 0, z: 0 })
   frames(effect, 1)
   const cloud = effect.clouds[0]
   const born = cloudSize(cloud)
   frames(effect, 1)
   expect(cloudSize(cloud)).toBeLessThan(born)
-  // The age steps 5 a frame and dies at 100: twenty frames, counted from the
-  // frame it was born on, since the step runs in that frame's own tail.
+  // The age steps 5 a frame and dies at 100: twenty steps. The first cloud is made by
+  // the last object of the list and stepped from frame 2; the second is made on frame 2
+  // with the first behind its parent, and stepped in it (effects/child-first-update.md,
+  // 0x4A896B): they go together, on frame 21.
   expect(CLOUD_DEAD / CLOUD_STEP).toBe(20)
-  frames(effect, 17) // frame 19, and both are still up
+  frames(effect, 18) // frame 20
   expect(effect.clouds).toHaveLength(2)
-  frames(effect, 1)
-  expect(effect.clouds).toHaveLength(1) // the second one is a frame behind
   frames(effect, 1)
   expect(effect.clouds).toHaveLength(0)
 })
@@ -391,7 +380,7 @@ test('a cloud does not flash the way a ring does', { tag: '@nodata' }, () => {
 })
 
 test('the smoke bursts come after the fireball, and none of them falls', { tag: '@nodata' }, () => {
-  const effect = beginEffect(BREAK_EFFECT, { x: 0, y: 0, z: 0 })
+  const effect = loneEffect(BREAK_EFFECT, { x: 0, y: 0, z: 0 })
   frames(effect, 1)
   expect(effect.smoke).toHaveLength(0)
   frames(effect, 1) // stage I on frame 2
@@ -403,20 +392,20 @@ test('the smoke bursts come after the fireball, and none of them falls', { tag: 
 })
 
 test('the smoke goes out, and the effect with it', { tag: '@nodata' }, () => {
-  const effect = beginEffect(BREAK_EFFECT, { x: 0, y: 0, z: 0 })
+  const effect = loneEffect(BREAK_EFFECT, { x: 0, y: 0, z: 0 })
   frames(effect, 3)
-  expect(spent(effect)).toBe(false)
+  expect(effect.over()).toBe(false)
   // The longest-lived stage is K, at an age step of 3: thirty-four frames from
   // the frame it appeared.
   frames(effect, 34)
   expect(effect.smoke).toHaveLength(0)
-  expect(spent(effect)).toBe(true)
+  expect(effect.over()).toBe(true)
 })
 
 test('a long frame does not let a stage go by unfired', { tag: '@nodata' }, () => {
   // The engine counts FRAMES; a renderer that stalls hands back a delta worth
   // several, and both rings must still be born.
-  const effect = beginEffect(hitEffectOf(4)!, { x: 0, y: 0, z: 0 })
-  advanceEffect(effect, FRAME_SECONDS * 6)
+  const effect = loneEffect(hitEffectOf(4)!, { x: 0, y: 0, z: 0 })
+  effect.step(undefined, 6)
   expect(effect.rings).toHaveLength(3)
 })

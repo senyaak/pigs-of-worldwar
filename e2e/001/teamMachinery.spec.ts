@@ -48,6 +48,8 @@ interface Sample {
   lamp: number
   phase: string
   ticks: number
+  /** Bursts of sparks in the air. */
+  sparks: number
   carriage: number
   /** Per piece: how many of its opaque pixels fell on the screen, and how
    * many of those the canvas shows exactly. */
@@ -100,10 +102,13 @@ const ART = [
 async function watch(page: Page): Promise<void> {
   await page.evaluate(async (names) => {
     type Raw = { name: string; width: number; height: number; rgba: Uint8Array }
-    type Machinery = Omit<Sample, 'carriage' | 'seen'>
+    type Machinery = Omit<Sample, 'sparks' | 'carriage' | 'seen'>
     const host = window as unknown as {
       api: { loadFrontendImages(names: string[]): Promise<{ ok: boolean; images?: Raw[]; error?: string }> }
-      pow: { teamScreen?: { machinery(): Machinery } }
+      pow: {
+        teamScreen?: { machinery(): Machinery }
+        frontendParticles?: { counts(): { bursts: number } }
+      }
       teamWatch?: Watch
     }
     const loaded = await host.api.loadFrontendImages(names)
@@ -242,7 +247,10 @@ async function watch(page: Page): Promise<void> {
               }
             }
             seen.rack = [on, same]
-            state.samples.push({ ...m, carriage, seen: seen as Record<Piece, [number, number]> })
+            const particles = host.pow.frontendParticles
+            if (!particles) throw new Error('the particle list is not exposed')
+            const sparks = particles.counts().bursts
+            state.samples.push({ ...m, sparks, carriage, seen: seen as Record<Piece, [number, number]> })
           }
         }
       } catch (error) {
@@ -293,6 +301,14 @@ const ENOUGH: Record<Piece, number> = {
   rack: 0.9
 }
 
+/** Enough of the carriage while the sparks the rising console throws fly over
+ * it (ui/particles/sparks.ts). Measured: in its place it shows 0.70 at the
+ * worst, looked for one pixel aside 0.50 at the best. */
+const CARRIAGE_UNDER_SPARKS = 0.6
+
+const enough = (sample: Sample, piece: Piece): number =>
+  piece === 'carriage' && sample.sparks > 0 ? CARRIAGE_UNDER_SPARKS : ENOUGH[piece]
+
 const shows = (sample: Sample, piece: Piece): boolean => sample.seen[piece][0] >= SHOWN
 
 /** Past the longest a screen takes to come up, its pictures read from the disk
@@ -342,7 +358,7 @@ test('SELECT TEAM is built in front of the player and taken apart again', async 
   // THE PAINT, on every tick: each piece where the note's arithmetic puts it.
   for (const sample of samples) {
     for (const piece of PIECES) {
-      const share = ENOUGH[piece]
+      const share = enough(sample, piece)
       const [on, same] = sample.seen[piece]
       if (on < SHOWN) continue
       expect(same / on, `${piece} on tick ${sample.ticks} (${sample.phase})`).toBeGreaterThanOrEqual(share)
