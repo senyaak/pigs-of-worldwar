@@ -230,13 +230,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   mistake.
 
   The hinge is 320 toward where the pillbox faces, so which targets are too low
-  goes by its heading at that moment. Of the pillboxes a computer pig starts in
-  only SNAKE's has ground for it, hard by its wall. At the one point the note's
-  64-unit grid finds, 64 and 512 from the centre, the pitch is −0x208 with the
+  goes by its heading at that moment. At each of the nine pillboxes a computer pig
+  starts in there are places low enough, close against the wall, and at every one
+  of them the pig's box overlaps the pillbox's: by 16 at least at SNAKE's, by 52
+  at the others. SNAKE's alone shows on the note's 64-unit grid, one point, 64
+  and 512 from the centre: there the pitch is −0x208 with the
   pillbox facing it, which its PYROTECHNIC's push of 0 or 2 leaves 6 to 10 under
   the stop; −0x206 at 2° to 3° off, fired on the push up alone; and −0x1FC from
-  the stored heading, 7° off, from which he fires. Every place there that is
-  low enough has the pig's box overlapping the pillbox's
+  the stored heading, 7° off, from which he fires
   (`ai/mount-pitch.md` § On the shipped maps).
 
   The core builds it as the exe has it: the brain's pitch in
