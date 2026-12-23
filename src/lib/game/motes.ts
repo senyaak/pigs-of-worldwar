@@ -63,7 +63,7 @@ export interface Mote {
 
 /**
  * The per-frame jitter on one axis: `rand() % 1024 · j >> 9 − j`, so anywhere in
- * ±j (0x48A6D6..0x48A735, `effects/system.md` § The particle). One draw of the
+ * −j..+(j−1) (0x48A6D6..0x48A735, `effects/system.md` § The particle). One draw of the
  * stream each call; a particle whose jitter is 0 has flag bit 0 clear and draws
  * none (`effects/particle-setter.md`, a4). Every effect's particles share it.
  */

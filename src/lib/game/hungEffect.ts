@@ -56,9 +56,12 @@ export interface HungEffect {
   seat: Seat | null
   /** `[+0x31]`: its next update is its last. */
   finished: boolean
+  /** Out of the list, ended or destroyed for its slot: nobody finds it on its projectile
+   * any more (0x489B93; lib/game/effectList.ts). */
+  gone: boolean
   /** Updates the next walk owes it, one for each frame its projectile has ended: it
    * goes by its projectile's frames while it has one, and by the battle's from then on
-   * (lib/game/effects.ts, `oweFrames`). */
+   * (lib/game/effectList.ts, `owe`). */
   due: number
 }
 
@@ -71,7 +74,7 @@ export const hungId = (art: HungArt): number => {
 }
 
 /** The hung ids the pool KEEPS: a new effect that finds the pool full takes the slot
- * of the oldest that is not one of these (`effects/pool.md`). The exhaust's jet is one,
+ * of the oldest that is not one of these (`effects/pool.md`; lib/game/effectPool.ts). The exhaust's jet is one,
  * by its Init's call at 0x488CFD, and its smoke is not. */
 const KEPT: ReadonlySet<number> = new Set([TrailId.Flame, ExhaustId.Jet, DROPLET_FLAME_ID])
 

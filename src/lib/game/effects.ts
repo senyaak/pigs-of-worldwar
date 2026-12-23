@@ -10,11 +10,10 @@
 // Pure, like the rest of lib/game: it steps numbers. Drawing a band is the
 // scene's job (`three/effects.ts`).
 
-import { FRAME_SECONDS } from './ballistics'
 import type { Random } from './random'
 import { CLOUD_DEAD, advanceCloud, cloudChannel, cloudSpent, spawnCloud } from './cloud'
 import type { Cloud, CloudStage } from './cloud'
-import { spawnJets } from './smokeJets'
+import { spawnJet } from './smokeJets'
 import type { JetStage } from './smokeJets'
 import { GasCloud } from './gasCloud'
 import { GAS_PUFFS, advanceGasPuffs, beginGasPuffs, gasPuffsSpent } from './gasPuffs'
@@ -25,12 +24,15 @@ import { advanceHung, hungKept, hungSpent } from './hungEffect'
 import type { HungEffect } from './hungEffect'
 import { advanceHurtPuff, hurtPuffSpent } from './hurtPuff'
 import type { HurtPuff } from './hurtPuff'
+import { advanceNumber, numberSpent } from './damage'
+import type { DamageNumber } from './damage'
 import { throwDarkPuff } from './darkPuff'
+import type { Slot } from './effectPool'
 import { MOTE_DEAD, MOTE_FLOOR, advanceMotes, particleJitter } from './motes'
 import type { Mote, MoteKind } from './motes'
-import { STREAMERS_ID, TRAIL_UNTIL, advanceStreamer, streamerMotes, streamerSpent } from './streamers'
+import { STREAMERS_ID, TRAIL_UNTIL, advanceStreamer, stepStreamer, streamerMotes, streamerSpent } from './streamers'
 import type { Streamer } from './streamers'
-import { advanceRing, placeMarker, ringSpent } from './targetMarker'
+import { advanceRing, ringSpent } from './targetMarker'
 import type { MarkerRing } from './targetMarker'
 
 /**
@@ -814,6 +816,9 @@ export interface Effect {
   /** Whether a full pool passes it by when it looks for a slot to take
    * (`effects/pool.md`; lib/game/hungEffect.ts, `hungKept`). */
   kept: boolean
+  /** The one of the pool's fifty it lives in; null until the list has given it one
+   * (lib/game/effectList.ts). */
+  slot: Slot | null
   pending: RingStage[]
   waiting: BurstStage[]
   brewing: CloudStage[]
@@ -843,6 +848,8 @@ export interface Effect {
   /** What hangs on a projectile: a charge's fuse, a droplet's flame, the jetpack's
    * exhaust, a trail (lib/game/hungEffect.ts); null on every other effect. */
   hung: HungEffect | null
+  /** A floating number (lib/game/damage.ts); null on every other effect. */
+  number: DamageNumber | null
   /** Where it was made, and a child where its parent stands. */
   at: { x: number; y: number; z: number }
 }
@@ -855,6 +862,7 @@ const entry = (at: Effect['at'], carried: Partial<Effect>): Effect => ({
   late: false,
   fresh: false,
   kept: false,
+  slot: null,
   pending: [],
   waiting: [],
   brewing: [],
@@ -871,6 +879,7 @@ const entry = (at: Effect['at'], carried: Partial<Effect>): Effect => ({
   lit: [],
   marker: null,
   hung: null,
+  number: null,
   at: { ...at },
   ...carried
 })
@@ -917,14 +926,26 @@ export const darkEffect = (at: Effect['at']): Effect => entry(at, { fresh: true,
 export const litEffect = (lit: Mote[], at: Effect['at']): Effect => entry(at, { fresh: true, lit })
 
 /**
- * The TARGET MARKER, id 5, and the five 4s its Init builds behind it (0x488539..0x48856A).
- * It shows nothing itself: its own particles are of type 1, which the draw skips, and go
- * out on its hundredth update as a row's does (`effects/marker.md`).
+ * The TARGET MARKER, id 5. It shows nothing itself: its own particles are of type 1,
+ * which the draw skips, and go out on its hundredth update as a row's does
+ * (`effects/marker.md`).
  */
-export const markerEffects = (at: Effect['at'], random: Random): Effect[] => [
-  entry(at, { life: ROW_LIFE, fresh: true }),
-  ...placeMarker(at, random).map((marker) => entry(at, { fresh: true, marker }))
-]
+export const markerEffect = (at: Effect['at']): Effect => entry(at, { life: ROW_LIFE, fresh: true })
+
+/** …and one of the five 4s its Init builds behind it (0x488539..0x48856A). */
+export const markerRingEffect = (marker: MarkerRing, at: Effect['at']): Effect => entry(at, { fresh: true, marker })
+
+/** A floating NUMBER, id 0x35, which the pool keeps (0x488E6D). It is shown by a contact
+ * or in the update of the pig that struck, so it is stepped in the step that made it. */
+export const numberEffect = (number: DamageNumber, at: Effect['at']): Effect =>
+  entry(at, { fresh: true, kept: true, number })
+
+/** Make an effect INERT, `[+0xA0]` = 2: nothing of it is drawn any more, and its next
+ * update, which does nothing, is its last (0x489C64, 0x48A5BB). */
+export function makeInert(effect: Effect): void {
+  effect.streamers = []
+  effect.life = effect.frame + 1
+}
 
 /** What HANGS on a projectile, where it is first put (lib/game/projectileEffects.ts). */
 export const hangingEffect = (hung: HungEffect, at: Effect['at']): Effect => entry(at, { kept: hungKept(hung.art), hung })
@@ -941,10 +962,11 @@ const empty = (effect: Effect): boolean =>
   effect.dark.length === 0 &&
   effect.lit.length === 0 &&
   (effect.marker === null || ringSpent(effect.marker)) &&
+  (effect.number === null || numberSpent(effect.number)) &&
   (effect.hung === null || hungSpent(effect.hung))
 
 /** Whether its last update has ended it. */
-const ended = (effect: Effect): boolean => (effect.life === null ? empty(effect) : effect.frame >= effect.life)
+export const ended = (effect: Effect): boolean => (effect.life === null ? empty(effect) : effect.frame >= effect.life)
 
 /** Whether its next step is its last, by the ages alone. The floor (0x48A75A) is not
  * looked for: what falls to it goes sooner than something else of the same effect, a
@@ -961,12 +983,13 @@ const ending = (effect: Effect): boolean =>
  * Not the parent that only stands in the list, and not the last frame of a cloud, a
  * burst or a jet that was first stepped a frame late, nor what a pig lets go, which a
  * smoking one does for seconds, nor what hangs on a projectile, which is waited on
- * itself, nor the puff of a let-go, nor a lit drum's, nor a target marker. The remake's own: what the exe
- * waits on instead is #1189.
+ * itself, nor the puff of a let-go, nor a lit drum's, nor a target marker, nor a number,
+ * which has a wait of its own (lib/game/damage.ts). The remake's own: what the exe waits on
+ * instead is #1189.
  */
 export function waitedOn(effect: Effect): boolean {
   if (effect.hoof !== null || effect.puff !== null || effect.hung !== null) return false
-  if (effect.dark.length > 0 || effect.lit.length > 0 || effect.marker !== null) return false
+  if (effect.dark.length > 0 || effect.lit.length > 0 || effect.marker !== null || effect.number !== null) return false
   if (effect.life === null) return !(effect.late && effect.rings.length === 0 && ending(effect))
   return (
     effect.pending.length > 0 || effect.waiting.length > 0 || effect.brewing.length > 0 || effect.fanning.length > 0
@@ -1027,52 +1050,61 @@ function puffsOf(stage: BurstStage, at: Effect['at'], random: Random): Particle[
 }
 
 /**
+ * How an effect has another MADE: the list finds the new one its slot, which can cost an
+ * older effect its life, and only then is it built, with the rolls that takes. Null when
+ * every slot is kept: nothing is built and nothing rolled (lib/game/effectList.ts).
+ */
+export type Raise = (build: () => Effect) => Effect | null
+
+/**
  * What the stages of this frame build, in the order the exe's tail runs them
  * (0x48BC72..0x48BF1B): the clouds A and B, the smoke jets D and E, the rings F, G
  * and H, then the bursts I, J, K and L. Where a row has two of a kind on one frame,
  * its list has them in their letters' order.
+ *
+ * A child can be given its own parent's slot: a full pool destroys the effect made
+ * longest ago, and that can be the one whose stage this is. The stage is gone through
+ * to its end, a fan's other jets included, but none after it goes off: the tail reads
+ * the counter of whoever is in the slot, and the child's is 0
+ * (`effects/self-destroy.md` § The rest of the parent's update runs on the child).
+ * That child is what comes back, or null.
  */
-function launch(effect: Effect, random: Random): Effect[] {
-  const { at, frame } = effect
-  const born: Effect[] = []
+function launch(effect: Effect, random: Random, raise: Raise): Effect | null {
+  const { at, frame, slot } = effect
+  let heir: Effect | null = null
+  const make = (build: () => Effect): void => {
+    const child = raise(build)
+    if (child !== null && child.slot === slot) heir = child
+  }
   for (const stage of due(effect.brewing, frame)) {
     // The gate is the count itself: `param(base+0)` of zero and 0x48bff0
     // builds nothing at all (0x48c017).
-    if (stage.count > 0) born.push(entry(at, { clouds: [spawnCloud(stage, at, random)] }))
+    if (stage.count > 0) make(() => entry(at, { clouds: [spawnCloud(stage, at, random)] }))
+    if (heir !== null) return heir
   }
   for (const stage of due(effect.fanning, frame)) {
-    for (const jet of spawnJets(stage, at, random)) born.push(entry(at, { jets: [jet] }))
+    for (let n = 0; n < stage.count; n++) make(() => entry(at, { jets: [spawnJet(stage, n, at, random)] }))
+    if (heir !== null) return heir
   }
   for (const stage of due(effect.pending, frame)) {
     // The gate: a stage whose age step is zero would never die, and the exe
     // refuses to build it at all.
-    if (stage.step > 0) born.push(entry(at, { rings: [ringOf(stage, at)] }))
+    if (stage.step > 0) make(() => entry(at, { rings: [ringOf(stage, at)] }))
+    if (heir !== null) return heir
   }
   for (const stage of due(effect.waiting, frame)) {
-    born.push(entry(at, { smoke: puffsOf(stage, at, random) }))
+    make(() => entry(at, { smoke: puffsOf(stage, at, random) }))
+    if (heir !== null) return heir
   }
-  return born
+  return null
 }
 
-/** One update of one entry, a whole frame, and the children its stages built. */
-export function advanceEffect(effect: Effect, random: Random): Effect[] {
-  effect.frame++
-  const born = launch(effect, random)
-  // 0x48a840, in its own order: the age first, then the width, then the
-  // radius, and the growth last off its own second difference.
-  for (const one of effect.rings) {
-    one.age += one.step
-    one.width += one.spread
-    one.radius += one.growth
-    one.growth += one.drift
-  }
-  effect.rings = effect.rings.filter((one) => one.age < RING_DEAD)
-  // …and the particles, in the engine's order: the jitter onto the position
-  // first, each axis, and only when there is one — flag bit 0
-  // (0x48a6d6..0x48a735); then gravity onto the y velocity, then the whole
-  // velocity added on (0x48a73e..0x48a774), and between the y and the z of it
-  // the floor: under the exe's y −5000 the age goes to 100 (0x48a75a,
-  // lib/game/motes.ts).
+/** The particle pass over a burst's puffs, in the engine's order: the jitter onto the
+ * position first, each axis, and only when there is one — flag bit 0
+ * (0x48a6d6..0x48a735); then gravity onto the y velocity, then the whole velocity added
+ * on (0x48a73e..0x48a774), and between the y and the z of it the floor: under the exe's
+ * y −5000 the age goes to 100 (0x48a75a, lib/game/motes.ts). */
+function stepSmoke(effect: Effect, random: Random): void {
   for (const one of effect.smoke) {
     if (one.jitter > 0) {
       one.x += particleJitter(random, one.jitter)
@@ -1088,6 +1120,32 @@ export function advanceEffect(effect: Effect, random: Random): Effect[] {
     one.age += one.step
   }
   effect.smoke = effect.smoke.filter((one) => one.age < RING_DEAD)
+}
+
+/**
+ * One update of one entry, a whole frame, whose stages build their children through
+ * `raise`. What comes back is the effect in its slot at the end of it: itself, or a child
+ * of its own that was given its slot (`launch`). The rest of the update, the particle
+ * pass, is then that child's (0x48A694).
+ */
+export function advanceEffect(effect: Effect, random: Random, raise: Raise): Effect {
+  effect.frame++
+  const heir = launch(effect, random, raise)
+  if (heir !== null) {
+    stepSmoke(heir, random)
+    for (const one of heir.jets) stepStreamer(one, random)
+    return heir
+  }
+  // 0x48a840, in its own order: the age first, then the width, then the
+  // radius, and the growth last off its own second difference.
+  for (const one of effect.rings) {
+    one.age += one.step
+    one.width += one.spread
+    one.radius += one.growth
+    one.growth += one.drift
+  }
+  effect.rings = effect.rings.filter((one) => one.age < RING_DEAD)
+  stepSmoke(effect, random)
   for (const one of effect.clouds) advanceCloud(one)
   effect.clouds = effect.clouds.filter((one) => !cloudSpent(one))
   for (const one of effect.jets) advanceStreamer(one, random)
@@ -1101,68 +1159,8 @@ export function advanceEffect(effect: Effect, random: Random): Effect[] {
   effect.lit = advanceMotes(effect.lit, random)
   if (effect.marker !== null) advanceRing(effect.marker, effect.at, random)
   if (effect.hung !== null) advanceHung(effect.hung, random)
-  return born
-}
-
-/**
- * Give every entry of the list the frames this step owes it, for `walkEffects` to
- * take. The engine counts FRAMES, at the battle's step, `FRAME_SECONDS`, so `delta` is
- * converted.
- *
- * What a pig let go since the last walk, and what a press made, takes its first step in
- * this one, at its place behind everything older, and counts its frames from there. What hangs on a
- * projectile is owed its projectile's frames instead (`HungEffect.due`).
- */
-export function oweFrames(live: Effect[], delta: number): void {
-  const frames = delta / FRAME_SECONDS
-  for (const one of live) {
-    if (one.hung !== null && one.hung.seat !== null) continue
-    one.carry = one.fresh ? Math.max(1, frames) : one.carry + frames
-    one.fresh = false
-  }
-}
-
-/**
- * Walk the list, as the world's step walks its objects (0x4A8930), once for every
- * whole frame owed: a long frame must not let a stage go by unfired or a ring skip its
- * whole life. What was made since the frames were owed waits for the next step.
- *
- * What an entry builds goes to the end of the list. The walk saves an object's next
- * before its update (0x4A896B): an entry with one is followed all the way to what was
- * just built, which is then stepped in the same frame; the last entry has none, the
- * walk ends with it, and its children are first drawn as they were made and stepped a
- * frame later (`effects/child-first-update.md`). An entry that has ended goes right
- * after its own update (0x4A8985..0x4A899F).
- */
-export function walkEffects(live: Effect[], random: Random): void {
-  for (const one of live) {
-    if (one.hung === null) continue
-    one.carry += one.hung.due
-    one.hung.due = 0
-  }
-  while (live.some((one) => one.carry >= 1)) {
-    const newborn = new Set<Effect>()
-    let last = false
-    for (let i = 0; i < live.length && !last; ) {
-      const one = live[i]
-      if (!newborn.has(one)) {
-        if (one.carry < 1) {
-          i++
-          continue
-        }
-        one.carry -= 1
-      }
-      last = i === live.length - 1
-      for (const child of advanceEffect(one, random)) {
-        child.carry = one.carry
-        child.late = last
-        newborn.add(child)
-        live.push(child)
-      }
-      if (ended(one)) live.splice(i, 1)
-      else i++
-    }
-  }
+  if (effect.number !== null) advanceNumber(effect.number, effect.frame, random)
+  return effect
 }
 
 /**

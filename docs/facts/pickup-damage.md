@@ -36,7 +36,9 @@ itself, [vehicles/hull-and-crates.md](vehicles/hull-and-crates.md) § The blast)
   (0x464F53, 0x464F9D, 0x464FE7). A `DRUM2` stands still.
 - `[exe]` **Either throws sparks**, one frame in eight (0x465017): effect 0x0A up to 128
   over or under its middle, any way round, with `I_BUILD` at 80 and a pitch of 95 to 110
-  (0x4650C6..0x46511B).
+  (0x4650C6..0x46511B). The noise is at the drum's own middle. With no slot in the effect
+  pool for the spark ([effect-pool.md](effect-pool.md)) its heading and height are not
+  rolled, and the noise comes all the same (0x4650AF).
 - `[exe]` **One that sinks alight never goes up** (0x4648F2 returns ahead of the count).
 - `[exe]` **The turn waits out the count** (0x464F0C).
 - `[exe]` The blast is nobody's. On a computer's turn it counts for its side as a crate
