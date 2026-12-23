@@ -140,8 +140,8 @@ export const driveHull = (
   for (const { contact, x, y, z } of met) {
     // A piece of scenery something has loosened is knocked loose and shoved
     // (lib/game/battle/pieceBump.ts), and pays for the touch…
-    shovePieces(core, { x, y, z }, contact.solids)
-    scuffPieces(core, driving.id, contact.solids)
+    shovePieces(core, driving.id, { x, y, z }, contact.solids)
+    scuffPieces(core, driving.id, contact.solids, { inUpdate: true })
     // …and a crate is the driver's, or goes up (lib/game/battle/hullCrates.ts).
     meetCrates(core, driving, contact.solids)
     // **…but one on its way home from past the edge throws the HULL**, and is

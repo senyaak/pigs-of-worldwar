@@ -106,10 +106,11 @@ export const SWIM_SINK = 140
  * `|nDist|/2 + 0x30` a frame. So a standing hop leaves at 48 and a running
  * one at 74, and neither carries any forward speed out of the ground.
  *
- * Forward is a SECOND impulse: the pig update adds 0x30 a frame along the
- * facing when its count of the fall comes to 3 (0x46e92f..0x46e958). That delay is
- * what gives the original's jump its shape — up first, then out. The two launches
- * below are counted apart (`PUSH_AFTER_RUNNING`, `PUSH_AFTER_STANDING`).
+ * The way along is a SECOND impulse: the pig update adds 0x30 a frame along the
+ * heading the launch kept (`LocomotionState.jumpHeading`) when its count of the fall
+ * comes to 3 (0x46e92f..0x46e958). That delay is what gives the original's jump its
+ * shape — up first, then out. The two launches below are counted apart
+ * (`PUSH_AFTER_RUNNING`, `PUSH_AFTER_STANDING`).
  *
  * **The wind-up belongs to a STANDING jump only.** The dispatcher branches on
  * the walking step it was handed (0x46c220): a pig with `nDist > 0` — moving
@@ -346,7 +347,7 @@ export interface Airborne {
   vz: number
   /** Riding out an impact rather than jumping. */
   bouncing: boolean
-  /** Seconds of flight until the jump's forward impulse (`PUSH_AFTER_RUNNING`,
+  /** Seconds of flight until the jump's push along (`PUSH_AFTER_RUNNING`,
    * `PUSH_AFTER_STANDING`), or null when there is none left to spend. Only a jump
    * sets it; a fall off a ledge keeps its walking speed instead and an eject was
    * already launched outward. */
@@ -455,6 +456,10 @@ export interface LocomotionState extends WedgeCount {
   /** The walking step the wind-up was entered on: the launch is faster the
    * faster the pig was going, and by then it is no longer moving. */
   windUpStride: number
+  /** The way the last jump's push goes, the exe's `[pig+0x204]`: the facing it was asked
+   * on, turned by half a circle when the pig was backing (0x46C1FE..0x46C21A). Kept from
+   * there to the push (0x46E94B), whatever the pig faces by then. */
+  jumpHeading: number
   /** Seconds left of the landing's get-up. Driving cancels it outright. */
   getUp: number
   /** Whether that get-up is a FLIGHT's, the settle's `[pig+0x21D]` (0x471517),
@@ -688,6 +693,7 @@ export function createLocomotion(
     thudQuiet: 0,
     windUp: 0,
     windUpStride: 0,
+    jumpHeading: heading,
     getUp: 0,
     afterFlight: false,
     commit: false,
@@ -918,7 +924,7 @@ function bounceOff(state: LocomotionState, a: Airborne, frame: AirFrame, sides: 
 }
 
 /**
- * A whole frame flown. The jump's forward half goes on at a frame's end, the running
+ * A whole frame flown. The jump's push goes on at a frame's end, the running
  * one's second and the standing one's third: the pig's update counts it, and that
  * follows the world's step (0x46E92F..0x46E958, 0x4A8945), so it moves the pig in the
  * next.
@@ -927,8 +933,8 @@ function countPush(state: LocomotionState, a: Airborne): void {
   if (a.pushIn === null) return
   a.pushIn -= FRAME_SECONDS
   if (!spent(a.pushIn)) return
-  a.vx += Math.sin(state.heading) * JUMP_PUSH
-  a.vz += Math.cos(state.heading) * JUMP_PUSH
+  a.vx += Math.sin(state.jumpHeading) * JUMP_PUSH
+  a.vz += Math.cos(state.jumpHeading) * JUMP_PUSH
   a.pushIn = null
 }
 
@@ -1318,8 +1324,8 @@ function ground(
     state.windUp = 0
     state.commit = false
     state.airborne = {
-      // Straight up, faster the faster the pig was going — and forwards
-      // only once PUSH_AFTER_STANDING is up.
+      // Straight up, faster the faster the pig was going — and along only once
+      // PUSH_AFTER_STANDING is up.
       vy: jumpVelocity(state.windUpStride),
       vx: 0,
       vz: 0,
@@ -1355,8 +1361,8 @@ function ground(
   const forwardZ = Math.cos(state.heading)
 
   if (intent.jump && !swimming && state.jumpReadyIn <= 0 && (onWalkway || query.walkable(state.x, state.z))) {
-    // A jump is committed, not steered: it leaves the ground FORWARDS
-    // whatever the keys say and lands where that put it. `TryJump` also
+    // A jump is committed, not steered: which way it goes is settled here, by the
+    // step it is asked on, and it lands where that put it. `TryJump` also
     // refuses it from inside a wall — the jump-ladder up a cliff face is
     // the original's own rule, not an invention. And it costs a cooldown.
     //
@@ -1365,6 +1371,9 @@ function ground(
     // runs out (the branch at 0x46c220). The stride is taken now either way,
     // because after a crouch the pig is no longer moving.
     state.windUpStride = intent.walk === 0 ? 0 : speed
+    // …and so is the way of the push: backwards for a step below 0, forwards for any
+    // other, a stand's included (0x46C1F6..0x46C21A).
+    state.jumpHeading = intent.walk < 0 ? state.heading + Math.PI : state.heading
     if (intent.walk > 0) {
       state.airborne = {
         vy: jumpVelocity(state.windUpStride),

@@ -122,7 +122,8 @@ export interface Cue {
  * P_BRRR    they are COLD
  * P_BRUSH   brushing itself down
  * P_BURP    a burp
- * P_BUSH    walking through bushes
+ * P_BUSH    walking through bushes — read since: a loose plant or building piece
+ *           hitting something (`pieceRustle` below)
  * P_CHUTE1  something tearing — and NEVER PLAYED under a canopy: its event
  *           54 is clip 82's lone phase-0 row, which the clip setter counts as
  *           none (`anim/moment-sounds.md` § The parachute, 0x440EF6)
@@ -276,6 +277,12 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * (lib/game/landing.ts).
    */
   thud: { sound: 'I_PICKUP', volume: 60, pitch: 100, jitter: 63, place: Place.Point },
+  /** A PIECE OF SCENERY KNOCKED LOOSE hitting something: 30 I_PICKUP, or 52 P_BUSH from
+   * BUSH3 on in the name table (0x48EA2B and 0x48E9EB on the ground, 0x48EEFB and
+   * 0x48EEBB on a body; `objects/prop-thud.md`). The volume is the ceiling: the event
+   * brings this one's and its pitch (lib/game/pieceThud.ts). */
+  pieceThud: { sound: 'I_PICKUP', volume: 60, pitch: 100, place: Place.Point },
+  pieceRustle: { sound: 'P_BUSH', volume: 60, pitch: 100, place: Place.Point },
   /**
    * A GRENADE BOUNCING, off the ground or an object: the projectile handlers'
    * bounce arm, 30 I_PICKUP at `100 + (rand() & 63)`, the volume a tenth of

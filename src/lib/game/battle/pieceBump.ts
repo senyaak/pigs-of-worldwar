@@ -17,10 +17,17 @@
 // contact ends in (0x48EE12..0x48EF32), and so does any other gather of a vehicle's, a
 // settling one's or one's in the air: an awake piece, one just shoved among them, pays an
 // eighth of a point, or all it has once it has been awake 100 updates. A piece at rest pays
-// nothing. **A dead pig's BOOTS** go at the drive's touch, whatever state they are in, in
+// nothing. The tail's thud is by the contact's speed (lib/game/pieceThud.ts), which is
+// the piece's own against a hull driven or settling, no velocity being in its body, and
+// 0 for the piece the arm shoves: it was at rest when the two met.
+// **A dead pig's BOOTS** go at the drive's touch, whatever state they are in, in
 // grey smoke and without a noise (0x48EB87..0x48EB8F).
 //
-// `[gap]` The thud of the tail is #813's; the walking pig's crate is #1586's.
+// `[gap]` A pig's touch ends in that tail as well (0x48EAF0..0x48EAFA), out of its own
+// walk (0x46B753): the thud and the eighth of a point. Here the pig walking home charges
+// its point alone, and any other pig's walk does nothing to a loose piece: #950.
+//
+// `[gap]` The walking pig's crate is #1586's.
 
 import { FRAME_SECONDS } from '../ballistics'
 import type { Pig } from '../game'
@@ -44,17 +51,27 @@ const HULL_SHOVE = 0x40
 const pieceOf = ({ scenery, targets }: BattleCore, id: Target['id']): Target | null =>
   targets.find((one) => one.id === id && !one.bodiless && !scenery.absent(id)) ?? null
 
-/** A vehicle's gather has touched these of the map's things: the awake pieces among them
- * pay for it, once a frame however many steps the remake takes in one. */
-export const scuffPieces = (core: BattleCore, hull: Building['id'], met: readonly Target['id'][]): void => {
+const STILL: Vec = { x: 0, y: 0, z: 0 }
+
+/** The gather of a vehicle going at `velocity`, which only one in the air has, has
+ * touched these of the map's things: the awake pieces among them pay for it, once a frame
+ * however many steps the remake takes in one. `inUpdate` when it is the gather of the
+ * vehicle's own update, driven or settling (0x49E913), and not the world step's sweep of
+ * one in the air. */
+export const scuffPieces = (
+  core: BattleCore,
+  hull: Building['id'],
+  met: readonly Target['id'][],
+  { velocity = STILL, inUpdate = false }: { velocity?: Vec; inUpdate?: boolean } = {}
+): void => {
   for (const id of met) {
     if (!core.woken.drawn().some((one) => one.id === id)) continue
-    if (touchDue(core.state, `hull ${hull}:piece ${id}`)) core.woken.touched(id)
+    if (touchDue(core.state, `hull ${hull}:piece ${id}`)) core.woken.touched(id, velocity, inUpdate ? hull : null)
   }
 }
 
-/** The driven hull, its middle at `hull`, has touched these of the map's things. */
-export const shovePieces = (core: BattleCore, hull: Vec, met: readonly Target['id'][]): void => {
+/** The driven hull `driven`, its middle at `hull`, has touched these of the map's things. */
+export const shovePieces = (core: BattleCore, driven: Building['id'], hull: Vec, met: readonly Target['id'][]): void => {
   for (const id of met) {
     const piece = pieceOf(core, id)
     if (piece !== null && piece.built === BOOTS_MODEL) {
@@ -62,8 +79,9 @@ export const shovePieces = (core: BattleCore, hull: Vec, met: readonly Target['i
       continue
     }
     if (piece === null || piece.atRest || core.woken.drawn().some((one) => one.id === id)) continue
-    const body = core.woken.wake(id)
+    const body = core.woken.wake(id, driven)
     if (body === null) continue
+    scuffPieces(core, driven, [id], { inUpdate: true })
     const away = { x: body.x - hull.x, y: body.y - hull.y, z: body.z - hull.z }
     const by = HULL_SHOVE / Math.max(1, Math.hypot(away.x, away.y, away.z))
     body.velocity = { x: away.x * by, y: away.y * by, z: away.z * by }
@@ -84,7 +102,7 @@ export const runIntoPieces = (core: BattleCore, walker: Pig, at: Point): void =>
     if (!touchDue(state, `${walker.id}:piece ${box.id}`)) continue
     // A fixed piece refuses the point as it does the wake (0x48D999), and with ten
     // bodies awake the wake has broken the piece already.
-    const body = woken.wake(box.id)
+    const body = woken.wake(box.id, core.game.recordOf(walker.id))
     if (body === null) continue
     const bearing = Math.atan2(body.x - walker.position.x, body.z - walker.position.z)
     const { vx, vy, vz } = flingVelocity(HOME_THROW_SPEED, bearing)

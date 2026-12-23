@@ -87,7 +87,7 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
     tossFrom(core, one, pigs)
     // …and so are a loose piece and a crate handed theirs. A piece at rest and a dead
     // pig's boots are not: that arm asks for the drive (`[veh+0xC0]`, 0x48EB6E).
-    scuffPieces(core, one.id, solids)
+    scuffPieces(core, one.id, solids, { inUpdate: true })
     meetCrates(core, one, solids)
   }
 }
