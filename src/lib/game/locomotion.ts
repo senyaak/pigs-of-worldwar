@@ -1632,8 +1632,9 @@ function ground(
     const stand = (state.wounded === 2 || state.winded) && !state.armed ? ANIM.WOUNDED : ANIM.IDLE
     state.clip = swimming ? ANIM.SWIM : intent.turn !== 0 ? ANIM.TURN : stand
   }
-  // …unless a slide or a refused step left it at a height of its own, which only a
-  // plain step takes away (0x4793BC; lib/game/sidestep.ts).
+  // The feet go down where the step ended, unless a slide or a refused step left the
+  // pig a height of its own, which only a plain step takes away (0x4793BC;
+  // lib/game/sidestep.ts).
   if (!keepsHeight(state.steps, state)) {
     state.steps.keptAt = null
     state.y = steppedY(query, obstruction, state.x, state.z, footY)

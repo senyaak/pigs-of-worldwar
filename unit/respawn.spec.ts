@@ -24,6 +24,7 @@ import { outfit } from '../src/lib/game/kits'
 import { ANIM, restingY } from '../src/lib/game/locomotion'
 import { ARRIVAL_HEIGHT } from '../src/lib/game/parachute'
 import { RESPAWN_RISE } from '../src/lib/game/respawn'
+import { Side } from '../src/lib/game/sidestep'
 import { headingOfYaw } from '../src/lib/game/targeting'
 import type { ScoreGame } from '../src/lib/game/deathMatch'
 import { terrain, terrainBlocks } from './fixture'
@@ -144,6 +145,8 @@ test('R2: a pig killed in a death match is off the field until the next turn, ma
   const [charlie] = on.theirs
   // Winded, smoking aside, holding something, disguised, poisoned and frozen.
   charlie.exertion = 40
+  charlie.steps.side = Side.Right
+  charlie.steps.refusals = 5
   charlie.carrying = []
   charlie.holding = 7
   charlie.hidden = true
@@ -166,6 +169,8 @@ test('R2: a pig killed in a death match is off the field until the next turn, ma
   expect(charlie.carrying).toEqual(outfit(charlie.record))
   expect(charlie.holding).toBeNull()
   expect(charlie.exertion).toBe(0)
+  // exe: 0x4675B5..0x4675C1 — no side, no refusal; the updates count on from 0.
+  expect([charlie.steps.side, charlie.steps.refusals]).toEqual([Side.None, 0])
   expect(charlie.hidden).toBe(false)
   expect(on.engine.poison.poisoned(charlie)).toBe(false)
   expect(on.engine.freeze.frozen(charlie)).toBe(false)

@@ -19,6 +19,8 @@ import { Side, createStepMemory, raiseStepCount } from '../src/lib/game/sidestep
 import type { StepMemory } from '../src/lib/game/sidestep'
 import { WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
+import { TILE_MINE } from '../src/lib/formats/pmg'
+import type { TerrainTile } from '../src/lib/formats/pmg'
 import type { MapObject } from '../src/lib/formats/pog'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -349,10 +351,13 @@ interface Scene {
   first: Pig
   second: Pig
   step: (count?: number) => void
+  /** How many mines a pig's foot has found. */
+  trips: () => number
 }
 
-/** Two pigs on a slope that falls to the west, a wall in front of the first. */
-const scene = (): Scene => {
+/** Two pigs on a slope that falls to the west by one in `grade`, a wall in front of the
+ * first, and what the tiles are. */
+const scene = (grade = 8, tile: (x: number, z: number) => Partial<TerrainTile> = () => ({})): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['first'] },
@@ -364,10 +369,15 @@ const scene = (): Scene => {
     ]
   })
   game.cutTurnStart()
+  const bus = createBus()
+  let trips = 0
+  bus.on((event) => {
+    if (event.kind === 'mineTripped') trips += 1
+  })
   const engine = createEngine({
     world: {
       game,
-      blocks: terrainBlocks((x) => x / 8),
+      blocks: terrainBlocks((x) => x / grade, tile),
       terrainArt: [],
       objects: [slab(4000)],
       clips: [],
@@ -375,15 +385,15 @@ const scene = (): Scene => {
       map: 'SPEC',
       parachutes: false
     },
-    bus: createBus(),
+    bus,
     onChanged: () => {},
-    query: terrain((x) => x / 8),
+    query: terrain((x) => x / grade, tile),
     computer: () => false
   })
   const step = (count = 1): void => {
     for (let k = 0; k < count; k++) engine.update(STEP_SECONDS)
   }
-  return { game, engine, first: game.players[0].pigs[0], second: game.players[1].pigs[0], step }
+  return { game, engine, first: game.players[0].pigs[0], second: game.players[1].pigs[0], step, trips: () => trips }
 }
 
 test('R3 R4: the side and the kept height outlast the turn', { tag: '@nodata' }, () => {
@@ -420,4 +430,23 @@ test('R5: every pig’s count goes up every frame, whoever’s turn it is', { ta
   step(24)
   // exe: 0x46CBED — 24 steps of a sixtieth are 10 frames, no pig walking.
   expect([first.steps.sinceStepUp, second.steps.sinceStepUp]).toEqual([10, 10])
+})
+
+test('R4: a pig left 32 over a mined tile does not tread on the mine', { tag: '@nodata' }, () => {
+  const mined = (x: number): Partial<TerrainTile> => (x < -512 ? { type: TILE_MINE } : {})
+  const slideOnto = (grade: number): Scene => {
+    const one = scene(grade, mined)
+    one.engine.battle.setIntent(1, 0, true)
+    // Nine frames to the wall and 73 of 7 to the mine's edge at the very least.
+    for (let k = 0; one.first.position.x > -520; k++) {
+      if (k > 400) throw new Error('it never slid onto the mined tiles')
+      one.step()
+    }
+    return one
+  }
+  // Down one in 64 the slide leaves it 8 over the ground: its feet are down.
+  expect(slideOnto(64).trips(), 'feet down').toBe(1)
+  // exe: 0x479B9F, 0x479BAC — down one in 8 it is 64 over it, and a mine is
+  // found only with the feet down, `[pig+0x382]` (lib/game/mineTread.ts).
+  expect(slideOnto(8).trips(), 'feet up').toBe(0)
 })
