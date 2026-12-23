@@ -16,8 +16,9 @@
 // An entry of the battle's list (lib/game/effectField.ts, `lit` and `spark`). Pure, game
 // space (Y-down), stepped in whole exe frames.
 
-import type { Mote, MoteKind } from './motes'
-import { particleAt } from './particleSlots'
+import type { MoteKind } from './motes'
+import { layMote, particleAt } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import { ANGLE_UNITS } from './targeting'
 
@@ -41,6 +42,8 @@ export const FLASH_MOTE: MoteKind = {
   brightness: 0x10
 }
 export const FLASH_MOTES = 2
+/** …of the thirty its id has room for (the count table, 0x487D34..0x488088). */
+export const FLASH_ROOM = 30
 
 /** Type 0x0C (0x486DBF): the spark. */
 export const SPARK_MOTE: MoteKind = {
@@ -66,12 +69,14 @@ export interface Spark {
 const SPARK_SPEED = 128
 
 /** The flash as Init leaves it at `at`. */
-export const throwFlash = (at: Point): Mote[] => Array.from({ length: FLASH_MOTES }, () => particleAt(FLASH_MOTE, at))
+export function throwFlash(at: Point, array: ParticleArray): void {
+  for (let n = 0; n < FLASH_MOTES; n++) layMote(array, () => particleAt(FLASH_MOTE, at))
+}
 
 /** A spark as Init leaves it. */
-export function throwSpark({ at, yaw }: Spark): Mote[] {
+export function throwSpark({ at, yaw }: Spark, array: ParticleArray): void {
   const turn = (yaw * 2 * Math.PI) / ANGLE_UNITS
   const word = (part: number): number => Math.trunc(part * SPARK_SPEED) || 0
   const speed = { x: word(Math.cos(turn)), y: 0, z: word(Math.sin(turn)) }
-  return Array.from({ length: SPARK_MOTES }, () => particleAt(SPARK_MOTE, at, speed))
+  for (let n = 0; n < SPARK_MOTES; n++) layMote(array, () => particleAt(SPARK_MOTE, at, speed))
 }

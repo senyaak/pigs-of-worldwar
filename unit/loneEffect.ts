@@ -3,9 +3,10 @@
 // about a row asks what the row shows, whichever entry carries it.
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { beginEffect, waitedOn } from '../src/lib/game/effects'
+import { beginEffect, rowRoom, waitedOn } from '../src/lib/game/effects'
 import type { Effect, HitEffect } from '../src/lib/game/effects'
 import { createEffectList } from '../src/lib/game/effectList'
+import { GAS_ROOM } from '../src/lib/game/gasPuffs'
 import type { Random } from '../src/lib/game/random'
 
 /** What a list of entries shows, in the list's order. */
@@ -30,7 +31,7 @@ export function loneEffect(row: HitEffect, at: Effect['at']): LoneEffect {
   let stream: Random = Math.random
   const list = createEffectList(() => stream())
   const live = list.all()
-  const parent = list.make(() => beginEffect(row, at))
+  const parent = list.make(row.gas === undefined ? rowRoom(row) : GAS_ROOM, (berth) => beginEffect(row, at, berth))
   if (parent === null) throw new Error('loneEffect: an empty pool has a slot for it')
   return {
     get rings() {

@@ -20,13 +20,13 @@
 //
 // Pure, game space (Y-down), stepped in whole exe frames.
 
-import { DROPLET_FLAME_ID, advanceDropletFlame, dropletFlameSpent } from './dropletFlame'
+import { DROPLET_FLAME_ID, advanceDropletFlame } from './dropletFlame'
 import type { DropletFlame } from './dropletFlame'
 import { advanceFlameTrail } from './flameTrail'
 import type { FlameTrail } from './flameTrail'
-import { FUSE_TRAIL, advanceFuse, fuseSpent } from './fuse'
+import { FUSE_TRAIL, advanceFuse } from './fuse'
 import type { Fuse } from './fuse'
-import { liveCount, liveMotes } from './particleSlots'
+import { liveMotes } from './particleSlots'
 import type { Mote } from './motes'
 import { ExhaustId, advanceExhaust } from './packSmoke'
 import type { Exhaust } from './packSmoke'
@@ -89,15 +89,6 @@ export function advanceHung({ art, seat }: HungEffect, random: Random): void {
   else if ('exhaust' in art) advanceExhaust(art.exhaust, seat, random)
   else if ('trail' in art) advanceTrail(art.trail, at, random)
   else advanceFlameTrail(art.flameTrail, at, seat === null ? null : seat.velocity, random)
-}
-
-/** Whether its last update has ended it. */
-export function hungSpent({ art, finished }: HungEffect): boolean {
-  if (finished) return true
-  if ('fuse' in art) return fuseSpent(art.fuse)
-  if ('flame' in art) return dropletFlameSpent(art.flame)
-  if ('exhaust' in art) return liveCount(art.exhaust.slots) === 0
-  return liveCount('trail' in art ? art.trail.slots : art.flameTrail.slots) === 0
 }
 
 /** The puffs a trail of any of the five ids has up, to be drawn; none for the rest. */

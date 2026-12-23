@@ -388,7 +388,7 @@ test('the smoke bursts come after the fireball, and none of them falls', { tag: 
   frames(effect, 1) // stages J and K on frame 3
   expect(effect.smoke).toHaveLength(14)
   // Row 0's bursts all carry a gravity of 0, so a puff drifts and never falls.
-  expect(effect.smoke.every((one) => one.gravity === 0)).toBe(true)
+  expect(effect.smoke.every((one) => one.kind.gravity === 0)).toBe(true)
 })
 
 test('the smoke goes out, and the effect with it', { tag: '@nodata' }, () => {

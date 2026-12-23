@@ -29,6 +29,8 @@
 // Pure, and in the remake's game space (Y-DOWN) — see the note on the launch.
 // `effects/notes.md`.
 
+import { wrapped } from './wrapped'
+
 /** A full turn in the raw count the trig takes: the engine multiplies the
  * count by 5/2 and closes at 4096, so 0x648 is a turn less a whisker — the
  * same unit, and the same whisker, as the ring's 32 segments of 50. */
@@ -209,9 +211,9 @@ export function spawnCloud(
 export function advanceCloud(cloud: CloudRecords): void {
   for (const blob of cloud.blobs) {
     blob.dy += cloud.gravity
-    blob.x += blob.dx
-    blob.y += blob.dy
-    blob.z += blob.dz
+    blob.x = wrapped(blob.x + blob.dx)
+    blob.y = wrapped(blob.y + blob.dy)
+    blob.z = wrapped(blob.z + blob.dz)
   }
   cloud.age += cloud.step
 }

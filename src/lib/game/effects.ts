@@ -11,29 +11,33 @@
 // scene's job (`three/effects.ts`).
 
 import type { Random } from './random'
-import { CLOUD_DEAD, advanceCloud, cloudChannel, cloudSpent, spawnCloud } from './cloud'
-import type { Cloud, CloudStage } from './cloud'
+import { CLOUD_DEAD, CLOUD_STEP, advanceCloud, cloudChannel, cloudSpent, spawnCloud } from './cloud'
+import type { Blob, Cloud, CloudStage } from './cloud'
 import { spawnJet } from './smokeJets'
 import type { JetStage } from './smokeJets'
 import { GasCloud } from './gasCloud'
-import { GAS_PUFFS, advanceGasPuffs, beginGasPuffs, gasPuffsSpent } from './gasPuffs'
+import { GAS_PUFFS, advanceGasPuffs, beginGasPuffs } from './gasPuffs'
 import type { GasPuffs } from './gasPuffs'
-import { HOOF_PUFF_LIFE } from './hoofPuff'
+import { HOOF_PUFF_STEP } from './hoofPuff'
 import type { HoofPuff } from './hoofPuff'
-import { advanceHung, hungKept, hungSpent } from './hungEffect'
+import { advanceHung, hungKept } from './hungEffect'
 import type { HungEffect } from './hungEffect'
-import { advanceHurtPuff, hurtPuffSpent } from './hurtPuff'
+import { advanceHurtPuff } from './hurtPuff'
 import type { HurtPuff } from './hurtPuff'
-import { advanceNumber, numberSpent } from './damage'
+import { advanceNumber } from './damage'
 import type { DamageNumber } from './damage'
-import { throwDarkPuff } from './darkPuff'
+import { DARK_MOTE, throwDarkPuff } from './darkPuff'
 import type { Slot } from './effectPool'
-import { MOTE_DEAD, MOTE_FLOOR, advanceMotes, particleJitter } from './motes'
+import { EMBER, MOTE_DEAD } from './motes'
 import type { Mote, MoteKind } from './motes'
-import { STREAMERS_ID, TRAIL_UNTIL, advanceStreamer, stepStreamer, streamerMotes, streamerSpent } from './streamers'
+import { layMote, liveMotes, pace, particleAt, retire, stepSlots } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
+import { BURSTS, CLOUDS, JET, RINGS, stageLetters } from './rowMinusOne'
+import { STREAMERS_ID, STREAMER_SLOTS, TRAIL_UNTIL, advanceStreamer, streamerMotes, throwStreamer } from './streamers'
 import type { Streamer } from './streamers'
-import { advanceRing, ringSpent } from './targetMarker'
+import { advanceRing, beginMarker, beginRing } from './targetMarker'
 import type { MarkerRing } from './targetMarker'
+import { wrapped } from './wrapped'
 
 /**
  * One ring the parent effect lets go, decoded straight out of its row.
@@ -753,39 +757,35 @@ export interface Ring {
   colour: [number, number, number]
 }
 
-/**
- * One of a burst's particles. The 40-byte record is decoded off the engine's
- * own per-frame loop (0x48a6ab): a position, a velocity added to it every
- * frame, an age 0..100 that steps and dies at 100, and the byte at `+0x1d`
- * taken off the y velocity — which is GRAVITY, the engine's world having +y
- * up (the argument is in `cloud.ts`). Game space here, so the sign is flipped
- * once on the way in.
- */
-export interface Particle {
-  x: number
-  y: number
-  z: number
-  dx: number
-  dy: number
-  dz: number
-  age: number
-  step: number
-  gravity: number
-  /** The stage's jitter, `[+0x1c]`: how far each axis is nudged a frame. */
-  jitter: number
-  /** Its stage's colour, five bits a channel: the row's own for K and L, and the
-   * hard-coded 0x4210 grey for I and J (`effects/burst.md`; `BurstStage`). */
-  colour: [number, number, number]
-}
+/** The type both burst spawners hand 0x48A8B0 for a puff (0x48C345, 0x48CA5A). */
+export const BURST_TYPE = 3
 
-/** How many updates a parameter row's own effect stands in the list, whatever its
- * children do: its one particle is never drawn, steps its age by 1, and is put out
- * when the counter reads 100 (0x48BF05..0x48BF17), and the effect with it. */
+/** What a burst's setter makes of a puff (`effects/burst.md`): the stage's colour, the
+ * row's own for K and L and the hard-coded 0x4210 grey for I and J. Its size and its
+ * growth are the row's too, and the renderer has its own instead (three/effects.ts,
+ * `drape`), so they are not carried (#1005). */
+const burstKind = (stage: BurstStage, brightness: MoteKind['brightness']): MoteKind => ({
+  type: BURST_TYPE,
+  size: 0,
+  growth: 0,
+  ageStep: stage.step,
+  jitter: stage.jitter,
+  gravity: stage.gravity,
+  colour: stage.colour,
+  brightness
+})
+/** How brightly one is drawn: for the renderer's own look, that it is at all. */
+const BURST_BRIGHTNESS = 0x10
+
+/** When the counter reads this, a parameter row's own effect gives its one particle, which
+ * is never drawn, an age step as great (0x48BF05..0x48BF17): it is put out in that update,
+ * and the effect with it, whatever its children do. */
 const ROW_LIFE = 100
 
-/** …and one with no row, effect 0x03: its first update ends it (0x48A5BB,
- * `effects/streamers.md`). */
-const NO_ROW_LIFE = 1
+/** How many particles a row's own effect has room for: one, but the splash's id, 0x0E,
+ * fifty (the count table, 0x487D34..0x488088). It lays one all the same (0x48CCC0). */
+export const rowRoom = (effect: Pick<HitEffect, 'id'>): ParticleArray['room'] =>
+  effect.id === SPLASH_EFFECT.id ? 50 : 1
 
 /**
  * One entry of the world's list of effects: a PARENT, with the stages it has still
@@ -804,8 +804,17 @@ export interface Effect {
   /** Fractional frames carried between updates, so the count stays the exe's
    * even though the renderer's step is seconds. A child takes its parent's. */
   carry: number
-  /** The update a parent ends on; null for an entry that ends with what it carries. */
-  life: number | null
+  /** Its particles (lib/game/particleSlots.ts): with the last of them it ends
+   * (0x48A796). One that shows something else has one that is not drawn, to last as long. */
+  readonly particles: ParticleArray
+  /** `[+0x31]`: the walk deletes it after its next update (0x4A8985). */
+  finished: boolean
+  /** `[+0xA0]` = 2, `makeInert`. */
+  inert: boolean
+  /** Its arrays went to a full memory (`strip`). */
+  stripped: boolean
+  /** Whether the battle's waits count it (`waitedOn`). */
+  waits: boolean
   /** Built by the last object of the list, so first stepped a frame later. */
   late: boolean
   /** Built in a pig's own update, which the walk goes on from to the end of the list
@@ -819,12 +828,12 @@ export interface Effect {
   /** The one of the pool's fifty it lives in; null until the list has given it one
    * (lib/game/effectList.ts). */
   slot: Slot | null
-  pending: RingStage[]
-  waiting: BurstStage[]
-  brewing: CloudStage[]
-  fanning: JetStage[]
+  /** A parent's row, with the stages it lets go on their frames; null on every other. */
+  row: HitEffect | null
   rings: Ring[]
-  smoke: Particle[]
+  /** What is seen of a burst's puffs, and of any other of that type it has up: an effect
+   * whose particles were not reset shows the ones it found. */
+  readonly smoke: Mote[]
   clouds: Cloud[]
   /** A smoke jet: an id-0x02 child, a grey head and a trail in the row's colour
    * (lib/game/smokeJets.ts). */
@@ -838,10 +847,11 @@ export interface Effect {
   /** A puff of five particles a pig let go: its smoke, its breath, a mad one's steam
    * (lib/game/hurtPuff.ts); null on every other effect. */
   puff: HurtPuff | null
-  /** Effect 6's dark particles (lib/game/darkPuff.ts). */
-  dark: Mote[]
-  /** A drum's flash as it catches, or a spark it throws (lib/game/litDrum.ts). */
-  lit: Mote[]
+  /** …of effect 6's dark particles (lib/game/darkPuff.ts). */
+  readonly dark: Mote[]
+  /** …and of every other type: a drum's flash as it catches, or a spark it throws
+   * (lib/game/litDrum.ts). */
+  readonly lit: Mote[]
   /** One of a target marker's five rings (lib/game/targetMarker.ts); null on every other
    * effect. */
   marker: MarkerRing | null
@@ -854,29 +864,52 @@ export interface Effect {
   at: { x: number; y: number; z: number }
 }
 
-/** An entry that carries `carried` and nothing else. */
-const entry = (at: Effect['at'], carried: Partial<Effect>): Effect => ({
+/** What an effect is built in: the slot and the particles the list has found for it. */
+export interface Berth {
+  slot: Slot
+  particles: ParticleArray
+  /** Ask the memory for a cloud's records, so many; false when it has no place for them. */
+  records(count: CloudStage['count']): boolean
+}
+
+/** What of its own particles is drawn as they are, not by the art of what it carries. */
+const plainMotes = (one: Effect): Mote[] => {
+  const byArt = one.jets.length > 0 || one.streamers.length > 0 || one.gas !== null || one.puff !== null
+  const hung = one.hung !== null && !('fuse' in one.hung.art)
+  if (one.inert || byArt || hung || one.marker !== null || one.number !== null) return []
+  return liveMotes(one.particles.slots)
+}
+
+/** An entry built in `berth` that carries `carried` and nothing else. */
+const entry = ({ particles }: Pick<Berth, 'particles'>, at: Effect['at'], carried: Partial<Effect>): Effect => ({
   frame: 0,
   carry: 0,
-  life: null,
+  particles,
+  finished: false,
+  inert: false,
+  stripped: false,
+  waits: true,
   late: false,
   fresh: false,
   kept: false,
   slot: null,
-  pending: [],
-  waiting: [],
-  brewing: [],
-  fanning: [],
+  row: null,
   rings: [],
-  smoke: [],
+  get smoke() {
+    return plainMotes(this).filter(({ kind }) => kind.type === BURST_TYPE)
+  },
   clouds: [],
   jets: [],
   streamers: [],
   gas: null,
   hoof: null,
   puff: null,
-  dark: [],
-  lit: [],
+  get dark() {
+    return plainMotes(this).filter(({ kind }) => kind.type === DARK_MOTE.type)
+  },
+  get lit() {
+    return plainMotes(this).filter(({ kind }) => kind.type !== BURST_TYPE && kind.type !== DARK_MOTE.type)
+  },
   marker: null,
   hung: null,
   number: null,
@@ -884,16 +917,20 @@ const entry = (at: Effect['at'], carried: Partial<Effect>): Effect => ({
   ...carried
 })
 
+/** Lay the one particle that is not drawn, and give it its age step: from then on it is the
+ * effect's life. The step is written into the slot whether or not there was room for the
+ * particle (0x48C82C..0x48C844 for a ring's, 0x48C11F for a cloud's). */
+function layEmber(particles: ParticleArray, at: Effect['at'], ageStep: MoteKind['ageStep'] = EMBER.ageStep): void {
+  layMote(particles, () => particleAt(EMBER, at))
+  if (ageStep !== EMBER.ageStep) pace(particles, ageStep)
+}
+
 /** Spawn one at a point in game space. */
-export function beginEffect(effect: HitEffect, at: Effect['at']): Effect {
-  if (effect.gas !== undefined) return entry(at, { gas: beginGasPuffs(effect.gas, at) })
-  return entry(at, {
-    life: effect.kind < 0 ? NO_ROW_LIFE : ROW_LIFE,
-    pending: [...effect.rings],
-    waiting: [...(effect.bursts ?? [])],
-    brewing: [...(effect.clouds ?? [])],
-    fanning: [...(effect.jets ?? [])]
-  })
+export function beginEffect(effect: HitEffect, at: Effect['at'], berth: Berth): Effect {
+  if (effect.gas !== undefined) return entry(berth, at, { gas: beginGasPuffs(effect.gas, at, berth.particles) })
+  // Effect 0x03 lays its own when it has thrown its children (`makeInert`).
+  if (effect.kind >= 0) layEmber(berth.particles, at)
+  return entry(berth, at, { row: effect })
 }
 
 /**
@@ -903,84 +940,112 @@ export function beginEffect(effect: HitEffect, at: Effect['at']): Effect {
  * very same call at 0x440039 and 0x49ACFD (`effects/streamers.md` § A broken building
  * and a wrecked hull).
  */
-export const streamerEffect = (one: Streamer, at: Effect['at']): Effect => entry(at, { streamers: [one] })
+export const streamerEffect = (at: Effect['at'], berth: Berth, random: Random): Effect =>
+  entry(berth, at, { streamers: [throwStreamer(at, random, berth.particles)] })
 
 /**
  * A HOOF's puff, ids 0x27..0x2D. It ends by its one undrawn particle, whose age steps
  * 0x14 (0x4890BE), so an id that shows nothing stands in the list as long as one
  * that does (`effects/hoof-puff.md`).
  */
-export const hoofEffect = (hoof: HoofPuff, at: Effect['at']): Effect =>
-  entry(at, { life: HOOF_PUFF_LIFE, fresh: true, hoof })
+export function hoofEffect(hoof: HoofPuff, at: Effect['at'], berth: Berth): Effect {
+  layEmber(berth.particles, at, HOOF_PUFF_STEP)
+  return entry(berth, at, { waits: false, fresh: true, hoof })
+}
 
-/** Any other PUFF a pig lets go, ids 0x10, 0x11, 0x12, 0x24 and 0x26, which ends with
- * its last particle. */
-export const puffEffect = (puff: HurtPuff, at: Effect['at']): Effect => entry(at, { fresh: true, puff })
+/** Any other PUFF a pig lets go, ids 0x10, 0x11, 0x12, 0x24 and 0x26. */
+export const puffEffect = (puff: HurtPuff, at: Effect['at'], berth: Berth): Effect =>
+  entry(berth, at, { waits: false, fresh: true, puff })
 
-/** The DARK PUFF where a rider lets go of the jetpack or a decoy goes, id 6, which ends
- * with its particles (lib/game/darkPuff.ts). */
-export const darkEffect = (at: Effect['at']): Effect => entry(at, { fresh: true, dark: throwDarkPuff(at) })
+/** The DARK PUFF where a rider lets go of the jetpack or a decoy goes, id 6
+ * (lib/game/darkPuff.ts). */
+export function darkEffect(at: Effect['at'], berth: Berth): Effect {
+  throwDarkPuff(at, berth.particles)
+  return entry(berth, at, { waits: false, fresh: true })
+}
 
-/** A LIT DRUM's flash or spark, ids 0x13 and 0x0A, which ends with its particles
- * (lib/game/litDrum.ts). */
-export const litEffect = (lit: Mote[], at: Effect['at']): Effect => entry(at, { fresh: true, lit })
+/** A LIT DRUM's flash or spark, ids 0x13 and 0x0A, laid already (lib/game/litDrum.ts). */
+export const litEffect = (at: Effect['at'], berth: Berth): Effect =>
+  entry(berth, at, { waits: false, fresh: true })
 
 /**
  * The TARGET MARKER, id 5. It shows nothing itself: its own particles are of type 1,
- * which the draw skips, and go out on its hundredth update as a row's does
- * (`effects/marker.md`).
+ * which the draw skips, and go out on its hundredth update (`effects/marker.md`).
  */
-export const markerEffect = (at: Effect['at']): Effect => entry(at, { life: ROW_LIFE, fresh: true })
+export function markerEffect(at: Effect['at'], berth: Berth): Effect {
+  beginMarker(at, berth.particles)
+  return entry(berth, at, { waits: false, fresh: true })
+}
 
 /** …and one of the five 4s its Init builds behind it (0x488539..0x48856A). */
-export const markerRingEffect = (marker: MarkerRing, at: Effect['at']): Effect => entry(at, { fresh: true, marker })
+export const markerRingEffect = (at: Effect['at'], berth: Berth, random: Random): Effect =>
+  entry(berth, at, { waits: false, fresh: true, marker: beginRing(at, random, berth.particles) })
 
 /** A floating NUMBER, id 0x35, which the pool keeps (0x488E6D). It is shown by a contact
  * or in the update of the pig that struck, so it is stepped in the step that made it. */
-export const numberEffect = (number: DamageNumber, at: Effect['at']): Effect =>
-  entry(at, { fresh: true, kept: true, number })
+export const numberEffect = (number: DamageNumber, at: Effect['at'], berth: Berth): Effect =>
+  entry(berth, at, { waits: false, fresh: true, kept: true, number })
 
 /** Make an effect INERT, `[+0xA0]` = 2: nothing of it is drawn any more, and its next
- * update, which does nothing, is its last (0x489C64, 0x48A5BB). */
+ * update, which does nothing, is its last (0x489C64, 0x48A5BB). Effect 0x03 lays its one
+ * undrawn particle in it first, whoever it is, and leaves it so (0x48831D..0x48838B): its
+ * particles are up and counted, and that is what the next one in its slot starts with. */
 export function makeInert(effect: Effect): void {
+  layEmber(effect.particles, effect.at)
   effect.streamers = []
-  effect.life = effect.frame + 1
+  effect.inert = true
+}
+
+/** Take its arrays from it, for want of memory (0x4873C0): it has nothing up but a ring,
+ * and goes after its next update, which does nothing (0x48A5AA). */
+export function strip(effect: Effect): void {
+  effect.stripped = true
+  effect.particles.slots.length = 0
+  effect.clouds = []
+  if (effect.hoof !== null) effect.hoof.cloud = null
+  if (effect.hung !== null && 'fuse' in effect.hung.art) effect.hung.art.fuse.blobs = []
+}
+
+/** The records it has filled, a cloud's, a hoof's or a fuse's. */
+export function recordsOf({ clouds, hoof, hung }: Effect): readonly Blob[] | null {
+  if (clouds.length > 0) return clouds[0].blobs
+  if (hoof !== null && hoof.cloud !== null) return hoof.cloud.blobs
+  return hung !== null && 'fuse' in hung.art ? hung.art.fuse.blobs : null
 }
 
 /** What HANGS on a projectile, where it is first put (lib/game/projectileEffects.ts). */
-export const hangingEffect = (hung: HungEffect, at: Effect['at']): Effect => entry(at, { kept: hungKept(hung.art), hung })
-
-/** Whether nothing it carries is left. */
-const empty = (effect: Effect): boolean =>
-  effect.rings.length === 0 &&
-  effect.smoke.length === 0 &&
-  effect.clouds.length === 0 &&
-  effect.jets.length === 0 &&
-  effect.streamers.length === 0 &&
-  (effect.gas === null || gasPuffsSpent(effect.gas)) &&
-  (effect.puff === null || hurtPuffSpent(effect.puff)) &&
-  effect.dark.length === 0 &&
-  effect.lit.length === 0 &&
-  (effect.marker === null || ringSpent(effect.marker)) &&
-  (effect.number === null || numberSpent(effect.number)) &&
-  (effect.hung === null || hungSpent(effect.hung))
+export const hangingEffect = (hung: HungEffect, at: Effect['at'], berth: Berth): Effect =>
+  entry(berth, at, { waits: false, kept: hungKept(hung.art), hung })
 
 /** Whether its last update has ended it. */
-export const ended = (effect: Effect): boolean => (effect.life === null ? empty(effect) : effect.frame >= effect.life)
+export const ended = ({ finished, stripped, hung }: Effect): boolean =>
+  finished || stripped || (hung !== null && hung.finished)
 
 /** Whether its next step is its last, by the ages alone. The floor (0x48A75A) is not
  * looked for: what falls to it goes sooner than something else of the same effect, a
  * jet's head than its trail, a heal's motes than their ring. */
 const ending = (effect: Effect): boolean =>
-  effect.smoke.every((one) => one.age + one.step >= RING_DEAD) &&
+  effect.smoke.every((one) => one.age + one.kind.ageStep >= MOTE_DEAD) &&
   effect.clouds.every((one) => one.age + one.step >= CLOUD_DEAD) &&
   effect.jets.every(
     (one) => one.lead.age >= TRAIL_UNTIL && streamerMotes(one).every((mote) => mote.age + mote.kind.ageStep >= MOTE_DEAD)
   )
 
+/** The stages of a row, whatever they build. */
+const stagesOf = ({ clouds = [], jets = [], rings, bursts = [] }: HitEffect): { at: number }[] => [
+  ...clouds,
+  ...jets,
+  ...rings,
+  ...bursts
+]
+
+/** Whether anything of it is on screen. */
+const seen = (effect: Effect): boolean =>
+  effect.rings.length > 0 || effect.clouds.length > 0 || liveMotes(effect.particles.slots).length > 0
+
 /**
  * Whether the battle's waits count it: stages still to go off, and what is on screen.
- * Not the parent that only stands in the list, and not the last frame of a cloud, a
+ * Not one that only stands in the list, and not the last frame of a cloud, a
  * burst or a jet that was first stepped a frame late, nor what a pig lets go, which a
  * smoking one does for seconds, nor what hangs on a projectile, which is waited on
  * itself, nor the puff of a let-go, nor a lit drum's, nor a target marker, nor a number,
@@ -988,19 +1053,10 @@ const ending = (effect: Effect): boolean =>
  * instead is #1189.
  */
 export function waitedOn(effect: Effect): boolean {
-  if (effect.hoof !== null || effect.puff !== null || effect.hung !== null) return false
-  if (effect.dark.length > 0 || effect.lit.length > 0 || effect.marker !== null || effect.number !== null) return false
-  if (effect.life === null) return !(effect.late && effect.rings.length === 0 && ending(effect))
-  return (
-    effect.pending.length > 0 || effect.waiting.length > 0 || effect.brewing.length > 0 || effect.fanning.length > 0
-  )
-}
-
-/** Take out of `stages` those that go off on `frame`, in the row's own order. */
-function due<Stage extends { at: number }>(stages: Stage[], frame: number): Stage[] {
-  const now = stages.filter((stage) => stage.at === frame)
-  for (const stage of now) stages.splice(stages.indexOf(stage), 1)
-  return now
+  const { row, frame } = effect
+  if (!effect.waits || effect.inert || ended(effect)) return false
+  if (row !== null && stagesOf(row).some(({ at }) => at > frame)) return true
+  return seen(effect) && !(effect.late && effect.rings.length === 0 && ending(effect))
 }
 
 /** What a ring stage lets go. */
@@ -1018,43 +1074,70 @@ const ringOf = (stage: RingStage, at: Effect['at']): Ring => ({
   colour: stage.colour
 })
 
-/** …and a burst stage: its puffs, three draws of the stream each. */
-function puffsOf(stage: BurstStage, at: Effect['at'], random: Random): Particle[] {
-  const puffs: Particle[] = []
+/** A cloud stage's child, id 0x19. With no place for its records it is finished as it is
+ * made, and nothing is rolled (0x48C0A5..0x48C0B4). */
+function cloudEffect(stage: CloudStage, at: Effect['at'], berth: Berth, random: Random): Effect {
+  const { particles, records } = berth
+  if (particles.room === 0) return entry(berth, at, {})
+  if (!records(stage.count)) {
+    layEmber(particles, at)
+    return entry(berth, at, { finished: true })
+  }
+  layEmber(particles, at, CLOUD_STEP)
+  return entry(berth, at, { clouds: [spawnCloud(stage, at, random)] })
+}
+
+/** …a ring stage's, id 0x18, whose particle has the ring's own age step, and at least 1. */
+function ringEffect(stage: RingStage, at: Effect['at'], berth: Berth): Effect {
+  if (berth.particles.room === 0) return entry(berth, at, {})
+  layEmber(berth.particles, at, Math.max(1, stage.step))
+  return entry(berth, at, { rings: [ringOf(stage, at)] })
+}
+
+/** …and a burst stage's, id 0x1A: its puffs, three draws of the stream each. Its Init's one
+ * undrawn particle is put out for them, and what each puff is is written into the slot of
+ * its number, whether that is the one it got or not (0x48C1D3..0x48C3E0). */
+function burstEffect(
+  stage: BurstStage,
+  brightness: MoteKind['brightness'],
+  at: Effect['at'],
+  berth: Berth,
+  random: Random
+): Effect {
+  const { particles } = berth
+  if (particles.room === 0) return entry(berth, at, {})
+  layEmber(particles, at)
+  retire(particles, 0)
+  const kind = burstKind(stage, brightness)
   for (let n = 0; n < stage.count; n++) {
     // Fanned round the horizontal, each one a random nudge off its share
     // — the exe steps a whole 0x648 per particle and divides by the
     // count, so the fan closes on a circle however many there are.
     const turn = (n * BURST_SPREAD) / stage.count + random() * BURST_WOBBLE
     const angle = turn * 2 * Math.PI
-    puffs.push({
-      x: at.x,
-      y: at.y,
-      z: at.z,
-      dx: Math.cos(angle) * stage.out * 3,
+    const speed = {
+      x: Math.cos(angle) * stage.out * 3,
       // Upward, so negative here, and anywhere from nothing to three
       // times the row's own figure: `rand()%100 * p * 3 / 100`.
-      dy: -((Math.floor(random() * 100) * stage.up * 3) / 100),
-      dz: Math.sin(angle) * stage.out * 3,
-      age: 0,
-      step: stage.step,
-      gravity: stage.gravity,
-      jitter: stage.jitter,
-      colour: stage.colour
-    })
+      y: -((Math.floor(random() * 100) * stage.up * 3) / 100),
+      z: Math.sin(angle) * stage.out * 3
+    }
+    layMote(particles, () => particleAt(kind, at, speed))
+    if (n < particles.slots.length) particles.slots[n].kind = kind
     // The third draw, `rand() % 10 - 5` onto the particle's `[+0x1F]` (0x48C3BD,
     // 0x48CAFE): nothing drawn reads it, and the stream moves on by it.
     random()
   }
-  return puffs
+  return entry(berth, at, {})
 }
 
 /**
  * How an effect has another MADE: the list finds the new one its slot, which can cost an
- * older effect its life, and only then is it built, with the rolls that takes. Null when
- * every slot is kept: nothing is built and nothing rolled (lib/game/effectList.ts).
+ * older effect its life, and a place for so many particles, and only then is it built, with
+ * the rolls that takes. Null when every slot is kept: nothing is built and nothing rolled
+ * (lib/game/effectList.ts).
  */
-export type Raise = (build: () => Effect) => Effect | null
+export type Raise = (room: ParticleArray['room'], build: (berth: Berth) => Effect) => Effect | null
 
 /**
  * What the stages of this frame build, in the order the exe's tail runs them
@@ -1067,59 +1150,82 @@ export type Raise = (build: () => Effect) => Effect | null
  * to its end, a fan's other jets included, but none after it goes off: the tail reads
  * the counter of whoever is in the slot, and the child's is 0
  * (`effects/self-destroy.md` § The rest of the parent's update runs on the child).
- * That child is what comes back, or null.
+ * That child is what comes back, or null. It is built from the row ahead of the table,
+ * all but its stage's gate, a burst's or a fan's count and a ring's lift, which are read
+ * before it is made (lib/game/rowMinusOne.ts).
+ *
+ * A child with no place for its particles is made and left at that, and a fan with a jet
+ * like that, or with no slot for one, stops there (0x48C46D, 0x48C4C2).
  */
-function launch(effect: Effect, random: Random, raise: Raise): Effect | null {
+function launch(effect: Effect, row: HitEffect, random: Random, raise: Raise): Effect | null {
   const { at, frame, slot } = effect
   let heir: Effect | null = null
-  const make = (build: () => Effect): void => {
-    const child = raise(build)
+  const make: Raise = (room, build) => {
+    const child = raise(room, build)
     if (child !== null && child.slot === slot) heir = child
+    return child
   }
-  for (const stage of due(effect.brewing, frame)) {
+  for (const [i, stage] of (row.clouds ?? []).entries()) {
     // The gate is the count itself: `param(base+0)` of zero and 0x48bff0
     // builds nothing at all (0x48c017).
-    if (stage.count > 0) make(() => entry(at, { clouds: [spawnCloud(stage, at, random)] }))
+    if (stage.at !== frame || stage.count === 0) continue
+    make(1, (berth) => {
+      const own = berth.slot === slot ? { ...stage, ...CLOUDS[stageLetters(row.kind).clouds[i]] } : stage
+      return cloudEffect(own, at, berth, random)
+    })
     if (heir !== null) return heir
   }
-  for (const stage of due(effect.fanning, frame)) {
-    for (let n = 0; n < stage.count; n++) make(() => entry(at, { jets: [spawnJet(stage, n, at, random)] }))
+  for (const stage of row.jets ?? []) {
+    if (stage.at !== frame) continue
+    for (let n = 0; n < stage.count; n++) {
+      const jet = make(STREAMER_SLOTS, (berth) => {
+        const own = heir !== null || berth.slot === slot ? { ...stage, ...JET } : stage
+        return entry(berth, at, { jets: [spawnJet(own, n, at, random, berth.particles)] })
+      })
+      if (jet === null || jet.particles.room === 0) break
+    }
     if (heir !== null) return heir
   }
-  for (const stage of due(effect.pending, frame)) {
+  for (const [i, stage] of row.rings.entries()) {
     // The gate: a stage whose age step is zero would never die, and the exe
     // refuses to build it at all.
-    if (stage.step > 0) make(() => entry(at, { rings: [ringOf(stage, at)] }))
+    if (stage.at !== frame || stage.step === 0) continue
+    make(1, (berth) => {
+      const own = berth.slot === slot ? { ...stage, ...RINGS[stageLetters(row.kind).rings[i]] } : stage
+      return ringEffect(own, at, berth)
+    })
     if (heir !== null) return heir
   }
-  for (const stage of due(effect.waiting, frame)) {
-    make(() => entry(at, { smoke: puffsOf(stage, at, random) }))
+  for (const [i, stage] of (row.bursts ?? []).entries()) {
+    if (stage.at !== frame) continue
+    make(stage.count, (berth) => {
+      if (berth.slot !== slot) return burstEffect(stage, BURST_BRIGHTNESS, at, berth, random)
+      const own = BURSTS[stageLetters(row.kind).bursts[i]]
+      return burstEffect({ ...stage, ...own }, own.brightness, at, berth, random)
+    })
     if (heir !== null) return heir
   }
   return null
 }
 
-/** The particle pass over a burst's puffs, in the engine's order: the jitter onto the
- * position first, each axis, and only when there is one — flag bit 0
- * (0x48a6d6..0x48a735); then gravity onto the y velocity, then the whole velocity added
- * on (0x48a73e..0x48a774), and between the y and the z of it the floor: under the exe's
- * y −5000 the age goes to 100 (0x48a75a, lib/game/motes.ts). */
-function stepSmoke(effect: Effect, random: Random): void {
-  for (const one of effect.smoke) {
-    if (one.jitter > 0) {
-      one.x += particleJitter(random, one.jitter)
-      // The exe's y is up: its nudge, taken Y-down.
-      one.y -= particleJitter(random, one.jitter)
-      one.z += particleJitter(random, one.jitter)
-    }
-    one.dy += one.gravity
-    one.x += one.dx
-    one.y += one.dy
-    if (one.y > MOTE_FLOOR) one.age = RING_DEAD
-    one.z += one.dz
-    one.age += one.step
-  }
-  effect.smoke = effect.smoke.filter((one) => one.age < RING_DEAD)
+/** Finish an effect whose last particle the pass has just put out (0x48A796). */
+function pass(effect: Effect, step: () => void): void {
+  const up = effect.particles.live
+  step()
+  if (up > 0 && effect.particles.live === 0) effect.finished = true
+}
+
+/** Its arm and the particle pass, in the module of what it carries, or the pass alone. */
+function stepCarried(effect: Effect, random: Random): void {
+  const { gas, puff, marker, hung, number, frame, at } = effect
+  const [streamer = null] = [...effect.jets, ...effect.streamers]
+  if (streamer !== null) advanceStreamer(streamer, random)
+  else if (gas !== null) advanceGasPuffs(gas, frame, at, random)
+  else if (puff !== null) advanceHurtPuff(puff, frame, at, random)
+  else if (marker !== null) advanceRing(marker, at, random)
+  else if (hung !== null) advanceHung(hung, random)
+  else if (number !== null) advanceNumber(number, frame, random)
+  else stepSlots(effect.particles, random)
 }
 
 /**
@@ -1129,37 +1235,38 @@ function stepSmoke(effect: Effect, random: Random): void {
  * pass, is then that child's (0x48A694).
  */
 export function advanceEffect(effect: Effect, random: Random, raise: Raise): Effect {
+  const { row, hoof, particles } = effect
+  // The gates, ahead of the counter: with no array, nothing up or its inert mark it does
+  // no more (0x48A5A5..0x48A5C4).
+  if (effect.stripped || effect.inert || particles.live === 0) {
+    effect.finished = true
+    return effect
+  }
   effect.frame++
-  const heir = launch(effect, random, raise)
-  if (heir !== null) {
-    stepSmoke(heir, random)
-    for (const one of heir.jets) stepStreamer(one, random)
-    return heir
+  for (const one of effect.clouds) advanceCloud(one)
+  effect.clouds = effect.clouds.filter((one) => !cloudSpent(one))
+  if (hoof !== null && hoof.cloud !== null) {
+    advanceCloud(hoof.cloud)
+    if (cloudSpent(hoof.cloud)) hoof.cloud = null
   }
   // 0x48a840, in its own order: the age first, then the width, then the
   // radius, and the growth last off its own second difference.
   for (const one of effect.rings) {
     one.age += one.step
     one.width += one.spread
-    one.radius += one.growth
+    one.radius = wrapped(one.radius + one.growth)
     one.growth += one.drift
   }
   effect.rings = effect.rings.filter((one) => one.age < RING_DEAD)
-  stepSmoke(effect, random)
-  for (const one of effect.clouds) advanceCloud(one)
-  effect.clouds = effect.clouds.filter((one) => !cloudSpent(one))
-  for (const one of effect.jets) advanceStreamer(one, random)
-  effect.jets = effect.jets.filter((one) => !streamerSpent(one))
-  for (const one of effect.streamers) advanceStreamer(one, random)
-  effect.streamers = effect.streamers.filter((one) => !streamerSpent(one))
-  if (effect.gas !== null) advanceGasPuffs(effect.gas, effect.frame, effect.at, random)
-  if (effect.hoof !== null && effect.hoof.cloud !== null) advanceCloud(effect.hoof.cloud)
-  if (effect.puff !== null) advanceHurtPuff(effect.puff, effect.frame, effect.at, random)
-  effect.dark = advanceMotes(effect.dark, random)
-  effect.lit = advanceMotes(effect.lit, random)
-  if (effect.marker !== null) advanceRing(effect.marker, effect.at, random)
-  if (effect.hung !== null) advanceHung(effect.hung, random)
-  if (effect.number !== null) advanceNumber(effect.number, effect.frame, random)
+  if (row !== null) {
+    const heir = launch(effect, row, random, raise)
+    if (heir !== null) {
+      pass(heir, () => stepSlots(heir.particles, random))
+      return heir
+    }
+    if (row.kind >= 0 && effect.frame === ROW_LIFE) pace(particles, ROW_LIFE)
+  }
+  pass(effect, () => stepCarried(effect, random))
   return effect
 }
 
@@ -1184,7 +1291,7 @@ export function ringColour(one: Ring): [number, number, number] {
  * row 15's (13,13,6)). The law is the remake's choice for a puff, and so is its
  * size (three/effects.ts, `drape`).
  */
-export function puffColour(one: Particle): [number, number, number] {
-  const channel = (c: number): number => cloudChannel(c) / 255
-  return [channel(one.colour[0]), channel(one.colour[1]), channel(one.colour[2])]
+export function puffColour({ kind }: Pick<Mote, 'kind'>): [number, number, number] {
+  const [r, g, b] = kind.colour.map((c) => cloudChannel(c) / 255)
+  return [r, g, b]
 }

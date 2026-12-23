@@ -14,6 +14,7 @@ import { HURT_PUFF_MOTE, HURT_PUFF_TICKS, NO_DRIFT, PUFF_MOTES, PuffId, beginHur
 import type { HurtPuff } from '../src/lib/game/hurtPuff'
 import { moteWidth } from '../src/lib/game/motes'
 import { particleChannel } from '../src/lib/game/particleDraw'
+import { liveMotes } from '../src/lib/game/particleSlots'
 
 /** No jitter: `rand() % 1024 · j >> 9 − j` at a draw of exactly half is 0. */
 const STILL = (): number => 0.5
@@ -48,19 +49,19 @@ test('R1 the particle is type 0x12, read off its setter', { tag: '@nodata' }, ()
 test('R1 five particles on five frames in a row, all from the one spot', { tag: '@nodata' }, () => {
   const { puff, step } = lone()
   // exe: effects/hurt-smoke.md — Init 0x488C57 lays one particle (0x488CA8)…
-  const counts = [puff.motes.length]
+  const counts = [puff.live]
   for (let frame = 0; frame < 4; frame++) {
     step()
-    counts.push(puff.motes.length)
+    counts.push(puff.live)
   }
   // …and the update arm 0x48AB3D one more on each of ticks 1..4, none from 5.
   expect(HURT_PUFF_TICKS).toBe(5)
   expect(counts).toEqual([1, 2, 3, 4, 5])
   step()
-  expect(puff.motes).toHaveLength(5)
+  expect(puff.slots).toHaveLength(5)
   // No velocity of their own (the words × 20/256 are 0) and no jitter on a still
   // draw: every particle stands over the spot, at its own height.
-  for (const one of puff.motes) {
+  for (const one of puff.slots) {
     expect(one.x).toBe(AT.x)
     expect(one.z).toBe(AT.z)
   }
@@ -68,7 +69,7 @@ test('R1 five particles on five frames in a row, all from the one spot', { tag: 
 
 test('R1 each rises 2, 6, 12, 20, 30, 42 and is retired on its seventh update', { tag: '@nodata' }, () => {
   const { puff, step } = lone()
-  const first = puff.motes[0]
+  const first = puff.slots[0]
   const heights: number[] = []
   const ages: number[] = []
   for (let frame = 0; frame < 6; frame++) {
@@ -82,11 +83,11 @@ test('R1 each rises 2, 6, 12, 20, 30, 42 and is retired on its seventh update', 
   // exe: 0x48A783 — age step 15, so 15..90, and at 105 it is gone.
   expect(ages).toEqual([15, 30, 45, 60, 75, 90])
   step()
-  expect(puff.motes.includes(first)).toBe(false)
+  expect(liveMotes(puff.slots).includes(first)).toBe(false)
 })
 
 test('R1 it swells from nothing to 225 across and fades from grey 50 to 5', { tag: '@nodata' }, () => {
-  const one = { ...beginHurtPuff(PuffId.Hurt, AT, NO_DRIFT).motes[0] }
+  const one = { ...beginHurtPuff(PuffId.Hurt, AT, NO_DRIFT).slots[0] }
   const widths = [0, 15, 30, 45, 60, 75, 90].map((age) => moteWidth({ ...one, age }))
   // exe: effects/hurt-smoke.md, 0x489CCB..0x489D16 — `(a1·10 + a2·age/10) × 6000`
   // over the focal 480: 0, 37.5, 75 … 225 world units, edge to edge.
@@ -147,7 +148,7 @@ test('#807: the breath is the same particle, and every particle of it sets off w
   const [{ puff }] = field.all()
   if (puff === null) throw new Error('no puff in the list')
   // Laid on ticks 0..4 and stepped every update since, that of its own tick included.
-  expect(puff.motes.map((one) => one.x - AT.x)).toEqual([40, 40, 30, 20, 10])
+  expect(puff.slots.map((one) => one.x - AT.x)).toEqual([40, 40, 30, 20, 10])
 })
 
 test('#807: nothing waits on a puff', { tag: '@nodata' }, () => {

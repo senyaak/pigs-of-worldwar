@@ -30,7 +30,8 @@
 // (three/dropletFlames.ts).
 
 import type { Mote, MoteKind } from './motes'
-import { layMote, liveCount, particleAt, stepSlots } from './particleSlots'
+import { layMote, particleArray, particleAt, stepSlots } from './particleSlots'
+import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 
@@ -69,10 +70,8 @@ export const FLAME_CAPACITY = 40
 export const flamePuffStep = (random: Random): number =>
   FLAME_STEP_LEAST + Math.floor(random() * FLAME_STEP_SPREAD)
 
-/** A flame on one droplet: its particles' slots (lib/game/particleSlots.ts). */
-export interface DropletFlame {
-  slots: Mote[]
-}
+/** A flame on one droplet: its particles, and nothing else. */
+export type DropletFlame = ParticleArray
 
 /** One particle by its setter, which rolls twice: the age step, and `rand() % 10 − 5`
  * into the byte `[+0x1F]` (0x487005..0x487011), which nothing drawn reads. */
@@ -83,7 +82,14 @@ const puff = (at: Point, random: Random): Mote => {
 }
 
 /** The flame built on a droplet at `at`: Init's one particle (0x48912E). */
-export const beginDropletFlame = (at: Point, random: Random): DropletFlame => ({ slots: [puff(at, random)] })
+export const beginDropletFlame = (
+  at: Point,
+  random: Random,
+  flame: DropletFlame = particleArray(FLAME_CAPACITY)
+): DropletFlame => {
+  layMote(flame, () => puff(at, random))
+  return flame
+}
 
 /**
  * One exe frame of the flame. `at` is where the droplet's centre is now, or
@@ -94,11 +100,7 @@ export const beginDropletFlame = (at: Point, random: Random): DropletFlame => ({
  */
 export function advanceDropletFlame(flame: DropletFlame, at: Point | null, random: Random): void {
   if (at !== null) {
-    for (let i = 0; i < FLAME_PUFFS_A_FRAME; i++) layMote(flame.slots, FLAME_CAPACITY, () => puff(at, random))
+    for (let i = 0; i < FLAME_PUFFS_A_FRAME; i++) layMote(flame, () => puff(at, random))
   }
-  stepSlots(flame.slots, random)
+  stepSlots(flame, random)
 }
-
-/** Whether nothing of it is left: with no particle alive the effect finishes
- * itself (0x48A796 → 0x48CC80). */
-export const dropletFlameSpent = (flame: DropletFlame): boolean => liveCount(flame.slots) === 0

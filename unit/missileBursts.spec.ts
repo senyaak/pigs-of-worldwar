@@ -84,7 +84,7 @@ for (const row of ROW_16) {
     // on frame 9; the K and L spawner 0x48C860 takes its colour out of the row,
     // `param(base+6..8)`, and row 16's K is (5,5,5), while 0x48C160 paints I's in
     // the grey 0x4210 it hard-codes at 0x48c35d (effects/burst.md).
-    const colours = effect.smoke.map((one) => one.colour.join(','))
+    const colours = effect.smoke.map((one) => one.kind.colour.join(','))
     expect(colours.filter((one) => one === '5,5,5'), 'K puffs in row 16\'s (5,5,5)').toHaveLength(6)
     expect(colours.filter((one) => one === '16,16,16'), "I puffs in 0x48C160's grey").toHaveLength(6)
     // Each is painted its own colour, through the puff's law (`cloudChannel`): K's

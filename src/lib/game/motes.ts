@@ -12,6 +12,7 @@
 
 import { PARTICLE_DEAD, particleWidth } from './particleDraw'
 import type { Random } from './random'
+import { wrapped } from './wrapped'
 
 /** A particle type, read whole off its setter (`effects/jetpack-exhaust.md`,
  * § The particle types): the setter 0x486B30's arguments a1..a5, a9 and a10. */
@@ -36,6 +37,20 @@ export interface MoteKind {
 
 /** A particle's age dies at 100 (0x48A783). */
 export const MOTE_DEAD = PARTICLE_DEAD
+
+/** Type 1 (setter 0x486C2F): never drawn (0x489CC3). It stands still and ages by one a
+ * frame, and an effect that shows something else than particles lasts as long as its one
+ * does. Its maker gives it another step where that is to be shorter. */
+export const EMBER: MoteKind = {
+  type: 1,
+  size: 0,
+  growth: 0,
+  ageStep: 1,
+  jitter: 0,
+  gravity: 0,
+  colour: [16, 16, 16],
+  brightness: 0x10
+}
 
 /** The exe's own number for the floor below (0xEC78), +y up. */
 const FLOOR = -5000
@@ -84,10 +99,10 @@ export const stepMote = (one: Mote, random: Random): void => {
   }
   // Up-positive in the exe, so the sign turns on the way into game space.
   one.dy += one.kind.gravity
-  one.x += one.dx
+  one.x = wrapped(one.x + one.dx)
   one.y += one.dy
   if (one.y > MOTE_FLOOR) one.age = MOTE_DEAD
-  one.z += one.dz
+  one.z = wrapped(one.z + one.dz)
   one.age += one.kind.ageStep
   // At 100 or past it the pass retires it, and the retire writes the age as 100
   // (0x48A783, 0x48CB60; `effects/streamers.md` § The particles, step 4).
@@ -96,15 +111,6 @@ export const stepMote = (one: Mote, random: Random): void => {
 
 /** Whether a particle's age has reached 100: it is gone (0x48A783). */
 export const moteSpent = (one: Pick<Mote, 'age'>): boolean => one.age >= MOTE_DEAD
-
-/**
- * One exe frame of the per-frame loop over a list (`stepMote`) — and a
- * particle whose age has reached 100 is gone (0x48A783). What is left.
- */
-export const advanceMotes = (motes: Mote[], random: Random): Mote[] => {
-  for (const one of motes) stepMote(one, random)
-  return motes.filter((one) => !moteSpent(one))
-}
 
 /** How big one is, in the setter's units: `size·10 + growth·age/10`
  * (`effects/particle-setter.md`, § What the draw makes of it), the division by

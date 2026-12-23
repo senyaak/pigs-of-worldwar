@@ -31,7 +31,7 @@
 // Pure: a surface and a point in, a puff out. The cloud is the stage spawner's
 // own kind of record (lib/game/cloud.ts), stepped and drawn by the same laws.
 
-import { CLOUD_DEAD, spawnCloud } from './cloud'
+import { spawnCloud } from './cloud'
 import type { Cloud, CloudStage } from './cloud'
 import type { BattleEvent } from './events'
 import type { Point } from './pose'
@@ -98,12 +98,9 @@ export const HOOF_PUFF_CLOUD: Omit<CloudStage, 'colour'> = {
 }
 
 /** What the age steps a frame, `[+0x76] = 0x14` (0x48946f): five frames, where a
- * stage's cloud has twenty. */
+ * stage's cloud has twenty. The effect's one undrawn particle has the same age step
+ * (0x4890be), and the effect ends when that does, cloud or none. */
 export const HOOF_PUFF_STEP = 20
-
-/** How many updates the effect stands: its one undrawn particle has the same age step
- * (0x4890be), and the effect ends when the particle does, cloud or none. */
-export const HOOF_PUFF_LIFE = CLOUD_DEAD / HOOF_PUFF_STEP
 
 /** The one id a night map still fills (0x489396). */
 const NIGHT_FILLED: HoofPuffId = 0x27
@@ -118,10 +115,18 @@ export interface HoofPuff {
  * The puff a step on `surface` throws at `at`. It has no cloud, and rolls nothing, on
  * stone, metal, wood and the lava tile, and at `night` on anything but water. The
  * cloud's records are rolled here, three draws each (0x489890), as Init fills them.
+ * `place` asks the memory for them, filled or not (0x489289); with no place there is no
+ * cloud either (0x48929E).
  */
-export function throwHoofPuff(surface: HoofSurface, at: Point, night: boolean, random: Random): HoofPuff {
+export function throwHoofPuff(
+  surface: HoofSurface,
+  at: Point,
+  night: boolean,
+  random: Random,
+  place: (records: number) => boolean = () => true
+): HoofPuff {
   const id = hoofPuffOf(surface)
   const colour = HOOF_PUFF_COLOURS[id]
-  if (colour === undefined || (night && id !== NIGHT_FILLED)) return { id, cloud: null }
+  if (colour === undefined || !place(HOOF_PUFF_CLOUD.count) || (night && id !== NIGHT_FILLED)) return { id, cloud: null }
   return { id, cloud: { ...spawnCloud({ ...HOOF_PUFF_CLOUD, colour }, at, random), step: HOOF_PUFF_STEP } }
 }
