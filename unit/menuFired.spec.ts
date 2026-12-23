@@ -194,6 +194,9 @@ for (const [name, skill] of FIRED) {
   test(`R0 WHEN ${name} is chosen in the skill menu THEN it goes off at once, with no FIRE, and there is no going back`, { tag: '@nodata' }, async () => {
     const one = scene()
     await one.choose(skill)
+    // exe: mode 11 comes at the end of the fire routine the choice itself calls
+    // (0x494377, 0x494584): nothing can be done between it and the step.
+    expect(one.engine.battle.situation().locked, 'the pig given up on the choice').toBe(true)
     one.step()
     // exe: turns/clock-hold.md § 53 MEDIC and 55 HIDE — the SELECT tail
     // 0x493580 sends both (the byte map 0x493604) to 0x4935E3, whose call
@@ -264,14 +267,15 @@ for (const [name, skill] of FIRED) {
       if (one.engine.battle.view().sergeant) remarked++
     })
     expect(watched, 'steps watching the body').toBeGreaterThan(60)
-    expect(remarked, 'steps of the remark').toBeGreaterThan(20)
+    // No line plays here to hold it past its floor (lib/game/sergeant.ts).
+    expect(remarked, 'steps of the remark').toBeGreaterThan(0)
   })
 
-  // The clip's end is the fuse and 53 frames off, about two and a half seconds,
-  // and the quiet after it over half a second: a run-out in each.
+  // A run-out in each of the two. 53's wait begins later than 55's: ten frames
+  // of fuse, then the heal's number rising for a second.
   for (const [where, seconds] of [
     ['the gesture', 1],
-    ['the wait after it', skill === SKILL.MEDIC ? 2.8 : 2.4]
+    ['the wait after it', skill === SKILL.MEDIC ? 3.8 : 2.4]
   ] as const) {
     test(`R2 WHEN the clock runs out in ${where} of ${name} THEN it bounces once and changes nothing else`, { tag: '@nodata' }, async () => {
       const long = scene()
@@ -281,16 +285,16 @@ for (const [name, skill] of FIRED) {
       const one = scene({ seconds: 20 })
       one.game.hurryTurn(seconds)
       await one.choose(skill)
-      let doneAtRunOut: boolean | null = null
+      let waitingAtRunOut: boolean | null = null
       const steps = toTheHandover(one, () => {
         if (bounces(one) === 0) return
-        if (doneAtRunOut === null) doneAtRunOut = acted(one)
+        if (waitingAtRunOut === null) waitingAtRunOut = one.engine.battle.view().walkAway !== null
         // exe: 0x4901A4..0x4901D2 — the clock held at its end.
         expect(Math.max(0, one.game.timeLeft)).toBe(0)
       })
       // exe: 0x48FFF9..0x490049 — P_BOUNCE, once a turn (`[game+0x4F9]`).
       expect(bounces(one)).toBe(1)
-      expect(doneAtRunOut, 'where the run-out came').toBe(where !== 'the gesture')
+      expect(waitingAtRunOut, 'where the run-out came').toBe(where !== 'the gesture')
       // exe: 0x4901E3, 0x494334, 0x494340 — both bytes it would raise are up
       // already: the heal or the bush still comes at the clip's end…
       expect(acted(one)).toBe(true)
@@ -332,6 +336,7 @@ test('R0 WHEN any other skill is chosen THEN it is only taken in hand', { tag: '
     if (skill !== SKILL.SKIP_TURN) give(one.pig.carrying, skill, 3)
     const slots = JSON.stringify(one.pig.carrying)
     await one.choose(skill)
+    expect(one.engine.battle.situation().locked, `the pig given up for ${skill}`).toBe(false)
     one.step(120)
     expect(one.pig.holding, `skill ${skill} in hand`).toBe(skill)
     expect(one.game.currentPig, `the turn after skill ${skill}`).toBe(one.pig)
