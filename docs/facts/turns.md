@@ -217,7 +217,8 @@
 - `[gap]` In that look a dead pig's boots are no body (#1192).
 - `[gap]` In that look a projectile is no body either. In the exe one that touches a pig
   on nothing holds it (0x47D975, 0x47D9DE) and sends nobody off (0x47DC69). A turn's end
-  waits until none is live (0x436DD0), so it can tell only after a landing or a way out.
+  waits until none is live (0x436DD0), so it can tell only after a landing or a way out
+  (#1777).
 - `[gap]` In that look a pig on a jetpack or under a canopy is passed over, where the exe
   throws it off when another pig's plain fall lands (0x47C877, 0x470C70; #1777).
 

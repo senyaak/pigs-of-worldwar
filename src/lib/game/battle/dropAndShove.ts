@@ -39,7 +39,7 @@
 // A dead pig's boots are left out until a pig walks on them as on any box (#1192).
 // `[gap]` A projectile that touches the box holds the pig in the exe, and is passed over
 // in the third sweep alone (0x47DC69). Here none is met. The waits ask with none live
-// (0x436DD0), so it can tell only after a landing or a way out.
+// (0x436DD0), so it can tell only after a landing or a way out (#1777).
 // `[gap]` A pig on a jetpack or under a canopy is passed over and met by nobody. In the
 // exe another pig's plain landing throws the rider, whose body is out of the physics
 // (0x47C877), and a canopy in the air is lost with its pig thrown (0x470C70)
