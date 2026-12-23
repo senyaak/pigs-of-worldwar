@@ -312,6 +312,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `army/header-fields.md`; #805. Built as the exe has it: `takeEngineSound` in
   `audio/armySound.ts`, pinned by `unit/armySound.spec.ts`. The patch of the
   defect above mends this one too. None is written.
+- **MASTER moved on OPTIONS turns the front end's music up.** The step sets the
+  music's level again, so that the piece playing follows the new MASTER, but
+  at 100 (0x42B44F..0x42B451) where the piece's own level is 60 (0x426D43,
+  0x427595). So Track02 jumps to full times MASTER, a step down included, and
+  is back at 60 only when the keeper next plays it. Source: `anim/cd-music.md`
+  § The level; #879. Built as the exe has it: `applyArmySound` in
+  `audio/armySound.ts`, `MASTER_STEP_MUSIC` in `lib/game/volumeControl.ts`,
+  pinned by `unit/musicLevel.spec.ts` R1 ([music.md](music.md)). A patch would
+  set the piece's own 60. None is written.
 - **A saved army's keys are lost once anything was rebound.** LOAD GAME makes
   the loaded team's keys and pad buttons the ones in force only while the
   rebound flag `[0x51AC54]` is clear (0x42C4E2); with it set the copy runs the
@@ -591,6 +600,19 @@ and a mistake in it stops it. The remake handles every defect the same way
   Built as the exe has it: `lib/game/battle/doorCut.ts`, `list` in
   `lib/game/indoors.ts`, `phantomIn` in `lib/game/ejectPig.ts`. No patch is
   written.
+- **The door scan offers a flying airship.** The vehicle scan skips kind 6, PP1,
+  which nothing builds, and not kind 5, AIRSHIP1, the one flyer the game builds
+  (0x46C742). So a pig within 1024 of a strike's airship boards it
+  ([airship-boarding.md](airship-boarding.md)). A patch would skip kind 5 too,
+  and the next defect would go with it. Source: `objects/airship-boarding.md`;
+  #819. Built as the exe has it: `lib/game/flyingMounts.ts`. No patch is written.
+- **A pig that boards an airship is never seated in it.** A vehicle's seat
+  0x49A490 is run only by the ground drive (0x49DF50, reached at 0x49AA10), so
+  the pig hangs unseen where its climb ended while the airship flies on, and
+  drops when it leaves the map (0x49A1CE → 0x46A5B0). A patch would seat it from
+  the flight as well, if the door is kept. Source: `objects/airship-boarding.md`;
+  #819. Built as the exe has it: `settle` and `remove` in `lib/game/indoors.ts`,
+  pinned by `unit/airshipBoarding.spec.ts`. No patch is written.
 - **The vehicle a seated pig's scan named stays named after it drives off**,
   until it is destroyed (0x49A1A0..0x49A1A8). A seated pig never scans again
   (0x46D906..0x46D965), and from a full BIG_GUN or TENT_S the building scan

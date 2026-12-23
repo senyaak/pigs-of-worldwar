@@ -110,7 +110,7 @@ const strike = (
   })
   const released: Pig[] = []
   const airships = createAirships(
-    { ceiling, lobs, camera, release: (pig) => released.push(pig) },
+    { ceiling, lobs, camera, release: (pig) => released.push(pig), finished: () => {} },
     () => {}
   )
   return { lobs, airships, camera, released, events, markers }
