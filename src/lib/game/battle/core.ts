@@ -58,6 +58,7 @@ import { walkGrantFor } from '../walkGrant'
 import { outByDeath } from './bodies'
 import { askDoor } from './doors'
 import { pigMayAct } from './mayAct'
+import { takenFromMenu } from './menuFire'
 import { createState } from './state'
 import type { BattleState } from './state'
 
@@ -366,6 +367,9 @@ export function createCore(parts: BattleParts): BattleCore {
         jetpack.drawn(game.currentPig)
         state.handRow = drawnRow(skill, state.handRow)
       }
+      // …and then it goes down the menu's own tail: 55 goes off at once
+      // (0x4906A7; lib/game/menuFired.ts).
+      takenFromMenu({ state }, skill)
     },
     view: homingAim,
     // The computer's door request (lib/game/battle/doors.ts), and the door its
@@ -433,7 +437,7 @@ export function createCore(parts: BattleParts): BattleCore {
     scoreboard: createScoreboard(),
     roundLatch: createRoundLatch(),
     dummies: createProvingDummies(
-      { game, anim, tumbles: parts.tumbles, poison: parts.poison },
+      { game, anim, tumbles: parts.tumbles, poison: parts.poison, indoors },
       emit
     ),
     state

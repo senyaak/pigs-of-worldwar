@@ -11,12 +11,15 @@ import { test, expect } from '@playwright/test'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import { CLIP_FPS } from '../src/lib/game/clips'
-import { COLOURED_PUFFS, PuffId, createColouredPuffs } from '../src/lib/game/colouredPuffs'
+import { createEffectField } from '../src/lib/game/effectField'
+import type { EffectField } from '../src/lib/game/effectField'
 import { EARS, RUMP, emitterYaw } from '../src/lib/game/emitter'
 import type { BattleEvent } from '../src/lib/game/events'
 import { strain } from '../src/lib/game/fart'
 import type { Pig } from '../src/lib/game/game'
 import { createHide } from '../src/lib/game/hide'
+import { PUFF_MOTES, PuffId } from '../src/lib/game/hurtPuff'
+import type { HurtPuff } from '../src/lib/game/hurtPuff'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import { createMadness } from '../src/lib/game/madness'
 import { createMadRun } from '../src/lib/game/madRun'
@@ -31,6 +34,10 @@ import { terrain } from './fixture'
 const STILL: Random = () => 0.5
 const AT = { x: 100, y: -300, z: 50 }
 const AHEAD = { x: 10, y: 0, z: 0 }
+
+/** The puffs of the battle's list of effects. */
+const puffsUp = (field: EffectField): HurtPuff[] =>
+  field.all().flatMap(({ puff }) => (puff === null ? [] : [puff]))
 
 /** Facing the exe's h = 0x400, the map's +z, and h = 0, its +x
  * (lib/game/targeting.ts, `yawOfHeading`). */
@@ -251,24 +258,24 @@ test('R4 the yaw is the one this frame\'s jitter leaves', { tag: '@nodata' }, ()
 test('R1 R2 R3 five particles each, red or green, of twenty frames or seven', { tag: '@nodata' }, () => {
   // exe: effects/coloured-puffs.md § The particle — 0x3C03, 0x3C00 and 0x01E0 of
   // 0x48AC3A, and 0x11's age step 5 (0x48ACB6) against the type's 15.
-  expect(COLOURED_PUFFS[PuffId.EarSteam].colour).toEqual([15, 0, 3])
-  expect(COLOURED_PUFFS[PuffId.Snort].colour).toEqual([15, 0, 0])
-  expect(COLOURED_PUFFS[PuffId.Fart].colour).toEqual([0, 15, 0])
+  expect(PUFF_MOTES[PuffId.EarSteam].colour).toEqual([15, 0, 3])
+  expect(PUFF_MOTES[PuffId.Snort].colour).toEqual([15, 0, 0])
+  expect(PUFF_MOTES[PuffId.Fart].colour).toEqual([0, 15, 0])
   for (const { puff, life, effect } of [
     { puff: PuffId.EarSteam, life: 20, effect: 23 },
     { puff: PuffId.Snort, life: 7, effect: 10 },
     { puff: PuffId.Fart, life: 7, effect: 10 }
   ]) {
-    const puffs = createColouredPuffs(STILL)
-    puffs.lay(puff, AT, AHEAD)
-    const first = puffs.all()[0].motes[0]
+    const field = createEffectField(STILL)
+    field.puff(puff, AT, AHEAD)
+    const first = puffsUp(field)[0].motes[0]
     const counts: number[] = []
     let lived = 0
     let updates = 0
-    while (puffs.all().length > 0) {
-      puffs.update(FRAME_SECONDS)
+    while (field.all().length > 0) {
+      field.update(FRAME_SECONDS)
       updates++
-      const up = puffs.all().flatMap((one) => one.motes)
+      const up = puffsUp(field).flatMap((one) => one.motes)
       if (up.includes(first)) lived = updates
       counts.push(up.length)
       expect(updates).toBeLessThan(40)
@@ -293,12 +300,12 @@ test('R1 R2 R3 out 10 a frame, up faster and faster, swelling to 237.5 or 225', 
     { puff: PuffId.Fart, rows: [[1, 10, 2, 37.5], [3, 30, 12, 112.5], [6, 60, 42, 225]] }
   ]
   for (const { puff, rows } of tables) {
-    const puffs = createColouredPuffs(STILL)
-    puffs.lay(puff, AT, AHEAD)
-    const first = puffs.all()[0].motes[0]
+    const field = createEffectField(STILL)
+    field.puff(puff, AT, AHEAD)
+    const first = puffsUp(field)[0].motes[0]
     let updates = 0
     for (const [update, out, up, size] of rows) {
-      for (; updates < update; updates++) puffs.update(FRAME_SECONDS)
+      for (; updates < update; updates++) field.update(FRAME_SECONDS)
       expect([first.x - AT.x, AT.y - first.y, gasSprite(first, 480).width], `update ${update}`).toEqual([out, up, size])
     }
     // …and no bigger after: the next update is its last.
@@ -315,10 +322,10 @@ test('R1 R2 R3 it is added to the picture, dim from the first and fading to noth
     [PuffId.Fart, [0, 39, 0]]
   ]
   for (const [puff, shade] of shades) {
-    const puffs = createColouredPuffs(STILL)
-    puffs.lay(puff, AT, AHEAD)
-    const first = puffs.all()[0].motes[0]
-    puffs.update(FRAME_SECONDS)
+    const field = createEffectField(STILL)
+    field.puff(puff, AT, AHEAD)
+    const first = puffsUp(field)[0].motes[0]
+    field.update(FRAME_SECONDS)
     const sprite = gasSprite(first, 480)
     expect(sprite.colour.map((c) => Math.round(c * 255))).toEqual(shade)
     expect(sprite.opacity).toBe(1)
@@ -331,13 +338,13 @@ test('each particle jitters −5..+4 on every axis, three draws of the stream a 
     [1023 / 1024, 4]
   ]) {
     let drawn = 0
-    const puffs = createColouredPuffs(() => {
+    const field = createEffectField(() => {
       drawn++
       return draw
     })
-    puffs.lay(PuffId.Fart, AT, { x: 0, y: 0, z: 0 })
-    const first = puffs.all()[0].motes[0]
-    puffs.update(FRAME_SECONDS)
+    field.puff(PuffId.Fart, AT, { x: 0, y: 0, z: 0 })
+    const first = puffsUp(field)[0].motes[0]
+    field.update(FRAME_SECONDS)
     // exe: 0x48A6D6..0x48A735 — `rand() % 1024 · 5 >> 9 − 5` an axis, +y up, and the
     // climb's 2 on top, every height whole (terrain/height.md).
     expect([first.x - AT.x, AT.y - first.y, first.z - AT.z]).toEqual([by, by + 2, by])

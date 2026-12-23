@@ -44,7 +44,8 @@ const pigAt = (id: number, health = 50): Pig =>
 const field = (
   pigs: Pig[],
   afflicted: (pig: Pig) => boolean,
-  rolls: number[] = []
+  rolls: number[] = [],
+  inside: (pig: Pig) => boolean = () => false
 ): {
   reaction: ReturnType<typeof createReaction>
   sneezed: () => number[]
@@ -59,7 +60,7 @@ const field = (
     if (next === undefined) throw new Error(`roll ${drawn} asked for, ${rolls.length} given`)
     return next
   }
-  const reaction = createReaction({ pigs: () => pigs, afflicted, roll }, (event) => heard.push(event))
+  const reaction = createReaction({ pigs: () => pigs, afflicted, inside, roll }, (event) => heard.push(event))
   return {
     reaction,
     sneezed: () => {
@@ -164,7 +165,7 @@ test('the brushoff is the battle stream\'s: one seed, one choice', { tag: '@noda
     const pigs = [pigAt(1), pigAt(2), pigAt(3), pigAt(4)]
     const heard: BattleEvent[] = []
     const reaction = createReaction(
-      { pigs: () => pigs, afflicted: () => false, roll: () => Math.floor(random() * 0x8000) },
+      { pigs: () => pigs, afflicted: () => false, inside: () => false, roll: () => Math.floor(random() * 0x8000) },
       (event) => heard.push(event)
     )
     for (const pig of pigs) reaction.hurt(pig.id)
@@ -174,6 +175,20 @@ test('the brushoff is the battle stream\'s: one seed, one choice', { tag: '@noda
   const once = choices(7)
   expect(choices(7), 'the same seed').toEqual(once)
   for (const clip of once) expect([34, 35, 36]).toContain(clip)
+})
+
+test('WHEN the hurt pig is inside a building or a vehicle THEN it rolls its brushoff and shows none', { tag: '@nodata' }, () => {
+  // exe: objects/inside-update.md, 0x46E12E — the pass puts the clip on, its roll
+  // taken (0x4723C3), and a pig inside never moves it; nor is it drawn.
+  const sheltered = pigAt(1)
+  const poisoned = pigAt(2)
+  const outside = pigAt(3)
+  const pigs = [sheltered, poisoned, outside]
+  const { reaction, played, rolled } = field(pigs, (pig) => pig === poisoned, [0, 1], (pig) => pig !== outside)
+  for (const pig of pigs) reaction.hurt(pig.id)
+  reaction.settle()
+  expect(played()).toEqual([{ pig: 3, index: 35, once: true }])
+  expect(rolled(), 'one for each brushoff, none for the sneeze').toBe(2)
 })
 
 test('no damage since the last pass, no brushoff', { tag: '@nodata' }, () => {

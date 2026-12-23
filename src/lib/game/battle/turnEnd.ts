@@ -21,15 +21,27 @@ import { committed, pressHoldsTurn, settling } from './waits'
  * Finish the turn the way the exe finishes one: into mode 13's wait, and
  * only out the far side of it to the next pig.
  *
- * `Game::EndTurn` (0x494430) does not advance anybody — it sets mode 13 and
- * lets that mode's own wait decide when the handover happens
- * (lib/game/walkAway.ts).
+ * `Game::EndTurn` (0x494430) does not advance anybody — it raises the turn
+ * clock's hold (0x4944B0), so the clock stands through what follows
+ * (lib/game/clockHold.ts), sets mode 13 and lets that mode's own wait decide
+ * when the handover happens (lib/game/walkAway.ts).
  *
  * `carry` is a mode 13 already running that becomes this one: a doused
  * pilot's wade whose clock ran out (lib/game/battle/wade.ts) — the exe stays
  * in the same mode 13 and the same swim goes on (`turns/clock-hold.md`).
  */
 export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
+  core.state.clockHold = ClockHold.Up
+  waitOutTheTurn(core, carry)
+}
+
+/**
+ * Mode 13 at the end of a turn, whoever wrote it. A weapon that spent the turn
+ * comes here past `Game::EndTurn`, straight from the end of its clip
+ * (0x494632..0x494641), and leaves the clock's hold as it is: up since the
+ * press for an ordinary weapon, down for a 53 or a 55, which the menu fired.
+ */
+const waitOutTheTurn = (core: BattleCore, carry?: WalkAway): void => {
   const {
     game,
     query,
@@ -48,11 +60,8 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
   // before the side's pig was taken (0x4944DA over mode 5;
   // lib/game/battle/selection.ts).
   state.selection = null
-  // …and `Game::EndTurn` raises the turn clock's hold (0x4944B0): the clock
-  // stands through the beat (lib/game/clockHold.ts). A MEDIC or a HIDE comes
-  // here without it, from the wait after its clip (0x494632..0x494641), and
-  // its tick sounds on; a death in it ends the turn like any other.
-  if (state.clockHold !== ClockHold.UpTicking || isDead(game.currentPig)) state.clockHold = ClockHold.Up
+  // …and a skill the menu fired that never got its step goes with the turn.
+  state.menuFire = null
   // **THE LAID MINES BECOME THE GROUND.** Play's rule ("мина взрывается
   // когда ход кончается в оригинале"): the sapper's furniture beds into
   // the tile bits now — and one bedded under somebody's feet goes off in
@@ -111,14 +120,26 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
   attack.swallow()
 }
 
+/**
+ * The turn clock through the beats after a turn's end — modes 13 to 16: none
+ * holds it by its number (0x48FECD..0x48FEFA), so it stands only while the hold
+ * is up, and after a 53 or a 55 it runs on to the next turn. Running out there
+ * ends nothing: the bounce is heard and the clock is held at its end
+ * (0x4901A4..0x4901D2).
+ */
+export const clockRunsOn = (core: BattleCore, delta: number): void => {
+  runClock(core, delta, clockHeld(core))
+}
+
 /** Mode 13's wait at the turn's end, while it runs; true while it has the frame. */
 export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
   const { game, query, attack, state } = core
-  // The beat at the END of a turn, mode 13's wait. Nobody is driving, the
-  // clock does not run, and everyone still in the water makes for the nearest
-  // shore (lib/game/walkAway.ts). It holds until they are all out and the
-  // world has been quiet for fifteen frames (WALK_AWAY_QUIET).
+  // The beat at the END of a turn, mode 13's wait. Nobody is driving, and
+  // everyone still in the water makes for the nearest shore
+  // (lib/game/walkAway.ts). It holds until they are all out and the world has
+  // been quiet for fifteen frames (WALK_AWAY_QUIET).
   if (state.walkAway) {
+    clockRunsOn(core, delta)
     state.jumpRequested = false
     attack.swallow()
     // Everything that runs on its own runs on: the engine's step advances all
@@ -204,8 +225,9 @@ const handBack = ({ attack, state }: BattleCore): void => {
  *
  * It runs regardless of what anyone does, unless `held` — and it does not
  * start at once: `tick` burns the beat at the top of the turn first. The
- * battle's own beat runs it under the hold (`clockHeld`), and so does a doused
- * pilot's wade (lib/game/battle/wade.ts).
+ * battle's own beat runs it under the hold (`clockHeld`), and so do a doused
+ * pilot's wade (lib/game/battle/wade.ts) and the beats after a turn's end
+ * (`clockRunsOn`).
  */
 export const runClock = (core: BattleCore, delta: number, held: boolean): boolean => {
   const { game, emit, state } = core
@@ -278,7 +300,7 @@ export const spentBeat = (core: BattleCore, acting: Pig): boolean => {
   // (`0x47D800`, no pig still busy) — so a bayonet's 36-frame swing is finished
   // before the turn is taken away.
   if (state.spent && !committed(core) && !anim.animating(acting) && !settling(core)) {
-    endTurnBeat(core)
+    waitOutTheTurn(core)
     return true
   }
   return false

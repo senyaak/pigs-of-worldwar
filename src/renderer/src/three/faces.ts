@@ -16,8 +16,8 @@
 //
 // The rolls come from `Math.random`, not the battle's stream: a face changes
 // nothing in the battle, and a roll taken out of the seeded stream would shift
-// every roll after it (three/hoofPuffs.ts does the same). The frames are
-// counted in battle time, so a paused battle's faces stand still.
+// every roll after it. The frames are counted in battle time, so a paused
+// battle's faces stand still.
 
 import * as THREE from 'three'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'

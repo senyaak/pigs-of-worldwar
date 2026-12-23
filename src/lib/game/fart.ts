@@ -16,11 +16,10 @@
 //
 // Pure: the pose and the battle's stream in, events out.
 
-import { PuffId } from './colouredPuffs'
 import { RUMP, bodyPoint, emitterAt, emitterYaw } from './emitter'
 import type { Emit } from './events'
 import type { Pig } from './game'
-import { puffDrift } from './hurtPuff'
+import { PuffId, puffDrift } from './hurtPuff'
 import type { Point, Pose } from './pose'
 import type { Random } from './random'
 import { yawOfHeading } from './targeting'

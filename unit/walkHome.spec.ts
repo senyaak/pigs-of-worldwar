@@ -1080,6 +1080,7 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
       roll: () => 0,
       sideOf: () => 1,
       poisoned: () => false,
+      sweep: () => {},
       blast: () => {},
       handOut: () => {},
       leaveBoots: () => 0,

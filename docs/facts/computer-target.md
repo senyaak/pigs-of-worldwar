@@ -102,6 +102,15 @@ strays is [computer-aim.md](computer-aim.md).
   0x44174F..0x4417B1; [computer-plan.md](computer-plan.md)), and the give-up
   thinks again on the next one. The executor arms that give up are
   [#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)..[#440](https://github.com/senyaak/pigs-of-worldwar/issues/440).
+- `[exe]` **An arm goes by the target's body as it stands on that step**, not
+  by where the think found it: the plan holds the pig, and the shot's arm, the
+  late drop's, the blow's and the charge's each read its body when they run
+  (0x445A34..0x445ADF, 0x4455F9..0x4456A0, 0x444D16..0x444D66,
+  0x4460EF..0x446165; `ai/shot-arm.md` § Where the shot is aimed,
+  `ai/executor-arms.md` § The arms). `lib/game/grunt.ts`, `bodyOf`, pinned by
+  `unit/grunt.spec.ts` (#830). `[gap]` The exe also makes the plan again, of
+  the same kind, when the target has moved before its arm runs
+  (0x444134..0x444237): [#1012](https://github.com/senyaak/pigs-of-worldwar/issues/1012).
 - `[exe]` **A target that dies in the computer's turn is kept.** Nothing of
   the turn reads its target's state but the friend test on an empty list and
   the tests for a pig inside, so the pig goes on with the plan it holds

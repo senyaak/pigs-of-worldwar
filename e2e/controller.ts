@@ -348,7 +348,8 @@ export const holding = (page: Page): Promise<number | null> =>
  * cell. Every opening puts the cursor back on the first cell (exe:
  * `Game::ClearMenu`, 0x492FFD), so try `step` walks `step` cells from there.
  * Each press waits out its frame (`call`): the menu opens on one pass and is
- * chosen from on a later one, as in the exe.
+ * chosen from on a later one, as in the exe. Not for a pig that holds 53 MEDIC
+ * or 55 HIDE ahead of what is wanted: trying their cell uses them.
  */
 export async function chooseSkill(page: Page, skill: number, cells = 12): Promise<boolean> {
   for (let step = 0; step < cells; step++) {

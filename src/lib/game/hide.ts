@@ -160,8 +160,11 @@ export interface Decoy {
 }
 
 export interface Hides {
-  /** The press: the charge goes, the gesture clip (81) starts, and the
-   * disguise lands at its END. False when already hidden or mid-gesture.
+  /** The use: the charge goes, the gesture clip (81) starts, and the
+   * disguise lands at its END. False mid-gesture. A pig still in the disguise
+   * it started the battle in, on the battle's first turn, goes through it all
+   * the same and keeps the one it has: `Pig::SetHidden(1)` does nothing to a
+   * hidden pig (0x47D0C3).
    * The turn's end is the caller's — the record says the use spends it
    * (lib/game/spend.ts). */
   begin(pig: Pig): boolean
@@ -174,7 +177,7 @@ export interface Hides {
   /** One frame; `actor` is the pig taking cover. */
   update(delta: number, actor: Pig): void
   /** A turn ending or a warp mid-gesture: the disguise lands now — the
-   * charge went at the press and the beat must not eat it. */
+   * charge went at the use and the beat must not eat it. */
   reset(actor: Pig): void
   /** Shed it — damage, a fling, death, or the wearer's own next turn.
    * Idempotent; quiet when the pig was not hiding. */
@@ -207,7 +210,7 @@ export interface HideWorld extends StrainParts {
   /** The map's own records — where the disguise scout looks. */
   objects: MapObject[]
   /** What times the gesture clip — empty in a bare spec's world, where the
-   * disguise then lands at the press. */
+   * disguise then lands at the use. */
   clips: ClipTiming[]
   /** The id the next object the battle makes takes, past every record's
    * (lib/game/scenery.ts `claimId`) — what a new decoy is numbered by. */
@@ -229,7 +232,7 @@ export function createHide(world: HideWorld, emit: Emit): Hides {
   const standing = new Map<number, Decoy>()
   /** Seconds left of the gesture clip. */
   let playing = 0
-  /** Who owes a disguise — the pig, held from the press to the clip's end. */
+  /** Who owes a disguise — the pig, held from the use to the clip's end. */
   let owing: Pig | null = null
   /** Seconds until the clip's strain keyframe — 0 once fired or none due. */
   let strainIn = 0
@@ -270,7 +273,7 @@ export function createHide(world: HideWorld, emit: Emit): Hides {
 
   return {
     begin(pig) {
-      if (pig.hidden || playing > 0) return false
+      if (playing > 0) return false
       // The generic charge — moot for the Scout's unlimited slot, honest for
       // anyone who found one in a crate.
       spend(pig.carrying, SKILL.HIDE)

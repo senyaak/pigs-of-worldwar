@@ -121,9 +121,11 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   `ai/late-drop.md` § 52 HEALING HANDS through the aim). `lib/game/grunt.ts`.
 - `[gap]` **Where the throw starts and what it is aimed at** are the pig's
   body and the target's: a mount's round from the barrel is
-  [#859](https://github.com/senyaak/pigs-of-worldwar/issues/859), the aim
-  at the middle of the target's group
-  [#905](https://github.com/senyaak/pigs-of-worldwar/issues/905).
+  [#859](https://github.com/senyaak/pigs-of-worldwar/issues/859), a shot's
+  aim at the middle of the target's group
+  [#905](https://github.com/senyaak/pigs-of-worldwar/issues/905). 33 MEDICINE
+  BALL at a friend among enemies is aimed at that middle
+  ([computer-plan.md](computer-plan.md) § Where the medicine ball is aimed).
 - `[gap]` **The yield**: each probe of the exe may run one battle step first
   when the computer's step time has passed (0x415C3F, `scale/frame-rate.md`
   § The computer's yield); the search here takes no battle time.
