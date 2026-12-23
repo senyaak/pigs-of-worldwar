@@ -91,7 +91,7 @@ export interface ProjectileEffects {
 
 /** The part of the battle's list this needs (lib/game/effectField.ts). */
 export interface HungField {
-  hang(art: HungArt, seat: Seat): HungEffect
+  hang(art: () => HungArt, seat: Seat): HungEffect | null
   all(): readonly Effect[]
 }
 
@@ -153,18 +153,24 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
   const seatOf = ({ seat }: Pick<Link, 'seat'>, { at, velocity }: Carrier): Seat => ({ at: seat(at), velocity: { ...velocity } })
 
   /** An effect made on `one`: into the battle's list, and at its chain's end
-   * (0x487CEF..0x487D0D). */
-  const link = (one: Followed, carrier: Carrier, art: HungArt, seat: Link['seat']): HungEffect => {
+   * (0x487CEF..0x487D0D). Null when the pool had no slot for it. */
+  const link = (one: Followed, carrier: Carrier, art: () => HungArt, seat: Link['seat']): HungEffect | null => {
     const hung = field.hang(art, seatOf({ seat }, carrier))
-    one.chain.push({ hung, seat })
+    if (hung !== null) one.chain.push({ hung, seat })
     return hung
+  }
+
+  /** What hangs on it now: one that has ended, or been destroyed for its slot, is off. */
+  const chainOf = (one: Followed): Link[] => {
+    one.chain = one.chain.filter(({ hung }) => !hung.gone)
+    return one.chain
   }
 
   /** A trail made on `one`. Its first position is taken unturned
    * (lib/game/trailHang.ts); its first update puts it where it belongs. */
-  const hangOn = (one: Followed, carrier: Carrier, hang: TrailHang): HungEffect => {
+  const hangOn = (one: Followed, carrier: Carrier, hang: TrailHang): HungEffect | null => {
     const first = hangPoint(carrier.at, hang.behind, null)
-    const art: HungArt =
+    const art = (): HungArt =>
       hang.effect === TrailId.Flame
         ? { flameTrail: hangFlameTrail(first, flameDirection(one.launch), random) }
         : { trail: hangTrail(trailEffect(hang.effect), first) }
@@ -172,12 +178,14 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
     return link(one, carrier, art, (at) => hangPoint(at, hang.behind, one.heading))
   }
 
-  /** The pack's exhaust: the jet, and the smoke its Init builds at the same offset. */
+  /** The pack's exhaust: the jet, and the smoke its Init builds at the same offset. The
+   * jet is kept by then, so the smoke is never given its slot (0x488CFD, 0x488D07), and
+   * where there is no slot for the jet there is none for the smoke. */
   const hangExhausts = (one: Followed, carrier: Carrier): void => {
     const launched = Math.atan2(one.launch.x, one.launch.z)
     const seat = (at: Point): Point => exhaustAt(at, launched)
     for (const id of [ExhaustId.Jet, ExhaustId.Smoke]) {
-      link(one, carrier, { exhaust: hangExhaust(id, seat(carrier.at), random) }, seat)
+      link(one, carrier, () => ({ exhaust: hangExhaust(id, seat(carrier.at), random) }), seat)
     }
   }
 
@@ -196,8 +204,8 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
       doused: false
     }
     followed.set(key, one)
-    if (FUSED_KINDS.has(kind)) link(one, carrier, { fuse: beginFuse(fuseSeat(at), random) }, fuseSeat)
-    else if (drawsNothing(kind)) link(one, carrier, { flame: beginDropletFlame(at, random) }, (where) => ({ ...where }))
+    if (FUSED_KINDS.has(kind)) link(one, carrier, () => ({ fuse: beginFuse(fuseSeat(at), random) }), fuseSeat)
+    else if (drawsNothing(kind)) link(one, carrier, () => ({ flame: beginDropletFlame(at, random) }), (where) => ({ ...where }))
     else if (kind === JETPACK_KIND) hangExhausts(one, carrier)
     else if (hang !== null && hang.made) hangOn(one, carrier, hang)
     return one
@@ -207,8 +215,9 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
    * already, and has not had that update, still stands first. `due` is whether that
    * update is this step's, for one finished in the frame its projectile is in. */
   const finishFirst = (one: Followed, due: boolean): void => {
-    if (one.chain.length === 0) return
-    const [{ hung }] = one.chain
+    const [first] = chainOf(one)
+    if (first === undefined) return
+    const { hung } = first
     hung.finished = true
     if (due) hung.due = 1
   }
@@ -216,7 +225,7 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
   /** The frame of the projectile's that has just ended is one for each effect on it: put
    * where it now is, and owed `ended` updates — a finished one only its last. */
   const carry = (one: Followed, now: Carrier, ended: number): void => {
-    for (const { hung, seat } of one.chain) {
+    for (const { hung, seat } of chainOf(one)) {
       hung.seat = seatOf({ seat }, now)
       hung.due = hung.finished ? 1 : hung.due + ended
     }
@@ -239,7 +248,8 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
     if (now.sinking) return
     if (one.due !== null && ageOf(now) >= TRAIL_BIRTH_AGE) {
       const reached = standsBefore(one)
-      hangOn(one, now, one.due).due = reached ? 1 : 0
+      const hung = hangOn(one, now, one.due)
+      if (hung !== null && reached) hung.due = 1
     }
   }
 
@@ -255,7 +265,7 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
     landed(carrier) {
       const one = followed.get(carrier.key)
       if (!LANDING_FINISHES.has(carrier.kind) || one === undefined) return
-      for (const { hung, seat } of one.chain) hung.seat = seatOf({ seat }, carrier)
+      for (const { hung, seat } of chainOf(one)) hung.seat = seatOf({ seat }, carrier)
       finishFirst(one, true)
     },
     behind(key) {
@@ -271,14 +281,12 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
         const carrier = now.get(one.key)
         if (carrier !== undefined) {
           step(one, carrier)
-          // One whose last update is owed is out of the list after this step's walk.
-          one.chain = one.chain.filter(({ hung }) => !hung.finished || hung.due === 0)
           continue
         }
         followed.delete(one.key)
         // Gone in this frame, and the parent is not found from it on (0x48A5FB) — but
         // one that landed was still there for the update that finishes its trail.
-        for (const { hung } of one.chain) {
+        for (const { hung } of chainOf(one)) {
           if (hung.finished && hung.due > 0) continue
           hung.seat = null
           hung.due = 1

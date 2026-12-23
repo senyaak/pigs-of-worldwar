@@ -31,10 +31,8 @@ import { TrippedBy } from './trippedMine'
 import type { Emit } from './events'
 
 /**
- * The ground contact `state`'s flight made this frame, if it met the LANDSCAPE —
- * an `impact` not on an object's top, or a water arm — sets off a live mine in
- * the tile under the pig. Reads the records without clearing them, so it runs
- * BEFORE whatever spends them (lib/game/falling.ts `chargeLanding`).
+ * The ground contact `state`'s flight made this step, if it met the LANDSCAPE
+ * (`LocomotionState.touchedGround`), sets off a live mine in the tile it met it on.
  */
 export function tripOnContact(
   pig: Pig,
@@ -42,9 +40,9 @@ export function tripOnContact(
   mines: Pick<Mines, 'tread'>,
   emit: Emit
 ): void {
-  const landscape = (state.impact !== null && !state.impact.onObject) || state.waterArm !== null
-  if (!landscape) return
-  if (mines.tread(pig.position.x, pig.position.z, TrippedBy.Pig)) {
-    emit({ kind: 'mineTripped', at: { ...pig.position } })
+  const touched = state.touchedGround
+  if (touched === null) return
+  if (mines.tread(touched.x, touched.z, TrippedBy.Pig)) {
+    emit({ kind: 'mineTripped', at: { ...pig.position, ...touched } })
   }
 }

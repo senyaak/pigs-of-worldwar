@@ -36,7 +36,7 @@ import {
   fallDrop,
   landDrop
 } from '../../src/lib/game/parachute'
-import { DRAG_TAU } from '../../src/lib/game/locomotion'
+import { DRAG_TAU } from '../../src/lib/game/airStep'
 
 const pog = (name: string): ReturnType<typeof parsePog> =>
   parsePog(readFileSync(path.join(GAME_DIR, 'Maps', `${name}.POG`)))

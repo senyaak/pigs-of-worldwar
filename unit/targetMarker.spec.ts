@@ -19,7 +19,7 @@ import {
   MARKER_RINGS,
   RING_PUFFS,
   advanceRing,
-  placeMarker,
+  beginRing,
   ringOffset,
   ringSpent
 } from '../src/lib/game/targetMarker'
@@ -36,6 +36,10 @@ const scripted = (...values: number[]): Random => {
 const roll = (n: number, spread: number): number => (n + 0.5) / spread
 
 const POINT = { x: 1000, y: -50, z: 2000 }
+
+/** Effect 5's five children, each built and rolled in turn. */
+const placeMarker = (at: typeof POINT, random: Random): MarkerRing[] =>
+  Array.from({ length: MARKER_RINGS }, () => beginRing(at, random))
 
 /** Every ring's height above the point, up-positive. */
 const lifts = (rings: MarkerRing[]): number[] => rings.map((ring) => POINT.y - ring.motes[0].y)

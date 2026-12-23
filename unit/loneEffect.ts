@@ -1,10 +1,11 @@
 // One effect alone in the world, with everything its stages build: each child is an
-// entry of its own in the list (lib/game/effects.ts, `walkEffects`), and a spec
+// entry of its own in the list (lib/game/effectList.ts), and a spec
 // about a row asks what the row shows, whichever entry carries it.
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { beginEffect, oweFrames, waitedOn, walkEffects } from '../src/lib/game/effects'
+import { beginEffect, waitedOn } from '../src/lib/game/effects'
 import type { Effect, HitEffect } from '../src/lib/game/effects'
+import { createEffectList } from '../src/lib/game/effectList'
 import type { Random } from '../src/lib/game/random'
 
 /** What a list of entries shows, in the list's order. */
@@ -26,8 +27,11 @@ export interface LoneEffect extends Carried, Pick<Effect, 'gas' | 'at'> {
 }
 
 export function loneEffect(row: HitEffect, at: Effect['at']): LoneEffect {
-  const parent = beginEffect(row, at)
-  const live = [parent]
+  let stream: Random = Math.random
+  const list = createEffectList(() => stream())
+  const live = list.all()
+  const parent = list.make(() => beginEffect(row, at))
+  if (parent === null) throw new Error('loneEffect: an empty pool has a slot for it')
   return {
     get rings() {
       return carried(live).rings
@@ -47,8 +51,9 @@ export function loneEffect(row: HitEffect, at: Effect['at']): LoneEffect {
     gas: parent.gas,
     at: parent.at,
     step(random = Math.random, frames = 1) {
-      oweFrames(live, frames * FRAME_SECONDS)
-      walkEffects(live, random)
+      stream = random
+      list.owe(frames * FRAME_SECONDS)
+      list.walk()
     },
     over: () => !live.some(waitedOn)
   }
