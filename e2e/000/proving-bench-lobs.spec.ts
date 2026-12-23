@@ -324,7 +324,9 @@ function byStep(bursts: Burst[]): Burst[][] {
 
 /** The dummy stood where the throw goes off. When it lets children go, the flight of the
  * blast before is called off and the dummy stood where the next one comes down, so each
- * burst is measured at its own core: nothing a child does reads where the dummy is.
+ * burst is measured at its own core. A lob on a fuse comes off a pig
+ * (exe: weapons/fire/lob-pig-touch.md, 0x4139B0), so for one the dummy is off the strip
+ * until the step before the burst; a contact round is waited for on the spot.
  * `groups` are the bursts to stand on, in turn; two on one step are stood between. */
 async function atTheCore(
   skill: Skill,
@@ -341,24 +343,35 @@ async function atTheCore(
     const z = group.reduce((sum, { at }) => sum + at.z, 0) / group.length
     standAt(bench, target, x, z)
   }
-  if (groups.length > 0) standOn(groups[0])
-  else standAt(bench, target, flight.end.x, flight.end.z)
+  const row = lobOf(skill)
+  if (row === null) throw new Error(`skill ${skill} is no lob`)
+  const wait = (): void => standAt(bench, target, target.position.x, OFF_THE_LINE_Z)
+  if (groups.length === 0) standAt(bench, target, flight.end.x, flight.end.z)
+  else if (row.contact) standOn(groups[0])
+  else wait()
   target.health = health
   takeUp(bench, skill, true)
   throwMeasured(bench, skill)
   let next = 1
   let heardSoFar = 0
+  let step = 0
   stepUntil(
     bench,
     () => allDown(bench),
     `skill ${skill} goes off on the dummy and it comes down`,
     () => {
+      step += 1
+      if (!row.contact) {
+        const due = groups.find((group) => group[0].step === step + 1)
+        if (due !== undefined) standOn(due)
+      }
       const count = blastsHeard(bench).length
       if (count === heardSoFar) return
       heardSoFar = count
       if (next >= groups.length) return
       engine.tumbles.clear()
-      standOn(groups[next])
+      if (row.contact) standOn(groups[next])
+      else wait()
       next += 1
     }
   )
