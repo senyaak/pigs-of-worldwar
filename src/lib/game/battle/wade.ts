@@ -33,7 +33,7 @@
 // swim (lib/game/walkAway.ts) — the wait asks the end of a turn's fifteen
 // frames (0x4952BC), and the turn passes (0x494676 → 0x497760).
 
-import { FRAME_SECONDS } from '../ballistics'
+import { SETTLE_KEPT } from '../aftermath'
 import type { Pig } from '../game'
 import { HANDBACK_ROW } from '../handRow'
 import { isDead } from '../health'
@@ -51,7 +51,7 @@ import { clockHeld, endTurnBeat, runClock } from './turnEnd'
 import { settling } from './waits'
 
 /** The one quiet frame the wait asks for with `[game+0x518]` down (0x4952BC). */
-export const WADE_QUIET = FRAME_SECONDS
+export const WADE_QUIET = SETTLE_KEPT
 
 /** Whether the game is in mode 13 — at the end of a turn, in the wade or in a
  * settle beat (lib/game/battle/settleBeat.ts). The drowning's

@@ -1,4 +1,5 @@
-// PHASE 002 (domain) — the beats' quiets: fifteen of the exe's frames.
+// PHASE 002 (domain) — the beats' quiets: fifteen of the exe's frames. The wait
+// after a blow asks for one with the flag down: unit/afterBlowQuiet.spec.ts.
 //
 // Every beat's wait — the end of a turn, each dying its pass marks, and the
 // aftermath of a blow — asks for fifteen QUIET frames
@@ -61,7 +62,7 @@ test("R2: a blow's aftermath settles after fifteen quiet frames", { tag: '@nodat
   // exe: turns/aftermath.md, 0x4952BC, 0x415420 — the same wait, 0.6 s (was 0.5 s).
   expect(SETTLE).toBe(BEAT_QUIET_FRAMES * FRAME_SECONDS)
   const aftermath = beginAftermath({ x: 0, y: 0, z: 0 })
-  expect(framesUntilDone((busy) => advanceAftermath(aftermath, FRAME_SECONDS, busy))).toBe(15)
+  expect(framesUntilDone((busy) => advanceAftermath(aftermath, FRAME_SECONDS, busy, SETTLE))).toBe(15)
   const again = beginAftermath({ x: 0, y: 0, z: 0 })
-  expect(framesUntilDone((busy) => advanceAftermath(again, FRAME_SECONDS, busy), 7)).toBe(15)
+  expect(framesUntilDone((busy) => advanceAftermath(again, FRAME_SECONDS, busy, SETTLE), 7)).toBe(15)
 })

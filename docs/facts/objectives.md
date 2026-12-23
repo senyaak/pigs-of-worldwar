@@ -62,8 +62,9 @@ object is finished.
   over its place, out of the physics and not drawn (0x46450D..0x464559). The
   maker calls the settle beat, the wait after the blow (0x495420 at 0x4AA2BB,
   0x4AA495, 0x4AA5CB), and once everything has been quiet for that wait's
-  frames its CRATE TURN switches it on (0x4952DD → 0x4661A0 → 0x466010):
-  drawn, under a new canopy, with the plane drone BG_PLANE at volume 70
+  frames, one in the turn being played and fifteen after a shot that ends it
+  ([turns.md](turns.md)), its CRATE TURN switches it on
+  (0x4952DD → 0x4661A0 → 0x466010): drawn, under a new canopy, with the plane drone BG_PLANE at volume 70
   (0x46606B), coming down from 2560 over its spot while the wait holds; the
   pass that marks a death comes after. `turns/crate-turn-camera.md`,
   `turns/aftermath.md`, `objects/vehicle-touch.md` § What brings it back.
@@ -75,7 +76,11 @@ object is finished.
   The crate turn hands the first crate to the camera in the ordinary chase
   (0x4661C9, 0x4661D8): in every camera mode but 2 it is the subject
   (0x49EC7E) from the step that switches it on, so no picture has the crate in
-  the air and the camera still on the blow, and the descent is watched. Camera
+  the air and the camera still on the blow, and the descent is watched. The look
+  goes there at once: a new subject writes its own place into the look point
+  (0x49ECEA..0x49ED58, 0x49FD12..0x49FD86), and only from there does the look ease
+  after it as it comes down (0x4A0A70; `renderer/src/three/battle/drawn.ts`,
+  `watchedSpot`, `unit/watchedSpot.spec.ts`). Camera
   mode 2, the follow camera, refuses anything but a pig
   (0x49EC2B..0x49EC3F); after a SUICIDE or a strike
   bomb its subject is nothing, and the view stops dead where it stands until
@@ -272,8 +277,3 @@ object is finished.
   and the follow camera on a pig (SHOCKWAVE, a blade's hit, the madness gas,
   `EndTurn`) — the crate left alone and the chase behind that pig — are open
   in the same note.
-- `[gap]` **The beat is always fifteen quiet frames.** Outside a shot's way
-  the settle beat lowers `[game+0x518]` (0x495435..0x495450), and the wait
-  then asks one quiet frame, not fifteen, before the crate turn
-  (`turns/aftermath.md` § The wait); the remake's wait has the flag up
-  always (`lib/game/aftermath.ts`, `BEAT_QUIET_FRAMES`).

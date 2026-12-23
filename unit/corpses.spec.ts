@@ -174,7 +174,7 @@ test('a death on land: it lies until the pass marks it, THEN the clip, then the 
   expect(events.map((one) => one.kind)).toEqual(['dying'])
   expect(events[0]).toMatchObject({ pig: 1, player: 0, wet: false })
   // …and from here the camera has a body to watch, where it lies.
-  expect(corpses.watching()).toEqual({ x: 0, y: 0, z: 0 })
+  expect(corpses.watching()).toEqual({ id: pig.id, x: 0, y: 0, z: 0 })
   // Nothing more while the clip runs.
   corpses.update(STEP_SECONDS)
   expect(events.map((one) => one.kind)).toEqual(['dying'])

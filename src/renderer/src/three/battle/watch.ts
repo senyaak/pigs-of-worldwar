@@ -11,7 +11,7 @@ import { HAND_VIEW } from '../chase'
 import type { View } from '../chase'
 import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
-import { drawnAt, drawnStance, pigShot } from './drawn'
+import { drawnAt, drawnStance, pigShot, watchedSpot } from './drawn'
 import { inFlight } from './subject'
 
 /**
@@ -73,7 +73,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   // the ordinary chase rig with something other than a pig in it
   // (0x4661c2).
   if (state.now.aftermath && acting) {
-    chase.ride(drawnAt(core, 'aftermath', state.now.aftermath.at), soldier.pig.heading, delta)
+    chase.ride(watchedSpot(core, state.now.aftermath), soldier.pig.heading, delta)
     // …nor here: the crate its round broke.
     const shot = pigShot(core, soldier.pig.id)
     soldier.node.visible = shot === undefined || !unseen(shot)
