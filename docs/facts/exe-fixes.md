@@ -289,6 +289,29 @@ and a mistake in it stops it. The remake handles every defect the same way
   `[exe-fix]` The patch `rethinkTarget` puts the think's test into the
   re-think: with nobody to target the pig gives its turn up as on any other
   empty list (0x4447CE), and presses SKIP TURN.
+- **A dead pig still on a building's list gets up when the building breaks**, and
+  dies again at the turn's end. The putter-out 0x46A5B0 writes state 0
+  (0x46A5EB) without reading what the pig was in, and its two callers, a
+  building's finish (0x43F69E) and a vehicle's (0x49A1CE), do not ask either. A
+  pig is on the list of a mount it is not in through two more defects, both
+  below: going from a building into a vehicle, and being hurt while it climbs in.
+  In a network game a departed player's seated pig comes by the same road: the
+  departure writes state 8 over it and leaves it listed (0x499170..0x499198).
+  Source: `objects/dead-pig-put-out.md`; #845.
+
+  The core builds the defect ([buildings.md](buildings.md) § A building breaks):
+  `lib/game/revival.ts`, `lib/game/wreck.ts`, pinned by
+  `unit/deadPutOut.spec.ts` and `e2e/002/dead-pig-put-out.spec.ts`.
+
+  One end of it is left out: the exe can **stall**. When the pig the turn-end
+  pass has just killed is got up by its own death's blast, mode 15 waits for a
+  dead pig that is alive (0x49197C..0x4919B0), and nothing moves the battle on.
+  Whether the exe ever gets there is a race that is not settled
+  (senyaak/pigs-disasm#667), so in the core the watch ends with the pig on its
+  feet (`watchedDone` in `lib/game/battle/hurtWatch.ts`) and the turn is handed on.
+
+  `[exe-fix]` The patch `deadPutOut` makes the putter-out pass over a pig in
+  state 6, 7 or 8: a dead one stays dead, and a living one is put out as before.
 
 ## Defects built as the exe has them
 
@@ -565,10 +588,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   building's occupant list.** 0x43F880 is not called, so the building still
   counts the pig and stays its side's. A full building stays full, and
   breaking the building later puts the pig out of the vehicle, out of
-  another building, or with a hop where it stands (0x43F68F → 0x46A5B0). A
-  pig listed there and climbing back in is listed twice (0x43F7F0). As placed,
-  no vehicle stands within 1024 of any building on the 61 POGs; a driver can
-  bring one up. Source: `objects/building-to-vehicle.md`
+  another building, or with a hop where it stands (0x43F68F → 0x46A5B0), a dead
+  one too (the patch `deadPutOut`, above). A pig listed there and climbing back
+  in is listed twice (0x43F7F0). As placed, no vehicle stands within 1024 of any
+  building on the 61 POGs; a driver can bring one up. Source: `objects/building-to-vehicle.md`
   (senyaak/pigs-disasm#304, #305); #438. Built as the exe has it: the
   occupant lists of `lib/game/indoors.ts`, `goIn` and `remove`, and the
   finish in `lib/game/wreck.ts`.

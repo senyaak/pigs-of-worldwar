@@ -156,6 +156,35 @@ whole, for 40 `weapons/cluster.md` § 40 ARTILLERY CLUSTER, and for 42
   4000, a pillbox's 1536 with 2000, the shelter's 1024 with 1000, a tent's 512
   with 800 (the MEDIC and MASH tents) or 400 (`TENT_S`) — the table at 0x440094.
   It is nobody's weapon and credits nobody.
+- `[exe]` **A dead pig still on its list gets up**, an exe defect
+  ([exe-fixes.md](exe-fixes.md)): the putter-out never reads the pig's state, so
+  a dead one is put out like a living one (0x46A5B0, 0x46A5EB;
+  `objects/dead-pig-put-out.md`). It is drawn again where it died, hops 64..127
+  toward the middle of the map and 64..127 up, lands and stands with no health
+  (0x46A6F7..0x46A7B1). A vehicle and an airship put theirs out through the same
+  routine (0x49A1CE).
+  - On the list are the pigs that left it without being taken off: one that went
+    on into a vehicle, one hurt while it climbed in
+    ([doors.md](doors.md)), and a departed player's, taken off the map where it
+    sat (0x499170..0x499198). A pig that dies **inside** is taken off its own
+    mount's list at its death (0x467D54..0x467D7E) and stays dead.
+  - **It dies again when the turn ends** (0x467D34, 0x46846B..0x46851F): the
+    camera on it, the dying clip, the blast, a second pair of boots on dry
+    ground, what it still carries in crates, and a second kill for the pig whose
+    turn it is. In water it dies at once ([water.md](water.md)).
+  - **Still in its dying clip, it gets up the same way**, and the blast, the boots
+    and the crates come only with the second death: the dispatcher runs from
+    state 7 alone (0x46FB88).
+  - **Its own death's blast can break the building it is listed in**: the blast
+    sweeps after the death is over (0x468232, then its first update), so the
+    boots are left first and then the pig gets up beside them.
+  - **In a death match, waiting at its spawn point, it is back at once** at full
+    health and under no canopy. The point it waited at stays taken to the
+    battle's end: only the drop-in lets one go (0x46784B).
+  - `lib/game/revival.ts`, asked by the finish in `lib/game/wreck.ts`; `died` in
+    `lib/game/indoors.ts`, `forget` in `lib/game/corpses.ts`. Specs
+    `unit/deadPutOut.spec.ts`, `unit/airshipBoarding.spec.ts`, and on the canvas
+    `e2e/002/dead-pig-put-out.spec.ts`.
 - `[exe]` **With its blast it throws one grey streamer from its own
   position** (`objects/buildings.md` § The second effect is one streamer,
   0x440039; `effects/streamers.md`, 0x4882BC, 0x48A9D8): effect 2 on its own,

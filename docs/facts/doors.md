@@ -224,7 +224,8 @@ during a climb in). `lib/game/battle/doorCut.ts`; spec `unit/climbHit.spec.ts`.
   and every other mount has one place fewer; the holder's side (0x43F910,
   0x46CA4B..0x46CA6B, vehicle 0x46C808..0x46C816), so while it heads the list
   the other side is refused; the building's finish, which puts it out wherever
-  it stands (0x43F68F → 0x46A5B0); and the name plate, drawn only for the
+  it stands, dead or alive (0x43F68F → 0x46A5B0; [buildings.md](buildings.md)
+  § A building breaks); and the name plate, drawn only for the
   list's head (0x459BC9..0x459C0D), so the pigs seated in a carrier it heads
   show none. A carrier's EJECT that picks it sends it climbing in
   ([vehicles/magazine-and-eject.md](vehicles/magazine-and-eject.md)).
