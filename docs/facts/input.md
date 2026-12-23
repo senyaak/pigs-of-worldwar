@@ -133,8 +133,9 @@ press. Specs `unit/battlePad.spec.ts`, `e2e/002/pad-battle.spec.ts`.
 **Every screen of the front end is worked by the pad through one poll a
 front-end frame, 40 ms** (`frontend/pad-menu-poll.md`, 0x418350).
 `lib/game/menuPad.ts` is the rule and `renderer/src/input/menuPad.ts` the
-device under it; a press reaches the screens as the same action a key gives,
-so no screen reads the pad. Specs `unit/menuPad.spec.ts`,
+device under it; a press reaches the screens as the action a key gives, but for
+RETURN's own ([menu-return-click.md](menu-return-click.md)), so no screen reads
+the pad. Specs `unit/menuPad.spec.ts`,
 `e2e/001/pad-menus.spec.ts`.
 
 - `[exe]` **Button 1 selects and button 5 goes back**, by the default

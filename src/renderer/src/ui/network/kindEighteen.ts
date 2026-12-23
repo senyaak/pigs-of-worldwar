@@ -25,6 +25,7 @@ import { titleFont } from '../titlePrinter'
 import { controller } from '../../input/controller'
 import { MENU_BINDINGS } from '../../input/actions'
 import type { Action } from '../../input/actions'
+import type { SelectAnswer } from '../../input/controller'
 import { reportFailure } from '../../failures/report'
 import { typedChar } from './typing'
 
@@ -72,7 +73,7 @@ export function initKindEighteen(spec: {
   /** Whether the screen stands still, a search running (0x4605F9). */
   frozen: () => boolean
   /** A menu action: a key's while they are not shut out, the pad's always. */
-  onAction: (action: Action) => void
+  onAction: (action: Action) => SelectAnswer | void
   /** A typed character. */
   onChar: (char: string) => void
   /** The screen comes up. */
@@ -93,7 +94,7 @@ export function initKindEighteen(spec: {
 
   controller.onAction((action) => {
     if (!visible || spec.frozen()) return
-    spec.onAction(action)
+    return spec.onAction(action)
   })
   controller.bindKeyboard(() => visible && !spec.locked() && !spec.frozen(), MENU_BINDINGS)
   // Registered after the menu keys: a key they take never reaches here.

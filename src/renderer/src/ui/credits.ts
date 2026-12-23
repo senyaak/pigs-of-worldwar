@@ -116,15 +116,16 @@ export function initCredits(handlers: {
   let destination: () => void = handlers.onBack
   let lastDrawn: DrawnCredit[] = []
 
-  const leaveFor = (go: () => void): void => {
-    if (phase === 'leaving' || phase === 'gone') return
+  const leaveFor = (go: () => void): boolean => {
+    if (phase === 'leaving' || phase === 'gone') return false
     destination = go
     phase = 'leaving'
+    return true
   }
 
   controller.onAction((action) => {
     if (!visible) return
-    if (action === 'menuSelect') leaveFor(handlers.onBack)
+    if (action === 'menuSelect') return leaveFor(handlers.onBack)
     else if (action === 'menuBack') {
       // Refused until the screen stands (`[0x512E48]`).
       if (phase === 'here') leaveFor(handlers.onBack)
