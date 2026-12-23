@@ -23,6 +23,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { give } from '../src/lib/game/inventory'
 import { SKILL } from '../src/lib/game/skills'
+import { weaponOf } from '../src/lib/game/weapons'
 import { terrain, terrainBlocks } from './fixture'
 
 /** Every clip this long, and not a frame of it moving a bone. */
@@ -57,6 +58,8 @@ interface Scene {
   through: () => boolean
   /** How many times a weapon was heard put away. */
   stows: () => number
+  /** The clips played so far. */
+  clips: () => readonly number[]
 }
 
 /** A pig with `skill` in hand, its turn begun: at the shelter's door, or with
@@ -78,7 +81,9 @@ const scene = (skill: number | null, atDoor: boolean): Scene => {
   const [pig] = game.players[0].pigs
   const bus = createBus()
   let stowed = 0
+  const played: number[] = []
   bus.on((event) => {
+    if (event.kind === 'clip') played.push(event.index)
     if (event.kind === 'holstered') stowed++
   })
   const flat = (): number => 0
@@ -105,7 +110,7 @@ const scene = (skill: number | null, atDoor: boolean): Scene => {
   if (skill !== null) give(pig.carrying, skill, 1)
   pig.holding = skill
   step(2)
-  return { engine, pig, step, through: () => engine.battle.situation().locked, stows: () => stowed }
+  return { engine, pig, step, through: () => engine.battle.situation().locked, stows: () => stowed, clips: () => played }
 }
 
 test('away from any door ACTION puts the weapon back', { tag: '@nodata' }, () => {
@@ -171,7 +176,7 @@ test('a menu shut by ACTION leaves the skill in hand and draws it again', { tag:
   expect(engine.battle.view().readying).toBeGreaterThan(0)
 })
 
-test('the put-away is heard once, for a skill that is drawn and a pig on its feet', { tag: '@nodata' }, () => {
+test('the put-away is heard once', { tag: '@nodata' }, () => {
   const rifle = scene(SKILL.RIFLE, false)
   rifle.engine.battle.action(ActionPress.DoorOrPutAway)
   rifle.step()
@@ -182,13 +187,26 @@ test('the put-away is heard once, for a skill that is drawn and a pig on its fee
   rifle.step()
   // exe: 0x46915C..0x469163 — with nothing out there is nothing to put away.
   expect(rifle.stows(), 'empty hands').toBe(1)
+})
 
-  const shockwave = scene(SKILL.SHOCKWAVE, false)
-  shockwave.engine.battle.action(ActionPress.DoorOrPutAway)
-  shockwave.step()
-  // exe: 0x493BC8 — a skill whose record's byte +8 is clear has no clip.
-  expect(shockwave.pig.holding).toBeNull()
-  expect(shockwave.stows(), '56 SHOCKWAVE').toBe(0)
+test('ACTION leaves a skill that is not drawn in the hand, and it can still be fired', { tag: '@nodata' }, () => {
+  const { engine, pig, step, stows, clips } = scene(SKILL.SHOCKWAVE, false)
+  engine.battle.action(ActionPress.DoorOrPutAway)
+  step()
+  // exe: 0x4936EF..0x4936F7 — nothing is put away unless `[game+0x45C]` is up,
+  // and choosing 56 never raised it: its byte +8 is clear (0x493BC8..0x493BD0,
+  // ahead of 0x493BFB).
+  expect(pig.holding).toBe(SKILL.SHOCKWAVE)
+  expect(engine.battle.view().holding).toBe(SKILL.SHOCKWAVE)
+  expect(stows()).toBe(0)
+  const { attackClip } = weaponOf(SKILL.SHOCKWAVE)
+  expect(clips()).not.toContain(attackClip)
+  // exe: 0x49378E..0x4937CB — FIRE asks such a skill for no draw.
+  engine.battle.setFiring(true, true)
+  step()
+  engine.battle.setFiring(false, false)
+  for (let k = 0; k < 100 && !clips().includes(attackClip); k++) step()
+  expect(clips()).toContain(attackClip)
 })
 
 test('…and at a door, or inside one, nothing is heard', { tag: '@nodata' }, () => {
@@ -209,7 +227,7 @@ test('…and at a door, or inside one, nothing is heard', { tag: '@nodata' }, ()
   expect(stows()).toBe(0)
 })
 
-test('the turn\'s end puts away as ACTION does: heard for a rifle, not for 56', { tag: '@nodata' }, () => {
+test('the turn\'s end is heard putting a rifle away, and not 56', { tag: '@nodata' }, () => {
   for (const [skill, times] of [[SKILL.RIFLE, 1], [SKILL.SHOCKWAVE, 0]] as const) {
     const { pig, step, stows } = scene(skill, false)
     for (let k = 0; k < 5000 && pig.holding !== null; k++) step()

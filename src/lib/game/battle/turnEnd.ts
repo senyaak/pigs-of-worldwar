@@ -77,7 +77,8 @@ const waitOutTheTurn = (core: BattleCore, carry?: WalkAway): void => {
   // the moment is the turn's own end — the shot and its whole beat are
   // over by here, and nobody walks away still shouldering a rifle. The
   // event is the sound's (S_UNHOLS, audio/battle.ts), and the exe's put-away
-  // at the turn's end (0x494466) is silent where ACTION's is (`stowsAloud`).
+  // at the turn's end (0x494466) is silent off foot, and for a skill that is not
+  // drawn, which the handover takes out of the hand (0x48F5DE; `stowsAloud`).
   if (game.currentPig.holding !== null && !isDead(game.currentPig)) {
     const aloud = stowsAloud(core, game.currentPig.holding)
     game.currentPig.holding = null

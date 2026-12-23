@@ -6,7 +6,8 @@
 //   but 57..59 (0x49293C..0x4929D9, 0x492EF6..0x492FC6); it empties the hands
 //   first (0x49298C, 0x492F01, 0x492F61);
 // - the press handler's arm puts the weapon away (0x4936D1..0x49372B), and at
-//   a door or inside one only 57..59 (0x493694..0x4936CF). It runs in the aim
+//   a door or inside one only 57..59 (0x493694..0x4936CF); a skill that is not
+//   drawn it leaves in the hand (0x4936EF). It runs in the aim
 //   view and with a targeting view up as well, where the walking handler does
 //   not (0x491580).
 //
@@ -16,6 +17,7 @@
 
 import type { Pig } from '../game'
 import { putAwayRow } from '../handRow'
+import { drawsWeapon } from '../weaponDraw'
 import type { BattleCore } from './core'
 import { stowsAloud } from './mayAct'
 import { doorPlaying } from './waits'
@@ -54,6 +56,10 @@ export const answerAction = (core: BattleCore, acting: Pig): void => {
     state.doorRequested = true
     return
   }
+  // Only a weapon that is OUT is put away, `[game+0x45C]` (0x4936EF..0x4936F7),
+  // which taking in hand a skill that is not drawn never raises (0x493BD0 ahead
+  // of 0x493BFB): 56 SHOCKWAVE stays in the hand, ready to fire.
+  if (acting.holding === null || !drawsWeapon(acting.holding)) return
   if (stowsAloud(core, acting.holding)) emit({ kind: 'holstered', pig: acting.id })
   acting.holding = null
 }

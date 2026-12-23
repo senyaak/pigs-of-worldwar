@@ -68,9 +68,11 @@ the pitch percentages of nominal. The corpse's own noises are
 - `[exe]` **A weapon put away sounds `S_UNHOLS` at 60/100**, the draw's sound at
   its own pitch: event 45's stowing arm (0x4746AC, `anim/audio-events.md` id 45),
   on the draw clip played backward (0x46917C..0x469194). So it is silent where
-  the draw is: a skill whose byte +8 is clear, and a pig in a mount, on its way
-  through a door, off the ground or in the water (0x493BC8,
-  0x4690D5..0x4690E7). Here on ACTION and at the turn's end. `stowsAloud`,
+  the draw is: a pig in a mount, on its way through a door, off the ground or in
+  the water (0x4690D5..0x4690E7). A skill whose byte +8 is clear is not put away
+  at all: ACTION leaves it in the hand (0x4936EF..0x4936F7, [input.md](input.md))
+  and the turn ends on it in silence (0x493BC8). Here on ACTION and at the
+  turn's end. `stowsAloud`,
   `lib/game/battle/mayAct.ts`; `holster`, `audio/battle.ts`. Specs
   `unit/actionKey.spec.ts`, `unit/momentSounds.spec.ts`,
   `e2e/002/audio.spec.ts`.
