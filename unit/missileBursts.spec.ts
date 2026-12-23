@@ -14,19 +14,21 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { GUIDED_EFFECT_ID, HOMING_EFFECT_ID, LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { createEffectField } from '../src/lib/game/effectField'
 import { cloudChannel } from '../src/lib/game/cloud'
-import { GUIDED_EFFECT, HOMING_EFFECT, advanceEffect, beginEffect, puffColour } from '../src/lib/game/effects'
-import type { Effect, HitEffect } from '../src/lib/game/effects'
+import { GUIDED_EFFECT, HOMING_EFFECT, puffColour } from '../src/lib/game/effects'
+import type { HitEffect } from '../src/lib/game/effects'
 import { JET_HEAD_TYPE, JET_PUFFS } from '../src/lib/game/smokeJets'
 import { streamerMotes } from '../src/lib/game/streamers'
+import { carried, loneEffect } from './loneEffect'
+import type { Carried, LoneEffect } from './loneEffect'
 
 const AT = { x: 0, y: 0, z: 0 }
 
 /** Every jet's head particles (lib/game/smokeJets.ts). */
-const heads = (effect: Effect): number =>
+const heads = (effect: Pick<Carried, 'jets'>): number =>
   effect.jets.flatMap((jet) => streamerMotes(jet).filter((one) => one.kind.type === JET_HEAD_TYPE)).length
 
-const frames = (effect: Effect, n: number): void => {
-  for (let i = 0; i < n; i++) advanceEffect(effect, FRAME_SECONDS, () => 0)
+const frames = (effect: LoneEffect, n: number): void => {
+  for (let i = 0; i < n; i++) effect.step(() => 0)
 }
 
 const ROW_16: { name: string; effect: HitEffect; id: number }[] = [
@@ -60,7 +62,7 @@ for (const row of ROW_16) {
   })
 
   test(`${row.name}: the jets on frame 1, the puffs on 3, the particles on 9`, { tag: '@nodata' }, () => {
-    const effect = beginEffect(row.effect, AT)
+    const effect = loneEffect(row.effect, AT)
     for (let frame = 1; frame <= 9; frame++) {
       frames(effect, 1)
       // exe: effects/rows.md, § Row 16 — D on when 0, three particles a jet
@@ -76,7 +78,7 @@ for (const row of ROW_16) {
   })
 
   test(`#411 R1, ${row.name}: 0x${row.id.toString(16)}'s K puffs are drawn in row 16's (5,5,5)`, { tag: '@nodata' }, () => {
-    const effect = beginEffect(row.effect, AT)
+    const effect = loneEffect(row.effect, AT)
     frames(effect, 9)
     // exe: effects/rows.md, § Row 16 — I's six (when 2) and K's six (when 8) are up
     // on frame 9; the K and L spawner 0x48C860 takes its colour out of the row,
@@ -100,7 +102,7 @@ for (const row of ROW_16) {
     // exe: effects/rows.md, § Row 16 — frame 1 is D's seven jets alone: no fireball.
     expect(field.fire()).toBe(0)
     expect(field.smoke()).toBe(0)
-    expect(heads(field.all()[0])).toBe(7 * JET_PUFFS)
+    expect(heads(carried(field.all()))).toBe(7 * JET_PUFFS)
     field.update(2 * FRAME_SECONDS)
     // exe: effects/rows.md, § Row 16 — I's six puffs on frame 3.
     expect(field.smoke()).toBe(6)
@@ -117,5 +119,5 @@ test('the destructors name the ids the field reads, and the grenade keeps row 0'
   field.blast(AT, LOB_EFFECT_ID)
   field.update(FRAME_SECONDS)
   expect(field.fire()).toBe(70)
-  expect(field.all()[0].jets).toHaveLength(0)
+  expect(carried(field.all()).jets).toHaveLength(0)
 })

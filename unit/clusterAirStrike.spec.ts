@@ -116,7 +116,7 @@ const strike = (): {
   )
   const markers: { eye: Point; at: Point }[] = []
   const camera = createStrikeCamera({ blast: { marker: (eye, at) => markers.push({ eye, at }) } })
-  const airships = createAirships({ ceiling, lobs, camera, release: () => {} }, emit)
+  const airships = createAirships({ ceiling, lobs, camera, release: () => {}, finished: () => {} }, emit)
   return { lobs, airships, camera, events, markers }
 }
 

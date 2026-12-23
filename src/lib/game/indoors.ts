@@ -23,13 +23,13 @@
 
 import { TENT_BOOST, buildingKind } from './buildings'
 import { SCAN_RANGE, inReach, scanDistance } from './doorScan'
-import { seatHeading } from './doorway'
+import { hangHeading, seatHeading } from './doorway'
 import { mountHeal, mountMagazine, mountRoom } from './mounts'
 import { mountCentre } from './mountCentre'
 import type { MountClass } from './mounts'
 import { vehicleKind } from './vehicles'
 import type { HullFlight } from './hullFlight'
-import { levelLean } from './hullLean'
+import { flies, levelLean } from './hullLean'
 import type { HullLean } from './hullLean'
 import { ejectAmount } from './ejectPig'
 import type { Slot } from './inventory'
@@ -143,6 +143,10 @@ export interface Building {
 interface Doorstep {
   building: number
   footing: LocomotionState
+  /** Where the pig's body hangs, for one that climbed to a flying airship, which
+   * never seats it (0x49A490; `objects/airship-boarding.md`); null in a mount
+   * that does. */
+  hangsAt: Point | null
 }
 
 /**
@@ -173,8 +177,8 @@ export interface PutOut {
   pig: Pig['id']
   /** It sits in the broken mount. */
   seated: boolean
-  /** …or in another mount, whose place it is put out from; null on foot or
-   * seated. */
+  /** …or in another mount, whose place it is put out from, or hanging where an
+   * airship was, and that place is its own; null on foot or seated. */
   mount: Point | null
 }
 
@@ -183,12 +187,21 @@ export interface PutOut {
 const UNSCANNED_VEHICLE = 6
 
 export interface Indoors {
-  /** Every building on the map, in record order. */
+  /** Every building on the map, in record order. The airships in the air are not
+   * among them (`mount`). */
   all(): readonly Building[]
+  /** The mount by this id, an airship in the air included
+   * (lib/game/flyingMounts.ts), or null when it is gone. */
+  mount(id: Building['id']): Building | null
   /**
    * The one this pig could get into from where it stands, or null: the exe's door
    * scan (lib/game/doorScan.ts) — the nearest in reach, not full, and not held by
    * another side.
+   *
+   * **An AIRSHIP in the air is the one the pig's own scan last named**
+   * (`doorScan`), wherever it has flown since: the press takes `[pig+0x310]` as
+   * it stands and tests nothing (0x492F3D, 0x469F7F..0x469FB4), and an airship is
+   * the one mount that leaves while the pig stands still.
    */
   reachable(pig: Pig): Building | null
   /**
@@ -203,6 +216,13 @@ export interface Indoors {
    * acting computer pig (lib/game/battle/machineFacts.ts).
    */
   doorScan(pig: Pig): DoorScan
+  /**
+   * **The pig carried by a door's glide**, in or out, which runs no scan: the
+   * glide moves its body and the world step rewrites the words the gate compares
+   * (0x4A89C0..0x4A8ACB) before the pig's next update reads them (0x46D938,
+   * 0x46D961). So the answers stay the press's.
+   */
+  carried(pig: Pig): void
   /**
    * **The door IN's first frame: the pig onto the mount's list**, before its
    * climb has begun. `[exe]` the building IN arm writes `[pig+0x170]` and calls
@@ -219,6 +239,11 @@ export interface Indoors {
    * (building 0x47CB5B..0x47CB9B, vehicle 0x47CAB0; `objects/climb-thrown.md`
    * § The climb goes on). A pig already in a building keeps the footing it went
    * into that one from, and stays on its list (`goIn`).
+   *
+   * **A flying airship seats nobody** (`flies`): the pig stays where the climb
+   * left it, handed the hull's object angle (0x47CAE4), which is its flight's
+   * heading negated (0x49CE1C), so it faces the mirrored way: under an airship
+   * flying along −z it faces +z (`hangHeading`). The airship flies on without it.
    */
   settle(pig: Pig, mount: Building, footing: LocomotionState): void
   /**
@@ -239,9 +264,13 @@ export interface Indoors {
    * (0x440124..0x44018D), and the vehicle's 0x49A490 from the hull's
    * (0x49A5F2..0x49A652): `objects/inside-update.md` § The smoke for a pig
    * inside. `pig.position` keeps the pig's own height, so whatever needs the
-   * body of a pig inside asks here.
+   * body of a pig inside asks here. One hanging where an airship was is at its
+   * own place.
    */
   seatedAt(pig: Pig): Point | null
+  /** Whether this pig hangs in the air where it climbed to a flying airship: in
+   * its mount, and seated nowhere (`settle`). */
+  hanging(pig: Pig): boolean
   /** How many pigs are in this one. */
   occupants(id: number): number
   /** The side of the pig on its list longest, 0x43F910, or null when it is
@@ -332,11 +361,15 @@ export interface Indoors {
 /**
  * @param sideOf which side fields a pig — the exe's `[pig+0x194]`, the team the
  *   door scan compares (0x46CA73).
+ * @param flying the airships in the air as the vehicle scan meets them
+ *   (lib/game/flyingMounts.ts): on the exe's one vehicle list, and skipped by it
+ *   no more than a TANK is (0x46C742). None where no battle flies any.
  */
 export function createIndoors(
   objects: readonly MapObject[],
   emit: Emit,
-  sideOf: (pig: Pig) => number
+  sideOf: (pig: Pig) => number,
+  flying: () => readonly Building[] = () => []
 ): Indoors {
   const buildings: Building[] = []
   for (const object of objects) {
@@ -375,6 +408,8 @@ export function createIndoors(
     })
   }
   const byId = new Map(buildings.map((one) => [one.id, one]))
+  const airshipOf = (id: Building['id']): Building | null => flying().find((one) => one.id === id) ?? null
+  const mountOf = (id: Building['id']): Building | null => byId.get(id) ?? airshipOf(id)
   /** Where each pig inside came from, and which mount it is in, `[pig+0x170]`,
    * by pig id. */
   const held = new Map<number, Doorstep>()
@@ -461,7 +496,7 @@ export function createIndoors(
 
   const insideOf = (pig: Pig): Building | null => {
     const step = held.get(pig.id)
-    return step ? (byId.get(step.building) ?? null) : null
+    return step ? mountOf(step.building) : null
   }
 
   /** The pig's own body origin, which is what the exe's position is (0x46C936). */
@@ -491,7 +526,7 @@ export function createIndoors(
     const from = originOf(pig)
     const side = sideOf(pig)
     let best: { id: Building['id']; distance: number } | null = null
-    for (const building of buildings) {
+    for (const building of [...buildings, ...flying()]) {
       if (building.mount !== mount) continue
       if (mount === 'vehicle' && building.kind === UNSCANNED_VEHICLE) continue
       const distance = candidate(from, pig.heading, side, building, best === null ? SCAN_RANGE : best.distance)
@@ -502,16 +537,23 @@ export function createIndoors(
 
   return {
     all: () => buildings,
+    mount: mountOf,
     occupants: countIn,
     holder,
     aboard: (id) => listOf(id).map((one) => one.pig),
     inside: insideOf,
     seatedAt(pig) {
+      const hangs = held.get(pig.id)?.hangsAt ?? null
+      if (hangs !== null) return { ...hangs }
       const mount = insideOf(pig)
       return mount === null ? null : mountCentre(seatOf(pig, mount))
     },
+    hanging: (pig) => (held.get(pig.id)?.hangsAt ?? null) !== null,
     reachable(pig) {
       if (held.has(pig.id)) return null
+      const named = scans.get(pig.id)?.scan.vehicle ?? null
+      const airship = named === null ? null : airshipOf(named)
+      if (airship !== null) return airship
       const from = originOf(pig)
       const side = sideOf(pig)
       let best: Building | null = null
@@ -532,7 +574,8 @@ export function createIndoors(
       const z = Math.trunc(pig.position.z)
       const heading = held.has(pig.id) ? null : pig.heading
       const kept = scans.get(pig.id)
-      if (kept !== undefined && kept.x === x && kept.z === z && kept.heading === heading) return { ...kept.scan }
+      const turned = heading !== null && kept !== undefined && kept.heading !== heading
+      if (kept !== undefined && kept.x === x && kept.z === z && !turned) return { ...kept.scan }
       const building = scanOne(pig, 'building')
       const vehicle = scanOne(pig, 'vehicle')
       // Both found: the building kept only when strictly nearer (0x46DB45..0x46DB55).
@@ -544,6 +587,13 @@ export function createIndoors(
       scans.set(pig.id, { scan, x, z, heading })
       return { ...scan }
     },
+    carried(pig) {
+      const kept = scans.get(pig.id)
+      if (kept === undefined) return
+      kept.x = Math.trunc(pig.position.x)
+      kept.z = Math.trunc(pig.position.z)
+      kept.heading = pig.heading
+    },
     list(pig, mount) {
       // The IN arm appends to the mount's list and calls no remover
       // (0x469FB4..0x469FBA, 0x46A2C1): a building the pig is still in keeps its
@@ -551,13 +601,25 @@ export function createIndoors(
       addOccupant(pig, mount.id)
     },
     settle(pig, mount, footing) {
-      if (!byId.has(mount.id)) {
+      if (mountOf(mount.id) === null) {
         // Broken while the clip ran: there is nothing left to sit in.
         console.warn(`indoors: pig ${pig.id} finished climbing into mount ${mount.id}, which is off the map`)
         return
       }
       const step = held.get(pig.id)
-      held.set(pig.id, { building: mount.id, footing: step === undefined ? copyLocomotion(footing) : step.footing })
+      const hangs = flies(mount)
+      held.set(pig.id, {
+        building: mount.id,
+        footing: step === undefined ? copyLocomotion(footing) : step.footing,
+        // The glide takes a pig's place to the mount's body, so where it ends is
+        // the body's.
+        hangsAt: hangs ? { ...pig.position } : null
+      })
+      if (hangs) {
+        pig.heading = hangHeading(mount)
+        emit({ kind: 'wentIn', pig: pig.id, building: mount.id })
+        return
+      }
       // Into the middle of it, where the glide aimed him. He is not drawn from
       // here, so where exactly hardly shows —
       // but the CAMERA still watches this point, and the middle is what reads as
@@ -583,7 +645,7 @@ export function createIndoors(
       return true
     },
     seat(pig, building, footing) {
-      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing) })
+      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing), hangsAt: null })
       addOccupant(pig, building.id)
       // At the mount's own middle — where the exe's building update seats an
       // occupant (0x4400B0), and where a carrier's passenger rides.
@@ -617,10 +679,14 @@ export function createIndoors(
       if (!step) return null
       held.delete(pig.id)
       removeOccupant(pig.id, step.building)
-      pig.position.x = step.footing.x
-      pig.position.y = step.footing.y
-      pig.position.z = step.footing.z
-      pig.heading = step.footing.heading
+      // One hanging where an airship was goes from there: the vehicle's arm
+      // writes no x and no z (lib/game/doorway.ts, `doorwayStart`).
+      if (step.hangsAt === null) {
+        pig.position.x = step.footing.x
+        pig.position.y = step.footing.y
+        pig.position.z = step.footing.z
+        pig.heading = step.footing.heading
+      }
       emit({ kind: 'cameOut', pig: pig.id, building: step.building })
       return step.footing
     },
@@ -659,7 +725,7 @@ export function createIndoors(
     },
     remove(id) {
       const at = buildings.findIndex((one) => one.id === id)
-      const broken = at >= 0 ? buildings[at] : null
+      const broken = at >= 0 ? buildings[at] : airshipOf(id)
       if (at >= 0) buildings.splice(at, 1)
       byId.delete(id)
       const listed = listOf(id).map((one) => one.pig)
@@ -674,16 +740,16 @@ export function createIndoors(
         }
         if (step.building === id) {
           held.delete(pig)
-          out.push({ pig, seated: true, mount: null })
+          out.push({ pig, seated: step.hangsAt === null, mount: step.hangsAt })
           continue
         }
         // Gone on into another mount: off THAT one, and put out from it
         // (0x46A5BA..0x46A5E3).
-        const other = byId.get(step.building)
+        const other = mountOf(step.building)
         removeOccupant(pig, step.building)
         held.delete(pig)
-        if (other === undefined) throw new Error(`pig ${pig} sits in mount ${step.building}, which is off the map`)
-        out.push({ pig, seated: false, mount: mountCentre(other) })
+        if (other === null) throw new Error(`pig ${pig} sits in mount ${step.building}, which is off the map`)
+        out.push({ pig, seated: false, mount: step.hangsAt ?? mountCentre(other) })
       }
       // A broken vehicle clears every pig's `[pig+0x310]` that names it
       // (0x49A190, 0x49A1A0..0x49A1A8).

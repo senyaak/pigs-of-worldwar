@@ -95,6 +95,60 @@ const band = (page: Page, box: { x: number; y: number; width: number; height: nu
     return Array.from(context.getImageData(at.x, at.y, at.width, at.height).data)
   }, box)
 
+/** Pixels of the canvas that are not the panel's own: how many, and the box
+ * they lie in, its far corner included. */
+interface Printed {
+  count: number
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/**
+ * What is painted over the PANEL in a part of the canvas: every pixel there
+ * that is not `vol00`'s own, or null when the art stands bare.
+ * exe: the panel is `vol00` at (100, 240) at rest, 0x41DEE3
+ * (`frontend/volume-control-title.md`).
+ */
+const overPanel = (
+  page: Page,
+  area: { x: number; y: number; width: number; height: number }
+): Promise<Printed | null> =>
+  page.evaluate(async (at) => {
+    interface Art {
+      width: number
+      rgba: Uint8Array
+    }
+    const host = window as unknown as {
+      api: { loadFrontendImages(names: string[]): Promise<{ ok: boolean; images?: Art[]; error?: string }> }
+    }
+    const loaded = await host.api.loadFrontendImages(['vol00'])
+    if (!loaded.ok || !loaded.images) throw new Error(`the panel's art would not load: ${loaded.error}`)
+    const [panel] = loaded.images
+    const canvas = document.getElementById('options-screen') as HTMLCanvasElement
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('#options-screen has no 2d context')
+    const drawn = context.getImageData(at.x, at.y, at.width, at.height).data
+    let over: Printed | null = null
+    for (let row = 0; row < at.height; row++) {
+      for (let column = 0; column < at.width; column++) {
+        const x = at.x + column
+        const y = at.y + row
+        const here = (row * at.width + column) * 4
+        const there = ((y - 240) * panel.width + x - 100) * 4
+        if (panel.rgba[there + 3] !== 255) throw new Error(`the panel is see-through at (${x}, ${y})`)
+        if ([0, 1, 2].every((channel) => drawn[here + channel] === panel.rgba[there + channel])) continue
+        if (over === null) over = { count: 0, left: x, top: y, right: x, bottom: y }
+        over.count++
+        over.left = Math.min(over.left, x)
+        over.right = Math.max(over.right, x)
+        over.bottom = y
+      }
+    }
+    return over
+  }, area)
+
 /**
  * How far the knob MOVED between two reads of its band: of every pixel that
  * changed under the knob as it stood first, how many reappear `dx` to the
@@ -201,6 +255,20 @@ test('VOLUME CONTROL: AUDIO opens it, keys and the pointer work it, the knob is 
     i % 4 === 0 && red + letters[i + 1] + letters[i + 2] > 3 * 170 ? [(i / 4) % label.width] : []
   )
   expect(Math.abs(label.x + Math.min(...inked) - 208), 'MODE is off its box').toBeLessThan(3)
+
+  // exe: nothing prints a title here. Kind 7's box in the title tables is
+  // (380, 510), 240 wide (0x4C1548, 0x4C15A8, 0x4C1608), on the screen
+  // (237, 298), 150 wide, less the 25 of the main menu's origin at most; the
+  // letters are 16 tall. The title printer leaves kind 7 at once (0x428B73)
+  // and nothing else prints fetext 74 (`frontend/volume-control-title.md`).
+  // So from 212 to 387, over MODE's row at 317, the panel's art stands bare.
+  // The poll lets a cloud of OPTIONS' own steam, drawn over everything, drift
+  // off it or thin out; words would stay.
+  await expect
+    .poll(() => overPanel(page, { x: 212, y: 298, width: 175, height: 16 }), {
+      message: 'something is printed over the panel where a title would stand'
+    })
+    .toBeNull()
 
   // THE KEYS. MASTER is row 1: LEFT and RIGHT step it, and every step is
   // handed to the engine ten times over (0x42B43E).

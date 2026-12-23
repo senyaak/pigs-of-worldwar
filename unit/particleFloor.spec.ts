@@ -14,11 +14,10 @@
 
 import { test, expect } from '@playwright/test'
 
-import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { advanceEffect, beginEffect } from '../src/lib/game/effects'
 import type { BurstStage, HitEffect } from '../src/lib/game/effects'
 import { MOTE_DEAD, advanceMotes, moteSpent, stepMote } from '../src/lib/game/motes'
 import type { Mote, MoteKind } from '../src/lib/game/motes'
+import { loneEffect } from './loneEffect'
 
 /** exe: 0x48A75A — `cmp word [y], 0xEC78`, −5000, the exe's y up-positive. */
 const FLOOR = 5000
@@ -84,12 +83,14 @@ test('R1: a burst\'s puff that falls under exe y −5000 is retired that step', 
   // under a gravity of 10 a frame; an age step of 1, so a hundred frames of life.
   const stage: BurstStage = { at: 1, count: 1, colour: [16, 16, 16], out: 0, up: 0, jitter: 0, gravity: 10, step: 1 }
   const row: HitEffect = { id: 0x1a, kind: 0, rings: [], bursts: [stage] }
-  // 15 over the floor: the frame it goes off on it falls 10, the next 20 more.
-  const effect = beginEffect(row, { x: 0, y: FLOOR - 15, z: 0 })
+  // 15 over the floor: the frame after it is made (effects/child-first-update.md) it
+  // falls 10, the next 20 more.
+  const effect = loneEffect(row, { x: 0, y: FLOOR - 15, z: 0 })
   const random = (): number => 0.5
-  advanceEffect(effect, FRAME_SECONDS, random)
+  effect.step(random)
+  effect.step(random)
   expect(effect.smoke).toHaveLength(1)
   expect(effect.smoke[0].y).toBe(FLOOR - 5)
-  advanceEffect(effect, FRAME_SECONDS, random)
+  effect.step(random)
   expect(effect.smoke).toHaveLength(0)
 })

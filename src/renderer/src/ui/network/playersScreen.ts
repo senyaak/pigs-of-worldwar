@@ -9,7 +9,8 @@
 //   9·nation + 2, at (c + 10, d + 15).
 // - The rows, kind 22's four boxes (0x4C1EE8): each player's name, cut at 16;
 //   the lit row light, the rest plain (0x4296C8..0x4296F4). The keys never
-//   move the light here (0x47EC1B..0x47EC22), so the first slot stays lit.
+//   move the light here (0x47EC1B..0x47EC22), so it stays on the first slot
+//   until the PAD moves it.
 // - The chat box (0x42E9D0) at (179, 192), 682 wide, left-aligned: the log's
 //   lines, the line typed as `> ` and the text in capitals, a `<` on 10 passes
 //   of every 21, and on the host PRESS TAB TO START (fetext 463) under it
@@ -18,6 +19,11 @@
 // - The keys (0x47EE9F..0x47EF37): a letter, a space, `, . ? '`, BACKSPACE,
 //   ENTER or ESC go to the line (0x42ECF0), and ENTER sends it; TAB on the
 //   host starts; anything else, the arrows and digits included, does nothing.
+// - The pad has no such lock (0x418394; `frontend/pad-menu-poll.md` § The pad
+//   past the two network locks), the exe's own defect: UP and DOWN walk the
+//   light over the names, BACK goes back whatever is typed, SELECT makes the
+//   game's one-second pass at once and chooses nothing (0x42E7F9..0x42E804),
+//   and LEFT and RIGHT do nothing.
 //
 // What is not built here: record 49's arrival motion (its update, unread),
 // named in senyaak/pigs-of-worldwar#701's PR.
@@ -33,9 +39,10 @@ import { titleFont } from '../titlePrinter'
 import { foldBox } from '../frontendBox'
 import { FRONTEND_PITCH, flowText } from '../textFlow'
 import { typedChar } from './typing'
+import { controller } from '../../input/controller'
 import { reportFailure } from '../../failures/report'
 import { FRAME_SECONDS } from '../../../../lib/game/ballistics'
-import { shownName } from '../../../../lib/game/network/lobby'
+import { shownName, stepRow } from '../../../../lib/game/network/lobby'
 import type { Lamps } from '../../../../lib/game/network/lobby'
 import { chatText } from '../../../../lib/game/network/chatLog'
 import type { ChatLog } from '../../../../lib/game/network/chatLog'
@@ -100,6 +107,8 @@ export function initPlayersScreen(handlers: {
   onSend: (text: string) => void
   /** TAB on the host. */
   onTab: () => void
+  /** The pad's SELECT: the game's pass is due now. */
+  onSelect: () => void
   /** ESC, or BACKSPACE on an empty line: back to the PLAYER screen. */
   onBack: () => void
 }): PlayersScreen {
@@ -111,6 +120,7 @@ export function initPlayersScreen(handlers: {
   let loaded = false
   let visible = false
   let line = ''
+  let lit = 0
   let blink = BLINK.from
   const layout = playersLayout()
   const boxes = itemBoxes(ItemKind.Lobby)
@@ -130,6 +140,15 @@ export function initPlayersScreen(handlers: {
     if (next.typed === LineTyped.Back) handlers.onBack()
   }
 
+  // The pad's, and no key's: see below.
+  controller.onAction((action) => {
+    if (!visible) return
+    if (action === 'menuUp') lit = stepRow(lit, -1, names().length)
+    else if (action === 'menuDown') lit = stepRow(lit, 1, names().length)
+    else if (action === 'menuSelect') handlers.onSelect()
+    else if (action === 'menuBack') handlers.onBack()
+  })
+
   // The window's key-down returns before its key table here (0x47EC1B): only
   // characters act, so no menu binding is made at all.
   window.addEventListener('keydown', (event) => {
@@ -148,7 +167,7 @@ export function initPlayersScreen(handlers: {
   const draw = (): void => {
     const context = canvas.getContext('2d')
     if (!context || !art || !fonts) return
-    const { lit, plain, titled } = fonts
+    const { lit: light, plain, titled } = fonts
     context.drawImage(art.get('netcha2').image, layout.board.x, layout.board.y)
     const lamps = handlers.lamps()
     const players = handlers.players()
@@ -172,7 +191,7 @@ export function initPlayersScreen(handlers: {
     names().forEach((name, row) => {
       const box = boxes[row]
       if (box === undefined) return
-      const font = row === 0 ? lit : plain
+      const font = row === lit ? light : plain
       font.draw(context, name, Math.round(box.x + (box.width - font.measure(name)) / 2), box.y)
     })
     const title = feText(TITLE)
@@ -224,15 +243,17 @@ export function initPlayersScreen(handlers: {
     enter() {
       visible = true
       // Entering a record of layout 18 or 22 clears the typing line (0x42E9B0,
-      // 0x42CD83).
+      // 0x42CD83), and the navigation puts the light on the first row
+      // (0x42DD97).
       line = ''
+      lit = 0
       run(true)
     },
     leave() {
       visible = false
       run(false)
     },
-    selected: () => 0,
+    selected: () => lit,
     labels: names,
     values: () => names().map(() => null),
     flipping: () => !loaded,

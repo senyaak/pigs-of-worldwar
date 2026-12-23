@@ -9,14 +9,19 @@
 //   (0x42E92A..0x42E94F); on IPX, or once an address is confirmed, the
 //   connection is made and NETWORK: GAMES opens (0x42E95A..0x42E9A0). What the
 //   connection answers is not read (0x42E986): it opens as if it worked.
-// - While the entry is open only characters reach it; a refused address plays
-//   sound 21 at 100 (0x42E739..0x42E73D).
+// - While the entry is open only characters reach it from the keyboard; a
+//   refused address plays sound 21 at 100 (0x42E739..0x42E73D). The pad still
+//   works the menu under it (`frontend/pad-menu-poll.md` § The pad past the two
+//   network locks): UP and DOWN leave the light, SELECT opens the entry again
+//   and BACK leaves the screen.
+// - SELECT also asks for the connections again at once, whatever it chooses, and
+//   the 20 s count from there (0x42E7F9..0x42E804).
 
 import { byId } from '../dom'
 import { feText, loadFrontend } from '../barScreen'
 import { initKindEighteen } from './kindEighteen'
 import type { KindEighteen } from './kindEighteen'
-import { Typed, openEntry, searchedAddress, takesChar, typeAddress } from '../../../../lib/game/network/address'
+import { Typed, openEntry, reopenEntry, searchedAddress, takesChar, typeAddress } from '../../../../lib/game/network/address'
 import type { AddressEntry } from '../../../../lib/game/network/address'
 import { CONNECTIONS_EVERY_MS, MOST_CONNECTIONS, stepRow } from '../../../../lib/game/network/lobby'
 import { ENTER_ADDRESS_TEXT, asksAddress, connectionRow, entryRows } from '../../../../lib/game/network/rows'
@@ -49,6 +54,8 @@ export function initConnectScreen(handlers: {
   let up = false
 
   const poll = async (): Promise<void> => {
+    if (timer !== null) clearTimeout(timer)
+    timer = null
     try {
       const listed = await window.api.net.connections()
       if (!up) return
@@ -56,6 +63,8 @@ export function initConnectScreen(handlers: {
     } catch (error) {
       reportFailure('listing the network connections', error)
     }
+    // One count at a time: a poll SELECT made meanwhile may have started its own.
+    if (timer !== null) clearTimeout(timer)
     if (up) timer = setTimeout(() => void poll(), CONNECTIONS_EVERY_MS)
   }
 
@@ -64,10 +73,11 @@ export function initConnectScreen(handlers: {
 
   /** SELECT (0x42E8DE..0x42E9A5). */
   const choose = (): void => {
+    void poll()
     const provider = connections[lit]
     if (provider === undefined) return
     if (asksAddress(provider) && !confirmed) {
-      entry = openEntry(performance.now())
+      entry = entry === null ? openEntry(performance.now()) : reopenEntry(entry, performance.now())
       return
     }
     const address = entry === null ? '' : searchedAddress(entry)
@@ -87,8 +97,11 @@ export function initConnectScreen(handlers: {
     locked: () => entry !== null,
     frozen: () => false,
     onAction(action) {
-      if (action === 'menuUp' || action === 'menuDown') lit = stepRow(lit, action === 'menuUp' ? -1 : 1, rows().length)
-      else if (action === 'menuSelect') choose()
+      if (action === 'menuUp' || action === 'menuDown') {
+        // With the entry open the selection-changed arm puts the light back
+        // (0x428137..0x428144).
+        if (entry === null) lit = stepRow(lit, action === 'menuUp' ? -1 : 1, rows().length)
+      } else if (action === 'menuSelect') choose()
       else if (action === 'menuBack') handlers.onBack()
       else if (action === 'menuEscape') handlers.onEscape()
     },

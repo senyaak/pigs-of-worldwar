@@ -12,17 +12,18 @@ import { test, expect } from '@playwright/test'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { createEffectField } from '../src/lib/game/effectField'
-import { TNT_EFFECT, advanceEffect, beginEffect } from '../src/lib/game/effects'
-import type { Effect } from '../src/lib/game/effects'
+import { TNT_EFFECT } from '../src/lib/game/effects'
 import { lobOf } from '../src/lib/game/grenade'
+import { loneEffect } from './loneEffect'
+import type { LoneEffect } from './loneEffect'
 
 const TNT = 37
 const SUPER_TNT = 38
 const GRENADE = 19
 const AT = { x: 0, y: 0, z: 0 }
 
-const frames = (effect: Effect, n: number): void => {
-  for (let i = 0; i < n; i++) advanceEffect(effect, FRAME_SECONDS, () => 0)
+const frames = (effect: LoneEffect, n: number): void => {
+  for (let i = 0; i < n; i++) effect.step(() => 0)
 }
 
 test('TNT and the SUPER TNT go off as effect 0x59, a grenade still as 0x54', { tag: '@nodata' }, () => {
@@ -71,7 +72,7 @@ test('row 15 is A F G H I J K, to the number', { tag: '@nodata' }, () => {
 })
 
 test('the three rings go up one over the other, four frames apart', { tag: '@nodata' }, () => {
-  const effect = beginEffect(TNT_EFFECT, AT)
+  const effect = loneEffect(TNT_EFFECT, AT)
   const heights: number[] = []
   for (let frame = 1; frame <= 9; frame++) {
     frames(effect, 1)
