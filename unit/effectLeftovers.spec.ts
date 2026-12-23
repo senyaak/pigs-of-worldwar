@@ -106,6 +106,22 @@ test('#807 R3: over a particle that is still up the cloud is cut short', { tag: 
   expect(cloud.clouds[0].age).toBe(45)
 })
 
+test('#807 R3: a ring in that slot lasts by its own age step, one of 1 too', { tag: '@nodata' }, () => {
+  const field = battle()
+  field.streamers(HERE)
+  const thrower = field.all()[0].slot
+  field.blast(HERE, 0x60)
+  frames(field, 1)
+  const ring = field.all().find(({ rings }) => rings.length > 0)
+  if (ring === undefined) throw new Error('the blast threw no ring')
+  expect(ring.slot).toBe(thrower)
+  // exe: 0x48C82C..0x48C844 — the spawner always writes the step, at least 1, into the
+  // particle that lies there, a zero over memory nothing has used. The blast was the last
+  // thing made, so its ring takes its first step a frame later, and is out on its hundredth.
+  expect(ring.particles.slots.map(({ age, kind }) => [age, kind.ageStep])).toEqual([[0, 1]])
+  expect(stays(field, ring)).toBe(100)
+})
+
 /** What a pig let go, in the slot a thrower of streamers has left. */
 const puffAfter = (field: EffectField, id: PuffId): { one: Effect; puff: HurtPuff } => {
   field.streamers(HERE)

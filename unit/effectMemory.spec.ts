@@ -11,7 +11,7 @@ import type { EffectList } from '../src/lib/game/effectList'
 import { MEMORY_BYTES, PARTICLE_BYTES, RECORD_BYTES, createEffectMemory } from '../src/lib/game/effectMemory'
 import type { Block, EffectMemory } from '../src/lib/game/effectMemory'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { BLAST_EFFECT, beginEffect, litEffect } from '../src/lib/game/effects'
+import { BLAST_EFFECT, HEAL_EFFECT, beginEffect, litEffect, waitedOn } from '../src/lib/game/effects'
 import type { Effect } from '../src/lib/game/effects'
 import { SPARK_MOTE, throwFlash } from '../src/lib/game/litDrum'
 import { MOTE_DEAD } from '../src/lib/game/motes'
@@ -134,6 +134,23 @@ test('#807 R4: an effect with no place for its particles shows none, and the old
   // Gone in their next update (0x48A5AA).
   step(effects)
   expect(effects.all()).toEqual([kept, other, next])
+})
+
+test('#807 R4: a stripped ring is not seen either', { tag: '@nodata' }, () => {
+  const effects = list()
+  effects.make(1, (berth) => beginEffect(HEAL_EFFECT, HERE, berth))
+  step(effects)
+  // Its ring alone, the oldest now.
+  effects.clear(({ rings }) => rings.length > 0)
+  const [ring] = effects.all()
+  expect(ring.rings).toHaveLength(1)
+  flash(effects, 2040)
+  flash(effects, 100)
+  // exe: 0x489C4B..0x489C54 — with no array the draw leaves ahead of the ring's (0x489C7B).
+  expect(ring).toMatchObject({ stripped: true, rings: [] })
+  expect(waitedOn(ring)).toBe(false)
+  step(effects)
+  expect(effects.all()).not.toContain(ring)
 })
 
 test('#807 R4: a cloud with no place for its records is not seen, and rolls nothing', { tag: '@nodata' }, () => {

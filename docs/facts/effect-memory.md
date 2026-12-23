@@ -14,17 +14,23 @@ one `lib/game/effectList.ts`. The slots the effects themselves live in are
   will not do (0x4869CC..0x4869DB). `unit/effectMemory.spec.ts`.
 - `[exe]` **With no place for an array the new effect shows none of it, and the oldest
   effect loses its own.** The oldest that is not a kept one is stripped of its particles
-  and its cloud there and then (0x4873C0) and goes after its next update. The room it
+  and its cloud there and then (0x4873C0), its ring is not drawn any more either
+  (0x489C4B..0x489C54), and it goes after its next update. The room it
   leaves is not looked at: the search goes on from where it stood, so it fails all four
   times (0x486A18..0x486A3A), and it is the next effect that has the room. The new effect
   is made all the same, holds its slot, and goes after its own next update (0x48A5AA); a
   cloud with no place for its records rolls none of them (0x48C0A5..0x48C0B4). An original
   defect ([exe-fixes.md](exe-fixes.md)). `unit/effectMemory.spec.ts` fills the memory for it.
 - `[measured]` **No scene is known to fill it.** Fifty effects have 1,638 bytes each before
-  they do, and only a splash (2,000), a flame thrower's trail (2,400) and a jetpack's two
-  (4,800 and 3,600) ask for more. The highest byte used in a scene that can be played was
-  59,240, a flame thrower fired over water, and 71,880 in one that cannot, blasts,
-  splashes, streamers and markers thrown without end over twelve kept flames. That is no proof that none exists: a cloud built in its own parent's slot
+  they do, and only a splash (2,000), a flame thrower's trail (2,400), a jetpack's two
+  (4,800 and 3,600) and the chimney smoke 0x3A (2,400; 0x488059, 0x48800C) ask for more. The
+  highest byte used in a scene that can be played was 59,240, a flame thrower fired over
+  water, and 71,880 in one that cannot, blasts, splashes, streamers and markers thrown
+  without end over twelve kept flames. The chimneys are in none of these, being not built
+  ([#928](https://github.com/senyaak/pigs-of-worldwar/issues/928)). Their smoke is kept and
+  lasts all battle, but no shipped map has a prop that makes 0x3A, and only ROAD and EYRIE
+  have one of the smaller kind 0x3B (1,600): by sum, not measured, 60,840 and 73,480. That
+  is no proof that no scene fills it: a cloud built in its own parent's slot
   asks for 22,800 at once ([effect-pool.md](effect-pool.md)) and none of these scenes had
   one. The scenes and their figures are in `effects/memory.md` § How full it gets.
 - `[exe]` **It is never cleared, and one effect in particular shows it: the one made in the
@@ -56,7 +62,8 @@ one `lib/game/effectList.ts`. The slots the effects themselves live in are
   to start alike, and one of them may have played another battle before.
 - `[gap]` **A particle that runs past its array is counted and not laid anywhere.** The
   exe's search for a free one has no end (0x48A890) and writes over whatever lies behind
-  the array; what that does was not read (`effects/pool.md` § Still open).
+  the array; what that does was not read (`effects/pool.md` § Still open;
+  [pigs-disasm#1061](https://github.com/senyaak/pigs-disasm/issues/1061)).
 - `[gap]` **Two cases that end or break the exe do neither here.** An effect stripped by a
   child of its own in its own update goes on with no array and reads from address 0
   (0x48A6AB..0x48A6AE); here it is over. A fuse with no place for its records writes

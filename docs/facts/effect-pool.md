@@ -53,9 +53,12 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
 
   The common one is the last: five airship bombs among five pigs do it four or five
   times, a burst each time, and a puff of smoke is missing from each.
-- `[gap]` **How brightly the exe's library draws a colour past 255 was not read**: the ring
-  that never fades asks for five to thirteen times as much. Here every channel stops at 255,
-  as every other ring's does on its first frame. The A and B clouds are light added to
+- `[gap]` **A ring's colour past 255 stops at 255 here, and wraps in the exe**: its library
+  packs a ring's channels with no mask and no clamp (`_d3d.dll` 0x10003E9D..0x10003EB6;
+  `effects/ring.md`), so the low byte is drawn and the rest goes into the channel above. The
+  ring that never fades asks for five to thirteen times 255 and is a dull pink there, white
+  here; the first frames of nearly every other ring are off the same way
+  ([#1731](https://github.com/senyaak/pigs-of-worldwar/issues/1731)). The A and B clouds are light added to
   light (`LIT` in `three/cloudSprite.ts`, the remake's pick), so hundreds of squares on one
   spot come out white here, B's with a red rim.
 - `[gap]` **A target marker with five slots or fewer open to it crashes the exe**

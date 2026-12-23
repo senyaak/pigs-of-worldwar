@@ -325,9 +325,11 @@
   (0x486A18..0x486A3A; [effect-memory.md](effect-memory.md)).
 - `[exe]` **A ring's radius is a signed sixteen bits, and nothing holds it or its inner
   edge at 0** (0x48A0DE, 0x48A250..0x48A2F9): a band wider than its radius reaches past
-  its point and out the other side, and a ring slowed past a stop closes on its point and
-  opens again from there. A sword's second does: it is out to about 200, closes by its
-  eighteenth frame and has a radius of some 4,600 the other way, faint, by its last.
+  its point and out the other side, and with a radius below 0 the whole band is on the far
+  side, its width outside the radius. A sword's second ring goes there: it is out to 234 on
+  its 9th frame, its hole closes on the 11th, it reaches least far, 154, on the 14th, and
+  from the 18th it is a ring again, 18 to 378 out, that opens to 4,606 and 5,586, faint, by
+  its last, the 49th. It never closes on its point.
   `ringBand` in `lib/game/effects.ts`, `unit/effects.spec.ts`.
 - `[exe]` **A burst's children are made one after another behind its blast**: a
   child's fuse is rolled (0x432080, a droplet's a second time at 0x43209D), then its own

@@ -917,12 +917,15 @@ const entry = ({ particles }: Pick<Berth, 'particles'>, at: Effect['at'], carrie
   ...carried
 })
 
-/** Lay the one particle that is not drawn, and give it its age step: from then on it is the
- * effect's life. The step is written into the slot whether or not there was room for the
- * particle (0x48C82C..0x48C844 for a ring's, 0x48C11F for a cloud's). */
-function layEmber(particles: ParticleArray, at: Effect['at'], ageStep: MoteKind['ageStep'] = EMBER.ageStep): void {
-  layMote(particles, () => particleAt(EMBER, at))
-  if (ageStep !== EMBER.ageStep) pace(particles, ageStep)
+/** Lay the one particle that is not drawn, which is the effect's life, its age step its
+ * type's own: a row's own effect writes no other (0x48CCC0). */
+const layEmber = (particles: ParticleArray, at: Effect['at']): void => layMote(particles, () => particleAt(EMBER, at))
+
+/** …and write an age step into the slot, whether or not there was room for the particle,
+ * and whatever the step is (0x48C82C..0x48C844 for a ring's, 0x48C11F for a cloud's). */
+function layPaced(particles: ParticleArray, at: Effect['at'], ageStep: MoteKind['ageStep']): void {
+  layEmber(particles, at)
+  pace(particles, ageStep)
 }
 
 /** Spawn one at a point in game space. */
@@ -949,7 +952,7 @@ export const streamerEffect = (at: Effect['at'], berth: Berth, random: Random): 
  * that does (`effects/hoof-puff.md`).
  */
 export function hoofEffect(hoof: HoofPuff, at: Effect['at'], berth: Berth): Effect {
-  layEmber(berth.particles, at, HOOF_PUFF_STEP)
+  layPaced(berth.particles, at, HOOF_PUFF_STEP)
   return entry(berth, at, { waits: false, fresh: true, hoof })
 }
 
@@ -996,11 +999,13 @@ export function makeInert(effect: Effect): void {
   effect.inert = true
 }
 
-/** Take its arrays from it, for want of memory (0x4873C0): it has nothing up but a ring,
- * and goes after its next update, which does nothing (0x48A5AA). */
+/** Take its arrays from it, for want of memory (0x4873C0): nothing of it is drawn any more,
+ * its ring included (0x489C4B..0x489C54), and it goes after its next update, which does
+ * nothing (0x48A5AA). */
 export function strip(effect: Effect): void {
   effect.stripped = true
   effect.particles.slots.length = 0
+  effect.rings = []
   effect.clouds = []
   if (effect.hoof !== null) effect.hoof.cloud = null
   if (effect.hung !== null && 'fuse' in effect.hung.art) effect.hung.art.fuse.blobs = []
@@ -1083,14 +1088,14 @@ function cloudEffect(stage: CloudStage, at: Effect['at'], berth: Berth, random: 
     layEmber(particles, at)
     return entry(berth, at, { finished: true })
   }
-  layEmber(particles, at, CLOUD_STEP)
+  layPaced(particles, at, CLOUD_STEP)
   return entry(berth, at, { clouds: [spawnCloud(stage, at, random)] })
 }
 
 /** …a ring stage's, id 0x18, whose particle has the ring's own age step, and at least 1. */
 function ringEffect(stage: RingStage, at: Effect['at'], berth: Berth): Effect {
   if (berth.particles.room === 0) return entry(berth, at, {})
-  layEmber(berth.particles, at, Math.max(1, stage.step))
+  layPaced(berth.particles, at, Math.max(1, stage.step))
   return entry(berth, at, { rings: [ringOf(stage, at)] })
 }
 
@@ -1274,7 +1279,8 @@ export function advanceEffect(effect: Effect, random: Random, raise: Raise): Eff
  * How far out its band begins and ends, along every angle alike. Both are signed, and
  * neither is held at 0 (0x48A0DE, 0x48A250..0x48A2F9; `effects/ring.md`): one below it lies on
  * the other side of the point. So a band wider than its radius reaches past the middle, and
- * a ring slowed past a stop, the sword's second, closes on its point and opens again.
+ * with a radius below 0, the sword's second, it lies wholly on the far side, its width
+ * outside the radius.
  */
 export const ringBand = ({ radius, width }: Pick<Ring, 'radius' | 'width'>): { outer: number; inner: number } => ({
   outer: radius,
@@ -1284,9 +1290,10 @@ export const ringBand = ({ radius, width }: Pick<Ring, 'radius' | 'width'>): { o
 /**
  * What a ring is painted, 0..1 per channel.
  *
- * `c * 400 / (age + 1)`, and the vertex takes it as a byte — so a ring is
- * BLINDING on the frame it is born and falls off as 1/age, which is why a hit
- * reads as a white flash collapsing into the row's own dark blue-purple.
+ * `c * 400 / (age + 1)`, falling off as 1/age into the row's own colour. Holding it at
+ * 255, which makes a hit's first frames a white flash, is the remake's: the exe's library
+ * draws a figure past 255 by its low byte, the rest going into the channel above
+ * (_d3d.dll 0x10003E9D..0x10003EB6; #1731).
  */
 export function ringColour(one: Ring): [number, number, number] {
   const fade = (c: number): number => Math.min(255, (c * RING_GAIN) / (one.age + 1)) / 255

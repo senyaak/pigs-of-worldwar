@@ -260,7 +260,7 @@ test("the sword's big rings SLOW as they go out — the only negative drift", { 
   expect(one.age).toBeLessThan(RING_DEAD)
 })
 
-test("the sword's second ring closes on its point and opens again on the far side", { tag: '@nodata' }, () => {
+test("the sword's second ring closes its hole and opens out on the far side", { tag: '@nodata' }, () => {
   const effect = loneEffect(hitEffectOf(4)!, { x: 0, y: 0, z: 0 })
   frames(effect, 4)
   const two = effect.rings[1]
@@ -270,8 +270,16 @@ test("the sword's second ring closes on its point and opens again on the far sid
   frames(effect, 8)
   expect(ringBand(two)).toEqual({ outer: 234, inner: 234 - 180 })
   // exe: effects/ring.md, 0x48A0DE and 0x48A250..0x48A2F9 — both are signed, and a negative
-  // one goes the other way along its angle.
-  frames(effect, 9)
+  // one goes the other way along its angle. The hole closes on its 11th frame…
+  frames(effect, 2)
+  expect(ringBand(two)).toEqual({ outer: 220, inner: 0 })
+  // …the band reaches least far on its 14th…
+  frames(effect, 3)
+  expect(ringBand(two)).toEqual({ outer: 154, inner: -126 })
+  // …and is out on the far side by the time the radius goes below 0.
+  frames(effect, 3)
+  expect(ringBand(two)).toEqual({ outer: 34, inner: -306 })
+  frames(effect, 1)
   expect(ringBand(two)).toEqual({ outer: -18, inner: -18 - 360 })
   frames(effect, 31)
   expect(ringBand(two)).toEqual({ outer: -4606, inner: -4606 - 980 })
