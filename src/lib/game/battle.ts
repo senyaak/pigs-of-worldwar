@@ -37,6 +37,7 @@ import { menuBeat, tellMenu } from './battle/menuGate'
 import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton, refuseCharge } from './battle/firing'
+import { menuFire } from './battle/menuFire'
 import type { PressCut } from './pressCamera'
 import { pressTicks } from './pressView'
 import { airDrop, answerContact, fling, motionOf, spin, still, wallAtTurnStart } from './battle/flight'
@@ -793,9 +794,11 @@ export function createBattle(parts: BattleParts): Battle {
     // The sergeant's "hurry up" as the clock runs down, in play or with the
     // skill menu up (lib/game/battle/sargeMultiplayer.ts).
     clockLine(core)
-    // The ACTION key, the door it may have asked for, then the fire button.
+    // The ACTION key, the door it may have asked for, then what the skill menu
+    // fired and the fire button.
     answerAction(core, acting)
     if (doorBeat(core, acting)) return
+    menuFire(core, acting)
     if (fireButton(core, acting)) return
     // …and, with the pig still in hand, the airship nobody asks for.
     ambientGate(core, delta)

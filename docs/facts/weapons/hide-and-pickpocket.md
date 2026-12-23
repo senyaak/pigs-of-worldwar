@@ -1,7 +1,8 @@
 # HIDE and PICK POCKET
 
 - `[exe]` **HIDE (55) turns the pig into a BUSH, and PICK POCKET (54) takes
-  the WHOLE slot.** The disguise is a real decoy prop — nearest disguisable
+  the WHOLE slot.** 55 goes off as the skill menu takes it, with no FIRE
+  ([../turns.md](../turns.md)). The disguise is a real decoy prop — nearest disguisable
   model within 8192, CRATE4 fallback; at High Detail the trees and bushes are
   not on the list, so the pig passes for a cactus near enough, or for the crate
   ([../detail-level.md](../detail-level.md)) — the hidden pig is untargetable, off
