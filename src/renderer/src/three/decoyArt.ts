@@ -10,11 +10,7 @@ import * as THREE from 'three'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import type { DecoyShot } from '../../../lib/game/snapshot'
 import type { SpawnModel } from './mineArt'
-
-/** Above every map record's own renderOrder, so a decoy standing among the
- * props it imitates does not z-fight them (three/props.ts gives records
- * their ids; this clears the whole range). */
-const DECOY_ORDER = 100000
+import type { MapProps } from './props'
 
 export interface DecoyArt {
   /** Shape exactly what the engine says is standing. Once a frame. */
@@ -25,7 +21,10 @@ export interface DecoyArt {
   dispose(): void
 }
 
-export function createDecoyArt(root: THREE.Object3D, spawn: SpawnModel): DecoyArt {
+/** `sorted` is the props' own list: a disguise is a scenery object like the
+ * records it imitates (0x47D2F6, objects/load-order.md), made in the battle and
+ * so filed after every one of them (three/sortList.ts). */
+export function createDecoyArt(root: THREE.Object3D, spawn: SpawnModel, sorted: MapProps['sorted']): DecoyArt {
   /** One mesh per hidden pig, by pig id. */
   const worn = new Map<number, THREE.Mesh>()
   /** Origin-to-underside per model name, measured off the geometry once —
@@ -46,7 +45,7 @@ export function createDecoyArt(root: THREE.Object3D, spawn: SpawnModel): DecoyAr
           const spawned = spawn(decoy.model)
           if (!spawned) continue
           mesh = spawned
-          mesh.renderOrder = DECOY_ORDER
+          sorted.file(mesh)
           root.add(mesh)
           worn.set(decoy.pig, mesh)
         }
@@ -64,7 +63,10 @@ export function createDecoyArt(root: THREE.Object3D, spawn: SpawnModel): DecoyAr
       }
       for (const gone of stale) {
         const mesh = worn.get(gone)
-        if (mesh) root.remove(mesh)
+        if (mesh) {
+          root.remove(mesh)
+          sorted.remove(mesh)
+        }
         worn.delete(gone)
       }
     },
@@ -72,7 +74,10 @@ export function createDecoyArt(root: THREE.Object3D, spawn: SpawnModel): DecoyAr
     dispose() {
       // The geometry and materials are the map's shared ones (three/props.ts
       // owns their teardown); only the meshes are this module's.
-      for (const mesh of worn.values()) root.remove(mesh)
+      for (const mesh of worn.values()) {
+        root.remove(mesh)
+        sorted.remove(mesh)
+      }
       worn.clear()
     }
   }

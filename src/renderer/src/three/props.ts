@@ -10,8 +10,12 @@
 
 import * as THREE from 'three'
 import type { MapObject, MapProp } from '../api'
+import { sharingAPlane } from './coplanar'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
+import { createPlaneLift } from './planeLift'
 import { signBoardLooks } from './signBoards'
+import { createSortList } from './sortList'
+import type { SortList } from './sortList'
 import { asDrawn } from '../../../lib/game/buildingSets'
 import { isFishRecord } from '../../../lib/game/animals'
 import type { PropPose } from '../../../lib/game/propBody'
@@ -48,8 +52,7 @@ const OWN_Z = new THREE.Vector3(0, 0, 1)
 /**
  * Where the fade draws in the transparent queue: every faded record's DEPTH
  * MASK first, then every faded record's art, after everything else that
- * blends — which is where the old single-pass ghosts already sat, their
- * record ids being far above the weather's 10.
+ * blends: far above the weather's 10.
  */
 const FADE_MASK_ORDER = 10000
 const FADE_ART_ORDER = FADE_MASK_ORDER + 1
@@ -57,6 +60,14 @@ const FADE_ART_ORDER = FADE_MASK_ORDER + 1
 export interface MapProps {
   /** Add to the battle's game-space root; not converted on its own. */
   group: THREE.Group
+  /** Every art drawn as a prop, in the order the original made the objects: the
+   * records in the file's order (objects/load-order.md), then whatever the
+   * battle makes. A module that stands a prop of its own files it here
+   * (three/sortList.ts). */
+  sorted: Pick<SortList, 'file' | 'fileOn' | 'remove'>
+  /** Set when each prop is drawn in one view. Before every view
+   * (three/sortList.ts, `orderEachView`). */
+  order(camera: THREE.Camera): void
   /** Records that got geometry. The rest are the `*_ME` spawn markers,
    * which have no model in the map's archive. */
   placed: number
@@ -121,6 +132,9 @@ export interface MapProps {
 
 export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps {
   const group = new THREE.Group()
+  const sorted = createSortList()
+  /** Who covers whom where two records share a plane (three/planeLift.ts). */
+  const lift = createPlaneLift()
   const built = new Map<string, { geometry: THREE.BufferGeometry; materials: THREE.Material[] }>()
   /** Which entry of `built` a record is drawn with, when it is not its model's
    * own: a proving-ground signpost wears a board of its own (three/signBoards.ts). */
@@ -269,41 +283,38 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
     // and a prop shrinks about its own origin — which the POG puts at the
     // model's CENTRE, so it stays where it was placed.
     mesh.scale.setScalar(MODEL_SCALE)
-    // **A FIXED DRAW ORDER, and that is what stops the house flickering.**
-    //
-    // Play: "дом имеет мерцающие текстуры." Measured, and it was the corner
-    // stones of two neighbouring wall pieces, meeting at their joint with a sliver
-    // of each lying on the other, in one plane (docs/facts/wall-art.md). The
-    // original never draws those stones (`asDrawn` above), so that pair is
-    // gone. Other records still do, faces turned the same way: over the 61 maps,
-    // 101 pairs of records on 24 maps have triangles in one plane overlapping, a
-    // bridge's sections, a windmill's two sails, a house's wall and its roof
-    // (measured for #170, the stones dropped and faces one-sided). So the order
-    // stays.
-    //
-    // The original never minded, because it has no depth buffer to fight over: a
-    // PSX-style renderer sorts its polygons and draws them in that order, so the
-    // second of two coplanar faces simply lands on the first. Three.js keeps a
-    // z-buffer and `LessEqualDepth`, so at equal depth the LAST one drawn wins —
-    // and its opaque sort falls back to distance from the camera, which reorders
-    // the pair as the camera moves. That flip, once a frame, IS the flicker.
-    //
-    // `renderOrder` is the first key of that sort, ahead of the material and the
-    // distance, so one distinct value per record makes the order the map's own
-    // and fixes which face wins for good. It costs the material batching across
-    // props, which for a map's hundred-odd objects is nothing.
-    mesh.renderOrder = object.id
+    // **WHEN IT IS DRAWN SAYS WHICH OF TWO FACES IN ONE PLANE SHOWS**, and the
+    // original's sort list says when (three/sortList.ts). Records do have such
+    // faces turned the same way: a bridge's sections, a windmill's two sails, a
+    // house's wall and its roof (docs/facts/prop-order.md). Left to three's own
+    // opaque sort, which falls back to each model's distance, the winner would
+    // flip as the camera moves. Play: "дом имеет мерцающие текстуры."
+    sorted.file(mesh)
     group.add(mesh)
     placed++
   }
+  const records = [...byId.values()]
+  for (const [one, other] of sharingAPlane(records)) lift.tie(records[one], records[other])
 
   return {
     group,
+    sorted,
+    order(camera) {
+      sorted.order(camera)
+      lift.settle()
+      // A faded record is in the transparent queue, after its depth mask.
+      for (const id of dim) {
+        const mesh = byId.get(id)
+        if (mesh) mesh.renderOrder = FADE_ART_ORDER
+      }
+    },
     placed,
     take(id) {
       const mesh = byId.get(id)
       if (!mesh) return
       group.remove(mesh)
+      sorted.remove(mesh)
+      lift.remove(mesh)
       byId.delete(id)
     },
     show(id, visible) {
@@ -340,9 +351,9 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
       // (0x4AA215).
       mesh.position.set(at.x, at.y, at.z)
       mesh.scale.setScalar(MODEL_SCALE)
-      // Its own slot in the draw order, past every record's — the flicker fix
-      // above.
-      mesh.renderOrder = id
+      // After every record, and after what was made before it (0x4A7DB0
+      // appends, objects/load-order.md § So).
+      sorted.file(mesh)
       byId.set(id, mesh)
       restingY.set(id, at.y)
       group.add(mesh)
@@ -362,8 +373,6 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
         const solid = mesh && built.get(lookOf(id, mesh.name))
         if (mesh && solid) {
           mesh.material = solid.materials
-          // Back to the record's own slot in the draw order — the flicker fix.
-          mesh.renderOrder = id
           const mask = maskById.get(id)
           if (mask) mask.visible = false
         }
@@ -374,7 +383,6 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
         const ghost = mesh && ghostOf(lookOf(id, mesh.name))
         if (!mesh || !ghost) continue
         mesh.material = ghost
-        mesh.renderOrder = FADE_ART_ORDER
         let mask = maskById.get(id)
         if (!mask) {
           const materials = maskOf(lookOf(id, mesh.name))

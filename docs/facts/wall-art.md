@@ -107,20 +107,21 @@ every shipped map's `.POG`, `.MAD` and `.mtd`. The paint check is
   hides). So smoke, a flame or a ring in front of a fir is drawn after the fir
   and lands on it.
 
-- `[gap]` **The remake's order, not the exe's**, owned by
+  The props are drawn so among each other ([prop-order.md](prop-order.md)).
+
+- `[gap]` **The rest is in the remake's order, not the exe's**, owned by
   [#1133](https://github.com/senyaak/pigs-of-worldwar/issues/1133), which
-  builds the far-to-near order above: every model's faces are drawn in
-  three's opaque pass, the see-through ones blended there, and in the map's
-  record order for the props (the fixed order of `three/props.ts`); within
-  one record its see-through faces after its opaque ones (`opaqueOrder` in
-  `three/drawOrder.ts`, on the battle's renderer, `three/scene.ts`). What is
+  builds the far-to-near order above for it: every model's faces are drawn in
+  three's opaque pass, the see-through ones blended there, the props after
+  every other model; within one model its see-through faces after its opaque
+  ones (`opaqueOrder` in `three/drawOrder.ts`, on the battle's renderer,
+  `three/scene.ts`). What is
   blended and writes no depth — the effects' puffs, rings and trails — is
   drawn after all of it, in three's transparent pass, so it lands over a fir
   in front of which it stands, as in the original. (The water grid is drawn
   before all of it, as the exe's is: [water.md](water.md).) Where the two orders
-  part: the original draws a nearer model's soft edge over a farther model or
-  puff already down; the remake draws records in map order and puffs last, so
-  a farther record drawn after a nearer one, or a puff behind a fir, is cut
+  part: the original draws a nearer model's soft edge over a farther puff
+  already down; the remake draws the puffs last, so a puff behind a fir is cut
   where the nearer soft edge wrote its depth (alpha 8/255 and up), and what
   was drawn before shows there instead. Specs `unit/drawOrder.spec.ts` (three's own
   render list) and `e2e/002/model-filter-paint.spec.ts` R3 (a fire-rain
@@ -139,7 +140,7 @@ every shipped map's `.POG`, `.MAD` and `.mtd`. The paint check is
 
 - `[measured]` **The two earlier suspects were measured and are not it.** Swapping
   every record's draw order moved 2 to 235 pixels, all of them the stones' fin
-  below, and the order is fixed for good, so nothing moves in play. Turning off
+  below. Turning off
   minification's filtering moves no pixel at a joint: the change is on the wall tops,
   seen edge-on, and at close range it is 0 or 1 pixels. There is no atlas for a UV
   edge to bleed across here either: each TIM is its own texture, clamped.
