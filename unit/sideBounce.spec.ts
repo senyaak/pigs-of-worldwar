@@ -19,6 +19,7 @@ import { PIG_HALF } from '../src/lib/game/pigBox'
 import { WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { MapObject } from '../src/lib/formats/pog'
+import { acrossTo, downTo } from './airFixture'
 import { terrain } from './fixture'
 
 const STILL = { walk: 0, turn: 0, jump: false }
@@ -64,6 +65,10 @@ function thrown(ground: TerrainQuery, at: { x: number; y: number; z: number }, v
   return state
 }
 
+/** The throw whose first frame ENDS on `v`, which is what a contact in it is answered
+ * with (unit/airFixture.ts). */
+const arriving = (v: Velocity): Velocity => ({ x: acrossTo(v.x), y: downTo(v.y), z: acrossTo(v.z) })
+
 /** Its velocity now, exe units a frame. */
 const speedOf = (state: LocomotionState): Velocity => {
   const a = state.airborne
@@ -72,7 +77,7 @@ const speedOf = (state: LocomotionState): Velocity => {
   return { x: a.vx * FRAME_SECONDS, y: a.vy * FRAME_SECONDS, z: a.vz * FRAME_SECONDS }
 }
 
-/** One short step, so gravity and the drag move the numbers by a hair. */
+/** One short step, of a pig already at the face. */
 const HAIR = 1 / 600
 
 const fixed = (pair: Bounciness): [number, number] => [Math.round(pair.friction * FIXED), Math.round(pair.restitution * FIXED)]
@@ -85,7 +90,7 @@ test('R1 #771: a pig thrown into a crate’s side comes back off it at 0.42 of i
   // exe: movement/pig-contact.md, 0x411652..0x4116AF — a body at rest is met with
   // the pig's own pair squared, 0.65² = 0.4225 back along the face's normal; the
   // note's own row, 100 in and 100 along: 42.2 back and 91.1 along.
-  const pig = thrown(FLAT, { x: beside(-256) - 1, y: -100, z: 0 }, { x: 100, y: 0, z: 100 }, field)
+  const pig = thrown(FLAT, { x: beside(-256) - 1, y: -100, z: 0 }, arriving({ x: 100, y: 0, z: 100 }), field)
   updateLocomotion(pig, FLAT, STILL, HAIR, field)
   const out = speedOf(pig)
   expect(out.x).toBeCloseTo(-42.2, 0)
@@ -94,8 +99,12 @@ test('R1 #771: a pig thrown into a crate’s side comes back off it at 0.42 of i
   expect(pig.x).toBeLessThanOrEqual(beside(-256))
   expect(pig.x).toBeCloseTo(beside(-256), 0)
   expect(JSON.stringify(field.obstacles)).toBe(before)
-  // …and goes on off it: away from the face, frame after frame.
+  // …and goes on off it: away from the face, frame after frame. The answer moves it
+  // from the next frame on (0x4166A0: the contacts come after the move), so the rest of
+  // this one is along the face.
   const x = pig.x
+  updateLocomotion(pig, FLAT, STILL, FRAME_SECONDS - HAIR, field)
+  expect(pig.x).toBeCloseTo(x, 6)
   updateLocomotion(pig, FLAT, STILL, FRAME_SECONDS, field)
   expect(pig.x).toBeLessThan(x - 35)
 })
@@ -104,7 +113,7 @@ test('R1 #771: a building’s side answers with the building’s own pair', { ta
   // exe: movement/pig-contact.md, 0x412070, 0x43F339..0x43F356 — 0.6 / 0.4: 26.0
   // back and 81.1 along, the note's row.
   const field = new ObstacleField([record('PILLBOX')])
-  const pig = thrown(FLAT, { x: beside(-256) - 1, y: -100, z: 0 }, { x: 100, y: 0, z: 100 }, field)
+  const pig = thrown(FLAT, { x: beside(-256) - 1, y: -100, z: 0 }, arriving({ x: 100, y: 0, z: 100 }), field)
   updateLocomotion(pig, FLAT, STILL, HAIR, field)
   const out = speedOf(pig)
   expect(out.x).toBeCloseTo(-26.0, 0)
@@ -120,7 +129,7 @@ test('R1 #771: a crate turned 45° throws the pig off along its own face', { tag
   const field = new ObstacleField([record('CRATE1', { turn: Math.PI / 4 })])
   const face = 256 / Math.SQRT2
   const reach = PIG_HALF[0] // the pig's corner, (80, 80), is the part that touches
-  const pig = thrown(FLAT, { x: -face - reach - 1, y: -100, z: -face - reach }, { x: 100, y: 0, z: 0 }, field)
+  const pig = thrown(FLAT, { x: -face - reach - 1, y: -100, z: -face - reach }, arriving({ x: 100, y: 0, z: 0 }), field)
   updateLocomotion(pig, FLAT, STILL, HAIR, field)
   const out = speedOf(pig)
   expect((-out.x - out.z) / Math.SQRT2, 'out along the face’s normal').toBeCloseTo(29.9, 0)
@@ -182,7 +191,8 @@ test('rising past the edge of a crate’s top the pig goes on over it; coming do
   const up = thrown(FLAT, { x: beside(-256) - 1, y: top + 10, z: 0 }, { x: 60, y: -60, z: 0 }, field)
   updateLocomotion(up, FLAT, STILL, FRAME_SECONDS, field)
   expect(speedOf(up).x, 'carried on over').toBeGreaterThan(50)
-  expect(up.x).toBeCloseTo(beside(-256) - 1 + 60, 6)
+  // exe: 0x410DF3..0x410F0F — a frame's move is the speed less its 128th.
+  expect(up.x).toBeCloseTo(beside(-256) - 1 + (60 * 127) / 128, 6)
   expect(up.impact, 'nothing landed on').toBeNull()
   // exe: 0x479B04..0x479B1A, 0x4777E2 — that face looking up is a landing: the
   // object's top, its thud and all.
@@ -197,7 +207,7 @@ test('a pig thrown up under an overhang comes back down off its underside', { ta
   // exe: movement/box-box.md, 0x403320 — the hit box's lower face, its normal
   // down; met at rest, 0.4225 of the rise comes back (0x411662..0x41167C).
   const eaves = new ObstacleField([record('CRATE1', { lift: 600 })])
-  const pig = thrown(FLAT, { x: 0, y: -(600 - PIG_HEIGHT) + 1, z: 0 }, { x: 0, y: -100, z: 0 }, eaves)
+  const pig = thrown(FLAT, { x: 0, y: -(600 - PIG_HEIGHT) + 1, z: 0 }, arriving({ x: 0, y: -100, z: 0 }), eaves)
   updateLocomotion(pig, FLAT, STILL, HAIR, eaves)
   expect(speedOf(pig).y).toBeCloseTo(42.2, 0)
   expect(pig.y - PIG_HEIGHT, 'its head is under it').toBeGreaterThanOrEqual(-600)

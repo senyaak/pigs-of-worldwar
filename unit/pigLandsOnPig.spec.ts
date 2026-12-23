@@ -18,7 +18,7 @@ import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { ANIM, DRAG_TAU, FALL_TAU, GRAVITY } from '../src/lib/game/locomotion'
+import { ANIM } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { WORLD_LIMIT } from '../src/lib/game/terrain'
 import { terrain, terrainBlocks } from './fixture'
@@ -32,8 +32,10 @@ const flat = (): number => 0
 const HEAD = -320
 /** One axis of 64 a frame at 45 degrees (0x477842: 0x40, 0x200). */
 const LEG = fromExeSpeed(64) * Math.SQRT1_2
-/** The way up that one step of the air takes to nothing: level where it ends. */
-const LEVEL_IN_A_STEP = (-GRAVITY * STEP_SECONDS) / (1 - STEP_SECONDS * (1 / FALL_TAU + 1 / DRAG_TAU))
+/** The way up that one frame of the air takes to nothing: level where it ends, which is
+ * what a contact in it is answered with (0x4166A0): the pull is 10, and the drags leave
+ * 123 of 128 (0x40A950, 0x410DF3). */
+const LEVEL_IN_A_FRAME = -fromExeSpeed(10) / (123 / 128)
 /** A slam on an object, the fall's own charge at 250: 635 of 128ths (0x477713). */
 const SLAM = 635 / 128
 /** The most the throw turns the pig round: `rand() & 0xFF` of a 4096 turn (0x477828). */
@@ -267,7 +269,9 @@ test.describe('R3 a thrown pig that comes down on a head', () => {
 test.describe('R4 a side', () => {
   /** `pig` flying at `speed` a frame along +z into the back of `into`. */
   const into = (scene: Scene, pig: Pig, met: Pig, speed: number, up = 0): LocomotionState => {
-    pig.position = { x: met.position.x, y: -120, z: met.position.z - 200 }
+    // Lower for one going up: a frame's first move is its whole speed (0x410DF3), and
+    // it is the side that is to be met, not the top.
+    pig.position = { x: met.position.x, y: up > 0 ? -40 : -120, z: met.position.z - 200 }
     scene.engine.battle.fling(pig, { vx: 0, vy: -fromExeSpeed(up), vz: fromExeSpeed(speed) }, false, false, { ...pig.position })
     scene.heard.length = 0
     return scene.flight(pig)
@@ -325,7 +329,7 @@ test.describe('R4 a side', () => {
     const health = [one.health, two.health]
     const state = into(scene, two, one, 300)
     if (state.airborne === null) throw new Error('it is not in the air')
-    state.airborne.vy = LEVEL_IN_A_STEP
+    state.airborne.vy = LEVEL_IN_A_FRAME
     scene.step()
     expect(state.airborne.vz, 'it came back off it').toBeLessThan(0)
     expect(Math.abs(state.airborne.vy), 'it was level').toBe(0)
