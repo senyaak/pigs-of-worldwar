@@ -217,7 +217,7 @@ export function initBattle(
     // TURN means: take SKIP TURN in hand, then use it. It is not the menu applying
     // a skill on being chosen — the menu still only hands it over — it is the
     // remake's own shortcut for both halves (lib/game/controls.ts).
-    controller.press('endTurn')
+    controller.tap('endTurn')
     controller.tap('fire')
   })
 

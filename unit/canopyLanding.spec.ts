@@ -107,7 +107,7 @@ test('R1 landed on an object, the canopy\'s landing ends in the lift', { tag: '@
   // The frame it lands in: 1 over the top, and coming down.
   pig.position = { ...AT, y: -301 }
   const drop: DropState = { y: -301, vy: 100, chute: true, landed: false }
-  const end = descendPig(drop, canopyOver(flat, { bodies }), pig, pig.position, FRAME_SECONDS)
+  const end = descendPig(drop, canopyOver(flat, { bodies }), pig, FRAME_SECONDS)
   // exe: parachute/object-landing.md § Landed, 0x4718B1 — the lift, three
   // steps of 32 to clear the 80.
   expect(end).toEqual({ touchdown: Touchdown.Object })

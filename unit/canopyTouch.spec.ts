@@ -25,7 +25,8 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { MAX_SLOTS, amountOf, give } from '../src/lib/game/inventory'
 import { ANIM } from '../src/lib/game/locomotion'
-import { obstacleOf } from '../src/lib/game/obstacles'
+import { obstacleOf, topAt } from '../src/lib/game/obstacles'
+import type { Obstacle } from '../src/lib/game/obstacles'
 import { DropLift } from '../src/lib/game/parachute'
 import type { DropState } from '../src/lib/game/parachute'
 import type { Point } from '../src/lib/game/pose'
@@ -86,10 +87,9 @@ const drop = (pig: Pig, on: Standing, over: Partial<CanopyWorld> = {}): Heard =>
  * `to` from beside it: one frame, and what it came to. */
 const driftInto = (pig: Pig, to: { x: number; z: number }, up: number, on: Standing, over: Partial<CanopyWorld> = {}) => {
   const { heard, world, emit } = hearing(on, over)
-  const was = { x: to.x - 20, y: -up, z: to.z }
   const fall: DropState = { y: -up, vy: 120, chute: true, landed: false }
-  pig.position = { ...was, x: to.x }
-  const end: CanopyEnd | null = descendPig(fall, world, pig, was, FRAME_SECONDS)
+  pig.position = { x: to.x, y: -up, z: to.z }
+  const end: CanopyEnd | null = descendPig(fall, world, pig, FRAME_SECONDS)
   if (end !== null) touchDown(pig, end, true, world, emit)
   return { end, heard, vy: fall.vy }
 }
@@ -123,24 +123,30 @@ for (const { what, name } of LOOKS) {
 test('R1 R2 the face is asked how far up it looks: 0.65 of it, a 45° ramp passing', { tag: '@nodata' }, () => {
   // exe: parachute/object-landing.md § The gate, the float at 0x4BD344.
   expect(LANDS_ON).toBe(0.65)
-  /** A slope climbing `rise` over 512. */
-  const ramp = (rise: number): CanopyBody => ({
-    kind: CanopyBodyKind.Object,
-    box: { id: 1, ...AT, top: -rise, bottom: 0, halfX: 256, halfZ: 256, turn: 0, sloped: true },
-    moving: false,
-    pickup: false
+  /** BRID2_S's plank, 512 along its slope, 16 thick and 724 across it (exe:
+   * 0x4AAED8..0x4AAF3E), its middle 256 up, turned `units` of 4096 about its z. */
+  const plank = (units: number): Obstacle => ({
+    id: 1,
+    ...AT,
+    top: -264,
+    bottom: -248,
+    halfX: 256,
+    halfZ: 362,
+    turn: 0,
+    sloped: true,
+    tilt: { pitch: -units, roll: 0 }
   })
-  /** The pig down onto the middle of it, from 4 over it to 4 into it. */
-  const onto = (rise: number): CanopyTouch | null =>
-    touchOf(ramp(rise), { ...AT, y: -rise / 2 - 4 }, { ...AT, y: -rise / 2 + 4 })
-  // The 45° pieces look up by cos 45° = 0.707; one that climbs 615 over its 512
-  // by 0.64.
+  const ramp = (units: number): CanopyBody => ({ kind: CanopyBodyKind.Object, box: plank(units), moving: false, pickup: false })
+  /** The pig down onto the middle of it, 4 into it. */
+  const onto = (units: number): CanopyTouch | null =>
+    touchOf(ramp(units), { ...AT, y: topAt(plank(units), AT.x, AT.z) + 4 })
+  // The 45° pieces, 512 of 4096, look up by cos 45° = 0.707; one of 50.2° by
+  // 0.64.
   expect(onto(512)).toBe(CanopyTouch.Landed)
-  expect(onto(615)).toBe(CanopyTouch.Lost)
-  // …and in under its high end there is only its side.
-  expect(touchOf(ramp(512), { x: AT.x + 270, y: -100, z: AT.z }, { x: AT.x + 200, y: -100, z: AT.z })).toBe(
-    CanopyTouch.Lost
-  )
+  expect(onto(571)).toBe(CanopyTouch.Lost)
+  // …and over its foot, a pig that comes down in front of the plank and drifts
+  // up against its underside meets no face that looks up.
+  expect(touchOf(ramp(512), { x: AT.x + 100, y: 0, z: AT.z })).toBe(CanopyTouch.Lost)
 })
 
 test('R2 WHEN it meets a side THEN the canopy is lost and it falls on as a thrown pig, at the speed it had', { tag: '@nodata' }, () => {

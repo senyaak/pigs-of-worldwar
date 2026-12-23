@@ -702,6 +702,20 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/boxContact.ts`, pinned by `unit/boxContact.spec.ts`. The value a
   patch would take: the point where the line passes the face it was tested
   against. No patch is written.
+- **A ramp's, a step's or a roof's box has its length and its width exchanged.**
+  The arm that turns a tilted piece's body resizes its box to a plank in the
+  slope's plane, and hands the piece's width (field 8) to the body's x, which the
+  turn has just laid along the slope, and the slope's length, the whole of
+  `hypot(field 9, field 10)`, to its z, across it (0x4AAED8..0x4AAF3E; the arm for
+  a body with no box yet the same, 0x4AAD0D..0x4AAD50). So CAMP's `BRID2_S` has
+  a box 512 along its 724 of slope and 724 across its 512 of width: the slope's
+  two ends are bare and the box sticks out 106 past each side. A step 256 wide has
+  only the middle of its slope, from 171 over its foot, and cannot be walked up.
+  Source: `objects/ramps.md` § The tilted piece's box; #393. Built as the exe has
+  it: `plankOf` in `lib/game/ramps.ts`, pinned by `unit/ramps.spec.ts` and
+  `unit/plank.spec.ts` ([bridges-and-ramps.md](bridges-and-ramps.md)). The value a
+  patch would take: the same two sizes, each on the other's axis. No patch is
+  written.
 - **The emitter's puffs drift mirrored.** The puff emitter 0x4754F0 builds
   each effect at the yaw `0x1000 − h` plus its arm's add, where `h` is the
   pig's heading (0x47552B..0x475535); a direction that turned with the pig
@@ -739,6 +753,24 @@ and a mistake in it stops it. The remake handles every defect the same way
   Built as the exe has it: `MenuPad` in `lib/game/menuPad.ts`, pinned by
   `unit/menuPad.spec.ts` R3 and `e2e/001/pad-menus.spec.ts`
   ([input.md](input.md) § The joystick in the menus). No patch is written.
+- **The menus' joystick has PAUSE and word 15 the wrong way round.** The
+  front end's own controller sets JOY BUTTON 10 on PAUSE and JOY BUTTON 9 on
+  the word with no name, 15 (0x45DDD8, 0x45DDE1), where the bindings in force
+  have 9 on PAUSE and 10 on 15 (0x482417, 0x482420). It keeps them after a cold
+  start and after entry mode 3, the way back from DEMO MODE, which the shipped
+  game never plays (`[host+0x488]`, 0x47E817..0x47E821), until a battle
+  (0x42702C, 0x4271AA), a button bound on CONTROLLER SETUP (0x42E2FD) or a LOAD
+  with nothing rebound (0x42C4D8) gives it the ones in force. The controller of the
+  films and the results page, `[0x520888]`, keeps them always (built at
+  0x45D326, 0x47E4CC, 0x47F553). Nobody can see it: the menus ask neither word
+  for anything, and either button only holds off the next press
+  (0x418376..0x4183EF); a film ends on any bit (0x480870); the results page asks
+  FIRE and ACTION alone (0x48526D, 0x485291). A battle's controllers get the right ones
+  (0x485B72, 0x485CFE). Source: `frontend/control-bindings.md`; #802. Built as
+  the exe has it: `CONTROLLER_PAD_DEFAULTS` in `lib/game/controlBindings.ts`,
+  pinned by `unit/battlePad.spec.ts` R3 ([input.md](input.md) § The joystick in
+  the menus). The masks a patch would write are 0x0100 and 0x0200. None is
+  written.
 - **The joystick ignores the lobby's typing lock.** While a line is typed on
   NETWORK: PLAYERS, or an address on NETWORK: CONNECT, the window keeps every
   key from the menu (0x47EC1B, 0x47EC0A); the joystick's poll asks neither flag

@@ -107,6 +107,57 @@ export function turnedBox(centre: Vec, turn: number, tilt: HullTilt, half: reado
   }
 }
 
+/** The part of a polygon on the `side` side (−1 below, 1 above) of `at` along a
+ * world axis. */
+function cutAt(polygon: readonly Vec[], axis: 'x' | 'z', side: -1 | 1, at: number): Vec[] {
+  const inside = (p: Vec): boolean => (p[axis] - at) * side >= 0
+  return polygon.flatMap((p, i) => {
+    const q = polygon[(i + 1) % polygon.length]
+    const kept = inside(p) ? [p] : []
+    if (inside(p) === inside(q)) return kept
+    const t = (at - p[axis]) / (q[axis] - p[axis])
+    return [...kept, { x: p.x + t * (q.x - p.x), y: p.y + t * (q.y - p.y), z: p.z + t * (q.z - p.z) }]
+  })
+}
+
+/** The four corners of a box's face on the `side` of its axis `k`, in order
+ * round it. */
+function faceCorners(box: Oriented, k: 0 | 1 | 2, side: -1 | 1): Vec[] {
+  const [u, v] = [(k + 1) % 3, (k + 2) % 3]
+  const corner = (su: number, sv: number): Vec => {
+    const at = (pick: keyof Vec): number =>
+      box.centre[pick] +
+      side * box.half[k] * box.axes[k][pick] +
+      su * box.half[u] * box.axes[u][pick] +
+      sv * box.half[v] * box.axes[v][pick]
+    return { x: at('x'), y: at('y'), z: at('z') }
+  }
+  return [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)]
+}
+
+/**
+ * The highest a box reaches (Y-down: the least y) over the upright rectangle
+ * `half` either side of `at` along the world's x and z, or null when no part of
+ * it is over that rectangle: the highest corner of what the rectangle cuts out
+ * of the box's faces that look up. An upright box of that footprint, let down
+ * on this one, comes to rest there.
+ */
+export function highestOver(box: Oriented, at: Pick<Vec, 'x' | 'z'>, half: Pick<Vec, 'x' | 'z'>): number | null {
+  let highest: number | null = null
+  for (const k of [0, 1, 2] as const) {
+    // The one of the pair that looks up, −y; a pair that stands upright has none.
+    const { y } = box.axes[k]
+    if (y === 0) continue
+    let part = faceCorners(box, k, y < 0 ? 1 : -1)
+    for (const axis of ['x', 'z'] as const) {
+      part = cutAt(part, axis, 1, at[axis] - half[axis])
+      part = cutAt(part, axis, -1, at[axis] + half[axis])
+    }
+    for (const point of part) if (highest === null || point.y < highest) highest = point.y
+  }
+  return highest
+}
+
 /** Directions closer to square with an axis than this cross no slab of it. */
 const ALONG_FACE = 1e-12
 

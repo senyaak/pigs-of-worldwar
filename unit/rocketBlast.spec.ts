@@ -13,7 +13,6 @@
 import { test, expect } from '@playwright/test'
 
 import { createBullets } from '../src/lib/game/bullets'
-import { ObstacleField } from '../src/lib/game/obstacles'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import type { Target } from '../src/lib/game/targets'
@@ -24,7 +23,7 @@ import { createEffectField } from '../src/lib/game/effectField'
 import { ROCKET_EFFECT } from '../src/lib/game/effects'
 import { GIB_BELOW } from '../src/lib/game/health'
 import { terrain } from './fixture'
-import { standInBox } from './standInBox'
+import { standInBox, standInField } from './standInBox'
 
 /** exe: weapons/missiles/rows.md — skill 15's record +0x10 is id 434, kind 46. */
 const ROCKET = 15
@@ -78,7 +77,7 @@ function fireRocket(
       present: () => true,
       training: false,
       query: terrain(() => 0),
-      obstacles: new ObstacleField([]),
+      obstacles: standInField(targets),
       mines: { tread: () => false },
       pose: { boneToWorld: () => ({ x: 0, y: -160, z: 0 }) },
       random: () => 0.5,
