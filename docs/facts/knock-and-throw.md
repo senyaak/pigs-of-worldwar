@@ -39,6 +39,17 @@
 - `[exe]` **Two pigs that touch are a contact every frame of 40 ms**, not once as they
   meet (0x407880), and a contact moves neither: they overlap until their speed parts
   them.
+- `[exe]` **Two thrown pigs that touch each other land as one alone does.** The same
+  sweep that finds the pigs asks the ground last, every frame a pig is up (0x416896,
+  0x4076E6), and its contact is taken first (0x409D24..0x409D37). Two that do not close
+  leave each other's speed alone (0x411E94..0x411EA3), so on free ground each arrives
+  under 25 and settles (0x4711D8, 0x471350), a dead one too. The exe has no hang here.
+  In the remake a contact therefore never cuts a frame of the flight short (`knock` in
+  `lib/game/locomotion.ts`; #1736, R7 of `unit/pigLandsOnPig.spec.ts`).
+- `[gap]` **Each flight counts its frames from its own launch**, at the engine's sixtieth,
+  where the exe steps every body in one frame (0x4167DD..0x4168CE). So two pigs thrown
+  at different steps meet partway through a frame of each, and the impulse turns the
+  rest of that frame's move; the exe moves them by it from the next frame.
 - `[exe]` **A bullet's knock is an add along the round's own line — and
   pellets STACK.** `Pig::HitByProjectile` ADDS (0x4A9260 fadds at
   0x4A9386..0x4A939E, never sets) 48 along the projectile's own launch pitch
