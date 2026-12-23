@@ -177,8 +177,9 @@ test.describe('R1 a jump or a plain fall that comes down on a head', () => {
     const scene = battle()
     const { one, two } = scene
     const stood = { ...one.position }
-    over(scene, two, one, { down: 100, falling: true, heading: 1 })
-    scene.until(() => scene.throws(two).length > 0, 'it was thrown off')
+    over(scene, two, one, { above: 1, down: 100, falling: true, heading: 1 })
+    // The first touch, not a slower one after a bounce.
+    scene.step()
     // exe: 0x4775B7 — the plain arm never asks whether it came to rest.
     expectThrownOff(scene, two, 1)
     expectUnmoved(scene, one, stood)
@@ -253,7 +254,8 @@ test.describe('R3 a thrown pig that comes down on a head', () => {
     engine.battle.fling(two, { vx: 0, vy: fromExeSpeed(5), vz: 0 })
     until(() => (engine.tumbles.flight(two)?.getUp ?? 0) > 0, 'it is getting up')
     over(scene, two, one, { above: 1, down: 60 })
-    until(() => scene.throws(two).length > 0 || two.position.y < HEAD - 40, 'it met the head')
+    // The first touch, not a slower one after a bounce.
+    scene.step()
     // exe: 0x4777F3 — `[pig+0x21D]`, still up from the settle before (0x471517).
     expectThrownOff(scene, two, 0)
     expect(scene.blows(one)).toEqual([1])
