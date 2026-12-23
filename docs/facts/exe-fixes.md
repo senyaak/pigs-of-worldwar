@@ -964,6 +964,17 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/targetPick.ts`; pinned by `unit/lostTurnCorpse.spec.ts` and
   `e2e/002/freeze.spec.ts` ([computer-target.md](computer-target.md),
   [remains.md](remains.md)). No patch is written.
+- **A dead pig is knocked up alive.** The knockdown 0x470C70 writes state 5 over
+  whatever the pig was in, and no caller of it asks whether the pig is dead: a
+  blade reaches one lying or dying (0x475C05..0x475C29), a round and a hull one
+  still lying. `TakeDamage` refuses it (0x467AC9..0x467AE4), and it lands standing
+  at no points, to be killed a second time, and counted a second time, by the pass at the
+  turn's end (0x467EF2..0x467F03). A MEDIC DART gives it forty points on the way
+  (0x467FD0), and it lives. Source: `damage/blade-on-corpse.md`,
+  `damage/dying-body.md`; #850. Built as the exe has it: `lib/game/revival.ts`
+  and its callers in `lib/game/strikes.ts`, `lib/game/bullets.ts`,
+  `lib/game/ram.ts` ([remains.md](remains.md) § A dead pig knocked up); pinned by
+  `unit/deadKnockedUp.spec.ts`. No patch is written.
 - **A ball resting on a box's far edge is weighed as if it covered the whole
   face.** The face routine of the box-against-sphere test cuts the ball's square
   to the face on four sides, and the lower one along the face's first axis is

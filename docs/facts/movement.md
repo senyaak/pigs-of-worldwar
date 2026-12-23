@@ -130,8 +130,10 @@
   (0x471600); a landing the wall throws back out does not settle, so the
   halved spin flies on. A grenade under the trotters gives 346, about 30° a
   frame. A blade's, a bullet's or a wall's throw has none, an airship's drop
-  turns only after its first touch, and a corpse a blast pushes is not spun:
-  in the exe a dead pig never flies, and only the flying arm turns it. The camera on a thrown pig aims at where it is, never at
+  turns only after its first touch. A corpse a blast pushes takes the spin and
+  is not seen to turn: it is in state 6, and only the flying arm turns a pig. It
+  shows when something gets that corpse up ([remains.md](remains.md) § A dead
+  pig knocked up). The camera on a thrown pig aims at where it is, never at
   its facing (`weapons/fire/shot-camera-modes.md`, 0x4A11E0;
   `weapons/fire/follow-camera.md`, 0x4A1764), so the spin turns no camera.
 - `[exe]` **A pig in the air bounces off an object's side**
