@@ -19,13 +19,12 @@
 //   lifted centre to it (`weapons/fire/static-contact-response.md` § Where it
 //   runs; `weapons/fire/bazooka-after-skim.md` § The box is lifted onto the
 //   surface).
-// - The corner walk also ends at the first corner outside ±16384 (0x40E7AA,
-//   movement/pig-ground-step.md § The corner walk's end). A projectile never
-//   takes that arm: its update finishes it once its centre is past ±15871
-//   (0x436044..0x43614C, weapons/fire/bazooka-after-skim.md § What ends it),
-//   and the farthest a box kind's corner reaches from its centre is the BIG
-//   GUN's shell's 183.8 (weapons/fire/collider-by-kind.md § Every kind), so
-//   every corner it has is inside ±16055. Not built.
+// - The corner walk also ends at the first corner outside −16384..16383
+//   (0x40E7AA, movement/pig-ground-step.md § The corner walk's end), so what
+//   comes after it in the order is never asked: a defect of the exe's, built as
+//   it has it (docs/facts/exe-fixes.md). A bazooka's rocket at 499 a frame can
+//   be that far out on the one frame that takes it over the map's edge
+//   (lib/game/lobs.ts, `overTheEdge`).
 //
 // The box's axes are the exe's columns mirrored into Y-down, as `flightAxes`
 // and `birthAxes` give them (lib/game/projectileBody.ts). "Whole" is
@@ -50,7 +49,8 @@ export interface BoxOnGround {
   lever: Vec
 }
 
-/** The corners' signs on the box's own (x, y, z) (0x405810). */
+/** The corners' signs on the box's own (x, y, z), its y up, in the exe's order
+ * (0x405810): the bottom face first. */
 const CORNERS: readonly (readonly [number, number, number])[] = [
   [-1, -1, -1],
   [-1, -1, 1],
@@ -73,14 +73,28 @@ const corner = (box: Oriented, signs: readonly [number, number, number]): Vec =>
   }
 }
 
+/** Which way up the box's own y is: 1 for axes that are the exe's mirrored into
+ * Y-down (`flightAxes`, `birthAxes`), which come out left-handed; −1 for ones made
+ * by a turn in game space (`propBoxAt`, `hullBoxOf`), whose y is the exe's upside
+ * down. */
+const upOf = ([a, b, c]: Oriented['axes']): 1 | -1 =>
+  a.x * (b.y * c.z - b.z * c.y) + a.y * (b.z * c.x - b.x * c.z) + a.z * (b.x * c.y - b.y * c.x) < 0 ? 1 : -1
+
+/** Whether a whole coordinate is on the map the corner walk samples (0x40E7AA). */
+const onMap = (whole: number): boolean => whole >= -16384 && whole < 16384
+
 /** One pass of the corner walk: the corners counted and the depth. */
 function count(box: Oriented, ground: GroundUnder): { counted: Vec[]; depth: number } {
   const counted: Vec[] = []
   let depth = 0
-  for (const signs of CORNERS) {
-    const at = corner(box, signs)
+  const up = upOf(box.axes)
+  for (const [sx, sy, sz] of CORNERS) {
+    const at = corner(box, [sx, sy * up, sz])
+    const x = Math.trunc(at.x)
+    const z = Math.trunc(at.z)
+    if (!onMap(x) || !onMap(z)) break
     // Y-up in the exe: the ground's height and the corner's.
-    const under = -ground(Math.trunc(at.x), Math.trunc(at.z))
+    const under = -ground(x, z)
     const height = -at.y
     if (under < Math.trunc(height)) continue
     counted.push(at)

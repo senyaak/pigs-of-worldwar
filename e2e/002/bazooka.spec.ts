@@ -163,11 +163,12 @@ test('it goes off the moment it touches the ground — no bounce, no wait', () =
   expect(heard.filter((one) => one.kind === 'fired')).toHaveLength(1)
 })
 
-test('…and a rocket SKIPS off water exactly as a grenade does', () => {
+test('…and a rocket SKIPS off water', () => {
   // Play, correcting a divergence this file used to carry: "ракеты скачат! как и
-  // гранаты! я про потонуть когда нельзя скакать!" There is no special case for
-  // a contact weapon on water — the same in-plane speed that skips a grenade
-  // skips a rocket, and only what cannot skip goes down.
+  // гранаты! я про потонуть когда нельзя скакать!" The same speed and slope that
+  // skip a grenade skip a rocket (0x437C74..0x437CC8), though it meets the water
+  // by its box (docs/facts/weapons/bazooka-on-water.md), and only what cannot
+  // skip goes down.
   const query = campQuery()
   let wet: { x: number; z: number } | null = null
   for (let x = -12000; x < 12000 && !wet; x += 256) {
