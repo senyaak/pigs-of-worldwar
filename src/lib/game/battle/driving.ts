@@ -2,7 +2,6 @@
 // crates collected and mines found underfoot.
 
 import { aimRadians } from '../aim'
-import { weaponLayer } from '../controls'
 import { offItsFeet } from '../doorway'
 import type { Pig } from '../game'
 import { winded } from '../exertion'
@@ -20,6 +19,7 @@ import { stepIntoWalkers } from './homeThrow'
 import { driveHull } from './hull'
 import { pigMayAct } from './mayAct'
 import { meetPigs } from './pigMeeting'
+import { dryInside } from './swimmer'
 import { committed } from './waits'
 import { walkGrantFor } from '../walkGrant'
 
@@ -163,26 +163,8 @@ export const drivePig = (
   // and regardless of what the ground said, which is what carries the pig into
   // the middle and back up out of it (lib/game/doorway.ts).
   glideOn(state, delta)
-  // **IN THE WATER THE WEAPON GOES AWAY.** Play: "в воде оружие убирается пока
-  // не вылезешь — у нас нет." Play's rule and NOT a reading: the holster proper
-  // is `Pig::HoldWeapon(0)` (0x469090, whose refusal prints "Forced holstering
-  // cos pig not in normal mode"), and none of its nine callers tests the water
-  // — nor does `Pig::MayAct`, nor anything else on the weapon path, which has
-  // no `IsInWater` call in it at all. So this is where play's word stands in
-  // for a read that came up empty.
-  //
-  // It is not put BACK: swimming out leaves the pig empty-handed and choosing
-  // again is the player's business, which is what "пока не вылезешь" asks for.
-  // A blow already in flight is left alone — clearing the hand mid-shot would
-  // strand the sequence that is holding the turn open.
-  //
-  // A WEAPON, and only a weapon: SKIP TURN and its neighbours go in the hands
-  // the same way but are not something a pig could drop in the water. None of
-  // them answers FIRE while the pig is in it — `Pig::MayAct` refuses every
-  // press there (0x467A88, lib/game/battle/firing.ts) — but one kept in hand
-  // is used the moment the pig is out.
-  const armed = ['melee', 'gun', 'lob', 'charge'].includes(weaponLayer(acting.holding))
-  if (state.loco.swimming && armed && !committed(core)) acting.holding = null
+  // A mount standing on water has its pig out of it (lib/game/battle/swimmer.ts).
+  if (indoors.holdsBody(acting)) dryInside(state.loco)
   // A pig going THROUGH a door is not being driven and is still MOVING: the
   // clip carries it, so its position follows `loco` for the whole of the glide.
   // Only one that is actually inside stops — it is not on the map at all then.

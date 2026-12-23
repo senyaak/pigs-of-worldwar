@@ -97,7 +97,8 @@ export const advanceHands = (
     state.readying = drawsAtOnce(core) ? 0 : drawSeconds(acting.holding, core.clips)
     if (state.readying > 0) anim.playOnce(acting, weapon.readyClip)
   }
-  state.readying = Math.max(0, state.readying - delta)
+  // …and the splash ends a draw at once, the weapon in the hand (0x4702B1..0x4702E9).
+  state.readying = state.loco.swimming ? 0 : Math.max(0, state.readying - delta)
 
   // The rifle camera follows the hand while the view is down the barrel
   // (lib/game/scopeEye.ts)…

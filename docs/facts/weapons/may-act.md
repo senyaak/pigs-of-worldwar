@@ -24,6 +24,27 @@ arms all ask that one answer.
     plays (0x467AA4, 0x467AAC).
 
   `unit/mayAct.spec.ts`, `unit/pressGate.spec.ts`, `e2e/002/may-act.spec.ts`.
+- `[exe]` **The water puts no weapon away.** None of the callers of the routine
+  that does, 0x469090, stands on a water arm
+  (`weapons/fire/weapon-in-hand-stamp.md`): a pig swims with whatever it held in
+  its hand, may not use it there (0x467A88), and has it when it climbs out, with
+  nothing to draw again. The splash (`water/splash.md`, 0x470190) ends a draw
+  under way at once with the weapon in the hand (0x4702B1..0x4702E9,
+  `lib/game/battle/hands.ts`) and takes the aim pose off the arms
+  (0x47030A..0x470313); the step ashore puts the pose back
+  (0x46BE1B..0x46BE63, `dressActing` in `lib/game/battle/dress.ts`). ACTION still
+  puts the weapon away in the water, in silence. What takes it out of a drowned
+  pig's hand is its dying clip's start, as on land (`damage/dying-body.md`,
+  0x46F711, 0x46F72D). `unit/armedInWater.spec.ts`,
+  `e2e/002/armed-in-water.spec.ts`.
+- `[exe]` **A pig in a mount that stands on water is not in the water**: it is in
+  state 3 or 4, whose update asks no ground (`objects/inside-update.md`,
+  0x46D74F..0x46D761), so it does not swim, keeps its weapon and may fire, an
+  AM_TANK's gun afloat among them. `lib/game/battle/swimmer.ts`,
+  `unit/armedInWater.spec.ts`.
+- `[gap]` **An empty-handed swimmer has a clip of its own in the exe**: 5 with a
+  model in the hand, 6 without (`water/splash.md`, 0x470289..0x4702A3). Here
+  every swimmer wears 5.
 - `[exe]` **The pause is not a test of ours**: the exe's first one is the game
   state 8 (0x467A1A), and here nothing presses, aims or thinks in the pause.
 - `[exe]` **A refused press is lost.** The key held through the refusal starts

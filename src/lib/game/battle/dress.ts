@@ -10,11 +10,12 @@ import { pickNow, standAbout } from '../idleCycle'
 import type { IdleCycleWorld } from '../idleCycle'
 import { isHero } from '../idlePick'
 import type { IdleFacts } from '../idlePick'
-import { ANIM, inWater } from '../locomotion'
+import { ANIM } from '../locomotion'
 import { weaponOf } from '../weapons'
 import type { Weapon } from '../weapons'
 import type { BattleCore } from './core'
 import { flinchCalm, flinchStand } from './flinch'
+import { swims } from './swimmer'
 
 /** One of the exe's `rand()`s, 0..0x7FFF, off the battle's own stream. */
 const rollOf =
@@ -106,7 +107,7 @@ export const startingBeat = (core: BattleCore, acting: Pig): boolean => {
 
 /** Everybody not being driven, dressed for where they are. */
 export const dressBystanders = (core: BattleCore, acting: Pig): void => {
-  const { query, anim, tumbles, walkHome, madRun, everyone } = core
+  const { anim, tumbles, walkHome, madRun, everyone } = core
   // The acting pig's flinch raiser, which its own update runs every frame
   // (0x46D54B, lib/game/flinch.ts).
   core.flinch.raise(acting, flinchCalm(core))
@@ -144,7 +145,7 @@ export const dressBystanders = (core: BattleCore, acting: Pig): void => {
     // on every frame until the end-of-turn beat (play: "он сначала стоит
     // долю секунды - затем плывёт"). Anybody else stands about, and the idle
     // picker says in what (lib/game/idleCycle.ts).
-    if (inWater(query, pig.position.x, pig.position.z, pig.position.y)) anim.setClip(pig, ANIM.SWIM)
+    if (swims(core, pig)) anim.setClip(pig, ANIM.SWIM)
     else idle(core, pig, acting)
     // Only the pig being driven holds its weapon up; the rest stand.
     anim.overlay(pig, -1, 0)
@@ -223,8 +224,14 @@ export const dressActing = (core: BattleCore, acting: Pig, weapon: Weapon): void
   }
 
   // And over the top of it, the arms: the weapon's aiming clip held at the
-  // frame its angle points at. A SECOND channel, not a replacement.
+  // frame its angle points at. A SECOND channel, not a replacement. The splash
+  // clears it (0x47030A..0x470313), so a swimmer's arms swim with the weapon in
+  // them, and the step off the water puts it back (0x46BE1B..0x46BE63).
   const holdingUp =
-    state.readying === 0 && !swings.swinging() && state.loco.airborne === null && scrubsPose(state.holding)
+    state.readying === 0 &&
+    !swings.swinging() &&
+    state.loco.airborne === null &&
+    !state.loco.swimming &&
+    scrubsPose(state.holding)
   anim.overlay(acting, holdingUp ? weapon.aimClip : -1, aimPhase(sights.angle()))
 }
