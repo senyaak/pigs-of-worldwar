@@ -402,6 +402,7 @@ test.describe('R3 in the air', () => {
       homing: { live: () => false },
       airships: { holding: () => false },
       hullWater: { holding: () => false },
+      buildings: { holding: () => false },
       walkHome: { waiting: () => 0 },
       pickupDamage: { counting: () => false },
       woken: { awake: () => 0, counting: () => false }

@@ -1,5 +1,5 @@
-// A BUILDING BROKEN — the blast that reaches it, the health it runs out of, the
-// pigs it puts out and the blast it goes up in.
+// A BUILDING BROKEN — the blast and the round that reach it, the health it runs
+// out of, the pigs it puts out and the blast it goes up in.
 //
 // `[exe]` `objects/buildings.md` § It takes blast damage, and it breaks, in the
 // disasm repo. The building class (vtable 0x4BC5D0) has its own contact handler,
@@ -11,7 +11,10 @@
 //
 // A blast meets the buildings in `lib/game/blast.ts` (`burst`), beside the pigs
 // and the scenery, through `BlastWorld.buildings`, which is this module's
-// `Wrecks`. The record's command, the art and the collision box are the battle's
+// `Wrecks`. A ROUND, or a fire-rain droplet, hurts one from its own side
+// (`Projectile::OnHit` 0x4381F0, `objects/building-hits.md`): `Wrecks.hurt`, and a
+// building that leaves with nothing goes on its next update
+// (lib/game/buildingWreck.ts). The record's command, the art and the collision box are the battle's
 // to take off, on the `wrecked` event (lib/game/battle/listeners.ts).
 //
 // Pure, and game space (Y-down) like the rest of lib/game.
@@ -19,6 +22,7 @@
 import type { MapObject } from '../formats/pog'
 import { buildingHealth, buildingKind } from './buildings'
 import type { Charge } from './blast'
+import type { Emit } from './events'
 import { blastReach } from './grenade'
 import type { Pig } from './game'
 import { isDead } from './health'
@@ -48,7 +52,8 @@ export interface Wreckable {
   x: number
   y: number
   z: number
-  /** What it has left, in points. */
+  /** What it has left, in points. Under one it is dead, and goes on its next
+   * update (`Wrecks.due`). */
   health: number
 }
 
@@ -223,6 +228,23 @@ export interface Wrecks {
   sheltered(pig: Pig): boolean
   /** Whether this blow on a building of this kind clangs (`ringsMetal`). */
   rings(kind: Wreckable['kind']): boolean
+  /**
+   * A round or a fire-rain droplet stopped in the building with this record id:
+   * TakeDamage with its row's whole damage, `amount` in 128ths. `[exe]` 0x43832D →
+   * 0x43F6C0 (`objects/building-hits.md`): no cut to points and no first hit's
+   * multiplier, the number over a point or more (0x43F6D1), and no clang, which
+   * is the blast's handler's. It tests nothing, so one already dead is hurt and
+   * shows its number too. An id that is no building's is passed by.
+   */
+  hurt(id: Wreckable['id'], amount: number): void
+  /** The buildings `hurt` has left with under a point, taken off `standing`:
+   * their update breaks them (lib/game/buildingWreck.ts). Called once a step, at
+   * its end. */
+  due(): Wreckable[]
+  /** Whether a round or a droplet hurt a building in the last step, for nothing
+   * too: its TakeDamage raises `[0x537FC0]` (0x43F78B), the first test of the
+   * waits (0x495288). */
+  holding(): boolean
   /** …and the ground vehicles, whose health is their own module's
    * (lib/game/hullDamage.ts): a blast reaches them beside the buildings. */
   hulls: Hulls
@@ -237,9 +259,34 @@ export interface Wrecks {
   finish(at: Pick<Wreckable, 'id' | 'x' | 'y' | 'z'>): void
 }
 
-export function createWrecks(parts: WreckParts): Wrecks {
+export function createWrecks(parts: WreckParts, emit: Emit): Wrecks {
+  const standing = wreckablesOf(parts.objects)
+  /** Whether `hurt` ran since the last `due`, and in the step that one ended. */
+  let struck = false
+  let held = false
   return {
-    standing: wreckablesOf(parts.objects),
+    standing,
+    hurt(id, amount) {
+      const building = standing.find((one) => one.id === id)
+      if (building === undefined) return
+      struck = true
+      building.health -= amount / UNIT
+      // Over 0x7F, a point or more (0x43F6D1).
+      if (amount >= UNIT) {
+        const { x, y, z } = building
+        emit({ kind: 'damaged', at: { x, y, z }, amount: amount / UNIT, structure: true })
+      }
+      // Under a point left is dead (0x43F7A8).
+      if (building.health < 1) building.health = 0
+    },
+    due() {
+      held = struck
+      struck = false
+      const out = standing.filter((one) => one.health < 1)
+      for (const one of out) standing.splice(standing.indexOf(one), 1)
+      return out
+    },
+    holding: () => held,
     collider: (building) => {
       const mount = parts.mounts().find((one) => one.id === building.id)
       if (mount === undefined) throw new Error(`wreck: building ${building.id} stands and is no mount`)

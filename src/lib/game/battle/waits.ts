@@ -130,6 +130,7 @@ export const settling = ({
   homing,
   airships,
   hullWater,
+  buildings,
   indoors,
   woken,
   ejects,
@@ -151,6 +152,9 @@ export const settling = ({
   // …and a TANK or a CARRY that lost a point to water this frame: every such
   // TakeDamage raises the same `[0x537FC0]` (0x49A2B7; lib/game/hullWater.ts).
   hullWater.holding() ||
+  // …and a building a round hurt last step, a medic dart's nothing among them: the
+  // same `[0x537FC0]` (0x43F78B; lib/game/wreck.ts).
+  buildings.holding() ||
   // …and a hull a pig has tossed, on the awake list until it rests (0x415420's
   // second test; lib/game/battle/toss.ts).
   hullsAloft(indoors) ||

@@ -141,7 +141,7 @@ function rig(
       ambient: { standing: () => [], blasted: () => {} },
       revive: () => {},
       patches: SHIPPED_PATCHES
-    })
+    }, emit)
   } satisfies BlastWorld
   const points = (id: number): number => {
     const one = hulls.standing().find((each) => each.hull.id === id)

@@ -147,6 +147,7 @@ import type { Building, Indoors } from './indoors'
 import { createWrecks } from './wreck'
 import { createHulls } from './hullDamage'
 import { wreckHulls } from './hullWreck'
+import { wreckBuildings } from './buildingWreck'
 import { createHullWater } from './hullWater'
 import { createGunMotors } from './gunMotor'
 import { createHullEngines } from './hullEngine'
@@ -879,7 +880,7 @@ export function createEngine(parts: EngineParts): Engine {
       pig.position = { ...soles }
       battle.fling(pig, { vx: 0, vy: 0, vz: 0 }, false, false, soles)
     }
-  })
+  }, bus.emit)
   /** …and what water costs a TANK or a CARRY resting on it, every frame of
    * every hull (lib/game/hullWater.ts). */
   const hullWater = createHullWater({ hulls: buildings.hulls, mounts: () => indoors.all(), query })
@@ -1152,6 +1153,8 @@ export function createEngine(parts: EngineParts): Engine {
           ambient.shot(id, skill)
         }
       },
+      // …and one stopped in a building's hurts that (lib/game/wreck.ts).
+      buildings,
       // A bullet shoves the body it hits (SHOT_SHOVE, lib/game/bullets.ts),
       // on top of the speed it has (`Knock`), through the same seam every
       // other throw takes — STRUCK, so the knockdown wears the exe's clip 39
@@ -1817,6 +1820,7 @@ export function createEngine(parts: EngineParts): Engine {
     chargeCamera,
     blastCamera,
     hullWater,
+    buildings,
     hulls: buildings.hulls,
     jetpack,
     guided,
@@ -1981,6 +1985,9 @@ export function createEngine(parts: EngineParts): Engine {
     // Water's last point goes in the same update (0x49ABB9 follows 0x49C430).
     // Before the tumbles, so the pigs it throws fly on this step.
     wreckHulls({ pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups }, bus.emit)
+    // …and every building its rounds left with nothing, the same way
+    // (lib/game/buildingWreck.ts).
+    wreckBuildings({ pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups }, bus.emit)
     // …and every pig a blast threw, which is a flight of its own for each of them
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
     // what launched them.

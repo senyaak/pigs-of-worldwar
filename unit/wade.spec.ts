@@ -132,6 +132,7 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     // No hull is on water: no TANK or CARRY lost a point this frame, nothing
     // holds the wait (lib/game/hullWater.ts).
     hullWater: { holding: () => false },
+    buildings: { holding: () => false },
     // …and no breakable is loose (lib/game/wokenPieces.ts).
     pickupDamage: { counting: () => false },
     woken: { awake: () => 0, counting: () => false },
@@ -443,6 +444,7 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     // No hull is on water: no TANK or CARRY lost a point this frame, nothing
     // holds the wait (lib/game/hullWater.ts).
     hullWater: { holding: () => false },
+    buildings: { holding: () => false },
     // …and no breakable is loose (lib/game/wokenPieces.ts).
     pickupDamage: { counting: () => false },
     woken: { awake: () => 0, counting: () => false },

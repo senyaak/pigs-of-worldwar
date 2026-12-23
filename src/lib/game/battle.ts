@@ -101,6 +101,7 @@ import type { BlastCamera } from './blastCamera'
 import type { HandRow } from './handRow'
 import type { Hulls } from './hullDamage'
 import type { HullWater } from './hullWater'
+import type { Wrecks } from './wreck'
 import type { TargetPose } from './homingAim'
 import type { Lobs } from './lobs'
 import type { PigBody } from './lobPig'
@@ -198,6 +199,9 @@ export interface BattleParts {
   /** What water costs a TANK or a CARRY resting on it, and whether that held
    * the turn this frame (lib/game/hullWater.ts). */
   hullWater: HullWater
+  /** …and whether a round hurt a building last step, which holds the turn too
+   * (lib/game/wreck.ts). */
+  buildings: Pick<Wrecks, 'holding'>
   /** Every ground hull's health (lib/game/hullDamage.ts): what a pig walking home
    * takes a point off (lib/game/battle/toss.ts). */
   hulls: Pick<Hulls, 'standing'>
