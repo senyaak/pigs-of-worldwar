@@ -8,6 +8,18 @@
   slot 0, 1, 2… and every other side goes 1, 2, 3, …, 0. `lib/game/game.ts`,
   `NO_CURSOR`. `[exe]`
 
+- **What a turn brings its pig comes when START OF TURN is over.** The per-turn
+  pass (0x4703A0) pays a tent's healing, thaws, takes the poison's ten and
+  drops the disguise, in that order. An ordinary turn runs it the frame after
+  its card has gone, whichever way it went (0x48FD3E..0x48FD5D, 0x48FE8C), and
+  before the turn's clock starts: so the card, the opening line and the
+  strength strip have the pig as its last turn left it, still disguised. A pig
+  that dies of it has its turn ended in the same frame (0x48FEA1..0x48FEA9).
+  A lost turn runs it at the handover (0x48F91F, 0x48F946), SELECT PIG at the
+  pick (0x491524, 0x4927FD), and the battle's first turn has none (0x4703A8).
+  `turns/top-of-turn-pass.md`; `lib/game/battle/turnPass.ts`;
+  `unit/turnPass.spec.ts`, `e2e/002/turn-pass.spec.ts`. `[exe]`
+
 - **Under SELECT PIG a side picks which pig plays.** The custom game's option
   is `[game+0x321]`: zeroed by the game record's constructor (0x48F050) and
   copied from FIELD CONDITIONS' row byte `[0x52077E]` (OFF from the program's

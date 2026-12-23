@@ -11,8 +11,8 @@
 // to a KNOCK ON WOOD, no damage (lib/game/strikes.ts).
 //
 // The flag's writers are enumerated in the read, and its life is short:
-// - it drops BY ITSELF at the start of the pig's own next turn — the same
-//   per-turn pass that ticks the poison (0x470425 in 0x4703A0). The
+// - it drops BY ITSELF in the pig's own next turn, when its card is over — the
+//   same per-turn pass that ticks the poison (0x470425 in 0x4703A0). The
 //   duration is ONE ROUND, and using it ENDS the turn (record +0x1C/+0x1D);
 // - any damage reveals (TakeDamage's tail), a blast reveals, any
 //   knockdown/fling reveals (0x470C80), death reveals;
@@ -182,9 +182,8 @@ export interface Hides {
   /** Shed it — damage, a fling, death, or the wearer's own next turn.
    * Idempotent; quiet when the pig was not hiding. */
   reveal(pig: PigId): void
-  /** The acting pig's own turn has begun: the exe's per-turn pass drops the
-   * disguise unconditionally (0x470425). Called at the handover, beside the
-   * poison's tick. */
+  /** The per-turn pass has reached this pig (lib/game/battle/turnPass.ts, which
+   * says when), and drops the disguise unconditionally (0x470425). */
   turnStarted(pig: Pig): void
   /**
    * A hit of `amount` points on a hidden pig's DECOY — the decoy's own
