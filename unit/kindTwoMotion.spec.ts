@@ -126,6 +126,48 @@ test('the console is up before the arms: here on tick 18, at rest on tick 38', {
   expect(drive.settled()).toBe(true)
 })
 
+/** The ticks of the next `ticks` on which the console throws its sparks. */
+const sparked = (drive: KindTwoDrive, ticks: number): number[] => {
+  const on: number[] = []
+  for (let tick = 1; tick <= ticks; tick++) {
+    drive.tick()
+    if (drive.sparked()) on.push(tick)
+  }
+  return on
+}
+
+test('#840 R1: the console throws sparks on ticks 10 to 13, while it rises faster than 2', { tag: '@nodata' }, () => {
+  // exe: select-team-motion.py, ARRIVAL, the ticks marked `sparks`: the cell
+  // `[0x512C34]` below −2, signed, read after the tick's own spring (0x4241FF,
+  // 0x424241). The same on record 16, whose pig display is off.
+  for (const pigShown of [true, false]) {
+    const drive = kindTwoDrive(pigShown)
+    drive.restart()
+    expect(sparked(drive, 60)).toEqual([10, 11, 12, 13])
+    // Standing, and leaving from there: none.
+    expect(sparked(drive, 60)).toEqual([])
+    drive.leave()
+    expect(sparked(drive, 90)).toEqual([])
+    // Come in again, thrown again.
+    drive.restart()
+    expect(sparked(drive, 60)).toEqual([10, 11, 12, 13])
+  }
+})
+
+test('#840: a screen left while its console still rises throws no more', { tag: '@nodata' }, () => {
+  // exe: the update alone throws them (0x424241); the leave runs an arm of its
+  // own (0x425663), though the console still carries its speed up into it.
+  const drive = kindTwoDrive(true)
+  drive.restart()
+  expect(sparked(drive, 10)).toEqual([10])
+  const at = drive.cells().console
+  drive.leave()
+  drive.tick()
+  expect(drive.cells().console, 'still going up on the first tick of the leave').toBeLessThan(at)
+  expect(drive.sparked()).toBe(false)
+  expect(sparked(drive, 90)).toEqual([])
+})
+
 test('leaving: the console drops, the pig sinks, and only then the rest go', { tag: '@nodata' }, () => {
   const drive = settled(true)
   expect(drive.cells()).toEqual({ console: 0, arms: 0, group: 0, trackX: 0, trackY: 0, pig: PIG_HOME })

@@ -8,10 +8,10 @@
 
 import { test, expect } from '@playwright/test'
 
-import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { CLOUD_DEAD } from '../src/lib/game/cloud'
-import { BLAST_EFFECT, advanceEffect, beginEffect } from '../src/lib/game/effects'
+import { BLAST_EFFECT } from '../src/lib/game/effects'
 import { cloudSprite } from '../src/renderer/src/three/cloudSprite'
+import { loneEffect } from './loneEffect'
 
 /** A seeded stream, so the spread is the same every run. */
 const seeded = (): (() => number) => {
@@ -26,10 +26,10 @@ const AT = { x: 1000, y: -200, z: 3000 }
 
 test('a fireball sprite is the exe width, a 480th of its size figure', { tag: '@nodata' }, () => {
   const random = seeded()
-  const effect = beginEffect(BLAST_EFFECT, AT)
+  const effect = loneEffect(BLAST_EFFECT, AT)
   const seen = new Set<number>()
   for (let frame = 0; frame < 30; frame++) {
-    advanceEffect(effect, FRAME_SECONDS, random)
+    effect.step(random)
     for (const cloud of effect.clouds) {
       // exe: effects/cloud.md, 0x489FA0 — `(200 − age) × [+0x7e] × 12.5` is the
       // quad's whole width, both w and h; library/notes.md, § The SIZE unit,
@@ -46,14 +46,15 @@ test('a fireball sprite is the exe width, a 480th of its size figure', { tag: '@
   // Both ends of the life were drawn: born at 21 units across (10000 / 480) and
   // gone at 11 (5250 / 480), against a pig of 320 (library/notes.md, § The SIZE
   // unit: "a fireball's 10000 down to 5250 is 21 down to 11").
-  expect(Math.min(...seen)).toBe(5)
+  // The flash is first drawn as it was made (effects/child-first-update.md).
+  expect(Math.min(...seen)).toBe(0)
   expect(Math.max(...seen)).toBe(CLOUD_DEAD - 5)
 })
 
 test("a fireball's record is drawn where it has flown, not half as far", { tag: '@nodata' }, () => {
   const random = seeded()
-  const effect = beginEffect(BLAST_EFFECT, AT)
-  for (let frame = 0; frame < 20; frame++) advanceEffect(effect, FRAME_SECONDS, random)
+  const effect = loneEffect(BLAST_EFFECT, AT)
+  for (let frame = 0; frame < 20; frame++) effect.step(random)
   let flown = 0
   for (const cloud of effect.clouds) {
     for (const blob of cloud.blobs) {
@@ -74,8 +75,8 @@ test("a fireball's record is drawn where it has flown, not half as far", { tag: 
 
 test("a fireball's records are drawn whole, the red adding and the black covering", { tag: '@nodata' }, () => {
   const random = seeded()
-  const effect = beginEffect(BLAST_EFFECT, AT)
-  for (let frame = 0; frame < 2; frame++) advanceEffect(effect, FRAME_SECONDS, random)
+  const effect = loneEffect(BLAST_EFFECT, AT)
+  for (let frame = 0; frame < 2; frame++) effect.step(random)
   const [red, black] = effect.clouds
   // exe: effects/cloud.md, 0x489FED — the record is a flat quad with no map and
   // nothing in the struct to thin it; 0x489FA0 hands the draw its colour whole.
