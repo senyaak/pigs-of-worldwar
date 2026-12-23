@@ -1,11 +1,5 @@
-// The puffs the hooves throw, DRAWN: a little cloud off every step
-// (lib/game/hoofPuff.ts has which, and why).
-//
-// Kept here and not in the engine's effect field, the way the fuse's flame is
-// (three/fuse.ts): a puff is drawn rather than played. Nothing in the battle
-// waits for one — the field's `busy()` is what the beat after a blow and the end
-// of a turn wait on, and a pig still stepping would hold both — and its rolls
-// stay off the battle's seeded stream, so a step never shifts the next blast's.
+// The puffs the hooves throw, DRAWN: the little cloud of every hoof's entry in the
+// engine's list of effects (lib/game/hoofPuff.ts, the snapshot's `effects`).
 //
 // Each record goes through `cloudSprite`, the same layout every cloud has
 // (three/cloudSprite.ts): flat, the ground's colour, shrinking from twice its size.
@@ -14,39 +8,25 @@
 
 import * as THREE from 'three'
 import { setByteColour } from './byteColour'
-import { FRAME_SECONDS } from '../../../lib/game/ballistics'
-import { advanceCloud, cloudSpent } from '../../../lib/game/cloud'
-import type { Cloud } from '../../../lib/game/cloud'
-import type { BattleEvent } from '../../../lib/game/events'
-import { throwHoofPuff } from '../../../lib/game/hoofPuff'
+import type { Effect } from '../../../lib/game/effects'
 import { cloudSprite } from './cloudSprite'
 import { buildPuffTexture } from './effects'
 import type { DrawnBlob } from './effects'
 
-type Step = Extract<BattleEvent, { kind: 'stepped' }>
-
 export interface HoofPuffArt {
-  /** A hoof landed here, on this ground: throw its puff, if the ground has one. */
-  throw(at: Step['at'], surface: Step['surface']): void
-  /** Step them in the engine's frames and lay them out. Once a frame. */
-  draw(delta: number): void
-  /** Lay them out as they are, or as if none were up — a paint check's two
-   * draws of the same frozen world (e2e/002/hoof-puff.spec.ts). Next frame's
-   * draw decides again. */
-  paint(live: boolean): void
+  /** Lay out the hoof puffs of exactly these effects and hide the rest; with none,
+   * the picture has none. Once a frame, and a paint check's two draws of one frozen
+   * world (e2e/002/hoof-puff.spec.ts). */
+  draw(effects: readonly Effect[]): void
   /** Every sprite the last layout put up, with its cloud's colour and age. */
   drawn(): readonly DrawnBlob[]
   dispose(): void
 }
 
 export function createHoofPuffArt(root: THREE.Object3D): HoofPuffArt {
-  /** One cloud a puff in the air; its records stand where they have flown. */
-  const puffs: Cloud[] = []
   const sprites: THREE.Sprite[] = []
   const texture = buildPuffTexture()
   let drawn: DrawnBlob[] = []
-  /** Engine frames owed and not stepped yet. */
-  let carry = 0
 
   const spriteAt = (i: number, lit: boolean): THREE.Sprite => {
     const blending = lit ? THREE.AdditiveBlending : THREE.NormalBlending
@@ -65,11 +45,13 @@ export function createHoofPuffArt(root: THREE.Object3D): HoofPuffArt {
     return sprite
   }
 
-  const layout = (live: boolean): void => {
-    let n = 0
-    drawn = []
-    if (live) {
-      for (const cloud of puffs) {
+  return {
+    draw(effects) {
+      let n = 0
+      drawn = []
+      for (const { hoof } of effects) {
+        if (hoof === null || hoof.cloud === null) continue
+        const { cloud } = hoof
         for (const blob of cloud.blobs) {
           const shown = cloudSprite(cloud, blob)
           const sprite = spriteAt(n++, shown.lit)
@@ -81,25 +63,8 @@ export function createHoofPuffArt(root: THREE.Object3D): HoofPuffArt {
           drawn.push({ at: { x: shown.x, y: shown.y, z: shown.z }, colour: cloud.colour, age: cloud.age })
         }
       }
-    }
-    for (let rest = n; rest < sprites.length; rest++) sprites[rest].visible = false
-  }
-
-  return {
-    throw(at, surface) {
-      const cloud = throwHoofPuff(surface, at, Math.random)
-      if (cloud !== null) puffs.push(cloud)
+      for (let rest = n; rest < sprites.length; rest++) sprites[rest].visible = false
     },
-    draw(delta) {
-      carry += delta / FRAME_SECONDS
-      while (carry >= 1) {
-        carry -= 1
-        for (const cloud of puffs) advanceCloud(cloud)
-        for (let i = puffs.length - 1; i >= 0; i--) if (cloudSpent(puffs[i])) puffs.splice(i, 1)
-      }
-      layout(true)
-    },
-    paint: layout,
     drawn: () => drawn,
     dispose() {
       for (const sprite of sprites) {
@@ -108,7 +73,6 @@ export function createHoofPuffArt(root: THREE.Object3D): HoofPuffArt {
       }
       texture.dispose()
       sprites.length = 0
-      puffs.length = 0
       drawn = []
     }
   }
