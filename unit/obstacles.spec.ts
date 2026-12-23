@@ -35,6 +35,7 @@ import type { MapObject } from '../src/lib/formats/pog'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import { terrain } from './fixture'
+import { unturnedYaw } from './unturnedYaw'
 
 /** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
  * 0x466F19, 0x40568F). */
@@ -45,17 +46,11 @@ const WALK_SPEED = walkSpeed(GRUNT_WALK_GRANT)
 
 const NORTH = 0 // heading 0 is +z; forward is (sin h, cos h)
 
-/**
- * A stored yaw that leaves a box lying along the world's own axes — the one
- * `modelRotationY` turns to zero. Stored angles are not world angles: the
- * art and the collider are both turned by `−yaw − π/2` (lib/formats/pog.ts),
- * so a record at yaw 0 is already a quarter turn round.
- */
-const UNTURNED = -Math.PI / 2
-/** A quarter turn on from `UNTURNED`, as the drawn object sees it. */
-const QUARTER = UNTURNED - Math.PI / 2
+/** A prop stored a quarter turn off the world's own axes. */
+const QUARTER = unturnedYaw('BARBWIRE') - Math.PI / 2
 
-/** A .POG record, with only the fields collision reads spelled out. */
+/** A .POG record, with only the fields collision reads spelled out, lying along the
+ * world's own axes unless given a yaw. */
 function record(over: Partial<MapObject>): MapObject {
   return {
     name: 'CRATE1',
@@ -64,7 +59,7 @@ function record(over: Partial<MapObject>): MapObject {
     x: 0,
     y: 0,
     z: 0,
-    yaw: UNTURNED,
+    yaw: unturnedYaw(over.name ?? 'CRATE1'),
     pitch: 0,
     roll: 0,
     shape: 0,
@@ -222,7 +217,7 @@ test('a box is oriented, so its long side stops a pig its short side lets by', {
     expect(state.z).toBeLessThanOrEqual(face)
     expect(state.z).toBeGreaterThan(face - stride)
   }
-  stopsAt(UNTURNED, 2048 - 128 - PIG_SIDE)
+  stopsAt(unturnedYaw('BARBWIRE'),2048 - 128 - PIG_SIDE)
   stopsAt(QUARTER, 2048 - 1024 - PIG_SIDE)
 
   // And a stop is not the end of it: the sidestep scrapes along until the
