@@ -55,7 +55,7 @@ test('#822 R1: the computer thinks again with no target: the game closes, and it
       ipcMain.on('brain:send', (event, message: { kind: string; id: number }) => {
         if (message.kind !== 'ask') return
         const order = { kind: 'exeFault', fault }
-        event.sender.send('brain:reply', { kind: 'order', id: message.id, order, thought: null, lateDroppable: false })
+        event.sender.send('brain:reply', { kind: 'order', id: message.id, order, thought: null, lateDroppable: false, replan: null })
       })
     }, RETHINK_NO_TARGET)
     // exe: library/exception-filter.md § What the player sees — nothing catches

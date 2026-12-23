@@ -73,7 +73,7 @@ import { isCharge } from './specialPrice'
 import { ROOM, TURN_UNITS } from './fireStep'
 import type { FireAim } from './fireStep'
 import { BLAST_CORE, lobOf } from './grenade'
-import type { GunAim } from './aimFlight'
+import type { ExePoint, GunAim } from './aimFlight'
 import { gunAim, gunLineClear } from './gunLine'
 import { guidedPitch } from './guidedPatch'
 import { pillboxPitch } from './pillboxPatch'
@@ -92,6 +92,7 @@ import { TARGET_SCRIPT_MASK, shotRethinkMask } from './scriptPoint'
 import { walkOrder } from './walkOrder'
 import { SKILL } from './skills'
 import { bodyPoint, exeBodyY } from './aiGround'
+import { NO_WORDS, offWords } from './replan'
 import { RETHINK_NO_TARGET } from './exeFault'
 import type { ExeFault } from './exeFault'
 import { sampleHeight } from './mapCells'
@@ -261,6 +262,16 @@ export function createGruntBrain(): Brain {
    * late drop's gate stays shut (0x441693, 0x44152E) until a re-think's reset
    * clears them (0x444409, 0x444710..0x444722). */
   let fired = false
+  /** Byte `[ai+0x458]` left set by a press that nothing lets go: an unaimed
+   * weapon's (0x448EA0) and the jetpack's take-off, which is one. With `fired`
+   * and `called` it shuts the re-plan's gate (0x444118). Cleared by a re-think's
+   * reset (0x4443F0). */
+  let fireHeld = false
+  /** The last order was the brain's own walk out of the water (`swimOut`), a walk
+   * by the hands and not the walk home, so `goingHome` does not say it. It
+   * stands for the exe's, a pig in state 2 on whose steps the executor is not
+   * called (0x44153D..0x441554), and is not watched either. */
+  let ashoreBound = false
   /** `[ai+0x45C]`, the presses counted for the plan: by the heal's arm on
    * 52's FIRE (0x446C84..0x446C8D), from then on stepping back or re-thinking
    * (lib/game/healArm.ts), and by the charge arm's press (0x44638C;
@@ -312,6 +323,16 @@ export function createGruntBrain(): Brain {
    * handover; the give-up moves it down the list. */
   let list: EnemyList | null = null
   let chosen: FieldPig | null = null
+  /** **Where the target was last seen**, `[ai+0x474..0x478]`, its body's x, y
+   * and z made whole (0x4AE390, a cut toward zero): stored by the picker
+   * 0x448F70 wherever it answers (0x449178, 0x4492CF, 0x4493E5, 0x4494BF), by
+   * the give-up's next target (0x44A91E..0x44A972) and by the re-plan
+   * (0x4441D3..0x444227). A re-think stores nothing but by that picker, on a
+   * friend whose list comes out empty (0x4447C2), nor does the give-up when it
+   * takes the head of its list back (0x44A0AF): the words stay those of the last
+   * listed pig that is not the target the give-up began with (0x44A8C7), and
+   * the next call re-plans unless that pig is the head. */
+  let words: ExePoint = NO_WORDS
   /** **The last body the field showed of each pig** this turn. A pig that
    * dies leaves the field (lib/game/battle/machineFacts.ts), but the exe
    * keeps a dead target `[ai+0x3C4]` and reads its body on
@@ -359,6 +380,7 @@ export function createGruntBrain(): Brain {
       // which rung answered, a think pours its list in below.
       const told: Thought = { rung: '?', candidates: [], chose: null, held: false }
       thought = told
+      ashoreBound = false
       const say = (rung: string, order: Order): Order => {
         told.rung = rung
         return fault === null ? order : { kind: 'exeFault', fault }
@@ -367,6 +389,12 @@ export function createGruntBrain(): Brain {
       const pressFire = (rung: string, order: Order): Order => {
         fired = true
         return say(rung, order)
+      }
+
+      /** Out of the water before anything else (`ashoreBound`). */
+      const swimOut = (): Order => {
+        ashoreBound = true
+        return say('shore', shore(world))
       }
 
       // `[ai+0x4E0]`: a crate gone since the last decision was handed to
@@ -404,6 +432,7 @@ export function createGruntBrain(): Brain {
           presses++
           fired = true
         }
+        if (world.previous === 'done' && !shooting.aimed) fireHeld = true
         // Out past 300 after the step back: the aimed flag `[ai+0x111]` is
         // cleared (0x448E29), and the shot's arm aims again from where the
         // pig now stands (0x445BE5, 0x445CFA): the gun's test flights fly
@@ -422,6 +451,7 @@ export function createGruntBrain(): Brain {
           presses = 1
           flown = true
           fired = true
+          fireHeld = true
         }
         launching = false
       }
@@ -431,7 +461,7 @@ export function createGruntBrain(): Brain {
       }
 
       // IN THE WATER a non-swimmer has exactly one thought: THE SHORE.
-      if (world.swimming && !world.swims) return say('shore', shore(world))
+      if (world.swimming && !world.swims) return swimOut()
 
       // A grenade of OURS is in the air or rolling: the fire key is the
       // detonator now, and timing it is the whole decision.
@@ -484,7 +514,9 @@ export function createGruntBrain(): Brain {
           head,
           aside: asideOf(memory, self.side)
         })
-        return pick === null ? null : bodyOf(pick.target)
+        const found = pick === null ? null : bodyOf(pick.target)
+        words = found === null ? NO_WORDS : bodyPoint(found)
+        return found
       }
       /** The fresh reset's enemy list (0x4444BA), built with the side's
        * set-aside pig, which the reset clears only after it (0x444582). */
@@ -508,6 +540,7 @@ export function createGruntBrain(): Brain {
         // (0x44444D) and the press (0x444409; 0x444700 clears `[ai+0x460]`).
         dropped = false
         fired = false
+        fireHeld = false
         presses = 0
         ashore = false
         coin = null
@@ -659,7 +692,10 @@ export function createGruntBrain(): Brain {
       const giveUpTarget = (dropping: Kind): Plan | null => {
         const next = giveUp(enemies, chosen === null ? null : chosen.id)
         chosen = next === null ? null : bodyOf(next)
-        if (chosen !== null) return listOn(GIVE_UP_MASK) ?? emptied()
+        if (chosen !== null) {
+          words = bodyPoint(chosen)
+          return listOn(GIVE_UP_MASK) ?? emptied()
+        }
         const lobs = me.carrying.some((slot) => slot.skill >= 19 && slot.skill <= 34 && slot.amount !== 0)
         if (me.inside !== null && lobs) {
           return rethinkFresh(me.inside.mount === 'building' ? Kind.OutOfBuilding : Kind.OutOfVehicle)
@@ -817,6 +853,30 @@ export function createGruntBrain(): Brain {
         if (answer.kind === 'door') return say('fire-get-out', { kind: 'door', skill: answer.skill })
         if (answer.kind === 'wait') return say('fire-get-out-wait', { kind: 'watch' })
         throw new Error('the fire’s get-out found the pig out of its mount')
+      }
+
+      // **THE RE-PLAN** (`ai/kind-10000-inside.md` § The re-plan 0x444237): with
+      // FIRE not pressed for the plan and its target's body off the words, the
+      // executor stores the new place, re-thinks on the plan's own kind alone
+      // and runs no arm on this call (0x44410A..0x444243), whatever the kind.
+      // The words are stored first, so the re-think is not repeated by a list
+      // that comes out empty: on a friend the whole think is made, here on this
+      // same call, on an enemy the turn is given up (`rethink`), its answer the
+      // arm's.
+      // Not while the pig is on its way home, where the executor is not called.
+      if (chosen !== null && !fired && !fireHeld && !called && !world.goingHome && offWords(words, bodyPoint(chosen))) {
+        words = bodyPoint(chosen)
+        // A walk to shoot that was still out never ended, so `[ai+0x47C]` is not
+        // set yet (0x447D7A) and the next plan may walk.
+        if (shotWalkOut) shotWalked = false
+        shotWalkOut = false
+        // The reset clears the aimed flag (0x4443EA): the next arm aims again and
+        // draws its error again (0x446D8B; 0x446DD3 for a kind-0x20000 plan with
+        // no solution).
+        error = null
+        plan = armAnswer(rethink(entry.deed.kind))
+        freshEntry()
+        return say('replan', { kind: 'watch' })
       }
 
       /**
@@ -1120,7 +1180,7 @@ export function createGruntBrain(): Brain {
       if (entry.deed.kind === Kind.Special && TARGETED.has(entry.deed.skill)) {
         if (called) return say('view-called', { kind: 'watch' })
         // FIRE is refused in the water (0x467A88).
-        if (world.swimming) return say('shore', shore(world))
+        if (world.swimming) return swimOut()
         // G (0x44646C..0x44652F): the record's packed point, on the ground
         // there, or the target's own body.
         const spot = entry.deed.point
@@ -1186,7 +1246,7 @@ export function createGruntBrain(): Brain {
           if (order !== null) return say('walk-to-strike', order)
           return dropPlan('blow-no-path')
         }
-        if (world.swimming) return say('shore', shore(world))
+        if (world.swimming) return swimOut()
         // Nearer than 300 it turns to face the target, and facing is there
         // (0x448860, 0x444EEB); farther, past its walk, the walk answers
         // "there" at once, and on the call the walk answered it the arm is
@@ -1551,6 +1611,8 @@ export function createGruntBrain(): Brain {
     },
     explain: () => thought,
     lateDroppable: () => plan !== null && !dropped && !fired,
+    replan: () =>
+      plan === null || chosen === null || fired || fireHeld || called || ashoreBound ? null : { id: chosen.id, at: words },
     reset() {
       grounded = false
       refusals = 0
@@ -1576,6 +1638,8 @@ export function createGruntBrain(): Brain {
       cratesCounted = 0
       dropped = false
       fired = false
+      fireHeld = false
+      ashoreBound = false
       presses = 0
       laid = false
       ashore = false
@@ -1589,6 +1653,7 @@ export function createGruntBrain(): Brain {
       viewing = false
       list = null
       chosen = null
+      words = NO_WORDS
       bodies.clear()
       spent = false
       gaveUp = false
