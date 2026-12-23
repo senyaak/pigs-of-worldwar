@@ -498,7 +498,8 @@ export const exposeDebug = (core: SceneCore): void => {
     },
     paintAmbient: (live) => core.ambientArt.paint(live),
     ambient: () => engine.ambient.view(),
-    wreckCrates: () => engine.wreckCrates.live().map(({ id, x, y, z, sinking }) => ({ id, x, y, z, sinking })),
+    wokenCrates: () =>
+      engine.wokenCrates.live().map(({ id, body: { x, y, z }, sinking }) => ({ id, x, y, z, sinking })),
     looseRound: (skill, at, aim) => shots.release(skill, at, 0, aim, undefined),
     animalsDrawn: () => {
       root.updateMatrixWorld(true)

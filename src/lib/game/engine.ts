@@ -31,8 +31,9 @@ import type { Scenery } from './scenery'
 import { createAirDrops } from './airDrop'
 import type { AirDrops } from './airDrop'
 import { wreckAmbient } from './ambientWreck'
-import { createWreckCrates } from './wreckCrates'
-import type { WreckCrates } from './wreckCrates'
+import { crateWorldOf } from './crateWorld'
+import { createWokenCrates } from './wokenCrates'
+import type { WokenCrates } from './wokenCrates'
 import { createAnim } from './anim'
 import type { Anim } from './anim'
 import { createFootsteps } from './footsteps'
@@ -439,9 +440,9 @@ export interface Engine {
   readonly hurtSmoke: HurtSmoke
   readonly numbers: DamageNumbers
   readonly airDrops: AirDrops
-  /** …and the downed ambient airship's crate, falling with no canopy
-   * (lib/game/wreckCrates.ts). */
-  readonly wreckCrates: WreckCrates
+  /** …and every one a blast threw or a downed airship let fall, with no canopy
+   * (lib/game/wokenCrates.ts). */
+  readonly wokenCrates: WokenCrates
   readonly dropIn: DropIn
   /** Whether this is the training ground, which several rules ask. */
   readonly training: boolean
@@ -634,9 +635,9 @@ export function createEngine(parts: EngineParts): Engine {
       doused: ({ at }) => effects.splash(at),
       // A driven hull crossing the water's edge (0x49DC49, lib/game/hullEngine.ts).
       hullSplashed: ({ at }) => effects.splash(at),
-      // …and a wreck's crate landing in water, effect 0x0E at the contact point
-      // (0x4664B5, lib/game/wreckCrates.ts).
-      wreckCrateSplashed: ({ at }) => effects.splash(at),
+      // …and a crate landing in water, effect 0x0E at the contact point
+      // (0x4664B5, lib/game/wokenCrates.ts).
+      crateSplashed: ({ at }) => effects.splash(at),
       // A leaping fish falling back: effect 0x1F at its body's point
       // (0x439030..0x439058; lib/game/fishLeap.ts).
       fishLanded: ({ at }) => effects.fishSplash(at),
@@ -715,17 +716,29 @@ export function createEngine(parts: EngineParts): Engine {
     { groundOf: (id) => scenery.restingY(id), at: (id) => scenery.at(id) },
     bus.emit
   )
-  /** …and the crate a downed ambient airship drops, with no canopy: the
-   * engine's for the same reason, the waits holding on it (lib/game/wreckCrates.ts). */
-  const wreckCrates = createWreckCrates(
-    {
+  /** …and every pickup a blast throws or a downed airship lets fall, with no
+   * canopy: the engine's for the same reason, the waits holding on it
+   * (lib/game/wokenCrates.ts). What it runs into is built further down and only
+   * asked inside a step. */
+  const wokenCrates = createWokenCrates(
+    crateWorldOf({
+      scenery,
+      airDrops,
       // The heightfield's box test samples the exe's own whole ground (0x40E7FD).
-      ground: setDownGround(cellsOf(query)),
+      ground: {
+        height: setDownGround(cellsOf(query)),
+        normal: (x, z) => query.normal(x, z),
+        tileType: (x, z) => query.tileType(x, z)
+      },
       isWater: (x, z) => query.isWater(x, z),
-      landed: (id, at) => scenery.land(id, at),
-      sank: (id) => scenery.lose(id),
+      // The battle is built below, and nothing wakes before its first step.
+      pigs: () => battle.pigsNearPieces(),
+      everyone: pigs,
+      mounts: () => indoors.all(),
+      loose: () => woken.drawn(),
+      computer: (pig) => played(pig),
       rand: exeRand(random)
-    },
+    }),
     bus.emit
   )
 
@@ -883,6 +896,8 @@ export function createEngine(parts: EngineParts): Engine {
    * (lib/game/corpses.ts, `wake`). The corpses are built below and a blast only
    * goes off inside a step, by which time they exist. */
   const wake = (pig: Pig): boolean => corpses.wake(pig)
+  /** …and the crates it throws (lib/game/sweptPickups.ts). */
+  const pickups: BlastWorld['pickups'] = wokenCrates
   /** …and to a breakable something has loosened: knocks it loose
    * (lib/game/wokenPieces.ts, `wake`), built below as the corpses are. */
   const loosen: BlastWorld['loosen'] = (id) => woken.wake(id)
@@ -911,10 +926,10 @@ export function createEngine(parts: EngineParts): Engine {
       // are one path; nobody is credited with the kill, because the exe
       // credits nobody either.
       blast: (at, charge) =>
-        burst(at, charge, { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen }, bus.emit),
+        burst(at, charge, { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups }, bus.emit),
       // …and the crates a land death spills (lib/game/deathSpill.ts) go on the
       // field the way every crate the battle makes does.
-      handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
+      handOut: (skill, amount, at, bearing) => scenery.handOut(skill, amount, at, bearing),
       // …and its BOOTS are a breakable prop like any the map placed, numbered
       // in the order the battle makes things and in the one target list the
       // barrel, the blade and the blast share (lib/game/targets.ts,
@@ -959,6 +974,7 @@ export function createEngine(parts: EngineParts): Engine {
       buildings,
       wake,
       loosen,
+      pickups,
       side: () => game.currentPlayer.pigs,
       // An anti-personnel mine's shells are lobs (lib/game/trippedMine.ts). The
       // lobs are built below, and a mine only bursts inside a step.
@@ -1031,7 +1047,7 @@ export function createEngine(parts: EngineParts): Engine {
       },
       // …and the 15 ROCKET's burst throws, spins, wakes and breaks as every
       // blast does (lib/game/rocket.ts).
-      blast: { fling, spin, buildings, wake, loosen },
+      blast: { fling, spin, buildings, wake, loosen, pickups },
       made: (shot) => hangs.made(roundCarrier(shot))
     },
     bus.emit
@@ -1100,6 +1116,7 @@ export function createEngine(parts: EngineParts): Engine {
       buildings,
       wake,
       loosen,
+      pickups,
       // The medicine ball's zero-amount cure gate: a pig at its ceiling is
       // healed anyway when a status is on it (lib/game/blast.ts, `mend`).
       afflicted,
@@ -1147,6 +1164,7 @@ export function createEngine(parts: EngineParts): Engine {
       buildings,
       wake,
       loosen,
+      pickups,
       clips: world.clips,
       camera: blastCamera
     },
@@ -1177,6 +1195,7 @@ export function createEngine(parts: EngineParts): Engine {
       buildings,
       wake,
       loosen,
+      pickups,
       clips: world.clips,
       camera: blastCamera
     },
@@ -1235,9 +1254,10 @@ export function createEngine(parts: EngineParts): Engine {
             buildings,
             wake,
             loosen,
+            pickups,
             alive: () => scenery.alive(),
             rand: exeRand(random),
-            fall: (skill, amount, from) => wreckCrates.drop(scenery.fallFrom(skill, amount, from), from)
+            fall: (skill, amount, from) => wokenCrates.drop(scenery.fallFrom(skill, amount, from))
           },
           bus.emit
         )
@@ -1283,6 +1303,16 @@ export function createEngine(parts: EngineParts): Engine {
     (pig === game.currentPig ? battle.aloft(pig) : tumbles.aloft(pig)) ||
     jetpack.holds(pig) ||
     dropIn.live().some((one) => one.pig === pig)
+  /** Whether this pig's body is out of the physics: nothing coming down meets it. */
+  const bodiless = (pig: Pig): boolean =>
+    pig.gone ||
+    pig.hidden ||
+    game.waiting(pig) ||
+    indoors.inside(pig) !== null ||
+    jetpack.rides(pig) ||
+    corpses.playingOut(pig)
+  /** Whether the machine plays this pig's side. */
+  const played = (pig: Pig): boolean => parts.computer !== undefined && parts.computer(sideOf(pig))
   /** How far off its resting place a crate still coming down is, Y-down. */
   const descending = (id: number): number | null => {
     const descent = airDrops.live().find((one) => one.id === id)
@@ -1301,20 +1331,13 @@ export function createEngine(parts: EngineParts): Engine {
       obstacles,
       tossed: (id) => indoors.all().some((one) => one.id === id && one.flight !== null),
       pigs,
-      out: (pig) =>
-        pig.gone ||
-        pig.hidden ||
-        game.waiting(pig) ||
-        indoors.inside(pig) !== null ||
-        jetpack.rides(pig) ||
-        corpses.playingOut(pig),
+      out: bodiless,
       inTheAir: offTheGround,
       pickups: () => scenery.remaining(),
       descending
     }),
     passed(pig, id) {
-      const computer = parts.computer !== undefined && parts.computer(sideOf(pig))
-      const how = { descending: descending(id) !== null, computer }
+      const how = { descending: descending(id) !== null, computer: played(pig) }
       if (scenery.metInPassing(pig, id, how)) airDrops.taken(id)
     },
     throwOff: (pig, velocity) => battle.fling(pig, velocity, true, false, pig.position)
@@ -1335,6 +1358,7 @@ export function createEngine(parts: EngineParts): Engine {
       buildings,
       wake,
       loosen,
+      pickups,
       query,
       mines,
       knock: (pig) => battle.fling(pig, { vx: 0, vy: 0, vz: 0 }, false, false, pig.position),
@@ -1394,6 +1418,7 @@ export function createEngine(parts: EngineParts): Engine {
       buildings,
       wake,
       loosen,
+      pickups,
       query,
       obstacles,
       crates,
@@ -1422,6 +1447,7 @@ export function createEngine(parts: EngineParts): Engine {
       buildings,
       wake,
       loosen,
+      pickups,
       query,
       obstacles,
       crates,
@@ -1539,7 +1565,8 @@ export function createEngine(parts: EngineParts): Engine {
         return scenery.remaining().flatMap((one) => (falling.has(one.id) ? [] : [one.body]))
       },
       present,
-      flyingHulls: () => new Set(indoors.all().flatMap((one) => (one.flight !== null ? [one.id] : []))),
+      passing: () =>
+        new Set([...indoors.all().filter((one) => one.flight !== null), ...wokenCrates.live()].map((one) => one.id)),
       buildings: () => new Set(indoors.all().flatMap((one) => (one.mount === 'building' ? [one.id] : []))),
       // The battle is built below, and nothing wakes before its first step.
       pigs: () => battle.pigsNearPieces(),
@@ -1641,7 +1668,7 @@ export function createEngine(parts: EngineParts): Engine {
     effects,
     numbers,
     airDrops,
-    wreckCrates,
+    wokenCrates,
     dropIn,
     respawns,
     drowning,
@@ -1754,10 +1781,10 @@ export function createEngine(parts: EngineParts): Engine {
     homing.update(STEP_SECONDS)
     // …and every strike airship, whose bombs join the lobs for the next step.
     airships.update(STEP_SECONDS)
-    // …and the battle's own, beside them, and the crate a downed one let fall
-    // (lib/game/wreckCrates.ts).
+    // …and the battle's own, beside them, and every crate thrown or let fall
+    // (lib/game/wokenCrates.ts).
     ambient.update(STEP_SECONDS)
-    wreckCrates.update(STEP_SECONDS)
+    wokenCrates.update(STEP_SECONDS)
     // …and the animals, a whole exe frame at a time (lib/game/animalFlock.ts).
     animals.update(STEP_SECONDS)
     // …and the camera on the bomb it follows, which takes its droplet or its
@@ -1785,7 +1812,7 @@ export function createEngine(parts: EngineParts): Engine {
     // update: its pigs out, and its own blast after them (lib/game/hullWreck.ts).
     // Water's last point goes in the same update (0x49ABB9 follows 0x49C430).
     // Before the tumbles, so the pigs it throws fly on this step.
-    wreckHulls({ pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen }, bus.emit)
+    wreckHulls({ pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups }, bus.emit)
     // …and every pig a blast threw, which is a flight of its own for each of them
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
     // what launched them.
@@ -1999,10 +2026,7 @@ export function createEngine(parts: EngineParts): Engine {
         charge: chargeCamera.view(),
         chargeCut: chargeCut === null ? null : { eye: { ...chargeCut.eye }, look: { ...chargeCut.look } },
         blast: blastCamera.pose(),
-        crates: [
-          ...airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
-          ...wreckCrates.live().map((one): DescentShot => ({ id: one.id, y: one.y }))
-        ],
+        crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
         decoys: hides.decoys().map((one) => ({ ...one })),
         mounts: indoors.all().map((one) => ({
           id: one.id,
@@ -2013,7 +2037,7 @@ export function createEngine(parts: EngineParts): Engine {
           roll: one.lean.roll
         })),
         turning: turning.drawn(),
-        loose: woken.drawn(),
+        loose: [...woken.drawn(), ...wokenCrates.drawn()],
         effects: [...effects.all()],
         groundMarks: groundMarks.all(),
         numbers: [...numbers.all()],
@@ -2051,7 +2075,7 @@ export function createEngine(parts: EngineParts): Engine {
     hurtSmoke,
     numbers,
     airDrops,
-    wreckCrates,
+    wokenCrates,
     dropIn,
     swings,
     heals,

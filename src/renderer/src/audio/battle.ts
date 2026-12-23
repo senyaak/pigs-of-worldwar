@@ -333,8 +333,8 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * plays index **25**, FT_WATER, at volume **80** and a pitch of `95 + (rand &
    * 31)` at the contact point (0x466482, `objects/airship-crate-fall.md`
    * § The landing). That `rand` is the battle's stream, so the pitch is drawn
-   * at the landing and rides the `wreckCrateSplashed` event
-   * (lib/game/wreckCrates.ts): the 95 here is only the lowest of them.
+   * at the landing and rides the `crateSplashed` event
+   * (lib/game/wokenCrates.ts): the 95 here is only the lowest of them.
    */
   crateSplash: { sound: 'FT_WATER', volume: 80, pitch: 95, place: Place.Point },
   /**

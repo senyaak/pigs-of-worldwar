@@ -394,10 +394,10 @@ export interface DebugParts {
   paintAmbient: (live: boolean) => void
   /** …and as the engine has it, or null (lib/game/ambientAirships.ts). */
   ambient: () => AmbientView | null
-  /** …and the crate a downed one let fall, while it falls or sinks
-   * (lib/game/wreckCrates.ts): its record's id, its centre and its frames of
+  /** …and every crate a blast threw or a downed one let fall, while it flies or
+   * sinks (lib/game/wokenCrates.ts): its record's id, its centre and its frames of
    * sinking left (e2e/002/ambient-airship-wreck.spec.ts). */
-  wreckCrates: () => { id: number; x: number; y: number; z: number; sinking: number }[]
+  wokenCrates: () => { id: number; x: number; y: number; z: number; sinking: number }[]
   /** Let a gun's round go from no muzzle, at a point of game space on the exe's
    * aim, as a super grenade's burst lets its ten go (lib/game/bullets.ts,
    * `Bullets.release`): what can reach the ambient airship high over the map
@@ -849,7 +849,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       ambientDrawn: () => parts.ambientDrawn(),
       paintAmbient: (live: boolean) => parts.paintAmbient(live),
       ambient: () => parts.ambient(),
-      wreckCrates: () => parts.wreckCrates(),
+      wokenCrates: () => parts.wokenCrates(),
       looseRound: (skill: number, at: { x: number; y: number; z: number }, aim: number) => parts.looseRound(skill, at, aim),
       /** The animals, read off what the scene draws, and the engine's. */
       animalsDrawn: () => parts.animalsDrawn(),
