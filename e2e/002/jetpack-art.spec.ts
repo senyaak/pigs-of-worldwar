@@ -43,6 +43,9 @@ interface Drawn {
 }
 
 interface Debug extends PackSmokeDebug {
+  paintPigs(live: boolean): void
+  paintTrails(live: boolean): void
+  paintEffects(live: boolean): void
   jetpackDrawn(): Drawn
   paintJetpack(part: Exclude<Part, 'exhaust'>, live: boolean): void
   view(): string
@@ -100,15 +103,23 @@ const withAndWithout = (page: Page, part: Part, at: Spot, radius: number): Promi
           if (part === 'exhaust') debug.paintPackSmoke(live)
           else debug.paintJetpack(part, live)
         }
-        // The smoke adds light, and before a bright sky there is no more to change under it:
-        // the pack's own pictures are read without it.
-        if (part !== 'exhaust') debug.paintPackSmoke(false)
+        // Every puff adds light, and under enough of it a pixel is white with the pack or
+        // without: the pack's own pictures are read without the smoke and the trails. And the
+        // pack let go is beside its pilot, who hides it from some sides.
+        const others = (live: boolean): void => {
+          if (part === 'exhaust') return
+          debug.paintPackSmoke(live)
+          debug.paintTrails(live)
+          debug.paintEffects(live)
+          if (part === 'pack') debug.paintPigs(live)
+        }
+        others(false)
         paint(true)
         const lit = debug.pixelsFrom(eye, at, spots)
         paint(false)
         const bare = debug.pixelsFrom(eye, at, spots)
         paint(true)
-        debug.paintPackSmoke(true)
+        others(true)
         let changed = 0
         for (let i = 0; i < spots.length; i++) {
           const gap = lit[i].map((channel, c) => channel - bare[i][c])

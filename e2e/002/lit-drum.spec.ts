@@ -94,7 +94,9 @@ test('a lit drum flashes in ptp1 and throws sparks of ptp0', async ({ app }) => 
       'paintColouredPuffs',
       (await Promise.all(worn)).flat(),
       { eye, at },
-      { step: kind.step, least: kind.least, within: WITHIN }
+      // A spark is born up to 128 over or under the drum's middle (exe: 0x4650D4), so the
+      // drum itself can stand between it and the eye.
+      { step: kind.step, least: kind.least, within: WITHIN, without: [drum.id] }
     )
     console.log(`the ${what}: ${said}`)
     expect(share, `the ${what} is not its own art: ${said}`).toBeLessThanOrEqual(SHARE)

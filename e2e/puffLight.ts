@@ -186,12 +186,14 @@ export const litBy = (light: Rgb, lit: Rgb, bare: Rgb, within: number): boolean 
 
 /** How the light is read: every `step`th pixel the puffs should give `least` or more in
  * some channel; `within`, how far a channel may be off; and `upperOnly`, whether the ground
- * may stand in front of a puff's lower half, so that half is not read. */
+ * may stand in front of a puff's lower half, so that half is not read; and `without`, the
+ * map's records left off both draws, by their ids: a model a puff can be behind. */
 export interface Reading {
   step: number
   least: number
   within: number
   upperOnly?: boolean
+  without?: readonly number[]
 }
 
 /** The debug surface's own switch for one kind of effect: laid out as it is, or as if
@@ -202,7 +204,7 @@ interface Looks {
   pow: {
     debug: Record<Switch | 'paintPigs' | 'paintLobs' | 'paintMarks', (live: boolean) => void> & {
       lensFrom(eye: Spot, at: Spot): Lens
-      pixelsFrom(eye: Spot, at: Spot, spots: readonly Pixel[]): Rgb[]
+      pixelsFrom(eye: Spot, at: Spot, spots: readonly Pixel[], without?: readonly number[]): Rgb[]
     }
   }
 }
@@ -220,21 +222,21 @@ export async function shareOffTheArt(
   paint: Switch,
   puffs: readonly LitPuff[],
   { eye, at }: { eye: Spot; at: Spot },
-  { within, ...where }: Reading
+  { within, without = [], ...where }: Reading
 ): Promise<{ share: number; said: string }> {
   const lens = await page.evaluate(({ eye, at }) => (window as unknown as Looks).pow.debug.lensFrom(eye, at), { eye, at })
   const pixels = litPixels(puffs, lens, where)
   const { lit, bare } = await page.evaluate(
-    ({ paint, eye, at, spots }) => {
+    ({ paint, eye, at, spots, without }) => {
       const { debug } = (window as unknown as Looks).pow
       debug.paintPigs(false)
       debug.paintLobs(false)
       debug.paintMarks(false)
       debug.paintTrails(false)
       debug[paint](true)
-      const lit = debug.pixelsFrom(eye, at, spots)
+      const lit = debug.pixelsFrom(eye, at, spots, without)
       debug[paint](false)
-      const bare = debug.pixelsFrom(eye, at, spots)
+      const bare = debug.pixelsFrom(eye, at, spots, without)
       debug[paint](true)
       debug.paintTrails(true)
       debug.paintMarks(true)
@@ -242,7 +244,7 @@ export async function shareOffTheArt(
       debug.paintPigs(true)
       return { lit, bare }
     },
-    { paint, eye, at, spots: pixels.map(({ spot }) => spot) }
+    { paint, eye, at, spots: pixels.map(({ spot }) => spot), without }
   )
   const { off, added, expected } = offTheArt(
     pixels.map(({ light }) => light),
