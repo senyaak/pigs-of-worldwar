@@ -22,6 +22,7 @@ import type { MountClass } from './mounts'
 import type { Obstacle } from './obstacles'
 import type { Point } from './pose'
 import { vehicleKind } from './vehicles'
+import { weaponOf } from './weapons'
 
 /**
  * **The skills that belong to a mount rather than to a pig** — 39 LONG RANGE
@@ -203,9 +204,9 @@ export interface Bearing {
   aim: number
 }
 
-/** What a mounted gun hands the flight: where the round is born, the way it
- * leaves (`barrelBearing`), and the box of the carrier it passes through on
- * its way out (`CARRIER_CLEAR_FRAMES`). */
+/** What a mounted gun hands the flight, or a pig's own weapon fired from a seat
+ * (lib/game/seatShot.ts): where the round is born, the way it leaves
+ * (`barrelBearing`), and the box it is born in, the carrier's. */
 export interface Mounted extends Bearing {
   from: Point
   carrier: Obstacle['id']
@@ -278,11 +279,13 @@ export const shotAim = (aim: number, mounted: Mounted | undefined): number => (m
  *
  * `[exe]` `objects/barrels.md` § What moves the angle and
  * `weapons/emplaced.md` 0x4401D0: the tilt follows the aim of a skill whose
- * record +0x15 byte is 1 — the emplaced ones (`EMPLACED`) — and anything
- * else levels it (0x440200), as putting the weapon away does (0x4692AE).
- * Taking one up is a JUMP, with no tween anywhere: the aim's own ready angle,
- * which is level for 45 and 46 and 45° up for the tank's three and the
- * BIG_GUN's 39 (0x46927C, 0x469281, 0x46922E; lib/game/aim.ts `readyAim`).
+ * record +0x15 byte is 1 — the emplaced ones (`EMPLACED`), and a pig's own
+ * weapon that aims, as the computer's medic takes up 17 or 33 in a tank
+ * (`weapons/heal-from-vehicle.md`) — and anything else levels it (0x440200),
+ * as putting the weapon away does (0x4692AE, 0x469317).
+ * Taking one up is a JUMP, with no tween anywhere: level for 45 and 46 and 45°
+ * up for everything else (0x46927C, 0x469281, 0x46922E; lib/game/aim.ts
+ * `readyBarrelAim`).
  */
 export const barrelTilt = (holding: number | null, aim: number): number =>
-  isEmplaced(holding) ? aim : 0
+  weaponOf(holding).aims ? aim : 0

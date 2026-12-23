@@ -46,6 +46,7 @@ import { createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import { PHASE_UNITS } from '../src/lib/game/melee'
 import { mountCentre } from '../src/lib/game/mountCentre'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
+import { createOwnAim } from '../src/lib/game/ownAim'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import type { TerrainTile } from '../src/lib/formats/pmg'
@@ -129,7 +130,8 @@ const inside = (
     clips,
     bus,
     emit: bus.emit,
-    everyone: () => game.players.flatMap((player) => player.pigs)
+    everyone: () => game.players.flatMap((player) => player.pigs),
+    ownAim: createOwnAim()
   } as unknown as BattleCore
   // The battle's own ears: the turn clock's hold hears the door's shot
   // (lib/game/battle/listeners.ts).
@@ -537,7 +539,8 @@ test.describe('sitting INSIDE', () => {
       corpses: { playingOut: () => false },
       emit: () => {},
       training: false,
-      intent: { turn: 1 }
+      intent: { turn: 1 },
+      ownAim: createOwnAim()
     } as unknown as BattleCore
     for (let frame = 0; frame < 25; frame++) turnGun(turning, mount, FRAME)
     // exe: objects/buildings.md, 0x4402B0 — the key turns the building's own matrix.
@@ -606,7 +609,8 @@ test("#438: the computer's 60 from a full building goes into the vehicle its sca
     state,
     clips,
     emit: () => {},
-    everyone: () => [pig]
+    everyone: () => [pig],
+    ownAim: createOwnAim()
   } as unknown as BattleCore
   // exe: objects/building-to-vehicle.md § The scan does not run again while the
   // pig sits — the TENT_S is full with the pig in it, so the vehicle is named.

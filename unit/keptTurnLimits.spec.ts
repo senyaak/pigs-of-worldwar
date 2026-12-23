@@ -16,6 +16,7 @@ import { menuShut } from '../src/lib/game/battle/view'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { createHiddenBarrel } from '../src/lib/game/hiddenBarrel'
+import { createOwnAim } from '../src/lib/game/ownAim'
 import { SKILL } from '../src/lib/game/skills'
 import { terrain } from './fixture'
 import { quietGate } from './quietGate'
@@ -76,7 +77,8 @@ const turn = (): Turn => {
     drowning: { soaked: () => soaked },
     hiddenBarrel: createHiddenBarrel(),
     skipLadder: { used: () => {} },
-    ejects: { live: () => 0 }
+    ejects: { live: () => 0 },
+    ownAim: createOwnAim()
   } as unknown as BattleCore
   return {
     core,

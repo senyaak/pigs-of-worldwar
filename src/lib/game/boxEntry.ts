@@ -14,7 +14,10 @@
 // - one that crosses none is met where it is now if that is inside or on a face
 //   (0x4063A2..0x40640C), and its normal is the WORLD's up, whichever way the box is
 //   turned (0x406427);
-// - a point going out of a box is not met.
+// - a point going out of a box is not met;
+// - one that sets out exactly on a plane came through it on the three + faces and
+//   not on the three − ones (0x40523C, 0x4054AF), and the exe's y is up: so it did
+//   from a box's top, and did not from its bottom.
 //
 // The sweep's first walk only asks where, and the boxes themselves are tested from
 // there (lib/game/boxContact.ts).
@@ -32,8 +35,10 @@ const UP: Vec = { x: 0, y: -1, z: 0 }
 
 /** The contact of a point that went from `from` to `to` with the box, or null. */
 export function boxEntry(box: Oriented, from: Vec, to: Vec): BoxContact | null {
+  const [along, down, across] = box.axes
+  const axes = [along, { x: -down.x, y: -down.y, z: -down.z }, across]
   const local = (p: Vec): number[] =>
-    box.axes.map((axis) => (p.x - box.centre.x) * axis.x + (p.y - box.centre.y) * axis.y + (p.z - box.centre.z) * axis.z)
+    axes.map((axis) => (p.x - box.centre.x) * axis.x + (p.y - box.centre.y) * axis.y + (p.z - box.centre.z) * axis.z)
   const e = local(from)
   const s = local(to)
   for (const k of AXES) {
@@ -47,7 +52,7 @@ export function boxEntry(box: Oriented, from: Vec, to: Vec): BoxContact | null {
         return axis === k || (v >= -box.half[axis] && v < box.half[axis])
       })
       if (!onFace) continue
-      const axis = box.axes[k]
+      const axis = axes[k]
       return {
         normal: { x: side * axis.x, y: side * axis.y, z: side * axis.z },
         point: { x: from.x + t * (to.x - from.x), y: from.y + t * (to.y - from.y), z: from.z + t * (to.z - from.z) }
