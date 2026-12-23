@@ -20,7 +20,10 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
 - `[exe]` **Its canopy lasts 45 frames** (0x464501, 0x466152), some 673 units at the
   canopy's 25 a frame. A pig's lasts to the ground.
 - `[exe]` **Then it falls under plain gravity**, 10 a frame squared, with no canopy
-  (0x464D18 → 0x466170): from 2560 it is down on frame 64, 2.56 s.
+  (0x464D18 → 0x466170): a fall of 2560 takes 64 frames, 2.56 s.
+- `[gap]` A crate the battle makes on the ground starts 2560 over the ground
+  (0x464532), its centre and all, so a CRATE1 falls 2464 and is down on frame 63.
+  Here it starts 2560 over its resting centre, one frame longer.
 - `[exe]` **The canopy goes as any breakable does**, in effect 0x3E and no sound, at
   its own spot (0x4A8985 → 0x48D909).
 - `[exe]` **It is still parachuting after that**, until its first touch of anything
