@@ -196,6 +196,11 @@ test('R1: the tour of the survivors cuts to the front of each it comes to, the n
   await page.screenshot({ path: test.info().outputPath('tour-0.png') })
 
   let on = await watched(page)
+  // exe: 0x48FB43, 0x48FB51 — until the tour moves the camera is in the turn's
+  // mode 4, asked for with the snap: behind the pig from the first picture, not
+  // on its way there from the last cut in front of it.
+  expect((await lookAt(page, on)).round, 'degrees off the way the first pig faces').toBeGreaterThan(178)
+
   for (const stop of [1, 2]) {
     const before = on
     await advanceUntil(page, `survivor ${stop}`, async () => (await watched(page)) !== before, TOUR_MS + 200)
