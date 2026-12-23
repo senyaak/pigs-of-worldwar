@@ -14,7 +14,7 @@ import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS, fromExeFrames } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
-import type { CrateContact } from '../src/lib/game/bodyTouch'
+import type { HurtCrates } from '../src/lib/game/bodyTouch'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { LAID_CHARGE } from '../src/lib/game/gauge'
@@ -68,7 +68,7 @@ interface Field {
 /** Real lobs over real mines on the fixture terrain `elevation` (up-positive),
  * every tile wet when `wet`, the crates `crates` answers for. */
 function field(
-  options: { elevation?: (x: number, z: number) => number; wet?: boolean; crates?: CrateContact } = {}
+  options: { elevation?: (x: number, z: number) => number; wet?: boolean; crates?: HurtCrates } = {}
 ): Field {
   const heard: BattleEvent[] = []
   const emit = (event: BattleEvent): void => void heard.push(event)

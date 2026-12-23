@@ -17,9 +17,15 @@
 // 0x478580, and the split is exactly capacity: AMLAUNCH and CARRY, the two that
 // hold ten, take 0x4781F3; AM_TANK, BOAT and TANK take 0x4780BB.
 //
+// The carriers' arm takes the driver's own side aboard, and every pig it refuses
+// goes to the same knock as the tank's (0x4782ED..0x47844B). Both knocks take a
+// disguise off first (0x4780BB, 0x4782ED), and neither meets one: a hidden pig's
+// body is out of the sweep (0x47D3B6, lib/game/battle/bodies.ts).
+//
 // Pure, game space, Y-down.
 
-import { hurtPig, isDead } from './health'
+import { DEAD_BELOW, hurtPig, isDead } from './health'
+import { fromExeSpeed } from './ballistics'
 import { originY } from './body'
 import { vehicleCarries } from './vehicles'
 import type { Pig } from './game'
@@ -40,7 +46,7 @@ export const RAM_DAMAGE = 2560
  * over is very nearly the hardest single knock in the game that is not a
  * blast.
  */
-export const RAM_SHOVE = 120
+export const RAM_SHOVE = fromExeSpeed(120)
 
 /** The angle it throws at, in the 4096-unit circle — 0x200 is 45°. */
 export const RAM_RISE = 0x200
@@ -59,6 +65,9 @@ export interface RamWorld {
    * (0x4781F9). Only a carrier asks: a tank knocks **friend or foe**.
    */
   friendly?: (pig: Pig) => boolean
+  /** The damage this pig took since the last wound pass, `[pig+0x1AC]`
+   * (lib/game/reaction.ts). Only a carrier asks. */
+  taken?: (pig: Pig) => number
 }
 
 /** What one frame of a MOVING hull did to whoever it touched. */
@@ -86,9 +95,8 @@ export interface RamOutcome {
  *
  * `driver` is the pig at the controls: it is never its own victim, and for a
  * carrier it is whose SIDE decides. The exe compares `[pig+0x194]` against the
- * driver's (0x4781F9) and refuses a pig from the other team outright — so a
- * carrier picks up chums and nobody else, where a tank knocks **friend or
- * foe**, which the manual says in those words.
+ * driver's (0x4781F9): a carrier picks up chums and runs over the rest, where a
+ * tank knocks **friend or foe**, which the manual says in those words.
  */
 export function ramOver(
   from: { x: number; z: number },
@@ -103,10 +111,9 @@ export function ramOver(
   for (const pig of touched) {
     if (pig === driver || isDead(pig)) continue
     const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-    if (carries) {
-      // Same side only, which is the whole of what separates being picked up
-      // from being run over.
-      if (!(world.friendly?.(pig) ?? false)) continue
+    // Same side only (0x478201), and not one with less than a point left once
+    // this turn's damage is taken off again (0x478214..0x478222).
+    if (carries && (world.friendly?.(pig) ?? false) && pig.health - (world.taken?.(pig) ?? 0) >= DEAD_BELOW) {
       if (world.board === undefined) continue
       world.board(pig)
       out.boarded.push(pig.id)

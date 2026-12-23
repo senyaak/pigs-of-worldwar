@@ -112,6 +112,8 @@ export interface WokenWorld {
   buildings(): ReadonlySet<Obstacle['id']>
   /** Every pig a piece can meet. */
   pigs(): readonly PigNear[]
+  /** A mover's nudge, for the pickups that stand over it (lib/game/pickupDamage.ts). */
+  nudgePickups(mover: Mover): void
   /** The floor of this pig has gone, and its count with it: it drops. */
   dropPig(id: Pig['id']): void
   /** `[0x4DE944]`: how many bodies of any kind are awake, these pieces among them
@@ -204,6 +206,7 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
       if (nudges(mover, boxAtRest(record))) counts.arm(id)
     }
     for (const { id, perched, box } of world.pigs()) if (perched && nudges(mover, box)) pigCounts.arm(id)
+    world.nudgePickups(mover)
   }
 
   /** What a record's piece nudges as. */

@@ -41,3 +41,23 @@ export const normalMode = (core: BattleCore): boolean =>
   !core.attack.striking() &&
   !gesturing(core) &&
   core.ejects.live() === 0
+
+/**
+ * Whether the game is below mode 11 — the turn being played: no wait, watch or
+ * card of the battle's stands, and the pig has nothing of its own being played
+ * out. For what is asked outside the frame's order, which `normalMode` rests on.
+ */
+export const belowEleven = (core: BattleCore): boolean => {
+  const { state } = core
+  return (
+    state.aftermath === null &&
+    state.walkAway === null &&
+    state.wade === null &&
+    state.settle === null &&
+    state.sarge === null &&
+    state.hurtWatch === null &&
+    state.missed === null &&
+    state.ending === null &&
+    normalMode(core)
+  )
+}

@@ -33,6 +33,7 @@
 import type { FieldPig } from './ai'
 import type { Slot } from './inventory'
 import type { MountClass } from './mounts'
+import { VEHICLE_BLOW } from './weapons'
 
 /** A deed's kind, `+0` of the record. */
 export enum Kind {
@@ -78,9 +79,6 @@ export const GIVE_UP_MASK = 0x2043
 
 /** The skill of a deed that names none, −1 (0x441AD1). */
 export const NO_SKILL = -1
-
-/** The skill kind 2 lists for a pig in a vehicle (0x441D3E). */
-export const VEHICLE_BLOW = 0x43
 
 /** A crate as the lister and the scorer read it: where it lies, and what it
  * holds — a skill, or health when `skill` is null (the constructor's kinds 0

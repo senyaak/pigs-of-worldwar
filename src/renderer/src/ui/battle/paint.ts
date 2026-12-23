@@ -55,13 +55,15 @@ export const paint = (core: UiCore, now: number): void => {
   }
   /** The mission being over, which is a card of its own (lib/game/endOfGame.ts). */
   const ended = state.scene.battle.view().ending
-  const { inside, aimAngle } = state.scene.battle.view()
+  const { inside, aimAngle, clockShown } = state.scene.battle.view()
   hud.draw({
     delta,
     chatLine: state.link === null ? null : state.link.chatShown(),
     paused: state.paused,
     pause: state.pause,
-    seconds: state.game.timeLeft,
+    // The pause opens before a held turn's press comes round again
+    // (lib/game/battle/vehicleBlow.ts).
+    seconds: state.paused ? state.game.timeLeft : clockShown,
     pigs: state.scene.plates(hudCanvas.width, hudCanvas.height),
     numbers: state.scene.numbers(hudCanvas.width, hudCanvas.height),
     plates: state.scene.platesFade(),

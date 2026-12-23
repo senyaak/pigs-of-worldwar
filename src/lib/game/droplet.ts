@@ -32,7 +32,7 @@ import { AIM_UNITS } from './aim'
 import { fromExeSpeed } from './ballistics'
 import { originY } from './body'
 import { bodied, lobBody, mineTouching, pigTouching } from './bodyTouch'
-import type { CrateContact } from './bodyTouch'
+import type { HurtCrates } from './bodyTouch'
 import { boxesMet, middleBefore } from './boxesMet'
 import { lobOf } from './grenade'
 import type { Lob, Lobbed } from './grenade'
@@ -200,7 +200,7 @@ export interface DropletWorld extends ScorchWorld {
   obstacles: Obstruction
   /** The crates, out of this engine's collision world (lib/game/bodyTouch.ts).
    * Optional the way `LobWorld.crates` is. */
-  crates?: CrateContact
+  crates?: HurtCrates
   /** The mines laid and not yet bedded, and the touch that sets one off. */
   mines: Pick<Mines, 'laid' | 'setOff'>
 }
@@ -211,8 +211,9 @@ export interface DropletWorld extends ScorchWorld {
  * handler, 0x4381F0, read whole:
  *
  * - a BOX the map stands for, or a CRATE — a body that is neither a projectile
- *   nor an effect — ends it (0x4384AD → 0x43853F). The crate is told it was
- *   touched (lib/game/bodyTouch.ts, `bodyMet`);
+ *   nor an effect — ends it (0x4384AD → 0x43853F). A crate or a drum takes its
+ *   row's whole damage first (0x43832D, lib/game/pickupDamage.ts), and the crate
+ *   is told it was touched (lib/game/bodyTouch.ts, `bodyMet`);
  * - a PIG is scorched (`scorch`) and the droplet goes the same frame
  *   (0x477FEE, and 0x4384AD for its own side). No launch hold: nobody threw
  *   it;
@@ -235,10 +236,15 @@ export function dropletMeets(
   strike: (other: Lobbed) => void
 ): boolean {
   const body = lobBody(shot, row)
-  if (boxesMet(world.obstacles, body, middleBefore(body, shot, from)).boxes.length > 0) return true
+  const [box] = boxesMet(world.obstacles, body, middleBefore(body, shot, from)).boxes
+  if (box !== undefined) {
+    world.crates?.hurt(box.id, row.damage)
+    return true
+  }
   if (world.crates !== undefined) {
     const crate = world.crates.touching(body)
     if (crate !== null) {
+      world.crates.hurt(crate.id, row.damage)
       world.crates.touched(crate.id)
       return true
     }
