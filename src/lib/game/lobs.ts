@@ -730,8 +730,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * (docs/facts/exe-fixes.md). Which throws come back is a matter of where the
    * frames fall: thrown level, the least comes back off the nose of either tank,
    * and one of half the gauge or more is out
-   * (`weapons/heal-from-vehicle.py`). Asked every `LOB_STEP` like the rest, they
-   * would hit the wall on their way.
+   * (`weapons/heal-from-vehicle.py`). Asked every `LOB_STEP` like the rest, one of
+   * half the gauge would hit the wall on its way.
    *
    * Once the ball stands clear outside, the hull is a box like any other.
    */

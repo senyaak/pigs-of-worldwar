@@ -606,19 +606,21 @@ test.describe('#867 R4: the MEDIC DART and the MEDICINE BALL from a vehicle', ()
   // exe: weapons/heal-from-vehicle.py — 0x47B1DB takes the pig's own body out of the
   // physics and not the hull's, and no sweep asks whose a shot is (0x406660). Run
   // through 0x406AD0 and 0x414010 from the hand, the least throw at a level aim, 75 a
-  // frame, is turned back by the nose of both hulls, and the full one, 299, by neither.
+  // frame, is turned back by the nose of both hulls, and from 150 up none is by either.
   for (const name of ['TANK', 'AM_TANK'])
-    for (const { steps, back } of [
-      { steps: 1, back: true },
-      { steps: 200, back: false }
+    for (const { steps, least, most, back } of [
+      { steps: 1, least: 75, most: 75, back: true },
+      { steps: 65, least: 148, most: 187, back: false }
     ])
-      test(`${back ? 'the weakest ball comes back off the inside of' : 'a full throw is out of'} the ${name}`, { tag: '@nodata' }, () => {
+      test(`${back ? 'the weakest ball comes back off the inside of' : 'one of half the gauge is out of'} the ${name}`, { tag: '@nodata' }, () => {
         const one = scene({ mounts: [{ name, x: 0, z: 0 }] })
         one.seat(one.medic)
         one.take(SKILL.MEDICINE_BALL, 2)
         one.press(steps)
         const ball = one.ball()
-        expect(ball.vz).toBeGreaterThan(0)
+        const speed = Math.round(ball.vz * FRAME_SECONDS)
+        expect(speed).toBeGreaterThanOrEqual(least)
+        expect(speed).toBeLessThanOrEqual(most)
         let turned = false
         // The TANK turns it back on its ninth frame, the AM_TANK on its eighth.
         for (let k = 0; k < 40; k++) {
