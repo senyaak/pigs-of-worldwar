@@ -923,8 +923,7 @@ function bounceOff(state: LocomotionState, a: Airborne, frame: AirFrame, sides: 
  * follows the world's step (0x46E92F..0x46E958, 0x4A8945), so it moves the pig in the
  * next.
  */
-function endFrame(state: LocomotionState, a: Airborne): void {
-  a.frame = undefined
+function countPush(state: LocomotionState, a: Airborne): void {
   if (a.pushIn === null) return
   a.pushIn -= FRAME_SECONDS
   if (!spent(a.pushIn)) return
@@ -977,8 +976,13 @@ function fly(
     frame.seconds -= stretch
     const under = flyStretch(state, query, obstruction, now, frame, stretch, flying)
     if (!spent(frame.seconds)) continue
-    endFrame(state, now)
-    if (under === null) continue
+    now.frame = undefined
+    // The contact comes before the pig's update (0x4A8955, 0x4A8982), and one that is
+    // down counts no push.
+    if (under === null) {
+      countPush(state, now)
+      continue
+    }
     touchDown(state, query, now, under, flying)
     answered = true
   }
