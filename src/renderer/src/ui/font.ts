@@ -147,14 +147,18 @@ async function painted(
  * purpose: the exe's own floating numbers are not letters at all but effect
  * particles with a colour on them, and a heal's is the fixed one
  * (lib/game/damage.ts). Nothing else recolours text.
+ *
+ * `atlas` is another picture of the same glyphs to cut them from, in place of
+ * the font's own `.BMP`, drawn in its own colours (ui/debriefLetters.ts).
  */
 export async function loadFont(
   name: string,
-  options?: { colour?: [number, number, number]; metrics?: Metrics; stretch?: number }
+  options?: { colour?: [number, number, number]; metrics?: Metrics; stretch?: number; atlas?: ImageBitmap }
 ): Promise<Font> {
   const result = await window.api.loadFont(name)
   if (!result.ok) throw new Error(result.error)
   const { atlas, table } = result.font
+  if (options?.atlas) return makeFont(result.font.name, options.atlas, table, options.metrics, options.stretch)
   const pixels = new Uint8ClampedArray(atlas.rgba.byteLength)
   pixels.set(atlas.rgba)
   const image = new ImageData(pixels, atlas.width, atlas.height)

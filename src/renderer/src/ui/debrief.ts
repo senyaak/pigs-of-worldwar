@@ -19,13 +19,13 @@
 // the field again too (`[play]`, `campaign.ts` holds the un-written result).
 // The tokens are the exe's own: `chars\propoint.mad` spinning as a 3D object
 // in the page's own camera and light (`debrief/token.md`, three/tokenScene.ts).
-// The two fonts are BIG and GameChars where the exe builds its own gtext pair
-// (0x480D10, unread which files — `[CHECK — remake]`).
+// The team's name is in the battle's big letters and every other word in its
+// small ones, each centred on its spot (ui/debriefLetters.ts).
 
 import { SCREEN } from './barScreen'
 import { byId } from './dom'
-import { loadFont } from './font'
-import type { Font } from './font'
+import { loadDebriefLetters, printCentred as write } from './debriefLetters'
+import type { DebriefLetters } from './debriefLetters'
 import { controller } from '../input/controller'
 import { trackRows } from './mouseRows'
 import { loadDebriefSprites } from './sprites'
@@ -191,8 +191,7 @@ export function initDebrief(handlers: {
   let spin = startSpin()
   /** The clock's whole milliseconds at the last turn of the spin. */
   let clock = 0
-  let big: Font | null = null
-  let small: Font | null = null
+  let letters: DebriefLetters | null = null
   let strings: string[] = []
   let loaded = false
   let visible = false
@@ -251,25 +250,14 @@ export function initDebrief(handlers: {
     }
   )
 
-  const centredAt = (font: Font, text: string, centre: number): number =>
-    Math.round(centre - font.measure(text) / 2)
-
-  const write = (
-    context: CanvasRenderingContext2D,
-    font: Font,
-    text: string,
-    centre: number,
-    y: number
-  ): void => font.draw(context, text, centredAt(font, text, centre), y)
-
   /** The rows the last paint blitted (`drawn`). */
   let rowsDrawn: DebriefRowDrawn[] = []
 
   const draw = (angle: number, withTokens: boolean, withRows: boolean): void => {
     const context = canvas.getContext('2d')
-    if (!context || !art || !big || !small || !save) return
+    if (!context || !art || !letters || !save) return
     const sprites = art
-    const smallFont = small
+    const { big, small } = letters
 
     // The backdrop says the verdict before a word does (0x484819).
     context.drawImage(sprites.get(won ? 'Pigbkpc1' : 'Pigbkpc2').image, 0, 0)
@@ -309,7 +297,7 @@ export function initDebrief(handlers: {
         )
         rowsDrawn.push({ face: picture, uniform: uniformName, name: pig.name })
       }
-      write(context, smallFont, pig.name, layout.rows.name.x, nameTop)
+      write(context, small, pig.name, layout.rows.name.x, nameTop)
 
       // The badge, or the badge-and-pip pair straddling the same centre
       // (0x484A81/0x484AF7). A GRUNT wears none.
@@ -333,10 +321,10 @@ export function initDebrief(handlers: {
 
     // The right column (0x484B90..0x484D1A).
     const centre = layout.column.x
-    write(context, big, gameText(RESULTS_TEXT), centre, layout.column.results)
+    write(context, small, gameText(RESULTS_TEXT), centre, layout.column.results)
     if (!won) {
       // MISSION FAILED! — and that is the whole failure column.
-      write(context, big, gameText(FAILED_TEXT), centre, layout.column.failed)
+      write(context, small, gameText(FAILED_TEXT), centre, layout.column.failed)
     } else {
       // The page's own count of the fallen, an empty slot among them
       // (`fallenCount`, 0x484879..0x484897). Boot camp never reaches this
@@ -402,18 +390,16 @@ export function initDebrief(handlers: {
     async load() {
       if (loaded) return
       try {
-        const [sprites, bigFont, smallFont, text] = await Promise.all([
+        const [sprites, pair, text] = await Promise.all([
           // The badges and pips ship on a BLACK field, not magenta — punched
           // on black, or a medic's little cross drowns in a 52×24 black
           // plate (play, mission 2: "иконка медика имеет чёрный фон").
           loadDebriefSprites(DEBRIEF_ART, [...Object.values(BADGE), ...PIPS]),
-          loadFont('BIG'),
-          loadFont('GameChars'),
+          loadDebriefLetters(),
           window.api.loadGameText('gtext')
         ])
         art = sprites
-        big = bigFont
-        small = smallFont
+        letters = pair
         if (text.ok) strings = text.strings
         else reportFailure("loading the debrief's words", text.error)
         // The token: the map's own PROPOINT model, built once.

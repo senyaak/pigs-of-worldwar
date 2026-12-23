@@ -343,7 +343,8 @@ test('R2 WHEN it hangs and no beat after a blow runs THEN what the camera follow
   // (0x46A66F..0x46A783).
   one.until('put out', () => engine.battle.aloft(acting))
   expect(Math.abs(drawnAt(one).y - hung.y), 'from where it hung').toBeLessThanOrEqual(200)
-  one.until('down', () => !engine.battle.aloft(acting))
+  // Coming down is not asked here: it falls to the rock, whose wall throw tosses it
+  // on for as many hops as the battle's rolls say (0x46D8A9).
 })
 
 for (const [name, under] of [

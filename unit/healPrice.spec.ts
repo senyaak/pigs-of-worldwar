@@ -1,5 +1,5 @@
 // PHASE 002 (domain) — the price of a heal, the scorer's kind 0x10
-// (lib/game/healPrice.ts). Pure, no Electron.
+// (lib/game/healPrice.ts), and the point it writes. Pure, no Electron.
 //
 // Every term is checked against the line of `ai/scorer-arms.md` § Kind 0x10,
 // a heal (0x442D0F..0x442F16) that adds it.
@@ -7,7 +7,7 @@
 import { test, expect } from '@playwright/test'
 
 import type { FieldPig } from '../src/lib/game/ai'
-import { priceHeal } from '../src/lib/game/healPrice'
+import { healPoint, priceHeal } from '../src/lib/game/healPrice'
 import { SKILL } from '../src/lib/game/skills'
 import { fieldPig } from './scorerPig'
 
@@ -78,6 +78,47 @@ test('R2: the ball is priced with the shot’s side sense, and 500 more from a m
   // exe: F the medic itself, −200 (0x442E5B..0x442E5F); its own count skips it.
   const self = ME({ health: 40 })
   expect(price(SKILL.MEDICINE_BALL, self, self, [self])).toBe(32 * 12 - 200 + 500)
+})
+
+test('#830 R2: the ball’s point is the mean of the friend and every enemy nearer than 1536 of it', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § 33 MEDICINE BALL — 0x447640 walks the pig list,
+  // skips the friend (0x44771B), sums the whole x and z of each pig of another
+  // side under 0x600 of it onto the friend's own (0x447744, 0x447770..0x4477EA)
+  // and packs both sums over their count, truncated (0x4478E5..0x447914).
+  const me = ME()
+  const friend = FRIEND(3000, 40, { x: -101 })
+  const foe = (id: number, x: number, z: number, over: Partial<FieldPig> = {}): FieldPig => fieldPig({ id, side: 0, x, z, ...over })
+  const point = (...others: FieldPig[]): { x: number; z: number } | null =>
+    healPoint({ skill: SKILL.MEDICINE_BALL, me, target: friend, field: [me, friend, ...others] })
+  // Halfway to one: (−101 + 200) / 2 = 49.5, (3000 + 3901) / 2 = 3450.5.
+  expect(point(foe(3, 200, 3901))).toEqual({ x: 49, z: 3450 })
+  // Of three: −101 − 400 + 101 = −400 and 3000 + 3300 + 3500 = 9800, thirds
+  // cut toward 0 (`idiv`).
+  expect(point(foe(3, -400, 3300), foe(4, 101, 3500))).toEqual({ x: -133, z: 3266 })
+  // exe: 0x44776A → 0x4477FD — a pig of the medic's own side is counted off
+  // the price and never summed, the medic itself included.
+  expect(point(foe(3, 200, 3901), fieldPig({ id: 5, side: 1, z: 3000 }))).toEqual({ x: 49, z: 3450 })
+  // exe: the count reads no hide flag, seat or clip — a hidden enemy, a seated
+  // one and a corpse still lying all draw the ball.
+  for (const over of [{ hidden: true }, { inside: { mount: 'vehicle' as const, kind: 3 } }, { health: 0 }]) {
+    expect(point(foe(3, 200, 3901, over)), JSON.stringify(over)).toEqual({ x: 49, z: 3450 })
+  }
+})
+
+test('#830 R1: with no enemy nearer than 1536 the ball’s record carries no point, nor does another heal’s ever', { tag: '@nodata' }, () => {
+  // exe: 0x4478E0 — one counted, the friend alone: nothing is packed. The
+  // distance is 0x4A8800's, in 3-D, and 1536 itself is out (`jge`, 0x447749).
+  const me = ME()
+  const friend = FRIEND(3000, 40)
+  const point = (skill: number, foe: FieldPig): { x: number; z: number } | null =>
+    healPoint({ skill, me, target: friend, field: [me, friend, foe] })
+  expect(point(SKILL.MEDICINE_BALL, fieldPig({ id: 3, side: 0, z: 3000 + 1536 }))).toBeNull()
+  expect(point(SKILL.MEDICINE_BALL, fieldPig({ id: 3, side: 0, z: 3000 + 1535 }))).toEqual({ x: 0, z: 3767 })
+  expect(point(SKILL.MEDICINE_BALL, fieldPig({ id: 3, side: 0, z: 3000 + 1535 }, 200))).toBeNull()
+  // exe: 0x442ECB, 0x442E1F — 17's and 52's prices never call 0x447640.
+  for (const skill of [SKILL.MEDIC_DART, SKILL.HEALING_HANDS]) {
+    expect(point(skill, fieldPig({ id: 3, side: 0, z: 3500 })), `skill ${skill}`).toBeNull()
+  }
 })
 
 test('R2: a friend inside a building or a vehicle is not healed', { tag: '@nodata' }, () => {

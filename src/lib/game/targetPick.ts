@@ -212,16 +212,18 @@ export const crowd = (field: readonly FieldPig[], me: FieldPig, enemy: FieldPig)
 }
 
 /**
- * **The point 0x447640 packs for a skill of 19..34**: the middle of the enemy
+ * **The point 0x447640 packs for a skill of 19..34**: the middle of the target
  * and every other pig not on the computer's side within 1536 of it, each axis
- * the whole coordinates summed and divided with truncation; null when the enemy
- * stands alone, and the record keeps its target (0x4478E0..0x447914;
- * `ai/targeting-arm.md` § The point the arm aims at).
+ * the whole coordinates summed and divided with truncation; null when no such
+ * pig stands there, and the record keeps its target (0x4478E0..0x447914;
+ * `ai/targeting-arm.md` § The point the arm aims at). The target is whoever
+ * the record names, a friend for 33 MEDICINE BALL (`ai/shot-arm.md`
+ * § 33 MEDICINE BALL).
  */
-export const crowdMiddle = (field: readonly FieldPig[], me: FieldPig, enemy: FieldPig): { x: number; z: number } | null => {
-  const group = field.filter((pig) => pig.side !== me.side && pig.id !== enemy.id && exeDistance(enemy, pig) < CROWD_RANGE)
+export const crowdMiddle = (field: readonly FieldPig[], me: FieldPig, target: FieldPig): { x: number; z: number } | null => {
+  const group = field.filter((pig) => pig.side !== me.side && pig.id !== target.id && exeDistance(target, pig) < CROWD_RANGE)
   if (group.length === 0) return null
-  const sum = [enemy, ...group].reduce((at, pig) => ({ x: at.x + Math.trunc(pig.x), z: at.z + Math.trunc(pig.z) }), { x: 0, z: 0 })
+  const sum = [target, ...group].reduce((at, pig) => ({ x: at.x + Math.trunc(pig.x), z: at.z + Math.trunc(pig.z) }), { x: 0, z: 0 })
   return { x: Math.trunc(sum.x / (group.length + 1)), z: Math.trunc(sum.z / (group.length + 1)) }
 }
 
