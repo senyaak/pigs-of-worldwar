@@ -4,8 +4,8 @@
 // The read is `water/notes.md` § Out of the water and `damage/remains.md` § The
 // drowning with no way out picks it from the wrong tile (0x4730D5..0x47321E), and
 // `damage/kill-handler.md` § The deaths that reach none of them, in the disasm
-// repo. The build is lib/game/noShore.ts, met by the end of a turn's swim
-// (lib/game/walkAway.ts) and the walk home (lib/game/walkHome.ts). The death is
+// repo. The build is lib/game/noShore.ts, met by the swim ashore and the walk home
+// (lib/game/walkHome.ts, one search for both). The death is
 // driven through the engine's own wiring of `killed` to the corpse list
 // (lib/game/engine.ts) and the battle's own listener (lib/game/battle/listeners.ts).
 // The turn handed on is unit/wade.spec.ts's (#519 R1, #548 R3).
@@ -30,7 +30,6 @@ import { noShoreKind, wrongTile } from '../src/lib/game/noShore'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { SKILL } from '../src/lib/game/skills'
 import type { TerrainQuery } from '../src/lib/game/terrain'
-import { WALK_AWAY_QUIET, beginWalkAway } from '../src/lib/game/walkAway'
 import { createWalkHome } from '../src/lib/game/walkHome'
 import { terrain } from './fixture'
 
@@ -190,23 +189,34 @@ const field = (query: TerrainQuery, at: { x: number; z: number }): Death => {
   return { victim, heard, clips, crates, credited, core, corpses }
 }
 
-/** The end of a turn's swim, one step, over the victim alone, which has been in the
- * water long enough to look for a shore (0x47004A). */
+/** The walk home over the victim alone, `soaked` seconds in the water, for `steps` or
+ * until it dies: in the middle of the acting pig's turn. */
+const lookForShore = (query: TerrainQuery, death: Death, soaked: number, steps: number): void => {
+  const home = createWalkHome({
+    pigs: () => [death.victim],
+    query,
+    obstacles: { ...NO_OBSTACLES, live: () => [] },
+    training: false,
+    riding: () => false,
+    tumbles: { has: () => false, aloft: () => false, adopt: () => {}, flight: () => undefined, drop: () => {} },
+    wear: (_pig, clip) => void death.clips.push(clip),
+    worn: () => null,
+    soaked: () => soaked,
+    mad: () => false,
+    asks: () => null,
+    emit: death.core.emit
+  })
+  const acting = death.core.game.currentPig
+  for (let step = 0; step < steps && !isDead(death.victim); step++) {
+    home.update(STEP_SECONDS, { acting, walkAway: false, loco: createLocomotion(query, 0, 0, 0), fall: () => {}, stepsTo: () => {} })
+  }
+}
+
+/** The search in the water, one step, for a pig that has been in it long enough to
+ * look for a shore (0x47004A). */
 const swimFor = (query: TerrainQuery): Death => {
   const death = field(query, AT)
-  const beat = beginWalkAway(
-    {
-      pigs: () => [death.victim],
-      query,
-      soaked: () => 1,
-      outside: () => false,
-      riding: () => false,
-      wear: (_pig, clip) => void death.clips.push(clip),
-      emit: death.core.emit
-    },
-    WALK_AWAY_QUIET
-  )
-  beat.update(STEP_SECONDS, false)
+  lookForShore(query, death, 1, 1)
   return death
 }
 
@@ -271,24 +281,7 @@ test('#548 the walk home’s no-shore death is nobody’s kill either', { tag: '
   // (unit/walkHome.spec.ts, `no ray finding a tile`).
   const query = grid((col) => (col === 8 ? 0x80 : 0))
   const death = field(query, { x: -13000, z: 300 })
-  const acting = death.core.game.currentPig
-  const home = createWalkHome({
-    pigs: () => [death.victim],
-    query,
-    obstacles: { ...NO_OBSTACLES, live: () => [] },
-    training: false,
-    riding: () => false,
-    tumbles: { has: () => false, aloft: () => false, adopt: () => {}, flight: () => undefined, drop: () => {} },
-    wear: () => {},
-    worn: () => null,
-    soaked: () => 0,
-    mad: () => false,
-    asks: () => null,
-    emit: death.core.emit
-  })
-  for (let step = 0; step < 300 && !isDead(death.victim); step++) {
-    home.update(STEP_SECONDS, { acting, walkAway: false, loco: createLocomotion(query, 0, 0, 0), fall: () => {}, stepsTo: () => {} })
-  }
+  lookForShore(query, death, 0, 300)
   // exe: terrain/boundary.md — past fifty frames the search, and no ray found a tile:
   // the same arm (0x4730D5..0x47320F). The wrong tile, column 56 row 44, is dry and the
   // one under it is not 0x0B: the land death, outside ±0x3000, so nothing is left.

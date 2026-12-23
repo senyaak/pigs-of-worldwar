@@ -656,8 +656,8 @@ export const restingY = (query: TerrainQuery, x: number, z: number): number =>
  * holds them above it (game space is Y-DOWN, so above is a smaller y).
  *
  * Play found the missing half of this the hard way — "кончился ход, я провалился
- * на мосту в текстуры", which is what happens when the end-of-turn beat decides a
- * pig standing on a bridge needs swimming to shore (lib/game/walkAway.ts).
+ * на мосту в текстуры", which is what happens when a pig standing on a bridge is
+ * taken for one that needs swimming to shore (lib/game/walkHome.ts).
  */
 export const inWater = (query: TerrainQuery, x: number, z: number, footY: number): boolean =>
   query.isWater(x, z) && footY >= query.surface(x, z)

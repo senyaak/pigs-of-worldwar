@@ -41,7 +41,6 @@ import { GRID_STEP, SIDE } from '../src/lib/game/pathgrid'
 import { THROWN_LIMIT, WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { createTumbles, flingVelocity } from '../src/lib/game/tumble'
-import { WALK_AWAY_QUIET, beginWalkAway, shoreFrom } from '../src/lib/game/walkAway'
 import { createWalkHome, homeFrom, insideTheBox, pastTheBound } from '../src/lib/game/walkHome'
 import { terrain } from './fixture'
 
@@ -532,14 +531,6 @@ test('a ray that found nothing still competes: home in hops that double', { tag:
   expect(second).toEqual({ x: centreOf(8), z: centreOf(8) })
 })
 
-test('the swim to shore skips the same tiles', { tag: '@nodata' }, () => {
-  // exe: water/notes.md, 0x472EC9: the one routine, called by the water at 0x470079.
-  const query = columns((col) => (col === 7 ? 0x80 : col < 7 ? 0x24 : 0))
-  const shore = shoreFrom(query, -13000, 100)
-  expect(shore).not.toBeNull()
-  expect(shore?.x).toBeGreaterThanOrEqual(-WORLD_LIMIT)
-})
-
 // ---- the walk ----
 
 test('it stands fifty frames, then turns on the spot, then walks', { tag: '@nodata' }, () => {
@@ -798,25 +789,51 @@ test('on the training ground a swimmer’s ray still ends at a wall', { tag: '@n
   ])
 })
 
-test('a pig outside the box is not a swimmer of the end of a turn', { tag: '@nodata' }, () => {
-  const out = pigAt(-13000, 0)
-  const near = pigAt(0, 0, 2)
-  const query = columns(() => 0x24)
-  const { home } = rig(query, [out, near])
-  const beat = beginWalkAway({
-    pigs: () => [out, near],
-    query,
-    soaked: () => 1,
-    outside: home.outside,
-    riding: () => false,
-    wear: () => {},
-    emit: () => {}
-  }, WALK_AWAY_QUIET)
-  beat.update(STEP_SECONDS, false)
-  // exe: water/notes.md, 0x472DD0 — out there the water's search is the walk home's
-  // (lib/game/walkHome.ts); the beat swims only the pig inside the box.
-  expect(beat.swimming()).toBe(1)
-  expect(out.position.x).toBe(-13000)
+// ---- the same search inside the box (#1357; the whole battle is unit/swimAshore.spec.ts) ----
+
+/** Water in the middle of the box, dry ground from column 30 on. */
+const pond = (): TerrainQuery => columns((col) => (col < 30 ? 0x24 : 0))
+
+test('#1357 R1 inside the box it sets off on the sixth frame, for the shore tile’s centre', { tag: '@nodata' }, () => {
+  // Off its own tile's middle by 200, two tiles short of the shore.
+  const pig = pigAt(centreOf(28), ROW + 200)
+  pig.heading = Math.PI / 2
+  const { home, frames, worn, heard } = rig(pond(), [pig], { water: true })
+  frames(5)
+  // exe: water/notes.md, 0x47004A, 0x47000D.
+  expect(home.walking(pig)).toBe(false)
+  expect(home.waiting()).toBe(1)
+  frames(1)
+  expect(home.walking(pig)).toBe(true)
+  frames(15)
+  expect(worn.get(pig.id)).toBe(ANIM.SWIM)
+  expect(pig.position.x).toBeGreaterThan(centreOf(28))
+  frames(100)
+  // exe: 0x4732B0 the centre is the target; 0x46DFBC out on the first dry step, on
+  // the line from where it started to it.
+  expect(home.walking(pig)).toBe(false)
+  expect(home.waiting()).toBe(0)
+  const edge = centreOf(30) - TILE / 2
+  expect(pig.position.x).toBeGreaterThanOrEqual(edge)
+  expect(pig.position.x).toBeLessThan(edge + 20)
+  expect(pig.position.z).toBeCloseTo(ROW + 200 * (1 - (pig.position.x - centreOf(28)) / (2 * TILE)), 0)
+  // Inside the box the counter stands at zero, however long the swim (0x46CE26).
+  expect(deaths(heard)).toEqual([])
+})
+
+test('#1357 R3 a mad pig inside the box is sent by neither, the wait held for it', { tag: '@nodata' }, () => {
+  const other = pigAt(centreOf(28), ROW)
+  const acting = pigAt(centreOf(28), ROW + 2000, 2)
+  const { home, frames } = rig(pond(), [other, acting], { water: true, mad: true })
+  frames(30, { acting })
+  // exe: water/notes.md, 0x470053.
+  expect(home.walking(other)).toBe(false)
+  expect(home.waiting()).toBe(1)
+  // Mode 13: the timer is asked of the acting pig as well (0x470053 before 0x470068).
+  frames(30, { acting, walkAway: true })
+  expect(home.walking(other)).toBe(false)
+  expect(home.walking(acting)).toBe(false)
+  expect(home.waiting()).toBe(2)
 })
 
 // ---- the three ways it never comes back ----

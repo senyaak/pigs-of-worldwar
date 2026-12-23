@@ -62,7 +62,7 @@ import { doorPlaying, settling } from './waits'
  * down — only from the turn being played, or, raised in a door's clip, once that
  * is over (0x49542B..0x49545B). */
 export const beginSettle = (core: BattleCore): void => {
-  const { query, anim, drowning, walkHome, everyone, emit, state } = core
+  const { state } = core
   if (doorPlaying(core)) {
     state.settleOwed = true
     return
@@ -70,18 +70,7 @@ export const beginSettle = (core: BattleCore): void => {
   if (!belowEleven(core)) return
   // Mode 13 holds nobody at the line (`terrain/boundary.md`).
   state.loco.heldAtLimit = false
-  state.settle = beginWalkAway(
-    {
-      pigs: everyone,
-      query,
-      soaked: drowning.soaked,
-      outside: walkHome.outside,
-      riding: core.indoors.holdsBody,
-      wear: (one, clip) => anim.setClip(one, clip),
-      emit
-    },
-    WADE_QUIET
-  )
+  state.settle = beginWalkAway(WADE_QUIET)
 }
 
 /** The settle beat, while it runs; true while it has the frame. */
@@ -118,8 +107,8 @@ export const settleBeat = (core: BattleCore, delta: number): boolean => {
   // A pig a vehicle set down on a wall tile is hopped off it in here: its own
   // update runs in every mode (0x46D8A9).
   if (!wallThrow(core, delta)) flyOn(core, delta)
-  // A swim for the shore moves the pig itself, so what the scene draws it from
-  // follows.
+  // The swim for the shore (lib/game/walkHome.ts) moves the pig itself, so what the
+  // scene draws it from follows.
   if (state.loco.airborne === null) {
     state.loco.x = acting.position.x
     state.loco.y = acting.position.y

@@ -175,8 +175,8 @@ export const settling = ({
   // …and a JETPACK still up: a pack in the air, a pilot on its canopy
   // (lib/game/jetpack.ts).
   jetpack.live() ||
-  // …and first of all a pig outside the line, standing or on its way home:
-  // `[0x537FC0]`, the first test of the wait (0x495288, lib/game/walkHome.ts).
+  // …and first of all a pig in the water, or outside the line, standing or on its
+  // way out of it: `[0x537FC0]` (0x47000D, 0x46CE4C), the first test of the wait (0x495288, lib/game/walkHome.ts).
   walkHome.waiting() > 0 ||
   // …and a pig still MAD, twitching or running: the madness arm raises the
   // same `[0x537FC0]` every frame its timer is up (0x46D207, lib/game/madRun.ts).
