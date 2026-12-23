@@ -3,7 +3,8 @@
 // (lib/game/mayAct.ts; `weapons/fire/may-act.md`, 0x467A10).
 
 import { mayAct } from '../mayAct'
-import { drawSeconds } from '../weaponDraw'
+import type { Pig } from '../game'
+import { drawSeconds, drawsWeapon } from '../weaponDraw'
 import type { BattleCore } from './core'
 import { gesturing } from './waits'
 
@@ -29,6 +30,15 @@ export const attacking = (core: BattleCore): boolean => core.attack.striking() |
  * off the ground or in the water (0x4690D5..0x4690E7 → 0x4691B1). */
 export const drawsAtOnce = (core: BattleCore): boolean =>
   core.indoors.inside(core.game.currentPig) !== null || offTheGround(core) || soaked(core)
+
+/**
+ * Whether putting this skill away is heard: its draw clip played backward, whose
+ * event 45 is the sound (0x469194, 0x4746AC). A skill that is not drawn has none
+ * put on (0x493BD0), nor has a pig the draw itself plays none for (0x4690D5..0x4690E7
+ * → 0x4692AE).
+ */
+export const stowsAloud = (core: BattleCore, skill: Pig['holding']): boolean =>
+  skill !== null && drawsWeapon(skill) && !drawsAtOnce(core)
 
 /**
  * Whether the acting pig is getting its weapon out, on foot: the clip the

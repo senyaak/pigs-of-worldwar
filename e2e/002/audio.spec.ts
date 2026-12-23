@@ -416,10 +416,11 @@ test('the bank SURVIVES a mission restart — the second battle still sounds', a
   expect(app.errors()).toEqual([])
 })
 
-test('moving the highlight in the weapon menu CLICKS', async ({ app }) => {
-  // Play: "нет звука когда в инвентаре перемещаешь выделение вообще." The
-  // cursor's step now rides the bus (`menuMoved`, input/battleInput.ts) and
-  // the cue is a name pick beside menuOpen's (audio/battle.ts `menuMove`).
+test('moving the highlight in the weapon menu clicks, and the cancel is heard', async ({ app }) => {
+  // exe: anim/moment-sounds.md § A skill chosen — a cursor move plays 97
+  // S_SELECT (0x49328E, right) and the cancel 96 S_OPEN alone (0x4934D8). The
+  // mixes are unit/momentSounds.spec.ts's; this is the wiring, from the key to
+  // the bank.
   const { page } = app
   await openBattle(page)
   await expect(page.locator('#battle')).toBeVisible()
@@ -436,13 +437,18 @@ test('moving the highlight in the weapon menu CLICKS', async ({ app }) => {
     .poll(async () => (await heard()).slice(before), { message: 'the cursor moved in silence' })
     .toContain(BATTLE_SOUNDS.menuMove.sound)
 
-  // …and the menu goes back down, so the next spec meets a battle, not a grid:
-  // ACTION shuts it (exe: 0x4934B7..0x4934F3).
+  const moved = (await heard()).length
   await tap(page, 'action')
+  await expect
+    .poll(
+      async () => (await heard()).slice(moved).filter((name) => ['S_OPEN', 'S_SELECT', 'S_UNHOLS'].includes(name)),
+      { message: 'the menu was cancelled in silence' }
+    )
+    .toEqual(['S_OPEN'])
   expect(app.errors()).toEqual([])
 })
 
-test('#122 R1 a skill CHOSEN clicks twice, and the weapon comes out with S_UNHOLS', async ({ app }) => {
+test('#122 R1 a skill CHOSEN clicks twice, and the weapon comes out and goes away with S_UNHOLS', async ({ app }) => {
   // exe: anim/moment-sounds.md § A skill chosen — the pick plays 96 S_OPEN then
   // 97 S_SELECT (0x493355, 0x49336E), and the draw clip's event 45 plays 98
   // S_UNHOLS (0x474662). The mixes are unit/momentSounds.spec.ts's; this is
@@ -466,6 +472,15 @@ test('#122 R1 a skill CHOSEN clicks twice, and the weapon comes out with S_UNHOL
       { message: 'the choice and the draw' }
     )
     .toEqual(['S_OPEN', 'S_SELECT', 'S_UNHOLS'])
+
+  await weaponOut(page)
+  const drawn = (await heard()).length
+  // exe: 0x4936FD — ACTION puts it back, and event 45 stows with 98 S_UNHOLS
+  // (0x4746AC).
+  await tap(page, 'action')
+  await expect
+    .poll(async () => (await heard()).slice(drawn).filter((name) => name === 'S_UNHOLS'), { message: 'the stow' })
+    .toEqual(['S_UNHOLS'])
   expect(app.errors()).toEqual([])
 })
 

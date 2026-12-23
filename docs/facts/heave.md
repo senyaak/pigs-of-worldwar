@@ -38,7 +38,7 @@ Code: `src/lib/game/heave.ts` (the rows and the arm). Specs:
   the cursor has reached it (0x473467..0x473498).
 - `[gap]` **Clip 40 is not played yet**: every flight here gets up in clip 10.
   Its row waits in `HEAVES`; #903 owns the clip.
-- `[gap]` **A heavy weapon put away is silent.** The exe plays the draw clip
+- `[gap]` **A heavy weapon put away does not heave.** The exe plays the draw clip
   backward (0x46917C..0x469194), and the weapon channel's pump takes the rows from
   the last back through the same switch (0x473540..0x473576), so putting one away
   grunts and tires as well. No clip is played for it here; #1009 owns the

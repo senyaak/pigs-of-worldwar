@@ -5,9 +5,9 @@
 
 import { test, expect } from '@playwright/test'
 
-import { modeOf, readControls, verbOf, wakes } from '../src/lib/game/controls'
+import { cursorSteps, modeOf, readControls, verbOf, wakes } from '../src/lib/game/controls'
 import { DRIVING_ACTIONS, HELD_ACTIONS } from '../src/renderer/src/input/actions'
-import type { Held, Situation } from '../src/lib/game/controls'
+import type { CursorKey, CursorStep, Held, Situation } from '../src/lib/game/controls'
 import { STILL_STICK } from '../src/lib/game/stick'
 
 const still: Held = {
@@ -126,12 +126,25 @@ test('down the SIGHTS the walk POINTS instead, and the turn still turns', { tag:
   expect(readControls('sights', driving({ walk: 1, aim: -1 })).aim).toBe(-1)
 })
 
-test('in the INVENTORY nothing drives, and the axes step the CURSOR', { tag: '@nodata' }, () => {
+test('in the INVENTORY nothing drives', { tag: '@nodata' }, () => {
   const intent = readControls('inventory', driving())
   expect(intent).toMatchObject({ walk: 0, turn: 0, aim: 0, sighting: false })
-  // Forward is UP the list, so the vertical is inverted.
-  expect(intent.cursor).toEqual({ x: 1, y: -1 })
-  expect(readControls('inventory', driving({ walk: -1, turn: 0 })).cursor).toEqual({ x: 0, y: 1 })
+})
+
+test('the CURSOR takes a step a press: up or down, then left or right', { tag: '@nodata' }, () => {
+  const steps = (...keys: CursorKey[]): CursorStep[] => cursorSteps((key) => keys.includes(key))
+  expect(steps()).toEqual([])
+  // exe: bit 1 is up (0x493096), 2 down (0x493143), 4 left (0x4931C2) and 8
+  // right (0x49326D).
+  expect(steps('walkForward')).toEqual([{ dx: 0, dy: -1 }])
+  expect(steps('walkBack')).toEqual([{ dx: 0, dy: 1 }])
+  expect(steps('turnLeft')).toEqual([{ dx: -1, dy: 0 }])
+  expect(steps('turnRight')).toEqual([{ dx: 1, dy: 0 }])
+  // exe: 0x4931BC — either arm of the first pair goes on to the second.
+  expect(steps('turnRight', 'walkBack')).toEqual([{ dx: 0, dy: 1 }, { dx: 1, dy: 0 }])
+  // exe: 0x493098, 0x4931C4 — bit 2 is asked only when bit 1 is no press, and
+  // bit 8 when bit 4 is none.
+  expect(steps('walkForward', 'walkBack', 'turnLeft', 'turnRight')).toEqual([{ dx: 0, dy: -1 }, { dx: -1, dy: 0 }])
 })
 
 test('LOCKED stops everything, fire included — it is not a lock with a hole', { tag: '@nodata' }, () => {

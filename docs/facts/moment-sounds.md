@@ -1,7 +1,7 @@
-# The sounds of a skill chosen, a weapon drawn, a promotion point, a break, a grenade's bounce and a parachute, and three with none
+# The sounds of the skill menu, a weapon drawn and put away, a promotion point, a break, a grenade's bounce and a parachute, and three with none
 
-What the battle plays at six moments: a skill picked out
-of the menu, the weapon coming out of the holster, a promotion point picked
+What the battle plays at these moments: the skill menu worked and a skill
+picked out of it, the weapon coming out and going away, a promotion point picked
 up, a thing on the map knocked down, a grenade bouncing, and a pig coming
 down under a canopy; and three it plays nothing at. The read is `anim/moment-sounds.md`
 in the disasm repo; the numbers are index, volume and pitch, the volume and
@@ -46,14 +46,33 @@ the pitch percentages of nominal. The corpse's own noises are
   when the turn ends under it (0x49449D; `anim/sound-placement.md`, Panned, 2D).
   When it does is in [hud.md](hud.md). `menuShut`, `menuShutTurnEnd`,
   `audio/battle.ts`. Spec `unit/momentSounds.spec.ts`.
-- `[gap]` **The menu's cursor and cancel are still name picks.** Each of the
-  four cursor moves plays 97 `S_SELECT` at 90, pan 100 (0x4930BF, 0x493164,
-  0x4931EB, 0x49328E), and the cancel 96 `S_OPEN` at 90 (0x4934D8); the
-  remake's `menuMove` is a pick by name and the cancel plays nothing
-  (`audio/battle.ts`). #979 owns it.
-- `[gap]` **The stow's `S_UNHOLS` is too loud.** Event 45's stowing arm
-  plays it at 60/100 (`anim/audio-events.md` id 45); the remake's `holster`
-  plays it at 100/100 (`audio/battle.ts`). #979 owns it.
+- `[exe]` **A direction pressed in the menu clicks**: 97 `S_SELECT` at 90/100,
+  pan 100, the same in all four arms (0x4930BF, 0x493164, 0x4931EB, 0x49328E).
+  It is a fresh press that sounds, not a key held, and it sounds before the arm
+  looks for a cell, so a press with nowhere to go is heard as well; up or down
+  and left or right pressed at once are two. A menu whose first cell is empty has
+  no cursor and no click (0x493083..0x49308A): that of a pig with nothing, or of
+  a shelter. `moveCursor`, `input/battleInput.ts`; `menuMove`,
+  `audio/battle.ts`. Where the cursor lands is [hud.md](hud.md)'s. Specs
+  `unit/battlePad.spec.ts`, `unit/momentSounds.spec.ts`,
+  `e2e/002/audio.spec.ts`.
+- `[exe]` **The menu cancelled is one `S_OPEN` at 90/100**, pan 100, on a fresh
+  ACTION // CANCEL (0x4934B7..0x4934D8); a pass with a SELECT in it never gets
+  there (0x4934A6, 0x49351B). `menuCancelled`; `menuCancel`, `audio/battle.ts`.
+  The same specs.
+- `[exe]` **A weapon put away sounds `S_UNHOLS` at 60/100**, the draw's sound at
+  its own pitch: event 45's stowing arm (0x4746AC, `anim/audio-events.md` id 45),
+  on the draw clip played backward (0x46917C..0x469194). So it is silent where
+  the draw is: a skill whose byte +8 is clear, and a pig in a mount, on its way
+  through a door, off the ground or in the water (0x493BC8,
+  0x4690D5..0x4690E7). Here on ACTION and at the turn's end. `stowsAloud`,
+  `lib/game/battle/mayAct.ts`; `holster`, `audio/battle.ts`. Specs
+  `unit/actionKey.spec.ts`, `unit/momentSounds.spec.ts`,
+  `e2e/002/audio.spec.ts`.
+- `[gap]` **The stow is heard at once**, and not when the backward clip reaches
+  its row: no clip is played for a weapon put away
+  ([heave.md](heave.md)); #1009 owns the put-away. The one the menu's opening
+  makes (0x492A6E) is not made here at all; #1315 owns it.
 - `[exe]` **A promotion point whoops like a crate.** The pickup's kind-3 arm
   counts the point and calls 0x475960 (0x4659D2, 0x4659DB), the crate's own
   wrapper, which plays 94 `P_WHOOPE` at 50/100 (0x4759F4). `promotionPoint`,
@@ -134,8 +153,7 @@ the pitch percentages of nominal. The corpse's own noises are
 - `[exe]` **SKIP TURN is used in silence.** From the fire routine's arm 0x49424C
   through `Pig::Fire`, whose switch ends at 62 (0x4693FD), to `Pig::Attack`'s
   own arm for it (0x469629) nothing is played. What is heard is the card put
-  away after it, the turn's end's `holstered` here (the same section; its volume is
-  [#979](https://github.com/senyaak/pigs-of-worldwar/issues/979)'s). Spec
+  away after it, the turn's end's `holstered` here (the same section). Spec
   `unit/silentMoments.spec.ts`.
 - `[gap]` **The get-up's coin-flip fart.** The dry landing's clip 10
   (`SetAnim(0x0A, 0, 1, 1)` at 0x4717F5) has one row, event 43 at frame 8

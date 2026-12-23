@@ -55,6 +55,8 @@ interface Scene {
   step: (count?: number) => void
   /** Whether the pig is on its way through the door, or inside. */
   through: () => boolean
+  /** How many times a weapon was heard put away. */
+  stows: () => number
 }
 
 /** A pig with `skill` in hand, its turn begun: at the shelter's door, or with
@@ -74,6 +76,11 @@ const scene = (skill: number | null, atDoor: boolean): Scene => {
   })
   game.cutTurnStart()
   const [pig] = game.players[0].pigs
+  const bus = createBus()
+  let stowed = 0
+  bus.on((event) => {
+    if (event.kind === 'holstered') stowed++
+  })
   const flat = (): number => 0
   const none = (): Record<string, never> => ({})
   const engine = createEngine({
@@ -87,7 +94,7 @@ const scene = (skill: number | null, atDoor: boolean): Scene => {
       map: 'SPEC',
       parachutes: false
     },
-    bus: createBus(),
+    bus,
     onChanged: () => {},
     query: terrain(flat, none),
     computer: () => false
@@ -98,7 +105,7 @@ const scene = (skill: number | null, atDoor: boolean): Scene => {
   if (skill !== null) give(pig.carrying, skill, 1)
   pig.holding = skill
   step(2)
-  return { engine, pig, step, through: () => engine.battle.situation().locked }
+  return { engine, pig, step, through: () => engine.battle.situation().locked, stows: () => stowed }
 }
 
 test('away from any door ACTION puts the weapon back', { tag: '@nodata' }, () => {
@@ -162,4 +169,53 @@ test('a menu shut by ACTION leaves the skill in hand and draws it again', { tag:
   // draws it (0x493C05).
   expect(pig.holding).toBe(SKILL.RIFLE)
   expect(engine.battle.view().readying).toBeGreaterThan(0)
+})
+
+test('the put-away is heard once, for a skill that is drawn and a pig on its feet', { tag: '@nodata' }, () => {
+  const rifle = scene(SKILL.RIFLE, false)
+  rifle.engine.battle.action(ActionPress.DoorOrPutAway)
+  rifle.step()
+  // exe: 0x4936FD, 0x469194 — the draw clip backward, whose event 45 is the
+  // stow's sound (0x4746AC).
+  expect(rifle.stows()).toBe(1)
+  rifle.engine.battle.action(ActionPress.DoorOrPutAway)
+  rifle.step()
+  // exe: 0x46915C..0x469163 — with nothing out there is nothing to put away.
+  expect(rifle.stows(), 'empty hands').toBe(1)
+
+  const shockwave = scene(SKILL.SHOCKWAVE, false)
+  shockwave.engine.battle.action(ActionPress.DoorOrPutAway)
+  shockwave.step()
+  // exe: 0x493BC8 — a skill whose record's byte +8 is clear has no clip.
+  expect(shockwave.pig.holding).toBeNull()
+  expect(shockwave.stows(), '56 SHOCKWAVE').toBe(0)
+})
+
+test('…and at a door, or inside one, nothing is heard', { tag: '@nodata' }, () => {
+  const { engine, pig, step, stows, through } = scene(SKILL.RIFLE, true)
+  engine.battle.action(ActionPress.DoorOrPutAway)
+  step()
+  expect(pig.holding).toBeNull()
+  // exe: 0x492F57 — the pig's state is the door's before its hands are emptied
+  // (0x492F61), and no clip is put on such a pig (0x4690D5..0x4690DB).
+  expect(stows()).toBe(0)
+  while (through()) step()
+  expect(engine.battle.view().inside).not.toBeNull()
+  pig.holding = SKILL.AIR_STRIKE
+  engine.battle.action(ActionPress.DoorOrPutAway)
+  step()
+  expect(pig.holding).toBeNull()
+  // exe: 0x4690D5..0x4690DB — the same, for a call put away inside.
+  expect(stows()).toBe(0)
+})
+
+test('the turn\'s end puts away as ACTION does: heard for a rifle, not for 56', { tag: '@nodata' }, () => {
+  for (const [skill, times] of [[SKILL.RIFLE, 1], [SKILL.SHOCKWAVE, 0]] as const) {
+    const { pig, step, stows } = scene(skill, false)
+    for (let k = 0; k < 5000 && pig.holding !== null; k++) step()
+    // exe: 0x494466 — `Game::EndTurn` puts it away through 0x493BB0, which plays
+    // no clip for a byte +8 that is clear (0x493BC8).
+    expect(pig.holding).toBeNull()
+    expect(stows(), `skill ${skill}`).toBe(times)
+  }
 })

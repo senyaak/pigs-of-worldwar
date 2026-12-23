@@ -17,6 +17,7 @@
 import type { Pig } from '../game'
 import { putAwayRow } from '../handRow'
 import type { BattleCore } from './core'
+import { stowsAloud } from './mayAct'
 import { doorPlaying } from './waits'
 
 /** What an ACTION press may do: both, or the put-away alone. */
@@ -35,7 +36,7 @@ export const isCall = (skill: Pig['holding']): boolean =>
 /** Answer the press, before the door does. The hands' own step sees the
  * change and does the rest (lib/game/battle/hands.ts). */
 export const answerAction = (core: BattleCore, acting: Pig): void => {
-  const { indoors, guided, jetpack, state } = core
+  const { indoors, guided, jetpack, state, emit } = core
   const press = state.actionRequested
   state.actionRequested = null
   if (press === null) return
@@ -47,10 +48,13 @@ export const answerAction = (core: BattleCore, acting: Pig): void => {
   const atDoor = indoors.inside(acting) !== null || indoors.reachable(acting) !== null
   if (atDoor && !isCall(acting.holding)) {
     if (press !== ActionPress.DoorOrPutAway) return
+    // In silence, going in as well as out: the pig is in state 3 or 4 while its
+    // hands are emptied (0x492F57 before 0x492F61), so no clip is put on it.
     acting.holding = null
     state.doorRequested = true
     return
   }
+  if (stowsAloud(core, acting.holding)) emit({ kind: 'holstered', pig: acting.id })
   acting.holding = null
 }
 
