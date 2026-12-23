@@ -13,6 +13,7 @@
 
 import { expect, test } from '@playwright/test'
 
+import { TILE_WATER } from '../src/lib/formats/pmg'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import type { Bone } from '../src/lib/formats/hir'
@@ -83,8 +84,8 @@ interface Scene {
 }
 
 /** The acting pig facing +z with `skill` out and its turn begun, on its feet or
- * in the pillbox, and the other side's at `other`. */
-const scene = (skill: number, inPillbox = false, other = { x: 9000, z: 9000 }): Scene => {
+ * in the pillbox, and the other side's at `other`; water in the tiles `wet` names. */
+const scene = (skill: number, inPillbox = false, other = { x: 9000, z: 9000 }, wet: (x: number) => boolean = () => false): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['acting'] },
@@ -98,14 +99,15 @@ const scene = (skill: number, inPillbox = false, other = { x: 9000, z: 9000 }): 
   })
   game.cutTurnStart()
   const [pig] = game.players[0].pigs
-  const query = terrain(() => 0)
+  const tile = (x: number): { type?: number } => (wet(x) ? { type: TILE_WATER | 4 } : {})
+  const query = terrain(() => 0, tile)
   const heard: BattleEvent[] = []
   const bus = createBus()
   bus.on((event) => heard.push(event))
   const engine = createEngine({
     world: {
       game,
-      blocks: terrainBlocks(() => 0),
+      blocks: terrainBlocks(() => 0, tile),
       terrainArt: [],
       objects: inPillbox ? [pillbox] : [],
       clips: CLIPS,
@@ -405,16 +407,52 @@ for (const [name, skill, from] of [
   })
 }
 
-test('…in the beat after a blow too', { tag: '@nodata' }, () => {
+for (const from of [34, 38, 42]) {
+  test(`9 MACHINE GUN thrown at frame ${from}, down again before its last round, never gets up`, { tag: '@nodata' }, () => {
+    const at = scene(MACHINE_GUN)
+    const toss = thrownAt(at, from)
+    const worn: (number | null)[] = []
+    const look = (): void => void worn.push(at.engine.anim.wornBy(at.pig).index)
+    press(at, (frame) => {
+      look()
+      toss(frame)
+    })
+    // Three seconds past the last round: the get-up is 20 frames long here.
+    for (let k = 0; k < 3 / STEP_SECONDS; k++) {
+      look()
+      at.step()
+    }
+    const down = worn.lastIndexOf(ANIM.EJECTED)
+    expect(down).toBeGreaterThan(0)
+    // Down with turns still to come, so clip 4 came on…
+    expect(worn.slice(down)).toContain(ANIM.TURN)
+    // exe: weapons/fire/burst.md § Thrown and down again mid-burst — …in the get-up's
+    // place (0x46C3B9..0x46C3E7), and after the burst nothing puts that on again: the
+    // clip 4 plays on, or an idle clip follows (0x46EBB9..0x46EBC7, 0x46E842).
+    expect(worn).not.toContain(ANIM.LAND)
+  })
+}
+
+test('…in the beat after a blow too, its feet moving', { tag: '@nodata' }, () => {
   const at = scene(FLAME_THROWER)
   const toss = thrownAt(at, 6)
   let faced = at.pig.heading
   let [inBeat, blown] = [0, false]
+  const shuffled: { frame: number; revision: number; elapsed: number }[] = []
   press(at, (frame) => {
     const turned = at.pig.heading !== faced
     faced = at.pig.heading
-    if (turned) expect(at.engine.anim.wornBy(at.pig).index, `frame ${frame}`).toBe(ANIM.TURN)
-    if (turned && frame > 25 && at.engine.battle.view().aftermath) inBeat++
+    const { index, revision, elapsed } = at.engine.anim.wornBy(at.pig)
+    if (turned) expect(index, `frame ${frame}`).toBe(ANIM.TURN)
+    const { loco, aftermath } = at.engine.battle.view()
+    // The heading the acting pig is drawn at (three/battle/drawn.ts) and its walk goes by.
+    if (turned) expect(loco.heading, `frame ${frame}`).toBe(at.pig.heading)
+    if (turned && frame > 25 && aftermath) {
+      inBeat++
+      // Its get-up is given up for good: nothing puts that on, or waits for it.
+      expect([loco.getUp, loco.commit], `frame ${frame}`).toEqual([0, false])
+      shuffled.push({ frame, revision, elapsed })
+    }
     toss(frame)
     if (!blown && frame > 8) {
       blown = true
@@ -422,6 +460,37 @@ test('…in the beat after a blow too', { tag: '@nodata' }, () => {
     }
   })
   expect(inBeat).toBeGreaterThan(20)
+  // The one clip all the while, never put on anew…
+  expect(new Set(shuffled.map((one) => one.revision)).size).toBe(1)
+  // exe: 0x46C3F1..0x46C406 — …and its cursor goes by 9/32 of a clip frame a frame,
+  // forwards to frame 60.
+  const right = shuffled.filter((one) => one.frame < 60)
+  const [first, last] = [right[0], right[right.length - 1]]
+  expect(last.frame - first.frame).toBeGreaterThan(20)
+  expect((last.elapsed - first.elapsed) / FRAME_SECONDS).toBeCloseTo(((last.frame - first.frame) * 9) / 32, 0)
+})
+
+test('thrown into the water mid-burst, it is turned on and keeps the swim', { tag: '@nodata' }, () => {
+  // Dry where it stands, wet from the next tile on along +x.
+  const at = scene(FLAME_THROWER, false, { x: 9000, z: 9000 }, (x) => x > 0)
+  let thrown = false
+  let faced = at.pig.heading
+  let swept = 0
+  press(at, (frame) => {
+    const turned = at.pig.heading !== faced
+    faced = at.pig.heading
+    if (turned && at.engine.battle.view().loco.swimming) {
+      swept++
+      // exe: weapons/fire/burst.md § What the pig wears, 0x46C39B..0x46C3B7 — a wet
+      // point with the feet down puts no clip 4 on.
+      expect(at.engine.anim.wornBy(at.pig).index, `frame ${frame}`).not.toBe(ANIM.TURN)
+    }
+    if (thrown || frame < 6) return
+    thrown = true
+    at.engine.battle.fling(at.pig, { vx: 1500, vy: -1200, vz: 0 })
+  })
+  // Not for long: the water's own hurt cuts the burst like any other (0x467BD6).
+  expect(swept).toBeGreaterThan(0)
 })
 
 test('the turn goes on after a burst its shooter landed in: it ends, and the pig walks in its next', { tag: '@nodata' }, () => {
@@ -464,7 +533,9 @@ test('the sweeping pig wears clip 4, backwards to the left and forwards to the r
   const at = scene(FLAME_THROWER)
   const seen: { frame: number; clip: number | null; elapsed: number }[] = []
   press(at, (frame) => {
-    const { index, elapsed } = at.engine.anim.wornBy(at.pig)
+    const { index, elapsed, revision } = at.engine.anim.wornBy(at.pig)
+    // What the drawn face goes by (three/faces.ts).
+    expect(at.engine.snapshot().pigs.find((one) => one.id === at.pig.id)?.clipRevision).toBe(revision)
     if (frame < 101) seen.push({ frame, clip: index, elapsed })
   })
   // exe: weapons/fire/burst.md § What the pig wears, 0x46C36F..0x46C3E7 — the turn's

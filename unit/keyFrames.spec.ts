@@ -267,3 +267,61 @@ test('…and one put on forwards takes them first to last, one a move', { tag: '
     [26, 3000]
   ])
 })
+
+test('…but backwards while it is moved back', { tag: '@nodata' }, () => {
+  // exe: 0x473356..0x473367 — a move back takes the rows from the other end whatever
+  // the start left. The index goes on, so with three behind it the fourth from the
+  // end is the first, 1170, met on the ninth half-speed move back. The four moves are
+  // what the exe's 0x473350 and 0x4735C0 give for these rows, run as
+  // weapons/fire/burst-footfalls.py runs clip 4's.
+  expect(driven([...over(1, 15), ...over(-0.5, 14)])).toEqual([
+    [10, 1170],
+    [12, 1300],
+    [13, 1400],
+    [23, 1170]
+  ])
+})
+
+test('a clip driven again after another starts its rows over', { tag: '@nodata' }, () => {
+  // exe: 0x4735C0 sets [pig+0x394] back to 0, called by SetAnim (0x471F41).
+  const anim = createAnim(CLIPS)
+  const pig = onePig()
+  const cursor = createKeyCursor(anim, CLIPS, rowsOf)
+  for (let burst = 0; burst < 2; burst++) {
+    const seen: [number, number][] = []
+    for (let move = 0; move <= 13; move++) {
+      anim.drive(pig, 3, 1, FRAME)
+      for (const row of cursor.crossed(pig)) seen.push([move, row.phase])
+    }
+    expect(seen, `burst ${burst + 1}`).toEqual([[10, 1170], [12, 1300], [13, 1400]])
+    anim.setClip(pig, 2)
+    cursor.crossed(pig)
+  }
+})
+
+test('a driven clip moves on the exe\'s frame, however the frame is cut up', { tag: '@nodata' }, () => {
+  // A sum of thirds falls a hair short of a frame: the pump goes a row a FRAME (0x473350).
+  const anim = createAnim(CLIPS)
+  const pig = onePig()
+  for (let frame = 1; frame <= 30; frame++) {
+    for (let third = 0; third < 3; third++) anim.drive(pig, 3, 1, FRAME / 3)
+    // The first frame puts it on and moves nothing (0x46C3C2..0x46C3E7).
+    expect(anim.wornBy(pig).driven?.moves, `frame ${frame}`).toBe(frame - 1)
+  }
+})
+
+test('the clip a burst drove runs by itself once something else puts it on', { tag: '@nodata' }, () => {
+  // exe: 0x46C3C2..0x46C3E7 — a held turn key wears the same clip 4 from its start.
+  const anim = createAnim(CLIPS)
+  const pig = onePig()
+  for (let move = 0; move < 10; move++) anim.drive(pig, 3, -1, FRAME)
+  const { revision } = anim.wornBy(pig)
+  anim.setClip(pig, 3)
+  expect(anim.wornBy(pig).revision).not.toBe(revision)
+  anim.update(FRAME)
+  expect(anim.wornBy(pig).elapsed).toBeCloseTo(FRAME, 9)
+  // …and a clip driven takes the place of another that was (0x46C3B9: is it on?).
+  anim.drive(pig, 3, 1, FRAME)
+  anim.drive(pig, 2, 1, FRAME)
+  expect(anim.wornBy(pig).index).toBe(2)
+})

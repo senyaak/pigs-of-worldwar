@@ -69,9 +69,12 @@
 - `[exe]` **What a burst did to its shooter stays.** Nothing turns the pig or the
   sights back, at the end or when a hit cuts the burst short (0x467BD6). A pig
   thrown into the air by something that does not hurt it fires on, but is not
-  turned (0x46AF3E) nor kicked until it is back on its feet. Down again, 9's and
-  14's shooter is turned at once and shuffles from the first turned frame, with no
-  get-up: the turn asks only whether the clip worn is 4 (0x46C3B9). 8's gets up.
+  turned (0x46AF3E) nor kicked until it is back on its feet. Down again on dry
+  ground, the shooter of 9, 10 and 14 is turned at once and shuffles from the first
+  turned frame, with no get-up: the turn asks only whether the clip worn is 4
+  (0x46C3B9). 8's lies at the get-up's first frame until the burst is over, and gets
+  up then only with a round left; with none an idle clip takes the get-up's place
+  (0x46E76E..0x46E888).
   `weapons/fire/burst.md` § Thrown and down again mid-burst.
 - `[exe]` **The pig a burst turns wears clip 4**, the turn on the spot, backwards
   while it goes left and forwards while it goes right, at 9/32 of the speed a held
