@@ -143,6 +143,9 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // the key — "запрыгивание и выпрыгивание не блокирует ввод".
     locked:
       committed(core) ||
+      // …and a skill the menu has fired, from the choice on (mode 11,
+      // lib/game/battle/menuFire.ts).
+      state.menuFire !== null ||
       state.spent ||
       state.aftermath !== null ||
       state.walkAway !== null ||

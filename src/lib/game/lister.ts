@@ -113,7 +113,8 @@ export interface Deed {
   skill: Slot['skill']
   /** The packed point `+0x14`, whole x and z, with flag 8 of `+0x10` set:
    * where the arm goes instead of the target. The lister writes none; the
-   * scorer's spot search of 50 and 57 does (lib/game/specialPrice.ts). */
+   * scorer does: the spot of 50 and 57 and the group's middle for 34
+   * (lib/game/specialPrice.ts), and for 33 at a friend (lib/game/healPrice.ts). */
   point: { x: number; z: number } | null
 }
 

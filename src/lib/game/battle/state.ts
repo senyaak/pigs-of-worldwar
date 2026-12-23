@@ -180,6 +180,9 @@ export interface BattleState {
    * mode 4's after a weapon put away by the clock running out, else none
    * (lib/game/battle/runOut.ts, lib/game/passCamera.ts). */
   leftLook: number
+  /** The skill the menu has fired, 53 or 55, until this step's fire answers it
+   * (lib/game/battle/menuFire.ts). */
+  menuFire: Pig['holding']
   /** The turn clock's hold, the exe's `[game+0x4D8]` (lib/game/clockHold.ts):
    * raised by a press of FIRE and by the end of a turn, let go at the shot of
    * a skill that keeps the turn, and at the handover. */
@@ -362,6 +365,7 @@ export const createState = (
   clockOut: false,
   mineOwed: false,
   leftLook: 0,
+  menuFire: null,
   clockHold: ClockHold.Down,
   clockTick: noTurnTick(),
   minesLaid: 0,

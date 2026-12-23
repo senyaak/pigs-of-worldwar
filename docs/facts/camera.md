@@ -15,7 +15,8 @@
 
 - `[exe]` **THE PRESS VIEW, mode 0x10.** Pressing fire with a mine, TNT,
   SUPER TNT, SUICIDE, HEALING HANDS, MEDIC, PICK POCKET, HIDE or SHOCKWAVE
-  (35..38, 51..56) slides the camera round to a low three-quarter view of
+  (35..38, 51..56) — MEDIC and HIDE as the skill menu takes them, with no
+  press ([turns.md](turns.md)) — slides the camera round to a low three-quarter view of
   the acting pig: about 1470 out on the flat and 768 above the ground —
   22° down on open ground — 113° round from the way the pig faces, looking
   at the middle of the pig. It closes a sixth of the gap a frame on the flat and a

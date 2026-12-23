@@ -388,6 +388,7 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   // …and the turn clock's hold goes down with the turn (`Game::NextTurn`,
   // 0x48F591; lib/game/clockHold.ts).
   state.clockHold = ClockHold.Down
+  state.menuFire = null
   // …and the clock's tick is stopped, whatever was sounding (0x48F53F).
   stopTick(state.clockTick)
   state.minesLaid = 0
