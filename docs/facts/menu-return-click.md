@@ -8,9 +8,12 @@ key's alone: the pad's select drops the answer and is never followed by it
 
 RETURN is an action of its own, `menuReturn`, which makes the select and reads
 what the screen answers it (`input/returnKey.ts`, `SelectAnswer` in
-`input/controller.ts`); `menuSelect` alone is the pad's. The title, a film and
-the pages between the menus and a battle are no records, and there it never
-clicks (0x47EBD6).
+`input/controller.ts`); `menuSelect` alone is the pad's.
+
+Off the menus RETURN never gets as far as the select. While a film plays any
+key only ends the film (0x47EB98). On the title and on the pages between the
+menus and a battle the front end's flag is clear, and the key goes to the
+battle's keys instead (0x47EBAD..0x47EBAF, 0x47ED88).
 
 | Screen | RETURN |
 | - | - |
@@ -19,7 +22,8 @@ clicks (0x47EBD6).
 | CREDITS | clicks as it leaves |
 | VOLUME CONTROL | clicks on MODE; MASTER, SFX and VOICES are silent |
 | CONTROLLER SETUP | silent: the press arms the capture (0x42CB0F) |
-| LOAD GAME, SAVE ARMY | clicks on a slot taken; on LOAD GAME also where all eight are empty, which goes back (0x42C56B), and not on one empty slot |
+| SAVE ARMY | clicks on every slot, an empty one too (0x42C399) |
+| LOAD GAME | clicks on a slot that holds an army, and where all eight are empty, which goes back (0x42C56B); an empty slot while another holds an army is silent (0x42C50E) |
 | a name entry | clicks on an accepted name only (0x42B0FE); a letter, DELETE, SPACE and ENTER on nothing do not |
 | the squad, each side's PLAYER screen | clicks on every row and pig, both picks of a swap included |
 | the pig menu | RENAME clicks; SWAP POSITION is `steam1` alone (0x42C829); PROMOTE clicks, over its Crunch too, but for a class with four ways it cannot pay: Crunch alone (0x42BE7A) |
