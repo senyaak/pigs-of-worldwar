@@ -26,7 +26,8 @@
 - `[exe]` **It goes on its next update** (0x49ABB9), in one frame: the bang,
   `E_1` at volume 100 and pitch 90, the building's own (0x49AC56); its record's
   command (0x49A1BA → 0x4AA170); every pig inside put out where it sits, toward
-  the middle of the map, as from a broken building (0x49A1CE → 0x46A5B0); the
+  the middle of the map, as from a broken building (0x49A1CE → 0x46A5B0), a dead
+  one still listed among them ([buildings.md](../buildings.md) § A building breaks); the
   hull off the map with its barrel, nothing left to board or to bump (0x499F40);
   and then its blast, id 0x43, **forty points at the core, radius 2048, force
   1500** (0x49ACC3), which catches everyone who was inside — forty each, the

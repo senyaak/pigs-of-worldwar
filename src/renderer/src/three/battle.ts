@@ -396,12 +396,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // buried in it.
     return y - query.surface(x, z) > 100
   })
-  /** …and the puff each hoof throws, heard off the step itself
-   * (three/hoofPuffs.ts). */
-  const hoofPuffArt = made.keep(createHoofPuffArt(root))
-  /** …and the puffs a hurt pig lets go, heard off the engine's `smoked`
-   * (three/hurtSmokeArt.ts). */
-  const hurtSmokeArt = made.keep(createHurtSmokeArt(root))
   /** …and the marker a placed target leaves, heard off the engine's
    * `targetPlaced` (three/targetMarkerArt.ts). */
   const targetMarkerArt = made.keep(createTargetMarkerArt(root, assets.ptp1))
@@ -428,8 +422,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     chase,
     airDropArt,
     onCollected,
-    hoofPuffArt,
-    hurtSmokeArt,
     targetMarkerArt,
     faces,
     remainsArt: () => remainsArt
@@ -500,7 +492,11 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   /** The bands, puffs and sprites that show what the engine's effect field is
    * running (three/effects.ts). */
   const effectArt = made.keep(createEffectArt(root, () => host.canvas.height))
-  /** …and the sprites that show its coloured puffs (three/colouredPuffArt.ts). */
+  /** …and the sprites that show the hooves' puffs (three/hoofPuffs.ts). */
+  const hoofPuffArt = made.keep(createHoofPuffArt(root))
+  /** …and those that show the pigs' grey ones (three/hurtSmokeArt.ts). */
+  const hurtSmokeArt = made.keep(createHurtSmokeArt(root))
+  /** …and those that show the coloured (three/colouredPuffArt.ts). */
   const colouredPuffArt = made.keep(createColouredPuffArt(root, () => host.canvas.height))
   /** The field of view the camera had before anything magnified it. */
   const openFov = FIELD_OF_VIEW
@@ -771,10 +767,10 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     weather?.draw(delta)
     fadeBlockers(core)
     effectArt.draw(state.now.effects)
-    colouredPuffArt.draw(state.now.puffs)
-    hoofPuffArt.draw(delta)
+    colouredPuffArt.draw(state.now.effects)
+    hoofPuffArt.draw(state.now.effects)
     groundMarkArt.draw(state.now.groundMarks)
-    hurtSmokeArt.draw(delta)
+    hurtSmokeArt.draw(state.now.effects)
     targetMarkerArt.draw(delta)
     airDropArt.draw(state.now.crates, (one) => drawnAt(core, `crate:${one.id}`, { x: 0, y: one.y, z: 0 }).y)
     // …and the shadow under everything that casts one, where it now stands

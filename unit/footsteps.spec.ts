@@ -8,7 +8,6 @@
 import { test, expect } from '@playwright/test'
 
 import { createAnim } from '../src/lib/game/anim'
-import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { DEFAULT_ARM, createFootsteps, footfallsOf, surfaceUnder } from '../src/lib/game/footsteps'
 import type { Pig } from '../src/lib/game/game'
@@ -16,11 +15,7 @@ import { throwHoofPuff } from '../src/lib/game/hoofPuff'
 import { THUD_SPEED, answerLanding } from '../src/lib/game/landing'
 import { ANIM, FEET_DOWN, createLocomotion } from '../src/lib/game/locomotion'
 import { NO_POSE } from '../src/lib/game/pose'
-import type { Point } from '../src/lib/game/pose'
 import { SURFACE_DEFAULT, stepCue } from '../src/renderer/src/audio/battle'
-import { listen } from '../src/renderer/src/three/battle/listeners'
-import type { SceneListeners } from '../src/renderer/src/three/battle/listeners'
-import type { HoofPuffArt } from '../src/renderer/src/three/hoofPuffs'
 import { terrain } from './fixture'
 
 /** Grass of type 1 over the whole map, level at 0. */
@@ -77,12 +72,9 @@ test('R1: the acting pig turning on the spot steps as before, and a bystander ru
 
 // ——— R2: the scuff ———
 
-test('R2: a flying pig scuffing the landscape throws the ground\'s puff at its feet', { tag: '@nodata' }, () => {
-  const bus = createBus()
-  const thrown: { at: Point; surface: number }[] = []
-  const hoofPuffArt = { throw: (at: Point, surface: number) => void thrown.push({ at, surface }) } as HoofPuffArt
-  listen({ bus, hoofPuffArt } as unknown as SceneListeners)
-
+test('R2: a flying pig scuffing the landscape says so, on its ground and at its feet', { tag: '@nodata' }, () => {
+  const heard: BattleEvent[] = []
+  const emit = (event: BattleEvent): void => void heard.push(event)
   const pig = pigAt(1)
   const state = createLocomotion(GRASS, 0, 0, 0)
   // exe: movement/landing.md, 0x471158 and 0x4711b3 — over 25 with the gate
@@ -91,17 +83,20 @@ test('R2: a flying pig scuffing the landscape throws the ground\'s puff at its f
   // (effects/hoof-puff.md, 0x475421). Foot 0's point is the body's position less
   // its shape's foot offset (0x4751da..0x475270): the feet, where the remake
   // stands a pig.
-  answerLanding(pig, state, { speed: THUD_SPEED, flying: true, onObject: false, surface: 1 }, bus.emit)
-  expect(thrown).toEqual([{ at: pig.position, surface: 1 }])
-  // …and the cloud is type 1's, dark green (0x0080, effects/hoof-puff.md).
-  expect(throwHoofPuff(thrown[0].surface, thrown[0].at, () => 0.5)?.colour).toEqual([0, 4, 0])
+  answerLanding(pig, state, { speed: THUD_SPEED, flying: true, onObject: false, surface: 1 }, emit)
+  // The puff the engine throws off it is unit/pigEffects.spec.ts.
+  const thuds = heard.filter((one) => one.kind === 'thudded')
+  expect(thuds).toHaveLength(1)
+  expect(thuds[0]).toMatchObject({ at: pig.position, surface: 1 })
 
   // exe: movement/landing.md, 0x4711b3 — an object's contact (kind 0) has the
   // thud alone: no footstep, so no puff.
-  thrown.length = 0
+  heard.length = 0
   const again = createLocomotion(GRASS, 0, 0, 0)
-  answerLanding(pig, again, { speed: THUD_SPEED, flying: true, onObject: true, surface: 1 }, bus.emit)
-  expect(thrown).toEqual([])
+  answerLanding(pig, again, { speed: THUD_SPEED, flying: true, onObject: true, surface: 1 }, emit)
+  const bumps = heard.filter((one) => one.kind === 'thudded')
+  expect(bumps).toHaveLength(1)
+  expect(bumps[0]).toMatchObject({ surface: null })
 })
 
 // ——— R3: a bridge ———
@@ -120,7 +115,7 @@ test('R3: a step on a bridge over type-1 grass is the tile\'s: its sound and its
   expect(stepCue(step.surface, step.foot, step.soft).sound).toBe('FT_GRASS')
   // …and builds effect 0x28, whose records are 0x0080, dark green (0, 4, 0)
   // (effects/hoof-puff.md, 0x4892e5..0x48934d).
-  expect(throwHoofPuff(step.surface, step.at, () => 0.5)?.colour).toEqual([0, 4, 0])
+  expect(throwHoofPuff(step.surface, step.at, false, () => 0.5).cloud?.colour).toEqual([0, 4, 0])
 })
 
 test('R3: a deck that holds the feet more than 32 over the grass takes the default arm', { tag: '@nodata' }, () => {
@@ -133,7 +128,7 @@ test('R3: a deck that holds the feet more than 32 over the grass takes the defau
   expect(step.surface).toBe(DEFAULT_ARM)
   expect(stepCue(step.surface, step.foot, step.soft).sound).toBe(SURFACE_DEFAULT)
   expect(SURFACE_DEFAULT).toBe('FT_STONE')
-  expect(throwHoofPuff(step.surface, step.at, () => 0.5)).toBeNull()
+  expect(throwHoofPuff(step.surface, step.at, false, () => 0.5)).toEqual({ id: 0x2d, cloud: null })
 })
 
 // ——— #710 R9: the bare steps, ids 11 and 12 ———

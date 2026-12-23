@@ -42,8 +42,9 @@ export const stopTick = (tick: TurnTick): void => {
 /**
  * The fire routine stops the tick for a skill whose record watches the hurt
  * (+0x1D, 0x4942A2..0x4942C9). For a skill FIRE presses, the clock's hold stops
- * it anyway; what this is for is 53 MEDIC and 55 HIDE, which raise no hold, so
- * the tick comes back from its first one a step later (0x4908E8..0x490929).
+ * it anyway; what this is for is 53 MEDIC and 55 HIDE, which the skill menu
+ * fires and nothing holds the clock for (lib/game/battle/menuFire.ts), so the
+ * tick comes back from its first one a step later (0x4908E8..0x490929).
  * The computer fires 55 ahead of the step's own tick (0x4906A7), and its tick
  * starts over at once.
  */
@@ -64,7 +65,7 @@ const maySound = ({ game, dropIn, state }: BattleCore): boolean =>
   state.ending === null &&
   state.missed === null &&
   !game.starting &&
-  (state.clockHold === ClockHold.Down || state.clockHold === ClockHold.UpTicking)
+  state.clockHold === ClockHold.Down
 
 /** One step of the tick, after the clock's own (0x4907E6..0x490960). */
 export const tickBeat = (core: BattleCore, delta: number): void => {

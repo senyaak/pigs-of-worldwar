@@ -1,4 +1,4 @@
-# A crate thrown by a blast
+# A crate dropped, and a crate thrown by a blast
 
 A pickup — a weapon or health crate, an empty one, a promotion point, a drum —
 lies asleep where it was made until a blast, or the wreck of an ambient airship
@@ -10,6 +10,35 @@ body's step, the one a breakable knocked loose takes, [loose-scenery.md](loose-s
 Specs `unit/sweptPickups.spec.ts`, `unit/thrownCrate.spec.ts`,
 `unit/ambientWreck.spec.ts`, `e2e/002/thrown-crate.spec.ts`.
 
+## How a dropped crate comes down
+
+A crate, or a medal, the battle sends down under a canopy: from 2560 over its spot
+([objectives.md](objectives.md)), from 3072 over what signalled for one the map's
+script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
+`lib/game/airDrop.ts`, `unit/crateCanopy.spec.ts`, `e2e/002/crate-canopy.spec.ts`.
+
+- `[exe]` **Its canopy lasts 45 frames** (0x464501, 0x466152): it starts from
+  rest, and when the canopy goes it has come 673 units and is doing 25.5 a frame. A
+  pig's lasts to the ground.
+- `[exe]` **Then it falls under plain gravity**, 10 a frame squared, with no canopy
+  (0x464D18 → 0x466170): a fall of 2560 takes 64 frames, 2.56 s.
+- `[gap]` A crate the battle makes on the ground starts 2560 over the ground
+  (0x464532), its centre and all, so a CRATE1 falls 2464 and is down on frame 63.
+  Here it starts 2560 over its resting centre, one frame longer: #1690.
+- `[exe]` **The canopy goes as any breakable does**, in effect 0x3E and no sound, at
+  its own spot (0x4A8985 → 0x48D909).
+- `[exe]` **It is still parachuting after that**, until its first touch of anything
+  (`[crate+0x84]`, `parachuting`): the ground (0x4662EE), a pig, a round, a blast
+  (0x4665B1). That touch ends the canopy if it still has one, puffs effect 6
+  (0x4663CD, 0x46661E) and thuds, `I_PICKUP` at 30/100 at the crate (0x4663F2,
+  0x466649). It does so once: a crate touched on its way lands with no puff and no
+  thud.
+- `[exe]` **A pig that touches it while it is parachuting is handed it whatever it
+  carries** (0x466690); after the first touch a full kit gets nothing, as on the
+  ground.
+- `[gap]` It turns 0x40 a frame about the vertical until that touch (0x464C16). Here
+  it comes down without turning: #1690.
+
 ## Who is thrown, and how hard
 
 `weapons/fire/phantom-sweep.md` in the disasm repo.
@@ -17,7 +46,8 @@ Specs `unit/sweptPickups.spec.ts`, `unit/thrownCrate.spec.ts`,
 - `[exe]` **A blast throws every pickup its sphere touches that has no canopy
   over it** and whose centre one of the two sight lines reaches: the gate reads
   `[obj+0x89]` (0x40A2C8), the wake is 0x40A309. One still under its canopy stays
-  as it is; one whose canopy was cut is thrown out of its fall. The gate has a
+  as it is; one whose canopy is gone is thrown out of its fall, with the puff and
+  the thud if that is its first touch. The gate has a
   defect of its own ([exe-fixes.md](exe-fixes.md)).
 - `[exe]` **The push is the blast's force at that distance over 60**, the
   pickup's mass (0x46438B): along the bearing across, and twice as much up
@@ -88,7 +118,7 @@ Specs `unit/sweptPickups.spec.ts`, `unit/thrownCrate.spec.ts`,
 - `[gap]` The skip-turn ladder's crate does not hang at the pig in the exe: it is
   lifted 2560 over it and let down by parachute at the top of the same turn, the
   camera on it (0x496FC8, 0x46450D, 0x497376; `skills/crate-makers.md` § The
-  skip-turn ladder): #1667.
+  skip-turn ladder): #1666.
 - `[gap]` Past z +12288 the exe sends it to the far edge: #813.
 - `[gap]` What a blast takes off it, and its own fireball past ±15871 or at no
   points left: #754.

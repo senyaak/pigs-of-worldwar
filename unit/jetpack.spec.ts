@@ -603,8 +603,8 @@ test('R4 a crate under its canopy loses it at the touch and drops', { tag: '@nod
   // touches it: the canopy finished (0x4665CA), gravity on (0x4665DD).
   expect(drops.touched(CRATE)).toBe(true)
   expect(descent.drop.chute).toBe(false)
-  expect(events).toContainEqual({ kind: 'crateCut', id: CRATE })
-  // …once: a crate whose canopy is gone, or one not coming down, has none.
+  expect(events).toContainEqual({ kind: 'crateCut', id: CRATE, at: { x: 0, y: descent.drop.y, z: 0 } })
+  // …once: a crate touched already, or one not coming down, has none.
   expect(drops.touched(CRATE)).toBe(false)
   expect(drops.touched(CRATE + 1)).toBe(false)
   // And the crate is met where its descent has it, not on its ground.

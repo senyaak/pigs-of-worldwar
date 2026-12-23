@@ -359,7 +359,9 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
         if (game) {
           // Everything the pig reaches for and HOLDS (three/battle.ts) — SKIP
           // TURN included, which is the correction play asked for: "пропуск хода
-          // должен применяться на стрелять, а не на выборе". Nothing fires here.
+          // должен применяться на стрелять, а не на выборе". Nothing fires here;
+          // 53 and 55, which SELECT fires in the original, go off in the battle,
+          // which hears `chose` (lib/game/battle/menuFire.ts).
           //
           // A cell with nothing left in it is listed and cannot be taken: the
           // menu stays up and the hands are left as they were (`[exe]`

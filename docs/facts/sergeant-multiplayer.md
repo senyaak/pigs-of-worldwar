@@ -18,7 +18,9 @@ file is one higher (`lib/game/sergeant.ts`, `sargeFile`). The rules are
   not on the training ground, while the fire gauge charges, while the clock is
   held, or while a line of his still plays. In ordinary play the block runs
   every step; with the skill menu up (mode 10) one step in eight, `rand() & 7`
-  drawn ahead of every gate but the training ground's (0x491753). The
+  drawn ahead of every gate but the training ground's (0x491753). It is said in
+  no other mode, so not over the gesture of 53 MEDIC or 55 HIDE or the wait
+  after it, where the clock runs on ([turns.md](turns.md)). The
   renderer tells the rules whether the menu is up (`setSkillMenu`). `[exe]`
 
 - **The sixteen come round in order over the battle.** Section 12, its line

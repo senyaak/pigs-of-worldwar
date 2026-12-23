@@ -60,9 +60,16 @@ const cycleOf = (core: BattleCore): IdleCycleWorld => ({
     })
 })
 
-/** One frame of a pig standing about. */
-const idle = (core: BattleCore, pig: Pig, acting: Pig): void =>
+/**
+ * One frame of a pig standing about. One inside a building or a vehicle does
+ * not stand: its arm of the update never asks the picker (0x46E112..0x46E428,
+ * `objects/inside-update.md`), so nothing is rolled for it, and it keeps the clip
+ * it has, held still (lib/game/engine.ts).
+ */
+const idle = (core: BattleCore, pig: Pig, acting: Pig): void => {
+  if (core.indoors.inside(pig) !== null) return
   standAbout(cycleOf(core), pig, idleFacts(core, pig, acting))
+}
 
 /** One frame of this pig standing about while the turn is the current pig's —
  * for a beat that dresses one pig of its own (lib/game/battle/sargeBeat.ts). */
@@ -141,6 +148,31 @@ export const dressBystanders = (core: BattleCore, acting: Pig): void => {
     else idle(core, pig, acting)
     // Only the pig being driven holds its weapon up; the rest stand.
     anim.overlay(pig, -1, 0)
+  }
+}
+
+/**
+ * END OF GAME: every pig on its feet stands about, the winners in the clip they
+ * celebrate in (lib/game/battle/celebration.ts), which counts as an idle one and
+ * whose count never runs out (0x471FC0, 0x46F475..0x46F4B5).
+ *
+ * **A winner beside the acting pig stops celebrating**: the acting pig's update
+ * raises the flinch in every mode under 0xB, mode 2 among them (0x471DD7), and
+ * the standing arm takes it before the stand (0x46EE8C). Its own side's pig
+ * turns to it, plays the mutter's clip once and stands about from then on
+ * (0x46F083..0x46F11E); whom it leaves alone is lib/game/flinch.ts's and
+ * lib/game/battle/flinch.ts's. An acting pig that is gone runs no
+ * update past its state (0x46CBF9), and raises nothing.
+ */
+export const dressEnding = (core: BattleCore, acting: Pig): void => {
+  const { anim, tumbles, game, state } = core
+  if (!acting.gone) core.flinch.raise(acting, true)
+  for (const pig of core.everyone()) {
+    if (isDead(pig) || core.indoors.inside(pig) !== null) continue
+    // In the air the flight has the clip, and a landing's plays out.
+    if (tumbles.has(pig) || anim.animating(pig)) continue
+    if (pig === game.currentPig && state.loco.airborne !== null) continue
+    if (!flinch(core, pig, acting)) idle(core, pig, acting)
   }
 }
 
