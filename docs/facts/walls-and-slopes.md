@@ -42,24 +42,29 @@
   pig: never. `lib/game/recordTurn.ts` (through `boxOf` in
   `lib/game/obstacles.ts`) and `lib/game/pigBox.ts`, spec
   `unit/turnedBoxes.spec.ts` (#791).
-- `[exe]` **A map's pickup stands turned by field 5 as it is, no quarter taken
-  off**, its model and its box alike: the two skill crates, the health crate, the
+- `[exe]` **A map's pickup is born turned by field 5 as it is, no quarter taken
+  off**, and a crate or a drum on the ground from the start lies so, its model and its box alike: the two skill crates, the health crate, the
   drums and the promotion point, whether or not they hold anything. The loader
   hands the constructor the field (0x4A5BD5, 0x4A5BF0), which writes the 3×3 as
-  Ry(field 5 & 0xFFF) (0x46443A..0x46444D). So a crate stored at 0, as most are,
-  lies with its 256 along the world's z and its 192 along x.
+  Ry(field 5 & 0xFFF) (0x46443A..0x46444D). So a skill crate stored at 0 lies with
+  its 256 along the world's z and its 192 along x.
   `movement/turned-bodies.md` § The other classes, `skills/crate-makers.md` § How a
   crate is turned at birth. `lib/game/recordTurn.ts`, spec `unit/pickupTurn.spec.ts`
   (#1670). One the battle makes: [thrown-crate.md](thrown-crate.md).
+- `[gap]` A pickup its record holds back by field 12 (244 of the 627 on the shipped
+  maps; the training ground alone, CAMP with five of them, holds none back,
+  0x4A5BA0..0x4A5BB5) does not come to lie at field 5 in the exe: it is hidden until
+  its turn, comes down turning on from field 5, 0x40 a frame (0x464C16), and lies as
+  it was turned at its first touch. Here it lies at field 5 from the start: the
+  holding back is #1666, the turning on the way down #1690.
+  `movement/turned-bodies.md` § The other classes.
 - `[gap]` A promotion point never lies still at that turn in the exe. One that
   stands on the ground from the start spins from its first update by a count of its
   own that starts at 0, less a quarter, whatever its record says (0x46456C,
-  0x464EBC..0x464EEC). One its record holds back by field 12 (EMPLACE's 29 and 30,
-  BAY's 32) is hidden until its turn, comes down turning 0x40 a frame from its
-  record's angle (0x464C16), canopy gone or not, and goes over to the count, with a
-  jump, after its first touch (0x466318, 0x4665D6). Here every one lies on the ground
-  from the start and stands still: the spin is #1654, the holding back #1666, the
-  turning on the way down #1690. `movement/turned-bodies.md` § The other classes.
+  0x464EBC..0x464EEC). One held back (EMPLACE's 29 and 30, BAY's 32) comes down
+  turning as any such pickup does, and goes over to the count, with a jump, after its
+  first touch (0x466318, 0x4665D6). Here every one stands still: #1654.
+  `movement/turned-bodies.md` § The other classes.
 - `[exe]` **A pig held against a free-standing object goes ROUND it, however
   small.** A step that hits an object gets the step-up and then the sidestep,
   and nothing else: `Pig::TryMove`, dispatch 0x478e78, sidestep

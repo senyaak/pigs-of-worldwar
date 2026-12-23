@@ -36,8 +36,8 @@ const PICKUPS: Record<PickupModel, { type: number; box: [number, number, number]
   [PickupModel.Health]: { type: 68, box: [4, 2, 2] },
   [PickupModel.Crate4]: { type: 388, box: [4, 3, 3] },
   [PickupModel.Medal]: { type: 395, box: [3, 6, 3] },
-  [PickupModel.Drum]: { type: 0, box: [4, 6, 4] },
-  [PickupModel.Drum2]: { type: 0, box: [4, 6, 4] }
+  [PickupModel.Drum]: { type: 393, box: [4, 6, 4] },
+  [PickupModel.Drum2]: { type: 435, box: [4, 6, 4] }
 }
 const MODELS = Object.values(PickupModel)
 

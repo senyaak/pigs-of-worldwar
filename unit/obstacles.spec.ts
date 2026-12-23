@@ -217,7 +217,7 @@ test('a box is oriented, so its long side stops a pig its short side lets by', {
     expect(state.z).toBeLessThanOrEqual(face)
     expect(state.z).toBeGreaterThan(face - stride)
   }
-  stopsAt(unturnedYaw('BARBWIRE'),2048 - 128 - PIG_SIDE)
+  stopsAt(unturnedYaw('BARBWIRE'), 2048 - 128 - PIG_SIDE)
   stopsAt(QUARTER, 2048 - 1024 - PIG_SIDE)
 
   // And a stop is not the end of it: the sidestep scrapes along until the
