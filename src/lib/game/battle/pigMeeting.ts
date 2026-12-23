@@ -16,6 +16,12 @@
 //    (0x477807..0x47787F). The other's call does nothing (0x4778A1), unless it is
 //    walking home (lib/game/battle/homeThrow.ts).
 //
+// A contact never cuts a frame of the flight short. The ground is asked at the end of
+// every frame a pig is up, another pig in the way or not: the sweep that finds the pigs
+// takes the landscape last (0x416896, 0x4076E6). So two that lie against each other on
+// free ground each come to rest by it, under 25 (0x4711D8), whatever they do to each
+// other (#1736).
+//
 // A contact writes no position, so the two overlap by whatever the step carried them,
 // as in the exe; the lift at the end of a landing alone moves the body (0x4709E1,
 // 0x4715C2).
@@ -34,7 +40,7 @@ import { landedOn } from '../canopyLanding'
 import type { Pig } from '../game'
 import { answerLanding, answerPlain } from '../landing'
 import { liftClear } from '../liftClear'
-import { redirect } from '../locomotion'
+import { knock } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
 import { bodiesOverlap } from '../obstacles'
 import { pigBoxOn } from '../pigBox'
@@ -68,8 +74,8 @@ interface Contact {
 const motionIn = ({ airborne }: LocomotionState): Motion =>
   airborne === null ? { x: 0, y: 0, z: 0 } : { x: airborne.vx, y: airborne.vy, z: airborne.vz }
 
-const moveAt = ({ airborne }: LocomotionState, { x, y, z }: Motion): void => {
-  if (airborne !== null) redirect(airborne, { vx: x, vy: y, vz: z })
+const moveAt = ({ airborne }: LocomotionState, to: Motion): void => {
+  if (airborne !== null) knock(airborne, to)
 }
 
 /** The pigs whose boxes this one is in now and whose contact is due. */

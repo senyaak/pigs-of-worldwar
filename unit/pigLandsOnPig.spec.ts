@@ -436,3 +436,54 @@ test.describe('R6 no pig comes to rest standing on another', () => {
     expect(Math.abs(touches - (steps * STEP_SECONDS) / FRAME_SECONDS)).toBeLessThanOrEqual(1)
   })
 })
+
+test.describe('R7 two that come down touching each other', () => {
+  // NOBBY, dead, and MONTY, as machine-soak's TWIN seed 3 left them in its turn 43
+  // (#1736), at the least and the most of the speeds they went round and round.
+  const NOBBY = { x: -11776, z: 11776 }
+  const MONTY = { x: -11878, z: 11794 }
+
+  /** Both on the ground, the dead one first and the other `lag` steps later, each going
+   * `down` a frame. */
+  const fallen = (scene: Scene, monty: Pig, down: number, lag: number): Pig[] => {
+    const { engine, one, step } = scene
+    const drop = (pig: Pig, { x, z }: typeof NOBBY): void => {
+      pig.position = { x, y: 0, z }
+      engine.battle.fling(pig, { vx: 0, vy: fromExeSpeed(down), vz: 0 }, false, false, { ...pig.position })
+    }
+    one.health = 0
+    drop(one, NOBBY)
+    step(lag)
+    drop(monty, MONTY)
+    return [one, monty]
+  }
+  const up = ({ engine, game }: Scene, pig: Pig): boolean =>
+    pig === game.currentPig ? engine.battle.view().loco.airborne !== null : engine.tumbles.aloft(pig)
+
+  for (const name of ['two', 'acting'] as const) {
+    for (const lag of [0, 1]) {
+      test(`slow, both are down in one frame (${name}, ${lag} steps after the dead one)`, { tag: '@nodata' }, () => {
+        const scene = battle()
+        const pigs = fallen(scene, scene[name], 9.6, lag)
+        scene.step(Math.ceil(FRAME_SECONDS / STEP_SECONDS))
+        // exe: 0x416896, 0x4076E6 — the ground is asked every frame a pig is up, pig in
+        // the way or not, with the frame's last speed, 19 here (0x40A950, 0x410DF3);
+        // 0x4711D8 — under 25 on free ground is the settle, 0x471350.
+        expect(pigs.map((pig) => up(scene, pig))).toEqual([false, false])
+      })
+
+      test(`fast, both bounce and land (${name}, ${lag} steps after the dead one)`, { tag: '@nodata' }, () => {
+        const scene = battle()
+        const pigs = fallen(scene, scene[name], 37.5, lag)
+        // exe: 0x411E94..0x411EA3 — two that do not close leave each other's speed alone;
+        // 0x477740..0x477761 — each touch only takes off what a pig bounces with. So the
+        // bounces of 25 and over (0x4711D8) run down.
+        scene.until(() => !pigs.some((pig) => up(scene, pig)), 'both are down')
+        const [nobby, monty] = pigs
+        expect(nobby.position.y).toBeCloseTo(0, 6)
+        expect(monty.position.y).toBeCloseTo(0, 6)
+        expect([nobby.position.x, monty.position.x]).toEqual([NOBBY.x, MONTY.x])
+      })
+    }
+  }
+})
