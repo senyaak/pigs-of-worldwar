@@ -109,8 +109,7 @@ const scene = (name = 'BIG_GUN'): Scene => {
 /** One exe frame of the battle: the turn key as `turn` says, then the
  * building's update. */
 const turnFrame = ({ core, gun, motors }: Scene, turn: number): void => {
-  core.intent.turn = turn
-  turnGun(core, gun, FRAME_SECONDS)
+  turnGun(core, gun, turn, FRAME_SECONDS)
   motors.update(FRAME_SECONDS)
 }
 

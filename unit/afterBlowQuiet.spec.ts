@@ -64,6 +64,8 @@ function wait(): Wait {
     state,
     emit: (event: BattleEvent) => void heard.push(event),
     indoors: { all: () => [] },
+    // No burst under way.
+    shots: { busy: () => false, turning: () => 0 },
     mines: { live: () => (busy ? 1 : 0) },
     airDrops: { watching: () => null, falling: () => 0 },
     corpses: { watching: () => null, playing: () => 0 },

@@ -28,6 +28,11 @@ export const CLIP_FPS = 25
 export const clipSeconds = (clip: ClipTiming | null | undefined): number =>
   clip ? clip.frameCount / CLIP_FPS : 0
 
+/** Where in a looping clip of `runs` seconds the cursor stands, `elapsed` seconds
+ * from its start: a clip run backwards is `elapsed` under nought, a pass's end
+ * and back from there. */
+export const loopedAt = (elapsed: number, runs: number): number => ((elapsed % runs) + runs) % runs
+
 /** How many whole passes of `clip` lie behind `elapsed` seconds of it. A clip
  * of no length is over however often it was asked for. */
 export const passesOver = (elapsed: number, clip: ClipTiming | null | undefined): number => {
