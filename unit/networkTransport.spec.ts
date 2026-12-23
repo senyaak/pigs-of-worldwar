@@ -10,6 +10,8 @@ import { createNetwork } from '../src/main/net/network'
 import type { Network } from '../src/main/net/network'
 import { Provider, SaidKind } from '../src/lib/game/network/wire'
 import type { NetEvent } from '../src/lib/game/network/wire'
+import { DEFAULT_STATES } from '../src/lib/game/generated/customLevel'
+import { LevelSource } from '../src/lib/game/generated/launch'
 import { freshSide } from '../src/lib/game/network/side'
 import { seeded } from '../src/lib/game/random'
 
@@ -131,7 +133,7 @@ test('R6, R7: what one machine says reaches every other, not itself', { tag: '@n
   machines[1].network.say({ kind: SaidKind.Ready })
   await expect.poll(() => machines[0].heard).toEqual([{ kind: 'heard', from: 2, said: { kind: SaidKind.Ready } }])
   await expect.poll(() => machines[2].heard).toEqual([{ kind: 'heard', from: 2, said: { kind: SaidKind.Ready } }])
-  const start = { kind: SaidKind.Start as const, start: { map: 'ICE', deathMatch: false, seed: 77 } }
+  const start = { kind: SaidKind.Start as const, start: { map: 'ICE', deathMatch: false, seed: 77, level: { source: LevelSource.Listed, code: '', states: DEFAULT_STATES } } }
   machines[0].network.say(start)
   await expect.poll(() => machines[1].heard.length).toBe(1)
   expect(machines[1].heard[0]).toEqual({ kind: 'heard', from: 1, said: start })

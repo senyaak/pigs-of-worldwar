@@ -48,6 +48,31 @@ side dropped (`fielding.ts`).
   So the same rows give a new ground every launch. A code level keeps the
   PICK-UPS row as it stands. `frontend/custom-generated-level.md` § The
   launch. `customLevel.ts`, `launch.ts`.
+- `[exe]` **After a level from a code the THEME row is the code's set**, on one
+  machine and in a network game: the row's state is the ground set itself
+  (`[0x520748]`), and the launch writes the code's over it (0x41A756), as
+  GENERATE ANOTHER does (0x450BD7). No other row is written, and BACK before the
+  launch leaves THEME as it stood. `GeneratedLevel.states` in `launch.ts`, set by
+  `startSkirmish` in `main.ts`; `unit/generateLevel.spec.ts`,
+  `unit/networkStart.spec.ts`, `e2e/001/generate-level.spec.ts`.
+- `[exe]` **In a network game every machine makes the level from the host's
+  start** (0x42EB42..0x42EBAC, 0x42EBF6..0x42EC08): a code's from the code; a
+  custom one from the host's rows, its hills the first two draws after the
+  start's seed when nothing draws between (`terrain/gen-ground.md` § The
+  generator and its seed), with no fresh code (0x41A878..0x41A89C) but the one
+  the host's CUSTOM LEVEL OPTIONS made as it was entered (0x42D2DC), hashed from
+  the large objects' parameter, 0, 4 or 10 (0x41A86A). The siting and the drop
+  read FIELD CONDITIONS' PIGS too, which each machine still takes from its own
+  rows (senyaak/pigs-of-worldwar#1441).
+  `launchFromStart` in `launch.ts`; `unit/networkStart.spec.ts` builds the level
+  on two machines, `e2e/001/network-battle.spec.ts` in the app.
+- `[gap]` **In the exe a custom level's hills are not always the same on every
+  machine; here they always are**, until senyaak/pigs-of-worldwar#1786 is built.
+  There the pig of a PLAYER screen that is still leaving can draw from the
+  shared random after the start's seed, and that machine's hills can come out
+  different (`terrain/gen-ground.md` § The generator and its seed;
+  [exe-fixes.md](exe-fixes.md)). `launchFromStart` makes the hills from the
+  seed itself, and no screen draws from it.
 - `[exe]` **The map is the set's**: id `0x35 + set`, GENSNOW, GENDESRT,
   GENBRACK, GENMUD, GENCHALK, GENLAVA (0x41A4F3..0x41A4FD).
   `GROUND_SET_MAPS`.
@@ -238,6 +263,11 @@ of its keys, `lib/game/battle/pregame.ts` runs the battle under it,
 
 ## Not built yet
 
+- `[gap]` **The card a battle with more than one side opens with** (0x45BBA3..
+  0x45BC3B) and, in a network battle on a level from a code, its last line
+  `CODE:` and the code (0x45BC40..0x45BC5C, `frontend/level-code.md` § In a
+  network game): senyaak/pigs-of-worldwar#1788. Only one player's opening card
+  is drawn (`ui/titleCard.ts`).
 - `[gap]` **The sky**: the launch looks the mood `{6, 8, 2, 5}[sky]` up in the
   mission records (`frontend/custom-generated-level.md` § The launch); here a
   generated map takes the default mood, 6, whatever its SKY, and with it that
