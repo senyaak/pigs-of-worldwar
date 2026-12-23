@@ -112,6 +112,10 @@ export interface GasWorld {
   poison: { afflict(pig: Pig): void }
   freeze: { afflict(pig: Pig): void }
   madness: Pick<Madness, 'afflict' | 'release'>
+  /** Whether anything stands behind the canister in the exe's list
+   * (lib/game/projectileEffects.ts). Optional the way `buildings` is: a bare
+   * spec keeps no list, and its canister is the last thing in it. */
+  behind?: (shot: Lobbed) => boolean
 }
 
 export interface Gas {
@@ -168,7 +172,8 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
     // …with the phantom it sweeps with, the row's radius and force
     // (`0x487AD0`'s fourth and sixth arguments), which is what reaches a
     // projectile in flight (lib/game/flightSweeps.ts).
-    emit({ kind: 'gasPuffed', at, cloud, radius: row.blast, force: row.force })
+    const reached = world.behind?.(shot) ?? false
+    emit({ kind: 'gasPuffed', at, cloud, radius: row.blast, force: row.force, reached })
     const paid = serviced.get(shot.id) ?? new Set<number>()
     serviced.set(shot.id, paid)
     // Fifteen points FLAT for the poison and the madness, twenty for the

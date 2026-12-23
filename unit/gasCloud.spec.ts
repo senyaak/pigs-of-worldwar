@@ -157,18 +157,19 @@ test('R4 a cloud is drawn in 30 pictures and gone in its 31st step', { tag: '@no
   expect([green[19], green[29], green[30]]).toEqual([612, 4, 0])
 })
 
-test("R1 a stream's first cloud is seen before its first step, the next ones after theirs", { tag: '@nodata' }, () => {
+test('R1 a cloud whose canister is the last in the list is seen before its first step, any other after it', { tag: '@nodata' }, () => {
   const field = createEffectField(seeded(3))
   const alive = (): number[] => field.all().map((one) => puffs(one).length)
   // exe: § Its first picture — the canister last on the object list: Init's five
   // unstepped, age 0.
-  field.gas(AT, GasCloud.Poison)
+  field.gas(AT, GasCloud.Poison, false)
   expect(alive()).toEqual([5])
   expect(puffs(field.all()[0]).every((one) => one.age === 0)).toBe(true)
   for (let step = 0; step < 5; step++) field.update(FRAME_SECONDS)
-  // …and with the cloud before it still alive the walk goes on to the newborn:
+  // …and with something behind the canister, the cloud before this one here, the walk
+  // goes on to the newborn (what stands there: unit/projectileEffectsBattle.spec.ts):
   // stepped in its birth step, six puffs at age 8.
-  field.gas(AT, GasCloud.Poison)
+  field.gas(AT, GasCloud.Poison, true)
   expect(alive()).toEqual([10, 6])
   expect(puffs(field.all()[1]).every((one) => one.age === 8)).toBe(true)
   // Thirty pictures of it, the one just taken the first.
@@ -190,7 +191,7 @@ test('R4 each gas lets its own effect go, and nothing but puffs', { tag: '@nodat
     [GasCloud.Madness, 0x21, [22, 3, 0]]
   ] as const) {
     const field = createEffectField(() => 0)
-    field.gas(AT, cloud)
+    field.gas(AT, cloud, false)
     for (let step = 0; step < 10; step++) {
       field.update(FRAME_SECONDS)
       expect([field.rings(), field.smoke(), field.fire()]).toEqual([0, 0, 0])

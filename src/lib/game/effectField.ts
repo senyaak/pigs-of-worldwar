@@ -94,13 +94,14 @@ export interface EffectField {
    * 0x5F (lib/game/gasPuffs.ts). The plume is a chain of these along the
    * canister's path.
    *
-   * One made while an earlier cloud of the stream is still up takes its first
-   * step at once; the stream's first waits for the next `update`. The earlier
-   * cloud stands behind the canister on the exe's object list, so the walk that
-   * steps the canister goes on and reaches the newborn
-   * (`effects/gas-cloud.md` § Its first picture).
+   * `reached` is whether anything stands behind the canister in the exe's object
+   * list: its own trail, an earlier cloud, whatever else was made after it
+   * (lib/game/projectileEffects.ts, `behind`). Then the walk that updates the
+   * canister goes on to the newborn, which takes its first step at once
+   * (0x4A896B, `effects/child-first-update.md` § The two cases); otherwise it
+   * waits for the next `update` (`effects/gas-cloud.md` § Its first picture).
    */
-  gas(at: Point, cloud: GasCloud): void
+  gas(at: Point, cloud: GasCloud, reached: boolean): void
   /** …and something went into WATER here. Effect 0x0E, row 2: three bright
    * rings and a white cloud. Pass the WATER LINE, not where the thing is — the
    * engine's own arm snaps its y to the surface. */
@@ -223,9 +224,8 @@ export function createEffectField(random: Random = Math.random, night = false): 
       void live.push(beginEffect(BLASTS.find((one) => one.id === effect) ?? BLAST_EFFECT, at)),
     landingDust: (at) => void live.push(beginEffect(LANDING_DUST_EFFECT, at)),
     fishSplash: (at) => void live.push(beginEffect(FISH_SPLASH_EFFECT, at)),
-    gas(at, cloud) {
+    gas(at, cloud, reached) {
       const born = beginEffect(GAS_EFFECTS[cloud], at)
-      const reached = live.some((one) => one.gas !== null)
       live.push(born)
       if (reached) advanceEffect(born, random)
     },

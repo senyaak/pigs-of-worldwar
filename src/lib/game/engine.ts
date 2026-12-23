@@ -610,7 +610,7 @@ export function createEngine(parts: EngineParts): Engine {
       streamerThrown: ({ at }) => effects.streamer(at),
       // A gas canister's little cloud — thirty green blobs where it stands
       // (lib/game/gas.ts announces, lib/game/effects.ts is the picture).
-      gasPuffed: ({ at, cloud }) => effects.gas(at, cloud),
+      gasPuffed: ({ at, cloud, reached }) => effects.gas(at, cloud, reached),
       // What a pig lets go, five particles each (lib/game/hurtPuff.ts): a hurt one's
       // smoke, which goes nowhere…
       smoked: ({ at }) => effects.puff(PuffId.Hurt, at, NO_DRIFT),
@@ -1113,7 +1113,10 @@ export function createEngine(parts: EngineParts): Engine {
    * goes off (lib/game/cowerBox.ts). */
   const cowerBox = createCowerBox()
   /** …and the canister's stream itself (lib/game/gas.ts). */
-  const gas = createGas({ pigs, buildings, training, poison, freeze, madness }, bus.emit)
+  const gas = createGas(
+    { pigs, buildings, training, poison, freeze, madness, behind: (shot) => hangs.behind(shot) },
+    bus.emit
+  )
   /** …and what a GRENADE does, which is a parabola rather than a line. */
   const grenades = createLobs(
     {
