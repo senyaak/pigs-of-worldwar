@@ -840,21 +840,13 @@ export function createEngine(parts: EngineParts): Engine {
       pigs,
       obstacles,
       training,
-      random,
       // A flight's touch on a mine tile sets it off (lib/game/mineContact.ts).
       // The mines are built below and a flight is only stepped inside a step,
       // by which time they exist.
       mines: { tread: (x, z, by) => mines.tread(x, z, by) },
-      // A pig BOWLED OVER by a flying body is thrown like any other — through
-      // the seam that decides whose state a throw lands on, because the one
-      // knocked over may be the acting pig (`battle.fling`, below).
-      shove: (pig, velocity) => battle.fling(pig, velocity),
-      // …and a pig already off the ground is not bowled over again — the
-      // acting one's flight is the battle's to know about, and a pig under a
-      // canopy is off it too.
-      inTheAir: (pig) => battle.aloft(pig) || offTheGround(pig),
-      // …and one walking home stays up and throws the flying body instead.
-      throwsBack: (flyer, flight, met) => battle.flyIntoWalker(flyer, flight, met),
+      // …and what a flight makes of the pigs it meets is the battle's, which knows
+      // whose flight each of them is on. Built further down, like `fling`.
+      meets: (flyer, flight) => battle.meetPigs(flyer, flight),
       // …and a MAD pig the flight throws out of a wall faces the throw
       // (0x46FC85..0x46FCAB): the madness, built below, answers.
       facesThrow: (pig) => madness.loose(pig)

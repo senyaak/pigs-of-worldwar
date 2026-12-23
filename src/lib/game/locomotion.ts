@@ -407,6 +407,14 @@ export interface Airborne {
    * (0x477287..0x477299).
    */
   dropped?: boolean
+  /**
+   * Launched while still getting up from an earlier flight (`afterFlight`): the
+   * exe's `[pig+0x21D]`, which the settle raises (0x471517), the end of the
+   * get-up clears (0x46EB27) and a throw leaves as it is (0x470C88..0x470CEE).
+   * Such a pig is thrown off the first head it meets, however fast it meets it
+   * (0x4777F3, lib/game/battle/pigMeeting.ts).
+   */
+  gettingUp?: boolean
 }
 
 export interface Intent {
@@ -455,6 +463,10 @@ export interface LocomotionState extends WedgeCount {
   windUpStride: number
   /** Seconds left of the landing's get-up. Driving cancels it outright. */
   getUp: number
+  /** Whether that get-up is a FLIGHT's, the settle's `[pig+0x21D]` (0x471517),
+   * and not a plain landing's, `[pig+0x1FE]` (0x47094E). Read only while `getUp`
+   * runs (`caughtGettingUp`). */
+  afterFlight: boolean
   /**
    * Whether `clip` is an EVENT rather than a state — the wind-up or the
    * get-up — so a renderer plays it through once instead of looping it.
@@ -677,6 +689,7 @@ export function createLocomotion(
     windUp: 0,
     windUpStride: 0,
     getUp: 0,
+    afterFlight: false,
     commit: false,
     bounciness: FREE,
     clip: ANIM.IDLE,
@@ -817,6 +830,11 @@ export const FLY_AFTER_SECONDS = 25 * FRAME_SECONDS
  */
 export const isFlying = (a: Airborne): boolean =>
   a.hurled === true || a.ejected === true || (a.aloft ?? 0) > FLY_AFTER_SECONDS
+
+/** Whether a throw now catches this pig getting up from an earlier flight, or in a
+ * flight that began so (`Airborne.gettingUp`). */
+export const caughtGettingUp = ({ airborne, getUp, afterFlight }: LocomotionState): boolean =>
+  airborne !== null ? airborne.gettingUp === true : getUp > 0 && afterFlight
 
 /**
  * Where this frame of a flight ends, the line's half of it.
@@ -1157,6 +1175,7 @@ function fly(
   // `ground` and any input throws it away, so a pig that lands running
   // never shows it.
   state.getUp = GET_UP
+  state.afterFlight = flying
   state.clip = ANIM.LAND
   state.commit = true
 }
@@ -1542,7 +1561,8 @@ function eject(state: LocomotionState, query: TerrainQuery): Airborne {
     vy: -Math.sin(EJECT_PITCH) * EJECT_SPEED,
     bouncing: true,
     pushIn: null,
-    ejected: true
+    ejected: true,
+    gettingUp: caughtGettingUp(state)
   }
   state.airborne = thrown
   state.clip = ANIM.EJECTED
