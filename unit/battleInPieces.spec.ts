@@ -195,6 +195,7 @@ const build = async (
     paused: () => false,
     steps: OWN_STEPS,
     network: null,
+    pregame: false,
     made,
     turn
   })

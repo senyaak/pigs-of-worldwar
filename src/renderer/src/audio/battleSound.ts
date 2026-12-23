@@ -24,6 +24,7 @@ import type { PigVoice } from './pigVoice'
 import { createSoundConsole } from './console'
 import { createAmbience } from './ambience'
 import { createClockTick } from './clockTick'
+import { playMenuClick } from './menuClick'
 import { createMusic, eventClip, trackFor, turnMusic, END_CLIP, END_VOLUME } from './music'
 import type { Music } from './music'
 import { playCue } from './battle'
@@ -32,6 +33,7 @@ import type { Cue } from './battle'
 import { EndCode } from '../../../lib/game/endOfGame'
 import { handling } from '../../../lib/game/events'
 import type { BattleBus, PigId } from '../../../lib/game/events'
+import { PAUSE_PITCH } from '../../../lib/game/pauseMenu'
 import type { VoiceRotations } from '../../../lib/game/voiceRotations'
 import { speechOf } from '../../../lib/game/nations'
 import type { SceneSound, SoundWorld } from '../contracts/sound'
@@ -234,6 +236,15 @@ export function createBattleSound(
       // WALL CLOCK's, not the battle's stream: music is not simulation and
       // must never touch the lockstep rng (docs/ai.md).
       crateSent: () => music.play(eventClip(Math.random())),
+      // The PREGAME CARD's clicks are the pause menu's own (0x43A780 at 0x64,
+      // volume 0x50)…
+      pregameClicked: () => playMenuClick(PAUSE_PITCH.plain),
+      // …and PLAY THIS LEVEL sets off the opening's sting, one of the same four
+      // tracks at the same level, off the training ground (0x496C25). Until then
+      // the level is silent of music (0x496C58).
+      pregameClosed: () => {
+        if (!parts.training) music.play(eventClip(Math.random()))
+      },
       // …and the END OF THE GAME. Only a win has music: Track31, where the
       // training ground plays the sergeant's sign-off instead (0x48FB08,
       // ui/battle/record.ts). The loss, and a game of several players with

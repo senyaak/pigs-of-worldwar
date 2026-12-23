@@ -266,6 +266,9 @@ export interface EngineParts {
   /** Whether the battle is played between machines, the exe's `[game+0x320]`
    * (`frontend/network-game-flag.md`). Left out is not one. */
   networkGame?: boolean
+  /** Whether the battle opens on the PREGAME CARD (lib/game/pregameCard.ts,
+   * `opensOnCard`). Left out, it opens at START OF GAME. */
+  pregame?: boolean
   /** What a departure reads of the network object, in a network battle
    * (lib/game/network/netBattle.ts, `leavePortOf`). Left out, a battle of one
    * machine, where nobody leaves (`ONE_MACHINE`). */
@@ -1380,7 +1383,7 @@ export function createEngine(parts: EngineParts): Engine {
     bus.emit
   )
   /** …and the animals: the map's two fish and their leap points, and the
-   * birds, bees and butterflies the battle's start sends in, on one machine
+   * birds, bees and butterflies START OF GAME sends in, on one machine
    * (lib/game/animalFlock.ts). What a bee goes to is read off the pigs and the
    * target list as they stand (lib/game/animalThings.ts). */
   const recordNames = new Map(objects.map((object) => [object.id, object.name]))
@@ -1411,6 +1414,9 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
+  // A battle that opens on the pregame card starts them as the card closes
+  // (lib/game/battle/pregame.ts).
+  if (parts.pregame !== true) animals.start()
 
   /** Whether this pig is off the ground: in a flight of either kind — not in
    * the get-up after one — or under a canopy. */
@@ -1781,6 +1787,7 @@ export function createEngine(parts: EngineParts): Engine {
 
   const battle = createBattle({
     game,
+    pregame: parts.pregame ?? false,
     query,
     scenery,
     indoors,
@@ -2182,6 +2189,7 @@ export function createEngine(parts: EngineParts): Engine {
         tracked: grenades.head()?.id ?? null,
         missile: missileOf(guided.state().missile),
         handRow: view.handRow,
+        pregame: view.pregame,
         homing: homingShot(homing.state().missile),
         jetpack: jetpack.state(),
         airships: [...airships.all()],

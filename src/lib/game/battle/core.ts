@@ -33,6 +33,7 @@ import { createWaterMemo } from '../pathfind'
 import { drawnRow } from '../handRow'
 import { createProvingDummies } from '../provingDummies'
 import type { ProvingDummies } from '../provingDummies'
+import { PregameItem } from '../pregameCard'
 import { pressVoice } from '../pressVoice'
 import { DEFAULT_SEED, seeded } from '../random'
 import { createSights } from '../sights'
@@ -136,6 +137,7 @@ export function createCore(parts: BattleParts): BattleCore {
    * (lib/game/grunt.ts; the seat's shape is lib/game/ai.ts). */
   const computer = parts.computer ?? (() => false)
   const state = createState(game, query, computer)
+  if (parts.pregame) state.pregame = PregameItem.Play
   const computerTurn = (): boolean => state.machineTurn
 
   /** Every pig on the map, as bodies to walk into — none still off the field

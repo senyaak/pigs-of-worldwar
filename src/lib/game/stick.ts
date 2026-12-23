@@ -90,17 +90,16 @@ export function readStick(x: StickAxis, y: StickAxis, dpad: boolean): StickRead 
 
 /**
  * The control sets in which the exe passes the controller its flag 0, so the
- * stick is also the d-pad (0x490498..0x490547): its modes 1 START OF GAME
+ * stick is also the d-pad (0x490498..0x490547): its modes 0, the pregame card, 1 START OF GAME
  * (the opening drop), 2 END OF GAME, 4 START OF TURN and 10 MENU MODE (the
- * skill menu, `weapons/fire/weapon-in-hand-stamp.md`, 0x492A7B). Its 0
- * (the pregame menu) has no battle set here, and its 8, PAUSE MODE, is the
- * pause, which is not a set either — `stickIsDpad` takes it beside.
+ * skill menu, `weapons/fire/weapon-in-hand-stamp.md`, 0x492A7B). Its 8,
+ * PAUSE MODE, is the pause, which is not a set — `stickIsDpad` takes it beside.
  *
  * Every other mode passes 1: NORMAL, PIG SELECTION and the waits after a
  * blow, which are `battle`, `sights`, `charging`, `steering`, `armed` and
  * `locked` (`turns/notes.md` names the modes).
  */
-const DPAD_SETS: readonly ControlMode[] = ['dropping', 'ending', 'starting', 'inventory']
+const DPAD_SETS: readonly ControlMode[] = ['pregame', 'dropping', 'ending', 'starting', 'inventory']
 
 /** Whether the stick is the d-pad this pass: while paused, or in a set the
  * exe passes its flag 0. */

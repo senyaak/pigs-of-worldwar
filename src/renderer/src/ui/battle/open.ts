@@ -10,6 +10,7 @@ import type { PigId } from '../../../../lib/game/events'
 import { EXPLTIMS_ARCHIVE, PTP1 } from '../../../../lib/game/explTims'
 import { finalNames } from '../../../../lib/game/finalArmy'
 import { SHIPPED_PATCHES } from '../../../../lib/game/patches'
+import { opensOnCard } from '../../../../lib/game/pregameCard'
 import type { Random } from '../../../../lib/game/random'
 import type { VoiceRotations } from '../../../../lib/game/voiceRotations'
 import { mapRaster } from '../../../../lib/game/mapRaster'
@@ -521,7 +522,7 @@ const open = async (
   // and it comes straight off the bus rather than through the scene — the
   // collected line goes the long way round only because it shares the
   // briefing bar's wording with the pickup message.
-  listenRecord(core, bus, () => leave(core))
+  listenRecord(core, bus, () => leave(core), () => generateAnother(core))
   listenBar(core, bus)
   listenTutorial(core, bus)
   listenMenu(core, bus)
@@ -577,6 +578,7 @@ const open = async (
     paused: () => state.paused,
     steps: link === null ? OWN_STEPS : link.steps,
     network: link === null ? null : link.network,
+    pregame: opensOnCard(generated, networkGame),
     made,
     turn: load.turn
   })
@@ -592,6 +594,7 @@ const open = async (
   // in, and a battle should not wait on it.
   void hud.ground(mapRaster(terrainResult.blocks))
   state.map = name
+  state.generated = generated
   updateHud(core)
   if (state.frame === 0) state.frame = requestAnimationFrame((now) => paint(core, now))
 }
@@ -659,6 +662,19 @@ const clear = (core: UiCore): void => {
   stopPainting(core)
   speech.stop()
   hud.clear()
+}
+
+/** GENERATE ANOTHER on the pregame card (lib/game/pregameCard.ts): the battle
+ * goes with no result and no page of its own, and `onAnother` opens the next.
+ * What the original's way out of any battle does first is done here too: the
+ * army keeps the sound (0x47E5A3) and the last frame is kept for the load screen
+ * (0x47E588). */
+const generateAnother = (core: UiCore): void => {
+  endBattleSound(null)
+  core.state.lastScreen = captureScreen(core)
+  controller.releaseAll()
+  putAway(core)
+  core.onAnother()
 }
 
 /** Put the battle away: the LEAVE button, and the end of a mission. */

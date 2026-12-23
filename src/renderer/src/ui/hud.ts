@@ -56,6 +56,8 @@ import { drawNumbers } from './hud/numbers'
 import { drawPlates } from './hud/plates'
 import { SIGHT_ARCHIVE, SIGHT_MODEL, drawSights, maskTriangles } from './hud/sights'
 import type { SightsOverlay } from './hud/sights'
+import { drawPregameCard, loadCardFonts } from './hud/pregameCard'
+import type { PregameShown } from './hud/pregameCard'
 import { createPauseMenu } from './pauseMenu'
 import { createSkillMenu } from './skillMenu'
 import type { SkillMenu } from './skillMenu'
@@ -84,6 +86,8 @@ export interface HudState {
   /** A network battle's chat line as it is printed, or null while none is open
    * (ui/hud/chatLine.ts). */
   chatLine: string | null
+  /** The PREGAME CARD while it stands, or null (ui/hud/pregameCard.ts). */
+  pregame: PregameShown | null
   /** Seconds left in the turn; the clock shows two digits of it. */
   seconds: number
   /** Every pig with a name plate, projected by the scene, and how the plates
@@ -244,6 +248,7 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
         dash.lineFont = tallBig
         dash.plateFont = small
         dash.plateOutline = outline
+        dash.cardFonts = await loadCardFonts()
         dash.digits = art.frames('timer', 0, 9)
         dash.white = {
           fans: [dashboard.get('wedge1'), dashboard.get('wedge2')],
@@ -330,14 +335,18 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       // what the gauge is drawn on: the skill's record says it has a gauge,
       // and the same branch turns both on (0x493CBD / 0x493CC9). It shrinks
       // too while the camera is mode 7, which the PAUSE enters (0x49205F →
-      // 0x49FBF0) — the scene flies it on the same `paused` (three/battle.ts).
+      // 0x49FBF0) and the pregame card opens in (0x496C47) — the scene flies it
+      // on the same two (three/battle.ts).
       battleMap.draw(context, viewWidth, viewHeight, {
         delta: state.delta,
         eye: state.eye,
         blips: state.blips,
         gauge: state.charge !== null,
-        mapView: state.paused
+        mapView: state.paused || state.pregame !== null
       })
+
+      // The PREGAME CARD, straight after the map (0x4578E8).
+      if (state.pregame !== null) drawPregameCard(context, dash.cardFonts, state.pregame, state.strings, viewWidth, viewHeight)
 
       // A network battle's chat line, after the dashboard and before the
       // weapon's icon and the menu's panel (0x44E565, between 0x457840 and

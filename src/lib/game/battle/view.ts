@@ -74,6 +74,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     // talking about rather than snapping to the next turn's.
     sergeant: state.sarge !== null,
     missing: state.missed !== null,
+    pregame: state.pregame,
     hurtWatch: state.hurtWatch === null ? null : state.hurtWatch.pig,
     visited: visitedOf(core),
     ending: state.ending,
@@ -100,6 +101,8 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
   return {
     // Over everything: a mission that has ended has ended.
     ending: state.ending !== null,
+    // …and the pregame card, under which the canopies come down uncut.
+    pregame: state.pregame !== null,
     // …and under that, the opening DROP, which answers one key and no other
     // (lib/game/controls.ts). It is above `starting` because the beat's own
     // clock does not run while the squad is in the air.

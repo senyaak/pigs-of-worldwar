@@ -646,6 +646,7 @@ test('while it flies the walk keys are its own control set, and FIRE still answe
   // shot and runs none of the pig's own controls.
   const situation: Situation = {
     ending: false,
+    pregame: false,
     dropping: false,
     missing: false,
     watching: false,

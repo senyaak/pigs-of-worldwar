@@ -78,7 +78,8 @@ import { isComplete, newGame, nextMap, TrainingAnswer } from '../../lib/game/sav
 import { StartGoes, startMissionGoes } from '../../lib/game/startMission'
 import { createBackLinks } from '../../lib/game/backLinks'
 import type { LevelPick } from '../../lib/game/levelSelect'
-import { launchFromCode, launchFromCustom } from '../../lib/game/generated/launch'
+import { LevelSource, launchFromCode, launchFromCustom } from '../../lib/game/generated/launch'
+import { anotherCode } from '../../lib/game/generated/levelCode'
 import type { GeneratedLevel } from '../../lib/game/generated/launch'
 import { createFrontendFrames } from './ui/frontendFrames'
 import { scoreGameFor } from '../../lib/game/deathMatch'
@@ -516,9 +517,8 @@ let skirmishBattle = false
 /** After a battle, before what follows it: the dim (0x47E481), then the zero
  * branch over its last frame (0x47E588). A battle walked out of is being quit
  * and shows neither. */
-function crossAfterBattle(exit: BattleExit, then: () => void): void {
+function crossAfterBattle(quitting: boolean, then: () => void): void {
   const last = battle.lastScreen()
-  const quitting = exit === 'aborted'
   const branch = afterBattle(quitting)
   if (!branch || !last || !(campaignBattle || skirmishBattle)) {
     then()
@@ -722,11 +722,19 @@ const battle = initBattle(launchSettings, detail, (exit, fallen, kills, medals, 
   // …and the front end's controller takes the pad words in force (0x42702C,
   // 0x4271AA).
   enterFromBattle(bindings)
-  crossAfterBattle(exit, () => {
+  crossAfterBattle(exit === 'aborted', () => {
     // Told after the load screen that runs over the battle's last frame: its
     // call is ahead of this one (0x47E588, 0x47E5F8).
     detail.battleEnded()
     afterTheBattle(exit, fallen, kills, medals, rotations, results)
+  })
+}, () => {
+  // GENERATE ANOTHER ends the battle as code 5, which goes the way of any end
+  // that is no quit, load screen included (0x47E47C..0x47E5F8), and then makes
+  // the next level where the debrief would stand (0x47E62E..0x47E641).
+  crossAfterBattle(false, () => {
+    detail.battleEnded()
+    openAnother()
   })
 }, () => levelSelect.fields())
 
@@ -1244,6 +1252,13 @@ function startSkirmish(skirmish: Skirmish, seed: number, channel: BattleChannel 
   lastSkirmish = skirmish
   const { map, sides, deathMatch, generated } = skirmish
   const roll = seeded(seed)
+  generatedUp =
+    generated === null
+      ? null
+      : {
+          level: generated,
+          open: (next) => startSkirmish({ ...skirmish, map: next.map, generated: next }, freshSeed())
+        }
   show('briefing')
   // The level loads under the briefing page in mode 1, `loadmult.bmp` with
   // its bar stepping at each of the load's stages, and the battle is up the
@@ -1298,6 +1313,28 @@ let picked: LevelPick | null = null
  * code or one typed, or from CUSTOM LEVEL OPTIONS' rows, made as the launch
  * makes it (lib/game/generated/launch.ts, 0x41A4BC..0x41A507). */
 let generatedPick: { deathMatch: boolean; launch: () => GeneratedLevel } | null = null
+/** The generated level up, and how the next one is opened in its place. */
+let generatedUp: { level: GeneratedLevel; open: (next: GeneratedLevel) => void } | null = null
+
+/**
+ * The level GENERATE ANOTHER makes (0x450B60, `turns/pregame-card.md`): a coded
+ * one takes a new code, eleven letters off the runtime's running stream, and a
+ * custom one goes through its launch again with the same rows and a fresh code
+ * (0x41A7D0). The front end's other rolls off that stream are `Math.random`'s
+ * here too (lib/game/generated/frontendRandom.ts).
+ */
+function openAnother(): void {
+  if (generatedUp === null) {
+    console.warn('GENERATE ANOTHER with no generated level up')
+    return
+  }
+  const { level, open } = generatedUp
+  open(
+    level.source === LevelSource.Custom
+      ? launchFromCustom(levelSelect.custom(), frontendFrames.random())
+      : launchFromCode(anotherCode(rand), levelSelect.custom())
+  )
+}
 /** Whether the name entry up is ENTER THE LEVEL CODE, record 11, and for which
  * game. */
 let codeEntry: { deathMatch: boolean } | null = null
@@ -1619,9 +1656,12 @@ const openBattle = (map: string, drop: boolean): Promise<ActionEnd> =>
  * squads every time. Where they come down is off the clock, as it is there.
  */
 const openGenerated = (code: GeneratedLevel['code']): Promise<ActionEnd> =>
+  openLevel(launchFromCode(code, levelSelect.custom()))
+
+const openLevel = (level: GeneratedLevel): Promise<ActionEnd> =>
   straightOnto(() => {
     const random = seeded(DEFAULT_SEED)
-    const level = launchFromCode(code, levelSelect.custom())
+    generatedUp = { level, open: (next) => void openLevel(next) }
     const dressed = [0, 1].reduce<SetUpSide[]>(
       (sides, at) => openSide(sides, at, teams(), random),
       newSides([SlotState.Player, SlotState.Player], teams(), random)

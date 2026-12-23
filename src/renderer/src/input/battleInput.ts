@@ -169,9 +169,12 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
    * there the controls are the hands' (lib/game/actuator.ts).
    */
   let stilledFor: Battle | null = null
+  /** The battle whose PREGAME CARD has had a pass. */
+  let cardOf: Battle | null = null
 
   const blank = {
     ending: false,
+    pregame: false,
     dropping: false,
     missing: false,
     watching: false,
@@ -282,10 +285,12 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
        * squad was in the air belongs to the drop and not to the turn.
        */
       //
+      // …and so does the pregame card, which drives nothing either.
+      //
       // …and leaving PIG SELECTION keeps them too: a walk key held is what can
       // take the pig, and the pass after it is NORMAL's, where the same key
       // walks it (0x492741, 0x4927B8).
-      const keepsHeld = carries || wasMode === 'dropping' || wasMode === 'selecting'
+      const keepsHeld = carries || wasMode === 'dropping' || wasMode === 'selecting' || wasMode === 'pregame'
       wasMode = mode
       // The LATCH goes with the keys, or a key that went down on this very
       // frame would drive the set it was not pressed in.
@@ -421,6 +426,25 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     return true
   }
 
+  /**
+   * One pass of the PREGAME CARD, which any player at this machine works
+   * whichever side acts, the computer's included (0x490976..0x490B71): the
+   * sides here share one set of bindings, so their words are one. The battle
+   * opens with every bit of last pass's word up (0x48F19C): nothing pressed on
+   * the page before is a press on the first.
+   */
+  const cardPass = (battle: Battle): void => {
+    if (cardOf !== battle) pressed = new Set()
+    cardOf = battle
+    battle.pregamePass({
+      left: down('turnLeft'),
+      right: down('turnRight'),
+      freshLeft: pressed.has('turnLeft'),
+      freshRight: pressed.has('turnRight'),
+      freshFire: pressed.has('fire')
+    })
+  }
+
   /** Whether the computer acts. */
   const computerActs = (battle: Battle): boolean => battle.situation().computerTurn === true
 
@@ -522,6 +546,14 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       host.togglePause()
       // …and the pause is spent alone. Anything queued alongside it belongs to
       // the frame the player has just stopped.
+      return
+    }
+
+    // THE PREGAME CARD has the word to itself: FIRE there takes its item, and
+    // neither cuts a canopy nor reaches the turn after it.
+    if (battle.situation().pregame) {
+      wasMode = 'pregame'
+      cardPass(battle)
       return
     }
 

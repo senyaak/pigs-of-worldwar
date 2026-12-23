@@ -636,6 +636,13 @@ export type BattleEvent =
   | { kind: 'stepped'; pig: PigId; at: Point; surface: number; foot: number; soft: boolean; bare: boolean }
   /** Put the camera behind the pig NOW — it teleports rather than flying. */
   | { kind: 'cameraReset' }
+  /** The PREGAME CARD's light moved, or FIRE took an item (0x490976..0x490B71,
+   * lib/game/battle/pregame.ts): one click each. */
+  | { kind: 'pregameClicked' }
+  /** …and PLAY THIS LEVEL closed it: the battle starts. */
+  | { kind: 'pregameClosed' }
+  /** …or GENERATE ANOTHER did: this level is thrown away for a new one. */
+  | { kind: 'generateAnother' }
   /** SKIP TURN was used — in silence, but for the card put away after it. */
   | { kind: 'skillUsed' }
   /**
