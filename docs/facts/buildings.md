@@ -91,11 +91,15 @@ whole, for 40 `weapons/cluster.md` § 40 ARTILLERY CLUSTER, and for 42
   quarter turn apart, 48.3° up at a slow 64 a frame, and one straight up at 16
   a frame that drops back on the spot, each born 128 above the one before and
   every one with no owner (0x4348B4, 0x434999..0x434B5B). Each lays the
-  rocket's trail the shell hangs on it (0x434A99, 0x434BBD), wears `WE_APMIN`,
+  rocket's trail the shell hangs on it (0x434A99, 0x434BBD) up to its first
+  touch ([weapons/trails.md](weapons/trails.md)), wears `WE_APMIN`,
   and stops dead on the first thing it touches: seated on the ground, or left
   on top of a pig or a box it came down on (0x437FA5, 0x4384DF); in water it
-  sinks with no blast (0x437C8C). 25 frames after its birth it clicks and
-  shows "!" (0x43699D), in the air or on the ground. From there it is a laid
+  sinks with no blast (0x437C8C), under its "!" if that was up
+  ([weapons/projectile-mark.md](weapons/projectile-mark.md)). 25 frames after
+  its birth it clicks and shows "!" (0x43699D), in the air or on the ground;
+  one still in the air when the first of them lies still can be refused there
+  ([weapons/laid-charge.md](weapons/laid-charge.md)). From there it is a laid
   MINE like a sapper's: at the turn's end it becomes its tile's mine, live for
   anyone who treads there, or — a pig within a tile, a tile already mined,
   water, or more than 0x20 off the ground, as one left on a pig or a box is
