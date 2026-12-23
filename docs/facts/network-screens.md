@@ -45,7 +45,10 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   a game of at most four and opens the level list. A failed host buzzes, sound
   21 at 99, and the screen stays (0x42E878..0x42E8A7).
 - `[exe]` **BACK** from the level list or from a joiner's PLAYER screen leaves
-  the game for NETWORK: GAMES (0x42DA8F). From NETWORK: GAMES it goes to
+  the game for NETWORK: GAMES (0x42DA8F). From the host's PLAYER screen it is
+  MULTI-PLAYER SELECT LEVEL's items, the cursor on the one the level was chosen
+  under, whether it was a listed level or a generated one
+  (0x42D83F..0x42D847; `backToItems` in `lib/game/levelSelect.ts`). From NETWORK: GAMES it goes to
   NETWORK: CONNECT with nothing closed. ESC on any of them is the MAIN MENU
   (0x47ED5F).
 - `[exe]` **The network level list offers the two-side levels**, whatever the
@@ -109,7 +112,12 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   line in the log, and here nothing is drawn for it.
 - `[exe]` **The host's TAB** with two players or more, every lamp lit, closes
   the game and sends every machine to the battle at once, the sides in list
-  order (0x42EAF0..0x42EBE8). Otherwise nothing happens, silently.
+  order (0x42EAF0..0x42EBE8). Otherwise nothing happens, silently. **The start
+  names the level**: the map, or for a generated one all it is made of
+  ([generated-level.md](generated-level.md)). It brings the host's rows of
+  CUSTOM LEVEL OPTIONS whatever the level is, and they are the joiner's own from
+  then on (0x42EC0D..0x42EC5C), but for THEME after a level from a code: on
+  every machine, the host's too, it is then the code's set (0x41A756).
 - `[exe]` **A newcomer appears unlit** within the second. **A leaver
   disappears** with no message. **The game lost** puts the player on
   MULTI-PLAYER, whose BACK is the MAIN MENU (0x42EE18).
