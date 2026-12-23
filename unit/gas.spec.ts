@@ -110,12 +110,25 @@ test('#609: a cloud nobody threw is one POISON cloud, and pays a pig once an att
   // exe: 0x465314..0x465332 — id 0x5E off the row at 0x4C2494: 512, 0, 0x780.
   expect(heard.filter((one) => one.kind === 'gasPuffed')).toMatchObject([{ cloud: GasCloud.Poison, radius: 512, force: 0 }])
   expect(pig.health).toBe(75 - 15)
-  // exe: `[pig+0x3B1] & 8`, which only an attack clears (0x46965E).
+  // exe: `[pig+0x3B1] & 8`, up until an attack (0x46965E) or the turn's end (0x467ED8).
   gas.loose({ x: 0, y: 0, z: 0 })
   expect(pig.health).toBe(75 - 15)
-  gas.attacked()
+  gas.unmark()
   gas.loose({ x: 0, y: 0, z: 0 })
   expect(pig.health).toBe(75 - 30)
+})
+
+test('#609: the mark is on the pig, so a canister pays nobody another cloud of its kind has', { tag: '@nodata' }, () => {
+  const { gas, pigs } = field()
+  const pig = pigAt(100, 0)
+  pigs.push(pig)
+  gas.loose({ x: 0, y: 0, z: 0 })
+  // exe: 0x477B2E..0x477B3B — bit 8 of `[pig+0x3B1]`, and nothing about whose cloud.
+  gas.stream(canister(fromExeFrames(GAS_OPEN_FRAMES)))
+  expect(pig.health).toBe(75 - 15)
+  // exe: 0x477922 — the freeze has a bit of its own, 2: twenty more.
+  gas.stream({ ...canister(fromExeFrames(GAS_OPEN_FRAMES), FREEZE), id: 2 })
+  expect(pig.health).toBe(75 - 15 - 20)
 })
 
 test('the valve opens at frame 15 and a cloud goes every 5th', { tag: '@nodata' }, () => {
@@ -191,7 +204,12 @@ const battleField = (): {
     state,
     bus,
     walkHome: { struck: () => {}, hurt: () => {} },
+    // A hit calls off whatever is in its fuse: nothing is, here.
     attack: { hurt: () => {} },
+    swings: { hurt: () => {} },
+    heals: { hurt: () => {} },
+    firstAid: { hurt: () => {} },
+    shockwave: { hurt: () => {} },
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.
     scoreboard: createScoreboard()

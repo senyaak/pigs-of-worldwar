@@ -269,6 +269,14 @@ const placedBy = (on: Turn): Placed => {
   return placed
 }
 
+/** The press leaves the target marker at the point it announced, stepped once already in
+ * the press's own step (exe: effects/marker.md, 0x493A4F and 0x494009; #807). */
+const marked = (on: Turn, { at }: Placed): void => {
+  const rings = on.engine.snapshot().effects.filter((one) => one.marker !== null)
+  const point = { x: Math.trunc(at.x), y: Math.trunc(at.y), z: Math.trunc(at.z) }
+  expect(rings.map((one) => [one.at, one.frame])).toEqual(Array(5).fill([point, 1]))
+}
+
 /** Two foes together far out on −x. */
 const WEST = [{ x: -6000, z: 500 }, { x: -6400, z: 900 }]
 
@@ -280,6 +288,7 @@ test.describe('a whole computer turn', () => {
     on.viewUp()
     expect(on.pig.holding).toBe(HOMING)
     const placed = placedBy(on)
+    marked(on, placed)
     // exe: 0x4478E0..0x447914 — G is the middle of the two, (600, 6000); the
     // press snaps it onto the nearest pig within 1024 (0x497B40).
     expect(on.foes.map((foe) => foe.id)).toContain(placed.pig)
@@ -312,6 +321,7 @@ test.describe('a whole computer turn', () => {
       const on = turn({ skill, foes: WEST })
       on.viewUp()
       const placed = placedBy(on)
+      marked(on, placed)
       // exe: 0x4463E0's G for 58 and 59 is the target pig itself, the press
       // taking the bare point the view looks at, within √0x200 of it.
       expect(Math.min(...on.foes.map((foe) => flat(foe.position, placed.at)))).toBeLessThanOrEqual(Math.sqrt(ON_POINT))

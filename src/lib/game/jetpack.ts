@@ -143,6 +143,13 @@ export const LET_GO_SPEED = Math.trunc(LAUNCH_SPEED / 2)
 export const LET_GO_TIMER = Math.trunc(ARMING_FRAMES / 2)
 
 export interface JetpackWorld extends BlastWorld {
+  /** The pack was made: what its constructor hangs on it, the exhaust (0x432515,
+   * lib/game/projectileEffects.ts). Optional, and so is the next: a bare spec has no
+   * effects. */
+  made?: () => void
+  /** The pack was let go of, and stands where that left it: what ends the grey jet
+   * (0x435DF8) and hangs the rocket's trail on it (0x435E1B). */
+  letGo?: () => void
   query: TerrainQuery
   /** Put the pilot into an ordinary FLIGHT from where it now is — the exe's
    * FLYING entry (0x470C70), which sets no velocity of its own: the blast
@@ -623,6 +630,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
         struck: false
       }
       aim(pack, LAUNCH_SPEED)
+      world.made?.()
       carry = 0
       seat(pack)
       // Clip 38, the FLYING pose, for the whole ride (0x47C89C).
@@ -648,6 +656,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       pack.cuttable = false
       pack.timer = LET_GO_TIMER
       pack.live = false
+      world.letGo?.()
       // The pilot: `Pig::StartParachuting` (0x4716C0) — the velocity zeroed,
       // the parachute's force on, clip 82, the canopy on its back in the
       // pack's place (`[pig+0x5C]` = 0x18).

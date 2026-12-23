@@ -25,13 +25,14 @@
 //
 // The arm runs before the particle pass (0x48A68F, 0x48A6AB): a particle is
 // laid, then shaken, moved and aged the same frame (lib/game/motes.ts). The
-// setter's `[+0x1F]` byte of a type-0x1A puff (`rand() % 10 − 5`, 0x487005)
-// is not kept: the draw does not read it (`effects/fire-rain-flame.md`).
+// setter of a type-0x1A puff rolls `rand() % 10 − 5` into its `[+0x1F]` byte
+// (0x487005): the draw does not read it (`effects/fire-rain-flame.md`), so only the
+// roll is taken.
 //
 // Pure, game space (Y-down), stepped in whole exe frames.
 
-import { moteSpent, stepMote } from './motes'
 import type { Mote, MoteKind } from './motes'
+import { layMote, liveCount, particleAt, stepSlots } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { TrailId } from './trail'
@@ -128,30 +129,12 @@ export const flameDirection = (velocity: Point): ExeVector => {
   return { x: Math.trunc((x * reach) / length), y: Math.trunc((y * reach) / length), z: Math.trunc((z * reach) / length) }
 }
 
-const mote = (kind: MoteKind, at: Point, speed: Point): Mote => ({
-  x: at.x,
-  y: at.y,
-  z: at.z,
-  dx: speed.x,
-  dy: speed.y,
-  dz: speed.z,
-  age: 0,
-  kind
-})
-
-const STILL: Point = { x: 0, y: 0, z: 0 }
-
-/** How many are up: the effect's count `[+0x54]`. */
-export const flameCount = (trail: FlameTrail): number => trail.slots.reduce((n, one) => (moteSpent(one) ? n : n + 1), 0)
-
-/** One particle into the first dead slot, or a new one past the last — unless
- * sixty are up (0x48A890, 0x48A91C..0x48A923). */
-const spawn = (trail: FlameTrail, one: Mote): void => {
-  if (flameCount(trail) >= trail.effect.cap) return
-  const free = trail.slots.findIndex(moteSpent)
-  if (free < 0) trail.slots.push(one)
-  else trail.slots[free] = one
-}
+/** One type-0x1A puff, still, with its setter's one roll. */
+const puffAt = (trail: FlameTrail, at: Point, random: Random): void =>
+  layMote(trail.slots, trail.effect.cap, () => {
+    random()
+    return particleAt(trail.effect.puff, at)
+  })
 
 /** The k-th puff of a line from `at`: `at + trunc(k·D / 5)` per axis, the
  * division toward zero (0x488E97, 0x48B1AC). */
@@ -166,8 +149,8 @@ const linePoint = (trail: FlameTrail, at: Point, k: number): Point => {
 }
 
 /** One line of five, k = 0..4, each spawn refused by itself at the cap. */
-const layLine = (trail: FlameTrail, at: Point): void => {
-  for (let k = 0; k < trail.effect.line; k++) spawn(trail, mote(trail.effect.puff, linePoint(trail, at, k), STILL))
+const layLine = (trail: FlameTrail, at: Point, random: Random): void => {
+  for (let k = 0; k < trail.effect.line; k++) puffAt(trail, linePoint(trail, at, k), random)
 }
 
 /** A drop's velocity: the flame's, a distance a frame in game space, divided
@@ -183,9 +166,9 @@ const dropSpeed = (velocity: Point): Point => {
 
 /** The effect is made on a flame at `at` flying along `direction`: Init lays
  * its line of five there (0x488E77). */
-export const hangFlameTrail = (at: Point, direction: ExeVector): FlameTrail => {
+export const hangFlameTrail = (at: Point, direction: ExeVector, random: Random): FlameTrail => {
   const trail: FlameTrail = { effect: TRAIL_1B, direction: { ...direction }, slots: [] }
-  layLine(trail, at)
+  layLine(trail, at, random)
   return trail
 }
 
@@ -198,25 +181,19 @@ export const hangFlameTrail = (at: Point, direction: ExeVector): FlameTrail => {
 export function advanceFlameTrail(trail: FlameTrail, at: Point | null, velocity: Point | null, random: Random): void {
   const effect = trail.effect
   // Effect::Update finishes an effect with nothing up before its arm (0x48A5B0).
-  if (flameCount(trail) === 0) return
+  if (liveCount(trail.slots) === 0) return
   if (at !== null && velocity !== null) {
     // Part 1: the line, unless the cap is reached as the arm starts (0x48B19D).
-    if (flameCount(trail) < effect.cap) layLine(trail, at)
+    if (liveCount(trail.slots) < effect.cap) layLine(trail, at, random)
     // Part 2: one update in three, two drops on a slot picked among the
     // first `count` (0x48B24B, 0x48B25B).
     if (Math.floor(random() * effect.dropOdds) === 0) {
-      const from = trail.slots[Math.floor(random() * flameCount(trail))]
+      const from = trail.slots[Math.floor(random() * liveCount(trail.slots))]
       const speed = dropSpeed(velocity)
-      for (let n = 0; n < effect.drops; n++) spawn(trail, mote(effect.drop, from, speed))
+      for (let n = 0; n < effect.drops; n++) layMote(trail.slots, effect.cap, () => particleAt(effect.drop, from, speed))
     }
   }
   // The particle pass (0x48A6AB): the live ones only; a dead one stays where
   // it died.
-  for (const one of trail.slots) if (!moteSpent(one)) stepMote(one, random)
+  stepSlots(trail.slots, random)
 }
-
-/** What is up, to be drawn. */
-export const flamePuffs = (trail: FlameTrail): Mote[] => trail.slots.filter((one) => !moteSpent(one))
-
-/** Whether anything of it is left to draw. */
-export const flameTrailSpent = (trail: FlameTrail): boolean => flameCount(trail) === 0

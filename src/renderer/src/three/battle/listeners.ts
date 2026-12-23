@@ -2,18 +2,15 @@
 
 import { HEAL_EFFECT_ID } from '../../../../lib/game/blast'
 import { handling } from '../../../../lib/game/events'
-import { DecoyGoes } from '../../../../lib/game/hide'
 import type { BattleBus } from '../../../../lib/game/events'
 import type { Collected } from '../../../../lib/game/scenery'
 import type { AirDropArt } from '../airDrop'
 import type { Chase } from '../chase'
 import type { DropInArt } from '../dropIn'
 import type { Faces } from '../faces'
-import type { JetpackArt } from '../jetpackArt'
 import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
 import type { Squad } from '../squad'
-import type { TargetMarkerArt } from '../targetMarkerArt'
 
 /** What the scene's listeners act on — hung before the engine is built, so
  * before most of the scene's core exists (`listen`). */
@@ -25,14 +22,10 @@ export interface SceneListeners {
   chase: Chase
   airDropArt: AirDropArt
   onCollected: (collected: Collected) => void
-  /** The marker a placed target leaves (three/targetMarkerArt.ts). */
-  targetMarkerArt: TargetMarkerArt
   /** Every pig's face, which a blow sets (three/faces.ts). */
   faces: Faces
   /** Built after the engine, and asked for only when a death has finished. */
   remainsArt: () => RemainsArt
-  /** 50 JETPACK drawn: the let-go's puff (three/jetpackArt.ts). */
-  jetpackArt: JetpackArt
 }
 
 /**
@@ -54,10 +47,8 @@ export const listen = (scene: SceneListeners): void => {
     chase,
     airDropArt,
     onCollected,
-    targetMarkerArt,
     faces,
-    remainsArt,
-    jetpackArt
+    remainsArt
   } = scene
   bus.on(
     handling({
@@ -76,15 +67,6 @@ export const listen = (scene: SceneListeners): void => {
       arrived: ({ pig }) => squad.raise(pig),
       dropOpened: ({ pig }) => dropInArt.open(pig),
       dropCut: ({ pig }) => dropInArt.cut(pig),
-      // A rider let go of its JETPACK: the puff where the pack was, and the
-      // canopy has its back now (three/jetpackArt.ts).
-      packLetGo: ({ at }) => jetpackArt.letGo(at),
-      // …and a HIDE decoy that passed a left-over on goes in the same effect
-      // 6, the small puff (0x48D8D3, lib/game/hide.ts); its grey smoke is the
-      // engine's effect field (lib/game/battle/listeners.ts).
-      revealed: ({ broke }) => {
-        if (broke !== undefined && broke.goes === DecoyGoes.Puff) jetpackArt.letGo(broke.at)
-      },
       // A death has finished playing out: the body comes off the scene and, a
       // land death's alone, the boots go down where the engine put them
       // (lib/game/corpses.ts, `bootsAt`). The blast that goes with it arrives
@@ -118,17 +100,11 @@ export const listen = (scene: SceneListeners): void => {
       // it stopped, turned as it is (lib/game/wokenCrates.ts).
       crateStopped: ({ id, at }) => props.pose(id, at),
       crateCut: ({ id }) => airDropArt.cut(id),
-      // …and its first touch puffs, effect 6 (0x46661E, 0x4663CD).
-      crateThud: ({ at }) => jetpackArt.letGo(at),
       cameraReset: () => chase.reset(),
       // 34's target placed: the camera goes back from the targeting view
       // SNAPPING, `Camera::SetMode([game+0x51C], 1)` (0x493987) — it is
-      // put, not flown. 34's and the air calls' both leave effect 5 at the
-      // target, the marker (0x493A4F, 0x494009; lib/game/targetMarker.ts).
-      targetPlaced: ({ at }) => {
-        chase.reset()
-        targetMarkerArt.place(at)
-      },
+      // put, not flown.
+      targetPlaced: () => chase.reset(),
       collected: (one) => onCollected({ ...one, result: 'taken' }),
       refused: (one) => onCollected({ ...one, given: 0, result: 'full' })
     })

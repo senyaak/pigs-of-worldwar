@@ -113,6 +113,10 @@ export interface GasWorld {
   poison: { afflict(pig: Pig): void }
   freeze: { afflict(pig: Pig): void }
   madness: Pick<Madness, 'afflict' | 'release'>
+  /** Whether anything stands behind the canister in the exe's list
+   * (lib/game/projectileEffects.ts). Optional the way `buildings` is: a bare
+   * spec keeps no list, and its canister is the last thing in it. */
+  behind?: (shot: Lobbed) => boolean
 }
 
 export interface Gas {
@@ -130,11 +134,11 @@ export interface Gas {
    * The pop never happens — lobs.ts never detonates a doused thing. */
   quench(shot: Lobbed): void
   /** One POISON cloud here, nobody's, off the canister's own row: what a DRUM2 goes up
-   * in (0x465314..0x465332; lib/game/crateBlast.ts). A pig a poison cloud has been paid
-   * by since the last attack only has its bit refreshed (`[pig+0x3B1] & 8`). */
+   * in (0x465314..0x465332; lib/game/crateBlast.ts). */
   loose(at: Point): void
-  /** An attack begins, which clears that mask on every pig (0x46965E). */
-  attacked(): void
+  /** An attack begins (0x46965E) or a turn is over (0x467ED8): every pig's marks go, and
+   * the next cloud of each kind is paid for again. */
+  unmark(): void
   /** Drop everything — a new battle. */
   clear(): void
 }
@@ -142,12 +146,15 @@ export interface Gas {
 export function createGas(world: GasWorld, emit: Emit): Gas {
   /** Per live canister: when the NEXT cloud is due, in seconds of `age`. */
   const valves = new Map<number, number>()
-  /** Per throw: who has been SERVICED — paid the fifteen and sneezed. The
-   * exe's `[pig+0x3b1]` mask, held per canister since a throw is one. */
-  const serviced = new Map<number, Set<number>>()
-  /** …and who any poison cloud has serviced since the last attack: the same mask, as a
-   * cloud of no throw finds it. */
-  const poisoned = new Set<Pig['id']>()
+  /** Who has been SERVICED by each kind of cloud — paid the points and sneezed. The exe's
+   * `[pig+0x3B1]`, a bit a kind (2 at 0x477922, 4 at 0x477A40, 8 at 0x477B39): on the
+   * pig, so whoever's cloud it was. */
+  const serviced: Record<GasCloud, Set<Pig['id']>> = {
+    [GasCloud.Freeze]: new Set(),
+    [GasCloud.Madness]: new Set(),
+    [GasCloud.Poison]: new Set()
+  }
+  const unmark = (): void => Object.values(serviced).forEach((marks) => marks.clear())
 
   /** Which status a cloud's touch sets — the arm of `Pig::OnHitObject` its id
    * takes (0x477919 for 0x5D, 0x477A25 for 0x5F, 0x477b25 for 0x5E). */
@@ -171,20 +178,19 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
 
   /** The canister's next cloud, at its own spot. */
   const puff = (shot: Lobbed, row: Lob): void => {
-    const paid = serviced.get(shot.id) ?? new Set<number>()
-    serviced.set(shot.id, paid)
-    puffAt({ x: shot.x, y: shot.y, z: shot.z }, row, paid, shot.owner)
+    puffAt({ x: shot.x, y: shot.y, z: shot.z }, row, world.behind?.(shot) ?? false, shot.owner)
   }
 
-  /** One cloud, born here with `row`'s numbers: the picture, then the sweep. `paid` is
-   * who has been serviced already, `by` whose weapon it is. */
-  const puffAt = (at: Point, row: Lob, paid: Set<Pig['id']>, by: PigId | undefined): void => {
+  /** One cloud, born here with `row`'s numbers: the picture, then the sweep. `reached` is
+   * `gasPuffed`'s (lib/game/events.ts), `by` whose weapon it is. */
+  const puffAt = (at: Point, row: Lob, reached: boolean, by: PigId | undefined): void => {
     if (row.gas === undefined) return
     const cloud = row.gas
     // …with the phantom it sweeps with, the row's radius and force
     // (`0x487AD0`'s fourth and sixth arguments), which is what reaches a
     // projectile in flight (lib/game/flightSweeps.ts).
-    emit({ kind: 'gasPuffed', at, cloud, radius: row.blast, force: row.force })
+    emit({ kind: 'gasPuffed', at, cloud, radius: row.blast, force: row.force, reached })
+    const paid = serviced[cloud]
     // Fifteen points FLAT for the poison and the madness, twenty for the
     // freeze — the row's damage over the health unit. The poison's falloff is only the gate, and
     // the freeze's arm calls none at all. Who the cloud catches is its
@@ -196,7 +202,7 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
     // is in no sweep (`bodied`, 0x406A3F), and nothing hands it the touch: the
     // mounts' own handlers return on a cloud's id (0x49C68A, 0x4406E0;
     // `weapons/gas-inside.md`), so a cloud asks nothing of the mounts either.
-    // It is not serviced: out again, the next cloud is its first of the throw.
+    // It is not serviced: out again, the next cloud is its first of the attack.
     for (const pig of bodied(world.pigs(), world.buildings)) {
       // …and neither a dead pig nor one taken off the map is in the cloud.
       if (pig.gone || isDead(pig)) continue
@@ -208,10 +214,9 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
       if (pig.hidden) continue
       if (!catchesPig({ at, radius: row.blast }, pig)) continue
       const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-      // The points are paid once per throw…
+      // The points are paid once an attack…
       if (!paid.has(pig.id)) {
         paid.add(pig.id)
-        if (cloud === GasCloud.Poison) poisoned.add(pig.id)
         const outcome = hurtPig(pig, points, world.training, emit)
         // A blow like any weapon's: the touch passes cause 0 (0x477b54), which on
         // the pig being played ends its turn (0x467c56, `turns/notes.md`).
@@ -268,23 +273,23 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
       if (row !== null) puff(shot, row)
       emit({ kind: 'gasPopped', at: { x: shot.x, y: shot.y, z: shot.z }, skill: shot.skill })
       valves.delete(shot.id)
-      serviced.delete(shot.id)
     },
     quench(shot) {
       releaseFor(shot)
       valves.delete(shot.id)
-      serviced.delete(shot.id)
     },
     loose(at) {
       const row = lobOf(SKILL.POISON_GAS)
       if (row === null) throw new Error('the POISON canister has no row for a cloud')
-      puffAt(at, row, poisoned, undefined)
+      // Raised while the battle steps, ahead of the effects being owed their time
+      // (lib/game/engine.ts, `update`), so its clock runs from this very step: an update
+      // at its birth besides would put a second one inside its first frame.
+      puffAt(at, row, false, undefined)
     },
-    attacked: () => poisoned.clear(),
+    unmark,
     clear() {
-      poisoned.clear()
+      unmark()
       valves.clear()
-      serviced.clear()
       ended.clear()
     }
   }

@@ -10,7 +10,7 @@
 // made by the makers of the real ones, so a change of theirs is a change here.
 // The puff is not: its material is a copy of the one each art of a puff writes
 // out for itself (three/effects.ts, hurtSmokeArt.ts, hoofPuffs.ts, trailArt.ts,
-// jetpackArt.ts, colouredPuffArt.ts), and only the texture is shared. A change
+// packSmokeArt.ts, colouredPuffArt.ts), and only the texture is shared. A change
 // there that makes another shader, the fog or the encoding, is made here too, or
 // the first frame compiles it again.
 

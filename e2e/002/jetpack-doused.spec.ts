@@ -18,6 +18,9 @@ import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
 import { holding, tap, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
+import { exhaustOf } from '../packSmoke'
+import type { PackSmokeDebug } from '../packSmoke'
+import { picture } from '../picture'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
 import { parsePtg } from '../../src/lib/formats/ptg'
@@ -56,14 +59,13 @@ type Part = 'worn' | 'exhaust' | 'pack'
 
 interface Drawn {
   worn: { name: string; x: number; y: number; z: number; radius: number; bone: number } | null
-  exhaust: { x: number; y: number; z: number; radius: number; count: number } | null
   pack: { name: string; x: number; y: number; z: number; radius: number } | null
 }
 
-interface Debug {
+interface Debug extends PackSmokeDebug {
   jetpackDrawn(): Drawn
   jetpack(): PackState | null
-  paintJetpack(part: Part, live: boolean): void
+  paintJetpack(part: Exclude<Part, 'exhaust'>, live: boolean): void
   lensFrom(eye: Spot, at: Spot): { view: number[]; projection: number[]; width: number; height: number }
   pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): [number, number, number][]
   paintWater(live: boolean): void
@@ -119,11 +121,15 @@ const withAndWithout = (page: Page, part: Part, at: Spot, radius: number): Promi
             if (x >= 0 && y >= 0 && x < width && y < height) spots.push([x, y])
           }
         }
-        debug.paintJetpack(part, true)
+        const paint = (live: boolean): void => {
+          if (part === 'exhaust') debug.paintPackSmoke(live)
+          else debug.paintJetpack(part, live)
+        }
+        paint(true)
         const lit = debug.pixelsFrom(eye, at, spots)
-        debug.paintJetpack(part, false)
+        paint(false)
         const bare = debug.pixelsFrom(eye, at, spots)
-        debug.paintJetpack(part, true)
+        paint(true)
         let changed = 0
         for (let i = 0; i < spots.length; i++) {
           const gap = Math.abs(lit[i][0] - bare[i][0]) + Math.abs(lit[i][1] - bare[i][1]) + Math.abs(lit[i][2] - bare[i][2])
@@ -172,11 +178,11 @@ const smokeFromAbove = (
         }
       }
       const changed = (): number => {
-        debug.paintJetpack('exhaust', true)
+        debug.paintPackSmoke(true)
         const lit = debug.pixelsFrom(eye, at, spots)
-        debug.paintJetpack('exhaust', false)
+        debug.paintPackSmoke(false)
         const bare = debug.pixelsFrom(eye, at, spots)
-        debug.paintJetpack('exhaust', true)
+        debug.paintPackSmoke(true)
         let count = 0
         for (let i = 0; i < spots.length; i++) {
           const gap = Math.abs(lit[i][0] - bare[i][0]) + Math.abs(lit[i][1] - bare[i][1]) + Math.abs(lit[i][2] - bare[i][2])
@@ -285,12 +291,14 @@ test('a pack ridden into the water is not drawn while it sinks, and its dark smo
     // 0x432557, 0x437CCE..0x437E58 — nothing draws the pack itself…
     expect(seen.pack, 'the doused pack is not drawn').toBeNull()
     // …while the dark smoke 0x22 is laid after it (0x48A5E1..0x48A62D).
-    if (seen.exhaust === null) throw new Error('no smoke is drawn on the doused pack')
-    const radius = Math.min(seen.exhaust.radius, 400)
-    const smoke = await withAndWithout(page, 'exhaust', seen.exhaust, radius)
+    const exhaust = await exhaustOf(page)
+    if (exhaust === null) throw new Error('no smoke is drawn on the doused pack')
+    const radius = Math.min(exhaust.radius, 400)
+    const smoke = await withAndWithout(page, 'exhaust', exhaust, radius)
     expect(smoke.changed, `pixels the smoke changes, of ${smoke.spots}`).toBeGreaterThan(smoke.spots / 8)
+    await picture(page, { x: exhaust.x + 1200, y: exhaust.y + 700, z: exhaust.z + 900 }, exhaust, 'doused.png')
     // …and nothing of a pack is there to take off the picture.
-    const none = await withAndWithout(page, 'pack', seen.exhaust, radius)
+    const none = await withAndWithout(page, 'pack', exhaust, radius)
     expect(none.changed, 'pixels a pack changes').toBe(0)
   } finally {
     await pause(page, false)
@@ -298,7 +306,7 @@ test('a pack ridden into the water is not drawn while it sinks, and its dark smo
 
   // exe: 0x435FF0, 0x48A607 — the pack gone, 0x22 parks and its last smoke
   // ages out in twenty frames (0x48A780..0x48A791).
-  await expect.poll(async () => (await drawn(page)).exhaust, { message: 'the smoke fades out', timeout: 10_000 }).toBeNull()
+  await expect.poll(() => exhaustOf(page), { message: 'the smoke fades out', timeout: 10_000 }).toBeNull()
   expect(app.errors()).toEqual([])
 })
 
@@ -328,7 +336,7 @@ test('#675 R4 the doused pack’s dark smoke under the water grid is not drawn',
     .poll(
       async () => {
         if ((await pack(page)) !== null) return false
-        const { exhaust } = await drawn(page)
+        const exhaust = await exhaustOf(page)
         if (exhaust === null) throw new Error('the smoke was gone before it all lay under the grid')
         return exhaust.y + exhaust.radius < grid
       },
@@ -337,7 +345,7 @@ test('#675 R4 the doused pack’s dark smoke under the water grid is not drawn',
     .toBe(true)
   await pause(page, true)
   try {
-    const { exhaust } = await drawn(page)
+    const exhaust = await exhaustOf(page)
     if (exhaust === null) throw new Error('the smoke was gone before the freeze')
     expect(exhaust.y + exhaust.radius, 'the puffs lie under the grid').toBeLessThan(grid)
     const seen = await smokeFromAbove(page, exhaust, Math.max(exhaust.radius, 200), 2000)

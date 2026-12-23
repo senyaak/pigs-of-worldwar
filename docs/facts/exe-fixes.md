@@ -597,12 +597,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   the slot's last effect's byte: in a fresh slot, 200 straight below the
   missile, where its first puff goes (`weapons/fire/rocket-trail.md`). The
   core builds it so, in a fresh slot every time, since the remake keeps no
-  pool of slots (`lib/game/trailHang.ts`, `unit/trailHang.spec.ts`;
-  [weapons/trails.md](weapons/trails.md)). The reused slot's case — the first
+  pool of slots (`lib/game/trailHang.ts`,
+  `unit/projectileEffects.spec.ts`; [weapons/trails.md](weapons/trails.md)). The reused slot's case — the first
   puff turned behind the missile when the slot's last effect left a byte of
   1 — waits on the effect pool,
-  [#807](https://github.com/senyaak/pigs-of-worldwar/issues/807). No patch
-  is written.
+  [#807](https://github.com/senyaak/pigs-of-worldwar/issues/807). So does the
+  other way round for the jetpack's exhaust 0x21 and 0x22, whose own byte is 0:
+  in a slot whose last effect left a 1 their first position, 150 below and 100
+  behind the pack, is taken turned with the pack's matrix (0x48A428..0x48A488).
+  No patch is written.
 - **A grenade's click counter starts on whatever its heap block held.** The
   bounce click's gate `[proj+0xC8]` is counted and zeroed
   (0x435F39, 0x43815E, 0x4383DA) but written by nothing in the projectile's
