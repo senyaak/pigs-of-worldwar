@@ -63,6 +63,8 @@ export interface Terrain {
   tileCount: number
   /** One tile of the drawn ground by its place on the map, or null off it. */
   tile(col: number, row: number): DrawnTile | null
+  /** Take the ground off the picture, or put it back. */
+  show(live: boolean): void
   dispose(): void
 }
 
@@ -256,6 +258,9 @@ export function dressGround({ blocks, positions, uvs, colors, groups }: LaidGrou
       const z = minZ + (row - (row % TILES)) * TILE_STEP
       const block = blocks.find((one) => one.x === x && one.z === z)
       return block ? drawn(block, row % TILES, col % TILES) : null
+    },
+    show(live) {
+      mesh.visible = live
     },
     dispose() {
       geometry.dispose()
