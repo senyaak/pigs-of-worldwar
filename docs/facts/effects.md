@@ -354,9 +354,8 @@
   `lib/game/effects.ts`, `three/ringMesh.ts`, `unit/ringMesh.spec.ts`.
 - `[gap]` **That sliver is always twice as bright here.** The exe writes depth and tests it
   quad by quad (`_d3d.dll` 0x1000638C, 0x1000639B, 0x100063AA), which drops a part of the
-  second layer; a ring here writes no depth, so both quads always add. With the depth of
-  the other effect sprites:
-  [#803](https://github.com/senyaak/pigs-of-worldwar/issues/803).
+  second layer; a ring here writes no depth, so both quads always add:
+  [#1750](https://github.com/senyaak/pigs-of-worldwar/issues/1750).
 - `[exe]` **A ring is seen from one side only, and a plain one from below**
   (`effects/ring.md` § Only one side of it is drawn; 0x48A296..0x48A37D, `_d3d.dll`
   0x10006404). An eye over a ring sees nothing of it while its radius is above its width,
