@@ -30,7 +30,7 @@ import { parsePmg } from '../../src/lib/formats/pmg'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
 import { TURN_START_FLOOR_SECONDS } from '../../src/lib/game/game'
 import { createLocomotion, inWater, updateLocomotion } from '../../src/lib/game/locomotion'
-import { ObstacleField, PIG_HOLD } from '../../src/lib/game/obstacles'
+import { NO_OBSTACLES, ObstacleField, PIG_HOLD } from '../../src/lib/game/obstacles'
 import { isTilted, tiltRadians } from '../../src/lib/game/ramps'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
 import { HEIGHT_SCALE, TerrainQuery } from '../../src/lib/game/terrain'
@@ -235,10 +235,11 @@ test('a pig walks up the ramp and onto the deck', () => {
   expect(state.airborne, 'on its feet').toBeNull()
 
   // …and without the ramps it cannot: the same walk against the terrain alone
-  // stops at the foot of a 1024-unit face.
+  // stops at the foot of a 1024-unit face. The face throws it off again and again, and it
+  // touches the face on its way, whose kick draws (exe: 0x4712B4, 0x4712BF).
   const bare = createLocomotion(query, foot.x, foot.z, -Math.PI / 2)
   for (let i = 0; i < 4000 && bare.x > deck.x; i++) {
-    updateLocomotion(bare, query, { walk: 1, turn: 0, jump: false }, STEP_SECONDS)
+    updateLocomotion(bare, query, { walk: 1, turn: 0, jump: false }, STEP_SECONDS, NO_OBSTACLES, () => 0)
   }
   expect(-bare.y, 'the bare terrain is 1024 lower').toBeLessThan(deckTop - 512)
 })

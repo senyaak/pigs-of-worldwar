@@ -8,7 +8,13 @@
 // goes up 32, 64, 96 and then 128 over where it landed (0x479A57..0x479AA5),
 // and stays at the first of those that touches nothing, or at 128 up when
 // none does. The canopy's landing on an object reaches it from 0x4718B1
-// (`parachute/object-landing.md` § Landed).
+// (`parachute/object-landing.md` § Landed), a plain one from 0x4709E1 and a flying
+// one's settle from 0x4715C2 (`movement/landing.md` § A top and the ground in one
+// frame).
+//
+// Asked here by a canopy (lib/game/canopyLanding.ts), a pig stopped on another
+// (lib/game/battle/pigMeeting.ts) and a pig stopped by a top with the ground touched
+// as well (lib/game/locomotion.ts); any other landing on an object puts it on the top.
 //
 // Pure, like the rest of lib/game.
 

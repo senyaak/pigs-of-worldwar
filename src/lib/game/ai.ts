@@ -32,6 +32,7 @@ import type { PilotPhase } from './jetpack'
 import type { BuildingSpot } from './buildingPrice'
 import type { MountClass } from './mounts'
 import type { PathObject } from './pathSearch'
+import type { Point } from './pose'
 import type { Patches } from './patches'
 import type { MapCells } from './mapCells'
 import type { Fallback } from './fallbackSpot'
@@ -207,9 +208,17 @@ export interface AiFacts {
     /** Its rank, `[pig+0x19C]`, 0..16 — the class the record is built from
      * (`skills/class-records.md`). */
     rank: Pig['pigClass']
-    /** The building or vehicle it sits in, its kind and its magazine
-     * (lib/game/indoors.ts), or null on foot. */
-    inside: { id: Building['id']; mount: MountClass; kind: number; magazine: Slot[] } | null
+    /** The building or vehicle it sits in, its kind, its magazine
+     * (lib/game/indoors.ts) and where its barrel is hung as it now stands
+     * (lib/game/mountCentre.ts, `mountHinge`; null with no barrel), or null
+     * on foot. */
+    inside: {
+      id: Building['id']
+      mount: MountClass
+      kind: Building['kind']
+      magazine: Slot[]
+      hinge: Point | null
+    } | null
     holding: number | null
     carrying: Slot[]
     /** `[pig+0x1F0..0x1F8]` as `Map::Load` and `Game::NextTurn` write them:

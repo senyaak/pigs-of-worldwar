@@ -40,6 +40,8 @@ import { NO_FALLBACK } from '../src/lib/game/fallbackSpot'
 import type { Fallback } from '../src/lib/game/fallbackSpot'
 import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 import type { Patches } from '../src/lib/game/patches'
+import { barrelHinge, barrelOf } from '../src/lib/game/barrel'
+import { bodyPoint } from '../src/lib/game/aiGround'
 import { boundsFor } from '../src/lib/game/walkPatch'
 import { PilotPhase } from '../src/lib/game/jetpack'
 import { thinkList } from '../src/lib/game/plan'
@@ -102,6 +104,17 @@ const HALF_HEALTH = 100
  * so a tent is worth having (`ai/scorer-arms.md` § Kind 0x80). */
 const LOW_HEALTH = 500
 
+type Seated = NonNullable<AiWorld['acting']['inside']>
+type SeatIn = Omit<Seated, 'hinge'> & { hinge?: Seated['hinge'] }
+
+/** Where the barrel of the mount round a pig at `at` is hung (exe:
+ * objects/barrels.md, 0x43E85E..0x43E916): its level middle a body's height
+ * over the ground, turned the pig's way. */
+const seatHinge = (inside: SeatIn, at: { x: number; z: number }, heading: number): Seated['hinge'] => {
+  const row = barrelOf(inside.mount, inside.kind)
+  return row === null ? null : barrelHinge({ x: at.x, y: -160, z: at.z }, heading - Math.PI / 2, row, { pitch: 0, roll: 0 })
+}
+
 const world = (over: {
   holding?: number | null
   carrying?: { skill: number; amount: number }[]
@@ -140,7 +153,8 @@ const world = (over: {
   mapId?: number
   /** `[ai+0x509]`: the first lap unless a test plays the second. */
   secondLap?: boolean
-  inside?: AiWorld['acting']['inside']
+  /** The seat; its barrel's hinge is `seatHinge`'s unless a test hangs it. */
+  inside?: SeatIn | null
   cells?: MapCells
   /** The collision world's boxes: none unless a test stands one on the field. */
   solids?: readonly Obstacle[]
@@ -215,7 +229,10 @@ const world = (over: {
     // A healthy grunt's stride, 64 × 13 / 16 (lib/game/computerWalk.ts).
     walkStep: 52,
     rank: over.rank ?? 0,
-    inside: over.inside ?? null,
+    inside:
+      over.inside === undefined || over.inside === null
+        ? null
+        : { hinge: seatHinge(over.inside, at, over.heading ?? 0), ...over.inside },
     holding: over.holding ?? null,
     carrying: over.carrying ?? [{ skill: SKILL.RIFLE, amount: UNLIMITED }],
     fallback: over.fallback ?? NO_FALLBACK
@@ -1011,7 +1028,7 @@ const throwAt = (over: Parameters<typeof world>[0] = {}): AiWorld =>
 /** The aim the lobbed branch searches from where the pig stands
  * (lib/game/lobSolver.ts): the error's pushes go on top of it. */
 const searched = (at: AiWorld): { pitch: number; charge: number } => {
-  const solved = lobFrom(at, SKILL.GRENADE, at.acting, at.foes[0], false)
+  const solved = lobFrom(at, SKILL.GRENADE, bodyPoint(at.acting), at.foes[0], false)
   if (solved === null) throw new Error('no throw was searched')
   return solved.aim
 }
@@ -1176,6 +1193,10 @@ const ON_THE_LINE: Obstacle = {
   id: 1, x: 0, z: 2093, top: -200, bottom: 0, halfX: 100, halfZ: 50, turn: 0, sloped: false
 }
 
+/** The same for a gunner in a PILLBOX facing up +z: its test flights start at
+ * the barrel's hinge, 320 forward (exe: 0x4405D0; objects/barrels.md). */
+const ON_THE_GUNS_LINE: Obstacle = { ...ON_THE_LINE, z: 320 + 2093 }
+
 test('R3: a plan its arm gives up is followed by the next in the list', { tag: '@nodata' }, () => {
   // exe: ai/walk.md § The turn, 0x4416E4..0x441729 — the kind-1 arm answers
   // −2 for a gun shot its test flight cannot make (0x445C93..0x445C9A), and
@@ -1319,13 +1340,97 @@ test('R3: in a building, the list run out gives the target up for the next', { t
     holding: 45,
     inside: pillbox,
     foes: [foe({ z: 3000 }), foe({ x: 3500, z: 0 })],
-    solids: [ON_THE_LINE]
+    solids: [ON_THE_GUNS_LINE]
   })
   const brain = createGruntBrain()
   expect(brain.decide(scene)).toEqual({ kind: 'watch' })
   expect(brain.explain?.()?.rung).toBe('gun-no-line')
-  // The foe down +x is yaw 0, fired on from inside the building.
-  expect(aimOf(brain.decide(scene))).toMatchObject({ bearing: 0, skill: 45, mount: 'building' })
+  // The foe down +x, fired on from inside the building: from the hinge at
+  // (0, 320), 0x4405D0, the solver's bearing is 1024 − trunc(atan2(3500, −320))
+  // = −59, and the light branch adds a GRUNT's 8 / 2 on the middle roll
+  // (exe: 0x4470A7..0x4470CC), masked.
+  expect(aimOf(brain.decide(scene))).toMatchObject({ bearing: 4096 - 59 + 4, skill: 45, mount: 'building' })
+})
+
+// **#859: THE PITCH A MOUNT'S GUN IS HANDED** (exe: ai/mount-pitch.md). The
+// PILLBOX of `seatHinge` hangs its barrel at (0, 320), 256 over the ground;
+// what comes of the pitch in a battle is unit/computerPillbox.spec.ts.
+
+const PILLBOX_GUNNER = { id: 9, mount: 'building' as const, kind: PILLBOX, magazine: [{ skill: 45, amount: 3 }] }
+
+/** A foe whose body is 1405 over that hinge and 1120 past it: the line at
+ * trunc(atan2(1405, 1120) · 4096/2π) = 585 = 0x249, over 45°. */
+const STEEP = { holding: 45, inside: PILLBOX_GUNNER, foes: [foe({ y: -1501, z: 1440 })] }
+const STEEP_PITCH = 585
+
+test('#859 R2: a pitch over 0x200 is cut there for a pig in a building, when the error was pushed', { tag: '@nodata' }, () => {
+  // exe: ai/aim-error.md, 0x447046..0x4470E0 — on the middle roll the light
+  // branch pushes a GRUNT's by 8 / 2 = 4 up; then in a building the pitch is
+  // cut at 0x200 (0x4470E7..0x447101).
+  expect(aimOf(createGruntBrain().decide(world(STEEP)))).toMatchObject({ skill: 45, pitch: 0x200 })
+  // …a target under it is not: 256 over the ground, 160 the foe's body.
+  const level = { ...STEEP, foes: [foe({ y: -96, z: 1500 })] }
+  expect(aimOf(createGruntBrain().decide(world(level)))).toMatchObject({ skill: 45, pitch: 4 })
+})
+
+test('#859 R2: the light branch’s draw with no error leaves the pitch uncut', { tag: '@nodata' }, () => {
+  // exe: 0x44706F — `rand % 3` of 0 returns past the pushes and the cut alike.
+  expect(aimOf(createGruntBrain().decide(world({ ...STEEP, roll: () => 0 })))).toMatchObject({ skill: 45, pitch: STEEP_PITCH, bearing: 1024 })
+})
+
+test('#859 R2: on the second lap the shot’s arm leaves the pitch uncut, and the late shot’s cuts it itself', { tag: '@nodata' }, () => {
+  // exe: 0x446DFD — the second lap returns before anything, the cut too.
+  const lap = { ...STEEP, secondLap: true }
+  expect(aimOf(createGruntBrain().decide(world(lap)))).toMatchObject({ skill: 45, pitch: STEEP_PITCH })
+  // exe: 0x4457BB..0x4457CB — kind 0x20000's arm cuts a building's at 0x200
+  // after the error step, whatever that did.
+  const brain = createGruntBrain()
+  expect(shot(brain.decide(world({ ...lap, timeLeft: 30, holding: null })))).toBe(45)
+  expect(brain.decide(world({ ...lap, timeLeft: 5, holding: null }))).toEqual({ kind: 'watch' })
+  expect(standList(brain)[0]).toMatchObject({ kind: Kind.Stand, skill: 45 })
+  expect(aimOf(brain.decide(world({ ...lap, timeLeft: 4 })))).toMatchObject({ skill: 45, pitch: 0x200 })
+})
+
+test('#859 R2: a BIG_GUN’s shell is cut at 0x200 too, after the aimed branch’s push', { tag: '@nodata' }, () => {
+  // A lob 13000 off, its pitch searched to 489: a GRUNT's divisor is 8 + 13000 / 3072
+  // = 12 (exe: 0x446E53..0x446E82), so the pitch is pushed by up to
+  // 12 + 2 · 11 = 34, over 0x200; cut there (0x446F2F..0x446F44).
+  const gun = { id: 50, mount: 'building' as const, kind: 1, magazine: [{ skill: 39, amount: 1 }] }
+  let draws = 0
+  // Sizes at the top, coins 0: every push added.
+  const roll = (): number => (draws++ % 2 === 0 ? 0.999 : 0)
+  const scene = { inside: gun, carrying: [], holding: 39, at: { x: 0, z: -7000 }, foes: [foe({ z: 6000 })] }
+  expect(aimOf(createGruntBrain().decide(world({ ...scene, secondLap: true })))).toMatchObject({ skill: 39, pitch: 489 })
+  expect(aimOf(createGruntBrain().decide(world({ ...scene, roll })))).toMatchObject({ skill: 39, pitch: 0x200 })
+})
+
+test('#859 R2: nothing holds the pitch from below', { tag: '@nodata' }, () => {
+  // exe: ai/mount-pitch.md — a foe under the hinge at more than 45°: the pitch
+  // goes to the fire under the barrel's −0x200 (0x440225..0x440239). The body
+  // 600 past the hinge and 800 under it: −605, and the push of 4.
+  const under = { ...STEEP, inside: { ...PILLBOX_GUNNER, hinge: { x: 0, y: -960, z: 320 } }, foes: [foe({ z: 920 })] }
+  expect(aimOf(createGruntBrain().decide(world(under)))).toMatchObject({ skill: 45, pitch: -604 + 4 })
+})
+
+test('#859 R1: the aim is held for the plan while the mount turns its hinge away', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md — `[ai+0x111]` keeps the aim until the plan or a step
+  // back past 300 clears it: the hinge taken along by the turn is not read
+  // again. The foe is a quarter turn off the barrel.
+  const scene = { ...STEEP, foes: [foe({ x: 2000, z: 0 })], roll: () => 0 }
+  const brain = createGruntBrain()
+  const first = aimOf(brain.decide(world(scene)))
+  expect(first).toMatchObject({ bearing: 4096 - 103 })
+  expect(aimOf(brain.decide(world({ ...scene, heading: Math.PI / 2 })))).toEqual(first)
+})
+
+test('#859: a gunner in a mount does not step aside for a friend; its test flight finds him', { tag: '@nodata' }, () => {
+  // exe: ai/aim-solver.md, 0x41588A — the second flight, from the hinge, meets
+  // the friend's box at a frame end of 299 (the 7th, 320 + 2093) and the arm
+  // gives the shot up (0x445C93..0x445C9A).
+  const brain = createGruntBrain()
+  const scene = { ...STEEP, foes: [foe({ z: 3500 })], friends: [{ x: 0, y: -96, z: 320 + 2093, health: 50 }] }
+  expect(brain.decide(world(scene))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('gun-no-line')
 })
 
 test('#565 R1: a blow nothing outprices is the plan, and the pig takes the weapon to strike', { tag: '@nodata' }, () => {
@@ -1413,7 +1518,7 @@ const BALL_SCENE = {
  * medic stands (lib/game/lobSolver.ts). */
 const ballAt = (scene: Parameters<typeof world>[0], to: { x: number; y: number; z: number }): { bearing: number; pitch: number; charge: number } => {
   const at = world(scene)
-  const solved = lobFrom(at, SKILL.MEDICINE_BALL, at.acting, to, false)
+  const solved = lobFrom(at, SKILL.MEDICINE_BALL, bodyPoint(at.acting), to, false)
   if (solved === null) throw new Error('no throw was searched')
   expect(solved.landed, 'the throw lands').toBe(true)
   return { bearing: solved.aim.bearing, pitch: solved.aim.pitch, charge: Math.round(solved.aim.charge) }
@@ -2353,7 +2458,7 @@ const TENT_S = 6
 /** The pig sitting in a building of `kind` that holds no round, whose
  * health is `points` points (whole: 100). */
 const sitting = (kind: number, points = 100): { inside: AiWorld['acting']['inside']; mounts: MountFact[] } => ({
-  inside: { id: 51, mount: 'building', kind, magazine: [] },
+  inside: { id: 51, mount: 'building', kind, magazine: [], hinge: null },
   mounts: [shelter({ kind, x: 0, aboard: 1, holder: 0, health: points * 128 })]
 })
 
@@ -2499,7 +2604,7 @@ const friendIn = (at: AiWorld): FieldPig => {
  * flies it for 52 (exe: ai/late-drop.md § 52 HEALING HANDS through the aim,
  * 0x445724..0x445731 — the record's projectile id 412, the grenade's). */
 const handsThrow = (at: AiWorld): ReturnType<typeof lobFrom> =>
-  lobFrom(at, SKILL.GRENADE, at.acting, friendIn(at), false)
+  lobFrom(at, SKILL.GRENADE, bodyPoint(at.acting), friendIn(at), false)
 
 test('#611 R1: WHEN the solver keeps 52 THEN the fire is handed 52 on the grenade throw’s aim', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
@@ -3488,7 +3593,7 @@ test('#706 R3: on the campaign\'s second lap 58 at a lone target is called in th
 test('#687 R5: a pig inside a building is offered the strike there, with no getting out first', { tag: '@nodata' }, () => {
   // exe: ai/targeting-arm.md § A pig inside a building — the lister offers
   // 57..59 inside (0x4422B8..0x4422D4) and the arm reads nothing of the seat.
-  const inside = { id: 9, mount: 'building', kind: 4, magazine: [] } as AiWorld['acting']['inside']
+  const inside = { id: 9, mount: 'building' as const, kind: 4, magazine: [] }
   const brain = createGruntBrain()
   const order = brain.decide(world(caller(SKILL.CLUSTER_AIR_STRIKE, [foe({ x: 0, z: 6000 }), foe({ x: 500, z: 6000 })], { inside })))
   expect(order).toMatchObject({ kind: 'target', skill: SKILL.CLUSTER_AIR_STRIKE })
@@ -3657,7 +3762,7 @@ test('#822 R1: a give-up with its list spent ends the program only when nobody i
   const seat = {
     inside: { id: 9, mount: 'building' as const, kind: PILLBOX, magazine: [{ skill: 45, amount: 3 }] },
     carrying: [{ skill: SKILL.GRENADE, amount: 3 }],
-    solids: [ON_THE_LINE]
+    solids: [ON_THE_GUNS_LINE]
   }
   const foes = [foe({ z: 3000 }), foe({ z: 3500 })]
   for (const [later, ends] of [[[], true], [foes, false]] as const) {

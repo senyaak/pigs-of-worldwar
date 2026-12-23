@@ -210,7 +210,7 @@ test('R1: beyond 4096 the first test advances on the target last dealt with, or 
   expect(shotPoint(world({ ...walled, rank: 11 }), FAR, SKILL.RIFLE, memory({ dealt: TARGET, count: 1 })).point).toBeNull()
   // …and a pig in a vehicle (`[pig+0x2EC]` = 3, 0x447C50..0x447C5A)
   // advances whoever it dealt with last.
-  const driving = world({ ...walled, inside: { id: 9, mount: 'vehicle', kind: 0, magazine: [] } })
+  const driving = world({ ...walled, inside: { id: 9, mount: 'vehicle', kind: 0, magazine: [], hinge: null } })
   expect(shotPoint(driving, FAR, SKILL.RIFLE, memory({ count: 1 })).point).toEqual(ADVANCED)
   // Neither: an odd count takes the line again.
   expect(shotPoint(world(walled), FAR, SKILL.RIFLE, memory({ count: 1 })).point).toBeNull()

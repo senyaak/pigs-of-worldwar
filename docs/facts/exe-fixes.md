@@ -217,6 +217,47 @@ and a mistake in it stops it. The remake handles every defect the same way
   (0x448DBA) and presses at 45°. The values a fix works with: the floor 0x200
   (0x46A87C), the window 5 (0x448DBA), the aim key's band 0x10 (0x448D99).
 
+- **A computer gunner in a PILLBOX does not fire at a target that is more than
+  45° below his barrel when he aims.** The computer solves the pillbox's guns
+  along the line from the barrel's hinge, once, before the pillbox turns; it
+  cuts the pitch at the barrel's ceiling 0x200 in three places (0x446F2F,
+  0x4470E7, 0x4457BB) and at its floor nowhere, while the barrel stops at −0x200
+  (0x440225..0x440239). A pitch under −0x205, the error's push counted, is never
+  within the fire's window of 5 (0x448DBA): it aims down on every step, the
+  barrel's motor runs, no round of that shot leaves, and the turn ends on its
+  clock (`ai/mount-pitch.md` § When it is never met; #859). The code is written
+  to fire the shot it solved; the missing floor is the mistake.
+
+  The ceiling is not always held either. Two ways go past all of the error
+  step's cuts: the light branch's draw with no error (0x44706F), and the
+  campaign's second lap, where the aim takes no error (0x446DFD). A pitch over
+  0x205 is then never met in the same way: a PILLBOX's gun shot at a target more
+  than 45° above the hinge, on either; and a BIG_GUN's lob, on the second lap,
+  when its search ends over 0x205.
+
+  The hinge is 320 toward where the pillbox faces, so which targets are too low
+  goes by its heading at that moment. At each of the nine pillboxes a computer pig
+  starts in there are places low enough, close against the wall, on level ground
+  too: the hinge is 320 over the pillbox's ground and a pig's body 160. At every
+  one of them the pig's box overlaps the pillbox's: by 16 or more at SNAKE's, by
+  52 or more at the others. SNAKE's alone shows on the note's 64-unit grid, one
+  point, 64 and 512 from the centre: there the pitch is −0x208 with the pillbox
+  facing it, which its PYROTECHNIC's push of 0 or 2 leaves 6 to 10 under
+  the stop; −0x206 at 2° to 3° off, fired on the push up alone; and −0x1FC from
+  the stored heading, 7° off, from which he fires
+  (`ai/mount-pitch.md` § On the shipped maps).
+
+  The core builds it as the exe has it: the brain's pitch in
+  `lib/game/grunt.ts` and the fire in `lib/game/fireStep.ts`, pinned by
+  `unit/computerPillbox.spec.ts`.
+
+  The patch is built, switched off: `pillboxPitch` in `lib/game/patches.ts`,
+  its code `lib/game/pillboxPatch.ts`. `[exe-fix]` The pitch is raised to the
+  barrel's floor −0x200, so the fire finds the barrel within 5 and presses at
+  45° down. It covers the floor alone: a pitch the exe leaves over the ceiling
+  stays there with the patch on. The values a fix works with: the floor −0x200
+  (0x440225), the window 5 (0x448DBA), the aim key's band 0x10 (0x448D99).
+
 - **A network machine that missed a flush plays stale records.** When a
   turn of this machine's ends, the flush sends what is held and puts both the
   count and the slot index back to 0, while the records' numbers run on
@@ -599,8 +640,27 @@ and a mistake in it stops it. The remake handles every defect the same way
 - **The corner table does not advance at the map's edge**: in 0x40E6D0, a
   corner outside −16384..16383 skips `add esi,0xc` (0x40E85A), so it and every
   corner after it are never asked. Built as the exe has it: `groundBox` in
-  `lib/game/boxGround.ts`, pinned by `unit/lobMapEdge.spec.ts`. Source:
-  senyaak/pigs-disasm#251.
+  `lib/game/boxGround.ts`, pinned by `unit/lobMapEdge.spec.ts` and, for a pig in the
+  air, `unit/pigGround.spec.ts` (#798). Source: senyaak/pigs-disasm#251.
+- **A pig that lands on the very end of a deck can be put under it, and hops out.** The
+  contacts of a frame are kept as a stack (0x409D24..0x409D37) and the ground's is the last one put on
+  it (0x4076C5), so it is the first one answered. A pig on the deck's end with a corner
+  in the bank and its middle over the gap stops by the ground's contact, and is put on the
+  ground under its middle, with no look at the deck (0x4709BF); the deck's contact then
+  finds it landed. Not in a jump's first frames: at a count of 2 or less the ground lands
+  nobody (0x4770E4), and the deck's contact puts the pig on the deck. Source:
+  `movement/landing.md` § A top and the ground in one frame.
+  It does not stay there when the deck is more than 32 into its box: `Pig::Land` ends in
+  0x47D800 (0x470B20), which hops it out of the deck, away from the deck's middle, with a
+  squeal (0x47DA73, 0x47DDBC, 0x47DDE3); a thrown pig that settled there gets the same
+  from the turn's end (0x49530B, 0x4953D5; `turns/drop-and-shove.md`).
+  The landing is built as the exe has it: `touchDown` in `lib/game/locomotion.ts`, pinned
+  by `unit/pigGround.spec.ts`. The hop is not (#908; what happens here instead is in
+  [walls-and-slopes.md](walls-and-slopes.md)). `[measured]` In the remake, without the
+  hop, 5,365 of 524,784 jumps tried on the bridges of the 22 shipped maps that have one
+  are put under the deck; in 3,765 of them the exe's hop would follow. The change a patch
+  would make: answer the object first, so that the pig stays on the deck, neither put
+  under it nor hopped out. No patch is written.
 - **The effect after a swamp death can start on another's particles.** The death's
   thrower of streamers, effect 0x03, leaves its slot marked (0x48838B), and the next
   Init in that slot reads the mark (0x488104) before it writes it (0x48816C), and so does

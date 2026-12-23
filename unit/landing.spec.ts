@@ -39,7 +39,7 @@ import type { Obstruction } from '../src/lib/game/obstacles'
 import type { Ears } from '../src/renderer/src/audio/ears'
 import { createBattleSounds } from '../src/renderer/src/audio/battle'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
-import { UPRIGHT, acrossTo, downTo } from './airFixture'
+import { LANDS_AT, UPRIGHT, acrossTo, downTo } from './airFixture'
 import { terrain } from './fixture'
 import { earsThat, noted } from './listening'
 import type { Noted } from './listening'
@@ -169,7 +169,7 @@ test('a plain fall onto a wall tile rests there, and only the wedge counter thro
   // clip 39. The same 40 a frame thrown is ejected at once, above.
   for (const down of [20, 40, 49.5]) {
     const state = createLocomotion(WALL_GROUND, 0, 0, 0)
-    state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: false, pushIn: null }
+    state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: false, pushIn: null, counted: LANDS_AT }
     updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS)
     expect(state.airborne, `at ${down} it rests on the wall tile`).toBeNull()
     expect(state.clip).toBe(ANIM.LAND)
@@ -469,7 +469,7 @@ test('coming to rest makes no sound of the follower\'s own, plain or flying', { 
 function plainContact(ground: typeof FREE_GROUND, down: number, obstruction: Obstruction = NO_OBSTACLES) {
   const state = createLocomotion(ground, 0, 0, 0)
   if (obstruction !== NO_OBSTACLES) state.y = ROOF_TOP
-  state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: false, pushIn: null }
+  state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: false, pushIn: null, counted: LANDS_AT }
   updateLocomotion(state, ground, STILL, FRAME_SECONDS, obstruction, UPRIGHT)
   expect(state.impact, 'the fixture made a ground contact').toMatchObject({ flying: false })
   return state
@@ -561,7 +561,8 @@ function wetContact(across: number, down: number, flying = true) {
     vz: 0,
     bouncing: !flying,
     pushIn: null,
-    hurled: flying
+    hurled: flying,
+    counted: LANDS_AT
   }
   updateLocomotion(state, WATER, STILL, FRAME_SECONDS)
   // exe: movement/falling.md, 0x47726c..0x477274 — the damage arm is passed by
