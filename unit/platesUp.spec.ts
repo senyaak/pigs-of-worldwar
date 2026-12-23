@@ -103,10 +103,11 @@ test('MAP VIEW and the targeting view have the plates up however the camera flie
   expect(platesSpread('blade')).toBe(true)
 })
 
-test('the shot camera, the follow camera, the rifle cam and the barrel cam leave the plates as they were', { tag: '@nodata' }, () => {
+test('the shot camera, the follow camera, the rifle cam, the barrel cam and the press view a pause cut leave the plates as they were', { tag: '@nodata' }, () => {
   // exe: plates-up.md § Which camera modes run the tail — modes 1, 2, 0x0E and
-  // 0x11 call no writer of the flag.
-  for (const view of ['watch', 'strike', 'blast', 'scope', 'barrel'] as const) {
+  // 0x11 call no writer of the flag; and mode 0x10 once a pause has cut it
+  // returns before the tail (0x4A36C5, frontend/pause-camera.md).
+  for (const view of ['watch', 'strike', 'blast', 'scope', 'barrel', 'pressCut'] as const) {
     const up = settled()
     const down = moving()
     let x = 0
