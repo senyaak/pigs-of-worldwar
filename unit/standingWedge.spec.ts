@@ -74,8 +74,7 @@ function scene(legs: (pig: Pig) => LocomotionState | null = () => null, actingAt
       pigs,
       obstacles: NO_OBSTACLES,
       mines: { tread: () => false },
-      training: false,
-      random: () => 0
+      training: false
     },
     emit
   )

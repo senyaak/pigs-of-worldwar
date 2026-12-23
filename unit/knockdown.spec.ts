@@ -52,8 +52,7 @@ function struckBy(shove: number): { held: number; clips: { index: number; once: 
       pigs: () => [pig],
       obstacles: new ObstacleField([]),
       mines: { tread: () => false },
-      training: false,
-      random: () => 0
+      training: false
     },
     (event: BattleEvent) => {
       if (event.kind === 'clip') clips.push({ index: event.index, once: event.once })
