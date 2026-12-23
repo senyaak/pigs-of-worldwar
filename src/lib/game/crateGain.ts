@@ -6,9 +6,9 @@
 // The copy is the skill of each slot in use, in slot order, with −1 after the
 // last (0x449D90). The compare walks the slots in use now and answers the
 // skill of the first that differs from the copy, or 0 when none does
-// (0x449DE0). A skill new to the pig takes a new slot after the others
-// (lib/game/inventory.ts, `give`), where the copy holds the −1, so it is what
-// answers; a crate of a skill the pig already had adds to its slot and
+// (0x449DE0). A skill new to the pig takes a new slot at its place in rising
+// skill order (lib/game/inventory.ts, `resort`), the first place where the copy
+// holds another skill or the −1, so it is what answers; a crate of a skill the pig already had adds to its slot and
 // answers nothing. The answer is `[ai+0x4E4]`, the skill just picked up,
 // which the scorer prices (lib/game/plan.ts, `picked`).
 //

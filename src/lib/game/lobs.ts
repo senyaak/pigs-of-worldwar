@@ -31,9 +31,9 @@ import {
 } from './grenade'
 import { WaterArm, contactSpeed, waterArm } from './waterContact'
 import { sinkFor } from './waterSink'
-import { LAUNCH_HOLD, lobBody, pigTouching, touchedPig } from './bodyTouch'
+import { LAUNCH_HOLD, lobBody, pigTouching, touchedPig, touchesPig } from './bodyTouch'
+import type { Canopies, CrateContact } from './bodyTouch'
 import { boxesMet, contactOn } from './boxesMet'
-import type { CrateContact } from './bodyTouch'
 import { laidBirth, stillsOnTouch } from './laidCharge'
 import { dropletBodies, dropletMeets, touchesDroplet } from './droplet'
 import type { ScorchWorld } from './droplet'
@@ -140,6 +140,9 @@ export interface LobWorld extends BlastWorld, Pick<ScorchWorld, 'aloft' | 'toss'
    * it (`stopOnBody`). Optional the way `gas` is: a bare spec whose lobs meet
    * no crate needs none. */
   crates?: CrateContact
+  /** The canopies a lob takes off the pigs it touches (lib/game/bodyTouch.ts).
+   * Optional the way `gas` is: a bare spec drops nobody. */
+  canopies?: Canopies
   /** Where the hand is (lib/game/pose.ts). */
   pose: Pose
   /** The battle's own stream (lib/game/random.ts). The fuse is thrown with a
@@ -522,6 +525,17 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    */
   type Landing = 'none' | 'settled' | 'burst'
 
+  /** The canopies `shot` takes where it now is, whatever its kind and its
+   * state: a grenade on its fuse, a round still arming, a droplet and a laid
+   * charge on its way down with the rest (lib/game/bodyTouch.ts, `Canopies`). */
+  const takeCanopies = (shot: Lobbed, row: Lob): void => {
+    const { canopies } = world
+    if (canopies === undefined) return
+    const body = lobBody(shot, row)
+    const held = shot.age < fromExeFrames(LAUNCH_HOLD)
+    for (const pig of world.pigs()) if (touchesPig(body, shot.owner, held, pig)) canopies.touched(pig)
+  }
+
   /**
    * What `shot` meets on its way through a frame, tested every `LOB_STEP`: a
    * box, a pig. The ground and the water it meets only at the frame's end
@@ -531,6 +545,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // Its own row's physics material — the surface multiplies its half in.
     const row = lobOf(shot.skill)
     if (!row) return 'none'
+    // A pig's canopy first, ahead of what the lob does to it.
+    takeCanopies(shot, row)
     // A fire-rain DROPLET meets things by its own handler (lib/game/droplet.ts)
     // and ends, with nothing, on what stops it.
     if (row.burnsOut === true) return dropletMeets(shot, row, flying, world, emit, strike) ? 'burst' : 'none'

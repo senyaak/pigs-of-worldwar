@@ -48,7 +48,7 @@ import type { TerrainQuery } from './terrain'
 import type { Emit, PigId, ShotEnd } from './events'
 import { HitBy } from './face/hit'
 import { ENDS_ON_A_MINE, bodied, mineTouching } from './bodyTouch'
-import type { CrateContact } from './bodyTouch'
+import type { Canopies, CrateContact } from './bodyTouch'
 import { touchesDroplet } from './droplet'
 import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import type { ProjectileBody, SphereBody } from './projectileBody'
@@ -183,6 +183,9 @@ export interface BulletWorld {
    * (lib/game/hullDamage.ts). Optional the way `soak` is: a bare spec has no
    * hulls. */
   hulls?: Pick<Hulls, 'shot'>
+  /** The canopy a struck pig is under (lib/game/bodyTouch.ts). Optional the
+   * way `soak` is: a bare spec drops nobody. */
+  canopies?: Canopies
   /** The struck pig's body, to knock (SHOT_SHOVE above). OPTIONAL the way
    * `BlastWorld`'s `fling` is: a spec about the flight or the damage alone
    * needs no thrower. */
@@ -474,6 +477,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // A flame and the 15 ROCKET are still asked at their point too: their own
       // colliders are #881.
       if (!contains(pigBoxOn(pig.position), shot)) continue
+      // A canopy goes to the touch itself, whatever the round, and before the
+      // round's own arm: its knock lands on a pig already thrown.
+      world.canopies?.touched(pig)
       // The ROCKET: `Pig::HitByProjectile` refuses kind 0x2E
       // (0x47872F..0x478756), so no damage, no knock and no face from the
       // touch; the object contact sets it off (0x43847B).
