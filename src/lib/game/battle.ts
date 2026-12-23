@@ -76,6 +76,7 @@ import type { LeavePort } from './network/netBattle'
 import type { Bullets } from './bullets'
 import type { ClipTiming } from './clips'
 import type { Corpses } from './corpses'
+import type { Revival } from './revival'
 import type { DamageNumbers } from './damage'
 import type { DropIn } from './dropIn'
 import type { Respawns } from './respawn'
@@ -208,6 +209,8 @@ export interface BattleParts {
    * blast (lib/game/corpses.ts). On the exe's own wait list: `0x47D800`, no
    * pig is still busy, and a body coming apart is busy. */
   corpses: Corpses
+  /** …and what gets a dead one up again (lib/game/revival.ts). */
+  revival: Pick<Revival, 'revive'>
   effects: EffectField
   numbers: DamageNumbers
   airDrops: AirDrops

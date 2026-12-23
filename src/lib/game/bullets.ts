@@ -22,6 +22,7 @@ import type { SightSphere, SightWorld } from './blastSight'
 import { ROUND_SMOKE, roundSmokes } from './hurtSmoke'
 import { roundFreezes } from './freeze'
 import type { Freeze } from './freeze'
+import type { Revival } from './revival'
 import type { Cadence, Projectile, Shot } from './projectile'
 import { contains } from './orientedBox'
 import { PIG_HALF, pigBoxOn } from './pigBox'
@@ -190,6 +191,10 @@ export interface BulletWorld {
   /** The canopy a struck pig is under (lib/game/bodyTouch.ts). Optional the
    * way `soak` is: a bare spec drops nobody. */
   canopies?: Canopies
+  /** The dead a round still meets, and the getting up its knock gives them
+   * (lib/game/revival.ts). Optional the way `soak` is: with none, a round
+   * passes every dead pig by. */
+  dead?: Revival
   /** The struck pig's body, to knock (SHOT_SHOVE above). OPTIONAL the way
    * `BlastWorld`'s `fling` is: a spec about the flight or the damage alone
    * needs no thrower. */
@@ -393,13 +398,15 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * made of the earlier ones by then (`weapons/fire/burst.md`), a single
    * bullet its one 48 to a body at rest. Run after the kill is announced,
    * because the exe's one gate is the body being GONE (state 8, 0x4789EF) — a
-   * fresh corpse is thrown as happily as a live pig.
+   * corpse still lying is thrown as happily as a live pig, and gets up by it
+   * (0x470C70 at 0x478AB2, `damage/dying-body.md`).
    */
   const knockOver = (pig: Pig, shot: Shot, row: Projectile | null): void => {
     if (pig.gone) return
     if (world.knock) {
       const unit = row !== null && row.shove !== undefined ? fromExeSpeed(row.shove) : SHOT_SHOVE
       const now = world.knock.moving(pig)
+      if (world.dead !== undefined) world.dead.revive(pig)
       world.knock.fling(pig, {
         vx: now.vx + shot.line.x * unit,
         vy: now.vy + shot.line.y * unit,
@@ -475,7 +482,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // inside the shooter — a pig must not gun itself down. (A bazooka still
       // clips its owner: that is the blast's business, not the bullet's.)
       if (pig.id === shot.owner) continue
-      if (isDead(pig)) continue
+      // Of the dead only a corpse still LYING is in the physics to be met
+      // (`Revival.lying`).
+      const corpse = isDead(pig)
+      if (corpse && (world.dead === undefined || !world.dead.lying(pig))) continue
       const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
       // The round's point in the pig's box or on a face of it (0x466F19,
       // 0x479860; the point test 0x4063A2..0x40640C, `movement/box-point.md`).
@@ -508,7 +518,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // pink number, the sigh, and the CURE (lib/game/poison.ts) — a dart
       // into a pig at its ceiling heals nothing and still takes the poison
       // off, which is the exe's own zero-amount heal let through for the
-      // status.
+      // status. `Pig::Heal` tests no state (0x467FD0), so a corpse is given its
+      // points too, and is got up ALIVE by the knock: the pass has no pig under
+      // a point to kill.
       if (row?.heal) {
         const amount = Math.min(
           row.heal / DAMAGE_UNIT,
@@ -546,7 +558,11 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // (0x47883E) and a later pellet's that pays its own (0x4788B5); an
       // absorbed pellet jumps past both (0x478893).
       exert(pig, blowExertion(amount))
-      if (amount > 0) {
+      // A CORPSE refuses it (0x467AC9), number and all, and squeals (0x478885).
+      // The knock below gets it up, so what is left of the volley hurts it.
+      if (corpse) {
+        emit({ kind: 'squealed', at: body, pig: pig.id, round: true })
+      } else if (amount > 0) {
         const outcome = hurtPig(pig, amount, world.training, emit)
         emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true, round: true })
         if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by: shot.owner, gibbed: true })

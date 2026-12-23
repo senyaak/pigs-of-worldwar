@@ -413,6 +413,14 @@
   the remake's own 640 lift in modes 1, 0x0D and the crate's chase is gone
   (#720). Code: `watch`, `pursue`, `ride` in `three/chase.ts`; spec
   `unit/shotCameraStill.spec.ts`.
+- `[exe]` **A BLADE'S HIT TAKES IT, on the pig struck**, dead or alive, from where
+  the camera stands; with mode 2 up already it leaves it be
+  (`damage/blade-on-corpse.md`, 0x4760A2..0x4760BB). The five blades and the
+  prod's strike are one routine, so all take it. `lib/game/strikes.ts` calls
+  `follow` of `lib/game/blastCamera.ts`; spec `unit/deadKnockedUp.spec.ts`, R1.
+  `[gap]` What the turning latch's two slots hold at this asker is not read
+  (`weapons/fire/follow-camera.md`); they are taken for empty, as after the
+  clock running out.
 - `[exe]` **A BODY A BLOW THROWS DOES NOT TAKE THE CAMERA by being thrown.**
   The one camera that takes a thrown pig is mode 2, whose picker makes the
   pig moving fastest its second subject (`objects/airship-camera.md` § Mode 2

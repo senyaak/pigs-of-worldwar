@@ -62,7 +62,9 @@
     and touches nothing (0x406A3C), so a carrier never picks up a pig
     sitting in a building (`objects/building-to-vehicle.md` § A carrier's
     pick-up never takes a pig inside; spec "…and a CARRIER never picks up a
-    pig sitting in a building");
+    pig sitting in a building"). A corpse still lying (state 6) is in it: a hull
+    of any kind, a carrier too, knocks it up
+    ([../remains.md](../remains.md) § A dead pig knocked up);
   - **a crate is its record's box** (what the touch does to it is
     [hull-and-crates.md](hull-and-crates.md)), turned as its record is, and met where
     it now is, one still under its canopy higher up (the loader's tail,

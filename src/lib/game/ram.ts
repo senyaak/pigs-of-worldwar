@@ -25,6 +25,7 @@ import { vehicleCarries } from './vehicles'
 import type { Pig } from './game'
 import type { Emit } from './events'
 import type { Velocity } from './tumble'
+import type { Revival } from './revival'
 
 /**
  * **Twenty points**, which is a rifle round — `push 0xA00` into the pig's own
@@ -49,6 +50,9 @@ export interface RamWorld {
   training: boolean
   /** Throw a pig — the blast's own hook, and the same one (lib/game/tumble.ts). */
   fling?: (pig: Pig, velocity: Velocity) => void
+  /** Get a dead pig up for the throw (lib/game/revival.ts). OPTIONAL as `fling`
+   * is, which it goes with. */
+  revive?: Revival['revive']
   /** Start the pig's climb INTO the vehicle (lib/game/ejectPig.ts, `climbIn`). */
   board?: (pig: Pig) => void
   /**
@@ -89,6 +93,13 @@ export interface RamOutcome {
  * driver's (0x4781F9) and refuses a pig from the other team outright — so a
  * carrier picks up chums and nobody else, where a tank knocks **friend or
  * foe**, which the manual says in those words.
+ *
+ * **A CORPSE STILL LYING is knocked by all five kinds**, the only dead one that
+ * can be `touched` (lib/game/battle/bodies.ts, `outByDeath`): a carrier's arm
+ * sends a pig in state 6 or over to the same knock whatever its side
+ * (0x47820E → 0x4782ED). It loses nothing and no number shows (0x467AC9), it
+ * gets up alive by the throw (`damage/dying-body.md`), and the knock ends the
+ * turn like any other (0x4781DF, 0x478411).
  */
 export function ramOver(
   from: { x: number; z: number },
@@ -101,9 +112,10 @@ export function ramOver(
   const out: RamOutcome = { struck: [], boarded: [] }
   const carries = vehicleCarries(kind)
   for (const pig of touched) {
-    if (pig === driver || isDead(pig)) continue
+    if (pig === driver) continue
+    const corpse = isDead(pig)
     const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-    if (carries) {
+    if (carries && !corpse) {
       // Same side only, which is the whole of what separates being picked up
       // from being run over.
       if (!(world.friendly?.(pig) ?? false)) continue
@@ -112,9 +124,14 @@ export function ramOver(
       out.boarded.push(pig.id)
       continue
     }
-    const outcome = hurtPig(pig, RAM_DAMAGE / 128, world.training, emit)
-    emit({ kind: 'damaged', at, amount: RAM_DAMAGE / 128, pig: pig.id, blow: true })
-    if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by: driver.id, gibbed: true })
+    if (corpse) {
+      emit({ kind: 'squealed', at, pig: pig.id })
+      world.revive?.(pig)
+    } else {
+      const outcome = hurtPig(pig, RAM_DAMAGE / 128, world.training, emit)
+      emit({ kind: 'damaged', at, amount: RAM_DAMAGE / 128, pig: pig.id, blow: true })
+      if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by: driver.id, gibbed: true })
+    }
     // Away from the hull, at forty-five degrees — the bearing the exe takes
     // from the vehicle to the pig.
     const dx = pig.position.x - from.x

@@ -243,3 +243,48 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   `three/effects.ts` draws each particle as every setter particle is drawn
   (`three/moteSprite.ts`). Specs `unit/streamers.spec.ts`,
   `e2e/002/swamp-streamers.spec.ts` (the canvas).
+
+## A dead pig knocked up
+
+A defect of the exe, built as it has it ([exe-fixes.md](exe-fixes.md)). Code
+`lib/game/revival.ts`; specs `unit/deadKnockedUp.spec.ts`,
+`e2e/002/dead-pig-stabbed.spec.ts`.
+
+- `[exe]` **A blade reaches a pig that lies dead or is dying, and flings it.** The
+  strike's skip list is states 8, 1, 4 and 3 (0x475C05..0x475C29), so 6 and 7 are
+  hit, by any of the five skills and the prod. No number shows and nothing is
+  taken (`TakeDamage` returns at once, 0x467AC9..0x467AE4), but the pig squeals
+  (0x476079..0x476097), is winded by the weapon's knockback
+  (0x478621..0x478631), takes the camera (0x4760A2..0x4760BB) and is thrown at
+  45° like a living one (0x4786A6..0x4786C8). One whose body is gone is passed
+  through. `damage/blade-on-corpse.md`; `lib/game/strikes.ts`.
+- `[exe]` **It lands standing, alive at no points.** The knockdown wrote state 5
+  over the death (0x470C88) and the settle writes 0 (0x471539..0x471544); the
+  health is the 0 the death left (0x467D96). The first death leaves nothing: a
+  clip cut short never reaches the dispatcher (0x46FB88), so no bang, no boots
+  and no crates.
+- `[exe]` **The turn's end kills it again**: the pass takes any pig under a point
+  (0x467EF2..0x467F03), with the whole of a death and the kill handler's second
+  count for the acting pig (0x467D34; `damage/kill-handler.md`). A pig that
+  stands so gets no turn before that, and wet water's bite kills it at once.
+- `[exe]` **A round knocks up a corpse still lying**, state 6: it squeals, takes
+  twice the damage as fatigue (0x47883E..0x478859) and a round's push on top of
+  what it was moving at (0x478AA1..0x478AB2). A dying one's body is out of the
+  physics (0x46F6F4), so a round flies through it. Of a volley the first hit gets
+  it up, and those past the burst's absorbed ones hurt it, alive by then.
+  `weapons/fire/hit-by-projectile.md`; `lib/game/bullets.ts`.
+- `[exe]` **A MEDIC DART in a corpse still lying brings it back to life.** The heal
+  tests no state (0x4787D6..0x47880C, 0x467FD0): up to forty points, and then the
+  same knockdown, so it lands with them and the pass leaves it be.
+- `[exe]` **A hull run into one knocks it up, whatever the hull.** A tank's blow is
+  refused, but the throw, the squeal and the turn's end come all the same
+  (0x4781AC..0x4781DF, 0x47843F); a carrier takes no dead pig aboard and knocks it
+  the same way (0x47820E, 0x4782ED..0x478411). `lib/game/ram.ts`.
+- `[exe]` **The spin of the blasts that threw it dead shows then.** Each blast adds
+  its spin to a corpse in state 6 as to the living (0x40A3EB..0x40A414), and only a
+  flying pig turns (0x46EACA), so it is kept unseen until something gets the
+  corpse up, and the settle clears it (0x471600). `movement/flight-spin.md` § A
+  dead pig's spin; `keepSpin` in `lib/game/corpses.ts`.
+- `[gap]` The record of the second death — the side's count of its fallen and the
+  pig's place in the order of deaths (0x468AF4..0x468B02) — is
+  senyaak/pigs-of-worldwar#1677: `ui/battle/record.ts` keeps a pig once.

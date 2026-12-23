@@ -18,6 +18,7 @@ import { mountCentre } from '../mountCentre'
 import { ramOver, ramWasAttack } from '../ram'
 import { hullOthers } from './bodies'
 import type { BattleCore } from './core'
+import { fling } from './flight'
 import { meetCrates } from './hullCrates'
 import { scuffPieces, shovePieces } from './pieceBump'
 import { tossFrom } from './toss'
@@ -155,7 +156,10 @@ export const driveHull = (
       touched,
       {
         training: core.training,
-        fling: (pig, velocity) => tumbles.fling(pig, velocity, false, true),
+        // …through the battle's seam, which hands a corpse got up the spin a
+        // blast left on it (lib/game/battle/flight.ts).
+        fling: (pig, velocity) => fling(core, pig, velocity, false, true),
+        revive: core.revival.revive,
         friendly: (pig) => game.currentPlayer.pigs.includes(pig),
         // …its disguise shed first (0x478236; lib/game/hide.ts).
         board: (pig) => {

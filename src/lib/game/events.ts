@@ -112,6 +112,12 @@ export type BattleEvent =
        * squeal — a turning gun's bat (`batted`, 0x440531). */
       ownSound?: boolean
     }
+  /** A blow a DEAD pig refuses, still heard: the blade's, the round's and the
+   * hull's arms play the pain squeal after `TakeDamage`, whatever it answered
+   * (0x476079..0x476097, 0x478885, 0x47843F), and it returns before the number
+   * for one in state 6 or 7 (0x467AC9..0x467AE4). `at` and `round` as on
+   * `damaged`, which carries every other blow's squeal. */
+  | { kind: 'squealed'; at: Point; pig: PigId; round?: true }
   /** The training ground's floor caught this pig: it fell under one point and
    * was left on one (lib/game/health.ts, `hurtPig`). No cause is named because
    * the exe's arm does not ask for one (0x467c76). */

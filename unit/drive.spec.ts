@@ -69,7 +69,8 @@ const noCrates = { remaining: (): never[] => [], pickupModel: () => null }
 const bodyParts = {
   woken: { drawn: (): never[] => [] },
   airDrops: { live: (): never[] => [] },
-  corpses: { playingOut: (): boolean => false },
+  corpses: { playingOut: (): boolean => false, takeSpin: (): number => 0 },
+  revival: { revive: () => {} },
   ejects: { climbingIn: (): boolean => false },
   walkHome: { walking: (): boolean => false }
 }
@@ -425,7 +426,7 @@ test.describe("R1 A LEANING HULL'S STEP goes through its lean", () => {
       targets: [],
       ...bodyParts,
       indoors,
-      tumbles: { fling: () => {} },
+      tumbles: { fling: () => {}, flight: () => undefined },
       everyone: () => game.players.flatMap((player) => player.pigs),
       intent: { walk: 1, turn: 0 },
       emit: () => {},
@@ -929,7 +930,7 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
       targets: [],
       ...bodyParts,
       indoors,
-      tumbles: { fling: (pig: Pig) => void flung.push(pig.id) },
+      tumbles: { fling: (pig: Pig) => void flung.push(pig.id), flight: () => undefined },
       everyone: () => game.players.flatMap((player) => player.pigs),
       intent: { walk: 1, turn: 0 },
       emit: (event: BattleEvent) => void heard.push(event),
@@ -1117,7 +1118,7 @@ test.describe('R1 THE SECOND TEST IS OF THE LEANED BOX', () => {
       targets: [],
       ...bodyParts,
       indoors,
-      tumbles: { fling: () => {} },
+      tumbles: { fling: () => {}, flight: () => undefined },
       everyone: () => game.players.flatMap((player) => player.pigs),
       intent: { walk: 1, turn: 0 },
       emit: () => {},
@@ -1409,7 +1410,7 @@ test.describe("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS", () => {
       targets: [],
       ...bodyParts,
       indoors,
-      tumbles: { fling: () => {} },
+      tumbles: { fling: () => {}, flight: () => undefined },
       everyone: () => game.players.flatMap((player) => player.pigs),
       intent: { walk: 1, turn: 0 },
       emit: () => {},
@@ -1635,6 +1636,7 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
       fling: (pig: Pig) => void flung.push(pig.id),
       adopt: () => {},
       aloft: () => false,
+      flight: () => undefined,
       drop: () => {}
     }
     const clips: ClipTiming[] = []
