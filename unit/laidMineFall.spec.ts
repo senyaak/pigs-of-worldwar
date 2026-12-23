@@ -162,10 +162,10 @@ const boxAt = (x: number, z: number): MapObject =>
   }) as unknown as MapObject
 
 for (const [name, skill, kind] of [
-  ['MINE', MINE, 38],
-  ['AP MINE', AP_MINE, 39]
+  ['a MINE', MINE, 38],
+  ['an AP MINE', AP_MINE, 39]
 ] as const) {
-  test(`R1: a ${name} is born at the charge's point, falls at 10 a frame squared and lies below it`, { tag: '@nodata' }, () => {
+  test(`R1: ${name} is born at the charge's point, falls at 10 a frame squared and lies below it`, { tag: '@nodata' }, () => {
     const one = field()
     const { lobs, mines, heard } = one
     // On a ledge 400 up the terrain does not draw, so the fall is long enough
