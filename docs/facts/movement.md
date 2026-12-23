@@ -37,7 +37,7 @@
   (`lib/game/parachute.ts`). Not yet: a crate whose canopy is cut
   (`lib/game/airDrop.ts`). On a wall flat for ever a pig down at some 57 a frame or
   more would bounce without end by these numbers; the maps' walls slope or are too
-  small, and the kick's lean walks a pig off all but a few spots
+  small for most pigs to stay on, but not for all
   ([exe-fixes.md](exe-fixes.md) § Defects built as the exe has them).
 - `[CHECK — remake]` **Contact softening is not modelled.** The original lets a
   body penetrate and pushes it out by a decaying bias (0.2 → 0.02); a landing
