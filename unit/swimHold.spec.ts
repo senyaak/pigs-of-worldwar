@@ -77,24 +77,43 @@ test('WHEN the battle is decided while a pig swims THEN it ends once that pig is
   expect(isDead(mate)).toBe(false)
 })
 
-test('WHEN one frame’s stroke would carry it out of the piece THEN it swims through, and no deeper', { tag: '@nodata' }, () => {
-  // exe: the step is asked for whole, 16 units in water (0x46ADF7), and refused or not
-  // by what is where it ENDS (0x478E73). The pig's box is clear of the piece from here
-  // on: its middle at SHORE - 1000, 256 to its side, 80 of pig.
-  const clear = SHORE - 1000 + 256 + 80
+/** Where a pig's middle is clear of the pier on the shore's side: the pier's own at
+ * SHORE - 1000, 256 to its side, 80 of pig. */
+const CLEAR = SHORE - 1000 + 256 + 80
+
+/** Whether a spared pig put `deep` inside the shore side of a fixed piece, on the line to
+ * a tile's centre and facing it, is ashore ten seconds later. */
+const comesOut = (deep: number, more: MapObject[] = []): boolean => {
+  const one = scene(INLAND, { objects: [{ ...pier(true), z: 256 }, ...more] })
+  const other = enemyOf(one)
+  other.pigClass = SPARED
+  other.position = { x: CLEAR - deep, y: 0, z: 256 }
+  other.heading = Math.PI / 2
+  one.step(Math.round(10 / STEP_SECONDS))
+  return !wet(one, other)
+}
+
+test('WHEN the spot 64 ahead is clear of the piece THEN it swims through it, and from no deeper', { tag: '@nodata' }, () => {
+  // exe: `Pig::Walk` turns the whole request of 0x40 into a spot (0x46E106, 0x46AB36),
+  // before the water cuts the step to 16 (0x46ADF7). With nothing there but the ground
+  // (0x478B80, 0x46AC1B) the step is taken without asking what is where it ends
+  // (0x46B3E3..0x46B52C). `movement/pig-ground-step.md` § In the walk.
   for (const [deep, out] of [
     [12, true],
-    [20, false]
+    [32, true],
+    [63, true],
+    [65, false]
   ] as const) {
-    const one = scene(INLAND, { objects: [{ ...pier(true), z: 256 }] })
-    const other = enemyOf(one)
-    other.pigClass = SPARED
-    // On the line to a tile's centre, facing it.
-    other.position = { x: clear - deep, y: 0, z: 256 }
-    other.heading = Math.PI / 2
-    one.step(Math.round(10 / STEP_SECONDS))
-    expect(!wet(one, other), `${deep} deep`).toBe(out)
+    expect(comesOut(deep), `${deep} deep`).toBe(out)
   }
+})
+
+test('WHEN another thing stands 64 ahead THEN one frame’s stroke still carries it out of the piece', { tag: '@nodata' }, () => {
+  // exe: then the step is `TryMove`'s, which asks by where the whole of it ENDS, 16 on
+  // (0x46B6B9, 0x478E73). A post the pig meets at 64 ahead and not at 16.
+  const post: MapObject = { ...pier(true), id: 2, x: CLEAR + 130, z: 256, box: { x: 40, y: 512, z: 40 } }
+  expect(comesOut(12, [post]), '12 deep').toBe(true)
+  expect(comesOut(20, [post]), '20 deep').toBe(false)
 })
 
 /** The end of a bridge standing in the water, a tile across, fixed by the map or not
@@ -114,6 +133,21 @@ const pier = (fixed: boolean): MapObject =>
     fields: []
   }) as unknown as MapObject
 
+test('WHEN the spot 64 ahead is clear of a loose piece THEN the pig swims out of it and knocks nothing', { tag: '@nodata' }, () => {
+  // exe: that arm of the step sweeps nothing and queues no contact (0x46B3E3..0x46B52C),
+  // so nothing hears of the pig in state 2 (0x4773E0).
+  const one = scene(INLAND, { objects: [pier(false)] })
+  const other = enemyOf(one)
+  other.pigClass = SPARED
+  const piece = (): object | undefined => one.engine.scenery.obstacles.live().find(({ id }) => id === 1)
+  const before = { ...piece() }
+  expect(before).toHaveProperty('x', SHORE - 1000)
+  other.position = { x: CLEAR - 32, y: 0, z: 0 }
+  other.heading = Math.PI / 2
+  one.until(() => !wet(one, other), 'it is ashore')
+  expect(piece()).toEqual(before)
+})
+
 test('WHEN a jump lands THEN a pig held in a fixed piece is thrown off it, and from near its side swims ashore', { tag: '@nodata' }, () => {
   // exe: turns/drop-and-shove.md. `Pig::Land` runs the drop and shove over every pig and
   // asks no wait's flag (0x470B20); a pig in state 0 or 2 is not passed over
@@ -123,11 +157,12 @@ test('WHEN a jump lands THEN a pig held in a fixed piece is thrown off it, and f
   const { engine } = one
   const other = enemyOf(one)
   other.pigClass = SPARED
-  // 56 from clear of the side it makes for.
-  other.position = { x: SHORE - 720, y: 0, z: 0 }
+  // Too deep for the spot 64 ahead to be clear, and near enough for the throw to change that.
+  const held = CLEAR - 96
+  other.position = { x: held, y: 0, z: 0 }
   one.step(Math.round(10 / STEP_SECONDS))
   expect(wet(one, other), 'held').toBe(true)
-  expect(other.position.x).toBeCloseTo(SHORE - 720, 5)
+  expect(other.position.x).toBeCloseTo(held, 5)
   engine.battle.jump()
   one.until(() => engine.battle.aloft(other), 'it is thrown')
   one.until(() => !engine.battle.aloft(other) && !wet(one, other), 'it is ashore')

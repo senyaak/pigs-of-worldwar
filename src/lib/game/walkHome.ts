@@ -62,12 +62,13 @@ import {
   restingY,
   stepAhead,
   swimClip,
-  updateLocomotion
+  updateLocomotion,
+  wayIsFree
 } from './locomotion'
 import type { Intent, LocomotionState } from './locomotion'
 import { probeAccepts } from './homeProbe'
 import { noShoreDeath } from './noShore'
-import { withPigs } from './obstacles'
+import { NO_OBSTACLES, withPigs } from './obstacles'
 import type { ObstacleField, Obstruction } from './obstacles'
 import { THROWN_LIMIT, WATER_TYPES, WORLD_LIMIT, clampToWorld } from './terrain'
 import type { TerrainQuery } from './terrain'
@@ -236,7 +237,8 @@ export interface WalkHome {
    * `stepsTo` hears where every step of a walk home is about to put the pig, feet
    * at `y`, before anything in the way is asked: what it runs into there hears of
    * it whatever becomes of the step (0x46B6B9, 0x46B753; lib/game/battle/toss.ts,
-   * lib/game/battle/homeThrow.ts).
+   * lib/game/battle/homeThrow.ts). Not of a step with the way ahead free (`wayIsFree`),
+   * which runs into nothing.
    */
   update(
     delta: number,
@@ -326,6 +328,21 @@ export function createWalkHome(world: {
     world.pigs()
       .filter((one) => one !== pig && !isDead(one) && !one.gone)
       .map((one) => ({ ...one.position }))
+
+  /**
+   * What the walk's own look ahead meets (`wayIsFree`): the map's objects and every body a
+   * sweep finds, so a corpse still lying and a pig this one stands in too, which its step
+   * itself passes (`others`, `withPigs`). `[gap]` A body out of the exe's sweep that is not
+   * riding, one hidden, climbing in or playing its dying out, is met here as well: the step
+   * is then the ordinary one.
+   */
+  const aheadOf = (pig: Pig): Obstruction =>
+    withPigs(
+      world.obstacles,
+      world.pigs()
+        .filter((one) => one !== pig && !one.gone && !world.riding(one))
+        .map((one) => ({ ...one.position }))
+    )
 
   /** The stand a pig is left in, the same pick as everybody else's
    * (lib/game/battle/dress.ts): the swim where it is still in the water. */
@@ -431,10 +448,11 @@ export function createWalkHome(world: {
       : { walk: Math.max(own.walk, asked.walk), turn: own.turn + asked.turn, jump: own.jump || asked.jump }
 
   /**
-   * A refused step tried again as long as the exe's, a whole frame's at once (16 in
-   * water, 0x46ADF7): it is refused by what is where it ENDS (0x478E73), so a pig
-   * shallow inside a piece is out of it in one, where a stroke of this engine's
-   * shorter step ends inside it for ever. Whether it was taken.
+   * With the way ahead not free (`wayIsFree`), a refused step tried again as long as the
+   * exe's, a whole frame's at once (16 in water, 0x46ADF7): `TryMove` refuses it by what
+   * is where it ENDS (0x478E73), so a pig shallow inside a piece is out of it in one,
+   * where a stroke of this engine's shorter step ends inside it for ever. Whether it was
+   * taken.
    */
   const wholeStep = (loco: LocomotionState, intent: Intent, inTheWay: Obstruction): boolean => {
     const to = stepAhead(loco, query, world.obstacles, intent.walk, FRAME_SECONDS)
@@ -467,9 +485,12 @@ export function createWalkHome(world: {
     loco.walkGrant = walkGrantFor(pig.record)
     loco.winded = winded(pig)
     const inTheWay = withPigs(world.obstacles, others(pig), { ...pig.position })
-    const ahead = stepAhead(loco, query, world.obstacles, intent.walk, delta)
+    // The way free, the pig goes through whatever it stands in, and runs into nothing: that
+    // arm neither asks nor queues a contact (0x46B3E3..0x46B52C).
+    const free = wayIsFree(loco, query, aheadOf(pig), intent.walk)
+    const ahead = free ? null : stepAhead(loco, query, world.obstacles, intent.walk, delta)
     if (ahead !== null) stepsTo(pig, { ...ahead, y: loco.y })
-    updateLocomotion(loco, query, intent, delta, inTheWay)
+    updateLocomotion(loco, query, intent, delta, free ? NO_OBSTACLES : inTheWay)
     const refused = intent.walk !== 0 && loco.x === pig.position.x && loco.z === pig.position.z
     const stopped = refused && !wholeStep(loco, intent, inTheWay)
     pig.position = { x: loco.x, y: loco.y, z: loco.z }
