@@ -160,7 +160,7 @@ const blastWorld = (ambient: AmbientAirships, emit: (event: BattleEvent) => void
     ambient,
     revive: () => {},
     patches: SHIPPED_PATCHES
-  })
+  }, emit)
 })
 
 /** A grenade's own charge: thirty points at the core (lib/game/grenade.ts, row 19). */

@@ -52,7 +52,9 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   goes off and leaves the droplet burning.
 - `[exe]` **It ends on any body that is neither a projectile nor an effect**:
   the map's boxes and the crates (0x4384AD → 0x43853F), out to its ball of 128
-  (0x432232, 0x404200). `dropletMeets`.
+  (0x432232, 0x404200). A building loses its 25 (0x43832D,
+  [../buildings.md](../buildings.md) § A round on a building, and a blade), and
+  so does a crate or a drum. `dropletMeets`.
 - `[exe]` **Water douses it whatever its speed** (kinds 0x0C..0x17,
   `src/lib/game/waterContact.ts`), and a blast neither sets it off nor moves
   it ([shell-contacts.md](shell-contacts.md)).

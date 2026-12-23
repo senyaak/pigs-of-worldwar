@@ -7,14 +7,18 @@
 // what the view thinks and the canvas says what was laid down (docs/testing.md), so
 // the proving ground's PILLBOX — GENMUD's record, field 12 = 25, so twenty-five
 // points (`objects/name-table.md` § A record may carry its own health) — takes a
-// TNT charge (fifty at the core) and the same look is drawn before and after.
+// TNT charge (fifty at the core) and the same look is drawn before and after. Then
+// the same pillbox to a RIFLE BURST (#800, `objects/building-hits.md`): fifteen a
+// round, so it stands after the first and goes with the second.
 
 import { existsSync } from 'node:fs'
 
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { swapMap, tap, warp } from '../controller'
+import { press, release, swapMap, tap, warp, weaponOut } from '../controller'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
+import { bankArrived, linesOver } from '../sound'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { provingGroundObjects } from '../../src/lib/game/provingGround'
 
@@ -136,5 +140,63 @@ test('a TNT charge breaks the pillbox, and it is gone from the picture', async (
   const after = await look(page, eye, at)
   expect(differing(before, after), 'the pillbox is still in the picture').toBeGreaterThan(0.5)
 
+  expect(app.errors()).toEqual([])
+})
+
+/** Every sound the battle has asked for, by its name in the bank. */
+const heard = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const { pow } = window
+    if (!pow || !pow.debug) throw new Error('no battle scene is up')
+    return pow.debug.sounds()
+  })
+
+test('#800 R1, R2: a rifle burst breaks the pillbox on its second round, heard as I_BUILD', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  const debug = debugOf(page)
+  await openBattle(page)
+  expect(await swapMap(page, 'PROVING')).toBe(true)
+  await expect.poll(() => bankArrived(page), { message: "the battle's bank" }).toBe(true)
+  const pillbox = provingGroundObjects().find((one) => one.name === 'PILLBOX')
+  if (!pillbox) throw new Error('the proving ground places no PILLBOX')
+  const box = boxOf(pillbox)
+
+  // Facing its −x side, past the 1536 its own blast reaches (0x43FF6E).
+  const RIFLE_BURST = 8
+  expect(
+    await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), RIFLE_BURST)
+  ).toBe(true)
+  await warp(page, box.x - box.halfX - 1800, box.z, Math.PI / 2)
+  await weaponOut(page)
+  await linesOver(page)
+  await holdClock(page)
+  const at = { x: box.x, y: -(box.top + box.bottom) / 2, z: -box.z }
+  const eye = { x: at.x + 1200, y: at.y + 400, z: at.z }
+  const before = await look(page, eye, at)
+
+  const { length: quiet } = await heard(page)
+  /** How many of these have been asked for since the clock was held. */
+  const played = async (name: string): Promise<number> =>
+    (await heard(page)).slice(quiet).filter((sound) => sound === name).length
+  await press(page, 'fire')
+  await advance(page, 40)
+  await release(page, 'fire')
+  await linesOver(page)
+  await advanceUntil(page, 'the first round on it', async () => (await played('I_BUILD')) === 1, 15_000)
+  // exe: 0x4C226C — fifteen of its twenty-five points (field 12).
+  expect(await debug.drawn(pillbox.id), 'one round is not enough').toBe(true)
+  await advance(page, 120)
+  await page.screenshot({ path: test.info().outputPath('1-first-round.png') })
+  await advanceUntil(page, 'the pillbox gone', async () => !(await debug.drawn(pillbox.id)))
+  // exe: 0x438371 — a sound a round; 0x44070A..0x4407BA — the clang is a blast's.
+  expect(await played('I_BUILD')).toBe(2)
+  expect(await played('I_METAL')).toBe(0)
+  await advance(page, 200)
+  await page.screenshot({ path: test.info().outputPath('2-broken.png') })
+
+  // On the canvas: the same look shows something else.
+  const after = await look(page, eye, at)
+  expect(differing(before, after), 'the pillbox is still in the picture').toBeGreaterThan(0.5)
   expect(app.errors()).toEqual([])
 })

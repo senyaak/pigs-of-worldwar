@@ -129,13 +129,56 @@ whole, for 40 `weapons/cluster.md` § 40 ARTILLERY CLUSTER, and for 42
   `L_ARTIL` (0x47B499) and lay the rocket's trail (kinds 8 and 9 take slot 1
   of 0x436D68).
 
+## A round on a building, and a blade
+
+`Wrecks.hurt` in `lib/game/wreck.ts`, called by `lib/game/bullets.ts` and
+`lib/game/droplet.ts`; `lib/game/buildingWreck.ts`; spec
+`unit/buildingHits.spec.ts`, and on the canvas `e2e/002/wreck.spec.ts`. The
+reading is `objects/building-hits.md`. The six buildings alone: the walls and the
+house pieces are scenery ([scenery-damage.md](scenery-damage.md)).
+
+- `[exe]` **A round that ends on a building takes its row's damage off it,
+  whole** (0x43832D → 0x43F6C0): 20 for a pistol, a rifle or a tranquilliser
+  dart, 40 for the sniper rifle, 15 a round of the rifle burst, 4 the machine
+  gun, 8 the heavy one and the pillbox's, 3 a shotgun's pellet, 6 a flame and 4
+  the pillbox's, 25 a fire-rain droplet, nothing for the medic dart. No first
+  hit counts five-fold, as on a pig. Its number floats over the building
+  (0x43F6D1). A grenade, a shell or a missile hurts one by its blast alone.
+- `[exe]` **It is heard as `I_BUILD`, with no clang** (0x438351..0x438371), and
+  the round ends there; a flame has the sound of its own end, and a droplet none.
+  `I_METAL` is the blast's alone.
+- `[gap]` `I_BUILD` plays at 80 with a spread of pitch, not at 100 and 100:
+  [#1333](https://github.com/senyaak/pigs-of-worldwar/issues/1333) R6.
+- `[gap]` The puff a round or a dart leaves where it ends:
+  [#1017](https://github.com/senyaak/pigs-of-worldwar/issues/1017).
+- `[exe]` **Enough rounds break it as a blast does**, on its next update
+  (0x43F7A8, 0x43FE48; § A building breaks): the pigs inside are out of reach
+  until then, and are put out into its blast. The rest of a volley still lands on
+  one already dead, numbers and all: its TakeDamage asks nothing.
+- `[exe]` **Each hit holds the turn's waits for a step**, the medic dart's too
+  (`[0x537FC0]`, 0x43F78B). `Wrecks.holding`, asked in
+  `lib/game/battle/waits.ts`.
+- `[exe]` **A round passes through a gun's barrel**, whose body is out of the
+  physics for good (0x43E5F9): only the building's own box stops one.
+- `[exe]` **Its own gun's round passes out through it** for the launch hold, up
+  to ten updates (0x47B46D, 0x476CE0; `clearsCarrier` in `lib/game/barrel.ts`).
+- `[gap]` In the exe the building is out of the physics for every round and blast
+  while that hold runs, and the round's first touch ends it:
+  [#739](https://github.com/senyaak/pigs-of-worldwar/issues/739).
+- `[exe]` **A blade does nothing to it.** The strike (0x475A00) walks the pigs
+  and the training dummies, and a building is on neither list.
+- `[exe]` **The computer lists a shot against an enemy pig alone**
+  (0x441FD4..0x442162); a building is listed only to get into or out of
+  (0x441AF5, 0x441B58), at a price that counts the points rounds have left it
+  ([computer-plan.md](computer-plan.md) § The price of getting into a building).
+
 ## A building breaks
 
 `lib/game/wreck.ts`, the buildings' half of `burst` (`lib/game/blast.ts`); spec
 `unit/wreck.spec.ts`, and on the canvas `e2e/002/wreck.spec.ts`. The reading is
 `objects/buildings.md` § It takes blast damage, and it breaks.
 
-- `[exe]` **A blast reaches a building and nothing else does.** Its contact
+- `[exe]` **A blast reaches a building** beside the rounds. Its contact
   handler (0x4406B0) answers an effect of id 0x41..0x63 and not 0x5C..0x61, so
   gas and the medicine ball pass it by. Each blow prints its number over it
   (0x43F6D1), and a BIG_GUN or a PILLBOX clangs `I_METAL` on half of them
