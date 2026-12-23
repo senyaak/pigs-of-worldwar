@@ -27,12 +27,12 @@ give-up, `ai/walk/think.md` and `weapons/espionage.md`.
   campaign**: both are armed only in a game of more than one player
   (0x430862..0x430933, 0x497442; `skills/random-drop.md`).
 - `[measured]` Machine against machine, 400 turns each: 8 of 24 battles on DEVI
-  and SNIPER, seeds 1 to 12, end so (DEVI 1, 2, 3, 4, 7 and 11, SNIPER 2 and
-  11), nobody hurt after turn 34 to 86. Over the 25 campaign maps with two
-  sides, seeds 1 and 2, stopped after 80 turns with nobody hurt, 12 of 50 stood
-  so (RUMBLE, DEVI, SNIPER, GUNS, MASHED, LIBERATE, DESVAL).
+  and SNIPER, seeds 1 to 12, end so, nobody hurt after turn 34 to 86. Over the
+  25 campaign maps with two sides, seeds 1 and 2, stopped after 80 turns with
+  nobody hurt, 12 of 50 stood so (RUMBLE, DEVI, SNIPER, GUNS, MASHED, LIBERATE,
+  DESVAL). Which seeds do moves with any change to a battle.
 - `[measured]` The missing walk is most of it: with the patch `walk` on, DEVI
-  has 2 of 12 (seeds 7 and 12) instead of 6. There the hider finds no path, or
+  has 2 of 12 instead of 6. There the hider finds no path, or
   walks and still has no line of fire.
 - A player who meets it is not stuck: the disguise is an object he can see and
   hit ([weapons/hide-and-pickpocket.md](weapons/hide-and-pickpocket.md)).
