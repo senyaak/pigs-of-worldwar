@@ -173,9 +173,9 @@ export const aftermathBeat = (
       // …unless it is in the AIR, where the flight owns what it wears.
       // …nor while it is MAD: the madness arm moves and dresses it
       // (lib/game/madRun.ts).
-      // …nor while the burst that opened this wait still turns it
+      // …nor while its own burst still turns it, whatever it wears
       // (lib/game/battle/burst.ts).
-      if (!swings.swinging() && !anim.animating(acting) && state.loco.airborne === null && !core.madRun.running(acting) && !dressBurst(core, acting)) {
+      if (!dressBurst(core, acting) && !swings.swinging() && !anim.animating(acting) && state.loco.airborne === null && !core.madRun.running(acting)) {
         // …and the ACTING pig knocked into the water inside this very wait
         // swims through it: stamping IDLE stood it on the surface for the
         // whole beat (the landing set `loco.swimming`, lib/game/locomotion.ts).

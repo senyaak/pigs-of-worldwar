@@ -10,7 +10,7 @@
 import type { Gunner } from '../bullets'
 import type { Pig } from '../game'
 import { buildingTurns } from '../gunTurn'
-import { ANIM, TURN_REQUEST, TURN_SPEED } from '../locomotion'
+import { ANIM, dropGetUp, TURN_REQUEST, TURN_SPEED } from '../locomotion'
 import type { BattleCore } from './core'
 import { turnGun } from './gun'
 import { offTheGround, pigMayAct } from './mayAct'
@@ -39,8 +39,10 @@ export const createGunner = (core: BattleCore): Gunner => ({
     } else if (offTheGround(core)) return
     else {
       pig.heading += turn * TURN_SPEED * seconds
-      // A committed clip, a get-up's, plays out first.
-      if (stepsRound(core, pig) && !anim.animating(pig)) anim.drive(pig, ANIM.TURN, turn, seconds)
+      if (stepsRound(core, pig)) {
+        dropGetUp(state.loco)
+        anim.drive(pig, ANIM.TURN, turn, seconds)
+      }
     }
     // The camera and the legs read the walk's own heading in the beats that drive
     // nobody.
@@ -57,8 +59,13 @@ export const createGunner = (core: BattleCore): Gunner => ({
  * (0x46C39B..0x46C3B7). Not off the ground, where `Pig::Turn` raises no bit
  * (0x46AF3E) and the update's walk leaves at its head (0x46B1FE..0x46B205). Nor in a
  * mount: there `Pig::Turn` hands the request to the mount and raises no bit for the
- * pig (0x46AF4C..0x46AF6C). The held view of a gun would stop it too, camera mode 0x0E (0x46C388..0x46C395), but
- * the press has put the camera in mode 4 (0x46946D..0x469477).
+ * pig (0x46AF4C..0x46AF6C). The held view of a gun would stop it too, camera mode
+ * 0x0E (0x46C388..0x46C395), but the press has put the camera in mode 4
+ * (0x46946D..0x469477).
+ *
+ * What the pig wears is asked only whether it is clip 4 (0x46C3B9..0x46C3E7), so the
+ * turn takes the place of any other clip, one that would play out included: the
+ * get-up of a pig thrown mid-burst and down again (0x471544).
  */
 const stepsRound = (core: BattleCore, pig: Pig): boolean =>
   !core.indoors.holdsBody(pig) && !offTheGround(core) && !core.state.loco.swimming

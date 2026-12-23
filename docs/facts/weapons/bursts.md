@@ -69,7 +69,10 @@
 - `[exe]` **What a burst did to its shooter stays.** Nothing turns the pig or the
   sights back, at the end or when a hit cuts the burst short (0x467BD6). A pig
   thrown into the air by something that does not hurt it fires on, but is not
-  turned (0x46AF3E) nor kicked until it is back on its feet.
+  turned (0x46AF3E) nor kicked until it is back on its feet. Down again, 9's and
+  14's shooter is turned at once and shuffles from the first turned frame, with no
+  get-up: the turn asks only whether the clip worn is 4 (0x46C3B9). 8's gets up.
+  `weapons/fire/burst.md` § Thrown and down again mid-burst.
 - `[exe]` **The pig a burst turns wears clip 4**, the turn on the spot, backwards
   while it goes left and forwards while it goes right, at 9/32 of the speed a held
   key plays it. In the water the clip it wears stays. A pig in a pillbox shuffles
@@ -181,6 +184,16 @@
 - `[gap]` **51 SUICIDE, 54 PICK POCKET and 55 HIDE have no fuse to be hit in.**
   The exe gives them the same ten frames (0x46937B); the remake starts their
   clip at the press (senyaak/pigs-of-worldwar#1268).
+- `[gap]` **A pig that landed in its own burst is still getting up when the burst is
+  over**, as the exe has it: its flag outlives the get-up's clip, and clip 4 goes on
+  under it. Put on for a turn right, it plays its pass out at a held key's speed;
+  put on for a turn left, it runs backwards with no end until the pig moves or
+  something gives it another clip, and the pig may not act the while (0x46EB4D,
+  0x46EB69; `weapons/fire/burst.md` § Thrown and down again mid-burst). The remake
+  drops the get-up as the turn takes its clip, and the pig stands about after.
+- `[gap]` **A burst stops every other clip of its shooter**, whose arms the update
+  does not reach while it runs (0x46E43D): the flight's, with its spin, and the
+  get-up of 8's, which waits for the last round. The remake plays them on.
 - `[gap]` **A burst in the water runs the worn clip at its own rate**, where the exe
   moves its cursor by the turn, 9/32 of a step and backwards to the left
   (0x46C3F1..0x46C406).

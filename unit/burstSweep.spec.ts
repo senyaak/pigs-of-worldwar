@@ -71,9 +71,12 @@ const units = (radians: number): number => {
 
 interface Scene {
   engine: Engine
+  game: Game
   pig: Pig
   other: Pig
   heard: BattleEvent[]
+  /** Say a blast went off somewhere, which opens the beat after a blow. */
+  blast: () => void
   /** Hurt a pig through the one damage path, onto the battle's bus. */
   hurt: (pig: Pig, amount: number) => void
   step: () => void
@@ -128,7 +131,7 @@ const scene = (skill: number, inPillbox = false, other = { x: 9000, z: 9000 }): 
     if (k > 600) throw new Error('the weapon never came out')
     step()
   }
-  return { engine, pig, other: game.players[1].pigs[0], heard, hurt: (one, amount) => hurtPig(one, amount, false, bus.emit), step }
+  return { engine, game, pig, other: game.players[1].pigs[0], heard, blast: () => { bus.emit({ kind: 'blasted', at: { x: 9000, y: 0, z: 9000 }, effect: 0, radius: 0, force: 0, quiet: true }) }, hurt: (one, amount) => hurtPig(one, amount, false, bus.emit), step }
 }
 
 /** Which way a round left: how far LEFT of where the pig faced at the press, and
@@ -361,6 +364,100 @@ test('a pig thrown off its feet mid-burst fires on, neither turned nor kicked', 
       expect(rounds[1].left).toBe(rounds[0].left)
     } else expectNear(rounds.map((one) => one.up), [0, 16, 16])
   }
+})
+
+/** Throw the pig off its feet, unhurt, once `press` has come to `from`. */
+const thrownAt = (at: Scene, from: number): ((frame: number) => void) => {
+  let thrown = false
+  return (frame) => {
+    if (thrown || frame < from) return
+    thrown = true
+    at.engine.battle.fling(at.pig, { vx: 0, vy: -1200, vz: 0 })
+  }
+}
+
+for (const [name, skill, from] of [
+  ['9 MACHINE GUN', MACHINE_GUN, 6],
+  ['14 FLAME THROWER', FLAME_THROWER, 6],
+  ['14 FLAME THROWER, down again on its way back left,', FLAME_THROWER, 50]
+] as const) {
+  test(`${name} thrown mid-burst wears clip 4 from the first turned frame after its landing`, { tag: '@nodata' }, () => {
+    const at = scene(skill)
+    const toss = thrownAt(at, from)
+    let faced = at.pig.heading
+    let [aloft, turnedAfter] = [false, 0]
+    const { index: before } = at.engine.anim.wornBy(at.pig)
+    expect(before).not.toBe(ANIM.TURN)
+    press(at, (frame) => {
+      const { index } = at.engine.anim.wornBy(at.pig)
+      if (index === ANIM.EJECTED || index === ANIM.BOUNCE) aloft = true
+      const turned = at.pig.heading !== faced
+      faced = at.pig.heading
+      // exe: weapons/fire/burst.md § Thrown and down again mid-burst — the landing is
+      // state 0 (0x471544), where `Pig::Turn` raises its bit again (0x46AF7F) and the
+      // arm asks only whether the clip is 4 (0x46C3B9), not whether the pig gets up.
+      if (turned) expect(index, `frame ${frame}`).toBe(ANIM.TURN)
+      if (turned && aloft) turnedAfter++
+      toss(frame)
+    })
+    expect(aloft).toBe(true)
+    expect(turnedAfter).toBeGreaterThan(20)
+  })
+}
+
+test('…in the beat after a blow too', { tag: '@nodata' }, () => {
+  const at = scene(FLAME_THROWER)
+  const toss = thrownAt(at, 6)
+  let faced = at.pig.heading
+  let [inBeat, blown] = [0, false]
+  press(at, (frame) => {
+    const turned = at.pig.heading !== faced
+    faced = at.pig.heading
+    if (turned) expect(at.engine.anim.wornBy(at.pig).index, `frame ${frame}`).toBe(ANIM.TURN)
+    if (turned && frame > 25 && at.engine.battle.view().aftermath) inBeat++
+    toss(frame)
+    if (!blown && frame > 8) {
+      blown = true
+      at.blast()
+    }
+  })
+  expect(inBeat).toBeGreaterThan(20)
+})
+
+test('the turn goes on after a burst its shooter landed in: it ends, and the pig walks in its next', { tag: '@nodata' }, () => {
+  const at = scene(MACHINE_GUN)
+  press(at, thrownAt(at, 6))
+  const until = (what: string, done: () => boolean): void => {
+    for (let k = 0; !done(); k++) {
+      if (k > 12000) throw new Error(`${what} never came`)
+      at.step()
+    }
+  }
+  until('the other pig\'s turn', () => at.game.currentPig === at.other)
+  until('its own next turn', () => at.game.currentPig === at.pig)
+  at.game.cutTurnStart()
+  const { z } = at.pig.position
+  at.engine.battle.setIntent(1, 0, true)
+  for (let k = 0; k < 30; k++) at.step()
+  expect(at.engine.anim.wornBy(at.pig).index).toBe(ANIM.RUN)
+  expect(Math.hypot(at.pig.position.z - z, at.pig.position.x)).toBeGreaterThan(100)
+})
+
+test('8 RIFLE BURST turns nobody, so its thrown shooter keeps the get-up', { tag: '@nodata' }, () => {
+  const at = scene(RIFLE_BURST)
+  const worn = new Set<number | null>()
+  let thrown = false
+  press(at, (frame) => {
+    if (!thrown && frame >= 1) {
+      thrown = true
+      at.engine.battle.fling(at.pig, { vx: 0, vy: -500, vz: 0 })
+    }
+    worn.add(at.engine.anim.wornBy(at.pig).index)
+  })
+  // exe: 8's arm calls no `Pig::Turn` (0x479CC2), so nothing puts clip 4 on over
+  // the settle's clip 10 (0x4714E7..0x47150C).
+  expect(worn).toContain(ANIM.LAND)
+  expect(worn).not.toContain(ANIM.TURN)
 })
 
 test('the sweeping pig wears clip 4, backwards to the left and forwards to the right', { tag: '@nodata' }, () => {
