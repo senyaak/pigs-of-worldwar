@@ -80,6 +80,9 @@ export interface Shockwave {
   running(): boolean
   /** Count the fuse and the clip down, and set the burst off at the end. */
   update(delta: number): void
+  /** The pig using it was hurt, for any amount but none: a
+   * shockwave still in its fuse never goes off (`Attack.hurt`, lib/game/attack.ts). */
+  hurt(): void
   /** A new turn, or a warp. A use cut short still goes off: the press was
    * answered, the rule the other gestures follow (lib/game/suicide.ts). */
   reset(): void
@@ -152,6 +155,9 @@ export function createShockwave(world: ShockwaveWorld, emit: Emit): Shockwave {
         if (pending.left > 0) return
       }
       finish()
+    },
+    hurt() {
+      if (pending?.stage === 'fuse') pending = null
     },
     reset: finish
   }

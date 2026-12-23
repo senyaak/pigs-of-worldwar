@@ -155,6 +155,9 @@ export interface Heals {
   update(delta: number, actor: Pig): void
   /** What the last search measured, or null before there has been one. */
   lastAttempt(): HealReport | null
+  /** The healer was hurt, for any amount but none: hands still in their fuse
+   * are never laid on (`Attack.hurt`, lib/game/attack.ts). */
+  hurt(): void
   /** Forget a heal in progress — a new turn, or a warp. */
   reset(): void
 }
@@ -296,6 +299,9 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
       if (amountOf(actor.carrying, SKILL.HEALING_HANDS) === 0) actor.holding = null
     },
     lastAttempt: () => report,
+    hurt() {
+      if (pending?.stage === Stage.Fuse) pending = null
+    },
     // A heal cut short — the clock, a warp — still goes through: the press
     // was answered, the rule the other gestures follow (lib/game/firstAid.ts).
     reset: finish

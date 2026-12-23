@@ -110,6 +110,9 @@ export interface Strikes {
   update(delta: number, actor: Pig): void
   /** What the last strike measured, or null before there has been one. */
   lastStrike(): StrikeReport | null
+  /** The pig swinging was hurt, for any amount but none: a swing still in its
+   * wind-up never starts (`Attack.hurt`, lib/game/attack.ts). */
+  hurt(): void
   /** Forget any swing — a new turn, or a warp. */
   reset(): void
 }
@@ -273,6 +276,9 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
     running: () => state !== null,
     swinging: () => state !== null && state.waiting <= 0,
     lastStrike: () => report,
+    hurt() {
+      if (state !== null && state.waiting > 0) state = null
+    },
     reset() {
       state = null
       already = new Set()
