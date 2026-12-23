@@ -319,10 +319,17 @@ test('a poisoned pig over ten points plays its turn, the ten taken', async () =>
     heard.findIndex((event, at) => at >= from && event.kind === 'turnBegan' && event.player === 1)
   expect(stepUntil(engine, () => beganAt() >= 0, 60), 'side 1 began a turn').toBe(true)
   // exe: weapons/gas.md § FREEZE, 0x48F902 — over 0x500 the `jg` skips mode 3:
-  // an ordinary turn, the poison's ten taken (0x47040A), one point left.
+  // an ordinary turn.
   expect(heard.slice(from).some((event) => event.kind === 'turnMissed')).toBe(false)
-  expect(game.currentPig.health).toBe(1)
   expect(engine.battle.view().missing).toBe(false)
+  // exe: turns/top-of-turn-pass.md § The five calls, 0x48FE8C — the poison's
+  // ten (0x47040A) the frame after its card has gone, one point left.
+  const pig = game.currentPig
+  expect(pig.health, 'under the card').toBe(POISON_PER_TURN + 1)
+  expect(stepUntil(engine, () => !game.starting, 30), 'the card is over').toBe(true)
+  engine.update(FRAME)
+  expect(game.currentPig).toBe(pig)
+  expect(pig.health, 'after it').toBe(1)
 })
 
 test('a side all frozen loses its turn, the poison kills the pig passed over, and its corpse lies on into the next side\'s turn', async () => {
