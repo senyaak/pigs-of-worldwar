@@ -557,6 +557,11 @@ export type BattleEvent =
    * (0x46646E, 0x466482), and effect 0x0E, the splash (0x4664B5); then it
    * sinks. */
   | { kind: 'crateSplashed'; id: number; at: Point; pitch: number }
+  /** A piece of scenery knocked loose hit the ground or a body hard enough to be heard:
+   * 52 P_BUSH when it `rustles`, else 30 I_PICKUP, at `volume` and `pitch`, 100 +
+   * (`rand()` & 63) off the battle's stream (0x48EA33, 0x48EF03;
+   * lib/game/pieceThud.ts). */
+  | { kind: 'pieceThudded'; at: Point; rustles: boolean; volume: number; pitch: number }
   /** A pig that waited OFF THE FIELD comes in: its body is back on the map,
    * and the aeroplane that brings it is heard, BG_PLANE at volume 70 (the
    * arrival 0x467820, 0x4678D6; `parachute/drop-heights.md` § The arrival).

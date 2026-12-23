@@ -19,6 +19,7 @@
 // The flight itself is lib/game/hullFlight.ts.
 
 import { FRAME_SECONDS } from '../ballistics'
+import { stepFree } from '../freeBody'
 import type { Pig } from '../game'
 import {
   betweenFrames,
@@ -39,6 +40,7 @@ import { boxHeight, setDownGround } from '../hullSetDown'
 import type { Building } from '../indoors'
 import { cellsOf } from '../mapCells'
 import { overlap } from '../orientedBox'
+import type { Vec } from '../orientedBox'
 import { pigBoxAbout, pigBoxOn } from '../pigBox'
 import { DAMAGE_UNIT } from '../projectile'
 import { THROWN_LIMIT } from '../terrain'
@@ -154,8 +156,8 @@ const outOfBounds = (core: BattleCore, one: Building, flight: HullFlight): void 
 
 /** What a hull in the air touches hears of it as of any vehicle's touch, the crate it
  * comes down on and the loose piece alike (0x49E913). */
-const meetThings = (core: BattleCore, one: Building, met: readonly Building['id'][]): void => {
-  scuffPieces(core, one.id, met)
+const meetThings = (core: BattleCore, one: Building, met: readonly Building['id'][], velocity: Vec): void => {
+  scuffPieces(core, one.id, met, { velocity })
   meetCrates(core, one, met)
 }
 
@@ -175,11 +177,13 @@ const flyFrame = (core: BattleCore, one: Building, flight: HullFlight): void => 
     tileType: (x: number, z: number) => query.tileType(x, z)
   }
   const near = bodiesInTheWay(core, one, others, flightPose(flight, one.lean))
+  // How fast it meets what is in its way, before that answers (0x407851).
+  const { velocity: came } = stepFree(flight, flight.velocity)
   const rests = stepHullFlight(flight, one.lean, shape, near, ground)
   // The world update's pump comes after the rest rule (0x4A8950, 0x4A8955), so a
   // hull just laid to rest is woken again by a pig that reached it.
   const reached = gather()
-  meetThings(core, one, reached.solids)
+  meetThings(core, one, reached.solids, came)
   const tossed = tossFrom(core, one, reached.pigs)
   if (rests && tossed.length === 0) {
     // Asleep where the flight left it, sitting on its box: nothing sets it down
@@ -192,7 +196,7 @@ const flyFrame = (core: BattleCore, one: Building, flight: HullFlight): void => 
   turnHullFlight(flight, core.random)
   const { touched, pigs, solids } = gather()
   one.onGround = !touched && flightOnGround(flightPose(flight, one.lean), shape, height)
-  meetThings(core, one, solids)
+  meetThings(core, one, solids, flight.velocity)
   tossFrom(core, one, pigs)
   leanStep(one.lean, flight, shape, (x, z) => query.height(x, z), 1)
   if (Math.abs(flight.x) > THROWN_LIMIT || Math.abs(flight.z) > THROWN_LIMIT) outOfBounds(core, one, flight)

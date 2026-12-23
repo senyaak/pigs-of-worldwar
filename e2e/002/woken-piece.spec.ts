@@ -43,6 +43,7 @@ interface LooseDebug {
   hull(id: number): Drawn | null
   propDrawn(id: number): boolean
   lensFrom(eye: Spot, at: Spot): { width: number; height: number }
+  heard(): { sound: string }[]
   pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[], without?: readonly number[]): Rgb[]
 }
 
@@ -62,6 +63,14 @@ const drawn = (page: Page, id: number): Promise<Drawn | null> =>
   page.evaluate(
     (id) => (window as unknown as { pow: { debug: LooseDebug } }).pow.debug.hull(id),
     id
+  )
+
+/** How many times the bank has been asked for this sound. */
+const asked = (page: Page, name: string): Promise<number> =>
+  page.evaluate(
+    (name) =>
+      (window as unknown as { pow: { debug: LooseDebug } }).pow.debug.heard().filter((one) => one.sound === name).length,
+    name
   )
 
 /** The share of the pixels round the middle of a look at `at`, world space, that are
@@ -120,6 +129,7 @@ test('a signpost knocked loose flies, lies down where it lands and wears out', a
   if (stood === null) throw new Error(`the ${PIECE} is not drawn`)
   expect(await share(page, sign.id, stood.centreWorld)).toBeGreaterThan(0.3)
   await picture(page, stood.centreWorld, 'sign-standing.png')
+  const thuds = await asked(page, 'I_PICKUP')
 
   await page.evaluate(
     ([id]) => {
@@ -166,6 +176,9 @@ test('a signpost knocked loose flies, lies down where it lands and wears out', a
   expect(await share(page, sign.id, last.centreWorld), 'the sign is not in the picture where it lies').toBeGreaterThan(0.2)
   expect(await share(page, sign.id, stood.centreWorld), 'the sign is still in the picture where it stood').toBeLessThan(0.1)
   await picture(page, last.centreWorld, 'sign-on-the-ground.png')
+  // exe: 0x48EA2B - a SIGN, kind 0x17, thuds I_PICKUP on the ground (#813 R1;
+  // unit/pieceThud.spec.ts).
+  expect(await asked(page, 'I_PICKUP'), 'the sign made no thud').toBeGreaterThan(thuds)
 
   // exe: 0x48EA59..0x48EA6D — past 100 frames awake, 4 s, its next contact breaks it.
   await expect
@@ -213,5 +226,7 @@ test('a wall knocked out from under a floor brings the floor down', async ({ app
     })
     .toBeGreaterThan(60)
   await picture(page, stood.centreWorld, 'floor-coming-down.png')
+  // exe: 0x48E9EB, 0x48EEBB - a building set's piece, kinds 0x6E on, rustles P_BUSH.
+  await expect.poll(() => asked(page, 'P_BUSH'), { message: 'nothing of the house rustled' }).toBeGreaterThan(0)
   expect(app.errors()).toEqual([])
 })
