@@ -166,6 +166,7 @@ const build = async (
       mineGround: GROUND[0],
       water: GROUND[0],
       shadow: skin('shad_org'),
+      ptp0: skin('ptp0'),
       ptp1: skin('ptp1'),
       groundMarks: new Map([['print', skin('print')]]),
       soldiers: [

@@ -1,6 +1,6 @@
-# The trails: the smoke a projectile, or a pack let go, leaves behind it
+# The trails: the smoke a projectile, or a pack let go, leaves behind it, and a flame's fire
 
-Every trail is a parented effect that follows what it hangs on and lays grey
+Every trail is a parented effect that follows what it hangs on and lays
 puffs each frame. Five are built: 0x14, 0x15, 0x16 and 0x17 lay along the way
 they came, and the flame throwers' 0x1B lays a line ahead of its flame. The
 code: `lib/game/trail.ts` and `lib/game/flameTrail.ts` (what each lays),
@@ -108,13 +108,20 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
   +0x14 is 0 for kinds 23 and 45) to its last, after its 20 or on touching
   something — and what is up fades out within eleven frames after
   (0x48A607, 0x48A9A4).
+- `[exe]` **It is fire, added to the picture.** Both types draw `ptp0`, entry 0 of
+  `expltims.mad` (0x486FFD, 0x486FC9, 0x489D36..0x489D58), dark red through orange to
+  near white (`effects/particle-sprite.md` § The puff textures), with flags 0x5A
+  (0x489D9D): the light is the texel times the particle's fading grey, 125 of 255 on a
+  puff's first frame and 180 on a drop's, so it brightens what is behind it and darkens
+  nothing. `three/trailArt.ts`, `three/puffPool.ts`; the paint check is
+  `e2e/002/trail-paint.spec.ts`.
+- `[gap]` The smoke of the other four is laid over the picture in a soft blob, where
+  the exe adds a puff of `expltims.mad`
+  ([#1568](https://github.com/senyaak/pigs-of-worldwar/issues/1568),
+  [#803](https://github.com/senyaak/pigs-of-worldwar/issues/803)).
 - Not kept: the setter's `[+0x1F]` byte of a type-0x1A puff, which the draw
-  does not read (`effects/fire-rain-flame.md`) — its roll is taken
-  (0x487005..0x487011) — and the art of `ptp0`, entry
-  0 of `expltims.mad`, which both types draw (0x489D36..0x489D58), dark
-  red through orange to near white (`effects/particle-sprite.md` § The puff
-  textures): the puffs are the trails' soft blob, until
-  senyaak/pigs-of-worldwar#910 draws `ptp0` for them.
+  does not read (`effects/fire-rain-flame.md`); its roll is taken
+  (0x487005..0x487011).
 
 ## When a trail is made
 

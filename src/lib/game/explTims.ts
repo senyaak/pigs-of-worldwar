@@ -12,6 +12,10 @@
 
 export const EXPLTIMS_ARCHIVE = 'Language/Tims/EXPLTIMS.MAD'
 
+/** Entry 0: the flame. `[measured]` 64×64, dark red through orange to near white
+ * on a transparent field (`effects/puff-textures.py`). */
+export const PTP0 = 'ptp0'
+
 /** Entry 1: the grey puff. `[measured]` 64×64, a neutral grey of 7..21 of 31 on
  * a transparent field (`effects/puff-textures.py`). */
 export const PTP1 = 'ptp1'
