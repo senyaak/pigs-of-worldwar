@@ -34,10 +34,13 @@ export const stillCore = (over: object): BattleCore => {
     state: {
       loco: { airborne: null, getUp: 0 },
       climbing: null,
+      leaving: null,
+      carry: null,
       pending: [],
       walkAway: null,
       wade: null,
-      settle: null
+      settle: null,
+      settleOwed: false
     },
     ...over
   } as unknown as BattleCore

@@ -309,16 +309,6 @@ export interface Indoors {
    */
   enter(pig: Pig, footing: LocomotionState): boolean
   /**
-   * Put a pig aboard a NAMED mount, with no reach test.
-   *
-   * The door's own `enter` asks `reachable` and refuses anything the pig is
-   * not standing against. A TROOP CARRIER does not ask: the manual's rule is
-   * "just drive into one of your team-mates and he will oblige by jumping in
-   * with you" (lib/game/ram.ts), and the hull has already established the
-   * contact. Capacity still holds — the tenth is the last.
-   */
-  board(pig: Pig, building: Building, footing: LocomotionState): boolean
-  /**
    * Put a pig in a NAMED mount with no test at all: the map loader's own
    * boarding, for a pig that opens the level inside (lib/game/startInside.ts).
    *
@@ -689,13 +679,6 @@ export function createIndoors(
       const building = this.reachable(pig)
       if (!building) return false
       this.goIn(pig, building, footing)
-      return true
-    },
-    board(pig, building, footing) {
-      if (held.has(pig.id)) return false
-      if (countIn(building.id) >= mountRoom(building.mount, building.kind)) return false
-      this.seat(pig, building, footing)
-      emit({ kind: 'wentIn', pig: pig.id, building: building.id })
       return true
     },
     seat(pig, building, footing) {

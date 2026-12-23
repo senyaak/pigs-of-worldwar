@@ -75,7 +75,8 @@ const turn = (): Turn => {
     state,
     drowning: { soaked: () => soaked },
     hiddenBarrel: createHiddenBarrel(),
-    skipLadder: { used: () => {} }
+    skipLadder: { used: () => {} },
+    ejects: { live: () => 0 }
   } as unknown as BattleCore
   return {
     core,

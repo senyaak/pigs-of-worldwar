@@ -148,6 +148,8 @@ const scene = (more: (spot: { x: number; z: number }) => MapObject[] = () => [])
     scenery: { obstacles: new ObstacleField(objects), remaining: () => pickups },
     indoors,
     corpses,
+    ejects: { climbingIn: (): boolean => false },
+    state: { climbing: null, climbThrown: false },
     tumbles: {
       aloft: (pig: Pig) => flying.has(pig.id),
       fling: (pig: Pig, velocity: Velocity, _ejected: boolean, struck: boolean) =>

@@ -43,7 +43,6 @@ import { SPIN_UNITS } from '../spin'
 import { OFF_A_PIG_SPEED, flingVelocity } from '../tumble'
 import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
-import { climbingIn } from './doorCut'
 import { fling, flightOf } from './flight'
 import { InTheAir, touchObject } from './flightTouch'
 import { throwOff, touchDue } from './homeThrow'
@@ -82,7 +81,7 @@ const contactsOf = (core: BattleCore, flyer: Pig, flight: LocomotionState): Cont
   const contacts: Contact[] = []
   for (const met of core.everyone()) {
     if (met === flyer || !bodiesOverlap(flyer.position, met.position)) continue
-    if (out(met) || climbingIn(core, met)) continue
+    if (out(met)) continue
     if (jetpack.holds(met) || dropIn.live().some(({ pig }) => pig === met)) continue
     const theirs = flightOf(core, met)
     if (theirs !== null && built(met) > built(flyer)) continue

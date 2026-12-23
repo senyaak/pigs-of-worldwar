@@ -32,7 +32,6 @@ import { DAMAGE_UNIT } from '../projectile'
 import { flingVelocity } from '../tumble'
 import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
-import { climbingIn } from './doorCut'
 import { fling } from './flight'
 import type { BattleState, HomePair } from './state'
 
@@ -112,7 +111,7 @@ export const runIntoPigs = (core: BattleCore, walker: Pig, at: Point): void => {
   const aloft = (pig: Pig): boolean => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.aloft(pig))
   for (const other of core.everyone()) {
     if (other === walker || !bodiesOverlap(at, other.position)) continue
-    if (out(other) || climbingIn(core, other)) continue
+    if (out(other)) continue
     if (jetpack.holds(other) || dropIn.live().some(({ pig }) => pig === other)) continue
     if (aloft(other) && built(other) > built(walker)) continue
     touch(core, walker, other)

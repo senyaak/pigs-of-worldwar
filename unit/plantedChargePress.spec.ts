@@ -21,8 +21,8 @@
 // the hand is emptied at the charge's birth (lib/game/attack.ts), and the
 // beats at the end of the turn swallow every press. These specs hold the
 // player's side of it: what a press does, not which branch took it. The
-// jump, door and vehicle modes inside the four seconds are #836's, the
-// mine's own four seconds #933's.
+// jump, door and vehicle modes inside the four seconds are in
+// unit/plantedChargeModes.spec.ts, the mine's own four seconds #933's.
 
 import { test, expect } from '@playwright/test'
 

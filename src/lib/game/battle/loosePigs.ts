@@ -22,7 +22,6 @@ import type { AwakeBody } from '../propBody'
 import type { PigNear } from '../wokenPieces'
 import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
-import { climbingIn } from './doorCut'
 import { fling, flightOf } from './flight'
 import { touchObject } from './flightTouch'
 
@@ -49,7 +48,7 @@ export const pigsNearPieces = (core: BattleCore): PigNear[] => {
   const out = outOfPhysics(core)
   const canopied = new Set(dropIn.live().map(({ pig }) => pig))
   return core.everyone().flatMap((pig) => {
-    if (out(pig) || climbingIn(core, pig) || jetpack.holds(pig) || canopied.has(pig)) return []
+    if (out(pig) || jetpack.holds(pig) || canopied.has(pig)) return []
     const near = { id: pig.id, box: pigBoxOn(pig.position), building: false }
     const flight = flightOf(core, pig)
     if (flight !== null) return [{ ...near, perched: false, awake: inTheAir(core, pig, flight) }]
