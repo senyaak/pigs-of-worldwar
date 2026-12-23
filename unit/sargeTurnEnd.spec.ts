@@ -21,7 +21,7 @@ import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { GIB_BELOW, hurtPig } from '../src/lib/game/health'
-import { SARGE_LINES, SARGE_LOST, SARGE_WON, sargeFile } from '../src/lib/game/sergeant'
+import { SARGE_LINES, SARGE_LOST, SARGE_WON, noTally, sargeFile } from '../src/lib/game/sergeant'
 import { terrain, terrainBlocks } from './fixture'
 
 const SPEC_CLIPS = Array.from({ length: 128 }, () => ({ frameCount: 25, rotations: new Float32Array(25 * 15 * 3) }))
@@ -85,14 +85,14 @@ const earned = (players: number, remark: Remark, machine: () => boolean = () => 
     },
     state: createState(game, terrain(() => 0), computer)
   } as unknown as BattleCore
-  if (remark === Remark.Praise) core.state.tally.kills = 1
-  else core.state.tally.losses = 1
+  if (remark === Remark.Praise) core.state.tally.found.foes = 1
+  else core.state.tally.found.own = 1
   return { core, heard, draws: () => drawn }
 }
 
 /** That nothing at all came of the remark: no line, no pig reacting, no beat,
- * no roll of the stream, no step of the eight lines — and the turn's tallies
- * cleared all the same (0x48FD92). */
+ * no roll of the stream, no step of the eight lines — and what the turn-end pass
+ * counted cleared all the same (0x497885..0x49789D). */
 const expectQuiet = ({ core, heard, draws }: Earned): void => {
   const acting = core.game.currentPig
   expect(beginSarge(core)).toBe(false)
@@ -101,7 +101,7 @@ const expectQuiet = ({ core, heard, draws }: Earned): void => {
   expect(core.anim.wornBy(acting).index).toBe(null)
   expect(draws()).toBe(0)
   expect(core.state.sargeLines.size).toBe(0)
-  expect(core.state.tally).toEqual({ kills: 0, losses: 0 })
+  expect(core.state.tally).toEqual(noTally())
 }
 
 test('R1: with SPEECH off the remark is not said, and none of its lines is used up', { tag: '@nodata' }, () => {
@@ -118,8 +118,8 @@ test('R1: with SPEECH off the remark is not said, and none of its lines is used 
     // exe: 0x498402, 0x498473 — the line's byte steps only after the call, so
     // the next remark earned is still the first of the eight.
     turn.core.state.speechOn = true
-    if (remark === Remark.Praise) turn.core.state.tally.kills = 1
-    else turn.core.state.tally.losses = 1
+    if (remark === Remark.Praise) turn.core.state.tally.found.foes = 1
+    else turn.core.state.tally.found.own = 1
     expect(beginSarge(turn.core)).toBe(true)
     expect(files(turn.heard)).toEqual([sargeFile(section, 1)])
   }
@@ -162,8 +162,8 @@ test('a computer\'s turn in a one-player game: silence, and the same line still 
     let machine = true
     const turn = earned(1, remark, () => machine)
     const again = (): void => {
-      if (remark === Remark.Praise) turn.core.state.tally.kills = 1
-      else turn.core.state.tally.losses = 1
+      if (remark === Remark.Praise) turn.core.state.tally.found.foes = 1
+      else turn.core.state.tally.found.own = 1
     }
     expectQuiet(turn)
     // …turn after turn of it, on the player's own turn he starts the eight.
@@ -225,6 +225,8 @@ const playOut = (game: Game, struck: (bus: BattleBus) => void, seed?: number): P
     onChanged: () => {},
     query: terrain(flat)
   })
+  // The first turn is on, its new-turn block run (0x48FD3E), before anything dies.
+  engine.update(STEP_SECONDS)
   struck(bus)
   while (game.timeLeft > STEP_SECONDS) game.tick(STEP_SECONDS)
   let held = false
@@ -258,6 +260,9 @@ test('#919 R1: two of ours dead in a real battle of two players, one on land and
     Array.from({ length: 12 }, (_, seed) => {
       const game = twoSides(2, ['EASY'])
       const [able, baker, easy] = game.players[0].pigs
+      // Behind from the first: a side ahead may be praised as the turn starts
+      // (0x498276), and that would be the turn's one remark (0x498325).
+      for (const pig of [baker, easy]) pig.health = 5
       const turn = playOut(
         game,
         (bus) => {

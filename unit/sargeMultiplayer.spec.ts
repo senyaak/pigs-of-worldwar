@@ -12,6 +12,7 @@ import { test, expect } from '@playwright/test'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { announceTurn } from '../src/lib/game/battle/handover'
 import { listen } from '../src/lib/game/battle/listeners'
+import { turnEndPass } from '../src/lib/game/battle/hurtWatch'
 import { beginSarge } from '../src/lib/game/battle/sargeBeat'
 import { clockLine } from '../src/lib/game/battle/sargeMultiplayer'
 import { createState } from '../src/lib/game/battle/state'
@@ -21,6 +22,7 @@ import { createBus } from '../src/lib/game/events'
 import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import type { Found } from '../src/lib/game/reaction'
 import type { ScoreGame } from '../src/lib/game/deathMatch'
 import { die } from '../src/lib/game/health'
 import { skinOf } from '../src/lib/game/nations'
@@ -36,8 +38,9 @@ import {
   sargeNationAfterTurn,
   sargeNationAtTurnStart
 } from '../src/lib/game/sargeMultiplayer'
-import type { ClockField, NationTally } from '../src/lib/game/sargeMultiplayer'
-import { sargeFile } from '../src/lib/game/sergeant'
+import type { ClockField } from '../src/lib/game/sargeMultiplayer'
+import { noTally, sargeFile } from '../src/lib/game/sergeant'
+import type { TurnTally } from '../src/lib/game/sergeant'
 import { terrain } from './fixture'
 
 /** Two players, a 45-second turn, eight seconds left, nothing in the way. */
@@ -158,7 +161,20 @@ test('praise at the top of a turn: the side ahead, one turn in eight, its own fi
   expect(said[0]?.section).toBe(SARGE_NATION + 3)
 })
 
-const tally = (over: Partial<NationTally> = {}): NationTally => ({ kills: 0, atSite: 0, found: 0, wounded: 0, ...over })
+/** A turn's counts: foes dead, found by the pass; the acting side's own dead at a
+ * death site and found by the pass; foes left hurt. */
+interface Counted {
+  kills: number
+  atSite: number
+  found: number
+  wounded: number
+}
+
+const tally = ({ kills = 0, atSite = 0, found = 0, wounded = 0 }: Partial<Counted> = {}): TurnTally => ({
+  sites: { foes: 0, own: atSite },
+  found: { foes: kills, own: found },
+  wounded
+})
 
 test('the end of a turn: praise for the side ahead, for a kill or a wound', { tag: '@nodata' }, () => {
   const lines = freshNationLines()
@@ -167,6 +183,8 @@ test('the end of a turn: praise for the side ahead, for a kill or a wound', { ta
     said: { section: SARGE_NATION, line: 1 },
     praise: true
   })
+  // …at a death site as well as on land.
+  expect(sargeNationAfterTurn({ ...noTally(), sites: { foes: 1, own: 0 } }, 1, true, 0, freshNationLines(), never)?.praise).toBe(true)
   // exe: 0x4984D6 — no kill and no foe left wounded: nothing, no roll.
   expect(sargeNationAfterTurn(tally(), 1, true, 0, lines, never)).toBe(null)
   // exe: 0x4984E3 — a foe left wounded under twenty points: one turn in four.
@@ -209,6 +227,8 @@ interface Bench {
   heard: BattleEvent[]
   /** The battle's own bus, which its listeners hear (lib/game/battle/listeners.ts). */
   bus: BattleBus
+  /** The turn-end pass, its walk stopping on this (lib/game/reaction.ts). */
+  find: (found: Found) => void
   ours: Pig
   theirs: Pig[]
 }
@@ -252,6 +272,7 @@ const bench = (
   const computer = (): boolean => false
   const bus = createBus()
   const still = { running: () => false }
+  let stop: Found | null = null
   const core = {
     game,
     bus,
@@ -276,11 +297,17 @@ const bench = (
     shockwave: still,
     airStrike: still,
     ejects: { live: () => 0 },
+    reaction: { settle: () => stop },
+    corpses: { mark: () => undefined },
     scenery: { medalCommands: () => [], remaining: () => [] },
     scoreboard: { killed: () => undefined, hurt: () => undefined, score: (side: number) => scores[side] ?? 0 }
   } as unknown as BattleCore
   listen(core)
-  return { core, heard, bus, ours, theirs }
+  const find = (found: Found): void => {
+    stop = found
+    turnEndPass(core)
+  }
+  return { core, heard, bus, find, ours, theirs }
 }
 
 const said = (heard: BattleEvent[]): string[] =>
@@ -301,7 +328,7 @@ test('a game of two players praises by nation at the top of a turn, and no goad'
   for (const pig of ahead.theirs) pig.health = 10
   announceTurn(ahead.core)
   expect(said(ahead.heard)).toEqual(['Speech/Sku1/Sarge/SGEN1501.wav'])
-  ahead.core.state.tally.kills = 1
+  ahead.core.state.tally.found.foes = 1
   expect(beginSarge(ahead.core)).toBe(false)
   expect(said(ahead.heard)).toEqual(['Speech/Sku1/Sarge/SGEN1501.wav'])
 })
@@ -309,32 +336,35 @@ test('a game of two players praises by nation at the top of a turn, and no goad'
 test('a game of two players praises a kill at the end of a turn in its own file', { tag: '@nodata' }, () => {
   const { core, heard, theirs } = bench(2, () => 0.5)
   for (const pig of theirs) pig.health = 10
-  core.state.tally.kills = 1
+  core.state.tally.found.foes = 1
   // exe: 0x4984C4 → 0x498517 — section 14 + skin, line `[side+0x105]`.
   expect(beginSarge(core)).toBe(true)
   expect(said(heard)).toEqual(['Speech/Sku1/Sarge/SGEN1501.wav'])
-  // …and the turn's tallies are cleared with it.
-  expect(core.state.tally.kills).toBe(0)
+  // …and what the pass counted is cleared with it (0x49788B).
+  expect(core.state.tally.found.foes).toBe(0)
 
-  // A foe hurt this turn and left under twenty points counts as wounded
-  // (0x49771E): one turn in four from the side ahead.
+  // exe: 0x497842..0x49784A — a foe the pass stops on alive, hurt and under twenty
+  // points (lib/game/reaction.ts, unit/reaction.spec.ts): one turn in four from the
+  // side ahead (0x4984D6..0x4984E8).
   const hurt = bench(2, () => 0)
   for (const pig of hurt.theirs) pig.health = 10
-  hurt.core.state.passTally.hurt.add(hurt.theirs[0].id)
+  hurt.find({ pig: hurt.theirs[0], dead: false })
+  expect(hurt.core.state.tally.wounded).toBe(1)
   expect(beginSarge(hurt.core)).toBe(true)
-  // …but not one at twenty or over, nor one not hurt this turn.
-  const healthy = bench(2, () => 0)
-  healthy.theirs[0].health = 20
-  healthy.theirs[1].health = 5
-  healthy.core.state.passTally.hurt.add(healthy.theirs[0].id)
-  expect(beginSarge(healthy.core)).toBe(false)
+  expect(hurt.core.state.tally.wounded, 'cleared with the question (0x49789D)').toBe(0)
+  // …but not one of the acting side's own.
+  const ownHurt = bench(2, never)
+  for (const pig of ownHurt.theirs) pig.health = 10
+  ownHurt.find({ pig: ownHurt.ours, dead: false })
+  expect(ownHurt.core.state.tally.wounded).toBe(0)
+  expect(beginSarge(ownHurt.core)).toBe(false)
 })
 
 test('the end-of-turn arm keeps quiet with SPEECH off, or no foe left on the map', { tag: '@nodata' }, () => {
   // exe: 0x49835B — the SPEECH byte, over the whole routine.
   const off = bench(2, never)
   for (const pig of off.theirs) pig.health = 10
-  off.core.state.tally.kills = 1
+  off.core.state.tally.found.foes = 1
   off.core.state.speechOn = false
   expect(beginSarge(off.core)).toBe(false)
   // exe: 0x498361, 0x4984AA — no other side with a pig not yet gone.
@@ -343,12 +373,12 @@ test('the end-of-turn arm keeps quiet with SPEECH off, or no foe left on the map
     die(pig)
     pig.gone = true
   }
-  won.core.state.tally.kills = 1
+  won.core.state.tally.found.foes = 1
   expect(beginSarge(won.core)).toBe(false)
   // …while a foe whose death is still playing (not gone) keeps it open.
   const dying = bench(2, () => 0.5)
   for (const pig of dying.theirs) die(pig)
-  dying.core.state.tally.kills = 1
+  dying.core.state.tally.found.foes = 1
   expect(beginSarge(dying.core)).toBe(true)
 })
 
@@ -388,7 +418,8 @@ const SITES = [End.Water, End.Gibbed, End.Crushed, End.NoShore] as const
 
 /** Our side behind on health, and pigs of its own dead this turn, one for each
  * of `ends`, told to the battle as the engine tells it: the `killed` with what
- * took the body at once, else the `dying` of a corpse (lib/game/corpses.ts). */
+ * took the body at once, else the `dying` of a corpse (lib/game/corpses.ts), one on
+ * land found by the turn-end pass first. */
 const lose = (ends: readonly End[], roll: () => number): Bench => {
   const behind = bench(2, roll, null, [], false, ends.length)
   behind.ours.health = 10
@@ -403,6 +434,7 @@ const lose = (ends: readonly End[], roll: () => number): Bench => {
       ...(end === End.Crushed ? { crushed: true } : {}),
       ...(end === End.NoShore ? { noShore: DeathKind.Water } : {})
     })
+    if (end === End.Land) behind.find({ pig: lost, dead: true })
     if (end === End.Land || end === End.Water) {
       behind.bus.emit({ kind: 'dying', pig: lost.id, player: 0, voice: 0, origin: 0, wet: end === End.Water, poisoned: false })
     }
@@ -421,14 +453,13 @@ test('R1: an own pig dead on land and another at a death site: the commiseration
       [site, End.Land]
     ]) {
       const both = lose(ends, () => 0.5)
-      expect(both.core.state.passTally, End[site]).toMatchObject({ found: 1, atSite: 1 })
-      // …the one-player remark's own count has both (0x498442..0x498452).
-      expect(both.core.state.tally.losses).toBe(2)
+      expect(both.core.state.tally, End[site]).toMatchObject({ found: { own: 1 }, sites: { own: 1 } })
       expect(beginSarge(both.core), End[site]).toBe(true)
       // British, file 15, line 5 (0x498CA4).
       expect(said(both.heard)).toEqual(['Speech/Sku1/Sarge/SGEN1505.wav'])
-      // …and the counts are the turn's (0x48FDAC, 0x48FDB8).
-      expect(both.core.state.passTally).toMatchObject({ found: 0, atSite: 0 })
+      // …and only the pass's count goes with the remark (0x497891): the site's waits
+      // for a turn that is played (unit/sargeCounts.spec.ts).
+      expect(both.core.state.tally).toMatchObject({ found: { own: 0 }, sites: { own: 1 } })
     }
   }
 })
@@ -461,7 +492,7 @@ test('R1: a foe dead at the same time takes the certainty away', { tag: '@nodata
   // to the roll, which refuses here.
   const mixed = lose([End.Land, End.Gibbed], () => 0.5)
   mixed.bus.emit({ kind: 'killed', pig: mixed.theirs[0].id, gibbed: true })
-  expect(mixed.core.state.passTally, 'a foe is in neither of the two').toMatchObject({ found: 1, atSite: 1 })
+  expect(mixed.core.state.tally, 'a foe is in neither of the two').toMatchObject({ found: { own: 1 }, sites: { own: 1 } })
   expect(beginSarge(mixed.core)).toBe(false)
 })
 
@@ -484,12 +515,12 @@ test('in a death match he speaks at a turn\'s end with no foe left on the map', 
   // sides still on the map is asked.
   const match = bench(2, () => 0.5, { target: 5 }, [4, 0])
   for (const pig of match.theirs) pig.gone = true
-  match.core.state.tally.kills = 1
+  match.core.state.tally.found.foes = 1
   expect(beginSarge(match.core)).toBe(true)
   // …the survival game says nothing then (0x4984B4..0x4984B6).
   const survival = bench(2, () => 0.5)
   for (const pig of survival.theirs) pig.gone = true
-  survival.core.state.tally.kills = 1
+  survival.core.state.tally.found.foes = 1
   expect(beginSarge(survival.core)).toBe(false)
 })
 

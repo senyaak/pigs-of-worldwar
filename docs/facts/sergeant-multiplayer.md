@@ -65,21 +65,22 @@ file is one higher (`lib/game/sergeant.ts`, `sargeFile`). The rules are
 
   `lib/game/battle/sargeBeat.ts`, `beginSarge`. `[exe]`
 
-- **What the end-of-turn arm counts is the turn-end pass's.** A foe hurt and
-  under 20 points is the pass stopping on a living pig it found with damage
-  taken this turn (`[pig+0x1AC]`, `[pig+0x4C]` < 0xA00; 0x49771E, 0x49784A);
-  an own pig lost on dry ground is one the pass found dying, `[0x537F0C]`
-  (0x4977DF). A corpse that ends in the water is never found: it marks itself
-  and steps the death sites' own count, `[0x537F18]` (0x46F5FD, 0x46F60D),
-  whatever killed it; so do an overkill, a crushed pig, one past the edge and
-  one with no shore, which never lie dying (0x467CFE, 0x46D88D, 0x46D064,
-  0x473105; `damage/dying-body.md`, `damage/remains.md`). One death is in one
-  of the two counts. The battle keeps the pigs hurt this turn and the two
-  counts apart (`BattleState.passTally`, `lib/game/battle/listeners.ts`): the
-  `dying` event is one found, or in the water a death site's, and a `killed`
-  that takes the body at once is a death site's. The one-player arm asks either
-  of the two (0x498442..0x498452) and reads a tally of its own
-  ([sergeant-turn-end.md](sergeant-turn-end.md)). `[exe]`
+- **What the end-of-turn arm counts: the turn-end pass's finds, and the deaths at
+  the death sites.** A foe hurt and under 20 points is the pass stopping on a
+  living pig it found with damage taken since the last pass (`[pig+0x1AC]`,
+  `[pig+0x4C]` < 0xA00; 0x49771E, 0x49784A); a pig lost on dry ground is one the
+  pass found dying, `[0x537F08]` for a foe and `[0x537F0C]` for one of the acting
+  side's own (0x4977D2, 0x4977DF). A corpse that ends in the water is never found:
+  it marks itself and steps the death sites' own counts, `[0x537F14]` and
+  `[0x537F18]` (0x46F5FD, 0x46F605, 0x46F60D), whatever killed it; so do an
+  overkill, a crushed pig, one past the edge and one with no shore, which never
+  lie dying (0x467CFE, 0x46D88D, 0x46D064, 0x473105; `damage/dying-body.md`,
+  `damage/remains.md`). One death is in one of the counts. `TurnTally` in
+  `lib/game/sergeant.ts`: `found` and `wounded` counted by `turnEndPass`
+  (`lib/game/battle/hurtWatch.ts`), `sites` by `lib/game/battle/listeners.ts`. The
+  one-player arm reads the same counts and asks either kind (0x498442..0x498452;
+  [sergeant-turn-end.md](sergeant-turn-end.md)), and when each is cleared is there
+  too. `[exe]`
 
 - **A corpse is never counted as a wounded pig.** The pass would take a pig in
   state 7, its dying clip on, for one (0x497734 → 0x49784A), and no wait lets it

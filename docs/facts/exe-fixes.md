@@ -1067,7 +1067,7 @@ and a mistake in it stops it. The remake handles every defect the same way
   classes on half a point, so it can be met. Not in the two hospital tents,
   whose heal comes first and cures it ([buildings.md](buildings.md)). Source:
   `turns/poison-death-turn-start.md`; #1393. Built as the exe has it:
-  `missesTurn` in `lib/game/missedTurn.ts`, `turnPassBeat` in
+  `missesTurn` in `lib/game/missedTurn.ts`, `newTurnBeat` in
   `lib/game/battle/turnPass.ts`, pinned by `unit/turnPass.spec.ts`. The value a
   patch would take: 0x57F at 0x48F8FB. No patch is written.
 - **A dead pig is knocked up alive.** The knockdown 0x470C70 writes state 5 over

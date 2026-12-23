@@ -4,10 +4,8 @@
 // `turns/sarge-multiplayer.md` in the disasm repo).
 
 import { ClockHold } from '../clockHold'
-import { isDead } from '../health'
 import { skinOf } from '../nations'
 import {
-  WOUNDED_UNDER,
   freshNationLines,
   sargeClock,
   sargeNationAfterTurn,
@@ -66,25 +64,7 @@ export const nationAfterTurn = (core: BattleCore, value: number): NationRemark |
   const others =
     game.scoreGame !== null ||
     game.players.some((player) => player !== acting && player.pigs.some((pig) => !pig.gone))
-  // `[0x537F20]`: a foe the pass would stop on alive — hurt this turn and
-  // under twenty points (0x49771E, 0x49784A).
-  const wounded = core
-    .everyone()
-    .filter(
-      (pig) =>
-        state.passTally.hurt.has(pig.id) &&
-        !acting.pigs.includes(pig) &&
-        !pig.gone &&
-        !isDead(pig) &&
-        pig.health < WOUNDED_UNDER
-    ).length
-  const tally = {
-    kills: state.tally.kills,
-    atSite: state.passTally.atSite,
-    found: state.passTally.found,
-    wounded
-  }
-  return sargeNationAfterTurn(tally, value, others, skin(core), linesOf(core), core.random)
+  return sargeNationAfterTurn(state.tally, value, others, skin(core), linesOf(core), core.random)
 }
 
 /**
