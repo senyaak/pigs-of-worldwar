@@ -9,8 +9,8 @@ give-up, `ai/walk/think.md` and `weapons/espionage.md`.
 - `[exe]` **The hider's turn.** None of its guns has a shot that reaches and has
   a clear line: the aim's first test flight meets the ground between the two, or
   falls short, so each is dropped (0x445C9A;
-  [computer-aim.md](computer-aim.md)); a crate, a charge and the target once more need a walk, and no
-  computer pig walks on the PC (0x461AD8..0x461B0F;
+  [computer-aim.md](computer-aim.md)); a crate, a charge and the target once
+  more need a walk, and no computer pig walks on the PC (0x461AD8..0x461B0F;
   [exe-fixes.md](exe-fixes.md), "The computer walks"); the late drop's shot
   from where it stands is dropped too (0x445772). Out of plans, classes 8..10
   on foot ask for 55 HIDE (0x44A0CE..0x44A0F2; [computer-plan.md](computer-plan.md)
@@ -41,16 +41,15 @@ give-up, `ai/walk/think.md` and `weapons/espionage.md`.
   16800 away: there it is the ground alone. DEVI's SCOUT holds 7 RIFLE, 9867,
   with its enemies 10800 to 18100 away: there it is both.
 - `[measured]` The missing walk is most of it: with the patch `walk` on, DEVI
-  has 2 of 12 instead of 6. There the hider finds no path, or
-  walks and still has no line of fire.
+  has 2 of 12 instead of 6. There the hider finds no path, or walks and still has no line of fire.
 - A player who meets it is not stuck: the disguise is an object he can see and
   hit ([weapons/hide-and-pickpocket.md](weapons/hide-and-pickpocket.md)).
 
 ## A long shelling
 
 - `[exe]` **Two sides with a BAZOOKA each and no landing for its shells throw
-  them all the same, turn after turn.** The late drop throws a lob its search could not land, at the aim it
-  held last (0x445766..0x445797; [computer-aim.md](computer-aim.md)), so
+  them all the same, turn after turn.** The late drop throws a lob its search
+  could not land, at the aim it held last (0x445766..0x445797; [computer-aim.md](computer-aim.md)), so
   nobody passes and the ladder hands out nothing (0x46964E). It ends when a
   shell happens to reach somebody.
 - `[measured]` TRENCH, seeds 1 and 2: 80 turns with nobody hurt and both sides
