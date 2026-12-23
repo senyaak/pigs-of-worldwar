@@ -12,6 +12,7 @@ import { createCdPlayer } from './cdPlayer'
 import type { CdLevel, CdTrack } from './cdPlayer'
 import { MusicAct, MusicStage, cueOnArrival, keeperPass } from '../../../lib/game/frontMusic'
 import type { MusicCue } from '../../../lib/game/frontMusic'
+import { BUILT_LEVELS } from '../../../lib/game/volumeControl'
 
 export interface FrontMusic {
   /** The player has arrived at `stage`. */
@@ -41,7 +42,8 @@ export function createFrontMusic(speaking: () => boolean): FrontMusic {
     if (cue.act === MusicAct.Stop) cd.stop()
     if (cue.act === MusicAct.Play) {
       heard.push({ track: cue.track, level: cue.level })
-      cd.play(cue.track, cue.level)
+      if (cue.newEngine) cd.play(cue.track, cue.level, BUILT_LEVELS.master)
+      else cd.play(cue.track, cue.level)
     }
   }
 
