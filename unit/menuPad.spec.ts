@@ -425,7 +425,13 @@ test('R6 WHEN button 1 is pressed in the lobby THEN the game\'s pass runs at onc
   const { controller } = await import('../src/renderer/src/input/controller')
   const { PollAt, createNetSession } = await import('../src/renderer/src/ui/network/session')
   const { initPlayersScreen } = await import('../src/renderer/src/ui/network/playersScreen')
-  const session = createNetSession({ teams: () => [], random: () => 0, onStart: () => {}, onLost: () => {} })
+  const session = createNetSession({
+    teams: () => [],
+    random: () => 0,
+    sound: () => ({ mode: 1, master: 8, sfx: 8, voices: 1 }),
+    onStart: () => {},
+    onLost: () => {}
+  })
   await session.begin()
   // As main.ts wires the two.
   const lobby = initPlayersScreen({
