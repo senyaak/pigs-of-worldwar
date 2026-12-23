@@ -19,6 +19,8 @@ import { SCREEN } from './barScreen'
 import { controller } from '../input/controller'
 import { anyKey } from '../input/bindings'
 import { reportFailure } from '../failures/report'
+import type { PaletteChange } from '../../../lib/formats/repaint'
+import { FRONT_END_COLOURS } from '../../../lib/game/missionColours'
 import type { DetailInForce } from '../../../lib/game/detailLevel'
 import {
   CrossingBranch,
@@ -35,7 +37,8 @@ import type { ClipFrames } from '../../../lib/game/clipPose'
 import { createOverlayPig } from '../three/overlayPig'
 import type { OverlayPigScene, PigParts } from '../three/overlayPig'
 import { GRUNT_ART, bodyNames } from '../three/soldiers'
-import { CHAR_ARCHIVE, loadBodies } from './bodyArts'
+import { CHAR_ARCHIVE } from './bodyArts'
+import { createGruntParts } from './gruntParts'
 
 const BLACK = 255
 
@@ -48,6 +51,9 @@ export interface CrossingRequest {
   picture: CanvasImageSource | null
   /** The skin the grunt wears (lib/game/loadingPig/when.ts, `pickSkin`). */
   skin: number
+  /** The colours that skin was loaded in: the front end's, or after a battle the
+   * battle's (lib/game/missionColours.ts). */
+  colours: PaletteChange
   /** `rand() % 2` odd: the side it leaves by, or comes in from. */
   odd: boolean
   /** The training ground's twenty frames of dim first (0x4820E0). */
@@ -87,9 +93,11 @@ export function initLoadingPig(detail: DetailInForce): LoadingPig {
   let visible = false
   let object: OverlayObject = newOverlayObject()
   let clips: ClipFrames[] | null = null
-  const dressed = new Map<number, PigParts>()
+  const gruntIn = createGruntParts()
   let scene: OverlayPigScene | null = null
   let wearing = -1
+  /** What the scene is dressed in. */
+  let worn: PigParts | null = null
   let current: Crossing | null = null
   let last: CrossingDraw | null = null
   let latched = false
@@ -102,8 +110,8 @@ export function initLoadingPig(detail: DetailInForce): LoadingPig {
     if (visible) latched = true
   })
 
-  /** The clips and the grunt in `skin`'s uniform, loaded once each. */
-  const partsOf = async (skin: number): Promise<PigParts | null> => {
+  /** The clips, loaded once, and the grunt in `skin`'s uniform and `colours`. */
+  const partsOf = async (skin: number, colours: PaletteChange): Promise<PigParts | null> => {
     if (!clips) {
       const loaded = await window.api.loadClips(CHAR_ARCHIVE)
       if (!loaded.ok) {
@@ -112,27 +120,23 @@ export function initLoadingPig(detail: DetailInForce): LoadingPig {
       }
       clips = loaded.clips
     }
-    const known = dressed.get(skin)
-    if (known) return known
-    // Class 0 is kind 1 (0x4C2E50), the grunt.
-    const loaded = await loadBodies([GRUNT_ART], skin)
+    const loaded = await gruntIn(skin, colours)
     if (!loaded.ok) {
       reportFailure(`loading the load screen pig in skin ${skin}`, loaded.error)
       return null
     }
-    const parts = { arts: loaded.arts[0], skeleton: loaded.skeleton }
-    dressed.set(skin, parts)
-    return parts
+    return loaded.parts
   }
 
   /** The scene at the canvas's size, in `skin`'s uniform. */
   const sceneFor = (skin: number, parts: PigParts): OverlayPigScene => {
     if (!scene) scene = createOverlayPig(canvas.width, canvas.height)
     else scene.resize(canvas.width, canvas.height)
-    if (wearing !== skin) {
+    if (worn !== parts) {
       scene.dress(parts)
-      wearing = skin
+      worn = parts
     }
+    wearing = skin
     return scene
   }
 
@@ -190,7 +194,7 @@ export function initLoadingPig(detail: DetailInForce): LoadingPig {
       }
       context.drawImage(request.copy, 0, 0)
       latched = false
-      const parts = await partsOf(request.skin)
+      const parts = await partsOf(request.skin, request.colours)
       if (!parts) return
       const pig = sceneFor(request.skin, parts)
 
@@ -244,7 +248,7 @@ export function initLoadingPig(detail: DetailInForce): LoadingPig {
       canvas.height = SCREEN.height
       const context = canvas.getContext('2d')
       if (!context) throw new Error('no 2D context on the load screen')
-      const parts = await partsOf(skin)
+      const parts = await partsOf(skin, FRONT_END_COLOURS)
       if (!parts) throw new Error(`no grunt in skin ${skin}`)
       const pig = sceneFor(skin, parts)
       const black = document.createElement('canvas')

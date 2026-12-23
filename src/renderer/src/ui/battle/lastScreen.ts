@@ -5,6 +5,8 @@
 // the ones its pig is picked among (§ Which nation; display-overlay.md
 // § Which skin).
 
+import { missionColoursFor } from '../../../../lib/game/missionColours'
+import type { PaletteChange } from '../../../../lib/formats/repaint'
 import { skinOf } from '../../../../lib/game/nations'
 import type { UiCore } from './core'
 
@@ -13,6 +15,9 @@ export interface LastScreen {
   copy: HTMLCanvasElement
   /** Each side's skin. */
   skins: number[]
+  /** The colours they were loaded in, the battle's: the pig after it is drawn
+   * before the front end's skins are loaded again (0x47E588 ahead of 0x47E6C6). */
+  colours: PaletteChange
 }
 
 /** Copy the view and its dashboard into one canvas, before the scene goes. */
@@ -33,5 +38,5 @@ export function captureScreen(core: UiCore): LastScreen | null {
   context.drawImage(view, 0, 0)
   context.drawImage(core.hudCanvas, 0, 0, copy.width, copy.height)
   const skins = core.state.game ? core.state.game.players.map((player) => skinOf(player.nation)) : []
-  return { copy, skins }
+  return { copy, skins, colours: missionColoursFor(core.state.map) }
 }

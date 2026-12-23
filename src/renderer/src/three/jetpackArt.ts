@@ -20,6 +20,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import type * as THREE from 'three'
+import type { PaletteChange } from '../../../lib/formats/repaint'
 import type { BattleSnapshot, FlightShot } from '../../../lib/game/snapshot'
 import type { Point } from '../../../lib/game/pose'
 import { PilotPhase } from '../../../lib/game/jetpack'
@@ -66,9 +67,10 @@ export interface JetpackArt {
 export function createJetpackArt(
   root: THREE.Object3D,
   /** A fresh mesh of one of the MAP's models by name (three/props.ts). */
-  spawn: (name: string) => THREE.Mesh | null
+  spawn: (name: string) => THREE.Mesh | null,
+  colours: PaletteChange
 ): JetpackArt {
-  const worn = createHeldWeapons(SPINE)
+  const worn = createHeldWeapons(SPINE, colours)
   const flying = createRocketArt(root, spawn)
 
   return {

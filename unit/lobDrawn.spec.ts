@@ -13,6 +13,7 @@
 import { test, expect } from '@playwright/test'
 import { Box3, BufferGeometry, Float32BufferAttribute, Group, Mesh } from 'three'
 
+import { missionColoursFor } from '../src/lib/game/missionColours'
 import { SKILL } from '../src/lib/game/skills'
 import type { LobShot } from '../src/lib/game/snapshot'
 import { createGrenadeArt } from '../src/renderer/src/three/grenades'
@@ -54,7 +55,7 @@ const lying = (skill: number): LobShot => ({
 /** What stands on the scene for `shot`, in game space. */
 function drawn(shot: LobShot): { mesh: Mesh | null; box: Box3 } {
   const root = new Group()
-  const art = createGrenadeArt(root, (name) => {
+  const art = createGrenadeArt(root, missionColoursFor('CAMP'), (name) => {
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(GRE2, 3))
     const mesh = new Mesh(geometry)

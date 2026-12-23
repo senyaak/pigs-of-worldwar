@@ -29,8 +29,11 @@ import { barrelModels } from '../lib/game/barrel'
 import { parsePog } from '../lib/formats/pog'
 import type { MapObject } from '../lib/formats/pog'
 import { parsePtg } from '../lib/formats/ptg'
+import { groundRepaint, modelRepaint } from '../lib/formats/repaint'
+import type { PaletteChange, Repaint } from '../lib/formats/repaint'
 import { parseSrl } from '../lib/formats/srl'
 import type { SoundBank } from '../lib/formats/srl'
+import { missionColoursFor } from '../lib/game/missionColours'
 import { SKY_ARCHIVES } from '../lib/game/sky'
 import { reportFailure } from './failures'
 
@@ -59,16 +62,23 @@ async function siblingSkeleton(dir: string): Promise<Bone[]> {
   return parseHir(await fs.readFile(path.join(dir, hirName)))
 }
 
+const modelRepaintOf = (colours: PaletteChange | undefined): Repaint | undefined =>
+  colours === undefined ? undefined : modelRepaint(colours)
+
 /**
  * Every TIM of one archive, IN ENTRY ORDER — an undecodable one becomes a 1×1
  * placeholder rather than being dropped, because a face's texture index is a
  * position in this list and a hole would shift everything after it.
+ *
+ * `colours` is the mission record's change, for an archive the drawing library
+ * is handed the record with (lib/game/missionColours.ts); without it the file's.
  */
-async function texturesOf(mtdPath: string): Promise<(Tim & { name: string })[]> {
+async function texturesOf(mtdPath: string, colours?: PaletteChange): Promise<(Tim & { name: string })[]> {
   const mtdData = await fs.readFile(mtdPath)
+  const repaint = modelRepaintOf(colours)
   return parseArchive(mtdData).entries.map((entry) => {
     try {
-      return { name: entry.name, ...parseTim(mtdData.subarray(entry.offset, entry.offset + entry.size)) }
+      return { name: entry.name, ...parseTim(mtdData.subarray(entry.offset, entry.offset + entry.size), repaint) }
     } catch (error) {
       reportFailure(`decoding the texture ${entry.name} of ${path.basename(mtdPath)}`, error)
       return {
@@ -84,18 +94,18 @@ async function texturesOf(mtdPath: string): Promise<(Tim & { name: string })[]> 
 }
 
 /** The paired texture archive: same base name, .mtd extension. */
-async function pairedTextures(full: string): Promise<(Tim & { name: string })[]> {
+async function pairedTextures(full: string, colours?: PaletteChange): Promise<(Tim & { name: string })[]> {
   const dir = path.dirname(full)
   const stem = path.basename(full).replace(/\.mad$/i, '')
   const siblings = await fs.readdir(dir)
   const mtdName = siblings.find((name) => name.toLowerCase() === `${stem.toLowerCase()}.mtd`)
   if (!mtdName) return []
-  return texturesOf(path.join(dir, mtdName))
+  return texturesOf(path.join(dir, mtdName), colours)
 }
 
 /** A model out of a .mad archive: geometry, textures, skeleton. */
-export async function loadModel(full: string, base: string): Promise<LoadedModel> {
-  const { models, textures, skeleton } = await loadModels(full, [base])
+export async function loadModel(full: string, base: string, colours?: PaletteChange): Promise<LoadedModel> {
+  const { models, textures, skeleton } = await loadModels(full, [base], undefined, colours)
   return { model: models[0], textures, skeleton }
 }
 
@@ -108,8 +118,16 @@ export async function loadModel(full: string, base: string): Promise<LoadedModel
  * nation `.MTD`s, which hold the same 120 entries under the same names as
  * `british.mtd` (lib/game/nations.ts). It goes through the same padding decode
  * as the paired one, so the face indices line up whichever archive is used.
+ *
+ * `colours` is what the pigs' archives are drawn in: a skin, a hat and a weapon
+ * are loaded with a mission record (0x4861DC, 0x48628A, 0x486273).
  */
-export async function loadModels(full: string, bases: readonly string[], skins?: string): Promise<LoadedModels> {
+export async function loadModels(
+  full: string,
+  bases: readonly string[],
+  skins?: string,
+  colours?: PaletteChange
+): Promise<LoadedModels> {
   const data = await fs.readFile(full)
   const { entries } = parseArchive(data)
   const slice = (base: string, ext: string): Uint8Array => {
@@ -126,7 +144,7 @@ export async function loadModels(full: string, bases: readonly string[], skins?:
 
   return {
     models: bases.map((base) => parseModel(slice(base, '.VTX'), slice(base, '.NO2'), slice(base, '.FAC'), boneOffsets)),
-    textures: await (skins ? texturesOf(skins) : pairedTextures(full)),
+    textures: await (skins ? texturesOf(skins, colours) : pairedTextures(full, colours)),
     skeleton
   }
 }
@@ -341,9 +359,11 @@ export interface TimImage {
   rgba: Uint8Array
 }
 
-/** One loose TIM, whole and as stored: `Language/Tims/Mine.tim`. */
-export async function loadTim(full: string): Promise<Tim> {
-  return parseTim(await fs.readFile(full))
+/** One loose TIM of the GROUND's, whole: `Mine.tim` and the ripple `wat02.tim`
+ * go through the same routine as the map's own ground textures (dll 0x100076E0;
+ * exe 0x4A5620, 0x4A545C), so `colours`, the battle's, change them all over. */
+export async function loadGroundTim(full: string, colours: PaletteChange): Promise<Tim> {
+  return parseTim(await fs.readFile(full), groundRepaint(colours))
 }
 
 /**
@@ -352,13 +372,17 @@ export async function loadTim(full: string): Promise<Tim> {
  *
  * An entry that will not parse is dropped with a note rather than taking the
  * archive down: the caller asks for pieces by name and says what it needs.
+ *
+ * `colours` is for the pigs' own archives, their faces and skins; the
+ * dashboard's, the effects' and the weather's take none.
  */
-export async function loadTims(full: string): Promise<TimImage[]> {
+export async function loadTims(full: string, colours?: PaletteChange): Promise<TimImage[]> {
   const data = await fs.readFile(full)
+  const repaint = modelRepaintOf(colours)
   const images: TimImage[] = []
   for (const entry of parseArchive(data).entries) {
     try {
-      const tim = parseTim(data.subarray(entry.offset, entry.offset + entry.size))
+      const tim = parseTim(data.subarray(entry.offset, entry.offset + entry.size), repaint)
       // Whole, ALIGNMENT PADDING included. A TIM stores its width in 16-bit
       // units, and the PC exe draws a sprite at that padded width: the 2D
       // record's −1 size is a sentinel the library swaps for the page-fitted
@@ -430,14 +454,16 @@ export interface LoadedTerrain {
   textures: Tim[]
 }
 
-/** A map's ground: the .PMG mesh plus the sibling .PTG textures. */
+/** A map's ground: the .PMG mesh plus the sibling .PTG textures, in the colours
+ * the map's own record gives them (lib/game/missionColours.ts). */
 export async function loadTerrain(full: string): Promise<LoadedTerrain> {
   const blocks = parsePmg(await fs.readFile(full))
   const dir = path.dirname(full)
   const stem = path.basename(full).replace(/\.pmg$/i, '')
   const siblings = await fs.readdir(dir)
   const ptgName = siblings.find((name) => name.toLowerCase() === `${stem.toLowerCase()}.ptg`)
-  const textures = ptgName ? parsePtg(await fs.readFile(path.join(dir, ptgName))) : []
+  const repaint = groundRepaint(missionColoursFor(stem))
+  const textures = ptgName ? parsePtg(await fs.readFile(path.join(dir, ptgName)), repaint) : []
   return { blocks, textures }
 }
 
@@ -518,13 +544,19 @@ export interface LoadedMapObjects {
  * The named models out of one map archive, each dressed in that archive's
  * paired textures — parsed ONCE and shared by every model, rather than per
  * model as `loadModel` would. A name the archive does not carry is skipped.
+ * `colours` is the change of the map they stand on, which is not always the one
+ * the archive is named after (main/provingGround.ts).
  *
  * No skeleton is passed on purpose. Maps ship no .HIR, and prop vertices are
  * already absolute; their VTX bone field carries something else (it runs
  * 0..14 on static crates and trees alike) and adding offsets for it would
  * scatter them.
  */
-export async function loadProps(madPath: string, names: Iterable<string>): Promise<LoadedProp[]> {
+export async function loadProps(
+  madPath: string,
+  names: Iterable<string>,
+  colours: PaletteChange
+): Promise<LoadedProp[]> {
   const data = await fs.readFile(madPath)
   const { entries } = parseArchive(data)
   const byName = new Map(entries.map((entry) => [entry.name.toLowerCase(), entry]))
@@ -532,7 +564,7 @@ export async function loadProps(madPath: string, names: Iterable<string>): Promi
     const entry = byName.get(name.toLowerCase())
     return entry ? data.subarray(entry.offset, entry.offset + entry.size) : null
   }
-  const textures = await pairedTextures(madPath)
+  const textures = await pairedTextures(madPath, colours)
   const props: LoadedProp[] = []
   for (const name of new Set(names)) {
     const vtx = bytes(`${name}.VTX`)
@@ -546,7 +578,8 @@ export async function loadProps(madPath: string, names: Iterable<string>): Promi
 
 /**
  * A map's placed objects: the .POG list and the geometry each record names out
- * of the sibling .MAD, with the map's own textures.
+ * of the sibling .MAD, with the map's own textures in the colours the map's own
+ * record gives them (lib/game/missionColours.ts; `MAPS\%s.MTD`, 0x48540A).
  */
 export async function loadMapObjects(full: string): Promise<LoadedMapObjects> {
   const objects = parsePog(await fs.readFile(full))
@@ -563,7 +596,7 @@ export async function loadMapObjects(full: string): Promise<LoadedMapObjects> {
   // tree for, whichever it is (lib/game/treeSwap.ts): the battle picks.
   const placed = objects.map((object) => object.name)
   const names = [...placed, ...swapModels(placed), ...SPAWNED_MODELS, ...barrelModels(placed)]
-  return { objects, props: await loadProps(path.join(dir, madName), names) }
+  return { objects, props: await loadProps(path.join(dir, madName), names, missionColoursFor(stem)) }
 }
 
 /**

@@ -9,6 +9,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
+import type { PaletteChange } from '../../../lib/formats/repaint'
 import type { LobShot } from '../../../lib/game/snapshot'
 import type { Point } from '../../../lib/game/pose'
 import { WEAPON_TABLE, weaponModelName } from '../../../lib/game/weapons'
@@ -85,13 +86,14 @@ const side = new THREE.Vector3()
 
 export function createGrenadeArt(
   root: THREE.Object3D,
+  colours: PaletteChange,
   /** A fresh mesh of one of the MAP's models by name — where the engine's own
    * spawned art lives (lib/game/ammo.ts). The bazooka's rocket is `WE_BAZZ` and
    * it is not in `Chars/WEAPONS.MAD` at all, so without this a fired rocket had
    * nothing to be drawn as. */
   spawn?: (name: string) => THREE.Mesh | null
 ): GrenadeArt {
-  const art = createLobArt()
+  const art = createLobArt(colours)
   for (const name of HELD_LOB_MODELS) art.want(name)
   /** How the planted ones came out this frame — rebuilt every draw, since the
    * meshes are a pool and there is nothing to keep. */
