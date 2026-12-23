@@ -132,6 +132,46 @@
   `lib/game/battle/doors.ts`, `lib/game/ejectPig.ts`;
   `unit/clockHold.spec.ts`, `unit/doorway.spec.ts`. `[exe]`
 
+- **A door takes the pig out of the player's hands, and a way out of a vehicle
+  waits for everything.** `[exe]` for any side's pig and at any moment of the
+  turn; the four seconds after a planted charge are where it shows.
+  `turns/run-away-modes.md`, `objects/ai-vehicle-out.md`.
+  - **In.** The climb into a building or a vehicle plays with nobody driving
+    and the clock running (mode 11, 0x494584); at its end the pig is given back
+    inside with the time left (0x494729).
+  - **A carrier driven into a pig of its side** is stopped by it and stands
+    while that pig climbs aboard, the clock running; then the driver has it
+    again with the time left (0x4782DE → 0x495200;
+    [vehicles/hull-and-world.md](vehicles/hull-and-world.md)).
+  - **Out of a vehicle onto dry ground** the pig is not given back at the
+    clip's end: the game waits until everything is still (mode 13,
+    0x47CA95..0x47CAA0, 0x494641) and one quiet frame more (0x4952BC). With
+    nothing about, that is hardly seen. With a charge planted the wait holds
+    for it (0x49529B → 0x436DD0), its fuse outlasts the four seconds, and the
+    turn ends after the blast and the settle. A passenger EJECT put out is
+    waited for the same way. Into water the pig comes straight back
+    (0x47CA79..0x47CA93).
+  - **Out of a building** the pig comes back at the clip's end, when no pig is
+    left on nothing or pressed against another body (0x47CB3E..0x47CB51).
+  - **The clock running out** in a door's clip or in a pick-up does not cut it: the clip
+    plays out, and the turn ends once everything is still, a planted charge gone
+    off first (0x4900FF..0x4901E3, 0x494641). A jump in the four seconds ends the
+    same way, after the landing and the blast.
+  - **FIRE does nothing** in any of these after a planted charge (0x494882,
+    [weapons/airburst.md](weapons/airburst.md)), nor while a door's clip or a
+    pick-up runs without one (0x491580..0x49158C). The skill menu, EJECT in it,
+    stays shut from the charge on (0x492A36).
+
+  `doorPlaying` in `lib/game/battle/waits.ts`, `lib/game/battle/doors.ts`,
+  `lib/game/battle/settleBeat.ts`, `lib/game/ejectPig.ts`;
+  `unit/plantedChargeModes.spec.ts`, `e2e/002/planted-charge-vehicle.spec.ts`.
+- `[gap]` **A way out of a building, or a jump's landing, that leaves some pig on
+  nothing or pressed against another body** does not open that wait: the exe
+  drops or shoves such a pig there and then waits (0x47CB3E..0x47CB51,
+  0x470B20..0x470B2F; 0x47D800, `turns/drop-and-shove.md`), which after a
+  planted charge ends the turn. The drop and the shove are not built, at the
+  turn's end either: #908.
+
 - **53 MEDIC and 55 HIDE go off as the skill menu takes them, and never stop
   the clock.** SELECT's own tail calls the fire routine for these two, with no
   press of FIRE (0x493580, the byte map 0x493604, 0x4935E3, 0x4935E5); any

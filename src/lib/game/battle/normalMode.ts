@@ -1,7 +1,7 @@
 // NORMAL MODE, the exe's mode 6: a pig in hand with nothing of its own being
 // played out — what the AMBIENT AIRSHIP's gate asks for
-// (lib/game/battle/ambientGate.ts) and a drop point's settle beat opens its wait
-// from (lib/game/battle/settleBeat.ts).
+// (lib/game/battle/ambientGate.ts) and a settle beat opens its wait from
+// (lib/game/battle/settleBeat.ts).
 //
 // The frame's order has already turned away every other mode by the time this
 // runs (lib/game/battle.ts): the opening drop (1), the end of the game (2), the

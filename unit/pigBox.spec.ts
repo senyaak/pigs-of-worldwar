@@ -190,6 +190,8 @@ test('R4 a hull meets the pig\'s box about the point 160 over its feet', { tag: 
   const core = {
     indoors: { all: () => [], inside: () => null },
     corpses: { playingOut: () => false },
+    ejects: { climbingIn: (): boolean => false },
+    state: { climbing: null, climbThrown: false },
     scenery: { remaining: () => [] },
     airDrops: { live: () => [] },
     everyone: () => [pigAt(10, 30, -40)]
