@@ -303,8 +303,9 @@
   count (0x48A91C..0x48A923), its setter and its rolls with it, and otherwise takes the
   first dead slot (0x48A890). `lib/game/particleSlots.ts`; `unit/trail.spec.ts`.
 - `[gap]` **The projectiles and the effects are stepped one after the other, not
-  mixed.** In the exe they stand in one list in the order they were made, so a second
-  round is updated after the first one's trail. The engine's step runs every projectile
+  mixed** ([#1683](https://github.com/senyaak/pigs-of-worldwar/issues/1683)). In the
+  exe they stand in one list in the order they were made, so a second round is updated
+  after the first one's trail. The engine's step runs every projectile
   and then the list of effects: what differs is the order of the rolls when a projectile
   rolls in a frame that an older effect rolls in too, and a blast raised by a burst, which
   the exe steps in that same walk when the burst projectile had anything behind it, its
