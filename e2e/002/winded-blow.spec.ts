@@ -92,6 +92,7 @@ const healthOf = async (page: Page, name: string): Promise<number> => {
   return one.health
 }
 
+/** Every sound asked for since the app was launched, other specs' battles included. */
 const heard = (page: Page): Promise<string[]> =>
   page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.sounds())
 
@@ -107,6 +108,9 @@ test('R1 a pig a grenade hurts is winded by it: it pants once it is up', async (
   // ESTU, the first mission's map: two squads standing at their markers, so the
   // grenade has a bystander to catch (CAMP, the training ground, fields one pig).
   await openBattle(page, 'ESTU')
+  const { length: earlier } = await heard(page)
+  /** What this battle has been heard to play. */
+  const heardHere = async (): Promise<string[]> => (await heard(page)).slice(earlier)
   const target = await bystanderAndSpot(page)
   const before = await healthOf(page, target.name)
 
@@ -126,7 +130,7 @@ test('R1 a pig a grenade hurts is winded by it: it pants once it is up', async (
     })
     .toBeGreaterThan(0)
   const pant = BATTLE_SOUNDS.pant.sound
-  expect(await heard(page), 'nobody is winded before the blast').not.toContain(pant)
+  expect(await heardHere(), 'nobody is winded before the blast').not.toContain(pant)
   await watchClips(page, target.id)
   await press(page, 'fire')
   await release(page, 'fire')
@@ -137,7 +141,7 @@ test('R1 a pig a grenade hurts is winded by it: it pants once it is up', async (
   // exe: 0x477C54 — thirty points make 7680, held at 300; 0x473CE7 — past 201
   // event 25 plays P_BREAT2 (0x473D31).
   await expect
-    .poll(() => heard(page), { timeout: 20_000, message: 'a pant after the blast' })
+    .poll(heardHere, { timeout: 20_000, message: 'a pant after the blast' })
     .toContain(pant)
   await page.screenshot({ path: test.info().outputPath('panting-after-the-blast.png') })
   console.log(`the bystander's clips since the blast: ${JSON.stringify(await clipsSeen(page))}`)

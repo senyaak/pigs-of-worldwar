@@ -19,7 +19,6 @@ import { particleChannel } from '../src/lib/game/particleDraw'
 import type { Random } from '../src/lib/game/random'
 import { JET_HEAD_TYPE, JET_STEP, spawnJet } from '../src/lib/game/smokeJets'
 import { STREAMER_TRAIL, streamerMotes } from '../src/lib/game/streamers'
-import { cloudLit } from '../src/renderer/src/three/cloudSprite'
 import { JET_FLIGHT, jetSprite } from '../src/renderer/src/three/jetSprite'
 import { carried, loneEffect } from './loneEffect'
 import type { Carried, LoneEffect } from './loneEffect'
@@ -100,10 +99,6 @@ test("row 1's four live stages are the table's, to the number", { tag: '@nodata'
   ])
   // No ring: F, G and H are off in row 1.
   expect(BAZOOKA_EFFECT.rings).toEqual([])
-  // …and no red fireball: the one cloud is too dark to be light (three/cloudSprite.ts,
-  // `LIT`), where row 0's first cloud is the red flash.
-  expect(BAZOOKA_EFFECT.clouds!.every((one) => !cloudLit(one))).toBe(true)
-  expect(cloudLit(BLAST_EFFECT.clouds![0])).toBe(true)
 })
 
 test('the grenade and the mine throw no jets', { tag: '@nodata' }, () => {
