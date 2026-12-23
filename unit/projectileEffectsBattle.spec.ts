@@ -17,8 +17,10 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { DROPLET } from '../src/lib/game/grenade'
 import { GasCloud } from '../src/lib/game/gasCloud'
+import type { Point } from '../src/lib/game/pose'
 import { hungId, trailMotes } from '../src/lib/game/hungEffect'
 import type { HungEffect } from '../src/lib/game/hungEffect'
+import { PuffId } from '../src/lib/game/hurtPuff'
 import { SKILL } from '../src/lib/game/skills'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -118,6 +120,19 @@ test('#807: a laid charge\'s fuse stands 0x3C over its body for as long as it do
   }
 })
 
+test('#807: a warp drops the effects, and leaves what hangs on a charge that still lies', { tag: '@nodata' }, () => {
+  // The remake's own: a warp is the debug surface's, and moves the acting pig alone.
+  // exe: 0x48A5E1, effects/system.md — an effect is on its projectile while there is one.
+  const { engine, pig, ids, step } = scene()
+  engine.grenades.drop(SKILL.TNT, { ...SPOT }, 0, 0, 0)
+  engine.effects.puff(PuffId.Hurt, SPOT, SPOT)
+  expect(engine.effects.all()).toHaveLength(2)
+  engine.battle.warp(pig.position.x + 500, pig.position.z, 0)
+  expect(engine.effects.all()).toHaveLength(1)
+  for (let n = 0; n < 40; n++) step()
+  expect(ids()).toEqual([0x1d])
+})
+
 test('#807: a grenade\'s 0x15 comes with it and is laid at its body\'s centre', { tag: '@nodata' }, () => {
   const { engine, hung, ids, step } = scene()
   engine.grenades.drop(SKILL.GRENADE, SPOT, 0, 0, 0)
@@ -154,6 +169,11 @@ test('#807: a gun\'s round gets its 0x15 on its second frame and leaves it to fa
   // exe: weapons/fire/round-trails.md — made by the update the age reaches 2 in
   // (0x43674D), at the round.
   expect(ids()).toEqual([0x15])
+  // exe: 0x432159 — a row of 300 flies at 299 a frame, and the world stands still between frames
+  // (docs/facts/time.md): two of them out, though the round is drawn further on.
+  const out = ({ x, y, z }: Point): number => Math.hypot(x - SPOT.x, y - SPOT.y, z - SPOT.z)
+  expect(hung().map((one) => (one.seat === null ? null : Math.round(out(one.seat.at))))).toEqual([598])
+  expect(out(engine.shots.live()[0])).toBeGreaterThan(600)
   for (let n = stepsOf(2); n < stepsOf(5); n++) step()
   const [round] = engine.shots.live()
   const { seat } = hung()[0]
@@ -201,6 +221,9 @@ test('#807: a mine shell\'s five children carry 0x14 from the step it bursts, an
   // its own; the shell's 0x14 (kind 7, the update's map) is behind them, left to fade.
   expect(ids().filter((id) => id === 0x14)).toHaveLength(6)
   expect(hung().filter((one) => one.seat !== null)).toHaveLength(5)
+  // exe: weapons/cluster.md — the arm draws its blast first and makes the children after,
+  // so theirs are the last five of the list.
+  expect(engine.snapshot().effects.slice(-5).map((one) => one.hung !== null && one.hung.seat !== null)).toEqual(Array(5).fill(true))
   // exe: 0x437F82..0x437FA0 — the landing finishes it.
   const down = (): number => 5 - children()
   while (down() < 5) {

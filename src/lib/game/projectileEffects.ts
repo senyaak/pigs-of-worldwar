@@ -199,7 +199,6 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
     }
     if (now.sinking) {
       // Its update goes no further than the sink (0x435F8E..0x43600C): no age, no map.
-      one.due = null
       if (one.hung !== null && !one.spared && !one.hung.finished) finish(one.hung)
       return
     }

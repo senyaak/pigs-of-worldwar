@@ -167,7 +167,8 @@ export interface EffectField {
    * Whatever waits for a thing to come apart has to wait on THIS.
    */
   busy(): boolean
-  /** Drop the lot: a new battle, or a warp. */
+  /** Drop the lot for a warp, all but what hangs on a projectile: that is still where
+   * it was (lib/game/battle.ts, `warp`), or lets go of it in the next step. */
   clear(): void
 }
 
@@ -262,7 +263,8 @@ export function createEffectField(random: Random = Math.random, night = false): 
       ),
     busy: () => live.some(waitedOn),
     clear() {
-      live.length = 0
+      const left = live.filter((one) => one.hung !== null)
+      live.splice(0, live.length, ...left)
     }
   }
 }

@@ -270,8 +270,10 @@ test('#807: a projectile doused before its second frame never gets its trail', {
   // sink, and the map is not reached.
   const { frame, ids } = rig()
   frame([flying(10, ORIGIN)])
-  for (let k = 0; k < 5; k++) frame([flying(10, ORIGIN, { sinking: true })])
-  expect(ids()).toEqual([])
+  for (let k = 0; k < 5; k++) {
+    frame([flying(10, ORIGIN, { sinking: true })])
+    expect(ids()).toEqual([])
+  }
 })
 
 test('#807: a mine shell\'s child loses its trail as it lands, and a laid charge keeps its fuse', { tag: '@nodata' }, () => {

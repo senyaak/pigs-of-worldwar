@@ -34,7 +34,8 @@ const FIVE = ['effects', 'shots', 'grenades', 'airDrops', 'numbers'] as const
 type Stepped = (typeof FIVE)[number]
 
 /** Two sides of one pig on flat ground, the turn's card cut, and every
- * `update` of the five counted. */
+ * `update` of the five counted — the effects' is the walk over their list, which
+ * the engine takes behind the projectiles (lib/game/effectField.ts, `walk`). */
 function rig(): { engine: Engine; emitBlast: () => void; counts: Record<Stepped, number> } {
   const game = new Game({
     players: [
@@ -65,7 +66,14 @@ function rig(): { engine: Engine; emitBlast: () => void; counts: Record<Stepped,
     query: terrain(flat)
   })
   const counts: Record<Stepped, number> = { effects: 0, shots: 0, grenades: 0, airDrops: 0, numbers: 0 }
+  const { effects } = engine
+  const walk = effects.walk.bind(effects)
+  effects.walk = () => {
+    counts.effects++
+    walk()
+  }
   for (const name of FIVE) {
+    if (name === 'effects') continue
     const part = engine[name] as { update: (delta: number) => void }
     const update = part.update.bind(part)
     part.update = (delta) => {
