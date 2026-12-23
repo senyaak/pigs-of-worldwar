@@ -50,7 +50,7 @@
   | arrival | what happens | where |
   | - | - | - |
   | under 50, on blocked ground, the landscape's contact only | thrown out on the landing frame | 0x470fee, 0x471045 |
-  | over 75 | a ring of dust, effect 0x1E, row 5 | 0x471052 |
+  | over 75 | a ring of dust, effect 0x1E, row 5, its underside alone drawn ([effects.md](effects.md)) | 0x471052 |
   | over 25 | I_PICKUP at a tenth of the speed up to 60, pitch 100 to 163; on the landscape's contact also the ground's scuff at 40 | 0x471158, 0x4711b3 |
   | 25 or more, or any on blocked ground | bounces; on free ground under 25 it stops dead, in silence | 0x4711d8, 0x471350 |
   | over 70 | 60 on the exertion counter | 0x471325 |

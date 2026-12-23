@@ -48,17 +48,11 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   | B, a cloud | 460 huge dark red squares on one spot: added to one another they are one white square ([effects.md](effects.md)), which shrinks for its twenty frames |
   | D, the jets | that jet and every later one of its fan is a huge grey glow, thrown five times as fast |
   | F and G, rings | nothing: gone in the step it is made in |
-  | H, a ring | it never fades, grows past the field, and at a radius of 32,768 jumps to the other side of its point and shrinks from there, over and over for four seconds |
+  | H, a ring | it never fades, a dull pink (185,108,128) every frame, grows past the field, and at a radius of 32,768 jumps to the other side of its point and shrinks from there, over and over for four seconds: seen from below while its radius is above 0 and from above while it is below ([effects.md](effects.md)) |
   | I, J, K and L, bursts | nothing: I's and L's go in that step, and J's and K's are drawn at no brightness |
 
   The common one is the last: five airship bombs among five pigs do it four or five
   times, a burst each time, and a puff of smoke is missing from each.
-- `[gap]` **A ring's colour past 255 stops at 255 here, and wraps in the exe**: its library
-  packs a ring's channels with no mask and no clamp (`_d3d.dll` 0x10003E9D..0x10003EB6;
-  `effects/ring.md`), so the low byte is drawn and the rest goes into the channel above. The
-  ring that never fades asks for five to thirteen times 255 and is a dull pink there, white
-  here; the first frames of nearly every other ring are off the same way
-  ([#1731](https://github.com/senyaak/pigs-of-worldwar/issues/1731)).
 - `[gap]` **A target marker with five slots or fewer open to it crashes the exe**
   (0x48857D, `effects/self-destroy.md` § Effect 5). The remake goes on with the rings
   there is room for ([exe-fixes.md](exe-fixes.md);
